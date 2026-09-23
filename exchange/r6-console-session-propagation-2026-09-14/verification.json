@@ -1,0 +1,24 @@
+{
+  "test_command": "Node22 vitest run --configLoader native --config vitest-candidate.config.mjs",
+  "test_exit": 0,
+  "test_cases": 674,
+  "predecessor_cases": 625,
+  "new_cases": 49,
+  "new_cases_on_preserved_predecessor": {
+    "passed": 5,
+    "failed": 44,
+    "exit": 1
+  },
+  "initial_regression": {
+    "failed": 1,
+    "exit": 1
+  },
+  "strict_typescript_exit": 0,
+  "frozen_source_manifest_sha256": "44d1e67efdfb2e44d72291cca8baf99e725347d969286c196722ff8c30a5a31e",
+  "captures": {
+    "baseline-red.txt": "098c9f244722c413145bca563080880a1ecf1a72bcf785686bd1db1467cad9fa",
+    "expanded-red.txt": "d1832fe829c3598010d21bd9a3a60017830dce0c929aeaa02e0a6d249ec19df2",
+    "final-tests.txt": "b5c5f486f05ed698d42d9eedd3e687f6f139b3599d27a5419ed68ac3efdc2bb4",
+    "final-typescript.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

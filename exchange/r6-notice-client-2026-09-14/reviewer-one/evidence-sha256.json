@@ -1,0 +1,7 @@
+{
+  "snapshot-manifest.json": "0014b19c9a864cb2afc9582bc7c7bf7c0b829dd365ef8a5a14fb7978c0d8367e",
+  "snapshot/web/src/console/reviewer-one.test.tsx": "89d8238d323fb18c12870a24f06fdd3ece48edb46376d5a3becf07c55a8f15e8",
+  "probes-v3.txt": "786678f26668ac5e06b5e327d0863c999df2cead775c4f893d11dabfe3b00093",
+  "vitest.config.mjs": "0a92b3af0605979d037b17a74e87671e5e166684818fab6c8c2648a6cc9858c1",
+  "independent-review.md": "3b181b7e9e6ddb6ddc5f575adfbc4ec87794031b8ac8aefd13edf1632dcdefe8"
+}

@@ -1,0 +1,540 @@
+{
+  "scope": "Characterize current M5a render/confirmation functions with scripted SQL.\n\nAST-extracted actual function bodies, no decorators or HTTP registration.\nThe in-memory cursor supplies row locks, CAS results and event staging; these\nare scripted behaviors, not database, concurrency, auth or proof-fold tests.\nNo browser, real person, provider, handoff, template or standing approval is\nused. Returned flags and staged payloads are not proof of rendered guidance\nor delivered/accepted help. The historical-reengagement row is synthetic.\n",
+  "cases": [
+    {
+      "scenario": "engaged_confirmation_without_render",
+      "initial_overlay": "engaged",
+      "synthetic_legacy_seal": false,
+      "steps": [
+        {
+          "action": "confirm",
+          "outcome": {
+            "kind": "ValueError",
+            "message": "the overlay is 'engaged', not 'contact_attempted' \u2014 a handoff can be confirmed only after the deflection was actually rendered to the person (\u00a75.8's order: engaged \u2192 contact_attempted \u2192 handoff_confirmed)"
+          },
+          "overlay_after": "engaged",
+          "new_staged_events": []
+        }
+      ],
+      "final_overlay": "engaged",
+      "staged_events": [],
+      "sql_statement_count": 2
+    },
+    {
+      "scenario": "engaged_render_only",
+      "initial_overlay": "engaged",
+      "synthetic_legacy_seal": false,
+      "steps": [
+        {
+          "action": "render",
+          "outcome": {
+            "kind": "returned",
+            "result": {
+              "sealed": true
+            }
+          },
+          "overlay_after": "contact_attempted",
+          "new_staged_events": [
+            {
+              "literal": "redirect.deflection_sealed",
+              "payload": {
+                "surface": "member_web",
+                "report_ref": "00000000-0000-4000-8000-0000000000eb",
+                "_actor": {
+                  "type": "system_job",
+                  "ref": "member_web_surface"
+                }
+              }
+            },
+            {
+              "literal": "redirect.contact_attempted",
+              "payload": {
+                "surface": "member_web",
+                "report_ref": "00000000-0000-4000-8000-0000000000eb",
+                "_actor": {
+                  "type": "system_job",
+                  "ref": "member_web_surface"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "final_overlay": "contact_attempted",
+      "staged_events": [
+        {
+          "literal": "redirect.deflection_sealed",
+          "payload": {
+            "surface": "member_web",
+            "report_ref": "00000000-0000-4000-8000-0000000000eb",
+            "_actor": {
+              "type": "system_job",
+              "ref": "member_web_surface"
+            }
+          }
+        },
+        {
+          "literal": "redirect.contact_attempted",
+          "payload": {
+            "surface": "member_web",
+            "report_ref": "00000000-0000-4000-8000-0000000000eb",
+            "_actor": {
+              "type": "system_job",
+              "ref": "member_web_surface"
+            }
+          }
+        }
+      ],
+      "sql_statement_count": 6
+    },
+    {
+      "scenario": "engaged_render_then_confirm",
+      "initial_overlay": "engaged",
+      "synthetic_legacy_seal": false,
+      "steps": [
+        {
+          "action": "render",
+          "outcome": {
+            "kind": "returned",
+            "result": {
+              "sealed": true
+            }
+          },
+          "overlay_after": "contact_attempted",
+          "new_staged_events": [
+            {
+              "literal": "redirect.deflection_sealed",
+              "payload": {
+                "surface": "member_web",
+                "report_ref": "00000000-0000-4000-8000-0000000000eb",
+                "_actor": {
+                  "type": "system_job",
+                  "ref": "member_web_surface"
+                }
+              }
+            },
+            {
+              "literal": "redirect.contact_attempted",
+              "payload": {
+                "surface": "member_web",
+                "report_ref": "00000000-0000-4000-8000-0000000000eb",
+                "_actor": {
+                  "type": "system_job",
+                  "ref": "member_web_surface"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "action": "confirm",
+          "outcome": {
+            "kind": "returned",
+            "result": {
+              "returned": null
+            }
+          },
+          "overlay_after": "handoff_confirmed",
+          "new_staged_events": [
+            {
+              "literal": "redirect.handoff_confirmed",
+              "payload": {
+                "by": "op.fictional-reviewer",
+                "reason": "Fictional rehearsal confirmation; no contact occurred.",
+                "_actor": {
+                  "type": "human",
+                  "ref": "op.fictional-reviewer"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "final_overlay": "handoff_confirmed",
+      "staged_events": [
+        {
+          "literal": "redirect.deflection_sealed",
+          "payload": {
+            "surface": "member_web",
+            "report_ref": "00000000-0000-4000-8000-0000000000eb",
+            "_actor": {
+              "type": "system_job",
+              "ref": "member_web_surface"
+            }
+          }
+        },
+        {
+          "literal": "redirect.contact_attempted",
+          "payload": {
+            "surface": "member_web",
+            "report_ref": "00000000-0000-4000-8000-0000000000eb",
+            "_actor": {
+              "type": "system_job",
+              "ref": "member_web_surface"
+            }
+          }
+        },
+        {
+          "literal": "redirect.handoff_confirmed",
+          "payload": {
+            "by": "op.fictional-reviewer",
+            "reason": "Fictional rehearsal confirmation; no contact occurred.",
+            "_actor": {
+              "type": "human",
+              "ref": "op.fictional-reviewer"
+            }
+          }
+        }
+      ],
+      "sql_statement_count": 8
+    },
+    {
+      "scenario": "engaged_duplicate_render_then_confirm",
+      "initial_overlay": "engaged",
+      "synthetic_legacy_seal": false,
+      "steps": [
+        {
+          "action": "render",
+          "outcome": {
+            "kind": "returned",
+            "result": {
+              "sealed": true
+            }
+          },
+          "overlay_after": "contact_attempted",
+          "new_staged_events": [
+            {
+              "literal": "redirect.deflection_sealed",
+              "payload": {
+                "surface": "member_web",
+                "report_ref": "00000000-0000-4000-8000-0000000000eb",
+                "_actor": {
+                  "type": "system_job",
+                  "ref": "member_web_surface"
+                }
+              }
+            },
+            {
+              "literal": "redirect.contact_attempted",
+              "payload": {
+                "surface": "member_web",
+                "report_ref": "00000000-0000-4000-8000-0000000000eb",
+                "_actor": {
+                  "type": "system_job",
+                  "ref": "member_web_surface"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "action": "render",
+          "outcome": {
+            "kind": "returned",
+            "result": {
+              "sealed": true,
+              "already_sealed": true
+            }
+          },
+          "overlay_after": "contact_attempted",
+          "new_staged_events": []
+        },
+        {
+          "action": "confirm",
+          "outcome": {
+            "kind": "returned",
+            "result": {
+              "returned": null
+            }
+          },
+          "overlay_after": "handoff_confirmed",
+          "new_staged_events": [
+            {
+              "literal": "redirect.handoff_confirmed",
+              "payload": {
+                "by": "op.fictional-reviewer",
+                "reason": "Fictional rehearsal confirmation; no contact occurred.",
+                "_actor": {
+                  "type": "human",
+                  "ref": "op.fictional-reviewer"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "final_overlay": "handoff_confirmed",
+      "staged_events": [
+        {
+          "literal": "redirect.deflection_sealed",
+          "payload": {
+            "surface": "member_web",
+            "report_ref": "00000000-0000-4000-8000-0000000000eb",
+            "_actor": {
+              "type": "system_job",
+              "ref": "member_web_surface"
+            }
+          }
+        },
+        {
+          "literal": "redirect.contact_attempted",
+          "payload": {
+            "surface": "member_web",
+            "report_ref": "00000000-0000-4000-8000-0000000000eb",
+            "_actor": {
+              "type": "system_job",
+              "ref": "member_web_surface"
+            }
+          }
+        },
+        {
+          "literal": "redirect.handoff_confirmed",
+          "payload": {
+            "by": "op.fictional-reviewer",
+            "reason": "Fictional rehearsal confirmation; no contact occurred.",
+            "_actor": {
+              "type": "human",
+              "ref": "op.fictional-reviewer"
+            }
+          }
+        }
+      ],
+      "sql_statement_count": 12
+    },
+    {
+      "scenario": "attempted_without_held_seal",
+      "initial_overlay": "contact_attempted",
+      "synthetic_legacy_seal": false,
+      "steps": [
+        {
+          "action": "render",
+          "outcome": {
+            "kind": "returned",
+            "result": {
+              "sealed": true
+            }
+          },
+          "overlay_after": "contact_attempted",
+          "new_staged_events": [
+            {
+              "literal": "redirect.deflection_sealed",
+              "payload": {
+                "surface": "member_web",
+                "report_ref": "00000000-0000-4000-8000-0000000000eb",
+                "_actor": {
+                  "type": "system_job",
+                  "ref": "member_web_surface"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "action": "confirm",
+          "outcome": {
+            "kind": "returned",
+            "result": {
+              "returned": null
+            }
+          },
+          "overlay_after": "handoff_confirmed",
+          "new_staged_events": [
+            {
+              "literal": "redirect.handoff_confirmed",
+              "payload": {
+                "by": "op.fictional-reviewer",
+                "reason": "Fictional rehearsal confirmation; no contact occurred.",
+                "_actor": {
+                  "type": "human",
+                  "ref": "op.fictional-reviewer"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "final_overlay": "handoff_confirmed",
+      "staged_events": [
+        {
+          "literal": "redirect.deflection_sealed",
+          "payload": {
+            "surface": "member_web",
+            "report_ref": "00000000-0000-4000-8000-0000000000eb",
+            "_actor": {
+              "type": "system_job",
+              "ref": "member_web_surface"
+            }
+          }
+        },
+        {
+          "literal": "redirect.handoff_confirmed",
+          "payload": {
+            "by": "op.fictional-reviewer",
+            "reason": "Fictional rehearsal confirmation; no contact occurred.",
+            "_actor": {
+              "type": "human",
+              "ref": "op.fictional-reviewer"
+            }
+          }
+        }
+      ],
+      "sql_statement_count": 7
+    },
+    {
+      "scenario": "no_overlay_render",
+      "initial_overlay": "none",
+      "synthetic_legacy_seal": false,
+      "steps": [
+        {
+          "action": "render",
+          "outcome": {
+            "kind": "HTTPException",
+            "message": "409: no live deflection on this card \u2014 sealing it would be a false event",
+            "status_code": 409
+          },
+          "overlay_after": "none",
+          "new_staged_events": []
+        }
+      ],
+      "final_overlay": "none",
+      "staged_events": [],
+      "sql_statement_count": 2
+    },
+    {
+      "scenario": "confirmed_render",
+      "initial_overlay": "handoff_confirmed",
+      "synthetic_legacy_seal": false,
+      "steps": [
+        {
+          "action": "render",
+          "outcome": {
+            "kind": "HTTPException",
+            "message": "409: no live deflection on this card \u2014 sealing it would be a false event",
+            "status_code": 409
+          },
+          "overlay_after": "handoff_confirmed",
+          "new_staged_events": []
+        }
+      ],
+      "final_overlay": "handoff_confirmed",
+      "staged_events": [],
+      "sql_statement_count": 2
+    },
+    {
+      "scenario": "synthetic_reengagement_with_legacy_seal",
+      "initial_overlay": "engaged",
+      "synthetic_legacy_seal": true,
+      "steps": [
+        {
+          "action": "render",
+          "outcome": {
+            "kind": "returned",
+            "result": {
+              "sealed": true,
+              "already_sealed": true
+            }
+          },
+          "overlay_after": "contact_attempted",
+          "new_staged_events": [
+            {
+              "literal": "redirect.contact_attempted",
+              "payload": {
+                "surface": "member_web",
+                "report_ref": "00000000-0000-4000-8000-0000000000eb",
+                "_actor": {
+                  "type": "system_job",
+                  "ref": "member_web_surface"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "final_overlay": "contact_attempted",
+      "staged_events": [
+        {
+          "literal": "redirect.deflection_sealed",
+          "payload": {
+            "fixture": "synthetic older engagement"
+          }
+        },
+        {
+          "literal": "redirect.contact_attempted",
+          "payload": {
+            "surface": "member_web",
+            "report_ref": "00000000-0000-4000-8000-0000000000eb",
+            "_actor": {
+              "type": "system_job",
+              "ref": "member_web_surface"
+            }
+          }
+        }
+      ],
+      "sql_statement_count": 5
+    },
+    {
+      "scenario": "duplicate_confirmation",
+      "initial_overlay": "contact_attempted",
+      "synthetic_legacy_seal": false,
+      "steps": [
+        {
+          "action": "confirm",
+          "outcome": {
+            "kind": "returned",
+            "result": {
+              "returned": null
+            }
+          },
+          "overlay_after": "handoff_confirmed",
+          "new_staged_events": [
+            {
+              "literal": "redirect.handoff_confirmed",
+              "payload": {
+                "by": "op.fictional-reviewer",
+                "reason": "Fictional rehearsal confirmation; no contact occurred.",
+                "_actor": {
+                  "type": "human",
+                  "ref": "op.fictional-reviewer"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "action": "confirm",
+          "outcome": {
+            "kind": "ValueError",
+            "message": "the overlay is 'handoff_confirmed', not 'contact_attempted' \u2014 a handoff can be confirmed only after the deflection was actually rendered to the person (\u00a75.8's order: engaged \u2192 contact_attempted \u2192 handoff_confirmed)"
+          },
+          "overlay_after": "handoff_confirmed",
+          "new_staged_events": []
+        }
+      ],
+      "final_overlay": "handoff_confirmed",
+      "staged_events": [
+        {
+          "literal": "redirect.handoff_confirmed",
+          "payload": {
+            "by": "op.fictional-reviewer",
+            "reason": "Fictional rehearsal confirmation; no contact occurred.",
+            "_actor": {
+              "type": "human",
+              "ref": "op.fictional-reviewer"
+            }
+          }
+        }
+      ],
+      "sql_statement_count": 4
+    }
+  ],
+  "source_sha256": {
+    "packages/spine/api/app.py": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+    "packages/spine/triage/release.py": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages/spine/api/console_api.py": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+    "packages/spine/statespec/model.py": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742",
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+  },
+  "sources_unchanged": true,
+  "limits": "Nine scripted scenarios, not nine end-to-end tests. No actual render, authentication, SQL transaction, standing artifact, send, human confirmation or proof fold was exercised. The reengagement initial state is a fixture, not an implemented reengagement performer. No product or safeguard changed."
+}

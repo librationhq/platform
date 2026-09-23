@@ -1,0 +1,265 @@
+{
+  "format": "case-access-compatibility-static-v1",
+  "preparation": {
+    "path": "exchange/card-context-foundation-2026-09-19/shared/compatibility/PREPARATION.json",
+    "sha256": "29422c1088d2faa5657c828646801723de5574dd9d378e110c410260ddf3fdc8",
+    "bytes": 15270
+  },
+  "syntax_only_whole_module_count": 19,
+  "target_imports": false,
+  "target_execution": false,
+  "sql_execution": false,
+  "all_top_level_AST_except_configure_identical": true,
+  "original_and_successor_method_count": 20,
+  "fixture_byte_identical_reference": true,
+  "original_127_plus_5_prefix_equal_after_path_normalization": true,
+  "materialized_sql_count": 134,
+  "module_inventory_sha256": "c4ba83e86cc21c8fb4e75a499e9bf53bf6437c5c8ac14293e806764dcca99465",
+  "sql_inventory_sha256": "17258ea73099aebeeb263b387f5c3892087d8720388deab16b49ad84981b60e0",
+  "repository_import_edges": [
+    {
+      "importer": "appeal_case_access",
+      "module": "appeal_explicit_grants",
+      "symbol": null,
+      "line": 15
+    },
+    {
+      "importer": "appeal_case_access",
+      "module": "appeal_responsibility",
+      "symbol": null,
+      "line": 16
+    },
+    {
+      "importer": "appeal_case_access",
+      "module": "appeal_security_fence",
+      "symbol": "SourceFenceUnavailable",
+      "line": 17
+    },
+    {
+      "importer": "appeal_case_access",
+      "module": "appeal_security_fence",
+      "symbol": "enter_security_admission",
+      "line": 17
+    },
+    {
+      "importer": "appeal_case_access",
+      "module": "packages.spine.api",
+      "symbol": "session",
+      "line": 18
+    },
+    {
+      "importer": "appeal_case_access",
+      "module": "packages.spine.tenancy",
+      "symbol": "assert_tenant_transaction",
+      "line": 19
+    },
+    {
+      "importer": "appeal_case_access",
+      "module": "packages.spine",
+      "symbol": "context_sources",
+      "line": 20
+    },
+    {
+      "importer": "appeal_case_access_contracts",
+      "module": "appeal_case_access",
+      "symbol": null,
+      "line": 26
+    },
+    {
+      "importer": "appeal_case_access_contracts",
+      "module": "appeal_explicit_grants",
+      "symbol": null,
+      "line": 27
+    },
+    {
+      "importer": "appeal_case_access_contracts",
+      "module": "appeal_member_targets",
+      "symbol": null,
+      "line": 28
+    },
+    {
+      "importer": "appeal_case_access_contracts",
+      "module": "appeal_responsibility",
+      "symbol": null,
+      "line": 29
+    },
+    {
+      "importer": "appeal_case_access_contracts",
+      "module": "appeal_security_fence",
+      "symbol": null,
+      "line": 30
+    },
+    {
+      "importer": "appeal_case_access_contracts",
+      "module": "member_opening_candidate",
+      "symbol": null,
+      "line": 31
+    },
+    {
+      "importer": "appeal_case_access_contracts",
+      "module": "packages.spine.api",
+      "symbol": "member_session",
+      "line": 32
+    },
+    {
+      "importer": "appeal_case_access_contracts",
+      "module": "packages.spine.api",
+      "symbol": "session",
+      "line": 32
+    },
+    {
+      "importer": "appeal_case_access_contracts",
+      "module": "packages.spine.store",
+      "symbol": "envelope",
+      "line": 33
+    },
+    {
+      "importer": "appeal_case_access_contracts",
+      "module": "packages.spine.tenancy",
+      "symbol": "tenant_transaction",
+      "line": 34
+    },
+    {
+      "importer": "appeal_explicit_grants",
+      "module": "packages.spine.api.session",
+      "symbol": "operator_for_action",
+      "line": 16
+    },
+    {
+      "importer": "appeal_explicit_grants",
+      "module": "packages.spine.tenancy",
+      "symbol": "assert_tenant_transaction",
+      "line": 17
+    },
+    {
+      "importer": "appeal_member_targets",
+      "module": "packages.spine.api",
+      "symbol": "member_session",
+      "line": 16
+    },
+    {
+      "importer": "appeal_member_targets",
+      "module": "packages.spine.tenancy",
+      "symbol": "assert_tenant_transaction",
+      "line": 17
+    },
+    {
+      "importer": "appeal_responsibility",
+      "module": "packages.spine.tenancy",
+      "symbol": "assert_tenant_transaction",
+      "line": 18
+    },
+    {
+      "importer": "appeal_security_fence",
+      "module": "packages.spine.tenancy",
+      "symbol": "assert_tenant_transaction",
+      "line": 14
+    },
+    {
+      "importer": "member_opening_candidate",
+      "module": "appeal_member_targets",
+      "symbol": null,
+      "line": 17
+    },
+    {
+      "importer": "member_opening_candidate",
+      "module": "appeal_responsibility",
+      "symbol": null,
+      "line": 18
+    },
+    {
+      "importer": "member_opening_candidate",
+      "module": "packages.spine.api",
+      "symbol": "member_session",
+      "line": 19
+    },
+    {
+      "importer": "member_opening_candidate",
+      "module": "packages.spine.tenancy",
+      "symbol": "assert_tenant_transaction",
+      "line": 20
+    },
+    {
+      "importer": "packages.spine.api.db",
+      "module": "packages.spine.tenancy",
+      "symbol": "tenant_transaction",
+      "line": 7
+    },
+    {
+      "importer": "packages.spine.api.member_session",
+      "module": "packages.spine.api",
+      "symbol": "oidc",
+      "line": 21
+    },
+    {
+      "importer": "packages.spine.api.member_session",
+      "module": "packages.spine.api.db",
+      "symbol": "tenant_connection",
+      "line": 22
+    },
+    {
+      "importer": "packages.spine.api.member_session",
+      "module": "packages.spine.tenancy",
+      "symbol": "assert_tenant_transaction",
+      "line": 23
+    },
+    {
+      "importer": "packages.spine.api.oidc",
+      "module": "packages.spine.reasons",
+      "symbol": "has_visible_character",
+      "line": 76
+    },
+    {
+      "importer": "packages.spine.api.session",
+      "module": "packages.spine.api",
+      "symbol": "oidc",
+      "line": 185
+    },
+    {
+      "importer": "packages.spine.api.session",
+      "module": "packages.spine.api.db",
+      "symbol": "tenant_connection",
+      "line": 186
+    },
+    {
+      "importer": "packages.spine.api.session",
+      "module": "packages.spine.tenancy",
+      "symbol": "assert_tenant_transaction",
+      "line": 187
+    },
+    {
+      "importer": "packages.spine.store.envelope",
+      "module": "appeal_security_fence",
+      "symbol": "enter_source_write",
+      "line": 12
+    }
+  ],
+  "repository_import_edge_count": 36,
+  "external_import_roots": [
+    "__future__",
+    "base64",
+    "contextlib",
+    "dataclasses",
+    "datetime",
+    "fastapi",
+    "hashlib",
+    "hmac",
+    "json",
+    "logging",
+    "math",
+    "os",
+    "psycopg",
+    "pydantic",
+    "re",
+    "secrets",
+    "threading",
+    "time",
+    "typing",
+    "unittest",
+    "urllib",
+    "uuid",
+    "weakref"
+  ],
+  "selected_file_references_rehashed": 153,
+  "passive_initialization_note": "APIRouter/Pydantic declarations, route registration, dataclasses, regexes, constants, typed-owner Lock/WeakKeyDictionary, and real urllib opener construction; no DB connection, HTTP call, subprocess or thread start is a module-level selected call. This is source inspection, not runtime observation."
+}

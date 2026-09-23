@@ -1,0 +1,7 @@
+test_deleted_report_cannot_substitute_source_while_fold_receipt_survives (probes.IndependentComposition.test_deleted_report_cannot_substitute_source_while_fold_receipt_survives) ... ok
+test_receipt_failure_rolls_back_actual_intake_origin_and_recovers (probes.IndependentComposition.test_receipt_failure_rolls_back_actual_intake_origin_and_recovers) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 20.709s
+
+OK

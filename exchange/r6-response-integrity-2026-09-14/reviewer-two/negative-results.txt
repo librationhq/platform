@@ -1,0 +1,2702 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-response-integrity-2026-09-14/reviewer-two/negative-runtime/web
+
+ × src/console/reviewer-two.test.tsx > Dispatch preserves unknown status=409 with deceptive array 1141ms
+   → Unable to find an element with the text: /The action result could not be verified/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+        [33mclass[39m=[32m"dispatch"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 page unanswered · a named answer is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munanswered[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mescalation_task[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mffffffff-0000-4000-8000-000000000001[0m
+              [36m</span>[39m
+              [0m · card [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0meeeeeeee-0000-4000-8000-000000000001[0m
+              [36m</span>[39m
+              [0m · [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mseam[0m
+              [36m</span>[39m
+              [0m → [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0moncall-night[0m
+              [36m</span>[39m
+              [0m · sent [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m12h[0m
+              [36m</span>[39m
+              [0m · [0m
+              [0mack overdue[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mhidden[39m=[32m""[39m
+                [36m/>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mhidden[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview page acknowledgment[0m
+                [36m</button>[39m
+                [36m<section[39m
+                  [33maria-labelledby[39m=[32m"_r_0_-title"[39m
+                [36m>[39m
+                  [36m<h3[39m
+                    [33mid[39m=[32m"_r_0_-title"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mReview page acknowledgment[0m
+                  [36m</h3>[39m
+                  [36m<dl[39m
+                    [33mclass[39m=[32m"contactreview"[39m
+                  [36m>[39m
+                    [36m<dt>[39m
+                      [0mActing as[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mDean Rivera[0m
+                      [0m ([0m
+                      [0mdean-rivera[0m
+                      [0m) · [0m
+                      [0mExample Campus · Dean Rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mPage[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mcccccccc-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSubject[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mescalation_task[0m
+                      [0m · [0m
+                      [0mffffffff-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mCard[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0meeeeeeee-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mContact and channel[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0moncall-night[0m
+                      [0m · [0m
+                      [0mseam[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSent[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-09-14T09:00:00.123456+05:30[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mAcknowledgment deadline[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-09-14T10:00:00+05:30[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mStale mark[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNone[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mAcknowledged[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                  [36m</dl>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"wnote"[39m
+                  [36m>[39m
+                    [36m<b>[39m
+                      [0mThe page stops waiting.[0m
+                    [36m</b>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"wmeta"[39m
+                    [36m>[39m
+                      [0man answer by name — never the breach beneath it closed[0m
+                    [36m</span>[39m
+                  [36m</p>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"refused"[39m
+                    [33mrole[39m=[32m"status"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mThis attempt was refused. Return to editing and review the current record before confirming again.[0m
+                  [36m</p>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mBack to edit[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mCancel review[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"_r_0_-actor"[39m
+                      [33maria-label[39m=[32m"Acknowledge this page"[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mAcknowledge this page[0m
+                      [36m<small[39m
+                        [33mid[39m=[32m"_r_0_-actor"[39m
+                      [36m>[39m
+                        [0mby [0m
+                        [0mDean Rivera[0m
+                        [0m ([0m
+                        [0mdean-rivera[0m
+                        [0m)[0m
+                      [36m</small>[39m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</section>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 assigned · awaiting acknowledgment[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0massigned · unacknowledged[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0meeeeeeee-0000-4000-8000-000000000001[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0m→ [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mfacilities-day[0m
+              [36m</span>[39m
+              [0m · assigned [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m12h[0m
+              [36m</span>[39m
+              [0m · [0m
+              [0mack overdue[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"escmeta"[39m
+                  [36m>[39m
+                    [0mAn acknowledgment is the assignee's own act — and [0m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0mfacilities-day[0m
+                    [36m</span>[39m
+                    [0m is not at this seat.[0m
+                  [36m</p>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                  [36m>[39m
+                    [0mWhy you are closing this for facilities-day, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [33mmaxlength[39m=[32m"2000"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview acknowledgment closure[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                  [36m>[39m
+                    [0mThe seat that takes it now[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                    [33mmaxlength[39m=[32m"64"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                  [36m>[39m
+                    [0mMinutes allowed to acknowledge[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m"30"[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                  [36m>[39m
+                    [0mWhy this passes to another seat, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [33mmaxlength[39m=[32m"2000"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview reassignment[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0massign a case[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--card"[39m
+                [36m>[39m
+                  [0mThe card to assign, by its id[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--card"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--seat"[39m
+                [36m>[39m
+                  [0mThe seat that takes it[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--seat"[39m
+                  [33mmaxlength[39m=[32m"64"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--minutes"[39m
+                [36m>[39m
+                  [0mMinutes allowed to acknowledge[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--minutes"[39m
+                  [33minputmode[39m=[32m"numeric"[39m
+                  [33mtype[39m=[32m"text"[39m
+                  [33mvalue[39m=[32m"30"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview assignment[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+        [33mclass[39m=[32m"dispatch"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 page unanswered · a named answer is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munanswered[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mescalation_task[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mffffffff-0000-4000-8000-000000000001[0m
+              [36m</span>[39m
+              [0m · card [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0meeeeeeee-0000-4000-8000-000000000001[0m
+              [36m</span>[39m
+              [0m · [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mseam[0m
+              [36m</span>[39m
+              [0m → [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0moncall-night[0m
+              [36m</span>[39m
+              [0m · sent [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m12h[0m
+              [36m</span>[39m
+              [0m · [0m
+              [0mack overdue[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mhidden[39m=[32m""[39m
+                [36m/>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mhidden[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview page acknowledgment[0m
+                [36m</button>[39m
+                [36m<section[39m
+                  [33maria-labelledby[39m=[32m"_r_0_-title"[39m
+                [36m>[39m
+                  [36m<h3[39m
+                    [33mid[39m=[32m"_r_0_-title"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mReview page acknowledgment[0m
+                  [36m</h3>[39m
+                  [36m<dl[39m
+                    [33mclass[39m=[32m"contactreview"[39m
+                  [36m>[39m
+                    [36m<dt>[39m
+                      [0mActing as[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mDean Rivera[0m
+                      [0m ([0m
+                      [0mdean-rivera[0m
+                      [0m) · [0m
+                      [0mExample Campus · Dean Rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mPage[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mcccccccc-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSubject[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mescalation_task[0m
+                      [0m · [0m
+                      [0mffffffff-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mCard[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0meeeeeeee-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mContact and channel[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0moncall-night[0m
+                      [0m · [0m
+                      [0mseam[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSent[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-09-14T09:00:00.123456+05:30[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mAcknowledgment deadline[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-09-14T10:00:00+05:30[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mStale mark[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNone[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mAcknowledged[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                  [36m</dl>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"wnote"[39m
+                  [36m>[39m
+                    [36m<b>[39m
+                      [0mThe page stops waiting.[0m
+                    [36m</b>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"wmeta"[39m
+                    [36m>[39m
+                      [0man answer by name — never the breach beneath it closed[0m
+                    [36m</span>[39m
+                  [36m</p>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"refused"[39m
+                    [33mrole[39m=[32m"status"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mThis attempt was refused. Return to editing and review the current record before confirming again.[0m
+                  [36m</p>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mBack to edit[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mCancel review[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"_r_0_-actor"[39m
+                      [33maria-label[39m=[32m"Acknowledge this page"[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mAcknowledge this page[0m
+                      [36m<small[39m
+                        [33mid[39m=[32m"_r_0_-actor"[39m
+                      [36m>[39m
+                        [0mby [0m
+                        [0mDean Rivera[0m
+                        [0m ([0m
+                        [0mdean-rivera[0m
+                        [0m)[0m
+                      [36m</small>[39m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</section>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 assigned · awaiting acknowledgment[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0massigned · unacknowledged[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0meeeeeeee-0000-4000-8000-000000000001[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0m→ [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mfacilities-day[0m
+              [36m</span>[39m
+              [0m · assigned [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m12h[0m
+              [36m</span>[39m
+              [0m · [0m
+              [0mack overdue[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"escmeta"[39m
+                  [36m>[39m
+                    [0mAn acknowledgment is the assignee's own act — and [0m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0mfacilities-day[0m
+                    [36m</span>[39m
+                    [0m is not at this seat.[0m
+                  [36m</p>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                  [36m>[39m
+                    [0mWhy you are closing this for facilities-day, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [33mmaxlength[39m=[32m"2000"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview acknowledgment closure[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                  [36m>[39m
+                    [0mThe seat that takes it now[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                    [33mmaxlength[39m=[32m"64"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                  [36m>[39m
+                    [0mMinutes allowed to acknowledge[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m"30"[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                  [36m>[39m
+                    [0mWhy this passes to another seat, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [33mmaxlength[39m=[32m"2000"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview reassignment[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0massign a case[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--card"[39m
+                [36m>[39m
+                  [0mThe card to assign, by its id[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--card"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--seat"[39m
+                [36m>[39m
+                  [0mThe seat that takes it[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--seat"[39m
+                  [33mmaxlength[39m=[32m"64"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--minutes"[39m
+                [36m>[39m
+                  [0mMinutes allowed to acknowledge[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--minutes"[39m
+                  [33minputmode[39m=[32m"numeric"[39m
+                  [33mtype[39m=[32m"text"[39m
+                  [33mvalue[39m=[32m"30"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview assignment[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ↓ src/console/reviewer-two.test.tsx > Dispatch preserves unknown status=422 with deceptive array
+ ↓ src/console/reviewer-two.test.tsx > Contact keeps its narrower boundary at status=403
+ × src/console/reviewer-two.test.tsx > Contact keeps its narrower boundary at status=409 1033ms
+   → Unable to find an element with the text: /The close request’s outcome is unknown/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Unreached — the last inch"[39m
+        [33mclass[39m=[32m"escalations"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 unreached · a named human is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munreached[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mesc-to-close[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhy"[39m
+            [36m>[39m
+              [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0mnotice owned by [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mops-lead[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0murgent[0m
+              [36m</span>[39m
+              [0m · waiting [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m34d[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mhidden[39m=[32m""[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [36m>[39m
+                    [0mHow you reached them, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                    [33mvalue[39m=[32m"Fictional contact description."[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mhidden[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview contact claim[0m
+                [36m</button>[39m
+                [36m<section[39m
+                  [33maria-labelledby[39m=[32m"_r_5_-title"[39m
+                [36m>[39m
+                  [36m<h3[39m
+                    [33mid[39m=[32m"_r_5_-title"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mReview contact claim[0m
+                  [36m</h3>[39m
+                  [36m<dl[39m
+                    [33mclass[39m=[32m"contactreview"[39m
+                  [36m>[39m
+                    [36m<dt>[39m
+                      [0mPerson[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mesc-to-close[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mContact task[0m
+                    [36m</dt>[39m
+                    [36m<dd[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice[0m
+                    [36m</dt>[39m
+                    [36m<dd[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mOpened[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-08-11T14:31:00.000Z[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mWhy they are unreached[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHigh need[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice owner[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mops-lead[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice urgency[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0murgent[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHarm correction[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice state[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mnotice_active[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mActing operator[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mDean Rivera[0m
+                      [0m · [0m
+                      [0mdean-rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSeat[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mFictional campus · Dean Rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHow you reached them, in your words[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mFictional contact description.[0m
+                    [36m</dd>[39m
+                  [36m</dl>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"wnote"[39m
+                  [36m>[39m
+                    [36m<b>[39m
+                      [0mOne person comes off the last inch.[0m
+                    [36m</b>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"wmeta"[39m
+                    [36m>[39m
+                      [0myour claim to have reached them — never a delivery the wire proved[0m
+                    [36m</span>[39m
+                  [36m</p>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"refused"[39m
+                    [33mrole[39m=[32m"status"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mthe close was refused (409)[0m
+                  [36m</p>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mBack to edit[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mCancel review[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"_r_5_-actor"[39m
+                      [33maria-label[39m=[32m"Close this contact task"[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mClose this contact task[0m
+                      [36m<small[39m
+                        [33mid[39m=[32m"_r_5_-actor"[39m
+                      [36m>[39m
+                        [0mclosed by [0m
+                        [0mDean Rivera[0m
+                        [0m · reason required[0m
+                      [36m</small>[39m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</section>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Unreached — the last inch"[39m
+        [33mclass[39m=[32m"escalations"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 unreached · a named human is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munreached[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mesc-to-close[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhy"[39m
+            [36m>[39m
+              [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0mnotice owned by [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mops-lead[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0murgent[0m
+              [36m</span>[39m
+              [0m · waiting [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m34d[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mhidden[39m=[32m""[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [36m>[39m
+                    [0mHow you reached them, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                    [33mvalue[39m=[32m"Fictional contact description."[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mhidden[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview contact claim[0m
+                [36m</button>[39m
+                [36m<section[39m
+                  [33maria-labelledby[39m=[32m"_r_5_-title"[39m
+                [36m>[39m
+                  [36m<h3[39m
+                    [33mid[39m=[32m"_r_5_-title"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mReview contact claim[0m
+                  [36m</h3>[39m
+                  [36m<dl[39m
+                    [33mclass[39m=[32m"contactreview"[39m
+                  [36m>[39m
+                    [36m<dt>[39m
+                      [0mPerson[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mesc-to-close[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mContact task[0m
+                    [36m</dt>[39m
+                    [36m<dd[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice[0m
+                    [36m</dt>[39m
+                    [36m<dd[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mOpened[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-08-11T14:31:00.000Z[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mWhy they are unreached[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHigh need[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice owner[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mops-lead[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice urgency[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0murgent[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHarm correction[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice state[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mnotice_active[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mActing operator[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mDean Rivera[0m
+                      [0m · [0m
+                      [0mdean-rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSeat[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mFictional campus · Dean Rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHow you reached them, in your words[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mFictional contact description.[0m
+                    [36m</dd>[39m
+                  [36m</dl>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"wnote"[39m
+                  [36m>[39m
+                    [36m<b>[39m
+                      [0mOne person comes off the last inch.[0m
+                    [36m</b>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"wmeta"[39m
+                    [36m>[39m
+                      [0myour claim to have reached them — never a delivery the wire proved[0m
+                    [36m</span>[39m
+                  [36m</p>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"refused"[39m
+                    [33mrole[39m=[32m"status"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mthe close was refused (409)[0m
+                  [36m</p>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mBack to edit[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mCancel review[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"_r_5_-actor"[39m
+                      [33maria-label[39m=[32m"Close this contact task"[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mClose this contact task[0m
+                      [36m<small[39m
+                        [33mid[39m=[32m"_r_5_-actor"[39m
+                      [36m>[39m
+                        [0mclosed by [0m
+                        [0mDean Rivera[0m
+                        [0m · reason required[0m
+                      [36m</small>[39m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</section>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ↓ src/console/reviewer-two.test.tsx > Contact keeps its narrower boundary at status=422
+ ↓ src/console/reviewer-two.test.tsx > proper nested validation metadata stays private while both adapters preserve fresh-review recovery
+ ↓ src/console/reviewer-two.test.tsx > Contact current401 redacts before delayed valid-shaped body and never refocuses after recovery begins
+ ↓ src/console/reviewer-two.test.tsx > same structural 403 is admitted by Dispatch but not Contact
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > Dispatch preserves unknown status=409 with deceptive array
+TestingLibraryElementError: Unable to find an element with the text: /The action result could not be verified/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+        [33mclass[39m=[32m"dispatch"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 page unanswered · a named answer is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munanswered[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mescalation_task[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mffffffff-0000-4000-8000-000000000001[0m
+              [36m</span>[39m
+              [0m · card [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0meeeeeeee-0000-4000-8000-000000000001[0m
+              [36m</span>[39m
+              [0m · [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mseam[0m
+              [36m</span>[39m
+              [0m → [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0moncall-night[0m
+              [36m</span>[39m
+              [0m · sent [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m12h[0m
+              [36m</span>[39m
+              [0m · [0m
+              [0mack overdue[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mhidden[39m=[32m""[39m
+                [36m/>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mhidden[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview page acknowledgment[0m
+                [36m</button>[39m
+                [36m<section[39m
+                  [33maria-labelledby[39m=[32m"_r_0_-title"[39m
+                [36m>[39m
+                  [36m<h3[39m
+                    [33mid[39m=[32m"_r_0_-title"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mReview page acknowledgment[0m
+                  [36m</h3>[39m
+                  [36m<dl[39m
+                    [33mclass[39m=[32m"contactreview"[39m
+                  [36m>[39m
+                    [36m<dt>[39m
+                      [0mActing as[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mDean Rivera[0m
+                      [0m ([0m
+                      [0mdean-rivera[0m
+                      [0m) · [0m
+                      [0mExample Campus · Dean Rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mPage[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mcccccccc-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSubject[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mescalation_task[0m
+                      [0m · [0m
+                      [0mffffffff-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mCard[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0meeeeeeee-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mContact and channel[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0moncall-night[0m
+                      [0m · [0m
+                      [0mseam[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSent[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-09-14T09:00:00.123456+05:30[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mAcknowledgment deadline[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-09-14T10:00:00+05:30[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mStale mark[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNone[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mAcknowledged[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                  [36m</dl>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"wnote"[39m
+                  [36m>[39m
+                    [36m<b>[39m
+                      [0mThe page stops waiting.[0m
+                    [36m</b>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"wmeta"[39m
+                    [36m>[39m
+                      [0man answer by name — never the breach beneath it closed[0m
+                    [36m</span>[39m
+                  [36m</p>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"refused"[39m
+                    [33mrole[39m=[32m"status"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mThis attempt was refused. Return to editing and review the current record before confirming again.[0m
+                  [36m</p>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mBack to edit[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mCancel review[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"_r_0_-actor"[39m
+                      [33maria-label[39m=[32m"Acknowledge this page"[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mAcknowledge this page[0m
+                      [36m<small[39m
+                        [33mid[39m=[32m"_r_0_-actor"[39m
+                      [36m>[39m
+                        [0mby [0m
+                        [0mDean Rivera[0m
+                        [0m ([0m
+                        [0mdean-rivera[0m
+                        [0m)[0m
+                      [36m</small>[39m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</section>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 assigned · awaiting acknowledgment[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0massigned · unacknowledged[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0meeeeeeee-0000-4000-8000-000000000001[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0m→ [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mfacilities-day[0m
+              [36m</span>[39m
+              [0m · assigned [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m12h[0m
+              [36m</span>[39m
+              [0m · [0m
+              [0mack overdue[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"escmeta"[39m
+                  [36m>[39m
+                    [0mAn acknowledgment is the assignee's own act — and [0m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0mfacilities-day[0m
+                    [36m</span>[39m
+                    [0m is not at this seat.[0m
+                  [36m</p>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                  [36m>[39m
+                    [0mWhy you are closing this for facilities-day, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [33mmaxlength[39m=[32m"2000"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview acknowledgment closure[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                  [36m>[39m
+                    [0mThe seat that takes it now[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                    [33mmaxlength[39m=[32m"64"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                  [36m>[39m
+                    [0mMinutes allowed to acknowledge[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m"30"[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                  [36m>[39m
+                    [0mWhy this passes to another seat, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [33mmaxlength[39m=[32m"2000"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview reassignment[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0massign a case[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--card"[39m
+                [36m>[39m
+                  [0mThe card to assign, by its id[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--card"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--seat"[39m
+                [36m>[39m
+                  [0mThe seat that takes it[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--seat"[39m
+                  [33mmaxlength[39m=[32m"64"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--minutes"[39m
+                [36m>[39m
+                  [0mMinutes allowed to acknowledge[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--minutes"[39m
+                  [33minputmode[39m=[32m"numeric"[39m
+                  [33mtype[39m=[32m"text"[39m
+                  [33mvalue[39m=[32m"30"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview assignment[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+        [33mclass[39m=[32m"dispatch"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 page unanswered · a named answer is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munanswered[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mescalation_task[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mffffffff-0000-4000-8000-000000000001[0m
+              [36m</span>[39m
+              [0m · card [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0meeeeeeee-0000-4000-8000-000000000001[0m
+              [36m</span>[39m
+              [0m · [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mseam[0m
+              [36m</span>[39m
+              [0m → [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0moncall-night[0m
+              [36m</span>[39m
+              [0m · sent [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m12h[0m
+              [36m</span>[39m
+              [0m · [0m
+              [0mack overdue[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mhidden[39m=[32m""[39m
+                [36m/>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mhidden[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview page acknowledgment[0m
+                [36m</button>[39m
+                [36m<section[39m
+                  [33maria-labelledby[39m=[32m"_r_0_-title"[39m
+                [36m>[39m
+                  [36m<h3[39m
+                    [33mid[39m=[32m"_r_0_-title"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mReview page acknowledgment[0m
+                  [36m</h3>[39m
+                  [36m<dl[39m
+                    [33mclass[39m=[32m"contactreview"[39m
+                  [36m>[39m
+                    [36m<dt>[39m
+                      [0mActing as[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mDean Rivera[0m
+                      [0m ([0m
+                      [0mdean-rivera[0m
+                      [0m) · [0m
+                      [0mExample Campus · Dean Rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mPage[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mcccccccc-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSubject[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mescalation_task[0m
+                      [0m · [0m
+                      [0mffffffff-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mCard[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0meeeeeeee-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mContact and channel[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0moncall-night[0m
+                      [0m · [0m
+                      [0mseam[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSent[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-09-14T09:00:00.123456+05:30[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mAcknowledgment deadline[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-09-14T10:00:00+05:30[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mStale mark[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNone[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mAcknowledged[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                  [36m</dl>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"wnote"[39m
+                  [36m>[39m
+                    [36m<b>[39m
+                      [0mThe page stops waiting.[0m
+                    [36m</b>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"wmeta"[39m
+                    [36m>[39m
+                      [0man answer by name — never the breach beneath it closed[0m
+                    [36m</span>[39m
+                  [36m</p>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"refused"[39m
+                    [33mrole[39m=[32m"status"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mThis attempt was refused. Return to editing and review the current record before confirming again.[0m
+                  [36m</p>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mBack to edit[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mCancel review[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"_r_0_-actor"[39m
+                      [33maria-label[39m=[32m"Acknowledge this page"[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mAcknowledge this page[0m
+                      [36m<small[39m
+                        [33mid[39m=[32m"_r_0_-actor"[39m
+                      [36m>[39m
+                        [0mby [0m
+                        [0mDean Rivera[0m
+                        [0m ([0m
+                        [0mdean-rivera[0m
+                        [0m)[0m
+                      [36m</small>[39m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</section>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 assigned · awaiting acknowledgment[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0massigned · unacknowledged[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0meeeeeeee-0000-4000-8000-000000000001[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0m→ [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mfacilities-day[0m
+              [36m</span>[39m
+              [0m · assigned [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m12h[0m
+              [36m</span>[39m
+              [0m · [0m
+              [0mack overdue[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"escmeta"[39m
+                  [36m>[39m
+                    [0mAn acknowledgment is the assignee's own act — and [0m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0mfacilities-day[0m
+                    [36m</span>[39m
+                    [0m is not at this seat.[0m
+                  [36m</p>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                  [36m>[39m
+                    [0mWhy you are closing this for facilities-day, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [33mmaxlength[39m=[32m"2000"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview acknowledgment closure[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                  [36m>[39m
+                    [0mThe seat that takes it now[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                    [33mmaxlength[39m=[32m"64"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                  [36m>[39m
+                    [0mMinutes allowed to acknowledge[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m"30"[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                  [36m>[39m
+                    [0mWhy this passes to another seat, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [33mmaxlength[39m=[32m"2000"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview reassignment[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0massign a case[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--card"[39m
+                [36m>[39m
+                  [0mThe card to assign, by its id[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--card"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--seat"[39m
+                [36m>[39m
+                  [0mThe seat that takes it[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--seat"[39m
+                  [33mmaxlength[39m=[32m"64"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"assign--minutes"[39m
+                [36m>[39m
+                  [0mMinutes allowed to acknowledge[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"assign--minutes"[39m
+                  [33minputmode[39m=[32m"numeric"[39m
+                  [33mtype[39m=[32m"text"[39m
+                  [33mvalue[39m=[32m"30"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview assignment[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/reviewer-two.test.tsx:12:54
+     10| it.each([[409,{detail:[issue]}],[422,{detail:[issue,{...issue,msg:' \u…
+     11|  const ui=await mount({final:async()=>response(body,status as number)})
+     12|  fireEvent.click(await open(ui,'page_ack'));await ui.findByText(/The a…
+       |                                                      ^
+     13|  fireEvent.click(ui.getByRole('button',{name:'Back to edit'}))
+     14|  const opener=ui.getByRole('button',{name:'Review page acknowledgment'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > Contact keeps its narrower boundary at status=409
+TestingLibraryElementError: Unable to find an element with the text: /The close request’s outcome is unknown/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Unreached — the last inch"[39m
+        [33mclass[39m=[32m"escalations"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 unreached · a named human is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munreached[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mesc-to-close[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhy"[39m
+            [36m>[39m
+              [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0mnotice owned by [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mops-lead[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0murgent[0m
+              [36m</span>[39m
+              [0m · waiting [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m34d[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mhidden[39m=[32m""[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [36m>[39m
+                    [0mHow you reached them, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                    [33mvalue[39m=[32m"Fictional contact description."[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mhidden[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview contact claim[0m
+                [36m</button>[39m
+                [36m<section[39m
+                  [33maria-labelledby[39m=[32m"_r_5_-title"[39m
+                [36m>[39m
+                  [36m<h3[39m
+                    [33mid[39m=[32m"_r_5_-title"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mReview contact claim[0m
+                  [36m</h3>[39m
+                  [36m<dl[39m
+                    [33mclass[39m=[32m"contactreview"[39m
+                  [36m>[39m
+                    [36m<dt>[39m
+                      [0mPerson[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mesc-to-close[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mContact task[0m
+                    [36m</dt>[39m
+                    [36m<dd[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice[0m
+                    [36m</dt>[39m
+                    [36m<dd[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mOpened[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-08-11T14:31:00.000Z[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mWhy they are unreached[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHigh need[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice owner[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mops-lead[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice urgency[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0murgent[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHarm correction[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice state[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mnotice_active[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mActing operator[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mDean Rivera[0m
+                      [0m · [0m
+                      [0mdean-rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSeat[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mFictional campus · Dean Rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHow you reached them, in your words[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mFictional contact description.[0m
+                    [36m</dd>[39m
+                  [36m</dl>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"wnote"[39m
+                  [36m>[39m
+                    [36m<b>[39m
+                      [0mOne person comes off the last inch.[0m
+                    [36m</b>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"wmeta"[39m
+                    [36m>[39m
+                      [0myour claim to have reached them — never a delivery the wire proved[0m
+                    [36m</span>[39m
+                  [36m</p>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"refused"[39m
+                    [33mrole[39m=[32m"status"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mthe close was refused (409)[0m
+                  [36m</p>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mBack to edit[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mCancel review[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"_r_5_-actor"[39m
+                      [33maria-label[39m=[32m"Close this contact task"[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mClose this contact task[0m
+                      [36m<small[39m
+                        [33mid[39m=[32m"_r_5_-actor"[39m
+                      [36m>[39m
+                        [0mclosed by [0m
+                        [0mDean Rivera[0m
+                        [0m · reason required[0m
+                      [36m</small>[39m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</section>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Unreached — the last inch"[39m
+        [33mclass[39m=[32m"escalations"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 unreached · a named human is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munreached[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mesc-to-close[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhy"[39m
+            [36m>[39m
+              [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0mnotice owned by [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mops-lead[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0murgent[0m
+              [36m</span>[39m
+              [0m · waiting [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m34d[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mhidden[39m=[32m""[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [36m>[39m
+                    [0mHow you reached them, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                    [33mvalue[39m=[32m"Fictional contact description."[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mhidden[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview contact claim[0m
+                [36m</button>[39m
+                [36m<section[39m
+                  [33maria-labelledby[39m=[32m"_r_5_-title"[39m
+                [36m>[39m
+                  [36m<h3[39m
+                    [33mid[39m=[32m"_r_5_-title"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mReview contact claim[0m
+                  [36m</h3>[39m
+                  [36m<dl[39m
+                    [33mclass[39m=[32m"contactreview"[39m
+                  [36m>[39m
+                    [36m<dt>[39m
+                      [0mPerson[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mesc-to-close[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mContact task[0m
+                    [36m</dt>[39m
+                    [36m<dd[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice[0m
+                    [36m</dt>[39m
+                    [36m<dd[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mOpened[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-08-11T14:31:00.000Z[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mWhy they are unreached[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHigh need[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice owner[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mops-lead[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice urgency[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0murgent[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHarm correction[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mNo[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mNotice state[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mnotice_active[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mActing operator[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mDean Rivera[0m
+                      [0m · [0m
+                      [0mdean-rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSeat[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mFictional campus · Dean Rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mHow you reached them, in your words[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mFictional contact description.[0m
+                    [36m</dd>[39m
+                  [36m</dl>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"wnote"[39m
+                  [36m>[39m
+                    [36m<b>[39m
+                      [0mOne person comes off the last inch.[0m
+                    [36m</b>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"wmeta"[39m
+                    [36m>[39m
+                      [0myour claim to have reached them — never a delivery the wire proved[0m
+                    [36m</span>[39m
+                  [36m</p>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"refused"[39m
+                    [33mrole[39m=[32m"status"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mthe close was refused (409)[0m
+                  [36m</p>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mBack to edit[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mCancel review[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"_r_5_-actor"[39m
+                      [33maria-label[39m=[32m"Close this contact task"[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mClose this contact task[0m
+                      [36m<small[39m
+                        [33mid[39m=[32m"_r_5_-actor"[39m
+                      [36m>[39m
+                        [0mclosed by [0m
+                        [0mDean Rivera[0m
+                        [0m · reason required[0m
+                      [36m</small>[39m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</section>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/reviewer-two.test.tsx:22:11
+     20|  fireEvent.change(ui.getByLabelText('How you reached them, in your wor…
+     21|  fireEvent.click(ui.getByRole('button',{name:'Review contact claim'}))…
+     22|  await ui.findByText(/The close request’s outcome is unknown/)
+       |           ^
+     23|  fireEvent.click(ui.getByRole('button',{name:'Cancel review'}))
+     24|  const opener=ui.queryByRole('button',{name:'Review contact claim'}) a…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 skipped (8)
+   Start at  21:43:15
+   Duration  2.97s (transform 74ms, setup 0ms, import 170ms, tests 2.18s, environment 523ms)
+

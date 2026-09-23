@@ -1,0 +1,40 @@
+{
+  "status": "bounded maker verification, independent rechecks required",
+  "passed": 138,
+  "failed": 0,
+  "case_split": {
+    "CancelledPreparationProbe.test.tsx": 3,
+    "HoldsPreparationOwnership.test.tsx": 17,
+    "HoldsRecovery.test.tsx": 20,
+    "HoldsRemovalProbe.test.tsx": 2,
+    "HoldsReview.test.tsx": 36,
+    "SessionPropagationMatrix.test.tsx": 60
+  },
+  "duration_seconds": 7.42,
+  "strict_typescript": {
+    "exit": 0,
+    "diagnostics": 0
+  },
+  "red_probe": {
+    "failed": 2,
+    "passed": 1,
+    "source": "exact v2 runtime;3 independent probe methods; only module imports adapted"
+  },
+  "reconstruction": {
+    "own_targets": 3,
+    "cumulative_targets": 50,
+    "fuzz": 0,
+    "exact_hashes": true
+  },
+  "artifacts": {
+    "red-baseline-probe.txt": "9e221fdd70943dee214d137a047b2356d93c68361584413ee2c872ef87fd478d",
+    "first-cure.txt": "9b46b3a7f71b16b3a1045e6f7d31b2c6bbccafde2211bd0d09b6057ac351ad97",
+    "final-tests.txt": "bbff8acab82a49f10579c32bed78b02f941c7f793c602e0c07ebb1d40799ed53",
+    "final-tests.json": "065ff3122feff717c9abf0867a06c51056b48c408800a2b7ab2c3e693876d31e",
+    "typecheck-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ownership-only.patch": "80c29792e3dbe0653de382b8f31ef9691c233fd3df064c691f1d9f13a8f553a6",
+    "candidate.patch": "4faffd83229e77518ed843c3df4685f3035cf25f7c96ae5dd43ae4cd8b26e092",
+    "source-manifest.json": "621120b65227df8a10b6b5bb273d086753f6169671e318031c32f2d774823d7f",
+    "prepare.py": "14d5e4645b4ee0edb385d49975702c93ee96c32399a80af225c4b2bc637648bf"
+  }
+}

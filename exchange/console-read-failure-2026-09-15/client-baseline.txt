@@ -1,0 +1,115 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-read-failure-2026-09-15/candidate/web
+
+ ❯ src/console/ConsoleReadFailure.test.tsx (9 tests | 6 failed) 135ms
+   × dispatch rejects malformed evidence without absence or decoder-body claims 80ms
+   × dispatch rejects undecodable evidence without absence or decoder-body claims 9ms
+   × escalations rejects malformed evidence without absence or decoder-body claims 6ms
+   × escalations rejects undecodable evidence without absence or decoder-body claims 6ms
+   × quarantine rejects malformed evidence without absence or decoder-body claims 4ms
+   × quarantine rejects undecodable evidence without absence or decoder-body claims 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > dispatch rejects malformed evidence without absence or decoder-body claims
+AssertionError: expected 'the dispatch lane could not be read —…' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "the dispatch lane could not be read — the read answered with no record"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > dispatch rejects undecodable evidence without absence or decoder-body claims
+AssertionError: expected 'the dispatch lane could not be read —…' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "the dispatch lane could not be read — Unexpected token 'P', "PRIVATE-RE"... is not valid JSON"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > escalations rejects malformed evidence without absence or decoder-body claims
+AssertionError: expected 'the last inch could not be read from …' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "the last inch could not be read from this seat — the read answered with no record"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > escalations rejects undecodable evidence without absence or decoder-body claims
+AssertionError: expected 'the last inch could not be read from …' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "the last inch could not be read from this seat — Unexpected token 'P', "PRIVATE-RE"... is not valid JSON"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > quarantine rejects malformed evidence without absence or decoder-body claims
+AssertionError: expected 'what the machine destroyed could not …' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "what the machine destroyed could not be read from this seat — the read answered with no record"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > quarantine rejects undecodable evidence without absence or decoder-body claims
+AssertionError: expected 'what the machine destroyed could not …' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "what the machine destroyed could not be read from this seat — Unexpected token 'P', "PRIVATE-RE"... is not valid JSON"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 3 passed (9)
+   Start at  03:23:02
+   Duration  956ms (transform 111ms, setup 0ms, import 209ms, tests 135ms, environment 510ms)
+

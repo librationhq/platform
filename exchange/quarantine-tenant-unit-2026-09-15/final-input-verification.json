@@ -1,0 +1,22 @@
+{
+  "baseline01": {
+    "input_count": 281,
+    "changes_now": []
+  },
+  "candidate01": {
+    "input_count": 282,
+    "changes_now": []
+  },
+  "diagnostic01": {
+    "input_count": 282,
+    "changes_now": []
+  },
+  "inherited-grant01": {
+    "input_count": 282,
+    "changes_now": []
+  },
+  "hypothetical-grant01": {
+    "input_count": 282,
+    "changes_now": []
+  }
+}

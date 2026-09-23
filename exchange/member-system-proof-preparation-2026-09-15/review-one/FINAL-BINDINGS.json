@@ -1,0 +1,80 @@
+{
+  "status": "Independent source/instrument and root-run evidence review, bounded approval only",
+  "subject_bindings": {
+    "exchange/member-system-proof-preparation-2026-09-15/run.py": "63f1382794dbae3645e443ecb8fdd4d7923945e9dbe4e2dbee991cff4e54e8f9",
+    "exchange/member-system-proof-preparation-2026-09-15/RUNTIME-SOURCES.json": "8fe0cfd5a836af67968105a3ad4335571d7ca4ff35bba7ed5ffc3164bcd42a84",
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7",
+    "exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py": "2403f0f10b225c6f1edbf04d6b7d2cb39f52362aa88cb2b957e47bea6acf530b"
+  },
+  "named_inputs_count": 18,
+  "current_named_input_hashes": {
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/store/anchor.py": "20401f272c60da2814f61370c214f566fc6feda08baa65bff6296852988dff0e",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/store/merkle.py": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/export.py": "5124f02a8a724a099886002e0febbd3dffde3ed76df6bde1600e82123acab31a",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/tenancy.py": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/store/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/tenant_checkpoints.prospective.sql": "5b4dec4592a094593daa835843a9d9244ea10d0617c361eb238b298886c84336",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/store/anchor.py": "f586fd9bd563754f069e1e92116fc74020bc60c24018cc493e0d5ee0544ae419",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/store/merkle.py": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/proof/verify.py": "c5da34903da8fae34d3a0b7c22a69fee6a0b3b2f57ec7f679edf2851698a728c",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/proof/export.py": "65ed8f7aec428b239fdd1ff4a653968de332d7535484f437a8cdbee14e46291f",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tenancy.py": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py": "2403f0f10b225c6f1edbf04d6b7d2cb39f52362aa88cb2b957e47bea6acf530b",
+    "/opt/homebrew/bin/openssl": "25f77fa08a8eeae132018418cde8b2a36f87dccf2e196a91fb235d51503a65e3",
+    "/private/tmp/libration-r6-py312-olh27u7l/bin/python": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "current_inputs_match_manifest": true,
+  "runs": {
+    "baseline01": {
+      "results_path": "exchange/member-system-proof-preparation-2026-09-15/baseline01/RESULTS.json",
+      "results_sha256": "12db95662e97ca9a5ac39a6fbf42bf3e9e49016a1003a5d0c062836045061c17",
+      "tests_path": "exchange/member-system-proof-preparation-2026-09-15/baseline01/tests.txt",
+      "tests_sha256": "863aa7f9fc6ddd083d5c59c4df824f7f33632174894409c8c3447129f227bbea",
+      "summary": {
+        "mode": "baseline",
+        "success": false,
+        "tests_run": 29,
+        "failures": 6,
+        "errors": 0,
+        "skipped": 0,
+        "tests_successful": false,
+        "drift": [],
+        "final_hashes_complete": true,
+        "scratch_removed": true,
+        "elapsed_seconds": 0.8792627920629457
+      },
+      "before_matches_manifest": true,
+      "recorded_runner_matches_current": true,
+      "recorded_manifest_matches_current": true
+    },
+    "candidate01-run": {
+      "results_path": "exchange/member-system-proof-preparation-2026-09-15/candidate01-run/RESULTS.json",
+      "results_sha256": "0e38aa1849e905acc29145f769fe2b76401c9e8af7cd8680b542495050a8733e",
+      "tests_path": "exchange/member-system-proof-preparation-2026-09-15/candidate01-run/tests.txt",
+      "tests_sha256": "e376236e20a766bca817d35dba6115fab1f591c7ba9e462ec54ca4e2a80a9cf5",
+      "summary": {
+        "mode": "candidate",
+        "success": true,
+        "tests_run": 29,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "tests_successful": true,
+        "drift": [],
+        "final_hashes_complete": true,
+        "scratch_removed": true,
+        "elapsed_seconds": 0.862692957976833
+      },
+      "before_matches_manifest": true,
+      "recorded_runner_matches_current": true,
+      "recorded_manifest_matches_current": true
+    }
+  },
+  "reviewer_ran_harness_or_tests": false,
+  "db_sql_producer_exporter_service_network_execution_qualified": false,
+  "final_report_sha256": "6caed4be895c0d1acdef7c3ffb577d964e2b64666a88edf6f3c3a4c94678ca60"
+}

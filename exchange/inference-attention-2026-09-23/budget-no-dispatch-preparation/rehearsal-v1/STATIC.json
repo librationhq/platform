@@ -1,0 +1,31 @@
+{
+  "target_imports": false,
+  "target_execution": false,
+  "selected_module_count": 86,
+  "empty_modules": 11,
+  "sql_count": 165,
+  "selected_method_count": 9,
+  "all_budget_class_ASTs_unchanged": true,
+  "test_top_level_definition_changes": [
+    "load_tests"
+  ],
+  "launcher_function_AST_changes": [
+    "bindings",
+    "child"
+  ],
+  "unchanged_launcher_functions": [
+    "snapshot",
+    "public_ca_observation",
+    "subject_modules",
+    "main"
+  ],
+  "all_prior_83_aliases_unchanged": true,
+  "all_prior_163_SQL_unchanged": true,
+  "reference_occurrences": 566,
+  "reference_paths": 295,
+  "all_references_rehashed": true,
+  "execution_enabled": false,
+  "guard_count": 32,
+  "fold_allowance": 1,
+  "HTTP9890_denied": true
+}

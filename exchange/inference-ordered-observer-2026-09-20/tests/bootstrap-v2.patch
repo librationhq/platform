@@ -1,0 +1,11 @@
+--- exchange/inference-ordered-observer-2026-09-20/tests/legacy-bootstrap.sql
++++ exchange/inference-ordered-observer-2026-09-20/tests/legacy-bootstrap-v2.sql
+@@ -12,7 +12,7 @@
+ INSERT INTO spine.inference_attempt_scopes VALUES
+  ('ef000000-0000-4000-8000-000000000002','attempt_fixture_runner');
+ INSERT INTO spine.ai_model_routing(step,rank,provider,model_id,model_version,authority,cite,ratified_at)
+- VALUES('u1',0,'anthropic','fictional-effective-legacy','fictional-v1','FOUNDER_RATIFIED','FIXTURE 2026-09-20','2199-01-01');
++ VALUES('u1',0,'anthropic','fictional-effective-legacy','fictional-v1','FOUNDER_RATIFIED','FIXTURE 2026-09-20','2199-01-02');
+ CREATE TABLE spine.ordered_legacy_fixture(kind text PRIMARY KEY,tenant_id uuid NOT NULL,
+  card_id uuid NOT NULL,attempt_id uuid NOT NULL,settlement_id uuid,snapshot jsonb,terminal_snapshot jsonb,observation_snapshot jsonb,snapshot_text text,terminal_text text,observation_text text);
+ REVOKE ALL ON spine.ordered_legacy_fixture FROM PUBLIC,spine_app;

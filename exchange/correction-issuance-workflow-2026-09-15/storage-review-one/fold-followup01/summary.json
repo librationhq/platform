@@ -1,0 +1,61 @@
+{
+  "run": 2,
+  "success": false,
+  "failures": [
+    [
+      "__main__.StorageReview.test_insert_cannot_reuse_deleted_pending_id_after_commit_wait",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-review-one/fold_followup.py\", line 91, in test_insert_cannot_reuse_deleted_pending_id_after_commit_wait\n    self.reuse_during_commit('insert')\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-review-one/fold_followup.py\", line 87, in reuse_during_commit\n    self.assertFalse(result['accepted'],'A write that passed its BEFORE check before commit must not reuse a now-owned deleted source')\nAssertionError: True is not false : A write that passed its BEFORE check before commit must not reuse a now-owned deleted source\n"
+    ],
+    [
+      "__main__.StorageReview.test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-review-one/fold_followup.py\", line 94, in test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait\n    self.reuse_during_commit('update')\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-review-one/fold_followup.py\", line 87, in reuse_during_commit\n    self.assertFalse(result['accepted'],'A write that passed its BEFORE check before commit must not reuse a now-owned deleted source')\nAssertionError: True is not false : A write that passed its BEFORE check before commit must not reuse a now-owned deleted source\n"
+    ]
+  ],
+  "errors": [],
+  "observations": {
+    "insert": {
+      "accepted": true,
+      "outcome_before_fold": {
+        "status": "pending"
+      },
+      "fold": {
+        "sealed": 1,
+        "quarantined": 0
+      },
+      "outcome": {
+        "status": "sealed",
+        "event_id": "194af190-9200-475a-ba34-a6578fb1aa32"
+      },
+      "sealed_reason": "A different fictional reason introduced during cleanup.",
+      "current_reason": "A different fictional reason introduced during cleanup.",
+      "retained_original_staging_id": "f248b2a2-b1c8-492a-8d22-21fb1ec65a12"
+    },
+    "update": {
+      "accepted": true,
+      "outcome_before_fold": {
+        "status": "pending"
+      },
+      "fold": {
+        "sealed": 1,
+        "quarantined": 0
+      },
+      "outcome": {
+        "status": "sealed",
+        "event_id": "b5f31c05-07f6-4907-adfb-b192f681ae5d"
+      },
+      "sealed_reason": "A different fictional reason introduced during cleanup.",
+      "current_reason": "A different fictional reason introduced during cleanup.",
+      "retained_original_staging_id": "56c79535-8a27-4b8f-85c3-1b9203cda06f"
+    }
+  },
+  "seconds": 16.705145208048634,
+  "input_count": 268,
+  "all_inputs_unchanged": true,
+  "owned_worker_absent": true,
+  "cleanup": [
+    "absence, loopback port and immutable local image verified",
+    "created spine-intake-test-pg-4317",
+    "label-checked container and volume removal"
+  ],
+  "migration_count": 129
+}

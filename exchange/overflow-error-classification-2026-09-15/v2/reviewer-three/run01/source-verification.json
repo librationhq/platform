@@ -1,0 +1,13 @@
+{
+  "selected": 62,
+  "compiled": 59,
+  "changed": [
+    "packages/spine/console/quarantine_review.py",
+    "packages/spine/intake/damper.py",
+    "packages/spine/tests/test_overflow_error_classification.py"
+  ],
+  "patch_stdout": "patching file 'packages/spine/intake/damper.py'\npatching file 'packages/spine/console/quarantine_review.py'\npatching file 'packages/spine/tests/test_overflow_error_classification.py'\n",
+  "patch_stderr": "",
+  "evidence_files_verified": 35,
+  "previous_seven_test_prefix_unchanged": true
+}

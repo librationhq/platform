@@ -1,0 +1,96 @@
+{
+  "scope": "Narrow fixture-only successor after actual missing sequence privilege; no execution or candidate approval.",
+  "outputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests02/fixture.sql",
+      "sha256": "877463f9fdcaaa65724f1fafdc5e505d14978e71b2baa4fec72c0a614514842f",
+      "bytes": 3200
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests02/fixture.patch",
+      "sha256": "99d370547eda17dc39c031d11ec345f235e14317c8d83e98a8d8b017be58d622",
+      "bytes": 698
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests02/README.md",
+      "sha256": "fc33ad6dcbbb1ac76951f1989c90bbb16414f6e01d49cfedfffb16c25563f8ae",
+      "bytes": 1764
+    }
+  ],
+  "inputs_preserved": [
+    {
+      "path": "db/migrations/0096_the_staged_seals_learn_their_order.sql",
+      "sha256": "071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157",
+      "bytes": 6958
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "bytes": 4177
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/fixture.sql",
+      "sha256": "7db0db5651badbb4549927807e7298b626035d7a27a90cb974a8cbdf93b92851",
+      "bytes": 3034
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py",
+      "sha256": "642f0f8e6099fbb01b40a035293f10e5822190f82b8a12ef9f1f4fa778bbfef0",
+      "bytes": 43455
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/PREPARATION.json",
+      "sha256": "25119b78fb03e0d0a7c7ddb7c0d81490fed752c61c515b8a5475dc60415366f7",
+      "bytes": 8285
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py",
+      "sha256": "8f777e67e129d485ebf84bf795b9219929aae482f390376af919655b32c3ab46",
+      "bytes": 13368
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/schema/opening_metadata.prospective.sql",
+      "sha256": "ac1cf5cfbb63ef7b14f2b7de41476298c385c6b8d23fb0b725e429b803ca650e",
+      "bytes": 8021
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/run_db.py",
+      "sha256": "80ab26c2be412aedb6df5ecc95e714e13c8c87b6d008e563954e9ff157b0a1f2",
+      "bytes": 12370
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/dbtest01/RESULTS.json",
+      "sha256": "979742822d963d7b2de14a6d5fc03394870ba7c434a84053a116ab66167d21bf",
+      "bytes": 17729
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/dbtest01/tests.txt",
+      "sha256": "87ff7633e3824814c7496875385c479641ac855858f787a510d7c2bdd7a6edfc",
+      "bytes": 41534
+    }
+  ],
+  "sole_sql_addition": "GRANT USAGE ON SEQUENCE spine.event_staging_staging_seq_seq TO member_opening_candidate;",
+  "test_selection": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py",
+  "candidate_unchanged": true,
+  "schema_unchanged": true,
+  "test_assertions_unchanged": true,
+  "failed_run": {
+    "methods": 16,
+    "failure_entries": 5,
+    "error_entries": 18,
+    "top_level_passes": 2,
+    "test_seconds": 6.48,
+    "total_seconds": 23.850970958010294,
+    "runner_sha256": "80ab26c2be412aedb6df5ecc95e714e13c8c87b6d008e563954e9ff157b0a1f2",
+    "manifest_sha256": "0d8df738fecde8af3275191968c743e15c55472347e4e7a5bac7d29fb53d8671",
+    "child_reaped": true,
+    "owned_worker_absent": true,
+    "scratch_removed": true
+  },
+  "execution": {
+    "imports": false,
+    "tests": false,
+    "sql": false,
+    "services": false
+  }
+}

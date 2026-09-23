@@ -1,0 +1,46 @@
+{
+  "scope": "T0/off-cliff independent Holds v3 successor review; report only",
+  "verdict": "ACCEPT bounded cancellation ownership cure",
+  "subject": {
+    "README.md": "e7b9b8a0342ebf760c075cec2be0a55f55dd29282a988781ab4aba4875cfa492",
+    "source-manifest.json": "621120b65227df8a10b6b5bb273d086753f6169671e318031c32f2d774823d7f",
+    "ownership-only.patch": "80c29792e3dbe0653de382b8f31ef9691c233fd3df064c691f1d9f13a8f553a6",
+    "candidate.patch": "4faffd83229e77518ed843c3df4685f3035cf25f7c96ae5dd43ae4cd8b26e092",
+    "PROVENANCE-CORRECTION.md": "c5fa846c5fb13059aab7b53d5927e381ee28fc7671b33377163cd62aae6eef0f"
+  },
+  "candidate_files_rechecked": 50,
+  "checks": {
+    "independent_cases": 18,
+    "independent_passed": 18,
+    "new_independent_lifetime_cases": 10,
+    "prior_byte_identical_cases": 8,
+    "maintained_maker_ownership_cases": 17,
+    "maintained_maker_ownership_passed": 17,
+    "strict_typescript_exit": 0,
+    "diagnostics": 0,
+    "source_reconstruction_zero_fuzz_and_offset": true
+  },
+  "evidence": {
+    "prepare.py": "676bf181d3b6fd2bd8f1a95dfeb064d003a3ae7c847f64fcafa7022cfec75c54",
+    "source-verification.json": "04e570b6f52c7c863bbb276172128531c1bfeb4e6bc6f662709145d8e4133c87",
+    "vitest.config.mjs": "9bc97b544425f2972ae96e4adf4ba572081b929d938b104a07d7475dcd3aa55e",
+    "maker.config.mjs": "a432c18a8bf4cbea5a8d8319383229553e01cd5bc7bc112a737ccd8d3ad0a8cf",
+    "candidate/web/tsconfig.json": "df90d66da8f1fabab8e9932bc4fd0a2ac7e5b98a360b85d9b23cad1d55b92b6b",
+    "probes/cancelled-preparation.test.tsx": "75e76a00518ec67e258e864b0e9e5f05bc854eecd1c9d08d3f3f5d012384e735",
+    "probes/recovery-controls.test.tsx": "6ae073c501e879ed508a17933f677fc20f1dac41dffc79a1c04d92e278a23055",
+    "probes/read-removal-focus.test.tsx": "79689d74362de4e33d0e5b6783fe2dcd91cb52e12b6a4183a45aef3fdefe5810",
+    "probes/ownership-lifetime.test.tsx": "43cc9657d5e2a30a968491223ea3b38cc24e3088dcb45815b8d51070f2440400",
+    "independent-tests.txt": "bb6937faf0c971e64ae9ea8d3f9a2e09c250231a636cabb90c0ebb147ffdcecb",
+    "maker-ownership.txt": "932d091e505733a8c727fd650607e3b4e1473b7b97e916a376a39e06e29744d4",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "harness-start-failure.txt": "886a4a73c8d5f074fc8d3f811c8bd7ce0a1f979f6e90305c7af133b5bec26d02"
+  },
+  "harness_note": "Initial config/probe write attempted repo-relative names while cwd was already reviewer-one. It wrote no probe/config, and Vitest stopped on missing config before running tests. Preserved harness-start-failure.txt; corrected paths then ran the finite checks once successfully. No failed product assertion in v3 runs.",
+  "limits": [
+    "DOM mocked transport only; no served model/API/browser/PG proof",
+    "No full oracle or full 138/705 rerun",
+    "No durable navigation/remount reconciliation or historical outer-review qualification",
+    "Consequential copy/enactment remains reserved; no landing or door identity"
+  ],
+  "recorded_stop": "Bounded recheck complete; no product work or next task armed."
+}

@@ -1,0 +1,50 @@
+test_association_requires_actual_pending_actor_and_tenant (packages.spine.tests.test_correction_operations.CorrectionOperations.test_association_requires_actual_pending_actor_and_tenant) ... ok
+test_atomic_handoff_seals_actual_original_and_allows_raw_cleanup (packages.spine.tests.test_correction_operations.CorrectionOperations.test_atomic_handoff_seals_actual_original_and_allows_raw_cleanup) ... ok
+test_deleted_pending_identity_cannot_be_inserted_or_updated_back (packages.spine.tests.test_correction_operations.CorrectionOperations.test_deleted_pending_identity_cannot_be_inserted_or_updated_back) ... ok
+test_metadata_cannot_be_rebound_removed_or_truncated_even_in_replica_mode (packages.spine.tests.test_correction_operations.CorrectionOperations.test_metadata_cannot_be_rebound_removed_or_truncated_even_in_replica_mode) ... ok
+test_old_repeatable_read_cannot_reinsert_deleted_operation_identity (packages.spine.tests.test_correction_operations.CorrectionOperations.test_old_repeatable_read_cannot_reinsert_deleted_operation_identity) ... FAIL
+test_old_repeatable_read_cannot_rewrite_newly_bound_input (packages.spine.tests.test_correction_operations.CorrectionOperations.test_old_repeatable_read_cannot_rewrite_newly_bound_input) ... FAIL
+test_operation_and_stage_rollback_together (packages.spine.tests.test_correction_operations.CorrectionOperations.test_operation_and_stage_rollback_together) ... ok
+test_pending_original_payload_and_subject_cannot_move (packages.spine.tests.test_correction_operations.CorrectionOperations.test_pending_original_payload_and_subject_cannot_move) ... ok
+test_quarantine_transfer_remains_exact_then_redaction_is_unavailable (packages.spine.tests.test_correction_operations.CorrectionOperations.test_quarantine_transfer_remains_exact_then_redaction_is_unavailable) ... ok
+test_supported_handoff_wait_keeps_original_input_until_fold (packages.spine.tests.test_correction_operations.CorrectionOperations.test_supported_handoff_wait_keeps_original_input_until_fold) ... ok
+test_actual_current_source_relation_can_be_captured (packages.spine.tests.test_correction_operations.CorrectionOperationSource.test_actual_current_source_relation_can_be_captured) ... ERROR
+test_source_notice_must_match_actual_staged_reference (packages.spine.tests.test_correction_operations.CorrectionOperationSource.test_source_notice_must_match_actual_staged_reference) ... ok
+test_uncaptured_named_source_and_no_harmed_people_remain_recordable (packages.spine.tests.test_correction_operations.CorrectionOperationSource.test_uncaptured_named_source_and_no_harmed_people_remain_recordable) ... ok
+
+======================================================================
+ERROR: test_actual_current_source_relation_can_be_captured (packages.spine.tests.test_correction_operations.CorrectionOperationSource.test_actual_current_source_relation_can_be_captured)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/files/packages/spine/tests/test_correction_operations.py", line 253, in test_actual_current_source_relation_can_be_captured
+    operation = self.associate(staged, capture)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/files/packages/spine/tests/test_correction_operations.py", line 240, in associate
+    self.conn.execute('INSERT INTO spine.correction_issuance_operations '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: The correction source references changed
+CONTEXT:  PL/pgSQL function spine.check_correction_operation() line 20 at RAISE
+
+======================================================================
+FAIL: test_old_repeatable_read_cannot_reinsert_deleted_operation_identity (packages.spine.tests.test_correction_operations.CorrectionOperations.test_old_repeatable_read_cannot_reinsert_deleted_operation_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/files/packages/spine/tests/test_correction_operations.py", line 198, in test_old_repeatable_read_cannot_reinsert_deleted_operation_identity
+    with self.assertRaises(psycopg.Error):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+======================================================================
+FAIL: test_old_repeatable_read_cannot_rewrite_newly_bound_input (packages.spine.tests.test_correction_operations.CorrectionOperations.test_old_repeatable_read_cannot_rewrite_newly_bound_input)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/files/packages/spine/tests/test_correction_operations.py", line 183, in test_old_repeatable_read_cannot_rewrite_newly_bound_input
+    with self.assertRaises(psycopg.Error):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+----------------------------------------------------------------------
+Ran 13 tests in 36.220s
+
+FAILED (failures=2, errors=1)

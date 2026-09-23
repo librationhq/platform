@@ -1,0 +1,503 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/review-two/web
+
+ × src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 0001-01-01T00:00:00.000001Z 97ms
+   → Unable to find an element with the text: Received: 1 January 1 at 00:00:00 UTC.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<li>[39m
+  [36m<h2>[39m
+    [0mReport received [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0001-01-01T00:00:00.000001Z"[39m
+    [36m>[39m
+      [0m1 January 1[0m
+    [36m</time>[39m
+  [36m</h2>[39m
+  [36m<p>[39m
+    [0mReceived: [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0001-01-01T00:00:00.000001Z"[39m
+    [36m>[39m
+      [0m1 January 1[0m
+      [0m at 00:00:00 UTC[0m
+    [36m</time>[39m
+    [0m.[0m
+  [36m</p>[39m
+  [36m<p>[39m
+    [36m<strong>[39m
+      [0mDisposition: [0m
+    [36m</strong>[39m
+    [36m<span>[39m
+      [0mNo disposition recorded.[0m
+    [36m</span>[39m
+  [36m</p>[39m
+  [36m<p>[39m
+    [0mReason unavailable.[0m
+  [36m</p>[39m
+  [36m<details>[39m
+    [36m<summary>[39m
+      [0mReport details[0m
+    [36m</summary>[39m
+    [36m<p>[39m
+      [0mReport reference: [0m
+      [36m<code>[39m
+        [0m40000000-0000-4000-8000-000000000097[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+    [36m<p>[39m
+      [0mExact received time: [0m
+      [36m<code>[39m
+        [0m0001-01-01T00:00:00.000001Z[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+  [36m</details>[39m
+[36m</li>[39m
+ × src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 0099-12-31T23:59:59.999999+00:00 15ms
+   → Unable to find an element with the text: Received: 31 December 99 at 23:59:59 UTC.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<li>[39m
+  [36m<h2>[39m
+    [0mReport received [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0099-12-31T23:59:59.999999+00:00"[39m
+    [36m>[39m
+      [0m31 December 99[0m
+    [36m</time>[39m
+  [36m</h2>[39m
+  [36m<p>[39m
+    [0mReceived: [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0099-12-31T23:59:59.999999+00:00"[39m
+    [36m>[39m
+      [0m31 December 99[0m
+      [0m at 23:59:59 UTC[0m
+    [36m</time>[39m
+    [0m.[0m
+  [36m</p>[39m
+  [36m<p>[39m
+    [36m<strong>[39m
+      [0mDisposition: [0m
+    [36m</strong>[39m
+    [36m<span>[39m
+      [0mNo disposition recorded.[0m
+    [36m</span>[39m
+  [36m</p>[39m
+  [36m<p>[39m
+    [0mReason unavailable.[0m
+  [36m</p>[39m
+  [36m<details>[39m
+    [36m<summary>[39m
+      [0mReport details[0m
+    [36m</summary>[39m
+    [36m<p>[39m
+      [0mReport reference: [0m
+      [36m<code>[39m
+        [0m40000000-0000-4000-8000-000000000097[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+    [36m<p>[39m
+      [0mExact received time: [0m
+      [36m<code>[39m
+        [0m0099-12-31T23:59:59.999999+00:00[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+  [36m</details>[39m
+[36m</li>[39m
+ × src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 0100-03-01T00:00:00.123456Z 14ms
+   → Unable to find an element with the text: Received: 1 March 100 at 00:00:00 UTC.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<li>[39m
+  [36m<h2>[39m
+    [0mReport received [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0100-03-01T00:00:00.123456Z"[39m
+    [36m>[39m
+      [0m1 March 100[0m
+    [36m</time>[39m
+  [36m</h2>[39m
+  [36m<p>[39m
+    [0mReceived: [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0100-03-01T00:00:00.123456Z"[39m
+    [36m>[39m
+      [0m1 March 100[0m
+      [0m at 00:00:00 UTC[0m
+    [36m</time>[39m
+    [0m.[0m
+  [36m</p>[39m
+  [36m<p>[39m
+    [36m<strong>[39m
+      [0mDisposition: [0m
+    [36m</strong>[39m
+    [36m<span>[39m
+      [0mNo disposition recorded.[0m
+    [36m</span>[39m
+  [36m</p>[39m
+  [36m<p>[39m
+    [0mReason unavailable.[0m
+  [36m</p>[39m
+  [36m<details>[39m
+    [36m<summary>[39m
+      [0mReport details[0m
+    [36m</summary>[39m
+    [36m<p>[39m
+      [0mReport reference: [0m
+      [36m<code>[39m
+        [0m40000000-0000-4000-8000-000000000097[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+    [36m<p>[39m
+      [0mExact received time: [0m
+      [36m<code>[39m
+        [0m0100-03-01T00:00:00.123456Z[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+  [36m</details>[39m
+[36m</li>[39m
+ × src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 9999-12-31T23:59:59.999999Z 11ms
+   → Unable to find an element with the text: Received: 31 December 9999 at 23:59:59 UTC.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<li>[39m
+  [36m<h2>[39m
+    [0mReport received [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"9999-12-31T23:59:59.999999Z"[39m
+    [36m>[39m
+      [0m31 December 9999[0m
+    [36m</time>[39m
+  [36m</h2>[39m
+  [36m<p>[39m
+    [0mReceived: [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"9999-12-31T23:59:59.999999Z"[39m
+    [36m>[39m
+      [0m31 December 9999[0m
+      [0m at 23:59:59 UTC[0m
+    [36m</time>[39m
+    [0m.[0m
+  [36m</p>[39m
+  [36m<p>[39m
+    [36m<strong>[39m
+      [0mDisposition: [0m
+    [36m</strong>[39m
+    [36m<span>[39m
+      [0mNo disposition recorded.[0m
+    [36m</span>[39m
+  [36m</p>[39m
+  [36m<p>[39m
+    [0mReason unavailable.[0m
+  [36m</p>[39m
+  [36m<details>[39m
+    [36m<summary>[39m
+      [0mReport details[0m
+    [36m</summary>[39m
+    [36m<p>[39m
+      [0mReport reference: [0m
+      [36m<code>[39m
+        [0m40000000-0000-4000-8000-000000000097[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+    [36m<p>[39m
+      [0mExact received time: [0m
+      [36m<code>[39m
+        [0m9999-12-31T23:59:59.999999Z[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+  [36m</details>[39m
+[36m</li>[39m
+ ✓ src/ReviewerPresentation.test.tsx > keeps repeated report headings separately identified with their original microseconds and independent disclosures 20ms
+ ✓ src/ReviewerPresentation.test.tsx > keeps repeated lifecycle notices attached to distinct references with exact guidance outside every closed metadata disclosure 33ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 0001-01-01T00:00:00.000001Z
+TestingLibraryElementError: Unable to find an element with the text: Received: 1 January 1 at 00:00:00 UTC.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<li>[39m
+  [36m<h2>[39m
+    [0mReport received [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0001-01-01T00:00:00.000001Z"[39m
+    [36m>[39m
+      [0m1 January 1[0m
+    [36m</time>[39m
+  [36m</h2>[39m
+  [36m<p>[39m
+    [0mReceived: [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0001-01-01T00:00:00.000001Z"[39m
+    [36m>[39m
+      [0m1 January 1[0m
+      [0m at 00:00:00 UTC[0m
+    [36m</time>[39m
+    [0m.[0m
+  [36m</p>[39m
+  [36m<p>[39m
+    [36m<strong>[39m
+      [0mDisposition: [0m
+    [36m</strong>[39m
+    [36m<span>[39m
+      [0mNo disposition recorded.[0m
+    [36m</span>[39m
+  [36m</p>[39m
+  [36m<p>[39m
+    [0mReason unavailable.[0m
+  [36m</p>[39m
+  [36m<details>[39m
+    [36m<summary>[39m
+      [0mReport details[0m
+    [36m</summary>[39m
+    [36m<p>[39m
+      [0mReport reference: [0m
+      [36m<code>[39m
+        [0m40000000-0000-4000-8000-000000000097[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+    [36m<p>[39m
+      [0mExact received time: [0m
+      [36m<code>[39m
+        [0m0001-01-01T00:00:00.000001Z[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+  [36m</details>[39m
+[36m</li>[39m
+ ❯ Object.getElementError ../../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/ReviewerPresentation.test.tsx:29:24
+     27|   const heading = await screen.findByRole('heading', { name: 'Report r…
+     28|   const entry = heading.closest('li')!
+     29|   expect(within(entry).getByText(`Received: ${date} at ${clock} UTC.`)…
+       |                        ^
+     30|   const exact = entry.querySelector('details')!
+     31|   expect(exact.textContent).toContain(value)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 0099-12-31T23:59:59.999999+00:00
+TestingLibraryElementError: Unable to find an element with the text: Received: 31 December 99 at 23:59:59 UTC.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<li>[39m
+  [36m<h2>[39m
+    [0mReport received [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0099-12-31T23:59:59.999999+00:00"[39m
+    [36m>[39m
+      [0m31 December 99[0m
+    [36m</time>[39m
+  [36m</h2>[39m
+  [36m<p>[39m
+    [0mReceived: [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0099-12-31T23:59:59.999999+00:00"[39m
+    [36m>[39m
+      [0m31 December 99[0m
+      [0m at 23:59:59 UTC[0m
+    [36m</time>[39m
+    [0m.[0m
+  [36m</p>[39m
+  [36m<p>[39m
+    [36m<strong>[39m
+      [0mDisposition: [0m
+    [36m</strong>[39m
+    [36m<span>[39m
+      [0mNo disposition recorded.[0m
+    [36m</span>[39m
+  [36m</p>[39m
+  [36m<p>[39m
+    [0mReason unavailable.[0m
+  [36m</p>[39m
+  [36m<details>[39m
+    [36m<summary>[39m
+      [0mReport details[0m
+    [36m</summary>[39m
+    [36m<p>[39m
+      [0mReport reference: [0m
+      [36m<code>[39m
+        [0m40000000-0000-4000-8000-000000000097[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+    [36m<p>[39m
+      [0mExact received time: [0m
+      [36m<code>[39m
+        [0m0099-12-31T23:59:59.999999+00:00[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+  [36m</details>[39m
+[36m</li>[39m
+ ❯ Object.getElementError ../../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/ReviewerPresentation.test.tsx:29:24
+     27|   const heading = await screen.findByRole('heading', { name: 'Report r…
+     28|   const entry = heading.closest('li')!
+     29|   expect(within(entry).getByText(`Received: ${date} at ${clock} UTC.`)…
+       |                        ^
+     30|   const exact = entry.querySelector('details')!
+     31|   expect(exact.textContent).toContain(value)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 0100-03-01T00:00:00.123456Z
+TestingLibraryElementError: Unable to find an element with the text: Received: 1 March 100 at 00:00:00 UTC.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<li>[39m
+  [36m<h2>[39m
+    [0mReport received [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0100-03-01T00:00:00.123456Z"[39m
+    [36m>[39m
+      [0m1 March 100[0m
+    [36m</time>[39m
+  [36m</h2>[39m
+  [36m<p>[39m
+    [0mReceived: [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"0100-03-01T00:00:00.123456Z"[39m
+    [36m>[39m
+      [0m1 March 100[0m
+      [0m at 00:00:00 UTC[0m
+    [36m</time>[39m
+    [0m.[0m
+  [36m</p>[39m
+  [36m<p>[39m
+    [36m<strong>[39m
+      [0mDisposition: [0m
+    [36m</strong>[39m
+    [36m<span>[39m
+      [0mNo disposition recorded.[0m
+    [36m</span>[39m
+  [36m</p>[39m
+  [36m<p>[39m
+    [0mReason unavailable.[0m
+  [36m</p>[39m
+  [36m<details>[39m
+    [36m<summary>[39m
+      [0mReport details[0m
+    [36m</summary>[39m
+    [36m<p>[39m
+      [0mReport reference: [0m
+      [36m<code>[39m
+        [0m40000000-0000-4000-8000-000000000097[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+    [36m<p>[39m
+      [0mExact received time: [0m
+      [36m<code>[39m
+        [0m0100-03-01T00:00:00.123456Z[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+  [36m</details>[39m
+[36m</li>[39m
+ ❯ Object.getElementError ../../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/ReviewerPresentation.test.tsx:29:24
+     27|   const heading = await screen.findByRole('heading', { name: 'Report r…
+     28|   const entry = heading.closest('li')!
+     29|   expect(within(entry).getByText(`Received: ${date} at ${clock} UTC.`)…
+       |                        ^
+     30|   const exact = entry.querySelector('details')!
+     31|   expect(exact.textContent).toContain(value)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 9999-12-31T23:59:59.999999Z
+TestingLibraryElementError: Unable to find an element with the text: Received: 31 December 9999 at 23:59:59 UTC.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<li>[39m
+  [36m<h2>[39m
+    [0mReport received [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"9999-12-31T23:59:59.999999Z"[39m
+    [36m>[39m
+      [0m31 December 9999[0m
+    [36m</time>[39m
+  [36m</h2>[39m
+  [36m<p>[39m
+    [0mReceived: [0m
+    [36m<time[39m
+      [33mdatetime[39m=[32m"9999-12-31T23:59:59.999999Z"[39m
+    [36m>[39m
+      [0m31 December 9999[0m
+      [0m at 23:59:59 UTC[0m
+    [36m</time>[39m
+    [0m.[0m
+  [36m</p>[39m
+  [36m<p>[39m
+    [36m<strong>[39m
+      [0mDisposition: [0m
+    [36m</strong>[39m
+    [36m<span>[39m
+      [0mNo disposition recorded.[0m
+    [36m</span>[39m
+  [36m</p>[39m
+  [36m<p>[39m
+    [0mReason unavailable.[0m
+  [36m</p>[39m
+  [36m<details>[39m
+    [36m<summary>[39m
+      [0mReport details[0m
+    [36m</summary>[39m
+    [36m<p>[39m
+      [0mReport reference: [0m
+      [36m<code>[39m
+        [0m40000000-0000-4000-8000-000000000097[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+    [36m<p>[39m
+      [0mExact received time: [0m
+      [36m<code>[39m
+        [0m9999-12-31T23:59:59.999999Z[0m
+      [36m</code>[39m
+      [0m.[0m
+    [36m</p>[39m
+  [36m</details>[39m
+[36m</li>[39m
+ ❯ Object.getElementError ../../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/ReviewerPresentation.test.tsx:29:24
+     27|   const heading = await screen.findByRole('heading', { name: 'Report r…
+     28|   const entry = heading.closest('li')!
+     29|   expect(within(entry).getByText(`Received: ${date} at ${clock} UTC.`)…
+       |                        ^
+     30|   const exact = entry.querySelector('details')!
+     31|   expect(exact.textContent).toContain(value)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 2 passed (6)
+   Start at  08:36:38
+   Duration  716ms (transform 32ms, setup 0ms, import 98ms, tests 191ms, environment 353ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/review-two/probes01/vitest.json

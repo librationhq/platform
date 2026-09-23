@@ -1,0 +1,35 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-candidate/candidate/web
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ❯ src/console/QuarantineReview.test.tsx (29 tests | 1 failed) 849ms
+   × late old success cannot erase a new identity draft or refocus it; A-B-A retains the target lock 31ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/QuarantineReview.test.tsx > late old success cannot erase a new identity draft or refocus it; A-B-A retains the target lock
+AssertionError: expected <button type="button" …(2)></button> to be null
+
+- Expected:
+null
+
++ Received:
+<button
+  class="fill"
+  disabled=""
+  type="button"
+>
+  Review re-admission
+</button>
+
+ ❯ src/console/QuarantineReview.test.tsx:44:1181
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 72 passed (73)
+   Start at  04:05:01
+   Duration  1.77s (transform 216ms, setup 0ms, import 524ms, tests 939ms, environment 1.79s)
+

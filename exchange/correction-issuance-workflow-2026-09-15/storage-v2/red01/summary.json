@@ -1,0 +1,24 @@
+{
+  "baseline": true,
+  "selected": [
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_bulk_insert_rolls_back_earlier_unowned_row_after_ownership_wait",
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait",
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_insert_cannot_reuse_deleted_pending_id_after_commit_wait"
+  ],
+  "run": 3,
+  "failures": 3,
+  "errors": 0,
+  "seconds": 16.052777542034164,
+  "container": "spine-intake-test-pg-4319",
+  "label": "correction-operation-storage-v2-2026-09-15-4319",
+  "events": [
+    "absence, loopback port and immutable local image verified",
+    "created spine-intake-test-pg-4319",
+    "label-checked container and volume removal"
+  ],
+  "container_absent": true,
+  "all_inputs_unchanged": true,
+  "runtime_python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "historical_migration_count": 129,
+  "limits": "Historical component PG only; no current numbering, P0, HTTP, protected access, oracle or enactment qualification."
+}

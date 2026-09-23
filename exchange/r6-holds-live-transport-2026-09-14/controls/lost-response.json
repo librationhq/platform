@@ -1,0 +1,160 @@
+{
+  "actual_status": 200,
+  "actual_response": {
+    "format": "holds-action-result/v1",
+    "act": "audience_discharge",
+    "reason": "  Fictional exact control verification.  ",
+    "record": {
+      "kind": "event_staging",
+      "staging_id": "62267361-b6a1-423b-9bce-14f3bfd7e343",
+      "at": "2026-09-14T18:31:59.074549+00:00"
+    },
+    "recorded_reason": "Fictional exact control verification.",
+    "card_id": "5479b2a0-e5dd-4477-917c-34036672d6c9",
+    "audience_idx": 1,
+    "status": "discharged",
+    "discharged_by": "dean-rivera"
+  },
+  "database_after_response": {
+    "tenant_id": "00000000-0000-4000-8000-0000000000FA",
+    "card_id": "5479b2a0-e5dd-4477-917c-34036672d6c9",
+    "notice_id": "9c84a8b7-b569-4ef8-84d6-178420062be4",
+    "task_id": "57369af3-3f45-4432-a277-5e885c46a92c",
+    "other_task_id": "1ae6675a-dcb0-421b-b6f3-1eef2b1c1f07",
+    "card_state": [
+      "triaged",
+      "none",
+      false
+    ],
+    "audiences": [
+      [
+        -1,
+        "discharged",
+        "dean-rivera",
+        "Fictional exact reason for browser preparation."
+      ],
+      [
+        0,
+        "served",
+        null,
+        null
+      ],
+      [
+        1,
+        "discharged",
+        "dean-rivera",
+        "Fictional exact control verification."
+      ]
+    ],
+    "notices": [
+      [
+        "9c84a8b7-b569-4ef8-84d6-178420062be4",
+        "notice_resolved"
+      ]
+    ],
+    "deliveries": [
+      [
+        "5ab6120d-9777-4165-81da-c2a8404fe108",
+        "endpoint_suppressed",
+        "notice resolved: never sent \u2014 Fictional exact control verification."
+      ],
+      [
+        "b2092193-f8fe-466a-91a0-b3b3b0c68a3e",
+        "sending",
+        null
+      ],
+      [
+        "d8ba5729-2653-4c1a-b762-daada88a5a2b",
+        "sending",
+        null
+      ]
+    ],
+    "tasks": [
+      [
+        "1ae6675a-dcb0-421b-b6f3-1eef2b1c1f07",
+        "approval_waiting",
+        "dean-rivera",
+        "Fictional separately recorded review of the other clock.",
+        "2026-09-14 18:31:58.865812+00:00"
+      ],
+      [
+        "57369af3-3f45-4432-a277-5e885c46a92c",
+        "waiting_card",
+        "dean-rivera",
+        "  Fictional exact control verification.  ",
+        "2026-09-14 18:31:58.956918+00:00"
+      ]
+    ],
+    "stages": [
+      [
+        "84f2b6e0-cb51-492a-8d0f-a931bc2e63b2",
+        "delivery.endpoint_suppressed",
+        {
+          "why": "notice_resolved",
+          "_actor": {
+            "ref": "dean-rivera",
+            "type": "human"
+          },
+          "channel": "sms",
+          "notice_id": "9c84a8b7-b569-4ef8-84d6-178420062be4",
+          "member_ref": "fictional-replacement-41a0c579-3454-479e-b9d4-9f51a5774bf9"
+        },
+        "2026-09-14 18:31:58.825479+00:00"
+      ],
+      [
+        "9cd582d4-e17b-4395-9c42-a19e59fbeefd",
+        "notice.resolved",
+        {
+          "_actor": {
+            "ref": "dean-rivera",
+            "type": "human"
+          },
+          "reason": "Fictional exact control verification.",
+          "actor_ref": "dean-rivera",
+          "notice_id": "9c84a8b7-b569-4ef8-84d6-178420062be4",
+          "held_rows_withdrawn": 1
+        },
+        "2026-09-14 18:31:58.825479+00:00"
+      ],
+      [
+        "50c7e3a1-ee44-4a5a-86ce-91943b45530e",
+        "protect.obligation_discharged",
+        {
+          "_actor": {
+            "ref": "dean-rivera",
+            "type": "human"
+          },
+          "reason": "Fictional exact reason for browser preparation.",
+          "ratified_by": "dean-rivera",
+          "audience_ref": "-1"
+        },
+        "2026-09-14 18:31:58.999655+00:00"
+      ],
+      [
+        "62267361-b6a1-423b-9bce-14f3bfd7e343",
+        "protect.obligation_discharged",
+        {
+          "_actor": {
+            "ref": "dean-rivera",
+            "type": "human"
+          },
+          "reason": "Fictional exact control verification.",
+          "ratified_by": "dean-rivera",
+          "audience_ref": "1"
+        },
+        "2026-09-14 18:31:59.074549+00:00"
+      ]
+    ],
+    "holds": {
+      "card_id": "5479b2a0-e5dd-4477-917c-34036672d6c9",
+      "overlay": "none",
+      "live_overlays": [
+        "contact_attempted",
+        "engaged"
+      ],
+      "unserved": [],
+      "in_flight": [],
+      "open_tasks": []
+    }
+  }
+}

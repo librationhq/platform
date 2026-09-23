@@ -1,0 +1,593 @@
+test_closed_immutable_relationship_projection_reads_no_raw_text_or_grants (member_target_contracts.MemberTargetContract.test_closed_immutable_relationship_projection_reads_no_raw_text_or_grants) ... ERROR
+test_containing_savepoint_rollback_requires_new_identity_admission (member_target_contracts.MemberTargetContract.test_containing_savepoint_rollback_requires_new_identity_admission) ... ERROR
+test_current_session_revocation_before_identity_wait_refuses (member_target_contracts.MemberTargetContract.test_current_session_revocation_before_identity_wait_refuses) ... ok
+test_delivery_wait_keeps_exact_association_when_an_earlier_channel_appears (member_target_contracts.MemberTargetContract.test_delivery_wait_keeps_exact_association_when_an_earlier_channel_appears) ... ok
+test_exact_older_disposition_event_survives_newer_event_without_substitution (member_target_contracts.MemberTargetContract.test_exact_older_disposition_event_survives_newer_event_without_substitution) ... ERROR
+test_expiry_during_receipt_wait_is_rechecked_after_all_target_waits (member_target_contracts.MemberTargetContract.test_expiry_during_receipt_wait_is_rechecked_after_all_target_waits) ... FAIL
+test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) ... 
+  test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('d7b4cb33-09bf-4977-8dfd-d7c5986624ed')) ... ERROR
+  test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('1a269ec7-30ec-4e68-aafd-de96052d3110')) ... ERROR
+  test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('81db5a63-8ffe-47c2-bca3-3943bb6fd4d8')) ... ERROR
+  test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('294fb069-e74c-4da4-9327-064f2bf18195')) ... ERROR
+  test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('9d6f85d0-a762-40c5-812a-041bea870ba0')) ... ERROR
+  test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('97e9a3f6-17aa-46c3-8fa2-b70f4e98ce38')) ... ERROR
+  test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('ba5d9fd3-1b70-4446-a16c-421aa3a50aee')) ... ERROR
+  test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('0b5f12e8-dbad-4f84-8448-fe3ee5c0536e')) ... ERROR
+  test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('4c533a39-6c2c-4118-a161-403efb767c9b')) ... ERROR
+  test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('fe6414af-81a2-48d7-83cc-e04afbf23ec4')) ... ERROR
+test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) ... ERROR
+test_later_revocation_waits_for_complete_local_target_admission (member_target_contracts.MemberTargetContract.test_later_revocation_waits_for_complete_local_target_admission) ... ERROR
+test_lock_timeout_remains_backend_failure_and_other_member_can_progress (member_target_contracts.MemberTargetContract.test_lock_timeout_remains_backend_failure_and_other_member_can_progress) ... FAIL
+test_logged_out_submitting_session_preserves_ownership_for_current_session (member_target_contracts.MemberTargetContract.test_logged_out_submitting_session_preserves_ownership_for_current_session) ... ERROR
+test_missing_original_card_does_not_destroy_report_or_unanchored_standing (member_target_contracts.MemberTargetContract.test_missing_original_card_does_not_destroy_report_or_unanchored_standing) ... ERROR
+test_notice_becoming_ineligible_during_notice_wait_is_refused (member_target_contracts.MemberTargetContract.test_notice_becoming_ineligible_during_notice_wait_is_refused) ... ok
+test_notice_qualification_change_before_wait_refuses_after_tenant_lock (member_target_contracts.MemberTargetContract.test_notice_qualification_change_before_wait_refuses_after_tenant_lock) ... ok
+test_notice_visibility_requires_own_association_current_scope_and_eligible_state (member_target_contracts.MemberTargetContract.test_notice_visibility_requires_own_association_current_scope_and_eligible_state) ... ok
+test_original_card_is_not_replaced_by_current_merged_membership (member_target_contracts.MemberTargetContract.test_original_card_is_not_replaced_by_current_merged_membership) ... ERROR
+test_owner_required_and_no_implicit_commit_of_callers_transaction (member_target_contracts.MemberTargetContract.test_owner_required_and_no_implicit_commit_of_callers_transaction) ... ERROR
+test_receipt_cleanup_before_wait_is_observed_and_not_accepted_from_old_snapshot (member_target_contracts.MemberTargetContract.test_receipt_cleanup_before_wait_is_observed_and_not_accepted_from_old_snapshot) ... FAIL
+test_receipt_fence_survives_savepoint_release_without_report_lock_inversion (member_target_contracts.MemberTargetContract.test_receipt_fence_survives_savepoint_release_without_report_lock_inversion) ... ERROR
+test_synthetic_own_notice_is_appealable_even_without_guidance_artifact (member_target_contracts.MemberTargetContract.test_synthetic_own_notice_is_appealable_even_without_guidance_artifact) ... ok
+test_typed_targets_normalize_uuids_and_do_not_accept_body_actor_fields (member_target_contracts.MemberTargetContract.test_typed_targets_normalize_uuids_and_do_not_accept_body_actor_fields) ... ok
+test_unanchored_requires_current_member_but_no_object_or_prior_delivery (member_target_contracts.MemberTargetContract.test_unanchored_requires_current_member_but_no_object_or_prior_delivery) ... ok
+
+======================================================================
+ERROR: test_closed_immutable_relationship_projection_reads_no_raw_text_or_grants (member_target_contracts.MemberTargetContract.test_closed_immutable_relationship_projection_reads_no_raw_text_or_grants)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 351, in test_closed_immutable_relationship_projection_reads_no_raw_text_or_grants
+    result = self.owned_resolve(self.app)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_containing_savepoint_rollback_requires_new_identity_admission (member_target_contracts.MemberTargetContract.test_containing_savepoint_rollback_requires_new_identity_admission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 593, in test_containing_savepoint_rollback_requires_new_identity_admission
+    retained = self.resolve(self.app)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_exact_older_disposition_event_survives_newer_event_without_substitution (member_target_contracts.MemberTargetContract.test_exact_older_disposition_event_survives_newer_event_without_substitution)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 418, in test_exact_older_disposition_event_survives_newer_event_without_substitution
+    result = self.owned_resolve(self.app, targets.DispositionTarget(self.report.report, first[0]))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('d7b4cb33-09bf-4977-8dfd-d7c5986624ed'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in test_foreign_absent_and_unproven_reports_share_one_target_refusal
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 306, in unavailable
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in <lambda>
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('1a269ec7-30ec-4e68-aafd-de96052d3110'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in test_foreign_absent_and_unproven_reports_share_one_target_refusal
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 306, in unavailable
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in <lambda>
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('81db5a63-8ffe-47c2-bca3-3943bb6fd4d8'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in test_foreign_absent_and_unproven_reports_share_one_target_refusal
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 306, in unavailable
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in <lambda>
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('294fb069-e74c-4da4-9327-064f2bf18195'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in test_foreign_absent_and_unproven_reports_share_one_target_refusal
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 306, in unavailable
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in <lambda>
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('9d6f85d0-a762-40c5-812a-041bea870ba0'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in test_foreign_absent_and_unproven_reports_share_one_target_refusal
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 306, in unavailable
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in <lambda>
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('97e9a3f6-17aa-46c3-8fa2-b70f4e98ce38'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in test_foreign_absent_and_unproven_reports_share_one_target_refusal
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 306, in unavailable
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in <lambda>
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('ba5d9fd3-1b70-4446-a16c-421aa3a50aee'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in test_foreign_absent_and_unproven_reports_share_one_target_refusal
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 306, in unavailable
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in <lambda>
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('0b5f12e8-dbad-4f84-8448-fe3ee5c0536e'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in test_foreign_absent_and_unproven_reports_share_one_target_refusal
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 306, in unavailable
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in <lambda>
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('4c533a39-6c2c-4118-a161-403efb767c9b'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in test_foreign_absent_and_unproven_reports_share_one_target_refusal
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 306, in unavailable
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in <lambda>
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) (report_id=UUID('fe6414af-81a2-48d7-83cc-e04afbf23ec4'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in test_foreign_absent_and_unproven_reports_share_one_target_refusal
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 306, in unavailable
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 400, in <lambda>
+    self.unavailable(lambda: self.owned_resolve(self.app, targets.ReportTarget(report_id)))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 401, in test_foreign_absent_and_unproven_reports_share_one_target_refusal
+    self.identity_matches(self.owned_resolve(self.app))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_later_revocation_waits_for_complete_local_target_admission (member_target_contracts.MemberTargetContract.test_later_revocation_waits_for_complete_local_target_admission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 564, in test_later_revocation_waits_for_complete_local_target_admission
+    self.identity_matches(self.resolve(self.app))
+                          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_logged_out_submitting_session_preserves_ownership_for_current_session (member_target_contracts.MemberTargetContract.test_logged_out_submitting_session_preserves_ownership_for_current_session)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 377, in test_logged_out_submitting_session_preserves_ownership_for_current_session
+    result = self.owned_resolve(self.app, identity=current)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_missing_original_card_does_not_destroy_report_or_unanchored_standing (member_target_contracts.MemberTargetContract.test_missing_original_card_does_not_destroy_report_or_unanchored_standing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 531, in test_missing_original_card_does_not_destroy_report_or_unanchored_standing
+    self.assertEqual(self.resolve(self.app, targets.OriginCardTarget(
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_original_card_is_not_replaced_by_current_merged_membership (member_target_contracts.MemberTargetContract.test_original_card_is_not_replaced_by_current_merged_membership)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 408, in test_original_card_is_not_replaced_by_current_merged_membership
+    result = self.owned_resolve(self.app)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 302, in owned_resolve
+    return self.resolve(conn, target, identity, token=token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_owner_required_and_no_implicit_commit_of_callers_transaction (member_target_contracts.MemberTargetContract.test_owner_required_and_no_implicit_commit_of_callers_transaction)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 490, in test_owner_required_and_no_implicit_commit_of_callers_transaction
+    self.identity_matches(self.resolve(self.app))
+                          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_receipt_fence_survives_savepoint_release_without_report_lock_inversion (member_target_contracts.MemberTargetContract.test_receipt_fence_survives_savepoint_release_without_report_lock_inversion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 512, in test_receipt_fence_survives_savepoint_release_without_report_lock_inversion
+    self.identity_matches(self.resolve(self.app))
+                          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 294, in resolve
+    return targets.resolve_member_opening_target(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 232, in resolve_member_opening_target
+    report = _report(cur, tenant_id=tenant_id, member_id=member_id, report_id=target.report_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py", line 156, in _report
+    cur.execute(_OWN_REPORT, params)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: text = uuid
+LINE 10:   AND r.reporter_ref=$1
+                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+FAIL: test_expiry_during_receipt_wait_is_rechecked_after_all_target_waits (member_target_contracts.MemberTargetContract.test_expiry_during_receipt_wait_is_rechecked_after_all_target_waits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 576, in test_expiry_during_receipt_wait_is_rechecked_after_all_target_waits
+    self.wait_blocked(job, self.admin)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 174, in wait_blocked
+    self.assertFalse(job.done.is_set(), "Required PostgreSQL lock wait was not observed.")
+AssertionError: True is not false : Required PostgreSQL lock wait was not observed.
+
+======================================================================
+FAIL: test_lock_timeout_remains_backend_failure_and_other_member_can_progress (member_target_contracts.MemberTargetContract.test_lock_timeout_remains_backend_failure_and_other_member_can_progress)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 613, in test_lock_timeout_remains_backend_failure_and_other_member_can_progress
+    self.assertEqual(caught.exception.sqlstate, "55P03")
+AssertionError: '42883' != '55P03'
+- 42883
++ 55P03
+
+
+======================================================================
+FAIL: test_receipt_cleanup_before_wait_is_observed_and_not_accepted_from_old_snapshot (member_target_contracts.MemberTargetContract.test_receipt_cleanup_before_wait_is_observed_and_not_accepted_from_old_snapshot)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 505, in test_receipt_cleanup_before_wait_is_observed_and_not_accepted_from_old_snapshot
+    self.wait_blocked(job, self.admin)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py", line 174, in wait_blocked
+    self.assertFalse(job.done.is_set(), "Required PostgreSQL lock wait was not observed.")
+AssertionError: True is not false : Required PostgreSQL lock wait was not observed.
+
+----------------------------------------------------------------------
+Ran 21 tests in 1.589s
+
+FAILED (failures=3, errors=20)

@@ -1,0 +1,39 @@
+{
+  "status": "bounded independent APPROVE of eight-file correction-origin delta; not a door/enactment/workflow approval",
+  "subject_manifest_sha256": "e34dae782e1b070b3b4c80ed0dab7b03f9a9c2c7c2584725f8c041651c4b41d1",
+  "subject_cumulative_sha256": "989d86d4013f4dbf30c5d757be43ed2cc818b76ccf4261d6c62dc32f9f660b79",
+  "subject_delta_sha256": "1dbbd69940b075639c50ad28d84fc32e38197764703ea3e14d8cfbef7aba650e",
+  "final_45_source_and_original_bindings_unchanged": true,
+  "copy_50_expressions_match_frozen_source": true,
+  "actual_pg_methods": 12,
+  "novel_methods": 4,
+  "selected_candidate_compatibility_methods": 8,
+  "passed": 12,
+  "failed": 0,
+  "seconds": 65.626,
+  "worker_cleanup": "4314 absent after label-checked container/volume removal",
+  "artifacts": {
+    "independent-review.md": "e3d159e2885da8dcb3cb3a2b6912621a5e247320e899f7ceeb7d1eb20724704b",
+    "prepare_review.py": "f86fb8e47fdcf8c6544b821d7cfa909360fbc8ca2cda548de7de712f3f333560",
+    "candidate_overlay.py": "aa8d7da8a9d71a0f686e3714c610e338272c36760e27e01484c34ced08cb55a4",
+    "independent_probes.py": "82dbc59af5f88591685b1d1909c9f947db862b429d3a33fae2caf08cb0ccd902",
+    "run_review.py": "af3dc80440fee39bc54d7ed6f59af50e5c163a9ef26e6f853d66fcb94daa55c5",
+    "source-verification.json": "2e1693c3d6660e31a3ecd490576ba47950dbbb040695a35533883e9858f5ddd7",
+    "discovery-and-hash.json": "521d787cfa71b12d43b38dd7404c83da59ea145ee61f4d3d0d574475edae3bcc",
+    "copy-classification.json": "e614ab5b069aa233ee5718e3f229cf30b7fb8ee163d0726de772ce0dd949e375",
+    "delta-reconstruction.txt": "b292497f8016ed5aec96a1ffa3a6e8f94bc3d2e5b7ef0296b12fd05c1f641de1",
+    "cumulative-reconstruction.txt": "069c54d75a465eb9779d1bc73a2d888eeda8513035c3a6cba67cfb79bb83d53f",
+    "pg-first.txt": "4597c892ea8fc35bc7132b6a80f72876eb99d4e198bb01ec33f7f430cd86a6a3",
+    "pg-owned.txt": "6d1f855f97abec4b15722b997ba6392453cd30ceeaccb1108844e3627d626bf0",
+    "pg-result.json": "477fa65222d1fff53fe896ca47b7598d60eae44ceb4e43f316ea927373b4f5d9"
+  },
+  "source_docs": {
+    "README.md": "9053a67b3ec7dc18b9a0727aa344b0df19a73608cc525200293d7ff530f4c4dd",
+    "CONTRACT-PROPOSAL.md": "11b924ffa79cd59e85a9fad6f2ceeac39669ac336797d8c94118bca09a583c43",
+    "CONTRACT-IMPLEMENTATION.md": "9889e9ad314c1c60ddff38873e8cd70c9abe24e783604eb7d2dfeee4f6577745",
+    "COPY-REGISTER.json": "7fa1c37c7a3f925191faa1bc2de35a7f5a98f7cd0f9f118c15f8f1768bfa33eb",
+    "source-manifest.json": "e34dae782e1b070b3b4c80ed0dab7b03f9a9c2c7c2584725f8c041651c4b41d1",
+    "candidate.patch": "989d86d4013f4dbf30c5d757be43ed2cc818b76ccf4261d6c62dc32f9f660b79",
+    "origin-only.patch": "1dbbd69940b075639c50ad28d84fc32e38197764703ea3e14d8cfbef7aba650e"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "stage": "Root-requested timestamp semantics clarification, before implementation change",
+  "prior_source_manifest": "prior-source01/manifest.json",
+  "test_path": "files/packages/spine/tests/test_member_record.py",
+  "test_sha256": "0b5c9b959736cd38e6284cbd7e35d1338cce79eba5668832adb331267a14c24d",
+  "changes": "The envelope distinguishes pagination_cutoff from read_started_at. Later-page tests require live notice lifecycle and a newly recorded disposition even when they change after the original pagination cutoff. The initial test/source snapshots and original freeze claim remain preserved.",
+  "executed": false,
+  "committed_red_first": false
+}

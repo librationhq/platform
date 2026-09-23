@@ -1,0 +1,194 @@
+--- exchange/understanding-pass-orchestration-2026-09-19/candidate02/worker.py
++++ exchange/inference-whole-pass-2026-09-23/candidate01/worker.py
+@@ -287,7 +287,7 @@
+ #: stub bundle, or anything assembled before the router — and seals NULL.
+ Understanding = namedtuple(
+     "Understanding", "call prompts_for model_for taxonomy_release "
+-                     "window_at health provider capture_inputs", defaults=(None, False))
++                     "window_at health provider capture_inputs fictional_runtime", defaults=(None, False, None))
+ 
+ #: **A COURTESY TO THE BEAT'S WALL CLOCK, NOT A RATE LIMIT** — the same
+ #: distinction `intake/worker.py::MAX_ROWS_PER_CHANNEL` draws, and for a
+@@ -393,6 +393,96 @@
+     return draft_dsn
+ 
+ 
++def _open_retained_cards(conn, *, tenant_id: str) -> list[str]:
++    """Separate bounded recovery page; human visibility does not hide open work."""
++    with conn.cursor() as cur:
++        assert_session_tenant(cur,tenant_id)
++        cur.execute('SELECT h.card_id FROM spine.understanding_pass_heads h '
++            'JOIN spine.understanding_passes p USING(tenant_id,card_id,pass_id) '
++            'WHERE h.tenant_id=%s AND NOT EXISTS(SELECT 1 FROM spine.understanding_pass_conclusions x '
++            'WHERE x.tenant_id=h.tenant_id AND x.card_id=h.card_id AND x.pass_id=h.pass_id) '
++            'ORDER BY p.started_at,h.card_id LIMIT %s',(tenant_id,CARDS_PER_BEAT))
++        return [str(r[0]) for r in cur.fetchall()]
++
++
++def _recover_durable_head_owned(conn, *, draft_dsn, tenant_id, card_id, runtime):
++    """Resolve existing facts or route unknown work to humans, without another POST."""
++    from uuid import UUID
++    from packages.spine.understand.pipeline import (_persistence_unit,_PassState,_seal_pipeline,
++        _land_the_card,BUDGETS)
++    from inference_stage_acceptance import require_current_fictional_results
++    from inference_terminal_store import project_fictional_nonpositive
++    from qualification_store import QualificationUnavailable
++    draft_dsn=_require_draft_database(draft_dsn)
++    with _card_lease(conn,tenant_id,card_id):
++        with _persistence_unit(conn,persistence_dsn=draft_dsn,tenant_id=tenant_id,admission=True) as work:
++            work.execute('SELECT spine.assert_fictional_attempt_scope(%s,%s)',(tenant_id,runtime.scope_id))
++            row=work.execute('SELECT h.pass_id,h.generation,x.staging_id,x.run_refs,x.route,x.literal '
++                'FROM spine.understanding_pass_heads h LEFT JOIN spine.understanding_pass_conclusions x '
++                'USING(tenant_id,card_id,pass_id) WHERE h.tenant_id=%s AND h.card_id=%s',
++                (tenant_id,card_id)).fetchone()
++            if row is None or row[0] is None:
++                return {'status':'absent','attempt_ids':()}
++            handle=pass_basis.PassHandle(UUID(tenant_id),UUID(card_id),row[0],row[1])
++            attempts=work.execute('SELECT a.attempt_id,m.settlement_id,m.acceptance_id,m.run_id,m.staging_id, '
++                'x.attempt_id FROM spine.inference_attempts a LEFT JOIN spine.inference_terminal_meters m '
++                'USING(tenant_id,attempt_id) LEFT JOIN spine.inference_stage_results x USING(tenant_id,attempt_id) '
++                'WHERE a.tenant_id=%s AND a.card_id=%s AND a.pass_id=%s ORDER BY a.step',
++                (tenant_id,card_id,handle.pass_id)).fetchall()
++        identities=tuple(str(a[0]) for a in attempts)
++        if row[2] is not None:
++            # Complete immutable conclusions only have the existing advance-only
++            # recovery. No lost private completion is reconstructed or rerun.
++            if row[4:] == ('continue','understand.pipeline_completed'):
++                try:
++                    with _persistence_unit(conn,persistence_dsn=draft_dsn,tenant_id=tenant_id,admission=True) as work:
++                        require_current_fictional_results(work,pass_handle=handle,
++                            run_refs={k:UUID(v) for k,v in row[3].items()},scope_id=runtime.scope_id,
++                            next_step='effect',conclusion_id=row[2])
++                        basis=pass_basis.read_current_pass_basis(work,tenant_id=UUID(tenant_id),card_id=UUID(card_id))
++                        if (basis.status!='current' or basis.staging_id!=row[2]
++                                or basis.receipt_status not in ('pending','sealed')):
++                            raise ValueError('Current conclusion receipt is unavailable.')
++                        _advance_to_triaged(work,tenant_id=tenant_id,card_id=card_id)
++                    return {'status':'advanced','attempt_ids':identities}
++                except Exception:
++                    # Unknown owner outcomes are reconciled by current card state;
++                    # absence of a result never implies another transport grant.
++                    pass
++            with _persistence_unit(conn,persistence_dsn=draft_dsn,tenant_id=tenant_id,admission=True) as work:
++                state_row=work.execute('SELECT base,clock_timestamp()-created_at >= %s::interval '
++                    'FROM spine.cards WHERE tenant_id=%s AND card_id=%s',
++                    (str(BUDGETS['card_landing_seconds'])+' seconds',tenant_id,card_id)).fetchone()
++            if state_row is not None and state_row[0]=='understanding' and state_row[1]:
++                state=_PassState(capture_requested=True,handle=handle,runtime=runtime)
++                _land_the_card(conn,tenant_id,card_id,BUDGETS['card_landing_seconds'],
++                    persistence_dsn=draft_dsn,state=state)
++                return {'status':'review','attempt_ids':identities}
++            return {'status':'waiting','attempt_ids':identities}
++        # Each projection has its own owner: a prior card lock cannot precede
++        # the next projection's potential global qualification observation.
++        for attempt,settlement,accept,run,staging,projected in attempts:
++            if settlement is None or projected is not None:
++                continue
++            try:
++                with _persistence_unit(conn,persistence_dsn=draft_dsn,tenant_id=tenant_id,admission=True) as work:
++                    project_fictional_nonpositive(work,tenant_id=UUID(tenant_id),attempt_id=attempt,
++                        settlement_id=settlement,acceptance_id=accept,run_id=run,staging_id=staging)
++            except Exception:
++                pass  # the retained unresolved fact remains a local recovery obligation
++        with _persistence_unit(conn,persistence_dsn=draft_dsn,tenant_id=tenant_id,admission=True) as work:
++            refs=work.execute('SELECT step,run_id FROM spine.ai_runs WHERE tenant_id=%s AND card_id=%s '
++                'AND understanding_pass_id=%s ORDER BY step',(tenant_id,card_id,handle.pass_id)).fetchall()
++            if len({r[0] for r in refs})!=len(refs):
++                raise ValueError('Ambiguous interrupted pass run map.')
++        state=_PassState(capture_requested=True,handle=handle,runtime=runtime,
++            run_refs={step:str(run) for step,run in refs})
++        _seal_pipeline(conn,tenant_id,card_id,'understand.pipeline_degraded',[],[],gated=False,
++            route='triage_review',build_failed='PassReconciliationRequired',
++            persistence_dsn=draft_dsn,state=state)
++        return {'status':'review','attempt_ids':identities}
++
++
+ def _recover_sealed_strand_owned(conn, *, draft_dsn: str, tenant_id: str, card_id: str) -> bool:
+     draft_dsn = _require_draft_database(draft_dsn)
+     if conn.closed or not conn.autocommit or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+@@ -413,7 +503,27 @@
+     to_a_human = 0
+     recovered = 0
+     failures = []
+-    for card_id, input_refs in _pending_cards(conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT, capture_inputs=understanding.capture_inputs):
++    ordinary=_pending_cards(conn,tenant_id=tenant_id,limit=CARDS_PER_BEAT,capture_inputs=understanding.capture_inputs)
++    known={v[0] for v in ordinary}
++    recoverable=([c for c in _open_retained_cards(conn,tenant_id=tenant_id) if c not in known]
++                 if understanding.fictional_runtime is not None else [])
++    for card_id,input_refs in [(c,[]) for c in recoverable]+ordinary:
++        if understanding.fictional_runtime is not None:
++            try:
++                recovery=_recover_durable_head_owned(conn,draft_dsn=draft_dsn,tenant_id=tenant_id,
++                    card_id=card_id,runtime=understanding.fictional_runtime)
++                if recovery['status']!='absent':
++                    recovered+=int(recovery['status']=='advanced')
++                    to_a_human+=int(recovery['status']=='review')
++                    if recovery['status'] in ('review','waiting'):
++                        failures.append({'card_id':card_id,'error':'PassReconciliationRequired',
++                                         'attempt_ids':recovery['attempt_ids']})
++                    continue
++            except PassInProgress:
++                continue
++            except Exception as exc:
++                failures.append({'card_id':card_id,'error':f'recover: {type(exc).__name__}'})
++                continue
+         try:
+             if _recover_sealed_strand_owned(conn, draft_dsn=draft_dsn, tenant_id=tenant_id, card_id=card_id):
+                 recovered += 1
+@@ -425,8 +535,11 @@
+             continue
+         graph_release = None if understanding.capture_inputs else graph_release_in_force(conn)
+         try:
+-            walked = understand_route_and_draft(conn, tenant_id=tenant_id, card_id=card_id, call=understanding.call, persistence_dsn=draft_dsn, prompts={} if understanding.capture_inputs else partial(understanding.prompts_for, conn, card_id, taxonomy_release=understanding.taxonomy_release, graph_release=graph_release), input_refs=input_refs, model_for=understanding.model_for, taxonomy_release=understanding.taxonomy_release, graph_release=graph_release, calendar_window=understanding.window_at(now), now=now, health=understanding.health, provider=understanding.provider, capture_inputs=understanding.capture_inputs)
++            walked = understand_route_and_draft(conn, tenant_id=tenant_id, card_id=card_id, call=understanding.call, persistence_dsn=draft_dsn, prompts={} if understanding.capture_inputs else partial(understanding.prompts_for, conn, card_id, taxonomy_release=understanding.taxonomy_release, graph_release=graph_release), input_refs=input_refs, model_for=understanding.model_for, taxonomy_release=understanding.taxonomy_release, graph_release=graph_release, calendar_window=understanding.window_at(now), now=now, health=understanding.health, provider=understanding.provider, capture_inputs=understanding.capture_inputs,fictional_runtime=understanding.fictional_runtime)
+             understood += 1
++            if walked.get('recovery_attempt_ids'):
++                failures.append({'card_id':card_id,'error':'PassReconciliationRequired',
++                    'attempt_ids':walked['recovery_attempt_ids']})
+             if walked['route'] != 'continue':
+                 to_a_human += 1
+                 continue
+@@ -1334,8 +1447,16 @@
+ 
+ def assemble_understanding(conn, *, model=None, prompts_for=None,
+                            window_at=None, host=None,
+-                           port=None) -> Understanding | None:
+-    """The mind, or `None` and the reason — founder ruling C3-1a, THE THIRD
++                           port=None, fictional_scope_id=None) -> Understanding | None:
++    """Explicit fictional scope selects the durable captured-pass lane.
++
++    That lane resolves each called stage's registered configuration inside its
++    actual owner. It has no legacy call factory or second health sampler.
++    Default production assembly stays unavailable pending its verifier and flow
++    authority. The factory account below describes the preserved explicitly
++    supplied-prompt legacy path, not captured production authority.
++
++    The mind, or `None` and the reason — founder ruling C3-1a, THE THIRD
+     COUNCIL: *"the Anthropic call factory + $200/mo breaker + router (D5,
+     door-proven) wire into the worker's understanding seam — fictional
+     inputs, REAL model, every call metered; unconfigured honesty preserved
+@@ -1392,6 +1513,24 @@
+     later arc: a `dispatching_call(conn, step, …)` over one `build_call` per
+     row is deliberately NOT stubbed (router.py says so; one route today).
+     """
++    if fictional_scope_id is not None:
++        from packages.spine.understand.pipeline import FictionalPassRuntime
++        from uuid import UUID
++        if host!='127.0.0.1' or type(fictional_scope_id) is not UUID or window_at is None:
++            raise ValueError('Explicit fictional loopback scope and campus clock are required.')
++        runtime=FictionalPassRuntime(fictional_scope_id,port,False)
++        release=_taxonomy_release_in_force(conn)
++        if release is None:
++            return None
++        def requested_model(step):
++            # Structural/no-call history only. Called stages use current registered
++            # manifests inside their actual dispatch owner, never this tuple.
++            routed=route_in_force(conn,step=step)
++            return routed.model_id,routed.model_version
++        return Understanding(None,ratified_prompts,requested_model,release,window_at,None,None,True,runtime)
++    if prompts_for is None or prompts_for is ratified_prompts:
++        log.info('understanding: unconfigured — production qualification and flow authority unavailable')
++        return None
+     gaps, release, route = _ingredients(conn, model, window_at)
+     if gaps:
+         # NAMES, never values: every item here is the NAME of a missing

@@ -1,0 +1,18 @@
+{
+  "all_14_subject_bindings_still_match": true,
+  "old_body_sha256": "fb72a5e21e20a588831703d8343d70c4ba939d5d6ba6d9d12039a08d59f31092",
+  "candidate_body_sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+  "original_18_test_bytes_unchanged": true,
+  "original_18_tests_sha256": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc",
+  "candidate_new_tests_sha256": "8fa3d2656758a11d702d63aead0556e6afe9f04bdfafc098aef99c8f16ec664b",
+  "baseline02_to_candidate01_changed_runtime_inputs": [
+    "inputs/src/MemberRecordBody.tsx"
+  ],
+  "reader_scope_query_status_and_focus_prefix_exact": true,
+  "error_function_exact": true,
+  "lifecycle_channel_delivery_labels_exact": true,
+  "same_report_and_notice_identity_keys": true,
+  "runner_timezone": "America/Los_Angeles",
+  "HOME_repurposed": false,
+  "qualification": "Cached Node/jsdom only; no browser-engine comparison or native date parsing evidence"
+}

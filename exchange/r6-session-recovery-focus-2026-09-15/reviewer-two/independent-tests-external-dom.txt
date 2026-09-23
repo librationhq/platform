@@ -1,0 +1,282 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/reviewer-two
+
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI201 cannot admit an operator even with a valid-looking actor body 123ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI204 cannot admit an operator even with a valid-looking actor body 30ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI404 cannot admit an operator even with a valid-looking actor body 25ms
+ ✓ probes/independent-session-focus.test.tsx > Tab-equivalent movement inside retained form tracks current ownership through identity-read retry 47ms
+ ✓ probes/independent-session-focus.test.tsx > late decoded WhoAmI after Shell replacement cannot admit or focus its old actor 23ms
+ ✓ probes/independent-session-focus.test.tsx > StrictMode startup obsolete identity completion cannot replace signed-out state or autofocus 13ms
+ ✓ probes/independent-session-focus.test.tsx > pending consequential attempt survives explicit recovery and late uncertainty without retry or focus theft 53ms
+ × probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects removed-outside focus ownership 24ms
+   → expected <span tabindex="-1" class="meta"></span> to be <body><div>…(1)</div></body> // Object.is equality
+ ✓ probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects surviving-outside focus ownership 16ms
+ ✓ probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects stays-owned focus ownership 18ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects removed-outside focus ownership
+AssertionError: expected <span tabindex="-1" class="meta"></span> to be <body><div>…(1)</div></body> // Object.is equality
+
+- Expected
++ Received
+
+- <body>
+-   <div>
+-     <main
+-       class="console"
+-     >
+-       <div
+-         class="sandbox"
+-       >
+-         <b>
+-           SANDBOX
+-         </b>
+-          — non-production · every person and place is fictional · nothing here can reach a phone
+-       </div>
+-       <div
+-         class="surface"
+-       >
+-         <header
+-           class="mast"
+-         >
+-           <span
+-             class="wordmark"
+-           >
+-             LIBRATION
+-           </span>
+  <span
+    class="meta"
+    tabindex="-1"
+  >
+    Example Campus · Fiction Operator
+-           </span>
+-         </header>
+-         <div
+-           class="room"
+-         >
+-           <section
+-             aria-label="Unreached — the last inch"
+-             class="escalations"
+-           >
+-             <p
+-               class="esccalm"
+-             >
+-               No one is unreached — every notice’s audience has been reached, or its last inch is already worked.
+-             </p>
+-           </section>
+-           <section
+-             aria-label="Destroyed — what the machine could not process"
+-             class="quarantine"
+-           >
+-             <p
+-               class="esccalm"
+-             >
+-               The machine has destroyed nothing that is still unreconciled.
+-             </p>
+-           </section>
+-           <section
+-             aria-label="The queue — Screen 2, storm"
+-             class="storm"
+-           >
+-             <p
+-               class="escrefused"
+-               role="status"
+-             >
+-               <b>
+-                 the queue could not be read
+-               </b>
+-                — 
+-               the read answered with no record
+-             </p>
+-           </section>
+-           <section
+-             aria-label="Dispatch — pages and assignments"
+-             class="dispatch"
+-           >
+-             <p
+-               class="esccalm"
+-             >
+-               Nothing waits on this lane — every page answered, every assignment acknowledged.
+-             </p>
+-             <div
+-               class="card esccard"
+-             >
+-               <div
+-                 class="escwhat"
+-               >
+-                 assign a case
+-               </div>
+-               <div
+-                 class="escact"
+-               >
+-                 <div
+-                   class="reviewconfirm"
+-                 >
+-                   <div>
+-                     <label
+-                       class="reasonlabel"
+-                       for="assign--card"
+-                     >
+-                       The card to assign, by its id
+-                     </label>
+-                     <input
+-                       class="reasonin"
+-                       id="assign--card"
+-                       value=""
+-                     />
+-                     <label
+-                       class="reasonlabel"
+-                       for="assign--seat"
+-                     >
+-                       The seat that takes it
+-                     </label>
+-                     <input
+-                       class="reasonin"
+-                       id="assign--seat"
+-                       maxlength="64"
+-                       value=""
+-                     />
+-                     <label
+-                       class="reasonlabel"
+-                       for="assign--minutes"
+-                     >
+-                       Minutes allowed to acknowledge
+-                     </label>
+-                     <input
+-                       class="reasonin"
+-                       id="assign--minutes"
+-                       inputmode="numeric"
+-                       type="text"
+-                       value="30"
+-                     />
+-                   </div>
+-                   <button
+-                     class="fill"
+-                     disabled=""
+-                     type="button"
+-                   >
+-                     Review assignment
+-                   </button>
+-                 </div>
+-               </div>
+-             </div>
+-           </section>
+-           <aside
+-             class="rail"
+-           >
+-             <div
+-               class="card railcard campus-sends"
+-             >
+-               <h4>
+-                 This seat
+-               </h4>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Sends
+-                 </dt>
+-                 <dd>
+-                   <span
+-                     class="seal"
+-                   >
+-                     open
+  </span>
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Campus stop
+-                 </dt>
+-                 <dd>
+-                   not stopped
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Platform stop
+-                 </dt>
+-                 <dd>
+-                   not stopped
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Last beat
+-                 </dt>
+-                 <dd>
+-                   no heartbeat recorded
+-                 </dd>
+-               </dl>
+-               <button
+-                 class="ghost"
+-                 type="button"
+-               >
+-                 Reload send posture
+-               </button>
+-               <div>
+-                 <div
+-                   class="freezebox campus-send-stop"
+-                 >
+-                   <div
+-                     class="reviewconfirm"
+-                   >
+-                     <div>
+-                       <p
+-                         class="wnote"
+-                       >
+-                         Stops new sends and release of held sends for this campus. Messages already being sent may still arrive.
+-                       </p>
+-                       <label
+-                         class="reasonlabel"
+-                         for="_r_8_"
+-                       >
+-                         Why this campus stops, in your words
+-                       </label>
+-                       <input
+-                         class="reasonin"
+-                         id="_r_8_"
+-                         value=""
+-                       />
+-                     </div>
+-                     <button
+-                       class="fill"
+-                       disabled=""
+-                       type="button"
+-                     >
+-                       Review campus send stop
+-                     </button>
+-                   </div>
+-                 </div>
+-               </div>
+-             </div>
+-           </aside>
+-         </div>
+-       </div>
+-     </main>
+-   </div>
+- </body>
+
+ ❯ probes/independent-session-focus.test.tsx:101:34
+     99|   })
+    100|   const identity=await screen.findByText(ACTOR.seat)
+    101|   expect(document.activeElement).toBe(move==='removed-outside'?documen…
+       |                                  ^
+    102|  }finally{outside.remove()}
+    103| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 passed (10)
+   Start at  01:55:43
+   Duration  1.33s (transform 199ms, setup 0ms, import 317ms, tests 374ms, environment 537ms)
+

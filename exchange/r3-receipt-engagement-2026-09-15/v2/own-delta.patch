@@ -1,0 +1,895 @@
+--- /dev/null
++++ b/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql
+@@ -0,0 +1,210 @@
++-- Exact internal fold provenance; no historical inference or hash-format change.
++BEGIN;
++
++-- Raw staging/quarantine may be removed under existing rights. Validate at
++-- creation, not with permanent foreign keys that impose a new retention rule.
++ALTER TABLE spine.events ADD COLUMN fold_staging_id uuid;
++ALTER TABLE spine.events ADD CONSTRAINT events_fold_source_unique
++    UNIQUE (tenant_id, fold_staging_id, event_id);
++ALTER TABLE spine.staging_quarantine ADD COLUMN fold_staging_id uuid;
++ALTER TABLE spine.staging_quarantine ADD COLUMN fold_binding_available boolean NOT NULL DEFAULT false;
++
++CREATE TABLE spine.event_staging_outcomes (
++    tenant_id uuid NOT NULL REFERENCES spine.tenants (tenant_id),
++    staging_id uuid NOT NULL,
++    event_id uuid,
++    quarantine_id uuid,
++    PRIMARY KEY (tenant_id, staging_id),
++    UNIQUE (tenant_id, event_id),
++    UNIQUE (tenant_id, quarantine_id),
++    CHECK ((event_id IS NOT NULL)::int + (quarantine_id IS NOT NULL)::int = 1),
++    FOREIGN KEY (tenant_id, staging_id, event_id)
++        REFERENCES spine.events (tenant_id, fold_staging_id, event_id)
++);
++ALTER TABLE spine.event_staging_outcomes ENABLE ROW LEVEL SECURITY;
++ALTER TABLE spine.event_staging_outcomes FORCE ROW LEVEL SECURITY;
++CREATE POLICY tenant_isolation ON spine.event_staging_outcomes
++    USING (tenant_id = spine.current_tenant());
++REVOKE ALL ON spine.event_staging_outcomes FROM PUBLIC;
++
++CREATE FUNCTION spine.check_fold_outcome() RETURNS trigger
++LANGUAGE plpgsql AS $$
++DECLARE
++    s spine.event_staging%ROWTYPE;
++    a jsonb;
++BEGIN
++    SELECT * INTO s FROM spine.event_staging
++        WHERE tenant_id = NEW.tenant_id AND staging_id = NEW.staging_id
++        FOR UPDATE;
++    IF NOT FOUND OR s.folded THEN
++        RAISE EXCEPTION 'A fold outcome requires its current pending staging row';
++    END IF;
++    IF NEW.event_id IS NOT NULL THEN
++        -- Preserve the existing fold's falsy-actor default, not a new actor law.
++        a := s.payload->'_actor';
++        IF a IS NULL OR a IN ('null'::jsonb, 'false'::jsonb, '0'::jsonb,
++                              '""'::jsonb, '[]'::jsonb, '{}'::jsonb) THEN
++            a := '{"type":"system_job","ref":"unattributed"}'::jsonb;
++        END IF;
++        PERFORM 1 FROM spine.events e
++            WHERE e.tenant_id = NEW.tenant_id AND e.event_id = NEW.event_id
++              AND e.fold_staging_id = NEW.staging_id
++              AND e.card_id IS NOT DISTINCT FROM s.card_id
++              AND e.literal = s.literal
++              AND e.actor_type = a->>'type' AND e.actor_ref = a->>'ref'
++              AND e.payload = s.payload - '_actor';
++        IF NOT FOUND THEN
++            RAISE EXCEPTION 'The sealed outcome does not match its staging source';
++        END IF;
++    ELSE
++        PERFORM 1 FROM spine.staging_quarantine q
++            WHERE q.tenant_id = NEW.tenant_id AND q.quarantine_id = NEW.quarantine_id
++              AND q.fold_staging_id = NEW.staging_id
++              AND q.fold_binding_available
++              AND q.staging_row = jsonb_build_object(
++                  'staging_id', s.staging_id::text, 'card_id', s.card_id::text,
++                  'literal', s.literal, 'payload', s.payload);
++        IF NOT FOUND THEN
++            RAISE EXCEPTION 'The quarantined outcome does not match its staging source';
++        END IF;
++    END IF;
++    RETURN NEW;
++END $$;
++CREATE TRIGGER fold_outcome_matches_source BEFORE INSERT
++    ON spine.event_staging_outcomes FOR EACH ROW
++    EXECUTE FUNCTION spine.check_fold_outcome();
++ALTER TABLE spine.event_staging_outcomes ENABLE ALWAYS TRIGGER fold_outcome_matches_source;
++
++CREATE FUNCTION spine.fold_outcome_is_final() RETURNS trigger
++LANGUAGE plpgsql AS $$
++BEGIN
++    RAISE EXCEPTION 'Fold outcomes are immutable';
++END $$;
++CREATE TRIGGER fold_outcome_no_mutation BEFORE UPDATE OR DELETE
++    ON spine.event_staging_outcomes FOR EACH ROW
++    EXECUTE FUNCTION spine.fold_outcome_is_final();
++CREATE TRIGGER fold_outcome_no_truncate BEFORE TRUNCATE
++    ON spine.event_staging_outcomes FOR EACH STATEMENT
++    EXECUTE FUNCTION spine.fold_outcome_is_final();
++ALTER TABLE spine.event_staging_outcomes ENABLE ALWAYS TRIGGER fold_outcome_no_mutation;
++ALTER TABLE spine.event_staging_outcomes ENABLE ALWAYS TRIGGER fold_outcome_no_truncate;
++
++CREATE FUNCTION spine.keep_fold_source() RETURNS trigger
++LANGUAGE plpgsql AS $$
++BEGIN
++    IF TG_OP = 'INSERT' OR
++       (NEW.tenant_id,NEW.staging_id) IS DISTINCT FROM (OLD.tenant_id,OLD.staging_id) THEN
++        IF EXISTS (SELECT 1 FROM spine.event_staging_outcomes
++                   WHERE tenant_id = NEW.tenant_id AND staging_id = NEW.staging_id) THEN
++            RAISE EXCEPTION 'A completed staging identity cannot be reused';
++        END IF;
++    END IF;
++    IF TG_OP = 'INSERT' THEN
++        RETURN NEW;
++    END IF;
++    IF EXISTS (SELECT 1 FROM spine.event_staging_outcomes
++               WHERE tenant_id = OLD.tenant_id AND staging_id = OLD.staging_id) THEN
++        IF NOT NEW.folded OR (NEW.tenant_id,NEW.staging_id) IS DISTINCT FROM
++                              (OLD.tenant_id,OLD.staging_id) THEN
++            RAISE EXCEPTION 'A recorded fold identity cannot be changed or reopened';
++        END IF;
++    END IF;
++    RETURN NEW;
++END $$;
++CREATE TRIGGER recorded_fold_source_stays BEFORE INSERT OR UPDATE
++    ON spine.event_staging FOR EACH ROW EXECUTE FUNCTION spine.keep_fold_source();
++ALTER TABLE spine.event_staging ENABLE ALWAYS TRIGGER recorded_fold_source_stays;
++
++CREATE FUNCTION spine.keep_fold_quarantine_source() RETURNS trigger
++LANGUAGE plpgsql AS $$
++BEGIN
++    IF TG_OP = 'INSERT' OR
++       (NEW.tenant_id,NEW.quarantine_id) IS DISTINCT FROM (OLD.tenant_id,OLD.quarantine_id) THEN
++        IF EXISTS (SELECT 1 FROM spine.event_staging_outcomes
++                   WHERE tenant_id=NEW.tenant_id AND quarantine_id=NEW.quarantine_id) THEN
++            RAISE EXCEPTION 'A recorded quarantine identity cannot be reused';
++        END IF;
++    END IF;
++    IF TG_OP = 'INSERT' THEN
++        NEW.fold_binding_available := false;
++        IF NEW.fold_staging_id IS NOT NULL THEN
++            PERFORM 1 FROM spine.event_staging s
++                WHERE s.tenant_id=NEW.tenant_id AND s.staging_id=NEW.fold_staging_id
++                  AND NOT s.folded AND NEW.staging_row=jsonb_build_object(
++                    'staging_id',s.staging_id::text,'card_id',s.card_id::text,
++                    'literal',s.literal,'payload',s.payload) FOR UPDATE;
++            IF NOT FOUND THEN
++                RAISE EXCEPTION 'A quarantine origin requires its exact pending staging source';
++            END IF;
++            NEW.fold_binding_available := true;
++        END IF;
++        RETURN NEW;
++    END IF;
++    IF NEW.fold_staging_id IS DISTINCT FROM OLD.fold_staging_id
++       OR (OLD.fold_staging_id IS NOT NULL AND
++           (NEW.tenant_id, NEW.quarantine_id) IS DISTINCT FROM
++           (OLD.tenant_id, OLD.quarantine_id)) THEN
++        RAISE EXCEPTION 'A recorded fold quarantine identity cannot be changed';
++    END IF;
++    IF NEW.fold_binding_available AND NOT OLD.fold_binding_available THEN
++        RAISE EXCEPTION 'An unavailable quarantine binding cannot be restored';
++    END IF;
++    IF NEW.staging_row IS DISTINCT FROM OLD.staging_row THEN
++        NEW.fold_binding_available := false;
++    END IF;
++    RETURN NEW;
++END $$;
++CREATE TRIGGER recorded_fold_quarantine_stays BEFORE INSERT OR UPDATE
++    ON spine.staging_quarantine FOR EACH ROW EXECUTE FUNCTION spine.keep_fold_quarantine_source();
++ALTER TABLE spine.staging_quarantine ENABLE ALWAYS TRIGGER recorded_fold_quarantine_stays;
++
++CREATE FUNCTION spine.fold_outcome_requires_completion() RETURNS trigger
++LANGUAGE plpgsql AS $$
++BEGIN
++    IF NOT EXISTS (SELECT 1 FROM spine.event_staging
++                   WHERE tenant_id = NEW.tenant_id AND staging_id = NEW.staging_id
++                     AND folded) THEN
++        RAISE EXCEPTION 'A fold outcome must commit with its completed staging row';
++    END IF;
++    RETURN NEW;
++END $$;
++CREATE CONSTRAINT TRIGGER fold_outcome_completes_source
++    AFTER INSERT ON spine.event_staging_outcomes
++    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
++    EXECUTE FUNCTION spine.fold_outcome_requires_completion();
++ALTER TABLE spine.event_staging_outcomes ENABLE ALWAYS TRIGGER fold_outcome_completes_source;
++
++-- A nonnull origin and its association have one owner: this INSERT statement.
++-- Validation locks the current source before the INSERT can return. There is
++-- no interval in which an orphan origin can commit or a later source instance
++-- can be substituted. Null-origin legacy insertions keep their old semantics.
++CREATE FUNCTION spine.associate_inserted_fold_outcome() RETURNS trigger
++LANGUAGE plpgsql AS $$
++BEGIN
++    IF NEW.fold_staging_id IS NULL THEN RETURN NEW; END IF;
++    BEGIN
++        IF TG_TABLE_NAME = 'events' THEN
++            INSERT INTO spine.event_staging_outcomes(tenant_id,staging_id,event_id)
++                VALUES(NEW.tenant_id,NEW.fold_staging_id,NEW.event_id);
++        ELSE
++            INSERT INTO spine.event_staging_outcomes(tenant_id,staging_id,quarantine_id)
++                VALUES(NEW.tenant_id,NEW.fold_staging_id,NEW.quarantine_id);
++        END IF;
++    EXCEPTION WHEN OTHERS OR query_canceled OR assert_failure THEN
++        -- Only the association's failures use this signal. Ordinary event
++        -- constraints still follow the existing poison-source path in fold.py.
++        RAISE EXCEPTION 'The exact fold outcome could not be recorded'
++            USING ERRCODE = 'P0F01';
++    END;
++    RETURN NEW;
++END $$;
++CREATE TRIGGER inserted_event_keeps_its_source AFTER INSERT ON spine.events
++    FOR EACH ROW EXECUTE FUNCTION spine.associate_inserted_fold_outcome();
++CREATE TRIGGER inserted_quarantine_keeps_its_source AFTER INSERT ON spine.staging_quarantine
++    FOR EACH ROW EXECUTE FUNCTION spine.associate_inserted_fold_outcome();
++ALTER TABLE spine.events ENABLE ALWAYS TRIGGER inserted_event_keeps_its_source;
++ALTER TABLE spine.staging_quarantine ENABLE ALWAYS TRIGGER inserted_quarantine_keeps_its_source;
++
++INSERT INTO spine.schema_migrations (version, file_sha256)
++    VALUES ('0128', '(computed by the apply harness at apply time)');
++COMMIT;
+--- a/packages/spine/store/fold.py
++++ b/packages/spine/store/fold.py
+@@ -19,6 +19,7 @@
+ import json
+ 
+ from packages.spine.reasons import has_visible_character
++from packages.spine.store.fold_receipts import FoldOutcomeWriteFailed, FOLD_OUTCOME_SQLSTATE
+ #: **LITERALS THAT EXIST TO RECORD A NAMED HUMAN'S ACT.** They REFUSE to fold
+ #: without one — quarantined like any other poison rather than silently
+ #: re-attributed to the machine (the F5 cure; the defect it closes, and the
+@@ -317,8 +318,11 @@
+             cur.execute(
+                 "SELECT staging_id, card_id, literal, payload "
+                 "FROM spine.event_staging WHERE tenant_id = %s "
+-                "AND folded = false ORDER BY created_at, staging_seq",
++                "AND folded = false ORDER BY created_at, staging_seq FOR UPDATE",
+                 (tenant_id,))
++            # Lock at selection: a wait must yield the current row, not seal an
++            # earlier captured payload after a concurrent edit/delete. Same-tenant
++            # folds already serialize on chain_state; retain the existing order.
+             rows = cur.fetchall()
+             for staging_id, card_id, literal, payload in rows:
+                 try:
+@@ -442,16 +446,21 @@
+                         cur.execute(
+                             "INSERT INTO spine.events (tenant_id, seq, "
+                             "card_id, literal, actor_type, actor_ref, "
+-                            "payload, canonical_bytes, prev_hash, row_hash) "
+-                            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
++                            "payload, canonical_bytes, prev_hash, row_hash, fold_staging_id) "
++                            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
++                            "RETURNING event_id",
+                             (tenant_id, seq, card_id, literal,
+                              actor["type"], actor["ref"], json.dumps(sealed),
+-                             canonical, prev if prev else None, row_hash))
++                             canonical, prev if prev else None, row_hash, staging_id))
++                        cur.fetchone()  # The INSERT trigger associated this exact event.
+                         cur.execute(
+                             "UPDATE spine.event_staging SET folded = true "
+                             "WHERE tenant_id = %s AND staging_id = %s",
+                             (tenant_id, staging_id))
+                 except Exception as exc:  # the row is poison, not the chain
++                    if getattr(exc, "sqlstate", None) == FOLD_OUTCOME_SQLSTATE:
++                        raise FoldOutcomeWriteFailed(
++                            "The exact fold outcome could not be recorded") from exc
+                     # A REFUSAL SPEAKS ITS OWN SENTENCE; everything else
+                     # keeps the exception-class shape the surface, the
+                     # `quarantine_read` contract and `test_intake.py` already
+@@ -463,20 +472,27 @@
+                     reason = (
+                         str(exc) if isinstance(exc, _Refused)
+                         else f"unfoldable staging row: {type(exc).__name__}")
+-                    with conn.transaction():
+-                        cur.execute(
+-                            "INSERT INTO spine.staging_quarantine "
+-                            "(tenant_id, staging_row, reason) "
+-                            "VALUES (%s, %s, %s)",
+-                            (tenant_id, json.dumps({
+-                                "staging_id": str(staging_id),
+-                                "card_id": str(card_id) if card_id else None,
+-                                "literal": literal, "payload": payload}),
+-                             reason))
+-                        cur.execute(
+-                            "UPDATE spine.event_staging SET folded = true "
+-                            "WHERE tenant_id = %s AND staging_id = %s",
+-                            (tenant_id, staging_id))
++                    try:
++                        with conn.transaction():
++                            cur.execute(
++                                "INSERT INTO spine.staging_quarantine "
++                                "(tenant_id, staging_row, reason, fold_staging_id) "
++                                "VALUES (%s, %s, %s, %s) RETURNING quarantine_id",
++                                (tenant_id, json.dumps({
++                                    "staging_id": str(staging_id),
++                                    "card_id": str(card_id) if card_id else None,
++                                    "literal": literal, "payload": payload}),
++                                 reason, staging_id))
++                            cur.fetchone()  # The INSERT trigger associated this exact quarantine.
++                            cur.execute(
++                                "UPDATE spine.event_staging SET folded = true "
++                                "WHERE tenant_id = %s AND staging_id = %s",
++                                (tenant_id, staging_id))
++                    except Exception as cause:
++                        if getattr(cause, "sqlstate", None) == FOLD_OUTCOME_SQLSTATE:
++                            raise FoldOutcomeWriteFailed(
++                                "The exact fold outcome could not be recorded") from cause
++                        raise
+                     quarantined += 1
+                     continue
+                 head_seq = seq
+--- /dev/null
++++ b/packages/spine/store/fold_receipts.py
+@@ -0,0 +1,89 @@
++"""Internal exact DB provenance, not an access grant or exported cryptographic proof.
++
++Callers obtain the binding from their authenticated, scoped operation record,
++not browser-supplied identifiers. No HTTP resolver is provided. In particular,
++nullable card identity never supplies permission to read a pre-card subject.
++"""
++from dataclasses import dataclass
++import json
++from uuid import UUID
++
++from packages.spine.tenancy import assert_session_tenant
++
++
++@dataclass(frozen=True)
++class FoldBinding:
++    staging_id: str
++    card_id: str | None
++    literal: str
++    actor: dict | None
++
++
++class FoldOutcomeWriteFailed(RuntimeError):
++    """Receipt failure aborts the batch; it is not poison source content."""
++
++
++FOLD_OUTCOME_SQLSTATE = "P0F01"
++
++
++def resolve_fold_receipt(conn, *, tenant_id: str, binding: FoldBinding) -> dict:
++    """Return only an exactly bound readable outcome, otherwise unavailable.
++
++    Existing tenant/RLS visibility is necessary, not a replacement for the
++    caller's current operator/record authorization. Missing, mismatched, hidden
++    and historically unassociated rows have the same response. No payload,
++    actor, reason or private source reference is returned.
++    """
++    unavailable = {'status': 'unavailable'}
++    with conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++        try:
++            staging_id = UUID(str(binding.staging_id))
++            card_id = None if binding.card_id is None else UUID(str(binding.card_id))
++            actor = json.dumps(binding.actor, allow_nan=False)
++        except (ValueError, TypeError, AttributeError):
++            return unavailable
++        # One snapshot, rooted in the supplied opaque identity. A retained exact
++        # outcome may survive cleanup of its raw staging row. Quarantine evidence
++        # can become unavailable; this never means the operation had no effects.
++        cur.execute(
++            "WITH ref AS (SELECT %s::uuid tenant_id,%s::uuid staging_id) "
++            "SELECT o.staging_id,o.event_id,o.quarantine_id, "
++            " e.event_id IS NOT NULL AND e.card_id IS NOT DISTINCT FROM %s::uuid "
++            "   AND e.literal=%s AND jsonb_build_object('type',e.actor_type,'ref',e.actor_ref)=%s::jsonb "
++            "   AND (e.card_id IS NULL OR EXISTS (SELECT 1 FROM spine.cards c "
++            "        WHERE c.tenant_id=e.tenant_id AND c.card_id=e.card_id)), "
++            " q.quarantine_id IS NOT NULL AND q.fold_binding_available "
++            "   AND q.staging_row->>'card_id' IS NOT DISTINCT FROM %s::text "
++            "   AND q.staging_row->>'literal'=%s "
++            "   AND COALESCE(q.staging_row->'payload'->'_actor','null'::jsonb)=%s::jsonb "
++            "   AND (q.staging_row->>'card_id' IS NULL OR EXISTS (SELECT 1 FROM spine.cards c "
++            "        WHERE c.tenant_id=q.tenant_id AND c.card_id::text=q.staging_row->>'card_id')), "
++            " s.staging_id IS NOT NULL AND NOT s.folded "
++            "   AND s.card_id IS NOT DISTINCT FROM %s::uuid AND s.literal=%s "
++            "   AND COALESCE(s.payload->'_actor','null'::jsonb)=%s::jsonb "
++            "   AND (s.card_id IS NULL OR EXISTS (SELECT 1 FROM spine.cards c "
++            "        WHERE c.tenant_id=s.tenant_id AND c.card_id=s.card_id)) "
++            "FROM ref LEFT JOIN spine.event_staging s "
++            " ON s.tenant_id=ref.tenant_id AND s.staging_id=ref.staging_id "
++            "LEFT JOIN spine.event_staging_outcomes o "
++            " ON o.tenant_id=ref.tenant_id AND o.staging_id=ref.staging_id "
++            "LEFT JOIN spine.events e ON e.tenant_id=o.tenant_id "
++            " AND e.fold_staging_id=o.staging_id AND e.event_id=o.event_id "
++            "LEFT JOIN spine.staging_quarantine q ON q.tenant_id=o.tenant_id "
++            " AND q.fold_staging_id=o.staging_id AND q.quarantine_id=o.quarantine_id",
++            (tenant_id, staging_id, card_id, binding.literal,
++             json.dumps(binding.actor or {'type':'system_job','ref':'unattributed'},allow_nan=False),
++             str(card_id) if card_id is not None else None,binding.literal,actor,
++             card_id,binding.literal,actor))
++        row = cur.fetchone()
++    if row is None:
++        return unavailable
++    outcome,event,quarantine,sealed_match,quarantine_match,pending_match = row
++    if outcome is None:
++        return {'status':'pending'} if pending_match else unavailable
++    if event is not None and quarantine is None and sealed_match:
++        return {'status':'sealed','event_id':str(event)}
++    if quarantine is not None and event is None and quarantine_match:
++        return {'status':'quarantined','quarantine_id':str(quarantine)}
++    return unavailable
+--- /dev/null
++++ b/packages/spine/tests/test_fold_receipts.py
+@@ -0,0 +1,497 @@
++"""Fictional actual-PG witnesses for exact internal fold outcomes."""
++from concurrent.futures import ThreadPoolExecutor
++from contextlib import contextmanager
++from dataclasses import replace
++import json
++import time
++import threading
++import unittest
++from uuid import uuid4
++
++import psycopg
++from packages.spine.tests import db_util
++from packages.spine.store import fold
++from packages.spine.store.fold_receipts import (
++    FoldBinding, FoldOutcomeWriteFailed, FOLD_OUTCOME_SQLSTATE, resolve_fold_receipt)
++
++
++class FoldReceipts(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        db_util.start_db()
++
++    @classmethod
++    def tearDownClass(cls):
++        db_util.stop_db()
++
++    def setUp(self):
++        self.tenant = str(uuid4())
++        self.owner = psycopg.connect(db_util.DSN, autocommit=True)
++        self.addCleanup(self.owner.close)
++        self.owner.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
++        self.owner.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) "
++                           "VALUES(%s,%s,'Fictional fold fixture',true)",
++                           (self.tenant, 'fold-' + self.tenant))
++        self.conn = self.connection()
++        self.addCleanup(self.conn.close)
++        self.card = str(self.conn.execute(
++            'INSERT INTO spine.cards(tenant_id) VALUES(%s) RETURNING card_id',
++            (self.tenant,)).fetchone()[0])
++
++    def connection(self):
++        conn = psycopg.connect(db_util.DSN, autocommit=True)
++        conn.execute('SET ROLE spine_app')
++        conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
++        return conn
++
++    def stage(self, *, card=True, literal='notice.drafted', actor=True, payload=None):
++        cid = self.card if card is True else card
++        body = dict(payload or {'fixture': 'same fictional payload'})
++        if actor is True:
++            actor = {'type': 'system_job', 'ref': 'fixture.fold'}
++        if actor is not None:
++            body['_actor'] = actor
++        sid = str(self.conn.execute(
++            'INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) '
++            'VALUES(%s,%s,%s,%s) RETURNING staging_id',
++            (self.tenant,cid,literal,json.dumps(body))).fetchone()[0])
++        return FoldBinding(sid,cid,literal,actor)
++
++    def result(self, binding):
++        return resolve_fold_receipt(self.conn,tenant_id=self.tenant,binding=binding)
++
++    def count(self, table):
++        assert table in {'events','event_staging_outcomes','staging_quarantine'}
++        return self.conn.execute('SELECT count(*) FROM spine.' + table +
++                                 ' WHERE tenant_id=%s',(self.tenant,)).fetchone()[0]
++
++    def test_exact_success_receipts_for_identical_payloads(self):
++        a,b=self.stage(),self.stage()
++        self.assertEqual(self.result(a), {'status':'pending'})
++        self.assertEqual(fold.fold_staging(self.conn,tenant_id=self.tenant),
++                         {'sealed':2,'quarantined':0})
++        ra,rb=self.result(a),self.result(b)
++        self.assertEqual(ra['status'],'sealed')
++        self.assertEqual(rb['status'],'sealed')
++        self.assertNotEqual(ra['event_id'],rb['event_id'])
++        for binding,result in [(a,ra),(b,rb)]:
++            row=self.conn.execute('SELECT fold_staging_id,card_id,actor_type,actor_ref '
++                'FROM spine.events WHERE tenant_id=%s AND event_id=%s',
++                (self.tenant,result['event_id'])).fetchone()
++            self.assertEqual(tuple(map(str,row)),
++                (binding.staging_id,self.card,'system_job','fixture.fold'))
++
++    def test_missing_wrong_actor_literal_subject_and_legacy_are_unavailable(self):
++        a=self.stage()
++        for b in [replace(a,staging_id=str(uuid4())),replace(a,card_id=None),
++                  replace(a,literal='notice.approved'),replace(a,actor=None),
++                  replace(a,actor={'type':'system_job','ref':'someone-else'})]:
++            self.assertEqual(self.result(b),{'status':'unavailable'})
++        self.conn.execute('UPDATE spine.event_staging SET folded=true WHERE staging_id=%s',
++                          (a.staging_id,))
++        self.assertEqual(self.result(a),{'status':'unavailable'})
++
++    def test_quarantine_is_exact_and_reconciliation_does_not_change_it(self):
++        b=self.stage(literal='notice.approved',actor=None)
++        self.assertEqual(fold.fold_staging(self.conn,tenant_id=self.tenant),
++                         {'sealed':0,'quarantined':1})
++        result=self.result(b)
++        self.assertEqual(result['status'],'quarantined')
++        self.assertEqual(set(result),{'status','quarantine_id'})
++        self.conn.execute('UPDATE spine.staging_quarantine SET reconciled_at=now(),'
++            "reconciled_by='operator.fixture',reconciled_reason='Fictional review' "
++            'WHERE tenant_id=%s AND quarantine_id=%s',
++            (self.tenant,result['quarantine_id']))
++        self.assertEqual(self.result(b),result)
++
++    def test_actual_null_card_success_and_quarantine_remain_null(self):
++        a=self.stage(card=None,literal='degrade.entered',actor=None,
++                     payload={'scope':'system'})
++        b=self.stage(card=None,literal='report.received',actor=None)
++        self.assertEqual(fold.fold_staging(self.conn,tenant_id=self.tenant),
++                         {'sealed':1,'quarantined':1})
++        self.assertEqual(self.result(a)['status'],'sealed')
++        self.assertEqual(self.result(b)['status'],'quarantined')
++        self.assertIsNone(self.conn.execute('SELECT card_id FROM spine.events '
++            'WHERE fold_staging_id=%s',(a.staging_id,)).fetchone()[0])
++        self.assertEqual(self.result(replace(a,card_id=self.card)),{'status':'unavailable'})
++
++    def test_explicit_machine_actor_is_not_promoted_or_newly_refused(self):
++        b=self.stage(literal='correction.issued')
++        self.assertEqual(fold.fold_staging(self.conn,tenant_id=self.tenant),
++                         {'sealed':1,'quarantined':0})
++        self.assertEqual(self.result(b)['status'],'sealed')
++        self.assertEqual(self.result(replace(b,actor={'type':'human','ref':'fixture.fold'})),
++                         {'status':'unavailable'})
++
++    def test_current_tenant_guard_and_actual_app_rls(self):
++        b=self.stage()
++        self.assertEqual(self.conn.execute('SELECT rolbypassrls,rolsuper FROM pg_roles '
++            'WHERE rolname=current_user').fetchone(),(False,False))
++        foreign=str(uuid4())
++        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",(foreign,))
++        with self.assertRaises(psycopg.Error):
++            fold.fold_staging(self.conn,tenant_id=self.tenant)
++        with self.assertRaises(ValueError):
++            resolve_fold_receipt(self.conn,tenant_id=self.tenant,binding=b)
++        self.assertEqual(resolve_fold_receipt(self.conn,tenant_id=foreign,binding=b),
++                         {'status':'unavailable'})
++        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",(self.tenant,))
++        self.assertEqual(self.count('events'),0)
++        self.assertEqual(self.result(b),{'status':'pending'})
++
++    def test_outcome_source_and_quarantine_identity_are_immutable(self):
++        a=self.stage(); b=self.stage(literal='notice.approved',actor=None)
++        fold.fold_staging(self.conn,tenant_id=self.tenant)
++        qid=self.result(b)['quarantine_id']
++        statements=[
++            ('UPDATE spine.event_staging_outcomes SET event_id=event_id WHERE staging_id=%s',(a.staging_id,)),
++            ('UPDATE spine.event_staging SET folded=false WHERE staging_id=%s',(a.staging_id,)),
++            ('UPDATE spine.staging_quarantine SET fold_staging_id=NULL WHERE quarantine_id=%s',(qid,)),
++        ]
++        for sql,args in statements:
++            with self.subTest(sql=sql),self.assertRaises(psycopg.Error):
++                self.conn.execute(sql,args)
++        with self.assertRaises(psycopg.Error):
++            self.owner.execute('TRUNCATE spine.event_staging_outcomes')
++        self.assertEqual(self.count('event_staging_outcomes'),2)
++
++    def test_sealed_receipt_survives_raw_cleanup_and_completed_id_cannot_recur(self):
++        b=self.stage()
++        fold.fold_staging(self.conn,tenant_id=self.tenant)
++        result=self.result(b)
++        self.conn.execute("UPDATE spine.event_staging SET payload='{}' WHERE staging_id=%s",
++                          (b.staging_id,))
++        self.assertEqual(self.result(b),result)
++        self.owner.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(b.staging_id,))
++        self.assertEqual(self.result(b),result)
++        with self.assertRaises(psycopg.Error):
++            self.conn.execute('INSERT INTO spine.event_staging(tenant_id,staging_id,card_id,literal,payload) '
++                "VALUES(%s,%s,%s,'notice.drafted','{}')",(self.tenant,b.staging_id,self.card))
++        self.assertEqual(self.count('event_staging_outcomes'),1)
++        self.assertEqual(fold.fold_staging(self.conn,tenant_id=self.tenant),{'sealed':0,'quarantined':0})
++
++    def test_quarantine_binding_cannot_return_after_redaction_or_deletion(self):
++        b=self.stage(literal='notice.approved',actor=None)
++        fold.fold_staging(self.conn,tenant_id=self.tenant)
++        result=self.result(b);qid=result['quarantine_id']
++        original=self.conn.execute('SELECT staging_row FROM spine.staging_quarantine '
++                                  'WHERE quarantine_id=%s',(qid,)).fetchone()[0]
++        self.owner.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(b.staging_id,))
++        self.assertEqual(self.result(b),result)
++        self.conn.execute("UPDATE spine.staging_quarantine SET staging_row='{}' WHERE quarantine_id=%s",(qid,))
++        self.assertEqual(self.result(b),{'status':'unavailable'})
++        with self.assertRaises(psycopg.Error):
++            self.conn.execute('UPDATE spine.staging_quarantine SET fold_binding_available=true '
++                              'WHERE quarantine_id=%s',(qid,))
++        self.conn.execute('UPDATE spine.staging_quarantine SET staging_row=%s WHERE quarantine_id=%s',
++                          (json.dumps(original),qid))
++        self.assertEqual(self.result(b),{'status':'unavailable'})
++        self.owner.execute('DELETE FROM spine.staging_quarantine WHERE quarantine_id=%s',(qid,))
++        self.assertEqual(self.result(b),{'status':'unavailable'})
++        self.assertEqual(self.count('event_staging_outcomes'),1)
++        with self.assertRaises(psycopg.Error):
++            self.conn.execute('INSERT INTO spine.staging_quarantine(tenant_id,quarantine_id,staging_row,reason) '
++                "VALUES(%s,%s,'{}','Fictional reused ID')",(self.tenant,qid))
++
++    def test_privileged_explicit_tenant_sequencer_contract_is_preserved(self):
++        b=self.stage()
++        self.owner.execute("SELECT set_config('app.tenant_id','',false)")
++        self.assertEqual(fold.fold_staging(self.owner,tenant_id=self.tenant),{'sealed':1,'quarantined':0})
++        self.assertEqual(self.result(b)['status'],'sealed')
++
++    def test_old_quarantine_origin_cannot_be_backfilled(self):
++        b=self.stage()
++        qid=self.conn.execute('INSERT INTO spine.staging_quarantine(tenant_id,staging_row,reason) '
++            "VALUES(%s,'{}','Fictional legacy fixture') RETURNING quarantine_id",
++            (self.tenant,)).fetchone()[0]
++        with self.assertRaises(psycopg.Error):
++            self.conn.execute('UPDATE spine.staging_quarantine SET fold_staging_id=%s '
++                              'WHERE quarantine_id=%s',(b.staging_id,qid))
++
++    def test_equal_unrelated_event_cannot_be_attached_and_receipt_fault_rolls_back(self):
++        a=self.stage()
++        fold.fold_staging(self.conn,tenant_id=self.tenant)
++        first=self.result(a)['event_id']
++        b=self.stage()
++        with self.assertRaises(psycopg.Error):
++            self.conn.execute('INSERT INTO spine.event_staging_outcomes(tenant_id,staging_id,event_id) '
++                              'VALUES(%s,%s,%s)',(self.tenant,b.staging_id,first))
++        with self.outcome_fault(),self.assertRaises(FoldOutcomeWriteFailed):
++            fold.fold_staging(self.conn,tenant_id=self.tenant)
++        self.assertEqual(self.count('events'),1)
++        self.assertEqual(self.count('event_staging_outcomes'),1)
++        self.assertEqual(self.count('staging_quarantine'),0)
++        self.assertEqual(self.result(b),{'status':'pending'})
++
++    def test_quarantine_receipt_fault_rolls_back_original_source(self):
++        b=self.stage(literal='notice.approved',actor=None)
++        with self.outcome_fault(),self.assertRaises(FoldOutcomeWriteFailed):
++            fold.fold_staging(self.conn,tenant_id=self.tenant)
++        self.assertEqual(self.count('staging_quarantine'),0)
++        self.assertEqual(self.count('event_staging_outcomes'),0)
++        self.assertEqual(self.result(b),{'status':'pending'})
++
++    def test_outer_transaction_rollback_does_not_publish_any_outcome(self):
++        b=self.stage()
++        with self.assertRaisesRegex(RuntimeError,'fixture rollback'):
++            with self.conn.transaction():
++                fold.fold_staging(self.conn,tenant_id=self.tenant)
++                self.assertEqual(self.result(b)['status'],'sealed')
++                raise RuntimeError('fixture rollback')
++        self.assertEqual(self.count('events'),0)
++        self.assertEqual(self.result(b),{'status':'pending'})
++
++    def _wait_lock(self,pid):
++        until=time.monotonic()+8
++        while time.monotonic()<until:
++            row=self.owner.execute('SELECT wait_event_type FROM pg_stat_activity WHERE pid=%s',
++                                   (pid,)).fetchone()
++            if row and row[0]=='Lock': return
++            time.sleep(.01)
++        self.fail('Owned fold did not reach the expected database lock wait')
++
++    def test_changed_source_during_lock_wait_is_folded_current_not_captured(self):
++        b=self.stage()
++        with self.connection() as worker,ThreadPoolExecutor(max_workers=1) as pool:
++            with self.conn.transaction():
++                self.conn.execute('SELECT 1 FROM spine.event_staging WHERE staging_id=%s FOR UPDATE',
++                                  (b.staging_id,))
++                future=pool.submit(fold.fold_staging,worker,tenant_id=self.tenant)
++                self._wait_lock(worker.info.backend_pid)
++                self.conn.execute('UPDATE spine.event_staging SET payload=%s WHERE staging_id=%s',
++                    (json.dumps({'fixture':'new current value','_actor':{'type':'human','ref':'operator.current'}}),
++                     b.staging_id))
++            self.assertEqual(future.result(timeout=8),{'sealed':1,'quarantined':0})
++        self.assertEqual(self.result(b),{'status':'unavailable'})
++        current=replace(b,actor={'type':'human','ref':'operator.current'})
++        self.assertEqual(self.result(current)['status'],'sealed')
++        self.assertEqual(self.conn.execute('SELECT payload FROM spine.events WHERE fold_staging_id=%s',
++            (b.staging_id,)).fetchone()[0],{'fixture':'new current value'})
++
++    def test_deleted_source_during_wait_is_not_sealed(self):
++        b=self.stage()
++        # spine_app correctly has no DELETE. This controlled owner mutation tests
++        # the actual application's fold against disappearance, without any grant.
++        with self.connection() as worker,ThreadPoolExecutor(max_workers=1) as pool:
++            with self.owner.transaction():
++                self.owner.execute('SELECT 1 FROM spine.event_staging WHERE staging_id=%s FOR UPDATE',
++                                   (b.staging_id,))
++                future=pool.submit(fold.fold_staging,worker,tenant_id=self.tenant)
++                self._wait_lock(worker.info.backend_pid)
++                self.owner.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(b.staging_id,))
++            self.assertEqual(future.result(timeout=8),{'sealed':0,'quarantined':0})
++        self.assertEqual(self.count('events'),0)
++        self.assertEqual(self.result(b),{'status':'unavailable'})
++
++    def test_two_actual_app_folders_publish_one_outcome_per_source(self):
++        b=self.stage()
++        with self.connection() as first,self.connection() as second,ThreadPoolExecutor(max_workers=2) as pool:
++            with self.conn.transaction():
++                self.conn.execute('SELECT 1 FROM spine.event_staging WHERE staging_id=%s FOR UPDATE',
++                                  (b.staging_id,))
++                f1=pool.submit(fold.fold_staging,first,tenant_id=self.tenant)
++                self._wait_lock(first.info.backend_pid)
++                f2=pool.submit(fold.fold_staging,second,tenant_id=self.tenant)
++                self._wait_lock(second.info.backend_pid)
++            results=[f1.result(timeout=8),f2.result(timeout=8)]
++        self.assertEqual(sorted(r['sealed'] for r in results),[0,1])
++        self.assertEqual(self.count('event_staging_outcomes'),1)
++        self.assertEqual(self.result(b)['status'],'sealed')
++
++    def test_fold_first_keeps_observed_actor_when_later_raw_edit_waits(self):
++        b=self.stage();entered=threading.Event();release=threading.Event()
++        class PausedCursor(psycopg.Cursor):
++            def execute(cursor,query,*args,**kwargs):
++                result=super().execute(query,*args,**kwargs)
++                if isinstance(query,str) and query.startswith('INSERT INTO spine.events '):
++                    entered.set()
++                    if not release.wait(8):raise AssertionError('Fixture release was not signalled')
++                return result
++        with self.connection() as worker,self.connection() as writer,ThreadPoolExecutor(max_workers=2) as pool:
++            worker.cursor_factory=PausedCursor
++            f1=pool.submit(fold.fold_staging,worker,tenant_id=self.tenant)
++            self.assertTrue(entered.wait(8))
++            f2=pool.submit(writer.execute,'UPDATE spine.event_staging SET payload=%s '
++                'WHERE staging_id=%s',(json.dumps({'_actor':{'type':'human','ref':'operator.later'}}),b.staging_id))
++            try:self._wait_lock(writer.info.backend_pid)
++            finally:release.set()
++            self.assertEqual(f1.result(timeout=8),{'sealed':1,'quarantined':0})
++            f2.result(timeout=8)
++        self.assertEqual(self.result(b)['status'],'sealed')
++        self.assertEqual(self.result(replace(b,actor={'type':'human','ref':'operator.later'})),
++                         {'status':'unavailable'})
++
++    def test_source_changes_before_selection_use_the_current_binding(self):
++        b=self.stage()
++        new={'type':'human','ref':'operator.before'}
++        self.conn.execute('UPDATE spine.event_staging SET payload=%s WHERE staging_id=%s',
++            (json.dumps({'_actor':new}),b.staging_id))
++        fold.fold_staging(self.conn,tenant_id=self.tenant)
++        self.assertEqual(self.result(b),{'status':'unavailable'})
++        self.assertEqual(self.result(replace(b,actor=new))['status'],'sealed')
++
++    def test_quarantine_initial_binding_is_derived_not_claimed(self):
++        b=self.stage()
++        qid=self.conn.execute('INSERT INTO spine.staging_quarantine(tenant_id,staging_row,reason,fold_binding_available) '
++            "VALUES(%s,'{}','Fictional legacy shape',true) RETURNING quarantine_id",(self.tenant,)).fetchone()[0]
++        self.assertFalse(self.conn.execute('SELECT fold_binding_available FROM spine.staging_quarantine '
++                                         'WHERE quarantine_id=%s',(qid,)).fetchone()[0])
++        with self.assertRaises(psycopg.Error):
++            self.conn.execute('INSERT INTO spine.staging_quarantine(tenant_id,staging_row,reason,fold_staging_id) '
++                "VALUES(%s,'{}','Fictional mismatched original',%s)",(self.tenant,b.staging_id))
++
++    def test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source(self):
++        b=self.stage()
++        other_card=str(self.conn.execute('INSERT INTO spine.cards(tenant_id) VALUES(%s) RETURNING card_id',
++                                        (self.tenant,)).fetchone()[0])
++        # These SQL-valid fabricated rows are deliberate substitution attempts,
++        # not a claim that their fixture canonical bytes form a verified chain.
++        for origin,card,ref in [(None,self.card,'fixture.fold'),
++                               (b.staging_id,other_card,'fixture.fold'),
++                               (b.staging_id,self.card,'operator.wrong')]:
++            with self.subTest(origin=origin,card=card,ref=ref):
++                with self.assertRaises(psycopg.Error),self.conn.transaction():
++                    eid=self.conn.execute('INSERT INTO spine.events '
++                        '(tenant_id,seq,card_id,literal,actor_type,actor_ref,payload,canonical_bytes,row_hash,fold_staging_id) '
++                        "VALUES(%s,1,%s,'notice.drafted','system_job',%s,%s,%s,%s,%s) RETURNING event_id",
++                        (self.tenant,card,ref,json.dumps({'fixture':'same fictional payload'}),
++                         b'fictional invalid proof',b'fictional invalid proof',origin)).fetchone()[0]
++                    self.conn.execute('INSERT INTO spine.event_staging_outcomes(tenant_id,staging_id,event_id) '
++                        'VALUES(%s,%s,%s)',(self.tenant,b.staging_id,eid))
++                self.assertEqual(self.count('events'),0)
++                self.assertEqual(self.count('event_staging_outcomes'),0)
++                self.assertEqual(self.result(b),{'status':'pending'})
++
++    def test_immediate_constraint_override_fails_atomically_and_default_remains_usable(self):
++        b=self.stage()
++        # A diagnostic of an unsupported override, not acceptance of that mode.
++        with self.conn.transaction():
++            self.conn.execute('SET CONSTRAINTS ALL IMMEDIATE')
++            with self.assertRaises(FoldOutcomeWriteFailed):
++                fold.fold_staging(self.conn,tenant_id=self.tenant)
++        self.assertEqual(self.count('events'),0)
++        self.assertEqual(self.count('staging_quarantine'),0)
++        self.assertEqual(self.result(b),{'status':'pending'})
++        self.assertEqual(fold.fold_staging(self.conn,tenant_id=self.tenant),{'sealed':1,'quarantined':0})
++
++    def test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction(self):
++        b=self.stage()
++        with self.assertRaises(psycopg.Error),self.owner.transaction():
++            fold.fold_staging(self.owner,tenant_id=self.tenant)
++            self.owner.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(b.staging_id,))
++        self.assertEqual(self.count('events'),0)
++        self.assertEqual(self.count('event_staging_outcomes'),0)
++        self.assertEqual(self.result(b),{'status':'pending'})
++
++    @contextmanager
++    def outcome_fault(self,sqlstate='P0001'):
++        assert sqlstate in {'P0001','57014'}
++        name='fixture_fold_fault_'+uuid4().hex
++        self.owner.execute(f"CREATE FUNCTION spine.{name}() RETURNS trigger LANGUAGE plpgsql AS $$ "
++            f"BEGIN RAISE EXCEPTION 'Fictional receipt failure' USING ERRCODE='{sqlstate}'; END $$")
++        self.owner.execute(f'CREATE TRIGGER {name} BEFORE INSERT ON spine.event_staging_outcomes '
++                           f'FOR EACH ROW EXECUTE FUNCTION spine.{name}()')
++        try:yield
++        finally:
++            self.owner.execute(f'DROP TRIGGER {name} ON spine.event_staging_outcomes')
++            self.owner.execute(f'DROP FUNCTION spine.{name}()')
++
++    def insert_origin_event(self,b):
++        import hashlib
++        actor=b.actor or {'type':'system_job','ref':'unattributed'}
++        payload={'fixture':'same fictional payload'}
++        envelope={'tenant_id':self.tenant,'seq':1,'card_id':b.card_id,
++                  'literal':b.literal,'actor':actor,'payload':payload}
++        canonical=fold._canonical(envelope)
++        return self.conn.execute('INSERT INTO spine.events '
++            '(tenant_id,seq,card_id,literal,actor_type,actor_ref,payload,canonical_bytes,row_hash,fold_staging_id) '
++            'VALUES(%s,1,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING event_id',
++            (self.tenant,b.card_id,b.literal,actor['type'],actor['ref'],json.dumps(payload),
++             canonical,hashlib.sha256(canonical).digest(),b.staging_id)).fetchone()[0]
++
++    def test_nonnull_event_origin_cannot_precede_source_insertion(self):
++        b=FoldBinding(str(uuid4()),self.card,'notice.drafted',{'type':'system_job','ref':'fixture.fold'})
++        with self.conn.transaction():
++            with self.assertRaises(psycopg.Error) as raised,self.conn.transaction():
++                self.insert_origin_event(b)
++            self.assertEqual(raised.exception.sqlstate,FOLD_OUTCOME_SQLSTATE)
++            self.assertEqual(self.count('events'),0)
++            self.assertEqual(self.count('event_staging_outcomes'),0)
++            self.assertEqual(self.result(b),{'status':'unavailable'})
++
++    def test_origin_insert_associates_immediately_and_cannot_commit_uncompleted_source(self):
++        b=self.stage()
++        with self.assertRaises(psycopg.Error),self.conn.transaction():
++            eid=self.insert_origin_event(b)
++            self.assertEqual(str(self.conn.execute('SELECT event_id FROM spine.event_staging_outcomes '
++                'WHERE tenant_id=%s AND staging_id=%s',(self.tenant,b.staging_id)).fetchone()[0]),str(eid))
++            # No later explicit association or folded marker: commit must fail.
++        self.assertEqual(self.count('events'),0)
++        self.assertEqual(self.result(b),{'status':'pending'})
++
++    def test_quarantine_origin_cannot_commit_uncompleted_source(self):
++        b=self.stage(literal='notice.approved',actor=None)
++        original={'staging_id':b.staging_id,'card_id':b.card_id,'literal':b.literal,
++                  'payload':{'fixture':'same fictional payload'}}
++        with self.assertRaises(psycopg.Error),self.conn.transaction():
++            qid=self.conn.execute('INSERT INTO spine.staging_quarantine '
++                '(tenant_id,staging_row,reason,fold_staging_id) VALUES(%s,%s,%s,%s) RETURNING quarantine_id',
++                (self.tenant,json.dumps(original),'Fictional manual fixture',b.staging_id)).fetchone()[0]
++            self.assertEqual(str(self.conn.execute('SELECT quarantine_id FROM spine.event_staging_outcomes '
++                'WHERE tenant_id=%s AND staging_id=%s',(self.tenant,b.staging_id)).fetchone()[0]),str(qid))
++        self.assertEqual(self.count('staging_quarantine'),0)
++        self.assertEqual(self.result(b),{'status':'pending'})
++
++    def test_source_cannot_be_recreated_between_origin_and_transaction_completion(self):
++        b=self.stage()
++        with self.assertRaises(psycopg.Error),self.owner.transaction():
++            # The event is inserted as spine_app; maintenance DELETE is the old
++            # owner-only right. Both share this explicit transaction for the
++            # strongest source-replacement attempt without broadening grants.
++            self.owner.execute('SET LOCAL ROLE spine_app')
++            original=self.conn
++            try:
++                self.conn=self.owner
++                self.insert_origin_event(b)
++            finally:self.conn=original
++            self.owner.execute('RESET ROLE')
++            self.owner.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(b.staging_id,))
++            self.owner.execute('INSERT INTO spine.event_staging(tenant_id,staging_id,card_id,literal,payload,folded) '
++                'VALUES(%s,%s,%s,%s,%s,true)',(self.tenant,b.staging_id,b.card_id,b.literal,
++                json.dumps({'fixture':'same fictional payload','_actor':b.actor})))
++        self.assertEqual(self.count('events'),0)
++        self.assertEqual(self.count('event_staging_outcomes'),0)
++        self.assertEqual(self.result(b),{'status':'pending'})
++
++    def test_completed_staging_identity_cannot_be_reused_by_update(self):
++        a=self.stage();fold.fold_staging(self.conn,tenant_id=self.tenant)
++        receipt=self.result(a)
++        self.owner.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(a.staging_id,))
++        b=self.stage()
++        with self.assertRaises(psycopg.Error):
++            self.conn.execute('UPDATE spine.event_staging SET staging_id=%s WHERE staging_id=%s',
++                              (a.staging_id,b.staging_id))
++        self.assertEqual(self.result(a),receipt)
++        self.assertEqual(self.result(b),{'status':'pending'})
++
++    def test_completed_quarantine_identity_cannot_be_reused_by_update(self):
++        a=self.stage(literal='notice.approved',actor=None)
++        fold.fold_staging(self.conn,tenant_id=self.tenant)
++        qid=self.result(a)['quarantine_id']
++        self.owner.execute('DELETE FROM spine.staging_quarantine WHERE quarantine_id=%s',(qid,))
++        other=self.conn.execute('INSERT INTO spine.staging_quarantine(tenant_id,staging_row,reason) '
++            "VALUES(%s,'{}','Fictional legacy null origin') RETURNING quarantine_id",(self.tenant,)).fetchone()[0]
++        with self.assertRaises(psycopg.Error):
++            self.conn.execute('UPDATE spine.staging_quarantine SET quarantine_id=%s WHERE quarantine_id=%s',(qid,other))
++        self.assertIsNone(self.conn.execute('SELECT fold_staging_id FROM spine.staging_quarantine '
++                                           'WHERE quarantine_id=%s',(other,)).fetchone()[0])
++        self.assertEqual(self.result(a),{'status':'unavailable'})
++
++    def test_association_query_cancellation_is_not_misreported_as_poison_source(self):
++        b=self.stage()
++        with self.outcome_fault('57014'),self.assertRaises(FoldOutcomeWriteFailed):
++            fold.fold_staging(self.conn,tenant_id=self.tenant)
++        self.assertEqual(self.count('events'),0)
++        self.assertEqual(self.count('staging_quarantine'),0)
++        self.assertEqual(self.result(b),{'status':'pending'})

@@ -1,0 +1,34 @@
+--- exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/run_db.py
++++ exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v2/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED budget-only qualification; exact nine tests, no provider or whole worker."""
++"""DISABLED corrected budget-only qualification; exact nine tests, no provider or whole worker."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[3]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'a73dd3939899f9b20462a33a59eb0757434bf0b4c774542def92a11da7605bad'
++SELECTION_SHA = 'c672712212494c1a4a4f30f74a36f6ed4636e5ec0d99982cbc44ae0ecd725743'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -81,6 +81,16 @@
+         raise RuntimeError('The exact independently reviewed budget source is required.')
+     budget = json.loads(snapshot(ROOT / budget_ref['path'], budget_ref['sha256']))
+     budget_artifacts = {Path(item['path']).name:item for item in budget['artifacts']}
++    cure_ref = prep['budget_cure_binding']
++    if cure_ref['sha256'] != '12e4209be08669d613b8694ba43fc110d8e5e071e0524a29f5388c540a3fb37a':
++        raise RuntimeError('The exact reviewed budget identifier cure is required.')
++    cure = json.loads(snapshot(ROOT / cure_ref['path'], cure_ref['sha256']))
++    cure_schema = next(item for item in cure['artifacts'] if Path(item['path']).name == 'schema.sql')
++    if (cure['unchanged_helper'] != budget_artifacts['budget.py']
++            or budget_ref not in cure['predecessor_and_actual_failure']
++            or budget_artifacts['schema.sql'] not in cure['predecessor_and_actual_failure']):
++        raise RuntimeError('The budget cure predecessor or unchanged helper differs.')
++    budget_artifacts = {**budget_artifacts, 'schema.sql': cure_schema}
+     additions = ('inference_budget_disposition','inference_budget_contracts','inference_budget_wire')
+     expected_modules = dict(unit['required_selected_modules'])
+     expected_modules.update({name:prep['required_selected_modules'][name] for name in additions})

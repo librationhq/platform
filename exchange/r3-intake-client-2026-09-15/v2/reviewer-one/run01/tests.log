@@ -1,0 +1,31 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v2/reviewer-one
+
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 101ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 31ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 26ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 18ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 2ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 12ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 11ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 13ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 17ms
+ ✓ src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 1ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 4ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 4ms
+ ✓ src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 7ms
+ ✓ src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 10ms
+ ✓ focus-retry.test.tsx > retains exact identity through a transport failure and malformed retry without stealing outside focus 107ms
+ ✓ focus-retry.test.tsx > keeps navigation focus when a receipt arrives while the report page is unmounted 13ms
+ ✓ focus-retry.test.tsx > moves focus to retained status when acceptance removes the focused read-only narrative 6ms
+ ✓ independent.test.tsx > refuses array-valued admission state instead of confirming and discarding retry input 38ms
+ ✓ independent.test.tsx > keeps ownership while headers arrived but the response body is unresolved across remount 8ms
+ ✓ independent.test.tsx > preserves affirmative guidance when a valid acceptance has emergency_redirect false 67ms
+ ✓ independent.test.tsx > enforces the narrative bound even for an affirmative request through the owner API 1ms
+
+ Test Files  3 passed (3)
+      Tests  21 passed (21)
+   Start at  13:33:31
+   Duration  2.07s (transform 49ms, setup 0ms, import 234ms, tests 499ms, environment 1.08s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v2/reviewer-one/run01/tests.json

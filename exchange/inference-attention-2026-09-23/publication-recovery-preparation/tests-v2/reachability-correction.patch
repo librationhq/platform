@@ -1,0 +1,205 @@
+--- exchange/inference-attention-2026-09-23/publication-recovery-preparation/tests-v2/test_fairness_draft.py
++++ exchange/inference-attention-2026-09-23/publication-recovery-preparation/tests-v2/test_fairness_draft_v2.py
+@@ -21,7 +21,7 @@
+ METHODS = ()
+ PROPOSED_METHODS = (
+     'test_continuous_tail_cannot_extend_cycle_or_starve_old_refusal',
+-    'test_below_cursor_commit_reappears_before_later_tail_next_cycle',
++    'test_cycle_capture_waits_for_genuine_uncommitted_original_owner',
+ )
+ 
+ 
+@@ -151,13 +151,25 @@
+                 remaining=frame.f_locals['deadline']-time.monotonic()
+                 if remaining>0:
+                     time.sleep(remaining+.02)
++        failures=[]
++        def trace(frame,event,value):
++            if frame.f_code is evidence.publish_fictional_observation.__code__:
++                if event=='exception' and isinstance(value[1],psycopg.Error):
++                    failures.append((value[1].sqlstate,value[1].diag.message_primary))
++                return trace
++            return None
+         with self.observed_pass(schedule):
+-            result=self.sweep(state)
++            previous,previous_thread=sys.gettrace(),threading.gettrace()
++            sys.settrace(trace);threading.settrace(trace)
++            try:
++                result=self.sweep(state)
++            finally:
++                sys.settrace(previous);threading.settrace(previous_thread)
+         self.assertEqual(len(visited),1)
+         self.assertEqual(result['visited'],1)
+         self.assertIsNone(state._connection)
+         self.assertEqual(result['cleanup'],'confirmed')
+-        return result,visited[0]
++        return result,visited[0],failures
+ 
+     def test_continuous_tail_cannot_extend_cycle_or_starve_old_refusal(self):
+         rows=[self.genuine_observation(),self.genuine_observation()]
+@@ -171,10 +183,13 @@
+                                                  (self.tenant,)))
+         state=recovery.PublicationRecovery()
+         before=[self.original_attempt_image(row[0]) for row in rows]
+-        first,key=self.one_visit_budget(state)
++        first,key,failures=self.one_visit_budget(state)
+         self.assertEqual(key,old)
+-        self.assertEqual(first['items'],[dict(observation_id=str(old.observation_id),status='refused',
+-                                            phase='write',error_kind='RaiseException')])
++        self.assertEqual(len(first['items']),1)
++        self.assertEqual({k:v for k,v in first['items'][0].items() if k!='error_kind'},
++            dict(observation_id=str(old.observation_id),status='refused',phase='write'))
++        self.assertTrue(first['items'][0]['error_kind'])
++        self.assertEqual(failures,[('PIQ01','Fictional selected publication assembly refusal')])
+         self.assertEqual(first['status'],'budget_exhausted')
+         self.assertEqual((state._after,state._upper),(old,original[-1]))
+         for image,row in zip(before,rows):self.assertEqual(self.original_attempt_image(row[0]),image)
+@@ -185,7 +200,8 @@
+         new_tail=self.upper();self.assertGreater(new_tail,original[-1])
+         self.assertEqual(self.page(after=old,upper=state._upper),original[1:])
+         before=[self.original_attempt_image(row[0]) for row in rows]
+-        second,key=self.one_visit_budget(state)
++        second,key,failures=self.one_visit_budget(state)
++        self.assertEqual(failures,[])
+         self.assertEqual(key,original[-1])
+         self.assertEqual((second['status'],second['confirmed']),('page_end_observed',1))
+         self.assertEqual((state._after,state._upper),(None,None))
+@@ -197,7 +213,8 @@
+         self.admin.execute('DELETE FROM spine.publication_recovery_faults WHERE tenant_id=%s AND observation_id=%s',
+                            (self.tenant,old.observation_id))
+         before=[self.original_attempt_image(row[0]) for row in rows]
+-        third,key=self.one_visit_budget(state)
++        third,key,failures=self.one_visit_budget(state)
++        self.assertEqual(failures,[])
+         self.assertEqual(key,old,'Next finite cycle must revisit old refusal before chasing new higher debt.')
+         self.assertEqual(third['confirmed'],1)
+         self.assertEqual((state._after,state._upper),(old,newest))
+@@ -210,66 +227,71 @@
+             fixed_first_upper=str(original[-1].observation_id),old_refusal_revisited=True,
+             deliberate_budget_holds=3,worker_integration=False)),flush=True)
+ 
+-    def test_below_cursor_commit_reappears_before_later_tail_next_cycle(self):
+-        # All real provider work ends before holding a SQL owner. Each exact
+-        # producer observation survived a named, proved pre-body write failure.
+-        rows=[self.deferred_observation() for _ in range(3)]
+-        low,middle,tail=[row[2] for row in rows]
++    def test_cycle_capture_waits_for_genuine_uncommitted_original_owner(self):
++        # The current tenant admission lock makes the contemplated lower-key
++        # late-commit interleaving unreachable. Qualify that actual serialization
++        # instead of weakening the lock to manufacture a scheduler witness.
++        card,receipt,observation=self.deferred_observation()
+         self.assertEqual(self.page(),())
++        before=self.original_attempt_image(card)
+         state=recovery.PublicationRecovery()
+-        first=SystemExit('Fictional original publication read interruption')
+-        hits=[]
+-        def trace(frame,event,value):
+-            if event=='call' and frame.f_code is evidence.read_fictional_publication.__code__:
+-                self.assertEqual(frame.f_locals['observation_id'],middle.observation_id)
+-                hits.append(first)
+-                raise first
+-            return None
+-        with self.connect(self.runner_dsn) as owner:
+-            with self.held(owner,self.tenant):
+-                self.write_observation(owner,low)
+-                low_key=self.key(owner,low)
+-                self.owned(self.store,lambda c:self.write_observation(c,middle))
+-                middle_key=self.owned(self.store,lambda c:self.key(c,middle))
+-                self.assertLess(low_key,middle_key)
+-                self.assertEqual(self.page(),(middle_key,),'The uncommitted lower row must be invisible to scan.')
+-                with self.observed_pass():
+-                    previous,previous_thread=sys.gettrace(),threading.gettrace()
+-                    sys.settrace(trace);threading.settrace(trace)
+-                    try:
+-                        with self.assertRaises(SystemExit) as caught:self.sweep(state)
+-                    finally:
+-                        sys.settrace(previous);threading.settrace(previous_thread)
+-                self.assertIs(caught.exception,first);self.assertEqual(hits,[first])
+-                self.assertEqual((state._after,state._upper),(middle_key,middle_key))
+-                self.assertIsNone(state._connection)
+-            # Actual lower-row COMMIT occurs only here, after the cursor moved.
+-        self.owned(self.store,lambda c:self.write_observation(c,tail))
+-        tail_key=self.owned(self.store,lambda c:self.key(c,tail))
+-        self.assertGreater(tail_key,middle_key)
+-        self.assertEqual(self.page(),(low_key,middle_key,tail_key))
+-        before=[self.original_attempt_image(row[0]) for row in rows]
+-        result=self.sweep(state)
+-        self.assertTrue(result['wrapped'])
+-        self.assertTrue(result['items'])
+-        self.assertEqual(result['items'][0]['observation_id'],str(low.observation_id))
+-        self.assertEqual(result['items'][0]['status'],'published')
+-        confirmed={UUID(item['observation_id']) for item in result['items'] if item['status'] in
+-                   ('published','already_published','confirmed_after_uncertainty')}
+-        for _ in range(3):
+-            if len(confirmed)==3:break
+-            more=self.sweep(state)
+-            confirmed.update(UUID(item['observation_id']) for item in more['items'] if item['status'] in
+-                             ('published','already_published','confirmed_after_uncertainty'))
+-        self.assertEqual(confirmed,{low.observation_id,middle.observation_id,tail.observation_id})
+-        for image,row in zip(before,rows):
+-            self.assert_published(row[2])
+-            self.assertEqual(self.original_attempt_image(row[0]),image)
++        entered=threading.Event()
++        result={}
++        def observe(frame,event,value,record):
++            if event=='call' and frame.f_code is evidence.upper_unpublished_fictional_observation.__code__:
++                self.assertEqual(frame.f_locals['tenant_id'],UUID(self.tenant))
++                self.assertEqual(frame.f_locals['scope_id'],self.scope)
++                self.assertNotIn('pid',result)
++                # Native connection metadata only; no SQL/product call from a
++                # suppressed callback. The main ordinary thread queries locks.
++                result['pid']=frame.f_locals['conn'].info.backend_pid
++                entered.set()
++        def sweep():
++            try:result['value']=self.sweep(state)
++            except BaseException as exc:result['error']=exc
++        thread=threading.Thread(target=sweep,daemon=False)
++        def clean_thread():
++            if thread.ident is not None:thread.join(8)
++            self.assertFalse(thread.is_alive(),'Original-owner witness left its actual sweep thread alive.')
++        self.addCleanup(clean_thread)
++        with self.observed_pass(observe):
++            with self.connect(self.runner_dsn) as owner:
++                with self.held(owner,self.tenant):
++                    self.write_observation(owner,observation)
++                    original_key=self.key(owner,observation)
++                    thread.start()
++                    self.assertTrue(entered.wait(1))
++                    end=time.monotonic()+2
++                    blockers=None
++                    while time.monotonic()<end:
++                        row=self.observer.execute('SELECT pg_blocking_pids(pid),wait_event_type FROM '
++                            'pg_stat_activity WHERE pid=%s',(result['pid'],)).fetchone()
++                        if row and owner.info.backend_pid in row[0]:
++                            self.assertEqual(row[1],'Lock')
++                            blockers=row[0]
++                            break
++                        self.assertTrue(thread.is_alive(),repr(result.get('error')))
++                        time.sleep(.01)
++                    self.assertIsNotNone(blockers,'Actual scope reader did not wait for the original writer.')
++                    self.assertNotIn('value',result)
++                    self.assertIsNone(state._after)
++                    self.assertIsNone(state._upper,'High-water acquisition must wait for real admission, not bypass it.')
++                # Actual original owner COMMIT precedes the reader's upper key.
++            clean_thread()
++            if 'error' in result:raise result['error']
++        value=result['value']
++        self.assertEqual((value['visited'],value['confirmed'],value['cleanup']),(1,1,'confirmed'))
++        self.assertEqual(value['items'],[dict(observation_id=str(original_key.observation_id),status='published')])
++        self.assertEqual((state._after,state._upper),(None,None))
++        self.assert_published(observation)
++        self.assertEqual(self.original_attempt_image(card),before)
+         self.assertEqual(self.page(),())
+-        print('PUBLICATION_FAIRNESS '+json.dumps(dict(case='below_cursor_commit',
+-            real_observations=3,original_control_once=True,actual_recorded_at_order=True,
+-            lower_commit_after_cursor=True,new_tail_did_not_delay_lower=True,
+-            original_observation_ids=True,provider_calls_during_sweep=0)),flush=True)
++        self.assertEqual((receipt.settlement_status,receipt.late_status),('committed','unconfirmed'),
++                         'The historical dispatch receipt is not rewritten by later publication.')
++        print('PUBLICATION_FAIRNESS '+json.dumps(dict(case='original_owner_serialization',
++            real_observations=1,actual_blockers=True,original_commit_before_scope_capture=True,
++            below_cursor_interleaving_claim=False,original_observation_id=str(observation.observation_id),
++            provider_calls_during_sweep=0)),flush=True)
+ 
+ 
+ def load_tests(loader,tests,pattern):

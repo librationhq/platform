@@ -1,0 +1,77 @@
+--- a/packages/spine/console/notice_read.py
++++ b/packages/spine/console/notice_read.py
+@@ -338,28 +338,44 @@
+     JOIN spine.notices n
+       ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id
+     WHERE d.tenant_id = %(t)s AND n.card_id = %(c)s
++), needed AS MATERIALIZED (
++    SELECT DISTINCT card_id, notice_id::text AS notice_id,
++                    recipient_ref AS member_ref, channel
++    FROM deliveries WHERE state = 'endpoint_suppressed'
+ ), records AS MATERIALIZED (
+-    SELECT e.card_id, e.payload
++    SELECT g.card_id, g.notice_id, g.member_ref, g.channel,
++           CASE WHEN jsonb_typeof(e.payload->'why') = 'string'
++                THEN e.payload->>'why' END AS why
+     FROM spine.events e
++    JOIN needed g ON g.card_id = e.card_id
++      AND g.notice_id = CASE WHEN jsonb_typeof(e.payload->'notice_id') = 'string'
++                                THEN lower(e.payload->>'notice_id') END
++      AND g.member_ref = CASE WHEN jsonb_typeof(e.payload->'member_ref') = 'string'
++                                THEN e.payload->>'member_ref' END
++      AND g.channel = CASE WHEN jsonb_typeof(e.payload->'channel') = 'string'
++                                THEN e.payload->>'channel' END
+     WHERE e.tenant_id = %(t)s AND e.card_id = %(c)s
+       AND e.literal = 'delivery.endpoint_suppressed'
++      AND EXISTS (SELECT 1 FROM needed)
+     UNION ALL
+-    SELECT s.card_id, s.payload
++    SELECT g.card_id, g.notice_id, g.member_ref, g.channel,
++           CASE WHEN jsonb_typeof(s.payload->'why') = 'string'
++                THEN s.payload->>'why' END AS why
+     FROM spine.event_staging s
++    JOIN needed g ON g.card_id = s.card_id
++      AND g.notice_id = CASE WHEN jsonb_typeof(s.payload->'notice_id') = 'string'
++                                THEN lower(s.payload->>'notice_id') END
++      AND g.member_ref = CASE WHEN jsonb_typeof(s.payload->'member_ref') = 'string'
++                                THEN s.payload->>'member_ref' END
++      AND g.channel = CASE WHEN jsonb_typeof(s.payload->'channel') = 'string'
++                                THEN s.payload->>'channel' END
+     WHERE s.tenant_id = %(t)s AND s.card_id = %(c)s
+       AND s.literal = 'delivery.endpoint_suppressed' AND NOT s.folded
++      AND EXISTS (SELECT 1 FROM needed)
+ ), evidence AS MATERIALIZED (
+-    SELECT r.card_id, lower(r.payload->>'notice_id') AS notice_id,
+-           r.payload->>'member_ref' AS member_ref,
+-           r.payload->>'channel' AS channel, count(*) AS n,
+-           min(CASE WHEN jsonb_typeof(r.payload->'why') = 'string'
+-                    THEN r.payload->>'why' END) AS why
+-    FROM records r
+-    WHERE jsonb_typeof(r.payload->'notice_id') = 'string'
+-      AND jsonb_typeof(r.payload->'member_ref') = 'string'
+-      AND jsonb_typeof(r.payload->'channel') = 'string'
+-    GROUP BY r.card_id, lower(r.payload->>'notice_id'),
+-             r.payload->>'member_ref', r.payload->>'channel'
++    SELECT card_id, notice_id, member_ref, channel,
++           count(*) AS n, min(why) AS why
++    FROM records GROUP BY card_id, notice_id, member_ref, channel
+ ), classified AS (
+     SELECT d.notice_id, d.channel, d.state,
+         CASE WHEN d.state <> 'endpoint_suppressed' THEN NULL
+@@ -386,9 +402,13 @@
+ FROM groups GROUP BY notice_id, channel, state
+ ORDER BY notice_id, channel, state
+ """
+-# Evidence is aggregated once at the immutable delivery grain before the
+-# set-based join. Count every matching record, including malformed why;
+-# absence is NULL after the join and is unavailable just like duplicates.
++# Distinct suppressed delivery grains bound the evidence we need. Join
++# history to that set before aggregation; the uncorrelated EXISTS guards
++# let an empty set skip both history branches. No per-delivery scan.
++# Type guards live in the join keys so invalid JSON identity types cannot
++# match; they are not independent selectivity filters on history scans.
++# Count every matching record, including malformed why; absent evidence
++# is NULL after the final join and is unavailable just like duplicates.
+ # One statement sees the row and its exact-grain record at one snapshot.
+ # Fold atomically inserts events and marks staging folded; including only
+ # unfolded stages avoids both double counts and a pre-fold blind interval.

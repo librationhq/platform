@@ -1,0 +1,57 @@
+{
+  "node": "v22.23.2",
+  "candidate_sha256": "b752f3631fe681405662e821ae040bc75789aca191712fb95abd771a3a0be7b5",
+  "old_red": {
+    "methods": 2,
+    "failing_subcases": 19,
+    "errors": 0
+  },
+  "runtime_heritage": {
+    "source": "function makeLabel(value:string){return class{render(){return value}}};class Message extends makeLabel('Unreviewed words.') {};globalThis.observed = new Message().render();",
+    "v2_census": [],
+    "v3_census": [
+      "Unreviewed words."
+    ],
+    "typescript": "5.9.3",
+    "compiled": "function makeLabel(value) { return class {\n    render() { return value; }\n}; }\n;\nclass Message extends makeLabel('Unreviewed words.') {\n}\n;\nglobalThis.observed = new Message().render();\n",
+    "observed": "Unreviewed words."
+  },
+  "catalog_sha256": "973c00be48bba554d2ac50193d5b03389b9cec5118a9889e20763bc91e7a7853",
+  "source_counts": {
+    "CaseRoom.tsx": 183,
+    "ConsoleShell.tsx": 168,
+    "Escalations.tsx": 69,
+    "Quarantine.tsx": 78
+  },
+  "source_hashes": {
+    "CaseRoom.tsx": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
+    "ConsoleShell.tsx": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
+    "Escalations.tsx": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57",
+    "Quarantine.tsx": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b"
+  },
+  "entry_digests": {
+    "review:summary": "0c63cb5ab8389036db6797748ff385d497a63e2276682c6a03b45bb268ae54a4",
+    "review:attribution": "0b5f47848298a2c3545fa36281b4380b9299432da61f3ffc9fd551e544114839",
+    "review:limit": "4d29e548014a2825447ede262ccad1333f9fa5e6107aea14c24fa56b9ee52273",
+    "review:reload": "2394f6d17d8df5e41f0f4817e0bfff103fbbe17bdc5fabe719f26e41240f5d1c",
+    "review:invalid": "843fd8265e75ef4271071e5af16797e2436543e4549b4c1f6f8261a8c9aaae20",
+    "review:unavailable": "a98c210db4028e006c27921105875a9fd76f1b9951ce0d73baf5dd785963a50b",
+    "seat:out": "04fe39be92b71ef6ab635f1f797417da24476b44c888ff5e19ce5a708243fb0e",
+    "seat:unavailable": "8fbe95f7156785b1722bf150ce1d58e5db453fef6114bdb313166b1ab2b53cef",
+    "posture:minutes": "02f51fb1e9db659f8a3a47e95211706575b7b131c911040ea227aef02bb4a3e8",
+    "posture:hours": "c3a7d8a93133719246e314d07edf6c6b83e33b25f17fe49e008d936b404da98f",
+    "posture:days": "6614400f38f128f7a35fced552f8d6055260e2b6f480b187a63f591788370dc5",
+    "posture:error": "693bcac599a59632834946f6a913e699d38cf0403a0d31c135355b8fc8ad0a7a",
+    "signin:retired": "8c1d4eb5fe479efafeabdcafbb73420945c69eac9b6828482e8bd4776e3c0fa5",
+    "machine:caseroom": "b135f74f4a1911585bae8a67329adce39b5efffe0f07001507ef27f6794929fb",
+    "machine:consoleshell": "c1a4e67650a8f9fd036e9bf5a31ccc66bcfd9e91c89f3cb3c972392aa5978e59",
+    "machine:escalations": "cce9e89be3b75c4702c38729c6d6b089ead678e12a24918a37c24bb21a35cfe8",
+    "machine:quarantine": "9776984d54492b8c5d76b56ed4736e8481b7d7d32b38f343206e4adfdcc8fc74"
+  },
+  "candidate_guard": {
+    "methods": 27,
+    "failing_subcases": 11,
+    "errors": 0,
+    "expected_pending_review_refusals_only": true
+  }
+}

@@ -1,0 +1,39 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/reviewer-two/web
+
+stdout | src/console/RecordedReasonTruth.test.tsx > a definite no-effect refusal does not label the proposed stripped reason as recorded
+Definite no-effect409, retained reviewed detail fields: [{"label":"Report reference","value":"cccccccc-0000-4000-8000-000000000001"},{"label":"Actor","value":"Dean Rivera (dean-rivera) · Example Campus · Dean Rivera"},{"label":"Machine reason","value":"queue row names no usable source_channel"},{"label":"Source","value":"spine.intake_overflow"},{"label":"Claimed channel","value":"member_sms"},{"label":"Claimed tier","value":"unverified"},{"label":"Lane at review","value":"tripwire_lexicon"},{"label":"Quarantined at","value":"2026-09-14T12:00:00.123456Z"},{"label":"Your reason","value":"  the recorded reason was false  "},{"label":"Recorded reason","value":"the recorded reason was false"}]
+
+ ❯ src/console/RecordedReasonTruth.test.tsx (1 test | 1 failed) 141ms
+   × a definite no-effect refusal does not label the proposed stripped reason as recorded 139ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/RecordedReasonTruth.test.tsx > a definite no-effect refusal does not label the proposed stripped reason as recorded
+AssertionError: expected { label: 'Recorded reason', …(1) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "label": "Recorded reason",
+  "value": "the recorded reason was false",
+}
+
+ ❯ src/console/RecordedReasonTruth.test.tsx:23:54
+     21|  console.log('Definite no-effect409, retained reviewed detail fields:'…
+     22|  expect(fields.find(f=>f.label==='Your reason')?.value).toBe(RAW)
+     23|  expect(fields.find(f=>f.label==='Recorded reason')).toBeUndefined()
+       |                                                      ^
+     24| })
+     25|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  04:58:31
+   Duration  966ms (transform 85ms, setup 0ms, import 183ms, tests 141ms, environment 534ms)
+

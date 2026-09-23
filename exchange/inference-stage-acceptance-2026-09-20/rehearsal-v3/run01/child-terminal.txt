@@ -1,0 +1,16 @@
+DISPATCH_ORIGINAL_CLOCK {"elapsed_seconds": 6.010487625026144, "phase": "prepared", "claim_committed": true, "acknowledged": false, "provider_accepts": 0}
+DISPATCH_ORIGINAL_CLOCK {"elapsed_seconds": 6.074889625073411, "phase": "before_request_startup", "transport_started": true, "request_write_attempted": false, "outcome": "first_progress", "health_sample": false}
+DISPATCH_CLAIM_RACE {"holder": 1212, "winner": [1223, [1212]], "loser": [1224, [1223]], "requests": 1}
+DISPATCH_ACK_LOSS {"phase": "prepared", "attempt_id": "1a1c4021-00ff-46cb-9efb-f81d1201ebc3", "backend_pid": 1237, "tag": "COMMIT", "ready": "I", "dropped": true}
+DISPATCH_ACK_LOSS {"phase": "before_connect", "attempt_id": "176a3d1a-db34-4bf3-9031-68028efb4eae", "backend_pid": 1240, "tag": "COMMIT", "ready": "I", "dropped": true}
+DISPATCH_ACK_LOSS {"phase": "before_request", "attempt_id": "40149785-9b23-4463-9e9b-00befe97eda6", "backend_pid": 1245, "tag": "COMMIT", "ready": "I", "dropped": true}
+DISPATCH_ACK_LOSS {"phase": "settlement", "attempt_id": "8b2728e0-ec35-4cd8-b3cf-bea377e06096", "backend_pid": 1251, "tag": "COMMIT", "ready": "I", "dropped": true}
+DISPATCH_TERMINAL_FAULT {"mode": "insert", "sqlstate": "PX981", "settlement_id": "4ce40262-c472-43bc-9f6d-2b0353ea79d9", "requests": 1, "reconciled_after_withdrawal": true}
+DISPATCH_TERMINAL_FAULT {"mode": "commit", "sqlstate": "PX982", "settlement_id": "bc1ccaeb-650c-4236-9d71-52197708cdee", "requests": 1, "reconciled_after_withdrawal": true}
+ACCEPTANCE_OWNED_CLOCK {"latency_ms": 267, "original_done_before_deadline": true, "recorded_after_deadline": true, "settlement_acknowledged": false}
+PASS_BLOCKED {"waiter": 1344, "owner": 1335, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1349, "owner": 1335, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1365, "owner": 1356, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1370, "owner": 1358, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1375, "owner": 1350, "query": "SELECT spine.lock_fictional_attempt($1,$2,true)"}
+ACCEPTANCE_ACK_LOSS {"phase": "acceptance", "attempt_id": "0753854e-ab0d-443b-b6fd-1968dd992595", "backend_pid": 1415, "tag": "COMMIT", "ready": "I", "dropped": true, "acceptance_id": "997d8525-04e1-4b8f-9715-1161d0524e93", "run_id": "a3046f34-e202-43bd-85b5-522ddded01ea", "staging_id": "0faa1e7e-1278-44b5-b6ed-a70d0d8eabea"}

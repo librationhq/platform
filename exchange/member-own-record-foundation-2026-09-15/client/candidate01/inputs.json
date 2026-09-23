@@ -1,0 +1,9 @@
+{
+  "src/memberRecord.ts": "e6cf2035a533343f3c75ee5e9bfa8322897303d5c938d13569a2209368badfd0",
+  "src/memberRecord.test.ts": "792ffd8dd9677f4fb5a6b42800fa805550ca4ffd5b489f427b95657ad463d4d2",
+  "src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+  "src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+  "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+  "tsconfig.json": "ad51346ddc99f20cd9810bab5f39db3940f3bb937f6bfc9f06e5c8c480da5a1f",
+  "vitest.config.mts": "f67e4231f571595142d9b69fdc3167d385d25c869f495d0f1d8f95f75e49cfcc"
+}

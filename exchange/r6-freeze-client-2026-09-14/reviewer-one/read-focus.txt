@@ -1,0 +1,76 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/candidate/web
+
+ ↓ ../../reviewer-one/independent.test.tsx > old-campus completed settlement cannot replace the current reviewed act, draft or focus
+ ↓ ../../reviewer-one/independent.test.tsx > old-campus refused settlement cannot replace the current reviewed act, draft or focus
+ ↓ ../../reviewer-one/independent.test.tsx > old-campus uncertain settlement cannot replace the current reviewed act, draft or focus
+ ↓ ../../reviewer-one/independent.test.tsx > old-campus stale401 settlement cannot replace the current reviewed act, draft or focus
+ ↓ ../../reviewer-one/independent.test.tsx > a parsed review snapshots exact visible data against later response-object mutation
+ ↓ ../../reviewer-one/independent.test.tsx > unknown outcome survives same-campus actor sign-out/re-entry and opposite public posture without exposing old context
+ × ../../reviewer-one/independent.test.tsx > failed public reload preserves usable removed-editor focus 117ms
+   → expected <body><div>…(2)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ ✓ ../../reviewer-one/independent.test.tsx > failed public reload preserves usable external-draft focus 26ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  ../../reviewer-one/independent.test.tsx > failed public reload preserves usable removed-editor focus
+AssertionError: expected <body><div>…(2)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <input
++       aria-label="Independent draft"
++     />
++     <aside
++       class="rail"
++     >
++       <div
++         class="card railcard campus-sends"
++       >
++         <h4>
++           This seat
++         </h4>
++         <dl
++           class="contactreview"
++         >
++           <dt>
++             Sends
++           </dt>
++           <dd>
++             <span
++               class="warn"
++             >
++               could not read
++             </span>
++           </dd>
++         </dl>
+          <button
+            class="ghost"
+            type="button"
+          >
+            Reload send posture
+          </button>
++       </div>
++     </aside>
++   </div>
++ </body>
+
+ ❯ ../../reviewer-one/independent.test.tsx:101:34
+     99|   await screen.findByText('could not read')
+    100|   expect(screen.queryByRole('textbox',{name:'Why this campus stops, in…
+    101|   expect(document.activeElement).toBe(owner==='removed-editor'?reload:…
+       |                                  ^
+    102| })
+    103|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed | 6 skipped (8)
+   Start at  23:08:05
+   Duration  1.06s (transform 81ms, setup 0ms, import 194ms, tests 144ms, environment 612ms)
+

@@ -1,0 +1,95 @@
+{
+  "success": true,
+  "run_id": "fdda53a1-e1d8-44c5-b1a5-c6f2ed8387c3",
+  "tenant_id": "5debba6d-4140-473e-8b96-49364efefbad",
+  "seconds": 18.35745437501464,
+  "source_manifest": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-03/source-manifest.json",
+  "source_sha256": "a2b9429ba3a370cccc5e9457af503c8eca8b46a3891b3e5b1bd77724b9c32981",
+  "inputs": 317,
+  "input_changes": [],
+  "unbound_imports": [],
+  "processes": {
+    "types": {
+      "exit_code": 0,
+      "seconds": 0.8099252909887582
+    },
+    "tests": {
+      "exit_code": 0,
+      "seconds": 1.555224750074558
+    }
+  },
+  "http_port": 64808,
+  "http_stopped": true,
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "observations": [
+    {
+      "run_id": "fdda53a1-e1d8-44c5-b1a5-c6f2ed8387c3",
+      "label": "affirmative-only",
+      "call": 1,
+      "request_id": "aa54b694-36f5-4093-aabe-4187a74b0dbb",
+      "receipt_id": "976d7e92-79ce-4ce6-ac2f-c9729056e9d6",
+      "report_id": "9a5ce13f-e3ae-40a2-a5f7-5354ca327a70",
+      "card_id": "d2406888-c60e-4aa7-98c3-49b03a04aa7d",
+      "admission_state": "admitted"
+    },
+    {
+      "run_id": "fdda53a1-e1d8-44c5-b1a5-c6f2ed8387c3",
+      "label": "lost-response",
+      "call": 1,
+      "request_id": "ba24b81e-9c84-403d-8a22-78b713d9d6d0",
+      "receipt_id": "1afe517a-079c-4de2-bebe-2f14a767a07a",
+      "report_id": "cdd7f356-1da7-4148-991a-226fc01d604b",
+      "card_id": "daf19696-82a7-4455-bdb2-eb7324499eb7",
+      "admission_state": "admitted"
+    },
+    {
+      "run_id": "fdda53a1-e1d8-44c5-b1a5-c6f2ed8387c3",
+      "label": "lost-response",
+      "call": 2,
+      "request_id": "ba24b81e-9c84-403d-8a22-78b713d9d6d0",
+      "receipt_id": "1afe517a-079c-4de2-bebe-2f14a767a07a",
+      "report_id": "cdd7f356-1da7-4148-991a-226fc01d604b",
+      "card_id": "daf19696-82a7-4455-bdb2-eb7324499eb7",
+      "admission_state": "admitted"
+    },
+    {
+      "run_id": "fdda53a1-e1d8-44c5-b1a5-c6f2ed8387c3",
+      "label": "separate-identical",
+      "call": 1,
+      "request_id": "20c769bf-4de9-4957-9b90-474b06711b76",
+      "receipt_id": "6838c57a-f97f-43d6-a6a6-1db5469946b3",
+      "report_id": "924a065d-562b-48d9-a7be-d3e8d178ccfb",
+      "card_id": "cf37318e-b222-43ed-b269-0fcf49435e5f",
+      "admission_state": "admitted"
+    },
+    {
+      "run_id": "fdda53a1-e1d8-44c5-b1a5-c6f2ed8387c3",
+      "label": "separate-identical",
+      "call": 2,
+      "request_id": "5babed5b-b2ae-467a-a880-1c65ab4a52c3",
+      "receipt_id": "50d2b8cf-4705-4ee4-bb55-e0b9c802ff7e",
+      "report_id": "9d509894-5e84-4a7d-9897-d58feabb7786",
+      "card_id": "c0d90650-f6a6-48a3-8d56-6e2f4f581b51",
+      "admission_state": "admitted"
+    }
+  ],
+  "database": {
+    "reports": 4,
+    "intake_overflow": 0,
+    "intake_ground_revisions": 4,
+    "emergency_engagements": 4,
+    "outbox": 0,
+    "ground_kinds": {
+      "affirmative_request": 1,
+      "unresolved_lexical_cues": 3
+    },
+    "receipt_count": 4
+  },
+  "error": null,
+  "scope": "Actual loopback HTTP and PostgreSQL; jsdom client. Historical130 SQL fixture. No native browser/AT, real data, protected operator access, provider send or landing."
+}

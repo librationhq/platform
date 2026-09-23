@@ -1,0 +1,53 @@
+Image already local: sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
+Python: 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] worker4301 localhost9802; 1GiB,2CPU,256pids; no pull
+Reader: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/console/notice_read.py sha256 4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2
+Selected methods: 33 baseline: False compatibility: True
+test_failure_does_not_claim_non_receipt_or_a_read (packages.spine.tests.test_delivery_failure_honesty.Classification.test_failure_does_not_claim_non_receipt_or_a_read) ... ok
+test_actual_clean_provider_refusal_does_not_generalize_to_every_failure (packages.spine.tests.test_delivery_failure_honesty.CleanRefusal.test_actual_clean_provider_refusal_does_not_generalize_to_every_failure) ... /private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+ok
+test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) ... ok
+test_bare_legacy_failed_row_has_no_invented_fate (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_bare_legacy_failed_row_has_no_invented_fate) ... ok
+test_mixed_statuses_keep_counts_and_suppression_evidence_separate (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_mixed_statuses_keep_counts_and_suppression_evidence_separate) ... ok
+test_NO_recipient_identity_rides_out (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_NO_recipient_identity_rides_out)
+§5.6's withheld variant, measured: the operator sees the fates, ... ok
+test_a_CROSS_TENANT_card_is_the_same_flat_refusal (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_a_CROSS_TENANT_card_is_the_same_flat_refusal) ... ok
+test_a_DRAFT_notice_names_no_approver (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_a_DRAFT_notice_names_no_approver) ... ok
+test_a_PRE_PIECE_2_SEAL_refuses_in_THE_WIRES_OWN_WORDS (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_a_PRE_PIECE_2_SEAL_refuses_in_THE_WIRES_OWN_WORDS)
+An approval sealed before D-086 piece 2 carries no signed body. ... ok
+test_a_SIGNED_notice_reads_the_ARTIFACT_BYTES_not_a_rendering (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_a_SIGNED_notice_reads_the_ARTIFACT_BYTES_not_a_rendering)
+**THE ONE LAW OF THE READ, in its byte form.** What the operator ... ok
+test_a_gateway_accepted_rung_is_PRESUMED_and_claims_NO_read (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_a_gateway_accepted_rung_is_PRESUMED_and_claims_NO_read)
+**THE GRAVEST SURFACE DEFECT REFUSED AT THE WIRE.** DON'T 4: ... ok
+test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY) ... ok
+test_an_UNSIGNED_notice_reads_its_OWN_COLUMNS_and_says_so (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_an_UNSIGNED_notice_reads_its_OWN_COLUMNS_and_says_so) ... ok
+test_an_UNWORDABLE_draft_carries_the_RAISERS_OWN_SENTENCE (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_an_UNWORDABLE_draft_carries_the_RAISERS_OWN_SENTENCE)
+A refusal is never a blank. The read carries `render_body`'s own ... ok
+test_the_OPERATORS_TYPED_LINE_rides_the_read_AND_the_body (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_the_OPERATORS_TYPED_LINE_rides_the_read_AND_the_body)
+A45 Q1(a): the instruction is a NAMED HUMAN's own sentence. It ... ok
+test_the_ROUTE_refuses_FLAT_with_no_enumeration_oracle (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_the_ROUTE_refuses_FLAT_with_no_enumeration_oracle) ... ok
+test_the_SCHEMA_itself_refuses_confirmed_read_on_sms (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_the_SCHEMA_itself_refuses_confirmed_read_on_sms)
+The 0006 `delivery_honesty_ceiling` CHECK is the classing's ... ok
+test_the_confession_linkage_POINTS_BACK_to_the_corrected_event (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_the_confession_linkage_POINTS_BACK_to_the_corrected_event) ... ok
+test_the_ladder_reads_with_its_honesty_and_a_COUNT (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_the_ladder_reads_with_its_honesty_and_a_COUNT) ... ok
+test_the_read_NEVER_RE_RENDERS_a_notice_that_was_SIGNED (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_the_read_NEVER_RE_RENDERS_a_notice_that_was_SIGNED)
+**THE SABOTAGE, STANDING — and the one the door looks for first.** ... ok
+test_the_read_carries_the_TRIAD_and_NAMES_the_approver (packages.spine.tests.test_console_notices.ConsoleNoticesTest.test_the_read_carries_the_TRIAD_and_NAMES_the_approver) ... ok
+test_actual_fold_paused_between_insert_and_fold_flag_keeps_one_visible_cause (packages.spine.tests.test_suppression_causes.CauseProjection.test_actual_fold_paused_between_insert_and_fold_flag_keeps_one_visible_cause) ... ok
+test_duplicate_or_conflicting_matching_events_do_not_get_ranked (packages.spine.tests.test_suppression_causes.CauseProjection.test_duplicate_or_conflicting_matching_events_do_not_get_ranked) ... ok
+test_exact_grain_tenant_card_channel_member_and_uuid_type (packages.spine.tests.test_suppression_causes.CauseProjection.test_exact_grain_tenant_card_channel_member_and_uuid_type) ... ok
+test_fold_moves_one_cause_without_double_count_or_false_quarantine_evidence (packages.spine.tests.test_suppression_causes.CauseProjection.test_fold_moves_one_cause_without_double_count_or_false_quarantine_evidence) ... ok
+test_legacy_detail_and_preference_do_not_invent_a_cause (packages.spine.tests.test_suppression_causes.CauseProjection.test_legacy_detail_and_preference_do_not_invent_a_cause) ... ok
+test_malformed_why_values_and_payloads_preserve_unavailable_rows (packages.spine.tests.test_suppression_causes.CauseProjection.test_malformed_why_values_and_payloads_preserve_unavailable_rows) ... ok
+test_mixed_bounded_causes_keep_totals_and_private_fields_out (packages.spine.tests.test_suppression_causes.CauseProjection.test_mixed_bounded_causes_keep_totals_and_private_fields_out) ... ok
+test_real_complaint_remains_failed_and_gets_no_suppression_cause (packages.spine.tests.test_suppression_causes.CauseProjection.test_real_complaint_remains_failed_and_gets_no_suppression_cause) ... ok
+test_real_resolve_expire_and_sibling_cancel_are_not_stop (packages.spine.tests.test_suppression_causes.CauseProjection.test_real_resolve_expire_and_sibling_cancel_are_not_stop) ... ok
+test_actual_held_drive_rechecks_optout_and_persists_its_cause (packages.spine.tests.test_suppression_causes.DriveCauses.test_actual_held_drive_rechecks_optout_and_persists_its_cause) ... ok
+test_actual_mint_no_endpoint_and_opt_out (packages.spine.tests.test_suppression_causes.MintCauses.test_actual_mint_no_endpoint_and_opt_out) ... ok
+test_actual_revocation_mint_uses_coarse_audience_withdrawal (packages.spine.tests.test_suppression_causes.MintCauses.test_actual_revocation_mint_uses_coarse_audience_withdrawal) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 103.256s
+
+OK
+Assigned worker absent after label-checked container+volume cleanup.

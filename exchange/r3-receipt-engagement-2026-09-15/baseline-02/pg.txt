@@ -1,0 +1,32 @@
+test_exact_success_receipts_for_identical_payloads (packages.spine.tests.test_fold_receipts.FoldReceipts.test_exact_success_receipts_for_identical_payloads) ... FAIL
+test_deleted_source_during_wait_is_not_sealed (packages.spine.tests.test_fold_receipts.FoldReceipts.test_deleted_source_during_wait_is_not_sealed) ... FAIL
+
+======================================================================
+FAIL: test_exact_success_receipts_for_identical_payloads (packages.spine.tests.test_fold_receipts.FoldReceipts.test_exact_success_receipts_for_identical_payloads)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-receipt-engagement-2026-09-15/files/packages/spine/tests/test_fold_receipts.py", line 73, in test_exact_success_receipts_for_identical_payloads
+    self.assertEqual(ra['status'],'sealed')
+AssertionError: 'unavailable' != 'sealed'
+- unavailable
++ sealed
+
+
+======================================================================
+FAIL: test_deleted_source_during_wait_is_not_sealed (packages.spine.tests.test_fold_receipts.FoldReceipts.test_deleted_source_during_wait_is_not_sealed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-receipt-engagement-2026-09-15/files/packages/spine/tests/test_fold_receipts.py", line 282, in test_deleted_source_during_wait_is_not_sealed
+    self.assertEqual(future.result(timeout=8),{'sealed':0,'quarantined':0})
+AssertionError: {'sealed': 1, 'quarantined': 0} != {'sealed': 0, 'quarantined': 0}
+- {'quarantined': 0, 'sealed': 1}
+?                              ^
+
++ {'quarantined': 0, 'sealed': 0}
+?                              ^
+
+
+----------------------------------------------------------------------
+Ran 2 tests in 15.981s
+
+FAILED (failures=2)

@@ -1,0 +1,44 @@
+test_independent_prior_encoding_vectors_and_engine_failure (probes.HashCompatibility.test_independent_prior_encoding_vectors_and_engine_failure) ... ok
+test_a_actual_entry_commit_is_seen_after_activation_wait (probes.Review.test_a_actual_entry_commit_is_seen_after_activation_wait) ... ok
+test_b_unrelated_faults_remain_visible (probes.Review.test_b_unrelated_faults_remain_visible) ... ok
+test_c_missing_body_worker_progress (probes.Review.test_c_missing_body_worker_progress) ... ok
+test_d_later_queued_neighbor_progress (probes.Review.test_d_later_queued_neighbor_progress) ... ok
+test_e_moved_epoch_check_retains_resume_and_release_refusals (probes.Review.test_e_moved_epoch_check_retains_resume_and_release_refusals) ... ok
+test_f_current_token_after_wait (probes.Review.test_f_current_token_after_wait) ... ok
+test_g_uppercase_uuid_shape_matches_postgres_before_no_adapter_drive (probes.Review.test_g_uppercase_uuid_shape_matches_postgres_before_no_adapter_drive) ... ok
+test_z_missing_link_rule_is_record_local_not_a_worker_abort (probes.Review.test_z_missing_link_rule_is_record_local_not_a_worker_abort) ... FAIL
+test_zz_urn_snapshot_cannot_abort_independent_worker_recovery (probes.Review.test_zz_urn_snapshot_cannot_abort_independent_worker_recovery) ... FAIL
+
+======================================================================
+FAIL: test_z_missing_link_rule_is_record_local_not_a_worker_abort (probes.Review.test_z_missing_link_rule_is_record_local_not_a_worker_abort)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-two/probes.py", line 140, in test_z_missing_link_rule_is_record_local_not_a_worker_abort
+    self.assertEqual(adapter.sent,[])
+AssertionError: Lists differ: ['472bf9ef-0ae7-4a49-b5e0-c0ed43fdc9a9'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'472bf9ef-0ae7-4a49-b5e0-c0ed43fdc9a9'
+
+- ['472bf9ef-0ae7-4a49-b5e0-c0ed43fdc9a9']
++ []
+
+======================================================================
+FAIL: test_zz_urn_snapshot_cannot_abort_independent_worker_recovery (probes.Review.test_zz_urn_snapshot_cannot_abort_independent_worker_recovery)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-two/probes.py", line 211, in test_zz_urn_snapshot_cannot_abort_independent_worker_recovery
+    self.assertEqual(errors,[],'Stored snapshot spelling must be data-local, not abort independent recovery')
+AssertionError: Lists differ: [{'type': 'CheckViolation', 'sqlstate': '2[5083 chars]\n'}] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+{'type': 'CheckViolation', 'sqlstate': '23514', 'detail': 'new row for relation "notices" violates check constraint "expiry_in_flight"\nDETAIL:  Failing row contains (5aa1a2bb-f8e4-4d83-aff7-455a52a11bf9, 00000000-0000-4000-8000-000000000001, c3a54052-7af6-466c-88fd-6251d98f1223, 0, notice_active, fictional-operator, c7c6289c-50e1-4458-a6cf-c25e781b7017, null, 2026-09-15 03:25:32.813984+00, null, f, f, null, notice-templates/v2, ordinary.unclassified, {"place": "Fictional recovery hall", "campus": "Meridian Ridge U..., null).', 'traceback': 'Traceback (most recent call last):\n  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-two/probes.py", line 194, in test_zz_urn_snapshot_cannot_abort_independent_worker_recovery\n    try:outcomes.append(_dispatch(self.conn,tenant_id=T,adapter=adapter,claimant=\'fictional-urn-review\'))\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/worker.py", line 790, in _dispatch\n    continued = continue_dispatching(conn, tenant_id=tenant_id)\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/send.py", line 1642, in continue_dispatching\n    activated=_activate(conn, tenant_id=tenant_id, notice_id=notice_id)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/send.py", line 1036, in _activate\n    cur.execute(\n  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute\n    raise ex.with_traceback(None)\npsycopg.errors.CheckViolation: new row for relation "notices" violates check constraint "expiry_in_flight"\nDETAIL:  Failing row contains (5aa1a2bb-f8e4-4d83-aff7-455a52a11bf9, 00000000-0000-4000-8000-000000000001, c3a54052-7af6-466c-88fd-6251d98f1223, 0, notice_active, fictional-operator, c7c6289c-50e1-4458-a6cf-c25e781b7017, null, 2026-09-15 03:25:32.813984+00, null, f, f, null, notice-templates/v2, ordinary.unclassified, {"place": "Fictional recovery hall", "campus": "Meridian Ridge U..., null).\n'}
+
+Diff is 7267 characters long. Set self.maxDiff to None to see it. : Stored snapshot spelling must be data-local, not abort independent recovery
+
+----------------------------------------------------------------------
+Ran 10 tests in 16.621s
+
+FAILED (failures=2)

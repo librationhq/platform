@@ -1,0 +1,12 @@
+{
+  "command": [
+    "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+    "--project",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/types01/web/tsconfig.json"
+  ],
+  "exit_code": 2,
+  "source_changes": [],
+  "manifest_sha256": "99d47990bccc019cb08e9a194121af76ba8151cef51052f62d8e2ff2706e3ac6",
+  "scope": "Types only; no API, DB, server or test execution"
+}

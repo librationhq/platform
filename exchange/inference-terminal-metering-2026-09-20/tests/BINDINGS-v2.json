@@ -1,0 +1,47 @@
+{
+  "status": "T0 preserved narrow fixture successor; no rerun yet",
+  "preparation": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/tests/PREPARATION-v2.json",
+    "bytes": 86800,
+    "sha256": "f81c907201efd9b72b1a3c66ab98b0546c5ae00f8bc20f31ac45160f16f3c18f"
+  },
+  "predecessor": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/tests/BINDINGS.json",
+    "bytes": 3506,
+    "sha256": "e7c54d689b42c4e4e37daa30c93ba1fa49cae9acde804726155315ac9e7e2edc"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py",
+      "bytes": 29765,
+      "sha256": "c37017056bdaae6986d379fe4d349013cfa12a29dd8c8b500fb5436308f8d822"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py.patch",
+      "bytes": 811,
+      "sha256": "d7ebd82bd57def8aa73df5e4406b0aeec6ce2db6dabccfc7f40aa701020d4d0d"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/CORRECTION-v2.md",
+      "bytes": 2201,
+      "sha256": "0d16019843c3c09bff8f79762bed67e279d11dfd318c1bef579446a825f54b68"
+    }
+  ],
+  "source_binding": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/BINDINGS.json",
+    "bytes": 24121,
+    "sha256": "214b207a46c8d45dfd884df8b3e584061e38d2b94d6009118a317aa091bc1939"
+  },
+  "source_review": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/SOURCE-REVIEW.md",
+    "bytes": 14898,
+    "sha256": "51a7a6dbbab8b5213191d978b5ce90c581c185a9510742cdee5bd9db7599abba"
+  },
+  "module_count": 42,
+  "empty_package_count": 4,
+  "schema_count": 146,
+  "test_count": 22,
+  "all_original22_method_ASTs_exact": true,
+  "only_changed_helper": "CompositionContracts.edit_and_grow",
+  "target_imports_or_execution": false
+}

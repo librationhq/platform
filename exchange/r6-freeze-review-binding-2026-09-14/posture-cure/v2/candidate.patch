@@ -1,0 +1,752 @@
+diff --git a/db/migrations/0125_the_switch_names_its_actual_episode.sql b/db/migrations/0125_the_switch_names_its_actual_episode.sql
+new file mode 100644
+--- /dev/null
++++ b/db/migrations/0125_the_switch_names_its_actual_episode.sql
+@@ -0,0 +1,176 @@
++-- 0125 CANDIDATE ONLY — 2026-09-14 causal standing attribution cure.
++-- No legacy backfill: a matching historical row is not causal proof.
++-- 0083/0093 sources and episode history remain unchanged. UUID identity,
++-- not transaction-start timestamp or rewritten legacy sequence, binds the
++-- current switch to its actual AFTER-trigger episode. No new role, grant,
++-- SECURITY DEFINER function, RLS policy, or global action is introduced.
++BEGIN;
++
++ALTER TABLE spine.send_policy ADD COLUMN current_episode_id uuid
++    REFERENCES spine.send_freeze_episodes(episode_id)
++    DEFERRABLE INITIALLY DEFERRED;
++ALTER TABLE spine.send_policy ADD CONSTRAINT only_freeze_policy_names_episode
++    CHECK (policy_key = 'global_send_freeze' OR current_episode_id IS NULL);
++ALTER TABLE spine.tenant_send_freeze ADD COLUMN current_episode_id uuid
++    REFERENCES spine.send_freeze_episodes(episode_id)
++    DEFERRABLE INITIALLY DEFERRED;
++
++-- Replace the existing function, preserving all human, non-flip, arrival,
++-- and ALWAYS trigger seats. The only additions are forced pointer identity
++-- and its use/verification by the existing AFTER episode insertion.
++CREATE OR REPLACE FUNCTION spine.a_freeze_names_its_human() RETURNS trigger
++LANGUAGE plpgsql AS $$
++DECLARE
++    actor text := nullif(current_setting('app.freeze_actor', true), '');
++    why   text := nullif(current_setting('app.freeze_reason', true), '');
++    moved boolean;
++    recorded_id uuid;
++BEGIN
++    -- THE TRANSITION TEST, asked once, of whichever store this seat
++    -- rides: the campus switch keeps `frozen` in a column, the
++    -- platform's in one jsonb key. Branches rather than one `OR`
++    -- expression because reading OLD under TG_OP = 'INSERT' is an error
++    -- in plpgsql and SQL's OR is not required to short-circuit.
++    IF TG_OP = 'INSERT' THEN
++        -- AN ARRIVING ROW IS READ THE WAY THE FENCE READS ITS ABSENCE
++        -- (the fourth door; see the header). The prior state of a store
++        -- with no row is not "nothing" — it is whatever send.py's
++        -- COALESCE says. So the campus row moved iff it arrives FROZEN.
++        -- ("Landed" is still the AFTER seat's guarantee and not this
++        -- line's claim — the ON CONFLICT lesson below the triggers —
++        -- which is exactly why only that seat may trust this answer.)
++        -- ONLY THE CAMPUS STORE REACHES THIS BRANCH, and that is a
++        -- property now rather than a hope (the fifth door; see the
++        -- header): the platform row's absence is unmanufacturable, so no
++        -- INSERT can land on it, so no seat of this function on
++        -- `spine.send_policy` fires for INSERT at all. Its arm here —
++        -- which read the platform's absence as FROZEN — is deleted with
++        -- the trigger that reached it.
++        moved := NEW.frozen;
++    ELSIF TG_TABLE_NAME = 'tenant_send_freeze' THEN
++        moved := NEW.frozen IS DISTINCT FROM OLD.frozen;
++    ELSE
++        -- IS DISTINCT FROM, not <>, for 0068's own reason — a NULL test
++        -- ADMITS what it was written to refuse.
++        moved := NEW.value -> 'frozen' IS DISTINCT FROM OLD.value -> 'frozen';
++    END IF;
++
++    -- ── THE AFTER SEATS: THE EPISODE, after the row LANDS and only on a
++    -- transition (see the header) — the same shape on both stores. One
++    -- act is one episode, and a write that leaves the switch where it
++    -- found it is not an act. On the campus row the names come off the
++    -- ROW the BEFORE seat just stamped, so the row and its episode
++    -- cannot name two different humans for one throw.
++    IF TG_WHEN = 'AFTER' THEN
++        -- AND THE ARRIVAL THAT MOVED NOTHING IS REFUSED **HERE** — the
++        -- fifth door's second half, seated where the third door's lesson
++        -- says it has to be. The refusal below (in the BEFORE seats)
++        -- covers the UPDATE arm; putting the INSERT arm there too was
++        -- MEASURED RED, and the reason is the one this migration has
++        -- already written down twice: a BEFORE INSERT fires for a row
++        -- that may never arrive, so `set_freeze`'s upsert LIFTING a live
++        -- freeze — an INSERT of `false` that the conflict routes to the
++        -- UPDATE path — was refused as a "non-act" before postgres ever
++        -- looked for the conflict. Only a LANDED row can be judged, and
++        -- an AFTER seat is the only one that sees one: `DO NOTHING`
++        -- never reaches here, `DO UPDATE` reaches here as an UPDATE, and
++        -- what is left is a row that really did arrive. An exception
++        -- from an AFTER trigger takes the whole statement with it, so
++        -- nothing lands and nothing is recorded.
++        IF TG_OP = 'INSERT' AND NOT moved THEN
++            RAISE EXCEPTION 'this switch is already where you are putting '
++                'it: a freeze that moves nothing is not an act, and this '
++                'write would have recorded no episode and discarded the '
++                'reason you gave — a store with no row is not a store '
++                'with no state, and the fence already reads a missing '
++                'campus row as NOT FROZEN, so a first row seated OPEN '
++                'moves nothing at all';
++        END IF;
++        -- the store is asked FIRST and the state second, because plpgsql
++        -- evaluates an ELSIF whenever the IF above it was false: a
++        -- `moved AND TG_TABLE_NAME = …` pair put `NEW.value` in front of
++        -- a campus row that has no such column, and the campus's
++        -- no-op writes died on it. (Measured, red, then fixed.)
++        IF moved THEN
++            IF TG_TABLE_NAME = 'tenant_send_freeze' THEN
++                INSERT INTO spine.send_freeze_episodes
++                    (episode_id, scope, tenant_id, action, actor_ref, reason)
++                VALUES (NEW.current_episode_id, 'tenant', NEW.tenant_id,
++                        CASE WHEN NEW.frozen THEN 'frozen'
++                             ELSE 'unfrozen' END,
++                        NEW.thrown_by, NEW.reason)
++                RETURNING episode_id INTO recorded_id;
++            -- the guard that used to sit in the BEFORE seat, kept where it
++            -- now belongs: it is what the episode's `action` is computed
++            -- off. 0068's CHECK has already passed by the time an AFTER
++            -- trigger runs, so this is unreachable today — it is the belt
++            -- for the day that CHECK stops covering this key, and it costs
++            -- one comparison. (`= 'boolean'` is NULL when the key is
++            -- absent, which takes NO branch: a shape we cannot read is
++            -- never recorded as a freeze.)
++            ELSIF jsonb_typeof(NEW.value -> 'frozen') = 'boolean' THEN
++                INSERT INTO spine.send_freeze_episodes
++                    (episode_id, scope, tenant_id, action, actor_ref, reason)
++                VALUES (NEW.current_episode_id, 'global', NULL,
++                        CASE WHEN (NEW.value->>'frozen')::boolean
++                             THEN 'frozen' ELSE 'unfrozen' END, actor, why)
++                RETURNING episode_id INTO recorded_id;
++            END IF;
++            IF recorded_id IS NULL OR recorded_id IS DISTINCT FROM NEW.current_episode_id THEN
++                RAISE EXCEPTION 'the switch must name the actual freeze episode it recorded';
++            END IF;
++        END IF;
++        RETURN NULL;  -- an AFTER row trigger's return value is ignored
++    END IF;
++
++    -- ── THE BEFORE SEATS: REFUSAL (and, on the campus row, the stamp).
++    IF actor IS NULL OR why IS NULL THEN
++        RAISE EXCEPTION 'the gravest switch is never anonymous: a freeze '
++            'moves only with app.freeze_actor and app.freeze_reason set '
++            '(packages/spine/notify/freeze.py sets both, LOCAL to its own '
++            'transaction) — a bare-SQL flip names no human';
++    END IF;
++    -- AND THE SECOND REFUSAL, BOTH STORES: a write that moves nothing is
++    -- not an act, so it does not get to happen. The cut before this one
++    -- passed such a write over — the episode was skipped and the campus
++    -- row held its old `thrown_by` from OLD — which kept the record
++    -- honest and threw a NAMED HUMAN'S WORDS AWAY IN SILENCE: they
++    -- declared an actor and a reason, the switch did not move, and
++    -- nothing anywhere said so. UPDATE only in THIS seat, and since the
++    -- fifth door that is a division of labour rather than a gap: the
++    -- INSERT arm's non-flip is refused in the AFTER seat above, because
++    -- a BEFORE INSERT fires for rows that never arrive and refusing them
++    -- here refuses lawful lifts. Here it stays for a reason of its own —
++    -- refusing an UPDATE BEFORE it lands is what keeps 0068's version
++    -- bump from moving under a write that never happened. The anonymity
++    -- refusal above comes first, because a write that names nobody is
++    -- refused for that before it is told what its words would have said.
++    IF TG_OP = 'UPDATE' AND NOT moved THEN
++        RAISE EXCEPTION 'this switch is already where you are putting it: '
++            'a freeze that moves nothing is not an act, and this write '
++            'would have recorded no episode and discarded the reason you '
++            'gave — read the state first and write only what moves it';
++    END IF;
++    IF TG_TABLE_NAME = 'tenant_send_freeze' THEN
++        -- the ruling's named mechanism on the row itself — ASSIGNED, not
++        -- coalesced. `coalesce(NEW.thrown_by, actor)` let a writer state
++        -- one human on the row while the GUCs named another on the
++        -- episode, and two names for one act is the defect this
++        -- migration exists to close. The declared human wins; a writer
++        -- who disagrees with it is refused a way to say so. Unconditional
++        -- now, and it is the refusal above that makes it safe: past that
++        -- line every write here MOVED the switch, arrivals included.
++        NEW.thrown_by := actor;
++        NEW.reason := why;
++    END IF;
++    -- A real transition owns this identity. Caller-supplied pointers are
++    -- never adopted; UPSERT's landed UPDATE gets its own fresh identity.
++    IF moved THEN
++        NEW.current_episode_id := pg_catalog.gen_random_uuid();
++    END IF;
++    RETURN NEW;
++END $$;
++
++INSERT INTO spine.schema_migrations(version,file_sha256)
++VALUES ('0125','(computed by the apply harness at apply time)');
++COMMIT;
+diff --git a/packages/spine/console/posture.py b/packages/spine/console/posture.py
+--- a/packages/spine/console/posture.py
++++ b/packages/spine/console/posture.py
+@@ -1,79 +1,18 @@
+-"""The console's SEND POSTURE — the rail's `Sends` row, read honestly.
++"""A coherent standing send posture, with causal or explicitly limited attribution.
+ 
+-PILOT ARC A · phase 1. The locked design's rail carries a `This seat` card
+-whose second row is `Sends: open` in seal-teal (LOCK-CANDIDATE L348-353,
+-DESIGN.md §5.5). This is the read behind that row.
+-
+-**IT IS A DISPLAY READ AND IT IS NEVER THE FENCE.** `notify/freeze.py` warns
+-that "two readings of one switch is a disagreement waiting to happen", and it
+-is right — but it also keeps the dispatch fence's own reads separate on
+-purpose, "because consolidating those here would put the fence's teeth behind
+-one import, which is how a refactor weakens a fence". So this file does not
+-try to become the one reading. It does the only other honest thing: it
+-reproduces the fence's predicate EXACTLY, including both of its asymmetric
+-defaults, and `test_console_posture.py` reads the fence's own SQL out of
+-`notify/send.py` and asserts the two agree — so drift is caught by a test
+-rather than discovered by an operator who was told sends were open while
+-every send was being refused.
+-
+-**AND SINCE R2 THIS READ IS ALSO WHAT THE ACTS ANSWER WITH, WHICH CHANGES
+-NOTHING ABOVE.** `console_api.py::console_throw_freeze` / `console_lift_freeze`
+-return this function's own model, so the act's report and the rail's standing
+-row are one reading and cannot disagree. That makes the paragraph above matter
+-MORE, not less: this file is now the sentence an operator reads immediately
+-after stopping a campus, and it is still a DISPLAY read. It does not authorize
+-anything, the fence keeps its own teeth in `send.py`, and the one thing this
+-read must never do — say `open` while bytes are being refused — is now also
+-the one thing a freshly-thrown switch must never say back to the human who
+-threw it.
+-
+-**AND SINCE ARC-ε IT CARRIES ONE FACT THAT IS NOT THE FENCE'S: THE LAST
+-BEAT** (§11-A38, founder ruling C3-4). It is read in its own statement, from
+-`spine.tenants.last_beat_at` (0098), and it is deliberately NOT folded into
+-the fence expression below — see `read_send_posture`. It rides this model
+-because this is the seat's standing readout of whether bytes can move, and
+-`open` is half an answer on a campus whose worker is not running.
+-
+-The fence (`notify/send.py:186-192` — `_move`'s `freeze_legs`; the cite
+-read `:161-167` until 2026-08-21, when the re-door's freeze F7 measured it
+-onto that function's DOCSTRING rather than its SQL), verbatim in its logic:
+-
+-    global : COALESCE((SELECT (value->>'frozen') FROM send_policy
+-             WHERE policy_key = 'global_send_freeze'), TRUE)   <- MISSING = FROZEN
+-    campus : COALESCE((SELECT frozen FROM tenant_send_freeze
+-             WHERE tenant_id = %s), FALSE)                     <- MISSING = OPEN
+-
+-The asymmetry is deliberate and this read must not "tidy" it: a platform row
+-that vanished means the machine cannot prove sends are permitted, so it
+-refuses; a campus that has never thrown its switch has simply never thrown it.
+-
+-**TENANT SCOPE IS IN THE `WHERE`, NOT IN RLS.** The application connects as
+-`postgres`, which is `rolsuper`/`rolbypassrls`, so the RLS policy on
+-`tenant_send_freeze` does not bind on this path — `console/queue.py` measured
+-exactly this and fixed it by dropping to a reduced role. That cure is not
+-available here: `spine_console_reader` can reach EXACTLY THREE VIEWS —
+-`console.queue`, `console.intake_backlog`, `console.card_evidence` — and
+-neither `spine.send_policy` nor `spine.tenant_send_freeze` is among them, so
+-it cannot read the switches at all. The tenant predicate is therefore
+-explicit in every statement below, the same way the fence writes it.
+-
+-**RETIRED WORDING, NAMED** (corrected 2026-08-21, the re-door's R-2): this
+-said the role *"(migration 0015) holds named-column grants on the intake
+-tables"*. It held them for two migrations. **0017 revoked the reader's
+-base-table reach entirely** (0017:70-71) and moved those grants to the
+-DEFINER `spine_console_owner` (0017:60/65). The conclusion is unchanged and
+-the premise was stale — which is the more dangerous half, because a hand
+-reading it would go looking for a column grant to widen.
++2026-09-14 candidate correction to the former timestamp/sequence lookup:
++0093's clock-first ranking remains historical; standing attribution now
++follows the actual episode UUID assigned by the switch's transition guard.
++Legacy global pointers remain NULL rather than being guessed from history.
++A legacy campus still has its directly guarded current actor/reason row.
++This is a display read, never authorization. The fence expression and the
++heartbeat's fact-only meaning remain unchanged.
+ """
+ from __future__ import annotations
+-
+ from datetime import datetime
+ from typing import Literal
+-
+ from pydantic import BaseModel, ConfigDict
+ 
+-#: The fence's own two defaults, as one expression. Kept as a single string so
+-#: the drift witness has one thing to compare against.
+ _FENCE = (
+     "COALESCE((SELECT (p.value->>'frozen')::boolean FROM spine.send_policy p "
+     "WHERE p.policy_key = 'global_send_freeze'), true) AS frozen_globally, "
+@@ -81,171 +20,64 @@
+     "WHERE f.tenant_id = %(t)s), false) AS frozen_for_campus"
+ )
+ 
+-#: **THE LATEST `frozen` EPISODE OF THIS SCOPE.** Both halves are load-bearing
+-#: and each was learned the hard way.
+-#:
+-#: SCOPE, because the first cut asked across both: after any earlier global
+-#: freeze has been LIFTED, its `frozen` episode is still the most recent
+-#: `frozen` row in the table, so a campus freeze got attributed to a platform
+-#: incident that ended hours ago (`test_a_campus_freeze_carries_its_NAMED_
+-#: HUMAN_and_REASON` caught it).
+-#:
+-#: `action`, because dropping it was measured LIVE and wrong. **`at` DEFAULTs
+-#: to `now()`, which is TRANSACTION start — every episode written in one
+-#: transaction carries the SAME timestamp, to the microsecond — and
+-#: `episode_id` is `gen_random_uuid()`, so `ORDER BY at DESC, episode_id DESC`
+-#: resolved that tie by a COIN TOSS.** Measured at 30 lawful
+-#: frozen→unfrozen→frozen runs with the three throws in one transaction: 13
+-#: correct, 12 attributed to the superseded freeze, 5 attributed to NOBODY —
+-#: the read landing on the `unfrozen` row and reporting a live freeze as
+-#: unrecorded, which is the branch the class docstring below once called
+-#: unmakeable.
+-#:
+-#: A frozen switch is ALWAYS explained by a `frozen` episode of its own scope,
+-#: so asking for one costs nothing and removes the no-attribution answer
+-#: entirely.
+-#:
+-#: **AND THE RESIDUAL THAT WAS NAMED HERE IS NOW CLOSED — `episode_seq`
+-#: (0093, founder ruling R7a 2026-08-12).** Among several `frozen` throws
+-#: sharing ONE transaction the tie used to be a coin toss, so the reason shown
+-#: could be a SUPERSEDED one — real, named, of this scope, but not the act
+-#: that shut the switch (measured 52/100 correct on the adversarial shape the
+-#: day before the migration; the ledger's earlier run of the same shape read
+-#: 44/100 — a coin toss has no stable rate). The monotonic key orders
+-#: insertions, which is exactly what a shared transaction timestamp cannot do.
+-#:
+-#: **`at DESC` STAYS FIRST, and the order of these two clauses is a law, not a
+-#: style.** Sequence values are drawn before COMMIT, so two SEPARATE
+-#: transactions can commit in the opposite order to the values they drew;
+-#: between two different throws the human-meaningful order is the clock.
+-#: Inside one transaction the clock is a constant and this key is the whole
+-#: answer.
+-_EPISODE = """
+-SELECT actor_ref, reason, at
+-FROM spine.send_freeze_episodes
+-WHERE scope = %(s)s
+-  AND action = 'frozen'
+-  AND (%(s)s = 'global' OR tenant_id = %(t)s)
+-ORDER BY at DESC, episode_seq DESC
+-LIMIT 1
++# One statement snapshot includes both switch state and attribution. Liveness
++# is a selected fact alongside the fence, never part of its predicate.
++_POSTURE = f"""
++WITH fence AS (SELECT {_FENCE})
++SELECT fence.frozen_globally, fence.frozen_for_campus, t.last_beat_at,
++       f.thrown_by, f.reason, f.updated_at,
++       ge.episode_id, ge.actor_ref, ge.reason, ge.at,
++       te.episode_id, te.actor_ref, te.reason, te.at
++FROM fence
++LEFT JOIN spine.tenants t ON t.tenant_id = %(t)s
++LEFT JOIN spine.tenant_send_freeze f ON f.tenant_id = %(t)s
++LEFT JOIN spine.send_policy p ON p.policy_key = 'global_send_freeze'
++LEFT JOIN spine.send_freeze_episodes ge
++  ON ge.episode_id = p.current_episode_id AND ge.scope = 'global'
++  AND ge.tenant_id IS NULL AND ge.action = 'frozen'
++LEFT JOIN spine.send_freeze_episodes te
++  ON te.episode_id = f.current_episode_id AND te.scope = 'tenant'
++  AND te.tenant_id = f.tenant_id AND te.action = 'frozen'
++  AND te.actor_ref = f.thrown_by AND te.reason = f.reason
+ """
+-# ponytail: still no index, and 0083's own note is why — an episode is written
+-# once per human throw, never per send. This is the first READ of the table;
+-# when a campus has enough episodes for a seq scan to show up in the rail's
+-# latency, add (tenant_id, at) as 0083 already prescribes.
+ 
+ 
+ class SendPosture(BaseModel):
+-    """What the rail's `Sends` row may truthfully say.
+-
+-    `extra="forbid"` — this crosses the API boundary, and a field that
+-    appears here without passing through this docstring is a claim nobody
+-    checked.
+-    """
+-
+     model_config = ConfigDict(extra="forbid")
+-
+-    #: The fence's own answer: may bytes move for this campus right now.
+     sends_open: bool
+-    #: WHY, separately, because the rail must never show a bare state
+-    #: (DESIGN.md §7.3 — every refusal carries its reason).
+     frozen_globally: bool
+     frozen_for_campus: bool
+-
+-    #: The named human and the reason, from the INSERT-only episode log
+-    #: (migration 0083). **`None` while sends are open** — a lifted freeze is
+-    #: history, and showing its name beside an open switch reads as a live
+-    #: one.
+-    #:
+-    #: Also `None` in one other case: a freeze in force whose scope has NO
+-    #: `frozen` episode at all — a switch that moved without the log.
+-    #:
+-    #: **THE UNMAKEABLE CLAIM THAT USED TO STAND HERE WAS TRUE OF THE SCHEMA
+-    #: AND FALSE OF THIS READ.** What 0083 makes unmakeable is an
+-    #: *unrecorded throw*: every guard trigger is `ENABLE ALWAYS`, so not even
+-    #: `session_replication_role = replica` slips one past
+-    #: (`test_an_UNATTRIBUTED_freeze_cannot_BE_MADE_at_all`, which still
+-    #: holds). It could not make this field's `None` unreachable, because the
+-    #: read reached it on its own: while the query ranked episodes by a
+-    #: timestamp that ties inside a transaction, a live freeze whose episode
+-    #: exists could still be read as unattributed — measured 5 times in 30
+-    #: (see `_EPISODE`). The schema was never the thing being asserted.
+-    #: **What is true now** is that no lawful sequence produces it: this scope
+-    #: is frozen, so a `frozen` episode of it exists, so the query finds one.
+-    #: The branch survives for a database restored from below 0083, and the
+-    #: surface must render it as "frozen · no episode recorded" — never
+-    #: "frozen by —": an unattributed freeze is a fact about our record, not a
+-    #: nameless human.
+     thrown_by: str | None = None
+     reason: str | None = None
+     at: datetime | None = None
+     scope: Literal["global", "tenant"] | None = None
+-
+-    #: **WHEN THIS CAMPUS'S WORKER LAST FINISHED A BEAT — §11-A38's honest
+-    #: middle, ruled C3-4 (THE THIRD COUNCIL 2026-08-13).** It rides this
+-    #: model because this is the seat's standing readout of whether bytes
+-    #: can move, and "the switch is open" without "and something is
+-    #: running" is half an answer: at T0 no worker is deployed anywhere, so
+-    #: an open campus with a dead heartbeat is the ordinary state and the
+-    #: rail was saying `open` about it.
+-    #:
+-    #: **IT IS A FACT AND NEVER A VERDICT, and this field must never grow
+-    #: one.** No threshold, no `healthy` boolean, no colour — §8.4 forbids
+-    #: the pretended NOC more than it forbids the missing one, and a
+-    #: `worker_healthy: bool` computed here would be this build inventing
+-    #: the number of seconds a campus may go unbeaten.
+-    #:
+-    #: **`None` MEANS NO BEAT HAS EVER BEEN RECORDED** (0098 seeds no
+-    #: default, deliberately), and the surface must render that as "no
+-    #: heartbeat recorded" in the ordinary register — never an alarm, and
+-    #: never a blank. It is unlike the `None`s above it in one way worth
+-    #: stating: those are absences of an EXPLANATION for a state that is
+-    #: true, this one is the absence of the fact itself.
+     last_beat_at: datetime | None = None
++    # None when open. Unavailable is a limit on attribution, never a claim
++    # that no episode was recorded. Campus_record names current row evidence
++    # without claiming a proved historical episode identity.
++    attribution_source: Literal["episode", "campus_record", "unavailable"] | None = None
+ 
+ 
+ def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
+-    """The `Sends` row's whole truth. Read-only; opens no transaction."""
+     with conn.cursor() as cur:
+-        cur.execute(f"SELECT {_FENCE}", {"t": tenant_id})
+-        frozen_globally, frozen_for_campus = cur.fetchone()
+-        # **A SEPARATE STATEMENT, AND THAT IS THE POINT.** `_FENCE` exists to
+-        # reproduce the fence's predicate and nothing else — the drift
+-        # witness extracts `notify/send.py`'s own legs and asserts the two
+-        # ANSWER alike at every step — and the heartbeat is not the fence's
+-        # business: putting a liveness column inside the predicate that
+-        # decides whether bytes may move is exactly the "two readings of one
+-        # switch" this file's header refuses. One extra primary-key lookup,
+-        # and the fence's expression stays the fence's.
+-        cur.execute("SELECT last_beat_at FROM spine.tenants "
+-                    "WHERE tenant_id = %(t)s", {"t": tenant_id})
+-        beat = cur.fetchone()
+-        posture = SendPosture(
+-            sends_open=not frozen_globally and not frozen_for_campus,
+-            frozen_globally=frozen_globally,
+-            frozen_for_campus=frozen_for_campus,
+-            # **A MISSING CAMPUS ROW READS THE SAME AS AN UNBEATEN ONE, and
+-            # that is not a swallowed error.** `spine.tenants` is FORCE-RLS'd
+-            # on `spine.current_tenant()`, so a session whose GUC does not
+-            # match reads NO row here — the same silent zero this repo's
+-            # tenancy guard exists for. It cannot mislead: the honest answer
+-            # for "no row" and for "row with no beat" is the identical
+-            # sentence, *no heartbeat recorded*, which is the safe direction
+-            # in both worlds.
+-            last_beat_at=beat[0] if beat else None)
+-        if posture.sends_open:
+-            # No episode is fetched when sends are open, deliberately: the
+-            # last freeze that was LIFTED is history, and showing it beside
+-            # an open switch reads as a live freeze.
+-            return posture
+-        # A GLOBAL freeze stops every campus's sends, so when both are thrown
+-        # it is the wider truth and the one this seat must be told about.
+-        scope = "global" if posture.frozen_globally else "tenant"
+-        cur.execute(_EPISODE, {"t": tenant_id, "s": scope})
++        cur.execute(_POSTURE, {"t": tenant_id})
+         row = cur.fetchone()
+-        if row:
+-            actor_ref, reason, at = row
+-            posture = posture.model_copy(update={
+-                "scope": scope, "thrown_by": actor_ref,
+-                "reason": reason, "at": at})
+-    return posture
++    global_frozen, campus_frozen, beat = row[:3]
++    result = SendPosture(sends_open=not global_frozen and not campus_frozen,
++        frozen_globally=global_frozen, frozen_for_campus=campus_frozen,
++        last_beat_at=beat)
++    if result.sends_open:
++        return result
++    scope = "global" if global_frozen else "tenant"
++    episode = row[6:10] if global_frozen else row[10:14]
++    if episode[0] is not None:
++        source = "episode"
++        actor, reason, at = episode[1:]
++    elif not global_frozen and row[3] is not None:
++        source = "campus_record"
++        actor, reason, at = row[3:6]
++    else:
++        source = "unavailable"
++        actor = reason = at = None
++    return result.model_copy(update=dict(scope=scope, thrown_by=actor,
++        reason=reason, at=at, attribution_source=source))
+diff --git a/packages/spine/tests/test_freeze.py b/packages/spine/tests/test_freeze.py
+--- a/packages/spine/tests/test_freeze.py
++++ b/packages/spine/tests/test_freeze.py
+@@ -301,11 +301,15 @@
+             self._q("SELECT DISTINCT scope, tenant_id::text FROM "
+                     "spine.send_freeze_episodes WHERE reason IN "
+                     "('drill','drill done')"), [("tenant", T)])
+-        # EDITED, DELETED, TRUNCATED — all three, each by the record's
+-        # own sentence. (Rows exist by now, so no probe is vacuous.)
++        # The causal pointer FK answers a bare TRUNCATE first. CASCADE
++        # passes that dependency check and still reaches the unchanged
++        # history guard; verify both refusals with existing rows.
++        self._refused(psycopg.errors.FeatureNotSupported,
++                      "cannot truncate a table referenced in a foreign key constraint",
++                      "TRUNCATE spine.send_freeze_episodes")
+         for sql in ("DELETE FROM spine.send_freeze_episodes",
+                     "UPDATE spine.send_freeze_episodes SET actor_ref='x'",
+-                    "TRUNCATE spine.send_freeze_episodes"):
++                    "TRUNCATE spine.send_freeze_episodes CASCADE"):
+             self._refused(psycopg.errors.RaiseException,
+                           "a freeze episode is history", sql)
+ 
+diff --git a/packages/spine/tests/test_posture_causality.py b/packages/spine/tests/test_posture_causality.py
+new file mode 100644
+--- /dev/null
++++ b/packages/spine/tests/test_posture_causality.py
+@@ -0,0 +1,238 @@
++"""Maintained causal attribution and coherent snapshot regressions."""
++import json
++import unittest
++from pathlib import Path
++import psycopg
++from packages.spine.tests.test_console_freeze import FreezeRoute,T1
++from packages.spine.tests import db_util
++from packages.spine.notify.freeze import set_freeze
++from packages.spine.console.posture import read_send_posture
++
++class PostureCausality(unittest.TestCase):
++    setUpClass=classmethod(FreezeRoute.setUpClass.__func__)
++    tearDownClass=classmethod(FreezeRoute.tearDownClass.__func__)
++    setUp=FreezeRoute.setUp
++    _switch=FreezeRoute._switch
++
++    def test_older_transaction_last_freeze_has_its_actual_attribution(self):
++        records=[]
++        for scope in (T1,None):
++            with psycopg.connect(db_util.DSN,autocommit=True) as earlier:
++                earlier.execute("SELECT set_config('app.tenant_id',%s,false)",(T1,))
++                earlier.execute('BEGIN')
++                earlier_start=earlier.execute('SELECT now()').fetchone()[0]
++                try:
++                    with self.conn.transaction():
++                        set_freeze(self.conn,tenant_id=scope,frozen=True,actor_ref='earlier-flip',reason='Fictional earlier stop in the newer transaction.')
++                        set_freeze(self.conn,tenant_id=scope,frozen=False,actor_ref='earlier-lift',reason='Fictional lift before the final stop.')
++                    set_freeze(earlier,tenant_id=scope,frozen=True,actor_ref='final-flip',reason='Fictional final stop in the older transaction.')
++                    earlier.commit()
++                    posture=read_send_posture(self.conn,tenant_id=T1).model_dump(mode='json')
++                    rows=self.conn.execute("SELECT episode_id,episode_seq,actor_ref,reason,at FROM spine.send_freeze_episodes WHERE scope=%s AND (tenant_id=%s OR %s='global') ORDER BY episode_seq DESC LIMIT 3",('global' if scope is None else 'tenant',T1,'global' if scope is None else 'tenant')).fetchall()
++                    self.assertEqual(rows[0][2],'final-flip')
++                    self.assertEqual(rows[0][4],earlier_start)
++                    self.assertEqual(posture['thrown_by'],'final-flip')
++                    records.append({'scope':'global' if scope is None else 'tenant','actual_last_episode':{'id':str(rows[0][0]),'seq':rows[0][1],'actor':rows[0][2],'at':rows[0][4].isoformat()},'displayed_posture':posture,'episode_actors_by_descending_insert_order':[row[2] for row in rows]})
++                finally:
++                    earlier.rollback()
++                    set_freeze(self.conn,tenant_id=scope,frozen=False,actor_ref='fixture',reason='End the fictional diagnostic stop.')
++
++
++    def test_reader_returns_one_snapshot_of_state_heartbeat_and_attribution(self):
++        from contextlib import contextmanager
++        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",(T1,))
++        set_freeze(self.conn,tenant_id=T1,frozen=True,actor_ref='initial-campus',reason='Fictional initial campus stop.')
++        initial=read_send_posture(self.conn,tenant_id=T1).model_dump(mode='json')
++        with psycopg.connect(db_util.DSN,autocommit=True) as writer:
++            writer.execute("SELECT set_config('app.tenant_id',%s,false)",(T1,))
++            fired=[]
++            class Cursor:
++                def __init__(self,cur):self.cur=cur
++                def execute(inner,sql,params=None):
++                    result=inner.cur.execute(sql,params)
++                    if not fired:
++                        fired.append(True)
++                        with writer.transaction():
++                            set_freeze(writer,tenant_id=None,frozen=True,actor_ref='new-global',reason='Fictional platform stop before the new campus stop.')
++                            set_freeze(writer,tenant_id=T1,frozen=False,actor_ref='campus-lift',reason='Fictional intervening campus lift.')
++                            set_freeze(writer,tenant_id=T1,frozen=True,actor_ref='new-campus',reason='Fictional new campus stop only under the global stop.')
++                    return result
++                def fetchone(inner):return inner.cur.fetchone()
++            class Connection:
++                @contextmanager
++                def cursor(inner):
++                    with self.conn.cursor() as cur:yield Cursor(cur)
++            try:
++                mixed=read_send_posture(Connection(),tenant_id=T1).model_dump(mode='json')
++                after=read_send_posture(self.conn,tenant_id=T1).model_dump(mode='json')
++                self.assertFalse(initial['frozen_globally']);self.assertEqual(initial['thrown_by'],'initial-campus')
++                self.assertIn((mixed['frozen_globally'],mixed['thrown_by']),[(False,'initial-campus'),(True,'new-global')])
++                self.assertTrue(after['frozen_globally']);self.assertEqual(after['thrown_by'],'new-global')
++                evidence={'initial':initial,'mixed_reader_result':mixed,'after':after,'boundary':'After fence SELECT, before heartbeat SELECT; actual supported writer transaction committed all three flips.'}
++
++            finally:
++                set_freeze(self.conn,tenant_id=T1,frozen=False,actor_ref='fixture',reason='End fictional campus snapshot probe.')
++                set_freeze(self.conn,tenant_id=None,frozen=False,actor_ref='fixture',reason='End fictional global snapshot probe.')
++
++    def _new_campus(self):
++        import uuid
++        campus=str(uuid.uuid4())
++        self.conn.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES(%s,%s,%s,true)',
++                          (campus,'fictional-'+campus,'Fictional Causal Campus'))
++        return campus
++
++    def _pointer(self, scope):
++        if scope is None:
++            return self.conn.execute("SELECT current_episode_id FROM spine.send_policy WHERE policy_key='global_send_freeze'").fetchone()[0]
++        return self.conn.execute('SELECT current_episode_id FROM spine.tenant_send_freeze WHERE tenant_id=%s',(scope,)).fetchone()[0]
++
++    def _flip(self, frozen, scope=T1, actor='fictional-operator',reason='Fictional causal transition.'):
++        set_freeze(self.conn,tenant_id=scope,frozen=frozen,actor_ref=actor,reason=reason)
++
++    def test_first_insert_forces_pointer_and_uses_episode_time_despite_explicit_row_time(self):
++        from datetime import datetime,timezone
++        import uuid
++        campus=self._new_campus();supplied=uuid.uuid4();old_time=datetime(2001,1,1,tzinfo=timezone.utc)
++        self.conn.execute("INSERT INTO spine.send_freeze_episodes(episode_id,scope,tenant_id,action,actor_ref,reason) VALUES(%s,'tenant',%s,'frozen','fictional-forged','Fictional unbound record.')",(supplied,campus))
++        with self.conn.transaction():
++            self.conn.execute("SELECT set_config('app.freeze_actor','fictional-current',true),set_config('app.freeze_reason','  Exact raw grounds.  ',true)")
++            at=self.conn.execute('SELECT now()').fetchone()[0]
++            self.conn.execute('INSERT INTO spine.tenant_send_freeze(tenant_id,frozen,version,updated_at,current_episode_id,thrown_by,reason) VALUES(%s,true,37,%s,%s,%s,%s)',(campus,old_time,supplied,'ignored','ignored'))
++        row=self.conn.execute('SELECT current_episode_id,version,updated_at FROM spine.tenant_send_freeze WHERE tenant_id=%s',(campus,)).fetchone()
++        self.assertNotEqual(row[0],supplied);self.assertEqual(row[1:],(37,old_time))
++        posture=read_send_posture(self.conn,tenant_id=campus)
++        self.assertEqual(posture.attribution_source,'episode');self.assertEqual(posture.at,at)
++        self.assertEqual(posture.thrown_by,'fictional-current');self.assertEqual(posture.reason,'  Exact raw grounds.  ')
++
++    def test_pointer_only_changes_refuse_and_real_flips_override_caller_ids(self):
++        import uuid
++        for scope in (T1,None):
++            self._flip(True,scope);first=self._pointer(scope)
++            table='spine.send_policy' if scope is None else 'spine.tenant_send_freeze'
++            predicate="policy_key='global_send_freeze'" if scope is None else 'tenant_id=%s'
++            params=() if scope is None else (scope,)
++            with self.assertRaises(psycopg.errors.RaiseException):
++                with self.conn.transaction():
++                    self.conn.execute("SELECT set_config('app.freeze_actor','fictional-operator',true),set_config('app.freeze_reason','Fictional pointer attempt.',true)")
++                    self.conn.execute(f'UPDATE {table} SET current_episode_id=%s WHERE {predicate}',(uuid.uuid4(),*params))
++            self.assertEqual(self._pointer(scope),first)
++            with self.conn.transaction():
++                self.conn.execute("SELECT set_config('app.freeze_actor','fictional-operator',true),set_config('app.freeze_reason','Fictional real lift.',true)")
++                change="value='{\"frozen\":false}'" if scope is None else 'frozen=false'
++                self.conn.execute(f'UPDATE {table} SET {change},current_episode_id=%s WHERE {predicate}',(first,*params))
++            lifted=self._pointer(scope);self.assertNotEqual(first,lifted)
++            self.assertEqual(self.conn.execute('SELECT action FROM spine.send_freeze_episodes WHERE episode_id=%s',(lifted,)).fetchone()[0],'unfrozen')
++
++    def test_upsert_replica_and_do_nothing_preserve_one_actual_episode_per_flip(self):
++        campus=self._new_campus()
++        self.conn.execute('SET session_replication_role=replica')
++        try:
++            with self.conn.transaction():
++                ids=[]
++                for frozen in (True,False,True):
++                    self._flip(frozen,campus);ids.append(self._pointer(campus))
++                self.assertEqual(len(set(ids)),3)
++                before=self.conn.execute('SELECT count(*) FROM spine.send_freeze_episodes WHERE tenant_id=%s',(campus,)).fetchone()[0]
++                self.conn.execute("INSERT INTO spine.tenant_send_freeze(tenant_id,frozen,thrown_by,reason) VALUES(%s,true,'ignored','ignored') ON CONFLICT DO NOTHING",(campus,))
++                self.assertEqual(self._pointer(campus),ids[-1])
++                self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.send_freeze_episodes WHERE tenant_id=%s',(campus,)).fetchone()[0],before)
++            posture=read_send_posture(self.conn,tenant_id=campus)
++            self.assertEqual(posture.attribution_source,'episode')
++            self.assertEqual(self.conn.execute('SELECT action FROM spine.send_freeze_episodes WHERE episode_id=%s',(ids[-1],)).fetchone()[0],'frozen')
++        finally:self.conn.execute('SET session_replication_role=origin')
++
++    def test_episode_identity_rewrite_or_suppression_rolls_back_the_entire_flip(self):
++        for outcome in ('NEW.episode_id := gen_random_uuid(); RETURN NEW;','RETURN NULL;'):
++            for scope in (T1,None):
++                before=self.conn.execute('SELECT count(*) FROM spine.send_freeze_episodes').fetchone()[0]
++                self.conn.execute(f'CREATE OR REPLACE FUNCTION pg_temp.change_episode_identity() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN {outcome} END $$')
++                self.conn.execute('CREATE TRIGGER fictional_identity_failure BEFORE INSERT ON spine.send_freeze_episodes FOR EACH ROW EXECUTE FUNCTION pg_temp.change_episode_identity()')
++                try:
++                    with self.assertRaises(psycopg.errors.RaiseException):self._flip(True,scope)
++                    posture=read_send_posture(self.conn,tenant_id=T1)
++                    self.assertFalse(posture.frozen_for_campus);self.assertFalse(posture.frozen_globally)
++                    self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.send_freeze_episodes').fetchone()[0],before)
++                finally:self.conn.execute('DROP TRIGGER fictional_identity_failure ON spine.send_freeze_episodes')
++
++    def test_app_role_retains_isolation_and_fake_episodes_cannot_take_attribution(self):
++        own=self._new_campus();foreign=self._new_campus()
++        self._flip(True,foreign,actor='fictional-foreign')
++        with psycopg.connect(db_util.DSN,autocommit=True) as app:
++            app.execute('SET ROLE spine_app');app.execute("SELECT set_config('app.tenant_id',%s,false)",(own,))
++            set_freeze(app,tenant_id=own,frozen=True,actor_ref='fictional-own',reason='Fictional owned stop.')
++            for scope,tenant in (('tenant',own),('global',None)):
++                app.execute("INSERT INTO spine.send_freeze_episodes(scope,tenant_id,action,actor_ref,reason,at) VALUES(%s,%s,'frozen','fictional-forged','Fictional fabricated unbound episode.','2099-01-01')",(scope,tenant))
++            posture=read_send_posture(app,tenant_id=own)
++            self.assertEqual(posture.attribution_source,'episode');self.assertEqual(posture.thrown_by,'fictional-own')
++            self.assertEqual(app.execute('SELECT count(*) FROM spine.tenant_send_freeze WHERE tenant_id=%s',(foreign,)).fetchone()[0],0)
++            self.assertEqual(app.execute('SELECT count(*) FROM spine.send_freeze_episodes WHERE tenant_id=%s',(foreign,)).fetchone()[0],0)
++            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
++                set_freeze(app,tenant_id=foreign,frozen=False,actor_ref='fictional-forged',reason='Fictional cross-campus attempt.')
++            self.assertIsNone(read_send_posture(app,tenant_id=foreign).thrown_by)
++            set_freeze(app,tenant_id=None,frozen=True,actor_ref='fictional-global',reason='Fictional existing global SQL authority.')
++            try:
++                self.assertEqual(read_send_posture(app,tenant_id=own).thrown_by,'fictional-global')
++                self.assertEqual(read_send_posture(app,tenant_id=foreign).scope,'global')
++            finally:set_freeze(app,tenant_id=None,frozen=False,actor_ref='fixture',reason='End fictional existing global SQL exercise.')
++
++    def test_nonfreeze_policy_cannot_carry_pointer_and_guards_need_no_exemptions(self):
++        import uuid
++        with self.assertRaises(psycopg.errors.CheckViolation):
++            self.conn.execute("UPDATE spine.send_policy SET current_episode_id=%s WHERE policy_key='blast_radius_cap'",(uuid.uuid4(),))
++        definers=self.conn.execute("SELECT n.nspname,p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_%'").fetchall()
++        self.assertEqual(definers,[])
++        self.assertEqual(self.conn.execute("SELECT count(*) FROM pg_constraint WHERE contype='f' AND condeferrable AND condeferred AND confrelid='spine.send_freeze_episodes'::regclass AND conrelid IN ('spine.send_policy'::regclass,'spine.tenant_send_freeze'::regclass)").fetchone()[0],2)
++        self.assertEqual(self.conn.execute("SELECT tgname,tgenabled FROM pg_trigger WHERE tgname IN ('send_policy_freeze_names_its_human','send_policy_freeze_is_an_episode','tenant_send_freeze_names_its_human','tenant_send_freeze_is_an_episode') ORDER BY tgname").fetchall(),[(name,'A') for name in sorted(('send_policy_freeze_names_its_human','send_policy_freeze_is_an_episode','tenant_send_freeze_names_its_human','tenant_send_freeze_is_an_episode'))])
++        self.assertEqual(self.conn.execute("SELECT policyname FROM pg_policies WHERE schemaname='spine' AND tablename='send_freeze_episodes' ORDER BY policyname").fetchall(),[('global_episodes_visible',),('tenant_isolation',)])
++        self.assertEqual(self.conn.execute("SELECT has_table_privilege('spine_app','spine.send_freeze_episodes','SELECT,INSERT,UPDATE'),has_table_privilege('spine_app','spine.send_freeze_episodes','DELETE')").fetchone(),(True,False))
++
++
++class LegacyPosture(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        migrations=db_util.MIGRATIONS
++        db_util.MIGRATIONS=[p for p in migrations if p.name[:4]<='0083']
++        try:db_util.start_db()
++        finally:db_util.MIGRATIONS=migrations
++        cls.conn=psycopg.connect(db_util.DSN,autocommit=True)
++        cls.conn.execute("SELECT set_config('app.tenant_id',%s,false)",(T1,))
++        with cls.conn.transaction():
++            for scope in (T1,None):
++                for frozen,actor in ((True,'legacy-first'),(False,'legacy-lift'),(True,'legacy-current')):
++                    set_freeze(cls.conn,tenant_id=scope,frozen=frozen,actor_ref=actor,reason='Fictional legacy grounds before sequence installation.')
++            for scope,tenant in (('global',None),('tenant',T1)):
++                cls.conn.execute("INSERT INTO spine.send_freeze_episodes(scope,tenant_id,action,actor_ref,reason) VALUES(%s,%s,'frozen','legacy-fabricated','Fictional direct-insert ceiling.')",(scope,tenant))
++        cls.legacy=cls.conn.execute('SELECT episode_id,scope,tenant_id,action,actor_ref,reason,at FROM spine.send_freeze_episodes ORDER BY episode_id').fetchall()
++        for migration in migrations:
++            if migration.name[:4]<='0083':continue
++            result=db_util._run('docker','exec','-i',db_util.CONTAINER,'psql','-U','postgres','-v','ON_ERROR_STOP=1','-q',stdin=migration.read_bytes())
++            if result.returncode:raise RuntimeError(result.stderr.decode())
++
++    @classmethod
++    def tearDownClass(cls):
++        cls.conn.close();db_util.stop_db()
++
++    def test_upgrade_preserves_history_and_never_invents_legacy_pointer(self):
++        self.assertEqual(self.conn.execute('SELECT episode_id,scope,tenant_id,action,actor_ref,reason,at FROM spine.send_freeze_episodes ORDER BY episode_id').fetchall(),self.legacy)
++        self.assertIsNone(self.conn.execute("SELECT current_episode_id FROM spine.send_policy WHERE policy_key='global_send_freeze'").fetchone()[0])
++        self.assertIsNone(self.conn.execute('SELECT current_episode_id FROM spine.tenant_send_freeze WHERE tenant_id=%s',(T1,)).fetchone()[0])
++        global_posture=read_send_posture(self.conn,tenant_id=T1)
++        self.assertEqual(global_posture.attribution_source,'unavailable');self.assertEqual(global_posture.scope,'global')
++        self.assertIsNone(global_posture.thrown_by);self.assertIsNone(global_posture.reason);self.assertIsNone(global_posture.at)
++        set_freeze(self.conn,tenant_id=None,frozen=False,actor_ref='fixture',reason='End fictional legacy global stop.')
++        campus=read_send_posture(self.conn,tenant_id=T1)
++        self.assertEqual(campus.attribution_source,'campus_record');self.assertEqual(campus.scope,'tenant')
++        self.assertEqual(campus.thrown_by,'legacy-current')
++        row=self.conn.execute('SELECT thrown_by,reason,updated_at FROM spine.tenant_send_freeze WHERE tenant_id=%s',(T1,)).fetchone()
++        self.assertEqual((campus.thrown_by,campus.reason,campus.at),row)
++        set_freeze(self.conn,tenant_id=T1,frozen=False,actor_ref='fixture',reason='End fictional legacy campus stop.')
++        open_posture=read_send_posture(self.conn,tenant_id=T1)
++        self.assertIsNone(open_posture.attribution_source);self.assertIsNone(open_posture.scope)
++        set_freeze(self.conn,tenant_id=T1,frozen=True,actor_ref='fresh-campus',reason='Fictional actual forward transition.')
++        self.assertEqual(read_send_posture(self.conn,tenant_id=T1).attribution_source,'episode')
++        self.assertEqual(read_send_posture(self.conn,tenant_id=T1).thrown_by,'fresh-campus')
++        set_freeze(self.conn,tenant_id=None,frozen=True,actor_ref='fresh-global',reason='Fictional actual forward global transition.')
++        fresh=read_send_posture(self.conn,tenant_id=T1)
++        self.assertEqual(fresh.attribution_source,'episode');self.assertEqual(fresh.thrown_by,'fresh-global')
++        legacy_ids=[row[0] for row in self.legacy]
++        self.assertEqual(self.conn.execute('SELECT episode_id,scope,tenant_id,action,actor_ref,reason,at FROM spine.send_freeze_episodes WHERE episode_id=ANY(%s) ORDER BY episode_id',(legacy_ids,)).fetchall(),self.legacy)

@@ -1,0 +1,963 @@
+{
+  "status": "Static proposed dependency inventory, not an import allowlist or readiness approval. Existing publisher and actual API composition require separate review.",
+  "base_module_preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/PREPARATION.json",
+    "bytes": 10044,
+    "sha256": "5b9a544cb76a2f7600fc1525cd415f4550a9578091f409df77087454982969c1"
+  },
+  "candidate03_worker": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/worker.py",
+    "bytes": 106510,
+    "sha256": "29c203d863fc3cc28551e314350aaf10c4e741549d6ffa5d52fad46f63cd668d"
+  },
+  "api_preparation_manifest": {
+    "path": "exchange/tenant-session-integration-2026-09-15/source-manifest.json",
+    "bytes": 18452,
+    "sha256": "ae37792828ab28aa42b54a495dce8296140bf4fdc74ad945341ac74eddda833d"
+  },
+  "api_owner_bindings": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/SOURCE-BINDINGS.json",
+    "bytes": 9361,
+    "sha256": "0ae543367efa2f3954c7769e05402bd2373df8289e30ff49c4f5f15bae5f0d59"
+  },
+  "additional_module_bindings": {
+    "packages.spine.api": {
+      "path": "packages/spine/api/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.api.app": {
+      "path": "packages/spine/api/app.py",
+      "bytes": 70445,
+      "sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e"
+    },
+    "packages.spine.api.console_api": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/console_api.py",
+      "bytes": 146231,
+      "sha256": "a024a5d10326c0f5215a9f944847bdf593eff441dde4a900e49e330aaf9916fc"
+    },
+    "packages.spine.api.db": {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "bytes": 532,
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f"
+    },
+    "packages.spine.api.oidc": {
+      "path": "packages/spine/api/oidc.py",
+      "bytes": 21546,
+      "sha256": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de"
+    },
+    "packages.spine.api.session": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "bytes": 44148,
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3"
+    },
+    "packages.spine.assign": {
+      "path": "packages/spine/assign/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.assign.store": {
+      "path": "packages/spine/assign/store.py",
+      "bytes": 38313,
+      "sha256": "752038c14b313beb32544f50fa0c85fa1fc8450104094683fa60b762aa8a2e48"
+    },
+    "packages.spine.console": {
+      "path": "packages/spine/console/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.console.dispatch_read": {
+      "path": "packages/spine/console/dispatch_read.py",
+      "bytes": 8823,
+      "sha256": "de764edc13182e3de019d83b277f9ad7acbd5d9bcae27d2e5a9eeffa712562f2"
+    },
+    "packages.spine.console.dispatch_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/dispatch_review.py",
+      "bytes": 10802,
+      "sha256": "b8ea6450c588752b3a319fb124d266e6f04fe6d7121b13141607d4b2c872518e"
+    },
+    "packages.spine.console.escalation_read": {
+      "path": "packages/spine/console/escalation_read.py",
+      "bytes": 15027,
+      "sha256": "a4c478db42eb499eeee4bc3c831189206f8656c2739f0805e8004b81d75861fb"
+    },
+    "packages.spine.console.freeze_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/freeze_review.py",
+      "bytes": 5974,
+      "sha256": "5a78ff5faed0d233c0624a9e46812342e6621c3dea2270d6594518fd054793d8"
+    },
+    "packages.spine.console.holds": {
+      "path": "packages/spine/console/holds.py",
+      "bytes": 11080,
+      "sha256": "07a3c6f1f1afc9246e76f983f58cf8bf7467cd30dfaa35801f635bbfcb1cd5b1"
+    },
+    "packages.spine.console.holds_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/holds_review.py",
+      "bytes": 11934,
+      "sha256": "48a9f01c93798b14493aba8a803ded74335f6de6439063ce66d88daac6daccb9"
+    },
+    "packages.spine.console.ledger": {
+      "path": "packages/spine/console/ledger.py",
+      "bytes": 12989,
+      "sha256": "475c0488fb6e2ef7835bdde951df614fd389dc1c3168684b0dea6ba67f063594"
+    },
+    "packages.spine.console.notice_read": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/notice_read.py",
+      "bytes": 29247,
+      "sha256": "4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2"
+    },
+    "packages.spine.console.posture": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/posture.py",
+      "bytes": 3626,
+      "sha256": "21b25c83db8dedbf2765505c82c94076507a90e69d90fd517db703c6987ff5a2"
+    },
+    "packages.spine.console.quarantine_read": {
+      "path": "packages/spine/console/quarantine_read.py",
+      "bytes": 17678,
+      "sha256": "c61d54c5d687d0e76acd7986bf9e1e6e5d62bf5d210a90afa191056bba2db482"
+    },
+    "packages.spine.console.quarantine_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/quarantine_review.py",
+      "bytes": 11535,
+      "sha256": "5003d92443db59619f46c13ea80bd2c809704bc17e9e8c3923bc4aba42509a53"
+    },
+    "packages.spine.console.queue": {
+      "path": "packages/spine/console/queue.py",
+      "bytes": 23810,
+      "sha256": "47af37566cc272cb8ad73c548b16827a121008d9fe134fb4e218837f4a3a95b4"
+    },
+    "packages.spine.notify.confession": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/confession.py",
+      "bytes": 98417,
+      "sha256": "5dad93d71ac9f8ad0d201338c385511c29f2bba10717a9dd8fbeee83b70b9982"
+    },
+    "packages.spine.notify.correction": {
+      "path": "packages/spine/notify/correction.py",
+      "bytes": 4986,
+      "sha256": "3bcd1a08176d8e2940292e649b7145ce9edac952982d4daca2eef963bb307dfb"
+    },
+    "packages.spine.notify.notice_action_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/notice_action_review.py",
+      "bytes": 6695,
+      "sha256": "f6c23e6084a1cbd25fe086f4828bdf9e01a1a44ddf79c7011bc5fcebe498f985"
+    },
+    "packages.spine.notify.restore_reach_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/restore_reach_review.py",
+      "bytes": 5891,
+      "sha256": "b4464656ab671710313d5641b9be4b7a71019823e535b387f261b9f52fef4e99"
+    },
+    "packages.spine.proof": {
+      "path": "packages/spine/proof/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.proof.export": {
+      "path": "packages/spine/proof/export.py",
+      "bytes": 7833,
+      "sha256": "65ed8f7aec428b239fdd1ff4a653968de332d7535484f437a8cdbee14e46291f"
+    },
+    "packages.spine.proof.verify": {
+      "path": "packages/spine/proof/verify.py",
+      "bytes": 12408,
+      "sha256": "c5da34903da8fae34d3a0b7c22a69fee6a0b3b2f57ec7f679edf2851698a728c"
+    },
+    "packages.spine.protect": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/protect.py",
+      "bytes": 14494,
+      "sha256": "f495ea001f8af60d60c99b70b2e5df6a947b6765100c35065a57cbd623d8deb6"
+    },
+    "packages.spine.tests": {
+      "path": "packages/spine/tests/__init__.py",
+      "bytes": 3966,
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4"
+    },
+    "packages.spine.triage.release": {
+      "path": "packages/spine/triage/release.py",
+      "bytes": 4402,
+      "sha256": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5"
+    },
+    "packages.spine.verification": {
+      "path": "packages/spine/verification.py",
+      "bytes": 15624,
+      "sha256": "90d56d23fa56d2d0498668ea13dbdbb3bc80bd2209be52f44ab4f93624fb7353"
+    }
+  },
+  "expected_total_with_test": 94,
+  "actual_empty_files": 15,
+  "unresolved_modules": [],
+  "nonstdlib_import_roots": [
+    "fastapi",
+    "psycopg",
+    "pydantic"
+  ],
+  "boundary": "Static imports include function-local definitions; no runtime import, provider, HTTP, SQL or Docker was executed. Full API/body authority compatibility is not established by path or hash closure.",
+  "static_from_symbol_checks": {
+    "checked": 400,
+    "unresolved": [],
+    "limits": "Top-level bindings and real selected submodule names only; no target import or callability/type/behavior assertion."
+  },
+  "base_repository_edges_reference": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/PREPARATION.json",
+    "bytes": 10044,
+    "sha256": "5b9a544cb76a2f7600fc1525cd415f4550a9578091f409df77087454982969c1"
+  },
+  "additional_repository_import_edges": [
+    {
+      "from": "packages.spine.api.app",
+      "to": "packages.spine.console.queue",
+      "line": 31,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.app",
+      "to": "packages.spine.intake.damper",
+      "line": 33,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.app",
+      "to": "packages.spine.intake.tripwire",
+      "line": 34,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.app",
+      "to": "packages.spine.notify.dispatch",
+      "line": 35,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.app",
+      "to": "packages.spine.notify.send",
+      "line": 36,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.app",
+      "to": "packages.spine.tenancy",
+      "line": 38,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.app",
+      "to": "packages.spine.understand.health_store",
+      "line": 39,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.app",
+      "to": "packages.spine.api.console_api",
+      "line": 48,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.app",
+      "to": "packages.spine.api.session",
+      "line": 57,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.api.db",
+      "line": 189,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.tenancy",
+      "line": 190,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.api.session",
+      "line": 191,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.assign.store",
+      "line": 194,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.assign.store",
+      "line": 196,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.console.dispatch_read",
+      "line": 197,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.console.dispatch_review",
+      "line": 198,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.console.escalation_read",
+      "line": 200,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.console.holds",
+      "line": 202,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.console.ledger",
+      "line": 203,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.console.notice_read",
+      "line": 204,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.console.posture",
+      "line": 205,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.console.quarantine_read",
+      "line": 206,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.console.quarantine_review",
+      "line": 208,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.intake.damper",
+      "line": 212,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.notify.compose",
+      "line": 213,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.console.freeze_review",
+      "line": 214,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.console.holds_review",
+      "line": 216,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.notify.notice_action_review",
+      "line": 218,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.notify.approval_review",
+      "line": 220,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.approval_lock",
+      "line": 221,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.notify.confession",
+      "line": 222,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.notify.correction",
+      "line": 224,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.notify.freeze",
+      "line": 225,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.notify.lifecycle",
+      "line": 226,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.notify.restore_reach",
+      "line": 228,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.notify.restore_reach_review",
+      "line": 229,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.escalation",
+      "line": 230,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.paging",
+      "line": 232,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.notify.templates",
+      "line": 233,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.route.apply",
+      "line": 234,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.triage.release",
+      "line": 235,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.triage.ratify",
+      "line": 236,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.pii",
+      "line": 238,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.protect",
+      "line": 239,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.proof.export",
+      "line": 240,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.reasons",
+      "line": 241,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.understand.health_store",
+      "line": 242,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.understand.router",
+      "line": 244,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.understand.spend",
+      "line": 245,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.console_api",
+      "to": "packages.spine.verification",
+      "line": 247,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.db",
+      "to": "packages.spine.tenancy",
+      "line": 7,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.oidc",
+      "to": "packages.spine.reasons",
+      "line": 75,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.session",
+      "to": "packages.spine.api",
+      "line": 185,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.session",
+      "to": "packages.spine.api.oidc",
+      "line": 185,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.session",
+      "to": "packages.spine.api.db",
+      "line": 186,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.api.session",
+      "to": "packages.spine.tenancy",
+      "line": 187,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.assign.store",
+      "to": "packages.spine.reasons",
+      "line": 68,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.assign.store",
+      "to": "packages.spine.route.apply",
+      "line": 69,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.assign.store",
+      "to": "packages.spine.tenancy",
+      "line": 70,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.assign.store",
+      "to": "packages.spine.statespec.model",
+      "line": 73,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.dispatch_read",
+      "to": "packages.spine.tenancy",
+      "line": 43,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.dispatch_review",
+      "to": "packages.spine.assign.store",
+      "line": 10,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.dispatch_review",
+      "to": "packages.spine.tenancy",
+      "line": 12,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.escalation_read",
+      "to": "packages.spine.tenancy",
+      "line": 152,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.freeze_review",
+      "to": "packages.spine.notify.freeze",
+      "line": 8,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.freeze_review",
+      "to": "packages.spine.notify.notice_action_review",
+      "line": 9,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.freeze_review",
+      "to": "packages.spine.tenancy",
+      "line": 10,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.holds",
+      "to": "packages.spine.statespec.model",
+      "line": 76,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.holds",
+      "to": "packages.spine.tenancy",
+      "line": 77,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.holds_review",
+      "to": "packages.spine.console.notice_read",
+      "line": 8,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.holds_review",
+      "to": "packages.spine.escalation",
+      "line": 9,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.holds_review",
+      "to": "packages.spine.notify.notice_action_review",
+      "line": 10,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.holds_review",
+      "to": "packages.spine.reasons",
+      "line": 11,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.holds_review",
+      "to": "packages.spine.statespec.model",
+      "line": 12,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.holds_review",
+      "to": "packages.spine.terminal_holds",
+      "line": 13,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.holds_review",
+      "to": "packages.spine.tenancy",
+      "line": 14,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.ledger",
+      "to": "packages.spine.proof.verify",
+      "line": 78,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.ledger",
+      "to": "packages.spine.tenancy",
+      "line": 79,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.notice_read",
+      "to": "packages.spine.notify.compose",
+      "line": 102,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.notice_read",
+      "to": "packages.spine.notify.send",
+      "line": 103,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.notice_read",
+      "to": "packages.spine.notify.templates",
+      "line": 104,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.notice_read",
+      "to": "packages.spine.tenancy",
+      "line": 105,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.quarantine_read",
+      "to": "packages.spine.intake.damper",
+      "line": 128,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.quarantine_read",
+      "to": "packages.spine.tenancy",
+      "line": 129,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.quarantine_review",
+      "to": "packages.spine.console.quarantine_read",
+      "line": 13,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.quarantine_review",
+      "to": "packages.spine.intake",
+      "line": 14,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.quarantine_review",
+      "to": "packages.spine.intake.damper",
+      "line": 14,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.quarantine_review",
+      "to": "packages.spine.intake.intake",
+      "line": 14,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.quarantine_review",
+      "to": "packages.spine.notify.notice_action_review",
+      "line": 15,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.quarantine_review",
+      "to": "packages.spine.reasons",
+      "line": 16,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.console.quarantine_review",
+      "to": "packages.spine.tenancy",
+      "line": 17,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.confession",
+      "to": "packages.spine.criteria.people",
+      "line": 64,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.confession",
+      "to": "packages.spine.notify.compose",
+      "line": 66,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.confession",
+      "to": "packages.spine.notify.freeze",
+      "line": 68,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.confession",
+      "to": "packages.spine.reasons",
+      "line": 69,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.confession",
+      "to": "packages.spine.tenancy",
+      "line": 70,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.correction",
+      "to": "packages.spine.reasons",
+      "line": 28,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.notice_action_review",
+      "to": "packages.spine.approval_lock",
+      "line": 7,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.notice_action_review",
+      "to": "packages.spine.console.notice_read",
+      "line": 8,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.notice_action_review",
+      "to": "packages.spine.notify.approval_review",
+      "line": 9,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.notice_action_review",
+      "to": "packages.spine.notify.freeze",
+      "line": 10,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.notice_action_review",
+      "to": "packages.spine.terminal_holds",
+      "line": 11,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.notice_action_review",
+      "to": "packages.spine.tenancy",
+      "line": 12,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.restore_reach_review",
+      "to": "packages.spine.console.escalation_read",
+      "line": 6,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.restore_reach_review",
+      "to": "packages.spine.reasons",
+      "line": 7,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.notify.restore_reach_review",
+      "to": "packages.spine.tenancy",
+      "line": 8,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.proof.export",
+      "to": "packages.spine.tenancy",
+      "line": 43,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.protect",
+      "to": "packages.spine.reasons",
+      "line": 79,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.protect",
+      "to": "packages.spine.statespec.model",
+      "line": 80,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.protect",
+      "to": "packages.spine.tenancy",
+      "line": 81,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.triage.release",
+      "to": "packages.spine.reasons",
+      "line": 26,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.triage.release",
+      "to": "packages.spine.tenancy",
+      "line": 27,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.verification",
+      "to": "packages.spine.reasons",
+      "line": 118,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.verification",
+      "to": "packages.spine.route.apply",
+      "line": 119,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.verification",
+      "to": "packages.spine.tenancy",
+      "line": 120,
+      "resolved": true
+    },
+    {
+      "from": "packages.spine.verification",
+      "to": "packages.spine.triage.ratify",
+      "line": 121,
+      "resolved": true
+    },
+    {
+      "from": "living_loop_contracts",
+      "to": "packages.spine",
+      "line": 82,
+      "resolved": true
+    },
+    {
+      "from": "living_loop_contracts",
+      "to": "packages.spine.worker",
+      "line": 82,
+      "resolved": true
+    },
+    {
+      "from": "living_loop_contracts",
+      "to": "packages.spine.console.posture",
+      "line": 83,
+      "resolved": true
+    },
+    {
+      "from": "living_loop_contracts",
+      "to": "packages.spine.notify.sms",
+      "line": 84,
+      "resolved": true
+    },
+    {
+      "from": "living_loop_contracts",
+      "to": "packages.spine.tests",
+      "line": 85,
+      "resolved": true
+    },
+    {
+      "from": "living_loop_contracts",
+      "to": "packages.spine.understand.contracts",
+      "line": 86,
+      "resolved": true
+    },
+    {
+      "from": "living_loop_contracts",
+      "to": "packages.spine.understand.prompts",
+      "line": 87,
+      "resolved": true
+    },
+    {
+      "from": "living_loop_contracts",
+      "to": "packages.spine.understand.health_store",
+      "line": 89,
+      "resolved": true
+    },
+    {
+      "from": "living_loop_contracts",
+      "to": "packages.spine.understand.router",
+      "line": 91,
+      "resolved": true
+    },
+    {
+      "from": "living_loop_contracts",
+      "to": "packages.spine.api.app",
+      "line": 455,
+      "resolved": true
+    }
+  ],
+  "test_client_runtime_requirement": "fastapi.testclient reexports Starlette TestClient, which also requires HTTPX. Neither the complete FastAPI/Starlette/HTTPX dependency runtime nor the API full-module loading has been qualified by the existing seven-package pipeline runtime. No versions or downloads were selected here."
+}

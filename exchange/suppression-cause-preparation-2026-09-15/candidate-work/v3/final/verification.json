@@ -1,0 +1,16 @@
+{
+  "only_changed_target": "packages/spine/console/notice_read.py",
+  "other6_targets_identical_v2": true,
+  "python_AST_outside_DELIVERIES_identical": true,
+  "reconstruction": {
+    "cumulative": {
+      "all7_equal": true,
+      "patch_sha256": "02f550516a46e9d01b9ce463e3985854c57d9a7d4c841d23b2c1c3b169155682"
+    },
+    "narrow": {
+      "all7_equal": true,
+      "patch_sha256": "b6728ca00053bdfb9ede7b0149935854689dadfa6e2a5736d5466a3f5be2a734"
+    }
+  },
+  "actual_input_hashes_reverified": 210
+}

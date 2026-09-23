@@ -1,0 +1,39 @@
+Candidate over exact 38-source base; Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a owned localhost4308/9809
+test_equivalent_card_uuid_is_a_lawful_c1c_target (identity_probes.C1cUuidIdentity.test_equivalent_card_uuid_is_a_lawful_c1c_target) ... ERROR
+test_equivalent_event_spellings_cannot_arm_twice_across_processes (identity_probes.C1cUuidIdentity.test_equivalent_event_spellings_cannot_arm_twice_across_processes) ... C1C_UUID_WITNESS {"lease_bypassed": true, "first": {"notice_id": "471318d0-c563-4718-816d-49c112067a50"}, "second": {"notice_id": "806eec77-a422-4d0c-87d6-eb5b7e6ad421"}, "notice_snapshot_outbox_counts": [2, 2, 2]}
+FAIL
+
+======================================================================
+ERROR: test_equivalent_card_uuid_is_a_lawful_c1c_target (identity_probes.C1cUuidIdentity.test_equivalent_card_uuid_is_a_lawful_c1c_target)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/identity_probes.py", line 29, in test_equivalent_card_uuid_is_a_lawful_c1c_target
+    notice=confession.authorize_confession_send(self.conn,tenant_id=T,card_id=card.upper(),
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py", line 698, in authorize_confession_send
+    notice_id = _authorize_under_the_lease(
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py", line 811, in _authorize_under_the_lease
+    raise ValueError(
+ValueError: correction '728115ff-f22a-45c6-8065-ed9002bde2ee' was sealed on card 'f2347687-9170-49e0-adab-5c32feca0f6a', not 'F2347687-9170-49E0-ADAB-5C32FECA0F6A': the caller and the record disagree about which incident this is, and a confession sealed against the wrong card would borrow the wrong guidance's release
+
+======================================================================
+FAIL: test_equivalent_event_spellings_cannot_arm_twice_across_processes (identity_probes.C1cUuidIdentity.test_equivalent_event_spellings_cannot_arm_twice_across_processes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/identity_probes.py", line 70, in test_equivalent_event_spellings_cannot_arm_twice_across_processes
+    self.assertEqual(effects,(1,1,1),'Equivalent UUID spellings created duplicate irreversible corrections.')
+AssertionError: Tuples differ: (2, 2, 2) != (1, 1, 1)
+
+First differing element 0:
+2
+1
+
+- (2, 2, 2)
++ (1, 1, 1) : Equivalent UUID spellings created duplicate irreversible corrections.
+
+----------------------------------------------------------------------
+Ran 2 tests in 16.647s
+
+FAILED (failures=1, errors=1)
+Owned worker4308 absent after label-checked container/volume cleanup.

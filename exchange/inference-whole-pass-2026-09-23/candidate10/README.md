@@ -1,0 +1,11 @@
+# Same-pass source inspection batching
+
+T0/off-cliff preparation only. Candidate10 is unselected and unexecuted.
+
+The saved source09 worker failed its healthy assertion. Its trace contains 95 source inspections and 392 admission entries; the independent analysis identifies repeated protected inventory reads within the same actual owner. This change batches up to eight exact attempts of one tenant/scope/card/pass/generation. It reads each shared report/receipt/card/DEK inventory once, still checking each attempt's exact dependency subset, captured source references, source issues, and version projection. Returned order follows the caller's exact IDs; existing single-attempt API delegates to a batch of one. Mixed/missing/duplicate/over-bound identities refuse.
+
+No cache or reusable authority object is introduced. The existing actual admission fence, both of its tenant-owner SQL assertions, savepoint behavior, writer exclusion and lock ordering stay intact. Only the inspector's third identical owner assertion is removed. Every call reacquires actual admission; rollback or a later owner gets fresh reads. All per-observation source limits remain 512 (ancestry retains its existing limit). Bounded union dependency/revision reads may transfer at most 64 dependency rows and 576 version rows across eight observations; only each observation's own exact pairs enter its output. No protected text/keys/user identifiers are added.
+
+The current-use acceptance function batches only prior usable attempts, after unchanged membership, qualification, scope, and SQL input guards. It still performs each actual time-validity check after source inspection. Structural U5 and nonpositive distinctions, exact claims, current-own attempt inspection, pre-wire phases, clocks, routing, source/qualification rejection and all SQL guards remain. The existing single source refusal predicate is factored into a pure internal check shared by both entry points.
+
+Required evidence: preserved eight actual inspector tests; actual multi-attempt equality and dependency isolation; input/mixed-owner rejection and both lock orders; acceptance integration and whole-worker behavior. No latency improvement is claimed before measurement. Broader whole28 remains disabled after source09 failure. No parked package, canon, Git, provider, spend or activation change.

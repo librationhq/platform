@@ -1,0 +1,14 @@
+{
+  "status": "Root evidence; independent composition review owed",
+  "files": {
+    "README.md": "6a8ea4e28cf49d8340aa4d5a45de94ffb2f53500fbbb8a770a12daac99ae2c70",
+    "prepare.py": "4053943b3bb1248bb97ea42d546e3e05f4e6a720d4af4ba60b2a13cab2655f87",
+    "probes.py": "21be92fad4257696fdae2853253b66b7b3554f0e84dd49df5a077c5ad50dee08",
+    "run.py": "dc6e6981d45a128dfc072bd6e36ed6bfbbb635f279518f029c991639a1b9e415",
+    "source-manifest.json": "72eaec6fb879b0e8fd4a3d081147b4247d3bd597f85aa431e6c3daf344e7e136",
+    "run01/inputs.json": "1d398e7e62d993aa4ed3c241bb389114023d1ab42b121a8638d474cef67d1e19",
+    "run01/sources.json": "3cd4931f4b965526e8724dd0b557da593cdf551fb0bb0e60299d2c7f5ec384a8",
+    "run01/tests.txt": "fb5fd8cf9827f0484dab7990eb59a9d3e428a68632d5d0b461e457585f4fb29d",
+    "run01/results.json": "379d1c7eb4ae83573daac751cfe2fcfbac4b5053aef48fcb70a81668d0750fa5"
+  }
+}

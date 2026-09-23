@@ -1,0 +1,8 @@
+test_disappearing_target_refusal_checks_current_cookie_in_both_routes (probes.IndependentRestore.test_disappearing_target_refusal_checks_current_cookie_in_both_routes) ... ok
+test_force_rls_and_commit_fault_preserve_reusable_owned_connection (probes.IndependentRestore.test_force_rls_and_commit_fault_preserve_reusable_owned_connection) ... ok
+test_real_clock_expiry_during_claim_insert_rolls_back_and_recovers (probes.IndependentRestore.test_real_clock_expiry_during_claim_insert_rolls_back_and_recovers) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 24.541s
+
+OK

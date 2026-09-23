@@ -1,0 +1,22 @@
+{
+  "status": "Bounded parser cure approved; full dispatch still refused on preserved strict wire/event P0",
+  "report_sha256": "b4bfa53a0e6f0ecf93af4c081150e3c1cb4db9c2e6ff6dccaa03d72daaddf0bc",
+  "files": {
+    "REPORT.md": "b4bfa53a0e6f0ecf93af4c081150e3c1cb4db9c2e6ff6dccaa03d72daaddf0bc",
+    "source-verification.json": "ea93606823c20fa6bcf714e8217b03e74bdf67cc6cbdf981a9976d49eb81cc8e",
+    "final-checks.json": "ae7e1edc5b62f33e082db4f143ad01b94219d73a4b30c0eb760ff9ff3ebe7bc2",
+    "verify.py": "f9dd544eabe865be9adce41389c1b9b08522dde6580f733238a0c5246c5cbf6d",
+    "probes.py": "1fb69579f0f4e20eee39ead8adf4558bf9c4298b398581e6f3e2a731a0e6f911",
+    "previous_probes.py": "5bc3089e3771acec95f1564542dda1b3eb4dacf576d05c0a43a01f87572ea9a7",
+    "run.py": "08d1512b6f080ed7a1d5246f950af77daf061bf64a013f4b2358765b3d09929f",
+    "run_env.py": "a6d9f5be214e68680131da9eecf08047876ba2a54a6218e2297aa5d3ff2ed3f6",
+    "own-delta.patch.json": "107c58bf61c8f30d9524e5f1b2bdddb67fed28e85402331abdfb0f4df33495ea",
+    "candidate.patch.json": "2ea2e751061f2fc9c20e2d9004dda1e8a780d8b222b0a7125733952dd8c13adb",
+    "pg01.log": "5bf5b45cc3d5366ba43ac2e5e8ba85a999c2b0acd85383698d6469591407f9fe",
+    "pg01/results.json": "cb248e90d264adac84642d4b0df1b51bbfe13919f3c015c8aa236fa7fc4eebc2",
+    "pg01/tests.txt": "79d6f270620943f0c3800e159904481fe5155670e674f74415cad13f9310b078",
+    "pg01/inputs.json": "851a65f55199a19c019a34ad23c5d077f384fb8dedc2984c6f7d261053068740",
+    "pg01/historical-inputs.json": "5553857506b20e84eab99235bf31d3f9669ff13436b8a0bffa734f75fcaf1601",
+    "pg01/runtime-sources.json": "1e7085a2dca0aafa12cf4f098f6cd48c1c8cd92059b2041c5b47a019c09f3e15"
+  }
+}

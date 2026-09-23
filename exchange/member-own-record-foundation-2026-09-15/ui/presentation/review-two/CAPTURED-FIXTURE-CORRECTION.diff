@@ -1,0 +1,11 @@
+--- baseline01/Presentation.test.tsx
++++ baseline02/Presentation.test.tsx
+@@ -3,7 +3,7 @@
+ import { MemberRecordBody } from './MemberRecordBody'
+ 
+ const scope = { tenant_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+-  member_id: 'bbbbbbbb-bbbb-bbbb-bbbbbbbbbbbb', session_id: 'cccccccc-cccc-cccc-cccc-cccccccccccc' }
++  member_id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', session_id: 'cccccccc-cccc-cccc-cccc-cccccccccccc' }
+ const reportId = 'dddddddd-dddd-dddd-dddd-dddddddddddd'
+ const noticeId = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
+ const stamp = '2026-09-15T12:00:00.123456+00:00'

@@ -1,0 +1,40 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.10 [39m[90m/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/client/review-two/web[39m
+
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22muses only the same-origin read route, cookie, no-store and opaque query[32m 14[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mretains an empty authorized page without inventing completeness or care[32m 1[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mkeeps recorded, absent and unavailable dispositions distinct[32m 1[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mkeeps live notice state and withheld text separate from creation cutoff[32m 1[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mrejects each different tenant, member and current session[32m 2[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mrejects invalid caller scope, kind and cursor before fetching[32m 0[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mrejects wrong version, kind, coverage and hidden envelope fields[32m 1[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mrejects overfull pages, duplicate objects and malformed report projections[32m 1[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mrejects impossible or unzoned timestamps without erasing live-state timing[32m 2[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mbounds guidance in Unicode code points and does not truncate signed words[32m 5[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22maccepts six closed delivery entries and rejects unsupported reach claims[32m 1[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22maccepts a full bounded page even when JSON escaping expands every guidance item[32m 20[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mrejects draft lifecycle, hidden notice fields and unavailable authority with guidance[32m 1[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mmaps failure statuses without consuming or exposing server error text[32m 1[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mrejects malformed JSON, wrong content type, caching and redirects[32m 0[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mrejects an already aborted read before transport starts[32m 0[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22msettles abort even when transport ignores its signal and resolves late[32m 0[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mrejects a superseded same-scope response instead of publishing it[32m 0[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mcancels body decoding and rejects disposed-reader reuse[32m 0[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mtimes out an ignored request without retrying[32m 1[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mchecks cancellation again as a decoded result crosses the final async return[32m 0[2mms[22m[39m
+ [32m✓[39m src/memberRecord.test.ts[2m > [22mmember retained-record read adapter[2m > [22mcopies request scope and returns an isolated immutable projection without storage or logs[32m 0[2mms[22m[39m
+ [32m✓[39m src/probes.test.ts[2m > [22mindependent second-review probes[2m > [22mdistinguishes adjacent microseconds and normalizes equivalent fractional spelling[32m 14[2mms[22m[39m
+ [32m✓[39m src/probes.test.ts[2m > [22mindependent second-review probes[2m > [22mhandles Python UTC year bounds and Gregorian century leap rules[32m 2[2mms[22m[39m
+ [32m✓[39m src/probes.test.ts[2m > [22mindependent second-review probes[2m > [22mpreserves later live dispositions without claiming a frozen snapshot[32m 1[2mms[22m[39m
+ [32m✓[39m src/probes.test.ts[2m > [22mindependent second-review probes[2m > [22maccepts a full page of astral guidance as emitted without ASCII escaping[32m 21[2mms[22m[39m
+ [32m✓[39m src/probes.test.ts[2m > [22mindependent second-review probes[2m > [22mkeeps the newer read cancellable after an old scope finishes late[32m 1[2mms[22m[39m
+ [32m✓[39m src/probes.test.ts[2m > [22mindependent second-review probes[2m > [22mmay reuse a cancelled reader but cannot reuse a disposed reader[32m 0[2mms[22m[39m
+ [32m✓[39m src/probes.test.ts[2m > [22mindependent second-review probes[2m > [22mrejects supersession at the final async boundary while returning only the newer scope[32m 1[2mms[22m[39m
+ [32m✓[39m src/probes.test.ts[2m > [22mindependent second-review probes[2m > [22msanitizes a rejected body promise and rejects nested unexpected keys[32m 0[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m30 passed[39m[22m[90m (30)[39m
+[2m   Start at [22m 20:04:29
+[2m   Duration [22m 288ms[2m (transform 29ms, setup 0ms, import 45ms, tests 97ms, environment 0ms)[22m
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/client/review-two/vitest.json

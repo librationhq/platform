@@ -1,0 +1,81 @@
+--- exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture.py
++++ exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py
+@@ -186,6 +186,8 @@
+         self.observation_ids = observation_ids
+         self.deferred_observation = deferred_observation
+         self.acceptance_ids = acceptance_ids
++        self.terminal_binding = None
++        self.automatic_observation_ids = None
+         self.attempt_id = attempt_id
+         self.drop_phase, self.pause_phase, self.startup_gate = drop_phase, pause_phase, startup_gate
+         self.hit, self.release = threading.Event(), threading.Event()
+@@ -231,7 +233,7 @@
+                 _close(upstream); return
+             self.sockets.add(upstream)
+         phase = None; backend_pid = None; statements = {}; total = 0; pending = b''
+-        terminal_ids = observed_run = observed_event = None
++        terminal_ids = observed_run = observed_event = observation_bind = None
+         try:
+             upstream.connect(('127.0.0.1', DB_PORT))
+             head = _exact(peer, 4, deadline)
+@@ -268,9 +270,28 @@
+                             elif (b'spine.store_fictional_attempt_observation(' in query
+                                     or b'spine.store_fictional_ordered_observation(' in query):
+                                 expected = 8 if b'ordered_observation(' in query else 7
+-                                if (len(values)!=expected or _uuid_bytes(values[1])!=self.attempt_id
+-                                        or tuple(_uuid_bytes(values[n]) for n in (0,2,3,4))!=self.observation_ids):
+-                                    raise AssertionError('Unexpected linked observation identities.')
++                                if len(values)!=expected or _uuid_bytes(values[1])!=self.attempt_id:
++                                    raise AssertionError('Unexpected linked observation attempt.')
++                                observation_bind=tuple(_uuid_bytes(values[n]) for n in (0,2,3,4))
++                                if any(type(v) is not UUID for v in observation_bind):
++                                    raise AssertionError('Missing linked observation identities.')
++                                if 'observation' in (self.drop_phase,self.pause_phase):
++                                    # Selected ACK intervention keeps its exact
++                                    # prebound or before-SQL producer binding.
++                                    if observation_bind!=self.observation_ids:
++                                        raise AssertionError('Unexpected selected observation identities.')
++                                else:
++                                    # A new automatic final can traverse an
++                                    # otherwise transparent dispatch relay.
++                                    # Bind it to the actual earlier terminal
++                                    # Bind, even across separate DB owners.
++                                    with self.lock:
++                                        bound=self.terminal_binding
++                                        if (bound is None or observation_bind[:3]!=(bound[0],bound[2],bound[6])
++                                                or (self.automatic_observation_ids is not None
++                                                    and observation_bind!=self.automatic_observation_ids)):
++                                            raise AssertionError('Automatic observation differs from terminal binding.')
++                                        self.automatic_observation_ids=observation_bind
+                                 phase='observation'
+                             elif b'spine.store_fictional_stage_result(' in query:
+                                 if (len(values)!=11 or _uuid_bytes(values[1])!=self.attempt_id
+@@ -282,7 +303,14 @@
+                                 expected = 14 if b'ordered_terminal(' in query else 13
+                                 if len(values)!=expected or _uuid_bytes(values[1])!=self.attempt_id:
+                                     raise AssertionError('Unexpected terminal meter bind identity.')
+-                                terminal_ids=tuple(_uuid_bytes(values[n]) for n in (2,3,4,5,6,7))
++                                binding=tuple(_uuid_bytes(values[n]) for n in range(8))
++                                if any(type(v) is not UUID for v in binding):
++                                    raise AssertionError('Missing terminal identities.')
++                                with self.lock:
++                                    if self.terminal_binding is not None and binding!=self.terminal_binding:
++                                        raise AssertionError('Terminal binding changed in relay.')
++                                    self.terminal_binding=binding
++                                terminal_ids=binding[2:]
+                                 phase='settlement'
+                             elif b'INSERT INTO spine.ai_runs' in query:
+                                 if len(values)!=21:raise AssertionError('Unexpected owned run parameter shape.')
+@@ -318,8 +346,11 @@
+                             for key,value in zip(('settlement_id','dispatch_id','request_id','acceptance_id','run_id','staging_id'),terminal_ids):
+                                 record[key]=str(value)
+                         if phase=='observation':
+-                            for key,value in zip(('tenant_id','settlement_id','run_id','observation_id'),self.observation_ids):
++                            for key,value in zip(('tenant_id','settlement_id','run_id','observation_id'),observation_bind):
+                                 record[key]=str(value)
++                            record['automatic_pass_through']='observation' not in (self.drop_phase,self.pause_phase)
++                            if record['automatic_pass_through']:
++                                record['request_id']=str(self.terminal_binding[4])
+                         if phase=='acceptance':
+                             record['acceptance_id'],record['run_id'],record['staging_id']=map(str,self.acceptance_ids)
+                         with self.lock:

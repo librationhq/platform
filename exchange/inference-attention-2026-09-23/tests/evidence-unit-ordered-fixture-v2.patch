@@ -1,0 +1,213 @@
+--- exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py
++++ exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v2.py
+@@ -130,7 +130,7 @@
+         with self.assertRaises(evidence.registry.ProductionQualificationUnavailable):
+             evidence.publish_observation(None, tenant_id=UUID(self.tenant))
+ 
+-    def direct_case(self, *, decline=False, mode=None):
++    def direct_case(self, *, decline=False, mode=None, observation_race=False):
+         card, report = self.new_card()
+         def capture(c):
+             # Explicit fictional eligibility setup, not an executed worker.
+@@ -150,19 +150,104 @@
+         if decline:
+             answers['u1'] = {'abstained': True, 'cause': 'low_confidence',
+                              'detail': 'Fictional uncertainty.'}
++        seen = {}
++        settings = self.configs['u1']['manifest'].scope.settings
++        self.assertEqual((settings.first_progress_seconds, settings.hard_timeout_seconds), (6, 30))
++        if observation_race:
++            self.assertIn(mode, (None, 'error_refusal'))
++        health_before = (self.admin.execute("SELECT outcomes FROM spine.provider_health "
++            "WHERE provider='anthropic'").fetchone()[0] if observation_race else None)
++        def boundary(frame, event, value, observed):
++            if event != 'call':
++                return
++            if frame.f_code is composition._Flight.observe_prefix.__code__:
++                flight = frame.f_locals['self']
++                publication = frame.f_locals['observation']
++                if publication.cursor.frame_count == 3 and 'decision' not in seen:
++                    # Actual third whole-frame publication is paused outside
++                    # the Flight lock. The real watchdog observes only prefix2.
++                    # This schedules buffered real SSE; it is not slow network.
++                    self.assertEqual(flight.manifest.scope.stage, 'u1')
++                    self.assertTrue(flight._terminal_lock.acquire(blocking=False))
++                    flight._terminal_lock.release()
++                    entered = time.monotonic()
++                    seen.update(flight=flight, held_publication=publication, held_at=entered)
++                    limit = entered + settings.first_progress_seconds + 3
++                    while True:
++                        with flight._terminal_lock:
++                            decision = flight._decision
++                        if decision is not None:
++                            break
++                        if time.monotonic() >= limit:
++                            raise AssertionError('Real six-second watchdog did not select before fixture bound.')
++                        time.sleep(.005)
++                    self.assertEqual(decision.cause, 'first_progress')
++                    seen.update(decision=decision, released_at=time.monotonic())
++            elif frame.f_code is composition._Flight.persist_observation.__code__:
++                self.assertNotIn('persisted', seen)
++                seen['persisted'] = frame.f_locals['observation']
+         with self.peer_scope():
+             peer = self.peer(answers=answers, modes={} if mode is None else {'u1': mode})
+-            receipt = composition.dispatch_fictional_attempt(db_dsn=self.runner_dsn,
+-                tenant_id=UUID(self.tenant), scope_id=self.scope, pass_handle=handle,
+-                captured=captured, manifest=self.configs['u1']['manifest'],
+-                attempt_id=uuid4(), physical_port=9890, physical_tls=False,
+-                on_progress=lambda: None)
++            def dispatch():
++                return composition.dispatch_fictional_attempt(db_dsn=self.runner_dsn,
++                    tenant_id=UUID(self.tenant), scope_id=self.scope, pass_handle=handle,
++                    captured=captured, manifest=self.configs['u1']['manifest'],
++                    attempt_id=uuid4(), physical_port=9890, physical_tls=False,
++                    on_progress=lambda: None)
++            if observation_race:
++                with self.observed_pass(boundary):
++                    receipt = dispatch()
++            else:
++                receipt = dispatch()
+             self.assertEqual(receipt.settlement_status, 'committed')
+-            expected = 'transport_error' if mode == 'error_refusal' else (
+-                'model_declined_valid' if decline else 'completed_valid')
++            expected = 'first_progress' if observation_race else ('transport_error' if mode == 'error_refusal' else (
++                'model_declined_valid' if decline else 'completed_valid'))
+             self.assertEqual(receipt.facts.outcome, expected)
+             self.assertEqual(set(peer.requests), {'u1'})
+             self.assertEqual(peer.accepts, 1)
++            if observation_race:
++                self.assertIn('decision', seen)
++                self.assertIs(receipt.observation, seen['decision'].observation)
++                self.assertEqual(receipt.observation.cursor.frame_count, 2)
++                self.assertEqual((receipt.observation.facts.tokens_in, receipt.observation.facts.tokens_out), (17, None))
++                self.assertEqual(receipt.observation.facts.refusal_signals, ())
++                self.assertIsNone(receipt.output)
++                self.assertIsNone(receipt.completion)
++                self.assertEqual(receipt.terminal_selected_at, seen['decision'].selected_at)
++                self.assertGreaterEqual(receipt.terminal_selected_at - seen['flight'].started, 6)
++                self.assertGreaterEqual(receipt.final_observed_at, receipt.terminal_selected_at)
++                final = seen['flight']._final_observation
++                later = receipt.late_observation
++                self.assertIsNotNone(later)
++                self.assertIs(later, seen['persisted'])
++                self.assertIs(later.facts, final.facts)
++                self.assertIs(later.cursor, final.cursor)
++                self.assertEqual(later.observed_at_ms, seen['flight']._final_observed_at_ms)
++                self.assertEqual(later.cursor.request_id, receipt.request_id)
++                self.assertGreater(later.cursor.frame_count, receipt.observation.cursor.frame_count)
++                self.assertNotEqual(later.facts, receipt.observation.facts)
++                self.assertEqual(receipt.late_status, 'committed')
++                if mode == 'error_refusal':
++                    self.assertEqual(later.facts.refusal_signals, ('anthropic_stop_reason_refusal',))
++                    self.assertEqual((later.facts.exit_code, later.facts.error_code), ('provider_error', 'api_error'))
++                else:
++                    self.assertEqual(later.facts.tokens_out, 5)
++                    self.assertEqual(later.cursor.tokens_out_frame, 3)
++                for table in ('inference_attempt_settlements', 'inference_terminal_meters',
++                              'inference_attempt_observations'):
++                    self.assertEqual(self.owned(self.store, lambda c, table=table: c.execute(
++                        'SELECT count(*) FROM spine.'+table+' WHERE tenant_id=%s AND attempt_id=%s',
++                        (self.tenant, receipt.attempt_id)).fetchone()), (1,))
++                health_after = self.admin.execute("SELECT outcomes FROM spine.provider_health "
++                    "WHERE provider='anthropic'").fetchone()[0]
++                self.assertEqual(len(health_after), len(health_before)+1)
++                self.assertIs(health_after[-1][0], False)
++                print('Q5_ORDERED_FIXTURE '+json.dumps(dict(attempt=str(receipt.attempt_id),
++                    observation=str(later.observation_id), original_outcome=receipt.facts.outcome,
++                    prefix_frames=receipt.observation.cursor.frame_count, final_frames=later.cursor.frame_count,
++                    late_status=receipt.late_status, first_progress_seconds=6, hard_timeout_seconds=30,
++                    held_seconds=seen['released_at']-seen['held_at'], posts=peer.accepts,
++                    extra_health_samples=0, instrument='actual prefix publication scheduling')), flush=True)
+             self.finish_peer(peer)
+         return card, report, handle, receipt
+ 
+@@ -277,15 +362,7 @@
+                         else 'Queue structural U5 event unavailable')
+ 
+     def observed_wire(self):
+-        _, _, _, receipt = self.direct_case()
+-        # Actual completed wire snapshot, newly recorded by this fixture owner.
+-        # It adds no invented refusal and does not claim late safety delivery.
+-        observation = late.capture_late_observation(tenant_id=UUID(self.tenant),
+-            attempt_id=receipt.attempt_id, settlement_id=receipt.settlement_id,
+-            run_id=receipt.terminal.run_id, observation_id=uuid4(),
+-            observed_at_ms=int(time.time()*1000), observation=receipt.observation)
+-        self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+-        return observation
++        return self.observation_case()[3]
+ 
+     def test_publish_delete_same_owner_rolls_back_and_leaves_original_discoverable(self):
+         observation = self.observed_wire()
+@@ -329,12 +406,14 @@
+             tenant_id=UUID(self.tenant), observation_id=observation.observation_id)), publication)
+ 
+     def observation_case(self, *, mode=None):
+-        card, report, handle, receipt = self.direct_case(mode=mode)
+-        observation = late.capture_late_observation(tenant_id=UUID(self.tenant),
+-            attempt_id=receipt.attempt_id, settlement_id=receipt.settlement_id,
+-            run_id=receipt.terminal.run_id, observation_id=uuid4(),
+-            observed_at_ms=int(time.time()*1000), observation=receipt.observation)
+-        self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
++        card, report, handle, receipt = self.direct_case(mode=mode, observation_race=True)
++        # The real coordinator has already captured and committed the later
++        # snapshot. Reuse that exact object/UUID; no second identity or clock.
++        observation = receipt.late_observation
++        before = self.original_attempt_image(card)
++        stored = self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
++        self.assertEqual(stored.observation, observation)
++        self.assertEqual(self.original_attempt_image(card), before)
+         return card, handle, receipt, observation
+ 
+     def publication(self, observation):
+@@ -654,7 +733,12 @@
+         self.publication(selected)
+         self.assertEqual(self.owned(self.store, lambda c: evidence.list_unpublished_fictional_observations(c,
+             tenant_id=UUID(self.tenant), scope_id=self.scope, limit=1)), expected[1:])
+-        card, handle, receipt, observation = snapshots[1]
++        # Preserve the independent actual transport-error/refusal cause-union
++        # witness. Such a final terminal is not eligible for ordered late data.
++        card, _, handle, receipt = self.direct_case(mode='error_refusal')
++        self.assertEqual(receipt.facts.outcome, 'transport_error')
++        self.assertIsNone(receipt.late_observation)
++        self.assertEqual(receipt.late_status, 'not_needed')
+         self.assertTrue(receipt.facts.refusal_signals)
+         basis = self.owned(self.store, lambda c: evidence.read_fictional_pass_queue_basis(c,
+             pass_handle=handle, scope_id=self.scope))
+@@ -664,17 +748,33 @@
+         self.assertTrue(basis.evidenced_gated_at_u1)
+         self.assertNotIn('qualification_unavailable', basis.causes)
+         self.assertEqual(basis.runs, ())
++        # The second same-request prefix/final pair supplies the real later
++        # refusal/error publication; its original verdict stays first_progress.
++        _, late_handle, prefix_receipt, observation = snapshots[1]
++        self.assertEqual(prefix_receipt.facts.refusal_signals, ())
++        self.assertEqual(observation.facts.refusal_signals, ('anthropic_stop_reason_refusal',))
+         publication = self.publication(observation)
+         body = self.raw_publication(observation)[3]
+         self.assertEqual(set(body), {'version','observation_id','attempt_id','settlement_id','run_id',
+             'pass_id','step','original_outcome','observation_version','observed_at_ms','changed_facts',
+             'usage_cursor','_actor'})
+-        self.assertEqual(body['original_outcome'], 'transport_error')
++        self.assertEqual(body['original_outcome'], 'first_progress')
+         self.assertEqual(publication.observation_id, observation.observation_id)
+-        self.assertEqual(body['changed_facts'], {})
+-        # Same actual final wire snapshot: no invented later refusal or delivery.
++        self.assertEqual(set(body['changed_facts']),
++            {'frame_count', 'stream_bytes', 'exit_code', 'error_code', 'refusal_signals'})
++        self.assertEqual(body['changed_facts']['frame_count'], observation.cursor.frame_count)
++        self.assertEqual(body['changed_facts']['stream_bytes'], observation.facts.stream_bytes)
++        self.assertEqual(body['changed_facts']['exit_code'], 'provider_error')
++        self.assertEqual(body['changed_facts']['error_code'], 'api_error')
++        self.assertEqual(body['changed_facts']['refusal_signals'], ['anthropic_stop_reason_refusal'])
++        self.assertEqual(body['usage_cursor'], observation.cursor.wire())
++        self.assertEqual(body['observed_at_ms'], observation.observed_at_ms)
++        self.assertEqual(body['attempt_id'], str(prefix_receipt.attempt_id))
++        self.assertEqual(body['pass_id'], str(late_handle.pass_id))
++        # Added facts are actual later wire observations, never delivery proof.
+         print('Q5_UNIT ' + json.dumps(dict(case='bounded_scan_and_real_union', limit=1,
+-            causes=list(basis.causes), steps=list(basis.steps_degraded), additional_facts_invented=False)), flush=True)
++            causes=list(basis.causes), steps=list(basis.steps_degraded), additional_facts_invented=False,
++            separate_transport_error_witness=True, genuine_later_original='first_progress')), flush=True)
+ 
+ 
+ def load_tests(loader, tests, pattern):

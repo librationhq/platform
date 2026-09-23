@@ -1,0 +1,36 @@
+--- candidate02/composition.py
++++ candidate06/composition.py
+@@ -25,7 +25,8 @@
+ from packages.spine.understand.runs import parse_response
+ from packages.spine.understand.contracts import Abstained, MODEL_DECLINABLE_CAUSES
+ from packages.spine.understand import client, provider
+-from inference_stage_completion import OwnedStageCompletion, own_stage_completion, _own_output, parse_captured_response
++from inference_stage_completion import (OwnedStageCompletion, CompletionUnavailable,
++    own_stage_completion, _own_output, parse_captured_response)
+ from packages.spine.pii import assert_no_person_data
+ from inference_terminal_values import TerminalSnapshot, capture_terminal
+ from inference_terminal_store import settle_fictional_terminal
+@@ -298,7 +299,7 @@
+                         raise  # outer conversion treats failed close as uncertain
+         except client.DispatchStopped:
+             raise
+-        except (registry.QualificationUnavailable, attempts.AttemptUnavailable):
++        except (registry.QualificationUnavailable, attempts.AttemptUnavailable, CompletionUnavailable):
+             raise client.DispatchStopped('current_binding') from None
+         except Exception:
+             # Never copy driver/provider text into an immutable receipt or error.
+@@ -464,8 +465,12 @@
+         raise client.DispatchStopped('dependency_unavailable')
+     run_refs={} if dependency_run_refs is None else dependency_run_refs
+     claims={} if dependency_claims is None else dependency_claims
+-    if (type(run_refs) is not dict or type(claims) is not dict or set(run_refs)!=set(claims)
+-            or not all(type(k) is str and type(v) is UUID for k,v in run_refs.items())):
++    wanted=(set() if manifest.scope.stage=='u1' else {'u1'}
++        if manifest.scope.stage in ('u2','u3','u4') else {'u1','u2','u3','u4','u5'})
++    if (type(run_refs) is not dict or type(claims) is not dict
++            or set(run_refs)!=wanted or set(claims)!=wanted
++            or not all(type(k) is str and type(v) is UUID for k,v in run_refs.items())
++            or len(set(run_refs.values()))!=len(run_refs)):
+         raise client.DispatchStopped('dependency_unavailable')
+     flight = _Flight(dsn=db_dsn, tenant=tenant_id, scope=scope_id, handle=pass_handle,
+         captured=captured, manifest=manifest, attempt=attempt_id, port=physical_port, tls=physical_tls,

@@ -1,0 +1,4 @@
+focus-and-draft-only.patch: exact 2-target reconstruction; SHA256 78792514846d3ff829e57c79b0d22012a83db573a15b7dffd534a12429f8587d
+consumer-only.patch: exact 9-target reconstruction; SHA256 604098258a3a350826db733bab593f0ed15b58350ab542f30c51bd5255117ab7
+candidate.patch: exact 12-target reconstruction; SHA256 90b5689cb2e8a1bf304d851fdb03569b240d44574a2177621f546d7201248df5
+source-manifest.json: b86ee04ff9ce9300b66d9535f6119e8003c6929e1c398b913938e8e9323e2fed

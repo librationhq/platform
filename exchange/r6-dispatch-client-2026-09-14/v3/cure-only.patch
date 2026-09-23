@@ -1,0 +1,45 @@
+--- a/web/src/console/Dispatch.tsx
++++ b/web/src/console/Dispatch.tsx
+@@ -239,7 +239,10 @@
+     },
+   }
+   useLayoutEffect(() => {
+-    if (visit.revoked) { sessionStatus.current?.focus(); return }
++    if (visit.revoked) sessionStatus.current?.focus()
++  }, [visit])
++  useLayoutEffect(() => {
++    if (visit.revoked) return
+     if (focusToken.current !== null) {
+       const original = recordRef.current.find(r => r.token === focusToken.current)
+       if (!original || original.visit !== visit) { focusToken.current = null; return }
+--- a/web/src/console/Dispatch.test.tsx
++++ b/web/src/console/Dispatch.test.tsx
+@@ -199,6 +199,28 @@
+ })
+ 
+ describe('wire truth and preserved outcomes', () => {
++  it.each(['completed', 'refused', 'uncertain'])('a late %s record after revocation cannot steal focus from session recovery', async outcome => {
++    const pending = deferred<Response>(); let reads = 0
++    const fetch = wire({ read: async () => { reads++; return response(lane()) },
++      prepare: async (kind, body) => kind === 'assign' ? response({ detail: 'signed out' }, 401) : response(review(kind, body)),
++      final: () => pending.promise })
++    const ui = render(<><input aria-label="Fictional sign-in recovery" /><Dispatch seat={SEAT} /></>)
++    await ui.findByRole('button', { name: names.page_ack[0] })
++    fireEvent.click(await open(ui, 'page_ack'))
++    fill(ui, 'assign'); fireEvent.click(ui.getByRole('button', { name: names.assign[0] }))
++    await ui.findByText('the dispatch lane could not be read')
++    expect(document.activeElement?.textContent).toContain('no operator is signed in')
++    const recovery = ui.getByLabelText('Fictional sign-in recovery') as HTMLInputElement
++    fireEvent.change(recovery, { target: { value: 'fictional-recovery-draft' } }); recovery.focus()
++    await act(async () => {
++      if (outcome === 'uncertain') pending.reject(new Error('lost response'))
++      else pending.resolve(outcome === 'refused' ? response({ detail: 'refused' }, 409) : response(receipt('page_ack')))
++    })
++    expect(document.activeElement).toBe(recovery); expect(recovery.value).toBe('fictional-recovery-draft')
++    expect(recovery.isConnected).toBe(true); expect(reads).toBe(1)
++    expect(ui.container.textContent).not.toContain('oncall-night'); expect(ui.container.textContent).not.toContain('Dean Rivera')
++    expect(ui.queryAllByRole('button')).toHaveLength(0); expect(finalCalls(fetch)).toHaveLength(1)
++  })
+   it.each(['prepare', 'confirm'])('current %s 401 removes an already-open sibling final and prevents its request', async stage => {
+     const data = lane({ assignments: [assignment({ assignee_ref: SEAT.handle })] })
+     const ui = await mount({ data, prepare: async (kind, body) => kind === 'page_ack' && stage === 'prepare' ? response({ detail: 'Session has expired.' }, 401) : response(review(kind, body, data)),

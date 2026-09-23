@@ -1,0 +1,33 @@
+--- exchange/inference-whole-pass-2026-09-23/monitoring-wait-source09-v1/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED source09 paired-query worker qualification; original test/clocks and wait observer unchanged."""
++"""DISABLED source10 same-owner batch worker qualification; original test/clocks and wait observer unchanged."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '521ad4c018974d066f0b80c87a88c7ccb05ac3bdf8002392658f08be4c019741'
++SELECTION_SHA = '71734a15ccad3c95b613efc84c88558b358d95d2be5876b572b495dece392735'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -97,10 +97,11 @@
+     after = prep['required_selected_modules']
+     changed = [name for name in before if after.get(name) != before[name]]
+     delta = product_basis['selection_delta']
+-    if (set(before) != set(after) or changed != ['inference_dispatch_sources']
+-            or set(delta) != {'inference_dispatch_sources'}
+-            or delta['inference_dispatch_sources']['before'] != before['inference_dispatch_sources']
+-            or delta['inference_dispatch_sources']['after'] != after['inference_dispatch_sources']
++    expected_changes = {'inference_dispatch_sources','inference_dispatch_composition','inference_stage_acceptance'}
++    if (set(before) != set(after) or set(changed) != expected_changes
++            or set(delta) != expected_changes
++            or any(delta[name]['before'] != before[name] or delta[name]['after'] != after[name]
++                   for name in expected_changes)
+             or sql_map != predecessor['schema_setup']
+             or len(predecessor['source_bindings']) != 1
+             or product_basis['preserved_predecessor_binding'] != predecessor['source_bindings'][0]

@@ -1,0 +1,68 @@
+{
+  "scope": "DISABLED cleanup-only finite instrument; maker-only preparation, no runtime",
+  "artifacts": [
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/PREPARATION.json",
+      "bytes": 63906,
+      "sha256": "0355b4ed843ca709cd058925462212696f35b041447ed81b70d5d217cd93428c"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/SELECTION.json",
+      "bytes": 65174,
+      "sha256": "ea5094472d670a56611dd26939d72a3d8ccfa39d16056fb7f9faafbbadcc3d18"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/run_db.py",
+      "bytes": 33350,
+      "sha256": "2a0a8afdb9d1490ddb00d32a75f536b4237a02778c5a1fe0bd767f94cf0ec675"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/launcher.patch",
+      "bytes": 22205,
+      "sha256": "4346616e5eaf5df581fce25d77458d59e0ac99390479a4b4d6145755bed686aa"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/test_cleanup_v1.py",
+      "bytes": 12477,
+      "sha256": "1beac2f25fb9afb7a7441dea39f70c9dc8c19e5a8e77ba177e4e17533bd9b50c"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/test-selection.patch",
+      "bytes": 1115,
+      "sha256": "1b903a377c41937be85ed4b8f136cadf8d5eb09b8f6c379ed0e09d16402c11f2"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/STATIC.json",
+      "bytes": 2091,
+      "sha256": "b789ca0b151c5692f7a4d6c151666a495e45d9bbc705d7f9aaebf78c3699a8e9"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/READINESS.md",
+      "bytes": 4757,
+      "sha256": "648bb2d5e694eb39ece65f0280aefc829299a86f4cb26aea32ed2a27002f99dd"
+    }
+  ],
+  "reviewed_source_tests": {
+    "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-preparation/SOURCE-TEST-REVIEW.md",
+    "bytes": 7469,
+    "sha256": "e373bc02eab9331225d16a8f224525ece89baf403ba3095b4fea218a97d97571"
+  },
+  "reviewed_source_binding": {
+    "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-preparation/BINDINGS.json",
+    "bytes": 24598,
+    "sha256": "ee6011e37193b01c9d73d932ae9e66677b5b3fd4c4c82502cfffbf0e83ba267d"
+  },
+  "instrument_predecessor": {
+    "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/fairness-rehearsal-v1/run_db.py",
+    "bytes": 33752,
+    "sha256": "610d714f5c4f295073ba00a489a2469d5e741a343ad003d56b91b1b43fc9085d"
+  },
+  "qualified_ancestry_outcome": {
+    "path": "exchange/inference-attention-2026-09-23/unit-rehearsal-v4/OUTCOME-run01.md",
+    "bytes": 5908,
+    "sha256": "39d19a8091e3bdd7eb93d38834eeb86fba1890cc00697f2e6bea520cfc44ac3b"
+  },
+  "execution_enabled": false,
+  "independent_instrument_review": "required",
+  "independent_enabling_review": "required"
+}

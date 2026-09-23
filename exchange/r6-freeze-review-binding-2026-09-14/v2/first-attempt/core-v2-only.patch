@@ -1,0 +1,63 @@
+diff --git a/packages/spine/api/console_api.py b/packages/spine/api/console_api.py
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -2127,7 +2127,8 @@
+ def _move_switch(*, frozen: bool, body: FreezeReviewIn,
+                  operator: WitnessedOperator, session_cookie, confirm: bool) -> dict:
+     """Review and record one campus episode under the same protected inputs."""
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
++    # Review, witnessed identity and PostgreSQL receipt name the same UUID.
++    tenant_id = str(uuid.UUID(os.environ["SPINE_TENANT_ID"]))
+     reason = body.reason
+     if not has_visible_character(reason):
+         raise HTTPException(status_code=422,
+diff --git a/packages/spine/tests/test_freeze_review.py b/packages/spine/tests/test_freeze_review.py
+--- a/packages/spine/tests/test_freeze_review.py
++++ b/packages/spine/tests/test_freeze_review.py
+@@ -16,6 +16,46 @@
+         response=self.client.post('/api/console/send-posture/freeze',json={'reason':'The proposal was never reviewed.'})
+         self.assertEqual(response.status_code,422,response.text)
+         self.assertFalse(self._frozen());self.assertEqual(self._episodes(),before)
++
++    def test_equivalent_uuid_configuration_preserves_review_and_both_actual_acts(self):
++        import os
++        from unittest.mock import patch
++        from packages.spine.tests.test_console_freeze import T1
++        tenant = 'abcdefab-0000-4000-8000-000000000001'
++        self.conn.execute('INSERT INTO spine.tenants '
++            '(tenant_id,slug,display_name,synthetic) VALUES(%s,%s,%s,true)',
++            (tenant,'fictional-canonical-campus','Fictional Canonical Campus'))
++        self.conn.execute('INSERT INTO spine.operators '
++            '(tenant_id,handle,display_name,password_hash) '
++            'SELECT %s,handle,display_name,password_hash FROM spine.operators '
++            "WHERE tenant_id=%s AND handle='dean-rivera'", (tenant,T1))
++        with patch.dict(os.environ, SPINE_TENANT_ID=tenant.upper()):
++            identity = self._sign_in().json()
++            self.assertEqual(identity['tenant_id'], tenant)
++            for act in ('freeze','lift'):
++                review = self._review(act)
++                self.assertEqual(review['target']['tenant_id'], tenant)
++                self.assertEqual(review['actor'], identity)
++                with patch.dict(os.environ, SPINE_TENANT_ID=tenant):
++                    self.assertEqual(self._review(act), review)
++                # A different UUID is still a different authority scope.
++                with patch.dict(os.environ, SPINE_TENANT_ID=T1):
++                    self.assertEqual(self._confirm(review).status_code, 401)
++                response = self._confirm(review)
++                self.assertEqual(response.status_code, 200, response.text)
++                result = response.json()
++                self.assertEqual(result['target'], review['target'])
++                self.assertEqual(result['episode']['tenant_id'], tenant)
++                self.assertEqual(result['episode']['actor_ref'], identity['handle'])
++                self.assertEqual(result['episode']['reason'], review['proposal']['reason'])
++                self.assertEqual(result['episode']['action'], 'frozen' if act=='freeze' else 'unfrozen')
++            rows = self.conn.execute('SELECT action,actor_ref,reason FROM '
++                'spine.send_freeze_episodes WHERE tenant_id=%s ORDER BY episode_seq',
++                (tenant,)).fetchall()
++            self.assertEqual(rows, [('frozen',identity['handle'],'  Fictional exact grounds.  '),
++                                   ('unfrozen',identity['handle'],'  Fictional exact grounds.  ')])
++            self.assertFalse(self.conn.execute('SELECT frozen FROM spine.tenant_send_freeze '
++                'WHERE tenant_id=%s', (tenant,)).fetchone()[0])
+ 
+     from packages.spine.tests.test_approval_review import ApprovalReview
+     _connection=ApprovalReview._connection

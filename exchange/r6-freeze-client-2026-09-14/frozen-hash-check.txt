@@ -1,0 +1,1 @@
+Frozen candidate/input/patch hashes match; no writes performed.

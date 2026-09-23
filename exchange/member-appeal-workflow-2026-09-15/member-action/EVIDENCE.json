@@ -1,0 +1,120 @@
+{
+  "status": "T0/off-cliff exchange-only preparation; locally qualified prerequisite; not landed",
+  "verified_local_date": "2026-09-16 Asia/Kolkata",
+  "change": "Add member_for_action to the prospective member-session module, with deterministic member/session row locks and post-wait authentication checks",
+  "source": [
+    {
+      "path": "candidate01/member_session.py",
+      "sha256": "92880a8542d8c2beb4bbe7b3e02a3bebe200764bb8dc94b78f6827870d2723ed"
+    },
+    {
+      "path": "candidate02/member_session.py",
+      "sha256": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850"
+    },
+    {
+      "path": "candidate02/member_session.patch",
+      "sha256": "13012f3badbc89073a0447980e5d473c692fe6c45e4684a0ac91758af7c90947"
+    },
+    {
+      "path": "fixture-lock-grant.sql",
+      "sha256": "3afbb0dbffd97b8d31bfa30578a36f0839a6800fa6d8d96ac9aed2b98e0efd2b"
+    }
+  ],
+  "runtime": [
+    {
+      "path": "run_db.py",
+      "sha256": "04d4a53b88e6ec2fdf0ebb66f27b049633410726b7d555311a5eeebacc320c58"
+    },
+    {
+      "path": "DB-BOUND-FILES.json",
+      "sha256": "bb4cac0e48381e0aa2928678b6d59fde7672b22835f5228ce3e15535016dd275"
+    },
+    {
+      "path": "tests/test_member_action_independent.py",
+      "sha256": "1a4f70470ad380162b21bea4453bd601d7cd58f8b43c4f460dfdfc726376b691"
+    },
+    {
+      "path": "tests/candidate02/test_member_action_independent.py",
+      "sha256": "714a9b818e9f62118d9024d70c99148138abc6250afb75767acf70a508f538ec"
+    }
+  ],
+  "results": [
+    {
+      "path": "dbtest01/results.json",
+      "sha256": "01375eee0cf604325c5cf0673a6865f9571eafcff047dc86f4bcf84abe28f323"
+    },
+    {
+      "path": "dbtest01/child-results.json",
+      "sha256": "1702053c0c9d79a326ace59e2f01da0945aa25d547f4ebf5ae4629b4d239cb0e"
+    },
+    {
+      "path": "dbtest01/tests.txt",
+      "sha256": "c346281539b1b02915a35583cb7e6fcfdc4ddcb7dcffc1a2d1539c0cbb4315df"
+    },
+    {
+      "path": "dbtest01/child-terminal.txt",
+      "sha256": "e9027044e59dd60434fe7ad815f7f417931bc576cd6b88a2f4ce841b1bfbc510"
+    }
+  ],
+  "review": [
+    {
+      "path": "review-one/CANDIDATE01-FINDING.md",
+      "sha256": "0f14b38ab9691541248979fc39bbfb0a892bd8ef53626267a88d268ad421cdd1"
+    },
+    {
+      "path": "review-one/SOURCE-REVIEW.md",
+      "sha256": "48d935ebf02fc10652ad3d50db0cbcb0b72ac80809c90af3929336dfc38a4cdb"
+    },
+    {
+      "path": "review-two/SOURCE-REVIEW.md",
+      "sha256": "e0100e2db794457654f61f639e9efa7353246911e5c8e1f83011dc1fc2de9353"
+    },
+    {
+      "path": "review-two/RUNTIME-REVIEW.md",
+      "sha256": "0aeed1b7430c955a869693bd72c79b4bf2d6fec4aaf0bbcbdd3e43999c33749c"
+    },
+    {
+      "path": "review-two/EVIDENCE-REVIEW.md",
+      "sha256": "80515cb38cc962f30b5d23f8a36bf61f84988fb4caed0e434755d59062ee0f4d"
+    }
+  ],
+  "tests": {
+    "methods": 30,
+    "prior_session_methods": 17,
+    "new_independent_methods": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "test_seconds": 6.991,
+    "total_seconds": 11.255408124998212
+  },
+  "composition": {
+    "bound_files": 23,
+    "loaded_imports": 11,
+    "sql_files": 5,
+    "complete_api_module": true,
+    "public_or_api_listener": false,
+    "external_provider": false
+  },
+  "cleanup": {
+    "worker": 4335,
+    "child_exit_code": 0,
+    "child_reaped": true,
+    "owned_worker_absent": true,
+    "scratch_removed": true,
+    "drift_check_complete": true,
+    "input_changes": [],
+    "interrupted_by": null
+  },
+  "limits": [
+    "No appeal service/call-site integration or case/operator permission grant",
+    "Admission immediately precedes local mutation; expiry is not frozen until commit",
+    "Containing-savepoint rollback invalidates admission; caller must reacquire",
+    "Controlled schedules, not exhaustive concurrency or production throughput/timeouts",
+    "Five-SQL fictional fixture, not current full-migration or production-role qualification",
+    "Original routes still use existing snapshot authentication",
+    "Full protected-content, departed-member proofing, duties, escalation and proof-status composition remain owed",
+    "Existing TestClient deprecation warning retained; no dependency change"
+  ],
+  "boundaries": "No product/canon, Git/index/ref/remote, full oracle, parked package, landing or activation action; existing founder reservations and deferred questions remain."
+}

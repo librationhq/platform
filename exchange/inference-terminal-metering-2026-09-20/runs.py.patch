@@ -1,0 +1,70 @@
+--- exchange/inference-stage-acceptance-2026-09-20/candidate01/runs.py
++++ exchange/inference-terminal-metering-2026-09-20/candidate01/runs.py
+@@ -404,6 +404,48 @@
+     operator as claims, "the system degrades to a good inbox, never to
+     silence".
+     """
++    return _record_step_owned(conn,tenant_id=tenant_id,card_id=card_id,step=step,
++        model_id=model_id,model_version=model_version,prompt_digest=prompt_hash(prompt),recorded_at=None,
++        input_refs=input_refs,response=response,source_refs=source_refs,tokens_in=tokens_in,
++        tokens_out=tokens_out,tokens_estimated=tokens_estimated,latency_ms=latency_ms,leaves=leaves,
++        provider=provider,model_served=model_served,pass_handle=pass_handle,run_id=run_id,
++        staging_id=staging_id,result_acceptance_id=result_acceptance_id,identity_observation=identity_observation)
++
++
++def record_owned_step(conn, *, metadata, tenant_id,card_id,step,model_id,model_version,
++                      response,tokens_in,tokens_out,tokens_estimated,latency_ms,provider,
++                      pass_handle,run_id,staging_id,result_acceptance_id,identity_observation,leaves=None):
++    """Explicit metadata entry; same real parser/minimizer, never raw reconstruction.
++
++    Actual result/meter SQL independently binds fixed metadata and run timestamp.
++    A Python constructor is not proof of prompt production or model authority.
++    """
++    from inference_terminal_metadata import RecordedRunMetadata
++    if type(metadata) is not RecordedRunMetadata:
++        raise ValueError('Owned run metadata is unavailable.')
++    metadata.__post_init__()
++    return _record_step_owned(conn,tenant_id=tenant_id,card_id=card_id,step=step,
++        model_id=model_id,model_version=model_version,prompt_digest=metadata.prompt_digest,
++        recorded_at=metadata.recorded_at,input_refs=list(metadata.source_refs),source_refs=list(metadata.source_refs),
++        response=response,tokens_in=tokens_in,tokens_out=tokens_out,tokens_estimated=tokens_estimated,
++        latency_ms=latency_ms,leaves=leaves,provider=provider,model_served=None,pass_handle=pass_handle,
++        run_id=run_id,staging_id=staging_id,result_acceptance_id=result_acceptance_id,
++        identity_observation=identity_observation)
++
++
++def _record_step_owned(conn, *, tenant_id: str, card_id: str, step: str,
++                model_id: str, model_version: str, prompt_digest: bytes, recorded_at,
++                input_refs: list[str], response: Any,
++                source_refs: list[str] | None = None,
++                tokens_in: int | None = None, tokens_out: int | None = None,
++                tokens_estimated: bool = False,
++                latency_ms: int | None = None,
++                leaves: dict[str, bool] | None = None,
++                provider: str | None = None,
++                model_served: str | None = None,
++                pass_handle=None, run_id=None, staging_id=None,
++                result_acceptance_id=None, identity_observation=None) -> tuple[str, Any]:
++
+     # Prospective owned-transaction entry; precedes this writer's reads/locks.
+     enter_source_write(conn, tenant_id=tenant_id)
+     identity_version = 0
+@@ -458,14 +500,14 @@
+                 "model_id, model_version, prompt_hash, input_refs, output, "
+                 "confidence, tokens_in, tokens_out, tokens_estimated, "
+                 "latency_ms, source_refs, "
+-                "provider, model_served, understanding_pass_id, result_acceptance_id, identity_projection_version) "
++                "provider, model_served, understanding_pass_id, result_acceptance_id, identity_projection_version, created_at) "
+                 "VALUES (coalesce(%s::uuid,gen_random_uuid()), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+-                "%s, %s, %s, %s, %s, %s, %s) RETURNING run_id",
++                "%s, %s, %s, %s, %s, %s, %s, coalesce(%s::timestamptz,now())) RETURNING run_id",
+                 (run_id, tenant_id, card_id, step, model_id, model_version,
+-                 prompt_hash(prompt), json.dumps(input_refs),
++                 prompt_digest, json.dumps(input_refs),
+                  json.dumps(body), confidence, tokens_in, tokens_out,
+                  tokens_estimated, latency_ms, json.dumps(refs), provider,
+-                 model_served, pass_id, result_acceptance_id, identity_version))
++                 model_served, pass_id, result_acceptance_id, identity_version, recorded_at))
+             run_id = cur.fetchone()[0]
+             payload = {"step": step, "ai_run_id": str(run_id),
+                        "model": {"id": model_id, "version": model_version},

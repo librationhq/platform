@@ -1,0 +1,35 @@
+--- packages/spine/route/apply.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/route/apply.py
+@@ -24,6 +24,8 @@
+ decoration.
+ """
+ from __future__ import annotations
++
++from appeal_security_fence import enter_security_admission, enter_source_write
+ 
+ import json
+ 
+@@ -190,6 +192,7 @@
+     the same hole. `triage/ratify.py` is that writer today, and it is
+     the only one.
+     """
++    enter_source_write(conn, tenant_id=tenant_id)
+     after = _guard_and_effect(action_name, expect_base, expect_resolve)
+     if action_name in INTERNAL_ACTIONS:
+         if literal is not None:
+@@ -297,6 +300,7 @@
+     # atomicity. The first version handed `conn` straight through and
+     # psycopg said so immediately — the kind of mistake a type checker
+     # would have caught and a comment would not.
++    enter_security_admission(conn, tenant_id=tenant_id)
+     with conn.cursor() as cur:
+         outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
+                           entities=entities, urgency=urgency,
+@@ -400,6 +404,7 @@
+     module seals `{"type": "system_job"}` because the graph decided;
+     here a person did, and the record must be able to tell those apart.
+     """
++    enter_source_write(conn, tenant_id=tenant_id)
+     if not has_visible_character(reason):
+         raise ValueError(
+             "an override needs a recorded reason: §5.2 says the override "

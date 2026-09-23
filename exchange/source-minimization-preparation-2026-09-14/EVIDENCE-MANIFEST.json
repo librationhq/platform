@@ -1,0 +1,51 @@
+{
+  "status": "Report-only R4 preparation; wording question pending at recording. No implementation, qualification or enactment.",
+  "population_definition": "Exactly the 11 named artifacts; this manifest excludes itself.",
+  "artifacts": {
+    "README.md": {
+      "sha256": "d1ee49b18dc592dae83bd730c3a7c3c63f954b1ad18e19e6d4bc7fb90d680ea8",
+      "bytes": 12431
+    },
+    "characterize.py": {
+      "sha256": "8cc9421f43b1f8b3e06c56304d4a0e62c40e50a1170bd507f12e0b6f73eff606",
+      "bytes": 11173
+    },
+    "characterization.json": {
+      "sha256": "9abe12c485fd6c858a6517a0c9e6669e8c27fb5c47a22bc3cda16aa1a30cb186",
+      "bytes": 14729
+    },
+    "INSTRUMENT-CORRECTION.md": {
+      "sha256": "7d153aafb903216eeb2cf2891e1e1bbf3eabacd17a7b0660de435cfe896e2a0e",
+      "bytes": 1248
+    },
+    "standing-minimization-candidate.txt": {
+      "sha256": "66e8a9745eea9cae7e4f0f88268f9462acd1904815cef927a2eeb9af0ca119d9",
+      "bytes": 1426
+    },
+    "prompt_generation.py": {
+      "sha256": "e124009d4460fe27d013205791e63c7e65367baeb761e183f10353f63f26269c",
+      "bytes": 5717
+    },
+    "prompt-generation.json": {
+      "sha256": "ad31f2bc11d2171ab692e102bed3f980eff47b993a1aa260857a2d97697253f5",
+      "bytes": 4930
+    },
+    "independent-source-contract-review.md": {
+      "sha256": "34c7a942ef2f746c88b09bc403ceb14ad643156ebe375f24ecc9f764046a7a3a",
+      "bytes": 18436
+    },
+    "independent-evidence-review.md": {
+      "sha256": "7d1cd54abd0c2d87d15e4754c1fcd3d120ce6cc9a2153c9fb10859980128e6cd",
+      "bytes": 16758
+    },
+    "boundary-verification.json": {
+      "sha256": "7eb995df0ea8120fc3e69d5fc93781d50277c88fd7b7d19dfd359fc83d7cd023",
+      "bytes": 3026
+    },
+    "decision-request.json": {
+      "sha256": "54e48f63c6e92abd835edb60906cbb14d73a0a016bb4ed7012b0eb37ef9e6d9b",
+      "bytes": 1147
+    }
+  },
+  "review_scope": "Independent evidence review binds the candidate, README and named probe artifacts; the final boundary and question-state records are maker measurements, not new independent approvals."
+}

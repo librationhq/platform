@@ -1,0 +1,63 @@
+--- exchange/inference-whole-pass-2026-09-23/qualification-multistage-rehearsal/run_db-enabled.py
++++ exchange/inference-whole-pass-2026-09-23/candidate11/registry-boundary-rehearsal-v1/run_db.py
+@@ -15,10 +15,10 @@
+ import uuid
+ 
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parents[2]
++ROOT = HERE.parents[3]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION-enabled.json'
+-SELECTION_SHA = '89b26a223672d5e925a155497cd7d1badb52e6314ba63748a09bd8904c1a5c09'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = 'a4deb1153b47912d263a421fb375c033fdbcb73463ed8e7146ec398f41beb35e'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -73,8 +73,8 @@
+         raise RuntimeError('Exact reviewed schema recipe differs.')
+     sql = [bind(item) for item in sql_map]
+     if (len(imports) != 13 or len(sql) != 134 or prep['module_count'] != 13
+-            or prep['schema_count'] != 134 or len(prep['test_ids']) != 14
+-            or len(set(prep['test_ids'])) != 14 or selection['test_ids'] != prep['test_ids']
++            or prep['schema_count'] != 134 or len(prep['test_ids']) != 2
++            or len(set(prep['test_ids'])) != 2 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+@@ -86,6 +86,18 @@
+         raise RuntimeError('Exact module, SQL, initializer, test or configuration inventory differs.')
+     if selection['app_username'] != prep['configuration']['reader_user'] or selection['app_password'] != prep['configuration']['reader_password']:
+         raise RuntimeError('The fictional ordinary-role identity changed.')
++    predecessor = json.loads(snapshot(ROOT / selection['preserved_selection']['path'], selection['preserved_selection']['sha256']))
++    source = json.loads(snapshot(ROOT / prep['source_binding']['path'], prep['source_binding']['sha256']))
++    old_modules = predecessor['module_inventory']
++    changed = {name for name in set(old_modules) | set(selection['module_inventory'])
++               if old_modules.get(name) != selection['module_inventory'].get(name)}
++    if (changed != {'qualification_store', 'qualification_store_contracts'}
++            or selection['module_inventory']['qualification_store'] != source['selected_product_modules']['qualification_store']
++            or selection['sql_inventory'] != predecessor['sql_inventory']
++            or selection['forbidden_calls'] != predecessor['forbidden_calls']
++            or selection['runtime'] != predecessor['runtime']
++            or selection['parent_function'] != predecessor['parent_function']):
++        raise RuntimeError('The exact registry-only product delta or retained qualification boundary differs.')
+     rt = selection['runtime']
+     if prep['runtime_reference'] != rt['manifest']:
+         raise RuntimeError('Maker runtime reference differs from the qualified runtime selection.')
+@@ -246,14 +258,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact fourteen identities.')
++            raise RuntimeError('Discovered tests differ from the exact two identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 14 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 2 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}

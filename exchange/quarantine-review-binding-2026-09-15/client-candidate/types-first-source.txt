@@ -1,0 +1,6 @@
+exchange/quarantine-review-binding-2026-09-15/client-candidate/candidate/web/src/console/Quarantine.test.tsx(38,10): error TS2305: Module '"./Quarantine"' has no exported member 'HOLD_MS'.
+exchange/quarantine-review-binding-2026-09-15/client-candidate/candidate/web/src/console/Quarantine.tsx(67,5): error TS2322: Type 'Element' is not assignable to type '(snapshot: Review) => ReactNode'.
+  Type 'ReactElement<any, any>' provides no match for the signature '(snapshot: Review): ReactNode'.
+exchange/quarantine-review-binding-2026-09-15/client-candidate/candidate/web/src/console/Quarantine.tsx(67,21): error TS2304: Cannot find name 'r'.
+exchange/quarantine-review-binding-2026-09-15/client-candidate/candidate/web/src/console/Quarantine.tsx(67,41): error TS2304: Cannot find name 'r'.
+exchange/quarantine-review-binding-2026-09-15/client-candidate/candidate/web/src/console/Quarantine.tsx(67,65): error TS2304: Cannot find name 'r'.

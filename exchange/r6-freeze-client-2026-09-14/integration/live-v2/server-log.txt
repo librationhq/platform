@@ -1,0 +1,43 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{"ready": true, "worker": 4283, "backend_patch": "311ff185c750d2a26f6f90155d6f3f15b843398242b12547c59beaae44b342fe", "tenant_id": "ABCDEFAB-0000-4000-8000-000000000001", "legacy_global_attribution": "unavailable"}
+INFO:     Started server process [6557]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:4181 (Press CTRL+C to quit)
+INFO:     127.0.0.1:63347 - "GET /api/console/escalations HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:63349 - "GET /api/console/dispatch HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:63351 - "GET /api/console/session/whoami HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:63350 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63348 - "GET /api/console/queue HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63354 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63372 - "POST /api/console/session/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63375 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63377 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63387 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63385 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63384 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63386 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63591 - "POST /fixture/fail-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63617 - "GET /api/console/send-posture HTTP/1.1" 500 Internal Server Error
+INFO:     127.0.0.1:64008 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64011 - "POST /fixture/global-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64015 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64167 - "POST /fixture/fail-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64171 - "GET /api/console/send-posture HTTP/1.1" 500 Internal Server Error
+INFO:     127.0.0.1:64173 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64345 - "POST /api/console/send-posture/freeze-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64791 - "POST /api/console/send-posture/freeze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64802 - "POST /api/console/send-posture/freeze/lift-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64807 - "POST /api/console/send-posture/freeze/lift HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64820 - "POST /api/console/send-posture/freeze-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64825 - "POST /api/console/session/logout HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64833 - "POST /api/console/send-posture/freeze HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:64837 - "GET /api/console/escalations HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:64838 - "GET /api/console/dispatch HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:64839 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [6557]
+Owned fixture database absent after cleanup.

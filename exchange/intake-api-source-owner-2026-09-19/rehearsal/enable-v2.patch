@@ -1,0 +1,19 @@
+--- run_db.py
++++ run_db-v2.py
+@@ -1,4 +1,4 @@
+-"""Prepared, execution-disabled HTTP intake rehearsal; exact owned database."""
++"""Reviewed HTTP intake rehearsal; exact owned database."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '7b0cfce100522196f9970bf58c74e5b6d0aece5868d3ba1a0534b2e6573f6460'
++SELECTION = HERE / 'SELECTION-v2.json'
++SELECTION_SHA = '1a4f6a23f498ca9d8f03e1c34a12cce66dc5f805da9eb5f37497a38406427bf6'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

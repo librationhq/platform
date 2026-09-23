@@ -1,0 +1,23 @@
+{
+  "verdict": "REFUSED",
+  "subject_manifest": "7b42a43a07849c2b615136a21bf7278c9830259f9ca036c6aa31339f056d1291",
+  "files": {
+    "independent-review.md": "e4b2262e1af45e7a6b19061811319b21fc664b87ff417bf50a6fb8f5d620e6bc",
+    "verify_sources.py": "2b32be0eeed3b47667ee2d240b5dc99789310fa3e014f9f0fe2ef85851b2f3ed",
+    "source-verification.json": "205dfb4dfa1b08cb25a362048555e66b33e133610e53445a12f8addcda3beee7",
+    "wire-evidence-binding.json": "a4cb0d08b3295551d2944e6a71b65e885aa88277cd2c8bfcce68348876c532d3",
+    "run_env-first.py": "7ca104c5191a4f7dedcb7763e575e665c4fa0706cfdae9c24ef44f9313606347",
+    "run_env.py": "0810e8333f0b833b1ea55d2cc4d89f106d64213ac1b31317677d4a1d2241b055",
+    "probes.py": "6878a9151d578756cfab242747af5000c61b8b7e93b0c5efcd880f6b7b058691",
+    "continuation_probe.py": "4eccc969f548b3a4f59eeb4091bb6666085c87e347d754efd708da2d7b37105e",
+    "pg-run01-driver.txt": "4b7180788dc1118899a5a221b903964fdfcba521e7fd0db989cd5c95e26383fe",
+    "pg-run02-driver.txt": "65f69adb94ee13830e4f2050ff9182b9f781ff5c2822658319c4c761596882fb",
+    "pg-run01/results.json": "099ef256df0b6d7a28479ca8d9edaec7deaa6c8697c646784294d6a0654e1b16",
+    "pg-run01/inputs.json": "e8d58330a05ac03ccbd75107c02ad8105560885b01a209955a147bef8d183504",
+    "pg-run01/resolved-historical-inputs.json": "5553857506b20e84eab99235bf31d3f9669ff13436b8a0bffa734f75fcaf1601",
+    "continuation-run01-driver.txt": "618abb1b0308528f7f59a8836b1fd1ccc8ad0485a01111b56f8c148569f46cfb",
+    "continuation-run01/results.json": "59eb1b1072b9b6e7e795f109991179d87e4faa77050ad71c13b8f4676058263f",
+    "continuation-run01/inputs.json": "8b7ddbce45683f9e57569b928e53d67a1d59714c51d0bf09498636870c2df203",
+    "continuation-run01/resolved-historical-inputs.json": "5553857506b20e84eab99235bf31d3f9669ff13436b8a0bffa734f75fcaf1601"
+  }
+}

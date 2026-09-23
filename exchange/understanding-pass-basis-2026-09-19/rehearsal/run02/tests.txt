@@ -1,0 +1,14 @@
+test_actual_run_map_pending_sealed_erasure_and_exact_retry (pass_basis_contracts.PassBasisContracts.test_actual_run_map_pending_sealed_erasure_and_exact_retry) ... ok
+test_new_incomplete_and_unavailable_starts_never_fall_back (pass_basis_contracts.PassBasisContracts.test_new_incomplete_and_unavailable_starts_never_fall_back) ... ok
+test_run_association_refuses_splicing_mutation_and_unavailable_capture (pass_basis_contracts.PassBasisContracts.test_run_association_refuses_splicing_mutation_and_unavailable_capture) ... ok
+test_source_changes_retain_actual_history_but_self_effects_do_not_stale (pass_basis_contracts.PassBasisContracts.test_source_changes_retain_actual_history_but_self_effects_do_not_stale) ... ok
+test_finalization_insert_and_commit_faults_preserve_runs_and_original_retry (pass_basis_contracts.PassBasisContracts.test_finalization_insert_and_commit_faults_preserve_runs_and_original_retry) ... ok
+test_taxonomy_both_writer_orders_unwind_or_read_fresh_without_new_runs (pass_basis_contracts.PassBasisContracts.test_taxonomy_both_writer_orders_unwind_or_read_fresh_without_new_runs) ... ok
+test_supersession_and_late_observation_both_source_lock_orders (pass_basis_contracts.PassBasisContracts.test_supersession_and_late_observation_both_source_lock_orders) ... ok
+test_pending_identity_reservation_survives_same_transaction_erasure_race (pass_basis_contracts.PassBasisContracts.test_pending_identity_reservation_survives_same_transaction_erasure_race) ... ok
+test_owner_privileges_and_original_prose_are_not_persisted (pass_basis_contracts.PassBasisContracts.test_owner_privileges_and_original_prose_are_not_persisted) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 2.057s
+
+OK

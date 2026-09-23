@@ -1,0 +1,25 @@
+Assigned worker4290 absent before launch.
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] selected 12 image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a worker4290 localhost9791 1GiB/2CPU/256PID no pulls
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_independent_same_card_two_notices_same_recipient_and_channel (__main__.Independent.test_independent_same_card_two_notices_same_recipient_and_channel) ... ok
+test_independent_sealed_and_unfolded_duplicate_with_malformed_other_identifiers (__main__.Independent.test_independent_sealed_and_unfolded_duplicate_with_malformed_other_identifiers) ... ok
+test_independent_delivery_and_stage_transaction_visibility_and_rollback (__main__.Independent.test_independent_delivery_and_stage_transaction_visibility_and_rollback) ... ok
+test_independent_orphan_and_wrong_literal_cannot_supply_cause (__main__.Independent.test_independent_orphan_and_wrong_literal_cannot_supply_cause) ... ok
+test_exact_grain_tenant_card_channel_member_and_uuid_type (__main__.Independent.test_exact_grain_tenant_card_channel_member_and_uuid_type) ... ok
+test_actual_fold_paused_between_insert_and_fold_flag_keeps_one_visible_cause (__main__.Independent.test_actual_fold_paused_between_insert_and_fold_flag_keeps_one_visible_cause) ... ok
+test_mixed_bounded_causes_keep_totals_and_private_fields_out (__main__.Independent.test_mixed_bounded_causes_keep_totals_and_private_fields_out) ... ok
+test_real_resolve_expire_and_sibling_cancel_are_not_stop (__main__.Independent.test_real_resolve_expire_and_sibling_cancel_are_not_stop) ... ok
+test_real_complaint_remains_failed_and_gets_no_suppression_cause (__main__.Independent.test_real_complaint_remains_failed_and_gets_no_suppression_cause) ... ok
+Removed only owned worker4290 and its volumes after label check.
+test_actual_mint_no_endpoint_and_opt_out (packages.spine.tests.test_suppression_causes.MintCauses.test_actual_mint_no_endpoint_and_opt_out) ... ok
+test_actual_revocation_mint_uses_coarse_audience_withdrawal (packages.spine.tests.test_suppression_causes.MintCauses.test_actual_revocation_mint_uses_coarse_audience_withdrawal) ... ok
+Removed only owned worker4290 and its volumes after label check.
+test_actual_held_drive_rechecks_optout_and_persists_its_cause (packages.spine.tests.test_suppression_causes.DriveCauses.test_actual_held_drive_rechecks_optout_and_persists_its_cause) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 48.169s
+
+OK
+Removed only owned worker4290 and its volumes after label check.
+Final worker4290 absent; capture written.

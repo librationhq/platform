@@ -1,0 +1,11 @@
+/* Campus stop keeps the existing freeze alarm pair. This local selector
+   styles only the explicit final act; no timer or shared primitive changes. */
+.console .campus-send-stop .reviewconfirm section .actrow > .fill {
+  background: var(--alarm-wash);
+  color: var(--alarm-text);
+  border: 1px solid var(--alarm-text);
+  box-shadow: none;
+}
+.console .campus-send-stop .reviewconfirm section .actrow > .fill small {
+  color: var(--alarm-text);
+}

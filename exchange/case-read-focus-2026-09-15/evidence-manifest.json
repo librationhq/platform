@@ -1,0 +1,26 @@
+{
+  "files": {
+    "README.md": "c06ac2d99f8f7ef6a3b39efb64af384b7cb731f4e4b0d48564157bd039839faf",
+    "prepare.py": "0a169acd705516cfc2803cff32556a8f8f0a74527184d0e532d5296835b7e92f",
+    "freeze.py": "a9c8dcab9826fe173f67eae4f6fc55771741ce3c138d5acb0cf8d622632707c8",
+    "predecessor-manifest.json": "feead8950e182df806b5e02f94f6f006dc73545dc8c54fcdf43335c452c4f52d",
+    "source-manifest.json": "6dfc13885d2c01e6457a41f26afe3b6bbcf74687715214b90e9165d9ed6c7328",
+    "own-delta.patch": "fea9824721f4b593c8c05ef0b7d6eb7a5e7a201b82ebd2bef01c517f3e40b393",
+    "candidate.patch": "23ac1239e7a118e9d0d84a4f7fbe19e855d8a73de9f3796f54f76bc9fb20dae4",
+    "baseline.txt": "3981350bd4830ca79d6cadfeb41642efc8d890c52b052ddfdb02a0ce4e098089",
+    "baseline-final.txt": "8b812209f25677454bae625bbd399b57845e661cdb8df8d4219d2225ce0a7fd5",
+    "candidate-first.txt": "60e9d6ec863a468d4d49711d4d368b1164c6475cf4ac91ff0a47b30c86e8edf3",
+    "final-tests.txt": "24ad28ee7520dec64a5ea290845a9b07c76044ef6aeb58b03b3d5165c0161cc4",
+    "final-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "history/CaseReadFocus-first.tsx": "118d349b69f1831ca1b9e4def6354d1033e14b378c8618c25164b0b0b8f1433f",
+    "base-new.config.mjs": "8b7d862a436bc65aef6c38e322baa0cf549f1621ee804181abc982ca3b190e36",
+    "base-maintained.config.mjs": "b8acd6a8a5bc8e8e9c209170e7a0261f99ef6e514490b5d93b7a7e0b49bd5c0e",
+    "candidate-new.config.mjs": "7a54d29a77273567ca306747323c7261915301649346dbcae787ef65e6509c02",
+    "candidate-maintained.config.mjs": "dc71ef6bdbde10b0386fd0f291771abf8be0a1c9ae4bef1abcba30d67015578b",
+    "candidate/web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "base/web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "delta-reconstruction.txt": "d3fb0d41da112c240826b5cbfd9af89c5bb878369c46ccb5af9fd62a418308c7",
+    "cumulative-reconstruction.txt": "f14bdd0746ec9b2374c406f7371b1a038144f90db1a09168d54f0dc013f37385",
+    "reconstruction-verification.txt": "2d471de2cfe572e11ac23b6bbb2be19177dc7dac9eff12e60a2b71e689d7c501"
+  }
+}

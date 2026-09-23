@@ -1,0 +1,80 @@
+{
+  "status": "prepared patch; no canon edit, gate, commit, ancestry, founder authorship or landing",
+  "base": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+  "patch_sha256": "1b7ca7046fb0b77cba718774563e804fb348e7a2c5097207afe70a58bc1ae4dc",
+  "files": {
+    "fix_plan.md": {
+      "sha256": "9b777eb0742e94037d49b1c4d945a81405ff99ea41b644f3741aa295f3b1f811",
+      "bytes": 1505566
+    },
+    "exchange/buildout-sequence-preparation-2026-09-14/contract-addendum.md": {
+      "sha256": "c5de9facf4200cbd8f769e278acae2c41b2be13828f85d0c88394a51db7be395",
+      "bytes": 3955
+    },
+    "exchange/buildout-sequence-preparation-2026-09-14/standing-addendum.md": {
+      "sha256": "18f25e79ea5bca873570ce0c64b6c268120a70f3b0217356a0ba00e9cc7f8b64",
+      "bytes": 2497
+    },
+    "exchange/grading-accounting-2026-09-14/D11-DECISION.md": {
+      "sha256": "840421c81bee3f6a56650c6be95a0f807ee916e7e06d32641f04f8f779f2ab50",
+      "bytes": 17183
+    },
+    "exchange/source-minimization-preparation-2026-09-14/standing-minimization-candidate.txt": {
+      "sha256": "66e8a9745eea9cae7e4f0f88268f9462acd1904815cef927a2eeb9af0ca119d9",
+      "bytes": 1426
+    },
+    "exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md": {
+      "sha256": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676",
+      "bytes": 13402
+    },
+    "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md": {
+      "sha256": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58",
+      "bytes": 5524
+    },
+    "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md": {
+      "sha256": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54",
+      "bytes": 3113
+    },
+    "exchange/buildout-decisions-2026-09-14/wording-candidate.md": {
+      "sha256": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9",
+      "bytes": 12334
+    },
+    "exchange/buildout-decisions-2026-09-14/clause-10a-candidate.md": {
+      "sha256": "2ac365bcfa9dc3e0a40ffef71faae50e41232c4d7faaf898c9228097a13d6c52",
+      "bytes": 3905
+    },
+    "exchange/buildout-decisions-2026-09-14/SELECTIONS.md": {
+      "sha256": "231679451a77e1b3d68fe06e41e053edc4e1a2b1326fae569aff992efb18cfb1",
+      "bytes": 27740
+    }
+  },
+  "checks": [
+    {
+      "argv": [
+        "git",
+        "apply",
+        "--check",
+        "01-public-selections.patch"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "apply",
+        "01-public-selections.patch"
+      ],
+      "exit": 0,
+      "stderr": ""
+    }
+  ],
+  "applied_bytes_match": true,
+  "prior_fix_plan_bytes_preserved": true,
+  "actual_fix_plan_and_approved_fragments_unchanged": true,
+  "limits": [
+    "Disposable apply is not the full oracle or prior commit ancestry.",
+    "Candidate files retain historical pending status; SELECTIONS records later approvals.",
+    "No protected source, vault, parked package, provider or credentials read."
+  ]
+}

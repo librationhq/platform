@@ -1,0 +1,113 @@
+{
+  "format": "oidc-expiry-rehearsal-selection-v1",
+  "variant": "candidate01",
+  "status": "T0 off-cliff instrument preparation. EXECUTION PREREQUISITE UNMET: pinned HTTP run01 is RED. No launch is authorized or claimed. Preserve these selection bytes; select a reviewed successor qualification record before an eventual run.",
+  "core": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal/run.py",
+    "bytes": 17425,
+    "sha256": "e80f6bfa5c67a483a853e22ac203ceb0ac5dc30e3c88465a634869ab56faa625"
+  },
+  "preparation": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/PREPARATION.json",
+    "bytes": 10076,
+    "sha256": "3dcbb9d049aa448da249c3be89793164a6ef48dbd4d11464afd723a01ea3f42c"
+  },
+  "helper": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/preflight-v2.py",
+    "bytes": 29935,
+    "sha256": "c61449371d28c82c942e51692d2067bcfd79e54829a13c8ba11e69670095b3a8"
+  },
+  "runtime": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME.json",
+    "bytes": 153891,
+    "sha256": "1a02273338a48a29ef424eb961e800b240e333a82b36a6094db608959b5715cc"
+  },
+  "python": {
+    "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+    "bytes": 34640,
+    "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "prerequisites": [
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run01/parent-results.json",
+      "bytes": 1019,
+      "sha256": "e74dfa469fe07b966f06f1c3fad243f2d6d90bedd8c6224f046522e0195827b0",
+      "requires_passed": true
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run01/child-results.json",
+      "bytes": 282822,
+      "sha256": "f3f83a1834a743ad173c3ed35c685366a705f9e873d6409f3d641a82af6bfbff",
+      "requires_passed": true
+    }
+  ],
+  "public_ca_files": [
+    {
+      "path": "/opt/homebrew/etc/ca-certificates/cert.pem",
+      "bytes": 289562,
+      "sha256": "2907fa07d144ade2c5afb3abaad65610ff9e88e31bb576bcb0b09ebff3b8295a"
+    }
+  ],
+  "public_ca_directory": "/opt/homebrew/etc/openssl@3/certs",
+  "helper_functions": {
+    "digest": {
+      "first_line": 22,
+      "last_line": 23,
+      "sha256": "54a64936a4cb8b99d56a6f2639b6092899c54b5133f80e087d530988d91602aa",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "drift": {
+      "first_line": 26,
+      "last_line": 36,
+      "sha256": "75d601a515a3286f4d7070d6e34e2426714d681f96ccb3dbef6353dcd6947ffd",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "require_flags": {
+      "first_line": 84,
+      "last_line": 88,
+      "sha256": "19f316551889df3a7d8965c37c80f343a5fec59f910308e5a0e78a2bf0586db9",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "install_import_gate": {
+      "first_line": 91,
+      "last_line": 160,
+      "sha256": "348ff75e6f304fb06f0da48d98c3aa473309a90ac7a210a19a18658d07c4d969",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "module_origins": {
+      "first_line": 163,
+      "last_line": 172,
+      "sha256": "5a439c1a66440f688ff8961c3785fe973d02f26cb46baae46f55642e264ae904",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "forbid_external_actions": {
+      "first_line": 175,
+      "last_line": 186,
+      "sha256": "1f8ccd840394e13d453bd80d46fc09241b0b02c71c38a0bc669598fdf75e7d62",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "native_images": {
+      "first_line": 189,
+      "last_line": 214,
+      "sha256": "4ae6b4d3aae3257a6463160c93774f039a05cf2040c64b9633a44cdc70230f60",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    }
+  },
+  "helper_adaptations": [
+    "native_images removes the requirement that libpq be loaded, and instead rejects every site-package image or any libpq image. Existing OpenSSL origin and byte checks remain. Both external OpenSSL images are explicitly required after full OIDC import.",
+    "install_import_gate function body remains exact; PLUGIN_ENVIRONMENT is the empty mapping and site-packages is removed from sys.path immediately. No site-package origin is accepted as test coverage.",
+    "forbid_external_actions remains exact and is additionally wrapped to reject all socket creation; no asyncio socketpair is needed."
+  ],
+  "lifecycle": "Fresh variant-owned run01 directory; same core source supplied via stdin and externally hash-checked before child compilation; -I -S -B and absent cache prefixes; PATH-only child environment; subprocess.run timeout30 kills/reaps; saved outputs, exact eleven method identities, actual failures/skips, input/runtime/CA drift and final signal cutoff. No DB/listener/provider/process action in child.",
+  "limitations": [
+    "No execution, source-review acceptance, runtime acceptance or test result is asserted by this selection.",
+    "Public CA file bytes and directory identity are bound; directory contents, native TLS verification, system proxy configuration and whole-host trust are not qualified. No proxy or credential value is collected or emitted.",
+    "The baseline is expected to return failure because actual strict assertions fail; it is never converted to a passing or expected-failure result.",
+    "Parent/child lifecycle is a readable adaptation of HTTP preflight-v2, not an assertion of AST identity. Runtime/helper/source origin checks do not create a hermetic OS sandbox."
+  ],
+  "entry": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/cure-rehearsal/run.py",
+    "bytes": 1025,
+    "sha256": "4d1de157fcbcd2804b3b21f40344c9a1476884cc0689c0808d9ffa37a5f41ab7"
+  }
+}

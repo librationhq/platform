@@ -1,0 +1,20 @@
+{
+  "v3-regression-tests-verification.json": {
+    "exit_code": 1,
+    "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+    "patch_sha256": "7c8feb2d2d11e8d37e7001ef80c0a4a4f204025cd6ed5ba5a2147ffa460c7777",
+    "capture_hash_valid": true
+  },
+  "v4-tests-verification.json": {
+    "exit_code": 0,
+    "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "patch_sha256": "e339425e7b555bebf832712a09673f3a14f335f30e09ad08555785843eda25cf",
+    "capture_hash_valid": true
+  },
+  "patch_exact_three_targets": [
+    "infra/migrate.py",
+    "infra/migrate.sh",
+    "packages/spine/tests/test_migration_release.py"
+  ],
+  "test_unchanged_between_expected_red_and_green": true
+}

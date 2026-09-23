@@ -1,0 +1,59 @@
+--- candidate02/client.py
++++ candidate03/client.py
+@@ -549,9 +549,9 @@
+         live = self._last_progress + self._first_progress
+         return (live, "first_progress") if live < hard else (hard, "hard_timeout")
+ 
+-    def _expire_locked(self):
++    def _expire_locked(self, now):
+         deadline, cause = self._deadline_locked()
+-        if not self._stop.is_set() and self._clock() >= deadline:
++        if not self._stop.is_set() and now >= deadline:
+             self.cause = cause
+             self._stop.set()
+         return deadline
+@@ -564,7 +564,7 @@
+ 
+     def check(self):
+         with self._lock:
+-            self._expire_locked()
++            self._expire_locked(self._clock())
+             cause = self.cause
+         if cause is not None:
+             self._shutdown()
+@@ -572,9 +572,10 @@
+ 
+     def progressed(self):
+         with self._lock:
+-            self._expire_locked()
++            now = self._clock()
++            self._expire_locked(now)
+             if not self._stop.is_set():
+-                self._last_progress = self._clock()
++                self._last_progress = now
+             cause = self.cause
+         if cause is not None:
+             self._shutdown()
+@@ -582,7 +583,7 @@
+ 
+     def complete(self):
+         with self._lock:
+-            self._expire_locked()
++            self._expire_locked(self._clock())
+             self._stop.set()
+             cause = self.cause
+         if cause is not None:
+@@ -593,10 +594,11 @@
+     def _watch(self):
+         while True:
+             with self._lock:
+-                deadline = self._expire_locked()
++                now = self._clock()
++                deadline = self._expire_locked(now)
+                 stopped = self._stop.is_set()
+                 cause = self.cause
+-                remaining = deadline - self._clock()
++                remaining = deadline - now
+             if cause is not None:
+                 self._shutdown()
+             if stopped:

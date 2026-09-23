@@ -1,0 +1,62 @@
+{
+  "reviewer": "/root/member_record_client_review_two",
+  "date": "2026-09-16",
+  "scope": "Bounded independent Python source review; no implementation authorship, runtime or landing approval",
+  "bindings": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate01/session.py",
+      "sha256": "c3bd068dec66e6d735ee7fcc5a2a4c62588e71a5e39b035b78abcc73e3c3a0a3",
+      "bytes": 44008
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate01/session.patch",
+      "sha256": "b3e112e20a33fbc4017a4ebf8b38df2dba0424fce60939a26b3fccf9b7ff7e1e",
+      "bytes": 3292
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+      "bytes": 44148
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.patch",
+      "sha256": "a46addb3320438627faee48865f120c9c43278226c06e4dfcf73b7bfe67a01c5",
+      "bytes": 1495
+    },
+    {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py",
+      "sha256": "afbc7c54e9d229352571674b3eaa201240bc24972a76f3efe485553068d60c56",
+      "bytes": 41809
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "bytes": 13890
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/review-one/CANDIDATE01-FINDING.md",
+      "sha256": "158c73c9cedac624bda1d732a5486aab9e92e3862fd8c6b83e3562d4c7758abe",
+      "bytes": 2074
+    }
+  ],
+  "observed_static_checks": {
+    "candidate01_patch_matches_exact_parent_diff": true,
+    "candidate02_patch_matches_exact_candidate01_diff": true,
+    "candidate01_other_top_level_AST_unchanged_except_math_verify_token_operator_for_action": true,
+    "candidate02_other_top_level_AST_unchanged_except_operator_for_action": true,
+    "candidate01_tenant_spelling_P2_resolved_in_source": true
+  },
+  "source_interpretation_limits": [
+    "No executed malformed-token reproduction",
+    "No executed tenant-spelling or database/concurrency schedule",
+    "Database locking privileges not qualified",
+    "No case permission or durable per-token logout revocation"
+  ],
+  "runtime_performed": false,
+  "verdict": "Approved within the stated source-only boundary",
+  "report": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/review-one/SOURCE-REVIEW.md",
+    "sha256": "112cfc012a5cc976c33ef6c36a494871ef23a46883b9921773c643fc7757b410",
+    "bytes": 2910
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "verdict": "REFUSE: P2 known-invalid reporter type still receives usable-looking preparation",
+  "scope": "Independent current classification delta, not whole inherited file or landing approval",
+  "bindings": {
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/REPORT.md": "ce4be179c558ffd86214a40f6e650e8bf8f3416cbd9e4ce21ca6c1d6e2a2d872",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/probes.py": "f9f5c28f9294460d94aebba91cda588e070ec8bd12b92d40e02590c09954234b",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/run.py": "c5c2e0f011bff2da2d85ad597ff9fcbd0daedccdc16cd8a2cee3223d1d50254c",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/run_env.py": "abcedb56655f6c47249bac7c4ceae28ca57f2e43f130f6d9eb2bdea0c1ab42b1",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/check_sources.py": "83ab3bd0fc1c69383f63bdd8530351f5900452d4037a2613d53f98ba4b72c256",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/source-check.json": "42dbd71f2d700b8a0f6c3a0d412114dcd5ec60e05e98bedf3f0a98eadd50f796",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/source-check-py312.json": "2020798408dcfce9b37a108cf15fbb6a1af09e1ba0db62421cba0f754c061d0e",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/discovery.json": "61ae48aac72146a0859a432ee464ece07046b4c809956b452830e9d3e9a781bd",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/candidate01/inputs.json": "c8912297f008a7186a3b1418cb9b7abd60dfea536c1eca60499aeb9df85bf878",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/candidate01/results.json": "30cc92dba3564e0a2d41db8d2bb9070aae4e494fee5826dead69e8352096f8c6",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/candidate01/tests.txt": "739671efe94ad2aa0d7dbcd80ba70b7876e9057697c447dc5915f1960a5e97d0",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/parent01/inputs.json": "8b7b9035b7e55ec7a4486d186ea340ea1a59b4ed71b8d51b6982c1fb4fb08ab1",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/parent01/results.json": "abd060597d2bb5016a73d2da7f05054b4939ff99138e72a8cddd1e923c53d8ef",
+    "exchange/overflow-error-classification-2026-09-15/reviewer-two/parent01/tests.txt": "0cd30ba04832acd5f99483784dea36e3d40af2161fbc7a17c46d8bdb55b70455",
+    "packages/spine/intake/intake.py": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+    "packages/spine/intake/worker.py": "d9e504c85decadd2af58825673c0deea66c1a9a0bb5f03bd3fda9571cab9be4c",
+    "packages/spine/api/app.py": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+    "packages/spine/console/quarantine_read.py": "c61d54c5d687d0e76acd7986bf9e1e6e5d62bf5d210a90afa191056bba2db482",
+    "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/quarantine_review.py": "5003d92443db59619f46c13ea80bd2c809704bc17e9e8c3923bc4aba42509a53",
+    "exchange/dispatch-tenant-unit-2026-09-15/v2/files/packages/spine/api/console_api.py": "0dda96a912782e267fd7c38abddd01693c4153fcf83f21a0a2934fd4904399e1",
+    "exchange/overflow-error-classification-2026-09-15/README.md": "886dc4c6069381869ffbd9cebc034caa5f9fe8b701c1982a1395a1d20600f71f",
+    "exchange/overflow-error-classification-2026-09-15/evidence-manifest.json": "fd33bd82abba360016bde285d6882209a4b9bdff91b5189c5ada4e04ace5d1c1",
+    "exchange/overflow-error-classification-2026-09-15/source-manifest.json": "e72ed9d49a3f1be1806f9f7df5412f7ec028b76358022cf92595a0b0fcb2562d",
+    "exchange/overflow-error-classification-2026-09-15/candidate.patch": "176940266940317b10b97424c21800fbe405071a705afe38024efb5a6d747a3d",
+    "/Users/deepankerseth/Work/libration-campaign/BUILDOUT-WORDING-DECISION-2026-09-14.md": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9"
+  },
+  "worker4318_absent_in_both_terminal_records": true
+}

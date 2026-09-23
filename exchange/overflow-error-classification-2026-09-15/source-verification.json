@@ -1,0 +1,33 @@
+{
+  "selected_count": 62,
+  "compiled_python_count": 59,
+  "exact_reconstructions": [
+    "packages/spine/intake/damper.py",
+    "packages/spine/tests/test_overflow_error_classification.py"
+  ],
+  "patch_stdout": "patching file 'packages/spine/intake/damper.py'\npatching file 'packages/spine/tests/test_overflow_error_classification.py'\n",
+  "changed_existing_top_level_nodes": [
+    "_validate",
+    "submit_report",
+    "_drain_locked"
+  ],
+  "added_top_level_nodes": [
+    "InvalidIntakePayload",
+    "_queued_report_fields"
+  ],
+  "all_existing_top_level_assignments_unchanged": true,
+  "finite_named_attribute_references": [
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/quarantine_review.py",
+      "line": 59,
+      "expression": "damper._validate"
+    },
+    {
+      "path": "packages/spine/intake/worker.py",
+      "line": 247,
+      "expression": "damper.WORLD"
+    }
+  ],
+  "manifest_sha256": "e72ed9d49a3f1be1806f9f7df5412f7ec028b76358022cf92595a0b0fcb2562d",
+  "patch_sha256": "176940266940317b10b97424c21800fbe405071a705afe38024efb5a6d747a3d"
+}

@@ -1,0 +1,17 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/reviewer-two/runtime/web
+
+ ✓ src/console/reviewer-two.test.tsx > matches independently derived Python instants across pre-epoch, small years, offsets and all microsecond tails 3ms
+ ✓ src/console/reviewer-two.test.tsx > one-microsecond mismatch cannot turn a 200 into a recorded stop or free the same-campus latch 142ms
+ ✓ src/console/reviewer-two.test.tsx > legacy-source downgrade cannot turn a 200 into a recorded stop or free the same-campus latch 57ms
+ ✓ src/console/reviewer-two.test.tsx > canonicalized receipt spelling cannot turn a 200 into a recorded stop or free the same-campus latch 52ms
+ ✓ src/console/reviewer-two.test.tsx > a campus episode remains verified under a legacy global stop with explicitly unavailable global attribution 36ms
+ ✓ src/console/reviewer-two.test.tsx > an old final401 and delayed error body cannot revoke another current visit or steal its draft focus 41ms
+ ✓ src/console/reviewer-two.test.tsx > Shell suppresses a stale already-returned200 whoami body after a current final401 and preserves recovery focus 65ms
+ ✓ src/console/reviewer-two.test.tsx > a structurally valid validation array at409 remains uncertain and cannot authorize a second intent 35ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  23:06:58
+   Duration  1.10s (transform 83ms, setup 0ms, import 200ms, tests 433ms, environment 377ms)
+

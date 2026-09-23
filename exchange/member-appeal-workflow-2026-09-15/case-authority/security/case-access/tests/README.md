@@ -1,0 +1,20 @@
+# Independent private case-access contracts — frozen preparation
+
+T0/off-cliff fictional exchange work. Twenty independent methods are prepared for the real selected case-access02, responsibility05, opening01, member-target02, member-action02, operator-action02, grant03, source-fence01 and tenant-transaction modules. No target import, API test, SQL execution or runtime repair was performed by this agent. Static AST parsing is not a runtime result. The source-fence18 suite still has no runtime verdict: its original authorized runtime failed before discovery because cached Python dependencies were missing.
+
+`PREPARATION.json` binds exact files and aliases; it is not an execution manifest. Future root-owned runtime: worker4342, loopback9843, ordinary `case_access_candidate`, suite `appeal_case_access_contracts`, candidate `appeal_case_access`, `configure(admin_dsn=...,app_dsn=...)`. No runtime is currently qualified by these files. Actual session imports also require the independently bound OIDC/API-db and third-party closure before execution.
+
+The twenty methods cover:
+
+- All five actual immutable opening kinds, exact metadata projection, unassigned/unconfigured initial responsibility, and an actual atomic route event plus answer-duty revision.
+- Separate actor read/route and destination read/answer grants; latest unknown/stale evidence; scope and every actor membership; elevated named-officer backup; current graph changes in the same release and a newly current release.
+- Exact source growth, witness ABA, retained original/current-card lineage, current shield overriding an ordinary assessment, lawful text-array unknown/null context, and the bare-notice-card copied-reference counterexample. A valid copied expansion succeeds before an actual retained source report deletion makes it unknown.
+- Actual two-connection PostgreSQL blocking in both orders for the captured scrub primitive, grants, operator disabling and config publication. Four real-clock expiry cases wait at the downstream staging INSERT, then require rollback of all earlier unit writes.
+- All three CAS dimensions, real CHECK faults at each write boundary despite caught exceptions, containing-savepoint rollback and fresh admission, no implicit commit, preserved waiting origin/clock and outstanding proof debt.
+- Actual role denials for protected text, model output, approval artifact, concerns, opener and raw staging payload; no authority/witness minting or head publication; tenant isolation and absent/foreign/unconfigured/non-synthetic refusal.
+
+Fixtures use actual selected schemas and triggers. The independent source-set oracle is the explicit set created by the fixture, never the candidate traversal. Publishers and source writers use the separate admin connection; their fictional assignments/classifications establish no real issuer or campus authority. The route role receives only EXECUTE on the isolated routed-source projection. Head locking uses UPDATE(tenant_id), not revision. The inherited operator UPDATE(display_name) seam permits such edits; this fixture does not establish a production lock-only or wholly read-only role.
+
+Direct AI/event rows are structural fixtures, not model, producer or sealed-proof qualification. The captured envelope exercises actual DEV-IDENTITY scrub behavior, not cryptographic storage, retention lawfulness or completion. The selected ancestry guard prohibits invented observations, so no illegal later orphan is manufactured; the meaningful later uncertainty test deletes a genuinely observed report. Real concern/notice ancestry producers, protected storage, complete answering, public endpoints, fairness/latency, activation and landing remain unestablished.
+
+The SQL-only supplement is independently preserved in `SQL-README.md`/`SQL-PREPARATION.json`; `SQL-V2-BINDING.json` binds its exact error-spelling correction. It never replaces these Python API or ownership-registry tests. Final API preparation was source-checked by the maker for fixture compatibility; that is neither independent approval of the maker's implementation nor an executed pass.

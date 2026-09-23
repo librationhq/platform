@@ -1,0 +1,16 @@
+{
+  "manifest_sha256": "c7cfbd5115b9b2b1df9042c5fda0e3bdf32c8698800ce8b8645b243df53a79a8",
+  "source_count": 38,
+  "patches": {
+    "own-delta.patch": {
+      "sha256": "8c22fc3be403db07394469a4c5dd85daf6c3d4e7fcf12ddc42b9aa3a80dfba77",
+      "targets": 4,
+      "exact_reconstruction": true
+    },
+    "candidate.patch": {
+      "sha256": "c4462c1c07093cafbb37168a7429b30b2032e0804751b1aa72b5e1c05b609adb",
+      "targets": 38,
+      "exact_reconstruction": true
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "scope": "13 named source files; no whole repository or dynamic import claim",
+  "action_names": [
+    "early_not_campus",
+    "manual_route",
+    "operator_ratify",
+    "resolve_ack",
+    "resolve_start",
+    "resolve_verified",
+    "resolve_work_done",
+    "routing_exception",
+    "routing_success"
+  ],
+  "files": {
+    "packages/spine/route/apply.py": {
+      "sha256": "e6f1e2d9ad3b8c63d9bf1e5401399b1dfa5283e74cd01e66da8d6b2272d92ac5",
+      "calls": [
+        {
+          "line": 312,
+          "action": "manual_route"
+        },
+        {
+          "line": 219,
+          "action": "routing_exception"
+        },
+        {
+          "line": 261,
+          "action": "routing_success"
+        },
+        {
+          "line": 272,
+          "action": "routing_exception"
+        }
+      ]
+    },
+    "packages/spine/route/resolve.py": {
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d",
+      "calls": []
+    },
+    "packages/spine/assign/store.py": {
+      "sha256": "752038c14b313beb32544f50fa0c85fa1fc8450104094683fa60b762aa8a2e48",
+      "calls": [
+        {
+          "line": 443,
+          "action": "resolve_ack"
+        },
+        {
+          "line": 484,
+          "action": "resolve_start"
+        },
+        {
+          "line": 488,
+          "action": "resolve_work_done"
+        }
+      ]
+    },
+    "packages/spine/workorder/store.py": {
+      "sha256": "8e6f05c36b575afe31b6fe5a3908fce699ddf04727c2f377ab0b1038f1d236a8",
+      "calls": [
+        {
+          "line": 463,
+          "action": "resolve_start"
+        },
+        {
+          "line": 477,
+          "action": "resolve_work_done"
+        },
+        {
+          "line": 474,
+          "action": "resolve_start"
+        }
+      ]
+    },
+    "packages/spine/verification.py": {
+      "sha256": "90d56d23fa56d2d0498668ea13dbdbb3bc80bd2209be52f44ab4f93624fb7353",
+      "calls": [
+        {
+          "line": 259,
+          "action": "resolve_verified"
+        }
+      ]
+    },
+    "packages/spine/triage/ratify.py": {
+      "sha256": "36a830b6badc7befc93e6c61d67019f0172cc10b6429370a76b7dd715eb26e0e",
+      "calls": [
+        {
+          "line": 413,
+          "action": "early_not_campus"
+        },
+        {
+          "line": 328,
+          "action": "operator_ratify"
+        }
+      ]
+    },
+    "packages/spine/worker.py": {
+      "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+      "calls": []
+    },
+    "packages/spine/walk.py": {
+      "sha256": "ecf6b1ba00513ae23872e1643a050d59535a0ec074c8f5d9c39becf28d9aea24",
+      "calls": []
+    },
+    "packages/spine/escalation.py": {
+      "sha256": "079cad9b3e0759412380d03f6e3bf98ba8248135b562c012cab4501123869855",
+      "calls": []
+    },
+    "packages/spine/notify/lifecycle.py": {
+      "sha256": "d40c8676ae042dd3f0e73e0b51c71e4d3dc6dad56c7784ceb80ea01bf2c5d950",
+      "calls": []
+    },
+    "packages/spine/notify/confession.py": {
+      "sha256": "221af1ef6b5bfe96dae1c57e091011e6d7b57e27702a9ed28706f9d74ad99359",
+      "calls": []
+    },
+    "packages/spine/console/dispatch_review.py": {
+      "sha256": "b8ea6450c588752b3a319fb124d266e6f04fe6d7121b13141607d4b2c872518e",
+      "calls": []
+    },
+    "packages/spine/api/console_api.py": {
+      "sha256": "ea6774b9e5cff26582be5b6c093a4a77de1ebec25c566187bf54fb30eacf0601",
+      "calls": []
+    }
+  }
+}

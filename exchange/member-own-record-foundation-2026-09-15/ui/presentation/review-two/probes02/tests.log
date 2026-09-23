@@ -1,0 +1,16 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/review-two/web
+
+ ✓ src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 0001-01-01T00:00:00.000001Z 91ms
+ ✓ src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 0099-12-31T23:59:59.999999+00:00 15ms
+ ✓ src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 0100-03-01T00:00:00.123456Z 13ms
+ ✓ src/ReviewerPresentation.test.tsx > renders supported UTC year without 1900 coercion or fractional rollover: 9999-12-31T23:59:59.999999Z 10ms
+ ✓ src/ReviewerPresentation.test.tsx > keeps repeated report headings separately identified with their original microseconds and independent disclosures 17ms
+ ✓ src/ReviewerPresentation.test.tsx > keeps repeated lifecycle notices attached to distinct references with exact guidance outside every closed metadata disclosure 29ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  08:37:14
+   Duration  870ms (transform 34ms, setup 0ms, import 121ms, tests 176ms, environment 497ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/review-two/probes02/vitest.json

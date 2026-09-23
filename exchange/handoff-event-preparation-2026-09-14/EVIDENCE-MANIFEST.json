@@ -1,0 +1,62 @@
+{
+  "captured_at_utc": "2026-09-14T06:35:09.013234+00:00",
+  "status": "Independently reviewed unratified handoff decision candidate. Material resend and legacy-migration contradictions corrected in preparation; migration-only release authority remains expressly unresolved.",
+  "artifact_sha256": {
+    "HANDOFF-CONTRACT-CANDIDATE.md": "9990b0dae7fb47870c10faa6a7cf528e66f2f87585fdf4734129a64f117311ed",
+    "characterize_current_handoff.py": "ba67e42a498c480a410a341283256518a359d962d5b43652c9aac4382a68b668",
+    "characterization.json": "282bc4eaf074a5ebcf20dd3e43af537ed61e5fcd81acd3158b0933d5cb421e5e",
+    "independent-boundary-analysis.md": "0616fdf605f17d84883cb9221c316dbf3778a36ea317ac66e777bcedb12f8d83",
+    "independent-evidence-review.md": "e6cc6f67fc55d7cc9ee1d12e595f146d60faf6e9ad012baca984747bf8ddd86b",
+    "independent-contract-review.md": "6d8ec421ae97ef2e1f7eadb2ff539ccd3f5227891022a85e704eaa1b5bd416f6",
+    "decision-request.json": "6704228e9c2ab9a7ffa044afbe025fc3d50de36de089692b15c935ed1f0d477e",
+    "decision-delivery.json": "2b544b432a810070952d5e61830e920223c0ef715f4e157bdf9bda5877211f68"
+  },
+  "current_source_sha256": {
+    "packages/spine/api/app.py": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+    "packages/spine/triage/release.py": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages/spine/api/console_api.py": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+    "packages/spine/statespec/model.py": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742",
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+  },
+  "sources_match_capture": true,
+  "prior_reviewed_candidates_unchanged": {
+    "exchange/intake-decision-preparation-2026-09-14/ENTRY-CONTRACT-CANDIDATE.md": "158df7b12c84d77ead08edc1ee0de2ba830eacd90f014552b8f538cd9911f925",
+    "exchange/support-obligation-preparation-2026-09-14/SUPPORT-OBLIGATION-CANDIDATE.md": "a7f195b6889c6f7474f9ce2eb6fa6108a2bf44132f9fc8982d9c90fdb533767b"
+  },
+  "evidence": {
+    "scripted_scenarios": 9,
+    "independent_exact_reproductions": 2,
+    "scope": "Actual AST-extracted current M5a render/confirmation bodies with scripted SQL/state, not runtime, database, auth, browser, clinical, service or proof-fold qualification."
+  },
+  "frozen_cure_check": {
+    "submitted_paths": 21,
+    "all_unchanged": true,
+    "instrument": "Validated explicit 21-path keyset before comparing exact bytes with held independent cure manifest."
+  },
+  "tracked_modified_path_set_unchanged": true,
+  "primary": {
+    "branch": "main",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "porcelain": ""
+  },
+  "worktree": {
+    "branch": "codex/approval-review-regression",
+    "head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233"
+  },
+  "progress": "Previous goal turn completed the intake packet. This turn independently characterized current handoff behavior and completed a reviewed coupled event/consumer candidate, exposing and preparing a consequential migration decision.",
+  "review_corrections": [
+    "Preserved existing bounded ambiguity reconciliation and duplicates-over-drops resend law.",
+    "Exposed a narrow, unratified named-human disposition for legacy emergency holds now qualifying for protected support.",
+    "Clarified per-duty clock origins, scoped client attestations, static-help limits and typed shadow/resend subject reuse."
+  ],
+  "decision_requests_pending": 10,
+  "new_question_delivered": true,
+  "new_question_answer_received": false,
+  "instrument_notes": [
+    "Required session status reported gh unauthenticated and FETCH_HEAD write denied; remote PR/checkpoint freshness remains unknown. No escalation or checkpoint application.",
+    "One candidate patch failed atomically on an extra unmatched trailing context line; the corrected patch succeeded before final review. No product change resulted."
+  ],
+  "next_work": "Complete exact input/prompt-generation and pre-card event-envelope linkage in the coupled R3 preparation. Keep the new migration choice and prior reserved requests pending; do not enact a policy, source, safeguard, release or landing without its authority.",
+  "explicit_stop": "This bounded report-only slice is complete under this exchange directory. No product/canon/safeguard, existing frozen cure or parked campaign package changed or advanced. No live worker remains. Full platform goal remains active and incomplete; no completed-build, qualified migration or activation claim."
+}

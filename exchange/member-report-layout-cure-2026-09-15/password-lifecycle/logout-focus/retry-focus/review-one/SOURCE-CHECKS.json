@@ -1,0 +1,26 @@
+{
+  "verified_manifest_entries": 32,
+  "manifest_sha256": "666b16c0fa0193d3cab468769a37da3bd31ed1124f9bf0ed97e5773896b0f166",
+  "maker_evidence_sha256": "af2794e9697eccba701f50840b606aa08df01c50e72217466bf5a6562f2f3f30",
+  "unchanged_original89_test_files": [
+    "web/src/ReportPage.test.tsx",
+    "web/src/ReportLifecycle.test.ts",
+    "web/src/ReportSession.test.ts",
+    "web/src/MemberReporting.test.ts",
+    "web/src/MemberReport.test.tsx",
+    "web/src/MemberReturnFocus.test.tsx",
+    "web/src/MemberEditingPosition.test.tsx",
+    "web/src/FocusReviewOne.test.tsx",
+    "web/src/ReviewerFailureFocus.test.tsx",
+    "web/src/MemberReportLayout.test.tsx",
+    "web/src/ReviewerLayoutFinal.test.tsx",
+    "web/src/CredentialLifetime.test.tsx",
+    "web/src/LogoutFocus.test.tsx"
+  ],
+  "exact_prior7_probe_sha256": "76098b472d4df37549847da75306ccd6444cb267abf5092a21fa1d217f75f013",
+  "prior_refusal_sha256": "d370cb18fbb29b2a65ee3a1c0d1920413bc2eaf8f73039f006539f2875a5924b",
+  "exact_diff_reproduced": true,
+  "baseline_candidate_changed_runtime_inputs": [
+    "inputs/web/src/MemberReport.tsx"
+  ]
+}

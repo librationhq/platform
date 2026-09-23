@@ -1,0 +1,10 @@
+{
+  "subject_manifest_sha256": "0b17c0aa653e831075d33b2b474c9622e7d5134b335077300850a05e4a6cb5e2",
+  "all_14_frozen_bindings_still_match": true,
+  "baseline04_to_candidate05_changed_inputs": [
+    "web/src/MemberRecordRoute.tsx"
+  ],
+  "test_assertions_unchanged_from_baseline04": true,
+  "body_and_adapter_unchanged_from_baseline04": true,
+  "reviewer_contribution": "Authored unchanged memberRecord.ts adapter plus prior backend/HTTP preparation; built none of the host or body reviewed here. This is independent review of the new host, not independent requalification of my adapter."
+}

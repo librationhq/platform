@@ -1,0 +1,28 @@
+{
+  "status": "frozen maker evidence; v1 refusal preserved",
+  "files": {
+    "README.md": "aece05e9347e1d0ea4c392612deaddf0d9ba9276754f424026a4f9582ccb5e15",
+    "verification.json": "5c044fed2b19a87dc7f781fbf596938d92923fa0da90e4ea12aa34525bfbdd22",
+    "source-manifest.json": "ce1732a6f8002d351c5474e98ab3a69b2b52a7bd6128826735ed7ef3a94a7ac1",
+    "predecessor-manifest.json": "434ff1e1b94033450bb2d2bff30d3acb86f4f99ec67fda901bdefe9e40a3ae46",
+    "v2-delta.patch": "79c43555fceb1738e084c23fe2714ce635495b4771cc0c6732ec09ccf4ba0430",
+    "own-delta.patch": "1872e6c1b3e84923920e257c0d697ddf98dbbafda7e4131b53e6a35ca978bdc9",
+    "candidate.patch": "9a1266504594e02434b47e7c6921a21f2e058d0787d2a36d50fbf36f4b5fb2ae",
+    "freeze_packet.py": "5dea481ef4fa414b56ae817405367b91eda9a81a70c63d3927ed2b12e9d0eee3",
+    "tests-final.txt": "bb3f6eb9aa8a9227bc7968bb8180252eb1e6ed24ef83ebbc907cda931796f59e",
+    "tests-final.json": "7559bfc1a68cf09739b3b0d903fb38afa22c01a5027d61c0e4b4a7600aa7447c",
+    "types-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-probes-v1-red.txt": "85442be81e92d3f8d95b5ce88cbb6850bf485f9d7ed634163f27478daf92016d",
+    "independent-probes-v2-first.txt": "fa0c969d9f422a2a17a48a1f33186fbfe0874d06a03b8d179ea38ac851953197",
+    "independent-probes-v2-boundaries.txt": "c97e9e08dcdb5e49af2b96b7d2be8ef3fcfbd71edc5dd28965e3d985094dac6a",
+    "generation-v1-red.txt": "6f15731f13907343fc0d0bc380c773c729dd3f86f3b12dffc580049720b2df38",
+    "generation-v2-first.txt": "1a6fa93a66dac355651639fb9ad1487bbb657f3cf897bc678260b5ec97145101",
+    "generation-v2-second.txt": "c894d94640f42d6b9c762e41a0a70ee753b8fee047fa829ae177b87227e0b5ca",
+    "history/compatibility-first.txt": "acb2087c9d4ebc8547d5370a24899cb189777b4dfc8882262e45f7ac25cd769f",
+    "history/compatibility-first.json": "0064d9a99109dfb6c6941fdbe6267285118f698e45db8599a4fe400862975bce",
+    "history/QuarantineGeneration-first-composite.test.tsx": "b1e5663943693b21de211d6b73e38e6f406704e7d5215149ca211336a5c15d37",
+    "base/web/src/console/QuarantineGeneration.test.tsx": "c089a4c3c33352faeda4f0f63b5887682c348fb19271c98832740281ad834ae8",
+    "base/web/src/console/ReviewerOneQuarantine.test.tsx": "3a99d9f01e941e0e6c555dd3723f6c23b253fd13197a56423b427f74ac63164c",
+    "base/web/src/console/ReviewerTwo.test.tsx": "df791c6abd068626f92213d95c5cc4eb1a9db334420986c8f3f5e8f2b0340973"
+  }
+}

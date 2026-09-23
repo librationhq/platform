@@ -1,0 +1,8 @@
+{
+  "purpose": "Deliberately remove two synchronous duplicate guards in an owned disposable source copy; never a candidate",
+  "original_shell_sha256": "8641e844e6a3b54d45958012e87b00d3727c484b78bfd03aefaf012f9a658e10",
+  "mutated_shell_sha256": "61de29f954b2b01d68e2fada4bb9f51d55cf79bc34c35a3fe0aaf74d91fadbf9",
+  "unchanged_probe_sha256": "109a51f5cf77f347a7a093a20633121e30018af5a42fe7c601def21d8f509cdd",
+  "removed_reload_guard": "if (origin && origin.generation !== generation.current) return",
+  "removed_login_guard": "submitting.current ||"
+}

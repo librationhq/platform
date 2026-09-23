@@ -1,0 +1,29 @@
+{
+  "cumulative": {
+    "web/src/console/CaseRoom.tsx": "c5ad566e2d50122c5d18e53456beb5e09b398c148d2d686f56f4fdd442adf7ec",
+    "web/src/console/noticeReview.ts": "c0c6e0b189fdba997d7e5eaa7c657c15f5977478f1803c4cebc3b05f1c954062",
+    "web/src/console/CaseRoom.test.tsx": "9f91235eaf8ae18282596c89699a4c8cc7713255c799ad3efa699551e619cef6",
+    "web/src/console/ApprovalReview.test.tsx": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc",
+    "web/src/console/NoticeActions.test.tsx": "47a2ceed4fafed49ca2afc27660cf8ae6f177ad8b39713e8c20643b6c6c2ffac",
+    "web/src/console/noticeReview.test.tsx": "573998f1c8941ad14217e23fb0fd36bf0a89e52ccb03828bf35598b6a18e4444",
+    "web/src/console/noticeReview.fixtures.ts": "113de26d421ec5d35a1216f9c89b4eb0e96085b29819191a71fb5d4f96303858"
+  },
+  "narrow": {
+    "web/src/console/CaseRoom.tsx": "c5ad566e2d50122c5d18e53456beb5e09b398c148d2d686f56f4fdd442adf7ec",
+    "web/src/console/noticeReview.ts": "c0c6e0b189fdba997d7e5eaa7c657c15f5977478f1803c4cebc3b05f1c954062",
+    "web/src/console/CaseRoom.test.tsx": "9f91235eaf8ae18282596c89699a4c8cc7713255c799ad3efa699551e619cef6",
+    "web/src/console/ApprovalReview.test.tsx": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc",
+    "web/src/console/NoticeActions.test.tsx": "47a2ceed4fafed49ca2afc27660cf8ae6f177ad8b39713e8c20643b6c6c2ffac",
+    "web/src/console/noticeReview.test.tsx": "573998f1c8941ad14217e23fb0fd36bf0a89e52ccb03828bf35598b6a18e4444",
+    "web/src/console/noticeReview.fixtures.ts": "113de26d421ec5d35a1216f9c89b4eb0e96085b29819191a71fb5d4f96303858"
+  },
+  "dependencies": {
+    "ReviewConfirm.tsx": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+    "ReviewConfirm.test.tsx": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421",
+    "console-shell.css": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+    "server-contract": "5923e76ac86573b0406e129a729d590a5e58f208d00104f1c7532b911878204d",
+    "D10-patch": "961f10d863a8a30dff329e862f7a5f8d8527a43fb57a766f653e927af9b9da5a",
+    "actionResponse.ts": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+    "actionResponse.test.tsx": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "scope": "T0 static hash/AST only; no target imports or execution",
+  "predecessor_references_verified": 172,
+  "successor_references_verified": 181,
+  "selected_product_modules": 76,
+  "changed_definitions": {
+    "inference_stage_acceptance": [
+      "require_current_fictional_results"
+    ],
+    "qualification_store": [
+      "read_fictional_current_locked"
+    ]
+  },
+  "changed_modules": 2,
+  "schema_unchanged": true,
+  "new_imports": false,
+  "runtime_claim": false
+}

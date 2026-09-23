@@ -1,0 +1,122 @@
+Python 3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]; worker=4272; candidate=True
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_ack_catchup_inputs_changed_after_review_refuse (packages.spine.tests.test_dispatch_review.DispatchReview.test_ack_catchup_inputs_changed_after_review_refuse) ... ok
+test_ack_review_exactly_states_existing_workorder_catchup_result (packages.spine.tests.test_dispatch_review.DispatchReview.test_ack_review_exactly_states_existing_workorder_catchup_result) ... ok
+test_all_five_acts_require_review_and_preparation_is_read_only (packages.spine.tests.test_dispatch_review.DispatchReview.test_all_five_acts_require_review_and_preparation_is_read_only) ... ok
+test_card_state_and_active_assignment_replacement_refuse_old_review (packages.spine.tests.test_dispatch_review.DispatchReview.test_card_state_and_active_assignment_replacement_refuse_old_review) ... ok
+test_changed_cookie_actor_directory_and_key_are_not_rebound (packages.spine.tests.test_dispatch_review.DispatchReview.test_changed_cookie_actor_directory_and_key_are_not_rebound) ... ok
+test_exact_page_target_and_all_returned_context_changes_refuse (packages.spine.tests.test_dispatch_review.DispatchReview.test_exact_page_target_and_all_returned_context_changes_refuse) ... ok
+test_locks_hold_reviewed_inputs_through_final_store_write (packages.spine.tests.test_dispatch_review.DispatchReview.test_locks_hold_reviewed_inputs_through_final_store_write) ... ok
+test_missing_review_cannot_acknowledge_page (packages.spine.tests.test_dispatch_review.DispatchReview.test_missing_review_cannot_acknowledge_page) ... ok
+test_proposal_changes_and_live_assignment_fields_refuse (packages.spine.tests.test_dispatch_review.DispatchReview.test_proposal_changes_and_live_assignment_fields_refuse) ... ok
+test_proposed_seat_disabled_or_replaced_refuses_assignment (packages.spine.tests.test_dispatch_review.DispatchReview.test_proposed_seat_disabled_or_replaced_refuses_assignment) ... ok
+test_proposed_seat_lock_survives_until_assignment_write (packages.spine.tests.test_dispatch_review.DispatchReview.test_proposed_seat_lock_survives_until_assignment_write) ... ok
+test_real_card_lock_wait_expiry_refuses_and_valid_control_succeeds (packages.spine.tests.test_dispatch_review.DispatchReview.test_real_card_lock_wait_expiry_refuses_and_valid_control_succeeds) ... ok
+test_roundtrip_five_acts_and_exact_actor_attribution (packages.spine.tests.test_dispatch_review.DispatchReview.test_roundtrip_five_acts_and_exact_actor_attribution) ... ok
+test_staging_failure_rolls_back_the_existing_business_act (packages.spine.tests.test_dispatch_review.DispatchReview.test_staging_failure_rolls_back_the_existing_business_act) ... ok
+test_strict_minutes_reason_and_identity_edges (packages.spine.tests.test_dispatch_review.DispatchReview.test_strict_minutes_reason_and_identity_edges) ... ok
+test_two_concurrent_reassignments_one_review_record_one_intended_act (packages.spine.tests.test_dispatch_review.DispatchReview.test_two_concurrent_reassignments_one_review_record_one_intended_act) ... ok
+test_NO_OTHER_CAMPUS_rows_leak_onto_this_seat (packages.spine.tests.test_console_dispatch.Dispatch.test_NO_OTHER_CAMPUS_rows_leak_onto_this_seat)
+The read carries its own `WHERE tenant_id = %s` (the belt — RLS ... ok
+test_a_GHOST_seat_refuses_at_assign_time_and_writes_NOTHING (packages.spine.tests.test_console_dispatch.Dispatch.test_a_GHOST_seat_refuses_at_assign_time_and_writes_NOTHING)
+VALIDATE-AT-ASSIGN, the locked-room cure: a seat the ... ok
+test_a_MISSING_or_CROSS_TENANT_id_answers_the_FLAT_404_and_the_rival_stands (packages.spine.tests.test_console_dispatch.Dispatch.test_a_MISSING_or_CROSS_TENANT_id_answers_the_FLAT_404_and_the_rival_stands)
+A fabricated id and a rival campus's real id are ONE answer per ... ok
+test_a_REASSIGNED_AWAY_seat_cannot_ack_the_OLD_row_and_flip_the_LIVE_one (packages.spine.tests.test_console_dispatch.Dispatch.test_a_REASSIGNED_AWAY_seat_cannot_ack_the_OLD_row_and_flip_the_LIVE_one)
+**THE LIVE-ROW GUARD, RED-FIRST (door 1's DRIVEN finding 1).** ... ok
+test_a_SECOND_assign_refuses_409_no_quiet_reassignment (packages.spine.tests.test_console_dispatch.Dispatch.test_a_SECOND_assign_refuses_409_no_quiet_reassignment)
+Re-assigning is a decision somebody must make, not a write that ... ok
+test_a_SECOND_page_ack_refuses_409_with_the_STORES_own_sentence (packages.spine.tests.test_console_dispatch.Dispatch.test_a_SECOND_page_ack_refuses_409_with_the_STORES_own_sentence)
+A page answers ONCE. The second operator learns a colleague (or ... ok
+test_a_TERMINALED_cards_stuck_assignment_LEAVES_the_lane (packages.spine.tests.test_console_dispatch.Dispatch.test_a_TERMINALED_cards_stuck_assignment_LEAVES_the_lane)
+The terminal-orphan cure: the read excludes terminal bases ... ok
+test_a_body_with_EXTRA_fields_or_a_MALFORMED_fact_refuses_422_and_writes_NOTHING (packages.spine.tests.test_console_dispatch.Dispatch.test_a_body_with_EXTRA_fields_or_a_MALFORMED_fact_refuses_422_and_writes_NOTHING)
+`extra="forbid"` on every body: an ack smuggling an actor and an ... ok
+test_an_ACKNOWLEDGED_assignment_REFUSES_the_reassign (packages.spine.tests.test_console_dispatch.Dispatch.test_an_ACKNOWLEDGED_assignment_REFUSES_the_reassign)
+An acknowledged assignment is someone WORKING — taking work ... ok
+test_an_OTHER_SEATS_ack_refuses_403_an_acks_the_assignees_own_act (packages.spine.tests.test_console_dispatch.Dispatch.test_an_OTHER_SEATS_ack_refuses_403_an_acks_the_assignees_own_act)
+**THE GUARD IS THE LOCK'S TRUTH** (door 1's finding 3): a ... ok
+test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY (packages.spine.tests.test_console_dispatch.Dispatch.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY)
+The tenancy tooth, on this lane's own read: with no session ... ok
+test_pages_order_STALE_FIRST_then_longest_waiting (packages.spine.tests.test_console_dispatch.Dispatch.test_pages_order_STALE_FIRST_then_longest_waiting)
+The read's own ORDER BY: a page whose OWN ack clock already ran ... ok
+test_the_ACTS_refuse_401_without_a_session_and_write_NOTHING (packages.spine.tests.test_console_dispatch.Dispatch.test_the_ACTS_refuse_401_without_a_session_and_write_NOTHING)
+No cookie → the guard's flat 401 before any body runs, on all ... ok
+test_the_ASSIGNMENT_ack_starts_the_clock_and_seals_the_ASSIGNEES_statement (packages.spine.tests.test_console_dispatch.Dispatch.test_the_ASSIGNMENT_ack_starts_the_clock_and_seals_the_ASSIGNEES_statement)
+The row moves to `assignee_acknowledged` with its time (0049's ... ok
+test_the_ASSIGN_act_lands_row_seal_and_the_ack_clock (packages.spine.tests.test_console_dispatch.Dispatch.test_the_ASSIGN_act_lands_row_seal_and_the_ack_clock)
+**§5.4's DISPATCHER, ASSIGNING FROM PRODUCTION AT LAST.** The ... ok
+test_the_ON_BEHALF_close_is_the_DISPATCHERS_own_sealed_act (packages.spine.tests.test_console_dispatch.Dispatch.test_the_ON_BEHALF_close_is_the_DISPATCHERS_own_sealed_act)
+The third fork: a witnessed seat that is NOT the assignee ... ok
+test_the_PAGE_ack_seals_the_SESSIONS_human_and_FOLDS_clean (packages.spine.tests.test_console_dispatch.Dispatch.test_the_PAGE_ack_seals_the_SESSIONS_human_and_FOLDS_clean)
+**THE FIRST PRODUCTION CALL `acknowledge_page` EVER HAD.** The ... ok
+test_the_READ_refuses_unsigned_401_flat_and_ANSWERS_a_witnessed_seat (packages.spine.tests.test_console_dispatch.Dispatch.test_the_READ_refuses_unsigned_401_flat_and_ANSWERS_a_witnessed_seat)
+The lane was born gated beside its three acts: a witnessed seat ... ok
+test_the_REASSIGN_closes_the_old_row_mints_the_new_and_seals_BOTH (packages.spine.tests.test_console_dispatch.Dispatch.test_the_REASSIGN_closes_the_old_row_mints_the_new_and_seals_BOTH)
+The ruled edge, end to end: old row → 'reassigned' (its seal ... ok
+test_the_new_bodies_refuse_EXTRAS_and_INVISIBLE_reasons_422 (packages.spine.tests.test_console_dispatch.Dispatch.test_the_new_bodies_refuse_EXTRAS_and_INVISIBLE_reasons_422)
+The forbidden-extras family, sixth and seventh instances: a ... ok
+test_the_swept_ack_clock_IGNORES_reassigned_history (packages.spine.tests.test_console_dispatch.Dispatch.test_the_swept_ack_clock_IGNORES_reassigned_history)
+The escalation arm's WHERE covers `state = 'assigned'` only ... ok
+test_ANY_ROLE_THAT_REACHES_THIS_TABLE_AT_ALL_IS_DENIED_BOTH (packages.spine.tests.test_assignment.AssignmentSchema.test_ANY_ROLE_THAT_REACHES_THIS_TABLE_AT_ALL_IS_DENIED_BOTH)
+The law that binds the FUTURE, not just today's empty grant ... ok
+test_AN_ACK_STATE_WITHOUT_AN_ACK_TIME_IS_REFUSED_AND_SO_IS_ITS_TWIN (packages.spine.tests.test_assignment.AssignmentSchema.test_AN_ACK_STATE_WITHOUT_AN_ACK_TIME_IS_REFUSED_AND_SO_IS_ITS_TWIN) ... ok
+test_AN_ACK_WITH_NOBODY_TO_MAKE_IT_IS_REFUSED (packages.spine.tests.test_assignment.AssignmentSchema.test_AN_ACK_WITH_NOBODY_TO_MAKE_IT_IS_REFUSED)
+An ack is a statement by the person the work was given to. ... ok
+test_AN_ASSIGNED_ROW_MUST_NAME_ITS_SEAT_ITS_HUMAN_AND_ITS_CLOCK (packages.spine.tests.test_assignment.AssignmentSchema.test_AN_ASSIGNED_ROW_MUST_NAME_ITS_SEAT_ITS_HUMAN_AND_ITS_CLOCK)
+The docket this ledger carried for two slices, closed. A row ... ok
+test_AN_ASSIGNMENT_CANNOT_BE_ATTACHED_TO_ANOTHER_TENANTS_CARD (packages.spine.tests.test_assignment.AssignmentSchema.test_AN_ASSIGNMENT_CANNOT_BE_ATTACHED_TO_ANOTHER_TENANTS_CARD)
+TWO-SIDED. `card_id` alone is a surrogate PK and a G-17 rider ... ok
+test_AN_ASSIGNMENT_WRITE_CANNOT_CROSS_A_TENANT (packages.spine.tests.test_assignment.AssignmentSchema.test_AN_ASSIGNMENT_WRITE_CANNOT_CROSS_A_TENANT)
+The write path, not just the schema: `assign_card` takes a ... ok
+test_AN_UNASSIGNED_ROW_CARRIES_NOTHING_the_twin (packages.spine.tests.test_assignment.AssignmentSchema.test_AN_UNASSIGNED_ROW_CARRIES_NOTHING_the_twin)
+The other direction. `0042` shipped two CHECKs and `0044` ... ok
+test_A_DEADLINE_ALREADY_PAST_AT_ASSIGNMENT_TIME_IS_LAWFUL (packages.spine.tests.test_assignment.AssignmentSchema.test_A_DEADLINE_ALREADY_PAST_AT_ASSIGNMENT_TIME_IS_LAWFUL)
+Routing seals `ack_deadline` when it ROUTES; a dispatcher may ... ok
+test_A_DISPATCHER_ASSIGNS_AND_THE_ASSIGNEE_ACKNOWLEDGES (packages.spine.tests.test_assignment.AssignmentSchema.test_A_DISPATCHER_ASSIGNS_AND_THE_ASSIGNEE_ACKNOWLEDGES)
+§5.4's sub-machine, end to end, on a row that started ... ok
+test_A_SECOND_DISPATCHER_CANNOT_QUIETLY_WIN_THE_CARD (packages.spine.tests.test_assignment.AssignmentSchema.test_A_SECOND_DISPATCHER_CANNOT_QUIETLY_WIN_THE_CARD)
+The CAS refuses the quiet win — ~~one upsert; §5.4 has no ... ok
+test_A_SWEEP_THAT_CANNOT_SEE_ITS_TENANT_REFUSES_INSTEAD_OF_FINDING_NOTHING (packages.spine.tests.test_assignment.AssignmentSchema.test_A_SWEEP_THAT_CANNOT_SEE_ITS_TENANT_REFUSES_INSTEAD_OF_FINDING_NOTHING)
+**THE ONE SITE WHERE "A QUIET VETO" IS LITERALLY TRUE.** ... ok
+test_A_TERMINAL_CARD_TAKES_NO_ACKNOWLEDGMENT_EITHER (packages.spine.tests.test_assignment.AssignmentSchema.test_A_TERMINAL_CARD_TAKES_NO_ACKNOWLEDGMENT_EITHER)
+The sibling. When I cure, I sweep every sibling — the door ... ok
+test_A_TERMINAL_CARD_TAKES_NO_ASSIGNMENT (packages.spine.tests.test_assignment.AssignmentSchema.test_A_TERMINAL_CARD_TAKES_NO_ASSIGNMENT)
+§5.9 confines the sub-machine to `acknowledged → in_progress`. ... ok
+test_EVERY_CLOCK_ON_THIS_TABLE_IS_BOUNDED_AND_ORDERED (packages.spine.tests.test_assignment.AssignmentSchema.test_EVERY_CLOCK_ON_THIS_TABLE_IS_BOUNDED_AND_ORDERED)
+§5.4 is titled "clocks that cannot rot silently". `0048` ... ok
+test_EVERY_CLOCK_THIS_MODULE_ACCEPTS_MUST_BE_AN_INSTANT (packages.spine.tests.test_assignment.AssignmentSchema.test_EVERY_CLOCK_THIS_MODULE_ACCEPTS_MUST_BE_AN_INSTANT)
+A naive datetime is compared in the SESSION's timezone. A door ... ok
+test_NO_QUERY_SURFACE_ANYWHERE_DEPENDS_ON_A_RESTRAINED_COLUMN (packages.spine.tests.test_assignment.AssignmentSchema.test_NO_QUERY_SURFACE_ANYWHERE_DEPENDS_ON_A_RESTRAINED_COLUMN)
+§5.4: *no query surface, no export contains it*. Asked of ... ok
+test_NO_ROLE_A_DEPLOYMENT_CREATES_CAN_SELECT_A_RESTRAINED_COLUMN (packages.spine.tests.test_assignment.AssignmentSchema.test_NO_ROLE_A_DEPLOYMENT_CREATES_CAN_SELECT_A_RESTRAINED_COLUMN)
+DERIVED OVER EVERY ROLE THE CLUSTER HAS — **including the ... ok
+test_ONE_ASSIGNMENT_PER_CARD (packages.spine.tests.test_assignment.AssignmentSchema.test_ONE_ASSIGNMENT_PER_CARD)
+~~One assignment ever~~ — ONE OPEN PER CARD since 0122 (the ... ok
+test_THE_DEADLINE_BOUNDARY_IS_PAST_NOT_PRESENT (packages.spine.tests.test_assignment.AssignmentSchema.test_THE_DEADLINE_BOUNDARY_IS_PAST_NOT_PRESENT)
+§5.4 escalates a deadline that has PASSED. Exactly-now is not ... ok
+test_THE_SWEEP_NEVER_RETURNS_ANOTHER_TENANTS_STALE_CARD (packages.spine.tests.test_assignment.AssignmentSchema.test_THE_SWEEP_NEVER_RETURNS_ANOTHER_TENANTS_STALE_CARD)
+**A door falsified my own sabotage claim here.** I recorded in ... ok
+test_THE_WRITE_PATH_SEALS_BOTH_ACTS_and_the_mapping_gap_stays_known (packages.spine.tests.test_assignment.AssignmentSchema.test_THE_WRITE_PATH_SEALS_BOTH_ACTS_and_the_mapping_gap_stays_known)
+**THE SENTINEL'S SECOND FIRING, REWRITTEN AS ITS OWN MESSAGE ... ok
+test_a_REASSIGNED_history_row_is_LAWFUL_company_for_an_open_one (packages.spine.tests.test_assignment.AssignmentSchema.test_a_REASSIGNED_history_row_is_LAWFUL_company_for_an_open_one)
+The other half of 0122's unique swap, without which the ... ok
+test_the_ACK_ADVANCES_THE_CARDS_RESOLVE_AXIS_clocked_and_sealed (packages.spine.tests.test_assignment.AssignmentSchema.test_the_ACK_ADVANCES_THE_CARDS_RESOLVE_AXIS_clocked_and_sealed)
+§5.9's FIRST resolve transition, driven end to end at last ... ok
+test_the_ACK_TIME_and_its_CLOSER_travel_together (packages.spine.tests.test_assignment.AssignmentSchema.test_the_ACK_TIME_and_its_CLOSER_travel_together)
+0122's both-or-neither (`assignment_states_ack_is_named`, ... ok
+test_the_DETECTOR_CARRIES_NO_PERSON (packages.spine.tests.test_assignment.AssignmentSchema.test_the_DETECTOR_CARRIES_NO_PERSON)
+**The door's P0, one layer down.** A list of (worker, card) ... ok
+test_the_DETECTOR_FINDS_ONLY_CLOCKS_THAT_ACTUALLY_RAN_OUT (packages.spine.tests.test_assignment.AssignmentSchema.test_the_DETECTOR_FINDS_ONLY_CLOCKS_THAT_ACTUALLY_RAN_OUT)
+Five cards, one stale — and each of the four that are not ... ok
+test_the_RESTRAINED_SET_COVERS_EVERY_PERSON_SHAPED_COLUMN (packages.spine.tests.test_assignment.AssignmentSchema.test_the_RESTRAINED_SET_COVERS_EVERY_PERSON_SHAPED_COLUMN)
+The gap this file's own shape leaves, named. `RESTRAINED` is ... ok
+test_the_sealed_acts_REACH_THE_PERMANENT_CHAIN (packages.spine.tests.test_assignment.AssignmentSchema.test_the_sealed_acts_REACH_THE_PERMANENT_CHAIN)
+**THE M5a LESSON, APPLIED AT BIRTH: staging is not the record; ... ok
+
+----------------------------------------------------------------------
+Ran 65 tests in 52.892s
+
+OK
+Owned PostgreSQL container absent after label-checked cleanup.

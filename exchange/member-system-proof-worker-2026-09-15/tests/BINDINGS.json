@@ -1,0 +1,43 @@
+{
+  "scope": "Independent prospective preparation only; no service or test execution",
+  "tier": "T0/off-cliff/exchange-only",
+  "files_sha256": {
+    "exchange/member-system-proof-worker-2026-09-15/tests/test_worker_chain_independent.py": "1519659ce888db7d5650fc7e7af16df485eaaf4f24624bfa94374a521c04593d",
+    "exchange/member-system-proof-worker-2026-09-15/tests/PREPARATION.md": "4c5d56d1702306aaab922b454fce94bc9dab96285706bd57a7d3c96b1a852449",
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/anchor.py": "745873d05844a740dffaf346313e779a22533357a14e2758adcff8ba3eeb59b9",
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/anchor.patch": "b11a67b55027e76a56b9067ff647ea3822f9eceb3af913899e0179bc942c5d6b",
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/worker.py": "34078f727ba85576603fa089fec4de74905e64b33dcd83ce241e156d4ae932ee",
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/worker.patch": "0ca79fa724040277753c33921427b98afc94acd0b9888f4bedb52357a60b2b93",
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/worker_chain.py": "e1f4a400777b91f879fc61ab2fb37ea33d367eb2ce68a9fbe642238096187bb7",
+    "exchange/member-system-proof-preparation-2026-09-15/db-tests/test_postgres_proof_independent.py": "b4fd3c1544abb76d30996d6ff1a29488af0dde85d34bd27b5b888db7a9d4a944",
+    "exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py": "2403f0f10b225c6f1edbf04d6b7d2cb39f52362aa88cb2b957e47bea6acf530b",
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/export.py": "5124f02a8a724a099886002e0febbd3dffde3ed76df6bde1600e82123acab31a",
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7",
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/store/merkle.py": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7",
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/tenancy.py": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/tenant_checkpoints.prospective.sql": "5b4dec4592a094593daa835843a9d9244ea10d0617c361eb238b298886c84336",
+    "packages/spine/store/fold.py": "3ab6394a391318d3392b8735e57cc48fd692a7f38fd9559a5a284f26497193f6",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+  },
+  "methods": [
+    "test_extracted_beat_passes_explicit_ca_to_real_chain",
+    "test_extracted_beat_reports_chain_error_and_continues_then_retries",
+    "test_empty_tenant_and_zero_head_do_not_sign_or_insert",
+    "test_system_staging_worker_receipt_file_and_unchanged_cadence",
+    "test_mixed_worker_preserves_card_counts_and_full_proof_coverage",
+    "test_sign_exception_keeps_folded_events_and_retry_repairs",
+    "test_invalid_authority_digest_and_token_attempts_insert_nothing",
+    "test_invalid_historical_receipts_remain_and_valid_replacement_exports",
+    "test_changed_ca_rechecks_receipts_and_adds_a_valid_replacement",
+    "test_missing_signer_or_ca_keeps_folding_and_legacy_card_anchoring",
+    "test_direct_api_requires_ca_and_signer_before_empty_or_cached_result",
+    "test_wrong_admin_tenant_refuses_before_folding_queued_staging",
+    "test_mismatched_or_rewound_chain_state_refuses_without_signing",
+    "test_missing_chain_state_with_existing_events_is_not_empty"
+  ],
+  "method_count": 14,
+  "validation": "AST parsing only",
+  "full_worker_import": false,
+  "beat_instrumentation": "Every unrelated organ replaced by explicitly inert functions; exact chain body remains real",
+  "root_runtime_review_and_execution": "Not established by this preparation"
+}

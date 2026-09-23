@@ -1,0 +1,53 @@
+{
+  "scope": "Independent session-v2 bounded cure recheck; 42 frozen candidate sources rehashed unchanged after checks. Original refusal and eight probes preserved.",
+  "subject": {
+    "README.md": "5ae4163d9585c7f17229b21077d8ddbabddcd7c526b0df239673e1cd875e8d95",
+    "source-manifest.json": "21436bd666f7f410caf6ef9d5abe0d94f6293751311fce54f330b9f0dc44fc6b",
+    "public-refusal-only.patch": "b354df3133caa8ccc55f348c04e8a57179b9c7e172d5063ea3c85970f717d96b",
+    "candidate.patch": "4a6d7e20cc6cab5374abd1db95bfccefee982bbd7822042e203317c97543d836"
+  },
+  "evidence": {
+    "prepare.py": "0601943356dd96bfa34981bf99b383eb9e173fbe122a62b0a1881f1bc52b4ff4",
+    "source-verification.json": "18d363082ec5349fc3515d675cc601232b905323f097ecf54313f820f0d0183a",
+    "vitest.config.mjs": "9bc97b544425f2972ae96e4adf4ba572081b929d938b104a07d7475dcd3aa55e",
+    "maintained.config.mjs": "5d720013c1618bcf0536853a5aa4759b149d94cf64017624e95408b88d43dffa",
+    "candidate/web/tsconfig.json": "df90d66da8f1fabab8e9932bc4fd0a2ac7e5b98a360b85d9b23cad1d55b92b6b",
+    "probes/public-refusal.test.tsx": "7aacdd718a4733e8ecba7b094560075171763a43317f2987acdf8f7bc2359480",
+    "probes/public-states.test.tsx": "0a2c0c5cd1ff40ae32fc428575d593137f72f4cc9398ff09b04d6c05e650811a",
+    "original-eight.txt": "6e9288c89efbd0e0100fcf33a550baebfecaa817d850f6b774b3f941f6ce3620",
+    "probes/successor-boundaries.first.txt": "e2d0188d5338ebf394713006b9c1998ac84598530020ed8b2fc936f5fa30a78f",
+    "successor-boundaries.txt": "52b9ac6f4d6d254ecdeab1e0b014ea46eb3c6f733169953a081736093d74ce51",
+    "probes/successor-boundaries.test.tsx": "cb87442bebfe18fc69f483bfee556e2f6e00abe236ae392364159c31de4a47dc",
+    "successor-boundaries-final.txt": "ff61b4ef179d6e15ec1492b73311462f3c12147b430952b11a3b021b7fa3247b",
+    "maker-23.txt": "10748b5490f2626bc8b09258f623047f99fee1e4d5f57d33bd3457a867b387d8",
+    "changed-premise.txt": "2c1bc3a7f9ce94c10ba9c29be18de0c0fb6a44ec9e5e5047d22219412a996e22",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "types-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "prior_refusal_sha256": "5f9adfbbea6d6f7bcb9765190013e2e4c4f6e19a640163b5f77a2e2810f201ca",
+  "tests": {
+    "original_eight": {
+      "pass": 8,
+      "log": "original-eight.txt"
+    },
+    "independent_successor": {
+      "pass": 7,
+      "diagnostic_not_approval": 1,
+      "log": "successor-boundaries-final.txt"
+    },
+    "maker_new": {
+      "pass": 23,
+      "log": "maker-23.txt"
+    },
+    "changed_premise": {
+      "pass": 3,
+      "log": "changed-premise.txt"
+    },
+    "strict_typescript": {
+      "exit_code": 0,
+      "log": "types-final.txt",
+      "bytes": 0
+    }
+  },
+  "instrument_note": "All executions passed. First seven-case source/log retained; strengthened private-context witness to assert RAW text existed before revocation and use exact textContent checks afterward, avoiding whitespace-normalizing queries. Final seven cases and strict TypeScript rerun. No product edits."
+}

@@ -1,0 +1,100 @@
+{
+  "status": "Frozen typed-domain retained37 preparation; exact test/instrument review and actual execution remain owed",
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/tests/PREPARATION-REGRESSION-v6.json",
+    "bytes": 107812,
+    "sha256": "1a88be07f6ad02196b199100b44e971cb0dd793d3711f3822193e6d8502cb4b7"
+  },
+  "source_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v6.json",
+    "bytes": 41890,
+    "sha256": "89adc943c52af140583eb5720050e2b3cfb3eb8242aa8a828393068d5880fd5d"
+  },
+  "source_review": {
+    "path": "exchange/inference-whole-pass-2026-09-23/SOURCE-REVIEW-v6.md",
+    "bytes": 8864,
+    "sha256": "e176db70bdf29d31e52f567c0f775620a10d33aa0b0a40626b883cc7dc73e413"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/tests/PREPARATION-v3.json",
+    "bytes": 108930,
+    "sha256": "6caa21d449d8314bb5685d96251737a67de52dd2f9d12bb0c25e0d894b4ff11e"
+  },
+  "preserved_failed_preparation_v5": {
+    "path": "exchange/inference-whole-pass-2026-09-23/tests/PREPARATION-REGRESSION-v5.json",
+    "bytes": 102090,
+    "sha256": "7b7283a08a9c6efacfe05f4acefdd4a2df5d34ec05b218ee140d00f401c0ce6d"
+  },
+  "preserved_failed_bindings_v5": {
+    "path": "exchange/inference-whole-pass-2026-09-23/tests/BINDINGS-REGRESSION-v5.json",
+    "bytes": 3076,
+    "sha256": "c3beedd007d47cc5a6d9a623c0249837bba9d90b8c2b2b963912543987360cd4"
+  },
+  "preserved_failed_v5_outcome": {
+    "path": "exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v5/OUTCOME-run01.md",
+    "bytes": 11515,
+    "sha256": "fcde4455c59b999ca7e8d934950d8dc7823947b8bd69896de60a5bc77da161f4"
+  },
+  "ordered_predecessor_outcome": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/rehearsal-v3/OUTCOME-run01.md",
+    "bytes": 11673,
+    "sha256": "2c48c6aa460517f0e566e6237b66942aac4917e74d0f061a4aa550abe9052f5d"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION.md",
+      "bytes": 2615,
+      "sha256": "b8ac787c317d794038f13495a53439e6b1d2a61c1d0e022a1eda0dda83361af1"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/regression-grants.sql",
+      "bytes": 369,
+      "sha256": "87e5c878381cf60a130551502f563aa7d5235eeb578b6b1d1a61ae9c05de6f6b"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION-v2.md",
+      "bytes": 2320,
+      "sha256": "2a4104e04d86820a1051fd6775f2ba055d84450c77c8dde029bd90531834cac2"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py",
+      "bytes": 39393,
+      "sha256": "ae2244470fcddb51011a90789a3a7cc9a08e19755d9d607a29deed1f0a7317f3"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/ordered-regression.patch",
+      "bytes": 3432,
+      "sha256": "f3dab7ce03d37f0666f25e0bf9d9be43b658a4ea5d8f2fda08d34ce60e82c990"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION-v3.md",
+      "bytes": 1980,
+      "sha256": "26176f10c309a41b61894815712efeab4ed891bd9c26731b2f0f8c31ef371f02"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION-v4.md",
+      "bytes": 1824,
+      "sha256": "78e43fa82800376348fdd498e3f9c2f1922545bdb8037de07c540ecdbf75617f"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION-v5.md",
+      "bytes": 2226,
+      "sha256": "440e713b75fa8308c4021e624226616eff8e25146771bc9b155fc74d77cad78a"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION-v6.md",
+      "bytes": 4449,
+      "sha256": "b2955298f846a8000b18a78e268eb35cccbe664ff80eb4d29f282264db9c92d4"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/test_composition_regression_v6.py",
+      "bytes": 31303,
+      "sha256": "c74b93adc63d04f634d7cfb2a2b13c841cd21e74cdcc8389ca0ab50cb6cbbda2"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/composition-regression-v6.patch",
+      "bytes": 3967,
+      "sha256": "c58bb07a107c5d6017d8d00e7570cabfe5ecf44b6bc0b17a2f49ed3e3fe33e6a"
+    }
+  ]
+}

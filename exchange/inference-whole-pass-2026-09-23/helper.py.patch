@@ -1,0 +1,41 @@
+--- exchange/inference-ordered-observer-2026-09-20/candidate02/helper.py
++++ exchange/inference-whole-pass-2026-09-23/candidate01/helper.py
+@@ -17,7 +17,7 @@
+ 
+ _COLUMNS=('tenant_id','attempt_id','settlement_id','acceptance_id','run_id','staging_id','dispatch_id',
+           'request_id','logical_run_at','prompt_hash','source_refs','identity_observation::text','requested_echo','metering::text',
+-          'observer_version','observer_snapshot::text')
++          'observer_version','observer_snapshot::text','runner_diagnostic')
+ 
+ 
+ @dataclass(frozen=True, slots=True, repr=False)
+@@ -40,6 +40,7 @@
+     metering_bytes: bytes
+     observer_version: int = 1
+     observer_bytes: bytes | None = None
++    runner_diagnostic: str | None = None
+ 
+     def metering(self):
+         return json.loads(self.metering_bytes)
+@@ -133,8 +134,11 @@
+     if prior == (1,):
+         # Historical retry only: the original SQL compares every ID/fact/meter.
+         # No absent row creates a new unsequenced terminal through this helper.
+-        require(s.observation is None)
++        require(s.observation is None and s.runner_diagnostic is None)
+         conn.execute('SELECT spine.store_fictional_terminal_meter(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)', arguments)
++    elif s.runner_diagnostic is not None:
++        conn.execute('SELECT spine.store_fictional_diagnosed_terminal(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
++                     (*arguments,Jsonb(s.observer_wire()),s.runner_diagnostic))
+     else:
+         conn.execute('SELECT spine.store_fictional_ordered_terminal(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+                      (*arguments, Jsonb(s.observer_wire())))
+@@ -175,7 +179,7 @@
+     if prior is not None:
+         require(prior==(acceptance_id,run_id,staging_id,'nonpositive'));return meter
+     facts=attempts.read_fictional_attempt(conn,tenant_id=tenant_id,attempt_id=attempt_id).settlement.facts
+-    failure='truncated' if facts.outcome=='truncated' else facts.error_code
++    failure=meter.runner_diagnostic or ('truncated' if facts.outcome=='truncated' else facts.error_code)
+     requested=conn.execute("SELECT convert_from(manifest_bytes,'UTF8')::jsonb->'body' FROM spine.inference_configurations "
+         'WHERE scope_id=%s AND configuration_id=%s',(a.scope_id,a.configuration_id)).fetchone()[0]
+     handle=PassHandle(tenant_id,a.card_id,a.pass_id,a.pass_generation)

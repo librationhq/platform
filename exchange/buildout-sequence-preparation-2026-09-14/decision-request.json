@@ -1,0 +1,21 @@
+{
+  "question": "R1/R2 exact amendment wording",
+  "asked_through": "functions.request_user_input_async",
+  "delivery_result": {
+    "accepted": true
+  },
+  "recorded_at_utc": "2026-09-14T03:44:39.872308+00:00",
+  "status_at_recording": "pending; delivery accepted is not founder approval",
+  "recommended_option": "Approve exact R1/R2 wording (Recommended)",
+  "other_option": "Revise the wording before approval",
+  "artifact": "README.md and its linked 01-record-selections.patch / 02-sequence-and-authority.patch",
+  "scope": "Exact wording only; actual prior-base record, genuine founder authorship, reviews, full oracle, reserved merge and session-close/start event remain separate.",
+  "other_pending_questions": [
+    "hidden twin/canary custody",
+    "willing people/resources/windows",
+    "exact keeper seat/trigger",
+    "D10 wording authority",
+    "D11 paired model-quality gates"
+  ],
+  "explicit_stop": "No actual amendment, canon/product edit, landing, activation or parked-package action performed."
+}

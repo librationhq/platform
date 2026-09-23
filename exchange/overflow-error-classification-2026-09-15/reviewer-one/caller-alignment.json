@@ -1,0 +1,21 @@
+{
+  "expected": "Preparation applies the same deterministic input contract before offering review.",
+  "observed": "effective_payload returned unchanged malformed reporter_ref; the same shared validator rejected those prepared fields.",
+  "field_malformed_before_preparation": true,
+  "field_changed_after_preparation": false,
+  "preparation_returned": true,
+  "shared_validator_exception": "InvalidIntakePayload",
+  "detail": "reporter_ref must be a string or None",
+  "aligned": false,
+  "scope": "No database started by this check. run01 independently measured actual review HTTP200 then final HTTP409 with identical input and no persistence change.",
+  "source_bindings": {
+    "packages/spine/intake/damper.py": {
+      "path": "exchange/overflow-error-classification-2026-09-15/files/packages/spine/intake/damper.py",
+      "sha256": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039"
+    },
+    "packages/spine/console/quarantine_review.py": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/quarantine_review.py",
+      "sha256": "5003d92443db59619f46c13ea80bd2c809704bc17e9e8c3923bc4aba42509a53"
+    }
+  }
+}

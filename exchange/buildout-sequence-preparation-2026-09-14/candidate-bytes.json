@@ -1,0 +1,64 @@
+{
+  "status": "prospective, unratified, unapplied to actual source; no commits",
+  "source_population": {
+    "fix_plan.md": {
+      "sha256": "3c26470a7f21d1765b21d1560ec63262acac1e2e905f14a0843dc8723ed43427",
+      "bytes": 1502806
+    },
+    "CAMPAIGN_CONTRACT.md": {
+      "sha256": "da40bbda9a43cdafac4cb6e9d34cf81df8fd77bcf2a83a45d1a1c3dacee08bf9",
+      "bytes": 18377
+    },
+    "exchange/STANDING_AUTHORITY.md": {
+      "sha256": "38452994dafa9ab68debd98016497624a704ddaed625f7d7d445779235380b7f",
+      "bytes": 10366
+    },
+    "evals/check_pins.py": {
+      "sha256": "9d6764ac88e497425f2a2770a6fc0aa3e0e1b105c08d263b5e47e783e837f8bc",
+      "bytes": 16396
+    },
+    "DECISIONS.md": {
+      "sha256": "e47d25ddf098df9e5b9736665334274bf7188e59c59f4ba6af91418e56e2449b",
+      "bytes": 293760
+    }
+  },
+  "fragments": {
+    "selections-record.md": {
+      "sha256": "aa6534d4e497f5206447a2bf4e237bd8e686576607e2a361089f71f800d50be9",
+      "bytes": 6065
+    },
+    "contract-addendum.md": {
+      "sha256": "c5de9facf4200cbd8f769e278acae2c41b2be13828f85d0c88394a51db7be395",
+      "bytes": 3955
+    },
+    "standing-addendum.md": {
+      "sha256": "18f25e79ea5bca873570ce0c64b6c268120a70f3b0217356a0ba00e9cc7f8b64",
+      "bytes": 2497
+    }
+  },
+  "stage1": {
+    "fix_plan.md": "341247fc12399dae35660a1c204fdf189dd916ba63c7ac90a1e1f15c4f2f99ec",
+    "CAMPAIGN_CONTRACT.md": "da40bbda9a43cdafac4cb6e9d34cf81df8fd77bcf2a83a45d1a1c3dacee08bf9",
+    "exchange/STANDING_AUTHORITY.md": "38452994dafa9ab68debd98016497624a704ddaed625f7d7d445779235380b7f",
+    "evals/check_pins.py": "9d6764ac88e497425f2a2770a6fc0aa3e0e1b105c08d263b5e47e783e837f8bc",
+    "DECISIONS.md": "e47d25ddf098df9e5b9736665334274bf7188e59c59f4ba6af91418e56e2449b"
+  },
+  "stage2": {
+    "fix_plan.md": "bae0c5d285a7dd366f06dfc95d20dc5ddbc6a5a3f061e2f4c9cb1c316c7c63b4",
+    "CAMPAIGN_CONTRACT.md": "b0b4d5df36df9ef44511615c3ab826d25038f509f0b038e69098fe1185625d97",
+    "exchange/STANDING_AUTHORITY.md": "24434674dfe730fe6602db97f92f4bb0dfd20292f354c3cd0c8a3d9e457ff362",
+    "evals/check_pins.py": "3c9ec1152cbc84c2e7d1c2b8664d83ed891410d06bc4db3fec6ff30782dcd104",
+    "DECISIONS.md": "a57d114ba58881c04e7985e4752af3a006e48526717f3edea57c8f631886504a"
+  },
+  "patches": {
+    "01-record-selections.patch": {
+      "sha256": "025a14211176e606dae0f7e19bd04a9a574480e9394b57f85c7b81ec9d2fb1ee",
+      "bytes": 6338
+    },
+    "02-sequence-and-authority.patch": {
+      "sha256": "f533086fb0fe347b28993bd8b3c8e05fc8e811992ada50bc7fe127a0630a1dc4",
+      "bytes": 12070
+    }
+  },
+  "scope": "5 actual source files read; only preparation-directory artifacts written outside disposable fixture"
+}

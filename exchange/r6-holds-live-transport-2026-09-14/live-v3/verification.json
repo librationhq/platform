@@ -1,0 +1,50 @@
+{
+  "status": "bounded actual cancellation-ownership witness; independent reviews and enactment separate",
+  "checks": {
+    "browser_bindings": 50,
+    "backend_bindings": 31,
+    "frozen_actual_originals": 21,
+    "actual_preparations": 4,
+    "controlled_cancelled_replies": 2,
+    "actual_finals": 2,
+    "stages": 2,
+    "lost_final_submissions": 1,
+    "owned_database_cleanup": "passed"
+  },
+  "files": {
+    "README.md": "d2b8c148f02c4db7b7ab0fdd8dcef0a4a89f7e2a22ec00402f2db52023c89876",
+    "verify.py": "8f12c44aefabeb4fcea149d416d9b0633c0a0ceb3e11e5597d4efe649c6ed506",
+    "final-checks.json": "5e7b0a0c568c6b7d211c28037cb96d2a0e6ab444bb7ca6bdadf638786ff17300",
+    "snapshot-manifest.json": "e0d6333612ee8f162eaa51561b1ebacd54555bcd8ed6d1034e952993b5b341eb",
+    "server.py": "9a2e8fe29d943b19e553b6f7e022940c9d6bdb9fc880a8de54f4845e0bfa1749",
+    "live-main.tsx": "006c05d453562fa148bc03e20e5d7c02e746813fdb199b7c717fe580d020e1da",
+    "live.html": "6baee3e506b453c9a14dc0c6ecd6a488bb6f9047dfef1a56edf90bc0bb5af210",
+    "vite.config.mjs": "d29f0cee73f825f4a486d23def2676f77d028f89969155bdf4764110701bc3b4",
+    "initial-database.json": "bf7f1d94d7bf8b3c2dc450bd0f84c35024b34ddb8c8346c348783d54af2212be",
+    "final-database.json": "85b09857019a4e9424c1e4ab3830c8f45e3477294a18f7cfcd1c114619419f8e",
+    "actual-action-responses.jsonl": "48c3f8e685d2e1b82eb1130f8c6a2b3ade4fa31ea39f3acacd60f66ddc982417",
+    "delayed-preparations.jsonl": "aa92ee5fb9c6d0a82d0fbc34ae84c73718a7dd77f7722893f9a4715aa6a1ebbe",
+    "released-preparations.jsonl": "2963a57d2fcf80479bebf90d97d17d59bd600746a5f2b2b1535e2949d6c2fee4",
+    "lost-response.json": "4bab44446f4b4ae10f2791b58757b5e272b0d78b12fefc66cc75652074dcd31b",
+    "server-log.txt": "75ead499bac5c8c05243c1698845994134d808951a70efd64afa97bdb5ef8829",
+    "vite-log.txt": "cd6e09efea99ef1251ee5192865a727cc49122b55703708274c28d5afc447623"
+  },
+  "browser_observations": {
+    "tab": 11,
+    "late409": "new B final remained enabled; no reload requirement; outside fixture release button retained focus",
+    "late_malformed200": "new D final remained enabled; no reload requirement",
+    "native_final_activation": [
+      "Tab then Enter for B",
+      "Tab then Space for D"
+    ],
+    "B": "returned recorded receipt; cancelled A absent",
+    "D": "actual200 replaced502; unknown retained after reread; cancelled C absent; no repeated final",
+    "developer_errors_and_warnings": [],
+    "cleanup": {
+      "browser": "closed",
+      "vite1112_exit": 130,
+      "api16273_exit": 0,
+      "worker4283": "removed"
+    }
+  }
+}

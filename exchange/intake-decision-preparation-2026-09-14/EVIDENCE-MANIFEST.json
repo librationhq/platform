@@ -1,0 +1,58 @@
+{
+  "captured_at_utc": "2026-09-14T06:09:43.934893+00:00",
+  "status": "Independently reviewed unratified entry contract and prompt candidates. No remaining material finding within the reviewed preparation scope. Whole R3 implementation, complete generation, consumer amendment and qualification remain unfinished.",
+  "artifact_sha256": {
+    "ENTRY-CONTRACT-CANDIDATE.md": "158df7b12c84d77ead08edc1ee0de2ba830eacd90f014552b8f538cd9911f925",
+    "U1-TURN-CANDIDATE.txt": "0fb946ecd7b27536549e2256b1a1631dda38bb7f67ae17a0afb3824a6dc19dae",
+    "U4-TURN-CANDIDATE.txt": "c1036ae27a6e8b8bac2cc9bc281d20eddd36729556ec04888a853bcadab37548",
+    "U1-CONTEXT-HEADER-CANDIDATE.txt": "df52e0161f689d7d846d35830a172deba9c03000ca43e0155e52c7c258a4b35a",
+    "U1-FIRST-PERSON-DRAFT.txt": "3ff26907c7d0d4e9bd48455f84be05b7031770230d2ae4ca64f5c0d5b4322d15",
+    "U4-FIRST-PERSON-DRAFT.txt": "3144ab0cdf87f9d16c142f88d12bfee2c7fe70a8a2a2ec21d63d1f696f0c84aa",
+    "prompt-candidate-digests.json": "776f86661d12897cfdced261adecec73c1d6bb5b5125c593b90564bca8990e84",
+    "prompt-candidate-digests-final.json": "5059225f8eebcec24033b5b1cb16a241b9452d376504ebdc8cc6480157bc043f",
+    "characterize_emergency_signal.py": "f07d0443e836778518155bcad31e866652671f1561db6685a85cf9d6e4ed215c",
+    "characterization.json": "5faf058d5359801d047721d0f330c9c07f29a9c71134137109e3e8a3e19f569f",
+    "independent-evidence-review.md": "29b2534dfa09aa2378480f020a6f904a8a075ce3c14ed1c28ade4543e7123a50",
+    "independent-contract-review.md": "9b4760843ca99132df648ee15449415fb1a235c39ff13570cbddbadef677d6b3"
+  },
+  "current_source_sha256": {
+    "packages/spine/api/app.py": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+    "packages/spine/intake/intake.py": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+    "packages/spine/intake/tripwire.py": "fc680aedcb127350538fd7c789821c663144680c3e75b88f48d2f06ca460de02",
+    "packages/spine/intake/damper.py": "f67931f8ea76d139d9ba697cfb8f68f862a1ce807bd308ce4d35421c51d2ec46",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "web/src/SafetyLine.tsx": "8a8ad2f2b62f504bd3ebe1d570de3d46c6bb4a310d1ea7713281c05543ccfa17",
+    "web/src/EmergencyHelp.tsx": "603462b0eaec7488b0b455c66a881ad7806979dfca0e5d3435aa66dd2f033d41",
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+  },
+  "current_prompt_source_sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+  "current_sources_match_characterization": true,
+  "reviewed_candidates_unchanged": true,
+  "frozen_cure_check_this_turn": {
+    "submitted_paths": 21,
+    "all_unchanged": true,
+    "instrument": "Explicit 21-path allowlist validated against submitted_files before hashing; not a whole-repository digest."
+  },
+  "primary": {
+    "branch": "main",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "porcelain": ""
+  },
+  "worktree": {
+    "branch": "codex/approval-review-regression",
+    "head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233"
+  },
+  "evidence": {
+    "cases": 10,
+    "independent_reproductions": 2,
+    "scope": "Selected actual SMS and intake function bodies with scripted dependencies and real lexical helper; exact deterministic JSON reproduced. Raw content still passes through the submission boundary. No actual API, database, queue, carrier, rendering, model, clinical or service qualification."
+  },
+  "review_corrections": [
+    "Made eligibility an exact per-person/event conjunction with assessed not_reported context; unknown/conflicting values cannot qualify.",
+    "Removed an unsupported first-person-only restriction from proposed protective-marker text; preserved superseded candidate bytes and digest history. Exact new text remains unratified."
+  ],
+  "decision_requests_pending": 9,
+  "new_question": false,
+  "next_work": "Complete the exact guidance/contact event and consumer amendment and coherent input-generation details before representing whole R3 as ready for enactment. Implementation and qualification remain separately owed under the reserved authority.",
+  "explicit_stop": "This bounded report-only preparation is complete. Product, canon, safeguards, existing frozen cure and all four parked packages were not changed or advanced. No landing or activation. No live worker job remains. The full platform remains incomplete; existing unanswered reserved requests retain their status."
+}

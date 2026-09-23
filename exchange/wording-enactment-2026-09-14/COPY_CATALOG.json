@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "key": "review:summary",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "Audience summary"
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "navigation-or-field-label",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "ReviewSignPanel details presents a safe summary of the authenticated approval review.",
+      "reviews": []
+    },
+    {
+      "key": "review:attribution",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "Notice owner: {review.owner_ref}. Criteria version: {review.view.criteria_version}."
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "navigation-or-field-label",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "Both values come from the same authenticated approval-review response; owner_ref is notice ownership and criteria_version is a version.",
+      "reviews": []
+    },
+    {
+      "key": "review:limit",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "This view does not show restricted audience details."
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "existing-implementation-limit",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The reduced projection omits private audience basis for every case; the statement is unconditional and reveals no protected-case branch.",
+      "reviews": []
+    },
+    {
+      "key": "review:reload",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "Reload review"
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The button increments generation and re-reads the approval review; it does not approve or send.",
+      "reviews": []
+    },
+    {
+      "key": "review:invalid",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "The review could not be verified. Reload it before approving."
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The response format, notice, acting seat, commitment and view checks failed; the panel withholds an approvable review.",
+      "reviews": []
+    },
+    {
+      "key": "review:unavailable",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "The review is unavailable."
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The approval-review HTTP read failed without usable server detail; no cause or outcome is invented.",
+      "reviews": []
+    },
+    {
+      "key": "seat:out",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "no operator signed in"
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "Only the explicit HTTP401 branch sets out after the separate session-read cure; 200/null or malformed bodies set error. This is the console session, not a claim that no campus operators exist.",
+      "reviews": []
+    },
+    {
+      "key": "seat:unavailable",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "the seat could not be read"
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The error branch covers non-OK responses other than401, invalid or empty successful bodies, JSON failures and transport failures; none is relabeled as signed out.",
+      "reviews": []
+    },
+    {
+      "key": "posture:minutes",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "${mins}m ago"
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "navigation-or-field-label",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "since() labels the computed nonnegative elapsed minutes from the supplied recorded timestamp; invalid/missing timestamps remain blank. This is formatting, not a claim of checked clock synchronization.",
+      "reviews": []
+    },
+    {
+      "key": "posture:hours",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "${hours}h ago"
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "navigation-or-field-label",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "since() labels whole elapsed hours after60minutes and before24hours from the supplied timestamp. No activation deadline is introduced.",
+      "reviews": []
+    },
+    {
+      "key": "posture:days",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "${Math.floor(hours / 24)}d ago"
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "navigation-or-field-label",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "since() labels whole elapsed days after24hours from the supplied timestamp. No activation deadline is introduced.",
+      "reviews": []
+    },
+    {
+      "key": "posture:error",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "The switch returned an error response (${r.status})."
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The fetch returned a non-OK HTTP response without usable detail. This sentence does not claim that the switch had no effect or that retrying is safe.",
+      "reviews": []
+    },
+    {
+      "key": "signin:retired",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "This campus signs in through its identity provider."
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "existing-interface-instruction",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "Only the login HTTP 410 branch without string detail uses this fallback. packages/spine/api/session.py raises _PASSWORD_RETIRED when oidc.provider() is present. The existing campus-account link is separately docketed; this entry changes neither access nor the sign-in flow.",
+      "reviews": []
+    }
+  ]
+}

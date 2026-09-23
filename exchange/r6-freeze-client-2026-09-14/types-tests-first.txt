@@ -1,0 +1,4 @@
+exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/CampusSends.test.tsx(78,66): error TS1005: ',' expected.
+exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/CampusSends.test.tsx(78,67): error TS1005: ';' expected.
+exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/CampusSends.test.tsx(101,1): error TS1128: Declaration or statement expected.
+exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/CampusSends.test.tsx(101,2): error TS1128: Declaration or statement expected.

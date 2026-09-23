@@ -1,0 +1,21 @@
+{
+  "author": "/root/member_record_client_review_two",
+  "completed_on": "2026-09-18",
+  "change": "Append deployment-seating versus product-grant distinction and explicit next-step preference; no source or prior report text changed.",
+  "prior_evidence": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/assessment/EVIDENCE.json",
+    "sha256": "0ec6e4b11d11870bed09c4f51d398e52e825aaccf531cfa947761b083ceeb8a2"
+  },
+  "preserved_report_prefix": {
+    "bytes": 5393,
+    "sha256": "b6835ee4bd0700158123ba62a4239d69818722c4b6d35ee2c1dac85d8c6c5f8f"
+  },
+  "report": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/assessment/REPORT.md",
+    "sha256": "1a200def65093674999de0fa6ea14629ef6f8cdb045791ca668051b963aa2e79",
+    "bytes": 5892,
+    "words": 682
+  },
+  "runtime_performed": false,
+  "status": "Assessment complete; stopped."
+}

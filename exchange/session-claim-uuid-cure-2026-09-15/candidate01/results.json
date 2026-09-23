@@ -1,0 +1,88 @@
+{
+  "run": 14,
+  "success": true,
+  "selected": [
+    "test_session_claim_uuid.SessionClaimUUID.test_actual_password_login_mints_canonical_claim_and_public_seat",
+    "test_session_claim_uuid.SessionClaimUUID.test_bad_signature_expiry_and_flow_refuse_before_checkout",
+    "test_session_claim_uuid.SessionClaimUUID.test_database_login_is_nonowner_and_context_resets_after_each_entry",
+    "test_session_claim_uuid.SessionClaimUUID.test_disabled_current_seat_refuses_signed_urn",
+    "test_session_claim_uuid.SessionClaimUUID.test_existing_other_campus_operator_never_becomes_this_campus_seat",
+    "test_session_claim_uuid.SessionClaimUUID.test_foreign_tenant_and_tenant_spellings_refuse_before_checkout",
+    "test_session_claim_uuid.SessionClaimUUID.test_key_rotation_refuses_previously_signed_urn_before_checkout",
+    "test_session_claim_uuid.SessionClaimUUID.test_malformed_operator_claims_refuse_before_checkout",
+    "test_session_claim_uuid.SessionClaimUUID.test_private_reads_fresh_seat_then_refuses_intervening_disable",
+    "test_session_claim_uuid.SessionClaimUUID.test_private_signed_spellings_use_the_held_connection_without_checkout",
+    "test_session_claim_uuid.SessionClaimUUID.test_private_urn_does_not_adopt_an_unowned_or_other_tenant_transaction",
+    "test_session_claim_uuid.SessionClaimUUID.test_public_signed_spellings_resolve_one_canonical_seat_in_one_checkout",
+    "test_session_claim_uuid.SessionClaimUUID.test_unknown_operator_spellings_keep_the_flat_refusal",
+    "test_session_claim_uuid.SessionClaimUUID.test_unrelated_actual_database_failure_is_not_an_authentication_refusal"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.140038458048366,
+  "observations": [
+    {
+      "entry": "private",
+      "form": "canonical",
+      "checkouts": 0
+    },
+    {
+      "entry": "private",
+      "form": "uppercase",
+      "checkouts": 0
+    },
+    {
+      "entry": "private",
+      "form": "braces",
+      "checkouts": 0
+    },
+    {
+      "entry": "private",
+      "form": "urn",
+      "checkouts": 0
+    },
+    {
+      "entry": "private",
+      "form": "compact",
+      "checkouts": 0
+    },
+    {
+      "entry": "public",
+      "form": "canonical",
+      "checkouts": 1
+    },
+    {
+      "entry": "public",
+      "form": "uppercase",
+      "checkouts": 1
+    },
+    {
+      "entry": "public",
+      "form": "braces",
+      "checkouts": 1
+    },
+    {
+      "entry": "public",
+      "form": "urn",
+      "checkouts": 1
+    },
+    {
+      "entry": "public",
+      "form": "compact",
+      "checkouts": 1
+    }
+  ],
+  "input_count": 279,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "private_harness_variables_absent": true,
+  "discovery_errors": [],
+  "scope": "Ordinary14-method unittest discovery and db_util lifecycle; historical127 fictional schema; real app login/client pool, no transaction proxy qualification"
+}

@@ -1,0 +1,17 @@
+test_prepare_is_owned_readonly_and_close_records_exactly_once (packages.spine.tests.test_restore_reach_transactions.RestoreReachTransactions.test_prepare_is_owned_readonly_and_close_records_exactly_once) ... FAIL
+
+======================================================================
+FAIL: test_prepare_is_owned_readonly_and_close_records_exactly_once (packages.spine.tests.test_restore_reach_transactions.RestoreReachTransactions.test_prepare_is_owned_readonly_and_close_records_exactly_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/files/packages/spine/tests/test_restore_reach_transactions.py", line 92, in test_prepare_is_owned_readonly_and_close_records_exactly_once
+    review = self._review(task, '  Reached by the fictional residence desk  ')
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/files/packages/spine/tests/test_restore_reach_review.py", line 44, in _review
+    self.assertEqual(result.status_code, 200, result.text)
+AssertionError: 409 != 200 : {"detail":"This caller does not own an active transaction for the requested tenant."}
+
+----------------------------------------------------------------------
+Ran 1 test in 15.491s
+
+FAILED (failures=1)

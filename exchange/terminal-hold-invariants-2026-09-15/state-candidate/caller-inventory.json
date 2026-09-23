@@ -1,0 +1,103 @@
+{
+  "packages/spine/route/apply.py": {
+    "sha256": "15f7b40ea925d613d0c101b5bef0f27c20657874c2a9313b1bc038d0bfb37dad",
+    "commit_action_calls": [
+      {
+        "line": 424,
+        "action": "manual_route"
+      },
+      {
+        "line": 331,
+        "action": "routing_exception"
+      },
+      {
+        "line": 373,
+        "action": "routing_success"
+      },
+      {
+        "line": 384,
+        "action": "routing_exception"
+      }
+    ]
+  },
+  "packages/spine/route/resolve.py": {
+    "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d",
+    "commit_action_calls": []
+  },
+  "packages/spine/assign/store.py": {
+    "sha256": "752038c14b313beb32544f50fa0c85fa1fc8450104094683fa60b762aa8a2e48",
+    "commit_action_calls": [
+      {
+        "line": 443,
+        "action": "resolve_ack"
+      },
+      {
+        "line": 484,
+        "action": "resolve_start"
+      },
+      {
+        "line": 488,
+        "action": "resolve_work_done"
+      }
+    ]
+  },
+  "packages/spine/workorder/store.py": {
+    "sha256": "8e6f05c36b575afe31b6fe5a3908fce699ddf04727c2f377ab0b1038f1d236a8",
+    "commit_action_calls": [
+      {
+        "line": 463,
+        "action": "resolve_start"
+      },
+      {
+        "line": 477,
+        "action": "resolve_work_done"
+      },
+      {
+        "line": 474,
+        "action": "resolve_start"
+      }
+    ]
+  },
+  "packages/spine/verification.py": {
+    "sha256": "90d56d23fa56d2d0498668ea13dbdbb3bc80bd2209be52f44ab4f93624fb7353",
+    "commit_action_calls": [
+      {
+        "line": 259,
+        "action": "resolve_verified"
+      }
+    ]
+  },
+  "packages/spine/triage/ratify.py": {
+    "sha256": "a68fb599905f7b345a7bf48ef7837e85d50a1032ab4596fcbecdc1e6157cd33b",
+    "commit_action_calls": [
+      {
+        "line": 428,
+        "action": "early_not_campus"
+      },
+      {
+        "line": 335,
+        "action": "operator_ratify"
+      }
+    ]
+  },
+  "packages/spine/worker.py": {
+    "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+    "commit_action_calls": []
+  },
+  "packages/spine/walk.py": {
+    "sha256": "ecf6b1ba00513ae23872e1643a050d59535a0ec074c8f5d9c39becf28d9aea24",
+    "commit_action_calls": []
+  },
+  "packages/spine/escalation.py": {
+    "sha256": "0295b010df2aaa0a0f213b7f8134822e6447ed10ab15bf45633ee5f3078c3361",
+    "commit_action_calls": []
+  },
+  "packages/spine/notify/lifecycle.py": {
+    "sha256": "b5422c59ddfd0d93c15d912fa6741d7f3f312cf73b4bd435f01fa35ba8285741",
+    "commit_action_calls": []
+  },
+  "packages/spine/notify/confession.py": {
+    "sha256": "221af1ef6b5bfe96dae1c57e091011e6d7b57e27702a9ed28706f9d74ad99359",
+    "commit_action_calls": []
+  }
+}

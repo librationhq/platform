@@ -1,0 +1,9 @@
+{
+  "verdict": "READY for exact root-owned backend06/clientv5 run only",
+  "scope": "source-only harness review; no execution or implementation approval",
+  "files": {
+    "REPORT.md": "d4973a2b83879328af7801374440fd435c6baf79f55ba12acf7587d2df0574ac",
+    "source-checks.json": "806be222fca33ac43b44cc1d4a41d0dc6d2d8e726675ab2b962fa73332b110ce"
+  },
+  "runtime_performed": false
+}

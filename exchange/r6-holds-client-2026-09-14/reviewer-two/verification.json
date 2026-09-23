@@ -1,0 +1,59 @@
+{
+  "role": "independent reviewer two; report-only T0/off-cliff",
+  "artifacts": {
+    "prepare.py": "e88b9cf4d2b7ad4873577b117e2b218dfab4aea4aa4162d1d5251bc9e6b07c11",
+    "source-verification.json": "522291e3bd1e513ff1d87dc281360f1cb48406509741a7ada3a086dc787d3570",
+    "post-run-source-verification.json": "ea0b2c2c93bc08d585124a11bbfa5110fb42c676d5a7af14c140f88f94e51a0a",
+    "own-reconstruct.txt": "69b9f515128314b514b803ad7f05b5539ecf35f9abd0000e7fed7b44dea0502b",
+    "cumulative-reconstruct.txt": "f667fc074a64e48422f12d56598f7af222e1608a0152b6e8b4e948f76554af07",
+    "reviewer-two.test.tsx": "e23c7d4cc6301fc3b6d4994ed54d84973d9d9f27cafd2f6a3a83ab94f93f1d2e",
+    "independent-tests.txt": "f36e02ccd01b4aadc095c9f5138f967eadb7aa621d36b52ab0b8c8d532eb7180",
+    "shell-focus-before-unused-import-cleanup.tsx": "598af6fb38624eace2640d1c1452d906b40b611587510dcdcfdf941b4e1a9e8e",
+    "shell-focus.test.tsx": "5d5bcdf2e40cbfb45bdafde57dbe0cc15e783fb1b46dc7031d259d43e08899c5",
+    "shell-focus-tests.txt": "378e8ba30bececade22e1311b91847733369225daccbea5bb2d5197d537fef04",
+    "shell-focus-tests-final.txt": "741494b6b706a8152ff2bf445c3fd968388fb72422a52a5a0cf6bcb2e10b9152",
+    "selected-existing-tests.txt": "0080365705c138f5551697121f1cebf73d7ffcc77df8947b00e8ff913a8174ae",
+    "strict-ts.txt": "fab80a6907a5ad75047ebe1bd74e5af43607635d33f8ac569ae80d591bea3174",
+    "strict-ts-with-raw-declaration.txt": "bfbf72142fef18b177d2a3fa1b555eba4ef6c56146c08f1b080d79c76397e40b",
+    "strict-ts-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "vitest.config.mjs": "27b6c9efd3eaeb9dcf15ed25f8c4103bf2ef9ec545dd3cc37b2ec54991149a81",
+    "shell-vitest.config.mjs": "7f42c7ad5c75a58d9bb31ad2db6066aaac70a37a33375f6517436b9fb273a96e",
+    "runtime/web/tsconfig.json": "71c9558571ac71abb8b6ca7152ad5b5962e39560f53597c4b35d1e2f265e6c57",
+    "runtime/web/src/reviewer-two-assets.d.ts": "32766b3c4a5e69e074940d11d5c49a25c4b23062170fd95ee1b99f74cb86e6f6",
+    "independent-review.md": "1d96c3b5630e22a1948078c553fce16f251c2e0447d70e3771b9922769119dac"
+  },
+  "results": {
+    "own_probes": {
+      "exit": 1,
+      "passed": 7,
+      "failed": 3,
+      "scope": "custom parent focus failures preserved; supported Shell correction in separate probes"
+    },
+    "full_shell_own_probes": {
+      "exit": 0,
+      "passed": 3
+    },
+    "selected_existing": {
+      "exit": 0,
+      "passed": 13,
+      "skipped": 124
+    },
+    "strict_typescript_final": {
+      "exit": 0,
+      "diagnostics": 0
+    }
+  },
+  "commands": {
+    "own": "node web/node_modules/vitest/vitest.mjs run --config exchange/r6-holds-client-2026-09-14/reviewer-two/vitest.config.mjs --configLoader runner reviewer-two.test.tsx",
+    "shell": "node web/node_modules/vitest/vitest.mjs run --config exchange/r6-holds-client-2026-09-14/reviewer-two/shell-vitest.config.mjs --configLoader runner shell-focus.test.tsx",
+    "selected_existing": "node web/node_modules/vitest/vitest.mjs run --config exchange/r6-holds-client-2026-09-14/reviewer-two/vitest.config.mjs --configLoader runner HoldsReview.test.tsx holdsReview.test.ts -t 'sends raw review then|current (read|review|final) 401|accepts its exact review and own operation receipt|compares equivalent timestamp offsets|keeps pending then unknown after a sibling|Back to edit and Cancel review|unavailable notice content remains'",
+    "strict": "node node_modules/typescript/bin/tsc --project tsconfig.json (cwd reviewer-two/runtime/web)"
+  },
+  "node": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+  "limitations": [
+    "no actual service/browser/AT; mocked HTTP/jsdom only",
+    "known public401 loop not cured/accepted",
+    "consequence wording reserved",
+    "mounted parent durability only; no historical proof"
+  ]
+}

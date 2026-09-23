@@ -1,0 +1,17 @@
+{
+  "candidate_patch_sha256": "5275a42863a2b676c16e1c26a9c5126cf2e631067d0bae23f4a095dabbb27827",
+  "tests": 99,
+  "seconds": 147.434,
+  "exit_code": 0,
+  "worker": 4280,
+  "owned_cleanup_verified": true,
+  "full_oracle": false,
+  "files": {
+    "notice-tests.txt": "41a4cf680417ea292200016aad86292b582cdcb069ea40165dd43ddf168cbdc6",
+    "run-notice.py": "c6477744d1300aa32325c9abc6eeb9ec4b5c14d716a50fb83f3b462bd78b8543",
+    "bindings.json": "9342c57693d0ced35bae46fcde88b34fdd8b767a5f6937de5e58e64d7ba598cc",
+    "environment.json": "a9c68305dd1989ecbf654a150853b28a32d22b41647209514d7fb972e7f9361b",
+    "packages.json": "7ed7673703b63d4c86783ae4265a46e1e382b2e745831d2d56bec807a34ae421",
+    "install-output.txt": "ce30de804571304485826923f564a8ce2513ddf704775a10c4a6e77f50dbd1a3"
+  }
+}

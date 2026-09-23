@@ -1,0 +1,127 @@
+{
+  "author": "/root/member_record_client_review_two",
+  "date": "2026-09-16",
+  "scope": "T0/off-cliff, finite source-only assessment; no implementation, runtime or source approval",
+  "inputs": [
+    {
+      "path": "packages/spine/api/session.py",
+      "sha256": "508d9ccc95b080b8a7e6b2f594392d853258e20afad7d0173ded9b05c706dd1a",
+      "read_spans_inclusive": [
+        [
+          313,
+          338
+        ],
+        [
+          481,
+          544
+        ],
+        [
+          831,
+          838
+        ]
+      ]
+    },
+    {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py",
+      "sha256": "afbc7c54e9d229352571674b3eaa201240bc24972a76f3efe485553068d60c56",
+      "read_spans_inclusive": [
+        [
+          1,
+          169
+        ],
+        [
+          188,
+          345
+        ],
+        [
+          347,
+          519
+        ],
+        [
+          554,
+          570
+        ],
+        [
+          614,
+          648
+        ],
+        [
+          652,
+          667
+        ],
+        [
+          770,
+          789
+        ],
+        [
+          806,
+          813
+        ]
+      ]
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "read_spans_inclusive": [
+        [
+          174,
+          273
+        ]
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/member-action/candidate02/member_session.py",
+      "sha256": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850",
+      "read_spans_inclusive": [
+        [
+          97,
+          180
+        ]
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/authorization-review/REPORT.md",
+      "sha256": "883a5f535f2e1f89d212663d246733a8182a2d68dc758d2c43fe5b8933cb2aab",
+      "read_spans_inclusive": [
+        [
+          1,
+          19
+        ]
+      ]
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "read_spans_inclusive": [
+        [
+          40,
+          75
+        ]
+      ]
+    },
+    {
+      "path": "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+      "sha256": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736",
+      "read_spans_inclusive": [
+        [
+          1,
+          103
+        ]
+      ]
+    }
+  ],
+  "methods": [
+    "SHA256 over the named files",
+    "static AST inventory for named Python modules",
+    "finite source excerpts",
+    "complete public-to-captured session diff"
+  ],
+  "malformed_token_observations": "source-derived; not executed",
+  "runtime_performed": false,
+  "report": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/assessment/REPORT.md",
+    "sha256": "da5da6e43e73cc2ac47295aa7c32acabf507be3c065a1b1737d8cf7cb9c82d8b",
+    "words": 457
+  },
+  "stop": "Assessment complete; no further work authorized in this subtask."
+}

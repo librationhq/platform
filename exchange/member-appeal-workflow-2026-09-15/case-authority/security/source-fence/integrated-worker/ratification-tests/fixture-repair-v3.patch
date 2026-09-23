@@ -1,0 +1,148 @@
+--- test_ratification_integration_v2.py
++++ test_ratification_integration_v3.py
+@@ -79,21 +79,26 @@
+         self.admin_dsn,self.app_dsn=_CONFIG
+         self.metadata_dsn=make_conninfo(self.app_dsn,user='ratification_metadata',
+                                        password='fictional-ratification-metadata')
++        self.eraser_dsn=make_conninfo(self.app_dsn,user='ratification_eraser',
++                                     password='fictional-ratification-eraser')
+         self.jobs=[]
+         for name,dsn in (('admin',self.admin_dsn),('observer',self.admin_dsn),
+-                         ('app',self.app_dsn),('legacy',self.app_dsn),('metadata',self.metadata_dsn)):
++                         ('app',self.app_dsn),('legacy',self.app_dsn),('metadata',self.metadata_dsn),
++                         ('eraser',self.eraser_dsn)):
+             conn=self.connect(dsn);setattr(self,name,conn);self.addCleanup(conn.close)
+         self.addCleanup(self.cleanup_jobs)
+         self.tenant=self.new_tenant(covered=True)
+         self.release_id='ratification-integration/'+self.tenant
+         self.seed_graph()
+         self.legacy.execute("SELECT set_config('app.tenant_id',%s,false)",(self.tenant,))
+-        for conn,role in ((self.app,'spine_app'),(self.metadata,'ratification_metadata')):
++        for conn,role in ((self.app,'spine_app'),(self.metadata,'ratification_metadata'),
++                          (self.eraser,'ratification_eraser')):
+             self.assertEqual(conn.execute('SELECT current_user,rolsuper,rolbypassrls FROM pg_roles '
+                 'WHERE rolname=current_user').fetchone(),(role,False,False))
+         self.assertIs(worker.RATIFICATION_LITERALS,producer.RATIFICATION_LITERALS)
+         self.assertIs(worker.enter_security_admission,fence.enter_security_admission)
+         self.assertIs(producer.enter_security_admission,fence.enter_security_admission)
++        self.check_eraser_scope()
+ 
+     @staticmethod
+     def connect(dsn):
+@@ -115,8 +120,8 @@
+                 job.thread.join(3)
+             self.assertFalse(job.thread.is_alive(),'Owned integration database thread remains alive.')
+ 
+-    def start(self,operation):
+-        job=Job(self.connect,self.app_dsn,operation);self.jobs.append(job)
++    def start(self,operation,*,dsn=None):
++        job=Job(self.connect,dsn or self.app_dsn,operation);self.jobs.append(job)
+         self.assertTrue(job.ready.wait(3));self.assertIsNotNone(job.pid,repr(job.error));return job
+ 
+     def finish(self,job,*,error=None,message=None):
+@@ -280,8 +285,55 @@
+             c.execute('UPDATE spine.event_staging SET folded=true WHERE staging_id=%s',(identity,))
+         self.owned(self.app,write)
+ 
++    def check_eraser_scope(self):
++        # These controls use separate fictional tenants, never queue fixtures.
++        row=self.eraser.execute('SELECT rolsuper,rolbypassrls,rolcreatedb,rolcreaterole,'
++            'rolinherit,rolreplication FROM pg_roles WHERE rolname=current_user').fetchone()
++        self.assertEqual(row,(False,False,False,False,False,False))
++        self.assertEqual(self.eraser.execute("SELECT count(*) FROM pg_roles WHERE "
++            "(rolsuper OR rolbypassrls OR rolname='ratification_source_writer') "
++            "AND pg_has_role(current_user,oid,'MEMBER')").fetchone(),(0,))
++        self.assertEqual(self.eraser.execute("SELECT relrowsecurity,relforcerowsecurity,"
++            "pg_has_role(current_user,relowner,'MEMBER') FROM pg_class "
++            "WHERE oid='spine.event_staging'::regclass").fetchone(),(True,True,False))
++        self.assertEqual(self.eraser.execute("SELECT current_setting('row_security')").fetchone(),('on',))
++        for role,conn,allowed in (('spine_app',self.app,False),('ratification_eraser',self.eraser,True)):
++            self.assertEqual(conn.execute("SELECT has_table_privilege(current_user,"
++                "'spine.event_staging','DELETE')").fetchone(),(allowed,),role)
++        self.assertEqual(self.eraser.execute("SELECT has_column_privilege(current_user,"
++            "'spine.event_staging','staging_id','SELECT'),has_column_privilege(current_user,"
++            "'spine.event_staging','tenant_id','SELECT'),has_function_privilege(current_user,"
++            "'spine.current_tenant()','EXECUTE')").fetchone(),(True,True,True))
++        for privilege in ('INSERT','UPDATE','TRUNCATE'):
++            self.assertFalse(self.eraser.execute("SELECT has_table_privilege(current_user,"
++                "'spine.event_staging',%s)",(privilege,)).fetchone()[0])
++        self.assertEqual(self.eraser.execute("SELECT has_column_privilege(current_user,"
++            "'spine.event_staging','payload','SELECT'),has_column_privilege(current_user,"
++            "'spine.event_staging','payload','UPDATE'),has_function_privilege(current_user,"
++            "'spine.invalidate_ratification_capture(uuid)','EXECUTE')").fetchone(),(False,False,False))
++        tenant=self.new_tenant(covered=True);other=self.new_tenant(covered=True)
++        own=self.raw(self.card(tenant=tenant),tenant=tenant,actor={'type':'human','ref':'fictional-control'})
++        foreign=self.raw(self.card(tenant=other),tenant=other,actor={'type':'human','ref':'fictional-control'})
++        with self.assertRaises(psycopg.errors.InsufficientPrivilege) as denied:
++            self.owned(self.app,lambda c:c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',
++                                                   (own,)),tenant=tenant)
++        self.assertEqual(denied.exception.sqlstate,'42501')
++        with self.held(self.eraser,tenant,commit=False):
++            self.assertEqual(self.eraser.execute('SELECT spine.current_tenant()::text').fetchone(),(tenant,))
++            self.assertEqual(self.eraser.execute('SELECT staging_id::text FROM spine.event_staging').fetchall(),[(own,)])
++            self.assertEqual(self.eraser.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',
++                                                 (foreign,)).rowcount,0)
++            self.assertEqual(self.eraser.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',
++                                                 (own,)).rowcount,1)
++        for target,identity in ((tenant,own),(other,foreign)):
++            self.assertEqual(self.owned(self.observer,lambda c:c.execute('SELECT count(*) FROM spine.event_staging '
++                'WHERE staging_id=%s',(identity,)).fetchone(),tenant=target),(1,))
++        self.assertEqual(self.eraser.info.transaction_status,TransactionStatus.IDLE)
++
+     def erase(self,identity):
+-        self.owned(self.app,lambda c:c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,)))
++        count=self.owned(self.eraser,lambda c:c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',
++                                                        (identity,)).rowcount)
++        self.assertEqual(count,1,'The ordinary eraser must remove the actual selected raw row.')
+ 
+     def state(self,card,*,tenant=None):
+         tenant=tenant or self.tenant
+@@ -452,20 +504,25 @@
+                     with self.subTest(**schedule):
+                         card=self.card();identity,_,_=self.stage_actual(card)
+                         def mutate(c):
+-                            if change=='delete':c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,))
++                            if change=='delete':
++                                self.assertEqual(c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,)).rowcount,1)
+                             else:c.execute("UPDATE spine.event_staging SET payload=jsonb_set(payload,'{_actor}',%s) "
+                                 'WHERE staging_id=%s',(Jsonb({'type':'system_job','ref':'fictional-edit'}),identity))
+                         def contender(c,job,*,first=first,card=card,identity=identity,change=change):
+                             with tenancy.tenant_transaction(c,tenant_id=self.tenant):
+                                 if first=='mutation':self.ratify(c,card)
+-                                elif change=='delete':c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,))
++                                elif change=='delete':
++                                    self.assertEqual(c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,)).rowcount,1)
+                                 else:c.execute("UPDATE spine.event_staging SET payload=jsonb_set(payload,'{_actor}',%s) "
+                                     'WHERE staging_id=%s',(Jsonb({'type':'system_job','ref':'fictional-edit'}),identity))
+                             return 'committed'
+-                        with self.held(self.app,self.tenant,commit=commit):
+-                            if first=='producer':self.ratify(self.app,card)
+-                            else:mutate(self.app)
+-                            job=self.start(contender);self.blocked(job,self.app.info.backend_pid,schedule=schedule)
++                        owner_conn=self.eraser if first=='mutation' and change=='delete' else self.app
++                        contender_dsn=self.eraser_dsn if first=='producer' and change=='delete' else self.app_dsn
++                        with self.held(owner_conn,self.tenant,commit=commit):
++                            if first=='producer':self.ratify(owner_conn,card)
++                            else:mutate(owner_conn)
++                            job=self.start(contender,dsn=contender_dsn)
++                            self.blocked(job,owner_conn.info.backend_pid,schedule=schedule)
+                         if first=='mutation' and commit:
+                             self.finish(job,error=ValueError,message='cannot be classified')
+                             expected=1
+--- fixture.sql
++++ fixture_v3.sql
+@@ -19,6 +19,14 @@
+ GRANT EXECUTE ON FUNCTION spine.current_tenant(),spine.case_source_fence_mode(uuid),
+     spine.enter_case_source_write(uuid),spine.enter_case_security_admission(uuid),
+     spine.ratification_source_state(uuid,uuid) TO ratification_metadata;
++
++-- Test-only legacy raw erasure capability. No producer/actor-update privilege,
++-- definer membership, content SELECT, source-fence admission or coverage act.
++CREATE ROLE ratification_eraser LOGIN PASSWORD 'fictional-ratification-eraser'
++    NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
++GRANT USAGE ON SCHEMA spine TO ratification_eraser;
++GRANT SELECT(tenant_id,staging_id),DELETE ON spine.event_staging TO ratification_eraser;
++GRANT EXECUTE ON FUNCTION spine.current_tenant() TO ratification_eraser;
+ 
+ CREATE FUNCTION spine.integrated_ratification_commit_fault() RETURNS trigger
+ LANGUAGE plpgsql SET search_path=pg_catalog,spine AS $$

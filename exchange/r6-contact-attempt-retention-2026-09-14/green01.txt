@@ -1,0 +1,1288 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-contact-attempt-retention-2026-09-14/overlays/green01/web
+
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > discards a review response when the proposal changed during preparation 92ms
+ ✓ src/console/Escalations.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 16ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > flags the high-need row with the amber attention register 13ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > does NOT flag an ordinary unreached row — loud is EARNED 7ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NAMES the person — the §11-A26 departure, the machine voice 5ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NEVER takes the alarm register — a person unreached is not breakage 5ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > carries the reason in words (DON'T 5) and the notice context 5ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > speaks the THIRD reason in HIS words — the bare token is gone (A35) 4ms
+ ✓ src/console/Escalations.test.tsx > §7.1 — no one unreached is the calm best-state > renders a calm sentence, no card, no alarm 3ms
+ ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits the failure and does NOT show "no one unreached" 5ms
+ ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 4ms
+ ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > R3 — a 401 admits the SEAT is needed, never the calm and never blank 3ms
+ ✓ src/console/Escalations.test.tsx > F4 — opened_at renders the ELAPSED AGE, never a wall clock > renders a days-old task as its age ("3d"), not a HH:MM time 4ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > offers no act without the witnessed seat 4ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > issues only one preparation for simultaneous opener activations 9ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > synchronously latches final activation and retains a definite refusal until a fresh review 37ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > an exception after submission stays unknown and cannot be retried after cancellation 22ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > can cancel a pending preparation; its late result cannot replace a new review 14ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > keeps focus on pending review status with cancellation next in reading order 8ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the refused result before recovery controls without authorizing another try 18ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the uncertain result before recovery controls without authorizing another try 18ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > never treats becoming ineligible during review as fresh authority 13ms
+ × src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=false 170ms
+   → Found multiple elements with the text: example-member-1
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<div[39m
+  [33mclass[39m=[32m"escwho"[39m
+[36m>[39m
+  [0mexample-member-1[0m
+[36m</div>[39m
+
+Ignored nodes: comments, script, style
+[36m<dd>[39m
+  [0mexample-member-1[0m
+[36m</dd>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escactstatus"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThe contact task was closed by Example Operator. The last inch has been reloaded.[0m
+      [36m</p>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"refused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"mono"[39m
+        [36m>[39m
+          [0mexample-member-2[0m
+        [36m</span>[39m
+        [0m: [0m
+        [0mThe contact task was closed by Example Operator.[0m
+      [36m</p>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 unreached · a named human is owed[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0munreached[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mexample-member-1[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhy"[39m
+          [36m>[39m
+            [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mnotice owned by [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mexample-owner[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0murgent[0m
+            [36m</span>[39m
+            [0m · waiting [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m5h[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mHow you reached them, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Fictional contact account 1"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview contact claim[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_1_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_1_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview contact claim[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mPerson[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mexample-member-1[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mContact task[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mOpened[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-14T08:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mWhy they are unreached[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHigh need[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mexample-owner[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice urgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice state[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mnotice_active[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m · [0m
+                    [0mexample-operator[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Campus · Example Operator[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHow you reached them, in your words[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mFictional contact account 1[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0mOne person comes off the last inch.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0myour claim to have reached them — never a delivery the wire proved[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mThe close request’s outcome is unknown. Check the task’s recorded outcome before taking another action.[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_1_-actor"[39m
+                    [33maria-label[39m=[32m"Close this contact task"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mClose this contact task[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_1_-actor"[39m
+                    [36m>[39m
+                      [0mclosed by [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=true 51ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > requires a visible reason and never starts on pointer-down or time passage 63ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > opens a distinct server review without closing, focusing its heading not its final button 44ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > posts the reviewed reason and commitment once, with no caller-chosen resolver 28ms
+ × src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps the pending act locked after its row is recreated, then retains late uncertainty 49ms
+   → Found multiple elements with the text: example-member-1
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<div[39m
+  [33mclass[39m=[32m"escwho"[39m
+[36m>[39m
+  [0mexample-member-1[0m
+[36m</div>[39m
+
+Ignored nodes: comments, script, style
+[36m<dd>[39m
+  [0mexample-member-1[0m
+[36m</dd>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escactstatus"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThe contact task was closed by Example Operator. The last inch has been reloaded.[0m
+      [36m</p>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"refused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"mono"[39m
+        [36m>[39m
+          [0mexample-member-2[0m
+        [36m</span>[39m
+        [0m: [0m
+        [0mThe contact task was closed by Example Operator.[0m
+      [36m</p>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 unreached · a named human is owed[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0munreached[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mexample-member-1[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhy"[39m
+          [36m>[39m
+            [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mnotice owned by [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mexample-owner[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0murgent[0m
+            [36m</span>[39m
+            [0m · waiting [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m5h[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mHow you reached them, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Fictional contact account 1"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview contact claim[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-busy[39m=[32m"true"[39m
+                [33maria-labelledby[39m=[32m"_r_9_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_9_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview contact claim[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mPerson[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mexample-member-1[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mContact task[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mOpened[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-14T08:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mWhy they are unreached[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHigh need[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mexample-owner[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice urgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice state[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mnotice_active[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m · [0m
+                    [0mexample-operator[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Campus · Example Operator[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHow you reached them, in your words[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mFictional contact account 1[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0mOne person comes off the last inch.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0myour claim to have reached them — never a delivery the wire proved[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mThe close request is in progress.[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_9_-actor"[39m
+                    [33maria-label[39m=[32m"Close this contact task"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mClose this contact task[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_9_-actor"[39m
+                    [36m>[39m
+                      [0mclosed by [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps a late accepted act closed even if the reread returns its stale open row 46ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > Back to edit preserves the reason; Cancel review clears it; neither closes 38ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > does not cancel normal Enter or Space events; key events alone do not invent native clicks in jsdom 22ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > refuses confirmation after an observed reason change and requires a new review 17ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor operator_id changes 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor tenant_id changes 16ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor handle changes 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor display_name changes 16ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor seat changes 15ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > shows a definite server refusal; another attempt requires another review 38ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 500 outcome locked, even after dismissing or editing 26ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 502 outcome locked, even after dismissing or editing 25ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 503 outcome locked, even after dismissing or editing 28ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > rereads only after the accepted act and never removes a row from local memory 21ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-02-30T00:00:00Z 8ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-02-29T00:00:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 1900-02-29T00:00:00Z 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2024-04-31T00:00:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-00-14T00:00:00Z 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-13-14T00:00:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-00T00:00:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 0000-09-14T00:00:00Z 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T24:00:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:60:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:60Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00+24:00 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00+00:60 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00.1234567Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00Z
+ 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-02-30T00:00:00Z uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-02-29T00:00:00Z uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 1900-02-29T00:00:00Z uncertain 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2024-04-31T00:00:00Z uncertain 21ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-00-14T00:00:00Z uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-13-14T00:00:00Z uncertain 21ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-00T00:00:00Z uncertain 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 0000-09-14T00:00:00Z uncertain 22ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T24:00:00Z uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:60:00Z uncertain 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:60Z uncertain 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00+24:00 uncertain 21ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00+00:60 uncertain 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00.1234567Z uncertain 21ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00 uncertain 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00Z
+ uncertain 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2024-02-29T23:59:59.123456+05:30 without date normalization 9ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2000-02-29T01:02:03.000001-04:45 without date normalization 9ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2026-09-14T00:00:00Z without date normalization 10ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2026-09-14T01:02:03.1+00:00 without date normalization 9ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2024-02-29T23:59:59.123456+05:30 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2000-02-29T01:02:03.000001-04:45 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2026-09-14T00:00:00Z 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2026-09-14T01:02:03.1+00:00 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for empty body in the server review 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for wrong target in the server review 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for different reason in the server review 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for different actor in the server review 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for invalid commitment in the server review 5ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for missing context in the server review 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for stale context in the server review 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task task_id changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task member_ref changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_id changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task reason changes, including change-and-restore 10ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task high_need changes, including change-and-restore 12ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task opened_at changes, including change-and-restore 10ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_owner_ref changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_urgency changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_harm_correction changes, including change-and-restore 12ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_state changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 empty success into a completed claim or reread 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong task into a completed claim or reread 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong notice into a completed claim or reread 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong person into a completed claim or reread 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong opening reason into a completed claim or reread 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong high-need flag into a completed claim or reread 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong actor into a completed claim or reread 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 invalid closure time into a completed claim or reread 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 ambiguous closure time into a completed claim or reread 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an empty queue response 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an unreadable queue response 18ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface
+axe escalations: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an malformed queue response 16ms
+ ✓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a queue row 33ms
+ ✓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface 14ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=false
+TestingLibraryElementError: Found multiple elements with the text: example-member-1
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<div[39m
+  [33mclass[39m=[32m"escwho"[39m
+[36m>[39m
+  [0mexample-member-1[0m
+[36m</div>[39m
+
+Ignored nodes: comments, script, style
+[36m<dd>[39m
+  [0mexample-member-1[0m
+[36m</dd>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escactstatus"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThe contact task was closed by Example Operator. The last inch has been reloaded.[0m
+      [36m</p>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"refused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"mono"[39m
+        [36m>[39m
+          [0mexample-member-2[0m
+        [36m</span>[39m
+        [0m: [0m
+        [0mThe contact task was closed by Example Operator.[0m
+      [36m</p>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 unreached · a named human is owed[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0munreached[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mexample-member-1[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhy"[39m
+          [36m>[39m
+            [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mnotice owned by [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mexample-owner[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0murgent[0m
+            [36m</span>[39m
+            [0m · waiting [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m5h[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mHow you reached them, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Fictional contact account 1"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview contact claim[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_1_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_1_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview contact claim[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mPerson[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mexample-member-1[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mContact task[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mOpened[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-14T08:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mWhy they are unreached[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHigh need[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mexample-owner[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice urgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice state[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mnotice_active[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m · [0m
+                    [0mexample-operator[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Campus · Example Operator[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHow you reached them, in your words[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mFictional contact account 1[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0mOne person comes off the last inch.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0myour claim to have reached them — never a delivery the wire proved[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mThe close request’s outcome is unknown. Check the task’s recorded outcome before taking another action.[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_1_-actor"[39m
+                    [33maria-label[39m=[32m"Close this contact task"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mClose this contact task[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_1_-actor"[39m
+                    [36m>[39m
+                      [0mclosed by [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ getElementError ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:20:35
+ ❯ getMultipleElementsFoundError ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:23:10
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:55:13
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ Object.row src/console/EscalationsRetention.test.tsx:57:41
+     55|   const view = render(<Escalations seat={actor}/>)
+     56|   await view.findByText('example-member-1')
+     57|   const row = (n:number) => within(view.getByText(`example-member-${n}…
+       |                                         ^
+     58|   async function submit(n:number) {
+     59|     const target = row(n)
+ ❯ src/console/EscalationsRetention.test.tsx:79:41
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps the pending act locked after its row is recreated, then retains late uncertainty
+TestingLibraryElementError: Found multiple elements with the text: example-member-1
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<div[39m
+  [33mclass[39m=[32m"escwho"[39m
+[36m>[39m
+  [0mexample-member-1[0m
+[36m</div>[39m
+
+Ignored nodes: comments, script, style
+[36m<dd>[39m
+  [0mexample-member-1[0m
+[36m</dd>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escactstatus"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThe contact task was closed by Example Operator. The last inch has been reloaded.[0m
+      [36m</p>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"refused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"mono"[39m
+        [36m>[39m
+          [0mexample-member-2[0m
+        [36m</span>[39m
+        [0m: [0m
+        [0mThe contact task was closed by Example Operator.[0m
+      [36m</p>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 unreached · a named human is owed[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0munreached[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mexample-member-1[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhy"[39m
+          [36m>[39m
+            [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mnotice owned by [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mexample-owner[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0murgent[0m
+            [36m</span>[39m
+            [0m · waiting [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m5h[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mHow you reached them, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Fictional contact account 1"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview contact claim[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-busy[39m=[32m"true"[39m
+                [33maria-labelledby[39m=[32m"_r_9_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_9_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview contact claim[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mPerson[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mexample-member-1[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mContact task[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mOpened[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-14T08:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mWhy they are unreached[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHigh need[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mexample-owner[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice urgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice state[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mnotice_active[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m · [0m
+                    [0mexample-operator[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Campus · Example Operator[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHow you reached them, in your words[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mFictional contact account 1[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0mOne person comes off the last inch.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0myour claim to have reached them — never a delivery the wire proved[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mThe close request is in progress.[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_9_-actor"[39m
+                    [33maria-label[39m=[32m"Close this contact task"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mClose this contact task[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_9_-actor"[39m
+                    [36m>[39m
+                      [0mclosed by [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ getElementError ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:20:35
+ ❯ getMultipleElementsFoundError ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:23:10
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:55:13
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ Object.row src/console/EscalationsRetention.test.tsx:57:41
+     55|   const view = render(<Escalations seat={actor}/>)
+     56|   await view.findByText('example-member-1')
+     57|   const row = (n:number) => within(view.getByText(`example-member-${n}…
+       |                                         ^
+     58|   async function submit(n:number) {
+     59|     const target = row(n)
+ ❯ src/console/EscalationsRetention.test.tsx:90:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 111 passed (113)
+   Start at  19:29:27
+   Duration  2.42s (transform 251ms, setup 0ms, import 668ms, tests 2.02s, environment 1.76s)
+

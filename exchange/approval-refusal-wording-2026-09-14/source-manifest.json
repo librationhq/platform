@@ -1,0 +1,13 @@
+{
+  "files": {
+    "packages/spine/notify/compose.py": {
+      "source_sha256": "b5d937254916a75985ddde1be7a1601ae788d9a9f3276481c5cafb128448bfea",
+      "candidate_sha256": "69eac757e596dd2c2900b5e20743cf14b95acc67e704092811d0d2303e9b3164"
+    },
+    "packages/spine/tests/test_approval_review.py": {
+      "source_sha256": "3f85fef7a19f9416c33393537ea8f252cafafe2145bf6c1f6ff3128e667f938b",
+      "candidate_sha256": "7e758b78125860fe0ed52e459ffa105f953f1aa1547e664051faca1dc27130d8"
+    }
+  },
+  "patch_sha256": "578610058c757972ce8cbe2a0089e357c10b56d245ce270cd3808ea0408a07e2"
+}

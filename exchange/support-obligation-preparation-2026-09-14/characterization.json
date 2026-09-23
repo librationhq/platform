@@ -1,0 +1,119 @@
+{
+  "scope": "Current Python functions extracted unchanged by AST; scripted SQL responses. No SQL execution, transaction/lock test, authorization test or support implementation.",
+  "selected_functions": [
+    "_require_an_instant",
+    "_refuse_a_terminal_card",
+    "_require_operator_exists",
+    "_stage",
+    "reassign",
+    "acknowledge"
+  ],
+  "reassignment_attempts": [
+    {
+      "starting_assignment_state": "assigned",
+      "returned": "fictional-new-assignment",
+      "staged": [
+        {
+          "literal": "assign.reassigned",
+          "payload": {
+            "from": "fictional-human-a",
+            "to": "fictional-human-b",
+            "by": "fictional-dispatcher",
+            "reason": "Fictional control-flow probe.",
+            "_actor": {
+              "type": "human",
+              "ref": "fictional-dispatcher"
+            }
+          }
+        },
+        {
+          "literal": "assign.assigned",
+          "payload": {
+            "assignment_id": "fictional-new-assignment",
+            "assignee": "fictional-human-b",
+            "by": "fictional-dispatcher",
+            "ack_deadline": "2026-01-01T00:01:00+00:00",
+            "_actor": {
+              "type": "human",
+              "ref": "fictional-dispatcher"
+            }
+          }
+        }
+      ],
+      "sql": [
+        "SELECT base, resolve FROM spine.cards WHERE tenant_id = %s AND card_id = %s FOR SHARE",
+        "SELECT active FROM spine.operators WHERE tenant_id = %s AND handle = %s",
+        "UPDATE spine.assignment_states SET state = 'reassigned', updated_at = %s WHERE tenant_id = %s AND card_id = %s   AND state = 'assigned' AND acknowledged_at IS NULL RETURNING assignment_id, assignee_ref",
+        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)",
+        "INSERT INTO spine.assignment_states   (tenant_id, card_id, state, assignee_ref, assigned_by,    assigned_at, ack_deadline, updated_at) VALUES (%s, %s, 'assigned', %s, %s, %s, %s, %s) RETURNING assignment_id",
+        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)"
+      ]
+    },
+    {
+      "starting_assignment_state": "assignee_acknowledged",
+      "exception": "ValueError",
+      "reason": "this assignment was ACKNOWLEDGED \u2014 the assignee said 'I have it' and the work clock is running. Taking work off a person who is working it is a different decision than redirecting an unanswered hand-off, and this edge does not make it",
+      "staged": [],
+      "sql": [
+        "SELECT base, resolve FROM spine.cards WHERE tenant_id = %s AND card_id = %s FOR SHARE",
+        "SELECT active FROM spine.operators WHERE tenant_id = %s AND handle = %s",
+        "UPDATE spine.assignment_states SET state = 'reassigned', updated_at = %s WHERE tenant_id = %s AND card_id = %s   AND state = 'assigned' AND acknowledged_at IS NULL RETURNING assignment_id, assignee_ref",
+        "SELECT state FROM spine.assignment_states WHERE tenant_id = %s AND card_id = %s ORDER BY (state = 'reassigned'), updated_at DESC LIMIT 1"
+      ]
+    }
+  ],
+  "acknowledgment": {
+    "staged": [
+      {
+        "literal": "assign.acknowledged",
+        "payload": {
+          "by": "fictional-human-a",
+          "_actor": {
+            "type": "human",
+            "ref": "fictional-human-a"
+          }
+        }
+      }
+    ],
+    "requested_card_actions": [
+      {
+        "action": "resolve_ack",
+        "expect_base": "active",
+        "expect_resolve": "owner_assigned"
+      }
+    ],
+    "sql": [
+      "SELECT base, resolve FROM spine.cards WHERE tenant_id = %s AND card_id = %s FOR UPDATE",
+      "UPDATE spine.assignment_states SET state = 'assignee_acknowledged', acknowledged_at = %s,     acknowledged_by = assignee_ref, updated_at = %s WHERE tenant_id = %s AND card_id = %s AND state = 'assigned' RETURNING assignee_ref",
+      "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)",
+      "SELECT wo_id, state FROM spine.work_orders WHERE tenant_id = %s AND card_id = %s ORDER BY created_at DESC LIMIT 1"
+    ]
+  },
+  "card_state_fields": [
+    "base",
+    "resolve",
+    "protect",
+    "overlay",
+    "audiences",
+    "notices",
+    "prior_terminal",
+    "stale_pending"
+  ],
+  "actual_terminal_predicate": {
+    "otherwise_empty_active_card": true,
+    "engaged_emergency": false,
+    "open_existing_escalation": false
+  },
+  "interpretation_limit": "The actual predicate has no support input today. This does not show a real support card closing: that proposed object does not exist. The acknowledgment records a requested resolve_ack call, not an executed card update.",
+  "source_sha256": {
+    "packages/spine/assign/store.py": "752038c14b313beb32544f50fa0c85fa1fc8450104094683fa60b762aa8a2e48",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages/spine/statespec/model.py": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742",
+    "packages/spine/route/apply.py": "15f7b40ea925d613d0c101b5bef0f27c20657874c2a9313b1bc038d0bfb37dad",
+    "packages/spine/triage/release.py": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5",
+    "db/migrations/0002_sealed_store.sql": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+    "db/migrations/0003_cards_and_tuple.sql": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+  },
+  "sources_unchanged": true
+}

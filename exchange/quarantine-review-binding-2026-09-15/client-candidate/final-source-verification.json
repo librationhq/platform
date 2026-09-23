@@ -1,0 +1,8 @@
+{
+  "verified_targets": 66,
+  "delta_targets": 9,
+  "base_preserved": true,
+  "both_reconstructions_match": true,
+  "patches_match": true,
+  "source_manifest_sha256": "434ff1e1b94033450bb2d2bff30d3acb86f4f99ec67fda901bdefe9e40a3ae46"
+}

@@ -1,0 +1,2 @@
+timeout.test.tsx(62,58): error TS2352: Conversion of type '{ ok: true; json: () => Promise<never>; }' to type 'Response' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '{ ok: true; json: () => Promise<never>; }' is missing the following properties from type 'Response': headers, redirected, status, statusText, and 10 more.

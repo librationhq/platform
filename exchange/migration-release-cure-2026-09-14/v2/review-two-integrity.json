@@ -1,0 +1,82 @@
+{
+  "checks": {
+    "candidate/infra/migrate.sh": true,
+    "candidate/infra/migrate.py": true,
+    "candidate.patch": true,
+    "test_settings_contract.py": true,
+    "corpus-contract.json": true,
+    "captured_123_ledger_hashes_exact": true,
+    "entire_repeat_ledger_unchanged": true,
+    "main_migration_bytes_match_manifest": true,
+    "patch_apply_check_exit_zero": true
+  },
+  "runs": {
+    "matrix": {
+      "container": "libration-migration-cure-e45abba261ae",
+      "cleanup": 0,
+      "postgres": "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "attempt_count": 49,
+      "network": "none",
+      "memory": 1073741824,
+      "nano_cpus": 2000000000,
+      "pid_limit": 128,
+      "read_only": true,
+      "ports": {},
+      "binds": null
+    },
+    "confirmation": {
+      "container": "libration-migration-cure-e63035ce8ba6",
+      "cleanup": 0,
+      "postgres": "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "attempt_count": 3,
+      "network": "none",
+      "memory": 1073741824,
+      "nano_cpus": 2000000000,
+      "pid_limit": 128,
+      "read_only": true,
+      "ports": {},
+      "binds": null
+    },
+    "settings": {
+      "container": "libration-migration-cure-3a3ecd254d64",
+      "cleanup": 0,
+      "postgres": "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "attempt_count": 16,
+      "network": "none",
+      "memory": 1073741824,
+      "nano_cpus": 2000000000,
+      "pid_limit": 128,
+      "read_only": true,
+      "ports": {},
+      "binds": null
+    },
+    "unicode": {
+      "container": "libration-migration-cure-b275620a2b64",
+      "cleanup": 0,
+      "postgres": "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "attempt_count": 2,
+      "network": "none",
+      "memory": 1073741824,
+      "nano_cpus": 2000000000,
+      "pid_limit": 128,
+      "read_only": true,
+      "ports": {},
+      "binds": null
+    }
+  },
+  "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+  "head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+  "main": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+  "actual_runner_sha256": "051164aa1c4c539529c027b8c02de398fe4ebbafda01287cb5091e92664f9730",
+  "hashes": {
+    "review-two-confirmation-results.json": "3255583d18ef4e59bf2c04ab3ff6dabed5c3f731e49226083c5b3e31d91250ee",
+    "review-two-confirmation-tests.txt": "3bc0e958cc3e6c930ed858d255a08e87cf896be95c1332b05fcb1a2e555bd8ca",
+    "review-two-matrix-results.json": "db497ca746e525382c041bec87b4151fb2e3a7bb8d7072d6e08a13bf9bd00894",
+    "review-two-matrix-tests.txt": "a71c170ab671ec61ffab606eba7d0c0a56ab1a47dcb75e637111648772658278",
+    "review-two-settings-results.json": "e6d3c201e4fc8c38f6ce03ec3e3f4cdb5d2376fcb60ba1735b546d918e9c495f",
+    "review-two-settings-tests.txt": "150390fcf6b9b56cbcb918b3d9d5db28fe40fc248c3c9b41a55792fffbe89f59",
+    "review-two-unicode-boundary.py": "1447bd4c42a2dfeade952b1674b61a0a56eaa9e7bccc5f83f86e3fd573c26311",
+    "review-two-unicode-results.json": "9c1c2bfa6542bebd793fbc7d289101cc7640e11873a264b308081910894a6d81",
+    "review-two-unicode-tests.txt": "b9606c9daf680ab800e277731ee0dfc6a0cfb13130d6f7e2d33faa2a0eecbf0f"
+  }
+}

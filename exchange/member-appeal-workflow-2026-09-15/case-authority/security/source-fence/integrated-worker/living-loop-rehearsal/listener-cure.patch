@@ -1,0 +1,18 @@
+--- run_db-v3.py
++++ run_db-successor.py
+@@ -230,11 +230,14 @@
+             endpoint = listener.getsockname()
+             if (listener not in listeners or listener.family != socket.AF_INET
+                     or listener.type & 15 != socket.SOCK_STREAM
+-                    or listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1
++                    or listener.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) != socket.SOCK_STREAM
+                     or len(endpoint) != 2 or endpoint[0] != '127.0.0.1'
+                     or not 0 < endpoint[1] <= 65535 or endpoint[1] == port
+                     or len(provider_endpoints) >= 64):
+                 raise RuntimeError('The provider endpoint is not an observed owned local listener.')
++            # Repeat the fixture's successful kernel listen operation before admission.
++            # SO_ACCEPTCONN inspection is unsupported on the qualified host/runtime.
++            listener.listen(8)
+             provider_endpoints.add(endpoint)
+ 
+         def audit(event, args):

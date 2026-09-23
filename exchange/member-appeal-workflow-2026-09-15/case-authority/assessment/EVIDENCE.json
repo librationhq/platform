@@ -1,0 +1,122 @@
+{
+  "author": "/root/member_record_client_review_two",
+  "completed_on": "2026-09-18",
+  "scope": "T0/off-cliff prospective action matrix from finite public/captured sources; no grants, implementation, runtime or source approval",
+  "inputs": [
+    {
+      "path": "ARCHITECTURE.md",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+      "read_spans_inclusive": [
+        [
+          92,
+          177
+        ],
+        [
+          1026,
+          1091
+        ],
+        [
+          1796,
+          1835
+        ]
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/assessment/REPORT.md",
+      "sha256": "47867716c07b3b660cc539629db7bca270a457151445393407bcd33d3ba4fa93",
+      "read_spans_inclusive": [
+        [
+          1,
+          20
+        ]
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/authorization-review/REPORT.md",
+      "sha256": "883a5f535f2e1f89d212663d246733a8182a2d68dc758d2c43fe5b8933cb2aab",
+      "read_spans_inclusive": [
+        [
+          1,
+          19
+        ]
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/escalation-review/REPORT.md",
+      "sha256": "acdd61c17c6e5b29d15310af40d2f9b954c2d5dcdefb4cd63dc5114bd62b98e3",
+      "read_spans_inclusive": [
+        [
+          1,
+          21
+        ]
+      ]
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/member_record.py",
+      "sha256": "0deb56f9185dea033b9324b4c55176e2e94346b6fa6688b630fe94fa39db8535",
+      "read_spans_inclusive": [
+        [
+          1,
+          273
+        ]
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/member-action/candidate02/member_session.py",
+      "sha256": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850",
+      "read_spans_inclusive": [
+        [
+          131,
+          180
+        ]
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+      "read_spans_inclusive": [
+        [
+          502,
+          545
+        ]
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate04/responsibility.py",
+      "sha256": "8b137ab2dd40ee37f40aa696a022feba2d9eb05cf480d2961f83e2f50b17a2cb",
+      "read_spans_inclusive": [
+        [
+          1,
+          8
+        ],
+        [
+          174,
+          243
+        ]
+      ]
+    }
+  ],
+  "methods": [
+    "Named source reads from interrupted task retained in context; exact hashes rechecked on resume",
+    "Additional complete named escalation report read",
+    "Source-backed prospective decision table"
+  ],
+  "distinctions": [
+    "Identity is not case authority",
+    "Standing member rights do not depend on existence of a notice",
+    "Prepared synthetic notice mapping is not real-campus entitlement",
+    "Current ancestral shield applies to derived content/existence signals",
+    "Recorded action is not verified proof or correction fulfillment"
+  ],
+  "historical_assessment_cautions": [
+    "Escalation report fulfillment wording is not adopted as proof acceptance",
+    "Old F-005/F-006 open labels are not treated as live policy forks"
+  ],
+  "runtime_performed": false,
+  "report": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/assessment/REPORT.md",
+    "sha256": "b6835ee4bd0700158123ba62a4239d69818722c4b6d35ee2c1dac85d8c6c5f8f",
+    "words": 623
+  },
+  "stop": "Assessment complete; no further task work performed."
+}

@@ -1,0 +1,221 @@
+--- accepted-F010/rehearsal/run_db-v3.py
++++ abi-regressions/rehearsal/common.py
+@@ -1,4 +1,4 @@
+-"""Reviewed F-010 rehearsal; whole subjects, exact owned DB."""
++"""Shared finite ABI rehearsal; entrypoint supplies its pinned suite and paths."""
+ import ast
+ import hashlib
+ import importlib
+@@ -14,11 +14,6 @@
+ import unittest
+ import uuid
+ 
+-HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parents[2]
+-OUTPUT = HERE / 'run02'
+-SELECTION = HERE / 'SELECTION-v3.json'
+-SELECTION_SHA = 'd854c902b0b5c6154dc4dcac31100b56362d71f87d7240bdbd1bb560e1e87698'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -30,6 +25,37 @@
+ IMAGE = 'sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a'
+ 
+ 
++def forbidden_entries(suite):
++    shared = [
++        ['packages.spine.understand.pipeline', 'run_pipeline'],
++        ['packages.spine.understand.pipeline', '_run_pass'],
++        ['packages.spine.understand.pipeline', '_spawn'],
++        ['packages.spine.understand.pipeline', '_run_step'],
++        ['packages.spine.understand.provider', 'make_anthropic_call'],
++        ['packages.spine.understand.provider', 'make_openai_compat_call'],
++        ['packages.spine.understand.client', 'stream_call']]
++    if suite == 'pipeline':
++        return shared
++    if suite != 'tail':
++        raise RuntimeError('Only the two reviewed ABI suites are selected.')
++    return shared + [
++        ['packages.spine.worker', name] for name in
++        ('beat', 'main', 'run_forever', '_understand', '_dispatch', '_seal',
++         '_expire', '_arm_approved', '_route_ratified', 'assemble_understanding', '_sweep')
++    ] + [
++        ['packages.spine.walk', 'understand_route_and_draft'],
++        ['packages.spine.understand.router', 'build_call'],
++        ['packages.spine.store.fold', 'fold_staging'],
++        ['packages.spine.store.anchor', 'checkpoint_card'],
++        ['packages.spine.store.anchor', 'checkpoint_tenant'],
++        ['packages.spine.store.anchor', 'local_tsa_signer'],
++        ['packages.spine.notify.send', 'run_send'],
++        ['packages.spine.notify.send', 'resume_send'],
++        ['packages.spine.notify.send', 'continue_dispatching'],
++        ['packages.spine.notify.dispatch', 'claim_for_send'],
++        ['packages.spine.notify.dispatch', 'proceed_to_wire']]
++
++
+ def snapshot(path, expected):
+     data = Path(path).read_bytes()
+     if hashlib.sha256(data).hexdigest() != expected:
+@@ -52,6 +78,9 @@
+         return {'path': str(path), 'sha256': entry['sha256']}
+ 
+     prep = json.loads(snapshot(ROOT / selection['preparation']['path'], selection['preparation']['sha256']))
++    base_ref = prep['base_preparation']
++    base = json.loads(snapshot(ROOT / base_ref['path'], base_ref['sha256']))
++    spec = prep['suites'][SUITE]
+     def references(value):
+         if isinstance(value, dict):
+             if 'path' in value and 'sha256' in value:
+@@ -61,26 +90,45 @@
+         elif isinstance(value, list):
+             for child_value in value:
+                 references(child_value)
+-    references(prep)
+     references(selection)
+-    imports = {name: bind(item) for name, item in prep['required_selected_modules'].items()}
+-    sql = [bind(item) for item in prep['schema_setup']]
+-    if (len(imports) != 65 or len(sql) != 138 or prep['module_count'] != 65
+-            or prep['schema_count'] != 138 or len(prep['test_ids']) != 14
+-            or len(set(prep['test_ids'])) != 14 or selection['test_ids'] != prep['test_ids']
+-            or selection['module_inventory'] != prep['required_selected_modules']
+-            or selection['sql_inventory'] != prep['schema_setup']
+-            or selection['test_module'] != prep['suite_alias']
+-            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9860
+-            or selection['expected_sql_count'] != 138
++    bind(base_ref)
++    module_map = {name: base['required_selected_modules'][name]
++                  for name in spec['required_module_names']}
++    module_map[spec['test_alias']] = spec['test_module']
++    prefix = base['schema_setup'][:132]
++    prefix_sha = hashlib.sha256(json.dumps(prefix, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
++    sql_map = [*prefix, spec['unchanged_fixture']]
++    imports = {name: bind(item) for name, item in module_map.items()}
++    sql = [bind(item) for item in sql_map]
++    count, empties, methods, expected_port, password = {
++        'pipeline': (15, 3, 7, 9862, 'fictional-pipeline-owner'),
++        'tail': (62, 11, 5, 9863, 'fictional-machine-tail')}[SUITE]
++    if (len(imports) != count or len(sql) != 133
++            or spec['module_count_including_test'] != count
++            or spec['method_count'] != methods or len(spec['test_ids']) != methods
++            or len(set(spec['test_ids'])) != methods or selection['test_ids'] != spec['test_ids']
++            or selection['module_inventory'] != module_map or selection['sql_inventory'] != sql_map
++            or selection['suite'] != SUITE or selection['test_module'] != spec['test_alias']
++            or selection['port'] != expected_port or selection['expected_sql_count'] != 133
++            or spec['schema_selection']['SQL_count'] != 133
++            or spec['schema_selection']['base_prefix_count'] != 132
++            or prefix_sha != spec['schema_selection']['base_prefix_sha256']
++            or spec['schema_selection']['final_fixture'] != spec['unchanged_fixture']
++            or selection['method_count'] != methods or selection['module_count'] != count
++            or selection['forbidden_entries'] != forbidden_entries(SUITE)
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+-                   for item in imports.values()) != 11):
+-        raise RuntimeError('Exact module, SQL, initializer, test or configuration inventory differs.')
+-    if selection['app_username'] != 'spine_app' or selection['app_password'] != prep['configuration']['app_password']:
+-        raise RuntimeError('The fictional ordinary-role identity changed.')
+-    rt = prep['runtime_reference']
+-    if (rt['helper']['sha256'] != PREFLIGHT_SHA or rt['manifest']['sha256'] != RUNTIME_SHA
++                   for item in imports.values()) != empties):
++        raise RuntimeError('Exact suite, module, SQL, initializer, test or boundary inventory differs.')
++    if (selection['app_username'] != 'spine_app' or selection['app_password'] != password
++            or spec['configuration']['app_user'] != 'spine_app'
++            or spec['configuration']['app_password'] != password
++            or selection['shared_instrument']['sha256'] != COMMON_SHA
++            or ROOT / selection['shared_instrument']['path'] != COMMON):
++        raise RuntimeError('The ordinary role or shared instrument identity changed.')
++    rt = prep['static_validation']['runtime_reference']
++    if (rt != selection['runtime'] or rt != base['runtime_reference']
++            or rt['helper']['sha256'] != PREFLIGHT_SHA or rt['manifest']['sha256'] != RUNTIME_SHA
+             or rt['python']['path'] != str(PYTHON) or rt['python']['sha256'] != PYTHON_SHA
+             or prerequisite_sha != rt['prerequisites'][0]['sha256']):
+         raise RuntimeError('The runtime prerequisite differs from the frozen preparation.')
+@@ -92,7 +140,7 @@
+             or prerequisite['child-results.json']['sha256'] != rt['prerequisites'][1]['sha256']):
+         raise RuntimeError('The exact selected runtime qualification is not a pass.')
+     helper_path = RUNTIME_DIR / 'preflight-v5.py'
+-    helper = types.ModuleType('verification_runtime_gate')
++    helper = types.ModuleType('abi_runtime_gate')
+     helper.__file__ = str(helper_path)
+     sys.modules[helper.__name__] = helper
+     exec(compile(snapshot(helper_path, PREFLIGHT_SHA), str(helper_path), 'exec'), helper.__dict__)
+@@ -149,7 +197,7 @@
+                 return importlib.util.spec_from_loader(fullname, Loader(), origin=path,
+                     is_package=Path(path).name == '__init__.py')
+             if fullname == 'packages' or fullname.startswith(('packages.', 'appeal_', 'worker_',
+-                    'machine_', 'ratification_', 'publisher_', 'verification_')):
++                    'machine_', 'ratification_', 'publisher_', 'verification_', 'abi_')):
+                 raise ImportError('Unselected repository import: ' + fullname)
+             return None
+     sys.meta_path.insert(0, Subjects)
+@@ -159,7 +207,8 @@
+ 
+ 
+ def child(runner_sha, prerequisite_sha, port):
+-    record = {'passed': False, 'forbidden_calls': [], 'audit_refusals': []}
++    record = {'passed': False, 'suite': SUITE, 'shared_instrument_sha256': COMMON_SHA,
++              'forbidden_calls': [], 'audit_refusals': []}
+     helper = check = guard = None
+     items, threads_before = [], None
+     started = time.monotonic()
+@@ -169,8 +218,12 @@
+         if port != selection['port']:
+             raise RuntimeError('Inspected database port differs from the frozen configuration.')
+         record['scope'] = selection['scope']
+-        allowed = [*selection['imports'].values(), {'path': str(Path(__file__).resolve()), 'sha256': runner_sha}]
++        allowed = [*selection['imports'].values(),
++            {'path': str(Path(__file__).resolve()), 'sha256': runner_sha},
++            {'path': str(COMMON), 'sha256': COMMON_SHA}]
+         check = helper.install_import_gate({**runtime, 'files': [*runtime['files'], *allowed]}, PREFLIGHT_SHA)
++        check(str(COMMON))
++        check(str(Path(__file__).resolve()))
+         import socket
+         import threading
+         threads_before = set(threading.enumerate())
+@@ -200,19 +253,22 @@
+         native_after_subject = helper.native_images(runtime)
+         if runtime['required_pydantic_native'] not in {item['path'] for item in native_after_subject}:
+             raise RuntimeError('The real selected pipeline validation did not load Pydantic-core.')
+-        worker, anchor = sys.modules['packages.spine.worker'], sys.modules['packages.spine.store.anchor']
+-        router, provider = sys.modules['packages.spine.understand.router'], sys.modules['packages.spine.understand.provider']
+-        client = sys.modules['packages.spine.understand.client']
+-        forbidden = {fn.__code__: fn.__module__ + '.' + fn.__qualname__ for fn in
+-            (worker.beat, worker.main, worker.run_forever, worker._dispatch, worker._seal,
+-             worker.assemble_understanding, anchor.checkpoint_card, anchor.checkpoint_tenant,
+-             router.build_call, provider.make_anthropic_call, provider.make_openai_compat_call, client.stream_call)}
++        forbidden = {}
++        for module_name, function_name in selection['forbidden_entries']:
++            function = getattr(sys.modules[module_name], function_name)
++            # These selected entries are ordinary functions, not shared decorator wrappers.
++            if (not isinstance(function, types.FunctionType) or hasattr(function, '__wrapped__')
++                    or Path(function.__code__.co_filename).resolve() != Path(selection['imports'][module_name]['path'])):
++                raise RuntimeError('Forbidden entry does not name its selected source function.')
++            forbidden[function.__code__] = module_name + '.' + function_name
++        if len(forbidden) != len(selection['forbidden_entries']):
++            raise RuntimeError('Finite forbidden code identities are not distinct.')
+         if sys.gettrace() is not None or threading.gettrace() is not None:
+             raise RuntimeError('An ambient trace would obscure the finite call guard.')
+         def call_guard(frame, event, arg):
+             if event == 'call' and frame.f_code in forbidden:
+                 record['forbidden_calls'].append(forbidden[frame.f_code])
+-                raise RuntimeError('Outside selected verification calls: ' + forbidden[frame.f_code])
++                raise RuntimeError('Outside selected ABI calls: ' + forbidden[frame.f_code])
+             return None  # No line/return tracing or changes to the tests' own profiles.
+         guard = call_guard
+         sys.settrace(guard); threading.settrace(guard)
+@@ -224,14 +280,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact fourteen identities.')
++            raise RuntimeError('Discovered tests differ from the exact selected ABI identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 14 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == selection['method_count'] and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}

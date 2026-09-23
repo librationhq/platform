@@ -1,0 +1,185 @@
+{
+  "methods": 3,
+  "selected": [
+    "probes.IndependentRestore.test_disappearing_target_refusal_checks_current_cookie_in_both_routes",
+    "probes.IndependentRestore.test_force_rls_and_commit_fault_preserve_reusable_owned_connection",
+    "probes.IndependentRestore.test_real_clock_expiry_during_claim_insert_rolls_back_and_recovers"
+  ],
+  "failures": [],
+  "errors": [],
+  "observations": [
+    {
+      "case": "probes.IndependentRestore.test_disappearing_target_refusal_checks_current_cookie_in_both_routes",
+      "expired": false,
+      "prepare": false,
+      "blocked_query": "SELECT card_id, owner_ref, urgency, harm_correction, state FROM spine.notices WHERE tenant_id = $1 AND notice_id = $2 FOR SHARE",
+      "signature_and_clock_unmocked": true,
+      "token_expiry": 1789497820,
+      "release_time": 1789454620.928171
+    },
+    {
+      "case": "deleted-target",
+      "prepare": false,
+      "expired": false,
+      "http": 404,
+      "no_claim": true
+    },
+    {
+      "case": "probes.IndependentRestore.test_disappearing_target_refusal_checks_current_cookie_in_both_routes",
+      "expired": true,
+      "prepare": false,
+      "blocked_query": "SELECT card_id, owner_ref, urgency, harm_correction, state FROM spine.notices WHERE tenant_id = $1 AND notice_id = $2 FOR SHARE",
+      "signature_and_clock_unmocked": true,
+      "token_expiry": 1789454623,
+      "release_time": 1789454623.030996
+    },
+    {
+      "case": "deleted-target",
+      "prepare": false,
+      "expired": true,
+      "http": 401,
+      "no_claim": true
+    },
+    {
+      "case": "probes.IndependentRestore.test_disappearing_target_refusal_checks_current_cookie_in_both_routes",
+      "expired": false,
+      "prepare": true,
+      "blocked_query": "SELECT card_id, owner_ref, urgency, harm_correction, state FROM spine.notices WHERE tenant_id = $1 AND notice_id = $2 FOR SHARE",
+      "signature_and_clock_unmocked": true,
+      "token_expiry": 1789497823,
+      "release_time": 1789454623.183279
+    },
+    {
+      "case": "deleted-target",
+      "prepare": true,
+      "expired": false,
+      "http": 404,
+      "no_claim": true
+    },
+    {
+      "case": "probes.IndependentRestore.test_disappearing_target_refusal_checks_current_cookie_in_both_routes",
+      "expired": true,
+      "prepare": true,
+      "blocked_query": "SELECT card_id, owner_ref, urgency, harm_correction, state FROM spine.notices WHERE tenant_id = $1 AND notice_id = $2 FOR SHARE",
+      "signature_and_clock_unmocked": true,
+      "token_expiry": 1789454626,
+      "release_time": 1789454626.031169
+    },
+    {
+      "case": "deleted-target",
+      "prepare": true,
+      "expired": true,
+      "http": 401,
+      "no_claim": true
+    },
+    {
+      "case": "RLS-and-COMMIT",
+      "row_counts": [
+        1,
+        0,
+        1
+      ],
+      "commit_events": [
+        "body-returned",
+        [
+          "23514",
+          "independent_restore_commit"
+        ]
+      ],
+      "failure_http": 500,
+      "recovery_http": 200,
+      "one_claim": true
+    },
+    {
+      "case": "probes.IndependentRestore.test_real_clock_expiry_during_claim_insert_rolls_back_and_recovers",
+      "expired": false,
+      "prepare": false,
+      "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+      "signature_and_clock_unmocked": true,
+      "token_expiry": 1789497826,
+      "release_time": 1789454626.395076
+    },
+    {
+      "case": "claim-insert",
+      "expired": false,
+      "http": 200,
+      "one_final_claim": true
+    },
+    {
+      "case": "probes.IndependentRestore.test_real_clock_expiry_during_claim_insert_rolls_back_and_recovers",
+      "expired": true,
+      "prepare": false,
+      "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+      "signature_and_clock_unmocked": true,
+      "token_expiry": 1789454629,
+      "release_time": 1789454629.0587149
+    },
+    {
+      "case": "claim-insert",
+      "expired": true,
+      "http": 401,
+      "one_final_claim": true
+    }
+  ],
+  "maintained_pool_observations": [
+    {
+      "case": "probes.IndependentRestore.test_disappearing_target_refusal_checks_current_cookie_in_both_routes",
+      "calls": 8,
+      "backend": 983,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "force_rls_nonowner_tables": [
+        "event_staging",
+        "notices",
+        "operators",
+        "restore_reach_tasks"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "case": "probes.IndependentRestore.test_force_rls_and_commit_fault_preserve_reusable_owned_connection",
+      "calls": 4,
+      "backend": 989,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "force_rls_nonowner_tables": [
+        "event_staging",
+        "notices",
+        "operators",
+        "restore_reach_tasks"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "case": "probes.IndependentRestore.test_real_clock_expiry_during_claim_insert_rolls_back_and_recovers",
+      "calls": 8,
+      "backend": 991,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "force_rls_nonowner_tables": [
+        "event_staging",
+        "notices",
+        "operators",
+        "restore_reach_tasks"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    }
+  ],
+  "seconds": 24.97233945899643,
+  "input_changes": [],
+  "worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "label": "restore-reach-v2-review-two-20260915-4318-9c14",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Independent restore-reach historical127/client-pool diagnostics; no grants changed or deployment qualification."
+}

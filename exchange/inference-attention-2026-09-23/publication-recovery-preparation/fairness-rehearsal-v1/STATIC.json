@@ -1,0 +1,63 @@
+{
+  "scope": "Maker static preparation only; no target import/SQL/runtime",
+  "module_count": 85,
+  "empty_packages": 11,
+  "SQL_count": 164,
+  "selected_method_count": 2,
+  "class_ASTs_unchanged": true,
+  "only_test_delta": [
+    "METHODS",
+    "load_tests"
+  ],
+  "changed_aliases_vs_unit": [
+    "inference_attention_evidence"
+  ],
+  "added_aliases_vs_unit": [
+    "inference_observation_recovery",
+    "inference_publication_recovery_contracts"
+  ],
+  "source08_worker_pipeline_preserved": true,
+  "first163SQL_exact": true,
+  "internal_from_symbols": 465,
+  "relative_from_symbols": 2,
+  "resolution_basis": {
+    "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate02/SOURCE-TEST-REVIEW.md",
+    "bytes": 8132,
+    "sha256": "91c4ff419df575c89ca9fbd19b02ef64c9f0878ad3b5c08246868402823b896d"
+  },
+  "unchanged_launcher_functions": [
+    "snapshot",
+    "public_ca_observation",
+    "subject_modules",
+    "main"
+  ],
+  "changed_launcher_functions": [
+    "bindings",
+    "child"
+  ],
+  "parent_lifecycle_unchanged": {
+    "path": "exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v1/parent-480.py",
+    "bytes": 9830,
+    "sha256": "710499bed126c8185849895ff115ddc99a9814a44b11ba4b5eaa8f65886461dc"
+  },
+  "source_clocks_unchanged": true,
+  "always_forbidden_count": 31,
+  "conditional_fold_allowance": false,
+  "guard_bounds": {
+    "ancestor_frames": 64,
+    "scope_violation_records": 64,
+    "assembly_entries": 2,
+    "direct_dispatch_entries": 5,
+    "test_lifecycle_entries": 4
+  },
+  "network_connect": [
+    9878,
+    9890
+  ],
+  "network_bind": [
+    9890
+  ],
+  "verified_reference_occurrences": 543,
+  "verified_distinct_paths": 286,
+  "target_execution": false
+}

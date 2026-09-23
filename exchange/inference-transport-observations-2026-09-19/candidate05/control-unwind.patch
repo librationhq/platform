@@ -1,0 +1,31 @@
+--- exchange/inference-transport-observations-2026-09-19/candidate04/client.py
++++ exchange/inference-transport-observations-2026-09-19/candidate05/client.py
+@@ -859,6 +859,7 @@
+     chunks: list[str] = []
+     error_code = "request_encoding"
+     terminal_error = None
++    control_unwind = False
+     started = time.monotonic()
+     try:
+         # Capture caller-owned mutable request values before connect/any I/O.
+@@ -967,6 +968,10 @@
+             terminal_error = ProviderStreamError(error_code, observation=
+                 observer.freeze("transport_error", error_code))
+         raise terminal_error from None
++    except BaseException:
++        # Mark an actual body unwind, not a caller's handled exception context.
++        control_unwind = True
++        raise
+     finally:
+         cleanup_errors = set()
+         if terminal_error is not None and terminal_error.observation.facts.cleanup_error_code:
+@@ -999,7 +1004,8 @@
+                 observation = terminal_error.observation
+                 terminal_error.observation = replace(observation, facts=replace(
+                     observation.facts, cleanup_error_code=cleanup_code))
+-            else:
++            elif not control_unwind:
++                # Ordinary cleanup failure must not replace process-control unwind.
+                 observation = observer.freeze("transport_error", cleanup_code)
+                 raise ProviderStreamError(cleanup_code, observation=replace(
+                     observation, facts=replace(observation.facts,

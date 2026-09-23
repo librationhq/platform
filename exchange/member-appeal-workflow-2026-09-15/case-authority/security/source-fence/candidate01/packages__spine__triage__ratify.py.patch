@@ -1,0 +1,27 @@
+--- packages/spine/triage/ratify.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/triage/ratify.py
+@@ -42,6 +42,8 @@
+ may follow later if a read ever needs one.
+ """
+ from __future__ import annotations
++
++from appeal_security_fence import enter_security_admission
+ 
+ from packages.spine.reasons import has_visible_character
+ from packages.spine.route.apply import _action, commit_action
+@@ -166,6 +168,7 @@
+     guarantee under concurrency; EXPORT_FORMAT.md says exactly that to the
+     reader who has to apply it.
+     """
++    enter_security_admission(conn, tenant_id=tenant_id)
+     _named(actor_ref, "a ratification")
+     _reasoned(reason, "a ratification")
+     if urgency not in URGENCIES:
+@@ -400,6 +403,7 @@
+     wrong layer would have caught the wrong exception — which is exactly
+     what happened one file over.
+     """
++    enter_security_admission(conn, tenant_id=tenant_id)
+     _named(actor_ref, "a disposition")
+     _reasoned(reason, "a disposition")
+     with conn.cursor() as cur:

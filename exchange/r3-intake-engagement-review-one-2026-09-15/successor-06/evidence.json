@@ -1,0 +1,36 @@
+{
+  "verdict": "APPROVED for bounded successor recheck/F1-F2 closure",
+  "subject_manifest_sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "artifacts": {
+    "REPORT.md": "5e2e1359992bff2ef3c10ebe7dd90dcb42c8601cf1be5205bf7874795a65ee25",
+    "source-inspection.json": "a64ad061d0328872b376b5c99c3c266af7ff1b21d10057a501bdd00406030760",
+    "own-source-bindings.json": "516f71954cd892fc4e4976908cd8bd6ff588a29841f6e8c4987015cc81b8e67e",
+    "runtime-diff.patch": "18b11f2fdf7346854ed5c74f2ee957fa01dc67386310fbdfe51f2de8e9e65385",
+    "RUN-PLAN.json": "04349a4b4fc3b658c0b515fe10d33a8fcf49937f464d5e4cbcc62c226a58ca78",
+    "run.py": "b4692b93e6d02b874c634c95a3bb1ebf10817fd3f605f121227cc68add22b065",
+    "run-01/inputs.json": "7b8ececf1018888293805a3af562231f4be9c373432b9caec70edebfebdc1f2b",
+    "run-01/sources.json": "cd1bd397820b643de10ae99e1a206fa347d4b9a3cd435529dcde096905fc3d24",
+    "run-01/tests.txt": "260902211d1c1c02b8ade989ca8daf6c41f967806a6feabf0d526bb8288e71b2",
+    "run-01/results.json": "9e895265b14de05e40d8339757dc9aef6c91a1f03ad7e3a3e257c70a8686706f",
+    "EXTRA-RUN-PLAN.json": "9f46acf4a19592c0709b56948c4a97b877ba57153ec44893dda0bf4a31fa2f41",
+    "run-extra.py": "a712ae0d85077bf8e89f591589f8203616d4eb568d92c177b49ab6429ce3117b",
+    "test_transaction_identity.py": "6db391aa8f99338ea5a118cdab192accae76c042bdf3422c806aa96a9bd11906"
+  },
+  "original": {
+    "report_sha256": "46e55b2dbe2cd7f9cbe727cfc3f754aa73bd431c6c3608b7bdb8cf927fa21306",
+    "final_binding_sha256": "7f34df2a89d64b599ca36012d003bba9da2c1ddf6eee50861f1fc4eaa56417d7",
+    "probe_sha256": "224026c5ea410ba9bafcdda9c90e49d4c47e8ff2810bfce981bda27fd30a3c9e",
+    "helper_sha256": "25158c54d09a4e9b32764a99818f22b942b73f3cb39208209bf7f096e10428d7"
+  },
+  "runtime": {
+    "methods": 9,
+    "passed": 9,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "unchanged_inputs": 311,
+    "worker_absent": true,
+    "extra_methods_executed": 0
+  },
+  "pending": "Separate extra method/runner prepared and frozen, not executed; required root review pending"
+}

@@ -1,0 +1,22 @@
+{
+  "mode": "candidate",
+  "originals": {
+    "web/src/console/ReviewConfirm.tsx": null,
+    "web/src/console/ReviewConfirm.test.tsx": null,
+    "web/src/console/Escalations.tsx": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57",
+    "web/src/console/Escalations.test.tsx": "2161bda4f361e08d01d9ee8d029b3ec5a0188b5fa319e6941cfd85c8d9cdd17a",
+    "web/src/console/console-shell.css": "af0bee939b378f2e718b369d99602245864a90c909223c82392e8de05a3f2a1c"
+  },
+  "candidate": {
+    "web/src/console/ReviewConfirm.tsx": "696a2ffdb9bcc6a2d455138e9a8b8587ba6bd8b94e2367323b615bbd85e00dfc",
+    "web/src/console/ReviewConfirm.test.tsx": "cc1681c12ae2e514e259433646e7c276ff2c7337d4738a260f4aee6784f541c8",
+    "web/src/console/Escalations.tsx": "b83b240beb7b5814085cda120129d86703c4f38d684111fad02e4b64c094920d",
+    "web/src/console/Escalations.test.tsx": "95e046811f12ab9c089bcafd5c4ad722ee34b63db6e485c507d89d78b3814201",
+    "web/src/console/console-shell.css": "ac6711d9a2621a5f4799770e8e6836779dd60c97ed64895d306ab44f730e204e"
+  },
+  "support": {
+    "web/src/console/reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+    "web/src/console/lexicon.ts": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+    "web/src/console/console-tokens.css": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+  }
+}

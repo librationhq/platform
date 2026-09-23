@@ -1,0 +1,69 @@
+test_all_three_acts_use_one_owned_backend (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend) ... ok
+test_corrupt_result_rolls_back_all_three_acts (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_corrupt_result_rolls_back_all_three_acts) ... ok
+test_known_deferred_hold_refuses_then_recovery_commits (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_known_deferred_hold_refuses_then_recovery_commits) ... ok
+test_real_locks_expiry_disabled_and_valid_controls (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_real_locks_expiry_disabled_and_valid_controls) ... ok
+test_unknown_sql_failure_at_commit_remains_error_then_recovery_commits (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_unknown_sql_failure_at_commit_remains_error_then_recovery_commits) ... ok
+test_BOTH_new_acts_and_the_read_are_behind_the_ACTING_PLANE_GUARD (packages.spine.tests.test_console_holds.Holds.test_BOTH_new_acts_and_the_read_are_behind_the_ACTING_PLANE_GUARD)
+STRUCTURAL, not behavioural — `test_console_approve.py`'s law: a ... ok
+test_ONE_of_TWO_notices_on_a_slot_serves_the_audience_and_clause_3_STILL_HOLDS (packages.spine.tests.test_console_holds.Holds.test_ONE_of_TWO_notices_on_a_slot_serves_the_audience_and_clause_3_STILL_HOLDS)
+**THE SERVE WRITE IS PER-NOTICE, because `model.py::_serve` is** — ... ok
+test_THE_LOOP_CLOSES (packages.spine.tests.test_console_holds.Holds.test_THE_LOOP_CLOSES)
+**THE WHOLE ARC, IN ONE WITNESS.** An emergency card carrying all ... ok
+test_a_DISCHARGED_audience_is_never_downgraded_by_a_notice_ending (packages.spine.tests.test_console_holds.Holds.test_a_DISCHARGED_audience_is_never_downgraded_by_a_notice_ending)
+The serve write's one guard, driven: a named human's own ruling ... ok
+test_a_DISCHARGE_over_a_LIVE_NOTICE_REFUSES_the_review (packages.spine.tests.test_console_holds.Holds.test_a_DISCHARGE_over_a_LIVE_NOTICE_REFUSES_the_review)
+**THE DOOR'S F1, PINNED — a permanent false seal was reachable.** ... ok
+test_a_SECOND_discharge_refuses_and_a_SERVED_audience_is_never_RE_SPELLED (packages.spine.tests.test_console_holds.Holds.test_a_SECOND_discharge_refuses_and_a_SERVED_audience_is_never_RE_SPELLED) ... ok
+test_a_SERVED_or_DISCHARGED_audience_is_NOT_a_hold (packages.spine.tests.test_console_holds.Holds.test_a_SERVED_or_DISCHARGED_audience_is_NOT_a_hold) ... ok
+test_a_body_that_names_the_human_is_REFUSED_and_nothing_is_written (packages.spine.tests.test_console_holds.Holds.test_a_body_that_names_the_human_is_REFUSED_and_nothing_is_written) ... ok
+test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED (packages.spine.tests.test_console_holds.Holds.test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED)
+The negative control, without which leg 8 proves only that the ... ok
+test_a_card_with_NO_holds_reports_four_empty_answers (packages.spine.tests.test_console_holds.Holds.test_a_card_with_NO_holds_reports_four_empty_answers)
+§7.1's calm, and it must be a real answer rather than a blank: ... ok
+test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY (packages.spine.tests.test_console_holds.Holds.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY)
+The silent-zero law: a card's holds reported as "none" about the ... ok
+test_cross_table_terminal_holds_refuse_and_roll_back (packages.spine.tests.test_console_holds.Holds.test_cross_table_terminal_holds_refuse_and_roll_back)
+The preserved predecessor allowed this terminal; the DB floor refuses. ... ok
+test_resolving_a_notice_ENDS_ITS_AUDIENCE_TOO (packages.spine.tests.test_console_holds.Holds.test_resolving_a_notice_ENDS_ITS_AUDIENCE_TOO)
+`model.py::_serve` — declared by the statespec since 0002's ... ok
+test_the_DISCHARGE_seals_a_HUMAN_act_and_REACHES_THE_CHAIN (packages.spine.tests.test_console_holds.Holds.test_the_DISCHARGE_seals_a_HUMAN_act_and_REACHES_THE_CHAIN) ... ok
+test_the_HOLDS_read_is_GATED_and_the_refusal_NAMES_NOTHING (packages.spine.tests.test_console_holds.Holds.test_the_HOLDS_read_is_GATED_and_the_refusal_NAMES_NOTHING) ... ok
+test_the_IN_FLIGHT_refusal_is_PER_SLOT_and_the_honest_act_CLEARS_BOTH (packages.spine.tests.test_console_holds.Holds.test_the_IN_FLIGHT_refusal_is_PER_SLOT_and_the_honest_act_CLEARS_BOTH)
+The predicate is the STORE's mirror of what the surface shows, ... ok
+test_the_new_doors_refuse_FLAT_with_no_enumeration_oracle (packages.spine.tests.test_console_holds.Holds.test_the_new_doors_refuse_FLAT_with_no_enumeration_oracle) ... ok
+test_the_notice_resolve_refuses_a_notice_that_is_not_ACTIVE (packages.spine.tests.test_console_holds.Holds.test_the_notice_resolve_refuses_a_notice_that_is_not_ACTIVE) ... ok
+test_the_read_reports_ALL_FOUR_holds (packages.spine.tests.test_console_holds.Holds.test_the_read_reports_ALL_FOUR_holds) ... ok
+test_changed_actor_disabled_actor_and_valid_wait_control (packages.spine.tests.test_holds_review.HoldsReview.test_changed_actor_disabled_actor_and_valid_wait_control) ... ok
+test_changed_target_after_wait_does_not_mask_expired_session (packages.spine.tests.test_holds_review.HoldsReview.test_changed_target_after_wait_does_not_mask_expired_session) ... ok
+test_committed_insert_during_parent_wait_invalidates_review (packages.spine.tests.test_holds_review.HoldsReview.test_committed_insert_during_parent_wait_invalidates_review) ... ok
+test_configured_uuid_spelling_is_exact_actor_identity (packages.spine.tests.test_holds_review.HoldsReview.test_configured_uuid_spelling_is_exact_actor_identity) ... ok
+test_direct_helper_requires_transaction_and_preserves_unique_open_dedup (packages.spine.tests.test_holds_review.HoldsReview.test_direct_helper_requires_transaction_and_preserves_unique_open_dedup) ... ok
+test_direct_resolution_refuses_new_membership_after_parent_wait (packages.spine.tests.test_holds_review.HoldsReview.test_direct_resolution_refuses_new_membership_after_parent_wait) ... ok
+test_direct_two_task_resolvers_clear_after_the_last_closure (packages.spine.tests.test_holds_review.HoldsReview.test_direct_two_task_resolvers_clear_after_the_last_closure) ... ok
+test_discharge_preparation_itself_refuses_every_in_flight_state (packages.spine.tests.test_holds_review.HoldsReview.test_discharge_preparation_itself_refuses_every_in_flight_state) ... ok
+test_exact_reason_target_and_commitment_binding (packages.spine.tests.test_holds_review.HoldsReview.test_exact_reason_target_and_commitment_binding) ... ok
+test_existing_terminal_hold_witness_now_refuses (packages.spine.tests.test_holds_review.HoldsReview.test_existing_terminal_hold_witness_now_refuses) ... ok
+test_expiry_after_delivery_lock_and_material_notice_audience_changes (packages.spine.tests.test_holds_review.HoldsReview.test_expiry_after_delivery_lock_and_material_notice_audience_changes) ... ok
+test_flat_misses_cookieless_and_extra_identity_are_refused (packages.spine.tests.test_holds_review.HoldsReview.test_flat_misses_cookieless_and_extra_identity_are_refused) ... ok
+test_full_actor_and_key_changes_refuse_old_review (packages.spine.tests.test_holds_review.HoldsReview.test_full_actor_and_key_changes_refuse_old_review) ... ok
+test_notice_queued_set_binding_started_rows_and_atomic_events (packages.spine.tests.test_holds_review.HoldsReview.test_notice_queued_set_binding_started_rows_and_atomic_events) ... ok
+test_parent_update_lock_fences_later_insert_until_our_commit (packages.spine.tests.test_holds_review.HoldsReview.test_parent_update_lock_fences_later_insert_until_our_commit) ... ok
+test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) ... ok
+test_reason_only_can_no_longer_discharge (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_discharge) ... ok
+test_reason_only_can_no_longer_end_notice (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_end_notice) ... ok
+test_reason_only_can_no_longer_resolve_task (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_resolve_task) ... ok
+test_reason_predicates_and_recorded_python_representation (packages.spine.tests.test_holds_review.HoldsReview.test_reason_predicates_and_recorded_python_representation) ... ok
+test_result_mismatch_rolls_back_state_event_and_delivery_changes (packages.spine.tests.test_holds_review.HoldsReview.test_result_mismatch_rolls_back_state_event_and_delivery_changes) ... ok
+test_returned_stage_identifies_actual_insert_despite_prior_matching_stage (packages.spine.tests.test_holds_review.HoldsReview.test_returned_stage_identifies_actual_insert_despite_prior_matching_stage) ... ok
+test_same_target_concurrent_confirmations_record_only_one_act (packages.spine.tests.test_holds_review.HoldsReview.test_same_target_concurrent_confirmations_record_only_one_act) ... ok
+test_session_expiry_after_every_business_and_directory_lock (packages.spine.tests.test_holds_review.HoldsReview.test_session_expiry_after_every_business_and_directory_lock) ... ok
+test_supported_internal_open_waits_without_cycle_and_preserves_new_debt (packages.spine.tests.test_holds_review.HoldsReview.test_supported_internal_open_waits_without_cycle_and_preserves_new_debt) ... ok
+test_supported_open_started_first_finishes_then_direct_resolution_refuses_changed_set (packages.spine.tests.test_holds_review.HoldsReview.test_supported_open_started_first_finishes_then_direct_resolution_refuses_changed_set) ... ok
+test_task_secondary_set_and_cardless_results (packages.spine.tests.test_holds_review.HoldsReview.test_task_secondary_set_and_cardless_results) ... ok
+test_two_task_reviews_refuse_changed_secondary_state_then_finish (packages.spine.tests.test_holds_review.HoldsReview.test_two_task_reviews_refuse_changed_secondary_state_then_finish) ... ok
+test_unsupported_repeatable_read_refuses_without_mutation (packages.spine.tests.test_holds_review.HoldsReview.test_unsupported_repeatable_read_refuses_without_mutation) ... ok
+
+----------------------------------------------------------------------
+Ran 53 tests in 60.462s
+
+OK

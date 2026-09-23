@@ -1,0 +1,178 @@
+{
+  "scope": "Independent integrated private structural member-opening tests; T0/off-cliff; prepared only, no runtime result or implementation approval.",
+  "outputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py",
+      "sha256": "642f0f8e6099fbb01b40a035293f10e5822190f82b8a12ef9f1f4fa778bbfef0",
+      "bytes": 43455
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/fixture.sql",
+      "sha256": "7db0db5651badbb4549927807e7298b626035d7a27a90cb974a8cbdf93b92851",
+      "bytes": 3034
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/README.md",
+      "sha256": "faf882dd1e8f5429ea9c462213347719075a3a7999ce9694edff781326c4c731",
+      "bytes": 4780
+    }
+  ],
+  "finite_inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py",
+      "sha256": "8f777e67e129d485ebf84bf795b9219929aae482f390376af919655b32c3ab46",
+      "bytes": 13368
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/schema/opening_metadata.prospective.sql",
+      "sha256": "ac1cf5cfbb63ef7b14f2b7de41476298c385c6b8d23fb0b725e429b803ca650e",
+      "bytes": 8021
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/SOURCE-BINDINGS.json",
+      "sha256": "df4359a5dbf00e9b112c3a33f779cf145334192cb3663c0b01bf87fb663789d0",
+      "bytes": 6454
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate02/member_target.py",
+      "sha256": "7fd6f275ee844eaeca9e82542f1d11d9eea21ec98f863a7d831e5f7527c2919b",
+      "bytes": 12363
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/member-action/candidate02/member_session.py",
+      "sha256": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850",
+      "bytes": 12221
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate04/responsibility.py",
+      "sha256": "8b137ab2dd40ee37f40aa696a022feba2d9eb05cf480d2961f83e2f50b17a2cb",
+      "bytes": 13908
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058",
+      "bytes": 5270
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "bytes": 13890
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/sql-selection/ORDERED-SQL.json",
+      "sha256": "5d51438c31ba5e3e5fca0f7b2f11f8f53ef2f164dcbf84e9cabea41e23588255",
+      "bytes": 47243
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/test_member_target_independent.py",
+      "sha256": "6834f178844a9b025d3ddb6be9e570c6ceca7dc97498a6e07fc4f0f1e9b3aaa2",
+      "bytes": 38138
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests03/fixture.sql",
+      "sha256": "a7ae66997098e2f7cbfdff6b61d6573e4160f22245b4998c5dfb5abcb411a986",
+      "bytes": 2164
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "bytes": 12683
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517",
+      "bytes": 10074
+    },
+    {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5",
+      "bytes": 39440
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "bytes": 12625
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "bytes": 7770
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "bytes": 11447
+    },
+    {
+      "path": "db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a",
+      "bytes": 5089
+    }
+  ],
+  "suite_alias": "member_opening_contracts",
+  "candidate_alias": "member_opening_candidate",
+  "configure": "configure(*, admin_dsn, app_dsn)",
+  "local_runtime": {
+    "worker": 4340,
+    "host": "127.0.0.1",
+    "port": 9841,
+    "database": "postgres",
+    "admin_role": "postgres",
+    "candidate_role": "member_opening_candidate",
+    "candidate_password": "fictional-member-opening",
+    "schema_files_before_fixture": 129
+  },
+  "method_count": 16,
+  "methods": [
+    "test_unanchored_atomic_unit_is_unassigned_and_honest",
+    "test_all_linked_kinds_preserve_original_facts_without_card_substitution",
+    "test_report_standing_survives_missing_origin_without_fabricating_anchor",
+    "test_current_identity_and_target_refusals_leave_no_partial_opening",
+    "test_replay_uses_durable_member_and_original_association_after_source_cleanup",
+    "test_new_session_ownership_survives_old_submit_logout_and_key_is_member_scoped",
+    "test_replay_returns_initial_duty_even_after_real_responsibility_route",
+    "test_concurrent_same_and_changed_commands_serialize_without_duplicate_history",
+    "test_cookie_expiry_at_request_fence_precedes_exact_replay_and_conflict",
+    "test_cookie_expiry_after_downstream_staging_wait_rolls_back_whole_unit",
+    "test_revocation_first_refuses_and_opening_first_holds_admission_until_commit",
+    "test_outer_rollback_never_commits_and_containing_rollback_requires_readmission",
+    "test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught",
+    "test_immutable_association_guards_and_rls_are_actual_database_boundaries",
+    "test_inherited_spine_app_has_no_opening_store_rights_and_fixture_has_no_mutation_grant",
+    "test_owned_transaction_requirement_is_real_and_does_not_adopt_caller_state"
+  ],
+  "prepared_bounds": {
+    "connection_timeout_seconds": 3,
+    "statement_timeout_seconds": 16,
+    "lock_timeout_seconds": 13,
+    "observed_blocker_timeout_seconds": 3,
+    "real_expiry_windows": 2,
+    "session_lifetime_seconds": 5,
+    "root_child_bound_seconds": 120,
+    "owned_threads_cancelled_joined": true
+  },
+  "actual_preparation": {
+    "ast_parse": true,
+    "candidate_imported": false,
+    "test_module_imported": false,
+    "tests_executed": false,
+    "sql_executed": false,
+    "services_started": false,
+    "network_calls": false
+  },
+  "limits": [
+    "Unvalidated opaque concern_ref; no protected body storage or reference validator.",
+    "Fictional direct receipt/member/notice and local disposition metadata fixtures; no R3 Python/fold.",
+    "No endpoint, expiring burst damper, human permission/routing/answering, institutional proofing or seal qualification.",
+    "Actual runtime result remains root-owned and pending;16methods is not16passingmethods.",
+    "Fixture grants support exact invoker triggers and row-lock privileges; no production-role plan."
+  ],
+  "source_compatibility_check": {
+    "by": "implementation maker /root/record_native_harness_review",
+    "scope": "Source-only selected fixture/guard/cleanup compatibility; not independent implementation approval or runtime",
+    "outcome": "No further concrete mismatch after adding outcome-key SELECT",
+    "test_sha256": "642f0f8e6099fbb01b40a035293f10e5822190f82b8a12ef9f1f4fa778bbfef0",
+    "fixture_sha256": "7db0db5651badbb4549927807e7298b626035d7a27a90cb974a8cbdf93b92851"
+  },
+  "freeze": "Exact bytes frozen for root review/execution; later corrections preserve this directory."
+}

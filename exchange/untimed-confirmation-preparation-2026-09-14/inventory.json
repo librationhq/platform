@@ -1,0 +1,67 @@
+{
+  "instrument": "TypeScript AST, six explicit console sources; finite reference hashes",
+  "limits": "Source inventory, not proof of complete product scope or runtime behavior. Escalations alone has a separate fake-HTTP/jsdom behavioral probe.",
+  "sources": {
+    "web/src/console/CaseRoom.tsx": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa",
+    "web/src/console/ConsoleShell.tsx": "e1cf389ecb5e4520d1111cc472ec52c367d71b54d8ab9345d3a555a01b6a0b17",
+    "web/src/console/Dispatch.tsx": "b1ce08935323fba30531d44ac945ef6930554f726788da007401d8b95bfafcb4",
+    "web/src/console/Escalations.tsx": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57",
+    "web/src/console/Holds.tsx": "6ac35ae3ed222c923b717ce82621718f9f42b0b32813d267b294f81f6cd2b627",
+    "web/src/console/Quarantine.tsx": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b",
+    "design/console/DESIGN.md": "f6d57480111ea26b469a2a6f5be7078471132288bb114ad0802b6a3574681185",
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+    "packages/spine/tests/test_console_design.py": "ef5d131f0f5c88cde6bbf213aae3fa77e1559e49b2a7b501c3bffe20ed90733c",
+    "packages/spine/tests/test_reason_visible.py": "a80b8f0be0ab2c0a494975b5595e847cb809301dbe2dd8d74c48bccb590f9951",
+    "web/src/console/console-tokens.css": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+    "web/src/console/console-shell.css": "af0bee939b378f2e718b369d99602245864a90c909223c82392e8de05a3f2a1c",
+    "web/src/console/reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+    "web/src/console/lexicon.ts": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+    "web/package.json": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca",
+    "web/vitest.config.ts": "36673cf8fe3c717b0a81d5f828b75b9fef82276ee6c2d72d9b33872ce35f5ce2"
+  },
+  "timer_implementation_count": 7,
+  "timer_implementations": [
+    {
+      "file": "web/src/console/CaseRoom.tsx",
+      "owner": "ReviewSignPanel/start",
+      "line": 541,
+      "expression": "setTimeout(commit, HOLD_MS)"
+    },
+    {
+      "file": "web/src/console/CaseRoom.tsx",
+      "owner": "RefusePanel/start",
+      "line": 843,
+      "expression": "setTimeout(commit, HOLD_MS)"
+    },
+    {
+      "file": "web/src/console/ConsoleShell.tsx",
+      "owner": "FreezeSwitch/start",
+      "line": 380,
+      "expression": "setTimeout(commit, FREEZE_HOLD_MS)"
+    },
+    {
+      "file": "web/src/console/Dispatch.tsx",
+      "owner": "HoldToSign/start",
+      "line": 169,
+      "expression": "setTimeout(commit, HOLD_MS)"
+    },
+    {
+      "file": "web/src/console/Escalations.tsx",
+      "owner": "ResolveAct/start",
+      "line": 202,
+      "expression": "setTimeout(commit, HOLD_MS)"
+    },
+    {
+      "file": "web/src/console/Holds.tsx",
+      "owner": "HoldToSign/start",
+      "line": 195,
+      "expression": "setTimeout(commit, HOLD_MS)"
+    },
+    {
+      "file": "web/src/console/Quarantine.tsx",
+      "owner": "ReadmitAct/start",
+      "line": 219,
+      "expression": "setTimeout(commit, HOLD_MS)"
+    }
+  ]
+}

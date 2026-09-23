@@ -1,0 +1,11 @@
+# Independent worker-chain test preparation
+
+T0, off-cliff, exchange-only. Fourteen prospective PostgreSQL methods are frozen in `test_worker_chain_independent.py`; exact source bindings are in `BINDINGS.json`. AST parsing passed. This reviewer has executed no test, database, service, container, or network operation.
+
+The suite requires explicit DSNs for the parent's owned worker 4333 at 127.0.0.1:9834, exact OpenSSL, and existing owned scratch. It checks the application role is neither superuser nor BYPASSRLS. Fixture staging, folding, cards, and deliberate sequencer corruption use the explicit-tenant admin fixture; direct checkpoint calls and exports use the application connection. Fictional local TSA material stays in the supplied scratch hierarchy.
+
+Expected coverage is actual NULL-card staging through the extracted worker chain, local signing, file export/read, and independent CA/head-pinned verification. It also covers mixed card/system counts; empty and unchanged cadence; signer failure and retry; malformed, foreign-authority, and wrong-digest refusal without insertion; immutable historical bad receipts with additive repair; changed CA selection; unconfigured tenant anchoring with continued folding and legacy card anchoring; required direct-call configuration; wrong-tenant refusal before admin folding; and inconsistent, rewound, or missing sequencer state.
+
+Two additional methods exercise exact extracted `beat` control flow. Every unrelated organ is explicitly inert and restored afterward. The real chain receives the explicit CA; a real chain signer exception must appear under `errors.chain`, while later inert stale/mark calls still occur and a retry succeeds. These tests establish that wire and isolation only. They do not import the full worker or qualify unrelated organs.
+
+This preparation is based on the named predecessor helper and proof sources, complete candidate anchor/worker patches, and the bounded loader/extracted functions. The parent must read the full test module and final finite harness before execution. No runtime success, general concurrency/exactly-once guarantee, member API producer, current-migration qualification, production TSA configuration, external custody, or landing verdict is established here. The separately adapted predecessor tests remain a distinct suite.

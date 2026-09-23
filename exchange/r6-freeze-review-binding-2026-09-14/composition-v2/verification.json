@@ -1,0 +1,21 @@
+{
+  "candidate_files": 25,
+  "original_files": 21,
+  "unchanged_inputs": true,
+  "tests": 81,
+  "duration_seconds": 123.618,
+  "runtime": "Python3.12.14/psycopg3.3.4, existing owned fictional PostgreSQL worker4288",
+  "worker_cleanup": "absent by labeled runner final check",
+  "primary_main_read": {
+    "branch": "main",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "full_porcelain": ""
+  },
+  "files": {
+    "candidate.patch": "311ff185c750d2a26f6f90155d6f3f15b843398242b12547c59beaae44b342fe",
+    "source-manifest.json": "2cd0f4a05434b9a9e8162ec507d540ace99589d44f4a063e2a26fecc82fbc32b",
+    "run.py": "c901b16599a3f689d5c11c292d3c7719a8ec0acd4bddb774b9dd8000c4071286",
+    "tests.txt": "a5af99706a68390a3ec44daa9239d7ff6ae0347e612ec050cf960882248fd8de",
+    "reconstruction.txt": "f4a34450bf0a9b51e4b63e5b4f686303e2afdd96e4697a6e5fc959d9e225ffdc"
+  }
+}

@@ -1,0 +1,11 @@
+# Acceptance test successor v3: respect the frozen output contract
+
+T0, off-cliff preparation only; no target execution. The actual predecessor run reached the owned-completion scenario and raised Pydantic `ValidationError` with `type=frozen_instance` at ordinary U1 rationale assignment. Canonical contracts `_STRICT = ConfigDict(extra="forbid", frozen=True)` and `U1Relevance` confirm that the product deliberately refuses rebinding. U1 has no nested mutable list to exercise. This was a test defect, not a product defect; all previous tests/reports remain preserved.
+
+Only `test_owned_completion_precedes_settlement_and_late_recording` changes, plus importing the already-qualified Pydantic ValidationError type. It now asserts the exact frozen-instance error and rationale location. It builds a separate output with `model_copy(update=...)`, wraps it in a separate dataclass-replaced receipt, and proves the receipt retains the identical original owned completion. Both an unretained rationale and retained campus-relevance/confidence values differ in that alternate representation. Actual recording receives that receipt through the existing helper, which forwards its genuine original completion; the stored retained scalar values must match original owned bytes and differ from the alternate output. This makes the persistence discriminator meaningful even though prose is withheld.
+
+Original owned bytes, frozen completion, original latency, actual settlement acknowledgment timeout, completion before the original hard deadline, late recording, one physical request and unchanged health assertions remain. Seven other new methods and all helpers are AST-exact to v2. Original nine regression methods and fixture/relay remain unchanged. No product callable, clock, record or frozen instance is mutated to accommodate the test.
+
+PREPARATION-v3 and its final bindings await the separately frozen/reviewed candidate02 SQL source cure. This file does not select or qualify that cure and does not authorize execution. Counts and method IDs are intended to remain 37 modules, four empty packages, 144 SQL files and 17 tests.
+
+Explicit stop after this test-only preparation pending source pins and independent review.

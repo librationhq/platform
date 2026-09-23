@@ -1,0 +1,31 @@
+{
+  "manifest_sha256": "49fa010fec4dd986d902fece90dc98b458c0325f2f18738da55ff93d48592d58",
+  "own_sources": 4,
+  "parent_sources": 60,
+  "python_compile_count": 59,
+  "preserved_evidence_count": 37,
+  "patch_checks": [
+    {
+      "patch": "own-delta.patch",
+      "targets": 4,
+      "reverse_forward_exact": true,
+      "zero_offset_fuzz": true
+    },
+    {
+      "patch": "v2-only.patch",
+      "targets": 2,
+      "reverse_forward_exact": true,
+      "zero_offset_fuzz": true
+    }
+  ],
+  "original_multihop_probe_unchanged": true,
+  "original_refusal_unchanged": true,
+  "inherited_origin_and_console_tests_unchanged": true,
+  "known_complete_narrow_owner_install": "FAILED42501 at existing tenants RI hardener; maker capture/source inspected, not rerun",
+  "subject_hashes": {
+    "README.md": "b16d19bbd5dc2a196319974a85026d7b613e4fc2de4da6ff4954ffe494d06c58",
+    "source-manifest.json": "49fa010fec4dd986d902fece90dc98b458c0325f2f18738da55ff93d48592d58",
+    "own-delta.patch": "387c891479b79af5e98d0995020aa7e2a9eaf38241dcedf344733c8c6070dbb2",
+    "v2-only.patch": "4dffa4815ac472e1895a512f9545cc1fc393ec41710a5a4e4b6dc04a942b5056"
+  }
+}

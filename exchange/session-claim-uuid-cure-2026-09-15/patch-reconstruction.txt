@@ -1,0 +1,2 @@
+patching file 'packages/spine/api/session.py'
+patching file 'packages/spine/tests/test_session_claim_uuid.py'

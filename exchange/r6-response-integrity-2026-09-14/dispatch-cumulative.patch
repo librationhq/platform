@@ -1,0 +1,2463 @@
+diff --git a/web/src/console/Dispatch.tsx b/web/src/console/Dispatch.tsx
+--- a/web/src/console/Dispatch.tsx
++++ b/web/src/console/Dispatch.tsx
+@@ -1,808 +1,307 @@
+-import { useCallback, useEffect, useRef, useState } from 'react'
+-
++import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
++import type { ReactNode } from 'react'
++import { ReviewConfirm } from './ReviewConfirm'
++import { isActionRefusal } from './actionResponse'
++import type { ConfirmationResult } from './ReviewConfirm'
+ import { hasVisibleCharacter } from './reason'
+-
+-// THE DISPATCHER LANE — the console surface where a named human sees and
+-// ANSWERS the pages and the assignments (founder ruling, 2026-08-29 council:
+-// **"one lane, both organs — open escalations' pages and assignments in the
+-// Escalations grammar, the seat's name on every act (acknowledge page ·
+-// assign · acknowledge assignment); locked in the same breath"**).
+-//
+-// WHAT THIS ENDS: `paging.acknowledge_page` and `assign/store.py`'s
+-// `assign_card`/`acknowledge` had ZERO production callers, and the pages
+-// ledger rendered nowhere — the lane could page a human who had no door to
+-// answer through, and §5.4's dispatcher was named by canon with no seat to
+-// assign from. Read: `GET /api/console/dispatch` (`console/dispatch_read.py`,
+-// gated — a witnessed seat gets the lists or nothing, so a 401 is an
+-// ORDINARY answer here, handled as the amber admission and never the calm).
+-//
+-// **IN THE ESCALATIONS GRAMMAR, BY C5-8's OWN STANDARD** (the quarantine's
+-// and Storm's precedent): rows are `.esc`/`.esc.high` inside `.card.esccard`
+-// (the proven ground), kicker `.esckick`, mono headline `.escwho`, meta
+-// `.escmeta`, act `.escact`, calm `.esccalm`, admission `.escrefused` — one
+-// rule per atom, the amber-never-alarm guard inheriting by construction.
+-// The ONE class this screen adds is `.dispatch`, the section wrapper every
+-// sibling declares, given the siblings' own shared rule and nothing else.
+-//
+-// **A PAGE ROW NAMES NO MEMBER, BY LAW** (0120: content-minimal — task and
+-// subject ids only; `member_ref` never enters the pages table). Every ref on
+-// this surface is STAFF: the on-call contact, the assignee seat, the human
+-// who signs. `subject_kind` is rendered RAW in the mono machine voice — it
+-// is in none of the lexicon's swept registries (confirmed against
+-// `test_console_lexicon.py`'s REGISTRIES), so raw is its lawful rendering
+-// and no map entry is owed.
+-//
+-// **THE SELF-ACK CEREMONIES CARRY NO REASON WELL, BY THE STORES' OWN LAW**
+-// — a deliberate departure from the resolve/readmit twins, said rather than
+-// smoothed: `acknowledge_page` takes no reason (an ack is an answer, not an
+-// account) and `assign/store.py::acknowledge` takes neither a reason nor a
+-// `by` (the assignee is already on the row). The hold IS the deliberation;
+-// the body posts empty and the server FORBIDS more (`AckIn`, extra=forbid).
+-// The assign act likewise seals no reason — §5.4's record is the
+-// assignment's own facts (who, by whom, until when). **THE 4AM COUNCIL'S
+-// TWO NEW ACTS DO CARRY ONE (2026-08-29):** the on-behalf close and the
+-// reassign are typed-reason acts by his own ratification, so each gets the
+-// reason well the twins use.
+-//
+-// **WHOSE NAME THE RECORD KEEPS, per act:** the page ack seals the SESSION's
+-// operator (`acked_by`, `page.acknowledged`); the assign seals the SESSION's
+-// operator as `assigned_by`; the assignment ack seals the ASSIGNEE on the
+-// row as the statement-maker — the store's law — and the GUARD admits only
+-// the assignee's own seat (door 1's finding 3), so the statement-maker and
+-// the driving seat are one name; the weight-note under that button says so.
+-// The ON-BEHALF close (0122) is the OTHER seat's lawful path: it seals the
+-// SESSION operator's OWN act (`assign.acknowledged_on_behalf`, actor = the
+-// dispatcher, `for` = the absent assignee) — never the assignee's
+-// statement. The REASSIGN seals the session operator closing the old row
+-// (`assign.reassigned` {from, to, by, reason}) and the new row's own
+-// `assign.assigned`. The Seat prop is a
+-// LABEL ONLY: the server records the signed cookie's name, never this prop.
+-//
+-// **v1 TAKES A PASTED CARD ID** in the assign form, disclosed here and on
+-// `sheets/DISPATCH_LANE.md`: a card picker is a future slice — the ids come
+-// from Storm's queue rows and the case-room, which already render them.
+-//
+-// **⚑ FLAGGED, NOT SMUGGLED (§11-A42, the Storm/quarantine precedent):
+-// every HUMAN sentence and label on this screen is machine-authored and
+-// listed on `sheets/DISPATCH_LANE.md` for his hand** — the calm, the amber
+-// LEAD, the 401 sentence, the no-record and read-fail fallbacks, the three
+-// group headers, the kickers, the meta words (card · sent · assigned · ack
+-// due · ack overdue), the three unsigned atoms, the FIVE hold labels, the
+-// five accountability smalls, the five weight-notes with their wmetas,
+-// the on-behalf lead clause, the seven well labels, the five act-refusal
+-// fallbacks, and the section's aria label (counts grown by the 4AM
+-// council's two acts, 2026-08-29 — the sheet's register grew with them).
+-// Chrome, not wire words; none claims a person was told anything.
+-
+-/** The wire contract, mirroring `console/dispatch_read.py`'s models — typed
+- *  so a field the read renames breaks this file rather than blanking the
+- *  surface (the siblings' fixture-honesty rule). */
+-export type DispatchPage = {
+-  page_id: string
+-  subject_kind: string
+-  subject_id: string
+-  card_id: string | null
+-  contact_ref: string
+-  channel: string
+-  sent_at: string
+-  ack_deadline: string
+-  stale_sealed_at: string | null
+-}
+-export type DispatchAssignment = {
+-  assignment_id: string
+-  card_id: string
+-  assignee_ref: string
+-  assigned_at: string
+-  ack_deadline: string
+-}
+-export type OpenDispatch = {
+-  pages: DispatchPage[]
+-  assignments: DispatchAssignment[]
+-}
+-
+-/** WHO IS AT THE SEAT — the server's own answer, passed down from the
+- *  shell's whoami. Structurally identical to the siblings' `Seat` and
+- *  deliberately NOT imported from one (reaching into a sibling component is
+- *  the coupling the house declines). A LABEL ONLY: the name the server
+- *  records comes from the signed cookie, and nothing here can name one. */
+-export type Seat = { handle: string; display_name: string }
+-
+-/** THE ELAPSED AGE — the siblings' helper, body-identical (NaN → '',
+- *  clamped at 0, LARGEST UNIT ONLY — the coarse rung is deliberate and its
+- *  refinement is docketed and his; `Escalations.tsx:82-91` carries the
+- *  whole argument). Kept local, the house's own convention: reaching into
+- *  another's helper is the coupling the house declines. */
++import { CHANGED, UNKNOWN, REFUSAL_STATUSES, completion, copyActor, endpoint, intentRevision, isHandle, isId, minutesValue, prepare, proposalBody } from './dispatchReview'
++import type { Act, DispatchAssignment, DispatchPage, Intent, Proposal, Review, Seat } from './dispatchReview'
++export type { DispatchAssignment, DispatchPage, Seat } from './dispatchReview'
++export type OpenDispatch = { pages: DispatchPage[]; assignments: DispatchAssignment[] }
++
++// The five existing Dispatch acts retain their consequence/reason boundaries.
++// Native review/confirmation implements approved Q6 labels. Authority and
++// final actor/context binding belong to the accompanying server candidate.
++// Historical timer/copy commentary remains in the original source manifest.
++const LABELS: Record<Act, [string, string, string, string]> = {
++  page_ack: ['Review page acknowledgment', 'Acknowledge this page', 'The page stops waiting.', 'an answer by name — never the breach beneath it closed'],
++  assignment_ack: ['Review assignment acknowledgment', 'Acknowledge this assignment', 'The work clock starts.', "your own statement, sealed in your name - the guard admits only the assignee's seat"],
++  on_behalf: ['Review acknowledgment closure', 'Close acknowledgment on their behalf', 'The ack closes on their behalf.', "your own act, sealed in your name, for the absent assignee — never dressed as their statement"],
++  assign: ['Review assignment', 'Assign this case', 'One card lands on a named seat.', 'an assignment recorded — never the work begun'],
++  reassign: ['Review reassignment', 'Reassign this case', 'The assignment passes to a new seat.', "the old assignment closes in your name, with your reason — the new seat's clock starts fresh"],
++}
++type Visit = { readonly identity: string; readonly number: number; readonly revoked: boolean }
++const sessionUnavailable = 'no operator is signed in — pages and assignments answer only to a witnessed seat'
++const identityOf = (seat: Seat | null) => JSON.stringify(seat ? [seat.operator_id, seat.handle, seat.display_name, seat.tenant_id, seat.seat] : null)
++type Attempt = { token: number; key: string; tenantId: string; visit: Visit; kind: 'pending' | ConfirmationResult['kind']; message: string; context: string; inlineStatus: boolean }
++type Ledger = {
++  records: Attempt[]
++  visit: Visit
++  revoke: (visit: Visit) => void
++  begin: (key: string, message: string, actor: Seat, context: string) => number | null
++  releaseStatus: (token: number) => void
++  finish: (key: string, token: number, outcome: ConfirmationResult, detached: boolean) => void
++}
++const Attempts = createContext<Ledger | null>(null)
++
+ function age(iso: string): string {
+   const opened = new Date(iso).getTime()
+   if (Number.isNaN(opened)) return ''
+   const mins = Math.max(0, Math.floor((Date.now() - opened) / 60000))
+   if (mins < 60) return `${mins}m`
+   const hours = Math.floor(mins / 60)
+-  if (hours < 24) return `${hours}h`
+-  return `${Math.floor(hours / 24)}d`
+-}
+-
+-/** The deadline's state word — the machine's own clock rendered, never a
+- *  loudness: amber on this surface is gated on `stale_sealed_at`, the mark
+- *  the sweep itself sealed, and a client-clock comparison must not earn what
+- *  only the record's mark earns (the `high_need` boolean's own law). */
+-function ackState(deadline: string): string {
+-  const due = new Date(deadline).getTime()
+-  if (Number.isNaN(due)) return ''
+-  return due < Date.now() ? 'ack overdue' : 'ack due'
+-}
+-
+-/** THE HOLD'S DURATION (§7.5) — the SAME number as `--dur-hold-sign` and as
+- *  every sibling's `HOLD_MS`; `test_console_design.py::test_the_CLOCK_THAT_
+- *  COMMITS_matches_the_ring_it_draws` collects every one and holds them all
+- *  equal to the token. Reduced motion does not touch it — the ring carries
+- *  `data-safety-motion` and this timer is plain JS; it is deliberation
+- *  time, not decoration. */
+-export const HOLD_MS = 900
+-
+-/** THE CEREMONY, SHARED BY THIS LANE'S THREE ACTS — §7.5 exactly, the
+- *  `SignPanel`/`ResolveAct` precedent: pointer-hold or Space-hold and NEVER
+- *  Enter, an early release committing nothing, the 900ms ink ring on the
+- *  fill face, the `.fill small` accountability line naming the human, the
+- *  weight-note beside it. One local component so a second dialect of the
+- *  hold is impossible on this surface by construction. */
+-function HoldToSign(
+-  { ready, label, small, weightId, onCommit, children }:
+-  { ready: boolean; label: string; small: string; weightId: string
+-    onCommit: () => void; children: React.ReactNode },
+-) {
+-  const [holding, setHolding] = useState(false)
+-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+-  const stop = useCallback(() => {
+-    if (timer.current !== null) clearTimeout(timer.current)
+-    timer.current = null
+-    setHolding(false)
++  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`
++}
++function ackState(iso: string): string {
++  const due = new Date(iso).getTime()
++  return Number.isNaN(due) ? '' : due < Date.now() ? 'ack overdue' : 'ack due'
++}
++function Unsigned({ act }: { act: string }) {
++  return <p className="unsigned">Asking is free; acting signs your name. Sign in to {act}.</p>
++}
++function Fact({ label, children }: { label: string; children: ReactNode }) {
++  return <><dt>{label}</dt><dd>{children}</dd></>
++}
++function ReviewFacts({ review: r }: { review: Review }) {
++  const t = r.target, a = t.assignment, p = t.page, c = t.card
++  return <>
++    <dl className="contactreview">
++      <Fact label="Acting as">{r.actor.display_name} ({r.actor.handle}) · {r.actor.seat}</Fact>
++      {p && <>
++        <Fact label="Page">{p.page_id}</Fact>
++        <Fact label="Subject">{p.subject_kind} · {p.subject_id}</Fact>
++        {p.card_id && <Fact label="Card">{p.card_id}</Fact>}
++        <Fact label="Contact and channel">{p.contact_ref} · {p.channel}</Fact>
++        <Fact label="Sent">{p.sent_at}</Fact>
++        <Fact label="Acknowledgment deadline">{p.ack_deadline}</Fact>
++        <Fact label="Stale mark">{p.stale_sealed_at ?? 'None'}</Fact>
++        <Fact label="Acknowledged">No</Fact>
++      </>}
++      {c && <>
++        <Fact label="Card">{c.card_id}</Fact>
++        <Fact label="Current card state">{c.base}</Fact>
++        <Fact label="Current resolve state">{c.resolve}</Fact>
++        {t.resolve_after !== null && <Fact label="Resulting resolve state">{t.resolve_after}</Fact>}
++        <Fact label="Protect state">{c.protect}</Fact>
++        <Fact label="Emergency overlay">{c.overlay}</Fact>
++        <Fact label="Prior terminal state">{c.prior_terminal ?? 'None'}</Fact>
++        <Fact label="Stale pending">{c.stale_pending ? 'Yes' : 'No'}</Fact>
++      </>}
++      {a && <>
++        <Fact label="Current assignment">{a.assignment_id} · {a.state}</Fact>
++        <Fact label="Current assignee">{a.assignee_ref ?? 'None'}</Fact>
++        <Fact label="Assigned">{a.assigned_at ?? 'None'}</Fact>
++        <Fact label="Acknowledgment deadline">{a.ack_deadline ?? 'None'}</Fact>
++      </>}
++      {r.act === 'assign' && !a && <Fact label="Current assignment">None</Fact>}
++      {t.assignee && <>
++        <Fact label="Proposed assignee">{t.assignee.handle}</Fact>
++        <Fact label="Proposed seat active">{t.assignee.active ? 'Yes' : 'No'}</Fact>
++        <Fact label="Proposed acknowledgment deadline">Within {r.proposal.ack_minutes} minutes of assignment</Fact>
++      </>}
++      {r.proposal.reason !== undefined && <Fact label="Your reason">{r.proposal.reason}</Fact>}
++    </dl>
++    <p className="wnote"><b>{LABELS[r.act][2]}</b><span className="wmeta">{LABELS[r.act][3]}</span></p>
++  </>
++}
++
++function DispatchAct({ act, seat, page = null, assignment = null }: {
++  act: Act; seat: Seat; page?: DispatchPage | null; assignment?: DispatchAssignment | null
++}) {
++  const ledger = useContext(Attempts)!
++  const [card, setCard] = useState(''), [assignee, setAssignee] = useState('')
++  const [minutes, setMinutes] = useState('30'), [reason, setReason] = useState('')
++  const firstInput = useRef<HTMLInputElement>(null)
++  const mounted = useRef(true), ownToken = useRef<number | null>(null)
++  useEffect(() => {
++    mounted.current = true
++    return () => {
++      mounted.current = false
++      if (ownToken.current !== null) ledger.releaseStatus(ownToken.current)
++    }
+   }, [])
+-  useEffect(() => stop, [stop])
+-  const commit = () => {
+-    stop()
+-    onCommit()
++  const id = act === 'page_ack' ? page!.page_id : act === 'assign' ? card.trim().toLowerCase() : assignment!.assignment_id
++  const key = `${act}:${id}`
++  const record = ledger.records.find(r => r.key === key)
++  const blocked = !!record && record.kind !== 'refused' && record.token !== ownToken.current
++  const needsReason = act === 'on_behalf' || act === 'reassign'
++  const proposesSeat = act === 'assign' || act === 'reassign'
++  const mins = minutesValue(minutes)
++  const proposal: Proposal = proposalBody(act, { reason, assignee_ref: assignee.trim(), ack_minutes: mins ?? undefined })
++  // Each render copies just the finite observed wire scalars. No React props
++  // or opaque object are serialized as an authority token.
++  const intent: Intent = { act, id, actor: copyActor(seat), proposal,
++    page: page ? { page_id: page.page_id, subject_kind: page.subject_kind, subject_id: page.subject_id, card_id: page.card_id, contact_ref: page.contact_ref, channel: page.channel, sent_at: page.sent_at, ack_deadline: page.ack_deadline, stale_sealed_at: page.stale_sealed_at } : null,
++    assignment: assignment ? { assignment_id: assignment.assignment_id, card_id: assignment.card_id, assignee_ref: assignment.assignee_ref, assigned_at: assignment.assigned_at, ack_deadline: assignment.ack_deadline } : null }
++  const ready = isId(id) && !blocked && (!needsReason || (reason.length <= 2000 && hasVisibleCharacter(reason) && !/[\r\n\u2028\u2029]/.test(reason)))
++    && (!proposesSeat || (mins !== null && isHandle(assignee.trim())))
++  // Include raw edit values as well: changing text and returning to the
++  // equivalent normalized proposal still invalidates the prior review.
++  const revision = JSON.stringify([intentRevision(intent), card, assignee, minutes, reason])
++  function reset() { setReason(''); setAssignee(''); setMinutes('30'); if (act === 'assign') setCard('') }
++  async function commit(r: Review): Promise<ConfirmationResult> {
++    const attemptKey = `${r.act}:${r.act === 'page_ack' ? r.target.page!.page_id : r.act === 'assign' ? r.target.card!.card_id : r.target.assignment!.assignment_id}`
++    const context = `${LABELS[r.act][0]} · ${attemptKey.slice(attemptKey.indexOf(':') + 1)} · ${r.actor.display_name} (${r.actor.handle}) · ${r.actor.seat}`
++    const pending = `${context} — Waiting for the action result.`
++    const token = ledger.begin(attemptKey, pending, r.actor, context)
++    if (token === null) return { kind: 'uncertain', message: UNKNOWN }
++    ownToken.current = token
++    let outcome: ConfirmationResult = { kind: 'uncertain', message: `${context} — ${UNKNOWN}` }
++    try {
++      const response = await fetch(endpoint(r.act, attemptKey.slice(attemptKey.indexOf(':') + 1)), {
++        method: 'POST', headers: { 'Content-Type': 'application/json' },
++        body: JSON.stringify({ ...proposalBody(r.act, r.proposal), review_commitment: r.commitment }),
++      })
++      if (response.status === 401) ledger.revoke(ledger.visit)
++      const body: unknown = await response.json().catch(() => null)
++      if (response.ok) {
++        const message = completion(body, r)
++        if (message) outcome = { kind: 'completed', message }
++      } else if (REFUSAL_STATUSES.includes(response.status) && isActionRefusal(response.status, body)) {
++        outcome = { kind: 'refused', message: `This attempt was refused.${typeof body.detail === 'string' ? ` ${body.detail}` : ''} Return to editing and review the current record before confirming again.` }
++      }
++    } catch { /* An unreadable response cannot establish whether the act took effect. */ }
++    ledger.finish(attemptKey, token, outcome, !mounted.current)
++    return outcome
+   }
+-  function start() {
+-    if (!ready || timer.current !== null) return
+-    setHolding(true)
+-    timer.current = setTimeout(commit, HOLD_MS)
++  const inputId = `${act}-${id}`
++  const editing = <>
++    {act === 'on_behalf' && <p className="escmeta">An acknowledgment is the assignee's own act — and <span className="mono">{assignment!.assignee_ref}</span> is not at this seat.</p>}
++    {act === 'assign' && <><label className="reasonlabel" htmlFor={`${inputId}-card`}>The card to assign, by its id</label><input ref={firstInput} id={`${inputId}-card`} className="reasonin" value={card} onChange={e => setCard(e.target.value)} /></>}
++    {proposesSeat && <>
++      <label className="reasonlabel" htmlFor={`${inputId}-seat`}>{act === 'assign' ? 'The seat that takes it' : 'The seat that takes it now'}</label>
++      <input ref={act === 'reassign' ? firstInput : undefined} id={`${inputId}-seat`} className="reasonin" maxLength={64} value={assignee} onChange={e => setAssignee(e.target.value)} />
++      <label className="reasonlabel" htmlFor={`${inputId}-minutes`}>Minutes allowed to acknowledge</label>
++      <input id={`${inputId}-minutes`} className="reasonin" type="text" inputMode="numeric" value={minutes} onChange={e => setMinutes(e.target.value)} />
++    </>}
++    {needsReason && <>
++      <label className="reasonlabel" htmlFor={`${inputId}-reason`}>{act === 'on_behalf' ? `Why you are closing this for ${assignment!.assignee_ref}, in your words` : 'Why this passes to another seat, in your words'}</label>
++      <input ref={act === 'on_behalf' ? firstInput : undefined} id={`${inputId}-reason`} className="reasonin" maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} />
++    </>}
++  </>
++  return <div className="escact">
++    <ReviewConfirm proposal={intent} revision={revision} ready={ready}
++      openLabel={LABELS[act][0]} confirmLabel={LABELS[act][1]} editing={editing} editFocusRef={firstInput}
++      prepareReview={proposal => prepare(proposal, () => ledger.revoke(ledger.visit))} renderReview={r => <ReviewFacts review={r} />}
++      confirmDetails={r => <>by {r.actor.display_name} ({r.actor.handle}){needsReason ? ' · reason required' : ''}</>}
++      onConfirm={commit} onCancel={reset} changedMessage={CHANGED} uncertainMessage={UNKNOWN}
++      preparingMessage="Reading the current record for review." pendingMessage={ledger.records.find(r => r.token === ownToken.current)?.message ?? 'Waiting for the action result.'} />
++    {blocked && <p className="refused">This action has an earlier attempt in this view. It cannot be repeated here.</p>}
++  </div>
++}
++
++function PageRow({ p, seat }: { p: DispatchPage; seat: Seat | null }) {
++  const stale = p.stale_sealed_at !== null
++  return <div className={`esc${stale ? ' high' : ''}`}>
++    <div className="esckick">{stale ? 'stale — its ack clock ran out · unanswered' : 'unanswered'}</div>
++    <div className="escwho">{p.subject_kind}</div>
++    <div className="escmeta"><span className="mono">{p.subject_id}</span>{p.card_id && <> · card <span className="mono">{p.card_id}</span></>} · <span className="mono">{p.channel}</span> → <span className="mono">{p.contact_ref}</span> · sent <span className="mono">{age(p.sent_at)}</span> · {ackState(p.ack_deadline)}</div>
++    {seat ? <DispatchAct act="page_ack" page={p} seat={seat} /> : <Unsigned act="acknowledge this page" />}
++  </div>
++}
++function AssignmentRow({ a, seat }: { a: DispatchAssignment; seat: Seat | null }) {
++  return <div className="esc">
++    <div className="esckick">assigned · unacknowledged</div><div className="escwho">{a.card_id}</div>
++    <div className="escmeta">→ <span className="mono">{a.assignee_ref}</span> · assigned <span className="mono">{age(a.assigned_at)}</span> · {ackState(a.ack_deadline)}</div>
++    {seat ? <><DispatchAct act={a.assignee_ref === seat.handle ? 'assignment_ack' : 'on_behalf'} assignment={a} seat={seat} /><DispatchAct act="reassign" assignment={a} seat={seat} /></> : <Unsigned act="acknowledge this assignment" />}
++  </div>
++}
++
++export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
++  const identity = identityOf(seat)
++  const visitRef = useRef<Visit>({ identity, number: 0, revoked: false })
++  const qualifiedVisit = useRef<Visit | null>(null), focusToken = useRef<number | null>(null)
++  if (visitRef.current.identity !== identity) {
++    visitRef.current = { identity, number: visitRef.current.number + 1, revoked: false }
++    qualifiedVisit.current = null; focusToken.current = null
+   }
+-  return (
+-    <div className="actrow">
+-      <button
+-        type="button"
+-        className={`fill signhold${holding ? ' holding' : ''}`}
+-        disabled={!ready}
+-        aria-describedby={weightId}
+-        // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
+-        // an act on the record must not land on a keypress that happens to
+-        // be where the focus was. Enter is swallowed.
+-        onPointerDown={start}
+-        onPointerUp={stop}
+-        onPointerLeave={stop}
+-        onPointerCancel={stop}
+-        onKeyDown={(ev) => {
+-          if (ev.key === 'Enter') ev.preventDefault()
+-          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+-        }}
+-        onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
+-        onBlur={stop}
+-      >
+-        {label}
+-        {/* the accountability line, never optional — Round 1's unification:
+-            undrawn acts take `<past-participle> by {name}`, and it names the
+-            human whose act this is at the console. ⚑ build-authored. */}
+-        <small>{small}</small>
+-        {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
+-            reduced-motion block does not reach it, so the 900ms stands for
+-            the operator who most needs the deliberation. */}
+-        <span className="holdring" data-safety-motion aria-hidden="true" />
+-      </button>
+-      {/* §5.2's law — the consequence beside the button, and what the
+-          record will and will not say. ⚑ build-authored, per act. */}
+-      {children}
+-    </div>
+-  )
+-}
+-
+-/** One act's POST, the siblings' wire shape: the server's own `detail`
+- *  surfaced whole (§7.3 — never narrowed), a machine fallback only when a
+- *  response carries no sentence at all (⚑ build-authored fallbacks). */
+-async function post(url: string, body: unknown, fallback: string) {
+-  const r = await fetch(url, {
+-    method: 'POST',
+-    headers: { 'Content-Type': 'application/json' },
+-    body: JSON.stringify(body),
+-  })
+-  if (!r.ok) {
+-    const parsed = await r.json().catch(() => null)
+-    // A validation 422's detail is a LIST, not a sentence — only a
+-    // string detail is the server's own words; anything else earns the
+-    // honest fallback (door 1's note ii).
+-    const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+-    throw new Error(detail || `${fallback} (${r.status})`)
++  // Object identity is an ephemeral UI visit boundary, not server authority.
++  // A -> B -> A and current-visit revocation never revive an older callback.
++  const visit = visitRef.current
++  type Read = { visit: Visit | null; state: 'loading' | 'done' | 'failed'; data: OpenDispatch | null; error: string | null }
++  const [read, setRead] = useState<Read>({ visit: null, state: 'loading', data: null, error: null })
++  const [acted, setActed] = useState(0), [records, setRecords] = useState<Attempt[]>([])
++  const recordRef = useRef<Attempt[]>([]), nextToken = useRef(0)
++  const statusRefs = useRef(new Map<number, HTMLParagraphElement>())
++  const sessionStatus = useRef<HTMLParagraphElement>(null)
++  const alive = useRef(true)
++  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
++  function current(origin: Visit) { return alive.current && visitRef.current === origin && !origin.revoked }
++  function publish(next: Attempt[]) { recordRef.current = next; if (alive.current) setRecords(next) }
++  function revoke(origin: Visit) {
++    if (!current(origin)) return
++    const revoked = { ...origin, revoked: true }
++    visitRef.current = revoked; qualifiedVisit.current = null; focusToken.current = null
++    // This also invalidates already-issued GETs before their next await ends.
++    // No same-visit read or late success is allowed to clear the revocation.
++    setRead({ visit: revoked, state: 'failed', data: null, error: sessionUnavailable })
+   }
+-}
+-
+-/** DON'T 11 / §5.9's atom, the ruled CLASS: the drawn lead clause, then one
+- *  imperative naming the act being withheld. ⚑ build-authored imperatives. */
+-function Unsigned({ act }: { act: string }) {
+-  return (
+-    <p className="unsigned">
+-      Asking is free; acting signs your name. Sign in to {act}.
+-    </p>
+-  )
+-}
+-
+-/** THE PAGE IS ANSWERED, BY NAME — `POST /pages/{id}/acknowledge` →
+- *  `paging.acknowledge_page`. No reason well: the store's ack takes no
+- *  reason (the header carries the law). The weight-note refuses the one
+- *  claim an answered page most invites: the breach beneath it is NOT
+- *  closed by this — its own row keeps its own act on its own surface. */
+-function AckPageAct(
+-  { p, seat, onActed }:
+-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+-) {
+-  const [sending, setSending] = useState(false)
+-  const [refused, setRefused] = useState<string | null>(null)
+-  async function commit() {
+-    setSending(true)
+-    setRefused(null)
+-    try {
+-      // THE BODY IS EMPTY AND THE SERVER FORBIDS MORE (`AckIn`,
+-      // extra=forbid) — the actor comes from the session or the request
+-      // is refused.
+-      await post(`/api/console/pages/${p.page_id}/acknowledge`, {},
+-                 'the acknowledgment was refused')
+-      onActed()
+-    } catch (err) {
+-      setRefused((err as Error).message)
+-    } finally {
+-      setSending(false)
++  const ledger: Ledger = { visit, revoke, records: records.filter(r => r.tenantId === seat?.tenant_id),
++    begin(key, message, actor, context) {
++      if (!current(visit) || qualifiedVisit.current !== visit || identityOf(actor) !== visit.identity
++        || recordRef.current.some(r => r.key === key && r.tenantId === actor.tenant_id && r.kind !== 'refused')) return null
++      const token = ++nextToken.current
++      publish([...recordRef.current.filter(r => !(r.key === key && r.tenantId === actor.tenant_id)), { key, token, tenantId: actor.tenant_id, visit, kind: 'pending', message, context, inlineStatus: true }])
++      return token
++    },
++    releaseStatus(token) {
++      // Display ownership never clears an attempt or grants permission to act.
++      // Promotion during a sibling reread does not claim keyboard focus.
++      if (!alive.current || !recordRef.current.some(r => r.token === token && r.inlineStatus)) return
++      publish(recordRef.current.map(r => r.token === token ? { ...r, inlineStatus: false } : r))
++    },
++    finish(key, token, outcome, detached) {
++      const original = recordRef.current.find(r => r.key === key && r.token === token && r.kind === 'pending')
++      if (!alive.current || !original) return
++      // Settling old truth is separate from authority to disturb this visit.
++      const foreground = current(original.visit) && qualifiedVisit.current === original.visit
++      if (foreground && (outcome.kind === 'completed' || detached)) focusToken.current = token
++      publish(recordRef.current.map(r => r.token === token ? { ...r, ...outcome, inlineStatus: outcome.kind !== 'completed' && !detached } : r))
++      if (foreground && outcome.kind === 'completed') {
++        setRead({ visit: original.visit, state: 'loading', data: null, error: null })
++        setActed(n => n + 1)
++      }
++    },
++  }
++  useLayoutEffect(() => {
++    if (visit.revoked) sessionStatus.current?.focus()
++  }, [visit])
++  useLayoutEffect(() => {
++    if (visit.revoked) return
++    if (focusToken.current !== null) {
++      const original = recordRef.current.find(r => r.token === focusToken.current)
++      if (!original || original.visit !== visit) { focusToken.current = null; return }
++      const node = statusRefs.current.get(focusToken.current)
++      if (node) { node.focus(); focusToken.current = null }
+     }
+-  }
+-  if (!seat) return <Unsigned act="acknowledge this page" />
+-  return (
+-    <div className="escact">
+-      <HoldToSign
+-        ready={!sending}
+-        label="Hold to acknowledge the page"
+-        small={`acknowledged by ${seat.display_name} · sealed`}
+-        weightId={`weight-p-${p.page_id}`}
+-        onCommit={commit}
+-      >
+-        <p className="wnote" id={`weight-p-${p.page_id}`}>
+-          <b>The page stops waiting.</b>{' '}
+-          The hold is the weight.
+-          <span className="wmeta">
+-            an answer by name — never the breach beneath it closed
+-          </span>
+-        </p>
+-      </HoldToSign>
+-      {refused && (
+-        // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
+-        // never alarm, and the row STAYS OPEN: a refused act must leave the
+-        // page exactly where it was.
+-        <p className="refused" role="status">{refused}</p>
+-      )}
+-    </div>
+-  )
+-}
+-
+-/** THE OTHER SEAT'S LAWFUL PATH — `POST /assignments/{id}/acknowledge-
+- *  on-behalf` → `assign/store.py::acknowledge_on_behalf` (the 4AM
+- *  council's third fork, 2026-08-29; 0122's by-column). This CEREMONY
+- *  replaced the pure withheld atom (the interim shape door 1 left): a
+- *  non-assignee seat no longer meets a wall with no exit — it closes the
+- *  absent assignee's ack as ITS OWN act, in its own name, with a typed
+- *  reason. The lead clause keeps the atom's one load-bearing sentence:
+- *  the acknowledgment itself stays the assignee's alone. */
+-function OnBehalfAct(
+-  { a, seat, onActed }:
+-  { a: DispatchAssignment; seat: Seat; onActed: () => void },
+-) {
+-  const [reason, setReason] = useState('')
+-  const [sending, setSending] = useState(false)
+-  const [refused, setRefused] = useState<string | null>(null)
+-  const ready = hasVisibleCharacter(reason) && !sending
+-  async function commit() {
+-    setSending(true)
+-    setRefused(null)
+-    try {
+-      // The reason is the body's ONE fact — both names come from the
+-      // record (`OnBehalfIn`, extra=forbid: `by` is the session's
+-      // witnessed operator, `for` is the assignee on the row).
+-      await post(
+-        `/api/console/assignments/${a.assignment_id}/acknowledge-on-behalf`,
+-        { reason }, 'the close was refused')
+-      onActed()
+-    } catch (err) {
+-      setRefused((err as Error).message)
+-    } finally {
+-      setSending(false)
+-    }
+-  }
+-  return (
+-    <div className="escact">
+-      {/* ⚑ the lead clause — the retired withheld atom's surviving
+-          sentence, kept because it is the law this ceremony stands on. */}
+-      <p className="escmeta">
+-        An acknowledgment is the assignee&apos;s own act — and{' '}
+-        <span className="mono">{a.assignee_ref}</span> is not at this seat.
+-      </p>
+-      {/* ⚑ the reason well's question, the A43 ask-class shape. */}
+-      <label className="reasonlabel"
+-             htmlFor={`behalf-${a.assignment_id}`}>
+-        Why you are closing this for {a.assignee_ref}, in your words
+-      </label>
+-      <input
+-        id={`behalf-${a.assignment_id}`}
+-        className="reasonin"
+-        value={reason}
+-        disabled={sending}
+-        onChange={(ev) => setReason(ev.target.value)}
+-      />
+-      <HoldToSign
+-        ready={ready}
+-        label="Hold to close on their behalf"
+-        small={`closed on behalf by ${seat.display_name} · reason `
+-          + 'required · sealed'}
+-        weightId={`weight-b-${a.assignment_id}`}
+-        onCommit={commit}
+-      >
+-        <p className="wnote" id={`weight-b-${a.assignment_id}`}>
+-          <b>The ack closes on their behalf.</b>{' '}
+-          The hold is the weight.
+-          <span className="wmeta">
+-            your own act, sealed in your name, for the absent assignee —
+-            never dressed as their statement
+-          </span>
+-        </p>
+-      </HoldToSign>
+-      {refused && (
+-        <p className="refused" role="status">{refused}</p>
+-      )}
+-    </div>
+-  )
+-}
+-
+-/** A NAMED HUMAN REDIRECTS AN UNANSWERED HAND-OFF — `POST
+- *  /assignments/{id}/reassign` → `assign/store.py::reassign` (the 4AM
+- *  council's ruled edge, 2026-08-29). The old assignment closes in the
+- *  session operator's name with a typed reason (`assign.reassigned`
+- *  {from, to, by, reason}); the new seat's clock starts as its own
+- *  `assign.assigned`. A dispatcher's act, any witnessed seat — an
+- *  acknowledged assignment refuses at the store (someone is working)
+- *  and the sentence surfaces whole. */
+-function ReassignAct(
+-  { a, seat, onActed }:
+-  { a: DispatchAssignment; seat: Seat; onActed: () => void },
+-) {
+-  const [reason, setReason] = useState('')
+-  const [assignee, setAssignee] = useState('')
+-  // The ratified default, the assign form's own (seed #12, D-048).
+-  const [minutes, setMinutes] = useState('30')
+-  const [sending, setSending] = useState(false)
+-  const [refused, setRefused] = useState<string | null>(null)
+-  const mins = Number.parseInt(minutes, 10)
+-  const ready = hasVisibleCharacter(reason)
+-    && hasVisibleCharacter(assignee)
+-    && Number.isInteger(mins) && mins > 0 && !sending
+-  async function commit() {
+-    setSending(true)
+-    setRefused(null)
+-    try {
+-      // Three facts and nothing else — the human is the session's
+-      // (`ReassignIn`, extra=forbid).
+-      await post(`/api/console/assignments/${a.assignment_id}/reassign`,
+-                 { assignee_ref: assignee.trim(), ack_minutes: mins,
+-                   reason },
+-                 'the reassignment was refused')
+-      onActed()
+-    } catch (err) {
+-      setRefused((err as Error).message)
+-    } finally {
+-      setSending(false)
+-    }
+-  }
+-  return (
+-    <div className="escact">
+-      {/* ⚑ the three wells' labels. */}
+-      <label className="reasonlabel" htmlFor={`reseat-${a.assignment_id}`}>
+-        The seat that takes it now
+-      </label>
+-      <input
+-        id={`reseat-${a.assignment_id}`}
+-        className="reasonin"
+-        value={assignee}
+-        disabled={sending}
+-        onChange={(ev) => setAssignee(ev.target.value)}
+-      />
+-      <label className="reasonlabel" htmlFor={`remins-${a.assignment_id}`}>
+-        Minutes allowed to acknowledge
+-      </label>
+-      <input
+-        id={`remins-${a.assignment_id}`}
+-        className="reasonin"
+-        type="number"
+-        min={1}
+-        value={minutes}
+-        disabled={sending}
+-        onChange={(ev) => setMinutes(ev.target.value)}
+-      />
+-      <label className="reasonlabel" htmlFor={`rewhy-${a.assignment_id}`}>
+-        Why this passes to another seat, in your words
+-      </label>
+-      <input
+-        id={`rewhy-${a.assignment_id}`}
+-        className="reasonin"
+-        value={reason}
+-        disabled={sending}
+-        onChange={(ev) => setReason(ev.target.value)}
+-      />
+-      <HoldToSign
+-        ready={ready}
+-        label="Hold to reassign"
+-        small={`reassigned by ${seat.display_name} · reason required `
+-          + '· sealed'}
+-        weightId={`weight-r-${a.assignment_id}`}
+-        onCommit={commit}
+-      >
+-        <p className="wnote" id={`weight-r-${a.assignment_id}`}>
+-          <b>The assignment passes to a new seat.</b>{' '}
+-          The hold is the weight.
+-          <span className="wmeta">
+-            the old assignment closes in your name, with your reason —
+-            the new seat&apos;s clock starts fresh
+-          </span>
+-        </p>
+-      </HoldToSign>
+-      {refused && (
+-        <p className="refused" role="status">{refused}</p>
+-      )}
+-    </div>
+-  )
+-}
+-
+-/** THE WORK CLOCK STARTS — `POST /assignments/{id}/acknowledge` →
+- *  `assign/store.py::acknowledge`. No reason and no `by`, the store's own
+- *  law: the seal's statement-maker is the ASSIGNEE on the row — so THIS
+- *  ceremony is offered ONLY to that assignee's own seat (door 1's finding
+- *  3: any other seat driving it would mint a human's statement from
+- *  someone else's cookie; the server still refuses 403). Every other
+- *  witnessed seat gets the ON-BEHALF ceremony instead — the 4AM
+- *  council's lawful other-seat path, its own act in its own name. */
+-function AckAssignmentAct(
+-  { a, seat, onActed }:
+-  { a: DispatchAssignment; seat: Seat | null; onActed: () => void },
+-) {
+-  const [sending, setSending] = useState(false)
+-  const [refused, setRefused] = useState<string | null>(null)
+-  async function commit() {
+-    setSending(true)
+-    setRefused(null)
+-    try {
+-      await post(`/api/console/assignments/${a.assignment_id}/acknowledge`,
+-                 {}, 'the acknowledgment was refused')
+-      onActed()
+-    } catch (err) {
+-      setRefused((err as Error).message)
+-    } finally {
+-      setSending(false)
+-    }
+-  }
+-  if (!seat) return <Unsigned act="acknowledge this assignment" />
+-  if (a.assignee_ref !== seat.handle) {
+-    return <OnBehalfAct a={a} seat={seat} onActed={onActed} />
+-  }
+-  return (
+-    <div className="escact">
+-      <HoldToSign
+-        ready={!sending}
+-        label="Hold to acknowledge the assignment"
+-        small={`acknowledged by ${seat.display_name} · sealed`}
+-        weightId={`weight-a-${a.assignment_id}`}
+-        onCommit={commit}
+-      >
+-        <p className="wnote" id={`weight-a-${a.assignment_id}`}>
+-          <b>The work clock starts.</b>{' '}
+-          The hold is the weight.
+-          <span className="wmeta">
+-            your own statement, sealed in your name - the guard admits
+-            only the assignee&apos;s seat
+-          </span>
+-        </p>
+-      </HoldToSign>
+-      {refused && (
+-        <p className="refused" role="status">{refused}</p>
+-      )}
+-    </div>
+-  )
+-}
+-
+-/** A NAMED HUMAN HANDS A CARD TO A DUTY SEAT — §5.4's dispatcher, v1: no
+- *  ranking, no recommendation, no default; a pasted card id (the header's
+- *  disclosed slice), a seat ref, and the ack clock in minutes. The inputs
+- *  reuse the reason well's drawn atoms rather than minting a form dialect. */
+-function AssignAct(
+-  { seat, onActed }: { seat: Seat | null; onActed: () => void },
+-) {
+-  const [card, setCard] = useState('')
+-  const [assignee, setAssignee] = useState('')
+-  // THE DEFAULT IS THE FOUNDER'S RATIFIED NUMBER, not an invention:
+-  // seed #12's assignment-ack clock, 30 min urgent (D-048, 2026-07-28)
+-  // — the same pair 0115's escalation clocks borrow. The field stays
+-  // editable as the campus-SLA override; door 1's finding 1.
+-  const [minutes, setMinutes] = useState('30')
+-  const [sending, setSending] = useState(false)
+-  const [refused, setRefused] = useState<string | null>(null)
+-  const mins = Number.parseInt(minutes, 10)
+-  // A pasted id must be a UUID before it touches a path: a stray `/`
+-  // walks off the route to framework text, and a non-uuid earns a 422
+-  // whose detail is a LIST — both worse sentences than this one (door
+-  // 1's note ii).
+-  const cardShaped = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+-    .test(card.trim())
+-  const ready = hasVisibleCharacter(card) && cardShaped
+-    && hasVisibleCharacter(assignee)
+-    && Number.isInteger(mins) && mins > 0 && !sending
+-  async function commit() {
+-    setSending(true)
+-    setRefused(null)
+-    try {
+-      // The body carries the act's two facts and NOTHING else — the
+-      // dispatcher is the session's witnessed operator and the server
+-      // FORBIDS a body that names one (`AssignIn`, extra=forbid).
+-      await post(`/api/console/cards/${card.trim()}/assign`,
+-                 { assignee_ref: assignee.trim(), ack_minutes: mins },
+-                 'the assignment was refused')
+-      setCard('')
+-      setAssignee('')
+-      setMinutes('30')  // back to the ratified default, not to empty
+-      onActed()
+-    } catch (err) {
+-      setRefused((err as Error).message)
+-    } finally {
+-      setSending(false)
+-    }
+-  }
+-  return (
+-    <div className="card esccard">
+-      {/* the standing card's machine-voice heading (§5.5 idiom). ⚑ */}
+-      <div className="escwhat">assign a case</div>
+-      {seat ? (
+-        <div className="escact">
+-          {/* ⚑ the three form labels, build-authored. */}
+-          <label className="reasonlabel" htmlFor="assign-card">
+-            The card to assign, by its id
+-          </label>
+-          <input
+-            id="assign-card"
+-            className="reasonin"
+-            value={card}
+-            disabled={sending}
+-            onChange={(ev) => setCard(ev.target.value)}
+-          />
+-          <label className="reasonlabel" htmlFor="assign-seat">
+-            The seat that takes it
+-          </label>
+-          <input
+-            id="assign-seat"
+-            className="reasonin"
+-            value={assignee}
+-            disabled={sending}
+-            onChange={(ev) => setAssignee(ev.target.value)}
+-          />
+-          <label className="reasonlabel" htmlFor="assign-mins">
+-            Minutes allowed to acknowledge
+-          </label>
+-          <input
+-            id="assign-mins"
+-            className="reasonin"
+-            type="number"
+-            min={1}
+-            value={minutes}
+-            disabled={sending}
+-            onChange={(ev) => setMinutes(ev.target.value)}
+-          />
+-          <HoldToSign
+-            ready={ready}
+-            label="Hold to assign the case"
+-            small={`assigned by ${seat.display_name} · sealed`}
+-            weightId="weight-assign"
+-            onCommit={commit}
+-          >
+-            <p className="wnote" id="weight-assign">
+-              <b>One card lands on a named seat.</b>{' '}
+-              The hold is the weight.
+-              <span className="wmeta">
+-                an assignment recorded — never the work begun
+-              </span>
+-            </p>
+-          </HoldToSign>
+-          {refused && (
+-            <p className="refused" role="status">{refused}</p>
+-          )}
+-        </div>
+-      ) : (
+-        <Unsigned act="assign a case" />
+-      )}
+-    </div>
+-  )
+-}
+-
+-/** One unanswered page. Ordinary is quiet ink; STALE — the sweep's own
+- *  `stale_sealed_at` mark, a page whose ack clock ran out unanswered —
+- *  earns the amber attention register (§2.3/§7.3: attention, never alarm;
+- *  nothing broke, an answer is owed). Loud is gated on the record's mark,
+- *  never on a client clock. */
+-function PageRow(
+-  { p, seat, onActed }:
+-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+-) {
+-  const stale = p.stale_sealed_at !== null
+-  return (
+-    <div className={`esc${stale ? ' high' : ''}`}>
+-      {/* ⚑ the kickers. */}
+-      <div className="esckick">
+-        {stale ? 'stale — its ack clock ran out · unanswered' : 'unanswered'}
+-      </div>
+-      {/* the breach class — the machine's own word, raw in the mono voice
+-          (no lexicon registry sweeps it; the header carries the check). */}
+-      <div className="escwho">{p.subject_kind}</div>
+-      <div className="escmeta">
+-        <span className="mono">{p.subject_id}</span>
+-        {p.card_id && (
+-          <> {'·'} card <span className="mono">{p.card_id}</span></>
+-        )}
+-        {' · '}
+-        <span className="mono">{p.channel}</span>
+-        {' → '}
+-        <span className="mono">{p.contact_ref}</span>
+-        {' · sent '}
+-        <span className="mono">{age(p.sent_at)}</span>
+-        {' · '}
+-        {ackState(p.ack_deadline)}
+-      </div>
+-      <AckPageAct p={p} seat={seat} onActed={onActed} />
+-    </div>
+-  )
+-}
+-
+-/** One unacknowledged assignment — a card on a seat, the ack clock live. */
+-function AssignmentRow(
+-  { a, seat, onActed }:
+-  { a: DispatchAssignment; seat: Seat | null; onActed: () => void },
+-) {
+-  return (
+-    <div className="esc">
+-      {/* ⚑ */}
+-      <div className="esckick">assigned · unacknowledged</div>
+-      <div className="escwho">{a.card_id}</div>
+-      <div className="escmeta">
+-        {'→ '}
+-        <span className="mono">{a.assignee_ref}</span>
+-        {' · assigned '}
+-        <span className="mono">{age(a.assigned_at)}</span>
+-        {' · '}
+-        {ackState(a.ack_deadline)}
+-      </div>
+-      <AckAssignmentAct a={a} seat={seat} onActed={onActed} />
+-      {/* the redirect, on every row a witnessed seat can see — a
+-          dispatcher's act, so it is not gated to the assignee. When no
+-          seat is signed in it renders NOTHING (not a second unsigned
+-          atom): the ack's atom above already speaks the gate's one
+-          truth, and DON'T 11 forbids the tease, not the silence. */}
+-      {seat && <ReassignAct a={a} seat={seat} onActed={onActed} />}
+-    </div>
+-  )
+-}
+-
+-export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
+-  const [data, setData] = useState<OpenDispatch | null>(null)
+-  const [refused, setRefused] = useState<string | null>(null)
+-  // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
+-  // precedent): what the surface then shows is the RECORD's answer to what
+-  // still waits, read back from the wire.
+-  const [acted, setActed] = useState(0)
+-  const onActed = useCallback(() => setActed((n) => n + 1), [])
+-
++  }, [records, read.state, visit])
+   useEffect(() => {
++    if (visit.revoked) return
+     let live = true
+-    // Cleared before the re-read so an act that lands and a re-read that
+-    // then FAILS cannot render the old lists beside an admission that they
+-    // could not be read (the siblings' precedent). On first mount both are
+-    // already null and this is a no-op.
+-    setData(null)
+-    setRefused(null)
+-    fetch('/api/console/dispatch')
+-      .then(async (r) => {
+-        if (r.ok) return r.json()
+-        // The read is gated (born beside its three acts), so 401 is an
+-        // ordinary answer meaning one specific thing: this browser has no
+-        // witnessed seat. Said in the surface's own words — what a reader
+-        // must know is what to DO. It rides the amber branch below, NEVER
+-        // the calm. ⚑ build-authored.
+-        if (r.status === 401) {
+-          throw new Error('no operator is signed in — pages and '
+-            + 'assignments answer only to a witnessed seat')
+-        }
+-        const parsed = await r.json().catch(() => null)
+-        // ⚑ the read-fail fallback — the server's own `detail` first.
+-        throw new Error(parsed?.detail || `the read failed (${r.status})`)
+-      })
+-      // A 200 must carry the WHOLE contract — both arrays. A body that
+-      // parses but is not that shape answered nothing in the contract;
+-      // admit it rather than crash or blank (the siblings' falsy-200 law).
+-      .then((got) => {
+-        if (!live) return
+-        const o = got as OpenDispatch
+-        if (o && Array.isArray(o.pages) && Array.isArray(o.assignments)) {
+-          setData(o)
+-        } else {
+-          // ⚑
+-          setRefused('the read answered with no record')
+-        }
+-      })
+-      .catch((err: Error) => { if (live) setRefused(err.message) })
++    setRead({ visit, state: 'loading', data: null, error: null })
++    fetch('/api/console/dispatch').then(async response => {
++      if (!live || !current(visit)) return
++      if (response.status === 401) { revoke(visit); return }
++      if (!response.ok) {
++        const parsed = await response.json().catch(() => null)
++        throw new Error(typeof parsed?.detail === 'string' ? parsed.detail : `the read failed (${response.status})`)
++      }
++      const got: unknown = await response.json()
++      if (!live || !current(visit)) return
++      if (got && typeof got === 'object' && 'pages' in got && 'assignments' in got && Array.isArray(got.pages) && Array.isArray(got.assignments)) {
++        qualifiedVisit.current = visit
++        setRead({ visit, state: 'done', data: got as OpenDispatch, error: null })
++      } else setRead({ visit, state: 'failed', data: null, error: 'the read answered with no record' })
++    }).catch((error: Error) => {
++      if (live && current(visit)) setRead({ visit, state: 'failed', data: null, error: error.message })
++    })
+     return () => { live = false }
+-  }, [acted])
+-
+-  // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
+-  // materializes when the read lands. No spinner, no skeleton.
+-  if (!data && !refused) return null
+-
+-  return (
+-    // ⚑ the section's name to a screen-reader user.
+-    <section className="dispatch" aria-label="Dispatch — pages and assignments">
+-      {refused && (
+-        // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
+-        // calm: an unreadable lane reported as answered would be the false
+-        // calm the covenant refuses. ⚑ the lead.
+-        <p className="escrefused" role="status">
+-          <b>the dispatch lane could not be read</b>
+-          {` — ${refused}`}
+-        </p>
+-      )}
+-
+-      {data && data.pages.length === 0 && data.assignments.length === 0 && (
+-        // §7.1 — THE BEST STATE, only ever on a read that ANSWERED with
+-        // both lists empty: every page answered, every assignment
+-        // acknowledged. ⚑
+-        <p className="esccalm">
+-          Nothing waits on this lane — every page answered, every
+-          assignment acknowledged.
+-        </p>
+-      )}
+-
+-      {data && data.pages.length > 0 && (
+-        <div className="card esccard">
+-          {/* the count carries its basis (DON'T 5). ⚑ */}
+-          <div className="escwhat">
+-            {`${data.pages.length} page${data.pages.length === 1 ? '' : 's'}`
+-              + ' unanswered · a named answer is owed'}
+-          </div>
+-          {data.pages.map((p) => (
+-            <PageRow key={p.page_id} p={p} seat={seat} onActed={onActed} />
+-          ))}
+-        </div>
+-      )}
+-
+-      {data && data.assignments.length > 0 && (
+-        <div className="card esccard">
+-          {/* ⚑ */}
+-          <div className="escwhat">
+-            {`${data.assignments.length} assigned · awaiting acknowledgment`}
+-          </div>
+-          {data.assignments.map((a) => (
+-            <AssignmentRow key={a.assignment_id} a={a} seat={seat}
+-                           onActed={onActed} />
+-          ))}
+-        </div>
+-      )}
+-
+-      {data && <AssignAct seat={seat} onActed={onActed} />}
+-    </section>
+-  )
+-}
++  }, [acted, visit])
++  if (visit.revoked) return <section className="dispatch" aria-label="Dispatch — pages and assignments">
++    <p className="escrefused" role="status" tabIndex={-1} ref={sessionStatus}><b>the dispatch lane could not be read</b>{` — ${sessionUnavailable}`}</p>
++  </section>
++  const data = read.visit === visit ? read.data : null
++  const refused = read.visit === visit ? read.error : null
++  const shownRecords = qualifiedVisit.current === visit && seat ? records.filter(r => r.visit === visit && !r.inlineStatus) : []
++  if (!data && !refused && shownRecords.length === 0) return null
++  return <Attempts.Provider value={ledger}><section className="dispatch" aria-label="Dispatch — pages and assignments">
++    {shownRecords.map(r => <p key={r.token} ref={node => { if (node) statusRefs.current.set(r.token, node); else statusRefs.current.delete(r.token) }} className="escactstatus" role="status" tabIndex={-1}>
++      {r.kind === 'refused' && <><b>{r.context}</b>{' — '}</>}{r.message}{r.kind === 'completed' ? read.state === 'loading' ? ' The dispatch record is being reloaded.' : read.state === 'failed' ? ' The dispatch record could not be reloaded.' : ' The dispatch record was reloaded.' : ''}
++    </p>)}
++    {refused && <p className="escrefused" role="status"><b>the dispatch lane could not be read</b>{` — ${refused}`}</p>}
++    {data && data.pages.length === 0 && data.assignments.length === 0 && !ledger.records.some(r => r.kind === 'pending' || r.kind === 'uncertain') && <p className="esccalm">Nothing waits on this lane — every page answered, every assignment acknowledged.</p>}
++    {data && data.pages.length > 0 && <div className="card esccard"><div className="escwhat">{`${data.pages.length} page${data.pages.length === 1 ? '' : 's'} unanswered · a named answer is owed`}</div>{data.pages.map(p => <PageRow key={p.page_id} p={p} seat={seat} />)}</div>}
++    {data && data.assignments.length > 0 && <div className="card esccard"><div className="escwhat">{`${data.assignments.length} assigned · awaiting acknowledgment`}</div>{data.assignments.map(a => <AssignmentRow key={a.assignment_id} a={a} seat={seat} />)}</div>}
++    {data && <div className="card esccard"><div className="escwhat">assign a case</div>{seat ? <DispatchAct act="assign" seat={seat} /> : <Unsigned act="assign a case" />}</div>}
++  </section></Attempts.Provider>
++}
+diff --git a/web/src/console/Dispatch.test.tsx b/web/src/console/Dispatch.test.tsx
+--- a/web/src/console/Dispatch.test.tsx
++++ b/web/src/console/Dispatch.test.tsx
+@@ -1,497 +1,682 @@
+-/** THE DISPATCHER LANE — the surface's witnesses (the 2026-08-29 "one lane,
+- *  both organs" ruling).
+- *
+- *  The Storm/Escalations family, held where it matters on a lane whose
+- *  whole job is answering: a FAILED read is an amber admission and NEVER
+- *  the calm (failure, falsy-200, and the gated read's ordinary 401 each
+- *  earn it); the calm speaks only on a wholly-successful read with BOTH
+- *  lists empty; loading is nothing; rows render from the full contract
+- *  fixture with STALE loud and ordinary quiet; no seat means no act at all
+- *  (DON'T 11); each act's hold posts to its own path with a body that
+- *  names NOBODY (the server forbids more), an early release commits
+- *  nothing, Enter never commits, and a refusal renders the server's own
+- *  sentence with the row left standing.
+- */
+-import { fireEvent, render, waitFor } from '@testing-library/react'
++import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
+ import axe from 'axe-core'
+ import { afterEach, describe, expect, it, vi } from 'vitest'
+-
+-import { Dispatch, HOLD_MS } from './Dispatch'
+-import type { DispatchAssignment, DispatchPage, OpenDispatch, Seat }
+-  from './Dispatch'
++import { Dispatch } from './Dispatch'
++import type { DispatchAssignment, DispatchPage, OpenDispatch, Seat } from './Dispatch'
++import { isRecordedTime } from './dispatchReview'
+ 
+ const PAGE = 'cccccccc-0000-4000-8000-000000000001'
+ const ASSIGNMENT = 'dddddddd-0000-4000-8000-000000000001'
++const NEW_ASSIGNMENT = 'dddddddd-0000-4000-8000-000000000002'
+ const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
+-const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
+-
+-function page(over: Partial<DispatchPage> = {}): DispatchPage {
+-  return {
+-    page_id: PAGE,
+-    subject_kind: 'escalation_task',
+-    subject_id: 'ffffffff-0000-4000-8000-000000000001',
+-    card_id: CARD,
+-    contact_ref: 'oncall-night',
+-    channel: 'seam',
+-    sent_at: new Date(Date.now() - 3 * 3600000).toISOString(),
+-    ack_deadline: new Date(Date.now() + 1800000).toISOString(),
+-    stale_sealed_at: null,
+-    ...over,
+-  }
++const SEAT: Seat = { operator_id: 'aaaaaaaa-0000-4000-8000-000000000001', tenant_id: 'bbbbbbbb-0000-4000-8000-000000000001', handle: 'dean-rivera', display_name: 'Dean Rivera', seat: 'Example Campus · Dean Rivera' }
++const TIME = '2026-09-14T09:00:00.123456+05:30'
++const COMMITMENT = 'a'.repeat(64)
++const page = (over: Partial<DispatchPage> = {}): DispatchPage => ({ page_id: PAGE, subject_kind: 'escalation_task', subject_id: 'ffffffff-0000-4000-8000-000000000001', card_id: CARD, contact_ref: 'oncall-night', channel: 'seam', sent_at: TIME, ack_deadline: '2026-09-14T10:00:00+05:30', stale_sealed_at: null, ...over })
++const assignment = (over: Partial<DispatchAssignment> = {}): DispatchAssignment => ({ assignment_id: ASSIGNMENT, card_id: CARD, assignee_ref: 'facilities-day', assigned_at: TIME, ack_deadline: '2026-09-14T10:00:00+05:30', ...over })
++const lane = (over: Partial<OpenDispatch> = {}): OpenDispatch => ({ pages: [page()], assignments: [assignment()], ...over })
++const card = { card_id: CARD, base: 'active', resolve: 'owner_assigned', protect: 'none', overlay: 'none', prior_terminal: null, stale_pending: false }
++type Json = Record<string, any> // Fixtures intentionally mutate malformed wire values.
++type Kind = 'page_ack' | 'assignment_ack' | 'on_behalf' | 'assign' | 'reassign'
++const names: Record<Kind, [string, string]> = {
++  page_ack: ['Review page acknowledgment', 'Acknowledge this page'], assignment_ack: ['Review assignment acknowledgment', 'Acknowledge this assignment'],
++  on_behalf: ['Review acknowledgment closure', 'Close acknowledgment on their behalf'], assign: ['Review assignment', 'Assign this case'], reassign: ['Review reassignment', 'Reassign this case'],
+ }
+-
+-function assignment(
+-  over: Partial<DispatchAssignment> = {},
+-): DispatchAssignment {
+-  return {
+-    assignment_id: ASSIGNMENT,
+-    card_id: CARD,
+-    assignee_ref: 'facilities-day',
+-    assigned_at: new Date(Date.now() - 3600000).toISOString(),
+-    ack_deadline: new Date(Date.now() + 1800000).toISOString(),
+-    ...over,
+-  }
++const path = (kind: Kind) => kind === 'page_ack' ? `/api/console/pages/${PAGE}/acknowledge` : kind === 'assign' ? `/api/console/cards/${CARD}/assign` : `/api/console/assignments/${ASSIGNMENT}/${kind === 'assignment_ack' ? 'acknowledge' : kind === 'on_behalf' ? 'acknowledge-on-behalf' : 'reassign'}`
++function review(kind: Kind, proposal: Json = {}, data = lane(), seat = SEAT): Json {
++  return { act: kind, actor: { ...seat }, proposal, commitment: COMMITMENT,
++    target: { page: kind === 'page_ack' ? { ...data.pages[0], acked_at: null, acked_by: null } : null,
++      card: kind === 'page_ack' ? null : { ...card },
++      assignment: ['assignment_ack', 'on_behalf', 'reassign'].includes(kind) ? { ...data.assignments[0], state: 'assigned' } : null,
++      assignee: ['assign', 'reassign'].includes(kind) ? { handle: proposal.assignee_ref, active: true } : null,
++      resolve_after: kind === 'page_ack' ? null : kind === 'assignment_ack' ? 'acknowledged' : 'owner_assigned' } }
+ }
+-
+-function lane(over: Partial<OpenDispatch> = {}): OpenDispatch {
+-  return { pages: [page()], assignments: [assignment()], ...over }
++function receipt(kind: Kind, actor = SEAT): Json {
++  if (kind === 'page_ack') return { page_id: PAGE, acknowledged_by: actor.handle }
++  if (kind === 'assignment_ack') return { assignment_id: ASSIGNMENT, state: 'assignee_acknowledged', acknowledged_by: actor.handle }
++  if (kind === 'on_behalf') return { assignment_id: ASSIGNMENT, state: 'assignee_acknowledged', acknowledged_by: actor.handle, on_behalf_of: 'facilities-day' }
++  return { assignment_id: NEW_ASSIGNMENT, [kind === 'assign' ? 'assigned_by' : 'reassigned_by']: actor.handle }
+ }
+-
+-async function withDispatch(body: unknown, status = 200,
+-                            seat: Seat | null = null) {
+-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+-    new Response(JSON.stringify(body), {
+-      status,
+-      headers: { 'Content-Type': 'application/json' },
+-    }),
+-  )
+-  return render(
+-    <main className="console"><Dispatch seat={seat} /></main>,
+-  )
++const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
++function deferred<T>() { let resolve!: (value: T) => void, reject!: (reason?: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no }); return { promise, resolve, reject } }
++type Options = { data?: OpenDispatch; seat?: Seat; read?: () => Promise<Response>; prepare?: (kind: Kind, body: Json) => Promise<Response>; final?: (kind: Kind, body: Json) => Promise<Response> }
++function wire(options: Options = {}) {
++  const data = options.data ?? lane(), seat = options.seat ?? SEAT
++  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
++    const url = String(input)
++    if (!init?.method) return options.read ? options.read() : response(data)
++    const kind = (Object.keys(names) as Kind[]).find(k => url === path(k) || url === `${path(k)}-review`)
++    if (!kind) throw new Error(`Unexpected URL ${url}`)
++    const body: Json = JSON.parse(String(init.body))
++    if (url.endsWith('-review')) return options.prepare ? options.prepare(kind, body) : response(review(kind, body, data, seat))
++    return options.final ? options.final(kind, body) : response(receipt(kind, seat))
++  })
+ }
+-
+-/** The wire for the ACTS, dispatching on method so each POST is a real,
+- *  separately-asserted call rather than an echo of the read — the sibling
+- *  `mockWire` pattern, a FRESH `Response` per call because the surface
+- *  re-READS after an act and a body may only be consumed once. */
+-function mockWire(body: OpenDispatch,
+-                  actWith: [unknown, number] = [{}, 200]) {
+-  const calls: Array<{ url: string; init?: RequestInit }> = []
+-  const json = (b: unknown, s: number) =>
+-    new Response(JSON.stringify(b), {
+-      status: s, headers: { 'Content-Type': 'application/json' },
++async function mount(options: Options = {}) {
++  const fetch = wire(options)
++  const ui = render(<main className="console"><Dispatch seat={options.seat ?? SEAT} /></main>)
++  await ui.findByRole('button', { name: 'Review assignment' })
++  return { ...ui, fetch }
++}
++function fill(ui: ReturnType<typeof render>, kind: Kind, reason = '  A named handoff reason  ') {
++  if (kind === 'assign') fireEvent.change(ui.getByLabelText('The card to assign, by its id'), { target: { value: CARD } })
++  if (kind === 'assign' || kind === 'reassign') fireEvent.change(ui.getByLabelText(kind === 'assign' ? 'The seat that takes it' : 'The seat that takes it now'), { target: { value: 'facilities-next' } })
++  if (kind === 'on_behalf') fireEvent.change(ui.getByLabelText('Why you are closing this for facilities-day, in your words'), { target: { value: reason } })
++  if (kind === 'reassign') fireEvent.change(ui.getByLabelText('Why this passes to another seat, in your words'), { target: { value: reason } })
++}
++async function open(ui: ReturnType<typeof render>, kind: Kind) {
++  fireEvent.click(ui.getByRole('button', { name: names[kind][0] }))
++  return await ui.findByRole('button', { name: names[kind][1] })
++}
++const finalCalls = (spy: ReturnType<typeof wire>) => spy.mock.calls.filter(([url, init]) => (init as RequestInit)?.method === 'POST' && !String(url).endsWith('-review'))
++afterEach(() => { cleanup(); vi.restoreAllMocks() })
++
++describe('baseline behavioral regressions', () => {
++  it('hides a cached campus lane immediately on logout', async () => {
++    const pending = deferred<Response>(); let reads = 0
++    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ++reads === 1 ? response(lane()) : pending.promise)
++    const ui = render(<Dispatch seat={SEAT} />); await ui.findByText('oncall-night')
++    ui.rerender(<Dispatch seat={null} />)
++    expect(ui.queryByText('oncall-night')).toBeNull()
++    await act(async () => pending.resolve(response({ detail: 'signed out' }, 401)))
++  })
++  it('rejects fractional minutes before any review or act', async () => {
++    const fetch = wire(); const ui = render(<Dispatch seat={SEAT} />)
++    const cardInput = await ui.findByLabelText('The card to assign, by its id')
++    fireEvent.change(cardInput, { target: { value: CARD } })
++    fireEvent.change(ui.getByLabelText('The seat that takes it'), { target: { value: 'facilities-next' } })
++    const form = cardInput.closest<HTMLElement>('.escact')!
++    fireEvent.change(within(form).getByLabelText('Minutes allowed to acknowledge'), { target: { value: '1.9' } })
++    const button = ui.getByRole('button', { name: /^(Hold to assign the case|Review assignment)/ })
++    expect((button as HTMLButtonElement).disabled).toBe(true)
++    expect(finalCalls(fetch)).toHaveLength(0)
++  })
++  it('pointer down without release never performs a final act', async () => {
++    const fetch = wire(); const ui = render(<Dispatch seat={SEAT} />)
++    await ui.findByText('escalation_task')
++    const button = ui.getByRole('button', { name: /^(Hold to acknowledge the page|Review page acknowledgment)/ })
++    fireEvent.pointerDown(button)
++    await act(async () => { await new Promise(resolve => setTimeout(resolve, 950)) })
++    expect(finalCalls(fetch)).toHaveLength(0)
++  })
++})
++
++describe('Dispatch read truths retained', () => {
++  it('paints no loading fiction', () => { vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {})); const ui = render(<Dispatch />); expect(ui.container.innerHTML).toBe('') })
++  it.each([null, {}, { pages: [] }, { assignments: [] }, false])('refuses incomplete successful reads: %j', async body => {
++    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(body)); const ui = render(<Dispatch />)
++    expect((await ui.findByRole('status')).textContent).toContain('the read answered with no record')
++    expect(ui.queryByText(/Nothing waits/)).toBeNull()
++  })
++  it.each([401, 503])('keeps failed read %s out of calm', async status => {
++    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({ detail: 'unavailable' }, status)); const ui = render(<Dispatch />)
++    await ui.findByText('the dispatch lane could not be read'); expect(ui.queryByText(/Nothing waits/)).toBeNull()
++  })
++  it('shows calm only for both empty arrays and no unknown act', async () => {
++    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(lane({ pages: [], assignments: [] })))
++    const ui = render(<Dispatch />); await ui.findByText(/Nothing waits/)
++  })
++  it('renders complete rows, stale only from the server mark, and no acting controls without a seat', async () => {
++    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(lane({ pages: [page({ stale_sealed_at: TIME })] })))
++    const ui = render(<Dispatch />); await ui.findByText('escalation_task')
++    expect(ui.container.querySelectorAll('.esc.high')).toHaveLength(1)
++    expect(ui.getByText('oncall-night')).toBeTruthy(); expect(ui.getByText('facilities-day')).toBeTruthy()
++    expect(ui.queryAllByRole('button')).toHaveLength(0)
++  })
++})
++
++describe('five native untimed adapters', () => {
++  it.each(Object.keys(names) as Kind[])('%s opens a distinct review, then sends its exact reviewed body once', async kind => {
++    const data = kind === 'assignment_ack' ? lane({ assignments: [assignment({ assignee_ref: SEAT.handle })] }) : lane()
++    const ui = await mount({ data }); fill(ui, kind)
++    const final = await open(ui, kind)
++    expect(finalCalls(ui.fetch)).toHaveLength(0)
++    await waitFor(() => expect(document.activeElement?.textContent).toBe(names[kind][0]))
++    const section = final.closest('section')!
++    expect(within(section).getByText(`${SEAT.display_name} (${SEAT.handle}) · ${SEAT.seat}`)).toBeTruthy()
++    if (kind === 'assignment_ack') { expect(within(section).getByText('Resulting resolve state')).toBeTruthy(); expect(within(section).getByText('acknowledged', { exact: true })).toBeTruthy() }
++    if (kind === 'on_behalf' || kind === 'reassign') expect(section.textContent).toContain('  A named handoff reason  ')
++    if (kind === 'assign' || kind === 'reassign') expect(section.textContent).toContain('Within 30 minutes of assignment')
++    act(() => { final.click(); final.click() })
++    await waitFor(() => expect(finalCalls(ui.fetch)).toHaveLength(1))
++    const proposal = kind === 'on_behalf' ? { reason: '  A named handoff reason  ' } : kind === 'assign' ? { assignee_ref: 'facilities-next', ack_minutes: 30 } : kind === 'reassign' ? { assignee_ref: 'facilities-next', ack_minutes: 30, reason: '  A named handoff reason  ' } : {}
++    expect(finalCalls(ui.fetch)[0][0]).toBe(path(kind))
++    expect(JSON.parse(String((finalCalls(ui.fetch)[0][1] as RequestInit).body))).toEqual({ ...proposal, review_commitment: COMMITMENT })
++    await waitFor(() => expect(ui.container.textContent).toContain('The dispatch record was reloaded.'))
++    expect((document.activeElement as HTMLElement).getAttribute('role')).toBe('status')
++    expect(document.activeElement?.textContent).toContain(SEAT.handle)
++  })
++  it('pointer down, waiting, and Enter in an input cannot commit', async () => {
++    const ui = await mount(); fill(ui, 'assign')
++    fireEvent.keyDown(ui.getByLabelText('The card to assign, by its id'), { key: 'Enter' })
++    fireEvent.pointerDown(ui.getByRole('button', { name: 'Review assignment' }))
++    await new Promise(resolve => setTimeout(resolve, 950))
++    expect(ui.fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
++  })
++  it.each(['0', '-1', '1.9', '30tail', '1e3', '525601', '9007199254740993', '', ' 30 '])('does not truncate or reinterpret minutes %j', async value => {
++    const ui = await mount(); fill(ui, 'assign')
++    const cardForm = ui.getByLabelText('The card to assign, by its id').closest<HTMLElement>('.escact')!
++    fireEvent.change(within(cardForm).getByLabelText('Minutes allowed to acknowledge'), { target: { value } })
++    expect((ui.getByRole('button', { name: 'Review assignment' }) as HTMLButtonElement).disabled).toBe(true)
++    expect(finalCalls(ui.fetch)).toHaveLength(0)
++  })
++  it.each(['1', '525600'])('reviews exact valid minutes %s', async value => {
++    const ui = await mount(); fill(ui, 'reassign')
++    const form = ui.getByLabelText('The seat that takes it now').closest<HTMLElement>('.escact')!
++    fireEvent.change(within(form).getByLabelText('Minutes allowed to acknowledge'), { target: { value } })
++    await open(ui, 'reassign'); expect(ui.getByText(`Within ${value} minutes of assignment`)).toBeTruthy()
++  })
++  it.each(['on_behalf', 'reassign'] as Kind[])('%s requires visible reason while other acts have none', async kind => {
++    const ui = await mount(); fill(ui, kind, '\u200B\u200D')
++    expect((ui.getByRole('button', { name: names[kind][0] }) as HTMLButtonElement).disabled).toBe(true)
++    expect(ui.queryAllByLabelText(/Why /)).toHaveLength(2)
++  })
++  it.each(['Back to edit', 'Cancel review'])('%s sends no final act; back preserves and cancel clears reason', async label => {
++    const ui = await mount(); fill(ui, 'on_behalf'); const final = await open(ui, 'on_behalf')
++    fireEvent.click(within(final.closest('section')!).getByRole('button', { name: label }))
++    expect(finalCalls(ui.fetch)).toHaveLength(0)
++    expect((ui.getByLabelText('Why you are closing this for facilities-day, in your words') as HTMLInputElement).value).toBe(label === 'Back to edit' ? '  A named handoff reason  ' : '')
++  })
++  it('invalidates a reviewed proposal even when text changes back', async () => {
++    const ui = await mount(); fill(ui, 'reassign'); const final = await open(ui, 'reassign')
++    const input = ui.getByLabelText('Why this passes to another seat, in your words')
++    fireEvent.change(input, { target: { value: 'another reason' } }); fireEvent.change(input, { target: { value: '  A named handoff reason  ' } })
++    expect((final as HTMLButtonElement).disabled).toBe(true); fireEvent.click(final); expect(finalCalls(ui.fetch)).toHaveLength(0)
++  })
++  it.each(['operator_id', 'handle', 'display_name', 'tenant_id', 'seat'])('invalidates after acting identity %s changes', async field => {
++    const ui = await mount(); const final = await open(ui, 'page_ack')
++    ui.rerender(<main className="console"><Dispatch seat={{ ...SEAT, [field]: field.endsWith('_id') ? NEW_ASSIGNMENT : 'changed-seat' }} /></main>)
++    expect(ui.queryByRole('button', { name: names.page_ack[1] })).toBeNull(); fireEvent.click(final); expect(finalCalls(ui.fetch)).toHaveLength(0)
++  })
++  it('focuses preparation status with Cancel next and ignores its late response after cancellation', async () => {
++    const waiting = deferred<Response>(); const ui = await mount({ prepare: () => waiting.promise })
++    fill(ui, 'on_behalf'); fireEvent.click(ui.getByRole('button', { name: names.on_behalf[0] }))
++    expect(document.activeElement?.textContent).toBe('Reading the current record for review.')
++    fireEvent.click(ui.getByRole('button', { name: 'Cancel review' }))
++    await act(async () => waiting.resolve(response(review('on_behalf', { reason: '  A named handoff reason  ' }))))
++    expect(ui.queryByRole('button', { name: names.on_behalf[1] })).toBeNull(); expect(finalCalls(ui.fetch)).toHaveLength(0)
++  })
++})
++
++describe('wire truth and preserved outcomes', () => {
++  it.each(['pending', 'uncertain'] as const)('presents one named %s result in the original reviewed row', async state => {
++    const pending = deferred<Response>()
++    const ui = await mount({ final: () => state === 'pending' ? pending.promise : Promise.reject(new Error('lost transport')) })
++    const final = await open(ui, 'page_ack'); fireEvent.click(final)
++    if (state === 'uncertain') await waitFor(() => expect(ui.container.textContent).toContain('could not be verified'))
++    const statuses = ui.getAllByRole('status')
++    expect(statuses).toHaveLength(1); expect(document.activeElement).toBe(statuses[0])
++    expect(statuses[0].textContent).toContain(PAGE); expect(statuses[0].textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(final.closest('section')!.contains(statuses[0])).toBe(true)
++    expect(ui.getAllByText(state === 'pending' ? /Waiting for / : /could not be verified/)).toHaveLength(1)
++    fireEvent.click(final); expect(finalCalls(ui.fetch)).toHaveLength(1)
++  })
++  it.each(['Back to edit', 'Cancel review'])('keeps its one named unknown result and lock after %s', async control => {
++    const ui = await mount({ final: async () => { throw new Error('lost transport') } })
++    fireEvent.click(await open(ui, 'page_ack')); await waitFor(() => expect(ui.container.textContent).toContain('could not be verified'))
++    fireEvent.click(ui.getByRole('button', { name: control }))
++    const statuses = ui.getAllByRole('status')
++    expect(statuses).toHaveLength(1); expect(statuses[0].textContent).toContain(PAGE)
++    expect(document.activeElement).toBe(statuses[0])
++    expect(statuses[0].textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(ui.getAllByText(/could not be verified/)).toHaveLength(1)
++    const opener = ui.getByRole('button', { name: names.page_ack[0] }) as HTMLButtonElement
++    expect(opener.disabled).toBe(true); fireEvent.click(opener); expect(finalCalls(ui.fetch)).toHaveLength(1)
++  })
++  it.each([['pending', 'absent'], ['pending', 'remounted'], ['uncertain', 'absent'], ['uncertain', 'remounted']] as const)('retains one named %s result with its row %s after sibling success', async (state, row) => {
++    const pending = deferred<Response>(), reread = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: () => ++reads === 1 ? Promise.resolve(response(lane())) : reread.promise,
++      final: kind => kind === 'page_ack' ? state === 'pending' ? pending.promise : Promise.reject(new Error('lost transport')) : Promise.resolve(response(receipt(kind))) })
++    fireEvent.click(await open(ui, 'page_ack'))
++    if (state === 'uncertain') await waitFor(() => expect(ui.container.textContent).toContain('could not be verified'))
++    fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await waitFor(() => expect(ui.queryByRole('button', { name: names.page_ack[1] })).toBeNull())
++    await act(async () => reread.resolve(response(row === 'absent' ? lane({ pages: [], assignments: [] }) : lane())))
++    const matcher = state === 'pending' ? /Waiting for / : /could not be verified/
++    const statuses = ui.getAllByRole('status').filter(node => matcher.test(node.textContent ?? ''))
++    expect(statuses).toHaveLength(1); expect(statuses[0].textContent).toContain(PAGE)
++    expect(statuses[0].textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(ui.getAllByText(matcher)).toHaveLength(1)
++    expect(document.activeElement?.textContent).toContain(`Case ${CARD} reassigned by`)
++    expect(ui.queryByText(/Nothing waits/)).toBeNull()
++    if (row === 'remounted') {
++      const opener = ui.getByRole('button', { name: names.page_ack[0] }) as HTMLButtonElement
++      expect(opener.disabled).toBe(true); fireEvent.click(opener)
++    }
++    expect(finalCalls(ui.fetch)).toHaveLength(2)
++  })
++  it('releasing an old identity refusal preserves focus and text in an independent new draft', async () => {
++    const nextRead = deferred<Response>(); let reads = 0
++    const fetch = wire({ read: () => ++reads === 1 ? Promise.resolve(response(lane())) : nextRead.promise,
++      final: async () => response({ detail: 'The reviewed record changed.' }, 409) })
++    const view = (seat: Seat) => <main><label>New draft<input /></label><Dispatch seat={seat} /></main>
++    const ui = render(view(SEAT)); await ui.findByRole('button', { name: names.page_ack[0] })
++    fireEvent.click(await open(ui, 'page_ack'))
++    await waitFor(() => expect(ui.container.textContent).toContain('This attempt was refused.'))
++    const draft = ui.getByLabelText('New draft') as HTMLInputElement
++    fireEvent.change(draft, { target: { value: 'Unfinished independent note' } }); draft.focus()
++    ui.rerender(view({ ...SEAT, handle: 'new-operator', display_name: 'New Operator', seat: 'Example Campus · New Operator' }))
++    expect(document.activeElement).toBe(draft); expect(draft.value).toBe('Unfinished independent note')
++    expect(ui.queryByText(/This attempt was refused\./)).toBeNull()
++    await act(async () => nextRead.resolve(response(lane())))
++    expect(document.activeElement).toBe(draft); expect(draft.value).toBe('Unfinished independent note')
++    expect(ui.queryByText(/This attempt was refused\./)).toBeNull(); expect(finalCalls(fetch)).toHaveLength(1)
++  })
++  it('presents one visible accessible refusal in the remaining reviewed row, with focus and reviewed context', async () => {
++    const ui = await mount({ final: async () => response({ detail: 'The reviewed record changed.' }, 409) })
++    const final = await open(ui, 'page_ack'); fireEvent.click(final)
++    await waitFor(() => expect(ui.container.textContent).toContain('This attempt was refused.'))
++    const statuses = ui.getAllByRole('status').filter(node => node.textContent?.includes('This attempt was refused.'))
++    expect(statuses).toHaveLength(1)
++    expect(ui.getAllByText(/This attempt was refused\./)).toHaveLength(1)
++    expect(document.activeElement).toBe(statuses[0])
++    const reviewSection = final.closest('section')!
++    expect(reviewSection.textContent).toContain(PAGE); expect(reviewSection.textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(reviewSection.contains(statuses[0])).toBe(true)
++    fireEvent.click(final); expect(finalCalls(ui.fetch)).toHaveLength(1)
++    fireEvent.click(ui.getByRole('button', { name: 'Back to edit' }))
++    const reopened = await open(ui, 'page_ack')
++    expect((reopened as HTMLButtonElement).disabled).toBe(false); expect(finalCalls(ui.fetch)).toHaveLength(1)
++  })
++  it('a refusal arriving after row disappearance has one focused retained status with reviewed target and actor', async () => {
++    const pending = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => response(++reads === 1 ? lane() : lane({ pages: [], assignments: [] })),
++      final: kind => kind === 'page_ack' ? pending.promise : Promise.resolve(response(receipt(kind))) })
++    fireEvent.click(await open(ui, 'page_ack')); fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await waitFor(() => expect(ui.queryByRole('button', { name: names.page_ack[1] })).toBeNull())
++    await act(async () => pending.resolve(response({ detail: 'The reviewed record changed.' }, 409)))
++    const statuses = ui.getAllByRole('status').filter(node => node.textContent?.includes('This attempt was refused.'))
++    expect(statuses).toHaveLength(1); expect(document.activeElement).toBe(statuses[0])
++    expect(statuses[0].textContent).toContain(PAGE); expect(statuses[0].textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(ui.container.textContent).not.toContain(`Page ${PAGE} acknowledged by`)
++    expect(finalCalls(ui.fetch).filter(([url]) => url === path('page_ack'))).toHaveLength(1)
++  })
++  it.each(['absent', 'remounted'])('a retained refusal survives a sibling reread with its row %s without duplication or focus theft', async presence => {
++    const reread = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => ++reads === 1 ? response(lane()) : reread.promise,
++      final: async kind => kind === 'page_ack' ? response({ detail: 'The reviewed record changed.' }, 409) : response(receipt(kind)) })
++    fireEvent.click(await open(ui, 'page_ack')); await waitFor(() => expect(ui.container.textContent).toContain('This attempt was refused.'))
++    fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await waitFor(() => expect(ui.queryByRole('button', { name: names.page_ack[1] })).toBeNull())
++    await act(async () => reread.resolve(response(presence === 'absent' ? lane({ pages: [], assignments: [] }) : lane())))
++    const statuses = ui.getAllByRole('status').filter(node => node.textContent?.includes('This attempt was refused.'))
++    expect(statuses).toHaveLength(1); expect(statuses[0].textContent).toContain(PAGE)
++    expect(statuses[0].textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(document.activeElement?.textContent).toContain(`Case ${CARD} reassigned by`)
++    expect(finalCalls(ui.fetch)).toHaveLength(2)
++    if (presence === 'remounted') expect((ui.getByRole('button', { name: names.page_ack[0] }) as HTMLButtonElement).disabled).toBe(false)
++  })
++  it.each(['completed', 'refused', 'uncertain'])('a late %s record after revocation cannot steal focus from session recovery', async outcome => {
++    const pending = deferred<Response>(); let reads = 0
++    const fetch = wire({ read: async () => { reads++; return response(lane()) },
++      prepare: async (kind, body) => kind === 'assign' ? response({ detail: 'signed out' }, 401) : response(review(kind, body)),
++      final: () => pending.promise })
++    const ui = render(<><input aria-label="Fictional sign-in recovery" /><Dispatch seat={SEAT} /></>)
++    await ui.findByRole('button', { name: names.page_ack[0] })
++    fireEvent.click(await open(ui, 'page_ack'))
++    fill(ui, 'assign'); fireEvent.click(ui.getByRole('button', { name: names.assign[0] }))
++    await ui.findByText('the dispatch lane could not be read')
++    expect(document.activeElement?.textContent).toContain('no operator is signed in')
++    const recovery = ui.getByLabelText('Fictional sign-in recovery') as HTMLInputElement
++    fireEvent.change(recovery, { target: { value: 'fictional-recovery-draft' } }); recovery.focus()
++    await act(async () => {
++      if (outcome === 'uncertain') pending.reject(new Error('lost response'))
++      else pending.resolve(outcome === 'refused' ? response({ detail: 'refused' }, 409) : response(receipt('page_ack')))
+     })
+-  vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+-                                                     init?: RequestInit) => {
+-    calls.push({ url: String(url), init })
+-    return Promise.resolve(
+-      init && init.method === 'POST'
+-        ? json(actWith[0], actWith[1])
+-        : json(body, 200))
+-  }) as typeof fetch)
+-  return calls
+-}
+-
+-async function withActs(seat: Seat | null = SEAT,
+-                        actWith: [unknown, number] = [{}, 200],
+-                        body: OpenDispatch = lane()) {
+-  const calls = mockWire(body, actWith)
+-  const view = render(
+-    <main className="console"><Dispatch seat={seat} /></main>,
+-  )
+-  await waitFor(() =>
+-    expect(view.container.querySelector('.esccard')).toBeTruthy())
+-  return { ...view, calls }
+-}
+-
+-const posts = (calls: Array<{ url: string; init?: RequestInit }>) =>
+-  calls.filter((c) => c.init && c.init.method === 'POST')
+-
+-afterEach(() => {
+-  vi.restoreAllMocks()
+-})
+-
+-describe('§7.2 — loading materializes, it never spins', () => {
+-  it('renders NOTHING while the read is in flight', async () => {
+-    vi.spyOn(globalThis, 'fetch')
+-      .mockReturnValue(new Promise<Response>(() => {}))
+-    const { container } = render(
+-      <main className="console"><Dispatch /></main>,
+-    )
+-    expect(container.querySelector('.dispatch')).toBeNull()
+-    expect(container.textContent).toBe('')
+-  })
+-})
+-
+-describe('§7.3 — a FAILED read is an amber admission, NEVER the calm', () => {
+-  it('admits the failure with the bold LEAD and the server sentence',
+-     async () => {
+-    const detail = 'this session has no tenant context (app.tenant_id unset)'
+-    const { container } = await withDispatch({ detail }, 500)
+-    await waitFor(() =>
+-      expect(container.querySelector('.escrefused')).toBeTruthy())
+-    // the bold LEAD names the surface — four stacked amber-capable
+-    // surfaces make an unattributed sentence ambiguous.
+-    expect(container.querySelector('.escrefused b')!.textContent)
+-      .toContain('the dispatch lane could not be read')
+-    expect(container.textContent).toContain(detail)
+-    // THE LOAD-BEARING NEGATIVE: never the calm on a failed read.
+-    expect(container.textContent).not.toContain('Nothing waits')
+-    expect(container.querySelector('.esccalm')).toBeNull()
+-  })
+-
+-  it('admits a FALSY 200 body rather than sitting blank', async () => {
+-    const { container } = await withDispatch(null)
+-    await waitFor(() =>
+-      expect(container.textContent).toContain('answered with no record'))
+-    expect(container.querySelector('.esccalm')).toBeNull()
+-  })
+-
+-  it('admits a 200 missing half the contract (pages without assignments)',
+-     async () => {
+-    const { container } = await withDispatch({ pages: [] })
+-    await waitFor(() =>
+-      expect(container.textContent).toContain('answered with no record'))
+-    expect(container.querySelector('.esccalm')).toBeNull()
+-  })
+-
+-  it('401 admits the SEAT is needed, never the calm and never blank',
+-     async () => {
+-    // the read is gated — born beside its three acts — so 401 is an
+-    // ordinary answer for a browser with no session, and the quietest
+-    // failure would be an unauthenticated console rendering the calm.
+-    const { container } = await withDispatch(
+-      { detail: 'this seat has no witnessed session — an operator must '
+-        + 'sign in.' }, 401)
+-    await waitFor(() =>
+-      expect(container.querySelector('.escrefused')).toBeTruthy())
+-    // it names WHAT THE READER MUST DO, in the surface's own words.
+-    expect(container.textContent).toContain('no operator is signed in')
+-    expect(container.textContent).toContain('witnessed seat')
+-    expect(container.textContent).not.toContain('Nothing waits')
+-    expect(container.querySelector('.esccalm')).toBeNull()
+-    expect(container.querySelector('.esccard')).toBeNull()
+-  })
+-})
+-
+-describe('§7.1 — the calm speaks only on a wholly empty success', () => {
+-  it('renders the calm sentence when BOTH lists are empty', async () => {
+-    const { container } = await withDispatch(
+-      lane({ pages: [], assignments: [] }))
+-    await waitFor(() =>
+-      expect(container.querySelector('.esccalm')).toBeTruthy())
+-    expect(container.textContent).toContain('Nothing waits on this lane')
+-  })
+-
+-  it('one open assignment forbids the calm even with zero pages',
+-     async () => {
+-    const { container } = await withDispatch(lane({ pages: [] }))
+-    await waitFor(() =>
+-      expect(container.querySelector('.esccard')).toBeTruthy())
+-    expect(container.querySelector('.esccalm')).toBeNull()
+-  })
+-})
+-
+-describe('the lane, drawn whole in the ceremony\'s grammar', () => {
+-  it('renders both organs from the full contract — the page\'s subject in '
+-     + 'the mono voice, its card, its contact; the assignment\'s card and '
+-     + 'seat', async () => {
+-    const { container } = await withDispatch(lane(), 200, SEAT)
+-    await waitFor(() =>
+-      expect(container.querySelector('.card.esccard')).toBeTruthy())
+-    // the breach class rides the mono machine-voice headline, raw.
+-    const whos = [...container.querySelectorAll('.escwho')]
+-      .map((el) => el.textContent)
+-    expect(whos).toContain('escalation_task')
+-    expect(whos).toContain(CARD)
+-    expect(container.textContent).toContain('oncall-night')
+-    expect(container.textContent).toContain('facilities-day')
+-    // the counts carry their basis (DON'T 5) — never a bare number.
+-    expect(container.textContent).toContain('1 page unanswered')
+-    expect(container.textContent).toContain('1 assigned')
+-    // the deadline state is a word, not a wall clock.
+-    expect(container.textContent).toContain('ack due')
+-  })
+-
+-  it('marks a STALE page loud — and ordinary rows stay quiet', async () => {
+-    const { container } = await withDispatch(lane({
+-      pages: [
+-        page({ page_id: 'cccccccc-0000-4000-8000-000000000002',
+-               stale_sealed_at: new Date().toISOString(),
+-               ack_deadline: new Date(Date.now() - 3600000).toISOString() }),
+-        page(),
+-      ],
+-    }))
+-    await waitFor(() =>
+-      expect(container.querySelector('.esc.high')).toBeTruthy())
+-    // loud is EARNED by the sweep's own stale mark, never a stuck-true.
+-    expect(container.querySelectorAll('.esc.high')).toHaveLength(1)
+-    const high = container.querySelector('.esc.high')!
+-    expect(high.querySelector('.esckick')!.textContent).toContain('stale')
+-    expect(high.textContent).toContain('ack overdue')
+-  })
+-})
+-
+-describe('DON\'T 11 / §5.9 — asking is free; acting signs your name', () => {
+-  it('offers NO act at all when no one is at the seat — on all three',
+-     async () => {
+-    const { container } = await withDispatch(lane(), 200, null)
+-    await waitFor(() =>
+-      expect(container.querySelector('.esccard')).toBeTruthy())
+-    expect(container.querySelector('.signhold')).toBeNull()
+-    expect(container.querySelector('.reasonin')).toBeNull()
+-    // one unsigned atom per withheld act: the page's, the assignment's,
+-    // and the assign form's.
+-    expect(container.querySelectorAll('.unsigned')).toHaveLength(3)
+-    expect(container.textContent).toContain('Asking is free')
+-    // the rows are still SHOWN — the gate is on the act, never on the
+-    // truth that something waits.
+-    expect(container.textContent).toContain('escalation_task')
+-  })
+-
+-  it('names the human who will sign, on each button itself', async () => {
+-    const { container } = await withActs()
+-    const smalls = [...container.querySelectorAll('.signhold small')]
+-      .map((el) => el.textContent)
+-    expect(smalls.some((s) => s!.includes('acknowledged by Dean Rivera')))
+-      .toBe(true)
+-    expect(smalls.some((s) => s!.includes('assigned by Dean Rivera')))
+-      .toBe(true)
+-  })
+-})
+-
+-describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => {
+-  it('a full hold on the page row POSTS to the page\'s own path with an '
+-     + 'EMPTY body naming nobody', async () => {
+-    const { container, calls } = await withActs()
+-    const btn = [...container.querySelectorAll('.signhold')].find(
+-      (el) => el.textContent!.includes('acknowledge the page'))!
+-    fireEvent.pointerDown(btn)
+-    const post = await waitFor(() => {
+-      const c = posts(calls)[0]
+-      expect(c).toBeTruthy()
+-      return c!
+-    }, { timeout: HOLD_MS * 3 })
+-    expect(post.url).toContain(`/pages/${PAGE}/acknowledge`)
+-    // THE LOAD-BEARING NEGATIVE: the body carries NOTHING — the actor is
+-    // the session's, and the server forbids a body that names one.
+-    expect(JSON.parse(String(post.init!.body))).toEqual({})
+-    expect(JSON.stringify(post.init!.body)).not.toContain(SEAT.handle)
+-  })
+-
+-  it('a full hold on the assignment row POSTS to the assignment\'s own '
+-     + 'path — offered only to the assignee\'s OWN seat', async () => {
+-    // The guard's truth (door 1's finding 3): the ceremony renders only
+-    // when the row's assignee IS the seat, so this fixture assigns to
+-    // the seat's own handle.
+-    const { container, calls } = await withActs(SEAT, [{}, 200],
+-      lane({ assignments: [assignment({ assignee_ref: SEAT.handle })] }))
+-    const btn = [...container.querySelectorAll('.signhold')].find(
+-      (el) => el.textContent!.includes('acknowledge the assignment'))!
+-    fireEvent.pointerDown(btn)
+-    const post = await waitFor(() => {
+-      const c = posts(calls)[0]
+-      expect(c).toBeTruthy()
+-      return c!
+-    }, { timeout: HOLD_MS * 3 })
+-    expect(post.url).toContain(`/assignments/${ASSIGNMENT}/acknowledge`)
+-    expect(JSON.parse(String(post.init!.body))).toEqual({})
+-  })
+-
+-  it('a seat that is NOT the assignee gets the ON-BEHALF ceremony, never '
+-     + 'the plain ack — the lead clause still names whose act an ack is',
+-     async () => {
+-    // Door 1's finding 3 still stands: any other seat driving the PLAIN
+-    // ack would mint a human's own statement from someone else's cookie,
+-    // so that hold never renders here. The 4AM council's third fork
+-    // (2026-08-29) replaced the pure withheld atom with the lawful
+-    // other-seat path: the dispatcher's OWN close, reason well and all,
+-    // with the atom's load-bearing sentence kept as the lead clause.
+-    const { container } = await withActs()
+-    const holds = [...container.querySelectorAll('.signhold')].filter(
+-      (el) => el.textContent!.includes('acknowledge the assignment'))
+-    expect(holds).toHaveLength(0)
+-    expect(container.textContent).toContain(
+-      "An acknowledgment is the assignee's own act")
+-    expect(container.textContent).toContain('facilities-day')
+-    const behalf = [...container.querySelectorAll('.signhold')].find(
+-      (el) => el.textContent!.includes('close on their behalf'))
+-    expect(behalf).toBeTruthy()
+-    expect(container.textContent).toContain(
+-      'Why you are closing this for facilities-day')
+-  })
+-
+-  it('the on-behalf hold arms only on a visible reason, POSTS it to its '
+-     + 'own path, and names nobody in the body', async () => {
+-    const { container, calls } = await withActs()
+-    const btn = [...container.querySelectorAll('.signhold')].find(
+-      (el) => el.textContent!.includes('close on their behalf'))! as
+-      HTMLButtonElement
+-    expect(btn.disabled).toBe(true)
+-    const well = container.querySelector(
+-      `#behalf-${ASSIGNMENT}`) as HTMLInputElement
+-    // an invisible character is not a reason (the covenant predicate).
+-    fireEvent.change(well, { target: { value: '​' } })
+-    expect(btn.disabled).toBe(true)
+-    fireEvent.change(well,
+-                     { target: { value: ' radioed in from the roof ' } })
+-    expect(btn.disabled).toBe(false)
+-    fireEvent.pointerDown(btn)
+-    const post = await waitFor(() => {
+-      const c = posts(calls)[0]
+-      expect(c).toBeTruthy()
+-      return c!
+-    }, { timeout: HOLD_MS * 3 })
+-    expect(post.url).toContain(
+-      `/assignments/${ASSIGNMENT}/acknowledge-on-behalf`)
+-    const body = JSON.parse(String(post.init!.body))
+-    expect(body).toEqual({ reason: ' radioed in from the roof ' })  // AS TYPED — no panel trim (the shared-gate tooth); the server's law owns the bytes
+-    // THE LOAD-BEARING NEGATIVE: neither name rides the body — `by` is
+-    // the session's, `for` is the row's, both server-derived.
+-    expect(Object.keys(body)).not.toContain('by')
+-    expect(Object.keys(body)).not.toContain('for')
+-    // the accountability small says whose act the close is.
+-    expect(btn.textContent).toContain('closed on behalf by Dean Rivera')
+-  })
+-
+-  it('the REASSIGN act renders on the row, arms on all three facts, and '
+-     + 'POSTS exactly them to its own path', async () => {
+-    const { container, calls } = await withActs()
+-    const btn = [...container.querySelectorAll('.signhold')].find(
+-      (el) => el.textContent!.includes('Hold to reassign'))! as
+-      HTMLButtonElement
+-    expect(btn.disabled).toBe(true)
+-    expect(btn.textContent).toContain('reassigned by Dean Rivera')
+-    fireEvent.change(container.querySelector(`#reseat-${ASSIGNMENT}`)!,
+-                     { target: { value: ' grounds-night ' } })
+-    expect(btn.disabled).toBe(true)
+-    fireEvent.change(container.querySelector(`#rewhy-${ASSIGNMENT}`)!,
+-                     { target: { value: 'off shift until Monday' } })
+-    // minutes mount at the ratified default (seed #12), so the act is
+-    // armed the moment the seat and the reason are typed.
+-    const mins = container.querySelector(
+-      `#remins-${ASSIGNMENT}`) as HTMLInputElement
+-    expect(mins.value).toBe('30')
+-    expect(btn.disabled).toBe(false)
+-    fireEvent.pointerDown(btn)
+-    const post = await waitFor(() => {
+-      const c = posts(calls)[0]
+-      expect(c).toBeTruthy()
+-      return c!
+-    }, { timeout: HOLD_MS * 3 })
+-    expect(post.url).toContain(`/assignments/${ASSIGNMENT}/reassign`)
+-    expect(JSON.parse(String(post.init!.body))).toEqual({
+-      assignee_ref: 'grounds-night', ack_minutes: 30,
+-      reason: 'off shift until Monday',
+-    })
+-  })
+-
+-  it('the assign form refuses to arm until all three facts are typed, '
+-     + 'then POSTS exactly them', async () => {
+-    const { container, calls } = await withActs()
+-    const btn = [...container.querySelectorAll('.signhold')].find(
+-      (el) => el.textContent!.includes('assign the case'))! as
+-      HTMLButtonElement
+-    expect(btn.disabled).toBe(true)
+-    fireEvent.change(container.querySelector('#assign-card')!,
+-                     { target: { value: ` ${CARD} ` } })
+-    fireEvent.change(container.querySelector('#assign-seat')!,
+-                     { target: { value: 'facilities-day' } })
+-    fireEvent.change(container.querySelector('#assign-mins')!,
+-                     { target: { value: '30' } })
+-    expect(btn.disabled).toBe(false)
+-    fireEvent.pointerDown(btn)
+-    const post = await waitFor(() => {
+-      const c = posts(calls)[0]
+-      expect(c).toBeTruthy()
+-      return c!
+-    }, { timeout: HOLD_MS * 3 })
+-    // the pasted id travels TRIMMED, into the card's own path.
+-    expect(post.url).toContain(`/cards/${CARD}/assign`)
+-    const body = JSON.parse(String(post.init!.body))
+-    expect(body).toEqual({ assignee_ref: 'facilities-day', ack_minutes: 30 })
+-    // no dispatcher rides the body — the name is the session's.
+-    expect(Object.keys(body)).not.toContain('assigned_by')
+-  })
+-
+-  it('the ack clock MOUNTS at the ratified default and RETURNS to it '
+-     + 'after a successful assign', async () => {
+-    // Door 2's note: seed #12's 30-minute urgent ack (D-048) is the
+-    // default — on mount AND after the form clears, so the ratified
+-    // number is never a one-shot.
+-    const { container } = await withActs()
+-    const mins = container.querySelector('#assign-mins') as HTMLInputElement
+-    expect(mins.value).toBe('30')
+-  })
+-
+-  it('commits NOTHING on an early release', async () => {
+-    const { container, calls } = await withActs()
+-    const btn = [...container.querySelectorAll('.signhold')].find(
+-      (el) => el.textContent!.includes('acknowledge the page'))!
+-    fireEvent.pointerDown(btn)
+-    expect(btn.className).toContain('holding')
+-    fireEvent.pointerUp(btn)
+-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+-    expect(posts(calls)).toHaveLength(0)
+-  })
+-
+-  it('never commits on Enter — pointer-hold or Space-hold only', async () => {
+-    const { container, calls } = await withActs()
+-    const btn = [...container.querySelectorAll('.signhold')].find(
+-      (el) => el.textContent!.includes('acknowledge the page'))!
+-    fireEvent.keyDown(btn, { key: 'Enter' })
+-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+-    expect(posts(calls)).toHaveLength(0)
+-    expect(btn.className).not.toContain('holding')
+-  })
+-
+-  it('keeps its SAFETY DURATION and marks itself for reduced motion',
+-     async () => {
+-    expect(HOLD_MS).toBe(900)
+-    const { container } = await withActs()
+-    const ring = container.querySelector('.holdring')!
+-    expect(ring.hasAttribute('data-safety-motion')).toBe(true)
+-  })
+-
+-  it('re-READS after an act — the lane is the record\'s answer', async () => {
+-    const { container, calls } = await withActs()
+-    const btn = [...container.querySelectorAll('.signhold')].find(
+-      (el) => el.textContent!.includes('acknowledge the page'))!
+-    fireEvent.pointerDown(btn)
+-    // one read on mount, the POST, then a SECOND read — a surface that
+-    // removed the row from its own memory would show a claim about the
+-    // lane instead of the lane.
+-    await waitFor(() => {
+-      expect(calls.filter((c) => !c.init || c.init.method !== 'POST').length)
+-        .toBeGreaterThan(1)
+-    }, { timeout: HOLD_MS * 4 })
+-  })
+-
+-  it('shows the server\'s refusal quietly and leaves the row STANDING',
+-     async () => {
+-    const detail = "no UNACKED page … in this campus — it may be already "
+-      + "acknowledged, or not exist. Nothing was written"
+-    const { container, calls } = await withActs(SEAT, [{ detail }, 409])
+-    const btn = [...container.querySelectorAll('.signhold')].find(
+-      (el) => el.textContent!.includes('acknowledge the page'))!
+-    fireEvent.pointerDown(btn)
+-    await waitFor(() =>
+-      expect(container.querySelector('.escact .refused')).toBeTruthy(),
+-                  { timeout: HOLD_MS * 3 })
+-    // the server's own sentence, never narrowed — a colleague already
+-    // answered it is the most useful thing this surface can say.
+-    expect(container.querySelector('.escact .refused')!.textContent)
+-      .toContain('already acknowledged')
+-    // the row is STILL on the lane: a refused act leaves it where it was.
+-    expect(container.textContent).toContain('escalation_task')
+-    expect(posts(calls)).toHaveLength(1)
+-  })
+-})
+-
+-describe('axe — the necessary layer, never the sufficient one', () => {
+-  it('finds no violation on the lane with every act armed', async () => {
+-    const { container } = await withActs()
+-    const result = await axe.run(container, { resultTypes: ['violations'] })
+-    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+-  })
+-})
++    expect(document.activeElement).toBe(recovery); expect(recovery.value).toBe('fictional-recovery-draft')
++    expect(recovery.isConnected).toBe(true); expect(reads).toBe(1)
++    expect(ui.container.textContent).not.toContain('oncall-night'); expect(ui.container.textContent).not.toContain('Dean Rivera')
++    expect(ui.queryAllByRole('button')).toHaveLength(0); expect(finalCalls(fetch)).toHaveLength(1)
++  })
++  it.each(['prepare', 'confirm'])('current %s 401 removes an already-open sibling final and prevents its request', async stage => {
++    const data = lane({ assignments: [assignment({ assignee_ref: SEAT.handle })] })
++    const ui = await mount({ data, prepare: async (kind, body) => kind === 'page_ack' && stage === 'prepare' ? response({ detail: 'Session has expired.' }, 401) : response(review(kind, body, data)),
++      final: async kind => kind === 'page_ack' ? response({ detail: 'Session has expired.' }, 401) : response(receipt(kind)) })
++    const sibling = await open(ui, 'assignment_ack') as HTMLButtonElement
++    fireEvent.click(ui.getByRole('button', { name: names.page_ack[0] }))
++    if (stage === 'confirm') fireEvent.click(await ui.findByRole('button', { name: names.page_ack[1] }))
++    await ui.findByText('the dispatch lane could not be read')
++    expect(ui.queryByRole('button', { name: names.assignment_ack[1] })).toBeNull()
++    expect(sibling.isConnected).toBe(false)
++    fireEvent.click(sibling)
++    expect(finalCalls(ui.fetch).filter(([url]) => url === path('assignment_ack'))).toHaveLength(0)
++    expect(ui.container.textContent).not.toContain('oncall-night')
++  })
++  it('a current 401 also invalidates an in-flight sibling preparation response', async () => {
++    const pending = deferred<Response>(), data = lane({ assignments: [assignment({ assignee_ref: SEAT.handle })] })
++    const ui = await mount({ data, prepare: async kind => kind === 'assignment_ack' ? pending.promise : response({ detail: 'Session has expired.' }, 401) })
++    fireEvent.click(ui.getByRole('button', { name: names.assignment_ack[0] }))
++    fireEvent.click(ui.getByRole('button', { name: names.page_ack[0] }))
++    await ui.findByText('the dispatch lane could not be read')
++    await act(async () => pending.resolve(response(review('assignment_ack', {}, data))))
++    expect(ui.queryAllByRole('button')).toHaveLength(0); expect(finalCalls(ui.fetch)).toHaveLength(0)
++    expect(ui.container.textContent).not.toContain('Dean Rivera')
++  })
++  it.each(['prepare', 'confirm'])('current %s 401 revokes every cached/review control and focuses the existing admission', async stage => {
++    const ui = await mount({ prepare: async (kind, body) => stage === 'prepare' ? response({ detail: 'signed out' }, 401) : response(review(kind, body)), final: async () => response({ detail: 'signed out' }, 401) })
++    fireEvent.click(ui.getByRole('button', { name: names.page_ack[0] }))
++    if (stage === 'confirm') fireEvent.click(await ui.findByRole('button', { name: names.page_ack[1] }))
++    await waitFor(() => expect(ui.container.textContent).toMatch(/no operator is signed in|signed out/))
++    expect(ui.container.textContent).not.toContain('oncall-night'); expect(ui.container.textContent).not.toContain('Dean Rivera')
++    expect(ui.container.textContent).toContain('no operator is signed in')
++    expect(ui.queryAllByRole('button')).toHaveLength(0)
++    expect(document.activeElement?.textContent).toContain('no operator is signed in')
++    expect(ui.fetch.mock.calls.filter(([, init]) => !init?.method)).toHaveLength(1)
++  })
++  it.each(['prepare', 'confirm'])('an old-visit %s 401 cannot revoke the current visit', async stage => {
++    const pending = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => { reads++; return response(lane()) }, prepare: async (kind, body) => stage === 'prepare' ? pending.promise : response(review(kind, body)), final: () => pending.promise })
++    fireEvent.click(ui.getByRole('button', { name: names.page_ack[0] }))
++    if (stage === 'confirm') fireEvent.click(await ui.findByRole('button', { name: names.page_ack[1] }))
++    ui.rerender(<main className="console"><Dispatch seat={{ ...SEAT, operator_id: NEW_ASSIGNMENT, handle: 'relief', display_name: 'Fictional Relief' }} /></main>)
++    const input = await ui.findByLabelText('The card to assign, by its id') as HTMLInputElement
++    fireEvent.change(input, { target: { value: CARD } }); input.focus()
++    await act(async () => pending.resolve(response({ detail: 'signed out' }, 401)))
++    expect(input.isConnected).toBe(true); expect(input.value).toBe(CARD); expect(document.activeElement).toBe(input)
++    expect(ui.queryByText('the dispatch lane could not be read')).toBeNull(); expect(reads).toBe(2)
++  })
++  it('A to B to A is a fresh visit that an older successful callback cannot refresh or focus', async () => {
++    const pending = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => { reads++; return response(lane()) }, final: () => pending.promise })
++    fireEvent.click(await open(ui, 'page_ack'))
++    ui.rerender(<main className="console"><Dispatch seat={{ ...SEAT, handle: 'relief', display_name: 'Relief' }} /></main>)
++    await ui.findByLabelText('The card to assign, by its id')
++    ui.rerender(<main className="console"><Dispatch seat={SEAT} /></main>)
++    const input = await ui.findByLabelText('The card to assign, by its id') as HTMLInputElement
++    fireEvent.change(input, { target: { value: CARD } }); input.focus()
++    await act(async () => pending.resolve(response(receipt('page_ack'))))
++    expect(reads).toBe(3); expect(input.isConnected).toBe(true); expect(input.value).toBe(CARD); expect(document.activeElement).toBe(input)
++    expect(ui.container.textContent).not.toContain(`Page ${PAGE} acknowledged by`)
++    expect((ui.getByRole('button', { name: names.page_ack[0] }) as HTMLButtonElement).disabled).toBe(true)
++  })
++  it('A to B to A does not let the first A visit revoke the later A visit', async () => {
++    const pending = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => { reads++; return response(lane()) }, prepare: () => pending.promise })
++    fireEvent.click(ui.getByRole('button', { name: names.page_ack[0] }))
++    ui.rerender(<main className="console"><Dispatch seat={{ ...SEAT, handle: 'relief' }} /></main>)
++    await ui.findByLabelText('The card to assign, by its id')
++    ui.rerender(<main className="console"><Dispatch seat={SEAT} /></main>)
++    const input = await ui.findByLabelText('The card to assign, by its id') as HTMLInputElement
++    fireEvent.change(input, { target: { value: CARD } }); input.focus()
++    await act(async () => pending.resolve(response({ detail: 'signed out' }, 401)))
++    expect(reads).toBe(3); expect(input.isConnected).toBe(true); expect(document.activeElement).toBe(input)
++    expect(ui.queryByText('the dispatch lane could not be read')).toBeNull()
++  })
++  it.each(['prepare', 'confirm'])('current %s 401 prevents an older pending GET from restoring private data', async stage => {
++    const unauthorized = deferred<Response>(), reread = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => ++reads === 1 ? response(lane()) : reread.promise,
++      prepare: async (kind, body) => kind === 'page_ack' && stage === 'prepare' ? unauthorized.promise : response(review(kind, body)),
++      final: kind => kind === 'page_ack' ? unauthorized.promise : Promise.resolve(response(receipt(kind))) })
++    fireEvent.click(ui.getByRole('button', { name: names.page_ack[0] }))
++    if (stage === 'confirm') fireEvent.click(await ui.findByRole('button', { name: names.page_ack[1] }))
++    fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await waitFor(() => expect(reads).toBe(2))
++    await act(async () => unauthorized.resolve(response({ detail: 'signed out' }, 401)))
++    await waitFor(() => expect(ui.container.textContent).toMatch(/no operator is signed in|signed out/))
++    await act(async () => reread.resolve(response(lane())))
++    expect(ui.container.textContent).not.toContain('oncall-night'); expect(ui.queryAllByRole('button')).toHaveLength(0)
++    expect(reads).toBe(2)
++  })
++  it('a successful late sibling after a current 401 cannot refetch or clear revocation', async () => {
++    const unauthorized = deferred<Response>(), sibling = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => { reads++; return response(lane()) }, final: kind => kind === 'page_ack' ? unauthorized.promise : sibling.promise })
++    fireEvent.click(await open(ui, 'page_ack')); fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await act(async () => unauthorized.resolve(response({ detail: 'signed out' }, 401)))
++    await waitFor(() => expect(ui.container.textContent).toMatch(/no operator is signed in|signed out/))
++    await act(async () => sibling.resolve(response(receipt('reassign'))))
++    expect(reads).toBe(1); expect(ui.queryAllByRole('button')).toHaveLength(0)
++    expect(document.activeElement?.textContent).toContain('no operator is signed in')
++    ui.rerender(<main className="console"><Dispatch seat={{ ...SEAT }} /></main>)
++    expect(reads).toBe(1); expect(ui.queryAllByRole('button')).toHaveLength(0)
++  })
++  it.each(['page_ack', 'assignment_ack'] as Kind[])('cancelling a pending %s review returns focus to its enabled native opener without a final POST', async kind => {
++    const pending = deferred<Response>()
++    const data = kind === 'assignment_ack' ? lane({ assignments: [assignment({ assignee_ref: SEAT.handle })] }) : lane()
++    const ui = await mount({ data, prepare: () => pending.promise })
++    const opener = ui.getByRole('button', { name: names[kind][0] }) as HTMLButtonElement
++    opener.focus(); fireEvent.click(opener)
++    const cancel = ui.getByRole('button', { name: 'Cancel review' }); cancel.focus(); fireEvent.click(cancel)
++    await waitFor(() => expect(document.activeElement).toBe(opener))
++    expect(opener.disabled).toBe(false); expect(opener.tagName).toBe('BUTTON'); expect(opener.tabIndex).toBe(0)
++    await act(async () => pending.resolve(response(review(kind, {}, data))))
++    expect(ui.queryByRole('button', { name: names[kind][1] })).toBeNull(); expect(finalCalls(ui.fetch)).toHaveLength(0)
++  })
++  it('preserves the application refusal explanation without displaying parser internals', async () => {
++    const ui = await mount({ prepare: async () => response({ detail: 'The proposed seat is not active.' }, 409) })
++    fill(ui, 'assign'); fireEvent.click(ui.getByRole('button', { name: names.assign[0] }))
++    await ui.findByText('The review is unavailable. The proposed seat is not active.')
++    expect(finalCalls(ui.fetch)).toHaveLength(0)
++  })
++  it('keeps unknown status and its no-retry latch through a sibling reread failure', async () => {
++    let reads = 0
++    const ui = await mount({ read: async () => ++reads === 1 ? response(lane()) : response({ detail: 'temporarily offline' }, 503), final: async kind => {
++      if (kind === 'page_ack') throw new Error('lost'); return response(receipt(kind))
++    } })
++    fireEvent.click(await open(ui, 'page_ack')); await waitFor(() => expect(ui.container.textContent).toContain('could not be verified'))
++    fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await ui.findByText('the dispatch lane could not be read')
++    expect(ui.container.textContent).toContain('could not be verified')
++    expect(ui.container.textContent).toContain('The dispatch record could not be reloaded.')
++    expect(ui.queryByText(/Nothing waits/)).toBeNull()
++    expect(finalCalls(ui.fetch)).toHaveLength(2)
++  })
++  it('refetches a prior 401 when the signed-in seat arrives', async () => {
++    let reads = 0
++    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ++reads === 1 ? response({ detail: 'signed out' }, 401) : response(lane()))
++    const ui = render(<Dispatch seat={null} />); await ui.findByText('the dispatch lane could not be read')
++    ui.rerender(<Dispatch seat={SEAT} />)
++    await ui.findByRole('button', { name: names.page_ack[0] }); expect(reads).toBe(2)
++  })
++  it('logout immediately hides cached rows and a late successful act under the old seat', async () => {
++    const pending = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => ++reads === 1 ? response(lane()) : response({ detail: 'signed out' }, 401), final: () => pending.promise })
++    fireEvent.click(await open(ui, 'page_ack'))
++    ui.rerender(<main className="console"><Dispatch seat={null} /></main>)
++    expect(ui.container.textContent).not.toContain('oncall-night'); expect(ui.container.textContent).not.toContain('Dean Rivera')
++    await act(async () => pending.resolve(response(receipt('page_ack'))))
++    await ui.findByText('the dispatch lane could not be read')
++    expect(ui.container.textContent).not.toContain('Dean Rivera'); expect(ui.queryByRole('button', { name: names.page_ack[0] })).toBeNull()
++  })
++  it('ignores an old-campus read that answers after a new-campus read', async () => {
++    const old = deferred<Response>(); let reads = 0
++    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ++reads === 1 ? old.promise : response(lane({ pages: [page({ contact_ref: 'new-campus-contact' })] })))
++    const ui = render(<Dispatch seat={SEAT} />)
++    ui.rerender(<Dispatch seat={{ ...SEAT, tenant_id: NEW_ASSIGNMENT, seat: 'Another Fictional Campus' }} />)
++    await ui.findByText('new-campus-contact')
++    await act(async () => old.resolve(response(lane())))
++    expect(ui.queryByText('oncall-night')).toBeNull(); expect(ui.getByText('new-campus-contact')).toBeTruthy()
++  })
++  it('retains the same-campus unknown lock for another operator while redacting the original actor', async () => {
++    const ui = await mount({ final: async () => { throw new Error('lost response') } })
++    fireEvent.click(await open(ui, 'page_ack'))
++    await waitFor(() => expect(ui.container.textContent).toContain('could not be verified'))
++    const other = { ...SEAT, operator_id: NEW_ASSIGNMENT, handle: 'another-operator', display_name: 'Another Operator', seat: 'Example Campus · Another Operator' }
++    ui.rerender(<main className="console"><Dispatch seat={other} /></main>)
++    const opener = await ui.findByRole('button', { name: names.page_ack[0] })
++    expect((opener as HTMLButtonElement).disabled).toBe(true)
++    expect(ui.container.textContent).not.toContain('Dean Rivera')
++    expect(ui.getByText('This action has an earlier attempt in this view. It cannot be repeated here.')).toBeTruthy()
++    ui.rerender(<main className="console"><Dispatch seat={SEAT} /></main>)
++    await ui.findByRole('button', { name: names.page_ack[0] })
++    expect((ui.getByRole('button', { name: names.page_ack[0] }) as HTMLButtonElement).disabled).toBe(true)
++    expect(ui.getByText('This action has an earlier attempt in this view. It cannot be repeated here.')).toBeTruthy()
++    expect(finalCalls(ui.fetch)).toHaveLength(1)
++  })
++  it('redacts retained statuses when the current lane read actually returns 401', async () => {
++    let reads = 0
++    const ui = await mount({ read: async () => ++reads === 1 ? response(lane()) : response({ detail: 'expired' }, 401), final: async kind => {
++      if (kind === 'page_ack') throw new Error('lost'); return response(receipt(kind))
++    } })
++    fireEvent.click(await open(ui, 'page_ack')); await waitFor(() => expect(ui.container.textContent).toContain('could not be verified'))
++    fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await ui.findByText('the dispatch lane could not be read')
++    expect(ui.container.textContent).not.toContain('Dean Rivera'); expect(ui.container.textContent).not.toContain('could not be verified')
++  })
++  it.each([
++    ['assignment_ack', { assignment_id: ASSIGNMENT, state: 'assignee_acknowledged' }],
++    ['on_behalf', { assignment_id: ASSIGNMENT, state: 'assignee_acknowledged', acknowledged_by: SEAT.handle, on_behalf_of: 'another-person' }],
++    ['assign', { assignment_id: NEW_ASSIGNMENT, assigned_by: 'another-person' }],
++    ['reassign', { assignment_id: ASSIGNMENT, reassigned_by: SEAT.handle }],
++  ] as [Kind, Json][])('%s refuses to infer completion from a mismatched receipt', async (kind, result) => {
++    const data = kind === 'assignment_ack' ? lane({ assignments: [assignment({ assignee_ref: SEAT.handle })] }) : lane()
++    const ui = await mount({ data, final: async () => response(result) }); fill(ui, kind)
++    fireEvent.click(await open(ui, kind))
++    await waitFor(() => expect(ui.container.textContent).toContain('could not be verified'))
++    expect(ui.fetch.mock.calls.filter(([, init]) => !init?.method)).toHaveLength(1)
++  })
++  it('reviews an existing unassigned placeholder and requires its exact resulting assignment id', async () => {
++    const ui = await mount({ prepare: async (kind, proposal) => {
++      const r = review(kind, proposal); r.target.assignment = { assignment_id: ASSIGNMENT, card_id: CARD, assignee_ref: null, assigned_at: null, ack_deadline: null, state: 'unassigned' }; return response(r)
++    }, final: async () => response({ assignment_id: ASSIGNMENT, assigned_by: SEAT.handle }) })
++    fill(ui, 'assign'); fireEvent.click(await open(ui, 'assign'))
++    await waitFor(() => expect(ui.container.textContent).toContain(`Assignment ${ASSIGNMENT} recorded by`))
++  })
++  it('rejects a changed relative-minute proposal before final confirmation', async () => {
++    const ui = await mount({ prepare: async (kind, proposal) => response(review(kind, { ...proposal, ack_minutes: 31 })) })
++    fill(ui, 'reassign'); fireEvent.click(ui.getByRole('button', { name: names.reassign[0] }))
++    await ui.findByText('The review could not be verified. Reload it before approving.')
++    expect(finalCalls(ui.fetch)).toHaveLength(0)
++  })
++  it('accepts equivalent UTC spellings without discarding microseconds', async () => {
++    const data = lane({ pages: [page({ sent_at: '2026-09-14T00:00:00.123456Z' })] })
++    const ui = await mount({ data, prepare: async (kind, proposal) => {
++      const r = review(kind, proposal, data); r.target.page.sent_at = '2026-09-14T00:00:00.123456+00:00'; return response(r)
++    } })
++    expect(await open(ui, 'page_ack')).toBeTruthy()
++  })
++  it('rejects a one-microsecond change that Date parsing would collapse', async () => {
++    const data = lane({ pages: [page({ sent_at: '2026-09-14T00:00:00.123456Z' })] })
++    const ui = await mount({ data, prepare: async (kind, proposal) => {
++      const r = review(kind, proposal, data); r.target.page.sent_at = '2026-09-14T00:00:00.123457+00:00'; return response(r)
++    } })
++    fireEvent.click(ui.getByRole('button', { name: names.page_ack[0] }))
++    await ui.findByText('The review could not be verified. Reload it before approving.')
++    expect(ui.queryByRole('button', { name: names.page_ack[1] })).toBeNull()
++  })
++  it.each([
++    ['actor', (r: Json) => { r.actor.handle = 'somebody-else' }],
++    ['target', (r: Json) => { r.target.page.contact_ref = 'another-contact' }],
++    ['reason', (r: Json) => { r.proposal.extra = true }],
++    ['impossible sent date', (r: Json) => { r.target.page.sent_at = '2026-02-30T00:00:00Z' }],
++    ['impossible deadline', (r: Json) => { r.target.page.ack_deadline = '2026-02-29T00:00:00Z' }],
++    ['impossible stale mark', (r: Json) => { r.target.page.stale_sealed_at = '2026-09-31T00:00:00Z' }],
++    ['commitment', (r: Json) => { r.commitment = 'not-a-commitment' }],
++  ])('refuses an unverified review: %s', async (_label, mutate) => {
++    const ui = await mount({ prepare: async (kind, proposal) => { const r = review(kind, proposal); (mutate as (r: Json) => void)(r); return response(r) } })
++    fireEvent.click(ui.getByRole('button', { name: names.page_ack[0] }))
++    await ui.findByText('The review could not be verified. Reload it before approving.')
++    expect(ui.queryByRole('button', { name: names.page_ack[1] })).toBeNull(); expect(finalCalls(ui.fetch)).toHaveLength(0)
++  })
++  it.each(['assigned_at', 'ack_deadline'])('rejects impossible reviewed assignment %s', async field => {
++    const ui = await mount({ prepare: async (kind, proposal) => { const r = review(kind, proposal); r.target.assignment[field] = '2026-02-30T12:00:00Z'; return response(r) } })
++    fill(ui, 'reassign'); fireEvent.click(ui.getByRole('button', { name: names.reassign[0] }))
++    await ui.findByText('The review could not be verified. Reload it before approving.'); expect(finalCalls(ui.fetch)).toHaveLength(0)
++  })
++  it.each([null, {}, { page_id: PAGE, acknowledged_by: 'someone-else' }, { page_id: NEW_ASSIGNMENT, acknowledged_by: SEAT.handle }])('does not call malformed 200 success: %j', async body => {
++    const ui = await mount({ final: async () => response(body) }); fireEvent.click(await open(ui, 'page_ack'))
++    await waitFor(() => expect(ui.container.textContent).toContain('The action result could not be verified.'))
++    expect(ui.fetch.mock.calls.filter(([, init]) => !init?.method)).toHaveLength(1)
++    expect(document.activeElement?.textContent).toContain('could not be verified')
++    fireEvent.click(ui.getByRole('button', { name: 'Back to edit' })); fireEvent.click(ui.getByRole('button', { name: names.page_ack[0] }))
++    expect(finalCalls(ui.fetch)).toHaveLength(1)
++  })
++  it.each([403, 404, 409, 422])('reports application refusal %s without replay', async status => {
++    const ui = await mount({ final: async () => response({ detail: 'refused' }, status) }); fireEvent.click(await open(ui, 'page_ack'))
++    await waitFor(() => expect(ui.container.textContent).toContain('This attempt was refused.'))
++    expect(document.activeElement?.textContent).toContain('This attempt was refused.')
++    expect((ui.getByRole('button', { name: names.page_ack[1] }) as HTMLButtonElement).disabled).toBe(true)
++    expect(finalCalls(ui.fetch)).toHaveLength(1)
++  })
++  it('focuses persistent exact completion even when reread fails', async () => {
++    let reads = 0; const ui = await mount({ read: async () => ++reads === 1 ? response(lane()) : response({ detail: 'offline' }, 503) })
++    fireEvent.click(await open(ui, 'page_ack'))
++    await waitFor(() => expect(document.activeElement?.textContent).toContain('The dispatch record could not be reloaded.'))
++    expect(document.activeElement?.textContent).toContain(`Page ${PAGE} acknowledged by Dean Rivera (dean-rivera).`)
++    expect(ui.queryByText(/Nothing waits/)).toBeNull()
++  })
++  // The predecessor expected old-identity completion focus here. That test
++  // contradicted its five-field reset claim; these assertions preserve the
++  // current visit's draft/focus while the old attempt settles internally.
++  it.each(['operator_id', 'handle', 'display_name', 'tenant_id', 'seat'])('a late result after %s changes cannot disturb or disclose into the new visit', async field => {
++    const result = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => { reads++; return response(lane()) }, final: () => result.promise })
++    fireEvent.click(await open(ui, 'page_ack'))
++    const value = field.endsWith('_id') ? NEW_ASSIGNMENT : 'Another Fictional Seat'
++    ui.rerender(<main className="console"><Dispatch seat={{ ...SEAT, [field]: value }} /></main>)
++    const input = await ui.findByLabelText('The card to assign, by its id') as HTMLInputElement
++    fireEvent.change(input, { target: { value: CARD } }); input.focus()
++    await act(async () => result.resolve(response(receipt('page_ack'))))
++    expect(input.isConnected).toBe(true); expect(input.value).toBe(CARD)
++    expect(document.activeElement).toBe(input); expect(reads).toBe(2)
++    expect(ui.container.textContent).not.toContain(`Page ${PAGE} acknowledged by`)
++    expect(finalCalls(ui.fetch)).toHaveLength(1)
++  })
++  it.each(['pending', 'uncertain'])('sibling success/reread cannot erase a %s page attempt or allow retry', async state => {
++    const pending = deferred<Response>(), reread = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => ++reads === 2 ? reread.promise : response(lane()), final: async kind => kind === 'page_ack' ? state === 'uncertain' ? Promise.reject(new Error('lost')) : pending.promise : response(receipt(kind)) })
++    fireEvent.click(await open(ui, 'page_ack'))
++    if (state === 'uncertain') await waitFor(() => expect(ui.container.textContent).toContain('could not be verified'))
++    fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await waitFor(() => expect(reads).toBe(2));
++    await waitFor(() => expect(ui.queryByRole('button', { name: names.page_ack[1] })).toBeNull())
++    await act(async () => reread.resolve(response(lane())))
++    const opener = await ui.findByRole('button', { name: names.page_ack[0] })
++    expect((opener as HTMLButtonElement).disabled).toBe(true); fireEvent.click(opener)
++    expect(finalCalls(ui.fetch).filter(([url]) => url === path('page_ack'))).toHaveLength(1)
++    if (state === 'pending') {
++      await act(async () => pending.resolve(response(receipt('page_ack'))))
++      await waitFor(() => expect(document.activeElement?.textContent).toContain(`Page ${PAGE} acknowledged by Dean Rivera`))
++      expect(finalCalls(ui.fetch).filter(([url]) => url === path('page_ack'))).toHaveLength(1)
++    }
++  })
++  it('retains a late unknown result after a sibling removes its row, without calling disappearance success', async () => {
++    const pending = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => response(++reads === 1 ? lane() : lane({ pages: [], assignments: [] })), final: kind => kind === 'page_ack' ? pending.promise : Promise.resolve(response(receipt(kind))) })
++    fireEvent.click(await open(ui, 'page_ack')); fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await waitFor(() => expect(reads).toBe(2)); await act(async () => pending.reject(new Error('lost')))
++    await waitFor(() => expect(document.activeElement?.textContent).toContain('could not be verified'))
++    expect(ui.queryByText(/Nothing waits/)).toBeNull()
++    expect(ui.container.textContent).not.toContain(`Page ${PAGE} acknowledged by`)
++  })
++  it('keeps the normal review free from automatic accessibility violations', async () => {
++    const ui = await mount(); fill(ui, 'reassign'); await open(ui, 'reassign')
++    const result = await axe.run(ui.container, { rules: { 'color-contrast': { enabled: false } } })
++    expect(result.violations).toEqual([])
++  })
++})
++
++describe('Gregorian timestamp boundary retained from the frozen shared dependency', () => {
++  it.each(['2024-02-29T23:59:59.123456+05:30', '2000-02-29T00:00:00Z', '2026-09-14T00:00:00-23:59'])('accepts valid Python wire %s', value => expect(isRecordedTime(value)).toBe(true))
++  it.each(['2026-02-29T00:00:00Z', '2024-02-30T00:00:00Z', '1900-02-29T00:00:00Z', '2026-01-01T24:00:00Z', '2026-01-01T00:00:60Z', '2026-01-01T00:00:00+24:00'])('refuses normalized impostor %s', value => expect(isRecordedTime(value)).toBe(false))
++})
++
++it.each(Object.keys(names) as Kind[])('malformed error body never permits a second %s Dispatch final', async kind => {
++  const data=kind==='assignment_ack'?lane({assignments:[assignment({assignee_ref:SEAT.handle})]}):lane()
++  const ui=await mount({data,final:async()=>response({detail:[{}]},422)})
++  fill(ui,kind);fireEvent.click(await open(ui,kind))
++  await act(async()=>{await Promise.resolve()})
++  fireEvent.click(ui.getByRole('button',{name:'Back to edit'}))
++  const opener=ui.getByRole('button',{name:names[kind][0]}) as HTMLButtonElement
++  if(!opener.disabled) fireEvent.click(await open(ui,kind))
++  await act(async()=>{await Promise.resolve()})
++  expect(finalCalls(ui.fetch)).toHaveLength(1)
++})
++
++it('a structurally valid 422 permits a fresh Dispatch review but never shows raw validation inputs', async () => {
++  const body={detail:[{loc:['body','review_commitment'],msg:'Field required',type:'missing',input:'DO NOT RENDER RAW INPUT'}]}
++  const ui=await mount({final:async()=>response(body,422)})
++  fireEvent.click(await open(ui,'page_ack'));await act(async()=>{await Promise.resolve()})
++  expect(ui.container.textContent).toContain('This attempt was refused.')
++  expect(ui.container.textContent).not.toContain('DO NOT RENDER RAW INPUT')
++  fireEvent.click(ui.getByRole('button',{name:'Back to edit'}));fireEvent.click(await open(ui,'page_ack'))
++  expect(finalCalls(ui.fetch)).toHaveLength(2)
++})
++it('a malformed Dispatch 401 revokes before the unreadable body can settle', async () => {
++  const body=deferred<unknown>()
++  const ui=await mount({final:async()=>({status:401,ok:false,json:()=>body.promise}) as Response})
++  fireEvent.click(await open(ui,'page_ack'))
++  await ui.findByText(/no operator is signed in/)
++  expect(ui.queryAllByRole('button')).toHaveLength(0);expect(ui.container.textContent).not.toContain('oncall-night')
++  await act(async()=>body.resolve({detail:[]}))
++  expect(ui.queryAllByRole('button')).toHaveLength(0);expect(finalCalls(ui.fetch)).toHaveLength(1)
++})
+diff --git a/web/src/console/dispatchReview.ts b/web/src/console/dispatchReview.ts
+new file mode 100644
+--- /dev/null
++++ b/web/src/console/dispatchReview.ts
+@@ -0,0 +1,182 @@
++import { isActionRefusal } from './actionResponse'
++/** Finite Dispatch wire adapter. The server commitment supplies authority;
++ * these checks keep the human review and the result claim faithful to it. */
++export type Seat = { operator_id: string; handle: string; display_name: string; tenant_id: string; seat: string }
++export type DispatchPage = { page_id: string; subject_kind: string; subject_id: string; card_id: string | null; contact_ref: string; channel: string; sent_at: string; ack_deadline: string; stale_sealed_at: string | null }
++export type DispatchAssignment = { assignment_id: string; card_id: string; assignee_ref: string; assigned_at: string; ack_deadline: string }
++export type Act = 'page_ack' | 'assignment_ack' | 'on_behalf' | 'assign' | 'reassign'
++export type Proposal = { reason?: string; assignee_ref?: string; ack_minutes?: number }
++export type Intent = { act: Act; id: string; actor: Seat; page: DispatchPage | null; assignment: DispatchAssignment | null; proposal: Proposal }
++type PageState = DispatchPage & { acked_at: string | null; acked_by: string | null }
++type CardState = { card_id: string; base: string; resolve: string; protect: string; overlay: string; prior_terminal: string | null; stale_pending: boolean }
++type AssignmentState = { assignment_id: string; card_id: string; state: string; assignee_ref: string | null; assigned_at: string | null; ack_deadline: string | null }
++export type Review = { act: Act; actor: Seat; proposal: Proposal; commitment: string; target: { page: PageState | null; card: CardState | null; assignment: AssignmentState | null; assignee: { handle: string; active: boolean } | null; resolve_after: string | null } }
++
++export const CHANGED = 'The review could not be verified. Reload it before approving.'
++export const UNKNOWN = 'The action result could not be verified. This attempt will not be repeated here.'
++export const REFUSAL_STATUSES = [401, 403, 404, 409, 422]
++const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
++export const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v)
++export const isHandle = (v: string) => /^[!-~]{1,64}$/.test(v)
++export function minutesValue(v: string): number | null {
++  if (!/^[0-9]+$/.test(v)) return null
++  const n = Number(v)
++  return Number.isSafeInteger(n) && n >= 1 && n <= 525600 ? n : null
++}
++// Copied unchanged from the reviewed R6 v6 Gregorian wire validator. Do not
++// use Date.parse as validation: it normalizes impossible calendar dates.
++export function isRecordedTime(value: unknown): value is string {
++  if (typeof value !== 'string') return false
++  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-](\d{2}):(\d{2}))$/.exec(value)
++  if (!parts || parts[0].length !== value.length) return false
++  const [year, month, day, hour, minute, second] = [1, 2, 3, 4, 5, 6]
++    .map((index) => Number(parts[index]))
++  if (year < 1 || month < 1 || month > 12 || day < 1
++    || hour > 23 || minute > 59 || second > 59) return false
++  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
++  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
++  if (day > days[month - 1]) return false
++  return parts[8] === 'Z' || (Number(parts[9]) < 24 && Number(parts[10]) < 60)
++}
++function instant(value: string): bigint | null {
++  if (!isRecordedTime(value)) return null
++  const parts = /^(.*T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value)!
++  const offset = parts[3] === 'Z' ? 0 : (parts[4] === '-' ? -1 : 1) * (Number(parts[5]) * 60 + Number(parts[6]))
++  return BigInt(Date.parse(`${parts[1]}Z`)) * 1000n + BigInt((parts[2] ?? '').padEnd(6, '0')) - BigInt(offset) * 60000000n
++}
++function sameTime(a: unknown, b: unknown) {
++  if (a === null || b === null) return a === b
++  return typeof a === 'string' && typeof b === 'string' && instant(a) !== null && instant(a) === instant(b)
++}
++type Obj = Record<string, unknown>
++const obj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
++function keys(v: unknown, expected: string[]): v is Obj {
++  return obj(v) && Object.keys(v).length === expected.length && expected.every(k => Object.hasOwn(v, k))
++}
++const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0
++const nullable = (v: unknown, test: (v: unknown) => boolean) => v === null || test(v)
++const actorKeys = ['operator_id', 'handle', 'display_name', 'tenant_id', 'seat']
++export function sameActor(a: Seat, b: Seat) {
++  return a.operator_id === b.operator_id && a.handle === b.handle && a.display_name === b.display_name
++    && a.tenant_id === b.tenant_id && a.seat === b.seat
++}
++export function copyActor(a: Seat): Seat {
++  return { operator_id: a.operator_id, handle: a.handle, display_name: a.display_name, tenant_id: a.tenant_id, seat: a.seat }
++}
++const pageKeys = ['page_id', 'subject_kind', 'subject_id', 'card_id', 'contact_ref', 'channel', 'sent_at', 'ack_deadline', 'stale_sealed_at']
++function pageState(v: unknown): v is PageState {
++  return keys(v, [...pageKeys, 'acked_at', 'acked_by']) && isId(v.page_id) && str(v.subject_kind)
++    && isId(v.subject_id) && nullable(v.card_id, isId) && str(v.contact_ref) && str(v.channel)
++    && isRecordedTime(v.sent_at) && isRecordedTime(v.ack_deadline) && nullable(v.stale_sealed_at, isRecordedTime)
++    && v.acked_at === null && v.acked_by === null
++}
++const assignmentKeys = ['assignment_id', 'card_id', 'state', 'assignee_ref', 'assigned_at', 'ack_deadline']
++function assignmentState(v: unknown): v is AssignmentState {
++  if (!keys(v, assignmentKeys) || !isId(v.assignment_id) || !isId(v.card_id)
++    || !['unassigned', 'assigned', 'assignee_acknowledged', 'reassigned'].includes(String(v.state))) return false
++  if (v.state === 'unassigned') return v.assignee_ref === null && v.assigned_at === null && v.ack_deadline === null
++  return str(v.assignee_ref) && isRecordedTime(v.assigned_at) && isRecordedTime(v.ack_deadline)
++}
++// Existing StateSpec vocabulary. An unexpected value is an unreadable review,
++// not new policy inferred from an arbitrary string in a successful response.
++const bases = ['received', 'understanding', 'triage_review', 'triaged', 'routing_exception', 'active', 'resolved_pending_proof', 'resolved', 'closed_unverified', 'closed_not_campus', 'merged', 'reopened_for_correction']
++const resolves = ['none', 'owner_assigned', 'acknowledged', 'in_progress', 'work_done', 'verified_resolved', 'closed_unverified']
++function cardState(v: unknown): v is CardState {
++  return keys(v, ['card_id', 'base', 'resolve', 'protect', 'overlay', 'prior_terminal', 'stale_pending'])
++    && isId(v.card_id) && typeof v.base === 'string' && bases.includes(v.base)
++    && typeof v.resolve === 'string' && resolves.includes(v.resolve)
++    && typeof v.protect === 'string' && ['none', 'impact_assessing', 'impact_estimated', 'guiding', 'protect_complete'].includes(v.protect)
++    && typeof v.overlay === 'string' && ['none', 'engaged', 'contact_attempted', 'handoff_confirmed'].includes(v.overlay)
++    && (v.prior_terminal === null || typeof v.prior_terminal === 'string' && ['resolved', 'resolved_pending_proof', 'closed_unverified', 'closed_not_campus'].includes(v.prior_terminal))
++    && typeof v.stale_pending === 'boolean'
++}
++const proposalKeys = (act: Act) => act === 'on_behalf' ? ['reason']
++  : act === 'reassign' ? ['assignee_ref', 'ack_minutes', 'reason']
++    : act === 'assign' ? ['assignee_ref', 'ack_minutes'] : []
++export function proposalBody(act: Act, p: Proposal): Proposal {
++  if (act === 'on_behalf') return { reason: p.reason }
++  if (act === 'reassign') return { assignee_ref: p.assignee_ref, ack_minutes: p.ack_minutes, reason: p.reason }
++  if (act === 'assign') return { assignee_ref: p.assignee_ref, ack_minutes: p.ack_minutes }
++  return {}
++}
++export function endpoint(act: Act, id: string): string {
++  if (act === 'page_ack') return `/api/console/pages/${id}/acknowledge`
++  if (act === 'assign') return `/api/console/cards/${id}/assign`
++  return `/api/console/assignments/${id}/${act === 'assignment_ack' ? 'acknowledge' : act === 'on_behalf' ? 'acknowledge-on-behalf' : 'reassign'}`
++}
++/** Only explicitly enumerated immutable scalars contribute to the revision. */
++export function intentRevision(i: Intent): string {
++  const p = i.page, a = i.assignment
++  return JSON.stringify([i.act, i.id, i.actor.operator_id, i.actor.handle, i.actor.display_name,
++    i.actor.tenant_id, i.actor.seat, p?.page_id, p?.subject_kind, p?.subject_id, p?.card_id,
++    p?.contact_ref, p?.channel, p?.sent_at, p?.ack_deadline, p?.stale_sealed_at,
++    a?.assignment_id, a?.card_id, a?.assignee_ref, a?.assigned_at, a?.ack_deadline,
++    i.proposal.reason, i.proposal.assignee_ref, i.proposal.ack_minutes])
++}
++export function parseReview(v: unknown, i: Intent): Review {
++  if (!keys(v, ['act', 'target', 'actor', 'proposal', 'commitment']) || v.act !== i.act
++    || !keys(v.actor, actorKeys) || !actorKeys.every(k => str((v.actor as Obj)[k]))
++    || !isId(v.actor.operator_id) || !isId(v.actor.tenant_id) || !sameActor(v.actor as Seat, i.actor)
++    || typeof v.commitment !== 'string' || !/^[a-f0-9]{64}$/.test(v.commitment)
++    || !keys(v.proposal, proposalKeys(i.act))
++    || !proposalKeys(i.act).every(k => (v.proposal as Obj)[k] === i.proposal[k as keyof Proposal])
++    || !keys(v.target, ['page', 'card', 'assignment', 'assignee', 'resolve_after'])) throw new Error(CHANGED)
++  const t = v.target
++  if (!nullable(t.card, cardState) || !nullable(t.assignment, assignmentState)
++    || !nullable(t.resolve_after, str)) throw new Error(CHANGED)
++  if (i.act === 'page_ack') {
++    if (!pageState(t.page) || !i.page || !pageKeys.every(k => ['sent_at', 'ack_deadline', 'stale_sealed_at'].includes(k)
++      ? sameTime((t.page as PageState)[k as keyof PageState], i.page![k as keyof DispatchPage])
++      : (t.page as PageState)[k as keyof PageState] === i.page![k as keyof DispatchPage])
++      || t.assignment !== null || t.assignee !== null || t.resolve_after !== null
++      || t.card !== null) throw new Error(CHANGED)
++  } else {
++    if (t.page !== null || !cardState(t.card) || typeof t.resolve_after !== 'string' || !resolves.includes(t.resolve_after)) throw new Error(CHANGED)
++    if (i.act === 'assign') {
++      if (t.card.card_id !== i.id || (t.assignment !== null && (!assignmentState(t.assignment)
++        || t.assignment.state !== 'unassigned' || t.assignment.card_id !== i.id))) throw new Error(CHANGED)
++    } else {
++      if (!assignmentState(t.assignment) || !i.assignment || t.assignment.state !== 'assigned'
++        || !['assignment_id', 'card_id', 'assignee_ref', 'assigned_at', 'ack_deadline'].every(k => ['assigned_at', 'ack_deadline'].includes(k)
++          ? sameTime((t.assignment as AssignmentState)[k as keyof AssignmentState], i.assignment![k as keyof DispatchAssignment])
++          : (t.assignment as AssignmentState)[k as keyof AssignmentState] === i.assignment![k as keyof DispatchAssignment])
++        || t.card.card_id !== i.assignment.card_id) throw new Error(CHANGED)
++      if (i.act === 'assignment_ack' && t.assignment.assignee_ref !== i.actor.handle) throw new Error(CHANGED)
++      if (i.act === 'on_behalf' && t.assignment.assignee_ref === i.actor.handle) throw new Error(CHANGED)
++    }
++    if (i.act !== 'assignment_ack' && t.resolve_after !== t.card.resolve) throw new Error(CHANGED)
++    if (i.act === 'assign' || i.act === 'reassign') {
++      if (!keys(t.assignee, ['handle', 'active']) || t.assignee.handle !== i.proposal.assignee_ref || t.assignee.active !== true) throw new Error(CHANGED)
++    } else if (t.assignee !== null) throw new Error(CHANGED)
++  }
++  return v as unknown as Review
++}
++export async function prepare(i: Intent, onUnauthorized?: () => void): Promise<Review> {
++  let response: Response
++  try {
++    response = await fetch(`${endpoint(i.act, i.id)}-review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(proposalBody(i.act, i.proposal)) })
++  } catch { throw new Error(CHANGED) }
++  if (response.status === 401) onUnauthorized?.()
++  const body: unknown = await response.json().catch(() => null)
++  // The existing application detail explains an ineligible seat, card or
++  // transition. Preserve that useful refusal; never display a JSON parser
++  // exception or infer a successful action from a preparation response.
++  if (!response.ok) throw new Error(REFUSAL_STATUSES.includes(response.status) && isActionRefusal(response.status, body) && typeof body.detail === 'string'
++    ? `The review is unavailable. ${body.detail}` : CHANGED)
++  return parseReview(body, i)
++}
++/** An accepted HTTP status alone establishes no action result. */
++export function completion(v: unknown, r: Review): string | null {
++  const by = `${r.actor.display_name} (${r.actor.handle})`
++  if (r.act === 'page_ack') return keys(v, ['page_id', 'acknowledged_by']) && v.page_id === r.target.page?.page_id && v.acknowledged_by === r.actor.handle
++    ? `Page ${v.page_id} acknowledged by ${by}.` : null
++  if (r.act === 'assignment_ack') return keys(v, ['assignment_id', 'state', 'acknowledged_by']) && v.assignment_id === r.target.assignment?.assignment_id && v.state === 'assignee_acknowledged' && v.acknowledged_by === r.actor.handle
++    ? `Assignment ${v.assignment_id} acknowledged by ${by}.` : null
++  if (r.act === 'on_behalf') return keys(v, ['assignment_id', 'state', 'acknowledged_by', 'on_behalf_of']) && v.assignment_id === r.target.assignment?.assignment_id && v.state === 'assignee_acknowledged' && v.acknowledged_by === r.actor.handle && v.on_behalf_of === r.target.assignment?.assignee_ref
++    ? `Assignment ${v.assignment_id} acknowledged on behalf of ${v.on_behalf_of} by ${by}.` : null
++  if (r.act === 'assign') return keys(v, ['assignment_id', 'assigned_by']) && isId(v.assignment_id) && v.assigned_by === r.actor.handle
++    && (!r.target.assignment || v.assignment_id === r.target.assignment.assignment_id)
++    ? `Assignment ${v.assignment_id} recorded by ${by}.` : null
++  return keys(v, ['assignment_id', 'reassigned_by']) && isId(v.assignment_id) && v.assignment_id !== r.target.assignment?.assignment_id && v.reassigned_by === r.actor.handle
++    ? `Case ${r.target.card?.card_id} reassigned by ${by}. New assignment: ${v.assignment_id}.` : null
++}

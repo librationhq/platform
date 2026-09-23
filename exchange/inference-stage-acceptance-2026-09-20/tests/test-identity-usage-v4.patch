@@ -1,0 +1,45 @@
+--- exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v3.py
++++ exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v4.py
+@@ -481,17 +481,39 @@
+             self.assertEqual(row['metering']['tokens_in_source'],'estimated')
+             self.assertEqual(row['metering']['tokens_out_source'],'reported')
+             self.assertEqual(run['tokens_out'],0)
+-        for mode in ('missing','conflict','malformed','overflow','refusal'):
++        for mode in ('missing','conflict','malformed','overflow','overflow_after_usage','refusal'):
+             with self.subTest(identity=mode):
+                 frames=self.frames(refusal=mode=='refusal')
+                 if mode=='missing':frames[0].pop('model')
+                 elif mode=='conflict':frames.insert(1,dict(model='fictional-conflicting-echo',choices=[]))
+                 elif mode=='malformed':frames.insert(1,dict(model={'not':'a string'},choices=[]))
+-                elif mode=='overflow':frames[1:1]=[dict(system_fingerprint='fictional-fingerprint-'+str(n),choices=[]) for n in range(34)]
++                elif mode in ('overflow','overflow_after_usage'):
++                    # Original schedule stops before usage; the second proves that
++                    # an already observed reported counterpart survives that stop.
++                    index=1 if mode=='overflow' else 2
++                    frames[index:index]=[dict(system_fingerprint='fictional-fingerprint-'+str(n),choices=[]) for n in range(34)]
+                 case,receipt=self.completed(frames=frames);ids=self.ids();health=self.snapshot()
+                 with self.assertRaises(acceptance.StageAcceptanceUnavailable):self.record(receipt,ids)
+                 self.assertEqual(self.counts(case,ids),(0,0,0));self.assertEqual(self.snapshot(),health)
+-                self.assertEqual((receipt.facts.tokens_in,receipt.facts.tokens_out),(17,5))
++                if mode in ('overflow','overflow_after_usage'):
++                    facts=receipt.observation.facts
++                    expected=(None,None) if mode=='overflow' else (17,5)
++                    sources=('unknown','unknown') if mode=='overflow' else ('reported','reported')
++                    self.assertEqual((receipt.facts.tokens_in,receipt.facts.tokens_out),expected)
++                    self.assertEqual((receipt.facts.tokens_in_source,receipt.facts.tokens_out_source),sources)
++                    self.assertEqual((facts.tokens_in,facts.tokens_out),expected)
++                    self.assertTrue(facts.identity_overflow)
++                    self.assertEqual(facts.identity_count,32)
++                    self.assertEqual(facts.exit_code,'observation_limit')
++                    self.assertEqual(receipt.facts.error_code,'identity_limit')
++                    self.assertEqual(receipt.facts.outcome,'transport_error')
++                    self.assertFalse(facts.terminal_seen)
++                    self.assertFalse(receipt.facts.terminal_seen)
++                    print('ACCEPTANCE_IDENTITY_LIMIT '+json.dumps(dict(schedule=mode,
++                        tokens_in=receipt.facts.tokens_in,tokens_out=receipt.facts.tokens_out,
++                        tokens_in_source=receipt.facts.tokens_in_source,tokens_out_source=receipt.facts.tokens_out_source,
++                        identity_count=facts.identity_count,terminal_seen=facts.terminal_seen)),flush=True)
++                else:self.assertEqual((receipt.facts.tokens_in,receipt.facts.tokens_out),(17,5))
+         columns=self.admin.execute("SELECT attname,format_type(atttypid,atttypmod) FROM pg_attribute "
+             "WHERE attrelid='spine.ai_runs'::regclass AND attname=ANY(%s) ORDER BY attname",
+             (['tokens_in','tokens_out','latency_ms'],)).fetchall()

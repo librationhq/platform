@@ -1,0 +1,23 @@
+{
+  "successful": false,
+  "worker": 4345,
+  "container": "spine-ratification-visibility-pg-4345",
+  "label": "ratification-visibility-04505059-b1fc-460c-b134-f79f6928cc23",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "network": "none",
+  "host_ports": [],
+  "public_listener": false,
+  "api_listener": false,
+  "runner_sha256": "580bf0db7bc4de1624a4fbb761d83d8c3e7045d383932228529ce857afb33ac0",
+  "manifest_sha256": "21c3c6425316498d225ed5bcb793aeeb3a9b328664d1f79bb4d5bcaf2c43a39f",
+  "scope": "Selected ratification visibility query SQL only; no worker/application execution, Python owner registry, proof/fold producer, concurrent publication or full-platform qualification",
+  "preflight_complete": true,
+  "applied_sql": [],
+  "python_version": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "run_error": "CalledProcessError",
+  "input_changes": [],
+  "drift_check_complete": true,
+  "owned_worker_absent": true,
+  "seconds": 0.22123362496495247,
+  "interrupted_by": null
+}

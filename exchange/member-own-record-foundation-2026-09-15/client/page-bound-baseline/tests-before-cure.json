@@ -1,0 +1,5 @@
+{
+  "candidate_sha256": "268668322c0902445a8cd0f14c7437f0bcd1c32e53912339b599bcfc2f134acc",
+  "test_sha256": "153dbc295fdb77db7f9e65e9aebeed40503880e78a59ab52c485ac2698a8958e",
+  "state": "New full-page escaping test prepared before changing the parsing bound."
+}

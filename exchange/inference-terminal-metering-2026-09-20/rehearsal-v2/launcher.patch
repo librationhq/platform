@@ -1,0 +1,81 @@
+--- rehearsal/run_db.py
++++ rehearsal-v2/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED fictional terminal metering rehearsal; no production authority."""
++"""DISABLED corrected-fixture terminal metering rehearsal; no production authority."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'ec389ab71c7a789b5779b4287101da49752ffeed056c01087351cb395bdcd545'
++SELECTION_SHA = 'bbf8aac342664defd72d59c8d3fdfc27d612074182da96683d54b0332fb0c3e1'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+--- rehearsal/SELECTION.json
++++ rehearsal-v2/SELECTION.json
+@@ -40,14 +40,14 @@
+   "execution_enabled": false,
+   "required_reviews": [],
+   "unmet_prerequisites": [
+-    "Independent exact terminal tests/fixture/relay review",
++    "Independent exact fixture correction review",
+     "Independent exact disabled launcher and enabling delta review"
+   ],
+-  "scope": "T0 preparation only: five new prospective T2 fictional terminal-metering families plus17 passed-predecessor method bodies through explicit new-protocol fixtures; unexecuted",
++  "scope": "T0 preserved fixture correction; prospective T2 fictional rerun of the same22 methods. No product/SQL/runtime change.",
+   "preparation": {
+-    "path": "exchange/inference-terminal-metering-2026-09-20/tests/PREPARATION.json",
+-    "bytes": 85235,
+-    "sha256": "fc995b433ef3d526de00717e20c86103b7560dbf670bed1fd12e52549dac4466"
++    "path": "exchange/inference-terminal-metering-2026-09-20/tests/PREPARATION-v2.json",
++    "bytes": 86800,
++    "sha256": "f81c907201efd9b72b1a3c66ab98b0546c5ae00f8bc20f31ac45160f16f3c18f"
+   },
+   "adaptation_reference": {
+     "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v2/run_db.py",
+@@ -241,9 +241,9 @@
+       "sha256": "a637b32d1df93953bd080e0ac83ec4210d75630c32e27cc9ac51d156aae4d76d"
+     },
+     "inference_dispatch_composition_contracts": {
+-      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py",
+-      "bytes": 29631,
+-      "sha256": "d589caff740e757c075b40353e506ca18c0b801c0d6954c47d90c87c1463d38e"
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py",
++      "bytes": 29765,
++      "sha256": "c37017056bdaae6986d379fe4d349013cfa12a29dd8c8b500fb5436308f8d822"
+     },
+     "inference_stage_completion": {
+       "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/completion.py",
+@@ -1229,6 +1229,16 @@
+       "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/OUTCOME-run01.md",
+       "bytes": 8690,
+       "sha256": "c2f4d9044349a6db50db84ed2c0ca63c0b695b9d8f662623dbbbc90a4a4ffff3"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/BINDINGS-v2.json",
++      "bytes": 1819,
++      "sha256": "03556252f948e0e727d00950db975b67169c3d6c3f511edba4128d0cdbfcfdfa"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/rehearsal/OUTCOME-run01.md",
++      "bytes": 9467,
++      "sha256": "8006dc103f21433420fa37302601206e6e9c32d7f29cbf2ee77063aa0774b20b"
+     }
+   ],
+   "budgets": {
+@@ -1238,8 +1248,8 @@
+     "clock_replaced": false
+   },
+   "instrument_predecessor_selection": {
+-    "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/SELECTION.json",
+-    "bytes": 48190,
+-    "sha256": "32ae2574eeea72b03fa16ce62eb7ae6ebe7e38d51dbe4173dadb1b04e9e2f3d9"
++    "path": "exchange/inference-terminal-metering-2026-09-20/rehearsal/SELECTION.json",
++    "bytes": 52070,
++    "sha256": "ec389ab71c7a789b5779b4287101da49752ffeed056c01087351cb395bdcd545"
+   }
+ }

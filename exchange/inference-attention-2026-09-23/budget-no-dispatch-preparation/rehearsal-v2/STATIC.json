@@ -1,0 +1,35 @@
+{
+  "runtime": false,
+  "changed_schema_index": 163,
+  "unchanged_modules": 86,
+  "unchanged_test_count": 9,
+  "unchanged_operational_ASTs": [
+    "snapshot",
+    "public_ca_observation",
+    "subject_modules",
+    "child",
+    "main"
+  ],
+  "inputs": [
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v2/PREPARATION.json",
+      "bytes": 139237,
+      "sha256": "f91b583c8a0a024c78e3f2255b87c7d86e6f1bcdce7d05938778e82becf0b9cf"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v2/SELECTION.json",
+      "bytes": 68082,
+      "sha256": "c672712212494c1a4a4f30f74a36f6ed4636e5ec0d99982cbc44ae0ecd725743"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v2/run_db.py",
+      "bytes": 34745,
+      "sha256": "1ca8e6426bafaf78f0adbf1b25f5180abaad17419e69766287e29ffe59be2cb6"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v2/launcher.patch",
+      "bytes": 2315,
+      "sha256": "526c8810d3dca7c76afcd13a856a1374cfae98cbb0e8580729362ed4c2f1f4e6"
+    }
+  ]
+}

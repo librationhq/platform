@@ -1,0 +1,25 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v2/reviewer-two/snapshot/web
+
+stdout | src/console/reviewer-two.test.tsx > a current-identity 401 from prepare redacts retained private lane/review context
+401_BOUNDARY prepare {"reads":1,"text":"the dispatch lane could not be read — no operator is signed in — pages and assignments answer only to a witnessed seat","focused":"the dispatch lane could not be read — no operator is signed in — pages and assignments answer only to a witnessed seat"}
+
+stdout | src/console/reviewer-two.test.tsx > a current-identity 401 from confirm redacts retained private lane/review context
+401_BOUNDARY confirm {"reads":1,"text":"the dispatch lane could not be read — no operator is signed in — pages and assignments answer only to a witnessed seat","focused":"the dispatch lane could not be read — no operator is signed in — pages and assignments answer only to a witnessed seat"}
+
+stdout | src/console/reviewer-two.test.tsx > late completed action under another operator cannot erase their current draft or focus
+LATE_OTHER_IDENTITY {"reads":2,"inputConnected":true,"focused":"INPUT","text":"1 page unanswered · a named answer is owedunansweredescalation_taskeeeeeeee-0000-4000-8000-000000000012 · card dddddddd-0000-4000-8000-000000000008 · seam → fictional-private-contact · sent 4h · ack overdueReview page acknowledgmentThis action has an earlier attempt in this view. It cannot be repeated here.assign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment"}
+
+ ✓ src/console/reviewer-two.test.tsx > a current-identity 401 from prepare redacts retained private lane/review context 102ms
+ ✓ src/console/reviewer-two.test.tsx > a current-identity 401 from confirm redacts retained private lane/review context 40ms
+ ✓ src/console/reviewer-two.test.tsx > late completed action under another operator cannot erase their current draft or focus 37ms
+stdout | src/console/reviewer-two.test.tsx > same UUID with changed handle/seat must not publish or focus previous identity callback
+SAME_UUID_CHANGED_IDENTITY {"reads":2,"text":"1 page unanswered · a named answer is owedunansweredescalation_taskeeeeeeee-0000-4000-8000-000000000012 · card dddddddd-0000-4000-8000-000000000008 · seam → fictional-private-contact · sent 4h · ack overdueReview page acknowledgmentThis action has an earlier attempt in this view. It cannot be repeated here.assign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment","focused":""}
+
+ ✓ src/console/reviewer-two.test.tsx > same UUID with changed handle/seat must not publish or focus previous identity callback 28ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  20:06:38
+   Duration  991ms (transform 59ms, setup 0ms, import 153ms, tests 209ms, environment 530ms)
+

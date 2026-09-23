@@ -1,0 +1,12 @@
+test_best_effort_failure_landing_keeps_type_only_and_suppresses_refusal (pipeline_persistence_contracts.PipelineOwnershipContracts.test_best_effort_failure_landing_keeps_type_only_and_suppresses_refusal) ... ok
+test_callbacks_and_each_checkout_leave_legacy_lease_intact (pipeline_persistence_contracts.PipelineOwnershipContracts.test_callbacks_and_each_checkout_leave_legacy_lease_intact) ... ok
+test_deadline_and_terminal_pairs_commit_or_refuse_atomically (pipeline_persistence_contracts.PipelineOwnershipContracts.test_deadline_and_terminal_pairs_commit_or_refuse_atomically) ... ok
+test_each_late_commit_refusal_rolls_back_its_entire_new_unit (pipeline_persistence_contracts.PipelineOwnershipContracts.test_each_late_commit_refusal_rolls_back_its_entire_new_unit) ... ok
+test_real_step_persistence_commits_run_and_actor_linked_stage (pipeline_persistence_contracts.PipelineOwnershipContracts.test_real_step_persistence_commits_run_and_actor_linked_stage) ... ok
+test_source_entry_precedes_all_four_mutation_boundaries (pipeline_persistence_contracts.PipelineOwnershipContracts.test_source_entry_precedes_all_four_mutation_boundaries) ... ok
+test_start_cas_commits_early_return_and_preserves_later_states (pipeline_persistence_contracts.PipelineOwnershipContracts.test_start_cas_commits_early_return_and_preserves_later_states) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.517s
+
+OK

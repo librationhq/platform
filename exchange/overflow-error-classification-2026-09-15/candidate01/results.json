@@ -1,0 +1,27 @@
+{
+  "run": 7,
+  "success": true,
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "selected": [
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_destination_permission_failure_keeps_input_and_recovers_once",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_statement_cancellation_keeps_input_and_recovers_once",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_explicit_malformed_input_is_preserved_and_neighbor_progresses",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_known_missing_content_and_valid_legacy_time_and_blank_ref",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_unknown_and_retryable_performer_failures_propagate_unchanged",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_worker_retry_boundary_remains_distinct_from_input_classification"
+  ],
+  "seconds": 18.59927108301781,
+  "input_count": 283,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127/common61, explicit fixture-only overflow DELETE grant to isolate error classification; not whole-role or migration qualification"
+}

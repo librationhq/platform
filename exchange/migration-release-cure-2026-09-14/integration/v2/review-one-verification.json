@@ -1,0 +1,38 @@
+{
+  "patch_sha256": "04ce05136bf10db9f8ebf53f0cecfacc62da2afd8797cce180814d733bb968fc",
+  "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+  "worker": "4167",
+  "unchanged_test_methods": 18,
+  "root_capture_hash_verified": "954664aa41032c3960f1c00344d2a68967caa624b7a2d7b6e08e64e13dfdb3b0",
+  "worker_prechecked_absent": true,
+  "patch_reconstructed_targets": [
+    "infra/migrate.py",
+    "infra/migrate.sh",
+    "packages/spine/tests/test_migration_release.py"
+  ],
+  "finite_overlay_files": 128,
+  "existing_discovery": [
+    "test_migration_release"
+  ],
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_migration_release.MigrationReleaseTests.test_encoded_direct_parsing_control_cannot_escape_transaction"
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "exit_code": 0,
+      "worker_container_absent_after": true
+    },
+    {
+      "run": 2,
+      "exit_code": 0,
+      "worker_container_absent_after": true
+    }
+  ],
+  "overlay_removed": true,
+  "capture_sha256": "aa69146dc5827afdd18529d1bdd57971154c689d2b5aa373838737819d0ac977"
+}

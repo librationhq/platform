@@ -1,0 +1,17 @@
+test_worker_commits_capture_before_provider_and_drafts_exactly_once (inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once) ... FAIL
+
+======================================================================
+FAIL: test_worker_commits_capture_before_provider_and_drafts_exactly_once (inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 681, in test_worker_commits_capture_before_provider_and_drafts_exactly_once
+    self.assertEqual(self.snapshot(card)['card'][0], 'understanding')
+AssertionError: 'triage_review' != 'understanding'
+- triage_review
++ understanding
+
+
+----------------------------------------------------------------------
+Ran 1 test in 10.349s
+
+FAILED (failures=1)

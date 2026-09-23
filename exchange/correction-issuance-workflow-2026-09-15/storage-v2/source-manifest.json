@@ -1,0 +1,112 @@
+{
+  "status": "Frozen maker storage cure for independent rechecks; historical component evidence only; no HTTP/access/numbering/P0/enactment approval",
+  "date": "2026-09-15",
+  "submitted_files": [
+    {
+      "target": "db/migrations/0130_correction_operations_keep_their_input.sql",
+      "candidate_path": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/files/db/migrations/0130_correction_operations_keep_their_input.sql",
+      "candidate_sha256": "3ebee6dbf8ef0b689c8e0ab87e2428b5babc2bd106c40830bd08167499f299a9",
+      "actual_original_sha256": null,
+      "checkpoint_path": "exchange/correction-issuance-workflow-2026-09-15/storage-checkpoint-20/files/db/migrations/0129_correction_operations_keep_their_input.sql",
+      "checkpoint_sha256": "3e5add5976cc82fbac26c092e82aa34125c3b7b5bf3ada67f6c47a503d9e758b",
+      "changed_from_checkpoint": true
+    },
+    {
+      "target": "packages/spine/notify/correction_operations.py",
+      "candidate_path": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/files/packages/spine/notify/correction_operations.py",
+      "candidate_sha256": "e08691ed98b4748ce5f0e96293362cb72c0ba45f849f8a5cdf1601f2019631bd",
+      "actual_original_sha256": null,
+      "checkpoint_path": "exchange/correction-issuance-workflow-2026-09-15/storage-checkpoint-20/files/packages/spine/notify/correction_operations.py",
+      "checkpoint_sha256": "e08691ed98b4748ce5f0e96293362cb72c0ba45f849f8a5cdf1601f2019631bd",
+      "changed_from_checkpoint": false
+    },
+    {
+      "target": "packages/spine/tests/test_correction_operations.py",
+      "candidate_path": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/files/packages/spine/tests/test_correction_operations.py",
+      "candidate_sha256": "d55e77e99c1e78f3f35dbcd1cbb02cf3afcfe42277d89b4f7621c3e06d9315d8",
+      "actual_original_sha256": null,
+      "checkpoint_path": "exchange/correction-issuance-workflow-2026-09-15/storage-checkpoint-20/files/packages/spine/tests/test_correction_operations.py",
+      "checkpoint_sha256": "14afc03e50c4b2e6be6383a1b9940c74f5dce39a2bc87c2f230f71135af0949b",
+      "changed_from_checkpoint": true
+    }
+  ],
+  "parent_manifest": "exchange/correction-staging-receipt-2026-09-15/source-manifest.json",
+  "parent_manifest_sha256": "6c1522ef744daf1cb8b224074c6ada1438beec60353c8d24315455fdf7a233dd",
+  "dependency_manifest_sha256": "5e570242714d2f7a32ab8cd1e13c8479fd5725b45ff41820707bf8069127f294",
+  "patches": {
+    "candidate.patch": "44e1ff411f19ed5cbed33d8a5a4d09e75b6ffb02c164df6d9677a14641e87de1",
+    "guard-only.patch": "771f0374b7b85105b1ba794b60264acce8bb5d61bb1a69bba013735048c8791c"
+  },
+  "historical_runtime_migration": {
+    "final_target": "db/migrations/0130_correction_operations_keep_their_input.sql",
+    "actual_test_path": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/green01/0129_correction_operations_keep_their_input.sql",
+    "actual_test_sha256": "75db585aefb4b7f272bbb2fa0214d09210c9fd0a5f5ce43510e3e0b7f4c19cbc",
+    "transformation": [
+      {
+        "from": "VALUES ('0130',",
+        "to": "VALUES ('0129',"
+      },
+      {
+        "from": "-- 0129 atomically",
+        "to": "-- 0128 atomically"
+      }
+    ],
+    "meaning": "Only a 129-migration historical component over exact parent128. Final allocation0130 is reserved for coordinated numbering; no P0/current integration claim."
+  },
+  "tests": {
+    "red": "red01/summary.json",
+    "green": "green01/summary.json",
+    "ordinary_discovered_count": 28,
+    "methods": {
+      "CorrectionOperations": [
+        "test_pending_original_payload_and_subject_cannot_move",
+        "test_atomic_handoff_seals_actual_original_and_allows_raw_cleanup",
+        "test_deleted_pending_identity_cannot_be_inserted_or_updated_back",
+        "test_metadata_cannot_be_rebound_removed_or_truncated_even_in_replica_mode",
+        "test_operation_and_stage_rollback_together",
+        "test_association_requires_actual_pending_actor_and_tenant",
+        "test_quarantine_transfer_remains_exact_then_redaction_is_unavailable",
+        "test_supported_handoff_wait_keeps_original_input_until_fold",
+        "test_old_repeatable_read_cannot_rewrite_newly_bound_input",
+        "test_old_repeatable_read_cannot_reinsert_deleted_operation_identity",
+        "test_nested_operation_record_returns_actual_identity_and_read_only_receipt_is_allowed",
+        "test_absent_key_wait_and_equivalent_uuid_retry_find_one_actual_stage",
+        "test_repeatable_read_refuses_new_staging_identity_and_operation_insertion",
+        "test_insert_cannot_reuse_deleted_pending_id_after_commit_wait",
+        "test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait",
+        "test_bulk_insert_rolls_back_earlier_unowned_row_after_ownership_wait",
+        "test_owner_rollback_retains_original_for_both_waiting_writes",
+        "test_one_transaction_stage_operation_fold_and_cleanup_keeps_exact_sealed_source",
+        "test_before_and_after_guards_are_always_with_fresh_snapshot_function",
+        "test_operator_deactivation_winning_row_wait_refuses_capture_and_rolls_back",
+        "test_foreign_session_cannot_read_or_lock_retained_operation"
+      ],
+      "CorrectionOperationSource": [
+        "test_actual_current_source_relation_can_be_captured",
+        "test_uncaptured_named_source_and_no_harmed_people_remain_recordable",
+        "test_source_notice_must_match_actual_staged_reference",
+        "test_helper_validates_actual_signed_relation_and_sparse_audience",
+        "test_missing_wrong_card_snapshot_and_bad_hash_are_uncaptured_not_issuance_gates",
+        "test_changed_source_relation_refuses_staging_and_metadata_together",
+        "test_recorded_source_remains_exact_after_lawful_withdrawal_without_history_reselection"
+      ]
+    }
+  },
+  "evidence": {
+    "run.py": "24658a915f4711bcc59728dde26dadad82a039031f91d0038b0a8ffcfd35016a",
+    "PLAN.md": "fbb74d074ef5607bec59ef44cb96bc6c77057e929e8c278e7e385a90e9e52708",
+    "red01/inputs.json": "4ac1f97dc0cb87c5679ffe503d21e0b18f16274a69c4f517a876dc7357ff6b95",
+    "red01/summary.json": "367b087d8e56876444ffe830f2ce6b6e82edb79caa369c2c01c8124b3780b6c3",
+    "red01/pg.txt": "2e8ede923925bb94a21b903e78f04097b8e65e5212a1c4e36b71979c432ef780",
+    "red01/runtime-sources.json": "bc532dc7bcf502b94b56c6bd6bd3523ec727839e30759f531df6de13c4d0f2f1",
+    "green01/inputs.json": "2314b78217e304b6563043f9657dd3e98037a45466fce55f7f52dbe8aa8dfa18",
+    "green01/summary.json": "fb15ab66b8867402cce8504d3f890567c9129d29637afa51d7a50409bfe3932d",
+    "green01/pg.txt": "154f54a5168dbe80382578895fc26f7167dc47035ce4a709f61904c564732508",
+    "green01/runtime-sources.json": "2175d0860ce1f15617546210e8fd65e477fe0729b1d43b83ee1e0e266b6dd620",
+    "reconstruction.json": "0e87028bb42a37029791c14b3991506ccc794958df43e5ceba5a2eb9e95786ed",
+    "evidence/upstream/independent-review.md": "323b0f226626fe337ff80636eeebe19b2ee6cdd35204dc7c18e9341605de7a5b",
+    "evidence/upstream/evidence-manifest.json": "7767670e8174f1390c5f65812e994cdbabc90a49d6a7013aece37082524d4be5",
+    "evidence/upstream/probes.py": "3d19f16175b464e4f083d4de63ae129150a62d97d756b39d0192f371d8e17750",
+    "evidence/upstream/fold_followup.py": "de69fbabf4bc6d45dd1dd8379002b6c635b19869d6f8f7b11ac9af3f7ceeabcb"
+  }
+}

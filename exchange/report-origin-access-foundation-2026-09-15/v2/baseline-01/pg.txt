@@ -1,0 +1,21 @@
+test_intermediate_card_shred_must_not_be_forgotten_after_second_move (report_origin_review_replay.IndependentOrigin.test_intermediate_card_shred_must_not_be_forgotten_after_second_move) ... FAIL
+
+======================================================================
+FAIL: test_intermediate_card_shred_must_not_be_forgotten_after_second_move (report_origin_review_replay.IndependentOrigin.test_intermediate_card_shred_must_not_be_forgotten_after_second_move)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/v2/replayed/probes.py", line 56, in test_intermediate_card_shred_must_not_be_forgotten_after_second_move
+    self.assertEqual(after,[(True,None,None)],'A copy made under a later card must not recover content after that card was shredded and the report moved again')
+AssertionError: Lists differ: [(False, {'paraphrase': 'fictional derived text'}, b'\x01')] != [(True, None, None)]
+
+First differing element 0:
+(False, {'paraphrase': 'fictional derived text'}, b'\x01')
+(True, None, None)
+
+- [(False, {'paraphrase': 'fictional derived text'}, b'\x01')]
++ [(True, None, None)] : A copy made under a later card must not recover content after that card was shredded and the report moved again
+
+----------------------------------------------------------------------
+Ran 1 test in 15.477s
+
+FAILED (failures=1)

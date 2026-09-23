@@ -1,0 +1,4 @@
+import {fileURLToPath} from 'node:url'
+import {defineConfig} from '../../web/node_modules/vitest/dist/config.js'
+import react from '../../web/node_modules/@vitejs/plugin-react/dist/index.js'
+export default defineConfig({root:fileURLToPath(new URL('./base/web',import.meta.url)),cacheDir:fileURLToPath(new URL('./cache-base',import.meta.url)),plugins:[react()],test:{environment:'jsdom',globals:true,css:true,include:["src/console/CaseReadFocus.test.tsx", "src/console/CaseReadFailure.test.tsx", "src/console/DeliveryFailure.test.tsx", "src/console/CaseRoom.test.tsx", "src/console/SuppressionCauses.test.tsx", "src/console/noticeReview.test.tsx", "src/console/NoticeActions.test.tsx", "src/console/ConsoleShell.test.tsx", "src/console/SessionPropagationMatrix.test.tsx", "src/console/SessionRecoveryFocus.test.tsx", "src/console/SessionRecoveryCommitGap.test.tsx", "src/console/ApprovalReview.test.tsx", "src/console/ReviewConfirm.test.tsx"],reporters:['verbose']}})

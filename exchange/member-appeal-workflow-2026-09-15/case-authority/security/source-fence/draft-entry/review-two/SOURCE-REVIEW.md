@@ -1,0 +1,9 @@
+Bounded source approval; no runtime or landing approval.
+
+Reviewed candidate `draft.py` SHA256 `365f5aa96f7c7d57f222882651a32571dcad0f55428a1c6b344650180f769c69`, exact patch `9b7ba452c4b9e6a9ae2d7911d3b311d18015cb561e9b5404dddcaddc2de5e9c1`, README, selected parent function/assessment chain and actual source-fence helper. All seven input/artifact bindings in manifest `50d6955ccbfbb0d6ca97246cc1336447361fb8bdbfd58285974bf68933f9a9b1` match. The worker binding was hash-checked only; no new worker behavior was reviewed. A stdlib AST comparison and exact unified-diff comparison confirm the sole changes are the declared import and one entry call.
+
+The call follows existing urgency validation and precedes `_assess`, including its no-recipient path, lineage locking, snapshot production and later audience insertion. This closes the specific ordering gap left by the later compose hook. The selected helper requires the actual owned READ COMMITTED transaction, rejects a prior shared-mode upgrade and reacquires the real exclusive lock on repeated entry. It neither authorizes a person nor commits the caller's work.
+
+No material defect found in this narrow source change. The instruction fixture must still enter exclusive mode before its own card/parent writes. This leaf entry supplies no whole-function rollback if a caller catches an exception and commits partial work; its README states that correctly. The two unchanged worker callers, other `_assess` consumers, full import closure and actual lock/rollback schedules remain separate obligations. The preserved historical autocommit comment does not describe the prospective owned composition.
+
+No product imports, SQL, tests, services or environmental changes were executed for this review. I authored the independent instruction tests, not this candidate.

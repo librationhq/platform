@@ -1,0 +1,37 @@
+{
+  "run": 1,
+  "success": false,
+  "failures": [
+    [
+      "__main__.IndependentRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/reviewer-one/continuation_probe.py\", line 71, in test_regular_continuation_rechecks_sending_after_real_notice_lock_wait\n    self.assertNotIn({'notice_id':item[1],'continued':'notice_active'},state['continued'],'Regular continuation must not claim activation after current sending wins the wait')\nAssertionError: {'notice_id': '95cdfc5a-6177-4c38-845d-30425bd54e4d', 'continued': 'notice_active'} unexpectedly found in [{'notice_id': '95cdfc5a-6177-4c38-845d-30425bd54e4d', 'continued': 'notice_active'}] : Regular continuation must not claim activation after current sending wins the wait\n"
+    ]
+  ],
+  "errors": [],
+  "observations": {
+    "post_wait_activation": {
+      "pid": 988,
+      "continued": [
+        {
+          "notice_id": "95cdfc5a-6177-4c38-845d-30425bd54e4d",
+          "continued": "notice_active"
+        }
+      ],
+      "notice_state": "notice_active",
+      "delivery_state": "sending",
+      "receipt": {
+        "outbox_id": "b7934369-0cc8-4d6b-bbe1-b8202d6e31a9",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      }
+    }
+  },
+  "seconds": 17.599877499975264,
+  "input_count": 278,
+  "post_run_inputs_unchanged": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "owned_worker_absent": true
+}

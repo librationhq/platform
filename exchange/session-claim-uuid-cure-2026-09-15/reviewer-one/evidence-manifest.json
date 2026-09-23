@@ -1,0 +1,28 @@
+{
+  "status": "Frozen independent review ONE; bounded technical approval of the exact two-target cure",
+  "report_sha256": "7c81e05a5310a082943082a9fa974d099f88a5c60c57d290701170406cf95087",
+  "files": {
+    "REPORT.md": "7c81e05a5310a082943082a9fa974d099f88a5c60c57d290701170406cf95087",
+    "baseline01/historical-inputs.json": "5553857506b20e84eab99235bf31d3f9669ff13436b8a0bffa734f75fcaf1601",
+    "baseline01/inputs.json": "5f54f30a18183c925993556f10f5a3f4b9b3c97b5a17bdc1e392b968fd73c9a3",
+    "baseline01/probes.py": "87653387ca394c91d002eaf92fe4ef50f18ade3d31bc75254fd31067b3faa1a3",
+    "baseline01/results.json": "080e531cacac795caebda31870a455c76f624d284e4ca83aba5dbe17c374170f",
+    "baseline01/run.py": "71b203c1cfd03434109241de9877b449395e575ce38983fac104ef7eccefdde3",
+    "baseline01/run_env.py": "54b3f0a1e550a8a94f232547b8e7c5c3c403918e72c8603b2f0a2a7dbf6c3da7",
+    "baseline01/runtime-sources.json": "4a6a6f0031a6d598ac6fd1eabac26f9f6321031b22b9ce9b4bde938d566d7371",
+    "baseline01/tests.txt": "99fedb76fdb1c845a15cc5e8ef2fc5e6f38119f4d89a4ddc7b515e6727dc3e19",
+    "candidate01/historical-inputs.json": "5553857506b20e84eab99235bf31d3f9669ff13436b8a0bffa734f75fcaf1601",
+    "candidate01/inputs.json": "da202409a6ef0e79dd6445b634aed11bbb99b385de9d6c8a876cc3a59a092bad",
+    "candidate01/probes.py": "87653387ca394c91d002eaf92fe4ef50f18ade3d31bc75254fd31067b3faa1a3",
+    "candidate01/results.json": "d9b74f2a32548117165f7a4da1926b20a7ee2ff6b4fb559d6e017d51ad927ee3",
+    "candidate01/run.py": "71b203c1cfd03434109241de9877b449395e575ce38983fac104ef7eccefdde3",
+    "candidate01/run_env.py": "54b3f0a1e550a8a94f232547b8e7c5c3c403918e72c8603b2f0a2a7dbf6c3da7",
+    "candidate01/runtime-sources.json": "f550e774c5b7471f98fb3c859c0d0ba8bc6229cf6f6a2e4d3b50d2649cb0c46b",
+    "candidate01/tests.txt": "440228974aa7899ef75ac7776d23a45eb3c142b5ebe843a599c25e1ac494bd3e",
+    "probes.py": "87653387ca394c91d002eaf92fe4ef50f18ade3d31bc75254fd31067b3faa1a3",
+    "run.py": "71b203c1cfd03434109241de9877b449395e575ce38983fac104ef7eccefdde3",
+    "run_env.py": "54b3f0a1e550a8a94f232547b8e7c5c3c403918e72c8603b2f0a2a7dbf6c3da7",
+    "source-verification.json": "6751badb5f6933a603fbfb94652705b64307b12c0832cc80288eff388dde9f4d",
+    "verify.py": "8586d0acd7fae8a28a97be765f4cab0b40f6daf2ec01fe15fd38c4976f173d4e"
+  }
+}

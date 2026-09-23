@@ -1,0 +1,185 @@
+"""Q-25 (ruled card 7): the ONE lawful way to throw the kill switch.
+
+**AND SINCE THE C1b CURE-3 DOOR THIS FILE OWNS THE SHARED PYTHON-SIDE
+READING THE COMPOSE/CONFESSION CALL SITES REFUSE ON**
+(`_refuse_under_freeze`, below — three call sites, one copy). NOT the
+only reading in the tree, deliberately: the dispatch fence keeps its OWN
+reads of these same rows (`current_epoch`, `verify_hold_epoch` — public,
+imported by `send.py` — and the outbox's in-SQL legs) — consolidating
+those here would put the fence's teeth behind one import, which is how a
+refactor weakens a fence. It
+was born inside `notify/confession.py`, which made canon's two-person
+requirement a property of ONE FUNCTION rather than of the act — a
+confession composed and approved through `compose.py` directly never met
+it. The reading moved to the module that owns the switches so both
+callers import ONE copy: two readings of one switch is a disagreement
+waiting to happen, which the helper's own docstring already said about
+its two call sites.
+
+The fence READS the freeze rows; until now nothing wrote them but bare
+SQL — the gravest control in the system carried no name. `set_freeze`
+declares the named human to the schema (`app.freeze_actor` /
+`app.freeze_reason`, LOCAL to this transaction) and flips the state;
+**0083's triggers write the episode**, which is why this file no longer
+does. That is the difference between a claim and a bind: the episode is
+not written because this function remembered to, it is written because
+the flip cannot happen otherwise. The log is INSERT-only (0083) —
+unfreezing is a new episode, never an erasure.
+"""
+from __future__ import annotations
+import json
+from uuid import UUID
+
+from packages.spine.reasons import has_visible_character
+
+
+def lock_freeze_scope(cur, tenant_id, *, shared=False):
+    """Coordinate supported freeze writes and correction eligibility checks.
+
+    The global key and canonical tenant keys are independent. A correction
+    reader takes shared global then shared tenant locks; set_freeze writes
+    one scope exclusively. Arbitrary privileged SQL is outside this protocol.
+    """
+    scope = 'global' if tenant_id is None else str(UUID(str(tenant_id)))
+    function = 'pg_advisory_xact_lock_shared' if shared else 'pg_advisory_xact_lock'
+    cur.execute(f'SELECT {function}(hashtextextended(%s, 0))',
+                (f'correction-freeze:v1:{scope}',))
+
+
+def lock_correction_freeze(cur, tenant_id):
+    lock_freeze_scope(cur, None, shared=True)
+    lock_freeze_scope(cur, tenant_id, shared=True)
+
+
+def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
+               tenant_id: str | None = None) -> None:
+    """Throw or lift a send freeze, attributably. Global when
+    `tenant_id` is None. Refuses an unnamed actor or an empty reason —
+    'a named human always in the loop' applies most exactly here, and
+    since 0083 the schema refuses it too (this check is the earlier,
+    kinder error, never the only one).
+
+    **THIS IS AN ACT, NOT A SETTING, AND IT IS NOT IDEMPOTENT.** Since
+    the fourth Q-25 door, 0083 REFUSES BY NAME a write that puts a
+    switch where it already is ('this switch is already where you are
+    putting it') rather than passing it over and dropping the reason you
+    gave with it. A caller that wants a STATE — a fixture seating the
+    world, a console offering a toggle — reads the switch first and calls
+    this only when it has to move; a caller that means an ACT calls it
+    and lets the refusal be heard. The fence's reading is the reading
+    that counts when there is no row: a missing campus row is NOT FROZEN,
+    a missing platform row is FROZEN (send.py's two COALESCEs).
+    **AND SINCE THE FIFTH DOOR THAT COVERS AN ARRIVAL TOO**: calling this
+    with `frozen=False` on a campus that has no row yet is refused by the
+    same sentence, because the fence already reads that campus as open —
+    a first row seated OPEN is a non-act wearing an INSERT. A campus's
+    first row lands only on its first throw. The platform row cannot be
+    absent at all any more (0083 refuses its DELETE, TRUNCATE and
+    re-key), so `tenant_id=None` is always an UPDATE."""
+    if not (has_visible_character(actor_ref)
+            and has_visible_character(reason)):
+        # The reason half was `not reason`, which passed a SINGLE SPACE —
+        # weaker even than the `.strip()` its siblings used, on the gravest
+        # switch in the product. `has_visible_character` closes both that and
+        # the zero-width class (`packages/spine/reasons.py`, which carries the
+        # driven table: this route answered **200** to `reason="​"` and
+        # really did stop the campus).
+        raise ValueError("a freeze needs a named human and a reason — "
+                         "the gravest switch is never anonymous")
+    with conn.transaction(), conn.cursor() as cur:
+        lock_freeze_scope(cur, tenant_id)
+        # LOCAL: the name governs this flip and dies with the
+        # transaction, so the next statement on this connection cannot
+        # ride a name it never gave.
+        cur.execute("SELECT set_config('app.freeze_actor', %s, true),"
+                    " set_config('app.freeze_reason', %s, true)",
+                    (actor_ref, reason))
+        if tenant_id is None:
+            # version/updated_at are 0068's `send_policy_bump` trigger's
+            # to write on both tables — a writer that also wrote them was
+            # a second author of one fact.
+            cur.execute(
+                "UPDATE spine.send_policy SET value = %s "
+                "WHERE policy_key = 'global_send_freeze'",
+                (json.dumps({"frozen": frozen}),))
+            if cur.rowcount != 1:
+                # the ratified row (0067) is missing: the fence reads it
+                # to decide whether bytes may move, so a silent no-op
+                # here would report a freeze that was never thrown. Since
+                # the fifth door this is a belt against a database BELOW
+                # 0083 — from 0083 on, the row's absence cannot be made.
+                raise RuntimeError(
+                    f"the global_send_freeze row is missing (rows touched: "
+                    f"{cur.rowcount}) — the switch was NOT thrown")
+        else:
+            # the conflict arm sets `frozen` and NOTHING ELSE: 0083's
+            # BEFORE seat ASSIGNS thrown_by/reason from the GUCs, so
+            # `DO UPDATE SET thrown_by = EXCLUDED.thrown_by` was a second
+            # author writing the same fact one statement earlier — inert
+            # on a good day and a disagreement waiting to happen on any
+            # other. One writer per fact.
+            cur.execute(
+                "INSERT INTO spine.tenant_send_freeze (tenant_id, frozen,"
+                " thrown_by, reason) VALUES (%s, %s, %s, %s) ON CONFLICT "
+                "(tenant_id) DO UPDATE SET frozen = EXCLUDED.frozen",
+                (tenant_id, frozen, actor_ref, reason))
+
+
+def _refuse_under_freeze(cur, tenant_id: str, *, composed: bool,
+                         leaves: str | None = None) -> None:
+    """Canon (ARCHITECTURE.md:695-698): under an active send-freeze a
+    correction requires TWO-PERSON approval, and that ceremony is unbuilt.
+
+    **READ THE WAY THE FENCE READS IT, because a second reading of one
+    switch is a disagreement waiting to happen.** Missing PLATFORM row =
+    FROZEN (fail closed); absent CAMPUS row = unfrozen. Both are checked:
+    canon says "an active send-freeze" and the global switch is one.
+
+    One function, every call site — C1b's entry check and pre-commit
+    re-check, and `compose.record_approval`'s lineage check — because two
+    copies of one switch reading is the exact disagreement this
+    docstring's first paragraph warns about.
+
+    **`leaves` NAMES WHAT THE REFUSAL LEAVES BEHIND, AND IT EXISTS
+    BECAUSE THE DEFAULT SENTENCE WOULD OTHERWISE LIE AT THE NEW CALL
+    SITE.** From C1b's entry check nothing has been composed yet, so the
+    un-composed branch is exact. From `record_approval` a DRAFT already
+    exists — composed either by an earlier COMPLETED act (standalone:
+    the draft survives this refusal) or by the SAME still-open confession
+    act (C1b's path: the whole act, draft included, rolls back) — which
+    is why that call site's `leaves` sentence names both fates as
+    conditional rather than asserting either one (door 5 caught the
+    first wording asserting only the committed-earlier fate — false from
+    exactly the caller the kwarg exists to serve). The switch reading is
+    shared; what each refusal says it left is the caller's own fact.
+    """
+    cur.execute(
+        "SELECT COALESCE((SELECT (p.value->>'frozen')::boolean "
+        "                 FROM spine.send_policy p "
+        "                 WHERE p.policy_key = 'global_send_freeze'), true), "
+        "       COALESCE((SELECT f.frozen "
+        "                 FROM spine.tenant_send_freeze f "
+        "                 WHERE f.tenant_id = %s), false)",
+        (tenant_id,))
+    global_frozen, tenant_frozen = cur.fetchone()
+    if not (global_frozen or tenant_frozen):
+        return
+    which = "GLOBAL" if global_frozen else "campus"
+    when = ("was thrown WHILE this confession was being composed and "
+            "approved" if composed else "is live")
+    left = leaves or ("the whole act — notice, audience slot, approval and "
+                      "staged events — is rolled back" if composed else
+                      "nothing has been composed and nothing approved")
+    raise ValueError(
+        f"the {which} send FREEZE {when}, and canon "
+        "(ARCHITECTURE.md:695-698) requires a correction under "
+        "an active send-freeze to carry TWO-PERSON approval "
+        "(E9.3-class) — the freeze exists precisely for the "
+        "compromised-approver / channel-hijack case that a "
+        "single-approver correction would re-open. This piece "
+        "approves on ONE named human's authority and the "
+        "two-person ceremony is NOT BUILT, so the confession "
+        f"is refused rather than flown on the one signature the "
+        f"freeze was thrown to distrust: {left}. Lift the freeze "
+        "(notify/freeze.py, which records who and why) or build "
+        "the second-approver ceremony")

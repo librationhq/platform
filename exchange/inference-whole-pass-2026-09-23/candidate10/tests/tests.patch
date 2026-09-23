@@ -1,0 +1,130 @@
+--- a/test_dispatch_sources_candidate.py
++++ b/test_dispatch_sources_candidate.py
+@@ -30,6 +30,9 @@
+  'test_source_reader_and_withdrawal_both_actual_lock_orders',
+  'test_ordinary_owner_cross_tenant_and_metadata_transfer_boundary',
+  'test_batched_versions_preserve_pairs_transfer_and_original_order',
++ 'test_multi_attempt_inventory_is_shared_but_dependencies_stay_exact',
++ 'test_multi_attempt_identity_bounds_and_pass_scope_refuse',
++ 'test_multi_attempt_both_lock_orders_and_savepoint_freshness',
+ )
+ METHODS=()  # Disabled until independent test/selection/instrument review.
+ 
+@@ -510,5 +513,116 @@
+             original_order_preserved=True,attempt=str(case['args']['attempt_id']))),flush=True)
+ 
+ 
++    def batch_case(self):
++        case=self.captured_case(step='u2')
++        first=self.args(case,step='u1'); self.admit(first)
++        third=self.args(case,step='u3',dependencies=case['args']['dependency_run_ids'])
++        self.admit(third)
++        return case,(third['attempt_id'],first['attempt_id'],case['args']['attempt_id'])
++
++    def batch(self,identities,*,conn=None,tenant=None):
++        tenant=tenant or self.tenant
++        return self.owned(conn or self.runner,lambda c:inspector.inspect_dispatch_sources_batch(c,
++            tenant_id=tenant,attempt_ids=identities),tenant=tenant)
++
++    def test_multi_attempt_inventory_is_shared_but_dependencies_stay_exact(self):
++        case,identities=self.batch_case()
++        dependency=case['args']['dependency_run_ids'][0]
++        # First ID order intentionally follows u3/u1/u2, not stage or UUID order.
++        # Single reads are compatibility witnesses; literal metadata assertions
++        # below independently establish the expected exact dependency projection.
++        with tenancy.tenant_transaction(self.runner,tenant_id=str(self.tenant)):
++            prior=tuple(inspector.inspect_dispatch_sources(self.runner,tenant_id=self.tenant,
++                attempt_id=identity) for identity in identities)
++            with self.watch_version_rows(self.runner) as transferred:
++                current=inspector.inspect_dispatch_sources_batch(self.runner,
++                    tenant_id=self.tenant,attempt_ids=identities)
++            self.assertEqual(current,prior)
++            self.assertEqual(transferred['queries'],1)
++            transferred_pairs={row[:2] for row in transferred['rows']}
++            self.assertEqual(transferred_pairs,set().union(*(
++                {(v.kind,v.source_id) for v in item.versions} for item in current)))
++            self.assertEqual(len(transferred['rows']),len(transferred_pairs))
++        self.assertEqual(tuple(v.attempt_id for v in current),identities)
++        for item,deps in zip(current,((dependency,),(),(dependency,))):
++            self.no_authority(item,status='observed')
++            self.assertEqual(item.pass_handle,case['handle'])
++            self.assertEqual(item.capture_id,case['cap'].capture_id)
++            self.assertEqual(item.dependency_run_ids,deps)
++            self.assertEqual([(v.source_id,v.captured_revision,v.live)
++                for v in item.versions if v.kind=='ai_run'],[(v,None,True) for v in deps])
++            self.assertEqual([r.report_id for r in item.reports],[r.report_id for r in case['cap'].reports])
++            self.assertEqual({d.dek_id for d in item.deks},{case['deks'][0][0]})
++        print('DISPATCH_MULTI_ATTEMPT '+json.dumps(dict(attempts=3,version_queries=1,
++            empty_dependency_projection=True,exact_id_order=True,no_authority=True)),flush=True)
++
++    def test_multi_attempt_identity_bounds_and_pass_scope_refuse(self):
++        case,identities=self.batch_case()
++        for wrong in ((),list(identities),(identities[0],identities[0]),
++                      tuple(uuid4() for _ in range(9)),(str(identities[0]),),
++                      (identities[0],uuid4())):
++            with self.subTest(shape=type(wrong).__name__,length=len(wrong)):
++                with self.assertRaises(inspector.DispatchSourcesUnavailable):self.batch(wrong)
++        unrelated=self.captured_case()
++        with self.assertRaises(inspector.DispatchSourcesUnavailable):
++            self.batch((identities[0],unrelated['args']['attempt_id']))
++        # A later generation on the SAME card is still a different retained
++        # pass; neither head movement nor shared reports permits mixing it in.
++        later=self.captured_case(card=case['card'])
++        with self.assertRaises(inspector.DispatchSourcesUnavailable):
++            self.batch((identities[0],later['args']['attempt_id']))
++        old=self.batch(identities)
++        self.assertTrue(all(item.pass_head_status=='superseded' for item in old))
++        with self.assertRaises(tenancy.TenantContextError):
++            inspector.inspect_dispatch_sources_batch(self.runner,tenant_id=self.tenant,
++                attempt_ids=identities)
++        with self.assertRaises(psycopg.errors.InsufficientPrivilege):self.batch(identities,conn=self.other)
++        foreign=uuid4()
++        self.admin.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) '
++            "VALUES(%s,%s,'Fictional batch foreign campus',true)",(foreign,'capture-'+foreign.hex))
++        self.admin.execute('INSERT INTO spine.case_security_fences(tenant_id) VALUES(%s)',(foreign,))
++        with self.assertRaises(inspector.DispatchSourcesUnavailable):self.batch(identities,tenant=foreign)
++        self.assertEqual(self.runner.info.transaction_status,TransactionStatus.IDLE)
++
++    def test_multi_attempt_both_lock_orders_and_savepoint_freshness(self):
++        case,identities=self.batch_case();dek=case['deks'][0][0]
++        with tenancy.tenant_transaction(self.app,tenant_id=str(self.tenant)):
++            envelope.shred_envelope(self.app,tenant_id=str(self.tenant),dek_id=str(dek))
++            waiting=self.start(self.runner_dsn,lambda c:self.batch(identities,conn=c))
++            self.blocked(waiting,self.app)
++        after=self.finish(waiting)
++        self.assertTrue(all('dek_shredded' in self.codes(item) for item in after))
++        case,identities=self.batch_case();dek=case['deks'][0][0]
++        with tenancy.tenant_transaction(self.runner,tenant_id=str(self.tenant)):
++            held=inspector.inspect_dispatch_sources_batch(self.runner,tenant_id=self.tenant,
++                attempt_ids=identities)
++            self.assertTrue(all(item.source_status=='observed' for item in held))
++            waiting=self.start(self.app_dsn,lambda c:self.shred(dek,conn=c))
++            self.blocked(waiting,self.runner)
++        self.finish(waiting)
++        self.assertTrue(all('dek_shredded' in self.codes(item) for item in self.batch(identities)))
++        # Rollback changes the actual same-owner source state. No memoized
++        # observation may survive a later call even inside this outer owner.
++        case,identities=self.batch_case();dek=case['deks'][0][0]
++        class UndoFixture(Exception):pass
++        with tenancy.tenant_transaction(self.app,tenant_id=str(self.tenant)):
++            before=inspector.inspect_dispatch_sources_batch(self.app,tenant_id=self.tenant,
++                attempt_ids=identities)
++            try:
++                with self.app.transaction():
++                    self.app.execute('UPDATE spine.dek_registry SET hold_scoped_rewrap=true '
++                        'WHERE tenant_id=%s AND dek_id=%s',(self.tenant,dek))
++                    changed=inspector.inspect_dispatch_sources_batch(self.app,tenant_id=self.tenant,
++                        attempt_ids=identities)
++                    self.assertTrue(all('hold_scope_authority_unknown' in self.codes(item) for item in changed))
++                    raise UndoFixture()
++            except UndoFixture:pass
++            restored=inspector.inspect_dispatch_sources_batch(self.app,tenant_id=self.tenant,
++                attempt_ids=identities)
++            self.assertEqual(restored,before)
++        print('DISPATCH_BATCH_ORDERING '+json.dumps(dict(writer_first=True,reader_first=True,
++            same_owner_write_visible=True,savepoint_rollback_fresh=True)),flush=True)
++
++
+ def load_tests(loader,tests,pattern):
+-    raise RuntimeError("Disabled source09 test candidate: independent selection and instrument review required.")
++    raise RuntimeError("Disabled source10 test candidate: independent selection and instrument review required.")

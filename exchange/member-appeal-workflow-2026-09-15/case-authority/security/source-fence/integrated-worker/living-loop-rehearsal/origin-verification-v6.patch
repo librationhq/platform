@@ -1,0 +1,29 @@
+--- run_db-v5.py
++++ run_db-v6.py
+@@ -16,9 +16,9 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[6]
+-OUTPUT = HERE / 'run04'
+-SELECTION = HERE / 'SELECTION-v5.json'
+-SELECTION_SHA = 'bcdfdd99d8911ba47b474d50fd8cce2be822b04b1a8ccce54e037560bcb16c72'
++OUTPUT = HERE / 'run05'
++SELECTION = HERE / 'SELECTION-v6.json'
++SELECTION_SHA = '08433d4190129783579abe190030fa61f15e0d033c8ccd60bd30adc0fdc1044c'
+ DOCKER = '/usr/local/bin/docker'
+ DOCKER_SHA = 'e3d9f77f123981d274c1d8d37376ac857b84997a77d40d7d2ec25d99df8b5743'
+ DOCKER_HOST = 'unix:///Users/deepankerseth/.docker/run/docker.sock'
+@@ -88,6 +88,13 @@
+     modules['packages.spine.api.app'] = selection['intake_app_override']
+     modules['packages.spine.intake.intake'] = selection['intake_override']
+     modules[prep['test_alias']] = successor['test_module']
++    expected_overrides = {
++        'packages.spine.understand.pipeline', 'packages.spine.walk',
++        'packages.spine.route.apply', 'packages.spine.verification',
++        'packages.spine.notify.confession', 'packages.spine.criteria.people'}
++    if set(selection['integration_overrides']) != expected_overrides:
++        raise RuntimeError('The reviewed six-module integration scope differs.')
++    modules.update(selection['integration_overrides'])
+     if len(modules) != 94 or digest(modules) != selection['module_map_sha256']:
+         raise RuntimeError('LivingLoop module scope changed.')
+     imports = {name: bind(entry) for name, entry in modules.items()}

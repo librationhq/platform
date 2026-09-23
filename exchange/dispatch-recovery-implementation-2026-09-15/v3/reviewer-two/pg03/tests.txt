@@ -1,0 +1,17 @@
+test_zz_urn_snapshot_cannot_abort_independent_worker_recovery (probes.Review.test_zz_urn_snapshot_cannot_abort_independent_worker_recovery) ... ERROR
+
+======================================================================
+ERROR: test_zz_urn_snapshot_cannot_abort_independent_worker_recovery (probes.Review.test_zz_urn_snapshot_cannot_abort_independent_worker_recovery)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-two/probes.py", line 200, in test_zz_urn_snapshot_cannot_abort_independent_worker_recovery
+    manual_send=send.resume_send(self.conn,tenant_id=T,notice_id=healthy[1],adapter=adapter)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/send.py", line 1059, in resume_send
+    raise ValueError(
+ValueError: resume_send is for a stranded 'dispatching' notice; '24437ea5-42fe-4d97-81be-b8d2951969d3' is 'notice_active' — an approved notice goes through the fence, never around it
+
+----------------------------------------------------------------------
+Ran 1 test in 15.711s
+
+FAILED (errors=1)

@@ -1,0 +1,114 @@
+{
+  "scope": "T0/off-cliff prospective expiration ownership; source-only, no target imports or execution.",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/worker.py",
+      "sha256": "cde65026aaea60e5e9f3b02dadfdc49900a503f2d7b5200ab202f4c7c9594dd3"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/lifecycle.py",
+      "sha256": "971f5c44bb682308bc7b4c962f679305cf139aa74db0f723f4ed907947e6c413"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/ENTRY-DESIGN.md",
+      "sha256": "124d1be112e733e30b1cc1231152f27a67edf93f842bee1b8d44985f2f9d592d"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/worker.py",
+      "sha256": "72ef5060afe3b9e369b179813cd2e5c05df42307102f0c89ae856348b3f8d96d"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/lifecycle.py",
+      "sha256": "6d809ff7ae55704abdd3246155a247839b51e54780b02137e60b9ddcb7aa4326"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/worker.patch",
+      "sha256": "3e24ad571e0dc0c192872ce5ff2a4eb3c804a619cee69558be416da1c7d7ff91"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/lifecycle.patch",
+      "sha256": "a4e87264dbe00e52aaf15c3ada0383319f38d5e0d17d1cf9917bfdaa154dd291"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/README.md",
+      "sha256": "d4054f8083af5b6b7c6685716d7467618d89b38b2871d04119486dcac006f05f"
+    }
+  ],
+  "static_checks": [
+    {
+      "file": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/worker.py",
+      "changed_existing_definitions": [
+        "_expire",
+        "beat"
+      ],
+      "new_definitions": [],
+      "byte_identical_other_definitions": [
+        "_stop_requested",
+        "_connect",
+        "_pending_cards",
+        "_recover_sealed_strand",
+        "_require_draft_database",
+        "_recover_sealed_strand_owned",
+        "_understand",
+        "_arm_approved",
+        "_pending_items",
+        "_dispatch",
+        "_ratified_claims",
+        "_route_ratified_owned",
+        "_route_ratified",
+        "_unanchored_cards",
+        "_seal",
+        "_mark_beat",
+        "_sweep",
+        "durable_health",
+        "_taxonomy_release_in_force",
+        "understanding_gaps",
+        "_ingredients",
+        "assemble_understanding",
+        "_log_beat",
+        "run_forever",
+        "_install_signal_handlers",
+        "main"
+      ],
+      "unchanged_count": 26,
+      "exact_unified_patch": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/worker.patch"
+    },
+    {
+      "file": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/lifecycle.py",
+      "changed_existing_definitions": [
+        "expire_due_notices"
+      ],
+      "new_definitions": [
+        "due_notice_ids",
+        "expire_due_notice"
+      ],
+      "byte_identical_other_definitions": [
+        "_end_notice",
+        "resolve_notice",
+        "expire_notice",
+        "withdraw_notice",
+        "reject_notice",
+        "withdraw_from_approved_notice"
+      ],
+      "unchanged_count": 6,
+      "exact_unified_patch": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/lifecycle.patch"
+    }
+  ],
+  "enumeration_refinement": "Actual caller owner and tenant assertion; no source fence for nonbinding due candidates. Frozen prior design remains unchanged.",
+  "durability": "Only worker per-notice owners preserve durable prefix. Direct expire_due_notices shares caller transaction. Errors propagate; close-after-commit failures cannot undo earlier commits.",
+  "runtime_status": "Not imported, executed, tested, allocated or qualified. No full worker/import/schema privilege closure claim."
+}

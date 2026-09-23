@@ -1,0 +1,16 @@
+{
+  "subject": "R8 exact model-qualification and attempt-outcome amendment",
+  "status": "Asked through request_user_input_async; tool returned accepted=true. Answer and ratification remain pending.",
+  "candidate": "AMENDMENT-CANDIDATE.md",
+  "candidate_sha256": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676",
+  "prior_settled_choice": "Founder answer 12: qualify the actual served model/version.",
+  "why_reserved": "New closed outcome/event vocabulary and guarded triage trigger; initial schema/safeguard merge remains reserved.",
+  "question": {
+    "title": "R8 — I recommend ratifying the exact twelve-clause model-qualification amendment in [the reviewed candidate](/Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md). It adds the runner-owned `qualification_unavailable` outcome and `understand.attempt_observed` event; preserves actual refusal, transport, timing and cost evidence; extends the existing guarded language-priority floor without changing its numerical condition; and protects separately human-ratified decisions. It requires working safety and metering consumers, qualification checks through dispatch and acceptance, and integrated verification. The alternative is to retain human handling for affected unqualified capabilities while revising the wording, delaying their completion. Do you ratify this exact amendment? Its schema/safeguard landing still requires your reserved merge; this grants no provider, spending, activation or parked-package authority.",
+    "options": [
+      "Ratify the reviewed amendment (Recommended)",
+      "Revise before ratification"
+    ]
+  },
+  "limits": "Preparation only. No implementation, landing, provider qualification or activation. Earlier seven asks plus this exact-amendment request remain pending: eight in total."
+}

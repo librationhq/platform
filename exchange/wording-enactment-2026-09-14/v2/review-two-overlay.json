@@ -1,0 +1,23 @@
+{
+  "root": "/private/tmp/libration-d10-review-two-lw0ttfyu",
+  "copied_public_paths": [
+    "A43_PANEL_SENTENCES.md",
+    "A44_PANEL_SENTENCES_2.md",
+    "design/console/DESIGN.md",
+    "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
+    ".github/workflows/ai-code-gates.yml",
+    "packages/spine/tests/test_console_panel_sentences.py",
+    "web/src/console/ConsoleShell.test.tsx",
+    "web/src/console/CaseRoom.tsx",
+    "web/src/console/ConsoleShell.tsx",
+    "web/src/console/Entry.tsx",
+    "web/src/console/Ledger.tsx",
+    "web/src/console/Storm.tsx",
+    "web/src/console/Dispatch.tsx",
+    "web/src/console/Holds.tsx",
+    "web/src/console/Escalations.tsx",
+    "web/src/console/Quarantine.tsx"
+  ],
+  "scope": "Finite source overlay only; no protected tree or credentials copied.",
+  "candidate_sha256": "8f3a3a1b22ef6a47945914a71d35bd5b7221aa80336b35c844a1e034efa56082"
+}

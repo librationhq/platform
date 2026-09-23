@@ -1,0 +1,6 @@
+{
+  "target_count": 5,
+  "returncode": 0,
+  "output": "patching file 'packages/spine/api/console_api.py'\npatching file 'packages/spine/api/db.py'\npatching file 'packages/spine/api/session.py'\npatching file 'packages/spine/tests/test_notice_action_review.py'\npatching file 'packages/spine/tests/test_session_transactions.py'\n",
+  "exact_source_reconstruction": true
+}

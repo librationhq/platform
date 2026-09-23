@@ -1,0 +1,41 @@
+{
+  "tier": "T0 off-cliff static only",
+  "target_imports": false,
+  "SQL_or_runtime": false,
+  "reference_occurrences": 796,
+  "unique_reference_paths": 395,
+  "reference_mismatches": [],
+  "module_count": 82,
+  "empty_packages": 11,
+  "SQL_count": 160,
+  "test_ids": [
+    "inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once"
+  ],
+  "changed_module_aliases": [
+    "inference_attempt_store",
+    "qualification_store"
+  ],
+  "current_internal_absolute_import_symbols": 439,
+  "current_internal_relative_import_symbols": 2,
+  "function_names": [
+    "snapshot",
+    "bindings",
+    "public_ca_observation",
+    "subject_modules",
+    "child",
+    "main"
+  ],
+  "AST_changed_functions": [
+    "bindings"
+  ],
+  "bindings_change": "Only expected_changes literal: exact source11 two aliases",
+  "all_other_function_ASTs_identical": true,
+  "configuration_instrument_runtime_SQL_test_exactly_unchanged": true,
+  "execution_enabled": false,
+  "independent_source_review_bound": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/SOURCE-REVIEW.md",
+    "bytes": 4533,
+    "sha256": "301cf29462c2e6502d30dce01211fc7e17f0e2191dc6b4a2955744d364867ab1"
+  },
+  "adapter_review": "pending"
+}

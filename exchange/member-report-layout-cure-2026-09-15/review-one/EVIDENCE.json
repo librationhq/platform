@@ -1,0 +1,25 @@
+{
+  "subject_manifest_sha256": "700234caff76bce2e3d83bb408099e7e9eb4e302e0f4c4bdabf79be85699bc3d",
+  "files": {
+    "REVIEW.md": "76b10874f0a07ba812c29df641a43d91b3c4df2725bfc1ef05382b206137280b",
+    "SUBJECT.json": "b791acbb2849a3d2d53ff049445b5cd04bf44c0c78de715b469e9e82af1bb279",
+    "run.py": "cc27519e5429779cd588e726a0843d27b0834af397e5e7a9b4e4c2e0c84bc0d9",
+    "source-comparison.json": "924ded1de228a867183cb58268197f6f5d883bca5e06e907a1f8b8b5c8ec1575",
+    "probe-instrument-correction.diff": "5c3a28e9a97cf998533c13b3f07dd99d7fbbd5eb29bb9ffdde19fc73862d1709",
+    "probe-instrument-correction.json": "b540d774b04337754f521a7c7fa5fa67e502709e13fe72671f5a9d2f72f18cc6",
+    "web/src/ReviewerLayout.test.tsx": "2923512f5657e531c5717e633a425251b5abc76a8c39c6393b31f60eb7bb652a",
+    "web/reviewer.config.mts": "46a283795403b613d531511513273db6afcc826381a4264450f6f066b62acbe8",
+    "frozen01/results.json": "90c9dc30ebe63c551a06579c5a43482c1dd8ec077c40be051cb1d299c2608425",
+    "frozen01/vitest.json": "551007cdd458719486724a5e991148eda42c5a9b1b164ac058df5df2ba5efeb2",
+    "probes01/results.json": "7e61acb3203059703f96197244776055f334f767402c76e5b76edd016690e193",
+    "probes01/vitest.json": "d8b66e98530d4eee477d7a2b1c5caf0ceb454e875d4157e9195ae0a29e6becee",
+    "probes01/ReviewerLayout.test.tsx": "60d46904dce0ba61902dd2a0a9ba4808486eba9479520bcc40b8770cc48947a3",
+    "probes02/results.json": "e2ef1004a8505fa007d9223f90721081bf81e8cdbade2c9cccc1c3d5933b400c",
+    "probes02/vitest.json": "f0e82cca6cc472089744e4092f88105c0eeb4a7c5a0e14a335d649800fac2768"
+  },
+  "verdict": "REFUSED",
+  "open_findings": [
+    "R1: carried unsent credential retention across authenticated context removal and logout return"
+  ],
+  "scope": "Finite source review and cached TypeScript/jsdom, fictional stub fetch only"
+}

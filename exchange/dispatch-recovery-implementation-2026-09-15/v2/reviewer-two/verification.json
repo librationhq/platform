@@ -1,0 +1,28 @@
+{
+  "subject_manifest_sha256": "e9efa42a5d27b7007850fa4c8a1fde8c0e53c84b7c65f642572c54c6742d1d4e",
+  "report_sha256": "99585f9d0a65d3ca068ada378254c77f43f2f8d5a11e5550064b93487aa20a02",
+  "files": {
+    "REPORT.md": "99585f9d0a65d3ca068ada378254c77f43f2f8d5a11e5550064b93487aa20a02",
+    "probes.py": "02d8c9f4770885be8fe1a514a1527f2d085889f0c2221a3effa1076868548d23",
+    "run.py": "0ba6a000186b51964de9718c4c7002bb02379824771e91740e7fd8a6340dd950",
+    "run_env.py": "4656ad42cd8ea16ab80edf1bdd0d5b90ccd0d52f4f352ca0a6c802795d4c4f90",
+    "verify.py": "dd4ae786d83402e1457f9191f8e5e1e9a546db03d35a77a9ee24130dbad44516",
+    "source-verification.json": "80d662430df2ed570cb74636d4b21fb7ecc8062bfe4ead947106e241bec0a02a",
+    "own-delta.patch.json": "2ced63f1cfd2eba4082aef71357a797a73e143f41c78519535e4597110383362",
+    "candidate.patch.json": "c2fbe63689bbe01ccb5f390f1f6f27f626b16e0985533775f0ab6b85dc6005a2",
+    "pg01/tests.txt": "9020515f6309f63b70fbacc78b19871bb0a63f649662d65787cb07762408b68c",
+    "pg01/results.json": "defa896f0ffdfa910c49d5b3537fcd10c185037d342fa2e58f86d8514af4b172",
+    "pg01/inputs.json": "047a84573585bdaf727d923e9c144311108344220560f1ea4de5f317484e974b",
+    "pg01/runtime-sources.json": "b048c57e5794c835c1a6bf888abc17339752223b93a5d487759be5462046cfcf",
+    "pg01/historical-inputs.json": "5553857506b20e84eab99235bf31d3f9669ff13436b8a0bffa734f75fcaf1601",
+    "pg01/files/packages/spine/notify/send.py": "ab32443e3b8529dda26885d7c11d89ff9278078e975e75359ebabfbba687fa7a",
+    "pg01/files/packages/spine/tests/test_dispatch_recovery.py": "7cce76dad19e1dd32f7e7a3adddf06326aaadeb8aabb29a40cc1791ee7fc4066"
+  },
+  "subject_and_original_refusal_unchanged": true,
+  "actual_tests": 5,
+  "passes": 4,
+  "failures": 1,
+  "errors": 0,
+  "input_count": 282,
+  "verdict": "REFUSED: incomplete stored hash input still blocks independent recovery; original strict wire/event P0 retained."
+}

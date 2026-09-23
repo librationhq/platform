@@ -1,0 +1,87 @@
+{
+  "status": "T0 frozen test preparation only; unexecuted; independent test and instrument review required",
+  "preparation": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/tests/PREPARATION.json",
+    "bytes": 85235,
+    "sha256": "fc995b433ef3d526de00717e20c86103b7560dbf670bed1fd12e52549dac4466"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py",
+      "bytes": 28154,
+      "sha256": "86bbdf08cc8657be8e195a59295b77004c53fbb9c694a8164bcb175afe246cd7"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py",
+      "bytes": 29631,
+      "sha256": "d589caff740e757c075b40353e506ca18c0b801c0d6954c47d90c87c1463d38e"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py",
+      "bytes": 39313,
+      "sha256": "fee52edf4687df9e5f817ad447b8874f735040de159b83c9e9a26bcfd1d4b347"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/wire_fixture.py",
+      "bytes": 16812,
+      "sha256": "a637b32d1df93953bd080e0ac83ec4210d75630c32e27cc9ac51d156aae4d76d"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/fixture.sql",
+      "bytes": 2122,
+      "sha256": "9e0d1da81d0c8c26679c8d05db442825ee086c609e73bdd650b9153a4ffb3c46"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/README.md",
+      "bytes": 10928,
+      "sha256": "8222de81ffe895eced584d18afdfa1afa7219c79c33281da754d46c92268b0cb"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py.patch",
+      "bytes": 2385,
+      "sha256": "3b4f1ebb469bd73326d7b5312eaf894c774a6f7af6bab8a82460967a88ca16f7"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py.patch",
+      "bytes": 3137,
+      "sha256": "3c93a923efa4783c589eacd953e23f6f6b1ede961be98240481ae8ee6a70a373"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/wire_fixture.py.patch",
+      "bytes": 3524,
+      "sha256": "00d85ae0cb9dffe932d16d757e0a0c3b2cfa4ba15b996ad9c0f4eec2caa43f60"
+    }
+  ],
+  "source_binding": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/BINDINGS.json",
+    "bytes": 24121,
+    "sha256": "214b207a46c8d45dfd884df8b3e584061e38d2b94d6009118a317aa091bc1939"
+  },
+  "source_review": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/SOURCE-REVIEW.md",
+    "bytes": 14898,
+    "sha256": "51a7a6dbbab8b5213191d978b5ce90c581c185a9510742cdee5bd9db7599abba"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/tests/PREPARATION-v4.json",
+    "bytes": 78922,
+    "sha256": "4d1181ca7d95ec3a014a3ef5068f70f569aac8d8d871c79cd33ffc72f9987fb2"
+  },
+  "passed_base_outcome": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/OUTCOME-run01.md",
+    "bytes": 8690,
+    "sha256": "c2f4d9044349a6db50db84ed2c0ca63c0b695b9d8f662623dbbbc90a4a4ffff3"
+  },
+  "module_count": 42,
+  "empty_package_count": 4,
+  "schema_count": 146,
+  "test_count": 22,
+  "static_target_imports": false,
+  "static_target_execution": false,
+  "original17_method_ASTs_exact": true,
+  "fixture_compatibility_changes": [
+    "composition setup/dispatch/settle helpers",
+    "acceptance dispatch/ids/sql_parts helpers",
+    "whole finite relay terminal/nonpositive correlation"
+  ]
+}

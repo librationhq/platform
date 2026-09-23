@@ -1,0 +1,14 @@
+{
+  "candidate/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+  "candidate/src/reportSubmission.ts": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+  "candidate/src/ReportPage.test.tsx": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+  "candidate/src/Whitespace.independent-v2.test.tsx": "a639f32760b89544172a1903b6d0ad60651b79c09fd70e982e65d181fd86f333",
+  "candidate/vitest.independent-v2.config.mts": "5f0c24f722e42d08572b5649ba7e6b01848647396cd8d367bf8643f81940fbf9",
+  "candidate/tsconfig.independent-v2.json": "e858a1440c8d3d8ad32b94aaf36728337163989f895cabd67949348e2b9de874",
+  "parent/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+  "parent/src/reportSubmission.ts": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a",
+  "parent/src/ReportPage.test.tsx": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d",
+  "parent/src/Whitespace.independent-v2.test.tsx": "a639f32760b89544172a1903b6d0ad60651b79c09fd70e982e65d181fd86f333",
+  "parent/vitest.independent-v2.config.mts": "5f0c24f722e42d08572b5649ba7e6b01848647396cd8d367bf8643f81940fbf9",
+  "parent/tsconfig.independent-v2.json": "e858a1440c8d3d8ad32b94aaf36728337163989f895cabd67949348e2b9de874"
+}

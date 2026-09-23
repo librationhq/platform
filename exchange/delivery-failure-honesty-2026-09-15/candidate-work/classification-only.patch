@@ -1,0 +1,56 @@
+--- a/packages/spine/console/notice_read.py
++++ b/packages/spine/console/notice_read.py
+@@ -51,11 +51,12 @@
+ link-tap proxy, a handset prefetch, a forwarded link — never a person
+ reading); `carrier_delivered` is the carrier's hand-off, not a human's eye;
+ `dispatched`/`sending`/`queued` are in flight; `outcome_ambiguous` is the
+-channel never answering. The existing `did_not_go` category includes
+-`endpoint_suppressed` and `failed`. The latter also admits an email complaint
+-after gateway acceptance: that category is unresolved semantic debt, not
+-proof of non-receipt. This bounded causal projection preserves it and the
+-client shows the raw failed state. **A rung this read does not recognise is classed `presumed`,
++channel never answering. `did_not_go` covers `endpoint_suppressed`.
++`failed` takes the existing broad `presumed`/no-read category because it also
++admits an email complaint after gateway acceptance. That category makes no
++positive delivery claim: queued, ambiguous and unknown states already share it.
++The client gives failed its own neutral status and evidence-limit sentence.
++**A rung this read does not recognise is classed `presumed`,
+ never `confirmed`** — the safe direction for an unknown to be wrong in.
+ 
+ **WHAT `confirmed` DOES NOT MEAN HERE, said out loud** (DON'T 4): §5.6's
+@@ -108,10 +109,9 @@
+ #: channel with no first-party evidence — the schema is the backstop under
+ #: this classing, not a parallel opinion of it.
+ _A_READ = "confirmed_read"
+-#: The fates that did not reach a person — the §5.7 `◦`/`✕` rows. A refusal
+-#: that worked is the system behaving, not breaking (§7.3), so neither takes
+-#: alarm on the surface.
+-_DID_NOT_GO = frozenset({"endpoint_suppressed", "failed"})
++#: Suppression records withholding. Failed is broader: a complaint after
++#: acceptance and a clean refusal share that state, so it proves no receipt fate.
++_DID_NOT_GO = frozenset({"endpoint_suppressed"})
+ 
+ 
+ def _classify(state: str) -> tuple[str, bool]:
+@@ -122,8 +122,8 @@
+     if state in _DID_NOT_GO:
+         return "did_not_go", False
+     # gateway_accepted, carrier_delivered, dispatched, sending, queued,
+-    # outcome_ambiguous — AND anything a later migration adds that this read
+-    # has not learned yet. Presumed, never a read.
++    # outcome_ambiguous, failed — AND anything a later migration adds that this
++    # read has not learned yet. No confirmed-read assertion or delivery inference.
+     return "presumed", False
+ 
+ 
+@@ -167,8 +167,8 @@
+     #: The raw state, in the machine voice — mono on the surface (§3.1).
+     state: str
+     count: int
+-    #: `confirmed` · `presumed` · `did_not_go`. The surface picks §5.6's
+-    #: variant off this, and the three presumption signals off `presumed`.
++    #: `presumed` is the broad no-confirmed-read category, not probable delivery.
++    #: Failed has a separate neutral display; it is not a speculative rung.
+     honesty: Literal["confirmed", "presumed", "did_not_go"]
+     #: **THE ONE CLAIM THAT MAY NOT LIE.** True for `confirmed_read` and
+     #: nothing else. A gateway_accepted rung rendering "read" is the gravest

@@ -1,0 +1,139 @@
+{
+  "scope": "Independent source and captured-evidence review; zero runtime tests executed by this reviewer",
+  "candidate_manifest_equals_captured_inputs": true,
+  "harness_matches_manifest": true,
+  "source_bindings_independently_rehashed": {
+    "packages.spine.api.app": {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/api/app.py",
+      "sha256": "e1537d40f6e9ce3c529eb2d6a36987379125b4e344f73f4d9bbbefccfc3fedb4",
+      "matches_manifest": true,
+      "matches_captured_loaded_module": true
+    },
+    "packages.spine.intake.receipt_intake": {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/intake/receipt_intake.py",
+      "sha256": "1d9f1c04adabfcc54d98b33a3a1713fcd0decbd8f9f5b84306c2d6415cc8bae6",
+      "matches_manifest": true,
+      "matches_captured_loaded_module": true
+    },
+    "packages.spine.api.member_session": {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/api/member_session.py",
+      "sha256": "68d7870e24998c0cdddec75f0ebb2224811e19dcac6dbede8420e116a0761b46",
+      "matches_manifest": true,
+      "matches_captured_loaded_module": true
+    },
+    "packages.spine.api.db": {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f",
+      "matches_manifest": true,
+      "matches_captured_loaded_module": true
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "matches_manifest": true,
+      "matches_captured_loaded_module": true
+    },
+    "packages.spine.tests.test_member_report_binding": {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/tests/test_member_report_binding.py",
+      "sha256": "9fe38d13fd8378ee2f2ede15039966869bf8d5cdc941778e000c9fd4bde3dfc2",
+      "matches_manifest": true,
+      "matches_captured_loaded_module": true
+    },
+    "packages.spine.tests.test_member_report_lock_wait": {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/tests/test_member_report_lock_wait.py",
+      "sha256": "cfbb0d4034d790aa3f2387b7d84a77d4a5a60a7f7402d2aaa6bf2aed206fec92",
+      "matches_manifest": true,
+      "matches_captured_loaded_module": true
+    }
+  },
+  "preserved_baseline_sources_independently_rehashed": {
+    "packages.spine.api.app": {
+      "path": "exchange/member-report-binding-2026-09-15/baseline-source01/repo/exchange/member-report-binding-2026-09-15/files/packages/spine/api/app.py",
+      "sha256": "e1537d40f6e9ce3c529eb2d6a36987379125b4e344f73f4d9bbbefccfc3fedb4",
+      "matches_snapshot_manifest": true
+    },
+    "packages.spine.intake.receipt_intake": {
+      "path": "exchange/member-report-binding-2026-09-15/baseline-source01/repo/exchange/member-report-binding-2026-09-15/files/packages/spine/intake/receipt_intake.py",
+      "sha256": "c858725ae3fd14f7d0f99cc5d2ce8e01200bd1f21e300a933bbaabddb79e1dfd",
+      "matches_snapshot_manifest": true
+    },
+    "packages.spine.tests.test_member_report_binding": {
+      "path": "exchange/member-report-binding-2026-09-15/baseline-source01/repo/exchange/member-report-binding-2026-09-15/files/packages/spine/tests/test_member_report_binding.py",
+      "sha256": "ae4e3b8197f2b6c2faa1e1a77657ba56c996e8ba5c332dc733e925361a89d9d9",
+      "matches_snapshot_manifest": true
+    },
+    "packages.spine.tests.test_member_report_lock_wait": {
+      "path": "exchange/member-report-binding-2026-09-15/baseline-source01/repo/exchange/member-report-binding-2026-09-15/files/packages/spine/tests/test_member_report_lock_wait.py",
+      "sha256": "cfbb0d4034d790aa3f2387b7d84a77d4a5a60a7f7402d2aaa6bf2aed206fec92",
+      "matches_snapshot_manifest": true
+    }
+  },
+  "captured_runtime_records": {
+    "baseline01": {
+      "tests": {
+        "tests_run": 14,
+        "failures": 2,
+        "errors": 0,
+        "skipped": 0,
+        "successful": false
+      },
+      "input_count": 236,
+      "sql_count": 132,
+      "selected_method_count": 14,
+      "loaded_module_count": 88,
+      "input_changes": [],
+      "owned_worker_absent": true,
+      "successful": false,
+      "seconds": 17.20437120902352
+    },
+    "candidate01": {
+      "tests": {
+        "tests_run": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "successful": true
+      },
+      "input_count": 237,
+      "sql_count": 133,
+      "selected_method_count": 14,
+      "loaded_module_count": 88,
+      "input_changes": [],
+      "owned_worker_absent": true,
+      "successful": true,
+      "seconds": 17.311141666956246
+    }
+  },
+  "artifact_hashes": {
+    "exchange/member-report-binding-2026-09-15/run.py": "bc4865ad7341dfed2b4781e11d53e6f74b7dde8b35863a75beaedee503d9612b",
+    "exchange/member-report-binding-2026-09-15/runtime-sources.json": "d6a300840f315f5c1dde514b84f94518c226f6f41738c633b0fac664b5dc5f44",
+    "exchange/member-report-binding-2026-09-15/implementation.diff": "0130ac1c2f05664895c3b9149f73ac16b567d43d5e95e1f0eff6e4850b4e5415",
+    "exchange/member-report-binding-2026-09-15/cure.diff": "6bc3216951cf1ab26028b01e4217bd9d11ac64fb58e7c48760a5d276383b11e1",
+    "exchange/member-report-binding-2026-09-15/runtime-fixture.sql": "fdd0555fae4bbe42c63ce9f3ae0f9fcd2f80ef01055f753aa0c5f39d65defd24",
+    "exchange/member-report-binding-2026-09-15/runtime-insert-witness.sql": "1ffb84f14667f67214b7b743a934c406afc06e07bb7f6e94b87b6a14d2afa9e0",
+    "exchange/member-report-binding-2026-09-15/baseline01/inputs.json": "18a4f68ac989f1dc110123edc6b1ae6a28353b4524b9f2646435bbe21faec1bd",
+    "exchange/member-report-binding-2026-09-15/baseline01/results.json": "79a7c0c55fed8bad41a84daff3127983881e4d8f9c12118a23dbcc1892ce66f9",
+    "exchange/member-report-binding-2026-09-15/baseline01/child-results.json": "7717acd7e6a8a5e7f1ddb690465123a377fa07370c08494b22e7726fc1e553a0",
+    "exchange/member-report-binding-2026-09-15/baseline01/tests.txt": "84cffca4362be4364bbe4a72b2a3151726345b4f137f55bc8f693eeb017e3111",
+    "exchange/member-report-binding-2026-09-15/candidate01/inputs.json": "d6a300840f315f5c1dde514b84f94518c226f6f41738c633b0fac664b5dc5f44",
+    "exchange/member-report-binding-2026-09-15/candidate01/results.json": "a10886e73cac5a18783a3feb3d937b3c35a4ab632894dc1b4e9ab5da79bf3ad4",
+    "exchange/member-report-binding-2026-09-15/candidate01/child-results.json": "0ac615f92444870dcfb8f5c1d057326c32d13d77921950e719b063b67832fe69",
+    "exchange/member-report-binding-2026-09-15/candidate01/tests.txt": "7ff8e7d926c855e2cf5fe0df062b35739f46906c09250cb157eb9d9cf83a670b",
+    "exchange/member-report-binding-2026-09-15/review-one/test_member_report_review_one.py": "68a3967d9463dab4f45cc8a68ec340470f6361d1e4c81c49a5b06c3ec6d4f03c"
+  },
+  "proposed_probe_ast_parses": true,
+  "proposed_probe_runtime_executed": false,
+  "additional_import_binding": {
+    "packages.spine.tests.test_member_report_review_one": {
+      "path": "exchange/member-report-binding-2026-09-15/review-one/test_member_report_review_one.py",
+      "sha256": "68a3967d9463dab4f45cc8a68ec340470f6361d1e4c81c49a5b06c3ec6d4f03c"
+    }
+  },
+  "additional_selected_methods": [
+    "packages.spine.tests.test_member_report_review_one.MemberReportReviewOne.test_unsupported_isolation_refuses_before_identity_or_receipt",
+    "packages.spine.tests.test_member_report_review_one.MemberReportReviewOne.test_duplicate_scope_header_refuses_even_when_both_values_are_current",
+    "packages.spine.tests.test_member_report_review_one.MemberReportReviewOne.test_legacy_and_scoped_anonymous_replays_remain_separate_classes",
+    "packages.spine.tests.test_member_report_review_one.MemberReportReviewOne.test_no_request_key_still_requires_current_member_authority"
+  ],
+  "runtime_dependencies": "Existing bound packages.spine.api.member_session and test_member_report_binding; stdlib contextlib/unittest.mock/uuid only; no new SQL or third-party dependencies."
+}

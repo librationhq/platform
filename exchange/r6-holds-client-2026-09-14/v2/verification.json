@@ -1,0 +1,50 @@
+{
+  "status": "bounded maker verification, independent rechecks owed",
+  "final_test_cases": 220,
+  "failed": 0,
+  "files": {
+    "HoldsRecovery.test.tsx": 20,
+    "HoldsRemovalProbe.test.tsx": 2,
+    "HoldsReview.test.tsx": 36,
+    "SessionPropagation.test.tsx": 1,
+    "SessionPropagationMatrix.test.tsx": 60,
+    "holdsReview.test.ts": 101
+  },
+  "duration_seconds": 6.87,
+  "strict_typescript": {
+    "exit": 0,
+    "diagnostics": 0
+  },
+  "qualified_red": {
+    "failed": 16,
+    "passed": 1,
+    "cases": 17,
+    "source": "11 finite inputs using frozen v1 Holds; corrected15 new tests and2 imported reviewer methods; later5 new cases not part of this baseline"
+  },
+  "preserved_earlier_runtime_sha256": "9b0b618e82b6d11f099e6a34726b6fb8552a23ca0134da494ec07c885a6671dc",
+  "runtime_sha256": "4b8a5139671219801e7891a86e3785cf20e21efe5c3fc95de34b4b6ffa9595d7",
+  "reconstructions": {
+    "own_targets": 4,
+    "successor_targets": 6,
+    "cumulative_targets": 48,
+    "fuzz": 0,
+    "hashes_exact": true
+  },
+  "artifacts": {
+    "COPY-DELTA.md": "79e19397e3f48ccfc4b9786c3f31505090d7c1ae9bd23bd19653b9bbcfa1cf6c",
+    "source-manifest.json": "18ed55b7e51b5e134ab29d7998d684f044bcc4a542e5f9ad28b156f8562bc633",
+    "holds-only.patch": "b9c7ce58043d231202c4a3d91bb0b2b1ae419fde597c68aaf85d976c76c164d4",
+    "successor.patch": "db0a34aea8358056e9ddfafa3933cf6ab2da44237f8979401b63d316fabc4e95",
+    "candidate.patch": "22ad228d686f28cad13995d7d7470d1c4dbab60ed647d99014d18c0fe8656de8",
+    "red-baseline-complete.txt": "b4ce29dedea4efc2d9eff4415ffc0f655cfcab658a3323efdb6dfd812f437db7",
+    "red-baseline-qualified.txt": "ac0c002864ef9b5eb79237ba1ded3b807ee17ff50bf28b4d25fe4e0dcfd24635",
+    "red-final-qualified.txt": "990a56b9a9fbb52e30622eccb9813e61f7a418d2fb95d5b501552c85dd68b551",
+    "first-cure.txt": "a0c6a7ab0fb80bcb5619d7a23e42bb3e02d33d7e8ce152c814365bd350bab56b",
+    "second-cure.txt": "23aec40afc7f88cdc1c79d221376f19da8fab85a3d6218007e683a8fc8681b5a",
+    "final-tests.txt": "e75437a2e2f6631fbfe9f0861348ca9e609a4ca9e05b9a68bf08c4629fbcc4c1",
+    "final-projection-tests.txt": "d819072e0d4dfc3876cf330a318c787a61d5101ad0f38ac104b07a3efbe27ef7",
+    "final-projection-tests.json": "495cfbe4b74c05fa81ac67f802fa273c00d60dcdea0bb2f89e0525c93c1f655d",
+    "typecheck-projection-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prepare.py": "31980d9322e0ab04187beb8847237de5ca4e9941a7819e6afdfb4a1e6c5b357f"
+  }
+}

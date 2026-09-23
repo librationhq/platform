@@ -1,0 +1,33 @@
+{
+  "executed": 80,
+  "unique_ids": 80,
+  "counts_by_class": {
+    "CorrectionDependency": 1,
+    "HoldsReview": 29,
+    "NoticeActionReview": 18,
+    "NoticeLocks": 4,
+    "ReviewLocks": 2,
+    "Storage": 26
+  },
+  "fixture_events": [
+    "start",
+    "stop",
+    "start",
+    "stop",
+    "start",
+    "stop",
+    "start",
+    "stop",
+    "start",
+    "stop",
+    "start",
+    "stop"
+  ],
+  "fixture_left_active": false,
+  "result": "OK",
+  "closed_connection_fixtures_cleaned_before_restart": [
+    "ReviewLocks",
+    "Storage",
+    "HoldsReview"
+  ]
+}

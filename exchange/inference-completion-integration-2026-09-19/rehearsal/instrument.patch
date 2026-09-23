@@ -1,0 +1,52 @@
+--- exchange/understanding-pass-orchestration-2026-09-19/rehearsal/run_db-v3.py
++++ exchange/inference-completion-integration-2026-09-19/rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""Prospective captured-pass orchestration rehearsal; exact owned DB."""
++"""Prospective completion integration rehearsal; exact owned DB."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION-v3.json'
+-SELECTION_SHA = '8d46121e698ac597b60dbd3d1289933729337e7977fd0869a7f5707e9868eff2'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = 'c793c5ba3d6b5817b53a5c6da67f9944c71f3672fa900dc298947e33d7c568e8'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -74,12 +74,12 @@
+         raise RuntimeError('Exact reviewed schema recipe differs.')
+     sql = [bind(item) for item in sql_map]
+     if (len(imports) != 65 or len(sql) != 139 or prep['module_count'] != 65
+-            or prep['schema_count'] != 139 or len(prep['test_ids']) != 10
+-            or len(set(prep['test_ids'])) != 10 or selection['test_ids'] != prep['test_ids']
++            or prep['schema_count'] != 139 or len(prep['test_ids']) != 12
++            or len(set(prep['test_ids'])) != 12 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9871
++            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9875
+             or selection['expected_sql_count'] != 139
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+@@ -233,14 +233,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact ten identities.')
++            raise RuntimeError('Discovered tests differ from the exact twelve identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 10 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 12 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}

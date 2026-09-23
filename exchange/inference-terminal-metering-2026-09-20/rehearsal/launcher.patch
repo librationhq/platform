@@ -1,0 +1,299 @@
+--- exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/run_db.py
++++ exchange/inference-terminal-metering-2026-09-20/rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED fictional stage acceptance rehearsal; no production authority."""
++"""DISABLED fictional terminal metering rehearsal; no production authority."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '32ae2574eeea72b03fa16ce62eb7ae6ebe7e38d51dbe4173dadb1b04e9e2f3d9'
++SELECTION_SHA = 'ec389ab71c7a789b5779b4287101da49752ffeed056c01087351cb395bdcd545'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -69,14 +69,18 @@
+     base_modules = base['required_selected_modules']
+     base_sql = base['schema_setup']
+     sql_map = prep['schema_setup']
+-    additions = {'inference_stage_completion', 'inference_stage_acceptance',
+-                 'inference_stage_acceptance_contracts', 'inference_stage_acceptance_wire'}
+-    changed = {'inference_dispatch_composition', 'packages.spine.understand.runs'}
+-    if (len(base_modules) != 33 or len(base_sql) != 142
++    additions = {'inference_terminal_contracts', 'inference_terminal_counts',
++                 'inference_terminal_metadata', 'inference_terminal_store', 'inference_terminal_values'}
++    changed = {'packages.spine.understand.contracts', 'packages.spine.understand.runs',
++               'inference_dispatch_composition', 'dispatch_pg_relay',
++               'inference_dispatch_composition_contracts', 'inference_stage_completion',
++               'inference_stage_acceptance', 'inference_stage_acceptance_contracts',
++               'inference_stage_acceptance_wire'}
++    if (len(base_modules) != 37 or len(base_sql) != 144
+             or set(imports) != set(base_modules) | additions
+             or any(prep['required_selected_modules'].get(name) != item
+                    for name, item in base_modules.items() if name not in changed)
+-            or sql_map[:142] != base_sql or len(sql_map) != 144
++            or sql_map[:144] != base_sql or len(sql_map) != 146
+             or hashlib.sha256(json.dumps(sql_map, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                != prep['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(prep['required_selected_modules'], sort_keys=True,
+@@ -84,16 +88,16 @@
+                != prep['module_inventory_sha256']):
+         raise RuntimeError('Exact reviewed base, SQL recipe or module inventory differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 37 or len(sql) != 144 or prep['module_count'] != 37
+-            or prep['schema_count'] != 144 or len(prep['test_ids']) != prep['method_count']
+-            or prep['method_count'] != 17 or len(set(prep['test_ids'])) != prep['method_count']
++    if (len(imports) != 42 or len(sql) != 146 or prep['module_count'] != 42
++            or prep['schema_count'] != 146 or len(prep['test_ids']) != prep['method_count']
++            or prep['method_count'] != 22 or len(set(prep['test_ids'])) != prep['method_count']
+             or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['test_module'] != 'inference_stage_acceptance_contracts'
++            or selection['test_module'] != 'inference_terminal_contracts'
+             or selection['port'] != prep['configuration']['port'] or selection['port'] != 9878
+-            or selection['expected_sql_count'] != 144
++            or selection['expected_sql_count'] != 146
+             or selection['http_port'] != 9890 or selection['relay_port'] != 9891
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+--- exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/SELECTION.json
++++ exchange/inference-terminal-metering-2026-09-20/rehearsal/SELECTION.json
+@@ -40,21 +40,21 @@
+   "execution_enabled": false,
+   "required_reviews": [],
+   "unmet_prerequisites": [
+-    "Independent exact tests and fixture review",
++    "Independent exact terminal tests/fixture/relay review",
+     "Independent exact disabled launcher and enabling delta review"
+   ],
+-  "scope": "Fictional dependency-free U1 usable-result recording with original dispatch regressions: exact owned completion, current qualification/source checks, atomic run/event/association, real rollback and lost-COMMIT acknowledgment, immutable historical reconciliation. No production identity, full pipeline, priced-spend completeness, landing or full-platform qualification.",
++  "scope": "T0 preparation only: five new prospective T2 fictional terminal-metering families plus17 passed-predecessor method bodies through explicit new-protocol fixtures; unexecuted",
+   "preparation": {
+-    "path": "exchange/inference-stage-acceptance-2026-09-20/tests/PREPARATION-v4.json",
+-    "bytes": 78922,
+-    "sha256": "4d1181ca7d95ec3a014a3ef5068f70f569aac8d8d871c79cd33ffc72f9987fb2"
++    "path": "exchange/inference-terminal-metering-2026-09-20/tests/PREPARATION.json",
++    "bytes": 85235,
++    "sha256": "fc995b433ef3d526de00717e20c86103b7560dbf670bed1fd12e52549dac4466"
+   },
+   "adaptation_reference": {
+     "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v2/run_db.py",
+     "bytes": 21332,
+     "sha256": "06b89ccc54108219194b137bd7cc12ce7662c2d788a2829d24231559c33e6b7f"
+   },
+-  "test_module": "inference_stage_acceptance_contracts",
++  "test_module": "inference_terminal_contracts",
+   "test_ids": [
+     "inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement",
+     "inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals",
+@@ -72,7 +72,12 @@
+     "inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives",
+     "inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity",
+     "inference_stage_acceptance_contracts.AcceptanceContracts.test_historical_identity_is_not_current_use_or_new_completion",
+-    "inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage"
++    "inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage",
++    "inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack",
++    "inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history",
++    "inference_terminal_contracts.TerminalContracts.test_per_field_observation_missing_basis_and_no_transport",
++    "inference_terminal_contracts.TerminalContracts.test_qualification_disposition_never_invents_local_or_source_causes",
++    "inference_terminal_contracts.TerminalContracts.test_ordinary_terminal_guards_and_reserved_positive_consumption"
+   ],
+   "module_inventory": {
+     "packages": {
+@@ -101,14 +106,14 @@
+       "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+     },
+     "packages.spine.understand.contracts": {
+-      "path": "packages/spine/understand/contracts.py",
+-      "bytes": 21827,
+-      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
++      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/contracts.py",
++      "bytes": 21954,
++      "sha256": "713eeb9398a0d49fd45a19ab37a9786367dc9fcc5a731a18a22e3d3fe3bde456"
+     },
+     "packages.spine.understand.runs": {
+-      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/runs.py",
+-      "bytes": 26445,
+-      "sha256": "ff4ebae85979a99ff5698f64645385f0fb3e313918015ffd19030f9bca5ef48d"
++      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/runs.py",
++      "bytes": 29219,
++      "sha256": "eccf416c5c53c1bd93b8ffc454bb228f6ad14492cbbda5bbe726e7fb3240fe4d"
+     },
+     "packages.spine.understand.prompts": {
+       "path": "exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py",
+@@ -226,39 +231,64 @@
+       "sha256": "a885eeeaded991b65ed277f257ef027bdbdde59278da46785a7e98a93ef640ff"
+     },
+     "inference_dispatch_composition": {
+-      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/composition.py",
+-      "bytes": 23184,
+-      "sha256": "c22776eb6dee6686990a135f3bb8fe4e18cce6b87e75cab695e573bb576cade0"
++      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/composition.py",
++      "bytes": 24173,
++      "sha256": "f94c6257c3b87528130b30c8f2f8ceb7554e9afc6517c1a2006b1b41a8513aeb"
+     },
+     "dispatch_pg_relay": {
+-      "path": "exchange/inference-dispatch-composition-2026-09-19/tests/wire_fixture.py",
+-      "bytes": 13703,
+-      "sha256": "3b33eb5e979f80a5f955aa0cd22265a616094ec9ea2205abb6fcd031189000db"
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/wire_fixture.py",
++      "bytes": 16812,
++      "sha256": "a637b32d1df93953bd080e0ac83ec4210d75630c32e27cc9ac51d156aae4d76d"
+     },
+     "inference_dispatch_composition_contracts": {
+-      "path": "exchange/inference-dispatch-composition-2026-09-19/tests/test_composition.py",
+-      "bytes": 28686,
+-      "sha256": "0343c2fb8d4b15e2537a430335a0c221587657d4f80baef2a608528a208793d3"
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py",
++      "bytes": 29631,
++      "sha256": "d589caff740e757c075b40353e506ca18c0b801c0d6954c47d90c87c1463d38e"
+     },
+     "inference_stage_completion": {
+-      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/completion.py",
+-      "bytes": 7414,
+-      "sha256": "b45616aeeb31f8f9a6ec43acad750dcbe0c90963cb0f9437a31c9bb62ae41003"
++      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/completion.py",
++      "bytes": 7535,
++      "sha256": "66ecf27c152d1873763747870f806b3e984def66ce095eb915c0598be1d59902"
+     },
+     "inference_stage_acceptance": {
+-      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py",
+-      "bytes": 13308,
+-      "sha256": "2d35be776d51f6cc1d11599c0f42dba7192c99b449701c8684a811220e2e4187"
++      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/acceptance.py",
++      "bytes": 14083,
++      "sha256": "4d66ebace452807964063ce4378546851c41c52e2ed9fe1b05b61af801ceaf2e"
+     },
+     "inference_stage_acceptance_contracts": {
+-      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v4.py",
+-      "bytes": 38518,
+-      "sha256": "a34015e05b0b6bf879eb61c52c249dfe938de04c69c2d665ebc7be9bf851d2f1"
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py",
++      "bytes": 39313,
++      "sha256": "fee52edf4687df9e5f817ad447b8874f735040de159b83c9e9a26bcfd1d4b347"
+     },
+     "inference_stage_acceptance_wire": {
+-      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/acceptance_wire_fixture.py",
+-      "bytes": 14858,
+-      "sha256": "49b393eed053a6a1ab2443036e895eed3b33b27d31b42cd797cb9e33c49674db"
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/wire_fixture.py",
++      "bytes": 16812,
++      "sha256": "a637b32d1df93953bd080e0ac83ec4210d75630c32e27cc9ac51d156aae4d76d"
++    },
++    "inference_terminal_counts": {
++      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/counts.py",
++      "bytes": 924,
++      "sha256": "edc8c3249ae1c7835cc3712fb14ed7a7d7b4aa5e38ef13edbe1ac127b3f85fb6"
++    },
++    "inference_terminal_metadata": {
++      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/metadata.py",
++      "bytes": 1278,
++      "sha256": "b30d47f596995b3e4d256bb5aea5640d64e225250950c8ad87a52b4458712ea3"
++    },
++    "inference_terminal_values": {
++      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/metering.py",
++      "bytes": 6502,
++      "sha256": "840f0200fd259b56dfecac2e1500c9082b8c2c0065997b18fce289aa950d4842"
++    },
++    "inference_terminal_store": {
++      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/helper.py",
++      "bytes": 7862,
++      "sha256": "8665279f21736693931ed9c38f51c3bdf43f4c93081b659bbcf5213a519937a5"
++    },
++    "inference_terminal_contracts": {
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py",
++      "bytes": 28154,
++      "sha256": "86bbdf08cc8657be8e195a59295b77004c53fbb9c694a8164bcb175afe246cd7"
+     }
+   },
+   "sql_inventory": [
+@@ -981,9 +1011,19 @@
+       "path": "exchange/inference-stage-acceptance-2026-09-20/tests/fixture.sql",
+       "bytes": 2709,
+       "sha256": "489d6ca3df0b9e80c869cfae7455a5bd76be6ebb516dd4cb914b5e84ad6e6a7b"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/schema.sql",
++      "bytes": 40109,
++      "sha256": "c0aa768d99901e0a5dbaea40c32cb33e57251077b276329dcdb3c6f4c1f44d84"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/fixture.sql",
++      "bytes": 2122,
++      "sha256": "9e0d1da81d0c8c26679c8d05db442825ee086c609e73bdd650b9153a4ffb3c46"
+     }
+   ],
+-  "expected_sql_count": 144,
++  "expected_sql_count": 146,
+   "port": 9878,
+   "http_port": 9890,
+   "relay_port": 9891,
+@@ -1144,6 +1184,51 @@
+       "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v3/OUTCOME-run01.md",
+       "bytes": 8507,
+       "sha256": "d35e4998c5d7c4b465c523d640ca3f52867a07baa9f2883e7150b7b60caa15a5"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/BINDINGS.json",
++      "bytes": 24121,
++      "sha256": "214b207a46c8d45dfd884df8b3e584061e38d2b94d6009118a317aa091bc1939"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/SOURCE-REVIEW.md",
++      "bytes": 14898,
++      "sha256": "51a7a6dbbab8b5213191d978b5ce90c581c185a9510742cdee5bd9db7599abba"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/INTERFACE.md",
++      "bytes": 6209,
++      "sha256": "318bf24911f34701d90d332e1a55a4200eeecd33a8f0f6cd15a3e34a42d76b37"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/BINDINGS.json",
++      "bytes": 3506,
++      "sha256": "e7c54d689b42c4e4e37daa30c93ba1fa49cae9acde804726155315ac9e7e2edc"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/README.md",
++      "bytes": 10928,
++      "sha256": "8222de81ffe895eced584d18afdfa1afa7219c79c33281da754d46c92268b0cb"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py.patch",
++      "bytes": 2385,
++      "sha256": "3b4f1ebb469bd73326d7b5312eaf894c774a6f7af6bab8a82460967a88ca16f7"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py.patch",
++      "bytes": 3137,
++      "sha256": "3c93a923efa4783c589eacd953e23f6f6b1ede961be98240481ae8ee6a70a373"
++    },
++    {
++      "path": "exchange/inference-terminal-metering-2026-09-20/tests/wire_fixture.py.patch",
++      "bytes": 3524,
++      "sha256": "00d85ae0cb9dffe932d16d757e0a0c3b2cfa4ba15b996ad9c0f4eec2caa43f60"
++    },
++    {
++      "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/OUTCOME-run01.md",
++      "bytes": 8690,
++      "sha256": "c2f4d9044349a6db50db84ed2c0ca63c0b695b9d8f662623dbbbc90a4a4ffff3"
+     }
+   ],
+   "budgets": {
+@@ -1153,8 +1238,8 @@
+     "clock_replaced": false
+   },
+   "instrument_predecessor_selection": {
+-    "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v3/SELECTION.json",
+-    "bytes": 47359,
+-    "sha256": "d48d262dd5d53c2f6664aba343e52b054676d2d12628e730fd1cc723423d5460"
++    "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/SELECTION.json",
++    "bytes": 48190,
++    "sha256": "32ae2574eeea72b03fa16ce62eb7ae6ebe7e38d51dbe4173dadb1b04e9e2f3d9"
+   }
+ }

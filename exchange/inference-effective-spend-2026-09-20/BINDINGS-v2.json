@@ -1,0 +1,46 @@
+{
+  "status": "Frozen precision successor, not yet independently reviewed or executed",
+  "preserved_source_binding": {
+    "path": "exchange/inference-effective-spend-2026-09-20/BINDINGS.json",
+    "bytes": 8838,
+    "sha256": "b22a440668ffcbced71dfc9ca2dc9b186089e2a24ae23a718dfb4d014e53eb0c"
+  },
+  "sources": {
+    "packages.spine.understand.spend": {
+      "path": "exchange/inference-effective-spend-2026-09-20/spend-v2.py",
+      "bytes": 21558,
+      "sha256": "d19fb154cb5a88427b7444c75e86e20f09d7833fa3ce7c304a24923d708ec616"
+    },
+    "inference_late_observations": {
+      "path": "exchange/inference-effective-spend-2026-09-20/observations.py",
+      "bytes": 6108,
+      "sha256": "be10cf682aea431313e62fb9edc0e092ad887424b0cbbb77d4f4afd57a5086dd"
+    }
+  },
+  "schema": {
+    "path": "exchange/inference-effective-spend-2026-09-20/schema.sql",
+    "bytes": 9135,
+    "sha256": "6fd82c5361e2def47086b77b1b3e98271ecc9531a916b8898e7c10f992b49ed8"
+  },
+  "correction": {
+    "path": "exchange/inference-effective-spend-2026-09-20/PRECISION-CORRECTION.md",
+    "bytes": 2106,
+    "sha256": "fb20252d1ef3c38c6c8aa3b18a815b1d188cda8810c47d717c822db0157a5862"
+  },
+  "patch": {
+    "path": "exchange/inference-effective-spend-2026-09-20/spend-v2.patch",
+    "bytes": 2383,
+    "sha256": "ebe4bfeff42450e4ab674b0c54819aa7bd406305e20c6c3998b73b3dc4582320"
+  },
+  "failed_parent": {
+    "path": "exchange/inference-effective-spend-2026-09-20/rehearsal/run01/parent-results.json",
+    "bytes": 137174,
+    "sha256": "ad8d2428fce67f50ae144a70abb127c3cc7df21658d3a2d9c2c438e821f9e26e"
+  },
+  "failed_tests": {
+    "path": "exchange/inference-effective-spend-2026-09-20/rehearsal/run01/tests.txt",
+    "bytes": 6034,
+    "sha256": "5977bc458f409e0dac0d6d67be13269059a49ac3d6b969d47197e6a1e533a19d"
+  },
+  "unchanged": "All other product sources/schema and policy remain byte-exact. Three SQL numeric divisions replaced with exact decimal multiplication."
+}

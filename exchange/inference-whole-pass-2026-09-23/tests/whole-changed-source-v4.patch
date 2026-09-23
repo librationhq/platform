@@ -1,0 +1,173 @@
+--- exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v3.py
++++ exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v4.py
+@@ -519,11 +519,37 @@
+         for mode in ('report', 'taxonomy', 'graph', 'new_leaf_parse', 'shred'):
+             with self.subTest(mode=mode), self.peer_scope():
+                 card, report = self.new_card()
++                # Each later value belongs only to this capture. Earlier graph
++                # additions may legitimately be present in a subsequent capture.
++                later = 'Fictional post-capture ' + mode + ' material ' + uuid4().hex + '.'
+                 leaf, node = 'access.later_' + uuid4().hex, 'fictional-space-' + uuid4().hex
++                taxonomy = 'whole-pass-source-case/' + uuid4().hex
++                def seed_vocabulary(c):
++                    fence.enter_security_admission(c, tenant_id=self.tenant)
++                    c.execute('INSERT INTO spine.releases(release_id,kind,ratified_by,ratified_at,note) '
++                        "VALUES(%s,'taxonomy','fictional whole-pass source fixture',"
++                        "(SELECT coalesce(max(ratified_at),DATE '2200-01-01')+1 FROM spine.releases),"
++                        "'Independent fictional captured vocabulary')", (taxonomy,))
++                    c.execute('INSERT INTO spine.taxonomy_leaves(release_id,leaf,family,routing) VALUES '
++                        "(%s,'access.entrance','access',true),(%s,'unknown','unknown',false)",
++                        (taxonomy, taxonomy))
++                self.owned(self.admin, seed_vocabulary)
+                 answers = self.answers()
+                 if mode == 'new_leaf_parse':
+                     answers['u2']['leaf'] = leaf
+-                mutated = []
++                mutated, rendered, parsed = [], [], []
++                def capture_boundaries(frame, event, value, record):
++                    # Observation only: no product call is made from a profile
++                    # callback. These are the actual renderer/parser arguments
++                    # and returns used by the real dispatch/acceptance owners.
++                    if event != 'return':
++                        return
++                    if frame.f_code is prompts.prompts_from_capture.__code__:
++                        rendered.append((frame.f_locals['step'], frame.f_locals['captured'], value))
++                    elif frame.f_code is composition.parse_captured_response.__code__:
++                        captured = frame.f_locals['captured']
++                        parsed.append((frame.f_locals['step'], captured,
++                                       captured.taxonomy_leaves, captured.graph_nodes, value))
+                 def mutate(step, request):
+                     if step != ('u2' if mode == 'new_leaf_parse' else 'u1'):
+                         return
+@@ -540,43 +566,110 @@
+                                     (self.tenant, rows[0][0])).fetchone(), (0, True))
+                             elif mode == 'report':
+                                 c.execute('UPDATE spine.reports SET content_text=%s '
+-                                    'WHERE tenant_id=%s AND report_id=%s', (LATER, self.tenant, report[7:]))
++                                    'WHERE tenant_id=%s AND report_id=%s', (later, self.tenant, report[7:]))
+                             elif mode == 'graph':
+                                 c.execute('INSERT INTO spine.graph_nodes(tenant_id,release_id,ontology_release,'
+                                     'node_id,node_type,label,epistemic_class,provenance) '
+                                     "VALUES(%s,%s,%s,%s,'space',%s,'asserted_fact',%s)",
+-                                    (self.tenant, self.release_id, human.ONTOLOGY, node, LATER,
++                                    (self.tenant, self.release_id, human.ONTOLOGY, node, later,
+                                      Jsonb({'source': 'fictional whole-pass mutation'})))
+                             else:
+                                 c.execute('INSERT INTO spine.taxonomy_leaves(release_id,leaf,family,routing) '
+-                                    "VALUES(%s,%s,'access',true)", (self.taxonomy, leaf))
++                                    "VALUES(%s,%s,'access',true)", (taxonomy, leaf))
+                         self.owned(conn, write)
+                     mutated.append(step)
+                 peer = self.peer(answers=answers, on_request=mutate)
+-                with self.observed_pass() as observed:
+-                    result = self.invoke(card, public=False)
++                with self.observed_pass(capture_boundaries) as observed:
++                    if mode in ('report', 'taxonomy', 'graph'):
++                        # Ordinary edits do not revoke captured dispatch. The
++                        # otherwise-continuing final publication refuses the
++                        # changed source and preserves a degraded human history.
++                        with self.assertRaises(pipeline.PassBasisUnavailable) as caught:
++                            self.invoke(card, public=False, taxonomy=taxonomy)
++                        self.assertEqual(str(caught.exception), 'Captured input basis is no longer current.')
++                    else:
++                        result = self.invoke(card, public=False, taxonomy=taxonomy)
+                 self.assertEqual(mutated, ['u2' if mode == 'new_leaf_parse' else 'u1'])
+-                state = self.assert_map(card, result, report)
+-                self.assertEqual(result['route'], 'triage_review')
+-                self.assertNotEqual(result['source_status'], 'current')
++                self.assertEqual(len(observed['start']), 1)
++                actual, state = observed['start'][0], self.snapshot(card)
++                captured = actual.captured
++                self.assertEqual(captured.taxonomy_release, taxonomy)
++                self.assertEqual(dict(captured.taxonomy_leaves), {'access.entrance': True, 'unknown': False})
++                self.assertEqual(tuple(r.content_text for r in captured.reports), (TEXT,))
++                self.assertNotIn(node, dict(captured.graph_nodes))
++                self.assertNotIn(later, dict(captured.graph_nodes).values())
++                for step, flight in observed['flights'].items():
++                    self.assertIs(flight.captured, captured)
++                    exact = [prompt for rendered_step, basis, prompt in rendered
++                             if rendered_step == step and basis is captured]
++                    self.assertEqual(len(exact), 1)
++                    self.assertIs(flight.prompt, exact[0])
++                    self.assertNotIn(later, flight.prompt.user)
++                    self.assertNotIn(node, flight.prompt.user)
++                self.assertEqual({step for step, *_ in parsed}, set(peer.requests))
++                for step, basis, leaves, nodes, output in parsed:
++                    self.assertIs(basis, captured)
++                    self.assertEqual(leaves, captured.taxonomy_leaves)
++                    self.assertEqual(nodes, captured.graph_nodes)
++                    self.assertNotIn(leaf, dict(leaves))
++                    if mode == 'new_leaf_parse' and step == 'u2':
++                        self.assertIsInstance(output, contracts.Abstained)
++                        self.assertEqual(output.cause, 'invalid_output')
++                    else:
++                        self.assertNotIsInstance(output, contracts.Abstained)
++                self.assertEqual(state['head'], (actual.handle.generation, actual.handle.pass_id))
++                actual_refs = {step: str(identity) for identity, step, pass_id, _, _ in state['runs']
++                               if pass_id == actual.handle.pass_id}
++                self.assertEqual(actual_refs, actual.run_refs)
++                self.assertTrue(all(pass_id == actual.handle.pass_id and refs == [report]
++                                    for _, _, pass_id, refs, _ in state['runs']))
+                 self.assertEqual(state['card'], ('triage_review', 'none', 'none'))
++                self.assertEqual(state['conclusions'], [(actual.handle.pass_id, actual.conclusion_id,
++                    DEGRADED, actual_refs, 'triage_review')])
++                self.assertIsNotNone(actual.final)
++                self.assertTrue(actual.final.current)
++                self.assertNotEqual(actual.final.source_status, 'current')
+                 self.assert_no_tail(state)
+-                self.assertEqual(len(state['conclusions']), 1)
+-                self.assertFalse(set(peer.requests) & {'u6', 'u7', 'u8'})
+-                self.assertTrue(all(LATER not in flight.prompt.user and node not in flight.prompt.user
+-                                    for flight in observed['flights'].values()))
+-                self.assertTrue(all(leaf not in dict(flight.captured.taxonomy_leaves)
+-                                    for flight in observed['flights'].values()))
+-                if mode == 'new_leaf_parse':
+-                    u2 = next(r for r in observed['receipts'] if r.terminal is not None
+-                              and r.terminal.attempt_id == next(a for a, s, _ in state['attempts'] if s == 'u2'))
+-                    self.assertEqual(u2.facts.outcome, 'invalid_output')
+-                    self.assert_invalid_owned_completion(card, u2)
+-                else:
++                if mode == 'shred':
++                    # Separate protected-source refusal. This stricter case
++                    # remains prospective: whole-v4 never reached its body.
++                    self.assertEqual(result['route'], 'triage_review')
+                     self.assertEqual(set(peer.requests), {'u1'})
+                     self.assertNotIn('u1', result['run_refs'])
+                     self.assertEqual(len(result['recovery_attempt_ids']), 1)
+-                self.assert_requests(peer, observed, expected=tuple(peer.requests))
++                    self.assert_requests(peer, observed, expected=('u1',))
++                else:
++                    self.assertEqual(set(actual_refs), set(STEPS) | {'u5'})
++                    self.assertEqual(len(state['runs']), 8)
++                    self.assertEqual(len(state['attempts']), 7)
++                    self.assertEqual(len(self.terminal_rows(card)), 7)
++                    self.assert_requests(peer, observed)
++                    self.assertEqual(pipeline.fictional_recovery_status(self.bundle.fictional_runtime), ())
++                    if mode == 'new_leaf_parse':
++                        self.assertEqual(result['route'], 'triage_review')
++                        self.assertEqual(result['degraded'], ['u2'])
++                        self.assertEqual(result['causes'], ['invalid_output'])
++                        self.assertEqual(result['recovery_attempt_ids'], ())
++                        self.assertEqual(self.assert_map(card, result, report), state)
++                        u2 = next(r for r in observed['receipts'] if r.terminal is not None
++                                  and r.terminal.attempt_id == next(a for a, s, _ in state['attempts'] if s == 'u2'))
++                        self.assertEqual(u2.facts.outcome, 'invalid_output')
++                        self.assert_invalid_owned_completion(card, u2)
++                    else:
++                        self.assertEqual(observed['pipeline'], [])
++                        self.assertEqual(observed['final'], [(COMPLETED, actual.conclusion_id, actual_refs),
++                                                             (DEGRADED, actual.conclusion_id, actual_refs)])
++                        final = next(body for identity, literal, body in state['staged']
++                                     if identity == actual.conclusion_id and literal == DEGRADED)
++                        self.assertEqual(final['build_failed'], 'PassBasisUnavailable')
++                        self.assertTrue(final['needs_operator'])
++                        self.assertFalse(final['gated_at_u1'])
++                        self.assertEqual(final['steps_degraded'], [])
++                        self.assertNotIn('cause', final)
++                print('WHOLE_JOURNEY ' + json.dumps(dict(case='changed_source', mode=mode,
++                    stages=sorted(peer.requests), run_count=len(actual_refs),
++                    source_status=actual.final.source_status, captured_prompt_and_parser=True,
++                    protected_source_refusal=mode == 'shred')), flush=True)
+                 self.finish_peer(peer)
+ 
+     def test_partial_persistence_error_lands_current_pass_with_only_committed_refs(self):

@@ -1,0 +1,11 @@
+Candidate over exact 38-source base; Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a owned localhost4308/9809
+test_c1c_terminal_refusal_has_no_reopen_performer (baseline_probes.ExistingAnchorContract.test_c1c_terminal_refusal_has_no_reopen_performer) ... ok
+test_direct_incomplete_protect_predecessor_control_is_permitted (baseline_probes.ExistingAnchorContract.test_direct_incomplete_protect_predecessor_control_is_permitted) ... ok
+test_reopened_completed_protect_can_bind_correction_on_ended_original_anchor (baseline_probes.ExistingAnchorContract.test_reopened_completed_protect_can_bind_correction_on_ended_original_anchor)
+Intended compatibility assertion: predecessor errors card_hold_i1. ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.446s
+
+OK
+Owned worker4308 absent after label-checked container/volume cleanup.

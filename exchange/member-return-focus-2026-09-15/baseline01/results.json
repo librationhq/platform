@@ -1,0 +1,45 @@
+{
+  "checks": {
+    "types": {
+      "command": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+        "--project",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-2026-09-15/web/tsconfig.json"
+      ],
+      "exit_code": 0,
+      "seconds": 0.9625825829571113
+    },
+    "tests": {
+      "command": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+        "run",
+        "--configLoader",
+        "runner",
+        "--config",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-2026-09-15/web/vitest.config.mts",
+        "--root",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-2026-09-15/web",
+        "--reporter=verbose"
+      ],
+      "exit_code": 1,
+      "seconds": 1.2145603329408914
+    }
+  },
+  "input_hashes": {
+    "src/MemberReport.tsx": "b24ddd18064b08a0823143a2bc2dc38d5555bfb31fa18e128cd536730c6b65dc",
+    "src/memberReporting.ts": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+    "src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "src/ReportPage.tsx": "4fdd82b6e1edfc74c813a17b297e96bcd3336c5143f791afebebed656aae577f",
+    "src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "src/MemberReturnFocus.test.tsx": "a7473743b598e0fa0702536598f541660f043b00eaeb14fb184589b124970b27",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "tsconfig.json": "1d3b83b972f8384815c913c58b1308cbb2a65e6c38a0d71834f5589e37bee8e4",
+    "vitest.config.mts": "2630a99e188da91507ff16ce882a6669b8c353ddf44439a037f9c6eb9d5a4472"
+  },
+  "changed_inputs": [],
+  "frozen_input_changes": [],
+  "scope": "Exactly two jsdom regressions, fake context HTTP only; no native browser/AT/DB/runtime service.",
+  "node": "v22.23.2"
+}

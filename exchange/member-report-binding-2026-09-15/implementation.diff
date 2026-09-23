@@ -1,0 +1,189 @@
+--- exchange/report-text-boundary-2026-09-15/candidate/files/packages/spine/api/app.py
++++ exchange/member-report-binding-2026-09-15/files/packages/spine/api/app.py
+@@ -9,10 +9,9 @@
+ # `redirect.deflection_sealed` is staged only when the surface CONFIRMS the
+ # deflection rendered (a seal for an unshown surface would be a false
+ # event). Auth is Phase-1 local (no SSO — §6 non-goals); the member
+-# identity ref arrives from the local session layer when it lands — until
+-# then the API accepts a SELF-ASSERTED reporter_ref and records the tier
+-# it can actually witness — `unverified` — because §5.0's "a tier is
+-# provenance, never a verdict" requires that provenance to be TRUE.
++# identity is resolved in the receipt acceptance transaction in this candidate.
++# A missing member cookie retains the lawful self-asserted/unverified path;
++# a presented invalid cookie refuses rather than silently changing identity.
+ import json
+ import logging
+ import os
+@@ -41,6 +40,7 @@
+ from packages.spine.tenancy import assert_session_tenant, tenant_transaction
+ from packages.spine.understand.health_store import (
+     DbProviderHealth, health_provider)
++from packages.spine.api import member_session
+ 
+ app = FastAPI(title="Libration spine", version="0.1.0")
+ 
+@@ -69,6 +69,7 @@
+ from packages.spine.api.session import router as session_router  # noqa: E402
+ 
+ app.include_router(session_router)
++app.include_router(member_session.router)
+ 
+ # This route IS the member web channel — the channel is the server's own
+ # fact, never the client's claim.
+@@ -87,16 +88,7 @@
+ 
+ 
+ def _witnessed_tier() -> str:
+-    """The tier the SERVER can witness for this reporter.
+-
+-    Phase-1 local: no session layer exists yet (§6's non-goals put SSO
+-    in Phase 2), so the honest answer is `unverified` — the reporter_ref
+-    is a self-asserted contact and the tier says exactly that. §5.0:
+-    "unverified reports still enter, as low-reliability signals." When
+-    the local session layer lands, an authenticated session raises this
+-    to `authenticated_member` and the caller≡reporter binding docket
+-    closes with it.
+-    """
++    """The SMS adapter has no member-session witness; its tier stays unverified."""
+     return "unverified"
+ 
+ 
+@@ -500,20 +492,54 @@
+                              card_id=str(card_id))
+ 
+ 
++def _bind_report_member(conn, fields, *, tenant_id: str, token: str | None,
++                        expected_scope: str | None):
++    """Bind intent to the actual session within the receipt's transaction.
++
++    The public scope header is only a consistency precondition. It cannot
++    authenticate a person, select a tenant or rescue a refused cookie.
++    """
++    member = member_session.member_in_transaction(conn, tenant_id=tenant_id, token=token)
++    actual_scope = (f"{member.tenant_id}/{member.session_id}" if member is not None
++                    else f"{tenant_id}/unverified")
++    if expected_scope != actual_scope and not (member is None and expected_scope is None):
++        raise HTTPException(409, "Report session changed. Confirm the current session before submitting.")
++    provenance = dict(fields['provenance'])
++    # Keep a no-header legacy submission in its original unscoped retry class.
++    if expected_scope is not None:
++        provenance['report_session_scope'] = actual_scope
++    else:
++        provenance.pop('report_session_scope', None)
++    return {**fields, 'provenance': provenance,
++            'reporter_ref': str(member.member_id) if member is not None else fields['reporter_ref'],
++            'verification_tier': 'authenticated_member' if member is not None else 'unverified'}
++
++
+ @app.post("/api/reports", response_model=ReportOut)
+-def create_report(body: ReportIn) -> ReportOut:
+-    from fastapi import HTTPException
+-    tenant_id = os.environ['SPINE_TENANT_ID']
+-    with _conn() as conn:
+-        try:
++def create_report(body: ReportIn, request: Request) -> ReportOut:
++    token = request.cookies.get(member_session.SESSION_COOKIE)
++    scopes = request.headers.getlist('x-libration-report-scope')
++    if len(scopes) > 1:
++        raise HTTPException(409, "Provide one report session scope.")
++    expected_scope = scopes[0] if scopes else None
++    try:
++        tenant_id = str(uuid.UUID(os.environ['SPINE_TENANT_ID']))
++        with _conn() as conn:
+             out = submit_received_report(
+                 conn,tenant_id=tenant_id,request_id=body.request_id,
+                 affirmative_emergency_request=body.affirmative_emergency_request,
++                bind_in_transaction=lambda active_conn, fields: _bind_report_member(
++                    active_conn, fields, tenant_id=tenant_id, token=token,
++                    expected_scope=expected_scope),
+                 source_channel=MEMBER_WEB_CHANNEL,reporter_ref=body.reporter_ref,
+-                verification_tier=_witnessed_tier(),content_text=body.content_text,
++                verification_tier='unverified',content_text=body.content_text,
+                 occurred_at=body.occurred_at,provenance=_server_provenance())
+-        except (ReceiptInputMismatch,ReceiptInputUnavailable) as exc:
+-            raise HTTPException(409,str(exc)) from exc
++    except (ReceiptInputMismatch, ReceiptInputUnavailable) as exc:
++        raise HTTPException(409, str(exc)) from exc
++    except (psycopg.Error, ValueError, KeyError):
++        # Includes a failed/uncertain acceptance COMMIT. This is no claim that
++        # no receipt exists, and it must not turn a session outage into anonymity.
++        raise HTTPException(503, "Report receipt could not be confirmed. Try the same submission again.") from None
+     return ReportOut(receipt_id=out['receipt_id'],request_id=out['request_id'],
+                      receipt_generation=out['receipt_generation'],admission_state=out['admission_state'],
+                      disposition='admitted' if out['disposition']=='admitted' else 'queued',
+--- exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/receipt_intake.py
++++ exchange/member-report-binding-2026-09-15/files/packages/spine/intake/receipt_intake.py
+@@ -116,7 +116,7 @@
+                      'comparison_available','request_id'), row))
+ 
+ 
+-def _compare_retry(cur, tenant_id, receipt_id, wanted):
++def _compare_retry(cur, tenant_id, receipt_id, wanted, principal):
+     # One SQL snapshot returns the current bound raw representation and the
+     # irreversible comparison-availability flag. A guessed ID grants no read;
+     # this helper is reached only after the scoped adapter-key lookup.
+@@ -130,28 +130,37 @@
+     fields = normalized_fields(source_channel=row[3], verification_tier=row[4],
+                                reporter_ref=row[5], content_text=row[6],
+                                occurred_at=row[7], provenance=row[8], affirmative=row[2])
+-    if external_input(fields, row[2]) != wanted:
++    retained_principal = (fields['verification_tier'],
++                          fields['provenance'].get('report_session_scope'))
++    if retained_principal != principal or external_input(fields, row[2]) != wanted:
+         raise ReceiptInputMismatch('receipt_input_mismatch')
+ 
+ 
+ def accept_receipt(conn, *, tenant_id, request_id=None,
+                    affirmative_emergency_request=False, work_routing=None,
+-                   **fields):
++                   bind_in_transaction=None, **fields):
+     """Commit actual source/receipt/ground/work before the admission channel lock.
+ 
+     A caller may not enclose this first acceptance in another transaction and
+     then describe it as durable. Re-admission uses the existing receipt instead.
++    A trusted adapter may bind identity in this owned transaction before replay
++    comparison or writes. This callback is not an external-input field.
+     """
+     if not conn.autocommit or conn.info.transaction_status != TransactionStatus.IDLE:
+         raise ValueError('First receipt acceptance requires an idle autocommit connection.')
+     fields = normalized_fields(**fields, affirmative=affirmative_emergency_request)
+-    wanted = external_input(fields, affirmative_emergency_request)
+     key = str(UUID(str(request_id))) if request_id is not None else None
+     if work_routing is not None and not isinstance(work_routing, WorkRouting):
+         raise ValueError('The work routing must be server configuration.')
+     with tenant_transaction(conn,tenant_id=tenant_id):
+         with conn.cursor() as cur:
+             _owned(cur, tenant_id)
++            if bind_in_transaction is not None:
++                fields = normalized_fields(**bind_in_transaction(conn, fields),
++                                           affirmative=affirmative_emergency_request)
++            wanted = external_input(fields, affirmative_emergency_request)
++            principal = (fields['verification_tier'],
++                         fields['provenance'].get('report_session_scope'))
+             if key is not None:
+                 cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',
+                             (f'r3-intake:{UUID(str(tenant_id))}:{fields["source_channel"]}:{key}',))
+@@ -160,7 +169,7 @@
+                             (tenant_id, fields['source_channel'], key))
+                 prior = cur.fetchone()
+                 if prior:
+-                    _compare_retry(cur, tenant_id, prior[0], wanted)
++                    _compare_retry(cur, tenant_id, prior[0], wanted, principal)
+                     retained = _receipt(cur,tenant_id,prior[0])
+                     return ReceiptAcceptance(str(prior[0]),key,
+                                              retained['affirmative_request'] or retained['lexical_hit'])
+@@ -269,10 +278,12 @@
+ 
+ 
+ def submit_received_report(conn, *, tenant_id, request_id=None,
+-                           affirmative_emergency_request=False, work_routing=None, **fields):
++                           affirmative_emergency_request=False, work_routing=None,
++                           bind_in_transaction=None, **fields):
+     accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+                                affirmative_emergency_request=affirmative_emergency_request,
+-                               work_routing=work_routing,**fields)
++                               work_routing=work_routing,
++                               bind_in_transaction=bind_in_transaction,**fields)
+     receipt_id = accepted.receipt_id
+     unavailable = False
+     try:

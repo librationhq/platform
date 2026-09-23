@@ -1,0 +1,15 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]; worker=4275; candidate=True
+test_ambiguous_latest_workorder_refuses_without_act_and_unique_latest_can_be_reviewed (reviewer_two_dispatch_probe.ReviewerTwo.test_ambiguous_latest_workorder_refuses_without_act_and_unique_latest_can_be_reviewed) ... AMBIGUITY: competing latest closures refuse without a write; unique own-close latest stays acknowledged.
+ok
+test_minutes_start_after_the_actual_card_lock_wait (reviewer_two_dispatch_probe.ReviewerTwo.test_minutes_start_after_the_actual_card_lock_wait) ... CLOCK: assignment starts after observed input-lock release; exact 420-second window.
+ok
+test_own_workorder_close_finishes_while_review_holds_card_and_old_ack_refuses (reviewer_two_dispatch_probe.ReviewerTwo.test_own_workorder_close_finishes_while_review_holds_card_and_old_ack_refuses) ... RACE: actual own-store close finishes, old in-progress review refuses, renewed ack makes only acknowledged.
+ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 15.441s
+
+OK
+Owned PostgreSQL container absent after label-checked cleanup.

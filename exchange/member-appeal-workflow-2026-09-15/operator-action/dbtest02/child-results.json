@@ -1,0 +1,26 @@
+{
+  "tests_run": 13,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "successful": true,
+  "scratch_owned_by_parent": true,
+  "predecessor_verifier_observations": {
+    "non_ascii_payload": "UnicodeEncodeError",
+    "nan_expiry": "verifier_accepted",
+    "infinite_expiry": "verifier_accepted"
+  },
+  "loaded_modules": {
+    "packages": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.api": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.reasons": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages.spine.api.oidc": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de",
+    "packages.spine.tenancy": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+    "packages.spine.api.db": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f",
+    "packages.spine.api.session": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+    "operator_action_contracts": "79c935e9dc8294014c914c3b11758a32a9957357799b573a09fdc1249f4fa069",
+    "operator_session_before": "afbc7c54e9d229352571674b3eaa201240bc24972a76f3efe485553068d60c56"
+  },
+  "scope": "actual PostgreSQL operator identity admission and isolated existing session router; no case grants, provider, durable logout revocation or complete appeal workflow"
+}

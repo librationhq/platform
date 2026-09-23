@@ -1,0 +1,14 @@
+test_exact_numeric_boundary_matches_canonical_accounting_and_zero_dispatch (inference_budget_contracts.BudgetContracts.test_exact_numeric_boundary_matches_canonical_accounting_and_zero_dispatch) ... ok
+test_missing_cap_and_nonfinite_price_keep_canonical_precedence (inference_budget_contracts.BudgetContracts.test_missing_cap_and_nonfinite_price_keep_canonical_precedence) ... ok
+test_real_preupgrade_unallocated_history_stays_unavailable (inference_budget_contracts.BudgetContracts.test_real_preupgrade_unallocated_history_stays_unavailable) ... ok
+test_unsettled_elsewhere_is_reported_without_inventing_a_new_budget_floor (inference_budget_contracts.BudgetContracts.test_unsettled_elsewhere_is_reported_without_inventing_a_new_budget_floor) ... ok
+test_population_and_budget_owners_serialize_in_both_orders (inference_budget_contracts.BudgetContracts.test_population_and_budget_owners_serialize_in_both_orders) ... ok
+test_pending_record_rollback_leaves_no_stop_and_new_intent_is_fresh (inference_budget_contracts.BudgetContracts.test_pending_record_rollback_leaves_no_stop_and_new_intent_is_fresh) ... ok
+test_lost_actual_commit_ack_reads_and_replays_only_the_original_identity (inference_budget_contracts.BudgetContracts.test_lost_actual_commit_ack_reads_and_replays_only_the_original_identity) ... ok
+test_exact_replay_survives_policy_human_head_and_sealed_raw_cleanup (inference_budget_contracts.BudgetContracts.test_exact_replay_survives_policy_human_head_and_sealed_raw_cleanup) ... ok
+test_identity_scope_role_and_existing_population_cannot_forge_a_stop (inference_budget_contracts.BudgetContracts.test_identity_scope_role_and_existing_population_cannot_forge_a_stop) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 42.116s
+
+OK

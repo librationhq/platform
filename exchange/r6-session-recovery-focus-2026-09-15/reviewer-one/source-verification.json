@@ -1,0 +1,356 @@
+{
+  "manifest_sha256": "81d7c107a105f198b10e215a21bf38542770ad1a6de5d74e3da940e3d8225c12",
+  "readme_sha256": "d8542edcdf78d813348d287c2d651fb0553186485f5dcceb6b466f06e95bd0fb",
+  "design_review_sha256": "c19593d8b020317adcf6e86a46a88665398159ed7f57540ae5348c08e9399641",
+  "manifest": {
+    "status": "T0/off-cliff exchange candidate; two independent reviews and native proof owed",
+    "submitted_files": {
+      "web/src/console/CaseRoom.tsx": {
+        "actual_original_sha256": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa",
+        "predecessor_sha256": "b909b91d5e7363b62aa347cacdb73cdc66973972a21d798936ec0a2f5ffa1565",
+        "candidate_sha256": "b909b91d5e7363b62aa347cacdb73cdc66973972a21d798936ec0a2f5ffa1565",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/noticeReview.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "c0c6e0b189fdba997d7e5eaa7c657c15f5977478f1803c4cebc3b05f1c954062",
+        "candidate_sha256": "c0c6e0b189fdba997d7e5eaa7c657c15f5977478f1803c4cebc3b05f1c954062",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/CaseRoom.test.tsx": {
+        "actual_original_sha256": "058e6bffc2e26f76f82641f074fd7ff4ba03935d3cf5cb49ae73c32f45ee9169",
+        "predecessor_sha256": "9f91235eaf8ae18282596c89699a4c8cc7713255c799ad3efa699551e619cef6",
+        "candidate_sha256": "9f91235eaf8ae18282596c89699a4c8cc7713255c799ad3efa699551e619cef6",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/ApprovalReview.test.tsx": {
+        "actual_original_sha256": "cf6d42b4e3bbd56cfd84757e147fa0ae01f9342f72d71cb3a9e37a57d61566a9",
+        "predecessor_sha256": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc",
+        "candidate_sha256": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/NoticeActions.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "e91d3306037f063d594758776e3788503caf0bfccc44340919eb9c3165992407",
+        "candidate_sha256": "e91d3306037f063d594758776e3788503caf0bfccc44340919eb9c3165992407",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/noticeReview.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "573998f1c8941ad14217e23fb0fd36bf0a89e52ccb03828bf35598b6a18e4444",
+        "candidate_sha256": "573998f1c8941ad14217e23fb0fd36bf0a89e52ccb03828bf35598b6a18e4444",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/noticeReview.fixtures.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "113de26d421ec5d35a1216f9c89b4eb0e96085b29819191a71fb5d4f96303858",
+        "candidate_sha256": "113de26d421ec5d35a1216f9c89b4eb0e96085b29819191a71fb5d4f96303858",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/ReviewConfirm.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+        "candidate_sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/ReviewConfirm.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421",
+        "candidate_sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/console-shell.css": {
+        "actual_original_sha256": "af0bee939b378f2e718b369d99602245864a90c909223c82392e8de05a3f2a1c",
+        "predecessor_sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+        "candidate_sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/Dispatch.tsx": {
+        "actual_original_sha256": "b1ce08935323fba30531d44ac945ef6930554f726788da007401d8b95bfafcb4",
+        "predecessor_sha256": "031726ff957e883b569133cfb63c1f903652ddd723af84c188a864e2260250fa",
+        "candidate_sha256": "031726ff957e883b569133cfb63c1f903652ddd723af84c188a864e2260250fa",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/Dispatch.test.tsx": {
+        "actual_original_sha256": "21561c9c8fa7078a60aaff6875caeff4c18f97cef7ea7cd71df72921b46560f0",
+        "predecessor_sha256": "c4ea8085b7f51f4765b537bfa10bf59b8a1c727515647f4a9a0cf8cee01830f3",
+        "candidate_sha256": "c4ea8085b7f51f4765b537bfa10bf59b8a1c727515647f4a9a0cf8cee01830f3",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/dispatchReview.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "e8ee7747d3c302cdb9ca8c2148c8434756067acbffb1710b93239a544b435f7e",
+        "candidate_sha256": "e8ee7747d3c302cdb9ca8c2148c8434756067acbffb1710b93239a544b435f7e",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/Escalations.tsx": {
+        "actual_original_sha256": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57",
+        "predecessor_sha256": "a63298d2e7d99eba0f42467edc2f471ba5aaced65c7a4977f5de8972d414f40e",
+        "candidate_sha256": "a63298d2e7d99eba0f42467edc2f471ba5aaced65c7a4977f5de8972d414f40e",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/Escalations.test.tsx": {
+        "actual_original_sha256": "2161bda4f361e08d01d9ee8d029b3ec5a0188b5fa319e6941cfd85c8d9cdd17a",
+        "predecessor_sha256": "2a6da6bcb08d077258940f8519c9d8e10da1b92d3d4bbb3a57e50748d5c13758",
+        "candidate_sha256": "2a6da6bcb08d077258940f8519c9d8e10da1b92d3d4bbb3a57e50748d5c13758",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/EscalationsRetention.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "a9a79768600af336caf5388f9f33a4d018eeacf71e04b342c7e08be124db3f5b",
+        "candidate_sha256": "a9a79768600af336caf5388f9f33a4d018eeacf71e04b342c7e08be124db3f5b",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/reason.ts": {
+        "actual_original_sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+        "predecessor_sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+        "candidate_sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/lexicon.ts": {
+        "actual_original_sha256": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+        "predecessor_sha256": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+        "candidate_sha256": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/console-tokens.css": {
+        "actual_original_sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+        "predecessor_sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+        "candidate_sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/Entry.tsx": {
+        "actual_original_sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9",
+        "predecessor_sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9",
+        "candidate_sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/actionResponse.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+        "candidate_sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/actionResponse.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a",
+        "candidate_sha256": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/ConsoleShell.tsx": {
+        "actual_original_sha256": "e1cf389ecb5e4520d1111cc472ec52c367d71b54d8ab9345d3a555a01b6a0b17",
+        "predecessor_sha256": "fc0f9978e52408774eea5a80676a16fec7ef7f0cdb7312ee005f559771fc390c",
+        "candidate_sha256": "8641e844e6a3b54d45958012e87b00d3727c484b78bfd03aefaf012f9a658e10",
+        "role": "own change"
+      },
+      "web/src/console/Holds.tsx": {
+        "actual_original_sha256": "6ac35ae3ed222c923b717ce82621718f9f42b0b32813d267b294f81f6cd2b627",
+        "predecessor_sha256": "7d353a74b756226545df90da54159aa9e0b9a9ddec0d4c1704877ca92837fe2b",
+        "candidate_sha256": "7d353a74b756226545df90da54159aa9e0b9a9ddec0d4c1704877ca92837fe2b",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/Ledger.tsx": {
+        "actual_original_sha256": "53456495792ead8e64fe378f135c5d10703fc145f4f2c83200dd77a5196a97a0",
+        "predecessor_sha256": "ad873edf3bd61d7a856d67cc8f7f1f88dfb6ff3d9ea16e49655cc5e44701f5a3",
+        "candidate_sha256": "ad873edf3bd61d7a856d67cc8f7f1f88dfb6ff3d9ea16e49655cc5e44701f5a3",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/Quarantine.tsx": {
+        "actual_original_sha256": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b",
+        "predecessor_sha256": "7356529d5b7255ab3ccb14d314d5e1024a10c3446c0bca72f688905aff9a7542",
+        "candidate_sha256": "7356529d5b7255ab3ccb14d314d5e1024a10c3446c0bca72f688905aff9a7542",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/Storm.tsx": {
+        "actual_original_sha256": "471dc6b713433d48a56356213d3d5e2a6a38271b434159afb0ce627f6053859d",
+        "predecessor_sha256": "471dc6b713433d48a56356213d3d5e2a6a38271b434159afb0ce627f6053859d",
+        "candidate_sha256": "471dc6b713433d48a56356213d3d5e2a6a38271b434159afb0ce627f6053859d",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/ConsoleShell.test.tsx": {
+        "actual_original_sha256": "a48f9e5f08ed9962f374b6ddae74287bb99cf3e88478c2d88ddcddcdbe8ae788",
+        "predecessor_sha256": "c5adcd889134f210c5823923f39138696cb4be2157c06ec096d7d31e12755503",
+        "candidate_sha256": "c5adcd889134f210c5823923f39138696cb4be2157c06ec096d7d31e12755503",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/CampusSends.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "58bcf70341e5a50ee54babe59122afc981c8f811c86de1710ddf1a213c818ae0",
+        "candidate_sha256": "58bcf70341e5a50ee54babe59122afc981c8f811c86de1710ddf1a213c818ae0",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/freezeReview.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "4181cc7610a39aa292fa7694471a66c53dc5722ca553db59fda6eed839b15e84",
+        "candidate_sha256": "4181cc7610a39aa292fa7694471a66c53dc5722ca553db59fda6eed839b15e84",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/campus-sends.css": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "f43ad87b05f1cfe9d32149875611617d003e342014ff5e58c0369f469002d4bb",
+        "candidate_sha256": "f43ad87b05f1cfe9d32149875611617d003e342014ff5e58c0369f469002d4bb",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/CampusSends.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "48bd77e5decf46f5b963067a61a6f6a8e1989ba70d885666ba6a48360c891d7e",
+        "candidate_sha256": "48bd77e5decf46f5b963067a61a6f6a8e1989ba70d885666ba6a48360c891d7e",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/freezeReview.test.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "08ea581ae5e5b1fd2481514751f64a8dea80c8e99529cf94da8534ee9abcc15c",
+        "candidate_sha256": "08ea581ae5e5b1fd2481514751f64a8dea80c8e99529cf94da8534ee9abcc15c",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/freezeFixtures.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "0786d5a6f336ff20abf2248b57d58897d7d52d8edd98ba07eab578257871f2f5",
+        "candidate_sha256": "0786d5a6f336ff20abf2248b57d58897d7d52d8edd98ba07eab578257871f2f5",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/CampusSendsReadRecovery.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "2f4864b803cf6e539e3cbf4df8f0d9991291839af566707ff734a23708dc95fa",
+        "candidate_sha256": "2f4864b803cf6e539e3cbf4df8f0d9991291839af566707ff734a23708dc95fa",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/Quarantine.test.tsx": {
+        "actual_original_sha256": "593a6a4c9581a85ece543d1ec4a25baf2cd145f87a979b46d5df7dfb8c4c6ac9",
+        "predecessor_sha256": "6f6738da9562ce6234d688fb6f0d0ba2ec9d4bd4a3eecae0f6d4b1c0e86e5c01",
+        "candidate_sha256": "6f6738da9562ce6234d688fb6f0d0ba2ec9d4bd4a3eecae0f6d4b1c0e86e5c01",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/ShellSessionBoundaries.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "11f03743d89290e26fc41cf94a428041e3030ba9e630da1a9e5dac1e9846b69a",
+        "candidate_sha256": "11f03743d89290e26fc41cf94a428041e3030ba9e630da1a9e5dac1e9846b69a",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/ConsoleSessionOwnership.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "9622e3c66912e4fff9570e0619175735466a56a452356ae3aab1f37549c445f5",
+        "candidate_sha256": "9622e3c66912e4fff9570e0619175735466a56a452356ae3aab1f37549c445f5",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/consoleSession.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "e114ca4e6ae66f7605f91cfaa09f310bad49387981454226942f46e903460f77",
+        "candidate_sha256": "e114ca4e6ae66f7605f91cfaa09f310bad49387981454226942f46e903460f77",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/SessionPropagation.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "4b22cd0f65e363e15736927cb3ac5f200b330abeb5fed67ace280f7ef3a2570a",
+        "candidate_sha256": "4b22cd0f65e363e15736927cb3ac5f200b330abeb5fed67ace280f7ef3a2570a",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/SessionPropagationMatrix.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "5fa32c2bc5bf20e070f97944e9cd441d478590f344ecab350dc3577426022b24",
+        "candidate_sha256": "5fa32c2bc5bf20e070f97944e9cd441d478590f344ecab350dc3577426022b24",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/holdsReview.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "a8c36f922ab3ae86ee6ee4982d9ca89a823c13fca117d0285b9a399b51999e4a",
+        "candidate_sha256": "a8c36f922ab3ae86ee6ee4982d9ca89a823c13fca117d0285b9a399b51999e4a",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/HoldsReview.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "6ff4e4f31a6dac5e4661e59c4bbc1373be302f16eb9f4a4fea6a644cd53bce90",
+        "candidate_sha256": "6ff4e4f31a6dac5e4661e59c4bbc1373be302f16eb9f4a4fea6a644cd53bce90",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/holdsReview.test.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "70d7f769ef9d7eba7bd9a1376a4043b71e9032fc3e937915d38116a8a1ded19e",
+        "candidate_sha256": "70d7f769ef9d7eba7bd9a1376a4043b71e9032fc3e937915d38116a8a1ded19e",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/holdsReview.fixtures.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "4a8df0e755468dc89e2dbaab9ef85252f69bee81326fbfb9073fb0014297ce7f",
+        "candidate_sha256": "4a8df0e755468dc89e2dbaab9ef85252f69bee81326fbfb9073fb0014297ce7f",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/pythonStripFixtures.ts": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "df99cca2289dd6cd75172198f43c45799f984c9b27d570c03da6a1c3ad871ff8",
+        "candidate_sha256": "df99cca2289dd6cd75172198f43c45799f984c9b27d570c03da6a1c3ad871ff8",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/HoldsRecovery.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "726558c72ade93feabf0f03a3de6bced3bf69546b2fac74ba6ee06fb510e4a7f",
+        "candidate_sha256": "726558c72ade93feabf0f03a3de6bced3bf69546b2fac74ba6ee06fb510e4a7f",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/HoldsRemovalProbe.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "bc824476a97e0c1d65d0729f94ea544cf550802113592cb27bf6b57ec80e0264",
+        "candidate_sha256": "bc824476a97e0c1d65d0729f94ea544cf550802113592cb27bf6b57ec80e0264",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/CancelledPreparationProbe.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "9cd6dba0a6e951f8eadc14a4cc29be34d52e0eac12eedc370ca8e453ec98fb7d",
+        "candidate_sha256": "9cd6dba0a6e951f8eadc14a4cc29be34d52e0eac12eedc370ca8e453ec98fb7d",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/HoldsPreparationOwnership.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": "e7631b5f4ba730847edf24e86c3d9f602627cfe3058006bb27fa7054291f151c",
+        "candidate_sha256": "e7631b5f4ba730847edf24e86c3d9f602627cfe3058006bb27fa7054291f151c",
+        "role": "unchanged composition dependency"
+      },
+      "web/src/console/SessionRecoveryFocus.test.tsx": {
+        "actual_original_sha256": null,
+        "predecessor_sha256": null,
+        "candidate_sha256": "4b98723734db3e1f92068478fd5dd797a14b666fd2b3a6ab768d779c23b60428",
+        "role": "own change"
+      }
+    },
+    "own_targets": [
+      "web/src/console/ConsoleShell.tsx",
+      "web/src/console/SessionRecoveryFocus.test.tsx"
+    ],
+    "patches": {
+      "focus-only.patch": {
+        "sha256": "5a54855b4ff5eb87b5423214c40d876138cabac4db31086c613cd1fba55ee907",
+        "changed_targets": 2
+      },
+      "candidate.patch": {
+        "sha256": "cb1ed20c96caad80053d3dc07bb6be6ff320bc6413ed7484a9e63863d3abdd6b",
+        "changed_targets": 46
+      }
+    },
+    "evidence": {
+      "baseline-bindings.json": "1cfa2dec63106a2d7199cd7a5f3c08501cf72cb73d6ce5f29ae711dc87082fd8",
+      "red-baseline.txt": "4a6d89941dde91bf8f63284f307d078790068f45fd9af4d24b0302a659ef0aff",
+      "baseline-three-probes.tsx": "a1a572663757a2db56e2bc865425d4bdb1b7b93788de4a582d496751d52d13a3",
+      "first-cure.txt": "3d542897512598b1459b527b669df2010e04301b89ee34eea3c9fd0076142b1d",
+      "first-cure-ConsoleShell.tsx": "f6da577e04f8be740d88b13c20fc42c5588377eedfbb3449cf611cbd8a66a202",
+      "first-types.txt": "fab80a6907a5ad75047ebe1bd74e5af43607635d33f8ac569ae80d591bea3174",
+      "boundary-tests.txt": "872471959e37920a28510b5dff4c4a3347c4bef17cc98eb1b4f9eff847ce6b20",
+      "boundary-types.txt": "fab80a6907a5ad75047ebe1bd74e5af43607635d33f8ac569ae80d591bea3174",
+      "regression-tests.txt": "eb9fc3bdf7456ba92162694855020685d9de36f598708adefe0458d06c073d79",
+      "qualified-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "candidate/web/tsconfig.json": "4a0f36ddc5f06ab79447ff38e2263bbc903ab45415bcf5a72154eb59a63c5044",
+      "candidate/web/vitest.config.mjs": "c6e86df5560ac4a890d9752d99c128ba7d919d8531942295fdd71fb2a8d24a8b",
+      "candidate/web/vitest.regression.config.mjs": "4c9d8f7f6b742f2b7af5beaf429497f30cf6340218d566a6f0b502f7d2fed728",
+      "design-review/independent-design-review.md": "c19593d8b020317adcf6e86a46a88665398159ed7f57540ae5348c08e9399641"
+    }
+  },
+  "reconstruction": {
+    "focus": {
+      "verified_result_files": 2,
+      "changed_targets": 2
+    },
+    "cumulative": {
+      "verified_result_files": 51,
+      "changed_targets": 46
+    }
+  }
+}

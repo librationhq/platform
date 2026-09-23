@@ -1,0 +1,40 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/reviewer-one/candidate/web
+
+ ✓ src/console/IndependentCauses.test.tsx > keeps two notices sharing the same delivery grain visually separate 31ms
+ ✓ src/console/IndependentCauses.test.tsx > unknown private-looking codes combine with explicit unavailable and never become raw prose 5ms
+ ✓ src/console/IndependentCauses.test.tsx > zero and maximum-safe totals preserve the parser boundary without inventing positive causes 0ms
+ ✓ src/console/IndependentCauses.test.tsx > new causal payload cannot relax wrong-card or extra-private-field rejection 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > does not attribute a legacy bare suppression to a texted STOP 30ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > does not attribute the failed state to carrier fault or non-receipt 6ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established no_endpoint cause count 6ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established opted_out cause count 4ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established audience_withdrawal cause count 4ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established notice_resolved cause count 3ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established notice_expired cause count 4ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established sibling_delivered cause count 3ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established unavailable cause count 6ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > keeps mixed cause counts distinct and coalesces unrecognized codes without exposing them 5ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > null legacy evidence preserves the complete unavailable count 4ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":0} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":-1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1.5} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":"1"} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":true} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":["opted_out"],"count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"","count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1,"recipient_ref":"PRIVATE"} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown undefined 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":9007199254740991} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"notice_resolved","count":2} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown "not-an-array" 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > rejects a cause on a nonsuppressed state and extra private rung keys 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > accepts empty nonsuppressed cause lists without changing the read ceiling 0ms
+
+ Test Files  2 passed (2)
+      Tests  31 passed (31)
+   Start at  01:44:33
+   Duration  955ms (transform 196ms, setup 0ms, import 413ms, tests 117ms, environment 1.13s)
+

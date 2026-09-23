@@ -1,0 +1,45 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/v2/reviewer-one
+
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > reload respects removed-outside focus between parsing and terminal commit 122ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > reload respects surviving-outside focus between parsing and terminal commit 31ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > reload respects inside focus between parsing and terminal commit 27ms
+ ✓ probes/blur-boundaries.test.tsx > reload: explicit-blur preserves local claim semantics during commit gap 124ms
+ ✓ probes/blur-boundaries.test.tsx > reload: null-focusout preserves local claim semantics during commit gap 28ms
+ ✓ probes/blur-boundaries.test.tsx > reload: depart-return preserves local claim semantics during commit gap 27ms
+ ✓ probes/blur-boundaries.test.tsx > reload: ordinary-removal preserves local claim semantics during commit gap 23ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI201 cannot admit an operator even with a valid-looking actor body 135ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI204 cannot admit an operator even with a valid-looking actor body 33ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI404 cannot admit an operator even with a valid-looking actor body 28ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > signin respects removed-outside focus between parsing and terminal commit 32ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > signin respects surviving-outside focus between parsing and terminal commit 25ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > signin respects inside focus between parsing and terminal commit 26ms
+ ✓ probes/blur-boundaries.test.tsx > signin: explicit-blur preserves local claim semantics during commit gap 31ms
+ ✓ probes/blur-boundaries.test.tsx > signin: null-focusout preserves local claim semantics during commit gap 29ms
+ ✓ probes/blur-boundaries.test.tsx > signin: depart-return preserves local claim semantics during commit gap 24ms
+ ✓ probes/blur-boundaries.test.tsx > signin: ordinary-removal preserves local claim semantics during commit gap 24ms
+ ✓ probes/independent-session-focus.test.tsx > Tab-equivalent movement inside retained form tracks current ownership through identity-read retry 53ms
+ ✓ probes/independent-session-focus.test.tsx > late decoded WhoAmI after Shell replacement cannot admit or focus its old actor 27ms
+ ✓ probes/independent-session-focus.test.tsx > StrictMode startup obsolete identity completion cannot replace signed-out state or autofocus 15ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > retired respects removed-outside focus between parsing and terminal commit 72ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > retired respects surviving-outside focus between parsing and terminal commit 74ms
+ ✓ probes/independent-session-focus.test.tsx > pending consequential attempt survives explicit recovery and late uncertainty without retry or focus theft 60ms
+ ✓ probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects React-owned removed-outside focus 22ms
+ ✓ probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects React-owned surviving-outside focus 21ms
+ ✓ probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects React-owned stays-owned focus 21ms
+ ✓ probes/blur-boundaries.test.tsx > retired: explicit-blur preserves local claim semantics during commit gap 76ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > retired respects inside focus between parsing and terminal commit 73ms
+ ✓ probes/independent-session-focus.test.tsx > retired410 parsing/commit gap also respects departure to a removed React-owned outside control 73ms
+ ✓ probes/blur-boundaries.test.tsx > retired: null-focusout preserves local claim semantics during commit gap 72ms
+ ✓ probes/blur-boundaries.test.tsx > retired: depart-return preserves local claim semantics during commit gap 72ms
+ ✓ probes/blur-boundaries.test.tsx > retired: ordinary-removal preserves local claim semantics during commit gap 70ms
+ ✓ probes/blur-boundaries.test.tsx > signin: tracked inside owner can subsequently relinquish to React-removed outside control 26ms
+ ✓ probes/blur-boundaries.test.tsx > retired: tracked inside owner can subsequently relinquish to React-removed outside control 73ms
+ ✓ probes/blur-boundaries.test.tsx > current child401 keeps owned focus boundary at its actual callback 18ms
+ ✓ probes/blur-boundaries.test.tsx > current child401 keeps outside-removed focus boundary at its actual callback 17ms
+
+ Test Files  3 passed (3)
+      Tests  36 passed (36)
+   Start at  02:08:01
+   Duration  1.75s (transform 565ms, setup 0ms, import 954ms, tests 1.71s, environment 1.75s)
+

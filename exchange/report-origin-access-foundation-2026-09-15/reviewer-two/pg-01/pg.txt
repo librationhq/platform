@@ -1,0 +1,24 @@
+test_exact_migration_role_gate_refuses_no_super_or_bypass (probes.IndependentOrigin.test_exact_migration_role_gate_refuses_no_super_or_bypass) ... ok
+test_intermediate_card_shred_must_not_be_forgotten_after_second_move (probes.IndependentOrigin.test_intermediate_card_shred_must_not_be_forgotten_after_second_move) ... FAIL
+test_multirow_failure_rolls_back_earlier_report_and_reservation (probes.IndependentOrigin.test_multirow_failure_rolls_back_earlier_report_and_reservation) ... ok
+test_single_statement_cte_order_keeps_actual_birth_before_copy (probes.IndependentOrigin.test_single_statement_cte_order_keeps_actual_birth_before_copy) ... ok
+
+======================================================================
+FAIL: test_intermediate_card_shred_must_not_be_forgotten_after_second_move (probes.IndependentOrigin.test_intermediate_card_shred_must_not_be_forgotten_after_second_move)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/reviewer-two/probes.py", line 56, in test_intermediate_card_shred_must_not_be_forgotten_after_second_move
+    self.assertEqual(after,[(True,None,None)],'A copy made under a later card must not recover content after that card was shredded and the report moved again')
+AssertionError: Lists differ: [(False, {'paraphrase': 'fictional derived text'}, b'\x01')] != [(True, None, None)]
+
+First differing element 0:
+(False, {'paraphrase': 'fictional derived text'}, b'\x01')
+(True, None, None)
+
+- [(False, {'paraphrase': 'fictional derived text'}, b'\x01')]
++ [(True, None, None)] : A copy made under a later card must not recover content after that card was shredded and the report moved again
+
+----------------------------------------------------------------------
+Ran 4 tests in 17.164s
+
+FAILED (failures=1)

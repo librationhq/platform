@@ -1,0 +1,56 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/reviewer-two/runtime/web
+
+stdout | src/console/reviewer-two-followup.test.tsx > does not offer or dispatch a second attempt after a malformed 409 body
+Observed opener after malformed refusal: {"disabled":false}
+
+stdout | src/console/reviewer-two-followup.test.tsx > does not offer or dispatch a second attempt after a malformed 409 body
+Observed final requests: [
+  {
+    url: '/api/console/notices/aaaaaaaa-0000-4000-8000-000000000001/approve',
+    body: {
+      reason: 'Fictional repeat-boundary probe.',
+      review_commitment: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      action_commitment: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+    }
+  },
+  {
+    url: '/api/console/notices/aaaaaaaa-0000-4000-8000-000000000001/approve',
+    body: {
+      reason: 'Fictional repeat-boundary probe.',
+      review_commitment: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      action_commitment: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+    }
+  }
+]
+
+ × src/console/reviewer-two-followup.test.tsx > does not offer or dispatch a second attempt after a malformed 409 body 171ms
+   → expected [ { …(2) }, { …(2) } ] to have a length of 1 but got 2
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/reviewer-two-followup.test.tsx > does not offer or dispatch a second attempt after a malformed 409 body
+AssertionError: expected [ { …(2) }, { …(2) } ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ src/console/reviewer-two-followup.test.tsx:23:22
+     21|   }
+     22|   console.log('Observed final requests:', w.finals().map(c => ({ url: …
+     23|   expect(w.finals()).toHaveLength(1)
+       |                      ^
+     24| })
+     25|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  21:21:52
+   Duration  962ms (transform 68ms, setup 0ms, import 159ms, tests 173ms, environment 526ms)
+

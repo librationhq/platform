@@ -1,0 +1,38 @@
+{
+  "scope": "P1 inherited-privilege correction; source-only, no runtime",
+  "selected_python": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate01/explicit_grants.py",
+    "sha256": "eb058d161142444ee107279d86967b012a2ea453b31958b92657134b89c72051",
+    "unchanged": true
+  },
+  "selected_schema": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.prospective.sql",
+    "sha256": "c36f111c8d9deda3834abdf519ec4b2be5dab136ac4e6620795e0b88a63ee776"
+  },
+  "preserved_predecessor_schema": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.prospective.sql",
+    "sha256": "717843ede77e1277e0ee21994439abd2afde3a314dcfa6235a30a74dff9a985a"
+  },
+  "exact_patch": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.patch",
+    "sha256": "27fb43b725c06ff6747d15b89207dd0d757cf463c24d0a8f33b775fa694cc9dc"
+  },
+  "readme": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/README.md",
+    "sha256": "b10d3fa55d3d609e71dcc676ff86c518da05b091df957e2cc82ab73a84dc79f4",
+    "prior_sha256": "57a7d13bf1ea012269205d3e532aa8d006f271a2a9aaee4dbcc3a031b1ae8525",
+    "prior_prefix_preserved": true
+  },
+  "prior_source_bindings": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/SOURCE-BINDINGS.json",
+    "sha256": "fa64058c1234f250d19b342f844ad852c9221e087e9ffb42352320d38e8a2c29"
+  },
+  "new_source": {
+    "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+    "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+    "read_scope": "lines 50\u201382; table/function and future-object default grants"
+  },
+  "sql_executed": false,
+  "tests_executed": false,
+  "required_runtime_followup": "Assert no effective spine_app privileges on heads/history/latest view and actual denied reads/appends/head writes."
+}

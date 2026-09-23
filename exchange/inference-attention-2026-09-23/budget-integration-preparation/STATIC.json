@@ -1,0 +1,37 @@
+{
+  "tier": "T0/off-cliff",
+  "target_imports": false,
+  "SQL_runtime": false,
+  "AST_modules": 79,
+  "internal_absolute_import_symbols": 421,
+  "missing_symbols": [],
+  "definition_deltas": {
+    "pipeline.py": {
+      "changed": [
+        "_RecoveryOwner",
+        "fictional_recovery_status",
+        "reconcile_fictional_runtime",
+        "_claim_fictional_runtime",
+        "_run_captured_pass",
+        "_PassState",
+        "_land_for_a_human",
+        "_seal_pipeline"
+      ],
+      "added": [
+        "_finalize_captured"
+      ],
+      "unchanged_count": 50
+    },
+    "worker.py": {
+      "changed": [
+        "_recover_durable_head_owned",
+        "_understand"
+      ],
+      "added": [],
+      "unchanged_count": 31
+    }
+  },
+  "legacy_run_pass_AST_unchanged": true,
+  "SQL_delta": null,
+  "execution_enabled": false
+}

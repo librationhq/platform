@@ -1,0 +1,31 @@
+{
+  "parent_manifest_sha256": "ae37792828ab28aa42b54a495dce8296140bf4fdc74ad945341ac74eddda833d",
+  "runtime_sources": {
+    "packages/spine/api/db.py": {
+      "candidate_path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "candidate_sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f",
+      "original_path": null,
+      "original_sha256": null
+    },
+    "packages/spine/api/session.py": {
+      "candidate_path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py",
+      "candidate_sha256": "afbc7c54e9d229352571674b3eaa201240bc24972a76f3efe485553068d60c56",
+      "original_path": "exchange/tenant-session-integration-2026-09-15/originals/packages/spine/api/session.py",
+      "original_sha256": "508d9ccc95b080b8a7e6b2f594392d853258e20afad7d0173ded9b05c706dd1a"
+    },
+    "packages/spine/api/console_api.py": {
+      "candidate_path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/console_api.py",
+      "candidate_sha256": "6cca342a713cf81c55b162f3ead897e03229089c1e39bdca217c49160d58cfb2",
+      "original_path": "exchange/tenant-session-integration-2026-09-15/originals/packages/spine/api/console_api.py",
+      "original_sha256": "93039fe44e42055fc7fdfb5f66e12fb1fde1a92f8c43d3b77e5027c6423a98aa"
+    },
+    "packages/spine/tenancy.py": {
+      "candidate_path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "candidate_sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "original_path": "packages/spine/tenancy.py",
+      "original_sha256": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24"
+    }
+  },
+  "new_test_copy_sha256": "ba944832936e6956b56b6504b1b69d7425e460341c87f0396a3aa238cb9200c6",
+  "scope": "Pre-freeze runtime anchors; final successor comparison still required"
+}

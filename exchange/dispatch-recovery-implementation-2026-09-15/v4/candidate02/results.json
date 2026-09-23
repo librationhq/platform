@@ -1,0 +1,67 @@
+{
+  "run": 3,
+  "success": true,
+  "selected": [
+    "packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_other_record_shapes_preserve_later_work_and_exact_refusals",
+    "packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery",
+    "packages.spine.tests.test_dispatch_record_isolation.DatabaseUUIDSpelling.test_database_spellings_preserve_hashes_and_restore_idle_after_refusal"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 31.660512416041456,
+  "observations": {},
+  "own_observations": [
+    {
+      "case": "other-record-shapes",
+      "beat": 0,
+      "errors": [],
+      "calls": [
+        "abcb8390-2832-461c-850a-0d65a9dcce15"
+      ]
+    },
+    {
+      "case": "other-record-shapes",
+      "beat": 1,
+      "errors": [],
+      "calls": [
+        "abcb8390-2832-461c-850a-0d65a9dcce15"
+      ]
+    },
+    {
+      "python_uuid_accepts": true,
+      "raw": "urn:uuid:c93edbe5-0033-4c76-ad3e-fe76a1ae9d09",
+      "canonical": "c93edbe5-0033-4c76-ad3e-fe76a1ae9d09",
+      "resume_error": {
+        "type": "ApprovalRecordRefused",
+        "detail": "The approved snapshot identity has an unsupported database UUID spelling.",
+        "record_refusal": true
+      },
+      "worker_errors": [],
+      "receipt_states_before_manual": [
+        "acknowledged",
+        "acknowledged"
+      ],
+      "debt_calls": 2,
+      "adapter_calls": [
+        "2f21dbd3-6549-4fd5-bb7c-d26d8f2cc304"
+      ],
+      "good_delivery_state": "gateway_accepted",
+      "bad_record_unchanged": true,
+      "manual_receipt": null,
+      "receipt_state_after_manual": "acknowledged"
+    }
+  ],
+  "input_count": 289,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Fictional historical 128 migration sequence; no successor numbering, provider, full AC2/AC10, or gate qualification"
+}

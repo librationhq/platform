@@ -1,0 +1,255 @@
+test_empty_view_commits_exact_member_audit (packages.spine.tests.test_member_record.MemberRecord.test_empty_view_commits_exact_member_audit) ... ok
+test_actual_acceptance_cross_person_and_foreign_tenant (packages.spine.tests.test_member_record.MemberRecord.test_actual_acceptance_cross_person_and_foreign_tenant) ... ok
+test_old_logout_does_not_remove_owned_report (packages.spine.tests.test_member_record.MemberRecord.test_old_logout_does_not_remove_owned_report) ... ok
+test_unverified_uuid_text_and_mutated_source_are_excluded (packages.spine.tests.test_member_record.MemberRecord.test_unverified_uuid_text_and_mutated_source_are_excluded) ... ok
+test_merged_origin_does_not_borrow_destination_disposition (packages.spine.tests.test_member_record.MemberRecord.test_merged_origin_does_not_borrow_destination_disposition) ... ok
+test_unknown_disposition_is_unavailable_not_invented (packages.spine.tests.test_member_record.MemberRecord.test_unknown_disposition_is_unavailable_not_invented) ... ok
+test_bounded_pages_and_cursor_scope (packages.spine.tests.test_member_record.MemberRecord.test_bounded_pages_and_cursor_scope) ... ok
+test_missing_invalid_session_and_authority_query_are_refused (packages.spine.tests.test_member_record.MemberRecord.test_missing_invalid_session_and_authority_query_are_refused) ... ok
+test_notice_real_source_is_not_claimed_qualified (packages.spine.tests.test_member_record.MemberRecord.test_notice_real_source_is_not_claimed_qualified) ... ok
+test_own_notice_words_and_delivery_exclude_other_recipients (packages.spine.tests.test_member_record.MemberRecord.test_own_notice_words_and_delivery_exclude_other_recipients) ... ok
+test_later_page_names_cutoff_separately_from_live_notice_state (packages.spine.tests.test_member_record.MemberRecord.test_later_page_names_cutoff_separately_from_live_notice_state) ... ok
+test_corrupt_approval_and_unsigned_recipient_do_not_release_guidance (packages.spine.tests.test_member_record.MemberRecord.test_corrupt_approval_and_unsigned_recipient_do_not_release_guidance) ... ok
+test_audit_write_and_commit_failure_release_no_successful_body (packages.spine.tests.test_member_record.MemberRecord.test_audit_write_and_commit_failure_release_no_successful_body) ... ok
+test_versioned_correction_cannot_borrow_another_obligation_anchor (packages.spine.tests.test_member_record_correction.MemberRecordCorrection.test_versioned_correction_cannot_borrow_another_obligation_anchor) ... ok
+test_cursor_utc_underflow_is_rejected (packages.spine.tests.test_member_record_cursor_bounds.MemberRecordCursorBounds.test_cursor_utc_underflow_is_rejected) ... ERROR
+test_cursor_utc_overflow_is_rejected (packages.spine.tests.test_member_record_cursor_bounds.MemberRecordCursorBounds.test_cursor_utc_overflow_is_rejected) ... ERROR
+
+======================================================================
+ERROR: test_cursor_utc_underflow_is_rejected (packages.spine.tests.test_member_record_cursor_bounds.MemberRecordCursorBounds.test_cursor_utc_underflow_is_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/review-root/test_member_record_cursor_bounds.py", line 30, in test_cursor_utc_underflow_is_rejected
+    self.assert_time_rejected("0001-01-01T00:00:00+01:00")
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/review-root/test_member_record_cursor_bounds.py", line 23, in assert_time_rejected
+    response = self.read(cursor=token)
+               ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_record.py", line 98, in read
+    return self.client.get("/api/member/record", params=params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 483, in get
+    return super().get(
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1053, in get
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1780, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 2789, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1800, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1279, in handle
+    await app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/api/member_record.py", line 253, in member_record
+    position = _cursor(request.query_params.get("cursor"), scope=scope, kind=kind, now=now)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/api/member_record.py", line 79, in _cursor
+    cutoff, after_at = _time(value["cutoff"]), _time(value["after_at"])
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/api/member_record.py", line 57, in _time
+    return result.astimezone(timezone.utc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OverflowError: date value out of range
+
+======================================================================
+ERROR: test_cursor_utc_overflow_is_rejected (packages.spine.tests.test_member_record_cursor_bounds.MemberRecordCursorBounds.test_cursor_utc_overflow_is_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/review-root/test_member_record_cursor_bounds.py", line 33, in test_cursor_utc_overflow_is_rejected
+    self.assert_time_rejected("9999-12-31T23:59:59-01:00")
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/review-root/test_member_record_cursor_bounds.py", line 23, in assert_time_rejected
+    response = self.read(cursor=token)
+               ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_record.py", line 98, in read
+    return self.client.get("/api/member/record", params=params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 483, in get
+    return super().get(
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1053, in get
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1780, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 2789, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1800, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1279, in handle
+    await app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/api/member_record.py", line 253, in member_record
+    position = _cursor(request.query_params.get("cursor"), scope=scope, kind=kind, now=now)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/api/member_record.py", line 79, in _cursor
+    cutoff, after_at = _time(value["cutoff"]), _time(value["after_at"])
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/api/member_record.py", line 57, in _time
+    return result.astimezone(timezone.utc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OverflowError: date value out of range
+
+----------------------------------------------------------------------
+Ran 16 tests in 7.818s
+
+FAILED (errors=2)

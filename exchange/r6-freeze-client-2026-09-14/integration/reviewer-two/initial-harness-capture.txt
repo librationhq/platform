@@ -1,0 +1,541 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/integration/reviewer-two/current/web
+
+ ✓ src/console/reviewer-two.test.tsx > A: a delayed malformed body removes a focused final control, restores reload, and preserves raw draft only for a fresh review 145ms
+ ✓ src/console/reviewer-two.test.tsx > A: draft preservation does not require owning focus, and an act change after a failed read discards it permanently 60ms
+ ✓ src/console/reviewer-two.test.tsx > A: old failed-body callback cannot erase or focus a new handle visit draft even with unchanged sessionVersion 32ms
+ ✓ src/console/reviewer-two.test.tsx > A: old preparation cannot restore its review or steal reload focus after a failed public read 34ms
+ ✓ src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and tenant_id visits, including return to same A 9ms
+ ✓ src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and display_name visits, including return to same A 9ms
+ ✓ src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and operator_id visits, including return to same A 9ms
+ ✓ src/console/reviewer-two.test.tsx > B: preparation401 redacts before its body and recovers only exact vanished owner; late body cannot steal focus (outside=false) 28ms
+ ✓ src/console/reviewer-two.test.tsx > B: preparation401 redacts before its body and recovers only exact vanished owner; late body cannot steal focus (outside=true) 26ms
+ × src/console/reviewer-two.test.tsx > COMPOSE: campus failed-read recovery remains focused when background Dispatch401 arrives 1008ms
+   → Unable to find role="textbox" and name `/^Why this campus/`
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"esccalm"[39m
+            [36m>[39m
+              [0mNo one is unreached — every notice’s audience has been reached, or its last inch is already worked.[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mfictional-composed-guarded[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"unsigned"[39m
+                [36m>[39m
+                  [0mNot a queued report — this is a staged event the record could not fold, so there is nothing here to put back through intake.[0m
+                [36m</p>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+            [33mclass[39m=[32m"storm"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe queue could not be read[0m
+              [36m</b>[39m
+              [0m — [0m
+              [0mthe read answered with no record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<aside[39m
+            [33mclass[39m=[32m"rail"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card railcard campus-sends"[39m
+            [36m>[39m
+              [36m<h4>[39m
+                [0mThis seat[0m
+              [36m</h4>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReload send posture[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</aside>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"esccalm"[39m
+            [36m>[39m
+              [0mNo one is unreached — every notice’s audience has been reached, or its last inch is already worked.[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mfictional-composed-guarded[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"unsigned"[39m
+                [36m>[39m
+                  [0mNot a queued report — this is a staged event the record could not fold, so there is nothing here to put back through intake.[0m
+                [36m</p>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+            [33mclass[39m=[32m"storm"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe queue could not be read[0m
+              [36m</b>[39m
+              [0m — [0m
+              [0mthe read answered with no record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<aside[39m
+            [33mclass[39m=[32m"rail"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card railcard campus-sends"[39m
+            [36m>[39m
+              [36m<h4>[39m
+                [0mThis seat[0m
+              [36m</h4>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReload send posture[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</aside>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/console/reviewer-two.test.tsx > COMPOSE: campus preparation401 immediately retires guarded rows before body, and late Dispatch401 preserves admission focus 51ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > COMPOSE: campus failed-read recovery remains focused when background Dispatch401 arrives
+TestingLibraryElementError: Unable to find role="textbox" and name `/^Why this campus/`
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"esccalm"[39m
+            [36m>[39m
+              [0mNo one is unreached — every notice’s audience has been reached, or its last inch is already worked.[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mfictional-composed-guarded[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"unsigned"[39m
+                [36m>[39m
+                  [0mNot a queued report — this is a staged event the record could not fold, so there is nothing here to put back through intake.[0m
+                [36m</p>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+            [33mclass[39m=[32m"storm"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe queue could not be read[0m
+              [36m</b>[39m
+              [0m — [0m
+              [0mthe read answered with no record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<aside[39m
+            [33mclass[39m=[32m"rail"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card railcard campus-sends"[39m
+            [36m>[39m
+              [36m<h4>[39m
+                [0mThis seat[0m
+              [36m</h4>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReload send posture[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</aside>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"esccalm"[39m
+            [36m>[39m
+              [0mNo one is unreached — every notice’s audience has been reached, or its last inch is already worked.[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mfictional-composed-guarded[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"unsigned"[39m
+                [36m>[39m
+                  [0mNot a queued report — this is a staged event the record could not fold, so there is nothing here to put back through intake.[0m
+                [36m</p>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+            [33mclass[39m=[32m"storm"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe queue could not be read[0m
+              [36m</b>[39m
+              [0m — [0m
+              [0mthe read answered with no record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<aside[39m
+            [33mclass[39m=[32m"rail"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card railcard campus-sends"[39m
+            [36m>[39m
+              [36m<h4>[39m
+                [0mThis seat[0m
+              [36m</h4>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReload send posture[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</aside>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/reviewer-two.test.tsx:94:39
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 passed (11)
+   Start at  23:33:32
+   Duration  2.22s (transform 172ms, setup 0ms, import 314ms, tests 1.41s, environment 402ms)
+

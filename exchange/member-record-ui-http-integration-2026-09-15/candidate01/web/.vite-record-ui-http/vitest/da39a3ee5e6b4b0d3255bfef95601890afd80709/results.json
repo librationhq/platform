@@ -1,0 +1,1 @@
+{"version":"4.1.10","results":[[":src/MemberRecordBody.test.tsx",{"duration":362.34120799999994,"failed":false}],[":src/MemberRecordUiHttp.test.tsx",{"duration":1993.3385419999997,"failed":true}],[":src/MemberRecord.test.tsx",{"duration":370.5786670000007,"failed":false}],[":src/Presentation.test.tsx",{"duration":153.29454200000055,"failed":false}]]}

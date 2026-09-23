@@ -1,0 +1,30 @@
+{
+  "run": 7,
+  "success": true,
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.208406332996674,
+  "inputs": 314,
+  "input_changes": [],
+  "unbound_imports": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "source_manifest": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json",
+  "source_manifest_sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "scope": "historical127 + selected fold128 + origin131 + unnumbered prospective SQL; no current gapless/P0 claim; seven explicit maintained method bodies with fresh-tenant/app-class fixture; old threaded helper remains owner role",
+  "selection": [
+    "test_under_the_limit_admits_straight_through",
+    "test_drained_overflow_becomes_a_real_report",
+    "test_drain_preserves_occurred_at_door_f5",
+    "test_drained_row_leaves_no_plaintext_behind_door_f4",
+    "test_a_FAILURE_BEFORE_THE_CLAIM_re_raises_ITSELF",
+    "test_the_MOMENT_WE_RECEIVED_IT_survives_the_drain",
+    "test_two_drainers_never_double_land_door_f3"
+  ]
+}

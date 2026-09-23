@@ -1,0 +1,53 @@
+{
+  "commands": {
+    "types": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+      "--project",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/probe-web/tsconfig.json"
+    ],
+    "tests": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+      "run",
+      "--configLoader",
+      "runner",
+      "--config",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/probe-web/vitest.config.mts",
+      "--root",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/probe-web",
+      "--reporter=verbose",
+      "--reporter=json",
+      "--outputFile=/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/probes01/vitest.json"
+    ]
+  },
+  "results": {
+    "types": {
+      "exit_code": 0,
+      "seconds": 0.9393043330637738
+    },
+    "tests": {
+      "exit_code": 0,
+      "seconds": 1.4489145410479978
+    }
+  },
+  "tests": {
+    "numTotalTests": 5,
+    "numPassedTests": 5,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0
+  },
+  "input_hashes": {
+    "probe-web/src/MemberReport.tsx": "4940767bd96a5d0d74d52ce7c023c014709c0e735bf5bd91606c6f7d60b4a87d",
+    "probe-web/src/memberReporting.ts": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+    "probe-web/src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "probe-web/src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "probe-web/src/ReportPage.tsx": "4fdd82b6e1edfc74c813a17b297e96bcd3336c5143f791afebebed656aae577f",
+    "probe-web/src/ReviewerFocus.test.tsx": "cb455c0671736c86e00eaf1847777be620d8a53c2bf4ca786c089c6d4a08bf1d",
+    "probe-web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "probe-web/tsconfig.json": "ecfeacc904f021b401443e6fbac7081bd042bf012a3f53a9d32b99fbe79ebba4",
+    "probe-web/vitest.config.mts": "a2ef592429c61efcca937ecfb56c6d3be023645a45ef771abf85a7161ad66fb0"
+  },
+  "input_changes": []
+}

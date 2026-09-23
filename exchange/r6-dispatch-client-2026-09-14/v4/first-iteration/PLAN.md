@@ -1,0 +1,10 @@
+# Bounded v4 plan — one refusal presentation
+
+T0/off-cliff, report-only. The root's actual browser/API run reported duplicate visible stale-review refusal. Source inspection confirms that `finish()` publishes a parent's retained message while the mounted `ReviewConfirm` also presents the same returned refusal. This is a DOM duplication claim; no duplicate assistive-technology announcement has been measured.
+
+1. Add finite behavior witnesses and run them against unchanged v3. Query actual accessible status nodes and visible refusal text, focus, reviewed actor/target context, and request counts. Cover a remaining row, refusal arriving after disappearance, and promotion of an existing inline refusal during sibling reread/remount.
+2. Give the original mounted adapter ownership of its inline refusal presentation while retaining the parent attempt internally. Release that ownership on unmount. The parent then presents one refusal with a context summary copied from the actual reviewed target/actor. Existing detached-result focus remains; promotion during another completion must not steal that completion's focus. Explicit Back/Cancel may dismiss the inline presentation without deleting the retained record.
+3. Keep the shared dependency, result validation, retry invalidation, scoped identity/revocation, unknown/completed locks and all prior tests unchanged. Add only the minimal local ownership/context fields and cleanup notification needed for this one cure.
+4. Run the finite full Dispatch/shared suite and strict TypeScript; reconstruct patches against named original and v3 bytes. Freeze sources, record evidence and D10 classification, then return for independent review/root UI inspection.
+
+All writes stay under this v4 directory. No product/canon, Git index/ref/remote, protected/parked material, runtime activation, full oracle, landing or authority change is authorized by this preparation. Frozen v1/v2/v3 sources and reviews remain unchanged. The v3 approved shared delta `4fb2c8153a23a3af779c2edcf1bef94097af264f1a9be6c30e05a7a9f7dae0b8` is an unchanged dependency. Work is bounded to this cure pass and concrete follow-up findings.

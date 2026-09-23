@@ -1,0 +1,11 @@
+{
+  "manifest_sha256": "98509bc4e97ada29b56cd703a80827ac278dbf9a77cf929dc391cab4fcdb8a39",
+  "patch_sha256": "b6594822a5dcb9b891b25a25959800196a4235af635513c3425f2b6c1bccc5c4",
+  "runtime_functions": [
+    "console_resolve_escalation",
+    "console_review_escalation_resolution"
+  ],
+  "selected": 62,
+  "compiled_python": 59,
+  "reconstruction": "zero fuzz/offset"
+}

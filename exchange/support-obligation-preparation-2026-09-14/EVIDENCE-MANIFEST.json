@@ -1,0 +1,49 @@
+{
+  "captured_at_utc": "2026-09-14T05:37:57.776501+00:00",
+  "status": "Independently reviewed responsibility-half candidate; no remaining material contract inconsistency identified. Whole R3 amendment, implementation and qualification remain unfinished.",
+  "artifact_sha256": {
+    "SUPPORT-OBLIGATION-CANDIDATE.md": "a7f195b6889c6f7474f9ce2eb6fa6108a2bf44132f9fc8982d9c90fdb533767b",
+    "characterize_existing_assignment.py": "b2d1be6f76262d9bea6af798e9cef4a5c3562a4fba09b7db0ccf9d62f658c6c4",
+    "characterization.json": "8c81c5f293a42520ac14eebb32bee45696e7ed41ea4e001bcef258ce87f5af29",
+    "independent-evidence-review.md": "e6dbc9f01a0bf883e91ac5318c186224885176cbe61fc9db9f22a277440e19b7",
+    "independent-contract-review.md": "383c51aea628797128cb2d6edc305193f03fbcf3e038df8c7154495dbdb30ebe"
+  },
+  "current_source_sha256": {
+    "packages/spine/assign/store.py": "752038c14b313beb32544f50fa0c85fa1fc8450104094683fa60b762aa8a2e48",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages/spine/statespec/model.py": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742",
+    "packages/spine/route/apply.py": "15f7b40ea925d613d0c101b5bef0f27c20657874c2a9313b1bc038d0bfb37dad",
+    "packages/spine/triage/release.py": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5",
+    "db/migrations/0002_sealed_store.sql": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+    "db/migrations/0003_cards_and_tuple.sql": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+  },
+  "source_count": 8,
+  "current_sources_match_characterization": true,
+  "prior_R3_artifacts_unchanged": 5,
+  "frozen_cure_check_this_turn": {
+    "submitted_paths": 21,
+    "all_unchanged": true,
+    "instrument": "Explicit 21-path allowlist compared with code-review-two-cure-manifest-final.json; executed before final contract review. Not a full repository digest."
+  },
+  "primary": {
+    "branch": "main",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "porcelain": ""
+  },
+  "evidence": "Selected actual Python functions with scripted SQL results; independently reproduced deterministic JSON. No database, authorization, concurrency, clinical, provider or implemented support-flow evidence.",
+  "review_corrections": [
+    "Specified new duty arriving after a legal terminal, preserved independent actionable responsibility and mandatory original correction where applicable.",
+    "Restricted transfer offers to accepted duties; made duty/act authority and full receiving-context binding explicit."
+  ],
+  "progress": "Previous turn completed the R6 request. This turn completed the separate protected-support responsibility contract preparation and new current-source evidence, including an independently found lifecycle correction.",
+  "decision_requests_pending": 9,
+  "new_question": false,
+  "next_work": "Complete exact pre-disclosure predicates, supported input basis, prompt-generation and all-channel/degradation cutover for the selected narrow R3 policy. Do not extend the adult exception to ambiguous or nonqualifying cases by inference.",
+  "instrument_limits": [
+    "Initial guessed README.md and statespec/actions.py lookups failed; file-name inventory corrected discovery before source claims.",
+    "A later unmatched correction*.py shell glob failed; architecture supplied the cited correction authority.",
+    "Required session status instrument reported gh unauthenticated and a denied FETCH_HEAD write; remote PR/checkpoint freshness remains unknown. No escalation, checkpoint application or repository mutation followed."
+  ],
+  "explicit_stop": "Report-only work under this exchange directory is complete for this slice. No product/canon/safeguard/parked-package work, landing, deployment or service start. No live worker job remains. Full goal active and incomplete; dependent enactment waits for its existing reserved authority."
+}

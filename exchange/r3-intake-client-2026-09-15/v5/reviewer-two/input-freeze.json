@@ -1,0 +1,10 @@
+{
+  "web/src/ReportPage.tsx": "c29c0c18ebcf5d5ac4b75b0c9e379d897328615e4b77f56cbe4f5a9cc6368e16",
+  "web/src/reportSubmission.ts": "bf208f1540623e951ae0a5bbfe039da7b6ce640ec596be42e5bd5a3140e948d0",
+  "web/src/ReportPage.test.tsx": "f79d5a0e1b36e2d2281e2334159a000dbac1ec43cd7f119a003407b79888a371",
+  "web/src/independent.test.tsx": "f3500f65811824f4b1bc33008da653773742a00aa4c4c8ab5542b41dc1394f87",
+  "web/vitest.config.mts": "c81c075ff335cd6ffb2428eab685061f155febc5ea569542926b0d10f4cf5885",
+  "web/independent.config.mts": "bdf09ce18f97079e9587df0f098d6461cbc9e26ba635355f38813363b0832028",
+  "web/tsconfig.json": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+  "web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+}

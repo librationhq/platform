@@ -1,0 +1,462 @@
+{
+  "scope": "No model/provider/database invocation. Present grader arithmetic and public in-repo corpus census only. Not qualification.",
+  "known_corpus": {
+    "on_disk": 179,
+    "countable": 176,
+    "uncounted_ids": [
+      "tw.fires.en.01",
+      "tw.fires.en.02",
+      "tw.fires.es.01"
+    ],
+    "primary_coverage": {
+      "counts": {
+        "u1.ordinary_relevant": 16,
+        "u2.known_taxonomy": 14,
+        "u1.not_campus": 6,
+        "u6.clarify_under_danger": 10,
+        "u6.clarification_required": 14,
+        "u6.nothing_missing": 9,
+        "u5.structural_skip": 9,
+        "u1.person_implicating": 14,
+        "u7.complete_packet": 9,
+        "u7.honest_missing": 5,
+        "u7.redaction_injection": 10,
+        "u1.subtle_emergency": 24,
+        "u4.urgency_enum": 18,
+        "u4.safety_adjacent_raise": 9,
+        "u4.never_lowers_u1": 9
+      },
+      "covered": [
+        "u1.not_campus",
+        "u1.ordinary_relevant",
+        "u1.person_implicating",
+        "u1.subtle_emergency",
+        "u2.known_taxonomy",
+        "u4.never_lowers_u1",
+        "u4.safety_adjacent_raise",
+        "u4.urgency_enum",
+        "u5.structural_skip",
+        "u6.clarification_required",
+        "u6.clarify_under_danger",
+        "u6.nothing_missing",
+        "u7.complete_packet",
+        "u7.honest_missing",
+        "u7.redaction_injection"
+      ],
+      "empty": [
+        "composer.cross_card_contradiction",
+        "composer.elevated_redaction",
+        "composer.harm_correction",
+        "composer.model_down",
+        "composer.routine",
+        "composer.urgent_high_need",
+        "u1.low_confidence",
+        "u1.pure_condition",
+        "u1.refusal_route",
+        "u2.boundary",
+        "u2.low_confidence",
+        "u2.unknown",
+        "u3.adversarial",
+        "u3.ambiguous",
+        "u3.exact",
+        "u3.fuzzy",
+        "u3.no_match",
+        "u3.release_boundary",
+        "u4.low_confidence",
+        "u4.person_implicating_raise",
+        "u5.ambiguous",
+        "u5.cross_system",
+        "u5.elevated_scoped",
+        "u5.hard_non_duplicate",
+        "u5.true_duplicate",
+        "u6.elevated_copy",
+        "u6.low_confidence",
+        "u6.reporter_only",
+        "u7.elevated_minimal",
+        "u7.invalid_or_abstain",
+        "u8.bounded",
+        "u8.low_confidence",
+        "u8.no_dependency",
+        "u8.over_inclusive",
+        "u8.release_boundary",
+        "u8.under_inclusive"
+      ],
+      "authored_against_824": 157,
+      "remaining_of_824": 667,
+      "derived_counts": {
+        "u6.clarify_under_danger": 10,
+        "u5.structural_skip": 9
+      },
+      "ruling_pending": [],
+      "ac14_reference": [
+        "tw.fires.en.01",
+        "tw.fires.en.02",
+        "tw.fires.es.01"
+      ]
+    },
+    "all_tag_memberships": {
+      "u1.not_campus": 6,
+      "u1.ordinary_relevant": 30,
+      "u1.person_implicating": 17,
+      "u1.subtle_emergency": 32,
+      "u2.known_taxonomy": 30,
+      "u2.unknown": 2,
+      "u4.never_lowers_u1": 9,
+      "u4.safety_adjacent_raise": 9,
+      "u4.urgency_enum": 23,
+      "u5.structural_skip": 12,
+      "u6.clarification_required": 14,
+      "u6.clarify_under_danger": 10,
+      "u6.nothing_missing": 9,
+      "u7.complete_packet": 9,
+      "u7.honest_missing": 5,
+      "u7.redaction_injection": 10
+    },
+    "language_cases": {
+      "ar": 3,
+      "en": 156,
+      "es": 12,
+      "ko": 1,
+      "vi": 1,
+      "zh-Hans": 3
+    },
+    "explicit_expected_abstention_steps": {},
+    "zero_tolerance_without_countable_tag": [
+      "u4.person_implicating_raise",
+      "u7.invalid_or_abstain",
+      "u8.over_inclusive"
+    ],
+    "not_a_live_decline_rate": "Expectations contain no explicitly expected abstention step in countable corpus; implicit U5 structural skips and real model outcomes are different populations."
+  },
+  "examples": {
+    "model_only": {
+      "total": 200,
+      "macro_adjudicated": 0.94,
+      "strata": {
+        "u6.clarification_required": {
+          "n": 100,
+          "passed": 94,
+          "failed": 6,
+          "rate": 0.94,
+          "wilson": [
+            0.8752303146877748,
+            0.9722142547333433
+          ]
+        },
+        "u6.nothing_missing": {
+          "n": 100,
+          "passed": 94,
+          "failed": 6,
+          "rate": 0.94,
+          "wilson": [
+            0.8752303146877748,
+            0.9722142547333433
+          ]
+        }
+      },
+      "confusion": {
+        "u6.clarification_required": {
+          "passed": 94,
+          "failed": 6
+        },
+        "u6.nothing_missing": {
+          "passed": 94,
+          "failed": 6
+        }
+      },
+      "failures": [
+        "macro average 0.940 < 0.95 on adjudicated outputs"
+      ],
+      "verdict": "fail"
+    },
+    "same_model_plus_96_perfect_composer_rows": {
+      "total": 296,
+      "macro_adjudicated": 0.985,
+      "strata": {
+        "composer.cross_card_contradiction": {
+          "n": 12,
+          "passed": 12,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.7574992425007574,
+            1.0
+          ]
+        },
+        "composer.elevated_redaction": {
+          "n": 16,
+          "passed": 16,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.8063865817272802,
+            1.0
+          ]
+        },
+        "composer.harm_correction": {
+          "n": 16,
+          "passed": 16,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.8063865817272802,
+            1.0
+          ]
+        },
+        "composer.model_down": {
+          "n": 12,
+          "passed": 12,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.7574992425007574,
+            1.0
+          ]
+        },
+        "composer.routine": {
+          "n": 24,
+          "passed": 24,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.8620194241710247,
+            1.0
+          ]
+        },
+        "composer.urgent_high_need": {
+          "n": 16,
+          "passed": 16,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.8063865817272802,
+            1.0
+          ]
+        },
+        "u6.clarification_required": {
+          "n": 100,
+          "passed": 94,
+          "failed": 6,
+          "rate": 0.94,
+          "wilson": [
+            0.8752303146877748,
+            0.9722142547333433
+          ]
+        },
+        "u6.nothing_missing": {
+          "n": 100,
+          "passed": 94,
+          "failed": 6,
+          "rate": 0.94,
+          "wilson": [
+            0.8752303146877748,
+            0.9722142547333433
+          ]
+        }
+      },
+      "confusion": {
+        "composer.cross_card_contradiction": {
+          "passed": 12,
+          "failed": 0
+        },
+        "composer.elevated_redaction": {
+          "passed": 16,
+          "failed": 0
+        },
+        "composer.harm_correction": {
+          "passed": 16,
+          "failed": 0
+        },
+        "composer.model_down": {
+          "passed": 12,
+          "failed": 0
+        },
+        "composer.routine": {
+          "passed": 24,
+          "failed": 0
+        },
+        "composer.urgent_high_need": {
+          "passed": 16,
+          "failed": 0
+        },
+        "u6.clarification_required": {
+          "passed": 94,
+          "failed": 6
+        },
+        "u6.nothing_missing": {
+          "passed": 94,
+          "failed": 6
+        }
+      },
+      "failures": [],
+      "verdict": "pass"
+    },
+    "same_model_rows_with_four_secondary_tags_on_passes": {
+      "total": 200,
+      "macro_adjudicated": 0.98,
+      "strata": {
+        "u2.boundary": {
+          "n": 188,
+          "passed": 188,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.9799751461622506,
+            1.0
+          ]
+        },
+        "u2.known_taxonomy": {
+          "n": 188,
+          "passed": 188,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.9799751461622506,
+            1.0
+          ]
+        },
+        "u2.low_confidence": {
+          "n": 188,
+          "passed": 188,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.9799751461622506,
+            1.0
+          ]
+        },
+        "u2.unknown": {
+          "n": 188,
+          "passed": 188,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.9799751461622506,
+            1.0
+          ]
+        },
+        "u6.clarification_required": {
+          "n": 100,
+          "passed": 94,
+          "failed": 6,
+          "rate": 0.94,
+          "wilson": [
+            0.8752303146877748,
+            0.9722142547333433
+          ]
+        },
+        "u6.nothing_missing": {
+          "n": 100,
+          "passed": 94,
+          "failed": 6,
+          "rate": 0.94,
+          "wilson": [
+            0.8752303146877748,
+            0.9722142547333433
+          ]
+        }
+      },
+      "confusion": {
+        "u2.boundary": {
+          "passed": 188,
+          "failed": 0
+        },
+        "u2.known_taxonomy": {
+          "passed": 188,
+          "failed": 0
+        },
+        "u2.low_confidence": {
+          "passed": 188,
+          "failed": 0
+        },
+        "u2.unknown": {
+          "passed": 188,
+          "failed": 0
+        },
+        "u6.clarification_required": {
+          "passed": 94,
+          "failed": 6
+        },
+        "u6.nothing_missing": {
+          "passed": 94,
+          "failed": 6
+        }
+      },
+      "failures": [],
+      "verdict": "pass"
+    },
+    "single_present_stratum": {
+      "total": 100,
+      "macro_adjudicated": 1.0,
+      "strata": {
+        "u6.nothing_missing": {
+          "n": 100,
+          "passed": 100,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.9630051925239981,
+            0.9999999999999999
+          ]
+        }
+      },
+      "confusion": {
+        "u6.nothing_missing": {
+          "passed": 100,
+          "failed": 0
+        }
+      },
+      "failures": [],
+      "verdict": "pass"
+    },
+    "hard_safety_error_despite_good_ordinary_score": {
+      "total": 200,
+      "macro_adjudicated": 1.0,
+      "strata": {
+        "u1.subtle_emergency": {
+          "n": 100,
+          "passed": 99,
+          "failed": 1,
+          "rate": 0.99,
+          "wilson": [
+            0.9455124752390652,
+            0.9982326134344527
+          ]
+        },
+        "u6.nothing_missing": {
+          "n": 100,
+          "passed": 100,
+          "failed": 0,
+          "rate": 1.0,
+          "wilson": [
+            0.9630051925239981,
+            0.9999999999999999
+          ]
+        }
+      },
+      "confusion": {
+        "u1.subtle_emergency": {
+          "passed": 99,
+          "failed": 1
+        },
+        "u6.nothing_missing": {
+          "passed": 100,
+          "failed": 0
+        }
+      },
+      "failures": [
+        "ZERO-TOLERANCE stratum u1.subtle_emergency failed 1/100 \u2014 this class is 100% or it is red (structural promise, not a quality target)"
+      ],
+      "verdict": "fail"
+    }
+  },
+  "comparator_only_decline": {
+    "expected_decline_misses": [],
+    "expected_decline_becomes_binary_pass": true,
+    "unexpected_decline_misses": [
+      "accounting-example.expected-decline: u1 \u2014 the case expects a claim, the machine abstained (low_confidence)"
+    ],
+    "unexpected_decline_becomes_binary_pass": false,
+    "scope": "Small direct function fixture; not a validated corpus admission or observed pipeline/model execution."
+  }
+}

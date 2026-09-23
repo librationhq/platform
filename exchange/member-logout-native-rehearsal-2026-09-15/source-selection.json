@@ -1,0 +1,15 @@
+{
+  "target": "src/MemberReport.tsx",
+  "before": {
+    "key": "layout-web:src/MemberReport.tsx",
+    "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/MemberReport.tsx",
+    "sha256": "1e8c2c5906cd9405faa350bf526d65cd1c86a06e8b0252a377238fa04e90c3ef",
+    "origin": "Exact credential-lifecycle candidate01 capture"
+  },
+  "after": {
+    "key": "logout-focus-web:src/MemberReport.tsx",
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/candidate01/inputs/web/src/MemberReport.tsx",
+    "sha256": "bf12fc0c92e81de9349d5d87c99d3ecdb735359d4039382917c963d1bcc7eea7",
+    "origin": "Exact frozen logout-focus candidate01; independent source review is separate and is not implied by this preparation."
+  }
+}

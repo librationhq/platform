@@ -1,0 +1,312 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-response-integrity-2026-09-14/overlays/helper01/web
+
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits a visible declared application 401 refusal 1ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits a visible declared application 403 refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits a visible declared application 404 refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits a visible declared application 409 refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits a visible declared application 422 refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits actual 422 issues and optional Pydantic metadata without rendering or changing it 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 200 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 400 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 401 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 403 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 404 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 409 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 418 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 500 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body null unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body undefined unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":null} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":[]} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":[{}]} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":[null]} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":["error"]} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":[{"loc":["body","items",0,"reason"],"msg":"Field required","type":"missing"},{}]} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":""} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":" ​‍ "} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[""]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[" ​"]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[-1]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[0.5]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[true]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[{}]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":"body"} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"msg":""} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"msg":[]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"type":"​"} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"type":null} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > does not turn visible text at 200 into a declared refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > does not turn visible text at 400 into a declared refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > does not turn visible text at 418 into a declared refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > does not turn visible text at 500 into a declared refusal 0ms
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is absent
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is absent
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is disabled
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is disabled
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is disconnected
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is disconnected
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel restores the edit field after a required reason is cleared and the opener becomes disabled
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review page acknowledgment preparation restores the enabled native opener when no edit field exists
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review assignment acknowledgment preparation restores the enabled native opener when no edit field exists
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > discards a review response when the proposal changed during preparation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > issues only one preparation for simultaneous opener activations
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > synchronously latches final activation and retains a definite refusal until a fresh review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > an exception after submission stays unknown and cannot be retried after cancellation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > can cancel a pending preparation; its late result cannot replace a new review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > keeps focus on pending review status with cancellation next in reading order
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the refused result before recovery controls without authorizing another try
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the uncertain result before recovery controls without authorizing another try
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > never treats becoming ineligible during review as fresh authority
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=false
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=true
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps the pending act locked through an immediately answered reread and late uncertainty
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps a late accepted act closed even if the reread returns its stale open row
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains the attempt through an actually unmounted row and a held reread
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > does not present an empty queue as settled while an attempt remains uncertain
+ ↓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > refreshes an initially signed-out read after the witnessed seat arrives
+ ↓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > hides cached task identity and late attempt results when the seat signs out
+ ↓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > ignores a former campus read that arrives after the new campus response
+ ↓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > redacts retained person context after a real read refusal with an unchanged seat label
+ ↓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > keeps the same-campus attempt locked for another operator without exposing the first review
+ ↓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > does not revive an old read after leaving and returning to the same identity
+ ↓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > redacts all cached task context after an action review returns 401
+ ↓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > redacts all cached task context after an action final returns 401
+ ↓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > a late open-queue response cannot restore access after an action revoked the visit
+ ↓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > an old action refusal cannot revoke another operator’s current visit or erase their draft
+ ↓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > an old successful action cannot requalify a revoked visit or start another read
+ ↓ src/console/Escalations.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > flags the high-need row with the amber attention register
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > does NOT flag an ordinary unreached row — loud is EARNED
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NAMES the person — the §11-A26 departure, the machine voice
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NEVER takes the alarm register — a person unreached is not breakage
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > carries the reason in words (DON'T 5) and the notice context
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > speaks the THIRD reason in HIS words — the bare token is gone (A35)
+ ↓ src/console/Escalations.test.tsx > §7.1 — no one unreached is the calm best-state > renders a calm sentence, no card, no alarm
+ ↓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits the failure and does NOT show "no one unreached"
+ ↓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank
+ ↓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > R3 — a 401 admits the SEAT is needed, never the calm and never blank
+ ↓ src/console/Escalations.test.tsx > F4 — opened_at renders the ELAPSED AGE, never a wall clock > renders a days-old task as its age ("3d"), not a HH:MM time
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > offers no act without the witnessed seat
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > requires a visible reason and never starts on pointer-down or time passage
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > opens a distinct server review without closing, focusing its heading not its final button
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > posts the reviewed reason and commitment once, with no caller-chosen resolver
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > Back to edit preserves the reason; Cancel review clears it; neither closes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > does not cancel normal Enter or Space events; key events alone do not invent native clicks in jsdom
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > refuses confirmation after an observed reason change and requires a new review
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor operator_id changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor tenant_id changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor handle changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor display_name changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor seat changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > shows a definite server refusal; another attempt requires another review
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 500 outcome locked, even after dismissing or editing
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 502 outcome locked, even after dismissing or editing
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 503 outcome locked, even after dismissing or editing
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > rereads only after the accepted act and never removes a row from local memory
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-02-30T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-02-29T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 1900-02-29T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2024-04-31T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-00-14T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-13-14T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-00T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 0000-09-14T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T24:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:60:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:60Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00+24:00
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00+00:60
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00.1234567Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00Z
+
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-02-30T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-02-29T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 1900-02-29T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2024-04-31T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-00-14T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-13-14T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-00T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 0000-09-14T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T24:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:60:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:60Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00+24:00 uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00+00:60 uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00.1234567Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00 uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00Z
+ uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2024-02-29T23:59:59.123456+05:30 without date normalization
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2000-02-29T01:02:03.000001-04:45 without date normalization
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2026-09-14T00:00:00Z without date normalization
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2026-09-14T01:02:03.1+00:00 without date normalization
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2024-02-29T23:59:59.123456+05:30
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2000-02-29T01:02:03.000001-04:45
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2026-09-14T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2026-09-14T01:02:03.1+00:00
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for empty body in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for wrong target in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for different reason in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for different actor in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for invalid commitment in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for missing context in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for stale context in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task task_id changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task member_ref changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_id changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task reason changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task high_need changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task opened_at changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_owner_ref changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_urgency changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_harm_correction changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_state changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 empty success into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong task into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong notice into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong person into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong opening reason into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong high-need flag into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong actor into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 invalid closure time into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 ambiguous closure time into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an empty queue response
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an unreadable queue response
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an malformed queue response
+ ↓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a queue row
+ ↓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface
+ ↓ src/console/Escalations.test.tsx > malformed error body {"detail":[{}]} never permits a second contact final
+ ↓ src/console/Escalations.test.tsx > malformed error body null never permits a second contact final
+ ↓ src/console/Dispatch.test.tsx > baseline behavioral regressions > hides a cached campus lane immediately on logout
+ ↓ src/console/Dispatch.test.tsx > baseline behavioral regressions > rejects fractional minutes before any review or act
+ ↓ src/console/Dispatch.test.tsx > baseline behavioral regressions > pointer down without release never performs a final act
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > paints no loading fiction
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: null
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"pages":[]}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"assignments":[]}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: false
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 401 out of calm
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 503 out of calm
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > shows calm only for both empty arrays and no unknown act
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > renders complete rows, stale only from the server mark, and no acting controls without a seat
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > page_ack opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > assignment_ack opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > assign opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > pointer down, waiting, and Enter in an input cannot commit
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "0"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "-1"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1.9"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "30tail"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1e3"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "525601"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "9007199254740993"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes ""
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes " 30 "
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 1
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 525600
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf requires visible reason while other acts have none
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign requires visible reason while other acts have none
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > Back to edit sends no final act; back preserves and cancel clears reason
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > Cancel review sends no final act; back preserves and cancel clears reason
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates a reviewed proposal even when text changes back
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity operator_id changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity handle changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity display_name changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity tenant_id changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity seat changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > focuses preparation status with Cancel next and ignores its late response after cancellation
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one named pending result in the original reviewed row
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one named uncertain result in the original reviewed row
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps its one named unknown result and lock after Back to edit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps its one named unknown result and lock after Cancel review
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named pending result with its row absent after sibling success
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named pending result with its row remounted after sibling success
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named uncertain result with its row absent after sibling success
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named uncertain result with its row remounted after sibling success
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > releasing an old identity refusal preserves focus and text in an independent new draft
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one visible accessible refusal in the remaining reviewed row, with focus and reviewed context
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a refusal arriving after row disappearance has one focused retained status with reviewed target and actor
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a retained refusal survives a sibling reread with its row absent without duplication or focus theft
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a retained refusal survives a sibling reread with its row remounted without duplication or focus theft
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late completed record after revocation cannot steal focus from session recovery
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late refused record after revocation cannot steal focus from session recovery
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late uncertain record after revocation cannot steal focus from session recovery
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 removes an already-open sibling final and prevents its request
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 removes an already-open sibling final and prevents its request
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a current 401 also invalidates an in-flight sibling preparation response
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 revokes every cached/review control and focuses the existing admission
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 revokes every cached/review control and focuses the existing admission
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > an old-visit prepare 401 cannot revoke the current visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > an old-visit confirm 401 cannot revoke the current visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > A to B to A is a fresh visit that an older successful callback cannot refresh or focus
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > A to B to A does not let the first A visit revoke the later A visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 prevents an older pending GET from restoring private data
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 prevents an older pending GET from restoring private data
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a successful late sibling after a current 401 cannot refetch or clear revocation
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending page_ack review returns focus to its enabled native opener without a final POST
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending assignment_ack review returns focus to its enabled native opener without a final POST
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > preserves the application refusal explanation without displaying parser internals
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps unknown status and its no-retry latch through a sibling reread failure
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refetches a prior 401 when the signed-in seat arrives
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > logout immediately hides cached rows and a late successful act under the old seat
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > ignores an old-campus read that answers after a new-campus read
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains the same-campus unknown lock for another operator while redacting the original actor
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > redacts retained statuses when the current lane read actually returns 401
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > assignment_ack refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > on_behalf refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > assign refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reassign refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reviews an existing unassigned placeholder and requires its exact resulting assignment id
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a changed relative-minute proposal before final confirmation
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > accepts equivalent UTC spellings without discarding microseconds
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a one-microsecond change that Date parsing would collapse
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: actor
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: target
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: reason
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible sent date
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible deadline
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible stale mark
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: commitment
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment assigned_at
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment ack_deadline
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: null
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"cccccccc-0000-4000-8000-000000000001","acknowledged_by":"someone-else"}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"dddddddd-0000-4000-8000-000000000002","acknowledged_by":"dean-rivera"}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 403 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 404 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 409 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 422 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > focuses persistent exact completion even when reread fails
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after operator_id changes cannot disturb or disclose into the new visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after handle changes cannot disturb or disclose into the new visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after display_name changes cannot disturb or disclose into the new visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after tenant_id changes cannot disturb or disclose into the new visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after seat changes cannot disturb or disclose into the new visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a pending page attempt or allow retry
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a uncertain page attempt or allow retry
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains a late unknown result after a sibling removes its row, without calling disappearance success
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps the normal review free from automatic accessibility violations
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2024-02-29T23:59:59.123456+05:30
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2000-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2026-09-14T00:00:00-23:59
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2024-02-30T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 1900-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T24:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:60Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:00+24:00
+ ↓ src/console/Dispatch.test.tsx > malformed error body never permits a second Dispatch final
+
+ Test Files  1 passed | 4 skipped (5)
+      Tests  41 passed | 260 skipped (301)
+   Start at  21:29:16
+   Duration  1.08s (transform 544ms, setup 0ms, import 1.19s, tests 5ms, environment 3.28s)
+

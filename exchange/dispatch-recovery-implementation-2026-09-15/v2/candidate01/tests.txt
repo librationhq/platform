@@ -1,0 +1,48 @@
+test_activation_rechecks_sending_after_real_notice_lock_wait (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait) ... ok
+test_regular_continuation_rechecks_sending_after_real_notice_lock_wait (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait) ... ok
+test_legacy_refusal_does_not_block_independent_receipt_and_debt (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt) ... ok
+test_legacy_refusal_keeps_later_queued_neighbor_releasing (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing) ... ERROR
+test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible) ... ok
+test_activation_requires_owned_read_committed_transaction (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_requires_owned_read_committed_transaction) ... ok
+test_activation_keeps_fk_share_compatible_and_active_later_send_meaning (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_keeps_fk_share_compatible_and_active_later_send_meaning) ... ok
+test_completed_dispatch_continues_under_later_freeze_idempotently (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_completed_dispatch_continues_under_later_freeze_idempotently) ... ok
+test_sending_is_not_completed_or_reset_by_continuation (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sending_is_not_completed_or_reset_by_continuation) ... ok
+test_ack_requires_exact_fold_and_late_callback_still_lands (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_ack_requires_exact_fold_and_late_callback_still_lands) ... ok
+test_sealed_queued_sending_and_ambiguous_work_are_not_acknowledged (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sealed_queued_sending_and_ambiguous_work_are_not_acknowledged) ... ok
+test_actual_quarantine_cannot_acknowledge_or_remint (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_actual_quarantine_cannot_acknowledge_or_remint) ... ok
+test_same_context_sibling_event_cannot_acknowledge_this_outbox (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_same_context_sibling_event_cannot_acknowledge_this_outbox) ... ok
+test_legacy_or_malformed_binding_is_not_zero_effect_or_new_authority (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_or_malformed_binding_is_not_zero_effect_or_new_authority) ... ok
+test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line (packages.spine.tests.test_send_worker.SendWorker.test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line)
+A LEGACY seal — sealed before piece 2, artifact without the ... ok
+test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE (packages.spine.tests.test_send_worker.SendWorker.test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE)
+What makes the seal a SEAL at the wire: `_drive_queued` ... ok
+test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link (packages.spine.tests.test_send_worker.SendWorker.test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link)
+The happy path, byte-exact: every SMS body is the artifact's ... ok
+test_a_STOP_recorded_DURING_the_hold_STOPS_the_send_at_RELEASE (packages.spine.tests.test_stop_during_hold.StopDuringHold.test_a_STOP_recorded_DURING_the_hold_STOPS_the_send_at_RELEASE)
+THE RED WITNESS (FAILED on HEAD: the adapter received the ... ok
+test_an_EMERGENCY_still_REACHES_a_STOPped_endpoint_at_the_drive (packages.spine.tests.test_stop_during_hold.StopDuringHold.test_an_EMERGENCY_still_REACHES_a_STOPped_endpoint_at_the_drive)
+THE BOUNDARY — green at birth (HEAD sends everything), proven ... ok
+test_a_HARM_CORRECTION_is_WITHHELD_and_the_LAST_INCH_opens (packages.spine.tests.test_stop_during_hold.StopDuringHold.test_a_HARM_CORRECTION_is_WITHHELD_and_the_LAST_INCH_opens)
+FAILED on HEAD (the confession was sent through the STOP). ... ok
+
+======================================================================
+ERROR: test_legacy_refusal_keeps_later_queued_neighbor_releasing (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py", line 471, in test_legacy_refusal_keeps_later_queued_neighbor_releasing
+    bad = self.legacy_due()
+          ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py", line 409, in legacy_due
+    card, notice = self._dispatching_with_hand_minted_approval('leg', artifact, b'\0' * 32)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_send_worker.py", line 724, in _dispatching_with_hand_minted_approval
+    cur.execute(
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UniqueViolation: duplicate key value violates unique constraint "memberships_one_assertion_per_source_and_window"
+DETAIL:  Key (tenant_id, member_ref, entity_ref, relation, valid_from, source)=(00000000-0000-4000-8000-000000000001, d1-leg-00, space-d1-leg, residence, 2026-07-07 14:00:00+00, sis.housing) already exists.
+
+----------------------------------------------------------------------
+Ran 20 tests in 50.567s
+
+FAILED (errors=1)

@@ -1,0 +1,100 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/lifecycle.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/lifecycle.py
+@@ -101,7 +101,7 @@
+ import json
+ 
+ from packages.spine.reasons import has_visible_character
+-from packages.spine.tenancy import assert_session_tenant
++from packages.spine.tenancy import assert_session_tenant, assert_tenant_transaction
+ 
+ # 0002's ratified actor vocabulary is ('human','ai_run','system_job') —
+ # a CHECK on the sealed chain itself. The first version wrote
+@@ -397,6 +397,53 @@
+                        act="withdraw_approved")
+ 
+ 
++def due_notice_ids(conn, *, tenant_id: str, now) -> list[str]:
++    """Nonbinding due candidates, inside the caller's actual tenant owner.
++
++    Enumeration grants no authority to end a notice. No source fence is
++    needed here: each candidate is fenced, locked and checked afresh by
++    expire_due_notice. Preserve the caller's single wall-clock cutoff.
++    """
++    with conn.cursor() as cur:
++        assert_tenant_transaction(cur, tenant_id)
++        assert_session_tenant(cur, tenant_id)
++        cur.execute(
++            "SELECT notice_id FROM spine.notices "
++            "WHERE tenant_id = %s AND state = 'notice_active' "
++            "  AND expiry IS NOT NULL AND expiry < %s "
++            "ORDER BY expiry",
++            (tenant_id, now))
++        return [str(row[0]) for row in cur.fetchall()]
++
++
++def expire_due_notice(conn, *, tenant_id: str, notice_id: str, now) -> dict | None:
++    """End one currently due notice inside the caller's tenant owner.
++
++    Source S precedes the row lock. Its fresh state and human-set expiry,
++    held through the caller's transaction, govern the ending and its reason.
++    A stale/missing candidate returns None without an ending or staging row.
++    This function neither commits nor owns the caller's connection.
++    """
++    enter_source_write(conn, tenant_id=tenant_id)
++    with conn.cursor() as cur:
++        cur.execute(
++            "SELECT state, expiry, expiry < %s FROM spine.notices "
++            "WHERE tenant_id = %s AND notice_id = %s FOR UPDATE",
++            (now, tenant_id, notice_id))
++        row = cur.fetchone()
++    if (row is None or row[0] != "notice_active" or row[1] is None
++            or row[2] is not True):
++        return None
++    expiry = row[1]
++    return _end_notice(
++        conn, tenant_id=tenant_id, notice_id=str(notice_id),
++        actor_ref="notify.expiry_sweeper",
++        reason=(f"the notice's own expiry {expiry.isoformat()} passed "
++                "— a human set this clock at dispatch and the sweeper "
++                "enforces it"),
++        act="expire", actor_type="system_job")
++
++
+ def expire_due_notices(conn, *, tenant_id: str, now) -> list[dict]:
+     """Q-35, ruled 2026-08-08: a SWEEPER MAY expire a notice on the clock
+     a human already set. The expiry timestamp is itself a named human's
+@@ -412,23 +459,17 @@
+     CITES the human-set expiry it enforces, so the seal says whose clock
+     this was. Each expiry is the SAME ending act as a hand expiry
+     (`expire_notice`'s machinery): the held rows end with the notice.
++
++    Requires the caller's actual tenant owner, including an empty sweep.
++    This convenience function does not create per-notice owners or commit:
++    all endings remain subject to its caller's transaction. The worker uses
++    the two helpers directly to preserve separate per-notice commits.
+     """
+-    with conn.cursor() as cur:
+-        assert_session_tenant(cur, tenant_id)
+-        cur.execute(
+-            "SELECT notice_id, expiry FROM spine.notices "
+-            "WHERE tenant_id = %s AND state = 'notice_active' "
+-            "  AND expiry IS NOT NULL AND expiry < %s "
+-            "ORDER BY expiry",
+-            (tenant_id, now))
+-        due = cur.fetchall()
++    due = due_notice_ids(conn, tenant_id=tenant_id, now=now)
+     expired = []
+-    for notice_id, expiry in due:
+-        expired.append(_end_notice(
+-            conn, tenant_id=tenant_id, notice_id=str(notice_id),
+-            actor_ref="notify.expiry_sweeper",
+-            reason=(f"the notice's own expiry {expiry.isoformat()} passed "
+-                    "— a human set this clock at dispatch and the sweeper "
+-                    "enforces it"),
+-            act="expire", actor_type="system_job"))
++    for notice_id in due:
++        result = expire_due_notice(conn, tenant_id=tenant_id,
++                                   notice_id=notice_id, now=now)
++        if result is not None:
++            expired.append(result)
+     return expired

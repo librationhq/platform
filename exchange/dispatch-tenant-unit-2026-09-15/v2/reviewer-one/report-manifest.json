@@ -1,0 +1,31 @@
+{
+  "verdict": "P1 CLOSED; bounded runtime cure APPROVED; NOT maker-of-none whole-delta approval",
+  "subject": {
+    "README.md": "9572e463ef4f8723f941b43be22538f96e3cef09a8663cfea8445068d6af2208",
+    "source-manifest.json": "351f462cc96b4f2ad8d3a42a9cbc40fa52999717b52c4a464967216d47c62112",
+    "own-delta.patch": "08efbcbdfac4bf8935b45e41c527749691f35762050d61d8789f54a5001b9aab",
+    "candidate.patch": "02ecc49720aaaa5867f308e653bb51202a83ed4359cf9fdd5dff4f648b8ee62c",
+    "evidence-manifest.json": "c4bfa537baaf8d02e754748b691e8c97f68111eef3bb6018479f9914115f6b98"
+  },
+  "evidence": {
+    "REPORT.md": "2f1568f15bc99421708a061ffe1b9565e365c747959bb18c443d5aa4fae48251",
+    "source_check.py": "f43f8fcb37a8d835b9e0227b584e690ce6cefa58d48046c54b11b3bbf416cf03",
+    "source-check.json": "d908e7ef8f8f3bd090ad745897ed2f53261b0cc30d9a6f9171ede1d75df9581d",
+    "source-launch.txt": "27ec143b21b119cfc18f89d86da23d3e498b3325c9c819459831b335fe4ff71d",
+    "own-delta.patch.reconstruction.txt": "5ac450d404e670336625f64615ba3124aa6766668efcf5b849d2bd3ecdf81301",
+    "candidate.patch.reconstruction.txt": "869811019ab5a925b3ff93ec9741c8ae64851b06adbc23e8fdabfbbd90c15b8e",
+    "integrity.txt": "cbf654d208fa0dca6370b3f1648f42aa3d4c9486b7c8d008c35a7e68b3bb33b7",
+    "run_env.py": "ad302a49094f3c6c3f18714ad84f94d9a6571d880a16887b1593fff0bd15db7d",
+    "run.py": "06af890cac3b78cdf1617920ae69afae9f2db18c764f2bffb701a1226c86c1c5",
+    "probes.py": "5e819bdd9deb81d5439e7cce522ea63d3150d1d507ee69592a38bad41a7a0ae0",
+    "pg-launch.txt": "4bae2aef0b021c4ed6ec7bb3ad6b8f22f373da7544966d7d1f8f4db3f45c8039",
+    "pg01/inputs.json": "b353cc1fc0d1d91a059626b468268fd3d9c44c8df5a79789d442f81a797faac1",
+    "pg01/results.json": "1d684afc55638751bc2107f34c65811f6ee35dd5ace790a0e63922a80afd961b",
+    "pg01/tests.txt": "9543502d631f077ca3c90fc4e6e4798046aca07a38e9cb089d38654d9593549a"
+  },
+  "original_report_sha256": "0672672d54be6ba686d39f9a6e596bb8ccf2aa63725186ddb47203f959d9f205",
+  "original_probe_sha256": "223911ea5b8cd5d4e18a4e1501d235bf9f20b4d19aa3cda9ede8f506751a2bcb",
+  "worker_absent": true,
+  "not_maker_of_none": true,
+  "new_pg_methods": 6
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "actual local browser/API/PG integration witness; fictional data only",
+  "backend_patch": "a63a7805fd770ec15f220c1f61188d22bc96afb7411fbb7cf2d8e36a6ad27493",
+  "frontend_patch": "73f81f6cd9a3779e45c2c07ee4177723a4c6444a926474a0187188f8afdf89de",
+  "frontend_snapshot_manifest": "915c425990e49257e035484add28e7cd5cab57fa16dc8ae4b9f431c300ddaf24",
+  "files": {
+    "server.py": "f8197e0920948bdc5d47f6b3975f1fcf9395e177285a23d44fb134359b4c5693",
+    "fixture.tsx": "366f3b31336987a9acdffbf016e59eeadcb08cbd805036cddcd7629e002c090c",
+    "index.html": "4fbf9aec26a5e29f453abe2c43b5f0aceb925a446f4124f9aa9884e60098cd04",
+    "vite.config.mjs": "3708906abd08655a8d61d71784fe5604150d38399527f367e9af1f5c8c1e6ea9",
+    "database-result.json": "4e9a3efe094de3a0209a87db922bc38402b766e19f3fd7d460fcb3ad9aac9049",
+    "server-output-v2.txt": "ecce9c94ebb9e985c4534d27764d10b0b460e029750ea5a5a1ab66c8721f4162",
+    "vite-output.txt": "2a336552272d956333ccd784c182546c83396c4d7e98b13085981b3f937ace4b"
+  }
+}

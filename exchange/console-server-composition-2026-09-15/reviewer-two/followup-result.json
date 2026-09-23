@@ -1,0 +1,24 @@
+{
+  "source_manifest_sha256": "de40bef4ba3ff5520ef27b154617ee5acdce98fd48d36dd01508e06b9352a8de",
+  "runner_sha256": "5cc4a0f04d419e46b5840ee4ac4b26501d1da240828266a2c8d483713b1cc1cf",
+  "inputs_sha256": "b7f40c00c0063121b37e9271ffacd631f0538832118e3ffe330312d4beb27ac6",
+  "input_count": 268,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "migrations": 127,
+  "seconds": 16.315429334063083,
+  "tests_run": 1,
+  "all_selected_successful": true,
+  "current_witnesses": [
+    "probes_v2.NonemptyRollback.test_existing_card_ids_survive_the_unchanged_actual_failed_seal_witness"
+  ],
+  "current_witness_failures": [],
+  "failures_and_errors": [],
+  "skips": [],
+  "lifecycle": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "owned_worker_absent": true,
+  "post_run_hashes_unchanged": true
+}

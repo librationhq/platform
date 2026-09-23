@@ -1,0 +1,3 @@
+RATIFICATION_OBSERVATION {"blockers": [1150], "kind": "blocked", "owner_pid": 1150, "schedule": "source-S-before-verification-X", "wait_event": "transactionid", "waiting_pid": 1154}
+RATIFICATION_OBSERVATION {"blockers": [1157], "kind": "blocked", "owner_pid": 1157, "schedule": "verification-X-before-source-S", "wait_event": "transactionid", "waiting_pid": 1161}
+RATIFICATION_OBSERVATION {"blockers": [1162], "kind": "blocked", "owner_pid": 1162, "schedule": "coverage-X-before-verification-X", "wait_event": "transactionid", "waiting_pid": 1168}

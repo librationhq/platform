@@ -1,0 +1,32 @@
+{
+  "subject_manifest": "8e6f7e69a91a5be3f720592b45b4979b5af743831a69e01ad69a53419f909b57",
+  "subject": "v2",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "migrations": 128,
+  "selected": [
+    "probes.ReceiptReview.test_every_falsy_actor_keeps_existing_machine_default_and_human_quarantine",
+    "probes.ReceiptReview.test_existing_sealed_receipt_never_crosses_current_app_tenant",
+    "probes.ReceiptReview.test_legacy_update_cannot_reuse_deleted_quarantine_identity",
+    "probes.ReceiptReview.test_pending_update_cannot_reuse_completed_staging_identity",
+    "probes.ReceiptReview.test_second_receipt_database_fault_rolls_back_batch_then_poison_isolates",
+    "probes.ReceiptReview.test_uncommitted_fold_is_not_visible_and_outer_rollback_preserves_pending"
+  ],
+  "run": 6,
+  "failures": 1,
+  "errors": 0,
+  "seconds": 16.239757291972637,
+  "inputs_count": 260,
+  "inputs_sha256": "24f67ef696615db0ea83b6a1ef8a79a794edfd1cdb6958a944819464cff722e5",
+  "events": [
+    "exclusive absence, free loopback port and pinned image verified",
+    "created spine-intake-test-pg-4317",
+    "label-checked removal including volumes"
+  ],
+  "container": "spine-intake-test-pg-4317",
+  "port": 9818,
+  "container_absent": true,
+  "changed_inputs": [],
+  "all_inputs_unchanged": true,
+  "limits": "Independent fictional PG receipt scope, not authorization, portable proof, full oracle or landing."
+}

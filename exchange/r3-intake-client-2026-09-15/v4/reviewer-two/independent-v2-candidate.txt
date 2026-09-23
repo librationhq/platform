@@ -1,0 +1,18 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v4/reviewer-two/candidate
+
+ ✓ src/Whitespace.independent-v2.test.tsx > freezes exact empty narrative for each trim character and retains the same retry object and body 7ms
+ ✓ src/Whitespace.independent-v2.test.tsx > rejects ordinary empty and trim-only input without allocating an identity or calling transport 2ms
+ ✓ src/Whitespace.independent-v2.test.tsx > applies the original length bound before whitespace normalization 4ms
+ ✓ src/Whitespace.independent-v2.test.tsx > preserves visible narratives exactly for both request flags, including the upper bound 1ms
+ ✓ src/Whitespace.independent-v2.test.tsx > does not freeze or transmit before successful identity preparation 0ms
+stdout | src/Whitespace.independent-v2.test.tsx > carries normalized affirmative input through the real page, timeout, remount and retry
+reviewer timer accounting { queuedBeforeFlush: 1, queuedAfterFlush: 0, ownTimersCleared: 2 }
+
+ ✓ src/Whitespace.independent-v2.test.tsx > carries normalized affirmative input through the real page, timeout, remount and retry 125ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  16:49:38
+   Duration  942ms (transform 34ms, setup 0ms, import 129ms, tests 139ms, environment 569ms)
+

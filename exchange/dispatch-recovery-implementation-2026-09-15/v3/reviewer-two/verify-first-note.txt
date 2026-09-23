@@ -1,0 +1,1 @@
+First static runner incorrectly associated the supplied evidence.json digest with verification.json and stopped before reconstructing or running any subject. This was a reviewer filename error; verify-first.py preserves it. The corrected runner uses evidence.json; verification.json separately hashes fb5157c19a9580b846a23335f22809391c6eaae01acc759092d022c86d29a5a5.

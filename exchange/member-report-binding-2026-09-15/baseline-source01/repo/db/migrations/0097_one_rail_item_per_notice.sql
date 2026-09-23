@@ -1,0 +1,112 @@
+-- 0097 — ONE RAIL ITEM PER NOTICE, HELD BY THE SCHEMA.
+--
+-- **THE AUTHORITY IS THE FOUNDER'S RULING C3-2 (THE THIRD COUNCIL,
+-- 2026-08-13), §11-A37's open half answered:** *"WORKER ARMS + UNIQUE INDEX
+-- — DECIDE and DRIVE stay separate powers; the rail's double-arm refusal
+-- becomes SCHEMA law (migration, census pre-measured)."* A37's flag asked him
+-- two questions; this migration is the answer to the second one — *"whether
+-- the rail deserves schema teeth (a unique index on
+-- `payload_ref->>'notice_id'`), which would make the double-arm impossible
+-- rather than merely refused."*
+--
+-- ── WHAT WAS WRONG, MEASURED BEFORE IT WAS CURED ─────────────────────────
+-- TWO writers put a `notice.dispatch` item on §5.7's rail, and BOTH of them
+-- were check-then-act with nothing underneath:
+--
+--   * `packages/spine/worker.py::_arm_approved` — an `INSERT … SELECT`
+--     guarded by `NOT EXISTS`, whose own docstring named the ceiling: *"two
+--     dispatch workers on one campus could both arm one notice … the posture
+--     that keeps even that from happening is `intake/worker.py`'s: ONE
+--     process per campus."* A posture is not a fence.
+--   * `packages/spine/notify/confession.py::authorize_confession_send`
+--     (:585) — 0087's double-arm guard reads the same rail with an `EXISTS`
+--     and then INSERTs. Its own header records what the gap cost when a door
+--     ran that act twice: **the harmed person was TEXTED TWICE, past a live
+--     STOP both times, with nothing refusing at zero concurrency.**
+--
+-- Both read the rail and then wrote to it in two statements, so two campuses'
+-- worth of ordinary concurrency — a second worker, a retried request, a
+-- restarted process — lands both writes. The window is real and it is on the
+-- path that reaches a person's phone.
+--
+-- ── THE KEY IS THE SAME ONE BOTH WRITERS ALREADY USE (measured, not
+-- assumed) ───────────────────────────────────────────────────────────────
+-- `worker.py::_arm_approved` builds `jsonb_build_object('notice_id', n.notice_id::text)`
+-- and `confession.py:1270` passes `json.dumps({"notice_id": str(notice_id)})`.
+-- Every reader keys on the same expression — `_pending_items`, `dispatch.py`'s
+-- claim, confession's `EXISTS` — so `payload_ref->>'notice_id'` is the rail's
+-- real identity for a notice dispatch and not a shape invented here.
+--
+-- ── WHY PARTIAL, AND WHY (tenant_id, …) ──────────────────────────────────
+-- **PARTIAL on `side_effect_type`**, because §5.7's rail carries EVERY
+-- external side effect and this law is about ONE of them: `dispatch.py:630`
+-- records that *"the rail carries every external side effect, and this module
+-- assumed every row was a notice dispatch"* — a `workorder.push` that happens
+-- to name a notice is a different act with a different driver and must not
+-- collide with a dispatch.
+--
+-- **TENANT-FIRST**, because a notice id is unique per campus by every other
+-- law in this schema and a cross-campus collision must refuse as a tenancy
+-- fault, never as a rail fault.
+--
+-- **OVER EVERY STATE, deliberately** — `pending`, `claimed`, `executed`,
+-- `acknowledged`, `dead_letter` alike. Nothing deletes an outbox row
+-- (`dispatch.py` only ever UPDATEs `state`), so this preserves the incumbent
+-- `NOT EXISTS`/`EXISTS` semantics EXACTLY: a notice that has already been
+-- dispatched can never be re-armed, which is the property the double-text
+-- episode was about. A state-scoped index would have been a WIDER law than
+-- the guards it replaces, and this migration is not the place to widen one.
+--
+-- **A ROW WITH NO `notice_id` KEY IS NOT COVERED, and that is said rather
+-- than glossed.** `payload_ref->>'notice_id'` is SQL NULL for such a row and
+-- NULLs are distinct in a unique index, so any number of them may stand. They
+-- are already refused one layer up — `dispatch.py:666` raises a typed
+-- `EpochStale` naming the item — and teaching this index to reject them
+-- (`NULLS NOT DISTINCT`) would collapse every malformed row onto ONE, which
+-- is a different and worse law: the second malformed row would fail to be
+-- RECORDED rather than failing to be DRIVEN.
+--
+-- ── WHAT THIS DOES NOT CLOSE ─────────────────────────────────────────────
+-- **0087's law is NOT this law, and the two must not be read as one.** "One
+-- sealed correction is confessed ONCE" is keyed on
+-- `notices.correction_event_id` across the notices of a card; this index is
+-- keyed on ONE notice's id. A second `authorize_confession_send` composes a
+-- NEW notice with a NEW id, so it passes this index UNTOUCHED.
+--
+-- **AND THE SENTENCE THAT STOOD HERE — that the second act is "still
+-- refused by confession.py's own guard" — WAS FALSE IN THE ONE CASE THAT
+-- MATTERS, and the ARC-ε door caught it.** That guard refuses on
+-- `armed OR state <> 'approved'`, and it says in its own comment that
+-- `approved` + no rail item "must NOT refuse: that is the strand this
+-- function's own residual describes". So a RETRY after a stranded arming is
+-- LAWFUL BY DESIGN — it is how a human supersedes an orphan that never
+-- flew — and neither this index nor that guard refuses it. What keeps the
+-- harmed person from being texted twice on that path is that the ORPHAN
+-- NEVER FLIES, which is `worker.py::_arm_approved`'s `NOT n.harm_correction`
+-- and nothing else. Stated plainly because the door drove the alternative
+-- live, twice: with the worker arming orphans, the retry put two texts on
+-- one harmed person's phone past a live STOP.
+--
+-- What is genuinely still open is the disclosure both files carry:
+-- `notices.correction_event_id` is mutable at rest with no unique index of
+-- its own, so a bare UPDATE clearing it re-opens the double. That remains a
+-- future migration's, exactly as `confession.py:322` and 0087's header say.
+--
+-- The check-then-act GUARDS in both writers stay where they are. They are no
+-- longer the only thing between a person and a second text — they are now the
+-- reason the ordinary path does not have to catch an exception.
+
+BEGIN;
+
+-- ONE `notice.dispatch` PER NOTICE, PER CAMPUS — 0081's
+-- one-live-row-per-endpoint precedent, over the rail instead of an endpoint.
+-- Not partial on state: see the header. `jsonb ->> text` is IMMUTABLE, which
+-- is what makes the expression indexable at all.
+CREATE UNIQUE INDEX outbox_one_dispatch_per_notice
+    ON spine.outbox (tenant_id, (payload_ref->>'notice_id'))
+    WHERE side_effect_type = 'notice.dispatch';
+
+INSERT INTO spine.schema_migrations (version, file_sha256)
+VALUES ('0097', '(computed by the apply harness at apply time)');
+
+COMMIT;

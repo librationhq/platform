@@ -1,0 +1,268 @@
+{
+  "status": "Frozen bounded recovery preparation; full dispatch and strict AC2/AC10 remain RED/incomplete",
+  "source_manifest_sha256": "7b42a43a07849c2b615136a21bf7278c9830259f9ca036c6aa31339f056d1291",
+  "runs": {
+    "tests-run01": {
+      "run": 24,
+      "success": false,
+      "seconds": 54.056914084008895,
+      "input_count": 272,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true,
+      "failures": 0,
+      "errors": 2,
+      "result_sha256": "b25ff448bdc8cdac74418e0725fed67285a874c76c24bbe3398c8e913a937135",
+      "inputs_sha256": "05066769bb821440e528123973e835555fdf1dd2725dd771571e2e14aa77451a"
+    },
+    "tests-run02": {
+      "run": 29,
+      "success": true,
+      "seconds": 54.10116449999623,
+      "input_count": 277,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true,
+      "failures": 0,
+      "errors": 0,
+      "result_sha256": "fbb23737cdfdc2c7774486d9139f214952701a6595f7cd27c99a0738339bba61",
+      "inputs_sha256": "b98b4f29a1dcb5091de3b07324d39d3d09cb9a8d74aa65479c542b2eccc2c61d"
+    },
+    "tests-run03": {
+      "run": 42,
+      "success": true,
+      "seconds": 106.13890504196752,
+      "input_count": 279,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true,
+      "failures": 0,
+      "errors": 0,
+      "result_sha256": "8391575c57fb4010889debf3446ed85d5ca6b343c02c76bb7830ba2ba8c0424b",
+      "inputs_sha256": "4fa259771c789084b19ab02ccbc890e934cabea813df5b41bb65c7bc2cc89fc3"
+    },
+    "entry-baseline": {
+      "run": 5,
+      "success": false,
+      "seconds": 19.148165582912043,
+      "input_count": 269,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true,
+      "failures": 4,
+      "errors": 1,
+      "result_sha256": "6833aeaa4851298b482bc460af077de7950871f68c33c3dd492f122439c4b897",
+      "inputs_sha256": "7192db23bee8d5f9dab4cc5d6a9e6fd833a33c27ff3120733363d7dc32250406"
+    },
+    "entry-baseline-withdrawal02": {
+      "run": 1,
+      "success": false,
+      "seconds": 16.19896195898764,
+      "input_count": 269,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true,
+      "failures": 1,
+      "errors": 0,
+      "result_sha256": "fe9ee682b1478811988cfe9e3764af034476906b6562411ea718db32e1fab499",
+      "inputs_sha256": "15076c5b2caf63db7a2f758f789964a6afa131fb0fd13d44fb9843c373f35493"
+    },
+    "post-entry-gap01": {
+      "run": 3,
+      "success": false,
+      "seconds": 16.60331200005021,
+      "input_count": 276,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true,
+      "failures": 3,
+      "errors": 0,
+      "result_sha256": "92a754e5eb4fcd1b22ab8248b61f3cd98525fd0cd0282aee55b7cd823ee79e72",
+      "inputs_sha256": "94eaebf9db29515a322661133986373fe55ab6da18a7ea38f5903329336c127d"
+    },
+    "app-role01": {
+      "success": true,
+      "seconds": 17.37509533308912,
+      "input_count": 276,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true,
+      "failures": 0,
+      "errors": 0,
+      "result_sha256": "04762c87b600f5dbb977f7579029d7fea5aa73587a55762c1689965ded2b3550",
+      "inputs_sha256": "86593a4a16d295070e9e868d4fecc7fc24e80beca14280d77b4b20d20cdceac3"
+    },
+    "starvation-red01": {
+      "run": 1,
+      "success": false,
+      "seconds": 32.58614575001411,
+      "input_count": 276,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true,
+      "failures": 2,
+      "errors": 0,
+      "result_sha256": "78f0adb5b91e188ffc04ef4f4337250f71a377a6289a0acd00367244e44dc670",
+      "inputs_sha256": "1e1c2f7accfd7920dfc6122bab64ef99b169db07163b62ef214c793c0ff1e64d"
+    },
+    "starvation-green01": {
+      "run": 1,
+      "success": true,
+      "seconds": 27.473369083018042,
+      "input_count": 276,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true,
+      "failures": 0,
+      "errors": 0,
+      "result_sha256": "85fd5f7a8c993dfb7387ade06911ef55ba6ae5e262c1cb09b17f7ffef647344d",
+      "inputs_sha256": "7a1e3828aeda2a2456afa27ff7878d7000d73d1747c922fafdc875e1585de2e3"
+    },
+    "liveness-compat01": {
+      "run": 7,
+      "success": true,
+      "seconds": 17.719073457992636,
+      "input_count": 277,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true,
+      "failures": 0,
+      "errors": 0,
+      "result_sha256": "4ba7cf6c320ba7de7cd9b96beba68fe11d0b5b81ef3938074d5f2fd57bcdfa55",
+      "inputs_sha256": "a72f74049516abeb676cfa8361f82a04ec5a16d5adf81e397c3e6b978e7f1e4f"
+    }
+  },
+  "final_source_runs": [
+    "starvation-green01",
+    "liveness-compat01"
+  ],
+  "pre_liveness_source_runs": [
+    "tests-run03",
+    "candidate-run02",
+    "app-role01",
+    "post-entry-gap01"
+  ],
+  "strict_fence_observations": [
+    {
+      "kind": "stop",
+      "calls": 1,
+      "notice_dispatched_staging_rows": 1,
+      "invalidation_committed_before_call": true
+    },
+    {
+      "kind": "freeze",
+      "calls": 1,
+      "notice_dispatched_staging_rows": 1,
+      "invalidation_committed_before_call": true
+    },
+    {
+      "kind": "token",
+      "calls": 1,
+      "notice_dispatched_staging_rows": 1,
+      "invalidation_committed_before_call": true
+    }
+  ],
+  "final_vs_gap_function_AST_unchanged": {
+    "run_send": true,
+    "_drive_queued": true,
+    "_begin_delivery": true,
+    "_move": true
+  },
+  "final_vs_gap_dispatch_bytes_unchanged": true,
+  "process_death_pre_liveness": [
+    {
+      "scenario": "control",
+      "process_returncode": 0,
+      "outbox": "acknowledged",
+      "notice": "notice_active",
+      "deliveries": {
+        "gateway_accepted": 3
+      },
+      "fake_provider_calls": 3
+    },
+    {
+      "scenario": "after_claim",
+      "process_returncode": -9,
+      "outbox": "acknowledged",
+      "notice": "notice_active",
+      "deliveries": {
+        "gateway_accepted": 3
+      },
+      "fake_provider_calls": 3
+    },
+    {
+      "scenario": "after_fence",
+      "process_returncode": -9,
+      "outbox": "acknowledged",
+      "notice": "notice_active",
+      "deliveries": {
+        "gateway_accepted": 3
+      },
+      "fake_provider_calls": 3
+    },
+    {
+      "scenario": "inside_materialization",
+      "process_returncode": -9,
+      "outbox": "acknowledged",
+      "notice": "notice_active",
+      "deliveries": {
+        "gateway_accepted": 3
+      },
+      "fake_provider_calls": 3
+    },
+    {
+      "scenario": "before_wire",
+      "process_returncode": -9,
+      "outbox": "acknowledged",
+      "notice": "notice_active",
+      "deliveries": {
+        "gateway_accepted": 3
+      },
+      "fake_provider_calls": 3
+    },
+    {
+      "scenario": "after_provider_before_record",
+      "process_returncode": -9,
+      "outbox": "executed",
+      "notice": "dispatching",
+      "deliveries": {
+        "gateway_accepted": 2,
+        "sending": 1
+      },
+      "fake_provider_calls": 3
+    },
+    {
+      "scenario": "before_activate",
+      "process_returncode": -9,
+      "outbox": "acknowledged",
+      "notice": "notice_active",
+      "deliveries": {
+        "gateway_accepted": 3
+      },
+      "fake_provider_calls": 3
+    }
+  ],
+  "real_lease_expiry": {
+    "remaining_claims": 3,
+    "all_expired": true
+  },
+  "real_fold": {
+    "sealed": 69,
+    "quarantined": 0
+  },
+  "starvation_final_counts": {
+    "scanned": 102,
+    "not_acquired": 0,
+    "pending": 0,
+    "quarantined": 0,
+    "unavailable": 0,
+    "incomplete": 101,
+    "acknowledged": 1,
+    "acknowledged_outbox_ids": [
+      "64139c39-5617-4b7f-a9b3-098737c29433"
+    ]
+  },
+  "starvation_final_seconds": {
+    "activation": 0.003787082969211042,
+    "receipt": 0.43483641592320055
+  },
+  "no_production_SLO": true,
+  "runtime_stop": "After final seven-method fixture and input verification. No additional runtime after founder migration allocation instruction.",
+  "numbering": "Historical source composition uses 0125\u20130128; root 0124\u21920125 instruction collides with this stack and requires a separately versioned/requalified successor. No numbers rewritten here.",
+  "authored_but_not_executed_after_stop": [
+    "candidate_probe.py --followthrough-only (liveness successor)",
+    "app_role_probe.py (aggregate receipt successor)"
+  ],
+  "maker_evidence_only": true,
+  "no_full_oracle_or_enactment": true
+}

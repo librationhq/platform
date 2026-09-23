@@ -1,0 +1,228 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/web
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > requires a route-entry context check even if the shared owner already holds a ready member 46ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > offers the real report route but requests no records for an unverified session 64ms
+ × src/MemberRecord.test.tsx > removes displayed records when an external refresh starts and requires explicit host rechecking afterward 17ms
+   → Unable to find an element with the text: Check your session before continuing.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<h1>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [0mChecking your session…[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/MemberRecord.test.tsx > remounts the reader after a fast same-session check and ignores the previous request that did not honor abort 29ms
+ ✓ src/MemberRecord.test.tsx > clears the old record when verified tenant_id changes 21ms
+ ✓ src/MemberRecord.test.tsx > clears the old record when verified member_id changes 20ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > clears the old record when verified session_id changes 19ms
+ ✓ src/MemberRecord.test.tsx > removes records while hidden and reloads only after a visible return and fresh context 16ms
+ ✓ src/MemberRecord.test.tsx > requires fresh context after a window focus event 16ms
+ ✓ src/MemberRecord.test.tsx > requires fresh context after a window pageshow event 14ms
+ × src/MemberRecord.test.tsx > removes records at logout initiation and leaves honest recovery after an unconfirmed logout 24ms
+   → expected <body><div>…(1)</div></body> to be <div role="status" …(1)></div> // Object.is equality
+ ✓ src/MemberRecord.test.tsx > pauses the shared owner on route departure and cancels a pending record read 11ms
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > survives StrictMode without disposed readers or unverified old results 15ms
+ ✓ src/MemberRecord.test.tsx > keeps context failure distinct from an empty record and preserves the shared report draft through read-only navigation 12ms
+ ✓ src/MemberRecordBody.test.tsx > announces loading and an empty bounded page without moving initial focus 86ms
+ ✓ src/MemberRecordBody.test.tsx > keeps report dispositions, withheld reasons and live timestamps distinct 14ms
+ ✓ src/MemberRecordBody.test.tsx > labels expired notice words as recorded guidance and renders them as plain text 26ms
+ ✓ src/MemberRecordBody.test.tsx > labels withdrawn notice words as recorded guidance and renders them as plain text 20ms
+ ✓ src/MemberRecordBody.test.tsx > preserves withheld and unavailable notice guidance and delivery uncertainty 13ms
+ ✓ src/MemberRecordBody.test.tsx > shows one page, sends only its next cursor, and refreshes the selected kind to newest 37ms
+ ✓ src/MemberRecordBody.test.tsx > supersedes an ignored notices response when the person returns to Reports 14ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when tenant_id changes 8ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when member_id changes 7ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when session_id changes 7ms
+ ✓ src/MemberRecordBody.test.tsx > disposes an unmounted reader and ignores its late body 1ms
+ ✓ src/MemberRecordBody.test.tsx > remains usable after StrictMode setup and cleanup without reviving the first read 5ms
+ ✓ src/MemberRecordBody.test.tsx > clears records for a sanitized failure and retries without showing server details 15ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 401 recovery without inventing a sign-in or appeal link 5ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 409 recovery without inventing a sign-in or appeal link 5ms
+ ✓ src/MemberRecordBody.test.tsx > rejects a mismatched response scope without rendering its record 3ms
+ ✓ src/MemberRecordBody.test.tsx > recovers focus from Next page before it disappears and never steals later chosen focus 11ms
+ ✓ src/MemberRecordBody.test.tsx > retains focus on native record-type and refresh controls while announcing results 15ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/MemberRecord.test.tsx > removes displayed records when an external refresh starts and requires explicit host rechecking afterward
+TestingLibraryElementError: Unable to find an element with the text: Check your session before continuing.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<h1>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [0mChecking your session…[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/MemberRecord.test.tsx:83:17
+     81|   expect(screen.queryByText(reportId)).toBeNull()
+     82|   expect(records).toHaveBeenCalledTimes(1)
+     83|   expect(screen.getByText('Check your session before continuing.')).to…
+       |                 ^
+     84|   expect(screen.queryByText('Checking your session…')).toBeNull()
+     85|   fireEvent.click(screen.getByRole('button', { name: 'Check session' }…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/MemberRecord.test.tsx > removes records at logout initiation and leaves honest recovery after an unconfirmed logout
+AssertionError: expected <body><div>…(1)</div></body> to be <div role="status" …(1)></div> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main
++       class="member-record"
++     >
++       <nav
++         aria-label="Member pages"
++       >
++         <a
++           href="/"
++         >
++           Go to the report form
++         </a>
++       </nav>
++       <h1>
++         Your retained record
++       </h1>
+        <div
+          aria-live="polite"
+          role="status"
+        >
+          Checking sign-out…
++       </div>
++       <div
++         class="member-session"
++       >
++         <button
++           disabled=""
++           type="button"
++         >
++           Check session
++         </button>
++       </div>
++     </main>
+    </div>
++ </body>
+
+ ❯ src/MemberRecord.test.tsx:159:39
+    157|   expect(screen.queryByText(reportId)).toBeNull()
+    158|   expect(screen.getByText('Checking sign-out…')).toBeTruthy()
+    159|   expect.soft(document.activeElement).toBe(screen.getByRole('status'))
+       |                                       ^
+    160|   const back = screen.getByRole('link', { name: 'Go to the report form…
+    161|   await act(async () => { pending.resolve(response({}, 503)) })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  2 failed | 30 passed (32)
+   Start at  20:52:05
+   Duration  1.75s (transform 52ms, setup 0ms, import 222ms, tests 621ms, environment 771ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/baseline04/vitest.json

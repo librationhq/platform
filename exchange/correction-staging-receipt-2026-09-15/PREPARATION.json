@@ -1,0 +1,13 @@
+{
+  "status": "Unfrozen T0/off-cliff exchange-only preparation; not run, reviewed or enacted",
+  "owner": "root",
+  "base": {
+    "packages/spine/notify/correction.py": "3bcd1a08176d8e2940292e649b7145ce9edac952982d4daca2eef963bb307dfb"
+  },
+  "targets": [
+    "packages/spine/notify/correction.py",
+    "packages/spine/tests/test_correction_receipt.py"
+  ],
+  "dependency": "Shared fold-receipt v2 is under cure; execute only against its frozen successor",
+  "scope": "Exact internal producer return; legacy boolean compatibility. No HTTP, durable operation store, new access, confession or delivery authority."
+}

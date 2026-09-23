@@ -1,0 +1,92 @@
+--- exchange/inference-ordered-observer-2026-09-20/candidate01/helper.py
++++ exchange/inference-ordered-observer-2026-09-20/candidate02/helper.py
+@@ -1,12 +1,14 @@
+ """Historical terminal accounting and nonpositive projection, no dispatch grant."""
+ from dataclasses import dataclass
+ from datetime import datetime
++from decimal import Decimal
++import json
+ from uuid import UUID
+ from psycopg.types.json import Jsonb
+ 
+ import inference_attempt_store as attempts
+ import qualification_store as registry
+-from inference_terminal_values import TerminalSnapshot, TerminalMeterUnavailable, require
++from inference_terminal_values import TerminalSnapshot, TerminalMeterUnavailable, require, integer
+ from inference_terminal_metadata import RecordedRunMetadata
+ from inference_stage_completion import IdentityProjection
+ from packages.spine.understand.pass_basis import PassHandle
+@@ -14,8 +16,8 @@
+ from packages.spine.understand.runs import record_owned_step
+ 
+ _COLUMNS=('tenant_id','attempt_id','settlement_id','acceptance_id','run_id','staging_id','dispatch_id',
+-          'request_id','logical_run_at','prompt_hash','source_refs','identity_observation','requested_echo','metering',
+-          'observer_version','observer_snapshot')
++          'request_id','logical_run_at','prompt_hash','source_refs','identity_observation::text','requested_echo','metering::text',
++          'observer_version','observer_snapshot::text')
+ 
+ 
+ @dataclass(frozen=True, slots=True, repr=False)
+@@ -40,11 +42,9 @@
+     observer_bytes: bytes | None = None
+ 
+     def metering(self):
+-        import json
+         return json.loads(self.metering_bytes)
+ 
+     def observer(self):
+-        import json
+         return None if self.observer_bytes is None else json.loads(self.observer_bytes)
+ 
+     def metadata(self):
+@@ -52,17 +52,42 @@
+         return RecordedRunMetadata(self.prompt_digest,self.logical_run_at,self.source_refs)
+ 
+ 
++def _integer_json(raw, names):
++    """Lossless owned decoding of this schema's admitted integral numerics.
++
++    Read JSON text before the driver can round an int64-scale decimal to float.
++    Stored representation and PostgreSQL's numeric exact-retry equality stay put.
++    """
++    body = json.loads(raw, parse_float=Decimal)
++    for name in names:
++        value = body[name]
++        if type(value) is Decimal:
++            require(value.is_finite() and value == value.to_integral_value()
++                    and 0 <= value <= (1 << 63) - 1)
++            value = int(value)
++        integer(value, optional=True)
++        body[name] = value
++    return body
++
++
+ def _convert(row):
+-    import json
+     if row is None:
+         return None
+-    values=list(row); ident=dict(values[11]);ident.pop('version');ident.pop('raw_identity')
+-    ident['conflicting_identity_kinds']=tuple(ident['conflicting_identity_kinds'])
+-    values[9]=None if values[9] is None else bytes(values[9]);values[10]=tuple(values[10])
+-    values[11]=IdentityProjection(**ident)
+-    values[13]=json.dumps(values[13],sort_keys=True,separators=(',',':'),allow_nan=False).encode()
+-    values[15] = (None if values[15] is None else
+-                  json.dumps(values[15], sort_keys=True, separators=(',', ':'), allow_nan=False).encode())
++    values = list(row)
++    ident = _integer_json(values[11], ('version', 'identity_count',
++        'empty_identity_count', 'invalid_identity_count'))
++    ident.pop('version'); ident.pop('raw_identity')
++    ident['conflicting_identity_kinds'] = tuple(ident['conflicting_identity_kinds'])
++    values[9] = None if values[9] is None else bytes(values[9])
++    values[10] = tuple(values[10])
++    values[11] = IdentityProjection(**ident)
++    meter = _integer_json(values[13], ('version', 'prompt_chars', 'answer_chars',
++        'tokens_in', 'tokens_out', 'latency_ms'))
++    values[13] = json.dumps(meter, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
++    # Format1 has no observer; format2 SQL already requires integer JSON facts
++    # and cursor representations. Decode its text without driver float conversion.
++    values[15] = (None if values[15] is None else json.dumps(json.loads(values[15]),
++        sort_keys=True, separators=(',', ':'), allow_nan=False).encode())
+     return TerminalRecord(*values)
+ 
+ 

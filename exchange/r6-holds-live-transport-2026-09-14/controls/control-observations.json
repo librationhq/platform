@@ -1,0 +1,82 @@
+[
+  {
+    "control": "read failure then recovery",
+    "statuses": [
+      500,
+      200
+    ],
+    "state_unchanged": true
+  },
+  {
+    "control": "changed queued identities at equal count",
+    "stale_status": 409,
+    "fresh_status": 200,
+    "receipt": {
+      "format": "holds-action-result/v1",
+      "act": "notice_resolve",
+      "reason": "  Fictional exact control verification.  ",
+      "record": {
+        "kind": "event_staging",
+        "staging_id": "9cd582d4-e17b-4395-9c42-a19e59fbeefd",
+        "at": "2026-09-14T18:31:58.825479+00:00"
+      },
+      "recorded_reason": "Fictional exact control verification.",
+      "notice_id": "9c84a8b7-b569-4ef8-84d6-178420062be4",
+      "state": "notice_resolved",
+      "held_rows_withdrawn": 1,
+      "resolved_by": "dean-rivera",
+      "audience": {
+        "card_id": "5479b2a0-e5dd-4477-917c-34036672d6c9",
+        "audience_idx": 0,
+        "status": "served"
+      }
+    },
+    "started_deliveries_unchanged": 2
+  },
+  {
+    "control": "other task resolved after review",
+    "stale_status": 409,
+    "fresh_status": 200,
+    "receipt": {
+      "format": "holds-action-result/v1",
+      "act": "stale_resolve",
+      "reason": "  Fictional exact control verification.  ",
+      "resolved": true,
+      "task_id": "57369af3-3f45-4432-a277-5e885c46a92c",
+      "card_id": "5479b2a0-e5dd-4477-917c-34036672d6c9",
+      "resolved_by": "dean-rivera",
+      "resolved_at": "2026-09-14T18:31:58.956918+00:00",
+      "stale_pending": false,
+      "record": {
+        "kind": "escalation_task",
+        "task_id": "57369af3-3f45-4432-a277-5e885c46a92c"
+      }
+    }
+  },
+  {
+    "control": "ordinary negative-index discharge",
+    "status": 200,
+    "receipt": {
+      "format": "holds-action-result/v1",
+      "act": "audience_discharge",
+      "reason": "  Fictional exact reason for browser preparation.  ",
+      "record": {
+        "kind": "event_staging",
+        "staging_id": "50c7e3a1-ee44-4a5a-86ce-91943b45530e",
+        "at": "2026-09-14T18:31:58.999655+00:00"
+      },
+      "recorded_reason": "Fictional exact reason for browser preparation.",
+      "card_id": "5479b2a0-e5dd-4477-917c-34036672d6c9",
+      "audience_idx": -1,
+      "status": "discharged",
+      "discharged_by": "dean-rivera"
+    }
+  },
+  {
+    "control": "committed act with replaced transport response",
+    "client_status": 502,
+    "actual_status": 200,
+    "exact_persisted_stage": "62267361-b6a1-423b-9bce-14f3bfd7e343",
+    "client_retry_count": 0
+  }
+]

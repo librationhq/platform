@@ -1,0 +1,108 @@
+{
+  "scope": "T0/off-cliff source-only preparation of prospective T2 binding helper; no execution or authority issuance",
+  "required_selected_modules": {
+    "ratification_review_binding": {
+      "path": "exchange/ratification-review-binding-2026-09-19/ratification_review_binding.py",
+      "bytes": 13282,
+      "sha256": "ba94da2febe421b6bce416b2b4efb26f60f10e6dc733cbb6625454eabe2e1867"
+    },
+    "ratification_review_binding_contracts": {
+      "path": "exchange/ratification-review-binding-2026-09-19/test_ratification_review_binding.py",
+      "bytes": 17142,
+      "sha256": "39203e1e95578fe5590d24ab0041f1290cd8c52e1ef41115345964dfdd027dbf"
+    }
+  },
+  "module_count": 2,
+  "full_modules": true,
+  "AST_extractions": [],
+  "test_module": "ratification_review_binding_contracts",
+  "test_class": "ReviewBindingContracts",
+  "test_ids": [
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_issued_bundle_has_only_decodable_metadata_and_opaque_commitments",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_four_domains_bind_exact_inputs_and_distinct_operations",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_unsigned_field_tampering_and_wrong_key_are_uniformly_refused",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_wrong_tenant_card_operator_or_source_identity_cannot_match",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_changed_current_handle_allows_original_receipt_but_stales_fresh_act",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_verbatim_proposal_changes_and_typed_fields_are_not_normalized",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_every_current_state_section_stales_without_changing_card_base",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_first_pending_and_published_supersession_shapes_remain_distinct",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_complete_actual_record_is_required_and_transport_actor_is_not_body",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_signed_noncanonical_and_structurally_invalid_envelopes_refuse",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_nonfinite_ambiguous_or_cyclic_review_state_refuses_without_coercion",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_bounded_wire_and_deep_nesting_refuse_without_partial_binding",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_business_authority_expiry_and_storage_are_not_invented_by_binding"
+  ],
+  "method_count": 13,
+  "schema_setup": [],
+  "source_authority_and_reuse": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-api-preparation/AUTHORITY-MAP.md",
+      "bytes": 9876,
+      "sha256": "5df1c5da08194c7ff10ca642cf195eeb03cb45c33d8ad44479acf708d6d35a45"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-api-preparation/RETRY-CONTRACT.md",
+      "bytes": 14554,
+      "sha256": "68b74d4a1c730a292379e8b4c182dee4579d9dcb9813e8c3013b80d7545d4189"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/notice_action_review.py",
+      "bytes": 6695,
+      "sha256": "f6c23e6084a1cbd25fe086f4828bdf9e01a1a44ddf79c7011bc5fcebe498f985"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/dispatch_review.py",
+      "bytes": 10802,
+      "sha256": "b8ea6450c588752b3a319fb124d266e6f04fe6d7121b13141607d4b2c872518e"
+    },
+    {
+      "path": "packages/spine/notify/approval_review.py",
+      "bytes": 4357,
+      "sha256": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412"
+    },
+    {
+      "path": "exchange/ratification-operation-identity-2026-09-19/candidate01/ratify.py",
+      "bytes": 30473,
+      "sha256": "6ba766b24d1556ee50bc4b30827ffeab87bc10173139379ca900e3d4ade2682e"
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "bytes": 5632,
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    }
+  ],
+  "imports": {
+    "ratification_review_binding": [
+      "base64",
+      "binascii",
+      "dataclasses",
+      "hashlib",
+      "hmac",
+      "json",
+      "math",
+      "uuid"
+    ],
+    "ratification_review_binding_contracts": [
+      "base64",
+      "dataclasses",
+      "hashlib",
+      "hmac",
+      "json",
+      "ratification_review_binding",
+      "unittest",
+      "uuid"
+    ]
+  },
+  "execution_prerequisites": [
+    "Independent whole-source review",
+    "Root-selected bounded stdlib runtime/import/native instrument and independent readiness",
+    "No helper or target execution during preparation"
+  ],
+  "limits": {
+    "key": "Existing caller-supplied nonempty bytes only; no key lookup, archived-key or expiry policy.",
+    "transport": "4096-character authenticated canonical base64url-plus-hex envelope; metadata is decodable, not encrypted.",
+    "state": "Caller supplies actual card/source/authority/predecessor sections. Cryptographic equality does not qualify their authority, completeness or freshness.",
+    "record": "Actual staging identity plus tenant/card/literal/human actor and complete body; raw/quarantine adapter separates only validated _actor.",
+    "effects": "No SQL, HTTP, provider, permission producer, persistence, logs or commit acknowledgement."
+  }
+}

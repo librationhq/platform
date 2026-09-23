@@ -1,0 +1,6 @@
+patching file 'packages/spine/api/console_api.py'
+patching file 'packages/spine/tests/test_console_dispatch.py'
+patching file 'packages/spine/tests/test_dispatch_transactions.py'
+patching file 'packages/spine/api/session.py'
+patching file 'packages/spine/tests/test_session_claim_uuid.py'
+Five targets reconstructed exactly.

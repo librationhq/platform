@@ -1,0 +1,11 @@
+--- probes01/ReviewerRecordHost.test.tsx
++++ web/src/ReviewerRecordHost.test.tsx
+@@ -143,7 +143,7 @@
+   expect(records.mock.calls[0][1]?.signal?.aborted).toBe(true)
+   await act(async () => { late.resolve(page()) })
+   expect(screen.queryByText(priorId)).toBeNull()
+-  expect(screen.queryByRole('button', { name: 'Reports', exact: true })).toBeNull()
++  expect(screen.queryByRole('button', { name: 'Reports' })).toBeNull()
+   expect(screen.getByText('Check your session before continuing.')).toBeTruthy()
+   expect(records).toHaveBeenCalledTimes(1)
+ })

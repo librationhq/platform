@@ -1,0 +1,14 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-candidate/candidate/web
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+
+ Test Files  20 passed (20)
+      Tests  636 passed (636)
+   Start at  04:08:50
+   Duration  9.47s (transform 2.64s, setup 0ms, import 6.52s, tests 32.74s, environment 17.50s)
+

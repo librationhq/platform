@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "patch": "own-delta.patch",
+      "sha256": "3d06df1aff13bc391a53779a32ad85a266e124cc84372ced6356bf79a6ce3836",
+      "targets_reconstructed": 4,
+      "exact": true,
+      "fuzz_or_offset": false
+    },
+    {
+      "patch": "candidate.patch",
+      "sha256": "52f781afecb02f6c169b9715efac6e590ba72cf98752afaa30cc95db0aa86e98",
+      "targets_reconstructed": 61,
+      "exact": true,
+      "fuzz_or_offset": false
+    }
+  ],
+  "own_target_count": 4,
+  "composed_target_count": 61,
+  "originals_and_selected_candidates_post_unchanged": true,
+  "all_python_targets_parse": true,
+  "no_product_or_git_patch_application": true,
+  "source_manifest_sha256": "7b42a43a07849c2b615136a21bf7278c9830259f9ca036c6aa31339f056d1291"
+}

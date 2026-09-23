@@ -1,0 +1,18 @@
+# Bounded v4 plan — one refusal presentation
+
+T0/off-cliff, report-only. The root's actual browser/API run reported duplicate visible stale-review refusal. Source inspection confirms that `finish()` publishes a parent's retained message while the mounted `ReviewConfirm` also presents the same returned refusal. This is a DOM duplication claim; no duplicate assistive-technology announcement has been measured.
+
+1. Add finite behavior witnesses and run them against unchanged v3. Query actual accessible status nodes and visible refusal text, focus, reviewed actor/target context, and request counts. Cover a remaining row, refusal arriving after disappearance, and promotion of an existing inline refusal during sibling reread/remount.
+2. Give the original mounted adapter ownership of its inline refusal presentation while retaining the parent attempt internally. Release that ownership on unmount. The parent then presents one refusal with a context summary copied from the actual reviewed target/actor. Existing detached-result focus remains; promotion during another completion must not steal that completion's focus. Explicit Back/Cancel may dismiss the inline presentation without deleting the retained record.
+3. Keep the shared dependency, result validation, retry invalidation, scoped identity/revocation, unknown/completed locks and all prior tests unchanged. Add only the minimal local ownership/context fields and cleanup notification needed for this one cure.
+4. Run the finite full Dispatch/shared suite and strict TypeScript; reconstruct patches against named original and v3 bytes. Freeze sources, record evidence and D10 classification, then return for independent review/root UI inspection.
+
+All writes stay under this v4 directory. No product/canon, Git index/ref/remote, protected/parked material, runtime activation, full oracle, landing or authority change is authorized by this preparation. Frozen v1/v2/v3 sources and reviews remain unchanged. The v3 approved shared delta `4fb2c8153a23a3af779c2edcf1bef94097af264f1a9be6c30e05a7a9f7dae0b8` is an unchanged dependency. Work is bounded to this cure pass and concrete follow-up findings.
+
+## Measured expansion before freeze
+
+The finite adjacent-status probe found two pending status nodes, two identical uncertain status nodes, and one completed status node after reread. The root explicitly widened this same cure on that evidence. The refusal-only stage is preserved in `first-iteration/` with its 126/126 capture and empty successful TypeScript output. The final scope now gives the mounted action presentation ownership of pending, refused and uncertain status; promotes retained context after unmount; retains unknown context after explicit dismissal; and keeps remounted blocked controls from echoing the parent outcome. Shared component bytes, execution latches, result validation, visit/revocation and completed focus stay unchanged. This adds no global reconciliation or receipt authority.
+
+## Explicit unknown-dismissal focus cure
+
+The root authorized a separately identified shared delta after the `candidate03` DOM probe measured BODY focus after both explicit Back and Cancel on a no-field unknown page result. The 134/134 stage and shared predecessor remain in `second-iteration/`. The narrow shared change lets the existing explicit-restoration branch focus its own retained status when the opener is disabled and no connected/available edit field accepts focus. It changes no callback/visit/execution authority, timer, latch or copy. Both controls will be checked with absent, disabled and disconnected edit refs, and the contact adapter will receive a finite compatibility recheck. Earlier frozen shared sources remain unchanged.

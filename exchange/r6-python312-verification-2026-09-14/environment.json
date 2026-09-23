@@ -1,0 +1,12 @@
+{
+  "path": "/private/tmp/libration-r6-py312-olh27u7l",
+  "python": "/private/tmp/libration-r6-py312-olh27u7l/bin/python",
+  "direct_dependencies": [
+    "psycopg[binary]==3.3.4",
+    "fastapi==0.141.1",
+    "uvicorn==0.52.0",
+    "procrastinate==3.9.0",
+    "httpx==0.28.1"
+  ],
+  "source": "Existing pyproject.toml and ai-code-gates.yml exact direct pins; no product dependency change"
+}

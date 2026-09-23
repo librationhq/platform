@@ -1,0 +1,19 @@
+COMMAND ["/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node", "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs", "run", "independent.test.tsx", "--config", "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v5/reviewer-one/vitest.config.mts", "--configLoader", "runner", "--reporter", "verbose"]
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v5/reviewer-one
+
+ ✓ independent.test.tsx > independent: counts combining and supplementary text by code point and preserves category examples 10ms
+ ✓ independent.test.tsx > independent: textarea has no native UTF16 cap and form-submit cannot bypass accessible overlength block 89ms
+ ✓ independent.test.tsx > independent: validation then timeout then validation then acceptance uses one frozen request 3ms
+ ✓ independent.test.tsx > independent: an HTTP422 with receipt-shaped body requires explicit fresh intent and delayed ID allocation 2ms
+ ✓ independent.test.tsx > independent: malformed successful receipt after422 preserves validation recovery and old identity 1ms
+ ✓ independent.test.tsx > independent: a late old422 cannot taint a deliberately created new draft 1ms
+ ✓ independent.test.tsx > independent: exact submission deadline handle is cleared for settled outcomes and timeout aborts 2ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  17:11:46
+   Duration  902ms (transform 37ms, setup 0ms, import 130ms, tests 109ms, environment 563ms)
+
+
+EXIT 0

@@ -1,0 +1,32 @@
+{
+  "node": "v22.23.2",
+  "commands": [
+    {
+      "name": "client-probes",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--configLoader",
+        "native",
+        "--config",
+        "vitest.reviewer.config.mjs"
+      ],
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/runtime/web",
+      "returncode": 1,
+      "capture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/client-probes.txt"
+    },
+    {
+      "name": "strict-types",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/typescript/bin/tsc",
+        "-p",
+        "tsconfig.json"
+      ],
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/runtime/web",
+      "returncode": 0,
+      "capture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/strict-types.txt"
+    }
+  ]
+}

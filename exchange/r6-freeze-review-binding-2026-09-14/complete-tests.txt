@@ -1,0 +1,118 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]; worker=4284; candidate=True
+test_absent_campus_review_and_first_insert_bind_version_and_identity (packages.spine.tests.test_freeze_review.FreezeReview.test_absent_campus_review_and_first_insert_bind_version_and_identity) ... ok
+test_actor_disable_rename_and_valid_wait_control (packages.spine.tests.test_freeze_review.FreezeReview.test_actor_disable_rename_and_valid_wait_control) ... ok
+test_both_reviews_read_only_and_exact_one_episode_receipt (packages.spine.tests.test_freeze_review.FreezeReview.test_both_reviews_read_only_and_exact_one_episode_receipt) ... ok
+test_campus_and_global_ABA_versions_invalidate_equal_public_review (packages.spine.tests.test_freeze_review.FreezeReview.test_campus_and_global_ABA_versions_invalidate_equal_public_review) ... ok
+test_campus_lift_under_global_freeze_remains_eligible_and_honest (packages.spine.tests.test_freeze_review.FreezeReview.test_campus_lift_under_global_freeze_remains_eligible_and_honest) ... ok
+test_duplicate_concurrent_final_has_one_actual_episode (packages.spine.tests.test_freeze_review.FreezeReview.test_duplicate_concurrent_final_has_one_actual_episode) ... ok
+test_full_identity_and_binding_key_changes_refuse_old_review (packages.spine.tests.test_freeze_review.FreezeReview.test_full_identity_and_binding_key_changes_refuse_old_review) ... ok
+test_raw_reason_and_commitment_tampering_do_not_record (packages.spine.tests.test_freeze_review.FreezeReview.test_raw_reason_and_commitment_tampering_do_not_record) ... ok
+test_reason_only_cannot_stop_campus_without_review (packages.spine.tests.test_freeze_review.FreezeReview.test_reason_only_cannot_stop_campus_without_review) ... ok
+test_same_transaction_prior_episodes_are_below_exact_receipt_boundary (packages.spine.tests.test_freeze_review.FreezeReview.test_same_transaction_prior_episodes_are_below_exact_receipt_boundary) ... ok
+test_schema_failure_and_receipt_failure_roll_back_switch_and_episode (packages.spine.tests.test_freeze_review.FreezeReview.test_schema_failure_and_receipt_failure_roll_back_switch_and_episode) ... ok
+test_session_expires_after_each_real_dependency_lock_in_both_phases (packages.spine.tests.test_freeze_review.FreezeReview.test_session_expires_after_each_real_dependency_lock_in_both_phases) ... ok
+test_target_and_global_writers_wait_but_other_campus_proceeds (packages.spine.tests.test_freeze_review.FreezeReview.test_target_and_global_writers_wait_but_other_campus_proceeds) ... ok
+test_writer_commit_while_final_waits_refuses_changed_campus_or_global (packages.spine.tests.test_freeze_review.FreezeReview.test_writer_commit_while_final_waits_refuses_changed_campus_or_global) ... ok
+test_LIFTING_an_unfrozen_campus_is_409_and_NAMES_NOBODY (packages.spine.tests.test_console_freeze.FreezeRoute.test_LIFTING_an_unfrozen_campus_is_409_and_NAMES_NOBODY)
+The other half of the CAS. There is no standing freeze, so there is ... ok
+test_NO_SESSION_refuses_401_and_NAMES_NOBODY (packages.spine.tests.test_console_freeze.FreezeRoute.test_NO_SESSION_refuses_401_and_NAMES_NOBODY)
+No cookie → the acting-plane guard's flat 401, before the switch is ... ok
+test_a_BLANK_reason_refuses_422_in_BOTH_directions (packages.spine.tests.test_console_freeze.FreezeRoute.test_a_BLANK_reason_refuses_422_in_BOTH_directions)
+0083 refuses an empty reason AT THE SCHEMA; `Field(min_length=1)` ... ok
+test_a_CAMPUS_LIFT_never_claims_OPEN_while_the_PLATFORM_stands (packages.spine.tests.test_console_freeze.FreezeRoute.test_a_CAMPUS_LIFT_never_claims_OPEN_while_the_PLATFORM_stands)
+The campus switch is this seat's; the platform switch is not. A ... ok
+test_a_DOUBLE_THROW_is_409_naming_the_STANDING_owner (packages.spine.tests.test_console_freeze.FreezeRoute.test_a_DOUBLE_THROW_is_409_naming_the_STANDING_owner)
+**A SECOND THROW NEVER RE-WRITES THE FIRST THROWER'S NAME.** The ... ok
+test_a_body_that_NAMES_A_THROWER_is_REFUSED_not_reinterpreted (packages.spine.tests.test_console_freeze.FreezeRoute.test_a_body_that_NAMES_A_THROWER_is_REFUSED_not_reinterpreted)
+The house posture on every act whose whole point is WHO did it ... ok
+test_a_reason_the_SCHEMA_would_refuse_is_refused_AT_THE_EDGE (packages.spine.tests.test_console_freeze.FreezeRoute.test_a_reason_the_SCHEMA_would_refuse_is_refused_AT_THE_EDGE)
+0083's CHECK caps the reason at 512 and forbids control characters. ... ok
+test_the_ANSWER_IS_THE_POSTURE_READ_the_strip_already_makes (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_ANSWER_IS_THE_POSTURE_READ_the_strip_already_makes)
+**THE THROW LANDS VISIBLE IN THE SAME READ THE RAIL ASKS.** The ... ok
+test_the_FENCE_REFUSES_A_SEND_under_a_route_thrown_freeze (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_FENCE_REFUSES_A_SEND_under_a_route_thrown_freeze)
+**THE WITNESS THIS WHOLE ARC IS FOR.** A freeze thrown through the ... ok
+test_the_LIFT_is_a_NEW_EPISODE_never_an_erasure (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_LIFT_is_a_NEW_EPISODE_never_an_erasure)
+§5.8: *"Lifting a freeze is the same ceremony as throwing one — it ... ok
+test_the_RACE_ARM_IS_REACHED_THROUGH_THE_ROUTE_and_answers_409 (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_RACE_ARM_IS_REACHED_THROUGH_THE_ROUTE_and_answers_409)
+A real schema conflict stays 409 and rolls back the entire request. ... ok
+test_the_RACE_arm_names_the_class_POSTGRES_ACTUALLY_RAISES (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_RACE_arm_names_the_class_POSTGRES_ACTUALLY_RAISES)
+**THE `except` CLAUSE IS PINNED TO A REAL EXCEPTION.** The route's ... ok
+test_the_route_THROWS_and_the_EPISODE_NAMES_THE_SESSION_OPERATOR (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_route_THROWS_and_the_EPISODE_NAMES_THE_SESSION_OPERATOR)
+**A NAMED HUMAN STOPS EVERY SEND ON THIS CAMPUS WITH THEIR OWN ... ok
+test_the_thrower_is_the_SESSION_seat_not_the_first_seat (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_thrower_is_the_SESSION_seat_not_the_first_seat)
+A DIFFERENT seat throws and the episode follows the session — proof ... ok
+test_a_NON_FLIP_re_statement_is_REFUSED_and_the_THROWER_stands (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_NON_FLIP_re_statement_is_REFUSED_and_the_THROWER_stands)
+The row's `thrown_by` is the name of an ACT, so only an act may ... ok
+test_a_bare_sql_flip_without_a_named_human_is_REFUSED (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_bare_sql_flip_without_a_named_human_is_REFUSED)
+THE DOOR'S FINDING, as a witness. Both stores, because the ... ok
+test_a_named_bare_sql_flip_WRITES_THE_EPISODE_ITSELF (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_named_bare_sql_flip_WRITES_THE_EPISODE_ITSELF)
+The bind, proven the only way it can be: no `set_freeze` in ... ok
+test_a_throw_is_attributable_and_lift_is_history_not_erasure (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_throw_is_attributable_and_lift_is_history_not_erasure) ... ok
+test_a_whitespace_actor_is_refused_by_the_schema (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_whitespace_actor_is_refused_by_the_schema)
+`length(actor_ref) > 0` admitted a single space, and a space ... ok
+test_a_write_that_does_not_FLIP_the_switch_is_REFUSED_BY_NAME (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_write_that_does_not_FLIP_the_switch_is_REFUSED_BY_NAME)
+The re-door's other half, and then the FOURTH door's ruling on ... ok
+test_an_ARRIVING_row_is_read_the_way_the_FENCE_reads_it (packages.spine.tests.test_freeze.FreezeEpisodes.test_an_ARRIVING_row_is_read_the_way_the_FENCE_reads_it)
+THE FOURTH DOOR'S FINDING. The cure before this one called an ... ok
+test_an_ON_CONFLICT_DO_NOTHING_records_NOTHING (packages.spine.tests.test_freeze.FreezeEpisodes.test_an_ON_CONFLICT_DO_NOTHING_records_NOTHING)
+The same finding's worse half: a BEFORE INSERT seat fires for a ... ok
+test_an_unnamed_throw_is_refused (packages.spine.tests.test_freeze.FreezeEpisodes.test_an_unnamed_throw_is_refused) ... ok
+test_one_GLOBAL_upsert_is_EXACTLY_one_episode (packages.spine.tests.test_freeze.FreezeEpisodes.test_one_GLOBAL_upsert_is_EXACTLY_one_episode)
+The re-door's campus finding, one table over and unfixed: the ... ok
+test_the_PLATFORM_SWITCH_is_LIFTED_not_DELETED (packages.spine.tests.test_freeze.FreezeEpisodes.test_the_PLATFORM_SWITCH_is_LIFTED_not_DELETED)
+THE FIFTH DOOR'S FINDING, and the root the four before it kept ... ok
+test_the_campus_SWITCH_is_LIFTED_not_DELETED (packages.spine.tests.test_freeze.FreezeEpisodes.test_the_campus_SWITCH_is_LIFTED_not_DELETED)
+Q-25's ruling says the history is never DELETEd, and that was ... ok
+test_the_episode_log_is_history (packages.spine.tests.test_freeze.FreezeEpisodes.test_the_episode_log_is_history) ... ok
+test_three_tenant_acts_are_EXACTLY_three_episodes (packages.spine.tests.test_freeze.FreezeEpisodes.test_three_tenant_acts_are_EXACTLY_three_episodes)
+THE RE-DOOR'S FINDING, as a witness: one campus throw wrote ... ok
+test_a_FOREIGN_campus_freeze_does_not_close_THIS_campus (packages.spine.tests.test_console_posture.SendPostureTest.test_a_FOREIGN_campus_freeze_does_not_close_THIS_campus) ... ok
+test_a_FOREIGN_campus_heartbeat_is_not_THIS_campuss (packages.spine.tests.test_console_posture.SendPostureTest.test_a_FOREIGN_campus_heartbeat_is_not_THIS_campuss)
+The tenant predicate on the new statement, held the way ... ok
+test_a_GLOBAL_freeze_is_reported_as_the_wider_truth (packages.spine.tests.test_console_posture.SendPostureTest.test_a_GLOBAL_freeze_is_reported_as_the_wider_truth) ... ok
+test_a_MISSING_platform_row_reads_as_FROZEN (packages.spine.tests.test_console_posture.SendPostureTest.test_a_MISSING_platform_row_reads_as_FROZEN) ... ok
+test_a_campus_freeze_carries_its_NAMED_HUMAN_and_REASON (packages.spine.tests.test_console_posture.SendPostureTest.test_a_campus_freeze_carries_its_NAMED_HUMAN_and_REASON) ... ok
+test_a_campus_that_never_threw_its_switch_is_OPEN (packages.spine.tests.test_console_posture.SendPostureTest.test_a_campus_that_never_threw_its_switch_is_OPEN) ... ok
+test_an_OPEN_switch_shows_NO_episode (packages.spine.tests.test_console_posture.SendPostureTest.test_an_OPEN_switch_shows_NO_episode) ... ok
+test_an_UNATTRIBUTED_freeze_cannot_BE_MADE_at_all (packages.spine.tests.test_console_posture.SendPostureTest.test_an_UNATTRIBUTED_freeze_cannot_BE_MADE_at_all) ... ok
+test_the_ATTRIBUTION_holds_when_episodes_SHARE_A_TIMESTAMP (packages.spine.tests.test_console_posture.SendPostureTest.test_the_ATTRIBUTION_holds_when_episodes_SHARE_A_TIMESTAMP) ... ok
+test_the_LAST_BEAT_is_served_and_ABSENCE_is_a_VALUE (packages.spine.tests.test_console_posture.SendPostureTest.test_the_LAST_BEAT_is_served_and_ABSENCE_is_a_VALUE)
+**A38's honest middle, ruled C3-4 (THE THIRD COUNCIL ... ok
+test_the_display_AGREES_with_the_fences_own_sql (packages.spine.tests.test_console_posture.SendPostureTest.test_the_display_AGREES_with_the_fences_own_sql) ... ok
+test_absent_campus_switch_is_serialized_against_first_freeze_insert (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_absent_campus_switch_is_serialized_against_first_freeze_insert) ... ok
+test_actor_disabled_or_renamed_while_waiting_and_valid_wait_control (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_actor_disabled_or_renamed_while_waiting_and_valid_wait_control) ... ok
+test_artifact_only_cannot_approve_without_reviewed_reason_and_actor (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_artifact_only_cannot_approve_without_reviewed_reason_and_actor) ... ok
+test_both_preparations_are_read_only_and_final_attribution_is_exact (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_both_preparations_are_read_only_and_final_attribution_is_exact) ... ok
+test_concurrent_duplicate_final_records_one_act_only (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_concurrent_duplicate_final_records_one_act_only) ... ok
+test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available) ... ok
+test_direct_correction_signature_waits_for_same_campus_and_global_freeze_winner (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_direct_correction_signature_waits_for_same_campus_and_global_freeze_winner) ... ok
+test_direct_correction_winner_blocks_own_and_global_freeze_but_not_other_campus (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_direct_correction_winner_blocks_own_and_global_freeze_but_not_other_campus) ... ok
+test_event_failure_rolls_back_both_http_business_acts (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_event_failure_rolls_back_both_http_business_acts) ... ok
+test_full_actor_changes_and_rotation_refuse_old_reviews (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_full_actor_changes_and_rotation_refuse_old_reviews) ... ok
+test_missing_and_tampered_reason_or_token_cannot_record_either_act (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_missing_and_tampered_reason_or_token_cannot_record_either_act) ... ok
+test_new_same_count_assessment_refuses_outer_review (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_new_same_count_assessment_refuses_outer_review) ... ok
+test_public_notice_state_and_instruction_changes_require_new_review (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_public_notice_state_and_instruction_changes_require_new_review) ... ok
+test_refusal_available_without_assessment_or_rendering_and_binds_hidden_selection (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_refusal_available_without_assessment_or_rendering_and_binds_hidden_selection) ... ok
+test_refusal_uses_existing_missing_selection_representation (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_refusal_uses_existing_missing_selection_representation) ... ok
+test_session_expiry_after_approval_parent_fk_lock (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_approval_parent_fk_lock) ... ok
+test_session_expiry_after_correction_freeze_coordination_wait (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_correction_freeze_coordination_wait) ... ok
+test_session_expiry_after_notice_lock_in_get_prepare_and_final (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_notice_lock_in_get_prepare_and_final) ... ok
+test_a_correction_refuses_an_all_INVISIBLE_harmed_name (packages.spine.tests.test_reason_visible.Routes.test_a_correction_refuses_an_all_INVISIBLE_harmed_name)
+The collection leg. `harmed_recipients` decides whether an act is ... ok
+test_a_real_reason_still_reaches_past_the_guard (packages.spine.tests.test_reason_visible.Routes.test_a_real_reason_still_reaches_past_the_guard)
+The cure must not have shut a lawful door. A real reason gets ... ok
+test_every_route_refuses_every_invisible_reason (packages.spine.tests.test_reason_visible.Routes.test_every_route_refuses_every_invisible_reason) ... ok
+test_the_health_page_calls_an_INVISIBLE_key_unconfigured (packages.spine.tests.test_reason_visible.Routes.test_the_health_page_calls_an_INVISIBLE_key_unconfigured)
+`GET /health` answers `mind: configured|unconfigured` off the same ... ok
+test_the_operators_words_are_sealed_exactly_as_typed (packages.spine.tests.test_reason_visible.Routes.test_the_operators_words_are_sealed_exactly_as_typed)
+NEVER SILENTLY MUTATE — the whole end-to-end, on the gravest ... ok
+test_a_control_or_separator_INSIDE_a_visible_reason_is_refused_with_the_guards_sentence (packages.spine.tests.test_reason_visible.TheEdgeRefusesControlCharactersWithWords.test_a_control_or_separator_INSIDE_a_visible_reason_is_refused_with_the_guards_sentence) ... ok
+test_a_plain_visible_reason_still_passes_every_edge (packages.spine.tests.test_reason_visible.TheEdgeRefusesControlCharactersWithWords.test_a_plain_visible_reason_still_passes_every_edge) ... ok
+
+----------------------------------------------------------------------
+Ran 78 tests in 107.776s
+
+OK
+Owned PostgreSQL container absent after label-checked cleanup.

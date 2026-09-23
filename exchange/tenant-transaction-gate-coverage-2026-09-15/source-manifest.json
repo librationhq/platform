@@ -1,0 +1,42 @@
+{
+  "status": "T0/off-cliff test-only ordinary-discovery candidate; independent review and enactment separate",
+  "own_targets": {
+    "packages/spine/tests/test_tenant_transaction.py": {
+      "candidate_path": "exchange/tenant-transaction-gate-coverage-2026-09-15/files/packages/spine/tests/test_tenant_transaction.py",
+      "candidate_sha256": "ba944832936e6956b56b6504b1b69d7425e460341c87f0396a3aa238cb9200c6",
+      "original_path": null,
+      "original_sha256": null
+    }
+  },
+  "unchanged_dependency": {
+    "packages/spine/tenancy.py": {
+      "candidate_path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "candidate_sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+    }
+  },
+  "parents": {
+    "exchange/tenant-transaction-foundation-2026-09-15/freeze.json": "bf2ebfe51c560539cb199c6c4d8299095cd0f2dd0bac706298d3785f29e88e6d",
+    "exchange/console-server-composition-2026-09-15/v3/source-manifest.json": "de40bef4ba3ff5520ef27b154617ee5acdce98fd48d36dd01508e06b9352a8de",
+    "exchange/migration-numbering-successor-2026-09-15/historical-inputs.json": "3d62e914820005156ac4139f4bd39b0e67e31367e2348a8a41e3488c3e2dc72f"
+  },
+  "provenance": {
+    "prior_packet_test_path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tests/test_tenant_transaction.py",
+    "prior_packet_test_sha256": "343880678e1a2c096392cbe8d0e03fa2ed9934b14f514c139b167d3b621f341d",
+    "new_module_normal_discovery": 29,
+    "full_schema_migrations": 127,
+    "app_role": "spine_app actual login"
+  },
+  "patches": {
+    "candidate.patch": "5b2472627ce2a7826a10cee89ab05eecd9f166831065609a9e6db93f183939ad",
+    "adaptation.patch": "c78d62924ae9eddbd798e143b7866f8c7835f2ae386f93989b13aabfb31aebd7"
+  },
+  "evidence": {
+    "discovery.json": "daeb194b51eebfc2050f60bba769e2b1c6a61705c6d8b30143c5644cc6708502",
+    "candidate01/results.json": "6ced076fa96c3595e1ad91d64a93206cc89c7f04a1e82ac0bd2f47edb5dad738",
+    "candidate01/inputs.json": "060e956bfafa67e661e141949174c9dd7907babd4a23acf114c6c073a47a0423",
+    "candidate01/runtime-sources.json": "3f86669a763c826c3497f82dfa4e590299e74a90e26bbb0847083ad6f4e42c49",
+    "verification.json": "b6654f7176e238c5332e3f97830845972a16508d5d13b6478588946103c17073",
+    "dependency-evidence.json": "2b1b8a63c66ee71dfaa183926bcdff0051c09aed68a7323da5feb4abc333e217"
+  },
+  "no_full_oracle_or_server_pooler": true
+}

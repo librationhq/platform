@@ -1,0 +1,5 @@
+{
+  "original_sha256": "60d46904dce0ba61902dd2a0a9ba4808486eba9479520bcc40b8770cc48947a3",
+  "corrected_sha256": "2923512f5657e531c5717e633a425251b5abc76a8c39c6393b31f60eb7bb652a",
+  "reason": "The reportSubmission dispose contract clears the public editing snapshot and disables edit/send; it does not expose a disposed phase. Corrected only that reviewer instrument. Password-failure assertion remains unchanged."
+}

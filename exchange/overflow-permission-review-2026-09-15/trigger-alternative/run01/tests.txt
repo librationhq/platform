@@ -1,0 +1,8 @@
+test_exact_guarded_transfer_and_rollback_work_but_later_destination_update_survives (probe.TriggerAlternative.test_exact_guarded_transfer_and_rollback_work_but_later_destination_update_survives) ... ok
+test_hypothetical_cascade_still_fires_guard (probe.TriggerAlternative.test_hypothetical_cascade_still_fires_guard) ... ok
+test_nonowner_cannot_bypass_guard_with_ddl_replica_or_truncate (probe.TriggerAlternative.test_nonowner_cannot_bypass_guard_with_ddl_replica_or_truncate) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.230s
+
+OK

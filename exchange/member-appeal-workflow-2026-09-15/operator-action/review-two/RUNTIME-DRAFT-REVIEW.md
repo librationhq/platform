@@ -1,0 +1,9 @@
+# Operator-action draft instrument review
+
+T0/off-cliff, independent source-only review. Full draft `run_db.py` read and exact diff checked against the reviewed responsibility runner. Draft SHA-256: `c9fafe8a57d6efcc8395a02115f657dab3686e92621e43201deb12df1520a1fc`. No execution occurred.
+
+No issue found in the introduced instrumentation. The separately named captured predecessor supplies three recorded observations: a non-ASCII payload and correctly fixture-signed NaN/+Infinity expiry payloads. Only the expected Unicode encoding exception is classified; unexpected errors abort the child. Results are stored separately from unittest counts and cannot inflate candidate passes. A predecessor verifier accepting a fixture-signed payload establishes neither a witnessed active seat nor an attacker-forged authentication bypass. No provider is called by these baseline operations and no token value is written into their observation record.
+
+The runner selects worker 4337/localhost:9838 and explicit fictional role/key settings. Candidate router tests and the separately imported predecessor still require exact final import bindings. Historical SQL selection is declared as 0001 plus 0092 and fictional grants. The inherited expected-count/zero-skip guard, isolated cached Python, pre/post input checks, recorded cancellation, child/process-group bounds, labelled container removal, scratch cleanup and durable parent results are unchanged. The baseline runs inside the same child bound as the tests.
+
+The manifest hash remains a placeholder; test source, fixture, final import/SQL closure and expected count are not yet frozen. This is a completed review of the draft design, not execution approval. Final readiness requires those finite inputs and the final runner delta, with actual observations reported as observed rather than presumed.

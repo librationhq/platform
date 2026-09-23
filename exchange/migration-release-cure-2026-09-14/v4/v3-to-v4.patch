@@ -1,0 +1,24 @@
+--- a/infra/migrate.py
++++ b/infra/migrate.py
+@@ -42,7 +42,8 @@
+     Handles nested block comments, line comments, doubled quotes, E-string
+     escapes, quoted identifiers and dollar bodies. Offsets are BYTE offsets.
+     No psql commands, NULs, unterminated tokens or unclosed statements accepted.
+-    Unquoted tokens are ASCII-only. UTF-8 remains supported in comments, strings,
++    Unicode-escaped U& tokens are unsupported. Unquoted tokens are ASCII-only.
++    UTF-8 remains supported in comments, strings,
+     dollar bodies and quoted identifiers; use quotes for a Unicode identifier.
+     The accepted dialect keeps standard_conforming_strings on. SQL-standard
+     unquoted BEGIN ATOMIC routine bodies are outside this narrow envelope.
+@@ -75,6 +76,11 @@
+         if start is None: start = i
+         if c == b'\\':
+             raise ValueError('psql commands/backslashes outside literals are unsupported')
++        # U& tokens decode identifier/string escapes in PostgreSQL. This lexer
++        # does not decode them, so it cannot check their control names. Direct
++        # UTF-8 quoted identifiers and values remain supported instead.
++        if source[i:i+2].upper() == b'U&' and source[i+2:i+3] in (b"'", b'"'):
++            raise ValueError('Unicode-escaped SQL tokens are unsupported; use UTF-8 quoted text')
+         if c in (b"'", b'"'):
+             if c == b"'" and escape_continuation:
+                 raise ValueError('E-string continuation is unsupported; use one E-string')

@@ -1,0 +1,1 @@
+import {defineConfig} from 'vitest/config';export default defineConfig({test:{environment:'jsdom',globals:true,include:['src/console/SessionRecoveryCommitGap.test.tsx','src/console/SessionRecoveryFocus.test.tsx','src/console/ConsoleShell.test.tsx','src/console/SessionPropagationMatrix.test.tsx']}});

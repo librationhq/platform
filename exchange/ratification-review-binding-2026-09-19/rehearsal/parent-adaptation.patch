@@ -1,0 +1,11 @@
+--- exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/run.py:parent
++++ rehearsal/run.py:reused-parent
+@@ -1,7 +1,7 @@
+ def parent(variant, runner_sha, selection_sha):
+     import subprocess
+     started = time.monotonic()
+-    directory = PACKET / ('baseline-rehearsal-v2' if variant == 'baseline' else 'cure-rehearsal-v2')
++    directory = HERE
+     output = directory / 'run01'
+     evidence = {'passed': False, 'variant': variant, 'child_spawned': False,
+                 'child_reaped': False, 'timed_out': False, 'returncode': None,

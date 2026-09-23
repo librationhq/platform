@@ -1,0 +1,11 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/review-one/web
+
+ ✓ src/ReviewerSessionRetry.test.tsx > preserves the held same-session report across failed passive checking and deliberate retry without restoring draft focus 130ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  21:26:55
+   Duration  809ms (transform 38ms, setup 0ms, import 126ms, tests 130ms, environment 475ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/review-one/probes01/vitest.json

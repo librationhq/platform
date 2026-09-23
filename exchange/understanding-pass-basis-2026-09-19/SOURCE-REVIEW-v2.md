@@ -1,0 +1,7 @@
+# Independent narrow schema syntax correction
+
+T0/off-cliff source review for prospective T2; no SQL, target import or test execution. I authored neither schema version. Original source review and actual failed `rehearsal/run01` remain preserved.
+
+**The exact syntax correction is approved for a coherently rebound, independently reviewed finite rehearsal.** `candidate02/schema.sql` SHA-256 is `c25653bba35b9b1713fbf7cb52b2c5e4b51fcb088aeb75c905cbd4a6b603e4f1`. Its entire delta is six parentheses: each CASE expression in IF comparisons at lines 50, 69 and 197 is wrapped in parentheses, delimiting its internal THEN from the surrounding PL/pgSQL IF. The expressions, branches, comparisons, source/identity bounds and all permissions/triggers are otherwise byte-identical. This addresses the actual parser failure and the two analogous sites; successful schema application remains a runtime obligation.
+
+`tests/PREPARATION-v2.json` (`06b02bb7072ecf2aef5654b398e38f0a9d823a0929100ea236dee2738b7ebd87`) changes only the schema reference and ordered materialized digest, which I recomputed as `cc74a8da7418fb455738cfbf8bded938ea2123700b064a8f6c0c7c1ca7ea793a`. The recipe still contains the exact first 132 prior inputs plus the corrected schema and two unchanged fixtures, 135 total. Helper, runs, all nine test bodies/IDs, sixteen modules/four empty packages, grants, runtime and intended boundaries remain unchanged. My initial static review missed this syntax error; this source-only correction is not evidence that the tests or schema have now passed.

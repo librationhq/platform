@@ -1,0 +1,6 @@
+test_existing_card_delete_guard_rolls_back_without_losing_ancestry (independent_ancestry.AncestryReview.test_existing_card_delete_guard_rolls_back_without_losing_ancestry) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 15.755s
+
+OK

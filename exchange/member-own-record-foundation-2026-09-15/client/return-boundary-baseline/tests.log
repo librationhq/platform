@@ -1,0 +1,82 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/client/web
+
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > uses only the same-origin read route, cookie, no-store and opaque query
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > retains an empty authorized page without inventing completeness or care
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > keeps recorded, absent and unavailable dispositions distinct
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > keeps live notice state and withheld text separate from creation cutoff
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects each different tenant, member and current session
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects invalid caller scope, kind and cursor before fetching
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects wrong version, kind, coverage and hidden envelope fields
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects overfull pages, duplicate objects and malformed report projections
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects impossible or unzoned timestamps without erasing live-state timing
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > bounds guidance in Unicode code points and does not truncate signed words
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > accepts six closed delivery entries and rejects unsupported reach claims
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects draft lifecycle, hidden notice fields and unavailable authority with guidance
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > maps failure statuses without consuming or exposing server error text
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects malformed JSON, wrong content type, caching and redirects
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects an already aborted read before transport starts
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > settles abort even when transport ignores its signal and resolves late
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects a superseded same-scope response instead of publishing it
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > cancels body decoding and rejects disposed-reader reuse
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > times out an ignored request without retrying
+ × src/memberRecord.test.ts > member retained-record read adapter > checks cancellation again as a decoded result crosses the final async return 22ms
+   → promise resolved "{ version: 'member-record/v1', …(7) }" instead of rejecting
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > copies request scope and returns an isolated immutable projection without storage or logs
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/memberRecord.test.ts > member retained-record read adapter > checks cancellation again as a decoded result crosses the final async return
+AssertionError: promise resolved "{ version: 'member-record/v1', …(7) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "coverage": "retained_authorized_records",
++   "items": [
++     {
++       "disposition": {
++         "code": null,
++         "reason": {
++           "availability": "unavailable",
++           "text": null,
++         },
++         "recorded_at": null,
++         "state": "not_recorded",
++       },
++       "received_at": "2026-09-15T12:00:00.123456+00:00",
++       "report_id": "dddddddd-dddd-dddd-dddd-dddddddddddd",
++     },
++   ],
++   "kind": "reports",
++   "next_cursor": null,
++   "pagination_cutoff": "2026-09-15T12:00:00.123456+00:00",
++   "read_started_at": "2026-09-15T12:00:02.654321+00:00",
++   "scope": {
++     "member_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
++     "session_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
++     "tenant_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
++   },
++   "version": "member-record/v1",
+  }
+
+ ❯ src/memberRecord.test.ts:239:41
+    237|       return JSON.stringify(page())
+    238|     })
+    239|     await expect(reader.readPage(scope)).rejects.toMatchObject({ code:…
+       |                                         ^
+    240|   })
+    241|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 skipped (21)
+   Start at  19:49:18
+   Duration  150ms (transform 28ms, setup 0ms, import 37ms, tests 23ms, environment 0ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/client/return-boundary-baseline/vitest.json

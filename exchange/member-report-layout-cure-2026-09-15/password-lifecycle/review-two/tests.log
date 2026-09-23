@@ -1,0 +1,107 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.10 [39m[90m/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/review-two/web[39m
+
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mretains one in-flight request through remount and prevents double submission[32m 94[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mretries the exact immutable body after uncertainty and displays durable acceptance separately[32m 26[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mrequires explicit separate-report intent before issuing another identity after uncertainty[32m 25[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22maccepts an affirmative-only request without fabricated narrative and keeps help independent of receipt[32m 17[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mdoes not infer acceptance from malformed, mismatched or legacy success responses[32m 2[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mkeeps server failure details out of the reporter surface and retains retry identity[32m 10[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mhas no browser persistence and makes the reload limit explicit[32m 10[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mseparates a local preparation failure from an attempted submission[32m 12[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mrefuses an empty ordinary submission and allows a distinct new report after a receipt[32m 17[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mrequires a primitive admission-state string before releasing retry information[32m 0[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mmoves focus to the new report field after a received report is left deliberately[32m 3[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mmoves focus to the new report field after uncertainty is explicitly left behind[32m 4[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mkeeps focus on the status while a focused retry is pending[32m 5[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mdoes not steal focus from another control when a pending receipt completes[32m 8[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mbounds a missing response without losing the request and ignores a late older attempt[32m 2[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mbounds stalled response parsing and clears the timer after successful receipt[32m 1[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mrepresents affirmative whitespace as empty before the first immutable attempt[32m 1[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mpreserves visible text and reuses the initially prepared affirmative body on retry[32m 0[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22maccepts the API length limit in Unicode code points without changing the text[32m 21[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mexplains an overlength draft without truncating it or allocating a request[32m 12[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mkeeps a validation-rejected draft only after explicit separate-report intent[32m 20[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mdoes not reinterpret a retry validation error as proof that the first attempt was not accepted[32m 4[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mretains a known validation problem through a later unknown failure without changing retry identity[32m 4[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mstarts an empty separate draft after an ordinary unknown failure[32m 0[2mms[22m[39m
+ [32m✓[39m src/ReportPage.test.tsx[2m > [22mdoes not let an old late validation response alter a newer accepted receipt[32m 1[2mms[22m[39m
+ [32m✓[39m src/MemberReportLayout.test.tsx[2m > [22mkeeps one report landmark and heading through checking, with a native closed optional sign-in[32m 108[2mms[22m[39m
+ [32m✓[39m src/MemberReportLayout.test.tsx[2m > [22mopening and closing sign-in preserves the exact draft owner and unverified submission scope[32m 38[2mms[22m[39m
+ [32m✓[39m src/MemberReportLayout.test.tsx[2m > [22mclosing the native disclosure clears its password without signing in or discarding the draft[32m 28[2mms[22m[39m
+ [32m✓[39m src/MemberReportLayout.test.tsx[2m > [22ma chosen disclosure cancels saved editing focus even when same-scope return removes it[32m 19[2mms[22m[39m
+ [32m✓[39m src/MemberReportLayout.test.tsx[2m > [22mclears a password on close even when native toggle notifications coalesce with a quick reopen[32m 18[2mms[22m[39m
+ [32m✓[39m src/MemberReportLayout.test.tsx[2m > [22mkeeps sign-in errors, recovery and clearing warning outside a collapsed credential panel[32m 33[2mms[22m[39m
+ [32m✓[39m src/MemberReportLayout.test.tsx[2m > [22mkeeps the native checkbox and its unchanged clickable label in the separate report form[32m 25[2mms[22m[39m
+ [32m✓[39m src/CredentialLifetime.test.tsx[2m > [22mkeeps ordinary credential typing while the same opened form and owner snapshot remain usable[32m 115[2mms[22m[39m
+ [32m✓[39m src/CredentialLifetime.test.tsx[2m > [22mclears on direct refresh before its context response while preserving the held report owner[32m 36[2mms[22m[39m
+ [32m✓[39m src/CredentialLifetime.test.tsx[2m > [22mclears on direct pause and on later verification, including text entered during a usable pending form[32m 23[2mms[22m[39m
+ [32m✓[39m src/CredentialLifetime.test.tsx[2m > [22mclears on external logout immediately and retains no password after a failed auth response[32m 20[2mms[22m[39m
+ [32m✓[39m src/CredentialLifetime.test.tsx[2m > [22mleaves no password after a direct logout completes and confirms unverified context[32m 21[2mms[22m[39m
+ [32m✓[39m src/CredentialLifetime.test.tsx[2m > [22mclears at unavailable-state entry and recovery while allowing fresh stable failure-state typing[32m 23[2mms[22m[39m
+ [32m✓[39m src/CredentialLifetime.test.tsx[2m > [22mdoes not revive credentials after closed-owner removal and replacement by another usable owner[32m 27[2mms[22m[39m
+ [32m✓[39m src/CredentialLifetime.test.tsx[2m > [22mclears through batched recognized-member and unverified transitions even if intermediate UI never commits[32m 20[2mms[22m[39m
+ [32m✓[39m src/MemberReporting.test.ts[2m > [22mloads real context endpoint with no caching and sends the fixed member scope without a claimed contact[32m 4[2mms[22m[39m
+ [32m✓[39m src/MemberReporting.test.ts[2m > [22mkeeps unverified reporting explicit and refuses HTTP failures as anonymous context[32m 1[2mms[22m[39m
+ [32m✓[39m src/MemberReporting.test.ts[2m > [22mhides and clears an old report before sign-in, then verifies the returned cookie context[32m 1[2mms[22m[39m
+ [32m✓[39m src/MemberReporting.test.ts[2m > [22mdoes not claim logout or restore the previous draft when durable logout is unavailable[32m 1[2mms[22m[39m
+ [32m✓[39m src/MemberReporting.test.ts[2m > [22mbounds action response parsing and prevents a late action from publishing after disposal[32m 1[2mms[22m[39m
+ [32m✓[39m src/MemberReporting.test.ts[2m > [22mverifies context when a route returns while sign-in is still pending[32m 1[2mms[22m[39m
+ [32m✓[39m src/MemberReporting.test.ts[2m > [22mrechecks after return interrupts the context request that follows a successful sign-in[32m 53[2mms[22m[39m
+ [32m✓[39m src/ReviewerLayoutFinal.test.tsx[2m > [22mdoes not restore a password after context recognition removes and later recreates the disclosure[32m 127[2mms[22m[39m
+ [32m✓[39m src/ReviewerLayoutFinal.test.tsx[2m > [22mclears an entered password immediately when the person chooses sign-out recovery[32m 33[2mms[22m[39m
+ [32m✓[39m src/ReviewerLayoutFinal.test.tsx[2m > [22mkeeps a deliberately focused summary through same-scope verification of an existing preparation failure[32m 25[2mms[22m[39m
+ [32m✓[39m src/ReviewerLayoutFinal.test.tsx[2m > [22mapplies separate checkbox geometry and the grouped-label minimum height in jsdom computed styles[32m 33[2mms[22m[39m
+ [32m✓[39m src/ReviewerLayoutFinal.test.tsx[2m > [22mpreserves the report owner through strict-mode disclosure close and reopen without any auth request[32m 22[2mms[22m[39m
+ [32m✓[39m src/MemberReport.test.tsx[2m > [22mmounts a verified member report and retains its draft across route remount with fresh verification[32m 49[2mms[22m[39m
+ [32m✓[39m src/MemberReport.test.tsx[2m > [22moffers unverified reporting without sign-in and clears password input immediately on submission[32m 86[2mms[22m[39m
+ [32m✓[39m src/MemberReport.test.tsx[2m > [22mkeeps failure recovery accessible and never treats a failed context as an unverified report[32m 17[2mms[22m[39m
+ [32m✓[39m src/MemberReport.test.tsx[2m > [22mhides a background draft and rechecks before making it available when the tab returns[32m 15[2mms[22m[39m
+ [32m✓[39m src/MemberReport.test.tsx[2m > [22mlets a person clear an invalid session and return to verified unverified-reporting mode without signing in[32m 19[2mms[22m[39m
+ [32m✓[39m src/ReportSession.test.ts[2m > [22mkeeps one report across revalidation and display rename within the same scope[32m 2[2mms[22m[39m
+ [32m✓[39m src/ReportSession.test.ts[2m > [22mdisposes an old draft when confirmed session changes[32m 1[2mms[22m[39m
+ [32m✓[39m src/ReportSession.test.ts[2m > [22mdisposes an old draft when confirmed member changes[32m 1[2mms[22m[39m
+ [32m✓[39m src/ReportSession.test.ts[2m > [22mdisposes an old draft when confirmed tenant changes[32m 0[2mms[22m[39m
+ [32m✓[39m src/ReportSession.test.ts[2m > [22mhides and suspends during uncertainty, then resumes only the same confirmed scope[32m 0[2mms[22m[39m
+ [32m✓[39m src/ReportSession.test.ts[2m > [22mrequires explicit null member context and rejects cross-tenant or malformed claims[32m 0[2mms[22m[39m
+ [32m✓[39m src/ReportSession.test.ts[2m > [22mdoes not publish stale context after clear or a newer successful check[32m 0[2mms[22m[39m
+ [32m✓[39m src/ReportSession.test.ts[2m > [22mbounds an unanswered context check and settles disposal even if the loader ignores abort[32m 1[2mms[22m[39m
+ [32m✓[39m src/ReportSession.test.ts[2m > [22maccepts a display name at the database code-point limit, including astral characters[32m 0[2mms[22m[39m
+[90mstdout[2m | src/FocusReviewOne.test.tsx[2m > [22m[2mpreserves a selected edit after preparation failure when the same session returns
+[22m[39mREVIEW_FOCUS preparation-failed {"activeTag":"TEXTAREA","activeId":"content","activeIsTextarea":true,"readOnly":false,"phase":"preparation_failed","selection":[4,17,"backward"],"text":"A fictional campus ramp needs repair."}
+
+ [32m✓[39m src/FocusReviewOne.test.tsx[2m > [22mpreserves a selected edit after preparation failure when the same session returns[32m 117[2mms[22m[39m
+ [32m✓[39m src/FocusReviewOne.test.tsx[2m > [22mdoes not restore editing focus after a chosen temporary session control disappears[32m 23[2mms[22m[39m
+ [32m✓[39m src/FocusReviewOne.test.tsx[2m > [22mreturns to the received status rather than restoring a textarea after an in-flight receipt arrives[32m 26[2mms[22m[39m
+[90mstdout[2m | src/MemberReturnFocus.test.tsx[2m > [22m[2mrestores the editing position after window return confirms the same scope
+[22m[39mFOCUS_OBSERVATION same-scope {"activeTag":"TEXTAREA","activeId":"content","activeIsReturnedTextarea":true,"activeIsOldTextarea":false,"reusedTextarea":false,"oldTextareaConnected":false,"text":"The fictional north ramp has a broken rail.","selection":[15,25,"backward"]}
+
+[90mstdout[2m | src/MemberReturnFocus.test.tsx[2m > [22m[2mdoes not restore a previous scope draft or focus reference after a visibility return changes scope
+[22m[39mFOCUS_OBSERVATION changed-scope {"activeTag":"BODY","activeId":"","activeIsReturnedTextarea":false,"activeIsOldTextarea":false,"reusedTextarea":false,"oldTextareaConnected":false,"text":"","selection":[0,0,"none"]}
+
+ [32m✓[39m src/MemberReturnFocus.test.tsx[2m > [22mrestores the editing position after window return confirms the same scope[32m 117[2mms[22m[39m
+ [32m✓[39m src/MemberReturnFocus.test.tsx[2m > [22mdoes not restore a previous scope draft or focus reference after a visibility return changes scope[32m 28[2mms[22m[39m
+ [32m✓[39m src/CredentialReviewTwo.test.tsx[2m > [22mclears a rapid pause-refresh cycle without replacing the same-scope report owner[32m 120[2mms[22m[39m
+ [32m✓[39m src/CredentialReviewTwo.test.tsx[2m > [22mclears credentials during revalidation while keeping deliberately chosen password focus[32m 22[2mms[22m[39m
+ [32m✓[39m src/CredentialReviewTwo.test.tsx[2m > [22msends exactly the newly entered credential once on explicit login before clearing its UI value[32m 31[2mms[22m[39m
+ [32m✓[39m src/CredentialReviewTwo.test.tsx[2m > [22mdoes not clear ordinary typed credentials merely because the independent report phase changes[32m 20[2mms[22m[39m
+[90mstdout[2m | src/ReviewerFailureFocus.test.tsx[2m > [22m[2mdoes not take focus for an old failure after a chosen session control disappears during return
+[22m[39mREVIEWER_FAILURE_FOCUS {"activeId":"","activeTag":"BODY","activeIsBody":true}
+
+ [32m✓[39m src/ReviewerFailureFocus.test.tsx[2m > [22mfocuses a newly occurring failure status, preserves restored editing, and focuses a later fresh failure[32m 122[2mms[22m[39m
+ [32m✓[39m src/ReviewerFailureFocus.test.tsx[2m > [22mdoes not take focus for an old failure after a chosen session control disappears during return[32m 30[2mms[22m[39m
+ [32m✓[39m src/ReviewerFailureFocus.test.tsx[2m > [22mdoes not restore the prior failure or selected range into a new session[32m 25[2mms[22m[39m
+ [32m✓[39m src/ReportLifecycle.test.ts[2m > [22msuspends edit and send until the same scope is allowed to resume[32m 3[2mms[22m[39m
+ [32m✓[39m src/ReportLifecycle.test.ts[2m > [22mdisposes a waiting report promptly even when transport ignores abort[32m 2[2mms[22m[39m
+ [32m✓[39m src/ReportLifecycle.test.ts[2m > [22mdisposes a received receipt and detaches subscribers without reviving it[32m 0[2mms[22m[39m
+ [32m✓[39m src/ReportLifecycle.test.ts[2m > [22mretains exact retry input through suspension and a late uncertain result[32m 0[2mms[22m[39m
+ [32m✓[39m src/MemberEditingPosition.test.tsx[2m > [22mrestores the same editing range after a hidden tab returns and verifies its scope[32m 120[2mms[22m[39m
+ [32m✓[39m src/MemberEditingPosition.test.tsx[2m > [22mdoes not take focus from a control chosen while session verification is pending[32m 28[2mms[22m[39m
+ [32m✓[39m src/MemberEditingPosition.test.tsx[2m > [22mdoes not restore an old editing position into a new session of the same member[32m 22[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m13 passed[39m[22m[90m (13)[39m
+[2m      Tests [22m [1m[32m85 passed[39m[22m[90m (85)[39m
+[2m   Start at [22m 20:45:14
+[2m   Duration [22m 7.86s[2m (transform 96ms, setup 0ms, import 683ms, tests 2.21s, environment 4.16s)[22m
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/review-two/vitest.json

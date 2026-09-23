@@ -1,0 +1,105 @@
+{
+  "runs": [
+    {
+      "name": "candidate-types",
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v4/reviewer-two/candidate",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "-p",
+        "tsconfig.json"
+      ],
+      "exit_code": 0,
+      "seconds": 0.76,
+      "capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "independent-types",
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v4/reviewer-two/candidate",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "-p",
+        "tsconfig.independent.json"
+      ],
+      "exit_code": 0,
+      "seconds": 0.677,
+      "capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "ordinary18",
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v4/reviewer-two/candidate",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--config",
+        "vitest.config.mts",
+        "--configLoader",
+        "runner",
+        "--reporter",
+        "verbose"
+      ],
+      "exit_code": 0,
+      "seconds": 1.402,
+      "capture_sha256": "93dc50bc78d042abcdf0f71decb2526401c8d99b2fdd1c838f11300436c9c1ec"
+    },
+    {
+      "name": "independent6",
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v4/reviewer-two/candidate",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--config",
+        "vitest.independent.config.mts",
+        "--configLoader",
+        "runner",
+        "--reporter",
+        "verbose"
+      ],
+      "exit_code": 1,
+      "seconds": 1.003,
+      "capture_sha256": "0e9e0b482131df8e11b85c467cc3888a274f03f9da791282e1acb352e82e939e"
+    },
+    {
+      "name": "parent-negative6",
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v4/reviewer-two/parent",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--config",
+        "vitest.independent.config.mts",
+        "--configLoader",
+        "runner",
+        "--reporter",
+        "verbose"
+      ],
+      "exit_code": 1,
+      "seconds": 0.95,
+      "capture_sha256": "214789073953110a025811d250e898811da81350ff019f6b31a9714451f1bab9"
+    }
+  ],
+  "changed_inputs": [],
+  "after": {
+    "candidate/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "candidate/src/reportSubmission.ts": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+    "candidate/src/ReportPage.test.tsx": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+    "candidate/src/Whitespace.independent.test.tsx": "02c2bd1c1dd2331b659398b6fc647123a2e17382e5e536f59f1928a6d407fab2",
+    "candidate/tsconfig.json": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+    "candidate/tsconfig.independent.json": "28923751b0ff192da3a2018f8381031f7692fb2bcaaf9baa06dca68a972b7eb7",
+    "candidate/vitest.config.mts": "374bd053553220bab50746c61170661186ddb6227a8b1601d5d8ecf505b30101",
+    "candidate/vitest.independent.config.mts": "865cd5680818846364d90305fbb5cb444791fd84056fa7a35ae3b3ccc9081a57",
+    "parent/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "parent/src/reportSubmission.ts": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a",
+    "parent/src/ReportPage.test.tsx": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d",
+    "parent/src/Whitespace.independent.test.tsx": "02c2bd1c1dd2331b659398b6fc647123a2e17382e5e536f59f1928a6d407fab2",
+    "parent/tsconfig.json": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+    "parent/tsconfig.independent.json": "28923751b0ff192da3a2018f8381031f7692fb2bcaaf9baa06dca68a972b7eb7",
+    "parent/vitest.config.mts": "374bd053553220bab50746c61170661186ddb6227a8b1601d5d8ecf505b30101",
+    "parent/vitest.independent.config.mts": "865cd5680818846364d90305fbb5cb444791fd84056fa7a35ae3b3ccc9081a57"
+  }
+}

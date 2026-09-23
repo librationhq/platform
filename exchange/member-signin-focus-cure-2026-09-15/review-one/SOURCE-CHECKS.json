@@ -1,0 +1,47 @@
+{
+  "manifest_sha256": "6fd18c9c5013e2143aa90baff4bce0cc7899f49f645d39eecd74ee1c00ee0d02",
+  "maker_evidence_sha256": "f48169954e7988eac82840352dc6b57bb491b5e64c0cf6a4262120876c21b056",
+  "verified_manifest_entries": 30,
+  "unchanged_prior101_test_files": [
+    "web/src/ReportPage.test.tsx",
+    "web/src/ReportLifecycle.test.ts",
+    "web/src/ReportSession.test.ts",
+    "web/src/MemberReporting.test.ts",
+    "web/src/MemberReport.test.tsx",
+    "web/src/MemberReturnFocus.test.tsx",
+    "web/src/MemberEditingPosition.test.tsx",
+    "web/src/FocusReviewOne.test.tsx",
+    "web/src/ReviewerFailureFocus.test.tsx",
+    "web/src/MemberReportLayout.test.tsx",
+    "web/src/ReviewerLayoutFinal.test.tsx",
+    "web/src/CredentialLifetime.test.tsx",
+    "web/src/LogoutFocus.test.tsx",
+    "web/src/LogoutFocusReviewTwo.test.tsx",
+    "web/src/SessionRetryFocus.test.tsx"
+  ],
+  "exact_independent6_sha256": "33dcc8d932b533d9be4c87e587e628061e5d9da9c982eaac5fe6d3219e7e9a69",
+  "only_changed_runtime_input": [
+    "inputs/web/src/MemberReport.tsx"
+  ],
+  "exact_diff_reproduced": true,
+  "native_note_sha256": "758455ae6856126db796fbcb4cb7624e175eff5a5bffda07059a206b8bf9abfe",
+  "counts": {
+    "baseline01": {
+      "numTotalTests": 107,
+      "numPassedTests": 105,
+      "numFailedTests": 2,
+      "numPendingTests": 0,
+      "failed_titles": [
+        "keeps meaningful focus when successful button sign-in removes the submitting form",
+        "keeps meaningful focus when successful form-from-password sign-in removes the submitting form"
+      ]
+    },
+    "candidate01": {
+      "numTotalTests": 107,
+      "numPassedTests": 107,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "failed_titles": []
+    }
+  }
+}

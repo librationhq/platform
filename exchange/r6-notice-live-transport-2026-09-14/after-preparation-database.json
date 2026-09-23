@@ -1,0 +1,45 @@
+{
+  "browser_stage": "v3 client approval preparation only; paused before final after independent review refusals",
+  "subjects": {
+    "approval": {
+      "card_id": "9646513c-b364-4bb4-9298-794fa4eb9c30",
+      "notice_id": "5dbd9416-4b91-480c-adb5-f69f42a34306"
+    },
+    "unavailable_refusal": {
+      "card_id": "52e7d356-0d7b-4f39-9d0c-032051b5bc4b",
+      "notice_id": "b71a917c-9d7e-4390-b1b1-001d3dba0b63"
+    },
+    "changed_approval": {
+      "card_id": "9dec5634-b4d4-462b-9e5c-056a160d3298",
+      "notice_id": "679f02d0-a2ec-4ccd-ae29-128aabb4f49e"
+    },
+    "expired_refusal": {
+      "card_id": "6ff7a40b-9974-42a1-97d1-87053ec15632",
+      "notice_id": "049c4abc-4324-4b57-b645-f7923f950871"
+    }
+  },
+  "notices": [
+    [
+      "049c4abc-4324-4b57-b645-f7923f950871",
+      "draft",
+      null
+    ],
+    [
+      "5dbd9416-4b91-480c-adb5-f69f42a34306",
+      "draft",
+      null
+    ],
+    [
+      "679f02d0-a2ec-4ccd-ae29-128aabb4f49e",
+      "draft",
+      null
+    ],
+    [
+      "b71a917c-9d7e-4390-b1b1-001d3dba0b63",
+      "draft",
+      null
+    ]
+  ],
+  "approvals": 0,
+  "final_events": []
+}

@@ -1,0 +1,18 @@
+{
+  "scope": "Root actual API/TestClient/PG verification of five fixture controls; no browser, client verdict or full oracle",
+  "files": {
+    "server.py": "7dede7d2fea5f3311484a1c0f759602dbb74235e604dc113fadb23b2b8a03bb3",
+    "run.txt": "852331755e3738d76fd169161b8eedd1305fb058bf4bdda7bf8f1eb944198da9",
+    "preflight-preparations.json": "f0d44e9083a834bda84ef60b57a2aa34434a0aabd0416cc167ec4f1abf690ab5",
+    "initial-database.json": "46f8742fc950da333e06ce4f6f55d64580e20df42b2e2dce4d65866ccc51e992",
+    "final-database.json": "b3745ff6504aadb687dbaf15a5f5e3773b20a95dd57077a224ffed3fb5a9928b",
+    "control-observations.json": "9b49a6bd0afbd1258472fa6bc298e41119431ab1c0d2e3fad84ec3f1b117d0da",
+    "lost-response.json": "78c998cc911baf4d13ed961df45e4409c1fc0a389923b68604c83ae70be3bdb6"
+  },
+  "candidate_sources_verified": 31,
+  "frozen_actual_originals_verified": 21,
+  "process_exit": 0,
+  "owned_worker": 4283,
+  "cleanup": "Label-checked absence in run.txt; no root API/Vite/browser process started",
+  "known_limit": "Seeded legacy-shaped approval, fixture sending states; no actual send/delivery or full approval journey."
+}

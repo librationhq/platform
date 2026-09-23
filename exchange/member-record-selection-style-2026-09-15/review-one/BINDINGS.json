@@ -1,0 +1,60 @@
+{
+  "scope": "Independent T0/off-cliff CSS source review; no native/browser/test/service execution; maker distinct",
+  "files": {
+    "exchange/member-record-selection-style-2026-09-15/README.md": {
+      "sha256": "c7552273bfbe5f69d9c4ebc4b6bb77b980c5d9f07966b626561161e190a856d0"
+    },
+    "exchange/member-record-selection-style-2026-09-15/STYLE-INPUTS.json": {
+      "sha256": "87ee50dfb23e9d1112f3bdebe8b6fe4221bf414f7791ca86f887349316f0e171"
+    },
+    "exchange/member-record-selection-style-2026-09-15/tokens.css": {
+      "sha256": "fbc373833ffc1b7400173af3cd82cd9ba6b7bf2ddded01248bf2c961bcd4ce1e"
+    },
+    "exchange/member-record-selection-style-2026-09-15/tokens.diff": {
+      "sha256": "1b51de95e8fca8aae7caaa2a90af356f053247fc0af70370fe09c849902f9109"
+    }
+  },
+  "declared_bindings": {
+    "inputs": {
+      "original_tokens": {
+        "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/tokens.css",
+        "sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
+        "expected_sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
+        "matches": true
+      },
+      "selected_body": {
+        "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/MemberRecordBody.tsx",
+        "sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+        "expected_sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+        "matches": true
+      },
+      "selected_host": {
+        "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordRoute.tsx",
+        "sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401",
+        "expected_sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401",
+        "matches": true
+      }
+    },
+    "outputs": {
+      "tokens.css": {
+        "path": "exchange/member-record-selection-style-2026-09-15/tokens.css",
+        "sha256": "fbc373833ffc1b7400173af3cd82cd9ba6b7bf2ddded01248bf2c961bcd4ce1e",
+        "expected_sha256": "fbc373833ffc1b7400173af3cd82cd9ba6b7bf2ddded01248bf2c961bcd4ce1e",
+        "matches": true
+      },
+      "tokens.diff": {
+        "path": "exchange/member-record-selection-style-2026-09-15/tokens.diff",
+        "sha256": "1b51de95e8fca8aae7caaa2a90af356f053247fc0af70370fe09c849902f9109",
+        "expected_sha256": "1b51de95e8fca8aae7caaa2a90af356f053247fc0af70370fe09c849902f9109",
+        "matches": true
+      }
+    }
+  },
+  "checks": {
+    "original_prefix_preserved": true,
+    "exact_diff": true,
+    "runtime_executed": false,
+    "selected_host_content_reviewed": false,
+    "selected_body_content_reviewed_for_group_matching_only": true
+  }
+}

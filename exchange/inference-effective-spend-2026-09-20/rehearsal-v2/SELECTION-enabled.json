@@ -1,0 +1,1385 @@
+{
+  "format": "verification-basis-rehearsal-preparation-v1",
+  "instrument_source": {
+    "path": "exchange/inference-attempt-store-2026-09-19/rehearsal/parent-240.py",
+    "bytes": 9830,
+    "sha256": "aa84bfe168aba57c19037a4933b8d1517e7d9eead4e3640c8fe448c8755b9e13"
+  },
+  "parent_function": {
+    "name": "parent",
+    "first_line": 1,
+    "last_line": 167,
+    "sha256": "aa84bfe168aba57c19037a4933b8d1517e7d9eead4e3640c8fe448c8755b9e13",
+    "span_convention": "whole source lines through end_lineno, including trailing newline"
+  },
+  "parent_predecessor": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "bytes": 20962,
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef"
+  },
+  "parent_predecessor_function": {
+    "name": "parent",
+    "first_line": 204,
+    "last_line": 370,
+    "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872",
+    "span_convention": "whole source lines through end_lineno, including trailing newline"
+  },
+  "parent_budget_delta": {
+    "path": "exchange/inference-attempt-store-2026-09-19/rehearsal/parent-budget.patch",
+    "bytes": 640,
+    "sha256": "e078642aaa36e684b1858521c39e1c40d0c1249a6cb0b9c815008a5a28e67b4e"
+  },
+  "public_ca_files": [
+    {
+      "path": "/opt/homebrew/etc/ca-certificates/cert.pem",
+      "bytes": 289562,
+      "sha256": "2907fa07d144ade2c5afb3abaad65610ff9e88e31bb576bcb0b09ebff3b8295a"
+    }
+  ],
+  "public_ca_directory": "/opt/homebrew/etc/openssl@3/certs",
+  "execution_enabled": true,
+  "required_reviews": [
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/SOURCE-REVIEW.md",
+      "bytes": 13761,
+      "sha256": "ee7cd528e71f2f8d6de207919a9ac5a58dfac8a3921a24f6198bfdc34d59a6fc"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/SOURCE-TEST-REVIEW-v2.md",
+      "bytes": 7649,
+      "sha256": "6d057942cb46667d574a580f93bf19f32497140f9f7902989bfac5332505e954"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/rehearsal-v2/READINESS.md",
+      "bytes": 4556,
+      "sha256": "1caa410c7768bc3f28765ad0747b5dcb34b5aac97ad82bae8b69899ae89d55ae"
+    }
+  ],
+  "unmet_prerequisites": [],
+  "scope": "T0 preserved numeric precision correction; prospective T2 fictional29-method rehearsal. No production/activation/landing authority.",
+  "preparation": {
+    "path": "exchange/inference-effective-spend-2026-09-20/tests/PREPARATION-v3.json",
+    "bytes": 92825,
+    "sha256": "bf377c4c10f664768b3e30d2893eaf337261c72a64643c93e2b48ad33917d10e"
+  },
+  "adaptation_reference": {
+    "path": "exchange/inference-effective-spend-2026-09-20/rehearsal/run_db.py",
+    "bytes": 21651,
+    "sha256": "d08939c02d9176a00f78fc075158e022b2332676ff1f1f3e57ecd4fc5589c6a3"
+  },
+  "test_module": "inference_effective_spend_contracts",
+  "test_ids": [
+    "inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement",
+    "inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals",
+    "inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write",
+    "inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes",
+    "inference_dispatch_composition_contracts.CompositionContracts.test_original_deadline_includes_committed_database_wait",
+    "inference_dispatch_composition_contracts.CompositionContracts.test_same_attempt_concurrency_and_true_commit_ack_loss",
+    "inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure",
+    "inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation",
+    "inference_dispatch_composition_contracts.CompositionContracts.test_process_control_preserves_original_and_cleans_owned_probe",
+    "inference_stage_acceptance_contracts.AcceptanceContracts.test_owned_completion_precedes_settlement_and_late_recording",
+    "inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids",
+    "inference_stage_acceptance_contracts.AcceptanceContracts.test_withdrawal_both_orders_expiry_wait_and_source_loss",
+    "inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack",
+    "inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives",
+    "inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity",
+    "inference_stage_acceptance_contracts.AcceptanceContracts.test_historical_identity_is_not_current_use_or_new_completion",
+    "inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage",
+    "inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack",
+    "inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history",
+    "inference_terminal_contracts.TerminalContracts.test_per_field_observation_missing_basis_and_no_transport",
+    "inference_terminal_contracts.TerminalContracts.test_qualification_disposition_never_invents_local_or_source_causes",
+    "inference_terminal_contracts.TerminalContracts.test_ordinary_terminal_guards_and_reserved_positive_consumption",
+    "inference_effective_spend_contracts.EffectiveContracts.test_terminal_projection_union_and_original_utc_month",
+    "inference_effective_spend_contracts.EffectiveContracts.test_exact_numeric_cap_latest_prices_and_no_ceiling",
+    "inference_effective_spend_contracts.EffectiveContracts.test_per_field_supplementation_flags_order_and_no_call",
+    "inference_effective_spend_contracts.EffectiveContracts.test_observation_atomicity_concurrency_and_real_commit_ack_loss",
+    "inference_effective_spend_contracts.EffectiveContracts.test_ordinary_observation_guards_and_historical_reconciliation",
+    "inference_effective_spend_contracts.EffectiveContracts.test_bounded_issue_discovery_and_preterminal_upgrade_history",
+    "inference_effective_spend_contracts.EffectiveContracts.test_terminal_numeric_price_precision"
+  ],
+  "module_inventory": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand": {
+      "path": "packages/spine/understand/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/contracts.py",
+      "bytes": 21954,
+      "sha256": "713eeb9398a0d49fd45a19ab37a9786367dc9fcc5a731a18a22e3d3fe3bde456"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/runs.py",
+      "bytes": 29219,
+      "sha256": "eccf416c5c53c1bd93b8ffc454bb228f6ad14492cbbda5bbe726e7fb3240fe4d"
+    },
+    "packages.spine.understand.prompts": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py",
+      "bytes": 55251,
+      "sha256": "3c8968ea135b9be349e831131a18af7048ce01ae1f20236f933347abd67f771a"
+    },
+    "packages.spine.understand.taxonomy": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate01/taxonomy.py",
+      "bytes": 6025,
+      "sha256": "51f671e87dab13c2aa76560e7027c5409aeb8845721a8d6cd136a7b053dd8859"
+    },
+    "pass_input_contracts": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py",
+      "bytes": 27360,
+      "sha256": "9ed09fa20e4bb32fbd54b62549895cf661f8b5683b6ff7d8b594d20287487e7a"
+    },
+    "packages.spine.store": {
+      "path": "packages/spine/store/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.reasons": {
+      "path": "packages/spine/reasons.py",
+      "bytes": 5974,
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "packages.spine.store.fold": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/fold.py",
+      "bytes": 32808,
+      "sha256": "21c59e7467230273aaad0cd31fd1c734b3ac0312fa1ea733b622b924a235675e"
+    },
+    "packages.spine.store.fold_receipts": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "bytes": 4640,
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3"
+    },
+    "packages.spine.understand.pass_basis": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/pass_basis.py",
+      "bytes": 16933,
+      "sha256": "7a4bd305e5a0be5505a9b7cd5f8da24b7eb03e9dba0ac0c077e0d9d554148914"
+    },
+    "pass_basis_contracts": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/tests/test_pass_basis.py",
+      "bytes": 23330,
+      "sha256": "c0873edb8691677ed84590940ba39ddf4c013a67fa2f40d21a5b27d33f289027"
+    },
+    "packages.spine.understand.pipeline": {
+      "path": "exchange/inference-attempt-completion-2026-09-19/candidate01/pipeline.py",
+      "bytes": 95061,
+      "sha256": "ffca55065be38efaa98ea386b7d7606a0695a096037c68398df4420a4a04bbe2"
+    },
+    "packages.spine.understand.client": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/client.py",
+      "bytes": 50113,
+      "sha256": "42fdd9ad48017823e4b1cf9ef6949d4778f9c8ec0afcbe5bde30c4408e62ce86"
+    },
+    "packages.spine.understand.provider": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/provider.py",
+      "bytes": 15805,
+      "sha256": "cc579dd78f295581ea9f312cdb2702a7ab36fd9e13c4ca00a13ce894ac5edd3e"
+    },
+    "packages.spine.understand.spend": {
+      "path": "exchange/inference-effective-spend-2026-09-20/spend-v2.py",
+      "bytes": 21558,
+      "sha256": "d19fb154cb5a88427b7444c75e86e20f09d7833fa3ce7c304a24923d708ec616"
+    },
+    "packages.spine.understand.router": {
+      "path": "packages/spine/understand/router.py",
+      "bytes": 10394,
+      "sha256": "b0e3a43471dd4ac88c96effb76632e653620601887a7179755f1e7b82317361b"
+    },
+    "packages.spine.pii": {
+      "path": "packages/spine/pii.py",
+      "bytes": 9131,
+      "sha256": "368cae733a0827f2664c2d3c2a1a6646fee00d2ceea5a721b4005d3e85dfb6a7"
+    },
+    "qualification_candidates": {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/qualification_candidates.py",
+      "bytes": 14343,
+      "sha256": "a47c9b7230453ae4d38adff4f6633870c761e068170057e3a5cf782d9ee39430"
+    },
+    "qualification_store": {
+      "path": "exchange/inference-qualification-store-2026-09-19/helper.py",
+      "bytes": 15610,
+      "sha256": "2895b70b7e2f780917d3f2fe066252e54e5578af79e215aeaf3871e575f81703"
+    },
+    "inference_attempt_store": {
+      "path": "exchange/inference-attempt-store-2026-09-19/helper-v2.py",
+      "bytes": 16561,
+      "sha256": "d15602b3d3c18e2777549055fd9451858db8598d051ef0df3a87d1eceead07c3"
+    },
+    "attempt_store_contracts": {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v3.py",
+      "bytes": 50278,
+      "sha256": "48d454baf692d946736b7c41e90d5617dcf3e3c32d15b178d3e94d6eeca5dbb6"
+    },
+    "inference_dispatch_sources": {
+      "path": "exchange/inference-dispatch-source-2026-09-19/inspection.py",
+      "bytes": 14606,
+      "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+    },
+    "packages.spine.context_sources": {
+      "path": "exchange/card-context-foundation-2026-09-19/shared/context_sources.py",
+      "bytes": 10629,
+      "sha256": "b7e784fe033a576187f40a20a3ebc4c7f97e6e501b6c0f1f796c65c865953f1f"
+    },
+    "packages.spine.store.envelope": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/store/envelope.py",
+      "bytes": 5369,
+      "sha256": "709d2acc73faa859fbfc19b41e132272ff8ff2ae11cfd2c6df09ac3258693ba9"
+    },
+    "dispatch_source_contracts": {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/test_dispatch_sources_v3.py",
+      "bytes": 24875,
+      "sha256": "a885eeeaded991b65ed277f257ef027bdbdde59278da46785a7e98a93ef640ff"
+    },
+    "inference_dispatch_composition": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/composition.py",
+      "bytes": 24173,
+      "sha256": "f94c6257c3b87528130b30c8f2f8ceb7554e9afc6517c1a2006b1b41a8513aeb"
+    },
+    "dispatch_pg_relay": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/wire_fixture.py",
+      "bytes": 16812,
+      "sha256": "a637b32d1df93953bd080e0ac83ec4210d75630c32e27cc9ac51d156aae4d76d"
+    },
+    "inference_dispatch_composition_contracts": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py",
+      "bytes": 29765,
+      "sha256": "c37017056bdaae6986d379fe4d349013cfa12a29dd8c8b500fb5436308f8d822"
+    },
+    "inference_stage_completion": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/completion.py",
+      "bytes": 7535,
+      "sha256": "66ecf27c152d1873763747870f806b3e984def66ce095eb915c0598be1d59902"
+    },
+    "inference_stage_acceptance": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/acceptance.py",
+      "bytes": 14083,
+      "sha256": "4d66ebace452807964063ce4378546851c41c52e2ed9fe1b05b61af801ceaf2e"
+    },
+    "inference_stage_acceptance_contracts": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py",
+      "bytes": 39313,
+      "sha256": "fee52edf4687df9e5f817ad447b8874f735040de159b83c9e9a26bcfd1d4b347"
+    },
+    "inference_stage_acceptance_wire": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/wire_fixture.py",
+      "bytes": 16812,
+      "sha256": "a637b32d1df93953bd080e0ac83ec4210d75630c32e27cc9ac51d156aae4d76d"
+    },
+    "inference_terminal_counts": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/counts.py",
+      "bytes": 924,
+      "sha256": "edc8c3249ae1c7835cc3712fb14ed7a7d7b4aa5e38ef13edbe1ac127b3f85fb6"
+    },
+    "inference_terminal_metadata": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/metadata.py",
+      "bytes": 1278,
+      "sha256": "b30d47f596995b3e4d256bb5aea5640d64e225250950c8ad87a52b4458712ea3"
+    },
+    "inference_terminal_values": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/metering.py",
+      "bytes": 6502,
+      "sha256": "840f0200fd259b56dfecac2e1500c9082b8c2c0065997b18fce289aa950d4842"
+    },
+    "inference_terminal_store": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/helper.py",
+      "bytes": 7862,
+      "sha256": "8665279f21736693931ed9c38f51c3bdf43f4c93081b659bbcf5213a519937a5"
+    },
+    "inference_terminal_contracts": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py",
+      "bytes": 28154,
+      "sha256": "86bbdf08cc8657be8e195a59295b77004c53fbb9c694a8164bcb175afe246cd7"
+    },
+    "inference_late_observations": {
+      "path": "exchange/inference-effective-spend-2026-09-20/observations.py",
+      "bytes": 6108,
+      "sha256": "be10cf682aea431313e62fb9edc0e092ad887424b0cbbb77d4f4afd57a5086dd"
+    },
+    "inference_effective_spend_contracts": {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/test_effective_v3.py",
+      "bytes": 30205,
+      "sha256": "17aaba8fb3302485951908fe5247aad6683af4b4ab5694170dc1213fa244280d"
+    },
+    "inference_effective_spend_wire": {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/wire_fixture.py",
+      "bytes": 18044,
+      "sha256": "0d2d25e993ff0ae9fc5bbe34ccb4a45f363c782b13e891bd7ee6bc2d3941b56f"
+    }
+  },
+  "sql_inventory": [
+    {
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "bytes": 3540,
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "bytes": 7770,
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "bytes": 11447,
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04"
+    },
+    {
+      "path": "db/migrations/0005_releases.sql",
+      "bytes": 18024,
+      "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80"
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "bytes": 10667,
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "bytes": 11927,
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92"
+    },
+    {
+      "path": "db/migrations/0008_intake_read_paths.sql",
+      "bytes": 5493,
+      "sha256": "e7ab9fc9f85551f4c9772e31b47c1dede8186f8ac48fda89b93100f9a8b77da0"
+    },
+    {
+      "path": "db/migrations/0009_anchor_resolution.sql",
+      "bytes": 2904,
+      "sha256": "a4456dfa6edbc3a4c3d10fba7a8eb08ec758ab41acaea4fe9e4e045e092e6096"
+    },
+    {
+      "path": "db/migrations/0010_overflow_channel.sql",
+      "bytes": 5382,
+      "sha256": "782076fd640ddfa1bcc3df2b619a83983ef495364a6849681b703f6b7494593b"
+    },
+    {
+      "path": "db/migrations/0011_content_keys.sql",
+      "bytes": 5680,
+      "sha256": "abae4d1765b3be034af017958c94a7671b49dac2d988fe7aab7a2476d24fec0f"
+    },
+    {
+      "path": "db/migrations/0012_burst_deferral.sql",
+      "bytes": 3508,
+      "sha256": "93199a753bd759885803fddeca16f7407781f603b073855081a71a8d5dbb8c6e"
+    },
+    {
+      "path": "db/migrations/0013_triage_floor.sql",
+      "bytes": 4070,
+      "sha256": "9f4c4cf97f954af41be201affd275a1be6a335e2c94b3881641677da3933c49f"
+    },
+    {
+      "path": "db/migrations/0014_triage_read_paths.sql",
+      "bytes": 3079,
+      "sha256": "ad486a8972902e4c6bfdb680fda1c79b1adec3f64f42c8f18942237e52d31663"
+    },
+    {
+      "path": "db/migrations/0015_console_read_path.sql",
+      "bytes": 7495,
+      "sha256": "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2"
+    },
+    {
+      "path": "db/migrations/0016_queue_is_cards.sql",
+      "bytes": 4333,
+      "sha256": "2b032394d93069ca2837992d4b46a59e98c0ec2ca37c6956279ab0ba0153e153"
+    },
+    {
+      "path": "db/migrations/0017_console_definer_view.sql",
+      "bytes": 6633,
+      "sha256": "39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072"
+    },
+    {
+      "path": "db/migrations/0018_one_triage_order.sql",
+      "bytes": 9744,
+      "sha256": "d16831f5081dca95e06a3d74d3a431ab23799b6b3f225d16bdfa2c11c5b46f93"
+    },
+    {
+      "path": "db/migrations/0019_queue_honesty.sql",
+      "bytes": 4251,
+      "sha256": "9b45fad4a2fd2f5cb867a3e01afa37f02a36313e7ffdfb62a1bd3e9226e88360"
+    },
+    {
+      "path": "db/migrations/0020_overflow_is_visible.sql",
+      "bytes": 2840,
+      "sha256": "404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356"
+    },
+    {
+      "path": "db/migrations/0021_shred_from_the_record.sql",
+      "bytes": 5810,
+      "sha256": "d09946a123862d782f3092e3c7461298a28f48eec4f7f91c44034c1f68b239e7"
+    },
+    {
+      "path": "db/migrations/0022_no_phantom_cards.sql",
+      "bytes": 3923,
+      "sha256": "425d4d8d26edf7a7209ef4ee35cff339746a7ab6fcad493a433926b27cbf7fd3"
+    },
+    {
+      "path": "db/migrations/0023_backlog_says_deferred.sql",
+      "bytes": 2854,
+      "sha256": "93241700819b84699ee5c2f4f5f62d1cf190cd3c71a0e89b9219b4d36120ab7c"
+    },
+    {
+      "path": "db/migrations/0024_the_queue_filters_early.sql",
+      "bytes": 4507,
+      "sha256": "8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d"
+    },
+    {
+      "path": "db/migrations/0025_raw_is_not_understood.sql",
+      "bytes": 4849,
+      "sha256": "4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b"
+    },
+    {
+      "path": "db/migrations/0026_declined_is_not_understood.sql",
+      "bytes": 4939,
+      "sha256": "41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e"
+    },
+    {
+      "path": "db/migrations/0027_the_comment_says_four_states.sql",
+      "bytes": 2345,
+      "sha256": "2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd"
+    },
+    {
+      "path": "db/migrations/0028_the_evidence_and_its_read_time_shield.sql",
+      "bytes": 8344,
+      "sha256": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb"
+    },
+    {
+      "path": "db/migrations/0029_the_shield_learns_about_shredding.sql",
+      "bytes": 9262,
+      "sha256": "b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff"
+    },
+    {
+      "path": "db/migrations/0030_the_shred_follows_the_ancestry.sql",
+      "bytes": 5550,
+      "sha256": "aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368"
+    },
+    {
+      "path": "db/migrations/0031_the_graph_release.sql",
+      "bytes": 11411,
+      "sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732"
+    },
+    {
+      "path": "db/migrations/0032_the_synthetic_campus_graph.sql",
+      "bytes": 10582,
+      "sha256": "ad67058ffdedc9c67c31db68bfabcb6970140676591952ee3c722f8e4952f41e"
+    },
+    {
+      "path": "db/migrations/0033_the_quarantine_follows_the_edges.sql",
+      "bytes": 6387,
+      "sha256": "c7027e4890a918aa7e6d5a9d33bf7b375706915bfc5a43850408fdc882447b4f"
+    },
+    {
+      "path": "db/migrations/0034_the_type_gate_survives_replica_mode.sql",
+      "bytes": 2801,
+      "sha256": "9f4ec30d7c435e37884b8ffacee77398856f9e9131e619926bb420c19a19f166"
+    },
+    {
+      "path": "db/migrations/0035_the_ri_hardening_becomes_a_law.sql",
+      "bytes": 5623,
+      "sha256": "ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5"
+    },
+    {
+      "path": "db/migrations/0036_the_class_gate_the_law_actually_names.sql",
+      "bytes": 6970,
+      "sha256": "96e19269e7f879068704e23e3e24c3a7b148a74a66236f1dd6aac27da52b2ad5"
+    },
+    {
+      "path": "db/migrations/0037_the_third_companion_and_a_real_confidence.sql",
+      "bytes": 2646,
+      "sha256": "5e5c8ffce8b9f498fafba0502f0a2a9b135b962a52b6779e133cdff1ddb38f5e"
+    },
+    {
+      "path": "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql",
+      "bytes": 10483,
+      "sha256": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8"
+    },
+    {
+      "path": "db/migrations/0039_in_force_means_most_recently_ratified.sql",
+      "bytes": 3201,
+      "sha256": "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840"
+    },
+    {
+      "path": "db/migrations/0040_the_work_order_store.sql",
+      "bytes": 5910,
+      "sha256": "5ae9afc095d9761f99d85b39ae8568169f9b69b0e4388dc8b52a0dc7246c05f2"
+    },
+    {
+      "path": "db/migrations/0041_the_coherence_law_walked_back_in.sql",
+      "bytes": 3836,
+      "sha256": "657cef69ecb7711750b0b34d2f3d272e49b96c0f942776e01a6f6fcf42362478"
+    },
+    {
+      "path": "db/migrations/0042_an_abandoned_draft_never_crossed.sql",
+      "bytes": 3282,
+      "sha256": "bb699048593a803f53c3dc99b7cab01543b45f9d81c7dcf73503567a8e152abe"
+    },
+    {
+      "path": "db/migrations/0043_a_node_id_is_a_name_and_two_corrections.sql",
+      "bytes": 3830,
+      "sha256": "f81c21f57ac54a36ecb286d05756b8901f4373f9e1bcd7e50a6be10e3fcfb48a"
+    },
+    {
+      "path": "db/migrations/0044_the_cure_recreated_its_own_defect_one_field_over.sql",
+      "bytes": 6083,
+      "sha256": "fa76f65c92a5ebeb25edde9b73ffa8c7371b3abc2e2f0b113ddb7a7f4c1227cc"
+    },
+    {
+      "path": "db/migrations/0045_one_law_both_engines_read_the_same.sql",
+      "bytes": 6812,
+      "sha256": "38ffee5c77e746bdc3cb22d5e382e2711f6a1ad70a05786e491f95d25ee86e2a"
+    },
+    {
+      "path": "db/migrations/0046_the_hardening_stops_naming_its_tables.sql",
+      "bytes": 6004,
+      "sha256": "277e59d24400dce5d045e09480c5f2ac4033a05a71cecb12833d94395c1db9fa"
+    },
+    {
+      "path": "db/migrations/0047_the_hardening_stops_naming_its_schema.sql",
+      "bytes": 6099,
+      "sha256": "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6"
+    },
+    {
+      "path": "db/migrations/0048_the_assignment_and_the_restraint.sql",
+      "bytes": 10329,
+      "sha256": "34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73"
+    },
+    {
+      "path": "db/migrations/0049_the_incumbent_and_the_person_i_left_out.sql",
+      "bytes": 10069,
+      "sha256": "d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c"
+    },
+    {
+      "path": "db/migrations/0050_the_memberships_mirror.sql",
+      "bytes": 8782,
+      "sha256": "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b"
+    },
+    {
+      "path": "db/migrations/0051_the_map_assembled_across_relations.sql",
+      "bytes": 9075,
+      "sha256": "e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287"
+    },
+    {
+      "path": "db/migrations/0052_the_expansion_law_reaches_its_reader.sql",
+      "bytes": 3471,
+      "sha256": "ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3"
+    },
+    {
+      "path": "db/migrations/0053_the_replace_erased_what_0033_warned_about.sql",
+      "bytes": 1683,
+      "sha256": "dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c"
+    },
+    {
+      "path": "db/migrations/0054_a_declaration_is_the_members_own.sql",
+      "bytes": 5546,
+      "sha256": "c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431"
+    },
+    {
+      "path": "db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql",
+      "bytes": 5097,
+      "sha256": "40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b"
+    },
+    {
+      "path": "db/migrations/0056_one_live_declaration_per_thing.sql",
+      "bytes": 2020,
+      "sha256": "3e97c0536da8d59e5fd98b7f0918b60668a7c0377096e6f15158ac9e98d1c53b"
+    },
+    {
+      "path": "db/migrations/0057_the_snapshot_says_what_it_counts.sql",
+      "bytes": 2690,
+      "sha256": "9e0c07cff6ee617ff33a2233d866cebc30647511b8e2cce43bda6d855768a218"
+    },
+    {
+      "path": "db/migrations/0058_the_digest_binds_the_recipient_set.sql",
+      "bytes": 2454,
+      "sha256": "2a688b0dff1ea1fa630b9bc9276f9609a5abda2a284d84cb9583bca77e943e8e"
+    },
+    {
+      "path": "db/migrations/0059_the_threshold_set_and_what_the_digest_does_not_cover.sql",
+      "bytes": 4195,
+      "sha256": "e340c11b2103b7d116f7ad27537bb7e448c31a0821a1ec5dc789988f45dbc2ad"
+    },
+    {
+      "path": "db/migrations/0060_the_ratified_thresholds_are_named_not_denied.sql",
+      "bytes": 3944,
+      "sha256": "d97c2bb6ee14a8dff6419028d5261ee406a02e784c33da1f2ea23d4ffddb9cf2"
+    },
+    {
+      "path": "db/migrations/0061_the_quotation_is_the_whole_row.sql",
+      "bytes": 3242,
+      "sha256": "ddd2fca170d53980473399c1d0cd722f3c9c80fcadac4e8b338c4b9bedfe40f8"
+    },
+    {
+      "path": "db/migrations/0062_the_content_law_is_total.sql",
+      "bytes": 4347,
+      "sha256": "9080ec1ab9358d179234ea0046bbe95560140982dcabc29ce2e9ed3438e45713"
+    },
+    {
+      "path": "db/migrations/0063_what_the_alphabet_does_and_what_it_does_not.sql",
+      "bytes": 5219,
+      "sha256": "7243f2b51660dc23560fad9bd982bc79953c644c4a71db30ca11cc316192e6ba"
+    },
+    {
+      "path": "db/migrations/0064_one_live_token_per_authorization.sql",
+      "bytes": 2247,
+      "sha256": "97a11fc62ad84691489841bbda91df76defc36caef8b99f7191a78f66c619030"
+    },
+    {
+      "path": "db/migrations/0065_the_token_inherits_postgres_rendering.sql",
+      "bytes": 4137,
+      "sha256": "c8dadc6f8106934042df69da0d441b60b52b96fcfbcc0bd065475121858ebd6d"
+    },
+    {
+      "path": "db/migrations/0066_the_breaker_holds_state.sql",
+      "bytes": 2136,
+      "sha256": "47d8b6669489c9bca22de3e2e9ca8d94acb1141fd566e0b1d1bef8601550363b"
+    },
+    {
+      "path": "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql",
+      "bytes": 2400,
+      "sha256": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3"
+    },
+    {
+      "path": "db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql",
+      "bytes": 2490,
+      "sha256": "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142"
+    },
+    {
+      "path": "db/migrations/0069_the_machine_can_finally_reach_a_person.sql",
+      "bytes": 4012,
+      "sha256": "412c36d31251ce736210d897c2495126106df5491869bf8f33704365971c04e4"
+    },
+    {
+      "path": "db/migrations/0070_one_delivery_truth_with_its_guards.sql",
+      "bytes": 6655,
+      "sha256": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace"
+    },
+    {
+      "path": "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql",
+      "bytes": 4297,
+      "sha256": "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7"
+    },
+    {
+      "path": "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql",
+      "bytes": 4537,
+      "sha256": "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27"
+    },
+    {
+      "path": "db/migrations/0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql",
+      "bytes": 6084,
+      "sha256": "60b25ab7048f2a4b6e82313fc444bb5c62c45644212daa72424246ad3aeb8a19"
+    },
+    {
+      "path": "db/migrations/0074_the_columns_say_only_what_a_fetch_can_prove.sql",
+      "bytes": 5321,
+      "sha256": "b684cd3f772d8c0b49a0ba33dbc2659770ac45f0e6b55847ff2a3c8f67b29a2b"
+    },
+    {
+      "path": "db/migrations/0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql",
+      "bytes": 11953,
+      "sha256": "a21b2485bc4e3350290d2d155e282ef817a1ab1e95c72e218b1e2c91470d230a"
+    },
+    {
+      "path": "db/migrations/0076_the_rulings_become_rows.sql",
+      "bytes": 5860,
+      "sha256": "8a39780569379a003bf6926f994c491ece484bcca5b4e9fba827be3f1d2bf40b"
+    },
+    {
+      "path": "db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql",
+      "bytes": 5131,
+      "sha256": "5d7dada3f31ab74369db1aeaffd1149ba79cd1b5a3bb6394c49c401b8347613b"
+    },
+    {
+      "path": "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql",
+      "bytes": 1644,
+      "sha256": "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9"
+    },
+    {
+      "path": "db/migrations/0079_the_refusal_gets_its_word.sql",
+      "bytes": 1641,
+      "sha256": "aeac26da01617b3a29abe0c96420c91804d3c2363d7b1c33992e9b9006b669fb"
+    },
+    {
+      "path": "db/migrations/0080_the_model_spend_has_a_ceiling.sql",
+      "bytes": 5213,
+      "sha256": "fc6710fc7599f14e6e665da36870a73ca4dd0744d46ea7933892ee88f1f8a072"
+    },
+    {
+      "path": "db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql",
+      "bytes": 7046,
+      "sha256": "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf"
+    },
+    {
+      "path": "db/migrations/0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql",
+      "bytes": 1508,
+      "sha256": "45397cbb2f522bf0a017b88aaeb8222588ca205a27871ff17db37a4fe7def133"
+    },
+    {
+      "path": "db/migrations/0083_the_gravest_switch_learns_who_and_why.sql",
+      "bytes": 31272,
+      "sha256": "bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8"
+    },
+    {
+      "path": "db/migrations/0084_the_assignment_learns_its_words.sql",
+      "bytes": 1574,
+      "sha256": "1ae59c2e0cd5aab855ae352a529f15976249a5daff9deded6d7d63c1315c2559"
+    },
+    {
+      "path": "db/migrations/0085_the_six_send_classes_are_named.sql",
+      "bytes": 3046,
+      "sha256": "9ec6a6c8539a77d8eb070772f2dfccfdcf962a08473c1cb594f6ba130698d58d"
+    },
+    {
+      "path": "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql",
+      "bytes": 4954,
+      "sha256": "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020"
+    },
+    {
+      "path": "db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+      "bytes": 6120,
+      "sha256": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597"
+    },
+    {
+      "path": "db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql",
+      "bytes": 5863,
+      "sha256": "ed00b5a5ae506ae8fd6ada2a90f0685b2168c529d3bc01d77339385870f218c1"
+    },
+    {
+      "path": "db/migrations/0089_the_accept_moment_stops_moving.sql",
+      "bytes": 8931,
+      "sha256": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e"
+    },
+    {
+      "path": "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql",
+      "bytes": 3177,
+      "sha256": "a2a5b30282091f3fc95825855be3aa7980fb15dd98cc7979ef875a55062b8db7"
+    },
+    {
+      "path": "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql",
+      "bytes": 12202,
+      "sha256": "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299"
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "bytes": 5632,
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    },
+    {
+      "path": "db/migrations/0093_the_tied_throws_learn_their_order.sql",
+      "bytes": 4712,
+      "sha256": "1a04fd5a3adebb817dba93fe3da5853c83f65e1fd4c802a6fdcd4da8ee214937"
+    },
+    {
+      "path": "db/migrations/0094_the_last_inch_gets_its_word_and_its_seal.sql",
+      "bytes": 7644,
+      "sha256": "43d9b5879427f74665ef73973a86d05b0d8eda0e73e7f293c525a2ad561c0f36"
+    },
+    {
+      "path": "db/migrations/0095_the_last_inch_gets_closed_by_a_name.sql",
+      "bytes": 8590,
+      "sha256": "7921471171f1947b82ff8c86ae9875e4c316484ecdf1e23a424aa2a99f7a3527"
+    },
+    {
+      "path": "db/migrations/0096_the_staged_seals_learn_their_order.sql",
+      "bytes": 6958,
+      "sha256": "071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157"
+    },
+    {
+      "path": "db/migrations/0097_one_rail_item_per_notice.sql",
+      "bytes": 6981,
+      "sha256": "d9fe925c53c1ec5bdf77e452992cd00dd510d9497108010ef8bc15be42e00600"
+    },
+    {
+      "path": "db/migrations/0098_the_heartbeat_leaves_one_honest_mark.sql",
+      "bytes": 5474,
+      "sha256": "9289227b0a9a7cc4d4a1cc52cd924109d227219a52736f346556189a7d83e0f2"
+    },
+    {
+      "path": "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+      "bytes": 6678,
+      "sha256": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736"
+    },
+    {
+      "path": "db/migrations/0100_the_overflow_column_learns_the_founders_sms.sql",
+      "bytes": 8508,
+      "sha256": "80db6a5a2d94f3ce2f3da871e5b5ef6bfa39d608352368cae5c1a58d4d81e5e4"
+    },
+    {
+      "path": "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql",
+      "bytes": 8435,
+      "sha256": "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107"
+    },
+    {
+      "path": "db/migrations/0102_the_re_admission_gets_its_word.sql",
+      "bytes": 10454,
+      "sha256": "f14279870a772302b65cfe4906752d28afd101bfcf964ed1cca4e4e8adcb9e58"
+    },
+    {
+      "path": "db/migrations/0103_the_words_a_person_reads_have_a_release.sql",
+      "bytes": 27895,
+      "sha256": "8a12db0ea898d8059aa13bab4df34a3153b18ddad151460e59d2424b80d14dbe"
+    },
+    {
+      "path": "db/migrations/0104_the_words_a_frightened_person_reads_are_his.sql",
+      "bytes": 5930,
+      "sha256": "6cad79341474312a31d582f20801d8fbf1f33a08452093a0d3b9aeb36855fe3e"
+    },
+    {
+      "path": "db/migrations/0105_the_mind_is_routed_by_ratified_rows.sql",
+      "bytes": 11004,
+      "sha256": "420bed163c6123a26e63ea5872f777584cf45c2beba5b6271cfeb5326c965e98"
+    },
+    {
+      "path": "db/migrations/0106_the_signed_words_cannot_move.sql",
+      "bytes": 14101,
+      "sha256": "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379"
+    },
+    {
+      "path": "db/migrations/0107_a_stated_line_must_be_visible.sql",
+      "bytes": 15981,
+      "sha256": "069ade751b0d016662decb5239cff286ba9e5b147edd734b9415c69a089d9af2"
+    },
+    {
+      "path": "db/migrations/0108_the_seal_carries_the_model_that_answered.sql",
+      "bytes": 4039,
+      "sha256": "7c4fc29384280dcb6dcf25596a1148a9bee50ae690f62d38f1077a965a4f2da1"
+    },
+    {
+      "path": "db/migrations/0109_a_stated_line_may_not_reverse_itself.sql",
+      "bytes": 9682,
+      "sha256": "844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25"
+    },
+    {
+      "path": "db/migrations/0110_one_dead_letter_per_destroyed_report.sql",
+      "bytes": 5676,
+      "sha256": "74a5c599931fd9c0526759e337134b589e265a8977b4808c3dc3c7b5da9c6728"
+    },
+    {
+      "path": "db/migrations/0111_a_node_id_is_not_a_way_to_reach_a_person.sql",
+      "bytes": 8126,
+      "sha256": "7b2fce382d871924ec41716bafc17c56968a46a8fa68df42135400eb04abf161"
+    },
+    {
+      "path": "db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "bytes": 5089,
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a"
+    },
+    {
+      "path": "db/migrations/0113_card_deadline_floors_the_queue.sql",
+      "bytes": 3881,
+      "sha256": "0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718"
+    },
+    {
+      "path": "db/migrations/0114_the_card_lands_before_the_mind_concludes.sql",
+      "bytes": 1834,
+      "sha256": "a9987467a1e98cb81c62515d84db2fcdb72afe95fa5f44142fd152f17ae4dce1"
+    },
+    {
+      "path": "db/migrations/0115_the_clock_over_waiting.sql",
+      "bytes": 8159,
+      "sha256": "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6"
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    },
+    {
+      "path": "db/migrations/0117_the_meter_tells_the_truth.sql",
+      "bytes": 3672,
+      "sha256": "707b90d0cdffd4da3cc7a3b2a355f34ad254d517d5733b9f1e0dc90812490790"
+    },
+    {
+      "path": "db/migrations/0118_the_window_hour.sql",
+      "bytes": 2037,
+      "sha256": "46a58abd846625dcbf716a48edc1c79f4d830aa92b5e73b91afb31c8173b4699"
+    },
+    {
+      "path": "db/migrations/0119_the_campus_window.sql",
+      "bytes": 5514,
+      "sha256": "c1cbbdb450c09a3190bc47870a5eb1dfd8e78122ba9695ffa09497769276f1ea"
+    },
+    {
+      "path": "db/migrations/0120_the_page_lane.sql",
+      "bytes": 14422,
+      "sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639"
+    },
+    {
+      "path": "db/migrations/0121_the_high_need_arm.sql",
+      "bytes": 3160,
+      "sha256": "d1715f8abe5c3832b7b69624919a64cd728498032273150539a7327ac37ca74c"
+    },
+    {
+      "path": "db/migrations/0122_the_assignment_grows_up.sql",
+      "bytes": 8269,
+      "sha256": "2971628e2557531e58d21a8f376342f0fcf39a04d6e0fbc7e4aec21e765541ca"
+    },
+    {
+      "path": "db/migrations/0123_the_second_ratification_names_the_first.sql",
+      "bytes": 8252,
+      "sha256": "77784553047889640c76c321754432958084be886f53de81dc4241c418958160"
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "bytes": 10074,
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "bytes": 12683,
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e"
+    },
+    {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "bytes": 3687,
+      "sha256": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6"
+    },
+    {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "bytes": 39440,
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "bytes": 5270,
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/schema/opening_metadata.prospective.sql",
+      "bytes": 8021,
+      "sha256": "ac1cf5cfbb63ef7b14f2b7de41476298c385c6b8d23fb0b725e429b803ca650e"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.prospective.sql",
+      "bytes": 6899,
+      "sha256": "c36f111c8d9deda3834abdf519ec4b2be5dab136ac4e6620795e0b88a63ee776"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "bytes": 7056,
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+      "bytes": 22411,
+      "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de"
+    },
+    {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate02/schema.sql",
+      "bytes": 16967,
+      "sha256": "c25653bba35b9b1713fbf7cb52b2c5e4b51fcb088aeb75c905cbd4a6b603e4f1"
+    },
+    {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/tests/fixture.sql",
+      "bytes": 1289,
+      "sha256": "d82dbd8afbf9a37840a08d3869414e9d153f11e228d2e76e10258f507106f1e7"
+    },
+    {
+      "path": "exchange/understanding-pass-basis-2026-09-19/tests/fixture.sql",
+      "bytes": 2745,
+      "sha256": "e35b651286b2fe7298273c9004ab78d3e7f69d0f0695116a9baf1dc010bb8b4c"
+    },
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/schema.sql",
+      "bytes": 18907,
+      "sha256": "8a388cfeadb4a55e740c659b465fc42ca652ec5c9bb7f035af77d1a8e5217630"
+    },
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/tests/fixture.sql",
+      "bytes": 4055,
+      "sha256": "574bbb31115d00a20a71baa5d1e5f738c0407d7a228d904a0847f265f34a5337"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/schema-v5.sql",
+      "bytes": 35555,
+      "sha256": "8319ed8e74565097be4d9afb388b5ce2775dd1be3a9d6640b06e069b269333a4"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/fixture.sql",
+      "bytes": 2854,
+      "sha256": "e66da03c7c92cce2046d036732038653708a5f7dbb5420b5516e01c78e895ed8"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/fixture.sql",
+      "bytes": 530,
+      "sha256": "95e35bc9fec3fc8e8bf6ce565988862ad2adf03cf6bd497ea4280e35f3220c65"
+    },
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/schema.sql",
+      "bytes": 5986,
+      "sha256": "3d4e3368ccafcce299ae1188a71a33035ae91087d58371adba3af31551d414b9"
+    },
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/tests/fixture.sql",
+      "bytes": 3137,
+      "sha256": "5e39e53dbe12e9b6ea35694f1c9206b2e62963102cb4e05a744c6dd2ac908005"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate02/schema.sql",
+      "bytes": 28791,
+      "sha256": "2e79ea40d8c10c0e9e7693323a576c7d743b9d92330c57fc5d6fb752674b41bc"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/fixture.sql",
+      "bytes": 2709,
+      "sha256": "489d6ca3df0b9e80c869cfae7455a5bd76be6ebb516dd4cb914b5e84ad6e6a7b"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/legacy-bootstrap-v2.sql",
+      "bytes": 18247,
+      "sha256": "00c67c083158044df47a95f2741dff151ae29a5f678efb904669e23c46a91a83"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/schema.sql",
+      "bytes": 40109,
+      "sha256": "c0aa768d99901e0a5dbaea40c32cb33e57251077b276329dcdb3c6f4c1f44d84"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/fixture.sql",
+      "bytes": 2122,
+      "sha256": "9e0d1da81d0c8c26679c8d05db442825ee086c609e73bdd650b9153a4ffb3c46"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/schema.sql",
+      "bytes": 9135,
+      "sha256": "6fd82c5361e2def47086b77b1b3e98271ecc9531a916b8898e7c10f992b49ed8"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/fixture.sql",
+      "bytes": 1961,
+      "sha256": "0cc21e0670862ac89c7eeb40bdd0b5045126b78fa351bcdaaa59e29d90798ce4"
+    }
+  ],
+  "expected_sql_count": 149,
+  "port": 9878,
+  "http_port": 9890,
+  "relay_port": 9891,
+  "app_username": "spine_app",
+  "app_password": "fictional-pass-capture",
+  "runtime": {
+    "packet": "exchange/living-loop-runtime-qualification-2026-09-19",
+    "helper": {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/preflight-v5.py",
+      "bytes": 32728,
+      "sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec"
+    },
+    "manifest": {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME-v2.json",
+      "bytes": 156198,
+      "sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946"
+    },
+    "python": {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+      "bytes": 34640,
+      "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+    },
+    "prerequisites": [
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/parent-results.json",
+        "bytes": 1018,
+        "sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132"
+      },
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/child-results.json",
+        "bytes": 290894,
+        "sha256": "a4e84f3b1131586deff872caea32e96f5911fdd4f7a260bba78e9da15977bcd7"
+      },
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/OUTCOME-run04.md",
+        "bytes": 5349,
+        "sha256": "41dcf61cd903697a3985979de53f4e72d55f2110bbdcb5a7ca20df428f90799d"
+      }
+    ]
+  },
+  "additional_prerequisites": [
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/BINDINGS.json",
+      "bytes": 2126,
+      "sha256": "7e1209098578baf20c7d979b954c9ec052641bf39d0f149a49b30008f7d7c7af"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/README.md",
+      "bytes": 6410,
+      "sha256": "34bbdbd9d552f633d013f203c58f4a93b2d7091c8ccbde20d748294f2ed0141b"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/BINDINGS.json",
+      "bytes": 17027,
+      "sha256": "477c49beac2b5496b15e22de623a83d9ca00033ca2298e87d7c67d699d83e89e"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/README.md",
+      "bytes": 7665,
+      "sha256": "a39e3228c96ad25a13ed7dba736eadd6fd80f10ad42812a26ecb92b10987862f"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/INTERFACE.md",
+      "bytes": 3743,
+      "sha256": "7da6b486f0815cd266c38fb61bdf24fabe1838989e636549547880c0080c438a"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/SOURCE-REVIEW.md",
+      "bytes": 11050,
+      "sha256": "d8f172bfb5a324b9bc000b4d751a98eb21fb7b534cdc12c7932fea9492f83676"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/TEST-PLAN.md",
+      "bytes": 12096,
+      "sha256": "bc2774d452a5a0cbd8bbb9d5b0df2dffed556f3d1059f47470dcde77e49ecca6"
+    },
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/rehearsal/OUTCOME-run01.md",
+      "bytes": 8309,
+      "sha256": "ded89426ba570bb5a993fa946d0e8ab1b1dc187b9628046bc362b20b9db799d2"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/BINDINGS-v2.json",
+      "bytes": 2896,
+      "sha256": "982adefd4105a14f8b7c9ab2ba24cd84aa028273d3334d96af9bddcbeeac6bfe"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/README-v2.md",
+      "bytes": 1762,
+      "sha256": "5bd4ff802517bb4174014534bb2edfaa3be02edd5c65ef7a2a8438ee93c1f79d"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test-coverage-v2.patch",
+      "bytes": 1863,
+      "sha256": "d1e59718ff7df4002ed155fbedbbfc57694c6d2aa83f6672f71d11c4650f9206"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/TEST-REVIEW.md",
+      "bytes": 11025,
+      "sha256": "b4520b442386866223092ec0fc0281e2cd532fe3b2848e772e89bf67a0d9c7db"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/BINDINGS-v3.json",
+      "bytes": 3610,
+      "sha256": "02b29d15d564b327dd67b2e858ac4bcd39755c4870bd4e049e2a2041b794f717"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/README-v3.md",
+      "bytes": 2219,
+      "sha256": "ed892f0729d01cca5919675862720c778d2b734c35c3955e2bb820845172db9e"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test-frozen-output-v3.patch",
+      "bytes": 2821,
+      "sha256": "c531946bcf956e59e3cc88f0f10c6c7fe2dcbaf8b261c6936180621d2a031108"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/BINDINGS-v2.json",
+      "bytes": 18249,
+      "sha256": "b64b08dd397f006e62020850d2a931395314fdf4e167b7035f5caf793e87ee4b"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/SCHEMA-CORRECTION.md",
+      "bytes": 1701,
+      "sha256": "c97861592cc9ea6af6c622dcef158ee34eb1dbac59ebf73899ea87e5d3af2d14"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/schema-v2.patch",
+      "bytes": 5824,
+      "sha256": "f04b5e2e7fffe2f78467f9ee4cde75555583ff367c8df23c5f60a19cd37f049a"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/SOURCE-REVIEW-v2.md",
+      "bytes": 3311,
+      "sha256": "f7c8bda359167f7fa6492f86b8bd9064288b9e3b16cb17343f31d68a63113c11"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v2/OUTCOME-run01.md",
+      "bytes": 8186,
+      "sha256": "fc066d462bb9f7f60e8d6307010d55a6279cc87d52dfcb624f9a65f4207bd88f"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/BINDINGS-v4.json",
+      "bytes": 4247,
+      "sha256": "db06da0444697f79df44db0e3d2babf5e53075d900e5c010bda321ad6a7d8d4a"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/README-v4.md",
+      "bytes": 2323,
+      "sha256": "b25d187a46be5f5f8ec2ec1ca4413dbb4c3a72e73da878d45e6bc86f0f8c8f3b"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test-identity-usage-v4.patch",
+      "bytes": 3756,
+      "sha256": "360abd316a515554e1d2199240c1bedba78b23ff5254c48e1b2c7eb5ed88922d"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v3/OUTCOME-run01.md",
+      "bytes": 8507,
+      "sha256": "d35e4998c5d7c4b465c523d640ca3f52867a07baa9f2883e7150b7b60caa15a5"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/BINDINGS.json",
+      "bytes": 24121,
+      "sha256": "214b207a46c8d45dfd884df8b3e584061e38d2b94d6009118a317aa091bc1939"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/SOURCE-REVIEW.md",
+      "bytes": 14898,
+      "sha256": "51a7a6dbbab8b5213191d978b5ce90c581c185a9510742cdee5bd9db7599abba"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/INTERFACE.md",
+      "bytes": 6209,
+      "sha256": "318bf24911f34701d90d332e1a55a4200eeecd33a8f0f6cd15a3e34a42d76b37"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/BINDINGS.json",
+      "bytes": 3506,
+      "sha256": "e7c54d689b42c4e4e37daa30c93ba1fa49cae9acde804726155315ac9e7e2edc"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/README.md",
+      "bytes": 10928,
+      "sha256": "8222de81ffe895eced584d18afdfa1afa7219c79c33281da754d46c92268b0cb"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py.patch",
+      "bytes": 2385,
+      "sha256": "3b4f1ebb469bd73326d7b5312eaf894c774a6f7af6bab8a82460967a88ca16f7"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py.patch",
+      "bytes": 3137,
+      "sha256": "3c93a923efa4783c589eacd953e23f6f6b1ede961be98240481ae8ee6a70a373"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/wire_fixture.py.patch",
+      "bytes": 3524,
+      "sha256": "00d85ae0cb9dffe932d16d757e0a0c3b2cfa4ba15b996ad9c0f4eec2caa43f60"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/OUTCOME-run01.md",
+      "bytes": 8690,
+      "sha256": "c2f4d9044349a6db50db84ed2c0ca63c0b695b9d8f662623dbbbc90a4a4ffff3"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/tests/BINDINGS-v2.json",
+      "bytes": 1819,
+      "sha256": "03556252f948e0e727d00950db975b67169c3d6c3f511edba4128d0cdbfcfdfa"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/rehearsal/OUTCOME-run01.md",
+      "bytes": 9467,
+      "sha256": "8006dc103f21433420fa37302601206e6e9c32d7f29cbf2ee77063aa0774b20b"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/BINDINGS.json",
+      "bytes": 8838,
+      "sha256": "b22a440668ffcbced71dfc9ca2dc9b186089e2a24ae23a718dfb4d014e53eb0c"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/SOURCE-REVIEW.md",
+      "bytes": 13761,
+      "sha256": "ee7cd528e71f2f8d6de207919a9ac5a58dfac8a3921a24f6198bfdc34d59a6fc"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/SOURCE-TEST-REVIEW.md",
+      "bytes": 8016,
+      "sha256": "aac3119d9636b7ba261baf2d65a1653c6ba29d59fea90845e29fb59e5de8d793"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/BINDINGS-v2.json",
+      "bytes": 4137,
+      "sha256": "7306d679729b06805c9c64fb40916fc0bf4778d5a6f5a0b84940099a28be48fa"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/README-v2.md",
+      "bytes": 11046,
+      "sha256": "042bc9efbdd2838371c08eba42f0b93510b53de1d37f0652dadda41c8ee4fe22"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/CORRECTION-v2.md",
+      "bytes": 2593,
+      "sha256": "ea972e62ca0d28376e648c7d3d772625a1fa868e91150ff37dd2843560b76197"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/legacy-bootstrap-v2.patch",
+      "bytes": 4266,
+      "sha256": "a4dceb53b3475efe866d9cf7bf7c77746d9ccf72657c9d2d07ce0ef16fd3522d"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/rehearsal-v2/OUTCOME-run01.md",
+      "bytes": 9967,
+      "sha256": "65740a4a30510a6117147fdda3bae2e5627690e1fb3a3e89d11cc0a20c7b3b4e"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/BINDINGS-v2.json",
+      "bytes": 1958,
+      "sha256": "59444f5773460cdfffe4b8e7659d61c6a0f7e99c07a6d434f7e0efb6c85d5116"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/BINDINGS-v3.json",
+      "bytes": 1241,
+      "sha256": "e4b206c29e8ce0a03e9a8515c3ef00c7228a8e0a836380bb418c7ff547cdbfa9"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/PRECISION-CORRECTION.md",
+      "bytes": 2106,
+      "sha256": "fb20252d1ef3c38c6c8aa3b18a815b1d188cda8810c47d717c822db0157a5862"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/spend-v2.patch",
+      "bytes": 2383,
+      "sha256": "ebe4bfeff42450e4ab674b0c54819aa7bd406305e20c6c3998b73b3dc4582320"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/test-precision-v3.patch",
+      "bytes": 2929,
+      "sha256": "a8e1400f947f26d3745a6a02a8560f8f6759261c89d92b7399bcd0f20790be7d"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/rehearsal/run01/parent-results.json",
+      "bytes": 137174,
+      "sha256": "ad8d2428fce67f50ae144a70abb127c3cc7df21658d3a2d9c2c438e821f9e26e"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/rehearsal/run01/child-results.json",
+      "bytes": 242704,
+      "sha256": "6cc4a04456810e21122cf4e2fc9906a408b5382c660542f33dd82372ee6abe83"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/rehearsal/run01/tests.txt",
+      "bytes": 6034,
+      "sha256": "5977bc458f409e0dac0d6d67be13269059a49ac3d6b969d47197e6a1e533a19d"
+    }
+  ],
+  "budgets": {
+    "child_seconds": 240,
+    "parent_seconds": 360,
+    "inherited_probe_schedule_selected": false,
+    "clock_replaced": false
+  },
+  "instrument_predecessor_selection": {
+    "path": "exchange/inference-effective-spend-2026-09-20/rehearsal/SELECTION.json",
+    "bytes": 56168,
+    "sha256": "fcee70b8b5649e707558991fb00f6e45fe91b1086d7f59be7e495cdc4f962eff"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "status": "Documentation-reference successor only; original sources.json and test evidence preserved. No implementation or test input changed.",
+  "original_sources_sha256": "1ee4697c069e029be23cc0b8baa3d1a26ea158446f305a4bb31940e15f216cf2",
+  "reference": "exchange/member-own-record-foundation-2026-09-15/backend/README.md",
+  "previous_sha256": "b9fbd3cbe5411c833adbce2eed3fa3d39460d4543e3dba8f686716e2e00520e0",
+  "current_sha256": "90dd3169028fbdffa4bd38f6e65353998339e1d3b2fc415da5b771ef3d29d7f8",
+  "reason": "Backend README appended assembled-successor closure; endpoint/app contract hashes unchanged.",
+  "exact_code": {
+    "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/member_record.py": "0deb56f9185dea033b9324b4c55176e2e94346b6fa6688b630fe94fa39db8535",
+    "exchange/member-own-record-foundation-2026-09-15/backend/composition/app.py": "619dfc007bb6b1739434bf4c7ba84f3070d8c756cc3dd5bf745cdec5a92747eb"
+  }
+}

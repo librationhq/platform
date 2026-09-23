@@ -1,0 +1,680 @@
+--- /dev/null
++++ files/packages/spine/api/member_record.py
+@@ -0,0 +1,273 @@
++"""Prospective member-owned retained-record read with durable access logging.
++
++No enrollment, new identity registry, approval, delivery or appeal action. The
++report lineage is the actual member-web receipt producer. Notice qualification
++is restricted to the canonical synthetic-local fixture boundary until a real
++source mapping is independently qualified. A current session authorizes access;
++an old submitting session remains identity evidence after its ordinary logout.
++"""
++from __future__ import annotations
++
++import base64
++import binascii
++import json
++from datetime import datetime, timezone
++from uuid import UUID
++
++import psycopg
++from fastapi import APIRouter, HTTPException, Request
++from starlette.responses import JSONResponse
++
++from packages.spine.api import member_session
++from packages.spine.api.db import tenant_connection
++from packages.spine.correction_origin import FORMAT as CORRECTION_FORMAT, artifact_origin
++from packages.spine.notify.compose import artifact_hash
++from packages.spine.notify.send import _signed_audience, signed_words
++from packages.spine.tenancy import assert_tenant_transaction
++
++router = APIRouter(prefix="/api/member", tags=["member-record"])
++PAGE_SIZE = 20
++_HEADERS = {"Cache-Control": "no-store", "Vary": "Cookie"}
++_UNAVAILABLE = "Member records are unavailable. Try again."
++_CURSOR_KEYS = {"v", "tenant_id", "member_id", "session_id", "kind", "cutoff", "after_at", "after_id"}
++_NOTICE_STATES = {"dispatching", "notice_active", "withdrawn", "rejected", "expired", "notice_resolved"}
++_CHANNELS = {"in_app", "sms", "push", "email", "voice"}
++_DELIVERY_STATES = {"queued", "sending", "dispatched", "gateway_accepted", "carrier_delivered",
++                    "confirmed_read", "outcome_ambiguous", "endpoint_suppressed", "failed"}
++
++
++class CursorRejected(ValueError):
++    pass
++
++
++def _text(availability, text=None):
++    return {"availability": availability, "text": text}
++
++
++def _iso(value):
++    return value.astimezone(timezone.utc).isoformat() if value is not None else None
++
++
++def _time(value):
++    if not isinstance(value, str) or len(value) > 40:
++        raise CursorRejected()
++    result = datetime.fromisoformat(value)
++    if result.tzinfo is None:
++        raise CursorRejected()
++    return result.astimezone(timezone.utc)
++
++
++def _cursor(token, *, scope, kind, now):
++    """An encoded keyset position, never a credential or database snapshot.
++
++Like the existing queue's keyset, positions may select where in one's own view
++to continue. Scope checks and every SQL ownership predicate remain mandatory.
++No signing secret or server-side cursor registry is necessary for this read.
++"""
++    if token is None:
++        return {"cutoff": now, "after_at": None, "after_id": None}
++    try:
++        if not token or len(token) > 1024:
++            raise CursorRejected()
++        raw = base64.b64decode(token + "=" * (-len(token) % 4), altchars=b"-_", validate=True)
++        value = json.loads(raw)
++        if (not isinstance(value, dict) or set(value) != _CURSOR_KEYS
++                or type(value["v"]) is not int or value["v"] != 1
++                or value["kind"] != kind
++                or any(value[k] != v for k, v in scope.items())):
++            raise CursorRejected()
++        cutoff, after_at = _time(value["cutoff"]), _time(value["after_at"])
++        after_id = str(UUID(value["after_id"]))
++        if after_id != value["after_id"] or not (after_at <= cutoff <= now):
++            raise CursorRejected()
++        return {"cutoff": cutoff, "after_at": after_at, "after_id": after_id}
++    except (ValueError, TypeError, KeyError, AttributeError, UnicodeError, binascii.Error):
++        raise CursorRejected() from None
++
++
++def _next(scope, kind, position, last):
++    payload = {"v": 1, **scope, "kind": kind, "cutoff": _iso(position["cutoff"]),
++               "after_at": _iso(last[0]), "after_id": str(last[1])}
++    return base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).rstrip(b"=").decode()
++
++
++_REPORTS = """
++SELECT i.accepted_at,r.report_id,e.recorded_at,e.payload->>'disposition'
++FROM spine.reports r
++JOIN spine.intake_receipts i ON i.tenant_id=r.tenant_id AND i.receipt_id=r.intake_receipt_id
++  AND i.source_kind='report' AND i.source_id=r.report_id AND i.report_id=r.report_id
++  AND i.original_card_id=r.origin_card_id AND i.comparison_available
++LEFT JOIN LATERAL (
++  SELECT e.recorded_at,e.payload FROM spine.events e
++  WHERE e.tenant_id=r.tenant_id AND e.card_id=r.origin_card_id
++    AND e.literal='report.dispositioned' AND e.actor_type='human'
++  ORDER BY e.seq DESC LIMIT 1
++) e ON true
++WHERE r.tenant_id=%(tenant_id)s AND r.reporter_ref=%(member_id)s
++  AND r.source_channel='member_web' AND r.verification_tier='authenticated_member'
++  AND r.provenance->>'source'='member_web' AND r.provenance->>'chain'='direct'
++  AND EXISTS (SELECT 1 FROM spine.member_sessions s
++    WHERE s.tenant_id=r.tenant_id AND s.member_id=%(member_id)s::uuid
++      AND r.provenance->>'report_session_scope'=s.tenant_id::text || '/' || s.session_id::text)
++  AND i.accepted_at<=%(cutoff)s
++  AND (%(after_at)s::timestamptz IS NULL OR (i.accepted_at,r.report_id)<(%(after_at)s::timestamptz,%(after_id)s::uuid))
++ORDER BY i.accepted_at DESC,r.report_id DESC LIMIT 21
++"""
++
++
++def _reports(cur, params):
++    cur.execute(_REPORTS, params)
++    rows = cur.fetchall()
++    items = []
++    for accepted, report_id, recorded, code in rows[:PAGE_SIZE]:
++        if recorded is None:
++            disposition = {"state": "not_recorded", "code": None, "recorded_at": None,
++                           "reason": _text("unavailable")}
++        elif code == "not_campus":
++            disposition = {"state": "recorded", "code": code, "recorded_at": _iso(recorded),
++                           "reason": _text("withheld")}
++        else:
++            disposition = {"state": "unavailable", "code": None, "recorded_at": None,
++                           "reason": _text("unavailable")}
++        items.append({"report_id": str(report_id), "received_at": _iso(accepted), "disposition": disposition})
++    return items, rows[PAGE_SIZE - 1][:2] if len(rows) > PAGE_SIZE else None
++
++
++_NOTICES = """
++SELECT n.created_at,n.notice_id,n.state,n.expiry,n.card_id,n.audience_idx,n.harm_correction,a.artifact,a.rendering_hash,
++       n.template_release,n.template_id,n.template_slots,n.instruction
++FROM spine.notices n
++LEFT JOIN spine.approvals a ON a.tenant_id=n.tenant_id AND a.approval_id=n.approval_id AND a.card_id=n.card_id
++WHERE n.tenant_id=%(tenant_id)s AND n.state NOT IN ('draft','pending_approval','approved')
++  AND EXISTS (SELECT 1 FROM spine.delivery_projections d
++              WHERE d.tenant_id=n.tenant_id AND d.notice_id=n.notice_id AND d.recipient_ref=%(member_id)s)
++  AND n.created_at<=%(cutoff)s
++  AND (%(after_at)s::timestamptz IS NULL OR (n.created_at,n.notice_id)<(%(after_at)s::timestamptz,%(after_id)s::uuid))
++ORDER BY n.created_at DESC,n.notice_id DESC LIMIT 21
++"""
++
++
++def _guidance(cur, *, tenant_id, member_id, card_id, audience_idx, harm_correction, artifact, digest, content):
++    """Use the signed bytes and signed audience; never re-render a draft.
++
++This is recipient access to approved outward text, not a general-purpose
++third-person redactor. Missing or corrupt authority yields no text.
++"""
++    try:
++        body = signed_words(artifact)
++        if (not isinstance(body, str) or not body.strip() or len(body) > 20_000
++                or digest is None or artifact_hash(artifact) != bytes(digest)
++                or [artifact.get(k) for k in ("template_release", "template_id", "template_slots", "instruction")] != list(content)):
++            return _text("unavailable")
++        if artifact.get("artifact_format") == CORRECTION_FORMAT:
++            captured = artifact_origin(artifact["correction_origin"])
++            if (not harm_correction or captured["anchor_card_id"] != str(card_id)
++                    or captured["anchor_audience_idx"] != audience_idx):
++                return _text("unavailable")
++        snapshot = str(UUID(artifact["snapshot_id"]))
++        cur.execute("SELECT inclusion_traces,recipient_count FROM spine.impact_snapshots "
++                    "WHERE tenant_id=%s AND snapshot_id=%s AND card_id=%s", (tenant_id, snapshot, card_id))
++        row = cur.fetchone()
++        if (row is None or not isinstance(row[0], list)
++                or type(artifact.get("recipient_count")) is not int
++                or row[1] != artifact["recipient_count"]):
++            return _text("unavailable")
++        traces = row[0]
++        if any(not isinstance(t, dict) or not isinstance(t.get("reason_refs"), list)
++               or any(not isinstance(ref, str) or str(UUID(ref)) != ref for ref in t["reason_refs"])
++               for t in traces):
++            return _text("unavailable")
++        signed, _, _ = _signed_audience(cur, tenant_id=tenant_id, traces=traces)
++        if len(signed) != len(traces) or len(signed) != row[1] or member_id not in signed:
++            return _text("unavailable")
++        return _text("available", body)
++    except (ValueError, TypeError, KeyError, AttributeError):
++        return _text("unavailable")
++
++
++def _notices(cur, params):
++    # The actual real-campus source mapping is not seated. A fictional fixture
++    # is not silently promoted into real member entitlement by UUID shape.
++    cur.execute("SELECT t.synthetic,m.identity_namespace FROM spine.tenants t JOIN spine.members m "
++                "ON m.tenant_id=t.tenant_id WHERE t.tenant_id=%s AND m.member_id=%s",
++                (params["tenant_id"], params["member_id"]))
++    if cur.fetchone() != (True, "synthetic-local"):
++        raise ValueError("Notice source mapping is not qualified for this directory.")
++    cur.execute(_NOTICES, params)
++    rows = cur.fetchall()
++    items = []
++    for _, notice_id, state, expiry, card_id, audience_idx, harm_correction, artifact, digest, *content in rows[:PAGE_SIZE]:
++        guidance = (_guidance(cur, tenant_id=params["tenant_id"], member_id=params["member_id"],
++                             card_id=card_id, audience_idx=audience_idx, harm_correction=harm_correction,
++                             artifact=artifact, digest=digest, content=content)
++                    if state in _NOTICE_STATES else _text("unavailable"))
++        cur.execute("SELECT channel,state FROM spine.delivery_projections WHERE tenant_id=%s "
++                    "AND notice_id=%s AND recipient_ref=%s ORDER BY channel LIMIT 6",
++                    (params["tenant_id"], notice_id, params["member_id"]))
++        deliveries = []
++        for channel, delivery_state in cur.fetchall():
++            if channel not in _CHANNELS or delivery_state not in _DELIVERY_STATES:
++                deliveries.append({"channel": "unavailable", "state": "unavailable"})
++            elif delivery_state == "confirmed_read" and channel not in {"in_app", "push", "voice"}:
++                deliveries.append({"channel": channel, "state": "unavailable"})
++            else:
++                deliveries.append({"channel": channel, "state": delivery_state})
++        items.append({"notice_id": str(notice_id), "lifecycle": state if state in _NOTICE_STATES else "unavailable",
++                      "expires_at": _iso(expiry), "guidance": guidance, "deliveries": deliveries})
++    return items, rows[PAGE_SIZE - 1][:2] if len(rows) > PAGE_SIZE else None
++
++
++def _audit(cur, *, scope, kind, items, read_started_at, cutoff):
++    prefix, key = ("report", "report_id") if kind == "reports" else ("notice", "notice_id")
++    payload = {"_actor": {"type": "human", "ref": scope["member_id"]},
++               "scope": {"kind": "member_record", "member_ref": scope["member_id"]},
++               "view_kind": kind, "object_refs": [prefix + ":" + i[key] for i in items],
++               "read_started_at": _iso(read_started_at), "pagination_cutoff": _iso(cutoff)}
++    cur.execute("INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) "
++                "VALUES(%s,NULL,'access.member_view',%s)", (scope["tenant_id"], json.dumps(payload)))
++
++
++@router.get("/record")
++def member_record(request: Request):
++    try:
++        # Reject unknown and duplicate input rather than accepting a hidden
++        # member/tenant selector. Query text never becomes database authority.
++        pairs = list(request.query_params.multi_items())
++        if (any(k not in {"kind", "cursor"} for k, _ in pairs)
++                or len({k for k, _ in pairs}) != len(pairs)):
++            raise HTTPException(422, "Provide one record kind and an optional cursor.")
++        kind = request.query_params.get("kind", "reports")
++        if kind not in {"reports", "notices"}:
++            raise HTTPException(422, "Choose reports or notices.")
++        tenant_id = member_session._tenant()
++        with tenant_connection(tenant_id) as conn:
++            identity = member_session.member_in_transaction(
++                conn, tenant_id=tenant_id, token=request.cookies.get(member_session.SESSION_COOKIE))
++            if identity is None:
++                raise HTTPException(401, "A current member session is required.")
++            scope = {k: str(getattr(identity, k)) for k in ("tenant_id", "member_id", "session_id")}
++            with conn.cursor() as cur:
++                assert_tenant_transaction(cur, tenant_id)
++                cur.execute("SELECT clock_timestamp()")
++                now = cur.fetchone()[0]
++                position = _cursor(request.query_params.get("cursor"), scope=scope, kind=kind, now=now)
++                params = {**scope, **position}
++                items, last = (_reports(cur, params) if kind == "reports" else _notices(cur, params))
++                # The cutoff limits entry keys, not their later state. Each
++                # statement observes READ COMMITTED data. Neither timestamp is
++                # a historical database snapshot or a claim of simultaneous reads.
++                payload = {"version": "member-record/v1", "scope": scope,
++                           "pagination_cutoff": _iso(position["cutoff"]), "read_started_at": _iso(now),
++                           "coverage": "retained_authorized_records", "kind": kind, "items": items,
++                           "next_cursor": _next(scope, kind, position, last) if last is not None else None}
++                # Serialize first, then audit, then exit the owned transaction.
++                # No successful response leaves this function before COMMIT.
++                response = JSONResponse(payload, headers=_HEADERS)
++                _audit(cur, scope=scope, kind=kind, items=items, read_started_at=now, cutoff=position["cutoff"])
++        return response
++    except CursorRejected:
++        return JSONResponse({"detail": "The record page is unavailable. Reload the record view."}, status_code=409, headers=_HEADERS)
++    except HTTPException as exc:
++        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=_HEADERS)
++    except (psycopg.Error, ValueError, KeyError, TypeError):
++        return JSONResponse({"detail": _UNAVAILABLE}, status_code=503, headers=_HEADERS)
+--- /dev/null
++++ files/packages/spine/tests/test_member_record.py
+@@ -0,0 +1,339 @@
++"""Prospective ASGI/PostgreSQL tests; no allocator, migration application or run.
++
++Root must compose the named candidate modules, provide MEMBER_RECORD_ADMIN_DSN
++and MEMBER_RECORD_APP_DSN, and apply the reviewed fixture SQL. Notice rows below
++are explicitly synthetic read fixtures, not a qualification of SIS or send.
++"""
++import json
++import os
++import unittest
++from contextlib import contextmanager
++from unittest.mock import patch
++from uuid import uuid4
++
++import psycopg
++from fastapi.testclient import TestClient
++
++from packages.spine.api import app as api, member_record, member_session
++from packages.spine.notify.compose import artifact_hash
++from packages.spine.store.fold import fold_staging
++
++
++PASSWORD = "fictional-record-password"
++
++
++class MemberRecord(unittest.TestCase):
++    def setUp(self):
++        self.tenant, self.member, self.other = [str(uuid4()) for _ in range(3)]
++        self.env = patch.dict(os.environ, {
++            "SPINE_TENANT_ID": self.tenant,
++            "SPINE_DATABASE_URL": os.environ["MEMBER_RECORD_APP_DSN"],
++        })
++        self.env.start()
++        self.addCleanup(self.env.stop)
++        with self.admin() as conn:
++            self.add_tenant(conn, self.tenant)
++            self.add_member(conn, self.tenant, self.member)
++            self.add_member(conn, self.tenant, self.other)
++        if not any(getattr(r, "path", None) == "/api/member/record" for r in api.app.routes):
++            api.app.include_router(member_record.router)
++        self.client = TestClient(api.app, base_url="https://member.example.edu")
++        self.addCleanup(self.client.close)
++        seam = patch.object(api, "_conn", self.connection)
++        seam.start()
++        self.addCleanup(seam.stop)
++        safety = patch.object(api, "_safety_line_elevated", return_value=False)
++        safety.start()
++        self.addCleanup(safety.stop)
++
++    @contextmanager
++    def admin(self):
++        with psycopg.connect(os.environ["MEMBER_RECORD_ADMIN_DSN"], autocommit=True) as conn:
++            yield conn
++
++    @contextmanager
++    def connection(self):
++        with psycopg.connect(os.environ["MEMBER_RECORD_APP_DSN"], autocommit=True) as conn:
++            self.assertEqual(conn.execute("SELECT rolsuper,rolbypassrls FROM pg_roles "
++                                          "WHERE rolname=current_user").fetchone(), (False, False))
++            yield conn
++
++    def add_tenant(self, conn, tenant):
++        conn.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) "
++                     "VALUES(%s,%s,'Fictional record campus',true)", (tenant, "record-" + tenant))
++
++    def add_member(self, conn, tenant, member):
++        conn.execute("INSERT INTO spine.members(tenant_id,member_id,identity_namespace,subject,"
++                     "handle,display_name,password_hash) VALUES(%s,%s,'synthetic-local',%s,%s,"
++                     "'Fictional member',crypt(%s,gen_salt('bf')))",
++                     (tenant, member, member, member, PASSWORD))
++
++    def login(self, member=None):
++        response = self.client.post("/api/member/session/login", json={
++            "handle": member or self.member, "password": PASSWORD})
++        self.assertEqual(response.status_code, 200, response.text)
++        return response.json()
++
++    def submit(self, identity=None, contact=None):
++        body = {"request_id": str(uuid4()), "content_text": "The fictional access ramp needs repair."}
++        if contact is not None:
++            body["reporter_ref"] = contact
++        headers = ({"X-Libration-Report-Scope": identity["tenant_id"] + "/" + identity["session_id"]}
++                   if identity else {})
++        response = self.client.post("/api/reports", json=body, headers=headers)
++        self.assertEqual(response.status_code, 200, response.text)
++        receipt = response.json()["receipt_id"]
++        with self.admin() as conn:
++            row = conn.execute("SELECT report_id,original_card_id,comparison_available FROM "
++                               "spine.intake_receipts WHERE tenant_id=%s AND receipt_id=%s",
++                               (os.environ["SPINE_TENANT_ID"], receipt)).fetchone()
++        self.assertIsNotNone(row[0], "This fixture needs actual admitted reports, not only receipts.")
++        self.assertTrue(row[2], "The accepted source was unexpectedly retired.")
++        return {"receipt": receipt, "report": str(row[0]), "card": str(row[1])}
++
++    def read(self, kind="reports", cursor=None):
++        params = {"kind": kind}
++        if cursor is not None:
++            params["cursor"] = cursor
++        return self.client.get("/api/member/record", params=params)
++
++    def audit(self):
++        with self.admin() as conn:
++            return conn.execute("SELECT payload FROM spine.event_staging WHERE tenant_id=%s "
++                                "AND literal='access.member_view' ORDER BY created_at,staging_id",
++                                (self.tenant,)).fetchall()
++
++    def assert_page(self, response, kind="reports"):
++        self.assertEqual(response.status_code, 200, response.text)
++        self.assertEqual(response.headers.get("cache-control"), "no-store")
++        body = response.json()
++        self.assertEqual(set(body), {"version", "scope", "pagination_cutoff", "read_started_at", "coverage", "kind", "items", "next_cursor"})
++        self.assertEqual(body["version"], "member-record/v1")
++        self.assertEqual(body["coverage"], "retained_authorized_records")
++        self.assertEqual(body["kind"], kind)
++        return body
++
++    def stage_disposition(self, card, reason="Another person's private detail.", code="not_campus"):
++        with self.admin() as conn:
++            conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
++            conn.execute("INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) "
++                         "VALUES(%s,%s,'report.dispositioned',%s)",
++                         (self.tenant, card, json.dumps({"disposition": code, "disposition_reason": reason,
++                                                       "_actor": {"type": "human", "ref": "fictional-reviewer"}})))
++            fold_staging(conn, tenant_id=self.tenant)
++
++    def notice_fixture(self, members, *, body="Use the other fictional entrance.", corrupt_hash=False):
++        """Synthetic approved read fixture; does not impersonate a send run."""
++        with self.admin() as conn:
++            conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
++            card = conn.execute("INSERT INTO spine.cards(tenant_id,base) VALUES(%s,'triaged') "
++                                "RETURNING card_id", (self.tenant,)).fetchone()[0]
++            conn.execute("INSERT INTO spine.audiences(tenant_id,card_id,audience_idx) VALUES(%s,%s,0)",
++                         (self.tenant, card))
++            notice = conn.execute("INSERT INTO spine.notices(tenant_id,card_id,audience_idx,owner_ref) "
++                                  "VALUES(%s,%s,0,'fictional-owner') RETURNING notice_id",
++                                  (self.tenant, card)).fetchone()[0]
++            traces = []
++            for member in members:
++                ref = conn.execute("INSERT INTO spine.memberships(tenant_id,member_ref,entity_ref,relation,"
++                                   "valid_from,source,as_of,mirrored_at) VALUES(%s,%s,%s,'residence',"
++                                   "now()-interval '1 day','fictional.canonical',now(),now()) RETURNING membership_id",
++                                   (self.tenant, member, "space-" + str(notice))).fetchone()[0]
++                traces.append({"reason_refs": [str(ref)]})
++            release = conn.execute("SELECT release_id FROM spine.releases WHERE kind='graph' "
++                                   "ORDER BY release_id LIMIT 1").fetchone()[0]
++            snap = conn.execute("INSERT INTO spine.impact_snapshots(tenant_id,card_id,criteria_version,"
++                                "graph_release_ref,memberships_digest,threshold_versions,recipient_count,inclusion_traces) "
++                                "VALUES(%s,%s,'fictional-member-record/v1',%s,%s,'{}',%s,%s) RETURNING snapshot_id",
++                                (self.tenant, card, release, bytes(32), len(members), json.dumps(traces))).fetchone()[0]
++            own = conn.execute("SELECT template_release,template_id,template_slots,instruction FROM spine.notices "
++                               "WHERE tenant_id=%s AND notice_id=%s", (self.tenant, notice)).fetchone()
++            artifact = {"snapshot_id": str(snap), "recipient_count": len(members),
++                        "criteria_version": "fictional-member-record/v1", "criteria_trace": [],
++                        "sample": [], "sample_suppressed": True, "k_threshold": 3,
++                        "template_release": own[0], "template_id": own[1], "template_slots": own[2],
++                        "instruction": own[3], "rendered_body": body, "link_rule": "fictional-read-fixture"}
++            digest = bytes(32) if corrupt_hash else artifact_hash(artifact)
++            approval = conn.execute("INSERT INTO spine.approvals(tenant_id,card_id,approver_ref,reason,"
++                                    "rendering_hash,artifact) VALUES(%s,%s,'fictional-approver','fixture only',%s,%s) "
++                                    "RETURNING approval_id", (self.tenant, card, digest, json.dumps(artifact))).fetchone()[0]
++            conn.execute("UPDATE spine.notices SET approval_id=%s,state='dispatching',expiry=now()+interval '1 day' "
++                         "WHERE tenant_id=%s AND notice_id=%s", (approval, self.tenant, notice))
++            for member in members:
++                conn.execute("INSERT INTO spine.delivery_projections(tenant_id,notice_id,recipient_ref,channel,state,endpoint) "
++                             "VALUES(%s,%s,%s,'sms','endpoint_suppressed','+15550100001')",
++                             (self.tenant, notice, member))
++        return str(notice)
++
++    def test_empty_view_commits_exact_member_audit(self):
++        identity = self.login()
++        body = self.assert_page(self.read())
++        self.assertEqual(body["items"], [])
++        self.assertEqual(body["scope"], {k: identity[k] for k in ("tenant_id", "member_id", "session_id")})
++        logs = self.audit()
++        self.assertEqual(len(logs), 1)
++        self.assertEqual(logs[0][0]["_actor"], {"type": "human", "ref": self.member})
++        self.assertEqual(logs[0][0]["object_refs"], [])
++
++    def test_actual_acceptance_cross_person_and_foreign_tenant(self):
++        mine = self.submit(self.login())
++        other = self.submit(self.login(self.other))
++        foreign_tenant, foreign_member = str(uuid4()), str(uuid4())
++        with self.admin() as conn:
++            self.add_tenant(conn, foreign_tenant)
++            self.add_member(conn, foreign_tenant, foreign_member)
++        with patch.dict(os.environ, {"SPINE_TENANT_ID": foreign_tenant}):
++            foreign = self.submit(self.login(foreign_member))
++        self.login()
++        body = self.assert_page(self.read())
++        self.assertEqual([i["report_id"] for i in body["items"]], [mine["report"]])
++        self.assertNotIn(other["report"], json.dumps(body))
++        self.assertNotIn(foreign["report"], json.dumps(body))
++        self.assertEqual(self.audit()[-1][0]["object_refs"], ["report:" + mine["report"]])
++
++    def test_old_logout_does_not_remove_owned_report(self):
++        first = self.login()
++        mine = self.submit(first)
++        self.assertEqual(self.client.post("/api/member/session/logout").status_code, 200)
++        second = self.login()
++        self.assertNotEqual(first["session_id"], second["session_id"])
++        body = self.assert_page(self.read())
++        self.assertEqual(body["items"][0]["report_id"], mine["report"])
++
++    def test_unverified_uuid_text_and_mutated_source_are_excluded(self):
++        unverified = self.submit(contact=self.member)
++        mine = self.submit(self.login())
++        with self.admin() as conn:
++            conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
++            conn.execute("UPDATE spine.reports SET provenance=provenance || '{\"fixture_change\":true}' "
++                         "WHERE tenant_id=%s AND report_id=%s", (self.tenant, mine["report"]))
++            self.assertFalse(conn.execute("SELECT comparison_available FROM spine.intake_receipts "
++                                          "WHERE tenant_id=%s AND receipt_id=%s", (self.tenant, mine["receipt"])).fetchone()[0])
++        self.assertEqual(self.assert_page(self.read())["items"], [])
++        self.assertNotEqual(unverified["report"], mine["report"])
++
++    def test_merged_origin_does_not_borrow_destination_disposition(self):
++        mine = self.submit(self.login())
++        other = self.submit(self.login(self.other))
++        self.stage_disposition(other["card"])
++        with self.admin() as conn:
++            conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
++            conn.execute("UPDATE spine.reports SET card_id=%s WHERE tenant_id=%s AND report_id=%s",
++                         (other["card"], self.tenant, mine["report"]))
++        self.login()
++        row = self.assert_page(self.read())["items"][0]
++        self.assertEqual(row["report_id"], mine["report"])
++        self.assertEqual(row["disposition"]["state"], "not_recorded")
++        self.stage_disposition(mine["card"])
++        row = self.assert_page(self.read())["items"][0]
++        self.assertEqual(row["disposition"]["code"], "not_campus")
++        self.assertEqual(row["disposition"]["reason"], {"availability": "withheld", "text": None})
++        self.assertNotIn("private detail", json.dumps(row))
++
++    def test_unknown_disposition_is_unavailable_not_invented(self):
++        mine = self.submit(self.login())
++        self.stage_disposition(mine["card"], code="fixture_unknown")
++        disposition = self.assert_page(self.read())["items"][0]["disposition"]
++        self.assertEqual(disposition["state"], "unavailable")
++        self.assertIsNone(disposition["code"])
++
++    def test_bounded_pages_and_cursor_scope(self):
++        identity = self.login()
++        submissions = [self.submit(identity) for _ in range(21)]
++        submitted = {item["report"] for item in submissions}
++        first = self.assert_page(self.read())
++        self.assertEqual(len(first["items"]), 20)
++        cursor = first["next_cursor"]
++        self.assertIsInstance(cursor, str)
++        self.stage_disposition(submissions[0]["card"])
++        second = self.assert_page(self.read(cursor=cursor))
++        self.assertEqual(len(second["items"]), 1)
++        self.assertEqual(second["items"][0]["disposition"]["code"], "not_campus")
++        self.assertIsNone(second["next_cursor"])
++        self.assertEqual({i["report_id"] for i in first["items"] + second["items"]}, submitted)
++        self.assertEqual(self.read("notices", cursor).status_code, 409)
++        self.login(self.other)
++        self.assertEqual(self.read(cursor=cursor).status_code, 409)
++        self.login()
++        for bad in ("!", "a" * 2000, cursor):
++            self.assertIn(self.read(cursor=bad).status_code, (409, 422))
++
++    def test_missing_invalid_session_and_authority_query_are_refused(self):
++        self.assertEqual(self.read().status_code, 401)
++        self.client.cookies.set(member_session.SESSION_COOKIE, "invalid")
++        self.assertEqual(self.read().status_code, 401)
++        self.client.cookies.clear()
++        self.login()
++        for params in ({"kind": "reports", "member_id": self.other},
++                       [("kind", "reports"), ("kind", "notices")],
++                       {"kind": "reports", "tenant_id": str(uuid4())}):
++            result = self.client.get("/api/member/record", params=params)
++            self.assertEqual(result.status_code, 422)
++            self.assertEqual(result.headers.get("cache-control"), "no-store")
++        self.assertEqual(self.audit(), [])
++
++    def test_notice_real_source_is_not_claimed_qualified(self):
++        self.login()
++        with self.admin() as conn:
++            conn.execute("UPDATE spine.tenants SET synthetic=false WHERE tenant_id=%s", (self.tenant,))
++        response = self.read("notices")
++        self.assertEqual(response.status_code, 503)
++        self.assertEqual(self.audit(), [])
++
++    def test_own_notice_words_and_delivery_exclude_other_recipients(self):
++        notice = self.notice_fixture([self.member, self.other])
++        self.login()
++        body = self.assert_page(self.read("notices"), "notices")
++        self.assertEqual(len(body["items"]), 1)
++        item = body["items"][0]
++        self.assertEqual(item["notice_id"], notice)
++        self.assertEqual(item["guidance"], {"availability": "available", "text": "Use the other fictional entrance."})
++        self.assertEqual(item["deliveries"], [{"channel": "sms", "state": "endpoint_suppressed"}])
++        for excluded in (self.other, "+15550100001", "fictional-approver", "reason_refs", "criteria_trace"):
++            self.assertNotIn(excluded, json.dumps(body))
++        self.assertEqual(self.audit()[-1][0]["object_refs"], ["notice:" + notice])
++
++    def test_later_page_names_cutoff_separately_from_live_notice_state(self):
++        oldest = self.notice_fixture([self.member])
++        for _ in range(20):
++            self.notice_fixture([self.member])
++        self.login()
++        first = self.assert_page(self.read("notices"), "notices")
++        self.assertEqual(len(first["items"]), 20)
++        self.assertNotIn(oldest, [i["notice_id"] for i in first["items"]])
++        with self.admin() as conn:
++            conn.execute("UPDATE spine.notices SET state='expired' WHERE tenant_id=%s AND notice_id=%s",
++                         (self.tenant, oldest))
++        second = self.assert_page(self.read("notices", first["next_cursor"]), "notices")
++        self.assertEqual(second["pagination_cutoff"], first["pagination_cutoff"])
++        self.assertGreaterEqual(second["read_started_at"], first["read_started_at"])
++        self.assertEqual([(i["notice_id"], i["lifecycle"]) for i in second["items"]], [(oldest, "expired")])
++
++    def test_corrupt_approval_and_unsigned_recipient_do_not_release_guidance(self):
++        self.notice_fixture([self.member], body="Must remain unavailable.", corrupt_hash=True)
++        other_notice = self.notice_fixture([self.other])
++        with self.admin() as conn:
++            conn.execute("INSERT INTO spine.delivery_projections(tenant_id,notice_id,recipient_ref,channel,state) "
++                         "VALUES(%s,%s,%s,'sms','endpoint_suppressed')", (self.tenant, other_notice, self.member))
++        self.login()
++        body = self.assert_page(self.read("notices"), "notices")
++        self.assertNotIn("Must remain unavailable.", json.dumps(body))
++        self.assertTrue(all(i["guidance"] == {"availability": "unavailable", "text": None} for i in body["items"]))
++
++    def test_audit_write_and_commit_failure_release_no_successful_body(self):
++        mine = self.submit(self.login())
++        original = member_record.tenant_connection
++        for phase in ("insert", "commit"):
++            @contextmanager
++            def failing(tenant):
++                with original(tenant) as conn:
++                    conn.execute("SELECT set_config('member_record_test.fail_phase',%s,true)", (phase,))
++                    yield conn
++            before = len(self.audit())
++            with patch.object(member_record, "tenant_connection", failing):
++                response = self.read()
++            self.assertEqual(response.status_code, 503, response.text)
++            self.assertEqual(response.headers.get("cache-control"), "no-store")
++            self.assertNotIn(mine["report"], response.text)
++            self.assertNotIn("items", response.json())
++            self.assertEqual(len(self.audit()), before)
+--- /dev/null
++++ files/packages/spine/tests/test_member_record_correction.py
+@@ -0,0 +1,30 @@
++"""Additive test prepared before the current correction-anchor compatibility fix.
++
++Select only the named new method; the inherited original suite is selected from
++its original module. No API/DB execution has occurred.
++"""
++from unittest.mock import patch
++from uuid import uuid4
++
++from packages.spine.correction_origin import FORMAT
++from packages.spine.tests import test_member_record as original
++
++
++class MemberRecordCorrection(original.MemberRecord):
++    def test_versioned_correction_cannot_borrow_another_obligation_anchor(self):
++        real_hash = original.artifact_hash
++
++        def different_anchor(artifact):
++            artifact.update({"artifact_format": FORMAT, "correction_origin": {
++                "source_notice_id": str(uuid4()), "source_approval_id": str(uuid4()),
++                "source_snapshot_id": str(uuid4()), "source_audience_idx": 0,
++                "anchor_card_id": str(uuid4()), "anchor_audience_idx": 0,
++            }})
++            return real_hash(artifact)
++
++        with patch.object(original, "artifact_hash", different_anchor):
++            self.notice_fixture([self.member], body="Wrong obligation must not release these words.")
++        self.login()
++        body = self.assert_page(self.read("notices"), "notices")
++        self.assertEqual(len(body["items"]), 1)
++        self.assertEqual(body["items"][0]["guidance"], {"availability": "unavailable", "text": None})
+--- /dev/null
++++ fixture.sql
+@@ -0,0 +1,26 @@
++-- Disposable test database only. No product migration or live configuration.
++-- The runner applies this after the existing receipt and member schemas.
++BEGIN;
++CREATE FUNCTION spine.member_record_test_insert_failure() RETURNS trigger
++LANGUAGE plpgsql AS $$ BEGIN
++    IF NEW.literal='access.member_view'
++       AND current_setting('member_record_test.fail_phase',true)='insert' THEN
++        RAISE EXCEPTION 'Fictional access audit insert failure';
++    END IF;
++    RETURN NEW;
++END $$;
++CREATE TRIGGER member_record_test_insert_failure BEFORE INSERT ON spine.event_staging
++FOR EACH ROW EXECUTE FUNCTION spine.member_record_test_insert_failure();
++
++CREATE FUNCTION spine.member_record_test_commit_failure() RETURNS trigger
++LANGUAGE plpgsql AS $$ BEGIN
++    IF NEW.literal='access.member_view'
++       AND current_setting('member_record_test.fail_phase',true)='commit' THEN
++        RAISE EXCEPTION 'Fictional access audit commit failure';
++    END IF;
++    RETURN NULL;
++END $$;
++CREATE CONSTRAINT TRIGGER member_record_test_commit_failure AFTER INSERT ON spine.event_staging
++DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
++EXECUTE FUNCTION spine.member_record_test_commit_failure();
++COMMIT;

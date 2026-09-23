@@ -1,0 +1,15 @@
+Python=3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; image=sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a; owned worker=spine-intake-test-pg-4303; port=9804
+test_child_ends_first_parent_wait_rechecks_and_other_cards_do_not_contaminate (probes.ActualStateIndependent.test_child_ends_first_parent_wait_rechecks_and_other_cards_do_not_contaminate) ... ok
+test_child_update_started_first_cannot_commit_after_terminal_wins (probes.ActualStateIndependent.test_child_update_started_first_cannot_commit_after_terminal_wins) ... ok
+test_failed_json_after_update_rolls_back_savepoint_then_real_action_succeeds (probes.ActualStateIndependent.test_failed_json_after_update_rolls_back_savepoint_then_real_action_succeeds) ... ok
+test_reviewed_ack_engine_has_no_late_existing_child_row_wait (probes.ActualStateIndependent.test_reviewed_ack_engine_has_no_late_existing_child_row_wait) ... ok
+test_reviewed_dispatch_refreshes_authority_after_parent_wait_before_ack (probes.ActualStateIndependent.test_reviewed_dispatch_refreshes_authority_after_parent_wait_before_ack) ... ok
+test_same_transaction_ending_and_signed_sparse_refs_are_actual (probes.ActualStateIndependent.test_same_transaction_ending_and_signed_sparse_refs_are_actual) ... ok
+test_tenant_confusion_and_missing_parent_refuse_before_state_details (probes.ActualStateIndependent.test_tenant_confusion_and_missing_parent_refuse_before_state_details) ... ok
+test_two_engines_only_winner_has_effect_and_event (probes.ActualStateIndependent.test_two_engines_only_winner_has_effect_and_event) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.263s
+
+OK
+Owned worker4303 absent after label-checked cleanup with volumes.

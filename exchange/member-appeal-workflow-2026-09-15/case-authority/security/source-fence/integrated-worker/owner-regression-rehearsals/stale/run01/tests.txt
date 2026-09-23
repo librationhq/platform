@@ -1,0 +1,11 @@
+test_concurrent_duplicate_openings_wait_on_real_rows_and_create_one_unit (stale_owner_tests.StaleOwnershipContracts.test_concurrent_duplicate_openings_wait_on_real_rows_and_create_one_unit) ... ok
+test_direct_helper_retains_caller_control_and_missing_fence_refuses_before_task (stale_owner_tests.StaleOwnershipContracts.test_direct_helper_retains_caller_control_and_missing_fence_refuses_before_task) ... ok
+test_entry_refusals_preserve_caller_and_inherited_writer_context_is_not_readiness (stale_owner_tests.StaleOwnershipContracts.test_entry_refusals_preserve_caller_and_inherited_writer_context_is_not_readiness) ... ok
+test_late_and_deferred_refusal_preserve_notice_prefix_and_retry_only_remainder (stale_owner_tests.StaleOwnershipContracts.test_late_and_deferred_refusal_preserve_notice_prefix_and_retry_only_remainder) ... ok
+test_source_fence_precedes_task_fk_and_terminal_race_keeps_existing_check (stale_owner_tests.StaleOwnershipContracts.test_source_fence_precedes_task_fk_and_terminal_race_keeps_existing_check) ... ok
+test_three_actual_arms_exact_payloads_one_checkout_distinct_commits_and_idempotence (stale_owner_tests.StaleOwnershipContracts.test_three_actual_arms_exact_payloads_one_checkout_distinct_commits_and_idempotence) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.096s
+
+OK

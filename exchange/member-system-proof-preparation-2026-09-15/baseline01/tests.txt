@@ -1,0 +1,84 @@
+test_broken_tenant_token_fails (independent_contract_tests.TenantHeadContract.test_broken_tenant_token_fails) ... ok
+test_card_only_new_format_with_both_anchor_types_passes (independent_contract_tests.TenantHeadContract.test_card_only_new_format_with_both_anchor_types_passes) ... ok
+test_card_token_cannot_be_replayed_as_tenant_timestamp (independent_contract_tests.TenantHeadContract.test_card_token_cannot_be_replayed_as_tenant_timestamp) ... ok
+test_checkpoint_head_hash_is_exact_32_bytes (independent_contract_tests.TenantHeadContract.test_checkpoint_head_hash_is_exact_32_bytes) ... ok
+test_checkpoint_head_seq_is_positive_postgres_bigint_not_bool (independent_contract_tests.TenantHeadContract.test_checkpoint_head_seq_is_positive_postgres_bigint_not_bool) ... ok
+test_checkpoint_must_match_exact_final_head (independent_contract_tests.TenantHeadContract.test_checkpoint_must_match_exact_final_head) ... ok
+test_checkpoint_requires_canonical_uuid (independent_contract_tests.TenantHeadContract.test_checkpoint_requires_canonical_uuid) ... ok
+test_checkpoint_tenant_must_match_chain_even_with_valid_foreign_tenant_digest (independent_contract_tests.TenantHeadContract.test_checkpoint_tenant_must_match_chain_even_with_valid_foreign_tenant_digest) ... ok
+test_checkpoint_version_is_exact_integer_one (independent_contract_tests.TenantHeadContract.test_checkpoint_version_is_exact_integer_one) ... ok
+test_domain_terminator_uuid_and_big_endian_sequence_are_signed (independent_contract_tests.TenantHeadContract.test_domain_terminator_uuid_and_big_endian_sequence_are_signed) ... ok
+test_empty_new_export_never_proves_something (independent_contract_tests.TenantHeadContract.test_empty_new_export_never_proves_something) ... ok
+test_legacy_card_only_remains_valid_with_unpinned_warning (independent_contract_tests.TenantHeadContract.test_legacy_card_only_remains_valid_with_unpinned_warning) ... ok
+test_legacy_format_does_not_gain_system_coverage_from_extra_field (independent_contract_tests.TenantHeadContract.test_legacy_format_does_not_gain_system_coverage_from_extra_field) ... ok
+test_mixed_new_format_retains_card_and_system_coverage (independent_contract_tests.TenantHeadContract.test_mixed_new_format_retains_card_and_system_coverage) ... FAIL
+test_new_bundle_obeys_exact_external_expected_head (independent_contract_tests.TenantHeadContract.test_new_bundle_obeys_exact_external_expected_head) ... FAIL
+test_new_format_card_only_still_requires_tenant_checkpoint (independent_contract_tests.TenantHeadContract.test_new_format_card_only_still_requires_tenant_checkpoint) ... FAIL
+test_new_format_without_checkpoint_field_fails (independent_contract_tests.TenantHeadContract.test_new_format_without_checkpoint_field_fails) ... ok
+test_new_format_without_checkpoints_fails (independent_contract_tests.TenantHeadContract.test_new_format_without_checkpoints_fails) ... ok
+test_new_timestamp_does_not_excuse_broken_chain_linkage (independent_contract_tests.TenantHeadContract.test_new_timestamp_does_not_excuse_broken_chain_linkage) ... ok
+test_new_timestamp_does_not_excuse_noncanonical_columns (independent_contract_tests.TenantHeadContract.test_new_timestamp_does_not_excuse_noncanonical_columns) ... ok
+test_older_valid_head_is_not_a_claim_of_current_completeness (independent_contract_tests.TenantHeadContract.test_older_valid_head_is_not_a_claim_of_current_completeness) ... FAIL
+test_reordered_input_list_is_sorted_without_losing_sequence_guarantee (independent_contract_tests.TenantHeadContract.test_reordered_input_list_is_sorted_without_losing_sequence_guarantee) ... FAIL
+test_same_tenant_is_required_despite_valid_rehashed_chain_and_signature (independent_contract_tests.TenantHeadContract.test_same_tenant_is_required_despite_valid_rehashed_chain_and_signature) ... ok
+test_seq_is_contiguous_unique_positive_integer (independent_contract_tests.TenantHeadContract.test_seq_is_contiguous_unique_positive_integer) ... ok
+test_system_only_new_format_is_covered (independent_contract_tests.TenantHeadContract.test_system_only_new_format_is_covered) ... FAIL
+test_tenant_timestamp_cannot_replace_any_card_proof_layer (independent_contract_tests.TenantHeadContract.test_tenant_timestamp_cannot_replace_any_card_proof_layer) ... ok
+test_trusted_ca_is_external_even_when_bundle_claims_another (independent_contract_tests.TenantHeadContract.test_trusted_ca_is_external_even_when_bundle_claims_another) ... ok
+test_unknown_format_cannot_enable_system_coverage (independent_contract_tests.TenantHeadContract.test_unknown_format_cannot_enable_system_coverage) ... ok
+test_wrong_hash_token_cannot_cover_correct_claimed_head (independent_contract_tests.TenantHeadContract.test_wrong_hash_token_cannot_cover_correct_claimed_head) ... ok
+
+======================================================================
+FAIL: test_mixed_new_format_retains_card_and_system_coverage (independent_contract_tests.TenantHeadContract.test_mixed_new_format_retains_card_and_system_coverage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py", line 219, in test_mixed_new_format_retains_card_and_system_coverage
+    self.assertTrue(result.ok, result.detail)
+AssertionError: False is not true : event seq 2 (card None) is covered by no verified checkpoint — it cannot ride inside a green proof
+
+======================================================================
+FAIL: test_new_bundle_obeys_exact_external_expected_head (independent_contract_tests.TenantHeadContract.test_new_bundle_obeys_exact_external_expected_head)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py", line 259, in test_new_bundle_obeys_exact_external_expected_head
+    self.assertTrue(result.ok, result.detail)
+AssertionError: False is not true : event seq 2 (card None) is covered by no verified checkpoint — it cannot ride inside a green proof
+
+======================================================================
+FAIL: test_new_format_card_only_still_requires_tenant_checkpoint (independent_contract_tests.TenantHeadContract.test_new_format_card_only_still_requires_tenant_checkpoint)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py", line 224, in test_new_format_card_only_still_requires_tenant_checkpoint
+    self.rejected(bundle)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py", line 203, in rejected
+    self.assertFalse(result.ok, result.detail)
+AssertionError: True is not false : 2 anchored card(s); all 3 events covered and verified (HEAD NOT PINNED — a deleted trailing card is undetectable; pin the head out of band to close it)
+
+======================================================================
+FAIL: test_older_valid_head_is_not_a_claim_of_current_completeness (independent_contract_tests.TenantHeadContract.test_older_valid_head_is_not_a_claim_of_current_completeness)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py", line 269, in test_older_valid_head_is_not_a_claim_of_current_completeness
+    self.assertTrue(result.ok, result.detail)
+AssertionError: False is not true : no checkpoint verified — the export anchors nothing, so it proves nothing
+
+======================================================================
+FAIL: test_reordered_input_list_is_sorted_without_losing_sequence_guarantee (independent_contract_tests.TenantHeadContract.test_reordered_input_list_is_sorted_without_losing_sequence_guarantee)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py", line 277, in test_reordered_input_list_is_sorted_without_losing_sequence_guarantee
+    self.assertTrue(self.verify(bundle).ok)
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_system_only_new_format_is_covered (independent_contract_tests.TenantHeadContract.test_system_only_new_format_is_covered)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py", line 214, in test_system_only_new_format_is_covered
+    self.assertTrue(result.ok, result.detail)
+AssertionError: False is not true : no checkpoint verified — the export anchors nothing, so it proves nothing
+
+----------------------------------------------------------------------
+Ran 29 tests in 0.865s
+
+FAILED (failures=6)

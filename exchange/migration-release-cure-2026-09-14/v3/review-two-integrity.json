@@ -1,0 +1,78 @@
+{
+  "exact_old_new_unicode_source": true,
+  "runs": {
+    "unicode": {
+      "container": "libration-migration-cure-b13906288e71",
+      "postgres": "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "cleanup": {
+        "returncode": 0,
+        "stdout": "libration-migration-cure-b13906288e71\n",
+        "stderr": ""
+      },
+      "observations": {
+        "test_unicode_identifier_before_literal": {
+          "source": "BEGIN;\nCREATE SCHEMA IF NOT EXISTS spine;\nCREATE TABLE IF NOT EXISTS spine.schema_migrations (\n version text PRIMARY KEY, file_sha256 text NOT NULL,\n applied_at timestamptz NOT NULL DEFAULT now());\nCREATE TABLE IF NOT EXISTS spine.probe_effects (id int NOT NULL);\nINSERT INTO spine.probe_effects VALUES (1);\nCREATE DOMAIN éE AS text;\nSELECT éE'first\\'; COMMIT; --';\nSELECT missing_review_unicode_function();\nINSERT INTO spine.schema_migrations (version,file_sha256)\n VALUES ('0001','(computed by the apply harness at apply time)')\n ON CONFLICT (version) DO NOTHING;\nCOMMIT;\n",
+          "result": {
+            "test": "__main__.UnicodeBoundary.test_unicode_identifier_before_literal",
+            "label": "case_98bf0afbef54",
+            "mode": "normal",
+            "returncode": 1,
+            "stdout": "",
+            "stderr": "migrate: REFUSED: non-ASCII unquoted SQL tokens are unsupported; quote Unicode identifiers\n"
+          },
+          "schema_survives": "f",
+          "ledger": "no schema",
+          "effects": "no effects",
+          "retry": null
+        }
+      },
+      "invocations": 1,
+      "network": "none",
+      "memory": 1073741824,
+      "nano_cpus": 2000000000,
+      "pid_limit": 128,
+      "read_only": true,
+      "ports": {},
+      "binds": null
+    },
+    "controls": {
+      "container": "libration-migration-cure-822eb7d1bc69",
+      "postgres": "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "cleanup": {
+        "returncode": 0,
+        "stdout": "libration-migration-cure-822eb7d1bc69\n",
+        "stderr": ""
+      },
+      "observations": {
+        "test_unicode_quoted_regions_preserve_text_and_hash": {
+          "source": "BEGIN;\nCREATE SCHEMA IF NOT EXISTS spine;\nCREATE TABLE IF NOT EXISTS spine.schema_migrations (\n version text PRIMARY KEY, file_sha256 text NOT NULL,\n applied_at timestamptz NOT NULL DEFAULT now());\nCREATE TABLE IF NOT EXISTS spine.probe_effects (id int NOT NULL);\nINSERT INTO spine.probe_effects VALUES (1);\n-- café éE' COMMIT; 世界 🕊\n/* outer café /* nested 漢E' COMMIT; */ end */\nCREATE DOMAIN \"éE\" AS text;\nCREATE FUNCTION spine.\"résumé\"() RETURNS text LANGUAGE sql AS $body$\n SELECT 'café 世界';\n$body$;\nCREATE TABLE spine.\"café\" (txt text, typed text, body text);\nINSERT INTO spine.\"café\" VALUES ('café — 世界 🕊', \"éE\"'first\\', spine.\"résumé\"());\n\nINSERT INTO spine.schema_migrations (version,file_sha256)\n VALUES ('0001','(computed by the apply harness at apply time)')\n ON CONFLICT (version) DO NOTHING;\nCOMMIT;\n",
+          "result": {
+            "test": "__main__.ReviewControls.test_unicode_quoted_regions_preserve_text_and_hash",
+            "label": "case_94d14673a1ec",
+            "mode": "normal",
+            "returncode": 0,
+            "stdout": "migrate: captured 1 migration files before connecting\nmigrate: applied 0001_probe.sql sha 85a68461bb38d484c2aa5c5737dff37c1edf9aee152015a5b113b5177124fc23\nmigrate: verified 1 captured migrations; previously applied 0\n",
+            "stderr": ""
+          },
+          "stored": "café — 世界 🕊|first\\|café 世界"
+        }
+      },
+      "invocations": 13,
+      "network": "none",
+      "memory": 1073741824,
+      "nano_cpus": 2000000000,
+      "pid_limit": 128,
+      "read_only": true,
+      "ports": {},
+      "binds": null
+    }
+  },
+  "hashes": {
+    "review-two-controls-results.json": "7ad36ec8066f0a61e016348598c3e6f6adad00483e22a715e940d89cc22d317f",
+    "review-two-controls-tests.txt": "1894349d801930b165a887733a7f74efde6b71c24e47194b5429c8cf439549b7",
+    "review-two-controls.py": "c3a2ea6914901d3620226cb74be95ec7975fd99794c96d6e0dc5955b975822f4",
+    "review-two-source-check.json": "16da8f2e18382ee03652af413345657f5bc6548018c01e691ae7f37449cbb7e7",
+    "review-two-unicode-results.json": "7f8c62557a60e6aad5b7f878a9f09f11a23fd16b9fa8baba33c321d15b61b192",
+    "review-two-unicode-tests.txt": "877fbd9de5de10dc66bc1904725542907d5c9c91d7dff7cab5a7d9561f2247c2"
+  }
+}

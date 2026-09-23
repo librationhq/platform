@@ -1,0 +1,13 @@
+# Evidence candidate01 preparation status
+
+2026-09-23. Maker `/root/whole_regression_review`. T0/off-cliff static preparation only. Candidate01 is ready for independent source review, not selected/enabled runtime, production adoption or landing. No old product, pipeline/worker, frozen preparation, canon/Git or parked package was modified.
+
+The candidate implements the declared evidence interfaces and additive fictional schema. It retains exact closed queue facts alongside the original conclusion and publishes the original observation through a stable staging association, with ordinary existing fold receipts. It reads historical facts without current qualification or mutable provider-health lookup, preserves unknown U1 and unresolved accepted-use outcomes, and admits no new human/outward act.
+
+Schema review must examine the new deferred requirement on every newly inserted conclusion, exact pending payload comparison, role ownership/forced RLS, historical source locks, observation source reuse/update and direct-fold guards. The schema intentionally requires root's explicit integration before the existing whole-worker suite can run with it. It must not be slipped into an old frozen SQL recipe. No production table/function grant is supplied; the separate unselected fixture grants are solely the existing fictional attempt roles.
+
+The missing runner-owned use-refusal producer remains a declared integration gap. The proposed record interface lives in INTERFACE.md; no guessed table dependency is frozen. Valid terminal with no projection remains unresolved while any actual refusal/transport facts remain present. Root must integrate this producer before claiming complete qualification-loss handling. The shared queue still requires root's single-view integration; stored original gate and derived unknown gate must not be conflated.
+
+Four actual-database tests are drafted, with empty METHODS and refusing load_tests. They have not been imported or run. The remaining producer/publication/receipt/concurrency witnesses are enumerated in tests/PLAN.md. No target import, SQL parser/server, SQL execution, provider, Docker or runtime was used. Only source reads, standard-library Python AST/JSON/hashes and text edits were performed. Python AST parsing establishes syntax only; PostgreSQL syntax and behavior remain untested.
+
+The first28 unrelated whole-worker outcome is neither amended nor accepted by this candidate. My earlier independent F2/whole fixture reviews remain separate; because I designed and wrote this evidence candidate, its independent checker must be another hand.

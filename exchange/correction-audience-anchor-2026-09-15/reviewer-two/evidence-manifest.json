@@ -1,0 +1,18 @@
+{
+  "status": "independent reviewer two bounded approval; no formal door or enactment",
+  "files": {
+    "independent-review.md": "4fb6c466ef500ebc88006aa45d376d4c45f2f3fad6d0d1b6a931a4d9ae245ec5",
+    "copy-classification.json": "a2800e0e2179c95adfb09b24da4fc2dfa9bcc85cf9479d1ca3725ff982c1c48e",
+    "source-verification.json": "132631ac08a6efab61a02a8c4575acf36b36ecbc3e8882f5337e5e3ec805472c",
+    "prepare.py": "c0024fafa9e5a5be2f33915134ce88a6236c7e342ef876638f5102eb3bab0dfc",
+    "candidate_overlay.py": "70a8a604521d4fbcc8c8ca4115c9ff0e630731ad6611cb3d6dc040a4803d89f5",
+    "probes.py": "15a5469e20af456248b0052bb1b936ac1f12ec53e447b258acadd95fcfbbf172",
+    "run_pg.py": "39418925169970924763cc79486f302a47355abc7c5c2cc2eb3c4283350a6119",
+    "pg.txt": "ea2f70bc316d36d5832cd52f8de71341e4cd6c5a24e9a62165265a494433dc4d",
+    "pg-result.json": "d5d70a8907ae5fc91736bcea1d5c255b11a0067bd4c3a47c0bff47643c3a1b1e",
+    "sandbox-denied.txt": "fb5dcb1b82d7400a48d3452d76547fe93fe6ee17d700d9bea09bdd8c04e9b328",
+    "cumulative-patch.txt": "069c54d75a465eb9779d1bc73a2d888eeda8513035c3a6cba67cfb79bb83d53f",
+    "delta-patch.txt": "b292497f8016ed5aec96a1ffa3a6e8f94bc3d2e5b7ef0296b12fd05c1f641de1"
+  },
+  "subject_manifest_sha256": "e34dae782e1b070b3b4c80ed0dab7b03f9a9c2c7c2584725f8c041651c4b41d1"
+}

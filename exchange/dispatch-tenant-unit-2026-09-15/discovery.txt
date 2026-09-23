@@ -1,0 +1,6 @@
+test_every_DEFINED_test_is_actually_COLLECTED (bounded_integrity.SuiteIntegrityTest.test_every_DEFINED_test_is_actually_COLLECTED) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.008s
+
+OK

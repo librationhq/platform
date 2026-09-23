@@ -1,0 +1,87 @@
+{
+  "verdict": "APPROVED",
+  "scope": "Exact source selection and two measured receipt/origin intersections; no landing or complete ancestry approval.",
+  "authorship": "Reviewer authored none of eight added files. Earlier freeze-unit work is inherited and not independently reapproved. Two original probes remain reviewer-only.",
+  "subject_bindings": {
+    "source-manifest.json": "72eaec6fb879b0e8fd4a3d081147b4247d3bd597f85aa431e6c3daf344e7e136",
+    "README.md": "6a8ea4e28cf49d8340aa4d5a45de94ffb2f53500fbbb8a770a12daac99ae2c70",
+    "evidence-manifest.json": "cf8874b1506458b793720278786de0c7fb1e67deac914668e2b31d1a341adbb5"
+  },
+  "parent_bindings": {
+    "exchange/console-tenant-units-integration-2026-09-15/source-manifest-with-intake.json": "ca21085de354d154725cf163a1d5ee686186cb477e07b406578fc26cf838a028",
+    "exchange/r3-receipt-engagement-2026-09-15/v2/source-manifest.json": "8e6f7e69a91a5be3f720592b45b4979b5af743831a69e01ad69a53419f909b57",
+    "exchange/report-origin-access-foundation-2026-09-15/v3/source-manifest.json": "4c62b0fac6e27eee12d45df001ebad252f1747e2f317035e57323908583ef678"
+  },
+  "selected_sources": 73,
+  "preserved_base_entries": 65,
+  "new_selected_targets": [
+    "db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+    "db/migrations/0131_report_origins_do_not_move.sql",
+    "packages/spine/store/fold.py",
+    "packages/spine/store/fold_receipts.py",
+    "packages/spine/tests/test_console.py",
+    "packages/spine/tests/test_fold_receipts.py",
+    "packages/spine/tests/test_report_origin.py",
+    "packages/spine/tests/test_report_visits.py"
+  ],
+  "compiled_python": 68,
+  "source_reconstruction": "Exact final65 + fold own4 + origin files4; prior fixture corrections unchanged.",
+  "artifacts": {
+    "REPORT.md": {
+      "sha256": "3c6b84a0e02a9f3cdd54d26b9ea30719645314dfcdafe93c12da2f617f2cb294",
+      "bytes": 5283
+    },
+    "verify_source.py": {
+      "sha256": "ed09ca5314abe57c6132196538cee21b2f71be211159ef3da02a7f0a18fa29ef",
+      "bytes": 3716
+    },
+    "source-check.json": {
+      "sha256": "c12e00bab7e59a9325f315c0bd20f275da54059d523e99cb6aec0a933628a8e2",
+      "bytes": 1594
+    },
+    "run_env.py": {
+      "sha256": "d32ac051eaf59512edd39ca4efae4f17eb9184badd67818b1b27e05825d38c4b",
+      "bytes": 6532
+    },
+    "probes.py": {
+      "sha256": "a93b88f9c8c1b26add4905b444ea1d9c87fbd19e788053abc63a441f78bd833c",
+      "bytes": 9801
+    },
+    "run.py": {
+      "sha256": "8965074b2250f366368e155aa824178a6abd7e680cb0caf18abf6e143739fc7f",
+      "bytes": 2860
+    },
+    "run01/inputs.json": {
+      "sha256": "6140bcbd893118eb7fa466711cdfea384e8ee598b57d70ea00df575956a76062",
+      "bytes": 41457
+    },
+    "run01/sources.json": {
+      "sha256": "3cd4931f4b965526e8724dd0b557da593cdf551fb0bb0e60299d2c7f5ec384a8",
+      "bytes": 18085
+    },
+    "run01/migrations.json": {
+      "sha256": "6772b98892cbc6dde9db6a836c5296c2b81aa82478fabe9803e37825d0c2deb0",
+      "bytes": 20997
+    },
+    "run01/results.json": {
+      "sha256": "af8d57de329796d9219d5be963c7988815539410bc504f37a6eadfe920328ce8",
+      "bytes": 2151
+    },
+    "run01/tests.txt": {
+      "sha256": "217fe59665d7abf3d01ff9f29d010d2fcbc580f886b5f9f56b61ee8bb3da0734",
+      "bytes": 455
+    }
+  },
+  "actual_execution": {
+    "methods": 2,
+    "success": true,
+    "input_count": 305,
+    "input_changes": [],
+    "unbound_repository_imports": [],
+    "worker4318_absent": true
+  },
+  "root_execution_attribution": "Root ran its own two-method capture; reviewer read/hash-verified it and did not count it as reviewer execution.",
+  "source_final_recheck_unchanged": true,
+  "material_findings": [],
+  "limits": "Historical127+fold128+origin131 only. Privileged fixture deletion/fault injection are not production grants. No full component/role/current migrations/P0/provider/newR3duty/API recovery/retention/platform/oracle/landing qualification."
+}

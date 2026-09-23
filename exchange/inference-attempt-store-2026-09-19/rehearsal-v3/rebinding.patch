@@ -1,0 +1,11 @@
+--- rehearsal-v2/run_db.py
++++ rehearsal-v3/run_db.py
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'selection.json'
+-SELECTION_SHA = '8f11f4915e8a7019d470c7638ec479b193ddafd184d1c2ab921bfe955ec8a3db'
++SELECTION_SHA = 'ab89169e890c87bc0a07a6cbba02f292fe5738950f6a22f78e603126173aa8f5'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

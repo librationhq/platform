@@ -1,0 +1,12 @@
+{
+  "scope": "Static-only savepoint release versus rollback refinement; no execution",
+  "original_sha256": "1a4f70470ad380162b21bea4453bd601d7cd58f8b43c4f460dfdfc726376b691",
+  "successor_sha256": "714a9b818e9f62118d9024d70c99148138abc6250afb75767acf70a508f538ec",
+  "method_count": 13,
+  "changed_methods": [
+    "test_later_revocation_waits_for_guarded_transaction_commit"
+  ],
+  "all_other_source_bytes": "Unchanged outside the exact replacement shown in refinement.diff",
+  "AST_parse": "passed",
+  "test_executions": 0
+}

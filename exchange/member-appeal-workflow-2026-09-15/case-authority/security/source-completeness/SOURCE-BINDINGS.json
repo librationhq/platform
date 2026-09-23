@@ -1,0 +1,222 @@
+{
+  "scope": "T0/off-cliff finite source-completeness assessment; no implementation, imports, SQL, tests or services",
+  "subject": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-completeness/REPORT.md",
+    "sha256": "9d8e2110f967a149a3203867001a88c71dd97da75d85a01cc2482ebdab195e85"
+  },
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/assessment/REPORT.md",
+      "sha256": "63b5c7d802308604176143a72fceb35db2c22ea7d6895ff30ecbc35a66257746",
+      "read_scope": "full; historical assessment plus priority refinement"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/assessment/SOURCE-BINDINGS.json",
+      "sha256": "c9cbd7bd252e0621878f843f042942a2216a9b93c6e6f0e372811c616aca6bb9",
+      "read_scope": "full; finite predecessor source inventory"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/composition-plan/REPORT.md",
+      "sha256": "02beb07b9ab6cabd4489f7ec0add06904ca313d4539574ef307472da44f68e53",
+      "read_scope": "full; superseded identity-before-fence ordering explicitly corrected in this report"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate02/member_target.py",
+      "sha256": "7fd6f275ee844eaeca9e82542f1d11d9eea21ec98f863a7d831e5f7527c2919b",
+      "read_scope": "full; retained standing and no-guidance notice association"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py",
+      "sha256": "8f777e67e129d485ebf84bf795b9219929aae482f390376af919655b32c3ab46",
+      "read_scope": "maker-known frozen source; named concern/reference and write sections rechecked"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/schema/opening_metadata.prospective.sql",
+      "sha256": "ac1cf5cfbb63ef7b14f2b7de41476298c385c6b8d23fb0b725e429b803ca650e",
+      "read_scope": "full; exact immutable typed association"
+    },
+    {
+      "path": "packages/spine/understand/contracts.py",
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+      "read_scope": "190-216,240-267,425-454; typed claim and unknown reconciliation"
+    },
+    {
+      "path": "packages/spine/understand/pipeline.py",
+      "sha256": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4",
+      "read_scope": "named shield/source search;1860-1910 _seal; no full pipeline qualification"
+    },
+    {
+      "path": "packages/spine/understand/runs.py",
+      "sha256": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+      "read_scope": "named source/write function search;385-465 record_step persistence; report_ref declaration"
+    },
+    {
+      "path": "packages/spine/walk.py",
+      "sha256": "ecf6b1ba00513ae23872e1643a050d59535a0ec074c8f5d9c39becf28d9aea24",
+      "read_scope": "1-230 plus prior full read; actual routing claim flow"
+    },
+    {
+      "path": "packages/spine/triage/ratify.py",
+      "sha256": "a68fb599905f7b345a7bf48ef7837e85d50a1032ab4596fcbecdc1e6157cd33b",
+      "read_scope": "72-139,180-220 plus prior frozen full source read; ratification payload lacks person-implication field"
+    },
+    {
+      "path": "packages/spine/triage/release.py",
+      "sha256": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5",
+      "read_scope": "1-140; overlay handoff is not shield classification"
+    },
+    {
+      "path": "packages/spine/route/apply.py",
+      "sha256": "15f7b40ea925d613d0c101b5bef0f27c20657874c2a9313b1bc038d0bfb37dad",
+      "read_scope": "284-382 plus prior complete relevant function read; presumed chain and empty aggregation limit"
+    },
+    {
+      "path": "packages/spine/store/envelope.py",
+      "sha256": "6278d78cb3a2068cf8e403f3921d9743d60751281571dcb906175759c6d6c09a",
+      "read_scope": "previous full read; known DEV-IDENTITY/report-only contract; no new storage claim"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+      "read_scope": "finite named appeal/shield/person-implication search only; no broad application qualification"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+      "read_scope": "finite named shield/appeal/instruction search;1895-2012 instruction writer"
+    },
+    {
+      "path": "packages/spine/worker.py",
+      "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+      "read_scope": "finite named appeal/shield/person-implication search only; no worker import/execution or full qualification"
+    },
+    {
+      "path": "packages/spine/console/notice_read.py",
+      "sha256": "59284c802db19957308a3c55dcd318fbb5605a23b3b2614b7ce46324f7b01825",
+      "read_scope": "1-250; existing aggregate notice/word read boundaries; not authorization evidence"
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "sha256": "b5d937254916a75985ddde1be7a1601ae788d9a9f3276481c5cafb128448bfea",
+      "read_scope": "named source/context/write search;137-318 artifact shape,393-568 composition,571-705 approval entry,770-810 persistence"
+    },
+    {
+      "path": "packages/spine/notify/draft.py",
+      "sha256": "1fefece0fe16584b9ed61590fda5389e061f5cbe78e8483b4f04610a85d8f49d",
+      "read_scope": "45-188; assessment/composition and transient entity input"
+    },
+    {
+      "path": "packages/spine/notify/templates.py",
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83",
+      "read_scope": "named declarations/SQL;267-338 actual campus/place resolvers"
+    },
+    {
+      "path": "packages/spine/notify/approval_review.py",
+      "sha256": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412",
+      "read_scope": "named declarations/source/context search only"
+    },
+    {
+      "path": "packages/spine/approval_lock.py",
+      "sha256": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b",
+      "read_scope": "full; lineage-before-notice locks"
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "sha256": "82e2cfdc28621367efe10464286954335c2272b46b88ecb5133adebb54455cc5",
+      "read_scope": "70-208 plus named write search; old approval read/assessment/CAS invalidation"
+    },
+    {
+      "path": "packages/spine/notify/lifecycle.py",
+      "sha256": "b5422c59ddfd0d93c15d912fa6741d7f3f312cf73b4bd435f01fa35ba8285741",
+      "read_scope": "150-185 plus named write search through397; first mutation and later pointer/delivery effects"
+    },
+    {
+      "path": "packages/spine/notify/correction.py",
+      "sha256": "3bcd1a08176d8e2940292e649b7145ce9edac952982d4daca2eef963bb307dfb",
+      "read_scope": "31-110; actual correction source checks and staging"
+    },
+    {
+      "path": "packages/spine/notify/confession.py",
+      "sha256": "221af1ef6b5bfe96dae1c57e091011e6d7b57e27702a9ed28706f9d74ad99359",
+      "read_scope": "named provenance/transaction/lease/writer search;1085-1114 sealed event query; no full orchestrator qualification"
+    },
+    {
+      "path": "packages/spine/notify/send.py",
+      "sha256": "09d810c49ffd9fa8f587cfae9add59d55045b0691250fa6130f7222574a3e28e",
+      "read_scope": "named write/transaction/provider search;470-525,585-685,985-1038; separate DB dispatch and provider drive"
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "sha256": "c9747ccb3f358f17eb269a46bf6125f7a91db76f6d6a78038801a96540894084",
+      "read_scope": "named declarations/write/source search only; not dispatch qualification"
+    },
+    {
+      "path": "packages/spine/criteria/people.py",
+      "sha256": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d",
+      "read_scope": "named declarations/lock search;1190-1217 short assessment persistence lock prefix"
+    },
+    {
+      "path": "packages/spine/notify/sms.py",
+      "sha256": "c1fa55b6b29da3ea49c1d78a903ead6c892d23b5e641036a8b3926ed91801431",
+      "read_scope": "named method/provider-call search only"
+    },
+    {
+      "path": "packages/spine/notify/email.py",
+      "sha256": "446f9d17d4721ed76999559788f770f161b310b550cfd5266cfb4af59617a1ab",
+      "read_scope": "named method/provider-call search only"
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "read_scope": "112-157; notice keys and lifecycle"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "read_scope": "60-180 plus named appeal/source schema search; predecessor appeal schema read"
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "read_scope": "18-74 plus named immutable/write declaration search; previous source read"
+    },
+    {
+      "path": "db/migrations/0070_one_delivery_truth_with_its_guards.sql",
+      "sha256": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace",
+      "read_scope": "named delivery shape/guards55-100; state guard does not establish identity immutability"
+    },
+    {
+      "path": "db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+      "sha256": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597",
+      "read_scope": "1-130; exact nullable correction-event provenance"
+    },
+    {
+      "path": "db/migrations/0106_the_signed_words_cannot_move.sql",
+      "sha256": "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379",
+      "read_scope": "1-230; content and approval-pointer immutability/invalidation"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "read_scope": "named source/ancestry/view sections51-246; prior full read"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+      "read_scope": "90-155,1020-1095; committed shield/copy/appeal requirements; no protected source reads"
+    }
+  ],
+  "investigation_limits": [
+    "Filename-only Python module discovery; content reads confined to these named public sources.",
+    "An absent producer is a finding within inspected paths, not proof of whole-repository absence.",
+    "Current source fence precedes identity/source/parent locks; older plan ordering is superseded.",
+    "Frozen predecessor artifacts were neither changed nor executed.",
+    "No R3 Python, protected/sealed/founder/vault/parked source content, Git, network or runtime."
+  ],
+  "verification": {
+    "source_hashes_only": true,
+    "imports_executed": false,
+    "sql_executed": false,
+    "tests_executed": false
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "baseline": true,
+  "run": 0,
+  "discovered_methods": [],
+  "selected_methods": [],
+  "success": false,
+  "failures": [],
+  "errors": [],
+  "runner_error": "RuntimeError: psql: error: connection to server on socket \"/var/run/postgresql/.s.PGSQL.5432\" failed: FATAL:  the database system is shutting down\n",
+  "seconds": 2.966340249986388,
+  "inputs_unchanged": true,
+  "worker_absent": true,
+  "history": [
+    "created assigned absent worker with label, loopback, resource caps and no pull",
+    "removed owned label-matching worker and its volumes"
+  ],
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "actual owned PG18 with real restricted role; direct and client-pool only; no server transaction proxy"
+}

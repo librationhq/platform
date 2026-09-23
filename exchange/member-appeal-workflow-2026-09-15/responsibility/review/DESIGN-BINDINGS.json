@@ -1,0 +1,23 @@
+{
+  "scope": "Finite public source reasoning only; no execution or implementation",
+  "sources": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/assessment/REPORT.md",
+      "sha256": "47867716c07b3b660cc539629db7bca270a457151445393407bcd33d3ba4fa93"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/escalation-review/REPORT.md",
+      "sha256": "acdd61c17c6e5b29d15310af40d2f9b954c2d5dcdefb4cd63dc5114bd62b98e3"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/authorization-review/REPORT.md",
+      "sha256": "883a5f535f2e1f89d212663d246733a8182a2d68dc758d2c43fe5b8933cb2aab"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "lines": "1028-1085 inclusive",
+      "span_sha256": "c323fa08dcdf90f556696d14d8987ae4c2314bbec32019713a1ae1e8833949b8"
+    }
+  ],
+  "report_sha256": "2ece59ddb4249e82c21b8619ec039d673a3485806ff37b321f204b4c6cb6d5be"
+}

@@ -1,0 +1,232 @@
+--- a/web/src/console/Dispatch.tsx
++++ b/web/src/console/Dispatch.tsx
+@@ -214,12 +214,15 @@
+   const recordRef = useRef<Attempt[]>([]), nextToken = useRef(0)
+   const statusRefs = useRef(new Map<number, HTMLParagraphElement>())
+   const sessionStatus = useRef<HTMLParagraphElement>(null)
++  const surface = useRef<HTMLElement>(null), restoreSessionFocus = useRef<Element | null>(null)
+   const alive = useRef(true)
+   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+   function current(origin: Visit) { return alive.current && visitRef.current === origin && !origin.revoked }
+   function publish(next: Attempt[]) { recordRef.current = next; if (alive.current) setRecords(next) }
+   function revoke(origin: Visit) {
+     if (!current(origin)) return
++    // Redaction is unconditional; recovery focus belongs only to a removed control here.
++    restoreSessionFocus.current = surface.current?.contains(document.activeElement) ? document.activeElement : null
+     const revoked = { ...origin, revoked: true }
+     visitRef.current = revoked; qualifiedVisit.current = null; focusToken.current = null
+     // This also invalidates already-issued GETs before their next await ends.
+@@ -254,7 +257,11 @@
+     },
+   }
+   useLayoutEffect(() => {
+-    if (visit.revoked) sessionStatus.current?.focus()
++    const prior = restoreSessionFocus.current
++    restoreSessionFocus.current = null
++    if (visit.revoked && prior && !prior.isConnected && document.activeElement === document.body) {
++      sessionStatus.current?.focus()
++    }
+   }, [visit])
+   useLayoutEffect(() => {
+     if (visit.revoked) return
+@@ -287,14 +294,14 @@
+     })
+     return () => { live = false }
+   }, [acted, visit])
+-  if (visit.revoked) return <section className="dispatch" aria-label="Dispatch — pages and assignments">
++  if (visit.revoked) return <section ref={surface} className="dispatch" aria-label="Dispatch — pages and assignments">
+     <p className="escrefused" role="status" tabIndex={-1} ref={sessionStatus}><b>the dispatch lane could not be read</b>{` — ${sessionUnavailable}`}</p>
+   </section>
+   const data = read.visit === visit ? read.data : null
+   const refused = read.visit === visit ? read.error : null
+   const shownRecords = qualifiedVisit.current === visit && seat ? records.filter(r => r.visit === visit && !r.inlineStatus) : []
+   if (!data && !refused && shownRecords.length === 0) return null
+-  return <Attempts.Provider value={ledger}><section className="dispatch" aria-label="Dispatch — pages and assignments">
++  return <Attempts.Provider value={ledger}><section ref={surface} className="dispatch" aria-label="Dispatch — pages and assignments">
+     {shownRecords.map(r => <p key={r.token} ref={node => { if (node) statusRefs.current.set(r.token, node); else statusRefs.current.delete(r.token) }} className="escactstatus" role="status" tabIndex={-1}>
+       {r.kind === 'refused' && <><b>{r.context}</b>{' — '}</>}{r.message}{r.kind === 'completed' ? read.state === 'loading' ? ' The dispatch record is being reloaded.' : read.state === 'failed' ? ' The dispatch record could not be reloaded.' : ' The dispatch record was reloaded.' : ''}
+     </p>)}
+--- a/web/src/console/Quarantine.tsx
++++ b/web/src/console/Quarantine.tsx
+@@ -368,7 +368,17 @@
+   )
+ }
+ 
++// A guarded read belongs to one seated identity visit. Changing that identity
++// discards the old component and its requests before any of its data can paint.
+ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
++  if (!seat) return <section className="quarantine" aria-label="Destroyed — what the machine could not process">
++    <p className="escrefused" role="status"><b>what the machine destroyed could not be read from this seat</b>
++      {' — a verified operator identity is required to read this record'}</p>
++  </section>
++  return <QuarantineVisit key={JSON.stringify(seat)} seat={seat}/>
++}
++
++function QuarantineVisit({ seat }: { seat: Seat }) {
+   const [data, setData] = useState<OpenQuarantine | null>(null)
+   const [refused, setRefused] = useState<string | null>(null)
+   // A RE-READ AFTER THE ACT, not a local state patch (the `Escalations.tsx`
+--- a/web/src/console/Quarantine.test.tsx
++++ b/web/src/console/Quarantine.test.tsx
+@@ -67,7 +67,7 @@
+   )
+   return render(
+     <main className="console">
+-      <Quarantine />
++      <Quarantine seat={SEAT} />
+     </main>,
+   )
+ }
+@@ -103,7 +103,7 @@
+     <main className="console"><Quarantine seat={seat} /></main>,
+   )
+   await waitFor(() =>
+-    expect(view.container.querySelector('.esccard')).toBeTruthy())
++    expect(view.container.querySelector(seat ? '.esccard' : '.escrefused')).toBeTruthy())
+   return { ...view, calls }
+ }
+ 
+@@ -119,7 +119,7 @@
+     vi.spyOn(globalThis, 'fetch')
+       .mockReturnValue(new Promise<Response>(() => {}))
+     const { container } = render(
+-      <main className="console"><Quarantine /></main>,
++      <main className="console"><Quarantine seat={SEAT} /></main>,
+     )
+     expect(container.querySelector('.quarantine')).toBeNull()
+     expect(container.querySelector('[role="progressbar"]')).toBeNull()
+@@ -309,10 +309,10 @@
+     const { container } = await withAct(null)
+     expect(container.querySelector('.signhold')).toBeNull()
+     expect(container.querySelector('.reasonin')).toBeNull()
+-    expect(container.textContent).toContain('Asking is free')
+-    // the destroyed report is still SHOWN — the gate is on the act, never on
+-    // the truth that something was destroyed.
+-    expect(container.textContent).toContain(P1_REASON)
++    expect(container.textContent).toContain('a verified operator identity is required')
++    // The existing guarded read cannot leave a prior identity's record visible.
++    expect(container.textContent).not.toContain(P1_REASON)
++    expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+   })
+ 
+   it('shows a row the act REFUSES, and offers no button on it', async () => {
+--- /dev/null
++++ b/web/src/console/ShellSessionBoundaries.test.tsx
+@@ -0,0 +1,63 @@
++import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react'
++import {afterEach, expect, it, vi} from 'vitest'
++import {ConsoleShell} from './ConsoleShell'
++import {Dispatch} from './Dispatch'
++import {ACTOR, RAW, deferred, posture, proposal, response, review} from './freezeFixtures'
++import {SESSION_REQUIRED} from './freezeReview'
++
++afterEach(() => {cleanup(); vi.restoreAllMocks()})
++const quarantined = {
++  quarantine_id: '00000000-0000-4000-8000-000000000071',
++  reason: 'fictional-guarded-quarantine-marker', quarantined_at: '2026-09-14T12:00:00Z',
++  source: 'worker', readmittable: false, claimed_channel: null, claimed_tier: null, claimed_lane: null,
++}
++function wire() {
++  let expired = false
++  const dispatch401 = deferred<Response>()
++  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
++    const url = String(input)
++    if (url.endsWith('/whoami')) return response(ACTOR)
++    if (url.endsWith('/send-posture')) return response(posture())
++    if (url.endsWith('/freeze-review')) {
++      const body = JSON.parse(String(init?.body))
++      return response(review(proposal(posture(), ACTOR, body.reason)))
++    }
++    if (url.endsWith('/freeze')) {expired = true; return response({detail: 'session expired'}, 401)}
++    if (url.endsWith('/dispatch')) return expired ? dispatch401.promise : response({pages: [], assignments: []})
++    if (url.endsWith('/quarantine')) return expired ? response({detail:'session expired'},401) : response({quarantined:[quarantined]})
++    if (url.endsWith('/escalations')) return expired ? response({detail:'session expired'},401) : response({escalations:[]})
++    if (url.endsWith('/queue')) return response({rows:[],total:0})
++    throw new Error(`Unexpected fixture request: ${url}`)
++  })
++  return dispatch401
++}
++async function expireFromCampusAct() {
++  const field = await screen.findByRole('textbox', {name:'Why this campus stops, in your words'})
++  fireEvent.change(field, {target:{value:RAW}})
++  fireEvent.click(screen.getByRole('button', {name:'Review campus send stop'}))
++  fireEvent.click(await screen.findByRole('button', {name:'Stop campus sends'}))
++  await screen.findByText('the seat could not be read')
++}
++it('a sibling background401 cannot steal the campus session-recovery focus', async () => {
++  const late = wire(); render(<ConsoleShell/>); await expireFromCampusAct()
++  const admission = screen.getByText(SESSION_REQUIRED)
++  expect(document.activeElement).toBe(admission)
++  await act(async () => late.resolve(response({detail:'session expired'},401)))
++  expect(document.activeElement).toBe(admission)
++})
++it('a guarded quarantine row disappears when the parent revokes the acting identity', async () => {
++  wire(); render(<ConsoleShell/>)
++  await screen.findByText(quarantined.reason)
++  await expireFromCampusAct()
++  expect(screen.queryByText(quarantined.reason)).toBeNull()
++})
++it('a signed-out background dispatch read leaves another draft focused', async () => {
++  const late = deferred<Response>()
++  vi.spyOn(globalThis,'fetch').mockImplementation(() => late.promise)
++  render(<><label>Another draft<input aria-label="Another draft"/></label><Dispatch seat={null}/></>)
++  const field = screen.getByRole('textbox',{name:'Another draft'}); field.focus()
++  fireEvent.change(field,{target:{value:'Keep this fictional draft'}})
++  await act(async () => late.resolve(response({detail:'session expired'},401)))
++  await waitFor(() => expect(screen.getByRole('status')).toBeTruthy())
++  expect(document.activeElement).toBe(field)
++})
+--- /dev/null
++++ b/web/src/console/ConsoleSessionOwnership.test.tsx
+@@ -0,0 +1,51 @@
++import {act, cleanup, fireEvent, render, screen} from '@testing-library/react'
++import {afterEach, expect, it, vi} from 'vitest'
++import {Dispatch} from './Dispatch'
++import {Quarantine} from './Quarantine'
++import {ACTOR, deferred, response} from './freezeFixtures'
++
++afterEach(() => {cleanup(); vi.restoreAllMocks()})
++it.each([false,true])('a current dispatch401 recovers only its own removed focus (outside=%s)',async outside => {
++  const pending=deferred<Response>()
++  vi.spyOn(globalThis,'fetch').mockImplementation(async (_input,init) => init?.method ? pending.promise : response({pages:[],assignments:[]}))
++  render(<><input aria-label="Another draft"/><Dispatch seat={ACTOR}/></>)
++  fireEvent.change(await screen.findByRole('textbox',{name:'The card to assign, by its id'}),{target:{value:'00000000-0000-4000-8000-000000000031'}})
++  fireEvent.change(screen.getByRole('textbox',{name:'The seat that takes it'}),{target:{value:'ops-fiction'}})
++  fireEvent.click(screen.getByRole('button',{name:'Review assignment'}))
++  const preparing=await screen.findByText('Reading the current record for review.')
++  expect(document.activeElement).toBe(preparing)
++  const draft=screen.getByRole('textbox',{name:'Another draft'})
++  if(outside)draft.focus()
++  await act(async () => pending.resolve(response({detail:'session expired'},401)))
++  const status=screen.getByRole('status')
++  expect(status.textContent).toContain('the dispatch lane could not be read')
++  expect(document.activeElement).toBe(outside?draft:status)
++})
++function row(reason:string) {
++  return {quarantined:[{quarantine_id:'00000000-0000-4000-8000-000000000071',reason,
++    quarantined_at:'2026-09-14T12:00:00Z',source:'worker',readmittable:false,
++    claimed_channel:null,claimed_tier:null,claimed_lane:null}]}
++}
++it('quarantine ignores an old A response after same-handle tenant B and fresh A visits',async () => {
++  const old=deferred<Response>();let reads=0
++  vi.spyOn(globalThis,'fetch').mockImplementation(async () => {
++    reads++;return reads===1?old.promise:response(row(reads===2?'fictional-B-row':'fictional-current-A-row'))
++  })
++  const view=render(<Quarantine seat={ACTOR}/>)
++  const other={...ACTOR,tenant_id:'00000000-0000-4000-8000-0000000000CC'}
++  view.rerender(<Quarantine seat={other}/>)
++  await screen.findByText('fictional-B-row')
++  view.rerender(<Quarantine seat={ACTOR}/>)
++  expect(screen.queryByText('fictional-B-row')).toBeNull()
++  await screen.findByText('fictional-current-A-row')
++  await act(async () => old.resolve(response(row('fictional-old-A-row'))))
++  expect(screen.queryByText('fictional-old-A-row')).toBeNull()
++  expect(screen.getByText('fictional-current-A-row')).toBeTruthy()
++})
++it('an unseated quarantine view neither reads nor displays a guarded row',async () => {
++  const fetch=vi.spyOn(globalThis,'fetch').mockResolvedValue(response(row('fictional-hidden-row')))
++  render(<Quarantine seat={null}/>)
++  expect(fetch).not.toHaveBeenCalled()
++  expect(screen.queryByText('fictional-hidden-row')).toBeNull()
++  expect(screen.getByRole('status').textContent).toContain('a verified operator identity is required')
++})

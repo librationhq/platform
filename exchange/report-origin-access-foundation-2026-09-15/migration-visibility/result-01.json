@@ -1,0 +1,5 @@
+{
+  "probe_sha256": "01189f898c01295b840ecebd9c92a9663a40d1c6ab741dd3e6ce2c1f9bd98723",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "scope": "Fictional mechanism only: no actual Libration migration, hosted RDS, role provisioning or full deployment qualification"
+}

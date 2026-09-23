@@ -1,0 +1,19 @@
+{
+  "status": "Bounded parser cure approved; prior stored URN P1 resolved; strict wire/event P0 remains",
+  "files": {
+    "REPORT.md": "8069090df792d5b0ec1211aa927f997c8c2756cb2808ccb81a988ae0e5ce1d79",
+    "verify.py": "96e852166e17d3b508deaf7683dda7835f7758c252df0c8c62a78becdf53f46f",
+    "source-verification.json": "c2ffb05200158cf5fa310ec18c2a6bfa85f3f7e042213478e195a834f0bdc1eb",
+    "replay-binding.json": "18d30157fadecae957e52430cfe9937ca24af6a0e19aa993a47074256acc2054",
+    "run_env.py": "01c363ced2741fd861b7467622ac8ec4e3d57d26910e5ff0c9dc14d0ed704909",
+    "run.py": "8ce00f7d22e8e8d741d3e0e6bb0ddbb9e69a282a9c40fcd2f8dfd7c4461400c6",
+    "probes.py": "3677fdec505b34385dec398a71cd30c85f784a98ecacdfa226e040515bbb29c5",
+    "prior_probes.py": "8525071f375bd6a86bd022542bd4450d692753b0a560afa5cdf6db34c36ea35e",
+    "urn_probe.py": "40e8e5291ff3b07f3eafad2ecc60ed24b4e9cd42029551f3b61d595d316202df",
+    "pg01/inputs.json": "fd9c6a22f2340c4fc4f41f0f173503b27f50ff63e3c6f5e72068dd322d26bfd9",
+    "pg01/runtime-sources.json": "1e7085a2dca0aafa12cf4f098f6cd48c1c8cd92059b2041c5b47a019c09f3e15",
+    "pg01/historical-inputs.json": "5553857506b20e84eab99235bf31d3f9669ff13436b8a0bffa734f75fcaf1601",
+    "pg01/tests.txt": "7bc936b2c5dff89ee5c4408db5a29552fbf343c007a20fabe55a8a7acf7ce023",
+    "pg01/results.json": "e04f1f9ff477809c496ade8659627039c00a57aa94870aac42536a00267e9afa"
+  }
+}

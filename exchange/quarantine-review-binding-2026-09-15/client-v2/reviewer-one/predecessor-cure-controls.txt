@@ -1,0 +1,439 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/reviewer-one/predecessor-runtime/web
+
+stdout | src/console/ReviewerOneQuarantine.test.tsx > sibling completion and settled automatic reread cannot submit the other row old review
+EPOCH_BEFORE_CLICK {"old_connected":true,"old_disabled":false,"read_count":2,"prepare_count":2,"final_count":1}
+EPOCH_AFTER_CLICK {"prepare_count":2,"final_count":2,"final_bodies":[{"url":"/api/console/quarantine/cccccccc-0000-4000-8000-000000000001/readmit","body":{"reason":"  the recorded reason was false  ","review_commitment":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},{"url":"/api/console/quarantine/cccccccc-0000-4000-8000-000000000002/readmit","body":{"reason":"  the recorded reason was false  ","review_commitment":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}
+
+ ❯ src/console/ReviewerOneQuarantine.test.tsx (8 tests | 1 failed | 7 skipped) 219ms
+   × sibling completion and settled automatic reread cannot submit the other row old review 217ms
+ ❯ src/console/ReviewerOneV2.test.tsx (13 tests | 4 failed | 9 skipped) 3272ms
+   × an accepted review remains disabled after repeated identical reads; Back to edit governs only draft recovery 1163ms
+   × an accepted review remains disabled after repeated identical reads; Cancel review governs only draft recovery 1034ms
+   × the retained list is explicitly stale beside known admission while its sibling draft stays disabled and continuous 1044ms
+   × the exact prospective actor description never says that preparation completed re-admission 28ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ReviewerOneQuarantine.test.tsx > sibling completion and settled automatic reread cannot submit the other row old review
+AssertionError: expected [ { …(2) }, { …(2) } ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ src/console/ReviewerOneQuarantine.test.tsx:47:26
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  src/console/ReviewerOneV2.test.tsx > an accepted review remains disabled after repeated identical reads; Back to edit governs only draft recovery
+TestingLibraryElementError: Unable to find an element with the text: Refreshing quarantine. These records may have changed.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Other work"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33maria-busy[39m=[32m"true"[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload quarantine[0m
+      [36m</button>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Other work"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33maria-busy[39m=[32m"true"[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload quarantine[0m
+      [36m</button>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/ReviewerOneV2.test.tsx:33:24
+     31| it.each(['Back to edit','Cancel review'])('an accepted review remains …
+     32|  const w=await mount(),old=await open(),oldRow=row(),p=deferred<Respon…
+     33|  reload();await screen.findByText('Refreshing quarantine. These record…
+       |                        ^
+     34|  expect(old.isConnected).toBe(true);expect((old as HTMLButtonElement).…
+     35|  await act(async()=>p.resolve(response({quarantined:[qrow()]})));await…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  src/console/ReviewerOneV2.test.tsx > an accepted review remains disabled after repeated identical reads; Cancel review governs only draft recovery
+TestingLibraryElementError: Unable to find an element with the text: Refreshing quarantine. These records may have changed.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Other work"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33maria-busy[39m=[32m"true"[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload quarantine[0m
+      [36m</button>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Other work"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33maria-busy[39m=[32m"true"[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload quarantine[0m
+      [36m</button>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/ReviewerOneV2.test.tsx:33:24
+     31| it.each(['Back to edit','Cancel review'])('an accepted review remains …
+     32|  const w=await mount(),old=await open(),oldRow=row(),p=deferred<Respon…
+     33|  reload();await screen.findByText('Refreshing quarantine. These record…
+       |                        ^
+     34|  expect(old.isConnected).toBe(true);expect((old as HTMLButtonElement).…
+     35|  await act(async()=>p.resolve(response({quarantined:[qrow()]})));await…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  src/console/ReviewerOneV2.test.tsx > the retained list is explicitly stale beside known admission while its sibling draft stays disabled and continuous
+TestingLibraryElementError: Unable to find an element with the text: Refreshing quarantine. These records may have changed.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Other work"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33maria-busy[39m=[32m"true"[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload quarantine[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"escact"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"refused"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mRe-admission recorded.[0m
+          [0m [0m
+          [0mcccccccc-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0mDean Rivera[0m
+          [0m ([0m
+          [0mdean-rivera[0m
+          [0m) · [0m
+          [0mExample Campus · Dean Rivera[0m
+          [0m — admitted · [0m
+          [0meeeeeeee-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0mffffffff-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0m2026-09-15T12:00:00.123456+00:00[0m
+        [36m</p>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"contactreview"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mReport reference[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mcccccccc-0000-4000-8000-000000000001[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mActor[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mDean Rivera[0m
+            [0m ([0m
+            [0mdean-rivera[0m
+            [0m) · [0m
+            [0mExample Campus · Dean Rivera[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mMachine reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mqueue row names no usable source_channel[0m
+            [36m</span>[39m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mSource[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mspine.intake_overflow[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mClaimed channel[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mmember_sms[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mClaimed tier[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0munverified[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mCurrent lane[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mtripwire_lexicon[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mQuarantined at[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m2026-09-14T12:00:00.123456Z[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mYour reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m  the recorded reason was false  [0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mRecorded reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mthe recorded reason was false[0m
+          [36m</dd>[39m
+        [36m</dl>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"wnote"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mIt goes back through the real intake door.[0m
+          [36m</b>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wmeta"[39m
+          [36m>[39m
+            [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+          [36m</span>[39m
+        [36m</p>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Other work"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33maria-busy[39m=[32m"true"[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload quarantine[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"escact"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"refused"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mRe-admission recorded.[0m
+          [0m [0m
+          [0mcccccccc-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0mDean Rivera[0m
+          [0m ([0m
+          [0mdean-rivera[0m
+          [0m) · [0m
+          [0mExample Campus · Dean Rivera[0m
+          [0m — admitted · [0m
+          [0meeeeeeee-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0mffffffff-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0m2026-09-15T12:00:00.123456+00:00[0m
+        [36m</p>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"contactreview"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mReport reference[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mcccccccc-0000-4000-8000-000000000001[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mActor[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mDean Rivera[0m
+            [0m ([0m
+            [0mdean-rivera[0m
+            [0m) · [0m
+            [0mExample Campus · Dean Rivera[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mMachine reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mqueue row names no usable source_channel[0m
+            [36m</span>[39m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mSource[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mspine.intake_overflow[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mClaimed channel[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mmember_sms[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mClaimed tier[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0munverified[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mCurrent lane[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mtripwire_lexicon[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mQuarantined at[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m2026-09-14T12:00:00.123456Z[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mYour reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m  the recorded reason was false  [0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mRecorded reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mthe recorded reason was false[0m
+          [36m</dd>[39m
+        [36m</dl>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"wnote"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mIt goes back through the real intake door.[0m
+          [36m</b>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wmeta"[39m
+          [36m>[39m
+            [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+          [36m</span>[39m
+        [36m</p>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/ReviewerOneV2.test.tsx:128:29
+    126|  const w=await mount([qrow(),qrow(OTHER)]),hold=deferred<Response>();w…
+    127|  const final=await open();fireEvent.click(final);await screen.findByTe…
+    128|  const warning=await screen.findByText('Refreshing quarantine. These r…
+       |                             ^
+    129|  const input=document.getElementById(`put-${OTHER}`) as HTMLInputEleme…
+    130|  expect((within(row(OTHER)).getByRole('button',{name:'Review re-admiss…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  src/console/ReviewerOneV2.test.tsx > the exact prospective actor description never says that preparation completed re-admission
+AssertionError: expected 're-admitted by Dean Rivera (dean-rive…' to be 'Acting as Dean Rivera (dean-rivera) ·…' // Object.is equality
+
+Expected: "Acting as Dean Rivera (dean-rivera) · reason required"
+Received: "re-admitted by Dean Rivera (dean-rivera) · reason required"
+
+ ❯ src/console/ReviewerOneV2.test.tsx:153:35
+    151|  const w=await mount(),final=await open(),description=document.getElem…
+    152|  expect(final.getAttribute('aria-label')).toBe('Re-admit this report')
+    153|  expect(description?.textContent).toBe(`Acting as ${ACTOR.display_name…
+       |                                   ^
+    154|  expect(finals(w.calls)).toHaveLength(0)
+    155| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  5 failed | 16 skipped (21)
+   Start at  05:02:35
+   Duration  4.57s (transform 303ms, setup 0ms, import 592ms, tests 3.49s, environment 1.73s)
+

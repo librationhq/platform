@@ -1,0 +1,144 @@
+--- test_living_loop_v2.py
++++ test_living_loop_v3.py
+@@ -80,6 +80,8 @@
+ import psycopg  # noqa: E402
+ 
+ from packages.spine import worker  # noqa: E402
++from packages.spine.tenancy import tenant_transaction
++from appeal_security_fence import enter_source_write
+ from packages.spine.console.posture import read_send_posture  # noqa: E402
+ from packages.spine.notify.sms import SendRefused  # noqa: E402
+ import packages.spine.tests  # noqa: E402 — actual original socket tripwire
+@@ -466,68 +468,73 @@
+         cls.addClassCleanup(cls.conn.close)
+         with cls.conn.cursor() as cur:
+             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+-            cur.execute("SELECT release_id FROM spine.ontology_types "
+-                        "WHERE kind='edge' LIMIT 1")
+-            cls.ontology = cur.fetchone()[0]
+-            cur.execute(
+-                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+-                "ratified_at, note) VALUES (%s,'graph','founder (C2-1)',"
+-                "'2026-08-13','the living-loop campus')", (RELEASE,))
+-            cur.execute(
+-                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+-                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+-                (T1, RELEASE, cls.ontology,
+-                 '{"source":"synthetic fixture","ingestion_run":"arc-delta"}'))
+-            for node, kind, label in ((HALL, "space", "Loop Hall"),
+-                                      (ANNEX, "space", "Loop Annex"),
+-                                      (DESK, "duty_seat", "Loop Facilities")):
++        # Fixture seeding is a real, separately committed source-write unit.
++        # The heartbeat keeps its original session-scoped autocommit connection.
++        with psycopg.connect(TEST_DSN, autocommit=True) as seed, tenant_transaction(seed, tenant_id=T1):
++            enter_source_write(seed, tenant_id=T1)
++            with seed.cursor() as cur:
++                cur.execute("SELECT release_id FROM spine.ontology_types "
++                            "WHERE kind='edge' LIMIT 1")
++                cls.ontology = cur.fetchone()[0]
+                 cur.execute(
+-                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+-                    "ontology_release, node_id, node_type, label, "
+-                    "epistemic_class, provenance) VALUES "
+-                    "(%s,%s,%s,%s,%s,%s,'asserted_fact',"
+-                    "'{\"source_document\":\"plan.pdf\"}')",
+-                    (T1, RELEASE, cls.ontology, node, kind, label))
+-            cur.execute(
+-                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+-                "ontology_release, edge_type, src_node, dst_node, "
+-                "epistemic_class, provenance, attrs) VALUES "
+-                "(%s,%s,%s,'route_to',%s,%s,'asserted_fact',"
+-                "'{\"source_document\":\"plan.pdf\"}',"
+-                "'{\"issue_class\":\"utility.electric_power\"}')",
+-                (T1, RELEASE, cls.ontology, HALL, DESK))
+-            for ref in (WREN, OKAFOR, NADIA, TAM):
++                    "INSERT INTO spine.releases (release_id, kind, ratified_by, "
++                    "ratified_at, note) VALUES (%s,'graph','founder (C2-1)',"
++                    "'2026-08-13','the living-loop campus')", (RELEASE,))
+                 cur.execute(
+-                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
+-                    "entity_ref, relation, valid_from, source, as_of, "
+-                    "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
+-                    "'sis.housing',%s,%s)",
+-                    (T1, ref, HALL, NOW - timedelta(days=30),
+-                     NOW - timedelta(hours=1), NOW))
++                    "INSERT INTO spine.graph_releases (tenant_id, release_id, "
++                    "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
++                    (T1, RELEASE, cls.ontology,
++                     '{"source":"synthetic fixture","ingestion_run":"arc-delta"}'))
++                for node, kind, label in ((HALL, "space", "Loop Hall"),
++                                          (ANNEX, "space", "Loop Annex"),
++                                          (DESK, "duty_seat", "Loop Facilities")):
++                    cur.execute(
++                        "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
++                        "ontology_release, node_id, node_type, label, "
++                        "epistemic_class, provenance) VALUES "
++                        "(%s,%s,%s,%s,%s,%s,'asserted_fact',"
++                        "'{\"source_document\":\"plan.pdf\"}')",
++                        (T1, RELEASE, cls.ontology, node, kind, label))
+                 cur.execute(
+-                    "INSERT INTO spine.member_contacts (tenant_id, "
+-                    "member_ref, channel, endpoint, source, as_of, "
+-                    "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
+-                    "%s,%s)",
+-                    (T1, ref, EP[ref], NOW - timedelta(hours=1), NOW))
+-            # **THE CAMPUS'S OWN CLOCK (Q-31), and it is a FIXTURE fact
+-            # like the roster.** `run_send` REFUSES to evaluate the
+-            # ratified quiet-hours window without it — *"refusing to send
+-            # a holdable notice on a guessed clock"* — which is the
+-            # system being right: activation configures this, not a
+-            # default. Measured live while writing the held leg below,
+-            # which could not hold a row until the campus had a clock.
+-            cur.execute("UPDATE spine.tenants SET timezone = %s "
+-                        "WHERE tenant_id = %s",
+-                        ("America/Los_Angeles", T1))
+-            # §5.5 step 4 — the resident who DECLARED that this building
+-            # blocks them. The most-at-risk mark is the person's own
+-            # statement about their own life, never our assignment.
+-            cur.execute(
+-                "INSERT INTO spine.declared_dependencies (tenant_id, "
+-                "member_ref, target_ref, target_kind, relation, placed_at) "
+-                "VALUES (%s,%s,%s,'space','depends on it',%s)",
+-                (T1, WREN, HALL, NOW - timedelta(days=5)))
++                    "INSERT INTO spine.graph_edges (tenant_id, release_id, "
++                    "ontology_release, edge_type, src_node, dst_node, "
++                    "epistemic_class, provenance, attrs) VALUES "
++                    "(%s,%s,%s,'route_to',%s,%s,'asserted_fact',"
++                    "'{\"source_document\":\"plan.pdf\"}',"
++                    "'{\"issue_class\":\"utility.electric_power\"}')",
++                    (T1, RELEASE, cls.ontology, HALL, DESK))
++                for ref in (WREN, OKAFOR, NADIA, TAM):
++                    cur.execute(
++                        "INSERT INTO spine.memberships (tenant_id, member_ref, "
++                        "entity_ref, relation, valid_from, source, as_of, "
++                        "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
++                        "'sis.housing',%s,%s)",
++                        (T1, ref, HALL, NOW - timedelta(days=30),
++                         NOW - timedelta(hours=1), NOW))
++                    cur.execute(
++                        "INSERT INTO spine.member_contacts (tenant_id, "
++                        "member_ref, channel, endpoint, source, as_of, "
++                        "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
++                        "%s,%s)",
++                        (T1, ref, EP[ref], NOW - timedelta(hours=1), NOW))
++                # **THE CAMPUS'S OWN CLOCK (Q-31), and it is a FIXTURE fact
++                # like the roster.** `run_send` REFUSES to evaluate the
++                # ratified quiet-hours window without it — *"refusing to send
++                # a holdable notice on a guessed clock"* — which is the
++                # system being right: activation configures this, not a
++                # default. Measured live while writing the held leg below,
++                # which could not hold a row until the campus had a clock.
++                cur.execute("UPDATE spine.tenants SET timezone = %s "
++                            "WHERE tenant_id = %s",
++                            ("America/Los_Angeles", T1))
++                # §5.5 step 4 — the resident who DECLARED that this building
++                # blocks them. The most-at-risk mark is the person's own
++                # statement about their own life, never our assignment.
++                cur.execute(
++                    "INSERT INTO spine.declared_dependencies (tenant_id, "
++                    "member_ref, target_ref, target_kind, relation, placed_at) "
++                    "VALUES (%s,%s,%s,'space','depends on it',%s)",
++                    (T1, WREN, HALL, NOW - timedelta(days=5)))
+         # ⓪ …and the resident who texted STOP, long before any of this —
+         # HER OWN ACT, through the route she would really use.
+         stopped = cls.client.post("/webhooks/sms/inbound",

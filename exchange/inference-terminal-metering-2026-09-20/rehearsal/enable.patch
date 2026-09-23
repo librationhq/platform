@@ -1,0 +1,52 @@
+--- run_db.py
++++ run_db-enabled.py
+@@ -1,4 +1,4 @@
+-"""DISABLED fictional terminal metering rehearsal; no production authority."""
++"""Enabled fictional terminal metering rehearsal; no production authority."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'ec389ab71c7a789b5779b4287101da49752ffeed056c01087351cb395bdcd545'
++SELECTION = HERE / 'SELECTION-enabled.json'
++SELECTION_SHA = '4d5592f73fa64180d3bb8c4871bb5a5178fafc1cc7a9fb77975fc45efd86d162'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+--- SELECTION.json
++++ SELECTION-enabled.json
+@@ -37,12 +37,25 @@
+     }
+   ],
+   "public_ca_directory": "/opt/homebrew/etc/openssl@3/certs",
+-  "execution_enabled": false,
+-  "required_reviews": [],
+-  "unmet_prerequisites": [
+-    "Independent exact terminal tests/fixture/relay review",
+-    "Independent exact disabled launcher and enabling delta review"
++  "execution_enabled": true,
++  "required_reviews": [
++    {
++      "bytes": 14898,
++      "path": "exchange/inference-terminal-metering-2026-09-20/SOURCE-REVIEW.md",
++      "sha256": "51a7a6dbbab8b5213191d978b5ce90c581c185a9510742cdee5bd9db7599abba"
++    },
++    {
++      "bytes": 7785,
++      "path": "exchange/inference-terminal-metering-2026-09-20/TEST-REVIEW.md",
++      "sha256": "04a9c764ae576b413f475f4621bf84f026a3a6d7e7f5d5d96587d0da57db4938"
++    },
++    {
++      "bytes": 6058,
++      "path": "exchange/inference-terminal-metering-2026-09-20/rehearsal/READINESS.md",
++      "sha256": "a14d290349dfa4eda392b12ba5b32db69dba183a580d2832b194b20643668b02"
++    }
+   ],
++  "unmet_prerequisites": [],
+   "scope": "T0 preparation only: five new prospective T2 fictional terminal-metering families plus17 passed-predecessor method bodies through explicit new-protocol fixtures; unexecuted",
+   "preparation": {
+     "path": "exchange/inference-terminal-metering-2026-09-20/tests/PREPARATION.json",

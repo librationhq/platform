@@ -1,0 +1,39 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-row-composition-2026-09-15/reviewer-one/runtime/web
+
+ ↓ src/console/ReviewerOneQuarantine.test.tsx > a fully settled immediate identical reread cannot preserve an old final or its review
+stdout | src/console/ReviewerOneQuarantine.test.tsx > sibling completion and settled automatic reread cannot submit the other row old review
+EPOCH_BEFORE_CLICK {"old_connected":true,"old_disabled":false,"read_count":2,"prepare_count":2,"final_count":1}
+EPOCH_AFTER_CLICK {"prepare_count":2,"final_count":2,"final_bodies":[{"url":"/api/console/quarantine/cccccccc-0000-4000-8000-000000000001/readmit","body":{"reason":"  the recorded reason was false  ","review_commitment":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},{"url":"/api/console/quarantine/cccccccc-0000-4000-8000-000000000002/readmit","body":{"reason":"  the recorded reason was false  ","review_commitment":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}
+
+ × src/console/ReviewerOneQuarantine.test.tsx > sibling completion and settled automatic reread cannot submit the other row old review 183ms
+   → expected [ { …(2) }, { …(2) } ] to have a length of 1 but got 2
+ ↓ src/console/ReviewerOneQuarantine.test.tsx > detached definite refusal has one retained owner, and Back focuses reload when target disappeared
+ ↓ src/console/ReviewerOneQuarantine.test.tsx > a canceled first prepare resolving last cannot replace the second accepted commitment
+ ↓ src/console/ReviewerOneQuarantine.test.tsx > an operator-id-only change invalidates review even when every displayed identity field stays equal
+ ✓ src/console/ReviewerOneQuarantine.test.tsx > old-visit definite 401 never revokes B, and A can freshly review after a checked refusal 37ms
+ ↓ src/console/ReviewerOneQuarantine.test.tsx > unresolved result decoding keeps both controls absent through a read, then wrong actor remains unknown
+ ↓ src/console/ReviewerOneQuarantine.test.tsx > records the exact prospective final accessible description before any final request
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ReviewerOneQuarantine.test.tsx > sibling completion and settled automatic reread cannot submit the other row old review
+AssertionError: expected [ { …(2) }, { …(2) } ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ src/console/ReviewerOneQuarantine.test.tsx:47:26
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed | 6 skipped (8)
+   Start at  04:31:25
+   Duration  1.09s (transform 90ms, setup 0ms, import 198ms, tests 222ms, environment 561ms)
+

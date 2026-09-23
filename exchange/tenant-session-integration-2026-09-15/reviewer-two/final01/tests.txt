@@ -1,0 +1,9 @@
+test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback (successor_probes.Review.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback) ... ok
+test_b_owned_rls_unit_survives_domain_rollback_and_pool_tenant_change (successor_probes.Review.test_b_owned_rls_unit_survives_domain_rollback_and_pool_tenant_change) ... ok
+test_c_expiry_and_key_after_directory_wait_use_same_owned_backend (successor_probes.Review.test_c_expiry_and_key_after_directory_wait_use_same_owned_backend) ... ok
+test_d_committed_session_marker_clears_and_manual_replacement_is_not_ownership (successor_probes.Review.test_d_committed_session_marker_clears_and_manual_replacement_is_not_ownership) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 15.969s
+
+OK

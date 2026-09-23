@@ -1,0 +1,707 @@
+diff --git a/packages/spine/api/console_api.py b/packages/spine/api/console_api.py
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -181,11 +181,11 @@
+ from typing import Literal
+ 
+ import psycopg
+-from fastapi import APIRouter, Depends, HTTPException
++from fastapi import APIRouter, Cookie, Depends, HTTPException
+ from pydantic import BaseModel, ConfigDict, Field, field_validator
+ 
+ from packages.spine.api.session import (
+-    WitnessedOperator, require_operator, _secret as _session_secret)
++    WitnessedOperator, require_operator, _secret as _session_secret, _whoami, SESSION_COOKIE)
+ from packages.spine.assign.store import (
+     acknowledge_on_behalf, assign_card, reassign)
+ from packages.spine.assign.store import acknowledge as acknowledge_assignment
+@@ -208,6 +208,7 @@
+ from packages.spine.notify.lifecycle import (
+     reject_notice, resolve_notice, withdraw_from_approved_notice)
+ from packages.spine.notify.restore_reach import resolve_restore_reach_task
++from packages.spine.notify.restore_reach_review import read_restore_reach_review
+ from packages.spine.escalation import (
+     read_stale_tasks, resolve_stale_task)
+ from packages.spine.paging import acknowledge_page
+@@ -2012,29 +2013,54 @@
+ 
+ 
+ # ── THE LAST INCH IS CLOSED BY A NAME — the resolve act (R4a) ────────────────
+-class ResolveIn(BaseModel):
+-    """The resolve body — a REASON, and only a reason.
+-
+-    **THE RESOLVER IS NOT HERE AND CANNOT BE**, the third time this file
+-    states it and for the same reason (`WithdrawIn`, `ApproveIn`,
+-    `session.py::LoginIn`): the name is the session's witnessed operator, and
+-    a body that even TRIES to name a resolver is REFUSED (`extra="forbid"` →
+-    422) rather than silently dropped. It matters most here of the three. A
+-    resolve is a human's CLAIM to have reached a person the machine could
+-    not — the one act in the product whose entire evidence is that a named
+-    human says so — and quietly re-attributing that claim to whoever happens
+-    to hold the cookie would put a walk nobody took under a name that never
+-    took it.
+-    """
++class ResolveReviewIn(BaseModel):
++    """Preparing review records no claim. Resolver identity is session-owned."""
+     model_config = ConfigDict(extra="forbid")
+     reason: str = Field(min_length=1, max_length=2000)
+     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
++
++
++class ResolveIn(ResolveReviewIn):
++    """R6: a reason and its exact reviewed precondition, never a resolver."""
++    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
++
++
++@router.post("/escalations/{task_id}/resolve-review")
++def console_review_escalation_resolution(
++    task_id: uuid.UUID, body: ResolveReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    """Return existing task context, actual public seat identity and proposal.
++
++    No task or event is changed. Confirmation still requires its own current
++    session, live input checks and atomic close. No review lifetime is added.
++    """
++    tenant_id = os.environ["SPINE_TENANT_ID"]
++    if not has_visible_character(body.reason):
++        raise HTTPException(status_code=422,
++                            detail="Closing the last inch requires a visible reason.")
++    with _conn() as conn:
++        try:
++            return read_restore_reach_review(
++                conn, tenant_id=tenant_id, task_id=str(task_id),
++                actor=_whoami(operator).model_dump(), reason=body.reason,
++                review_key=_session_secret(),
++                reauthorize=lambda: (
++                    _whoami(require_operator(session_cookie)).model_dump(),
++                    _session_secret()))
++        except LookupError:
++            raise HTTPException(status_code=404,
++                                detail=_FLAT_MISS_TASK) from None
++        except ValueError as e:
++            raise HTTPException(status_code=409, detail=str(e)) from None
+ 
+ 
+ @router.post("/escalations/{task_id}/resolve")
+ def console_resolve_escalation(
+     task_id: uuid.UUID, body: ResolveIn,
+     operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+ ) -> dict:
+     """**A NAMED HUMAN CLOSES THE LAST INCH** (founder ruling R4a, frontier
+     council 2026-08-12: *"the RESOLVE act behind require_operator — named
+@@ -2108,7 +2134,13 @@
+         try:
+             return resolve_restore_reach_task(
+                 conn, tenant_id=tenant_id, task_id=str(task_id),
+-                resolver_ref=operator.handle, reason=body.reason)
++                resolver_ref=operator.handle, reason=body.reason,
++                review_commitment=body.review_commitment,
++                review_actor=_whoami(operator).model_dump(),
++                review_key=_session_secret(),
++                review_reauthorize=lambda: (
++                    _whoami(require_operator(session_cookie)).model_dump(),
++                    _session_secret()))
+         except LookupError:
+             # absent / cross-tenant / RLS-hidden — one flat answer. The
+             # route is not an enumeration oracle for which people a campus
+diff --git a/packages/spine/notify/restore_reach.py b/packages/spine/notify/restore_reach.py
+--- a/packages/spine/notify/restore_reach.py
++++ b/packages/spine/notify/restore_reach.py
+@@ -196,6 +196,7 @@
+ 
+ from packages.spine.reasons import has_visible_character
+ from packages.spine.tenancy import assert_session_tenant
++from packages.spine.notify.restore_reach_review import verify_restore_reach_review
+ 
+ _LOG = logging.getLogger(__name__)
+ 
+@@ -760,7 +761,11 @@
+ 
+ 
+ def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
+-                               resolver_ref: str, reason: str) -> dict:
++                               resolver_ref: str, reason: str,
++                               review_commitment: str | None = None,
++                               review_actor: dict | None = None,
++                               review_key: bytes | None = None,
++                               review_reauthorize=None) -> dict:
+     """**THE RESOLVE ACT — A NAMED HUMAN CLOSES THE LAST INCH** (founder
+     ruling R4a, frontier council 2026-08-12: *"the RESOLVE act behind
+     require_operator — named human closes the last inch, reasoned,
+@@ -845,6 +850,20 @@
+     with conn.transaction():
+         with conn.cursor() as cur:
+             assert_session_tenant(cur, tenant_id)
++            # R6 candidate: HTTP callers must carry the exact reviewed task,
++            # live actor and proposed reason. Internal callers retain their
++            # existing contract; partial review arguments are never a bypass.
++            if any(value is not None for value in
++                   (review_commitment, review_actor, review_key, review_reauthorize)):
++                if (review_actor is None or review_commitment is None
++                        or review_key is None
++                        or review_actor.get("handle") != resolver_ref.strip()):
++                    raise ValueError("Incomplete contact-task review precondition.")
++                verify_restore_reach_review(
++                    cur, tenant_id=tenant_id, task_id=task_id,
++                    actor=review_actor, reason=reason, review_key=review_key,
++                    review_commitment=review_commitment,
++                    reauthorize=review_reauthorize)
+             # THE CAS. The three columns move TOGETHER — 0095's
+             # `restore_reach_resolved_together` refuses any other shape,
+             # so this statement is the only spelling the schema admits.
+diff --git a/packages/spine/notify/restore_reach_review.py b/packages/spine/notify/restore_reach_review.py
+new file mode 100644
+--- /dev/null
++++ b/packages/spine/notify/restore_reach_review.py
+@@ -0,0 +1,115 @@
++"""Exact last-inch review precondition; no business write or new authority."""
++import hashlib
++import hmac
++import json
++
++from packages.spine.console.escalation_read import Escalation
++from packages.spine.reasons import has_visible_character
++from packages.spine.tenancy import assert_session_tenant
++
++_DOMAIN = b"libration/restore-reach-resolution-review/v1\0"
++# Candidate consequence copy: requires the applicable exact-copy review.
++REVIEW_REFUSED = (
++    "This contact-task review cannot be used for this closure. "
++    "This attempt did not close the task. Review it again before confirming.")
++
++
++def _locked_review(cur, *, tenant_id, task_id, actor, reason, review_key, reauthorize=None):
++    """Caller owns one transaction. Locks survive through the caller's write.
++
++    Lock notice before task, then the live operator and campus. The initial
++    task lookup supplies only the lock target: its relationship is rechecked
++    after locking, so a concurrently substituted notice is never rebound.
++    No absent/cross-tenant target is distinguished at the HTTP boundary.
++    """
++    assert_session_tenant(cur, tenant_id)
++    if not isinstance(review_key, bytes) or not review_key:
++        raise ValueError("A contact-task review requires its server binding key.")
++    if not has_visible_character(reason):
++        raise ValueError("Closing the last inch requires a visible reason.")
++    cur.execute("SELECT notice_id FROM spine.restore_reach_tasks "
++                "WHERE tenant_id = %s AND task_id = %s", (tenant_id, task_id))
++    initial = cur.fetchone()
++    if initial is None:
++        raise LookupError("No readable contact task.")
++    notice_id = str(initial[0])
++    cur.execute("SELECT card_id, owner_ref, urgency, harm_correction, state "
++                "FROM spine.notices WHERE tenant_id = %s AND notice_id = %s "
++                "FOR SHARE", (tenant_id, notice_id))
++    notice = cur.fetchone()
++    if notice is None:
++        raise ValueError(REVIEW_REFUSED)
++    cur.execute("SELECT notice_id, member_ref, reason, high_need, opened_at, "
++                "resolved_at, resolved_by FROM spine.restore_reach_tasks "
++                "WHERE tenant_id = %s AND task_id = %s FOR UPDATE",
++                (tenant_id, task_id))
++    row = cur.fetchone()
++    if row is None:
++        raise LookupError("No readable contact task.")
++    if row[5] is not None:
++        raise ValueError(
++            f"restore-reach task {task_id!r} was already closed at "
++            f"{row[5].isoformat()} by {row[6]!r} — the last inch is "
++            "walked once, and a second closing would record a walk "
++            "that did not happen")
++    if str(row[0]) != notice_id or actor.get("tenant_id") != tenant_id:
++        raise ValueError(REVIEW_REFUSED)
++    cur.execute("SELECT o.operator_id, o.handle, o.display_name, t.display_name "
++                "FROM spine.operators o JOIN spine.tenants t "
++                "ON t.tenant_id = o.tenant_id WHERE o.tenant_id = %s "
++                "AND o.operator_id = %s AND o.active FOR SHARE OF o, t",
++                (tenant_id, actor.get("operator_id")))
++    seat = cur.fetchone()
++    if seat is None:
++        raise ValueError(REVIEW_REFUSED)
++    current_actor = {
++        "operator_id": str(seat[0]), "handle": seat[1],
++        "display_name": seat[2], "tenant_id": tenant_id,
++        "seat": f"{seat[3]} · {seat[2]}",
++    }
++    if current_actor != actor:
++        raise ValueError(REVIEW_REFUSED)
++    # The same request cookie is checked again after lock waits. No new TTL
++    # is minted; a session expiring while blocked cannot authorize a close.
++    if reauthorize is not None:
++        fresh_actor, review_key = reauthorize()
++        if fresh_actor != current_actor:
++            raise ValueError(REVIEW_REFUSED)
++    task = Escalation(
++        task_id=str(task_id), notice_id=notice_id, member_ref=row[1],
++        reason=row[2], high_need=row[3], opened_at=row[4],
++        notice_owner_ref=notice[1], notice_urgency=notice[2],
++        notice_harm_correction=notice[3], notice_state=notice[4],
++    ).model_dump(mode="json")
++    review = {"task": task, "actor": current_actor, "reason": reason.strip()}
++    # Card identity is seal-significant but does not expand the public read.
++    canonical = json.dumps({**review, "card_id": str(notice[0])},
++                           sort_keys=True, separators=(",", ":"),
++                           ensure_ascii=True, allow_nan=False).encode("utf-8")
++    commitment = hmac.new(review_key, _DOMAIN + canonical,
++                          hashlib.sha256).hexdigest()
++    return {**review, "commitment": commitment}
++
++
++def read_restore_reach_review(conn, *, tenant_id, task_id, actor, reason,
++                             review_key, reauthorize=None):
++    """Read-only, coherent snapshot. Existing session lifetime is not extended."""
++    if not conn.autocommit:
++        raise ValueError("A contact-task review requires AUTOCOMMIT.")
++    with conn.transaction(), conn.cursor() as cur:
++        return _locked_review(cur, tenant_id=tenant_id, task_id=task_id,
++                              actor=actor, reason=reason, review_key=review_key,
++                              reauthorize=reauthorize)
++
++
++def verify_restore_reach_review(cur, *, tenant_id, task_id, actor, reason,
++                               review_key, review_commitment, reauthorize=None):
++    """Recompute immediately before the CAS under the same held input locks."""
++    current = _locked_review(cur, tenant_id=tenant_id, task_id=task_id,
++                             actor=actor, reason=reason, review_key=review_key,
++                             reauthorize=reauthorize)
++    if (not isinstance(review_commitment, str)
++            or len(review_commitment) != 64
++            or any(c not in "0123456789abcdef" for c in review_commitment)
++            or not hmac.compare_digest(current["commitment"], review_commitment)):
++        raise ValueError(REVIEW_REFUSED)
+diff --git a/packages/spine/tests/test_console_escalations.py b/packages/spine/tests/test_console_escalations.py
+--- a/packages/spine/tests/test_console_escalations.py
++++ b/packages/spine/tests/test_console_escalations.py
+@@ -661,8 +661,16 @@
+ 
+     # ── R4a · the resolve act's own helpers ──────────────────────────────
+     def _resolve(self, task_id, **body):
++        # R6: acquire the exact server review before an intended close. Keep
++        # final HTTP refusals under test even when preparation itself refuses.
++        reviewed = self.client.post(
++            f"/api/console/escalations/{task_id}/resolve-review",
++            json={"reason": body.get("reason", "")})
++        commitment = (reviewed.json()["commitment"]
++                      if reviewed.status_code == 200 else "0" * 64)
+         return self.client.post(
+-            f"/api/console/escalations/{task_id}/resolve", json=body)
++            f"/api/console/escalations/{task_id}/resolve",
++            json={"review_commitment": commitment, **body})
+ 
+     def _sign_in(self, handle=APPROVER):
+         self.client.cookies.clear()
+diff --git a/packages/spine/tests/test_full_loop_rehearsal.py b/packages/spine/tests/test_full_loop_rehearsal.py
+--- a/packages/spine/tests/test_full_loop_rehearsal.py
++++ b/packages/spine/tests/test_full_loop_rehearsal.py
+@@ -820,10 +820,16 @@
+         self.assertEqual(smuggled.status_code, 422,
+                          "a body NAMED the resolver and was not refused — "
+                          "the one act whose whole evidence is who did it")
++        contact_reason = ("knocked on the door; spoke with them in "
++                          "person and gave the guidance")
++        contact_review = self.client.post(
++            f"/api/console/escalations/{task}/resolve-review",
++            json={"reason": contact_reason})
++        self.assertEqual(contact_review.status_code, 200, contact_review.text)
+         closed = self.client.post(
+             f"/api/console/escalations/{task}/resolve",
+-            json={"reason": "knocked on the door; spoke with them in "
+-                            "person and gave the guidance"})
++            json={"reason": contact_reason,
++                  "review_commitment": contact_review.json()["commitment"]})
+         self.assertEqual(closed.status_code, 200, closed.text)
+         left = self.client.get("/api/console/escalations").json()[
+             "escalations"]
+diff --git a/packages/spine/tests/test_reason_visible.py b/packages/spine/tests/test_reason_visible.py
+--- a/packages/spine/tests/test_reason_visible.py
++++ b/packages/spine/tests/test_reason_visible.py
+@@ -1305,7 +1305,9 @@
+             "reject": (f"/api/console/notices/{u}/reject",
+                        {"reason": reason}),
+             "resolve": (f"/api/console/escalations/{u}/resolve",
+-                        {"reason": reason}),
++                        {"reason": reason, "review_commitment": "0" * 64}),
++            "resolve_review": (f"/api/console/escalations/{u}/resolve-review",
++                               {"reason": reason}),
+             "freeze": ("/api/console/send-posture/freeze",
+                        {"reason": reason}),
+             "freeze_lift": ("/api/console/send-posture/freeze/lift",
+@@ -1547,14 +1549,14 @@
+         body = {"reason": reason}
+         if cls.__name__ == "CorrectionIn":
+             body["corrects_event_id"] = "00000000-0000-4000-8000-0000000000aa"
+-        if cls.__name__ == "ApproveIn":
++        if cls.__name__ in {"ApproveIn", "ResolveIn"}:
+             body["review_commitment"] = "0" * 64
+         return body
+ 
+     def _models(self):
+         from packages.spine.api import console_api as api
+         return (api.ReadmitIn, api.WithdrawIn, api.ApproveIn,
+-                api.RejectIn, api.ResolveIn, api.CorrectionIn,
++                api.RejectIn, api.ResolveIn, api.ResolveReviewIn, api.CorrectionIn,
+                 api.ResolveNoticeIn, api.DischargeIn)
+ 
+     def test_a_control_or_separator_INSIDE_a_visible_reason_is_refused_with_the_guards_sentence(self):
+diff --git a/packages/spine/tests/test_restore_reach_review.py b/packages/spine/tests/test_restore_reach_review.py
+new file mode 100644
+--- /dev/null
++++ b/packages/spine/tests/test_restore_reach_review.py
+@@ -0,0 +1,354 @@
++"""Real PostgreSQL witnesses for the R6 last-inch HTTP precondition."""
++import os
++import threading
++import time
++import unittest
++import uuid
++from unittest.mock import patch
++
++import psycopg
++
++from packages.spine.api import session
++from packages.spine.notify import restore_reach
++from packages.spine.tests import db_util
++from packages.spine.tests.test_console_escalations import Escalations, T1
++
++
++class RestoreReachReview(unittest.TestCase):
++    # Reuse real assess/approve/delivery/open fixtures without inheriting an
++    # unrelated test population. No SQL outcome or authentication is mocked.
++    setUpClass = classmethod(Escalations.setUpClass.__func__)
++    tearDownClass = classmethod(Escalations.tearDownClass.__func__)
++    _notice = Escalations._notice
++    _row = Escalations._row
++    _a_task_on_the_seat = Escalations._a_task_on_the_seat
++    _sign_in = Escalations._sign_in
++    _task_row = Escalations._task_row
++    _staged = Escalations._staged
++
++    def setUp(self):
++        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
++        self._sign_in()
++
++    def _task(self):
++        return self._a_task_on_the_seat("review-" + uuid.uuid4().hex)
++
++    def _review(self, task, reason="Reached by the residence desk"):
++        result = self.client.post(
++            f"/api/console/escalations/{task}/resolve-review",
++            json={"reason": reason})
++        self.assertEqual(result.status_code, 200, result.text)
++        return result.json()
++
++    def _close(self, task, review, **changes):
++        return self.client.post(
++            f"/api/console/escalations/{task}/resolve",
++            json={"reason": review["reason"],
++                  "review_commitment": review["commitment"], **changes})
++
++    def _unchanged(self, task):
++        self.assertEqual(self._task_row(task), (None, None, None))
++        self.assertEqual(self._staged(task), [])
++
++    def test_review_is_read_only_and_unchanged_confirmation_closes_once(self):
++        task = self._task()
++        reviewed = self._review(task, "  Reached by the residence desk  ")
++        self.assertEqual(set(reviewed), {"task", "actor", "reason", "commitment"})
++        self.assertEqual(reviewed["actor"],
++                         self.client.get("/api/console/session/whoami").json())
++        listed = self.client.get("/api/console/escalations").json()["escalations"]
++        self.assertEqual(reviewed["task"], next(t for t in listed if t["task_id"] == task))
++        self.assertEqual(reviewed["reason"], "Reached by the residence desk")
++        self._unchanged(task)
++        result = self._close(task, reviewed)
++        self.assertEqual(result.status_code, 200, result.text)
++        self.assertEqual(result.json()["resolved_by"], reviewed["actor"]["handle"])
++        events = self._staged(task)
++        self.assertEqual(len(events), 1)
++        self.assertEqual(events[0]["resolved_reason"], reviewed["reason"])
++        second = self._close(task, reviewed)
++        self.assertEqual(second.status_code, 409, second.text)
++        self.assertIn("already closed", second.text)
++        self.assertEqual(self._staged(task), events)
++
++    def test_material_task_and_notice_changes_refuse_without_writing(self):
++        for table, field, expression in (
++                ("restore_reach_tasks", "high_need", "NOT high_need"),
++                ("restore_reach_tasks", "member_ref", "member_ref || '-changed'"),
++                ("notices", "owner_ref", "'r-okafor'"),
++                ("notices", "urgency", "'critical'")):
++            with self.subTest(field=field):
++                task = self._task()
++                reviewed = self._review(task)
++                key = "task_id" if table == "restore_reach_tasks" else "notice_id"
++                value = task if key == "task_id" else reviewed["task"]["notice_id"]
++                with self.conn.cursor() as cur:
++                    cur.execute(f"UPDATE spine.{table} SET {field} = {expression} "
++                                f"WHERE tenant_id = %s AND {key} = %s", (T1, value))
++                result = self._close(task, reviewed)
++                self.assertEqual(result.status_code, 409, result.text)
++                self.assertIn("This attempt did not close the task", result.text)
++                self._unchanged(task)
++                renewed = self._review(task)
++                self.assertNotEqual(renewed["commitment"], reviewed["commitment"])
++                self.assertEqual(self._close(task, renewed).status_code, 200)
++
++    def test_changed_reason_task_or_forged_commitment_refuses(self):
++        task, other = self._task(), self._task()
++        reviewed = self._review(task)
++        for target, changes in ((task, {"reason": "A different account"}),
++                                (other, {}),
++                                (task, {"review_commitment": "0" * 64})):
++            with self.subTest(target=target, changes=changes):
++                result = self._close(target, reviewed, **changes)
++                self.assertEqual(result.status_code, 409, result.text)
++                self._unchanged(target)
++
++    def test_cookie_actor_change_is_not_silently_reattributed(self):
++        task = self._task()
++        reviewed = self._review(task)
++        self._sign_in("ops-lead")
++        result = self._close(task, reviewed)
++        self.assertEqual(result.status_code, 409, result.text)
++        self._unchanged(task)
++        renewed = self._review(task)
++        self.assertEqual(renewed["actor"]["handle"], "ops-lead")
++        self.assertEqual(self._close(task, renewed).status_code, 200)
++
++    def test_directory_change_and_key_rotation_invalidate_review(self):
++        task = self._task()
++        reviewed = self._review(task)
++        with self.conn.cursor() as cur:
++            cur.execute("UPDATE spine.operators SET display_name = 'Revised Seat' "
++                        "WHERE tenant_id = %s AND handle = 'dean-rivera'", (T1,))
++        try:
++            self.assertEqual(self._close(task, reviewed).status_code, 409)
++            self._unchanged(task)
++        finally:
++            with self.conn.cursor() as cur:
++                cur.execute("UPDATE spine.operators SET display_name = 'Dean Rivera' "
++                            "WHERE tenant_id = %s AND handle = 'dean-rivera'", (T1,))
++        os.environ["SPINE_SESSION_SECRET"] = "rotated-fictional-test-key"
++        self._sign_in()
++        self.assertEqual(self._close(task, reviewed).status_code, 409)
++        self._unchanged(task)
++
++    def test_same_principal_reauthentication_keeps_current_context_review(self):
++        # This is a principal/context commitment, not a token-epoch grant.
++        task = self._task()
++        reviewed = self._review(task)
++        replacement = session.mint_token(reviewed["actor"]["operator_id"], T1,
++                                         now=int(time.time()) - 60)
++        self.client.cookies.clear()
++        self.client.cookies.set(session.SESSION_COOKIE, replacement)
++        self.assertEqual(self._close(task, reviewed).status_code, 200)
++
++    def test_authentication_expiry_and_disabled_seat_still_refuse(self):
++        task = self._task()
++        reviewed = self._review(task)
++        self.client.cookies.clear()
++        for route in ("resolve-review", "resolve"):
++            response = self.client.post(
++                f"/api/console/escalations/{task}/{route}",
++                json={"reason": reviewed["reason"], **(
++                    {"review_commitment": reviewed["commitment"]} if route == "resolve" else {})})
++            self.assertEqual(response.status_code, 401, response.text)
++        expired = session.mint_token(reviewed["actor"]["operator_id"], T1, now=1)
++        self.client.cookies.set(session.SESSION_COOKIE, expired)
++        self.assertEqual(self._close(task, reviewed).status_code, 401)
++        self._sign_in()
++        with self.conn.cursor() as cur:
++            cur.execute("UPDATE spine.operators SET active = false WHERE "
++                        "tenant_id = %s AND handle = 'dean-rivera'", (T1,))
++        try:
++            self.assertEqual(self._close(task, reviewed).status_code, 401)
++            self._unchanged(task)
++        finally:
++            with self.conn.cursor() as cur:
++                cur.execute("UPDATE spine.operators SET active = true WHERE "
++                            "tenant_id = %s AND handle = 'dean-rivera'", (T1,))
++
++    def test_http_cannot_omit_review_or_supply_actor(self):
++        task = self._task()
++        reviewed = self._review(task)
++        for body in ({"reason": reviewed["reason"]},
++                     {"reason": reviewed["reason"], "review_commitment": reviewed["commitment"],
++                      "resolver_ref": "ops-lead"}):
++            response = self.client.post(
++                f"/api/console/escalations/{task}/resolve", json=body)
++            self.assertEqual(response.status_code, 422, response.text)
++            self._unchanged(task)
++        self.assertEqual(self.client.post(
++            f"/api/console/escalations/{uuid.uuid4()}/resolve-review",
++            json={"reason": reviewed["reason"]}).status_code, 404)
++
++    def test_other_campus_target_has_same_flat_miss_and_no_effect(self):
++        task = self._task()
++        reviewed = self._review(task)
++        other = str(uuid.uuid4())
++        with self.conn.cursor() as cur:
++            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
++                        "VALUES (%s,%s,'Fictional Other Campus',true)", (other, "review-" + uuid.uuid4().hex))
++            cur.execute("INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
++                        "SELECT %s, handle, display_name, password_hash FROM spine.operators "
++                        "WHERE tenant_id = %s AND handle = 'dean-rivera' RETURNING operator_id",
++                        (other, T1))
++            operator_id = str(cur.fetchone()[0])
++        os.environ["SPINE_TENANT_ID"] = other
++        self.client.cookies.clear()
++        self.client.cookies.set(session.SESSION_COOKIE, session.mint_token(operator_id, other))
++        try:
++            for suffix in ("resolve-review", "resolve"):
++                body = {"reason": reviewed["reason"]}
++                if suffix == "resolve":
++                    body["review_commitment"] = reviewed["commitment"]
++                foreign = self.client.post(f"/api/console/escalations/{task}/{suffix}", json=body)
++                missing = self.client.post(f"/api/console/escalations/{uuid.uuid4()}/{suffix}", json=body)
++                self.assertEqual(foreign.status_code, 404, foreign.text)
++                self.assertEqual(foreign.json(), missing.json())
++                self.assertNotIn(reviewed["task"]["member_ref"], foreign.text)
++            self._unchanged(task)
++        finally:
++            os.environ["SPINE_TENANT_ID"] = T1
++
++    def test_event_failure_rolls_back_task_close(self):
++        task = self._task()
++        reviewed = self._review(task)
++        with self.conn.cursor() as cur:
++            cur.execute("CREATE FUNCTION pg_temp.refuse_review_event() RETURNS trigger "
++                        "LANGUAGE plpgsql AS $$ BEGIN IF NEW.literal = 'restore_reach.resolved' "
++                        "THEN RAISE EXCEPTION 'fictional staging failure'; END IF; "
++                        "RETURN NEW; END $$")
++            cur.execute("CREATE TRIGGER review_event_failure BEFORE INSERT ON "
++                        "spine.event_staging FOR EACH ROW EXECUTE FUNCTION "
++                        "pg_temp.refuse_review_event()")
++        try:
++            with self.assertRaises(psycopg.errors.RaiseException):
++                self._close(task, reviewed)
++            self._unchanged(task)
++        finally:
++            with self.conn.cursor() as cur:
++                cur.execute("DROP TRIGGER review_event_failure ON spine.event_staging")
++        self.assertEqual(self._close(task, reviewed).status_code, 200)
++
++    def test_input_locks_survive_verification_until_atomic_write(self):
++        task = self._task()
++        reviewed = self._review(task)
++        held, release = threading.Event(), threading.Event()
++        original = restore_reach.verify_restore_reach_review
++        outcome = []
++
++        def verified(*args, **kwargs):
++            original(*args, **kwargs)
++            held.set()
++            if not release.wait(10):
++                raise AssertionError("test did not release verification")
++
++        def close():
++            try:
++                outcome.append(self._close(task, reviewed))
++            except BaseException as error:
++                outcome.append(error)
++
++        with patch.object(restore_reach, "verify_restore_reach_review", verified):
++            thread = threading.Thread(target=close)
++            thread.start()
++            try:
++                self.assertTrue(held.wait(10), "confirmation never acquired review locks")
++                with psycopg.connect(db_util.DSN, autocommit=True) as rival:
++                    with rival.cursor() as cur:
++                        cur.execute("SET lock_timeout = '150ms'")
++                        for sql, values in (
++                            ("UPDATE spine.restore_reach_tasks SET high_need = NOT high_need "
++                             "WHERE task_id = %s", (task,)),
++                            ("UPDATE spine.notices SET owner_ref = 'r-okafor' WHERE notice_id = %s",
++                             (reviewed["task"]["notice_id"],)),
++                            ("UPDATE spine.operators SET active = false WHERE operator_id = %s",
++                             (reviewed["actor"]["operator_id"],))):
++                            with self.assertRaises(psycopg.errors.LockNotAvailable):
++                                cur.execute(sql, values)
++            finally:
++                release.set()
++                thread.join(10)
++        self.assertFalse(thread.is_alive())
++        self.assertEqual(len(outcome), 1)
++        if isinstance(outcome[0], BaseException):
++            raise outcome[0]
++        self.assertEqual(outcome[0].status_code, 200, outcome[0].text)
++        self.assertEqual(len(self._staged(task)), 1)
++
++    def test_session_expiring_during_actual_lock_wait_cannot_close(self):
++        for expires in (False, True):
++            with self.subTest(expires=expires):
++                self._sign_in()
++                task = self._task()
++                reviewed = self._review(task)
++                clock = [time.time()]
++                admitted = threading.Event()
++                original_verify = session._verify_token
++                calls = []
++                outcome = []
++
++                def controlled_verify(token):
++                    with patch.object(session.time, "time", return_value=clock[0]):
++                        result = original_verify(token)
++                    calls.append(result)
++                    if len(calls) == 1:
++                        admitted.set()
++                    return result
++
++                def close():
++                    try:
++                        outcome.append(self._close(task, reviewed))
++                    except BaseException as error:
++                        outcome.append(error)
++
++                rival = psycopg.connect(db_util.DSN, autocommit=False)
++                thread = threading.Thread(target=close)
++                try:
++                    with rival.cursor() as cur:
++                        cur.execute("SELECT pg_backend_pid()")
++                        holder = cur.fetchone()[0]
++                        cur.execute("SELECT notice_id FROM spine.notices "
++                                    "WHERE notice_id = %s FOR UPDATE",
++                                    (reviewed["task"]["notice_id"],))
++                    with patch.object(session, "_verify_token", controlled_verify):
++                        thread.start()
++                        self.assertTrue(admitted.wait(10), "request was never authenticated")
++                        deadline = time.monotonic() + 10
++                        blocked = False
++                        while time.monotonic() < deadline:
++                            with self.conn.cursor() as cur:
++                                cur.execute("SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
++                                            "WHERE %s = ANY(pg_blocking_pids(pid)))", (holder,))
++                                blocked = cur.fetchone()[0]
++                            if blocked:
++                                break
++                            time.sleep(0.02)
++                        self.assertTrue(blocked, "request never actually waited on the held input lock")
++                        self.assertEqual(outcome, [])
++                        if expires:
++                            clock[0] += session.SESSION_TTL_SECONDS + 1
++                        rival.rollback()
++                        thread.join(10)
++                    self.assertFalse(thread.is_alive())
++                    self.assertEqual(len(outcome), 1)
++                    if isinstance(outcome[0], BaseException):
++                        raise outcome[0]
++                    self.assertIsNotNone(calls[0], "request was already expired at entry")
++                    self.assertGreaterEqual(len(calls), 2, "no authentication recheck after waiting")
++                    self.assertEqual(outcome[0].status_code, 401 if expires else 200,
++                                     outcome[0].text)
++                    if expires:
++                        self._unchanged(task)
++                    else:
++                        self.assertEqual(len(self._staged(task)), 1)
++                finally:
++                    rival.rollback()
++                    rival.close()
++                    if thread.ident is not None:
++                        thread.join(10)
++
++
++if __name__ == "__main__":
++    unittest.main()

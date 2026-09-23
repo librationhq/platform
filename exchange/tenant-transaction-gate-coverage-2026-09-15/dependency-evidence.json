@@ -1,0 +1,28 @@
+{
+  "procrastinate": {
+    "version": "3.9.0",
+    "relevant_requirements": [
+      "psycopg[pool]",
+      "psycopg2-binary; extra == 'aiopg'",
+      "psycopg2-binary; extra == 'psycopg2'"
+    ]
+  },
+  "psycopg": {
+    "version": "3.3.4",
+    "relevant_requirements": [
+      "psycopg-c==3.3.4; implementation_name != \"pypy\" and extra == \"c\"",
+      "psycopg-binary==3.3.4; implementation_name != \"pypy\" and extra == \"binary\"",
+      "psycopg-pool; extra == \"pool\"",
+      "isort-psycopg; extra == \"dev\""
+    ]
+  },
+  "psycopg_pool": {
+    "version": "3.3.1",
+    "relevant_requirements": []
+  },
+  "read_sources": {
+    "packages/spine/pyproject.toml": "54725f913ab12c9a29e0d4f8e5edf517eab737dbd30f641ba4a25c79133620c1",
+    ".github/workflows/ai-code-gates.yml": "8212386c316d8bd0be02624f3ffcf73579427ef9e9a42a3e90a760a7863cb906"
+  },
+  "finding": "The declared and CI-installed procrastinate3.9.0 requires psycopg[pool]; the pool is an existing transitive dependency, not a new install for this test. Exact local pool version is evidence, not a new pin."
+}

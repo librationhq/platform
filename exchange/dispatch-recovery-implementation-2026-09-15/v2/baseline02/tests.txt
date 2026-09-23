@@ -1,0 +1,46 @@
+test_activation_rechecks_sending_after_real_notice_lock_wait (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait) ... FAIL
+test_regular_continuation_rechecks_sending_after_real_notice_lock_wait (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait) ... FAIL
+test_legacy_refusal_does_not_block_independent_receipt_and_debt (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt) ... FAIL
+
+======================================================================
+FAIL: test_activation_rechecks_sending_after_real_notice_lock_wait (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py", line 367, in test_activation_rechecks_sending_after_real_notice_lock_wait
+    self.assertFalse(state['activated'],'Unknown sending must not become a recorded activation after the lock wait')
+AssertionError: True is not false : Unknown sending must not become a recorded activation after the lock wait
+
+======================================================================
+FAIL: test_regular_continuation_rechecks_sending_after_real_notice_lock_wait (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py", line 400, in test_regular_continuation_rechecks_sending_after_real_notice_lock_wait
+    self.assertNotIn({'notice_id':item[1],'continued':'notice_active'},state['continued'],'Regular continuation must not claim activation after current sending wins the wait')
+AssertionError: {'notice_id': '955e5d08-8ed3-49ca-a0e4-b955e9871f41', 'continued': 'notice_active'} unexpectedly found in [{'notice_id': '955e5d08-8ed3-49ca-a0e4-b955e9871f41', 'continued': 'notice_active'}] : Regular continuation must not claim activation after current sending wins the wait
+
+======================================================================
+FAIL: test_legacy_refusal_does_not_block_independent_receipt_and_debt (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py", line 458, in test_legacy_refusal_does_not_block_independent_receipt_and_debt
+    self.assertEqual(errors, [])
+AssertionError: Lists differ: ["ValueError: notice '33fec726-660e-4225-a[487 chars]ine"] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+"ValueError: notice '33fec726-660e-4225-ac66-6c77ed618c0e''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send — re-approval through the fresh gate is the lawful path, never a generic line"
+
++ []
+- ["ValueError: notice '33fec726-660e-4225-ac66-6c77ed618c0e''s approval carries "
+-  'no signed rendered body (a seal from before D-086 piece 2): its words were '
+-  'never signed, so it does not send — re-approval through the fresh gate is '
+-  'the lawful path, never a generic line',
+-  "ValueError: notice '33fec726-660e-4225-ac66-6c77ed618c0e''s approval carries "
+-  'no signed rendered body (a seal from before D-086 piece 2): its words were '
+-  'never signed, so it does not send — re-approval through the fresh gate is '
+-  'the lawful path, never a generic line']
+
+----------------------------------------------------------------------
+Ran 3 tests in 18.678s
+
+FAILED (failures=3)

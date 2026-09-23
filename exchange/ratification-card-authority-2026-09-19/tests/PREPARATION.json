@@ -1,0 +1,229 @@
+{
+  "scope": "T0 source-only preparation of 16 actual ordinary-role authority publication tests; prospective product T2, not executed",
+  "required_selected_modules": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "card_authority_publisher": {
+      "path": "exchange/ratification-card-authority-2026-09-19/publisher.py",
+      "bytes": 8560,
+      "sha256": "67a243458ff348efa50c25355cb302122268e178bde567792092b1662bfae2ba"
+    },
+    "card_authority_contracts": {
+      "path": "exchange/ratification-card-authority-2026-09-19/tests/test_card_authority.py",
+      "bytes": 31347,
+      "sha256": "d72c498b7334e4e11ea0f245618b2b59292a8d3b52f9a08c985474c7f3ec36c9"
+    }
+  },
+  "module_count": 6,
+  "actual_empty_package_count": 2,
+  "full_module_imports": true,
+  "AST_extractions": [],
+  "suite_alias": "card_authority_contracts",
+  "test_class": "CardAuthorityContracts",
+  "methods": [
+    "test_explicit_node_campus_and_named_backup_assignments_persist",
+    "test_app_privileges_and_unowned_calls_cannot_publish",
+    "test_wrong_tenant_absent_fence_and_writer_upgrade_refuse",
+    "test_typed_proposals_refuse_without_coercion_or_partial_state",
+    "test_inactive_missing_and_cross_tenant_operators_refuse",
+    "test_hypothesis_missing_and_wrong_type_graph_nodes_refuse",
+    "test_stale_graph_release_cannot_publish",
+    "test_counterparts_require_same_scope_and_real_visible_backup_edge",
+    "test_empty_successor_revokes_current_set_without_erasing_history",
+    "test_partial_insert_fault_rolls_back_only_the_publication_savepoint",
+    "test_pending_return_is_not_success_after_deferred_commit_failure",
+    "test_unpublished_revision_cannot_commit_or_acquire_later_children",
+    "test_published_children_history_and_head_cannot_be_rewritten",
+    "test_competing_expected_head_serializes_and_refuses_stale_publisher",
+    "test_operator_revocation_wait_rechecks_active_identity",
+    "test_source_graph_change_wait_precedes_operator_locks_and_rechecks_release"
+  ],
+  "test_ids": [
+    "card_authority_contracts.CardAuthorityContracts.test_explicit_node_campus_and_named_backup_assignments_persist",
+    "card_authority_contracts.CardAuthorityContracts.test_app_privileges_and_unowned_calls_cannot_publish",
+    "card_authority_contracts.CardAuthorityContracts.test_wrong_tenant_absent_fence_and_writer_upgrade_refuse",
+    "card_authority_contracts.CardAuthorityContracts.test_typed_proposals_refuse_without_coercion_or_partial_state",
+    "card_authority_contracts.CardAuthorityContracts.test_inactive_missing_and_cross_tenant_operators_refuse",
+    "card_authority_contracts.CardAuthorityContracts.test_hypothesis_missing_and_wrong_type_graph_nodes_refuse",
+    "card_authority_contracts.CardAuthorityContracts.test_stale_graph_release_cannot_publish",
+    "card_authority_contracts.CardAuthorityContracts.test_counterparts_require_same_scope_and_real_visible_backup_edge",
+    "card_authority_contracts.CardAuthorityContracts.test_empty_successor_revokes_current_set_without_erasing_history",
+    "card_authority_contracts.CardAuthorityContracts.test_partial_insert_fault_rolls_back_only_the_publication_savepoint",
+    "card_authority_contracts.CardAuthorityContracts.test_pending_return_is_not_success_after_deferred_commit_failure",
+    "card_authority_contracts.CardAuthorityContracts.test_unpublished_revision_cannot_commit_or_acquire_later_children",
+    "card_authority_contracts.CardAuthorityContracts.test_published_children_history_and_head_cannot_be_rewritten",
+    "card_authority_contracts.CardAuthorityContracts.test_competing_expected_head_serializes_and_refuses_stale_publisher",
+    "card_authority_contracts.CardAuthorityContracts.test_operator_revocation_wait_rechecks_active_identity",
+    "card_authority_contracts.CardAuthorityContracts.test_source_graph_change_wait_precedes_operator_locks_and_rechecks_release"
+  ],
+  "method_count": 16,
+  "schema_recipe": {
+    "base_preparation": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/tests/PREPARATION-v2.json",
+      "bytes": 52949,
+      "sha256": "d7e2c3760850c7a4e8c609413a139670bd3504a3165d1eb4291476e89833408b"
+    },
+    "field": "schema_setup",
+    "prefix_count": 132,
+    "append": [
+      {
+        "path": "exchange/ratification-card-authority-2026-09-19/authority.sql",
+        "bytes": 10123,
+        "sha256": "e975fcf7d87318ddd896f6e5eb55f943f17f0549e383dbfd07523fe8067583d2"
+      },
+      {
+        "path": "exchange/ratification-card-authority-2026-09-19/tests/fixture.sql",
+        "bytes": 4738,
+        "sha256": "c8cc01f718ac5fa3767ef2f0fb11d1eaf3510a0ff1013e0a8b403943d2bcefb3"
+      }
+    ]
+  },
+  "schema_count": 134,
+  "schema_materialized_sha256": "115dd6c3940842e39f9ab3c109951d3cb0ca3da39f65d1c256fe4fa6a92b0199",
+  "runtime_reference": {
+    "packet": "exchange/living-loop-runtime-qualification-2026-09-19",
+    "helper": {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/preflight-v5.py",
+      "bytes": 32728,
+      "sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec"
+    },
+    "manifest": {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME-v2.json",
+      "bytes": 156198,
+      "sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946"
+    },
+    "python": {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+      "bytes": 34640,
+      "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+    },
+    "prerequisites": [
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/parent-results.json",
+        "bytes": 1018,
+        "sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132"
+      },
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/child-results.json",
+        "bytes": 290894,
+        "sha256": "a4e84f3b1131586deff872caea32e96f5911fdd4f7a260bba78e9da15977bcd7"
+      },
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/OUTCOME-run04.md",
+        "bytes": 5349,
+        "sha256": "41dcf61cd903697a3985979de53f4e72d55f2110bbdcb5a7ca20df428f90799d"
+      }
+    ]
+  },
+  "configuration": {
+    "port": 9866,
+    "host": "127.0.0.1",
+    "admin_user": "postgres",
+    "admin_password": "test",
+    "app_user": "spine_app",
+    "app_password": "fictional-card-authority",
+    "database": "postgres",
+    "connect_timeout": 3,
+    "entry": "configure(admin_dsn=..., app_dsn=...)",
+    "additional_fixture_roles": {
+      "authority_fixture_writer": "fictional-authority-writer",
+      "authority_fixture_source": "fictional-authority-source"
+    }
+  },
+  "artifacts": [
+    {
+      "path": "exchange/ratification-card-authority-2026-09-19/README.md",
+      "bytes": 4738,
+      "sha256": "707d1c598c32fe3a559a8d9ba761b5beb4a23583e08934065e94047689f6d006"
+    },
+    {
+      "path": "exchange/ratification-card-authority-2026-09-19/SOURCE-REVIEW.md",
+      "bytes": 4419,
+      "sha256": "ec6a6d84d92b6f4745e14cdcdc9d401d7c92678a88d1c6b32ca1b2e5ede833fc"
+    },
+    {
+      "path": "exchange/ratification-card-authority-2026-09-19/PUBLISHER-SOURCE-REVIEW.md",
+      "bytes": 6068,
+      "sha256": "add09a748489a64c238ead9c9641e9ed8707ddee40578479bb39ea6b527d442b"
+    },
+    {
+      "path": "exchange/ratification-card-authority-2026-09-19/tests/README.md",
+      "bytes": 4851,
+      "sha256": "3145047f42c2ed9b5b022548f560a6b0585c35577f6924953561c74481db9913"
+    },
+    {
+      "path": "exchange/ratification-card-authority-2026-09-19/tests/fixture.sql",
+      "bytes": 4738,
+      "sha256": "c8cc01f718ac5fa3767ef2f0fb11d1eaf3510a0ff1013e0a8b403943d2bcefb3"
+    },
+    {
+      "path": "exchange/ratification-card-authority-2026-09-19/tests/test_card_authority.py",
+      "bytes": 31347,
+      "sha256": "d72c498b7334e4e11ea0f245618b2b59292a8d3b52f9a08c985474c7f3ec36c9"
+    }
+  ],
+  "boundary": {
+    "imports": "Only six selected whole modules, qualified psycopg and stdlib; no API, worker, provider, Pydantic or HTTP",
+    "entry_points": [
+      "publisher.publish_revision",
+      "tenancy.tenant_transaction",
+      "fence.enter_source_write",
+      "fence.enter_security_admission"
+    ],
+    "test_product_replacements": 0,
+    "concurrent_methods": 3,
+    "maximum_background_threads_per_method": 1,
+    "network": "Future runner: exact owned PostgreSQL loopback endpoint only; no external connections.",
+    "roles": "Additional roles/grants exist only in fictional disposable SQL fixture; no production issuer or seating.",
+    "activation": "None; stored authority qualification is not current card admission or a real appointment."
+  },
+  "static_validation": {
+    "instrument": "selected qualified Python 3.12.14 -I -S -B; ast.parse/hash only, no target imports or execution",
+    "all_six_modules_parse": true,
+    "selected_from_import_symbols": [
+      [
+        "appeal_security_fence",
+        "packages.spine.tenancy",
+        "assert_tenant_transaction"
+      ],
+      [
+        "card_authority_publisher",
+        "appeal_security_fence",
+        "enter_security_admission"
+      ],
+      [
+        "card_authority_publisher",
+        "packages.spine.tenancy",
+        "assert_tenant_transaction"
+      ],
+      [
+        "card_authority_contracts",
+        "packages.spine",
+        "tenancy"
+      ]
+    ],
+    "reference_instances_checked": 155,
+    "sql_count": 134,
+    "exact_method_count": 16,
+    "product_replacements": 0,
+    "actual_results": "Not executed; no pass claimed."
+  }
+}

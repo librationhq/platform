@@ -1,0 +1,48 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/triage/ratify.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate01/ratify.py
+@@ -280,16 +280,18 @@
+                 "SELECT (SELECT max(seq) FROM spine.events "
+                 "        WHERE tenant_id = %s AND card_id = %s "
+                 "          AND literal = ANY(%s)), "
+-                "       (SELECT count(*) FROM spine.event_staging "
+-                "        WHERE tenant_id = %s AND card_id = %s "
+-                "          AND folded = false AND literal = ANY(%s))",
++                "       r.covered, r.prior_source, r.unresolved "
++                "FROM spine.ratification_source_state(%s, %s) r",
+                 (tenant_id, card_id, list(RATIFICATION_LITERALS),
+-                 tenant_id, card_id, list(RATIFICATION_LITERALS)))
+-            sealed_seq, staged_count = cur.fetchone()
++                 tenant_id, card_id))
++            sealed_seq, covered, prior_source, unresolved = cur.fetchone()
+         if row is None:
+             raise ValueError(
+                 f"card {card_id!r} is not readable in this campus — "
+                 "there is nothing to ratify")
++        if not covered:
++            raise ValueError(
++                "Ratification history coverage is unavailable; this act was not recorded.")
+         base = row[0]
+         if base not in _RATIFY_BASES:
+             raise ValueError(
+@@ -298,7 +300,9 @@
+                 "human; `triaged` is the unratified limbo his 2026-08-29 "
+                 "ruling gave a clock and this act gives a lever")
+         literal = RATIFICATION_LITERALS[0]
+-        if sealed_seq is not None or staged_count:
++        # A captured predecessor survives raw erasure. Its existence does
++        # not prove a valid past actor, and a new act does not discharge it.
++        if sealed_seq is not None or prior_source:
+             literal = RATIFICATION_LITERALS[1]
+             # THE POINTER, and `None` is an answer rather than a hole:
+             # ~~the prior act is staged and the chain has not placed it
+@@ -334,7 +338,9 @@
+             # canonical bytes and calls `event_id` a transport identifier
+             # the proof does not cover, so it is the one of the two a
+             # reader-side verifier can actually resolve.
+-            payload["supersedes_seq"] = None if staged_count else sealed_seq
++            # Candidate retention correction: unresolved durable sources,
++            # not erasable pending-row count, determine the honest null.
++            payload["supersedes_seq"] = None if unresolved else sealed_seq
+         commit_action(conn, tenant_id, card_id, "operator_ratify", payload,
+                       expect_base=base, literal=literal)
+ 

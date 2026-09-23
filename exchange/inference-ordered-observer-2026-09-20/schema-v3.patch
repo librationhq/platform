@@ -1,0 +1,11 @@
+--- exchange/inference-ordered-observer-2026-09-20/candidate01/schema.sql
++++ exchange/inference-ordered-observer-2026-09-20/candidate03/schema.sql
+@@ -138,7 +138,7 @@
+         IF (previous_facts->>k)::numeric>(f->>k)::numeric THEN RETURN false; END IF;
+     END LOOP;
+     FOREACH k IN ARRAY ARRAY['refusal_signals','conflicting_identity_kinds','invalid_usage_fields','overflow_usage_fields'] LOOP
+-        IF NOT (f->k @> previous_facts->k) THEN RETURN false; END IF;
++        IF NOT ((f->k) @> (previous_facts->k)) THEN RETURN false; END IF;
+     END LOOP;
+     FOREACH k IN ARRAY ARRAY['tokens_in','tokens_out'] LOOP
+         prior_position:=(b->'cursor'->>(k||'_frame'))::numeric;

@@ -1,0 +1,365 @@
+test_early_and_sticky_returns_preserve_the_exact_committed_pass_map (inference_whole_pass_contracts.WholePassContracts.test_early_and_sticky_returns_preserve_the_exact_committed_pass_map) ... ok
+test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) ... 
+  test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) (mode='report') ... ERROR
+  test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) (mode='taxonomy') ... ERROR
+  test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) (mode='graph') ... ERROR
+  test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) (mode='new_leaf_parse') ... ERROR
+  test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) (mode='shred') ... ERROR
+test_partial_persistence_error_lands_current_pass_with_only_committed_refs (inference_whole_pass_contracts.WholePassContracts.test_partial_persistence_error_lands_current_pass_with_only_committed_refs) ... ok
+test_superseded_deadline_error_and_final_cannot_change_new_head_card (inference_whole_pass_contracts.WholePassContracts.test_superseded_deadline_error_and_final_cannot_change_new_head_card) ... 
+  test_superseded_deadline_error_and_final_cannot_change_new_head_card (inference_whole_pass_contracts.WholePassContracts.test_superseded_deadline_error_and_final_cannot_change_new_head_card) (mode='final') ... FAIL
+test_worker_commits_capture_before_provider_and_drafts_exactly_once (inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once) ... FAIL
+test_current_completed_recovery_is_advance_only_without_provider_or_draft (inference_whole_pass_contracts.WholePassContracts.test_current_completed_recovery_is_advance_only_without_provider_or_draft) ... FAIL
+test_new_head_excludes_old_completed_recovery_and_old_tail (inference_whole_pass_contracts.WholePassContracts.test_new_head_excludes_old_completed_recovery_and_old_tail) ... ok
+test_legacy_null_recording_cannot_authorize_effects_after_retained_start (inference_whole_pass_contracts.WholePassContracts.test_legacy_null_recording_cannot_authorize_effects_after_retained_start) ... ok
+test_deferred_final_failure_does_not_repurpose_the_conclusion_identity (inference_whole_pass_contracts.WholePassContracts.test_deferred_final_failure_does_not_repurpose_the_conclusion_identity) ... FAIL
+test_controlled_capture_unavailable_commits_head_and_human_error_without_call (inference_whole_pass_contracts.WholePassContracts.test_controlled_capture_unavailable_commits_head_and_human_error_without_call) ... ok
+test_committed_transport_failure_keeps_refusal_union_and_partial_usage (inference_whole_pass_contracts.WholePassContracts.test_committed_transport_failure_keeps_refusal_union_and_partial_usage) ... ok
+test_every_other_called_stage_keeps_real_failure_as_an_immutable_absence (inference_whole_pass_contracts.WholePassContracts.test_every_other_called_stage_keeps_real_failure_as_an_immutable_absence) ... ok
+test_completed_positive_refusal_is_gated_and_recorded_as_abstention (inference_whole_pass_contracts.WholePassContracts.test_completed_positive_refusal_is_gated_and_recorded_as_abstention) ... ok
+test_negative_and_mixed_decline_dag_remain_real_qualified_results (inference_whole_pass_contracts.WholePassContracts.test_negative_and_mixed_decline_dag_remain_real_qualified_results) ... ok
+test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries (inference_whole_pass_contracts.WholePassContracts.test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries) ... 
+  test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries (inference_whole_pass_contracts.WholePassContracts.test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries) (mode='effect') ... FAIL
+test_human_ratification_after_early_visibility_is_not_overwritten_by_late_model_work (inference_whole_pass_contracts.WholePassContracts.test_human_ratification_after_early_visibility_is_not_overwritten_by_late_model_work) ... ok
+test_qualification_expiry_after_actual_card_lock_wait_prevents_accepted_use (inference_whole_pass_contracts.WholePassContracts.test_qualification_expiry_after_actual_card_lock_wait_prevents_accepted_use) ... ok
+test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation) ... 
+  test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation) (mode='absent') ... FAIL
+  test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation) (mode='lost_ack') ... ERROR
+  test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation) (mode='continuing_write_failure') ... ERROR
+  test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation) (mode='continuing_read_failure') ... ERROR
+test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation) ... FAIL
+test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) ... 
+  test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u3', diagnostic='graph_release_mismatch') ... FAIL
+  test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u3', diagnostic='entity_addresses_a_person') ... ERROR
+  test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u3', diagnostic='unknown_entity') ... ERROR
+  test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u8', diagnostic='entity_addresses_a_person') ... ERROR
+  test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u8', diagnostic='unknown_entity') ... ERROR
+  test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u8', diagnostic='recipient_list_in_a_claim') ... ERROR
+test_actual_prior_run_and_structural_event_guards_refuse_exact_negative_inputs (inference_whole_pass_contracts.WholePassContracts.test_actual_prior_run_and_structural_event_guards_refuse_exact_negative_inputs) ... FAIL
+test_usable_decimal_history_retries_exactly_without_rewriting_stored_json (inference_whole_pass_contracts.WholePassContracts.test_usable_decimal_history_retries_exactly_without_rewriting_stored_json) ... ok
+test_real_breaker_denial_projects_without_a_fifth_post_or_health_sample (inference_whole_pass_contracts.WholePassContracts.test_real_breaker_denial_projects_without_a_fifth_post_or_health_sample) ... ok
+test_ready_child_control_survives_delayed_interpreter_exit_once (inference_whole_cleanup_contracts.WholeCleanupContracts.test_ready_child_control_survives_delayed_interpreter_exit_once) ... ok
+test_missing_exit_witness_retains_work_until_actual_sentinel_is_restored (inference_whole_cleanup_contracts.WholeCleanupContracts.test_missing_exit_witness_retains_work_until_actual_sentinel_is_restored) ... ok
+test_concurrent_reconciliation_cannot_take_an_active_pass_owner (inference_whole_cleanup_contracts.WholeCleanupContracts.test_concurrent_reconciliation_cannot_take_an_active_pass_owner) ... ok
+test_late_cancelled_child_control_is_delivered_once_on_reconciliation (inference_whole_cleanup_contracts.WholeCleanupContracts.test_late_cancelled_child_control_is_delivered_once_on_reconciliation) ... ok
+test_worker_exit_refreshes_pending_after_its_actual_lease_connection_closes (inference_whole_cleanup_contracts.WholeCleanupContracts.test_worker_exit_refreshes_pending_after_its_actual_lease_connection_closes) ... ok
+test_worker_preserves_first_control_when_shutdown_logging_raises_second (inference_whole_cleanup_contracts.WholeCleanupContracts.test_worker_preserves_first_control_when_shutdown_logging_raises_second) ... ok
+
+======================================================================
+ERROR: test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) (mode='report')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 507, in test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail
+    result = self.invoke(card, public=False)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 228, in invoke
+    return pipeline.run_pipeline(conn or self.runner, **args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate04/pipeline.py", line 1795, in run_pipeline
+    result = _run_pass(conn, tenant_id=tenant_id, card_id=card_id, call=call,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate04/pipeline.py", line 1847, in _run_pass
+    return _run_captured_pass(conn,tenant_id=tenant_id,card_id=card_id,model_for=model_for,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate04/pipeline.py", line 631, in _run_captured_pass
+    _seal_pipeline(conn,tenant_id,card_id,literal,degraded,causes,gated=_gated(claims),route=route,
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate04/pipeline.py", line 2007, in _seal_pipeline
+    raise PassBasisUnavailable("Captured input basis is no longer current.")
+packages.spine.understand.pipeline.PassBasisUnavailable: Captured input basis is no longer current.
+
+======================================================================
+ERROR: test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) (mode='taxonomy')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 505, in test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail
+    peer = self.peer(answers=answers, on_request=mutate)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 204, in peer
+    peer = WholePassPeer(self.configs, answers or self.answers(), **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 218, in __init__
+    super().__init__(HTTP_PORTS[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) (mode='graph')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 505, in test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail
+    peer = self.peer(answers=answers, on_request=mutate)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 204, in peer
+    peer = WholePassPeer(self.configs, answers or self.answers(), **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 218, in __init__
+    super().__init__(HTTP_PORTS[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) (mode='new_leaf_parse')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 505, in test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail
+    peer = self.peer(answers=answers, on_request=mutate)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 204, in peer
+    peer = WholePassPeer(self.configs, answers or self.answers(), **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 218, in __init__
+    super().__init__(HTTP_PORTS[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) (mode='shred')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 505, in test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail
+    peer = self.peer(answers=answers, on_request=mutate)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 204, in peer
+    peer = WholePassPeer(self.configs, answers or self.answers(), **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 218, in __init__
+    super().__init__(HTTP_PORTS[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation) (mode='lost_ack')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1217, in test_original_final_observation_survives_conclusion_and_later_worker_reconciliation
+    relay = WholePassRelay(drop_observation_ack=mode == 'lost_ack')
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 42, in __init__
+    super().__init__(RELAY_PORT)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation) (mode='continuing_write_failure')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1217, in test_original_final_observation_survives_conclusion_and_later_worker_reconciliation
+    relay = WholePassRelay(drop_observation_ack=mode == 'lost_ack')
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 42, in __init__
+    super().__init__(RELAY_PORT)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation) (mode='continuing_read_failure')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1217, in test_original_final_observation_survives_conclusion_and_later_worker_reconciliation
+    relay = WholePassRelay(drop_observation_ack=mode == 'lost_ack')
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 42, in __init__
+    super().__init__(RELAY_PORT)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u3', diagnostic='entity_addresses_a_person')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1428, in test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable
+    peer = self.peer(answers=answers)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 204, in peer
+    peer = WholePassPeer(self.configs, answers or self.answers(), **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 218, in __init__
+    super().__init__(HTTP_PORTS[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u3', diagnostic='unknown_entity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1428, in test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable
+    peer = self.peer(answers=answers)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 204, in peer
+    peer = WholePassPeer(self.configs, answers or self.answers(), **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 218, in __init__
+    super().__init__(HTTP_PORTS[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u8', diagnostic='entity_addresses_a_person')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1428, in test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable
+    peer = self.peer(answers=answers)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 204, in peer
+    peer = WholePassPeer(self.configs, answers or self.answers(), **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 218, in __init__
+    super().__init__(HTTP_PORTS[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u8', diagnostic='unknown_entity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1428, in test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable
+    peer = self.peer(answers=answers)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 204, in peer
+    peer = WholePassPeer(self.configs, answers or self.answers(), **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 218, in __init__
+    super().__init__(HTTP_PORTS[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u8', diagnostic='recipient_list_in_a_claim')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1428, in test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable
+    peer = self.peer(answers=answers)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 204, in peer
+    peer = WholePassPeer(self.configs, answers or self.answers(), **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py", line 218, in __init__
+    super().__init__(HTTP_PORTS[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+FAIL: test_superseded_deadline_error_and_final_cannot_change_new_head_card (inference_whole_pass_contracts.WholePassContracts.test_superseded_deadline_error_and_final_cannot_change_new_head_card) (mode='final')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 613, in test_superseded_deadline_error_and_final_cannot_change_new_head_card
+    self.assertEqual(state['card'], ('understanding', 'none', 'none'))
+AssertionError: Tuples differ: ('triage_review', 'none', 'none') != ('understanding', 'none', 'none')
+
+First differing element 0:
+'triage_review'
+'understanding'
+
+- ('triage_review', 'none', 'none')
++ ('understanding', 'none', 'none')
+
+======================================================================
+FAIL: test_worker_commits_capture_before_provider_and_drafts_exactly_once (inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 681, in test_worker_commits_capture_before_provider_and_drafts_exactly_once
+    self.assertEqual(self.snapshot(card)['card'][0], 'understanding')
+AssertionError: 'triage_review' != 'understanding'
+- triage_review
++ understanding
+
+
+======================================================================
+FAIL: test_current_completed_recovery_is_advance_only_without_provider_or_draft (inference_whole_pass_contracts.WholePassContracts.test_current_completed_recovery_is_advance_only_without_provider_or_draft)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 735, in test_current_completed_recovery_is_advance_only_without_provider_or_draft
+    self.assertEqual(before['card'][0], 'understanding')
+AssertionError: 'triage_review' != 'understanding'
+- triage_review
++ understanding
+
+
+======================================================================
+FAIL: test_deferred_final_failure_does_not_repurpose_the_conclusion_identity (inference_whole_pass_contracts.WholePassContracts.test_deferred_final_failure_does_not_repurpose_the_conclusion_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 806, in test_deferred_final_failure_does_not_repurpose_the_conclusion_identity
+    self.assertEqual(state['card'], ('understanding', 'none', 'none'))
+AssertionError: Tuples differ: ('triage_review', 'none', 'none') != ('understanding', 'none', 'none')
+
+First differing element 0:
+'triage_review'
+'understanding'
+
+- ('triage_review', 'none', 'none')
++ ('understanding', 'none', 'none')
+
+======================================================================
+FAIL: test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries (inference_whole_pass_contracts.WholePassContracts.test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries) (mode='effect')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1034, in test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries
+    result = self.finish(job, error=registry.QualificationUnavailable if mode == 'effect' else None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py", line 133, in finish
+    self.assertIsInstance(job.error,error)
+AssertionError: None is not an instance of <class 'qualification_store.QualificationUnavailable'>
+
+======================================================================
+FAIL: test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation) (mode='absent')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1276, in test_original_final_observation_survives_conclusion_and_later_worker_reconciliation
+    self.assertIn('original', seen)
+AssertionError: 'original' not found in {'reads': [], 'writes': [], 'cycles': [], 'opens': []}
+
+======================================================================
+FAIL: test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 182, in close_peers
+    self.assertEqual(peer.errors, [])
+AssertionError: Lists differ: ['ValueError'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'ValueError'
+
+- ['ValueError']
++ []
+
+======================================================================
+FAIL: test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) (step='u3', diagnostic='graph_release_mismatch')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1483, in test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable
+    self.assertIsNone(receipt.completion)
+AssertionError: <inference_stage_completion.OwnedStageCompletion object at 0x10c703060> is not None
+
+======================================================================
+FAIL: test_actual_prior_run_and_structural_event_guards_refuse_exact_negative_inputs (inference_whole_pass_contracts.WholePassContracts.test_actual_prior_run_and_structural_event_guards_refuse_exact_negative_inputs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py", line 1513, in test_actual_prior_run_and_structural_event_guards_refuse_exact_negative_inputs
+    self.assertEqual(state['card'], ('understanding', 'none', 'none'))
+AssertionError: Tuples differ: ('triage_review', 'none', 'none') != ('understanding', 'none', 'none')
+
+First differing element 0:
+'triage_review'
+'understanding'
+
+- ('triage_review', 'none', 'none')
++ ('understanding', 'none', 'none')
+
+----------------------------------------------------------------------
+Ran 28 tests in 249.691s
+
+FAILED (failures=9, errors=13)

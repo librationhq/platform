@@ -1,0 +1,20 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/integration/reviewer-two/current/web
+
+ ✓ src/console/reviewer-two.test.tsx > A: a delayed malformed body removes a focused final control, restores reload, and preserves raw draft only for a fresh review 156ms
+ ✓ src/console/reviewer-two.test.tsx > A: draft preservation does not require owning focus, and an act change after a failed read discards it permanently 61ms
+ ✓ src/console/reviewer-two.test.tsx > A: old failed-body callback cannot erase or focus a new handle visit draft even with unchanged sessionVersion 37ms
+ ✓ src/console/reviewer-two.test.tsx > A: old preparation cannot restore its review or steal reload focus after a failed public read 32ms
+ ✓ src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and tenant_id visits, including return to same A 11ms
+ ✓ src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and display_name visits, including return to same A 7ms
+ ✓ src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and operator_id visits, including return to same A 10ms
+ ✓ src/console/reviewer-two.test.tsx > B: preparation401 redacts before its body and recovers only exact vanished owner; late body cannot steal focus (outside=false) 27ms
+ ✓ src/console/reviewer-two.test.tsx > B: preparation401 redacts before its body and recovers only exact vanished owner; late body cannot steal focus (outside=true) 23ms
+ ✓ src/console/reviewer-two.test.tsx > COMPOSE: campus failed-read recovery remains focused when background Dispatch401 arrives 61ms
+ ✓ src/console/reviewer-two.test.tsx > COMPOSE: campus preparation401 immediately retires guarded rows before body, and late Dispatch401 preserves admission focus 40ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  23:36:40
+   Duration  1.65s (transform 218ms, setup 0ms, import 382ms, tests 467ms, environment 688ms)
+

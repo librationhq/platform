@@ -1,0 +1,113 @@
+Fictional PG18; 127 migrations; Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]
+[
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_case_token_revocation_during_row_wait_refuses_entry",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_declaration_withdrawal_that_wins_during_wait_is_withheld",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_expiry_passing_during_row_wait_refuses_entry",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_stop_that_wins_during_row_wait_is_withheld",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_supported_freeze_that_wins_during_row_wait_refuses_entry"
+]
+test_case_token_revocation_during_row_wait_refuses_entry (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_case_token_revocation_during_row_wait_refuses_entry) ... {"observed_blocked_backend": 980}
+FAIL
+test_declaration_withdrawal_that_wins_during_wait_is_withheld (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_declaration_withdrawal_that_wins_during_wait_is_withheld) ... {"observed_blocked_backend": 982}
+ERROR
+test_expiry_passing_during_row_wait_refuses_entry (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_expiry_passing_during_row_wait_refuses_entry) ... {"observed_blocked_backend": 984}
+FAIL
+test_stop_that_wins_during_row_wait_is_withheld (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_stop_that_wins_during_row_wait_is_withheld) ... {"observed_blocked_backend": 986}
+FAIL
+test_supported_freeze_that_wins_during_row_wait_refuses_entry (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_supported_freeze_that_wins_during_row_wait_refuses_entry) ... {"observed_blocked_backend": 988}
+FAIL
+
+======================================================================
+ERROR: test_declaration_withdrawal_that_wins_during_wait_is_withheld (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_declaration_withdrawal_that_wins_during_wait_is_withheld)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 216, in test_declaration_withdrawal_that_wins_during_wait_is_withheld
+    state,row=self.blocked_drive(item,lambda r:self.conn.execute('UPDATE spine.declared_dependencies SET revoked_at=clock_timestamp() WHERE dep_id=%s',(item[4],)))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 127, in blocked_drive
+    change(row)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 216, in <lambda>
+    state,row=self.blocked_drive(item,lambda r:self.conn.execute('UPDATE spine.declared_dependencies SET revoked_at=clock_timestamp() WHERE dep_id=%s',(item[4],)))
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: a revocation is an act, not a schedule: a future-dated one (2026-09-15 00:52:36.696973+00) would drop this member from TODAY's audience, which is a narrowing §5.5 forbids in every form
+CONTEXT:  PL/pgSQL function spine.a_declaration_is_the_members_own() line 18 at RAISE
+
+======================================================================
+FAIL: test_case_token_revocation_during_row_wait_refuses_entry (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_case_token_revocation_during_row_wait_refuses_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 222, in test_case_token_revocation_during_row_wait_refuses_entry
+    state,row=self.blocked_drive(item,lambda r:self.conn.execute('UPDATE spine.approval_tokens SET revoked_at=clock_timestamp() WHERE token_id=%s',(token,)))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 129, in blocked_drive
+    self.assertEqual(state['adapter'].sent,[])
+AssertionError: Lists differ: ['94f05d90-4cb1-4e5c-9962-eb4e3db109ce'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'94f05d90-4cb1-4e5c-9962-eb4e3db109ce'
+
+- ['94f05d90-4cb1-4e5c-9962-eb4e3db109ce']
++ []
+
+======================================================================
+FAIL: test_expiry_passing_during_row_wait_refuses_entry (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_expiry_passing_during_row_wait_refuses_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 228, in test_expiry_passing_during_row_wait_refuses_entry
+    state,row=self.blocked_drive(item,lambda r:time.sleep(1.2))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 129, in blocked_drive
+    self.assertEqual(state['adapter'].sent,[])
+AssertionError: Lists differ: ['a2a4d163-dfcc-4ccf-886c-f9da01daa2c0'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'a2a4d163-dfcc-4ccf-886c-f9da01daa2c0'
+
+- ['a2a4d163-dfcc-4ccf-886c-f9da01daa2c0']
++ []
+
+======================================================================
+FAIL: test_stop_that_wins_during_row_wait_is_withheld (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_stop_that_wins_during_row_wait_is_withheld)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 210, in test_stop_that_wins_during_row_wait_is_withheld
+    state,row=self.blocked_drive(item,stop)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 129, in blocked_drive
+    self.assertEqual(state['adapter'].sent,[])
+AssertionError: Lists differ: ['6a0441df-c24c-4fc3-863f-2b903dc4db6c'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'6a0441df-c24c-4fc3-863f-2b903dc4db6c'
+
+- ['6a0441df-c24c-4fc3-863f-2b903dc4db6c']
++ []
+
+======================================================================
+FAIL: test_supported_freeze_that_wins_during_row_wait_refuses_entry (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_supported_freeze_that_wins_during_row_wait_refuses_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 233, in test_supported_freeze_that_wins_during_row_wait_refuses_entry
+    state,row=self.blocked_drive(item,lambda r:set_freeze(self.conn,actor_ref='fictional-operator',reason='Fictional recovery hold',frozen=True,tenant_id=T))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 129, in blocked_drive
+    self.assertEqual(state['adapter'].sent,[])
+AssertionError: Lists differ: ['60de3efd-0716-475d-a0d5-9dd15cc124b6'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'60de3efd-0716-475d-a0d5-9dd15cc124b6'
+
+- ['60de3efd-0716-475d-a0d5-9dd15cc124b6']
++ []
+
+----------------------------------------------------------------------
+Ran 5 tests in 19.084s
+
+FAILED (failures=4, errors=1)
+{"run": 5, "success": false, "owned_worker_absent": true}

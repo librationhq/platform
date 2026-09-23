@@ -1,0 +1,74 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate04/worker.py
++++ exchange/inference-attention-2026-09-23/budget-integration-preparation/worker.py
+@@ -432,6 +432,20 @@
+                 (tenant_id,card_id,handle.pass_id)).fetchall()
+         identities=tuple(str(a[0]) for a in attempts)
+         if row[2] is not None:
++            # Q5 conclusions require their retained basis. A budget head is
++            # historical proof, not a request to reprice or create another stop.
++            with _persistence_unit(conn,persistence_dsn=draft_dsn,tenant_id=tenant_id,admission=True) as work:
++                queue_row=work.execute('SELECT budget_disposition IS NOT NULL '
++                    'FROM spine.inference_pass_queue_basis WHERE tenant_id=%s AND card_id=%s '
++                    'AND pass_id=%s AND conclusion_id=%s',
++                    (tenant_id,card_id,handle.pass_id,row[2])).fetchone()
++                if queue_row is None:
++                    raise ValueError('Retained conclusion basis is unavailable.')
++                if queue_row[0]:
++                    from inference_budget_disposition import read_fictional_budget_stop
++                    if read_fictional_budget_stop(work,pass_handle=handle,
++                            scope_id=runtime.scope_id,conclusion_id=row[2]) is None:
++                        raise ValueError('Retained budget proof is unavailable.')
+             # Complete immutable conclusions only have the existing advance-only
+             # recovery. No lost private completion is reconstructed or rerun.
+             if row[4:] == ('continue','understand.pipeline_completed'):
+@@ -460,28 +474,20 @@
+                     persistence_dsn=draft_dsn,state=state)
+                 return {'status':'review','attempt_ids':identities}
+             return {'status':'waiting','attempt_ids':identities}
+-        # Each projection has its own owner: a prior card lock cannot precede
+-        # the next projection's potential global qualification observation.
+-        for attempt,settlement,accept,run,staging,projected in attempts:
+-            if settlement is None or projected is not None:
+-                continue
+-            try:
+-                with _persistence_unit(conn,persistence_dsn=draft_dsn,tenant_id=tenant_id,admission=True) as work:
+-                    project_fictional_nonpositive(work,tenant_id=UUID(tenant_id),attempt_id=attempt,
+-                        settlement_id=settlement,acceptance_id=accept,run_id=run,staging_id=staging)
+-            except Exception:
+-                pass  # the retained unresolved fact remains a local recovery obligation
++        # No retained finalization owner survived this entry. An absent row is
++        # not proof that an earlier pre-lock writer has drained. Preserve the
++        # open head and actual identities; never invent a generic conclusion.
++        # This bounded current-card visibility operation grants no finalization
++        # or inference retry and cannot overwrite human/successor ownership.
+         with _persistence_unit(conn,persistence_dsn=draft_dsn,tenant_id=tenant_id,admission=True) as work:
+-            refs=work.execute('SELECT step,run_id FROM spine.ai_runs WHERE tenant_id=%s AND card_id=%s '
+-                'AND understanding_pass_id=%s ORDER BY step',(tenant_id,card_id,handle.pass_id)).fetchall()
+-            if len({r[0] for r in refs})!=len(refs):
+-                raise ValueError('Ambiguous interrupted pass run map.')
+-        state=_PassState(capture_requested=True,handle=handle,runtime=runtime,
+-            run_refs={step:str(run) for step,run in refs})
+-        _seal_pipeline(conn,tenant_id,card_id,'understand.pipeline_degraded',[],[],gated=False,
+-            route='triage_review',build_failed='PassReconciliationRequired',
+-            persistence_dsn=draft_dsn,state=state)
+-        return {'status':'review','attempt_ids':identities}
++            state_row=work.execute('SELECT base,clock_timestamp()-created_at >= %s::interval '
++                'FROM spine.cards WHERE tenant_id=%s AND card_id=%s',
++                (str(BUDGETS['card_landing_seconds'])+' seconds',tenant_id,card_id)).fetchone()
++        if state_row is not None and state_row[0]=='understanding' and state_row[1]:
++            state=_PassState(capture_requested=True,handle=handle,runtime=runtime)
++            _land_the_card(conn,tenant_id,card_id,BUDGETS['card_landing_seconds'],
++                persistence_dsn=draft_dsn,state=state)
++        return {'status':'unresolved','attempt_ids':identities}
+ 
+ 
+ def _recover_sealed_strand_owned(conn, *, draft_dsn: str, tenant_id: str, card_id: str) -> bool:
+@@ -529,7 +535,7 @@
+                 if recovery['status']!='absent':
+                     recovered+=int(recovery['status']=='advanced')
+                     to_a_human+=int(recovery['status']=='review')
+-                    if recovery['status'] in ('review','waiting'):
++                    if recovery['status'] in ('review','waiting','unresolved'):
+                         failures.append({'card_id':card_id,'error':'PassReconciliationRequired',
+                                          'attempt_ids':recovery['attempt_ids']})
+                     continue

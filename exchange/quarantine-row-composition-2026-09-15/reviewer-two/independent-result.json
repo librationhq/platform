@@ -1,0 +1,19 @@
+{
+  "baseline": false,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "events": [
+    "created spine-intake-test-pg-4312",
+    "label-checked removal with volumes"
+  ],
+  "absent_after": true,
+  "tests": 6,
+  "ok": false,
+  "errors": [],
+  "failures": [
+    [
+      "test_failure_after_verified_overflow_has_no_false_reversal_or_partial_queue (reviewer_two_probe.IndependentQuarantine.test_failure_after_verified_overflow_has_no_false_reversal_or_partial_queue)",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-row-composition-2026-09-15/reviewer-two/pg_probe.py\", line 60, in test_failure_after_verified_overflow_has_no_false_reversal_or_partial_queue\n    self.assertEqual(seen,[('overflowed',None)]);self.assertEqual(result.status_code,500,result.text);self.assertEqual(self.snapshot(),before)\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Lists differ: [('admitted', (UUID('b80b7492-189f-4c84-84d2[485 chars]'}))] != [('overflowed', None)]\n\nFirst differing element 0:\n('admitted', (UUID('b80b7492-189f-4c84-84d2[484 chars].'}))\n('overflowed', None)\n\n+ [('overflowed', None)]\n- [('admitted',\n-   (UUID('b80b7492-189f-4c84-84d2-1d5f8e72c76a'),\n-    UUID('00000000-0000-4000-8000-000000000001'),\n-    UUID('4ae4890c-6a6b-4b98-8b4f-6471f69df241'),\n-    'quarantine.readmitted',\n-    {'_actor': {'ref': 'dean-rivera', 'type': 'human'},\n-     'quarantine_id': '8bdd84ee-a2ef-4b25-922f-ad5aead19bb1',\n-     'quarantined_at': '2026-09-14T23:00:20.867832+00:00',\n-     'readmitted_by': 'dean-rivera',\n-     'readmitted_reason': 'The fictional intake defect was corrected.',\n-     'reason': 'Fictional machine reason.',\n-     'report_id': 'af6d1bd0-8d8b-47ea-aa66-50b0f59f1186'}))]\n"
+    ]
+  ]
+}

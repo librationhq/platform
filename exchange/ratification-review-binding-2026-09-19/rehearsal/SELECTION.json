@@ -1,0 +1,176 @@
+{
+  "format": "ratification-binding-rehearsal-v1",
+  "execution_enabled": false,
+  "required_reviews": [],
+  "core": {
+    "path": "exchange/ratification-review-binding-2026-09-19/rehearsal/run.py",
+    "bytes": 12343,
+    "sha256": "c357e8968facd4b85753798020affa2b241e3126946afe078f9ff10c66756d8d"
+  },
+  "preparation": {
+    "path": "exchange/ratification-review-binding-2026-09-19/PREPARATION.json",
+    "bytes": 5602,
+    "sha256": "2228b93203b234f12f932f8bcd4b62b3e199e54d7a63b2732bd48d25705bbd6c"
+  },
+  "instrument_source": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/run.py",
+    "bytes": 18722,
+    "sha256": "ff8df6eb381e69325b66a97ff777139d251a167ebc56fb968179119980d8d138"
+  },
+  "reused_functions": {
+    "helpers": {
+      "first_line": 27,
+      "last_line": 54,
+      "sha256": "c6dcde8d3a3477e0aa9256d3e925012f19c3d38a96a3e5013409849389d9d883",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "parent": {
+      "first_line": 231,
+      "last_line": 306,
+      "sha256": "bd0b9a1d3ee78a759d8005b244d7232d632ea66e13042c412672cf4796af5fd6",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    }
+  },
+  "parent_directory_before": "PACKET / ('baseline-rehearsal-v2' if variant == 'baseline' else 'cure-rehearsal-v2')",
+  "adapted_parent_ast_sha256": "dabce7cc843ac56289e528c7c707e8079dff874f5dfd7d92d6e45fe125969f64",
+  "parent_adaptation": {
+    "path": "exchange/ratification-review-binding-2026-09-19/rehearsal/parent-adaptation.patch",
+    "bytes": 554,
+    "sha256": "12736cdc94f26029e87cadedc9badf5b20817a224218778c475e1919c34b5dbe"
+  },
+  "module_inventory": {
+    "ratification_review_binding": {
+      "path": "exchange/ratification-review-binding-2026-09-19/ratification_review_binding.py",
+      "bytes": 13282,
+      "sha256": "ba94da2febe421b6bce416b2b4efb26f60f10e6dc733cbb6625454eabe2e1867"
+    },
+    "ratification_review_binding_contracts": {
+      "path": "exchange/ratification-review-binding-2026-09-19/test_ratification_review_binding.py",
+      "bytes": 17142,
+      "sha256": "39203e1e95578fe5590d24ab0041f1290cd8c52e1ef41115345964dfdd027dbf"
+    }
+  },
+  "test_ids": [
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_bounded_wire_and_deep_nesting_refuse_without_partial_binding",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_business_authority_expiry_and_storage_are_not_invented_by_binding",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_changed_current_handle_allows_original_receipt_but_stales_fresh_act",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_complete_actual_record_is_required_and_transport_actor_is_not_body",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_every_current_state_section_stales_without_changing_card_base",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_first_pending_and_published_supersession_shapes_remain_distinct",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_four_domains_bind_exact_inputs_and_distinct_operations",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_issued_bundle_has_only_decodable_metadata_and_opaque_commitments",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_nonfinite_ambiguous_or_cyclic_review_state_refuses_without_coercion",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_signed_noncanonical_and_structurally_invalid_envelopes_refuse",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_unsigned_field_tampering_and_wrong_key_are_uniformly_refused",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_verbatim_proposal_changes_and_typed_fields_are_not_normalized",
+    "ratification_review_binding_contracts.ReviewBindingContracts.test_wrong_tenant_card_operator_or_source_identity_cannot_match"
+  ],
+  "helper": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/preflight-v5.py",
+    "bytes": 32728,
+    "sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec"
+  },
+  "helper_functions": {
+    "digest": {
+      "first_line": 22,
+      "last_line": 23,
+      "sha256": "54a64936a4cb8b99d56a6f2639b6092899c54b5133f80e087d530988d91602aa",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "drift": {
+      "first_line": 26,
+      "last_line": 36,
+      "sha256": "75d601a515a3286f4d7070d6e34e2426714d681f96ccb3dbef6353dcd6947ffd",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "pinned_items": {
+      "first_line": 39,
+      "last_line": 46,
+      "sha256": "2d15e7a013f2cda77bcd93f80d07e350ea0d41da93f594ac3a8b8579bf7037ba",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "load_manifest": {
+      "first_line": 49,
+      "last_line": 100,
+      "sha256": "69388d05dc3fc63da632750514fb555076fabb955b41e4554ea9708b55afd769",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "require_flags": {
+      "first_line": 103,
+      "last_line": 107,
+      "sha256": "19f316551889df3a7d8965c37c80f343a5fec59f910308e5a0e78a2bf0586db9",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "install_import_gate": {
+      "first_line": 110,
+      "last_line": 179,
+      "sha256": "348ff75e6f304fb06f0da48d98c3aa473309a90ac7a210a19a18658d07c4d969",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "module_origins": {
+      "first_line": 182,
+      "last_line": 191,
+      "sha256": "5a439c1a66440f688ff8961c3785fe973d02f26cb46baae46f55642e264ae904",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "forbid_external_actions": {
+      "first_line": 194,
+      "last_line": 205,
+      "sha256": "1f8ccd840394e13d453bd80d46fc09241b0b02c71c38a0bc669598fdf75e7d62",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "native_images": {
+      "first_line": 208,
+      "last_line": 240,
+      "sha256": "40f11ee04868834d15481ccfc7e8b6ccbde1069a6ee398ec2e82e7a794a71cd1",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    }
+  },
+  "runtime": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME-v2.json",
+    "bytes": 156198,
+    "sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946"
+  },
+  "python": {
+    "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+    "bytes": 34640,
+    "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "prerequisites": [
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/parent-results.json",
+      "bytes": 1018,
+      "sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132",
+      "requires_passed": true
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/child-results.json",
+      "bytes": 290894,
+      "sha256": "a4e84f3b1131586deff872caea32e96f5911fdd4f7a260bba78e9da15977bcd7",
+      "requires_passed": true
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/OUTCOME-run04.md",
+      "bytes": 5349,
+      "sha256": "41dcf61cd903697a3985979de53f4e72d55f2110bbdcb5a7ca20df428f90799d"
+    }
+  ],
+  "reuse_evidence": [
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/READINESS.md",
+      "bytes": 4876,
+      "sha256": "79ac6aa1127d9a9d94a1bdcd131b76812c6f61779bcf29d605ef39fe5fa4e2b8"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/cure-rehearsal-v2/run01/parent-results.json",
+      "bytes": 1404,
+      "sha256": "11106c767a78d36bb04bf697840392e4c58e00075e3e923d78a61a010e5d6386"
+    }
+  ],
+  "limits": [
+    "Execution disabled until independent source and instrument reviews are bound by root.",
+    "Zero SQL/database/socket/listener/provider or child subprocess; two whole stdlib-only subject/test modules.",
+    "Actual native and host-image observations only; no OIDC, SSL opener or CA read and no forced unused image presence.",
+    "30-second child timeout/reap and source-via-stdin parent unchanged except exact output-directory assignment."
+  ]
+}

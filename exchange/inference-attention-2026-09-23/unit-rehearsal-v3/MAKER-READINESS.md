@@ -1,0 +1,3 @@
+# Q5 ordered-fixture instrument successor
+
+T0, off-cliff, exchange-only preparation. Disabled and unexecuted. Only the selector digest changes in the launcher; all six operational function ASTs are identical to reviewed unit-v2. The new preparation changes exactly the test alias, with the same 17 explicit method identities, 83 modules, 11 empty packages, 163 SQL inputs, candidate03 Q5/source08 product inputs, 480/600 bounds, real fold scopes, assembly scopes, lifecycle, audit and owned cleanup. The preserved previous outcome explains the fixture refusal. Its cure and semantic correction require separate independent review; no product guard or clock changes. Root owns enabling after both reviews. This preparation establishes no runtime result.

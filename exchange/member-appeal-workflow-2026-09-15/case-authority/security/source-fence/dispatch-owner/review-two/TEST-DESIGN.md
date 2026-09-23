@@ -1,0 +1,68 @@
+# Dispatch preparation PostgreSQL regression design
+
+T0/off-cliff; independent design only. No target imports, tests, SQL, service, provider or dependency work was executed. The reviewer authored neither this ownership implementation nor its source approval. This proposes six focused groups for root's acceptance before test authoring.
+
+## Fixture and actual-source boundary
+
+Use the case SQL manifest's **first 132 schemas**, then the retained v3 **0125 → 0126 → 0127**, then one new fictional fixture: **136 SQL inputs**. Exclude the old case fixture and unrelated retained 0124. These are disposable rehearsal selections, not repository migration ordering, slot allocation, renumbering, or evidence that `test_migrations` passes.
+
+The three retained SQL files were read in full. Keep 0125's actual freeze-episode attribution, 0126's preflight and deferred ALWAYS hold checks, and 0127's complete-origin/FK/capture checks enabled. Bootstrap a fresh database as its administrative role; run subjects as an actual non-superuser/non-BYPASSRLS role. Reuse `spine_app`'s selected historical grants, adding only the required fence SELECT/UPDATE-column and function rights. Independently verify staging sequence and INSERT-trigger dependencies rather than assuming a table grant supplies them. Do not disable triggers, change RLS, or fabricate a tenant-owner marker.
+
+Minimal positive rows: a synthetic tenant with configured UTC and a separately bootstrapped source-fence row; a nonterminal card with an unmet audience; a same-tenant immutable snapshot, approval, approved notice and pending notice outbox item; and, for populated fan-out, a real membership/declaration reference resolving each signed trace to a fictional contact. The snapshot/approval/notice must agree on identity, count, lineage and stored content, and use the **actual selected artifact hash**. Use an urgent fictional ordinary notice to avoid a test depending on wall-clock quiet hours; preserve stored policy reads. Seed these as explicitly structural administrative fixtures, not proof of a human approval, template renderer or model decision. Include a valid zero-recipient fixture. NULL-origin ordinary snapshots are lawful; applying 0127 does **not** establish originated-correction producer coverage.
+
+Prefer the real complete candidate dispatch module with actual selected tenancy, fence, approval-lock, terminal-hold and freeze helpers. For the adapter witness, root has accepted the design of a separately bound extraction, with exact source nodes rather than replacement behavior:
+
+- Send: `_ACTOR`, `_ACCEPT_STATE`, `NO_SIGNED_WORDS`, `ApprovalRecordRefused`, `_seal`, `_move`, `_consent_why`, `_signed_audience`, `run_send`, `signed_words`, `_drive_queued`, `_begin_delivery`, `_activate`.
+- Compose union: `InvalidApprovalArtifact`, `artifact_hash`, `_legacy_artifact_hash`; token: `commit_fields`; correction-origin: `FORMAT`, `FIELDS`, `origin`, `artifact_origin`. Preserve their real stdlib globals and exception identity.
+- Actual cascade module and shared provider exception definitions; actual psycopg and database UUID parsing. Dynamic dispatch/freeze imports must resolve to the same selected real modules. No fake owner, SQL, hash/parser, policy planner or drive loop.
+
+The full compose import reaches `templates.py:127` → `understand.prompts`; that boundary was not followed. This extraction therefore cannot replace full compose/template/send import qualification. Do not import the full worker; its DSN propagation remains an exact-source check, not a worker runtime claim. The only simulated service boundary is an explicitly fictional adapter probe with the actual keyword signature `send(endpoint, body, client_ref)`; a real SMS provider would return a string reference, not a result object.
+
+## Six regression groups
+
+1. **Entry refuses without consuming work.** Exercise real legacy connections with missing/blank DSN, wrong actual tenant, closed state, non-autocommit, an already-open caller transaction and unsupported isolation. Assert no claim/state/staging/delivery change and no preparation checkout. Preserve an ambient transaction sentinel and the original tenant context after refusal. An observational wrapper may delegate every checkout to real `psycopg.connect` and retain the actual connection objects; it must not replace their behavior. Separately pass a fixture DSN carrying inherited tenant state: the real fresh owner must refuse, the connection must close, and the matching claim must be independently released. Empty preflight is not fresh-owner readiness.
+
+2. **Real preparation, commit, close, then adapter.** Run actual `run_send` for zero and populated signed cohorts. Zero cohort must commit the exact dispatch staging/reference and return genuine zero counters without an adapter call. For one or two lawful contacts, a fictional adapter inspects through an independent connection: executed outbox with its exact staging association, dispatching notice, matching recipient rows and the real `sending` transition must already be committed. It also observes that the captured preparation connection is closed, the legacy connection is idle with unchanged tenant context, and another real owner can acquire the source fence. Then raise a distinctive test exception, outside `SendRefused`/`SendAmbiguous`, without returning a provider reference. That exception must leave committed preparation/executed work intact; no acceptance or delivery outcome is claimed. This deliberately stops at adapter entry, not successful dispatch completion.
+
+3. **Source X precedes downstream locks.** Hold the real source S fence on a separate owner; start preparation and observe its actual blocking PID/query at X admission. Before releasing S, demonstrate that canonical lineage, notice and outbox locks have not been taken by preparation using independent NOWAIT/try-lock witnesses. In a second schedule, hold the notice row first, observe preparation waiting there, then observe another same-tenant source writer blocked by preparation's X. Use another tenant as a noninterference control. Release/join and inspect committed/refused results; elapsed time alone is not evidence of ordering. Do not put a source-S owner around the subject and accidentally test a forbidden S→X upgrade instead.
+
+4. **Only the exact attempt may be consumed or released.** Claim A with a short real lease; keep its preparation blocked at source admission, observe database time beyond expiry, run the real reaper, and claim B with a distinct identity. After the gate opens, A must refuse without clearing/incrementing B's claim. Separately exercise duplicate preparation for the same claimant: first owns X and commits; second is observed waiting, then refuses, leaving executed state and the winner's preparation intact. This tests the release predicates, not a blanket idempotence promise. A plain second `run_send` that loses the initial claim is an additional useful control, not evidence of the post-claim race.
+
+5. **Late SQL and COMMIT failures roll back the preparation unit.** Use narrow additive fictional triggers scoped to an exact synthetic tenant/notice and test application name. One raises after real fan-out work has begun; another is DEFERRABLE INITIALLY DEFERRED and raises only after checking the final notice, executed claim, exact staging/reference and expected recipients. Give missing prerequisites a different SQLSTATE so an earlier guard/privilege failure cannot count as the intended fault. For each, require the intended SQLSTATE, zero adapter entries, original approved notice/expiry, no preparation rows or staging, and independently durable pending release of the original claim with exactly one attempt increment. Retain every production guard, including 0126; this is not a claim that arbitrary process death or close failure rolls back a prior commit.
+
+6. **Final checks occur after yielded waits.** With real `claim_for_send(..., lease_seconds=...)` and `dispatch_preparation`, execute a lawful notice transition in the yielded connection, then block on an additive fixture lock. Observe the SQL wait and database clock passing the lease before release. The final check must raise `EpochStale`, roll the yielded work back and release the matching claim. A paired schedule changes a real live approval-token set while the body waits and requires final epoch refusal. Do not use a concurrent freeze update as that witness: preparation already owns the retained shared freeze-scope locks, so such an update cannot lawfully commit in that interval. These direct-context checks establish the context manager's final fence, not complete recipient production; group 2/5 exercises the actual consumer body.
+
+**Subsequent root refinement, retained explicitly:** add a post-close fault subcase to group 5. An actual psycopg connection subclass/delegate must perform its real context exit/close and only then raise a unique fixture Python exception, scoped solely to the fresh preparation checkout. All cursors, transactions, owner registration and commit remain real. Assert actual closed state, durable executed/preparation rows, unchanged attempt count and zero adapter entries: the inherited release must not undo executed work. This is injected post-close Python failure, not reproduction of a natural network loss or ambiguous commit. Keep this case serial and restore the observational/fault wrapper. Also make group 6's scope explicit in test names: `run_send` retains its real 60-second lease; no external shortening after preparation owns the outbox row, fake clock, or substituted claim function is permitted.
+
+## Bounds and unresolved prerequisites
+
+Use root-owned explicit loopback DSNs and unique application names, real READ COMMITTED transactions, finite statement/lock timeouts, observed `pg_blocking_pids`, separate observer connections, and cancellation/join cleanup before observers close. Reuse the prior expiration fixture's real wait/cleanup pattern without importing its suite. Run serially if a fixture changes shared policy or role settings; restore such changes in `finally`. No assertion should pass by skipping an unavailable dependency.
+
+The cached third-party runtime is currently unavailable; this design neither restores it nor authorizes execution. Before writing/running the suite, bind the exact extraction and fixture privileges against all selected INSERT/COMMIT guards. No unresolved source choice is concealed: current public cascade/provider/sms are newly observed selections, not assumed historical v4 identities. Full direct-caller adaptation, imported producer/template closure, originated-correction behavior, bounded fan-out/fairness, physical same-database proof for arbitrary DSNs, commit-to-provider revocation, process-death/close-error recovery, and whole-worker/AC/provider qualification remain separate. No new deadline, authority or send policy is proposed.
+
+## Finite bindings
+
+Prefixes: `D` = this `dispatch-owner` directory; `F` = its parent `source-fence`; `C` = sibling security `case-access`; `V` = `exchange/console-server-composition-2026-09-15/v3`. All 12 inputs and seven artifacts in the candidate manifest were rehashed with no mismatch. Those exact bindings include the selected tenancy/fence/lock/freeze/compose/origin sources used above. Source inspection was finite, not a whole-module runtime audit. The SQL prefix is selected by its manifest; this design did not reread 132 historical schemas.
+
+| Input | SHA-256 |
+| --- | --- |
+| D/candidate01/SOURCE-BINDINGS.json | be8be442a554dfbf3104a7f120ddc0653921f97b36429040bdb3e27dc8c03631 |
+| D/candidate01/dispatch.py | 1c4f4d2031d2aa96b697ba338353be24493013053c47699d7ea2ebc2c8b24d5b |
+| D/candidate01/send.py | b57a70f6372d69bec63c0bc1ce753cf084ed553494cfdfad488e8057f05c190e |
+| D/candidate01/worker.py | add28b920ad9623bdbd39d794a177371a54424cf32bd4d0fedd93b77cf982c65 |
+| D/SCHEMA-SELECTION.md | 8907ff1c811072f937e6809fc29eadecfdeee39db974bc4f2c29374eaddf74ce |
+| D/review-one/SOURCE-REVIEW.md | 3fd6aeaaf2a1338991cb8aa7600227a41674dee8278bfbc0e954d8e89c22ac5f |
+| C/sql-rehearsal/SQL-BOUND-FILES-v2.json | 5c8d53f0d30a1fb187f1a764a0ba583a3dcbea0a3a834e401ee727944f21111a |
+| V/files/db/migrations/0125_the_switch_names_its_actual_episode.sql | 2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf |
+| V/files/db/migrations/0126_committed_cards_keep_their_holds.sql | 4c4717fae88d152fac2fafac5c9b09c1f5f9287fa4f17cbe8c85610ec217c044 |
+| V/files/db/migrations/0127_correction_snapshot_origin.sql | 5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88 |
+| packages/spine/notify/cascade.py | 67d2ee066a6818b1097509c287367c4150d4269a355bef5569a95306fdfab962 |
+| packages/spine/notify/provider.py | 0aaeadccf933ae794e6c60abb362d40ca602f18da0356982d9458ec92a56f67e |
+| packages/spine/notify/sms.py | c1fa55b6b29da3ea49c1d78a903ead6c892d23b5e641036a8b3926ed91801431 |
+| packages/spine/notify/templates.py (import boundary only) | b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83 |
+| packages/spine/notify/token.py (commit_fields) | cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac |
+| packages/spine/reasons.py (retained freeze dependency) | 0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f |
+| F/expiration-owner/tests/test_expiration_owner.py (setup/wait/cleanup pattern only) | ecdc5638cff29cf4c3e120ff6af5c7e22bc4aba2a4251a7feb6e2525eefc76e7 |
+| F/expiration-owner/tests/fixture.sql | a6d3f805feaaf553e400e40a504ef0286188086cd23c9f261f43be9f45ec74f1 |
+
+Stop: design returned for root adjudication. No test authoring or runtime firing is armed by this document.

@@ -1,0 +1,21 @@
+{
+  "run": 19,
+  "success": true,
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 19.16746662510559,
+  "inputs": 311,
+  "input_changes": [],
+  "unbound_imports": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "source_manifest": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-05/source-manifest.json",
+  "source_manifest_sha256": "20ae66977d9f611c8da90accc603b8a176bc8d5b8b81c961b909cbc18e5e7095",
+  "scope": "historical127 + selected fold128 + origin131 + unnumbered prospective SQL; no current gapless/P0 claim"
+}

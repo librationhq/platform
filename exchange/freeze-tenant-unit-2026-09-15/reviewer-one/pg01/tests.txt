@@ -1,0 +1,13 @@
+test_actual_writer_ABA_while_waiting_invalidates_equal_public_review (probes.IndependentFreeze.test_actual_writer_ABA_while_waiting_invalidates_equal_public_review) ... ok
+test_concurrent_already_there_refusal_requires_current_cookie (probes.IndependentFreeze.test_concurrent_already_there_refusal_requires_current_cookie) ... ok
+test_owner_loss_after_verified_episode_rolls_back_both_acts (probes.IndependentFreeze.test_owner_loss_after_verified_episode_rolls_back_both_acts) ... ok
+test_actual_deferred_commit_failures_roll_back_and_recover_both_acts (packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_actual_deferred_commit_failures_roll_back_and_recover_both_acts) ... ok
+test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts (packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts) ... ok
+test_current_seat_disable_rename_and_valid_real_wait_control (packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_current_seat_disable_rename_and_valid_real_wait_control) ... ok
+test_same_transaction_prior_episodes_are_below_exact_receipt_boundary (packages.spine.tests.test_freeze_review.FreezeReview.test_same_transaction_prior_episodes_are_below_exact_receipt_boundary) ... ok
+test_duplicate_concurrent_final_has_one_actual_episode (packages.spine.tests.test_freeze_review.FreezeReview.test_duplicate_concurrent_final_has_one_actual_episode) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 48.800s
+
+OK

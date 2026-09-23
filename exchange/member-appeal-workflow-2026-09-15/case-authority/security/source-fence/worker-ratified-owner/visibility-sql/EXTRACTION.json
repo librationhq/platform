@@ -1,0 +1,54 @@
+{
+  "worker_sha256": "b53d4f3d2a52a3fd9e09238850b24da7a3ecb5b896425ef131e593be6dd825e8",
+  "fragment_sha256": "7721e2f88b9588f0615d73c0173b702e67e5f4b6caa039b4826d8a8e4c86710d",
+  "statements": [
+    {
+      "function": "_ratified_claims",
+      "execute_line": 905,
+      "execute_end_line": 925,
+      "parameter_order": [
+        "tenant_id",
+        "card_id",
+        "ratification_literals"
+      ],
+      "parameter_types": [
+        "uuid",
+        "uuid",
+        "text[]"
+      ],
+      "raw_sql": "\n            WITH subject AS (\n                SELECT %(tenant_id)s::uuid AS tenant_id,\n                       %(card_id)s::uuid AS card_id\n            ), visibility AS (\n                SELECT c.*, \nEXISTS (\n    SELECT 1 FROM spine.event_staging s\n    WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id\n      AND s.literal = ANY(%(ratification_literals)s)\n      AND (NOT s.folded OR NOT EXISTS (\n          SELECT 1 FROM spine.event_staging_outcomes o\n          JOIN spine.events published\n            ON published.tenant_id = o.tenant_id\n           AND published.event_id = o.event_id\n           AND published.fold_staging_id = o.staging_id\n          WHERE o.tenant_id = s.tenant_id AND o.staging_id = s.staging_id\n            AND published.card_id = s.card_id\n            AND published.literal = s.literal\n      ))\n)\n AS deferred\n                FROM subject c\n            )\n            SELECT v.deferred, e.event_id, e.seq, e.literal, e.payload\n            FROM visibility v\n            LEFT JOIN LATERAL (\n                SELECT event_id, seq, literal, payload FROM spine.events\n                WHERE tenant_id = v.tenant_id AND card_id = v.card_id\n                  AND literal = ANY(%(ratification_literals)s)\n                  AND NOT v.deferred\n                ORDER BY seq DESC LIMIT 1\n            ) e ON true\n            ",
+      "raw_sha256": "4f8e1be1a390d0a480188f084d3681bcad7044181af26229ac909c25c48ad9ea",
+      "positional_sql": "\n            WITH subject AS (\n                SELECT $1::uuid AS tenant_id,\n                       $2::uuid AS card_id\n            ), visibility AS (\n                SELECT c.*, \nEXISTS (\n    SELECT 1 FROM spine.event_staging s\n    WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id\n      AND s.literal = ANY($3)\n      AND (NOT s.folded OR NOT EXISTS (\n          SELECT 1 FROM spine.event_staging_outcomes o\n          JOIN spine.events published\n            ON published.tenant_id = o.tenant_id\n           AND published.event_id = o.event_id\n           AND published.fold_staging_id = o.staging_id\n          WHERE o.tenant_id = s.tenant_id AND o.staging_id = s.staging_id\n            AND published.card_id = s.card_id\n            AND published.literal = s.literal\n      ))\n)\n AS deferred\n                FROM subject c\n            )\n            SELECT v.deferred, e.event_id, e.seq, e.literal, e.payload\n            FROM visibility v\n            LEFT JOIN LATERAL (\n                SELECT event_id, seq, literal, payload FROM spine.events\n                WHERE tenant_id = v.tenant_id AND card_id = v.card_id\n                  AND literal = ANY($3)\n                  AND NOT v.deferred\n                ORDER BY seq DESC LIMIT 1\n            ) e ON true\n            ",
+      "positional_sha256": "e630c1d0caa2e08d2f5a269da252a3a721501aa1375b0e5d9f76c84e60955da6",
+      "wrapper_sha256": "a24f8ed5513ad888d5a295895db46aa89f7ecc40ed798c6e2f8e58bfd49de22c"
+    },
+    {
+      "function": "_route_ratified",
+      "execute_line": 1035,
+      "execute_end_line": 1059,
+      "parameter_order": [
+        "tenant_id",
+        "ratification_literals",
+        "limit"
+      ],
+      "parameter_types": [
+        "uuid",
+        "text[]",
+        "integer"
+      ],
+      "raw_sql": "\n            WITH candidates AS MATERIALIZED (\n                SELECT c.card_id, c.created_at,\n                    EXISTS (\n                        SELECT 1 FROM spine.events e\n                        WHERE e.tenant_id = c.tenant_id\n                          AND e.card_id = c.card_id\n                          AND e.literal = ANY(%(ratification_literals)s)\n                    ) AS has_claim,\n                    \nEXISTS (\n    SELECT 1 FROM spine.event_staging s\n    WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id\n      AND s.literal = ANY(%(ratification_literals)s)\n      AND (NOT s.folded OR NOT EXISTS (\n          SELECT 1 FROM spine.event_staging_outcomes o\n          JOIN spine.events published\n            ON published.tenant_id = o.tenant_id\n           AND published.event_id = o.event_id\n           AND published.fold_staging_id = o.staging_id\n          WHERE o.tenant_id = s.tenant_id AND o.staging_id = s.staging_id\n            AND published.card_id = s.card_id\n            AND published.literal = s.literal\n      ))\n)\n AS deferred\n                FROM spine.cards c\n                WHERE c.tenant_id = %(tenant_id)s AND c.base = 'triaged'\n            ), ready AS (\n                SELECT card_id, created_at FROM candidates\n                WHERE has_claim AND NOT deferred\n                ORDER BY created_at, card_id LIMIT %(limit)s\n            )\n            SELECT ARRAY(SELECT card_id FROM ready ORDER BY created_at, card_id),\n                (SELECT count(*) FROM candidates WHERE NOT has_claim),\n                (SELECT count(*) FROM candidates WHERE has_claim AND deferred)\n            ",
+      "raw_sha256": "deb7b81670ccab84440a3dc3986ac5571f5ec873693d99f788de8d27f31b1a5c",
+      "positional_sql": "\n            WITH candidates AS MATERIALIZED (\n                SELECT c.card_id, c.created_at,\n                    EXISTS (\n                        SELECT 1 FROM spine.events e\n                        WHERE e.tenant_id = c.tenant_id\n                          AND e.card_id = c.card_id\n                          AND e.literal = ANY($2)\n                    ) AS has_claim,\n                    \nEXISTS (\n    SELECT 1 FROM spine.event_staging s\n    WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id\n      AND s.literal = ANY($2)\n      AND (NOT s.folded OR NOT EXISTS (\n          SELECT 1 FROM spine.event_staging_outcomes o\n          JOIN spine.events published\n            ON published.tenant_id = o.tenant_id\n           AND published.event_id = o.event_id\n           AND published.fold_staging_id = o.staging_id\n          WHERE o.tenant_id = s.tenant_id AND o.staging_id = s.staging_id\n            AND published.card_id = s.card_id\n            AND published.literal = s.literal\n      ))\n)\n AS deferred\n                FROM spine.cards c\n                WHERE c.tenant_id = $1 AND c.base = 'triaged'\n            ), ready AS (\n                SELECT card_id, created_at FROM candidates\n                WHERE has_claim AND NOT deferred\n                ORDER BY created_at, card_id LIMIT $3\n            )\n            SELECT ARRAY(SELECT card_id FROM ready ORDER BY created_at, card_id),\n                (SELECT count(*) FROM candidates WHERE NOT has_claim),\n                (SELECT count(*) FROM candidates WHERE has_claim AND deferred)\n            ",
+      "positional_sha256": "a4eab0256719e179f6a86f3dbbe76a77ce790d3968930919c76600795c18b90a",
+      "wrapper_sha256": "a0b421b98b7e709e0279139b6e8661138aa459e8e87c6811fc6a02177bf76318"
+    }
+  ],
+  "scope": "Static AST extraction and fixed SQL placeholder substitution only",
+  "worker_imported": false,
+  "worker_executed": false,
+  "SQL_executed": false,
+  "contracts_sha256": "b967a4cb8ae10f956dc6e07c9a019019639172371083f1389871381d14003b88",
+  "queries_sha256": "5f1bb42201a62a0b2e16e12f8deda1d3fba99ddd243c12ea8d24740928debcd9",
+  "tests_sha256": "c772086b472aa429ec9d271127d19a780be7138ccc4f5b3d7bc06fbcf0cf7fc4",
+  "extractor_sha256": "94d7d3d54018e2cffc4e354f83f204437ed74631dc42efc1864e889f95b8c839"
+}

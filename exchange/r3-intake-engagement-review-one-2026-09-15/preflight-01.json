@@ -1,0 +1,8 @@
+{
+  "command": "/private/tmp/libration-r6-py312-olh27u7l/bin/python -B exchange/r3-intake-engagement-review-one-2026-09-15/run.py",
+  "exit_code": 1,
+  "stage": "before creating output or container: helper docker ps preflight",
+  "followup_readonly_error": "permission denied while trying to connect to the docker API at unix:///Users/deepankerseth/.docker/run/docker.sock",
+  "test_methods_run": 0,
+  "database_created": false
+}

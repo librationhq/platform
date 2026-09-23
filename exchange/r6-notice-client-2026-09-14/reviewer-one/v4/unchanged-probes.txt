@@ -1,0 +1,19 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/reviewer-one/v4/snapshot/web
+
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite approve refusal remains visible and named when its row is remounted 142ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite reject refusal remains visible and named when its row is remounted 42ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite approve refusal remains visible and named when its row is absent 37ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite reject refusal remains visible and named when its row is absent 35ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after operator_id changes cannot replace or focus a current sibling draft 34ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after handle changes cannot replace or focus a current sibling draft 34ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after display_name changes cannot replace or focus a current sibling draft 31ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after tenant_id changes cannot replace or focus a current sibling draft 36ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after seat changes cannot replace or focus a current sibling draft 30ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > refusal first excludes an already prepared approval within the same native event turn 42ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  21:51:42
+   Duration  1.26s (transform 94ms, setup 0ms, import 187ms, tests 465ms, environment 514ms)
+

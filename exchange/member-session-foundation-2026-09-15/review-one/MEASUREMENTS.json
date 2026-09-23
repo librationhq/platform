@@ -1,0 +1,109 @@
+{
+  "review": "independent source/evidence only; no API import, HTTP request, database or container execution",
+  "inputs": [
+    {
+      "name": "packages",
+      "path": "packages/__init__.py",
+      "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "observed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "packages.spine",
+      "path": "packages/spine/__init__.py",
+      "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "observed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "packages.spine.api",
+      "path": "packages/spine/api/__init__.py",
+      "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "observed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "packages.spine.api.db",
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "expected": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f",
+      "observed": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f"
+    },
+    {
+      "name": "packages.spine.api.session",
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py",
+      "expected": "afbc7c54e9d229352571674b3eaa201240bc24972a76f3efe485553068d60c56",
+      "observed": "afbc7c54e9d229352571674b3eaa201240bc24972a76f3efe485553068d60c56"
+    },
+    {
+      "name": "packages.spine.tenancy",
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "expected": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "observed": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+    },
+    {
+      "name": "packages.spine.api.member_session",
+      "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/api/member_session.py",
+      "expected": "68d7870e24998c0cdddec75f0ebb2224811e19dcac6dbede8420e116a0761b46",
+      "observed": "68d7870e24998c0cdddec75f0ebb2224811e19dcac6dbede8420e116a0761b46"
+    },
+    {
+      "name": "packages.spine.api.oidc",
+      "path": "packages/spine/api/oidc.py",
+      "expected": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de",
+      "observed": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de"
+    },
+    {
+      "name": "packages.spine.reasons",
+      "path": "packages/spine/reasons.py",
+      "expected": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+      "observed": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    {
+      "name": "migration_zero",
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "expected": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df",
+      "observed": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    },
+    {
+      "name": "operator_directory",
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "expected": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "observed": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    },
+    {
+      "name": "candidate_sql",
+      "path": "exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "expected": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6",
+      "observed": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6"
+    },
+    {
+      "name": "fixture_sql",
+      "path": "exchange/member-session-foundation-2026-09-15/backend/fixture.sql",
+      "expected": "461899fa68fad1c53d953592eaa7925c0af783961a40d3046ffc8057da7d8929",
+      "observed": "461899fa68fad1c53d953592eaa7925c0af783961a40d3046ffc8057da7d8929"
+    },
+    {
+      "name": "tests",
+      "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_session.py",
+      "expected": "d496ebb525ec74c1041c1cc735e03c018b508c289d5e0057f98492fa32f97500",
+      "observed": "d496ebb525ec74c1041c1cc735e03c018b508c289d5e0057f98492fa32f97500"
+    }
+  ],
+  "all_inputs_match": true,
+  "harness_matches": true,
+  "run02_inputs_equal": true,
+  "runtime_module_count": 9,
+  "runtime_bindings_match": true,
+  "captured_test_methods": 17,
+  "evidence_sha256": {
+    "REPORT.md": "94a725d285d9dc1f0ed42a7ae5eaac007352816a889c0b996127f0945d8d4863",
+    "sources.json": "86ca9e909d3ad44bc193d97be3045ba8c08aecc8c965a2a2a9828b9f96af7270",
+    "run.py": "f602d08a437c1e1d7310f0d8d54168f9e4e2f6b97e8b79e72cefee0259d76955",
+    "run02/inputs.json": "86ca9e909d3ad44bc193d97be3045ba8c08aecc8c965a2a2a9828b9f96af7270",
+    "run02/runtime-sources.json": "b4e42cc83de03b3fa0dbab98c18b195f27438e14e5c8aeb9c340b45bbb3dca2b",
+    "run02/tests.txt": "d12ee72c51658cb0e5329530c195f584242847cc21ed26f96bee4cf43d46fcc5",
+    "run02/results.json": "90de9df8be3b0d496d1486870c94520470475727a5d034b46544d359019fb26e",
+    "run02.log": "7577f213c90cef4ac9af4ab0cea9110e256f7d57906862054bbcce38828955dc",
+    "run01/results.json": "855aa536a40ae67eb41621aead3c1e1c5e1c9da0203fa8e9af62a6ad6b0ed0eb",
+    "run01.log": "d5bf9c7cf0445c32a3c393f3a9ffc4fedb5e5d311d7735ac3726827f24f280c8",
+    "tests.initial.py": "56cf4f42dadd2f05d6cf3dc61df8941fc7e7a3ea951d049c87bc51e96bb89789",
+    "tests-before-implementation.json": "be0a6441d58acefe232ab4f8c7908fc1aaac397f95db8f0d4cf1d6f4562d38e5"
+  }
+}

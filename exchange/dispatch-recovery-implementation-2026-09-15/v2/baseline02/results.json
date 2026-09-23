@@ -1,0 +1,72 @@
+{
+  "run": 3,
+  "success": false,
+  "selected": [
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt"
+  ],
+  "failures": [
+    [
+      "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py\", line 367, in test_activation_rechecks_sending_after_real_notice_lock_wait\n    self.assertFalse(state['activated'],'Unknown sending must not become a recorded activation after the lock wait')\nAssertionError: True is not false : Unknown sending must not become a recorded activation after the lock wait\n"
+    ],
+    [
+      "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py\", line 400, in test_regular_continuation_rechecks_sending_after_real_notice_lock_wait\n    self.assertNotIn({'notice_id':item[1],'continued':'notice_active'},state['continued'],'Regular continuation must not claim activation after current sending wins the wait')\nAssertionError: {'notice_id': '955e5d08-8ed3-49ca-a0e4-b955e9871f41', 'continued': 'notice_active'} unexpectedly found in [{'notice_id': '955e5d08-8ed3-49ca-a0e4-b955e9871f41', 'continued': 'notice_active'}] : Regular continuation must not claim activation after current sending wins the wait\n"
+    ],
+    [
+      "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py\", line 458, in test_legacy_refusal_does_not_block_independent_receipt_and_debt\n    self.assertEqual(errors, [])\nAssertionError: Lists differ: [\"ValueError: notice '33fec726-660e-4225-a[487 chars]ine\"] != []\n\nFirst list contains 2 additional elements.\nFirst extra element 0:\n\"ValueError: notice '33fec726-660e-4225-ac66-6c77ed618c0e''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line\"\n\n+ []\n- [\"ValueError: notice '33fec726-660e-4225-ac66-6c77ed618c0e''s approval carries \"\n-  'no signed rendered body (a seal from before D-086 piece 2): its words were '\n-  'never signed, so it does not send \u2014 re-approval through the fresh gate is '\n-  'the lawful path, never a generic line',\n-  \"ValueError: notice '33fec726-660e-4225-ac66-6c77ed618c0e''s approval carries \"\n-  'no signed rendered body (a seal from before D-086 piece 2): its words were '\n-  'never signed, so it does not send \u2014 re-approval through the fresh gate is '\n-  'the lawful path, never a generic line']\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 18.75014762498904,
+  "observations": {
+    "post_wait_activation": {
+      "pid": 989,
+      "continued": [
+        {
+          "notice_id": "955e5d08-8ed3-49ca-a0e4-b955e9871f41",
+          "continued": "notice_active"
+        }
+      ],
+      "notice_state": "notice_active",
+      "delivery_state": "sending",
+      "receipt": {
+        "outbox_id": "fc91f3e5-7398-467b-a21c-18a477b3152d",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      }
+    },
+    "legacy_isolation": {
+      "worker_errors": [
+        "ValueError: notice '33fec726-660e-4225-ac66-6c77ed618c0e''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line",
+        "ValueError: notice '33fec726-660e-4225-ac66-6c77ed618c0e''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line"
+      ],
+      "healthy_states": [
+        "executed",
+        "executed"
+      ],
+      "debt_calls": 0,
+      "worker_results": [],
+      "new_adapter_calls": 0,
+      "direct_result": {
+        "outbox_id": "2d7c4289-5389-43bf-98bf-038c280d29a3",
+        "proof": "sealed",
+        "handoff": "acknowledged"
+      }
+    }
+  },
+  "input_count": 280,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Fictional historical 128 migration sequence; no successor numbering, provider, full AC2/AC10, or gate qualification"
+}

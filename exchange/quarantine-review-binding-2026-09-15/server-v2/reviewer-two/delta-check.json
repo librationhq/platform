@@ -1,0 +1,9 @@
+{
+  "changed_functions": [
+    "effective_payload"
+  ],
+  "added_lines": 5,
+  "old_sha256": "4f75757708fa4b3328101f095e67d53ea0b0da17109fb18524bbe814525e6d93",
+  "new_sha256": "5003d92443db59619f46c13ea80bd2c809704bc17e9e8c3923bc4aba42509a53",
+  "unchanged_v1_targets": 34
+}

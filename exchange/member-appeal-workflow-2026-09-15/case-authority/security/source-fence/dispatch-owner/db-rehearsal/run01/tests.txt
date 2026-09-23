@@ -1,0 +1,11 @@
+test_actual_send_zero_and_adapter_entry_after_commit_and_close (dispatch_owner_tests.DispatchOwnerContracts.test_actual_send_zero_and_adapter_entry_after_commit_and_close) ... ok
+test_context_final_lease_and_epoch_checks_follow_observed_yielded_wait (dispatch_owner_tests.DispatchOwnerContracts.test_context_final_lease_and_epoch_checks_follow_observed_yielded_wait) ... ok
+test_entry_refusal_and_actual_checkout_owner_failure (dispatch_owner_tests.DispatchOwnerContracts.test_entry_refusal_and_actual_checkout_owner_failure) ... ok
+test_late_sql_commit_and_post_close_failures_have_distinct_durability (dispatch_owner_tests.DispatchOwnerContracts.test_late_sql_commit_and_post_close_failures_have_distinct_durability) ... ok
+test_real_source_order_and_other_tenant_noninterference (dispatch_owner_tests.DispatchOwnerContracts.test_real_source_order_and_other_tenant_noninterference) ... ok
+test_replacement_and_duplicate_claim_release_never_reset_winner (dispatch_owner_tests.DispatchOwnerContracts.test_replacement_and_duplicate_claim_release_never_reset_winner) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 6.385s
+
+OK

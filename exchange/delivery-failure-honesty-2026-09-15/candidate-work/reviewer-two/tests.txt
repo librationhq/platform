@@ -1,0 +1,10 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/reviewer-two/web
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+
+ Test Files  3 passed (3)
+      Tests  65 passed (65)
+   Start at  03:06:38
+   Duration  1.20s (transform 253ms, setup 0ms, import 676ms, tests 404ms, environment 1.86s)
+

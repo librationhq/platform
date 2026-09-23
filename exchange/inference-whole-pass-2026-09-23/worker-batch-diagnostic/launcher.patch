@@ -1,0 +1,19 @@
+--- exchange/inference-whole-pass-2026-09-23/worker-cost-diagnostic/run_db-enabled.py
++++ exchange/inference-whole-pass-2026-09-23/worker-batch-diagnostic/run_db.py
+@@ -1,4 +1,4 @@
+-"""ENABLED passive worker-cost diagnostic; original assertions and deadlines unchanged."""
++"""DISABLED passive worker-cost diagnostic; original assertions and deadlines unchanged."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION-enabled.json'
+-SELECTION_SHA = '422e6acc9f6f12653e3ea9dfa575aeed7acb7e56345e11e07b0301d15d603b39'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = '5cd0301b20189a6efb764fa154a95b7d1917a4c54b9cd9ad601d44f4fded65b3'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

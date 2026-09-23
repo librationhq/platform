@@ -1,0 +1,26 @@
+[
+  {
+    "case": "changed-config-spelling",
+    "old_cookie": 401,
+    "fresh_cookie_old_review": 409,
+    "fresh_review": 200
+  },
+  {
+    "case": "different-UUID-fault",
+    "act": "freeze",
+    "fault_status": 500,
+    "actual_rollback": true,
+    "valid_status": 200,
+    "exact_reviewed_spelling": true,
+    "actual_stored_uuid_matches": true
+  },
+  {
+    "case": "different-UUID-fault",
+    "act": "lift",
+    "fault_status": 500,
+    "actual_rollback": true,
+    "valid_status": 200,
+    "exact_reviewed_spelling": true,
+    "actual_stored_uuid_matches": true
+  }
+]

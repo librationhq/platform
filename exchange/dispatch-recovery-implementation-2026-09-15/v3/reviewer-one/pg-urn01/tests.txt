@@ -1,0 +1,28 @@
+test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery (urn_probe.StoredURN.test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery) ... FAIL
+
+======================================================================
+FAIL: test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery (urn_probe.StoredURN.test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-one/urn_probe.py", line 58, in test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery
+    self.assertEqual(errors,[],'A stored snapshot spelling must not abort independent worker recovery')
+AssertionError: Lists differ: [{'type': 'InvalidTextRepresentation', 'de[323 chars]\''}] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+{'type': 'InvalidTextRepresentation', 'detail': 'invalid input syntax for type uuid: "urn:uuid:5399dab3-a0cd-4205-aa69-be57c517b1c5"\nCONTEXT:  unnamed portal parameter $2 = \'...\''}
+
++ []
+- [{'detail': 'invalid input syntax for type uuid: '
+-             '"urn:uuid:5399dab3-a0cd-4205-aa69-be57c517b1c5"\n'
+-             "CONTEXT:  unnamed portal parameter $2 = '...'",
+-   'type': 'InvalidTextRepresentation'},
+-  {'detail': 'invalid input syntax for type uuid: '
+-             '"urn:uuid:5399dab3-a0cd-4205-aa69-be57c517b1c5"\n'
+-             "CONTEXT:  unnamed portal parameter $2 = '...'",
+-   'type': 'InvalidTextRepresentation'}] : A stored snapshot spelling must not abort independent worker recovery
+
+----------------------------------------------------------------------
+Ran 1 test in 15.518s
+
+FAILED (failures=1)

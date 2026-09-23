@@ -1,0 +1,62 @@
+{
+  "inputs": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.api": {
+      "path": "packages/spine/api/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.api.db": {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f"
+    },
+    "packages.spine.api.session": {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py",
+      "sha256": "afbc7c54e9d229352571674b3eaa201240bc24972a76f3efe485553068d60c56"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+    },
+    "packages.spine.api.member_session": {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/api/member_session.py",
+      "sha256": "68d7870e24998c0cdddec75f0ebb2224811e19dcac6dbede8420e116a0761b46"
+    },
+    "packages.spine.api.oidc": {
+      "path": "packages/spine/api/oidc.py",
+      "sha256": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de"
+    },
+    "packages.spine.reasons": {
+      "path": "packages/spine/reasons.py",
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "migration_zero": {
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    },
+    "operator_directory": {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    },
+    "candidate_sql": {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "sha256": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6"
+    },
+    "fixture_sql": {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/fixture.sql",
+      "sha256": "461899fa68fad1c53d953592eaa7925c0af783961a40d3046ffc8057da7d8929"
+    },
+    "tests": {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_session.py",
+      "sha256": "d496ebb525ec74c1041c1cc735e03c018b508c289d5e0057f98492fa32f97500"
+    }
+  },
+  "harness_sha256": "f602d08a437c1e1d7310f0d8d54168f9e4e2f6b97e8b79e72cefee0259d76955",
+  "ordering": "Initial tests frozen before implementation; two additive test methods frozen before origin/content-type cure. No runtime or committed red evidence claimed."
+}

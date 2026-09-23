@@ -1,0 +1,52 @@
+--- exchange/inference-effective-spend-2026-09-20/rehearsal-v2/SELECTION.json
++++ exchange/inference-effective-spend-2026-09-20/rehearsal-v2/SELECTION-enabled.json
+@@ -37,12 +37,25 @@
+     }
+   ],
+   "public_ca_directory": "/opt/homebrew/etc/openssl@3/certs",
+-  "execution_enabled": false,
+-  "required_reviews": [],
+-  "unmet_prerequisites": [
+-    "Independent exact source/test precision correction review",
+-    "Independent disabled instrument and enabling-only delta review"
++  "execution_enabled": true,
++  "required_reviews": [
++    {
++      "path": "exchange/inference-effective-spend-2026-09-20/SOURCE-REVIEW.md",
++      "bytes": 13761,
++      "sha256": "ee7cd528e71f2f8d6de207919a9ac5a58dfac8a3921a24f6198bfdc34d59a6fc"
++    },
++    {
++      "path": "exchange/inference-effective-spend-2026-09-20/SOURCE-TEST-REVIEW-v2.md",
++      "bytes": 7649,
++      "sha256": "6d057942cb46667d574a580f93bf19f32497140f9f7902989bfac5332505e954"
++    },
++    {
++      "path": "exchange/inference-effective-spend-2026-09-20/rehearsal-v2/READINESS.md",
++      "bytes": 4556,
++      "sha256": "1caa410c7768bc3f28765ad0747b5dcb34b5aac97ad82bae8b69899ae89d55ae"
++    }
+   ],
++  "unmet_prerequisites": [],
+   "scope": "T0 preserved numeric precision correction; prospective T2 fictional29-method rehearsal. No production/activation/landing authority.",
+   "preparation": {
+     "path": "exchange/inference-effective-spend-2026-09-20/tests/PREPARATION-v3.json",
+--- exchange/inference-effective-spend-2026-09-20/rehearsal-v2/run_db.py
++++ exchange/inference-effective-spend-2026-09-20/rehearsal-v2/run_db-enabled.py
+@@ -1,4 +1,4 @@
+-"""DISABLED precision-corrected effective spend rehearsal; no production authority."""
++"""ENABLED finite fictional precision-corrected effective spend rehearsal; no production authority."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '1e65c90d332b10b1783ce7d8ce6511a5877ce20d8d1764612bffd8a84486bf0e'
++SELECTION = HERE / 'SELECTION-enabled.json'
++SELECTION_SHA = 'e181ae686612c347dc20ebc01a542b948150481277d44b1c3a0622a89cf4e664'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

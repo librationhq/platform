@@ -1,0 +1,11 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/candidate01/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/worker.py
+@@ -610,7 +610,7 @@
+         try:
+             walked = understand_and_route(
+                 conn, tenant_id=tenant_id, card_id=card_id,
+-                call=understanding.call,
++                call=understanding.call, persistence_dsn=draft_dsn,
+                 # **THE SEAM, NAMED — founder ruling P-1** (`A40-PROMPT-RAT
+                 # 2026-08-15`): `prompts_for(card_id, step, card_so_far)`,
+                 # PER STEP. This line is the whole wiring: `_round_prompts`

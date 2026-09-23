@@ -1,0 +1,2212 @@
+--- a/packages/spine/api/app.py
++++ b/packages/spine/api/app.py
+@@ -26,16 +26,17 @@
+ from fastapi import FastAPI, HTTPException
+ from fastapi.responses import FileResponse, HTMLResponse
+ from fastapi.staticfiles import StaticFiles
+-from pydantic import BaseModel, ConfigDict, Field
++from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
+ 
+ from packages.spine.console.queue import (
+     EvidenceRow, QueuePage, read_evidence, read_queue)
+-from packages.spine.intake.damper import submit_report
++from packages.spine.intake.receipt_intake import (submit_received_report, is_r3_card,
++    ReceiptInputMismatch, ReceiptInputUnavailable, RECEIPT_GENERATION)
+ from packages.spine.intake.tripwire import tripwire_hit
+ from packages.spine.notify.dispatch import EpochStale
+ from packages.spine.notify.send import (record_dlr,
+                                         record_endpoint_suppression)
+-from packages.spine.tenancy import assert_session_tenant
++from packages.spine.tenancy import assert_session_tenant, tenant_transaction
+ from packages.spine.understand.health_store import (
+     DbProviderHealth, health_provider)
+ 
+@@ -148,13 +149,23 @@
+     # (door F3): an unbounded ref sealed 200KB straight past the
+     # content cap.
+     reporter_ref: str | None = Field(default=None, max_length=320)
+-    content_text: str = Field(min_length=1, max_length=20_000)
++    content_text: str = Field(min_length=0, max_length=20_000)
++    request_id: uuid.UUID | None = None
++    affirmative_emergency_request: StrictBool = False
+     occurred_at: datetime | None = None
+     # NOTE: `provenance` is deliberately ABSENT — door F2. Cure 1 stopped
+     # the client asserting tier and channel; provenance{source, chain}
+     # was the same class one field over, and it was being SEALED. What
+     # this channel's provenance is, the server knows and the client does
+     # not get to claim.
++
++    @model_validator(mode='after')
++    def body_or_affirmative_request(self):
++        from packages.spine.reasons import has_visible_character
++        if not has_visible_character(self.content_text) and not (
++                self.affirmative_emergency_request and self.content_text == ''):
++            raise ValueError('A report needs text or an affirmative emergency request.')
++        return self
+ 
+ 
+ SMS_CHANNEL = "member_sms"
+@@ -215,9 +226,14 @@
+     model_config = ConfigDict(extra="forbid")
+     from_number: str = Field(min_length=5, max_length=32)
+     body: str = Field(min_length=1, max_length=20_000)
++    request_id: uuid.UUID | None = None
+ 
+ 
+ class SmsInboundOut(BaseModel):
++    receipt_id: str | None = None
++    request_id: str | None = None
++    receipt_generation: Literal['r3-intake-receipt/v1'] | None = None
++    admission_state: Literal['admitted','overflowed','pending','unavailable'] | None = None
+     reply: str
+     disposition: Literal["admitted", "queued", "consent", "help"]
+     emergency_redirect: bool = False
+@@ -274,6 +290,10 @@
+ 
+ 
+ class ReportOut(BaseModel):
++    receipt_id: str
++    request_id: str | None = None
++    receipt_generation: Literal['r3-intake-receipt/v1']
++    admission_state: Literal['admitted','overflowed','pending','unavailable']
+     # "queued" is the honest word when §5.0's damper defers intake under
+     # flood: the submission is ON THE RECORD and will land, but it is
+     # NOT yet a card — and the surface must not tell the member it is.
+@@ -330,6 +350,8 @@
+                 if row is None:
+                     raise HTTPException(404, "unknown report")
+                 card_id, overlay = row
++                if is_r3_card(cur,tenant_id=tenant_id,card_id=card_id):
++                    raise HTTPException(409,'This receipt generation cannot use the legacy handoff callback.')
+                 # `contact_attempted` is STILL the live §5.8 hold (M5a,
+                 # ruling ④): a re-confirmed render after the advance
+                 # below must answer already_sealed, never a false 409 —
+@@ -462,41 +484,24 @@
+ 
+ @app.post("/api/reports", response_model=ReportOut)
+ def create_report(body: ReportIn) -> ReportOut:
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
++    from fastapi import HTTPException
++    tenant_id = os.environ['SPINE_TENANT_ID']
+     with _conn() as conn:
+-        with conn.cursor() as cur:
+-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+-                        (tenant_id,))
+-        out = submit_report(
+-            conn, tenant_id=tenant_id,
+-            source_channel=MEMBER_WEB_CHANNEL,
+-            reporter_ref=body.reporter_ref,
+-            verification_tier=_witnessed_tier(),
+-            content_text=body.content_text,
+-            occurred_at=body.occurred_at,
+-            provenance=_server_provenance())
+-        # §5.1a(iii): does the surface elevate the 911 line? Read once — the
+-        # breaker may have opened while the form was up. Fail-toward-open.
+-        elevated = _safety_line_elevated()
+-        if out["disposition"] == "overflowed":
+-            # The §5.1a floor does NOT wait on the queue: an emergency
+-            # phrasing still gets the deflection immediately, because the
+-            # deflection is guidance to a person, not a record of work.
+-            return ReportOut(disposition="queued",
+-                             emergency_redirect=tripwire_hit(
+-                                 body.content_text),
+-                             safety_line_elevated=elevated)
+-        with conn.cursor() as cur:
+-            # census R7: the overlay drives the member-facing
+-            # emergency_redirect — scoped to the campus that took the report.
+-            cur.execute("SELECT overlay FROM spine.cards WHERE "
+-                        "tenant_id = %s AND card_id = %s",
+-                        (tenant_id, out["card_id"]))
+-            overlay = cur.fetchone()[0]
+-    return ReportOut(disposition="admitted", card_id=out["card_id"],
+-                     report_id=out["report_id"],
+-                     emergency_redirect=(overlay == "engaged"),
+-                     safety_line_elevated=elevated)
++        try:
++            out = submit_received_report(
++                conn,tenant_id=tenant_id,request_id=body.request_id,
++                affirmative_emergency_request=body.affirmative_emergency_request,
++                source_channel=MEMBER_WEB_CHANNEL,reporter_ref=body.reporter_ref,
++                verification_tier=_witnessed_tier(),content_text=body.content_text,
++                occurred_at=body.occurred_at,provenance=_server_provenance())
++        except (ReceiptInputMismatch,ReceiptInputUnavailable) as exc:
++            raise HTTPException(409,str(exc)) from exc
++    return ReportOut(receipt_id=out['receipt_id'],request_id=out['request_id'],
++                     receipt_generation=out['receipt_generation'],admission_state=out['admission_state'],
++                     disposition='admitted' if out['disposition']=='admitted' else 'queued',
++                     card_id=out.get('card_id'),report_id=out.get('report_id'),
++                     emergency_redirect=out['emergency_redirect'],
++                     safety_line_elevated=_safety_line_elevated())
+ 
+ 
+ # §5.6/§5.9's notice lifecycle (the CHECK in `0003_cards_and_tuple.sql`),
+@@ -582,9 +587,7 @@
+     forced_redirect = keyword in SMS_EMERGENCY_KEYWORDS
+ 
+     with _conn() as conn:
+-        with conn.cursor() as cur:
+-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+-                        (tenant_id,))
++        with tenant_transaction(conn,tenant_id=tenant_id), conn.cursor() as cur:
+             # the structural lint's own law, and it caught this line's
+             # first version: a set computed from a tenant-scoped table
+             # without asserting the session tenant reads EMPTY under an
+@@ -600,8 +603,9 @@
+                 "endpoint = %s AND superseded_at IS NULL)",
+                 (tenant_id, body.from_number))
+             matched = cur.fetchone()[0]
+-        out = submit_report(
+-            conn, tenant_id=tenant_id,
++        out = submit_received_report(
++            conn, tenant_id=tenant_id,request_id=body.request_id,
++            affirmative_emergency_request=forced_redirect,
+             source_channel=SMS_CHANNEL,
+             reporter_ref=body.from_number,
+             verification_tier=_witnessed_tier(),
+@@ -616,11 +620,12 @@
+                         # be a false provenance.
+                         "chain": "relay",
+                         "endpoint_matched": bool(matched)})
+-    hit = tripwire_hit(body.body)
+     elevated = _safety_line_elevated()
+     disposition = ("admitted" if out["disposition"] == "admitted"
+                    else "queued")
+-    received = ("Your report was received."
++    received = ("Your report was received. Its admission status is unavailable."
++                if out["admission_state"] == "unavailable" else
++                "Your report was received."
+                 if disposition == "admitted" else
+                 "Your report was received and is queued — not yet "
+                 "processed.")
+@@ -629,13 +634,17 @@
+     # system). Either puts the safety line first; only the message-level
+     # facts set `emergency_redirect`, which the surface reads as "this
+     # message named an emergency", never "our breaker tripped".
+-    redirect = hit or forced_redirect
++    # A same-key retry retains the actually accepted observation, including
++    # when today's lexical implementation differs from that acceptance.
++    redirect = out['emergency_redirect']
+     if redirect or elevated:
+         reply = SMS_EMERGENCY_REDIRECT + " " + received
+     else:
+         reply = received + " " + SMS_SAFETY_LINE
+     return SmsInboundOut(reply=reply, disposition=disposition,
+-                         emergency_redirect=bool(redirect))
++                         emergency_redirect=bool(redirect),receipt_id=out['receipt_id'],
++                         request_id=out['request_id'],receipt_generation=out['receipt_generation'],
++                         admission_state=out['admission_state'])
+ 
+ 
+ @app.post("/webhooks/email/events", response_model=EmailEventOut)
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -969,6 +969,8 @@
+     tenant_id = os.environ["SPINE_TENANT_ID"]
+     with _conn() as conn:
+         try:
++            # The performer holds the card gate and freshly refuses R3
++            # receipt subjects before touching the historical scalar overlay.
+             confirm_handoff(conn, tenant_id=tenant_id,
+                             card_id=str(card_id),
+                             actor_ref=operator.handle, reason=body.reason)
+--- a/packages/spine/console/quarantine_review.py
++++ b/packages/spine/console/quarantine_review.py
+@@ -20,7 +20,7 @@
+ REVIEW_REFUSED = ('This review cannot be used for this re-admission. This attempt '
+     'did not re-admit the report. Review it again before confirming.')
+ _FIELDS = ('quarantine_id', 'tenant_id', 'staging_row', 'reason', 'created_at',
+-           'reconciled_at', 'reconciled_by', 'reconciled_reason')
++           'reconciled_at', 'reconciled_by', 'reconciled_reason', 'intake_receipt_id')
+ 
+ 
+ def _json(value):
+@@ -42,7 +42,7 @@
+                 tripwire_version=intake.TRIPWIRE_VERSION)
+ 
+ 
+-def effective_payload(stored, quarantined_at):
++def effective_payload(stored, quarantined_at, *, affirmative=False):
+     """The performer's existing provenance fill and occurrence normalization."""
+     provenance = stored.get('provenance')
+     if isinstance(provenance, dict):
+@@ -56,7 +56,7 @@
+     if any(not isinstance(payload[name], str)
+            for name in ('source_channel', 'verification_tier')):
+         raise ValueError(REVIEW_REFUSED)
+-    damper._validate(**payload)
++    damper._validate(**payload,_allow_empty=(affirmative is True and payload['content_text']==''))
+     occurred = payload['occurred_at']
+     if isinstance(occurred, str):
+         payload['occurred_at'] = datetime.fromisoformat(occurred)
+@@ -109,7 +109,18 @@
+                 "to re-admit — the envelope is a shape this repo did not "
+                 "write, and guessing a report out of it is exactly the "
+                 "invention this act refuses")
+-        effective_payload(stored['payload'], hidden['created_at'])
++        affirmative = False
++        if hidden['intake_receipt_id'] is not None:
++            cur.execute('SELECT affirmative_request,input_format,decision_generation,source_kind,source_id,'
++                        'lexical_hit,lexicon_version,attention_priority,accepted_at '
++                        'FROM spine.intake_receipts WHERE tenant_id=%s AND receipt_id=%s',
++                        (tenant_id,hidden['intake_receipt_id']))
++            receipt = cur.fetchone()
++            if receipt is None or receipt[3]!='quarantine' or receipt[4]!=row[0]:
++                raise ValueError(REVIEW_REFUSED)
++            hidden['receipt_context'] = receipt
++            affirmative = receipt[0]
++        effective_payload(stored['payload'],receipt[8] if affirmative or hidden['intake_receipt_id'] is not None else hidden['created_at'],affirmative=affirmative)
+         target = _row(row[0], hidden['reason'], hidden['created_at'], stored).model_dump(mode='json')
+         hidden['policy'] = _policy()
+         review = dict(format='quarantine-readmit-review/v1', target=target,
+@@ -161,14 +172,22 @@
+     row = cur.fetchone()
+     require(row is not None)
+     actual = dict(zip(_FIELDS, row))
+-    require(all(actual[name] == hidden[name] for name in _FIELDS[:5]))
++    require(all(actual[name] == hidden[name] for name in (*_FIELDS[:5], 'intake_receipt_id')))
+     require(actual['reconciled_at'] is not None
+             and actual['reconciled_by'] == review['actor']['handle']
+             and actual['reconciled_reason'] == review['proposal']['recorded_reason'])
+     require(result['quarantine_id'] == str(row[0])
+             and result['readmitted_by'] == actual['reconciled_by']
+             and result['readmitted_at'] == actual['reconciled_at'].isoformat())
+-    payload = effective_payload(hidden['staging_row']['payload'], hidden['created_at'])
++    receipt_context = hidden.get('receipt_context')
++    affirmative = receipt_context[0] if receipt_context else False
++    payload = effective_payload(hidden['staging_row']['payload'],
++                                receipt_context[8] if receipt_context else hidden['created_at'],
++                                affirmative=affirmative)
++    if receipt_context:
++        from packages.spine.intake.receipt_intake import normalized_fields
++        payload = normalized_fields(**payload,affirmative=affirmative)
++    expected_priority = receipt_context[7] if receipt_context else damper.priority_of(payload['content_text'])
+     out = dict(format='quarantine-readmit-result/v1', quarantine_id=str(row[0]),
+         actor=review['actor'], reason=review['proposal']['reason'],
+         recorded_reason=actual['reconciled_reason'], readmitted_by=actual['reconciled_by'],
+@@ -186,9 +205,13 @@
+             (payload['occurred_at'], tenant_id, result['report_id'], result['card_id']))
+         landed = cur.fetchone()
+         require(landed is not None)
++        if receipt_context:
++            cur.execute('SELECT intake_receipt_id FROM spine.reports WHERE tenant_id=%s AND report_id=%s',
++                        (tenant_id,result['report_id']))
++            require(cur.fetchone() == (hidden['intake_receipt_id'],))
+         require(landed[2:] == (payload['source_channel'], reporter, payload['verification_tier'],
+-            payload['content_text'], payload['provenance'], damper.priority_of(payload['content_text']),
+-            True, 'engaged' if intake.tripwire_hit(payload['content_text']) else 'none'))
++            payload['content_text'], payload['provenance'], expected_priority,
++            True, 'engaged' if not receipt_context and intake.tripwire_hit(payload['content_text']) else 'none'))
+         require(isinstance(receipt, tuple) and len(receipt) == 5 and isinstance(receipt[0], UUID))
+         cur.execute('SELECT staging_id,tenant_id,card_id,literal,payload FROM spine.event_staging '
+                     'WHERE tenant_id=%s AND staging_id=%s FOR SHARE', (tenant_id, receipt[0]))
+@@ -207,10 +230,14 @@
+                     (tenant_id, result['overflow_id']))
+         queued = cur.fetchone()
+         require(queued is not None)
++        if receipt_context:
++            cur.execute('SELECT intake_receipt_id,source_quarantine_id FROM spine.intake_overflow '
++                        'WHERE tenant_id=%s AND overflow_id=%s',(tenant_id,result['overflow_id']))
++            require(cur.fetchone() == (hidden['intake_receipt_id'],row[0]))
+         expected = dict(payload)
+         if isinstance(expected['occurred_at'], datetime):
+             expected['occurred_at'] = expected['occurred_at'].isoformat()
+-        require(queued[1:] == (expected, damper.priority_of(payload['content_text'])))
++        require(queued[1:] == (expected, expected_priority))
+         out['overflow_id'] = str(queued[0])
+     # Runtime policy mutation during a wait also invalidates, without promising
+     # immunity to arbitrary unversioned program changes.
+--- a/packages/spine/intake/damper.py
++++ b/packages/spine/intake/damper.py
+@@ -433,7 +433,8 @@
+ 
+ 
+ def _validate(*, source_channel: str, verification_tier: str,
+-              content_text, provenance, occurred_at=None, reporter_ref=None) -> None:
++              content_text, provenance, occurred_at=None, reporter_ref=None,
++              _allow_empty=False) -> None:
+     if not isinstance(source_channel, str) or source_channel not in ALLOWED_CHANNELS:
+         raise InvalidIntakePayload(f"unknown source_channel {source_channel!r}")
+     if not isinstance(verification_tier, str) or verification_tier not in _ALLOWED_TIERS:
+@@ -444,7 +445,7 @@
+     # body reached an AttributeError deep inside the priority
+     # computation, after the lock and after the drain.
+     if not isinstance(content_text, str) \
+-            or not has_visible_character(content_text):
++            or (not has_visible_character(content_text) and not (_allow_empty is True and content_text == '')):
+         raise InvalidIntakePayload("content_text must be a non-empty string")
+     # Door R4-B: entry validated 3 of the 5 fields it persists, so a bad
+     # provenance was accepted and the reporter was told "queued — it
+@@ -471,7 +472,7 @@
+             raise InvalidIntakePayload("occurred_at must be a timestamp or None")
+ 
+ 
+-def _queued_report_fields(payload) -> dict:
++def _queued_report_fields(payload, *, _allow_empty=False) -> dict:
+     """Validate stored input with the same rules as a new submission.
+ 
+     Keep the original JSON untouched for a truthful quarantine record. Only
+@@ -486,7 +487,7 @@
+     fields = {field: payload[field] for field in required}
+     fields["reporter_ref"] = payload.get("reporter_ref")
+     fields["occurred_at"] = payload.get("occurred_at")
+-    _validate(**fields)
++    _validate(**fields,_allow_empty=_allow_empty)
+     # Entry already makes Python's accepted ISO dialect a datetime before SQL.
+     # Apply that same normalization to legacy queued strings, without altering
+     # their preserved source payload or admitting a second timestamp dialect.
+@@ -536,9 +537,9 @@
+ # freezes every other channel's queue. Nine cures oscillated between
+ # those horns before the axis was fixed here instead.
+ _CLAIM_SQL = (
+-    "SELECT overflow_id, payload, priority, enqueued_at "
++    "SELECT overflow_id, payload, priority, enqueued_at, intake_receipt_id "
+     "FROM spine.intake_overflow "
+-    "WHERE tenant_id = %s AND source_channel = %s "
++    "WHERE tenant_id = %s AND source_channel = %s AND NOT admission_pending "
+     "AND (not_before IS NULL OR not_before <= now()) "
+     "ORDER BY array_position("
+     "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
+@@ -562,7 +563,7 @@
+ # whole slice exists to remove.
+ _BACKLOG_COUNT_SQL = (
+     "SELECT count(*) FROM ("
+-    "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s LIMIT %s) q")
++    "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s AND NOT admission_pending LIMIT %s) q")
+ 
+ 
+ def window_counts(conn, *, tenant_id: str,
+@@ -923,6 +924,176 @@
+     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
+ 
+ 
++def _canonical_queue_source(cur, *, tenant_id, overflow_id, payload, queued_at,
++                            intake_receipt_id):
++    """Actual locked source, normalized to the existing admission representation.
++
++    Invalid input is untouched. This transformation and its destination INSERT
++    share a savepoint; a failed transfer restores the previous raw source.
++    """
++    affirmative = False
++    if intake_receipt_id is not None:
++        cur.execute('SELECT affirmative_request FROM spine.intake_receipts '
++                    'WHERE tenant_id=%s AND receipt_id=%s', (tenant_id,intake_receipt_id))
++        receipt = cur.fetchone()
++        if receipt is None:
++            raise ValueError('Receipt source is unavailable.')
++        affirmative = receipt[0]
++    fields = _queued_report_fields(payload, _allow_empty=affirmative)
++    if intake_receipt_id is not None:
++        from packages.spine.intake.receipt_intake import normalized_fields
++        fields = normalized_fields(**fields,affirmative=affirmative)
++    ref = (fields['reporter_ref'] or '').strip()
++    fields['reporter_ref'] = ref if has_visible_character(ref) else None
++    fields['provenance'] = dict(fields['provenance'])
++    fields['provenance'].setdefault('time',queued_at.isoformat())
++    canonical = {**fields,'occurred_at':fields['occurred_at'].isoformat()
++                 if fields['occurred_at'] else None}
++    if canonical != payload:
++        cur.execute('UPDATE spine.intake_overflow SET payload=%s WHERE tenant_id=%s AND overflow_id=%s',
++                    (json.dumps(canonical),tenant_id,overflow_id))
++    return fields
++
++
++def _quarantine_queue_source(cur, *, tenant_id, overflow_id, payload, intake_receipt_id):
++    # Caller still owns the actual claimed source row. No saved earlier claim
++    # may be substituted after releasing/reacquiring that lock.
++    cur.execute('INSERT INTO spine.staging_quarantine '
++                '(tenant_id,staging_row,reason,intake_receipt_id,intake_overflow_origin) '
++                'VALUES(%s,%s,%s,%s,%s)',
++                (tenant_id,json.dumps({'source':INTAKE_SOURCE,'overflow_id':str(overflow_id),
++                                       'payload':payload}),
++                 'undrainable intake_overflow row: InvalidIntakePayload',
++                 intake_receipt_id,overflow_id))
++    cur.execute('DELETE FROM spine.intake_overflow WHERE tenant_id=%s AND overflow_id=%s',
++                (tenant_id,overflow_id))
++
++
++def _land_queue_source(conn, *, tenant_id, row):
++    overflow_id,payload,priority,queued_at,receipt_id = row
++    with conn.cursor() as cur:
++        fields = _canonical_queue_source(cur,tenant_id=tenant_id,overflow_id=overflow_id,
++                                        payload=payload,queued_at=queued_at,
++                                        intake_receipt_id=receipt_id)
++    out = intake_report(conn,tenant_id=tenant_id,**fields,arrived_at=queued_at,
++                        intake_priority=priority,_source_overflow_id=overflow_id,
++                        _receipt_id=receipt_id)
++    with conn.cursor() as cur:
++        cur.execute('DELETE FROM spine.intake_overflow WHERE tenant_id=%s AND overflow_id=%s',
++                    (tenant_id,overflow_id))
++    return {'priority':priority,'overflow_id':str(overflow_id),**out}
++
++
++def _admit_receipt_in_unit(conn, *, tenant_id, receipt_id):
++    """Existing scoped transaction; admission under the actual channel lock."""
++    with conn.cursor() as cur:
++        assert_session_tenant(cur,tenant_id)
++        cur.execute('SELECT source_channel FROM spine.intake_receipts WHERE tenant_id=%s AND receipt_id=%s',
++                    (tenant_id,receipt_id))
++        got = cur.fetchone()
++        if got is None:
++            raise LookupError('Receipt is unavailable.')
++        channel = got[0]
++        cur.execute('SELECT pg_advisory_xact_lock(hashtext(%s))',(f'{tenant_id}:{channel}',))
++        cur.execute('SELECT overflow_id,payload,priority,enqueued_at,intake_receipt_id,admission_pending '
++                    'FROM spine.intake_overflow WHERE tenant_id=%s AND intake_receipt_id=%s FOR UPDATE',
++                    (tenant_id,receipt_id))
++        source = cur.fetchone()
++        if source is None:
++            cur.execute('SELECT report_id,original_card_id FROM spine.intake_receipts '
++                        'WHERE tenant_id=%s AND receipt_id=%s', (tenant_id,receipt_id))
++            report,card = cur.fetchone()
++            return ({'disposition':'admitted','report_id':str(report),'card_id':str(card)}
++                    if report else {'disposition':'overflowed'})
++        if not source[5]:
++            return {'disposition':'overflowed','overflow_id':str(source[0])}
++    # Acceptance was committed before this operation. Opportunistic work cannot
++    # undo it; an unknown engine failure aborts this entire admission unit.
++    cap = ADMISSION['unverified_per_window']
++    landed,_ = window_counts(conn,tenant_id=tenant_id,source_channel=channel)
++    if landed < cap:
++        _drain_locked(conn,tenant_id=tenant_id,source_channel=channel,
++                      limit=min(_DRAIN_BATCH,cap-landed))
++    with conn.transaction():
++        try:
++            with conn.transaction():
++                with conn.cursor() as cur:
++                    fields = _canonical_queue_source(cur,tenant_id=tenant_id,overflow_id=source[0],
++                                                     payload=source[1],queued_at=source[3],
++                                                     intake_receipt_id=receipt_id)
++                    cur.execute('SELECT affirmative_request,lexical_hit FROM spine.intake_receipts '
++                                'WHERE tenant_id=%s AND receipt_id=%s', (tenant_id,receipt_id))
++                    affirmative,lexical = cur.fetchone()
++                landed,queued = window_counts(conn,tenant_id=tenant_id,source_channel=channel)
++                burst = 0
++                if fields['verification_tier']=='unverified' and landed+queued<cap and not (affirmative or lexical):
++                    burst = record_content_key(conn,tenant_id=tenant_id,source_channel=channel,
++                                               key=content_key(fields['content_text']))
++                damped = fields['verification_tier']=='unverified' and (
++                    landed+queued>=cap or burst>BURST['identical_tolerance'])
++                if damped:
++                    with conn.cursor() as cur:
++                        cur.execute('UPDATE spine.intake_overflow SET admission_pending=false,'
++                                    'not_before=CASE WHEN %s THEN now()+make_interval(secs=>%s) END '
++                                    'WHERE tenant_id=%s AND overflow_id=%s',
++                                    (burst>BURST['identical_tolerance'] and source[2]=='normal',
++                                     BURST['window_seconds'],tenant_id,source[0]))
++                    return {'disposition':'overflowed','overflow_id':str(source[0])}
++                out = _land_queue_source(conn,tenant_id=tenant_id,row=source[:5])
++                return {'disposition':'admitted','report_id':out['report_id'],'card_id':out['card_id']}
++        except InvalidIntakePayload:
++            # The outer queue row lock is retained across this savepoint.
++            with conn.cursor() as cur:
++                _quarantine_queue_source(cur,tenant_id=tenant_id,overflow_id=source[0],
++                                         payload=source[1],intake_receipt_id=receipt_id)
++            return {'disposition':'overflowed'}
++
++
++def admit_receipt(conn, *, tenant_id, receipt_id):
++    from packages.spine.tenancy import tenant_transaction
++    with tenant_transaction(conn,tenant_id=tenant_id):
++        return _admit_receipt_in_unit(conn,tenant_id=tenant_id,receipt_id=receipt_id)
++
++
++def recover_pending_receipts(conn, *, tenant_id, limit=20):
++    """Restart recovery over committed acceptance, never repeat acceptance."""
++    # The standing worker's existing scoped transaction convention is retained.
++    # It is not relabelled as tenant_transaction context-registry ownership.
++    with conn.cursor() as cur:
++        assert_session_tenant(cur,tenant_id)
++        cur.execute('SELECT intake_receipt_id,source_channel FROM spine.intake_overflow '
++                    'WHERE tenant_id=%s AND admission_pending ORDER BY enqueued_at,overflow_id LIMIT %s',
++                    (tenant_id,limit))
++        pending = cur.fetchall()
++    handled = 0
++    for receipt,channel in pending:
++        with conn.transaction():
++            with conn.cursor() as cur:
++                cur.execute('SELECT pg_try_advisory_xact_lock(hashtext(%s))',(f'{tenant_id}:{channel}',))
++                if not cur.fetchone()[0]:
++                    continue
++            _admit_receipt_in_unit(conn,tenant_id=tenant_id,receipt_id=receipt)
++        handled += 1
++    return handled
++
++
++def _requeue_receipt(conn, *, tenant_id, quarantine_id, receipt_id, payload):
++    # Same existing reviewed transaction/actual human reconciliation. The INSERT
++    # guard requires this exact current Q payload and receipt, then moves only
++    # the raw-source pointer. No new receipt or emergency-clock reset.
++    with conn.cursor() as cur:
++        cur.execute('SELECT attention_priority,accepted_at FROM spine.intake_receipts WHERE tenant_id=%s AND receipt_id=%s',
++                    (tenant_id,receipt_id))
++        row = cur.fetchone()
++        if row is None:
++            raise ValueError('Receipt source is unavailable.')
++        cur.execute('INSERT INTO spine.intake_overflow '
++                    '(tenant_id,payload,priority,intake_receipt_id,source_quarantine_id,admission_pending,enqueued_at) '
++                    'VALUES(%s,%s,%s,%s,%s,true,%s)',
++                    (tenant_id,json.dumps(payload),row[0],receipt_id,quarantine_id,row[1]))
++    return _admit_receipt_in_unit(conn,tenant_id=tenant_id,receipt_id=receipt_id)
++
++
+ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
+                    limit: int = 20) -> list[dict]:
+     """Drain ONE CHANNEL in the law's own order — atomically, row by row.
+@@ -950,87 +1121,22 @@
+                   limit: int) -> list[dict]:
+     drained = []
+     for _ in range(limit):
+-        claimed: dict = {}
+-        try:
+-            with conn.transaction():
++        with conn.transaction():
++            with conn.cursor() as cur:
++                cur.execute(_CLAIM_SQL,(tenant_id,source_channel))
++                row = cur.fetchone()
++            if row is None:
++                break
++            try:
++                with conn.transaction():
++                    out = _land_queue_source(conn,tenant_id=tenant_id,row=row)
++                drained.append(out)
++            except InvalidIntakePayload:
++                # Validation alone establishes poison. Its savepoint rolls
++                # back while the outer claimed row lock remains owned.
+                 with conn.cursor() as cur:
+-                    cur.execute(_CLAIM_SQL,
+-                                (tenant_id, source_channel))
+-                    row = cur.fetchone()
+-                if row is None:
+-                    claimed["empty"] = True
+-                else:
+-                    overflow_id, payload, priority, queued_at = row
+-                    claimed["id"] = overflow_id
+-                    claimed["payload"] = payload
+-                    fields = _queued_report_fields(payload)
+-                    out = intake_report(
+-                        conn, tenant_id=tenant_id,
+-                        source_channel=fields["source_channel"],
+-                        reporter_ref=fields["reporter_ref"],
+-                        verification_tier=fields["verification_tier"],
+-                        content_text=fields["content_text"],
+-                        provenance=fields["provenance"],
+-                        # door F5: the reporter's own "when" survives.
+-                        occurred_at=fields["occurred_at"],
+-                        # …and so does the moment WE first received it:
+-                        # the queue row's own enqueued_at, sealed into
+-                        # provenance.time. The row is deleted moments
+-                        # later (door F4), so this is the last chance to
+-                        # keep it anywhere at all.
+-                        arrived_at=queued_at,
+-                        # The row's own tier — but NOT for the reason
+-                        # this comment first gave. It said "after a
+-                        # shred it would judge empty text", and at the
+-                        # DRAIN that is false: there is no card and no
+-                        # envelope yet, so no shred can have happened,
+-                        # and the member's words are right here in
+-                        # `payload["content_text"]`. A rule that is
+-                        # right for a READ was imported into a WRITE
+-                        # whose input is present.
+-                        #
+-                        # It stays because the queue's own judgment is
+-                        # what the law's claim order already used, and
+-                        # `intake_report` now FLOORS it upward against a
+-                        # fresh tripwire check — which is what actually
+-                        # protects a report the lexicon learned about
+-                        # while it sat in the queue.
+-                        intake_priority=priority)
+-                    with conn.cursor() as cur:
+-                        cur.execute(  # census W1
+-                            "DELETE FROM spine.intake_overflow WHERE "
+-                            "tenant_id = %s AND overflow_id = %s",
+-                            (tenant_id, overflow_id))
+-                    drained.append({"priority": priority,
+-                                    "overflow_id": str(overflow_id),
+-                                    **out})
+-        except InvalidIntakePayload as exc:
+-            # Only the explicit input validator establishes poison. Failures of
+-            # the performer, permissions, schema or transaction propagate after
+-            # rollback; they must never relabel a valid report as undrainable.
+-            if "id" not in claimed:
+-                raise
+-            # FRESH transaction: the row's own has already rolled back,
+-            # so the dead-letter write cannot ride it.
+-            with conn.transaction():
+-                with conn.cursor() as cur:
+-                    cur.execute(
+-                        "INSERT INTO spine.staging_quarantine "
+-                        "(tenant_id, staging_row, reason) "
+-                        "VALUES (%s, %s, %s)",
+-                        (tenant_id, json.dumps(
+-                            {"source": INTAKE_SOURCE,
+-                             "overflow_id": str(claimed["id"]),
+-                             "payload": claimed["payload"]}),
+-                         f"undrainable intake_overflow row: "
+-                         f"{type(exc).__name__}"))
+-                    cur.execute(  # census W2
+-                        "DELETE FROM spine.intake_overflow WHERE "
+-                        "tenant_id = %s AND overflow_id = %s",
+-                        (tenant_id, claimed["id"]))
+-            continue
+-        if claimed.get("empty"):
+-            break
++                    _quarantine_queue_source(cur,tenant_id=tenant_id,overflow_id=row[0],
++                                             payload=row[1],intake_receipt_id=row[4])
+     return drained
+ 
+ 
+@@ -1096,26 +1202,16 @@
+         with conn.transaction():
+             with conn.cursor() as cur:
+                 cur.execute(
+-                    "SELECT overflow_id, payload FROM spine.intake_overflow "
++                    "SELECT overflow_id, payload, intake_receipt_id FROM spine.intake_overflow "
+                     "WHERE tenant_id = %s AND source_channel IS NULL "
+                     "ORDER BY enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED",
+                     (tenant_id,))
+                 row = cur.fetchone()
+                 if row is None:
+                     return swept
+-                overflow_id, payload = row
+-                cur.execute(
+-                    "INSERT INTO spine.staging_quarantine "
+-                    "(tenant_id, staging_row, reason) VALUES (%s, %s, %s)",
+-                    (tenant_id, json.dumps(
+-                        {"source": INTAKE_SOURCE,
+-                         "overflow_id": str(overflow_id),
+-                         "payload": payload}),
+-                     "queue row names no usable source_channel"))
+-                cur.execute(  # census W3
+-                    "DELETE FROM spine.intake_overflow WHERE "
+-                    "tenant_id = %s AND overflow_id = %s",
+-                    (tenant_id, overflow_id))
++                overflow_id, payload, receipt_id = row
++                _quarantine_queue_source(cur,tenant_id=tenant_id,overflow_id=overflow_id,
++                                         payload=payload,intake_receipt_id=receipt_id)
+         swept += 1
+     return swept
+ 
+@@ -1290,7 +1386,7 @@
+                 # machine's own recorded sentence goes into the seal, and
+                 # reading it in a second statement would let the row it
+                 # describes and the row the seal quotes drift apart.
+-                "RETURNING staging_row, created_at, reconciled_at, reason",
++                "RETURNING staging_row, created_at, reconciled_at, reason, intake_receipt_id",
+                 (operator_ref.strip(), reason.strip(), tenant_id,
+                  quarantine_id))
+             row = cur.fetchone()
+@@ -1312,7 +1408,7 @@
+                     "one person's one report, which is the harm this queue "
+                     "exists to end, doubled")
+             (staging_row, quarantined_at, reconciled_at,
+-             destroyed_reason) = row
++             destroyed_reason, receipt_id) = row
+         row_ = staging_row if isinstance(staging_row, dict) else {}
+         if row_.get("source") != INTAKE_SOURCE:
+             # Refused INSIDE the transaction, so the CAS above rolls back and
+@@ -1341,14 +1437,20 @@
+         if isinstance(provenance, dict):
+             provenance = dict(provenance)
+             provenance.setdefault("time", quarantined_at.isoformat())
+-        out = submit_report(
+-            conn, tenant_id=tenant_id,
+-            source_channel=payload.get("source_channel"),
+-            reporter_ref=payload.get("reporter_ref"),
+-            verification_tier=payload.get("verification_tier"),
+-            content_text=payload.get("content_text"),
+-            provenance=provenance,
+-            occurred_at=payload.get("occurred_at"))
++        if receipt_id is not None:
++            out = _requeue_receipt(conn,tenant_id=tenant_id,quarantine_id=quarantine_id,
++                                  receipt_id=receipt_id,payload=payload)
++            if 'report_id' not in out and 'overflow_id' not in out:
++                raise InvalidIntakePayload('The receipt source cannot yet be admitted.')
++        else:
++            out = submit_report(
++                conn, tenant_id=tenant_id,
++                source_channel=payload.get("source_channel"),
++                reporter_ref=payload.get("reporter_ref"),
++                verification_tier=payload.get("verification_tier"),
++                content_text=payload.get("content_text"),
++                provenance=provenance,
++                occurred_at=payload.get("occurred_at"))
+         # ── C5-7 · THE REVERSAL ENTERS THE CHAIN ─────────────────────────
+         # Staged INSIDE the same transaction as the CAS and the re-entry, so
+         # the row's reconciliation, the report's arrival and the record of
+--- a/packages/spine/intake/intake.py
++++ b/packages/spine/intake/intake.py
+@@ -37,7 +37,8 @@
+                   reporter_ref: str | None, verification_tier: str,
+                   content_text: str | None, provenance: dict[str, Any],
+                   intake_priority: str,
+-                  occurred_at=None, arrived_at=None) -> dict[str, str]:
++                  occurred_at=None, arrived_at=None, _source_overflow_id=None,
++                  _receipt_id=None) -> dict[str, str]:
+     # REQUIRED, with no default. §5.1a(iv)'s triage floor sorts by this
+     # tier, so a default would silently write `normal` for any caller
+     # that forgot — the same class of bug a door found in `model_for`'s
+@@ -110,7 +111,19 @@
+         "time", (arrived_at or datetime.now(timezone.utc)).isoformat())
+ 
+     hit = tripwire_hit(content_text) if content_text else False
+-    overlay = "engaged" if hit else "none"
++    observed_version = TRIPWIRE_VERSION
++    if _receipt_id is not None:
++        # Admission carries the acceptance generation. Late lexical/model
++        # reinterpretation is a separate ground producer, not an overlay edit.
++        with conn.cursor() as cur:
++            cur.execute('SELECT lexical_hit,lexicon_version,attention_priority FROM spine.intake_receipts '
++                        "WHERE tenant_id=%s AND receipt_id=%s AND source_kind='overflow' AND source_id=%s",
++                        (tenant_id,_receipt_id,_source_overflow_id))
++            observation = cur.fetchone()
++            if observation is None:
++                raise ValueError('Receipt source is unavailable.')
++            hit,observed_version,intake_priority = observation
++    overlay = "engaged" if hit and _receipt_id is None else "none"
+     # THE TIER MAY NEVER CONTRADICT THE TRIPWIRE, and a door proved it
+     # could. The drain re-admits with the tier the queue row was given
+     # — computed under the lexicon of the moment it was QUEUED — and
+@@ -135,7 +148,7 @@
+         "tier": verification_tier,
+         # §5.0: "report.received (PROVENANCE, tier, content hashes)".
+         "provenance": provenance,
+-        "tripwire": {"version": TRIPWIRE_VERSION, "hit": hit},
++        "tripwire": {"version": observed_version, "hit": hit},
+         # The fold pops _actor into the event envelope's NOT NULL actor
+         # columns ("actor is never nullable" — §5.7 store physics).
+         "_actor": {"type": "human", "ref": reporter_ref or "anonymous"},
+@@ -163,12 +176,12 @@
+                 "INSERT INTO spine.reports (tenant_id, card_id, "
+                 "source_channel, reporter_ref, verification_tier, "
+                 "content_text, occurred_at, provenance, "
+-                "intake_priority) "
+-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
++                "intake_priority,source_overflow_id,intake_receipt_id) "
++                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                 "RETURNING report_id",
+                 (tenant_id, card_id, source_channel, reporter_ref,
+                  verification_tier, content_text, occurred_at,
+-                 json.dumps(provenance), intake_priority))
++                 json.dumps(provenance), intake_priority,_source_overflow_id,_receipt_id))
+             report_id = cur.fetchone()[0]
+             cur.execute(
+                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+--- /dev/null
++++ b/packages/spine/intake/receipt_intake.py
+@@ -0,0 +1,328 @@
++"""Receipt-time R3 intake. No provider, contact act or model authorization.
++
++The first transaction accepts into the existing intake store and opens current
++work. Admission is a later transaction: its failure cannot undo acceptance.
++Raw input remains in overflow, report or quarantine, never this metadata store.
++"""
++from dataclasses import dataclass
++from datetime import datetime, timezone
++import json
++import logging
++import sys
++import unicodedata
++from uuid import UUID, uuid4
++
++from psycopg.pq import TransactionStatus
++
++from packages.spine.intake import damper
++from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
++from packages.spine.reasons import has_visible_character
++from packages.spine.tenancy import assert_session_tenant, tenant_transaction
++
++INPUT_FORMAT = 'r3-intake-input/v1'
++NORMALIZER_VERSION = f'r3-input-normalization/v1/python-{sys.version_info.major}.{sys.version_info.minor}/unicode-{unicodedata.unidata_version}'
++RECEIPT_GENERATION = 'r3-intake-receipt/v1'
++DECISION_GENERATION = 'r3-receipt-entry/v1'
++ACTOR = {'type': 'system_job', 'ref': 'r3-receipt-intake'}
++LOG = logging.getLogger(__name__)
++
++
++class ReceiptInputMismatch(ValueError):
++    """The same adapter key was presented with different external input."""
++
++
++class ReceiptInputUnavailable(ValueError):
++    """The accepted input cannot be compared; this does not permit replacement."""
++
++
++@dataclass(frozen=True)
++class ReceiptAcceptance:
++    """Only returned after the acceptance unit's confirmed COMMIT."""
++    receipt_id: str
++    request_id: str | None
++    emergency_redirect: bool
++
++
++@dataclass(frozen=True)
++class WorkRouting:
++    """Trusted server configuration, not acceptance or protected-read authority."""
++    operator_id: str
++    policy_ref: str
++
++    def __post_init__(self):
++        UUID(self.operator_id)
++        if (not isinstance(self.policy_ref, str) or not self.policy_ref
++                or len(self.policy_ref) > 128
++                or any(not (c.isascii() and (c.isalnum() or c in '-_./:'))
++                       for c in self.policy_ref)):
++            raise ValueError('The work routing policy reference is invalid.')
++
++
++def normalized_fields(*, source_channel, reporter_ref, verification_tier,
++                      content_text, provenance, occurred_at=None, affirmative=False):
++    """The existing admission representation, without fresh server enrichment."""
++    damper._validate(source_channel=source_channel, reporter_ref=reporter_ref,
++                     verification_tier=verification_tier,
++                     content_text=content_text, provenance=provenance,
++                     occurred_at=occurred_at, _allow_empty=(affirmative is True and content_text == ''))
++    if isinstance(occurred_at, str):
++        occurred_at = datetime.fromisoformat(occurred_at)
++    # Version one interprets a naive adapter occurrence as UTC, never today's
++    # connection/session timezone. The normalized value survives all transfers.
++    if occurred_at is not None:
++        occurred_at = (occurred_at.replace(tzinfo=timezone.utc) if occurred_at.tzinfo is None
++                       else occurred_at.astimezone(timezone.utc))
++    reporter = (reporter_ref or '').strip()
++    if not has_visible_character(reporter):
++        reporter = None
++    return dict(source_channel=source_channel, reporter_ref=reporter,
++                verification_tier=verification_tier, content_text=content_text,
++                provenance=dict(provenance), occurred_at=occurred_at)
++
++
++def external_input(fields, affirmative):
++    """Version-one adapter equivalence; never includes endpoint_matched/time fill.
++
++    Channel/tier/provenance are server facts. Contact blank normalization and
++    occurrence parsing match the existing intake performer. Equal content under
++    different request IDs remains independent intake.
++    """
++    if type(affirmative) is not bool:
++        raise ValueError('The affirmative request must be a boolean.')
++    return (fields['reporter_ref'], fields['content_text'],
++            fields['occurred_at'], affirmative)
++
++
++def _owned(cur, tenant_id):
++    if cur.connection.info.transaction_status != TransactionStatus.INTRANS:
++        raise ValueError('Receipt work requires an enclosing transaction.')
++    assert_session_tenant(cur, tenant_id)
++    cur.execute("SELECT current_setting('transaction_isolation')")
++    if cur.fetchone()[0] != 'read committed':
++        raise ValueError('Receipt work requires READ COMMITTED.')
++
++
++def _receipt(cur, tenant_id, receipt_id):
++    cur.execute('SELECT receipt_id,source_kind,source_id,report_id,original_card_id,'
++                'accepted_at,affirmative_request,lexical_hit,attention_priority,'
++                'input_format,comparison_available,request_id FROM spine.intake_receipts '
++                'WHERE tenant_id=%s AND receipt_id=%s', (tenant_id, receipt_id))
++    row = cur.fetchone()
++    if row is None:
++        raise ReceiptInputUnavailable('receipt_unavailable')
++    return dict(zip(('receipt_id','source_kind','source_id','report_id',
++                     'original_card_id','accepted_at','affirmative_request',
++                     'lexical_hit','attention_priority','input_format',
++                     'comparison_available','request_id'), row))
++
++
++def _compare_retry(cur, tenant_id, receipt_id, wanted):
++    # One SQL snapshot returns the current bound raw representation and the
++    # irreversible comparison-availability flag. A guessed ID grants no read;
++    # this helper is reached only after the scoped adapter-key lookup.
++    cur.execute('SELECT input_format,comparison_available,affirmative_request,'
++                'source_channel,verification_tier,reporter_ref,content_text,'
++                'occurred_at,provenance,normalizer_version FROM spine.intake_receipt_input '
++                'WHERE tenant_id=%s AND receipt_id=%s', (tenant_id, receipt_id))
++    row = cur.fetchone()
++    if row is None or row[0] != INPUT_FORMAT or not row[1] or row[9] != NORMALIZER_VERSION:
++        raise ReceiptInputUnavailable('receipt_input_unavailable')
++    fields = normalized_fields(source_channel=row[3], verification_tier=row[4],
++                               reporter_ref=row[5], content_text=row[6],
++                               occurred_at=row[7], provenance=row[8], affirmative=row[2])
++    if external_input(fields, row[2]) != wanted:
++        raise ReceiptInputMismatch('receipt_input_mismatch')
++
++
++def accept_receipt(conn, *, tenant_id, request_id=None,
++                   affirmative_emergency_request=False, work_routing=None,
++                   **fields):
++    """Commit actual source/receipt/ground/work before the admission channel lock.
++
++    A caller may not enclose this first acceptance in another transaction and
++    then describe it as durable. Re-admission uses the existing receipt instead.
++    """
++    if not conn.autocommit or conn.info.transaction_status != TransactionStatus.IDLE:
++        raise ValueError('First receipt acceptance requires an idle autocommit connection.')
++    fields = normalized_fields(**fields, affirmative=affirmative_emergency_request)
++    wanted = external_input(fields, affirmative_emergency_request)
++    key = str(UUID(str(request_id))) if request_id is not None else None
++    if work_routing is not None and not isinstance(work_routing, WorkRouting):
++        raise ValueError('The work routing must be server configuration.')
++    with tenant_transaction(conn,tenant_id=tenant_id):
++        with conn.cursor() as cur:
++            _owned(cur, tenant_id)
++            if key is not None:
++                cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',
++                            (f'r3-intake:{UUID(str(tenant_id))}:{fields["source_channel"]}:{key}',))
++                cur.execute('SELECT receipt_id FROM spine.intake_receipts '
++                            'WHERE tenant_id=%s AND source_channel=%s AND request_id=%s',
++                            (tenant_id, fields['source_channel'], key))
++                prior = cur.fetchone()
++                if prior:
++                    _compare_retry(cur, tenant_id, prior[0], wanted)
++                    retained = _receipt(cur,tenant_id,prior[0])
++                    return ReceiptAcceptance(str(prior[0]),key,
++                                             retained['affirmative_request'] or retained['lexical_hit'])
++            hit = tripwire_hit(fields['content_text'])
++            priority = damper.priority_of(fields['content_text'])
++            cur.execute('INSERT INTO spine.intake_receipts '
++                        '(tenant_id,source_channel,request_id,input_format,normalizer_version,decision_generation,'
++                        'affirmative_request,lexical_hit,lexicon_version,attention_priority,'
++                        'configured_operator_id,work_policy_ref) '
++                        'VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) '
++                        'RETURNING receipt_id,accepted_at',
++                        (tenant_id,fields['source_channel'],key,INPUT_FORMAT,NORMALIZER_VERSION,DECISION_GENERATION,
++                         affirmative_emergency_request,hit,TRIPWIRE_VERSION,priority,
++                         work_routing.operator_id if work_routing else None,
++                         work_routing.policy_ref if work_routing else None))
++            receipt_id, accepted_at = cur.fetchone()
++            payload = dict(fields)
++            payload['occurred_at'] = (fields['occurred_at'].isoformat()
++                                      if fields['occurred_at'] else None)
++            # Freeze only the server fill; a supplied channel occurrence remains.
++            payload['provenance'].setdefault('time', accepted_at.isoformat())
++            cur.execute('INSERT INTO spine.intake_overflow '
++                        '(tenant_id,payload,priority,intake_receipt_id,admission_pending) '
++                        'VALUES(%s,%s,%s,%s,true) RETURNING overflow_id',
++                        (tenant_id,json.dumps(payload),priority,receipt_id))
++            cur.fetchone()
++            for kind,version in ([('affirmative_request',INPUT_FORMAT)]
++                                 if affirmative_emergency_request else []) + (
++                                 [('unresolved_lexical_cues',TRIPWIRE_VERSION)] if hit else []):
++                record_ground(cur, tenant_id=tenant_id, receipt_id=receipt_id,
++                              kind=kind, source_version=version,
++                              observed_at=accepted_at)
++    return ReceiptAcceptance(str(receipt_id),key,affirmative_emergency_request or hit)
++
++
++def record_ground(cur, *, tenant_id, receipt_id, kind, source_version, observed_at=None):
++    """Receipt-time positive observations only; no context exception/model API.
++
++    Unassessed lexical context retains its existing ground. This aggregate is
++    not a per-occurrence contextual assessment and cannot authorize exclusions.
++    """
++    _owned(cur, tenant_id)
++    if kind not in {'affirmative_request','unresolved_lexical_cues'}:
++        raise ValueError('Unsupported receipt-time ground.')
++    cur.execute('SELECT source_kind,source_id FROM spine.intake_receipts '
++                'WHERE tenant_id=%s AND receipt_id=%s FOR UPDATE', (tenant_id,receipt_id))
++    if cur.fetchone() is None:
++        raise ReceiptInputUnavailable('receipt_unavailable')
++    cur.execute('SELECT engagement_id FROM spine.emergency_engagements '
++                'WHERE tenant_id=%s AND receipt_id=%s', (tenant_id,receipt_id))
++    existing = cur.fetchone()
++    engagement_id = existing[0] if existing else uuid4()
++    cur.execute('INSERT INTO spine.intake_ground_revisions '
++                '(tenant_id,receipt_id,kind,source_version,observed_at,engagement_id) '
++                'VALUES(%s,%s,%s,%s,COALESCE(%s,clock_timestamp()),%s) '
++                'ON CONFLICT(tenant_id,receipt_id,kind,source_version) DO NOTHING '
++                'RETURNING ground_id', (tenant_id,receipt_id,kind,source_version,observed_at,engagement_id))
++    ground = cur.fetchone()
++    if ground is None:
++        return
++    receipt = _receipt(cur,tenant_id,receipt_id)
++    cur.execute('SELECT count(*) FROM spine.intake_ground_revisions WHERE tenant_id=%s AND receipt_id=%s',
++                (tenant_id,receipt_id))
++    revision = cur.fetchone()[0]
++    cur.execute('INSERT INTO spine.emergency_engagements '
++                '(engagement_id,tenant_id,receipt_id,revision,opened_at,configured_operator_id,work_policy_ref) '
++                'SELECT %s,tenant_id,receipt_id,%s,accepted_at,configured_operator_id,work_policy_ref '
++                'FROM spine.intake_receipts WHERE tenant_id=%s AND receipt_id=%s '
++                'ON CONFLICT(tenant_id,receipt_id) DO UPDATE SET revision=EXCLUDED.revision '
++                'RETURNING engagement_id', (engagement_id,revision,tenant_id,receipt_id))
++    engagement_id = cur.fetchone()[0]
++    payload = {'generation':RECEIPT_GENERATION,
++               'scope':{'kind':'intake_receipt','receipt_id':str(receipt_id)},
++               'receipt_id':str(receipt_id),'engagement_id':str(engagement_id),
++               'revision':revision,'decision_generation':DECISION_GENERATION,
++               'ground_id':str(ground[0]),'_actor':ACTOR}
++    cur.execute('INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) '
++                "VALUES(%s,%s,'redirect.engaged',%s) RETURNING staging_id",
++                (tenant_id,receipt['original_card_id'],json.dumps(payload)))
++    staging_id = cur.fetchone()[0]
++    cur.execute('UPDATE spine.intake_ground_revisions SET opened_staging_id=%s '
++                'WHERE tenant_id=%s AND ground_id=%s', (staging_id,tenant_id,ground[0]))
++
++
++def receipt_result(conn, *, tenant_id, receipt_id, admission_unavailable=False):
++    with tenant_transaction(conn,tenant_id=tenant_id):
++        with conn.cursor() as cur:
++            _owned(cur,tenant_id)
++            r = _receipt(cur,tenant_id,receipt_id)
++            state = ('admitted' if r['report_id'] is not None else
++                     'unavailable' if admission_unavailable else
++                     'overflowed' if r['source_kind']=='overflow' else 'unavailable')
++            if r['source_kind']=='overflow' and not admission_unavailable:
++                cur.execute('SELECT admission_pending FROM spine.intake_overflow '
++                            'WHERE tenant_id=%s AND overflow_id=%s',
++                            (tenant_id,r['source_id']))
++                pending = cur.fetchone()
++                state = 'unavailable' if pending is None else 'pending' if pending[0] else 'overflowed'
++            return {'receipt_id':str(r['receipt_id']), 'receipt_generation':RECEIPT_GENERATION,
++                    'request_id':str(r['request_id']) if r['request_id'] else None,
++                    'disposition':'admitted' if state=='admitted' else 'overflowed',
++                    'admission_state':state,
++                    'card_id':str(r['original_card_id']) if r['original_card_id'] else None,
++                    'report_id':str(r['report_id']) if r['report_id'] else None,
++                    'emergency_redirect':r['affirmative_request'] or r['lexical_hit']}
++
++
++def submit_received_report(conn, *, tenant_id, request_id=None,
++                           affirmative_emergency_request=False, work_routing=None, **fields):
++    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
++                               affirmative_emergency_request=affirmative_emergency_request,
++                               work_routing=work_routing,**fields)
++    receipt_id = accepted.receipt_id
++    unavailable = False
++    try:
++        damper.admit_receipt(conn,tenant_id=tenant_id,receipt_id=receipt_id)
++    except Exception as exc:
++        LOG.warning("Admission unavailable after receipt acceptance: %s", type(exc).__name__)
++        # Acceptance already committed. Do not relabel a later engine failure as
++        # poison or tell the adapter that no receipt exists. Recovery uses this ID.
++        unavailable = True
++    try:
++        return receipt_result(conn,tenant_id=tenant_id,receipt_id=receipt_id,
++                              admission_unavailable=unavailable)
++    except Exception as exc:
++        LOG.warning('Accepted receipt status is unavailable: %s', type(exc).__name__)
++        # The acceptance context exited successfully. An uncertain acceptance
++        # COMMIT never reaches this branch. A later lost admission response
++        # cannot establish that no card/report exists.
++        return dict(receipt_id=receipt_id,receipt_generation=RECEIPT_GENERATION,
++                    request_id=accepted.request_id,
++                    disposition='overflowed',admission_state='unavailable',
++                    card_id=None,report_id=None,
++                    emergency_redirect=accepted.emergency_redirect)
++
++
++def is_r3_card(cur, *, tenant_id, card_id):
++    """Caller holds the shared parent gate; this is a fresh post-lock read."""
++    _owned(cur,tenant_id)
++    cur.execute('SELECT spine.card_has_receipt_generation(%s,%s)',(tenant_id,card_id))
++    return cur.fetchone()[0]
++
++
++def current_work(cur, *, tenant_id, operator_id=None):
++    """Internal work index. None requests the explicitly unconfigured queue.
++
++    A configured queue is scoped to that actual active directory row. This
++    contains no source text/contact and grants neither protected-record reading
++    nor acceptance/contact authority. No HTTP route is seated by this unit.
++    """
++    _owned(cur,tenant_id)
++    if operator_id is not None:
++        cur.execute('SELECT 1 FROM spine.operators WHERE tenant_id=%s AND operator_id=%s AND active',
++                    (tenant_id,UUID(str(operator_id))))
++        if cur.fetchone() is None:
++            raise PermissionError('The configured work owner is unavailable.')
++    cur.execute('SELECT e.engagement_id,e.receipt_id,e.revision,e.opened_at,'
++                'e.configured_operator_id,e.work_policy_ref,i.original_card_id,i.report_id '
++                'FROM spine.emergency_engagements e JOIN spine.intake_receipts i '
++                'ON i.tenant_id=e.tenant_id AND i.receipt_id=e.receipt_id '
++                "WHERE e.tenant_id=%s AND e.state='open' "
++                'AND e.configured_operator_id IS NOT DISTINCT FROM %s::uuid '
++                'ORDER BY e.opened_at,e.engagement_id', (tenant_id,operator_id))
++    return [dict(zip(('engagement_id','receipt_id','revision','opened_at','configured_operator_id',
++                      'work_policy_ref','original_card_id','report_id'),row)) for row in cur.fetchall()]
+--- a/packages/spine/intake/worker.py
++++ b/packages/spine/intake/worker.py
+@@ -135,6 +135,7 @@
+     # OUTSIDE the rate path: they cannot land, so they can consume no
+     # channel's headroom, and charging them against one is what let a
+     # single malformed row freeze a tenant's whole queue.
++    recovered = damper.recover_pending_receipts(conn,tenant_id=tenant_id)
+     swept = damper.sweep_unchanneled(conn, tenant_id=tenant_id)
+     # The content-key clock. The write path can only enforce the key it
+     # touches, so a tenant that goes quiet — or one whose whole traffic
+@@ -182,7 +183,7 @@
+                     continue
+                 break
+             drained += got
+-    return {"drained": len(drained), "swept": swept,
++    return {"drained": len(drained), "swept": swept,"recovered_receipts":recovered,
+             "expired_keys": expired,
+             "age_seconds": damper.overflow_age_seconds(
+                 conn, tenant_id=tenant_id)}
+--- a/packages/spine/route/apply.py
++++ b/packages/spine/route/apply.py
+@@ -138,6 +138,11 @@
+                 raise ValueError(f'{action_name!r} expected the card in {expected!r} '
+                                  f'and found {found!r}: something else has moved it')
+             after = _guard_and_effect(action_name, before)
++            if after.base != before.base and after.base.value in {
++                    'resolved','closed_unverified','closed_not_campus','merged'}:
++                cur.execute('SELECT spine.card_has_receipt_work(%s,%s)',(tenant_id,card_id))
++                if cur.fetchone()[0]:
++                    raise ValueError('Current emergency engagement remains owed.')
+             cur.execute(
+                 'UPDATE spine.cards SET base=%s,resolve=%s,protect=%s, '
+                 'implicated_refs=COALESCE(%s,implicated_refs) '
+--- /dev/null
++++ b/packages/spine/tests/test_receipt_intake.py
+@@ -0,0 +1,469 @@
++"""First-unit R3 behavior on actual PostgreSQL; fictional isolated tenants.
++
++No provider, model, protected HTTP permission or current migration qualification.
++Each method uses new IDs rather than weakening immutable stores for cleanup.
++"""
++from concurrent.futures import ThreadPoolExecutor
++from contextlib import contextmanager
++from datetime import datetime, timezone
++import json
++import os
++import time
++import unittest
++from unittest import mock
++from uuid import UUID, uuid4
++
++import psycopg
++from fastapi import HTTPException
++from fastapi.testclient import TestClient
++from packages.spine.tests import db_util
++from packages.spine.intake import damper, receipt_intake, worker
++from packages.spine.intake.intake import intake_report
++from packages.spine.api import app as api
++from packages.spine.tenancy import tenant_transaction
++from packages.spine.triage.release import confirm_handoff
++from packages.spine.store import fold
++
++
++class ReceiptIntake(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        db_util.start_db()
++
++    @classmethod
++    def tearDownClass(cls):
++        db_util.stop_db()
++
++    def setUp(self):
++        self.tenant = str(uuid4())
++        self.owner = psycopg.connect(db_util.DSN,autocommit=True)
++        self.addCleanup(self.owner.close)
++        self.owner.execute("SELECT set_config('app.tenant_id',%s,false)",(self.tenant,))
++        self.owner.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES(%s,%s,%s,true)',
++                           (self.tenant,'fictional-'+self.tenant,'Fictional receipt campus'))
++        self.fields = dict(source_channel='member_web',reporter_ref='member@example.edu',
++                           verification_tier='unverified',content_text='A fictional access ramp needs repair.',
++                           occurred_at=None,provenance={'source':'member_web','chain':'direct'})
++
++    @contextmanager
++    def _app(self):
++        conn = psycopg.connect(db_util.DSN,autocommit=True,application_name='r3-intake-candidate')
++        try:
++            conn.execute('SET ROLE spine_app')
++            conn.execute("SET statement_timeout='5s'")
++            yield conn
++        finally:
++            conn.close()
++
++    def _submit(self, *, key=None, affirmative=False, fields=None, **kw):
++        with self._app() as conn:
++            return receipt_intake.submit_received_report(conn,tenant_id=self.tenant,
++                request_id=key,affirmative_emergency_request=affirmative,**(fields or self.fields),**kw)
++
++    def _accept(self, *, key=None, affirmative=False, fields=None, **kw):
++        with self._app() as conn:
++            return receipt_intake.accept_receipt(conn,tenant_id=self.tenant,
++                request_id=key,affirmative_emergency_request=affirmative,**(fields or self.fields),**kw)
++
++    def _receipt(self, receipt_id):
++        return self.owner.execute('SELECT source_kind,source_id,accepted_at,report_id,original_card_id,comparison_available '
++            'FROM spine.intake_receipts WHERE tenant_id=%s AND receipt_id=%s',(self.tenant,receipt_id)).fetchone()
++
++    def _raw(self, receipt_id):
++        return self.owner.execute('SELECT overflow_id,payload FROM spine.intake_overflow '
++            'WHERE tenant_id=%s AND intake_receipt_id=%s',(self.tenant,receipt_id)).fetchone()
++
++    def _count(self, table):
++        # Only fixed names in this authored test module call this helper.
++        return self.owner.execute('SELECT count(*) FROM spine.'+table+' WHERE tenant_id=%s',(self.tenant,)).fetchone()[0]
++
++    def _quarantine(self, receipt_id, *, mutate_after=False):
++        source,payload=self._raw(receipt_id)
++        with self._app() as conn, tenant_transaction(conn,tenant_id=self.tenant):
++            with conn.cursor() as cur:
++                cur.execute('SELECT overflow_id FROM spine.intake_overflow WHERE tenant_id=%s AND overflow_id=%s FOR UPDATE',
++                            (self.tenant,source));cur.fetchone()
++                cur.execute('INSERT INTO spine.staging_quarantine(tenant_id,staging_row,reason,intake_receipt_id,intake_overflow_origin) '
++                    'VALUES(%s,%s,%s,%s,%s) RETURNING quarantine_id',
++                    (self.tenant,json.dumps({'source':damper.INTAKE_SOURCE,'overflow_id':str(source),'payload':payload}),
++                     'Fictional source validation failure.',receipt_id,source))
++                qid=cur.fetchone()[0]
++                cur.execute('DELETE FROM spine.intake_overflow WHERE tenant_id=%s AND overflow_id=%s',(self.tenant,source))
++                if mutate_after:
++                    cur.execute("UPDATE spine.staging_quarantine SET staging_row='{}'::jsonb WHERE tenant_id=%s AND quarantine_id=%s",
++                                (self.tenant,qid))
++        return qid,payload
++
++    def test_receipt_and_two_grounds_commit_before_real_channel_wait(self):
++        key=uuid4();fields={**self.fields,'content_text':'There is smoke in the fictional hall.'}
++        blocker=psycopg.connect(db_util.DSN,autocommit=True)
++        try:
++            blocker.execute('BEGIN')
++            blocker.execute('SELECT pg_advisory_xact_lock(hashtext(%s))',(self.tenant+':member_web',))
++            with ThreadPoolExecutor(max_workers=1) as pool:
++                pending=pool.submit(self._submit,key=key,affirmative=True,fields=fields)
++                try:
++                    deadline=time.monotonic()+3;rows=[]
++                    while time.monotonic()<deadline:
++                        rows=self.owner.execute('SELECT receipt_id,accepted_at FROM spine.intake_receipts '
++                            'WHERE tenant_id=%s AND request_id=%s',(self.tenant,key)).fetchall()
++                        if rows:break
++                        time.sleep(.01)
++                    self.assertEqual(len(rows),1)
++                    receipt,clock=rows[0]
++                    self.assertFalse(pending.done())
++                    self.assertEqual(self._receipt(receipt)[:2],('overflow',self._raw(receipt)[0]))
++                    self.assertEqual(self._count('cards'),0)
++                    grounds=self.owner.execute('SELECT kind,engagement_id FROM spine.intake_ground_revisions '
++                        'WHERE tenant_id=%s AND receipt_id=%s',(self.tenant,receipt)).fetchall()
++                    self.assertEqual({x[0] for x in grounds},{'affirmative_request','unresolved_lexical_cues'})
++                    self.assertEqual(len({x[1] for x in grounds}),1)
++                    self.assertEqual(self.owner.execute('SELECT revision,opened_at,state FROM spine.emergency_engagements '
++                        'WHERE tenant_id=%s AND receipt_id=%s',(self.tenant,receipt)).fetchone(),(2,clock,'open'))
++                finally:
++                    blocker.execute('ROLLBACK')
++                out=pending.result(timeout=6)
++                self.assertEqual(out['admission_state'],'admitted',out)
++                self.assertEqual(out['receipt_id'],str(receipt))
++                self.assertEqual(self._receipt(receipt)[2],clock)
++                self.assertEqual(self.owner.execute('SELECT overlay FROM spine.cards WHERE tenant_id=%s AND card_id=%s',
++                    (self.tenant,out['card_id'])).fetchone(),('none',))
++        finally:
++            blocker.close()
++
++    def test_retries_match_external_input_not_fresh_server_enrichment(self):
++        key=uuid4();first=self._submit(key=key)
++        changed={**self.fields,'provenance':{'source':'member_web','chain':'direct','endpoint_matched':True}}
++        again=self._submit(key=key,fields=changed)
++        self.assertEqual(first,again)
++        independent=self._submit(key=uuid4())
++        self.assertNotEqual(first['receipt_id'],independent['receipt_id'])
++        self.assertEqual(self._count('intake_receipts'),2)
++        self.assertEqual(self._count('reports'),2)
++        self.assertEqual(self._count('emergency_engagements'),0)
++        with self.assertRaises(receipt_intake.ReceiptInputMismatch):
++            self._submit(key=key,fields={**self.fields,'content_text':'A different fictional report.'})
++        self.assertEqual(self._count('intake_receipts'),2)
++
++    def test_normalizer_change_and_raw_mutation_do_not_rebind_retry(self):
++        key=uuid4();first=self._submit(key=key)
++        with mock.patch.object(receipt_intake,'NORMALIZER_VERSION','r3-input-normalization/future'):
++            with self.assertRaises(receipt_intake.ReceiptInputUnavailable):self._submit(key=key)
++        self.owner.execute('UPDATE spine.reports SET content_text=%s WHERE tenant_id=%s AND report_id=%s',
++                           ('Changed fictional text.',self.tenant,first['report_id']))
++        self.owner.execute('UPDATE spine.reports SET content_text=%s WHERE tenant_id=%s AND report_id=%s',
++                           (self.fields['content_text'],self.tenant,first['report_id']))
++        with self.assertRaises(receipt_intake.ReceiptInputUnavailable):self._submit(key=key)
++        with self.assertRaises(psycopg.errors.CheckViolation):
++            self.owner.execute('UPDATE spine.intake_receipts SET comparison_available=true WHERE tenant_id=%s AND receipt_id=%s',
++                               (self.tenant,first['receipt_id']))
++        self.assertEqual(self._count('intake_receipts'),1)
++
++    def test_actual_web_accepts_affirmative_only_and_refuses_coerced_bool(self):
++        with mock.patch.dict(os.environ,{'SPINE_TENANT_ID':self.tenant}),mock.patch.object(api,'_conn',self._app),\
++             mock.patch.object(api,'_safety_line_elevated',return_value=False),TestClient(api.app) as client:
++            key=str(uuid4())
++            request=dict(request_id=key,content_text='',affirmative_emergency_request=True)
++            response=client.post('/api/reports',json=request)
++            self.assertEqual(response.status_code,200,response.text)
++            out=response.json();self.assertEqual(out['request_id'],key)
++            self.assertEqual(out['admission_state'],'admitted',out)
++            self.assertEqual(out['receipt_generation'],receipt_intake.RECEIPT_GENERATION)
++            self.assertTrue(out['emergency_redirect'])
++            row=self.owner.execute('SELECT content_text FROM spine.reports WHERE tenant_id=%s AND report_id=%s',
++                                  (self.tenant,out['report_id'])).fetchone()
++            self.assertEqual(row,('',))
++            for body in [dict(content_text=''),dict(content_text='',affirmative_emergency_request='true')]:
++                self.assertEqual(client.post('/api/reports',json=body).status_code,422)
++            self.assertEqual(self._count('intake_receipts'),1)
++
++    def test_all_four_reserved_sms_commands_are_independent_affirmative_facts(self):
++        with mock.patch.dict(os.environ,{'SPINE_TENANT_ID':self.tenant}),mock.patch.object(api,'_conn',self._app),\
++             mock.patch.object(api,'_safety_line_elevated',return_value=False),TestClient(api.app) as client:
++            for command in ('EMERGENCY','911','URGENT','SOS'):
++                with self.subTest(command=command):
++                    response=client.post('/webhooks/sms/inbound',json={'from_number':'555-0101','body':command,'request_id':str(uuid4())})
++                    self.assertEqual(response.status_code,200,response.text)
++                    out=response.json()
++                    self.assertTrue(self.owner.execute('SELECT affirmative_request FROM spine.intake_receipts '
++                        'WHERE tenant_id=%s AND receipt_id=%s',(self.tenant,out['receipt_id'])).fetchone()[0])
++            before=self._count('intake_receipts')
++            self.assertEqual(client.post('/webhooks/sms/inbound',json={'from_number':'555-0101','body':'HELP'}).status_code,200)
++            self.assertEqual(self._count('intake_receipts'),before)
++
++    def test_admission_failure_and_status_failure_use_confirmed_acceptance(self):
++        key=uuid4()
++        with mock.patch.object(damper,'_land_queue_source',side_effect=RuntimeError('fictional engine failure')):
++            failed=self._submit(key=key,affirmative=True)
++        self.assertEqual(failed['admission_state'],'unavailable')
++        self.assertEqual(self._count('reports'),0)
++        self.assertEqual(self._count('staging_quarantine'),0)
++        before=self._receipt(failed['receipt_id'])[2]
++        with mock.patch.object(receipt_intake,'receipt_result',side_effect=RuntimeError('fictional status failure')),\
++             mock.patch.object(receipt_intake,'tripwire_hit',return_value=False):
++            fallback=self._submit(key=key,affirmative=True)
++        self.assertEqual(fallback['receipt_id'],failed['receipt_id'])
++        self.assertTrue(fallback['emergency_redirect'])
++        self.assertEqual(fallback['admission_state'],'unavailable')
++        recovered=self._submit(key=key,affirmative=True)
++        self.assertEqual(recovered['admission_state'],'admitted')
++        self.assertEqual(self._receipt(recovered['receipt_id'])[2],before)
++        self.assertEqual(self._count('reports'),1)
++
++    def test_guarded_delete_requires_destination_through_actual_commit(self):
++        accepted=self._accept(affirmative=True);rid=accepted.receipt_id
++        source,payload=self._raw(rid)
++        with self._app() as conn:
++            with self.assertRaises(psycopg.errors.CheckViolation),tenant_transaction(conn,tenant_id=self.tenant):
++                conn.execute('DELETE FROM spine.intake_overflow WHERE tenant_id=%s AND overflow_id=%s',(self.tenant,source))
++        with self.assertRaises(psycopg.errors.CheckViolation):self._quarantine(rid,mutate_after=True)
++        self.assertEqual(self._raw(rid),(source,payload))
++        self.assertEqual(self._count('staging_quarantine'),0)
++        qid,_=self._quarantine(rid)
++        self.assertIsNone(self._raw(rid))
++        self.assertEqual(self._receipt(rid)[:2],('quarantine',qid))
++
++    def test_malformed_timestamp_quarantines_exact_legacy_source(self):
++        payload={**self.fields,'occurred_at':'not a timestamp'}
++        with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant):
++            source=conn.execute('INSERT INTO spine.intake_overflow(tenant_id,payload,priority) '
++                "VALUES(%s,%s,'normal') RETURNING overflow_id",(self.tenant,json.dumps(payload))).fetchone()[0]
++            self.assertEqual(damper.drain_overflow(conn,tenant_id=self.tenant,source_channel='member_web'),[])
++        self.assertEqual(self._count('intake_overflow'),0)
++        row=self.owner.execute('SELECT staging_row FROM spine.staging_quarantine WHERE tenant_id=%s',(self.tenant,)).fetchone()[0]
++        self.assertEqual(row,{'source':damper.INTAKE_SOURCE,'overflow_id':str(source),'payload':payload})
++
++    def test_quarantine_readmission_preserves_receipt_clock_and_current_duty(self):
++        accepted=self._accept(affirmative=True,fields={**self.fields,'content_text':''})
++        rid=accepted.receipt_id;clock=self._receipt(rid)[2];qid,_=self._quarantine(rid)
++        with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant):
++            out=damper.readmit_quarantined(conn,tenant_id=self.tenant,quarantine_id=str(qid),
++                operator_ref='fictional-operator',reason='Fictional source validation has been corrected.')
++        self.assertEqual(set(out),{'quarantine_id','readmitted_by','readmitted_at','disposition','card_id','report_id'})
++        self.assertEqual(out['disposition'],'admitted')
++        self.assertEqual(self._receipt(rid)[2],clock)
++        self.assertEqual(self.owner.execute('SELECT intake_receipt_id,content_text FROM spine.reports WHERE tenant_id=%s AND report_id=%s',
++            (self.tenant,out['report_id'])).fetchone(),(UUID(rid),''))
++        self.assertEqual(self._count('emergency_engagements'),1)
++        self.assertEqual(self._count('intake_receipts'),1)
++
++    def test_generation_fence_preserves_legacy_control_without_contact_fabrication(self):
++        out=self._submit(affirmative=True)
++        self.owner.execute("UPDATE spine.cards SET overlay='engaged' WHERE tenant_id=%s AND card_id=%s",(self.tenant,out['card_id']))
++        with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant):
++            with self.assertRaises(ValueError):confirm_handoff(conn,tenant_id=self.tenant,card_id=out['card_id'],actor_ref='fictional-operator',reason='Fictional test.')
++        with mock.patch.dict(os.environ,{'SPINE_TENANT_ID':self.tenant}),mock.patch.object(api,'_conn',self._app):
++            with self.assertRaises(HTTPException) as caught:api.deflection_rendered(UUID(out['report_id']))
++            self.assertEqual(caught.exception.status_code,409)
++        self.assertEqual(self.owner.execute("SELECT count(*) FROM spine.event_staging WHERE tenant_id=%s AND literal IN ('redirect.contact_attempted','redirect.handoff_confirmed')",(self.tenant,)).fetchone()[0],0)
++        with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant):
++            legacy=intake_report(conn,tenant_id=self.tenant,**{**self.fields,'content_text':'Smoke in the fictional hallway.'},intake_priority='tripwire_lexicon')
++        with mock.patch.dict(os.environ,{'SPINE_TENANT_ID':self.tenant}),mock.patch.object(api,'_conn',self._app):
++            self.assertTrue(api.deflection_rendered(UUID(legacy['report_id'])).sealed)
++        with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant):
++            confirm_handoff(conn,tenant_id=self.tenant,card_id=legacy['card_id'],actor_ref='fictional-operator',reason='Fictional legacy control.')
++
++    def test_terminal_first_allows_new_duty_and_opening_first_blocks_terminal(self):
++        out=self._submit(affirmative=True)
++        target=self.owner.execute("INSERT INTO spine.cards(tenant_id,base) VALUES(%s,'closed_not_campus') RETURNING card_id",(self.tenant,)).fetchone()[0]
++        with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant):
++            conn.execute('UPDATE spine.reports SET card_id=%s WHERE tenant_id=%s AND report_id=%s',(target,self.tenant,out['report_id']))
++            self.assertTrue(conn.execute('SELECT spine.card_has_receipt_work(%s,%s)',(self.tenant,target)).fetchone()[0])
++            self.assertEqual(conn.execute('SELECT base FROM spine.cards WHERE tenant_id=%s AND card_id=%s',(self.tenant,target)).fetchone(),('closed_not_campus',))
++        with self._app() as conn:
++            with self.assertRaises(psycopg.errors.CheckViolation),tenant_transaction(conn,tenant_id=self.tenant):
++                conn.execute("UPDATE spine.cards SET base='closed_not_campus' WHERE tenant_id=%s AND card_id=%s",(self.tenant,out['card_id']))
++        self.assertEqual(self.owner.execute('SELECT base FROM spine.cards WHERE tenant_id=%s AND card_id=%s',(self.tenant,out['card_id'])).fetchone(),('received',))
++
++    def test_scoped_ancestry_view_and_no_raw_ancestry_read(self):
++        out=self._submit(affirmative=True)
++        with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant):
++            self.assertEqual(conn.execute('SELECT receipt_id,card_id FROM console.receipt_card_subjects').fetchall(),[(UUID(out['receipt_id']),UUID(out['card_id']))])
++            with self.assertRaises(psycopg.errors.InsufficientPrivilege),conn.transaction():
++                conn.execute('SELECT * FROM spine.report_card_ancestry')
++            with conn.cursor() as cur:
++                work=receipt_intake.current_work(cur,tenant_id=self.tenant)
++                self.assertEqual(len(work),1)
++                self.assertIsNone(work[0]['configured_operator_id'])
++            conn.execute("SET LOCAL app.tenant_id='00000000-0000-4000-8000-000000000001'")
++            self.assertEqual(conn.execute('SELECT receipt_id,card_id FROM console.receipt_card_subjects').fetchall(),[])
++            conn.execute("SELECT set_config('app.tenant_id',%s,true)",(self.tenant,))
++
++    def test_ground_and_report_fold_have_exact_distinct_staging_receipts(self):
++        out=self._submit(affirmative=True)
++        with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant):
++            result=fold.fold_staging(conn,tenant_id=self.tenant)
++            self.assertEqual(result['quarantined'],0,result)
++            rows=conn.execute('SELECT event_id,fold_staging_id,literal,actor_type,actor_ref,card_id '
++                              'FROM spine.events WHERE tenant_id=%s ORDER BY seq',(self.tenant,)).fetchall()
++            self.assertEqual({r[2] for r in rows},{'report.received','redirect.engaged'})
++            self.assertEqual(len({r[1] for r in rows}),2)
++            ground=next(r for r in rows if r[2]=='redirect.engaged')
++            self.assertEqual(ground[3:5],('system_job','r3-receipt-intake'))
++            self.assertIsNone(ground[5])
++            self.assertNotEqual(out['receipt_id'],out['report_id'])
++            self.assertEqual(self._count('outbox'),0)
++
++    def test_report_transfer_cannot_commit_without_original_removal(self):
++        accepted=self._accept();rid=accepted.receipt_id;source,payload=self._raw(rid)
++        with self._app() as conn:
++            with self.assertRaises(psycopg.errors.CheckViolation),tenant_transaction(conn,tenant_id=self.tenant):
++                intake_report(conn,tenant_id=self.tenant,**payload,intake_priority='normal',
++                              _receipt_id=rid,_source_overflow_id=source)
++        self.assertEqual(self._count('reports'),0)
++        self.assertEqual(self._raw(rid),(source,payload))
++
++    def _wait_for_pg_lock(self, pid):
++        deadline=time.monotonic()+3
++        while time.monotonic()<deadline:
++            row=self.owner.execute('SELECT wait_event_type FROM pg_stat_activity WHERE pid=%s',(pid,)).fetchone()
++            if row and row[0]=='Lock':return
++            time.sleep(.01)
++        self.fail('The owned contender did not reach an actual PostgreSQL lock wait.')
++
++    def test_both_concurrent_terminal_and_receipt_movement_commit_orders(self):
++        for movement_first in (True,False):
++            with self.subTest(movement_first=movement_first):
++                out=self._submit(key=uuid4(),affirmative=True)
++                target=self.owner.execute('INSERT INTO spine.cards(tenant_id) VALUES(%s) RETURNING card_id',(self.tenant,)).fetchone()[0]
++                # Real app role on both sides; only the observer is the fixture owner.
++                with self._app() as first,self._app() as second,ThreadPoolExecutor(max_workers=1) as pool:
++                    def move(conn):
++                        conn.execute('UPDATE spine.reports SET card_id=%s WHERE tenant_id=%s AND report_id=%s',
++                                     (target,self.tenant,out['report_id']))
++                    def terminal(conn):
++                        conn.execute("UPDATE spine.cards SET base='closed_not_campus' WHERE tenant_id=%s AND card_id=%s",
++                                     (self.tenant,target))
++                    def contender():
++                        with tenant_transaction(second,tenant_id=self.tenant):
++                            (terminal if movement_first else move)(second)
++                    with tenant_transaction(first,tenant_id=self.tenant):
++                        (move if movement_first else terminal)(first)
++                        future=pool.submit(contender)
++                        self._wait_for_pg_lock(second.info.backend_pid)
++                    if movement_first:
++                        with self.assertRaises(psycopg.errors.CheckViolation):future.result(timeout=6)
++                    else:
++                        future.result(timeout=6)
++                    state=self.owner.execute('SELECT base FROM spine.cards WHERE tenant_id=%s AND card_id=%s',(self.tenant,target)).fetchone()[0]
++                    self.assertEqual(state,'received' if movement_first else 'closed_not_campus')
++                    with tenant_transaction(first,tenant_id=self.tenant):
++                        self.assertTrue(first.execute('SELECT spine.card_has_receipt_work(%s,%s)',(self.tenant,target)).fetchone()[0])
++
++    def test_lexical_only_fallback_and_sms_retry_retain_acceptance_observation(self):
++        fields={**self.fields,'content_text':'There is smoke in the fictional hall.'}
++        key=uuid4()
++        with mock.patch.object(damper,'_land_queue_source',side_effect=RuntimeError('fictional admission fault')):
++            accepted=self._submit(key=key,fields=fields)
++        self.assertTrue(accepted['emergency_redirect'])
++        with mock.patch.object(receipt_intake,'tripwire_hit',return_value=False),\
++             mock.patch.object(receipt_intake,'receipt_result',side_effect=RuntimeError('fictional read fault')):
++            retained=self._submit(key=key,fields=fields)
++        self.assertTrue(retained['emergency_redirect'])
++        self.assertEqual(retained['receipt_id'],accepted['receipt_id'])
++        self.assertEqual(retained['admission_state'],'unavailable')
++        with mock.patch.dict(os.environ,{'SPINE_TENANT_ID':self.tenant}),mock.patch.object(api,'_conn',self._app),\
++             mock.patch.object(api,'_safety_line_elevated',return_value=False),TestClient(api.app) as client:
++            request={'from_number':'555-0101','body':fields['content_text'],'request_id':str(uuid4())}
++            before=client.post('/webhooks/sms/inbound',json=request)
++            self.assertEqual(before.status_code,200,before.text)
++            self.assertTrue(before.json()['emergency_redirect'])
++            with mock.patch.object(receipt_intake,'tripwire_hit',return_value=False),\
++                 mock.patch.object(api,'tripwire_hit',return_value=False):
++                after=client.post('/webhooks/sms/inbound',json=request)
++            self.assertEqual(after.status_code,200,after.text)
++            self.assertEqual(after.json()['receipt_id'],before.json()['receipt_id'])
++            self.assertTrue(after.json()['emergency_redirect'],after.text)
++
++    def test_actual_worker_recovers_pending_acceptance_without_new_clock(self):
++        accepted=self._accept(key=uuid4(),affirmative=True)
++        original=self._receipt(accepted.receipt_id)[2]
++        self.assertEqual(self._count('reports'),0)
++        with self._app() as conn:
++            conn.execute("SELECT set_config('app.tenant_id',%s,false)",(self.tenant,))
++            first=worker.drain_tick(conn,tenant_id=self.tenant)
++            second=worker.drain_tick(conn,tenant_id=self.tenant)
++        self.assertEqual(first['recovered_receipts'],1,first)
++        self.assertEqual(second['recovered_receipts'],0,second)
++        self.assertEqual(self._count('intake_receipts'),1)
++        self.assertEqual(self._count('reports'),1)
++        self.assertEqual(self._receipt(accepted.receipt_id)[2],original)
++        self.assertEqual(self.owner.execute('SELECT opened_at FROM spine.emergency_engagements '
++            'WHERE tenant_id=%s AND receipt_id=%s',(self.tenant,accepted.receipt_id)).fetchone(),(original,))
++        self.assertEqual(self._count('outbox'),0)
++
++    def _operator(self,tenant=None):
++        return self.owner.execute('INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash) '
++            "VALUES(%s,%s,%s,crypt('fictional-pass',gen_salt('bf'))) RETURNING operator_id",
++            (tenant or self.tenant,'fictional-'+str(uuid4()),'Fictional receipt operator')).fetchone()[0]
++
++    def test_configured_work_is_actual_scoped_directory_not_acceptance(self):
++        operator=self._operator()
++        assigned=self._accept(affirmative=True,work_routing=receipt_intake.WorkRouting(str(operator),'fictional-routing/v1'))
++        unconfigured=self._accept(affirmative=True)
++        with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant),conn.cursor() as cur:
++            a=receipt_intake.current_work(cur,tenant_id=self.tenant,operator_id=str(operator))
++            u=receipt_intake.current_work(cur,tenant_id=self.tenant)
++        self.assertEqual([str(x['receipt_id']) for x in a],[assigned.receipt_id])
++        self.assertEqual([str(x['receipt_id']) for x in u],[unconfigured.receipt_id])
++        self.assertEqual(a[0]['work_policy_ref'],'fictional-routing/v1')
++        self.assertNotIn('content_text',a[0])
++        other=str(uuid4())
++        self.owner.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES(%s,%s,%s,true)',
++            (other,'fictional-'+other,'Another fictional campus'))
++        foreign=self._operator(other)
++        with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant),conn.cursor() as cur:
++            with self.assertRaises(PermissionError):receipt_intake.current_work(cur,tenant_id=self.tenant,operator_id=str(foreign))
++        self.owner.execute('UPDATE spine.operators SET active=false WHERE operator_id=%s',(operator,))
++        before=self._count('intake_receipts')
++        with self.assertRaises(psycopg.errors.CheckViolation):
++            self._accept(affirmative=True,work_routing=receipt_intake.WorkRouting(str(operator),'fictional-routing/v1'))
++        self.assertEqual(self._count('intake_receipts'),before)
++        with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant),conn.cursor() as cur:
++            with self.assertRaises(PermissionError):receipt_intake.current_work(cur,tenant_id=self.tenant,operator_id=str(operator))
++        self.assertEqual(self._count('emergency_engagements'),2)
++        self.assertEqual(self._count('outbox'),0)
++
++    def test_signed_reviewed_quarantine_empty_admission_and_stale_private_refusal(self):
++        from packages.spine.api import session,console_api
++        operator=self._operator()
++        @contextmanager
++        def owned_session():
++            with self._app() as conn,tenant_transaction(conn,tenant_id=self.tenant):yield conn
++        @contextmanager
++        def legacy_action():
++            with self._app() as conn:
++                conn.execute("SELECT set_config('app.tenant_id',%s,false)",(self.tenant,))
++                yield conn
++        environment={'SPINE_TENANT_ID':self.tenant,'SPINE_SESSION_SECRET':'fictional-r3-intake-review-key'}
++        with mock.patch.dict(os.environ,environment),mock.patch.object(session,'_conn',owned_session),\
++             mock.patch.object(console_api,'_conn',legacy_action),TestClient(api.app,raise_server_exceptions=False) as client:
++            client.cookies.set(session.SESSION_COOKIE,session.mint_token(str(operator),self.tenant))
++            who=client.get('/api/console/session/whoami');self.assertEqual(who.status_code,200,who.text)
++            accepted=self._accept(affirmative=True,fields={**self.fields,'content_text':''})
++            original=self._receipt(accepted.receipt_id)[2];qid,_=self._quarantine(accepted.receipt_id)
++            reason=' Fictional source checked. '
++            path=f'/api/console/quarantine/{qid}/readmit'
++            prepared=client.post(path+'-review',json={'reason':reason})
++            self.assertEqual(prepared.status_code,200,prepared.text)
++            review=prepared.json();self.assertEqual(review['actor'],who.json())
++            self.assertNotIn('receipt_context',prepared.text)
++            self.assertNotIn(self.fields['reporter_ref'],prepared.text)
++            final=client.post(path,json={'reason':reason,'review_commitment':review['commitment']})
++            self.assertEqual(final.status_code,200,final.text)
++            self.assertEqual(final.json()['disposition'],'admitted')
++            self.assertEqual(self._receipt(accepted.receipt_id)[2],original)
++            self.assertEqual(self.owner.execute('SELECT intake_receipt_id,content_text FROM spine.reports WHERE report_id=%s',
++                (final.json()['report_id'],)).fetchone(),(UUID(accepted.receipt_id),''))
++            stale=self._accept(affirmative=True,fields={**self.fields,'content_text':''})
++            qid,_=self._quarantine(stale.receipt_id);path=f'/api/console/quarantine/{qid}/readmit'
++            prepared=client.post(path+'-review',json={'reason':reason})
++            self.assertEqual(prepared.status_code,200,prepared.text)
++            self.owner.execute("UPDATE spine.staging_quarantine SET staging_row=jsonb_set(staging_row,'{payload,reporter_ref}',%s::jsonb) WHERE quarantine_id=%s",
++                (json.dumps('changed@example.edu'),qid))
++            before=self._count('reports')
++            refused=client.post(path,json={'reason':reason,'review_commitment':prepared.json()['commitment']})
++            self.assertEqual(refused.status_code,409,refused.text)
++            self.assertNotIn('changed@example.edu',refused.text)
++            self.assertEqual(self._count('reports'),before)
++            self.assertIsNone(self.owner.execute('SELECT reconciled_at FROM spine.staging_quarantine WHERE quarantine_id=%s',(qid,)).fetchone()[0])
+--- a/packages/spine/triage/release.py
++++ b/packages/spine/triage/release.py
+@@ -45,6 +45,12 @@
+     with conn.transaction():
+         with conn.cursor() as cur:
+             assert_session_tenant(cur, tenant_id)
++            from packages.spine.intake.receipt_intake import is_r3_card
++            cur.execute('SELECT card_id FROM spine.cards WHERE tenant_id=%s AND card_id=%s FOR NO KEY UPDATE',
++                        (tenant_id,card_id))
++            cur.fetchone()
++            if is_r3_card(cur,tenant_id=tenant_id,card_id=card_id):
++                raise ValueError('This receipt generation requires its current engagement handoff.')
+             cur.execute(
+                 "UPDATE spine.cards SET overlay = 'handoff_confirmed' "
+                 "WHERE tenant_id = %s AND card_id = %s "
+--- /dev/null
++++ b/prospective/receipt_engagement.sql
+@@ -0,0 +1,565 @@
++-- UNNUMBERED PROSPECTIVE CANDIDATE. No migration/enactment claim.
++-- Raw input remains in the existing overflow/report/quarantine stores.
++BEGIN;
++
++CREATE TABLE spine.intake_receipts (
++    receipt_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
++    tenant_id uuid NOT NULL REFERENCES spine.tenants,
++    source_channel text NOT NULL,
++    request_id uuid,
++    input_format text NOT NULL CHECK (input_format='r3-intake-input/v1'),
++    normalizer_version text NOT NULL,
++    decision_generation text NOT NULL CHECK (decision_generation='r3-receipt-entry/v1'),
++    accepted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
++    affirmative_request boolean NOT NULL,
++    lexical_hit boolean NOT NULL,
++    lexicon_version text NOT NULL,
++    attention_priority text NOT NULL CHECK(attention_priority IN
++        ('tripwire_lexicon','lep_low_confidence','normal')),
++    configured_operator_id uuid,
++    work_policy_ref text,
++    first_overflow_id uuid,
++    source_kind text CHECK(source_kind IN ('overflow','report','quarantine')),
++    source_id uuid,
++    report_id uuid,
++    original_card_id uuid,
++    comparison_available boolean NOT NULL DEFAULT true,
++    UNIQUE(tenant_id,receipt_id),
++    UNIQUE(tenant_id,source_channel,request_id),
++    UNIQUE(first_overflow_id),
++    CHECK((configured_operator_id IS NULL)=(work_policy_ref IS NULL)),
++    CHECK((source_kind IS NULL)=(source_id IS NULL)),
++    CHECK((report_id IS NULL)=(original_card_id IS NULL))
++);
++CREATE TABLE spine.intake_ground_revisions (
++    ground_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
++    tenant_id uuid NOT NULL,
++    receipt_id uuid NOT NULL,
++    kind text NOT NULL CHECK(kind IN ('affirmative_request','unresolved_lexical_cues')),
++    source_version text NOT NULL,
++    observed_at timestamptz NOT NULL,
++    revision integer NOT NULL CHECK(revision>0),
++    FOREIGN KEY(tenant_id,receipt_id) REFERENCES spine.intake_receipts(tenant_id,receipt_id),
++    UNIQUE(tenant_id,receipt_id,kind,source_version)
++);
++CREATE TABLE spine.emergency_engagements (
++    engagement_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
++    tenant_id uuid NOT NULL,
++    receipt_id uuid NOT NULL,
++    revision integer NOT NULL CHECK(revision>0),
++    opened_at timestamptz NOT NULL,
++    state text NOT NULL DEFAULT 'open' CHECK(state='open'),
++    configured_operator_id uuid,
++    work_policy_ref text,
++    FOREIGN KEY(tenant_id,receipt_id) REFERENCES spine.intake_receipts(tenant_id,receipt_id),
++    UNIQUE(tenant_id,receipt_id),
++    UNIQUE(tenant_id,engagement_id),
++    CHECK((configured_operator_id IS NULL)=(work_policy_ref IS NULL))
++);
++-- An engagement is owed work, never contact, human acceptance or a completed
++-- protected-support obligation. This unit deliberately has no release writer.
++ALTER TABLE spine.intake_ground_revisions ADD COLUMN opened_staging_id uuid;
++ALTER TABLE spine.intake_ground_revisions ADD COLUMN engagement_id uuid NOT NULL;
++ALTER TABLE spine.intake_ground_revisions ADD CONSTRAINT ground_engagement
++FOREIGN KEY(tenant_id,engagement_id) REFERENCES spine.emergency_engagements(tenant_id,engagement_id)
++DEFERRABLE INITIALLY DEFERRED;
++
++DO $$ DECLARE t text; BEGIN
++    FOREACH t IN ARRAY ARRAY['intake_receipts','intake_ground_revisions','emergency_engagements'] LOOP
++        EXECUTE format('ALTER TABLE spine.%I ENABLE ROW LEVEL SECURITY',t);
++        EXECUTE format('ALTER TABLE spine.%I FORCE ROW LEVEL SECURITY',t);
++        EXECUTE format('CREATE POLICY tenant_isolation ON spine.%I USING (tenant_id=spine.current_tenant())',t);
++        EXECUTE format('REVOKE ALL ON spine.%I FROM PUBLIC,spine_app',t);
++        EXECUTE format('GRANT SELECT,INSERT,UPDATE ON spine.%I TO spine_app',t);
++        EXECUTE format('CREATE TRIGGER no_receipt_delete BEFORE DELETE OR TRUNCATE ON spine.%I FOR EACH STATEMENT EXECUTE FUNCTION spine.forbid_release_mutation()',t);
++        EXECUTE format('ALTER TABLE spine.%I ENABLE ALWAYS TRIGGER no_receipt_delete',t);
++    END LOOP;
++END $$;
++
++ALTER TABLE spine.intake_overflow ADD COLUMN intake_receipt_id uuid;
++ALTER TABLE spine.intake_overflow ADD COLUMN admission_pending boolean NOT NULL DEFAULT false;
++ALTER TABLE spine.intake_overflow ADD COLUMN source_quarantine_id uuid;
++ALTER TABLE spine.reports ADD COLUMN intake_receipt_id uuid;
++ALTER TABLE spine.reports ADD COLUMN source_overflow_id uuid UNIQUE;
++ALTER TABLE spine.staging_quarantine ADD COLUMN intake_receipt_id uuid;
++ALTER TABLE spine.staging_quarantine ADD COLUMN intake_overflow_origin uuid;
++-- No FK retains raw input. Identity-bearing columns below are insert-bound.
++CREATE UNIQUE INDEX one_receipt_report ON spine.reports(intake_receipt_id)
++    WHERE intake_receipt_id IS NOT NULL;
++CREATE UNIQUE INDEX one_receipt_queue ON spine.intake_overflow(intake_receipt_id)
++    WHERE intake_receipt_id IS NOT NULL;
++CREATE UNIQUE INDEX one_overflow_transfer_quarantine ON spine.staging_quarantine(intake_overflow_origin)
++    WHERE intake_overflow_origin IS NOT NULL;
++
++-- Narrow internal parent gate/index capability. No base ancestry SELECT for
++-- spine_app, no raw narrative, no new human protected-record authorization.
++GRANT SELECT(tenant_id,receipt_id,report_id,original_card_id) ON spine.intake_receipts TO spine_console_owner;
++CREATE VIEW console.receipt_card_subjects WITH (security_barrier=true) AS
++SELECT i.tenant_id,i.receipt_id,i.original_card_id AS card_id FROM spine.intake_receipts i
++WHERE i.tenant_id=spine.current_tenant() AND i.original_card_id IS NOT NULL
++UNION
++SELECT i.tenant_id,i.receipt_id,a.card_id FROM spine.intake_receipts i
++JOIN spine.report_card_ancestry a ON a.tenant_id=i.tenant_id AND a.report_id=i.report_id
++WHERE i.tenant_id=spine.current_tenant();
++ALTER VIEW console.receipt_card_subjects OWNER TO spine_console_owner;
++GRANT SELECT ON console.receipt_card_subjects TO spine_app;
++
++CREATE FUNCTION spine.receipt_rc() RETURNS void LANGUAGE plpgsql SECURITY INVOKER AS $$
++BEGIN
++    IF current_setting('transaction_isolation') <> 'read committed' THEN
++        RAISE EXCEPTION 'Receipt work requires READ COMMITTED' USING ERRCODE='25000';
++    END IF;
++END $$;
++CREATE FUNCTION spine.lock_receipt_cards(t uuid,r uuid) RETURNS void
++LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE c uuid; BEGIN
++    PERFORM spine.receipt_rc();
++    -- Receipt lock precedes all parent locks. A current ground read never
++    -- waits on a report/DEK row while holding those parents.
++    PERFORM 1 FROM spine.intake_receipts WHERE tenant_id=t AND receipt_id=r FOR UPDATE;
++    FOR c IN SELECT card_id FROM console.receipt_card_subjects
++        WHERE tenant_id=t AND receipt_id=r ORDER BY card_id LOOP
++        PERFORM 1 FROM spine.cards WHERE tenant_id=t AND card_id=c FOR NO KEY UPDATE;
++        IF NOT FOUND THEN
++            RAISE EXCEPTION 'Receipt subject is unavailable' USING ERRCODE='23514';
++        END IF;
++    END LOOP;
++END $$;
++CREATE FUNCTION spine.card_has_receipt_generation(t uuid,c uuid) RETURNS boolean
++LANGUAGE sql STABLE SECURITY INVOKER AS $$
++    SELECT EXISTS(SELECT 1 FROM console.receipt_card_subjects s
++        WHERE s.tenant_id=t AND s.card_id=c)
++$$;
++CREATE FUNCTION spine.card_has_receipt_work(t uuid,c uuid) RETURNS boolean
++LANGUAGE sql STABLE SECURITY INVOKER AS $$
++    SELECT EXISTS(SELECT 1 FROM spine.emergency_engagements e
++      JOIN console.receipt_card_subjects s ON s.tenant_id=e.tenant_id AND s.receipt_id=e.receipt_id
++      WHERE s.tenant_id=t AND s.card_id=c AND e.state='open')
++$$;
++
++CREATE FUNCTION spine.keep_receipt() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE q spine.intake_overflow; p spine.reports; k spine.staging_quarantine;
++BEGIN
++    IF NEW.tenant_id IS DISTINCT FROM spine.current_tenant() THEN
++        RAISE EXCEPTION 'Receipt tenant is unavailable' USING ERRCODE='42501';
++    END IF;
++    IF TG_OP='INSERT' THEN
++        IF NEW.source_kind IS NOT NULL OR NEW.first_overflow_id IS NOT NULL
++           OR NEW.report_id IS NOT NULL OR NOT NEW.comparison_available THEN
++            RAISE EXCEPTION 'Receipt source must be an actual insertion' USING ERRCODE='23514';
++        END IF;
++        IF NEW.configured_operator_id IS NOT NULL THEN
++            PERFORM 1 FROM spine.operators o WHERE o.tenant_id=NEW.tenant_id
++              AND o.operator_id=NEW.configured_operator_id AND o.active FOR SHARE;
++            IF NOT FOUND THEN RAISE EXCEPTION 'Configured receipt owner is unavailable' USING ERRCODE='23514'; END IF;
++        END IF;
++        RETURN NEW;
++    END IF;
++    IF (to_jsonb(NEW)-ARRAY['first_overflow_id','source_kind','source_id','report_id','original_card_id','comparison_available'])
++       IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['first_overflow_id','source_kind','source_id','report_id','original_card_id','comparison_available'])
++       OR (OLD.first_overflow_id IS NOT NULL AND NEW.first_overflow_id IS DISTINCT FROM OLD.first_overflow_id)
++       OR (OLD.report_id IS NOT NULL AND (NEW.report_id,NEW.original_card_id) IS DISTINCT FROM (OLD.report_id,OLD.original_card_id))
++       OR (NOT OLD.comparison_available AND NEW.comparison_available) THEN
++        RAISE EXCEPTION 'Receipt identity and original clock cannot change' USING ERRCODE='23514';
++    END IF;
++    IF OLD.first_overflow_id IS NULL AND NEW.first_overflow_id IS NOT NULL AND NEW.source_kind<>'overflow' THEN
++        RAISE EXCEPTION 'Receipt birth requires actual source' USING ERRCODE='23514';
++    END IF;
++    IF NEW.report_id IS DISTINCT FROM OLD.report_id AND NEW.source_kind<>'report' THEN
++        RAISE EXCEPTION 'Receipt report requires actual source' USING ERRCODE='23514';
++    END IF;
++    IF (NEW.source_kind,NEW.source_id) IS DISTINCT FROM (OLD.source_kind,OLD.source_id) THEN
++        IF NEW.source_kind='overflow' THEN
++            SELECT * INTO q FROM spine.intake_overflow WHERE tenant_id=NEW.tenant_id AND overflow_id=NEW.source_id;
++            IF q.intake_receipt_id IS DISTINCT FROM NEW.receipt_id
++               OR (OLD.source_kind IS NULL AND NEW.first_overflow_id IS DISTINCT FROM q.overflow_id)
++               OR (OLD.source_kind IS NOT NULL AND (OLD.source_kind<>'quarantine' OR q.source_quarantine_id IS DISTINCT FROM OLD.source_id)) THEN
++                RAISE EXCEPTION 'Receipt transfer is unavailable' USING ERRCODE='23514';
++            END IF;
++        ELSIF NEW.source_kind='report' THEN
++            SELECT * INTO p FROM spine.reports WHERE tenant_id=NEW.tenant_id AND report_id=NEW.source_id;
++            IF OLD.source_kind<>'overflow' OR p.intake_receipt_id IS DISTINCT FROM NEW.receipt_id
++               OR p.source_overflow_id IS DISTINCT FROM OLD.source_id
++               OR NEW.report_id IS DISTINCT FROM p.report_id OR NEW.original_card_id IS DISTINCT FROM p.origin_card_id THEN
++                RAISE EXCEPTION 'Receipt transfer is unavailable' USING ERRCODE='23514';
++            END IF;
++        ELSIF NEW.source_kind='quarantine' THEN
++            SELECT * INTO k FROM spine.staging_quarantine WHERE tenant_id=NEW.tenant_id AND quarantine_id=NEW.source_id;
++            IF OLD.source_kind<>'overflow' OR k.intake_receipt_id IS DISTINCT FROM NEW.receipt_id
++               OR k.intake_overflow_origin IS DISTINCT FROM OLD.source_id THEN
++                RAISE EXCEPTION 'Receipt transfer is unavailable' USING ERRCODE='23514';
++            END IF;
++        ELSE
++            RAISE EXCEPTION 'Receipt transfer is unavailable' USING ERRCODE='23514';
++        END IF;
++    END IF;
++    RETURN NEW;
++END $$;
++CREATE TRIGGER receipt_identity BEFORE INSERT OR UPDATE ON spine.intake_receipts
++FOR EACH ROW EXECUTE FUNCTION spine.keep_receipt();
++ALTER TABLE spine.intake_receipts ENABLE ALWAYS TRIGGER receipt_identity;
++
++CREATE FUNCTION spine.check_report_transfer(t uuid,s uuid,p uuid) RETURNS boolean
++LANGUAGE sql STABLE SECURITY INVOKER AS $$
++SELECT EXISTS(SELECT 1 FROM spine.intake_overflow q JOIN spine.reports r
++  ON r.tenant_id=q.tenant_id AND r.source_overflow_id=q.overflow_id
++ WHERE q.tenant_id=t AND q.overflow_id=s AND r.report_id=p
++   AND r.intake_receipt_id IS NOT DISTINCT FROM q.intake_receipt_id
++   AND r.source_channel=q.payload->>'source_channel'
++   AND r.verification_tier=q.payload->>'verification_tier'
++   AND r.reporter_ref IS NOT DISTINCT FROM q.payload->>'reporter_ref'
++   AND r.content_text IS NOT DISTINCT FROM q.payload->>'content_text'
++   AND r.occurred_at IS NOT DISTINCT FROM (q.payload->>'occurred_at')::timestamptz
++   AND r.provenance=q.payload->'provenance')
++$$;
++
++CREATE FUNCTION spine.observe_intake_source() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE q spine.intake_overflow; k spine.staging_quarantine; r spine.intake_receipts;
++BEGIN
++    IF TG_TABLE_NAME='intake_overflow' THEN
++        IF EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
++                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
++           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
++           OR EXISTS(SELECT 1 FROM spine.staging_quarantine prior_q WHERE prior_q.intake_overflow_origin=NEW.overflow_id) THEN
++            RAISE EXCEPTION 'Transferred source identity is unavailable' USING ERRCODE='23514';
++        END IF;
++        IF NEW.intake_receipt_id IS NULL THEN
++            IF NEW.admission_pending OR NEW.source_quarantine_id IS NOT NULL THEN
++                RAISE EXCEPTION 'Receipt source is unavailable' USING ERRCODE='23514';
++            END IF;
++            RETURN NULL;
++        END IF;
++        SELECT * INTO r FROM spine.intake_receipts WHERE tenant_id=NEW.tenant_id AND receipt_id=NEW.intake_receipt_id FOR UPDATE;
++        IF r.receipt_id IS NULL OR r.report_id IS NOT NULL THEN
++            RAISE EXCEPTION 'Receipt source is unavailable' USING ERRCODE='23514';
++        END IF;
++        IF r.source_kind IS NOT NULL THEN
++            SELECT * INTO k FROM spine.staging_quarantine WHERE tenant_id=NEW.tenant_id AND quarantine_id=NEW.source_quarantine_id;
++            IF r.source_kind<>'quarantine' OR r.source_id IS DISTINCT FROM k.quarantine_id
++               OR k.intake_receipt_id IS DISTINCT FROM r.receipt_id OR k.reconciled_at IS NULL
++               OR k.staging_row->'payload' IS DISTINCT FROM NEW.payload THEN
++                RAISE EXCEPTION 'Receipt source is unavailable' USING ERRCODE='23514';
++            END IF;
++        ELSIF NEW.source_quarantine_id IS NOT NULL OR r.source_channel IS DISTINCT FROM NEW.source_channel THEN
++            RAISE EXCEPTION 'Receipt source is unavailable' USING ERRCODE='23514';
++        END IF;
++        UPDATE spine.intake_receipts SET first_overflow_id=COALESCE(first_overflow_id,NEW.overflow_id),
++          source_kind='overflow',source_id=NEW.overflow_id WHERE tenant_id=NEW.tenant_id AND receipt_id=NEW.intake_receipt_id;
++    ELSIF TG_TABLE_NAME='reports' THEN
++        IF NEW.source_overflow_id IS NULL THEN
++            IF NEW.intake_receipt_id IS NOT NULL THEN
++                RAISE EXCEPTION 'Receipt report requires actual source' USING ERRCODE='23514';
++            END IF;
++            RETURN NULL;
++        END IF;
++        SELECT * INTO q FROM spine.intake_overflow WHERE tenant_id=NEW.tenant_id AND overflow_id=NEW.source_overflow_id FOR UPDATE;
++        IF q.overflow_id IS NULL OR NOT spine.check_report_transfer(NEW.tenant_id,q.overflow_id,NEW.report_id) THEN
++            RAISE EXCEPTION 'Intake transfer does not match its source' USING ERRCODE='23514';
++        END IF;
++        IF NEW.intake_receipt_id IS NOT NULL THEN
++            UPDATE spine.intake_receipts SET source_kind='report',source_id=NEW.report_id,
++              report_id=NEW.report_id,original_card_id=NEW.origin_card_id
++             WHERE tenant_id=NEW.tenant_id AND receipt_id=NEW.intake_receipt_id;
++            PERFORM spine.lock_receipt_cards(NEW.tenant_id,NEW.intake_receipt_id);
++        END IF;
++    ELSE
++        IF NEW.intake_overflow_origin IS NULL THEN
++            IF NEW.intake_receipt_id IS NOT NULL THEN
++                RAISE EXCEPTION 'Receipt quarantine requires actual source' USING ERRCODE='23514';
++            END IF;
++            RETURN NULL;
++        END IF;
++        SELECT * INTO q FROM spine.intake_overflow WHERE tenant_id=NEW.tenant_id AND overflow_id=NEW.intake_overflow_origin FOR UPDATE;
++        IF q.overflow_id IS NULL OR NEW.intake_receipt_id IS DISTINCT FROM q.intake_receipt_id
++           OR NEW.staging_row IS DISTINCT FROM jsonb_build_object('source','spine.intake_overflow','overflow_id',q.overflow_id::text,'payload',q.payload) THEN
++            RAISE EXCEPTION 'Intake transfer does not match its source' USING ERRCODE='23514';
++        END IF;
++        IF NEW.intake_receipt_id IS NOT NULL THEN
++            UPDATE spine.intake_receipts SET source_kind='quarantine',source_id=NEW.quarantine_id
++             WHERE tenant_id=NEW.tenant_id AND receipt_id=NEW.intake_receipt_id;
++        END IF;
++    END IF;
++    RETURN NULL;
++END $$;
++DO $$ DECLARE t text; BEGIN
++    FOREACH t IN ARRAY ARRAY['intake_overflow','reports','staging_quarantine'] LOOP
++        EXECUTE format('CREATE TRIGGER intake_source_observed AFTER INSERT ON spine.%I FOR EACH ROW EXECUTE FUNCTION spine.observe_intake_source()',t);
++        EXECUTE format('ALTER TABLE spine.%I ENABLE ALWAYS TRIGGER intake_source_observed',t);
++    END LOOP;
++END $$;
++
++CREATE FUNCTION spine.complete_intake_transfer() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE source_id uuid; BEGIN
++    IF TG_TABLE_NAME='reports' THEN
++        source_id=NEW.source_overflow_id;
++        IF source_id IS NULL THEN RETURN NULL; END IF;
++        IF NOT EXISTS(SELECT 1 FROM spine.reports p WHERE p.tenant_id=NEW.tenant_id
++                      AND p.report_id=NEW.report_id AND p.source_overflow_id=source_id
++                      AND p.intake_receipt_id IS NOT DISTINCT FROM NEW.intake_receipt_id) THEN
++            RAISE EXCEPTION 'Intake transfer destination must survive commit' USING ERRCODE='23514';
++        END IF;
++    ELSE
++        source_id=NEW.intake_overflow_origin;
++        IF source_id IS NULL THEN RETURN NULL; END IF;
++        IF NOT EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.tenant_id=NEW.tenant_id
++                      AND k.quarantine_id=NEW.quarantine_id AND k.intake_overflow_origin=source_id
++                      AND k.intake_receipt_id IS NOT DISTINCT FROM NEW.intake_receipt_id
++                      AND k.staging_row=NEW.staging_row) THEN
++            RAISE EXCEPTION 'Intake transfer destination must survive commit' USING ERRCODE='23514';
++        END IF;
++    END IF;
++    IF EXISTS(SELECT 1 FROM spine.intake_overflow q WHERE q.tenant_id=NEW.tenant_id AND q.overflow_id=source_id) THEN
++        RAISE EXCEPTION 'Intake transfer must remove the original source in the same transaction' USING ERRCODE='23514';
++    END IF;
++    RETURN NULL;
++END $$;
++CREATE CONSTRAINT TRIGGER report_transfer_complete AFTER INSERT ON spine.reports
++DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION spine.complete_intake_transfer();
++CREATE CONSTRAINT TRIGGER quarantine_transfer_complete AFTER INSERT ON spine.staging_quarantine
++DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION spine.complete_intake_transfer();
++ALTER TABLE spine.reports ENABLE ALWAYS TRIGGER report_transfer_complete;
++ALTER TABLE spine.staging_quarantine ENABLE ALWAYS TRIGGER quarantine_transfer_complete;
++
++CREATE FUNCTION spine.keep_intake_source() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE rid uuid; changed boolean; c uuid;
++BEGIN
++    rid=OLD.intake_receipt_id;
++    IF TG_OP='UPDATE' THEN
++        IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id OR NEW.intake_receipt_id IS DISTINCT FROM rid
++           OR (TG_TABLE_NAME='intake_overflow' AND (to_jsonb(NEW)->'overflow_id' IS DISTINCT FROM to_jsonb(OLD)->'overflow_id' OR to_jsonb(NEW)->'source_quarantine_id' IS DISTINCT FROM to_jsonb(OLD)->'source_quarantine_id'))
++           OR (TG_TABLE_NAME='reports' AND to_jsonb(NEW)->'source_overflow_id' IS DISTINCT FROM to_jsonb(OLD)->'source_overflow_id')
++           OR (TG_TABLE_NAME='staging_quarantine' AND (to_jsonb(NEW)->'quarantine_id' IS DISTINCT FROM to_jsonb(OLD)->'quarantine_id' OR to_jsonb(NEW)->'intake_overflow_origin' IS DISTINCT FROM to_jsonb(OLD)->'intake_overflow_origin')) THEN
++            RAISE EXCEPTION 'Intake source identity cannot change' USING ERRCODE='23514';
++        END IF;
++    END IF;
++    IF rid IS NOT NULL THEN
++        PERFORM spine.receipt_rc();
++        PERFORM 1 FROM spine.intake_receipts WHERE tenant_id=OLD.tenant_id AND receipt_id=rid FOR UPDATE;
++        IF TG_TABLE_NAME='reports' AND TG_OP='UPDATE' THEN
++            IF NEW.card_id IS DISTINCT FROM OLD.card_id THEN
++                -- The receipt fence makes the ancestry set stable for a new
++                -- ground writer. NO KEY UPDATE preserves DEK/proof FK order.
++                FOR c IN SELECT DISTINCT x FROM unnest(ARRAY[OLD.card_id,NEW.card_id]) x ORDER BY x LOOP
++                    PERFORM 1 FROM spine.cards WHERE tenant_id=OLD.tenant_id AND card_id=c FOR NO KEY UPDATE;
++                    IF NOT FOUND THEN RAISE EXCEPTION 'Receipt subject is unavailable' USING ERRCODE='23514'; END IF;
++                END LOOP;
++            END IF;
++            changed=(NEW.reporter_ref,NEW.content_text,NEW.occurred_at,NEW.provenance,NEW.source_channel,NEW.verification_tier)
++                IS DISTINCT FROM (OLD.reporter_ref,OLD.content_text,OLD.occurred_at,OLD.provenance,OLD.source_channel,OLD.verification_tier);
++        ELSIF TG_OP='UPDATE' THEN
++            changed=CASE TG_TABLE_NAME WHEN 'intake_overflow' THEN to_jsonb(NEW)->'payload' IS DISTINCT FROM to_jsonb(OLD)->'payload'
++                     ELSE to_jsonb(NEW)->'staging_row' IS DISTINCT FROM to_jsonb(OLD)->'staging_row' END;
++        ELSE changed=true;
++        END IF;
++        -- A completed transfer changes the pointer before source removal.
++        -- A later raw cleanup/mutation is lawful but comparison cannot revive.
++        IF changed THEN
++            UPDATE spine.intake_receipts SET comparison_available=false
++             WHERE tenant_id=OLD.tenant_id AND receipt_id=rid
++               AND source_kind=CASE TG_TABLE_NAME WHEN 'reports' THEN 'report' WHEN 'intake_overflow' THEN 'overflow' ELSE 'quarantine' END
++               AND source_id=(to_jsonb(OLD)->>(CASE TG_TABLE_NAME WHEN 'reports' THEN 'report_id' WHEN 'intake_overflow' THEN 'overflow_id' ELSE 'quarantine_id' END))::uuid;
++        END IF;
++    END IF;
++    IF TG_OP='DELETE' THEN RETURN OLD; END IF;
++    RETURN NEW;
++END $$;
++DO $$ DECLARE t text; BEGIN
++    FOREACH t IN ARRAY ARRAY['intake_overflow','reports','staging_quarantine'] LOOP
++        EXECUTE format('CREATE TRIGGER intake_source_identity BEFORE UPDATE OR DELETE ON spine.%I FOR EACH ROW EXECUTE FUNCTION spine.keep_intake_source()',t);
++        EXECUTE format('ALTER TABLE spine.%I ENABLE ALWAYS TRIGGER intake_source_identity',t);
++    END LOOP;
++END $$;
++
++-- The OLD payload remains transaction-local only. Both the immediate guard
++-- and deferred guard validate the actual destination, including modifications
++-- after DELETE in that transaction. Later lawful shred does not retain raw.
++CREATE FUNCTION spine.check_overflow_removal() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE good boolean; BEGIN
++    IF OLD.tenant_id IS DISTINCT FROM spine.current_tenant() THEN
++        RAISE EXCEPTION 'Intake transfer tenant is unavailable' USING ERRCODE='42501';
++    END IF;
++    SELECT EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.tenant_id=OLD.tenant_id
++      AND k.intake_overflow_origin=OLD.overflow_id AND k.intake_receipt_id IS NOT DISTINCT FROM OLD.intake_receipt_id
++      AND k.staging_row=jsonb_build_object('source','spine.intake_overflow','overflow_id',OLD.overflow_id::text,'payload',OLD.payload)) INTO good;
++    IF NOT good THEN
++      BEGIN
++        SELECT EXISTS(SELECT 1 FROM spine.reports p WHERE p.tenant_id=OLD.tenant_id
++          AND p.source_overflow_id=OLD.overflow_id AND p.intake_receipt_id IS NOT DISTINCT FROM OLD.intake_receipt_id
++          AND p.source_channel=OLD.payload->>'source_channel' AND p.verification_tier=OLD.payload->>'verification_tier'
++          AND p.reporter_ref IS NOT DISTINCT FROM OLD.payload->>'reporter_ref'
++          AND p.content_text IS NOT DISTINCT FROM OLD.payload->>'content_text'
++          AND p.occurred_at IS NOT DISTINCT FROM (OLD.payload->>'occurred_at')::timestamptz
++          AND p.provenance=OLD.payload->'provenance') INTO good;
++      EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow THEN good=false;
++      END;
++    END IF;
++    IF NOT good THEN
++        RAISE EXCEPTION 'Intake removal requires its retained transfer' USING ERRCODE='23514';
++    END IF;
++    RETURN OLD;
++END $$;
++CREATE TRIGGER overflow_transfer_before_delete BEFORE DELETE ON spine.intake_overflow
++FOR EACH ROW EXECUTE FUNCTION spine.check_overflow_removal();
++CREATE CONSTRAINT TRIGGER overflow_transfer_at_commit AFTER DELETE ON spine.intake_overflow
++DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION spine.check_overflow_removal();
++ALTER TABLE spine.intake_overflow ENABLE ALWAYS TRIGGER overflow_transfer_before_delete;
++ALTER TABLE spine.intake_overflow ENABLE ALWAYS TRIGGER overflow_transfer_at_commit;
++GRANT DELETE ON spine.intake_overflow TO spine_app;
++
++CREATE FUNCTION spine.check_receipt_complete() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE r spine.intake_receipts; BEGIN
++    SELECT * INTO r FROM spine.intake_receipts WHERE tenant_id=NEW.tenant_id AND receipt_id=NEW.receipt_id;
++    IF (SELECT count(*) FROM spine.intake_ground_revisions g WHERE g.tenant_id=r.tenant_id AND g.receipt_id=r.receipt_id) <> (r.affirmative_request::int+r.lexical_hit::int)
++       OR r.first_overflow_id IS NULL OR r.source_kind IS NULL
++       OR (r.source_kind='overflow' AND NOT EXISTS(SELECT 1 FROM spine.intake_overflow q WHERE q.tenant_id=r.tenant_id AND q.overflow_id=r.source_id AND q.intake_receipt_id=r.receipt_id))
++       OR (r.source_kind='report' AND NOT EXISTS(SELECT 1 FROM spine.reports p WHERE p.tenant_id=r.tenant_id AND p.report_id=r.source_id AND p.intake_receipt_id=r.receipt_id))
++       OR (r.source_kind='quarantine' AND NOT EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.tenant_id=r.tenant_id AND k.quarantine_id=r.source_id AND k.intake_receipt_id=r.receipt_id)) THEN
++        RAISE EXCEPTION 'Receipt acceptance requires its actual retained source' USING ERRCODE='23514';
++    END IF;
++    RETURN NULL;
++END $$;
++CREATE CONSTRAINT TRIGGER receipt_acceptance_complete AFTER INSERT ON spine.intake_receipts
++DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION spine.check_receipt_complete();
++ALTER TABLE spine.intake_receipts ENABLE ALWAYS TRIGGER receipt_acceptance_complete;
++
++CREATE FUNCTION spine.keep_receipt_ground() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE r spine.intake_receipts; BEGIN
++    IF TG_OP='UPDATE' THEN
++        IF (to_jsonb(NEW)-'opened_staging_id') IS DISTINCT FROM (to_jsonb(OLD)-'opened_staging_id')
++           OR OLD.opened_staging_id IS NOT NULL OR NEW.opened_staging_id IS NULL THEN
++            RAISE EXCEPTION 'Receipt ground is immutable' USING ERRCODE='23514';
++        END IF;
++        RETURN NEW;
++    END IF;
++    SELECT * INTO r FROM spine.intake_receipts WHERE tenant_id=NEW.tenant_id AND receipt_id=NEW.receipt_id FOR UPDATE;
++    IF r.receipt_id IS NULL OR NEW.observed_at<>r.accepted_at
++       OR (NEW.kind='affirmative_request' AND (NOT r.affirmative_request OR NEW.source_version<>r.input_format))
++       OR (NEW.kind='unresolved_lexical_cues' AND (NOT r.lexical_hit OR NEW.source_version<>r.lexicon_version)) THEN
++        RAISE EXCEPTION 'Receipt ground requires its accepted observation' USING ERRCODE='23514';
++    END IF;
++    SELECT count(*)+1 INTO NEW.revision FROM spine.intake_ground_revisions WHERE tenant_id=NEW.tenant_id AND receipt_id=NEW.receipt_id;
++    PERFORM spine.lock_receipt_cards(NEW.tenant_id,NEW.receipt_id);
++    RETURN NEW;
++END $$;
++CREATE TRIGGER receipt_ground_identity BEFORE INSERT OR UPDATE ON spine.intake_ground_revisions
++FOR EACH ROW EXECUTE FUNCTION spine.keep_receipt_ground();
++ALTER TABLE spine.intake_ground_revisions ENABLE ALWAYS TRIGGER receipt_ground_identity;
++CREATE FUNCTION spine.keep_receipt_engagement() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE r spine.intake_receipts; n integer; BEGIN
++    SELECT * INTO r FROM spine.intake_receipts WHERE tenant_id=NEW.tenant_id AND receipt_id=NEW.receipt_id;
++    SELECT count(*) INTO n FROM spine.intake_ground_revisions WHERE tenant_id=NEW.tenant_id AND receipt_id=NEW.receipt_id AND engagement_id=NEW.engagement_id;
++    IF r.receipt_id IS NULL OR NEW.revision<>n OR n=0 OR NEW.opened_at<>r.accepted_at
++       OR (NEW.configured_operator_id,NEW.work_policy_ref) IS DISTINCT FROM (r.configured_operator_id,r.work_policy_ref)
++       OR (TG_OP='UPDATE' AND (to_jsonb(NEW)-'revision') IS DISTINCT FROM (to_jsonb(OLD)-'revision')) THEN
++        RAISE EXCEPTION 'Current engagement must retain its receipt grounds and clock' USING ERRCODE='23514';
++    END IF;
++    PERFORM spine.lock_receipt_cards(NEW.tenant_id,NEW.receipt_id);
++    RETURN NEW;
++END $$;
++CREATE TRIGGER receipt_engagement_identity BEFORE INSERT OR UPDATE ON spine.emergency_engagements
++FOR EACH ROW EXECUTE FUNCTION spine.keep_receipt_engagement();
++ALTER TABLE spine.emergency_engagements ENABLE ALWAYS TRIGGER receipt_engagement_identity;
++
++CREATE FUNCTION spine.check_ground_complete() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE g spine.intake_ground_revisions; e spine.emergency_engagements; i spine.intake_receipts; body jsonb;
++BEGIN
++    SELECT * INTO g FROM spine.intake_ground_revisions WHERE tenant_id=NEW.tenant_id AND ground_id=NEW.ground_id;
++    SELECT * INTO e FROM spine.emergency_engagements WHERE tenant_id=g.tenant_id AND engagement_id=g.engagement_id AND receipt_id=g.receipt_id;
++    SELECT * INTO i FROM spine.intake_receipts WHERE tenant_id=g.tenant_id AND receipt_id=g.receipt_id;
++    body=jsonb_build_object('generation','r3-intake-receipt/v1','scope',jsonb_build_object('kind','intake_receipt','receipt_id',g.receipt_id::text),
++        'receipt_id',g.receipt_id::text,'engagement_id',e.engagement_id::text,'revision',g.revision,
++        'decision_generation',i.decision_generation,'ground_id',g.ground_id::text,
++        '_actor',jsonb_build_object('type','system_job','ref','r3-receipt-intake'));
++    IF e.engagement_id IS NULL OR e.revision<>(SELECT count(*) FROM spine.intake_ground_revisions WHERE tenant_id=g.tenant_id AND receipt_id=g.receipt_id AND engagement_id=g.engagement_id)
++       OR NOT EXISTS(SELECT 1 FROM spine.event_staging s WHERE s.tenant_id=g.tenant_id AND s.staging_id=g.opened_staging_id
++          AND s.literal='redirect.engaged' AND s.payload=body) THEN
++        RAISE EXCEPTION 'Emergency ground requires current work and its exact staging receipt' USING ERRCODE='23514';
++    END IF;
++    RETURN NULL;
++END $$;
++CREATE CONSTRAINT TRIGGER receipt_ground_complete AFTER INSERT OR UPDATE ON spine.intake_ground_revisions
++DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION spine.check_ground_complete();
++ALTER TABLE spine.intake_ground_revisions ENABLE ALWAYS TRIGGER receipt_ground_complete;
++
++CREATE FUNCTION spine.guard_receipt_terminal() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
++BEGIN
++    IF NEW.base IS DISTINCT FROM OLD.base AND NEW.base IN ('resolved','closed_unverified','closed_not_campus','merged') THEN
++        PERFORM spine.receipt_rc();
++        IF spine.card_has_receipt_work(NEW.tenant_id,NEW.card_id) THEN
++            RAISE EXCEPTION 'Current emergency engagement remains owed' USING ERRCODE='23514';
++        END IF;
++    END IF;
++    IF NEW.overlay IS DISTINCT FROM OLD.overlay AND NEW.overlay IN ('contact_attempted','handoff_confirmed')
++       AND spine.card_has_receipt_generation(NEW.tenant_id,NEW.card_id) THEN
++        RAISE EXCEPTION 'Legacy handoff cannot act on receipt-generation work' USING ERRCODE='23514';
++    END IF;
++    RETURN NEW;
++END $$;
++CREATE TRIGGER receipt_terminal_guard BEFORE UPDATE ON spine.cards
++FOR EACH ROW EXECUTE FUNCTION spine.guard_receipt_terminal();
++ALTER TABLE spine.cards ENABLE ALWAYS TRIGGER receipt_terminal_guard;
++
++CREATE FUNCTION spine.guard_receipt_event() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE g spine.intake_ground_revisions; e spine.emergency_engagements; expected jsonb;
++BEGIN
++    IF NEW.literal IN ('redirect.deflection_sealed','redirect.contact_attempted','redirect.handoff_confirmed') AND NEW.card_id IS NOT NULL THEN
++        PERFORM spine.receipt_rc();
++        PERFORM 1 FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=NEW.card_id FOR NO KEY UPDATE;
++        IF spine.card_has_receipt_generation(NEW.tenant_id,NEW.card_id) THEN
++            RAISE EXCEPTION 'Legacy handoff cannot act on receipt-generation work' USING ERRCODE='23514';
++        END IF;
++    END IF;
++    IF NEW.literal<>'redirect.engaged' THEN RETURN NEW; END IF;
++    SELECT * INTO g FROM spine.intake_ground_revisions WHERE tenant_id=NEW.tenant_id AND ground_id=spine.try_uuid(NEW.payload->>'ground_id');
++    SELECT * INTO e FROM spine.emergency_engagements WHERE tenant_id=g.tenant_id AND engagement_id=g.engagement_id;
++    expected=jsonb_build_object('generation','r3-intake-receipt/v1',
++        'scope',jsonb_build_object('kind','intake_receipt','receipt_id',g.receipt_id::text),
++        'receipt_id',g.receipt_id::text,'engagement_id',g.engagement_id::text,'revision',g.revision,
++        'decision_generation','r3-receipt-entry/v1','ground_id',g.ground_id::text);
++    IF TG_TABLE_NAME='event_staging' THEN
++        IF g.opened_staging_id IS NOT NULL OR NEW.card_id IS DISTINCT FROM (SELECT original_card_id FROM spine.intake_receipts WHERE tenant_id=g.tenant_id AND receipt_id=g.receipt_id) THEN
++            RAISE EXCEPTION 'Engagement event requires its actual current subject' USING ERRCODE='23514';
++        END IF;
++        expected=expected||jsonb_build_object('_actor',jsonb_build_object('type','system_job','ref','r3-receipt-intake'));
++    ELSIF NEW.actor_type<>'system_job' OR NEW.actor_ref<>'r3-receipt-intake'
++       OR NEW.fold_staging_id IS DISTINCT FROM g.opened_staging_id THEN
++        RAISE EXCEPTION 'Engagement event requires its actual staged ground' USING ERRCODE='23514';
++    END IF;
++    IF g.ground_id IS NULL OR e.engagement_id IS NULL OR NEW.payload IS DISTINCT FROM expected THEN
++        RAISE EXCEPTION 'Engagement event requires its actual staged ground' USING ERRCODE='23514';
++    END IF;
++    RETURN NEW;
++END $$;
++CREATE TRIGGER receipt_event_shape BEFORE INSERT ON spine.event_staging
++FOR EACH ROW EXECUTE FUNCTION spine.guard_receipt_event();
++CREATE TRIGGER receipt_event_shape BEFORE INSERT ON spine.events
++FOR EACH ROW EXECUTE FUNCTION spine.guard_receipt_event();
++ALTER TABLE spine.event_staging ENABLE ALWAYS TRIGGER receipt_event_shape;
++ALTER TABLE spine.events ENABLE ALWAYS TRIGGER receipt_event_shape;
++
++CREATE VIEW spine.intake_receipt_input WITH (security_invoker=true) AS
++SELECT i.tenant_id,i.receipt_id,i.input_format,i.comparison_available,i.affirmative_request,i.normalizer_version,
++       COALESCE(p.source_channel,q.payload->>'source_channel',k.staging_row->'payload'->>'source_channel') AS source_channel,
++       COALESCE(p.verification_tier,q.payload->>'verification_tier',k.staging_row->'payload'->>'verification_tier') AS verification_tier,
++       CASE i.source_kind WHEN 'report' THEN p.reporter_ref WHEN 'overflow' THEN q.payload->>'reporter_ref' ELSE k.staging_row->'payload'->>'reporter_ref' END AS reporter_ref,
++       CASE i.source_kind WHEN 'report' THEN p.content_text WHEN 'overflow' THEN q.payload->>'content_text' ELSE k.staging_row->'payload'->>'content_text' END AS content_text,
++       CASE i.source_kind WHEN 'report' THEN p.occurred_at::text WHEN 'overflow' THEN q.payload->>'occurred_at' ELSE k.staging_row->'payload'->>'occurred_at' END AS occurred_at,
++       CASE i.source_kind WHEN 'report' THEN p.provenance WHEN 'overflow' THEN q.payload->'provenance' ELSE k.staging_row->'payload'->'provenance' END AS provenance
++FROM spine.intake_receipts i
++LEFT JOIN spine.intake_overflow q ON i.source_kind='overflow' AND q.tenant_id=i.tenant_id AND q.overflow_id=i.source_id AND q.intake_receipt_id=i.receipt_id
++LEFT JOIN spine.reports p ON i.source_kind='report' AND p.tenant_id=i.tenant_id AND p.report_id=i.source_id AND p.intake_receipt_id=i.receipt_id
++LEFT JOIN spine.staging_quarantine k ON i.source_kind='quarantine' AND k.tenant_id=i.tenant_id AND k.quarantine_id=i.source_id AND k.intake_receipt_id=i.receipt_id
++WHERE (q.overflow_id IS NOT NULL OR p.report_id IS NOT NULL OR k.quarantine_id IS NOT NULL);
++GRANT SELECT ON spine.intake_receipt_input TO spine_app;
++
++INSERT INTO spine.event_literals(literal,namespace,added_version,note)
++VALUES('redirect.engaged','redirect','r3-receipt/v1','Prospective receipt-time emergency duty; never contact');
++-- Preserve every inherited branch of card_scope and add only this typed subject.
++DO $$ DECLARE old_expression text; BEGIN
++    SELECT pg_get_expr(conbin,conrelid) INTO old_expression FROM pg_constraint
++     WHERE conrelid='spine.events'::regclass AND conname='card_scope';
++    IF old_expression IS NULL THEN RAISE EXCEPTION 'Existing event scope is unavailable'; END IF;
++    ALTER TABLE spine.events DROP CONSTRAINT card_scope;
++    EXECUTE 'ALTER TABLE spine.events ADD CONSTRAINT card_scope CHECK ((' || old_expression || ') OR (card_id IS NULL AND literal=''redirect.engaged'' AND payload->>''generation''=''r3-intake-receipt/v1'' AND payload->''scope''->>''kind''=''intake_receipt''))';
++END $$;
++COMMIT;

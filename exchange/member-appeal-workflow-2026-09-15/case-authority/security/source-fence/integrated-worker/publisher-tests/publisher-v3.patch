@@ -1,0 +1,98 @@
+--- test_publisher_integration_v2.py
++++ test_publisher_integration_v3.py
+@@ -34,6 +34,7 @@
+     'test_outer_rollback_and_other_connection_visibility_remain_honest',
+     'test_actual_pending_share_and_publisher_orders_commit_or_rollback',
+     'test_opposing_two_row_orders_serialize_without_database_deadlock',
++    'test_waited_source_values_determine_publication_order',
+ )
+ 
+ 
+@@ -330,7 +331,7 @@
+                     self.record('publisher_share_schedule', first=first, commit=commit,
+                                 source_count=len(self.state(card)[3]), all_published=True)
+ 
+-    def blocked_by_one_of(self, job, owners, *, schedule):
++    def blocked_by_one_of(self, job, owners, *, schedule, query_prefix=None):
+         # PostgreSQL may report the row holder or a preceding tuple-lock waiter.
+         # Either real edge in this exact chain is valid; B is proved separately.
+         deadline, throttle = fixture.time.monotonic() + 3, fixture.threading.Event()
+@@ -341,7 +342,7 @@
+                 self.assertEqual(row[1], 'Lock')
+                 # pg_stat_activity defaults to 1024 captured bytes. The actual
+                 # FOR SHARE lies beyond that; identify its bound leading CTE.
+-                prefix = ("WITH pending AS MATERIALIZED ( SELECT s.staging_id, "
++                prefix = query_prefix or ("WITH pending AS MATERIALIZED ( SELECT s.staging_id, "
+                           "CASE WHEN jsonb_typeof(s.payload->'_actor') = 'object'")
+                 self.assertTrue(' '.join(row[3].split()).startswith(prefix))
+                 self.record('blocked', schedule=schedule, waiting_pid=job.pid,
+@@ -354,7 +355,7 @@
+     def test_opposing_two_row_orders_serialize_without_database_deadlock(self):
+         card = self.card(); one = self.stage_actual(card); two = self.stage_actual(card)
+         a, b = sorted((one[0], two[0]), reverse=True)
+-        # Fixture-only clocks make fold A→B oppose ratifier UUID order B→A.
++        # Fixture-only clocks require publication A→B while ratifier locks B→A.
+         self.owned(self.app, lambda c: c.execute('UPDATE spine.event_staging SET created_at=CASE '
+             'WHEN staging_id=%s THEN %s ELSE %s END WHERE staging_id=ANY(%s::uuid[])',
+             (a, fixture.NOW, fixture.NOW + timedelta(seconds=1), [a, b])))
+@@ -375,9 +376,13 @@
+             self.blocked(publishing, self.app.info.backend_pid, schedule={'phase':'fold_waits_A'})
+             ratifying = self.start(ratifier)
+             self.blocked_by_one_of(ratifying, (self.app.info.backend_pid, publishing.pid),
+-                                   schedule={'phase':'ratifier_waits_A'})
++                                   schedule={'phase':'ratifier_pending_wait'})
+             probe = self.start(probe_b)
+-            self.blocked(probe, ratifying.pid, schedule={'phase':'real_ratifier_holds_B'})
++            # Observe either implementation's actual B-wait blocker. The outcome
++            # obligations below are identical for the failed baseline and cure.
++            self.blocked_by_one_of(probe, (publishing.pid, ratifying.pid),
++                schedule={'phase':'actual_B_blocker'},
++                query_prefix='SELECT staging_id FROM spine.event_staging WHERE tenant_id=')
+             self.assertTrue(self.observer.execute('SELECT pg_cancel_backend(%s)', (probe.pid,)).fetchone()[0])
+             self.finish(probe, error=psycopg.errors.QueryCanceled)
+         # Never accept or xfail a 40P01/lock timeout. A source-visibility refusal
+@@ -386,13 +391,42 @@
+         self.assertEqual(result, {'sealed':2, 'quarantined':0})
+         disposition = self.permitted_producer_result(ratifying, card, 2)
+         self.assertEqual(self.actual_fold(), {'sealed':1, 'quarantined':0})
+-        self.assertEqual(len(self.assert_chain()), 3)
++        rows = self.assert_chain()
++        self.assertEqual(len(rows), 3)
++        self.assertEqual([row[10] for row in rows[:2]], [a, b])
+         with self.observed(): self.assertFalse(self.selected(card)['deferred'])
+         self.record('opposing_order_serialization', publisher='committed', producer=disposition,
+                     no_database_deadlock=True, source_count=3)
+ 
+ 
++    def test_waited_source_values_determine_publication_order(self):
++        card = self.card(); one = self.stage_actual(card); two = self.stage_actual(card)
++        a, b = sorted((one[0], two[0]))
++        self.owned(self.app, lambda c: c.execute('UPDATE spine.event_staging SET created_at=CASE '
++            'WHEN staging_id=%s THEN %s ELSE %s END WHERE staging_id=ANY(%s::uuid[])',
++            (a, fixture.NOW, fixture.NOW + timedelta(seconds=1), [a, b])))
++        def publisher(c, job):
++            with tenancy.tenant_transaction(c, tenant_id=self.tenant): return self.actual_fold(c)
++        with self.held(self.app, self.tenant):
++            # Both implementations sort A first in their initial snapshot. The
++            # real locking read must return its changed clock and actor on wake.
++            self.app.execute("UPDATE spine.event_staging SET created_at=%s, "
++                "payload=jsonb_set(payload,'{_actor,ref}',to_jsonb(%s::text)) "
++                "WHERE tenant_id=%s AND staging_id=%s",
++                (fixture.NOW + timedelta(seconds=2), 'fictional-refreshed-keeper', self.tenant, a))
++            publishing = self.start(publisher)
++            self.blocked(publishing, self.app.info.backend_pid,
++                         schedule={'phase':'publisher_waits_for_actual_source_edit'})
++        self.assertEqual(self.finish(publishing), {'sealed':2, 'quarantined':0})
++        rows = self.assert_chain()
++        self.assertEqual([row[10] for row in rows], [b, a])
++        self.assertEqual((rows[-1][4], rows[-1][5]), ('human', 'fictional-refreshed-keeper'))
++        self.assertEqual(self.actual_fold(), {'sealed':0, 'quarantined':0})
++        self.record('waited_source_publication', current_actor=True,
++                    current_clock_order=True, sealed_once=True)
++
++
+ def load_tests(loader, standard_tests, pattern):
+-    # Intentionally select only this exact new inventory. The inherited nine
++    # Intentionally select only this exact successor inventory. The inherited nine
+     # structural tests retain their own frozen suite and historical evidence.
+     return unittest.TestSuite(PublisherIntegrationContracts(name) for name in METHODS)

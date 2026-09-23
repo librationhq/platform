@@ -1,0 +1,13 @@
+{
+  "all_frozen_inputs_unchanged": true,
+  "removed_owned_artifacts": [
+    "cache",
+    "node_modules symlink only"
+  ],
+  "completed_subprocesses": {
+    "ordinary01": 0,
+    "types01": 0,
+    "independent01": 0
+  },
+  "outstanding_owned_jobs": 0
+}

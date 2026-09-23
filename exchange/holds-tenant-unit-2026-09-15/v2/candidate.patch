@@ -1,0 +1,36 @@
+--- a/packages/spine/tests/test_holds_review.py
++++ b/packages/spine/tests/test_holds_review.py
+@@ -124,7 +124,7 @@
+         @contextmanager
+         def connection(tenant):
+             with original(tenant) as c:
+-                c.execute("SET statement_timeout='6000ms'")
++                c.execute("SET LOCAL statement_timeout='6000ms'")
+                 opened.append(c);entered.set();yield c
+         def verify_at(token):
+             with patch.object(session.time,'time',return_value=clock[0]):return verify(token)
+--- a/packages/spine/tests/test_holds_transactions.py
++++ b/packages/spine/tests/test_holds_transactions.py
+@@ -60,6 +60,8 @@
+         with ConnectionPool(db_util.DSN, kwargs={'autocommit': True}, min_size=1,
+                             max_size=1, timeout=0.5, configure=configure) as pool:
+             pool.wait(timeout=5)
++            with pool.connection() as conn:
++                initial_timeout = conn.execute('SHOW statement_timeout').fetchone()
+             with patch.object(db, '_connection', pool.connection), \
+                     patch.object(console_api, 'locked_holds_review', checked):
+                 yield pool
+@@ -71,10 +73,12 @@
+                 ).fetchone(), ('', ''))
+                 self.assertEqual(conn.execute('SELECT current_user,rolsuper,rolbypassrls '
+                     'FROM pg_roles WHERE rolname=current_user').fetchone(), ('spine_app', False, False))
++                self.assertEqual(conn.execute('SHOW statement_timeout').fetchone(), initial_timeout)
+                 self.assertTrue(backends)
+                 self.assertEqual(set(backends), {conn.info.backend_pid})
+             observations.append({'case': self.id(), 'review_calls': len(backends),
+-                                 'physical_backends': 1, 'idle_context_empty': True})
++                                 'physical_backends': 1, 'idle_context_empty': True,
++                                 'statement_timeout_before_and_after': initial_timeout[0]})
+ 
+     def test_all_three_acts_use_one_owned_backend(self):
+         with self._pooled():

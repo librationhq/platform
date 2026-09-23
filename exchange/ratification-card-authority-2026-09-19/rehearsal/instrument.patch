@@ -1,0 +1,137 @@
+--- exchange/ratification-operation-identity-2026-09-19/rehearsal/run_db-v2.py
++++ exchange/ratification-card-authority-2026-09-19/rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""Prospective operation-identity rehearsal; whole subjects, exact owned DB."""
++"""Prospective card-authority rehearsal; six whole modules, exact owned DB."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION-v2.json'
+-SELECTION_SHA = '7bd23da86ca1f8c8ddf108882e7990462ab4cf1910d71c66c31c5cdecf700614'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = 'a673179f9ca2bcbbbcaea199e5795857db742557023e9762a6408d20beb1c3eb'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -73,17 +73,17 @@
+                != prep['schema_materialized_sha256']):
+         raise RuntimeError('Exact reviewed schema recipe differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 13 or len(sql) != 134 or prep['module_count'] != 13
+-            or prep['schema_count'] != 134 or len(prep['test_ids']) != 7
+-            or len(set(prep['test_ids'])) != 7 or selection['test_ids'] != prep['test_ids']
++    if (len(imports) != 6 or len(sql) != 134 or prep['module_count'] != 6
++            or prep['schema_count'] != 134 or len(prep['test_ids']) != 16
++            or len(set(prep['test_ids'])) != 16 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9861
++            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9866
+             or selection['expected_sql_count'] != 134
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+-                   for item in imports.values()) != 5):
++                   for item in imports.values()) != 2):
+         raise RuntimeError('Exact module, SQL, initializer, test or configuration inventory differs.')
+     if selection['app_username'] != 'spine_app' or selection['app_password'] != prep['configuration']['app_password']:
+         raise RuntimeError('The fictional ordinary-role identity changed.')
+@@ -157,7 +157,7 @@
+                 return importlib.util.spec_from_loader(fullname, Loader(), origin=path,
+                     is_package=Path(path).name == '__init__.py')
+             if fullname == 'packages' or fullname.startswith(('packages.', 'appeal_', 'worker_',
+-                    'machine_', 'ratification_', 'publisher_', 'verification_', 'operation_')):
++                    'machine_', 'ratification_', 'publisher_', 'verification_', 'operation_', 'card_authority_')):
+                 raise ImportError('Unselected repository import: ' + fullname)
+             return None
+     sys.meta_path.insert(0, Subjects)
+@@ -167,8 +167,8 @@
+ 
+ 
+ def child(runner_sha, prerequisite_sha, port):
+-    record = {'passed': False, 'forbidden_calls': [], 'audit_refusals': []}
+-    helper = check = guard = None
++    record = {'passed': False, 'audit_refusals': []}
++    helper = check = None
+     items, threads_before = [], None
+     started = time.monotonic()
+     try:
+@@ -205,29 +205,11 @@
+         record['public_default_ca_before_subject'] = public_ca_observation(selection)
+         test = subject_modules(selection, check)
+         record['public_default_ca_after_subject'] = public_ca_observation(selection)
+-        # No pipeline/provider/worker/anchor module belongs to this thirteen-module
+-        # closure. Refuse the generic engine's routing entries; ratify and
+-        # commit_action remain the real selected producer functions.
+-        apply_module = sys.modules['packages.spine.route.apply']
+-        functions = [getattr(apply_module, name) for name in ('route_card', 'override')]
+-        for function in functions:
+-            if (not isinstance(function, types.FunctionType) or hasattr(function, '__wrapped__')
+-                    or Path(function.__code__.co_filename).resolve()
+-                       != Path(selection['imports']['packages.spine.route.apply']['path'])):
+-                raise RuntimeError('Forbidden entry is not its selected source function.')
+-        forbidden = {fn.__code__: fn.__module__ + '.' + fn.__qualname__ for fn in functions}
+-        if len(forbidden) != 2:
+-            raise RuntimeError('Finite forbidden entries are not distinct.')
++        # This closure contains no route, worker, provider or anchor source.
++        # Whole-module import selection rejects those paths; there are no
++        # uncalled product functions inside a selected module to trace-guard.
+         if sys.gettrace() is not None or threading.gettrace() is not None:
+-            raise RuntimeError('An ambient trace would obscure the finite call guard.')
+-        def call_guard(frame, event, arg):
+-            if event == 'call' and frame.f_code in forbidden:
+-                record['forbidden_calls'].append(forbidden[frame.f_code])
+-                raise RuntimeError('Outside selected verification calls: ' + forbidden[frame.f_code])
+-            return None  # No line/return tracing or changes to the tests' own profiles.
+-        guard = call_guard
+-        sys.settrace(guard); threading.settrace(guard)
+-        record['forbidden_code_identities'] = sorted(forbidden.values())
++            raise RuntimeError('An ambient trace would obscure this finite rehearsal.')
+         test.configure(admin_dsn=f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+             app_dsn=f"postgresql://{selection['app_username']}:{selection['app_password']}@127.0.0.1:{port}/postgres?connect_timeout=3")
+         suite = unittest.defaultTestLoader.loadTestsFromModule(test)
+@@ -235,14 +217,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact seven identities.')
++            raise RuntimeError('Discovered tests differ from the exact sixteen identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 7 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 16 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}
+@@ -255,12 +237,10 @@
+             record['threads_after_cleanup'] = [{'name': t.name, 'alive': t.is_alive(), 'daemon': t.daemon}
+                 for t in sorted(observed, key=lambda t: (t.name, t.ident or 0))]
+             record['unexpected_live_threads'] = [t.name for t in threading.enumerate() if t not in threads_before]
+-            record['call_guard_intact_through_cleanup'] = guard is not None and sys.gettrace() is guard and threading.gettrace() is guard
++            record['test_traces_restored'] = sys.gettrace() is None and threading.gettrace() is None
+             record['test_profiles_restored'] = sys.getprofile() is None and threading.getprofile() is None
+-            if guard is not None:
+-                sys.settrace(None); threading.settrace(None)
+             record['passed'] = bool(record['passed'] and not record['unexpected_live_threads']
+-                and record['call_guard_intact_through_cleanup'] and record['test_profiles_restored'])
++                and record['test_traces_restored'] and record['test_profiles_restored'])
+         if check is not None:
+             try:
+                 helper.load_manifest(PREFLIGHT_SHA, RUNTIME_SHA)
+@@ -283,7 +263,7 @@
+         record['input_drift'] = helper.drift(items) if helper is not None else ['Bindings incomplete.']
+         record['cache_created'] = (OUTPUT / 'child-pycache-absent').exists()
+         record['passed'] = bool(record['passed'] and not record['runtime_drift'] and not record['input_drift']
+-            and not record['cache_created'] and not record['forbidden_calls'] and not record['audit_refusals'])
++            and not record['cache_created'] and not record['audit_refusals'])
+         record['elapsed_seconds'] = time.monotonic() - started
+         (OUTPUT / 'child-results.json').write_text(json.dumps(record, indent=2) + '\n')
+     return 0 if record['passed'] else 1

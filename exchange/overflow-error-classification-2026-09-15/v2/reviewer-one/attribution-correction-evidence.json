@@ -1,0 +1,25 @@
+{
+  "type": "Report-author attribution correction only",
+  "author": "/root/dispatch_refusal_independent",
+  "correction": {
+    "path": "ATTRIBUTION-CORRECTION.md",
+    "sha256": "079f234d073daa91dc11534db5aae620ce3e0f96f2e5ec5a22ce51250aacfc09"
+  },
+  "preserved_review": {
+    "REPORT.md": "7447eb4c86913971696a979142eab34206b5599c54299e0e6a95261a0cbdc265",
+    "evidence-manifest.json": "f99f1f9b121895298403ce7041fbe9dd412eae3d04413d7ce839e270ee1429fc"
+  },
+  "exact_original_sentence": "Root's24-method run and maker's baseline are not my executions.",
+  "actual_executor": "/root/holds_independent_review_two",
+  "root_role": "Read and hash-verified the 24-method maker capture, as clarified by root.",
+  "maker_capture": {
+    "README.md": "bbbc82280b80f1426614f5b1b2f71338e655a4374fbf8a498aa29384b5840de1",
+    "evidence-manifest.json": "6f8d8c2540716256b6622e77223d2b368b7028350e904a279b83dd315b74a4f6",
+    "candidate01/results.json": "9bd094c932b30aa929c0191f1950f258a96578ed31bf55738cf734d11210a91d",
+    "candidate01/tests.txt": "235bf5c7693b198365fe4570d3d9110ac9f7f82b3ee01c5e06a4e0fa01035cf8",
+    "candidate-transcript.txt": "b2b94af7950c7419dd23ab99a72e0623f293491b7b256a848c90ab95f575762c"
+  },
+  "verdict_unchanged": "APPROVED for cumulative3 only",
+  "reviewer_executed_methods_unchanged": 9,
+  "no_rerun_or_source_change": true
+}

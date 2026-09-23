@@ -1,0 +1,25 @@
+{
+  "all_patch_and_source_hashes_match": true,
+  "cleanup_capture_asserted": true,
+  "evidence_sha256": {
+    "CONTRACT.md": "a6b983e83e06c671b36da576963cd66e91528580afafbbe7641ebc71266a4cb1",
+    "baseline-pg.txt": "1d54d6042dcb11db83f3e69ce1adbfb4cc889bee6a926c30b769f7cda7dccae2",
+    "build.py": "a0e69483142cfbfb1c215cb98fcccc5a865e69947e9741d67afb69cde91e1ca1",
+    "candidate.patch": "88a5499af1e7a40be362a5c919051c22b7da0f2fe715ebdb2373fa9338a0a6d8",
+    "final-tests.txt": "126e02c77f42077b0b298091f7e942a5f42a3beda5d050bb89e5c6c40ec9286c",
+    "freeze_packet.py": "a8c97286e8de63ff1e634eedb326613e1b94af9190380be94d290904c81b6fc5",
+    "own-delta.patch": "0d4ae276d5a99db2518ae1c1c98fcd37940affce29424ef74efde83ebf50f485",
+    "primitive-probe.txt": "ba768486dbd661f3c725262a3911e07ba99cb73c1daa8d0f40f7bbab0086086b",
+    "primitive-regression-red.txt": "1fe74c8794c560474ccbcfa44d0c372545fd918fe72af969377d95dc56f0a9e7",
+    "reconstruction.json": "2b1eaffced68bd683fa23346c5958662d7ec2eaa3dc1bd6ae2d24e04f3751300",
+    "run.py": "6a0e68545cc7624ca9e1d80bd4afb78cb39fbf50b82d8a0d53e453d60dbde934",
+    "source-manifest.json": "e13772753b8bdf15d76f1b46e3addb15adbdca1a835a1c4e92c5ca8c726288a2"
+  },
+  "frozen_actual_originals_verified": 21,
+  "open_performer_unchanged": true,
+  "python": "3.12.14",
+  "seconds": 111.382,
+  "source_targets_verified_after_run": 31,
+  "tests": 103,
+  "worker": 4286
+}

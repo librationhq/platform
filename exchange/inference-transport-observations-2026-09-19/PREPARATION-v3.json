@@ -1,0 +1,188 @@
+{
+  "format": "inference-transport-observations/v3",
+  "scope": "T0 source/test preparation, prospective T2. Unexecuted, fictional loopback only; no qualification or recording authority.",
+  "required_selected_modules": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand": {
+      "path": "packages/spine/understand/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/runs.py",
+      "bytes": 24669,
+      "sha256": "8e0e08068a5ee5e4cf585b22014b64ad742bea5fe5cfe0a8c501fd285a6b80b4"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "packages/spine/understand/contracts.py",
+      "bytes": 21827,
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
+    },
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.understand.client": {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate03/client.py",
+      "bytes": 46290,
+      "sha256": "6463f266dc39d550b5fbd4357166220298ee7219b2dcf0f85e827e08293ca657"
+    },
+    "packages.spine.understand.provider": {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate02/provider.py",
+      "bytes": 13383,
+      "sha256": "9eaba0c1b49948fd057eacef49c51a72b48d0348f2706d4e3b8586de4e21e108"
+    },
+    "transport_observation_contracts": {
+      "path": "exchange/inference-transport-observations-2026-09-19/tests/test_transport_observations_v2.py",
+      "bytes": 31868,
+      "sha256": "80e88181183576c131a840c411c6c6e77eb34d7c731c1213a0f53e0cda4116ef"
+    }
+  },
+  "module_count": 10,
+  "empty_initializers": 3,
+  "test_ids": [
+    "transport_observation_contracts.TransportObservationTests.test_complete_protocols_preserve_usage_prompt_boundary_and_compatibility",
+    "transport_observation_contracts.TransportObservationTests.test_empty_repeated_conflicting_and_invalid_identities_never_last_win",
+    "transport_observation_contracts.TransportObservationTests.test_identity_count_and_byte_overflow_keep_refusal_in_same_frame",
+    "transport_observation_contracts.TransportObservationTests.test_both_protocols_flag_malformed_and_overflow_usage_without_erasing_counts",
+    "transport_observation_contracts.TransportObservationTests.test_refusal_markers_continue_to_terminal_and_actual_final_usage",
+    "transport_observation_contracts.TransportObservationTests.test_refusal_and_provider_error_coexist_without_error_prose",
+    "transport_observation_contracts.TransportObservationTests.test_refusal_truncation_and_real_partial_chunk_failure_preserve_facts",
+    "transport_observation_contracts.TransportObservationTests.test_refusal_watchdog_exit_keeps_facts_and_reaps_actual_watchdog",
+    "transport_observation_contracts.TransportObservationTests.test_hard_budget_is_not_rearmed_by_continuous_progress",
+    "transport_observation_contracts.TransportObservationTests.test_http_failure_is_numeric_and_not_safety_refusal",
+    "transport_observation_contracts.TransportObservationTests.test_real_assembly_failure_keeps_completed_wire_observation",
+    "transport_observation_contracts.TransportObservationTests.test_existing_wire_caps_are_enforced_without_target_replacement",
+    "transport_observation_contracts.TransportObservationTests.test_unrequested_fallback_keeps_model_boundary_and_refuses_unsupported_mode",
+    "transport_observation_contracts.TransportObservationTests.test_private_assembler_projection_uses_consistency_and_usage_rules",
+    "transport_observation_contracts.TransportObservationTests.test_observation_values_are_frozen_slotted_and_exactly_typed",
+    "transport_observation_contracts.TransportObservationTests.test_request_bytes_are_frozen_before_progress_callback_and_no_reconnect",
+    "transport_observation_contracts.TransportObservationTests.test_malformed_known_protocol_frames_cannot_hide_after_valid_identity",
+    "transport_observation_contracts.TransportObservationTests.test_actual_watchdog_orders_expired_progress_and_terminal_stop",
+    "transport_observation_contracts.TransportObservationTests.test_actual_request_encoding_time_is_inside_original_deadline",
+    "transport_observation_contracts.TransportObservationTests.test_documented_refusal_deltas_are_progress_but_do_not_extend_hard_cap"
+  ],
+  "test_count": 20,
+  "suite_alias": "transport_observation_contracts",
+  "source_references": {
+    "client_predecessor": {
+      "path": "packages/spine/understand/client.py",
+      "bytes": 33457,
+      "sha256": "7affff7973b5058c1202f24e8faa259eb337a909f02fb91e5cdc823d499286f8"
+    },
+    "provider_predecessor": {
+      "path": "packages/spine/understand/provider.py",
+      "bytes": 16149,
+      "sha256": "655afe9a5720d628742cf849a1442ba014640a9b5f01bcbad86555768730b184"
+    },
+    "preserved_client01": {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate01/client.py",
+      "bytes": 41657,
+      "sha256": "647c290f7aea128a260a5c3efb01a75af84b3c7d4442f37cc661fd0ab61fd008"
+    },
+    "preserved_provider01": {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate01/provider.py",
+      "bytes": 13383,
+      "sha256": "9eaba0c1b49948fd057eacef49c51a72b48d0348f2706d4e3b8586de4e21e108"
+    },
+    "preserved_tests01": {
+      "path": "exchange/inference-transport-observations-2026-09-19/tests/test_transport_observations.py",
+      "bytes": 25931,
+      "sha256": "4b75255fa8d21b4ecdf23f4e1d2e7648c900a59cbb4afd863ecddd76a91ef603"
+    },
+    "q5": {
+      "path": "exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md",
+      "bytes": 13402,
+      "sha256": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676"
+    },
+    "base_selection": {
+      "path": "exchange/understanding-pass-orchestration-2026-09-19/tests/PREPARATION-v3.json",
+      "bytes": 62983,
+      "sha256": "587681295cc096c028c72fa96b56bddb8981a4bc7488e3a1b71cf0282375585c"
+    },
+    "selected_old_pipeline_incompatible": {
+      "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate02/pipeline.py",
+      "bytes": 96165,
+      "sha256": "6c80bf368e17197a444962bdd56610b81c498a6519cc1cd661f56df148c2772c"
+    },
+    "http_client_auto_open_source": {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/http/client.py",
+      "bytes": 59574,
+      "sha256": "c2c0694155837d72fc710a4138e5d1e53ae1a652b117a2e23a5b1b0db527a0f9"
+    },
+    "upstream_loopback_pattern_provider": {
+      "path": "packages/spine/tests/test_provider.py",
+      "bytes": 24928,
+      "sha256": "f33a2eb70f4db4f1313c57c52c42165d26528e445cd4fff8a7fccc838d41e9bf"
+    },
+    "upstream_loopback_pattern_client": {
+      "path": "packages/spine/tests/test_client.py",
+      "bytes": 48000,
+      "sha256": "0a7dd0398e2fa7ac188fcf3f9c59e776821b6f0d864130196632c09605056392"
+    },
+    "runtime_manifest": {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME-v2.json",
+      "bytes": 156198,
+      "sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946"
+    },
+    "preserved_client02": {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate02/client.py",
+      "bytes": 46215,
+      "sha256": "0bda2c0139095d3326aaffbdcab7e5f450d0318c24c5f124971822dc4835f971"
+    },
+    "clock_cure": {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate03/client-clock-cure.patch",
+      "bytes": 1964,
+      "sha256": "1b7244ca939fcac621d31e5bdc07df5962535b3b9c4522dee10c826c1da67986"
+    }
+  },
+  "runtime_needs": [
+    "qualified stdlib http.client/socket/threading/json/dataclasses",
+    "actual selected Prompt module imports Pydantic and Psycopg; no DB entry permitted"
+  ],
+  "allowed_test_activity": [
+    "owned AF_INET 127.0.0.1 ephemeral single-request HTTP listeners and connections",
+    "owned local socketpair",
+    "tracked fixture and watchdog threads with finite joins"
+  ],
+  "excluded": [
+    "external network or DNS",
+    "TLS/CA qualification",
+    "provider keys or live endpoints",
+    "subprocess",
+    "SQL/DB",
+    "worker/pipeline entry",
+    "runs.record_step and its function-local pass_basis import"
+  ],
+  "limits": {
+    "frame_bytes": 4194304,
+    "stream_bytes": 8388608,
+    "distinct_identities": 32,
+    "identity_utf8_bytes": 256,
+    "max_observed_tokens": 9223372036854775807,
+    "watchdog_join_seconds": 0.25,
+    "fixture_join_seconds": 3
+  },
+  "static_checks": {
+    "target_imports_or_execution": false,
+    "syntax": "all ten selected whole modules parsed using ast.parse",
+    "source_changes": "complete client/provider successors; actual dependency modules unchanged",
+    "expected_failed_baseline": "new API absent; old conflicting model projection/refusal/usage/watchdog behavior may be challenged with focused compatible cases, not yet executed",
+    "clock_cure": "One actual sample per synchronized watchdog decision; unchanged20 realclocktests; no targetexecution."
+  }
+}

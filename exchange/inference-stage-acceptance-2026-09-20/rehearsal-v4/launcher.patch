@@ -1,0 +1,78 @@
+--- exchange/inference-stage-acceptance-2026-09-20/rehearsal-v3/run_db.py
++++ exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/run_db.py
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'd48d262dd5d53c2f6664aba343e52b054676d2d12628e730fd1cc723423d5460'
++SELECTION_SHA = '32ae2574eeea72b03fa16ce62eb7ae6ebe7e38d51dbe4173dadb1b04e9e2f3d9'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+--- exchange/inference-stage-acceptance-2026-09-20/rehearsal-v3/SELECTION.json
++++ exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/SELECTION.json
+@@ -45,9 +45,9 @@
+   ],
+   "scope": "Fictional dependency-free U1 usable-result recording with original dispatch regressions: exact owned completion, current qualification/source checks, atomic run/event/association, real rollback and lost-COMMIT acknowledgment, immutable historical reconciliation. No production identity, full pipeline, priced-spend completeness, landing or full-platform qualification.",
+   "preparation": {
+-    "path": "exchange/inference-stage-acceptance-2026-09-20/tests/PREPARATION-v3.json",
+-    "bytes": 77490,
+-    "sha256": "a5c0c0762c83625ec013484b9226ac571b1a34c1303d0b8df2a682a52435ac83"
++    "path": "exchange/inference-stage-acceptance-2026-09-20/tests/PREPARATION-v4.json",
++    "bytes": 78922,
++    "sha256": "4d1181ca7d95ec3a014a3ef5068f70f569aac8d8d871c79cd33ffc72f9987fb2"
+   },
+   "adaptation_reference": {
+     "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v2/run_db.py",
+@@ -251,9 +251,9 @@
+       "sha256": "2d35be776d51f6cc1d11599c0f42dba7192c99b449701c8684a811220e2e4187"
+     },
+     "inference_stage_acceptance_contracts": {
+-      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v3.py",
+-      "bytes": 36743,
+-      "sha256": "6144d577f6e97653adf18bb69b2f16b136afd27585eaf4e43e8cd32576ae1cc9"
++      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v4.py",
++      "bytes": 38518,
++      "sha256": "a34015e05b0b6bf879eb61c52c249dfe938de04c69c2d665ebc7be9bf851d2f1"
+     },
+     "inference_stage_acceptance_wire": {
+       "path": "exchange/inference-stage-acceptance-2026-09-20/tests/acceptance_wire_fixture.py",
+@@ -1124,6 +1124,26 @@
+       "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v2/OUTCOME-run01.md",
+       "bytes": 8186,
+       "sha256": "fc066d462bb9f7f60e8d6307010d55a6279cc87d52dfcb624f9a65f4207bd88f"
++    },
++    {
++      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/BINDINGS-v4.json",
++      "bytes": 4247,
++      "sha256": "db06da0444697f79df44db0e3d2babf5e53075d900e5c010bda321ad6a7d8d4a"
++    },
++    {
++      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/README-v4.md",
++      "bytes": 2323,
++      "sha256": "b25d187a46be5f5f8ec2ec1ca4413dbb4c3a72e73da878d45e6bc86f0f8c8f3b"
++    },
++    {
++      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test-identity-usage-v4.patch",
++      "bytes": 3756,
++      "sha256": "360abd316a515554e1d2199240c1bedba78b23ff5254c48e1b2c7eb5ed88922d"
++    },
++    {
++      "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v3/OUTCOME-run01.md",
++      "bytes": 8507,
++      "sha256": "d35e4998c5d7c4b465c523d640ca3f52867a07baa9f2883e7150b7b60caa15a5"
+     }
+   ],
+   "budgets": {
+@@ -1133,8 +1153,8 @@
+     "clock_replaced": false
+   },
+   "instrument_predecessor_selection": {
+-    "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v2/SELECTION.json",
+-    "bytes": 45724,
+-    "sha256": "0bbd38ecf879ec27b7c28a09fb1d5699f427c16b42503d362c5da87ab2bbc737"
++    "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v3/SELECTION.json",
++    "bytes": 47359,
++    "sha256": "d48d262dd5d53c2f6664aba343e52b054676d2d12628e730fd1cc723423d5460"
+   }
+ }

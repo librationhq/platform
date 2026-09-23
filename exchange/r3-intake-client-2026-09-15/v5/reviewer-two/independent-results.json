@@ -1,0 +1,21 @@
+{
+  "command": [
+    "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+    "run",
+    "--config",
+    "independent.config.mts",
+    "--configLoader",
+    "runner",
+    "--reporter",
+    "verbose",
+    "--reporter",
+    "json",
+    "--outputFile.json",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v5/reviewer-two/independent-tests.json"
+  ],
+  "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v5/reviewer-two/web",
+  "exit_code": 0,
+  "seconds": 1.8591745420126244,
+  "log_sha256": "82c4fbf2c57e20cf7b10474d53ddea50c4cd1258e43583e732e71352f6f31ec4"
+}

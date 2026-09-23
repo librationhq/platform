@@ -1,0 +1,97 @@
+{
+  "scope": "T0/off-cliff source-only operator grant preparation; no code/runtime/production-authority approval",
+  "subject": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/assessment/REPORT.md",
+    "sha256": "321c84deb9211542df3dded555df2f994fcaf77142dd87ba12d3ce58bcd9ff02"
+  },
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/assessment/REPORT.md",
+      "sha256": "1a200def65093674999de0fa6ea14629ef6f8cdb045791ca668051b963aa2e79",
+      "read_scope": "full; case/action matrix and bounded task basis"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/assessment/REPORT.md",
+      "sha256": "da5da6e43e73cc2ac47295aa7c32acabf507be3c065a1b1737d8cf7cb9c82d8b",
+      "read_scope": "full; identity admission design and lock limitations"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/authorization-review/REPORT.md",
+      "sha256": "883a5f535f2e1f89d212663d246733a8182a2d68dc758d2c43fe5b8933cb2aab",
+      "read_scope": "full; named authorization precedents and gaps"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+      "read_scope": "identity, signing, directory and action-admission functions; surrounding module documentation/routes; not imported"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate04/responsibility.py",
+      "sha256": "8b137ab2dd40ee37f40aa696a022feba2d9eb05cf480d2961f83e2f50b17a2cb",
+      "read_scope": "full; trusted transition API, CAS, appeal then staging fences"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058",
+      "read_scope": "full; tenant keys, append trigger, immutable revisions/current view"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+      "read_scope": "lines 90\u2013170, 1010\u20131105, 1785\u20131845; shield/current ancestry, standing appeals, durable identity and role scopes"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "read_scope": "appeal base schema and historical report/intake constraints; previously read"
+    },
+    {
+      "path": "db/migrations/0028_the_evidence_and_its_read_time_shield.sql",
+      "sha256": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb",
+      "read_scope": "current ancestry fail-closed evidence view and exact SQL definition"
+    },
+    {
+      "path": "db/migrations/0029_the_shield_learns_about_shredding.sql",
+      "sha256": "b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff",
+      "read_scope": "full; successor evidence view and shred/ancestry withholding"
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "read_scope": "full; actual directory is identity, not case/action grant storage"
+    },
+    {
+      "path": "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+      "sha256": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736",
+      "read_scope": "full; institution-seated subject and no auto-provisioning"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+      "read_scope": "lines 2850\u20132915; named current assignee acknowledgment precedent only"
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "read_scope": "previously fully read; actual owned tenant transaction contract"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "read_scope": "selected exact origin/ancestry SQL; previously fully read and successor evidence view reread here"
+    },
+    {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5",
+      "read_scope": "schema only, previously fully read; receipt/report participating-writer order; no R3 Python/runtime"
+    }
+  ],
+  "limits": {
+    "imports_executed": false,
+    "tests_executed": false,
+    "sql_executed": false,
+    "network_used": false,
+    "candidate_code_written": false,
+    "real_grants_issued": false
+  }
+}

@@ -1,0 +1,48 @@
+--- exchange/understanding-pass-orchestration-2026-09-19/candidate01/walk.py
++++ exchange/understanding-pass-orchestration-2026-09-19/candidate02/walk.py
+@@ -13,7 +13,7 @@
+ import psycopg
+ from uuid import UUID
+ from packages.spine.understand import pass_basis
+-from packages.spine.understand.pipeline import PassBasisUnavailable, _assert_legacy_unclaimed
++from packages.spine.understand.pipeline import PassBasisUnavailable, _assert_legacy_unclaimed, _card_lease, _require_persistence_entry
+ 
+ from appeal_security_fence import enter_security_admission
+ 
+@@ -28,19 +28,23 @@
+ 
+ 
+ def understand_route_and_draft(conn, *, tenant_id: str, card_id: str, call, prompts: dict, input_refs: list, model_for, taxonomy_release: str, calendar_window: str, now, health, persistence_dsn: str, provider: str | None=None, graph_release=_READ_THE_GRAPH_RELEASE, capture_inputs: bool=False) -> dict:
+-    result = run_pipeline(conn, tenant_id=tenant_id, card_id=card_id, call=call, prompts=prompts, input_refs=input_refs, model_for=model_for, taxonomy_release=taxonomy_release, health=health, provider=provider, graph_release=graph_release, persistence_dsn=persistence_dsn, capture_inputs=capture_inputs)
+-    metadata = {key: result[key] for key in ('pass_handle', 'conclusion_id', 'current', 'source_status')}
+-    if not result['current']:
+-        raise PassBasisUnavailable("A successor attempt owns the card.")
+-    claims, route = (result['claims'], result['route'])
+-    run_refs = result['run_refs']
+-    landed = bool(result.get('landed'))
+-    if route == 'continue' and landed:
+-        return {**metadata, 'route': 'continue', 'landed': True, 'outcome': None, 'claims': claims, 'run_refs': run_refs, 'draft': None}
+-    if route != 'continue':
+-        return {**metadata, 'route': route, 'landed': landed, 'outcome': None, 'claims': claims, 'run_refs': run_refs, 'draft': None}
+-    tail = _finish_machine_tail_owned(conn, tenant_id=tenant_id, card_id=card_id, claims=claims, u2_run_id=run_refs['u2'], persistence_dsn=persistence_dsn, calendar_window=calendar_window, now=now, pass_handle=result['pass_handle'], conclusion_id=result['conclusion_id'], run_refs=run_refs)
+-    return {**metadata, **tail, 'claims': claims, 'run_refs': run_refs}
++    _require_persistence_entry(conn, persistence_dsn=persistence_dsn, tenant_id=tenant_id)
++    # Same-session lease acquisition inside run_pipeline is reentrant. Keep
++    # this outer claim until routing/drafting has committed or failed.
++    with _card_lease(conn, tenant_id, card_id):
++        result = run_pipeline(conn, tenant_id=tenant_id, card_id=card_id, call=call, prompts=prompts, input_refs=input_refs, model_for=model_for, taxonomy_release=taxonomy_release, health=health, provider=provider, graph_release=graph_release, persistence_dsn=persistence_dsn, capture_inputs=capture_inputs)
++        metadata = {key: result[key] for key in ('pass_handle', 'conclusion_id', 'current', 'source_status')}
++        if not result['current']:
++            raise PassBasisUnavailable("A successor attempt owns the card.")
++        claims, route = (result['claims'], result['route'])
++        run_refs = result['run_refs']
++        landed = bool(result.get('landed'))
++        if route == 'continue' and landed:
++            return {**metadata, 'route': 'continue', 'landed': True, 'outcome': None, 'claims': claims, 'run_refs': run_refs, 'draft': None}
++        if route != 'continue':
++            return {**metadata, 'route': route, 'landed': landed, 'outcome': None, 'claims': claims, 'run_refs': run_refs, 'draft': None}
++        tail = _finish_machine_tail_owned(conn, tenant_id=tenant_id, card_id=card_id, claims=claims, u2_run_id=run_refs['u2'], persistence_dsn=persistence_dsn, calendar_window=calendar_window, now=now, pass_handle=result['pass_handle'], conclusion_id=result['conclusion_id'], run_refs=run_refs)
++        return {**metadata, **tail, 'claims': claims, 'run_refs': run_refs}
+ 
+ 
+ def _finish_machine_tail_owned(conn, *, tenant_id: str, card_id: str, claims: dict, u2_run_id: str, persistence_dsn: str, calendar_window: str, now, pass_handle=None, conclusion_id=None, run_refs=None) -> dict:

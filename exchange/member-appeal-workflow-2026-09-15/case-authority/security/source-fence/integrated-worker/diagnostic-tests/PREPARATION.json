@@ -1,0 +1,139 @@
+{
+  "format": "integrated-worker-diagnostic-tests-v1",
+  "scope": "T0 off-cliff preparation: two real ordinary-role SQL fault/beat-handler/logger tests against prospective T2 worker; no execution.",
+  "maker": "runtime_preflight_review; authored these tests, not selected product sources",
+  "source_selection_overlay": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/PREPARATION.json",
+    "bytes": 10044,
+    "sha256": "5b9a544cb76a2f7600fc1525cd415f4550a9578091f409df77087454982969c1"
+  },
+  "source_selection_base": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-tests/PREPARATION-v2.json",
+    "bytes": 57975,
+    "sha256": "9f39f4e699ed3e5a5b8950715d1cf49b578f2e0e791197281752b08eedd3a610"
+  },
+  "module_composition": "Verify both bindings; copy base required_selected_modules, replace overlay module_overrides, add overlay additional_modules. Exactly61 actual full modules; no AST extraction, synthetic package or product replacement.",
+  "schema_composition": "Take base schema_setup first132 records in order, append overlay schema_insert_before_last four records, then this fixture. Discard the base journey fixture.",
+  "expected_materialization": {
+    "selected_modules": 61,
+    "actual_empty_initializers": 11,
+    "SQL_count": 137,
+    "module_map_sha256": "82034365ab0280704625de51d9d2dc64d9e1a005f9b3f4cd3a42b279b89a060c",
+    "ordered_SQL_sha256": "98c61675ba1b5dde83ae1f6d2470dc6cc3c86d98383b9fd897c0c2a41e971ae2"
+  },
+  "test_module": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/diagnostic-tests/test_beat_diagnostics.py",
+    "bytes": 16801,
+    "sha256": "e7ef02f0b171a6d356a3f16169615dd34f02fe03bff0e19cc4486d86b7cf695d"
+  },
+  "fixture": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/diagnostic-tests/fixture.sql",
+    "bytes": 2231,
+    "sha256": "26d806676199cab32ba49419e21de8d800bf3aac9ffe6e8689beaad2eb9733d7"
+  },
+  "suite_alias": "beat_diagnostic_contracts",
+  "test_class": "BeatDiagnosticContracts",
+  "methods": [
+    "test_real_pending_refusal_stops_later_organs_marks_alive_and_logs_fixed_statuses",
+    "test_real_liveness_refusal_logs_failure_then_recovers_without_running_any_organ"
+  ],
+  "test_ids": [
+    "beat_diagnostic_contracts.BeatDiagnosticContracts.test_real_pending_refusal_stops_later_organs_marks_alive_and_logs_fixed_statuses",
+    "beat_diagnostic_contracts.BeatDiagnosticContracts.test_real_liveness_refusal_logs_failure_then_recovers_without_running_any_organ"
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/diagnostic-tests/test_beat_diagnostics.py",
+      "bytes": 16801,
+      "sha256": "e7ef02f0b171a6d356a3f16169615dd34f02fe03bff0e19cc4486d86b7cf695d"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/diagnostic-tests/fixture.sql",
+      "bytes": 2231,
+      "sha256": "26d806676199cab32ba49419e21de8d800bf3aac9ffe6e8689beaad2eb9733d7"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/diagnostic-tests/README.md",
+      "bytes": 4793,
+      "sha256": "51e2aefce50a07ccbaa9187786b318f6a1105598f1687b9994f7d265c301e0b9"
+    }
+  ],
+  "runtime_reference": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "prerequisite_parent_sha256": "4f8eaad8cbb1900bf520e3d08cb64a3729a86ed8e8f297c3995196464605040e",
+  "configuration": {
+    "host": "127.0.0.1",
+    "proposed_port": 9852,
+    "database": "postgres",
+    "admin_username": "postgres",
+    "admin_password": "test",
+    "app_username": "spine_app",
+    "app_password": "fictional-integrated-diagnostic",
+    "connect_timeout": 3,
+    "statement_timeout_ms": 8000,
+    "lock_timeout_ms": 5000
+  },
+  "design_basis": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/DIAGNOSTIC-QUALIFICATION.md",
+    "bytes": 11258,
+    "sha256": "afdfbf3076a3fe51c62026eec302a6bb931b3b9bd20e0a62320e757c6d1c8a9e"
+  },
+  "retained_existing_logger_evidence": {
+    "rerun_required_by_this_packet": false,
+    "files": [
+      {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/tests/test_beat_log_privacy.py",
+        "bytes": 15390,
+        "sha256": "fe56e9ac720f607fc7d854ba0d7eb489a9313cb0bb45a002a2ac11138149ecaf"
+      },
+      {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/rehearsal/OUTCOME-REVIEW.md",
+        "bytes": 2408,
+        "sha256": "fd5747199ecd03eb1902b1b73f5b7bcd7ccc9f7c91d713995e3d299e258f83e5"
+      },
+      {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/rehearsal/run01/parent-results.json",
+        "bytes": 652,
+        "sha256": "d97129e132ef449c4c11f12a6b9cb62b25895fc9587180141f0618a980d0de61"
+      },
+      {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/rehearsal/run01/child-results.json",
+        "bytes": 18458,
+        "sha256": "a223b2d263bb8bef6ab1674762f22b6671a9958a20e61233ca64965fafacb47b"
+      }
+    ]
+  },
+  "cursor_interface": {
+    "path": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/cursor.py",
+    "bytes": 11116,
+    "sha256": "9fedba5e8322628df838d749a7f48a7b9082601ab3b4d552ce594c5487f13e0f"
+  },
+  "execution_boundary": {
+    "admitted": "Actual beat only in two schedules: first queue faults then shutdown; all-stopped mark fault and all-stopped mark recovery. Actual _log_beat projects their actual results.",
+    "forbidden": "All other selected product functions fail before body via default-deny profile; especially recovery/lifecycle/dispatch/send/fold/checkpoint/route/draft/stale/page/prompts/model/provider/HTTP/main/run_forever.",
+    "observer": "Cursor subclass invokes genuine super.execute unchanged, records genuine psycopg.Error, optionally sets existing shutdown only after fault, bare-reraises. Explicit scheduling instrumentation.",
+    "raw_results": "Must retain real error detail and remain unchanged by logger; no general raw-return privacy claim.",
+    "SQL": "Restrictive fixture policy and exact tenant/application-name trigger only; no disabled guards/RLS, grants to bypass, source coverage enable or real data."
+  },
+  "static_checks": {
+    "test_AST_parsed": true,
+    "exact_methods": 2,
+    "selected_module_bindings_matched": 61,
+    "ordered_SQL_bindings_matched": 137,
+    "direct_test_repository_imports_resolve": true,
+    "target_imported": false,
+    "SQL_executed": false,
+    "tests_executed": false,
+    "runner_authored": false
+  },
+  "remaining": [
+    "Independent source/test and exact launcher review.",
+    "Actual import/database/test result; no current pass claimed.",
+    "Other organs, provider/wire/full heartbeat, broad logging and production privileges remain unqualified."
+  ]
+}

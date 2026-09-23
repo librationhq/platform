@@ -1,0 +1,20 @@
+{
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "-m",
+    "unittest",
+    "discover",
+    "-v",
+    "-s",
+    "packages/spine/tests",
+    "-p",
+    "test_migration_release.py"
+  ],
+  "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+  "patch_sha256": "3c664178bf92f6d629443eedae2738f011ec667cf0323a139a711c1617223c50",
+  "migration_count": 124,
+  "exit_code": 1,
+  "capture": "exchange/migration-release-cure-2026-09-14/integration/initial-tests.txt",
+  "capture_sha256": "8a3665906def7b541244cb22783a6adce93b4c1f5a7ee6b29b64915cffeaf956",
+  "overlay_removed_on_exit": true
+}

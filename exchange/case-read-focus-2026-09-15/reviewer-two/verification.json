@@ -1,0 +1,69 @@
+{
+  "date": "2026-09-15",
+  "scope": "Independent review-two of the two-target CaseRoom reload-focus delta; T0/off-cliff, not prior ancestry or native61-source composition approval",
+  "verdict": "ACCEPT bounded delta",
+  "subject": {
+    "README.md": "c06ac2d99f8f7ef6a3b39efb64af384b7cb731f4e4b0d48564157bd039839faf",
+    "source-manifest.json": "6dfc13885d2c01e6457a41f26afe3b6bbcf74687715214b90e9165d9ed6c7328",
+    "own-delta.patch": "fea9824721f4b593c8c05ef0b7d6eb7a5e7a201b82ebd2bef01c517f3e40b393",
+    "candidate.patch": "23ac1239e7a118e9d0d84a4f7fbe19e855d8a73de9f3796f54f76bc9fb20dae4"
+  },
+  "CaseRoom_sha256": "170e7364f5d7deebd36f5247c0c07a2f6c31e44a7049141c2fd0e9a82cd5adf7",
+  "predecessor_CaseRoom_sha256": "ae4f460508fdd15ea06fb928216fbf497c42e6f653d709e38f5e3df9469b4fab",
+  "evidence": {
+    "IndependentCaseReadFocus.test.tsx": "f48877b3a8cb85c18a5b75e454e372d4378bb0bfe26925b2852de16cc97d5bd0",
+    "tests.txt": "d809d8c6bb70b642452f6b5dbc7edb30ea5b96058cb6aa44c9651060031d4905",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "baseline-red.txt": "eda398ead92ff9d554c0f2d9bb2f355907a2c85482148ac4d1afaec1034a9131",
+    "source-checks.json": "59fdbb0d896ecdec6e9282c368f3f84d9032514b6fbe3b373380da2deefaf429",
+    "prepare.py": "7ee190c5d199c9a72aa970a56ba5b0db36180e8bb18529d71e36abff1225bb0d",
+    "prepare.txt": "f34f6862692e79e753f864a6f4554b62d724b52c5bb96502cb2d98d5810fbee2",
+    "vitest.config.mjs": "dc75270f193eb900e6c2a02ef4e51f6ab12256c3850ff41fbd0bf89c2fe70827",
+    "baseline.config.mjs": "8c98fbe22a167e31986aba227ac0f85e5d948bfad3805d78a4513ad097a8bec5"
+  },
+  "source_checks": {
+    "candidate_targets": 60,
+    "client_targets": 56,
+    "unchanged_backend_targets": 4,
+    "distinct_bound_source_paths": 141,
+    "both_patches_zero_fuzz_no_offsets": true,
+    "post_run_manifest_and_runtime_hashes_matched": true
+  },
+  "runs": [
+    {
+      "name": "candidate focused DOM",
+      "node": "22.23.2",
+      "vitest": "4.1.10",
+      "environment": "jsdom",
+      "independent_probes": 11,
+      "unchanged_maker_new_cases": 23,
+      "passed": 34,
+      "failed": 0,
+      "exit_code": 0,
+      "duration_seconds": 1.74
+    },
+    {
+      "name": "exact predecessor distinguishing control",
+      "selected": 1,
+      "failed": 1,
+      "skipped": 10,
+      "exit_code": 1,
+      "failure": "Original Reload case button is disconnected during delayed read.",
+      "duration_seconds": 0.872
+    },
+    {
+      "name": "strict TypeScript",
+      "config": "runtime/web/tsconfig.json",
+      "candidate_client_sources": 56,
+      "plus_independent_probe": true,
+      "exit_code": 0
+    }
+  ],
+  "copy_classification": "No new product sentence. aria-busy is a routine accessibility state tied exactly to this visit\u2019s read.state=loading; no authority or consequence is added and initial D10 enactment remains reserved.",
+  "limits": [
+    "No native browser, actual API, PG, provider, full oracle or production verification.",
+    "Pending/unknown ownership remains the existing in-memory parent ledger, not durable reconciliation after whole unmount.",
+    "No reapproval of inherited implementation or reserved consequential copy; root native61-source composition is separate.",
+    "No candidate or test edits after the first successful probe run; predecessor red is preserved."
+  ]
+}

@@ -1,0 +1,60 @@
+--- exchange/inference-terminal-metering-2026-09-20/candidate01/helper.py
++++ exchange/inference-ordered-observer-2026-09-20/candidate01/helper.py
+@@ -14,7 +14,8 @@
+ from packages.spine.understand.runs import record_owned_step
+ 
+ _COLUMNS=('tenant_id','attempt_id','settlement_id','acceptance_id','run_id','staging_id','dispatch_id',
+-          'request_id','logical_run_at','prompt_hash','source_refs','identity_observation','requested_echo','metering')
++          'request_id','logical_run_at','prompt_hash','source_refs','identity_observation','requested_echo','metering',
++          'observer_version','observer_snapshot')
+ 
+ 
+ @dataclass(frozen=True, slots=True, repr=False)
+@@ -35,10 +36,16 @@
+     requested_echo: str
+     # JSON stored as immutable bytes here; callers decode a fresh value.
+     metering_bytes: bytes
++    observer_version: int = 1
++    observer_bytes: bytes | None = None
+ 
+     def metering(self):
+         import json
+         return json.loads(self.metering_bytes)
++
++    def observer(self):
++        import json
++        return None if self.observer_bytes is None else json.loads(self.observer_bytes)
+ 
+     def metadata(self):
+         require(self.prompt_digest is not None)
+@@ -54,6 +61,8 @@
+     values[9]=None if values[9] is None else bytes(values[9]);values[10]=tuple(values[10])
+     values[11]=IdentityProjection(**ident)
+     values[13]=json.dumps(values[13],sort_keys=True,separators=(',',':'),allow_nan=False).encode()
++    values[15] = (None if values[15] is None else
++                  json.dumps(values[15], sort_keys=True, separators=(',', ':'), allow_nan=False).encode())
+     return TerminalRecord(*values)
+ 
+ 
+@@ -92,9 +101,18 @@
+     require(type(snapshot) is TerminalSnapshot);snapshot.__post_init__()
+     attempts._enter(conn,snapshot.tenant_id);attempts._protocol(conn)
+     s=snapshot
+-    conn.execute('SELECT spine.store_fictional_terminal_meter(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+-        (s.tenant_id,s.attempt_id,s.settlement_id,s.dispatch_id,s.request_id,s.acceptance_id,s.run_id,s.staging_id,
+-         s.prompt_digest,Jsonb(s.identity.wire()),s.requested_echo,Jsonb(s.metering()),Jsonb(s.facts.wire())))
++    prior = conn.execute('SELECT observer_version FROM spine.inference_terminal_meters '
++        'WHERE tenant_id=%s AND attempt_id=%s', (s.tenant_id, s.attempt_id)).fetchone()
++    arguments = (s.tenant_id,s.attempt_id,s.settlement_id,s.dispatch_id,s.request_id,s.acceptance_id,s.run_id,s.staging_id,
++                 s.prompt_digest,Jsonb(s.identity.wire()),s.requested_echo,Jsonb(s.metering()),Jsonb(s.facts.wire()))
++    if prior == (1,):
++        # Historical retry only: the original SQL compares every ID/fact/meter.
++        # No absent row creates a new unsequenced terminal through this helper.
++        require(s.observation is None)
++        conn.execute('SELECT spine.store_fictional_terminal_meter(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)', arguments)
++    else:
++        conn.execute('SELECT spine.store_fictional_ordered_terminal(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
++                     (*arguments, Jsonb(s.observer_wire())))
+     return read_fictional_terminal(conn,tenant_id=s.tenant_id,attempt_id=s.attempt_id,settlement_id=s.settlement_id,
+         acceptance_id=s.acceptance_id,run_id=s.run_id,staging_id=s.staging_id)
+ 

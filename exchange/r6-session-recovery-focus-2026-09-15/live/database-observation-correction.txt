@@ -1,0 +1,1 @@
+The first read-only count probe guessed spine.send_outbox and raised UndefinedTable before writing a result. Current notify/send.py:495 names spine.outbox. The failed transaction made no writes. A simultaneous finite rg named a nonexistent composition path for compose.py; no source was obtained from that path. The corrected probe below uses the actual table name.

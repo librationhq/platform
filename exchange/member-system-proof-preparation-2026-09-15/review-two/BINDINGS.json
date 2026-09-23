@@ -1,0 +1,92 @@
+{
+  "status": "Independent source-only review; no candidate import/execution, SQL apply or tests",
+  "subject_manifest_sha256": "842e95db0b84c79c64c57a0de81db4fe24f089b84b335a2cc80b120500b44822",
+  "files_read_and_bound": [
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/store/anchor.py",
+      "sha256": "20401f272c60da2814f61370c214f566fc6feda08baa65bff6296852988dff0e"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/store/merkle.py",
+      "sha256": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py",
+      "sha256": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/export.py",
+      "sha256": "5124f02a8a724a099886002e0febbd3dffde3ed76df6bde1600e82123acab31a"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/tenancy.py",
+      "sha256": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/store/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/tenant_checkpoints.prospective.sql",
+      "sha256": "5b4dec4592a094593daa835843a9d9244ea10d0617c361eb238b298886c84336"
+    },
+    {
+      "path": "packages/spine/store/anchor.py",
+      "sha256": "f586fd9bd563754f069e1e92116fc74020bc60c24018cc493e0d5ee0544ae419"
+    },
+    {
+      "path": "packages/spine/store/merkle.py",
+      "sha256": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7"
+    },
+    {
+      "path": "packages/spine/proof/verify.py",
+      "sha256": "c5da34903da8fae34d3a0b7c22a69fee6a0b3b2f57ec7f679edf2851698a728c"
+    },
+    {
+      "path": "packages/spine/proof/export.py",
+      "sha256": "65ed8f7aec428b239fdd1ff4a653968de332d7535484f437a8cdbee14e46291f"
+    },
+    {
+      "path": "packages/spine/tenancy.py",
+      "sha256": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24"
+    },
+    {
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/SOURCES.json",
+      "sha256": "842e95db0b84c79c64c57a0de81db4fe24f089b84b335a2cc80b120500b44822"
+    }
+  ],
+  "mechanical_results": {
+    "all15_manifest_files_hash_match": true,
+    "candidate_merkle_equals_predecessor": true,
+    "candidate_tenancy_equals_predecessor": true,
+    "four_candidate_package_initializers_empty": true,
+    "candidate_files_changed_by_reviewer": false,
+    "candidate_executions": 0,
+    "database_operations": 0,
+    "tests": 0
+  }
+}

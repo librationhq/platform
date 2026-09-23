@@ -1,0 +1,302 @@
+{
+  "run": 7,
+  "success": true,
+  "selected": [
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend",
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_all_five_reviewed_acts_use_one_owned_backend",
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal",
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits",
+    "probes.IndependentRefusals.test_disabled_actor_after_actual_page_wait_gets_flat_401",
+    "probes.IndependentRefusals.test_each_domain_refusal_after_real_write_rolls_back_and_reauthenticates"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 31.855827791965567,
+  "candidate_observations": [
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_all_five_reviewed_acts_use_one_owned_backend",
+      "review_calls": 10,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "acked-page",
+      "final": false,
+      "status": 409,
+      "body": {
+        "detail": "no UNACKED page 'fd5731ea-b3bd-4575-ad93-e7446ded2a60' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "acked-page",
+      "final": false,
+      "status": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        false
+      ],
+      "expired_after_wait": true
+    },
+    {
+      "case": "acked-page",
+      "final": true,
+      "status": 409,
+      "body": {
+        "detail": "no UNACKED page 'f78c716e-a6e2-4dea-960e-7cd3d4f1132d' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "acked-page",
+      "final": true,
+      "status": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        false
+      ],
+      "expired_after_wait": true
+    },
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+      "review_calls": 8,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "other-assignee",
+      "status": 403,
+      "body": {
+        "detail": "an acknowledgment is the assignee's own act \u2014 this assignment belongs to another seat"
+      },
+      "unchanged_events": true,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "other-assignee",
+      "status": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "unchanged_events": true,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        false
+      ],
+      "expired_after_wait": true
+    },
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal",
+      "review_calls": 2,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "actual-deferred-assignment",
+      "caught": [
+        [
+          "23514",
+          "fictional_assignment_deferred"
+        ]
+      ],
+      "failure_http": 500,
+      "failure_assignment_events": 0,
+      "recovery_http": 200,
+      "recovery_assignment_events": 1
+    },
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits",
+      "review_calls": 3,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "probes.IndependentRefusals.test_disabled_actor_after_actual_page_wait_gets_flat_401",
+      "review_calls": 4,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "probes.IndependentRefusals.test_each_domain_refusal_after_real_write_rolls_back_and_reauthenticates",
+      "review_calls": 18,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    }
+  ],
+  "independent_observations": [
+    {
+      "case": "disabled-after-page-wait",
+      "final": false,
+      "actual_wait": true,
+      "status": 401,
+      "flat_refusal": true,
+      "directory_reads": [
+        {
+          "pid": 981,
+          "present": true
+        },
+        {
+          "pid": 981,
+          "present": false
+        }
+      ],
+      "events": 1
+    },
+    {
+      "case": "disabled-after-page-wait",
+      "final": true,
+      "actual_wait": true,
+      "status": 401,
+      "flat_refusal": true,
+      "directory_reads": [
+        {
+          "pid": 981,
+          "present": true
+        },
+        {
+          "pid": 981,
+          "present": false
+        }
+      ],
+      "events": 1
+    },
+    {
+      "case": "injected-domain-after-actual-performer",
+      "domain": "LookupError",
+      "expired": false,
+      "status": 404,
+      "verification_results": [
+        true,
+        true,
+        true
+      ],
+      "rolled_back_assignments": true,
+      "events_after_failure": 0,
+      "recovery_status": 200,
+      "recovery_events": 1
+    },
+    {
+      "case": "injected-domain-after-actual-performer",
+      "domain": "LookupError",
+      "expired": true,
+      "status": 401,
+      "verification_results": [
+        true,
+        true,
+        false
+      ],
+      "rolled_back_assignments": true,
+      "events_after_failure": 0,
+      "recovery_status": 200,
+      "recovery_events": 1
+    },
+    {
+      "case": "injected-domain-after-actual-performer",
+      "domain": "PermissionError",
+      "expired": false,
+      "status": 403,
+      "verification_results": [
+        true,
+        true,
+        true
+      ],
+      "rolled_back_assignments": true,
+      "events_after_failure": 0,
+      "recovery_status": 200,
+      "recovery_events": 1
+    },
+    {
+      "case": "injected-domain-after-actual-performer",
+      "domain": "PermissionError",
+      "expired": true,
+      "status": 401,
+      "verification_results": [
+        true,
+        true,
+        false
+      ],
+      "rolled_back_assignments": true,
+      "events_after_failure": 0,
+      "recovery_status": 200,
+      "recovery_events": 1
+    },
+    {
+      "case": "injected-domain-after-actual-performer",
+      "domain": "ValueError",
+      "expired": false,
+      "status": 409,
+      "verification_results": [
+        true,
+        true,
+        true
+      ],
+      "rolled_back_assignments": true,
+      "events_after_failure": 0,
+      "recovery_status": 200,
+      "recovery_events": 1
+    },
+    {
+      "case": "injected-domain-after-actual-performer",
+      "domain": "ValueError",
+      "expired": true,
+      "status": 401,
+      "verification_results": [
+        true,
+        true,
+        false
+      ],
+      "rolled_back_assignments": true,
+      "events_after_failure": 0,
+      "recovery_status": 200,
+      "recovery_events": 1
+    }
+  ],
+  "inputs_count": 281,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4321",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4321",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical 127, exact selected 60, client pool on owned local 4321/9822; no full scanner or oracle."
+}

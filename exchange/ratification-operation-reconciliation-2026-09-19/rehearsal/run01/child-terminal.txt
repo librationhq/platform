@@ -1,0 +1,11 @@
+RECONCILIATION_OBSERVATION {"kind": "actual_pg_blocking_pids", "waiter": 1070, "blocker": 1067}
+RECONCILIATION_OBSERVATION {"kind": "actual_pg_blocking_pids", "waiter": 1071, "blocker": 1067}
+RECONCILIATION_OBSERVATION {"kind": "actual_pg_blocking_pids", "waiter": 1076, "blocker": 1073}
+RECONCILIATION_OBSERVATION {"kind": "actual_pg_blocking_pids", "waiter": 1077, "blocker": 1073}
+RECONCILIATION_OBSERVATION {"kind": "actual_pg_blocking_pids", "waiter": 1078, "blocker": 1074}
+RECONCILIATION_OBSERVATION {"kind": "actual_pg_blocking_pids", "waiter": 1083, "blocker": 1082}
+RECONCILIATION_OBSERVATION {"kind": "actual_pg_blocking_pids", "waiter": 1084, "blocker": 1082}
+RECONCILIATION_OBSERVATION {"kind": "actual_pg_blocking_pids", "waiter": 1085, "blocker": 1081}
+RECONCILIATION_OBSERVATION {"kind": "actual_pg_blocking_pids", "waiter": 1090, "blocker": 1089}
+RECONCILIATION_OBSERVATION {"kind": "actual_pg_blocking_pids", "waiter": 1091, "blocker": 1089}
+RECONCILIATION_OBSERVATION {"kind": "actual_pg_blocking_pids", "waiter": 1092, "blocker": 1088}

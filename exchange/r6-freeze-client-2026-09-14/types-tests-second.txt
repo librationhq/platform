@@ -1,0 +1,11 @@
+exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/CampusSends.test.tsx(167,35): error TS6133: 'wire' is declared but its value is never read.
+exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/ConsoleShell.test.tsx(2,45): error TS6133: 'waitFor' is declared but its value is never read.
+exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/freezeReview.test.ts(4,7): error TS6133: 'clone' is declared but its value is never read.
+exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/freezeReview.test.ts(39,25): error TS2345: Argument of type '(_label: string | (() => null) | (() => {}) | (() => any), make: string | (() => null) | (() => {}) | (() => any)) => void' is not assignable to parameter of type '(...args: ExtractEachCallbackArgs<(string | (() => null))[] | (string | (() => {}))[] | readonly [string, () => any]>) => Awaitable<void>'.
+  Types of parameters '_label' and 'args' are incompatible.
+    Type 'ExtractEachCallbackArgs<(string | (() => null))[] | (string | (() => {}))[] | readonly [string, () => any]>' is not assignable to type '[_label: string | (() => null) | (() => {}) | (() => any), make: string | (() => null) | (() => {}) | (() => any)]'.
+      Type '(string | (() => null) | (() => {}) | (() => any))[]' is not assignable to type '[_label: string | (() => null) | (() => {}) | (() => any), make: string | (() => null) | (() => {}) | (() => any)]'.
+        Target requires 2 element(s) but source may have fewer.
+exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/freezeReview.test.ts(39,59): error TS2349: This expression is not callable.
+  Not all constituents of type 'string | (() => null) | (() => {}) | (() => any)' are callable.
+    Type 'string' has no call signatures.

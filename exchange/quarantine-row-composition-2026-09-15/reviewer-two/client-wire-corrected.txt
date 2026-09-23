@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-row-composition-2026-09-15/reviewer-two/web
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  04:33:15
+   Duration  735ms (transform 58ms, setup 0ms, import 75ms, tests 4ms, environment 547ms)
+

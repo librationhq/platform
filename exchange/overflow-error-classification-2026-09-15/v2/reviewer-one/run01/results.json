@@ -1,0 +1,79 @@
+{
+  "run": 9,
+  "success": true,
+  "selected": [
+    "packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_anonymous_blank_and_visible_reporters_keep_existing_normalization",
+    "packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_corrected_private_reporter_recovers_once_with_exact_binding",
+    "packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_malformed_reporter_is_refused_before_review_without_effect",
+    "probes.IndependentOverflow.test_current_application_delete_gap_remains_loud_and_unfixed",
+    "probes.IndependentOverflow.test_invalid_arrival_cannot_drain_waiting_work_or_create_content_keys",
+    "probes.IndependentOverflow.test_later_sql_failure_rolls_back_earlier_row_in_owned_batch",
+    "probes.IndependentOverflow.test_python_fault_after_real_performer_rolls_back_proof_and_queue",
+    "probes.IndependentOverflow.test_quarantine_preparation_generic_diagnostic_does_not_echo_private_reporter",
+    "probes.IndependentOverflow.test_timestamp_dialect_and_invisible_anonymous_ref_match_all_three_inputs"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 33.112904417095706,
+  "observations": [
+    {
+      "case": "current-role-delete-gap",
+      "without_fixture_grant": "42501",
+      "state_unchanged": true,
+      "only_hypothetical_fixture_grant_recovers": true
+    },
+    {
+      "case": "invalid-arrival-before-any-side-effect",
+      "defects": 7,
+      "state_unchanged": true,
+      "drain_not_called": true,
+      "key_not_called": true,
+      "healthy_arrival_and_prior_queue_reports": 2
+    },
+    {
+      "case": "owned-batch-later-actual-sql-failure",
+      "sqlstate": "23514",
+      "all_snapshot_state_rolled_back": true,
+      "recovery_reports": 2,
+      "retry_empty": true
+    },
+    {
+      "case": "python-after-actual-performer",
+      "original_performer_completed": true,
+      "same_exception": true,
+      "all_snapshot_state_rolled_back": true,
+      "recovery_once": true
+    },
+    {
+      "case": "quarantine-preparation-caller-cure",
+      "field_malformed_before_preparation": true,
+      "field_changed_after_preparation": false,
+      "review_http": 409,
+      "review_artifact_absent": true,
+      "detail": "reporter_ref must be a string or None",
+      "private_marker_absent": true,
+      "reconciliation_and_all_snapshot_state_unchanged": true,
+      "fixture_role": "existing legacy HTTP connection; not application-role qualification"
+    },
+    {
+      "case": "entry-queue-quarantine-time-parity",
+      "source_payload_unchanged": true,
+      "accepted_iso_week_offset": true,
+      "invisible_ref_is_anonymous": true,
+      "reports": 2
+    }
+  ],
+  "inputs_count": 288,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Exact cumulative3 recheck; original six reviewer probes with only preparation expectation corrected plus successor three ordinary regressions; historical127, hypothetical fixture DELETE grant and legacy HTTP limits persist."
+}

@@ -1,0 +1,12 @@
+--- exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py
++++ exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py
+@@ -279,7 +279,8 @@
+     def edit_and_grow(self,case):
+         self.owned(self.app,lambda c:c.execute('UPDATE spine.reports SET content_text=%s WHERE tenant_id=%s '
+             'AND report_id=%s',('Fictional replacement NOT in captured bytes.',self.tenant,case['report'])))
+-        suffix=uuid4().hex
++        # One-to-one nibble encoding: 32 letters a-p, no accidental phone digits.
++        suffix=''.join(chr(ord('a')+int(nibble,16)) for nibble in uuid4().hex)
+         def grow(c):
+             fence.enter_source_write(c,tenant_id=self.tenant)
+             self.node(c,'fictional-'+suffix,'space','Fictional added place')

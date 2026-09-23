@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/memberRecord.ts", "src/memberRecord.test.ts", "src/memberRecord.review.test.ts"]
+}

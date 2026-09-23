@@ -1,0 +1,254 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/candidate/web
+
+stderr | src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > R3 — a 401 admits the SEAT is needed, never the calm and never blank
+An update to Escalations inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/ConsoleShell.test.tsx (16 tests) 748ms
+stderr | src/console/QuarantineGeneration.test.tsx > manual identical reread keeps stale review visibly disabled, preserves the reason and requires fresh preparation
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/QuarantineGeneration.test.tsx > generation-canceled preparation restores only removed owned focus and cannot displace a fresh preparation
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/QuarantineGeneration.test.tsx (10 tests) 998ms
+   ✓ a sibling read generation disables an accepted review and requires another preparation  458ms
+stderr | src/console/QuarantineReview.test.tsx > declared 409 refusal requires explicit leave and a fresh review
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/CaseReadFocus.test.tsx (23 tests) 1029ms
+stderr | src/console/QuarantineReview.test.tsx > declared 422 refusal requires explicit leave and a fresh review
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/QuarantineReview.test.tsx > an old detached final cannot act after a reload invalidates its editor
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/SessionRecoveryFocus.test.tsx (18 tests) 1238ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/QuarantineReview.test.tsx (37 tests) 1983ms
+   ✓ native button activation opens a distinct review and confirms once with exact reason/commitment  318ms
+ ✓ src/console/SessionRecoveryCommitGap.test.tsx (9 tests) 751ms
+ ✓ src/console/ReviewConfirm.test.tsx (18 tests) 568ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room
+CaseRoom axe incomplete (not passes): [ 'color-contrast' ]
+
+ ✓ src/console/CaseRoom.test.tsx (26 tests) 402ms
+ ✓ src/console/ApprovalReview.test.tsx (2 tests) 366ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/NoticeActions.test.tsx > reports axe DOM violations and incomplete checks for both exact review surfaces
+Notice actions axe incomplete (not passes): [ 'color-contrast' ]
+
+ ✓ src/console/NoticeActions.test.tsx (40 tests) 2740ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface
+axe escalations: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+ ✓ src/console/Escalations.test.tsx (104 tests) 3030ms
+ ✓ src/console/QuarantinePredecessor.test.tsx (4 tests) 254ms
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity operator_id changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/CaseReadFailure.test.tsx (4 tests) 196ms
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity handle changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity display_name changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity tenant_id changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/ConsoleReadFailure.test.tsx (9 tests) 237ms
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity seat changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > a 401 admits the SEAT is needed, never the calm and never blank
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/Quarantine.test.tsx (12 tests) 120ms
+ ✓ src/console/SuppressionCauses.test.tsx (27 tests) 114ms
+ ✓ src/console/DeliveryFailure.test.tsx (12 tests) 78ms
+ ✓ src/console/noticeReview.test.tsx (55 tests) 14ms
+ ✓ src/console/quarantineReview.test.ts (32 tests) 7ms
+ ✓ src/console/Dispatch.test.tsx (129 tests) 6839ms
+     ✓ pointer down without release never performs a final act  980ms
+     ✓ pointer down, waiting, and Enter in an input cannot commit  994ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx (60 tests) 6856ms
+   ✓ legacy 'handoff' final401 propagates before body without claiming cancellation  1005ms
+
+ Test Files  21 passed (21)
+      Tests  647 passed (647)
+   Start at  04:44:37
+   Duration  8.43s (transform 2.47s, setup 0ms, import 6.46s, tests 28.57s, environment 13.80s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/tests-final.json

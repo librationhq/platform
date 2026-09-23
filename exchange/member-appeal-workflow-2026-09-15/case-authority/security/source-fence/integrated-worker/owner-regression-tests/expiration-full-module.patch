@@ -1,0 +1,49 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/tests/test_expiration_owner.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/test_expiration_owner.py
+@@ -1,8 +1,7 @@
+-"""Maker-authored, source-only expiration contracts; not imported or run.
+-
+-Use actual selected lifecycle, the exact worker _expire AST, real owner/fence,
+-and ordinary PostgreSQL. Direct fictional structural seeds are not authenticated
+-approval, rendered content, dispatch, provider, fold or proof qualification.
++"""Full-module successor of the unchanged eight expiration contract methods.
++
++Actual combined worker/lifecycle and ordinary PostgreSQL; prepared, not run.
++Fictional structural rows do not qualify approval, delivery, fold or proof.
+ """
+ from contextlib import contextmanager
+ from datetime import datetime, timedelta, timezone
+@@ -18,10 +17,11 @@
+ from psycopg.pq import TransactionStatus
+ from psycopg.types.json import Jsonb
+ 
+-import expiration_worker as worker
+-import expiration_lifecycle as lifecycle
++from packages.spine import worker
++from packages.spine.notify import lifecycle
+ import appeal_security_fence as fence
+ from packages.spine import tenancy
++from owner_regression_boundary import OwnerBoundary
+ 
+ _CONFIG = None
+ FAILED_NOTICE = '00000000-0000-4000-8000-000000009502'
+@@ -33,7 +33,7 @@
+     admin, app = urlsplit(admin_dsn), urlsplit(app_dsn)
+     for value in (admin, app):
+         if (value.scheme != 'postgresql' or value.hostname != '127.0.0.1'
+-                or value.port is None or value.path != '/postgres' or value.fragment
++                or value.port != 9853 or value.path != '/postgres' or value.fragment
+                 or parse_qs(value.query, keep_blank_values=True) != {'connect_timeout': ['3']}):
+             raise ValueError('Explicit isolated loopback PostgreSQL DSNs are required.')
+     if (admin.port != app.port or admin.username != 'postgres' or admin.password != 'test'
+@@ -83,6 +83,10 @@
+         cls.admin_dsn, cls.app_dsn = _CONFIG
+ 
+     def setUp(self):
++        self.boundary = OwnerBoundary(self, (
++            worker._expire, lifecycle.due_notice_ids, lifecycle.expire_due_notice,
++            lifecycle.expire_due_notices, lifecycle._end_notice,
++        ))
+         self.admin = psycopg.connect(bounded_dsn(self.admin_dsn, 'expiration-owner-bootstrap'), autocommit=True)
+         self.addCleanup(self.admin.close)
+         self.observer = psycopg.connect(bounded_dsn(self.admin_dsn, 'expiration-owner-observer'), autocommit=True)

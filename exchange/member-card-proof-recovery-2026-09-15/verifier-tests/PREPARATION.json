@@ -1,0 +1,57 @@
+{
+  "status": "Frozen independent source preparation; never executed by author",
+  "tier": "T0/off-cliff exchange-only",
+  "author": "/root/member_record_client_review_two",
+  "files": {
+    "exchange/member-card-proof-recovery-2026-09-15/verifier-tests/card_verifier_contracts.py": "43de4ce0b237815ceb0033f1d08f23b2b95d7cb8721672a7c19858550a9d509e",
+    "exchange/member-card-proof-recovery-2026-09-15/verifier-tests/README.md": "7f6fcb889e9c546ccee9fdf5a0c48eb22b4060a0246daf7848b4b7dc61b0b2c4"
+  },
+  "helper": {
+    "path": "exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py",
+    "module_name": "independent_contract_tests",
+    "sha256": "2403f0f10b225c6f1edbf04d6b7d2cb39f52362aa88cb2b957e47bea6acf530b",
+    "reuse": "Unchanged LocalTSA, chain, card_bundle, add_tenant_head, tenant_digest and fictional constants; no helper edit"
+  },
+  "interface": {
+    "module_name": "card_verifier_contracts",
+    "configure": "configure(*, verify_export, openssl_path, scratch_root)",
+    "requirements": [
+      "Exact reviewed verifier callable",
+      "Absolute reviewed OpenSSL path",
+      "Existing absolute owned scratch directory",
+      "Root must load prior helper under its declared name before loading this module"
+    ]
+  },
+  "test_methods": [
+    "test_same_root_valid_repair_survives_each_stored_token_and_both_orders",
+    "test_invalid_receipts_without_an_independently_valid_replacement_still_refuse",
+    "test_wrong_actual_range_refuses_even_when_its_distinct_digest_is_validly_signed",
+    "test_valid_actual_range_survives_same_root_wrong_range_in_either_order",
+    "test_structurally_malformed_checkpoint_is_not_a_stored_nullable_token",
+    "test_growing_card_requires_its_new_root_and_tolerates_invalid_prior_token",
+    "test_repair_does_not_excuse_canonical_chain_leaf_or_external_head_damage",
+    "test_repaired_cards_do_not_waive_the_required_tenant_anchor"
+  ],
+  "count": 8,
+  "static_checks": [
+    "Complete test/helper source read",
+    "ast.parse succeeds without import or execution",
+    "Exact helper SHA-256 equals configured pin"
+  ],
+  "not_executed": {
+    "test_methods": 0,
+    "module_imports": 0,
+    "openssl": 0,
+    "database": 0,
+    "api": 0,
+    "network": 0,
+    "services": 0
+  },
+  "limitations": [
+    "New tests complement unchanged original29 regressions; eight methods contain multiple finite subcases, not eight assertions.",
+    "No baseline/candidate pass or failure established here.",
+    "Future runtime must supply finite parent timeout and reap owned processes.",
+    "No database/worker/token storage/provider qualification from these verifier-only tests."
+  ],
+  "stop": "Source complete and frozen; no children/services created."
+}

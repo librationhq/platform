@@ -1,0 +1,124 @@
+
+> libration-member-web@0.1.0 test
+> vitest run --reporter=verbose src/console/ApprovalReview.test.tsx src/console/CaseRoom.test.tsx
+
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web
+
+ ✓ src/console/CaseRoom.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 18ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > shows owner · the NAMED approver + reason + time · expiry 12ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > a DRAFT says no human has signed — never an anonymous gravity 7ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > never renders "valid until None" for a notice with no expiry 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders a gateway_accepted rung with ALL THREE presumption signals 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > a gateway_accepted rung NEVER claims a read; confirmed_read does 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders the withheld variant — the audience's people, not shown 5ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > shows a suppression (◦, held) and a failure (✕, gone), each with why 4ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > renders a fate with NO sentence as the wire's own word, never prose 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > reads "awaiting signature", not the column's word 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > the ACT card asks the SAME home — one state, one sentence 7ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for draft 6ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for approved 3ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for dispatching 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_active 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_resolved 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for expired 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for withdrawn 3ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for rejected 3ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > keeps the URGENCY raw — the axis he ruled, not a gap 3ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > names the corrected event and its same-audience reach 3ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > keeps a literal he never drew RAW, rather than inventing one 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > says so honestly when the corrected event is not readable 3ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API's FLAT refusal without narrowing it 3ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 2ms
+ ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > says how many phones will ring, from the WIRE's count 8ms
+ ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > follows the count the read carries — never a number of its own 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > is a TO-BE-REACHED count and never claims a delivery (DON'T 4) 6ms
+ ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > offers NO signature when the lineage has no assessed count 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — only a DRAFT is offered a signature > shows the act on a draft and on a re-touched pending_approval 14ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — only a DRAFT is offered a signature > shows NO signature on a notice already in flight or ended 12ms
+ ✓ src/console/CaseRoom.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will sign, on the button itself 5ms
+ ✓ src/console/CaseRoom.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat 2ms
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > refuses to arm without a typed reason 8ms
+ ✓ src/console/ApprovalReview.test.tsx > shows and submits one authenticated review, not public text plus a new digest 943ms
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > commits NOTHING on an early release 1030ms
+ ✓ src/console/ApprovalReview.test.tsx > a stale refusal displays a fresh review but never retries the old gesture 920ms
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > a full hold POSTS a reason and NOTHING that names an approver 915ms
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > never signs on Enter — pointer-hold or Space-hold only 1028ms
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > keeps its SAFETY DURATION and marks itself for reduced motion 6ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > shows the server's refusal, quietly, and stays unsigned 914ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room
+axe case-room: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+ ✓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act panel 184ms
+ ✓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room 88ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers the refusal on pending_approval 10ms
+ × src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers the refusal on a DRAFT — D-081, the state a beat really makes 8ms
+   → expected null to be truthy
+ ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers NO refusal on any state the schema refuses — approved and after 33ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers the refusal even when the consequence CANNOT be counted 5ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > refuses to arm without a typed reason 27ms
+ × src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > keeps its own reason — the signature's words never become the NO's 48ms
+   → Unable to fire a "change" event - please provide a DOM element.
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > commits NOTHING on an early release 1048ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > a full hold POSTS a reason and NOTHING that names a refuser 918ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > never refuses on Enter — pointer-hold or Space-hold only 1026ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > carries the SAME safety ring and the SAME 900ms clock 3ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > names the human who will refuse, on the button itself 5ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > offers NO refusal at all when no one is at the seat 4ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > CLAIMS NO DELIVERY — the record carries the reason, not the drafter 4ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > shows the server's refusal, quietly, and the notice stays 909ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > gives the second act its OWN ids — one label, one input 4ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > finds no axe violation with BOTH exits on the panel 38ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > renders the notice's own body in `.well.draftwell`, in typographic quotes 9ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > shows whatever the WIRE says — nothing in this file is the body 6ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > sits in §5.3's fixed order — kicker → title → draft well → terms 6ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > carries the operator's typed line inside the words it shows 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > shows the SERVER's reason, never a blank well, when there are no lawful words 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > FLAGGED, NOT RULED — a SIGNED notice is shown no well at all 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers the refusal on a DRAFT — D-081, the state a beat really makes
+AssertionError: expected null to be truthy
+
+- Expected:
+true
+
++ Received:
+null
+
+ ❯ src/console/CaseRoom.test.tsx:818:8
+    816|     // `pending_approval` — a state whose only non-test writer has no …
+    817|     // so an operator looking at the notice the machine actually draft…
+    818|     // SIGN it and had no way to say no. Both exits render here, side …
+       |        ^
+    819|     // on the state `assess_and_draft` produces.
+    820|     const { container } = await withRefuse(pending({ state: 'draft' }))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > keeps its own reason — the signature's words never become the NO's
+Error: Unable to fire a "change" event - please provide a DOM element.
+ ❯ createEvent node_modules/@testing-library/dom/dist/events.js:27:11
+ ❯ createEvent.<computed> [as change] node_modules/@testing-library/dom/dist/events.js:106:38
+ ❯ fireEvent.<computed> [as change] node_modules/@testing-library/dom/dist/events.js:110:68
+ ❯ fireEvent.<computed> [as change] node_modules/@testing-library/react/dist/fire-event.js:15:52
+ ❯ src/console/CaseRoom.test.tsx:870:15
+    868|   it('keeps its own reason — the signature\'s words never become the N…
+    869|      async () => {
+    870|     // **THE COVENANT POINT ON THE SURFACE.** The reason the record se…
+       |               ^
+    871|     // the reason the drafter is owed for the REFUSAL. One shared inpu…
+    872|     // let a half-typed approval reason ("the outage affects Cadwell C…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  2 failed | 63 passed (65)
+   Start at  06:36:30
+   Duration  9.26s (transform 121ms, setup 0ms, import 318ms, tests 10.34s, environment 875ms)
+

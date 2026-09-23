@@ -1,0 +1,21 @@
+Independent correction reviewer2: 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] PG image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a owned4315/9816
+test_c1b_refuses_parent_became_terminal_after_actual_wait (probes.IndependentOrigin.test_c1b_refuses_parent_became_terminal_after_actual_wait) ... ok
+test_chained_correction_records_immediate_source_not_grandparent (probes.IndependentOrigin.test_chained_correction_records_immediate_source_not_grandparent) ... ok
+test_outer_transaction_rollback_removes_entire_constructor_effect (probes.IndependentOrigin.test_outer_transaction_rollback_removes_entire_constructor_effect) ... ok
+test_valid_sealed_withdrawal_cannot_mask_contradictory_staged_witness (probes.IndependentOrigin.test_valid_sealed_withdrawal_cannot_mask_contradictory_staged_witness) ... ok
+test_legacy_hash_is_exact_predecessor_encoding (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_legacy_hash_is_exact_predecessor_encoding) ... ok
+test_send_refuses_an_actual_anchor_change_before_adapter_work (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_send_refuses_an_actual_anchor_change_before_adapter_work) ... ok
+test_prior_not_campus_c1b_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1b_waits_for_governed_g4_selection) ... ok
+test_a_HARM_CORRECTION_does_NOT_transmit_through_a_STOP (packages.spine.tests.test_confession.Confession.test_a_HARM_CORRECTION_does_NOT_transmit_through_a_STOP)
+**R1, THE LAW: A HARM_CORRECTION NEVER TRANSMITS THROUGH A STOP — ... ok
+test_the_SUPPRESSED_confession_OPENS_the_restore_reach_task (packages.spine.tests.test_confession.Confession.test_the_SUPPRESSED_confession_OPENS_the_restore_reach_task)
+**R1's SECOND HALF: THE OBLIGATION SURVIVES, AND IT OPENS A TASK A ... ok
+test_equivalent_card_uuid_is_a_lawful_c1c_target (packages.spine.tests.test_c1c_uuid_identity.C1cUuidIdentity.test_equivalent_card_uuid_is_a_lawful_c1c_target) ... ok
+test_equivalent_event_spellings_cannot_arm_twice_across_processes (packages.spine.tests.test_c1c_uuid_identity.C1cUuidIdentity.test_equivalent_event_spellings_cannot_arm_twice_across_processes) ... C1C_UUID_WITNESS {"lease_bypassed": false, "first": {"notice_id": "b74a3377-e2aa-44fc-95c5-ac2ec857575a"}, "second": {"error": "ValueError", "message": "correction '8464b76f-f589-4e9f-826b-386bc031b25a' \u2014 the naming that says we harmed people over notice '5174b537-ccc5-4bd7-8979-ed74f127badc' \u2014 has ALREADY been confessed by notice(s) ['b74a3377-e2aa-44fc-95c5-ac2ec857575a (approved)']: one sealed correction is confessed ONCE. A second arming would send the people we harmed the same apology twice, and would leave 'did we tell that person?' with two tallies and no record. If the harmed set or the words were wrong, that is a NEW correction a named human seals, not a second flight of this one. EVERY notice on this card carrying this correction: ['b74a3377-e2aa-44fc-95c5-ac2ec857575a (state=approved, armed=True)'] \u2014 the unarmed `approved` ones are stranded attempts that never flew and are NOT what refuses this act; they are listed because a refusal that hid them would be a partial account of the one record that has to be whole"}, "notice_snapshot_outbox_counts": [1, 1, 1]}
+ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 69.694s
+
+OK
+Owned worker4315 absent; label-checked container and anonymous-volume cleanup.

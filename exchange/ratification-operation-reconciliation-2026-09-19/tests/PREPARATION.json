@@ -1,0 +1,239 @@
+{
+  "scope": "T0/off-cliff preparation for nine prospective T2 real-role reconciliation regressions, unexecuted.",
+  "source_binding": {
+    "path": "exchange/ratification-operation-reconciliation-2026-09-19/SOURCE-BINDINGS.json",
+    "bytes": 5446,
+    "sha256": "a7e74a41fc4897bf6dffb24ecf6f028fcd8dd232419507faefddaba508cdfa0f"
+  },
+  "required_selected_modules": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.route": {
+      "path": "packages/spine/route/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.statespec": {
+      "path": "packages/spine/statespec/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.triage": {
+      "path": "packages/spine/triage/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.reasons": {
+      "path": "packages/spine/reasons.py",
+      "bytes": 5974,
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "packages.spine.route.resolve": {
+      "path": "packages/spine/route/resolve.py",
+      "bytes": 19659,
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d"
+    },
+    "packages.spine.statespec.model": {
+      "path": "packages/spine/statespec/model.py",
+      "bytes": 41865,
+      "sha256": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742"
+    },
+    "packages.spine.route.apply": {
+      "path": "exchange/ratification-operation-identity-2026-09-19/candidate01/apply.py",
+      "bytes": 26395,
+      "sha256": "35baca62ec9aea16dd3f99710791b906dcb6116929fde92b8615d2c1e1e330cd"
+    },
+    "packages.spine.triage.ratify": {
+      "path": "exchange/ratification-operation-identity-2026-09-19/candidate01/ratify.py",
+      "bytes": 30473,
+      "sha256": "6ba766b24d1556ee50bc4b30827ffeab87bc10173139379ca900e3d4ade2682e"
+    },
+    "packages.spine.store": {
+      "path": "packages/spine/store/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.store.fold": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/fold.py",
+      "bytes": 32808,
+      "sha256": "21c59e7467230273aaad0cd31fd1c734b3ac0312fa1ea733b622b924a235675e"
+    },
+    "packages.spine.store.fold_receipts": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "bytes": 4640,
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3"
+    },
+    "ratification_review_binding": {
+      "path": "exchange/ratification-review-binding-2026-09-19/ratification_review_binding.py",
+      "bytes": 13282,
+      "sha256": "ba94da2febe421b6bce416b2b4efb26f60f10e6dc733cbb6625454eabe2e1867"
+    },
+    "ratification_operation_reconciliation": {
+      "path": "exchange/ratification-operation-reconciliation-2026-09-19/reconciliation.py",
+      "bytes": 8344,
+      "sha256": "41f6e4cf36d60f02cd5b11821fd601b4ee627ddc1ca3df37fb6eba932bf3d286"
+    },
+    "operation_reconciliation_contracts": {
+      "path": "exchange/ratification-operation-reconciliation-2026-09-19/tests/test_reconciliation.py",
+      "bytes": 25563,
+      "sha256": "38984ece3acf8c3f3b139771dc2b1087871f6540ba47b446da29397b89f78b4b"
+    }
+  },
+  "module_count": 18,
+  "actual_empty_package_count": 6,
+  "full_module_imports": true,
+  "AST_extractions": [],
+  "suite_alias": "operation_reconciliation_contracts",
+  "test_class": "ReconciliationContracts",
+  "methods": [
+    "test_pending_sealed_erasure_and_later_act_keep_the_original_exact_receipt",
+    "test_real_quarantine_and_erased_or_edited_quarantine_remain_distinct",
+    "test_raw_mismatch_and_retained_only_never_become_absence",
+    "test_coverage_controls_absence_without_suppressing_exact_existing_receipts",
+    "test_binding_owner_and_prior_admission_refuse_without_disclosing_records",
+    "test_competing_first_producer_commit_and_rollback_are_observed_after_fence_wait",
+    "test_publisher_and_reader_each_block_the_other_in_their_actual_ownership_order",
+    "test_quarantine_eraser_and_reader_each_observe_the_actual_retention_order",
+    "test_pending_eraser_and_reader_preserve_witness_after_actual_commit_or_rollback"
+  ],
+  "test_ids": [
+    "operation_reconciliation_contracts.ReconciliationContracts.test_pending_sealed_erasure_and_later_act_keep_the_original_exact_receipt",
+    "operation_reconciliation_contracts.ReconciliationContracts.test_real_quarantine_and_erased_or_edited_quarantine_remain_distinct",
+    "operation_reconciliation_contracts.ReconciliationContracts.test_raw_mismatch_and_retained_only_never_become_absence",
+    "operation_reconciliation_contracts.ReconciliationContracts.test_coverage_controls_absence_without_suppressing_exact_existing_receipts",
+    "operation_reconciliation_contracts.ReconciliationContracts.test_binding_owner_and_prior_admission_refuse_without_disclosing_records",
+    "operation_reconciliation_contracts.ReconciliationContracts.test_competing_first_producer_commit_and_rollback_are_observed_after_fence_wait",
+    "operation_reconciliation_contracts.ReconciliationContracts.test_publisher_and_reader_each_block_the_other_in_their_actual_ownership_order",
+    "operation_reconciliation_contracts.ReconciliationContracts.test_quarantine_eraser_and_reader_each_observe_the_actual_retention_order",
+    "operation_reconciliation_contracts.ReconciliationContracts.test_pending_eraser_and_reader_preserve_witness_after_actual_commit_or_rollback"
+  ],
+  "method_count": 9,
+  "schema_recipe": {
+    "base_preparation": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/tests/PREPARATION-v2.json",
+      "bytes": 52949,
+      "sha256": "d7e2c3760850c7a4e8c609413a139670bd3504a3165d1eb4291476e89833408b"
+    },
+    "field": "schema_setup",
+    "prefix_count": 132,
+    "append": [
+      {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/schema.sql",
+        "bytes": 12388,
+        "sha256": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be"
+      },
+      {
+        "path": "exchange/ratification-operation-reconciliation-2026-09-19/tests/fixture.sql",
+        "bytes": 1937,
+        "sha256": "ddc8d569906ac127df2dff6580fa0ca614709a1c39d0d97773de5c2f90b1294a"
+      }
+    ]
+  },
+  "schema_count": 134,
+  "schema_materialized_sha256": "c17c59e151fdf85471243a720502c4f52615742d8b7c3829fd74dab4f454071c",
+  "runtime_reference": {
+    "packet": "exchange/living-loop-runtime-qualification-2026-09-19",
+    "helper": {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/preflight-v5.py",
+      "bytes": 32728,
+      "sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec"
+    },
+    "manifest": {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME-v2.json",
+      "bytes": 156198,
+      "sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946"
+    },
+    "python": {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+      "bytes": 34640,
+      "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+    },
+    "prerequisites": [
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/parent-results.json",
+        "bytes": 1018,
+        "sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132"
+      },
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/child-results.json",
+        "bytes": 290894,
+        "sha256": "a4e84f3b1131586deff872caea32e96f5911fdd4f7a260bba78e9da15977bcd7"
+      },
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/OUTCOME-run04.md",
+        "bytes": 5349,
+        "sha256": "41dcf61cd903697a3985979de53f4e72d55f2110bbdcb5a7ca20df428f90799d"
+      }
+    ]
+  },
+  "new_imports": {
+    "ratification_operation_reconciliation": [
+      "appeal_security_fence",
+      "packages.spine.store.fold_receipts",
+      "packages.spine.tenancy",
+      "ratification_review_binding"
+    ],
+    "operation_reconciliation_contracts": [
+      "appeal_security_fence",
+      "dataclasses",
+      "json",
+      "packages.spine",
+      "packages.spine.store",
+      "packages.spine.triage",
+      "psycopg",
+      "psycopg.conninfo",
+      "psycopg.types.json",
+      "ratification_operation_reconciliation",
+      "ratification_review_binding",
+      "threading",
+      "time",
+      "unittest",
+      "urllib.parse",
+      "uuid"
+    ]
+  },
+  "configuration": {
+    "port": 9865,
+    "host": "127.0.0.1",
+    "admin_user": "postgres",
+    "admin_password": "test",
+    "app_user": "spine_app",
+    "app_password": "fictional-operation-reconciliation",
+    "eraser_user": "reconciliation_eraser",
+    "eraser_password": "fictional-reconciliation-eraser",
+    "database": "postgres",
+    "statement_timeout_ms": 8000,
+    "lock_timeout_ms": 5000,
+    "connect_timeout_seconds": 3
+  },
+  "execution_prerequisites": [
+    "Independent exact source/test review",
+    "Separate binding helper actual qualification result must be bound before execution",
+    "Root-prepared independently reviewed whole-module real-PG launcher; no test runner supplied here"
+  ],
+  "limits": [
+    "Current operator/scope/shield authority and complete real review versions are assumed caller prerequisites, not provided by the fictional test contexts.",
+    "Read only classification; no HTTP, new operation insertion from a status, source discharge, key retention, erasure policy or proof verification.",
+    "Real ratifier/publisher are exercised; no callable replacements, AST extraction, synthetic fold or mocked SQL.",
+    "Admin only bootstraps synthetic tenants/fences/cards and observes pg_blocking_pids; subject work uses actual ordinary roles.",
+    "Coherent absence is tenant scoped; it is not global UUID availability, a new-act grant, or commit/no-effects proof."
+  ]
+}

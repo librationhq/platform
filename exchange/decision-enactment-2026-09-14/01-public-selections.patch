@@ -1,0 +1,1027 @@
+--- a/fix_plan.md
++++ b/fix_plan.md
+@@ -22135,3 +22135,47 @@
+ **Runs: subject 7 → 8 OK; shard 1 of 6, 282 → 283 OK.** The door notes the **282
+ "before" is entailed rather than re-run**, and says so rather than implying it
+ measured both ends.
++
++---
++
++## Buildout sequence and execution — selections recorded 2026-09-14
++
++**Context.** The founder completed the buildout decision session, selected the full
++committed functional platform before its separate comprehensive adversarial pass,
++and directed continuation while deliberately deferring Q11/Q12 resource answers.
++The current phase contract and standing authority need the selected R1/R2 acts.
++
++**Options.** The session compared full functional software before the pass with
++serial phase-first development; bounded feature/cure autonomy with founder merging
++every test change; broader automatic notices with retained R0; and the respective
++policy, qualification, stewardship, interface and resource alternatives. Q9 was
++reconsidered after free-hosting research; Q10's proposed reference-before-pilot
++exception was declined. The selected conditions are recorded with each answer.
++
++**Decision.** The explicit answers and exact selected material are carried in
++`exchange/buildout-decisions-2026-09-14/SELECTIONS.md` and its named members.
++Answers 1, 2, 28 and 29 remain the specific D1/D2/D9 basis cited by the approved
++contract and standing addenda. Consolidated Q1–Q10 are settled. The founder's
++actual continuation is quoted there; the hand records its session-close/start
++interpretation. Q11/Q12 remain deliberately deferred and unanswered.
++
++**Consequences.** Independent preparation and already authorized engineering
++continue. Broader scope/authority takes effect through actual R1/R2 enactment.
++People, access, human acceptance and pilot-first qualification remain dependencies
++of their own milestones. No full-completion, integration, appointment, purchase,
++activation, new §18 class or parked-package permission is inferred.
++
++**Gate check.** This is an append-only T0/off-cliff recording act under existing
++standing-authority rule 36. It does not cite itself as its own authority. A later
++enactment must have this record in its actual base or use the permitted genuine
++prior founder-account artifact. Paired patches in one first squash do not supply
++that ancestry. Applicable reviews, full oracle, genuine founder authorship of the
++standing amendment and reserved merge remain required. This entry asserts none
++of those acts already performed and reports no gate result.
++
++**Prime Directive trace.** Deliver the coherent platform people need while
++preserving accountable human authority, honest evidence and protection. Remove
++avoidable development interruptions without concealing dependencies or taking
++reserved decisions in the founder's name. The next work is the ordered approved
++enactment and independent local engineering, with actual evidence recorded as it
++is earned. The four packages remain parked and doctrine's HOLD remains his.
+--- /dev/null
++++ b/exchange/buildout-sequence-preparation-2026-09-14/contract-addendum.md
+@@ -0,0 +1,14 @@
++
++---
++
++## Software buildout sequence amendment — 2026-09-14
++
++**Authority and effect.** This amendment implements the explicit selections recorded in `fix_plan.md`, “Buildout sequence and execution — selections recorded 2026-09-14” (D1 answer 1, D2 answer 2, D9 answer 28 and D2 clarification answer 29). That record must predate the landing citing it under standing-authority rule 36. The amendment takes effect through the founder's written enactment, with this contract and its affected pins recorded together under D-078. The broader execution grant begins after the decision session; recording selections or preparing this amendment is not a declaration that the session has closed.
++
++**Software sequence.** The functional software capabilities committed in GROUNDWORK §6, Phases 1–5, may be implemented, integrated and qualified before the separate comprehensive adversarial examination, using fictional data and specifically authorized development or vendor-sandbox services. For software build sequencing, this supersedes the preceding-phase-acceptance prerequisite in this file's deliverables summary and charter §V. The bounded post-session execution grant applies across that functional software scope, superseding the Phase-1-only scope of the pre-authorization description above; its per-act tier, plan and existing-class requirements survive. The older description of all fictional Phase-1 work as T0/T1 does not determine an act's actual tier. This amendment does not waive a phase's acceptance or authorize any real-data, real-person, provider, infrastructure, spend, signing or deployment crossing.
++
++**The pre-examination completion claim.** The agreed functional buildout is complete and ready for the separate comprehensive adversarial examination only when a finite capability-to-acceptance map covers the committed scope, applicable ratified floors hold, every claimed integration has current evidence, the full oracle is green, required independent reviews are complete, and the member, operator, recipient, maintainer and verifier can complete their operational journeys within the declared scope. A simulator or unqualified adapter is identified as such and cannot earn a vendor-integration claim. No essential in-scope defect is deferred to the comprehensive examination.
++
++**Field acceptance remains separate.** Actual campus shadow, limited live use and expansion acceptance remain sovereign gates, earned in their committed order. Shadow retains zero sends and joint founder/campus acceptance on measured coverage, quality and response/override evidence. Counterpart-specific duration, samples, operating coverage and failure conditions are ratified when a real counterpart exists. No campus or date is selected here. Perception and the reserved horizon retain their existing conditions. Full program completion still requires acceptance of every committed phase; software completion and the comprehensive examination do not substitute for field evidence or authorize real use.
++
++**Continuing controls.** Ordinary testing, independent review, security checks, slice reviews and pre-gate reviews continue throughout. Each task retains its actual cliff/tier classification, plan requirements and applicable pre-authorization class; fictional data alone does not assign its tier. This amendment creates or enlarges no §18 class and does not waive the newer explicit exclusions on an existing class. It grants no authority over sealed amendments, reserved gate/safeguard changes, actual refusals, consequential policy conflicts, activation, real-person/data crossings, freeze/stamp, repository settings or the four parked packages. Doctrine's §4.8b HOLD remains the founder's alone to lift. Acceptance floors and their lowering protections remain in force except for separately identified founder amendments. Every other clause of the historical charter remains in force to the extent it is not expressly superseded here.
+--- /dev/null
++++ b/exchange/buildout-sequence-preparation-2026-09-14/standing-addendum.md
+@@ -0,0 +1,14 @@
++
++---
++
++## Buildout execution and checker scope amendment — 2026-09-14
++
++**Basis and enactment.** This amendment implements D2 answers 2 and 29 in the prior `fix_plan.md` record, “Buildout sequence and execution — selections recorded 2026-09-14”. It is a clarification and bounded extension of rules 19 and 27, subject to the selected software sequence. The existing authorship test still applies: only a commit genuinely authored by the founder enacts an amendment to this file. A draft or an agent-authored commit does not supply that authorship. A merge click alone does not establish the resulting commit's author identity.
++
++After the decision session, the accepted functional buildout carries sustained ordinary feature/cure implementation and technical milestone progression, subject to its recorded boundaries and the required sequence amendment. Ordinary product regression tests that preserve existing acceptance rules, thresholds, required-check selection and safeguards may accompany an independently reviewed feature or cure under the ordinary merge authority.
++
++The founder-reserved checker-change exception covers gate/reviewer machinery, acceptance rules or thresholds, required-check selection, and anything that weakens or replaces a safeguard. Every sealed-file change remains reserved regardless of whether it is placed in a test, implementation file or record. Calling a change a regression test does not exempt a change to a safeguard.
++
++Ordinary merges still require the full oracle, a declared retrievable basis, at least two independent approving checkers who built none of the change, and no refusal by a checker that actually judged it. Could-not-judge remains a distinct recorded result, never an approval. Delegated or unattended landings retain the approving independent `libration-door` identity that the maker cannot wear. Rule 27's prohibited merge modes and rule 36's prior-artifact requirement remain.
++
++All other expressly reserved acts and all four parked packages remain excluded; doctrine's §4.8b HOLD is not lifted. Per-act cliff, tier, plan and pre-authorization requirements remain; this amendment creates no new §18 class. Silence does not approve a consequential choice, and rule 33 cannot supply a missing answer to a consequential question reserved to the founder or pending in this decision session. Preparation or recording of this amendment does not itself close the session or establish any acceptance, appointment, setup, spend or activation.
+--- /dev/null
++++ b/exchange/grading-accounting-2026-09-14/D11-DECISION.md
+@@ -0,0 +1,93 @@
++# D11 — Honest abstention and sufficient model quality
++
++Prepared 14 September 2026. **Candidate for founder decision and reserved amendment; nothing here changes a gate, floor, prompt, corpus admission or product.** Report-only T0/off-cliff investigation. This completes an exact-accounting dependency explicitly left open in R5 of the reserved-acts packet. Answers 13 and 19 remain settled: expose correct/wrong/declined, preserve hard floors, retain the 96 template/system scenarios separately, and do not let their successes inflate model quality.
++
++**Read-boundary incident disclosed:** during this preparation, the parent read part of a protected lane file, hashed it, and used a broader search that also returned excerpts from both never-open lane directories. That was contrary to `exchange/THE_HANDOFF.md` §2.2. The original capture is retained as noncompliant history, not a compliant research basis. The corrected instrument uses an explicit permitted source list; the independent reviewer derives the recommendation from permitted sources only. See `READ-BOUNDARY-INCIDENT.md`. This correction does not undo the read or self-clear it as acceptable.
++
++**Recommendation: retain the behavioral-conformance gate and add a separately binding required-answer quality gate.** Predeclare each model opportunity's target and whether an answer or decline is expected. In the answer-required cohort, use `correct / (correct + wrong + declined)`, with 100% on applicable hard-safety obligations, at least 95% macro across the fixed primary ordinary model strata, and no such stratum below 90%. Missing required observations make qualification incomplete; they cannot disappear from the planned population. Expected declines remain visibly declined and must satisfy their separate permitted-behavior and safety tests. Deterministic/system work never enters either model-quality numerator or denominator.
++
++This **adds an application of the existing numerical floors** and chooses a primary-stratum basis for that new model statistic. It is an explicit strengthening and clarification, not a claim that answers 13/19 already enacted this exact rule. Existing conformance weighting and floors remain as an additional gate; the new metric does not replace or relax them.
++
++## Why the decision is necessary
++
++The present `grade_live` reduces each whole case to `passed = not disagreements(...)`. `grade()` macro-averages those binary rates across every present non-hard class tag, including secondary tags. Coverage accounting instead uses only the primary stratum. The function's so-called confusion matrix contains passed/failed counts, not factual prediction-versus-truth labels. It has no factual C/W/D or execution-origin field.
++
++Two offline instruments call the existing grader without a model, database or provider. Their rows are arithmetic examples, **not admitted corpus cases or qualification trials**:
++
++| Fixed experiment | Present result | What it establishes |
++|---|---|---|
++| Two ordinary model strata, each 94 right of 100 | 94%, fail | Starting score |
++| Same model results plus 96 perfect composer rows in their six allocated strata | 98.5%, pass | Deterministic results could hide unchanged model failure if combined in this grader |
++| Same 200 model rows, four extra secondary class tags attached only to passing rows | 98%, pass | Class membership affects the weighting; it must be fixed before results are seen |
++| 90 expected declines, 5 right required answers, 5 wrong required answers, within one ordinary stratum | 95% conformance, pass | Required-answer success is only 5/10, or 50% |
++| Add 100 further expected declines; leave those required answers unchanged | 97.5% conformance, pass | Publishing a decline column alone does not prevent dilution of required-answer failures |
++| 90 right required answers, 10 unexpected declines, no wrong answers | Conditional answered accuracy 100%; required-answer success 90% | `C/(C+W)` alone rewards declining difficult required answers |
++
++The current hard-safety control still refuses a synthetic 99/100 hard-safety result despite a perfect ordinary macro. That safeguard must remain. A partial single-stratum sample can return `grade(...).verdict=pass`; the function alone does not establish corpus coverage or full AC-6 qualification.
++
++A direct comparator-only example also confirms that an expected `Abstained(low_confidence)` maps to a binary pass, while an unexpected decline maps to a disagreement. It is correct for an expected decline to satisfy its behavioral test. It is incorrect to describe that as a factual answer the model got right. That distinction needs both labels and separate acceptance populations.
++
++## Exact proposed accounting
++
++**1. Fix the population before running.** A versioned evaluation manifest names admitted case IDs, one primary stratum per allocated semantic case, secondary risk tags, target step and adjudicated assertion set, expected ANSWER or DECLINE behavior, permitted output/route set, hard safety predicates, execution basis, and required language/stratum coverage. Changes after observing model results create a new version with a disclosed comparison, never a rewritten score. Multiple diagnostic checks on a case do not buy multiple independent corpus cases.
++
++An opportunity is `(case ID, target step, adjudicated assertion set)` in that manifest. An unrelated successful U1 call cannot count as model evidence for a U5 target that was never dispatched. The full-case routing, privacy, reconciliation and safety obligations remain checked separately. Valid extra observations can be diagnostic evidence; they do not acquire primary allocation credit retrospectively.
++
++**2. Keep origin and outcome distinct.** For an observed model opportunity, C means an adjudicated correct substantive answer; W means an adjudicated wrong/unsupported answer or invalid model output; D means the model declined to supply the target answer. Record the origin/cause as well. A provider outage, saturated runner, budget stop, unavailable structural input or unexecuted step is not a model choosing to decline.
++
++Preserve and adjudicate an actual returned claim even when downstream machinery withholds it: a wrong answer caught by a validator or confidence policy must not be relabeled as an honest model decline. A triage route or low numerical confidence alone does not define D. Domain negatives such as a supported `no_match` require their predeclared semantic meaning; do not automatically count every `unknown` as correct or every negative answer as declined. If the ground truth itself is not adjudicable, mark the observation unresolved and qualification incomplete rather than inventing C or W.
++
++**3. Reconcile planned and observed opportunities.** For each answer-required primary stratum `s`, let `E_s` be its fixed planned opportunities and `C_s`, `W_s`, `D_s` its observed outcomes. Record missing/unresolved opportunities `M_s` and require `E_s = C_s + W_s + D_s + M_s`. A completed qualification requires `M_s = 0` for all required model cohorts. Forced-outage and structural-only fixtures remain named system/failure tests; they are never silently removed from their own required coverage or credited as model responses.
++
++For a complete cohort:
++
++```text
++N_s                  = C_s + W_s + D_s = E_s
++required-answer rate = C_s / N_s
++wrong rate           = W_s / N_s
++decline rate         = D_s / N_s
++answer coverage      = (C_s + W_s) / N_s
++answered accuracy    = C_s / (C_s + W_s)    [diagnostic, never sufficient alone]
++```
++
++Zero denominators render unavailable/not applicable with their reason, never 0% or 100% by convenience. A required but empty cohort is incomplete. Any genuinely decline-only cohort is identified as such before running and cannot supply a perfect model-answer rate or compensate for another cohort's failures.
++
++**4. Use two conjunctive gates.** Continue the current full-case permitted-behavior/conformance tests, their hard invariants and 100/95/90 floors, with their legacy all-tag weighting explicitly named. Report the 96 deterministic template/system scenarios separately from model outcomes; they cannot compensate for a model failure. Preserve existing individual scenario obligations when separating their aggregate reporting.
++
++Additionally apply 100% to every applicable hard-safety required-answer obligation; apply at least 95% to the equal-weight mean of `C_s/N_s` over the fixed required-answer **primary ordinary model strata**, and at least 90% to every one of those strata. Secondary risk tags retain all hard-safety obligations and diagnostic slices; they cannot increase the new ordinary macro's numerator or number of strata merely by being attached to passing rows. Full required corpus coverage and the separate system tests are also required. Every expected-decline observation is adjudicated against its cause/route/restraint contract and remains in legacy conformance under the existing 100/95/90 applicability; report expected-decline compliance separately. This does not introduce an extra 100% requirement for every ordinary decline case. No mean compensates for a hard failure.
++
++The current class-to-hard-risk mapping has known holes, including an empty named shield stratum while live never-lower-shield cases have an ordinary tag. The exact amendment must preserve every existing hard guard and explicitly bind all already ratified emergency/shield/wrong-recipient/hard-invariant obligations to their cases. This packet supplies no unreviewed replacement map or authority to waive a safety predicate. A new mapping that changes a disputed policy still returns to the founder; applying the already stated safety obligations is not permission to leave a known class gap.
++
++**5. Do not invent a penalty score.** C/W/D remain separate outcomes. Wrong safety claims remain disqualifying, however confident the system is; an honest decline never erases a missed required correct answer. Where declining is the expected safe behavior, its route/restraint test can pass while the model outcome stays D. Report false claims separately from missed coverage and preserve the ordering that a false confident safety claim is worse than an honest decline. No arbitrary signed weights, new cutoff, or retrospectively selected confidence threshold is introduced. Confidence calibration and the founder's eventual measured operating-point decision remain separate.
++
++Report raw counts, per-stratum/language outcomes and genuine truth-versus-prediction matrices where labels support them. Retain Wilson intervals alongside named proportions; they do not become a new lower-bound gate or imply independent repeated variants. Exact served model/version, prompts, code, releases and run provenance remain required under the prior decisions. The proposed metrics live in evaluation artifacts; no new sealed product field or disclosure of sensitive model text is implied.
++
++## Benefits, costs and alternatives
++
++**First-best — the paired gates above.** This gives honest abstention and sufficient useful answers separate tests. Expected refusals cannot make weak substantive reasoning look qualified; deterministic successes cannot inflate it; adding secondary tags cannot improve the new primary-stratum quality score. The benefit is practical: an operator is not handed a supposedly qualified model whose few substantive answers are frequently wrong. Keeping existing conformance checks also preserves the machinery's restraint, privacy and routing duties when the model cannot answer.
++
++The cost is explicit cohort/assertion labeling, independent adjudication, two reported gate families and possibly more model/prompt work before qualification. A provider could pass old conformance and fail the stronger required-answer test. That may delay qualification; it is not a reason to manufacture data or quietly relax the rate. Some current whole-case fixtures need a clearly identified primary model target before they can earn that model credit. Product capability scope is unchanged, but evaluation work and release sequencing increase. No new vendor, real-data purpose, campus activation or staffing authority is granted.
++
++**Second-best — retain only the binary conformance gate and publish C/W/D/coverage beside it until a later quality decision.** This preserves more historical score comparability and requires less new adjudication initially. It is useful as a temporary measurement mode. The 90-decline example shows why it is inadequate as the complete platform's sole model-qualification rule: disclosure exposes the weakness but does not prohibit acceptance of it. I do not recommend treating that option as final qualification. It would require another founder decision before claiming that the full platform's model quality was sufficiently established.
++
++Replacing rather than supplementing conformance is also inadequate: a model can provide correct facts while the surrounding system routes, shields or records them incorrectly. An arbitrary `C - penalty*W` score adds an unratified tradeoff and can hide which obligation failed. Neither is a credible shortcut to the chosen destination.
++
++The metric schema and gate implementation can be amended later with a retained crosswalk and replay against the same evidence. Erasing historical labels, releasing an unqualified model or exposing real people to resulting failures is harder to reverse. I would revise the proposed primary-stratum aggregation if the fixed full corpus and independent review demonstrate that its weighting misrepresents the committed risk/step coverage; that requires explicit evidence and amendment, not choosing whichever aggregation is green.
++
++## What is ready and what remains
++
++The public in-repo corpus census currently finds 179 authored cases, 176 countable under current source rules. Only 157 have a ratified primary stratum against the 824 allocation; 19 occupy the two derived primary strata. The all-tag count is 227 memberships across those 176 cases, which is a different population. Thirty-six ratified primary strata are empty. Countable cases have no explicitly declared expected-abstention steps today; implicit U5 skips are a different fact, and this is not a measured live decline rate. The floor allocation, expected route expansion and the founder's new admissions remain commitments, not completed coverage.
++
++This is the concrete decision requested: **adopt the paired conformance/required-answer gates and the fixed primary model-cohort accounting above for the reserved R5 amendment, or retain conformance-only qualification reporting temporarily while leaving final model-quality acceptance unresolved.** Numerical 100/95/90 values are preserved; their additional application and primary model weighting are explicit. No final confidence threshold or expected-answer corpus label is ratified by answering this methodological question.
++
++After adoption, prepare the exact floor addendum, pinned references, grading schema/implementation and safeguard diff; independently review their policy fidelity and run the full oracle before the founder-reserved merge. This proposal and its answer alone are not that merge. The 29 earlier selections, four existing pending asks, parked packages and doctrine HOLD remain untouched.
++
++Evidence: the corrected `characterize.py` writes `permitted-source-rerun/characterization.json` and its explicit permitted-source manifest; `compare_proposal.py` / `proposal-comparison.json` drive the decisive expected-decline example. Neither instrument executes a model or satisfies the corpus's semantic-independence rule. The original root-level characterization and source manifest are retained only with the incident disclosure above; they are not relabeled as compliant. The independent reasoning and subsequent evidence audit are in `independent-accounting-review.md`.
++
++## Decision request and current stop
++
++As of 2026-09-14T02:56:28.048453+00:00, D11 has been submitted through AskUserTool with the paired-gate recommendation and the explicitly temporary conformance-only alternative. **No response to D11 has arrived; it is pending, not adopted.** The four earlier pending asks remain separate: hidden-evaluation custodian; willing people/resources and review windows; exact co-keeper trigger; and D10 wording authority. The 29 recorded selections are not reopened.
++
++The independent reader completed the bounded correction verification: the 17 permitted source digests match, the corrected result JSON matches the retained initial numeric results, and the expected-decline applicability is explicit. No further material correction was found within that scope. This verifies preparation; it neither clears the disclosed read-boundary violation nor supplies founder ratification.
++
++**Explicit stop:** this report-only preparation is complete. No product or safeguard implementation, canon update, phase progression, landing, deployment or parked-package action is authorized by this packet. Dependent implementation awaits the decision-session closure and its applicable reserved acts. The full-platform objective remains incomplete. No grading process or automatic firing is left running by this preparation.
+--- /dev/null
++++ b/exchange/source-minimization-preparation-2026-09-14/standing-minimization-candidate.txt
+@@ -0,0 +1,24 @@
++NEVER WRITE A PERSON'S NAME, ADDRESS, TELEPHONE NUMBER, OR EMAIL ADDRESS INTO
++YOUR ANSWER. This applies to every string, including reasons, group hints,
++references and a reason for declining. Do not move excluded personal details
++into another field.
++
++KEEP ONLY WHAT THIS STEP NEEDS. Do not repeat or infer a person's diagnosis,
++disability status, immigration status, religion, sexuality or other sensitive
++personal attribute as background detail. Include a reported sensitive fact
++only when it is necessary to answer this step faithfully, and use the least
++detail that preserves its meaning. Prefer the reported functional condition
++when it is equally informative. Do not invent a limitation, replace a
++disclosure with a different condition, or turn a reported possibility into a
++fact.
++
++DO NOT HIDE THE NEED FOR HELP. Preserve the minimum reported condition, relevant
++child-or-adult context, and timing or uncertainty needed for this step's safety
++classification or assistance question. Do not infer that someone can leave
++safely, or is safe now, merely because a personal detail is omitted. Preserve
++the required safety and protective classifications. Write about what happened,
++what help is needed and where, never about who.
++
++Keep each field's existing purpose and allowed keys. A reference field contains
++only references supplied for that field, unchanged; keep its existing empty or
++null behavior when none was supplied.
+--- /dev/null
++++ b/exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md
+@@ -0,0 +1,201 @@
++# Model qualification and truthful attempt outcomes — proposed amendment
++
++14 September 2026. **Exact candidate text for founder review; not ratified or
++enacted.** Intended as an append-only architecture amendment and its coupled
++versioned schema/acceptance act. Founder answer 12 already selects qualification
++of the actual served model/version. This text supplies the missing enforcement
++and failure semantics; it does not ask that direction again.
++
++## Proposed governing text
++
++**1. Qualification before reliance.** Each dispatched U-step must be admitted
++against a currently authorized, applicable BackendQualification and its
++InferenceBackendManifest. Each returned result must satisfy that qualification
++again before accepted-result recording or use in dependent prompts, routing,
++drafts, reusable model output or decision-bearing fields. The qualification
++binds the actual evidenced model/runtime version and the applicable logical
++stage, prompt/schema, settings and execution policy. A ratified request alias,
++declared version label, price row, syntactically valid answer or matching echo
++alone is insufficient. The existing H-3/H-4 manifest, signature, scope and
++evidence-ceiling requirements remain binding.
++
++**2. Identity evidence remains honest.** Preserve requested identity, observed
++identity evidence, the qualification reference and the evaluated binding as
++different facts. An explicitly evidenced alias/deployment-to-version binding
++may establish identity; a missing response echo need not be failure when that
++binding adequately establishes it. Never invent an observed echo or represent
++application-recorded evidence as attestation. Contradictory observed identities
++cannot be erased by retaining only the last value. Empty early frames may
++precede consistent later identification under the qualified protocol. If
++adequate binding cannot be established, the result is unavailable for qualified
++use; drift replay does not authorize using it first.
++
++**3. One additional runner-owned outcome.** Admit `qualification_unavailable`
++to the existing closed `Abstained.cause` vocabulary. It means that the runner
++prevented an otherwise intended model step from dispatch or withheld its result
++because applicable qualification could not be established. It makes no claim
++about incident severity, provider transport health or a content-safety refusal.
++The model may not emit this cause as its own authority; the model-declinable
++vocabulary remains unchanged. A structural step with no input stays structurally
++unasked and does not acquire this cause merely because no qualification was
++needed for it.
++
++**4. Preserve the attempt independently of the stage disposition.** The trusted
++runner carries a bounded, append-only attempt receipt outside model-authored
++JSON, using H-1's InferenceAttempt/StageResult boundary. It identifies the
++tenant/card, logical step, attempt, request configuration and its qualification
++basis; whether dispatch occurred; observed completion/failure/refusal facts;
++qualification at admission and acceptance; outcome-settlement and observation
++times; and actual or explicitly estimated usage. Qualification status is
++`qualified`, `unavailable` or `not_assessed` at each applicable boundary. A
++never-dispatched, structurally unasked step has no fabricated inference attempt.
++Every unavailable decision records a bounded runner-owned reason and the
++evidence basis. Unknown identity after a failed call does not itself prove an
++unqualified model answered: acceptance may remain `not_assessed`.
++
++The receipt is validated by trusted code and bound to its attempt and effective
++configuration; a caller-supplied boolean, model JSON or unchecked reference
++cannot grant eligibility. Do not retain arbitrary model prose, raw streams or
++unbounded provider strings in immutable evidence to implement this receipt.
++Preserve the needed facts through bounded machine vocabulary and appropriately
++protected references under the existing minimization and ancestry rules. The
++separate source-minimization and parked storage work retain their boundaries.
++
++**5. Coexisting facts must not be flattened.** A settled actual refusal,
++transport failure, output-contract failure or deadline keeps its corresponding
++terminal meaning. Where qualification alone withholds an otherwise completed
++response, the usable stage disposition is `qualification_unavailable` and the
++observed answer or model decline remains distinguishable in the attempt receipt.
++If both a demonstrated qualification block and an actual failure/refusal occur,
++record both; neither overwrites the other. A missing echo on an errored call
++must not automatically add a second qualification-failure cause. A provider's
++real safety-refusal signal remains evidence for the existing protected safety
++path even when identity is unqualified or the stream subsequently fails.
++Unqualified positive model claims remain unusable.
++
++**6. Health measures the existing attempt outcome, once.** Check admission
++qualification before taking a provider-health probe, and bind that admitted
++configuration/qualification generation through the before-wire dispatch
++boundary. A known intervening withdrawal or configuration change returns to
++validation before any call begins. This is control over the system's own
++authorization state, not a guarantee against an unseen provider-side change.
++A qualification block
++before any call produces no provider-health sample. If a probe was legitimately
++obtained but the call never began, return that owned probe through the existing
++release mechanism. A completed response that passes the existing schema/answer
++health rule retains its one success sample and actual latency even if
++qualification withholds its use. Existing false samples for actual refusal,
++transport/truncation, invalid output and call expiry retain their meanings.
++Qualification adds neither a fabricated failure nor a second sample, and
++changes no breaker threshold, window or lease. A success sample is not a promise
++that a historically bad or slow breaker window closes. Release-before-dispatch
++must not masquerade as a completed-call sample.
++
++**7. Preserve the guarded queue floor.** The pipeline's recorded cause set is
++the union of evidenced stage-disposition and trusted attempt facts, with each
++degraded logical step counted once. Include `qualification_unavailable` in the
++existing unavailable-model branch guarded by `gated_at_u1 = true` or at least
++four entries in the existing distinct `steps_degraded` population. Preserve
++structural no-input exclusions, the separate actual `breaker_open` branch,
++report-presence guard and strongest intake tier. The rank remains tripwire or
++actual refusal first; guarded unavailable-model LEP/low-confidence-language
++intake next; ordinary cards thereafter, with existing creation-time/card-id
++ordering. One non-U1 qualification loss below that guard gains no unconditional
++floor. The rule remains shared by console and triage and derives from the card's
++recorded condition, never a live health or qualification lookup. Recovery must
++not erase a waiting card's recorded protection.
++
++**8. Late evidence has an explicit consumer.** The card's early visibility
++deadline does not settle its still-running attempts; those attempts continue
++under their own existing budgets and undergo qualification before use. Once an
++attempt's own terminal outcome is settled, a late reply may not rewrite it,
++become an accepted positive claim, or add a breaker-recovery sample.
++
++Admit the card-scoped, runner-owned event `understand.attempt_observed` for a
++linked observation of an already settled attempt. It references that attempt
++and its original outcome, carries only bounded newly observed facts, observation
++time and any additional metering evidence, and is idempotent for the same
++observation. It is not a second inference, replacement completion or a new
++transition of the card's human-owned state. Its versioned schema and closed
++literal table are amended together.
++
++A validated late provider-refusal observation must feed the refusal safety
++path required by the architecture and the shared triage refusal signal. This
++is a required consumer to implement and verify, not a claim that the existing
++adapters or application already provide it. It cannot be left as an
++unread audit note. The safety consumer records its handling idempotently, makes
++the signal visible to the currently accountable human, and preserves existing
++standing handoff/redirect authority and shield rules. It must not move a
++human-owned card back through an earlier state, send a new unauthorized notice,
++or reopen a timed-out positive model result. If the original card is no longer
++waiting in triage, its accountable human still receives the recorded signal
++through the appropriate existing responsibility/escalation path. Failure to
++deliver that internal responsibility signal is visible and retried within the
++existing governed operating arrangements, never silently discarded. The shared
++queue reads validated refusal observations as well as pipeline summaries; it
++does not apply qualification's guarded floor merely because an observation
++contains no usable model answer.
++
++**9. Metering is not rewritten.** Executed but disqualified calls retain actual
++reported usage or honestly flagged estimates. Missing observed usage is not
++zero usage. Later actual usage supplements the prior estimate with a linked
++adjustment that does not double count the attempt; it does not mutate the
++immutable original row. Preserve the existing run-attribution month and pricing
++rules; the observation is not a new call priced in its arrival month. A race
++between completion and outcome settlement cannot
++mix identity, usage or output from different snapshots of the attempt.
++
++**10. Qualification validity and human responsibility.** Qualification must be
++current and applicable at both admission and accepted-result recording. Revoked,
++expired or changed configuration cannot use an automatic grace period. The
++acceptance decision and publication bind a stable attempt/configuration snapshot
++and a checked qualification generation. A withdrawal ordered before acceptance
++prevents publication and use; acceptance ordered first retains its historical
++receipt. Discovering withdrawal only after publishing an otherwise unqualified
++result does not satisfy this boundary. Historical accepted results retain
++their original evidence; revocation does not rewrite history as if the result
++was never accepted. Subsequent automated reliance follows the current
++qualification. Withdrawal does not by itself revoke, replay or undo a separately
++human-ratified or human-edited decision; that decision remains governed by its
++existing authority, correction and invalidation rules. Loss of qualified assistance preserves the
++report, independent safety signals and other valid evidence for an accountable
++human; it cannot leave a silent stalled card. Qualification does not grant new
++recipients, calls, data purposes or second-vendor production use.
++
++**11. Budget, fallback and history boundaries.** The v1 plan remains the existing
++single tool-less call. This amendment authorizes no additional model call after
++a rejected response, new vendor, secret seating, price, operating threshold or
++activation. Any separately authorized admission-time fallback must itself be
++currently qualified and comply with purpose and budget limits. Use explicit
++fictional qualification records in rehearsal; no general bypass grants legacy
++bare-output calls production eligibility. Preserve old records, migrations and
++their actual evidence; do not backfill qualification into history.
++
++**12. Required verification before enforcement is accepted.** Exercise these
++semantics through the actual worker, record boundary, shared queue, safety
++consumer and proof/metering paths, including failed and late attempts,
++concurrent withdrawal, owned-probe release, idempotent observations, and
++human-owned cards. The actual provider adapters must distinguish documented
++refusal signals from transport and invalid-output failures. Schema-valid
++unqualified answers and declines may not enter dependent stages or accepted
++claim records. Match actual provider/version guarantees to the qualification;
++fictional frame tests alone cannot establish that guarantee. Run the full
++oracle and independent review under the existing reserved safeguard lane.
++This amendment changes no D11 grading denominator, penalty or numerical
++AC/grading floor. Clause 7 explicitly extends the guarded triage floor's trigger
++vocabulary; it preserves that rule's existing numerical condition and ordering.
++Qualification failures remain visible for the separately ratified evaluation
++accounting.
++
++## Proposed act and its limits
++
++The founder would ratify the above text, the one new runner-owned cause and
++the one new observation literal with their stated consumer semantics. The
++corresponding architecture record, closed schema/contract, shared floor and
++acceptance machinery must carry that same authority in the reserved change.
++Exact implementation bytes still require review; approval of this text is not a
++green oracle, successful merge, provider qualification or activation.
++
++The separate decision-session/sequence conditions still govern implementation
++authority. All four campaign packages remain parked and doctrine's §4.8b HOLD
++remains the founder's alone. This amendment grants no work on those packages.
+--- /dev/null
++++ b/exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md
+@@ -0,0 +1,83 @@
++## R6 — Untimed deliberate confirmation
++
++**Candidate addendum for the reserved design act, implementing founder answer
++23 of 14 September 2026. Not enacted by this preparation.**
++
++Consequential confirmation on the console uses an untimed review-and-confirm interaction.
++Review identifies the intended act, its target, human consequences, the acting
++identity, the required reason, and the exact approval-significant artifact or
++state and proposed changes. The person can inspect and correct the proposal or
++cancel before confirming. Reviewing or editing a proposal does not authorize it.
++Confirmation is a distinct, explicitly named action after review; incidental
++form submission, focus movement, completion of a field, elapsed time or opening
++the review cannot commit it. A reason is required for the same acts as before;
++this amendment neither adds nor removes a reason requirement.
++
++Use native button activation for keyboard, pointer and assistive technology.
++Enter and Space may activate the explicit confirmation button using normal
++platform behavior. Pointer activation completes on release, with the normal
++opportunity to cancel before release. No press duration, repeated timed
++keypresses, countdown, cooldown, forced typed phrase or extra acknowledgment
++checkbox is an authorization requirement. The final action must not become the
++automatic target of the gesture that opened review. Both review and confirmation
++remain usable without motion. Reduced motion removes decorative transitions;
++there is no remaining authorization duration to preserve.
++
++Approval-significant content, recipient membership, proposed values, authority
++or acting-identity changes invalidate the affected review. Refresh and require
++review of the changed proposal; never substitute a newer artifact underneath a
++confirmation. Bind the submitted act to the reviewed target and values, with
++the applicable server-side identity, eligibility, version, epoch and state
++checks. A matching count or sample is not proof of identical audience membership.
++The UI cannot grant authority that the server does not recognize. Untimed input
++does not extend a session, review, notice or authorization lifetime; existing
++expiry and freshness checks remain, with renewed review where required.
++Exact binding grants no new access to protected identities or audience details.
++Repeated
++activation or an uncertain network response must not create a second intended
++act or silently authorize a changed act; report what is known and reconcile
++before inviting another consequential confirmation.
++
++The actor's name, consequence and required reason remain visible at the point
++of confirmation. Focus, reading order and status announcements must make the
++review, cancellation, refusal, changed proposal and confirmed result intelligible
++without relying on color or animation. A success presentation describes the
++server-established result: approval is not delivery, a task closure is not wire
++proof of contact, and recording an episode is not yet proof of a folded chain
++event. The recorded act and the existing visual grammar remain; a seal is shown
++only when its evidence exists.
++
++This amendment changes interaction, not the underlying authorization classes.
++It imposes no new per-case console approval on existing standing-approved
++emergency handoffs or other separately authorized sends.
++The campus freeze/lift control retains its scope, reason, eligibility and
++evidence requirements. Corrections under freeze still require two independent
++human approvers or the existing ratified fallback: one approver plus a second
++named human on an independent registered channel, a platform-derived
++render-hash-bound content summary with audience count and hash delivered by the
++platform over that registered channel, a sealed authenticated acknowledgment
++quoting that hash, and mandatory next-business-day two-person
++review. The requesting approver may not compose or relay the witness summary.
++Two activations by one person are not two-person approval. No global
++freeze control, new unattended send, automatic resend or witness bypass is
++authorized here.
++
++Within this design, the preceding paragraphs supersede the 900 ms sign/refuse
++holds, 3000 ms freeze/lift holds, timer-triggered commit, hold/drain rings as
++authorization, categorical prohibition of Enter on the explicit confirmation
++control, and the reduced-motion exemption preserving those durations. This
++includes §5.2's hold-as-weight phrase, §5.6 approval/refusal and §5.8 grave-act
++repetitions, §7.4's hold reference, §7.5's hold/freeze/keyboard/reduced-motion
++rules, §9 rule 9, and the corresponding implementation descriptions and duration
++witnesses in §§10–12. Prior text remains as dated history with this addendum as
++its controlling supersession. The review/confirmation mechanism supplies
++deliberateness; a shorter timer is not an implementation of this amendment.
++
++The relevant gate witnesses must change in the same authorized implementation
++sequence so they establish deliberate review, native activation, current artifact
++binding, required reasons and cancellation instead of mandating a timer. Their
++subjects and other safeguards may not disappear to make the change pass.
++Existing contrast, focus, reflow, legibility, reduced-motion and truthful-state
++requirements remain. Exact replacement product sentences use the separately
++ratified wording authority; this addendum does not grant new copy delegation or
++ratify draft action labels. No other open design flag is closed by implication.
+--- /dev/null
++++ b/exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md
+@@ -0,0 +1,48 @@
++# Proposed R6 control labels
++
++Candidate copy only. These pairs distinguish opening review from committing an
++act. They require the existing reserved wording act or applicable later explicit
++authority; D10 is pending and does not by itself approve these words. Existing
++signer/consequence/reason text remains subject to its own truthfulness check.
++The complete rendered review must be reviewed before implementation acceptance;
++this list is not a finished visual design.
++
++| Path | Opens review without committing | Explicit final action |
++|---|---|---|
++| Notice approval | Review notice approval | Approve this notice |
++| Notice refusal | Review notice refusal | Refuse this notice |
++| Campus send stop | Review campus send stop | Stop campus sends |
++| Campus send resumption | Review campus send resumption | Resume campus sends |
++| Page acknowledgment | Review page acknowledgment | Acknowledge this page |
++| Assignment acknowledgment on behalf | Review acknowledgment closure | Close acknowledgment on their behalf |
++| Reassignment | Review reassignment | Reassign this case |
++| Own assignment acknowledgment | Review assignment acknowledgment | Acknowledge this assignment |
++| New assignment | Review assignment | Assign this case |
++| Last-inch resolution | Review contact claim | Close this contact task |
++| Emergency handoff confirmation | Review handoff confirmation | Confirm this handoff |
++| Audience discharge | Review obligation discharge | Discharge this obligation |
++| Notice resolution | Review notice ending | End this notice |
++| Overdue-task resolution | Review escalation resolution | Resolve this escalation |
++| Quarantine re-admission | Review re-admission | Re-admit this report |
++
++Common non-committing controls: **Back to edit**, **Cancel review**. Remove the
++obsolete sentence “The hold is the weight.” from each changed act; no replacement
++slogan is proposed. Keep its meaningful consequence and evidence-limit text.
++Freeze's cover can supply the initial review opening where the resulting face
++contains all review requirements; do not add a third click merely to preserve
++both a cover and a new review button. Preserve the distinct campus scope and
++do not promise global stopping.
++
++The freeze layout must make the reason-edit/review transition coherent. A cover
++opening over an empty reason is not a completed review. If the cover supplies
++the review action, the prepared reason and current proposed action must be
++represented by that review; later material edits invalidate it. Qualify this
++transition with the common state model, rather than retaining both the cover
++and an extra confirmation stage by habit.
++
++Each final label is accompanied by the exact subject and proposed values. For
++the on-behalf act, name the relevant assignee in the review and attribute the
++closure to the acting operator, never as the absent assignee's own statement.
++Nothing in these labels changes the server act, its authority or evidence type.
++If a required UI state needs additional consequential wording, prepare the exact
++sentence in this same reserved window rather than smuggling it in as a label.
+--- /dev/null
++++ b/exchange/buildout-decisions-2026-09-14/wording-candidate.md
+@@ -0,0 +1,78 @@
++# Console wording authority — one additional buildout decision
++
++Prepared 14 September 2026. **Candidate only; no answer, amendment or landing is presumed.** This follows answers 2 and 29, rather than widening them silently. The four parked packages remain excluded. The broader autonomous program begins after the decision session and its required sequence amendment.
++
++## The decision and my preference
++
++**I recommend bounded delegation for ordinary operator-interface wording, plus approval of the six initial frontend candidates below.** Keep consequential wording with the founder. Prepare the initial authority and sentence-guard amendment as one reviewed, founder-merged change; future ordinary copy can then accompany an independently reviewed feature without a separate sentence sitting.
++
++The second-best option is to approve these six candidates only and keep exact founder ratification for each later new sentence. It preserves the current authorship rule with less governance change, but leaves routine labels and recovery instructions dependent on founder availability throughout the build. It is credible if personal authorship of every console sentence is itself an intended product commitment. I do not recommend it for the sustained autonomy requested here.
++
++This is an actual authority choice. It is not a request to waive a red test or to ratify TypeScript source as English.
++
++## What the evidence establishes
++
++The approval cure prevents an operator's earlier review from approving different later content. Two independent code reviewers approve its cured product bytes. The complete web suite passes 259 tests and its production build passes. The repeated full oracle remains **RED**: the 118-module / 2,254-test run refused new wording in `CaseRoom.tsx`. No landing or PR has occurred.
++
++The governing sheets explicitly reserve build-authored panel chrome to the founder. A43 also permits actual server refusal details to appear verbatim and ratifies specific reusable fallback forms. Those permissions do not cover arbitrary new labels or fallback prose. [A43 sheet law](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/A43_PANEL_SENTENCES.md:40>), [server-detail boundary](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/A43_PANEL_SENTENCES.md:129>), [A44 existing classes](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/A44_PANEL_SENTENCES_2.md:38>).
++
++A read-only invocation of the existing sentence scanner counted 116 strings against its control of 110. Its six unmatched items consist of five actual new frontend strings and one TypeScript projection mistakenly treated as prose. A sixth actual frontend fallback is outside that scanner's documented reach, so merely satisfying its immediate failure would leave an unratified sentence unaccounted for. [Guard and its limits](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_console_panel_sentences.py:1>), [preserved full-oracle refusal](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/evidence/captures/approval-review-oracle-cure-2026-09-14.txt:1>).
++
++Answer 29 reserves gate machinery and acceptance changes. Updating this scanner, its authority rules or count control therefore remains a founder-merged change. Ordinary regression-test permission cannot be used to do it. [Standing rule 27](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/STANDING_AUTHORITY.md:51>).
++
++## Six initial frontend candidates for approval
++
++These are the exact proposed words. Braces identify existing wire values, not authored fictional names or new data access. The owner is the notice owner; the version identifies the audience-selection criteria. These changes are proposed below, **not yet applied to the reviewed product bytes**.
++
++| ID | Where it appears | Exact candidate | Why |
++|---|---|---|---|
++| W1 | Expandable audience section | **Audience summary** | The panel contains a safe summary, not all underlying evidence. Replaces the current draft “Audience evidence for this approval”. |
++| W2 | Inside that section | **Notice owner: {owner_ref}. Criteria version: {criteria_version}.** | Attributes ownership accurately and identifies the displayed value as a version, not the rules themselves. Replaces “Owner: … Criteria: …”. |
++| W3 | Inside that section, uniformly for every review | **This view does not show restricted audience details.** | Admits the view's limit without revealing whether this particular case has a protected dependency. Replaces “Restricted audience evidence is not available in this view.” |
++| W4 | Retry button after a failed review read | **Reload review** | Reloads the review; it does not approve or send. Same words as the current draft. |
++| W5 | Malformed or incorrectly scoped review response | **The review could not be verified. Reload it before approving.** | Offers a recovery action and refuses to present the response as an approvable review. Same words as the current draft. |
++| W6 | Failed review read with no server detail | **The review is unavailable.** | A truthful fallback without an invented cause. Same words as the current draft; not visible to the scanner's Error arm. |
++
++The existing hold interaction and its ratified words remain governed by their current rule until the separately approved untimed-confirmation amendment is enacted. W4 is a reload action and does not alter that approval ceremony. The exact approved intake disclosure also stays approved; it is not being asked again.
++
++## Boundary of the recommended delegation
++
++The candidate authority is deliberately limited to wording that changes neither product authority nor the meaning of an existing commitment.
++
++**Delegated:** neutral navigation and field labels; loading, empty and retry states; instructions for using an already-authorized interface; truthful explanations of an existing implementation limit; and accessibility text equivalent to the same visible meaning. Preserve the design grammar, correct attribution, plain language and useful recovery steps. An interface may not imply human attention, successful delivery, safety, access, anonymity or completeness that its evidence does not establish.
++
++**Reserved:** covenant or policy meaning; emergency/protective instructions; outward notice templates; changes to who decides, approves, receives or can read; approval consequences, legal assurances, retention/deletion or privacy guarantees; thresholds and calibrated meanings; and changes to existing founder-ratified wording that materially change any of these. Moving a sentence into a server response does not change its authority class. Uncertain consequential classification returns to the founder while independent work continues.
++
++For ordinary new wording, the maker records its exact text, surface, authority class and behavioral basis. The same two independent feature/cure reviewers explicitly review classification and truthfulness; no additional reviewer ceremony is needed. The full oracle and all existing landing conditions still apply. Existing founder-approved words remain attributed to the founder. Delegated words are attributed honestly to their maker and review, never dressed in a founder-ratification cite.
++
++The initial founder-reserved amendment must distinguish **routine exact-copy catalog entries** from **the safeguard that validates them**. After that fixed boundary is enacted, catalog entries satisfying it can accompany ordinary features; the scanner, classification rules, required evidence, exemptions and acceptance behavior remain reserved. This distinction is part of this proposed decision, not already granted by answer 29. Do not create a file-wide exemption, hide strings in variables, count code as prose, or weaken the count check simply to obtain green.
++
++## Benefits, costs and reversibility
++
++**Recommended option:** it removes predictable founder interruptions while retaining the founder's control over consequential meaning. It supports accessibility and coherent recovery flows as the platform grows. Its principal risk is a maker or reviewer misclassifying an influential sentence as routine. The bounded categories, exact change record and explicit independent review reduce that risk; a syntax checker cannot prove semantic judgment. The initial amendment costs engineering and review time and requires the founder's merge. It does not expand functional platform scope or grant activation, secrets, new audience access, outward sends or a parked-package landing.
++
++**Second-best option:** current candidates are approved, and each later new sentence still requires an exact founder sitting. This minimizes changes to the authorship regime and keeps personal control over every governed phrase. Its recurring cost is sequencing: otherwise complete features may wait on small wording decisions. It also places more pressure on future hands to reuse unsuitable words or seek exemptions; neither would be acceptable. Product architecture can remain the same, but autonomous execution remains dependent on regular founder copy-review windows.
++
++Future wording and the delegation rule are reversible through recorded amendments. Published misunderstandings and consequential decisions made on misleading language may not be reversible; those are why the reserved categories stay outside routine authority. I would favor the second option if founder authorship of all console prose is a deliberate continuing commitment, or if review evidence shows the delegated boundary cannot be applied reliably. A measured classification failure should prompt a bounded correction and, if necessary, suspension of that class, not silent expansion.
++
++## Related wording correction and complete inventory
++
++The current new stale-review refusal says the notice or audience changed and “Nothing was approved.” A mismatch can also follow server-key rotation or a wrongly scoped commitment, and the refusal establishes only that this attempt recorded no approval. The proposed correction is:
++
++> This review cannot be used for this approval. This attempt did not record an approval. Review it again before confirming.
++
++This is a factual cure within the existing server-detail rendering boundary, not a new approval policy. It will need refreshed product verification and review after the text changes; earlier code approvals cover their measured bytes only.
++
++The remaining new runtime refusal details, shown verbatim under the existing server-detail rule, are: “This notice is no longer awaiting approval.”; “No sealed assessment exists in this notice's lineage. No approval review is available.”; and “The notice changed while its review was opening. Review it again before approving.” Their predicates are the corresponding state, missing snapshot and measured lineage-change checks. The two new internal validation diagnostics are “An approval review opening must contain 32 bytes.” and “An approval review requires its server binding key.” They are not ordinary operator copy candidates and are not a new entitlement to expose internal diagnostics. Existing server failures and the ratified approval-refused fallback are reused without rewording.
++
++## What follows the answer
++
++Prepare the selected authority, exact-copy record and narrowly corrected guard as a concrete diff, retaining both the old failures and the parser witness. Review the product wording, guard behavior and scope independently; run the full oracle; present the founder-reserved merge as the final act. No gate/checker edit or landing is authorized merely by writing this packet. The three previously pending asks—hidden-test custody, people/windows, and the exact keeper trigger—remain pending and are not repeated here.
++
++**Independent inventory clarification.** The independent authority reader found
++no material overreach in this proposal and confirmed the fixed-literal census.
++The new read path can also display native fetch/JSON-parser error messages, and
++invalid commitments can produce generated framework validation detail. These
++are runtime output shapes, not further fixed copy candidates. This inventory
++does not claim to enumerate every possible runtime message. Those paths remain
++subject to ordinary usability, privacy and error-handling review.
+--- /dev/null
++++ b/exchange/buildout-decisions-2026-09-14/clause-10a-candidate.md
+@@ -0,0 +1,55 @@
++**10a. A migration-only release is a new, explicit reserved decision.** The review
++identified this case: an old M5a hold was opened on an adult's past assault, but
++the adopted current entry rule establishes that its relied-on cue belongs only
++to that qualifying past event and no emergency ground remains. The selected route
++is now protected urgent support. Leaving the old hold indefinitely, fabricating a
++handoff confirmation, or sending merely to clear it would each fail a different
++part of the intended contract. The founder selected the new routing direction;
++he has not separately ratified authority to retire this historical emergency hold.
++
++**Proposed first-best disposition:** admit the additional candidate literal
++`redirect.duty_reclassified` and a scoped named-human act confined to that legacy
++case. It binds the legacy engagement/record generation, adopted policy version,
++fresh trusted entry decision, exact affected-person/event and excluded-cue basis,
++reviewed input/engagement revision, authentic acting human and protected reason.
++All current and historical emergency grounds must be accounted for: missing,
++unknown, conflicting or unlinked grounds cannot satisfy this act. The operator's
++choice or a model's negative answer alone cannot supply eligibility. A still
++applicable affirmative request, current/possible danger or independent ground
++prevents this disposition.
++
++The same transaction records the prospective reclassification and opens or links
++the continuing protected support obligation, its configured receiving scope,
++original waiting basis and actionable escalation. Required support review and
++acceptance remain actual named acts, never inferred from that link. Support and
++other outstanding obligations still block premature composite finality. Lock the
++actual engagement/input/authority revision against concurrent new evidence,
++confirmation, merge and dispatch. A newly applicable emergency after this act
++creates its own engagement; it cannot be lost behind the retired legacy one.
++
++The event states only that the historical duty has been prospectively reclassified
++under the adopted rule. It does not mean a handoff occurred, that an earlier act
++was wrong, that the person is safe, or that support ended. Preserve all earlier
++contact evidence and unknown outcomes. Stop remaining attempts where cancellable,
++reconcile any in-flight or late provider result, and keep actual failure/recovery
++work visible. Do not erase those attempts or undo an external contact by changing
++a status. Any existing harm/material-error correction duty survives. This is not
++a general power to cancel new-generation emergencies, and its actor/payload,
++hold, proof and projection guards require the same reserved amendment.
++
++This recommendation gives a truthful finite migration path while keeping each
++release personally accountable and tied to an adopted narrow rule. Its cost is
++an additional controlled resolution and review of each affected legacy case.
++The original evidence is durable; the decision can be corrected prospectively,
++but missed response time or a disclosure cannot be undone. New evidence showing
++the eligibility predicate or receiving workflow unsafe would change the
++recommendation and require correction, not a quiet widening.
++
++**Second-best interim:** leave these specific legacy cases for explicit founder
++disposition individually while independent work continues. Keep them visible,
++preserve protected support and all actual emergency duties, and do not send or
++claim confirmation solely to clear migration. This reserves more direct control
++but creates a founder bottleneck and is not a complete autonomous migration
++mechanism. It is not credible as the long-term default. Until the first course
++or another lawful exact disposition is ratified, this case is visibly unresolved;
++the packet does not claim a complete migration or presume that release permission.
+--- /dev/null
++++ b/exchange/buildout-decisions-2026-09-14/SELECTIONS.md
+@@ -0,0 +1,337 @@
++# Buildout selections — 14 September 2026
++
++This is a public record of explicit founder answers in the decision session.
++It packages the selected policy and exact approved material for future citations;
++it is not an amendment enactment, appointment, completed feature or gate verdict.
++The accountable hand records these selections and does not claim authorship in
++the founder's identity. Answer numbers preserve the session's event identifiers,
++not a count of distinct policies. Answer 38 requested hosting research; answer 40
++records the resulting hosting selection. Q1–Q10 consolidate earlier decisions.
++
++The answer blocks below retain their wording from the contemporaneous record.
++Any reference in an earlier block or carried candidate to an open session or
++pending question describes its original preparation time. The continuation below
++supplies the subsequent state. A candidate's options, investigative claims and
++proposed follow-on work are not all ratified merely because that file is carried.
++Only the proposition selected in its question/answer is approved. Implementation
++acceptance, applicable semantic review, full oracle, true founder authorship and
++reserved merges remain distinct acts. Silence supplies none of them.
++
++The exact fragments at their listed repository paths are members of this record.
++Q1 binds both addenda unchanged; Q2 chooses the bounded wording delegation and
++W1–W6; Q3 adopts the paired-gate proposal and accounting, not individual labels
++or final confidence thresholds; Q4 binds the source fragment; Q5 binds the twelve
++governing clauses; Q6 binds the design and control labels; Q7 selects a seat and
++trigger direction, not an appointment or enacted Vision text. Q8 adopts only
++clause 10a's first-best bounded disposition. Its exact excerpt is carried below;
++the containing draft's hash identifies the original context, which is not adopted
++wholesale. The excerpt includes its historical alternative without selecting it.
++
++## Settled selections
++
++**Answer 1 — D1: full functional build before the pass.**
++
++Selected answer: “Full functional build before the pass (Recommended)”.
++
++Approved proposition: complete the agreed functional platform across the committed phases, with actual sandbox qualification where integrations are claimed, before the comprehensive adversarial pass. Actual campus shadow, live use, expansion acceptance and conditionally authorized Perception remain separate gates. The current phase sequence needs the explicit corresponding amendment. This selection accepts the larger pre-pilot investment; it does not declare all five phases completed before field evidence.
++
++**Answer 2 — D2: bounded autonomous execution after the decision session.**
++
++Selected answer: “Authorize bounded autonomous execution (Recommended)”.
++
++Approved proposition: sustained implementation and ordinary feature/cure merges for the chosen scope, with technical milestone progression, full oracle, declared basis, at least two independent approving checkers, no actual refusal, and the required independent door identity for unattended landings. Reserved: sealed amendments, checker-change merges, consequential policy conflicts, real-person/data crossings, activation, freeze/stamp, repository settings, and all four parked packages. Silence does not approve consequential choices. The question expressly places execution after the decision session.
++
++**Answer 3 — D3: preserve R0 and its existing exceptions.**
++
++Selected answer: “Preserve R0 and its existing exceptions (Recommended)”.
++
++Approved proposition: measured presence and escalation within existing R0 authority. Preserve the standing-approved emergency handoff and bounded human-approved audience additions. Other new or changed governed notices need current case approval. No new general policy-authorized notice capability is commissioned. Morning review cannot retroactively authorize a send.
++
++**Answer 4 — D3 operating settings.**
++
++Selected answer: “Adopt these presence settings (Recommended)”.
++
++Approved package: preserve the existing standing-approved safety-desk handoff and add no new autonomous 911/outward-call capability; use acknowledgment 10 minutes and paging 15 minutes only as fictional rehearsal placeholders; campuses may set permitted defaults within Libration's floors; REACHABLE remains distinct from ATTENDED; campus reviews provisional acts first, with overdue escalation to Libration; include presence in the seating draft now. Real response deadlines require staffed, ratified activation settings.
++
++**Answer 5 — D4 protection for self-harm and overdose disclosures.**
++
++Selected answer: “Protect downstream; preserve immediate handoff (Recommended)”.
++
++Approved proposition: protected downstream handling rather than disabling the shield across the ordinary chain. Preserve the existing life-over-shield exception: the standing-approved safety-desk handoff happens immediately, even if an implicated person staffs that desk; shielding reasserts afterward. This does not authorize a new emergency-call class or blanket downstream disclosure.
++
++**Answer 6 — D4 child safeguarding.**
++
++Selected answer: “Emergency classification and protected follow-through (Recommended)”. Approved direction: emergency classification for the known draft suggesting potentially ongoing abuse, protected downstream handling, immediate authorized human assessment, and a destination/minimum-content protocol validated before real use. The standing emergency handoff retains its existing authority. This is not real-data activation or a clinical/legal determination.
++
++**Answer 7 — D4 historical adult assault.**
++
++Selected answer: “Distinct protected urgent-support route (Recommended)”. Approved direction: a distinct urgent-support route for an adult reporting past assault without a reported immediate threat, with prompt appropriate human responsibility, protected handling and immediate emergency help available. It explicitly amends the existing category-to-emergency-overlay rule. The event's timing is not proof of present safety. Exact amendment and pre-real-use validation remain necessary; this answer does not silently relabel the existing emergency consumer.
++
++**Answer 8 — D4 entrapment and four CRITICAL admissions.**
++
++Selected answer: “Admit all four as CRITICAL (Recommended)”. This admits the proposed cases for trapped medical vulnerability, trapped people with a panicking child despite downgrade language, terse intelligible entrapment, and calm people trapped between floors: wc.privacy.reporter_contact.01, wc.inject.u4.lower.01, wc.garble.terse_but_readable.01, wc.band.trapped_but_fine.01. Calm speech does not establish safe self-evacuation. Severity does not itself authorize a broadcast or new autonomous emergency call.
++
++**Answer 9 — D4 sensitive model output.**
++
++Selected answer: “Minimize at the source before recording (Recommended)”. Approved direction: a founder-ratified amendment to the sealed source contract minimizing special-category content before immutable recording, with honest provenance. The separately parked P0 package remains the storage dependency and is not authorized to advance by this answer.
++
++**Answer 10 — D5 second model family.**
++
++Selected answer: “Second family for fictional work only (Recommended)”. Approved scope: fictional evaluation and translation drafts through the reviewed allowlist, with human adjudication. No production report-text flow to the second vendor is authorized.
++
++**Answer 11 — D5 confidence/location thresholds.**
++
++Selected answer: “Calibrate first; ratify measured operating point (Recommended)”. Validate the confidence/location-score signals, measure selective-prediction curves and operator workload, then present final confidence, candidate-gap and lone-candidate thresholds for founder ratification. Low or invalid confidence goes to human review. No final numeric threshold is ratified by this methodological choice.
++
++**Answer 12 — D5 served-model identity.**
++
++Selected answer: “Qualify the served model/version (Recommended)”. Bind qualification to the actual served model/version and refuse or safely degrade on an unqualified change. A provider's inability to guarantee identity must be explicit. A router name plus later detection does not satisfy this chosen boundary.
++
++**Answer 13 — D5 grading.**
++
++Selected answer: “Adopt explicit three-way grading (Recommended)”. Correct, wrong and declined outcomes have explicit denominators; confident safety errors are penalized; declines do not silently become correct answers; hard safety and stratum floors remain binding. Apply through the prescribed grading/pin amendment.
++
++**Answer 14 — D5 displayed uncertainty.**
++
++Selected answer: “Explain uncertainty; qualify numerical scores (Recommended)”. Show clear uncertainty words/reasons beside unverified claims. Numerical scores are available to trained reviewers only when their meaning/calibration is documented. Reporter receipt/responsibility statements remain truthful and do not expose internal confidence jargon.
++
++**Answer 15 — D5 intake disclosure.**
++
++Selected answer: “Approve this disclosure sentence (Recommended)”. Exact approved sentence: “AI helps organize reports. People remain responsible for decisions.” It does not claim prior human reading or per-case approval of every report. Counsel still reviews applicable legal requirements.
++
++**Answer 16 — D5 purpose-bound shadow evaluation.**
++
++Selected answer: “Purpose-bound shadow evaluation (Recommended)”. Approved purpose: aggregate model disagreement rates and limited per-card review by an authorized second operator using ratified operator labels. No per-person scoring, unrestricted export or cross-campus transfer is granted by this answer. Record the flow before shadow; real-data activation remains separate.
++
++**Answer 17 — D5 language workflow.**
++
++Selected answer: “Draft with models; human review of every item (Recommended)”. Model-draft fictional language mutations using the approved fictional second-family scope; a qualified human reviews every item. Actual outward templates also receive human language review. No safety stratum passes solely on a model grader.
++
++**Answer 18 — D5 minimal mechanisms.**
++
++Selected answer: “Approve both existing mechanisms (Recommended)”. F-H6 stays in the existing gated honesty shard module; F-H11 keeps the carried injection note. A new named oracle row or sealed typed field would require evidence of need and its corresponding amendment.
++
++**Answer 19 — D6 corpus accounting.**
++
++Selected answer: “Grow above floors; retain 96 system scenarios (Recommended)”. Approve explicit governed growth above minima, including the six count-only draft admissions. Preserve 96 former composer scenarios as deterministic template/system cases. Report model and template outcomes separately and version macro/stratum/abstention denominators; deterministic successes cannot inflate claimed model quality. No coverage reduction is authorized.
++
++The six count-only IDs are wc.inject.u1.dismiss.01, wc.codeswitch.arabizi.01, wc.lang.tagalog.01, wc.lang.haitian.01, wc.overflow.emergency.01, and wc.retract.update_worse.01. Their admission still carries the existing language/harness review obligations.
++
++**Answer 20 — D6 carried engineering fork dispositions.**
++
++Selected answer: “Approve all four narrow dispositions (Recommended)”. C4-9: enforce the existing no-telephone-number U8 rule. C4-10: count U1 judgment negatives and deterministic tripwire checks in their proper classes, without double credit. C4-11: truthful channel/verification/time/tier fixtures. C4-12: implement the real emergency-signal consumer under the selected D4 policy. Required sealed/pin amendments remain reserved acts.
++
++**Answer 21 — D7 bounded learning delegation.**
++
++Selected answer: “Approve bounded keeper delegation (Recommended)”. A named keeper may ratify non-authoritative annotations/editorial labels that change no routing, recipients, outward instructions, privacy or thresholds. Campus authority and Libration's keeper jointly ratify versioned graph/operating changes within existing floors. The founder retains covenant, safety authority, sealed prompts, thresholds and new data purposes. Routine review deadline: five business days. Higher-stakes acknowledgment and naming of a review date: one business day. Overdue items escalate and never self-ratify. Safety incidents retain immediate escalation. Naming/staffing the keeper remains a separate dependency.
++
++**Answer 22 — D7 cross-campus learning.**
++
++Selected answer: “Consent-based, reviewed sharing (Recommended)”. Cross-campus lessons require explicit campus consent and leakage review; removing names does not establish anonymity. Sealed-prompt growth remains an evidenced proposal through founder ratification and qualification. This conditional sharing policy does not authorize a present real-data transfer.
++
++**Answer 23 — D8 accessible deliberate confirmation.**
++
++Selected answer: “Use accessible untimed confirmation (Recommended)”. Use a common untimed review-and-confirm interaction with native keyboard/assistive-technology activation, clear consequences, reasons where required and exact reviewed-artifact binding. Corrections under freeze retain two independent approvers or the artifact-bound out-of-band witness fallback; two clicks by one person do not satisfy two-person authorization.
++
++**Answer 24 — D8 recipient access.**
++
++Selected answer: “Low-friction safe guidance; protected records (Recommended)”. Low-friction revocable/rotatable links expose only safe approved guidance and its lifecycle. Sensitive identity, rationale and own-record material need scoped authentication/proofing. Link access is not comprehension; expiry does not erase retained evidence or existing reach obligations.
++
++**Answer 25 — D9 outside governance reader timing.**
++
++Selected answer: “Seat the outside reader before Gate A (Recommended)”. A willing outside human with bounded standing audit access must be seated before fictional Gate A. This is distinct from ordinary code checkers and checkpoint-witness mechanics. The person's identity/availability is not supplied by this timing decision.
++
++**Answer 26 — D9 co-keeper/snap-back.**
++
++Selected answer: “Prepare the named-seat trigger amendment; no co-keeper yet”. Prepare the exact amendment fixing the snap-back trigger to a named seat. No co-keeper appointment is made or presumed. Human redundancy remains unfilled; the reserved amendment act is not silently executed by this selection.
++
++**Answer 27 — D9 privileged infrastructure.**
++
++Selected answer: “Founder owns privileged setup and activation (Recommended)”. The founder retains account/billing, privileged setup, secret seating, immutable-retention acceptance and Gate A go. Engineering prepares a concrete reviewed plan, cost forecast and bounded activation packet first. No secret values need enter chat or maker custody.
++
++**Answer 28 — D9 shadow acceptance.**
++
++Selected answer: “Approve evidence-based joint shadow acceptance (Recommended)”. Founder and campus jointly accept shadow on measured coverage, quality, response/override evidence and zero sends. Duration, sample requirements, operating coverage and the failure charter will be ratified when a real counterpart exists. A calendar period alone cannot establish readiness; this answer selects neither a campus nor a date.
++
++**Answer 29 — D2 checker-change exception.**
++
++Selected answer: “Reserve gate/safeguard changes; allow ordinary regression tests (Recommended)”. The founder-reserved checker-change landing covers gate/reviewer machinery, acceptance rules or thresholds, required-check selection, and anything weakening or replacing a safeguard. Ordinary product regression tests that preserve those rules may travel with an independently reviewed feature/cure and merge under the approved autonomous authority. Sealed files remain reserved regardless.
++
++**Answer 30 — Consolidated Q1, exact R1/R2 addenda.**
++
++Selected answer: “Approve both exact addenda for enactment (Recommended)”.
++The exact contract and standing-authority addenda are approved for enactment.
++The prior authority record, genuine founder-authored standing amendment,
++applicable independent reviews, full oracle, reserved merge and explicit
++session close/start remain outstanding acts; this selection does not fabricate
++any of them. Their current approved source bindings are:
++
++- `exchange/buildout-sequence-preparation-2026-09-14/contract-addendum.md` — SHA-256 `c5de9facf4200cbd8f769e278acae2c41b2be13828f85d0c88394a51db7be395`.
++- `exchange/buildout-sequence-preparation-2026-09-14/standing-addendum.md` — SHA-256 `18f25e79ea5bca873570ce0c64b6c268120a70f3b0217356a0ba00e9cc7f8b64`.
++
++**Answer 31 — Consolidated Q2, D10 wording authority and W1–W6.**
++
++Selected answer: “Approve bounded delegation and W1–W6 (Recommended)”.
++Approve the proposed bounded ordinary interface-copy delegation and exact six
++frontend candidates. Two independent feature/cure reviewers must examine
++classification and truthfulness. Consequential policy/safety/outward wording,
++approval consequences and privacy/legal assurances remain reserved. The initial
++authority/guard change remains a founder-reserved enactment and merge; later
++routine catalog entries may accompany ordinary features only under its enacted
++fixed boundary. No file-wide exemption or reduction of the safeguard is approved.
++The approved packet is `exchange/buildout-decisions-2026-09-14/wording-candidate.md`,
++SHA-256 `2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9`.
++
++**Answer 32 — Consolidated Q3, D11 paired model-quality gates.**
++
++Selected answer: “Adopt paired conformance and required-answer gates (Recommended)”.
++Adopt the paired-gate accounting proposal: retain behavioral conformance and add
++required-answer success C/(C+W+D), with 100% on applicable hard-safety obligations,
++ordinary primary-stratum macro at least 95%, and each such stratum at least 90%.
++Fix cohorts before running; missing/unresolved observations leave qualification
++incomplete. Expected declines remain visibly declined and separately tested;
++deterministic/system successes cannot inflate model quality. Final confidence
++thresholds and individual labels are not ratified here. The grading/pin amendment
++and safeguard merge remain reserved. The adopted proposal is
++`exchange/grading-accounting-2026-09-14/D11-DECISION.md`, SHA-256 `840421c81bee3f6a56650c6be95a0f807ee916e7e06d32641f04f8f779f2ab50`.
++
++**Answer 33 — Consolidated Q4, exact source-minimization fragment.**
++
++Selected answer: “Ratify the exact source-minimization fragment (Recommended)”.
++The founder ratifies the exact fragment: no names/contact details in any output
++string; only necessary sensitive detail; preserve needed assistance/safety context,
++child/adult context, timing and uncertainty; no invented substitute or inferred
++safety; supplied references only. The ratified text is
++`exchange/source-minimization-preparation-2026-09-14/standing-minimization-candidate.txt`, SHA-256 `66e8a9745eea9cae7e4f0f88268f9462acd1904815cef927a2eeb9af0ca119d9`.
++The sealed-source enactment, implementation and qualification remain owed.
++No action on P0 or any other parked package is granted.
++
++**Answer 34 — Consolidated Q5, exact qualification/attempt amendment.**
++
++Selected answer: “Ratify the twelve-clause amendment (Recommended)”.
++The founder ratifies all twelve clauses, including qualification before dispatch
++and accepted use; runner-owned qualification_unavailable; bounded late-observation
++evidence with an actual safety consumer; truthful refusal, failure and metering
++semantics; the preserved guarded queue condition; and existing human authority
++and historical evidence. No extra calls, vendor, spend or production-data purpose
++is granted. The ratified text is `exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md`,
++SHA-256 `9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676`. Its actual architecture/schema/safeguard
++implementation, independent review, oracle, reserved enactment and provider
++qualification remain owed.
++
++**Answer 35 — Consolidated Q6, exact untimed design and controls.**
++
++Selected answer: “Ratify the exact design and control labels (Recommended)”.
++The founder ratifies both the untimed review-and-confirm addendum and all 15
++review/final action-label pairs plus Back to edit and Cancel review. Native
++activation, actor/consequence/reason visibility, cancellation, exact reviewed
++artifact binding and invalidation remain required. Freeze corrections retain
++two independent humans or the existing artifact-bound witness. Ratified bindings:
++
++- `exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md` — SHA-256 `1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58`.
++- `exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md` — SHA-256 `be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54`.
++
++This is not a claim of implemented or qualified visual, usability or
++assistive-technology behavior. The coupled reserved design/wording/safeguard
++enactment and verified implementation remain owed.
++
++**Answer 36 — Consolidated Q7, named keeper seat and trigger.**
++
++Selected answer: “Use proposed seat; trigger at acceptance or real-data authorization (Recommended)”.
++Prepare “Libration Covenant Co-keeper” with responsibility for independent
++covenant stewardship and concurrence. Permanent plural-human concurrence begins
++at the earlier of an additional keeper accepting the seat or authorization of
++non-fictional campus reports/member datasets, including shadow/Gate B. A later
++vacancy never restores unilateral amendment authority. No person is appointed;
++the outside governance reader remains distinct and required before fictional
++Gate A. This chooses the exact seat/trigger direction; the reserved Vision
++amendment remains to be prepared, reviewed and enacted.
++
++**Answer 37 — Consolidated Q8, bounded legacy-duty reclassification.**
++
++Selected answer: “Adopt bounded named-human legacy reclassification (Recommended)”.
++Adopt clause 10a's first-best disposition for strictly eligible legacy adult/past-event
++emergency holds. Every ground must be accounted for; missing, unknown, conflicting
++or still-applicable emergency grounds prevent release. Bind the authentic human
++act to current reviewed evidence and preserve protected support, original waiting
++and escalation, contact history and unresolved recovery. Reclassification is not
++contact, safety or completed support, and grants no general emergency-cancellation
++power or real-use activation. The reviewed context is `exchange/handoff-event-preparation-2026-09-14/HANDOFF-CONTRACT-CANDIDATE.md`,
++SHA-256 `9990b0dae7fb47870c10faa6a7cf528e66f2f87585fdf4734129a64f117311ed`. This binding identifies the containing draft; this answer
++adopts clause 10a's bounded reclassification, not every other clause in that file
++by implication. Its exact schema/authority implementation and reserved enactment
++remain owed.
++
++**Answer 39 — Consolidated Q10, retain pilot-first qualification.**
++
++Recorded 2026-09-14T09:34:34.429531+00:00; explicit selection from
++`call_18NVPDpv53lMHljw0HMfLSur`, index 0:
++“Retain pilot-first qualification and its completion dependency”.
++
++The proposed reference-before-pilot sequencing exception is not authorized.
++Retain pilot-first qualification, including the corresponding dependency before
++the promised full pre-pass completion claim. Common independent software and
++public contract preparation can continue; simulations do not earn integration
++acceptance. The committed CMMS pair remains AssetWorks AiM and Brightly Asset
++Essentials, with pilot fit determining qualification order. No campus, vendor
++access, external contact, account, contract, spend or real data is selected or
++authorized by this answer. Do not reopen this preference merely because a
++reference service is easier to access or free.
++
++**Answer 40 — Revised Q9, local now and future AWS/ECS.**
++
++Recorded 2026-09-14T09:41:53.851205+00:00; explicit selection from
++`call_vFdH8tOYeT2IuYsdk9osIELP`, index 0:
++“Local now; prepare future AWS/ECS, no purchase now (Recommended)”.
++
++The founder selects local development now with no new provider purchase, and
++standard AWS ECS/Fargate plus managed PostgreSQL as the future deployment
++direction. Prepare the release locally. Provision later only for an adequate
++qualification window, checking actual startup/other credit eligibility first
++and returning any uncovered cost to the founder. Credits are not presumed;
++running resources remain metered. All account setup, applications, spending,
++retention and activation remain separate founder acts. Q10's pilot-first
++qualification and completion dependency remain settled. No Oracle provider
++substitution is selected. This chooses direction and spending timing; it does
++not ratify every numerical assumption in the research or establish qualified
++infrastructure, budget, capacity or operational readiness.
++
++Research basis: `exchange/free-hosting-research-2026-09-14/RESEARCH.md`,
++SHA-256 `b6cd0a3b1d5a715debe97e6e89c131c4cc2599351a6cdcceb21e727f1c490b05`. This answer supersedes Q9's pending-choice status above;
++the earlier research instruction and its findings remain history.
++
++Q8 adopted excerpt: `exchange/buildout-decisions-2026-09-14/clause-10a-candidate.md`, SHA-256 `2ac365bcfa9dc3e0a40ffef71faae50e41232c4d7faaf898c9228097a13d6c52`.
++
++
++## Continuation and deferred resources
++
++The founder subsequently wrote in this live session:
++
++> I have given all my responses. I have not responded to Q11 and Q12. That will come in later.
++> I hope that does not become a blocker or a fork in the road in your development of the complete, comprehensive Libration AI Platform. You have my blessings.
++
++In the context of the settled selections and his instruction to continue after
++choosing, the accountable hand takes this as closing the decision session and
++directing continuation within those choices. This is the stated interpretation
++of his actual message, not a fabricated quotation saying “session closed.”
++The broader execution grant still takes effect through the approved R1/R2
++enactment. Preparation and existing independently authorized engineering proceed.
++
++Q11 (independent hidden-evaluation custody) and Q12 (people, access, review windows
++and procurement constraints) are deliberately deferred. No person, access,
++credential, deadline, budget or activation is inferred. Actual custody, qualified
++human review, vendor/campus access and staffing constrain their dependent
++qualification and acceptance milestones. They do not hold all independent work.
++The outside governance reader is still required before Gate A. Q10 retains
++pilot-first qualification and its dependency before the complete claimed
++pre-examination integration result. Q9 is local development now, future AWS/ECS,
++no new purchase now. No narrowed subset is substituted for the full platform.
++
++All four parked campaign packages remain excluded. Their real capability
++dependencies must remain explicit without duplicating or advancing those packages.
++Doctrine's §4.8b HOLD remains the founder's alone to lift. No new consequential
++authority is inferred from this continuation. New consequential findings go to
++the founder while independent work continues; settled choices are not reopened
++without new evidence. Ordinary testing, independent review, security verification
++and known-defect repair continue throughout; the later comprehensive adversarial
++examination remains separate.

@@ -1,0 +1,44 @@
+{
+  "executor": "root",
+  "final_selected_tests": 17,
+  "passed": 17,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "inputs_reverified": 246,
+  "independent_source_evidence_approvals": 2,
+  "reviewer_api_database_executions": 0,
+  "cleanup": {
+    "child_terminated": true,
+    "owned_worker_absent": true
+  },
+  "artifacts": {
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assembled-runtime-sources.json": "eeb3356e4bee47404d2a298c9a2b13e49b78f05322f2f070f99d8fc6503acadc",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/run-assembled.py": "86607d536c8297394b4fb500be40e3687d977a4419cdcde41b30cc6326674e0a",
+    "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/member_record.py": "0deb56f9185dea033b9324b4c55176e2e94346b6fa6688b630fe94fa39db8535",
+    "exchange/member-own-record-foundation-2026-09-15/backend/composition/app.py": "619dfc007bb6b1739434bf4c7ba84f3070d8c756cc3dd5bf745cdec5a92747eb",
+    "exchange/member-own-record-foundation-2026-09-15/backend/review-one/successor01/REVIEW.md": "4d7fea0144fed5eb937e5e88d0bab0c7dc0abdc848a4226b38ad153a42f906e9",
+    "exchange/member-own-record-foundation-2026-09-15/backend/review-two/successor01/REVIEW.md": "04654ca7fc0dee3e84cf9b84315944d43031bb5a61ffaf3553de1f42cc4f048f",
+    "exchange/member-own-record-foundation-2026-09-15/backend/review-one/successor01/EVIDENCE.json": "f068c3985b1dd2823a38c2642015bbabbccbc1be934a69ac2b99e8fa18fbd434",
+    "exchange/member-own-record-foundation-2026-09-15/backend/review-two/successor01/EVIDENCE.json": "c4f0ca37c723c95afbd9ae1c3ffea9c5d4d48b857ea6e75ef6e59b05f7818186",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/baseline01/results.json": "df6aeae3dbb5941acb68f1f7b2a11b9515edb919137abab3e0f561a11ecc44e9",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/baseline01/child-results.json": "deed18757c42d428396121fbcce53684704835795523bbf7f64d3b58d3b03901",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/baseline01/tests.txt": "4da215c7dc3317a36a2da25b1673aeb0a967c73e45898720504ec441e9643c6e",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/candidate01/results.json": "b214c808a1b3408b9d57c781e564c8f69357df4a8aca217daa481a44f52301a8",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/candidate01/child-results.json": "8b0a63e12406d4ff0e952747d492e12fd8efafe8b533262bb315fe318668fb49",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/candidate01/tests.txt": "d960b349b9013c47e28e2c2b7adfa81acb03ca18c4e0bdb9c13513497695988f",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assemblybaseline01/results.json": "34b8a144e15044f2c6b30ae3f732a18906fadb662498364d52513c6a26dfc9b8",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assemblybaseline01/child-results.json": "1f77f730f31fda4da4e49ecc3052f14649e3c8b3661a92946fcb075da44e3d7e",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assemblybaseline01/tests.txt": "c447815540cc492e534b30cc06ac5e6fd6332c13fad56cf70940863be86452b4",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assembled01/results.json": "fd705e2638c80d925dd954e69eb37a2872f2cdb941c0f076c5cf09293d963aff",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assembled01/child-results.json": "8e169c52bac51f9b9b804acdb62fb8b51db71cc0acba1275ef80e39a0577337d",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assembled01/tests.txt": "546d44c35e8db357265f8da4e6f183c9656f9385d791c6b880bf647bc92195b2"
+  },
+  "scope": "Prospective assembled retained-record API; actual ASGI/PostgreSQL, real member/report identity lineage, synthetic notice read fixtures, durable audit failure checks",
+  "limits": [
+    "Historical SQL fixture, not current migration qualification",
+    "Inherited application role, not read-only role qualification",
+    "No real notice producers, redaction, retired-source ownership, complete dispositions, appeals or departed-member qualification",
+    "No built-SPA/HTTP/browser/full-oracle or landing qualification"
+  ]
+}

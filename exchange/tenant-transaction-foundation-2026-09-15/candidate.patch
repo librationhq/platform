@@ -1,0 +1,130 @@
+--- a/packages/spine/tenancy.py
++++ b/packages/spine/tenancy.py
+@@ -147,3 +147,127 @@
+             "unset) — refusing to scope tenant-owned data by a context "
+             "that names no campus")
+     return str(val)
++
++
++# The older guards above remain available to unmigrated callers. The owner
++# below is the explicit transaction boundary for callers migrating to §7.2.
++from contextlib import contextmanager
++from dataclasses import dataclass
++from threading import Lock, get_ident
++from uuid import UUID, uuid4
++from weakref import WeakKeyDictionary
++
++from psycopg.pq import TransactionStatus
++
++
++@dataclass(frozen=True)
++class _TenantOwner:
++    tenant_id: str
++    nonce: str
++    thread_id: int
++
++
++_tenant_owners = WeakKeyDictionary()
++_tenant_owner_lock = Lock()
++
++
++def _tenant_id(value) -> str:
++    if not isinstance(value, (str, UUID)):
++        raise ValueError("Tenant transaction requires a valid tenant UUID.")
++    try:
++        return str(UUID(str(value)))
++    except (ValueError, AttributeError, TypeError) as exc:
++        raise ValueError("Tenant transaction requires a valid tenant UUID.") from exc
++
++
++def assert_tenant_transaction(cur, tenant_id: str) -> None:
++    """Require this thread's active, same-tenant, explicitly owned unit.
++
++    A matching tenant GUC alone is insufficient. The connection registry and
++    the transaction-local nonce must both match: COMMIT/BEGIN loses the LOCAL
++    marker, while another connection or a bare ambient transaction has no
++    registered owner. Ordinary domain savepoints preserve the same ownership.
++    This guards cooperating caller boundaries; arbitrary trusted SQL can still
++    manipulate GUCs and is not sandboxed by this helper.
++    """
++    tenant = _tenant_id(tenant_id)
++    conn = cur.connection
++    with _tenant_owner_lock:
++        owner = _tenant_owners.get(conn)
++    if (owner is None or owner.tenant_id != tenant
++            or owner.thread_id != get_ident() or conn.closed
++            or conn.info.transaction_status != TransactionStatus.INTRANS):
++        raise ValueError("This caller does not own an active transaction for the requested tenant.")
++    cur.execute(
++        "SELECT current_setting('app.tenant_id',true), "
++        "current_setting('app.tenant_transaction',true), "
++        "current_setting('transaction_isolation')"
++    )
++    observed_tenant, nonce, isolation = cur.fetchone()
++    if (observed_tenant != tenant or nonce != owner.nonce
++            or isolation != "read committed"):
++        raise ValueError("The active tenant transaction context no longer matches its owner.")
++
++
++@contextmanager
++def tenant_transaction(conn, *, tenant_id: str):
++    """Own one independently durable READ COMMITTED tenant transaction.
++
++    Entry requires an exclusively used synchronous connection in idle
++    autocommit mode and no inherited tenant/ownership setting. Autocommit is
++    the connection mode, not permission to execute tenant queries outside
++    this explicit transaction. Existing ambient transactions and nested owner
++    calls are refused without rolling back their caller's work; use ordinary
++    conn.transaction() savepoints *inside* this unit for same-tenant work.
++
++    A random LOCAL marker ties the Python owner to the active transaction
++    without allocating a write transaction id for read-only requests. The
++    tenant remains LOCAL through deferred checks at COMMIT. Both GUC baselines
++    are cleared before a successful commit, including a same-value SESSION
++    assignment made inside the unit. Rollback restores the clean entry state.
++    The context manager does not own connection checkout, close, or pool reset.
++    """
++    tenant = _tenant_id(tenant_id)
++    if (conn.closed or not conn.autocommit
++            or conn.info.transaction_status != TransactionStatus.IDLE):
++        raise ValueError("Tenant transaction requires an idle autocommit connection.")
++    owner = _TenantOwner(tenant, str(uuid4()), get_ident())
++    with _tenant_owner_lock:
++        if conn in _tenant_owners:
++            raise ValueError("This connection already has a tenant transaction owner.")
++        _tenant_owners[conn] = owner
++    try:
++        with conn.transaction():
++            with conn.cursor() as cur:
++                cur.execute(
++                    "SELECT current_setting('transaction_isolation'), "
++                    "current_setting('app.tenant_id',true), "
++                    "current_setting('app.tenant_transaction',true)"
++                )
++                isolation, inherited_tenant, inherited_marker = cur.fetchone()
++                if isolation != "read committed":
++                    raise ValueError("Tenant transaction requires READ COMMITTED isolation.")
++                if inherited_tenant not in (None, '') or inherited_marker not in (None, ''):
++                    raise ValueError("Tenant transaction refuses inherited tenant context.")
++                cur.execute(
++                    "SELECT set_config('app.tenant_id',%s,true), "
++                    "set_config('app.tenant_transaction',%s,true)",
++                    (tenant, owner.nonce),
++                )
++            yield conn
++            with conn.cursor() as cur:
++                assert_tenant_transaction(cur, tenant)
++                # RESET clears the underlying SESSION value even if trusted
++                # body code assigned it. Reapply LOCAL before COMMIT so that
++                # deferred RLS/constraint checks still see this same tenant.
++                cur.execute("RESET app.tenant_id")
++                cur.execute("RESET app.tenant_transaction")
++                cur.execute(
++                    "SELECT set_config('app.tenant_id',%s,true), "
++                    "set_config('app.tenant_transaction',%s,true)",
++                    (tenant, owner.nonce),
++                )
++    finally:
++        with _tenant_owner_lock:
++            if _tenant_owners.get(conn) is owner:
++                del _tenant_owners[conn]

@@ -1,0 +1,11 @@
+{
+  "report_sha256": "fca7339006ca989a81b34dc651374f149bee508c794a64d7b3789d592955d62d",
+  "final_verification_sha256": "1bff1d057eeffd7a6d15375ef5d24e4fae8c3755d77874dffbde90e47c8e1a33",
+  "manifest_sha256": "7b42a43a07849c2b615136a21bf7278c9830259f9ca036c6aa31339f056d1291",
+  "verdict": "REFUSED: known strict fence/event-timing failure plus independently reproduced recovery isolation failure",
+  "independent_pg_methods": 2,
+  "passes": 1,
+  "failures": 1,
+  "errors": 0,
+  "no_door_or_landing_claim": true
+}

@@ -1,0 +1,16 @@
+{
+  "maker": "root integration only; CSS maker member_record_ui_review",
+  "harness_sha256": "7019007d23323154d144962130de8662c280b1faa05efbb0e2e07bc9cbd73217",
+  "manifest_sha256": "fbd952ef7ca4be042706236f76ab5a9dae05f28bdbdf5b8677ff0c7fd6d2a2fd",
+  "stylesheet_sha256": "fbc373833ffc1b7400173af3cd82cd9ba6b7bf2ddded01248bf2c961bcd4ce1e",
+  "counts": {
+    "inputs": 309,
+    "imports": 105,
+    "sql": 135,
+    "web": 17
+  },
+  "only_runtime_selection_change": "src/tokens.css",
+  "worker": 4331,
+  "prior_worker4330_removed": true,
+  "executed": false
+}

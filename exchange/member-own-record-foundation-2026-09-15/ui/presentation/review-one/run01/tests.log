@@ -1,0 +1,45 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/review-one/run01/inputs
+
+ ✓ src/MemberRecordBody.test.tsx > announces loading and an empty bounded page without moving initial focus 98ms
+ ✓ src/MemberRecordBody.test.tsx > keeps report dispositions, withheld reasons and live timestamps distinct 21ms
+ ✓ src/MemberRecordBody.test.tsx > labels expired notice words as recorded guidance and renders them as plain text 28ms
+ ✓ src/MemberRecordBody.test.tsx > labels withdrawn notice words as recorded guidance and renders them as plain text 21ms
+ ✓ src/MemberRecordBody.test.tsx > preserves withheld and unavailable notice guidance and delivery uncertainty 17ms
+ ✓ src/MemberRecordBody.test.tsx > shows one page, sends only its next cursor, and refreshes the selected kind to newest 53ms
+ ✓ src/MemberRecordBody.test.tsx > supersedes an ignored notices response when the person returns to Reports 19ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when tenant_id changes 9ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when member_id changes 10ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when session_id changes 9ms
+ ✓ src/MemberRecordBody.test.tsx > disposes an unmounted reader and ignores its late body 2ms
+ ✓ src/MemberRecordBody.test.tsx > remains usable after StrictMode setup and cleanup without reviving the first read 7ms
+ ✓ src/MemberRecordBody.test.tsx > clears records for a sanitized failure and retries without showing server details 17ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 401 recovery without inventing a sign-in or appeal link 6ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 409 recovery without inventing a sign-in or appeal link 5ms
+ ✓ src/MemberRecordBody.test.tsx > rejects a mismatched response scope without rendering its record 3ms
+ ✓ src/MemberRecordBody.test.tsx > recovers focus from Next page before it disappears and never steals later chosen focus 15ms
+ ✓ src/MemberRecordBody.test.tsx > retains focus on native record-type and refresh controls while announcing results 18ms
+ ✓ src/PresentationReviewOne.test.tsx > renders adapter-valid 0001-01-01T00:00:00Z in UTC without changing its exact representation 98ms
+ ✓ src/PresentationReviewOne.test.tsx > renders adapter-valid 0001-12-31T23:59:59.999999+00:00 in UTC without changing its exact representation 17ms
+ ✓ src/PresentationReviewOne.test.tsx > renders adapter-valid 0099-01-01T00:00:00.000001Z in UTC without changing its exact representation 14ms
+ ✓ src/PresentationReviewOne.test.tsx > renders adapter-valid 0100-03-01T00:00:00+00:00 in UTC without changing its exact representation 11ms
+ ✓ src/PresentationReviewOne.test.tsx > renders adapter-valid 0400-02-29T12:34:56.123456Z in UTC without changing its exact representation 11ms
+ ✓ src/PresentationReviewOne.test.tsx > renders adapter-valid 1582-10-05T00:00:00.1Z in UTC without changing its exact representation 9ms
+ ✓ src/PresentationReviewOne.test.tsx > renders adapter-valid 1900-02-28T23:59:59.999999Z in UTC without changing its exact representation 8ms
+ ✓ src/PresentationReviewOne.test.tsx > renders adapter-valid 2000-02-29T00:00:00.000000+00:00 in UTC without changing its exact representation 9ms
+ ✓ src/PresentationReviewOne.test.tsx > renders adapter-valid 9999-12-31T23:59:59.999999Z in UTC without changing its exact representation 12ms
+ ✓ src/PresentationReviewOne.test.tsx > accepts every permitted fractional width and both UTC suffixes through the real adapter, retaining exact strings 112ms
+ ✓ src/PresentationReviewOne.test.tsx > keeps same-date reports locally distinguishable by full reference and details toggles do not fetch or steal scripted focus 19ms
+ ✓ src/PresentationReviewOne.test.tsx > keeps every lifecycle and guidance-availability form outside collapsed metadata, including an early-year expiry 50ms
+ ✓ src/PresentationReviewOne.test.tsx > removes opened metadata with its page and never revives it after a superseded response 17ms
+ ✓ src/Presentation.test.tsx > gives the report a readable date heading while retaining its exact identity and timestamps in details 100ms
+ ✓ src/Presentation.test.tsx > keeps exact page times and the distinction between entry cutoff and live state in optional page details 8ms
+ ✓ src/Presentation.test.tsx > puts notice identity and exact expiry in details while preserving lifecycle, guidance bytes and delivery meaning 36ms
+ ✓ src/Presentation.test.tsx > keeps UTC dates and full provenance at a day boundary despite a non-English browser language 11ms
+
+ Test Files  3 passed (3)
+      Tests  35 passed (35)
+   Start at  08:39:34
+   Duration  2.55s (transform 50ms, setup 0ms, import 261ms, tests 903ms, environment 1.18s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/review-one/run01/vitest.json

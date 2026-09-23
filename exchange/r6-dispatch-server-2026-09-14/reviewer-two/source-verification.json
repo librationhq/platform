@@ -1,0 +1,60 @@
+{
+  "reconstruction": [
+    {
+      "patch": "candidate.patch",
+      "sha256": "72a82c9637c112f73472ef0afbbcf3250bd1cc239947db87386bc9a1effb0dfc",
+      "reconstructed_targets": [
+        "packages/spine/api/console_api.py",
+        "packages/spine/console/dispatch_review.py",
+        "packages/spine/notify/restore_reach.py",
+        "packages/spine/notify/restore_reach_review.py",
+        "packages/spine/tests/test_console_dispatch.py",
+        "packages/spine/tests/test_console_escalations.py",
+        "packages/spine/tests/test_dispatch_review.py",
+        "packages/spine/tests/test_full_loop_rehearsal.py",
+        "packages/spine/tests/test_reason_visible.py",
+        "packages/spine/tests/test_restore_reach_review.py"
+      ]
+    },
+    {
+      "patch": "dispatch-only.patch",
+      "sha256": "8e021360969c705e9a625202da10237741818ce14dccf137a47905d4e5fac7e8",
+      "reconstructed_targets": [
+        "packages/spine/api/console_api.py",
+        "packages/spine/console/dispatch_review.py",
+        "packages/spine/notify/restore_reach.py",
+        "packages/spine/notify/restore_reach_review.py",
+        "packages/spine/tests/test_console_dispatch.py",
+        "packages/spine/tests/test_console_escalations.py",
+        "packages/spine/tests/test_dispatch_review.py",
+        "packages/spine/tests/test_full_loop_rehearsal.py",
+        "packages/spine/tests/test_reason_visible.py",
+        "packages/spine/tests/test_restore_reach_review.py"
+      ]
+    }
+  ],
+  "changed_existing_console_symbols": [
+    "AckIn",
+    "console_acknowledge_page",
+    "AssignIn",
+    "console_assign_card",
+    "console_acknowledge_assignment",
+    "ReassignIn",
+    "console_reassign_assignment",
+    "OnBehalfIn",
+    "console_acknowledge_on_behalf"
+  ],
+  "added_console_symbols": [
+    "AckReviewIn",
+    "AssignReviewIn",
+    "ReassignReviewIn",
+    "OnBehalfReviewIn",
+    "_dispatch_review_or_act",
+    "console_review_acknowledge_page",
+    "console_review_assign_card",
+    "console_review_acknowledge_assignment",
+    "console_review_reassign_assignment",
+    "console_review_acknowledge_on_behalf"
+  ],
+  "no_original_product_mutation": true
+}

@@ -1,0 +1,729 @@
+test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER (living_loop_contracts.LivingLoop.test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER)
+**THE PRECONDITION ARC-ζ LEFT STANDING, CLOSED.** Omit ... ok
+test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS (living_loop_contracts.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS) ... ERROR
+test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker (living_loop_contracts.LivingLoop.test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker)
+**P5 DISCHARGED, AND THIS IS THE READ THAT PROVES IT.** ... ERROR
+test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked (living_loop_contracts.LivingLoop.test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked)
+`_seal` does `model_id, model_version = model_for(step)`, so a bare ... ERROR
+test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM (living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM)
+**Q-40's SERVED-MODEL SEAL — the founder's D-094 order that the ... ERROR
+test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING (living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING)
+The other half, and the one a copied request would pass: a wire ... ERROR
+test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle (living_loop_contracts.LivingLoop.test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle)
+D-094 (migration 0105): `ai_runs.provider` is the allowlist name ... ERROR
+test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it (living_loop_contracts.LivingLoop.test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it)
+**THE ARC-δ DOOR'S P1, REPRODUCED — a defect the heartbeat made ... ERROR
+test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE (living_loop_contracts.LivingLoop.test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE)
+**THE ARC ITSELF: the worker's understanding seam, wired to the ... ERROR
+test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT (living_loop_contracts.LivingLoop.test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT)
+**§11-A38's honest middle, ruled C3-4 (THE THIRD COUNCIL ... ok
+test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet (living_loop_contracts.LivingLoop.test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet)
+The measured truth this arc found, KEPT CURRENT as the rows ... ok
+test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key (living_loop_contracts.LivingLoop.test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key)
+**UNCONFIGURED HONESTY, PRESERVED — the founder's own condition ... ok
+test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED (living_loop_contracts.LivingLoop.test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED)
+`python3 -m packages.spine.worker --once` — the real entry point, ... ok
+test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA (living_loop_contracts.LivingLoop.test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA)
+**§11-A37's second half, ruled C3-2 (THE THIRD COUNCIL ... ERROR
+test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER (living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER)
+**THE RE-DOOR'S c9f0232 F5 — the branch that asks the builder for ... ERROR
+test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire (living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire)
+**D5 piece 1, consulted by the assembled mind** — the $200/mo ... ERROR
+test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking (living_loop_contracts.LivingLoop.test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking)
+**THE CROWN. Both halves, and neither is worth anything alone.** ... ERROR
+test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback (living_loop_contracts.LivingLoop.test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback)
+The obligation `test_pipeline.py::walk_known` puts on every ... ok
+
+======================================================================
+ERROR: test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS (living_loop_contracts.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 790, in test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS
+    card = self._report("The whole hall lost power tonight and the "
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 779, in _report
+    r = self.client.post("/api/reports",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 556, in post
+    return super().post(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 1281, in handle
+    await super().handle(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/routing.py", line 280, in handle
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/app.py", line 470, in create_report
+    out = submit_report(
+          ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/damper.py", line 858, in submit_report
+    out = intake_report(
+          ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/intake.py", line 147, in intake_report
+    cur.execute(
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker (living_loop_contracts.LivingLoop.test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker)
+**P5 DISCHARGED, AND THIS IS THE READ THAT PROVES IT.**
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 2122, in test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker
+    fake = FakeProvider()
+           ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 300, in __init__
+    _REGISTER_PROVIDER(self.sock)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run_db-v3.py", line 233, in register_provider
+    or listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 42] Protocol not available
+
+======================================================================
+ERROR: test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked (living_loop_contracts.LivingLoop.test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked)
+`_seal` does `model_id, model_version = model_for(step)`, so a bare
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 2039, in test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked
+    fake = FakeProvider()
+           ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 300, in __init__
+    _REGISTER_PROVIDER(self.sock)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run_db-v3.py", line 233, in register_provider
+    or listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 42] Protocol not available
+
+======================================================================
+ERROR: test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM (living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM)
+**Q-40's SERVED-MODEL SEAL — the founder's D-094 order that the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 1830, in test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM
+    fake = FakeProvider(served_model=served)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 300, in __init__
+    _REGISTER_PROVIDER(self.sock)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run_db-v3.py", line 233, in register_provider
+    or listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 42] Protocol not available
+
+======================================================================
+ERROR: test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING (living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING)
+The other half, and the one a copied request would pass: a wire
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 1890, in test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING
+    fake = FakeProvider(served_model=None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 300, in __init__
+    _REGISTER_PROVIDER(self.sock)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run_db-v3.py", line 233, in register_provider
+    or listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 42] Protocol not available
+
+======================================================================
+ERROR: test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle (living_loop_contracts.LivingLoop.test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle)
+D-094 (migration 0105): `ai_runs.provider` is the allowlist name
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 1765, in test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle
+    legacy = self._report("The annex door is jammed shut again tonight.")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 779, in _report
+    r = self.client.post("/api/reports",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 556, in post
+    return super().post(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 1281, in handle
+    await super().handle(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/routing.py", line 280, in handle
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/app.py", line 470, in create_report
+    out = submit_report(
+          ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/damper.py", line 858, in submit_report
+    out = intake_report(
+          ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/intake.py", line 147, in intake_report
+    cur.execute(
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it (living_loop_contracts.LivingLoop.test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it)
+**THE ARC-δ DOOR'S P1, REPRODUCED — a defect the heartbeat made
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 1220, in test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it
+    card = self._report("The annex lost power and the lifts are out.")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 779, in _report
+    r = self.client.post("/api/reports",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 556, in post
+    return super().post(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 1281, in handle
+    await super().handle(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/routing.py", line 280, in handle
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/app.py", line 470, in create_report
+    out = submit_report(
+          ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/damper.py", line 858, in submit_report
+    out = intake_report(
+          ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/intake.py", line 147, in intake_report
+    cur.execute(
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE (living_loop_contracts.LivingLoop.test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE)
+**THE ARC ITSELF: the worker's understanding seam, wired to the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 2065, in test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE
+    fake = FakeProvider()
+           ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 300, in __init__
+    _REGISTER_PROVIDER(self.sock)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run_db-v3.py", line 233, in register_provider
+    or listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 42] Protocol not available
+
+======================================================================
+ERROR: test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA (living_loop_contracts.LivingLoop.test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA)
+**§11-A37's second half, ruled C3-2 (THE THIRD COUNCIL
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 1399, in test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA
+    card = self._report("A transformer blew behind the annex loading "
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 779, in _report
+    r = self.client.post("/api/reports",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 556, in post
+    return super().post(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 1281, in handle
+    await super().handle(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/routing.py", line 280, in handle
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/app.py", line 470, in create_report
+    out = submit_report(
+          ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/damper.py", line 858, in submit_report
+    out = intake_report(
+          ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/intake.py", line 147, in intake_report
+    cur.execute(
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER (living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER)
+**THE RE-DOOR'S c9f0232 F5 — the branch that asks the builder for
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 2233, in test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER
+    fake = FakeProvider()
+           ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 300, in __init__
+    _REGISTER_PROVIDER(self.sock)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run_db-v3.py", line 233, in register_provider
+    or listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 42] Protocol not available
+
+======================================================================
+ERROR: test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire (living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire)
+**D5 piece 1, consulted by the assembled mind** — the $200/mo
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 2168, in test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire
+    fake = FakeProvider()
+           ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 300, in __init__
+    _REGISTER_PROVIDER(self.sock)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run_db-v3.py", line 233, in register_provider
+    or listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 42] Protocol not available
+
+======================================================================
+ERROR: test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking (living_loop_contracts.LivingLoop.test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking)
+**THE CROWN. Both halves, and neither is worth anything alone.**
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 2317, in test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking
+    card = self._report("The Loop Hall door will not open.")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 779, in _report
+    r = self.client.post("/api/reports",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 556, in post
+    return super().post(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 1281, in handle
+    await super().handle(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/routing.py", line 280, in handle
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/app.py", line 470, in create_report
+    out = submit_report(
+          ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/damper.py", line 858, in submit_report
+    out = intake_report(
+          ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/intake.py", line 147, in intake_report
+    cur.execute(
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.560s
+
+FAILED (errors=12)

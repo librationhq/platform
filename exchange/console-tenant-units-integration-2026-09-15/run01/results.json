@@ -1,0 +1,324 @@
+{
+  "run": 8,
+  "success": true,
+  "selected": [
+    "probes.RestoreSignedURN.test_actual_deferred_commit_errors_keep_status_and_recover_once",
+    "probes.RestoreSignedURN.test_claim_rollback_and_recovery_preserve_frozen_episode_then_lift",
+    "probes.RestoreSignedURN.test_expiry_after_all_four_dependency_locks_in_both_phases",
+    "probes.RestoreSignedURN.test_late_result_and_unknown_sql_failure_roll_back_then_recover",
+    "probes.RestoreSignedURN.test_prepare_is_owned_readonly_and_close_records_exactly_once",
+    "probes.RestoreSignedURN.test_real_wait_current_actor_and_changed_target_refusal_precedence",
+    "probes.RestoreSignedURN.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable",
+    "holds_freeze_probes.HoldsFreezeInteraction.test_freeze_holds_and_lift_share_one_clean_backend"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 36.1271867089672,
+  "input_count": 292,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "observations": {
+    "restore_freeze": [
+      {
+        "case": "probes.RestoreSignedURN.test_claim_rollback_and_recovery_preserve_frozen_episode_then_lift",
+        "claim_refusal": 401,
+        "claim_recovery": 200,
+        "duplicate": 409,
+        "claims": 1,
+        "same_episode_until_lift": true,
+        "episodes_added": 2,
+        "shared_backend": 981,
+        "signed_operator_claim": "UUID URN"
+      }
+    ],
+    "holds_freeze": [
+      {
+        "case": "holds_freeze_probes.HoldsFreezeInteraction.test_freeze_holds_and_lift_share_one_clean_backend",
+        "signed_operator_claim": "UUID URN",
+        "holds_acts_while_frozen": [
+          "audience_discharge",
+          "notice_resolve",
+          "stale_resolve"
+        ],
+        "duplicate_finals_http": 409,
+        "freeze_calls": 4,
+        "freeze_episodes_added": 2,
+        "shared_physical_backends": 1,
+        "freeze_context_empty": true,
+        "advisory_locks_after_actions": 0
+      }
+    ],
+    "restore": [
+      {
+        "case": "deferred-error",
+        "caught": [
+          [
+            "P0001",
+            "fictional_restore_reach_deferred"
+          ]
+        ],
+        "body_completed_before_commit": true,
+        "failure_http": 500,
+        "recovery_http": 200,
+        "recovery_events": 1
+      },
+      {
+        "case": "deferred-error",
+        "caught": [
+          [
+            "23514",
+            "fictional_restore_reach_deferred"
+          ]
+        ],
+        "body_completed_before_commit": true,
+        "failure_http": 500,
+        "recovery_http": 200,
+        "recovery_events": 1
+      },
+      {
+        "case": "deferred-error",
+        "caught": [
+          [
+            "XX000",
+            "fictional_restore_reach_deferred"
+          ]
+        ],
+        "body_completed_before_commit": true,
+        "failure_http": 500,
+        "recovery_http": 200,
+        "recovery_events": 1
+      },
+      {
+        "case": "probes.RestoreSignedURN.test_actual_deferred_commit_errors_keep_status_and_recover_once",
+        "calls": 12,
+        "backend": 979,
+        "role": "spine_app",
+        "superuser": false,
+        "bypassrls": false,
+        "force_rls_nonowner_tables": [
+          "event_staging",
+          "notices",
+          "operators",
+          "restore_reach_tasks"
+        ],
+        "idle_context_empty": true,
+        "timeout_before_after": "11s"
+      },
+      {
+        "case": "probes.RestoreSignedURN.test_claim_rollback_and_recovery_preserve_frozen_episode_then_lift",
+        "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+        "expires_after_wait": true
+      },
+      {
+        "case": "probes.RestoreSignedURN.test_claim_rollback_and_recovery_preserve_frozen_episode_then_lift",
+        "calls": 5,
+        "backend": 981,
+        "role": "spine_app",
+        "superuser": false,
+        "bypassrls": false,
+        "force_rls_nonowner_tables": [
+          "event_staging",
+          "notices",
+          "operators",
+          "restore_reach_tasks"
+        ],
+        "idle_context_empty": true,
+        "timeout_before_after": "11s"
+      },
+      {
+        "case": "probes.RestoreSignedURN.test_expiry_after_all_four_dependency_locks_in_both_phases",
+        "calls": 16,
+        "backend": 984,
+        "role": "spine_app",
+        "superuser": false,
+        "bypassrls": false,
+        "force_rls_nonowner_tables": [
+          "event_staging",
+          "notices",
+          "operators",
+          "restore_reach_tasks"
+        ],
+        "idle_context_empty": true,
+        "timeout_before_after": "11s"
+      },
+      {
+        "case": "late-result",
+        "failure_http": 500,
+        "recovery_http": 200,
+        "recovery_events": 1
+      },
+      {
+        "case": "late-sql",
+        "failure_http": 500,
+        "recovery_http": 200,
+        "recovery_events": 1
+      },
+      {
+        "case": "probes.RestoreSignedURN.test_late_result_and_unknown_sql_failure_roll_back_then_recover",
+        "calls": 8,
+        "backend": 994,
+        "role": "spine_app",
+        "superuser": false,
+        "bypassrls": false,
+        "force_rls_nonowner_tables": [
+          "event_staging",
+          "notices",
+          "operators",
+          "restore_reach_tasks"
+        ],
+        "idle_context_empty": true,
+        "timeout_before_after": "11s"
+      },
+      {
+        "case": "probes.RestoreSignedURN.test_prepare_is_owned_readonly_and_close_records_exactly_once",
+        "calls": 3,
+        "backend": 996,
+        "role": "spine_app",
+        "superuser": false,
+        "bypassrls": false,
+        "force_rls_nonowner_tables": [
+          "event_staging",
+          "notices",
+          "operators",
+          "restore_reach_tasks"
+        ],
+        "idle_context_empty": true,
+        "timeout_before_after": "11s"
+      },
+      {
+        "case": "actual-wait",
+        "prepare": false,
+        "mode": "valid",
+        "http": 200
+      },
+      {
+        "case": "actual-wait",
+        "prepare": false,
+        "mode": "disabled",
+        "http": 401
+      },
+      {
+        "case": "actual-wait",
+        "prepare": false,
+        "mode": "renamed",
+        "http": 409
+      },
+      {
+        "case": "actual-wait",
+        "prepare": false,
+        "mode": "closed",
+        "http": 409
+      },
+      {
+        "case": "actual-wait",
+        "prepare": false,
+        "mode": "closed_expired",
+        "http": 401
+      },
+      {
+        "case": "actual-wait",
+        "prepare": false,
+        "mode": "closed_disabled",
+        "http": 401
+      },
+      {
+        "case": "actual-wait",
+        "prepare": true,
+        "mode": "valid",
+        "http": 200
+      },
+      {
+        "case": "actual-wait",
+        "prepare": true,
+        "mode": "disabled",
+        "http": 401
+      },
+      {
+        "case": "actual-wait",
+        "prepare": true,
+        "mode": "renamed",
+        "http": 409
+      },
+      {
+        "case": "actual-wait",
+        "prepare": true,
+        "mode": "closed",
+        "http": 409
+      },
+      {
+        "case": "actual-wait",
+        "prepare": true,
+        "mode": "closed_expired",
+        "http": 401
+      },
+      {
+        "case": "actual-wait",
+        "prepare": true,
+        "mode": "closed_disabled",
+        "http": 401
+      },
+      {
+        "case": "probes.RestoreSignedURN.test_real_wait_current_actor_and_changed_target_refusal_precedence",
+        "calls": 24,
+        "backend": 998,
+        "role": "spine_app",
+        "superuser": false,
+        "bypassrls": false,
+        "force_rls_nonowner_tables": [
+          "event_staging",
+          "notices",
+          "operators",
+          "restore_reach_tasks"
+        ],
+        "idle_context_empty": true,
+        "timeout_before_after": "11s"
+      },
+      {
+        "case": "probes.RestoreSignedURN.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable",
+        "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+        "expires_after_wait": false
+      },
+      {
+        "case": "probes.RestoreSignedURN.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable",
+        "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+        "expires_after_wait": true
+      },
+      {
+        "case": "probes.RestoreSignedURN.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable",
+        "calls": 7,
+        "backend": 1012,
+        "role": "spine_app",
+        "superuser": false,
+        "bypassrls": false,
+        "force_rls_nonowner_tables": [
+          "event_staging",
+          "notices",
+          "operators",
+          "restore_reach_tasks"
+        ],
+        "idle_context_empty": true,
+        "timeout_before_after": "11s"
+      }
+    ],
+    "holds": [
+      {
+        "case": "holds_freeze_probes.HoldsFreezeInteraction.test_freeze_holds_and_lift_share_one_clean_backend",
+        "review_calls": 9,
+        "physical_backends": 1,
+        "idle_context_empty": true,
+        "statement_timeout_before_and_after": "0"
+      }
+    ],
+    "freeze": []
+  },
+  "scope": "Six restore methods with real signed URN cookies, one restore/freeze interaction and one existing Holds/Freeze interaction; historical127/client pooling only."
+}

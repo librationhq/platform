@@ -1,0 +1,93 @@
+{
+  "status": "Frozen unselected candidate02; successor to refused candidate01, independent review and runtime qualification owed",
+  "cliff": "T0 off-cliff static source preparation only; no target import/SQL/runtime",
+  "base_product_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v6.json",
+    "bytes": 41890,
+    "sha256": "89adc943c52af140583eb5720050e2b3cfb3eb8242aa8a828393068d5880fd5d"
+  },
+  "predecessor": {
+    "path": "exchange/inference-attention-2026-09-23/BINDINGS-v1.json",
+    "bytes": 2798,
+    "sha256": "51ececd9dd8300466366065f1588b929188c495eb167853a3b4807895ad41cb8"
+  },
+  "predecessor_refusal": {
+    "path": "exchange/inference-attention-2026-09-23/SOURCE-REVIEW-v1.md",
+    "bytes": 9845,
+    "sha256": "5aea97be3c09914a403c54d4c35fc9a563067dc28e91706ea76c14f58dcee8aa"
+  },
+  "source": {
+    "inference_attention_evidence": {
+      "path": "exchange/inference-attention-2026-09-23/candidate02/evidence.py",
+      "bytes": 10226,
+      "sha256": "e764c13fb42fa2108ac9ea78c927cab343760c4d1e50df90cb0d472fa8aaff70"
+    }
+  },
+  "schema": {
+    "path": "exchange/inference-attention-2026-09-23/candidate02/schema.sql",
+    "bytes": 32184,
+    "sha256": "7a88799936fec33e1c985af0e23183303bc6110ba5e66bdc5e277c50c613962b"
+  },
+  "draft_tests": {
+    "path": "exchange/inference-attention-2026-09-23/tests/test_evidence_draft_v2.py",
+    "bytes": 19360,
+    "sha256": "ada7ebdbdb771bb1ec7de2e74f6b25bbb5ba4e4d2234f1d2af4cc7a7e24b80e3"
+  },
+  "draft_fixture": {
+    "path": "exchange/inference-attention-2026-09-23/tests/fixture.sql",
+    "bytes": 544,
+    "sha256": "dcffe1010d90a1853d04e3d832c98c314debd6b58f690967cce94df32024a239"
+  },
+  "selected_methods": [],
+  "artifacts": [
+    {
+      "path": "exchange/inference-attention-2026-09-23/INTERFACE-v2.md",
+      "bytes": 2976,
+      "sha256": "5c5dd132f88bf1c4ac19d9f2179596650f6130df8f29c48c27890148375c9764"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/STATUS-v2.md",
+      "bytes": 1382,
+      "sha256": "378de4ccc3129123117c5fb0c36ef33a2b992a1355b485c8d109b7a8579410e5"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/PLAN-v2.md",
+      "bytes": 2830,
+      "sha256": "6e506d599fe43a33bb5c753bd0adfceb2314547cb351b80cf50a9ec914a05566"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/candidate02/source.patch",
+      "bytes": 15912,
+      "sha256": "45f7189b349bd8f574539bc04363a8fb0a1b7d757d75137d760bfea31e6f249a"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/draft-v2.patch",
+      "bytes": 14263,
+      "sha256": "9af40991e94f03957c63fd4bb32818c65d994973d1516bcda04e2e8149b090d6"
+    }
+  ],
+  "static_checks": {
+    "python": {
+      "exchange/inference-attention-2026-09-23/candidate02/evidence.py": {
+        "AST": "parsed",
+        "functions": 19
+      },
+      "exchange/inference-attention-2026-09-23/tests/test_evidence_draft_v2.py": {
+        "AST": "parsed",
+        "functions": 26
+      }
+    },
+    "prior_python_helper_bytes_unchanged": true,
+    "prior_draft_method_ASTs_unchanged": true,
+    "runtime_executed": false
+  },
+  "limits": [
+    "No runner-use-disposition producer/table dependency",
+    "No worker/pipeline/shared-queue integration",
+    "No actual human responsibility delivery",
+    "No target execution or PostgreSQL syntax/runtime qualification",
+    "No production grants/enactment",
+    "No full preparation/import closure selection",
+    "Real fold/quarantine/unknown-COMMIT publication qualification remains owed"
+  ]
+}

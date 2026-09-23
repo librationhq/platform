@@ -1,0 +1,73 @@
+test_bootstrap_interruptions (__main__.ReleaseTests.test_bootstrap_interruptions) ... test_bootstrap_interruptions pause_before exit 137
+test_bootstrap_interruptions normal exit 0
+test_bootstrap_interruptions pause_after exit 137
+test_bootstrap_interruptions normal exit 0
+ok
+test_captured_bytes (__main__.ReleaseTests.test_captured_bytes) ... test_captured_bytes source_edit exit 0
+test_captured_bytes normal exit 3
+ok
+test_duplicate_version (__main__.ReleaseTests.test_duplicate_version) ... test_duplicate_version normal exit 1
+ok
+test_failure_rollback_retry (__main__.ReleaseTests.test_failure_rollback_retry) ... test_failure_rollback_retry normal exit 3
+test_failure_rollback_retry normal exit 0
+ok
+test_final_failure (__main__.ReleaseTests.test_final_failure) ... test_final_failure final_failure exit 3
+ok
+test_full_corpus (__main__.ReleaseTests.test_full_corpus) ... test_full_corpus normal exit 0
+test_full_corpus normal exit 0
+ok
+test_gate_required (__main__.ReleaseTests.test_gate_required) ... test_gate_required normal exit 2
+ok
+test_invalid_envelope (__main__.ReleaseTests.test_invalid_envelope) ... test_invalid_envelope normal exit 1
+test_invalid_envelope normal exit 1
+test_invalid_envelope normal exit 1
+test_invalid_envelope normal exit 1
+test_invalid_envelope normal exit 1
+test_invalid_envelope normal exit 1
+test_invalid_envelope normal exit 1
+test_invalid_envelope normal exit 1
+test_invalid_envelope normal exit 1
+test_invalid_envelope normal exit 1
+ok
+test_kill_after_commit (__main__.ReleaseTests.test_kill_after_commit) ... test_kill_after_commit normal exit 0
+test_kill_after_commit pause_after exit 137
+test_kill_after_commit normal exit 0
+ok
+test_kill_before_commit (__main__.ReleaseTests.test_kill_before_commit) ... test_kill_before_commit normal exit 0
+test_kill_before_commit pause_before exit 137
+test_kill_before_commit normal exit 0
+ok
+test_ledger_hole (__main__.ReleaseTests.test_ledger_hole) ... test_ledger_hole normal exit 0
+test_ledger_hole normal exit 3
+ok
+test_lock_survives_commit (__main__.ReleaseTests.test_lock_survives_commit) ... test_lock_survives_commit normal exit 3
+test_lock_survives_commit normal exit 0
+test_lock_survives_commit normal exit 0
+ok
+test_pending_suffix (__main__.ReleaseTests.test_pending_suffix) ... test_pending_suffix normal exit 0
+test_pending_suffix normal exit 0
+test_pending_suffix normal exit 0
+ok
+test_placeholder_refusal (__main__.ReleaseTests.test_placeholder_refusal) ... test_placeholder_refusal normal exit 0
+test_placeholder_refusal normal exit 3
+ok
+test_quoted_boundaries (__main__.ReleaseTests.test_quoted_boundaries) ... test_quoted_boundaries normal exit 0
+ok
+test_repeat (__main__.ReleaseTests.test_repeat) ... test_repeat normal exit 0
+test_repeat normal exit 0
+ok
+test_simultaneous (__main__.ReleaseTests.test_simultaneous) ... test_simultaneous normal exit 3
+test_simultaneous pause_locked exit 0
+test_simultaneous normal exit 0
+ok
+test_tampered_history (__main__.ReleaseTests.test_tampered_history) ... test_tampered_history normal exit 0
+test_tampered_history normal exit 3
+ok
+test_unexplained_version (__main__.ReleaseTests.test_unexplained_version) ... test_unexplained_version normal exit 0
+test_unexplained_version normal exit 3
+ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 25.912s
+
+OK

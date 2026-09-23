@@ -1,0 +1,54 @@
+{
+  "run": 1,
+  "success": false,
+  "selected": [
+    "packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_z_missing_link_rule_is_record_local_not_a_worker_abort"
+  ],
+  "failures": [
+    [
+      "packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_z_missing_link_rule_is_record_local_not_a_worker_abort",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/tests/test_dispatch_record_isolation.py\", line 169, in test_z_missing_link_rule_is_record_local_not_a_worker_abort\n    self.assertEqual(errors,[],'A missing stored hash-input field is record-local; preserve refusal and independent recovery')\nAssertionError: Lists differ: [{'type': 'KeyError', 'detail': \"'link_rul[47 chars]e'\"}] != []\n\nFirst list contains 2 additional elements.\nFirst extra element 0:\n{'type': 'KeyError', 'detail': \"'link_rule'\"}\n\n+ []\n- [{'detail': \"'link_rule'\", 'type': 'KeyError'},\n-  {'detail': \"'link_rule'\", 'type': 'KeyError'}] : A missing stored hash-input field is record-local; preserve refusal and independent recovery\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 15.47195074998308,
+  "observations": {},
+  "own_observations": [
+    {
+      "case": "missing-link-rule",
+      "worker_errors": [
+        {
+          "type": "KeyError",
+          "detail": "'link_rule'"
+        },
+        {
+          "type": "KeyError",
+          "detail": "'link_rule'"
+        }
+      ],
+      "healthy_states": [
+        "executed",
+        "executed"
+      ],
+      "debt_calls": 0,
+      "new_calls": 0,
+      "direct_receipt": {
+        "outbox_id": "44647bb2-20e1-4066-8ab0-b5c61de73e58",
+        "proof": "sealed",
+        "handoff": "acknowledged"
+      },
+      "incomplete_record_unchanged": true
+    }
+  ],
+  "input_count": 283,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Fictional historical 128 migration sequence; no successor numbering, provider, full AC2/AC10, or gate qualification"
+}

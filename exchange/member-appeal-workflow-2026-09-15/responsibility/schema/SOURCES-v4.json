@@ -1,0 +1,32 @@
+{
+  "maker": "/root/member_record_client_review_two",
+  "scope": "T0/off-cliff unnumbered prospective schema successor; no execution or self approval",
+  "date": "2026-09-16",
+  "predecessor": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v3.prospective.sql",
+    "sha256": "2d7541ee191a55e254ee2df55b0ccc5fd46d604e60cfd5445647d4a7a8594da7",
+    "bytes": 5139
+  },
+  "prior_input_manifest": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/SOURCES-v3.json",
+    "sha256": "79bb2cf265cde6cace7c46c258e3de3a18fdd3d47b46b789bfbabbe13ef680f2",
+    "bytes": 1906
+  },
+  "only_sql_change": "Add nonunique appeal_responsibility_source_lookup_idx on (tenant_id,revision_staging_id)",
+  "reason": "Bound tenant-wide source-consumption/replay lookup without treating legitimate answer/correction rows as a uniqueness violation.",
+  "behavior_or_constraint_changes": false,
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058",
+      "bytes": 5270
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/README-v4.md",
+      "sha256": "dda4ca8180b2d9dabe19388c354090c036eb5df720958425f6bc196d6df7413d",
+      "bytes": 312
+    }
+  ],
+  "preserved_predecessor_files": true,
+  "status": "complete source for independent review; no runtime or approval"
+}

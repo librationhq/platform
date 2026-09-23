@@ -1,0 +1,410 @@
+Node: v22.23.2
+Baseline: True compatibility: False
+CaseRoom.tsx b909b91d5e7363b62aa347cacdb73cdc66973972a21d798936ec0a2f5ffa1565
+noticeReview.ts c0c6e0b189fdba997d7e5eaa7c657c15f5977478f1803c4cebc3b05f1c954062
+lexicon.ts 03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/web-runtime
+
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > does not attribute a legacy bare suppression to a texted STOP 32ms
+   → expected '◦ 1 SMS · they texted STOP — honored …' to be '◦ 1 SMS · suppressed: the cause is no…' // Object.is equality
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > does not attribute the failed state to carrier fault or non-receipt 7ms
+   → expected '✕ 1 SMS · the carrier failed it — not…' to be '✕ 1 SMS · failed' // Object.is equality
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established no_endpoint cause count 1015ms
+   → expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no case[0m
+          [36m</b>[39m
+          [0m — the read answered with no record[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established opted_out cause count 1005ms
+   → expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no case[0m
+          [36m</b>[39m
+          [0m — the read answered with no record[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established audience_withdrawal cause count 1007ms
+   → expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no case[0m
+          [36m</b>[39m
+          [0m — the read answered with no record[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established notice_resolved cause count 1004ms
+   → expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no case[0m
+          [36m</b>[39m
+          [0m — the read answered with no record[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established notice_expired cause count 1006ms
+   → expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no case[0m
+          [36m</b>[39m
+          [0m — the read answered with no record[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established sibling_delivered cause count 1008ms
+   → expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no case[0m
+          [36m</b>[39m
+          [0m — the read answered with no record[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established unavailable cause count 1008ms
+   → expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no case[0m
+          [36m</b>[39m
+          [0m — the read answered with no record[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > keeps mixed cause counts distinct and coalesces unrecognized codes without exposing them 1004ms
+   → expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no case[0m
+          [36m</b>[39m
+          [0m — the read answered with no record[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > null legacy evidence preserves the complete unavailable count 1006ms
+   → expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no case[0m
+          [36m</b>[39m
+          [0m — the read answered with no record[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":0} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":-1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1.5} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":"1"} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":true} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":["opted_out"],"count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"","count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1,"recipient_ref":"PRIVATE"} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown undefined 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":9007199254740991} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"notice_resolved","count":2} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown "not-an-array" 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > rejects a cause on a nonsuppressed state and extra private rung keys 0ms
+ × src/console/SuppressionCauses.test.tsx > causal suppression counts > accepts empty nonsuppressed cause lists without changing the read ceiling 1ms
+   → expected undefined to be false // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > does not attribute a legacy bare suppression to a texted STOP
+AssertionError: expected '◦ 1 SMS · they texted STOP — honored …' to be '◦ 1 SMS · suppressed: the cause is no…' // Object.is equality
+
+Expected: "◦ 1 SMS · suppressed: the cause is not available in this view"
+Received: "◦ 1 SMS · they texted STOP — honored ahead of the roster"
+
+ ❯ src/console/SuppressionCauses.test.tsx:31:64
+     29|   it('does not attribute a legacy bare suppression to a texted STOP', …
+     30|     const {container}=await show(rung())
+     31|     expect(container.querySelector('.fate.held')?.textContent).toBe(`◦…
+       |                                                                ^
+     32|     expect(container.textContent).not.toContain('they texted STOP')
+     33|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/12]⎯
+
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > does not attribute the failed state to carrier fault or non-receipt
+AssertionError: expected '✕ 1 SMS · the carrier failed it — not…' to be '✕ 1 SMS · failed' // Object.is equality
+
+Expected: "✕ 1 SMS · failed"
+Received: "✕ 1 SMS · the carrier failed it — nothing reached them"
+
+ ❯ src/console/SuppressionCauses.test.tsx:36:64
+     34|   it('does not attribute the failed state to carrier fault or non-rece…
+     35|     const {container}=await show(rung({state:'failed'}))
+     36|     expect(container.querySelector('.fate.gone')?.textContent).toBe('✕…
+       |                                                                ^
+     37|     expect(container.textContent).not.toContain('nothing reached them')
+     38|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/12]⎯
+
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established no_endpoint cause count
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established opted_out cause count
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established audience_withdrawal cause count
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established notice_resolved cause count
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established notice_expired cause count
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established sibling_delivered cause count
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established unavailable cause count
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > keeps mixed cause counts distinct and coalesces unrecognized codes without exposing them
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > null legacy evidence preserves the complete unavailable count
+AssertionError: expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0m✕ no case[0m
+          [36m</b>[39m
+          [0m — the read answered with no record[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ src/console/SuppressionCauses.test.tsx:24:75
+     22|   vi.spyOn(globalThis,'fetch').mockResolvedValue(json(payload(d)))
+     23|   const result=render(<CaseRoom cardId={CARD}/>)
+     24|   await waitFor(() => expect(result.container.querySelector('.fate')).…
+       |                                                                           ^
+     25|   return result
+     26| }
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/12]⎯
+
+ FAIL  src/console/SuppressionCauses.test.tsx > causal suppression counts > accepts empty nonsuppressed cause lists without changing the read ceiling
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected:
+false
+
++ Received:
+undefined
+
+ ❯ src/console/SuppressionCauses.test.tsx:77:75
+     75|   it('accepts empty nonsuppressed cause lists without changing the rea…
+     76|     const body=payload(rung({state:'gateway_accepted',honesty:'presume…
+     77|     expect(parseNotices(body,CARD)?.notices[0].deliveries[0].claims_re…
+       |                                                                           ^
+     78|   })
+     79| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/12]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  12 failed | 15 passed (27)
+   Start at  01:16:35
+   Duration  9.92s (transform 90ms, setup 0ms, import 188ms, tests 9.11s, environment 524ms)
+

@@ -1,0 +1,90 @@
+{
+  "scope": "Pure artifact-contract source extractions only; no full module, producer, database or send qualification.",
+  "inputs": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/token.py",
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/correction_origin.py",
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+      "sha256": "d04e4b0d17c20ebdb2db4bf19b9d0274ba2c39fe5615183711d322dc75cf4fc6"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/compose.py",
+      "sha256": "3d2203a750fd4ec1957ab805797d3a7490a9e0467c2567b5ff96485c0a29de44"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/artifact-tests/test_artifact_contract.py",
+      "sha256": "0faa902bdc3a6ffd877f2a46daf1309e82c80f8ffcc5372f41ce8bdf007d67f2"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/artifact-tests/README.md",
+      "sha256": "fa37ed36d92be2fc3c38e7f2de8526fe51ffa7cd7d47c63da03e34f575bb806b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/artifact-tests/DESIGN.md",
+      "sha256": "a04cfcd12395b53e8ceb194bd5aa12822fd5d7c69b4371f92559ac5829d5cb2d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/artifact-tests/SOURCE-BINDINGS.json",
+      "sha256": "c35323edcb68f9161faa29c498c7e2776c43cadbf03e790e18804d82b12ae8e8"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/artifact-tests/PREPARATION.json",
+      "sha256": "b5cdb8e831d19ac6cc08d821a33bfeac25c2d2f5a6f1f1a751e05c124a5b227d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/SOURCE-BINDINGS.json",
+      "sha256": "f0fdd130f716bbcc8eb6bd531a1436e7d8ef362de9d94139714d818da4e9682a"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-review/SOURCE-REVIEW.md",
+      "sha256": "9f3ecd562838017cdda2722e2ab88742969c451cacea53826ed54d4806c4df4a"
+    }
+  ],
+  "subjects": {
+    "artifact_token_contract": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/token.py",
+      "extractions": {
+        "commit_fields": "fe98c02719b72e65284fab190375db2a8d9ba86be72d60f030b7a57422874aa9"
+      }
+    },
+    "artifact_origin_contract": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/correction_origin.py",
+      "extractions": {
+        "FORMAT": "8b1549c8d820a415ffa9e76d03e5b3987e1c6b7a2a8a26be353b0f9eb092b652",
+        "FIELDS": "6198472aa03f55f78e20221ba9c6b4814aaaac45c53dc62396ef95f601a1f673",
+        "origin": "82ecf430b707e8198eb850b6f08b54cecb0eb992ff9ed76fbfcbf418e0ea7828",
+        "artifact_origin": "f1bc0249d1e67387917f3f5bd1bb3235f63c25da7cccdc7515ee4933674cf196"
+      }
+    },
+    "artifact_legacy": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+      "extractions": {
+        "artifact_hash": "f6eea6cceba5ebf30f3040bb222440429f8f2bc71dd9808bc53e0ae3e1cd7d74"
+      }
+    },
+    "artifact_contract": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/compose.py",
+      "extractions": {
+        "InvalidApprovalArtifact": "f5895f8493182392c176d34c1bf226296a90e8ccb0f94510c469c7a235638e63",
+        "artifact_hash": "f43f00e36f3eda81e830e83246aafef2780ab98c8ca185ef0b6b4aeb2c9cf334",
+        "_legacy_artifact_hash": "90f7cd5b1fd7f4387090a039aad5d14d1642c6bff5dc21f5fdcacec3da360f14"
+      }
+    }
+  },
+  "test": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/artifact-tests/test_artifact_contract.py",
+  "test_ids": [
+    "artifact_contract_tests.ArtifactContractTests.test_actual_commitment_preserves_field_boundaries_and_order",
+    "artifact_contract_tests.ArtifactContractTests.test_actual_origin_parser_normalizes_but_signed_form_must_be_canonical",
+    "artifact_contract_tests.ArtifactContractTests.test_correction_version_gating_and_distinct_commitment",
+    "artifact_contract_tests.ArtifactContractTests.test_every_captured_origin_and_anchor_field_changes_the_hash",
+    "artifact_contract_tests.ArtifactContractTests.test_explicit_artifact_prerequisites_use_the_actual_typed_refusal",
+    "artifact_contract_tests.ArtifactContractTests.test_legacy_hash_parity_nulls_order_extra_fields_and_all_inputs",
+    "artifact_contract_tests.ArtifactContractTests.test_real_json_errors_outside_the_typed_boundary_are_not_reclassified"
+  ]
+}

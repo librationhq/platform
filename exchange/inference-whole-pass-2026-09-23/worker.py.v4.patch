@@ -1,0 +1,23 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate03/worker.py
++++ exchange/inference-whole-pass-2026-09-23/candidate04/worker.py
+@@ -1843,8 +1843,18 @@
+         finally:
+             try:
+                 if out is not None and runtime is not None:
+-                    out['pending_inference_evidence_at_exit']=pending
+-                    from packages.spine.understand.pipeline import fictional_cleanup_diagnostics
++                    # Closing this worker's connection may have resolved its
++                    # retained lease. Publish only a fresh post-close snapshot;
++                    # a failed read is explicitly unavailable, never the old one.
++                    out['pending_inference_evidence_at_exit']=None
++                    from packages.spine.understand.pipeline import (fictional_recovery_status,
++                        fictional_cleanup_diagnostics)
++                    try:
++                        out['pending_inference_evidence_at_exit']=fictional_recovery_status(runtime)
++                    except BaseException as exc:
++                        remember_cleanup_failure('shutdown_status',exc)
++                    else:
++                        with runtime._owner.lock:runtime._owner.cleanup_status.pop('shutdown_status',None)
+                     out['inference_cleanup_diagnostics']=fictional_cleanup_diagnostics(runtime)
+             except BaseException as exc:
+                 remember_cleanup_failure('shutdown_status',exc)

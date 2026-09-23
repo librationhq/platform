@@ -1,0 +1,212 @@
+{
+  "bound_files": 42,
+  "c1b_explicit_harm_true": true,
+  "calls": [
+    {
+      "callee": "record_approval",
+      "caller": "_notice_review_or_act",
+      "keywords": {
+        "approver_ref": "actor",
+        "notice_id": "str(notice_id)",
+        "reason": "body.reason",
+        "review_commitment": "body.review_commitment",
+        "review_key": "key",
+        "tenant_id": "tenant_id"
+      },
+      "line": 1589,
+      "target": "packages/spine/api/console_api.py"
+    },
+    {
+      "callee": "issue_correction",
+      "caller": "console_issue_correction",
+      "keywords": {
+        "actor_ref": "operator.handle",
+        "card_id": "str(card_id)",
+        "corrects_event_id": "str(body.corrects_event_id)",
+        "corrects_notice_id": "str(body.corrects_notice_id) if body.corrects_notice_id else None",
+        "harmed_recipients": "named",
+        "reason": "body.reason",
+        "tenant_id": "tenant_id"
+      },
+      "line": 2191,
+      "target": "packages/spine/api/console_api.py"
+    },
+    {
+      "callee": "authorize_confession_send",
+      "caller": "console_authorize_confession",
+      "keywords": {
+        "card_id": "str(card_id)",
+        "correction_event_id": "str(body.correction_event_id)",
+        "expiry": "body.expiry",
+        "tenant_id": "tenant_id"
+      },
+      "line": 2305,
+      "target": "packages/spine/api/console_api.py"
+    },
+    {
+      "callee": "seal_assessment",
+      "caller": "_mint_correction_audience",
+      "keywords": {
+        "audience": "audience",
+        "correction_origin": "captured",
+        "criteria_version": "criteria_version",
+        "harm_correction": "True",
+        "registry_thresholds": "registry_thresholds"
+      },
+      "line": 181,
+      "target": "packages/spine/notify/confession.py"
+    },
+    {
+      "callee": "compose_notice",
+      "caller": "compose_and_approve_confession",
+      "keywords": {
+        "audience_idx": "audience_idx",
+        "card_id": "card_id",
+        "entities": "[]",
+        "harm_correction": "True",
+        "owner_ref": "approver_ref",
+        "safety_adjacent": "True",
+        "tenant_id": "tenant_id",
+        "urgency": "urgency"
+      },
+      "line": 234,
+      "target": "packages/spine/notify/confession.py"
+    },
+    {
+      "callee": "record_approval",
+      "caller": "compose_and_approve_confession",
+      "keywords": {
+        "approver_ref": "approver_ref",
+        "notice_id": "notice_id",
+        "reason": "reason",
+        "tenant_id": "tenant_id"
+      },
+      "line": 242,
+      "target": "packages/spine/notify/confession.py"
+    },
+    {
+      "callee": "mint_correction_audience",
+      "caller": "_authorize_under_the_lease",
+      "keywords": {
+        "card_id": "card_id",
+        "corrected_notice_id": "corrected_notice_id",
+        "harmed_recipients": "harmed",
+        "tenant_id": "tenant_id"
+      },
+      "line": 943,
+      "target": "packages/spine/notify/confession.py"
+    },
+    {
+      "callee": "compose_and_approve_confession",
+      "caller": "_authorize_under_the_lease",
+      "keywords": {
+        "approver_ref": "actor_ref",
+        "card_id": "card_id",
+        "confession_snapshot_id": "snapshot_id",
+        "correction_event_id": "correction_event_id",
+        "reason": "reason",
+        "tenant_id": "tenant_id",
+        "urgency": "urgency"
+      },
+      "line": 946,
+      "target": "packages/spine/notify/confession.py"
+    },
+    {
+      "callee": "compose_notice",
+      "caller": "assess_and_draft",
+      "keywords": {
+        "audience_idx": "0",
+        "card_id": "card_id",
+        "entities": "entities",
+        "owner_ref": "owner_ref",
+        "safety_adjacent": "safety_adjacent",
+        "tenant_id": "tenant_id",
+        "urgency": "urgency"
+      },
+      "line": 128,
+      "target": "packages/spine/notify/draft.py"
+    },
+    {
+      "callee": "seal_assessment",
+      "caller": "_assess",
+      "keywords": {
+        "audience": "audience",
+        "criteria_version": "criteria_version",
+        "registry_thresholds": "{'magnitude_seeds': NO_MAGNITUDE_SEEDS, 'doubt_expansion_ceiling': NO_DOUBT_EXPANSION_CEILING}"
+      },
+      "line": 200,
+      "target": "packages/spine/notify/draft.py"
+    },
+    {
+      "callee": "assess_and_draft",
+      "caller": "_understand",
+      "keywords": {
+        "card_id": "card_id",
+        "entities": "walked['entities']",
+        "now": "now",
+        "owner_ref": "walked['outcome'].owner_ref",
+        "safety_adjacent": "walked['safety_adjacent']",
+        "tenant_id": "tenant_id",
+        "urgency": "walked['urgency']"
+      },
+      "line": 592,
+      "target": "packages/spine/worker.py"
+    },
+    {
+      "callee": "assess_and_draft",
+      "caller": "_route_ratified",
+      "keywords": {
+        "card_id": "card_id",
+        "entities": "list(claims['entities'])",
+        "now": "now",
+        "owner_ref": "outcome.owner_ref",
+        "safety_adjacent": "bool(claims.get('safety_adjacent'))",
+        "tenant_id": "tenant_id",
+        "urgency": "claims['urgency']"
+      },
+      "line": 936,
+      "target": "packages/spine/worker.py"
+    }
+  ],
+  "compose_notice_keyword_defaults": {
+    "harm_correction": "False",
+    "safety_adjacent": "False",
+    "urgency": "None"
+  },
+  "kind": "static finite inventory, not runtime tests or a whole-repository caller census",
+  "limits": [
+    "No application imports or function execution",
+    "No alias resolution or dynamic caller discovery",
+    "No PG, browser, network, provider, oracle or runtime acceptance",
+    "R3 foundation API not yet inspected/frozen"
+  ],
+  "ordinary_draft_default_harm_false": true,
+  "original_packet_files_unchanged": 6,
+  "runtime_inventory": [
+    "packages/spine/api/console_api.py",
+    "packages/spine/api/app.py",
+    "packages/spine/notify/correction.py",
+    "packages/spine/notify/confession.py",
+    "packages/spine/notify/compose.py",
+    "packages/spine/notify/draft.py",
+    "packages/spine/notify/reassess.py",
+    "packages/spine/worker.py",
+    "packages/spine/walk.py",
+    "packages/spine/understand/pipeline.py"
+  ],
+  "selected_client_endpoint_text_needles": {
+    "web/src/console/CaseRoom.tsx": {
+      "/confessions": false,
+      "/corrections": false
+    },
+    "web/src/console/ConsoleShell.tsx": {
+      "/confessions": false,
+      "/corrections": false
+    },
+    "web/src/console/Ledger.tsx": {
+      "/confessions": false,
+      "/corrections": false
+    }
+  },
+  "verified_parent_manifests": 2
+}

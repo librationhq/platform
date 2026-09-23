@@ -1,0 +1,78 @@
+{
+  "verdict": "REFUSED \u2014 P2 remembered focus intent lost on preparation_failed return",
+  "manifest_sha256": "cee71a508c6f6b7f9e24c3528948d68f21d29edd3ffc41acc205064ab01735d1",
+  "source_count": 17,
+  "source_changes": [],
+  "fixture_changes": [],
+  "probe_implementation_changes": [],
+  "unchanged_five_probes_sha256": "cb455c0671736c86e00eaf1847777be620d8a53c2bf4ca786c089c6d4a08bf1d",
+  "previous_five_probes_sha256": "cb455c0671736c86e00eaf1847777be620d8a53c2bf4ca786c089c6d4a08bf1d",
+  "implementation_delta_against_candidate01": [
+    "MemberReport.tsx",
+    "ReportPage.tsx"
+  ],
+  "exact_implementation": {
+    "MemberReport.tsx": {
+      "path": "exchange/member-return-focus-cure-2026-09-15/candidate02/inputs/web/src/MemberReport.tsx",
+      "sha256": "d12da15baf199cbe9a81d737768fb8a1e9b7721ecac7090ac54c8babcd4ee67b"
+    },
+    "ReportPage.tsx": {
+      "path": "exchange/member-return-focus-cure-2026-09-15/candidate02/inputs/web/src/ReportPage.tsx",
+      "sha256": "fb8d9e45ecf0e47029b49dde8d73feacc9cc3efd753d36a8caf460d2fc640984"
+    }
+  },
+  "reviewer_runs": {
+    "rerun01": {
+      "tests": {
+        "numTotalTests": 58,
+        "numPassedTests": 58,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      },
+      "processes": {
+        "types": {
+          "exit_code": 0,
+          "seconds": 1.1174128329148516
+        },
+        "tests": {
+          "exit_code": 0,
+          "seconds": 5.653657249989919
+        }
+      }
+    },
+    "probes01": {
+      "tests": {
+        "numTotalTests": 8,
+        "numPassedTests": 7,
+        "numFailedTests": 1,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      },
+      "processes": {
+        "types": {
+          "exit_code": 0,
+          "seconds": 1.0589328749338165
+        },
+        "tests": {
+          "exit_code": 1,
+          "seconds": 2.742521292064339
+        }
+      }
+    }
+  },
+  "artifacts": {
+    "rerun01/results.json": "12819ea31bad62602c91d257a2563cb0f2e01ed4d91d4dfb6d2a954dc6125e0b",
+    "rerun01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rerun01/tests.log": "faeb2682b8ede651f1ba41636f0796ec917573150e1c7f51ab66b43fc96f7d85",
+    "rerun01/vitest.json": "44624c7a6eaf251fc69ba1138c2d7bb06592de7863c7b62ee880a3795d435b8f",
+    "probes01/results.json": "8db31004e0bf18c5092b73269c28f9281f58151776af5c383fff3615db8be503",
+    "probes01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "probes01/tests.log": "a28030dc0a40c77312e3272d6d5e01c50aab0ab1f75695fecd892d7c5e1e34d4",
+    "probes01/vitest.json": "f4fc208de1bd9b976e60e52c7abddda976b73aa6e22cb3caa9b726f33e81938f",
+    "SOURCE-BINDINGS.json": "bcd0938f1065f78944a0081756537410178838c7c0a06626e08deaf6975dbbd7",
+    "probe-web/src/ReviewerFailureFocus.test.tsx": "c501ef3c7bef7991086adab3889618c5d56da531b3b515fe67289130226eb86b",
+    "probe-web/src/ReviewerFocus.test.tsx": "cb455c0671736c86e00eaf1847777be620d8a53c2bf4ca786c089c6d4a08bf1d"
+  },
+  "limits": "Finite cached TypeScript/jsdom with stubbed context and forced local UUID failure. No native/AT/API/database qualification."
+}

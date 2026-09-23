@@ -1,0 +1,66 @@
+{
+  "subject": "R6 exact untimed-confirmation design and control-label ratification",
+  "status": "Asked through request_user_input_async; tool returned accepted=true. No answer or ratification received.",
+  "prior_settled_choice": "Founder answer 23: use accessible untimed confirmation.",
+  "why_reserved": "The locked design, hold-specific wording class and timer-mandating safeguards require an exact reserved amendment; answer 23 settled direction and did not ratify these candidate bytes.",
+  "question": {
+    "title": "R6 exact wording \u2014 I recommend ratifying both the [untimed-confirmation design addendum](/Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md) and the [15 opening/final action-label pairs, plus Back to edit and Cancel review](/Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md). They implement your settled untimed choice, preserve reasons and exact artifact binding, and retain independent-human correction approval under freeze. The second-best choice ratifies the design now while leaving label revisions for review, delaying completion of the affected panels. Do you ratify both exact texts, or the design alone? This approves neither a finished layout nor accessibility compliance, grants no general copy delegation, and leaves the initial design/safeguard landing in your reserved lane.",
+    "options": [
+      "Ratify design and labels (Recommended)",
+      "Ratify design; revise labels",
+      "Revise before ratification"
+    ]
+  },
+  "first_best": "Ratify both exact texts. This closes the wording dependency for the listed controls while preserving required authority, reasons, subject binding, privacy and human independence. Real rendered interaction/server/accessibility verification remains owed.",
+  "second_best": "Ratify the design while revising the labels. The shared untimed interaction remains selected; exact replacement wording and its guarded catalog remain pending, delaying finished panels. Label revisions are prospectively reversible; existing audit history and ratification attribution must be preserved.",
+  "verification": {
+    "measured_at_utc": "2026-09-14T05:11:45.740479+00:00",
+    "instrument": "Explicit 12-artifact and 16-source SHA-256 comparison with held manifest/inventory; independent review hash bindings; read-only primary git",
+    "artifact_hashes": {
+      "README.md": "bc43da979242dddab32cef82cbe16295842d908fb77d2abdf62cc5e2a7e19563",
+      "design-addendum-candidate.md": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58",
+      "control-copy-candidate.md": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54",
+      "inventory.mjs": "c906ff4c206ff41490f1fffaed3facf79e2499a0a72b2e197cef9faad0ed1486",
+      "inventory.json": "2575a33134854babb88e49854f4f2cb8de845afed542040ab51d08e54f7f0040",
+      "probe.config.mjs": "fabae79fa58beb8f9f19f1a800ddc081cc913349b6edc563737f474ab9eaa2d8",
+      "probe.test.tsx": "d9df230aa4ee27ca4f53a05ab7a9c77b93cd2184b3c5688b44a912ac6da4e9f6",
+      "probe-result.md": "78016f2f4cc76c89583af80336641a56d11eb25d98325ee001eb31c08b76ff2e",
+      "independent-authority-review.md": "33e6187abd6c73a5b734c176f422a8072ecfcb780df14628dbce404406db635e",
+      "independent-evidence-review.md": "629a428ba544c0c18b3ff2e5023249803e7e7c8a7109b003054c13a515d83c33",
+      "verify_boundary.py": "63534d5a94233722838d65b97e6ff158559b91bea7d7f302ec81907d378ba7fd",
+      "boundary-verification.json": "01a4bf3ce2c439c9bbcf116280b44b60c1674c34666b0f3f951335d89a953818"
+    },
+    "source_hashes": {
+      "web/src/console/CaseRoom.tsx": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa",
+      "web/src/console/ConsoleShell.tsx": "e1cf389ecb5e4520d1111cc472ec52c367d71b54d8ab9345d3a555a01b6a0b17",
+      "web/src/console/Dispatch.tsx": "b1ce08935323fba30531d44ac945ef6930554f726788da007401d8b95bfafcb4",
+      "web/src/console/Escalations.tsx": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57",
+      "web/src/console/Holds.tsx": "6ac35ae3ed222c923b717ce82621718f9f42b0b32813d267b294f81f6cd2b627",
+      "web/src/console/Quarantine.tsx": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b",
+      "design/console/DESIGN.md": "f6d57480111ea26b469a2a6f5be7078471132288bb114ad0802b6a3574681185",
+      "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+      "packages/spine/tests/test_console_design.py": "ef5d131f0f5c88cde6bbf213aae3fa77e1559e49b2a7b501c3bffe20ed90733c",
+      "packages/spine/tests/test_reason_visible.py": "a80b8f0be0ab2c0a494975b5595e847cb809301dbe2dd8d74c48bccb590f9951",
+      "web/src/console/console-tokens.css": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+      "web/src/console/console-shell.css": "af0bee939b378f2e718b369d99602245864a90c909223c82392e8de05a3f2a1c",
+      "web/src/console/reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+      "web/src/console/lexicon.ts": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+      "web/package.json": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca",
+      "web/vitest.config.ts": "36673cf8fe3c717b0a81d5f828b75b9fef82276ee6c2d72d9b33872ce35f5ce2"
+    },
+    "reviewed_candidates_unchanged": true,
+    "primary": {
+      "branch": "main",
+      "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+      "porcelain": ""
+    }
+  },
+  "limits": "No implementation, new runtime test, browser/AT qualification, reserved landing, general D10 delegation, new send/recipient authority or parked-package work. Prior R6 manifest is unchanged. Eight earlier questions plus this exact-text request remain pending: nine in total.",
+  "explicit_stop": "Only this exchange decision record is authored. Dependent design/copy/safeguard enactment remains stopped pending its authority; independent authorized preparation may continue.",
+  "delivery_recorded_at_utc": "2026-09-14T05:13:50.856778+00:00",
+  "question_fidelity_review": {
+    "reviewer": "/root/approval_code_review_two",
+    "finding": "No blocking fidelity finding. Exact-text adoption preserves answer 23 and does not grant general D10 copy delegation, implementation acceptance or reserved landing approval.",
+    "scope": "Question record and the two unchanged candidate files; no new runtime/source sweep."
+  }
+}

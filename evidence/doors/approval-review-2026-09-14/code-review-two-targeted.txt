@@ -1,0 +1,63 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_approval_winner_blocks_instruction_change_and_seals_coherent_words (packages.spine.tests.test_approval_review.ApprovalReview.test_approval_winner_blocks_instruction_change_and_seals_coherent_words) ... ok
+test_approval_winner_serializes_snapshot_insert_until_commit (packages.spine.tests.test_approval_review.ApprovalReview.test_approval_winner_serializes_snapshot_insert_until_commit) ... ok
+test_concurrent_snapshot_winner_refuses_old_same_count_review (packages.spine.tests.test_approval_review.ApprovalReview.test_concurrent_snapshot_winner_refuses_old_same_count_review) ... ok
+test_failed_event_write_rolls_back_approval_and_notice_together (packages.spine.tests.test_approval_review.ApprovalReview.test_failed_event_write_rolls_back_approval_and_notice_together) ... ok
+test_reason_only_cannot_approve_unreviewed_replacement (packages.spine.tests.test_approval_review.ApprovalReview.test_reason_only_cannot_approve_unreviewed_replacement) ... ok
+test_review_from_another_notice_is_not_transferable (packages.spine.tests.test_approval_review.ApprovalReview.test_review_from_another_notice_is_not_transferable) ... ok
+test_review_requires_a_session_and_missing_notice_is_flat (packages.spine.tests.test_approval_review.ApprovalReview.test_review_requires_a_session_and_missing_notice_is_flat) ... ok
+test_second_operator_cannot_replace_the_first_operators_review (packages.spine.tests.test_approval_review.ApprovalReview.test_second_operator_cannot_replace_the_first_operators_review) ... ok
+test_session_change_requires_the_new_operator_to_review (packages.spine.tests.test_approval_review.ApprovalReview.test_session_change_requires_the_new_operator_to_review) ... ok
+test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor (packages.spine.tests.test_approval_review.ApprovalReview.test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor) ... ok
+test_AN_APPROVAL_BINDS_THE_CURRENT_ASSESSMENT_NOT_A_STALE_ONE (packages.spine.tests.test_notify_compose.Composition.test_AN_APPROVAL_BINDS_THE_CURRENT_ASSESSMENT_NOT_A_STALE_ONE)
+**THE GUARD STOPPED AT THE BOUNDARY OF THE DEMONSTRATION.** ... ok
+test_AN_APPROVAL_CARRIES_A_RECORDED_REASON (packages.spine.tests.test_notify_compose.Composition.test_AN_APPROVAL_CARRIES_A_RECORDED_REASON)
+§5.6: the approval row carries *"the recorded reason"*. A ... ok
+test_AN_APPROVAL_NEEDS_AN_ASSESSMENT_TO_BIND (packages.spine.tests.test_notify_compose.Composition.test_AN_APPROVAL_NEEDS_AN_ASSESSMENT_TO_BIND)
+No sealed assessment means no recipient set, and §5.6 binds ... ok
+test_AN_APPROVAL_SIGNED_BY_NOBODY_IS_REFUSED (packages.spine.tests.test_notify_compose.Composition.test_AN_APPROVAL_SIGNED_BY_NOBODY_IS_REFUSED)
+§5.6 names *"the approver's identity ref (a named human in ... ok
+test_AN_AUDIENCE_OF_EXACTLY_K_IS_NOT_ENUMERATED (packages.spine.tests.test_notify_compose.Composition.test_AN_AUDIENCE_OF_EXACTLY_K_IS_NOT_ENUMERATED)
+**MY OWN JUSTIFICATION FAILED AT THE BOUNDARY.** I wrote that ... ok
+test_A_CONFESSION_ONLY_CARD_CANNOT_BE_DRAFTED_AGAINST_ORDINARILY (packages.spine.tests.test_notify_compose.Composition.test_A_CONFESSION_ONLY_CARD_CANNOT_BE_DRAFTED_AGAINST_ORDINARILY)
+The guard is LINEAGE-SCOPED since 0086, and nothing witnessed ... ok
+test_A_FAILED_CEREMONY_SEALS_NO_APPROVAL (packages.spine.tests.test_notify_compose.Composition.test_A_FAILED_CEREMONY_SEALS_NO_APPROVAL)
+**MY CONCESSION WAS SMALLER THAN THE TRUTH.** I called the ... ok
+test_A_NOTICE_CANNOT_BE_DRAFTED_AGAINST_AN_UNASSESSED_CARD (packages.spine.tests.test_notify_compose.Composition.test_A_NOTICE_CANNOT_BE_DRAFTED_AGAINST_AN_UNASSESSED_CARD)
+**WHAT THE GUARD ACTUALLY BUYS, after its parameter went.** ... ok
+test_A_NOTICE_IN_FLIGHT_CANNOT_BE_RE_APPROVED (packages.spine.tests.test_notify_compose.Composition.test_A_NOTICE_IN_FLIGHT_CANNOT_BE_RE_APPROVED)
+An approval is the act that MOVES a draft. Re-signing ... ok
+test_COMPOSITION_BINDS_THE_SEALED_SNAPSHOT (packages.spine.tests.test_notify_compose.Composition.test_COMPOSITION_BINDS_THE_SEALED_SNAPSHOT)
+**F6's DISCHARGE.** `snapshot_commitment` had no caller and ... ok
+test_THE_ARTIFACT_HOLDS_NO_PERSON_INLINE_BEYOND_THE_SAMPLE (packages.spine.tests.test_notify_compose.Composition.test_THE_ARTIFACT_HOLDS_NO_PERSON_INLINE_BEYOND_THE_SAMPLE)
+B-11: *"never inline names in one hash-bound blob"* — the ... ok
+test_THE_HARM_CORRECTION_SAFETY_FLOOR_RIDES_THE_CONSTRUCTOR (packages.spine.tests.test_notify_compose.Composition.test_THE_HARM_CORRECTION_SAFETY_FLOOR_RIDES_THE_CONSTRUCTOR)
+**THE FLOOR LIVED ON ONE FUNCTION, SO THE LINEAGE HAD AN OPEN ... ok
+test_THE_K_FLOOR_COUNTS_PEOPLE_NOT_REASONS (packages.spine.tests.test_notify_compose.Composition.test_THE_K_FLOOR_COUNTS_PEOPLE_NOT_REASONS)
+`0057` makes `recipient_count` a count of PEOPLE. One person ... ok
+test_THE_NOTICE_CANNOT_FLY_WITHOUT_ITS_APPROVAL (packages.spine.tests.test_notify_compose.Composition.test_THE_NOTICE_CANNOT_FLY_WITHOUT_ITS_APPROVAL)
+**LOCK 2, the SCHEMA lock.** `0004`'s `approval_before_flight` ... ok
+test_THE_SAMPLE_IS_BY_PERSON_NOT_BY_REASON (packages.spine.tests.test_notify_compose.Composition.test_THE_SAMPLE_IS_BY_PERSON_NOT_BY_REASON)
+§5.6 says *"a k-thresholded sample BY PERSON-REFERENCE"*. I ... ok
+test_THE_SAMPLE_IS_K_THRESHOLDED_AND_DETERMINISTIC (packages.spine.tests.test_notify_compose.Composition.test_THE_SAMPLE_IS_K_THRESHOLDED_AND_DETERMINISTIC)
+GROUNDWORK §7d row 21 ratifies **k = 5**. The sample carries ... ok
+test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT (packages.spine.tests.test_notify_compose.Composition.test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT)
+~~"An unset session tenant makes RLS match nothing, so ... ok
+test_CONTENT_is_SEALED_after_approval_column_by_column (packages.spine.tests.test_notify_compose.TheSignedContent.test_CONTENT_is_SEALED_after_approval_column_by_column)
+0106's trigger, driven on every content column — and the ... ok
+test_EVERY_content_field_moves_the_hash (packages.spine.tests.test_notify_compose.TheSignedContent.test_EVERY_content_field_moves_the_hash)
+§5.6's sentence needs the hash to be SENSITIVE to each piece of ... ok
+test_a_notice_with_NO_selection_cannot_be_APPROVED (packages.spine.tests.test_notify_compose.TheSignedContent.test_a_notice_with_NO_selection_cannot_be_APPROVED)
+Since the artifact must carry the rendered words, a notice that ... ok
+test_the_APPROVAL_POINTER_is_sealed_too (packages.spine.tests.test_notify_compose.TheSignedContent.test_the_APPROVAL_POINTER_is_sealed_too)
+**THE DOOR'S BLOCKING FINDING, CURED AND DRIVEN.** The four ... ok
+test_the_APPROVAL_binds_selection_line_and_RENDERED_body (packages.spine.tests.test_notify_compose.TheSignedContent.test_the_APPROVAL_binds_selection_line_and_RENDERED_body)
+The content is IN the artifact and the stored hash covers it — ... ok
+test_the_trigger_says_WHY_in_the_catalog (packages.spine.tests.test_notify_compose.TheSignedContent.test_the_trigger_says_WHY_in_the_catalog)
+Witness leg of D-086 (2)'s "say so": the trigger function's ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 69.750s
+
+OK

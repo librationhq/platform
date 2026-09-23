@@ -1,0 +1,23 @@
+Both esbuild and oxc options were set. oxc options will be used and esbuild options will be ignored. The following esbuild options were set: `{ jsx: 'automatic' }`
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/reviewer-one
+
+ ✓ probes/binding-and-ownership.test.tsx > rejects wrong-card guarded 200 before any row, reason input or action appears 81ms
+ ✓ probes/binding-and-ownership.test.tsx > different audience targets can be pending together; a sibling receipt and empty reads do not reconcile the lost target 110ms
+ ✓ probes/binding-and-ownership.test.tsx > same actor in a new generation keeps the latch but an old final401 cannot revoke, reread or clear the new draft 49ms
+ ✓ probes/binding-and-ownership.test.tsx > current preparation401 removes an already-open sibling final before a delayed body arrives 35ms
+ ✓ probes/binding-and-ownership.test.tsx > a valid-shaped notice receipt delivered under unlisted201 remains unknown and cannot unlock retry 38ms
+ ✓ probes/binding-and-ownership.test.tsx > stale multiline and BOM raw reasons reach both operations without Python or JS trimming 33ms
+ ✓ probes/binding-and-ownership.test.tsx > review task times preserve exact microseconds while accepting an equivalent instant spelling 1ms
+ ✓ probes/binding-and-ownership.test.tsx > audience_discharge final rejects an exact-looking result with a substituted raw reason or actor 0ms
+ ✓ probes/binding-and-ownership.test.tsx > notice_resolve final rejects an exact-looking result with a substituted raw reason or actor 0ms
+ ✓ probes/binding-and-ownership.test.tsx > stale_resolve final rejects an exact-looking result with a substituted raw reason or actor 0ms
+ ✓ probes/binding-and-ownership.test.tsx > actor stripping is a validated stored representation only; NEL strips and BOM survives 0ms
+ ✓ probes/binding-and-ownership.test.tsx > diagnostic: retained unknown request uses unqualified current/resulting state labels 31ms
+ ✓ probes/binding-and-ownership.test.tsx > diagnostic: retained completed request uses unqualified current/resulting state labels 30ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  00:36:46
+   Duration  1.19s (transform 84ms, setup 0ms, import 180ms, tests 410ms, environment 500ms)
+

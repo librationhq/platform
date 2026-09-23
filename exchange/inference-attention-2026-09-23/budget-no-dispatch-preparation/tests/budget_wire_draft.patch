@@ -1,0 +1,126 @@
+--- exchange/inference-attention-2026-09-23/tests/publication_wire_draft.py
++++ exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/tests/budget_wire_draft.py
+@@ -1,8 +1,8 @@
+-"""Disabled Q5 publication relay draft; actual loopback COMMIT loss only.
++"""Disabled budget finalization relay; actual loopback COMMIT loss only.
+ 
+ Derived from reviewed whole wire-v2 startup/framing and the ordered _Server.
+ No SQL, request, result, error, timestamp or receipt is fabricated. One exact
+-publication Bind and its actual COMMIT/idle ReadyForQuery select the loss.
++six-parameter budget Bind and its actual COMMIT/idle ReadyForQuery select the loss.
+ """
+ import select
+ import socket
+@@ -14,12 +14,13 @@
+     _uuid_bytes, DB_PORT, RELAY_PORT, MAX_FRAME, MAX_BYTES, LIFETIME)
+ 
+ 
+-class PublicationRelay(_Server):
+-    def __init__(self, tenant_id, observation_id, *, drop_ack=True):
+-        if (type(tenant_id) is not UUID or type(observation_id) is not UUID
++class BudgetRelay(_Server):
++    def __init__(self, tenant_id, card_id, pass_id, scope_id, generation, conclusion_id, *, drop_ack=True):
++        if (not all(type(v) is UUID for v in (tenant_id,card_id,pass_id,scope_id,conclusion_id))
++                or type(generation) is not int or not 1 <= generation <= (1 << 63)-1
+                 or type(drop_ack) is not bool):
+-            raise ValueError('Exact original publication identities and finite mode required.')
+-        self.expected = (tenant_id, observation_id)
++            raise ValueError('Exact original budget identities, generation and finite mode required.')
++        self.expected = (tenant_id,card_id,pass_id,scope_id,generation,conclusion_id)
+         self.drop_ack = drop_ack
+         self.commits, self.startups = [], []
+         self.hit = threading.Event()
+@@ -45,7 +46,7 @@
+             startup_record = {'negotiations': [], 'pg3': False}
+             with self.lock:
+                 if len(self.startups) >= 16:
+-                    raise ValueError('Publication startup record bound exceeded.')
++                    raise ValueError('Budget startup record bound exceeded.')
+                 self.startups.append(startup_record)
+             negotiated = set()
+             # The ordinary pipeline connection may ask for SSL/GSS before PG3;
+@@ -56,12 +57,12 @@
+                 head = _exact(peer, 4, deadline)
+                 length = struct.unpack('!I', head)[0]
+                 if not 8 <= length <= MAX_FRAME:
+-                    raise ValueError('Publication startup frame bound exceeded.')
++                    raise ValueError('Budget startup frame bound exceeded.')
+                 startup = _exact(peer, length - 4, deadline)
+                 code = struct.unpack('!I', startup[:4])[0]
+                 total += length
+                 if total > MAX_BYTES:
+-                    raise ValueError('Publication relay byte bound exceeded.')
++                    raise ValueError('Budget relay byte bound exceeded.')
+                 if code == 196608:
+                     upstream.sendall(head + startup)
+                     with self.lock:
+@@ -80,10 +81,10 @@
+                     raise ValueError('Owned server did not refuse the actual encryption negotiation.')
+                 peer.sendall(response)
+             else:
+-                raise ValueError('Publication startup negotiation bound exceeded.')
++                raise ValueError('Budget startup negotiation bound exceeded.')
+             while not self.stop.is_set():
+                 if time.monotonic() >= deadline:
+-                    raise TimeoutError('Publication relay lifetime expired.')
++                    raise TimeoutError('Budget relay lifetime expired.')
+                 ready, _, _ = select.select([peer, upstream], [], [], .1)
+                 for source in ready:
+                     target = upstream if source is peer else peer
+@@ -94,24 +95,48 @@
+                     frame = kind + size_bytes + data
+                     total += len(frame)
+                     if total > MAX_BYTES:
+-                        raise ValueError('Publication relay byte bound exceeded.')
++                        raise ValueError('Budget relay byte bound exceeded.')
+                     if source is peer:
+                         if kind == b'P':
+                             name, offset = _cstring(data, 0)
+                             query, _ = _cstring(data, offset)
+                             statements[name] = query
+                             if len(statements) > 64:
+-                                raise ValueError('Publication statement bound exceeded.')
++                                raise ValueError('Budget statement bound exceeded.')
+                         elif kind == b'B':
+                             name, values = _bind(data)
+                             query = statements.get(name, b'')
+-                            if b'spine.publish_fictional_attempt_observation(' in query:
+-                                if len(values) != 2:
+-                                    raise AssertionError('Publication Bind must carry two actual UUIDs.')
+-                                ids = tuple(_uuid_bytes(value) for value in values)
++                            if b'spine.record_fictional_budget_stop(' in query:
++                                if len(values) != 6:
++                                    raise AssertionError('Budget Bind must carry five actual UUIDs and generation.')
++                                # _bind retains raw payloads; read the real Bind
++                                # format codes to interpret generation without
++                                # guessing binary versus textual representation.
++                                _, offset = _cstring(data, 0)
++                                _, offset = _cstring(data, offset)
++                                count = struct.unpack_from('!H', data, offset)[0]
++                                offset += 2
++                                if count not in (0,1,6):
++                                    raise AssertionError('Budget Bind format count differs.')
++                                formats = struct.unpack_from('!'+'H'*count, data, offset) if count else ()
++                                if any(code not in (0,1) for code in formats):
++                                    raise AssertionError('Unknown budget Bind format.')
++                                mode = 0 if not formats else formats[0] if count==1 else formats[4]
++                                raw = values[4]
++                                if raw is None:
++                                    raise AssertionError('Budget generation is null.')
++                                if mode == 1:
++                                    if len(raw) not in (2,4,8):
++                                        raise AssertionError('Budget binary generation width differs.')
++                                    generation = int.from_bytes(raw, 'big', signed=True)
++                                else:
++                                    if not raw or len(raw)>19 or any(v<48 or v>57 for v in raw):
++                                        raise AssertionError('Budget textual generation differs.')
++                                    generation = int(raw)
++                                ids = (*(_uuid_bytes(v) for v in values[:4]),generation,_uuid_bytes(values[5]))
+                                 if ids != self.expected:
+-                                    raise AssertionError('Publication Bind differs from the original observation.')
+-                                phase, observed_ids = 'publication', ids
++                                    raise AssertionError('Budget Bind differs from the original pass conclusion.')
++                                phase, observed_ids = 'budget', ids
+                         target.sendall(frame)
+                         if kind == b'X':
+                             return

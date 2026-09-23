@@ -1,0 +1,101 @@
+--- proof-candidate01/anchor.py
++++ worker-candidate01/anchor.py
+@@ -27,6 +27,7 @@
+ from __future__ import annotations
+ 
+ import base64
++import binascii
+ import hashlib
+ import os
+ import subprocess
+@@ -183,32 +184,73 @@
+                           + head_seq.to_bytes(8, "big") + head_hash).digest()
+ 
+ 
+-def checkpoint_tenant(conn, *, tenant_id: str, sign) -> str:
+-    """Timestamp one observed tenant head; later appends need a new checkpoint.
+-
+-    This extends coverage to card-less events. It does not replace card Merkle
+-    checkpoints, select a production TSA, or establish external witness custody.
+-    Sign outside the write transaction, as in checkpoint_card; the immutable
+-    event identifies the precise prefix, regardless of later appends.
++def checkpoint_tenant(conn, *, tenant_id: str, sign,
++                      trusted_ca_pem: bytes) -> str | None:
++    """Append a verified timestamp only when this observed head needs one.
++
++    None means no new checkpoint: the tenant is empty, or an existing exact-head
++    receipt verifies against the caller's explicit CA. An invalid historical
++    receipt is preserved and does not suppress repair. This is sequential retry
++    control, not exactly-once TSA egress across concurrent workers or crashes.
++    The verifier still independently checks every exported chain and card proof.
+     """
++    if not isinstance(trusted_ca_pem, bytes) or not trusted_ca_pem:
++        raise ValueError("tenant anchoring requires explicit trusted CA bytes")
++    if not callable(sign):
++        raise ValueError("tenant anchoring requires an explicit signer")
+     tenant_id = str(UUID(tenant_id))
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+-        cur.execute(
+-            "SELECT s.head_seq,s.head_hash FROM spine.chain_state s "
+-            "JOIN spine.events e ON e.tenant_id=s.tenant_id AND e.seq=s.head_seq "
+-            "AND e.row_hash=s.head_hash WHERE s.tenant_id=%s", (tenant_id,))
++        # One statement observes both the sequencer and actual final event.
++        # A missing/rewound sequencer must not look like an empty tenant.
++        cur.execute(
++            "SELECT s.head_seq,s.head_hash,e.seq,e.row_hash "
++            "FROM spine.tenants t LEFT JOIN spine.chain_state s "
++            "ON s.tenant_id=t.tenant_id LEFT JOIN LATERAL "
++            "(SELECT seq,row_hash FROM spine.events WHERE tenant_id=t.tenant_id "
++            "ORDER BY seq DESC LIMIT 1) e ON true WHERE t.tenant_id=%s",
++            (tenant_id,))
+         row = cur.fetchone()
+-    if row is None:
+-        raise ValueError("tenant has no consistent folded head to checkpoint")
+-    head_seq, head_hash = row[0], bytes(row[1])
+-    digest = tenant_checkpoint_digest(tenant_id, head_seq, head_hash)
+-    token = base64.b64encode(sign(make_query(digest))).decode("ascii")
++        if row is None:
++            raise ValueError("tenant does not exist")
++        seq, head_hash, event_seq, event_hash = row
++        if event_seq is None and seq in (None, 0) and head_hash is None:
++            return None
++        if (event_seq is None or seq != event_seq or head_hash is None
++                or bytes(head_hash) != bytes(event_hash)):
++            raise ValueError("tenant has no consistent folded head to checkpoint")
++        head_hash = bytes(head_hash)
++        digest = tenant_checkpoint_digest(tenant_id, seq, head_hash)
++        cur.execute(
++            "SELECT tsa1_ref FROM spine.tenant_checkpoints "
++            "WHERE tenant_id=%s AND version=1 AND head_seq=%s AND head_hash=%s "
++            "ORDER BY issued_at DESC,checkpoint_id DESC",
++            (tenant_id, seq, head_hash))
++        receipts = cur.fetchall()
++    # Keep one immutable snapshot of the caller's trust for this attempt.
++    # Never take trust from a receipt or discover a production CA implicitly.
++    with tempfile.TemporaryDirectory() as directory:
++        ca_path = os.path.join(directory, "trusted-ca.pem")
++        with open(ca_path, "wb") as ca_file:
++            ca_file.write(trusted_ca_pem)
++        for (receipt,) in receipts:
++            try:
++                token = base64.b64decode(receipt, validate=True)
++            except (ValueError, binascii.Error):
++                continue
++            # Operational verification failures (e.g. a missing executable or
++            # timeout) propagate; they must not trigger another signing request.
++            if verify_token(token, digest, ca_path):
++                return None
++        token = sign(make_query(digest))
++        if not isinstance(token, bytes) or not token or not verify_token(token, digest, ca_path):
++            raise ValueError("tenant timestamp does not verify against the explicit CA")
++    token_b64 = base64.b64encode(token).decode("ascii")
+     with conn.transaction(), conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+         cur.execute(
+             "INSERT INTO spine.tenant_checkpoints "
+             "(tenant_id,version,head_seq,head_hash,tsa1_ref) "
+             "VALUES (%s,1,%s,%s,%s) RETURNING checkpoint_id",
+-            (tenant_id, head_seq, head_hash, token))
++            (tenant_id, seq, head_hash, token_b64))
+         return str(cur.fetchone()[0])

@@ -1,0 +1,22 @@
+{
+  "baseline": true,
+  "selected": [
+    "packages.spine.tests.test_fold_receipts.FoldReceipts.test_exact_success_receipts_for_identical_payloads",
+    "packages.spine.tests.test_fold_receipts.FoldReceipts.test_deleted_source_during_wait_is_not_sealed"
+  ],
+  "run": 2,
+  "failures": 2,
+  "errors": 0,
+  "seconds": 16.044615791994147,
+  "container": "spine-intake-test-pg-4318",
+  "label": "r3-fold-receipts-2026-09-15-4318",
+  "events": [
+    "absence, loopback port and immutable local image verified",
+    "created spine-intake-test-pg-4318",
+    "label-checked container and volume removal"
+  ],
+  "container_absent": true,
+  "all_inputs_unchanged": true,
+  "runtime_python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "limits": "Fictional actual PG; no HTTP/access grant/provider/exported-proof qualification."
+}

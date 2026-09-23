@@ -1,0 +1,23 @@
+{
+  "recorded_at": "2026-09-14T02:09:49.322704+00:00",
+  "head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+  "role": "report-only preparation",
+  "scope": "one normal control, six process kills, design and independent evidence audit; no product change or readiness approval",
+  "files": {
+    "README.md": "a5d4ebe15b092b32e7722fbfec00f8eb254787e9232cf7b0737bdea844799eed",
+    "independent-design-review.md": "a299ff03545fbdf5d2246d5f7805047ad6f1007f150b17f8e5f9f2c3a8076149",
+    "process_death_probe.py": "416a0386fb62d71c2e926f718a01037b75d7d01192e8047bc08860b7b0c88e7d",
+    "run-01/accounting-check.json": "5b03b09c4889306cff8f00419ceb6d216fff4d2ac1ca68c6931762e834c681f9",
+    "run-01/after_claim-child.jsonl": "77e7f071584af31e2a417cc5d6b89a52dd92c2701a5b660a69a662b4c5f6e337",
+    "run-01/after_fence-child.jsonl": "a6ba86a253680f43142c4b6e762736e280139f96704be41f93d7b8c5dc1d95d0",
+    "run-01/after_provider_before_record-child.jsonl": "d91f93fdfc9fa1fb2d7b3b120d7fb27d895c20be5f956020bc927c8cfca34138",
+    "run-01/before_activate-child.jsonl": "e62e73873e5f45f2e62a83b9c13ca02780cd0daf50c66b4e6c5703972f3e739e",
+    "run-01/before_wire-child.jsonl": "d24669581110fb79932045b87fad3d9f5c7e5f6dd50aa6af7ac33293206fb1d3",
+    "run-01/control-child.jsonl": "5cf98b7da55702ace9683e02b4603b88085a5a793bb4e3690cb3409a41c7e1ff",
+    "run-01/inside_materialization-child.jsonl": "5874e6e1efd3bee32d491cde2ea5dfeb27d04de63bef6ce6a9d554e1e82c6acb",
+    "run-01/provider.jsonl": "1c35988ecbe8bc0dd9ee55d207e26375580237f7c9d51200b662ae185995fb11",
+    "run-01/results.json": "cda68e68100c299c13372d3e69f9dad5e322a54e1d352711a52ea1a9af181242",
+    "run-01/source-manifest.json": "72d899661687774e15159b36f3cd7b9467aad299c5ffbca2250575b5a04ec6cc",
+    "run-01-driver.log": "6a72f4dbcd0191457ecbff9db3828caab70c401deb1916c2b5cc2f7181213cb5"
+  }
+}

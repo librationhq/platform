@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "variant": "candidate",
+  "child_spawned": true,
+  "child_reaped": true,
+  "timed_out": false,
+  "returncode": 0,
+  "interrupted_by": [],
+  "runner_sha256": "973dc579eec7f6db26cbe4998f53f67b70b5abb339e485ea6e271e501dd59fc3",
+  "selection_sha256": "58f747def3a9bffea643137879c06f369fa243d5d239570712d28240df4d3337",
+  "helper_sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec",
+  "runtime_sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946",
+  "interpreter_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e",
+  "input_drift": [],
+  "stdout.txt": {
+    "present": true,
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "stderr.txt": {
+    "present": true,
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "tests.txt": {
+    "present": true,
+    "bytes": 2937,
+    "sha256": "f1b4dedc79bfb1a7bc3437e683309ffdf08b91d445a50b7b92a9656f8a66932d"
+  },
+  "child-results.json": {
+    "present": true,
+    "bytes": 61294,
+    "sha256": "e0351fd2f61d948d86382f08c987bb8c67e4321fe1e9329db6737cb0c3c976c0"
+  },
+  "child_passed": true,
+  "tests_completed": true,
+  "observed_runtime_drift": [],
+  "cache_directory_created": false,
+  "finalization_signal_cutoff": true,
+  "elapsed_seconds": 0.862441125093028
+}

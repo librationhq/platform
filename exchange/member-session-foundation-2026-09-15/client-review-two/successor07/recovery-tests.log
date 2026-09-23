@@ -1,0 +1,10 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-two/successor07/frozen-web
+
+ ✓ src/RecoveryFailure.test.tsx > keeps repeated failed logout explicit and recoverable without restoring a draft or declaring anonymity 149ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  18:25:20
+   Duration  1.07s (transform 50ms, setup 0ms, import 150ms, tests 149ms, environment 656ms)
+

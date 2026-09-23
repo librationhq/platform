@@ -1,0 +1,20 @@
+{
+  "source_sha256": "c29c0c18ebcf5d5ac4b75b0c9e379d897328615e4b77f56cbe4f5a9cc6368e16",
+  "entries": [
+    {
+      "text": "The report is too long. Shorten it before sending.",
+      "text_sha256": "1431c13f7a245267a089f886b0a9d519f667c0aeba384ddd493b101e1fb5de69",
+      "classification": "delegated-routine validation/recovery candidate",
+      "reviewer_one_classification": "approve",
+      "reviewer_one_truthfulness": "approve"
+    },
+    {
+      "text": "The server could not validate this submission. Starting a separate report keeps this text so you can edit it.",
+      "text_sha256": "c357640a8baf22f7e5c0272ce436a83479b8b1029dfde465b83e5a573de0a78f",
+      "classification": "delegated-routine validation/recovery candidate",
+      "reviewer_one_classification": "approve",
+      "reviewer_one_truthfulness": "approve"
+    }
+  ],
+  "status": "prospective classification only; D10 initial enactment and reserved existing copy remain owed"
+}

@@ -1,0 +1,50 @@
+{
+  "baseline": false,
+  "selected": [
+    "probes.IndependentOrigin.test_exact_migration_role_gate_refuses_no_super_or_bypass",
+    "probes.IndependentOrigin.test_intermediate_card_shred_must_not_be_forgotten_after_second_move",
+    "probes.IndependentOrigin.test_multirow_failure_rolls_back_earlier_report_and_reservation",
+    "probes.IndependentOrigin.test_single_statement_cte_order_keeps_actual_birth_before_copy"
+  ],
+  "run": 4,
+  "failures": 1,
+  "errors": 0,
+  "seconds": 17.34901570796501,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "container": "spine-intake-test-pg-4317",
+  "label": "report-origin-reviewer-two-20260915-4317",
+  "preflight": true,
+  "events": [
+    "Absence, loopback port and immutable local image verified",
+    "Created spine-intake-test-pg-4317",
+    "Label-checked removal of owned container and volumes"
+  ],
+  "observations": [
+    {
+      "case": "migration-role-predicate",
+      "no_super_no_bypass_refused": true,
+      "force_rls_preserved": true
+    },
+    {
+      "case": "intermediate-shred",
+      "birth_unchanged": true,
+      "after_shred_withheld": true,
+      "after_second_move_withheld": false,
+      "claim_returned": true,
+      "prompt_hash_returned": true
+    },
+    {
+      "case": "multirow-rollback",
+      "free_id_reusable_after_failed_statement": true,
+      "reserved_id_blocked": true
+    },
+    {
+      "case": "cte-order",
+      "birth_then_copy_readable": true,
+      "copy_then_birth_atomic_refusal": true
+    }
+  ],
+  "container_absent": true,
+  "all_inputs_unchanged": true,
+  "scope": "Historical128 plus isolated0131 component behavior only. Not gapless installation, P0 integration, HTTP authority or writer-currentness qualification."
+}

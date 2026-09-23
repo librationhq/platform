@@ -1,0 +1,50 @@
+{
+  "status": "Frozen disabled maker preparation; not independent approval or runtime qualification",
+  "artifacts": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/registry-boundary-rehearsal-v1/README.md",
+      "bytes": 3577,
+      "sha256": "72a130bbe4e3d061905c04ce2e931b2500206632185fe953448bf53bff2a56ee"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/registry-boundary-rehearsal-v1/PREPARATION.json",
+      "bytes": 34598,
+      "sha256": "17dca0989535ba90f0ac75eaf5466f935992de8ba1a8c9a58e87069be81cfcad"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/registry-boundary-rehearsal-v1/SELECTION.json",
+      "bytes": 35245,
+      "sha256": "a4deb1153b47912d263a421fb375c033fdbcb73463ed8e7146ec398f41beb35e"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/registry-boundary-rehearsal-v1/run_db.py",
+      "bytes": 20681,
+      "sha256": "3ede763d6b65a7f223519acafcfef58e376329cb071085e0a01cd621cf4ae2c5"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/registry-boundary-rehearsal-v1/launcher.patch",
+      "bytes": 4477,
+      "sha256": "2a322f4f9e6ed6c74c0b9ba993ab2060c4d06a2da6c08d24a889af3ddb8bcc77"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/registry-boundary-rehearsal-v1/test_registry_boundary_v1.py",
+      "bytes": 55062,
+      "sha256": "696d65b88755037747476d240309001531b48da516ca26939ca3d9e8b4b52321"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/registry-boundary-rehearsal-v1/test-selection.patch",
+      "bytes": 933,
+      "sha256": "ba745754a8e0e8a7754ae9845ea8493b758de2b3b4e4de029f013a44b0685f5d"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/registry-boundary-rehearsal-v1/STATIC.json",
+      "bytes": 1414,
+      "sha256": "d3d140829f7b4de626fbbd88ab44ef7b4ac89e49979c9473fc9d00ac6d4c6fe6"
+    }
+  ],
+  "source_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v11.json",
+    "bytes": 47663,
+    "sha256": "cd5a28245542b019031b31239a6516a32b151310eef99dafbb4d34fa821058b9"
+  }
+}

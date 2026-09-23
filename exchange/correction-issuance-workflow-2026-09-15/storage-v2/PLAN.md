@@ -1,0 +1,7 @@
+2026-09-15. Delegated maker, report-only T0/off-cliff preparation. Only this storage-v2 directory and the owned capped fictional PG4319/9820 fixture may change. No product/canon/Git, protected or parked sources, providers, full oracle or enactment.
+
+The preserved checkpoint20 is independently refused: after its BEFORE ownership check, a competing staging INSERT or identity UPDATE can wait for an uncommitted delete and then reuse the newly owned ID. Both substituted reasons actually sealed. This successor adds a current ownership check after the write's row/key waits, using the existing guard and metadata. Pending raw deletion remains lawful. No raw-content duplicate, private digest, reservation framework, permission or retention FK is added.
+
+First reproduce both maintained schedules against exact checkpoint SQL, then test the candidate plus meaningful rollback/actor/tenant and predecessor compatibility controls. Preserve all red outputs. Final allocation is0130; the finite historical component harness maps only its migration number and previous-receipt comment to old0129 over exact parent128. Root's two historical original-input aliases are fallback inputs; frozen candidate sources take precedence. This is component verification, not current numbering/P0 or full workflow qualification.
+
+Stop after a frozen narrow storage cure for independent rechecks. HTTP/current access and the coherent correction issuance workflow remain later work.

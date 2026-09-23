@@ -1,0 +1,23 @@
+{
+  "changed_top_level_ast_nodes": [
+    "ratify"
+  ],
+  "inputs": {
+    "db/migrations/0123_the_second_ratification_names_the_first.sql": "77784553047889640c76c321754432958084be886f53de81dc4241c418958160",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate01/ratify.py": "f7d39d308744c1a01a015d75fb7282f5775fe38a2ca26c9b93f6db538e2d4e7c",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate01/schema.sql": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate01/worker.py": "f5a85230c595521376429b9f0fd7160ebb1fadc31c518cef5a559d99bc49641a",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-review-one/SOURCE-REVIEW.md": "f042be8e8fa17b7863b7f459e102f2baff8456952d9a423f52bdea7b4cffea12",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-review-two/SOURCE-REVIEW.md": "3424f9e00ea550fd8c61246c53b35c49bc86c95b206007a49c786a2bb7aecc45",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages/spine/store/fold.py": "3ab6394a391318d3392b8735e57cc48fd692a7f38fd9559a5a284f26497193f6"
+  },
+  "instrument": "Python stdlib AST/diff/hash only; no target imports or execution",
+  "outputs": {
+    "ratify.py": "80d372bd03f02376a95f19d6b8b142bcf97ba9628fb0301464fd02df649ddf9b",
+    "ratify.py.patch": "b10cfc133aca9c17b4b7999098af10a26276941a27ead745f606f2929ee92b25",
+    "schema.sql": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be",
+    "worker.py": "f5a85230c595521376429b9f0fd7160ebb1fadc31c518cef5a559d99bc49641a"
+  },
+  "scope": "candidate02 changes only ratify function; schema and worker byte-identical to REFUSED/unexecuted candidate01"
+}

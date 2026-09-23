@@ -1,0 +1,20 @@
+{
+  "verdict": "REFUSED P2 ordinary test integration",
+  "evidence": {
+    "REPORT.md": "cbb94ba9f8eb58495db6f3b9d29718ed256076ce96eb616f4e8d5479205e21d8",
+    "source-verification.json": "d09bf6c9d57636e8ba48b3e12c72a059eb138eca3de81f42963991bfd21a753f",
+    "source_check.py": "6b9b6e41d1092e991e26b08abc8ea24d3e993e25cc7e5892faea88d83dd47d61",
+    "structural_probe.py": "71a7e09df66be90199a2ba7e3bd15178e7b5ade5e96a14444ecff6c8b2bfa912",
+    "structural.txt": "1cb8450c293a38d243c128c94af6692625760705196022bc9f61ce3061445126",
+    "structural.json": "8d2d02dad47f0a138f9cb4df8929610303c4ae6fe6ccacd5e5ed988a66d0d5e9",
+    "probes.py": "fe83afab3f8c577c8e79d4d26af5eda169e122550f56005c79a79fa180da3f58",
+    "run.py": "163d77c86bd0c5b60c3cf6a1d9639560afa41a6596266fbb6c3ad5b4bb27a43c",
+    "run_env.py": "8124d36fb5fdfabab31fa1fa1a5a8d6334458c2f11aee65ba180ec5d8b0b08f9",
+    "pg01/inputs.json": "7f4a583bc2b5d1b21db733d8f18959aa08a84a1cd6a126558dc3d3f773e5446a",
+    "pg01/results.json": "2e390c8169b25e2782702f05c45550acb51005ddbbff4336718c6261e9442904",
+    "pg01/tests.txt": "9d3faa98de66f1fe6ba25b100337e66029e7405e6e89e06cea80359973161ef5",
+    "own-delta.patch.reconstruction.txt": "703fffac66a98bdffbe9d54337838ec3faf0b17bc9c1462ff2010519db473fe3",
+    "candidate.patch.reconstruction.txt": "e142acee081cfe8800082770bef67d167cb5acfbb2b894e8c9c803f6b87c04ce"
+  },
+  "all_subject_sources_unchanged": true
+}

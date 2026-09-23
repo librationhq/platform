@@ -1,0 +1,9 @@
+{
+  "maintained_checker": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_suite_integrity.py",
+  "sha256": "126a6ebe5058226ef95ee0b5a549413cb42b38438d8e48a82a860c8e00bcbc01",
+  "method": "test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE",
+  "subject": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py",
+  "subject_sha256": "c6f5fa0a53a67dc0390b9ebc2d147418b5671a63dddb8d7d32534014461c558f",
+  "passed": true,
+  "scope": "one unchanged maintained method, one explicit candidate subject; no repository scan or gate run"
+}

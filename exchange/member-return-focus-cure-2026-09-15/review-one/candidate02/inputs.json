@@ -1,0 +1,18 @@
+{
+  "web/src/ReportPage.tsx": "4fdd82b6e1edfc74c813a17b297e96bcd3336c5143f791afebebed656aae577f",
+  "web/src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+  "web/src/ReportPage.test.tsx": "ca952415a5ff2e93ef4a53d6e979d5273a1559690199571905e1c4f68a8e5d52",
+  "web/src/ReportLifecycle.test.ts": "d476c7c9e8ef3c22194ef473a6a67382274506dcafe007211bdaa6d582608743",
+  "web/src/ReportSession.test.ts": "d3c5aeaebc33fdbb8db074800f377a02547aa6c8a014ae45b3982c54967a313d",
+  "web/src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+  "web/src/memberReporting.ts": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+  "web/src/MemberReporting.test.ts": "3a6ffeca9842cdd2011896fc4caded54292e62c2058592304414dc05473d7f9c",
+  "web/src/MemberReport.tsx": "4940767bd96a5d0d74d52ce7c023c014709c0e735bf5bd91606c6f7d60b4a87d",
+  "web/src/MemberReport.test.tsx": "4eeca9be8d701b5d872e0bb5847a7c6aabfddbdc70c99372e391783cc2b792fa",
+  "web/src/MemberReturnFocus.test.tsx": "a7473743b598e0fa0702536598f541660f043b00eaeb14fb184589b124970b27",
+  "web/src/MemberEditingPosition.test.tsx": "55b80e23137a84da31a51099dd84a5a61a0dbc94d3afc5fbc38eaf83a766db72",
+  "web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+  "web/tsconfig.json": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a",
+  "web/vitest.config.mts": "bbf512f403f420a39d54bbea240087c368d19f1c86cab57fddf725e2bc729d68",
+  "web/src/FocusReviewOne.test.tsx": "62faf32450ed535e2195d16246efe971210a1a2d86b825303f054a078e9245cb"
+}

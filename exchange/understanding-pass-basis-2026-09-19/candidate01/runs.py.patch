@@ -1,0 +1,48 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/understand/runs.py
++++ exchange/understanding-pass-basis-2026-09-19/candidate01/runs.py
+@@ -361,7 +361,8 @@
+                 latency_ms: int | None = None,
+                 leaves: dict[str, bool] | None = None,
+                 provider: str | None = None,
+-                model_served: str | None = None) -> tuple[str, Any]:
++                model_served: str | None = None,
++                pass_handle=None) -> tuple[str, Any]:
+     """PARSE the raw model response, then seal it. Returns (run_id, output).
+ 
+     `provider` (0105, D-094) is the `router.PROVIDERS` key the pass's call
+@@ -400,6 +401,17 @@
+     enter_source_write(conn, tenant_id=tenant_id)
+     if step not in STEPS:
+         raise ValueError(f"unknown U-step {step!r}")
++    # Import locally: prompts imports report_ref from this module. The pass
++    # association is supplied to the actual INSERT, never attached afterward.
++    pass_id = None
++    if pass_handle is not None:
++        from .pass_basis import PassHandle, PassBasisUnavailable
++        if (type(pass_handle) is not PassHandle
++                or str(pass_handle.tenant_id) != str(tenant_id)
++                or str(pass_handle.card_id) != str(card_id)):
++            raise PassBasisUnavailable('Understanding pass basis is unavailable.')
++        pass_handle.__post_init__()
++        pass_id = pass_handle.pass_id
+     # X-2's shield ancestry. REQUIRED and non-empty: the shield resolves
+     # at READ time from every ancestor's CURRENT level, so a row with no
+     # ancestors renders unshielded — forever, in a table that forbids
+@@ -428,14 +440,14 @@
+                 "model_id, model_version, prompt_hash, input_refs, output, "
+                 "confidence, tokens_in, tokens_out, tokens_estimated, "
+                 "latency_ms, source_refs, "
+-                "provider, model_served) "
++                "provider, model_served, understanding_pass_id) "
+                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+-                "%s, %s, %s, %s) RETURNING run_id",
++                "%s, %s, %s, %s, %s) RETURNING run_id",
+                 (tenant_id, card_id, step, model_id, model_version,
+                  prompt_hash(prompt), json.dumps(input_refs),
+                  json.dumps(body), confidence, tokens_in, tokens_out,
+                  tokens_estimated, latency_ms, json.dumps(refs), provider,
+-                 model_served))
++                 model_served, pass_id))
+             run_id = cur.fetchone()[0]
+             payload = {"step": step, "ai_run_id": str(run_id),
+                        "model": {"id": model_id, "version": model_version},

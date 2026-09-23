@@ -1,0 +1,89 @@
+--- tests/test_attempt_store.py
++++ tests/test_attempt_store_v2.py
+@@ -612,6 +612,86 @@
+         self.assertEqual(receipt.decision,'breaker_open')
+         with self.assertRaises(psycopg.Error): self.settle(denied['attempt_id'],self.facts())
+         self.assertEqual(self.snapshot(),opened)
++        self.pretransport_deadline_controls()
++
++    def pretransport_deadline_controls(self):
++        # Separate provider window: retain every prior anthropic floor/race
++        # assertion and row. These are closed observation fixtures, not a real
++        # transport run or a new product clock/budget.
++        untouched=self.snapshot('anthropic')
++        for cause,latency in (('first_progress',6001),('hard_timeout',30001)):
++            with self.subTest(before_transport=cause):
++                self.open_fixture('moonshot')
++                _,args,_,probe=self.prepare(step='u2')
++                self.assertEqual(probe.decision,'probe')
++                before=self.snapshot('moonshot')
++                facts=self.facts(cause,transport_started=False,request_write_attempted=False,
++                    terminal_seen=False,tokens_in=None,tokens_in_source='unknown',
++                    tokens_out=None,tokens_out_source='unknown',latency_ms=latency)
++                terminal=uuid4()
++                receipt=self.settle(args['attempt_id'],facts,settlement=terminal)
++                self.assertIsNone(receipt.health_sample)
++                self.assertEqual(receipt.facts,facts)
++                stored=self.history('inference_attempt_settlements',args['attempt_id'])[0]
++                self.assertEqual(stored['facts'],facts.wire())
++                self.assertIsNone(stored['health_sample'])
++                after=self.snapshot('moonshot')
++                self.assertEqual(after[0],before[0])
++                self.assertEqual(after[1],before[1])
++                self.assertEqual(after[2:7],(False,None,None,None,None))
++                self.assertEqual(self.settle(args['attempt_id'],facts,settlement=terminal),receipt)
++                self.assertEqual(self.snapshot('moonshot'),after)
++        # Entry to real transport, even without request writing, preserves the
++        # existing failure samples. Connection/socket failure is not erased.
++        for cause,error,latency in (('first_progress',None,6001),('hard_timeout',None,30001),
++                                    ('transport_error','socket_error',12)):
++            with self.subTest(after_transport=cause):
++                self.open_fixture('moonshot')
++                _,args,_,probe=self.prepare(step='u2')
++                self.assertEqual(probe.decision,'probe')
++                before=self.snapshot('moonshot')
++                facts=self.facts(cause,transport_started=True,request_write_attempted=False,
++                    terminal_seen=False,error_code=error,tokens_in=None,tokens_in_source='unknown',
++                    tokens_out=None,tokens_out_source='unknown',latency_ms=latency)
++                receipt=self.settle(args['attempt_id'],facts)
++                self.assertIs(receipt.health_sample,False)
++                self.assertEqual(receipt.facts,facts)
++                after=self.snapshot('moonshot')
++                self.assertEqual(after[0],before[0]+[[False,latency]])
++                self.assertEqual(after[2:7],(False,None,None,None,None))
++        # Give the mirrored Python/SQL negative controls an actual admitted,
++        # unsettled probe; incidental missing identity cannot explain refusal.
++        self.open_fixture('moonshot')
++        _,args,_,probe=self.prepare(step='u2')
++        self.assertEqual(probe.decision,'probe')
++        baseline=self.snapshot('moonshot')
++        facts=self.facts('first_progress',transport_started=False,request_write_attempted=False,
++            terminal_seen=False,tokens_in=None,tokens_in_source='unknown',
++            tokens_out=None,tokens_out_source='unknown',latency_ms=6001)
++        cases=({'outcome':'completed_valid'},{'outcome':'model_declined_valid'},
++            {'outcome':'transport_error','error_code':'socket_error'},
++            {'outcome':'truncated'},{'outcome':'invalid_output'},
++            {'outcome':'refusal','refusal_signals':('anthropic_stop_reason_refusal',)},
++            {'refusal_signals':('anthropic_stop_reason_refusal',)})
++        for changes in cases:
++            with self.subTest(contradictory=changes):
++                with self.assertRaises(attempts.AttemptUnavailable): replace(facts,**changes)
++                raw=facts.wire()
++                raw.update({key:list(value) if key=='refusal_signals' else value
++                            for key,value in changes.items()})
++                with self.assertRaisesRegex(psycopg.Error,'Invalid closed attempt settlement'):
++                    self.owned(self.runner,lambda c,raw=raw:(
++                        fence.enter_security_admission(c,tenant_id=self.tenant),
++                        c.execute('SELECT spine.settle_fictional_inference_attempt(%s,%s,%s,%s)',
++                            (self.tenant,args['attempt_id'],uuid4(),Jsonb(raw)))))
++                self.assertIsNone(self.history('inference_attempt_settlements',args['attempt_id']))
++                self.assertEqual(self.snapshot('moonshot'),baseline)
++        valid=self.settle(args['attempt_id'],facts)
++        self.assertIsNone(valid.health_sample)
++        self.assertEqual(valid.facts,facts)
++        self.assertEqual(self.snapshot('moonshot')[0],baseline[0])
++        self.assertEqual(self.snapshot('moonshot')[2:7],(False,None,None,None,None))
++        self.assertEqual(self.snapshot('anthropic'),untouched)
+ 
+     def test_real_terminal_insert_and_commit_faults_are_atomic(self):
+         for mode,code in (('insert','PX991'),('commit','PX992')):

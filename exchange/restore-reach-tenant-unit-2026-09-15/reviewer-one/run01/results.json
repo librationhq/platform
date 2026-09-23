@@ -1,0 +1,217 @@
+{
+  "run": 3,
+  "success": false,
+  "selected": [
+    "probes.IndependentRestoreReach.test_event_card_fk_wait_requires_current_session",
+    "probes.IndependentRestoreReach.test_key_rotation_hides_closed_target_after_real_wait_and_recovers",
+    "probes.IndependentRestoreReach.test_actual_deferred_commit_errors_keep_status_and_recover_once"
+  ],
+  "failures": [
+    [
+      "probes.IndependentRestoreReach.test_event_card_fk_wait_requires_current_session (expire=False)",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/reviewer-one/probes.py\", line 94, in test_event_card_fk_wait_requires_current_session\n    response, record = self._observe_wait(task, review, blocker, expire=expire)\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/reviewer-one/probes.py\", line 64, in _observe_wait\n    self.fail('No actual PostgreSQL blocking relationship observed')\nAssertionError: No actual PostgreSQL blocking relationship observed\n"
+    ],
+    [
+      "probes.IndependentRestoreReach.test_event_card_fk_wait_requires_current_session (expire=True)",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/reviewer-one/probes.py\", line 94, in test_event_card_fk_wait_requires_current_session\n    response, record = self._observe_wait(task, review, blocker, expire=expire)\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/reviewer-one/probes.py\", line 64, in _observe_wait\n    self.fail('No actual PostgreSQL blocking relationship observed')\nAssertionError: No actual PostgreSQL blocking relationship observed\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 26.385163541999646,
+  "observations": [
+    {
+      "case": "probes.IndependentRestoreReach.test_key_rotation_hides_closed_target_after_real_wait_and_recovers",
+      "prepare": false,
+      "expire": false,
+      "rotate": true,
+      "blocked_query": "SELECT notice_id, member_ref, reason, high_need, opened_at, resolved_at, resolved_by FROM spine.restore_reach_tasks WHERE tenant_id = $1 AND task_id = $2 FOR UPDATE",
+      "verified_before_wait": [
+        {
+          "valid": true,
+          "clock": 1789453358.9311318
+        }
+      ],
+      "verified_total": [
+        {
+          "valid": true,
+          "clock": 1789453358.9311318
+        },
+        {
+          "valid": false,
+          "clock": 1789453358.9311318
+        }
+      ],
+      "response_status": 401,
+      "response": "{\"detail\":\"this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately.\"}",
+      "task_id": "20f5bace-44e6-44f5-aece-27d12f458d18",
+      "task_row": [
+        "2026-09-15 06:22:38.923755+00:00",
+        "fictional-prior-operator",
+        "Fictional prior claim."
+      ],
+      "staged": [
+        {
+          "_actor": {
+            "ref": "fictional-prior-operator",
+            "type": "human"
+          },
+          "task_id": "20f5bace-44e6-44f5-aece-27d12f458d18",
+          "high_need": true,
+          "notice_id": "9d62eced-05e2-4186-8038-12473c777cb1",
+          "member_ref": "review-c486bd97ae2740be8e057e16eb50f8f4",
+          "resolved_by": "fictional-prior-operator",
+          "opened_reason": "unreached_timeout",
+          "resolved_reason": "Fictional prior claim."
+        }
+      ]
+    },
+    {
+      "case": "probes.IndependentRestoreReach.test_key_rotation_hides_closed_target_after_real_wait_and_recovers",
+      "prepare": true,
+      "expire": false,
+      "rotate": true,
+      "blocked_query": "SELECT notice_id, member_ref, reason, high_need, opened_at, resolved_at, resolved_by FROM spine.restore_reach_tasks WHERE tenant_id = $1 AND task_id = $2 FOR UPDATE",
+      "verified_before_wait": [
+        {
+          "valid": true,
+          "clock": 1789453359.3732
+        }
+      ],
+      "verified_total": [
+        {
+          "valid": true,
+          "clock": 1789453359.3732
+        },
+        {
+          "valid": false,
+          "clock": 1789453359.3732
+        }
+      ],
+      "response_status": 401,
+      "response": "{\"detail\":\"this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately.\"}",
+      "task_id": "d9080207-0a3c-4f3c-b460-60f03772af67",
+      "task_row": [
+        "2026-09-15 06:22:39.366902+00:00",
+        "fictional-prior-operator",
+        "Fictional prior claim."
+      ],
+      "staged": [
+        {
+          "_actor": {
+            "ref": "fictional-prior-operator",
+            "type": "human"
+          },
+          "task_id": "d9080207-0a3c-4f3c-b460-60f03772af67",
+          "high_need": true,
+          "notice_id": "62f18c0b-0a39-4529-bd66-7dac13b8c049",
+          "member_ref": "review-bfb38944f73e4021abb42cf4e0d1af57",
+          "resolved_by": "fictional-prior-operator",
+          "opened_reason": "unreached_timeout",
+          "resolved_reason": "Fictional prior claim."
+        }
+      ]
+    }
+  ],
+  "maintained_observations": [
+    {
+      "case": "probes.IndependentRestoreReach.test_event_card_fk_wait_requires_current_session",
+      "calls": 4,
+      "backend": 985,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "force_rls_nonowner_tables": [
+        "event_staging",
+        "notices",
+        "operators",
+        "restore_reach_tasks"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "case": "probes.IndependentRestoreReach.test_key_rotation_hides_closed_target_after_real_wait_and_recovers",
+      "calls": 10,
+      "backend": 989,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "force_rls_nonowner_tables": [
+        "event_staging",
+        "notices",
+        "operators",
+        "restore_reach_tasks"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "case": "deferred-error",
+      "caught": [
+        [
+          "P0001",
+          "fictional_restore_reach_deferred"
+        ]
+      ],
+      "body_completed_before_commit": true,
+      "failure_http": 500,
+      "recovery_http": 200,
+      "recovery_events": 1
+    },
+    {
+      "case": "deferred-error",
+      "caught": [
+        [
+          "23514",
+          "fictional_restore_reach_deferred"
+        ]
+      ],
+      "body_completed_before_commit": true,
+      "failure_http": 500,
+      "recovery_http": 200,
+      "recovery_events": 1
+    },
+    {
+      "case": "deferred-error",
+      "caught": [
+        [
+          "XX000",
+          "fictional_restore_reach_deferred"
+        ]
+      ],
+      "body_completed_before_commit": true,
+      "failure_http": 500,
+      "recovery_http": 200,
+      "recovery_events": 1
+    },
+    {
+      "case": "probes.IndependentRestoreReach.test_actual_deferred_commit_errors_keep_status_and_recover_once",
+      "calls": 12,
+      "backend": 993,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "force_rls_nonowner_tables": [
+        "event_staging",
+        "notices",
+        "operators",
+        "restore_reach_tasks"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    }
+  ],
+  "inputs": 286,
+  "input_changes": [],
+  "unbound_runtime_repo_imports": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "mode": "candidate",
+  "scope": "Fictional historical127, client pool, no full oracle/current migration/server-pooler qualification."
+}

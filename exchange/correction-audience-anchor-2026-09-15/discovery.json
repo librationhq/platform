@@ -1,0 +1,41 @@
+{
+  "command": "unittest.defaultTestLoader.discover(start_dir='files/packages/spine/tests', pattern='test_*.py')",
+  "methods": 30,
+  "method_ids": [
+    "test_c1c_uuid_identity.C1cUuidIdentity.test_equivalent_card_uuid_is_a_lawful_c1c_target",
+    "test_c1c_uuid_identity.C1cUuidIdentity.test_equivalent_event_spellings_cannot_arm_twice_across_processes",
+    "test_correction_origin.CorrectionOrigin.test_actual_origin_is_staged_with_assessment_and_folded_unchanged",
+    "test_correction_origin.CorrectionOrigin.test_captured_withdrawal_preserves_discharge_history_before_and_after_fold",
+    "test_correction_origin.CorrectionOrigin.test_cleared_pointer_requires_named_human_withdrawal_evidence",
+    "test_correction_origin.CorrectionOrigin.test_constructor_first_ending_waits_and_crosscard_constructor_proceeds",
+    "test_correction_origin.CorrectionOrigin.test_direct_app_insert_enforces_relationship_without_new_privileges",
+    "test_correction_origin.CorrectionOrigin.test_direct_capture_first_blocks_supported_withdrawal_until_commit",
+    "test_correction_origin.CorrectionOrigin.test_direct_insert_wait_then_withdrawal_refuses_without_snapshot",
+    "test_correction_origin.CorrectionOrigin.test_event_source_actor_reason_and_harmed_set_are_exact",
+    "test_correction_origin.CorrectionOrigin.test_event_wrong_source_or_harmed_set_refuses_even_with_same_actor_and_reason",
+    "test_correction_origin.CorrectionOrigin.test_existing_fk_key_share_holders_do_not_deadlock_parent_protocol",
+    "test_correction_origin.CorrectionOrigin.test_fresh_anchor_integer_exhaustion_is_a_typed_whole_refusal",
+    "test_correction_origin.CorrectionOrigin.test_incomplete_protect_retains_distinct_fresh_anchor_and_null_event",
+    "test_correction_origin.CorrectionOrigin.test_inner_review_retains_new_origin_privately_without_claiming_it_was_displayed",
+    "test_correction_origin.CorrectionOrigin.test_legacy_hash_is_exact_predecessor_encoding",
+    "test_correction_origin.CorrectionOrigin.test_missing_legacy_origin_and_changed_source_mapping_refuse",
+    "test_correction_origin.CorrectionOrigin.test_newest_derive_mismatch_rolls_back_every_constructor_row",
+    "test_correction_origin.CorrectionOrigin.test_nondefault_snapshot_isolation_refuses_before_capture",
+    "test_correction_origin.CorrectionOrigin.test_parent_terminal_change_after_wait_refuses_c1a_without_a_seal",
+    "test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1a_waits_for_governed_g4_selection",
+    "test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1b_waits_for_governed_g4_selection",
+    "test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1c_refuses_before_any_new_mint",
+    "test_correction_origin.CorrectionOrigin.test_reopened_sparse_anchor_preserves_all_axes_and_distinct_harmed_set",
+    "test_correction_origin.CorrectionOrigin.test_replaced_approval_or_unwitnessed_null_refuses_whole",
+    "test_correction_origin.CorrectionOrigin.test_replica_origin_relation_and_immutability_guards_and_fk_catalog",
+    "test_correction_origin.CorrectionOrigin.test_send_refuses_an_actual_anchor_change_before_adapter_work",
+    "test_correction_origin.CorrectionOrigin.test_send_refuses_downgraded_or_unknown_version_before_adapter_work",
+    "test_correction_origin.CorrectionOrigin.test_source_first_change_is_seen_after_real_notice_wait",
+    "test_correction_origin.CorrectionOrigin.test_version_mutation_downgrade_and_strict_types_refuse"
+  ],
+  "scope": "Only the two finite submitted test modules; discovery only, not execution.",
+  "sources": {
+    "files/packages/spine/tests/test_c1c_uuid_identity.py": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b",
+    "files/packages/spine/tests/test_correction_origin.py": "6abbab38207ec874bf918523dd4b85d74902f6f76f4f3cc7649884aeef61ae75"
+  }
+}

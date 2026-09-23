@@ -1,0 +1,12 @@
+{
+  "patch_reconstructed_without_fuzz": true,
+  "four_files": {
+    "db/migrations/0125_the_switch_names_its_actual_episode.sql": "2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf",
+    "packages/spine/console/posture.py": "21b25c83db8dedbf2765505c82c94076507a90e69d90fd517db703c6987ff5a2",
+    "packages/spine/tests/test_freeze.py": "280b2ca7072f5be2fc1642f640a0f2c525e873c9a84f9c80abc95b4f51a5fb6e",
+    "packages/spine/tests/test_posture_causality.py": "dd59829be0a38ba7d86ab4068baf837ee94a5d468d04e3e57dcc0df10518bec1"
+  },
+  "frozen_approval_files_matched": 21,
+  "frozen_core_files_matched": 21,
+  "root_new_target_files_absent": true
+}

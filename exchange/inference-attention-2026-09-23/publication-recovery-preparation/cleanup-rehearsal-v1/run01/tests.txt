@@ -1,0 +1,11 @@
+test_fresh_status_and_exact_type_validation_start_no_work (inference_publication_cleanup_contracts.PublicationCleanupContracts.test_fresh_status_and_exact_type_validation_start_no_work) ... ok
+test_busy_actual_sweep_keeps_its_connection_until_its_owner_closes (inference_publication_cleanup_contracts.PublicationCleanupContracts.test_busy_actual_sweep_keeps_its_connection_until_its_owner_closes) ... ok
+test_failed_close_retains_exact_connection_then_retry_is_fresh (inference_publication_cleanup_contracts.PublicationCleanupContracts.test_failed_close_retains_exact_connection_then_retry_is_fresh) ... ok
+test_actual_closed_connection_clears_custody_but_first_result_keeps_error (inference_publication_cleanup_contracts.PublicationCleanupContracts.test_actual_closed_connection_clears_custody_but_first_result_keeps_error) ... ok
+test_original_caller_control_survives_secondary_close_control (inference_publication_cleanup_contracts.PublicationCleanupContracts.test_original_caller_control_survives_secondary_close_control) ... ok
+test_new_cleanup_control_propagates_exactly_and_mutex_is_released (inference_publication_cleanup_contracts.PublicationCleanupContracts.test_new_cleanup_control_propagates_exactly_and_mutex_is_released) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 29.544s
+
+OK

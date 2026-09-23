@@ -1,0 +1,50 @@
+{
+  "commands": {
+    "types": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+      "--project",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/unit01/web/tsconfig.json"
+    ],
+    "tests": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+      "run",
+      "--configLoader",
+      "runner",
+      "--config",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/unit01/web/vitest.config.mts",
+      "--root",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/unit01/web",
+      "src/MemberRecordBody.test.tsx",
+      "src/MemberRecord.test.tsx",
+      "src/Presentation.test.tsx",
+      "--reporter=verbose",
+      "--reporter=json",
+      "--outputFile=/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/unit01/vitest.json"
+    ]
+  },
+  "exit_codes": {
+    "types": 0,
+    "tests": 0
+  },
+  "children": [
+    {
+      "name": "types",
+      "reaped": true
+    },
+    {
+      "name": "tests",
+      "reaped": true
+    }
+  ],
+  "source_changes": [],
+  "manifest_sha256": "cb65471fce46d6ac3679add6c550d7c17c65319211d6acfe863ea8ff4e78d810",
+  "scope": "Types and36 frontend composition tests only; no API/DB/server or actual HTTP scenarios executed",
+  "tests": {
+    "numTotalTests": 36,
+    "numPassedTests": 36,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  }
+}

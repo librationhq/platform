@@ -1,0 +1,39 @@
+{
+  "receipt_id": "705e15bb-0535-48ad-a479-03036659e537",
+  "original_ground": [
+    "523862ba-656f-4a03-af67-d54f8161b4e7",
+    "c871a030-c8c3-4a81-b7c2-88c01c906fb0",
+    "9c0321f9-7b6d-49c7-addb-8288bda75117",
+    null
+  ],
+  "current_staging": [
+    "9c0321f9-7b6d-49c7-addb-8288bda75117",
+    null,
+    "redirect.engaged",
+    true
+  ],
+  "events": [
+    [
+      "d8423aca-30cc-478a-9dcd-a1ac3e9739a4",
+      "9c0321f9-7b6d-49c7-addb-8288bda75117",
+      null,
+      "redirect.engaged",
+      {
+        "scope": {
+          "kind": "intake_receipt",
+          "receipt_id": "705e15bb-0535-48ad-a479-03036659e537"
+        },
+        "revision": 1,
+        "ground_id": "523862ba-656f-4a03-af67-d54f8161b4e7",
+        "generation": "r3-intake-receipt/v1",
+        "receipt_id": "705e15bb-0535-48ad-a479-03036659e537",
+        "engagement_id": "c871a030-c8c3-4a81-b7c2-88c01c906fb0",
+        "decision_generation": "r3-receipt-entry/v1"
+      }
+    ]
+  ],
+  "fold": {
+    "sealed": 1,
+    "quarantined": 0
+  }
+}

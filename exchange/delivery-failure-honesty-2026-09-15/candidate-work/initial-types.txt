@@ -1,0 +1,4 @@
+src/console/DeliveryFailure.test.tsx(24,26): error TS2345: Argument of type '{ suppression_causes?: readonly [] | null | undefined; honesty: "presumed" | "did_not_go"; }' is not assignable to parameter of type 'Partial<DeliveryRung>'.
+  Types of property 'suppression_causes' are incompatible.
+    Type 'readonly [] | null | undefined' is not assignable to type '{ cause: string; count: number; }[] | null | undefined'.
+      The type 'readonly []' is 'readonly' and cannot be assigned to the mutable type '{ cause: string; count: number; }[]'.

@@ -1,0 +1,145 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/v2/reviewer-two
+
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > preserves nonproduction marker, actual seat masthead and rail location 47ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":null}) 79ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":[]}) 24ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":null,"handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}}) 16ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"not-a-uuid","seat":"Example Campus · Fiction Operator"}}) 23ms
+ ✓ probes/continuous-focus.test.tsx > reload null-blur uses continuous ownership across the parse/commit boundary 203ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"​","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}}) 37ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator","extra":"hidden"}}) 19ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":""}}) 20ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a contradictory public posture never offers an act or reports open 23ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > 401 whoami remains distinct from malformed200 and offers the existing sign-in 33ms
+ ✓ candidate/web/src/console/ShellSessionBoundaries.test.tsx > a sibling background401 cannot steal the campus session-recovery focus 271ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > keeps a focused explicit reload reachable during its read, then focuses sign-in after401 201ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI201 cannot admit an operator even with a valid-looking actor body 200ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI204 cannot admit an operator even with a valid-looking actor body 75ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > reload respects removed-outside focus between parsing and terminal commit 211ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > reload respects surviving-outside focus between parsing and terminal commit 39ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a failed identity read can be explicitly re-read and accepted 42ms
+ ✓ probes/continuous-focus.test.tsx > reload leave-return uses continuous ownership across the parse/commit boundary 47ms
+ ✓ probes/continuous-focus.test.tsx > reload continuous uses continuous ownership across the parse/commit boundary 57ms
+ ✓ probes/continuous-focus.test.tsx > reload chain-depart uses continuous ownership across the parse/commit boundary 39ms
+ ✓ candidate/web/src/console/ShellSessionBoundaries.test.tsx > a guarded quarantine row disappears when the parent revokes the acting identity 79ms
+ ✓ candidate/web/src/console/ShellSessionBoundaries.test.tsx > a signed-out background dispatch read leaves another draft focused 9ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > keeps sign-in ownership through login and identity validation, then focuses the verified identity 80ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > never autofocuses startup or steals an outside control during explicit reload 45ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > explicit reload 200 preserves its pending control and reaches only its current result 39ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > current dispatch GET401 revokes Shell before JSON and recovers only removed sibling focus 268ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > current escalations GET401 revokes Shell before JSON and recovers only removed sibling focus 76ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI404 cannot admit an operator even with a valid-looking actor body 39ms
+ ✓ probes/independent-session-focus.test.tsx > Tab-equivalent movement inside retained form tracks current ownership through identity-read retry 81ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > reload respects inside focus between parsing and terminal commit 72ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > signin respects removed-outside focus between parsing and terminal commit 50ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > signin respects surviving-outside focus between parsing and terminal commit 35ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current prepare401 clears Shell and sibling actor before the body resolves 71ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current final401 clears Shell and sibling actor before the body resolves 70ms
+ ✓ probes/continuous-focus.test.tsx > signin null-blur uses continuous ownership across the parse/commit boundary 58ms
+ ✓ probes/continuous-focus.test.tsx > signin leave-return uses continuous ownership across the parse/commit boundary 44ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > explicit reload 500 preserves its pending control and reaches only its current result 28ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > explicit reload malformed200 preserves its pending control and reaches only its current result 34ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > does not revive a relinquished focus claim when an outside node is removed before the reply 32ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > current quarantine GET401 revokes Shell before JSON and recovers only removed sibling focus 69ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > current holds GET401 revokes Shell before JSON and recovers only removed sibling focus 55ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > signin respects inside focus between parsing and terminal commit 35ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > retired respects removed-outside focus between parsing and terminal commit 85ms
+ ✓ probes/independent-session-focus.test.tsx > late decoded WhoAmI after Shell replacement cannot admit or focus its old actor 49ms
+ ✓ probes/independent-session-focus.test.tsx > StrictMode startup obsolete identity completion cannot replace signed-out state or autofocus 17ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > StrictMode old whoami cannot re-seat after current action401 55ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > late whoami from an unmounted Shell cannot republish into its replacement 14ms
+ ✓ candidate/web/src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > actual final request has no actor or tenant body authority input 56ms
+ ✓ probes/continuous-focus.test.tsx > signin continuous uses continuous ownership across the parse/commit boundary 32ms
+ ✓ probes/continuous-focus.test.tsx > signin chain-depart uses continuous ownership across the parse/commit boundary 43ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > login's WhoAmI401 never admits an actor and preserves a usable recovery 35ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > login's WhoAmI500 never admits an actor and preserves a usable recovery 31ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > login from button retains focus and blocks duplicate submits through WhoAmI 39ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > login from handle retains focus and blocks duplicate submits through WhoAmI 27ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > current ledger GET401 revokes Shell before JSON and recovers only removed sibling focus 54ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'page' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 86ms
+ ✓ probes/independent-session-focus.test.tsx > pending consequential attempt survives explicit recovery and late uncertainty without retry or focus theft 103ms
+ ✓ probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects React-owned removed-outside focus 26ms
+ ✓ probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects React-owned surviving-outside focus 24ms
+ ✓ probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects React-owned stays-owned focus 19ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > retired respects surviving-outside focus between parsing and terminal commit 75ms
+ ✓ candidate/web/src/console/SessionRecoveryCommitGap.test.tsx > retired respects inside focus between parsing and terminal commit 77ms
+ ✓ probes/continuous-focus.test.tsx > retired null-blur uses continuous ownership across the parse/commit boundary 78ms
+ ✓ probes/continuous-focus.test.tsx > retired leave-return uses continuous ownership across the parse/commit boundary 76ms
+ ✓ probes/independent-session-focus.test.tsx > retired410 parsing/commit gap also respects departure to a removed React-owned outside control 78ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > login from password retains focus and blocks duplicate submits through WhoAmI 32ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > retired password door's delayed410 moves removed form focus to the existing SSO link 74ms
+ ✓ probes/continuous-focus.test.tsx > retired continuous uses continuous ownership across the parse/commit boundary 76ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'page' / 'final' response 401 globally redacts before body and preserves unrelated focus 125ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 73ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > retired password door's delayed410 preserves outside focus 74ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > a departed login's late 200 cannot alter the replacement Shell 22ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > a departed login's late 401 cannot alter the replacement Shell 24ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > a departed login's late 410-body cannot alter the replacement Shell 74ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > a departed login's late network-error cannot alter the replacement Shell 25ms
+ ✓ probes/continuous-focus.test.tsx > retired chain-depart uses continuous ownership across the parse/commit boundary 74ms
+ ✓ probes/continuous-focus.test.tsx > current guarded child401 null-blur respects focus movement after revocation queues 21ms
+ ✓ probes/continuous-focus.test.tsx > current guarded child401 leave-return respects focus movement after revocation queues 21ms
+ ✓ probes/continuous-focus.test.tsx > current guarded child401 same-shell-chain respects focus movement after revocation queues 19ms
+ ✓ probes/continuous-focus.test.tsx > current guarded child401 outside-removed respects focus movement after revocation queues 22ms
+ ✓ probes/continuous-focus.test.tsx > current guarded child401 surviving-shell respects focus movement after revocation queues 23ms
+ ✓ probes/continuous-focus.test.tsx > an unowned SignIn heading retains focus when retirement removes only the form 74ms
+ ✓ probes/continuous-focus.test.tsx > a new explicit recovery establishes new ownership after a prior null departure 24ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'final' response 401 globally redacts before body and preserves unrelated focus 174ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 69ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'final' response 401 globally redacts before body and preserves unrelated focus 117ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 64ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'final' response 401 globally redacts before body and preserves unrelated focus 107ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'discharge' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 63ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'discharge' / 'final' response 401 globally redacts before body and preserves unrelated focus 107ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'ending' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 61ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'ending' / 'final' response 401 globally redacts before body and preserves unrelated focus 107ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'stale' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 63ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'stale' / 'final' response 401 globally redacts before body and preserves unrelated focus 107ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > legacy 'quarantine' final401 propagates before body without claiming cancellation 985ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > legacy 'handoff' final401 propagates before body without claiming cancellation 995ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Dispatch never fetches guarded data with null/incomplete identity 2ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Escalations never fetches guarded data with null/incomplete identity 1ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Quarantine never fetches guarded data with null/incomplete identity 1ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Holds never fetches guarded data with null/incomplete identity 1ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Ledger never fetches guarded data with null/incomplete identity 1ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Dispatch old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Escalations old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Quarantine old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Holds old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Ledger old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > the public notice read after global revocation cannot restore any action authority 77ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > page late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 155ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > contact late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 202ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > approve late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 149ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > reject late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 147ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > discharge late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 150ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > ending late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 151ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > stale late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 149ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Holds card visit hides prior data before a new read and ignores old401 3ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Ledger card visit hides prior data before a new read and ignores old401 2ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > page old preparation401 cannot revoke or disturb the same actor after session recovery 105ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > contact old preparation401 cannot revoke or disturb the same actor after session recovery 106ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > approve old preparation401 cannot revoke or disturb the same actor after session recovery 104ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > reject old preparation401 cannot revoke or disturb the same actor after session recovery 106ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > discharge old preparation401 cannot revoke or disturb the same actor after session recovery 107ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > ending old preparation401 cannot revoke or disturb the same actor after session recovery 107ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > stale old preparation401 cannot revoke or disturb the same actor after session recovery 106ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Dispatch A→B→A rejects first-visit401 while retaining the current read and outside focus 6ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Escalations A→B→A rejects first-visit401 while retaining the current read and outside focus 4ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Quarantine A→B→A rejects first-visit401 while retaining the current read and outside focus 4ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Holds A→B→A rejects first-visit401 while retaining the current read and outside focus 5ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Ledger A→B→A rejects first-visit401 while retaining the current read and outside focus 2ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > page current preparation401 recovers lost focus without subsequent public reads stealing it 56ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > contact current preparation401 recovers lost focus without subsequent public reads stealing it 65ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > approve current preparation401 recovers lost focus without subsequent public reads stealing it 65ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > reject current preparation401 recovers lost focus without subsequent public reads stealing it 61ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > discharge current preparation401 recovers lost focus without subsequent public reads stealing it 61ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > ending current preparation401 recovers lost focus without subsequent public reads stealing it 61ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > stale current preparation401 recovers lost focus without subsequent public reads stealing it 61ms
+
+ Test Files  7 passed (7)
+      Tests  136 passed (136)
+   Start at  02:16:40
+   Duration  7.85s (transform 1.48s, setup 0ms, import 2.78s, tests 10.57s, environment 7.15s)
+

@@ -1,0 +1,56 @@
+{
+  "status": "T0 frozen test preparation; unexecuted; independent review required",
+  "preparation": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/tests/PREPARATION.json",
+    "bytes": 74190,
+    "sha256": "60df2d73545618af7bdb26e40df82041cc0ce81a74fa38092aa4a7662d195481"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance.py",
+      "bytes": 34442,
+      "sha256": "ffc00fcec3926523764162cb5a4a171021f852b073d4572c251efac380d870c5"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/acceptance_wire_fixture.py",
+      "bytes": 14858,
+      "sha256": "49b393eed053a6a1ab2443036e895eed3b33b27d31b42cd797cb9e33c49674db"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/relay.patch",
+      "bytes": 3718,
+      "sha256": "34b11d59e42ec27d11592a083814ca3c6a421dd99b8e80c7696182ab2b349122"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/fixture.sql",
+      "bytes": 2709,
+      "sha256": "489d6ca3df0b9e80c869cfae7455a5bd76be6ebb516dd4cb914b5e84ad6e6a7b"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/README.md",
+      "bytes": 6410,
+      "sha256": "34bbdbd9d552f633d013f203c58f4a93b2d7091c8ccbde20d748294f2ed0141b"
+    }
+  ],
+  "source_binding": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/BINDINGS.json",
+    "bytes": 17027,
+    "sha256": "477c49beac2b5496b15e22de623a83d9ca00033ca2298e87d7c67d699d83e89e"
+  },
+  "source_review": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/SOURCE-REVIEW.md",
+    "bytes": 11050,
+    "sha256": "d8f172bfb5a324b9bc000b4d751a98eb21fb7b534cdc12c7932fea9492f83676"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-dispatch-composition-2026-09-19/tests/PREPARATION.json",
+    "bytes": 63030,
+    "sha256": "9848bf955c9a91c7a1c8639b69c376aa5955d2358d79763ea617b84bea753c4f"
+  },
+  "module_count": 37,
+  "empty_package_count": 4,
+  "schema_count": 144,
+  "test_count": 17,
+  "static_target_imports": false,
+  "static_target_execution": false
+}

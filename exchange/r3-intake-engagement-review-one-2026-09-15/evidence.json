@@ -1,0 +1,34 @@
+{
+  "verdict": "REFUSED",
+  "subject_manifest_sha256": "a2b9429ba3a370cccc5e9457af503c8eca8b46a3891b3e5b1bd77724b9c32981",
+  "artifacts": {
+    "REPORT.md": "46e55b2dbe2cd7f9cbe727cfc3f754aa73bd431c6c3608b7bdb8cf927fa21306",
+    "source-inspection.json": "d135378b54f4f57b346d64ff0948f4f3eb440b0d98c5ab724ec21400b051b3fc",
+    "iteration02-to03.diff": "1e2ca3eb6de06c476edb097b11058bed78c3cf124cb61bbff8dbdb76e5710c56",
+    "RUN-PLAN.json": "7695a0476fcd60b33c385025f2c12eb2a4dfc90040fbc23d5beed0fa5f5c3ad7",
+    "preflight-01.json": "54156d75659ed003283edef5be06fcfa16ec5f249c257c6d6d27d9c735359233",
+    "run.py": "676eb05260ad766839408ea0c42ec47858e047eb101772e330195481ced8b26b",
+    "run_env.py": "25158c54d09a4e9b32764a99818f22b942b73f3cb39208209bf7f096e10428d7",
+    "test_independent.py": "224026c5ea410ba9bafcdda9c90e49d4c47e8ff2810bfce981bda27fd30a3c9e",
+    "run-01/inputs.json": "f6e4c7b09f2dda26da6252c417fe45576f8667f853b804e9ea1846bff00196a0",
+    "run-01/sources.json": "7ac38c5383e5cfb22bd62fd85a32484e710f725264862631bc03a58af22f83b0",
+    "run-01/tests.txt": "530ee0fff0d197f9fd3ed9d960f96f5221a22bd0e45a84190b68930d642ba3ba",
+    "run-01/results.json": "22f5b5b27e09f869b200de34c257942f69fa96c19e516ce8ab4f9a083a38479c"
+  },
+  "references": {
+    "exchange/intake-decision-preparation-2026-09-14/ENTRY-CONTRACT-CANDIDATE.md": "158df7b12c84d77ead08edc1ee0de2ba830eacd90f014552b8f538cd9911f925",
+    "exchange/handoff-event-preparation-2026-09-14/HANDOFF-CONTRACT-CANDIDATE.md": "9990b0dae7fb47870c10faa6a7cf528e66f2f87585fdf4734129a64f117311ed",
+    "exchange/r3-foundation-fit-2026-09-15/IMPLEMENTATION-BRIEF.md": "2b059fba961c2d1573dcc8fd77575f8e65ac5126cc7b0f248742b4daa0ba1d9e",
+    "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-02/source-manifest.json": "8970b2a0315ce5b23527dc9f8d5240f5159130067e1380196de484e75eed71b6",
+    "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-03/source-manifest.json": "a2b9429ba3a370cccc5e9457af503c8eca8b46a3891b3e5b1bd77724b9c32981"
+  },
+  "runtime": {
+    "methods": 9,
+    "passed": 6,
+    "failures": 3,
+    "errors": 0,
+    "skips": 0,
+    "unchanged_inputs": 311,
+    "worker_absent": true
+  }
+}

@@ -1,0 +1,48 @@
+--- focus01/MemberReport.tsx
++++ focus02/MemberReport.tsx
+@@ -12,14 +12,14 @@
+   const [password, setPassword] = useState('')
+   const reportRegion = useRef<HTMLDivElement>(null)
+   const editingPosition = useRef<{ submission: ReportSubmission; start: number; end: number;
+-    direction: 'forward' | 'backward' | 'none' } | null>(null)
++    phase: 'editing' | 'preparation_failed'; direction: 'forward' | 'backward' | 'none' } | null>(null)
+   useLayoutEffect(() => {
+     if (state.action || state.status === 'closed') editingPosition.current = null
+     if (state.status !== 'ready') return
+     const position = editingPosition.current
+     editingPosition.current = null
+     if (!position || position.submission !== state.submission
+-      || state.submission.getSnapshot().phase !== 'editing'
++      || state.submission.getSnapshot().phase !== position.phase
+       || document.visibilityState === 'hidden' || document.activeElement !== document.body) return
+     const input = reportRegion.current?.querySelector<HTMLTextAreaElement>('textarea#content')
+     if (input) {
+@@ -32,12 +32,13 @@
+       const current = owner.getSnapshot()
+       const active = document.activeElement
+       if (current.status === 'ready') {
++        const phase = current.submission?.getSnapshot().phase
+         // Keep only editing coordinates, bound to the exact held owner; never
+         // retain the detached textarea or another copy of its narrative.
+-        editingPosition.current = current.submission?.getSnapshot().phase === 'editing'
++        editingPosition.current = current.submission && (phase === 'editing' || phase === 'preparation_failed')
+           && active instanceof HTMLTextAreaElement && active.id === 'content'
+           && reportRegion.current?.contains(active)
+-          ? { submission: current.submission, start: active.selectionStart,
++          ? { submission: current.submission, phase, start: active.selectionStart,
+             end: active.selectionEnd, direction: active.selectionDirection } : null
+       }
+       if (document.visibilityState === 'hidden') owner.pause()
+--- focus01/ReportPage.tsx
++++ focus02/ReportPage.tsx
+@@ -22,6 +22,10 @@
+     const ownsFocus = active === document.body
+       || statusRef.current?.contains(active) || formRef.current?.contains(active)
+     if (!ownsFocus) return
++    // A new failure needs its status announced; returning to an existing
++    // failure must preserve the editable field restored by the session host.
++    if (state.phase === 'preparation_failed' && previous === state.phase
++      && formRef.current?.contains(active)) return
+     if (state.phase === 'editing' && (previous === 'received' || previous === 'uncertain')) {
+       contentRef.current?.focus()
+     } else if (['sending', 'received', 'uncertain', 'preparation_failed'].includes(state.phase)) {

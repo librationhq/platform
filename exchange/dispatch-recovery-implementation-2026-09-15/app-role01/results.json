@@ -1,0 +1,80 @@
+{
+  "scope": "one owned fixture, existing spine_app privileges, SMS fake; not full role/AC qualification",
+  "success": true,
+  "role": [
+    "spine_app",
+    false,
+    false
+  ],
+  "adapter_calls": 2,
+  "first": {
+    "armed": 0,
+    "dispatched": [
+      {
+        "notice_id": "aac35c25-bedb-4428-a102-b52bed94cdf0",
+        "accepted": 2,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "suppressed": 0,
+        "deferred": 0,
+        "withdrawn": 0
+      }
+    ],
+    "refused": [],
+    "released": [],
+    "reclaimed": 0,
+    "continued": [],
+    "receipts": [
+      {
+        "outbox_id": "48eb0ca9-75ba-4360-90bb-26f765bd92aa",
+        "proof": "pending"
+      }
+    ],
+    "recovery_debt": {
+      "sending": 0,
+      "outcome_ambiguous": 0,
+      "executed_without_preparation_binding": 0,
+      "ambiguity_reconciliation": "unqualified",
+      "poison_retry_and_paging": "unimplemented"
+    }
+  },
+  "folded": {
+    "sealed": 8,
+    "quarantined": 0
+  },
+  "second": {
+    "armed": 0,
+    "dispatched": [],
+    "refused": [],
+    "released": [],
+    "reclaimed": 0,
+    "continued": [],
+    "receipts": [
+      {
+        "outbox_id": "48eb0ca9-75ba-4360-90bb-26f765bd92aa",
+        "proof": "sealed",
+        "handoff": "acknowledged"
+      }
+    ],
+    "recovery_debt": {
+      "sending": 0,
+      "outcome_ambiguous": 0,
+      "executed_without_preparation_binding": 0,
+      "ambiguity_reconciliation": "unqualified",
+      "poison_retry_and_paging": "unimplemented"
+    }
+  },
+  "late_callback_applied": true,
+  "foreign_read_empty": true,
+  "tenant_mismatch_refused": true,
+  "seconds": 17.37509533308912,
+  "owned_worker_absent": true,
+  "input_count": 276,
+  "post_run_inputs_unchanged": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ]
+}

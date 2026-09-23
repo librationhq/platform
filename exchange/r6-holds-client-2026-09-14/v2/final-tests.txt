@@ -1,0 +1,229 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v2/candidate/web
+
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge accepts its exact review and own operation receipt 2ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor operator_id 1ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor tenant_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor handle 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor display_name 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor seat 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses format mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses act mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses commitment mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses proposal.reason mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses extra mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt format as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt act as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt reason as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt record.kind as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt extra as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve accepts its exact review and own operation receipt 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor operator_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor tenant_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor handle 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor display_name 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor seat 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses format mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses act mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses commitment mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses proposal.reason mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses extra mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt format as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt act as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt reason as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt record.kind as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt extra as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve accepts its exact review and own operation receipt 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor operator_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor tenant_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor handle 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor display_name 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor seat 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses format mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses act mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses commitment mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses proposal.reason mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses extra mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt format as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt act as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt reason as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt record.kind as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt extra as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > admits signed negative audience indexes and semantic UUID casing without altering configured actor 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects fractional, unsafe, wrong or in-flight audience discharge targets 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > preserves raw reasons, validates only the finite Python recorded representation 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+9 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+a 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+b 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+c 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+d 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1c 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1d 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1e 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1f 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+20 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+85 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+a0 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1680 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2000 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2001 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2002 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2003 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2004 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2005 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2006 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2007 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2008 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2009 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200a 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2028 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2029 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+202f 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+205f 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+3000 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+feff 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200b 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+180e 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2060 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200e 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > verifies the normalized stored handle only for the two stripping performers 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > allows unavailable notice words and each lawful resulting audience status 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects notice queue, status, identity and returned withdrawal mismatches 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > binds exact stale membership, named kind/time and derived remaining hold 10ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > compares equivalent timestamp offsets at microsecond precision 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > supports the cardless stale protocol without inventing a campus UI read 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > retains stale multiline/control allowance and codepoint limits without adding it to other acts 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects malformed public read members and duplicate UUIDs before rendering 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > the receipt parser does not claim independently authenticated historical review proof 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects audience status JSON ["unserved"] 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects audience status JSON 0 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects audience status JSON {"value":"unserved"} 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects public notice state JSON ["notice_active"] 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects public notice state JSON 0 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects public notice state JSON {"value":"notice_active"} 0ms
+ ✓ src/console/holdsReview.test.ts > does not invent a repair for a false historical card hold with multiple open tasks 0ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review obligation discharge control without a timer 104ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review notice ending control without a timer 28ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review escalation resolution control without a timer 21ms
+ ✓ src/console/HoldsRemovalProbe.test.tsx > successful target removal restores focus after removing the owned review 156ms
+ ✓ src/console/HoldsRemovalProbe.test.tsx > successful target removal preserves an outside draft 49ms
+ ✓ src/console/SessionPropagation.test.tsx > current Dispatch review401 revokes Shell and guarded siblings before its body parses 159ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge pending separates retained review facts from returned records 162ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge unknown separates retained review facts from returned records 56ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > audience_discharge sends raw review then separate exact final once and displays actual receipt 58ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > notice_resolve sends raw review then separate exact final once and displays actual receipt 48ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > stale_resolve sends raw review then separate exact final once and displays actual receipt 42ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge refused separates retained review facts from returned records 44ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge completed separates retained review facts from returned records 43ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve pending separates retained review facts from returned records 40ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current dispatch GET401 revokes Shell before JSON and recovers only removed sibling focus 175ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current escalations GET401 revokes Shell before JSON and recovers only removed sibling focus 47ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current quarantine GET401 revokes Shell before JSON and recovers only removed sibling focus 40ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > Back to edit and Cancel review preserve the raw draft and move no final request 54ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > cancels a pending review without accepting its late snapshot or stealing fresh focus 24ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > invalidates a reviewed target on a successful read that removes it 48ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve unknown separates retained review facts from returned records 39ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve refused separates retained review facts from returned records 40ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current holds GET401 revokes Shell before JSON and recovers only removed sibling focus 32ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current ledger GET401 revokes Shell before JSON and recovers only removed sibling focus 42ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve completed separates retained review facts from returned records 46ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve pending separates retained review facts from returned records 37ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve unknown separates retained review facts from returned records 41ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps pending then unknown after a sibling succeeds and rereads away the first target 68ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > unknown survives failed reads and empty reads without interpreting removal as success 54ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'page' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 77ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps malformed200 unknown and locked 45ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps wrong200 unknown and locked 43ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps html409 unknown and locked 39ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve refused separates retained review facts from returned records 38ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve completed separates retained review facts from returned records 40ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'page' / 'final' response 401 globally redacts before body and preserves unrelated focus 123ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 72ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale final409 requires explicit reread, preserves raw draft and never automatically submits 90ms
+ ✓ src/console/HoldsRecovery.test.tsx > changed prepared task membership gives a usable reload path instead of repeating a stale proposal 54ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps empty422 unknown and locked 42ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps unlisted403 unknown and locked 39ms
+ ✓ src/console/HoldsRecovery.test.tsx > failed explicit recovery retains another unknown latch and the unfinished raw draft 83ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized prepare404 offers an explicit reload without automatically repeating the action 20ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized final404 offers an explicit reload without automatically repeating the action 38ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a witnessed refusal permits only a newly prepared review and keeps the unfinished reason 62ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing operator_id clears cached context and ignores the old preparation 20ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing tenant_id clears cached context and ignores the old preparation 17ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing handle clears cached context and ignores the old preparation 19ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing display_name clears cached context and ignores the old preparation 18ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing seat clears cached context and ignores the old preparation 21ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized prepare409 offers an explicit reload without automatically repeating the action 22ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized final409 offers an explicit reload without automatically repeating the action 36ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'final' response 401 globally redacts before body and preserves unrelated focus 168ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 70ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old completed cannot revoke current identity, overwrite a draft or steal focus 32ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old refused cannot revoke current identity, overwrite a draft or steal focus 35ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old unauthorized cannot revoke current identity, overwrite a draft or steal focus 31ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'final' response 401 globally redacts before body and preserves unrelated focus 116ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > A→B→A retains a same-campus unknown target latch and redacts the old review 39ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a generation change with the same actor ignores the old read and requires a fresh empty draft 6ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a stale card A callback cannot overwrite card B or its focus 7ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current read 401 revokes before decoding its delayed body 4ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current review 401 revokes before decoding its delayed body 12ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current final 401 revokes before decoding its delayed body 23ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > null or partial identities start no guarded read and expose no rows 1ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > failed sibling reread preserves another unfinished reason and recovers only its removed focus 37ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a late success updates its own retained status without stealing an unrelated field focus 29ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > unavailable notice content remains reviewable and shows the queued and in-progress limits 27ms
+ ✓ src/console/HoldsReview.test.tsx > renders the actual current and resulting stored card hold alongside the named task 24ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 65ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'final' response 401 globally redacts before body and preserves unrelated focus 105ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'discharge' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 64ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'discharge' / 'final' response 401 globally redacts before body and preserves unrelated focus 101ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'ending' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 63ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'ending' / 'final' response 401 globally redacts before body and preserves unrelated focus 105ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'stale' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 63ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'stale' / 'final' response 401 globally redacts before body and preserves unrelated focus 104ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'quarantine' final401 propagates before body without claiming cancellation 987ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'handoff' final401 propagates before body without claiming cancellation 995ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds old GET401 cannot revoke same full actor in a fresh session generation 4ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > the public notice read after global revocation cannot restore any action authority 72ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 151ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 202ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 141ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 144ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 147ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 155ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 146ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds card visit hides prior data before a new read and ignores old401 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger card visit hides prior data before a new read and ignores old401 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page old preparation401 cannot revoke or disturb the same actor after session recovery 109ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact old preparation401 cannot revoke or disturb the same actor after session recovery 104ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve old preparation401 cannot revoke or disturb the same actor after session recovery 104ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject old preparation401 cannot revoke or disturb the same actor after session recovery 105ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge old preparation401 cannot revoke or disturb the same actor after session recovery 103ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending old preparation401 cannot revoke or disturb the same actor after session recovery 104ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale old preparation401 cannot revoke or disturb the same actor after session recovery 104ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch A→B→A rejects first-visit401 while retaining the current read and outside focus 7ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations A→B→A rejects first-visit401 while retaining the current read and outside focus 4ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine A→B→A rejects first-visit401 while retaining the current read and outside focus 4ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds A→B→A rejects first-visit401 while retaining the current read and outside focus 5ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger A→B→A rejects first-visit401 while retaining the current read and outside focus 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page current preparation401 recovers lost focus without subsequent public reads stealing it 54ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact current preparation401 recovers lost focus without subsequent public reads stealing it 63ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve current preparation401 recovers lost focus without subsequent public reads stealing it 61ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject current preparation401 recovers lost focus without subsequent public reads stealing it 60ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge current preparation401 recovers lost focus without subsequent public reads stealing it 58ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending current preparation401 recovers lost focus without subsequent public reads stealing it 63ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale current preparation401 recovers lost focus without subsequent public reads stealing it 60ms
+
+ Test Files  6 passed (6)
+      Tests  219 passed (219)
+   Start at  00:47:59
+   Duration  7.02s (transform 808ms, setup 0ms, import 1.54s, tests 8.56s, environment 3.49s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v2/final-tests.json

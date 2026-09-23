@@ -1,0 +1,186 @@
+{
+  "scope": "T0/off-cliff independent source-only instruction endpoint test preparation",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/candidate01/console_api.py",
+      "bytes": 145970,
+      "sha256": "b6dda3018a5078236a9cb9a94f447593de7691a2cd286a9e8afe6fd2f9278c94"
+    },
+    {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "bytes": 532,
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "bytes": 44148,
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3"
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "bytes": 13890,
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+      "bytes": 49887,
+      "sha256": "d04e4b0d17c20ebdb2db4bf19b9d0274ba2c39fe5615183711d322dc75cf4fc6"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+      "bytes": 2884,
+      "sha256": "569ecba0f04fa5327f4c507187d0571a98a37742be21a6e3cc9aca88f885f781"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "bytes": 70445,
+      "sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e"
+    },
+    {
+      "path": "packages/spine/notify/draft.py",
+      "bytes": 12535,
+      "sha256": "1fefece0fe16584b9ed61590fda5389e061f5cbe78e8483b4f04610a85d8f49d",
+      "read_scope": "Historical parent factory/assessment read; retained as provenance, not selected runtime module."
+    },
+    {
+      "path": "packages/spine/notify/templates.py",
+      "bytes": 30563,
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83"
+    },
+    {
+      "path": "packages/spine/criteria/people.py",
+      "bytes": 68456,
+      "sha256": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d"
+    },
+    {
+      "path": "packages/spine/criteria/expand.py",
+      "bytes": 27315,
+      "sha256": "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b"
+    },
+    {
+      "path": "packages/spine/route/resolve.py",
+      "bytes": 19659,
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/candidate01/SOURCE-BINDINGS.json",
+      "bytes": 4473,
+      "sha256": "38b3f19c848387f286a52444cf269b457fa6ba94f7c01cb40ebe4fabcc1fbea7"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/candidate01/console_api.patch",
+      "bytes": 6378,
+      "sha256": "f6852285d6be0cc6b568781cd0965b5f300ce3b92c87c6e3a31c68de4227ce9c"
+    },
+    {
+      "path": "packages/spine/tests/test_console_instruction.py",
+      "bytes": 19711,
+      "sha256": "e1c214dacc94461d5aa6e97ddcd41d1e11a49bf76946aee7cf6fed9f21f9be90"
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "bytes": 5632,
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "bytes": 7056,
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+      "bytes": 22411,
+      "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+      "bytes": 12881,
+      "sha256": "365f5aa96f7c7d57f222882651a32571dcad0f55428a1c6b344650180f769c69"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/SOURCE-BINDINGS.json",
+      "bytes": 1763,
+      "sha256": "50d6955ccbfbb0d6ca97246cc1336447361fb8bdbfd58285974bf68933f9a9b1"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.patch",
+      "bytes": 1042,
+      "sha256": "9b7ba452c4b9e6a9ae2d7911d3b311d18015cb561e9b5404dddcaddc2de5e9c1"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/review-two/SOURCE-REVIEW.md",
+      "bytes": 1819,
+      "sha256": "9bf538f4953867e1f08113b6cc94444d18a2e3a59103175ad42a84862c6877ba"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/tests/test_instruction_owner_independent.py",
+      "bytes": 21340,
+      "sha256": "e0c50333ae89e87edd8625f687e6e0942d598e148758cb94f23ad690027f68c4"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/tests/fixture.sql",
+      "bytes": 1437,
+      "sha256": "d94ee18a46f5bd132ac31d322d5ee7d39ed49fb33ec9f32e22a99316697a797d"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/tests/README.md",
+      "bytes": 5498,
+      "sha256": "7a3cc084efb63e7b7c02f8f922c9a0a2d57aeb5b2451d9bc39205a6d6399540c"
+    }
+  ],
+  "required_selected_module_bindings": {
+    "packages.spine.api.console_api": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/candidate01/console_api.py",
+    "packages.spine.api.db": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+    "packages.spine.api.session": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+    "packages.spine.tenancy": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+    "appeal_security_fence": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+    "packages.spine.notify.compose": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+    "packages.spine.approval_lock": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+    "packages.spine.api.app": "packages/spine/api/app.py",
+    "packages.spine.notify.draft": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+    "packages.spine.notify.templates": "packages/spine/notify/templates.py",
+    "packages.spine.criteria.people": "packages/spine/criteria/people.py",
+    "packages.spine.criteria.expand": "packages/spine/criteria/expand.py",
+    "packages.spine.route.resolve": "packages/spine/route/resolve.py"
+  },
+  "qualification": {
+    "ast_parsed": true,
+    "test_methods": [
+      "test_real_http_cookie_identity_render_clear_and_commit",
+      "test_source_fence_precedes_actor_lock_and_typist_is_fresh",
+      "test_disablement_committed_during_source_wait_refuses_the_action",
+      "test_missing_notice_after_wait_prefers_current_auth_over_404",
+      "test_actual_renderer_refusal_restores_the_previous_line",
+      "test_expiry_after_real_render_wait_rolls_back_success_or_refusal",
+      "test_actual_signed_store_refusal_and_expired_cookie_precedence",
+      "test_deferred_fixture_refusal_prevents_success_response_and_commit"
+    ],
+    "test_method_count": 8,
+    "target_imports_executed": false,
+    "tests_executed": false,
+    "sql_executed": false,
+    "runtime_qualified": false,
+    "full_real_app_import_closure_qualified": false,
+    "fixture_independently_reviewed": false,
+    "landing_approval": false
+  },
+  "remaining": [
+    "Complete intact approved runtime/import closure; no fallback repository imports or stubs.",
+    "Named public understand/prompts.py dependency and any sealed resources remain unread and unbound.",
+    "Parent must select exact real schema closure/order and allocate isolated worker/port; none allocated here.",
+    "Independent fixture/harness review and bounded parent execution required before results.",
+    "Other product assess_and_draft callers and full endpoint case permissions remain outside this fixture preparation."
+  ]
+}

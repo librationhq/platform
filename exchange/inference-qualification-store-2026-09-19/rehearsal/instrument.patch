@@ -1,0 +1,151 @@
+--- exchange/understanding-pass-inputs-2026-09-19/rehearsal/run_db-v7.py
++++ exchange/inference-qualification-store-2026-09-19/rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""Prospective captured-input rehearsal; ten whole modules, exact owned DB."""
++"""Fictional qualification-store rehearsal; thirteen whole modules, exact owned DB."""
+ import ast
+ import hashlib
+ import importlib
+@@ -16,9 +16,9 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+-OUTPUT = HERE / 'run03'
+-SELECTION = HERE / 'SELECTION-v7.json'
+-SELECTION_SHA = '0aa8868e6429725d6b3af6800b18c4e33b346d97db356b9268057e2f05eec736'
++OUTPUT = HERE / 'run01'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = '3c59ed93e39066692f05508184cf0f8ce56d5ebd3a70762be7b6ab63a388f2cf'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -64,30 +64,31 @@
+     references(prep)
+     references(selection)
+     imports = {name: bind(item) for name, item in prep['required_selected_modules'].items()}
+-    recipe = prep['schema_recipe']
+-    base = json.loads(snapshot(ROOT / recipe['base_preparation']['path'], recipe['base_preparation']['sha256']))
+-    sql_map = base['schema_setup'][:131] + recipe['append']
+-    if (recipe['field'] != 'schema_setup' or recipe['prefix_count'] != 131
+-            or len(recipe['append']) != 3
++    base = json.loads(snapshot(ROOT / prep['base_preparation']['path'], prep['base_preparation']['sha256']))
++    sql_map = prep['schema_setup']
++    if (prep['base_schema_prefix_count'] != 132 or sql_map[:132] != base['schema_setup'][:132]
++            or len(sql_map) != 134 or sql_map[-2:] != selection['schema_append']
+             or hashlib.sha256(json.dumps(sql_map, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                != prep['schema_materialized_sha256']):
+         raise RuntimeError('Exact reviewed schema recipe differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 10 or len(sql) != 134 or prep['module_count'] != 10
++    if (len(imports) != 13 or len(sql) != 134 or prep['module_count'] != 13
+             or prep['schema_count'] != 134 or len(prep['test_ids']) != 10
+             or len(set(prep['test_ids'])) != 10 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9868
++            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9874
+             or selection['expected_sql_count'] != 134
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+                    for item in imports.values()) != 3):
+         raise RuntimeError('Exact module, SQL, initializer, test or configuration inventory differs.')
+-    if selection['app_username'] != 'spine_app' or selection['app_password'] != prep['configuration']['app_password']:
++    if selection['app_username'] != prep['configuration']['reader_user'] or selection['app_password'] != prep['configuration']['reader_password']:
+         raise RuntimeError('The fictional ordinary-role identity changed.')
+-    rt = prep['runtime_reference']
++    rt = selection['runtime']
++    if prep['runtime_reference'] != rt['manifest']:
++        raise RuntimeError('Maker runtime reference differs from the qualified runtime selection.')
+     if (rt['helper']['sha256'] != PREFLIGHT_SHA or rt['manifest']['sha256'] != RUNTIME_SHA
+             or rt['python']['path'] != str(PYTHON) or rt['python']['sha256'] != PYTHON_SHA
+             or prerequisite_sha != rt['prerequisites'][0]['sha256']):
+@@ -157,7 +158,7 @@
+                 return importlib.util.spec_from_loader(fullname, Loader(), origin=path,
+                     is_package=Path(path).name == '__init__.py')
+             if fullname == 'packages' or fullname.startswith(('packages.', 'appeal_', 'worker_',
+-                    'machine_', 'ratification_', 'publisher_', 'verification_', 'operation_', 'card_authority_', 'pass_input_', 'understanding_pass_')):
++                    'machine_', 'ratification_', 'publisher_', 'verification_', 'operation_', 'card_authority_', 'pass_input_', 'understanding_pass_', 'qualification_')):
+                 raise ImportError('Unselected repository import: ' + fullname)
+             return None
+     sys.meta_path.insert(0, Subjects)
+@@ -166,10 +167,26 @@
+     return sys.modules[selection['test_module']]
+ 
+ 
++def forbidden_locations(selection):
++    locations = {}
++    for item in selection['forbidden_calls']:
++        entry = selection['imports'][item['module']]
++        source = snapshot(entry['path'], entry['sha256']).decode()
++        nodes = [n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef)
++                 and n.name == item['function']]
++        if len(nodes) != 1 or nodes[0].decorator_list or nodes[0].lineno != item['first_line']:
++            raise RuntimeError('An exact forbidden source function changed.')
++        key = entry['path'], item['function'], nodes[0].lineno
++        locations[key] = item['module'] + '.' + item['function']
++    if len(locations) != 5:
++        raise RuntimeError('The finite forbidden-call inventory changed.')
++    return locations
++
++
+ def child(runner_sha, prerequisite_sha, port):
+-    record = {'passed': False, 'audit_refusals': []}
++    record = {'passed': False, 'audit_refusals': [], 'forbidden_calls': []}
+     helper = check = None
+-    items, threads_before = [], None
++    items, threads_before, guard = [], None, None
+     started = time.monotonic()
+     try:
+         helper, runtime, selection, items = bindings(runner_sha, prerequisite_sha)
+@@ -203,16 +220,27 @@
+         record['host_system_images_before'] = []
+         record['native_images_before'] = helper.native_images(runtime, host_observations=record['host_system_images_before'])
+         record['public_default_ca_before_subject'] = public_ca_observation(selection)
+-        test = subject_modules(selection, check)
+-        record['public_default_ca_after_subject'] = public_ca_observation(selection)
+-        # This closure contains no route, worker, provider or anchor source.
+-        # Whole-module import selection rejects those paths; there are no
+-        # uncalled product functions inside a selected module to trace-guard.
+         if (sys.gettrace() is not None or threading.gettrace() is not None
+                 or sys.getprofile() is not None or threading.getprofile() is not None):
+             raise RuntimeError('An ambient trace/profile would obscure this finite rehearsal.')
++        forbidden = forbidden_locations(selection)
++        def guard(frame, event, arg):
++            if event == 'call':
++                name = forbidden.get((frame.f_code.co_filename, frame.f_code.co_name,
++                                      frame.f_code.co_firstlineno))
++                if name is not None:
++                    record['forbidden_calls'].append(name)
++                    raise RuntimeError('Outside finite qualification-store call scope: ' + name)
++            return None
++        sys.settrace(guard)
++        threading.settrace(guard)
++        record['forbidden_call_inventory'] = sorted(forbidden.values())
++        # Actual router/provider/client/runs definitions import under this guard;
++        # no claim that the modules are absent or that this is a general sandbox.
++        test = subject_modules(selection, check)
++        record['public_default_ca_after_subject'] = public_ca_observation(selection)
+         test.configure(admin_dsn=f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+-            app_dsn=f"postgresql://{selection['app_username']}:{selection['app_password']}@127.0.0.1:{port}/postgres?connect_timeout=3")
++            reader_dsn=f"postgresql://{selection['app_username']}:{selection['app_password']}@127.0.0.1:{port}/postgres?connect_timeout=3")
+         suite = unittest.defaultTestLoader.loadTestsFromModule(test)
+         def ids(value):
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+@@ -238,10 +266,14 @@
+             record['threads_after_cleanup'] = [{'name': t.name, 'alive': t.is_alive(), 'daemon': t.daemon}
+                 for t in sorted(observed, key=lambda t: (t.name, t.ident or 0))]
+             record['unexpected_live_threads'] = [t.name for t in threading.enumerate() if t not in threads_before]
+-            record['test_traces_restored'] = sys.gettrace() is None and threading.gettrace() is None
++            record['call_guard_preserved_through_cleanup'] = guard is not None and sys.gettrace() is guard and threading.gettrace() is guard
+             record['test_profiles_restored'] = sys.getprofile() is None and threading.getprofile() is None
+             record['passed'] = bool(record['passed'] and not record['unexpected_live_threads']
+-                and record['test_traces_restored'] and record['test_profiles_restored'])
++                and record['call_guard_preserved_through_cleanup'] and record['test_profiles_restored']
++                and not record['forbidden_calls'])
++        if guard is not None:
++            sys.settrace(None)
++            threading.settrace(None)
+         if check is not None:
+             try:
+                 helper.load_manifest(PREFLIGHT_SHA, RUNTIME_SHA)

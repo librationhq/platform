@@ -1,0 +1,15 @@
+CWD: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-two
+
+Preparation (exit0; finite copies and exact patch reconstruction):
+python3 prepare.py > prepare.txt 2>&1
+
+Candidate DOM cases (exit0;34 passed):
+/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node '/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs' run --configLoader native --config vitest.config.mjs > tests.txt 2>&1
+
+Strict TypeScript (exit0):
+/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node '/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc' -p runtime/web/tsconfig.json > types.txt 2>&1
+
+Predecessor control (exit1, expected;1 selected failure,10 skipped):
+/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node '/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs' run --configLoader native --config baseline.config.mjs -t 'keeps the committed reload control through header and body waits' > baseline-red.txt 2>&1
+
+The baseline copied the same finite56 client sources and unchanged independent probe; only CaseRoom.tsx used the manifest's exact predecessor path/SHA. No maker source was modified.

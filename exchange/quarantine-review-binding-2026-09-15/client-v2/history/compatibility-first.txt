@@ -1,0 +1,673 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/candidate/web
+
+stderr | src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > R3 — a 401 admits the SEAT is needed, never the calm and never blank
+An update to Escalations inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/ReviewConfirm.test.tsx (18 tests) 689ms
+ ✓ src/console/ConsoleShell.test.tsx (16 tests) 766ms
+ ✓ src/console/CaseReadFocus.test.tsx (23 tests) 952ms
+stderr | src/console/QuarantineReview.test.tsx > declared 409 refusal requires explicit leave and a fresh review
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/QuarantineReview.test.tsx > declared 422 refusal requires explicit leave and a fresh review
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/SessionRecoveryFocus.test.tsx (18 tests) 1162ms
+stderr | src/console/QuarantineReview.test.tsx > an old detached final cannot act after a reload invalidates its editor
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/QuarantineReview.test.tsx (37 tests) 2041ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room
+CaseRoom axe incomplete (not passes): [ 'color-contrast' ]
+
+ ✓ src/console/CaseRoom.test.tsx (26 tests) 455ms
+ ✓ src/console/SessionRecoveryCommitGap.test.tsx (9 tests) 729ms
+ ✓ src/console/ApprovalReview.test.tsx (2 tests) 382ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/NoticeActions.test.tsx > reports axe DOM violations and incomplete checks for both exact review surfaces
+Notice actions axe incomplete (not passes): [ 'color-contrast' ]
+
+ ✓ src/console/NoticeActions.test.tsx (40 tests) 2812ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface
+axe escalations: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+stderr | src/console/QuarantineGeneration.test.tsx > manual identical reread keeps stale review visibly disabled, preserves the reason and requires fresh preparation
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/QuarantineGeneration.test.tsx > generation-canceled preparation restores only removed owned focus and cannot displace a fresh preparation
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ❯ src/console/QuarantineGeneration.test.tsx (10 tests | 1 failed) 983ms
+   × a sibling read generation disables an accepted review and requires another preparation 352ms
+   ✓ slow sibling reread keeps the actual other input/draft, then invalid 500 read removes context with owned recovery 100ms
+   ✓ slow sibling reread keeps the actual other input/draft, then invalid 200 read removes context with owned recovery 96ms
+   ✓ a stale preparation after a newer read neither becomes final nor takes outside focus 49ms
+   ✓ the prospective final description is neutral with zero submitted actions 47ms
+   ✓ retained uncertain facts are historical in an optional native disclosure; outcome remains visible 66ms
+   ✓ retained completed facts are historical in an optional native disclosure; outcome remains visible 72ms
+   ✓ manual identical reread keeps stale review visibly disabled, preserves the reason and requires fresh preparation 98ms
+   ✓ generation-canceled preparation restores only removed owned focus and cannot displace a fresh preparation 76ms
+   ✓ failed retained reread removes old rows without taking an outside draft focus 24ms
+ ✓ src/console/QuarantinePredecessor.test.tsx (4 tests) 265ms
+ ✓ src/console/Escalations.test.tsx (104 tests) 3251ms
+ ✓ src/console/ConsoleReadFailure.test.tsx (9 tests) 229ms
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity operator_id changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/CaseReadFailure.test.tsx (4 tests) 260ms
+stderr | src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > a 401 admits the SEAT is needed, never the calm and never blank
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Quarantine inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity handle changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/Quarantine.test.tsx (12 tests) 146ms
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity display_name changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity tenant_id changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity seat changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/SuppressionCauses.test.tsx (27 tests) 116ms
+ ✓ src/console/noticeReview.test.tsx (55 tests) 16ms
+ ✓ src/console/quarantineReview.test.ts (32 tests) 8ms
+ ✓ src/console/DeliveryFailure.test.tsx (12 tests) 72ms
+ ✓ src/console/Dispatch.test.tsx (129 tests) 6823ms
+     ✓ pointer down without release never performs a final act  1005ms
+     ✓ pointer down, waiting, and Enter in an input cannot commit  985ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx (60 tests) 6954ms
+   ✓ legacy 'handoff' final401 propagates before body without claiming cancellation  992ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/QuarantineGeneration.test.tsx > a sibling read generation disables an accepted review and requires another preparation
+TestingLibraryElementError: Unable to find an element with the text: Refreshing quarantine. These records may have changed.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload quarantine[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"escact"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"refused"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mRe-admission recorded.[0m
+          [0m [0m
+          [0mcccccccc-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0mDean Rivera[0m
+          [0m ([0m
+          [0mdean-rivera[0m
+          [0m) · [0m
+          [0mExample Campus · Dean Rivera[0m
+          [0m — admitted · [0m
+          [0meeeeeeee-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0mffffffff-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0m2026-09-15T12:00:00.123456+00:00[0m
+        [36m</p>[39m
+        [36m<details>[39m
+          [36m<summary>[39m
+            [0mReviewed details[0m
+          [36m</summary>[39m
+          [36m<dl[39m
+            [33mclass[39m=[32m"contactreview"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mReport reference[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mcccccccc-0000-4000-8000-000000000001[0m
+            [36m</dd>[39m
+            [36m<dt>[39m
+              [0mActor[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mDean Rivera[0m
+              [0m ([0m
+              [0mdean-rivera[0m
+              [0m) · [0m
+              [0mExample Campus · Dean Rivera[0m
+            [36m</dd>[39m
+            [36m<dt>[39m
+              [0mMachine reason[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mqueue row names no usable source_channel[0m
+              [36m</span>[39m
+            [36m</dd>[39m
+            [36m<dt>[39m
+              [0mSource[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mspine.intake_overflow[0m
+            [36m</dd>[39m
+            [36m<dt>[39m
+              [0mClaimed channel[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mmember_sms[0m
+            [36m</dd>[39m
+            [36m<dt>[39m
+              [0mClaimed tier[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0munverified[0m
+            [36m</dd>[39m
+            [36m<dt>[39m
+              [0mLane at review[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mtripwire_lexicon[0m
+            [36m</dd>[39m
+            [36m<dt>[39m
+              [0mQuarantined at[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0m2026-09-14T12:00:00.123456Z[0m
+            [36m</dd>[39m
+            [36m<dt>[39m
+              [0mYour reason[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0m  the recorded reason was false  [0m
+            [36m</dd>[39m
+            [36m<dt>[39m
+              [0mRecorded reason[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mthe recorded reason was false[0m
+            [36m</dd>[39m
+          [36m</dl>[39m
+        [36m</details>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m2 destroyed · never became a report[0m
+        [36m</div>[39m
+        [36m<div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc high"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0memergency lane · destroyed[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mqueue row names no usable source_channel[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mmember_sms[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0munverified[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mtripwire_lexicon[0m
+              [36m</span>[39m
+              [0m · destroyed [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m11h[0m
+              [36m</span>[39m
+              [0m ago[0m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc high"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0memergency lane · destroyed[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mqueue row names no usable source_channel[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mmember_sms[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0munverified[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mtripwire_lexicon[0m
+              [36m</span>[39m
+              [0m · destroyed [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m11h[0m
+              [36m</span>[39m
+              [0m ago[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mhidden[39m=[32m""[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"put-cccccccc-0000-4000-8000-000000000002"[39m
+                  [36m>[39m
+                    [0mWhy this should not have been destroyed, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"put-cccccccc-0000-4000-8000-000000000002"[39m
+                    [33mvalue[39m=[32m"  the recorded reason was false  "[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mhidden[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview re-admission[0m
+                [36m</button>[39m
+                [36m<section[39m
+                  [33maria-labelledby[39m=[32m"_r_1_-title"[39m
+                [36m>[39m
+                  [36m<h3[39m
+                    [33mid[39m=[32m"_r_1_-title"[39m
+                    [33mtabindex[39m=[32m"-1"[39m
+                  [36m>[39m
+                    [0mReview re-admission[0m
+                  [36m</h3>[39m
+                  [36m<dl[39m
+                    [33mclass[39m=[32m"contactreview"[39m
+                  [36m>[39m
+                    [36m<dt>[39m
+                      [0mReport reference[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mcccccccc-0000-4000-8000-000000000002[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mActor[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mDean Rivera[0m
+                      [0m ([0m
+                      [0mdean-rivera[0m
+                      [0m) · [0m
+                      [0mExample Campus · Dean Rivera[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mMachine reason[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"mono"[39m
+                      [36m>[39m
+                        [0mqueue row names no usable source_channel[0m
+                      [36m</span>[39m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mSource[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mspine.intake_overflow[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mClaimed channel[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mmember_sms[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mClaimed tier[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0munverified[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mCurrent lane[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mtripwire_lexicon[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mQuarantined at[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m2026-09-14T12:00:00.123456Z[0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mYour reason[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0m  the recorded reason was false  [0m
+                    [36m</dd>[39m
+                    [36m<dt>[39m
+                      [0mRecorded reason[0m
+                    [36m</dt>[39m
+                    [36m<dd>[39m
+                      [0mthe recorded reason was false[0m
+                    [36m</dd>[39m
+                  [36m</dl>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"wnote"[39m
+                  [36m>[39m
+                    [36m<b>[39m
+                      [0mIt goes back through the real intake door.[0m
+                    [36m</b>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"wmeta"[39m
+                    [36m>[39m
+                      [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+                    [36m</span>[39m
+                  [36m</p>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"refused"[39m
+                    [33mrole[39m=[32m"status"[39m
+                  [36m>[39m
+                    [0mThe proposal changed. Return to editing and review it again.[0m
+                  [36m</p>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mBack to edit[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"ghost"[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mCancel review[0m
+                    [36m</button>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"_r_1_-actor"[39m
+                      [33maria-label[39m=[32m"Re-admit this report"[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mRe-admit this report[0m
+                      [36m<small[39m
+                        [33mid[39m=[32m"_r_1_-actor"[39m
+                      [36m>[39m
+                        [0mActing as [0m
+                        [0mDean Rivera[0m
+                        [0m ([0m
+                        [0mdean-rivera[0m
+                        [0m) · reason required[0m
+                      [36m</small>[39m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</section>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/QuarantineGeneration.test.tsx:29:16
+     27|  const w=await mount([qrow(),qrow(OTHER)]),b=await open(OTHER),old=wit…
+     28|  w.state.read=()=>r.promise;await confirm();await screen.findByText(/R…
+     29|  expect(screen.getByText('Refreshing quarantine. These records may hav…
+       |                ^
+     30|  expect((old as HTMLButtonElement).disabled).toBe(true);fireEvent.clic…
+     31|  await act(async()=>r.resolve(response({quarantined:[qrow(OTHER)]})))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 20 passed (21)
+      Tests  1 failed | 646 passed (647)
+   Start at  04:44:05
+   Duration  8.53s (transform 2.18s, setup 0ms, import 5.73s, tests 29.11s, environment 13.85s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/tests-final.json

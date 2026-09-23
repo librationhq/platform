@@ -1,0 +1,111 @@
+--- exchange/inference-attention-2026-09-23/budget-integration-preparation/pipeline.py
++++ exchange/inference-attention-2026-09-23/budget-integration-preparation/candidate02/pipeline.py
+@@ -351,7 +351,20 @@
+         owner.active=True
+     control=None
+     observed_controls=[]
++    # One shared opportunity for the new finalization/visibility work only;
++    # existing receipt/round scheduling is not silently redesigned here.
++    finalization_deadline=None
++    checkpoint_visibility=None
+     try:
++        finalization_deadline=time.monotonic()+5.0
++        from inference_captured_finalization import checkpoint_visibility
++        for item in tuple(owner.finalizations.values()):
++            if item.handle.tenant_id != UUID(str(tenant_id)):continue
++            try:
++                checkpoint_visibility(item,dsn=persistence_dsn,deadline=finalization_deadline)
++            except BaseException as exc:
++                item.visibility_error=type(exc).__name__
++                if not isinstance(exc,Exception) and control is None:control=exc
+         # The lease's caller owns its connection. Observe a confirmed close;
+         # never close someone else's connection merely to clear this status.
+         with owner.lock:
+@@ -419,7 +432,8 @@
+         for pass_id,item in tuple(owner.finalizations.items()):
+             if item.handle.tenant_id != UUID(str(tenant_id)):continue
+             try:
+-                if reconcile_finalization(item,dsn=persistence_dsn):retire(runtime,item)
++                if reconcile_finalization(item,dsn=persistence_dsn,deadline=finalization_deadline):
++                    retire(runtime,item)
+             except BaseException as exc:
+                 item.error_kind=type(exc).__name__
+                 if not isinstance(exc,Exception) and control is None:control=exc
+@@ -428,8 +442,15 @@
+         if control is None:raise
+     finally:
+         try:
++            for item in tuple(owner.finalizations.values()) if checkpoint_visibility is not None else ():
++                if item.handle.tenant_id != UUID(str(tenant_id)):continue
++                try:
++                    checkpoint_visibility(item,dsn=persistence_dsn,deadline=finalization_deadline)
++                except BaseException as exc:
++                    item.visibility_error=type(exc).__name__
++                    if not isinstance(exc,Exception) and control is None:control=exc
++        finally:
+             with owner.lock:owner.active=False
+-        finally:
+             if control is not None:
+                 # First selected control propagates only after the bounded
+                 # cleanup opportunity. Retained slots cannot replay it next beat.
+@@ -1868,21 +1889,35 @@
+             persistence_dsn=persistence_dsn, state=state)
+ 
+ 
++def _land_the_card_owned(write_conn, tenant_id, card_id, deadline_s: float, *, state=None) -> bool:
++    """One exact current-head state/event transition under the actual owner."""
++    if not _effect_is_current(write_conn, tenant_id, card_id, state):
++        return False
++    with write_conn.cursor() as cur:
++        cur.execute('SELECT base FROM spine.cards WHERE tenant_id=%s AND card_id=%s FOR UPDATE',
++            (tenant_id,card_id))
++        row=cur.fetchone()
++        if row is None or row[0] not in ('understanding','triage_review'):
++            return False
++        if state is None or state.handle is None:
++            _assert_legacy_unclaimed(write_conn,tenant_id,card_id)
++        if row[0]=='triage_review':
++            return True  # actual same-owner check: never emit a repeat landing event
++        cur.execute("UPDATE spine.cards SET base='triage_review' WHERE tenant_id=%s "
++            "AND card_id=%s AND base='understanding' RETURNING card_id",(tenant_id,card_id))
++        changed=cur.fetchone()
++        if changed is None or str(changed[0])!=str(card_id):
++            raise ValueError('The raw-card transition did not retain its locked card.')
++        payload={'cause':'card_deadline','card_landing_seconds':deadline_s,
++            '_actor':{'type':'system_job','ref':'understand.pipeline'}}
++        cur.execute('INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) '
++            'VALUES(%s,%s,%s,%s)',(tenant_id,card_id,'understand.card_landed',json.dumps(payload)))
++    return True
++
++
+ def _land_the_card(conn, tenant_id, card_id, deadline_s: float, *, persistence_dsn: str, state=None) -> bool:
+-    payload = {'cause': 'card_deadline', 'card_landing_seconds': deadline_s, '_actor': {'type': 'system_job', 'ref': 'understand.pipeline'}}
+-    encoded_payload = json.dumps(payload)
+-    with _persistence_unit(conn, persistence_dsn=persistence_dsn, tenant_id=tenant_id, admission=True) as write_conn:
+-        if not _effect_is_current(write_conn, tenant_id, card_id, state):
+-            return False
+-        with write_conn.cursor() as cur:
+-            cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (tenant_id, card_id, 'understand.card_landed', encoded_payload))
+-            cur.execute("UPDATE spine.cards SET base = 'triage_review' WHERE tenant_id = %s AND card_id = %s AND base = 'understanding'", (tenant_id, card_id))
+-            if cur.rowcount == 0:
+-                cur.execute('SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s', (tenant_id, card_id))
+-                now = cur.fetchone()[0]
+-                if now != 'triage_review':
+-                    raise ValueError(f'the landing found the card in {now!r}, not `understanding` — the deadline promise did NOT reach the operator')
+-    return True
++    with _persistence_unit(conn,persistence_dsn=persistence_dsn,tenant_id=tenant_id,admission=True) as write_conn:
++        return _land_the_card_owned(write_conn,tenant_id,card_id,deadline_s,state=state)
+ 
+ 
+ def _run_pass(conn, *, tenant_id: str, card_id: str, call, prompts: dict[str, str] | Callable[[str, dict], str], input_refs: list[str], model_for: Callable[[str], tuple[str, str]], taxonomy_release: str, persistence_dsn: str, health: ProviderHealth | None=None, provider: str | None=None, graph_release: str | None=_READ_THE_GRAPH_RELEASE, state=None) -> dict:
+@@ -2016,7 +2051,9 @@
+     _require_persistence_entry(conn,persistence_dsn=persistence_dsn,tenant_id=tenant_id)
+     if state.handle is None or str(state.handle.card_id)!=str(card_id):
+         raise PassBasisUnavailable('Captured finalization requires its original pass.')
+-    owner=begin(state.runtime,handle=state.handle,conclusion_id=state.conclusion_id,request=request)
++    owner=begin(state.runtime,handle=state.handle,conclusion_id=state.conclusion_id,request=request,
++        landing_deadline=state.started_at+BUDGETS['card_landing_seconds'],
++        landing_seconds=BUDGETS['card_landing_seconds'])
+     state.finalization=owner
+     state.conclusion_intent=('captured_finalization',str(owner.conclusion_id),request.kind)
+     execute(owner,dsn=persistence_dsn)

@@ -1,0 +1,35 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/client/review-one/web
+
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > uses only the same-origin read route, cookie, no-store and opaque query 16ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > retains an empty authorized page without inventing completeness or care 1ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > keeps recorded, absent and unavailable dispositions distinct 1ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > keeps live notice state and withheld text separate from creation cutoff 1ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > rejects each different tenant, member and current session 3ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > rejects invalid caller scope, kind and cursor before fetching 1ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > rejects wrong version, kind, coverage and hidden envelope fields 1ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > rejects overfull pages, duplicate objects and malformed report projections 1ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > rejects impossible or unzoned timestamps without erasing live-state timing 3ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > bounds guidance in Unicode code points and does not truncate signed words 3ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > accepts six closed delivery entries and rejects unsupported reach claims 1ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > accepts a full bounded page even when JSON escaping expands every guidance item 21ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > rejects draft lifecycle, hidden notice fields and unavailable authority with guidance 1ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > maps failure statuses without consuming or exposing server error text 1ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > rejects malformed JSON, wrong content type, caching and redirects 0ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > rejects an already aborted read before transport starts 0ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > settles abort even when transport ignores its signal and resolves late 0ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > rejects a superseded same-scope response instead of publishing it 0ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > cancels body decoding and rejects disposed-reader reuse 0ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > times out an ignored request without retrying 2ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > checks cancellation again as a decoded result crosses the final async return 0ms
+ ✓ src/memberRecord.test.ts > member retained-record read adapter > copies request scope and returns an isolated immutable projection without storage or logs 0ms
+ ✓ src/memberRecord.review.test.ts > supersedes a decoded old-scope page and retains cancellation ownership for its pending successor 15ms
+ ✓ src/memberRecord.review.test.ts > observes caller abort at the decoded page final-return boundary without exposing its reason 1ms
+ ✓ src/memberRecord.review.test.ts > keeps one-microsecond ordering while allowing a disposition read later than the read-start clock 1ms
+
+ Test Files  2 passed (2)
+      Tests  25 passed (25)
+   Start at  19:56:58
+   Duration  280ms (transform 30ms, setup 0ms, import 47ms, tests 79ms, environment 0ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/client/review-one/run01/vitest.json

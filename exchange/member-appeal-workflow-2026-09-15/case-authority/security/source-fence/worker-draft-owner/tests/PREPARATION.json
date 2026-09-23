@@ -1,0 +1,167 @@
+{
+  "scope": "T0/off-cliff independent unexecuted actual-PG draft adapter test preparation",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-draft-owner/candidate01/worker.py",
+      "bytes": 95523,
+      "sha256": "716940421897f492264df92fae6077c5df0c9b2f3addcb54cb9f4c28ef6fa980"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-draft-owner/candidate01/SOURCE-BINDINGS.json",
+      "bytes": 4015,
+      "sha256": "8d494dff53853e1f9688ed1b094ecf4b39b113f4a0c7394c35ca416233a3c251"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+      "bytes": 12881,
+      "sha256": "365f5aa96f7c7d57f222882651a32571dcad0f55428a1c6b344650180f769c69"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+      "bytes": 49887,
+      "sha256": "d04e4b0d17c20ebdb2db4bf19b9d0274ba2c39fe5615183711d322dc75cf4fc6"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+      "bytes": 2884,
+      "sha256": "569ecba0f04fa5327f4c507187d0571a98a37742be21a6e3cc9aca88f885f781"
+    },
+    {
+      "path": "packages/spine/criteria/people.py",
+      "bytes": 68456,
+      "sha256": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d"
+    },
+    {
+      "path": "packages/spine/criteria/expand.py",
+      "bytes": 27315,
+      "sha256": "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b"
+    },
+    {
+      "path": "packages/spine/route/resolve.py",
+      "bytes": 19659,
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d"
+    },
+    {
+      "path": "packages/spine/notify/templates.py",
+      "bytes": 30563,
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83"
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "bytes": 7056,
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+      "bytes": 22411,
+      "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/tests/test_instruction_owner_independent.py",
+      "bytes": 21340,
+      "sha256": "e0c50333ae89e87edd8625f687e6e0942d598e148758cb94f23ad690027f68c4"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/tests/fixture.sql",
+      "bytes": 1437,
+      "sha256": "d94ee18a46f5bd132ac31d322d5ee7d39ed49fb33ec9f32e22a99316697a797d"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-draft-owner/tests/test_worker_draft_owner_independent.py",
+      "bytes": 16683,
+      "sha256": "027ddea9b47e3936bbc4b9dd91c64e192c38dcdb04dc3291c040f72d249d71e1"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-draft-owner/tests/fixture.sql",
+      "bytes": 2137,
+      "sha256": "8f43c478b09c2ec134c525eb7f4bad15e0c862bf1d040085d58eb877269142e9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-draft-owner/tests/README.md",
+      "bytes": 4444,
+      "sha256": "777d94941c040a9f126068ed3f9bb1007cd31dec30943e2e3c7fa0cf3971db47"
+    }
+  ],
+  "required_selected_module_bindings": {
+    "packages.spine.tenancy": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+    "appeal_security_fence": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+    "packages.spine.notify.draft": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+    "packages.spine.notify.compose": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+    "packages.spine.approval_lock": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+    "packages.spine.criteria.people": "packages/spine/criteria/people.py",
+    "packages.spine.criteria.expand": "packages/spine/criteria/expand.py",
+    "packages.spine.route.resolve": "packages/spine/route/resolve.py",
+    "packages.spine.notify.templates": "packages/spine/notify/templates.py"
+  },
+  "adapter_extraction_contract": {
+    "owner": "Future separately reviewed root-owned instrument; none created or executed here.",
+    "module_alias": "worker_draft_owner",
+    "source": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-draft-owner/candidate01/worker.py",
+    "source_sha256": "716940421897f492264df92fae6077c5df0c9b2f3addcb54cb9f4c28ef6fa980",
+    "function_source_sha256": {
+      "_require_draft_database": "236d54d9410db4a68d6e2916671186424ffc2b56c941938ce6109c8d1cb7c9bb",
+      "_assess_and_draft_owned": "fb0520a4dd3fafff22f9d1a5044ec6cd01672a4badd3aa9504edddbbb207172d"
+    },
+    "functions": [
+      "_require_draft_database",
+      "_assess_and_draft_owned"
+    ],
+    "future_annotations": "Preserve original from __future__ import annotations declaration.",
+    "actual_globals": [
+      "psycopg",
+      "datetime.datetime as datetime",
+      "packages.spine.tenancy.TenantContextError",
+      "packages.spine.tenancy.assert_session_tenant",
+      "packages.spine.tenancy.tenant_transaction",
+      "packages.spine.notify.draft.assess_and_draft"
+    ],
+    "full_worker_import_or_qualification": false
+  },
+  "static_checks": {
+    "test_AST_parsed": true,
+    "prepared_methods": [
+      "test_real_ordinary_draft_commits_and_preserves_legacy_session",
+      "test_zero_recipient_assessment_is_committed_without_a_notice",
+      "test_existing_input_transaction_is_not_committed_rolled_back_or_closed",
+      "test_missing_or_different_legacy_tenant_refuses_before_checkout",
+      "test_missing_dsn_never_attempts_a_connection",
+      "test_new_checkout_inherited_tenant_is_refused_even_when_it_matches",
+      "test_actual_late_factory_fault_rolls_back_every_new_draft_write"
+    ],
+    "prepared_method_count": 7
+  },
+  "qualification": {
+    "target_imports_executed": false,
+    "SQL_executed": false,
+    "tests_executed": false,
+    "full_import_closure_qualified": false,
+    "runtime_available": false,
+    "independent_fixture_review_complete": false,
+    "worker_upstream_callers_qualified": false,
+    "production_or_landing_approval": false
+  },
+  "limits": [
+    "No worker/port allocated. Explicit loopback admin/app DSNs required.",
+    "Real renderer/criteria imports remain incomplete; unread prompt dependency is not stubbed.",
+    "Exact actual SQL order, complete intact imports and parent cleanup instrument must be reviewed before running.",
+    "Late trigger and explicit retry are fictional rollback instrumentation, not product policy or durable recovery.",
+    "Upstream legacy walk/routing under source guards, stale route binding and durable draft recovery remain unresolved."
+  ]
+}

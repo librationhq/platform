@@ -1,0 +1,9 @@
+{
+  "all48_candidate_runtime_bindings_exact": true,
+  "actual_original_presence_absence_bindings_unchanged": true,
+  "prior_refusal_and_probes_unchanged": true,
+  "D10_sha256": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9",
+  "old_refusal_sha256": "07977cd04921bcbca0a318fce47aeb38532aaa54465300c6e4f6d9af0ffcd1eb",
+  "old_temporal_probe_sha256": "2749ab9a0cd9f0ea6f9e0e8d39c80cd75d531bda7041cbf7f2fc0fcb1c799046",
+  "live_readme_sha256": "315724a487868f376bae2013a00d2f157e84a9876b198acdfa58bbd1c52853df"
+}

@@ -1,0 +1,55 @@
+{
+  "verdict": "PASS; prior bounded approval unchanged",
+  "subject_manifest_sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "artifacts": {
+    "SUPPLEMENTARY-REPORT.md": "21308e77b4ba80329a8f14a014938b0e1683f3793d39ca94e65b69c520874ee2",
+    "EXTRA-RUN-PLAN.json": "9f46acf4a19592c0709b56948c4a97b877ba57153ec44893dda0bf4a31fa2f41",
+    "EXTRA-RUN-PLAN-V2.json": "bb7704953609503543a57bc9542b2d98a7343c878d3c53e7d3844a58a79f0879",
+    "test_transaction_identity.py": "6db391aa8f99338ea5a118cdab192accae76c042bdf3422c806aa96a9bd11906",
+    "test_transaction_identity_v2.py": "bea71fa074d6b320f14301830f30aada0828c8b7d971eec63f5d42cb981a43cf",
+    "run-extra.py": "a712ae0d85077bf8e89f591589f8203616d4eb568d92c177b49ab6429ce3117b",
+    "run-extra-v2.py": "d3c40562e64c7e36f4b70c32b5c6941e2f834b438d737ea03114caef5f7de747",
+    "run-extra-01/inputs.json": "dc4d0a4d479e992e739ee5fabb0dd8bf4ff69b39c0c9585a6b475fdf5dea34ba",
+    "run-extra-01/sources.json": "cd1bd397820b643de10ae99e1a206fa347d4b9a3cd435529dcde096905fc3d24",
+    "run-extra-01/tests.txt": "22e6d699b3d33f39d03efeb3587bfbcc9154c68a1c19b870c2787f74f6b574a5",
+    "run-extra-01/results.json": "e5c4c90344841206a90bc433400da819855ea2deca5ff657772287fadb936462",
+    "run-extra-02/inputs.json": "a2163fe500b0619c874e043362320b4b50180a3ab79e5b67d6982fd728db3895",
+    "run-extra-02/sources.json": "cd1bd397820b643de10ae99e1a206fa347d4b9a3cd435529dcde096905fc3d24",
+    "run-extra-02/tests.txt": "b174220d606be141a10ddc513aeb69af3731d35d478e14ec622b983624a7b586",
+    "run-extra-02/results.json": "f0c6a1033f44898855fe199ba45dfc091f45c7f80bc07e0dc191b94a6ea63d9f"
+  },
+  "prior_unchanged": {
+    "exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/REPORT.md": "5e2e1359992bff2ef3c10ebe7dd90dcb42c8601cf1be5205bf7874795a65ee25",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/evidence.json": "619bd008efb2e99b4b6b3198249c15be85616dc4757a68ad4f6b02e17be51821",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/run-01/results.json": "9e895265b14de05e40d8339757dc9aef6c91a1f03ad7e3a3e257c70a8686706f",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/REPORT.md": "46e55b2dbe2cd7f9cbe727cfc3f754aa73bd431c6c3608b7bdb8cf927fa21306",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/final-binding.json": "7f34df2a89d64b599ca36012d003bba9da2c1ddf6eee50861f1fc4eaa56417d7",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py": "224026c5ea410ba9bafcdda9c90e49d4c47e8ff2810bfce981bda27fd30a3c9e",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/run_env.py": "25158c54d09a4e9b32764a99818f22b942b73f3cb39208209bf7f096e10428d7"
+  },
+  "runs": {
+    "original_successor_nine": {
+      "methods": 9,
+      "passed": 9
+    },
+    "supplementary_initial": {
+      "methods": 1,
+      "errors": 1,
+      "assertion_failures": 0,
+      "classification": "reviewer NULL fixture violates inherited NOT NULL"
+    },
+    "supplementary_corrected": {
+      "methods": 1,
+      "passed": 1,
+      "completed_subcases": [
+        "report",
+        "quarantine"
+      ],
+      "errors": 0,
+      "failures": 0
+    }
+  },
+  "supplementary_unchanged_inputs_per_run": 312,
+  "worker_absent_after_both": true,
+  "live_handles": 0
+}

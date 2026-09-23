@@ -1,0 +1,173 @@
+{
+  "methods": 2,
+  "selected": [
+    "probes.QuarantineSeam.test_null_empty_and_blank_remain_anonymous_and_private",
+    "probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type"
+  ],
+  "failures": [],
+  "errors": [],
+  "observations": [
+    {
+      "case": "anonymous",
+      "value": null,
+      "review": 200,
+      "final": 200,
+      "stored_reporter_ref": null
+    },
+    {
+      "case": "anonymous",
+      "value": "",
+      "review": 200,
+      "final": 200,
+      "stored_reporter_ref": null
+    },
+    {
+      "case": "anonymous",
+      "value": " \t\u3000 ",
+      "review": 200,
+      "final": 200,
+      "stored_reporter_ref": null
+    },
+    {
+      "case": "reporter-type",
+      "value": false,
+      "get": 200,
+      "review": 200,
+      "target_readmittable": true,
+      "final": 200,
+      "final_body": {
+        "format": "quarantine-readmit-result/v1",
+        "quarantine_id": "4fdff8e8-5ada-4e3e-b4fd-23853c0d348d",
+        "actor": {
+          "operator_id": "b309caa3-b97f-43c8-a7de-36ec815493d8",
+          "handle": "dean-rivera",
+          "display_name": "Dean Rivera",
+          "tenant_id": "00000000-0000-4000-8000-000000000001",
+          "seat": "Meridian Ridge University (synthetic) \u00b7 Dean Rivera"
+        },
+        "reason": "\u00a0 The fictional intake defect was corrected. \u3000",
+        "recorded_reason": "The fictional intake defect was corrected.",
+        "readmitted_by": "dean-rivera",
+        "readmitted_at": "2026-09-15T06:23:34.823227+00:00",
+        "disposition": "admitted",
+        "card_id": "25e965bf-5303-4346-9b32-29c4614fb481",
+        "report_id": "f292cbea-b92b-4568-ab47-8afb0759fdb6"
+      },
+      "unchanged_after_final": false
+    },
+    {
+      "case": "reporter-type",
+      "value": 0,
+      "get": 200,
+      "review": 200,
+      "target_readmittable": true,
+      "final": 200,
+      "final_body": {
+        "format": "quarantine-readmit-result/v1",
+        "quarantine_id": "fffa0636-245f-459f-8465-f7c506033d9e",
+        "actor": {
+          "operator_id": "b309caa3-b97f-43c8-a7de-36ec815493d8",
+          "handle": "dean-rivera",
+          "display_name": "Dean Rivera",
+          "tenant_id": "00000000-0000-4000-8000-000000000001",
+          "seat": "Meridian Ridge University (synthetic) \u00b7 Dean Rivera"
+        },
+        "reason": "\u00a0 The fictional intake defect was corrected. \u3000",
+        "recorded_reason": "The fictional intake defect was corrected.",
+        "readmitted_by": "dean-rivera",
+        "readmitted_at": "2026-09-15T06:23:35.065279+00:00",
+        "disposition": "admitted",
+        "card_id": "e959b559-49ec-404f-bc75-40f4928e3985",
+        "report_id": "3fa6c43b-39ca-437e-9d8b-06d23b128ea7"
+      },
+      "unchanged_after_final": false
+    },
+    {
+      "case": "reporter-type",
+      "value": [],
+      "get": 200,
+      "review": 200,
+      "target_readmittable": true,
+      "final": 200,
+      "final_body": {
+        "format": "quarantine-readmit-result/v1",
+        "quarantine_id": "7a6cbb1d-6d3d-4c4d-85ef-6a384d51453f",
+        "actor": {
+          "operator_id": "b309caa3-b97f-43c8-a7de-36ec815493d8",
+          "handle": "dean-rivera",
+          "display_name": "Dean Rivera",
+          "tenant_id": "00000000-0000-4000-8000-000000000001",
+          "seat": "Meridian Ridge University (synthetic) \u00b7 Dean Rivera"
+        },
+        "reason": "\u00a0 The fictional intake defect was corrected. \u3000",
+        "recorded_reason": "The fictional intake defect was corrected.",
+        "readmitted_by": "dean-rivera",
+        "readmitted_at": "2026-09-15T06:23:35.309647+00:00",
+        "disposition": "admitted",
+        "card_id": "a208847e-789a-4396-9bbc-9a2d3a0c1894",
+        "report_id": "3195c22b-e41c-49c5-ad7c-1049f8fa9376"
+      },
+      "unchanged_after_final": false
+    },
+    {
+      "case": "reporter-type",
+      "value": {},
+      "get": 200,
+      "review": 200,
+      "target_readmittable": true,
+      "final": 200,
+      "final_body": {
+        "format": "quarantine-readmit-result/v1",
+        "quarantine_id": "a1a2ea67-e76a-44ac-8e01-233b67415c8d",
+        "actor": {
+          "operator_id": "b309caa3-b97f-43c8-a7de-36ec815493d8",
+          "handle": "dean-rivera",
+          "display_name": "Dean Rivera",
+          "tenant_id": "00000000-0000-4000-8000-000000000001",
+          "seat": "Meridian Ridge University (synthetic) \u00b7 Dean Rivera"
+        },
+        "reason": "\u00a0 The fictional intake defect was corrected. \u3000",
+        "recorded_reason": "The fictional intake defect was corrected.",
+        "readmitted_by": "dean-rivera",
+        "readmitted_at": "2026-09-15T06:23:35.541732+00:00",
+        "disposition": "admitted",
+        "card_id": "00b4df97-2b51-4d01-a586-8ef9fc56ed74",
+        "report_id": "a664ed4e-2c91-4a58-9865-9918bb58fc11"
+      },
+      "unchanged_after_final": false
+    },
+    {
+      "case": "reporter-type",
+      "value": 5550101,
+      "get": 200,
+      "review": 200,
+      "target_readmittable": true,
+      "final": 500,
+      "final_body": null,
+      "unchanged_after_final": true
+    },
+    {
+      "case": "reporter-type",
+      "value": {
+        "private": "5550199"
+      },
+      "get": 200,
+      "review": 200,
+      "target_readmittable": true,
+      "final": 500,
+      "final_body": null,
+      "unchanged_after_final": true
+    }
+  ],
+  "seconds": 19.007144334027544,
+  "input_changes": [],
+  "worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "label": "overflow-classification-review-two-20260915-4318",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Independent historical127 component/caller diagnostic only; fixture-only overflow DELETE grant; no deployment qualification."
+}

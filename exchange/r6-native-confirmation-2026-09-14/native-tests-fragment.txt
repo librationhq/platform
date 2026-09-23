@@ -1,0 +1,148 @@
+// R6 replaces only the superseded timer assertions. The read, named-person,
+// high-need, refusal, age and necessary axe coverage above/below is preserved.
+describe('R6 — review a contact claim, then confirm with native activation', () => {
+  const fill = (container: HTMLElement, reason = 'Fictional contact assertion.') =>
+    fireEvent.change(container.querySelector('.reasonin')!, { target: { value: reason } })
+  const open = async (view: Awaited<ReturnType<typeof withAct>>) => {
+    fill(view.container)
+    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
+    return await view.findByRole('button', { name: 'Close this contact task' })
+  }
+
+  it('offers no act without the witnessed seat', async () => {
+    const view = await withAct(null)
+    expect(view.queryByRole('button')).toBeNull()
+    expect(view.container.querySelector('.reasonin')).toBeNull()
+    expect(view.container.textContent).toContain('Asking is free')
+    expect(view.container.textContent).toContain('esc-to-close')
+  })
+
+  it('requires a visible reason and never starts on pointer-down or time passage', async () => {
+    const view = await withAct()
+    const opener = view.getByRole('button', { name: 'Review contact claim' }) as HTMLButtonElement
+    expect(opener.disabled).toBe(true)
+    fill(view.container, '\u200b\u2060')
+    expect(opener.disabled).toBe(true)
+    fill(view.container)
+    expect(opener.disabled).toBe(false)
+    vi.useFakeTimers()
+    fireEvent.pointerDown(opener)
+    fireEvent.pointerCancel(opener)
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
+    expect(view.calls.filter(c => c.init?.method === 'POST')).toHaveLength(0)
+    vi.useRealTimers()
+  })
+
+  it('opens a distinct server review without closing, focusing its heading not its final button', async () => {
+    const view = await withAct()
+    const opener = view.getByRole('button', { name: 'Review contact claim' })
+    const final = await open(view)
+    expect(final).not.toBe(opener)
+    expect(document.activeElement).toBe(view.getByRole('heading', { name: 'Review contact claim' }))
+    expect(view.container.querySelector('.contactreview')!.textContent).toContain(SEAT.display_name)
+    expect(view.container.querySelector('.contactreview')!.textContent).toContain(SEAT.operator_id)
+    expect(view.container.querySelector('.contactreview')!.textContent).toContain(TASK)
+    expect(view.container.querySelector('.contactreview')!.textContent).toContain(N1)
+    expect(view.container.textContent).toContain('One person comes off the last inch.')
+    expect(view.container.textContent).toContain('never a delivery the wire proved')
+    expect(view.container.textContent).not.toContain('The hold is the weight.')
+    expect(view.container.textContent).not.toContain('· sealed')
+    expect(posts(view.calls)).toHaveLength(0)
+  })
+
+  it('posts the reviewed reason and commitment once, with no caller-chosen resolver', async () => {
+    const view = await withAct()
+    const final = await open(view)
+    act(() => {
+      final.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      final.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    await waitFor(() => expect(posts(view.calls)).toHaveLength(1))
+    expect(posts(view.calls)[0].url).toBe(`/api/console/escalations/${TASK}/resolve`)
+    expect(JSON.parse(String(posts(view.calls)[0].init?.body))).toEqual({
+      reason: 'Fictional contact assertion.', review_commitment: COMMITMENT,
+    })
+    expect(posts(view.calls)[0].init?.method).toBe('POST')
+  })
+
+  it('Back to edit preserves the reason; Cancel review clears it; neither closes', async () => {
+    const view = await withAct()
+    await open(view)
+    fireEvent.click(view.getByRole('button', { name: 'Back to edit' }))
+    expect((view.getByLabelText('How you reached them, in your words') as HTMLInputElement).value)
+      .toBe('Fictional contact assertion.')
+    expect(document.activeElement).toBe(view.getByRole('button', { name: 'Review contact claim' }))
+    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
+    await view.findByRole('button', { name: 'Close this contact task' })
+    fireEvent.click(view.getByRole('button', { name: 'Cancel review' }))
+    expect((view.getByLabelText('How you reached them, in your words') as HTMLInputElement).value).toBe('')
+    expect(posts(view.calls)).toHaveLength(0)
+  })
+
+  it('does not cancel normal Enter or Space events; key events alone do not invent native clicks in jsdom', async () => {
+    const view = await withAct()
+    const final = await open(view)
+    for (const key of ['Enter', ' ']) {
+      expect(fireEvent.keyDown(final, { key })).toBe(true)
+      expect(fireEvent.keyUp(final, { key })).toBe(true)
+    }
+    expect(posts(view.calls)).toHaveLength(0)
+    // Explicit platform click simulation, not a real browser/AT assertion.
+    fireEvent.click(final, { detail: 0 })
+    await waitFor(() => expect(posts(view.calls)).toHaveLength(1))
+  })
+
+  it('refuses confirmation after an observed reason change and requires a new review', async () => {
+    const view = await withAct()
+    const final = await open(view) as HTMLButtonElement
+    fill(view.container, 'A materially different fictional account.')
+    expect(final.disabled).toBe(true)
+    expect(view.container.textContent).toContain('The proposal changed')
+    fireEvent.click(final)
+    expect(posts(view.calls)).toHaveLength(0)
+  })
+
+  it.each(['operator_id', 'tenant_id', 'handle', 'display_name', 'seat'] as const)(
+    'invalidates an open review when the observed actor %s changes', async (field) => {
+      const view = await withAct()
+      const final = await open(view) as HTMLButtonElement
+      view.rerender(<main className="console"><Escalations seat={{ ...SEAT, [field]: `${SEAT[field]}-changed` }} /></main>)
+      expect(final.disabled).toBe(true)
+      fireEvent.click(final)
+      expect(posts(view.calls)).toHaveLength(0)
+    })
+
+  it('shows a definite server refusal; another attempt requires another review', async () => {
+    const view = await withAct(SEAT, [{ detail: 'Fictional task already closed by another operator.' }, 409])
+    fireEvent.click(await open(view))
+    await view.findByText('Fictional task already closed by another operator.')
+    expect(view.container.textContent).toContain('esc-to-close')
+    expect((view.getByRole('button', { name: 'Close this contact task' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(posts(view.calls)).toHaveLength(1)
+    fireEvent.click(view.getByRole('button', { name: 'Back to edit' }))
+    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
+    await view.findByRole('button', { name: 'Close this contact task' })
+    expect(view.calls.filter(c => c.url.endsWith('/resolve-review'))).toHaveLength(2)
+    expect(posts(view.calls)).toHaveLength(1)
+  })
+
+  it.each([500, 502, 503])('keeps an uncertain %s outcome locked, even after dismissing or editing', async (status) => {
+    const view = await withAct(SEAT, [{}, status])
+    fireEvent.click(await open(view))
+    await view.findByText(/The close request’s outcome is unknown/)
+    fireEvent.click(view.getByRole('button', { name: 'Back to edit' }))
+    fill(view.container, 'Another fictional value cannot clear uncertainty.')
+    expect((view.getByRole('button', { name: 'Review contact claim' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(view.container.textContent).toContain('outcome is unknown')
+    expect(posts(view.calls)).toHaveLength(1)
+  })
+
+  it('rereads only after the accepted act and never removes a row from local memory', async () => {
+    const view = await withAct()
+    fireEvent.click(await open(view))
+    await waitFor(() => expect(view.calls.filter(c => !c.init?.method)).toHaveLength(2))
+    expect(view.container.querySelector('.breakage')).toBeNull()
+    await waitFor(() => expect(view.container.textContent).toContain('esc-to-close'))
+  })
+})
+

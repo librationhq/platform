@@ -1,0 +1,27 @@
+# Independent HTTP dependency preflight readiness
+
+2026-09-19 — `/root/retention_schedule_review`; T0/off-cliff static review. I made neither the runtime manifest, preflight nor v2 correction. Only this report changed. **READY for one root-owned dependency-only execution of the exact v2 below.** No target import, request, process execution, installation, database or network action was performed by this review. This is execution readiness, not a passed preflight.
+
+| Input | SHA256 |
+| --- | --- |
+| `preflight-v2.py` | `c61449371d28c82c942e51692d2067bcfd79e54829a13c8ba11e69670095b3a8` |
+| `RUNTIME.json` | `1a02273338a48a29ef424eb961e800b240e333a82b36a6094db608959b5715cc` |
+| `RUNTIME-PREPARATION.md` | `e7e3d1fc3acb3f8c39d8d1472b8f1d2f6c22220909a6ad282f7ec4859c662702` |
+
+I read the complete v2, preparation and pertinent manifest fields, compared its exact predecessor delta and reused helper bodies, and inspected the installed Starlette/HTTPX constructor/context/close implementations. Filesystem/ZIP/RECORD/AST checks rehashed all 594 referenced items: 572 files, sixteen wheels, five installation records and interpreter. All 513 non-RECORD wheel members remain byte-identical after installation. The installed RECORDs account for exactly 564 entries; 561 selected site files plus three CLI wrappers. Their 35 additions are the declared metadata/wrappers. The selected trees contain no extra file, symlink, target bytecode or startup hook. Bootstrap pip is not selected for import. Both actual installation commands record exit 0, no timeout and reaping; installation remains separate evidence.
+
+The v1→v2 diff is exactly the `closing` import and nested `closing(TestClient(...)), client` context. The actual Starlette context closes lifespan/portal resources; inherited HTTPX `close()` separately closes transport/state. The nested order covers normal exit and body/Starlette-entry exceptions after successful client construction. It does not replace either implementation. All existing checks remain. V1 was never executed and must not be called an observed RED result.
+
+The fifteen named checks are earned by real assertions: Pydantic/core identity; disabled plugin loader; real HTTPX fallback identity; lifespan startup/shutdown; sync JSON round trip; response header; cookie persistence; invalid-type 422 before handler; extra-field 422 before handler; async JSON/header/cookie round trip; actual in-process transport with no mounts; distinct real worker/portal contexts; closed client; expected visible warning; and completion of observed threads. This is a fixed smoke flow, not fifteen independent tests or exhaustive framework coverage.
+
+The actual installed Starlette source emits the exact required `StarletteDeprecationWarning` when HTTPX2 is absent and selected HTTPX is used. The preflight records category/module/message/source, writes the warning to stderr and requires exactly one matching warning. Neither warning suppression nor empty-stderr acceptance is substituted. The actual TestClient transport is supplied to HTTPX; the fixture opens no API TCP listener or proxy transport.
+
+The process-wide audit hook is installed before dependency/HTTP execution and applies to the worker/portal threads. It refuses IP socket construction, connect/bind, DNS, datagram send and subprocess/fork/exec actions. AF_UNIX creation remains available for asyncio's real socketpair self-pipe; connect/bind remain refused. It permits only `ctypes.CDLL(None)` enumeration, not arbitrary ctypes loads. These are Python audit boundaries, not a hermetic native sandbox or an independently exercised negative audit-test suite.
+
+The source import gate and parent function are AST-identical to the previously passed pipeline preflight. Zero repository modules are selected. `-I -S -B`, a fresh cache prefix, the explicit child environment and source-only loader exclude ambient site startup, bytecode and unselected package files. Optional Pydantic plugins are disabled before real model construction. Observed standard-library/module files are hashed and rechecked, with the fixed base runtime and macOS system libraries retained as host trust.
+
+Native checks require the actual bundled libpq and Pydantic core, reject alternative libpq and unexpected OpenSSL origins, and require both bound external Homebrew SSL/crypto images after HTTP checks. I verified those hashes and current install-name symlink resolutions. Packaged and external native images are not conflated; this does not qualify a TLS connection or every native image on the host.
+
+Normal teardown records startup/sync/async/shutdown and observed thread objects, then gives remaining threads one total three-second join budget and refuses survivors. A stalled library context exit is still bounded by the unchanged parent: one child, 30 seconds, kill/reap on timeout, actual stdout/stderr/result retention, drift/cache checks and interruption cutoff. The parent uses externally supplied runner/manifest pins above. `run01` and the parent cache path are currently absent; fresh-output checks remain mandatory at execution.
+
+No material static defect found. Actual results, warning provenance, loaded images, thread termination, exit/reap and drift evidence remain owed. This run admits no repository API, authentication/authorization flow, database, provider, TCP service, application LivingLoop, landing or platform-completion claim.

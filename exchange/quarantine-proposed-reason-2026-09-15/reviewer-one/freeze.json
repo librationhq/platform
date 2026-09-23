@@ -1,0 +1,40 @@
+{
+  "verdict": "bounded APPROVE one-label correction only",
+  "subject": {
+    "README.md": "5c8c7a5bc04242bd94a83d2c6566019ee3572864142d99d8284926b43221c9c9",
+    "source-manifest.json": "0eeef8b12599fd8f383dfe048c4afec841079122bffd1126f687809369e40ed6",
+    "own-delta.patch": "e16acd4303a3dee0fd84ed63a2e5f4aeb5d9368339cb96e51d2a3a9268f45e91",
+    "candidate.patch": "053b229bcf57e8b39406e23f8d8fa9339a3ffe8baff404cf54f3d3516a2257a9"
+  },
+  "runtime_sha256": "2f3878627dacfb6cc45fc011984bb5240d0d3981e4dbe6b63ab278490127f724",
+  "node": {
+    "path": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+    "version": "v22.23.2"
+  },
+  "execution": {
+    "passed": 4,
+    "failed": 0,
+    "skipped_unrelated_copied_tests": 12,
+    "suites": 2,
+    "duration_seconds": 1.17,
+    "strict_types_exit": 0
+  },
+  "post_test_submitted_source_check": {
+    "70_frozen_targets": true,
+    "66_client_runtime_targets": true,
+    "original_failure_probe_unchanged": true
+  },
+  "review_files": {
+    "independent-review.md": "cd37f42a8387205c5f0368b6975f661c80c301df91d151457f8f23848b055365",
+    "prepare_review.py": "629f85fe95d4e6474cac318e7db6873c345e4de58d8a578c527827d14456ab88",
+    "freeze_review.py": "e8af7c2adfde593438d24b8d3f3fca1dcb25d5fc1a6da7f1ca427c1eedf321b6",
+    "source-verification.json": "a52bb20cdeaf0eaf9d944e2dd65b716f2a51329a991d3950a19ae7c9236791dd",
+    "reconstruction.txt": "e187fc3ed872f12adb47c1a50c08b224d4891f81354785b710a1b00ba499ccdd",
+    "focused-final.txt": "de06a0988309a3a3d5bb99275409fed14cb7cc658b6c91a8232d02af9d3ff540",
+    "types-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/web/vitest.config.mjs": "9ef5582bef1c9b134be3f4f165f92b359e55c6652ae9846c433e74d18ee3a071",
+    "runtime/web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "runtime/web/src/console/ReviewerOneV2.test.tsx": "54046e6abdc9cb55c3fc641544e07fca44197fb6964834cbff2712ece5cb0c17",
+    "runtime/web/src/console/ReviewerOneV3.test.tsx": "4b241c203e08a0ed8c8d278392189c3897d25289239233b53b86d7e982a4575f"
+  }
+}

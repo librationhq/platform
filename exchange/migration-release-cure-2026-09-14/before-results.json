@@ -1,0 +1,177 @@
+{
+  "base": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+  "container": "libration-migration-cure-3a2d21be7ccf",
+  "image": "postgres@sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2",
+  "runner": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/infra/migrate.sh",
+  "attempts": [
+    {
+      "test": "__main__.ReleaseTests.test_repeat",
+      "label": "case_cee1b577618c",
+      "mode": "normal",
+      "returncode": 0,
+      "stdout": "migrate: 1 migration files (measured from the directory, never a pinned number)\nmigrate: applied 0001_probe.sql \u00b7 sha reconciled d6a836f2c57e\u2026\nmigrate: \u2713 1 applied, 1 rows reconciled, every sha matches its file.\n",
+      "stderr": ""
+    },
+    {
+      "test": "__main__.ReleaseTests.test_repeat",
+      "label": "case_4d23ec5e566f",
+      "mode": "normal",
+      "returncode": 0,
+      "stdout": "migrate: 1 migration files (measured from the directory, never a pinned number)\nmigrate: applied 0001_probe.sql \u00b7 sha reconciled d6a836f2c57e\u2026\nmigrate: \u2713 1 applied, 1 rows reconciled, every sha matches its file.\n",
+      "stderr": "psql:<stdin>:2: NOTICE:  schema \"spine\" already exists, skipping\npsql:<stdin>:5: NOTICE:  relation \"schema_migrations\" already exists, skipping\npsql:<stdin>:6: NOTICE:  relation \"probe_effects\" already exists, skipping\n"
+    },
+    {
+      "test": "__main__.ReleaseTests.test_tampered_history",
+      "label": "case_6ca03191ca39",
+      "mode": "normal",
+      "returncode": 0,
+      "stdout": "migrate: 1 migration files (measured from the directory, never a pinned number)\nmigrate: applied 0001_probe.sql \u00b7 sha reconciled d6a836f2c57e\u2026\nmigrate: \u2713 1 applied, 1 rows reconciled, every sha matches its file.\n",
+      "stderr": ""
+    },
+    {
+      "test": "__main__.ReleaseTests.test_tampered_history",
+      "label": "case_5d60f12d7e24",
+      "mode": "normal",
+      "returncode": 0,
+      "stdout": "migrate: 1 migration files (measured from the directory, never a pinned number)\nmigrate: applied 0001_probe.sql \u00b7 sha reconciled fd1275d2a0e0\u2026\nmigrate: \u2713 1 applied, 1 rows reconciled, every sha matches its file.\n",
+      "stderr": "psql:<stdin>:2: NOTICE:  schema \"spine\" already exists, skipping\npsql:<stdin>:5: NOTICE:  relation \"schema_migrations\" already exists, skipping\npsql:<stdin>:6: NOTICE:  relation \"probe_effects\" already exists, skipping\n"
+    },
+    {
+      "test": "__main__.ReleaseTests.test_final_failure",
+      "label": "case_46de00f5a295",
+      "mode": "final_failure",
+      "returncode": 0,
+      "stdout": "migrate: 1 migration files (measured from the directory, never a pinned number)\nmigrate: applied 0001_probe.sql \u00b7 sha reconciled d6a836f2c57e\u2026\nmigrate: \u2713 1 applied, 1 rows reconciled, every sha matches its file.\n",
+      "stderr": "INJECTED_FINAL_QUERY_FAILURE\n"
+    },
+    {
+      "test": "__main__.ReleaseTests.test_captured_bytes",
+      "label": "case_8c8b2849660f",
+      "mode": "source_edit",
+      "returncode": 1,
+      "stdout": "migrate: 1 migration files (measured from the directory, never a pinned number)\nmigrate: applied 0001_probe.sql \u00b7 sha reconciled 87ddfe84be10\u2026\n",
+      "stderr": "migrate: \u2717 sha mismatch at version 0001 (db 87ddfe84be10\u2026 \u2260 file 7e4d3360e264\u2026)\nmigrate: \u2717 RED \u2014 the ledger and the files disagree; an unverified migration set is not green anywhere.\n"
+    }
+  ],
+  "observations": {
+    "test_repeat": {
+      "before": "0001|d6a836f2c57eccb381198ee1bc7f356626af7692241eb6b4a5588b6759e703db|2026-09-14 11:06:18.917194+00",
+      "after": "0001|d6a836f2c57eccb381198ee1bc7f356626af7692241eb6b4a5588b6759e703db|2026-09-14 11:06:18.917194+00",
+      "effects": "2"
+    },
+    "test_tampered_history": {
+      "before": "0001|d6a836f2c57eccb381198ee1bc7f356626af7692241eb6b4a5588b6759e703db|2026-09-14 11:06:19.865297+00",
+      "after": "0001|fd1275d2a0e0ffa174d433673381ca23378a96603bff6e322c013500feb6bd1f|2026-09-14 11:06:19.865297+00"
+    },
+    "test_captured_bytes": {
+      "original": "d6a836f2c57eccb381198ee1bc7f356626af7692241eb6b4a5588b6759e703db",
+      "stored": "87ddfe84be10702899514390ce809da638349b353a38e1f890c1fcf0a95930e0",
+      "changed": "7e4d3360e2645eecd04a868d349398ea847808b8fab1803e8201dbef783ab314"
+    }
+  },
+  "runner_sha256": "051164aa1c4c539529c027b8c02de398fe4ebbafda01287cb5091e92664f9730",
+  "postgres_version": "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+  "runtime_shape": {
+    "Binds": null,
+    "ContainerIDFile": "",
+    "LogConfig": {
+      "Type": "json-file",
+      "Config": {}
+    },
+    "NetworkMode": "none",
+    "PortBindings": {},
+    "RestartPolicy": {
+      "Name": "no",
+      "MaximumRetryCount": 0
+    },
+    "AutoRemove": false,
+    "VolumeDriver": "",
+    "VolumesFrom": null,
+    "ConsoleSize": [
+      0,
+      0
+    ],
+    "CapAdd": null,
+    "CapDrop": null,
+    "CgroupnsMode": "private",
+    "Dns": null,
+    "DnsOptions": [],
+    "DnsSearch": [],
+    "ExtraHosts": null,
+    "GroupAdd": null,
+    "IpcMode": "private",
+    "Cgroup": "",
+    "Links": null,
+    "OomScoreAdj": 0,
+    "PidMode": "",
+    "Privileged": false,
+    "PublishAllPorts": false,
+    "ReadonlyRootfs": true,
+    "SecurityOpt": null,
+    "Tmpfs": {
+      "/tmp": "rw,nosuid,nodev",
+      "/var/lib/postgresql": "rw,nosuid,nodev,size=512m",
+      "/var/run/postgresql": "rw,nosuid,nodev"
+    },
+    "UTSMode": "",
+    "UsernsMode": "",
+    "ShmSize": 67108864,
+    "Runtime": "runc",
+    "Isolation": "",
+    "CpuShares": 0,
+    "Memory": 1073741824,
+    "NanoCpus": 2000000000,
+    "CgroupParent": "",
+    "BlkioWeight": 0,
+    "BlkioWeightDevice": [],
+    "BlkioDeviceReadBps": [],
+    "BlkioDeviceWriteBps": [],
+    "BlkioDeviceReadIOps": [],
+    "BlkioDeviceWriteIOps": [],
+    "CpuPeriod": 0,
+    "CpuQuota": 0,
+    "CpuRealtimePeriod": 0,
+    "CpuRealtimeRuntime": 0,
+    "CpusetCpus": "",
+    "CpusetMems": "",
+    "Devices": [],
+    "DeviceCgroupRules": null,
+    "DeviceRequests": null,
+    "MemoryReservation": 0,
+    "MemorySwap": 2147483648,
+    "MemorySwappiness": null,
+    "OomKillDisable": null,
+    "PidsLimit": 128,
+    "Ulimits": null,
+    "CpuCount": 0,
+    "CpuPercent": 0,
+    "IOMaximumIOps": 0,
+    "IOMaximumBandwidth": 0,
+    "MaskedPaths": [
+      "/proc/acpi",
+      "/proc/asound",
+      "/proc/interrupts",
+      "/proc/kcore",
+      "/proc/keys",
+      "/proc/latency_stats",
+      "/proc/sched_debug",
+      "/proc/scsi",
+      "/proc/timer_list",
+      "/proc/timer_stats",
+      "/sys/devices/virtual/powercap",
+      "/sys/firmware"
+    ],
+    "ReadonlyPaths": [
+      "/proc/bus",
+      "/proc/fs",
+      "/proc/irq",
+      "/proc/sys",
+      "/proc/sysrq-trigger"
+    ]
+  },
+  "cleanup": {
+    "returncode": 0,
+    "stdout": "libration-migration-cure-3a2d21be7ccf\n",
+    "stderr": ""
+  }
+}

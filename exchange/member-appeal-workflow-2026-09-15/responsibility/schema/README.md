@@ -1,0 +1,1 @@
+Unnumbered T0 preparation; unexecuted, awaiting independent review. References are provenance, not permission, clock ratification or proof. Service validates same-tenant staging, correction origin and atomicity. Both phases retain proof debt. Acquire identity locks before appeal locks. No closure, paging or storage.

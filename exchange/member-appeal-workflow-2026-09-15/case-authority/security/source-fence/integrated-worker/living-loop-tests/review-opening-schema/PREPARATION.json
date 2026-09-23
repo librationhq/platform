@@ -1,0 +1,98 @@
+{
+  "status": "T0 off-cliff source preparation; not executed or independently approved",
+  "schema_source": {
+    "path": "db/migrations/0125_the_review_opening_stays_private.sql",
+    "sha256": "3218d2049d687441dc19748dd4781e8c0aa04d77ba384ed047017c4280e3d91e"
+  },
+  "fragment": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/review-opening-schema/review_opening.prospective.sql",
+    "sha256": "71da97ae51417004c3e68dbd84906a8293f303b0cad747205acceeacb53f7cb1"
+  },
+  "derivation_patch": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/review-opening-schema/schema-selection.patch",
+    "sha256": "a684ec8a6ff70783e6991e0c4fc29ebb23dc9447f8a7a07e60395f06d05510dc"
+  },
+  "derivation": {
+    "prepend_comment": "-- Prospective mixed-schema rehearsal only; not a numbered migration.\n-- Exact canonical 0125 review-opening DDL below; only its registry INSERT\n-- is omitted because the selected console switch already registers 0125.\n-- Neither original migration nor the founder's landing order is changed.\n\n",
+    "omit_exact_text_once": "INSERT INTO spine.schema_migrations (version, file_sha256)\nVALUES ('0125', '(computed by the apply harness at apply time)');\n\n",
+    "all_other_source_bytes_unchanged": true
+  },
+  "base_run": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run03/parent-results.json",
+    "sha256": "7bdeed4d3b87f6688a0f8d396208ededded434bdc7ec2d60e933a08ed9dfa3f5"
+  },
+  "base_test_output": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run03/tests.txt",
+    "sha256": "6f756b30bfbec4ecf097d3e2531e6b3e1492e0e59a1f1578dbcb555805fe2deb"
+  },
+  "selection_successor": {
+    "base_key": "applied_sql",
+    "base_count": 137,
+    "preserve_first_entries": 136,
+    "insert": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/review-opening-schema/review_opening.prospective.sql",
+      "sha256": "71da97ae51417004c3e68dbd84906a8293f303b0cad747205acceeacb53f7cb1"
+    },
+    "then_preserve_original_final_entry": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/fixture.sql",
+      "sha256": "228965390ed7f3193758ff603e8be9bc62a6f2abb9ed40b30cb9c5240c01a222"
+    },
+    "result_count": 138,
+    "new_fragment_ordinal_1_based": 137,
+    "fixture_ordinal_1_based": 138,
+    "all_base_paths_hashes_and_relative_order_unchanged": true
+  },
+  "direct_source_dependencies": [
+    {
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    },
+    {
+      "path": "db/migrations/0005_releases.sql",
+      "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80"
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/db/migrations/0125_the_switch_names_its_actual_episode.sql",
+      "sha256": "2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/compose.py",
+      "sha256": "3d2203a750fd4ec1957ab805797d3a7490a9e0467c2567b5ff96485c0a29de44"
+    }
+  ],
+  "static_observations": {
+    "all_137_base_sql_hashes_match": true,
+    "base_sql_review_opening_occurrences": 0,
+    "existing_0125_registration_ordinal": 133,
+    "migration_registry_version_is_primary_key": true,
+    "approvals_insert_only_created_and_enabled_always_in": "db/migrations/0006_approvals_and_projections.sql",
+    "trigger_operations": [
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE"
+    ],
+    "trigger_level": "STATEMENT; no column list",
+    "new_grants": false,
+    "new_trigger_or_rls_changes": false,
+    "latest_selected_trigger_function_definition": "db/migrations/0007_retention_and_residue.sql; unconditional refusal, class-generic message"
+  },
+  "required_review_before_execution": [
+    "independent source/selection review",
+    "root exact successor launcher review and independent readiness"
+  ],
+  "scope_limits": [
+    "No SQL, imports, tests or Docker executed by this preparation.",
+    "No numbered migration registry entry for the added fragment; no gap-free migration-chain qualification.",
+    "No actual approval opening/privacy/constraint/trigger test result is established by static preparation.",
+    "Real canonical 0125 landing remains after P0 0124 on main under the founder ruling; no P0 source was inspected.",
+    "No source, existing schema, tests, fixture, role grant or historical result edited."
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "client_patch_sha256": "73f81f6cd9a3779e45c2c07ee4177723a4c6444a926474a0187188f8afdf89de",
+  "server_patch_sha256": "a63a7805fd770ec15f220c1f61188d22bc96afb7411fbb7cf2d8e36a6ad27493",
+  "manifest_sha256": "2a5c24730512060bcdf91373fd69eadfd37c93caecc01f52198f8aa1cfb6310b",
+  "inputs": {
+    "web/src/console/Escalations.tsx": "1dedde5ecb4d1b7fa33b334851bd02c3f9a369c10fc8b876e49d6c28e64467a5",
+    "web/src/console/ReviewConfirm.tsx": "3a7c67590b91255a1af4dd92a622af0475d8c07161b805ee9880224f2dc2d4b4",
+    "web/src/console/reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+    "web/src/console/lexicon.ts": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af"
+  },
+  "probe_sha256": "66e0cda9c89c2d227af0b5ae9b3b99ce59d42e01cc6777d20877fd5292b8826d"
+}

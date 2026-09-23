@@ -1,0 +1,55 @@
+{
+  "status": "bounded root native browser/API/session witness; no whole-platform acceptance",
+  "client_manifest_sha256": "41600fa4cfbf908fe8f49b4591327aef545d97788f9d8231d161319ed192b7ff",
+  "backend_manifest_sha256": "e13772753b8bdf15d76f1b46e3addb15adbdca1a835a1c4e92c5ca8c726288a2",
+  "sources_rechecked": {
+    "client": 52,
+    "backend": 31,
+    "backend_frozen_originals": 21
+  },
+  "login_statuses": [
+    200
+  ],
+  "actual_identity_statuses": [
+    401,
+    401,
+    200,
+    401
+  ],
+  "browser_identity_statuses": [
+    500,
+    401,
+    200,
+    401
+  ],
+  "other_posts": [
+    [
+      "/api/console/send-posture/freeze-review",
+      401
+    ]
+  ],
+  "fixture_database_counts": {
+    "cards": 0,
+    "audiences": 0,
+    "notices": 0,
+    "delivery_projections": 0,
+    "event_staging": 0,
+    "outbox": 0
+  },
+  "ownership_checked_cleanup_recorded": true,
+  "evidence": {
+    "README.md": "d16b9b31c7adcc38657608d6ac6bf8fd08eaa089d825ebbd00010c2b92d84df7",
+    "server.py": "3c8d322427c978d20293f5f24157fb0ab3811c7afd8759fdc19c638c0bf2fc66",
+    "control.py": "620fa50c680c2a0c34fe249c03451f501086968e7545608ed5119b3da17a1642",
+    "live.html": "57e7f3ba7ad018fe573c704b5406ae008b17fc2e6be3d78ef1f8a9a464d37417",
+    "live-main.tsx": "b5d23f725511835ba16361f46b8031b9336c45d0f570dd3161a7470f3d08aa9f",
+    "vite.config.mjs": "8d23cd47483ff0b905f6101ab5843c97c2b1b62b47779d59f24d96ce81295793",
+    "server-log.txt": "7ecb7bd167a3b96f951133af23ac3d898ef2633af612b00f91186c7983fce103",
+    "vite-log.txt": "13ecd0f111dfb8e1abc064c74e2fd36ac1c3c05e6e73d378a91cfd33e7231b02",
+    "actual-session-responses.jsonl": "9157013b7082adf1e3b0d80aeb4cf93c4189d57e98d4cb50f8348fa70f37aa90",
+    "released-session-responses.jsonl": "11b9ad8d35fc01aa3e723d98e4c220f3dd485840851fc17bdd96d68574148f4f",
+    "instrument-controls.jsonl": "ea89c6a808dc064f4741fd18ab2025b0926ceb2954e9487999ed03871e41878a",
+    "final-database-counts.json": "d4a87c1d4f063b4ccc6e4f0efcfce29653fa3b6efbdc34fe7ff6fd8e65be8603",
+    "verify.py": "5f0c1ad28a1a9c5dde1d3627902cbe40646f4699dbd629b386823c87d939588b"
+  }
+}

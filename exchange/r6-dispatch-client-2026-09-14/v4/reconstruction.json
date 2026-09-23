@@ -1,0 +1,27 @@
+{
+  "cumulative": {
+    "exact_reconstruction": true,
+    "sha256": {
+      "web/src/console/Dispatch.tsx": "7b69bd329b5e5d835d2db76e4a6e12b5b93fcb28b601f1878209639ddddac5e9",
+      "web/src/console/Dispatch.test.tsx": "255838b61954b512a98b4f3d06fafb3761651ac30fccfed86cc90358288fc718",
+      "web/src/console/dispatchReview.ts": "e318eb6f5a24af807b3d387d6900aa445e4d7183e16d257543c42a74d466d49b",
+      "web/src/console/ReviewConfirm.tsx": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+      "web/src/console/ReviewConfirm.test.tsx": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421"
+    }
+  },
+  "from-v3": {
+    "exact_reconstruction": true,
+    "sha256": {
+      "web/src/console/Dispatch.tsx": "7b69bd329b5e5d835d2db76e4a6e12b5b93fcb28b601f1878209639ddddac5e9",
+      "web/src/console/Dispatch.test.tsx": "255838b61954b512a98b4f3d06fafb3761651ac30fccfed86cc90358288fc718",
+      "web/src/console/dispatchReview.ts": "e318eb6f5a24af807b3d387d6900aa445e4d7183e16d257543c42a74d466d49b",
+      "web/src/console/ReviewConfirm.tsx": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+      "web/src/console/ReviewConfirm.test.tsx": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421"
+    }
+  },
+  "product_originals_unchanged": {
+    "web/src/console/Dispatch.tsx": "b1ce08935323fba30531d44ac945ef6930554f726788da007401d8b95bfafcb4",
+    "web/src/console/Dispatch.test.tsx": "21561c9c8fa7078a60aaff6875caeff4c18f97cef7ea7cd71df72921b46560f0",
+    "web/src/console/dispatchReview.ts": null
+  }
+}

@@ -1,0 +1,14 @@
+permission denied while trying to connect to the docker API at unix:///Users/deepankerseth/.docker/run/docker.sock
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/reviewer-one/run_review.py", line 11, in <module>
+    assert name not in names(),'Assigned worker occupied; nothing removed'
+                       ^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/reviewer-one/run_review.py", line 10, in names
+    def names():return subprocess.check_output(['docker','ps','-a','--format','{{.Names}}'],text=True).splitlines()
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 466, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['docker', 'ps', '-a', '--format', '{{.Names}}']' returned non-zero exit status 1.

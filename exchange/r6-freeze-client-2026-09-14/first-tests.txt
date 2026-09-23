@@ -1,0 +1,125 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/candidate/web
+
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=false campus=false source=null 1ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=false campus=true source=episode 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=false campus=true source=campus_record 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=true campus=false source=episode 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=true campus=true source=unavailable 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects null 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects array 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects hidden field 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects missing field 1ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects string false 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects contradictory fence 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects open attribution 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects global precedence 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects global campus record 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects campus unavailable 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects unavailable actor 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects impossible beat 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects impossible record time 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > accepts a long existing record reason without inventing the API proposal limit 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (false,false) 1ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (false,true) 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (true,false) 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (true,true) 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > accepts uppercase target/operator spelling and preserves it 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed operator_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed handle 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed display_name 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed tenant_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed seat 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review target 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review campus name 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review reason trim 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review hidden actor 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review hidden current 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review wrong proposal 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review current contradiction 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review wrong act 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review empty commitment 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review array act 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review unexpected campus record 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > accepts separator-bearing campus and operator names without splitting them 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > keeps current campus row timestamp distinct from actual episode time 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result null 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result bare posture 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result empty envelope 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result episode_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result scope 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result tenant_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result action 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result actor_ref 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result reason 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result at 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result wrong controlling attribution 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result contradictory final fence 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result extra result 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result extra episode 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > accepts an actual campus lift episode while another person controls the global stop 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > does not require timestamps to be newer than previous stops or current time 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-02-30T00:00:00Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2025-02-29T00:00:00Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T24:00:00Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:60Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:00+24:00 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:00 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:00Z
+ 0ms
+ ✓ src/console/freezeReview.test.ts > source values > compares equivalent UTC spellings at microsecond precision 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason () 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (​) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (
+reason) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (reason‮) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > counts Python codepoints, preserving astral and edge spaces 0ms
+ ✓ src/console/freezeReview.test.ts > source values > requires exact complete identity and distinguishes every value 0ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > preserves nonproduction marker, actual seat masthead and rail location 36ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor (null) 64ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor (undefined) 16ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"operator_id":null,"handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}) 12ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"not-a-uuid","seat":"Example Campus · Fiction Operator"}) 10ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"​","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}) 10ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator","extra":"hidden"}) 10ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":""}) 9ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a contradictory public posture never offers an act or reports open 8ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > 401 whoami remains distinct from malformed200 and offers the existing sign-in 14ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a failed identity read can be explicitly re-read and accepted 22ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current prepare401 clears Shell and sibling actor before the body resolves 34ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current final401 clears Shell and sibling actor before the body resolves 45ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > StrictMode old whoami cannot re-seat after current action401 35ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > late whoami from an unmounted Shell cannot republish into its replacement 8ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > actual final request has no actor or tenant body authority input 35ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/CampusSends.test.tsx [ src/console/CampusSends.test.tsx ]
+Error: Transform failed with 1 error:
+
+[31m[PARSE_ERROR] [0mExpected `,` or `}` but found `)`
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/CampusSends.test.tsx:78:66 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m78 │[0m [38;5;249m [0m[38;5;249m [0m[38;5;249mf[0m[38;5;249mi[0m[38;5;249mr[0m[38;5;249me[0m[38;5;249mE[0m[38;5;249mv[0m[38;5;249me[0m[38;5;249mn[0m[38;5;249mt[0m[38;5;249m.[0m[38;5;249mc[0m[38;5;249mh[0m[38;5;249ma[0m[38;5;249mn[0m[38;5;249mg[0m[38;5;249me[0m[38;5;249m([0m[38;5;249mr[0m[38;5;249me[0m[38;5;249ma[0m[38;5;249ms[0m[38;5;249mo[0m[38;5;249mn[0m[38;5;249mF[0m[38;5;249mi[0m[38;5;249me[0m[38;5;249ml[0m[38;5;249md[0m[38;5;249m([0m[38;5;249m)[0m[38;5;249m,[0m{[38;5;249mt[0m[38;5;249ma[0m[38;5;249mr[0m[38;5;249mg[0m[38;5;249me[0m[38;5;249mt[0m[38;5;249m:[0m[38;5;249m{[0m[38;5;249mv[0m[38;5;249ma[0m[38;5;249ml[0m[38;5;249mu[0m[38;5;249me[0m[38;5;249m:[0m[38;5;249m'[0m[38;5;249mC[0m[38;5;249mh[0m[38;5;249ma[0m[38;5;249mn[0m[38;5;249mg[0m[38;5;249me[0m[38;5;249md[0m[38;5;249m [0m[38;5;249mr[0m[38;5;249me[0m[38;5;249ma[0m[38;5;249ms[0m[38;5;249mo[0m[38;5;249mn[0m[38;5;249m'[0m[38;5;249m}[0m)[38;5;249m)[0m[38;5;249m;[0m[38;5;249ma[0m[38;5;249mw[0m[38;5;249ma[0m[38;5;249mi[0m[38;5;249mt[0m[38;5;249m [0m[38;5;249ma[0m[38;5;249mc[0m[38;5;249mt[0m[38;5;249m([0m[38;5;249ma[0m[38;5;249ms[0m[38;5;249my[0m[38;5;249mn[0m[38;5;249mc[0m[38;5;249m([0m[38;5;249m)[0m[38;5;249m=[0m[38;5;249m>[0m[38;5;249mw[0m[38;5;249ma[0m[38;5;249mi[0m[38;5;249mt[0m[38;5;249m.[0m[38;5;249mr[0m[38;5;249me[0m[38;5;249ms[0m[38;5;249mo[0m[38;5;249ml[0m[38;5;249mv[0m[38;5;249me[0m[38;5;249m([0m[38;5;249mr[0m[38;5;249me[0m[38;5;249ms[0m[38;5;249mp[0m[38;5;249mo[0m[38;5;249mn[0m[38;5;249ms[0m[38;5;249me[0m[38;5;249m([0m[38;5;249mr[0m[38;5;249me[0m[38;5;249mv[0m[38;5;249mi[0m[38;5;249me[0m[38;5;249mw[0m[38;5;249m([0m[38;5;249m)[0m[38;5;249m)[0m[38;5;249m)[0m[38;5;249m)[0m
+ [38;5;240m   │[0m                                  ┬                               ┬  
+ [38;5;240m   │[0m                                  ╰────────────────────────────────── Opened here
+ [38;5;240m   │[0m                                                                  │  
+ [38;5;240m   │[0m                                                                  ╰── `,` or `}` expected
+[38;5;246m────╯[0m
+
+  Plugin: vite:oxc
+  File: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/CampusSends.test.tsx
+ ❯ transformWithOxc ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:4090:19
+ ❯ TransformPluginContext.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:4161:26
+ ❯ EnvironmentPluginContainer.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:30796:51
+ ❯ loadAndTransform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:20594:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  89 passed (89)
+   Start at  22:40:47
+   Duration  1.30s (transform 176ms, setup 0ms, import 305ms, tests 377ms, environment 1.86s)
+

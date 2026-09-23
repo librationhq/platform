@@ -1,0 +1,39 @@
+test_settings_refuse_before_connection (__main__.SettingsContract.test_settings_refuse_before_connection) ... test_settings_refuse_before_connection normal exit 1
+test_settings_refuse_before_connection normal exit 1
+test_settings_refuse_before_connection normal exit 1
+test_settings_refuse_before_connection normal exit 1
+test_settings_refuse_before_connection normal exit 1
+test_settings_refuse_before_connection normal exit 1
+test_settings_refuse_before_connection normal exit 1
+test_settings_refuse_before_connection normal exit 1
+test_settings_refuse_before_connection normal exit 1
+test_settings_refuse_before_connection normal exit 1
+test_settings_refuse_before_connection normal exit 1
+ok
+test_database_parser_and_encoding_defaults (__main__.SettingsContract.test_database_parser_and_encoding_defaults) ... test_database_parser_and_encoding_defaults normal exit 0
+ok
+test_carriage_return_comments_preserve_source (__main__.SettingsContract.test_carriage_return_comments_preserve_source) ... test_carriage_return_comments_preserve_source normal exit 0
+ok
+test_non_utf8_server_refuses (__main__.SettingsContract.test_non_utf8_server_refuses) ... test_non_utf8_server_refuses normal exit 3
+ok
+test_control_whitespace_transaction_boundary (__main__.SettingsContract.test_control_whitespace_transaction_boundary) ... test_control_whitespace_transaction_boundary normal exit 3
+
+  test_control_whitespace_transaction_boundary (__main__.SettingsContract.test_control_whitespace_transaction_boundary) (codepoint=11) ... FAIL
+test_control_whitespace_transaction_boundary normal exit 1
+
+======================================================================
+FAIL: test_control_whitespace_transaction_boundary (__main__.SettingsContract.test_control_whitespace_transaction_boundary) (codepoint=11)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/v2/test_settings_contract.py", line 88, in test_control_whitespace_transaction_boundary
+    self.assertEqual(remains,'f')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+AssertionError: 't' != 'f'
+- t
++ f
+
+
+----------------------------------------------------------------------
+Ran 5 tests in 3.575s
+
+FAILED (failures=1)

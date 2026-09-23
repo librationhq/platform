@@ -1,0 +1,34 @@
+--- exchange/understanding-pass-orchestration-2026-09-19/tests/test_pass_orchestration.py
++++ exchange/understanding-pass-orchestration-2026-09-19/tests/test_pass_orchestration_v2.py
+@@ -354,6 +354,7 @@
+         for mode in ('report','taxonomy','graph','new_leaf_parse'):
+             with self.subTest(mode=mode):
+                 card,report=self.new_card()
++                later=LATER+" ("+mode+")."
+                 def mutate(step,prompt,progress):
+                     if step!='u1': return
+                     with self.connect(self.source_dsn) as c:
+@@ -361,12 +362,12 @@
+                             fence.enter_source_write(owned,tenant_id=self.tenant)
+                             if mode=='report':
+                                 owned.execute('UPDATE spine.reports SET content_text=%s WHERE tenant_id=%s AND report_id=%s',
+-                                              (LATER,self.tenant,report[7:]))
++                                              (later,self.tenant,report[7:]))
+                             elif mode=='graph':
+                                 owned.execute('INSERT INTO spine.graph_nodes(tenant_id,release_id,ontology_release,'
+                                     'node_id,node_type,label,epistemic_class,provenance) VALUES '
+                                     "(%s,%s,%s,%s,'space',%s,'asserted_fact',%s)",
+-                                    (self.tenant,self.release_id,human.ONTOLOGY,NEW_NODE,LATER,Jsonb({'source':'fictional mutation'})))
++                                    (self.tenant,self.release_id,human.ONTOLOGY,NEW_NODE,later,Jsonb({'source':'fictional mutation'})))
+                             else:
+                                 owned.execute('INSERT INTO spine.taxonomy_leaves(release_id,leaf,family,routing) '
+                                               "VALUES(%s,%s,'access',true)",(self.taxonomy,NEW_LEAF))
+@@ -380,7 +381,7 @@
+                     else:
+                         with self.assertRaises(pipeline.PassBasisUnavailable): self.invoke(card,script)
+                 self.assertCountEqual(script.calls,machine.DISPATCHED)
+-                self.assertTrue(all(TEXT in p.user and LATER not in p.user for p in script.seen_prompts))
++                self.assertTrue(all(TEXT in p.user and later not in p.user for p in script.seen_prompts))
+                 if mode=='graph': self.assertTrue(all(NEW_NODE not in p.user for p in script.seen_prompts))
+                 self.assertTrue(all(NEW_LEAF not in leaves for _,_,_,leaves in observed['parsed']))
+                 state=self.snapshot(card)

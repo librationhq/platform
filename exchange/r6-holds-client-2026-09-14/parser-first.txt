@@ -1,0 +1,106 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/candidate/web
+
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge accepts its exact review and own operation receipt 3ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor operator_id 1ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor tenant_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor handle 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor display_name 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor seat 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses format mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses act mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses commitment mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses proposal.reason mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses extra mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt format as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt act as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt reason as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt record.kind as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt extra as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve accepts its exact review and own operation receipt 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor operator_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor tenant_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor handle 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor display_name 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor seat 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses format mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses act mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses commitment mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses proposal.reason mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses extra mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt format as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt act as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt reason as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt record.kind as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt extra as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve accepts its exact review and own operation receipt 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor operator_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor tenant_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor handle 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor display_name 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor seat 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses format mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses act mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses commitment mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses proposal.reason mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses extra mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt format as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt act as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt reason as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt record.kind as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt extra as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > admits signed negative audience indexes and semantic UUID casing without altering configured actor 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects fractional, unsafe, wrong or in-flight audience discharge targets 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > preserves raw reasons, validates only the finite Python recorded representation 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+9 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+a 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+b 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+c 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+d 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1c 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1d 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1e 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1f 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+20 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+85 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+a0 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1680 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2000 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2001 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2002 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2003 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2004 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2005 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2006 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2007 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2008 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2009 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200a 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2028 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2029 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+202f 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+205f 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+3000 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+feff 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200b 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+180e 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2060 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200e 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > verifies the normalized stored handle only for the two stripping performers 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > allows unavailable notice words and each lawful resulting audience status 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects notice queue, status, identity and returned withdrawal mismatches 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > binds exact stale membership, named kind/time and derived remaining hold 13ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > compares equivalent timestamp offsets at microsecond precision 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > supports the cardless stale protocol without inventing a campus UI read 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > retains stale multiline/control allowance and codepoint limits without adding it to other acts 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects malformed public read members and duplicate UUIDs before rendering 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > the receipt parser does not claim independently authenticated historical review proof 0ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review obligation discharge control without a timer 97ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review notice ending control without a timer 20ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review escalation resolution control without a timer 15ms
+
+ Test Files  2 passed (2)
+      Tests  97 passed (97)
+   Start at  00:05:24
+   Duration  717ms (transform 112ms, setup 0ms, import 201ms, tests 159ms, environment 736ms)
+

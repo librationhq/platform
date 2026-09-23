@@ -1,0 +1,29 @@
+{
+  "status": "bounded actual v2 browser witness; known v2 refusal, no acceptance/enactment",
+  "checks": {
+    "frontend_sources": 48,
+    "backend_sources": 31,
+    "frozen_actual_originals": 21,
+    "real_wire_responses": 9,
+    "real_final_successes": 3,
+    "real_final_refusals": 1,
+    "direct_concurrent_act": 1,
+    "stages": 4,
+    "owned_database_cleanup": true
+  },
+  "files": {
+    "snapshot-manifest.json": "26aeae1a2c8648561ddab3057d2893798db13e4799a4e09c56fc35022c584470",
+    "server.py": "f2d36e91e9189ee7e4adc42238524e9a847556f393d4e9dcaee1510e665566bb",
+    "live.html": "6baee3e506b453c9a14dc0c6ecd6a488bb6f9047dfef1a56edf90bc0bb5af210",
+    "live-main.tsx": "f0f4415d1476b1720e965d16c809cda60a574469d0a93862e3402f3d66882cd7",
+    "vite.config.mjs": "d29f0cee73f825f4a486d23def2676f77d028f89969155bdf4764110701bc3b4",
+    "initial-database.json": "597647cdf88bbe29b8ed3c4ee633f669bcf18850efb73a1cf3ccf438f997fc95",
+    "final-database.json": "0d71a75bb9996181005a8df3e6d9aa7b9e05b64651ecdf429ba72a112ac31768",
+    "concurrent-discharge.json": "c266cb3bac99a8958c844f962e04b732256c2e623fc6efee327758cf7a323e83",
+    "lost-response.json": "067aa1c48dabef303a86504e4d8356c199181e21d8d0d1650300c65f9d18425e",
+    "actual-action-responses.jsonl": "2b126af3e5ef5975e4783070119970920c6013aa9aff4951c33077aaad13c79c",
+    "observations.json": "dbf52007d446c307490f54ff499d7bb6ef4aa960ee7cee9d1424235ea247eb97",
+    "server-log.txt": "e827609e52319589436ce2c7f69848b8212ccfa53a22bf8ee10a9963f1f8d50f",
+    "vite-log.txt": "c1440f19dd62db2d796d6fa95c9ac0a37ca34c89085eafe562b3f905df8abd7a"
+  }
+}

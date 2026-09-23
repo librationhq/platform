@@ -1,0 +1,54 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/tests/test_stale_owner.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/test_stale_owner.py
+@@ -1,8 +1,7 @@
+-"""Maker-authored prospective stale-opening contracts, prepared but not run.
+-
+-Real selected escalation, tenancy and source fence; ordinary PostgreSQL. Seeds
+-are fictional structural rows, not approval/assignment producers or sealed proof.
+-No worker, model, provider, app or fold module is imported by this test module.
++"""Full-module successor of the unchanged six stale-opening contract methods.
++
++Actual combined escalation/worker identity and ordinary PostgreSQL; not run.
++Fictional structural rows do not qualify assignment, delivery, fold or proof.
+ """
+ from contextlib import contextmanager
+ import threading
+@@ -16,9 +15,10 @@
+ from psycopg.conninfo import make_conninfo
+ from psycopg.pq import TransactionStatus
+ 
+-import stale_opening as escalation
++from packages.spine import escalation, worker
+ import appeal_security_fence as fence
+ from packages.spine import tenancy
++from owner_regression_boundary import OwnerBoundary
+ 
+ _CONFIG = None
+ ACTOR = {'type': 'system_job', 'ref': 'escalation.sweep'}
+@@ -32,7 +32,7 @@
+     admin, app = urlsplit(admin_dsn), urlsplit(app_dsn)
+     for value in (admin, app):
+         if (value.scheme != 'postgresql' or value.hostname != '127.0.0.1'
+-                or value.port is None or value.path != '/postgres' or value.fragment
++                or value.port != 9854 or value.path != '/postgres' or value.fragment
+                 or parse_qs(value.query, keep_blank_values=True) != {'connect_timeout': ['3']}):
+             raise ValueError('Explicit isolated loopback PostgreSQL DSNs are required.')
+     if (admin.port != app.port or admin.username != 'postgres' or admin.password != 'test'
+@@ -82,6 +82,9 @@
+         cls.admin_dsn, cls.app_dsn = _CONFIG
+ 
+     def setUp(self):
++        self.boundary = OwnerBoundary(self, (
++            escalation.sweep_stale, escalation._clock_minutes, escalation._open,
++        ))
+         self.admin = psycopg.connect(bounded_dsn(self.admin_dsn, 'stale-owner-bootstrap'), autocommit=True)
+         self.addCleanup(self.admin.close)
+         self.observer = psycopg.connect(bounded_dsn(self.admin_dsn, 'stale-owner-observer'), autocommit=True)
+@@ -96,6 +99,7 @@
+         self.legacy.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
+         self.assertEqual(self.app.execute('SELECT current_user,rolsuper,rolbypassrls '
+             'FROM pg_roles WHERE rolname=current_user').fetchone(), ('spine_app', False, False))
++        self.assertIs(worker.sweep_stale, escalation.sweep_stale)
+         self.assertIs(escalation.psycopg, psycopg)
+         self.assertIs(escalation.tenant_transaction, tenancy.tenant_transaction)
+         self.assertIs(escalation.assert_session_tenant, tenancy.assert_session_tenant)

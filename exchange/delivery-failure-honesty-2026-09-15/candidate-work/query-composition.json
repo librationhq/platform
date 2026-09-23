@@ -1,0 +1,7 @@
+{
+  "query_reader_sha256": "df59639329b581c9cb673b53cbe444846b7154115d88602cdcacdff684a7666a",
+  "combined_reader_sha256": "4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2",
+  "classification_delta_sha256": "2c9fc3355a18e0cf96e70b45889990f3b5c5506745daf64a377dfb8904899b35",
+  "query_SQL_exactly_unchanged": true,
+  "reconstruction": "patching file 'packages/spine/console/notice_read.py'\n"
+}

@@ -1,0 +1,78 @@
+{
+  "scope": "Six unchanged machine journeys against combined worker candidate01 plus retention schema; fictional pipeline only, no human-routing/privacy acceptance.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-tests/PREPARATION-v2.json",
+    "sha256": "9f39f4e699ed3e5a5b8950715d1cf49b578f2e0e791197281752b08eedd3a610"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "child",
+        "first_line": 132,
+        "last_line": 201,
+        "sha256": "deaadfc54571de0bab570dd28db6aec014a0786520e831894d5197045c91c9d0"
+      },
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "runtime": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "port": 9848,
+  "app_username": "spine_app",
+  "app_password": "fictional-machine-journey",
+  "expected_sql_count": 134,
+  "test_module": "machine_journey_contracts",
+  "test_path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-tests/test_machine_journey.py",
+  "test_ids": [
+    "machine_journey_contracts.MachineJourneyContracts.test_confident_journey_preserves_claims_drafts_once_and_counts_after_commit",
+    "machine_journey_contracts.MachineJourneyContracts.test_not_campus_journey_keeps_the_card_for_a_human",
+    "machine_journey_contracts.MachineJourneyContracts.test_slow_confident_journey_keeps_the_actual_sticky_human_landing",
+    "machine_journey_contracts.MachineJourneyContracts.test_tail_faults_keep_real_completion_and_recovery_never_replays_or_drafts",
+    "machine_journey_contracts.MachineJourneyContracts.test_prompt_failure_diagnostics_omit_content_and_next_card_still_completes",
+    "machine_journey_contracts.MachineJourneyContracts.test_recovery_commit_refusal_omits_content_without_claiming_recovery"
+  ],
+  "instrument_hash_convention": "complete UTF-8 source lines including final newline",
+  "module_overrides": {
+    "packages.spine.worker": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate01/worker.py",
+      "bytes": 99828,
+      "sha256": "2ec86f44b786051e591ab21f4e1181d86357d0805eefabfeeef70655554993af"
+    },
+    "packages.spine.triage.ratify": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate03/ratify.py",
+      "bytes": 29783,
+      "sha256": "80d372bd03f02376a95f19d6b8b142bcf97ba9628fb0301464fd02df649ddf9b"
+    }
+  },
+  "extra_schema": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate03/schema.sql",
+      "bytes": 12388,
+      "sha256": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be"
+    }
+  ],
+  "composition_inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate01/SOURCE-BINDINGS.json",
+      "bytes": 2412,
+      "sha256": "c4d55d3c5f8340ae4414dae706c4bf562515edb6b1afe5bed3d036247ddcab40"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate01/SOURCE-REVIEW.md",
+      "bytes": 10565,
+      "sha256": "5b27335dda7ad6bf7395384465945db50f8b04f470abdcd9832794243df012e8"
+    }
+  ]
+}

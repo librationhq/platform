@@ -1,0 +1,11 @@
+--- sql-contracts.sql
++++ sql-contracts-v2.sql
+@@ -30,7 +30,7 @@
+ SELECT case_sql_test.expect_error(
+     $$CREATE TRIGGER forged_witness AFTER INSERT ON ordinary_fake_source FOR EACH ROW
+       EXECUTE FUNCTION spine.case_access_source_version('report','report_id')$$,
+-    '42501','permission denied for function case_access_source_version');
++    '42501','permission denied for function spine.case_access_source_version');
+ COMMIT;
+ SELECT 'PASS: case-sql/witness-role-isolation';
+ 

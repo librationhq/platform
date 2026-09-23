@@ -1,0 +1,52 @@
+{
+  "format": "holds-actual-browser-witness/v1",
+  "scope": "root bounded integration and defect evidence; not accepted",
+  "files": {
+    "server.py": "3dfef44535801d81b6ce4cee4563e67d504b6b43fa455468552a16f1f65fa21b",
+    "live.html": "6baee3e506b453c9a14dc0c6ecd6a488bb6f9047dfef1a56edf90bc0bb5af210",
+    "live-main.tsx": "1a309f2266cea0d76898ab3d8d0538304f864bdc532902b8eb791f9af1a86a91",
+    "vite.config.mjs": "d29f0cee73f825f4a486d23def2676f77d028f89969155bdf4764110701bc3b4",
+    "source-bindings.json": "cfc930306fa1fd35b8713fb6801d4c7f38eceba12ab30b18db858e04b2232951",
+    "snapshot-manifest.json": "8fd30576b23e5fd34e0177a648d8916f406a8085c629e25c2aacec8bab52e30a",
+    "server-log.txt": "78c095d84e64c48b79ead33aec44afb2ba5636c647faea2ee9c7343c19289ac7",
+    "vite-log.txt": "687a0f87f9ac260f2043686c51b3e5e2b0f591894cf27a6dbe0837e3b71e1e3e",
+    "initial-database.json": "a6b757afbda6aab0b18f885561d9860d653cb219b00a833bdb70197076141afb",
+    "final-database.json": "6f22c390ae5020137c32bbd7e94a1713e0cc97c8e71d89406833d7acc682998b",
+    "actual-action-responses.jsonl": "262462291902291a78d2cdd292b536bafba3469208f9dafce54084781e719a17",
+    "lost-response.json": "87ecfdf28a8247723d943b1e45b1eba018bc8278459dd636c068151a5e5a43dd",
+    "actual-results.test.ts": "0195b440fc429e86c43efbf0c92cf974dae02242c30519e631c2d703cef5e2d3",
+    "vitest.config.mjs": "d12998448643901b6e2001503486cb785d68c449bb576f6312fb7b0bb2d337bc",
+    "actual-results-tests.txt": "f32ba6ab4037fa62b2bbff405ee66a2c445df1c1517f7ef3efeb46c185d9b9fe",
+    "verify.py": "2239d55561a349050e25253e01b18cba70e05c381f84dac8b5a9c129661f45f6",
+    "final-checks.json": "d824e8710c5f48cf4a841556a2243841db4ff5a2b6872f50e9e7092894ff9865",
+    "README.md": "315724a487868f376bae2013a00d2f157e84a9876b198acdfa58bbd1c52853df",
+    "SUPPRESSION-ATTRIBUTION-FINDING.md": "b3c74dd4dfd8a589f092baba514cfa9630d79a29e85682457651721127d72d34"
+  },
+  "additional_source_bindings": {
+    "packages/spine/console/notice_read.py": "59284c802db19957308a3c55dcd318fbb5605a23b3b2614b7ce46324f7b01825",
+    "web/src/console/lexicon.ts": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+    "exchange/r6-holds-client-2026-09-14/source-manifest.json": "920179e9ac3b3e06a45e015c14c39957cb483668ee90514e689663eb2a6d707c",
+    "exchange/r6-console-session-propagation-2026-09-14/v2/source-manifest.json": "21436bd666f7f410caf6ef9d5abe0d94f6293751311fce54f330b9f0dc44fc6b",
+    "exchange/r6-holds-review-binding-2026-09-14/source-manifest.json": "e13772753b8bdf15d76f1b46e3addb15adbdca1a835a1c4e92c5ca8c726288a2"
+  },
+  "tools": {
+    "browser": "CUA tab9, closed; viewport reset",
+    "API_session": "40248 exit0; own worker4283 cleanup asserted",
+    "Vite_session": "92829 exit130"
+  },
+  "known_findings": [
+    "valid-read target-removal focus",
+    "temporal attribution of retained review/proposal",
+    "stale-review reload guidance",
+    "suppression state misattributed to recipient STOP"
+  ],
+  "unqualified": [
+    "complete visual/AT/contrast",
+    "explicit session recovery focus",
+    "historical outer-review proof",
+    "durable outcome/navigation reconciliation",
+    "R3",
+    "terminal/correction enforcement",
+    "full oracle and enactment"
+  ]
+}

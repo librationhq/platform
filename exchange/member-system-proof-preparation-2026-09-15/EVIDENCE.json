@@ -1,0 +1,129 @@
+{
+  "scope": "Prospective shared proof component; full platform goal continues",
+  "source_manifest_sha256": "842e95db0b84c79c64c57a0de81db4fe24f089b84b335a2cc80b120500b44822",
+  "all15_source_bindings_stable": true,
+  "checks": {
+    "baseline": {
+      "path": "baseline01/RESULTS.json",
+      "sha256": "12db95662e97ca9a5ac39a6fbf42bf3e9e49016a1003a5d0c062836045061c17",
+      "result": {
+        "mode": "baseline",
+        "scope": "independent verifier, actual local TSA; no database or service",
+        "manifest_sha256": "8fe0cfd5a836af67968105a3ad4335571d7ca4ff35bba7ed5ffc3164bcd42a84",
+        "runner_sha256": "63f1382794dbae3645e443ecb8fdd4d7923945e9dbe4e2dbee991cff4e54e8f9",
+        "success": false,
+        "tests_run": 29,
+        "failures": 6,
+        "errors": 0,
+        "skipped": 0,
+        "tests_successful": false,
+        "drift": [],
+        "final_hashes_complete": true,
+        "scratch_removed": true,
+        "elapsed_seconds": 0.8792627920629457
+      }
+    },
+    "candidate": {
+      "path": "candidate01-run/RESULTS.json",
+      "sha256": "0e38aa1849e905acc29145f769fe2b76401c9e8af7cd8680b542495050a8733e",
+      "result": {
+        "mode": "candidate",
+        "scope": "independent verifier, actual local TSA; no database or service",
+        "manifest_sha256": "8fe0cfd5a836af67968105a3ad4335571d7ca4ff35bba7ed5ffc3164bcd42a84",
+        "runner_sha256": "63f1382794dbae3645e443ecb8fdd4d7923945e9dbe4e2dbee991cff4e54e8f9",
+        "success": true,
+        "tests_run": 29,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "tests_successful": true,
+        "drift": [],
+        "final_hashes_complete": true,
+        "scratch_removed": true,
+        "elapsed_seconds": 0.862692957976833
+      }
+    },
+    "postgres": {
+      "path": "dbtest01/child-results.json",
+      "sha256": "cb2d99d439b53382188fb93b7289091526e171d4d5a7a6e8e3b25931397f1801",
+      "result": {
+        "tests_run": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "successful": true,
+        "scratch_removed": true,
+        "scope": "actual PG, producer/exporter/fold/local TSA; no member API or external custody"
+      }
+    },
+    "owned_runtime": {
+      "path": "dbtest01/results.json",
+      "sha256": "62bf52c0245af8135218e8ffdc3559cfd73d73915d92b51318e45c960f81e80a",
+      "result": {
+        "worker": 4332,
+        "container": "spine-system-proof-pg-4332",
+        "label": "system-proof-6c5162f7-61f9-4351-a080-9efc48f5e223",
+        "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+        "successful": true,
+        "runner_sha256": "3ebadb8c9d8fb95c5cbc15fe30824b582bfd002365e90ea3f675f2d3a1817906",
+        "manifest_sha256": "831786739a33f5759c260dbd0d965d696392de661fc01b4b4571f93cc1012066",
+        "database_binding": "127.0.0.1:9833",
+        "schema": "historical0001..0123 plus prospective tenant checkpoint and fictional grants",
+        "public_listener": false,
+        "api_listener": false,
+        "child_reaped": true,
+        "child_exit_code": 0,
+        "input_changes": [],
+        "drift_check_complete": true,
+        "owned_worker_absent": true,
+        "scratch_removed": true,
+        "seconds": 17.516288624959998,
+        "interrupted_by": null
+      },
+      "applied_sql_count": 125
+    },
+    "cancellation_predecessor": {
+      "path": "review-two/cancellationbaseline01/probe-evidence.json",
+      "sha256": "ffbf98b40fbed4fe8ac7aa89c45887324b047588e9d3338dd4a59f8d18c4ff95",
+      "checks": {
+        "did_not_escape": true,
+        "term_then_kill": false,
+        "final_reap": false,
+        "scratch_after_group_exit": false,
+        "labelled_disposal": true,
+        "durable_failure": true,
+        "interruption_preserved": false,
+        "reap_recorded": false
+      },
+      "real_processes": 0,
+      "real_signals": 0
+    },
+    "cancellation_successor": {
+      "path": "review-two/cancellationcandidate01/probe-evidence.json",
+      "sha256": "a39973e733d33a1ac344ecbed9024c610fadb1c8e8d0ecc97e2ce81f3013ea3f",
+      "checks": {
+        "did_not_escape": true,
+        "term_then_kill": true,
+        "final_reap": true,
+        "scratch_after_group_exit": true,
+        "labelled_disposal": true,
+        "durable_failure": true,
+        "interruption_preserved": true,
+        "reap_recorded": true
+      },
+      "real_processes": 0,
+      "real_signals": 0
+    }
+  },
+  "limits": [
+    "No current-migration, full-oracle, landing or production qualification",
+    "No member API or appeal workflow exercised; DB rows staged as explicitfictionalfixtures",
+    "Concurrency test imposes an interleaving using actualsecondconnectioncommits; notstress",
+    "One localTSA; no externaltrust/custody/dualTSA qualification",
+    "Wholetenantbundle remainsprivileged, notmemberredactedproof",
+    "Worker chain organ has notbeenwired to tenantcheckpointing",
+    "No-servicebaseline maycreate/updateignoredbytecode; no sourcechanged. Exactexecutedrunner retained, futureharnesses prohibitbytecode.",
+    "Cancellationregression models processdisposal; no actualOSsignal qualification"
+  ],
+  "next": "Wire tenant checkpointing into the worker chain organ without repeat signing on unchanged heads; retain unconfigured behavior; independently qualify scheduling before appeal integration."
+}

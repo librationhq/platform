@@ -1,0 +1,12 @@
+test_after_valid_receipt_owner_corruption_rolls_back_each_act (probes.IndependentHolds.test_after_valid_receipt_owner_corruption_rolls_back_each_act) ... ok
+test_deleted_target_wait_cannot_mask_expired_session (probes.IndependentHolds.test_deleted_target_wait_cannot_mask_expired_session) ... ok
+test_literal_fk_wait_has_fresh_cookie_before_prepare_and_final (probes.IndependentHolds.test_literal_fk_wait_has_fresh_cookie_before_prepare_and_final) ... ok
+test_real_locks_expiry_disabled_and_valid_controls (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_real_locks_expiry_disabled_and_valid_controls) ... ok
+test_known_deferred_hold_refuses_then_recovery_commits (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_known_deferred_hold_refuses_then_recovery_commits) ... ok
+test_unknown_sql_failure_at_commit_remains_error_then_recovery_commits (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_unknown_sql_failure_at_commit_remains_error_then_recovery_commits) ... ok
+test_unsupported_repeatable_read_refuses_without_mutation (packages.spine.tests.test_holds_review.HoldsReview.test_unsupported_repeatable_read_refuses_without_mutation) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 50.606s
+
+OK

@@ -1,0 +1,12 @@
+{
+  "command": [
+    "python3",
+    "evals/run_evals.py"
+  ],
+  "exit": 0,
+  "started": "2026-09-14T10:05:58.597334+00:00",
+  "finished": "2026-09-14T10:15:58.208484+00:00",
+  "capture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/record-full-oracle-docker.txt",
+  "reason_for_retry": "sandbox denied Docker socket; candidate unchanged",
+  "limits": "No CI, true prior ancestry, founder authorship, merge or activation established."
+}

@@ -1,0 +1,55 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v2/reviewer-one/web
+
+ ✓ src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a prepare 401 138ms
+ ✓ src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a final 401 60ms
+ ✓ src/console/independent.test.tsx > restores page-opener focus after cancelling pending preparation 16ms
+ ✓ src/console/independent.test.tsx > retains exact microsecond identity across nonzero UTC offsets and rejects one-microsecond drift 2ms
+ ✓ src/console/independent.test.tsx > requires a reviewed placeholder identity and rejects reuse of the old reassignment identity 0ms
+ ✓ src/console/independent.test.tsx > a current read 401 revokes before waiting for its unreadable body 26ms
+ ✓ src/console/independent.test.tsx > a current prepare 401 revokes before waiting for its unreadable body 10ms
+ ✓ src/console/independent.test.tsx > a current final 401 revokes before waiting for its unreadable body 22ms
+ ✓ src/console/independent.test.tsx > late first-A GET body cannot replace a later A visit or its focused draft 11ms
+ ✓ src/console/independent.test.tsx > GET-401 revocation survives a late completed action and a same-value seat rerender 59ms
+ ✓ src/console/independent.test.tsx > cancelling pending reassignment clears the draft and focuses its editable assignee field 21ms
+ × src/console/independent.test.tsx > settling an old action after revocation preserves focus moved to another console control 58ms
+   → expected <p class="escrefused" …(2)>…(1)</p> to be <input …(1)></input> // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/independent.test.tsx > settling an old action after revocation preserves focus moved to another console control
+AssertionError: expected <p class="escrefused" …(2)>…(1)</p> to be <input …(1)></input> // Object.is equality
+
+- Expected
++ Received
+
+- <input
+-   aria-label="Unrelated console draft"
+- />
++ <p
++   class="escrefused"
++   role="status"
++   tabindex="-1"
++ >
++   <b>
++     the dispatch lane could not be read
++   </b>
++    — no operator is signed in — pages and assignments answer only to a witnessed seat
++ </p>
+
+ ❯ src/console/independent.test.tsx:168:34
+    166|   await act(async () => pending.resolve(response({ page_id: page.page_…
+    167|   expect(elsewhere.value).toBe('Fictional continuing draft')
+    168|   expect(document.activeElement).toBe(elsewhere)
+       |                                  ^
+    169| })
+    170|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+   Start at  20:10:14
+   Duration  1.23s (transform 79ms, setup 0ms, import 172ms, tests 424ms, environment 537ms)
+

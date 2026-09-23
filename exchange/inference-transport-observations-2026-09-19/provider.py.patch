@@ -1,0 +1,198 @@
+--- packages/spine/understand/provider.py
++++ exchange/inference-transport-observations-2026-09-19/candidate02/provider.py
+@@ -27,7 +27,8 @@
+ from typing import Callable
+ 
+ from packages.spine.understand.client import (ANTHROPIC, OPENAI_COMPAT,
+-                                               CallResult, stream_call)
++                                               CallResult, CallAborted, ProviderStreamError,
++                                               observe_events, observed_model, stream_call)
+ from packages.spine.understand.runs import Prompt
+ 
+ 
+@@ -60,48 +61,59 @@
+ _VERSION = "2023-06-01"
+ 
+ 
+-def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
+-                                          str | None]:
+-    """The model's text and its token usage, read out of the streamed
+-    events. Unparseable frames are skipped (the transport already refused
+-    the ones that matter); a missing usage field stays `None` and seals as
+-    NULL rather than a fabricated zero."""
+-    text: list[str] = []
+-    tokens_in: int | None = None
+-    tokens_out: int | None = None
+-    model_served: str | None = None
++def _text(events, protocol):
++    """Ephemeral answer assembly only; identity/usage have one observer."""
++    text = []
+     for raw in events:
+         try:
+             obj = json.loads(raw)
+-        except (json.JSONDecodeError, ValueError):
++        except (ValueError, RecursionError):
+             continue
+         if not isinstance(obj, dict):
+             continue
+-        kind = obj.get("type")
+-        if kind == "content_block_delta":
+-            delta = obj.get("delta") or {}
+-            if delta.get("type") == "text_delta":
+-                piece = delta.get("text")
+-                # ONLY a real string is the model's text. A hostile or
+-                # buggy frame with a non-string `text` must not inject
+-                # `str(None)` == "None" (or a number's digits) into an
+-                # answer the model never wrote — a door named this.
+-                if isinstance(piece, str):
+-                    text.append(piece)
+-        elif kind == "message_start":
+-            usage = (obj.get("message") or {}).get("usage") or {}
+-            if "input_tokens" in usage:
+-                tokens_in = usage["input_tokens"]
+-            if "output_tokens" in usage:
+-                tokens_out = usage["output_tokens"]
+-            served = (obj.get("message") or {}).get("model")
+-            if isinstance(served, str) and served:
+-                model_served = served    # Q-40: the provider's own echo
+-        elif kind == "message_delta":
+-            usage = obj.get("usage") or {}
+-            if "output_tokens" in usage:      # cumulative — the last wins
+-                tokens_out = usage["output_tokens"]
+-    return "".join(text), tokens_in, tokens_out, model_served
++        if protocol == "anthropic" and obj.get("type") == "content_block_delta":
++            delta = obj.get("delta")
++            if not isinstance(delta, dict):
++                raise ValueError("invalid_answer_frame")
++            if delta.get("type") == "text_delta" and isinstance(delta.get("text"), str):
++                text.append(delta["text"])
++        elif protocol == "openai_compat":
++            choices = obj.get("choices")
++            first = choices[0] if isinstance(choices, list) and choices else {}
++            if not isinstance(first, dict):
++                raise ValueError("invalid_answer_frame")
++            delta = first.get("delta")
++            if delta is not None and not isinstance(delta, dict):
++                raise ValueError("invalid_answer_frame")
++            if isinstance(delta, dict) and isinstance(delta.get("content"), str):
++                text.append(delta["content"])
++    return "".join(text)
++
++
++def _assemble(events: list[str]) -> tuple[str, int | None, int | None, str | None]:
++    observation = observe_events(events, protocol="anthropic")
++    return (_text(events, "anthropic"), observation.facts.tokens_in,
++            observation.facts.tokens_out, observed_model(observation))
++
++
++def _result(raw, protocol):
++    observation = raw["observation"]
++    if observation.facts.refusal_signals:
++        raw["events"].clear()
++        raise CallAborted("refusal", observation=observation)
++    try:
++        text = _text(raw["events"], protocol)
++        try:
++            output = json.loads(text)
++        except (ValueError, RecursionError):
++            output = text
++    except Exception:
++        raise ProviderStreamError("assembly_error", observation=observation) from None
++    finally:
++        raw["events"].clear()
++    return CallResult(output, observation.facts.tokens_in,
++                      observation.facts.tokens_out, observed_model(observation),
++                      observation)
+ 
+ 
+ def make_anthropic_call(*, model: str, api_key: str,
+@@ -152,69 +164,15 @@
+             first_progress_seconds=first_progress_seconds,
+             hard_timeout_seconds=hard_timeout_seconds,
+             adapter=ANTHROPIC, tls=tls)
+-        text, tokens_in, tokens_out, model_served = _assemble(raw["events"])
+-        # The model was PROMPTED for JSON; a well-formed answer parses to
+-        # the object `parse_response` validates. A malformed one is handed
+-        # back as the raw string, which `parse_response` turns into an
+-        # honest `Abstained("invalid_output")` — this module never guesses
+-        # a claim the model did not make.
+-        try:
+-            output = json.loads(text)
+-        except (json.JSONDecodeError, ValueError):
+-            output = text
+-        return CallResult(output, tokens_in, tokens_out, model_served)
++        return _result(raw, "anthropic")
+ 
+     return call
+ 
+ 
+-def _assemble_openai(events: list[str]) -> tuple[str, int | None,
+-                                                 int | None, str | None]:
+-    """The OpenAI-compatible read: text from `delta.content` strings
+-    (the same only-a-real-string law as the Anthropic side — and
+-    `reasoning_content` is DISCARDED, never output: a model's thinking
+-    is prose the unerasable row must not receive by a side door, W5-1);
+-    usage read from BOTH homes — top-level `usage` on any frame, else
+-    Moonshot's legacy `choices[0].usage` (the #1 wild bug is reading only
+-    the standard home and sealing zeros); `model` taken from every frame
+-    that carries it, LAST wins (the Azure lesson: a first chunk can ship
+-    an empty model). Missing usage stays None — NULL, never a fabricated
+-    zero."""
+-    text: list[str] = []
+-    tokens_in: int | None = None
+-    tokens_out: int | None = None
+-    model_served: str | None = None
+-    for raw in events:
+-        try:
+-            obj = json.loads(raw)
+-        except (json.JSONDecodeError, ValueError):
+-            continue
+-        if not isinstance(obj, dict):
+-            continue
+-        served = obj.get("model")
+-        if isinstance(served, str) and served:
+-            model_served = served
+-        choices = obj.get("choices")
+-        first = choices[0] if isinstance(choices, list) and choices else {}
+-        if isinstance(first, dict):
+-            delta = first.get("delta") or {}
+-            piece = delta.get("content") if isinstance(delta, dict) else None
+-            if isinstance(piece, str):
+-                text.append(piece)
+-        # LEGACY first, TOP-LEVEL last — so the standard home WINS when
+-        # both are present (a door fed (1000,2000) top-level against
+-        # (7,9) legacy and the old order sealed the legacy pair into the
+-        # immutable ledger — the exact class LiteLLM was rejected for).
+-        for usage in (first.get("usage") if isinstance(first, dict) else None,
+-                      obj.get("usage")):
+-            if isinstance(usage, dict):
+-                ti, to = usage.get("prompt_tokens"), usage.get("completion_tokens")
+-                # ints only, never negative: a string seals garbage and a
+-                # negative count makes the spend breaker fail OPEN.
+-                if isinstance(ti, int) and not isinstance(ti, bool) and ti >= 0:
+-                    tokens_in = ti
+-                if isinstance(to, int) and not isinstance(to, bool) and to >= 0:
+-                    tokens_out = to
+-    return "".join(text), tokens_in, tokens_out, model_served
++def _assemble_openai(events: list[str]) -> tuple[str, int | None, int | None, str | None]:
++    observation = observe_events(events, protocol="openai_compat")
++    return (_text(events, "openai_compat"), observation.facts.tokens_in,
++            observation.facts.tokens_out, observed_model(observation))
+ 
+ 
+ def make_openai_compat_call(*, model: str, api_key: str,
+@@ -280,13 +238,7 @@
+             first_progress_seconds=first_progress_seconds,
+             hard_timeout_seconds=hard_timeout_seconds,
+             adapter=OPENAI_COMPAT, tls=tls)
+-        text, tokens_in, tokens_out, model_served = _assemble_openai(
+-            raw["events"])
+-        try:
+-            output = json.loads(text)
+-        except (json.JSONDecodeError, ValueError):
+-            output = text
+-        return CallResult(output, tokens_in, tokens_out, model_served)
++        return _result(raw, "openai_compat")
+ 
+     return call
+ 

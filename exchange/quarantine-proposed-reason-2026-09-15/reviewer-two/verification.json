@@ -1,0 +1,24 @@
+{
+  "manifest_sha256": "0eeef8b12599fd8f383dfe048c4afec841079122bffd1126f687809369e40ed6",
+  "source_unchanged_after_tests": true,
+  "test_result": {
+    "suites": 2,
+    "passed": 4,
+    "failed": 0,
+    "duration_seconds": 1.04,
+    "unchanged_truth_probe_cases": 1,
+    "new_cases": 3
+  },
+  "strict_typescript_exit": 0,
+  "artifacts": {
+    "source-verification.json": "061c0f40b04b4da08285f2cf5eda2c38a7ff054f5dfb26c837dced451faa483b",
+    "selected.txt": "c741efa94f6bdd31b9ca5b8f0af6db0e6b77e41daaa2301e0a491de86a5d7a58",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "web/src/console/RecordedReasonTruth.test.tsx": "2187bba95e0a3a9349c26844180924667bc94c7e456e103770b99bf2ca3ed2c8",
+    "web/src/console/ProposedReasonProbe.test.tsx": "a280d062412d6ab99f527660b2523fe52248065812ff6780efd7817422768334",
+    "web/vitest.config.mjs": "8c423a17529141ae18002af08d94bc988e89b0c59162b1ecf34ffe5610e7570a",
+    "web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "narrow-patch.txt": "e187fc3ed872f12adb47c1a50c08b224d4891f81354785b710a1b00ba499ccdd",
+    "cumulative-patch.txt": "0b38f65df5c62f9756bc2bdffaa31af019017ab7ee6b2da1cb62602eddaf44b6"
+  }
+}

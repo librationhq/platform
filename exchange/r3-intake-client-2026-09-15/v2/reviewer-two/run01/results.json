@@ -1,0 +1,25 @@
+{
+  "checks": {
+    "types": {
+      "exit_code": 0,
+      "seconds": 0.8331589170265943
+    },
+    "tests": {
+      "exit_code": 0,
+      "seconds": 1.4660234580514953
+    }
+  },
+  "input_hashes": {
+    "src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "src/reportSubmission.ts": "5c2b2e8d100f0220f22a61a24c3ac24e3f77815a1286174911c12193b285ea86",
+    "src/ReportPage.test.tsx": "e0f70e88af2ae94ec34f4a2bae1f21ab33aed3fecd9883c2c7ef69a2931d04ca",
+    "src/Independent.test.tsx": "20e5f943057cc354ce6840c7eac310fcdb1f3f41f087f46b11ffe59269d08c90",
+    "src/FocusSchedules.test.tsx": "d50b75a77a9f1dbaafe9af1a7e5973f4fd752603d03b6e2bf26d17fc8586f7ce",
+    "vitest.config.mts": "31925fe879eda13fa50647a000b7e15b7f21fbfc6f58c84aa5d56d5f171c454c",
+    "tsconfig.json": "126235a639c17cc7cc22fe07b9cd51ddcd48aa34754f6a7b7efc846b21233f52",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+  },
+  "changed_inputs": [],
+  "node": "v22.23.2",
+  "scope": "Finite TypeScript and jsdom tests; stubbed fetch, no real API/browser/layout/AT qualification."
+}

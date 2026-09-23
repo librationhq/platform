@@ -1,0 +1,242 @@
+--- exchange/console-server-composition-2026-09-15/v3/files/packages/spine/escalation.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/escalation.py
+@@ -56,8 +56,12 @@
+ 
+ import json
+ 
++import psycopg
++
++from appeal_security_fence import enter_source_write
+ from packages.spine.reasons import has_visible_character
+-from packages.spine.tenancy import assert_session_tenant
++from packages.spine.tenancy import (
++    TenantContextError, assert_session_tenant, tenant_transaction)
+ 
+ #: The waiting classes this sweep clocks, and the literal each seals.
+ #: `notice_draft` rides `notice.stale_escalated` (floor 4's approval
+@@ -126,7 +130,7 @@
+     return row[0]
+ 
+ 
+-def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
++def sweep_stale(conn, *, tenant_id: str, write_dsn: str, now=None) -> dict:
+     """One pass of the clock. Returns counts, never rows with people in
+     them: `{"notice_tasks": n, "card_tasks": m}` — tasks OPENED this
+     pass (an already-open task is idempotently skipped by the store).
+@@ -135,7 +139,18 @@
+     deliberately unused: the ages below are measured by the DATABASE's
+     clock against its own `created_at` stamps — one clock, the same one
+     the rest of the durable machinery reads (`DbProviderHealth`'s lesson).
++
++    Enumeration retains the legacy idle, session-scoped connection. Each
++    opening commits independently on one clean writer checkout, using the
++    explicit database DSN. Earlier openings stand if a later opening fails;
++    final counts return only after the writer connection closes. This does
++    not revalidate the existing enumeration's candidate freshness.
+     """
++    if not isinstance(write_dsn, str) or not write_dsn.strip():
++        raise ValueError("Stale escalation requires its explicitly configured database connection.")
++    if (conn.closed or not conn.autocommit
++            or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE):
++        raise TenantContextError("Stale escalation entry requires an idle autocommit worker connection.")
+     del now  # the database's clock is the clock — see docstring
+     opened_notices = 0
+     opened_cards = 0
+@@ -152,93 +167,94 @@
+         approval = _clock_minutes(cur, "approval_escalation")
+         waiting = _clock_minutes(cur, "waiting_card_escalation")
+ 
+-    # ── the APPROVAL clock: drafts older than the policy SLA ──────────
+-    with conn.cursor() as cur:
+-        cur.execute(
+-            "SELECT n.card_id, min(n.notice_id::text), min(n.created_at), "
+-            "  bool_or(n.urgency IN ('urgent','critical') OR n.urgency IS NULL) "
+-            "FROM spine.notices n JOIN spine.cards c "
+-            "  ON c.tenant_id = n.tenant_id AND c.card_id = n.card_id "
+-            # BOTH draft-side states, deliberately: D-081 (2026-08-14)
+-            # ruled `draft` and `pending_approval` one class ("byte-
+-            # identical… both are DRAFT-side"), and ARCHITECTURE §5.6's
+-            # clause is "an APPROVAL SITTING past the campus SLA" — which
+-            # is `pending_approval` literally. A door caught the first
+-            # cut sweeping 'draft' alone: an undisclosed narrowing of the
+-            # floor's own operative clause.
+-            "WHERE n.tenant_id = %s AND n.state IN "
+-            "  ('draft','pending_approval') "
+-            "  AND c.base = 'active' "
+-            "  AND now() - n.created_at > make_interval(mins => CASE WHEN "
+-            "    n.urgency IN ('urgent','critical') OR n.urgency IS NULL "
+-            "    THEN %s ELSE %s END) "
+-            "GROUP BY n.card_id",
+-            (tenant_id, approval["urgent_minutes"],
+-             approval["routine_minutes"]))
+-        breached = cur.fetchall()
+-    for card_id, notice_id, oldest, tight_clock in breached:
+-        clock = (approval["urgent_minutes"] if tight_clock
+-                 else approval["routine_minutes"])
+-        opened_notices += _open(
+-            conn, tenant_id=tenant_id, card_id=str(card_id),
+-            kind="notice_draft", literal="notice.stale_escalated",
+-            payload={"notice_id": notice_id,
+-                     "clock_minutes": clock,
+-                     "oldest_draft_at": oldest.isoformat()})
+-
+-    # ── the WAITING-CARD clock: pre-track cards nobody is moving ──────
+-    with conn.cursor() as cur:
+-        cur.execute(
+-            "SELECT card_id, base, created_at FROM spine.cards "
+-            "WHERE tenant_id = %s AND base = ANY(%s) "
+-            "  AND now() - created_at > make_interval(mins => %s)",
+-            (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"]))
+-        stuck = cur.fetchall()
+-    for card_id, base, since in stuck:
+-        opened_cards += _open(
+-            conn, tenant_id=tenant_id, card_id=str(card_id),
+-            kind=f"card_waiting_{base}", literal="report.stale_escalated",
+-            # `card_created_at`, not "waiting_since": the age measured is
+-            # the card's BIRTH age (W14-4's no-re-zero law — a card
+-            # re-entering a pre-track base late in life escalates
+-            # immediately, loud and toward the person), and the label
+-            # must not claim a finer clock than the one that ran.
+-            payload={"base": base, "clock_minutes": waiting["minutes"],
+-                     "card_created_at": since.isoformat()})
+-    # ── the ASSIGNMENT-ACK clock: §5.4's promise, measurable at last ──
+-    # (R-2, 2026-08-28: the table has a WRITE PATH now — assign/store.py
+-    # seals both acts — so the calm-campus refusal this module carried
+-    # lifts for THIS arm. ~~The writers have NO PRODUCTION CALLER yet —
+-    # the console dispatcher lane is unbuilt~~ — THE DISPATCHER LANE
+-    # LANDED 2026-08-29 (his REC-1 lock, both organs): the console's
+-    # gated `/dispatch` acts are the production callers, so a deployed
+-    # campus's `ack_tasks` now measures real assignments the moment a
+-    # seat makes one.) The clock is the ROW'S OWN
+-    # `ack_deadline` — the value a named human set at assignment; no
+-    # policy row, no borrowed number. The sweep performs Q-18 ②'s ruled
+-    # `assign_stale` action in the same three-writes shape: the task,
+-    # the ratified literal `assign.stale_escalated`, the axis.
+-    opened_acks = 0
+-    with conn.cursor() as cur:
+-        cur.execute(
+-            "SELECT a.card_id, a.assignment_id, a.assignee_ref, "
+-            "       a.ack_deadline "
+-            "FROM spine.assignment_states a "
+-            "JOIN spine.cards c ON c.tenant_id = a.tenant_id "
+-            "  AND c.card_id = a.card_id "
+-            "WHERE a.tenant_id = %s AND a.state = 'assigned' "
+-            "  AND a.ack_deadline < now() "
+-            "  AND c.base NOT IN ('resolved','closed_unverified',"
+-            "'closed_not_campus','merged')",
+-            (tenant_id,))
+-        unacked = cur.fetchall()
+-    for card_id, assignment_id, assignee, deadline in unacked:
+-        opened_acks += _open(
+-            conn, tenant_id=tenant_id, card_id=str(card_id),
+-            kind="assignment_ack", literal="assign.stale_escalated",
+-            payload={"assignment_id": str(assignment_id),
+-                     "assignee": assignee,
+-                     "ack_deadline": deadline.isoformat()})
++    with psycopg.connect(write_dsn, autocommit=True) as writer:
++        # ── the APPROVAL clock: drafts older than the policy SLA ──────────
++        with conn.cursor() as cur:
++            cur.execute(
++                "SELECT n.card_id, min(n.notice_id::text), min(n.created_at), "
++                "  bool_or(n.urgency IN ('urgent','critical') OR n.urgency IS NULL) "
++                "FROM spine.notices n JOIN spine.cards c "
++                "  ON c.tenant_id = n.tenant_id AND c.card_id = n.card_id "
++                # BOTH draft-side states, deliberately: D-081 (2026-08-14)
++                # ruled `draft` and `pending_approval` one class ("byte-
++                # identical… both are DRAFT-side"), and ARCHITECTURE §5.6's
++                # clause is "an APPROVAL SITTING past the campus SLA" — which
++                # is `pending_approval` literally. A door caught the first
++                # cut sweeping 'draft' alone: an undisclosed narrowing of the
++                # floor's own operative clause.
++                "WHERE n.tenant_id = %s AND n.state IN "
++                "  ('draft','pending_approval') "
++                "  AND c.base = 'active' "
++                "  AND now() - n.created_at > make_interval(mins => CASE WHEN "
++                "    n.urgency IN ('urgent','critical') OR n.urgency IS NULL "
++                "    THEN %s ELSE %s END) "
++                "GROUP BY n.card_id",
++                (tenant_id, approval["urgent_minutes"],
++                 approval["routine_minutes"]))
++            breached = cur.fetchall()
++        for card_id, notice_id, oldest, tight_clock in breached:
++            clock = (approval["urgent_minutes"] if tight_clock
++                     else approval["routine_minutes"])
++            opened_notices += _open(
++                writer, tenant_id=tenant_id, card_id=str(card_id),
++                kind="notice_draft", literal="notice.stale_escalated",
++                payload={"notice_id": notice_id,
++                         "clock_minutes": clock,
++                         "oldest_draft_at": oldest.isoformat()})
++
++        # ── the WAITING-CARD clock: pre-track cards nobody is moving ──────
++        with conn.cursor() as cur:
++            cur.execute(
++                "SELECT card_id, base, created_at FROM spine.cards "
++                "WHERE tenant_id = %s AND base = ANY(%s) "
++                "  AND now() - created_at > make_interval(mins => %s)",
++                (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"]))
++            stuck = cur.fetchall()
++        for card_id, base, since in stuck:
++            opened_cards += _open(
++                writer, tenant_id=tenant_id, card_id=str(card_id),
++                kind=f"card_waiting_{base}", literal="report.stale_escalated",
++                # `card_created_at`, not "waiting_since": the age measured is
++                # the card's BIRTH age (W14-4's no-re-zero law — a card
++                # re-entering a pre-track base late in life escalates
++                # immediately, loud and toward the person), and the label
++                # must not claim a finer clock than the one that ran.
++                payload={"base": base, "clock_minutes": waiting["minutes"],
++                         "card_created_at": since.isoformat()})
++        # ── the ASSIGNMENT-ACK clock: §5.4's promise, measurable at last ──
++        # (R-2, 2026-08-28: the table has a WRITE PATH now — assign/store.py
++        # seals both acts — so the calm-campus refusal this module carried
++        # lifts for THIS arm. ~~The writers have NO PRODUCTION CALLER yet —
++        # the console dispatcher lane is unbuilt~~ — THE DISPATCHER LANE
++        # LANDED 2026-08-29 (his REC-1 lock, both organs): the console's
++        # gated `/dispatch` acts are the production callers, so a deployed
++        # campus's `ack_tasks` now measures real assignments the moment a
++        # seat makes one.) The clock is the ROW'S OWN
++        # `ack_deadline` — the value a named human set at assignment; no
++        # policy row, no borrowed number. The sweep performs Q-18 ②'s ruled
++        # `assign_stale` action in the same three-writes shape: the task,
++        # the ratified literal `assign.stale_escalated`, the axis.
++        opened_acks = 0
++        with conn.cursor() as cur:
++            cur.execute(
++                "SELECT a.card_id, a.assignment_id, a.assignee_ref, "
++                "       a.ack_deadline "
++                "FROM spine.assignment_states a "
++                "JOIN spine.cards c ON c.tenant_id = a.tenant_id "
++                "  AND c.card_id = a.card_id "
++                "WHERE a.tenant_id = %s AND a.state = 'assigned' "
++                "  AND a.ack_deadline < now() "
++                "  AND c.base NOT IN ('resolved','closed_unverified',"
++                "'closed_not_campus','merged')",
++                (tenant_id,))
++            unacked = cur.fetchall()
++        for card_id, assignment_id, assignee, deadline in unacked:
++            opened_acks += _open(
++                writer, tenant_id=tenant_id, card_id=str(card_id),
++                kind="assignment_ack", literal="assign.stale_escalated",
++                payload={"assignment_id": str(assignment_id),
++                         "assignee": assignee,
++                         "ack_deadline": deadline.isoformat()})
+     return {"notice_tasks": opened_notices, "card_tasks": opened_cards,
+             "ack_tasks": opened_acks}
+ 
+@@ -248,8 +264,13 @@
+     axis. Returns 1 if a task was OPENED, 0 if one was already open (the
+     seal and the axis then stay untouched — an open task means the campus
+     was already told, and telling it again every beat would bury the
+-    telling that mattered)."""
+-    with conn.transaction():
++    telling that mattered).
++
++    Requires a clean writer connection. The owner commits the task, staged
++    event and axis together; source-S precedes the task's card FK lock.
++    """
++    with tenant_transaction(conn, tenant_id=tenant_id):
++        enter_source_write(conn, tenant_id=tenant_id)
+         with conn.cursor() as cur:
+             cur.execute(
+                 "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "

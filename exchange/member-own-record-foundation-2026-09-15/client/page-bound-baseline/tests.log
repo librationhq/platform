@@ -1,0 +1,53 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/client/web
+
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > uses only the same-origin read route, cookie, no-store and opaque query
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > retains an empty authorized page without inventing completeness or care
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > keeps recorded, absent and unavailable dispositions distinct
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > keeps live notice state and withheld text separate from creation cutoff
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects each different tenant, member and current session
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects invalid caller scope, kind and cursor before fetching
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects wrong version, kind, coverage and hidden envelope fields
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects overfull pages, duplicate objects and malformed report projections
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects impossible or unzoned timestamps without erasing live-state timing
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > bounds guidance in Unicode code points and does not truncate signed words
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > accepts six closed delivery entries and rejects unsupported reach claims
+ × src/memberRecord.test.ts > member retained-record read adapter > accepts a full bounded page even when JSON escaping expands every guidance item 33ms
+   → Member record read unavailable
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects draft lifecycle, hidden notice fields and unavailable authority with guidance
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > maps failure statuses without consuming or exposing server error text
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects malformed JSON, wrong content type, caching and redirects
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects an already aborted read before transport starts
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > settles abort even when transport ignores its signal and resolves late
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > rejects a superseded same-scope response instead of publishing it
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > cancels body decoding and rejects disposed-reader reuse
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > times out an ignored request without retrying
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > checks cancellation again as a decoded result crosses the final async return
+ ↓ src/memberRecord.test.ts > member retained-record read adapter > copies request scope and returns an isolated immutable projection without storage or logs
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/memberRecord.test.ts > member retained-record read adapter > accepts a full bounded page even when JSON escaping expands every guidance item
+MemberRecordReadError: Member record read unavailable
+ ❯ fail src/memberRecord.ts:40:68
+     38| const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f…
+     39| const cursorPattern = /^[A-Za-z0-9_-]{1,1024}$/
+     40| function fail(code: ErrorCode = 'invalid_response'): never { throw new…
+       |                                                                    ^
+     41| function identity(value: unknown): string {
+     42|   if (typeof value !== 'string' || !uuid.test(value)) fail()
+ ❯ src/memberRecord.ts:204:40
+ ❯ Object.readPage src/memberRecord.ts:211:22
+ ❯ src/memberRecord.test.ts:161:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'invalid_response' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 21 skipped (22)
+   Start at  19:51:14
+   Duration  154ms (transform 25ms, setup 0ms, import 34ms, tests 34ms, environment 0ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/client/page-bound-baseline/vitest.json

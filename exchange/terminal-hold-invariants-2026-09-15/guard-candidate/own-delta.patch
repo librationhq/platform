@@ -1,0 +1,713 @@
+--- /dev/null
++++ b/db/migrations/0126_committed_cards_keep_their_holds.sql
+@@ -0,0 +1,102 @@
++-- Candidate only: I1, I5 and I6 from statespec/explore.py. No new terminal act.
++-- Deferred checks read the landed tuple, never an earlier trigger NEW image.
++BEGIN;
++
++CREATE FUNCTION spine.check_card_hold_invariants(p_tenant uuid, p_card uuid)
++RETURNS void LANGUAGE plpgsql VOLATILE SECURITY INVOKER AS $$
++DECLARE c record; unserved bigint; live bigint;
++BEGIN
++    IF current_setting('transaction_isolation') <> 'read committed' THEN
++        RAISE EXCEPTION 'Card hold validation requires READ COMMITTED'
++            USING ERRCODE = '0A000';
++    END IF;
++    -- Migration/maintenance bypass roles see all rows. The app must have the
++    -- matching context; absence is never evidence of a clean child set.
++    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = current_user
++                   AND (rolsuper OR rolbypassrls))
++       AND spine.current_tenant() IS DISTINCT FROM p_tenant THEN
++        RAISE EXCEPTION 'Card hold validation has no matching tenant visibility'
++            USING ERRCODE = '42501';
++    END IF;
++    PERFORM 1 FROM spine.cards WHERE tenant_id=p_tenant AND card_id=p_card
++        FOR NO KEY UPDATE;
++    IF NOT FOUND THEN
++        RAISE EXCEPTION 'Card hold validation requires its readable parent'
++            USING ERRCODE = '23503';
++    END IF;
++    -- A separate VOLATILE-function statement AFTER any lock wait: READ
++    -- COMMITTED sees the winner's committed children and this TX's writes.
++    SELECT base, protect, stale_pending INTO STRICT c FROM spine.cards
++        WHERE tenant_id=p_tenant AND card_id=p_card;
++    SELECT count(*) INTO unserved FROM spine.audiences
++        WHERE tenant_id=p_tenant AND card_id=p_card
++          AND status NOT IN ('served','discharged');
++    SELECT count(*) INTO live FROM spine.notices
++        WHERE tenant_id=p_tenant AND card_id=p_card
++          AND state IN ('approved','dispatching','notice_active');
++    IF c.protect='protect_complete' AND unserved<>0 THEN
++        RAISE EXCEPTION 'I1: completed protect has unmet obligations'
++            USING ERRCODE='23514', CONSTRAINT='card_hold_i1',
++            DETAIL=format('tenant=%s card=%s unmet=%s',p_tenant,p_card,unserved);
++    END IF;
++    IF c.base IN ('resolved','closed_unverified','closed_not_campus','merged')
++       AND (unserved<>0 OR live<>0 OR c.stale_pending) THEN
++        RAISE EXCEPTION 'I5: a terminal card retains a hold'
++            USING ERRCODE='23514', CONSTRAINT='card_hold_i5',
++            DETAIL=format('tenant=%s card=%s unmet=%s live=%s stale=%s',
++                          p_tenant,p_card,unserved,live,c.stale_pending);
++    END IF;
++    IF c.base='active' AND c.protect='protect_complete' AND live<>0 THEN
++        RAISE EXCEPTION 'I6: active completed protect has an in-flight notice'
++            USING ERRCODE='23514', CONSTRAINT='card_hold_i6',
++            DETAIL=format('tenant=%s card=%s live=%s',p_tenant,p_card,live);
++    END IF;
++END $$;
++
++CREATE FUNCTION spine.check_changed_card_holds() RETURNS trigger
++LANGUAGE plpgsql VOLATILE SECURITY INVOKER AS $$
++DECLARE old_tenant uuid; old_card uuid; new_tenant uuid; new_card uuid; r record;
++BEGIN
++    IF TG_OP <> 'INSERT' THEN old_tenant=OLD.tenant_id; old_card=OLD.card_id; END IF;
++    IF TG_OP <> 'DELETE' THEN new_tenant=NEW.tenant_id; new_card=NEW.card_id; END IF;
++    FOR r IN SELECT DISTINCT tenant_id,card_id
++        FROM (VALUES(old_tenant,old_card),(new_tenant,new_card)) AS ids(tenant_id,card_id)
++        WHERE card_id IS NOT NULL ORDER BY tenant_id,card_id
++    LOOP
++        PERFORM spine.check_card_hold_invariants(r.tenant_id,r.card_id);
++    END LOOP;
++    RETURN NULL;
++END $$;
++
++-- PREFLIGHT BEGIN
++-- Exclude concurrent writes through preflight AND trigger installation.
++-- No backfill, state repair, inferred historical exemption or auto-discharge.
++LOCK TABLE spine.cards, spine.audiences, spine.notices IN SHARE ROW EXCLUSIVE MODE;
++DO $$ DECLARE r record; BEGIN
++    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=current_user
++                   AND (rolsuper OR rolbypassrls)) THEN
++        RAISE EXCEPTION 'Hold preflight requires complete migration-role visibility'
++            USING ERRCODE='42501';
++    END IF;
++    FOR r IN SELECT tenant_id,card_id FROM spine.cards ORDER BY tenant_id,card_id LOOP
++        PERFORM spine.check_card_hold_invariants(r.tenant_id,r.card_id);
++    END LOOP;
++END $$;
++-- PREFLIGHT END
++
++CREATE CONSTRAINT TRIGGER hold_invariants_cards
++AFTER INSERT OR UPDATE OR DELETE ON spine.cards DEFERRABLE INITIALLY DEFERRED
++FOR EACH ROW EXECUTE FUNCTION spine.check_changed_card_holds();
++CREATE CONSTRAINT TRIGGER hold_invariants_audiences
++AFTER INSERT OR UPDATE OR DELETE ON spine.audiences DEFERRABLE INITIALLY DEFERRED
++FOR EACH ROW EXECUTE FUNCTION spine.check_changed_card_holds();
++CREATE CONSTRAINT TRIGGER hold_invariants_notices
++AFTER INSERT OR UPDATE OR DELETE ON spine.notices DEFERRABLE INITIALLY DEFERRED
++FOR EACH ROW EXECUTE FUNCTION spine.check_changed_card_holds();
++ALTER TABLE spine.cards ENABLE ALWAYS TRIGGER hold_invariants_cards;
++ALTER TABLE spine.audiences ENABLE ALWAYS TRIGGER hold_invariants_audiences;
++ALTER TABLE spine.notices ENABLE ALWAYS TRIGGER hold_invariants_notices;
++
++INSERT INTO spine.schema_migrations(version,file_sha256)
++VALUES ('0126','(computed by the apply harness at apply time)');
++COMMIT;
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -207,7 +207,7 @@
+ from packages.spine.console.holds_review import (
+     locked_holds_review, verify_holds_review, verified_holds_result)
+ from packages.spine.notify.notice_action_review import (
+-    locked_notice_action, verify_notice_action, locked_actor, APPROVAL_REFUSED)
++    locked_notice_action, verify_notice_action, locked_actor, APPROVAL_REFUSED, REFUSAL_REFUSED)
+ from packages.spine.notify.approval_review import read_approval_review
+ from packages.spine.approval_lock import NoticeNotFound, locked_notice
+ from packages.spine.notify.confession import authorize_confession_send
+@@ -1654,6 +1654,11 @@
+                     "rejected_by": actor}
+         except LookupError:
+             raise HTTPException(status_code=404, detail=_FLAT_MISS_NOTICE) from None
++        except psycopg.errors.CheckViolation as e:
++            if e.diag.constraint_name not in ('card_hold_i1','card_hold_i5','card_hold_i6'):
++                raise
++            raise HTTPException(status_code=409, detail=(
++                APPROVAL_REFUSED if act == 'approve' else REFUSAL_REFUSED)) from None
+         except ValueError as e:
+             raise HTTPException(status_code=409, detail=str(e)) from None
+ 
+--- a/packages/spine/console/holds_review.py
++++ b/packages/spine/console/holds_review.py
+@@ -10,6 +10,7 @@
+ from packages.spine.notify.notice_action_review import locked_actor
+ from packages.spine.reasons import has_visible_character
+ from packages.spine.statespec.model import NOTICE_IN_FLIGHT
++from packages.spine.terminal_holds import lock_hold_cards
+ from packages.spine.tenancy import assert_session_tenant
+ 
+ _DOMAIN = b'libration/holds-action-review/v1\0'
+@@ -136,6 +137,9 @@
+             locked_actor(cur,tenant_id=tenant_id,actor=actor,
+                          reauthorize=reauthorize,refusal=REVIEW_REFUSED)
+             raise
++        if act != 'stale_resolve':
++            hidden['parent'] = lock_hold_cards(cur, tenant_id=tenant_id,
++                card_ids=[target['audience']['card_id']])
+         # Existing staging FKs reference the immutable literal table and tenant.
+         cur.execute('SELECT literal FROM spine.event_literals WHERE literal=ANY(%s) '
+                     'ORDER BY literal FOR KEY SHARE',(literals,))
+--- a/packages/spine/notify/notice_action_review.py
++++ b/packages/spine/notify/notice_action_review.py
+@@ -8,6 +8,7 @@
+ from packages.spine.console.notice_read import _words
+ from packages.spine.notify.approval_review import read_approval_review
+ from packages.spine.notify.freeze import _refuse_under_freeze, lock_correction_freeze
++from packages.spine.terminal_holds import lock_hold_cards
+ from packages.spine.tenancy import assert_session_tenant
+ 
+ _DOMAIN = b'libration/notice-action-review/v1\0'
+@@ -86,11 +87,8 @@
+     with conn.transaction(), locker(conn, tenant_id=tenant_id, notice_id=notice_id) as terms:
+         hidden = {}
+         with conn.cursor() as cur:
+-            if act == 'approve':
+-                # Acquire the approval FK lock before session reauthentication.
+-                # KEY SHARE preserves the existing parent-lock strength.
+-                cur.execute('SELECT card_id FROM spine.cards WHERE tenant_id=%s '
+-                            'AND card_id=%s FOR KEY SHARE', (tenant_id, terms['card_id']))
++            hidden['parent'] = lock_hold_cards(cur, tenant_id=tenant_id,
++                card_ids=[terms['card_id']])
+             if act == 'approve' and terms['harm_correction']:
+                 hidden['freeze'] = _lock_correction_freeze(cur, tenant_id)
+             current, key = locked_actor(cur, tenant_id=tenant_id, actor=actor,
+--- /dev/null
++++ b/packages/spine/terminal_holds.py
+@@ -0,0 +1,30 @@
++"""Parent commit gates; child performers retain their existing child lock order."""
++from uuid import UUID
++from psycopg.pq import TransactionStatus
++from packages.spine.tenancy import assert_session_tenant
++
++
++def lock_hold_cards(cur, *, tenant_id, card_ids):
++    """Lock the complete affected set before multicard writes, in UUID order.
++
++    Single-card child writers take this after their existing child locks and
++    before final operator authentication. A parent-locked terminal evaluator
++    must not then wait for child locks. Arbitrary unsorted multi-card DML can
++    still deadlock and must roll back, never return a successful receipt.
++    """
++    if cur.connection.info.transaction_status != TransactionStatus.INTRANS:
++        raise ValueError('Card hold locks require one enclosing transaction.')
++    assert_session_tenant(cur, tenant_id)
++    cur.execute('SHOW transaction_isolation')
++    if cur.fetchone()[0] != 'read committed':
++        raise ValueError('Card hold locks require READ COMMITTED isolation.')
++    result={}
++    for card in sorted({UUID(str(value)) for value in card_ids}):
++        cur.execute('SELECT card_id FROM spine.cards WHERE tenant_id=%s '
++                    'AND card_id=%s FOR NO KEY UPDATE',(tenant_id,card))
++        if cur.fetchone() is None:
++            raise LookupError('No card is readable for this hold action.')
++        cur.execute('SELECT base,resolve,protect,overlay,prior_terminal,stale_pending '
++                    'FROM spine.cards WHERE tenant_id=%s AND card_id=%s',(tenant_id,card))
++        result[str(card)]=cur.fetchone()
++    return result
+--- a/packages/spine/tests/test_console_holds.py
++++ b/packages/spine/tests/test_console_holds.py
+@@ -758,63 +758,20 @@
+             self.assertEqual(cur.fetchone(), ("closed_not_campus", False))
+         self._fold_clean()
+ 
+-    def test_TWO_OF_THE_FOUR_HOLDS_ARE_ADVISORY_AND_THE_STORE_LETS_A_CARD_PAST_THEM(self):
+-        """**THE VACUITY, PINNED RATHER THAN DESCRIBED — and it is the
+-        loudest thing this arc found.**
+-
+-        `route/apply.py::commit_action` builds `CardState(base=Base(base_now))`
+-        with every other axis at its DEFAULT, so a guard clause reading
+-        `overlay`, `audiences`, `notices` or `stale_pending` "is evaluated
+-        against a fiction and passes vacuously" — its own docstring's words.
+-        The DATABASE is therefore the only enforcement layer, and it enforces
+-        exactly TWO of `terminals_unblocked`'s four clauses: 0003's
+-        `overlay_blocks_terminals` and 0115's `stale_blocks_terminals`. The
+-        I1 leg (the discharge law over `spine.audiences`) and the I5 leg
+-        (terminals-clean over `spine.notices`) have **NO DB CONSTRAINT AT
+-        ALL**.
+-
+-        So a card carrying an UNSERVED audience and a LIVE notice — two of
+-        the four holds `Holds.tsx` names, with the same weight as the other
+-        two — reaches a terminal today with nothing refusing. Driven here, so
+-        the fact is a red line in a suite rather than a paragraph nobody
+-        re-reads, and so the day a `0124` adds those CHECKs is a deliberate,
+-        visible change to this assertion rather than a silent one.
+-
+-        **WHAT THIS ARC DID AND DID NOT DO ABOUT IT.** It did not fix it —
+-        adding the two CHECKs is a migration with a ruling attached (every
+-        card already past them would have to be reconciled), and the brief
+-        ruled it disclose-not-fix. What it DID do is make the columns those
+-        CHECKs would read finally MOVE: `spine.audiences.status` had no
+-        writer in this platform's history until `protect.py` and
+-        `_end_notice`'s serve write, so an I1 CHECK was unwritable before
+-        this arc and is writable after it.
+-        """
+-        self._sign_in()
+-        card = self._card(base="triage_review")
+-        self._audience(card)
+-        self._live_notice(card)
+-        got = self._holds(card)
+-        self.assertEqual(len(got["unserved"]), 1)
+-        self.assertEqual(len(got["in_flight"]), 1)
+-        r = self._post(f"/api/console/cards/{card}/not-campus",
+-                             json={"reason": "the city's road, not ours"})
+-        self.assertEqual(
+-            r.status_code, 200,
+-            "GOOD NEWS AND A SURPRISE: the store now refuses a terminal over "
+-            "an unserved audience or a live notice. If a 0124 added those "
+-            "CHECKs, this assertion is the one to invert — deliberately, "
+-            "with the migration, and `Holds.tsx`'s four holds become four "
+-            "enforced holds rather than two")
+-        with self.conn.cursor() as cur:
+-            cur.execute("SELECT base FROM spine.cards WHERE card_id = %s",
+-                        (card,))
+-            self.assertEqual(cur.fetchone()[0], "closed_not_campus")
+-        # AND THE HOLDS STAND ON A CLOSED CARD, which is the shape of the
+-        # gap in one line: the read still reports two holds against a card
+-        # that has already terminated over them.
+-        after = self._holds(card)
+-        self.assertEqual((len(after["unserved"]), len(after["in_flight"])),
+-                         (1, 1))
++    def test_cross_table_terminal_holds_refuse_and_roll_back(self):
++        """The preserved predecessor allowed this terminal; the DB floor refuses."""
++        self._sign_in()
++        card=self._card(base="triage_review")
++        self._audience(card);self._live_notice(card)
++        before=self._holds(card)
++        self.assertEqual((len(before["unserved"]),len(before["in_flight"])),(1,1))
++        response=self._post(f"/api/console/cards/{card}/not-campus",
++            json={"reason":"Outside the campus responsibility."})
++        self.assertEqual(response.status_code,409,response.text)
++        self.assertEqual(self.conn.execute("SELECT base FROM spine.cards WHERE card_id=%s",(card,)).fetchone(),("triage_review",))
++        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE card_id=%s AND literal='report.dispositioned'",(card,)).fetchone()[0],0)
++        after=self._holds(card)
++        self.assertEqual((len(after["unserved"]),len(after["in_flight"])),(1,1))
+ 
+     def test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED(self):
+         """The negative control, without which leg 8 proves only that the
+--- a/packages/spine/tests/test_holds_review.py
++++ b/packages/spine/tests/test_holds_review.py
+@@ -10,6 +10,7 @@
+     _live_notice = Holds._live_notice
+     _task = Holds._task
+     _sign_in = Holds._sign_in
++    _post = Holds._post
+ 
+     def setUp(self):
+         self._sign_in()
+@@ -443,9 +444,9 @@
+             cross=self.client.post(path.replace(target,rival)+'-review',json={'reason':'Missing target.'})
+             self.assertEqual((cross.status_code,cross.json()),(absent.status_code,absent.json()))
+ 
+-    def test_existing_terminal_advisory_hold_witness_remains_explicit(self):
+-        # This is the existing known defect witness, not acceptance of that defect.
+-        Holds.test_TWO_OF_THE_FOUR_HOLDS_ARE_ADVISORY_AND_THE_STORE_LETS_A_CARD_PAST_THEM(self)
++    def test_existing_terminal_hold_witness_now_refuses(self):
++        # The predecessor defect witness now requires the committed-state floor.
++        Holds.test_cross_table_terminal_holds_refuse_and_roll_back(self)
+ 
+     _holds=Holds._holds
+ 
+--- /dev/null
++++ b/packages/spine/tests/test_terminal_holds.py
+@@ -0,0 +1,402 @@
++"""Committed-state predicates and actual lock waits; fictional PostgreSQL only."""
++from concurrent.futures import ThreadPoolExecutor
++from pathlib import Path
++import time, unittest, uuid
++import psycopg
++from packages.spine.tests import db_util
++from packages.spine.tests.test_console_holds import Holds, TENANT
++from packages.spine.tests.test_holds_review import HoldsReview
++from packages.spine.tests.test_notice_action_review import NoticeActionReview
++from packages.spine.tests.test_confession import Confession
++
++TERMINALS=('resolved','closed_unverified','closed_not_campus','merged')
++LIVE=('approved','dispatching','notice_active')
++
++class Storage(unittest.TestCase):
++    setUpClass=classmethod(Holds.setUpClass.__func__)
++    tearDownClass=classmethod(Holds.tearDownClass.__func__)
++    _card=Holds._card;_audience=Holds._audience;_live_notice=Holds._live_notice
++    _connection=HoldsReview._connection;_wait_for_blocker=HoldsReview._wait_for_blocker
++
++    def move(self,c,card,base='closed_not_campus',protect=None):
++        resolve='verified_resolved' if base=='resolved' else 'closed_unverified' if base=='closed_unverified' else 'none'
++        if protect is None:protect='protect_complete' if base=='resolved' else 'none'
++        c.execute('UPDATE spine.cards SET base=%s,resolve=%s,protect=%s WHERE card_id=%s',(base,resolve,protect,card))
++
++    def ended(self,card,c=None):
++        (c or self.conn).execute("INSERT INTO spine.audiences(tenant_id,card_id,audience_idx,status) VALUES(%s,%s,-1,'served')",(TENANT,card))
++
++    def test_all_terminal_bases_refuse_unserved_and_live(self):
++        for base in TERMINALS:
++            for kind in ('unserved',*LIVE):
++                with self.subTest(base=base,kind=kind):
++                    card=self._card();self._audience(card)
++                    if kind!='unserved':
++                        self.conn.execute("UPDATE spine.audiences SET status='served' WHERE card_id=%s",(card,))
++                        self._live_notice(card,state=kind)
++                    with self.assertRaises(psycopg.errors.CheckViolation):
++                        with self.conn.transaction():self.move(self.conn,card,base)
++                    self.assertEqual(self.conn.execute('SELECT base FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),('triaged',))
++
++    def test_terminal_insert_and_later_child_write_both_refuse(self):
++        for base in TERMINALS:
++            for child in ('unserved','live'):
++                for together in (True,False):
++                    with self.subTest(base=base,child=child,together=together):
++                        card=str(uuid.uuid4())
++                        def parent():
++                            self.conn.execute('INSERT INTO spine.cards(card_id,tenant_id) VALUES(%s,%s)',(card,TENANT));self.move(self.conn,card,base)
++                        if not together:
++                            with self.conn.transaction():parent()
++                        with self.assertRaises(psycopg.errors.CheckViolation):
++                            with self.conn.transaction():
++                                if together:parent()
++                                if child=='unserved':self._audience(card)
++                                else:self.ended(card);self._live_notice(card,idx=-1)
++
++    def test_i1_every_base_and_reopened_has_no_blanket_exemption(self):
++        for base in ('received','understanding','triage_review','triaged','routing_exception','active','resolved_pending_proof',*TERMINALS,'reopened_for_correction'):
++            with self.subTest(base=base):
++                with self.assertRaises(psycopg.errors.CheckViolation):
++                    with self.conn.transaction():
++                        card=self._card();self._audience(card)
++                        self.conn.execute("UPDATE spine.cards SET base=%s,protect='protect_complete',resolve=%s,prior_terminal=%s WHERE card_id=%s",(base,'verified_resolved' if base in ('resolved','resolved_pending_proof') else 'closed_unverified' if base=='closed_unverified' else 'none','resolved' if base=='reopened_for_correction' else None,card))
++
++    def test_i6_active_only_preserves_reopened_correction_and_pending_scope(self):
++        for base in ('active','reopened_for_correction','resolved_pending_proof'):
++            card=self._card();self.ended(card)
++            def write():
++                self.conn.execute("UPDATE spine.cards SET base=%s,protect='protect_complete',resolve='verified_resolved',prior_terminal=%s WHERE card_id=%s",(base,'resolved' if base=='reopened_for_correction' else None,card))
++                self._live_notice(card,idx=-1)
++            if base=='active':
++                with self.assertRaises(psycopg.errors.CheckViolation):
++                    with self.conn.transaction():write()
++            else:
++                with self.conn.transaction():write()
++                self.assertEqual(self.conn.execute('SELECT base FROM spine.cards WHERE card_id=%s',(card,)).fetchone()[0],base)
++
++    def test_resting_notices_zero_and_ended_audiences_are_legal(self):
++        for base in TERMINALS:
++            for status in (None,'served','discharged'):
++                with self.subTest(base=base,status=status),self.conn.transaction():
++                    card=self._card()
++                    if status:
++                        self.conn.execute('INSERT INTO spine.audiences(tenant_id,card_id,audience_idx,status,discharged_by,discharge_reason) VALUES(%s,%s,-1,%s,%s,%s)',(TENANT,card,status,'operator' if status=='discharged' else None,'Obligation ended.' if status=='discharged' else None))
++                        for state in ('draft','pending_approval'):
++                            self.conn.execute('INSERT INTO spine.notices(tenant_id,card_id,audience_idx,state,owner_ref) VALUES(%s,%s,-1,%s,%s)',(TENANT,card,state,'operator'))
++                    self.move(self.conn,card,base)
++
++    def test_final_rows_not_obsolete_trigger_images(self):
++        card=self._card()
++        with self.conn.transaction():
++            self.move(self.conn,card);self._audience(card)
++            self.conn.execute("UPDATE spine.audiences SET status='served' WHERE card_id=%s",(card,))
++        self.assertEqual(self.conn.execute('SELECT base FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),('closed_not_campus',))
++        # Two queued parent images, only the landed final base controls I6.
++        with self.conn.transaction():
++            self.conn.execute("UPDATE spine.cards SET base='active',protect='protect_complete' WHERE card_id=%s",(card,))
++            self._live_notice(card)
++            self.conn.execute("UPDATE spine.cards SET base='reopened_for_correction',prior_terminal='closed_not_campus' WHERE card_id=%s",(card,))
++
++    def test_bad_final_rows_roll_back_event_approval_and_delivery(self):
++        card=self._card();self._audience(card)
++        before=self.conn.execute('SELECT count(*) FROM spine.approvals WHERE card_id=%s',(card,)).fetchone()[0]
++        with self.assertRaises(psycopg.errors.CheckViolation):
++            with self.conn.transaction():
++                notice=self._live_notice(card)
++                self.conn.execute("INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) VALUES(%s,%s,'notice.resolved','{}')",(TENANT,card))
++                self.conn.execute("INSERT INTO spine.delivery_projections(tenant_id,notice_id,recipient_ref,channel,state) VALUES(%s,%s,'person@example.edu','email','queued')",(TENANT,notice))
++                self.move(self.conn,card)
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.approvals WHERE card_id=%s',(card,)).fetchone()[0],before)
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.notices WHERE card_id=%s',(card,)).fetchone()[0],0)
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s',(card,)).fetchone()[0],0)
++
++    def test_immediate_constraints_refuse_transient_bad_state_but_allow_good_final(self):
++        card=self._card();self._audience(card)
++        with self.assertRaises(psycopg.errors.CheckViolation):
++            with self.conn.transaction():
++                self.move(self.conn,card);self.conn.execute('SET CONSTRAINTS ALL IMMEDIATE')
++        with self.conn.transaction():
++            self.conn.execute("UPDATE spine.audiences SET status='served' WHERE card_id=%s",(card,))
++            self.move(self.conn,card);self.conn.execute('SET CONSTRAINTS ALL IMMEDIATE')
++
++    def test_replica_mode_cannot_bypass_and_no_when_filter(self):
++        card=self._card();self._audience(card)
++        with self.assertRaises(psycopg.errors.CheckViolation):
++            with self.conn.transaction():
++                self.conn.execute("SET LOCAL session_replication_role='replica'");self.move(self.conn,card)
++        rows=self.conn.execute("SELECT tgenabled,tgdeferrable,tginitdeferred,tgqual FROM pg_trigger WHERE tgname LIKE 'hold_invariants_%' ORDER BY tgname").fetchall()
++        self.assertEqual(rows,[('A',True,True,None)]*3)
++
++    def test_non_read_committed_refuses_even_currently_clean(self):
++        for isolation in ('REPEATABLE READ','SERIALIZABLE'):
++            with self.subTest(isolation=isolation),self._connection() as c:
++                with self.assertRaises(psycopg.errors.FeatureNotSupported):
++                    with c.transaction():
++                        c.execute('SET TRANSACTION ISOLATION LEVEL '+isolation);self._card(conn=c)
++
++    def test_app_role_reads_real_obligations_and_rejects_missing_visibility(self):
++        card=self._card();self._audience(card)
++        with self._connection() as c:
++            c.execute('SET ROLE spine_app')
++            with self.assertRaises(psycopg.errors.CheckViolation):
++                with c.transaction():self.move(c,card)
++            c.execute("SELECT set_config('app.tenant_id','00000000-0000-4000-8000-000000000001',false)")
++            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
++                c.execute('SELECT spine.check_card_hold_invariants(%s,%s)',(TENANT,card))
++
++    def _race(self,first,second,first_commit=True):
++        with self._connection() as left,self._connection() as right,ThreadPoolExecutor(max_workers=1) as pool:
++            left.execute('BEGIN');first(left)
++            future=pool.submit(lambda: self._transaction(right,second))
++            self._wait_for_blocker(right,left)
++            left.commit() if first_commit else left.rollback()
++            return future
++
++    def _transaction(self,c,action):
++        with c.transaction():action(c)
++
++    def test_terminal_wins_then_child_commit_refuses_after_wait(self):
++        for kind in ('audience','notice'):
++            with self.subTest(kind=kind):
++                card=self._card();self.ended(card)
++                def child(c):
++                    if kind=='audience':self._audience(card,idx=2,conn=c)
++                    else:self._live_notice(card,idx=-1,conn=c)
++                future=self._race(lambda c:self.move(c,card),child)
++                with self.assertRaises(psycopg.errors.CheckViolation):future.result()
++
++    def test_child_wins_then_terminal_sees_fresh_committed_hold(self):
++        for kind in ('audience','notice'):
++            with self.subTest(kind=kind):
++                card=self._card();self.ended(card)
++                def child(c):
++                    if kind=='audience':self._audience(card,idx=2,conn=c)
++                    else:self._live_notice(card,idx=-1,conn=c)
++                    c.execute('SET CONSTRAINTS ALL IMMEDIATE')
++                future=self._race(child,lambda c:self.move(c,card))
++                with self.assertRaises(psycopg.errors.CheckViolation):future.result()
++
++    def test_two_existing_fk_holders_serialize_without_upgrade_deadlock(self):
++        card=self._card()
++        with self._connection() as a,self._connection() as b,ThreadPoolExecutor(max_workers=1) as pool:
++            a.execute('BEGIN');b.execute('BEGIN')
++            self._audience(card,idx=1,conn=a);self._audience(card,idx=2,conn=b)
++            # Each already has the FK KEY SHARE; validation needs NO KEY UPDATE.
++            a.execute('SET CONSTRAINTS ALL IMMEDIATE')
++            f=pool.submit(b.commit);self._wait_for_blocker(b,a);a.commit();f.result(timeout=8)
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.audiences WHERE card_id=%s',(card,)).fetchone()[0],2)
++
++    def test_two_approval_fk_holders_also_complete_without_upgrade_cycle(self):
++        card=self._card();self._audience(card)
++        with self._connection() as a,self._connection() as b,ThreadPoolExecutor(max_workers=1) as pool:
++            a.execute('BEGIN');b.execute('BEGIN')
++            self._live_notice(card,conn=a,state='approved')
++            self._live_notice(card,conn=b,state='approved')
++            a.execute('SET CONSTRAINTS ALL IMMEDIATE')
++            f=pool.submit(b.commit);self._wait_for_blocker(b,a);a.commit();f.result(timeout=8)
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.notices WHERE card_id=%s',(card,)).fetchone()[0],2)
++
++    def test_disjoint_cards_do_not_share_parent_gate(self):
++        one=self._card();two=self._card()
++        with self._connection() as a,self._connection() as b:
++            a.execute('BEGIN');self.move(a,one)
++            with b.transaction():self._audience(two,conn=b)
++            a.commit()
++
++    def test_parent_gate_never_waits_on_locked_child_to_evaluate(self):
++        card=self._card();self.ended(card)
++        with self._connection() as child:
++            child.execute('BEGIN');child.execute("UPDATE spine.audiences SET status='unserved' WHERE card_id=%s",(card,))
++            with self.conn.transaction():self.move(self.conn,card)
++            with self.assertRaises(psycopg.errors.CheckViolation):child.commit()
++
++    def test_sorted_multicard_set_before_writes(self):
++        from packages.spine.terminal_holds import lock_hold_cards
++        ids=[self._card(),self._card()]
++        with self._connection() as a,self._connection() as b,ThreadPoolExecutor(max_workers=1) as pool:
++            a.execute('BEGIN')
++            with a.cursor() as cur:rows=lock_hold_cards(cur,tenant_id=TENANT,card_ids=ids[::-1])
++            self.assertEqual(list(rows),sorted(ids))
++            def other():
++                with b.transaction(),b.cursor() as cur:
++                    lock_hold_cards(cur,tenant_id=TENANT,card_ids=ids)
++                    for card in ids:self._audience(card,conn=b)
++            f=pool.submit(other);self._wait_for_blocker(b,a);a.commit();f.result(timeout=8)
++
++    def test_child_relocation_validates_both_parents(self):
++        one=self._card();two=self._card();self._audience(one)
++        with self.conn.transaction():self.move(self.conn,two)
++        with self.assertRaises(psycopg.errors.CheckViolation):
++            with self.conn.transaction():self.conn.execute('UPDATE spine.audiences SET card_id=%s WHERE card_id=%s',(two,one))
++
++    def test_real_discharge_and_ending_win_before_terminal_recheck(self):
++        from packages.spine.protect import discharge_audience
++        from packages.spine.notify.lifecycle import resolve_notice
++        for act in ('discharge','resolve'):
++            card=self._card();self._audience(card)
++            notice=self._live_notice(card) if act=='resolve' else None
++            def end(c):
++                if notice:resolve_notice(c,tenant_id=TENANT,notice_id=notice,actor_ref='operator',reason='The reviewed notice ends.')
++                else:discharge_audience(c,tenant_id=TENANT,card_id=card,audience_idx=0,actor_ref='operator',reason='This obligation is no longer owed.')
++                c.execute('SET CONSTRAINTS ALL IMMEDIATE')
++            self._race(end,lambda c:self.move(c,card)).result()
++            self.assertEqual(self.conn.execute('SELECT base FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),('closed_not_campus',))
++
++    def test_terminal_first_refuses_existing_hold_then_real_release_proceeds(self):
++        from packages.spine.protect import discharge_audience
++        from packages.spine.notify.lifecycle import resolve_notice
++        for act in ('discharge','resolve'):
++            card=self._card();self._audience(card)
++            notice=self._live_notice(card) if act=='resolve' else None
++            with self._connection() as a,self._connection() as b,ThreadPoolExecutor(max_workers=1) as pool:
++                a.execute('BEGIN');self.move(a,card)
++                def ending():
++                    with b.transaction():
++                        if notice:resolve_notice(b,tenant_id=TENANT,notice_id=notice,actor_ref='operator',reason='The reviewed notice ends.')
++                        else:discharge_audience(b,tenant_id=TENANT,card_id=card,audience_idx=0,actor_ref='operator',reason='The obligation ends.')
++                f=pool.submit(ending);self._wait_for_blocker(b,a)
++                with self.assertRaises(psycopg.errors.CheckViolation):a.commit()
++                f.result(timeout=8)
++            with self.conn.transaction():self.move(self.conn,card)
++
++    def test_actual_stale_open_and_terminal_both_orders(self):
++        from packages.spine.escalation import _open
++        for first in ('terminal','open'):
++            card=self._card()
++            def opening(c):_open(c,tenant_id=TENANT,card_id=card,kind='fixture-clock',literal='report.stale_escalated',payload={'clock_minutes':1})
++            if first=='terminal':
++                future=self._race(lambda c:self.move(c,card),opening)
++                with self.assertRaises(psycopg.errors.CheckViolation):future.result()
++                self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.escalation_tasks WHERE card_id=%s',(card,)).fetchone()[0],0)
++            else:
++                future=self._race(opening,lambda c:self.move(c,card))
++                with self.assertRaises(psycopg.errors.CheckViolation):future.result()
++
++    def test_task_rows_are_not_a_new_i5_predicate(self):
++        card=self._card()
++        self.conn.execute("INSERT INTO spine.escalation_tasks(tenant_id,card_id,kind) VALUES(%s,%s,'legacy-flag-mismatch')",(TENANT,card))
++        with self.conn.transaction():self.move(self.conn,card)
++        self.assertEqual(self.conn.execute('SELECT stale_pending FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),(False,))
++
++    def test_actual_stale_resolution_then_terminal_and_no_child_lock_wait(self):
++        from packages.spine.escalation import _open,resolve_stale_task
++        from packages.spine.terminal_holds import lock_hold_cards
++        card=self._card();_open(self.conn,tenant_id=TENANT,card_id=card,kind='fixture-clock',literal='report.stale_escalated',payload={'clock_minutes':1})
++        task=str(self.conn.execute('SELECT task_id FROM spine.escalation_tasks WHERE card_id=%s',(card,)).fetchone()[0])
++        def resolution(c):resolve_stale_task(c,tenant_id=TENANT,task_id=task,actor_ref='operator',reason='The task has been answered.')
++        def terminal(c):
++            with c.cursor() as cur:lock_hold_cards(cur,tenant_id=TENANT,card_ids=[card])
++            self.move(c,card)
++        self._race(resolution,terminal).result()
++
++    def test_app_role_clean_write_and_cross_tenant_child_refusal(self):
++        card=self._card()
++        with self._connection() as c:
++            c.execute('SET ROLE spine_app')
++            with c.transaction():self._audience(card,conn=c)
++            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
++                c.execute("INSERT INTO spine.audiences(tenant_id,card_id,audience_idx) VALUES('00000000-0000-4000-8000-000000000001',%s,99)",(card,))
++
++    def test_legacy_preflight_refuses_without_rewriting_then_clean_install(self):
++        migration=Path(__file__).parents[3]/'db/migrations/0126_committed_cards_keep_their_holds.sql'
++        card=self._card();self._audience(card)
++        # A rollback-only simulation of the pre-install database, never deployed history.
++        with self.assertRaises(psycopg.errors.CheckViolation):
++            with self.conn.transaction():
++                for table in ('cards','audiences','notices'):
++                    self.conn.execute(f'ALTER TABLE spine.{table} DISABLE TRIGGER hold_invariants_{table}')
++                self.move(self.conn,card)
++                text=migration.read_text();preflight=text[text.index('-- PREFLIGHT BEGIN'):text.index('-- PREFLIGHT END')]
++                self.conn.execute(preflight)
++        self.assertEqual(self.conn.execute('SELECT base FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),('triaged',))
++        with self.conn.transaction():self.conn.execute(preflight)
++
++class ReviewLocks(unittest.TestCase):
++    setUpClass=classmethod(Holds.setUpClass.__func__)
++    tearDownClass=classmethod(Holds.tearDownClass.__func__)
++    setUp=HoldsReview.setUp;_sign_in=Holds._sign_in;_post=Holds._post
++    _card=Holds._card;_audience=Holds._audience;_live_notice=Holds._live_notice;_task=Holds._task
++    _fixture=HoldsReview._fixture;_review=HoldsReview._review;_final=HoldsReview._final
++    _state=HoldsReview._state;_http_wait=HoldsReview._http_wait
++    _connection=HoldsReview._connection;_wait_for_blocker=HoldsReview._wait_for_blocker
++    def test_new_parent_wait_precedes_holds_session_check(self):
++        for act in ('audience_discharge','notice_resolve'):
++            for prepare in (False,True):
++                with self.subTest(act=act,prepare=prepare):
++                    card,target,path=self._fixture(act);review=self._review(path)
++                    with self._connection() as blocker:
++                        blocker.execute('BEGIN');blocker.execute('SELECT card_id FROM spine.cards WHERE card_id=%s FOR NO KEY UPDATE',(card,))
++                        response=self._http_wait(path,review,blocker,expires=True,prepare=prepare)
++                    self.assertEqual(response.status_code,401,response.text)
++                    self.assertEqual(self._state(act,card,target),'unserved' if act=='audience_discharge' else 'notice_active')
++
++    def test_changed_parent_axes_invalidate_old_holds_review(self):
++        for act in ('audience_discharge','notice_resolve'):
++            card,target,path=self._fixture(act);review=self._review(path)
++            self.conn.execute("UPDATE spine.cards SET overlay='engaged' WHERE card_id=%s",(card,))
++            self.assertEqual(self._final(path,review).status_code,409)
++
++class NoticeLocks(NoticeActionReview):
++    def test_new_parent_gate_precedes_approval_and_refusal_cookie_check(self):
++        for act in ('approve','reject'):
++            for phase in ('prepare','final'):
++                with self.subTest(act=act,phase=phase):
++                    card,notice=self._drafted();self._sign_in();review=self._review(notice,act)
++                    with self._connection() as blocker:
++                        blocker.execute('BEGIN');blocker.execute('SELECT card_id FROM spine.cards WHERE card_id=%s FOR NO KEY UPDATE',(card,))
++                        response=self._http_wait(notice,act,review,blocker,expires=True,phase=phase)
++                    self.assertEqual(response.status_code,401,response.text);self._assert_unsigned(card,notice)
++
++    def test_new_parent_state_is_bound_for_both_notice_acts(self):
++        for act in ('approve','reject'):
++            card,notice=self._drafted();self._sign_in();review=self._review(notice,act)
++            self.conn.execute("UPDATE spine.cards SET overlay='engaged' WHERE card_id=%s",(card,))
++            self.assertEqual(self._confirm(notice,review,act).status_code,409)
++            self._assert_unsigned(card,notice)
++
++    def test_approval_over_terminal_refuses_at_commit_without_success_receipt(self):
++        card,notice=self._drafted();self._sign_in()
++        with self.conn.transaction():
++            self.conn.execute("UPDATE spine.audiences SET status='served' WHERE card_id=%s",(card,))
++            self.conn.execute("UPDATE spine.cards SET base='closed_not_campus' WHERE card_id=%s",(card,))
++        reviewed=self._review(notice)
++        result=self._confirm(notice,reviewed)
++        self.assertEqual(result.status_code,409,result.text);self._assert_unsigned(card,notice)
++        self.assertEqual(self._count(card,'notice.approved'),0)
++
++    def test_terminal_refusal_still_available_without_new_approval_prerequisite(self):
++        card,notice=self._drafted();self._sign_in()
++        with self.conn.transaction():
++            self.conn.execute("UPDATE spine.audiences SET status='served' WHERE card_id=%s",(card,))
++            self.conn.execute("UPDATE spine.cards SET base='closed_not_campus' WHERE card_id=%s",(card,))
++        review=self._review(notice,'reject');result=self._confirm(notice,review,'reject')
++        self.assertEqual(result.status_code,200,result.text)
++
++class CorrectionDependency(Confession):
++    def test_current_direct_correction_constructor_conflicts_with_reopened_i1(self):
++        from packages.spine.tests.test_confession import T
++        from packages.spine.notify.confession import compose_and_approve_confession
++        from packages.spine.notify.lifecycle import withdraw_from_approved_notice
++        from packages.spine.protect import discharge_audience
++        for completed in (False,True):
++            with self.subTest(completed=completed):
++                card,notice,_,ref=self._a_signed_notice()
++                snapshot=self._confession_snapshot(card,notice,ref)
++                if completed:
++                    withdraw_from_approved_notice(self.conn,tenant_id=T,notice_id=notice,
++                        actor_ref='operator',reason='The approved notice is withdrawn.')
++                    discharge_audience(self.conn,tenant_id=T,card_id=card,audience_idx=0,
++                        actor_ref='operator',reason='This obligation is no longer owed.')
++                    self.conn.execute("UPDATE spine.cards SET base='closed_not_campus',protect='protect_complete' WHERE card_id=%s",(card,))
++                    self.conn.execute("UPDATE spine.cards SET base='reopened_for_correction',prior_terminal='closed_not_campus' WHERE card_id=%s",(card,))
++                before=self._card_counts(card)
++                def correction():return compose_and_approve_confession(self.conn,tenant_id=T,
++                    card_id=card,confession_snapshot_id=snapshot,approver_ref='dean-rivera',
++                    reason='Correct the guidance for the named harmed person.')
++                if completed:
++                    with self.assertRaises(psycopg.errors.CheckViolation) as raised:correction()
++                    self.assertEqual(raised.exception.diag.constraint_name,'card_hold_i1')
++                    self.assertEqual(self._card_counts(card),before)
++                    self.assertEqual(self.conn.execute('SELECT status FROM spine.audiences WHERE card_id=%s',(card,)).fetchall(),[('discharged',)])
++                else:self.assertIsInstance(correction(),str)

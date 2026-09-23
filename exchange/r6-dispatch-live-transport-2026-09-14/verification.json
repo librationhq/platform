@@ -1,0 +1,60 @@
+{
+  "scope": "fictional local Dispatch browser/API/PG and finite shared-consumer composition",
+  "backend_patch": "72a82c9637c112f73472ef0afbbcf3250bd1cc239947db87386bc9a1effb0dfc",
+  "dispatch_patch": "cb06f245c94f776345d38063d988810919b758ae458781b31bfe844162b993b4",
+  "shared_delta": "4fb2c8153a23a3af779c2edcf1bef94097af264f1a9be6c30e05a7a9f7dae0b8",
+  "contact_patch": "2ada0a92c3507cbff49daa31ac119f290f280d3c88d115bdf8e648ce6e129077",
+  "component_tests": {
+    "passed": 238,
+    "seconds": 6.44,
+    "split": {
+      "Dispatch": 109,
+      "ReviewConfirm": 12,
+      "Escalations": 100,
+      "EscalationsRetention": 17
+    }
+  },
+  "typescript_exit": 0,
+  "actual_final_http_statuses": {
+    "200": 5,
+    "409": 1,
+    "401": 1
+  },
+  "staging_events": {
+    "assign.assigned": 5,
+    "page.acknowledged": 1,
+    "assign.acknowledged": 1,
+    "assign.acknowledged_on_behalf": 1,
+    "assign.reassigned": 1
+  },
+  "initial_seed_events": 3,
+  "additional_action_events": 6,
+  "cleanup": {
+    "browser_tab4": "closed via CUA",
+    "vite_session2454_exit": 130,
+    "api_session73201_exit": 0,
+    "owned_worker4276": "absent per checked teardown"
+  },
+  "limits": [
+    "fictional fixtures and elevated test role",
+    "no actual outward send or report-to-fix journey",
+    "staged literal/payload inspection, not folded chain or historical review reconstruction",
+    "native Enter/Space and observed focus, not complete accessibility or visual qualification",
+    "fixture auth controls, not full ConsoleShell identity UI",
+    "no full oracle/enactment/landing"
+  ],
+  "files": {
+    "server.py": "9df2c29175f840d857ef7ac013c34b6e96def30433ec422e254606121fe8564b",
+    "fixture.tsx": "9ae5e6778ab73ce4e8caad6c200e6807f7559fc33a8a424dcb9ab21e79c1feab",
+    "index.html": "abb21e76e98500da1051d1fd14ed4364e98dfd21f02797cc218cb63318fe5aa4",
+    "vite-v3.config.mjs": "b1f8d6077360f3325f4e15a3b3a6698ff2dd4485be6c896174eff7992cd3bebc",
+    "snapshot-v3-manifest.json": "bf130d9f457b4793184a6ab230f9c50b542fb6387b6c0cd91d7cdb1f9c535bbd",
+    "initial-database.json": "23f4dad730097fa6df51d89d763232548b8ed358b6cf9f3d0e0f194d4bd4a42e",
+    "final-database.json": "154fea89cd39f10b06862e0a0a9a2d815c84298624b56700ebd4d699bff8e4bb",
+    "server-output-v2.txt": "6f4b6cfaea5c0989df7000cdaa768c0c7077cbf5ffa292329e1aa36ce6a088a6",
+    "vite-v3-output.txt": "687a0f87f9ac260f2043686c51b3e5e2b0f591894cf27a6dbe0837e3b71e1e3e",
+    "composed-v3-tests.txt": "5b566f76cdb1c262780d209ecfee98409926a2c81c813ecc411ba2f7fea2ed4e",
+    "composed-v3-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "verify.py": "1a81d8816a05aa8a72ba8c5d70413939463154f1513dd5bbdcc791221043cebf"
+  }
+}

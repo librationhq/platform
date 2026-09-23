@@ -1,0 +1,141 @@
+{
+  "format": "living-loop-caller-preparation-v1",
+  "status": "T0 off-cliff preparation only; no import, SQL, server, target execution or readiness approval. Eighteen existing fictional full-heartbeat methods for prospective T2 composition.",
+  "canonical_test": {
+    "path": "packages/spine/tests/test_living_loop.py",
+    "bytes": 119182,
+    "sha256": "89f0377c2d20bc0bd9ce2cf048998de19f72a3ff7d0101786c72c6619b198873"
+  },
+  "canonical_fixture_reference_only": {
+    "path": "packages/spine/tests/db_util.py",
+    "bytes": 3843,
+    "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+  },
+  "socket_tripwire": {
+    "path": "packages/spine/tests/__init__.py",
+    "bytes": 3966,
+    "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4"
+  },
+  "module_overlay": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/PREPARATION.json",
+    "bytes": 10044,
+    "sha256": "5b9a544cb76a2f7600fc1525cd415f4550a9578091f409df77087454982969c1"
+  },
+  "base_preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-tests/PREPARATION-v2.json",
+    "bytes": 57975,
+    "sha256": "9f39f4e699ed3e5a5b8950715d1cf49b578f2e0e791197281752b08eedd3a610"
+  },
+  "worker_override": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/worker.py",
+    "bytes": 106510,
+    "sha256": "29c203d863fc3cc28551e314350aaf10c4e741549d6ffa5d52fad46f63cd668d"
+  },
+  "worker_provenance": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/SOURCE-BINDINGS.json",
+    "bytes": 2736,
+    "sha256": "6eded0770bbf1e6c145d3532ea5a2812994c12b9fdc48004299a8cf740f31039"
+  },
+  "dependency_inventory": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/DEPENDENCIES.json",
+    "bytes": 28249,
+    "sha256": "00a6492b3c10c4d7a69afea31b1f73f494f9a16d82960c6bbf279ef7df4ad959"
+  },
+  "module_rule": "Verify every referenced binding. Build base required_selected_modules, replace module_overlay.module_overrides, add module_overlay.additional_modules, replace packages.spine.worker with worker_override, add dependency_inventory.additional_module_bindings, then bind test_module as living_loop_contracts. Do not inherit base tests, fixture, execution limits, or claim they authorize beat. All actual initializers remain selected; packages.spine.tests is nonempty and arms the original loopback tripwire.",
+  "test_module": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop.py",
+    "bytes": 127122,
+    "sha256": "d7534bd8d5400795ee8514f77ef18c8d4977d351e1600e7e1eaf71bd952e9281"
+  },
+  "test_alias": "living_loop_contracts",
+  "test_class": "LivingLoop",
+  "test_ids": [
+    "living_loop_contracts.LivingLoop.test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER",
+    "living_loop_contracts.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS",
+    "living_loop_contracts.LivingLoop.test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker",
+    "living_loop_contracts.LivingLoop.test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked",
+    "living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM",
+    "living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING",
+    "living_loop_contracts.LivingLoop.test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle",
+    "living_loop_contracts.LivingLoop.test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it",
+    "living_loop_contracts.LivingLoop.test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE",
+    "living_loop_contracts.LivingLoop.test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT",
+    "living_loop_contracts.LivingLoop.test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet",
+    "living_loop_contracts.LivingLoop.test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key",
+    "living_loop_contracts.LivingLoop.test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED",
+    "living_loop_contracts.LivingLoop.test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA",
+    "living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER",
+    "living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire",
+    "living_loop_contracts.LivingLoop.test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking",
+    "living_loop_contracts.LivingLoop.test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback"
+  ],
+  "schema_rule": "Only base schema_setup[0:132], then module_overlay.schema_insert_before_last (four exact current console/retention inputs), then fixture. Never inherit the base machine fixture.",
+  "fixture": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/fixture.sql",
+    "bytes": 3865,
+    "sha256": "228965390ed7f3193758ff603e8be9bc62a6f2abb9ed40b30cb9c5240c01a222"
+  },
+  "configuration": {
+    "function": "configure",
+    "database_dsn": "postgresql://postgres:test@127.0.0.1:9856/postgres?connect_timeout=3",
+    "port": 9856,
+    "port_status": "Proposed until a reviewed launcher atomically binds it; no container or port allocation occurred.",
+    "tenant_id": "00000000-0000-4000-8000-000000000001",
+    "database_role": "Original fictional administrator fixture; no ordinary-role production claim."
+  },
+  "expected_materialization": {
+    "selected_modules": 94,
+    "actual_empty_files": 15,
+    "module_map_sha256": "023ab2ece179164dd5a972033db047b22b417e518c4cbb7001b0d9e3e5bf3041",
+    "SQL_count": 137,
+    "ordered_SQL_sha256": "ab8593991cc34020d6d436ba3c9ae741d15d62f002154b25fdf4fb908cc1e1a9",
+    "test_count": 18,
+    "original_assertion_count": 205
+  },
+  "prior_runtime_reference_only": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "runtime_status": "Existing seven-package pipeline runtime is insufficient for FastAPI/Starlette/HTTPX. Additional selected runtime and native dependencies require independent review and qualification before importing this test or API. No dependency versions, installation, network, spend or accounts selected here.",
+  "evidence": {
+    "patch": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/living-loop-adaptation.patch",
+      "bytes": 24824,
+      "sha256": "664817857c23a8417c3a470cda1af5903b856e1b5ed838ff52dd81f357da2f2b"
+    },
+    "assertion_preservation": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/ASSERTION-PRESERVATION.json",
+      "bytes": 4808,
+      "sha256": "0ebbacecdc32f61b87288cd7552cd34d46a995d59adbe174ea64fe4fccf44404"
+    },
+    "readme": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/README.md",
+      "bytes": 7874,
+      "sha256": "ebc0814e76c7992b8ba75249018b62bf846e3ca5bc173538795c5a4886a63ab2"
+    }
+  },
+  "prepared_fixture_lifecycle": {
+    "accept_poll_seconds": 0.2,
+    "accepted_socket_operation_timeout_seconds": 3.0,
+    "absolute_request_read_seconds": 5.0,
+    "close_join_total_seconds": 5.0,
+    "threads": "Named non-daemon accept and per-connection handlers; registration and close snapshot share one lock; close closes listener/accepted sockets then checks every tracked thread and socket. No actual lifecycle evidence yet.",
+    "external_owner": "Future reviewed launcher owns DB creation, exact schema, child/process deadlines, no-egress constraints, full-runtime binding and cleanup."
+  },
+  "required_before_execution": [
+    "Independent test/fixture review and actual full API/current publisher source selection and readiness.",
+    "Qualified FastAPI/TestClient runtime with complete third-party and native dependency bindings.",
+    "An independently reviewed launcher for finite actual eighteen-method execution, fresh DB, process/thread/socket/egress constraints and cleanup.",
+    "Keep failure evidence; never replace publisher/provider success or weaken expectations to pass."
+  ],
+  "scope_limits": [
+    "Original FakeWire, scripted/model seams and fake TSA bytes remain fictional and establish no real provider, model, TSA, SSO or production ordinary-role authorization.",
+    "Actual current public fold/receipt/anchor behavior remains a separate compatibility dependency; a source import edge alone does not qualify publishing.",
+    "Original organ-isolation failure patches remain documented failures; removed expiry patch is replaced with actual scoped SQL PX942 after precise write prerequisites, observed at the actual owner frame.",
+    "Source fence is inserted for the original seed; retention capture coverage is not enabled. No recovery discharge, public activation, protected-storage or platform completion claim.",
+    "Original socket tripwire remains active; its DNS-before-connect residue requires launcher consideration. No egress was attempted during preparation."
+  ]
+}

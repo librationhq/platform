@@ -1,0 +1,127 @@
+import {act, fireEvent, render, waitFor, within} from '@testing-library/react'
+import {afterEach, describe, expect, it, vi} from 'vitest'
+import {Escalations} from './Escalations'
+import type {Escalation, Seat} from './Escalations'
+
+const actor: Seat = {operator_id:'cccccccc-0000-4000-8000-000000000001',
+  tenant_id:'dddddddd-0000-4000-8000-000000000001', handle:'example-operator',
+  display_name:'Example Operator',seat:'Example Campus · Example Operator'}
+const tasks: Escalation[] = [1,2].map(n => ({
+  task_id:`bbbbbbbb-0000-4000-8000-00000000000${n}`,
+  notice_id:`aaaaaaaa-0000-4000-8000-00000000000${n}`,
+  member_ref:`example-member-${n}`,reason:'unreached_timeout',high_need:false,
+  opened_at:'2026-09-14T08:00:00Z',notice_owner_ref:'example-owner',
+  notice_urgency:'urgent',notice_harm_correction:false,notice_state:'notice_active',
+}))
+const json = (body: unknown) => new Response(JSON.stringify(body), {
+  headers:{'Content-Type':'application/json'},
+})
+function closed(task: Escalation) {
+  return {task_id:task.task_id,notice_id:task.notice_id,member_ref:task.member_ref,
+    reason:task.reason,high_need:task.high_need,resolved_by:actor.handle,
+    resolved_at:'2026-09-14T10:00:00Z'}
+}
+afterEach(() => vi.restoreAllMocks())
+
+function cannotReviewAgain(row: ReturnType<typeof within>) {
+  const field = row.queryByLabelText('How you reached them, in your words')
+  if (field) fireEvent.change(field,{target:{value:'A new fictional reason must not unlock this attempt'}})
+  const opener = row.queryByRole('button',{name:'Review contact claim'}) as HTMLButtonElement | null
+  expect(opener === null || opener.disabled).toBe(true)
+}
+
+async function setup(readFails = false, holdRead = false) {
+  let finishFirst!: (response: Response) => void
+  let loseFirst!: (reason: Error) => void
+  const first = new Promise<Response>((resolve,reject) => {
+    finishFirst = resolve; loseFirst = reject
+  })
+  let secondClosed = false
+  let releaseRead!: () => void
+  const calls: string[] = []
+  vi.spyOn(globalThis,'fetch').mockImplementation(async (input,init) => {
+    const url = String(input)
+    calls.push(url)
+    if (!init?.method) {
+      if (secondClosed && readFails) return new Response('unavailable',{status:503})
+      if (secondClosed && holdRead) return new Promise<Response>(resolve => {
+        releaseRead = () => resolve(json({escalations:[tasks[0]]}))
+      })
+      return json({escalations:secondClosed ? [tasks[0]] : tasks})
+    }
+    const task = tasks.find(t => url.includes(t.task_id))!
+    if (url.endsWith('/resolve-review')) return json({task,actor,
+      reason:JSON.parse(String(init.body)).reason,commitment:'a'.repeat(64)})
+    if (task === tasks[0]) return first
+    secondClosed = true
+    return json(closed(task))
+  })
+  const view = render(<Escalations seat={actor}/>)
+  await view.findByText('example-member-1')
+  const row = (n:number) => within(view.getByText(`example-member-${n}`,{selector:'.escwho'}).closest('.esc') as HTMLElement)
+  async function submit(n:number) {
+    const target = row(n)
+    fireEvent.change(target.getByLabelText('How you reached them, in your words'),
+      {target:{value:`Fictional contact account ${n}`}})
+    fireEvent.click(target.getByRole('button',{name:'Review contact claim'}))
+    fireEvent.click(await target.findByRole('button',{name:'Close this contact task'}))
+  }
+  const firstPosts = () => calls.filter(u => u === `/api/console/escalations/${tasks[0].task_id}/resolve`)
+  return {view,row,submit,finishFirst,loseFirst,firstPosts,releaseRead:() => releaseRead()}
+}
+
+describe('contact attempts survive a sibling closure and lane reread', () => {
+  it.each([false,true])('retains an unknown result when the later reread fails=%s',async readFails => {
+    const f = await setup(readFails)
+    await f.submit(1)
+    await act(async () => f.loseFirst(new TypeError('fictional response lost')))
+    await f.view.findByText(/The close request’s outcome is unknown/)
+    await f.submit(2)
+    await waitFor(() => expect(f.view.container.querySelector('.escactstatus')?.textContent)
+      .toContain(readFails ? 'could not be reloaded' : 'has been reloaded'))
+    expect(f.view.queryAllByText(/The close request’s outcome is unknown/)).toHaveLength(1)
+    if (!readFails) cannotReviewAgain(f.row(1))
+    expect(f.firstPosts()).toHaveLength(1)
+  })
+
+  it('keeps the pending act locked after its row is recreated, then retains late uncertainty',async () => {
+    const f = await setup()
+    await f.submit(1)
+    await f.view.findByText('The close request is in progress.')
+    await f.submit(2)
+    await waitFor(() => expect(f.view.container.querySelector('.escactstatus')?.textContent)
+      .toContain('has been reloaded'))
+    cannotReviewAgain(f.row(1))
+    expect(f.row(1).getByText('The close request is in progress.')).toBeTruthy()
+    await act(async () => f.loseFirst(new TypeError('fictional late loss')))
+    expect(f.row(1).getByText(/The close request’s outcome is unknown/)).toBeTruthy()
+    expect(f.firstPosts()).toHaveLength(1)
+  })
+
+  it('keeps a late accepted act closed even if the reread returns its stale open row',async () => {
+    const f = await setup()
+    await f.submit(1)
+    await f.submit(2)
+    await waitFor(() => expect(f.view.container.querySelector('.escactstatus')?.textContent)
+      .toContain('has been reloaded'))
+    await act(async () => f.finishFirst(json(closed(tasks[0]))))
+    await waitFor(() => cannotReviewAgain(f.row(1)))
+    expect(f.row(1).getByText(/The contact task was closed by Example Operator/)).toBeTruthy()
+    expect(f.firstPosts()).toHaveLength(1)
+  })
+
+  it('retains the attempt through an actually unmounted row and a held reread',async () => {
+    const f = await setup(false,true)
+    const original = f.view.getByText('example-member-1',{selector:'.escwho'})
+    await f.submit(1)
+    await f.submit(2)
+    await waitFor(() => expect(original.isConnected).toBe(false))
+    expect(f.view.getByText(/The close request is in progress\./)).toBeTruthy()
+    await act(async () => f.releaseRead())
+    await f.view.findByText('example-member-1',{selector:'.escwho'})
+    cannotReviewAgain(f.row(1))
+    await act(async () => f.loseFirst(new TypeError('fictional late loss')))
+    expect(f.row(1).getByText(/The close request’s outcome is unknown/)).toBeTruthy()
+    expect(f.firstPosts()).toHaveLength(1)
+  })
+})

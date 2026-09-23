@@ -1,0 +1,159 @@
+{
+  "run": 9,
+  "success": false,
+  "failures": [
+    [
+      "independent_probe.IndependentIntake.test_04_flushed_report_update_cannot_destroy_transfer",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py\", line 139, in test_04_flushed_report_update_cannot_destroy_transfer\n    self.destructive_transaction('report', 'update', True)\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py\", line 101, in destructive_transaction\n    self.assertIsNotNone(error, 'The original raw source was deleted and the destination was destroyed in one committed transaction')\nAssertionError: unexpectedly None : The original raw source was deleted and the destination was destroyed in one committed transaction\n"
+    ],
+    [
+      "independent_probe.IndependentIntake.test_06_flushed_quarantine_update_cannot_destroy_transfer",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py\", line 145, in test_06_flushed_quarantine_update_cannot_destroy_transfer\n    self.destructive_transaction('quarantine', 'update', True)\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py\", line 101, in destructive_transaction\n    self.assertIsNotNone(error, 'The original raw source was deleted and the destination was destroyed in one committed transaction')\nAssertionError: unexpectedly None : The original raw source was deleted and the destination was destroyed in one committed transaction\n"
+    ],
+    [
+      "independent_probe.IndependentIntake.test_08_affirmative_is_not_an_extra_burst_exemption",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py\", line 172, in test_08_affirmative_is_not_an_extra_burst_exemption\n    self.assertEqual(results['affirmative_only'][-1], 'overflowed', 'Affirmative-only input silently gained a burst exemption')\nAssertionError: 'admitted' != 'overflowed'\n- admitted\n+ overflowed\n : Affirmative-only input silently gained a burst exemption\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.579740208922885,
+  "inputs": 311,
+  "input_changes": [],
+  "unbound_imports": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "subject_manifest": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-03/source-manifest.json",
+  "subject_sha256": "a2b9429ba3a370cccc5e9457af503c8eca8b46a3891b3e5b1bd77724b9c32981",
+  "scope": "historical127 + selected fold128 + origin131 + unnumbered prospective SQL; no current gapless/P0 claim",
+  "observations": [
+    {
+      "method": "independent_probe.IndependentIntake.test_01_valid_transfer_and_recovery",
+      "one_receipt_recovered": true,
+      "clock_preserved": true
+    },
+    {
+      "method": "independent_probe.IndependentIntake.test_02_default_deferred_report_mutation_rolls_back",
+      "destination": "report",
+      "mutation": "update",
+      "flush_before_mutation": false,
+      "committed": false,
+      "error": {
+        "class": "CheckViolation",
+        "sqlstate": "23514",
+        "message": "Intake removal requires its retained transfer\nCONTEXT:  PL/pgSQL function spine.check_overflow_removal() line 22 at RAISE"
+      },
+      "source_rows_after": 1,
+      "receipt_state": [
+        "overflow",
+        true
+      ]
+    },
+    {
+      "method": "independent_probe.IndependentIntake.test_03_immediate_before_destination_refuses_and_preserves_source",
+      "error": {
+        "sqlstate": "23514",
+        "message": "Intake transfer must remove the original source in the same transaction\nCONTEXT:  PL/pgSQL function spine.complete_intake_transfer() line 22 at RAISE"
+      },
+      "source_retained": true
+    },
+    {
+      "method": "independent_probe.IndependentIntake.test_04_flushed_report_update_cannot_destroy_transfer",
+      "destination": "report",
+      "mutation": "update",
+      "flush_before_mutation": true,
+      "committed": true,
+      "error": null,
+      "source_rows_after": 0,
+      "receipt_state": [
+        "report",
+        false
+      ]
+    },
+    {
+      "method": "independent_probe.IndependentIntake.test_05_flushed_report_delete_cannot_destroy_transfer",
+      "destination": "report",
+      "mutation": "delete",
+      "flush_before_mutation": true,
+      "committed": false,
+      "error": {
+        "class": "InsufficientPrivilege",
+        "sqlstate": "42501",
+        "message": "permission denied for table reports"
+      },
+      "source_rows_after": 1,
+      "receipt_state": [
+        "overflow",
+        true
+      ]
+    },
+    {
+      "method": "independent_probe.IndependentIntake.test_06_flushed_quarantine_update_cannot_destroy_transfer",
+      "destination": "quarantine",
+      "mutation": "update",
+      "flush_before_mutation": true,
+      "committed": true,
+      "error": null,
+      "source_rows_after": 0,
+      "receipt_state": [
+        "quarantine",
+        false
+      ]
+    },
+    {
+      "method": "independent_probe.IndependentIntake.test_07_flushed_quarantine_delete_cannot_destroy_transfer",
+      "destination": "quarantine",
+      "mutation": "delete",
+      "flush_before_mutation": true,
+      "committed": false,
+      "error": {
+        "class": "InsufficientPrivilege",
+        "sqlstate": "42501",
+        "message": "permission denied for table staging_quarantine"
+      },
+      "source_rows_after": 1,
+      "receipt_state": [
+        "overflow",
+        true
+      ]
+    },
+    {
+      "method": "independent_probe.IndependentIntake.test_08_affirmative_is_not_an_extra_burst_exemption",
+      "actual_burst": {
+        "identical_tolerance": 2,
+        "window_seconds": 60
+      },
+      "actual_admission": {
+        "unverified_per_window": 20,
+        "window_seconds": 60
+      },
+      "series": {
+        "ordinary": [
+          "admitted",
+          "admitted",
+          "overflowed"
+        ],
+        "affirmative_only": [
+          "admitted",
+          "admitted",
+          "admitted"
+        ],
+        "lexical": [
+          "admitted",
+          "admitted",
+          "admitted"
+        ]
+      }
+    },
+    {
+      "method": "independent_probe.IndependentIntake.test_09_retry_retains_observation_and_rejects_changed_contact",
+      "receipt_count": 2,
+      "changed_contact_refused": true
+    }
+  ]
+}

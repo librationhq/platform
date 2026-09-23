@@ -1,0 +1,14 @@
+# Independent draft case-access schema review
+
+T0/off-cliff; complete 287-line SQL draft read, no SQL/import/runtime execution. Reviewed digest: `d70c268a6a4a4deb421b19a52d48ff710706940a1e4a66de851ab17f31bed953`. Python and final publication/writer closure are unfinished, so this is **not candidate approval**.
+
+**Known blocking witness issue remains open.** The current SECURITY INVOKER writer needs ordinary witness mutation rights, while `case_access_guard_version` trusts exactly `pg_trigger_depth()=2`. That depth rejects legitimate nested receipt/shred triggers and is not source provenance. Root and test author already identified it; root requested a narrow trigger-owned writer with fixed search path, exact source relation/operation/argument checks and tenant coherence, denying ordinary INSERT/UPDATE on witness rows. I concur. Do not replace equality with a permissive depth threshold and call witness integrity solved. Review the exact privilege/trigger cure before execution.
+
+Two concrete composition conditions were sent to maker and root:
+
+- `case_access_fixture_row` checks actual `tenants.synthetic` only when fixture rows are written. Persisted config/assessment rows survive a later true→false change. The read/route path must lock and recheck the current tenant status before accepting those rows; otherwise a once-fictional fixture becomes positive non-fictional authorization.
+- `case_security_assessment_implicated_seats.graph_release_id` references a real graph node but is not constrained to its assessment config's release. The evaluator must reject that mismatch (or a precise schema constraint must prevent it); matching only seat-node text could falsely clear or implicate a same-named seat in a different graph.
+
+The remaining draft mechanisms are coherent as storage preparation: config children must target head+1 under the head lock, so published revisions cannot acquire new children; history UPDATE/DELETE/TRUNCATE is refused. Assessment revisions serialize on the appeal, overwrite caller-supplied assembling_xid, and restrict child insertion to the original transaction. Witness keys survive deletion, revisions advance additively and live=false tombstones can prevent DELETE/reinsert ABA; absent witnesses still require explicit refusal in the eventual reader. The source-revision FK deliberately does not certify current revision equality, so the evaluator must compare current live/revision and the exact complete relevant set.
+
+The schema records synthetic classification fixtures, not a real concern/notice producer or issuer authority. Current graph derivation, config validity, named officer/backup relationships, exact all-five target/source correlation, privacy before projection and post-wait identity checks remain Python review obligations. Notice state/expiry and live delivery remain excluded only while the actual evaluator does not read them. No runtime or protected-storage qualification is established.

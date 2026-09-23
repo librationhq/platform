@@ -1,0 +1,127 @@
+--- a/fix_plan.md
++++ b/fix_plan.md
+@@ -22179,3 +22179,34 @@
+ reserved decisions in the founder's name. The next work is the ordered approved
+ enactment and independent local engineering, with actual evidence recorded as it
+ is earned. The four packages remain parked and doctrine's HOLD remains his.
++
++---
++
++## Buildout sequence amendment — current enactment candidate 2026-09-14
++
++The founder approved both exact R1/R2 addenda in consolidated Q1 and subsequently
++directed continuation while explicitly deferring Q11/Q12. The preceding selections
++record states the actual message and its session-close/start interpretation.
++That event is no longer an unanswered question. Human custody, staffing and access
++remain dependencies only of the milestones that need them; Q9 is local now with
++no new purchase, and Q10 retains pilot-first integration qualification.
++
++The exact approved contract and standing fragments are appended unchanged, with
++their coupled contract pin and D-078 byte record. **This entry describes the
++enactment candidate, not a completed amendment or green gate.** The eventual act
++changes scope/authority and an enforcement constant: it is a reserved semantic
++act on cliff 6, T3, not an ordinary regression-test change or T0 record.
++
++Before claiming enactment, establish the actual prior-base selections record,
++genuine founder authorship of the standing amendment, applicable semantic review
++and its truthful citation under E16.2, independent approving reviews, full oracle,
++reserved merge and recomputed final digests. No maker may imitate the founder's
++author identity. A merge click alone does not establish that authorship. Two
++patches combined in one first squash do not establish the required prior base.
++
++Continue independently authorized work while those acts are completed. The wider
++execution grant takes effect through the ordered amendment; a prepared diff does
++not enact itself. No appointment, activation, real-person/data crossing, provider
++purchase, extra §18 class or parked-package advancement follows by implication.
++Doctrine's §4.8b HOLD remains the founder's alone to lift. The next dependent act
++is the finished, reviewed enactment with actual evidence, not another policy vote.
+--- a/CAMPAIGN_CONTRACT.md
++++ b/CAMPAIGN_CONTRACT.md
+@@ -192,3 +192,17 @@
+ 
+ Break this into steps, tasks, sub-tasks — each preceded by care, each followed by proof. The pride is not a feeling I'm asking you to chase; it is what the proof will produce. **GO.**
+ ```
++
++---
++
++## Software buildout sequence amendment — 2026-09-14
++
++**Authority and effect.** This amendment implements the explicit selections recorded in `fix_plan.md`, “Buildout sequence and execution — selections recorded 2026-09-14” (D1 answer 1, D2 answer 2, D9 answer 28 and D2 clarification answer 29). That record must predate the landing citing it under standing-authority rule 36. The amendment takes effect through the founder's written enactment, with this contract and its affected pins recorded together under D-078. The broader execution grant begins after the decision session; recording selections or preparing this amendment is not a declaration that the session has closed.
++
++**Software sequence.** The functional software capabilities committed in GROUNDWORK §6, Phases 1–5, may be implemented, integrated and qualified before the separate comprehensive adversarial examination, using fictional data and specifically authorized development or vendor-sandbox services. For software build sequencing, this supersedes the preceding-phase-acceptance prerequisite in this file's deliverables summary and charter §V. The bounded post-session execution grant applies across that functional software scope, superseding the Phase-1-only scope of the pre-authorization description above; its per-act tier, plan and existing-class requirements survive. The older description of all fictional Phase-1 work as T0/T1 does not determine an act's actual tier. This amendment does not waive a phase's acceptance or authorize any real-data, real-person, provider, infrastructure, spend, signing or deployment crossing.
++
++**The pre-examination completion claim.** The agreed functional buildout is complete and ready for the separate comprehensive adversarial examination only when a finite capability-to-acceptance map covers the committed scope, applicable ratified floors hold, every claimed integration has current evidence, the full oracle is green, required independent reviews are complete, and the member, operator, recipient, maintainer and verifier can complete their operational journeys within the declared scope. A simulator or unqualified adapter is identified as such and cannot earn a vendor-integration claim. No essential in-scope defect is deferred to the comprehensive examination.
++
++**Field acceptance remains separate.** Actual campus shadow, limited live use and expansion acceptance remain sovereign gates, earned in their committed order. Shadow retains zero sends and joint founder/campus acceptance on measured coverage, quality and response/override evidence. Counterpart-specific duration, samples, operating coverage and failure conditions are ratified when a real counterpart exists. No campus or date is selected here. Perception and the reserved horizon retain their existing conditions. Full program completion still requires acceptance of every committed phase; software completion and the comprehensive examination do not substitute for field evidence or authorize real use.
++
++**Continuing controls.** Ordinary testing, independent review, security checks, slice reviews and pre-gate reviews continue throughout. Each task retains its actual cliff/tier classification, plan requirements and applicable pre-authorization class; fictional data alone does not assign its tier. This amendment creates or enlarges no §18 class and does not waive the newer explicit exclusions on an existing class. It grants no authority over sealed amendments, reserved gate/safeguard changes, actual refusals, consequential policy conflicts, activation, real-person/data crossings, freeze/stamp, repository settings or the four parked packages. Doctrine's §4.8b HOLD remains the founder's alone to lift. Acceptance floors and their lowering protections remain in force except for separately identified founder amendments. Every other clause of the historical charter remains in force to the extent it is not expressly superseded here.
+--- a/exchange/STANDING_AUTHORITY.md
++++ b/exchange/STANDING_AUTHORITY.md
+@@ -183,3 +183,17 @@
+ 
+ A GitHub issue mirroring this file **has not yet been created**. When it is, its URL is
+ recorded on this line and it becomes an admissible source under rule 36.
++
++---
++
++## Buildout execution and checker scope amendment — 2026-09-14
++
++**Basis and enactment.** This amendment implements D2 answers 2 and 29 in the prior `fix_plan.md` record, “Buildout sequence and execution — selections recorded 2026-09-14”. It is a clarification and bounded extension of rules 19 and 27, subject to the selected software sequence. The existing authorship test still applies: only a commit genuinely authored by the founder enacts an amendment to this file. A draft or an agent-authored commit does not supply that authorship. A merge click alone does not establish the resulting commit's author identity.
++
++After the decision session, the accepted functional buildout carries sustained ordinary feature/cure implementation and technical milestone progression, subject to its recorded boundaries and the required sequence amendment. Ordinary product regression tests that preserve existing acceptance rules, thresholds, required-check selection and safeguards may accompany an independently reviewed feature or cure under the ordinary merge authority.
++
++The founder-reserved checker-change exception covers gate/reviewer machinery, acceptance rules or thresholds, required-check selection, and anything that weakens or replaces a safeguard. Every sealed-file change remains reserved regardless of whether it is placed in a test, implementation file or record. Calling a change a regression test does not exempt a change to a safeguard.
++
++Ordinary merges still require the full oracle, a declared retrievable basis, at least two independent approving checkers who built none of the change, and no refusal by a checker that actually judged it. Could-not-judge remains a distinct recorded result, never an approval. Delegated or unattended landings retain the approving independent `libration-door` identity that the maker cannot wear. Rule 27's prohibited merge modes and rule 36's prior-artifact requirement remain.
++
++All other expressly reserved acts and all four parked packages remain excluded; doctrine's §4.8b HOLD is not lifted. Per-act cliff, tier, plan and pre-authorization requirements remain; this amendment creates no new §18 class. Silence does not approve a consequential choice, and rule 33 cannot supply a missing answer to a consequential question reserved to the founder or pending in this decision session. Preparation or recording of this amendment does not itself close the session or establish any acceptance, appointment, setup, spend or activation.
+--- a/evals/check_pins.py
++++ b/evals/check_pins.py
+@@ -19,7 +19,10 @@
+ # History: bb8b5149… (D-077 seating) → f508e55a… (v1.20, D-078) → this value
+ # (v1.21, 2026-08-19: the oracle-core row moves from a relation to the §22
+ # constant below, FO-1 order 4). Post-act shas recorded in the append-only D-078.
+-CONTRACT_SHA256 = "da40bbda9a43cdafac4cb6e9d34cf81df8fd77bcf2a83a45d1a1c3dacee08bf9"
++# 2026-09-14 continuation: the history above's 'this value' was da40bbda…
++# (v1.21). The constant below now binds the software-sequence amendment;
++# D-078's appended continuation records this contract and final checker.
++CONTRACT_SHA256 = "b0b4d5df36df9ef44511615c3ab826d25038f509f0b038e69098fe1185625d97"
+ 
+ # The ratified AC floors of record (exchange/MERGED_FLOORS_PROPOSAL.md, D-058)
+ # — a START MANIFEST member (v1.20, D-078): the acceptance basis may not
+--- a/DECISIONS.md
++++ b/DECISIONS.md
+@@ -4707,3 +4707,33 @@
+ is strictly more). The onset-sensitive-breaker branch of the docket
+ remains open by the founder's same-night ruling ("stays docketed"). This
+ record corrects D-082 by POINTING, never by editing it.
++
++---
++
++## D-078 continuation — approved buildout sequence amendment (prepared 2026-09-14)
++
++This continues D-078's START MANIFEST and pin-history discipline without replacing
++an earlier value or creating a new D-series decision. The prior `fix_plan.md`
++record, “Buildout sequence and execution — selections recorded 2026-09-14”,
++records the selected sequence, execution bounds and exact approved addenda.
++The contract and standing amendments are appended unchanged in this act.
++
++**Prepared candidate bindings; enactment evidence remains separate.** The founder
++has approved the exact text and directed continuation; Q11/Q12 are deliberately
++deferred. His message does not fabricate an amended commit, actual authorship,
++review, oracle or merge. The contract and its enforcement root move together
++through the reserved founder act. Standing rule 36 requires the selections record
++in the actual citing base or a permitted prior genuine founder-account artifact.
++
++| Candidate artifact | SHA-256 of final prepared bytes |
++|---|---|
++| `CAMPAIGN_CONTRACT.md` | `b0b4d5df36df9ef44511615c3ab826d25038f509f0b038e69098fe1185625d97` |
++| `evals/check_pins.py` | `3c9ec1152cbc84c2e7d1c2b8664d83ed891410d06bc4db3fec6ff30782dcd104` |
++
++The measured pre-amendment contract is `da40bbda9a43cdafac4cb6e9d34cf81df8fd77bcf2a83a45d1a1c3dacee08bf9`;
++the pre-amendment checker is `9d6764ac88e497425f2a2770a6fc0aa3e0e1b105c08d263b5e47e783e837f8bc`.
++Recompute these bindings after any candidate change. The pin checker checks the
++contract; it does not check its own ledger digest. Record the actual base,
++authorship, applicable review citation, oracle evidence and resulting commit in
++the enactment record when they exist. This candidate does not supply them.
++No Card, Vision, floors, §22 executable block or §22 manifest changes in R1/R2.

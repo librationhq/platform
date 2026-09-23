@@ -1,0 +1,94 @@
+--- 
++++ 
+@@ -1564,64 +1564,11 @@
+         self.assertIsNone(phash, "an unsalted digest of the shredded "
+                                  "prompt is still readable across cards")
+ 
+-    def test_a_MERGE_that_REPOINTS_a_report_LAUNDERS_the_shred_TRIPWIRE(self):
+-        """**THIS ASSERTS A DEFECT ON PURPOSE. It is a TRIPWIRE, and it
+-        must go RED the day the merge slice lands.**
+-
+-        `0030`'s shred arm joins the DEK envelope on the ancestor
+-        report's **current** `card_id`. A door measured what a merge
+-        re-point does to that: with card B shredded and a run on card A
+-        citing B's report, the shield withholds correctly — then
+-        `UPDATE spine.reports SET card_id = A` (exactly what re-pointing
+-        a report into a merged card means) moves the report off B while
+-        the DEK row stays on B, the join misses, and **the model's
+-        paraphrase of the erased words is served again.**
+-
+-        `0030`'s own header says "any merge that re-points reports walks
+-        into it". **That sentence under-discloses and I wrote it**: a
+-        reader takes "walks into it" as "is covered by it", and the
+-        measured truth is that the cure FAILS for a re-pointed report.
+-        The migration has applied and is never edited (§ the forward-only
+-        law), so the correction lives here, in the record, and in the
+-        docket — where it can actually be read by whoever builds merge.
+-
+-        **WHY THIS IS A TRIPWIRE AND NOT A CURE.** Two fixes exist and
+-        choosing between them is the merge slice's decision, not mine:
+-        either the merge re-points `dek_registry.card_id` with the
+-        report, or the shield re-keys off `report_id`. There is a real
+-        argument for the second — the ciphertext does not move when the
+-        pointer does, so the DEK that protects these bytes stays where it
+-        was — but **inventing merge semantics from a test file is exactly
+-        the thing this campaign forbids.** So: assert the current
+-        behaviour, name both options, and fail loudly the moment merge
+-        makes it reachable.
+-
+-        **REACHABILITY, honestly:** doubly latent today. `contracts.py`
+-        records "Merge is operator-ratified in v1 … nothing here merges";
+-        **no PRODUCTION `UPDATE spine.reports SET card_id` exists** —
+-        the word matters, because a door pointed out that the only such
+-        statement in the tree is the one thirty lines below, so the
+-        sentence as written was falsified by its own test; and there is
+-        a production caller of `run_pipeline` since the worker beat (the deployed worker calls it every beat (worker.py organ 1 → walk.understand_and_route → run_pipeline)). This costs nothing
+-        now and prevents a silent covenant breach later.
+-
+-        **IT OWNS ITS TENANT, and the obvious cleanup DOES NOT WORK.**
+-        The class connection is `autocommit=True`, so this commits a
+-        report-less `card_b` (the exact "phantom card" shape a sibling
+-        test is about), a double-reported `card_a` and a shredded DEK
+-        into a database every alphabetically-later test in the class
+-        reads — green today, a trap for the next sibling that asserts a
+-        queue-wide count. A door proposed DELETEs in a `finally`; **I
+-        measured that and the store refuses it**: `INSERT-only at rest
+-        (the immutable-at-rest class: corrections and changes are new
+-        rows — releases, events, seals — never edits)`. The covenant that
+-        makes this system trustworthy is the same one that forbids the
+-        tidy-up — the right trade, and worth knowing before proposing it
+-        again.
+-        So this borrows the pattern the banner pin already uses: **a
+-        tenant of its own, created here and used nowhere else.** The
+-        debris still exists and is now invisible to every sibling,
+-        because every sibling query is tenant-scoped.
++    def test_a_repointed_report_keeps_its_shredded_origin(self):
++        """Normative successor to the preserved0030 defect-pinning tripwire.
++
++        Candidate0131 retains the real birth card while current card_id moves.
++        This is report ancestry, not an implementation of merge semantics.
+         """
+         from packages.spine.understand.runs import report_ref
+         from packages.spine.store.envelope import shred_envelope
+@@ -1661,18 +1608,9 @@
+                         (card_a, tenant, report_b))
+ 
+         _step, withheld, claim, phash = self._evidence(tenant, card_a)[0]
+-        self.assertFalse(
+-            withheld,
+-            "THE TRIPWIRE HAS FIRED, AND THAT IS GOOD NEWS: a re-pointed "
+-            "report no longer launders the shred. Delete this test, cure "
+-            "the class for real (re-point the DEK with the report, or "
+-            "re-key the shield off report_id), and put a WITNESS here "
+-            "that asserts the shred survives a merge.")
+-        self.assertIsNotNone(
+-            claim,
+-            "the tripwire's own premise changed: the row is not withheld "
+-            "and yet the claim is gone. Re-derive before trusting either "
+-            "half of this test")
++        self.assertTrue(withheld, "Moving a report must not unhide erased ancestry")
++        self.assertIsNone(claim)
++        self.assertIsNone(phash)
+ 
+     def test_a_NON_ARRAY_source_refs_withholds_instead_of_KILLING_the_view(self):
+         """The fourth fail-closed shape, and it was fatal. `source_refs`

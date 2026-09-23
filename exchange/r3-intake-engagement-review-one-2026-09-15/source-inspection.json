@@ -1,0 +1,31 @@
+{
+  "tier": "T0",
+  "cliff": "off-cliff",
+  "subject_sha256": "a2b9429ba3a370cccc5e9457af503c8eca8b46a3891b3e5b1bd77724b9c32981",
+  "selected_hashes_verified": 80,
+  "own_targets": [
+    "packages/spine/api/app.py",
+    "packages/spine/api/console_api.py",
+    "packages/spine/console/quarantine_review.py",
+    "packages/spine/intake/damper.py",
+    "packages/spine/intake/intake.py",
+    "packages/spine/intake/receipt_intake.py",
+    "packages/spine/intake/worker.py",
+    "packages/spine/route/apply.py",
+    "packages/spine/tests/test_receipt_intake.py",
+    "packages/spine/triage/release.py",
+    "prospective/receipt_engagement.sql"
+  ],
+  "changed_from_02": [
+    "prospective/receipt_engagement.sql"
+  ],
+  "helper_original": {
+    "path": "exchange/r3-intake-engagement-2026-09-15/run_env.py",
+    "sha256": "4b2eb6c255a310ee26252d40ac7698d689171fc88d1215d67c6f1003588f705d"
+  },
+  "helper_owned": {
+    "path": "exchange/r3-intake-engagement-review-one-2026-09-15/run_env.py",
+    "sha256": "25158c54d09a4e9b32764a99818f22b942b73f3cb39208209bf7f096e10428d7"
+  },
+  "maker_test_source_read": "lines 1\u201398 only for fixtures; maker methods neither borrowed nor executed"
+}

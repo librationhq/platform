@@ -1,0 +1,11 @@
+{
+  "v1_client_manifest": "6e0fd6df0c60e27c4ef85924f763e0adac647de2462724bc82c4372bec120569",
+  "v2_client_manifest": "feead8950e182df806b5e02f94f6f006dc73545dc8c54fcdf43335c452c4f52d",
+  "v1_line_counts": {
+    "requests.jsonl": 40,
+    "actual-reads.jsonl": 12,
+    "browser-reads.jsonl": 11,
+    "controls.jsonl": 5
+  },
+  "api_runtime_and_db": "same owned API31 plus reader; no provider or send process"
+}

@@ -1,0 +1,287 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/reviewer-two
+
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI201 cannot admit an operator even with a valid-looking actor body 125ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI204 cannot admit an operator even with a valid-looking actor body 31ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI404 cannot admit an operator even with a valid-looking actor body 27ms
+ ✓ probes/independent-session-focus.test.tsx > Tab-equivalent movement inside retained form tracks current ownership through identity-read retry 51ms
+ ✓ probes/independent-session-focus.test.tsx > late decoded WhoAmI after Shell replacement cannot admit or focus its old actor 27ms
+ ✓ probes/independent-session-focus.test.tsx > StrictMode startup obsolete identity completion cannot replace signed-out state or autofocus 13ms
+ ✓ probes/independent-session-focus.test.tsx > pending consequential attempt survives explicit recovery and late uncertainty without retry or focus theft 56ms
+ × probes/independent-session-focus.test.tsx > focus relinquished after terminal parsing but before the batched render is not reclaimed from BODY 28ms
+   → expected <span tabindex="-1" class="meta"></span> to be <body><div>…(1)</div></body> // Object.is equality
+   → The node to be removed is not a child of this node.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  probes/independent-session-focus.test.tsx > focus relinquished after terminal parsing but before the batched render is not reclaimed from BODY
+AssertionError: expected <span tabindex="-1" class="meta"></span> to be <body><div>…(1)</div></body> // Object.is equality
+
+- Expected
++ Received
+
+- <body>
+-   <div>
+-     <main
+-       class="console"
+-     >
+-       <div
+-         class="sandbox"
+-       >
+-         <b>
+-           SANDBOX
+-         </b>
+-          — non-production · every person and place is fictional · nothing here can reach a phone
+-       </div>
+-       <div
+-         class="surface"
+-       >
+-         <header
+-           class="mast"
+-         >
+-           <span
+-             class="wordmark"
+-           >
+-             LIBRATION
+-           </span>
+  <span
+    class="meta"
+    tabindex="-1"
+  >
+    Example Campus · Fiction Operator
+-           </span>
+-         </header>
+-         <div
+-           class="room"
+-         >
+-           <section
+-             aria-label="Unreached — the last inch"
+-             class="escalations"
+-           >
+-             <p
+-               class="esccalm"
+-             >
+-               No one is unreached — every notice’s audience has been reached, or its last inch is already worked.
+-             </p>
+-           </section>
+-           <section
+-             aria-label="Destroyed — what the machine could not process"
+-             class="quarantine"
+-           >
+-             <p
+-               class="esccalm"
+-             >
+-               The machine has destroyed nothing that is still unreconciled.
+-             </p>
+-           </section>
+-           <section
+-             aria-label="The queue — Screen 2, storm"
+-             class="storm"
+-           >
+-             <p
+-               class="escrefused"
+-               role="status"
+-             >
+-               <b>
+-                 the queue could not be read
+-               </b>
+-                — 
+-               the read answered with no record
+-             </p>
+-           </section>
+-           <section
+-             aria-label="Dispatch — pages and assignments"
+-             class="dispatch"
+-           >
+-             <p
+-               class="esccalm"
+-             >
+-               Nothing waits on this lane — every page answered, every assignment acknowledged.
+-             </p>
+-             <div
+-               class="card esccard"
+-             >
+-               <div
+-                 class="escwhat"
+-               >
+-                 assign a case
+-               </div>
+-               <div
+-                 class="escact"
+-               >
+-                 <div
+-                   class="reviewconfirm"
+-                 >
+-                   <div>
+-                     <label
+-                       class="reasonlabel"
+-                       for="assign--card"
+-                     >
+-                       The card to assign, by its id
+-                     </label>
+-                     <input
+-                       class="reasonin"
+-                       id="assign--card"
+-                       value=""
+-                     />
+-                     <label
+-                       class="reasonlabel"
+-                       for="assign--seat"
+-                     >
+-                       The seat that takes it
+-                     </label>
+-                     <input
+-                       class="reasonin"
+-                       id="assign--seat"
+-                       maxlength="64"
+-                       value=""
+-                     />
+-                     <label
+-                       class="reasonlabel"
+-                       for="assign--minutes"
+-                     >
+-                       Minutes allowed to acknowledge
+-                     </label>
+-                     <input
+-                       class="reasonin"
+-                       id="assign--minutes"
+-                       inputmode="numeric"
+-                       type="text"
+-                       value="30"
+-                     />
+-                   </div>
+-                   <button
+-                     class="fill"
+-                     disabled=""
+-                     type="button"
+-                   >
+-                     Review assignment
+-                   </button>
+-                 </div>
+-               </div>
+-             </div>
+-           </section>
+-           <aside
+-             class="rail"
+-           >
+-             <div
+-               class="card railcard campus-sends"
+-             >
+-               <h4>
+-                 This seat
+-               </h4>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Sends
+-                 </dt>
+-                 <dd>
+-                   <span
+-                     class="seal"
+-                   >
+-                     open
+  </span>
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Campus stop
+-                 </dt>
+-                 <dd>
+-                   not stopped
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Platform stop
+-                 </dt>
+-                 <dd>
+-                   not stopped
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Last beat
+-                 </dt>
+-                 <dd>
+-                   no heartbeat recorded
+-                 </dd>
+-               </dl>
+-               <button
+-                 class="ghost"
+-                 type="button"
+-               >
+-                 Reload send posture
+-               </button>
+-               <div>
+-                 <div
+-                   class="freezebox campus-send-stop"
+-                 >
+-                   <div
+-                     class="reviewconfirm"
+-                   >
+-                     <div>
+-                       <p
+-                         class="wnote"
+-                       >
+-                         Stops new sends and release of held sends for this campus. Messages already being sent may still arrive.
+-                       </p>
+-                       <label
+-                         class="reasonlabel"
+-                         for="_r_8_"
+-                       >
+-                         Why this campus stops, in your words
+-                       </label>
+-                       <input
+-                         class="reasonin"
+-                         id="_r_8_"
+-                         value=""
+-                       />
+-                     </div>
+-                     <button
+-                       class="fill"
+-                       disabled=""
+-                       type="button"
+-                     >
+-                       Review campus send stop
+-                     </button>
+-                   </div>
+-                 </div>
+-               </div>
+-             </div>
+-           </aside>
+-         </div>
+-       </div>
+-     </main>
+-   </div>
+- </body>
+
+ ❯ probes/independent-session-focus.test.tsx:96:69
+     94|   outside.focus();outside.remove();expect(document.activeElement).toBe…
+     95|  })
+     96|  await screen.findByText(ACTOR.seat);expect(document.activeElement).to…
+       |                                                                     ^
+     97| })
+     98|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  probes/independent-session-focus.test.tsx > focus relinquished after terminal parsing but before the batched render is not reclaimed from BODY
+NotFoundError: The node to be removed is not a child of this node.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 8, INDEX_SIZE_ERR: 1, DOMSTRING_SIZE_ERR: 2, HIERARCHY_REQUEST_ERR: 3, WRONG_DOCUMENT_ERR: 4, INVALID_CHARACTER_ERR: 5, NO_DATA_ALLOWED_ERR: 6, NO_MODIFICATION_ALLOWED_ERR: 7, NOT_FOUND_ERR: 8, NOT_SUPPORTED_ERR: 9, INUSE_ATTRIBUTE_ERR: 10, INVALID_STATE_ERR: 11, SYNTAX_ERR: 12, INVALID_MODIFICATION_ERR: 13, NAMESPACE_ERR: 14, INVALID_ACCESS_ERR: 15, VALIDATION_ERR: 16, TYPE_MISMATCH_ERR: 17, SECURITY_ERR: 18, NETWORK_ERR: 19, ABORT_ERR: 20, URL_MISMATCH_ERR: 21, QUOTA_EXCEEDED_ERR: 22, TIMEOUT_ERR: 23, INVALID_NODE_TYPE_ERR: 24, DATA_CLONE_ERR: 25 }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  01:54:35
+   Duration  1.31s (transform 195ms, setup 0ms, import 312ms, tests 360ms, environment 536ms)
+

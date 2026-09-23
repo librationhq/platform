@@ -1,0 +1,12 @@
+test_generated_and_explicit_ids_return_the_actual_verbatim_pending_rows (operation_identity_contracts.OperationIdentityContracts.test_generated_and_explicit_ids_return_the_actual_verbatim_pending_rows) ... ok
+test_invalid_identity_and_internal_identity_refuse_before_owner_entry (operation_identity_contracts.OperationIdentityContracts.test_invalid_identity_and_internal_identity_refuse_before_owner_entry) ... ok
+test_outer_commit_failure_rolls_back_returned_identity_and_same_id_can_retry (operation_identity_contracts.OperationIdentityContracts.test_outer_commit_failure_rolls_back_returned_identity_and_same_id_can_retry) ... ok
+test_raw_identity_conflict_rolls_back_card_change_without_deduplication (operation_identity_contracts.OperationIdentityContracts.test_raw_identity_conflict_rolls_back_card_change_without_deduplication) ... ok
+test_erased_claim_identity_cannot_be_reused_for_another_card_or_literal (operation_identity_contracts.OperationIdentityContracts.test_erased_claim_identity_cannot_be_reused_for_another_card_or_literal) ... ok
+test_sequential_new_operations_preserve_pending_and_published_supersession (operation_identity_contracts.OperationIdentityContracts.test_sequential_new_operations_preserve_pending_and_published_supersession) ... ok
+test_generic_cas_and_internal_none_return_preserve_existing_statespec_rules (operation_identity_contracts.OperationIdentityContracts.test_generic_cas_and_internal_none_return_preserve_existing_statespec_rules) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.778s
+
+OK

@@ -1,0 +1,9 @@
+{
+  "worker": 4321,
+  "container": "spine-member-candidate-4321",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "scope": "0001 + 0092 + unnumbered member candidate; ordinary regression only",
+  "run_error": "CalledProcessError",
+  "source_stable": true,
+  "source_drift": []
+}

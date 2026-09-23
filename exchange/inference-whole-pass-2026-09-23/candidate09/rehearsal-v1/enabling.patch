@@ -1,0 +1,13 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate09/rehearsal-v1/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/candidate09/rehearsal-v1/run_db-enabled.py
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[3]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'f614479bcb5a301602c44e0a3cd05424cb5faad9c35bf6b0d91691fa27e05b5d'
++SELECTION = HERE / 'SELECTION-enabled.json'
++SELECTION_SHA = 'c557721caad2bf447744a3f071588a65c537d3bc572f4a44eb9c2779952080ee'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

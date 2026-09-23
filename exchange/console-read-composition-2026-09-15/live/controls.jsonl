@@ -1,0 +1,13 @@
+{"arm_case": "actual"}
+{"release": 1, "mode": "actual"}
+{"arm_case": "actual"}
+{"release": 2, "mode": "actual"}
+{"arm_case": "invalid"}
+{"release": 3, "mode": "invalid"}
+{"arm_case": "outage"}
+{"release": 4, "mode": "outage"}
+{"arm_case": "actual"}
+{"release": 5, "mode": "actual"}
+{"aux_mode": "malformed"}
+{"aux_mode": "undecodable"}
+{"aux_mode": "actual"}

@@ -1,0 +1,19 @@
+test_review_cr_comment_boundary (__main__.ReviewBoundary.test_review_cr_comment_boundary) ... test_review_cr_comment_boundary normal exit 1
+ok
+test_review_empty_ledger (__main__.ReviewBoundary.test_review_empty_ledger) ... test_review_empty_ledger normal exit 3
+ok
+test_review_missing_ledger (__main__.ReviewBoundary.test_review_missing_ledger) ... test_review_missing_ledger normal exit 3
+ok
+test_review_wrong_self_record (__main__.ReviewBoundary.test_review_wrong_self_record) ... test_review_wrong_self_record normal exit 3
+ok
+test_review_reset_string_mode (__main__.ReviewBoundary.test_review_reset_string_mode) ... test_review_reset_string_mode normal exit 1
+ok
+test_review_encoding (__main__.ReviewBoundary.test_review_encoding) ... test_review_encoding normal exit 1
+ok
+test_review_connection_failure (__main__.ReviewBoundary.test_review_connection_failure) ... test_review_connection_failure normal exit 2
+ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.942s
+
+OK

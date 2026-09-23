@@ -1,0 +1,19 @@
+patching file 'packages/spine/api/app.py'
+patching file 'packages/spine/api/console_api.py'
+patching file 'packages/spine/console/quarantine_review.py'
+patching file 'packages/spine/intake/damper.py'
+patching file 'packages/spine/intake/intake.py'
+patching file 'packages/spine/intake/receipt_intake.py'
+Ignoring previously applied (or reversed) patch.
+1 out of 1 hunks ignored--saving rejects to 'packages/spine/intake/receipt_intake.py.rej'
+patching file 'packages/spine/intake/worker.py'
+patching file 'packages/spine/route/apply.py'
+patching file 'packages/spine/tests/test_receipt_intake.py'
+Ignoring previously applied (or reversed) patch.
+1 out of 1 hunks ignored--saving rejects to 'packages/spine/tests/test_receipt_intake.py.rej'
+patching file 'packages/spine/triage/release.py'
+patching file 'prospective/receipt_engagement.sql'
+Ignoring previously applied (or reversed) patch.
+1 out of 1 hunks ignored--saving rejects to 'prospective/receipt_engagement.sql.rej'
+
+exit=1

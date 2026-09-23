@@ -1,0 +1,15 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; image=sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a; worker4312; baseline=False; selected=6
+test_all_json_classes_and_omitted_claims_stop_before_reflective_validator (successor_review_one_probe.PrivacySuccessor.test_all_json_classes_and_omitted_claims_stop_before_reflective_validator) ... ok
+test_exact_prior_non_string_replay (successor_review_one_probe.PrivacySuccessor.test_exact_prior_non_string_replay) ... ok
+test_expired_final_after_real_row_wait_precedes_private_type_refusal (successor_review_one_probe.PrivacySuccessor.test_expired_final_after_real_row_wait_precedes_private_type_refusal) ... ok
+test_final_type_mutation_cannot_call_performer_or_drain_backlog (successor_review_one_probe.PrivacySuccessor.test_final_type_mutation_cannot_call_performer_or_drain_backlog) ... ok
+test_source_shapes_and_visible_strings_keep_projection_boundary (successor_review_one_probe.PrivacySuccessor.test_source_shapes_and_visible_strings_keep_projection_boundary) ... ok
+test_valid_wire_and_post_effect_rollback_are_unchanged (successor_review_one_probe.PrivacySuccessor.test_valid_wire_and_post_effect_rollback_are_unchanged) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 18.175s
+
+OK
+Owned worker4312 absent after label-checked cleanup with volumes.

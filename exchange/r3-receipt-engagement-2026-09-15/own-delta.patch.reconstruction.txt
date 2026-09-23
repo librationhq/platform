@@ -1,0 +1,4 @@
+patching file 'db/migrations/0128_fold_outcomes_keep_their_actual_source.sql'
+patching file 'packages/spine/store/fold.py'
+patching file 'packages/spine/store/fold_receipts.py'
+patching file 'packages/spine/tests/test_fold_receipts.py'

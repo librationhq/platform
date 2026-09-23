@@ -1,0 +1,50 @@
+
+def lock_stale_resolution(cur, *, tenant_id, task_id):
+    """Lock the exact task set before its card, under one READ COMMITTED TX.
+
+    Both direct resolution and HTTP review use this order. Parent FOR UPDATE
+    fences child FK inserts; NO KEY UPDATE would not. A new child committed
+    during a wait causes refusal, never a child-lock acquisition under its
+    parent. The caller retains these locks through its write and commit.
+    """
+    from uuid import UUID
+    from psycopg.pq import TransactionStatus
+    if cur.connection.info.transaction_status != TransactionStatus.INTRANS:
+        raise ValueError('Escalation resolution requires one enclosing transaction.')
+    assert_session_tenant(cur, tenant_id)
+    cur.execute('SHOW transaction_isolation')
+    if cur.fetchone()[0] != 'read committed':
+        raise ValueError('Escalation resolution requires READ COMMITTED isolation.')
+    fields = 'task_id, card_id, kind, opened_at, resolved_at'
+    changed = 'The task set changed. Read the current tasks before resolving this escalation.'
+    missing = 'No open escalation task is readable for this action in this campus.'
+    cur.execute('SELECT card_id FROM spine.escalation_tasks '
+                'WHERE tenant_id=%s AND task_id=%s', (tenant_id, task_id))
+    initial = cur.fetchone()
+    if initial is None:
+        raise ValueError(missing)
+    card_id = initial[0]
+    predicate = 'card_id=%s' if card_id is not None else 'task_id=%s'
+    key = card_id if card_id is not None else task_id
+    cur.execute(f'SELECT {fields} FROM spine.escalation_tasks WHERE tenant_id=%s '
+                f'AND {predicate} ORDER BY task_id FOR UPDATE', (tenant_id, key))
+    rows = cur.fetchall()
+    card = None
+    if card_id is not None:
+        cur.execute('SELECT base, resolve, protect, overlay, prior_terminal, stale_pending '
+                    'FROM spine.cards WHERE tenant_id=%s AND card_id=%s FOR UPDATE',
+                    (tenant_id, card_id))
+        card = cur.fetchone()
+        if card is None:
+            raise ValueError(changed)
+        cur.execute(f'SELECT {fields} FROM spine.escalation_tasks WHERE tenant_id=%s '
+                    'AND card_id=%s ORDER BY task_id', (tenant_id, card_id))
+        if cur.fetchall() != rows:
+            raise ValueError(changed)
+    named = next((r for r in rows if r[0] == UUID(task_id)), None)
+    if named is None or named[1] != card_id:
+        raise ValueError(changed)
+    if named[4] is not None:
+        raise ValueError(missing)
+    return named, rows, card
+

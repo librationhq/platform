@@ -1,0 +1,119 @@
+{
+  "mode": "baseline-parent-api",
+  "methods": 2,
+  "selected": [
+    "probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+    "probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal"
+  ],
+  "failures": [
+    [
+      "probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal (final=False, expire=True)",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-tenant-unit-2026-09-15/reviewer-one/probes.py\", line 106, in test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal\n    self.assertEqual(response.status_code,401 if expire else 409,response.text)\nAssertionError: 409 != 401 : {\"detail\":\"no UNACKED page 'c26e1e7c-f6ca-45f4-8b0d-cf03772cba37' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written\"}\n"
+    ],
+    [
+      "probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal (final=True, expire=True)",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-tenant-unit-2026-09-15/reviewer-one/probes.py\", line 106, in test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal\n    self.assertEqual(response.status_code,401 if expire else 409,response.text)\nAssertionError: 409 != 401 : {\"detail\":\"no UNACKED page 'ef15edd1-3065-4d44-a34a-f1afb5fbd261' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written\"}\n"
+    ],
+    [
+      "probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal (expire=True)",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-tenant-unit-2026-09-15/reviewer-one/probes.py\", line 123, in test_expired_waiter_is_reauthenticated_before_other_assignee_refusal\n    self.assertEqual(response.status_code,401 if expire else 403,response.text)\nAssertionError: 403 != 401 : {\"detail\":\"an acknowledgment is the assignee's own act \u2014 this assignment belongs to another seat\"}\n"
+    ]
+  ],
+  "errors": [],
+  "observations": [
+    {
+      "case": "acked-page",
+      "final": false,
+      "status": 409,
+      "body": {
+        "detail": "no UNACKED page 'd3263fb7-ed1e-4fd3-b145-74910bc94bc4' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "acked-page",
+      "final": false,
+      "status": 409,
+      "body": {
+        "detail": "no UNACKED page 'c26e1e7c-f6ca-45f4-8b0d-cf03772cba37' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true
+      ],
+      "expired_after_wait": true
+    },
+    {
+      "case": "acked-page",
+      "final": true,
+      "status": 409,
+      "body": {
+        "detail": "no UNACKED page '7ca3f929-cc1a-4245-aa35-a6aa28b7711a' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "acked-page",
+      "final": true,
+      "status": 409,
+      "body": {
+        "detail": "no UNACKED page 'ef15edd1-3065-4d44-a34a-f1afb5fbd261' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true
+      ],
+      "expired_after_wait": true
+    },
+    {
+      "case": "other-assignee",
+      "status": 403,
+      "body": {
+        "detail": "an acknowledgment is the assignee's own act \u2014 this assignment belongs to another seat"
+      },
+      "unchanged_events": true,
+      "actual_wait": true,
+      "verification_calls": [
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "other-assignee",
+      "status": 403,
+      "body": {
+        "detail": "an acknowledgment is the assignee's own act \u2014 this assignment belongs to another seat"
+      },
+      "unchanged_events": true,
+      "actual_wait": true,
+      "verification_calls": [
+        true
+      ],
+      "expired_after_wait": true
+    }
+  ],
+  "maintained_observations": [],
+  "seconds": 15.599812332889996,
+  "input_changes": [],
+  "worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "label": "dispatch-tenant-review-one-20260915-4317",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Five bounded methods on candidate; only two inherited-path probes on parent API. Historical127, no oracle/provider."
+}

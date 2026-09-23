@@ -1,0 +1,57 @@
+{
+  "source_manifest_sha256": "6c1522ef744daf1cb8b224074c6ada1438beec60353c8d24315455fdf7a233dd",
+  "reconstruction": {
+    "own-delta.patch": {
+      "targets": 2,
+      "exit_code": 0,
+      "all_hashes_match": true,
+      "offsets": 0,
+      "fuzz": 0,
+      "owned_temporary_tree_removed": true
+    },
+    "candidate.patch": {
+      "targets": 60,
+      "exit_code": 0,
+      "all_hashes_match": true,
+      "offsets": 0,
+      "fuzz": 0,
+      "owned_temporary_tree_removed": true
+    }
+  },
+  "test_result": {
+    "baseline": false,
+    "selected": [
+      "packages.spine.tests.test_correction_receipt.CorrectionReceipt.test_caller_rollback_does_not_turn_a_returned_identity_into_commit_evidence",
+      "packages.spine.tests.test_correction_receipt.CorrectionReceipt.test_identical_corrections_keep_distinct_actual_outcomes",
+      "packages.spine.tests.test_correction_receipt.CorrectionReceipt.test_legacy_boolean_means_named_harm_and_never_a_sealed_receipt",
+      "packages.spine.tests.test_correction.Correction.test_a_correction_of_a_nonexistent_event_is_refused",
+      "packages.spine.tests.test_correction.Correction.test_a_correction_points_BACK_and_leaves_the_original_UNTOUCHED",
+      "packages.spine.tests.test_correction.Correction.test_a_correction_with_no_harmed_people_is_not_a_harm_correction",
+      "packages.spine.tests.test_correction.Correction.test_an_anonymous_or_reasonless_correction_is_refused",
+      "packages.spine.tests.test_correction.Correction.test_corrects_notice_id_binds_the_corrected_notice",
+      "packages.spine.tests.test_correction.Correction.test_corrects_notice_id_of_a_nonexistent_notice_is_refused",
+      "packages.spine.tests.test_correction.Correction.test_naming_harmed_people_with_only_empty_refs_FAILS_LOUD"
+    ],
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "seconds": 34.31264037499204,
+    "container": "spine-intake-test-pg-4316",
+    "label": "correction-staging-receipt-2026-09-15-4316",
+    "events": [
+      "absence, loopback port and immutable local image verified",
+      "created spine-intake-test-pg-4316",
+      "label-checked container and volume removal",
+      "created spine-intake-test-pg-4316",
+      "label-checked container and volume removal"
+    ],
+    "container_absent": true,
+    "all_inputs_unchanged": true,
+    "runtime_python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "limits": "Fictional actual PG; no HTTP/access grant/provider/exported-proof qualification."
+  },
+  "all_recorded_inputs_still_unchanged": true,
+  "input_count": 261,
+  "finite_python_ast": "pass",
+  "scope": "Actual producer/receipt integration; no HTTP, durable operation store, confession execution, full oracle or provider qualification."
+}

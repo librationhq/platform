@@ -1,0 +1,27 @@
+{
+  "verdict": "APPROVED \u2014 source-only five-target composition and measured interactions",
+  "reviewer": "/root/dispatch_refusal_independent",
+  "manifest_sha256": "b72e9e4e9f1c799b73aeb2c76fd93095fae0c3f7329efb028563895b0207df11",
+  "patch_sha256": "6593f422113080780545c2d62e0f3fef3fba1dee47af8585e8a5062c98c5a113",
+  "compose_source_sha256": "a0736306c4a27202ef4aeaba6a5d642ef3a8d4f317deeb1cc0ab471164d4fa15",
+  "files": {
+    "REPORT.md": "a71a4466014b04e6b0ad89790e81170bc7b866f4e73f2379e2eabcde63eff290",
+    "verify_composition.py": "e4b5d8baeba80a0f86117812bddd511ddae0cb0e3a26359208c3c16e75b1bfe2",
+    "composition-check.json": "c2137458adf74f5c3fc636de9a89110ad5130f1730c62cd4b737fc0bdaeb18a2",
+    "run_env.py": "800fa78a715efc6af90a8b99c57abfea6c173f5e353567c27423b7d1ee85721c",
+    "run.py": "8d00eba18b1de44f1e0bbdaa5dd1ea15891914ba758fbf51d814e957426312dc",
+    "probes.py": "0011924d9f2aa0261bcae563260e6389795d9aaff6bc74e167aef185c0171a2f",
+    "check_imports.py": "4aa8b98d9cc9c5c34700f2a0e3dc8b856250251aa94002fecfc77818caa0b918",
+    "import-check.json": "f86b2e60a40d58d91aec5158e0a76db1e5c8e8c0e89d1329348aae04f471fa28",
+    "run01/tests.txt": "53bf55d1f8a098d2df600d2709392eeab9348da8a29f20572eeed8c16e13972a",
+    "run01/results.json": "693521ea31a7c15afaffef88f92931551cfaf9f34b665e3e696623f0d53192c9",
+    "run01/inputs.json": "f6b7a8484a9bb1963345c9331a2718584400cdfa86c343b8268b9fa4bfaf7d30",
+    "run01/runtime-sources.json": "7ef1535a2b2a97e313c30e0cae0166ef3567b6067662d35f5ef6eb3130b82f00",
+    "reconstruction/packages/spine/api/console_api.py": "0dda96a912782e267fd7c38abddd01693c4153fcf83f21a0a2934fd4904399e1",
+    "reconstruction/packages/spine/tests/test_console_dispatch.py": "7593774833249574d3ced1a4e189200563b6545fdb69c44da78b846a428a7ef9",
+    "reconstruction/packages/spine/tests/test_dispatch_transactions.py": "6562169e3bc6228f7085e1fe1f92a1d66d2fd332cf2d3e62b46540cf0aeac078",
+    "reconstruction/packages/spine/api/session.py": "a86afabb8fbb746cfa6b8df2012096364afdbf1c25b8948ae03ab61c027c7cff",
+    "reconstruction/packages/spine/tests/test_session_claim_uuid.py": "c6f5fa0a53a67dc0390b9ebc2d147418b5671a63dddb8d7d32534014461c558f"
+  },
+  "status": "Frozen after independent verification; parent runtime outputs not read."
+}

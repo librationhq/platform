@@ -1,0 +1,7 @@
+{
+  "exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_console_holds.py": {
+    "preserved_path": "exchange/holds-tenant-unit-2026-09-15/parent-control01/test_console_holds.py",
+    "sha256": "f0ede54d0189846302246c36cc098c3be693a6d5a5d9792032fa74ee1d4d3455",
+    "reason": "The unchanged original assertion expected the SQL CHECK wording although the frozen parent now refuses through the statespec with stale_pending=True. Successor asserts that exact cause and unchanged state/no disposition event."
+  }
+}

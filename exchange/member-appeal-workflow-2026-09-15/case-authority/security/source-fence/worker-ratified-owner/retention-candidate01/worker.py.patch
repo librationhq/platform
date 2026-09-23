@@ -1,0 +1,98 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate01/worker.py
+@@ -843,25 +843,9 @@
+ RATIFIED_PER_BEAT = 10
+ 
+ 
+-# Trusted SQL fragment shared by queue eligibility and the owned input read.
+-# The outer subject is c. No staging payload or quarantine content is read.
+-_RATIFICATION_UNPUBLISHED_SQL = """
+-EXISTS (
+-    SELECT 1 FROM spine.event_staging s
+-    WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id
+-      AND s.literal = ANY(%(ratification_literals)s)
+-      AND (NOT s.folded OR NOT EXISTS (
+-          SELECT 1 FROM spine.event_staging_outcomes o
+-          JOIN spine.events published
+-            ON published.tenant_id = o.tenant_id
+-           AND published.event_id = o.event_id
+-           AND published.fold_staging_id = o.staging_id
+-          WHERE o.tenant_id = s.tenant_id AND o.staging_id = s.staging_id
+-            AND published.card_id = s.card_id
+-            AND published.literal = s.literal
+-      ))
+-)
+-"""
++# Metadata is derived once by the schema's invoker predicate. Both queue and
++# owned read require positively qualified capture as well as publication.
++_RATIFICATION_DEFERRED_SQL = "NOT r.covered OR r.unresolved"
+ 
+ 
+ def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:
+@@ -898,20 +882,25 @@
+     hand routing a claim a human has since disowned. It has no performer
+     today; the day one is wired, that act owes a fresh ratification.
+     """
+-    # One statement observes both publication uncertainty and the newest
+-    # folded claim. Permitted deletion of raw staging remains a completeness
+-    # limit; no absence here is a claim about lost historical intent.
++    # One statement observes current card eligibility, positive capture
++    # coverage, durable source publication and the newest folded claim.
++    # Unknown history defers; raw erasure cannot erase a captured predecessor.
+     with conn.cursor() as cur:
+         cur.execute(
+             f"""
+             WITH subject AS (
+-                SELECT %(tenant_id)s::uuid AS tenant_id,
+-                       %(card_id)s::uuid AS card_id
++                SELECT tenant_id, card_id FROM spine.cards
++                WHERE tenant_id = %(tenant_id)s AND card_id = %(card_id)s
++                  AND base = 'triaged'
+             ), visibility AS (
+-                SELECT c.*, {_RATIFICATION_UNPUBLISHED_SQL} AS deferred
++                SELECT c.*, r.covered, {_RATIFICATION_DEFERRED_SQL} AS deferred
+                 FROM subject c
++                CROSS JOIN LATERAL spine.ratification_source_state(c.tenant_id, c.card_id) r
+             )
+-            SELECT v.deferred, e.event_id, e.seq, e.literal, e.payload
++            SELECT v.deferred,
++                   CASE WHEN NOT v.covered THEN 'capture_unqualified'
++                        WHEN v.deferred THEN 'unpublished_ratification' END,
++                   e.event_id, e.seq, e.literal, e.payload
+             FROM visibility v
+             LEFT JOIN LATERAL (
+                 SELECT event_id, seq, literal, payload FROM spine.events
+@@ -924,14 +913,17 @@
+             {"tenant_id": tenant_id, "card_id": card_id,
+              "ratification_literals": list(RATIFICATION_LITERALS)})
+         row = cur.fetchone()
++    if row is None:
++        return None
+     if row[0]:
+-        return {"deferred": True, "ratification": None, "claims": None}
+-    if row[1] is None:
++        return {"deferred": True, "defer_reason": row[1],
++                "ratification": None, "claims": None}
++    if row[2] is None:
+         return None
+     return {"deferred": False,
+-            "ratification": {"event_id": str(row[1]), "seq": int(row[2]),
+-                             "literal": row[3]},
+-            "claims": row[4]}
++            "ratification": {"event_id": str(row[2]), "seq": int(row[3]),
++                             "literal": row[4]},
++            "claims": row[5]}
+ 
+ 
+ def _route_ratified_owned(conn, *, draft_dsn: str, tenant_id: str,
+@@ -1042,8 +1034,9 @@
+                           AND e.card_id = c.card_id
+                           AND e.literal = ANY(%(ratification_literals)s)
+                     ) AS has_claim,
+-                    {_RATIFICATION_UNPUBLISHED_SQL} AS deferred
++                    {_RATIFICATION_DEFERRED_SQL} AS deferred
+                 FROM spine.cards c
++                CROSS JOIN LATERAL spine.ratification_source_state(c.tenant_id, c.card_id) r
+                 WHERE c.tenant_id = %(tenant_id)s AND c.base = 'triaged'
+             ), ready AS (
+                 SELECT card_id, created_at FROM candidates

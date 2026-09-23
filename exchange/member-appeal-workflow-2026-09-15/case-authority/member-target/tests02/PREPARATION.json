@@ -1,0 +1,100 @@
+{
+  "scope": "T0/off-cliff independent test successor; source/static only",
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py",
+      "sha256": "c3bb63c4dc8ba5335d0a1d9d72fa4cc977cdbf8ab6091de0492c6c93bcfbd340",
+      "bytes": 38113
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/fixture.sql",
+      "sha256": "a7ae66997098e2f7cbfdff6b61d6573e4160f22245b4998c5dfb5abcb411a986",
+      "bytes": 2164
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/README.md",
+      "sha256": "281b86ca01b1267d32f024ac9d5f50a48da16e4223d7009324b7b52f876f84bf",
+      "bytes": 2200
+    }
+  ],
+  "predecessor": {
+    "tests": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests/test_member_target_independent.py",
+      "sha256": "24cd512e32c2908877b5ca85018afbe6124b1d45357cc5f966df33ae5336c805",
+      "bytes": 34154
+    },
+    "preparation": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests/PREPARATION.json",
+      "sha256": "667b4299a1eff41d2cbe5c80ffd174368a7e9cfe49927d256e0b2e1738759f05",
+      "bytes": 6033
+    },
+    "exact_prefix_bytes": 34154,
+    "original_methods_unchanged": 19,
+    "fixture_byte_identical": true
+  },
+  "subject": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py",
+    "sha256": "9a1128295874cd98a76499ba3d75849b349d5cb32bfc08062fa4241417010070",
+    "bytes": 12357
+  },
+  "sql_selection": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/sql-selection/ORDERED-SQL.json",
+    "sha256": "5d51438c31ba5e3e5fca0f7b2f11f8f53ef2f164dcbf84e9cabea41e23588255",
+    "bytes": 47243
+  },
+  "finite_guard_sources": [
+    {
+      "path": "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql",
+      "sha256": "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7",
+      "bytes": 4297
+    },
+    {
+      "path": "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql",
+      "sha256": "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27",
+      "bytes": 4537
+    },
+    {
+      "path": "db/migrations/0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql",
+      "sha256": "60b25ab7048f2a4b6e82313fc444bb5c62c45644212daa72424246ad3aeb8a19",
+      "bytes": 6084
+    },
+    {
+      "path": "db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql",
+      "sha256": "5d7dada3f31ab74369db1aeaffd1149ba79cd1b5a3bb6394c49c401b8347613b",
+      "bytes": 5131
+    },
+    {
+      "path": "db/migrations/0089_the_accept_moment_stops_moving.sql",
+      "sha256": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e",
+      "bytes": 8931
+    },
+    {
+      "path": "db/migrations/0106_the_signed_words_cannot_move.sql",
+      "sha256": "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379",
+      "bytes": 14101
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "bytes": 7770
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "bytes": 10667
+    }
+  ],
+  "static_verification": {
+    "python": "/private/tmp/libration-r6-py312-olh27u7l/bin/python -B",
+    "instrument": "ast.parse; exact byte-prefix/equality; finite SHA256",
+    "method_count": 21,
+    "new_methods": [
+      "test_notice_becoming_ineligible_during_notice_wait_is_refused",
+      "test_delivery_wait_keeps_exact_association_when_an_earlier_channel_appears"
+    ],
+    "imports_executed": false,
+    "tests_executed": false,
+    "sql_executed": false
+  },
+  "interpretation": "No legal selected-recipient-change race is claimed. The actual identity guard refusal and additional-channel insertion schedule are tested instead. Runtime outcomes remain unestablished."
+}

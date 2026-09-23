@@ -1,0 +1,141 @@
+--- exchange/member-layout-native-rehearsal-2026-09-15/run.py
++++ exchange/member-record-native-preparation-2026-09-15/run.py
+@@ -1,9 +1,10 @@
+ """Unexecuted native-rehearsal preparation; root must review and assign worker.
+ 
+-Owned fictional PostgreSQL/API, cached static build and finite loopback routes.
++Owned fictional record-enabled PostgreSQL/API, cached static build and finite loopback routes.
+ No browser driver, cookie bridge, TLS change, install, provider or admin endpoint.
+ """
+ import argparse
++from collections import Counter
+ import hashlib
+ import importlib.abc
+ import importlib.util
+@@ -73,7 +74,7 @@
+ 
+     class BoundedImports(importlib.abc.MetaPathFinder):
+         def find_spec(self, fullname, path=None, target=None):
+-            if fullname == "packages" or fullname.startswith("packages."):
++            if fullname == "packages" or fullname.startswith("packages.") or fullname in bindings:
+                 if fullname not in bindings:
+                     raise ImportError("Unbound repository import: " + fullname)
+                 source = bindings[fullname]
+@@ -91,11 +92,12 @@
+     import psycopg
+     import uvicorn
+     from packages.spine.api import app as api
++    from member_record_http_fixture import prepare
+ 
+     run_id, tenant = str(uuid4()), str(uuid4())
+     fixture = {"tenant": tenant, "password": "fictional-member-password", "members": {
+-        "alpha": {"handle": "fictional-alpha", "id": str(uuid4())},
+-        "beta": {"handle": "fictional-beta", "id": str(uuid4())},
++        label: {"handle": "fictional-" + label, "id": str(uuid4())}
++        for label in ('alpha', 'beta', 'session', 'notice', 'notice_other')
+     }}
+     os.environ["SPINE_TENANT_ID"] = tenant
+     if os.environ.get("SPINE_DATABASE_URL") != expected_dsns["MEMBER_REPORT_APP_DSN"]:
+@@ -169,6 +171,7 @@
+             assets['/' + name] = (body, media[relative.suffix])
+         assets['/'] = assets.pop('/index.html')
+         assets['/emergency-help'] = assets['/']
++        assets['/record'] = assets['/']
+         record['built_assets'] = {path: {'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
+                                   for path, (body, _) in assets.items()}
+         record['build_manifest_sha256'] = digest(dist / '.vite/manifest.json')
+@@ -177,13 +180,9 @@
+             assert role == ('member_report_candidate', False, False)
+             record['application_role'] = {'name': role[0], 'superuser': role[1], 'bypassrls': role[2]}
+         with psycopg.connect(expected_dsns['MEMBER_REPORT_ADMIN_DSN'], autocommit=True) as admin:
+-            admin.execute("SET statement_timeout='8s'")
+-            admin.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) "
+-                          "VALUES(%s,%s,'Fictional native rehearsal campus',true)", (tenant, 'member-native-' + tenant))
+-            for label, member in fixture['members'].items():
+-                admin.execute("INSERT INTO spine.members(tenant_id,member_id,identity_namespace,subject,handle,"
+-                              "display_name,password_hash) VALUES(%s,%s,'synthetic-local',%s,%s,%s,crypt(%s,gen_salt('bf')))",
+-                              (tenant, member['id'], member['id'], member['handle'], 'Fictional ' + label.title(), fixture['password']))
++            # Exact inherited setup only: these notice rows are synthetic read
++            # fixtures, not an exercised notice producer or a send.
++            prepare(admin, fixture)
+         listener = socket.socket()
+         listener.bind(('127.0.0.1', 0))
+         listener.listen(16)
+@@ -207,7 +206,7 @@
+                 static = assets.get(scope['path']) if scope['method'] in ('GET', 'HEAD') else None
+                 allowed = route in {('GET', '/api/member/session/context'),
+                                     ('POST', '/api/member/session/login'), ('POST', '/api/member/session/logout'),
+-                                    ('POST', '/api/reports')}
++                                    ('POST', '/api/reports'), ('GET', '/api/member/record')}
+                 if not valid_host or marker or static is not None or not allowed or len(observations) >= 200:
+                     if not valid_host:
+                         status, body, content_type = 421, b'Invalid rehearsal host', b'text/plain'
+@@ -230,7 +229,7 @@
+                 async def witnessed_send(message):
+                     if message['type'] == 'http.response.start':
+                         observation['status'] = message['status']
+-                    elif message['type'] == 'http.response.body' and route[1] in ('/api/reports', '/api/member/session/context'):
++                    elif message['type'] == 'http.response.body' and route[1] in ('/api/reports', '/api/member/session/context', '/api/member/record'):
+                         body = message.get('body', b'')
+                         if len(parts) + len(body) <= 65536:
+                             parts.extend(body)
+@@ -241,6 +240,17 @@
+                                 payload = json.loads(parts)
+                                 if route[1] == '/api/reports':
+                                     observation['receipt_id'] = str(payload['receipt_id'])
++                                elif route[1] == '/api/member/record':
++                                    kind = payload['kind']
++                                    if kind not in ('reports', 'notices'):
++                                        raise ValueError('Unknown record kind')
++                                    prefix, key = ('report', 'report_id') if kind == 'reports' else ('notice', 'notice_id')
++                                    observation['record_view'] = {
++                                        'scope': {key: payload['scope'][key] for key in ('tenant_id', 'member_id', 'session_id')},
++                                        'view_kind': kind,
++                                        'object_refs': [prefix + ':' + item[key] for item in payload['items']],
++                                        'pagination_cutoff': payload['pagination_cutoff'],
++                                        'read_started_at': payload['read_started_at']}
+                                 else:
+                                     member = payload.get('member')
+                                     observation['context_member'] = None if member is None else {
+@@ -294,6 +304,32 @@
+                                   'returned_receipts_present': accepted.issubset(actual),
+                                   'unobserved_receipts': sorted(set(actual) - accepted)}
+             assert len(actual) == count and accepted.issubset(actual), 'Returned receipts must exist in the owned fixture'
++            # Match only bounded response metadata observed at the API boundary.
++            # Cancellation may leave staged rows without an observed response;
++            # report any surplus without attributing its cause or claiming a read.
++            reads = [o['record_view'] for o in observations if o.get('record_view') and o['status'] == 200]
++            fixture_members = {member['id'] for member in fixture['members'].values()}
++            assert all(o['scope']['tenant_id'] == tenant and o['scope']['member_id'] in fixture_members for o in reads)
++            expected = [{'_actor': {'type': 'human', 'ref': o['scope']['member_id']},
++                         'scope': {'kind': 'member_record', 'member_ref': o['scope']['member_id']},
++                         'view_kind': o['view_kind'], 'object_refs': o['object_refs'],
++                         'pagination_cutoff': o['pagination_cutoff'], 'read_started_at': o['read_started_at']} for o in reads]
++            audits = [row[0] for row in admin.execute("SELECT payload FROM spine.event_staging WHERE tenant_id=%s "
++                                                     "AND literal='access.member_view'", (tenant,)).fetchall()]
++            canonical = lambda values: Counter(json.dumps(value, sort_keys=True, separators=(',', ':')) for value in values)
++            observed, durable = canonical(expected), canonical(audits)
++            missing, surplus = observed - durable, durable - observed
++            successful_reads = sum(o['path'] == '/api/member/record' and o['status'] == 200 for o in observations)
++            record['database']['record_access'] = {
++                'http_successes': successful_reads, 'metadata_observed': len(reads),
++                'metadata_unavailable': successful_reads - len(reads),
++                'staged_rows': len(audits), 'unobserved_staged_rows': sum(surplus.values()),
++                'observed_metadata_staged': not missing,
++                'comparison': 'Exact actor, member scope, view kind, ordered object references and timestamps; staged, not sealed',
++                'limit': 'Server-observed metadata is not browser receipt, rendering or comprehension; zero reads establish no journey',
++                'notice_producer': 'Direct synthetic read fixtures only'}
++            assert not missing, 'Every observed successful record view must have its durable access-staging row'
++            assert successful_reads == len(reads), 'Successful record metadata must fit the bounded witness'
+         record['successful'] = True  # Harness lifecycle only, never browser acceptance.
+     except BaseException:
+         record['run_error'] = traceback.format_exc()
+@@ -340,7 +376,7 @@
+     may_own = False
+     record = {"worker": args.worker, "container": name, "label": label, "image": IMAGE,
+               "suite": args.suite, "successful": False,
+-              "schema": "Historical130 source fixture + member prospective SQL + fixture grants + insert-time test witness; not current migrations",
++              "schema": "135 exact inherited SQL inputs: historical130 + member SQL + fixture grants + insert-time witness + record read grants + audit fault fixture; not current migrations",
+               "database_binding": "127.0.0.1:" + str(port), "public_http_listener": False,
+               "loopback_http_listener": True}
+ 

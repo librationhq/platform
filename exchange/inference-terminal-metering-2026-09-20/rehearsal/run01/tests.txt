@@ -1,0 +1,68 @@
+test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) ... ok
+test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) ... ok
+test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) ... ok
+test_ordinary_receipt_edits_and_growth_keep_captured_bytes (inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes) ... 
+  test_ordinary_receipt_edits_and_growth_keep_captured_bytes (inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes) (moment='after_prepared') ... ERROR
+test_original_deadline_includes_committed_database_wait (inference_dispatch_composition_contracts.CompositionContracts.test_original_deadline_includes_committed_database_wait) ... ok
+test_same_attempt_concurrency_and_true_commit_ack_loss (inference_dispatch_composition_contracts.CompositionContracts.test_same_attempt_concurrency_and_true_commit_ack_loss) ... ok
+test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) ... ok
+test_terminal_fault_rollback_and_exact_historical_reconciliation (inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation) ... ok
+test_process_control_preserves_original_and_cleans_owned_probe (inference_dispatch_composition_contracts.CompositionContracts.test_process_control_preserves_original_and_cleans_owned_probe) ... ok
+test_owned_completion_precedes_settlement_and_late_recording (inference_stage_acceptance_contracts.AcceptanceContracts.test_owned_completion_precedes_settlement_and_late_recording) ... ok
+test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) ... ok
+test_withdrawal_both_orders_expiry_wait_and_source_loss (inference_stage_acceptance_contracts.AcceptanceContracts.test_withdrawal_both_orders_expiry_wait_and_source_loss) ... ok
+test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) ... ok
+test_ordinary_sql_structural_guards_and_null_negatives (inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives) ... ok
+test_tagged_event_birth_mutation_cleanup_and_retained_identity (inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity) ... ok
+test_historical_identity_is_not_current_use_or_new_completion (inference_stage_acceptance_contracts.AcceptanceContracts.test_historical_identity_is_not_current_use_or_new_completion) ... ok
+test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) ... ok
+test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) ... ok
+test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) ... 
+  test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='socket') ... ERROR
+test_per_field_observation_missing_basis_and_no_transport (inference_terminal_contracts.TerminalContracts.test_per_field_observation_missing_basis_and_no_transport) ... ok
+test_qualification_disposition_never_invents_local_or_source_causes (inference_terminal_contracts.TerminalContracts.test_qualification_disposition_never_invents_local_or_source_causes) ... ok
+test_ordinary_terminal_guards_and_reserved_positive_consumption (inference_terminal_contracts.TerminalContracts.test_ordinary_terminal_guards_and_reserved_positive_consumption) ... ok
+
+======================================================================
+ERROR: test_ordinary_receipt_edits_and_growth_keep_captured_bytes (inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes) (moment='after_prepared')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py", line 299, in test_ordinary_receipt_edits_and_growth_keep_captured_bytes
+    self.assertTrue(relay.hit.wait(5));self.edit_and_grow(case)
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py", line 288, in edit_and_grow
+    self.owned(self.source,grow)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py", line 285, in grow
+    self.node(c,'fictional-'+suffix,'space','Fictional added place')
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 118, in node
+    c.execute('INSERT INTO spine.graph_nodes(tenant_id,release_id,ontology_release,node_id,'
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "graph_nodes" violates check constraint "graph_nodes_node_id_is_not_a_way_to_reach_a_person"
+
+======================================================================
+ERROR: test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='socket')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 154, in test_restart_nonpositive_projection_retains_time_identity_and_history
+    self.edit_and_grow(case)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py", line 288, in edit_and_grow
+    self.owned(self.source,grow)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py", line 285, in grow
+    self.node(c,'fictional-'+suffix,'space','Fictional added place')
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 118, in node
+    c.execute('INSERT INTO spine.graph_nodes(tenant_id,release_id,ontology_release,node_id,'
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "graph_nodes" violates check constraint "graph_nodes_node_id_is_not_a_way_to_reach_a_person"
+
+----------------------------------------------------------------------
+Ran 22 tests in 100.047s
+
+FAILED (errors=2)

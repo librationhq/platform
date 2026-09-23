@@ -1,0 +1,19 @@
+{
+  "status": "bounded three-target approval only; no door or landing",
+  "files": {
+    "REPORT.md": "b9af508b8fa4476f840cb4788510a57b05b436893139330eb8d9e9ff91a3f842",
+    "source-verification.json": "bfab87f6d97aed1d867d186ef36128f76f33ec90ba27f5d15420225427ed7c4f",
+    "probes.py": "211ccb0d1eb16f33aa788bae3367a5d7d88d931a3958b24e2c452c8350da5d1b",
+    "run.py": "dc4107409e9b18bd1338f6bbde40c9909a8c102f04993241874ccc91c2864c39",
+    "run_env.py": "b066705adf85884affd1e8ea72468e94ce41747d6cbdd9c4592be4db057f27ad",
+    "actual01.log": "3503814d7c83d1fe69af5bbd334505a8016dc86922b08365c5124b653e7d35c7",
+    "actual01/results.json": "d9fea4e7b5c07dc1822effd3f42353509f4c0be26ea91fcaa6f5a4150bf768d4",
+    "actual01/tests.txt": "9eb1cd71550893589c20d269cd3f5c160f158da5958870df3cd471c025c8409c",
+    "actual01/inputs.json": "a90dd49375e6ab651146390f942281f84d8acb004eb6c1ac9d5aa0a01df75397",
+    "actual01/runtime-sources.json": "33342a27c7dab2cd2a091f4c177a1c48dda0b652cebc143880b8b9c6b2bb3066",
+    "discovery_probe.py": "a3ed27e27beb26197e6c0140d45c3e903cbf6b2492eefa715e615bd13016e4bd",
+    "discovery.json": "3e8f2b08fe590b72de0d442c16c8f62d470e7247c972a9a043f6a06235093af8",
+    "discovery.txt": "554c95dfc014cbf7c9b84edda8d875c7abb2e81c391f3316fca661dbe4595100",
+    "discovery.log": "ab532ae0b2a21460cd5427d6280509c063958a5c93242bbb07e0b0eacd7e7431"
+  }
+}

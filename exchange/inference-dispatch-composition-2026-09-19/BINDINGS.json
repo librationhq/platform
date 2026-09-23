@@ -1,0 +1,359 @@
+{
+  "status": "source preparation only; unexecuted; independent review and finite fixture/runner required",
+  "scope": "prospective T2 exchange-only; fictional U1 only; no production grant or accepted use",
+  "sources": {
+    "inference_dispatch_composition": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/composition.py",
+      "bytes": 21485,
+      "sha256": "471c42d3fdc28873c31a928ef89aa2605b2a68bd27efe297f7532e60ecb2042f"
+    },
+    "packages.spine.understand.client": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/client.py",
+      "bytes": 50113,
+      "sha256": "42fdd9ad48017823e4b1cf9ef6949d4778f9c8ec0afcbe5bde30c4408e62ce86"
+    },
+    "packages.spine.understand.provider": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/provider.py",
+      "bytes": 15805,
+      "sha256": "cc579dd78f295581ea9f312cdb2702a7ab36fd9e13c4ca00a13ce894ac5edd3e"
+    },
+    "schema": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/schema.sql",
+      "bytes": 5986,
+      "sha256": "3d4e3368ccafcce299ae1188a71a33035ae91087d58371adba3af31551d414b9"
+    }
+  },
+  "predecessors": {
+    "client": {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate05/client.py",
+      "bytes": 47664,
+      "sha256": "55395d75933eeb8dc652cbf3ba501b942b6a973fbf1926b08c59d5b40d125803"
+    },
+    "provider": {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate02/provider.py",
+      "bytes": 13383,
+      "sha256": "9eaba0c1b49948fd057eacef49c51a72b48d0348f2706d4e3b8586de4e21e108"
+    }
+  },
+  "selected_dependency_basis": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION-v2.json",
+    "bytes": 58579,
+    "sha256": "ab36a7d385b3a217efdefb8e1099a064b9fa8d6ede5f462aee83e7953aac5912"
+  },
+  "direct_repository_dependencies": {
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "inference_attempt_store": {
+      "path": "exchange/inference-attempt-store-2026-09-19/helper-v2.py",
+      "bytes": 16561,
+      "sha256": "d15602b3d3c18e2777549055fd9451858db8598d051ef0df3a87d1eceead07c3"
+    },
+    "inference_dispatch_sources": {
+      "path": "exchange/inference-dispatch-source-2026-09-19/inspection.py",
+      "bytes": 14606,
+      "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "packages/spine/understand/contracts.py",
+      "bytes": 21827,
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
+    },
+    "packages.spine.understand.pass_basis": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/pass_basis.py",
+      "bytes": 16933,
+      "sha256": "7a4bd305e5a0be5505a9b7cd5f8da24b7eb03e9dba0ac0c077e0d9d554148914"
+    },
+    "packages.spine.understand.prompts": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py",
+      "bytes": 55251,
+      "sha256": "3c8968ea135b9be349e831131a18af7048ce01ae1f20236f933347abd67f771a"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/runs.py",
+      "bytes": 24669,
+      "sha256": "8e0e08068a5ee5e4cf585b22014b64ad742bea5fe5cfe0a8c501fd285a6b80b4"
+    },
+    "qualification_candidates": {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/qualification_candidates.py",
+      "bytes": 14343,
+      "sha256": "a47c9b7230453ae4d38adff4f6633870c761e068170057e3a5cf782d9ee39430"
+    },
+    "qualification_store": {
+      "path": "exchange/inference-qualification-store-2026-09-19/helper.py",
+      "bytes": 15610,
+      "sha256": "2895b70b7e2f780917d3f2fe066252e54e5578af79e215aeaf3871e575f81703"
+    }
+  },
+  "direct_repository_from_imports_resolved": [
+    [
+      "inference_dispatch_composition",
+      "qualification_candidates",
+      null,
+      "qualification_candidates"
+    ],
+    [
+      "inference_dispatch_composition",
+      "qualification_store",
+      null,
+      "qualification_store"
+    ],
+    [
+      "inference_dispatch_composition",
+      "inference_attempt_store",
+      null,
+      "inference_attempt_store"
+    ],
+    [
+      "inference_dispatch_composition",
+      "inference_dispatch_sources",
+      "inspect_dispatch_sources",
+      "inference_dispatch_sources"
+    ],
+    [
+      "inference_dispatch_composition",
+      "appeal_security_fence",
+      "enter_security_admission",
+      "appeal_security_fence"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.tenancy",
+      "tenant_transaction",
+      "packages.spine.tenancy"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.pass_basis",
+      "PassHandle",
+      "packages.spine.understand.pass_basis"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.pass_basis",
+      "_metadata",
+      "packages.spine.understand.pass_basis"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.prompts",
+      "CapturedInputs",
+      "packages.spine.understand.prompts"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.prompts",
+      "prompts_from_capture",
+      "packages.spine.understand.prompts"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.runs",
+      "parse_response",
+      "packages.spine.understand.runs"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.contracts",
+      "Abstained",
+      "packages.spine.understand.contracts"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.contracts",
+      "MODEL_DECLINABLE_CAUSES",
+      "packages.spine.understand.contracts"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand",
+      "client",
+      "packages.spine.understand.client"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand",
+      "provider",
+      "packages.spine.understand.provider"
+    ],
+    [
+      "packages.spine.understand.client",
+      "inference_dispatch_composition",
+      "_Flight",
+      "inference_dispatch_composition"
+    ],
+    [
+      "packages.spine.understand.provider",
+      "qualification_candidates",
+      null,
+      "qualification_candidates"
+    ],
+    [
+      "packages.spine.understand.provider",
+      "packages.spine.understand.client",
+      "ANTHROPIC",
+      "packages.spine.understand.client"
+    ],
+    [
+      "packages.spine.understand.provider",
+      "packages.spine.understand.client",
+      "OPENAI_COMPAT",
+      "packages.spine.understand.client"
+    ],
+    [
+      "packages.spine.understand.provider",
+      "packages.spine.understand.client",
+      "CallResult",
+      "packages.spine.understand.client"
+    ],
+    [
+      "packages.spine.understand.provider",
+      "packages.spine.understand.client",
+      "CallAborted",
+      "packages.spine.understand.client"
+    ],
+    [
+      "packages.spine.understand.provider",
+      "packages.spine.understand.client",
+      "ProviderStreamError",
+      "packages.spine.understand.client"
+    ],
+    [
+      "packages.spine.understand.provider",
+      "packages.spine.understand.client",
+      "observe_events",
+      "packages.spine.understand.client"
+    ],
+    [
+      "packages.spine.understand.provider",
+      "packages.spine.understand.client",
+      "observed_model",
+      "packages.spine.understand.client"
+    ],
+    [
+      "packages.spine.understand.provider",
+      "packages.spine.understand.client",
+      "stream_call",
+      "packages.spine.understand.client"
+    ],
+    [
+      "packages.spine.understand.provider",
+      "packages.spine.understand.runs",
+      "Prompt",
+      "packages.spine.understand.runs"
+    ]
+  ],
+  "upstream_authority_and_schema": [
+    {
+      "path": "exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md",
+      "bytes": 13402,
+      "sha256": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676"
+    },
+    {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/ORDERING-PROPOSAL.md",
+      "bytes": 17852,
+      "sha256": "28c4cd784510cac6049b5d59175e5eb21ec25fa6a917eec423db67aa0bdb8cd8"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/PREWIRE-SOURCE-REVIEW.md",
+      "bytes": 12625,
+      "sha256": "bd8a2804a1993540208141fbc06905e7c2f245e8e9de77cbb1dc484607ef417e"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/COMPOSITION-NEXT.md",
+      "bytes": 10954,
+      "sha256": "1f32a3b7225d713884b3e61f887372237529ab1a635c7eaf59b4d231ea6d54d3"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/schema-v5.sql",
+      "bytes": 35555,
+      "sha256": "8319ed8e74565097be4d9afb388b5ce2775dd1be3a9d6640b06e069b269333a4"
+    },
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/schema.sql",
+      "bytes": 18907,
+      "sha256": "8a388cfeadb4a55e740c659b465fc42ca652ec5c9bb7f035af77d1a8e5217630"
+    }
+  ],
+  "bound_driver_source_inputs": [
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py",
+      "bytes": 19666,
+      "sha256": "5dfacd2ef35f748c5a60c07c8bf5d6e6a2fa25438ee1794591b4a4e4e70afd7e"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/_connection_base.py",
+      "bytes": 24130,
+      "sha256": "7add2044e037e5042f582c2a1436fbb5d00d41db2cea20980d6f270e5469d5e0"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/generators.py",
+      "bytes": 12702,
+      "sha256": "6edac492cd964b7ffa01220d78ede036b9f2b7715935857b0b06f2602da31c75"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/waiting.py",
+      "bytes": 13978,
+      "sha256": "a674db1c59f05f48f3865b7dfb51a34ee9e5f595e3011fba1ba1ed4063bbe748"
+    }
+  ],
+  "ast_function_inventory_delta": {
+    "client": {
+      "changed_existing": [
+        "stream_call"
+      ],
+      "added": [
+        "DispatchStopped"
+      ],
+      "removed": []
+    },
+    "provider": {
+      "changed_existing": [
+        "make_anthropic_call",
+        "make_openai_compat_call"
+      ],
+      "added": [
+        "_request_body",
+        "PreparedRequest",
+        "prepare_fictional_request",
+        "call_prepared_fictional"
+      ],
+      "removed": []
+    }
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/README.md",
+      "bytes": 9328,
+      "sha256": "4576157f72fdfff58cf6f568c03d2c40bf231d7f91fb9b66c6789ba5d2aa5b19"
+    },
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/INTERFACE.md",
+      "bytes": 4872,
+      "sha256": "350cbce8d48a1530faf6c2d1f8cce51fa90c316e2060dc743f8b59e9b7db871d"
+    },
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/client.patch",
+      "bytes": 6077,
+      "sha256": "55aca1608dcb97ab39384600553667e82ba9bc663bf644633e57f8167ab13eb9"
+    },
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/provider.patch",
+      "bytes": 7499,
+      "sha256": "fac7ed65e0992b429f1ae998882d7a4479dc7befd21e2c749bd457769501d3ed"
+    }
+  ],
+  "limits": [
+    "No target import, DB, SQL, network or test execution.",
+    "Direct repository symbol resolution only; future test preparation must materialize and review the complete selected closure.",
+    "Driver native/runtime behavior and SQL syntax are unexecuted here.",
+    "No mutation of previous frozen sources, tests, canon or parked work."
+  ]
+}

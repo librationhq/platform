@@ -1,0 +1,48 @@
+{
+  "status": "frozen report-only independent review; row delta bounded APPROVE; Quarantine/composition REFUSE",
+  "subject_files": 69,
+  "final_source_and_original_bindings_unchanged": true,
+  "test_result": {
+    "runner": "Node v22.23.2 Vitest 4.1.10 jsdom",
+    "unique_current_cases": 14,
+    "passed": 13,
+    "failed": 1,
+    "suites": 2,
+    "typescript_exit": 0,
+    "database_api_browser_execution": false
+  },
+  "artifacts": {
+    "independent-review.md": "04da010259029f9e48aa4da7723e52af1f285ff1d20cd2c288bec8c0048484ea",
+    "prepare_review.py": "7d4c8cb375f46d5e8a3341421f6468b72d4f1f9708aaa86859870a48d2b3aa95",
+    "producer_shapes.py": "3f1cb1967fd07fbf009c1729a89f79af4fd860b4bbb43099289e3003e225985c",
+    "source-verification.json": "c9455856ace8e94067370d747ce65b0857a08ec369d30d07894388b606186482",
+    "producer-shapes.json": "60ef61a835767e7768f8d03993023228057fc9e3cd400ac94e61ba8b9ce27cfb",
+    "row-delta-patch.txt": "d5f831d9521b8f38d31ffa447cc642b18894b132f88b00148685652027c24279",
+    "quarantine-delta-patch.txt": "10c77b26707d6888cd4edc27af58ec75752e786b0a5271c1c6024ba73595bf37",
+    "composition-delta-patch.txt": "10c77b26707d6888cd4edc27af58ec75752e786b0a5271c1c6024ba73595bf37",
+    "composition-cumulative-patch.txt": "bbc8de232d6bea1020759fc92e4d1be7bb69e2977d94dfa45a5e951b088bf52d",
+    "quarantine-probes-first.txt": "eb8ec9b317846a8855f04d4dc63de5e0a7fec1e9fee08cd48a19393278f321a4",
+    "quarantine-probes-followup.txt": "92f376db70063e47bae658dfca0e6382b546916c62338fed0f7c48643b9ce995",
+    "row-probes.txt": "ed0a6081b74e4aba403215a8f7be7d2d6712bfbd3f19dc8c6e2a377f2a4d7059",
+    "focused-final.txt": "65652270799648b8cb1b3edb6b71c546b57183bf98a2a5a50e8dbe8195bca063",
+    "types-review.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "history/ReviewerOneQuarantine-first.test.tsx": "b2f3a5b5670431fca8ccd4d1327082e25ae7e9b9ab8a0d97c34a0255f9a12ef3",
+    "runtime/web/src/console/ReviewerOneQuarantine.test.tsx": "3a99d9f01e941e0e6c555dd3723f6c23b253fd13197a56423b427f74ac63164c",
+    "runtime/web/src/console/ReviewerOneRows.test.tsx": "836d0270bee107d235dc3857104a707f150f4ac21bfc15d1c6f2939efc4e3262",
+    "runtime/web/src/console/reviewerOneProducerShapes.ts": "dc679b050a33548fd6ed86dfdf9e098a19e37bdad0bfaa65c46d3cf13d05fe7c",
+    "runtime/web/vitest.review.config.mjs": "70a3dcb647b87d71c1d6206daa5d3d683322b2126d266f278e8a262424d0bd75",
+    "runtime/web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04"
+  },
+  "sources": {
+    "exchange/quarantine-row-composition-2026-09-15/source-manifest.json": "8c9503f4ad8c7fcc50fa57091b530d3e18ad3403159c2a1682323c83a4da1f02",
+    "exchange/quarantine-row-composition-2026-09-15/candidate.patch": "3a29a41b42d14d51788353435611f061d1d2e1b847045fe02eef61724ccc5b51",
+    "exchange/quarantine-row-composition-2026-09-15/own-delta.patch": "8849faa98bd0194b2586050a7de68ee46b200c744ba98d891040a2acecb7028b",
+    "exchange/console-row-validation-2026-09-15/source-manifest.json": "a28e6559b2592fc0897d4c6db79668a8aca0518c1f62cafade00b83e9fc9f882",
+    "exchange/quarantine-review-binding-2026-09-15/client-candidate/source-manifest.json": "434ff1e1b94033450bb2d2bff30d3acb86f4f99ec67fda901bdefe9e40a3ae46",
+    "exchange/quarantine-review-binding-2026-09-15/PROTOCOL-PROPOSAL.md": "c5381b256158fe0b3913611e2201084700341293c9f665ec3defddecccde7539",
+    "exchange/quarantine-review-binding-2026-09-15/client-candidate/COPY-AND-COVERAGE.md": "c3fd088788bb6197a4c38ae5fb82117f146621283aa066aa3d97a9b4be9a4e1c",
+    "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54",
+    "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58",
+    "/Users/deepankerseth/Work/libration-campaign/BUILDOUT-WORDING-DECISION-2026-09-14.md": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9"
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "scope": "Source-only composition proposal; no implementation or runtime. Historical assessment preserved.",
+  "subject": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/composition-plan/REPORT.md",
+    "sha256": "02beb07b9ab6cabd4489f7ec0add06904ca313d4539574ef307472da44f68e53"
+  },
+  "inputs": [
+    {
+      "path": "ARCHITECTURE.md",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+      "read_scope": "reread90\u2013170,1785\u20131845; prior appeal range1028 onward retained"
+    },
+    {
+      "path": "packages/spine/route/resolve.py",
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d",
+      "read_scope": "reread50\u2013170,210\u2013300; prior complete relevant traversal ranges retained"
+    },
+    {
+      "path": "packages/spine/route/apply.py",
+      "sha256": "15f7b40ea925d613d0c101b5bef0f27c20657874c2a9313b1bc038d0bfb37dad",
+      "read_scope": "commit_action225\u2013266; elevated aggregation273\u2013284; route287\u2013386; override389\u2013425"
+    },
+    {
+      "path": "packages/spine/triage/ratify.py",
+      "sha256": "a68fb599905f7b345a7bf48ef7837e85d50a1032ab4596fcbecdc1e6157cd33b",
+      "read_scope": "ratify72\u2013135 plus prior source-read action/card-lock sections; named shield/elevation search"
+    },
+    {
+      "path": "packages/spine/intake/intake.py",
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+      "read_scope": "lines1\u2013178; canonical insertion/default report shape, no R3 source"
+    },
+    {
+      "path": "packages/spine/store/envelope.py",
+      "sha256": "6278d78cb3a2068cf8e403f3921d9743d60751281571dcb906175759c6d6c09a",
+      "read_scope": "previous full read; actual DEK-before-report lock order and DEV-IDENTITY/report-only limits"
+    },
+    {
+      "path": "db/migrations/0031_the_graph_release.sql",
+      "sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732",
+      "read_scope": "reread1\u2013155,175\u2013260; actual INSERT gap and graph view gates"
+    },
+    {
+      "path": "db/migrations/0032_the_synthetic_campus_graph.sql",
+      "sha256": "ad67058ffdedc9c67c31db68bfabcb6970140676591952ee3c722f8e4952f41e",
+      "read_scope": "lines55\u2013171; actual fictional place nodes, locations, containment, duty seats, backup/policy edges"
+    },
+    {
+      "path": "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql",
+      "sha256": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8",
+      "read_scope": "lines1\u2013110,140\u2013195; stored presumed chain and caller-claimed queue predicate"
+    },
+    {
+      "path": "db/migrations/0039_in_force_means_most_recently_ratified.sql",
+      "sha256": "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840",
+      "read_scope": "full reread; current release ordering"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "read_scope": "full reread; exact observed ancestry and current withholding conditions"
+    },
+    {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5",
+      "read_scope": "selected schema only, previously full read; receipt/report/parent writer protocol; no R3 Python"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate03/explicit_grants.py",
+      "sha256": "552eec249d2567fa9905f26907a0a19b004ed476524270a72d32fb3ea691a99e",
+      "read_scope": "full reread; unchanged maker-owned grant component, not independent review"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+      "read_scope": "reread502\u2013547 and named function search; actual identity lock and verification order"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate04/responsibility.py",
+      "sha256": "8b137ab2dd40ee37f40aa696a022feba2d9eb05cf480d2961f83e2f50b17a2cb",
+      "read_scope": "previous full source read; appeal\u2192staging lock/CAS and atomic outer-unit requirement"
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "read_scope": "previous full read; actual owned READ COMMITTED transaction"
+    },
+    {
+      "path": "db/migrations/0005_releases.sql",
+      "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80",
+      "read_scope": "full; actual global release/ontology rows, keys and insert-only guard"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py",
+      "sha256": "8f777e67e129d485ebf84bf795b9219929aae482f390376af919655b32c3ab46",
+      "read_scope": "maker-known full frozen source; immutable target kind, original facts, initial duty"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/schema/opening_metadata.prospective.sql",
+      "sha256": "ac1cf5cfbb63ef7b14f2b7de41476298c385c6b8d23fb0b725e429b803ca650e",
+      "read_scope": "maker-known full frozen schema; typed association keys, exact source fields"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/assessment/REPORT.md",
+      "sha256": "63b5c7d802308604176143a72fceb35db2c22ea7d6895ff30ecbc35a66257746",
+      "read_scope": "full prior assessment and appended scope comparison"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/assessment/SOURCE-BINDINGS.json",
+      "sha256": "c9cbd7bd252e0621878f843f042942a2216a9b93c6e6f0e372811c616aca6bb9",
+      "read_scope": "finite predecessor source/range inventory"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/assessment/COMPARISON-BINDING.json",
+      "sha256": "f88825c10f4d982ec35448070275149ea71da556399b571e15c29875b0e27e59",
+      "read_scope": "selected member-target02 and preserved earlier bindings"
+    }
+  ],
+  "future_files": "Named candidate/source-successor closure in report is proposed work, not implemented or qualified writer closure.",
+  "acceptance_challenge": "Root and independent test author challenged existing-release INSERT, null-anchor semantics, cross-tenant relation locks, savepoint lifetime, mode upgrades and scoped privileges; report incorporates these as design/acceptance obligations, not runtime findings.",
+  "verification": {
+    "named_source_hashes_only": true,
+    "imports_executed": false,
+    "tests_executed": false,
+    "sql_executed": false
+  },
+  "limits": [
+    "Incomplete concern/notice-context security input and full participating-writer closure are explicit dependencies.",
+    "Private all-kind fictional integration is not real protected/public authorization.",
+    "No throughput, lock fairness, deadlock-free or current full-migration qualification claimed.",
+    "R1/R2/D10 pending;Q11/Q12 deferred;Q13 unanswered."
+  ],
+  "pre_final_clarification_subject_sha256": "a5275b5f5fdbfe51f33de4adbce9b0bd30551a3cdfaad219fb39375acc1bd8a6"
+}

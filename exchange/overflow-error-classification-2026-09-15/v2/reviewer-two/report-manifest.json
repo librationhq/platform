@@ -1,0 +1,21 @@
+{
+  "verdict": "Original P2 closed on exact v2 only",
+  "whole_cumulative_approval": false,
+  "bindings": {
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-two/REPORT.md": "402df8b660dc6f6291fa738c37412b4805dc4d016b6ebb890d4f0c9be0bf62fb",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-two/probes.py": "0aa394c8b7374a638966219aa107d5747e4d0906fa172205d8712eeb513cf7bd",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-two/run.py": "30a798a9782d15a2dff3358aa1550fa47c8c7c870baac92792a991fd6ddc39c6",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-two/run_env.py": "1fc4b12b9038082511ea2799f7058a239ad20d8b1ceb40c4413736aa751a3f52",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-two/check_sources.py": "c0e66a10a03481cf7404274ab794ce2e38a7fcccb35cbbffa0b553f8b5395c9a",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-two/source-check.json": "948eb7e981c3100575bf943040d1fa3268a1a4e4fe246f83f40280fa3b386fe6",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-two/pg01/inputs.json": "74d3c40dee9b67fccd3dd7bc2a42df8c5bd44615288555931b1c2a6cc49b4582",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-two/pg01/results.json": "c73f5f4cd7c7ff2abfb677f5179cc90cb045b984060dda1cc0abaa869dd01e45",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-two/pg01/tests.txt": "4f5190db5995bfc2cb0353aa1046ff14972174c083640aeb608cd2e0f9cc714c",
+    "exchange/overflow-error-classification-2026-09-15/v2/README.md": "bbbc82280b80f1426614f5b1b2f71338e655a4374fbf8a498aa29384b5840de1",
+    "exchange/overflow-error-classification-2026-09-15/v2/source-manifest.json": "f120e061f59df308751fce696b51697b28d7891c142fc43f671c3c919efeacec",
+    "exchange/overflow-error-classification-2026-09-15/v2/candidate.patch": "b9bad042dfe2a7066ab48a4cca2388b21d7ce7fb8b2da7ef6b13a080fcbf228c",
+    "exchange/overflow-error-classification-2026-09-15/v2/cumulative.patch": "4b0d6b9baa623df462cb4097b7f1571a751bf3a35e850b8d0ffbc6d5d52f9713",
+    "exchange/overflow-error-classification-2026-09-15/v2/evidence-manifest.json": "6f8d8c2540716256b6622e77223d2b368b7028350e904a279b83dd315b74a4f6"
+  },
+  "inputs_unchanged": 284
+}

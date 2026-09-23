@@ -1,0 +1,141 @@
+{
+  "run": 20,
+  "success": false,
+  "selected": [
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_requires_owned_read_committed_transaction",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_keeps_fk_share_compatible_and_active_later_send_meaning",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_completed_dispatch_continues_under_later_freeze_idempotently",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sending_is_not_completed_or_reset_by_continuation",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_ack_requires_exact_fold_and_late_callback_still_lands",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sealed_queued_sending_and_ambiguous_work_are_not_acknowledged",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_actual_quarantine_cannot_acknowledge_or_remint",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_same_context_sibling_event_cannot_acknowledge_this_outbox",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_or_malformed_binding_is_not_zero_effect_or_new_authority",
+    "packages.spine.tests.test_send_worker.SendWorker.test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line",
+    "packages.spine.tests.test_send_worker.SendWorker.test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE",
+    "packages.spine.tests.test_send_worker.SendWorker.test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link",
+    "packages.spine.tests.test_stop_during_hold.StopDuringHold.test_a_STOP_recorded_DURING_the_hold_STOPS_the_send_at_RELEASE",
+    "packages.spine.tests.test_stop_during_hold.StopDuringHold.test_an_EMERGENCY_still_REACHES_a_STOPped_endpoint_at_the_drive",
+    "packages.spine.tests.test_stop_during_hold.StopDuringHold.test_a_HARM_CORRECTION_is_WITHHELD_and_the_LAST_INCH_opens"
+  ],
+  "failures": [],
+  "errors": [
+    [
+      "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py\", line 471, in test_legacy_refusal_keeps_later_queued_neighbor_releasing\n    bad = self.legacy_due()\n          ^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py\", line 409, in legacy_due\n    card, notice = self._dispatching_with_hand_minted_approval('leg', artifact, b'\\0' * 32)\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_send_worker.py\", line 724, in _dispatching_with_hand_minted_approval\n    cur.execute(\n  File \"/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py\", line 117, in execute\n    raise ex.with_traceback(None)\npsycopg.errors.UniqueViolation: duplicate key value violates unique constraint \"memberships_one_assertion_per_source_and_window\"\nDETAIL:  Key (tenant_id, member_ref, entity_ref, relation, valid_from, source)=(00000000-0000-4000-8000-000000000001, d1-leg-00, space-d1-leg, residence, 2026-07-07 14:00:00+00, sis.housing) already exists.\n"
+    ]
+  ],
+  "skips": [],
+  "seconds": 50.63967025000602,
+  "observations": {
+    "post_wait_activation": {
+      "pid": 992,
+      "continued": [
+        {
+          "notice_id": "7fa7b739-f3b0-49d1-94fd-5cb1ffe4890e",
+          "continued": "dispatching"
+        }
+      ],
+      "notice_state": "dispatching",
+      "delivery_state": "sending",
+      "receipt": {
+        "outbox_id": "bd8c31f5-972a-4130-b8ab-49308d8b82c7",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      }
+    },
+    "legacy_isolation": {
+      "worker_errors": [],
+      "healthy_states": [
+        "acknowledged",
+        "acknowledged"
+      ],
+      "debt_calls": 2,
+      "worker_results": [
+        {
+          "armed": 0,
+          "dispatched": [],
+          "refused": [],
+          "released": [
+            {
+              "notice_id": "9b61ee81-e91a-4d64-bdc3-d2f0d50e8c28",
+              "record_refused": "notice '9b61ee81-e91a-4d64-bdc3-d2f0d50e8c28''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line"
+            }
+          ],
+          "reclaimed": 0,
+          "continued": [],
+          "receipts": {
+            "scanned": 3,
+            "not_acquired": 0,
+            "pending": 0,
+            "quarantined": 0,
+            "unavailable": 0,
+            "incomplete": 2,
+            "acknowledged": 1,
+            "acknowledged_outbox_ids": [
+              "480eb0d0-faf4-4583-8bb8-db02377aacf6"
+            ]
+          },
+          "recovery_debt": {
+            "sending": 2,
+            "outcome_ambiguous": 0,
+            "executed_without_preparation_binding": 0,
+            "ambiguity_reconciliation": "unqualified",
+            "poison_retry_and_paging": "unimplemented"
+          }
+        },
+        {
+          "armed": 0,
+          "dispatched": [],
+          "refused": [],
+          "released": [
+            {
+              "notice_id": "9b61ee81-e91a-4d64-bdc3-d2f0d50e8c28",
+              "record_refused": "notice '9b61ee81-e91a-4d64-bdc3-d2f0d50e8c28''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line"
+            }
+          ],
+          "reclaimed": 0,
+          "continued": [],
+          "receipts": {
+            "scanned": 2,
+            "not_acquired": 0,
+            "pending": 0,
+            "quarantined": 0,
+            "unavailable": 0,
+            "incomplete": 2,
+            "acknowledged": 0,
+            "acknowledged_outbox_ids": []
+          },
+          "recovery_debt": {
+            "sending": 2,
+            "outcome_ambiguous": 0,
+            "executed_without_preparation_binding": 0,
+            "ambiguity_reconciliation": "unqualified",
+            "poison_retry_and_paging": "unimplemented"
+          }
+        }
+      ],
+      "new_adapter_calls": 0,
+      "direct_result": null
+    }
+  },
+  "input_count": 282,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Fictional historical 128 migration sequence; no successor numbering, provider, full AC2/AC10, or gate qualification"
+}

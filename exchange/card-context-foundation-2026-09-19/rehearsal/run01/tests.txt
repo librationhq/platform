@@ -1,0 +1,13 @@
+test_actual_same_pass_flags_and_abstention_never_establish_clearance (card_context_contracts.CardContextContracts.test_actual_same_pass_flags_and_abstention_never_establish_clearance) ... ok
+test_no_pass_new_incomplete_and_stale_do_not_fall_back (card_context_contracts.CardContextContracts.test_no_pass_new_incomplete_and_stale_do_not_fall_back) ... ok
+test_all_source_closure_preserves_copied_moved_elevated_ancestors (card_context_contracts.CardContextContracts.test_all_source_closure_preserves_copied_moved_elevated_ancestors) ... ok
+test_missing_deleted_shredded_and_versionless_sources_refuse (card_context_contracts.CardContextContracts.test_missing_deleted_shredded_and_versionless_sources_refuse) ... ok
+test_actual_owner_cross_tenant_and_metadata_role_boundaries (card_context_contracts.CardContextContracts.test_actual_owner_cross_tenant_and_metadata_role_boundaries) ... ok
+test_source_writer_and_context_admission_both_actual_orders (card_context_contracts.CardContextContracts.test_source_writer_and_context_admission_both_actual_orders) ... ok
+test_taxonomy_nowait_propagates_and_unwinds_reader_owner (card_context_contracts.CardContextContracts.test_taxonomy_nowait_propagates_and_unwinds_reader_owner) ... ok
+test_malformed_stored_json_never_transfers_protected_values (card_context_contracts.CardContextContracts.test_malformed_stored_json_never_transfers_protected_values) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.804s
+
+OK

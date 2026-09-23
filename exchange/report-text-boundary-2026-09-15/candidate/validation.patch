@@ -1,0 +1,48 @@
+--- exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/api/app.py
++++ exchange/report-text-boundary-2026-09-15/candidate/files/packages/spine/api/app.py
+@@ -23,10 +23,12 @@
+ from typing import Literal
+ 
+ import psycopg
+-from fastapi import FastAPI, HTTPException
+-from fastapi.responses import FileResponse, HTMLResponse
++from fastapi import FastAPI, HTTPException, Request
++from fastapi.exceptions import RequestValidationError
++from fastapi.exception_handlers import request_validation_exception_handler
++from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+ from fastapi.staticfiles import StaticFiles
+-from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
++from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
+ 
+ from packages.spine.console.queue import (
+     EvidenceRow, QueuePage, read_evidence, read_queue)
+@@ -41,6 +43,15 @@
+     DbProviderHealth, health_provider)
+ 
+ app = FastAPI(title="Libration spine", version="0.1.0")
++
++
++@app.exception_handler(RequestValidationError)
++async def report_validation_error(request: Request, exc: RequestValidationError):
++    # The default error may echo an invalid string that cannot itself be encoded.
++    # Keep report content out of this response; unrelated routes retain their API.
++    if request.method == "POST" and request.url.path == "/api/reports":
++        return JSONResponse(status_code=422, content={"detail": "Invalid report input."})
++    return await request_validation_exception_handler(request, exc)
+ 
+ # PILOT ARC A — the operator console's read edge lives in its OWN module, so
+ # every console route from here on costs this shared file nothing. Imported
+@@ -158,6 +169,13 @@
+     # was the same class one field over, and it was being SEALED. What
+     # this channel's provenance is, the server knows and the client does
+     # not get to claim.
++
++    @field_validator('content_text', 'reporter_ref')
++    @classmethod
++    def storable_text(cls, value: str | None) -> str | None:
++        if value is not None and '\x00' in value:
++            raise ValueError('Text contains an unsupported null character.')
++        return value
+ 
+     @model_validator(mode='after')
+     def body_or_affirmative_request(self):

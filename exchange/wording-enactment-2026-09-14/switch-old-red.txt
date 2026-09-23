@@ -1,0 +1,219 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (exchange/wording-enactment-2026-09-14/vitest.probe.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web
+
+Not implemented: Window's scrollTo() method
+ ❯ ../exchange/wording-enactment-2026-09-14/ConsoleShell.test.tsx (56 tests | 1 failed | 55 skipped) 9057ms
+     × does not claim refusal from a 503 response without detail 9055ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  ../exchange/wording-enactment-2026-09-14/ConsoleShell.test.tsx > D10 — outcome-limited switch error > does not claim refusal from a 503 response without detail
+AssertionError: expected 'the switch was refused (503)' to be 'The switch returned an error response…' // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<header>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Emergency guidance"[39m
+          [33mclass[39m=[32m"safety-line"[39m
+          [33mrole[39m=[32m"note"[39m
+        [36m>[39m
+          [36m<strong>[39m
+            [0mEmergency?[0m
+          [36m</strong>[39m
+          [0m Call [0m
+          [36m<strong>[39m
+            [0m911[0m
+          [36m</strong>[39m
+          [0m now, or Campus Safety at [0m
+          [36m<strong>[39m
+            [0m555-0199 (demo)[0m
+          [36m</strong>[39m
+          [0m. This page never waits on AI for an emergency.[0m
+          [0m [0m
+          [36m<a[39m
+            [33mhref[39m=[32m"/emergency-help"[39m
+          [36m>[39m
+            [0mIs this an emergency?[0m
+          [36m</a>[39m
+        [36m</div>[39m
+      [36m</header>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"sandbox"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mSANDBOX[0m
+          [36m</b>[39m
+          [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"surface"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"mast"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"wordmark"[39m
+            [36m>[39m
+              [0mLIBRATION[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"meta"[39m
+            [36m>[39m
+              [0mMeridian Ridge University (synthetic) · Dean Rivera[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"room"[39m
+          [36m>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Unreached — the last inch"[39m
+              [33mclass[39m=[32m"escalations"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"esccalm"[39m
+              [36m>[39m
+                [0mNo one is unreached — every notice’s audience has been reached, or its last inch is already worked.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+              [33mclass[39m=[32m"quarantine"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"esccalm"[39m
+              [36m>[39m
+                [0mThe machine has destroyed nothing that is still unreconciled.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+              [33mclass[39m=[32m"storm"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"esccalm"[39m
+              [36m>[39m
+                [0mno cards waiting[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+              [33mclass[39m=[32m"dispatch"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe dispatch lane could not be read[0m
+                [36m</b>[39m
+                [0m — the read answered with no record[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<aside[39m
+              [33mclass[39m=[32m"rail"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"card railcard"[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mThis seat[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mSends[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v seal"[39m
+                  [36m>[39m
+                    [0mopen[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mLast beat[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v"[39m
+                  [36m>[39m
+                    [0mno heartbeat recorded[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"freezebox"[39m
+                [36m>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"wnote"[39m
+                  [36m>[39m
+                    [36m<b>[39m
+                      [0mEvery send stops. The ones already held stop too.[0m
+                    [36m</b>[39m
+                  [36m</p>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"freezeface"[39m
+                  [36m>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"freeze-reason"[39m
+                    [36m>[39m
+                      [0mWhy this campus stops, in your words[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"freeze-reason"[39m
+                      [33mvalue[39m=[32m"fictional rehearsal stop"[39m
+                    [36m/>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"actrow"[39m
+                    [36m>[39m
+                      [36m<button[39m
+                        [33mclass[39m=[32m"fill signhold freezethrow"[39m
+                        [33mtype[39m=[32m"button"[39m
+                      [36m>[39m
+                        [0mHold to stop every send[0m
+                        [36m<small>[39m
+                          [0msigns [0m
+                          [0mDean Rivera[0m
+                          [0m · reason required · recorded as an episode[0m
+                        [36m</small>[39m
+        ...
+
+Expected: "The switch returned an error response (503)."
+Received: "the switch was refused (503)"
+
+ ❯ timeout ../exchange/wording-enactment-2026-09-14/ConsoleShell.test.tsx:945:8
+    943|     fireEvent.pointerDown(btn)
+    944|     await waitFor(() => expect(container.querySelector('.freezebox .re…
+    945|       .toBe('The switch returned an error response (503).'),
+       |        ^
+    946|       { timeout: FREEZE_HOLD_MS * 3 })
+    947|     expect(sendsValue()?.textContent).toBe('open') // unchanged last-k…
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 55 skipped (56)
+   Start at  15:48:36
+   Duration  9.92s (transform 154ms, setup 0ms, import 339ms, tests 9.06s, environment 380ms)
+

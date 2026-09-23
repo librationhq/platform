@@ -1,0 +1,108 @@
+[
+  {
+    "input": {
+      "request_id": "035d2a21-8708-4b21-bdc9-aa2218fb78cb",
+      "content_text": "",
+      "affirmative_emergency_request": true
+    },
+    "status": 200,
+    "response": {
+      "receipt_id": "963b2ebd-8039-4b0a-9154-a74871aaf49b",
+      "request_id": "035d2a21-8708-4b21-bdc9-aa2218fb78cb",
+      "receipt_generation": "r3-intake-receipt/v1",
+      "admission_state": "admitted",
+      "disposition": "admitted",
+      "card_id": "bdd629d8-644f-437d-846e-4a1f68f34f58",
+      "report_id": "64b76856-0ce8-44ea-ab36-ff8bbef3814b",
+      "emergency_redirect": true,
+      "safety_line_elevated": false
+    },
+    "actual_receipts": [
+      [
+        "963b2ebd-8039-4b0a-9154-a74871aaf49b",
+        true
+      ]
+    ]
+  },
+  {
+    "input": {
+      "request_id": "68a6e135-3b3f-45d0-b869-1dd69da46d8b",
+      "content_text": " ",
+      "affirmative_emergency_request": true
+    },
+    "status": 422,
+    "response": {
+      "detail": [
+        {
+          "type": "value_error",
+          "loc": [
+            "body"
+          ],
+          "msg": "Value error, A report needs text or an affirmative emergency request.",
+          "input": {
+            "request_id": "68a6e135-3b3f-45d0-b869-1dd69da46d8b",
+            "content_text": " ",
+            "affirmative_emergency_request": true
+          },
+          "ctx": {
+            "error": {}
+          }
+        }
+      ]
+    },
+    "actual_receipts": []
+  },
+  {
+    "input": {
+      "request_id": "7f53ab1f-e742-4d39-ab71-eeba5379eb25",
+      "content_text": "\n",
+      "affirmative_emergency_request": true
+    },
+    "status": 422,
+    "response": {
+      "detail": [
+        {
+          "type": "value_error",
+          "loc": [
+            "body"
+          ],
+          "msg": "Value error, A report needs text or an affirmative emergency request.",
+          "input": {
+            "request_id": "7f53ab1f-e742-4d39-ab71-eeba5379eb25",
+            "content_text": "\n",
+            "affirmative_emergency_request": true
+          },
+          "ctx": {
+            "error": {}
+          }
+        }
+      ]
+    },
+    "actual_receipts": []
+  },
+  {
+    "input": {
+      "request_id": "2bf36141-0dd2-4d43-a554-346ef12e92b3",
+      "content_text": "A fictional emergency request.",
+      "affirmative_emergency_request": true
+    },
+    "status": 200,
+    "response": {
+      "receipt_id": "fb9b69b7-df2f-4442-a8c3-6ca86a772149",
+      "request_id": "2bf36141-0dd2-4d43-a554-346ef12e92b3",
+      "receipt_generation": "r3-intake-receipt/v1",
+      "admission_state": "admitted",
+      "disposition": "admitted",
+      "card_id": "9be1ab8d-f892-4932-8865-24eee0c8219f",
+      "report_id": "a210ddc6-b367-4b52-91f2-3074d6d43293",
+      "emergency_redirect": true,
+      "safety_line_elevated": false
+    },
+    "actual_receipts": [
+      [
+        "fb9b69b7-df2f-4442-a8c3-6ca86a772149",
+        true
+      ]
+    ]
+  }
+]

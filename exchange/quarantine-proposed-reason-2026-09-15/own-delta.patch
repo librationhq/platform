@@ -1,0 +1,11 @@
+--- a/web/src/console/Quarantine.tsx
++++ b/web/src/console/Quarantine.tsx
+@@ -34,7 +34,7 @@
+     <Fact label={historical ? "Lane at review" : "Current lane"}>{r.target.claimed_lane ?? 'None'}</Fact>
+     <Fact label="Quarantined at">{r.target.quarantined_at}</Fact>
+     <Fact label="Your reason">{r.proposal.reason}</Fact>
+-    {r.proposal.reason!==r.proposal.recorded_reason && <Fact label="Recorded reason">{r.proposal.recorded_reason}</Fact>}
++    {r.proposal.reason!==r.proposal.recorded_reason && <Fact label="Proposed stored reason">{r.proposal.recorded_reason}</Fact>}
+   </dl>{!historical&&<p className="wnote"><b>It goes back through the real intake door.</b>
+     <span className="wmeta">the cap and the lexicon decide again — it does not jump the queue</span>
+   </p>}</>

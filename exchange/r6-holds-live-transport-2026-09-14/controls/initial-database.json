@@ -1,0 +1,108 @@
+{
+  "tenant_id": "00000000-0000-4000-8000-0000000000FA",
+  "card_id": "5479b2a0-e5dd-4477-917c-34036672d6c9",
+  "notice_id": "9c84a8b7-b569-4ef8-84d6-178420062be4",
+  "task_id": "57369af3-3f45-4432-a277-5e885c46a92c",
+  "other_task_id": "1ae6675a-dcb0-421b-b6f3-1eef2b1c1f07",
+  "card_state": [
+    "triaged",
+    "none",
+    true
+  ],
+  "audiences": [
+    [
+      -1,
+      "unserved",
+      null,
+      null
+    ],
+    [
+      0,
+      "unserved",
+      null,
+      null
+    ],
+    [
+      1,
+      "unserved",
+      null,
+      null
+    ]
+  ],
+  "notices": [
+    [
+      "9c84a8b7-b569-4ef8-84d6-178420062be4",
+      "notice_active"
+    ]
+  ],
+  "deliveries": [
+    [
+      "b2092193-f8fe-466a-91a0-b3b3b0c68a3e",
+      "sending",
+      null
+    ],
+    [
+      "d8ba5729-2653-4c1a-b762-daada88a5a2b",
+      "queued",
+      null
+    ]
+  ],
+  "tasks": [
+    [
+      "1ae6675a-dcb0-421b-b6f3-1eef2b1c1f07",
+      "approval_waiting",
+      null,
+      null,
+      null
+    ],
+    [
+      "57369af3-3f45-4432-a277-5e885c46a92c",
+      "waiting_card",
+      null,
+      null,
+      null
+    ]
+  ],
+  "stages": [],
+  "holds": {
+    "card_id": "5479b2a0-e5dd-4477-917c-34036672d6c9",
+    "overlay": "none",
+    "live_overlays": [
+      "contact_attempted",
+      "engaged"
+    ],
+    "unserved": [
+      {
+        "audience_idx": -1,
+        "status": "unserved"
+      },
+      {
+        "audience_idx": 0,
+        "status": "unserved"
+      },
+      {
+        "audience_idx": 1,
+        "status": "unserved"
+      }
+    ],
+    "in_flight": [
+      {
+        "notice_id": "9c84a8b7-b569-4ef8-84d6-178420062be4",
+        "audience_idx": 0,
+        "state": "notice_active"
+      }
+    ],
+    "open_tasks": [
+      {
+        "task_id": "57369af3-3f45-4432-a277-5e885c46a92c",
+        "kind": "waiting_card",
+        "opened_at": "2026-09-14T18:31:57.540297Z"
+      },
+      {
+        "task_id": "1ae6675a-dcb0-421b-b6f3-1eef2b1c1f07",
+        "kind": "approval_waiting",
+        "opened_at": "2026-09-14T18:31:57.542222Z"
+      }
+    ]
+  }
+}

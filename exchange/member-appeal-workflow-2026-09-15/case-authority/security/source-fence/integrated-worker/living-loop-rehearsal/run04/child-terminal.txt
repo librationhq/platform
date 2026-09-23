@@ -1,0 +1,18 @@
+/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+understanding: unconfigured — missing FIREWORKS_API_KEY
+beat: {"schema": "beat-log/v1", "organs": {"understanding": {"status": "unconfigured"}, "lifecycle": {"status": "returned", "counters": {"expired": 0}}, "dispatch": {"status": "unconfigured"}, "last_inch": {"status": "returned", "counters": {"opened": 0, "standing": 4, "refused": 0}}, "chain": {"status": "returned", "counters": {"anchored": 0, "tenant_anchored": 0}}, "ratified": {"status": "returned", "counters": {"routed": 0, "drafted": 0, "unclaimed": 0, "deferred_at_queue": 0, "deferred_during_route": 0, "failures": 0}}, "stale": {"status": "returned"}, "page": {"status": "returned"}}}
+beat: {"schema": "beat-log/v1", "organs": {"understanding": {"status": "unconfigured"}, "lifecycle": {"status": "returned", "counters": {"expired": 0}}, "dispatch": {"status": "unconfigured"}, "last_inch": {"status": "returned", "counters": {"opened": 0, "standing": 4, "refused": 0}}, "chain": {"status": "returned", "counters": {"anchored": 0, "tenant_anchored": 0}}, "ratified": {"status": "unconfigured"}, "stale": {"status": "returned"}, "page": {"status": "unconfigured"}}}
+HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/notices/4271753a-8a66-41a1-80e7-34d0401abf47/approval-review "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/4271753a-8a66-41a1-80e7-34d0401abf47/approval-review "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/4271753a-8a66-41a1-80e7-34d0401abf47/approve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/794393e1-37e2-4c81-bbfa-4568e73720ae/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/794393e1-37e2-4c81-bbfa-4568e73720ae/corrections "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/794393e1-37e2-4c81-bbfa-4568e73720ae/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/794393e1-37e2-4c81-bbfa-4568e73720ae/confessions "HTTP/1.1 409 Conflict"
+HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+understanding: unconfigured — missing ANTHROPIC_API_KEY

@@ -1,0 +1,12 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/reviewer-two/runtime/web
+
+ ✓ src/console/shell-focus.test.tsx > full frozen Shell current Holds read401 owns removed descendant focus recovery 210ms
+ ✓ src/console/shell-focus.test.tsx > full frozen Shell current Holds prepare401 owns removed descendant focus recovery 108ms
+ ✓ src/console/shell-focus.test.tsx > full frozen Shell current Holds final401 owns removed descendant focus recovery 171ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  00:30:37
+   Duration  1.44s (transform 192ms, setup 0ms, import 358ms, tests 491ms, environment 487ms)
+

@@ -1,0 +1,99 @@
+{
+  "verdict": "APPROVED FOR BOUNDED PREPARATION",
+  "manifest_sha256": "a98d5f02981560af3e0ec05d18d7e34a41c3d454ebbb33d9f57c1ec542823bd4",
+  "source_count": 18,
+  "source_changes": [],
+  "fixture_changes": [],
+  "probe_implementation_changes": [],
+  "implementation_delta_against_candidate02": [
+    "ReportPage.tsx"
+  ],
+  "exact_implementation": {
+    "MemberReport.tsx": {
+      "path": "exchange/member-return-focus-cure-2026-09-15/candidate03/inputs/web/src/MemberReport.tsx",
+      "sha256": "d12da15baf199cbe9a81d737768fb8a1e9b7721ecac7090ac54c8babcd4ee67b"
+    },
+    "ReportPage.tsx": {
+      "path": "exchange/member-return-focus-cure-2026-09-15/candidate03/inputs/web/src/ReportPage.tsx",
+      "sha256": "91eafc15a95f5da0c7afe284e319ab0d40350a1c070fb9fbc0cbc303f747b736"
+    }
+  },
+  "unchanged_five_probes_sha256": "cb455c0671736c86e00eaf1847777be620d8a53c2bf4ca786c089c6d4a08bf1d",
+  "own_prior_failure_probe_unchanged": true,
+  "reviewer_runs": {
+    "rerun01": {
+      "tests": {
+        "numTotalTests": 61,
+        "numPassedTests": 61,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      },
+      "processes": {
+        "types": {
+          "exit_code": 0,
+          "seconds": 1.466705875005573
+        },
+        "tests": {
+          "exit_code": 0,
+          "seconds": 8.115293207927607
+        }
+      }
+    },
+    "probes01": {
+      "tests": {
+        "numTotalTests": 7,
+        "numPassedTests": 7,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      },
+      "processes": {
+        "types": {
+          "exit_code": 0,
+          "seconds": 1.2605024999938905
+        },
+        "tests": {
+          "exit_code": 0,
+          "seconds": 2.759690166916698
+        }
+      }
+    }
+  },
+  "root_records": {
+    "baseline03": {
+      "sha256": "f528cf90d563b72dc611d853278ab3e48442f2ed7ae0cd85570028b301ecb412",
+      "tests": {
+        "numTotalTests": 61,
+        "numPassedTests": 60,
+        "numFailedTests": 1,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      }
+    },
+    "candidate03": {
+      "sha256": "0d9dec16f5642e420120b5b275ffc20b0844721b087b86b4e636fa4f027d5bc9",
+      "tests": {
+        "numTotalTests": 61,
+        "numPassedTests": 61,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      }
+    }
+  },
+  "artifacts": {
+    "rerun01/results.json": "f7ec3c7f1b7140b773e23dce47a7240760d90423e1808901dc801f7e581cfde1",
+    "rerun01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rerun01/tests.log": "adb2c84d524d2b7df2e7517f200964bff7040682568729ab8878c236ac8363d7",
+    "rerun01/vitest.json": "1210ad3361d778a00326af599c50ce75e040c4e12e39c045c8c46a901f910742",
+    "probes01/results.json": "b98598d8e513a7f26e0f622203e64ff26c3ae57ad3f622b2a54795ab6728117b",
+    "probes01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "probes01/tests.log": "fa3c310da673688cb987a505c16685d5fee7c016b8f7d1db9314b59f294620e7",
+    "probes01/vitest.json": "70338861bb4f3862006afb30673a96ea4242ebc33d8b96e0bb6de3f199b70627",
+    "SOURCE-BINDINGS.json": "c731bb7a58348964ce3824f9b0c3149f63c98a14db873d4cd88be7a3f3bd68ac",
+    "probe-web/src/ReviewerStrictFailure.test.tsx": "ffeb3cef068bda010d6b5a043f5bc4cd02bb3e92f5358edbfc73be811b62ebd1",
+    "probe-web/src/ReviewerFocus.test.tsx": "cb455c0671736c86e00eaf1847777be620d8a53c2bf4ca786c089c6d4a08bf1d"
+  },
+  "limits": "Finite cached TypeScript/jsdom with context stubs and local forced UUID failure. No HTTP/API/database/native/AT/network qualification."
+}

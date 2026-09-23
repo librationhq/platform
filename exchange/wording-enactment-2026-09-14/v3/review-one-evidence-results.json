@@ -1,0 +1,34 @@
+{
+  "combined_patch_sha256": "3aa43154130e874fc1f0d066bd09f09fe79dc847337c0974de593d19bd4de8cb",
+  "unchanged_v3_patch_blocks": 5,
+  "references": [
+    {
+      "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+      "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d",
+      "device_inode": [
+        16777232,
+        56005940
+      ],
+      "actual_original_bytes": true
+    },
+    {
+      "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+      "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee",
+      "device_inode": [
+        16777232,
+        56005941
+      ],
+      "actual_original_bytes": true
+    }
+  ],
+  "all_17_entry_contents_unchanged": true,
+  "review_references_added_to": 11,
+  "guard": {
+    "methods": 27,
+    "failures": 0,
+    "errors": 0
+  },
+  "actual_evidence_opens_unmocked": true,
+  "source_overlay": "explicit public file list; TypeScript dependency symlink only",
+  "node": "v22.23.2"
+}

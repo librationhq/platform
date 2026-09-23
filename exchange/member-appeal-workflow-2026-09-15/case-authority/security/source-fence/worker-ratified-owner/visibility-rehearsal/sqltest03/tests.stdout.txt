@@ -1,0 +1,22 @@
+PASS: ordinary metadata role
+
+PASS: pending supersession
+PASS: exact-origin publication
+
+PASS: first-only pending
+
+PASS: retained quarantine is nonpublication
+PASS: raw retention limitation observed
+
+PASS: missing and legacy bindings
+
+PASS: exact card and literal binding
+
+PASS: deferred backlog does not fill ready window
+PASS: later read observes newly pending candidate
+
+PASS: newest sequence identity
+
+
+PASS: ordinary tenant isolation
+PASS: complete assertion inventory

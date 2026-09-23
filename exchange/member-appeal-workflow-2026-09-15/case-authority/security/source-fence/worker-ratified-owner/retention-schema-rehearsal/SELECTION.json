@@ -1,0 +1,66 @@
+{
+  "scope": "Six frozen retention-schema methods on owned fictional PostgreSQL; no worker, recovery, publisher or provider execution.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-schema-tests/PREPARATION.json",
+    "sha256": "6cb8aff928da1ee4537268e8d361fcac6fccd2c30dd600acb70f0fe457ab4483"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      },
+      {
+        "name": "child",
+        "first_line": 132,
+        "last_line": 201,
+        "sha256": "deaadfc54571de0bab570dd28db6aec014a0786520e831894d5197045c91c9d0"
+      }
+    ]
+  },
+  "runtime": {
+    "packet": "exchange/local-spine-runtime-qualification-2026-09-19",
+    "manifest": {
+      "path": "exchange/local-spine-runtime-qualification-2026-09-19/RUNTIME.json",
+      "bytes": 42405,
+      "sha256": "76a5cac3cd3f2fefd6f752bb698d4a4570a2048d11ff96818390149c7953784e"
+    },
+    "preflight": {
+      "path": "exchange/local-spine-runtime-qualification-2026-09-19/preflight.py",
+      "bytes": 17162,
+      "sha256": "f7253636627d0cae444137f83d94ccdfead7955494b50b471ccaed50a97d1d54"
+    },
+    "passed_parent": {
+      "path": "exchange/local-spine-runtime-qualification-2026-09-19/run01/parent-results.json",
+      "bytes": 1018,
+      "sha256": "046174106375c8580e75597e6444e7f437baba1d914b596623737442416cbb7f"
+    },
+    "python": {
+      "path": "/private/tmp/libration-spine-runtime-20260919-l0rn5wk_/venv/bin/python",
+      "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+    }
+  },
+  "test_path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-schema-tests/test_retention_schema.py",
+  "test_module": "retention_schema_contracts",
+  "test_ids": [
+    "retention_schema_contracts.RetentionSchemaContracts.test_capture_is_atomic_nullable_immutable_and_survives_raw_erasure",
+    "retention_schema_contracts.RetentionSchemaContracts.test_pending_exact_publication_and_quarantine_have_distinct_durable_states",
+    "retention_schema_contracts.RetentionSchemaContracts.test_ordinary_privileges_rls_and_coverage_cannot_self_enable",
+    "retention_schema_contracts.RetentionSchemaContracts.test_coverage_invalidator_takes_actual_x_in_both_owner_orders",
+    "retention_schema_contracts.RetentionSchemaContracts.test_same_transaction_insert_delete_identity_reuse_matrix",
+    "retention_schema_contracts.RetentionSchemaContracts.test_committed_source_erasure_reuse_and_nonclaim_compatibility_controls"
+  ],
+  "port": 9850,
+  "app_username": "retention_schema_app",
+  "app_password": "fictional-retention-schema",
+  "expected_sql_count": 134,
+  "retention_schema": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/schema.sql",
+    "bytes": 12388,
+    "sha256": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be"
+  }
+}

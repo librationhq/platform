@@ -1,0 +1,63 @@
+test_null_empty_and_blank_remain_anonymous_and_private (probes.QuarantineSeam.test_null_empty_and_blank_remain_anonymous_and_private) ... ok
+test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) ... 
+  test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value=False) ... FAIL
+  test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value=0) ... FAIL
+  test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value=[]) ... FAIL
+  test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value={}) ... FAIL
+  test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value=5550101) ... FAIL
+  test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value={'private': '5550199'}) ... FAIL
+test_actual_deferred_error_after_two_returns_rolls_back_complete_unit (probes.TransactionBoundary.test_actual_deferred_error_after_two_returns_rolls_back_complete_unit) ... ok
+test_invalid_entry_precedes_opportunistic_drain_and_all_writes (probes.TransactionBoundary.test_invalid_entry_precedes_opportunistic_drain_and_all_writes) ... ok
+
+======================================================================
+FAIL: test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/reviewer-two/probes.py", line 49, in test_prepare_and_final_agree_on_hidden_reporter_type
+    self.assertEqual(prepared.status_code,409,prepared.text)
+AssertionError: 200 != 409 : {"format":"quarantine-readmit-review/v1","target":{"quarantine_id":"8f92b5e5-013e-46e8-b63a-cc2bd065d955","reason":"Fictional machine reason.","quarantined_at":"2026-09-15T06:21:48.152750Z","source":"spine.intake_overflow","readmittable":true,"claimed_channel":"member_sms","claimed_tier":"unverified","claimed_lane":"normal"},"actor":{"operator_id":"cd6fc69d-538d-4028-a108-3cf5f81150ad","handle":"dean-rivera","display_name":"Dean Rivera","tenant_id":"00000000-0000-4000-8000-000000000001","seat":"Meridian Ridge University (synthetic) · Dean Rivera"},"proposal":{"reason":"  The fictional intake defect was corrected. 　","recorded_reason":"The fictional intake defect was corrected."},"commitment":"d38301f2529a42e74fa4524f2a4ac6153eaa33934c624796731f2eaa85d0b26e"}
+
+======================================================================
+FAIL: test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value=0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/reviewer-two/probes.py", line 49, in test_prepare_and_final_agree_on_hidden_reporter_type
+    self.assertEqual(prepared.status_code,409,prepared.text)
+AssertionError: 200 != 409 : {"format":"quarantine-readmit-review/v1","target":{"quarantine_id":"0e46b398-2807-4bbd-98f1-8a049fe0e50c","reason":"Fictional machine reason.","quarantined_at":"2026-09-15T06:21:48.387397Z","source":"spine.intake_overflow","readmittable":true,"claimed_channel":"member_sms","claimed_tier":"unverified","claimed_lane":"normal"},"actor":{"operator_id":"cd6fc69d-538d-4028-a108-3cf5f81150ad","handle":"dean-rivera","display_name":"Dean Rivera","tenant_id":"00000000-0000-4000-8000-000000000001","seat":"Meridian Ridge University (synthetic) · Dean Rivera"},"proposal":{"reason":"  The fictional intake defect was corrected. 　","recorded_reason":"The fictional intake defect was corrected."},"commitment":"e11ddbacacd3adfcc91a7f34519e571a2ffe4d575efa56e01e1a4231b984a373"}
+
+======================================================================
+FAIL: test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value=[])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/reviewer-two/probes.py", line 49, in test_prepare_and_final_agree_on_hidden_reporter_type
+    self.assertEqual(prepared.status_code,409,prepared.text)
+AssertionError: 200 != 409 : {"format":"quarantine-readmit-review/v1","target":{"quarantine_id":"77a58b11-2970-4d01-ad28-eafef5df45c8","reason":"Fictional machine reason.","quarantined_at":"2026-09-15T06:21:48.628933Z","source":"spine.intake_overflow","readmittable":true,"claimed_channel":"member_sms","claimed_tier":"unverified","claimed_lane":"normal"},"actor":{"operator_id":"cd6fc69d-538d-4028-a108-3cf5f81150ad","handle":"dean-rivera","display_name":"Dean Rivera","tenant_id":"00000000-0000-4000-8000-000000000001","seat":"Meridian Ridge University (synthetic) · Dean Rivera"},"proposal":{"reason":"  The fictional intake defect was corrected. 　","recorded_reason":"The fictional intake defect was corrected."},"commitment":"7a6dd83ae40a25fb479a48dd6178a4ae5fd959d200bba5330d88ce86ca061d40"}
+
+======================================================================
+FAIL: test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value={})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/reviewer-two/probes.py", line 49, in test_prepare_and_final_agree_on_hidden_reporter_type
+    self.assertEqual(prepared.status_code,409,prepared.text)
+AssertionError: 200 != 409 : {"format":"quarantine-readmit-review/v1","target":{"quarantine_id":"f6d4fb88-072a-4543-afaf-7c363bb92681","reason":"Fictional machine reason.","quarantined_at":"2026-09-15T06:21:48.865747Z","source":"spine.intake_overflow","readmittable":true,"claimed_channel":"member_sms","claimed_tier":"unverified","claimed_lane":"normal"},"actor":{"operator_id":"cd6fc69d-538d-4028-a108-3cf5f81150ad","handle":"dean-rivera","display_name":"Dean Rivera","tenant_id":"00000000-0000-4000-8000-000000000001","seat":"Meridian Ridge University (synthetic) · Dean Rivera"},"proposal":{"reason":"  The fictional intake defect was corrected. 　","recorded_reason":"The fictional intake defect was corrected."},"commitment":"6f92375f95ec867609c6a3b1f79686fce520954f2114804c2fb99401773ad9bb"}
+
+======================================================================
+FAIL: test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value=5550101)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/reviewer-two/probes.py", line 49, in test_prepare_and_final_agree_on_hidden_reporter_type
+    self.assertEqual(prepared.status_code,409,prepared.text)
+AssertionError: 200 != 409 : {"format":"quarantine-readmit-review/v1","target":{"quarantine_id":"451dffdf-125b-44fb-affb-767917441f00","reason":"Fictional machine reason.","quarantined_at":"2026-09-15T06:21:49.060874Z","source":"spine.intake_overflow","readmittable":true,"claimed_channel":"member_sms","claimed_tier":"unverified","claimed_lane":"normal"},"actor":{"operator_id":"cd6fc69d-538d-4028-a108-3cf5f81150ad","handle":"dean-rivera","display_name":"Dean Rivera","tenant_id":"00000000-0000-4000-8000-000000000001","seat":"Meridian Ridge University (synthetic) · Dean Rivera"},"proposal":{"reason":"  The fictional intake defect was corrected. 　","recorded_reason":"The fictional intake defect was corrected."},"commitment":"5846684e8e98e8938969cabce39f5426e56ed27865592b87ae6f89b14125d08e"}
+
+======================================================================
+FAIL: test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) (value={'private': '5550199'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/reviewer-two/probes.py", line 49, in test_prepare_and_final_agree_on_hidden_reporter_type
+    self.assertEqual(prepared.status_code,409,prepared.text)
+AssertionError: 200 != 409 : {"format":"quarantine-readmit-review/v1","target":{"quarantine_id":"7bf84880-e458-4665-8595-45803abed878","reason":"Fictional machine reason.","quarantined_at":"2026-09-15T06:21:49.235687Z","source":"spine.intake_overflow","readmittable":true,"claimed_channel":"member_sms","claimed_tier":"unverified","claimed_lane":"normal"},"actor":{"operator_id":"cd6fc69d-538d-4028-a108-3cf5f81150ad","handle":"dean-rivera","display_name":"Dean Rivera","tenant_id":"00000000-0000-4000-8000-000000000001","seat":"Meridian Ridge University (synthetic) · Dean Rivera"},"proposal":{"reason":"  The fictional intake defect was corrected. 　","recorded_reason":"The fictional intake defect was corrected."},"commitment":"dbfee3b1bac4b3e4bbd3fc153fa403f523fa9c0358760585626075c4c2c4f45e"}
+
+----------------------------------------------------------------------
+Ran 4 tests in 38.003s
+
+FAILED (failures=6)

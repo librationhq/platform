@@ -1,0 +1,8 @@
+{
+  "verdict": "ACCEPT bounded Holds v3 preparation ownership cure only",
+  "report_sha256": "55aa391992b8249178bd5d2d0d61c10874f8ce3574ff9d426fae27f65e9475b4",
+  "verification_sha256": "2d7e877fdc0ce81fce57fdea89d2cc381ba5eb27c5116e0cc4224edb3ef4ec92",
+  "source_verification_sha256": "04e570b6f52c7c863bbb276172128531c1bfeb4e6bc6f662709145d8e4133c87",
+  "prior_v2_verdict": "REFUSE preserved",
+  "recorded_stop": "Review complete; no additional work armed."
+}

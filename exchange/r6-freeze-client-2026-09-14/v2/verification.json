@@ -1,0 +1,46 @@
+{
+  "scope": "T0 off-cliff exchange-only maker v2",
+  "subject": {
+    "candidate.patch": "90b5689cb2e8a1bf304d851fdb03569b240d44574a2177621f546d7201248df5",
+    "consumer-only.patch": "604098258a3a350826db733bab593f0ed15b58350ab542f30c51bd5255117ab7",
+    "focus-and-draft-only.patch": "78792514846d3ff829e57c79b0d22012a83db573a15b7dffd534a12429f8587d",
+    "source-manifest.json": "b86ee04ff9ce9300b66d9535f6119e8003c6929e1c398b913938e8e9323e2fed"
+  },
+  "red": {
+    "total": 27,
+    "failed": 10,
+    "passed": 17,
+    "capture_sha256": "e44da212d5888372c24b305a076bf52b0270bcd83044506b4bd9f3f398bccc97"
+  },
+  "green": {
+    "total": 186,
+    "failed": 0,
+    "counts": {
+      "src/console/CampusSends.test.tsx": 50,
+      "src/console/CampusSendsReadRecovery.test.tsx": 19,
+      "../../probes/independent.test.tsx": 8,
+      "src/console/ConsoleShell.test.tsx": 16,
+      "src/console/ReviewConfirm.test.tsx": 18,
+      "src/console/freezeReview.test.ts": 75
+    },
+    "exit": 0,
+    "capture_sha256": "b2356bf2f485368d4a2718be1088697bca44b69fb0277de3ecd919f5c171747b"
+  },
+  "typescript": {
+    "exit": 0,
+    "diagnostics": 0,
+    "capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "original_independent_probe_unchanged": "e70fda09d423de26532eca56631cef4e6c2234d7381c151b14d3d4b6919d658c",
+  "new_copy": false,
+  "changed_shared_dependencies": false,
+  "reconstruction_sha256": "3cee465b2de6fb95496990292a3901ffb12b938d346005760dc9308f10193642",
+  "limits": [
+    "No own real browser/API/database execution",
+    "No cross-navigation draft or attempt durability",
+    "No server reconciliation or historical outer-review proof",
+    "C1-C4 unratified; no source/design/authority enactment",
+    "Separate composed Dispatch focus finding not cured here",
+    "No independent maker approval, full oracle or landing"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "commands": {
+    "types": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+      "--project",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/web/tsconfig.json"
+    ],
+    "tests": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+      "run",
+      "--configLoader",
+      "runner",
+      "--config",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/web/vitest.config.mts",
+      "--root",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/web",
+      "--reporter=verbose",
+      "--reporter=json",
+      "--outputFile=/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/candidate01/vitest.json"
+    ]
+  },
+  "exit_codes": {
+    "types": 0,
+    "tests": 0
+  },
+  "inputs": {
+    "src/MemberRecordBody.test.tsx": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc",
+    "src/MemberRecordBody.tsx": "fb72a5e21e20a588831703d8343d70c4ba939d5d6ba6d9d12039a08d59f31092",
+    "src/memberRecord.ts": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929",
+    "src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "tsconfig.json": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a",
+    "vitest.config.mts": "543605aa8bfcb1be2f43a6c9076f1dfa740136a638fd65e8ca9d9cc77aebf340"
+  },
+  "changes": [],
+  "scope": "Finite cached TypeScript/jsdom with exact adapter and fictional fetch; no API/DB/HTTP/native/runtime service or host integration"
+}

@@ -1,0 +1,19 @@
+--- exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py
++++ exchange/inference-whole-pass-2026-09-23/tests/test_worker_identity_guard_v1.py
+@@ -281,6 +281,7 @@
+             # the real beat at entry or observes its actual stopping guard, and
+             # separately forbids every work organ. Egress/fold guards stay on.
+             forbidden -= {worker.run_forever.__code__, worker.beat.__code__}
++        forbidden_ids = {id(code): code for code in forbidden}
+         old, old_thread = sys.getprofile(), threading.getprofile()
+         self.assertIs(old, _INSTRUMENT_PROFILE_GUARD)
+         self.assertIs(old_thread, _INSTRUMENT_PROFILE_GUARD)
+@@ -300,7 +301,7 @@
+             # guard remains first on every event, including setup/control cases.
+             _INSTRUMENT_PROFILE_GUARD(frame, event, value)
+             code = frame.f_code
+-            if event == 'call' and code in forbidden:
++            if event == 'call' and forbidden_ids.get(id(code)) is code:
+                 record['forbidden'].append(code.co_name)
+                 raise AssertionError('Outside actual whole-pass lane: ' + code.co_name)
+             if event == 'call' and code is pipeline._seal_pipeline.__code__:

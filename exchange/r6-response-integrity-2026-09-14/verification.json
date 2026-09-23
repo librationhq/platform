@@ -1,0 +1,63 @@
+{
+  "scope": "maker-only finite fictional response-integrity evidence; no approval verdict",
+  "runtime": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+  "test_counts": {
+    "actionResponse.test.tsx": 41,
+    "Dispatch.test.tsx": 129,
+    "ReviewConfirm.test.tsx": 18,
+    "Escalations.test.tsx": 104,
+    "EscalationsRetention.test.tsx": 17
+  },
+  "test_total": 309,
+  "source_manifest_sha256": "d5c2abd4bac7dcc924e252cea5d7a6615f957679dd15007d793f42bb8070afd7",
+  "captures": {
+    "red01.txt": {
+      "sha256": "33721fbd1a499189f2f4d111bb28faa10a60e9ea8e157e8ebdc37c9dd9ca531d",
+      "exit_code": 1,
+      "meaning": "3 failed: second actual final POST observed for malformed Dispatch array and contact array/null"
+    },
+    "helper01.txt": {
+      "sha256": "61675a14a5f091a0c1753b2d58ff06bcfe1c732775b6c05a66781e09bc376977",
+      "exit_code": 0,
+      "meaning": "41 helper cases passed; other cases intentionally skipped"
+    },
+    "green01.txt": {
+      "sha256": "1f410ad8472e6c02d82b98dcb9b6852e97209aa6e51a59b97d411bfb1a8f9171",
+      "exit_code": 1,
+      "meaning": "305 passed / 2 test-harness failures: wrong assignee fixture for own acknowledgment and asserting before asynchronous contact POST"
+    },
+    "green02.txt": {
+      "sha256": "6ccc1d0ae06b8c98b794ff1222dcff83d40361180c71d42610dcc230b849fac1",
+      "exit_code": 0,
+      "meaning": "307 passed after fixture/wait corrections; no runtime code change for those corrections"
+    },
+    "final01.txt": {
+      "sha256": "dda35395cc277800c200f04bd5496bf53d8e0e4acaa64b3149aa64168cff1241",
+      "exit_code": 0,
+      "meaning": "309 passed including both added malformed401 revocation witnesses"
+    },
+    "final01-types.txt": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit_code": 0,
+      "meaning": "strict finite TypeScript passed"
+    },
+    "reconstruction-cumulative.txt": {
+      "sha256": "9ae2bb8732662f233671c3de142f11f0bef2342b357a0af1cd34cd54d28304c8",
+      "exit_code": 0,
+      "meaning": "both cumulative adapter patches plus shared module reconstruct exact named files"
+    },
+    "reconstruction-delta.txt": {
+      "sha256": "42c3539812bf5d517546daa3b381b224325d041bfee9428642ed6d2eacbf1fcf",
+      "exit_code": 0,
+      "meaning": "both predecessor deltas plus shared module reconstruct exact named files"
+    }
+  },
+  "external_dependencies_unchanged": [
+    "ReviewConfirm.tsx ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+    "CSS f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+  ],
+  "limits": [
+    "No notice adapter source modified or notice composed suite run by this maker.",
+    "No real browser/API/DB/server CAS qualification, AT announcement measurement, full oracle, gate, enactment, landing or durable global reconciliation."
+  ]
+}

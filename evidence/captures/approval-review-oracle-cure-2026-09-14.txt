@@ -1,0 +1,39 @@
+== run_evals: the oracle ==
+• drift: ✓ loop.sh
+• drift: ✓ evals/run_evals.py
+• drift: ✓ .github/workflows/ai-code-gates.yml
+• drift: ✓ .gitignore
+• drift: ✓ evals/statespec_shards.py
+• card:  ✓ intact
+• gate: canon-pins             $ python3 evals/check_pins.py
+  ✓ pass
+• gate: spine-statespec        $ python3 evals/statespec_shards.py
+  ✗ FAIL (exit 1)
+                "a live surface, unmarked and uncitable. Put it on "
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                "the next sheet, or cite the row it belongs to")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        AssertionError: CaseRoom.tsx renders a human-readable string that is in no ratified row FOR THAT SURFACE: 'Audience evidence for this approval'. This is the failure this house has already had — the fate row's orphan tail survived R8's whole sweep on a live surface, unmarked and uncitable. Put it on the next sheet, or cite the row it belongs to
+        
+        ----------------------------------------------------------------------
+        Ran 342 tests in 408.008s
+        
+        FAILED (failures=1)
+    • shard 3/6: 20 modules   522 tests    418.4s  ✓
+    • shard 2/6: 20 modules   387 tests    440.8s  ✓
+    • shard 4/6: 20 modules   335 tests    455.8s  ✓
+    • shard 5/6: 19 modules   374 tests    541.8s  ✓
+    statespec-shards: RED ❌ · 118 modules · 2254 tests · 6 shards · wall 541.9s · per-shard 408.7/440.8/418.4/455.8/541.8/378.5s (slowest 541.8s, idlest 378.5s)
+• gate: db-apply               $ python3 db/apply_harness.py
+  ✓ pass
+• gate-check: judgment-invariants    ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. No adverse-judgment surface exists in this repo yet: no authority-citation field, no bounds-check, no appeal path, and §18 still records the Judge-Agent charter as owed before the first feature that can judge a person. The waiver lifts in the act that builds that surface — a judgment the machine can make is what Gate 1 exists for, and may not ship unguarded.
+• gate-check: exit-drill             ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. There is no deployment, no infrastructure to rebuild and no restore target; DEPLOY_COUNCIL.md names IaC as what will make the drill's 'rebuild' a command, and it does not exist yet. test_proof_export.py round-trips a sealed proof through a file — the verifier half, carrying no freshness clock — so naming it here would report a quarterly operational drill as done by running a unit test. Lifts at the first environment; Gate 4 is 'built to be left', and an undrilled exit is a lock-in.
+• gate-check: notice-invariants      $ python3 -m unittest packages.spine.tests.test_console_notices
+  ✓ pass
+• gate-check: action-plane-typed     $ python3 -m unittest packages.spine.tests.test_understand
+  ✓ pass
+• gate-check: policy-floors          $ python3 -m unittest packages.spine.tests.test_policy_floors
+  ✓ pass
+• gate-check: pii-lint               $ python3 -m unittest packages.spine.tests.test_fictional_register packages.spine.tests.test_pii
+  ✓ pass
+== RESULT: RED ❌ ==

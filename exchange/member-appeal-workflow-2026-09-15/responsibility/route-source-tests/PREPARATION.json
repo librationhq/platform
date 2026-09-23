@@ -1,0 +1,81 @@
+{
+  "scope": "T0/off-cliff independent SQL-only route structural projection preparation; not results",
+  "outputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/route-source-tests/fixture.sql",
+      "sha256": "655b5f9686d5ed52c0f762f633b9e182a319711204c3ae48fc79a421de42c0b2",
+      "bytes": 5931
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/route-source-tests/contracts.sql",
+      "sha256": "2c0428d1e59635910f869a2ce110674db566555b6debf4162781c41392ffc49a",
+      "bytes": 9804
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/route-source-tests/README.md",
+      "sha256": "9b908a9af0fd57771d7e215679af0c3da12883ccf0664794e0cd4dd2beda377b",
+      "bytes": 4017
+    }
+  ],
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate05/responsibility.py",
+      "sha256": "d7eac57d6247366aadf864abc903a56736d84bc54b199a10a3653f4ed88f8d07",
+      "bytes": 16004
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_route_source.prospective.sql",
+      "sha256": "051bf6608bf9691122aaa381d7a9372a8752d3387bb2478656d9d5ec748b2b8f",
+      "bytes": 5399
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate05/SOURCE-BINDINGS.json",
+      "sha256": "e1fdc97052c04b6215957b15ffbc5445c541490fc0a0280c4f55727fed87def3",
+      "bytes": 2882
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058",
+      "bytes": 5270
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/sql-rehearsal/SQL-BOUND-FILES-v2.json",
+      "sha256": "5c8d53f0d30a1fb187f1a764a0ba583a3dcbea0a3a834e401ee727944f21111a",
+      "bytes": 53650
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/sql-fixture.sql",
+      "sha256": "742de437ab36b3a16937edcf8820100f25e68f30a9fbd0faf7416bc0f9d82ffe",
+      "bytes": 10199
+    }
+  ],
+  "sql_setup": "Exactly prior case SQL manifest133 ordered inputs, then appeal_route_source.prospective.sql, then route-source-tests/fixture.sql; contracts separate. No prior case contracts rerun required.",
+  "sql_input_count": 135,
+  "expected_passes": [
+    "PASS: route-source/ordinary-role-boundary",
+    "PASS: route-source/source-correlation",
+    "PASS: route-source/strict-metadata",
+    "PASS: route-source/actor-structure-no-echo",
+    "PASS: route-source/exact-destination",
+    "PASS: route-source/owner-and-rollback"
+  ],
+  "expected_marker_count": 6,
+  "fictional_staged_cases": 33,
+  "probe_role": "route_source_probe",
+  "sql_signature": "spine.appeal_route_source(uuid,uuid,uuid,jsonb)",
+  "source_and_sql_maker": "record_native_harness_review",
+  "independent_test_author": "member_record_ui_review",
+  "maker_complete_fixture_compatibility_feedback_received": true,
+  "execution": {
+    "sql_executed": false,
+    "target_imported": false,
+    "tests_executed": false,
+    "services_started": false
+  },
+  "limits": [
+    "Serial projection SQL behavior only; actual SHARE blocking/release interleaving remains owed.",
+    "No Python responsibility/case-access/CAS/digest/replay/owner-registry or source-fence18 execution.",
+    "Explicit SQL context is not actual owned Python tenancy.",
+    "No real issuer/case authority, protected-reference validation, producer completion, proof, public acceptance, production or landing qualification."
+  ]
+}

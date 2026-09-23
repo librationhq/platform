@@ -1,0 +1,7 @@
+{"kind": "identity", "number": 2, "status": 401}
+{"kind": "login", "number": 1, "status": 200}
+{"kind": "identity", "number": 3, "status": 200}
+{"kind": "identity", "number": 4, "status": 401}
+{"kind": "login", "number": 2, "status": 401}
+{"kind": "login", "number": 3, "status": 200}
+{"kind": "identity", "number": 5, "status": 200}

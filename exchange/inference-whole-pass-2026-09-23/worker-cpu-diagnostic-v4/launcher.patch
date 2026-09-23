@@ -1,0 +1,60 @@
+--- exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic-v3/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic-v4/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED passive worker CPU/security diagnostic; original assertions and deadlines unchanged."""
++"""DISABLED exact-identity observer diagnostic; source, assertions and clocks unchanged."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '3461d27e1605b2d3dcb329b356ad5efcb12656b31210fa9bab28fb5c3b6a7ca6'
++SELECTION_SHA = 'd58297c19fc664de4ed4cf30e63d81578a98b490f862c4b93ba4cf738cfd2169'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -275,10 +275,15 @@
+             raise RuntimeError('The exact whole-worker forbidden code inventory differs.')
+         if any(v is not None for v in (sys.getprofile(),threading.getprofile(),sys.gettrace(),threading.gettrace())):
+             raise RuntimeError('An ambient observer would obscure the whole-worker guard.')
++        forbidden_ids = {id(code): (code, name) for code, name in forbidden.items()}
+         def call_guard(frame, event, arg):
+-            if event == 'call' and frame.f_code in forbidden:
+-                record['forbidden_calls'].append(forbidden[frame.f_code])
+-                raise RuntimeError('Outside selected whole-worker scope: ' + forbidden[frame.f_code])
++            if event != 'call':
++                return
++            code = frame.f_code
++            found = forbidden_ids.get(id(code))
++            if found is not None and found[0] is code:
++                record['forbidden_calls'].append(found[1])
++                raise RuntimeError('Outside selected whole-worker scope: ' + found[1])
+         composition = sys.modules['inference_dispatch_composition']
+         acceptance = sys.modules['inference_stage_acceptance']
+         attempts = sys.modules['inference_attempt_store']
+@@ -293,6 +298,7 @@
+              registry.read_fictional_current_locked, attempts._current,
+              sys.modules['appeal_security_fence']._enter,
+              sys.modules['inference_dispatch_sources'].inspect_dispatch_sources)}
++        diagnostic_ids = {id(code): (code, name) for code, name in diagnostic_codes.items()}
+         record['worker_path_diagnostic'] = []
+         record['diagnostic_overflow'] = False
+         record['diagnostic_errors'] = []
+@@ -302,9 +308,13 @@
+         forbidden_guard = call_guard
+         def diagnostic_guard(frame, event, value):
+             forbidden_guard(frame, event, value)
+-            name = diagnostic_codes.get(frame.f_code)
+-            if name is None or event not in ('call', 'return'):
++            if event not in ('call', 'return'):
+                 return
++            code = frame.f_code
++            found = diagnostic_ids.get(id(code))
++            if found is None or found[0] is not code:
++                return
++            name = found[1]
+             try:
+                 local = frame.f_locals
+                 row = {'function': name, 'event': event, 'at': time.monotonic(),

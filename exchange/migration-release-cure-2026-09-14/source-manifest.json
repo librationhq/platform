@@ -1,0 +1,6 @@
+{
+  "candidate/infra/migrate.sh": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+  "candidate/infra/migrate.py": "415befacb62eca7da1c6dd4e2502338c3a56b4fda794847c48052497d3e03ac2",
+  "test_release.py": "a0e9ef1f8af67d3911740b0e18b439d3e047805e6114c50f931f127ee6187ba4",
+  "candidate.patch": "b4ffa151458236aa3db78e221ba4b854b4a8c8fefdaeeb92f78ed39b9af80a0d"
+}

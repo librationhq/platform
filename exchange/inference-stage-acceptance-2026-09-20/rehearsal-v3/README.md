@@ -1,0 +1,9 @@
+# Disabled acceptance rehearsal v3
+
+T0 instrument preparation; prospective T2 fictional execution. No target import or execution.
+
+The preserved v2 run failed. This successor binds only two execution-input corrections: candidate02/schema.sql disambiguates four local arrays in the existing source-check function, and test_acceptance_v3.py respects the actual frozen U1 API while proving recording consumes the original completion despite a separately copied exposed output. Their exact source/test reviews remain prerequisites. Neither changes authority, source protection, test selection or the run's bounded scope.
+
+The only runner delta is its selector hash. All six operational function/class ASTs, 37 whole modules/four empty initializers count, 144 SQL count, 17 exact test IDs, original nine regressions, relay/fixture, eleven guards, runtime, numeric loopback ports and cleanup logic remain unchanged. The first142 SQL inputs remain the exact composition base prefix; only appended acceptance SQL index142 changes, followed by the identical fixture. The full 240-second child / 360-second parent lifecycle remains unchanged. Read ../rehearsal/README.md and ../rehearsal-v2/READINESS.md for the actual inherited instrument and limits. No terminal-metering code is selected.
+
+The selector is disabled. Enabling may change only execution_enabled to true, required_reviews to exactly SOURCE-REVIEW-v2.md, TEST-REVIEW-v3.md and this successor's READINESS.md with final hashes, unmet_prerequisites to [], and the runner's descriptive docstring and selector filename/hash. No operational logic or assertion change is part of enabling. An independent check must verify that finite delta before actual execution. Preserve failed run01 and all earlier source/test/review/preparation files. Clean cleanup cannot override a failed test, and no source-only approval is a runtime pass.

@@ -1,0 +1,23 @@
+{
+  "frozen_bindings": {
+    "README.md": "886dc4c6069381869ffbd9cebc034caa5f9fe8b701c1982a1395a1d20600f71f",
+    "source-manifest.json": "e72ed9d49a3f1be1806f9f7df5412f7ec028b76358022cf92595a0b0fcb2562d",
+    "candidate.patch": "176940266940317b10b97424c21800fbe405071a705afe38024efb5a6d747a3d",
+    "evidence-manifest.json": "fd33bd82abba360016bde285d6882209a4b9bdff91b5189c5ada4e04ace5d1c1"
+  },
+  "selected": 62,
+  "compiled": 59,
+  "patch_output": "patching file 'packages/spine/intake/damper.py'\npatching file 'packages/spine/tests/test_overflow_error_classification.py'\n",
+  "changed_existing_runtime_nodes": [
+    "_drain_locked",
+    "_validate",
+    "submit_report"
+  ],
+  "added_nodes": [
+    "InvalidIntakePayload",
+    "_queued_report_fields"
+  ],
+  "assignments_unchanged": true,
+  "inherited_entries_equal_base": true,
+  "authorship": "Reviewer authored neither selected delta target."
+}

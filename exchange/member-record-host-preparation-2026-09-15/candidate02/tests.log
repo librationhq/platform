@@ -1,0 +1,4561 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/web
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ × src/MemberRecord.test.tsx > requires a route-entry context check even if the shared owner already holds a ready member 1055ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_0_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_0_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_0_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_0_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/MemberRecord.test.tsx > offers the real report route but requests no records for an unverified session 73ms
+Not implemented: Window's scrollTo() method
+ × src/MemberRecord.test.tsx > removes displayed records when an external refresh starts and requires explicit host rechecking afterward 1005ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_1_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_1_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_1_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_1_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+Not implemented: Window's scrollTo() method
+ × src/MemberRecord.test.tsx > remounts the reader after a fast same-session check and ignores the previous request that did not honor abort 1027ms
+   → Unable to find an element with the text: eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_3_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_3_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_3_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_3_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+Not implemented: Window's scrollTo() method
+ × src/MemberRecord.test.tsx > clears the old record when verified tenant_id changes 1010ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_4_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_4_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_4_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_4_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+Not implemented: Window's scrollTo() method
+ × src/MemberRecord.test.tsx > clears the old record when verified member_id changes 1011ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_5_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_5_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_5_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_5_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+Not implemented: Window's scrollTo() method
+ × src/MemberRecord.test.tsx > clears the old record when verified session_id changes 1012ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_6_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_6_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_6_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_6_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+Not implemented: Window's scrollTo() method
+ × src/MemberRecord.test.tsx > removes records while hidden and reloads only after a visible return and fresh context 1015ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_7_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_7_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_7_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_7_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+Not implemented: Window's scrollTo() method
+ × src/MemberRecord.test.tsx > requires fresh context after a window focus event 1012ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_8_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_8_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_8_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_8_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+Not implemented: Window's scrollTo() method
+ × src/MemberRecord.test.tsx > requires fresh context after a window pageshow event 1012ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_9_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_9_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_9_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_9_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ × src/MemberRecord.test.tsx > removes records at logout initiation and leaves honest recovery after an unconfirmed logout 1013ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_a_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_a_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_a_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_a_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/MemberRecord.test.tsx > pauses the shared owner on route departure and cancels a pending record read 19ms
+Not implemented: Window's scrollTo() method
+ × src/MemberRecord.test.tsx > survives StrictMode without disposed readers or unverified old results 1010ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_c_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_c_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_c_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_c_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/MemberRecord.test.tsx > keeps context failure distinct from an empty record and preserves the shared report draft through read-only navigation 1025ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_d_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_d_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_d_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_d_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/MemberRecordBody.test.tsx > announces loading and an empty bounded page without moving initial focus 86ms
+ ✓ src/MemberRecordBody.test.tsx > keeps report dispositions, withheld reasons and live timestamps distinct 15ms
+ ✓ src/MemberRecordBody.test.tsx > labels expired notice words as recorded guidance and renders them as plain text 27ms
+ ✓ src/MemberRecordBody.test.tsx > labels withdrawn notice words as recorded guidance and renders them as plain text 20ms
+ ✓ src/MemberRecordBody.test.tsx > preserves withheld and unavailable notice guidance and delivery uncertainty 13ms
+ ✓ src/MemberRecordBody.test.tsx > shows one page, sends only its next cursor, and refreshes the selected kind to newest 35ms
+ ✓ src/MemberRecordBody.test.tsx > supersedes an ignored notices response when the person returns to Reports 14ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when tenant_id changes 7ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when member_id changes 7ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when session_id changes 7ms
+ ✓ src/MemberRecordBody.test.tsx > disposes an unmounted reader and ignores its late body 1ms
+ ✓ src/MemberRecordBody.test.tsx > remains usable after StrictMode setup and cleanup without reviving the first read 5ms
+ ✓ src/MemberRecordBody.test.tsx > clears records for a sanitized failure and retries without showing server details 15ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 401 recovery without inventing a sign-in or appeal link 5ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 409 recovery without inventing a sign-in or appeal link 4ms
+ ✓ src/MemberRecordBody.test.tsx > rejects a mismatched response scope without rendering its record 3ms
+ ✓ src/MemberRecordBody.test.tsx > recovers focus from Next page before it disappears and never steals later chosen focus 13ms
+ ✓ src/MemberRecordBody.test.tsx > retains focus on native record-type and refresh controls while announcing results 14ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/MemberRecord.test.tsx > requires a route-entry context check even if the shared owner already holds a ready member
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_0_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_0_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_0_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_0_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:50:16
+     48|   expect(records).not.toHaveBeenCalled()
+     49|   await act(async () => { pending.resolve(context()) })
+     50|   await screen.findByText(reportId)
+       |                ^
+     51|   expect(records).toHaveBeenCalledTimes(1)
+     52|   expect(transport).toHaveBeenCalledTimes(2)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/12]⎯
+
+ FAIL  src/MemberRecord.test.tsx > removes displayed records when an external refresh starts and requires explicit host rechecking afterward
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_1_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_1_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_1_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_1_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:74:16
+     72|   const records = vi.fn<typeof fetch>().mockResolvedValueOnce(page()).…
+     73|   mount(owner, records)
+     74|   await screen.findByText(reportId)
+       |                ^
+     75|   act(() => { void owner.refresh() })
+     76|   expect(screen.queryByText(reportId)).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/12]⎯
+
+ FAIL  src/MemberRecord.test.tsx > remounts the reader after a fast same-session check and ignores the previous request that did not honor abort
+TestingLibraryElementError: Unable to find an element with the text: eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_3_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_3_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_3_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_3_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:92:16
+     90|   await screen.findByText('Loading reports…')
+     91|   fireEvent.click(screen.getByRole('button', { name: 'Check session' }…
+     92|   await screen.findByText(otherId)
+       |                ^
+     93|   expect(records.mock.calls[0][1]?.signal?.aborted).toBe(true)
+     94|   await act(async () => { late.resolve(page()) })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/12]⎯
+
+ FAIL  src/MemberRecord.test.tsx > clears the old record when verified tenant_id changes
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_4_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_4_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_4_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_4_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:104:16
+    102|   const records = vi.fn<typeof fetch>().mockResolvedValueOnce(page()).…
+    103|   mount(owner, records)
+    104|   await screen.findByText(reportId)
+       |                ^
+    105|   fireEvent.click(screen.getByRole('button', { name: 'Check session' }…
+    106|   expect(screen.queryByText(reportId)).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/12]⎯
+
+ FAIL  src/MemberRecord.test.tsx > clears the old record when verified member_id changes
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_5_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_5_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_5_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_5_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:104:16
+    102|   const records = vi.fn<typeof fetch>().mockResolvedValueOnce(page()).…
+    103|   mount(owner, records)
+    104|   await screen.findByText(reportId)
+       |                ^
+    105|   fireEvent.click(screen.getByRole('button', { name: 'Check session' }…
+    106|   expect(screen.queryByText(reportId)).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/12]⎯
+
+ FAIL  src/MemberRecord.test.tsx > clears the old record when verified session_id changes
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_6_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_6_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_6_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_6_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:104:16
+    102|   const records = vi.fn<typeof fetch>().mockResolvedValueOnce(page()).…
+    103|   mount(owner, records)
+    104|   await screen.findByText(reportId)
+       |                ^
+    105|   fireEvent.click(screen.getByRole('button', { name: 'Check session' }…
+    106|   expect(screen.queryByText(reportId)).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/12]⎯
+
+ FAIL  src/MemberRecord.test.tsx > removes records while hidden and reloads only after a visible return and fresh context
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_7_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_7_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_7_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_7_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:116:16
+    114|   const records = vi.fn<typeof fetch>().mockResolvedValueOnce(page()).…
+    115|   mount(owner, records)
+    116|   await screen.findByText(reportId)
+       |                ^
+    117|   const visibility = vi.spyOn(document, 'visibilityState', 'get').mock…
+    118|   act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/12]⎯
+
+ FAIL  src/MemberRecord.test.tsx > requires fresh context after a window focus event
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_8_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_8_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_8_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_8_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:136:16
+    134|   const records = vi.fn<typeof fetch>().mockResolvedValueOnce(page()).…
+    135|   mount(owner, records)
+    136|   await screen.findByText(reportId)
+       |                ^
+    137|   act(() => { window.dispatchEvent(new Event(event)) })
+    138|   expect(screen.queryByText(reportId)).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/12]⎯
+
+ FAIL  src/MemberRecord.test.tsx > requires fresh context after a window pageshow event
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_9_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_9_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_9_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_9_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:136:16
+    134|   const records = vi.fn<typeof fetch>().mockResolvedValueOnce(page()).…
+    135|   mount(owner, records)
+    136|   await screen.findByText(reportId)
+       |                ^
+    137|   act(() => { window.dispatchEvent(new Event(event)) })
+    138|   expect(screen.queryByText(reportId)).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/12]⎯
+
+ FAIL  src/MemberRecord.test.tsx > removes records at logout initiation and leaves honest recovery after an unconfirmed logout
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_a_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_a_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_a_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_a_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:149:16
+    147|   const records = vi.fn<typeof fetch>().mockResolvedValue(page())
+    148|   mount(owner, records)
+    149|   await screen.findByText(reportId)
+       |                ^
+    150|   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    151|   expect(screen.queryByText(reportId)).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/12]⎯
+
+ FAIL  src/MemberRecord.test.tsx > survives StrictMode without disposed readers or unverified old results
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_c_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_c_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_c_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_c_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:178:16
+    176|   const records = vi.fn<typeof fetch>().mockImplementation(async () =>…
+    177|   mount(owner, records, true)
+    178|   await screen.findByText(reportId)
+       |                ^
+    179|   expect(owner.getSnapshot().status).toBe('ready')
+    180|   expect(screen.getAllByRole('main')).toHaveLength(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/12]⎯
+
+ FAIL  src/MemberRecord.test.tsx > keeps context failure distinct from an empty record and preserves the shared report draft through read-only navigation
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_d_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_d_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"dim"[39m
+        [36m>[39m
+          [0mSigning in or out clears this tab’s current report. A submitted report may already have been received.[0m
+        [36m</p>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"_r_d_"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mid[39m=[32m"_r_d_"[39m
+        [36m>[39m
+          [0mYour retained record[0m
+        [36m</h1>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Record type"[39m
+          [33mrole[39m=[32m"group"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReports[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mNotices[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mRefresh newest[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-atomic[39m=[32m"true"[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThis record view could not be verified.[0m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTry again[0m
+        [36m</button>[39m
+        [36m<div[39m
+          [33maria-busy[39m=[32m"false"[39m
+        [36m/>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:196:16
+    194|   expect(screen.queryByText('No reports on this page.')).toBeNull()
+    195|   fireEvent.click(screen.getByRole('button', { name: 'Check session' }…
+    196|   await screen.findByText(reportId)
+       |                ^
+    197|   expect(owner.getSnapshot().submission).toBe(held)
+    198|   expect(held.getSnapshot().text).toBe('Fictional report still being w…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/12]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  12 failed | 20 passed (32)
+   Start at  20:49:29
+   Duration  13.76s (transform 61ms, setup 0ms, import 246ms, tests 12.59s, environment 767ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/candidate02/vitest.json

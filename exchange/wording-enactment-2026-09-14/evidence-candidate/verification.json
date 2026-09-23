@@ -1,0 +1,81 @@
+{
+  "inputs": {
+    "v3/candidate.patch": "b752f3631fe681405662e821ae040bc75789aca191712fb95abd771a3a0be7b5",
+    "product-cure.patch": "961f10d863a8a30dff329e862f7a5f8d8527a43fb57a766f653e927af9b9da5a",
+    "v2/independent-review-one.md": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d",
+    "v2/independent-review-two.md": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+  },
+  "patch_sha256": "3aa43154130e874fc1f0d066bd09f09fe79dc847337c0974de593d19bd4de8cb",
+  "targets": {
+    ".github/workflows/ai-code-gates.yml": {
+      "source_sha256": "8212386c316d8bd0be02624f3ffcf73579427ef9e9a42a3e90a760a7863cb906",
+      "candidate_sha256": "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f"
+    },
+    "A43_PANEL_SENTENCES.md": {
+      "source_sha256": "5ca0fa2c83bf6578bdac61b8abe1fc5734d3b6a31d397abe229461b3f5eac2c8",
+      "candidate_sha256": "967dcde79ea274c7eca472f5ff2a526e4820c5e7b8b5687768d951abd4227d9b"
+    },
+    "A44_PANEL_SENTENCES_2.md": {
+      "source_sha256": "be4a11691ed9c8d09932f234213b56802fa685393f9a504a8a653aa73403be08",
+      "candidate_sha256": "aa39b54341efb22a2fade13feccf8b4ee99340809271981d74eee10e0d6013c4"
+    },
+    "design/console/COPY_CATALOG.json": {
+      "source_sha256": null,
+      "candidate_sha256": "7471bdcc98479c7cd9a6a5448bef1b10b4705c95f6fa1f3790347cf00ab00c29"
+    },
+    "evidence/doors/d10-source-review-one-2026-09-14.md": {
+      "source_sha256": null,
+      "candidate_sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+    },
+    "evidence/doors/d10-source-review-two-2026-09-14.md": {
+      "source_sha256": null,
+      "candidate_sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+    },
+    "packages/spine/tests/test_console_panel_sentences.py": {
+      "source_sha256": "f0ea4877781166b5eab005678c62865a5efcfbda2ce81fd0a8328eb0272bbffb",
+      "candidate_sha256": "88baf210765f21fbc95387ab4813a08b75c388dbee7c3153d0672515bc0c3b54"
+    },
+    "tools/console_strings.cjs": {
+      "source_sha256": null,
+      "candidate_sha256": "a53c97d688bc3e4e24c7e965c512b0bb510cc38418f46e32a684e4cb6f5725fa"
+    }
+  },
+  "review_references": [
+    {
+      "reviewer": "codex-d10-v2-review-one",
+      "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+      "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+    },
+    {
+      "reviewer": "codex-d10-v2-review-two",
+      "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+      "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+    }
+  ],
+  "unchanged_entry_digests": {
+    "review:summary": "0c63cb5ab8389036db6797748ff385d497a63e2276682c6a03b45bb268ae54a4",
+    "review:attribution": "0b5f47848298a2c3545fa36281b4380b9299432da61f3ffc9fd551e544114839",
+    "review:limit": "4d29e548014a2825447ede262ccad1333f9fa5e6107aea14c24fa56b9ee52273",
+    "review:reload": "2394f6d17d8df5e41f0f4817e0bfff103fbbe17bdc5fabe719f26e41240f5d1c",
+    "review:invalid": "843fd8265e75ef4271071e5af16797e2436543e4549b4c1f6f8261a8c9aaae20",
+    "review:unavailable": "a98c210db4028e006c27921105875a9fd76f1b9951ce0d73baf5dd785963a50b",
+    "seat:out": "04fe39be92b71ef6ab635f1f797417da24476b44c888ff5e19ce5a708243fb0e",
+    "seat:unavailable": "8fbe95f7156785b1722bf150ce1d58e5db453fef6114bdb313166b1ab2b53cef",
+    "posture:minutes": "02f51fb1e9db659f8a3a47e95211706575b7b131c911040ea227aef02bb4a3e8",
+    "posture:hours": "c3a7d8a93133719246e314d07edf6c6b83e33b25f17fe49e008d936b404da98f",
+    "posture:days": "6614400f38f128f7a35fced552f8d6055260e2b6f480b187a63f591788370dc5",
+    "posture:error": "693bcac599a59632834946f6a913e699d38cf0403a0d31c135355b8fc8ad0a7a",
+    "signin:retired": "8c1d4eb5fe479efafeabdcafbb73420945c69eac9b6828482e8bd4776e3c0fa5",
+    "machine:caseroom": "b135f74f4a1911585bae8a67329adce39b5efffe0f07001507ef27f6794929fb",
+    "machine:consoleshell": "c1a4e67650a8f9fd036e9bf5a31ccc66bcfd9e91c89f3cb3c972392aa5978e59",
+    "machine:escalations": "cce9e89be3b75c4702c38729c6d6b089ead678e12a24918a37c24bb21a35cfe8",
+    "machine:quarantine": "9776984d54492b8c5d76b56ed4736e8481b7d7d32b38f343206e4adfdcc8fc74"
+  },
+  "guard": {
+    "methods": 27,
+    "failures": 0,
+    "errors": 0,
+    "capture_sha256": "37ee1a284fc570d10c9b49737f72669662ed5347e983e8a0e9d8a463e44b1551",
+    "node": "v22.23.2"
+  }
+}

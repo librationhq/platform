@@ -1,0 +1,41 @@
+{
+  "run": 1,
+  "success": false,
+  "selected": [
+    "probe.PermissionFault.test_permission_failure_leaves_good_payload_queued"
+  ],
+  "failures": [
+    [
+      "probe.PermissionFault.test_permission_failure_leaves_good_payload_queued",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-permission-analysis-2026-09-15/probe.py\", line 44, in test_permission_failure_leaves_good_payload_queued\n    self.assertEqual(fault, {'sqlstate': '42501', 'type': 'InsufficientPrivilege'})\nAssertionError: None != {'sqlstate': '42501', 'type': 'InsufficientPrivilege'}\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.614157959003933,
+  "input_count": 281,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "observations": [
+    {
+      "scope": "Hypothetical table-only DELETE grant plus revoked destination INSERT",
+      "returned": [],
+      "raised": null,
+      "queue_rows_remaining": 0,
+      "quarantine": [
+        [
+          "undrainable intake_overflow row: InsufficientPrivilege",
+          "073c6d96-2f0b-4d69-9d17-9a5daaac4260"
+        ]
+      ],
+      "snapshot_unchanged": false
+    }
+  ],
+  "scope": "One hypothetical permission-fault diagnostic on historical127; no grant proposal or current-role qualification."
+}

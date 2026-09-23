@@ -1,0 +1,38 @@
+{
+  "subjects": [
+    {
+      "patch": "exchange/r6-last-inch-binding-2026-09-14/candidate.patch",
+      "sha256": "a63a7805fd770ec15f220c1f61188d22bc96afb7411fbb7cf2d8e36a6ad27493",
+      "exact_reconstructed_targets": [
+        "packages/spine/api/console_api.py",
+        "packages/spine/notify/restore_reach.py",
+        "packages/spine/notify/restore_reach_review.py",
+        "packages/spine/tests/test_console_escalations.py",
+        "packages/spine/tests/test_full_loop_rehearsal.py",
+        "packages/spine/tests/test_reason_visible.py",
+        "packages/spine/tests/test_restore_reach_review.py"
+      ]
+    },
+    {
+      "patch": "exchange/r6-native-confirmation-2026-09-14/candidate.patch",
+      "sha256": "73f81f6cd9a3779e45c2c07ee4177723a4c6444a926474a0187188f8afdf89de",
+      "exact_reconstructed_targets": [
+        "web/src/console/ReviewConfirm.tsx",
+        "web/src/console/ReviewConfirm.test.tsx",
+        "web/src/console/Escalations.tsx",
+        "web/src/console/Escalations.test.tsx",
+        "web/src/console/console-shell.css"
+      ]
+    }
+  ],
+  "five_probe_cases_passed": true,
+  "original_three_case_probe_byte_identical": true,
+  "files": {
+    "reviewer-two-probe-v6/result.txt": "efd4c7cde70d820496b6f64bb156ee8b23ad7783e347654f38690eb557791a61",
+    "reviewer-two-probe-v6/reviewer-two.test.tsx": "a0229df863e31e32de9f26e29a42ae025e84e07c34eade9000ce20e54e1ce570",
+    "reviewer-two-probe-v6/reviewer-two-focus.test.tsx": "daf34b8075837add82509446e323b02abc4b70b45134ee41beb3b14c18ec708d",
+    "reviewer-two-probe-v6/ReviewConfirm.tsx": "3a7c67590b91255a1af4dd92a622af0475d8c07161b805ee9880224f2dc2d4b4",
+    "reviewer-two-probe-v6/Escalations.tsx": "1dedde5ecb4d1b7fa33b334851bd02c3f9a369c10fc8b876e49d6c28e64467a5",
+    "reviewer-two-probe/result.txt": "ba589ec5184108901433846d6dfab4c2d7f70fa09d49ae76e563af9cf440beb6"
+  }
+}

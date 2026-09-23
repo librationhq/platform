@@ -1,0 +1,89 @@
+diff --git a/web/src/console/Dispatch.tsx b/web/src/console/Dispatch.tsx
+--- a/web/src/console/Dispatch.tsx
++++ b/web/src/console/Dispatch.tsx
+@@ -1,9 +1,10 @@
+ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+ import type { ReactNode } from 'react'
+ import { ReviewConfirm } from './ReviewConfirm'
++import { isActionRefusal } from './actionResponse'
+ import type { ConfirmationResult } from './ReviewConfirm'
+ import { hasVisibleCharacter } from './reason'
+-import { CHANGED, UNKNOWN, REFUSAL_STATUSES, isRefusalBody, completion, copyActor, endpoint, intentRevision, isHandle, isId, minutesValue, prepare, proposalBody } from './dispatchReview'
++import { CHANGED, UNKNOWN, REFUSAL_STATUSES, completion, copyActor, endpoint, intentRevision, isHandle, isId, minutesValue, prepare, proposalBody } from './dispatchReview'
+ import type { Act, DispatchAssignment, DispatchPage, Intent, Proposal, Review, Seat } from './dispatchReview'
+ export type { DispatchAssignment, DispatchPage, Seat } from './dispatchReview'
+ export type OpenDispatch = { pages: DispatchPage[]; assignments: DispatchAssignment[] }
+@@ -146,7 +147,7 @@
+       if (response.ok) {
+         const message = completion(body, r)
+         if (message) outcome = { kind: 'completed', message }
+-      } else if (REFUSAL_STATUSES.includes(response.status) && isRefusalBody(body)) {
++      } else if (REFUSAL_STATUSES.includes(response.status) && isActionRefusal(response.status, body)) {
+         outcome = { kind: 'refused', message: `This attempt was refused.${typeof body.detail === 'string' ? ` ${body.detail}` : ''} Return to editing and review the current record before confirming again.` }
+       }
+     } catch { /* An unreadable response cannot establish whether the act took effect. */ }
+diff --git a/web/src/console/Dispatch.test.tsx b/web/src/console/Dispatch.test.tsx
+--- a/web/src/console/Dispatch.test.tsx
++++ b/web/src/console/Dispatch.test.tsx
+@@ -649,3 +649,34 @@
+   it.each(['2024-02-29T23:59:59.123456+05:30', '2000-02-29T00:00:00Z', '2026-09-14T00:00:00-23:59'])('accepts valid Python wire %s', value => expect(isRecordedTime(value)).toBe(true))
+   it.each(['2026-02-29T00:00:00Z', '2024-02-30T00:00:00Z', '1900-02-29T00:00:00Z', '2026-01-01T24:00:00Z', '2026-01-01T00:00:60Z', '2026-01-01T00:00:00+24:00'])('refuses normalized impostor %s', value => expect(isRecordedTime(value)).toBe(false))
+ })
++
++it.each(Object.keys(names) as Kind[])('malformed error body never permits a second %s Dispatch final', async kind => {
++  const data=kind==='assignment_ack'?lane({assignments:[assignment({assignee_ref:SEAT.handle})]}):lane()
++  const ui=await mount({data,final:async()=>response({detail:[{}]},422)})
++  fill(ui,kind);fireEvent.click(await open(ui,kind))
++  await act(async()=>{await Promise.resolve()})
++  fireEvent.click(ui.getByRole('button',{name:'Back to edit'}))
++  const opener=ui.getByRole('button',{name:names[kind][0]}) as HTMLButtonElement
++  if(!opener.disabled) fireEvent.click(await open(ui,kind))
++  await act(async()=>{await Promise.resolve()})
++  expect(finalCalls(ui.fetch)).toHaveLength(1)
++})
++
++it('a structurally valid 422 permits a fresh Dispatch review but never shows raw validation inputs', async () => {
++  const body={detail:[{loc:['body','review_commitment'],msg:'Field required',type:'missing',input:'DO NOT RENDER RAW INPUT'}]}
++  const ui=await mount({final:async()=>response(body,422)})
++  fireEvent.click(await open(ui,'page_ack'));await act(async()=>{await Promise.resolve()})
++  expect(ui.container.textContent).toContain('This attempt was refused.')
++  expect(ui.container.textContent).not.toContain('DO NOT RENDER RAW INPUT')
++  fireEvent.click(ui.getByRole('button',{name:'Back to edit'}));fireEvent.click(await open(ui,'page_ack'))
++  expect(finalCalls(ui.fetch)).toHaveLength(2)
++})
++it('a malformed Dispatch 401 revokes before the unreadable body can settle', async () => {
++  const body=deferred<unknown>()
++  const ui=await mount({final:async()=>({status:401,ok:false,json:()=>body.promise}) as Response})
++  fireEvent.click(await open(ui,'page_ack'))
++  await ui.findByText(/no operator is signed in/)
++  expect(ui.queryAllByRole('button')).toHaveLength(0);expect(ui.container.textContent).not.toContain('oncall-night')
++  await act(async()=>body.resolve({detail:[]}))
++  expect(ui.queryAllByRole('button')).toHaveLength(0);expect(finalCalls(ui.fetch)).toHaveLength(1)
++})
+diff --git a/web/src/console/dispatchReview.ts b/web/src/console/dispatchReview.ts
+--- a/web/src/console/dispatchReview.ts
++++ b/web/src/console/dispatchReview.ts
+@@ -1,3 +1,4 @@
++import { isActionRefusal } from './actionResponse'
+ /** Finite Dispatch wire adapter. The server commitment supplies authority;
+  * these checks keep the human review and the result claim faithful to it. */
+ export type Seat = { operator_id: string; handle: string; display_name: string; tenant_id: string; seat: string }
+@@ -54,9 +55,6 @@
+ }
+ const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0
+ const nullable = (v: unknown, test: (v: unknown) => boolean) => v === null || test(v)
+-export function isRefusalBody(v: unknown): v is { detail: string | unknown[] } {
+-  return obj(v) && (typeof v.detail === 'string' || Array.isArray(v.detail))
+-}
+ const actorKeys = ['operator_id', 'handle', 'display_name', 'tenant_id', 'seat']
+ export function sameActor(a: Seat, b: Seat) {
+   return a.operator_id === b.operator_id && a.handle === b.handle && a.display_name === b.display_name
+@@ -163,7 +161,7 @@
+   // The existing application detail explains an ineligible seat, card or
+   // transition. Preserve that useful refusal; never display a JSON parser
+   // exception or infer a successful action from a preparation response.
+-  if (!response.ok) throw new Error(REFUSAL_STATUSES.includes(response.status) && isRefusalBody(body) && typeof body.detail === 'string'
++  if (!response.ok) throw new Error(REFUSAL_STATUSES.includes(response.status) && isActionRefusal(response.status, body) && typeof body.detail === 'string'
+     ? `The review is unavailable. ${body.detail}` : CHANGED)
+   return parseReview(body, i)
+ }

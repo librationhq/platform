@@ -1,0 +1,5 @@
+{
+  "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_session.py",
+  "sha256": "56cf4f42dadd2f05d6cf3dc61df8941fc7e7a3ea951d049c87bc51e96bb89789",
+  "ordering": "test source authored before member_session.py and candidate SQL; not executed or committed; no E3.5 claim"
+}

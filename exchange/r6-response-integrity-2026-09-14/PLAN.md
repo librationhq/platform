@@ -1,0 +1,3 @@
+# Response-integrity cure plan
+
+T0/off-cliff exchange-only preparation of product changes needing independent review appropriate to the governed action paths. Reproduce malformed error → second eligible final in frozen Dispatch v4 and contact retention. Create one finite pure actionResponse.ts validator for their repeated error classification and the separately owned notice adapter. Preserve allowed-status sets and immediate 401 revocation; malformed bodies stay unknown and locked. Only 422 may carry a nonempty structured validation-issue list; no raw list is rendered. Keep all frozen UI/shared/CSS dependencies unchanged. Run finite red/green, strict types and exact reconstruction. Nothing here enacts authority or lands.

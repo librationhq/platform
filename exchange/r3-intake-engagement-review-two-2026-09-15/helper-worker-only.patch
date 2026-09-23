@@ -1,0 +1,24 @@
+--- maker/run_env.py
++++ reviewer/run_env.py
+@@ -19,7 +19,7 @@
+ for name in tuple(os.environ):
+     if name.startswith('SPINE_'):
+         del os.environ[name]
+-os.environ['SPINE_TEST_WORKER'] = '4319'
++os.environ['SPINE_TEST_WORKER'] = '4317'
+ sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+ manifest = ROOT / 'exchange/console-server-composition-2026-09-15/v3/source-manifest.json'
+ assert sha(manifest) == 'de40bef4ba3ff5520ef27b154617ee5acdce98fd48d36dd01508e06b9352a8de'
+@@ -84,9 +84,9 @@
+ from packages.spine.tests import db_util
+ 
+ IMAGE = 'sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a'
+-NAME = 'spine-intake-test-pg-4319'
+-PORT = 9820
+-LABEL = 'r3-intake-engagement-20260915-4319'
++NAME = 'spine-intake-test-pg-4317'
++PORT = 9818
++LABEL = 'r3-intake-review-two-20260915-4317'
+ assert db_util.CONTAINER == NAME and db_util.PORT == PORT
+ db_util.IMAGE = IMAGE
+ migrations = {Path(n).name: historical(n) for n in correction['migration_bootstrap']}

@@ -1,0 +1,145 @@
+{
+  "scope": "Fictional local private structural member-opening integration; no public acceptance or full-platform qualification",
+  "selected": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py",
+      "sha256": "8f777e67e129d485ebf84bf795b9219929aae482f390376af919655b32c3ab46"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/schema/opening_metadata.prospective.sql",
+      "sha256": "ac1cf5cfbb63ef7b14f2b7de41476298c385c6b8d23fb0b725e429b803ca650e"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py",
+      "sha256": "642f0f8e6099fbb01b40a035293f10e5822190f82b8a12ef9f1f4fa778bbfef0"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests02/fixture.sql",
+      "sha256": "877463f9fdcaaa65724f1fafdc5e505d14978e71b2baa4fec72c0a614514842f"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/run_db02.py",
+      "sha256": "4fce09020c3a7c33ee9f9cbe4505738905adf9f042c7f4075a9a57824ad70773"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/DB-BOUND-FILES-02.json",
+      "sha256": "396271c3465ab1e58c6cd5fd27aec975145d768106eb73cbeb06a85d907591c3"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/review-two/SOURCE-REVIEW.md",
+      "sha256": "c76752a58878f3231191d36f5f6991bfe624b411c0667e614ec04d98de94e031"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/review-two/RUNTIME-DRAFT-REVIEW.md",
+      "sha256": "eb5f210003215be07f70d84506ada9d93f9ed16e0851908a673f9a54b79a1b81"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/review-two/FINAL-READINESS.md",
+      "sha256": "1850b7323fbe40d96b1640499557c0b80c47f9f9efb0b379bdf8a462abf62050"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/review-two/FIXTURE-02-REVIEW.md",
+      "sha256": "7cbb69e50226f86a71b7e28fff797dc5414a7082b73b1bf9a3854c46c4477b50"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/AUDIT.md",
+      "sha256": "cd2811ee203d52da47a462aae79269c62c9bb0ae8587ea41bb81c5d6bcb9039c"
+    }
+  ],
+  "binding_counts": {
+    "files": 145,
+    "imports": 12,
+    "sql": 130,
+    "test_methods": 16
+  },
+  "runs": [
+    {
+      "name": "dbtest01",
+      "consumed_exec_session": 10542,
+      "terminal_exit": 1,
+      "successful": false,
+      "methods": 16,
+      "failures": 5,
+      "errors_including_subtests": 18,
+      "skips": 0,
+      "total_seconds": 23.850970958010294,
+      "test_seconds": 6.48,
+      "applied_sql_count": 130,
+      "loaded_module_count": 12,
+      "input_changes": [],
+      "drift_check_complete": true,
+      "child_reaped": true,
+      "owned_worker_absent": true,
+      "scratch_removed": true,
+      "artifacts": [
+        {
+          "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/dbtest01/results.json",
+          "sha256": "979742822d963d7b2de14a6d5fc03394870ba7c434a84053a116ab66167d21bf"
+        },
+        {
+          "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/dbtest01/child-results.json",
+          "sha256": "e19305bc3610830056041dda7014c6cc8a4cbcc81cb94643abed9dd0cc39df39"
+        },
+        {
+          "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/dbtest01/tests.txt",
+          "sha256": "87ff7633e3824814c7496875385c479641ac855858f787a510d7c2bdd7a6edfc"
+        },
+        {
+          "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/dbtest01/child-terminal.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "name": "dbtest02",
+      "consumed_exec_session": 9272,
+      "terminal_exit": 0,
+      "successful": true,
+      "methods": 16,
+      "failures": 0,
+      "errors_including_subtests": 0,
+      "skips": 0,
+      "total_seconds": 28.691430791979656,
+      "test_seconds": 12.69,
+      "applied_sql_count": 130,
+      "loaded_module_count": 12,
+      "input_changes": [],
+      "drift_check_complete": true,
+      "child_reaped": true,
+      "owned_worker_absent": true,
+      "scratch_removed": true,
+      "artifacts": [
+        {
+          "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/dbtest02/results.json",
+          "sha256": "864d7ac0af33336e89f168eb21b566092a57593f31ac7c069cb91d2e418e230a"
+        },
+        {
+          "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/dbtest02/child-results.json",
+          "sha256": "43ec26af3226d727981652dad5af6715e8c28a1d119c1bc45d7ce7f487540245"
+        },
+        {
+          "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/dbtest02/tests.txt",
+          "sha256": "e16db1b64c05c79df81fe00d576d6ae8be81b9258eef8ba216963b3f41731efd"
+        },
+        {
+          "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/dbtest02/child-terminal.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    }
+  ],
+  "change_between_runs": "Only fictional fixture USAGE on existing staging sequence and successor runner/manifest binding; candidate/schema/assertions unchanged.",
+  "unestablished": [
+    "protected-reference validation",
+    "public acceptance",
+    "burst handling",
+    "operator scope/shield authority and routing",
+    "proof sealing",
+    "real-campus/institutional identity",
+    "departed proofing",
+    "current full migrations/full oracle",
+    "performance/UI/accessibility",
+    "landing/activation"
+  ],
+  "final_independent_audit": "pending"
+}

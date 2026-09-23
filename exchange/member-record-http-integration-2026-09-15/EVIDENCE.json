@@ -1,0 +1,75 @@
+{
+  "status": "Root actual HTTP integration passes3scenarios; bounded fictional prototype evidence, not complete own-record journey or landing.",
+  "files": {
+    "run.py": "0b3aa686967cf805590e65516cc8671b0bd700510f2b89033f0638b5bc4771eb",
+    "runtime-sources.json": "06579f803e706f1cb836a23328153733310b14e74047ce4a518b3636da10c1ed",
+    "fixture.py": "5d64c1ebef6d3655f5a94b21b0c59a335d7fd7b0a5064b0576269cdf9b01143b",
+    "web/src/MemberRecordHttp.test.ts": "6f9fb5f1a4b32b26153055c420e04027e2edb8195fe1e28b2a427c28558f6fa0",
+    "candidate01/results.json": "0ac8996bba0444dded561653b0a4d16409dbe5efe5cc0460068a97eab3fff2f4",
+    "candidate01/child-results.json": "90abb6674ead8f04d96a257b1e1a0782a2ad33f3a2a1edff14d5594851fc9aae",
+    "candidate01/vitest.json": "18e87e0c86e169d7ab50cc8e4d6d0438c73a67ec328d0670af3b0de008cc5579",
+    "candidate01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate01/tests.log": "8231aaf605381b4fe241b61869736a4e7f6bef2e6511841e08bb60a737ef1ea5",
+    "candidate01/inputs.json": "06579f803e706f1cb836a23328153733310b14e74047ce4a518b3636da10c1ed"
+  },
+  "root_reverification": {
+    "source_count": 272,
+    "source_changes": [],
+    "executable_count": 2,
+    "executable_changes": [],
+    "imports_allowed": 104,
+    "modules_loaded": 87,
+    "sql_inputs": 135
+  },
+  "tests": {
+    "tests_run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "successful": true
+  },
+  "typecheck_exit": 0,
+  "database": {
+    "accepted_report_count": 22,
+    "session_count": 6,
+    "revoked_session_count": 2,
+    "http_record_successes": 10,
+    "http_record_refusals": 4,
+    "matching_durable_access_rows": 10,
+    "empty_access_rows": 1,
+    "audit_comparison": "Exact actor, member scope, view kind, ordered object references and both timestamp values; staged, not sealed",
+    "notice_producer": "Direct synthetic read fixtures only"
+  },
+  "record_statuses": [
+    200,
+    200,
+    200,
+    409,
+    200,
+    200,
+    200,
+    200,
+    409,
+    401,
+    200,
+    401,
+    200,
+    200
+  ],
+  "cleanup": {
+    "http_thread_stopped": true,
+    "child_reaped": true,
+    "owned_worker_absent": true,
+    "worker": 4326
+  },
+  "limits": [
+    "Node cookie bridge, not native browser cookie enforcement",
+    "one fictional tenant; no new cross-tenant runtime claim",
+    "notices are direct synthetic SQL read fixtures, not actual send/approval/SIS/delivery pipeline",
+    "audit entries durably staged, not sealed",
+    "historical135SQL composition, not current migrations",
+    "two HTTP200pages rejected by client still incur legitimate server audit",
+    "no full UI/SPA/AT/redaction/source-retirement/appeal/departed-member/provider/full-oracle/landing/activation qualification",
+    "broader backend refusals and parked boundaries preserved"
+  ]
+}

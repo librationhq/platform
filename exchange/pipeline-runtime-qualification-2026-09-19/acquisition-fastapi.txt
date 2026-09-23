@@ -1,0 +1,5 @@
+Collecting fastapi==0.141.1
+  Downloading fastapi-0.141.1-py3-none-any.whl.metadata (27 kB)
+Downloading fastapi-0.141.1-py3-none-any.whl (131 kB)
+Saved /private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/fastapi-0.141.1-py3-none-any.whl
+Successfully downloaded fastapi

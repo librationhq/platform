@@ -1,0 +1,1825 @@
+{
+  "status": "Prepared only; root read and exact source/reviewer disposition required before owned local runtime.",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "harness_sha256": "e8c40093ac83ba8a246a6cc39d76a9d8ec7ba46aa5105145fbbc0cfdd04ac08c",
+  "inputs": {
+    "module:packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.api": {
+      "path": "packages/spine/api/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/api/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.api.app": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/composition/app.py",
+      "sha256": "619dfc007bb6b1739434bf4c7ba84f3070d8c756cc3dd5bf745cdec5a92747eb",
+      "logical_path": "packages/spine/api/app.py",
+      "origin": "Root includes retained-record router in actual candidate app after observed404 baseline"
+    },
+    "module:packages.spine.api.oidc": {
+      "path": "packages/spine/api/oidc.py",
+      "sha256": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de",
+      "logical_path": "packages/spine/api/oidc.py",
+      "origin": "exchange/member-session-foundation-2026-09-15/backend/sources.json"
+    },
+    "module:packages.spine.api.session": {
+      "path": "exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/api/session.py",
+      "sha256": "a86afabb8fbb746cfa6b8df2012096364afdbf1c25b8948ae03ab61c027c7cff",
+      "logical_path": "packages/spine/api/session.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.approval_lock": {
+      "path": "packages/spine/approval_lock.py",
+      "sha256": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b",
+      "logical_path": "packages/spine/approval_lock.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.assign": {
+      "path": "packages/spine/assign/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/assign/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.assign.store": {
+      "path": "packages/spine/assign/store.py",
+      "sha256": "752038c14b313beb32544f50fa0c85fa1fc8450104094683fa60b762aa8a2e48",
+      "logical_path": "packages/spine/assign/store.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.console": {
+      "path": "packages/spine/console/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/console/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.console.dispatch_read": {
+      "path": "packages/spine/console/dispatch_read.py",
+      "sha256": "de764edc13182e3de019d83b277f9ad7acbd5d9bcae27d2e5a9eeffa712562f2",
+      "logical_path": "packages/spine/console/dispatch_read.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.console.escalation_read": {
+      "path": "packages/spine/console/escalation_read.py",
+      "sha256": "a4c478db42eb499eeee4bc3c831189206f8656c2739f0805e8004b81d75861fb",
+      "logical_path": "packages/spine/console/escalation_read.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.console.holds": {
+      "path": "packages/spine/console/holds.py",
+      "sha256": "07a3c6f1f1afc9246e76f983f58cf8bf7467cd30dfaa35801f635bbfcb1cd5b1",
+      "logical_path": "packages/spine/console/holds.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.console.ledger": {
+      "path": "packages/spine/console/ledger.py",
+      "sha256": "475c0488fb6e2ef7835bdde951df614fd389dc1c3168684b0dea6ba67f063594",
+      "logical_path": "packages/spine/console/ledger.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.console.notice_read": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/notice_read.py",
+      "sha256": "4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2",
+      "logical_path": "packages/spine/console/notice_read.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.console.quarantine_read": {
+      "path": "packages/spine/console/quarantine_read.py",
+      "sha256": "c61d54c5d687d0e76acd7986bf9e1e6e5d62bf5d210a90afa191056bba2db482",
+      "logical_path": "packages/spine/console/quarantine_read.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.console.queue": {
+      "path": "packages/spine/console/queue.py",
+      "sha256": "47af37566cc272cb8ad73c548b16827a121008d9fe134fb4e218837f4a3a95b4",
+      "logical_path": "packages/spine/console/queue.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.criteria": {
+      "path": "packages/spine/criteria/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/criteria/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.criteria.expand": {
+      "path": "packages/spine/criteria/expand.py",
+      "sha256": "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b",
+      "logical_path": "packages/spine/criteria/expand.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.intake": {
+      "path": "packages/spine/intake/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/intake/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.intake.damper": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/damper.py",
+      "sha256": "02733c6964451e59e1eca0719d62996460c6ae6caa414c92e019625df36f904d",
+      "logical_path": "packages/spine/intake/damper.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.intake.intake": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/intake.py",
+      "sha256": "a158dfda4f57125a4141060d305657b0d28c8acad9be3cea768fc8e49ad371e7",
+      "logical_path": "packages/spine/intake/intake.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.intake.tripwire": {
+      "path": "packages/spine/intake/tripwire.py",
+      "sha256": "fc680aedcb127350538fd7c789821c663144680c3e75b88f48d2f06ca460de02",
+      "logical_path": "packages/spine/intake/tripwire.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.notify": {
+      "path": "packages/spine/notify/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/notify/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.notify.approval_review": {
+      "path": "packages/spine/notify/approval_review.py",
+      "sha256": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412",
+      "logical_path": "packages/spine/notify/approval_review.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.notify.cascade": {
+      "path": "packages/spine/notify/cascade.py",
+      "sha256": "67d2ee066a6818b1097509c287367c4150d4269a355bef5569a95306fdfab962",
+      "logical_path": "packages/spine/notify/cascade.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.notify.correction": {
+      "path": "packages/spine/notify/correction.py",
+      "sha256": "3bcd1a08176d8e2940292e649b7145ce9edac952982d4daca2eef963bb307dfb",
+      "logical_path": "packages/spine/notify/correction.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.notify.dispatch": {
+      "path": "packages/spine/notify/dispatch.py",
+      "sha256": "c9747ccb3f358f17eb269a46bf6125f7a91db76f6d6a78038801a96540894084",
+      "logical_path": "packages/spine/notify/dispatch.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.notify.draft": {
+      "path": "packages/spine/notify/draft.py",
+      "sha256": "1fefece0fe16584b9ed61590fda5389e061f5cbe78e8483b4f04610a85d8f49d",
+      "logical_path": "packages/spine/notify/draft.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.notify.provider": {
+      "path": "packages/spine/notify/provider.py",
+      "sha256": "0aaeadccf933ae794e6c60abb362d40ca602f18da0356982d9458ec92a56f67e",
+      "logical_path": "packages/spine/notify/provider.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.notify.reassess": {
+      "path": "packages/spine/notify/reassess.py",
+      "sha256": "82e2cfdc28621367efe10464286954335c2272b46b88ecb5133adebb54455cc5",
+      "logical_path": "packages/spine/notify/reassess.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.notify.sms": {
+      "path": "packages/spine/notify/sms.py",
+      "sha256": "c1fa55b6b29da3ea49c1d78a903ead6c892d23b5e641036a8b3926ed91801431",
+      "logical_path": "packages/spine/notify/sms.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.notify.templates": {
+      "path": "packages/spine/notify/templates.py",
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83",
+      "logical_path": "packages/spine/notify/templates.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.notify.token": {
+      "path": "packages/spine/notify/token.py",
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac",
+      "logical_path": "packages/spine/notify/token.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.paging": {
+      "path": "packages/spine/paging.py",
+      "sha256": "2d9a62d09f6bd40030e97d0fb4cc2bb9a4e3f5f4acd3793bcbb2ce7e331f32b6",
+      "logical_path": "packages/spine/paging.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.pii": {
+      "path": "packages/spine/pii.py",
+      "sha256": "368cae733a0827f2664c2d3c2a1a6646fee00d2ceea5a721b4005d3e85dfb6a7",
+      "logical_path": "packages/spine/pii.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.proof": {
+      "path": "packages/spine/proof/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/proof/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.proof.export": {
+      "path": "packages/spine/proof/export.py",
+      "sha256": "65ed8f7aec428b239fdd1ff4a653968de332d7535484f437a8cdbee14e46291f",
+      "logical_path": "packages/spine/proof/export.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.proof.verify": {
+      "path": "packages/spine/proof/verify.py",
+      "sha256": "c5da34903da8fae34d3a0b7c22a69fee6a0b3b2f57ec7f679edf2851698a728c",
+      "logical_path": "packages/spine/proof/verify.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.reasons": {
+      "path": "packages/spine/reasons.py",
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+      "logical_path": "packages/spine/reasons.py",
+      "origin": "exchange/member-session-foundation-2026-09-15/backend/sources.json"
+    },
+    "module:packages.spine.route": {
+      "path": "packages/spine/route/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/route/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.route.resolve": {
+      "path": "packages/spine/route/resolve.py",
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d",
+      "logical_path": "packages/spine/route/resolve.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.statespec": {
+      "path": "packages/spine/statespec/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/statespec/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.statespec.model": {
+      "path": "packages/spine/statespec/model.py",
+      "sha256": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742",
+      "logical_path": "packages/spine/statespec/model.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.store": {
+      "path": "packages/spine/store/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/store/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.store.anchor": {
+      "path": "packages/spine/store/anchor.py",
+      "sha256": "f586fd9bd563754f069e1e92116fc74020bc60c24018cc493e0d5ee0544ae419",
+      "logical_path": "packages/spine/store/anchor.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.store.envelope": {
+      "path": "packages/spine/store/envelope.py",
+      "sha256": "6278d78cb3a2068cf8e403f3921d9743d60751281571dcb906175759c6d6c09a",
+      "logical_path": "packages/spine/store/envelope.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.store.fold": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold.py",
+      "sha256": "5fb4da854c874d358a07299a61e9d512944b1479f625bf430344196b2693f8c7",
+      "logical_path": "packages/spine/store/fold.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.store.merkle": {
+      "path": "packages/spine/store/merkle.py",
+      "sha256": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7",
+      "logical_path": "packages/spine/store/merkle.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.tenancy": {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "logical_path": "packages/spine/tenancy.py",
+      "origin": "exchange/member-session-foundation-2026-09-15/backend/sources.json"
+    },
+    "module:packages.spine.tests": {
+      "path": "packages/spine/tests/__init__.py",
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+      "logical_path": "packages/spine/tests/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.triage": {
+      "path": "packages/spine/triage/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/triage/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.triage.release": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/triage/release.py",
+      "sha256": "9a9c085fbd9ca107c4fe0cb3300b2b38f7a2006d6ec9ef22b5d56da285a0ec05",
+      "logical_path": "packages/spine/triage/release.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.understand": {
+      "path": "packages/spine/understand/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/understand/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.understand.client": {
+      "path": "packages/spine/understand/client.py",
+      "sha256": "7affff7973b5058c1202f24e8faa259eb337a909f02fb91e5cdc823d499286f8",
+      "logical_path": "packages/spine/understand/client.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.understand.contracts": {
+      "path": "packages/spine/understand/contracts.py",
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+      "logical_path": "packages/spine/understand/contracts.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.understand.health_store": {
+      "path": "packages/spine/understand/health_store.py",
+      "sha256": "ff91022806b64c0ffa2cc3246d58e6af3a6da8ce9b273adea243b71eb2a4c860",
+      "logical_path": "packages/spine/understand/health_store.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.understand.pipeline": {
+      "path": "packages/spine/understand/pipeline.py",
+      "sha256": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4",
+      "logical_path": "packages/spine/understand/pipeline.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.understand.prompts": {
+      "path": "packages/spine/understand/prompts.py",
+      "sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+      "logical_path": "packages/spine/understand/prompts.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.understand.provider": {
+      "path": "packages/spine/understand/provider.py",
+      "sha256": "655afe9a5720d628742cf849a1442ba014640a9b5f01bcbad86555768730b184",
+      "logical_path": "packages/spine/understand/provider.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.understand.router": {
+      "path": "packages/spine/understand/router.py",
+      "sha256": "b0e3a43471dd4ac88c96effb76632e653620601887a7179755f1e7b82317361b",
+      "logical_path": "packages/spine/understand/router.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.understand.runs": {
+      "path": "packages/spine/understand/runs.py",
+      "sha256": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+      "logical_path": "packages/spine/understand/runs.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.understand.spend": {
+      "path": "packages/spine/understand/spend.py",
+      "sha256": "7344284c6b50cd1592668539f156f2004c778a0a4b18af9ee820762b17a641d0",
+      "logical_path": "packages/spine/understand/spend.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.understand.taxonomy": {
+      "path": "packages/spine/understand/taxonomy.py",
+      "sha256": "6e64844f65938607dd337430912f534e6f5eb882325f865472848044d08228d2",
+      "logical_path": "packages/spine/understand/taxonomy.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.verification": {
+      "path": "packages/spine/verification.py",
+      "sha256": "90d56d23fa56d2d0498668ea13dbdbb3bc80bd2209be52f44ab4f93624fb7353",
+      "logical_path": "packages/spine/verification.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.walk": {
+      "path": "packages/spine/walk.py",
+      "sha256": "ecf6b1ba00513ae23872e1643a050d59535a0ec074c8f5d9c39becf28d9aea24",
+      "logical_path": "packages/spine/walk.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.window": {
+      "path": "packages/spine/window.py",
+      "sha256": "9196d626e9eb813ba1b20b28db6f6dc8b17dbf46a60046bae69c372e30b76c32",
+      "logical_path": "packages/spine/window.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.worker": {
+      "path": "packages/spine/worker.py",
+      "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+      "logical_path": "packages/spine/worker.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.workorder": {
+      "path": "packages/spine/workorder/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/spine/workorder/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.workorder.contract": {
+      "path": "packages/spine/workorder/contract.py",
+      "sha256": "a28dcb03ccc14a2fccca2f6000d1bea34af3ee08b9286dea59f3acaa5fb42a41",
+      "logical_path": "packages/spine/workorder/contract.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages": {
+      "path": "packages/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logical_path": "packages/__init__.py",
+      "origin": "prior actual source inputs"
+    },
+    "module:packages.spine.api.console_api": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/api/console_api.py",
+      "sha256": "3718e1d62537ea91e87693df8635bf64196302f0810403e40c2b0826498222dd",
+      "logical_path": "packages/spine/api/console_api.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.console.dispatch_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/dispatch_review.py",
+      "sha256": "b8ea6450c588752b3a319fb124d266e6f04fe6d7121b13141607d4b2c872518e",
+      "logical_path": "packages/spine/console/dispatch_review.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.console.freeze_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/freeze_review.py",
+      "sha256": "5a78ff5faed0d233c0624a9e46812342e6621c3dea2270d6594518fd054793d8",
+      "logical_path": "packages/spine/console/freeze_review.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.console.holds_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/holds_review.py",
+      "sha256": "48a9f01c93798b14493aba8a803ded74335f6de6439063ce66d88daac6daccb9",
+      "logical_path": "packages/spine/console/holds_review.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.console.posture": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/posture.py",
+      "sha256": "21b25c83db8dedbf2765505c82c94076507a90e69d90fd517db703c6987ff5a2",
+      "logical_path": "packages/spine/console/posture.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.correction_origin": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/correction_origin.py",
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec",
+      "logical_path": "packages/spine/correction_origin.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.criteria.people": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/criteria/people.py",
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf",
+      "logical_path": "packages/spine/criteria/people.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.escalation": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/escalation.py",
+      "sha256": "079cad9b3e0759412380d03f6e3bf98ba8248135b562c012cab4501123869855",
+      "logical_path": "packages/spine/escalation.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.notify.compose": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/compose.py",
+      "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1",
+      "logical_path": "packages/spine/notify/compose.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.notify.confession": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/confession.py",
+      "sha256": "6aed44fbd8a7044846949e55ffca5043485c4ebec11e10f375315613301a4918",
+      "logical_path": "packages/spine/notify/confession.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.notify.freeze": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/freeze.py",
+      "sha256": "c44ec2e35a16171423d8b9d8ada3ba8a49885027742b4e489663e6e53c987fea",
+      "logical_path": "packages/spine/notify/freeze.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.notify.lifecycle": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/lifecycle.py",
+      "sha256": "d40c8676ae042dd3f0e73e0b51c71e4d3dc6dad56c7784ceb80ea01bf2c5d950",
+      "logical_path": "packages/spine/notify/lifecycle.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.notify.notice_action_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/notice_action_review.py",
+      "sha256": "f6c23e6084a1cbd25fe086f4828bdf9e01a1a44ddf79c7011bc5fcebe498f985",
+      "logical_path": "packages/spine/notify/notice_action_review.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.notify.restore_reach": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/restore_reach.py",
+      "sha256": "ad7fdfdf28a7e31113da7c7afdbf82f2f6394fb0c4fd73b72c20a466c4281229",
+      "logical_path": "packages/spine/notify/restore_reach.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.notify.restore_reach_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/restore_reach_review.py",
+      "sha256": "b4464656ab671710313d5641b9be4b7a71019823e535b387f261b9f52fef4e99",
+      "logical_path": "packages/spine/notify/restore_reach_review.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.notify.send": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/send.py",
+      "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b",
+      "logical_path": "packages/spine/notify/send.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.protect": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/protect.py",
+      "sha256": "f495ea001f8af60d60c99b70b2e5df6a947b6765100c35065a57cbd623d8deb6",
+      "logical_path": "packages/spine/protect.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.route.apply": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/route/apply.py",
+      "sha256": "63347bade82e74710c81c2402c8474754909d460752541ac085ecf7540d13bd6",
+      "logical_path": "packages/spine/route/apply.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.terminal_holds": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/terminal_holds.py",
+      "sha256": "f2f9c8b2afce08f984c1525cf26a880169f85fdbfaa9b0d35f3582601d7945df",
+      "logical_path": "packages/spine/terminal_holds.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.triage.ratify": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/triage/ratify.py",
+      "sha256": "36a830b6badc7befc93e6c61d67019f0172cc10b6429370a76b7dd715eb26e0e",
+      "logical_path": "packages/spine/triage/ratify.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.console.quarantine_review": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/console/quarantine_review.py",
+      "sha256": "3b0986944af37f13af843f885eb47cc639537f5166aa4901880d55e64d3875f5",
+      "logical_path": "packages/spine/console/quarantine_review.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.api.db": {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f",
+      "logical_path": "packages/spine/api/db.py",
+      "origin": "exchange/member-session-foundation-2026-09-15/backend/sources.json"
+    },
+    "module:packages.spine.store.fold_receipts": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3",
+      "logical_path": "packages/spine/store/fold_receipts.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.intake.receipt_intake": {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/intake/receipt_intake.py",
+      "sha256": "1d9f1c04adabfcc54d98b33a3a1713fcd0decbd8f9f5b84306c2d6415cc8bae6",
+      "logical_path": "packages/spine/intake/receipt_intake.py",
+      "origin": "current member-report packet"
+    },
+    "module:packages.spine.intake.worker": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/worker.py",
+      "sha256": "e6342a6f5b68055b2d8966094d775e5199544de51406ee0528c28dc75eebaad4",
+      "logical_path": "packages/spine/intake/worker.py",
+      "origin": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json"
+    },
+    "module:packages.spine.tests.test_member_report_binding": {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/tests/test_member_report_binding.py",
+      "sha256": "9fe38d13fd8378ee2f2ede15039966869bf8d5cdc941778e000c9fd4bde3dfc2",
+      "logical_path": "packages/spine/tests/test_member_report_binding.py",
+      "origin": "current member-report packet"
+    },
+    "module:packages.spine.tests.test_member_report_lock_wait": {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/tests/test_member_report_lock_wait.py",
+      "sha256": "cfbb0d4034d790aa3f2387b7d84a77d4a5a60a7f7402d2aaa6bf2aed206fec92",
+      "logical_path": "packages/spine/tests/test_member_report_lock_wait.py",
+      "origin": "current member-report packet"
+    },
+    "module:packages.spine.api.member_session": {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/api/member_session.py",
+      "sha256": "68d7870e24998c0cdddec75f0ebb2224811e19dcac6dbede8420e116a0761b46",
+      "logical_path": "packages/spine/api/member_session.py",
+      "origin": "exchange/member-session-foundation-2026-09-15/backend/sources.json"
+    },
+    "historical-sql:0001_tenants_and_rls.sql": {
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0002_sealed_store.sql": {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0003_cards_and_tuple.sql": {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0004_intake_and_cures.sql": {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0005_releases.sql": {
+      "path": "db/migrations/0005_releases.sql",
+      "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0006_approvals_and_projections.sql": {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0007_retention_and_residue.sql": {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0008_intake_read_paths.sql": {
+      "path": "db/migrations/0008_intake_read_paths.sql",
+      "sha256": "e7ab9fc9f85551f4c9772e31b47c1dede8186f8ac48fda89b93100f9a8b77da0",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0009_anchor_resolution.sql": {
+      "path": "db/migrations/0009_anchor_resolution.sql",
+      "sha256": "a4456dfa6edbc3a4c3d10fba7a8eb08ec758ab41acaea4fe9e4e045e092e6096",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0010_overflow_channel.sql": {
+      "path": "db/migrations/0010_overflow_channel.sql",
+      "sha256": "782076fd640ddfa1bcc3df2b619a83983ef495364a6849681b703f6b7494593b",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0011_content_keys.sql": {
+      "path": "db/migrations/0011_content_keys.sql",
+      "sha256": "abae4d1765b3be034af017958c94a7671b49dac2d988fe7aab7a2476d24fec0f",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0012_burst_deferral.sql": {
+      "path": "db/migrations/0012_burst_deferral.sql",
+      "sha256": "93199a753bd759885803fddeca16f7407781f603b073855081a71a8d5dbb8c6e",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0013_triage_floor.sql": {
+      "path": "db/migrations/0013_triage_floor.sql",
+      "sha256": "9f4c4cf97f954af41be201affd275a1be6a335e2c94b3881641677da3933c49f",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0014_triage_read_paths.sql": {
+      "path": "db/migrations/0014_triage_read_paths.sql",
+      "sha256": "ad486a8972902e4c6bfdb680fda1c79b1adec3f64f42c8f18942237e52d31663",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0015_console_read_path.sql": {
+      "path": "db/migrations/0015_console_read_path.sql",
+      "sha256": "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0016_queue_is_cards.sql": {
+      "path": "db/migrations/0016_queue_is_cards.sql",
+      "sha256": "2b032394d93069ca2837992d4b46a59e98c0ec2ca37c6956279ab0ba0153e153",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0017_console_definer_view.sql": {
+      "path": "db/migrations/0017_console_definer_view.sql",
+      "sha256": "39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0018_one_triage_order.sql": {
+      "path": "db/migrations/0018_one_triage_order.sql",
+      "sha256": "d16831f5081dca95e06a3d74d3a431ab23799b6b3f225d16bdfa2c11c5b46f93",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0019_queue_honesty.sql": {
+      "path": "db/migrations/0019_queue_honesty.sql",
+      "sha256": "9b45fad4a2fd2f5cb867a3e01afa37f02a36313e7ffdfb62a1bd3e9226e88360",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0020_overflow_is_visible.sql": {
+      "path": "db/migrations/0020_overflow_is_visible.sql",
+      "sha256": "404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0021_shred_from_the_record.sql": {
+      "path": "db/migrations/0021_shred_from_the_record.sql",
+      "sha256": "d09946a123862d782f3092e3c7461298a28f48eec4f7f91c44034c1f68b239e7",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0022_no_phantom_cards.sql": {
+      "path": "db/migrations/0022_no_phantom_cards.sql",
+      "sha256": "425d4d8d26edf7a7209ef4ee35cff339746a7ab6fcad493a433926b27cbf7fd3",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0023_backlog_says_deferred.sql": {
+      "path": "db/migrations/0023_backlog_says_deferred.sql",
+      "sha256": "93241700819b84699ee5c2f4f5f62d1cf190cd3c71a0e89b9219b4d36120ab7c",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0024_the_queue_filters_early.sql": {
+      "path": "db/migrations/0024_the_queue_filters_early.sql",
+      "sha256": "8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0025_raw_is_not_understood.sql": {
+      "path": "db/migrations/0025_raw_is_not_understood.sql",
+      "sha256": "4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0026_declined_is_not_understood.sql": {
+      "path": "db/migrations/0026_declined_is_not_understood.sql",
+      "sha256": "41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0027_the_comment_says_four_states.sql": {
+      "path": "db/migrations/0027_the_comment_says_four_states.sql",
+      "sha256": "2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0028_the_evidence_and_its_read_time_shield.sql": {
+      "path": "db/migrations/0028_the_evidence_and_its_read_time_shield.sql",
+      "sha256": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0029_the_shield_learns_about_shredding.sql": {
+      "path": "db/migrations/0029_the_shield_learns_about_shredding.sql",
+      "sha256": "b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0030_the_shred_follows_the_ancestry.sql": {
+      "path": "db/migrations/0030_the_shred_follows_the_ancestry.sql",
+      "sha256": "aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0031_the_graph_release.sql": {
+      "path": "db/migrations/0031_the_graph_release.sql",
+      "sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0032_the_synthetic_campus_graph.sql": {
+      "path": "db/migrations/0032_the_synthetic_campus_graph.sql",
+      "sha256": "ad67058ffdedc9c67c31db68bfabcb6970140676591952ee3c722f8e4952f41e",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0033_the_quarantine_follows_the_edges.sql": {
+      "path": "db/migrations/0033_the_quarantine_follows_the_edges.sql",
+      "sha256": "c7027e4890a918aa7e6d5a9d33bf7b375706915bfc5a43850408fdc882447b4f",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0034_the_type_gate_survives_replica_mode.sql": {
+      "path": "db/migrations/0034_the_type_gate_survives_replica_mode.sql",
+      "sha256": "9f4ec30d7c435e37884b8ffacee77398856f9e9131e619926bb420c19a19f166",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0035_the_ri_hardening_becomes_a_law.sql": {
+      "path": "db/migrations/0035_the_ri_hardening_becomes_a_law.sql",
+      "sha256": "ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0036_the_class_gate_the_law_actually_names.sql": {
+      "path": "db/migrations/0036_the_class_gate_the_law_actually_names.sql",
+      "sha256": "96e19269e7f879068704e23e3e24c3a7b148a74a66236f1dd6aac27da52b2ad5",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0037_the_third_companion_and_a_real_confidence.sql": {
+      "path": "db/migrations/0037_the_third_companion_and_a_real_confidence.sql",
+      "sha256": "5e5c8ffce8b9f498fafba0502f0a2a9b135b962a52b6779e133cdff1ddb38f5e",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0038_the_queue_owes_the_implicated_chain_its_silence.sql": {
+      "path": "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql",
+      "sha256": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0039_in_force_means_most_recently_ratified.sql": {
+      "path": "db/migrations/0039_in_force_means_most_recently_ratified.sql",
+      "sha256": "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0040_the_work_order_store.sql": {
+      "path": "db/migrations/0040_the_work_order_store.sql",
+      "sha256": "5ae9afc095d9761f99d85b39ae8568169f9b69b0e4388dc8b52a0dc7246c05f2",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0041_the_coherence_law_walked_back_in.sql": {
+      "path": "db/migrations/0041_the_coherence_law_walked_back_in.sql",
+      "sha256": "657cef69ecb7711750b0b34d2f3d272e49b96c0f942776e01a6f6fcf42362478",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0042_an_abandoned_draft_never_crossed.sql": {
+      "path": "db/migrations/0042_an_abandoned_draft_never_crossed.sql",
+      "sha256": "bb699048593a803f53c3dc99b7cab01543b45f9d81c7dcf73503567a8e152abe",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0043_a_node_id_is_a_name_and_two_corrections.sql": {
+      "path": "db/migrations/0043_a_node_id_is_a_name_and_two_corrections.sql",
+      "sha256": "f81c21f57ac54a36ecb286d05756b8901f4373f9e1bcd7e50a6be10e3fcfb48a",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0044_the_cure_recreated_its_own_defect_one_field_over.sql": {
+      "path": "db/migrations/0044_the_cure_recreated_its_own_defect_one_field_over.sql",
+      "sha256": "fa76f65c92a5ebeb25edde9b73ffa8c7371b3abc2e2f0b113ddb7a7f4c1227cc",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0045_one_law_both_engines_read_the_same.sql": {
+      "path": "db/migrations/0045_one_law_both_engines_read_the_same.sql",
+      "sha256": "38ffee5c77e746bdc3cb22d5e382e2711f6a1ad70a05786e491f95d25ee86e2a",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0046_the_hardening_stops_naming_its_tables.sql": {
+      "path": "db/migrations/0046_the_hardening_stops_naming_its_tables.sql",
+      "sha256": "277e59d24400dce5d045e09480c5f2ac4033a05a71cecb12833d94395c1db9fa",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0047_the_hardening_stops_naming_its_schema.sql": {
+      "path": "db/migrations/0047_the_hardening_stops_naming_its_schema.sql",
+      "sha256": "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0048_the_assignment_and_the_restraint.sql": {
+      "path": "db/migrations/0048_the_assignment_and_the_restraint.sql",
+      "sha256": "34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0049_the_incumbent_and_the_person_i_left_out.sql": {
+      "path": "db/migrations/0049_the_incumbent_and_the_person_i_left_out.sql",
+      "sha256": "d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0050_the_memberships_mirror.sql": {
+      "path": "db/migrations/0050_the_memberships_mirror.sql",
+      "sha256": "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0051_the_map_assembled_across_relations.sql": {
+      "path": "db/migrations/0051_the_map_assembled_across_relations.sql",
+      "sha256": "e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0052_the_expansion_law_reaches_its_reader.sql": {
+      "path": "db/migrations/0052_the_expansion_law_reaches_its_reader.sql",
+      "sha256": "ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0053_the_replace_erased_what_0033_warned_about.sql": {
+      "path": "db/migrations/0053_the_replace_erased_what_0033_warned_about.sql",
+      "sha256": "dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0054_a_declaration_is_the_members_own.sql": {
+      "path": "db/migrations/0054_a_declaration_is_the_members_own.sql",
+      "sha256": "c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0055_a_revocation_can_be_made_but_not_moved.sql": {
+      "path": "db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql",
+      "sha256": "40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0056_one_live_declaration_per_thing.sql": {
+      "path": "db/migrations/0056_one_live_declaration_per_thing.sql",
+      "sha256": "3e97c0536da8d59e5fd98b7f0918b60668a7c0377096e6f15158ac9e98d1c53b",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0057_the_snapshot_says_what_it_counts.sql": {
+      "path": "db/migrations/0057_the_snapshot_says_what_it_counts.sql",
+      "sha256": "9e0c07cff6ee617ff33a2233d866cebc30647511b8e2cce43bda6d855768a218",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0058_the_digest_binds_the_recipient_set.sql": {
+      "path": "db/migrations/0058_the_digest_binds_the_recipient_set.sql",
+      "sha256": "2a688b0dff1ea1fa630b9bc9276f9609a5abda2a284d84cb9583bca77e943e8e",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0059_the_threshold_set_and_what_the_digest_does_not_cover.sql": {
+      "path": "db/migrations/0059_the_threshold_set_and_what_the_digest_does_not_cover.sql",
+      "sha256": "e340c11b2103b7d116f7ad27537bb7e448c31a0821a1ec5dc789988f45dbc2ad",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0060_the_ratified_thresholds_are_named_not_denied.sql": {
+      "path": "db/migrations/0060_the_ratified_thresholds_are_named_not_denied.sql",
+      "sha256": "d97c2bb6ee14a8dff6419028d5261ee406a02e784c33da1f2ea23d4ffddb9cf2",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0061_the_quotation_is_the_whole_row.sql": {
+      "path": "db/migrations/0061_the_quotation_is_the_whole_row.sql",
+      "sha256": "ddd2fca170d53980473399c1d0cd722f3c9c80fcadac4e8b338c4b9bedfe40f8",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0062_the_content_law_is_total.sql": {
+      "path": "db/migrations/0062_the_content_law_is_total.sql",
+      "sha256": "9080ec1ab9358d179234ea0046bbe95560140982dcabc29ce2e9ed3438e45713",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0063_what_the_alphabet_does_and_what_it_does_not.sql": {
+      "path": "db/migrations/0063_what_the_alphabet_does_and_what_it_does_not.sql",
+      "sha256": "7243f2b51660dc23560fad9bd982bc79953c644c4a71db30ca11cc316192e6ba",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0064_one_live_token_per_authorization.sql": {
+      "path": "db/migrations/0064_one_live_token_per_authorization.sql",
+      "sha256": "97a11fc62ad84691489841bbda91df76defc36caef8b99f7191a78f66c619030",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0065_the_token_inherits_postgres_rendering.sql": {
+      "path": "db/migrations/0065_the_token_inherits_postgres_rendering.sql",
+      "sha256": "c8dadc6f8106934042df69da0d441b60b52b96fcfbcc0bd065475121858ebd6d",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0066_the_breaker_holds_state.sql": {
+      "path": "db/migrations/0066_the_breaker_holds_state.sql",
+      "sha256": "47d8b6669489c9bca22de3e2e9ca8d94acb1141fd566e0b1d1bef8601550363b",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0067_the_kill_switch_and_the_cap_are_stored.sql": {
+      "path": "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql",
+      "sha256": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql": {
+      "path": "db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql",
+      "sha256": "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0069_the_machine_can_finally_reach_a_person.sql": {
+      "path": "db/migrations/0069_the_machine_can_finally_reach_a_person.sql",
+      "sha256": "412c36d31251ce736210d897c2495126106df5491869bf8f33704365971c04e4",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0070_one_delivery_truth_with_its_guards.sql": {
+      "path": "db/migrations/0070_one_delivery_truth_with_its_guards.sql",
+      "sha256": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0071_the_whole_tuple_and_the_members_withdrawal.sql": {
+      "path": "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql",
+      "sha256": "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0072_the_whole_tuple_means_the_whole_tuple.sql": {
+      "path": "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql",
+      "sha256": "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql": {
+      "path": "db/migrations/0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql",
+      "sha256": "60b25ab7048f2a4b6e82313fc444bb5c62c45644212daa72424246ad3aeb8a19",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0074_the_columns_say_only_what_a_fetch_can_prove.sql": {
+      "path": "db/migrations/0074_the_columns_say_only_what_a_fetch_can_prove.sql",
+      "sha256": "b684cd3f772d8c0b49a0ba33dbc2659770ac45f0e6b55847ff2a3c8f67b29a2b",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql": {
+      "path": "db/migrations/0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql",
+      "sha256": "a21b2485bc4e3350290d2d155e282ef817a1ab1e95c72e218b1e2c91470d230a",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0076_the_rulings_become_rows.sql": {
+      "path": "db/migrations/0076_the_rulings_become_rows.sql",
+      "sha256": "8a39780569379a003bf6926f994c491ece484bcca5b4e9fba827be3f1d2bf40b",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0077_a_notice_can_end_and_its_held_rows_end_with_it.sql": {
+      "path": "db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql",
+      "sha256": "5d7dada3f31ab74369db1aeaffd1149ba79cd1b5a3bb6394c49c401b8347613b",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0078_the_founders_pivot_reaches_the_intake_vocabulary.sql": {
+      "path": "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql",
+      "sha256": "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0079_the_refusal_gets_its_word.sql": {
+      "path": "db/migrations/0079_the_refusal_gets_its_word.sql",
+      "sha256": "aeac26da01617b3a29abe0c96420c91804d3c2363d7b1c33992e9b9006b669fb",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0080_the_model_spend_has_a_ceiling.sql": {
+      "path": "db/migrations/0080_the_model_spend_has_a_ceiling.sql",
+      "sha256": "fc6710fc7599f14e6e665da36870a73ca4dd0744d46ea7933892ee88f1f8a072",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql": {
+      "path": "db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql",
+      "sha256": "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql": {
+      "path": "db/migrations/0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql",
+      "sha256": "45397cbb2f522bf0a017b88aaeb8222588ca205a27871ff17db37a4fe7def133",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0083_the_gravest_switch_learns_who_and_why.sql": {
+      "path": "db/migrations/0083_the_gravest_switch_learns_who_and_why.sql",
+      "sha256": "bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0084_the_assignment_learns_its_words.sql": {
+      "path": "db/migrations/0084_the_assignment_learns_its_words.sql",
+      "sha256": "1ae59c2e0cd5aab855ae352a529f15976249a5daff9deded6d7d63c1315c2559",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0085_the_six_send_classes_are_named.sql": {
+      "path": "db/migrations/0085_the_six_send_classes_are_named.sql",
+      "sha256": "9ec6a6c8539a77d8eb070772f2dfccfdcf962a08473c1cb594f6ba130698d58d",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0086_the_lineage_split_a_confession_is_not_an_assessment.sql": {
+      "path": "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql",
+      "sha256": "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0087_one_sealed_correction_is_confessed_once.sql": {
+      "path": "db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+      "sha256": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0088_the_one_inbound_edge_an_esp_accept_needs.sql": {
+      "path": "db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql",
+      "sha256": "ed00b5a5ae506ae8fd6ada2a90f0685b2168c529d3bc01d77339385870f218c1",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0089_the_accept_moment_stops_moving.sql": {
+      "path": "db/migrations/0089_the_accept_moment_stops_moving.sql",
+      "sha256": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0090_one_store_for_one_law_the_other_is_dead.sql": {
+      "path": "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql",
+      "sha256": "a2a5b30282091f3fc95825855be3aa7980fb15dd98cc7979ef875a55062b8db7",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0091_the_restore_reach_slate_becomes_rows.sql": {
+      "path": "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql",
+      "sha256": "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0092_the_seat_gets_a_witnessed_name.sql": {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0093_the_tied_throws_learn_their_order.sql": {
+      "path": "db/migrations/0093_the_tied_throws_learn_their_order.sql",
+      "sha256": "1a04fd5a3adebb817dba93fe3da5853c83f65e1fd4c802a6fdcd4da8ee214937",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0094_the_last_inch_gets_its_word_and_its_seal.sql": {
+      "path": "db/migrations/0094_the_last_inch_gets_its_word_and_its_seal.sql",
+      "sha256": "43d9b5879427f74665ef73973a86d05b0d8eda0e73e7f293c525a2ad561c0f36",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0095_the_last_inch_gets_closed_by_a_name.sql": {
+      "path": "db/migrations/0095_the_last_inch_gets_closed_by_a_name.sql",
+      "sha256": "7921471171f1947b82ff8c86ae9875e4c316484ecdf1e23a424aa2a99f7a3527",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0096_the_staged_seals_learn_their_order.sql": {
+      "path": "db/migrations/0096_the_staged_seals_learn_their_order.sql",
+      "sha256": "071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0097_one_rail_item_per_notice.sql": {
+      "path": "db/migrations/0097_one_rail_item_per_notice.sql",
+      "sha256": "d9fe925c53c1ec5bdf77e452992cd00dd510d9497108010ef8bc15be42e00600",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0098_the_heartbeat_leaves_one_honest_mark.sql": {
+      "path": "db/migrations/0098_the_heartbeat_leaves_one_honest_mark.sql",
+      "sha256": "9289227b0a9a7cc4d4a1cc52cd924109d227219a52736f346556189a7d83e0f2",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0099_the_seat_learns_the_name_its_campus_idp_uses.sql": {
+      "path": "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+      "sha256": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0100_the_overflow_column_learns_the_founders_sms.sql": {
+      "path": "db/migrations/0100_the_overflow_column_learns_the_founders_sms.sql",
+      "sha256": "80db6a5a2d94f3ce2f3da871e5b5ef6bfa39d608352368cae5c1a58d4d81e5e4",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0101_the_quarantine_learns_who_put_a_report_back.sql": {
+      "path": "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql",
+      "sha256": "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0102_the_re_admission_gets_its_word.sql": {
+      "path": "db/migrations/0102_the_re_admission_gets_its_word.sql",
+      "sha256": "f14279870a772302b65cfe4906752d28afd101bfcf964ed1cca4e4e8adcb9e58",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0103_the_words_a_person_reads_have_a_release.sql": {
+      "path": "db/migrations/0103_the_words_a_person_reads_have_a_release.sql",
+      "sha256": "8a12db0ea898d8059aa13bab4df34a3153b18ddad151460e59d2424b80d14dbe",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0104_the_words_a_frightened_person_reads_are_his.sql": {
+      "path": "db/migrations/0104_the_words_a_frightened_person_reads_are_his.sql",
+      "sha256": "6cad79341474312a31d582f20801d8fbf1f33a08452093a0d3b9aeb36855fe3e",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0105_the_mind_is_routed_by_ratified_rows.sql": {
+      "path": "db/migrations/0105_the_mind_is_routed_by_ratified_rows.sql",
+      "sha256": "420bed163c6123a26e63ea5872f777584cf45c2beba5b6271cfeb5326c965e98",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0106_the_signed_words_cannot_move.sql": {
+      "path": "db/migrations/0106_the_signed_words_cannot_move.sql",
+      "sha256": "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0107_a_stated_line_must_be_visible.sql": {
+      "path": "db/migrations/0107_a_stated_line_must_be_visible.sql",
+      "sha256": "069ade751b0d016662decb5239cff286ba9e5b147edd734b9415c69a089d9af2",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0108_the_seal_carries_the_model_that_answered.sql": {
+      "path": "db/migrations/0108_the_seal_carries_the_model_that_answered.sql",
+      "sha256": "7c4fc29384280dcb6dcf25596a1148a9bee50ae690f62d38f1077a965a4f2da1",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0109_a_stated_line_may_not_reverse_itself.sql": {
+      "path": "db/migrations/0109_a_stated_line_may_not_reverse_itself.sql",
+      "sha256": "844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0110_one_dead_letter_per_destroyed_report.sql": {
+      "path": "db/migrations/0110_one_dead_letter_per_destroyed_report.sql",
+      "sha256": "74a5c599931fd9c0526759e337134b589e265a8977b4808c3dc3c7b5da9c6728",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0111_a_node_id_is_not_a_way_to_reach_a_person.sql": {
+      "path": "db/migrations/0111_a_node_id_is_not_a_way_to_reach_a_person.sql",
+      "sha256": "7b2fce382d871924ec41716bafc17c56968a46a8fa68df42135400eb04abf161",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0112_the_appeal_cannot_be_removed.sql": {
+      "path": "db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0113_card_deadline_floors_the_queue.sql": {
+      "path": "db/migrations/0113_card_deadline_floors_the_queue.sql",
+      "sha256": "0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0114_the_card_lands_before_the_mind_concludes.sql": {
+      "path": "db/migrations/0114_the_card_lands_before_the_mind_concludes.sql",
+      "sha256": "a9987467a1e98cb81c62515d84db2fcdb72afe95fa5f44142fd152f17ae4dce1",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0115_the_clock_over_waiting.sql": {
+      "path": "db/migrations/0115_the_clock_over_waiting.sql",
+      "sha256": "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0116_the_role_that_rls_binds.sql": {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0117_the_meter_tells_the_truth.sql": {
+      "path": "db/migrations/0117_the_meter_tells_the_truth.sql",
+      "sha256": "707b90d0cdffd4da3cc7a3b2a355f34ad254d517d5733b9f1e0dc90812490790",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0118_the_window_hour.sql": {
+      "path": "db/migrations/0118_the_window_hour.sql",
+      "sha256": "46a58abd846625dcbf716a48edc1c79f4d830aa92b5e73b91afb31c8173b4699",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0119_the_campus_window.sql": {
+      "path": "db/migrations/0119_the_campus_window.sql",
+      "sha256": "c1cbbdb450c09a3190bc47870a5eb1dfd8e78122ba9695ffa09497769276f1ea",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0120_the_page_lane.sql": {
+      "path": "db/migrations/0120_the_page_lane.sql",
+      "sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0121_the_high_need_arm.sql": {
+      "path": "db/migrations/0121_the_high_need_arm.sql",
+      "sha256": "d1715f8abe5c3832b7b69624919a64cd728498032273150539a7327ac37ca74c",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0122_the_assignment_grows_up.sql": {
+      "path": "db/migrations/0122_the_assignment_grows_up.sql",
+      "sha256": "2971628e2557531e58d21a8f376342f0fcf39a04d6e0fbc7e4aec21e765541ca",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0123_the_second_ratification_names_the_first.sql": {
+      "path": "db/migrations/0123_the_second_ratification_names_the_first.sql",
+      "sha256": "77784553047889640c76c321754432958084be886f53de81dc4241c418958160",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0124_the_review_opening_stays_private.sql": {
+      "path": "exchange/migration-numbering-successor-2026-09-15/historical-inputs/db/migrations/0124_the_review_opening_stays_private.sql",
+      "sha256": "847ac44d65d3bc26ce708330eab58a16a426db3a919c70af741500b212eb0fac",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0125_the_switch_names_its_actual_episode.sql": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/db/migrations/0125_the_switch_names_its_actual_episode.sql",
+      "sha256": "2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0126_committed_cards_keep_their_holds.sql": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/db/migrations/0126_committed_cards_keep_their_holds.sql",
+      "sha256": "4c4717fae88d152fac2fafac5c9b09c1f5f9287fa4f17cbe8c85610ec217c044",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0127_correction_snapshot_origin.sql": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/db/migrations/0127_correction_snapshot_origin.sql",
+      "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0128_fold_outcomes_keep_their_actual_source.sql": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:0131_report_origins_do_not_move.sql": {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "historical-sql:receipt_engagement.sql": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5",
+      "origin": "prior root-exercised historical130 fixture"
+    },
+    "member-sql": {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "sha256": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6"
+    },
+    "fixture-sql": {
+      "path": "exchange/member-report-binding-2026-09-15/runtime-fixture.sql",
+      "sha256": "fdd0555fae4bbe42c63ce9f3ae0f9fcd2f80ef01055f753aa0c5f39d65defd24"
+    },
+    "evidence:exchange/report-text-boundary-2026-09-15/candidate-run01/inputs.json": {
+      "path": "exchange/report-text-boundary-2026-09-15/candidate-run01/inputs.json",
+      "sha256": "a42fdca434907b516a700dc8d9636e3d96f7ccdd645a9eb4c3b43fe1b2820b4f",
+      "origin": "composition metadata; not imported"
+    },
+    "evidence:exchange/migration-numbering-successor-2026-09-15/historical-inputs.json": {
+      "path": "exchange/migration-numbering-successor-2026-09-15/historical-inputs.json",
+      "sha256": "3d62e914820005156ac4139f4bd39b0e67e31367e2348a8a41e3488c3e2dc72f",
+      "origin": "composition metadata; not imported"
+    },
+    "evidence:exchange/console-server-composition-2026-09-15/v3/source-manifest.json": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/source-manifest.json",
+      "sha256": "de40bef4ba3ff5520ef27b154617ee5acdce98fd48d36dd01508e06b9352a8de",
+      "origin": "composition metadata; not imported"
+    },
+    "evidence:exchange/dispatch-session-integration-2026-09-15/source-manifest.json": {
+      "path": "exchange/dispatch-session-integration-2026-09-15/source-manifest.json",
+      "sha256": "b72e9e4e9f1c799b73aeb2c76fd93095fae0c3f7329efb028563895b0207df11",
+      "origin": "composition metadata; not imported"
+    },
+    "evidence:exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json",
+      "sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+      "origin": "composition metadata; not imported"
+    },
+    "evidence:exchange/member-session-foundation-2026-09-15/backend/sources.json": {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/sources.json",
+      "sha256": "86ca9e909d3ad44bc193d97be3045ba8c08aecc8c965a2a2a9828b9f96af7270",
+      "origin": "composition metadata; not imported"
+    },
+    "insert-witness-sql": {
+      "path": "exchange/member-report-binding-2026-09-15/runtime-insert-witness.sql",
+      "sha256": "1ffb84f14667f67214b7b743a934c406afc06e07bb7f6e94b87b6a14d2afa9e0",
+      "origin": "Disposable insertion-time transaction witness; no platform migration"
+    },
+    "module:packages.spine.api.member_record": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/member_record.py",
+      "sha256": "0deb56f9185dea033b9324b4c55176e2e94346b6fa6688b630fe94fa39db8535",
+      "origin": "Root bounded cursor cure after observed baseline errors; predecessor API bytes preserved",
+      "logical_path": "packages/spine/api/member_record.py"
+    },
+    "module:packages.spine.tests.test_member_record": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_record.py",
+      "sha256": "0b5c9b959736cd38e6284cbd7e35d1338cce79eba5668832adb331267a14c24d",
+      "origin": "Bounded own-record preparation; original bindings preserved",
+      "logical_path": "packages/spine/tests/test_member_record.py"
+    },
+    "module:packages.spine.tests.test_member_record_correction": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_record_correction.py",
+      "sha256": "32d4522cf0010ae307dca69f48ab0ff2126ff65ca1710617e01cbcd6ede25bbf",
+      "origin": "Bounded own-record preparation; original bindings preserved",
+      "logical_path": "packages/spine/tests/test_member_record_correction.py"
+    },
+    "module:packages.spine.tests.test_member_record_cursor_bounds": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/review-root/test_member_record_cursor_bounds.py",
+      "sha256": "583d199f9290330381f57cc90334efe19a14516ffd9d936937fd18fa299c60cd",
+      "origin": "Bounded own-record preparation; original bindings preserved",
+      "logical_path": "packages/spine/tests/test_member_record_cursor_bounds.py"
+    },
+    "own-record-read-grants": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/read-grants.sql",
+      "sha256": "d88bce687460930de2bb7f261315f17f72e865ba5faa3022fbea340d820b2f86",
+      "origin": "Bounded own-record preparation; original bindings preserved"
+    },
+    "own-record-audit-faults": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/fixture.sql",
+      "sha256": "9cb1cc94ef29013996ecfe13eb9e39f592aaf9392b0950933d02a586168ddd59",
+      "origin": "Bounded own-record preparation; original bindings preserved"
+    },
+    "evidence:own-record-source-checks": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/source-checks-v2.json",
+      "sha256": "309b30ec9371a2b482edfdd7017cd2b26ec7a7a59900829bb596b87cf8b9adcd",
+      "origin": "Bounded own-record preparation; original bindings preserved"
+    },
+    "evidence:own-record-base-inputs": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/base-inputs.json",
+      "sha256": "d6a300840f315f5c1dde514b84f94518c226f6f41738c633b0fac664b5dc5f44",
+      "origin": "Bounded own-record preparation; original bindings preserved"
+    },
+    "module:packages.spine.tests.test_member_record_assembly": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/review-root/test_member_record_assembly.py",
+      "sha256": "89990d54498099029fbc7298190a983e0a9c8106de963f88b133445f3692bd45",
+      "logical_path": "packages/spine/tests/test_member_record_assembly.py",
+      "origin": "Root first-case app assembly regression; no test router insertion"
+    },
+    "cache:vitest:package": {
+      "path": "web/node_modules/vitest/package.json",
+      "sha256": "caa41f04799bd42f3cfd100c4282e630d77ffc7deb1e7e4927794fcb7f137f34",
+      "origin": "cached dependency metadata; not a full dependency integrity census"
+    },
+    "cache:vite:package": {
+      "path": "web/node_modules/vite/package.json",
+      "sha256": "cc205a705dc4cb59ffeb0a16509437b05b31498773a1244747ce786c91f47e8b",
+      "origin": "cached dependency metadata; not a full dependency integrity census"
+    },
+    "cache:typescript:package": {
+      "path": "web/node_modules/typescript/package.json",
+      "sha256": "822ef7ca6452205657b6288b066481ecf508bfbf43455d715cf7d3ec457561e6",
+      "origin": "cached dependency metadata; not a full dependency integrity census"
+    },
+    "cache:typescript/bin/tsc": {
+      "path": "web/node_modules/typescript/bin/tsc",
+      "sha256": "8d5fa5bd883fec0979fc2004f1fe1d99aef40570155d550eadc0b03b55513bf0",
+      "origin": "explicit cached tool/library entrypoint"
+    },
+    "cache:typescript/lib/tsc.js": {
+      "path": "web/node_modules/typescript/lib/tsc.js",
+      "sha256": "2cffde0b8c6760dfb0b5b0382bbb7e00ba6a8b2d981b9205b256a700a481d983",
+      "origin": "explicit cached tool/library entrypoint"
+    },
+    "cache:typescript/lib/_tsc.js": {
+      "path": "web/node_modules/typescript/lib/_tsc.js",
+      "sha256": "e8f349eabd48486bdb2bf9dc1a00c89d58297270c54b745838879e2859194419",
+      "origin": "explicit cached tool/library entrypoint"
+    },
+    "cache:vitest/vitest.mjs": {
+      "path": "web/node_modules/vitest/vitest.mjs",
+      "sha256": "39db22f579acf5639bbb17a261408debbde03f4692c0c439e77e7f13aeba74d6",
+      "origin": "explicit cached tool/library entrypoint"
+    },
+    "cache:vitest/dist/cli.js": {
+      "path": "web/node_modules/vitest/dist/cli.js",
+      "sha256": "2aa6bcb906e952ee722fe631dd34c9f87d28e4244716197156c6274d17f28aac",
+      "origin": "explicit cached tool/library entrypoint"
+    },
+    "cache:vite/dist/node/index.js": {
+      "path": "web/node_modules/vite/dist/node/index.js",
+      "sha256": "c7ea52906f843318d7971209ce62bd24bab60590275e8f415c5564fa35cb82dc",
+      "origin": "explicit cached tool/library entrypoint"
+    },
+    "module:member_record_http_fixture": {
+      "path": "exchange/member-record-http-integration-2026-09-15/fixture.py",
+      "sha256": "5d64c1ebef6d3655f5a94b21b0c59a335d7fd7b0a5064b0576269cdf9b01143b"
+    },
+    "web:src/MemberRecordHttp.test.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/MemberRecordHttp.test.ts",
+      "sha256": "6f9fb5f1a4b32b26153055c420e04027e2edb8195fe1e28b2a427c28558f6fa0"
+    },
+    "web:src/memberRecord.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/memberRecord.ts",
+      "sha256": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929"
+    },
+    "web:src/memberReporting.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/memberReporting.ts",
+      "sha256": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae"
+    },
+    "web:src/reportSession.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/reportSession.ts",
+      "sha256": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc"
+    },
+    "web:src/reportSubmission.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/reportSubmission.ts",
+      "sha256": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45"
+    },
+    "web:package.json": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/package.json",
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+    },
+    "web:tsconfig.json": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/tsconfig.json",
+      "sha256": "a42f31c887e3ddcaab291965d8b3849c950b9bd13a42e592b398bf3dc821e6bd"
+    },
+    "web:vitest.config.mts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/vitest.config.mts",
+      "sha256": "e1ed96ccd6884ba91adf2aa7cbfa2dfa3125ecf5309308771a5a80a22ecf7313"
+    },
+    "provenance:exchange/member-record-http-integration-2026-09-15/base-run-focus-v3.py": {
+      "path": "exchange/member-record-http-integration-2026-09-15/base-run-focus-v3.py",
+      "sha256": "7a2acd29f0b577b318fec0ae137f8bd9e1076020a5435125a65a4834e5043945"
+    },
+    "provenance:exchange/member-record-http-integration-2026-09-15/base-focus-v3-inputs.json": {
+      "path": "exchange/member-record-http-integration-2026-09-15/base-focus-v3-inputs.json",
+      "sha256": "3ea66a937bac16802bce82b56405b60442d85b86a71291b5ef3aee941acdb849"
+    },
+    "provenance:exchange/member-record-http-integration-2026-09-15/base-assembled-inputs.json": {
+      "path": "exchange/member-record-http-integration-2026-09-15/base-assembled-inputs.json",
+      "sha256": "eeb3356e4bee47404d2a298c9a2b13e49b78f05322f2f070f99d8fc6503acadc"
+    },
+    "provenance:exchange/member-record-http-integration-2026-09-15/tests-before-harness.json": {
+      "path": "exchange/member-record-http-integration-2026-09-15/tests-before-harness.json",
+      "sha256": "1df2ba86e23695dee6e1c545fbe640aa5a2ba8069567cc1fbec1fa0c0b168184"
+    },
+    "provenance:exchange/member-own-record-foundation-2026-09-15/backend/README.md": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/README.md",
+      "sha256": "90dd3169028fbdffa4bd38f6e65353998339e1d3b2fc415da5b771ef3d29d7f8"
+    },
+    "provenance:exchange/member-own-record-foundation-2026-09-15/backend/ASSEMBLED-EVIDENCE.json": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/ASSEMBLED-EVIDENCE.json",
+      "sha256": "2f0495320e002f72760f957977f9274ea51ec32ac14705d24b3523dfad117b48"
+    },
+    "provenance:exchange/member-own-record-foundation-2026-09-15/client/EVIDENCE.json": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/client/EVIDENCE.json",
+      "sha256": "f478fb06a4cd491a10e7d1da07e14fc6f51091d7002c13e11e10330d064f2938"
+    },
+    "provenance:exchange/member-own-record-foundation-2026-09-15/client/REFERENCE-SUCCESSOR.json": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/client/REFERENCE-SUCCESSOR.json",
+      "sha256": "efb8fd57596bf2fa618156d78acde7c1ecf090cb483d10c7b631bfc4ab887a83"
+    },
+    "predecessor-manifest": {
+      "path": "exchange/member-record-http-integration-2026-09-15/runtime-sources.json",
+      "sha256": "06579f803e706f1cb836a23328153733310b14e74047ce4a518b3636da10c1ed"
+    },
+    "host-review-manifest": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/REVIEW-INPUTS.json",
+      "sha256": "0b17c0aa653e831075d33b2b474c9622e7d5134b335077300850a05e4a6cb5e2"
+    },
+    "module:member_record_ui_http_fixture": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/fixture.py",
+      "sha256": "44423546af0239105037d9acca0436be8be31ccbb6a50613ccaa4701a5da73f8"
+    },
+    "ui-web:src/MemberRecordRoute.tsx": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordRoute.tsx",
+      "sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401"
+    },
+    "ui-web:src/MemberRecord.test.tsx": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecord.test.tsx",
+      "sha256": "788e0e5efe6bfd586714748acf7dc6357e9713a4af3c35673f32e55aa5dd0790"
+    },
+    "ui-web:src/MemberRecordBody.test.tsx": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordBody.test.tsx",
+      "sha256": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc"
+    },
+    "ui-web:src/MemberRecordBody.tsx": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/MemberRecordBody.tsx",
+      "sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5"
+    },
+    "ui-web:src/Presentation.test.tsx": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/Presentation.test.tsx",
+      "sha256": "8fa3d2656758a11d702d63aead0556e6afe9f04bdfafc098aef99c8f16ec664b"
+    },
+    "ui-web:src/MemberReport.tsx": {
+      "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/candidate01/inputs/web/src/MemberReport.tsx",
+      "sha256": "bf12fc0c92e81de9349d5d87c99d3ecdb735359d4039382917c963d1bcc7eea7"
+    },
+    "ui-web:src/ReportPage.tsx": {
+      "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/candidate01/inputs/web/src/ReportPage.tsx",
+      "sha256": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94"
+    },
+    "ui-web:src/MemberRecordUiHttp.test.tsx": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/web/src/MemberRecordUiHttp.test.tsx",
+      "sha256": "c8b9cc5d3525fd6b83f731ae694f9aa39dd3247942e6796dc970fc469d24ba45"
+    },
+    "ui-web:src/memberRecord.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/memberRecord.ts",
+      "sha256": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929"
+    },
+    "ui-web:src/memberReporting.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/memberReporting.ts",
+      "sha256": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae"
+    },
+    "ui-web:src/reportSession.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/reportSession.ts",
+      "sha256": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc"
+    },
+    "ui-web:src/reportSubmission.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/reportSubmission.ts",
+      "sha256": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45"
+    },
+    "ui-web:package.json": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/package.json",
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+    },
+    "ui-web:tsconfig.json": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/web/tsconfig.json",
+      "sha256": "08f7a26d7c03ea6ddb0324f8e417331aa5904fb784141da2c4811b6c171c7ec5"
+    },
+    "ui-web:vitest.config.mts": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/web/vitest.config.mts",
+      "sha256": "5ca02fb7d2eb93d1a3f580829aeba3d87c5ac6129402bca136b490c2a2dcca93"
+    },
+    "retry-focus-web:src/MemberReport.tsx": {
+      "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReport.tsx",
+      "sha256": "536b1a9087adad728b65be6bf56ab8b13af85872bcf443971305f4c4d53da2ef"
+    }
+  },
+  "imports": {
+    "packages": "module:packages",
+    "packages.spine": "module:packages.spine",
+    "packages.spine.api": "module:packages.spine.api",
+    "packages.spine.api.app": "module:packages.spine.api.app",
+    "packages.spine.api.console_api": "module:packages.spine.api.console_api",
+    "packages.spine.api.db": "module:packages.spine.api.db",
+    "packages.spine.api.member_session": "module:packages.spine.api.member_session",
+    "packages.spine.api.oidc": "module:packages.spine.api.oidc",
+    "packages.spine.api.session": "module:packages.spine.api.session",
+    "packages.spine.approval_lock": "module:packages.spine.approval_lock",
+    "packages.spine.assign": "module:packages.spine.assign",
+    "packages.spine.assign.store": "module:packages.spine.assign.store",
+    "packages.spine.console": "module:packages.spine.console",
+    "packages.spine.console.dispatch_read": "module:packages.spine.console.dispatch_read",
+    "packages.spine.console.dispatch_review": "module:packages.spine.console.dispatch_review",
+    "packages.spine.console.escalation_read": "module:packages.spine.console.escalation_read",
+    "packages.spine.console.freeze_review": "module:packages.spine.console.freeze_review",
+    "packages.spine.console.holds": "module:packages.spine.console.holds",
+    "packages.spine.console.holds_review": "module:packages.spine.console.holds_review",
+    "packages.spine.console.ledger": "module:packages.spine.console.ledger",
+    "packages.spine.console.notice_read": "module:packages.spine.console.notice_read",
+    "packages.spine.console.posture": "module:packages.spine.console.posture",
+    "packages.spine.console.quarantine_read": "module:packages.spine.console.quarantine_read",
+    "packages.spine.console.quarantine_review": "module:packages.spine.console.quarantine_review",
+    "packages.spine.console.queue": "module:packages.spine.console.queue",
+    "packages.spine.correction_origin": "module:packages.spine.correction_origin",
+    "packages.spine.criteria": "module:packages.spine.criteria",
+    "packages.spine.criteria.expand": "module:packages.spine.criteria.expand",
+    "packages.spine.criteria.people": "module:packages.spine.criteria.people",
+    "packages.spine.escalation": "module:packages.spine.escalation",
+    "packages.spine.intake": "module:packages.spine.intake",
+    "packages.spine.intake.damper": "module:packages.spine.intake.damper",
+    "packages.spine.intake.intake": "module:packages.spine.intake.intake",
+    "packages.spine.intake.receipt_intake": "module:packages.spine.intake.receipt_intake",
+    "packages.spine.intake.tripwire": "module:packages.spine.intake.tripwire",
+    "packages.spine.intake.worker": "module:packages.spine.intake.worker",
+    "packages.spine.notify": "module:packages.spine.notify",
+    "packages.spine.notify.approval_review": "module:packages.spine.notify.approval_review",
+    "packages.spine.notify.cascade": "module:packages.spine.notify.cascade",
+    "packages.spine.notify.compose": "module:packages.spine.notify.compose",
+    "packages.spine.notify.confession": "module:packages.spine.notify.confession",
+    "packages.spine.notify.correction": "module:packages.spine.notify.correction",
+    "packages.spine.notify.dispatch": "module:packages.spine.notify.dispatch",
+    "packages.spine.notify.draft": "module:packages.spine.notify.draft",
+    "packages.spine.notify.freeze": "module:packages.spine.notify.freeze",
+    "packages.spine.notify.lifecycle": "module:packages.spine.notify.lifecycle",
+    "packages.spine.notify.notice_action_review": "module:packages.spine.notify.notice_action_review",
+    "packages.spine.notify.provider": "module:packages.spine.notify.provider",
+    "packages.spine.notify.reassess": "module:packages.spine.notify.reassess",
+    "packages.spine.notify.restore_reach": "module:packages.spine.notify.restore_reach",
+    "packages.spine.notify.restore_reach_review": "module:packages.spine.notify.restore_reach_review",
+    "packages.spine.notify.send": "module:packages.spine.notify.send",
+    "packages.spine.notify.sms": "module:packages.spine.notify.sms",
+    "packages.spine.notify.templates": "module:packages.spine.notify.templates",
+    "packages.spine.notify.token": "module:packages.spine.notify.token",
+    "packages.spine.paging": "module:packages.spine.paging",
+    "packages.spine.pii": "module:packages.spine.pii",
+    "packages.spine.proof": "module:packages.spine.proof",
+    "packages.spine.proof.export": "module:packages.spine.proof.export",
+    "packages.spine.proof.verify": "module:packages.spine.proof.verify",
+    "packages.spine.protect": "module:packages.spine.protect",
+    "packages.spine.reasons": "module:packages.spine.reasons",
+    "packages.spine.route": "module:packages.spine.route",
+    "packages.spine.route.apply": "module:packages.spine.route.apply",
+    "packages.spine.route.resolve": "module:packages.spine.route.resolve",
+    "packages.spine.statespec": "module:packages.spine.statespec",
+    "packages.spine.statespec.model": "module:packages.spine.statespec.model",
+    "packages.spine.store": "module:packages.spine.store",
+    "packages.spine.store.anchor": "module:packages.spine.store.anchor",
+    "packages.spine.store.envelope": "module:packages.spine.store.envelope",
+    "packages.spine.store.fold": "module:packages.spine.store.fold",
+    "packages.spine.store.fold_receipts": "module:packages.spine.store.fold_receipts",
+    "packages.spine.store.merkle": "module:packages.spine.store.merkle",
+    "packages.spine.tenancy": "module:packages.spine.tenancy",
+    "packages.spine.terminal_holds": "module:packages.spine.terminal_holds",
+    "packages.spine.tests": "module:packages.spine.tests",
+    "packages.spine.tests.test_member_report_binding": "module:packages.spine.tests.test_member_report_binding",
+    "packages.spine.tests.test_member_report_lock_wait": "module:packages.spine.tests.test_member_report_lock_wait",
+    "packages.spine.triage": "module:packages.spine.triage",
+    "packages.spine.triage.ratify": "module:packages.spine.triage.ratify",
+    "packages.spine.triage.release": "module:packages.spine.triage.release",
+    "packages.spine.understand": "module:packages.spine.understand",
+    "packages.spine.understand.client": "module:packages.spine.understand.client",
+    "packages.spine.understand.contracts": "module:packages.spine.understand.contracts",
+    "packages.spine.understand.health_store": "module:packages.spine.understand.health_store",
+    "packages.spine.understand.pipeline": "module:packages.spine.understand.pipeline",
+    "packages.spine.understand.prompts": "module:packages.spine.understand.prompts",
+    "packages.spine.understand.provider": "module:packages.spine.understand.provider",
+    "packages.spine.understand.router": "module:packages.spine.understand.router",
+    "packages.spine.understand.runs": "module:packages.spine.understand.runs",
+    "packages.spine.understand.spend": "module:packages.spine.understand.spend",
+    "packages.spine.understand.taxonomy": "module:packages.spine.understand.taxonomy",
+    "packages.spine.verification": "module:packages.spine.verification",
+    "packages.spine.walk": "module:packages.spine.walk",
+    "packages.spine.window": "module:packages.spine.window",
+    "packages.spine.worker": "module:packages.spine.worker",
+    "packages.spine.workorder": "module:packages.spine.workorder",
+    "packages.spine.workorder.contract": "module:packages.spine.workorder.contract",
+    "packages.spine.api.member_record": "module:packages.spine.api.member_record",
+    "packages.spine.tests.test_member_record": "module:packages.spine.tests.test_member_record",
+    "packages.spine.tests.test_member_record_correction": "module:packages.spine.tests.test_member_record_correction",
+    "packages.spine.tests.test_member_record_cursor_bounds": "module:packages.spine.tests.test_member_record_cursor_bounds",
+    "packages.spine.tests.test_member_record_assembly": "module:packages.spine.tests.test_member_record_assembly",
+    "member_record_http_fixture": "module:member_record_http_fixture",
+    "member_record_ui_http_fixture": "module:member_record_ui_http_fixture"
+  },
+  "sql_order": [
+    "historical-sql:0001_tenants_and_rls.sql",
+    "historical-sql:0002_sealed_store.sql",
+    "historical-sql:0003_cards_and_tuple.sql",
+    "historical-sql:0004_intake_and_cures.sql",
+    "historical-sql:0005_releases.sql",
+    "historical-sql:0006_approvals_and_projections.sql",
+    "historical-sql:0007_retention_and_residue.sql",
+    "historical-sql:0008_intake_read_paths.sql",
+    "historical-sql:0009_anchor_resolution.sql",
+    "historical-sql:0010_overflow_channel.sql",
+    "historical-sql:0011_content_keys.sql",
+    "historical-sql:0012_burst_deferral.sql",
+    "historical-sql:0013_triage_floor.sql",
+    "historical-sql:0014_triage_read_paths.sql",
+    "historical-sql:0015_console_read_path.sql",
+    "historical-sql:0016_queue_is_cards.sql",
+    "historical-sql:0017_console_definer_view.sql",
+    "historical-sql:0018_one_triage_order.sql",
+    "historical-sql:0019_queue_honesty.sql",
+    "historical-sql:0020_overflow_is_visible.sql",
+    "historical-sql:0021_shred_from_the_record.sql",
+    "historical-sql:0022_no_phantom_cards.sql",
+    "historical-sql:0023_backlog_says_deferred.sql",
+    "historical-sql:0024_the_queue_filters_early.sql",
+    "historical-sql:0025_raw_is_not_understood.sql",
+    "historical-sql:0026_declined_is_not_understood.sql",
+    "historical-sql:0027_the_comment_says_four_states.sql",
+    "historical-sql:0028_the_evidence_and_its_read_time_shield.sql",
+    "historical-sql:0029_the_shield_learns_about_shredding.sql",
+    "historical-sql:0030_the_shred_follows_the_ancestry.sql",
+    "historical-sql:0031_the_graph_release.sql",
+    "historical-sql:0032_the_synthetic_campus_graph.sql",
+    "historical-sql:0033_the_quarantine_follows_the_edges.sql",
+    "historical-sql:0034_the_type_gate_survives_replica_mode.sql",
+    "historical-sql:0035_the_ri_hardening_becomes_a_law.sql",
+    "historical-sql:0036_the_class_gate_the_law_actually_names.sql",
+    "historical-sql:0037_the_third_companion_and_a_real_confidence.sql",
+    "historical-sql:0038_the_queue_owes_the_implicated_chain_its_silence.sql",
+    "historical-sql:0039_in_force_means_most_recently_ratified.sql",
+    "historical-sql:0040_the_work_order_store.sql",
+    "historical-sql:0041_the_coherence_law_walked_back_in.sql",
+    "historical-sql:0042_an_abandoned_draft_never_crossed.sql",
+    "historical-sql:0043_a_node_id_is_a_name_and_two_corrections.sql",
+    "historical-sql:0044_the_cure_recreated_its_own_defect_one_field_over.sql",
+    "historical-sql:0045_one_law_both_engines_read_the_same.sql",
+    "historical-sql:0046_the_hardening_stops_naming_its_tables.sql",
+    "historical-sql:0047_the_hardening_stops_naming_its_schema.sql",
+    "historical-sql:0048_the_assignment_and_the_restraint.sql",
+    "historical-sql:0049_the_incumbent_and_the_person_i_left_out.sql",
+    "historical-sql:0050_the_memberships_mirror.sql",
+    "historical-sql:0051_the_map_assembled_across_relations.sql",
+    "historical-sql:0052_the_expansion_law_reaches_its_reader.sql",
+    "historical-sql:0053_the_replace_erased_what_0033_warned_about.sql",
+    "historical-sql:0054_a_declaration_is_the_members_own.sql",
+    "historical-sql:0055_a_revocation_can_be_made_but_not_moved.sql",
+    "historical-sql:0056_one_live_declaration_per_thing.sql",
+    "historical-sql:0057_the_snapshot_says_what_it_counts.sql",
+    "historical-sql:0058_the_digest_binds_the_recipient_set.sql",
+    "historical-sql:0059_the_threshold_set_and_what_the_digest_does_not_cover.sql",
+    "historical-sql:0060_the_ratified_thresholds_are_named_not_denied.sql",
+    "historical-sql:0061_the_quotation_is_the_whole_row.sql",
+    "historical-sql:0062_the_content_law_is_total.sql",
+    "historical-sql:0063_what_the_alphabet_does_and_what_it_does_not.sql",
+    "historical-sql:0064_one_live_token_per_authorization.sql",
+    "historical-sql:0065_the_token_inherits_postgres_rendering.sql",
+    "historical-sql:0066_the_breaker_holds_state.sql",
+    "historical-sql:0067_the_kill_switch_and_the_cap_are_stored.sql",
+    "historical-sql:0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql",
+    "historical-sql:0069_the_machine_can_finally_reach_a_person.sql",
+    "historical-sql:0070_one_delivery_truth_with_its_guards.sql",
+    "historical-sql:0071_the_whole_tuple_and_the_members_withdrawal.sql",
+    "historical-sql:0072_the_whole_tuple_means_the_whole_tuple.sql",
+    "historical-sql:0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql",
+    "historical-sql:0074_the_columns_say_only_what_a_fetch_can_prove.sql",
+    "historical-sql:0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql",
+    "historical-sql:0076_the_rulings_become_rows.sql",
+    "historical-sql:0077_a_notice_can_end_and_its_held_rows_end_with_it.sql",
+    "historical-sql:0078_the_founders_pivot_reaches_the_intake_vocabulary.sql",
+    "historical-sql:0079_the_refusal_gets_its_word.sql",
+    "historical-sql:0080_the_model_spend_has_a_ceiling.sql",
+    "historical-sql:0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql",
+    "historical-sql:0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql",
+    "historical-sql:0083_the_gravest_switch_learns_who_and_why.sql",
+    "historical-sql:0084_the_assignment_learns_its_words.sql",
+    "historical-sql:0085_the_six_send_classes_are_named.sql",
+    "historical-sql:0086_the_lineage_split_a_confession_is_not_an_assessment.sql",
+    "historical-sql:0087_one_sealed_correction_is_confessed_once.sql",
+    "historical-sql:0088_the_one_inbound_edge_an_esp_accept_needs.sql",
+    "historical-sql:0089_the_accept_moment_stops_moving.sql",
+    "historical-sql:0090_one_store_for_one_law_the_other_is_dead.sql",
+    "historical-sql:0091_the_restore_reach_slate_becomes_rows.sql",
+    "historical-sql:0092_the_seat_gets_a_witnessed_name.sql",
+    "historical-sql:0093_the_tied_throws_learn_their_order.sql",
+    "historical-sql:0094_the_last_inch_gets_its_word_and_its_seal.sql",
+    "historical-sql:0095_the_last_inch_gets_closed_by_a_name.sql",
+    "historical-sql:0096_the_staged_seals_learn_their_order.sql",
+    "historical-sql:0097_one_rail_item_per_notice.sql",
+    "historical-sql:0098_the_heartbeat_leaves_one_honest_mark.sql",
+    "historical-sql:0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+    "historical-sql:0100_the_overflow_column_learns_the_founders_sms.sql",
+    "historical-sql:0101_the_quarantine_learns_who_put_a_report_back.sql",
+    "historical-sql:0102_the_re_admission_gets_its_word.sql",
+    "historical-sql:0103_the_words_a_person_reads_have_a_release.sql",
+    "historical-sql:0104_the_words_a_frightened_person_reads_are_his.sql",
+    "historical-sql:0105_the_mind_is_routed_by_ratified_rows.sql",
+    "historical-sql:0106_the_signed_words_cannot_move.sql",
+    "historical-sql:0107_a_stated_line_must_be_visible.sql",
+    "historical-sql:0108_the_seal_carries_the_model_that_answered.sql",
+    "historical-sql:0109_a_stated_line_may_not_reverse_itself.sql",
+    "historical-sql:0110_one_dead_letter_per_destroyed_report.sql",
+    "historical-sql:0111_a_node_id_is_not_a_way_to_reach_a_person.sql",
+    "historical-sql:0112_the_appeal_cannot_be_removed.sql",
+    "historical-sql:0113_card_deadline_floors_the_queue.sql",
+    "historical-sql:0114_the_card_lands_before_the_mind_concludes.sql",
+    "historical-sql:0115_the_clock_over_waiting.sql",
+    "historical-sql:0116_the_role_that_rls_binds.sql",
+    "historical-sql:0117_the_meter_tells_the_truth.sql",
+    "historical-sql:0118_the_window_hour.sql",
+    "historical-sql:0119_the_campus_window.sql",
+    "historical-sql:0120_the_page_lane.sql",
+    "historical-sql:0121_the_high_need_arm.sql",
+    "historical-sql:0122_the_assignment_grows_up.sql",
+    "historical-sql:0123_the_second_ratification_names_the_first.sql",
+    "historical-sql:0124_the_review_opening_stays_private.sql",
+    "historical-sql:0125_the_switch_names_its_actual_episode.sql",
+    "historical-sql:0126_committed_cards_keep_their_holds.sql",
+    "historical-sql:0127_correction_snapshot_origin.sql",
+    "historical-sql:0128_fold_outcomes_keep_their_actual_source.sql",
+    "historical-sql:0131_report_origins_do_not_move.sql",
+    "historical-sql:receipt_engagement.sql",
+    "member-sql",
+    "fixture-sql",
+    "insert-witness-sql",
+    "own-record-read-grants",
+    "own-record-audit-faults"
+  ],
+  "scope": "Two actual UI-to-HTTP/PG journeys plus 36 unchanged finite frontend regressions; no backend, schema or provider change.",
+  "operator_session_binding": "Preserves prior session-claim-uuid-cure selection; older operator-session entry in member backend test manifest is not overlaid.",
+  "limits": {
+    "parent_seconds": 210,
+    "child_seconds": 110,
+    "cleanup_command_seconds": 30,
+    "app_statement_seconds": 8,
+    "app_lock_seconds": 7,
+    "types_seconds": 25,
+    "vitest_seconds": 50,
+    "http_request_seconds": 8,
+    "child_group_term_seconds": 3,
+    "child_reap_seconds": 5
+  },
+  "python": {
+    "path": "/private/tmp/libration-r6-py312-olh27u7l/bin/python",
+    "version": "3.12.14",
+    "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "external_inputs": {
+    "node": {
+      "path": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "sha256": "18e387c90ab8a8400183e8bdd396376e1e875b91b4c874b894dcade7b35bf572"
+    },
+    "python": {
+      "path": "/private/tmp/libration-r6-py312-olh27u7l/bin/python",
+      "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+    }
+  },
+  "cached_package_versions": {
+    "typescript": "5.9.3",
+    "vitest": "4.1.10",
+    "vite": "8.2.0"
+  },
+  "web": {
+    "src/MemberRecordRoute.tsx": "ui-web:src/MemberRecordRoute.tsx",
+    "src/MemberRecord.test.tsx": "ui-web:src/MemberRecord.test.tsx",
+    "src/MemberRecordBody.test.tsx": "ui-web:src/MemberRecordBody.test.tsx",
+    "src/MemberRecordBody.tsx": "ui-web:src/MemberRecordBody.tsx",
+    "src/Presentation.test.tsx": "ui-web:src/Presentation.test.tsx",
+    "src/MemberReport.tsx": "retry-focus-web:src/MemberReport.tsx",
+    "src/ReportPage.tsx": "ui-web:src/ReportPage.tsx",
+    "src/MemberRecordUiHttp.test.tsx": "ui-web:src/MemberRecordUiHttp.test.tsx",
+    "src/memberRecord.ts": "ui-web:src/memberRecord.ts",
+    "src/memberReporting.ts": "ui-web:src/memberReporting.ts",
+    "src/reportSession.ts": "ui-web:src/reportSession.ts",
+    "src/reportSubmission.ts": "ui-web:src/reportSubmission.ts",
+    "package.json": "ui-web:package.json",
+    "tsconfig.json": "ui-web:tsconfig.json",
+    "vitest.config.mts": "ui-web:vitest.config.mts"
+  },
+  "selection": "Explicit four files: original18 body +14 host +4 presentation +2 UI HTTP journeys. No test discovery outside these.",
+  "runtime_qualification": "Prospective; jsdom/Node cookie bridge, not native browser policy or visibility qualification. Audit staging is not sealing.",
+  "retry_successor": "Only report-screen selection changes to the exact retry-focus successor; two independent source reviews pending, no runtime authorization inferred."
+}

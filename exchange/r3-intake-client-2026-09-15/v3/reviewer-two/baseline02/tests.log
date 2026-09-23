@@ -1,0 +1,54 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v3/reviewer-two/baseline02/web
+
+ ↓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission
+ ↓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately
+ ↓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty
+ ↓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt
+ ↓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses
+ ↓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity
+ ↓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit
+ ↓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission
+ ↓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt
+ ↓ src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information
+ ↓ src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately
+ ↓ src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind
+ ↓ src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending
+ ↓ src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes
+ ↓ src/ReportPage.test.tsx > bounds a missing response without losing the request and ignores a late older attempt
+ ↓ src/ReportPage.test.tsx > bounds stalled response parsing and clears the timer after successful receipt
+ × src/TimeoutRaces.test.tsx > timeout-induced abort rejection leaves affirmative-only input retryable with status focus and no automatic call 97ms
+   → expected 'sending' to be 'uncertain' // Object.is equality
+ ↓ src/TimeoutRaces.test.tsx > a timeout does not move focus from navigation and still exposes an explicit usable retry
+ ↓ src/TimeoutRaces.test.tsx > two timed-out attempts cannot overwrite an explicit later report through an old body or rejected transport
+ ↓ src/TimeoutRaces.test.tsx > a completely validated receipt before expiry clears the timer and never aborts later
+ ↓ src/TimeoutRaces.test.tsx > timeout wins when a valid response is scheduled behind it at the same fake-clock instant
+ ↓ src/TimeoutRaces.test.tsx > early http-failure clears its timer without a false saved claim or later automatic retry
+ ↓ src/TimeoutRaces.test.tsx > early invalid-receipt clears its timer without a false saved claim or later automatic retry
+ ↓ src/TimeoutRaces.test.tsx > early body-rejection clears its timer without a false saved claim or later automatic retry
+ ↓ src/TimeoutRaces.test.tsx > unmounted expiry retains uncertainty for remount without stealing focused navigation
+
+ Test Files  1 failed | 1 skipped (2)
+      Tests  1 failed | 24 skipped (25)
+   Start at  14:30:29
+   Duration  1.06s (transform 117ms, setup 0ms, import 317ms, tests 98ms, environment 1.39s)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/TimeoutRaces.test.tsx > timeout-induced abort rejection leaves affirmative-only input retryable with status focus and no automatic call
+AssertionError: expected 'sending' to be 'uncertain' // Object.is equality
+
+Expected: "uncertain"
+Received: "sending"
+
+ ❯ src/TimeoutRaces.test.tsx:42:37
+     40|   expect(transport).toHaveBeenCalledTimes(1)
+     41|   await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+     42|   expect(owner.getSnapshot().phase).toBe('uncertain')
+       |                                     ^
+     43|   expect(owner.getSnapshot().request).toBe(frozen)
+     44|   expect(frozen?.content_text).toBe('')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

@@ -1,0 +1,13 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/run_db-enabled.py
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[3]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'c8f82c2d9f7ae450741f46287ad439a4bf803ffaf8c25589b803a4719b77a2b6'
++SELECTION = HERE / 'SELECTION-enabled.json'
++SELECTION_SHA = '86653472bd77f193d65528f49da64c634b5b3636a045053491ecba60bb7ebe1c'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

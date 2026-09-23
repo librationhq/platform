@@ -1,0 +1,33 @@
+{
+  "source_manifest_sha256": "de40bef4ba3ff5520ef27b154617ee5acdce98fd48d36dd01508e06b9352a8de",
+  "runner_sha256": "d0fe5ed5795373eaf3ec73f89f5ddef0b9561597252eabc18723e095b97981ab",
+  "inputs_sha256": "8d460bd034acceb03dea82a974328432faaef149ea41733b03c7feeee53a1dc8",
+  "input_count": 257,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "migrations": 127,
+  "seconds": 48.98188216693234,
+  "tests_run": 5,
+  "all_selected_successful": true,
+  "current_witnesses": [
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK",
+    "packages.spine.tests.test_terminal_holds.CorrectionDependency.test_direct_correction_preserves_current_and_unimplemented_g4_boundaries"
+  ],
+  "current_witness_failures": [],
+  "historical_characterization": [],
+  "failures_and_errors": [],
+  "skips": [],
+  "lifecycle": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "owned_worker_absent": true,
+  "post_run_hashes_unchanged": true
+}

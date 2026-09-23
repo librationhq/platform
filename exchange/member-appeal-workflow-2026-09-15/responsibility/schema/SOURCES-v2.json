@@ -1,0 +1,28 @@
+{
+  "maker": "/root/member_record_client_review_two",
+  "scope": "T0/off-cliff unnumbered prospective schema successor; no execution or self approval",
+  "date": "2026-09-16",
+  "predecessor": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.prospective.sql",
+    "sha256": "93df386e72981d690d5263f535e7f08d8e22b51e1c2cbb09ebd9a7c3d7ed00fe"
+  },
+  "change": "Add required revision_staging_id correlation for every revision; no FK or authority claim. Initial SQL comment shortened only to preserve combined 450-word limit. All other semantics and columns unchanged.",
+  "root_service_boundary": "Same-tenant exact source/actor correlation is validated before each append; staging references are provenance, not proof.",
+  "prior_input_manifest": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/SOURCES.json",
+    "sha256": "36d98a837947be786f8b44f5ff346c5f1ac636eb6c2f14b5b1c3e5f7b2c735d2"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v2.prospective.sql",
+      "sha256": "b3eb64c4ea58b4defb08b70b331e61201b64b70f0aa2f6b896884b853ca45e4c",
+      "bytes": 5049
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/README.md",
+      "sha256": "10e6686a70c9c6e5f2b1dadd2fb8c0c5eb683e7894a3978a3ce875fe6dd4f081",
+      "bytes": 318
+    }
+  ],
+  "status": "complete source for independent review; no runtime"
+}

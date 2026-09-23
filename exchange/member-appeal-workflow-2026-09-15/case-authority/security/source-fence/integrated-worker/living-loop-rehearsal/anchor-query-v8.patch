@@ -1,0 +1,99 @@
+--- run_db-v7.py
++++ run_db-v8.py
+@@ -16,9 +16,9 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[6]
+-OUTPUT = HERE / 'run06'
+-SELECTION = HERE / 'SELECTION-v7.json'
+-SELECTION_SHA = 'e4833aa18d87667e289d7a5ee02da1a5b8078b50a6dd1594bbbf680b3abcd76a'
++OUTPUT = HERE / 'run07'
++SELECTION = HERE / 'SELECTION-v8.json'
++SELECTION_SHA = '1005e92c4bb5e9b89bcdd7f9ba795a5c3e84745ea174e32c4646ab23427bd319'
+ DOCKER = '/usr/local/bin/docker'
+ DOCKER_SHA = 'e3d9f77f123981d274c1d8d37376ac857b84997a77d40d7d2ec25d99df8b5743'
+ DOCKER_HOST = 'unix:///Users/deepankerseth/.docker/run/docker.sock'
+@@ -117,6 +117,11 @@
+                   successor['publisher_outcome_review'], successor['receipt_outcome_review'],
+                   *prep['evidence'].values(), *selection['review_inputs']]:
+         bind(entry)
++    query_inputs = {key: bind(item) for key, item in selection['anchor_query'].items()}
++    query_manifest = json.loads(Path(query_inputs['manifest']['path']).read_text())
++    for item in query_manifest['files']:
++        snapshot(item['path'], item['sha256'])
++    selection['query_inputs'] = query_inputs
+     oidc_result = manifest(selection['oidc_cure_result'])
+     if oidc_result.get('passed') is not True or oidc_result.get('tests_completed') is not True:
+         raise RuntimeError('The selected OIDC cure has not completed its regression qualification.')
+@@ -164,7 +169,7 @@
+         {'path': DOCKER, 'sha256': DOCKER_SHA},
+         *runtime['files'], *runtime['wheels'], *runtime['installation_evidence'],
+         *runtime['host_system']['evidence'],
+-        *selection['public_ca_files'],
++        *selection['public_ca_files'], *query_manifest['files'],
+         *({'path': path, 'sha256': sha} for path, sha in known.items())]
+     if helper.drift(items):
+         raise RuntimeError('A selected input changed.')
+@@ -221,7 +226,7 @@
+ 
+ def child(runner_sha, prerequisite_sha, port):
+     record = {'passed': False}
+-    helper = check = None
++    helper = check = query = None
+     items = []
+     listeners, provider_endpoints = set(), set()
+     dns_refusals = []
+@@ -233,9 +238,18 @@
+         if port != selection['port']:
+             raise RuntimeError('Inspected port differs from the frozen test configuration.')
+         record['scope'] = selection['scope']
+-        allowed = [*selection['imports'].values(),
++        allowed = [*selection['imports'].values(), selection['query_inputs']['helper'],
+             {'path': str(Path(__file__).resolve()), 'sha256': runner_sha}]
+         check = helper.install_import_gate({**runtime, 'files': [*runtime['files'], *allowed]}, PREFLIGHT_SHA)
++        query_source = selection['query_inputs']['helper']
++        check(query_source['path'])
++        query_module = types.ModuleType('living_loop_query_admission')
++        query_module.__file__ = query_source['path']
++        sys.modules[query_module.__name__] = query_module
++        exec(compile(snapshot(query_source['path'], query_source['sha256']),
++                     query_source['path'], 'exec'), query_module.__dict__)
++        query = query_module.QueryAdmission(selection['query_inputs']['manifest']['path'],
++            selection['query_inputs']['manifest']['sha256'], OUTPUT)
+         import socket
+         import threading
+         threads_before = set(threading.enumerate())
+@@ -255,6 +269,11 @@
+             provider_endpoints.add(endpoint)
+ 
+         def audit(event, args):
++            if event == 'tempfile.mkdtemp':
++                query.observe_mkdtemp(args)
++            if event == 'subprocess.Popen':
++                query.admit_popen(args)
++                return
+             if event in {'subprocess.Popen', 'os.system', 'os.posix_spawn', 'os.fork', 'os.forkpty', 'os.exec', 'pty.spawn'}:
+                 raise RuntimeError('Test child process launch is forbidden.')
+             if event == 'socket.__new__' and (args[1] not in (socket.AF_UNIX, socket.AF_INET)
+@@ -290,6 +309,7 @@
+             runtime, host_observations=record['host_system_images_before'])
+         record['public_default_ca_before_subject'] = public_ca_observation(selection)
+         test = subject_modules(selection, check)
++        query.bind_anchor(sys.modules['packages.spine.store.anchor'])
+         record['public_default_ca_after_subject'] = public_ca_observation(selection)
+         test.configure(f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+                        register_provider=register_provider)
+@@ -337,6 +357,13 @@
+             record['unclosed_provider_listeners'] = sum(s.fileno() >= 0 for s in listeners)
+             record['passed'] = bool(record['passed'] and not record['unexpected_live_threads']
+                                     and not record['unclosed_provider_listeners'])
++        if query is not None:
++            try:
++                record['anchor_query'] = query.finish()
++                record['passed'] = bool(record['passed'] and record['anchor_query']['passed'])
++            except BaseException as exc:
++                record['anchor_query'] = {'passed': False, 'finalization_error': type(exc).__name__}
++                record['passed'] = False
+         if check is not None:
+             try:
+                 record['public_default_ca_final'] = public_ca_observation(selection)

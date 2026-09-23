@@ -1,0 +1,19 @@
+{
+  "v2/README.md": "220d91fd28b9773e33efe6fb063a90977ee8358f49d320724ddd289c1578f952",
+  "v2/verification.json": "784f9d68c2f39899773fcb5233667c4204839c96ad994c040a49f0463ed7d9d4",
+  "v2/source-manifest.json": "f6bee08db51647e8c7009f497fb77af9ed4f1f29a9b5dee4d756184a190216e4",
+  "v2/candidate.patch": "2da52926728fad3a1dcb3a4af71406d1c1cf77728c19a242ee2a84881ae7480e",
+  "v2/freeze-only.patch": "19d1e375e0f4206c29441ea2580c385c19f661d53987e038c75295237674bc27",
+  "v2/core-v2-only.patch": "f2cd4137fdb06a77c2f5fb06ef266c04ebde72b74720ebafa202c7c4a9f2fc05",
+  "v2/files/packages/spine/console/freeze_review.py": "5a78ff5faed0d233c0624a9e46812342e6621c3dea2270d6594518fd054793d8",
+  "v2/files/packages/spine/tests/test_freeze_review.py": "ed7af00b2720790336a3fc0cc020e3903d775a624cbbe07fa9557d4e6d20ee48",
+  "v2/files/packages/spine/api/console_api.py": "6b963dfd1e44e6c4a4c00b7d6d9e4d8156802d72184964c86bfbb4ab46a86ddc",
+  "v2/files/packages/spine/notify/freeze.py": "c44ec2e35a16171423d8b9d8ada3ba8a49885027742b4e489663e6e53c987fea",
+  "v2/files/packages/spine/notify/notice_action_review.py": "67df7a41454ce8abcf6c899bace05361ad8e2fb2640f3540d180b18589238563",
+  "reviewer-one/independent-review.md": "518655972d53745ef17366f8eaa8cac6bdf8117f4e0aed5ecb8f7d2fe29212b3",
+  "reviewer-one/probes-uuid-red.py": "df2568f226b8e5caa7400cc53a6452a32fbedf2c7a6be90a401ca99e575074cd",
+  "reviewer-one/uuid-case-test.txt": "00288a5e784e87ebd5f941e8ca358ba9428032332cbf76848db926a219967f7b",
+  "reviewer-one/v2/run.py": "6e7e8c8ad7e71a0953df0ea1796819401e10fe5669f1a7c6b08948cfbc3a45da",
+  "reviewer-one/v2/probes.py": "78ba57fbe17bc85e97d130226cb8479577678af3c56e8e23c73f9681fc8a6777",
+  "reviewer-one/v2/tests.txt": "7c231bfb3df43eb59afc6a734816cbd103f346195c683679e0d364b0a0c2e7b6"
+}

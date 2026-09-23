@@ -1,0 +1,51 @@
+{
+  "artifacts": {
+    "README.md": "306629e7d713d99496aa25fd2132abc8b922234e42c63d1c4219ab268d61148e",
+    "default-discovery-pg-final.txt": "340378d279f90d8b84c4124a0b482e792d477b88b898ebd247aa6624cc5f568e",
+    "default-discovery-pg.txt": "9671a90f91870a41eaf6915c079f3aad4e9583f2490b41176f800fd59338e931",
+    "discovery-green.json": "7f3934094145dfb7d72c5e1f033afbfac77bcece58f086e008603e239196e572",
+    "discovery-green.stderr": "e9027044e59dd60434fe7ad815f7f417931bc576cd6b88a2f4ce841b1bfbc510",
+    "discovery-red.json": "b2878e965a305f209d7c11943d6824e6e8877c1d3f116ef5f533bef52331c382",
+    "discovery-red.stderr": "e9027044e59dd60434fe7ad815f7f417931bc576cd6b88a2f4ce841b1bfbc510",
+    "discovery.py": "2adabd961c860aee17defe3641e4afa72f3d334e9db85baaddb076206c98a793",
+    "fixture-lifetimes-first.json": "3aa6b1b86528de70da05ccd9d8a925f463cdb20405ba09a14cea8868b37e9876",
+    "fixture-lifetimes.json": "66d5c690ab61eae71933b1ba8c4009be03cc37467615b526f3925ab8b6702d34",
+    "freeze.py": "f98b0eef64eb6506bce9a422929ff7a9866122b51c8f4fbffd8a54008744688a",
+    "overlay.py": "b67b2dbe2d9e83fc1285bab5a698add8355ec8610559a679d809d13ca114ad2c",
+    "prepare.py": "d1484ed6530359e154b074a1128bbb8f9f661ba111ab602cbe9b0574a04e9d74",
+    "reconstruction.json": "d64b1505316372aaac89393a78f3ee552fbdc4fa8b04e995b7fe56325c428d39",
+    "run-first.py": "03b227d727bdfe9019491fc0afd0d58bd19141153405068bb72dfc41602d202b",
+    "run.py": "585808adcc76d62039ab65fe28d9b8a82a6889ab2d07d6b5da5eba2332719afe",
+    "test-source-freeze.json": "ff21fa0088017033165ac111ba414a5dc5149524a4632104cb91796a736ae530",
+    "verify.py": "767695fb4d00e250020c4bde913f38a713e925a0764b25c49d7ddd10a51908df"
+  },
+  "base_manifest_sha256": "0bde1dc90ca5f579d484fbbb3bd7baf27c4b7d6f3153a8590b1622f88fa0fe5d",
+  "candidate_patch_sha256": "a376e07e8c4c6a19d0fe872e1260b7016f53c8e697f93aeafe61354b1a09c306",
+  "cumulative_targets": 34,
+  "discovery_after": 33,
+  "discovery_before": 223,
+  "extra_discovered_methods": 0,
+  "final_result": {
+    "counts_by_class": {
+      "CorrectionDependency": 1,
+      "HoldsReview": 29,
+      "NoticeActionReview": 18,
+      "NoticeLocks": 4,
+      "ReviewLocks": 2,
+      "Storage": 26
+    },
+    "methods": 80,
+    "result": "OK",
+    "seconds": 115.193
+  },
+  "fixture_lifetimes_complete": 6,
+  "loopback_port": 9795,
+  "missing_own_methods": 0,
+  "own_delta_patch_sha256": "6e81fd2cf3c3d0922c1b80712a4730f148b266d09aa74f48ed0f981f2d0b682d",
+  "own_targets": 1,
+  "owned_worker_absent": true,
+  "scope": "Bounded test discoverability/fixture integration only; no runtime or policy change",
+  "source_manifest_sha256": "d18664ea7d0f388fcf9160d8bf95cb6da8ec2f8e6f4ee95a479fc86e17475c87",
+  "unchanged_source_targets": 33,
+  "worker": 4294
+}

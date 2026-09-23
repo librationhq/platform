@@ -1,0 +1,87 @@
+{
+  "scope": "T0/off-cliff exchange-only maker preparation; no landing/door approval",
+  "sources_frozen": true,
+  "node": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+  "checks": {
+    "predecessor_refusal": {
+      "capture": "predecessor01-tests.txt",
+      "exit_code": 1,
+      "failed": 4,
+      "skipped": 121,
+      "claim": "v3 renders two refusal statuses while the row remains, and retained refusals lack reviewed target context after removal/remount",
+      "sha256": "bc03febe7c64c8b249ce4491a03574b99ad39acad10865eeecf9d1bc8ce27cfc"
+    },
+    "predecessor_pending_unknown": {
+      "capture": "predecessor02-tests.txt",
+      "exit_code": 1,
+      "failed": 8,
+      "skipped": 126,
+      "claim": "v3 pending/unknown results duplicate or lose named context across original row, dismissal, removal and remount",
+      "sha256": "9fd04b71e17782197dfa3100a39e3c69e6722e2a6c0499ef70154d46ee8bdfea"
+    },
+    "shared_focus_red": {
+      "capture": "shared-red02-tests.txt",
+      "exit_code": 1,
+      "failed": 8,
+      "skipped": 132,
+      "claim": "two adapter and six shared unknown dismissal witnesses fail with BODY focus under the unchanged shared dependency",
+      "sha256": "e23439f6b6d341d6c57bc357cf34d463029ca4b1e86c7ae078bf7117eb477fc8"
+    },
+    "final_named_suite": {
+      "capture": "final01-tests.txt",
+      "exit_code": 0,
+      "passed": 140,
+      "dispatch": 122,
+      "shared": 18,
+      "duration_seconds": 6.95,
+      "sha256": "22ed4245f677c2ed1235758e5aa1132d7c9dd863a71452bb6aaf14f1e0939f18"
+    },
+    "final_strict_typescript": {
+      "capture": "final01-tsc.txt",
+      "exit_code": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "contact_compatibility_suite": {
+      "capture": "compatibility01-tests.txt",
+      "exit_code": 0,
+      "passed": 257,
+      "unchanged_contact": 117,
+      "dispatch": 122,
+      "shared": 18,
+      "duration_seconds": 6.91,
+      "sha256": "64590f756160232ce39a4e22156a59731505a2d98f0ca0323b0e8e4beedb5d3a"
+    },
+    "contact_compatibility_typescript": {
+      "capture": "compatibility01-tsc.txt",
+      "exit_code": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "artifacts": {
+    "candidate.patch": "0062b803c18db4e3369079ff96f9da5f993063ed3c3056a445c3e93e4dd8fed1",
+    "cure-only.patch": "d590a66f959ecaac5b2dc2a6e220c0d4652f3211615a8f79a26a7baa28e13273",
+    "shared-dependency.patch": "e3a628f4f36ab257a35f02df8744fe3cfc50fec98508181009a8c3d99918bf85",
+    "shared-cure-only.patch": "6bd86f82fdc0cb418712f8af40a12f32a868be55726c35ae5309e14205475435",
+    "source-manifest.json": "ebbd12da9e9c7fdfdae43ca918c9231c74092582cea5199a942b956de86a3f67",
+    "reconstruction.json": "f704e4c00c621bc14e35b5e41c60157d4a144158b1e23c0525d9e95a6ea5641c",
+    "prepare.py": "bfa5ab03fe7825be1180f2601fa3c6f572200285a7ee99a4d2b205df024cde6a",
+    "prepare-compatibility.py": "09971b77c28f171832b141320fe3194558deb2370d777e35bca4fc5100f8ec6e",
+    "verify-reconstruction.py": "f8f8ebea27dc0e408d88b93b1d1887ad6dd0ea142616502000736856b93c8230",
+    "overlays/compatibility01/composition-manifest.json": "1c6a90f80ca89bed96b2f7e4618691eb8240f4e52395850925917905795faabb",
+    "first-iteration/sha256.json": "b8dd51f39967ece2570fb7f2755481913a477474c8eefa803ec37aee83bf1bd9",
+    "second-iteration/sha256.json": "071380cc273ef26f9df9687ace38efd191be62f518948adb2a46873ae8bbc46c",
+    "probes/adjacent-statuses02.txt": "338c363ee799eb211da9273d57d93510e9be20bec9177c64bdaa490ce24bcf04",
+    "probes/dismissal-focus.txt": "ea0c7346ba99bde3e6dd62711cf548a7ed4dadb87fb05be9649c2435b96d0780"
+  },
+  "limitations": [
+    "Component DOM and focus assertions are not assistive-technology announcement measurement.",
+    "No maker real-browser rerun, full oracle, backend qualification or authority enactment in this packet.",
+    "Attempt retention is scoped to the mounted Dispatch parent; durable global receipt/reconciliation remains absent."
+  ],
+  "preserved_intermediate_runs": [
+    "first-iteration: refusal-only 126 cases and original shared bytes",
+    "second-iteration: expanded presentation 134 cases and original shared bytes",
+    "probes/adjacent-statuses.txt: missing probe-local node_modules harness failure, corrected by a local symlink in adjacent-statuses02.txt",
+    "shared-red-tests.txt: preliminary two old assertions passed after the test-edit script stopped on its own count guard; this is not the claimed red evidence. shared-red02-tests.txt is the actual eight-failure red witness."
+  ]
+}

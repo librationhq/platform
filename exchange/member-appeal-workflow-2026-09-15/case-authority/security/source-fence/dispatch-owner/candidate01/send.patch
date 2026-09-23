@@ -1,0 +1,54 @@
+--- exchange/dispatch-recovery-implementation-2026-09-15/v4/files/packages/spine/notify/send.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/send.py
+@@ -137,7 +137,8 @@
+ from packages.spine.notify.compose import artifact_hash, InvalidApprovalArtifact
+ from packages.spine.notify.dispatch import (
+     EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch,
+-    dispatch_preparation, _assert_connection_contract, _verify_hold_epoch)
++    dispatch_preparation, _require_preparation_entry,
++    _assert_connection_contract, _verify_hold_epoch)
+ from packages.spine.notify.sms import SendAmbiguous, SendRefused
+ from packages.spine.tenancy import assert_session_tenant
+ 
+@@ -487,7 +488,7 @@
+ 
+ 
+ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
+-             adapter, email_adapter=None) -> dict:
++             adapter, preparation_dsn: str, email_adapter=None) -> dict:
+     """Drive one authorized outbox item to per-person, PER-CHANNEL
+     outcomes. Returns `{notice_id, accepted, failed, ambiguous, deferred,
+     unroutable, suppressed, withdrawn, withheld}`.
+@@ -505,14 +506,19 @@
+     multiplicity, where the old subtraction went NEGATIVE the moment one
+     person carried two rows; `withdrawn` is the subset withheld by the
+     member's own revocation."""
++    # Refuse missing configuration or an unusable legacy connection before
++    # claiming. The configured database identity is the caller's contract.
++    preparation_dsn = _require_preparation_entry(
++        conn, tenant_id=tenant_id, preparation_dsn=preparation_dsn)
+     # A reused worker label must not let an expired attempt release or
+     # consume a later attempt that happens to run in the same process.
+     claimant = f"{claimant}/{uuid.uuid4()}"
+     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                    claimant=claimant, lease_seconds=60)
+     with dispatch_preparation(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+-                              claimant=claimant):
+-        with conn.cursor() as cur:
++                              claimant=claimant,
++                              preparation_dsn=preparation_dsn) as preparation:
++        with preparation.cursor() as cur:
+             assert_session_tenant(cur, tenant_id)
+             cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
+                         "tenant_id = %s AND outbox_id = %s",
+@@ -612,8 +618,8 @@
+                 harm_correction=harm_correction, withdrawn=set(withdrawn))
+ 
+         # ② the lawful notice move + its seal, one transaction.
+-        with conn.transaction():
+-            with conn.cursor() as cur:
++        with preparation.transaction():
++            with preparation.cursor() as cur:
+                 # §5.6's triad: an in-flight notice CARRIES its expiry
+                 # (the schema's expiry_in_flight CHECK). Nothing upstream
+                 # sets one yet, so the dispatch move SUPPLIES IT VISIBLY —

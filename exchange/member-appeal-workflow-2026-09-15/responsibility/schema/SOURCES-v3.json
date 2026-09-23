@@ -1,0 +1,45 @@
+{
+  "maker": "/root/member_record_client_review_two",
+  "scope": "T0/off-cliff unnumbered prospective schema successor; no execution or self approval",
+  "date": "2026-09-16",
+  "predecessor": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v2.prospective.sql",
+    "sha256": "b3eb64c4ea58b4defb08b70b331e61201b64b70f0aa2f6b896884b853ca45e4c"
+  },
+  "prior_input_manifest": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/SOURCES-v2.json",
+    "sha256": "3dac9b33af6527b6f5c53d0d9289a6feed1575609d6a46a86594c1730454d826"
+  },
+  "only_sql_change": "Add revision_source_digest bytea NOT NULL CHECK(octet_length(revision_source_digest)=32)",
+  "digest_contract": {
+    "producer": "root transactional storage service",
+    "input": "strictly typed normalized structural source metadata only",
+    "examples": [
+      "tenant/card/appeal/staging UUIDs",
+      "existing event literal",
+      "UUID actor/by/to",
+      "closed outcome",
+      "exact transition metadata"
+    ],
+    "excludes": [
+      "raw concern content",
+      "raw reason content",
+      "protected free-form content"
+    ],
+    "database_guarantee": "non-null 32 bytes only; source normalization/correlation/replay validation remains service responsibility"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v3.prospective.sql",
+      "sha256": "2d7541ee191a55e254ee2df55b0ccc5fd46d604e60cfd5445647d4a7a8594da7",
+      "bytes": 5139
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/README-v3.md",
+      "sha256": "d2d43aa3feb2bf16a42756c8015a77187b228d8fbae49a7710e51fb0d6892be3",
+      "bytes": 297
+    }
+  ],
+  "preserved_predecessor_files": true,
+  "status": "complete source for independent review; no runtime or approval"
+}

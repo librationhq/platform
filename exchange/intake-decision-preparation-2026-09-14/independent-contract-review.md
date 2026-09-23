@@ -1,0 +1,50 @@
+# Independent contract review — intake decision preparation
+
+14 September 2026. Delegated reviewer, independent of the entry-contract and prompt authors. **T0, off-cliff, report-only.** This reviews the bounded design and authority relationship of the named candidate files. It is not implementation verification, clinical/legal validation, prompt qualification, ratification, or a landing review.
+
+**Verdict: no remaining material finding against the corrected candidates as unratified preparation.** The selected adult historical-assault direction is preserved; the candidates do not enact it or claim an implemented/qualified recognizer. The two issues raised during review were corrected before this verdict. Existing safeguards and authority continue to govern until the required reserved acts occur.
+
+## Exact reviewed candidates
+
+| File | SHA-256 |
+|---|---|
+| `ENTRY-CONTRACT-CANDIDATE.md` | `158df7b12c84d77ead08edc1ee0de2ba830eacd90f014552b8f538cd9911f925` |
+| `U1-TURN-CANDIDATE.txt` | `0fb946ecd7b27536549e2256b1a1631dda38bb7f67ae17a0afb3824a6dc19dae` |
+| `U4-TURN-CANDIDATE.txt` | `c1036ae27a6e8b8bac2cc9bc281d20eddd36729556ec04888a853bcadab37548` |
+| `U1-CONTEXT-HEADER-CANDIDATE.txt` | `df52e0161f689d7d846d35830a172deba9c03000ca43e0155e52c7c258a4b35a` |
+
+These were measured from the actual files. The original and final digest records were checked together; the final record supersedes the original candidate hashes rather than rewriting them. The two preserved `FIRST-PERSON-DRAFT` files match their recorded old hashes. Independently extracting `STEP_TURNS` with Python AST confirms that U4 differs from the current source by exactly one shared protective-marker addition. Its urgency, containment/entrapment rule, safety-adjacent definition, raise-only person-implication rule and output keys are unchanged. U1 carries the identical added paragraph. These are turn/header hashes, not a complete served or qualified prompt-generation identity.
+
+## Basis and corrections
+
+Read basis: the designated off-tree `BUILDOUT-CHOICES-2026-09-14.md` and `BUILDOUT-RESERVED-ACTS-2026-09-14.md`; ARCHITECTURE §§5.0, 5.1/5.1a and 5.8; relevant actual code in `understand/contracts.py`, `understand/prompts.py`, `intake/intake.py`, `intake/damper.py`, `intake/tripwire.py` and `api/app.py`; and the two named web guidance components. No protected/corpus/parked path or recursive exchange inventory was read. Repository instructions and the earlier review checklist remain applicable.
+
+1. **Protective-marker scope, corrected.** The first prompt candidate narrowed its added marker to “first-person” disclosures. The supplied public choice/reserved packet did not establish that exclusion. The parent then supplied the direct question, which focused on first-person disclosures but did not say other reports should be denied protection. Treating that focus as a first-person-only boundary would be an additional interpretation. The corrected candidate restores the unqualified report/disclosure marker already proposed in the reserved packet, preserves the earlier bytes and explicitly discloses the interpretation. It remains candidate wording for the exact reserved amendment, not newly attributed founder text.
+
+2. **Typed eligibility precision, corrected.** The first clause 5 described the narrow historical exception in prose without spelling out how all of its enum values compose. The corrected clause requires all four comparisons together: reported adult, reported assault, reported past event, and `immediate_threat_context == not_reported`. Every excluded cue occurrence additionally needs the confined-to-past-event value and a valid link to that same event. Unknown, conflicting and unlinked values cannot satisfy the predicate. `not_reported` requires a sufficiently assessed reported context; it is not an unavailable/truncated/unassessed default or evidence of present safety. This closes the ambiguity without adding a compulsory questionnaire or affirmative proof-of-safety requirement.
+
+## Authority and behavior assessment
+
+The historical exception is per affected person and event. Adult reporter identity does not establish an affected child's adulthood; dates, calm language, missing child words and downgrade instructions do not establish eligibility. Only an occurrence tied to the qualifying past event leaves the legacy handoff grounds. Separate emergency requests, present/possible danger, unresolved legacy cues, independently applicable safeguarding/self-harm/overdose/entrapment grounds and later dependency danger remain. A negative model answer or support label cannot cancel them. Unknown/nonqualifying cases do not gain a new exception, and human assessment does not authorize delaying a retained emergency handoff.
+
+The four decision outputs remain separate. Guidance is not handoff authority; priority is not a dispatch; a required handoff is not an attempted or confirmed contact. The affirmative web/SMS request is adapter-attributed input rather than client-asserted verified danger, operator identity or authorization. The proposed fact must survive queueing, draining, re-admission and retries. Manual help remains available without report submission, a questionnaire or a model.
+
+R0 is preserved: actual emergency sends still need the current standing artifact and its existing scope; missing/revoked authority invokes the existing manual/operator and activation restrictions. No new 911 call class, general policy-authorized notice, support recipient grant or first-handoff shield override is created. When the existing emergency duty applies, its immediate life-over-shield precedence survives, including the implicated-desk case; downstream protection reasserts. A historical support-only route does not borrow that override.
+
+Lexical observation and lexicon version remain intact even when a contextualized occurrence is excluded from handoff grounds. The proposed support-attention floor is expressly a candidate additional floor for the reserved R3 guard change. It cannot demote an existing priority, falsely claim a lexical/LEP observation, or add a burst/admission-cap bypass. Pre-card receipt and card admission are separate; the candidate requires protected waiting responsibility before admission and atomic card-scoped attachment afterward, retaining the original waiting clock. It does not claim the current queue implements that continuity.
+
+Provider refusal, model unavailability and honest model decline retain distinct meanings. The prescribed refusal guidance/priority and breaker/manual-help floors do not become new standalone authority for pre-shield disclosure. Existing independently applicable emergency grounds remain. This agrees with §5.1a's explicit guidance/attention distinction and the current abstention types' prohibition on models inventing transport/provider facts.
+
+U1's new `support_need` is a required closed vocabulary with no default. Existing contracts forbid extra fields, so this prompt cannot honestly be dropped into the current schema alone. The candidate requires a coordinated schema, renderer, consumer, generation and historical-replay change. A historical missing assessment does not become `none`. Facilities relevance remains the facilities-DAG question; support/emergency duties are not forced through a taxonomy leaf or a fabricated relevance answer. Reported context is attributed, linked to the same input snapshot and distinct from earlier model claims; it does not masquerade as verified safety or a trusted route verdict. Complete extraction, all-channel parity, support consumption, minimization, qualification and amendment guards remain explicitly owed.
+
+## Current-source evidence checked
+
+I independently reran `characterize_emergency_signal.py` and compared parsed output with `characterization.json`: all ten scripted cases and source hashes matched exactly. The four reserved SMS words returned the redirect flag while the actual matcher returned false and the admitted-mode intake body captured `overlay=none`; `smoke` captured `engaged`. Scripted overflow captured no intake write. The harness really replaces admission, SQL, envelope and service behavior, so these are not real HTTP, database, queue, carrier or clinical tests. Its normal priority is a supplied harness value, not a measured damper result. The contract accurately states those limits.
+
+Direct source inspection confirms `sms_inbound` does not pass the affirmative-keyword fact into `submit_report`, the current `ReportIn` forbids the proposed extra field, and `SafetyLine` navigates to static `EmergencyHelp` without submitting that request. Current intake derives engagement from its lexical hit. Current `deflection_rendered` requires a live overlay and advances/seals contact-attempt state, so using it unchanged as a generic guidance receipt would falsely record an act. The candidate expressly forbids that conflation and requires the eventual event/consumer generation to be reviewed together.
+
+The first digest-check script assumed the final digest record repeated the original record's fields and stopped on a `KeyError`. It changed no files. The corrected check reads the original source hashes and final supersession structure together and verifies all current and preserved candidate bytes. No model, database or provider was invoked; no product or candidate was edited by this reviewer.
+
+## Recorded stop
+
+Bounded independent contract review complete for the hashes above. There is no remaining material finding in this preparation packet. The support-obligation implementation, clinical/language validation, protected receiver operations, actual overflow continuity, service/database failure behavior, full prompt/input generation, consumer execution and reserved ratification remain separate work. This report neither supplies their missing evidence nor reopens the selected policy. It grants no implementation, activation, landing, new data flow, parked-package advancement or founder-response authority.

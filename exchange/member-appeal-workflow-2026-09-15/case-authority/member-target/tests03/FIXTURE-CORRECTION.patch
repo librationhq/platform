@@ -1,0 +1,13 @@
+--- tests02/test_member_target_independent.py
++++ tests03/test_member_target_independent.py
+@@ -239,8 +239,8 @@
+                     (identity.tenant, json.dumps(payload), rid)).fetchone()[0]
+             report = self.admin.execute(
+                 "INSERT INTO spine.reports(tenant_id,card_id,source_channel,reporter_ref,"
+-                "verification_tier,content_text,provenance,intake_receipt_id,source_overflow_id) "
+-                "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING report_id",
++                "verification_tier,content_text,provenance,intake_receipt_id,source_overflow_id,intake_priority) "
++                "VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,'normal') RETURNING report_id",
+                 (identity.tenant, card, source, reporter, tier, RAW_SENTINEL,
+                  json.dumps(prov), rid, overflow)).fetchone()[0]
+             if receipt:

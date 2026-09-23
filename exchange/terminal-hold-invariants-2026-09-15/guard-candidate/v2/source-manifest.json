@@ -1,0 +1,396 @@
+{
+  "base_patch_sha256": "bf2fa3282a336882b40a664efea1bf119469b266c4e146e369b4a0d9d51cca6a",
+  "candidate_patch_sha256": "a376e07e8c4c6a19d0fe872e1260b7016f53c8e697f93aeafe61354b1a09c306",
+  "dependencies": {
+    "db/apply_harness.py": "5cc3c1a8914f5c05769ef768fc47ef28816fb2ab7a731e89c28d95f37552baba",
+    "exchange/r6-holds-review-binding-2026-09-14/candidate.patch": "88a5499af1e7a40be362a5c919051c22b7da0f2fe715ebdb2373fa9338a0a6d8",
+    "exchange/r6-holds-review-binding-2026-09-14/source-manifest.json": "e13772753b8bdf15d76f1b46e3addb15adbdca1a835a1c4e92c5ca8c726288a2",
+    "exchange/terminal-hold-invariants-2026-09-15/INDEPENDENT-ENFORCEMENT-DESIGN.md": "74653f2b79f7f16f1f3ecf29bac245ecf07dc0a987723c1164230c434a78bfc5",
+    "exchange/terminal-hold-invariants-2026-09-15/ROOT-PROTOCOL-NOTE.md": "a3a0385a57220da359d2a0482963f981a9ee13b588ba8977c0154dfb8225bb56",
+    "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/README.md": "42b18dadb5e24c674d6110f914e16242df9e4faa206a590b5da3339f5fb5d56b",
+    "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/candidate.patch": "bf2fa3282a336882b40a664efea1bf119469b266c4e146e369b4a0d9d51cca6a",
+    "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/source-manifest.json": "0bde1dc90ca5f579d484fbbb3bd7baf27c4b7d6f3153a8590b1622f88fa0fe5d",
+    "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/verification.json": "2ea406da367c3725131621a33d69a34b47f0af2f0c9a5aff12dcfc75cb24d909",
+    "packages/spine/approval_lock.py": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b",
+    "packages/spine/notify/confession.py": "221af1ef6b5bfe96dae1c57e091011e6d7b57e27702a9ed28706f9d74ad99359",
+    "packages/spine/route/apply.py": "15f7b40ea925d613d0c101b5bef0f27c20657874c2a9313b1bc038d0bfb37dad",
+    "packages/spine/statespec/explore.py": "2f84aecb469ecc70cd4d80b9fa3813ce97169b3cf8b639d1d52cf0ad21b9787c",
+    "packages/spine/statespec/model.py": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742",
+    "packages/spine/tenancy.py": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+    "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+    "packages/spine/tests/test_confession.py": "19d15c263539f2025ef36aecfc1c808482f0ca35fe3d14a7d57aa446898376eb"
+  },
+  "files": {
+    "db/migrations/0125_the_switch_names_its_actual_episode.sql": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/db/migrations/0125_the_switch_names_its_actual_episode.sql",
+      "candidate_sha256": "2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf",
+      "source_sha256": null
+    },
+    "db/migrations/0126_committed_cards_keep_their_holds.sql": {
+      "candidate_path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/db/migrations/0126_committed_cards_keep_their_holds.sql",
+      "candidate_sha256": "4c4717fae88d152fac2fafac5c9b09c1f5f9287fa4f17cbe8c85610ec217c044",
+      "delta_base_sha256": null,
+      "source_sha256": null
+    },
+    "packages/spine/api/console_api.py": {
+      "candidate_path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/api/console_api.py",
+      "candidate_sha256": "ea6774b9e5cff26582be5b6c093a4a77de1ebec25c566187bf54fb30eacf0601",
+      "delta_base_sha256": "b223c9c72dbd2529fc1eb24f0f573cf773ebb3eef4016c6b28c05168c5ace09c",
+      "source_sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe"
+    },
+    "packages/spine/console/dispatch_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/console/dispatch_review.py",
+      "candidate_sha256": "b8ea6450c588752b3a319fb124d266e6f04fe6d7121b13141607d4b2c872518e",
+      "source_sha256": null
+    },
+    "packages/spine/console/freeze_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/console/freeze_review.py",
+      "candidate_sha256": "5a78ff5faed0d233c0624a9e46812342e6621c3dea2270d6594518fd054793d8",
+      "source_sha256": null
+    },
+    "packages/spine/console/holds_review.py": {
+      "candidate_path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/console/holds_review.py",
+      "candidate_sha256": "48a9f01c93798b14493aba8a803ded74335f6de6439063ce66d88daac6daccb9",
+      "delta_base_sha256": "aec8c9d71a0af20454ad4e978e7bdaa0f6731d2bd658c32d0719790e763e3304",
+      "source_sha256": null
+    },
+    "packages/spine/console/posture.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/packages/spine/console/posture.py",
+      "candidate_sha256": "21b25c83db8dedbf2765505c82c94076507a90e69d90fd517db703c6987ff5a2",
+      "source_sha256": "752890f70a61bf36805015a8da9a8fff523910816bcb9ccfe283e16a228a6ca6"
+    },
+    "packages/spine/escalation.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/escalation.py",
+      "candidate_sha256": "079cad9b3e0759412380d03f6e3bf98ba8248135b562c012cab4501123869855",
+      "delta_base_sha256": "0295b010df2aaa0a0f213b7f8134822e6447ed10ab15bf45633ee5f3078c3361",
+      "source_sha256": "0295b010df2aaa0a0f213b7f8134822e6447ed10ab15bf45633ee5f3078c3361"
+    },
+    "packages/spine/notify/compose.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/compose.py",
+      "candidate_sha256": "118c32d475cd20d122084bf3ae19ce268f11fa863216371fa02bc78ced004510",
+      "source_sha256": "b5d937254916a75985ddde1be7a1601ae788d9a9f3276481c5cafb128448bfea"
+    },
+    "packages/spine/notify/freeze.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/freeze.py",
+      "candidate_sha256": "c44ec2e35a16171423d8b9d8ada3ba8a49885027742b4e489663e6e53c987fea",
+      "source_sha256": "68c43de675250e6390a5fa5d60abce167040799456a9efbc214fa7cff6212b75"
+    },
+    "packages/spine/notify/lifecycle.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/notify/lifecycle.py",
+      "candidate_sha256": "d40c8676ae042dd3f0e73e0b51c71e4d3dc6dad56c7784ceb80ea01bf2c5d950",
+      "delta_base_sha256": "b5422c59ddfd0d93c15d912fa6741d7f3f312cf73b4bd435f01fa35ba8285741",
+      "source_sha256": "b5422c59ddfd0d93c15d912fa6741d7f3f312cf73b4bd435f01fa35ba8285741"
+    },
+    "packages/spine/notify/notice_action_review.py": {
+      "candidate_path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/notify/notice_action_review.py",
+      "candidate_sha256": "f6c23e6084a1cbd25fe086f4828bdf9e01a1a44ddf79c7011bc5fcebe498f985",
+      "delta_base_sha256": "67df7a41454ce8abcf6c899bace05361ad8e2fb2640f3540d180b18589238563",
+      "source_sha256": null
+    },
+    "packages/spine/notify/restore_reach.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/restore_reach.py",
+      "candidate_sha256": "ad7fdfdf28a7e31113da7c7afdbf82f2f6394fb0c4fd73b72c20a466c4281229",
+      "source_sha256": "4ef90e03b084ae824f89138e302366d644d5f5f873a93d69498c42f181a50c9a"
+    },
+    "packages/spine/notify/restore_reach_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/restore_reach_review.py",
+      "candidate_sha256": "b4464656ab671710313d5641b9be4b7a71019823e535b387f261b9f52fef4e99",
+      "source_sha256": null
+    },
+    "packages/spine/protect.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/protect.py",
+      "candidate_sha256": "f495ea001f8af60d60c99b70b2e5df6a947b6765100c35065a57cbd623d8deb6",
+      "delta_base_sha256": "7ba457eb5ef818087d41f7bb492da866016ff58b83b3ba6a4cd5f45538ac2cec",
+      "source_sha256": "7ba457eb5ef818087d41f7bb492da866016ff58b83b3ba6a4cd5f45538ac2cec"
+    },
+    "packages/spine/terminal_holds.py": {
+      "candidate_path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/terminal_holds.py",
+      "candidate_sha256": "f2f9c8b2afce08f984c1525cf26a880169f85fdbfaa9b0d35f3582601d7945df",
+      "delta_base_sha256": null,
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_approval_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_approval_review.py",
+      "candidate_sha256": "01aacba4799f4b04c85dfcf3830e8724b93fd16d235947d7b2b559ebba3c871d",
+      "source_sha256": "3f85fef7a19f9416c33393537ea8f252cafafe2145bf6c1f6ff3128e667f938b"
+    },
+    "packages/spine/tests/test_console_approve.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_approve.py",
+      "candidate_sha256": "2a407deecea41825ec5f4beaee080d22447fb088888a5a323d19d48264573f83",
+      "source_sha256": "ec2f9ca9e0466ea059f62b5549be909c1b9478ed6e4316bfbc63d0c5fe921b93"
+    },
+    "packages/spine/tests/test_console_dispatch.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_dispatch.py",
+      "candidate_sha256": "ac81ebdd3338ff759d2e9ea3f8fe5dc131754b335a0e49755d544468e2901b0f",
+      "source_sha256": "7e59d8b36bb051275091e4b8cf79901b64327a00f74cd7e658c71b41d857b5ba"
+    },
+    "packages/spine/tests/test_console_escalations.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_escalations.py",
+      "candidate_sha256": "09584ee6767cc363e457dcd3dcc5ad70b8664c768a2c23ef9fac0c3054ff82a9",
+      "source_sha256": "e53364314a67287898efe5f86c31ecd63dde8eb2555fa0e43e8876b9e351d19e"
+    },
+    "packages/spine/tests/test_console_freeze.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_freeze.py",
+      "candidate_sha256": "1d8ee500c9ed45655f820ca5cca71fb302668a96a948fa119488ac928153abf9",
+      "source_sha256": "c91fa803d3bdb1bf98b6f670438ef4d99c4ac2d66c52f1cfb617b281ebbab40c"
+    },
+    "packages/spine/tests/test_console_holds.py": {
+      "candidate_path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_console_holds.py",
+      "candidate_sha256": "a8098c80cb04c39792d842d6bed014ede2e535141989dd44b0cf4f4182262b89",
+      "delta_base_sha256": "6201c5f8409cfe08df88c515b7068f69f03f67785e4200942c0983e9c97bf722",
+      "source_sha256": "1a324caf53d2b3ee7d3c6dc98c24d1c4e60fa05d879cccb0847430f6da8dbc20"
+    },
+    "packages/spine/tests/test_console_reject.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_reject.py",
+      "candidate_sha256": "d361894f06e7b5c84dcdc577e22256aa770149d209bbe9b9e0d9134a765ed22b",
+      "source_sha256": "994199f7383e073f14015363dfa6eafff4ebfd755a3f5e4e2f07641b53acaed3"
+    },
+    "packages/spine/tests/test_dispatch_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_dispatch_review.py",
+      "candidate_sha256": "e341d052e5b994c138ebbe470a9855673a0dd925dd637ecfe53bcfea5bfe4f46",
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_freeze.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/packages/spine/tests/test_freeze.py",
+      "candidate_sha256": "280b2ca7072f5be2fc1642f640a0f2c525e873c9a84f9c80abc95b4f51a5fb6e",
+      "source_sha256": "1c54532d567d7cba789f0ed8722d62bd5cee09543b4a3c0ed1abb128c0467b2f"
+    },
+    "packages/spine/tests/test_freeze_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_freeze_review.py",
+      "candidate_sha256": "ed7af00b2720790336a3fc0cc020e3903d775a624cbbe07fa9557d4e6d20ee48",
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_full_loop_rehearsal.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_full_loop_rehearsal.py",
+      "candidate_sha256": "b2082f25f2dba6b3e330645f0672622d536e1565ae26e13d2d60d7d1bda76d10",
+      "source_sha256": "8ef54e7fe04525a366a0f6326fb03b62bdc2e9c6cc7a41e0940619a16368e470"
+    },
+    "packages/spine/tests/test_holds_review.py": {
+      "candidate_path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_holds_review.py",
+      "candidate_sha256": "fcd1d730776871b42dde582274f43de0e9eddd3e350775f5441502574ce31d21",
+      "delta_base_sha256": "ad63a919c7e98439fc42c285e0640d80e53fad48a00c0257e13761199c998c23",
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_living_loop.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_living_loop.py",
+      "candidate_sha256": "e6a1ec5545843d62de237dd007571de59d979809347ad6658059c3397435e6ba",
+      "source_sha256": "89f0377c2d20bc0bd9ce2cf048998de19f72a3ff7d0101786c72c6619b198873"
+    },
+    "packages/spine/tests/test_notice_action_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_notice_action_review.py",
+      "candidate_sha256": "d3a8ae77e18b1d3c674d9d9f5531032d17cd52c8c5ec12dcd9b3d531293e4fb7",
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_posture_causality.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/packages/spine/tests/test_posture_causality.py",
+      "candidate_sha256": "dd59829be0a38ba7d86ab4068baf837ee94a5d468d04e3e57dcc0df10518bec1",
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_reason_visible.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_reason_visible.py",
+      "candidate_sha256": "c9a786fef70689679ea6b6716c406984d8a0df69cfeb0e4ab0b0eee8ac520ea7",
+      "delta_base_sha256": "896e4f28b5064c4df3ab6bee2cd2f7ef1d2344b04bb8cf85254a02be66700b11",
+      "source_sha256": "a80b8f0be0ab2c0a494975b5595e847cb809301dbe2dd8d74c48bccb590f9951"
+    },
+    "packages/spine/tests/test_restore_reach_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_restore_reach_review.py",
+      "candidate_sha256": "a683fcb673116f1e3d6f403069777d083717e70f707c606fa83e56420b4d045b",
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_terminal_holds.py": {
+      "candidate_path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/v2/files/packages/spine/tests/test_terminal_holds.py",
+      "candidate_sha256": "f47db5ada605716ee67a8c74a26b416e912e2d6079a1abad2c5028cdb5fab880",
+      "delta_base_sha256": "61c5ac23c4abdbcbda166e53dd412e205236be13212538ce1b686ae6eae39889",
+      "source_sha256": null
+    }
+  },
+  "frozen_originals": {
+    "db/migrations/0124_the_review_opening_stays_private.sql": "847ac44d65d3bc26ce708330eab58a16a426db3a919c70af741500b212eb0fac",
+    "evidence/briefs/approval-review-2026-09-14.md": "8bb8c3f42b1131ff6f413df1077e8da1abbaa1a440e6751546fcadd5bb9830df",
+    "evidence/captures/approval-review-privacy-red-2026-09-14.txt": "b65dcaf48ee4852219a7a2c86a186f20e774680a9a2887e108160ce701302ddf",
+    "evidence/captures/approval-review-red-2026-09-14.txt": "98f621c1f072ab3bcc9ff54e8cceb1ac81ddfe9f2b25d9b729797b7207457db6",
+    "evidence/captures/approval-review-ui-red-2026-09-14.txt": "754ade766533c4effb09883a26b826facc490727c281850d495b62c0829c8ac7",
+    "evidence/doors/approval-review-design-2026-09-14.md": "4f9a31106894ba123eb8817fe6d642de3dc64307be1e908fdad063f7ac8a0fc4",
+    "packages/spine/api/console_api.py": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+    "packages/spine/approval_lock.py": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b",
+    "packages/spine/criteria/people.py": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d",
+    "packages/spine/notify/approval_review.py": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412",
+    "packages/spine/notify/compose.py": "b5d937254916a75985ddde1be7a1601ae788d9a9f3276481c5cafb128448bfea",
+    "packages/spine/tests/test_approval_review.py": "3f85fef7a19f9416c33393537ea8f252cafafe2145bf6c1f6ff3128e667f938b",
+    "packages/spine/tests/test_console_approve.py": "ec2f9ca9e0466ea059f62b5549be909c1b9478ed6e4316bfbc63d0c5fe921b93",
+    "packages/spine/tests/test_console_reject.py": "994199f7383e073f14015363dfa6eafff4ebfd755a3f5e4e2f07641b53acaed3",
+    "packages/spine/tests/test_full_loop_rehearsal.py": "8ef54e7fe04525a366a0f6326fb03b62bdc2e9c6cc7a41e0940619a16368e470",
+    "packages/spine/tests/test_living_loop.py": "89f0377c2d20bc0bd9ce2cf048998de19f72a3ff7d0101786c72c6619b198873",
+    "packages/spine/tests/test_notify_compose.py": "4e22f0c59cb9d72ce1f693eab24458f696cba8318d808c440024fc49fc55604f",
+    "packages/spine/tests/test_reason_visible.py": "a80b8f0be0ab2c0a494975b5595e847cb809301dbe2dd8d74c48bccb590f9951",
+    "web/src/console/ApprovalReview.test.tsx": "cf6d42b4e3bbd56cfd84757e147fa0ae01f9342f72d71cb3a9e37a57d61566a9",
+    "web/src/console/CaseRoom.test.tsx": "058e6bffc2e26f76f82641f074fd7ff4ba03935d3cf5cb49ae73c32f45ee9169",
+    "web/src/console/CaseRoom.tsx": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa"
+  },
+  "migration_bootstrap": {
+    "db/migrations/0001_tenants_and_rls.sql": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df",
+    "db/migrations/0002_sealed_store.sql": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+    "db/migrations/0003_cards_and_tuple.sql": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+    "db/migrations/0004_intake_and_cures.sql": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+    "db/migrations/0005_releases.sql": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80",
+    "db/migrations/0006_approvals_and_projections.sql": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+    "db/migrations/0007_retention_and_residue.sql": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+    "db/migrations/0008_intake_read_paths.sql": "e7ab9fc9f85551f4c9772e31b47c1dede8186f8ac48fda89b93100f9a8b77da0",
+    "db/migrations/0009_anchor_resolution.sql": "a4456dfa6edbc3a4c3d10fba7a8eb08ec758ab41acaea4fe9e4e045e092e6096",
+    "db/migrations/0010_overflow_channel.sql": "782076fd640ddfa1bcc3df2b619a83983ef495364a6849681b703f6b7494593b",
+    "db/migrations/0011_content_keys.sql": "abae4d1765b3be034af017958c94a7671b49dac2d988fe7aab7a2476d24fec0f",
+    "db/migrations/0012_burst_deferral.sql": "93199a753bd759885803fddeca16f7407781f603b073855081a71a8d5dbb8c6e",
+    "db/migrations/0013_triage_floor.sql": "9f4c4cf97f954af41be201affd275a1be6a335e2c94b3881641677da3933c49f",
+    "db/migrations/0014_triage_read_paths.sql": "ad486a8972902e4c6bfdb680fda1c79b1adec3f64f42c8f18942237e52d31663",
+    "db/migrations/0015_console_read_path.sql": "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2",
+    "db/migrations/0016_queue_is_cards.sql": "2b032394d93069ca2837992d4b46a59e98c0ec2ca37c6956279ab0ba0153e153",
+    "db/migrations/0017_console_definer_view.sql": "39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072",
+    "db/migrations/0018_one_triage_order.sql": "d16831f5081dca95e06a3d74d3a431ab23799b6b3f225d16bdfa2c11c5b46f93",
+    "db/migrations/0019_queue_honesty.sql": "9b45fad4a2fd2f5cb867a3e01afa37f02a36313e7ffdfb62a1bd3e9226e88360",
+    "db/migrations/0020_overflow_is_visible.sql": "404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356",
+    "db/migrations/0021_shred_from_the_record.sql": "d09946a123862d782f3092e3c7461298a28f48eec4f7f91c44034c1f68b239e7",
+    "db/migrations/0022_no_phantom_cards.sql": "425d4d8d26edf7a7209ef4ee35cff339746a7ab6fcad493a433926b27cbf7fd3",
+    "db/migrations/0023_backlog_says_deferred.sql": "93241700819b84699ee5c2f4f5f62d1cf190cd3c71a0e89b9219b4d36120ab7c",
+    "db/migrations/0024_the_queue_filters_early.sql": "8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d",
+    "db/migrations/0025_raw_is_not_understood.sql": "4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b",
+    "db/migrations/0026_declined_is_not_understood.sql": "41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e",
+    "db/migrations/0027_the_comment_says_four_states.sql": "2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd",
+    "db/migrations/0028_the_evidence_and_its_read_time_shield.sql": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb",
+    "db/migrations/0029_the_shield_learns_about_shredding.sql": "b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff",
+    "db/migrations/0030_the_shred_follows_the_ancestry.sql": "aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368",
+    "db/migrations/0031_the_graph_release.sql": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732",
+    "db/migrations/0032_the_synthetic_campus_graph.sql": "ad67058ffdedc9c67c31db68bfabcb6970140676591952ee3c722f8e4952f41e",
+    "db/migrations/0033_the_quarantine_follows_the_edges.sql": "c7027e4890a918aa7e6d5a9d33bf7b375706915bfc5a43850408fdc882447b4f",
+    "db/migrations/0034_the_type_gate_survives_replica_mode.sql": "9f4ec30d7c435e37884b8ffacee77398856f9e9131e619926bb420c19a19f166",
+    "db/migrations/0035_the_ri_hardening_becomes_a_law.sql": "ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5",
+    "db/migrations/0036_the_class_gate_the_law_actually_names.sql": "96e19269e7f879068704e23e3e24c3a7b148a74a66236f1dd6aac27da52b2ad5",
+    "db/migrations/0037_the_third_companion_and_a_real_confidence.sql": "5e5c8ffce8b9f498fafba0502f0a2a9b135b962a52b6779e133cdff1ddb38f5e",
+    "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8",
+    "db/migrations/0039_in_force_means_most_recently_ratified.sql": "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840",
+    "db/migrations/0040_the_work_order_store.sql": "5ae9afc095d9761f99d85b39ae8568169f9b69b0e4388dc8b52a0dc7246c05f2",
+    "db/migrations/0041_the_coherence_law_walked_back_in.sql": "657cef69ecb7711750b0b34d2f3d272e49b96c0f942776e01a6f6fcf42362478",
+    "db/migrations/0042_an_abandoned_draft_never_crossed.sql": "bb699048593a803f53c3dc99b7cab01543b45f9d81c7dcf73503567a8e152abe",
+    "db/migrations/0043_a_node_id_is_a_name_and_two_corrections.sql": "f81c21f57ac54a36ecb286d05756b8901f4373f9e1bcd7e50a6be10e3fcfb48a",
+    "db/migrations/0044_the_cure_recreated_its_own_defect_one_field_over.sql": "fa76f65c92a5ebeb25edde9b73ffa8c7371b3abc2e2f0b113ddb7a7f4c1227cc",
+    "db/migrations/0045_one_law_both_engines_read_the_same.sql": "38ffee5c77e746bdc3cb22d5e382e2711f6a1ad70a05786e491f95d25ee86e2a",
+    "db/migrations/0046_the_hardening_stops_naming_its_tables.sql": "277e59d24400dce5d045e09480c5f2ac4033a05a71cecb12833d94395c1db9fa",
+    "db/migrations/0047_the_hardening_stops_naming_its_schema.sql": "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6",
+    "db/migrations/0048_the_assignment_and_the_restraint.sql": "34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73",
+    "db/migrations/0049_the_incumbent_and_the_person_i_left_out.sql": "d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c",
+    "db/migrations/0050_the_memberships_mirror.sql": "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b",
+    "db/migrations/0051_the_map_assembled_across_relations.sql": "e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287",
+    "db/migrations/0052_the_expansion_law_reaches_its_reader.sql": "ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3",
+    "db/migrations/0053_the_replace_erased_what_0033_warned_about.sql": "dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c",
+    "db/migrations/0054_a_declaration_is_the_members_own.sql": "c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431",
+    "db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql": "40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b",
+    "db/migrations/0056_one_live_declaration_per_thing.sql": "3e97c0536da8d59e5fd98b7f0918b60668a7c0377096e6f15158ac9e98d1c53b",
+    "db/migrations/0057_the_snapshot_says_what_it_counts.sql": "9e0c07cff6ee617ff33a2233d866cebc30647511b8e2cce43bda6d855768a218",
+    "db/migrations/0058_the_digest_binds_the_recipient_set.sql": "2a688b0dff1ea1fa630b9bc9276f9609a5abda2a284d84cb9583bca77e943e8e",
+    "db/migrations/0059_the_threshold_set_and_what_the_digest_does_not_cover.sql": "e340c11b2103b7d116f7ad27537bb7e448c31a0821a1ec5dc789988f45dbc2ad",
+    "db/migrations/0060_the_ratified_thresholds_are_named_not_denied.sql": "d97c2bb6ee14a8dff6419028d5261ee406a02e784c33da1f2ea23d4ffddb9cf2",
+    "db/migrations/0061_the_quotation_is_the_whole_row.sql": "ddd2fca170d53980473399c1d0cd722f3c9c80fcadac4e8b338c4b9bedfe40f8",
+    "db/migrations/0062_the_content_law_is_total.sql": "9080ec1ab9358d179234ea0046bbe95560140982dcabc29ce2e9ed3438e45713",
+    "db/migrations/0063_what_the_alphabet_does_and_what_it_does_not.sql": "7243f2b51660dc23560fad9bd982bc79953c644c4a71db30ca11cc316192e6ba",
+    "db/migrations/0064_one_live_token_per_authorization.sql": "97a11fc62ad84691489841bbda91df76defc36caef8b99f7191a78f66c619030",
+    "db/migrations/0065_the_token_inherits_postgres_rendering.sql": "c8dadc6f8106934042df69da0d441b60b52b96fcfbcc0bd065475121858ebd6d",
+    "db/migrations/0066_the_breaker_holds_state.sql": "47d8b6669489c9bca22de3e2e9ca8d94acb1141fd566e0b1d1bef8601550363b",
+    "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3",
+    "db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql": "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142",
+    "db/migrations/0069_the_machine_can_finally_reach_a_person.sql": "412c36d31251ce736210d897c2495126106df5491869bf8f33704365971c04e4",
+    "db/migrations/0070_one_delivery_truth_with_its_guards.sql": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace",
+    "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql": "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7",
+    "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql": "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27",
+    "db/migrations/0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql": "60b25ab7048f2a4b6e82313fc444bb5c62c45644212daa72424246ad3aeb8a19",
+    "db/migrations/0074_the_columns_say_only_what_a_fetch_can_prove.sql": "b684cd3f772d8c0b49a0ba33dbc2659770ac45f0e6b55847ff2a3c8f67b29a2b",
+    "db/migrations/0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql": "a21b2485bc4e3350290d2d155e282ef817a1ab1e95c72e218b1e2c91470d230a",
+    "db/migrations/0076_the_rulings_become_rows.sql": "8a39780569379a003bf6926f994c491ece484bcca5b4e9fba827be3f1d2bf40b",
+    "db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql": "5d7dada3f31ab74369db1aeaffd1149ba79cd1b5a3bb6394c49c401b8347613b",
+    "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql": "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9",
+    "db/migrations/0079_the_refusal_gets_its_word.sql": "aeac26da01617b3a29abe0c96420c91804d3c2363d7b1c33992e9b9006b669fb",
+    "db/migrations/0080_the_model_spend_has_a_ceiling.sql": "fc6710fc7599f14e6e665da36870a73ca4dd0744d46ea7933892ee88f1f8a072",
+    "db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql": "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf",
+    "db/migrations/0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql": "45397cbb2f522bf0a017b88aaeb8222588ca205a27871ff17db37a4fe7def133",
+    "db/migrations/0083_the_gravest_switch_learns_who_and_why.sql": "bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8",
+    "db/migrations/0084_the_assignment_learns_its_words.sql": "1ae59c2e0cd5aab855ae352a529f15976249a5daff9deded6d7d63c1315c2559",
+    "db/migrations/0085_the_six_send_classes_are_named.sql": "9ec6a6c8539a77d8eb070772f2dfccfdcf962a08473c1cb594f6ba130698d58d",
+    "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql": "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020",
+    "db/migrations/0087_one_sealed_correction_is_confessed_once.sql": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597",
+    "db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql": "ed00b5a5ae506ae8fd6ada2a90f0685b2168c529d3bc01d77339385870f218c1",
+    "db/migrations/0089_the_accept_moment_stops_moving.sql": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e",
+    "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql": "a2a5b30282091f3fc95825855be3aa7980fb15dd98cc7979ef875a55062b8db7",
+    "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql": "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299",
+    "db/migrations/0092_the_seat_gets_a_witnessed_name.sql": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+    "db/migrations/0093_the_tied_throws_learn_their_order.sql": "1a04fd5a3adebb817dba93fe3da5853c83f65e1fd4c802a6fdcd4da8ee214937",
+    "db/migrations/0094_the_last_inch_gets_its_word_and_its_seal.sql": "43d9b5879427f74665ef73973a86d05b0d8eda0e73e7f293c525a2ad561c0f36",
+    "db/migrations/0095_the_last_inch_gets_closed_by_a_name.sql": "7921471171f1947b82ff8c86ae9875e4c316484ecdf1e23a424aa2a99f7a3527",
+    "db/migrations/0096_the_staged_seals_learn_their_order.sql": "071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157",
+    "db/migrations/0097_one_rail_item_per_notice.sql": "d9fe925c53c1ec5bdf77e452992cd00dd510d9497108010ef8bc15be42e00600",
+    "db/migrations/0098_the_heartbeat_leaves_one_honest_mark.sql": "9289227b0a9a7cc4d4a1cc52cd924109d227219a52736f346556189a7d83e0f2",
+    "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736",
+    "db/migrations/0100_the_overflow_column_learns_the_founders_sms.sql": "80db6a5a2d94f3ce2f3da871e5b5ef6bfa39d608352368cae5c1a58d4d81e5e4",
+    "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql": "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107",
+    "db/migrations/0102_the_re_admission_gets_its_word.sql": "f14279870a772302b65cfe4906752d28afd101bfcf964ed1cca4e4e8adcb9e58",
+    "db/migrations/0103_the_words_a_person_reads_have_a_release.sql": "8a12db0ea898d8059aa13bab4df34a3153b18ddad151460e59d2424b80d14dbe",
+    "db/migrations/0104_the_words_a_frightened_person_reads_are_his.sql": "6cad79341474312a31d582f20801d8fbf1f33a08452093a0d3b9aeb36855fe3e",
+    "db/migrations/0105_the_mind_is_routed_by_ratified_rows.sql": "420bed163c6123a26e63ea5872f777584cf45c2beba5b6271cfeb5326c965e98",
+    "db/migrations/0106_the_signed_words_cannot_move.sql": "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379",
+    "db/migrations/0107_a_stated_line_must_be_visible.sql": "069ade751b0d016662decb5239cff286ba9e5b147edd734b9415c69a089d9af2",
+    "db/migrations/0108_the_seal_carries_the_model_that_answered.sql": "7c4fc29384280dcb6dcf25596a1148a9bee50ae690f62d38f1077a965a4f2da1",
+    "db/migrations/0109_a_stated_line_may_not_reverse_itself.sql": "844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25",
+    "db/migrations/0110_one_dead_letter_per_destroyed_report.sql": "74a5c599931fd9c0526759e337134b589e265a8977b4808c3dc3c7b5da9c6728",
+    "db/migrations/0111_a_node_id_is_not_a_way_to_reach_a_person.sql": "7b2fce382d871924ec41716bafc17c56968a46a8fa68df42135400eb04abf161",
+    "db/migrations/0112_the_appeal_cannot_be_removed.sql": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a",
+    "db/migrations/0113_card_deadline_floors_the_queue.sql": "0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718",
+    "db/migrations/0114_the_card_lands_before_the_mind_concludes.sql": "a9987467a1e98cb81c62515d84db2fcdb72afe95fa5f44142fd152f17ae4dce1",
+    "db/migrations/0115_the_clock_over_waiting.sql": "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6",
+    "db/migrations/0116_the_role_that_rls_binds.sql": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+    "db/migrations/0117_the_meter_tells_the_truth.sql": "707b90d0cdffd4da3cc7a3b2a355f34ad254d517d5733b9f1e0dc90812490790",
+    "db/migrations/0118_the_window_hour.sql": "46a58abd846625dcbf716a48edc1c79f4d830aa92b5e73b91afb31c8173b4699",
+    "db/migrations/0119_the_campus_window.sql": "c1cbbdb450c09a3190bc47870a5eb1dfd8e78122ba9695ffa09497769276f1ea",
+    "db/migrations/0120_the_page_lane.sql": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639",
+    "db/migrations/0121_the_high_need_arm.sql": "d1715f8abe5c3832b7b69624919a64cd728498032273150539a7327ac37ca74c",
+    "db/migrations/0122_the_assignment_grows_up.sql": "2971628e2557531e58d21a8f376342f0fcf39a04d6e0fbc7e4aec21e765541ca",
+    "db/migrations/0123_the_second_ratification_names_the_first.sql": "77784553047889640c76c321754432958084be886f53de81dc4241c418958160",
+    "db/migrations/0124_the_review_opening_stays_private.sql": "847ac44d65d3bc26ce708330eab58a16a426db3a919c70af741500b212eb0fac"
+  },
+  "own_delta_patch_sha256": "6e81fd2cf3c3d0922c1b80712a4730f148b266d09aa74f48ed0f981f2d0b682d",
+  "own_targets": [
+    "packages/spine/tests/test_terminal_holds.py"
+  ],
+  "scope": "Only terminal-test discovery/fixture integration; runtime and policy unchanged from frozen guard candidate",
+  "unchanged_source_targets": [
+    "db/migrations/0125_the_switch_names_its_actual_episode.sql",
+    "db/migrations/0126_committed_cards_keep_their_holds.sql",
+    "packages/spine/api/console_api.py",
+    "packages/spine/console/dispatch_review.py",
+    "packages/spine/console/freeze_review.py",
+    "packages/spine/console/holds_review.py",
+    "packages/spine/console/posture.py",
+    "packages/spine/escalation.py",
+    "packages/spine/notify/compose.py",
+    "packages/spine/notify/freeze.py",
+    "packages/spine/notify/lifecycle.py",
+    "packages/spine/notify/notice_action_review.py",
+    "packages/spine/notify/restore_reach.py",
+    "packages/spine/notify/restore_reach_review.py",
+    "packages/spine/protect.py",
+    "packages/spine/terminal_holds.py",
+    "packages/spine/tests/test_approval_review.py",
+    "packages/spine/tests/test_console_approve.py",
+    "packages/spine/tests/test_console_dispatch.py",
+    "packages/spine/tests/test_console_escalations.py",
+    "packages/spine/tests/test_console_freeze.py",
+    "packages/spine/tests/test_console_holds.py",
+    "packages/spine/tests/test_console_reject.py",
+    "packages/spine/tests/test_dispatch_review.py",
+    "packages/spine/tests/test_freeze.py",
+    "packages/spine/tests/test_freeze_review.py",
+    "packages/spine/tests/test_full_loop_rehearsal.py",
+    "packages/spine/tests/test_holds_review.py",
+    "packages/spine/tests/test_living_loop.py",
+    "packages/spine/tests/test_notice_action_review.py",
+    "packages/spine/tests/test_posture_causality.py",
+    "packages/spine/tests/test_reason_visible.py",
+    "packages/spine/tests/test_restore_reach_review.py"
+  ]
+}

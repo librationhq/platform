@@ -1,0 +1,23 @@
+Bounded design acceptance, subject to implementation/source review and actual tests. No runtime or whole-worker qualification.
+
+Use the settled explicit interface: `run_forever(dsn)` supplies `draft_dsn=dsn`; `beat(..., draft_dsn=None)` preserves independently configured organs, but missing/blank/non-string configuration records an explicit error and skips each affected understanding/ratified organ BEFORE any model/routing work. `_understand` and `_route_ratified` require the keyword and validate it before work; `_draft_owned` validates again before connecting. A tiny common validator is sufficient. A required beat keyword would fail earlier, but would also prevent unrelated chain/lifecycle work by otherwise compatible direct callers; optional-and-explicit-refusal is preferable here. Never derive credentials from `conn.info.dsn`, ambient environment or an empty libpq connection string; never include the credential value in validation errors. Reject an attempted conflicting `run_forever` seam rather than silently overriding its explicit DSN.
+
+The helper should first reject a closed/non-autocommit/non-IDLE legacy connection without clearing or committing it, then verify its actual tenant using the selected guard. Its separately opened `psycopg.connect(draft_dsn, autocommit=True)` must enter the single selected `tenant_transaction` registry. An inherited tenant/owner setting on that new connection must fail normally; no RESET repair. Call selected draft365f5 inside that owner, with source X before assessment/lineage writes. Let rollback/commit and connection close complete before returning to the per-card catcher/counting code. Provider and send loops stay outside this short drafting transaction. No callback framework or second owner registry is needed.
+
+Two unresolved workflow defects must stay explicit. First, canonical `_pending_cards` selects received/understanding (lines401–402), and `_route_ratified` selects triaged (line876). Both draft only after earlier pipeline/routing work (lines592,936). A draft failure after committed routing is logged but these selectors do not establish a subsequent draft retry. The new owner can make that draft's partial writes roll back; it cannot undo earlier routing or supply recovery/idempotency. This is why missing configuration must be rejected before upstream work, not only at helper entry.
+
+Second, the new source fence protects draft reads after admission; it does not retrospectively validate the previously obtained entities, selected owner, urgency, safety flag or ratification against a later graph/source publication. The factory rereads graph context while consuming those passed values. Do not call the combined route/draft a single coherent decision or invent a rerouting policy here. Exact route/source revision binding and an explicit stale/recovery path remain separate integration work.
+
+Preserve proof `_seal`, its CA parameter propagation in `beat`, and the added `checkpoint_tenant` import. Preserve dispatch `_dispatch` and its historical eight-line doc append. AST comparisons confirm those disjoint deltas. The inherited append's “Fold still runs last” needs a successor clarification: this beat executes chain before ratified/stale/page/mark, although chain does follow dispatch. No silent change to inherited bytes is implied.
+
+Meaningful later checks: no connect/upstream work for missing DSN; input connection/state/GUC untouched; real ordinary-role owned drafting and rollback after a later factory failure; connection cleanup before per-card continuation; both callers propagate exact inputs; prior proof and dispatch behavior remains bound. These are obligations, not results.
+
+Finite bindings (SHA256; function reads and stdlib AST/hash checks only):
+
+- `packages/spine/worker.py`: `77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef`.
+- `exchange/member-card-proof-recovery-2026-09-15/candidate01/worker.py`: `a168a0c3288c51e8cc2f2a8eca84bf8c3d8bfc4d12c1d13cc5dc1b1a5dbdcab6`.
+- `exchange/dispatch-recovery-implementation-2026-09-15/liveness-compat01/files/packages/spine/worker.py`: `41a3cc02f0c111732c3a9ac983ca14a212ce0556cafd0299115f810de34e88fa`.
+- `source-fence/tenant-context-errors/candidate01/tenancy.py`: `bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc`.
+- `source-fence/draft-entry/candidate01/draft.py`: `365f5aa96f7c7d57f222882651a32571dcad0f55428a1c6b344650180f769c69`.
+
+The last two paths are under this packet's `case-authority/security/` parent. No imports, tests, SQL, services or environment changes ran. No new policy, production privilege or deployment decision is made by this review.

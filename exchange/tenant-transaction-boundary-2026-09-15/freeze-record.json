@@ -1,0 +1,9 @@
+{
+  "status": "report-only, no implementation or application/DB test",
+  "files": {
+    "README.md": "62c09c2509f391975c50b3bdd5dae0d0b80bf81bf2e0ba48e81b0d0efe502d78",
+    "source-bindings.json": "00833e78a552724fd9fca57e736c1cfdda83c1e3e07d5a8b207e4e19653014ed",
+    "availability.json": "d927c5fa5574f80a8463facf43bfb330bbb9e3f4b65e396b6e7cfe97f35c3423"
+  },
+  "finite_source_hashes_unchanged": true
+}

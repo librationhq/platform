@@ -1,0 +1,43 @@
+{
+  "commands": {
+    "types": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+      "--project",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/successor03/fixture/web/tsconfig.json"
+    ],
+    "tests": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+      "run",
+      "--configLoader",
+      "runner",
+      "--config",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/successor03/fixture/web/vitest.config.mts",
+      "--root",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/successor03/fixture/web",
+      "--reporter=verbose",
+      "--reporter=json",
+      "--outputFile=/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/successor03/rerun01/vitest.json"
+    ]
+  },
+  "results": {
+    "types": {
+      "exit_code": 0,
+      "seconds": 1.466705875005573
+    },
+    "tests": {
+      "exit_code": 0,
+      "seconds": 8.115293207927607
+    }
+  },
+  "tests": {
+    "numTotalTests": 61,
+    "numPassedTests": 61,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0
+  },
+  "source_changes": [],
+  "fixture_changes": []
+}

@@ -1,0 +1,863 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/baseline01/inputs
+
+ ✓ src/MemberRecordBody.test.tsx > announces loading and an empty bounded page without moving initial focus 89ms
+ ✓ src/MemberRecordBody.test.tsx > keeps report dispositions, withheld reasons and live timestamps distinct 15ms
+ ✓ src/MemberRecordBody.test.tsx > labels expired notice words as recorded guidance and renders them as plain text 26ms
+ ✓ src/MemberRecordBody.test.tsx > labels withdrawn notice words as recorded guidance and renders them as plain text 20ms
+ ✓ src/MemberRecordBody.test.tsx > preserves withheld and unavailable notice guidance and delivery uncertainty 13ms
+ ✓ src/MemberRecordBody.test.tsx > shows one page, sends only its next cursor, and refreshes the selected kind to newest 38ms
+ ✓ src/MemberRecordBody.test.tsx > supersedes an ignored notices response when the person returns to Reports 16ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when tenant_id changes 7ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when member_id changes 7ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when session_id changes 7ms
+ ✓ src/MemberRecordBody.test.tsx > disposes an unmounted reader and ignores its late body 1ms
+ ✓ src/MemberRecordBody.test.tsx > remains usable after StrictMode setup and cleanup without reviving the first read 5ms
+ ✓ src/MemberRecordBody.test.tsx > clears records for a sanitized failure and retries without showing server details 15ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 401 recovery without inventing a sign-in or appeal link 5ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 409 recovery without inventing a sign-in or appeal link 5ms
+ ✓ src/MemberRecordBody.test.tsx > rejects a mismatched response scope without rendering its record 3ms
+ ✓ src/MemberRecordBody.test.tsx > recovers focus from Next page before it disappears and never steals later chosen focus 12ms
+ ✓ src/MemberRecordBody.test.tsx > retains focus on native record-type and refresh controls while announcing results 14ms
+ × src/Presentation.test.tsx > gives the report a readable date heading while retaining its exact identity and timestamps in details 1027ms
+   → Unable to find role="heading" and name "Report received 15 September 2026"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_0_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_0_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_0_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_0_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/Presentation.test.tsx > keeps exact page times and the distinction between entry cutoff and live state in optional page details 1012ms
+   → Unable to find an element with the text: No reports on this page.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_1_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_1_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_1_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_1_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/Presentation.test.tsx > puts notice identity and exact expiry in details while preserving lifecycle, guidance bytes and delivery meaning 1010ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_2_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_2_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_2_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_2_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/Presentation.test.tsx > keeps UTC dates and full provenance at a day boundary despite a non-English browser language 1007ms
+   → Unable to find role="heading" and name "Report received 1 January 2026"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_3_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_3_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_3_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_3_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/Presentation.test.tsx > gives the report a readable date heading while retaining its exact identity and timestamps in details
+TestingLibraryElementError: Unable to find role="heading" and name "Report received 15 September 2026"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_0_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_0_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_0_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_0_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/Presentation.test.tsx:25:32
+     23| it('gives the report a readable date heading while retaining its exact…
+     24|   render(<MemberRecordBody scope={scope} transport={vi.fn<typeof fetch…
+     25|   const heading = await screen.findByRole('heading', { name: 'Report r…
+       |                                ^
+     26|   expect(heading.textContent).not.toContain(reportId)
+     27|   const entry = heading.closest('li')!
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/Presentation.test.tsx > keeps exact page times and the distinction between entry cutoff and live state in optional page details
+TestingLibraryElementError: Unable to find an element with the text: No reports on this page.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_1_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_1_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_1_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_1_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/Presentation.test.tsx:48:16
+     46|   const body = page(); body.items = []
+     47|   render(<MemberRecordBody scope={scope} transport={vi.fn<typeof fetch…
+     48|   await screen.findByText('No reports on this page.')
+       |                ^
+     49|   const summary = screen.getByText('About this page')
+     50|   expect(summary.tagName).toBe('SUMMARY')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/Presentation.test.tsx > puts notice identity and exact expiry in details while preserving lifecycle, guidance bytes and delivery meaning
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_2_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_2_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_2_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_2_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/Presentation.test.tsx:69:16
+     67|   const transport = vi.fn<typeof fetch>().mockResolvedValueOnce(respon…
+     68|   render(<MemberRecordBody scope={scope} transport={transport} />)
+     69|   await screen.findByText(reportId)
+       |                ^
+     70|   fireEvent.click(screen.getByRole('button', { name: 'Notices' }))
+     71|   const heading = await screen.findByRole('heading', { name: 'Recorded…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/Presentation.test.tsx > keeps UTC dates and full provenance at a day boundary despite a non-English browser language
+TestingLibraryElementError: Unable to find role="heading" and name "Report received 1 January 2026"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_3_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_3_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"_r_3_"[39m
+    [36m>[39m
+      [36m<h1[39m
+        [33mid[39m=[32m"_r_3_"[39m
+      [36m>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Record type"[39m
+        [33mrole[39m=[32m"group"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReports[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNotices[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRefresh newest[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33maria-atomic[39m=[32m"true"[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThis record view could not be requested.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-busy[39m=[32m"false"[39m
+      [36m/>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/Presentation.test.tsx:94:32
+     92|   body.items[0].received_at = boundary; body.items[0].disposition.reco…
+     93|   render(<MemberRecordBody scope={scope} transport={vi.fn<typeof fetch…
+     94|   const heading = await screen.findByRole('heading', { name: 'Report r…
+       |                                ^
+     95|   const entry = heading.closest('li')!
+     96|   expect(entry.textContent).toContain('1 January 2026 at 00:00:00 UTC')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  4 failed | 18 passed (22)
+   Start at  08:22:57
+   Duration  5.43s (transform 39ms, setup 0ms, import 169ms, tests 4.36s, environment 763ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/baseline01/vitest.json

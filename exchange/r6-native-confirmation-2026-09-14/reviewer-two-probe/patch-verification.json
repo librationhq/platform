@@ -1,0 +1,28 @@
+[
+  {
+    "patch": "exchange/r6-last-inch-binding-2026-09-14/candidate.patch",
+    "sha256": "a63a7805fd770ec15f220c1f61188d22bc96afb7411fbb7cf2d8e36a6ad27493",
+    "targets": [
+      "packages/spine/api/console_api.py",
+      "packages/spine/notify/restore_reach.py",
+      "packages/spine/notify/restore_reach_review.py",
+      "packages/spine/tests/test_console_escalations.py",
+      "packages/spine/tests/test_full_loop_rehearsal.py",
+      "packages/spine/tests/test_reason_visible.py",
+      "packages/spine/tests/test_restore_reach_review.py"
+    ],
+    "reconstructed_exact": true
+  },
+  {
+    "patch": "exchange/r6-native-confirmation-2026-09-14/candidate.patch",
+    "sha256": "c0f6905e16132bdce2b673ed1a613cb291e2944469b8fc8bab30bf35a10df907",
+    "targets": [
+      "web/src/console/ReviewConfirm.tsx",
+      "web/src/console/ReviewConfirm.test.tsx",
+      "web/src/console/Escalations.tsx",
+      "web/src/console/Escalations.test.tsx",
+      "web/src/console/console-shell.css"
+    ],
+    "reconstructed_exact": true
+  }
+]

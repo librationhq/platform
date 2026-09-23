@@ -1,0 +1,26 @@
+{
+  "checks": {
+    "types": {
+      "exit_code": 0,
+      "seconds": 1.071015499997884
+    },
+    "tests": {
+      "exit_code": 0,
+      "seconds": 1.542883916059509
+    }
+  },
+  "input_hashes": {
+    "src/ReportPage.tsx": "c29c0c18ebcf5d5ac4b75b0c9e379d897328615e4b77f56cbe4f5a9cc6368e16",
+    "src/reportSubmission.ts": "78e30c261fdcc7a76512c4a6f3d782a55e0c37fe3b301b9c2a1319c6f54f6e8e",
+    "src/ReportPage.test.tsx": "f79d5a0e1b36e2d2281e2334159a000dbac1ec43cd7f119a003407b79888a371",
+    "src/ReportLifecycle.test.ts": "d476c7c9e8ef3c22194ef473a6a67382274506dcafe007211bdaa6d582608743",
+    "src/ReportSession.test.ts": "ff13c2d0148cf64acbf75fcaa84d3913b1540420ac97da3c98e14d24451bb018",
+    "src/reportSession.ts": "d11f85f798496017744f879919510aa696d2c22cdfc17c720685c1f5b9ec8d89",
+    "vitest.config.mts": "6fde7f6accdbd35fbd020685920aa12e238abc6e6afd379591c2e27dabb0f514",
+    "tsconfig.json": "f63850adc1bc0553787abe451443e0db950362da1baaa82abc79015a9496a1dd",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+  },
+  "changed_inputs": [],
+  "node": "v22.23.2",
+  "scope": "Finite TypeScript and jsdom tests; stubbed fetch, no real API/browser/layout/AT qualification."
+}

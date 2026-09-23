@@ -1,0 +1,27 @@
+test_T9_the_registry_row_agrees_with_the_seal_it_registers (__main__.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers)
+§18's Registry row must print the SAME seal the enforcement root holds. ... FAIL
+
+======================================================================
+FAIL: test_T9_the_registry_row_agrees_with_the_seal_it_registers (__main__.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers)
+§18's Registry row must print the SAME seal the enforcement root holds.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/section22-preparation/review-two-overlay-ys21kpye/packages/spine/tests/test_section22_seal.py", line 522, in test_T9_the_registry_row_agrees_with_the_seal_it_registers
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        heads[0], check_pins.CANON_SECTION22_SHA256,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+        "— which is the 2026-08-29 F-S1 shape this witness exists to "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "refuse." % (heads[0], check_pins.CANON_SECTION22_SHA256))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983' != 'ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a'
+- 631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983
++ ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a
+ : THE CONSTITUTION AND ITS ENFORCEMENT ROOT DISAGREE ABOUT THE SEAL. §18's Registry row says 631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983; evals/check_pins.py holds ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a. A §22 re-seal moves BOTH, in the same act, or the record is false — which is the 2026-08-29 F-S1 shape this witness exists to refuse.
+
+----------------------------------------------------------------------
+Ran 1 test in 0.003s
+
+FAILED (failures=1)

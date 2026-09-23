@@ -1,0 +1,5 @@
+
+  VITE v8.2.0  ready in 191 ms
+
+  ➜  Local:   http://127.0.0.1:4178/
+11:06:44 PM [vite] changed tsconfig file detected: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/reviewer-one/tsconfig.json - Clearing cache and forcing full-reload to ensure TypeScript is compiled with updated config values.

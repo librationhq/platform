@@ -1,0 +1,57 @@
+--- record-http/run.py
++++ record-ui-http/run.py
+@@ -1,9 +1,9 @@
+-"""Root-review-required own-record adapter/HTTP/PG witness on fictional data.
++"""Root-review-required own-record UI/HTTP/PG witness on fictional data.
+ 
+ Finite reviewed fixture import; no migration discovery, image pull, volume mount
+ or live service.
+ The parent controls PostgreSQL and cleanup; a bounded child imports only named
+-repository modules and runs three actual read-adapter-to-HTTP regressions.
++repository modules and runs two actual UI-to-HTTP journeys and 36 unchanged frontend regressions.
+ """
+ import argparse
+ import hashlib
+@@ -93,7 +93,7 @@
+     import psycopg
+     import uvicorn
+     from packages.spine.api import app as api
+-    from member_record_http_fixture import prepare, verify
++    from member_record_ui_http_fixture import prepare, verify
+ 
+     run_id, tenant = str(uuid4()), str(uuid4())
+     fixture = {"tenant": tenant, "password": "fictional-member-password", "members": {
+@@ -133,7 +133,7 @@
+ 
+     server = thread = listener = None
+     record = {"successful": False, "tests_run": 0, "failures": 0, "errors": 0, "skipped": 0,
+-              "transport": "Exact read adapter -> synthetic Node cookie bridge -> actual audited HTTP -> PostgreSQL",
++              "transport": "Actual report/record routes -> read adapter -> synthetic Node cookie bridge -> audited HTTP -> PostgreSQL",
+               "native_browser_cookie_enforcement": False, "run_id": run_id, "tenant_id": tenant,
+               "processes": {}, "python": sys.version}
+     try:
+@@ -186,10 +186,10 @@
+                 record.update(tests_run=vitest['numTotalTests'], failures=vitest['numFailedTests'],
+                               skipped=vitest['numPendingTests'] + vitest['numTodoTests'])
+             assert process.returncode == 0, name + ' failed; inspect preserved log'
+-        assert record['tests_run'] == 3 and record['failures'] == record['skipped'] == 0, 'All three scenarios must run'
+-        observations = [json.loads(line.split('MEMBER_RECORD_HTTP_OBSERVATION ', 1)[1])
++        assert record['tests_run'] == 38 and record['failures'] == record['skipped'] == 0, 'All 38 tests must run (36 inherited frontend, two HTTP journeys)'
++        observations = [json.loads(line.split('MEMBER_RECORD_UI_HTTP_OBSERVATION ', 1)[1])
+                         for line in (output / 'tests.log').read_text().splitlines()
+-                        if 'MEMBER_RECORD_HTTP_OBSERVATION ' in line]
++                        if 'MEMBER_RECORD_UI_HTTP_OBSERVATION ' in line]
+         assert all(o['run_id'] == run_id for o in observations)
+         record['observations'] = observations
+         with psycopg.connect(expected_dsns['MEMBER_REPORT_ADMIN_DSN'], autocommit=True) as admin:
+@@ -232,8 +232,8 @@
+     output = HERE / args.run
+     output.mkdir(exist_ok=False)
+     (output / "inputs.json").write_text(json.dumps(manifest, indent=2) + "\n")
+-    name = f"spine-member-record-http-pg-{args.worker}"
+-    label = "member-record-http-" + str(uuid4())
++    name = f"spine-member-record-ui-http-pg-{args.worker}"
++    label = "member-record-ui-http-" + str(uuid4())
+     port = 5501 + args.worker
+     started = time.monotonic()
+     deadline = started + 210

@@ -1,0 +1,50 @@
+{
+  "patch_sha256": "e339425e7b555bebf832712a09673f3a14f335f30e09ad08555785843eda25cf",
+  "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+  "selected_methods": [
+    "test_encoded_direct_parsing_control_cannot_escape_transaction",
+    "test_parser_defaults_are_bound_with_utf8_and_real_escape_strings",
+    "test_quoted_unicode_comments_crlf_and_escape_strings_preserve_values_and_hash",
+    "test_session_lock_excludes_contenders_before_and_between_commits",
+    "test_client_death_before_and_after_commit_preserves_recoverable_prefix"
+  ],
+  "finite_overlay_files": 128,
+  "migration_files": 124,
+  "existing_discovery_result": [
+    "test_migration_release"
+  ],
+  "discovered_test_methods": [
+    "test_current_corpus_bootstrap_and_unchanged_repeat",
+    "test_pending_suffix_runs_once",
+    "test_changed_applied_source_refuses_without_rewriting_history",
+    "test_ledger_corruption_refuses_before_pending_effect",
+    "test_ambiguous_existing_schema_and_empty_ledger_refuse",
+    "test_failed_pending_transaction_rolls_back_and_retries",
+    "test_wrong_self_record_rolls_back_effect_and_stops_suffix",
+    "test_session_lock_excludes_contenders_before_and_between_commits",
+    "test_client_death_before_and_after_commit_preserves_recoverable_prefix",
+    "test_hash_binds_executed_capture_when_source_changes_after_capture",
+    "test_required_final_query_failure_is_failure_then_honest_repeat",
+    "test_gate_owner_dsn_and_connection_failure",
+    "test_invalid_filenames_and_transaction_envelopes_refuse_before_connection",
+    "test_cr_reset_and_unicode_escape_boundary_failures_refuse_before_connection",
+    "test_parsing_controls_refuse_and_non_utf8_server_is_not_accepted",
+    "test_encoded_direct_parsing_control_cannot_escape_transaction",
+    "test_parser_defaults_are_bound_with_utf8_and_real_escape_strings",
+    "test_quoted_unicode_comments_crlf_and_escape_strings_preserve_values_and_hash"
+  ],
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_migration_release.MigrationReleaseTests.test_encoded_direct_parsing_control_cannot_escape_transaction",
+    "packages.spine.tests.test_migration_release.MigrationReleaseTests.test_parser_defaults_are_bound_with_utf8_and_real_escape_strings",
+    "packages.spine.tests.test_migration_release.MigrationReleaseTests.test_quoted_unicode_comments_crlf_and_escape_strings_preserve_values_and_hash",
+    "packages.spine.tests.test_migration_release.MigrationReleaseTests.test_session_lock_excludes_contenders_before_and_between_commits",
+    "packages.spine.tests.test_migration_release.MigrationReleaseTests.test_client_death_before_and_after_commit_preserves_recoverable_prefix"
+  ],
+  "exit_code": 0,
+  "overlay_removed": true,
+  "capture_sha256": "eecb40471957fb8cc8a7ab58b7cbeb8d02044a424c5bccc26e4541027048cb40"
+}

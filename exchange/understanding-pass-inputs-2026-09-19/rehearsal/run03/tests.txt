@@ -1,0 +1,15 @@
+test_all_eight_renderings_equal_legacy_and_exact_report_refs (pass_input_contracts.PassInputContracts.test_all_eight_renderings_equal_legacy_and_exact_report_refs) ... ok
+test_report_edits_additions_and_moves_do_not_change_frozen_rounds (pass_input_contracts.PassInputContracts.test_report_edits_additions_and_moves_do_not_change_frozen_rounds) ... ok
+test_graph_and_taxonomy_additions_do_not_change_frozen_rounds (pass_input_contracts.PassInputContracts.test_graph_and_taxonomy_additions_do_not_change_frozen_rounds) ... ok
+test_actual_step_and_card_progress_do_not_invalidate_input_versions (pass_input_contracts.PassInputContracts.test_actual_step_and_card_progress_do_not_invalidate_input_versions) ... ok
+test_immutable_typed_capture_requires_real_owner_and_complete_sources (pass_input_contracts.PassInputContracts.test_immutable_typed_capture_requires_real_owner_and_complete_sources) ... ok
+test_missing_legacy_witness_and_shredded_ancestor_refuse (pass_input_contracts.PassInputContracts.test_missing_legacy_witness_and_shredded_ancestor_refuse) ... ok
+test_finite_inventory_and_taxonomy_bounds_refuse_without_truncation (pass_input_contracts.PassInputContracts.test_finite_inventory_and_taxonomy_bounds_refuse_without_truncation) ... ok
+test_capture_waits_for_actual_source_writer_then_reads_committed_input (pass_input_contracts.PassInputContracts.test_capture_waits_for_actual_source_writer_then_reads_committed_input) ... ok
+test_taxonomy_unavailability_is_typed_for_actual_capture (pass_input_contracts.PassInputContracts.test_taxonomy_unavailability_is_typed_for_actual_capture) ... ok
+test_total_source_budget_counts_report_and_dek_witnesses_together (pass_input_contracts.PassInputContracts.test_total_source_budget_counts_report_and_dek_witnesses_together) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.180s
+
+OK

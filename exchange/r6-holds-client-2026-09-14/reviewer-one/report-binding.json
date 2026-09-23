@@ -1,0 +1,6 @@
+{
+  "report_sha256": "c13d94555a2eea97c2d7529313668cfbe121252c94a7e51e6be5b6cb619ab170",
+  "verification_sha256": "4190df4348f5cf14b5d9e3210e1854b1c6bdfed7159d01bac4a09ada268bdd32",
+  "source_verification_sha256": "f1e92f82718a7260016ac42c08e10b451d12a538bdcb5d47171f7486a7d1c1c6",
+  "recorded_stop": "Bounded independent review frozen; REFUSE F1/F2, no source cure or landing authorized."
+}

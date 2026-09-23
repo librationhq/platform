@@ -1,0 +1,273 @@
+{
+  "scope": "Current SMS-to-intake signal characterization, with scripted dependencies.\n\nExecutes unchanged selected function bodies, without decorators/HTTP registration.\nThe submit_report replacement bypasses the damper: admitted mode calls actual\nintake_report with fixed normal priority, queued mode returns a scripted queue\nresult. SQL, session checks and envelope commitments are fake. No send occurs.\nPrints JSON only. This is not a real API/DB/queue/provider or clinical test.",
+  "tripwire_version": "v1.5",
+  "cases": [
+    {
+      "input": "EMERGENCY",
+      "scripted_admission": "admitted",
+      "actual_lexicon_hit": false,
+      "returned_emergency_redirect": true,
+      "returned_disposition": "admitted",
+      "submitted_keyword_names": [
+        "content_text",
+        "occurred_at",
+        "provenance",
+        "reporter_ref",
+        "source_channel",
+        "tenant_id",
+        "verification_tier"
+      ],
+      "submitted_provenance": {
+        "source": "member_sms",
+        "chain": "relay",
+        "endpoint_matched": false
+      },
+      "captured_card_overlay": "none",
+      "captured_report_priority": "normal",
+      "captured_tripwire_event": {
+        "version": "v1.5",
+        "hit": false
+      }
+    },
+    {
+      "input": "911",
+      "scripted_admission": "admitted",
+      "actual_lexicon_hit": false,
+      "returned_emergency_redirect": true,
+      "returned_disposition": "admitted",
+      "submitted_keyword_names": [
+        "content_text",
+        "occurred_at",
+        "provenance",
+        "reporter_ref",
+        "source_channel",
+        "tenant_id",
+        "verification_tier"
+      ],
+      "submitted_provenance": {
+        "source": "member_sms",
+        "chain": "relay",
+        "endpoint_matched": false
+      },
+      "captured_card_overlay": "none",
+      "captured_report_priority": "normal",
+      "captured_tripwire_event": {
+        "version": "v1.5",
+        "hit": false
+      }
+    },
+    {
+      "input": "URGENT",
+      "scripted_admission": "admitted",
+      "actual_lexicon_hit": false,
+      "returned_emergency_redirect": true,
+      "returned_disposition": "admitted",
+      "submitted_keyword_names": [
+        "content_text",
+        "occurred_at",
+        "provenance",
+        "reporter_ref",
+        "source_channel",
+        "tenant_id",
+        "verification_tier"
+      ],
+      "submitted_provenance": {
+        "source": "member_sms",
+        "chain": "relay",
+        "endpoint_matched": false
+      },
+      "captured_card_overlay": "none",
+      "captured_report_priority": "normal",
+      "captured_tripwire_event": {
+        "version": "v1.5",
+        "hit": false
+      }
+    },
+    {
+      "input": "SOS",
+      "scripted_admission": "admitted",
+      "actual_lexicon_hit": false,
+      "returned_emergency_redirect": true,
+      "returned_disposition": "admitted",
+      "submitted_keyword_names": [
+        "content_text",
+        "occurred_at",
+        "provenance",
+        "reporter_ref",
+        "source_channel",
+        "tenant_id",
+        "verification_tier"
+      ],
+      "submitted_provenance": {
+        "source": "member_sms",
+        "chain": "relay",
+        "endpoint_matched": false
+      },
+      "captured_card_overlay": "none",
+      "captured_report_priority": "normal",
+      "captured_tripwire_event": {
+        "version": "v1.5",
+        "hit": false
+      }
+    },
+    {
+      "input": "smoke",
+      "scripted_admission": "admitted",
+      "actual_lexicon_hit": true,
+      "returned_emergency_redirect": true,
+      "returned_disposition": "admitted",
+      "submitted_keyword_names": [
+        "content_text",
+        "occurred_at",
+        "provenance",
+        "reporter_ref",
+        "source_channel",
+        "tenant_id",
+        "verification_tier"
+      ],
+      "submitted_provenance": {
+        "source": "member_sms",
+        "chain": "relay",
+        "endpoint_matched": false
+      },
+      "captured_card_overlay": "engaged",
+      "captured_report_priority": "tripwire_lexicon",
+      "captured_tripwire_event": {
+        "version": "v1.5",
+        "hit": true
+      }
+    },
+    {
+      "input": "EMERGENCY",
+      "scripted_admission": "overflowed",
+      "actual_lexicon_hit": false,
+      "returned_emergency_redirect": true,
+      "returned_disposition": "queued",
+      "submitted_keyword_names": [
+        "content_text",
+        "occurred_at",
+        "provenance",
+        "reporter_ref",
+        "source_channel",
+        "tenant_id",
+        "verification_tier"
+      ],
+      "submitted_provenance": {
+        "source": "member_sms",
+        "chain": "relay",
+        "endpoint_matched": false
+      },
+      "captured_card_overlay": null,
+      "captured_report_priority": null,
+      "captured_tripwire_event": null
+    },
+    {
+      "input": "911",
+      "scripted_admission": "overflowed",
+      "actual_lexicon_hit": false,
+      "returned_emergency_redirect": true,
+      "returned_disposition": "queued",
+      "submitted_keyword_names": [
+        "content_text",
+        "occurred_at",
+        "provenance",
+        "reporter_ref",
+        "source_channel",
+        "tenant_id",
+        "verification_tier"
+      ],
+      "submitted_provenance": {
+        "source": "member_sms",
+        "chain": "relay",
+        "endpoint_matched": false
+      },
+      "captured_card_overlay": null,
+      "captured_report_priority": null,
+      "captured_tripwire_event": null
+    },
+    {
+      "input": "URGENT",
+      "scripted_admission": "overflowed",
+      "actual_lexicon_hit": false,
+      "returned_emergency_redirect": true,
+      "returned_disposition": "queued",
+      "submitted_keyword_names": [
+        "content_text",
+        "occurred_at",
+        "provenance",
+        "reporter_ref",
+        "source_channel",
+        "tenant_id",
+        "verification_tier"
+      ],
+      "submitted_provenance": {
+        "source": "member_sms",
+        "chain": "relay",
+        "endpoint_matched": false
+      },
+      "captured_card_overlay": null,
+      "captured_report_priority": null,
+      "captured_tripwire_event": null
+    },
+    {
+      "input": "SOS",
+      "scripted_admission": "overflowed",
+      "actual_lexicon_hit": false,
+      "returned_emergency_redirect": true,
+      "returned_disposition": "queued",
+      "submitted_keyword_names": [
+        "content_text",
+        "occurred_at",
+        "provenance",
+        "reporter_ref",
+        "source_channel",
+        "tenant_id",
+        "verification_tier"
+      ],
+      "submitted_provenance": {
+        "source": "member_sms",
+        "chain": "relay",
+        "endpoint_matched": false
+      },
+      "captured_card_overlay": null,
+      "captured_report_priority": null,
+      "captured_tripwire_event": null
+    },
+    {
+      "input": "smoke",
+      "scripted_admission": "overflowed",
+      "actual_lexicon_hit": true,
+      "returned_emergency_redirect": true,
+      "returned_disposition": "queued",
+      "submitted_keyword_names": [
+        "content_text",
+        "occurred_at",
+        "provenance",
+        "reporter_ref",
+        "source_channel",
+        "tenant_id",
+        "verification_tier"
+      ],
+      "submitted_provenance": {
+        "source": "member_sms",
+        "chain": "relay",
+        "endpoint_matched": false
+      },
+      "captured_card_overlay": null,
+      "captured_report_priority": null,
+      "captured_tripwire_event": null
+    }
+  ],
+  "limits": "Fixed priority normal is a harness input, not the real damper's computed priority. Four SMS keywords and one lexical positive control under two scripted dispositions only. No actual queue, DB, HTTP validation, carrier reply, rendering, received/accepted service claim, or clinical classification.",
+  "source_sha256": {
+    "packages/spine/api/app.py": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+    "packages/spine/intake/intake.py": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+    "packages/spine/intake/tripwire.py": "fc680aedcb127350538fd7c789821c663144680c3e75b88f48d2f06ca460de02",
+    "packages/spine/intake/damper.py": "f67931f8ea76d139d9ba697cfb8f68f862a1ce807bd308ce4d35421c51d2ec46",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "web/src/SafetyLine.tsx": "8a8ad2f2b62f504bd3ebe1d570de3d46c6bb4a310d1ea7713281c05543ccfa17",
+    "web/src/EmergencyHelp.tsx": "603462b0eaec7488b0b455c66a881ad7806979dfca0e5d3435aa66dd2f033d41",
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+  },
+  "sources_unchanged": true
+}

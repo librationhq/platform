@@ -1,0 +1,3154 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/v4/candidate/web
+
+ × src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > agrees with all 115 Python-derived edge/internal/control/BOM fixture outcomes without rewriting raw submission 9ms
+   → forbidden-U+0009: expected [Function] to throw an error
+ × src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects unrelated recorded words contrary to the raw reason 0ms
+   → expected [Function] to throw an error
+ × src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects subsequence recorded words contrary to the raw reason 0ms
+   → expected [Function] to throw an error
+ × src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects truncated recorded words contrary to the raw reason 0ms
+   → expected [Function] to throw an error
+ × src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects collapsed internal space recorded words contrary to the raw reason 0ms
+   → expected [Function] to throw an error
+ × src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects BOM stripped recorded words contrary to the raw reason 0ms
+   → expected [Function] to throw an error
+ × src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects internal NBSP changed recorded words contrary to the raw reason 0ms
+   → expected [Function] to throw an error
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects array-shaped urgency instead of coercing it into an enum string
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects array-shaped delivery honesty instead of coercing it into an enum string
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > freezes one complete safe response and preserves the two distinct approval layers
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor operator_id mismatch
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor handle mismatch
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor display_name mismatch
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor tenant_id mismatch
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor seat mismatch
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval card_id=11111111-2222-4333-8444-555555555556
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval notice_id=aaaaaaaa-0000-4000-8000-000000000002
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval tenant_id=bbbbbbbb-0000-4000-8000-000000000002
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval state=approved
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval audience_idx=-1
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval audience_idx=1.5
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval urgency=unknown
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval expiry=2026-02-30T10:00:00Z
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval safety_adjacent=false
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval harm_correction=0
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval correction_event_id=not-an-id
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval approver_ref=alternate-example
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer reason
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer commitment
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer format
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition opening
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition suppression_flag
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition dependency_sample
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition snapshot_digest
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map null
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map undefined
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map {"instruction":["nested"]}
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map {"instruction":123}
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > accepts server-owned recorded reason without a client strip approximation
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason null
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason ""
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "​"
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "line\nbreak"
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > refusal requires exclusive words and excludes audience data, even if assessment is absent
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > success must match the exact narrow receipt and acting handle
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity null
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"handle":"operator-example","display_name":"Example Operator"}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"operator_id":null,"tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver"}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"operator_id":"bbbbbbbb-0000-4000-8000-000000000001","tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver","extraneous":true}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > matches the existing visible one-line reason bounds without trimming
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope null
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":null}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":[null]}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":{}}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > does not silently admit foreign IDs, duplicate rows, extra private fields, or ambiguous words
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is absent
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is absent
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is disabled
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is disabled
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is disconnected
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is disconnected
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel restores the edit field after a required reason is cleared and the opener becomes disabled
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review page acknowledgment preparation restores the enabled native opener when no edit field exists
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review assignment acknowledgment preparation restores the enabled native opener when no edit field exists
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > discards a review response when the proposal changed during preparation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > issues only one preparation for simultaneous opener activations
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > synchronously latches final activation and retains a definite refusal until a fresh review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > an exception after submission stays unknown and cannot be retried after cancellation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > can cancel a pending preparation; its late result cannot replace a new review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > keeps focus on pending review status with cancellation next in reading order
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the refused result before recovery controls without authorizing another try
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the uncertain result before recovery controls without authorizing another try
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > never treats becoming ineligible during review as fresh authority
+ ↓ src/console/ApprovalReview.test.tsx > shows the authenticated review and submits its two bound commitments, without public-text substitution
+ ↓ src/console/ApprovalReview.test.tsx > a stale final is refused; a fresh explicit review is required and the old action is never retried
+ ↓ src/console/CaseRoom.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight
+ ↓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > shows owner · the NAMED approver + reason + time · expiry
+ ↓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > a DRAFT says no human has signed — never an anonymous gravity
+ ↓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > never renders "valid until None" for a notice with no expiry
+ ↓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders a gateway_accepted rung with ALL THREE presumption signals
+ ↓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > a gateway_accepted rung NEVER claims a read; confirmed_read does
+ ↓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders the withheld variant — the audience's people, not shown
+ ↓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > shows a suppression (◦, held) and a failure (✕, gone), each with why
+ ↓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > renders a fate with NO sentence as the wire's own word, never prose
+ ↓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > reads "awaiting signature", not the column's word
+ ↓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > the ACT card asks the SAME home — one state, one sentence
+ ↓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for draft
+ ↓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for approved
+ ↓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for dispatching
+ ↓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_active
+ ↓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_resolved
+ ↓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for expired
+ ↓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for withdrawn
+ ↓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for rejected
+ ↓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > keeps the URGENCY raw — the axis he ruled, not a gap
+ ↓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > names the corrected event and its same-audience reach
+ ↓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > keeps a literal he never drew RAW, rather than inventing one
+ ↓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > says so honestly when the corrected event is not readable
+ ↓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API's FLAT refusal without narrowing it
+ ↓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank
+ ↓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > requires visible one-line reasons; pointer down or keydown alone never prepares or commits
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > keeps approval and refusal reasons independent and permits both reviews without either final
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > refusal works without assessment or rendered words, displays server stored reason, and submits raw bytes
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for notice_active
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for approved
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for dispatched
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for rejected
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for superseded
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity null
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity {"handle":"operator-example","display_name":"Example Operator"}
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity {"operator_id":"","tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver"}
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > does not turn changed reason back to identical bytes into reuse of an older prepared review
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > blocks the other prepared action synchronously while the first final is pending
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown transport across Back, public reload, and a row returning
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown malformed200 across Back, public reload, and a row returning
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown server500 across Back, public reload, and a row returning
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown unknownstatus across Back, public reload, and a row returning
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown wrongactor across Back, public reload, and a row returning
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > keeps pending through a failed sibling reread and handles a late result after row unmount
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > a different notice completing cannot clear the first notice pending boundary during its sibling reload
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > does not optimistically publish approval as delivery or as the public stored notice state
+ ↓ src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > names both immutable notice/act/actor subjects after two unknown outcomes and vanished rows
+ ↓ src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > unknown Back to edit focuses its retained status and keeps both acts locked
+ ↓ src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > unknown Cancel review focuses its retained status and keeps both acts locked
+ × src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > does not leave a detached refusal focus request armed for a later unrelated read 146ms
+   → expected <p class="refused" …(2)>…(1)</p> to be <input …(1)></input> // Object.is equality
+ × src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > malformed approve validation body stays unknown through dismissal and reread 1036ms
+   → Unable to find an element with the text: The notice action result could not be verified. This attempt will not be repeated here.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mfacilities-example[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0m15:30[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kicker notekick attn"[39m
+                [36m>[39m
+                  [0mdrafted, unsigned · urgent[0m
+                [36m</div>[39m
+                [36m<h4>[39m
+                  [0mApprove this notice[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m3[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"termsmeta"[39m
+                [36m>[39m
+                  [0mcap · channel order withheld from this read — not yet on the wire[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy this notice, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Reviewed raw reason."[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice approval[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_4_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_4_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview notice approval[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mCard[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m11111111-2222-4333-8444-555555555555[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mState[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mdrafted, unsigned[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mfacilities-example[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mUrgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSafety adjacent[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mExpiry[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-15T10:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m ([0m
+                    [0moperator-example[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mapprover[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mYour reason[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                  [36m>[39m
+                    [0mReviewed raw reason.[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mReviewed notice words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m7[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<details[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<summary>[39m
+                    [0mAudience summary[0m
+                  [36m</summary>[39m
+                  [36m<p>[39m
+                    [0mNotice owner: [0m
+                    [0mfacilities-example[0m
+                    [0m. Criteria version: [0m
+                    [0mfixture-criteria/v1[0m
+                    [0m.[0m
+                  [36m</p>[39m
+                  [36m<p>[39m
+                    [0mThis view does not show restricted audience details.[0m
+                  [36m</p>[39m
+                [36m</details>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m7[0m
+                    [0m people[0m
+                    [0m in the bound audience.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0ma to-be-reached count — the audience this signature binds, never a delivery[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mNotice approval · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). the approval was refused (422)[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_4_-actor"[39m
+                    [33maria-label[39m=[32m"Approve this notice"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mApprove this notice[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_4_-actor"[39m
+                    [36m>[39m
+                      [0mActing as [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<h4>[39m
+                  [0mRefuse this notice[0m
+                [36m</h4>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy you are refusing, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice refusal[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mfacilities-example[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0m15:30[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kicker notekick attn"[39m
+                [36m>[39m
+                  [0mdrafted, unsigned · urgent[0m
+                [36m</div>[39m
+                [36m<h4>[39m
+                  [0mApprove this notice[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m3[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"termsmeta"[39m
+                [36m>[39m
+                  [0mcap · channel order withheld from this read — not yet on the wire[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy this notice, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Reviewed raw reason."[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice approval[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_4_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_4_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview notice approval[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mCard[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m11111111-2222-4333-8444-555555555555[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mState[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mdrafted, unsigned[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mfacilities-example[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mUrgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSafety adjacent[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mExpiry[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-15T10:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m ([0m
+                    [0moperator-example[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mapprover[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mYour reason[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                  [36m>[39m
+                    [0mReviewed raw reason.[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mReviewed notice words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m7[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<details[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<summary>[39m
+                    [0mAudience summary[0m
+                  [36m</summary>[39m
+                  [36m<p>[39m
+                    [0mNotice owner: [0m
+                    [0mfacilities-example[0m
+                    [0m. Criteria version: [0m
+                    [0mfixture-criteria/v1[0m
+                    [0m.[0m
+                  [36m</p>[39m
+                  [36m<p>[39m
+                    [0mThis view does not show restricted audience details.[0m
+                  [36m</p>[39m
+                [36m</details>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m7[0m
+                    [0m people[0m
+                    [0m in the bound audience.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0ma to-be-reached count — the audience this signature binds, never a delivery[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mNotice approval · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). the approval was refused (422)[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_4_-actor"[39m
+                    [33maria-label[39m=[32m"Approve this notice"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mApprove this notice[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_4_-actor"[39m
+                    [36m>[39m
+                      [0mActing as [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<h4>[39m
+                  [0mRefuse this notice[0m
+                [36m</h4>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy you are refusing, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice refusal[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > malformed reject validation body stays unknown through dismissal and reread 1039ms
+   → Unable to find an element with the text: The notice action result could not be verified. This attempt will not be repeated here.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mfacilities-example[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0m15:30[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kicker notekick attn"[39m
+                [36m>[39m
+                  [0mdrafted, unsigned · urgent[0m
+                [36m</div>[39m
+                [36m<h4>[39m
+                  [0mApprove this notice[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m3[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"termsmeta"[39m
+                [36m>[39m
+                  [0mcap · channel order withheld from this read — not yet on the wire[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy this notice, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice approval[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mRefuse this notice[0m
+                [36m</h4>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy you are refusing, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Reviewed raw reason."[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice refusal[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_7_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_7_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview notice refusal[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mCard[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m11111111-2222-4333-8444-555555555555[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mState[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mdrafted, unsigned[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mfacilities-example[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mUrgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSafety adjacent[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mExpiry[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-15T10:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m ([0m
+                    [0moperator-example[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mapprover[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mReason to be recorded[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                  [36m>[39m
+                    [0mReviewed raw reason.[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0mNobody is reached.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0myour reason will be recorded under your name — nothing carries it to the drafter[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mNotice refusal · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). the refusal was refused (422)[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_7_-actor"[39m
+                    [33maria-label[39m=[32m"Refuse this notice"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mRefuse this notice[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_7_-actor"[39m
+                    [36m>[39m
+                      [0mActing as [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mfacilities-example[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0m15:30[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kicker notekick attn"[39m
+                [36m>[39m
+                  [0mdrafted, unsigned · urgent[0m
+                [36m</div>[39m
+                [36m<h4>[39m
+                  [0mApprove this notice[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m3[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"termsmeta"[39m
+                [36m>[39m
+                  [0mcap · channel order withheld from this read — not yet on the wire[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy this notice, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice approval[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mRefuse this notice[0m
+                [36m</h4>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy you are refusing, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Reviewed raw reason."[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice refusal[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_7_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_7_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview notice refusal[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mCard[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m11111111-2222-4333-8444-555555555555[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mState[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mdrafted, unsigned[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mfacilities-example[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mUrgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSafety adjacent[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mExpiry[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-15T10:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m ([0m
+                    [0moperator-example[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mapprover[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mReason to be recorded[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                  [36m>[39m
+                    [0mReviewed raw reason.[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0mNobody is reached.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0myour reason will be recorded under your name — nothing carries it to the drafter[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mNotice refusal · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). the refusal was refused (422)[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_7_-actor"[39m
+                    [33maria-label[39m=[32m"Refuse this notice"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mRefuse this notice[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_7_-actor"[39m
+                    [36m>[39m
+                      [0mActing as [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > proper 422 issues refuse approve and permit only a fresh review 68ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > proper 422 issues refuse reject and permit only a fresh review 48ms
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > discards stale GET A→B→A, including a body that resolves after headers
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > a stale preparation and its 401 cannot open or revoke a later identical actor visit
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > card A→B→A loses the old review even with the same actor and matching card again
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current get 401 clears acting context; explicit public reread never reauthenticates
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current prepare 401 clears acting context; explicit public reread never reauthenticates
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current final 401 clears acting context; explicit public reread never reauthenticates
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > keeps a late old final separate from a current visit and retains a generic no-retry boundary
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > retains an unknown old visit after returning, without old actor/reason display or a false empty state
+ ↓ src/console/NoticeActions.test.tsx > reports axe DOM violations and incomplete checks for both exact review surfaces
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > does not leave a detached refusal focus request armed for a later unrelated read
+AssertionError: expected <p class="refused" …(2)>…(1)</p> to be <input …(1)></input> // Object.is equality
+
+- Expected
++ Received
+
+- <input
+-   aria-label="Independent focus destination"
+- />
++ <p
++   class="refused"
++   role="status"
++   tabindex="-1"
++ >
++   <span
++     class="wmeta"
++   >
++     Notice approval · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example).
++   </span>
++   The detached attempt recorded no approval.
++ </p>
+
+ ❯ src/console/NoticeActions.test.tsx:227:36
+    225|     await waitFor(() => expect(w.calls.filter(c => !c.init?.method)).t…
+    226|     await flush()
+    227|     expect(document.activeElement).toBe(outside)
+       |                                    ^
+    228|     expect(w.finals()).toHaveLength(1)
+    229|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > malformed approve validation body stays unknown through dismissal and reread
+TestingLibraryElementError: Unable to find an element with the text: The notice action result could not be verified. This attempt will not be repeated here.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mfacilities-example[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0m15:30[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kicker notekick attn"[39m
+                [36m>[39m
+                  [0mdrafted, unsigned · urgent[0m
+                [36m</div>[39m
+                [36m<h4>[39m
+                  [0mApprove this notice[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m3[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"termsmeta"[39m
+                [36m>[39m
+                  [0mcap · channel order withheld from this read — not yet on the wire[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy this notice, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Reviewed raw reason."[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice approval[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_4_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_4_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview notice approval[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mCard[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m11111111-2222-4333-8444-555555555555[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mState[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mdrafted, unsigned[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mfacilities-example[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mUrgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSafety adjacent[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mExpiry[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-15T10:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m ([0m
+                    [0moperator-example[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mapprover[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mYour reason[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                  [36m>[39m
+                    [0mReviewed raw reason.[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mReviewed notice words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m7[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<details[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<summary>[39m
+                    [0mAudience summary[0m
+                  [36m</summary>[39m
+                  [36m<p>[39m
+                    [0mNotice owner: [0m
+                    [0mfacilities-example[0m
+                    [0m. Criteria version: [0m
+                    [0mfixture-criteria/v1[0m
+                    [0m.[0m
+                  [36m</p>[39m
+                  [36m<p>[39m
+                    [0mThis view does not show restricted audience details.[0m
+                  [36m</p>[39m
+                [36m</details>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m7[0m
+                    [0m people[0m
+                    [0m in the bound audience.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0ma to-be-reached count — the audience this signature binds, never a delivery[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mNotice approval · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). the approval was refused (422)[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_4_-actor"[39m
+                    [33maria-label[39m=[32m"Approve this notice"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mApprove this notice[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_4_-actor"[39m
+                    [36m>[39m
+                      [0mActing as [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<h4>[39m
+                  [0mRefuse this notice[0m
+                [36m</h4>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy you are refusing, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice refusal[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mfacilities-example[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0m15:30[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kicker notekick attn"[39m
+                [36m>[39m
+                  [0mdrafted, unsigned · urgent[0m
+                [36m</div>[39m
+                [36m<h4>[39m
+                  [0mApprove this notice[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m3[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"termsmeta"[39m
+                [36m>[39m
+                  [0mcap · channel order withheld from this read — not yet on the wire[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy this notice, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Reviewed raw reason."[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice approval[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_4_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_4_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview notice approval[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mCard[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m11111111-2222-4333-8444-555555555555[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mState[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mdrafted, unsigned[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mfacilities-example[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mUrgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSafety adjacent[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mExpiry[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-15T10:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m ([0m
+                    [0moperator-example[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mapprover[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mYour reason[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                  [36m>[39m
+                    [0mReviewed raw reason.[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mReviewed notice words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m7[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<details[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<summary>[39m
+                    [0mAudience summary[0m
+                  [36m</summary>[39m
+                  [36m<p>[39m
+                    [0mNotice owner: [0m
+                    [0mfacilities-example[0m
+                    [0m. Criteria version: [0m
+                    [0mfixture-criteria/v1[0m
+                    [0m.[0m
+                  [36m</p>[39m
+                  [36m<p>[39m
+                    [0mThis view does not show restricted audience details.[0m
+                  [36m</p>[39m
+                [36m</details>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m7[0m
+                    [0m people[0m
+                    [0m in the bound audience.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0ma to-be-reached count — the audience this signature binds, never a delivery[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mNotice approval · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). the approval was refused (422)[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_4_-actor"[39m
+                    [33maria-label[39m=[32m"Approve this notice"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mApprove this notice[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_4_-actor"[39m
+                    [36m>[39m
+                      [0mActing as [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<h4>[39m
+                  [0mRefuse this notice[0m
+                [36m</h4>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy you are refusing, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice refusal[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/NoticeActions.test.tsx:233:55
+    231|     const w = wire(); w.control.hook = url => url.endsWith(`/${choice}…
+    232|     render(shell()); await reason('Reviewed raw reason.', choice === '…
+    233|     fireEvent.click(await open(choice)); await screen.findByText(UNKNO…
+       |                                                       ^
+    234|     fireEvent.click(screen.getByRole('button', { name: 'Back to edit' …
+    235|     expect((screen.getByRole('button', { name: 'Review notice approval…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > malformed reject validation body stays unknown through dismissal and reread
+TestingLibraryElementError: Unable to find an element with the text: The notice action result could not be verified. This attempt will not be repeated here.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mfacilities-example[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0m15:30[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kicker notekick attn"[39m
+                [36m>[39m
+                  [0mdrafted, unsigned · urgent[0m
+                [36m</div>[39m
+                [36m<h4>[39m
+                  [0mApprove this notice[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m3[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"termsmeta"[39m
+                [36m>[39m
+                  [0mcap · channel order withheld from this read — not yet on the wire[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy this notice, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice approval[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mRefuse this notice[0m
+                [36m</h4>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy you are refusing, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Reviewed raw reason."[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice refusal[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_7_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_7_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview notice refusal[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mCard[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m11111111-2222-4333-8444-555555555555[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mState[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mdrafted, unsigned[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mfacilities-example[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mUrgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSafety adjacent[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mExpiry[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-15T10:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m ([0m
+                    [0moperator-example[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mapprover[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mReason to be recorded[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                  [36m>[39m
+                    [0mReviewed raw reason.[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0mNobody is reached.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0myour reason will be recorded under your name — nothing carries it to the drafter[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mNotice refusal · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). the refusal was refused (422)[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_7_-actor"[39m
+                    [33maria-label[39m=[32m"Refuse this notice"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mRefuse this notice[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_7_-actor"[39m
+                    [36m>[39m
+                      [0mActing as [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload case[0m
+        [36m</button>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mfacilities-example[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0m15:30[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kicker notekick attn"[39m
+                [36m>[39m
+                  [0mdrafted, unsigned · urgent[0m
+                [36m</div>[39m
+                [36m<h4>[39m
+                  [0mApprove this notice[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0m3[0m
+                  [36m</b>[39m
+                  [0m people[0m
+                  [0m in the bound audience ·[0m
+                  [0m valid until 15:30[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"termsmeta"[39m
+                [36m>[39m
+                  [0mcap · channel order withheld from this read — not yet on the wire[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy this notice, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice approval[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mhidden[39m=[32m""[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mRefuse this notice[0m
+                [36m</h4>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [0mWhy you are refusing, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+                  [33mvalue[39m=[32m"Reviewed raw reason."[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mhidden[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice refusal[0m
+              [36m</button>[39m
+              [36m<section[39m
+                [33maria-labelledby[39m=[32m"_r_7_-title"[39m
+              [36m>[39m
+                [36m<h3[39m
+                  [33mid[39m=[32m"_r_7_-title"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mReview notice refusal[0m
+                [36m</h3>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mNotice[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0maaaaaaaa-0000-4000-8000-000000000001[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mCard[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m11111111-2222-4333-8444-555555555555[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mState[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mdrafted, unsigned[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mNotice owner[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mfacilities-example[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mUrgency[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0murgent[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSafety adjacent[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mHarm correction[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mNo[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mExpiry[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0m2026-09-15T10:00:00Z[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mActing operator[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mExample Operator[0m
+                    [0m ([0m
+                    [0moperator-example[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mSeat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mapprover[0m
+                  [36m</dd>[39m
+                  [36m<dt>[39m
+                    [0mReason to be recorded[0m
+                  [36m</dt>[39m
+                  [36m<dd[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                  [36m>[39m
+                    [0mReviewed raw reason.[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"well draftwell"[39m
+                [36m>[39m
+                  [0m“[0m
+                  [0mPublic draft words.[0m
+                  [0m”[0m
+                [36m</div>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"terms"[39m
+                [36m>[39m
+                  [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0mNobody is reached.[0m
+                  [36m</b>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0myour reason will be recorded under your name — nothing carries it to the drafter[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"refused"[39m
+                  [33mrole[39m=[32m"status"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [0mNotice refusal · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). the refusal was refused (422)[0m
+                [36m</p>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"actrow"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mBack to edit[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"ghost"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mCancel review[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33maria-describedby[39m=[32m"_r_7_-actor"[39m
+                    [33maria-label[39m=[32m"Refuse this notice"[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mRefuse this notice[0m
+                    [36m<small[39m
+                      [33mid[39m=[32m"_r_7_-actor"[39m
+                    [36m>[39m
+                      [0mActing as [0m
+                      [0mExample Operator[0m
+                      [0m · reason required[0m
+                    [36m</small>[39m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</section>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/NoticeActions.test.tsx:233:55
+    231|     const w = wire(); w.control.hook = url => url.endsWith(`/${choice}…
+    232|     render(shell()); await reason('Reviewed raw reason.', choice === '…
+    233|     fireEvent.click(await open(choice)); await screen.findByText(UNKNO…
+       |                                                       ^
+    234|     fireEvent.click(screen.getByRole('button', { name: 'Back to edit' …
+    235|     expect((screen.getByRole('button', { name: 'Review notice approval…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > agrees with all 115 Python-derived edge/internal/control/BOM fixture outcomes without rewriting raw submission
+AssertionError: forbidden-U+0009: expected [Function] to throw an error
+ ❯ src/console/noticeReview.test.tsx:16:76
+     14|       const review = { ...refusal(c.raw), recorded_reason: c.recorded }
+     15|       const proposal: Proposal = { ...p, act: 'reject', reason: c.raw }
+     16|       if (!c.admitted) expect(() => parseReview(review, proposal), c.n…
+       |                                                                            ^
+     17|       else expect(finalBody(parseReview(review, proposal)), c.name).to…
+     18|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects unrelated recorded words contrary to the raw reason
+ FAIL  src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects subsequence recorded words contrary to the raw reason
+ FAIL  src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects truncated recorded words contrary to the raw reason
+ FAIL  src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects collapsed internal space recorded words contrary to the raw reason
+ FAIL  src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects BOM stripped recorded words contrary to the raw reason
+ FAIL  src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects internal NBSP changed recorded words contrary to the raw reason
+AssertionError: expected [Function] to throw an error
+ ❯ src/console/noticeReview.test.tsx:28:107
+     26|     ['internal NBSP changed', '  Keep\u00a0this reason.  ', 'Keep this…
+     27|   ])('rejects %s recorded words contrary to the raw reason', (_name, r…
+     28|     expect(() => parseReview({ ...refusal(raw), recorded_reason }, { .…
+       |                                                                                                           ^
+     29|   })
+     30| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+
+ Test Files  2 failed | 3 skipped (5)
+      Tests  10 failed | 2 passed | 127 skipped (139)
+   Start at  21:32:58
+   Duration  3.42s (transform 398ms, setup 0ms, import 1.10s, tests 2.35s, environment 3.47s)
+

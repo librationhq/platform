@@ -1,0 +1,14 @@
+test_permission_failure_leaves_good_payload_queued (probe.PermissionFault.test_permission_failure_leaves_good_payload_queued) ... FAIL
+
+======================================================================
+FAIL: test_permission_failure_leaves_good_payload_queued (probe.PermissionFault.test_permission_failure_leaves_good_payload_queued)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-permission-analysis-2026-09-15/probe.py", line 44, in test_permission_failure_leaves_good_payload_queued
+    self.assertEqual(fault, {'sqlstate': '42501', 'type': 'InsufficientPrivilege'})
+AssertionError: None != {'sqlstate': '42501', 'type': 'InsufficientPrivilege'}
+
+----------------------------------------------------------------------
+Ran 1 test in 16.536s
+
+FAILED (failures=1)

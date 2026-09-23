@@ -1,0 +1,33 @@
+{
+  "files": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py",
+      "sha256": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/verify.py",
+      "sha256": "8c989e38be373407d01d05860c0beb74109fbe2ee85a584f02f8cd1ae6f86631"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py",
+      "sha256": "2403f0f10b225c6f1edbf04d6b7d2cb39f52362aa88cb2b957e47bea6acf530b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/verifier-tests/card_verifier_contracts.py",
+      "sha256": "43de4ce0b237815ceb0033f1d08f23b2b95d7cb8721672a7c19858550a9d509e"
+    },
+    {
+      "path": "/private/tmp/libration-r6-py312-olh27u7l/bin/python",
+      "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+    },
+    {
+      "path": "/opt/homebrew/bin/openssl",
+      "sha256": "25f77fa08a8eeae132018418cde8b2a36f87dccf2e196a91fb235d51503a65e3"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/run.py",
+      "sha256": "ce7430bfba8ff0dbd849b5bfdcabb6e528db79f12f1e2b2c427c5bc6bea3dc98"
+    }
+  ],
+  "scope": "37 independent verifier methods; real local fictional TSA; no DB or services"
+}

@@ -1,0 +1,96 @@
+{
+  "src/MemberReport.tsx": {
+    "input_key": "retry-focus-web:src/MemberReport.tsx",
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReport.tsx",
+    "sha256": "536b1a9087adad728b65be6bf56ab8b13af85872bcf443971305f4c4d53da2ef"
+  },
+  "src/memberReporting.ts": {
+    "input_key": "ui-web:src/memberReporting.ts",
+    "path": "exchange/member-record-http-integration-2026-09-15/web/src/memberReporting.ts",
+    "sha256": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae"
+  },
+  "src/reportSession.ts": {
+    "input_key": "ui-web:src/reportSession.ts",
+    "path": "exchange/member-record-http-integration-2026-09-15/web/src/reportSession.ts",
+    "sha256": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc"
+  },
+  "src/reportSubmission.ts": {
+    "input_key": "ui-web:src/reportSubmission.ts",
+    "path": "exchange/member-record-http-integration-2026-09-15/web/src/reportSubmission.ts",
+    "sha256": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45"
+  },
+  "src/ReportPage.tsx": {
+    "input_key": "ui-web:src/ReportPage.tsx",
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/candidate01/inputs/web/src/ReportPage.tsx",
+    "sha256": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94"
+  },
+  "index.html": {
+    "input_key": "native-web:index.html",
+    "path": "exchange/member-native-rehearsal-2026-09-15/web/index.html",
+    "sha256": "e622f3af39f78475ad1164ed477ab13fc4a50489c4d9e4767207d81bbb476082",
+    "origin": "Unexecuted native rehearsal source"
+  },
+  "package.json": {
+    "input_key": "native-web:package.json",
+    "path": "exchange/member-native-rehearsal-2026-09-15/web/package.json",
+    "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "origin": "Unexecuted native rehearsal source"
+  },
+  "src/EmergencyHelp.tsx": {
+    "input_key": "native-web:src/EmergencyHelp.tsx",
+    "path": "exchange/member-native-rehearsal-2026-09-15/web/src/EmergencyHelp.tsx",
+    "sha256": "603462b0eaec7488b0b455c66a881ad7806979dfca0e5d3435aa66dd2f033d41",
+    "origin": "Exact public web/src/EmergencyHelp.tsx capture; byte equality checked during preparation"
+  },
+  "src/SafetyLine.tsx": {
+    "input_key": "native-web:src/SafetyLine.tsx",
+    "path": "exchange/member-native-rehearsal-2026-09-15/web/src/SafetyLine.tsx",
+    "sha256": "8a8ad2f2b62f504bd3ebe1d570de3d46c6bb4a310d1ea7713281c05543ccfa17",
+    "origin": "Exact public web/src/SafetyLine.tsx capture; byte equality checked during preparation"
+  },
+  "src/main.tsx": {
+    "input_key": "record-native-web:src/main.tsx",
+    "path": "exchange/member-record-native-preparation-2026-09-15/web/src/main.tsx",
+    "sha256": "63dd2934137e180b6e685560e1c0d70288c5c55890d8f75048725ceaa568726c",
+    "origin": "New three-route rehearsal composition sharing the existing owner"
+  },
+  "src/tokens.css": {
+    "input_key": "layout-web:src/tokens.css",
+    "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/tokens.css",
+    "sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
+    "origin": "Exact credential-lifecycle candidate01 capture"
+  },
+  "tsconfig.json": {
+    "input_key": "native-web:tsconfig.json",
+    "path": "exchange/member-native-rehearsal-2026-09-15/web/tsconfig.json",
+    "sha256": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a",
+    "origin": "Unexecuted native rehearsal source"
+  },
+  "vite.config.mts": {
+    "input_key": "native-web:vite.config.mts",
+    "path": "exchange/member-native-rehearsal-2026-09-15/web/vite.config.mts",
+    "sha256": "a7d5b0a0a2d0cfdb0fb26c303a2d83286bcd8e69767badbeb659593cbcb62009",
+    "origin": "Unexecuted native rehearsal source"
+  },
+  "src/VisibilityWitness.tsx": {
+    "input_key": "layout-web:src/VisibilityWitness.tsx",
+    "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/VisibilityWitness.tsx",
+    "sha256": "da64ccf8e1e979e5a8aa2efc5f5104925e45277c722b04d18620bc89b7b6bbde",
+    "origin": "Exact rehearsal-only trusted-visibility witness; no product code, authority, storage or network"
+  },
+  "src/MemberRecordRoute.tsx": {
+    "input_key": "ui-web:src/MemberRecordRoute.tsx",
+    "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordRoute.tsx",
+    "sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401"
+  },
+  "src/MemberRecordBody.tsx": {
+    "input_key": "ui-web:src/MemberRecordBody.tsx",
+    "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/MemberRecordBody.tsx",
+    "sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5"
+  },
+  "src/memberRecord.ts": {
+    "input_key": "ui-web:src/memberRecord.ts",
+    "path": "exchange/member-record-http-integration-2026-09-15/web/src/memberRecord.ts",
+    "sha256": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929"
+  }
+}

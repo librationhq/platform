@@ -1,0 +1,17 @@
+test_caller_rollback_does_not_turn_a_returned_identity_into_commit_evidence (packages.spine.tests.test_correction_receipt.CorrectionReceipt.test_caller_rollback_does_not_turn_a_returned_identity_into_commit_evidence) ... ok
+test_identical_corrections_keep_distinct_actual_outcomes (packages.spine.tests.test_correction_receipt.CorrectionReceipt.test_identical_corrections_keep_distinct_actual_outcomes) ... ok
+test_legacy_boolean_means_named_harm_and_never_a_sealed_receipt (packages.spine.tests.test_correction_receipt.CorrectionReceipt.test_legacy_boolean_means_named_harm_and_never_a_sealed_receipt) ... ok
+test_a_correction_of_a_nonexistent_event_is_refused (packages.spine.tests.test_correction.Correction.test_a_correction_of_a_nonexistent_event_is_refused) ... ok
+test_a_correction_points_BACK_and_leaves_the_original_UNTOUCHED (packages.spine.tests.test_correction.Correction.test_a_correction_points_BACK_and_leaves_the_original_UNTOUCHED) ... ok
+test_a_correction_with_no_harmed_people_is_not_a_harm_correction (packages.spine.tests.test_correction.Correction.test_a_correction_with_no_harmed_people_is_not_a_harm_correction) ... ok
+test_an_anonymous_or_reasonless_correction_is_refused (packages.spine.tests.test_correction.Correction.test_an_anonymous_or_reasonless_correction_is_refused) ... ok
+test_corrects_notice_id_binds_the_corrected_notice (packages.spine.tests.test_correction.Correction.test_corrects_notice_id_binds_the_corrected_notice)
+C1's dependency: a harm_correction records WHICH notice's ... ok
+test_corrects_notice_id_of_a_nonexistent_notice_is_refused (packages.spine.tests.test_correction.Correction.test_corrects_notice_id_of_a_nonexistent_notice_is_refused) ... ok
+test_naming_harmed_people_with_only_empty_refs_FAILS_LOUD (packages.spine.tests.test_correction.Correction.test_naming_harmed_people_with_only_empty_refs_FAILS_LOUD)
+The safety floor never fails quiet: a caller who named harmed ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 34.000s
+
+OK

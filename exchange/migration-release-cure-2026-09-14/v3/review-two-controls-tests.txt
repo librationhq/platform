@@ -1,0 +1,22 @@
+test_unquoted_unicode_refuses_before_connection (__main__.ReviewControls.test_unquoted_unicode_refuses_before_connection) ... test_unquoted_unicode_refuses_before_connection normal exit 1
+test_unquoted_unicode_refuses_before_connection normal exit 1
+test_unquoted_unicode_refuses_before_connection normal exit 1
+test_unquoted_unicode_refuses_before_connection normal exit 1
+test_unquoted_unicode_refuses_before_connection normal exit 1
+test_unquoted_unicode_refuses_before_connection normal exit 1
+ok
+test_ascii_identifier_suffix_is_not_escape_prefix (__main__.ReviewControls.test_ascii_identifier_suffix_is_not_escape_prefix) ... test_ascii_identifier_suffix_is_not_escape_prefix normal exit 1
+test_ascii_identifier_suffix_is_not_escape_prefix normal exit 1
+test_ascii_identifier_suffix_is_not_escape_prefix normal exit 1
+test_ascii_identifier_suffix_is_not_escape_prefix normal exit 1
+test_ascii_identifier_suffix_is_not_escape_prefix normal exit 1
+ok
+test_unicode_quoted_regions_preserve_text_and_hash (__main__.ReviewControls.test_unicode_quoted_regions_preserve_text_and_hash) ... test_unicode_quoted_regions_preserve_text_and_hash normal exit 0
+ok
+test_quoted_boundaries (__main__.ReviewControls.test_quoted_boundaries) ... test_quoted_boundaries normal exit 0
+ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 3.400s
+
+OK

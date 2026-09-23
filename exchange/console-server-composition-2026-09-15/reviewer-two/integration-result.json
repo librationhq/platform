@@ -1,0 +1,44 @@
+{
+  "source_manifest_sha256": "de40bef4ba3ff5520ef27b154617ee5acdce98fd48d36dd01508e06b9352a8de",
+  "runner_sha256": "9ed7aa7939497958af3646ccc860782c0bf10909866fa2b49224b10211b631af",
+  "inputs_sha256": "1998f728e5619be913ea4542c9e1baf3ff68646d4785f6dabf31788aac211542",
+  "input_count": 268,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "migrations": 127,
+  "seconds": 79.94613012496848,
+  "tests_run": 6,
+  "all_selected_successful": false,
+  "current_witnesses": [
+    "probes.Combined.test_fixture_reset_preserves_real_card_and_folded_evidence_then_readmits",
+    "probes.Combined.test_quarantine_and_hold_commitments_cannot_cross_then_both_remain_usable",
+    "probes.NonemptyRollback.test_existing_card_ids_survive_the_unchanged_actual_failed_seal_witness",
+    "packages.spine.tests.test_terminal_holds.NoticeLocks.test_terminal_refusal_still_available_without_new_approval_prerequisite",
+    "packages.spine.tests.test_terminal_holds.CorrectionDependency.test_direct_correction_preserves_current_and_unimplemented_g4_boundaries",
+    "packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_bare_legacy_failed_row_has_no_invented_fate"
+  ],
+  "current_witness_failures": [
+    "probes.NonemptyRollback.test_existing_card_ids_survive_the_unchanged_actual_failed_seal_witness"
+  ],
+  "failures_and_errors": [
+    [
+      "probes.NonemptyRollback.test_existing_card_ids_survive_the_unchanged_actual_failed_seal_witness",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/reviewer-two/probes.py\", line 85, in test_existing_card_ids_survive_the_unchanged_actual_failed_seal_witness\n    self.assertEqual({str(row[0]) for row in self.conn.execute('SELECT card_id FROM spine.cards')}, before)\nAssertionError: Items in the first set but not the second:\n'593829aa-253f-4536-8058-22ca29d6ac28'\n'fd3fb3f8-660e-4f22-90ea-4644eb8be362'\n'fbb9480b-38b4-418c-ba3c-d53eaaea8bb4'\n'82107468-7a5b-48b4-ab26-7290a4710d1d'\n'8d33a1d7-b1b3-482a-ae8d-6b394d7df5c8'\n'0a3a5296-022f-4991-8d75-10c23d042834'\n'6c506383-84e9-4b7c-8fee-fd32c24feb61'\n'0046265e-3661-4495-a4a6-9d31bdf71f73'\n'ef5543f7-adb1-4200-ba38-e0e2ba824db4'\n'b2a121b1-bf10-4a91-8b93-30c8ed8a03bd'\n'1959d4b9-8df7-4ac0-82db-54ed7fc020b3'\n'8de3c9d1-5b6f-477f-9799-cdfd683e03e2'\n'8530ae43-c939-403a-bf1f-73aca1a2dc45'\n'a575fdbd-8117-424a-b692-04315341c0c5'\n'020c1568-83a1-4300-9973-1b7eb41f20e8'\n'c13721f4-a85c-4bf7-b92e-ef6ea90edb52'\n'07de3bad-5ac2-40c8-a9e1-47043c52c41a'\n'b6a80d63-50e0-44d8-a258-45ec30ee513d'\n'833b81ca-175c-48be-a4bf-d9942d70750c'\n'4bb57482-e523-4598-8822-8ff39bed0d75'\n"
+    ]
+  ],
+  "skips": [],
+  "lifecycle": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "owned_worker_absent": true,
+  "post_run_hashes_unchanged": true
+}

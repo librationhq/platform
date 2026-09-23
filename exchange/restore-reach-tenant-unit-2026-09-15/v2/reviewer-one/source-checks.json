@@ -1,0 +1,37 @@
+{
+  "subject": {
+    "source-manifest.json": "dc3d6d47c87d47c8d1cb3ad3b569fdeb29d5b59c9dcce0892ab0e100c6722c28",
+    "candidate.patch": "85920d8c99608a26c9a713eb4e6d0450654e09a275bd6d377dc44cc0f8df8dc9",
+    "cumulative.patch": "4563e118e3632259530de7a93d3da58b07a9c01c8023488eb386b880a15e9710"
+  },
+  "selected_count": 62,
+  "unchanged_selected": 60,
+  "changed_targets": [
+    "packages/spine/api/console_api.py",
+    "packages/spine/tests/test_restore_reach_transactions.py"
+  ],
+  "narrow_reconstruction": 2,
+  "cumulative_reconstruction": 4,
+  "patch_fuzz_offsets": 0,
+  "old_test_bodies_preserved": {
+    "packages/spine/tests/test_console_escalations.py": {
+      "old_unchanged": 20,
+      "current": 20
+    },
+    "packages/spine/tests/test_restore_reach_review.py": {
+      "old_unchanged": 12,
+      "current": 12
+    },
+    "packages/spine/tests/test_restore_reach_transactions.py": {
+      "old_unchanged": 5,
+      "current": 6
+    }
+  },
+  "prior_refusal_unchanged": {
+    "reviewer-one/REPORT.md": "f7f3996b68552feb93c028f738d7ca2a17f6e948947a96c8702d9444f5dab42d",
+    "reviewer-one/EVIDENCE.json": "f7478a85eb20d96150bfd7a7cf357c7db9fb31e0e190655578edd9805ed19f2d",
+    "reviewer-one/probes02.py": "98343d908e442c8548a925e61e7f244a61c15f8259bf55ba0a176933b01f65d4",
+    "reviewer-one/run02/results.json": "53eeb3322e0af0bd39b3bf188fc3c8ba9f3aae7ad1e9b53d0a6fb9a740898c0e"
+  },
+  "metadata_note": "Frozen manifest patches.candidate.patch still identifies v1; explicit dispatched hashes used. Root clarification required."
+}

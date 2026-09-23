@@ -1,0 +1,33 @@
+{
+  "mode": "candidate",
+  "originals": {
+    "web/src/console/Dispatch.tsx": "b1ce08935323fba30531d44ac945ef6930554f726788da007401d8b95bfafcb4",
+    "web/src/console/Dispatch.test.tsx": "21561c9c8fa7078a60aaff6875caeff4c18f97cef7ea7cd71df72921b46560f0",
+    "web/src/console/dispatchReview.ts": null
+  },
+  "predecessor": {
+    "web/src/console/Dispatch.tsx": "2c40b27412911fa8b712a2ecf83d882d7fe1f99f362093b1bb39ed32df1a3287",
+    "web/src/console/Dispatch.test.tsx": "32350372f3e984eb03300c72ce32b0c0a4aa61e4d97a8936a360c2e555764553",
+    "web/src/console/dispatchReview.ts": "e318eb6f5a24af807b3d387d6900aa445e4d7183e16d257543c42a74d466d49b"
+  },
+  "candidate": {
+    "web/src/console/Dispatch.tsx": "cbb2eadbd5a5f3b5c6f0fca3575a04348578cdaf865964dec709269fb0265731",
+    "web/src/console/Dispatch.test.tsx": "53eb5a325852b99d8fbaec3dd62fff729d147f8fa944757049cc29bfa2ae667a",
+    "web/src/console/dispatchReview.ts": "e318eb6f5a24af807b3d387d6900aa445e4d7183e16d257543c42a74d466d49b"
+  },
+  "shared_base": {
+    "web/src/console/ReviewConfirm.tsx": "3a7c67590b91255a1af4dd92a622af0475d8c07161b805ee9880224f2dc2d4b4",
+    "web/src/console/ReviewConfirm.test.tsx": "073516527245ecfcd5dfcd3ae1e0a8fec6c8b8f37acfe6a47efc0942aab225b7"
+  },
+  "shared_candidate": {
+    "web/src/console/ReviewConfirm.tsx": "d7ebbfc4fbdde88e6caa44e26a225686cff6bf57835517e6330957914017855c",
+    "web/src/console/ReviewConfirm.test.tsx": "a03ae4c0bc8de859d2a560afbf8e8f21372aff8869369f96730209e6481a2a59"
+  },
+  "frozen_dependencies": {
+    "web/src/console/console-shell.css": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+  },
+  "support": {
+    "web/src/console/reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+    "web/src/console/console-tokens.css": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+  }
+}

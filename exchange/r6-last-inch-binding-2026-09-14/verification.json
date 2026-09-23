@@ -1,0 +1,42 @@
+{
+  "patch_sha256": "a63a7805fd770ec15f220c1f61188d22bc96afb7411fbb7cf2d8e36a6ad27493",
+  "source_manifest_sha256": "9bcc8ef393b17814dbff937a87c69cc504a553940ab32c6f3e6c247e0c81d207",
+  "source_files_unchanged": {
+    "packages/spine/api/console_api.py": true,
+    "packages/spine/notify/restore_reach.py": true,
+    "packages/spine/notify/restore_reach_review.py": true,
+    "packages/spine/tests/test_console_escalations.py": true,
+    "packages/spine/tests/test_full_loop_rehearsal.py": true,
+    "packages/spine/tests/test_reason_visible.py": true,
+    "packages/spine/tests/test_restore_reach_review.py": true
+  },
+  "captures": {
+    "candidate-tests-final.txt": "08a9b5135da22c9bb72cf36d8f1f019b39605e0eff95636b0591196270010ec6",
+    "baseline-tests.txt": "d593373416b3530d69808a5967946ff2629ff0145ad524df0df32a5652893bcc",
+    "candidate-tests-integrated.txt": "c9e8805287a818a8a08a0f64a6678050a2f86f6404ab70d8a89e2b5d432e8bc6",
+    "candidate-tests-initial.txt": "4090ae0ee8252a47b95a4341da689dee401f8786d5f9e14d221967ef84a1e4a4",
+    "run.py": "6470ade64468d68bf82d09af1803f7df55d28ebb259acaddd1aea15e38879edf"
+  },
+  "final_tests": {
+    "passed": 40,
+    "failed": 0,
+    "duration_seconds": 67.757,
+    "python": "3.14.3",
+    "psycopg": "3.3.4",
+    "fastapi": "0.141.1",
+    "scope": "12 new + 20 existing escalation + 7 reason/edge + 1 full-loop",
+    "workers": [
+      4237,
+      4238
+    ],
+    "cleanup": "owned containers absent in captured final output"
+  },
+  "counterfactual": {
+    "expected_failures": 1,
+    "observed": "unmodified authenticated resolve accepted reason-only request, status 200 rather than required 422",
+    "duration_seconds": 15.378
+  },
+  "git_apply_check_exit": 0,
+  "full_oracle_run": false,
+  "applied_to_product": false
+}

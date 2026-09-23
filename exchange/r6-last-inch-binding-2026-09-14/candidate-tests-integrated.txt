@@ -1,0 +1,71 @@
+Python 3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]; worker 4237; candidate=True
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_authentication_expiry_and_disabled_seat_still_refuse (packages.spine.tests.restore_reach_review_candidate.RestoreReachReview.test_authentication_expiry_and_disabled_seat_still_refuse) ... ok
+test_changed_reason_task_or_forged_commitment_refuses (packages.spine.tests.restore_reach_review_candidate.RestoreReachReview.test_changed_reason_task_or_forged_commitment_refuses) ... ok
+test_cookie_actor_change_is_not_silently_reattributed (packages.spine.tests.restore_reach_review_candidate.RestoreReachReview.test_cookie_actor_change_is_not_silently_reattributed) ... ok
+test_directory_change_and_key_rotation_invalidate_review (packages.spine.tests.restore_reach_review_candidate.RestoreReachReview.test_directory_change_and_key_rotation_invalidate_review) ... ok
+test_event_failure_rolls_back_task_close (packages.spine.tests.restore_reach_review_candidate.RestoreReachReview.test_event_failure_rolls_back_task_close) ... ok
+test_http_cannot_omit_review_or_supply_actor (packages.spine.tests.restore_reach_review_candidate.RestoreReachReview.test_http_cannot_omit_review_or_supply_actor) ... ok
+test_input_locks_survive_verification_until_atomic_write (packages.spine.tests.restore_reach_review_candidate.RestoreReachReview.test_input_locks_survive_verification_until_atomic_write) ... ok
+test_material_task_and_notice_changes_refuse_without_writing (packages.spine.tests.restore_reach_review_candidate.RestoreReachReview.test_material_task_and_notice_changes_refuse_without_writing) ... ok
+test_other_campus_target_has_same_flat_miss_and_no_effect (packages.spine.tests.restore_reach_review_candidate.RestoreReachReview.test_other_campus_target_has_same_flat_miss_and_no_effect) ... ok
+test_review_is_read_only_and_unchanged_confirmation_closes_once (packages.spine.tests.restore_reach_review_candidate.RestoreReachReview.test_review_is_read_only_and_unchanged_confirmation_closes_once) ... ok
+test_HIGH_NEED_sorts_FIRST_the_loud_ones_the_seat_meets_first (packages.spine.tests.test_console_escalations.Escalations.test_HIGH_NEED_sorts_FIRST_the_loud_ones_the_seat_meets_first)
+The read orders `high_need DESC, opened_at ASC` — the most-at-risk ... ok
+test_NO_OTHER_CAMPUSS_person_or_owner_LEAKS_onto_this_seat (packages.spine.tests.test_console_escalations.Escalations.test_NO_OTHER_CAMPUSS_person_or_owner_LEAKS_onto_this_seat)
+**F1 — THE LOAD-BEARING ISOLATION PROOF, on the ONE console read ... ok
+test_NO_SESSION_refuses_401_and_A_MACHINE_CANNOT_CLOSE_A_TASK (packages.spine.tests.test_console_escalations.Escalations.test_NO_SESSION_refuses_401_and_A_MACHINE_CANNOT_CLOSE_A_TASK)
+No cookie → the acting-plane guard's flat 401, before the body ... ok
+test_a_BLANK_reason_refuses_422_and_the_task_STAYS_OPEN (packages.spine.tests.test_console_escalations.Escalations.test_a_BLANK_reason_refuses_422_and_the_task_STAYS_OPEN)
+A walk with no account of itself. `Field(min_length=1)` refuses ... ok
+test_a_HIGH_NEED_person_APPEARS_flagged_and_a_REACHED_one_does_NOT (packages.spine.tests.test_console_escalations.Escalations.test_a_HIGH_NEED_person_APPEARS_flagged_and_a_REACHED_one_does_NOT)
+The whole point of the arc: the unreached HIGH-NEED person the ... ok
+test_a_MISSING_or_CROSS_TENANT_task_is_the_FLAT_404 (packages.spine.tests.test_console_escalations.Escalations.test_a_MISSING_or_CROSS_TENANT_task_is_the_FLAT_404)
+A fabricated id and a task belonging to ANOTHER CAMPUS answer ONE ... ok
+test_a_RESOLVED_task_DROPS_OUT_of_the_open_queue (packages.spine.tests.test_console_escalations.Escalations.test_a_RESOLVED_task_DROPS_OUT_of_the_open_queue)
+This is the LIVE work, not a history. A task a human has worked ... ok
+test_a_SECOND_close_refuses_409_and_NAMES_THE_OPERATOR_not_the_person (packages.spine.tests.test_console_escalations.Escalations.test_a_SECOND_close_refuses_409_and_NAMES_THE_OPERATOR_not_the_person)
+**THE CAS, AND THE VANISH RACE NAMED.** `resolved_at IS NULL` is ... ok
+test_a_SIGNED_IN_seat_SEES_the_last_inch (packages.spine.tests.test_console_escalations.Escalations.test_a_SIGNED_IN_seat_SEES_the_last_inch)
+THE POSITIVE CONTROL, and it is load-bearing: a route that ... ok
+test_a_SUPPRESSED_obligation_APPEARS_with_its_REASON (packages.spine.tests.test_console_escalations.Escalations.test_a_SUPPRESSED_obligation_APPEARS_with_its_REASON)
+Canon's endpoint-invalidation law (ARCHITECTURE.md:462-475): the ... ok
+test_a_body_that_NAMES_A_RESOLVER_is_REFUSED_not_reinterpreted (packages.spine.tests.test_console_escalations.Escalations.test_a_body_that_NAMES_A_RESOLVER_is_REFUSED_not_reinterpreted)
+The house posture, third statement of it (`WithdrawIn`, ... ok
+test_an_ORPHAN_NOTICE_task_SURVIVES_the_read_rather_than_DROPPING (packages.spine.tests.test_console_escalations.Escalations.test_an_ORPHAN_NOTICE_task_SURVIVES_the_read_rather_than_DROPPING)
+**F3 — THE LEFT JOIN, WITNESSED.** `_OPEN` LEFT-joins `spine.notices` ... ok
+test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY (packages.spine.tests.test_console_escalations.Escalations.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY)
+~~"`restore_reach_tasks` is FORCE-RLS: on a connection whose ... ok
+test_spine_console_reader_is_DENIED_on_the_task_tables (packages.spine.tests.test_console_escalations.Escalations.test_spine_console_reader_is_DENIED_on_the_task_tables)
+THE MEASURED REFUSAL, recorded as a live assertion rather than a ... ok
+test_the_JOINS_OWN_TENANT_LEG_refuses_a_CROSS_TENANT_notice (packages.spine.tests.test_console_escalations.Escalations.test_the_JOINS_OWN_TENANT_LEG_refuses_a_CROSS_TENANT_notice)
+**THE BELT'S SECOND LEG, WITNESSED ALONE (the re-door's escalation ... ok
+test_the_RESOLVE_route_CLOSES_the_task_and_the_SEAL_NAMES_THE_HUMAN (packages.spine.tests.test_console_escalations.Escalations.test_the_RESOLVE_route_CLOSES_the_task_and_the_SEAL_NAMES_THE_HUMAN)
+**THE ACT THIS SLICE EXISTS FOR** (founder ruling R4a, frontier ... ok
+test_the_SCHEMA_refuses_a_close_with_NO_HUMAN_behind_it (packages.spine.tests.test_console_escalations.Escalations.test_the_SCHEMA_refuses_a_close_with_NO_HUMAN_behind_it)
+**0095's `restore_reach_resolved_together`.** `_end_notice` ... ok
+test_the_act_REFUSES_a_CALLER_OWNED_TRANSACTION (packages.spine.tests.test_console_escalations.Escalations.test_the_act_REFUSES_a_CALLER_OWNED_TRANSACTION)
+**ARC-β DOOR P2-1, CURED RATHER THAN COMMENTED.** That docket says ... ok
+test_the_read_carries_the_NOTICES_OWN_CONTEXT_from_the_record (packages.spine.tests.test_console_escalations.Escalations.test_the_read_carries_the_NOTICES_OWN_CONTEXT_from_the_record)
+Nothing invented: the notice's own owner and state travel from ... ok
+test_the_route_REFUSES_without_a_session_and_the_401_NAMES_NOBODY (packages.spine.tests.test_console_escalations.Escalations.test_the_route_REFUSES_without_a_session_and_the_401_NAMES_NOBODY)
+**R3 — THE ONE CONSOLE READ THAT NAMES A PERSON NOW SITS BEHIND ... ok
+test_a_correction_refuses_an_all_INVISIBLE_harmed_name (packages.spine.tests.test_reason_visible.Routes.test_a_correction_refuses_an_all_INVISIBLE_harmed_name)
+The collection leg. `harmed_recipients` decides whether an act is ... ok
+test_a_real_reason_still_reaches_past_the_guard (packages.spine.tests.test_reason_visible.Routes.test_a_real_reason_still_reaches_past_the_guard)
+The cure must not have shut a lawful door. A real reason gets ... ok
+test_every_route_refuses_every_invisible_reason (packages.spine.tests.test_reason_visible.Routes.test_every_route_refuses_every_invisible_reason) ... ok
+test_the_health_page_calls_an_INVISIBLE_key_unconfigured (packages.spine.tests.test_reason_visible.Routes.test_the_health_page_calls_an_INVISIBLE_key_unconfigured)
+`GET /health` answers `mind: configured|unconfigured` off the same ... ok
+test_the_operators_words_are_sealed_exactly_as_typed (packages.spine.tests.test_reason_visible.Routes.test_the_operators_words_are_sealed_exactly_as_typed)
+NEVER SILENTLY MUTATE — the whole end-to-end, on the gravest ... ok
+test_a_control_or_separator_INSIDE_a_visible_reason_is_refused_with_the_guards_sentence (packages.spine.tests.test_reason_visible.TheEdgeRefusesControlCharactersWithWords.test_a_control_or_separator_INSIDE_a_visible_reason_is_refused_with_the_guards_sentence) ... ok
+test_a_plain_visible_reason_still_passes_every_edge (packages.spine.tests.test_reason_visible.TheEdgeRefusesControlCharactersWithWords.test_a_plain_visible_reason_still_passes_every_edge) ... ok
+test_ONE_INCIDENT_WALKS_EVERY_ORGAN_AND_ENDS_PROVABLE (packages.spine.tests.test_full_loop_rehearsal.FullLoopRehearsal.test_ONE_INCIDENT_WALKS_EVERY_ORGAN_AND_ENDS_PROVABLE) ... ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 67.039s
+
+OK
+Owned PostgreSQL container absent after cleanup.

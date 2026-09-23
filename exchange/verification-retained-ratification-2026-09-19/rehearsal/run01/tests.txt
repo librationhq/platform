@@ -1,0 +1,33 @@
+test_real_machine_pipeline_routes_its_actual_u2_and_verifies_after_publication (verification_basis_contracts.VerificationBasisContracts.test_real_machine_pipeline_routes_its_actual_u2_and_verifies_after_publication) ... ok
+test_published_human_wins_over_machine_and_survives_raw_erasure (verification_basis_contracts.VerificationBasisContracts.test_published_human_wins_over_machine_and_survives_raw_erasure) ... ok
+test_newest_published_human_wins_despite_reversed_raw_times (verification_basis_contracts.VerificationBasisContracts.test_newest_published_human_wins_despite_reversed_raw_times) ... ok
+test_pending_quarantined_and_erased_sources_block_all_fallback (verification_basis_contracts.VerificationBasisContracts.test_pending_quarantined_and_erased_sources_block_all_fallback) ... ok
+test_invalid_latest_published_human_never_exposes_older_or_machine_choice (verification_basis_contracts.VerificationBasisContracts.test_invalid_latest_published_human_never_exposes_older_or_machine_choice) ... 
+  test_invalid_latest_published_human_never_exposes_older_or_machine_choice (verification_basis_contracts.VerificationBasisContracts.test_invalid_latest_published_human_never_exposes_older_or_machine_choice) (actor={'type': 'human', 'ref': '   '}) ... FAIL
+test_metadata_only_refusals_do_not_read_payload_and_positive_control_does (verification_basis_contracts.VerificationBasisContracts.test_metadata_only_refusals_do_not_read_payload_and_positive_control_does) ... ok
+test_coverage_owner_tenant_and_source_mode_boundaries_refuse_without_writes (verification_basis_contracts.VerificationBasisContracts.test_coverage_owner_tenant_and_source_mode_boundaries_refuse_without_writes) ... ok
+test_legacy_raw_manual_missing_and_mismatched_machine_bases_refuse (verification_basis_contracts.VerificationBasisContracts.test_legacy_raw_manual_missing_and_mismatched_machine_bases_refuse) ... ok
+test_actual_route_rejects_foreign_wrong_step_and_mismatched_run_refs_atomically (verification_basis_contracts.VerificationBasisContracts.test_actual_route_rejects_foreign_wrong_step_and_mismatched_run_refs_atomically) ... ok
+test_source_writer_first_waits_then_new_pending_history_refuses (verification_basis_contracts.VerificationBasisContracts.test_source_writer_first_waits_then_new_pending_history_refuses) ... ok
+test_admission_first_blocks_later_source_writer_until_commit (verification_basis_contracts.VerificationBasisContracts.test_admission_first_blocks_later_source_writer_until_commit) ... ok
+test_waited_coverage_invalidation_refuses_without_fetching_a_basis (verification_basis_contracts.VerificationBasisContracts.test_waited_coverage_invalidation_refuses_without_fetching_a_basis) ... ok
+test_late_real_commit_fault_rolls_back_both_words_and_retry_seals_once (verification_basis_contracts.VerificationBasisContracts.test_late_real_commit_fault_rolls_back_both_words_and_retry_seals_once) ... ok
+test_class_reasons_names_evidence_and_override_rules_remain_binding (verification_basis_contracts.VerificationBasisContracts.test_class_reasons_names_evidence_and_override_rules_remain_binding) ... ok
+
+======================================================================
+FAIL: test_invalid_latest_published_human_never_exposes_older_or_machine_choice (verification_basis_contracts.VerificationBasisContracts.test_invalid_latest_published_human_never_exposes_older_or_machine_choice) (actor={'type': 'human', 'ref': '   '})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/verification-retained-ratification-2026-09-19/tests/test_verification_basis.py", line 288, in test_invalid_latest_published_human_never_exposes_older_or_machine_choice
+    card, _ = self.ready_human()
+              ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/verification-retained-ratification-2026-09-19/tests/test_verification_basis.py", line 183, in ready_human
+    self.fold_actual()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/verification-retained-ratification-2026-09-19/tests/test_verification_basis.py", line 129, in fold_actual
+    self.assertEqual(result['quarantined'], 0)
+AssertionError: 1 != 0
+
+----------------------------------------------------------------------
+Ran 14 tests in 6.417s
+
+FAILED (failures=1)

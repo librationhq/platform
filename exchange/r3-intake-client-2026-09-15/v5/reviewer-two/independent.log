@@ -1,0 +1,18 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v5/reviewer-two/web
+
+ ✓ src/independent.test.tsx > counts points rather than UTF16 units or graphemes at the boundary 12ms
+ ✓ src/independent.test.tsx > keeps Cn, Co, format characters and decomposed visible content intact 1ms
+ ✓ src/independent.test.tsx > remounts a full overlimit affirmative draft with linked feedback and no native cap 116ms
+ ✓ src/independent.test.tsx > recovers raw whitespace rather than normalized payload after unmounted validation 23ms
+ ✓ src/independent.test.tsx > holds known validation through a retry timeout and isolates late completion from a separate corrected draft 7ms
+ ✓ src/independent.test.tsx > does not let a late old422 contaminate a distinct in-flight submission or receipt 1ms
+ ✓ src/independent.test.tsx > keeps validation history through malformed receipt retries and clears it only on a valid receipt 0ms
+ ✓ src/independent.test.tsx > does not steal external focus when422 settles and connects the form to status 21ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  17:12:30
+   Duration  1.33s (transform 80ms, setup 0ms, import 224ms, tests 183ms, environment 801ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v5/reviewer-two/independent-tests.json

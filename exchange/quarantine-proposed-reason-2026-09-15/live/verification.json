@@ -1,0 +1,30 @@
+{
+  "status": "verified exact-label native/API refusal witness; bounded qualification only",
+  "runtime_inputs": 302,
+  "actual_responses": 5,
+  "actual_final_requests": 1,
+  "final_status": 409,
+  "client_manifest": "0eeef8b12599fd8f383dfe048c4afec841079122bffd1126f687809369e40ed6",
+  "evidence": {
+    "README.md": "41d8a62b394ae72971ce2699fda789ceae2a3793963256bc0250370e5a885a63",
+    "verify.py": "9997a54fbd2cadd0ec1c7364035ea945b340dda2b876453e7cc58103e8c7006f",
+    "server.py": "ee3fb99b7a2f851e0853fe744e1fb67003cccf374f0c734083192cf63f8e2f01",
+    "control.py": "6f4d26e8264e0ea129ea0f7d2c7a2893aa836a0c2b1cebff1f3e6b6e9c879b29",
+    "vite.config.mjs": "4538c1c03270459455edf34a89229ad69676c3316126b6aaa925bd324cd9b175",
+    "live-main.tsx": "f6a1ea42dced5fea0d47b8dd192784ccece067ff52a29d9e48af8bac446ba05c",
+    "live.html": "29d0043886841603e54d0f020e2d4edd8c4e1b7750ba40403dbaaf2b1b33a6b3",
+    "harness-inputs.json": "42868c1d954a0160f029efba71f97df1b00f46b1d1f71ecf4e96207ae626f7c3",
+    "runtime-bindings.json": "97d74e3ce051a32d207b4d49874f086102dc2c812097e0e4c5a329643a6869c7",
+    "server-log.txt": "1a1a7c3785ab5a1f69af73e32cb2603716355f7de37ff70566dd23eb8483e1fd",
+    "vite-log.txt": "17af6b999d19307b00e4590ade4dec39d98ad3527046d945579e2c88d08b4509",
+    "initial-state.json": "6232b1f3c5805a9a79a264413c4a7f4b5b5f7f46ba5a2976a8e389ece926f006",
+    "final-state.json": "7e653b0a60306b12433e4dee1c826dee20c96833ef6802fe0fcb82fcc323c937",
+    "requests.jsonl": "7d73f612d5194a3acf1fd164e4387c9a1794e9ec0e252ca942b27697e88f1558",
+    "actual-responses.jsonl": "e7b12b365379ba4196b14ba05aa3e88e9eadefbef54a5fb1070b9817a1401ce6",
+    "delivered-responses.jsonl": "e7b12b365379ba4196b14ba05aa3e88e9eadefbef54a5fb1070b9817a1401ce6",
+    "database-after-final.jsonl": "088d83e968b4c9cb11bd7f99b90d57831923017a84f5ce477710de4c48565338",
+    "controls.jsonl": "96a8a7d7bd9275e81f1785e77a5a29ac77e5c2dadd56be4941e34b3dbae16f5b",
+    "control-observations.jsonl": "2be4dce7a71e1797cb05c03bca9f6bc14b7792f9e3ef01bb7eb55b40736175e2",
+    "stopped-processes.json": "7bebe76a743e7c7a033a8892979a3dd06c14c37d9307e51b4ef8d156aed73391"
+  }
+}

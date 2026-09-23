@@ -1,0 +1,7 @@
+{
+  "inputs": {
+    "VisibilityWitness.tsx": "da64ccf8e1e979e5a8aa2efc5f5104925e45277c722b04d18620bc89b7b6bbde",
+    "README.md": "9ee2f05246254c50b6bf029c00f90e5d31fbe3fcb04680d188b6e3869931be29"
+  },
+  "scope": "Source-only; no runtime/browser/API/DB or event synthesis"
+}

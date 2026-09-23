@@ -1,0 +1,45 @@
+{
+  "run": 2,
+  "success": true,
+  "selected": [
+    "probes.SourceComposition.test_reviewed_claim_folds_with_exact_human_and_source",
+    "probes.SourceComposition.test_actual_report_birth_and_fold_keep_their_distinct_source_identities"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 18.320563707966357,
+  "input_count": 304,
+  "input_changes": [],
+  "unbound_imports": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "observations": [
+    {
+      "case": "probes.SourceComposition.test_reviewed_claim_folds_with_exact_human_and_source",
+      "http": 200,
+      "duplicate": 409,
+      "exact_observed_source_folded": true,
+      "actor": "human",
+      "role": "spine_app",
+      "backend": 999,
+      "limit": "Test-observed staging identity; not API recovery or actual contact proof."
+    },
+    {
+      "case": "probes.SourceComposition.test_actual_report_birth_and_fold_keep_their_distinct_source_identities",
+      "actual_intake_report": true,
+      "observed_card_visits": 2,
+      "original_fold_binding_preserved": true,
+      "wrong_subject": "unavailable",
+      "role": "spine_app",
+      "backend": 1001,
+      "limit": "SQL ancestry trigger transfer; not production merge or new intake receipt."
+    }
+  ],
+  "scope": "Two source-composition methods on final73; historical129 migration files. Not current gapless migrations, production merge, new engagement, API receipt recovery or full oracle."
+}

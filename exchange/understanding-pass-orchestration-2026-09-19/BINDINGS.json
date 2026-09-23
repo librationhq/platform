@@ -1,0 +1,91 @@
+{
+  "scope": "Prospective T2 captured understanding orchestration. Static preparation only, no imports/execution/integration/landing.",
+  "subjects": {
+    "pipeline": {
+      "original": {
+        "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/pipeline.py",
+        "bytes": 117980,
+        "sha256": "407c50501a7d9db9b1d539746d87021c76c067f98a921a7a3be034898925a674"
+      },
+      "candidate": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate01/pipeline.py",
+        "bytes": 96045,
+        "sha256": "9f167821aa8eaadaaa297fc55629d493f25c9ae0d0943279d0c6c21bcdfc8678"
+      },
+      "patch": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate01/pipeline.py.patch",
+        "bytes": 59803,
+        "sha256": "21c0c4f7ea024d9e0d2f15bdae5ae7c1b02984a734a9611d7a2c246505d46bc2"
+      },
+      "changed_existing": [
+        "_land_for_a_human",
+        "_land_the_card",
+        "_persistence_unit",
+        "_run_pass",
+        "_seal",
+        "_seal_pipeline",
+        "enter_understanding",
+        "run_pipeline"
+      ],
+      "new": [
+        "PassBasisUnavailable",
+        "_PassState",
+        "_assert_legacy_unclaimed",
+        "_effect_is_current",
+        "_start_card",
+        "_start_pass"
+      ],
+      "removed": []
+    },
+    "walk": {
+      "original": {
+        "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/walk.py",
+        "bytes": 15334,
+        "sha256": "dcad7b57643e1b2ba0dc74ad0db554890c42a74a4be642f64d557d6bb3589507"
+      },
+      "candidate": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate01/walk.py",
+        "bytes": 10013,
+        "sha256": "67578216f812b877da4d6f1403994f8c23dd5d3748a7022a3a2a2a871f9028ed"
+      },
+      "patch": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate01/walk.py.patch",
+        "bytes": 13887,
+        "sha256": "88833830e9409e8307dfb5922a65dfbf27180de14989f01cab7bef683eab94f0"
+      },
+      "changed_existing": [
+        "_finish_machine_tail_owned",
+        "understand_route_and_draft"
+      ],
+      "new": [],
+      "removed": []
+    },
+    "worker": {
+      "original": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/worker.py",
+        "bytes": 106510,
+        "sha256": "29c203d863fc3cc28551e314350aaf10c4e741549d6ffa5d52fad46f63cd668d"
+      },
+      "candidate": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate01/worker.py",
+        "bytes": 94304,
+        "sha256": "9652b2a8e35a99e7c770f1f23a4f2ee284241b65c15861ddd43a8659b76b2111"
+      },
+      "patch": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate01/worker.py.patch",
+        "bytes": 24926,
+        "sha256": "1a0feaf4f491f7be05c0239f7e6a94cfeef24412703202836e2e5e44b759e1f3"
+      },
+      "changed_existing": [
+        "_pending_cards",
+        "_recover_sealed_strand",
+        "_recover_sealed_strand_owned",
+        "_understand",
+        "assemble_understanding"
+      ],
+      "new": [],
+      "removed": []
+    }
+  },
+  "dependency_status": "Retained pass helper/schema/runs are still being implemented and independently qualified. Bind their frozen versions before any runtime."
+}

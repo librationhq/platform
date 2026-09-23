@@ -1,0 +1,32 @@
+{
+  "packet": "Model qualification and truthful attempt outcomes \u2014 exact amendment preparation, 2026-09-14",
+  "created_at_utc": "2026-09-14T05:08:38.346120+00:00",
+  "status": "Independent evidence and semantic reviews complete. Exact amendment asked via AskUserTool; ratification pending. No implementation or landing approval.",
+  "artifacts": {
+    "README.md": "45a66ab45f7440d4c362750cfd801ac773045a2ef12e5b05ad690aa0acd92548",
+    "AMENDMENT-CANDIDATE.md": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676",
+    "characterize_failures.py": "92084e22756c1468c9bf56cc908e5324b8fcac3312e0d0d9922b16b64e33560f",
+    "failure-characterization.json": "fca63cc01cf8ded900125ee8931749cba8bec31627cf9b3493eb258ac04144a5",
+    "source-and-boundary.json": "1786403bc75aee2d4f8cdd12ef2ee29215a30d8fe02aa79d839cd445c10592d6",
+    "independent-evidence-review.md": "990787b88be886b4f4c0e8b9f4a2b390fc8518a383a934e8f523dbf57bd5b80f",
+    "independent-semantics-review.md": "4caddac688ad0b038b9af2df112f1f63169448f474080c24318d9b66f53951a6",
+    "decision-request.json": "db649b509c3a878cd335c3702c98acb153ffdf42248a5addea59392fb1915655"
+  },
+  "artifact_count_excluding_this_manifest": 8,
+  "reviewed_hashes_match": true,
+  "evidence": "Five fictional in-memory HTTP sequences independently reproduced; eight explicit probe sources matched. Current adapter refusal handling gaps identified. No candidate runtime behavior established.",
+  "current_state_evidence": {
+    "file": "source-and-boundary.json",
+    "measured_at_utc": "2026-09-14T05:05:23.707279+00:00",
+    "source_hashes_identified": 22,
+    "frozen_submission_files_unchanged": 21,
+    "primary": {
+      "branch": "main",
+      "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+      "porcelain": ""
+    }
+  },
+  "current_decision_status": "decision-request.json supersedes README draft-time seven-question/no-new-question status: eight requests now pending; none answered by default or silence.",
+  "explicit_stop": "Reserved outcome/event/triage amendments, implementation and landing remain stopped pending their authority. Independent authorized preparation may continue. No background runtime process or new scheduled task was started.",
+  "limits": "No full worker, real provider, database, queue, metering adjustment, safety delivery, human handoff, activation or separate comprehensive adversarial pass qualified. Four campaign packages and founder-held doctrine HOLD remain parked."
+}

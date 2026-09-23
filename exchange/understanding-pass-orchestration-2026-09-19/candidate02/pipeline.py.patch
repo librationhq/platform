@@ -1,0 +1,22 @@
+--- exchange/understanding-pass-orchestration-2026-09-19/candidate01/pipeline.py
++++ exchange/understanding-pass-orchestration-2026-09-19/candidate02/pipeline.py
+@@ -1161,6 +1161,10 @@
+                 and u1.campus_relevant)
+ 
+ 
++class PassInProgress(ValueError):
++    """Another session owns this card; defer without starting a second pass."""
++
++
+ @contextlib.contextmanager
+ def _card_lease(conn, tenant_id: str, card_id: str):
+     """§5.3's create LEASE, applied to the understand pass: **one writer
+@@ -1268,7 +1272,7 @@
+         cur.execute("SELECT pg_try_advisory_lock(hashtextextended(%s, 0))",
+                     (key,))
+         if not cur.fetchone()[0]:
+-            raise ValueError(
++            raise PassInProgress(
+                 f"an understand pass is already running on card {card_id!r} "
+                 "— §5.3's create LEASE is one writer per card, ever; a "
+                 "second concurrent pass would seal a second outcome into a "

@@ -1,0 +1,22 @@
+{
+  "tests_run": 30,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "successful": true,
+  "scratch_owned_by_parent": true,
+  "loaded_modules": {
+    "packages": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.api": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.tenancy": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+    "packages.spine.api.db": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f",
+    "packages.spine.reasons": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages.spine.api.oidc": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de",
+    "packages.spine.api.member_session": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850",
+    "packages.spine.api.session": "afbc7c54e9d229352571674b3eaa201240bc24972a76f3efe485553068d60c56",
+    "member_session_contracts": "d496ebb525ec74c1041c1cc735e03c018b508c289d5e0057f98492fa32f97500",
+    "member_action_contracts": "714a9b818e9f62118d9024d70c99148138abc6250afb75767acf70a508f538ec"
+  },
+  "scope": "actual PostgreSQL member session/action helper and in-process session API; controlled lock schedules; no appeal service, actual campus identity, provider or browser"
+}

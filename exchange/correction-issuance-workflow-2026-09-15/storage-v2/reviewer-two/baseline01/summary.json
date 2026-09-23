@@ -1,0 +1,23 @@
+{
+  "baseline": true,
+  "selected": [
+    "independent_storage.IndependentStorage.test_merge_identity_destination_after_actual_key_wait",
+    "independent_storage.IndependentStorage.test_upsert_after_wait_aborts_earlier_completed_sibling_transaction"
+  ],
+  "run": 2,
+  "failures": 2,
+  "errors": 0,
+  "seconds": 15.721488374983892,
+  "container": "spine-intake-test-pg-4317",
+  "label": "correction-storage-review-two-20260915-4317",
+  "events": [
+    "absence, loopback port and immutable local image verified",
+    "created spine-intake-test-pg-4317",
+    "label-checked container and volume removal"
+  ],
+  "container_absent": true,
+  "all_inputs_unchanged": true,
+  "runtime_python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "historical_migration_count": 129,
+  "limits": "Historical component PG only; no current numbering, P0, HTTP, protected access, oracle or enactment qualification."
+}

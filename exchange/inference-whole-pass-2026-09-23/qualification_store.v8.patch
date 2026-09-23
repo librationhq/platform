@@ -1,0 +1,66 @@
+--- exchange/inference-qualification-store-2026-09-19/helper.py
++++ exchange/inference-whole-pass-2026-09-23/candidate08/qualification_store.py
+@@ -234,21 +234,29 @@
+     _require(type(stages) is tuple and 1<=len(stages)<=8
+              and all(type(s) is str and s in STAGES for s in stages) and len(set(stages))==len(stages))
+     _enter(conn,tenant_id,scope_id)
++    ordered=sorted(stages)
+     revision=conn.execute('SELECT spine.lock_fictional_inference_current(%s,%s::text[])',
+-                         (scope_id,sorted(stages))).fetchone()[0]
++                         (scope_id,ordered)).fetchone()[0]
++    # One bounded read under the same complete head/routing locks. Each stage's
++    # effective route keeps rank/authority/exact-step precedence and its tie-break.
++    rows=conn.execute('SELECT h.stage,c.configuration_id,h.configuration_epoch,qh.authorization_epoch,'
++        'qh.candidate_generation,c.routing_id,c.manifest_bytes,q.envelope_bytes,q.verifier_name,'
++        'q.verifier_version,q.verifier_sha256,q.evidence_kind,qh.qualification_id,'
++        'effective.routing_id,effective.provider,effective.model_id,effective.model_version '
++        'FROM spine.inference_configuration_heads h JOIN spine.inference_configurations c '
++        'ON c.scope_id=h.scope_id AND c.configuration_id=h.configuration_id '
++        'JOIN spine.inference_qualification_heads qh ON qh.scope_id=h.scope_id AND qh.qualification_id=h.qualification_id '
++        'JOIN spine.inference_qualifications q ON q.scope_id=qh.scope_id AND q.qualification_id=qh.qualification_id '
++        'AND q.candidate_generation=qh.candidate_generation '
++        'LEFT JOIN LATERAL (SELECT routing_id,provider,model_id,model_version FROM spine.ai_model_routing '
++        "WHERE authority='FOUNDER_RATIFIED' AND rank=0 AND (step=h.stage OR step IS NULL) "
++        'ORDER BY (step IS NULL),ratified_at DESC,routing_id DESC LIMIT 1) effective ON true '
++        "WHERE h.scope_id=%s AND h.stage=ANY(%s::text[]) AND c.stage=h.stage AND qh.state='active' "
++        'AND q.configuration_id=c.configuration_id ORDER BY h.stage',(scope_id,ordered)).fetchall()
++    _require([v[0] for v in rows]==ordered)
+     pending=[]
+-    for stage in sorted(stages):
+-        row=conn.execute('SELECT c.configuration_id,h.configuration_epoch,qh.authorization_epoch,'
+-            'qh.candidate_generation,c.routing_id,c.manifest_bytes,q.envelope_bytes,q.verifier_name,'
+-            'q.verifier_version,q.verifier_sha256,q.evidence_kind,qh.qualification_id '
+-            'FROM spine.inference_configuration_heads h JOIN spine.inference_configurations c '
+-            'ON c.scope_id=h.scope_id AND c.configuration_id=h.configuration_id '
+-            'JOIN spine.inference_qualification_heads qh ON qh.scope_id=h.scope_id AND qh.qualification_id=h.qualification_id '
+-            'JOIN spine.inference_qualifications q ON q.scope_id=qh.scope_id AND q.qualification_id=qh.qualification_id '
+-            'AND q.candidate_generation=qh.candidate_generation '
+-            "WHERE h.scope_id=%s AND h.stage=%s AND c.stage=h.stage AND qh.state='active' "
+-            'AND q.configuration_id=c.configuration_id',(scope_id,stage)).fetchone()
+-        _require(row is not None)
++    for value in rows:
++        stage,row,effective=value[0],value[1:13],value[13:]
+         manifest=_manifest(row[5]); candidate,signature=_envelope(row[6])
+         try:
+             values.require_manifest_binding(candidate,manifest)
+@@ -257,9 +265,18 @@
+             raise QualificationUnavailable('Fictional stored qualification binding is unavailable.') from None
+         _require(manifest.scope.stage==stage and (candidate.qualification_id,candidate.generation)==(row[11],row[3])
+                  and row[10]=='fictional-unverified')
+-        _route_matches(conn,stage,row[4],manifest)
++        # The same code allowlist and exact manifest endpoint remain mandatory;
++        # the database route cannot grant a new provider or egress destination.
++        _require(effective[0]==row[4])
++        if effective[0] is None or effective[1] not in PROVIDERS:
++            raise QualificationUnavailable('Fictional effective route is unavailable.')
++        _require(effective[1:]==(manifest.requested_provider,manifest.requested_model_id,manifest.requested_model_version))
++        spec=PROVIDERS[effective[1]]; settings=manifest.scope.settings
++        _require((settings.host,settings.port,settings.path,settings.wire,settings.tls)==
++                 (spec.host,spec.port,spec.path,spec.wire,True))
+         pending.append((stage,row,manifest,candidate,signature,verifier))
+-    # Wall time sampled after all lock waits and parsing, never transaction-start now().
++    # Fresh database wall time after all waits and canonical parsing; no cached
++    # permission survives this owner or replaces a later accepted-use check.
+     now=conn.execute('SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint').fetchone()[0]
+     result=[]
+     for stage,row,manifest,candidate,signature,verifier in pending:

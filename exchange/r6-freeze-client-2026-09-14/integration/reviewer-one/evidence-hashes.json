@@ -1,0 +1,12 @@
+{
+  "prepare.py": "4d95bc93f7581cd9b7d39d864474cd2b7798d1fc2046904db668b827f2c904da",
+  "composition.json": "627c985fb6a11b93f731b31e926e61b04ffbcbe1af2c176bfd99334c90d9bd65",
+  "preparation.txt": "5116fc287f8302de92e115f9642caab8bab15b8f175b5f07eb31f2e724df54da",
+  "postcheck.json": "20745e7b752f00018fbfbb503044de8e19b98dc805e2b372d36980fb2636dfe2",
+  "probes/independent.test.tsx": "e70fda09d423de26532eca56631cef4e6c2234d7381c151b14d3d4b6919d658c",
+  "probes/cure-isolation.test.tsx": "2b3e545b0e8a7baa86a60e175dcce09a16a629fc82cdadf1e24cb29b0d72006e",
+  "vitest.config.mjs": "74d11ee8723f7d3739203eb3e72ed58b029a86f44d423460afbd38f4f06b018f",
+  "candidate/web/tsconfig.json": "df90d66da8f1fabab8e9932bc4fd0a2ac7e5b98a360b85d9b23cad1d55b92b6b",
+  "tests.txt": "62ddc9a4c342f4e073678ab5a9eb405621a6aae60d6fd048636c7da73c1c86a8",
+  "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

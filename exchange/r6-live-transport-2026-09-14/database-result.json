@@ -1,0 +1,34 @@
+{
+  "normal": {
+    "task_id": "9194ab44-42eb-4549-9269-033611c06891",
+    "record": [
+      "2026-09-14 13:49:51.258621+00:00",
+      "dean-rivera",
+      "Reached the fictional member through the residence desk."
+    ],
+    "staged": [
+      {
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "task_id": "9194ab44-42eb-4549-9269-033611c06891",
+        "high_need": true,
+        "notice_id": "a7a3e7f2-317e-4fb6-bde4-63272d9f139a",
+        "member_ref": "example-browser-normal",
+        "resolved_by": "dean-rivera",
+        "opened_reason": "unreached_timeout",
+        "resolved_reason": "Reached the fictional member through the residence desk."
+      }
+    ]
+  },
+  "changed": {
+    "task_id": "f5390d91-1dbd-4a92-bdea-feecf24b8808",
+    "record": [
+      null,
+      null,
+      null
+    ],
+    "staged": []
+  }
+}

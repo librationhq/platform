@@ -1,0 +1,50 @@
+{
+  "scope": "Root five-target delta over frozen34 client composition; three existing targets and two new regression suites; no product enactment",
+  "snapshot_manifest_sha256": "a049936b5da902b7dacc9fac1740a63221b682f98a63f901ad4a7fa0555f472e",
+  "patch_sha256": "0e80e158de0af0f4c3171c724eb7db5048c1d7f700caf27c2a9c494c5bb7614d",
+  "files": {
+    "web/src/console/Dispatch.tsx": {
+      "before_path": "exchange/r6-freeze-client-2026-09-14/live-snapshot/web/src/console/Dispatch.tsx",
+      "before_sha256": "26e57206b7020d27954ae476d156875395efbf73937152ac644b39b48b29d77c",
+      "candidate_path": "exchange/r6-freeze-client-2026-09-14/integration/cure/web/src/console/Dispatch.tsx",
+      "candidate_sha256": "fe013416c8c4ce088ba5420169317e78cb49685ceb638d5ff9fd43bb5279dcf4"
+    },
+    "web/src/console/Quarantine.tsx": {
+      "before_path": "exchange/r6-freeze-client-2026-09-14/live-snapshot/web/src/console/Quarantine.tsx",
+      "before_sha256": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b",
+      "candidate_path": "exchange/r6-freeze-client-2026-09-14/integration/cure/web/src/console/Quarantine.tsx",
+      "candidate_sha256": "9cf3d2c808cb1ff002b64ba5ac92117949759085a860431e23e63292fba6ca90"
+    },
+    "web/src/console/Quarantine.test.tsx": {
+      "before_path": "web/src/console/Quarantine.test.tsx",
+      "before_sha256": "593a6a4c9581a85ece543d1ec4a25baf2cd145f87a979b46d5df7dfb8c4c6ac9",
+      "candidate_path": "exchange/r6-freeze-client-2026-09-14/integration/cure/web/src/console/Quarantine.test.tsx",
+      "candidate_sha256": "8ae0ed8495c110f64a50d770ae8f6ab53314cf03da7b9f2f90cdacfe04108381"
+    },
+    "web/src/console/ShellSessionBoundaries.test.tsx": {
+      "before_path": null,
+      "before_sha256": null,
+      "candidate_path": "exchange/r6-freeze-client-2026-09-14/integration/cure/web/src/console/ShellSessionBoundaries.test.tsx",
+      "candidate_sha256": "11f03743d89290e26fc41cf94a428041e3030ba9e630da1a9e5dac1e9846b69a"
+    },
+    "web/src/console/ConsoleSessionOwnership.test.tsx": {
+      "before_path": null,
+      "before_sha256": null,
+      "candidate_path": "exchange/r6-freeze-client-2026-09-14/integration/cure/web/src/console/ConsoleSessionOwnership.test.tsx",
+      "candidate_sha256": "9622e3c66912e4fff9570e0619175735466a56a452356ae3aab1f37549c445f5"
+    }
+  },
+  "evidence": {
+    "red-boundaries.txt": "e5e516417f9116d677e7dd37a894bf7e5489b0ddf87221727b096b5db5559532",
+    "red-boundaries-qualified.txt": "03120fe9ad0968984a63662774145e702922b9ffea4d6ba1b15279437d29de03",
+    "cured-boundaries.txt": "0ea9b124c15cc0979954c1ffe4c1ae05ad6102e33d9109d5114ebb6a78c46b24",
+    "cured-ownership-and-dispatch.txt": "f1c29bce24e40d2758e555ae3d948a51baa4ac77b56de03070a8dee260d6d7b4",
+    "final-compatibility.txt": "b24616a352e979015c0cf9aa2506748aeb21ccf6830108303d9a895c9e058a4c",
+    "typecheck.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ShellBoundaries.test.tsx": "93aac32aba1a7b26b42f01f1dad4b7147c197936c0b54c3c9a59f447b71da103",
+    "CuredBoundaries.test.tsx": "0b843dd543a79b2df3a56b5187560e41ec56af5bcd0b00c7989bdfbacc0b3fe3",
+    "OwnershipControls.test.tsx": "94bef57498f1d5c907281fcc36c2797130fdd50422418aebacc4f638514f4f69",
+    "Quarantine.original.test.txt": "593a6a4c9581a85ece543d1ec4a25baf2cd145f87a979b46d5df7dfb8c4c6ac9",
+    "reconstruction.txt": "178ff37b425b46072686dad08901aa941e7bc140260427dc53e723cce780dbff"
+  }
+}

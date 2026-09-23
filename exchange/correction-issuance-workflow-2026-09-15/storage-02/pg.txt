@@ -1,0 +1,13 @@
+test_association_requires_actual_pending_actor_and_tenant (packages.spine.tests.test_correction_operations.CorrectionOperations.test_association_requires_actual_pending_actor_and_tenant) ... ok
+test_atomic_handoff_seals_actual_original_and_allows_raw_cleanup (packages.spine.tests.test_correction_operations.CorrectionOperations.test_atomic_handoff_seals_actual_original_and_allows_raw_cleanup) ... ok
+test_deleted_pending_identity_cannot_be_inserted_or_updated_back (packages.spine.tests.test_correction_operations.CorrectionOperations.test_deleted_pending_identity_cannot_be_inserted_or_updated_back) ... ok
+test_metadata_cannot_be_rebound_removed_or_truncated_even_in_replica_mode (packages.spine.tests.test_correction_operations.CorrectionOperations.test_metadata_cannot_be_rebound_removed_or_truncated_even_in_replica_mode) ... ok
+test_operation_and_stage_rollback_together (packages.spine.tests.test_correction_operations.CorrectionOperations.test_operation_and_stage_rollback_together) ... ok
+test_pending_original_payload_and_subject_cannot_move (packages.spine.tests.test_correction_operations.CorrectionOperations.test_pending_original_payload_and_subject_cannot_move) ... ok
+test_quarantine_transfer_remains_exact_then_redaction_is_unavailable (packages.spine.tests.test_correction_operations.CorrectionOperations.test_quarantine_transfer_remains_exact_then_redaction_is_unavailable) ... ok
+test_supported_handoff_wait_keeps_original_input_until_fold (packages.spine.tests.test_correction_operations.CorrectionOperations.test_supported_handoff_wait_keeps_original_input_until_fold) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 17.338s
+
+OK

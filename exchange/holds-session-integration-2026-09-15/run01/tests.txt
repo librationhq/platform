@@ -1,0 +1,10 @@
+test_all_three_acts_use_one_owned_backend (probes.HoldsSignedURN.test_all_three_acts_use_one_owned_backend) ... ok
+test_corrupt_result_rolls_back_all_three_acts (probes.HoldsSignedURN.test_corrupt_result_rolls_back_all_three_acts) ... ok
+test_known_deferred_hold_refuses_then_recovery_commits (probes.HoldsSignedURN.test_known_deferred_hold_refuses_then_recovery_commits) ... ok
+test_real_locks_expiry_disabled_and_valid_controls (probes.HoldsSignedURN.test_real_locks_expiry_disabled_and_valid_controls) ... ok
+test_unknown_sql_failure_at_commit_remains_error_then_recovery_commits (probes.HoldsSignedURN.test_unknown_sql_failure_at_commit_remains_error_then_recovery_commits) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 17.784s
+
+OK

@@ -1,0 +1,19 @@
+{
+  "PLAN-CONTRACT.md": "18c1ce3e5680e4f90c41e1a832f7ae250d94f7d35055b865e56fca87d540fadd",
+  "README.md": "a5df88a291724c295e26865434ee64174d43c67f10a975b0811a73049e1e8182",
+  "candidate.patch": "55bbf933fcb1e1a5723d82af24060e3f8caabe8684a023e645918b87a59de108",
+  "composition-verification.txt": "6b7c934da17a33c746ac561ac02a78cf102338140532a872698f721f4ea9b22b",
+  "cumulative-core-v1.patch": "0e62dc43881f0bb53fd0d4968685072bf692a4d5d6b0d6936e6fb6d2f9833ea8",
+  "files/db/migrations/0125_the_switch_names_its_actual_episode.sql": "2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf",
+  "files/packages/spine/console/posture.py": "21b25c83db8dedbf2765505c82c94076507a90e69d90fd517db703c6987ff5a2",
+  "files/packages/spine/tests/test_freeze.py": "280b2ca7072f5be2fc1642f640a0f2c525e873c9a84f9c80abc95b4f51a5fb6e",
+  "files/packages/spine/tests/test_posture_causality.py": "dd59829be0a38ba7d86ab4068baf837ee94a5d468d04e3e57dcc0df10518bec1",
+  "green-tests-final.txt": "1af1f927a52a4b3781ba3a33f760ec7f44c0abbd4860996b81977ed72ebc8f62",
+  "green-tests-v1.txt": "3a62fb73cbd90c2b01c4c19314486777aa3fdf152cae09c9eaf263ede5eac6a4",
+  "prepare.py": "4c531b89986dce7616e734f3da767c90bc69f9bf3703d69ee426198c100f114c",
+  "read-inputs.json": "d68fc0c6ceb099a50b994c83c079a477cb357991c492924890b3c69255ea09ad",
+  "red-baseline.txt": "b2e03eecdc063ba0d8c569a2a821422aae909203e66f14d0aad7ddc827322676",
+  "run.py": "fae933869d64ffde3e715300478f2daae17bac21c8002f2b10c539a1c9078957",
+  "source-manifest.json": "d5a1bd3f782ca1111ad7dc038afa6a9e52dd8f906f340d3a8975f0d00339f1ae",
+  "verify_composition.py": "ab80f5ef7898abec81ca261ff9db2e77eb3e163336ce5ffacfb59dd344b27258"
+}

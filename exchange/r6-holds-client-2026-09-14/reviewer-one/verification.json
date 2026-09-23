@@ -1,0 +1,57 @@
+{
+  "scope": "Independent bounded Holds client review; no product/remote/service changes. 46 frozen source files rechecked unchanged after tests.",
+  "subject": {
+    "exchange/r6-holds-client-2026-09-14/README.md": "aeb06738fca59ace9ee26e417f510cbcf39b9a5532d92ba8a786c3251b91447f",
+    "exchange/r6-holds-client-2026-09-14/COPY.md": "b19043836aee621093abb2dd5013c7b4c366caa99a3859c1c47529914ac1fb5d",
+    "exchange/r6-holds-client-2026-09-14/source-manifest.json": "920179e9ac3b3e06a45e015c14c39957cb483668ee90514e689663eb2a6d707c",
+    "exchange/r6-holds-client-2026-09-14/candidate.patch": "6d01d0cd8d2bba3063bec480e127427d43cd60e332faa98550123eee41e28d47",
+    "exchange/r6-holds-client-2026-09-14/own-delta.patch": "f2d88e169cfafe6ecacbd2e871b32c1181c8ea4ad5bc1aa11f04730c588d5476"
+  },
+  "evidence": {
+    "prepare.py": "6a23d83c4d9274b2a216bf6cd343cf2d118fe520bb888ca0921540cf6f68170d",
+    "source-verification.json": "f1e92f82718a7260016ac42c08e10b451d12a538bdcb5d47171f7486a7d1c1c6",
+    "vitest.config.mjs": "eff9303269d5abe842a35fd229f64bed75bbf0b02754a64874806d247c2d01a2",
+    "maintained.config.mjs": "a5a546d8c86a383148d85652b3b2b95907638efd14bb755b034ada4005a04a14",
+    "candidate/web/tsconfig.json": "df90d66da8f1fabab8e9932bc4fd0a2ac7e5b98a360b85d9b23cad1d55b92b6b",
+    "probes/read-removal-focus.test.tsx": "79689d74362de4e33d0e5b6783fe2dcd91cb52e12b6a4183a45aef3fdefe5810",
+    "read-removal-focus.txt": "94f6406e44193b9ffff31eaa303522e21f0a078cf017e34260f5c6c80476e72d",
+    "probes/binding-and-ownership.initial.txt": "3f0021230500eabb038dc38e1a9108b3cd41d88af1bc1a4cfd924878d71e7d1d",
+    "binding-and-ownership.txt": "a0481d69c40e3cbd39346b23738798d73969b89b6a5f0f418b9ecf010cd4e0c1",
+    "probes/binding-and-ownership.first-qualified.txt": "6df806dc2921281dc3cd978eeab76afcc9037db616e3c9754fecbb2ab4d41bda",
+    "binding-and-ownership-qualified.txt": "cada371a0966fda24a87c4044c8e6d7224ae4764cd4fcbab0ed260ce7aa26b0d",
+    "probes/binding-and-ownership.test.tsx": "d6631efe10e0baa3de8619c5b02f5b0afbe804c93cac78ccc5581c477f8ef44f",
+    "binding-and-ownership-final.txt": "6c35f728ca55ed3557d1f1a3188effa05689316b2d404f81c0e9c2856562defd",
+    "maintained-selected.txt": "73667f3c31a0c0713a27d6b3c734db14a1931610e5f0e5c4dc26d2bab3812642",
+    "types.txt": "e4308a3094d4b0a3d07834e7297d5fd30e76048d5a9ec3e03dede0d3f37e17a2",
+    "types-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "d10_basis": {
+    "path": "exchange/wording-enactment-2026-09-14/evidence-candidate/files/A43_PANEL_SENTENCES.md",
+    "sha256": "967dcde79ea274c7eca472f5ff2a526e4820c5e7b8b5687768d951abd4227d9b"
+  },
+  "final_tests": {
+    "independent_binding": {
+      "cases": 13,
+      "pass": 13,
+      "diagnostic_not_acceptance": 2,
+      "log": "binding-and-ownership-final.txt"
+    },
+    "focus_removal": {
+      "cases": 2,
+      "pass": 1,
+      "fail": 1,
+      "log": "read-removal-focus.txt"
+    },
+    "selected_maintained": {
+      "cases_run": 12,
+      "pass": 12,
+      "skipped": 24,
+      "log": "maintained-selected.txt"
+    },
+    "typescript": {
+      "exit_code": 0,
+      "output_bytes": 0
+    }
+  },
+  "first_attempts": "Initial independent binding probe wrongly required a lock after recognized old401 refusal; original source/log retained. Initial typecheck lacked Vite raw-import declarations and caught an unused probe import; both harness-only, retained. Final source/probes strict noUnused TypeScript pass."
+}

@@ -1,0 +1,22 @@
+{
+  "source": "https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt",
+  "archives": [
+    {
+      "platform": "darwin-arm64",
+      "archive_sha256": "61130f394c1630d211dd50aecc4353d379480f36d3ac913cd85dbba1aed585c6",
+      "node": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node"
+    },
+    {
+      "platform": "linux-arm64",
+      "archive_sha256": "013b59cfd2819703a6f4a14ab891fc46fc2a4e3f5bcd92de3fb4929b43e35b30",
+      "node": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-linux-arm64/bin/node"
+    }
+  ],
+  "darwin_version": "v22.23.2",
+  "linux_execution": "pending",
+  "limits": [
+    "Downloaded and matched official SHA-256; no independent release-signature verification.",
+    "Temporary runtime only; no system install or provider purchase.",
+    "Linux ARM is distinct from GitHub ubuntu-latest runner qualification."
+  ]
+}

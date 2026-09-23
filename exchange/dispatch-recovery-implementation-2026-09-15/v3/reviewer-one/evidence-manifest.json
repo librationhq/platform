@@ -1,0 +1,23 @@
+{
+  "status": "REFUSED/P1; exact stored URN snapshot aborts independent dispatch recovery",
+  "files": {
+    "REPORT.md": "63cb601916f062f1ff89e0f43d5021607a6df22953d814ebf99821f7e1c2954f",
+    "verify.py": "d8248a23738ad2e44cee1ee1c65091e9b01c73ddc9a499d3f7574372d81f0d5f",
+    "source-verification.json": "101f73d31ca184cffa02a1ad54ddfa8a9bf9276e3c58798433bdccb857585180",
+    "run_env.py": "701c8193e6c857daae0ed9bc7a6b5c81727d9ebbc6affd6dc9e83fc57e675366",
+    "run.py": "dcef0aeac5edac77bdec5c4aee3924adf008d2ba1e91832d011e6727a4d5cafe",
+    "probes.py": "8525071f375bd6a86bd022542bd4450d692753b0a560afa5cdf6db34c36ea35e",
+    "run-urn.py": "8aa9b6fc5e8e4b3c96e7e9ec4de03c720f1d429d6bce85249ea39a8e8b4154ae",
+    "urn_probe.py": "40e8e5291ff3b07f3eafad2ecc60ed24b4e9cd42029551f3b61d595d316202df",
+    "pg01/inputs.json": "4b1f27c74939dd58a8caa3e5df73704acb0b32697cd6d18c38b5be35d8c233cd",
+    "pg01/runtime-sources.json": "4703a0bc9a0b10ca128f88b0e297e2da9eaa8e64d23a65d229280f855a0b4d23",
+    "pg01/historical-inputs.json": "5553857506b20e84eab99235bf31d3f9669ff13436b8a0bffa734f75fcaf1601",
+    "pg01/tests.txt": "6a19e8ff5dfa7528cefe654ad5d5c266ecd997736b11229ff520b2b731091b46",
+    "pg01/results.json": "f810d4ab80971a945d90763d5a43b26bade85ab2b25ac4bd944e77fa221525dc",
+    "pg-urn01/inputs.json": "3397ef6b21b4a49f256b40b7bfcf116063084a44d1de1a901fb2a0a7ca26bfac",
+    "pg-urn01/runtime-sources.json": "4703a0bc9a0b10ca128f88b0e297e2da9eaa8e64d23a65d229280f855a0b4d23",
+    "pg-urn01/historical-inputs.json": "5553857506b20e84eab99235bf31d3f9669ff13436b8a0bffa734f75fcaf1601",
+    "pg-urn01/tests.txt": "1536a7c6ed2c03e16f7184c5808f9dcf32919c6e7cf057fb8bd1ec590975926c",
+    "pg-urn01/results.json": "25155bc0ab3e980628251c9eb2e09a63fb54a7b5a804a68db4fd5b13530a6fda"
+  }
+}

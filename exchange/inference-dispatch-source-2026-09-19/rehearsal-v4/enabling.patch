@@ -1,0 +1,72 @@
+--- exchange/inference-dispatch-source-2026-09-19/rehearsal-v4/run_db.py
++++ exchange/inference-dispatch-source-2026-09-19/rehearsal-v4/run_db_enabled.py
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '0615881a5f2597dda971df97cb57f62e879870a20f8e3f382990fe1e810b1b78'
++SELECTION = HERE / 'SELECTION-enabled.json'
++SELECTION_SHA = '107cd99c3df1128b850ba906511dd49e8d47fc393bf98f79592e9c613912f0e1'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+
+--- exchange/inference-dispatch-source-2026-09-19/rehearsal-v4/SELECTION.json
++++ exchange/inference-dispatch-source-2026-09-19/rehearsal-v4/SELECTION-enabled.json
+@@ -1,10 +1,19 @@
+ {
+   "format": "verification-basis-rehearsal-preparation-v1",
+-  "execution_enabled": false,
+-  "required_reviews": [],
+-  "unmet_prerequisites": [
+-    "Independent taxonomy fixture correction and exact launcher rebind review"
++  "execution_enabled": true,
++  "required_reviews": [
++    {
++      "path": "exchange/inference-dispatch-source-2026-09-19/SOURCE-REVIEW.md",
++      "bytes": 9531,
++      "sha256": "8cc910561138e9208b920ca510210340c38516b9a7b5016aec0eaaa804624d58"
++    },
++    {
++      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal-v4/READINESS.md",
++      "bytes": 6181,
++      "sha256": "bbdfb4f2397d18f119c0f171c4448cc5ab4065abb1bd2086a7e3634d7775336b"
++    }
+   ],
++  "unmet_prerequisites": [],
+   "scope": "Seven actual PostgreSQL fictional exact-attempt source observations. No provider flow permission, actual dispatch, production qualification, legal-retention authority, accepted-run integration, landing or platform completion claim.",
+   "preparation": {
+     "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION-v4.json",
+@@ -1088,6 +1097,31 @@
+       "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal-v3/run01/child-results.json",
+       "bytes": 228428,
+       "sha256": "38dd7fd22d0cd4a5cf0508dd1b59a0eba9258d8484f52c43bf4889b9d456b2fd"
++    },
++    {
++      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal-v2/OUTCOME-run01.md",
++      "bytes": 8168,
++      "sha256": "96860cc80eb1bc8584a226011efbd6acbba2aa3e122028b06513edcade9649c5"
++    },
++    {
++      "path": "exchange/inference-attempt-store-2026-09-19/SOURCE-REVIEW-v5.md",
++      "bytes": 4477,
++      "sha256": "36876f5930403330317d94fceedc2a3562fcf725cbb2591ec4d3fd565a0edbc7"
++    },
++    {
++      "path": "exchange/inference-attempt-store-2026-09-19/TEST-REVIEW-v3.md",
++      "bytes": 5763,
++      "sha256": "eeb8ccc2136d497d8d8dc6c60909013e79e93ef17ba620555335017ea0b0a207"
++    },
++    {
++      "path": "exchange/inference-attempt-store-2026-09-19/rehearsal-v3/OUTCOME-run01.md",
++      "bytes": 10389,
++      "sha256": "6fea1b2669d665fba3d05272c11fef8ee9b671731194c06c80a3c1887ec6000d"
++    },
++    {
++      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal-v3/OUTCOME-run01.md",
++      "bytes": 7287,
++      "sha256": "2cae681e92b0a938d86319889ca5055c562e791e9c2835e17e4ee794e8c821ae"
+     }
+   ],
+   "budgets": {

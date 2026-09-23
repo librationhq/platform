@@ -1,0 +1,88 @@
+{
+  "tier": "Prospective T2 product integration in exchange; off-cliff local fictional preparation, no execution or landing.",
+  "base": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/confession.py",
+    "bytes": 98417,
+    "sha256": "5dad93d71ac9f8ad0d201338c385511c29f2bba10717a9dd8fbeee83b70b9982"
+  },
+  "constructor_source": {
+    "path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+    "bytes": 74173,
+    "sha256": "6aed44fbd8a7044846949e55ffca5043485c4ebec11e10f375315613301a4918"
+  },
+  "candidate": {
+    "path": "exchange/confession-origin-owner-composition-2026-09-19/confession.py",
+    "bytes": 80950,
+    "sha256": "dfd6905a3ca0fcf42257da332f6c8337612956469313d3eba59a9a9116f33723"
+  },
+  "assessment_base": {
+    "path": "packages/spine/criteria/people.py",
+    "bytes": 68456,
+    "sha256": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d"
+  },
+  "assessment_selected": {
+    "path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+    "bytes": 69384,
+    "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+  },
+  "patch": {
+    "path": "exchange/confession-origin-owner-composition-2026-09-19/composition.patch",
+    "bytes": 36436,
+    "sha256": "fc1125a00e0bef35a7b069fce40fcad3628f8ffb920ef43e10700489722e8e78"
+  },
+  "changed_existing_functions": [
+    "mint_correction_audience",
+    "compose_and_approve_confession",
+    "_confession_inputs"
+  ],
+  "new_functions": [
+    "_mint_correction_audience",
+    "_refuse_unimplemented_g4"
+  ],
+  "unchanged_functions": [
+    "ConfessionRefusal",
+    "CorrectionNotFound",
+    "ConfessionAuthorization",
+    "_check_confession_expiry",
+    "_confession_phase",
+    "authorize_confession_send",
+    "_authorize_under_the_lease",
+    "confession_reach",
+    "_outcome_of",
+    "_bound_snapshot_id"
+  ],
+  "inherited_exact_function_ASTs": [
+    "_refuse_unimplemented_g4",
+    "mint_correction_audience",
+    "_mint_correction_audience",
+    "compose_and_approve_confession"
+  ],
+  "other_behavior_delta": "Only independently approved removal of the false STOP emergency-carve-out clause in _confession_inputs. Existing phase ownership, source admission, reauthentication, canonical UUID lease, expiry, typed result and error distinctions remain.",
+  "references": [
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/source-manifest.json",
+      "bytes": 60279,
+      "sha256": "e34dae782e1b070b3b4c80ed0dab7b03f9a9c2c7c2584725f8c041651c4b41d1"
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/CONTRACT-IMPLEMENTATION.md",
+      "bytes": 10399,
+      "sha256": "9889e9ad314c1c60ddff38873e8cd70c9abe24e783604eb7d2dfeee4f6577745"
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-one/independent-review.md",
+      "bytes": 10395,
+      "sha256": "e3d159e2885da8dcb3cb3a2b6912621a5e247320e899f7ceeb7d1eb20724704b"
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-two/independent-review.md",
+      "bytes": 7746,
+      "sha256": "4fb6c466ef500ebc88006aa45d376d4c45f2f3fad6d0d1b6a931a4d9ae245ec5"
+    }
+  ],
+  "red_result": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run04/parent-results.json",
+    "bytes": 138606,
+    "sha256": "aa8aed19bce63debf02af928f9774dc043a3a2f65cb5b28aa8b17a3231e5d2b8"
+  }
+}

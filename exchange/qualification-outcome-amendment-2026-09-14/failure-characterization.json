@@ -1,0 +1,129 @@
+{
+  "measured_at_utc": "2026-09-14T04:53:37.026955+00:00",
+  "population": "Five fictional in-memory HTTP response sequences: two valid controls, two policy-refusal shapes, one upstream-error control.",
+  "sources": {
+    "packages/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/understand/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/understand/contracts.py": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+    "packages/spine/understand/runs.py": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+    "packages/spine/understand/client.py": "7affff7973b5058c1202f24e8faa259eb337a909f02fb91e5cdc823d499286f8",
+    "packages/spine/understand/provider.py": "655afe9a5720d628742cf849a1442ba014640a9b5f01bcbad86555768730b184",
+    "packages/spine/understand/pipeline.py": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4"
+  },
+  "sources_unchanged": true,
+  "rows": [
+    {
+      "case": "anthropic_valid_control",
+      "protocol": "anthropic",
+      "outcome_type": "U4Urgency",
+      "cause": null,
+      "failure_kind": null,
+      "exception_type": null,
+      "call_result_returned": true,
+      "returned_model_identity": "fictional-qualified-release-a",
+      "returned_tokens_in": 7,
+      "returned_tokens_out": 8,
+      "health_samples": [
+        {
+          "ok": true,
+          "latency_ms": 1
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "model": "fictional-qualified-release-a"
+      }
+    },
+    {
+      "case": "anthropic_empty_refusal",
+      "protocol": "anthropic",
+      "outcome_type": "Abstained",
+      "cause": "invalid_output",
+      "failure_kind": null,
+      "exception_type": null,
+      "call_result_returned": true,
+      "returned_model_identity": "fictional-qualified-release-a",
+      "returned_tokens_in": 7,
+      "returned_tokens_out": 0,
+      "health_samples": [
+        {
+          "ok": false,
+          "latency_ms": 1
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "model": "fictional-qualified-release-a"
+      }
+    },
+    {
+      "case": "openai_valid_control",
+      "protocol": "openai",
+      "outcome_type": "U4Urgency",
+      "cause": null,
+      "failure_kind": null,
+      "exception_type": null,
+      "call_result_returned": true,
+      "returned_model_identity": "fictional-qualified-release-a",
+      "returned_tokens_in": 7,
+      "returned_tokens_out": 8,
+      "health_samples": [
+        {
+          "ok": true,
+          "latency_ms": 1
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "model": "fictional-qualified-release-a"
+      }
+    },
+    {
+      "case": "openai_content_filter",
+      "protocol": "openai",
+      "outcome_type": "Abstained",
+      "cause": "transport_error",
+      "failure_kind": "content_filter",
+      "exception_type": "ProviderStreamError",
+      "call_result_returned": false,
+      "returned_model_identity": null,
+      "returned_tokens_in": null,
+      "returned_tokens_out": null,
+      "health_samples": [
+        {
+          "ok": false,
+          "latency_ms": 1
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "model": "fictional-qualified-release-a"
+      }
+    },
+    {
+      "case": "openai_provider_error_control",
+      "protocol": "openai",
+      "outcome_type": "Abstained",
+      "cause": "transport_error",
+      "failure_kind": "overloaded_error",
+      "exception_type": "ProviderStreamError",
+      "call_result_returned": false,
+      "returned_model_identity": null,
+      "returned_tokens_in": null,
+      "returned_tokens_out": null,
+      "health_samples": [
+        {
+          "ok": false,
+          "latency_ms": 1
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "model": "fictional-qualified-release-a"
+      }
+    }
+  ],
+  "instrument": "Actual client.stream_call, adapter callbacks and provider factories; actual AST-selected _await_round and actual parse_response. HTTP/socket/watchdog and completed runner wait/health replaced with in-memory fakes. Network connect denied.",
+  "limits": "No real provider/protocol guarantee, socket, timeout/concurrency behavior, _run_pass, SQL, queue, persistence or safe fallback was qualified. Synthetic identity and usage are observed only at the returned CallResult seam; loss on exceptions is not a claim that the production seal records zero cost, because its estimation path was not run."
+}

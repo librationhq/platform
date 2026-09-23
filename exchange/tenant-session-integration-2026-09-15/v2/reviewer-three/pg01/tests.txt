@@ -1,0 +1,13 @@
+test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor (packages.spine.tests.test_approval_review.ApprovalReview.test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor) ... ok
+test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available) ... ok
+test_review_and_confirmation_do_not_need_a_second_checkout (packages.spine.tests.test_session_transactions.SessionTransactions.test_review_and_confirmation_do_not_need_a_second_checkout) ... ok
+test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback (packages.spine.tests.test_session_transactions.SessionTransactions.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback) ... ok
+test_real_role_is_nonowner_and_rls_is_forced (packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_real_role_is_nonowner_and_rls_is_forced) ... ok
+test_actual_client_pool_reuses_one_backend_without_tenant_residue (packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_actual_client_pool_reuses_one_backend_without_tenant_residue) ... ok
+test_deferred_commit_failure_cleans_ownership_for_next_durable_unit (packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_deferred_commit_failure_cleans_ownership_for_next_durable_unit) ... ok
+test_refused_ambient_owner_does_not_rollback_callers_work (packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_refused_ambient_owner_does_not_rollback_callers_work) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 63.018s
+
+OK

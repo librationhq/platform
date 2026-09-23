@@ -1,0 +1,65 @@
+{
+  "kind": "Two discriminating jsdom regressions on unchanged captured client07 copies",
+  "result_split": {
+    "new_tests_executed": 2,
+    "passed": 1,
+    "failed": 1,
+    "same_scope_window_focus": "failed focus and selection assertions, preserved owner and draft",
+    "changed_scope_visibility": "passed clean draft/owner and no old focus restoration",
+    "typescript_exit_code": 0
+  },
+  "observations": {
+    "same-scope": {
+      "activeTag": "BODY",
+      "activeId": "",
+      "activeIsReturnedTextarea": false,
+      "activeIsOldTextarea": false,
+      "reusedTextarea": false,
+      "oldTextareaConnected": false,
+      "text": "The fictional north ramp has a broken rail.",
+      "selection": [
+        0,
+        0,
+        "none"
+      ]
+    },
+    "changed-scope": {
+      "activeTag": "BODY",
+      "activeId": "",
+      "activeIsReturnedTextarea": false,
+      "activeIsOldTextarea": false,
+      "reusedTextarea": false,
+      "oldTextareaConnected": false,
+      "text": "",
+      "selection": [
+        0,
+        0,
+        "none"
+      ]
+    }
+  },
+  "expected_same_scope": {
+    "activeIsReturnedTextarea": true,
+    "selection": [
+      15,
+      25,
+      "backward"
+    ]
+  },
+  "hashes": {
+    "copied-inputs.json": "a6dbde5130f9b6b11ed7dbdbfd47ea55841fb70a98a64b3834b5c2f50f34dff4",
+    "web/src/MemberReturnFocus.test.tsx": "a7473743b598e0fa0702536598f541660f043b00eaeb14fb184589b124970b27",
+    "web/vitest.config.mts": "2630a99e188da91507ff16ce882a6669b8c353ddf44439a037f9c6eb9d5a4472",
+    "web/tsconfig.json": "1d3b83b972f8384815c913c58b1308cbb2a65e6c38a0d71834f5589e37bee8e4",
+    "baseline01/inputs.json": "7e794e2245da5801b065313f1d9542f1c9acf19bc295968d38b5dd8498c96f0a",
+    "baseline01/results.json": "62729d5e9a6043bf7f7b01205dbf01ac6eb1dfbafb526b7886119d52b6038017",
+    "baseline01/tests.log": "d76b6d25127a9b689f1e5d1eb06ba9faef2438f3761b2ca8497fb0940c9501e4",
+    "baseline01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "limits": [
+    "Stubbed context responses; no actual API or database",
+    "jsdom focus/selection only; no native window/browser/assistive technology qualification",
+    "No fix; no product/frozen source edits",
+    "Nine local source/config/test inputs and six frozen source/package inputs checked unchanged; no claim of dependency-tree immutability"
+  ]
+}

@@ -1,0 +1,919 @@
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -200,6 +200,10 @@
+ from packages.spine.console.posture import SendPosture, read_send_posture
+ from packages.spine.console.quarantine_read import (
+     OpenQuarantine, read_quarantine)
++from packages.spine.console.quarantine_review import (
++    locked_quarantine_review, verify_review as verify_quarantine_review,
++    verified_result as verified_quarantine_result,
++    authenticate_result as authenticate_quarantine_result)
+ from packages.spine.intake.damper import readmit_quarantined
+ from packages.spine.notify.compose import record_approval
+ from packages.spine.console.freeze_review import (
+@@ -714,145 +718,83 @@
+     return v
+ 
+ 
+-class ReadmitIn(BaseModel):
+-    """The re-admit body — a REASON, and only a reason.
+-
+-    **THE HUMAN WHO PUTS IT BACK IS NOT HERE AND CANNOT BE** — ~~the sixth
+-    time this file states it (`WithdrawIn`, `ApproveIn`, `ResolveIn`,
+-    `FreezeIn`, `CorrectionIn`)~~ **the SEVENTH, corrected 2026-08-21 (the
+-    re-door's quarantine F-6)**: `ConfessIn` states it too, and states it
+-    hardest — *"this route cannot name an approver even from its own
+-    session"* — so the list was one short and the count with it. Seventh at
+-    this act's landing; `RejectIn` (D-078, later) makes eight statements of
+-    it in the file today. The same law each time: the name is the session's
+-    witnessed operator, and a body that even TRIES to name one is REFUSED
+-    (`extra="forbid"` → 422) rather than silently dropped. Here the act is a
+-    human overruling the machine's own recorded judgment about a member's
+-    report — the record of WHO overruled it is the whole accountability of
+-    the act, and quietly re-attributing it to whoever holds the cookie would
+-    put that judgment under a name that never made it.
+-    """
++class ReadmitReviewIn(BaseModel):
++    """A raw plain-line reason; the witnessed actor comes only from the cookie."""
+     model_config = ConfigDict(extra="forbid")
+     reason: str = Field(min_length=1, max_length=2000)
+     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+ 
+ 
+-@router.post("/quarantine/{quarantine_id}/readmit")
+-def console_readmit_quarantined(
+-    quarantine_id: uuid.UUID, body: ReadmitIn,
+-    operator: WitnessedOperator = Depends(require_operator),
+-) -> dict:
+-    """**A NAMED HUMAN PUTS A DESTROYED REPORT BACK** (founder ruling C4-3:
+-    *"re-admission by a NAMED HUMAN's hand; re-entry respects the cap and the
+-    received_at law; the person is UNTOUCHED"*).
+-
+-    The read above surfaces what the machine destroyed. This is the other end
+-    of it: the operator judges that a payload should never have been
+-    dead-lettered — the P1's own case, where the recorded reason was FALSE
+-    about the report it filed — and sends it back through the real intake
+-    door with their name and their reason on the row.
+-
+-    **IT RE-ENTERS THROUGH `submit_report`, SO NOTHING IS BYPASSED.** The cap
+-    decides again (a re-admitted report does NOT jump the queue — a full
+-    window answers `overflowed`, and this route returns that word rather than
+-    smoothing it into success); the lexicon decides again, floored upward, so
+-    a report the lexicon has since learned about comes back in the emergency
+-    lane; and `received_at` is not backdated — the column is `DEFAULT now()`
+-    and nothing on this path writes it, which is the only way that law can be
+-    kept. `readmit_quarantined`'s own docstring carries the measurement.
+-
+-    **THE PERSON IS UNTOUCHED.** No notice, no message, nothing read about
+-    them but the lane. What a person is told about a report that was
+-    destroyed and then restored — after the surface already told them it was
+-    received — is the T1 question the founder RESERVED, and this route
+-    answers it in neither direction.
+-
+-    The refusals, each its own honest answer:
+-      * no session → 401 (the guard, before this body runs), naming nothing —
+-        an unwitnessed caller may not learn that this campus destroys
+-        reports, let alone which;
+-      * a body naming an operator → 422 (`extra="forbid"`, never a silent
+-        re-attribution);
+-      * a blank/whitespace reason → 422 (a judgment nobody can review);
+-      * a row already re-admitted → 409, carrying WHO re-admitted it and
+-        WHEN, so the second operator learns a colleague got there instead of
+-        minting a DUPLICATE report out of one person's one report;
+-      * a row that is not a queued report — `store/fold.py`'s unfoldable
+-        staged EVENT — → 409 naming the shape it found, because pushing one
+-        through intake would fabricate a report out of something that never
+-        was one;
+-      * a payload the arrival path REFUSES (an unknown channel, a broken
+-        provenance) → 409 carrying `submit_report`'s own sentence, **and the
+-        row stays open**: the act's transaction rolls the CAS back, because
+-        the one thing worse than a destroyed report is a destroyed report
+-        marked handled;
+-      * a row this seat cannot see (absent / cross-campus) → 404, flat.
+-
+-    **THE ROW AND THE RE-ENTRY LAND TOGETHER OR NOT AT ALL.**
+-    `readmit_quarantined` opens ONE transaction over the CAS and the
+-    `submit_report` call, on the AUTOCOMMIT connection `_conn` gives it —
+-    which it REFUSES to run without, the `resolve_restore_reach_task`
+-    precedent (ARC-β door P2-1). So there is no reconciled row whose report
+-    never landed.
+-
+-    **THE 404/409 BOUNDARY IS STRUCTURAL, NOT A STRING MATCH** — the act
+-    raises `LookupError` for the record this seat cannot see and `ValueError`
+-    for every conflict, the `lifecycle.py` shape the withdraw and resolve
+-    routes already read.
+-
+-    **WHAT IS SEALED — AND HE RULED IT (C5-7, the fifth council
+-    2026-08-14):** *"a named human's reversal of the machine's destruction
+-    belongs in the sealed chain, not only on the row."* This docstring used
+-    to say the opposite, because it was true: the re-entry sealed
+-    `report.received` with the REPORTER as its actor and nothing anywhere
+-    said an OPERATOR chose to put it back. 0102 mints
+-    `quarantine.readmitted` and `readmit_quarantined` stages it in the same
+-    transaction, card-scoped against the card the re-entry mints, actor =
+-    the handle this route's guard witnessed. The reversal and the arrival
+-    now sit on one card's chain.
+-
+-    **THE ONE BRANCH THAT STILL SEALS NOTHING, named on the route as well as
+-    in the act:** an `overflowed` re-entry mints no card, and 0002's
+-    `card_scope` refuses a card-free `quarantine.*` seal. That answer still
+-    carries `readmitted_by` in this route's body and on the row, and 0102's
+-    header carries the two rulings that could close it — flagged, not
+-    designed around.
++class ReadmitIn(ReadmitReviewIn):
++    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
++
++
++def _quarantine_review_or_act(quarantine_id, body, operator, session_cookie, *, confirm):
++    """One outer commit includes re-entry, drains, receipt checks and last auth.
++
++    Preparation never runs intake. Success verifies this invocation's actual
++    admitted or overflowed destination. Staging is not a folded/sealed receipt;
++    the overflow branch still has no quarantine.readmitted event.
+     """
+     tenant_id = os.environ["SPINE_TENANT_ID"]
+     if not has_visible_character(body.reason):
+-        # `Field(min_length=1)` refuses "" at the model; this refuses the
+-        # whitespace-only reason, which is the same false record one space
+-        # over. Refused before the connection opens — nothing is written, and
+-        # the act's own guard refuses it again for any caller that does not
+-        # come through here.
+-        raise HTTPException(
+-            status_code=422,
++        raise HTTPException(status_code=422,
+             detail="putting a destroyed report back carries its reason — why "
+                    "the recorded reason was wrong about this payload, or why "
+                    "the defect behind it is cured. A report re-admitted with "
+                    "no account is a machine's judgment overruled on nobody's "
+                    "stated grounds")
++    reauthorize = lambda: (_whoami(require_operator(session_cookie)).model_dump(),
++                           _session_secret())
+     with _conn() as conn:
+         try:
+-            return readmit_quarantined(
+-                conn, tenant_id=tenant_id, quarantine_id=str(quarantine_id),
+-                operator_ref=operator.handle, reason=body.reason)
++            with conn.transaction():
++                with locked_quarantine_review(conn, tenant_id=tenant_id,
++                    quarantine_id=str(quarantine_id), actor=_whoami(operator).model_dump(),
++                    reason=body.reason, reauthorize=reauthorize) as (review, hidden, key):
++                    if not confirm:
++                        return review
++                    verify_quarantine_review(review, body.review_commitment)
++                    try:
++                        # Savepoint rollback makes the outer transaction usable
++                        # for fresh auth even after an intake/receipt SQL failure.
++                        with conn.transaction():
++                            produced = readmit_quarantined(conn,
++                                tenant_id=str(uuid.UUID(tenant_id)),
++                                quarantine_id=review["target"]["quarantine_id"],
++                                operator_ref=review["actor"]["handle"],
++                                reason=body.reason, with_record=True)
++                            with conn.cursor() as cur:
++                                result = verified_quarantine_result(cur, tenant_id=tenant_id,
++                                    review=review, hidden=hidden, produced=produced)
++                    except Exception:
++                        authenticate_quarantine_result(review, key, reauthorize)
++                        raise
++                    # No business read, lock, or verification may follow this.
++                    authenticate_quarantine_result(review, key, reauthorize)
++                return result
+         except LookupError:
+-            # absent / cross-tenant / RLS-hidden — one flat answer. The route
+-            # is not an enumeration oracle for which reports a campus
+-            # destroyed.
+-            raise HTTPException(status_code=404,
+-                                detail=_FLAT_MISS_QUARANTINE) from None
+-        except ValueError as e:
+-            # every conflict, carrying the act's own sentence: already
+-            # re-admitted (naming the OPERATOR and the clock), not a report,
+-            # or a payload the arrival path refuses. **The residual, named:**
+-            # the act's autocommit and blank-argument arms would also land
+-            # here, and all three are unreachable from this route (`_conn` is
+-            # autocommit; the handle comes from the guard; the reason is
+-            # refused above) — each is a refusal to write rather than a
+-            # write, and each says what actually happened.
+-            raise HTTPException(status_code=409, detail=str(e)) from None
++            raise HTTPException(status_code=404, detail=_FLAT_MISS_QUARANTINE) from None
++        except ValueError as exc:
++            raise HTTPException(status_code=409, detail=str(exc)) from None
++
++
++@router.post("/quarantine/{quarantine_id}/readmit-review")
++def console_readmit_quarantined_review(
++    quarantine_id: uuid.UUID, body: ReadmitReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _quarantine_review_or_act(quarantine_id, body, operator, session_cookie, confirm=False)
++
++
++@router.post("/quarantine/{quarantine_id}/readmit")
++def console_readmit_quarantined(
++    quarantine_id: uuid.UUID, body: ReadmitIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _quarantine_review_or_act(quarantine_id, body, operator, session_cookie, confirm=True)
+ 
+ 
+ @router.get("/cards/{card_id}/ledger", response_model=CardLedger)
+--- /dev/null
++++ b/packages/spine/console/quarantine_review.py
+@@ -0,0 +1,214 @@
++"""Exact Quarantine review binding; existing intake remains the only performer.
++
++All private inputs and the exact INSERT receipt stay inside the transaction.
++The caller must authenticate again after the performer and verification waits.
++"""
++from contextlib import contextmanager
++from datetime import datetime
++import hashlib
++import hmac
++import json
++from uuid import UUID
++
++from packages.spine.console.quarantine_read import _row
++from packages.spine.intake import damper, intake
++from packages.spine.notify.notice_action_review import locked_actor
++from packages.spine.reasons import has_visible_character
++from packages.spine.tenancy import assert_session_tenant
++
++DOMAIN = b'libration/quarantine-readmit-review/v1\0'
++REVIEW_REFUSED = ('This review cannot be used for this re-admission. This attempt '
++    'did not re-admit the report. Review it again before confirming.')
++_FIELDS = ('quarantine_id', 'tenant_id', 'staging_row', 'reason', 'created_at',
++           'reconciled_at', 'reconciled_by', 'reconciled_reason')
++
++
++def _json(value):
++    if isinstance(value, UUID):
++        return str(value)
++    if isinstance(value, datetime):
++        return value.isoformat()
++    raise TypeError(type(value).__name__)
++
++
++def _canonical(value):
++    return json.dumps(value, default=_json, sort_keys=True, separators=(',', ':'),
++                      ensure_ascii=True, allow_nan=False).encode()
++
++
++def _policy():
++    # Copies bind the actual selected code inputs, never a capacity reservation.
++    return dict(admission=dict(damper.ADMISSION), burst=dict(damper.BURST),
++                tripwire_version=intake.TRIPWIRE_VERSION)
++
++
++def effective_payload(stored, quarantined_at):
++    """The performer's existing provenance fill and occurrence normalization."""
++    provenance = stored.get('provenance')
++    if isinstance(provenance, dict):
++        provenance = dict(provenance)
++        provenance.setdefault('time', quarantined_at.isoformat())
++    payload = {name: stored.get(name) for name in (
++        'source_channel', 'reporter_ref', 'verification_tier', 'content_text', 'occurred_at')}
++    payload['provenance'] = provenance
++    damper._validate(**{k: v for k, v in payload.items() if k != 'reporter_ref'})
++    occurred = payload['occurred_at']
++    if isinstance(occurred, str):
++        payload['occurred_at'] = datetime.fromisoformat(occurred)
++    return payload
++
++
++@contextmanager
++def locked_quarantine_review(conn, *, tenant_id, quarantine_id, actor, reason,
++                             reauthorize):
++    """Quarantine row, then directory locks and same-cookie authentication.
++
++    No channel lock and no submit_report preview. The outer caller retains all
++    locks through final result verification and its last authentication check.
++    """
++    with conn.transaction(), conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++        cur.execute('SHOW transaction_isolation')
++        if cur.fetchone()[0] != 'read committed':
++            raise ValueError(REVIEW_REFUSED)
++        cur.execute(f"SELECT {', '.join(_FIELDS)} FROM spine.staging_quarantine "
++                    'WHERE tenant_id=%s AND quarantine_id=%s FOR UPDATE',
++                    (tenant_id, quarantine_id))
++        row = cur.fetchone()
++        # Authenticate before every private post-wait shape/conflict diagnostic.
++        current, key = locked_actor(cur, tenant_id=tenant_id, actor=actor,
++                                    reauthorize=reauthorize, refusal=REVIEW_REFUSED)
++        if row is None:
++            raise LookupError('quarantine')
++        hidden = dict(zip(_FIELDS, row))
++        if hidden['reconciled_at'] is not None:
++            raise ValueError(
++                f"quarantined row {str(row[0])!r} was already re-admitted at "
++                f"{hidden['reconciled_at'].isoformat()} by {hidden['reconciled_by']!r} — "
++                "a second re-admission would mint a DUPLICATE report from one "
++                "person's one report, which is the harm this queue exists to end, doubled")
++        stored = hidden['staging_row']
++        if not isinstance(stored, dict) or stored.get('source') != damper.INTAKE_SOURCE:
++            source = stored.get('source') if isinstance(stored, dict) else None
++            if source is not None and not isinstance(source, str):
++                raise ValueError(REVIEW_REFUSED)
++            raise ValueError(
++                f"quarantined row {str(row[0])!r} is not a queued report "
++                f"(its staging_row names source {source!r}, not "
++                f"{damper.INTAKE_SOURCE!r}) — it is an unfoldable staged EVENT, and "
++                "pushing it through intake would fabricate a report out of "
++                "something that never was one")
++        if not isinstance(stored.get('payload'), dict):
++            raise ValueError(
++                f"quarantined row {str(row[0])!r} carries no payload object "
++                "to re-admit — the envelope is a shape this repo did not "
++                "write, and guessing a report out of it is exactly the "
++                "invention this act refuses")
++        effective_payload(stored['payload'], hidden['created_at'])
++        target = _row(row[0], hidden['reason'], hidden['created_at'], stored).model_dump(mode='json')
++        hidden['policy'] = _policy()
++        review = dict(format='quarantine-readmit-review/v1', target=target,
++                      actor=current, proposal=dict(reason=reason, recorded_reason=reason.strip()))
++        review['commitment'] = hmac.new(key, DOMAIN + _canonical(dict(
++            review=review, hidden=hidden)), hashlib.sha256).hexdigest()
++        yield review, hidden, key
++
++
++def verify_review(review, commitment):
++    if not isinstance(commitment, str) or not hmac.compare_digest(review['commitment'], commitment):
++        raise ValueError(REVIEW_REFUSED)
++
++
++def authenticate_result(review, key, reauthorize):
++    """No business/receipt read or lock may follow this final authentication."""
++    actor, current_key = reauthorize()
++    if actor != review['actor'] or not isinstance(current_key, bytes) or not hmac.compare_digest(key, current_key):
++        raise ValueError(REVIEW_REFUSED)
++
++
++def verified_result(cur, *, tenant_id, review, hidden, produced):
++    """Verify row, destination and this invocation's exact INSERT RETURNING.
++
++    Malformed internal output is a server failure, never an invented200. Private
++    data and the staging receipt are not included in the returned wire object.
++    """
++    error = 'The recorded re-admission could not be verified.'
++    def require(condition):
++        if not condition:
++            raise RuntimeError(error)
++    require(isinstance(produced, tuple) and len(produced) == 2)
++    result, receipt = produced
++    require(isinstance(result, dict))
++    disposition = result.get('disposition')
++    ids = {'card_id', 'report_id'} if disposition == 'admitted' else {'overflow_id'}
++    require(disposition in ('admitted', 'overflowed') and set(result) == {
++        'quarantine_id', 'readmitted_by', 'readmitted_at', 'disposition'} | ids)
++    for name in {'quarantine_id'} | ids:
++        value = result[name]
++        require(isinstance(value, str))
++        try:
++            require(str(UUID(value)) == value)
++        except (ValueError, TypeError, AttributeError):
++            raise RuntimeError(error) from None
++    cur.execute(f"SELECT {', '.join(_FIELDS)} FROM spine.staging_quarantine "
++                'WHERE tenant_id=%s AND quarantine_id=%s',
++                (tenant_id, review['target']['quarantine_id']))
++    row = cur.fetchone()
++    require(row is not None)
++    actual = dict(zip(_FIELDS, row))
++    require(all(actual[name] == hidden[name] for name in _FIELDS[:5]))
++    require(actual['reconciled_at'] is not None
++            and actual['reconciled_by'] == review['actor']['handle']
++            and actual['reconciled_reason'] == review['proposal']['recorded_reason'])
++    require(result['quarantine_id'] == str(row[0])
++            and result['readmitted_by'] == actual['reconciled_by']
++            and result['readmitted_at'] == actual['reconciled_at'].isoformat())
++    payload = effective_payload(hidden['staging_row']['payload'], hidden['created_at'])
++    out = dict(format='quarantine-readmit-result/v1', quarantine_id=str(row[0]),
++        actor=review['actor'], reason=review['proposal']['reason'],
++        recorded_reason=actual['reconciled_reason'], readmitted_by=actual['reconciled_by'],
++        readmitted_at=actual['reconciled_at'].isoformat(), disposition=disposition)
++    if disposition == 'admitted':
++        reporter = (payload['reporter_ref'] or '').strip()
++        if not has_visible_character(reporter):
++            reporter = None
++        cur.execute('SELECT r.report_id,r.card_id,r.source_channel,r.reporter_ref,'
++            'r.verification_tier,r.content_text,r.provenance,r.intake_priority,'
++            'r.occurred_at IS NOT DISTINCT FROM %s::timestamptz,c.overlay '
++            'FROM spine.reports r JOIN spine.cards c ON c.tenant_id=r.tenant_id '
++            'AND c.card_id=r.card_id WHERE r.tenant_id=%s AND r.report_id=%s '
++            'AND r.card_id=%s FOR SHARE OF r,c',
++            (payload['occurred_at'], tenant_id, result['report_id'], result['card_id']))
++        landed = cur.fetchone()
++        require(landed is not None)
++        require(landed[2:] == (payload['source_channel'], reporter, payload['verification_tier'],
++            payload['content_text'], payload['provenance'], damper.priority_of(payload['content_text']),
++            True, 'engaged' if intake.tripwire_hit(payload['content_text']) else 'none'))
++        require(isinstance(receipt, tuple) and len(receipt) == 5 and isinstance(receipt[0], UUID))
++        cur.execute('SELECT staging_id,tenant_id,card_id,literal,payload FROM spine.event_staging '
++                    'WHERE tenant_id=%s AND staging_id=%s FOR SHARE', (tenant_id, receipt[0]))
++        recorded = cur.fetchone()
++        expected = dict(quarantine_id=str(row[0]), quarantined_at=hidden['created_at'].isoformat(),
++            reason=hidden['reason'], readmitted_by=actual['reconciled_by'],
++            readmitted_reason=actual['reconciled_reason'], report_id=str(landed[0]),
++            _actor=dict(type='human', ref=actual['reconciled_by']))
++        require(recorded == receipt and recorded[1:] == (
++            UUID(tenant_id), landed[1], 'quarantine.readmitted', expected))
++        out.update(card_id=str(landed[1]), report_id=str(landed[0]))
++    else:
++        require(receipt is None)
++        cur.execute('SELECT overflow_id,payload,priority FROM spine.intake_overflow '
++                    'WHERE tenant_id=%s AND overflow_id=%s FOR SHARE',
++                    (tenant_id, result['overflow_id']))
++        queued = cur.fetchone()
++        require(queued is not None)
++        expected = dict(payload)
++        if isinstance(expected['occurred_at'], datetime):
++            expected['occurred_at'] = expected['occurred_at'].isoformat()
++        require(queued[1:] == (expected, damper.priority_of(payload['content_text'])))
++        out['overflow_id'] = str(queued[0])
++    # Runtime policy mutation during a wait also invalidates, without promising
++    # immunity to arbitrary unversioned program changes.
++    if hidden['policy'] != _policy():
++        raise ValueError(REVIEW_REFUSED)
++    return out
+--- a/packages/spine/intake/damper.py
++++ b/packages/spine/intake/damper.py
+@@ -1118,7 +1118,7 @@
+ 
+ 
+ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
+-                        operator_ref: str, reason: str) -> dict:
++                        operator_ref: str, reason: str, with_record: bool = False) -> dict | tuple:
+     """**A NAMED HUMAN PUTS A DESTROYED REPORT BACK** (founder ruling C4-3,
+     the fourth council 2026-08-14: *"the quarantine gets a read surface +
+     human re-admit — behind require_operator; re-entry respects the cap +
+@@ -1228,11 +1228,13 @@
+ 
+     **AUTOCOMMIT IS REQUIRED, AND IT IS REFUSED RATHER THAN ASSUMED**
+     (`resolve_restore_reach_task`'s own posture, ARC-β door P2-1). On an
+-    autocommit connection `conn.transaction()` opens a REAL transaction, so
+-    the CAS and the landing commit together or not at all. Inside a
+-    caller-owned transaction they collapse to savepoints under someone
+-    else's commit, and the row could be marked reconciled by a transaction
+-    that never lands the report.
++    autocommit connection with no enclosing transaction, this function owns
++    commit. Inside the reviewed route's explicit outer transaction, its nested
++    transaction is a savepoint: row, intake, opportunistic drain and staging
++    remain subject to the route's final verification/authentication and commit.
++    A caller-owned non-autocommit connection remains unsupported and refuses.
++    `with_record=True` additionally returns the private exact INSERT RETURNING
++    receipt (or None for overflow); the default direct-caller dict is unchanged.
+ 
+     Returns: `quarantine_id`, `disposition` (`admitted` or `overflowed` —
+     `submit_report`'s own word, never smoothed), `readmitted_by`,
+@@ -1241,11 +1243,8 @@
+     """
+     if not conn.autocommit:
+         raise ValueError(
+-            "readmit_quarantined requires an AUTOCOMMIT connection: inside a "
+-            "caller-owned transaction the CAS and the re-entry collapse to "
+-            "savepoints under somebody else's commit, and a rollback there "
+-            "would leave a quarantine row marked reconciled by a report that "
+-            "never landed")
++            "readmit_quarantined requires an AUTOCOMMIT connection; "
++            "caller-owned non-autocommit connections are not supported")
+     if not has_visible_character(operator_ref):
+         raise ValueError(
+             "a destroyed report is put back by a NAMED human — a payload that "
+@@ -1258,6 +1257,7 @@
+             "wrong about this payload, or why the defect behind it is cured. "
+             "A report put back with no account is a judgment nobody can "
+             "review")
++    record = None
+     with conn.transaction():
+         with conn.cursor() as cur:
+             assert_session_tenant(cur, tenant_id)
+@@ -1361,7 +1361,9 @@
+                 cur.execute(
+                     "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                     "literal, payload) "
+-                    "VALUES (%s,%s,'quarantine.readmitted',%s)",
++                    "VALUES (%s,%s,'quarantine.readmitted',%s)" +
++                    (' RETURNING staging_id,tenant_id,card_id,literal,payload'
++                     if with_record else ''),
+                     (tenant_id, card_id, json.dumps({
+                         "quarantine_id": str(quarantine_id),
+                         "quarantined_at": quarantined_at.isoformat(),
+@@ -1381,9 +1383,12 @@
+                         "_actor": {"type": "human",
+                                    "ref": operator_ref.strip()},
+                     })))
+-    return {"quarantine_id": str(quarantine_id),
+-            "readmitted_by": operator_ref.strip(),
+-            "readmitted_at": reconciled_at.isoformat(), **out}
++                if with_record:
++                    record = cur.fetchone()
++    result = {"quarantine_id": str(quarantine_id),
++              "readmitted_by": operator_ref.strip(),
++              "readmitted_at": reconciled_at.isoformat(), **out}
++    return (result, record) if with_record else result
+ 
+ 
+ def overflow_age_seconds(conn, *, tenant_id: str):
+--- a/packages/spine/tests/test_console_quarantine.py
++++ b/packages/spine/tests/test_console_quarantine.py
+@@ -237,8 +237,15 @@
+         self.assertEqual(r.status_code, 200, r.text)
+ 
+     def _readmit(self, quarantine_id, **body):
++        # Existing semantic witnesses now traverse the required exact review.
++        # Invalid bodies and unavailable subjects preserve their own refusals.
++        review = self.client.post(
++            f"/api/console/quarantine/{quarantine_id}/readmit-review", json=body)
++        if review.status_code != 200:
++            return review
+         return self.client.post(
+-            f"/api/console/quarantine/{quarantine_id}/readmit", json=body)
++            f"/api/console/quarantine/{quarantine_id}/readmit",
++            json=dict(body, review_commitment=review.json()['commitment']))
+ 
+     def _read(self):
+         return read_quarantine(self.conn, tenant_id=T1).quarantined
+--- /dev/null
++++ b/packages/spine/tests/test_quarantine_review.py
+@@ -0,0 +1,381 @@
++"""Reviewed quarantine re-entry: actual PG/API, fictional data only."""
++from concurrent.futures import ThreadPoolExecutor
++from datetime import datetime, timezone
++import json
++import os
++import time
++import threading
++import unittest
++from unittest import mock
++import uuid
++
++import psycopg
++from fastapi.testclient import TestClient
++from packages.spine.tests import db_util
++from packages.spine.api import console_api, session
++from packages.spine.intake import damper
++
++T = db_util.TENANT
++REASON = '\u00a0 The fictional intake defect was corrected. \u3000'
++
++
++class QuarantineReview(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        db_util.start_db()
++        os.environ['SPINE_DATABASE_URL'] = db_util.DSN
++        os.environ['SPINE_TENANT_ID'] = T
++        os.environ['SPINE_SESSION_SECRET'] = 'quarantine-review-fictional-secret'
++        from packages.spine.api.app import app
++        cls.client = TestClient(app, raise_server_exceptions=False)
++        cls.conn = cls.connection()
++
++    @classmethod
++    def connection(cls):
++        conn = psycopg.connect(db_util.DSN, autocommit=True)
++        conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
++        conn.execute("SET statement_timeout='10s'")
++        return conn
++
++    @classmethod
++    def tearDownClass(cls):
++        cls.conn.close()
++        cls.client.close()
++        db_util.stop_db()
++
++    def setUp(self):
++        self.client.cookies.clear()
++        for table in ('intake_meta.content_keys','spine.intake_overflow','spine.staging_quarantine',
++                      'spine.event_staging','spine.reports','spine.dek_registry','spine.cards'):
++            self.conn.execute('DELETE FROM ' + table)
++        self.signin()
++
++    def signin(self, handle='dean-rivera'):
++        r = self.client.post('/api/console/session/login', json={'handle':handle,'password':'meridian-sandbox'})
++        self.assertEqual(r.status_code,200,r.text)
++        return self.client.get('/api/console/session/whoami').json()
++
++    def quarantine(self, *, source=damper.INTAKE_SOURCE, payload=None, tenant=T):
++        p = dict(source_channel='member_sms',reporter_ref='reporter@example.edu',verification_tier='unverified',
++                 content_text='A fictional uneven step '+str(uuid.uuid4()),
++                 provenance={'source':'member_sms','chain':'direct'}, occurred_at=None)
++        if payload is not None: p.update(payload)
++        stored = dict(source=source,payload=p,overflow_id=str(uuid.uuid4()))
++        qid = str(self.conn.execute('INSERT INTO spine.staging_quarantine(tenant_id,staging_row,reason) VALUES(%s,%s,%s) RETURNING quarantine_id',
++                    (tenant,json.dumps(stored),'Fictional machine reason.')).fetchone()[0])
++        return qid
++
++    def prepare(self, qid, reason=REASON):
++        return self.client.post(f'/api/console/quarantine/{qid}/readmit-review',json={'reason':reason})
++
++    def final(self, qid, review, reason=REASON):
++        return self.client.post(f'/api/console/quarantine/{qid}/readmit',json={'reason':reason,'review_commitment':review['commitment']})
++
++    def prepared(self, qid, reason=REASON):
++        r=self.prepare(qid,reason);self.assertEqual(r.status_code,200,r.text);return r.json()
++
++    def snapshot(self):
++        out={}
++        for table in ('intake_meta.content_keys','spine.intake_overflow','spine.staging_quarantine',
++                      'spine.event_staging','spine.reports','spine.dek_registry','spine.cards'):
++            rows=self.conn.execute('SELECT to_jsonb(t) FROM '+table+' t').fetchall()
++            out[table]=sorted(json.dumps(row[0],sort_keys=True) for row in rows)
++        return out
++
++    def test_prepare_is_side_effect_free_and_exact_private_binding(self):
++        qid=self.quarantine();before=self.snapshot();r=self.prepared(qid)
++        self.assertEqual(self.snapshot(),before)
++        self.assertEqual(set(r),{'format','target','actor','proposal','commitment'})
++        self.assertEqual(r['format'],'quarantine-readmit-review/v1')
++        self.assertEqual(set(r['target']),{'quarantine_id','reason','quarantined_at','source','readmittable','claimed_channel','claimed_tier','claimed_lane'})
++        self.assertEqual(r['target'],self.client.get('/api/console/quarantine').json()['quarantined'][0])
++        self.assertEqual(r['actor'],self.client.get('/api/console/session/whoami').json())
++        self.assertEqual(r['proposal'],{'reason':REASON,'recorded_reason':REASON.strip()})
++        self.assertRegex(r['commitment'],r'^[0-9a-f]{64}$')
++        self.assertNotIn('reporter@example.edu',json.dumps(r))
++        self.assertNotIn('content_text',json.dumps(r))
++        self.conn.execute("UPDATE spine.staging_quarantine SET staging_row=jsonb_set(staging_row,'{payload,reporter_ref}','\"other@example.edu\"') WHERE quarantine_id=%s",(qid,))
++        changed=self.prepared(qid);self.assertEqual(changed['target'],r['target'])
++        self.assertNotEqual(changed['commitment'],r['commitment'])
++
++    def test_reason_only_final_has_no_http_bypass(self):
++        qid=self.quarantine();before=self.snapshot()
++        r=self.client.post(f'/api/console/quarantine/{qid}/readmit',json={'reason':REASON})
++        self.assertEqual(r.status_code,422,r.text);self.assertEqual(self.snapshot(),before)
++
++    def test_admitted_result_is_exact_and_private_receipt_is_not_returned(self):
++        qid=self.quarantine(payload={'reporter_ref':'  reporter@example.edu  ','occurred_at':'2026-09-01T01:02:03.123456Z'})
++        review=self.prepared(qid);r=self.final(qid,review);self.assertEqual(r.status_code,200,r.text)
++        out=r.json();self.assertEqual(set(out),{'format','quarantine_id','actor','reason','recorded_reason','readmitted_by','readmitted_at','disposition','card_id','report_id'})
++        self.assertEqual((out['format'],out['disposition']),('quarantine-readmit-result/v1','admitted'))
++        self.assertEqual(out['actor'],review['actor']);self.assertEqual(out['reason'],REASON);self.assertEqual(out['recorded_reason'],REASON.strip())
++        actual=self.conn.execute('SELECT card_id,reporter_ref,occurred_at,provenance FROM spine.reports WHERE report_id=%s',(out['report_id'],)).fetchone()
++        self.assertEqual(str(actual[0]),out['card_id']);self.assertEqual(actual[1],'reporter@example.edu')
++        self.assertEqual(actual[2],datetime(2026,9,1,1,2,3,123456,tzinfo=timezone.utc))
++        original=self.conn.execute('SELECT created_at FROM spine.staging_quarantine WHERE quarantine_id=%s',(qid,)).fetchone()[0]
++        self.assertEqual(actual[3]['time'],original.isoformat())
++        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE literal='quarantine.readmitted'").fetchone()[0],1)
++        self.assertNotIn('staging_id',r.text);self.assertNotIn('reporter@example.edu',r.text)
++
++    def test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes(self):
++        mutations=[("reason=reason||' changed'",()),("created_at=created_at+interval '1 microsecond'",()),
++            ("staging_row=jsonb_set(staging_row,'{payload,content_text}','\"Different private text.\"')",()),
++            ("staging_row=jsonb_set(staging_row,'{payload,provenance,chain}','\"revised\"')",()),
++            ("staging_row=jsonb_set(staging_row,'{overflow_id}',%s::jsonb)",(json.dumps(str(uuid.uuid4())),))]
++        for sql,args in mutations:
++            with self.subTest(sql=sql):
++                qid=self.quarantine();review=self.prepared(qid)
++                self.conn.execute('UPDATE spine.staging_quarantine SET '+sql+' WHERE quarantine_id=%s',(*args,qid))
++                before=self.snapshot();r=self.final(qid,review)
++                self.assertEqual(r.status_code,409,r.text);self.assertEqual(self.snapshot(),before)
++        for policy,name in ((damper.ADMISSION,'window_seconds'),(damper.BURST,'identical_tolerance')):
++            qid=self.quarantine();review=self.prepared(qid);before=self.snapshot()
++            with mock.patch.dict(policy,{name:policy[name]+1}):
++                self.assertEqual(self.final(qid,review).status_code,409)
++            self.assertEqual(self.snapshot(),before)
++        qid=self.quarantine();review=self.prepared(qid);before=self.snapshot()
++        self.assertEqual(self.final(qid,review,REASON.strip()).status_code,409)
++        self.assertEqual(self.snapshot(),before)
++
++    def test_paged_and_unrelated_row_changes_do_not_invalidate(self):
++        qid=self.quarantine();review=self.prepared(qid);self.quarantine()
++        self.conn.execute('UPDATE spine.staging_quarantine SET paged_at=now() WHERE quarantine_id=%s',(qid,))
++        self.assertEqual(self.final(qid,review).status_code,200)
++
++    def test_overflow_is_verified_without_inventing_reversal_event(self):
++        qid=self.quarantine();review=self.prepared(qid)
++        # Queue pressure is deliberately not a review commitment input.
++        for i in range(damper.ADMISSION['unverified_per_window']):
++            damper.submit_report(self.conn,tenant_id=T,source_channel='member_sms',reporter_ref=None,
++                verification_tier='unverified',content_text=f'Fictional queue pressure at step {i}.',provenance={'source':'member_sms','chain':'direct'})
++        r=self.final(qid,review);self.assertEqual(r.status_code,200,r.text);out=r.json()
++        self.assertEqual(set(out),{'format','quarantine_id','actor','reason','recorded_reason','readmitted_by','readmitted_at','disposition','overflow_id'})
++        self.assertEqual(out['disposition'],'overflowed')
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.intake_overflow WHERE overflow_id=%s',(out['overflow_id'],)).fetchone()[0],1)
++        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE literal='quarantine.readmitted'").fetchone()[0],0)
++
++    def test_malformed_producer_and_receipt_outputs_roll_back(self):
++        original=console_api.readmit_quarantined
++        for defect in ('missing','wrong-card','wrong-receipt','extra'):
++            with self.subTest(defect=defect):
++                qid=self.quarantine();review=self.prepared(qid);before=self.snapshot()
++                def broken(*a,**kw):
++                    result,receipt=original(*a,**kw)
++                    if defect=='missing':return result
++                    if defect=='wrong-card':result['card_id']=str(uuid.uuid4())
++                    if defect=='wrong-receipt':receipt=(uuid.uuid4(),*receipt[1:])
++                    if defect=='extra':result['overflow_id']=str(uuid.uuid4())
++                    return result,receipt
++                with mock.patch.object(console_api,'readmit_quarantined',side_effect=broken):
++                    r=self.final(qid,review)
++                self.assertEqual(r.status_code,500,r.text);self.assertEqual(self.snapshot(),before)
++
++    def test_direct_default_result_and_non_autocommit_contract_survive(self):
++        qid=self.quarantine()
++        out=damper.readmit_quarantined(self.conn,tenant_id=T,quarantine_id=qid,operator_ref='dean-rivera',reason=REASON)
++        self.assertEqual(set(out),{'quarantine_id','readmitted_by','readmitted_at','disposition','card_id','report_id'})
++        qid=self.quarantine();before=self.snapshot()
++        with psycopg.connect(db_util.DSN,autocommit=False) as c:
++            with self.assertRaisesRegex(ValueError,'AUTOCOMMIT'):
++                damper.readmit_quarantined(c,tenant_id=T,quarantine_id=qid,operator_ref='dean-rivera',reason=REASON,with_record=True)
++        self.assertEqual(self.snapshot(),before)
++
++    def wait_for_lock(self, owner):
++        deadline=time.monotonic()+5
++        while time.monotonic()<deadline:
++            row=self.conn.execute("SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND %s=ANY(pg_blocking_pids(pid)) AND pid<>pg_backend_pid()",(owner.info.backend_pid,)).fetchone()
++            if row:return row[0]
++            time.sleep(.01)
++        self.fail('Expected lock wait was not observed')
++
++    def test_actual_cookie_expiry_after_each_wait_rolls_back_all_work(self):
++        for wait in ('quarantine','operator','campus','channel','literal'):
++            with self.subTest(wait=wait):
++                qid=self.quarantine();review=self.prepared(qid)
++                before=self.snapshot()
++                with self.connection() as owner, ThreadPoolExecutor(max_workers=1) as pool:
++                    owner.execute('BEGIN')
++                    if wait=='quarantine':owner.execute('SELECT quarantine_id FROM spine.staging_quarantine WHERE quarantine_id=%s FOR UPDATE',(qid,))
++                    elif wait=='operator':owner.execute("SELECT operator_id FROM spine.operators WHERE tenant_id=%s AND handle='dean-rivera' FOR UPDATE",(T,))
++                    elif wait=='campus':owner.execute('SELECT tenant_id FROM spine.tenants WHERE tenant_id=%s FOR UPDATE',(T,))
++                    elif wait=='channel':owner.execute('SELECT pg_advisory_xact_lock(hashtext(%s))',(f'{T}:member_sms',))
++                    else:owner.execute("SELECT literal FROM spine.event_literals WHERE literal='quarantine.readmitted' FOR UPDATE")
++                    future=pool.submit(self.final,qid,review)
++                    self.wait_for_lock(owner)
++                    # The real signed-token expiry predicate is exercised after
++                    # initial authentication, not a mocked require_operator.
++                    with mock.patch.object(session.time,'time',return_value=time.time()+100000):
++                        owner.commit();r=future.result(6)
++                self.assertEqual(r.status_code,401,r.text);self.assertEqual(self.snapshot(),before)
++
++    def test_post_channel_expiry_restores_opportunistically_drained_queue(self):
++        qid=self.quarantine();review=self.prepared(qid)
++        payload=dict(source_channel='member_sms',reporter_ref='older@example.edu',verification_tier='unverified',
++            content_text='An older fictional report.',provenance={'source':'member_sms','chain':'direct'},occurred_at=None)
++        self.conn.execute("INSERT INTO spine.intake_overflow(tenant_id,payload,priority) VALUES(%s,%s,'normal')",(T,json.dumps(payload)))
++        before=self.snapshot()
++        with self.connection() as owner,ThreadPoolExecutor(max_workers=1) as pool:
++            owner.execute('BEGIN');owner.execute('SELECT pg_advisory_xact_lock(hashtext(%s))',(f'{T}:member_sms',))
++            future=pool.submit(self.final,qid,review);self.wait_for_lock(owner)
++            with mock.patch.object(session.time,'time',return_value=time.time()+100000):
++                owner.commit();r=future.result(6)
++        self.assertEqual(r.status_code,401,r.text);self.assertEqual(self.snapshot(),before)
++
++    def test_two_quarantines_share_channel_without_a_lock_cycle(self):
++        queued=self.backlog()
++        a,b=self.quarantine(),self.quarantine();ra,rb=self.prepared(a),self.prepared(b)
++        with self.connection() as owner,ThreadPoolExecutor(max_workers=2) as pool:
++            owner.execute('BEGIN');owner.execute('SELECT pg_advisory_xact_lock(hashtext(%s))',(f'{T}:member_sms',))
++            first=pool.submit(self.final,a,ra);second=pool.submit(self.final,b,rb)
++            self.wait_for_lock(owner);owner.commit()
++            results=[first.result(6),second.result(6)]
++        self.assertEqual([r.status_code for r in results],[200,200])
++        self.assertEqual(len({r.json()['report_id'] for r in results}),2)
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.reports').fetchone()[0],3)
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.intake_overflow WHERE overflow_id=%s',(queued,)).fetchone()[0],0)
++        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE literal='quarantine.readmitted'").fetchone()[0],2)
++
++    def test_two_finals_for_one_row_have_one_result_and_one_refusal(self):
++        qid=self.quarantine();review=self.prepared(qid)
++        with self.connection() as owner,ThreadPoolExecutor(max_workers=2) as pool:
++            owner.execute('BEGIN');owner.execute('SELECT quarantine_id FROM spine.staging_quarantine WHERE quarantine_id=%s FOR UPDATE',(qid,))
++            first=pool.submit(self.final,qid,review);second=pool.submit(self.final,qid,review)
++            self.wait_for_lock(owner);owner.commit();results=[first.result(6),second.result(6)]
++        self.assertEqual(sorted(r.status_code for r in results),[200,409])
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.reports').fetchone()[0],1)
++
++    def backlog(self):
++        payload=dict(source_channel='member_sms',reporter_ref='older@example.edu',verification_tier='unverified',
++            content_text='An older fictional queued report.',provenance={'source':'member_sms','chain':'direct'},occurred_at=None)
++        return str(self.conn.execute("INSERT INTO spine.intake_overflow(tenant_id,payload,priority) VALUES(%s,%s,'normal') RETURNING overflow_id",(T,json.dumps(payload))).fetchone()[0])
++
++    def test_prepare_never_drains_a_real_backlog(self):
++        self.backlog();qid=self.quarantine();before=self.snapshot()
++        with mock.patch.object(damper,'submit_report',side_effect=AssertionError('Prepare attempted intake')):
++            self.prepared(qid)
++        self.assertEqual(self.snapshot(),before)
++
++    def test_remaining_public_fields_and_tripwire_policy_invalidate(self):
++        from packages.spine.intake import intake
++        for path,value in [('source','other.source'),('payload,source_channel','member_web'),
++                ('payload,verification_tier','authenticated_member'),
++                ('payload,content_text','There is smoke in the fictional stairwell.')]:
++            with self.subTest(path=path):
++                qid=self.quarantine();review=self.prepared(qid)
++                self.conn.execute("UPDATE spine.staging_quarantine SET staging_row=jsonb_set(staging_row,%s,%s::jsonb) WHERE quarantine_id=%s",('{'+path+'}',json.dumps(value),qid))
++                before=self.snapshot();self.assertEqual(self.final(qid,review).status_code,409);self.assertEqual(self.snapshot(),before)
++        qid=self.quarantine();review=self.prepared(qid);before=self.snapshot()
++        with mock.patch.object(intake,'TRIPWIRE_VERSION','fictional-next-version'):
++            self.assertEqual(self.final(qid,review).status_code,409)
++        self.assertEqual(self.snapshot(),before)
++
++    def test_full_actor_name_handle_campus_and_other_signer_bind(self):
++        for table,column in [('operators','handle'),('operators','display_name'),('tenants','display_name')]:
++            with self.subTest(column=column,table=table):
++                qid=self.quarantine();review=self.prepared(qid)
++                where='operator_id=%s' if table=='operators' else 'tenant_id=%s'
++                target=review['actor']['operator_id'] if table=='operators' else T
++                original=self.conn.execute('SELECT '+column+' FROM spine.'+table+' WHERE '+where,(target,)).fetchone()[0]
++                self.conn.execute('UPDATE spine.'+table+' SET '+column+'=%s WHERE '+where,('fictional-revised-name',target))
++                try:
++                    before=self.snapshot();self.assertEqual(self.final(qid,review).status_code,409);self.assertEqual(self.snapshot(),before)
++                finally:self.conn.execute('UPDATE spine.'+table+' SET '+column+'=%s WHERE '+where,(original,target))
++        qid=self.quarantine();review=self.prepared(qid);before=self.snapshot();self.signin('ops-lead')
++        self.assertEqual(self.final(qid,review).status_code,409);self.assertEqual(self.snapshot(),before)
++
++    def test_uppercase_path_and_configured_tenant_preserve_actual_identity(self):
++        tenant='aabbccdd-0000-4000-8000-000000004310'
++        self.conn.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES(%s,'upper-quarantine','Upper Fictional Campus',true)",(tenant,))
++        self.conn.execute("INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash) VALUES(%s,'dean-rivera','Fictional Upper Operator',crypt('meridian-sandbox',gen_salt('bf')))",(tenant,))
++        qid=self.quarantine(tenant=tenant)
++        with mock.patch.dict(os.environ,{'SPINE_TENANT_ID':tenant.upper()}):
++            actor=self.signin();review=self.prepared(qid.upper());out=self.final(qid.upper(),review)
++            self.assertEqual(out.status_code,200,out.text);self.assertEqual(out.json()['actor'],actor)
++            self.assertEqual(out.json()['quarantine_id'],qid)
++            self.assertEqual(str(self.conn.execute('SELECT tenant_id FROM spine.reports WHERE report_id=%s',(out.json()['report_id'],)).fetchone()[0]),tenant)
++
++    def test_reason_validation_and_no_session_preparation_do_not_mutate(self):
++        qid=self.quarantine();before=self.snapshot()
++        for reason in ('','\u200b','x\ny','x\u0001y','x'*2001):
++            with self.subTest(reason_kind=repr(reason[:4])):
++                self.assertEqual(self.prepare(qid,reason).status_code,422)
++        self.assertEqual(self.client.post(f'/api/console/quarantine/{qid}/readmit-review',json={'reason':REASON,'actor':{}}).status_code,422)
++        for reason in ('\ufeff Kept BOM. \u00a0','😀'*2000):
++            reviewed=self.prepared(qid,reason);self.assertEqual(reviewed['proposal'],{'reason':reason,'recorded_reason':reason.strip()})
++        self.client.cookies.clear();self.assertEqual(self.prepare(qid).status_code,401)
++        self.assertEqual(self.snapshot(),before)
++
++    def test_postwait_private_conflict_and_disable_are_authenticated_first(self):
++        for conflict in ('already-reconciled','disabled'):
++            with self.subTest(conflict=conflict):
++                qid=self.quarantine();review=self.prepared(qid)
++                with self.connection() as owner,ThreadPoolExecutor(max_workers=1) as pool:
++                    owner.execute('BEGIN');owner.execute('SELECT quarantine_id FROM spine.staging_quarantine WHERE quarantine_id=%s FOR UPDATE',(qid,))
++                    future=pool.submit(self.prepare,qid);self.wait_for_lock(owner)
++                    if conflict=='already-reconciled':
++                        owner.execute("UPDATE spine.staging_quarantine SET reconciled_at=now(),reconciled_by='private-colleague-example',reconciled_reason='Fictional previous act.' WHERE quarantine_id=%s",(qid,))
++                        with mock.patch.object(session.time,'time',return_value=time.time()+100000):owner.commit();out=future.result(6)
++                    else:
++                        self.conn.execute('UPDATE spine.operators SET active=false WHERE operator_id=%s',(review['actor']['operator_id'],))
++                        try:owner.commit();out=future.result(6)
++                        finally:self.conn.execute('UPDATE spine.operators SET active=true WHERE operator_id=%s',(review['actor']['operator_id'],))
++                self.assertEqual(out.status_code,401,out.text);self.assertNotIn('private-colleague-example',out.text)
++
++    def test_key_rotation_after_channel_wait_rolls_back(self):
++        qid=self.quarantine();review=self.prepared(qid);before=self.snapshot()
++        with self.connection() as owner,ThreadPoolExecutor(max_workers=1) as pool:
++            owner.execute('BEGIN');owner.execute('SELECT pg_advisory_xact_lock(hashtext(%s))',(f'{T}:member_sms',))
++            future=pool.submit(self.final,qid,review);self.wait_for_lock(owner)
++            with mock.patch.dict(os.environ,{'SPINE_SESSION_SECRET':'fictional-rotated-key'}):
++                owner.commit();out=future.result(6)
++        self.assertEqual(out.status_code,401,out.text);self.assertEqual(self.snapshot(),before)
++
++    def test_failed_receipt_verification_rolls_back_a_measured_drain(self):
++        self.backlog();qid=self.quarantine();review=self.prepared(qid);before=self.snapshot();observed=[]
++        def fail_after_drain(cur,**kw):
++            cur.execute('SELECT count(*) FROM spine.reports');reports=cur.fetchone()[0]
++            cur.execute('SELECT count(*) FROM spine.intake_overflow');queued=cur.fetchone()[0]
++            observed.append((reports,queued,kw['produced'][1] is not None))
++            raise RuntimeError('Fictional receipt-verification failure')
++        with mock.patch.object(console_api,'verified_quarantine_result',side_effect=fail_after_drain):
++            out=self.final(qid,review)
++        self.assertEqual(observed,[(2,0,True)])
++        self.assertEqual(out.status_code,500,out.text);self.assertEqual(self.snapshot(),before)
++
++    def test_a_rolled_back_winner_allows_a_separately_current_attempt(self):
++        qid=self.quarantine();review=self.prepared(qid);entered=threading.Event();release=threading.Event();calls=[]
++        original=console_api.readmit_quarantined
++        def first_fails(*a,**kw):
++            produced=original(*a,**kw);calls.append(1)
++            if len(calls)==1:
++                entered.set()
++                if not release.wait(5):raise RuntimeError('Probe release not received')
++                raise RuntimeError('Fictional post-intake failure')
++            return produced
++        with mock.patch.object(console_api,'readmit_quarantined',side_effect=first_fails),ThreadPoolExecutor(max_workers=2) as pool:
++            first=pool.submit(self.final,qid,review);self.assertTrue(entered.wait(5))
++            second=pool.submit(self.final,qid,review);release.set()
++            results=[first.result(6),second.result(6)]
++        self.assertEqual([r.status_code for r in results],[500,200])
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.reports').fetchone()[0],1)
++        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE literal='quarantine.readmitted'").fetchone()[0],1)
++
++    def test_commitment_cannot_move_between_quarantine_targets(self):
++        a,b=self.quarantine(),self.quarantine();review=self.prepared(a);before=self.snapshot()
++        out=self.final(b,review)
++        self.assertEqual(out.status_code,409,out.text);self.assertEqual(self.snapshot(),before)
++        missing=self.final(str(uuid.uuid4()),review)
++        self.assertEqual(missing.status_code,404,missing.text);self.assertEqual(self.snapshot(),before)
++
++    def test_current_operator_handle_constraint_excludes_python_strip_characters(self):
++        constraint=self.conn.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='spine.operators'::regclass AND conname='operators_handle_is_a_name'").fetchone()[0]
++        self.assertIn('^[!-~]{1,64}$',constraint)
++        for handle in (' dean-rivera','dean-rivera ','\u00a0dean-rivera','dean-rivera\u3000','\tdean-rivera'):
++            with self.subTest(handle=repr(handle)),self.assertRaises(psycopg.errors.CheckViolation):
++                with self.conn.transaction():
++                    self.conn.execute("UPDATE spine.operators SET handle=%s WHERE tenant_id=%s AND handle='dean-rivera'",(handle,T))
++        actor=self.signin();self.assertEqual(actor['handle'],actor['handle'].strip())
++        qid=self.quarantine();out=self.final(qid,self.prepared(qid))
++        self.assertEqual(out.status_code,200,out.text)
++        self.assertEqual(out.json()['actor'],actor)
++        self.assertEqual(out.json()['readmitted_by'],actor['handle'].strip())

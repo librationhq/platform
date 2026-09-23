@@ -1,0 +1,60 @@
+--- a/packages/spine/console/notice_read.py
++++ b/packages/spine/console/notice_read.py
+@@ -348,29 +348,33 @@
+     FROM spine.event_staging s
+     WHERE s.tenant_id = %(t)s AND s.card_id = %(c)s
+       AND s.literal = 'delivery.endpoint_suppressed' AND NOT s.folded
++), evidence AS MATERIALIZED (
++    SELECT r.card_id, lower(r.payload->>'notice_id') AS notice_id,
++           r.payload->>'member_ref' AS member_ref,
++           r.payload->>'channel' AS channel, count(*) AS n,
++           min(CASE WHEN jsonb_typeof(r.payload->'why') = 'string'
++                    THEN r.payload->>'why' END) AS why
++    FROM records r
++    WHERE jsonb_typeof(r.payload->'notice_id') = 'string'
++      AND jsonb_typeof(r.payload->'member_ref') = 'string'
++      AND jsonb_typeof(r.payload->'channel') = 'string'
++    GROUP BY r.card_id, lower(r.payload->>'notice_id'),
++             r.payload->>'member_ref', r.payload->>'channel'
+ ), classified AS (
+     SELECT d.notice_id, d.channel, d.state,
+         CASE WHEN d.state <> 'endpoint_suppressed' THEN NULL
+-             WHEN evidence.n <> 1 THEN 'unavailable'
++             WHEN evidence.n IS DISTINCT FROM 1 THEN 'unavailable'
+              WHEN evidence.why = 'declaration_revoked' THEN 'audience_withdrawal'
+              WHEN evidence.why IN ('no_endpoint', 'opted_out',
+                     'notice_resolved', 'notice_expired', 'sibling_delivered')
+                   THEN evidence.why
+              ELSE 'unavailable' END AS cause
+     FROM deliveries d
+-    LEFT JOIN LATERAL (
+-        SELECT count(*) AS n,
+-               min(CASE WHEN jsonb_typeof(r.payload->'why') = 'string'
+-                        THEN r.payload->>'why' END) AS why
+-        FROM records r
+-        WHERE d.state = 'endpoint_suppressed' AND r.card_id = d.card_id
+-          AND jsonb_typeof(r.payload->'notice_id') = 'string'
+-          AND lower(r.payload->>'notice_id') = d.notice_id::text
+-          AND jsonb_typeof(r.payload->'member_ref') = 'string'
+-          AND r.payload->>'member_ref' = d.recipient_ref
+-          AND jsonb_typeof(r.payload->'channel') = 'string'
+-          AND r.payload->>'channel' = d.channel
+-    ) evidence ON true
++    LEFT JOIN evidence
++      ON d.state = 'endpoint_suppressed' AND evidence.card_id = d.card_id
++     AND evidence.notice_id = d.notice_id::text
++     AND evidence.member_ref = d.recipient_ref
++     AND evidence.channel = d.channel
+ ), groups AS (
+     SELECT notice_id, channel, state, cause, count(*) AS n
+     FROM classified GROUP BY notice_id, channel, state, cause
+@@ -382,6 +386,9 @@
+ FROM groups GROUP BY notice_id, channel, state
+ ORDER BY notice_id, channel, state
+ """
++# Evidence is aggregated once at the immutable delivery grain before the
++# set-based join. Count every matching record, including malformed why;
++# absence is NULL after the join and is unavailable just like duplicates.
+ # One statement sees the row and its exact-grain record at one snapshot.
+ # Fold atomically inserts events and marks staging folded; including only
+ # unfolded stages avoids both double counts and a pre-fold blind interval.

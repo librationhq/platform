@@ -1,0 +1,17 @@
+test_actual_card_query_wrapper_is_not_an_absent_card_domain_refusal (confession_owner_contracts.ConfessionOwnerContracts.test_actual_card_query_wrapper_is_not_an_absent_card_domain_refusal) ... ok
+test_actual_four_phase_commits_and_recorded_signer (confession_owner_contracts.ConfessionOwnerContracts.test_actual_four_phase_commits_and_recorded_signer) ... ok
+test_actual_http_flat_misses_naive_expiry_and_domain_refusal (confession_owner_contracts.ConfessionOwnerContracts.test_actual_http_flat_misses_naive_expiry_and_domain_refusal) ... ok
+test_actual_http_uses_captured_result_without_post_arm_approval_read (confession_owner_contracts.ConfessionOwnerContracts.test_actual_http_uses_captured_result_without_post_arm_approval_read) ... ok
+test_actual_phase_faults_preserve_only_completed_predecessors (confession_owner_contracts.ConfessionOwnerContracts.test_actual_phase_faults_preserve_only_completed_predecessors) ... ok
+test_c1c_post_update_wait_expiry_rolls_back_arm_not_prior_phases (confession_owner_contracts.ConfessionOwnerContracts.test_c1c_post_update_wait_expiry_rolls_back_arm_not_prior_phases) ... ok
+test_canonical_lease_blocks_before_source_and_outlives_all_phases (confession_owner_contracts.ConfessionOwnerContracts.test_canonical_lease_blocks_before_source_and_outlives_all_phases) ... ok
+test_later_freeze_refusal_describes_surviving_committed_phases (confession_owner_contracts.ConfessionOwnerContracts.test_later_freeze_refusal_describes_surviving_committed_phases) ... ok
+test_lineage_wait_retains_source_and_actor_but_not_expired_admission (confession_owner_contracts.ConfessionOwnerContracts.test_lineage_wait_retains_source_and_actor_but_not_expired_admission) ... ok
+test_missing_correction_after_real_lookup_wait_prefers_current_cookie (confession_owner_contracts.ConfessionOwnerContracts.test_missing_correction_after_real_lookup_wait_prefers_current_cookie) ... ok
+test_source_wait_precedes_actor_fence_and_rechecks_disablement (confession_owner_contracts.ConfessionOwnerContracts.test_source_wait_precedes_actor_fence_and_rechecks_disablement) ... ok
+test_typed_context_failures_bypass_domain_translation (confession_owner_contracts.ConfessionOwnerContracts.test_typed_context_failures_bypass_domain_translation) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 24.038s
+
+OK

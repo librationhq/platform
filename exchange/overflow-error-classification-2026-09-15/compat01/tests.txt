@@ -1,0 +1,14 @@
+test_any_undrainable_row_quarantines_door_r3a (packages.spine.tests.test_damper.DamperTest.test_any_undrainable_row_quarantines_door_r3a) ... ok
+test_report_lands_atomically (packages.spine.tests.test_intake.IntakeSliceTest.test_report_lands_atomically) ... ok
+test_intake_is_one_transaction (packages.spine.tests.test_intake.IntakeSliceTest.test_intake_is_one_transaction) ... ok
+test_provenance_seals_with_its_law_shape (packages.spine.tests.test_intake.IntakeSliceTest.test_provenance_seals_with_its_law_shape) ... ok
+test_unverified_report_still_enters (packages.spine.tests.test_intake.IntakeSliceTest.test_unverified_report_still_enters) ... ok
+test_content_commitment_is_salted_door_f2 (packages.spine.tests.test_intake.IntakeSliceTest.test_content_commitment_is_salted_door_f2) ... ok
+test_a_closed_breaker_does_NOT_elevate (packages.spine.tests.test_intake_interstitial.Interstitial.test_a_closed_breaker_does_NOT_elevate) ... ok
+test_an_open_breaker_ELEVATES_the_safety_line (packages.spine.tests.test_intake_interstitial.Interstitial.test_an_open_breaker_ELEVATES_the_safety_line) ... ok
+test_an_UNREADABLE_breaker_ELEVATES_fail_toward_open (packages.spine.tests.test_intake_interstitial.Interstitial.test_an_UNREADABLE_breaker_ELEVATES_fail_toward_open) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 47.694s
+
+OK

@@ -1,0 +1,18 @@
+{
+  "verdict": "REFUSE test integration; bounded runtime composition checks satisfactory",
+  "files": {
+    "v1-review.md": "ed27fd5fb5dd75dd31c395436f7852f67644be0e8324b56dbb11f8fa832c5a5a",
+    "prepare_review.py": "7d9c4993ec7ddfece54da391df51ec849a98435db3cf0287aa29f1eba742d81b",
+    "source-verification.json": "6399e7b1cf17c1c691d4ac77bc93f00dd8a8ad7d1e72d6012d6b3d4d8092b713",
+    "reconstruction-c45.txt": "9871d0282c4a7c7e7a4dbbcef104022d083df14a2a683385cf6ce8be38ec8193",
+    "reconstruction-original.txt": "9a5b92411c2c497f0955f5689c406b493b3ab0daccc506ad0867f004dc49db77",
+    "probes.py": "125317e1c7f4408a962a2855498dd611af1832b35f6c305d82c86a6541a0d8d7",
+    "run_review.py": "0796c40ebc1a5dfa5f8278da1877f0182dc5108da4c4646a824d273ae8f54019",
+    "pg-first.txt": "1de2ae9511fa5f4aeef8c45c1269a7c55e921c2af5e853e87492dcf40c957114",
+    "pg-owned.txt": "da6f90352ecd27fb9dff944ec3098c6b72b16db5d5b894935a663f8072a8e661",
+    "pg-inputs.json": "6485099143aaa65a29ff017d2de615068d2e39e7e0e82ae16e022215968bfc3b",
+    "pg-result.json": "9d6583c29f009eaa6938bfe40695c1228e5c01f5b7a4071245433c9c6c7e9f82",
+    "history/prepare-first.py": "52bbb32de8a72d204b5c0b7890e96378c5b8e0f8d8684026b7732750fc6f7f72",
+    "history/prepare-first.txt": "2d01ff71897dd24b57b0045766df77de14e0f3adcf1e7bdea82afdb600834460"
+  }
+}

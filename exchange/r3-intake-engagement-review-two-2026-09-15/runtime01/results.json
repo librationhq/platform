@@ -1,0 +1,33 @@
+{
+  "run": 4,
+  "success": false,
+  "failures": [
+    [
+      "probe_subject_association.SubjectAssociation.test_pending_ground_cannot_be_folded_on_an_unrelated_card",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-two-2026-09-15/probe_subject_association.py\", line 69, in test_pending_ground_cannot_be_folded_on_an_unrelated_card\n    self.assertEqual(wrong, [], 'Actual fold published this receipt-time ground under a different card subject.')\nAssertionError: Lists differ: [(UUID('4277fb2f-3f57-45f7-8ae1-123a326bf7[469 chars]1'})] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n(UUID('4277fb2f-3f57-45f7-8ae1-123a326bf77a'), UUID('8d05433c-4dc7-46f6-902d-b1df10f9fc68'), UUID('055020d7-9a47-4da0-a4f4-b0ba29dc4af0'), 'redirect.engaged', {'scope': {'kind': 'intake_receipt', 'receipt_id': '8854b3f5-32bc-4bdb-95eb-1dcb77abd615'}, 'revision': 1, 'ground_id': '84711a20-bd37-4884-a7bb-f0fefde15e9e', 'generation': 'r3-intake-receipt/v1', 'receipt_id': '8854b3f5-32bc-4bdb-95eb-1dcb77abd615', 'engagement_id': 'bacc7081-8883-4c75-8351-4a570b0d3bae', 'decision_generation': 'r3-receipt-entry/v1'})\n\n+ []\n- [(UUID('4277fb2f-3f57-45f7-8ae1-123a326bf77a'),\n-   UUID('8d05433c-4dc7-46f6-902d-b1df10f9fc68'),\n-   UUID('055020d7-9a47-4da0-a4f4-b0ba29dc4af0'),\n-   'redirect.engaged',\n-   {'decision_generation': 'r3-receipt-entry/v1',\n-    'engagement_id': 'bacc7081-8883-4c75-8351-4a570b0d3bae',\n-    'generation': 'r3-intake-receipt/v1',\n-    'ground_id': '84711a20-bd37-4884-a7bb-f0fefde15e9e',\n-    'receipt_id': '8854b3f5-32bc-4bdb-95eb-1dcb77abd615',\n-    'revision': 1,\n-    'scope': {'kind': 'intake_receipt',\n-              'receipt_id': '8854b3f5-32bc-4bdb-95eb-1dcb77abd615'}})] : Actual fold published this receipt-time ground under a different card subject.\n"
+    ],
+    [
+      "probe_affirmative_whitespace.AffirmativeWhitespace.test_affirmative_input_allowed_by_fixed_client_has_a_receipt",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-two-2026-09-15/probe_affirmative_whitespace.py\", line 39, in test_affirmative_input_allowed_by_fixed_client_has_a_receipt\n    self.assertEqual([item['status'] for item in observations], [200] * 4)\nAssertionError: Lists differ: [200, 422, 422, 200] != [200, 200, 200, 200]\n\nFirst differing element 1:\n422\n200\n\n- [200, 422, 422, 200]\n+ [200, 200, 200, 200]\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 32.78420766594354,
+  "inputs": 312,
+  "input_changes": [],
+  "unbound_imports": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "source_manifest": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-05/source-manifest.json",
+  "source_manifest_sha256": "20ae66977d9f611c8da90accc603b8a176bc8d5b8b81c961b909cbc18e5e7095",
+  "scope": "historical127 + selected fold128 + origin131 + unnumbered prospective SQL; no current gapless/P0 claim",
+  "authorship": "Reviewer-authored four probes. Maker ReceiptIntake setup/helper methods reused. No inherited maker test discovery. Earlier damper classifier ancestry authored by this reviewer; none of current eleven-target delta authored by this reviewer."
+}

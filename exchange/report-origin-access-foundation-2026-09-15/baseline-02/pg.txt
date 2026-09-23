@@ -1,0 +1,53 @@
+test_deleted_report_identity_cannot_be_reborn (packages.spine.tests.test_report_origin.ReportOrigin.test_deleted_report_identity_cannot_be_reborn) ... ERROR
+test_missing_source_reference_cannot_acquire_a_later_report (packages.spine.tests.test_report_origin.ReportOrigin.test_missing_source_reference_cannot_acquire_a_later_report) ... ERROR
+test_repoint_after_actual_shred_remains_withheld (packages.spine.tests.test_report_origin.ReportOrigin.test_repoint_after_actual_shred_remains_withheld) ... ERROR
+
+======================================================================
+ERROR: test_deleted_report_identity_cannot_be_reborn (packages.spine.tests.test_report_origin.ReportOrigin.test_deleted_report_identity_cannot_be_reborn)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 83, in test_deleted_report_identity_cannot_be_reborn
+    rid, card = self.report()
+                ^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 41, in report
+    row = conn.execute(
+          ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (63201cf4-c107-4f1d-aa9a-261cf156ce8a, 306b4ec8-f59e-4383-b309-af2f173d3913, 0b77917d-17fe-4d72-9808-73319c697e75, member_web, null, unverified, default, fictional source text, null, 2026-09-15 01:55:43.071673+00, {}, null).
+
+======================================================================
+ERROR: test_missing_source_reference_cannot_acquire_a_later_report (packages.spine.tests.test_report_origin.ReportOrigin.test_missing_source_reference_cannot_acquire_a_later_report)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 92, in test_missing_source_reference_cannot_acquire_a_later_report
+    _, card = self.report()
+              ^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 41, in report
+    row = conn.execute(
+          ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (2916bc9b-9524-4b9e-87fd-5dbde2293871, 4ebe7c07-374e-4d42-a47e-d4e8fdd6afb7, 738f5c01-fcb7-4e3e-94de-7b77570393e3, member_web, null, unverified, default, fictional source text, null, 2026-09-15 01:55:43.08634+00, {}, null).
+
+======================================================================
+ERROR: test_repoint_after_actual_shred_remains_withheld (packages.spine.tests.test_report_origin.ReportOrigin.test_repoint_after_actual_shred_remains_withheld)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 70, in test_repoint_after_actual_shred_remains_withheld
+    _, current = self.report()
+                 ^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 41, in report
+    row = conn.execute(
+          ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (aedb23b6-d1c5-477d-9dc9-ee0d3d9797ca, 8e9d5900-1da9-43d4-9f58-ad3620a3e2a7, 74b44050-84dd-40da-bd5b-f65d132593a3, member_web, null, unverified, default, fictional source text, null, 2026-09-15 01:55:43.107796+00, {}, null).
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.242s
+
+FAILED (errors=3)

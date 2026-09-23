@@ -1,0 +1,16 @@
+failed to load config from /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/live/vite.config.mjs
+error when starting dev server:
+Error: EPERM: operation not permitted, open '/Users/deepankerseth/node_modules/.vite-temp/vite.config.mjs.timestamp-1789421586599-be7c00909225e.mjs'
+    at async open (node:internal/fs/promises:639:25)
+    at async Object.writeFile (node:internal/fs/promises:1222:14)
+    at async loadConfigFromBundledFile (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:37009:3)
+    at async bundleAndLoadConfigFile (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:36864:21)
+    at async loadConfigFromFile (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:36824:42)
+    at async resolveConfig (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:36433:22)
+    at async _createServer (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:26269:65)
+    at async CAC.<anonymous> (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/cli.js:708:18) {
+  errno: -1,
+  code: 'EPERM',
+  syscall: 'open',
+  path: '/Users/deepankerseth/node_modules/.vite-temp/vite.config.mjs.timestamp-1789421586599-be7c00909225e.mjs'
+}

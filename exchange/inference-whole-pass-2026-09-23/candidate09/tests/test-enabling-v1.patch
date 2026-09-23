@@ -1,0 +1,17 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate09/tests/test_dispatch_sources_candidate.py
++++ exchange/inference-whole-pass-2026-09-23/candidate09/tests/test_dispatch_sources_v1.py
+@@ -31,7 +31,7 @@
+  'test_ordinary_owner_cross_tenant_and_metadata_transfer_boundary',
+  'test_batched_versions_preserve_pairs_transfer_and_original_order',
+ )
+-METHODS=()  # Disabled until independent test/selection/instrument review.
++METHODS=PROPOSED_METHODS  # Exact eight-method selection; instrument remains disabled.
+ 
+ 
+ def configure(*,admin_dsn,app_dsn):
+@@ -511,4 +511,4 @@
+ 
+ 
+ def load_tests(loader,tests,pattern):
+-    raise RuntimeError("Disabled source09 test candidate: independent selection and instrument review required.")
++    return unittest.TestSuite(DispatchSourceContracts(name) for name in METHODS)

@@ -1,0 +1,54 @@
+test_repeat (__main__.ReleaseTests.test_repeat) ... test_repeat normal exit 0
+test_repeat normal exit 0
+FAIL
+test_tampered_history (__main__.ReleaseTests.test_tampered_history) ... test_tampered_history normal exit 0
+test_tampered_history normal exit 0
+FAIL
+test_final_failure (__main__.ReleaseTests.test_final_failure) ... test_final_failure final_failure exit 0
+FAIL
+test_captured_bytes (__main__.ReleaseTests.test_captured_bytes) ... test_captured_bytes source_edit exit 1
+FAIL
+
+======================================================================
+FAIL: test_repeat (__main__.ReleaseTests.test_repeat)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/test_release.py", line 161, in test_repeat
+    self.assertEqual(effects,'1','repeat must not rerun migration effects')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '2' != '1'
+- 2
++ 1
+ : repeat must not rerun migration effects
+
+======================================================================
+FAIL: test_tampered_history (__main__.ReleaseTests.test_tampered_history)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/test_release.py", line 170, in test_tampered_history
+    self.assertNotEqual(r['returncode'],0,'changed history must refuse')
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 == 0 : changed history must refuse
+
+======================================================================
+FAIL: test_final_failure (__main__.ReleaseTests.test_final_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/test_release.py", line 176, in test_final_failure
+    self.assertNotEqual(r['returncode'],0,'required final query failure cannot report success')
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 == 0 : required final query failure cannot report success
+
+======================================================================
+FAIL: test_captured_bytes (__main__.ReleaseTests.test_captured_bytes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/test_release.py", line 184, in test_captured_bytes
+    self.assertEqual(r['returncode'],0)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0
+
+----------------------------------------------------------------------
+Ran 4 tests in 6.735s
+
+FAILED (failures=4)

@@ -1,0 +1,11 @@
+{
+  "source": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/spend.py",
+    "bytes": 22314,
+    "sha256": "69db2309cc23f4795a7cb616f527083dfe97393a4ebd9dbab522b77b4fc10889"
+  },
+  "cte_sha256": "9605eb3243e7e4f7499876b40c389955c6f20e062ad76ca90cc41d9e1cf3c9c8",
+  "select_sha256": "bcf158085cdda91968ea9e0a0a2a3824c1f770b463077cd37e5f607db63392ee",
+  "change": "Only first scope CTE binds t/SQL-owned observed_at month; original accounting CTEs and aggregate SELECT literal unchanged; additive metadata shares statement snapshot",
+  "execution": false
+}

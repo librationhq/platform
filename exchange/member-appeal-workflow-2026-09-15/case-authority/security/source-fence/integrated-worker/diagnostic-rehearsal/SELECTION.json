@@ -1,0 +1,51 @@
+{
+  "scope": "T0/off-cliff two actual ordinary-role SQL faults through bounded beat handlers and existing logger; all other organs forbidden, not full-beat or platform acceptance.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-tests/PREPARATION-v2.json",
+    "sha256": "9f39f4e699ed3e5a5b8950715d1cf49b578f2e0e791197281752b08eedd3a610"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "child",
+        "first_line": 132,
+        "last_line": 201,
+        "sha256": "deaadfc54571de0bab570dd28db6aec014a0786520e831894d5197045c91c9d0"
+      },
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "runtime": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "port": 9852,
+  "app_username": "spine_app",
+  "app_password": "fictional-integrated-diagnostic",
+  "expected_sql_count": 137,
+  "test_module": "beat_diagnostic_contracts",
+  "test_path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/diagnostic-tests/test_beat_diagnostics.py",
+  "test_ids": [
+    "beat_diagnostic_contracts.BeatDiagnosticContracts.test_real_pending_refusal_stops_later_organs_marks_alive_and_logs_fixed_statuses",
+    "beat_diagnostic_contracts.BeatDiagnosticContracts.test_real_liveness_refusal_logs_failure_then_recovers_without_running_any_organ"
+  ],
+  "instrument_hash_convention": "complete UTF-8 source lines including final newline",
+  "overlay": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/PREPARATION.json",
+    "sha256": "5b9a544cb76a2f7600fc1525cd415f4550a9578091f409df77087454982969c1"
+  },
+  "diagnostic_preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/diagnostic-tests/PREPARATION.json",
+    "sha256": "f4b5f24c979f4d89f109168af04e1042bbcf67787657ec47fd8618c83e1fc556"
+  }
+}

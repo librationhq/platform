@@ -1,0 +1,159 @@
+{
+  "status": "frozen_prospective_source_only_not_execution_qualified",
+  "not_a_runtime_import_allowlist": true,
+  "sources": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/walk.py",
+      "bytes": 12087,
+      "sha256": "aff096d54e14a2eb79e8bed8d9a8c7e9566f68eee113b8822512a9820fca3593"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/worker.py",
+      "bytes": 100516,
+      "sha256": "6b9fc41055bc5a12a2541ef4994083e7393b8f92e60cf5baeefa7e4df8114d73"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/pipeline.py",
+      "bytes": 117529,
+      "sha256": "d689c83f7755dfb2933287421a6637d8f34354df8b82d5d5fc648a3166c49f76"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/SOURCE-BINDINGS.json",
+      "bytes": 6823,
+      "sha256": "ee689a8792df2f0975f26a445246136bf25fb1c8690f1e6008473afe0b4cdf36"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/README.md",
+      "bytes": 3665,
+      "sha256": "d37284430609410efe23aa6469662d1d6cdddd22e423ddc29668ccedae716057"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/MACHINE-TAIL-DESIGN.md",
+      "bytes": 8433,
+      "sha256": "6b1f74cae27aefa74c6e396b3a41daf9fa0a37f27fb85f37cfa506a1fdae5cea"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/route/apply.py",
+      "bytes": 22850,
+      "sha256": "4a5ee858a1daaf83679b59131da5c37d6e9a2645981cb8e1ecd1c06bffca061f"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+      "bytes": 12881,
+      "sha256": "365f5aa96f7c7d57f222882651a32571dcad0f55428a1c6b344650180f769c69"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    {
+      "path": "packages/spine/route/resolve.py",
+      "bytes": 19659,
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d"
+    },
+    {
+      "path": "packages/spine/statespec/model.py",
+      "bytes": 41865,
+      "sha256": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/understand/runs.py",
+      "bytes": 23998,
+      "sha256": "0832f30970b3b63b835f75863cbdaddc4e3e2b4e65452674a4bc986ad9c3c40a"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/walk.py",
+      "bytes": 15109,
+      "sha256": "9cf0ab7bdf4094a74446a118b51f7d48562272fbce9cdb0f5ae9dc1b62694c73"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/worker.py",
+      "bytes": 98782,
+      "sha256": "cde65026aaea60e5e9f3b02dadfdc49900a503f2d7b5200ab202f4c7c9594dd3"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/walk.patch",
+      "bytes": 10706,
+      "sha256": "2e05cde7c936a148f8806a30fdc20509593795fcb3bd0f80ecbefd8524936f1e"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/worker.patch",
+      "bytes": 5282,
+      "sha256": "312c9a99a8b41a3cf44a6d975147b6623422428a440b0ab598db22720485b56e"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/README.md",
+      "bytes": 3349,
+      "sha256": "ad79c4adc868fc87a54ca1a6640c6b9baba370308e09917bd07b8cddd8eceb9a"
+    }
+  ],
+  "declared_delta": [
+    "Rename public walk entry to understand_route_and_draft; no old alias/fallback/mode.",
+    "Add private _finish_machine_tail_owned with clean actual owner/source X and existing advance/route plus Assignment-only actual drafting.",
+    "Add draft result; retain early sticky/human exits.",
+    "Worker adopts new entry and returned draft result; remove sole-use obsolete _assess_and_draft_owned.",
+    "Disclose completed-walk counter and caller migration in source/docs; no change to recovery/human-tail functions."
+  ],
+  "module_selections": {
+    "packages.spine.walk": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/walk.py",
+    "packages.spine.worker": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/worker.py",
+    "packages.spine.understand.pipeline": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/pipeline.py",
+    "packages.spine.understand.runs": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/understand/runs.py",
+    "packages.spine.route.apply": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/route/apply.py",
+    "packages.spine.notify.draft": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+    "packages.spine.route.resolve": "packages/spine/route/resolve.py",
+    "packages.spine.statespec.model": "packages/spine/statespec/model.py",
+    "packages.spine.tenancy": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+    "appeal_security_fence": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py"
+  },
+  "static_checks": {
+    "walk.py": {
+      "syntax_parsed": true,
+      "unchanged_definitions": 1,
+      "changed_definitions": [],
+      "added_definitions": [
+        "_finish_machine_tail_owned",
+        "understand_route_and_draft"
+      ],
+      "removed_definitions": [
+        "understand_and_route"
+      ],
+      "exact_patch": true
+    },
+    "worker.py": {
+      "syntax_parsed": true,
+      "unchanged_definitions": 27,
+      "changed_definitions": [
+        "_understand"
+      ],
+      "added_definitions": [],
+      "removed_definitions": [
+        "_assess_and_draft_owned"
+      ],
+      "exact_patch": true
+    },
+    "preserved_tail_expressions": {
+      "unchanged_advance_and_claim_route_AST_except_connection_name": true,
+      "all_existing_result_fields_preserved": true
+    }
+  },
+  "target_imports": false,
+  "tests_executed": false,
+  "services_allocated": false,
+  "remaining": [
+    "Two independent source reviews.",
+    "Focused real ordinary-role owner/rollback/commit/connection/lock qualification.",
+    "Sticky/human/Assignment/zero-recipient/routing-exception result and counter evidence.",
+    "Other caller adaptation and full selected runtime/import/schema closure.",
+    "Claim freshness, source participation, completion/publication and multiworker limitations.",
+    "Authority enactment and authorized integration."
+  ]
+}

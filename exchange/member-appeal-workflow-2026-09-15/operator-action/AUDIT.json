@@ -1,0 +1,67 @@
+{
+  "instrument": "Root finite post-run SHA-256, loaded-module and ordered-SQL comparison",
+  "date": "2026-09-18",
+  "scope": "Prospective fictional identity admission; not product integration or landing",
+  "files": {
+    "candidate02/session.py": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+    "tests02/test_operator_action_independent.py": "79c935e9dc8294014c914c3b11758a32a9957357799b573a09fdc1249f4fa069",
+    "tests02/expectation.patch": "e011b0eea9421421522bf930c3950756b77fab343c4e137fb68997bdb053505d",
+    "tests/fixture.sql": "704b37fe5d546866d664424d74ec5458265f8bd4c25de636b7aa8214f1c761a5",
+    "DB-BOUND-FILES-02.json": "c120b7d73417d761c77f08d03670b9ba24513b2fdffb67c97af1cd7ec6d6cb8c",
+    "run_db02.py": "9b02e4161edca82b44423da3497029a24162fdc57d91a9f0912bebc8c53cdef6",
+    "dbtest01/results.json": "109705af055c1157c415507840298d06abd1b4d166e1267298fc3bccb5ccb739",
+    "dbtest01/child-results.json": "39adc23d6070b975e19ead368e22ee0599b4bb4294c8e9b3f79f99da2788d1f9",
+    "dbtest01/tests.txt": "19dde1140be87e5cabc4ea55cedfc06339bc8067fd429f58f4cf8268a87a4282",
+    "dbtest01/child-terminal.txt": "e9027044e59dd60434fe7ad815f7f417931bc576cd6b88a2f4ce841b1bfbc510",
+    "dbtest02/results.json": "a530f05c88b6185bd0976ef470f37d56375e3e53f4c68d0890a42e91267a7189",
+    "dbtest02/child-results.json": "64971cfac1dfeae90fc0d935b533a475dcd94955db47a46f33e252a0f38c9d9a",
+    "dbtest02/tests.txt": "b8752a7dde2375d44adf15d895b4b2313a710c312a47b35d6844352bb632134b",
+    "dbtest02/child-terminal.txt": "e9027044e59dd60434fe7ad815f7f417931bc576cd6b88a2f4ce841b1bfbc510",
+    "review-one/SOURCE-REVIEW.md": "112cfc012a5cc976c33ef6c36a494871ef23a46883b9921773c643fc7757b410",
+    "review-two/SOURCE-CURE-REVIEW.md": "c61d3082d4bd4bef1b2e812bff535653964d809c6a9ded5f2ac161a8b0eaf97a",
+    "review-two/RUNTIME-REVIEW.md": "c842abc441fc1a30f2f490526dacd7653d94047f46ad981b4d3c6eeb5b1b80c9",
+    "review-two/EXPECTATION-CURE-REVIEW.md": "f5c36b8af4c92d5b95e15a25489fba162d060e7d15928e8ce4fdc14ab1b8aa03"
+  },
+  "tests": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "test_seconds": 5.57,
+    "parent_seconds": 7.858029333990999
+  },
+  "bound_inputs": 15,
+  "loaded_imports": 10,
+  "ordered_sql": 3,
+  "all_current_input_hashes_match": true,
+  "exact_import_closure_matches": true,
+  "exact_sql_order_matches": true,
+  "cleanup_recorded": {
+    "worker_absent": true,
+    "child_reaped": true,
+    "scratch_removed": true
+  },
+  "scratch_filesystem_absent": true,
+  "terminal_session": {
+    "id": 92190,
+    "exit_code": 0,
+    "consumed": true
+  },
+  "previous_terminal_session": {
+    "id": 46970,
+    "exit_code": 1,
+    "consumed": true
+  },
+  "predecessor_observations": {
+    "non_ascii_payload": "UnicodeEncodeError",
+    "nan_expiry": "verifier_accepted",
+    "infinite_expiry": "verifier_accepted"
+  },
+  "remaining_evidence_limits": [
+    "signing-key rotation during lock wait not exercised",
+    "tenant UUID letter-case variation not exercised; brace-spelling is exercised",
+    "historical 0001+0092 schema only",
+    "no institutional identity/provider/case grants/production qualification/action-route adoption",
+    "stateless logout intentionally leaves a copied unexpired token valid"
+  ]
+}

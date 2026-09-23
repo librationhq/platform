@@ -1,0 +1,38 @@
+# Independent server composition review one — current v3
+
+15 September 2026. **T0/off-cliff, exchange-only. Bounded APPROVE of the exact composed server and v3 test-integration correction within the evidence below.** No remaining material composition defect was found. Root made this composition and fixture successor; I did not. Previously authored inherited dependencies are not independently reapproved wholesale. This is not a door identity, enactment, full oracle, deployment, complete correction/Quarantine journey or whole-platform acceptance.
+
+Current manifest: `de40bef4ba3ff5520ef27b154617ee5acdce98fd48d36dd01508e06b9352a8de`; own three-test delta from v2: `cd5555a534346a14643b215fbd769d350273549ed5b54f8c874f45d7251fa849`; cumulative54 patch: `00cbf3e6f248df188ca5d9252186430d6159d25847e40a35902d5749b02703cc`. API remains `93039fe44e42055fc7fdfb5f66e12fb1fde1a92f8c43d3b77e5027c6423a98aa`. The complete [source verification](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/reviewer-one/source-verification.json>) and [v3 recheck](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/reviewer-one/v3-source-verification.json>) bind exact sources and reconstructions.
+
+## Composition and corrected fixture
+
+The API contains exactly C45's notice-action import and `_notice_review_or_act` body within Q36's API; every other parsed function/class/import unit matches Q36, and complete bytes match the independent reconstruction. The five other differing Q inputs are exact unchanged31-ancestor copies, so selecting C45's later bodies loses no Q change. The four reader targets are disjoint. Both v1 patches and both v3 patches independently reconstruct all54 exact outputs with zero fuzz/offset. All51 Python bodies compile. V3 changes only three test files; all51 other targets, including every runtime/schema byte, remain exact v1.
+
+The v1 fixture defect and refusal are preserved in [v1-review.md](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/reviewer-one/v1-review.md>) and its immutable freeze. My actual v1 run was **7 pass/1 setup error, eight methods, 51.698s**. After the first real admission, the next Quarantine test failed before its body because deleting the card left no readable parent for the deferred guard. Root's v2 TRUNCATE attempt is separately preserved and refused: immutable-at-rest guards reject that reset too. No guard exception or disabling is justified by either test failure.
+
+V3 keeps prior cards and their immutable relationships and resets the same mutable intake/window rows. This matches the tested performer: intake creates a fresh card; the relevant damper paths delete queue/content-key rows, not cards. Q23's card assertions already compare complete before/after snapshots. The sole legacy global-zero-card assertion is now the exact card-ID set immediately after creating the destroyed-row fixture and before the failing re-admission. Requiring the same set afterward proves no orphan card or disappearance relative to the actual baseline; the remaining report, CAS and staged/sealed rollback assertions are unchanged. The guard and immutable triggers stay installed.
+
+The correction characterization also retains both meaningful branches. Incomplete-protect construction succeeds; the still-unimplemented prior-not-campus path produces the exact typed G4 refusal, unchanged constructor counts and the original discharged audience. The old I1 exception expectation is historical, not a current acceptance rule or a permanent new prohibition on G4.
+
+## Actual independent evidence
+
+The original v1 run included six successful focused composition/origin methods in separate valid fixtures. Three were independently authored combined API/SQL probes: real Quarantine success plus notice parent-state/terminal refusal and subsequent allowed refusal; one actual actor-name change invalidating both protocols without effects; and hidden Quarantine-type refusal plus rejection of cross-protocol commitments. Three unchanged C45 controls preserved historical hash encoding, private origin commitment without claiming human display, and temporary G4 refusal/no effects. These witnesses test the actual selected server and PostgreSQL, not merely parsed source.
+
+The narrow v3 run passes **5/5 methods in 48.914s**:
+
+- The exact original Q admission→next-preparation pair now reaches and passes both bodies.
+- The legacy actual folded/sealed reversal passes through the retained-card window reset.
+- The failing-seal witness passes the exact card-ID baseline and its unchanged transaction assertions.
+- The renamed correction method passes both incomplete-protect success and the present G4/no-effect boundary.
+
+These are five selected methods, not inherited class discovery or a repeat of root's53. Sources, actual test IDs, results and lifecycle are in [v3-pg-result.json](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/reviewer-one/v3-pg-result.json>); the complete output is [v3-pg-owned.txt](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/reviewer-one/v3-pg-owned.txt>). Runs overlap and are not summed into unique coverage.
+
+Both independent runs used existing Python3.12.14, pinned PG18 image `sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a`,127 exact migrations, worker4317 at127.0.0.1:9818,1GiB/2CPU/256PID caps and `--pull=never`. Every fixture creation checked exclusive absence/free port/image, then received label-checked container/volume removal. Final worker absence and unchanged input hashes passed. The first default-sandbox Docker inventory failure remains recorded; the authorized retry is separate. Root worker4316 was untouched.
+
+## Evidence honesty and limits
+
+I read the root README through its appended current result (reviewed SHA `a5cb6b50a76cbf11fbb1f02d3644504409f06974a012d2b080a998b172ffde55`) and checked the three root result JSONs. Their disclosed populations match: v1 **46 with25 errors**; v2 **54 with53 errors**; v3 **53/53**. Root's53 are attributed maker evidence, not mine. I also parsed the preserved first diff3 output: it remains invalid Python at line747, despite diff3's reported success; the final source compiles and the stronger exact-unit checks establish the replacement. My own initial duplicate-import comparison assumption/error is retained under `history/` and was corrected without changing the subject.
+
+No new product wording accompanies v3; only fixture code/comments and the truthful current characterization changed. Existing wording classifications and their initial reserved enactment remain separate. No schema permission, physical-delete workflow or authority rule was amended.
+
+No product/canon/Git, full oracle, provider, protected/vault, parked-package or landing action occurred. Actual native/browser qualification of this54-source server is not borrowed from an earlier client/API packet. The C1b origin is not yet a complete human-reviewed correction journey; G4, historical source availability, C1c's primary approval/recovery path, merged/outsider/protected flows, freeze concurrence and legacy reconciliation remain incomplete. Quarantine overflow proof and whole-app durable outcome lookup also remain open. Q11/Q12 deferrals, unanswered Q13, R1/R2, initial D10/safeguard/schema enactment and field/founder requirements remain unchanged.

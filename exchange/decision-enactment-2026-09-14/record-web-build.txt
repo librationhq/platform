@@ -1,0 +1,19 @@
+Prepared record candidate, main base eb18e296d91b619dfa7359eb26694c789e6d84c7
+Command: ["npm", "--prefix", "web", "run", "build"]
+Started: 2026-09-14T10:03:53.111653+00:00
+
+
+> libration-member-web@0.1.0 build
+> tsc -b && vite build
+
+vite v8.2.0 building client environment for production...
+[2Ktransforming...✓ 116 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:   0.29 kB
+dist/assets/index-rEseP39a.css   15.28 kB │ gzip:   3.86 kB
+dist/assets/index-BuVs2mEk.js   337.37 kB │ gzip: 100.24 kB
+
+✓ built in 443ms
+
+Exit: 0

@@ -1,0 +1,354 @@
+{
+  "scope": "Extracted unchanged ReportIn class, actual reasons predicate; no endpoint or persistence",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "unicode": "15.0.0",
+  "bindings": {
+    "exchange/r3-input-compatibility-2026-09-15/measure.py": "8e9ea22210dcca8b09990129c36c0ba45c1042e43c4da63a2d1e8d9b458c5621",
+    "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/api/app.py": "3a548195bfcb493574083a2f8dc9c7e4d0e9245f4005d5567723a22f3e86493d",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "web/src/console/reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+    "packages/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "model_cases": [
+    {
+      "case": "empty",
+      "affirmative": false,
+      "code_points": 0,
+      "python_visible": false,
+      "object": [
+        "value_error"
+      ],
+      "json": [
+        "value_error"
+      ]
+    },
+    {
+      "case": "empty",
+      "affirmative": true,
+      "code_points": 0,
+      "python_visible": false,
+      "object": "accepted",
+      "json": "accepted"
+    },
+    {
+      "case": "space",
+      "affirmative": false,
+      "code_points": 1,
+      "python_visible": false,
+      "object": [
+        "value_error"
+      ],
+      "json": [
+        "value_error"
+      ]
+    },
+    {
+      "case": "space",
+      "affirmative": true,
+      "code_points": 1,
+      "python_visible": false,
+      "object": [
+        "value_error"
+      ],
+      "json": [
+        "value_error"
+      ]
+    },
+    {
+      "case": "zero_width_space",
+      "affirmative": false,
+      "code_points": 1,
+      "python_visible": false,
+      "object": [
+        "value_error"
+      ],
+      "json": [
+        "value_error"
+      ]
+    },
+    {
+      "case": "zero_width_space",
+      "affirmative": true,
+      "code_points": 1,
+      "python_visible": false,
+      "object": [
+        "value_error"
+      ],
+      "json": [
+        "value_error"
+      ]
+    },
+    {
+      "case": "joiner",
+      "affirmative": false,
+      "code_points": 1,
+      "python_visible": false,
+      "object": [
+        "value_error"
+      ],
+      "json": [
+        "value_error"
+      ]
+    },
+    {
+      "case": "joiner",
+      "affirmative": true,
+      "code_points": 1,
+      "python_visible": false,
+      "object": [
+        "value_error"
+      ],
+      "json": [
+        "value_error"
+      ]
+    },
+    {
+      "case": "bom",
+      "affirmative": false,
+      "code_points": 1,
+      "python_visible": false,
+      "object": [
+        "value_error"
+      ],
+      "json": [
+        "value_error"
+      ]
+    },
+    {
+      "case": "bom",
+      "affirmative": true,
+      "code_points": 1,
+      "python_visible": false,
+      "object": [
+        "value_error"
+      ],
+      "json": [
+        "value_error"
+      ]
+    },
+    {
+      "case": "combining_mark",
+      "affirmative": false,
+      "code_points": 1,
+      "python_visible": true,
+      "object": "accepted",
+      "json": "accepted"
+    },
+    {
+      "case": "combining_mark",
+      "affirmative": true,
+      "code_points": 1,
+      "python_visible": true,
+      "object": "accepted",
+      "json": "accepted"
+    },
+    {
+      "case": "unicode16_todhri_letter",
+      "affirmative": false,
+      "code_points": 1,
+      "python_visible": false,
+      "object": [
+        "value_error"
+      ],
+      "json": [
+        "value_error"
+      ]
+    },
+    {
+      "case": "unicode16_todhri_letter",
+      "affirmative": true,
+      "code_points": 1,
+      "python_visible": false,
+      "object": [
+        "value_error"
+      ],
+      "json": [
+        "value_error"
+      ]
+    },
+    {
+      "case": "emoji",
+      "affirmative": false,
+      "code_points": 1,
+      "python_visible": true,
+      "object": "accepted",
+      "json": "accepted"
+    },
+    {
+      "case": "emoji",
+      "affirmative": true,
+      "code_points": 1,
+      "python_visible": true,
+      "object": "accepted",
+      "json": "accepted"
+    },
+    {
+      "case": "visible_with_nul",
+      "affirmative": false,
+      "code_points": 14,
+      "python_visible": true,
+      "object": "accepted",
+      "json": "accepted"
+    },
+    {
+      "case": "visible_with_nul",
+      "affirmative": true,
+      "code_points": 14,
+      "python_visible": true,
+      "object": "accepted",
+      "json": "accepted"
+    },
+    {
+      "case": "visible_with_lone_surrogate",
+      "affirmative": false,
+      "code_points": 14,
+      "python_visible": true,
+      "object": [
+        "string_unicode"
+      ],
+      "json": [
+        "json_invalid"
+      ]
+    },
+    {
+      "case": "visible_with_lone_surrogate",
+      "affirmative": true,
+      "code_points": 14,
+      "python_visible": true,
+      "object": [
+        "string_unicode"
+      ],
+      "json": [
+        "json_invalid"
+      ]
+    },
+    {
+      "case": "emoji_10001",
+      "affirmative": false,
+      "code_points": 10001,
+      "python_visible": true,
+      "object": "accepted",
+      "json": "accepted"
+    },
+    {
+      "case": "emoji_10001",
+      "affirmative": true,
+      "code_points": 10001,
+      "python_visible": true,
+      "object": "accepted",
+      "json": "accepted"
+    },
+    {
+      "case": "emoji_20000",
+      "affirmative": false,
+      "code_points": 20000,
+      "python_visible": true,
+      "object": "accepted",
+      "json": "accepted"
+    },
+    {
+      "case": "emoji_20000",
+      "affirmative": true,
+      "code_points": 20000,
+      "python_visible": true,
+      "object": "accepted",
+      "json": "accepted"
+    },
+    {
+      "case": "ascii_20001",
+      "affirmative": false,
+      "code_points": 20001,
+      "python_visible": true,
+      "object": [
+        "string_too_long"
+      ],
+      "json": [
+        "string_too_long"
+      ]
+    },
+    {
+      "case": "ascii_20001",
+      "affirmative": true,
+      "code_points": 20001,
+      "python_visible": true,
+      "object": [
+        "string_too_long"
+      ],
+      "json": [
+        "string_too_long"
+      ]
+    }
+  ],
+  "javascript": {
+    "node": "22.23.2",
+    "unicode": "17.0",
+    "cases": {
+      "empty": {
+        "utf16_units": 0,
+        "trim_visible": false,
+        "category_visible": false
+      },
+      "space": {
+        "utf16_units": 1,
+        "trim_visible": false,
+        "category_visible": false
+      },
+      "zero_width_space": {
+        "utf16_units": 1,
+        "trim_visible": true,
+        "category_visible": false
+      },
+      "joiner": {
+        "utf16_units": 1,
+        "trim_visible": true,
+        "category_visible": false
+      },
+      "bom": {
+        "utf16_units": 1,
+        "trim_visible": false,
+        "category_visible": false
+      },
+      "combining_mark": {
+        "utf16_units": 1,
+        "trim_visible": true,
+        "category_visible": true
+      },
+      "unicode16_todhri_letter": {
+        "utf16_units": 2,
+        "trim_visible": true,
+        "category_visible": true
+      },
+      "emoji": {
+        "utf16_units": 2,
+        "trim_visible": true,
+        "category_visible": true
+      },
+      "visible_with_nul": {
+        "utf16_units": 14,
+        "trim_visible": true,
+        "category_visible": true
+      },
+      "visible_with_lone_surrogate": {
+        "utf16_units": 14,
+        "trim_visible": true,
+        "category_visible": true
+      },
+      "emoji_10001": {
+        "utf16_units": 20002,
+        "trim_visible": true,
+        "category_visible": true
+      },
+      "emoji_20000": {
+        "utf16_units": 40000,
+        "trim_visible": true,
+        "category_visible": true
+      },
+      "ascii_20001": {
+        "utf16_units": 20001,
+        "trim_visible": true,
+        "category_visible": true
+      }
+    }
+  }
+}

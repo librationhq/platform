@@ -1,0 +1,7 @@
+# Source09 whole-journey successor — disabled
+
+T0/off-cliff preparation; no target execution or approval implied. This preserves all original 22 journey methods and six cleanup methods, their assertions and product clocks, the actual role/schema recipe and owned parent lifecycle. Source09's paired revision query is the sole product change from source08. Its component qualification already passed; its original-worker integration run and independent audit remain prerequisites before this broader run.
+
+The outer and fixture profile guards now index retained code objects by identity and confirm `is`, as the narrower identity diagnostic already did. This avoids repeatedly hashing large code objects. It does not replace profile/trace observation with monitoring, alter scheduling/control callbacks, omit a forbidden function or add an unguarded product callable. Every test-method AST is unchanged; only the fixture's `observed_pass` lookup changes. Ordinary profile callback exclusions retain their original limits. No latency claim follows from changing the instrument.
+
+`STATIC.json` names exact preparation, selector, runner and patches. The selection remains disabled and has no approving review slots. Independent combined source/fixture/selection/instrument review, the narrow source09 result, and a separately reviewed enabling successor are required. Previous failed full and diagnostic runs remain preserved. This cohort still does not complete remaining F2, Q5 responsibility delivery, external provider qualification or the platform.

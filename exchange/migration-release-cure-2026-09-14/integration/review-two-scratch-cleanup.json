@@ -1,0 +1,10 @@
+{
+  "owned_interruption_scratch_cleanup": [
+    {
+      "path": "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/spine-release-test-mgdk_2cu",
+      "proxy_sha256": "7e859aac60d3adb9e8ecd85224ac24068333019c20184f056be2ae2ecf723aed",
+      "proof": "proxy binds the uniquely named review-two finite overlay",
+      "removed": true
+    }
+  ]
+}

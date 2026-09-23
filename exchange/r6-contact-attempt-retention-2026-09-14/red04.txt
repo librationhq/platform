@@ -1,0 +1,378 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-contact-attempt-retention-2026-09-14/overlays/red04/web
+
+ ✓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=false 168ms
+ × src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=true 56ms
+   → expected [] to have a length of 1 but got +0
+ ✓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps the pending act locked after its row is recreated, then retains late uncertainty 51ms
+ × src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps a late accepted act closed even if the reread returns its stale open row 1048ms
+   → expected false to be true // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Unreached — the last inch"[39m
+        [33mclass[39m=[32m"escalations"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"escactstatus"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThe contact task was closed by Example Operator. The last inch has been reloaded.[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 unreached · a named human is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munreached[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mexample-member-1[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhy"[39m
+            [36m>[39m
+              [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0mnotice owned by [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mexample-owner[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0murgent[0m
+              [36m</span>[39m
+              [0m · waiting [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m6h[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [36m>[39m
+                    [0mHow you reached them, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                    [33mvalue[39m=[32m"A new fictional reason must not unlock this attempt"[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview contact claim[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains the attempt through an actually unmounted row and a held reread 37ms
+   → Unable to find an element with the text: /The close request is in progress\./. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escactstatus"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThe contact task was closed by Example Operator. Reloading the last inch.[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > does not present an empty queue as settled while an attempt remains uncertain 35ms
+   → Unable to find an element with the text: /The close request’s outcome is unknown/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escactstatus"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThe contact task was closed by Example Operator. The last inch has been reloaded.[0m
+      [36m</p>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"esccalm"[39m
+      [36m>[39m
+        [0mNo one is unreached — every notice’s audience has been reached, or its last inch is already worked.[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=true
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/console/EscalationsRetention.test.tsx:82:77
+     80|     await waitFor(() => expect(f.view.container.querySelector('.escact…
+     81|       .toContain(readFails ? 'could not be reloaded' : 'has been reloa…
+     82|     expect(f.view.queryAllByText(/The close request’s outcome is unkno…
+       |                                                                             ^
+     83|     if (!readFails) cannotReviewAgain(f.row(1))
+     84|     expect(f.firstPosts()).toHaveLength(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps a late accepted act closed even if the reread returns its stale open row
+AssertionError: expected false to be true // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Unreached — the last inch"[39m
+        [33mclass[39m=[32m"escalations"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"escactstatus"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThe contact task was closed by Example Operator. The last inch has been reloaded.[0m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 unreached · a named human is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munreached[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mexample-member-1[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhy"[39m
+            [36m>[39m
+              [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0mnotice owned by [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mexample-owner[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0murgent[0m
+              [36m</span>[39m
+              [0m · waiting [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m6h[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [36m>[39m
+                    [0mHow you reached them, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                    [33mvalue[39m=[32m"A new fictional reason must not unlock this attempt"[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview contact claim[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ cannotReviewAgain src/console/EscalationsRetention.test.tsx:30:46
+     28|   if (field) fireEvent.change(field,{target:{value:'A new fictional re…
+     29|   const opener = row.queryByRole('button',{name:'Review contact claim'…
+     30|   expect(opener === null || opener.disabled).toBe(true)
+       |                                              ^
+     31| }
+     32|
+ ❯ src/console/EscalationsRetention.test.tsx:108:25
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains the attempt through an actually unmounted row and a held reread
+TestingLibraryElementError: Unable to find an element with the text: /The close request is in progress\./. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escactstatus"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThe contact task was closed by Example Operator. Reloading the last inch.[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/EscalationsRetention.test.tsx:119:19
+    117|     await f.submit(2)
+    118|     await waitFor(() => expect(original.isConnected).toBe(false))
+    119|     expect(f.view.getByText(/The close request is in progress\./)).toB…
+       |                   ^
+    120|     await act(async () => f.releaseRead())
+    121|     await f.view.findByText('example-member-1',{selector:'.escwho'})
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > does not present an empty queue as settled while an attempt remains uncertain
+TestingLibraryElementError: Unable to find an element with the text: /The close request’s outcome is unknown/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escactstatus"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mThe contact task was closed by Example Operator. The last inch has been reloaded.[0m
+      [36m</p>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"esccalm"[39m
+      [36m>[39m
+        [0mNo one is unreached — every notice’s audience has been reached, or its last inch is already worked.[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/EscalationsRetention.test.tsx:135:19
+    133|     await waitFor(() => expect(f.view.container.querySelector('.escact…
+    134|       .toContain('has been reloaded'))
+    135|     expect(f.view.getByText(/The close request’s outcome is unknown/))…
+       |                   ^
+    136|     expect(f.view.queryByText(/No one is unreached/)).toBeNull()
+    137|     expect(f.firstPosts()).toHaveLength(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 2 passed (6)
+   Start at  19:33:47
+   Duration  2.41s (transform 58ms, setup 0ms, import 169ms, tests 1.40s, environment 711ms)
+

@@ -1,0 +1,68 @@
+--- a/packages/spine/worker.py
++++ b/packages/spine/worker.py
+@@ -227,7 +227,7 @@
+ from packages.spine.reasons import has_visible_character
+ from packages.spine.route.apply import route_card
+ from packages.spine.route.resolve import Assignment
+-from packages.spine.store.anchor import checkpoint_card
++from packages.spine.store.anchor import checkpoint_card, checkpoint_tenant
+ from packages.spine.store.fold import fold_staging
+ from packages.spine.tenancy import assert_session_tenant
+ from packages.spine.triage.ratify import RATIFICATION_LITERALS
+@@ -970,10 +970,15 @@
+         return [str(c) for (c,) in cur.fetchall()]
+ 
+ 
+-def _seal(conn, *, tenant_id: str, sign) -> dict:
+-    """Fold, then anchor. Folding always runs; anchoring runs only when a
+-    TSA signer is configured (`anchor.py`: which authority is trusted is a
+-    founder/config choice)."""
++def _seal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes | None = None) -> dict:
++    """Fold, then anchor cards and the tenant head with configured seams.
++
++    The tenant anchor additionally requires an explicit CA. Existing card
++    anchoring keeps its separate configuration and cadence; neither metric
++    establishes production TSA configuration or external witness custody.
++    """
++    with conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
+     folded = fold_staging(conn, tenant_id=tenant_id)
+     anchored = 0
+     if sign is not None:
+@@ -981,8 +986,16 @@
+             checkpoint_card(conn, tenant_id=tenant_id, card_id=card_id,
+                             sign=sign)
+             anchored += 1
++    tenant_configured = sign is not None and bool(trusted_ca_pem)
++    tenant_anchored = 0
++    if tenant_configured:
++        receipt = checkpoint_tenant(conn, tenant_id=tenant_id, sign=sign,
++                                    trusted_ca_pem=trusted_ca_pem)
++        tenant_anchored = int(receipt is not None)
+     return {**folded, "anchored": anchored,
+-            "anchoring": "on" if sign is not None else "unconfigured"}
++            "anchoring": "on" if sign is not None else "unconfigured",
++            "tenant_anchored": tenant_anchored,
++            "tenant_anchoring": "on" if tenant_configured else "unconfigured"}
+ 
+ 
+ # ── the mark the beat leaves ─────────────────────────────────────────────
+@@ -1013,7 +1026,7 @@
+ # ── the beat ─────────────────────────────────────────────────────────────
+ def beat(conn, *, tenant_id: str, adapter=None,
+          understanding: Understanding | None = None, sign=None,
+-         window_at=None,
++         trusted_ca_pem: bytes | None = None, window_at=None,
+          now: datetime | None = None, claimant: str | None = None) -> dict:
+     """ONE beat. Returns what moved, per organ, plus what refused.
+ 
+@@ -1062,7 +1075,8 @@
+           adapter, "adapter (the SMS seam — no provider exists at T0)")
+     organ("last_inch",
+           lambda: _sweep(conn, tenant_id=tenant_id))
+-    organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
++    organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign,
++                               trusted_ca_pem=trusted_ca_pem))
+     # AFTER THE CHAIN, deliberately: `ratify()` seals ~~`claim.ratified`~~
+     # A RATIFICATION WORD (`claim.ratified` first, `claim.reratified`
+     # every time after — 2026-08-29, his supersession ruling; 0123; old

@@ -1,0 +1,52 @@
+--- exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py
++++ exchange/inference-whole-pass-2026-09-23/tests/test_composition_regression_v6.py
+@@ -230,12 +230,18 @@
+     def test_local_binding_protection_stage_and_production_refusals(self):
+         peer=self.peer(frames=self.frames());before=self.snapshot()
+         for mode,reason in (('no_dek','protection_unknown'),('shred','source_unavailable'),
+-                ('capture','capture_mismatch'),('stage','dependency_unavailable'),('manifest','current_binding')):
++                ('capture','capture_mismatch'),('stage','dependency_unavailable'),
++                ('unknown_dependency','current_binding'),('manifest','current_binding')):
+             with self.subTest(mode=mode):
+                 case=self.case(with_dek=mode!='no_dek');changes={}
+                 if mode=='shred':self.shred(case['deks'][0][0])
+                 if mode=='capture':changes['captured']=replace(case['cap'],capture_id=uuid4())
+                 if mode=='stage':changes['manifest']=self.configs['u2']['manifest']
++                if mode=='unknown_dependency':
++                    changes.update(manifest=self.configs['u2']['manifest'],
++                        dependency_run_refs={'u1':uuid4()},
++                        dependency_claims={'u1':U1Relevance.model_validate(dict(
++                            campus_relevant=True,confidence=0.97,rationale='Fictional prior claim'))})
+                 if mode=='manifest':changes['manifest']=replace(self.configs['u1']['manifest'],manifest_id=uuid4())
+                 with self.assertRaises(client.DispatchStopped) as caught:self.dispatch(case,**changes)
+                 self.assertEqual(caught.exception.reason,reason)
+@@ -373,11 +379,25 @@
+         self.assertEqual(self.snapshot()[3:5],(self.tenant,case['attempt']))
+         with self.assertRaises(client.DispatchStopped) as caught:self.dispatch(case)
+         self.assertEqual(caught.exception.reason,'already_claimed')
+-        other=self.case();denied=self.dispatch(other)
+-        self.assert_settled(other,denied,'local_failure',sample=None)
++        other=self.case();held_health=self.snapshot();held_requests=list(peer.requests)
++        self.assertEqual(held_health[2:5],(True,self.tenant,case['attempt']))
++        self.assertIsNotNone(held_health[5]);self.assertIsNotNone(held_health[6])
++        self.assertEqual(len(held_requests),1)
++        denied=self.dispatch(other)
++        self.assert_settled(other,denied,'not_dispatched',sample=None)
+         self.assertEqual(denied.stop_reason,'breaker_open')
+-        self.assertFalse(denied.facts.call_started);self.assertEqual(peer.accepts,1)
+-        self.assertEqual(self.snapshot()[3:5],(self.tenant,case['attempt']))
++        self.assertEqual((denied.facts.call_started,denied.facts.transport_started,
++            denied.facts.request_write_attempted,denied.facts.terminal_seen),(False,)*4)
++        self.assertEqual(self.phases(other),['prepared'])
++        self.assertEqual(self.admin.execute('SELECT decision,probe_nonce,acquired_at FROM '
++            'spine.inference_attempt_health_admissions WHERE tenant_id=%s AND attempt_id=%s',
++            (self.tenant,other['attempt'])).fetchall(),[('breaker_open',None,None)])
++        self.assertEqual(self.admin.execute('SELECT settlement_id,health_sample FROM '
++            'spine.inference_attempt_settlements WHERE tenant_id=%s AND attempt_id=%s',
++            (self.tenant,other['attempt'])).fetchall(),[(denied.settlement_id,None)])
++        self.assertIsNone(self.history('inference_attempt_probe_releases',other['attempt']))
++        self.assertEqual(peer.accepts,1);self.assertEqual(peer.requests,held_requests)
++        self.assertEqual(self.snapshot(),held_health)
+         peer.response_release.set();receipt=self.finished(first)
+         self.assert_settled(case,receipt,'completed_valid',sample=True)
+         self.assertEqual(len(peer.requests),1);peer.close()

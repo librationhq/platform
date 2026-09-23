@@ -1,0 +1,27 @@
+--- exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v7/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v8/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED retained37 typed-domain regression with passive admission diagnostics."""
++"""DISABLED retained37 source-v8 regression with unchanged passive admission diagnostics."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '3ef7d1affb150590fc1c477642fd3e830a371d20256b2e6440febd0751b84519'
++SELECTION_SHA = '2de8d9fac55105fed2d71834bc7c8ce5cabba11a13216142af956b319eca40df'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -74,7 +74,8 @@
+     sql_map = prep['schema_setup']
+     products = {'packages.spine.understand.pipeline', 'packages.spine.understand.runs',
+         'inference_attempt_store', 'inference_dispatch_composition', 'inference_stage_completion',
+-        'inference_stage_acceptance', 'inference_terminal_values', 'inference_terminal_store'}
++        'inference_stage_acceptance', 'inference_terminal_values', 'inference_terminal_store',
++        'qualification_store'}
+     changed = products | {'inference_ordered_contracts', 'inference_dispatch_composition_contracts'}
+     source_refs = prep['source_bindings']
+     if len(source_refs) != 1:

@@ -1,0 +1,52 @@
+{
+  "status": "Read-only bounded investigation; no runtime/test/database qualification",
+  "objective": {
+    "path": "/Users/deepankerseth/.codex/attachments/b54f6eb7-531f-467c-bb7c-d8df709a2f70/goal-objective.md",
+    "sha256": "034c3ac063678f8936239fd03681000dab5108c5af5ff8e7199e21fad72408ee",
+    "read": "full"
+  },
+  "files": {
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+    "packages/spine/api/session.py": "508d9ccc95b080b8a7e6b2f594392d853258e20afad7d0173ded9b05c706dd1a",
+    "packages/spine/console/ledger.py": "475c0488fb6e2ef7835bdde951df614fd389dc1c3168684b0dea6ba67f063594",
+    "packages/spine/console/queue.py": "47af37566cc272cb8ad73c548b16827a121008d9fe134fb4e218837f4a3a95b4",
+    "packages/spine/store/envelope.py": "6278d78cb3a2068cf8e403f3921d9743d60751281571dcb906175759c6d6c09a",
+    "packages/spine/intake/intake.py": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+    "packages/spine/understand/runs.py": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+    "packages/spine/understand/pipeline.py": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4",
+    "packages/spine/understand/contracts.py": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+    "packages/spine/understand/prompts.py": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+    "packages/spine/triage/ratify.py": "a68fb599905f7b345a7bf48ef7837e85d50a1032ab4596fcbecdc1e6157cd33b",
+    "packages/spine/triage/release.py": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5",
+    "packages/spine/route/apply.py": "15f7b40ea925d613d0c101b5bef0f27c20657874c2a9313b1bc038d0bfb37dad",
+    "packages/spine/route/resolve.py": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d",
+    "packages/spine/statespec/model.py": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742",
+    "packages/spine/walk.py": "ecf6b1ba00513ae23872e1643a050d59535a0ec074c8f5d9c39becf28d9aea24",
+    "packages/spine/worker.py": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+    "packages/spine/notify/correction.py": "3bcd1a08176d8e2940292e649b7145ce9edac952982d4daca2eef963bb307dfb",
+    "packages/spine/api/app.py": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+    "packages/spine/api/console_api.py": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+    "db/migrations/0003_cards_and_tuple.sql": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+    "db/migrations/0004_intake_and_cures.sql": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+    "db/migrations/0005_releases.sql": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80",
+    "db/migrations/0007_retention_and_residue.sql": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+    "db/migrations/0015_console_read_path.sql": "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2",
+    "db/migrations/0017_console_definer_view.sql": "39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072",
+    "db/migrations/0028_the_evidence_and_its_read_time_shield.sql": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb",
+    "db/migrations/0030_the_shred_follows_the_ancestry.sql": "aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368",
+    "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8",
+    "db/migrations/0092_the_seat_gets_a_witnessed_name.sql": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+    "packages/spine/store/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/store/fold.py": "3ab6394a391318d3392b8735e57cc48fd692a7f38fd9559a5a284f26497193f6",
+    "packages/spine/store/merkle.py": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7",
+    "packages/spine/store/anchor.py": "f586fd9bd563754f069e1e92116fc74020bc60c24018cc493e0d5ee0544ae419"
+  },
+  "read_scope": "Targeted named ranges/symbols and directly referenced public files; hashes bind whole files, not claims of whole-file review. ARCHITECTURE reads limited to116\u2013173 and1810\u20131848.",
+  "note_sha256": "cb4e9059be1a16d13826ff928eac4816b3399107bc3e67081b19de43ea8819ef",
+  "limits": [
+    "No service/database/browser/test run. Counterexamples are source-derived unless expressly attributed.",
+    "No broad repository/protected scan. Failed guessed paths were not read; exact named public references were followed.",
+    "No protected role or merger implementation census beyond the finite listed sources."
+  ],
+  "exact_symbol_search_scope": "shred_envelope / retention.shredded in store/*.py and named app.py/console_api.py/worker.py; no production wrapper found in that finite set."
+}

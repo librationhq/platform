@@ -1,0 +1,40 @@
+{
+  "status": "unselected_candidate_static_delta_only",
+  "tier": "T0 off-cliff static preparation; no target import, SQL or runtime",
+  "predecessor": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/inspection.py",
+    "bytes": 14606,
+    "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+  },
+  "candidate": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate09/inspection.py",
+    "bytes": 14844,
+    "sha256": "e2f07ea503313eb11e418945e28c5aa9a64635605ffd84b5d965ac311c2f7021"
+  },
+  "patch": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate09/inspection-query.patch",
+    "bytes": 1785,
+    "sha256": "35bb6a9f197d6baa27be805fad93a11f30fe90bb8abccff34293e58f36972ee1"
+  },
+  "changed_top_level_definitions": [
+    "inspect_dispatch_sources"
+  ],
+  "unchanged_definition_count": 11,
+  "unchanged_prefix_through_inventory_bound": true,
+  "unchanged_suffix_from_missing_witness_branch": true,
+  "inventory_iteration_AST_unchanged": true,
+  "identity_iteration_AST_unchanged": true,
+  "source_version_query_commands_per_completed_inspection": {
+    "predecessor": 5,
+    "candidate": 1
+  },
+  "static_command_reduction_for_95_completed_inspections": 380,
+  "not_established": [
+    "SQL execution and driver adaptation",
+    "query plan or actual server round trips",
+    "latency or performance gain",
+    "full source binding or selection",
+    "runtime qualification",
+    "independent approval"
+  ]
+}

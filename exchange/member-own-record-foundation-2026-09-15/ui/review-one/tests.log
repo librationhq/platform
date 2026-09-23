@@ -1,0 +1,31 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/review-one/web
+
+ ✓ src/MemberRecordBody.test.tsx > announces loading and an empty bounded page without moving initial focus 83ms
+ ✓ src/MemberRecordBody.test.tsx > keeps report dispositions, withheld reasons and live timestamps distinct 14ms
+ ✓ src/MemberRecordBody.test.tsx > labels expired notice words as recorded guidance and renders them as plain text 25ms
+ ✓ src/MemberRecordBody.test.tsx > labels withdrawn notice words as recorded guidance and renders them as plain text 18ms
+ ✓ src/MemberRecordBody.test.tsx > preserves withheld and unavailable notice guidance and delivery uncertainty 13ms
+ ✓ src/MemberRecordBody.test.tsx > shows one page, sends only its next cursor, and refreshes the selected kind to newest 35ms
+ ✓ src/MemberRecordBody.test.tsx > supersedes an ignored notices response when the person returns to Reports 13ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when tenant_id changes 8ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when member_id changes 7ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when session_id changes 7ms
+ ✓ src/MemberRecordBody.test.tsx > disposes an unmounted reader and ignores its late body 1ms
+ ✓ src/MemberRecordBody.test.tsx > remains usable after StrictMode setup and cleanup without reviving the first read 5ms
+ ✓ src/MemberRecordBody.test.tsx > clears records for a sanitized failure and retries without showing server details 15ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 401 recovery without inventing a sign-in or appeal link 5ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 409 recovery without inventing a sign-in or appeal link 5ms
+ ✓ src/MemberRecordBody.test.tsx > rejects a mismatched response scope without rendering its record 3ms
+ ✓ src/MemberRecordBody.test.tsx > recovers focus from Next page before it disappears and never steals later chosen focus 11ms
+ ✓ src/MemberRecordBody.test.tsx > retains focus on native record-type and refresh controls while announcing results 14ms
+ ✓ src/ReviewerRecordBody.test.tsx > never renders a delayed old response body after session replacement and a new accepted page 34ms
+ ✓ src/ReviewerRecordBody.test.tsx > settles an ignored abort at the deadline and ignores it after a successful retry 68ms
+ ✓ src/ReviewerRecordBody.test.tsx > recovers focus from a disappearing retry without taking a later chosen control 24ms
+
+ Test Files  2 passed (2)
+      Tests  21 passed (21)
+   Start at  15:15:38
+   Duration  1.47s (transform 39ms, setup 0ms, import 174ms, tests 405ms, environment 761ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/review-one/vitest.json

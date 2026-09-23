@@ -1,0 +1,136 @@
+--- test_transport_observations.py
++++ test_transport_observations_v2.py
+@@ -377,7 +377,7 @@
+         self.assertEqual(client.MAX_STREAM_BYTES, 8 * 1024 * 1024)
+         for actions, expected in (
+             ([b"x" * (client.MAX_FRAME_BYTES + 1)], "oversized_frame"),
+-            ([b"x" * (1024 * 1024)] * 9, "oversized_stream"),
++            ([("wire", b":" + b"x" * (1024 * 1024) + b"\n\n")] * 9, "oversized_stream"),
+         ):
+             with self.subTest(kind=expected):
+                 with self.assertRaises(client.ProviderStreamError) as caught:
+@@ -427,12 +427,15 @@
+             replace(obs, identities=list(obs.identities))
+         for changes in ({"tokens_in": True}, {"tokens_out": 1 << 63}, {"frame_count": -1},
+                         {"refusal_signals": ["openai_content_filter"]}, {"http_status": "200"},
+-                        {"error_code": "fictional-sensitive-type"}, {"terminal_seen": 1}):
++                        {"error_code": "fictional-sensitive-type"}, {"cleanup_error_code": "other"}, {"terminal_seen": 1}):
+             with self.subTest(fields=tuple(changes)):
+                 with self.assertRaises(ValueError):
+                     replace(obs.facts, **changes)
+         with self.assertRaises(ValueError):
+             replace(obs.identities[0], value=["bad"])
++        secondary = replace(obs, facts=replace(obs.facts, cleanup_error_code="watchdog_cleanup"))
++        self.assertEqual(secondary.facts.exit_code, obs.facts.exit_code)
++        self.assertEqual(secondary.facts.cleanup_error_code, "watchdog_cleanup")
+         self.assertEqual(client.ProviderStreamError("fictional secret", "other secret").kind, "other_provider_error")
+         self.assertEqual(str(client.ProviderStreamError("fictional secret", "other secret")), "other_provider_error")
+ 
+@@ -455,3 +458,107 @@
+         self.assertEqual(caught.exception.kind, "request_encoding")
+         self.assertIsNone(caught.exception.observation.facts.http_status)
+         self.assertEqual(caught.exception.observation.facts.frame_count, 0)
++
++
++    def test_malformed_known_protocol_frames_cannot_hide_after_valid_identity(self):
++        for protocol, first in (("anthropic", a_start()), ("openai_compat", o_frame())):
++            for broken in ("not-json", "[1,2,3]", b"\xff"):
++                with self.subTest(protocol=protocol, input_type=type(broken).__name__):
++                    with self.assertRaises(client.ProviderStreamError) as caught:
++                        self.invoke(protocol, [first, broken])
++                    exc = caught.exception
++                    self.assertEqual(exc.kind, "invalid_frame")
++                    self.assertEqual(exc.observation.facts.exit_code, "invalid_frame")
++                    self.assertEqual(len(exc.observation.identities), 1)
++                    self.assertFalse(exc.observation.facts.terminal_seen)
++        for protocol, ambiguous, marker in (
++            ("openai_compat", '{"model":"a","model":"b","choices":[{"delta":{"refusal":"no","refusal":null}}]}', "openai_delta_refusal"),
++            ("anthropic", '{"type":"message_delta","delta":{"stop_reason":"refusal","stop_reason":null}}', "anthropic_stop_reason_refusal"),
++        ):
++            with self.subTest(protocol=protocol, duplicates=True):
++                with self.assertRaises(client.ProviderStreamError) as caught:
++                    self.invoke(protocol, [ambiguous])
++                self.assertEqual(caught.exception.kind, "invalid_frame")
++                self.assertEqual(caught.exception.observation.identities, ())
++                self.assertIn(marker, caught.exception.observation.facts.refusal_signals)
++        result, _ = self.invoke("anthropic", [a_start(), {"type": "future_protocol_event"}, *a_end()])
++        self.assertTrue(result.observation.facts.terminal_seen)
++
++    def test_actual_watchdog_orders_expired_progress_and_terminal_stop(self):
++        # No replaced clock or worker: the already elapsed real deadline may not
++        # be renewed by a progress call, even before the watch thread is scheduled.
++        for terminal_first in (False, True):
++            left, right = socket.socketpair()
++            right.settimeout(1)
++            dog = client._Watchdog(left, .01, .02, started=time.monotonic() - .1)
++            try:
++                dog._lock.acquire()
++                dog.start()                  # actual watcher waits on the held lock
++                dog._lock.release()
++                if terminal_first:
++                    cause, clean = dog.complete()
++                    self.assertTrue(clean)
++                else:
++                    cause = dog.progressed()
++                    dog.cancel()
++                self.assertEqual(cause, "first_progress")
++                self.assertEqual(right.recv(1), b"")  # actual shutdown, not just a cause value
++            finally:
++                dog.cancel()
++                left.close()
++                right.close()
++        left, right = socket.socketpair()
++        never_started = client._Watchdog(left, .04, .08)
++        try:
++            self.assertTrue(never_started.cancel())
++        finally:
++            left.close()
++            right.close()
++        left, right = socket.socketpair()
++        dog = client._Watchdog(left, .04, .08)
++        try:
++            dog.start()
++            cause, clean = dog.complete()
++            self.assertIsNone(cause)
++            self.assertTrue(clean)
++            threading.Event().wait(.1)       # a stopped watcher cannot later kill the socket
++            self.assertIsNone(dog.cause)
++            left.sendall(b"x")
++            right.settimeout(1)
++            self.assertEqual(right.recv(1), b"x")
++        finally:
++            dog.cancel()
++            left.close()
++            right.close()
++
++    def test_actual_request_encoding_time_is_inside_original_deadline(self):
++        class SlowBody(dict):
++            def items(self):
++                threading.Event().wait(.08)
++                return super().items()
++        with Loopback([]) as server:
++            with self.assertRaises(client.CallAborted) as caught:
++                client.stream_call(host="127.0.0.1", port=server.port, path="/fixture", headers={},
++                    body=SlowBody(report="fictional"), on_progress=lambda: None,
++                    first_progress_seconds=.02, hard_timeout_seconds=.04, adapter=client.ANTHROPIC)
++            self.assertEqual(caught.exception.cause, "first_progress")
++            self.assertEqual(server.accepted, 0)
++            self.assertEqual(server.request_body, b"")
++            self.assertIsNone(caught.exception.observation.facts.http_status)
++
++
++    def test_documented_refusal_deltas_are_progress_but_do_not_extend_hard_cap(self):
++        for hard, expected in ((2, "refusal"), (.24, "hard_timeout")):
++            actions = []
++            for _ in range(10):
++                actions.extend(({"model": "fixture-model", "choices": [{"delta": {"refusal": "no"}}]},
++                                ("pause", .04)))
++            actions.extend(({"choices": [], "usage": {"prompt_tokens": 11, "completion_tokens": 10}}, "[DONE]"))
++            with self.subTest(hard=hard):
++                with self.assertRaises(client.CallAborted) as caught:
++                    self.invoke("openai_compat", actions, first=.15, hard=hard)
++                self.assertEqual(caught.exception.cause, expected)
++                self.assertEqual(caught.exception.observation.facts.refusal_signals, ("openai_delta_refusal",))
++                self.assertEqual(caught.exception.observation.facts.terminal_seen, expected == "refusal")
++                if expected == "refusal":
++                    self.assertEqual(caught.exception.observation.facts.tokens_out, 10)

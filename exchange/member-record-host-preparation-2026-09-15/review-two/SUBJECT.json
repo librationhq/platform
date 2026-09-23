@@ -1,0 +1,64 @@
+{
+  "review_manifest_sha256": "0b17c0aa653e831075d33b2b474c9622e7d5134b335077300850a05e4a6cb5e2",
+  "inputs": {
+    "web/src/MemberRecordRoute.tsx": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordRoute.tsx",
+      "sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401"
+    },
+    "web/src/MemberRecord.test.tsx": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecord.test.tsx",
+      "sha256": "788e0e5efe6bfd586714748acf7dc6357e9713a4af3c35673f32e55aa5dd0790"
+    },
+    "web/src/MemberRecordBody.tsx": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordBody.tsx",
+      "sha256": "fb72a5e21e20a588831703d8343d70c4ba939d5d6ba6d9d12039a08d59f31092"
+    },
+    "web/src/MemberRecordBody.test.tsx": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordBody.test.tsx",
+      "sha256": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc"
+    },
+    "web/src/memberRecord.ts": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/memberRecord.ts",
+      "sha256": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929"
+    },
+    "web/src/memberReporting.ts": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/memberReporting.ts",
+      "sha256": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae"
+    },
+    "web/src/reportSession.ts": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/reportSession.ts",
+      "sha256": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc"
+    },
+    "web/src/reportSubmission.ts": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/reportSubmission.ts",
+      "sha256": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45"
+    },
+    "web/package.json": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/package.json",
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+    },
+    "web/tsconfig.json": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/tsconfig.json",
+      "sha256": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a"
+    },
+    "web/vitest.config.mts": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/vitest.config.mts",
+      "sha256": "da640b7db090ec2282bc1a4e82cc000eab31eda0fef28b10afc367003bf98a6d"
+    },
+    "run.py": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/run.py",
+      "sha256": "994121667decab6e4895c9a4a634846ef3992cda539344a219e551c2b25d26cc"
+    },
+    "SOURCE-FILES.json": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/SOURCE-FILES.json",
+      "sha256": "5c68ac3c2b11e6ff266b74924b6fd0056a0f05b2ee3fbe2b7b0c669d4684072e"
+    },
+    "runner": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/run.py",
+      "sha256": "994121667decab6e4895c9a4a634846ef3992cda539344a219e551c2b25d26cc"
+    }
+  },
+  "verified_entries": 14,
+  "reviewer_authored_host": false,
+  "unchanged_adapter_authored_by_reviewer": true
+}

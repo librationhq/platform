@@ -1,0 +1,6 @@
+test_unsupported_repeatable_read_refuses_without_mutation (packages.spine.tests.test_holds_review.HoldsReview.test_unsupported_repeatable_read_refuses_without_mutation) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 16.279s
+
+OK

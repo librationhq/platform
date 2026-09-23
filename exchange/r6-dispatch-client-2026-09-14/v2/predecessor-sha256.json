@@ -1,0 +1,10 @@
+{
+  "candidate.patch": "d0c281dc9e6f31bba7d692617a55efe60d5610f290e29da09adf3e7bc860b283",
+  "source-manifest.json": "ee02294817764a1213a45f31265c2cb581eca290bc2875c0411944d712e789c2",
+  "README.md": "15be3c4c75c767eaa1f153d248cdfe3934504468ec88df8947fad725e5ddc831",
+  "verification.json": "83826fbd93f3242045bfd3398e5d3f0b697ce02cada095d4b54c7ac51d8da92d",
+  "prepare.py": "04aadaa4d38c2c06f7dca54591bd870cd910f02d9e1eb50e3b35f1817c19bfc7",
+  "candidate/web/src/console/Dispatch.tsx": "691ccec85c626a0d6d4395b68161feecae5538c2987d0c1eb4bad73b3bbbd9dd",
+  "candidate/web/src/console/dispatchReview.ts": "d5e0261dbf4465c30b66443e529aaaf1339fc2c95975195bde9b64ec4c86b9b0",
+  "candidate/web/src/console/Dispatch.test.tsx": "d9203493eb2bad13da493a90146b2b19b1f92c07ef59da8a69278b791300800c"
+}

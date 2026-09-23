@@ -1,0 +1,43 @@
+{
+  "baseline": {
+    "tests": 16,
+    "passed": 14,
+    "errors": 2,
+    "failure": "Uncaught datetime UTC normalization OverflowError in both root cursor cases"
+  },
+  "candidate": {
+    "tests": 16,
+    "passed": 16,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "source_inputs_reverified": 245,
+  "cleanup": {
+    "child_terminated": true,
+    "owned_worker_absent": true
+  },
+  "executor": "root",
+  "hashes": {
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/run.py": "1ab5d05904a75f17bd3f0260215bb209289fd569fbc58ab58bf67041039e2362",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/runtime-sources.json": "5d0e92872c739ffefed87882f7e1767a707d442be6625c6091f37c5ab6302e3e",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/run-cursor-cure.py": "94704aacebc2cff8bcd8a8c561418b6d3224332ac4983f5453d189e3163e7752",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/cursor-cure-runtime-sources.json": "f2d1fd23bcd86a149e6548873c06d341842e4f127e2772ebf053c25a35396c59",
+    "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/member_record.py": "0deb56f9185dea033b9324b4c55176e2e94346b6fa6688b630fe94fa39db8535",
+    "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/implementation.diff": "cb3940c9473e4f33df1fe31d3f3373b9904df7ef74b1a723418412a61a03ef15",
+    "exchange/member-own-record-foundation-2026-09-15/backend/review-root/test_member_record_cursor_bounds.py": "583d199f9290330381f57cc90334efe19a14516ffd9d936937fd18fa299c60cd",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/baseline01/results.json": "df6aeae3dbb5941acb68f1f7b2a11b9515edb919137abab3e0f561a11ecc44e9",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/baseline01/child-results.json": "deed18757c42d428396121fbcce53684704835795523bbf7f64d3b58d3b03901",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/baseline01/tests.txt": "4da215c7dc3317a36a2da25b1673aeb0a967c73e45898720504ec441e9643c6e",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/candidate01/results.json": "b214c808a1b3408b9d57c781e564c8f69357df4a8aca217daa481a44f52301a8",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/candidate01/child-results.json": "8b0a63e12406d4ff0e952747d492e12fd8efafe8b533262bb315fe318668fb49",
+    "exchange/member-own-record-foundation-2026-09-15/backend/runtime/candidate01/tests.txt": "d960b349b9013c47e28e2c2b7adfa81acb03ca18c4e0bdb9c13513497695988f"
+  },
+  "limits": [
+    "ASGI TestClient with actual PostgreSQL and actual session/receipt APIs",
+    "Synthetic notice SQL read fixtures; not real ingestion/run_send qualification",
+    "Historical SQL composition; not current migration qualification",
+    "Router was added by test setup in these16 cases; separate actual app assembly check underway",
+    "No independent successor approval, full oracle, native browser or landing claim"
+  ]
+}

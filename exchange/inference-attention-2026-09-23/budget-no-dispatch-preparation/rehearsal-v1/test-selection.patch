@@ -1,0 +1,31 @@
+--- exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/tests/test_budget_draft.py
++++ exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/test_budget_v1.py
+@@ -1,9 +1,9 @@
+-"""Disabled actual accounting/transaction witnesses, never a pipeline claim.
++"""Explicit budget-only accounting/transaction selection, never a pipeline claim.
+ 
+ No method in this draft invokes a provider or the whole worker. The inherited
+ fixture still requires the separately reviewed exact setup/profile contract.
+-METHODS is empty and load_tests refuses; importing this file is not authorized
+-by its existence or by the prospective preparation manifest.
++Only the nine METHODS below are selected. This file does not enable its finite
++instrument; independent instrument and enabling review remain required.
+ """
+ from dataclasses import replace
+ from decimal import Decimal, localcontext
+@@ -25,7 +25,7 @@
+ from packages.spine.store.fold_receipts import FoldBinding, resolve_fold_receipt
+ from packages.spine.tenancy import TenantContextError
+ 
+-METHODS = ()
++METHODS = ('test_exact_numeric_boundary_matches_canonical_accounting_and_zero_dispatch', 'test_missing_cap_and_nonfinite_price_keep_canonical_precedence', 'test_real_preupgrade_unallocated_history_stays_unavailable', 'test_unsettled_elsewhere_is_reported_without_inventing_a_new_budget_floor', 'test_population_and_budget_owners_serialize_in_both_orders', 'test_pending_record_rollback_leaves_no_stop_and_new_intent_is_fresh', 'test_lost_actual_commit_ack_reads_and_replays_only_the_original_identity', 'test_exact_replay_survives_policy_human_head_and_sealed_raw_cleanup', 'test_identity_scope_role_and_existing_population_cannot_forge_a_stop')
+ PROPOSED_METHODS = (
+     'test_exact_numeric_boundary_matches_canonical_accounting_and_zero_dispatch',
+     'test_missing_cap_and_nonfinite_price_keep_canonical_precedence',
+@@ -439,4 +439,5 @@
+ 
+ 
+ def load_tests(loader, tests, pattern):
+-    raise RuntimeError('Disabled budget draft: independent source/test/guard/finite-instrument review and explicit selection are required.')
++    import unittest
++    return unittest.TestSuite(BudgetContracts(name) for name in METHODS)

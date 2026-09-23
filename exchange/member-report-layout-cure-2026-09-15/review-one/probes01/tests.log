@@ -1,0 +1,53 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/review-one/web
+
+ ✓ src/ReviewerLayout.test.tsx > keeps the exact uncertain request and transport body through opening and closing sign-in 164ms
+ ✓ src/ReviewerLayout.test.tsx > disposal closes real owner state and removes report, credentials and all recovery actions 20ms
+ × src/ReviewerLayout.test.tsx > failed logout removes old report and keeps truthful error and recovery outside the new collapsed disclosure 28ms
+   → expected 'editing' to be 'disposed' // Object.is equality
+ × src/ReviewerLayout.test.tsx > does not revive an unsent password after refreshed member context removes the credential form and later logout restores it 31ms
+   → expected 'fictional-unsent-secret' to be '' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/ReviewerLayout.test.tsx > failed logout removes old report and keeps truthful error and recovery outside the new collapsed disclosure
+AssertionError: expected 'editing' to be 'disposed' // Object.is equality
+
+Expected: "disposed"
+Received: "editing"
+
+ ❯ src/ReviewerLayout.test.tsx:89:45
+     87|   expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+     88|   expect(screen.queryByText('Reporting without a verified member sessi…
+     89|   expect(oldSubmission.getSnapshot().phase).toBe('disposed')
+       |                                             ^
+     90|   expect(transport).toHaveBeenCalledTimes(2)
+     91| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/ReviewerLayout.test.tsx > does not revive an unsent password after refreshed member context removes the credential form and later logout restores it
+AssertionError: expected 'fictional-unsent-secret' to be '' // Object.is equality
+
+- Expected
++ Received
+
++ fictional-unsent-secret
+
+ ❯ src/ReviewerLayout.test.tsx:111:73
+    109|     '/api/member/session/context', '/api/member/session/context', '/ap…
+    110|   ])
+    111|   expect((screen.getByLabelText('Password') as HTMLInputElement).value…
+       |                                                                         ^
+    112| })
+    113|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  20:23:27
+   Duration  900ms (transform 40ms, setup 0ms, import 121ms, tests 243ms, environment 466ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/review-one/probes01/vitest.json

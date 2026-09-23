@@ -1,0 +1,3 @@
+cumulative patch applies and exactly reproduces all 21 target bytes
+delta patch applies and exactly reproduces all 21 target bytes
+All finite candidate Python sources compile; owned temporary folders removed.

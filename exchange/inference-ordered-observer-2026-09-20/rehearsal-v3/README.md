@@ -1,0 +1,7 @@
+# Preserved ordered correction rehearsal
+
+T0/off-cliff preparation for prospective T2 fictional local execution. Previous rehearsal-v2/run01 remains RED. This disabled successor binds tests/PREPARATION-v3.json: one product SQL expression correction; explicit local-failure health expectations; exact terminal-correlated relay pass-through; discriminating SQL rejections and actual INSERT-fault checks. All37 test IDs,48 modules/four empty initializers and152 SQL inputs remain. Root read the source review, test correction, readme and exact patches.
+
+Only the expected ordered schema filename changes inside bindings(); the other five operational functions and whole300/420-second parent are unchanged. Product6/30, local numeric endpoints, immutable runtime/source selection, forbidden-code/audit guards and owned cleanup remain unchanged. Preparation does not import selected subjects or execute SQL/tests.
+
+After independent exact test and disabled-instrument review, preserve disabled files. Enable only by changing execution_enabled to true, unmet_prerequisites to empty and required_reviews to exactly SOURCE-REVIEW-v3.md, tests/TEST-REVIEW-v3.md and this directory's READINESS.md with exact hashes. The enabling runner changes only its docstring and selector filename/hash. Independently review the enabling delta before the external-hash invocation. No production, activation, whole-worker, landing or platform-completion claim.

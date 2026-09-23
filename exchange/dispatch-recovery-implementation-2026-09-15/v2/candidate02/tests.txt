@@ -1,0 +1,23 @@
+test_activation_rechecks_sending_after_real_notice_lock_wait (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait) ... ok
+test_regular_continuation_rechecks_sending_after_real_notice_lock_wait (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait) ... ok
+test_legacy_refusal_does_not_block_independent_receipt_and_debt (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt) ... ok
+test_legacy_refusal_keeps_later_queued_neighbor_releasing (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing) ... FAIL
+test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible) ... ok
+test_activation_requires_owned_read_committed_transaction (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_requires_owned_read_committed_transaction) ... ok
+test_activation_keeps_fk_share_compatible_and_active_later_send_meaning (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_keeps_fk_share_compatible_and_active_later_send_meaning) ... ok
+
+======================================================================
+FAIL: test_legacy_refusal_keeps_later_queued_neighbor_releasing (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py", line 487, in test_legacy_refusal_keeps_later_queued_neighbor_releasing
+    self.assertEqual(result['released'][0]['notice_id'], bad[1])
+AssertionError: '65f73f06-e3f1-452d-9e3f-3f7af3cf6ce8' != '828c62f2-b4c5-4aea-817a-c39f4ffc134a'
+- 65f73f06-e3f1-452d-9e3f-3f7af3cf6ce8
++ 828c62f2-b4c5-4aea-817a-c39f4ffc134a
+
+
+----------------------------------------------------------------------
+Ran 7 tests in 17.949s
+
+FAILED (failures=1)

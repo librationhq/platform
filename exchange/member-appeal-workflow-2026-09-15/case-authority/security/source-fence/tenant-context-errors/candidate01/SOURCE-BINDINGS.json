@@ -1,0 +1,29 @@
+{
+  "scope": "T0/off-cliff typed tenant context failures; prospective source only",
+  "inputs": [
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.patch",
+      "sha256": "302248a31080048df237a90ce5479c7224cd424e3820d1f4cadd6c5aa9e4d690"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/README.md",
+      "sha256": "aacf5a44645b085d2757ac8499c6a5b2797cac9fa1304011da0b7673779382be"
+    }
+  ],
+  "explicit_raise_constructor_changes": 12,
+  "static_check": "AST identical after removing one ValueError subtype and restoring only explicit raised constructor names.",
+  "messages_and_causes_changed": false,
+  "guard_predicates_sql_registry_changed": false,
+  "imports_or_tests_executed": false,
+  "previous_runtime_evidence_reused_as_successor_qualification": false
+}

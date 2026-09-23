@@ -1,0 +1,151 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/worker.py
+@@ -1632,18 +1632,137 @@
+         provider=provider)
+ 
+ 
++# The logger owns a finite output schema. Raw beat results are not log-safe.
++_BEAT_LOG_ORGANS = (
++    "understanding", "lifecycle", "dispatch", "last_inch", "chain",
++    "ratified", "stale", "page",
++)
++_BEAT_LOG_OPTIONAL = ("understanding", "dispatch", "ratified", "page")
++_BEAT_LOG_COUNTERS = {
++    "understanding": ("understood", "recovered", "drafted", "to_a_human"),
++    "lifecycle": ("expired",),
++    "dispatch": ("armed",),
++    "last_inch": ("opened", "standing", "refused"),
++    "chain": ("anchored", "tenant_anchored"),
++    "ratified": ("routed", "drafted", "unclaimed", "deferred_at_queue",
++                 "deferred_during_route"),
++}
++_BEAT_LOG_LIST_COUNTS = {
++    "understanding": (("failures", "failures"),),
++    "dispatch": (("dispatch_returns", "dispatched"), ("refused_items", "refused")),
++    "ratified": (("failures", "failures"),),
++}
++_BEAT_LOG_MAX_COUNT = (1 << 63) - 1
++
++
++def _beat_log_string_keys(value) -> bool:
++    # Reject a dict subclass or hostile key before ANY mapping lookup: even a
++    # lookup by a safe string can otherwise invoke a colliding key's __eq__.
++    return type(value) is dict and all(type(key) is str for key in value)
++
++
++def _beat_log_projection(out) -> dict | None:
++    """Project plain fixed log values; returned never means full success.
++
++    Unknown result details are intentionally omitted, never stringified. Raw
++    output is not modified or qualified for any other consumer. Missing or
++    malformed required counters are marked, not silently replaced with zero.
++    """
++    projected = {"schema": "beat-log/v1", "organs": {}}
++    if not _beat_log_string_keys(out):
++        projected["invalid_output"] = True
++        return projected
++    if any(key not in _BEAT_LOG_ORGANS + ("errors", "stopped_before") for key in out):
++        projected["invalid_output"] = True
++
++    errors = out.get("errors")
++    if not _beat_log_string_keys(errors):
++        projected["invalid_output"] = True
++        errors = {}
++    elif any(key not in _BEAT_LOG_ORGANS + ("last_beat",) for key in errors):
++        projected["invalid_output"] = True
++
++    stopped = set()
++    if "stopped_before" in out:
++        raw_stopped = out["stopped_before"]
++        if type(raw_stopped) is not list:
++            projected["invalid_output"] = True
++        else:
++            for name in raw_stopped:
++                if type(name) is not str:
++                    projected["invalid_output"] = True
++                elif name not in _BEAT_LOG_ORGANS or name in stopped:
++                    projected["invalid_output"] = True
++                else:
++                    stopped.add(name)
++
++    for name in _BEAT_LOG_ORGANS:
++        present = name in out
++        if name in errors:
++            item = {"status": "failed"}
++            if present or name in stopped:
++                item["invalid_output"] = True
++        elif name in stopped:
++            item = {"status": "stopped"}
++            if present:
++                item["invalid_output"] = True
++        elif present:
++            value = out[name]
++            safe_mapping = _beat_log_string_keys(value)
++            if (safe_mapping and name in _BEAT_LOG_OPTIONAL
++                    and len(value) == 1 and "unconfigured" in value
++                    and type(value["unconfigured"]) is str):
++                item = {"status": "unconfigured"}
++            else:
++                item = {"status": "returned"}
++                fields = _BEAT_LOG_COUNTERS.get(name, ())
++                lists = _BEAT_LOG_LIST_COUNTS.get(name, ())
++                if not safe_mapping:
++                    # stale/page payload shapes are outside this finite source
++                    # review; no fields or values from them are read or logged.
++                    if fields or lists or type(value) is dict:
++                        item["invalid_output"] = True
++                else:
++                    counts = {}
++                    for key in fields:
++                        count = value.get(key)
++                        if type(count) is int and 0 <= count <= _BEAT_LOG_MAX_COUNT:
++                            counts[key] = count
++                        else:
++                            item["invalid_output"] = True
++                    for target, source in lists:
++                        rows = value.get(source)
++                        if type(rows) is list and len(rows) <= _BEAT_LOG_MAX_COUNT:
++                            counts[target] = len(rows)
++                        else:
++                            item["invalid_output"] = True
++                    if counts:
++                        item["counters"] = counts
++        else:
++            continue
++        projected["organs"][name] = item
++    if "last_beat" in errors:
++        projected["organs"]["last_beat"] = {"status": "failed"}
++
++    # Preserve the quiet all-unconfigured/empty envelope. A returned result,
++    # failure, stop or schema fault is visible, without claiming overall health.
++    if ("invalid_output" not in projected and all(
++            item["status"] == "unconfigured" and "invalid_output" not in item
++            for item in projected["organs"].values())):
++        return None
++    return projected
++
++
+ def _log_beat(out: dict) -> None:
+-    """One line per beat, and only when something moved or something
+-    failed — a heartbeat that printed on every idle tick would bury the
+-    beat that mattered. Counts and ids of RECORDS, never a person."""
+-    interesting = {k: v for k, v in out.items()
+-                   if k != "errors" and v and not (
+-                       isinstance(v, dict) and set(v) <= {"unconfigured"})}
+-    if not interesting and not out["errors"]:
+-        return
+-    log.info("beat: %s", json.dumps(
+-        {**interesting, **({"errors": out["errors"]} if out["errors"]
+-                           else {})}, default=str))
++    """Emit one finite privacy projection; arbitrary beat content stays out.
++
++    Returned is not successful. Counters describe only the named worker return
++    fields, and opaque nested results/error prose/identifiers never enter JSON.
++    This boundary neither changes raw beat results nor qualifies other logs.
++    """
++    projected = _beat_log_projection(out)
++    if projected is not None:
++        log.info("beat: %s", json.dumps(projected))
+ 
+ 
+ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,

@@ -1,0 +1,66 @@
+{
+  "scope": "DISABLED static monitoring wait preparation",
+  "predecessor_preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/PREPARATION.json",
+    "bytes": 116806,
+    "sha256": "f7f2f1dfb087c235283c20b3b5e9cdc3ad2276c0ea570d7c86266639d5b149a2"
+  },
+  "predecessor_runner": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/run_db-enabled-v2.py",
+    "bytes": 31797,
+    "sha256": "8fe05cb18275f0bd97b69c6763b7fe4e09c33e7fdc9c4b1ba2e70bda2f105011"
+  },
+  "preserved_outcome": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/OUTCOME-run01.md",
+    "bytes": 7023,
+    "sha256": "85342d1ed29119e2f60ae6e048035c5bf724865d458e67e9ec65ef8273c1fd67"
+  },
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/PREPARATION.json",
+    "bytes": 121114,
+    "sha256": "87ba99d94f566baefbd63d39f5ab5064f4a9765e69eb0eab5126912e3369a495"
+  },
+  "selection": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/SELECTION.json",
+    "bytes": 65138,
+    "sha256": "c8b4eb22ab0d60d7ef3c343cadca867d20746ecb630c0ec158aa9e429020a0be"
+  },
+  "sampler": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/wait_sampler.py",
+    "bytes": 9536,
+    "sha256": "348175972ead4f5bb43512c194849322a05fb6ad7b57d188c515d2848614d2ab"
+  },
+  "runner": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/run_db.py",
+    "bytes": 35112,
+    "sha256": "fead23067a17b4f41f63dec8fdf067bbbfb66fa9fcb969ca70d5d3811fcdee2c"
+  },
+  "patches": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/sampler.patch",
+      "bytes": 9823,
+      "sha256": "675ec4ad0dc7b8732ecc3d77d59f0e71e554852d02dbac6625c740027d545291"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/launcher.patch",
+      "bytes": 7881,
+      "sha256": "f29d65e8b8ab6ea36baa00d467559f5bc8123b4e50c8590122ce10bc9497306c"
+    }
+  ],
+  "explanation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/README.md",
+    "bytes": 5783,
+    "sha256": "c11c670465213c88761b31d542a8987b9435aecc70cc3d27d75193a2a666f515"
+  },
+  "static": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/STATIC.json",
+    "bytes": 842,
+    "sha256": "2c53ca58c72eb608e7e20788116371551bd272f33c8345f9a2910d62df8fa770"
+  },
+  "readiness": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/MAKER-READINESS.md",
+    "bytes": 1196,
+    "sha256": "b86dac67a311afb0cd7724641ad2a682f9a82125cfb7ff4b55ea3914a2a31760"
+  },
+  "execution_enabled": false
+}

@@ -1,0 +1,19 @@
+{
+  "status": "Final candidate marker correction; supersedes candidate hashes in prompt-candidate-digests.json. Historical candidate bytes retained in the two named draft files. All texts remain unratified.",
+  "reason": "The direct founder question focused on first-person disclosures without establishing a first-person-only exclusion. The public choice/reserved packet uses an unqualified report/disclosure marker. The narrowed draft was an agent interpretation; restoring the proposed unqualified marker avoids inventing an exclusion.",
+  "changes": {
+    "U1": {
+      "superseded_draft_file": "U1-FIRST-PERSON-DRAFT.txt",
+      "old_sha256": "3ff26907c7d0d4e9bd48455f84be05b7031770230d2ae4ca64f5c0d5b4322d15",
+      "current_file": "U1-TURN-CANDIDATE.txt",
+      "current_sha256": "0fb946ecd7b27536549e2256b1a1631dda38bb7f67ae17a0afb3824a6dc19dae"
+    },
+    "U4": {
+      "superseded_draft_file": "U4-FIRST-PERSON-DRAFT.txt",
+      "old_sha256": "3144ab0cdf87f9d16c142f88d12bfee2c7fe70a8a2a2ec21d63d1f696f0c84aa",
+      "current_file": "U4-TURN-CANDIDATE.txt",
+      "current_sha256": "c1036ae27a6e8b8bac2cc9bc281d20eddd36729556ec04888a853bcadab37548"
+    }
+  },
+  "context_header_sha256": "df52e0161f689d7d846d35830a172deba9c03000ca43e0155e52c7c258a4b35a"
+}

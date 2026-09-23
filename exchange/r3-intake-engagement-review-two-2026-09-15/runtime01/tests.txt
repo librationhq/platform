@@ -1,0 +1,50 @@
+test_pending_ground_cannot_be_folded_on_an_unrelated_card (probe_subject_association.SubjectAssociation.test_pending_ground_cannot_be_folded_on_an_unrelated_card) ... FAIL
+test_untouched_receipt_time_ground_folds_with_its_null_subject (probe_subject_association.SubjectAssociation.test_untouched_receipt_time_ground_folds_with_its_null_subject) ... ok
+test_changed_ground_payload_is_not_accepted_as_the_original_fact (probe_subject_association.SubjectAssociation.test_changed_ground_payload_is_not_accepted_as_the_original_fact) ... ok
+test_affirmative_input_allowed_by_fixed_client_has_a_receipt (probe_affirmative_whitespace.AffirmativeWhitespace.test_affirmative_input_allowed_by_fixed_client_has_a_receipt) ... FAIL
+
+======================================================================
+FAIL: test_pending_ground_cannot_be_folded_on_an_unrelated_card (probe_subject_association.SubjectAssociation.test_pending_ground_cannot_be_folded_on_an_unrelated_card)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-two-2026-09-15/probe_subject_association.py", line 69, in test_pending_ground_cannot_be_folded_on_an_unrelated_card
+    self.assertEqual(wrong, [], 'Actual fold published this receipt-time ground under a different card subject.')
+AssertionError: Lists differ: [(UUID('4277fb2f-3f57-45f7-8ae1-123a326bf7[469 chars]1'})] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+(UUID('4277fb2f-3f57-45f7-8ae1-123a326bf77a'), UUID('8d05433c-4dc7-46f6-902d-b1df10f9fc68'), UUID('055020d7-9a47-4da0-a4f4-b0ba29dc4af0'), 'redirect.engaged', {'scope': {'kind': 'intake_receipt', 'receipt_id': '8854b3f5-32bc-4bdb-95eb-1dcb77abd615'}, 'revision': 1, 'ground_id': '84711a20-bd37-4884-a7bb-f0fefde15e9e', 'generation': 'r3-intake-receipt/v1', 'receipt_id': '8854b3f5-32bc-4bdb-95eb-1dcb77abd615', 'engagement_id': 'bacc7081-8883-4c75-8351-4a570b0d3bae', 'decision_generation': 'r3-receipt-entry/v1'})
+
++ []
+- [(UUID('4277fb2f-3f57-45f7-8ae1-123a326bf77a'),
+-   UUID('8d05433c-4dc7-46f6-902d-b1df10f9fc68'),
+-   UUID('055020d7-9a47-4da0-a4f4-b0ba29dc4af0'),
+-   'redirect.engaged',
+-   {'decision_generation': 'r3-receipt-entry/v1',
+-    'engagement_id': 'bacc7081-8883-4c75-8351-4a570b0d3bae',
+-    'generation': 'r3-intake-receipt/v1',
+-    'ground_id': '84711a20-bd37-4884-a7bb-f0fefde15e9e',
+-    'receipt_id': '8854b3f5-32bc-4bdb-95eb-1dcb77abd615',
+-    'revision': 1,
+-    'scope': {'kind': 'intake_receipt',
+-              'receipt_id': '8854b3f5-32bc-4bdb-95eb-1dcb77abd615'}})] : Actual fold published this receipt-time ground under a different card subject.
+
+======================================================================
+FAIL: test_affirmative_input_allowed_by_fixed_client_has_a_receipt (probe_affirmative_whitespace.AffirmativeWhitespace.test_affirmative_input_allowed_by_fixed_client_has_a_receipt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-two-2026-09-15/probe_affirmative_whitespace.py", line 39, in test_affirmative_input_allowed_by_fixed_client_has_a_receipt
+    self.assertEqual([item['status'] for item in observations], [200] * 4)
+AssertionError: Lists differ: [200, 422, 422, 200] != [200, 200, 200, 200]
+
+First differing element 1:
+422
+200
+
+- [200, 422, 422, 200]
++ [200, 200, 200, 200]
+
+----------------------------------------------------------------------
+Ran 4 tests in 32.663s
+
+FAILED (failures=2)

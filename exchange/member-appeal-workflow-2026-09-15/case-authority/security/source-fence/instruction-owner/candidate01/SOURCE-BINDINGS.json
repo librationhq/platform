@@ -1,0 +1,77 @@
+{
+  "scope": "T0/off-cliff instruction endpoint owner/source-fence integration; source-only prospective successor",
+  "inputs": [
+    {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/console_api.py",
+      "sha256": "6cca342a713cf81c55b162f3ead897e03229089c1e39bdca217c49160d58cfb2",
+      "read_scope": "Selected full-file parent; imports/_conn/InstructionIn/full instruction endpoint read; other endpoint bodies copied unchanged, not newly qualified."
+    },
+    {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f",
+      "read_scope": "Full existing clean connection/owned transaction helper."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+      "read_scope": "Selected actual signing/verification, cookie dependency and action identity definitions; not an OIDC/provider qualification."
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "read_scope": "Full existing tenant owner/registry/READ COMMITTED helper."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9",
+      "read_scope": "Full unchanged actual entry helper; no runtime qualification."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5",
+      "read_scope": "Full unchanged shared/exclusive row lock and mode schema; no notices in its original set."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+      "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de",
+      "read_scope": "Maker-known frozen full source; supplies selected notice guards/witness. No edits or new SQL execution."
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/candidate01/console_api.py",
+      "sha256": "b6dda3018a5078236a9cb9a94f447593de7691a2cd286a9e8afe6fd2f9278c94"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/candidate01/console_api.patch",
+      "sha256": "f6852285d6be0cc6b568781cd0965b5f300ce3b92c87c6e3a31c68de4227ce9c"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/candidate01/README.md",
+      "sha256": "4788a53b2d401c080f914652fe86df9e10884aee3215566ba2abda37e612a980"
+    }
+  ],
+  "required_module_bindings": {
+    "packages.spine.api.console_api": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/candidate01/console_api.py",
+    "packages.spine.api.db": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+    "packages.spine.api.session": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+    "packages.spine.tenancy": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+    "appeal_security_fence": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py"
+  },
+  "static_checks": {
+    "ast_parsed": true,
+    "only_endpoint_and_two_imports_changed_by_ast": true,
+    "parent_and_all_selected_input_hashes_match": true
+  },
+  "qualification": {
+    "imports_executed": false,
+    "sql_executed": false,
+    "tests_executed": false,
+    "runtime_qualified": false,
+    "whole_router_import_closure_qualified": false,
+    "confession_composition_qualified": false,
+    "current_case_permission_conferred": false,
+    "landing_approval": false
+  },
+  "remaining": "Independent source review and finite runtime/ordinary-role/cookie/wait/rollback evidence required; no outer deadline or commit-time validity claim."
+}

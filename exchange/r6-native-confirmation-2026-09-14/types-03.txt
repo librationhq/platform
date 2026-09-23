@@ -1,0 +1,1 @@
+exchange/r6-native-confirmation-2026-09-14/overlays/candidate-03/web/src/console/ReviewConfirm.test.tsx(91,59): error TS2322: Type '"fictional-new-review"' is not assignable to type '"fictional-task"'.

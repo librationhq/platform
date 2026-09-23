@@ -1,0 +1,42 @@
+{
+  "application_imports": false,
+  "distinct_origins": true,
+  "first_origin": {
+    "anchor_audience_idx": -1,
+    "anchor_card_id": "10000000-0000-4000-8000-000000000005",
+    "source_approval_id": "10000000-0000-4000-8000-000000000003",
+    "source_audience_idx": -1,
+    "source_notice_id": "10000000-0000-4000-8000-000000000002",
+    "source_snapshot_id": "10000000-0000-4000-8000-000000000004"
+  },
+  "function": "safe_view",
+  "identical_nine_field_views": true,
+  "omitted_private_canary": true,
+  "pg": false,
+  "returned_keys": [
+    "snapshot_id",
+    "recipient_count",
+    "criteria_version",
+    "template_release",
+    "template_id",
+    "template_slots",
+    "instruction",
+    "rendered_body",
+    "link_rule"
+  ],
+  "runtime_edits": false,
+  "scope": "one pure-function projection witness, not runtime binding/concurrency/access qualification",
+  "second_origin": {
+    "anchor_audience_idx": 4,
+    "anchor_card_id": "10000000-0000-4000-8000-000000000005",
+    "source_approval_id": "10000000-0000-4000-8000-000000000007",
+    "source_audience_idx": 2,
+    "source_notice_id": "10000000-0000-4000-8000-000000000006",
+    "source_snapshot_id": "10000000-0000-4000-8000-000000000004"
+  },
+  "source": {
+    "basis": "correction45 frozen dependency record",
+    "path": "packages/spine/notify/approval_review.py",
+    "sha256": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412"
+  }
+}

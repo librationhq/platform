@@ -1,0 +1,39 @@
+{
+  "scope": "T0/off-cliff source-only draft entry; no runtime or whole caller integration",
+  "inputs": [
+    {
+      "path": "packages/spine/notify/draft.py",
+      "sha256": "1fefece0fe16584b9ed61590fda5389e061f5cbe78e8483b4f04610a85d8f49d"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+      "sha256": "d04e4b0d17c20ebdb2db4bf19b9d0274ba2c39fe5615183711d322dc75cf4fc6"
+    },
+    {
+      "path": "packages/spine/worker.py",
+      "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+      "sha256": "365f5aa96f7c7d57f222882651a32571dcad0f55428a1c6b344650180f769c69"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.patch",
+      "sha256": "9b7ba452c4b9e6a9ae2d7911d3b311d18015cb561e9b5404dddcaddc2de5e9c1"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/README.md",
+      "sha256": "99d933a4578588f70e4f40a0e5aa63851e0a7456f6cccad9dba1f3d3c62591bc"
+    }
+  ],
+  "static_check": "Only source-fence import and one entry call change the AST; exact diff stored.",
+  "runtime": false,
+  "worker_callers_adapted": false,
+  "whole_function_atomicity_claimed": false
+}

@@ -1,0 +1,66 @@
+{
+  "plan_sha256": "8d90867c35a53867f87e739ebaa7f6de01e82cbb551f6801739262af494c0273",
+  "commands": [
+    {
+      "name": "create_venv",
+      "argv": [
+        "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/bin/python3.12",
+        "-I",
+        "-B",
+        "-m",
+        "venv",
+        "--copies",
+        "/private/tmp/libration-living-loop-runtime-a616srbn/venv"
+      ],
+      "environment": {
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "TMPDIR": "/private/tmp/libration-living-loop-runtime-a616srbn/tmp",
+        "PIP_CONFIG_FILE": "/dev/null",
+        "LANG": "C.UTF-8"
+      },
+      "returncode": 0,
+      "timed_out": false,
+      "reaped": true,
+      "seconds": 2.002963416976854,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "install",
+      "argv": [
+        "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+        "-I",
+        "-B",
+        "-m",
+        "pip",
+        "--isolated",
+        "--disable-pip-version-check",
+        "--no-cache-dir",
+        "install",
+        "--no-index",
+        "--find-links",
+        "/private/tmp/libration-living-loop-runtime-a616srbn/wheels",
+        "--no-deps",
+        "--require-hashes",
+        "--only-binary=:all:",
+        "--no-compile",
+        "--no-input",
+        "--report",
+        "/private/tmp/libration-living-loop-runtime-a616srbn/install-report.json",
+        "-r",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt"
+      ],
+      "environment": {
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "TMPDIR": "/private/tmp/libration-living-loop-runtime-a616srbn/tmp",
+        "PIP_CONFIG_FILE": "/dev/null",
+        "LANG": "C.UTF-8"
+      },
+      "returncode": 0,
+      "timed_out": false,
+      "reaped": true,
+      "seconds": 0.6735074589960277,
+      "output_sha256": "16e48a868373731411380779fee6d594e72b774cd86f57490df3d61079ee7005"
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,13 @@
+# Capture run02 — independent actual outcome
+
+**Ten methods ran: nine passed, one errored during its own fixture setup.** Zero assertion failures, skips or expected failures. The mixed report/DEK test did not reach its 512/513 boundary assertions. This is not a whole-suite pass. Run01's earlier pre-child failure remains preserved.
+
+T0 saved-evidence audit only; no rerun. I read the full test/terminal transcripts and inspected both JSON records, selected identities, native/origin evidence and cleanup. Parent SHA `269ba74906d4c67583e6577829e2d3e951311f3a87adb312f162a42f5a197d3e`; child `47b84947e14ee6e78d28c375eb5d53008b224408d3fa1397d65676149de96041`; tests `d5818ffcf894fc8ad2bf75580d7682de414e6bcdd83d4ab1439629c5c952c119`; terminal `cbf54d487bcbeff9a28a915a5a118dc292f14b3d02ded4cdcf4621e0e74bf346`. Parent-recorded output hashes match.
+
+The actual enabled runner is `a231bba296ae0e73fdac35a441ae8b7340e848408b6dfeb8c242041d7316347b`, selection `f50aeb7a3fedbbd5a37039751e0b07f6d27e715c35abaf0f6dc03a1c3e88538c`. All 134 schema applications completed. The exact ten selected IDs executed against prompts `3c8968ea…`, taxonomy `51f671e8…` and test v3 `fa38cd57…`. Nine passes include all original eight methods and all four actual typed taxonomy-unavailability variants. The contention transcript records capture PID 1075 blocked by actual source writer PID 1073; the test then verified committed content and newer source revision.
+
+The remaining method raises `psycopg.errors.AmbiguousFunction` at test line 428, inside the first DEK seed operation: `generate_series(smallint, smallint)` is not unique. No mixed-budget assertion follows that error. Both bound arguments need explicit integer types; no source limit or product change follows from this fixture error. My static review did not expose that driver-bound overload ambiguity.
+
+Tests took 1.058 seconds; child 2.174 seconds, parent 22.042 seconds, child exit 1. All 349 observed file hashes and 134 applied SQL hashes independently match. Ten selected modules, 388 recorded origins, 14→15 file-bound native images and two explicit host-trust images retain their recorded distinctions. CA observations agree before/after subjects and at cleanup. Input/runtime/startup drift, audit refusals, surviving threads and caches are empty; trace/profile restoration and final host validation are true.
+
+Child reaping and owned-container absence are established. Exact owned container `ed1a41a0e56912a94934264feef13478ee5e9a126e970afc75afca0489fb67e8`, label `7ce008f357a444f5a791852114a3e7a2`, was removed with return 0 and followed by an empty exact-name listing. No result establishes issued receipts, retained-pass orchestration, current authority, real model quality or platform completion.

@@ -1,0 +1,128 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate01/ratify.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/ratify.py
+@@ -276,15 +276,70 @@
+             cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                         "AND card_id = %s FOR UPDATE", (tenant_id, card_id))
+             row = cur.fetchone()
++            # 0123's null means an established act still staged/unfolded,
++            # not every source that the routing guard conservatively holds.
++            # Lock retained pending rows against erasure, actor edits and
++            # publication until this owner completes. X preceded the card
++            # and these source locks; no new claim can enter behind X.
+             cur.execute(
+-                "SELECT (SELECT max(seq) FROM spine.events "
+-                "        WHERE tenant_id = %s AND card_id = %s "
+-                "          AND literal = ANY(%s)), "
+-                "       r.covered, r.prior_source, r.unresolved "
+-                "FROM spine.ratification_source_state(%s, %s) r",
+-                (tenant_id, card_id, list(RATIFICATION_LITERALS),
+-                 tenant_id, card_id))
+-            sealed_seq, covered, prior_source, unresolved = cur.fetchone()
++                """
++                WITH pending AS MATERIALIZED (
++                    SELECT s.staging_id,
++                        CASE WHEN jsonb_typeof(s.payload->'_actor') = 'object'
++                             THEN (s.payload->'_actor') ?& ARRAY['type','ref']
++                              AND (s.payload->'_actor') - ARRAY['type','ref'] = '{}'::jsonb
++                              AND s.payload->'_actor'->>'type' = 'human'
++                              AND jsonb_typeof(s.payload->'_actor'->'ref') = 'string'
++                             ELSE false END AS human_actor,
++                        CASE WHEN jsonb_typeof(s.payload->'_actor'->'ref') = 'string'
++                             THEN s.payload->'_actor'->>'ref' END AS actor_ref
++                    FROM spine.event_staging s
++                    JOIN spine.ratification_staging_sources w
++                      ON w.tenant_id=s.tenant_id AND w.staging_id=s.staging_id
++                     AND w.card_id=s.card_id AND w.literal=s.literal
++                    WHERE w.tenant_id=%(t)s AND w.card_id=%(c)s AND NOT s.folded
++                    ORDER BY s.staging_id FOR SHARE OF s
++                ), unresolved_sources AS MATERIALIZED (
++                    SELECT p.staging_id IS NOT NULL AND o.staging_id IS NULL AS pending,
++                           p.human_actor, p.actor_ref
++                    FROM spine.ratification_staging_sources w
++                    LEFT JOIN pending p ON p.staging_id=w.staging_id
++                    LEFT JOIN spine.event_staging_outcomes o
++                      ON o.tenant_id=w.tenant_id AND o.staging_id=w.staging_id
++                    LEFT JOIN spine.events e
++                      ON e.tenant_id=o.tenant_id AND e.event_id=o.event_id
++                     AND e.fold_staging_id=o.staging_id
++                     AND e.card_id=w.card_id AND e.literal=w.literal
++                    WHERE w.tenant_id=%(t)s AND w.card_id=%(c)s
++                      AND (p.staging_id IS NOT NULL OR e.event_id IS NULL)
++                ), latest AS MATERIALIZED (
++                    SELECT event_id, seq, card_id, literal, fold_staging_id,
++                           actor_type, actor_ref
++                    FROM spine.events
++                    WHERE tenant_id=%(t)s AND card_id=%(c)s
++                      AND literal=ANY(%(literals)s)
++                    ORDER BY seq DESC LIMIT 1
++                )
++                SELECT r.covered, r.prior_source, r.unresolved,
++                       e.seq, e.actor_type, e.actor_ref,
++                       EXISTS (
++                           SELECT 1 FROM spine.event_staging_outcomes o
++                           JOIN spine.ratification_staging_sources w
++                             ON w.tenant_id=o.tenant_id AND w.staging_id=o.staging_id
++                           WHERE o.tenant_id=%(t)s AND o.event_id=e.event_id
++                             AND o.staging_id=e.fold_staging_id
++                             AND w.card_id=e.card_id AND w.literal=e.literal
++                       ) AS sealed_bound,
++                       COALESCE((SELECT jsonb_agg(jsonb_build_object(
++                           'pending', pending, 'human_actor', human_actor,
++                           'actor_ref', actor_ref)) FROM unresolved_sources), '[]'::jsonb)
++                FROM spine.ratification_source_state(%(t)s, %(c)s) r
++                LEFT JOIN latest e ON true
++                """,
++                {"t": tenant_id, "c": card_id,
++                 "literals": list(RATIFICATION_LITERALS)})
++            (covered, prior_source, unresolved, sealed_seq, sealed_actor_type,
++             sealed_actor_ref, sealed_bound, predecessors) = cur.fetchone()
+         if row is None:
+             raise ValueError(
+                 f"card {card_id!r} is not readable in this campus — "
+@@ -299,10 +354,30 @@
+                 f"{_RATIFY_BASES!r}. `triage_review` is the mind asking for a "
+                 "human; `triaged` is the unratified limbo his 2026-08-29 "
+                 "ruling gave a clock and this act gives a lever")
++        # Do not turn terminal quarantine, missing evidence or an explicit
++        # machine attribution into a previous named human act. These are
++        # ordinary-path refusals; every witness and routing hold survives.
++        has_pending = bool(predecessors)
++        if (unresolved != has_pending
++                or (prior_source and sealed_seq is None and not has_pending)
++                or any(not p["pending"] or not p["human_actor"]
++                       or not isinstance(p["actor_ref"], str)
++                       or not has_visible_character(p["actor_ref"])
++                       for p in predecessors)):
++            raise ValueError(
++                "A prior ratification source cannot be classified for this act; "
++                "this act was not recorded.")
++        if sealed_seq is not None and (
++                not sealed_bound or sealed_actor_type != "human"
++                or not isinstance(sealed_actor_ref, str)
++                or not has_visible_character(sealed_actor_ref)):
++            raise ValueError(
++                "The folded predecessor does not establish a named human ratification; "
++                "this act was not recorded.")
+         literal = RATIFICATION_LITERALS[0]
+-        # A captured predecessor survives raw erasure. Its existence does
+-        # not prove a valid past actor, and a new act does not discharge it.
+-        if sealed_seq is not None or prior_source:
++        # Retained pending attribution is a declared source fact, not proof
++        # of authenticated case authority. Never infer an erased past actor.
++        if sealed_seq is not None or has_pending:
+             literal = RATIFICATION_LITERALS[1]
+             # THE POINTER, and `None` is an answer rather than a hole:
+             # ~~the prior act is staged and the chain has not placed it
+@@ -338,9 +413,9 @@
+             # canonical bytes and calls `event_id` a transport identifier
+             # the proof does not cover, so it is the one of the two a
+             # reader-side verifier can actually resolve.
+-            # Candidate retention correction: unresolved durable sources,
+-            # not erasable pending-row count, determine the honest null.
+-            payload["supersedes_seq"] = None if unresolved else sealed_seq
++            # Null only for the retained, named-human, outcome-free pending
++            # sources classified above; quarantine/erasure did not qualify.
++            payload["supersedes_seq"] = None if has_pending else sealed_seq
+         commit_action(conn, tenant_id, card_id, "operator_ratify", payload,
+                       expect_base=base, literal=literal)
+ 

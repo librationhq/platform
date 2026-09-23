@@ -1,0 +1,63 @@
+{
+  "subject_hashes": {
+    "README.md": "922f257c3214d1958e84fa26b1020fa99929140771d9721c1c59e3e4da711492",
+    "run.py": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+    "entry.diff": "ddf15e7c9525536aa0ecd5033e264fad7066d28b6c55e648f512455786d448e5",
+    "source-selection.diff": "21ed596d6897ff87e29338eb8fea30174b1ff5e1d6b032658548ede6494684c8",
+    "manifest.diff": "fff39b5f95e405b6cd538f2261b80a86e7c16e169f2c81ab0fa6aeef5f93dfae",
+    "PREPARATION.json": "4aae5047363acfb64723d4cfe3eb138022aec7ce067fa4f0dcf6ef1082fe72ec",
+    "runtime-sources.json": "6af53aefaae62f2d5857af687aec4a78808d1f3b8e7ec5c52f1952f52fb2024d",
+    "web/src/main.tsx": "3c44e35dcc71529c0dbbf277288555d1df4a26340810ebda43a92ba87bea1dd3",
+    "web/src/VisibilityWitness.tsx": "da64ccf8e1e979e5a8aa2efc5f5104925e45277c722b04d18620bc89b7b6bbde"
+  },
+  "prior_manifest_sha256": "e01b27c82ae95439c5609ff53ce3d584119c6596e25d43f78e4479a409f9b52e",
+  "old_input_entries": 289,
+  "current_input_entries": 294,
+  "all_old_metadata_entries_identical": true,
+  "added_keys": [
+    "layout-web:src/MemberReport.tsx",
+    "layout-web:src/ReportPage.tsx",
+    "layout-web:src/VisibilityWitness.tsx",
+    "layout-web:src/main.tsx",
+    "layout-web:src/tokens.css"
+  ],
+  "removed_keys": [],
+  "changed_web_selection_keys": [
+    "src/MemberReport.tsx",
+    "src/ReportPage.tsx",
+    "src/main.tsx",
+    "src/tokens.css"
+  ],
+  "added_web_selection_keys": [
+    "src/VisibilityWitness.tsx"
+  ],
+  "harness_bytes_equal_parent": true,
+  "harness_lines": 475,
+  "imports": 95,
+  "sql_fixture_entries": 133,
+  "external_bindings": 2,
+  "copied_web_selections": 14,
+  "unchanged_parent_fields": {
+    "imports": true,
+    "sql_order": true,
+    "external_inputs": true,
+    "image": true,
+    "scope": true,
+    "operator_session_binding": true,
+    "limits": true,
+    "cached_package_versions": true,
+    "preserved_parent": true
+  },
+  "new_source_hashes": {
+    "exchange/member-layout-native-rehearsal-2026-09-15/web/src/MemberReport.tsx": "1e8c2c5906cd9405faa350bf526d65cd1c86a06e8b0252a377238fa04e90c3ef",
+    "exchange/member-layout-native-rehearsal-2026-09-15/web/src/ReportPage.tsx": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94",
+    "exchange/member-layout-native-rehearsal-2026-09-15/web/src/VisibilityWitness.tsx": "da64ccf8e1e979e5a8aa2efc5f5104925e45277c722b04d18620bc89b7b6bbde",
+    "exchange/member-layout-native-rehearsal-2026-09-15/web/src/main.tsx": "3c44e35dcc71529c0dbbf277288555d1df4a26340810ebda43a92ba87bea1dd3",
+    "exchange/member-layout-native-rehearsal-2026-09-15/web/src/tokens.css": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52"
+  },
+  "exact_three_approved_source_copies": true,
+  "entry_difference_only_witness_import_sibling_mount": true,
+  "underlying_294_runtime_input_files_rehashed": false,
+  "runtime_execution_count": 0,
+  "review_scope": "Read-only source/hash/JSON comparison; only review-one reports written, no harness/Node/API/DB/browser execution"
+}

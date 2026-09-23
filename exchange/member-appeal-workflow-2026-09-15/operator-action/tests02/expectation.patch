@@ -1,0 +1,11 @@
+--- tests/test_operator_action_independent.py
++++ tests02/test_operator_action_independent.py
+@@ -350,7 +350,7 @@
+         self.assertEqual(self.app.info.transaction_status, TransactionStatus.IDLE)
+         with tenant_transaction(self.app, tenant_id=TENANT):
+             self.assert_401(lambda: self.action(self.app))
+-            self.assert_identity(self.action(self.app, independent))
++            self.assert_identity(self.action(self.app, independent), independent)
+ 
+     def test_backend_lock_timeout_is_not_flattened_and_fixture_privilege_is_narrow(self):
+         with tenant_transaction(self.admin, tenant_id=TENANT):

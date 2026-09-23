@@ -1,0 +1,29 @@
+{
+  "run": 1,
+  "success": true,
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 15.861361082992516,
+  "own_observations": [
+    {
+      "mapped_deferred_failure": null,
+      "response_status": 409,
+      "unsigned": true,
+      "clean_pool": true
+    }
+  ],
+  "replayed_observations": [],
+  "input_count": 275,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "selected": [
+    "probes.IndependentIntegration.test_mapped_deferred_hold_failure_keeps_existing_409_contract"
+  ]
+}

@@ -1,0 +1,248 @@
+{
+  "base": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+  "container": "libration-migration-cure-02be3ffe2e3e",
+  "image": "postgres@sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2",
+  "runner": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/v2/candidate/infra/migrate.sh",
+  "attempts": [
+    {
+      "test": "__main__.ReviewBoundary.test_review_cr_comment_boundary",
+      "label": "case_618ce99a97e3",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: 0001_probe.sql: internal transaction control is unsupported\n"
+    },
+    {
+      "test": "__main__.ReviewBoundary.test_review_empty_ledger",
+      "label": "case_350cf0bbcd4f",
+      "mode": "normal",
+      "returncode": 3,
+      "stdout": "migrate: captured 1 migration files before connecting\n",
+      "stderr": "psql:<stdin>:44: ERROR:  migrate: existing empty ledger; ambiguous history\nCONTEXT:  PL/pgSQL function inline_code_block line 9 at RAISE\n"
+    },
+    {
+      "test": "__main__.ReviewBoundary.test_review_missing_ledger",
+      "label": "case_a081e20d08bd",
+      "mode": "normal",
+      "returncode": 3,
+      "stdout": "migrate: captured 1 migration files before connecting\n",
+      "stderr": "psql:<stdin>:44: ERROR:  migrate: spine exists without its ledger; ambiguous history\nCONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE\n"
+    },
+    {
+      "test": "__main__.ReviewBoundary.test_review_wrong_self_record",
+      "label": "case_a2b78733ee0f",
+      "mode": "normal",
+      "returncode": 3,
+      "stdout": "migrate: captured 2 migration files before connecting\nmigrate: applied 0001_probe.sql sha d6a836f2c57eccb381198ee1bc7f356626af7692241eb6b4a5588b6759e703db\n",
+      "stderr": "psql:<stdin>:106: ERROR:  migrate: 0002 did not self-record exactly once with its placeholder\nCONTEXT:  PL/pgSQL function inline_code_block line 5 at RAISE\n"
+    },
+    {
+      "test": "__main__.ReviewBoundary.test_review_reset_string_mode",
+      "label": "case_5d258db5b765",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: 0001_probe.sql: only SET LOCAL app.tenant_id = literal is supported\n"
+    },
+    {
+      "test": "__main__.ReviewBoundary.test_review_encoding",
+      "label": "case_12ceafbd2b2f",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: parsing/encoding controls and set_config belong to the runner\n"
+    },
+    {
+      "test": "__main__.ReviewBoundary.test_review_connection_failure",
+      "label": "case_b782608357f6",
+      "mode": "normal",
+      "returncode": 2,
+      "stdout": "migrate: captured 1 migration files before connecting\n",
+      "stderr": "psql: error: connection to server at \"localhost\" (::1), port 5432 failed: FATAL:  database \"absent_review_probe_b18b785ef886\" does not exist\n"
+    }
+  ],
+  "observations": {
+    "test_review_cr_comment_boundary": {
+      "result": {
+        "test": "__main__.ReviewBoundary.test_review_cr_comment_boundary",
+        "label": "case_618ce99a97e3",
+        "mode": "normal",
+        "returncode": 1,
+        "stdout": "",
+        "stderr": "migrate: REFUSED: 0001_probe.sql: internal transaction control is unsupported\n"
+      },
+      "committed_effect_survives": "f",
+      "source": "BEGIN;\nCREATE SCHEMA IF NOT EXISTS spine;\nCREATE TABLE IF NOT EXISTS spine.schema_migrations (\n version text PRIMARY KEY, file_sha256 text NOT NULL,\n applied_at timestamptz NOT NULL DEFAULT now());\nCREATE TABLE IF NOT EXISTS spine.probe_effects (id int NOT NULL);\nINSERT INTO spine.probe_effects VALUES (1);\n-- ordinary comment\rCOMMIT; BEGIN;\nSELECT missing_review_boundary_function();\nINSERT INTO spine.schema_migrations (version,file_sha256)\n VALUES ('0001','(computed by the apply harness at apply time)')\n ON CONFLICT (version) DO NOTHING;\nCOMMIT;\n"
+    },
+    "test_review_empty_ledger": {
+      "result": {
+        "test": "__main__.ReviewBoundary.test_review_empty_ledger",
+        "label": "case_350cf0bbcd4f",
+        "mode": "normal",
+        "returncode": 3,
+        "stdout": "migrate: captured 1 migration files before connecting\n",
+        "stderr": "psql:<stdin>:44: ERROR:  migrate: existing empty ledger; ambiguous history\nCONTEXT:  PL/pgSQL function inline_code_block line 9 at RAISE\n"
+      }
+    },
+    "test_review_missing_ledger": {
+      "result": {
+        "test": "__main__.ReviewBoundary.test_review_missing_ledger",
+        "label": "case_a081e20d08bd",
+        "mode": "normal",
+        "returncode": 3,
+        "stdout": "migrate: captured 1 migration files before connecting\n",
+        "stderr": "psql:<stdin>:44: ERROR:  migrate: spine exists without its ledger; ambiguous history\nCONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE\n"
+      }
+    },
+    "test_review_wrong_self_record": {
+      "result": {
+        "test": "__main__.ReviewBoundary.test_review_wrong_self_record",
+        "label": "case_a2b78733ee0f",
+        "mode": "normal",
+        "returncode": 3,
+        "stdout": "migrate: captured 2 migration files before connecting\nmigrate: applied 0001_probe.sql sha d6a836f2c57eccb381198ee1bc7f356626af7692241eb6b4a5588b6759e703db\n",
+        "stderr": "psql:<stdin>:106: ERROR:  migrate: 0002 did not self-record exactly once with its placeholder\nCONTEXT:  PL/pgSQL function inline_code_block line 5 at RAISE\n"
+      }
+    },
+    "test_review_reset_string_mode": {
+      "result": {
+        "test": "__main__.ReviewBoundary.test_review_reset_string_mode",
+        "label": "case_5d258db5b765",
+        "mode": "normal",
+        "returncode": 1,
+        "stdout": "",
+        "stderr": "migrate: REFUSED: 0001_probe.sql: only SET LOCAL app.tenant_id = literal is supported\n"
+      },
+      "committed_effect_survives": "f",
+      "source": "BEGIN;\nCREATE SCHEMA IF NOT EXISTS spine;\nCREATE TABLE IF NOT EXISTS spine.schema_migrations (\n version text PRIMARY KEY, file_sha256 text NOT NULL,\n applied_at timestamptz NOT NULL DEFAULT now());\nCREATE TABLE IF NOT EXISTS spine.probe_effects (id int NOT NULL);\nINSERT INTO spine.probe_effects VALUES (1);\nRESET ALL;\nSELECT 'first\\' || '; COMMIT; BEGIN; --';\nSELECT missing_review_reset_function();\nINSERT INTO spine.schema_migrations (version,file_sha256)\n VALUES ('0001','(computed by the apply harness at apply time)')\n ON CONFLICT (version) DO NOTHING;\nCOMMIT;\n"
+    },
+    "test_review_encoding": {
+      "result": {
+        "test": "__main__.ReviewBoundary.test_review_encoding",
+        "label": "case_12ceafbd2b2f",
+        "mode": "normal",
+        "returncode": 1,
+        "stdout": "",
+        "stderr": "migrate: REFUSED: parsing/encoding controls and set_config belong to the runner\n"
+      },
+      "stored_value": "REFUSED",
+      "expected_value": "caf\u00e9",
+      "source": "BEGIN;\nCREATE SCHEMA IF NOT EXISTS spine;\nCREATE TABLE IF NOT EXISTS spine.schema_migrations (\n version text PRIMARY KEY, file_sha256 text NOT NULL,\n applied_at timestamptz NOT NULL DEFAULT now());\nCREATE TABLE IF NOT EXISTS spine.probe_effects (id int NOT NULL);\nINSERT INTO spine.probe_effects VALUES (1);\nSET client_encoding='LATIN1';\nCREATE TABLE spine.encoding_probe(value text);\nINSERT INTO spine.encoding_probe VALUES ('caf\u00e9');\nINSERT INTO spine.schema_migrations (version,file_sha256)\n VALUES ('0001','(computed by the apply harness at apply time)')\n ON CONFLICT (version) DO NOTHING;\nCOMMIT;\n"
+    },
+    "test_review_connection_failure": {
+      "result": {
+        "test": "__main__.ReviewBoundary.test_review_connection_failure",
+        "label": "case_b782608357f6",
+        "mode": "normal",
+        "returncode": 2,
+        "stdout": "migrate: captured 1 migration files before connecting\n",
+        "stderr": "psql: error: connection to server at \"localhost\" (::1), port 5432 failed: FATAL:  database \"absent_review_probe_b18b785ef886\" does not exist\n"
+      }
+    }
+  },
+  "runner_sha256": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+  "postgres_version": "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+  "runtime_shape": {
+    "Binds": null,
+    "ContainerIDFile": "",
+    "LogConfig": {
+      "Type": "json-file",
+      "Config": {}
+    },
+    "NetworkMode": "none",
+    "PortBindings": {},
+    "RestartPolicy": {
+      "Name": "no",
+      "MaximumRetryCount": 0
+    },
+    "AutoRemove": false,
+    "VolumeDriver": "",
+    "VolumesFrom": null,
+    "ConsoleSize": [
+      0,
+      0
+    ],
+    "CapAdd": null,
+    "CapDrop": null,
+    "CgroupnsMode": "private",
+    "Dns": null,
+    "DnsOptions": [],
+    "DnsSearch": [],
+    "ExtraHosts": null,
+    "GroupAdd": null,
+    "IpcMode": "private",
+    "Cgroup": "",
+    "Links": null,
+    "OomScoreAdj": 0,
+    "PidMode": "",
+    "Privileged": false,
+    "PublishAllPorts": false,
+    "ReadonlyRootfs": true,
+    "SecurityOpt": null,
+    "Tmpfs": {
+      "/tmp": "rw,nosuid,nodev",
+      "/var/lib/postgresql": "rw,nosuid,nodev,size=512m",
+      "/var/run/postgresql": "rw,nosuid,nodev"
+    },
+    "UTSMode": "",
+    "UsernsMode": "",
+    "ShmSize": 67108864,
+    "Runtime": "runc",
+    "Isolation": "",
+    "CpuShares": 0,
+    "Memory": 1073741824,
+    "NanoCpus": 2000000000,
+    "CgroupParent": "",
+    "BlkioWeight": 0,
+    "BlkioWeightDevice": [],
+    "BlkioDeviceReadBps": [],
+    "BlkioDeviceWriteBps": [],
+    "BlkioDeviceReadIOps": [],
+    "BlkioDeviceWriteIOps": [],
+    "CpuPeriod": 0,
+    "CpuQuota": 0,
+    "CpuRealtimePeriod": 0,
+    "CpuRealtimeRuntime": 0,
+    "CpusetCpus": "",
+    "CpusetMems": "",
+    "Devices": [],
+    "DeviceCgroupRules": null,
+    "DeviceRequests": null,
+    "MemoryReservation": 0,
+    "MemorySwap": 2147483648,
+    "MemorySwappiness": null,
+    "OomKillDisable": null,
+    "PidsLimit": 128,
+    "Ulimits": null,
+    "CpuCount": 0,
+    "CpuPercent": 0,
+    "IOMaximumIOps": 0,
+    "IOMaximumBandwidth": 0,
+    "MaskedPaths": [
+      "/proc/acpi",
+      "/proc/asound",
+      "/proc/interrupts",
+      "/proc/kcore",
+      "/proc/keys",
+      "/proc/latency_stats",
+      "/proc/sched_debug",
+      "/proc/scsi",
+      "/proc/timer_list",
+      "/proc/timer_stats",
+      "/sys/devices/virtual/powercap",
+      "/sys/firmware"
+    ],
+    "ReadonlyPaths": [
+      "/proc/bus",
+      "/proc/fs",
+      "/proc/irq",
+      "/proc/sys",
+      "/proc/sysrq-trigger"
+    ]
+  },
+  "cleanup": {
+    "returncode": 0,
+    "stdout": "libration-migration-cure-02be3ffe2e3e\n",
+    "stderr": ""
+  }
+}

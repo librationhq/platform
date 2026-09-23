@@ -1,0 +1,30 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/reviewer-one/candidate/web
+
+stdout | ../../probes/public-refusal.test.tsx > public notice401 must not re-revoke the already-unseated Shell into an automatic GET loop
+public401 bounded counts { noticeReads: 7, whoReads: 1, posts: 0 }
+
+ × ../../probes/public-refusal.test.tsx > public notice401 must not re-revoke the already-unseated Shell into an automatic GET loop 69ms
+   → expected 7 to be less than or equal to 4
+ ✓ ../../probes/public-refusal.test.tsx > successful public notice read and deliberate reread do not replace session authority 90ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  ../../probes/public-refusal.test.tsx > public notice401 must not re-revoke the already-unseated Shell into an automatic GET loop
+AssertionError: expected 7 to be less than or equal to 4
+ ❯ ../../probes/public-refusal.test.tsx:36:33
+     34|  for(let i=0;i<8;i++)await act(async()=>{await new Promise(resolve=>se…
+     35|  console.log('public401 bounded counts',w.counts())
+     36|  expect(w.counts().noticeReads).toBeLessThanOrEqual(before+1)
+       |                                 ^
+     37|  expect(w.counts().whoReads).toBe(1);expect(w.counts().posts).toBe(0)
+     38| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  00:15:36
+   Duration  891ms (transform 163ms, setup 0ms, import 283ms, tests 161ms, environment 359ms)
+

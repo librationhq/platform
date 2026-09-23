@@ -1,0 +1,14 @@
+{
+  "cumulative": {
+    "patch_sha256": "bf2fa3282a336882b40a664efea1bf119469b266c4e146e369b4a0d9d51cca6a",
+    "targets": 34,
+    "exit": 0,
+    "all_target_hashes_match": true
+  },
+  "delta": {
+    "patch_sha256": "01494ab5ed534477af55acf35e4082c9155469488d69e5daac4ddd92c3e8169c",
+    "targets": 8,
+    "exit": 0,
+    "all_target_hashes_match": true
+  }
+}

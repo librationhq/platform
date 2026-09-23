@@ -1,0 +1,7 @@
+# V3 first attempt — preserved failure
+
+The root of this v3 packet contains the first attempted needed-grain query and its unchanged evidence. It is rejected as a complete cure. Semantic checks passed, and zero/sparse history work improved, but the dense plan recreated multiplicative work on the other side of the join. At1,024 grains PostgreSQL scanned the needed CTE1,024 times and rejected1,047,552 join pairs; the measured median was136.3775ms versus v2's5.8775ms. The source's independent JSON-type filters badly underestimated history cardinality.
+
+The initial performance harness's plan assertions covered zero-needed history access and unrelated aggregation, but did not yet reject a repeated scan of the needed set. Its successful exit and completed flag establish those narrower checks and equal outputs, not an accepted complete performance cure. The actual dense plans and timings expose the failure and remain unchanged. The12 semantic/writer/fold methods passed in51.432s for this initial source; that result does not qualify a later source.
+
+The separate final/ directory holds the next formulation. It retains strict JSON typing through CASE-valued join keys, rather than independent selectivity filters, and adds explicit plan regression checks against repeated multi-grain needed scans/materialization. It changes no planner setting, schema, index, policy or public response. The next formulation must earn new actual semantic and rotated-profile evidence before any maker freeze or independent review. No predecessor bytes are overwritten.

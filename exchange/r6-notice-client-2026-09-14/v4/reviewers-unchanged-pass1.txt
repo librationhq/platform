@@ -1,0 +1,35 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/v4/probes/web
+
+stdout | src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 409 detail []
+Reviewer malformed refusal actual statuses: {"status":409,"detail":[],"before":["Notice approval · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). The notice action result could not be verified. This attempt will not be repeated here."]}
+
+stdout | src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 422 detail [null,"not a validation issue"]
+Reviewer malformed refusal actual statuses: {"status":422,"detail":[null,"not a validation issue"],"before":["Notice approval · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). The notice action result could not be verified. This attempt will not be repeated here."]}
+
+stdout | src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > refuses a contradictory recorded reason instead of offering confirmation for words the server cannot record from this raw input
+Reviewer contradictory recorded reason rendered: Reload casedrafted, unsigned · urgentNoticeOwnerfacilities-exampleApproved bynot yet — no human has signed this noticeExpiry15:30Delivery honestyNothing has been dispatched for this notice yet.Recipient identities are withheld from this seatwithheld · you act on the audience, not the persondrafted, unsigned · urgentApprove this notice“Public draft words.”3 people in the bound audience · valid until 15:30cap · channel order withheld from this read — not yet on the wireWhy this notice, in your wordsReview notice approvalRefuse this noticeA refusal ends this notice. It can never be signed or sent afterwards.Why you are refusing, in your wordsThe refusal review could not be verified. Review it again before confirming.Review notice refusal
+
+ ✓ src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 409 detail [] 155ms
+ ✓ src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 422 detail [null,"not a validation issue"] 51ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite approve refusal remains visible and named when its row is remounted 146ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite reject refusal remains visible and named when its row is remounted 41ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite approve refusal remains visible and named when its row is absent 38ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite reject refusal remains visible and named when its row is absent 35ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after operator_id changes cannot replace or focus a current sibling draft 35ms
+ ✓ src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > refuses a contradictory recorded reason instead of offering confirmation for words the server cannot record from this raw input 18ms
+ ✓ src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > still allows editing and fresh review after a proper definite 409 53ms
+ ✓ src/console/reviewer-two.test.tsx > independent visit/body race controls > late old completed cannot change a same-UUID renamed actor draft, reread or focus 36ms
+ ✓ src/console/reviewer-two.test.tsx > independent visit/body race controls > late old 401 cannot change a same-UUID renamed actor draft, reread or focus 36ms
+ ✓ src/console/reviewer-two.test.tsx > independent visit/body race controls > current final 401 redacts before a delayed body and its late body cannot retake recovery focus 31ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after handle changes cannot replace or focus a current sibling draft 33ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after display_name changes cannot replace or focus a current sibling draft 30ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after tenant_id changes cannot replace or focus a current sibling draft 35ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after seat changes cannot replace or focus a current sibling draft 31ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > refusal first excludes an already prepared approval within the same native event turn 44ms
+
+ Test Files  2 passed (2)
+      Tests  17 passed (17)
+   Start at  21:34:45
+   Duration  1.29s (transform 169ms, setup 0ms, import 365ms, tests 853ms, environment 1.07s)
+

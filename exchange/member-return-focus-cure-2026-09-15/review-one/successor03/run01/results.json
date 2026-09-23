@@ -1,0 +1,31 @@
+{
+  "commands": {
+    "types": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+      "--project",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-one/successor03/web/tsconfig.json"
+    ],
+    "tests": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+      "run",
+      "--configLoader",
+      "runner",
+      "--config",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-one/successor03/web/vitest.config.mts",
+      "--root",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-one/successor03/web",
+      "--reporter=verbose",
+      "--reporter=json",
+      "--outputFile=/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-one/successor03/run01/vitest.json"
+    ]
+  },
+  "exit_codes": {
+    "types": 0,
+    "tests": 0
+  },
+  "frozen_input_changes": [],
+  "local_input_changes": [],
+  "scope": "Cached finite TypeScript/jsdom only; no native browser, AT, backend or service."
+}

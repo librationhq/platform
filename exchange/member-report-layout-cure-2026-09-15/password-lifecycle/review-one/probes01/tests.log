@@ -1,0 +1,16 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/review-one/web
+
+ ✓ src/ReviewerLayout.test.tsx > keeps the exact uncertain request and transport body through opening and closing sign-in 154ms
+ ✓ src/ReviewerLayout.test.tsx > disposal closes real owner state and removes report, credentials and all recovery actions 22ms
+ ✓ src/ReviewerLayout.test.tsx > failed logout removes old report and keeps truthful error and recovery outside the new collapsed disclosure 28ms
+ ✓ src/ReviewerLayout.test.tsx > does not revive an unsent password after refreshed member context removes the credential form and later logout restores it 31ms
+ ✓ src/ReviewerCredentialFocus.test.tsx > keeps ordinary focus and incremental typing, then submits that exact credential without retaining it 125ms
+ ✓ src/ReviewerCredentialFocus.test.tsx > clears on window return and completed context without taking focus from a deliberately focused credential control 36ms
+
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+   Start at  20:45:06
+   Duration  1.48s (transform 42ms, setup 0ms, import 181ms, tests 398ms, environment 770ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/review-one/probes01/vitest.json

@@ -1,0 +1,33 @@
+{
+  "verdict": "REFUSED \u2014 P1 inherited current-response authorization dependency",
+  "subject": {
+    "README.md": "e2ff22f1b3abed33824e9585772a08fd08af5a7326d9453add41e423d5683c66",
+    "source-manifest.json": "6e915a77f357fa886ecf929790d3ead7a4927bc8e570fff93a8ca15f840516d2",
+    "candidate.patch": "20b6b6b4a5f5b4e75e69f4c18bba2f61967dbc31a083f645368805227df27d3e",
+    "evidence-manifest.json": "df308ea3c961a9a450e400f6cc282b61a1dbc23ad73b4b005eeea3390dedfd61"
+  },
+  "evidence": {
+    "REPORT.md": "0672672d54be6ba686d39f9a6e596bb8ccf2aa63725186ddb47203f959d9f205",
+    "source_check.py": "819b4d216fa319802ee43eb509211551a1cb2f18744408aad1c3b46166bc7b8c",
+    "source-check.json": "986a39c9480273061551d90c463904b3deae4f2d628f41a2e244fc98e2aac380",
+    "source-launch.txt": "c8f0dc3784363afc068f3375be853b162a29d803cc43428b3abe6187addcbcff",
+    "reconstruction.txt": "869811019ab5a925b3ff93ec9741c8ae64851b06adbc23e8fdabfbbd90c15b8e",
+    "integrity.txt": "66f7a06e09c59d3234e8c2f9cc9bcd8c76c2121cec9248ea067d90d5273f3b32",
+    "run_env.py": "1956e3c2e99d749a90ae202cc8b243e13681fc55fe977627c1637538f43a26b4",
+    "run.py": "e4461f4cdbec9fa8ed78725b073532cbe9f277fba98d20c9d59dfed4722d9ee2",
+    "probes.py": "223911ea5b8cd5d4e18a4e1501d235bf9f20b4d19aa3cda9ede8f506751a2bcb",
+    "ancestry-check.json": "bf3e47a1297fda08e0a4eb93a37380f9c1d61805ebc293cd0214d51089fe090f",
+    "candidate-launch.txt": "9de4a4937ca4ca6af9e03aa1935af4dcdb465f02eed84b072250ffaf688df13a",
+    "baseline-launch.txt": "0233eb9d3865925bf05fbb56703f618328f4b84857ea557dcff2118d9bf480c1",
+    "candidate01/inputs.json": "63854207591f7aa8b9e79bc27cf9776b57f620818b7b1d73fee07025851323ad",
+    "candidate01/runtime-sources.json": "33342a27c7dab2cd2a091f4c177a1c48dda0b652cebc143880b8b9c6b2bb3066",
+    "candidate01/results.json": "cf28f0fc0dc709b46f79160055076c5df7ec8484363eef767456bfb148105926",
+    "candidate01/tests.txt": "4c4208667f51ee1ac1a67605140edb10a7e0405fcac3744c6e7355e9e8916d9b",
+    "baseline01/inputs.json": "e7fc743cf2e8c6f81922134598a0d13ddf04a32bf134b2780dac319c0d954cd2",
+    "baseline01/runtime-sources.json": "7d14778439529cafcf12eaf48ee62b294d3b27778747b4409df8bc736cdfda06",
+    "baseline01/results.json": "4ef72c4011be01780a445a7bc2b2b3063c9c030e9a557b5bee5c8a58b5574a03",
+    "baseline01/tests.txt": "0b925023065431d9fd2e37a2cb6081c0ed46e2ae2d92e67da031e555bce88225"
+  },
+  "worker_absent": true,
+  "authorship": "Reviewer authored no current three-target changes or either reused method. No peer final reports read."
+}

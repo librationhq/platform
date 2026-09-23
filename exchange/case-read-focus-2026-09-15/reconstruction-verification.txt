@@ -1,0 +1,6 @@
+{
+  "own-delta.patch": "fea9824721f4b593c8c05ef0b7d6eb7a5e7a201b82ebd2bef01c517f3e40b393",
+  "candidate.patch": "23ac1239e7a118e9d0d84a4f7fbe19e855d8a73de9f3796f54f76bc9fb20dae4",
+  "source-manifest.json": "6dfc13885d2c01e6457a41f26afe3b6bbcf74687715214b90e9165d9ed6c7328"
+}
+Both patches reconstruct all60 exact targets.

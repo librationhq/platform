@@ -1,0 +1,1454 @@
+--- a/web/src/console/Holds.tsx
++++ b/web/src/console/Holds.tsx
+@@ -1,182 +1,19 @@
+-import { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react'
+-
+-import {GUARDED_ADMISSION, useGuardedSession} from './consoleSession'
+-import type {Seat, SessionBoundary} from './consoleSession'
+-export type {Seat} from './consoleSession'
++import { createContext, useContext, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
++import { hasVisibleCharacter } from './reason'
++import { GUARDED_ADMISSION, useGuardedSession } from './consoleSession'
++import type { Seat, SessionBoundary } from './consoleSession'
++import { ReviewConfirm } from './ReviewConfirm'
++import type { ConfirmationResult } from './ReviewConfirm'
++import { isActionRefusal } from './actionResponse'
++import { actorKey, copyActor } from './freezeReview'
++import { CHANGED, INVALID, UNAVAILABLE, UNKNOWN, PRIOR, PENDING, REFUSAL_STATUSES,
++  consequence, finalBody, finalUrl, labels, parseHolds, parseResult, parseReview,
++  recordedActor, reviewCard, reviewTarget, reviewUrl, sameId, targetKey, validReason } from './holdsReview'
++import type { Act, CardHolds, HoldsReview, Proposal, Result } from './holdsReview'
+ const SessionRefusal = createContext<(() => void) | undefined>(undefined)
+-
+-import { hasVisibleCharacter } from './reason'
+-
+-// THE HOLDS — what keeps THIS card open, and the four acts that let a named
+-// human release each one (THE LAST MILE · arc 1; founder ruling in council,
+-// 2026-08-29: **"close the loop before deploying it"**).
+-//
+-// WHAT THIS ENDS. `console_api.py` carried the finding in its own words:
+-// *"No emergency card in this platform's history has ever reached a
+-// terminal."* `statespec/model.py::terminals_unblocked` has FOUR clauses and
+-// every one of them had a performer somewhere and a button NOWHERE:
+-//
+-//   1. the emergency overlay — `triage/release.py::confirm_handoff`, a route
+-//      since M5a, and nothing under web/src ever called it;
+-//   2. the obligation — `protect.obligation_discharged`, ratified in 0002,
+-//      given its columns by 0003, and performed by NOTHING AT ALL until
+-//      `packages/spine/protect.py` landed with this lane;
+-//   3. the live notice — `notify/lifecycle.py::resolve_notice`, written at
+-//      D6, zero non-test callers, no route;
+-//   4. the open clock — `escalation.py::resolve_stale_task`, a route since
+-//      floor 4's engine, and nothing under web/src ever called it.
+-//
+-// So every emergency card whose deflection was rendered sat at
+-// `contact_attempted` forever, and an operator staring at a card that would
+-// not close had no surface that could even NAME which clause held it. Read:
+-// `GET /api/console/cards/{id}/holds` (`console/holds.py`, gated — born
+-// beside its acts, so a 401 is an ORDINARY answer here, handled as the amber
+-// admission and never the calm).
+-//
+-// **IN THE ESCALATIONS GRAMMAR, by C5-8's own standard** (the quarantine's,
+-// Storm's and the dispatcher lane's precedent): rows are `.esc` inside
+-// `.card.esccard`, kicker `.esckick`, mono headline `.escwho`, meta
+-// `.escmeta`, act `.escact`, calm `.esccalm`, admission `.escrefused` — one
+-// rule per atom, the amber-never-alarm guard inheriting by construction. The
+-// ONE class this screen adds is `.holds`, the section wrapper every sibling
+-// declares, given the siblings' own shared rule and nothing else.
+-//
+-// **CARD-SCOPED, unlike its three lane siblings**, so it stands with the
+-// case-room and the ledger on the same `?card=` and renders nothing at all
+-// when no card is asked for (§7.1: nothing to show is nothing shown).
+-//
+-// **IT REPORTS, IT DOES NOT PROMISE.** There is no "this card can now close"
+-// anywhere on this screen, deliberately. Releasing every hold on an `active`
+-// card still leaves it with no act to fire — of the ~~five~~ **SIX**
+-// terminal-committing actions the statespec declares, exactly ONE has a
+-// production caller (`early_not_campus`, the triage disposition) — so a
+-// surface that promised a close would be lying about the very thing this
+-// lane came to fix. It says which holds stand and which are clear, and
+-// stops.
+-//
+-// (**SIX, corrected 2026-08-30 on the door's F8**, old word kept because
+-// HOW it slipped is the lesson: `reterminalize` carries the terminal gate
+-// INLINED rather than calling `terminals_unblocked`, so a census over the
+-// function's NAME cannot see it. It has no caller either — the conclusion
+-// stands and only the count moved. **AND THE PROMISE LEAK WAS REAL:** the
+-// clock act's weight-note used to end "— the card clears only when its last
+-// open clock closes", a necessary condition that reads at 2 AM as a
+-// sufficient one. Struck on F10, at its site.)
+-//
+-// **⚠ TO THE NEXT BUILDER, NOT TO THE OPERATOR: TWO OF THESE FOUR HOLDS ARE
+-// ADVISORY AT THE WRITE.** `route/apply.py::commit_action` evaluates an act's
+-// guard against a default-axes fiction, so `terminals_unblocked` never fires
+-// inside the engine; the DATABASE is the only enforcement layer and it
+-// enforces exactly two of the four — 0003's `overlay_blocks_terminals` and
+-// 0115's `stale_blocks_terminals`. The discharge law over `spine.audiences`
+-// (I1) and terminals-clean over `spine.notices` (I5) have no constraint at
+-// all, so a card CAN terminate over an unserved audience or a live notice.
+-// `test_console_holds.py` pins that as a driven witness.
+-//
+-// **THIS SCREEN DOES NOT SAY SO, AND THE OMISSION IS A DECISION.** All four
+-// ARE holds in the statespec, which is the law this surface reports; that
+-// two of them are unenforced is a defect in the STORE, not a fact about the
+-// operator's duty. Printing "two of these are optional" would invite a human
+-// to skip the obligation the discharge law exists to make someone own. The
+-// gap belongs on the founder's sheet and in this comment, not on a screen
+-// where it reads as permission.
+-//
+-// **THE TWO STATES WITH NO HUMAN ACT SAY SO RATHER THAN OFFERING A BUTTON
+-// THE STORE WOULD REFUSE.** An `engaged` overlay is waiting on the MACHINE's
+-// half (the deflection rendered to the person), and an `approved` or
+-// `dispatching` notice is ended by another act or by the wire. Each renders
+-// as an honest sentence with no ceremony under it.
+-//
+-// **⚑ FLAGGED, NOT SMUGGLED (§11-A42, the Storm / quarantine / dispatch
+-// precedent): every HUMAN sentence and label on this screen is
+-// machine-authored and unratified, and ~~the arc report lists every one of
+-// them for his hand~~ `sheets/HOLDS_LANE_SENTENCES_FOR_RATIFICATION.md`
+-// lists every one of them for his hand** — the calm, the amber LEAD, the
+-// 401 sentence, the no-record and read-fail fallbacks, the four group
+-// headers, the kickers (the audience kicker in BOTH of its states), the
+-// meta words (the audience meta in both, the notice meta in both), the two
+-// no-act sentences, the unsigned imperatives, the four hold labels, the
+-// four accountability smalls, the four weight-notes with their wmetas, the
+-// four well labels, the four act-refusal fallbacks, and the section's aria
+-// label. Chrome, not wire words; none claims a person was told anything.
+-//
+-// **THE POINTER WAS THE PROCESS DEFECT (the door's F7), and it is cured
+-// here rather than argued.** "The arc report" is not a document his hand
+-// can reach: the Storm / quarantine / dispatch precedent landed the
+-// candidate sentences on repo SHEETS, and a repo-wide grep for these
+-// strings returned this file and nothing else. The sheet now exists beside
+-// `sheets/SENTENCES_FOR_RATIFICATION_2026-08-29.md`. Nothing FORCED it —
+-// this surface sits outside `test_console_panel_sentences.py`'s four
+-// guarded surfaces — and the door was right that the sheet is exactly where
+-// F2, F3 and F5 would have been caught before shipping, because writing a
+-// sentence out beside "what a wrong word costs at 2 AM" is that review.
+-
+-/** The wire contract, mirroring `console/holds.py`'s models — typed so a
+- *  field the read renames breaks this file rather than blanking the surface
+- *  (the siblings' fixture-honesty rule). */
+-export type AudienceHold = { audience_idx: number; status: string }
+-export type NoticeHold = {
+-  notice_id: string
+-  // WHICH SLOT THIS NOTICE STANDS TO — the field that lets an audience row
+-  // ask the same question `protect.py`'s CAS asks before it refuses (F3).
+-  audience_idx: number
+-  state: string
+-}
+-export type TaskHold = { task_id: string; kind: string; opened_at: string }
+-export type CardHolds = {
+-  card_id: string
+-  overlay: string
+-  live_overlays: string[]
+-  unserved: AudienceHold[]
+-  in_flight: NoticeHold[]
+-  open_tasks: TaskHold[]
+-}
+-
+-/** WHO IS AT THE SEAT — the server's own answer, passed down from the
+- *  shell's whoami. Structurally identical to the siblings' `Seat` and
+- *  deliberately NOT imported from one (reaching into a sibling component is
+- *  the coupling the house declines). A LABEL ONLY: the name the server
+- *  records comes from the signed cookie, and nothing here can name one. */
+-// A full witnessed seat comes from the Shell; a display label is not admission.
+-
+-/** THE ELAPSED AGE — the siblings' helper, body-identical (NaN gives '',
+- *  clamped at 0, LARGEST UNIT ONLY; `Escalations.tsx` carries the whole
+- *  argument for the coarse rung). Kept local, the house's own convention. */
+-function age(iso: string): string {
+-  const opened = new Date(iso).getTime()
+-  if (Number.isNaN(opened)) return ''
+-  const mins = Math.max(0, Math.floor((Date.now() - opened) / 60000))
+-  if (mins < 60) return `${mins}m`
+-  const hours = Math.floor(mins / 60)
+-  if (hours < 24) return `${hours}h`
+-  return `${Math.floor(hours / 24)}d`
+-}
+-
+-/** THE ONE OVERLAY STATE A HUMAN MAY MOVE — §5.8's order is engaged, then
+- *  contact attempted, then handoff confirmed, and `confirm_handoff`'s CAS
+- *  admits only the middle one. Spelled once, here, so no panel below can
+- *  offer the ceremony from the wrong state. */
+ const RELEASABLE_OVERLAY = 'contact_attempted'
+-
+-/** THE ONE NOTICE STATE A HUMAN MAY END HERE — `_end_notice`'s `resolve`
+- *  row moves from `notice_active` and nowhere else. An `approved` notice is
+- *  recalled by the case-room's withdrawal; a `dispatching` one is mid-wire. */
+-const RESOLVABLE_NOTICE = 'notice_active'
+-
+-/** THE HOLD'S DURATION (§7.5) — the SAME number as `--dur-hold-sign` and as
+- *  every sibling's `HOLD_MS`; `test_console_design.py::test_the_CLOCK_THAT_
+- *  COMMITS_matches_the_ring_it_draws` collects every one and holds them all
+- *  equal to the token. Reduced motion does not touch it — the ring carries
+- *  `data-safety-motion` and this timer is plain JS; it is deliberation time,
+- *  not decoration. */
++// Legacy handoff remains outside the three R6 consumers; selected R3 is still owed.
+ export const HOLD_MS = 900
+-
+-/** THE CEREMONY, SHARED BY THIS LANE'S FOUR ACTS — §7.5 exactly, the
+- *  `SignPanel` / `ResolveAct` / `Dispatch.tsx` precedent: pointer-hold or
+- *  Space-hold and NEVER Enter, an early release committing nothing, the
+- *  900ms ink ring on the fill face, the `.fill small` accountability line
+- *  naming the human, the weight-note beside it. One local component so a
+- *  second dialect of the hold is impossible on this surface. */
+ function HoldToSign(
+   { ready, label, small, weightId, onCommit, children }:
+   { ready: boolean; label: string; small: string; weightId: string
+@@ -384,326 +221,213 @@
+   )
+ }
+ 
+-/** HOLD 2 · THE OBLIGATION (D-059's discharge law). One ratified audience
+- *  still owed a notice. The act ends an obligation that is STILL OWED — an
+- *  audience a notice already served is ended by the notice, not by a
+- *  human's excuse, and the store refuses to blur the two.
+- *
+- *  **AND `unserved` MEANS TWO DIFFERENT THINGS, WHICH IS WHY THIS ROW ASKS
+- *  WHETHER A NOTICE IS LIVE ON ITS SLOT** (the door's F3, 2026-08-30). The
+- *  audience row goes `unserved → served` only when a notice reaches its
+- *  honest lifecycle end, so for the WHOLE live window — approved,
+- *  dispatching, `notice_active` — the column still reads `unserved` while a
+- *  notice is standing to those very people. This row used to print *"this
+- *  campus has not told these people and has not said why not"* in that
+- *  state, four inches above the notice row saying its dispatch was live,
+- *  with `Hold to discharge the obligation` immediately beneath it. That is
+- *  the NORMAL mid-incident card, and at 2 AM the operator who believes the
+- *  first sentence reaches for the adjacent button.
+- *
+- *  `protect.py`'s CAS now refuses that discharge — but a refusal an
+- *  operator has to earn by pressing the wrong button is a worse surface,
+- *  not a fixed one. So the row asks the same question the store asks, from
+- *  the same read (`NoticeHold.audience_idx`), and where a notice is live it
+- *  says what is true and points one row down at the act that IS lawful:
+- *  resolving the notice serves this audience and clears both holds. The
+- *  ceremony is withheld exactly the way this screen already withholds it
+- *  from an `engaged` overlay and an `approved` notice — "the states with no
+- *  human act SAY SO rather than offering a button the store would refuse."
+- */
+-function AudienceRow(
+-  { cardId, a, live, seat, onActed }:
+-  { cardId: string; a: AudienceHold; live: boolean; seat: Seat | null
+-    onActed: () => void },
+-) {
+-  return (
+-    <div className="esc">
+-      {/* ⚑ */}
+-      <div className="esckick">
+-        {live
+-          ? 'obligation · a notice is standing to these people'
+-          : 'obligation · a notice is still owed'}
++function Field({ label, children }: {label:string;children:React.ReactNode}) {
++  return <dl className="contactreview"><dt>{label}</dt><dd>{children}</dd></dl>
++}
++function ReviewFacts({review:r}:{review:HoldsReview}) {
++  const card=reviewCard(r)
++  return <div className="contactreview">
++    {card!==null && <Field label="Card reference"><span className="mono">{card}</span></Field>}
++    {r.act==='audience_discharge' && <>
++      <Field label="Audience slot">{r.target.audience.audience_idx}</Field>
++      <Field label="Current obligation status">{r.target.audience.status}</Field>
++      <Field label="Resulting obligation status">{r.proposal.audience_status}</Field>
++      <Field label="In-flight notices on this slot">{r.target.in_flight.length}</Field>
++    </>}
++    {r.act==='notice_resolve' && <>
++      <Field label="Notice reference"><span className="mono">{r.target.notice.notice_id}</span></Field>
++      <Field label="Audience slot">{r.target.notice.audience_idx}</Field>
++      <Field label="Current notice state">{r.target.notice.state}</Field>
++      <Field label="Resulting notice state">{r.proposal.notice_state}</Field>
++      <Field label="Current audience status">{r.target.audience.status}</Field>
++      <Field label="Resulting audience status">{r.proposal.audience_status}</Field>
++      <Field label="Queued deliveries to withdraw">{r.target.queued_rows_to_withdraw}</Field>
++      <Field label="Notice content source">{r.target.words.source}</Field>
++      {r.target.words.body!==null ? <Field label="Notice content"><span className="review-reason">{r.target.words.body}</span></Field>
++        : <Field label="Notice content unavailable">{r.target.words.refusal}</Field>}
++      <Field label="Instruction"><span className="review-reason">{r.target.words.instruction??'No instruction recorded.'}</span></Field>
++    </>}
++    {r.act==='stale_resolve' && <>
++      <Field label="Task reference"><span className="mono">{r.target.task.task_id}</span></Field>
++      <Field label="Task kind">{r.target.task.kind}</Field>
++      <Field label="Opened at"><time dateTime={r.target.task.opened_at}>{r.target.task.opened_at}</time></Field>
++      <Field label="Resulting task state">resolved</Field>
++      {r.target.task.card_id!==null && <>
++        <Field label="Recorded card escalation hold">{r.target.stale_pending?'present':'not present'}</Field>
++        <Field label="Recorded hold after this action">{r.proposal.stale_pending?'present':'not present'}</Field>
++      </>}
++      <Field label="Current open tasks">{r.target.open_tasks.map(t=><div key={t.task_id}>
++        <span className="mono">{t.task_id}</span>{' · '}{t.kind}{' · '}<time dateTime={t.opened_at}>{t.opened_at}</time>
++      </div>)}</Field>
++    </>}
++    <Field label="Acting operator">{r.actor.display_name} ({r.actor.handle}) · {r.actor.seat}</Field>
++    <Field label="Operator reference"><span className="mono">{r.actor.operator_id}</span></Field>
++    <Field label="Campus reference"><span className="mono">{r.actor.tenant_id}</span></Field>
++    <Field label="Your reason"><span className="review-reason">{r.proposal.reason}</span></Field>
++    {r.act!=='stale_resolve' && <>
++      <Field label="Reason as recorded"><span className="review-reason">{r.proposal.recorded_reason}</span></Field>
++      {recordedActor(r.actor.handle)!==r.actor.handle && <Field label="Operator handle as recorded"><span className="review-reason">{recordedActor(r.actor.handle)}</span></Field>}
++    </>}
++    <p className="wnote">{consequence(r)}</p>
++  </div>
++}
++function HoldEditor({proposal:p,reason,onReason,prepare,confirm}:{proposal:Proposal;reason:string;onReason:(v:string)=>void;
++  prepare:(p:Proposal)=>Promise<HoldsReview>;confirm:(r:HoldsReview,p:Proposal)=>Promise<ConfirmationResult>}) {
++  const input=useRef<HTMLInputElement & HTMLTextAreaElement>(null),id=useId()
++  const caption=labels[p.act]
++  const editing=<><label className="reasonlabel" htmlFor={id}>{caption[2]}</label>
++    {p.act==='stale_resolve'?<textarea ref={input} id={id} className="reasonin" value={reason} onChange={e=>onReason(e.target.value)}/>
++      :<input ref={input} id={id} className="reasonin" value={reason} onChange={e=>onReason(e.target.value)}/>}
++    {reason&&!validReason(p.act,reason)&&<p className="refused">{p.act==='stale_resolve'
++      ?'Use a visible reason, up to 512 characters.':'Use one visible line of plain text, up to 2000 characters.'}</p>}
++  </>
++  return <ReviewConfirm proposal={p} revision={JSON.stringify([actorKey(p.actor),p.act,p.targetId,p.audienceIdx,reason,p.current])}
++    ready={validReason(p.act,reason)} openLabel={caption[0]} confirmLabel={caption[1]}
++    editing={editing} editFocusRef={input} prepareReview={prepare} renderReview={r=><ReviewFacts review={r}/>}
++    confirmDetails={r=><>signs {r.actor.display_name} ({r.actor.handle}) · reason required</>}
++    onConfirm={r=>confirm(r,p)} onCancel={()=>{}} changedMessage={CHANGED} uncertainMessage={UNKNOWN}
++    preparingMessage="The action review is being read." pendingMessage={PENDING}/>
++}
++type Visit=ReturnType<typeof useGuardedSession>['visit']
++type Origin={visit:Visit;card:string;sequence:number}
++type Attempt={id:number;origin:Origin;review:HoldsReview;kind:'pending'|ConfirmationResult['kind'];message:string;result:Result|null}
++type Draft={origin:Origin;key:string;reason:string}
++/** Stable parent ownership is deliberate: a read is never a receipt, and an
++ * identity change redacts context without clearing a same-tenant target latch.
++ * Navigation/remount durability and historical review proof remain separate. */
++export function Holds({cardId,seat:suppliedSeat=null,sessionVersion=0,onUnauthorized}:
++  {cardId:string;seat?:Seat|null}&SessionBoundary) {
++  const session=useGuardedSession(suppliedSeat,sessionVersion,onUnauthorized,cardId)
++  const {seat,visit}=session
++  const originRef=useRef<Origin>({visit,card:cardId,sequence:0})
++  if(originRef.current.visit!==visit||originRef.current.card!==cardId)originRef.current={visit,card:cardId,sequence:originRef.current.sequence+1}
++  const origin=originRef.current
++  const current=()=>session.current()&&originRef.current===origin
++  const revoke=()=>{if(current()) {const owner=document.activeElement;if(owner&&surface.current?.contains(owner))focusRequest.current={origin,owner,denied:true};session.revoke()}}
++  const [read,setRead]=useState<{origin:Origin;data:CardHolds|null;failed:boolean}>({origin,data:null,failed:false})
++  const [tick,setTick]=useState(0),[drafts,setDrafts]=useState<Draft[]>([]),[records,setRecords]=useState<Attempt[]>([])
++  const attempts=useRef<Attempt[]>([]),serial=useRef(0),readSerial=useRef(0),mounted=useRef(true)
++  const surface=useRef<HTMLElement>(null),admission=useRef<HTMLParagraphElement>(null)
++  const nodes=useRef(new Map<number,HTMLDivElement>()),editorBoundary=useRef<HTMLDivElement>(null),reload=useRef<HTMLButtonElement>(null)
++  const focusRequest=useRef<{origin:Origin;owner:Element;attempt?:number;denied?:boolean}|null>(null)
++  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;readSerial.current++}},[])
++  useEffect(()=>{setDrafts(previous=>previous.filter(d=>d.origin===origin))},[origin])
++  const publish=()=>{if(mounted.current)setRecords([...attempts.current])}
++  const onActed=()=>{if(current())setTick(n=>n+1)}
++  useEffect(()=>{
++    if(!seat)return
++    const id=++readSerial.current
++    void(async()=>{
++      let data:CardHolds|null=null
++      try {
++        const response=await fetch(`/api/console/cards/${cardId}/holds`)
++        if(!current()||id!==readSerial.current)return
++        if(response.status===401)revoke()
++        if(response.status===200)data=parseHolds(await response.json(),cardId)
++      } catch { /* Failed reads cannot reconcile a consequential attempt. */ }
++      if(!current()||id!==readSerial.current)return
++      const owner=document.activeElement
++      if(!data&&owner&&editorBoundary.current?.contains(owner))focusRequest.current={origin,owner}
++      if(data)setDrafts(previous=>previous.filter(d=>d.origin!==origin||available(d.key,data)))
++      setRead({origin,data,failed:data===null})
++    })()
++    // Origin captures exact identity, generation and card; late callbacks use it.
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  },[origin,tick,seat===null])
++  useLayoutEffect(()=>{
++    const request=focusRequest.current;focusRequest.current=null
++    if(!request||request.origin!==origin||(!request.denied&&!current()))return
++    if(!request.owner.isConnected&&document.activeElement===document.body) {
++      if(request.denied)admission.current?.focus()
++      else if(request.attempt!==undefined)nodes.current.get(request.attempt)?.focus()
++      else reload.current?.focus()
++    }
++  },[read,records,origin,seat])
++  const data=seat&&read.origin===origin?read.data:null
++  const tenant=seat?.tenant_id
++  const locked=(key:string)=>attempts.current.some(a=>sameId(a.review.actor.tenant_id,tenant)&&targetKey(reviewTarget(a.review))===key
++    &&a.kind!=='refused')
++  const visible=seat?records.filter(a=>a.origin.visit===visit&&sameId(reviewCard(a.review),cardId)):[]
++  const hidden=seat&&records.some(a=>sameId(a.review.actor.tenant_id,tenant)&&sameId(reviewCard(a.review),cardId)
++    &&a.origin.visit!==visit&&a.kind!=='refused')
++  async function prepare(p:Proposal) {
++    if(!current()||!seat||actorKey(p.actor)!==actorKey(seat)||locked(targetKey(p)))throw new Error(CHANGED)
++    let response:Response
++    try {response=await fetch(reviewUrl(p),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:p.reason})})}
++    catch {throw new Error(UNAVAILABLE)}
++    if(response.status===401)revoke()
++    const body:unknown=await response.json().catch(()=>null)
++    if(!current())throw new Error(CHANGED)
++    if(response.status!==200)throw new Error(REFUSAL_STATUSES.includes(response.status)&&isActionRefusal(response.status,body)&&typeof body.detail==='string'?body.detail:UNAVAILABLE)
++    return parseReview(body,p)
++  }
++  async function confirm(r:HoldsReview,p:Proposal):Promise<ConfirmationResult> {
++    if(!current()||!seat||actorKey(r.actor)!==actorKey(seat)||locked(targetKey(p)))return {kind:'refused',message:PRIOR}
++    try {parseReview(r,p)}catch{return {kind:'refused',message:INVALID}}
++    const a:Attempt={id:++serial.current,origin,review:r,kind:'pending',message:PENDING,result:null}
++    attempts.current.push(a)
++    const owner=document.activeElement
++    if(owner&&editorBoundary.current?.contains(owner))focusRequest.current={origin,owner,attempt:a.id}
++    publish()
++    let outcome:ConfirmationResult={kind:'uncertain',message:UNKNOWN},result:Result|null=null
++    try {
++      const response=await fetch(finalUrl(reviewTarget(r)),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(finalBody(r))})
++      if(response.status===401)revoke()
++      const body:unknown=await response.json().catch(()=>null)
++      if(response.status===200) {result=parseResult(body,r);if(result)outcome={kind:'completed',message:result.message}}
++      else if(REFUSAL_STATUSES.includes(response.status)&&isActionRefusal(response.status,body))outcome={kind:'refused',message:typeof body.detail==='string'?body.detail:'This request was refused. Check the reason and review it again.'}
++    }catch { /* A request may have committed; never offer a blind retry. */ }
++    a.kind=outcome.kind;a.message=outcome.message;a.result=result
++    publish()
++    if(current()&&result){readSerial.current++;setDrafts(previous=>previous.filter(d=>d.origin!==origin||d.key!==targetKey(p)));onActed()}
++    return outcome
++  }
++  function editor(act:Act,targetId:string,audienceIdx?:number) {
++    if(!seat||!data)return null
++    const key=targetKey({act,targetId,audienceIdx})
++    if(locked(key))return null
++    const reason=drafts.find(d=>d.origin===origin&&d.key===key)?.reason??''
++    const p:Proposal={act,targetId,audienceIdx,cardId,actor:copyActor(seat),reason,current:data}
++    return <HoldEditor key={`${origin.sequence}:${key}:${records.filter(a=>a.origin===origin&&targetKey(reviewTarget(a.review))===key).length}`}
++      proposal={p} reason={reason} prepare={prepare} confirm={confirm}
++      onReason={value=>setDrafts(previous=>[...previous.filter(d=>d.origin!==origin||d.key!==key),{origin,key,reason:value}])}/>
++  }
++  const overlayHolds=!!data&&data.live_overlays.includes(data.overlay)
++  const empty=!!data&&!overlayHolds&&!data.unserved.length&&!data.in_flight.length&&!data.open_tasks.length
++  return <SessionRefusal.Provider value={revoke}><section ref={surface} className="holds" aria-label="What holds this card open">
++    {!seat?<p ref={admission} tabIndex={-1} className="escrefused" role="status"><b>what holds this card open could not be read</b>{` — ${GUARDED_ADMISSION}`}</p>:<>
++      <button ref={reload} type="button" className="ghost" onClick={onActed}>Reload holds</button>
++      {read.origin===origin&&read.failed&&<p className="escrefused" role="status"><b>what holds this card open could not be read</b>{' — reload the current record before reviewing an action'}</p>}
++      {visible.map(a=><div key={a.id} className="esc" role="status" tabIndex={-1} ref={node=>{if(node)nodes.current.set(a.id,node);else nodes.current.delete(a.id)}}>
++        <p className="refused">{a.message}</p><ReviewFacts review={a.review}/>
++        {a.result&&<>
++          <Field label="Recorded by"><span className="review-reason">{a.result.actor}</span></Field>
++          <Field label={a.result.record.kind==='event_staging'?'Staging record reference':'Task record reference'}><span className="mono">{a.result.record.kind==='event_staging'?a.result.record.staging_id:a.result.record.task_id}</span></Field>
++          <Field label="Record timestamp"><time dateTime={a.result.at}>{a.result.at}</time></Field>
++          {a.result.record.kind==='event_staging'&&<p>This receipt identifies an event staging record. It does not establish that the event has been folded into sealed evidence.</p>}
++        </>}
++      </div>)}
++      {hidden&&<p className="refused" role="status">{PRIOR}</p>}
++      {empty&&<p className="esccalm">The current read lists no emergency hold, outstanding obligation, in-flight notice or open escalation task. This read does not establish the outcome of a previous request.</p>}
++      <div ref={editorBoundary}>
++        {data&&overlayHolds&&<div className="card esccard"><div className="escwhat">emergency hold · blocks every terminal</div><OverlayRow cardId={data.card_id} overlay={data.overlay} seat={seat} onActed={onActed}/></div>}
++        {data?.unserved.map(a=>{
++          const live=data.in_flight.some(n=>n.audience_idx===a.audience_idx)
++          return <div key={`audience:${a.audience_idx}`} className="esc"><div className="esckick">obligation</div><div className="escwho">audience {a.audience_idx}</div>
++            <p className="escmeta">Current obligation status: <span className="mono">{a.status}</span>. This status does not establish whether anyone was told.</p>
++            {live?<p>A notice on this slot is still in flight. Discharge is unavailable while it remains in flight.</p>:editor('audience_discharge',data.card_id,a.audience_idx)}
++          </div>
++        })}
++        {data?.in_flight.map(n=><div key={n.notice_id} className="esc"><div className="esckick">notice · still in flight</div><div className="escwho">{n.state}</div><div className="escmeta mono">{n.notice_id}</div>
++          {n.state==='notice_active'?editor('notice_resolve',n.notice_id):<p>This notice state has no ending action here.</p>}
++        </div>)}
++        {data?.open_tasks.map(t=><div key={t.task_id} className="esc"><div className="esckick">escalation · open task</div><div className="escwho">{t.kind}</div><div className="escmeta"><span className="mono">{t.task_id}</span>{' · '}<time dateTime={t.opened_at}>{t.opened_at}</time></div>{editor('stale_resolve',t.task_id)}</div>)}
+       </div>
+-      <div className="escwho">{`audience ${a.audience_idx}`}</div>
+-      {/* ⚑ */}
+-      <div className="escmeta">
+-        {'status '}
+-        <span className="mono">{a.status}</span>
+-        {live
+-          ? ' · a notice on this slot has not finished — the record does '
+-            + 'not yet say these people were reached, and it does not say '
+-            + 'they were not. There is nothing to excuse while a notice is '
+-            + 'standing: end the notice below, and this row ends with it'
+-          : ' · this campus has not told these people and has not said '
+-            + 'why not'}
+-      </div>
+-      {!live && (seat
+-        ? (
+-          <ReleaseAct
+-            id={`aud-${cardId}-${a.audience_idx}`}
+-            // ONE template literal, not two concatenated: a caller-census
+-            // greps for the route's shape, and a URL split across a `+`
+-            // reads as UNCALLED to every one of them (measured — this
+-            // arc's own before/after census scored it NO until this line).
+-            url={`/api/console/cards/${cardId}/audiences/${a.audience_idx}/discharge`}
+-            well="Why these people are no longer owed a notice, in your words"
+-            label="Hold to discharge the obligation"
+-            small="discharged"
+-            lead="This campus stops owing these people a notice."
+-            meta={'your ruling, sealed in your name, with your reason — '
+-              + 'never a record that anyone was told'}
+-            seat={seat}
+-            onActed={onActed}
+-          />
+-        )
+-        : <Unsigned act="discharge this obligation" />)}
+-    </div>
+-  )
+-}
+-
+-/** HOLD 3 · THE LIVE NOTICE (§5.9: an in-flight notice blocks the quiet
+- *  exits). Only `notice_active` has a human ending here; the other two
+- *  in-flight states are answered elsewhere and the row says which. */
+-function NoticeRow(
+-  { n, seat, onActed }:
+-  { n: NoticeHold; seat: Seat | null; onActed: () => void },
+-) {
+-  const resolvable = n.state === RESOLVABLE_NOTICE
+-  return (
+-    <div className="esc">
+-      {/* ⚑ */}
+-      <div className="esckick">notice · still in flight</div>
+-      <div className="escwho">{n.state}</div>
+-      <div className="escmeta">
+-        <span className="mono">{n.notice_id}</span>
+-        {' · '}
+-        {/* ⚑ THE READ KNOWS A ROW STATE, NOT A PERSON. This said "people
+-            are reading this notice now" for the few hours between its
+-            writing and the door that read it (F2), and this file's own
+-            read header forbids exactly that: "an audience is a SLOT and a
+-            notice is a DRAFT: the people behind them live in
+-            `delivery_projections`, which this read never touches."
+-            `notice_active` is the DISPATCH MACHINERY's word for itself. */}
+-        {resolvable
+-          ? 'this notice\'s dispatch is live'
+-          : 'this one is not ended here — an approved notice is recalled '
+-            + 'in the case-room, and one already dispatching is on the '
+-            + 'wire, where the honest answer is to wait'}
+-      </div>
+-      {resolvable && (seat
+-        ? (
+-          <ReleaseAct
+-            id={`notice-${n.notice_id}`}
+-            url={`/api/console/notices/${n.notice_id}/resolve`}
+-            well="Why the matter is over, in your words"
+-            label="Hold to resolve the notice"
+-            small="resolved"
+-            lead="The notice stops standing, and its audience ends with it."
+-            meta={'held rows end unsent, with your reason on each — never '
+-              + 'a recall of anything already delivered'}
+-            seat={seat}
+-            onActed={onActed}
+-          />
+-        )
+-        : <Unsigned act="resolve this notice" />)}
+-    </div>
+-  )
+-}
+-
+-/** HOLD 4 · THE OPEN CLOCK (floor 4, 0115's `stale_blocks_terminals`). The
+- *  sweep noticed silence on this card and a named human must answer it — a
+- *  quiet veto may not be buried by closing the card over it. */
+-function TaskRow(
+-  { t, seat, onActed }:
+-  { t: TaskHold; seat: Seat | null; onActed: () => void },
+-) {
+-  return (
+-    <div className="esc">
+-      {/* ⚑ */}
+-      <div className="esckick">escalation · the clock noticed silence</div>
+-      <div className="escwho">{t.kind}</div>
+-      <div className="escmeta">
+-        <span className="mono">{t.task_id}</span>
+-        {' · open '}
+-        <span className="mono">{age(t.opened_at)}</span>
+-      </div>
+-      {seat
+-        ? (
+-          <ReleaseAct
+-            id={`task-${t.task_id}`}
+-            url={`/api/console/stale/${t.task_id}/resolve`}
+-            well="What you did about the silence, in your words"
+-            label="Hold to answer the clock"
+-            small="answered"
+-            lead="This escalation stops waiting."
+-            // ⚑ THE PROMISE IS GONE. The tail read "— the card clears only
+-            // when its last open clock closes" for the few hours between
+-            // its writing and the door that read it (F10). Strictly it is
+-            // a NECESSARY condition; at 2 AM it reads as a SUFFICIENT one,
+-            // and this file's own header disclaims exactly that: "IT
+-            // REPORTS, IT DOES NOT PROMISE." What the record will hold is
+-            // complete without it.
+-            meta="the task keeps your name and your sentence"
+-            seat={seat}
+-            onActed={onActed}
+-          />
+-        )
+-        : <Unsigned act="answer this clock" />}
+-    </div>
+-  )
+-}
+-
+-export function Holds(
+-  { cardId, seat: suppliedSeat = null, sessionVersion = 0, onUnauthorized }: { cardId: string; seat?: Seat | null } & SessionBoundary,
+-) {
+-  const {seat, visit, current, revoke} = useGuardedSession(suppliedSeat, sessionVersion, onUnauthorized, cardId)
+-  const [stored, setData] = useState<CardHolds | null>(null)
+-  const readVisit = useRef(visit)
+-  const data = seat && readVisit.current === visit ? stored : null
+-  const [refused, setRefused] = useState<string | null>(null)
+-  // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
+-  // precedent): what the surface then shows is the RECORD's answer to what
+-  // still holds, read back from the wire.
+-  const [acted, setActed] = useState(0)
+-  const onActed = useCallback(() => {if (current()) setActed((n) => n + 1)}, [current])
+-
+-  useEffect(() => {
+-    if (!seat) return
+-    let live = true
+-    // Cleared before the re-read so an act that lands and a re-read that
+-    // then FAILS cannot render the old holds beside an admission that they
+-    // could not be read.
+-    readVisit.current = visit
+-    setData(null)
+-    setRefused(null)
+-    fetch(`/api/console/cards/${cardId}/holds`)
+-      .then(async (r) => {
+-        if (!live || !current()) return
+-        if (r.status === 401) revoke()
+-        if (r.ok) return r.json()
+-        // The read is gated (born beside its acts), so 401 is an ordinary
+-        // answer meaning one specific thing: this browser has no witnessed
+-        // seat. It rides the amber branch below, NEVER the calm. ⚑
+-        if (r.status === 401) {
+-          throw new Error('no operator is signed in — what holds a card '
+-            + 'open answers only to a witnessed seat')
+-        }
+-        const parsed = await r.json().catch(() => null)
+-        // ⚑ the read-fail fallback — the server's own `detail` first.
+-        throw new Error(parsed?.detail || `the read failed (${r.status})`)
+-      })
+-      // A 200 must carry the WHOLE contract — all three arrays and the
+-      // overlay. A body that parses but is not that shape answered nothing
+-      // in the contract; admit it rather than crash or blank.
+-      .then((got) => {
+-        if (!live || !current()) return
+-        const h = got as CardHolds
+-        if (h && typeof h.overlay === 'string'
+-            && Array.isArray(h.live_overlays)
+-            && Array.isArray(h.unserved) && Array.isArray(h.in_flight)
+-            && Array.isArray(h.open_tasks)) {
+-          setData(h)
+-        } else {
+-          // ⚑
+-          setRefused('the read answered with no record')
+-        }
+-      })
+-      .catch((err: Error) => { if (live && current()) setRefused(err.message) })
+-    return () => { live = false }
+-  }, [cardId, acted, visit, current, revoke])
+-
+-  // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
+-  // materializes when the read lands. No spinner, no skeleton.
+-  if (!seat) return <section className="holds" aria-label="What holds this card open"><p className="escrefused" role="status"><b>what holds this card open could not be read</b>{` — ${GUARDED_ADMISSION}`}</p></section>
+-  if (!data && (!refused || readVisit.current !== visit)) return null
+-
+-  // THE OVERLAY IS A HOLD ONLY WHEN THE STATESPEC SAYS SO, and the read
+-  // carries that set so this file keeps no copy of `OVERLAY_LIVE`.
+-  const overlayHolds = data !== null
+-    && data.live_overlays.includes(data.overlay)
+-  const clear = data !== null && !overlayHolds
+-    && data.unserved.length === 0 && data.in_flight.length === 0
+-    && data.open_tasks.length === 0
+-
+-  return (
+-    // ⚑ the section's name to a screen-reader user.
+-    <SessionRefusal.Provider value={revoke}><section className="holds" aria-label="What holds this card open">
+-      {readVisit.current === visit && refused && (
+-        // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
+-        // calm: an unreadable card reported as free would be the false calm
+-        // the covenant refuses. ⚑ the lead.
+-        <p className="escrefused" role="status">
+-          <b>what holds this card open could not be read</b>
+-          {` — ${refused}`}
+-        </p>
+-      )}
+-
+-      {clear && (
+-        // §7.1 — THE BEST STATE, only ever on a read that ANSWERED with all
+-        // four clauses clear. It says the holds are gone and claims nothing
+-        // about whether an act exists to close this card. ⚑
+-        <p className="esccalm">
+-          Nothing holds this card open — no emergency hold, no obligation
+-          outstanding, no notice in flight, no clock waiting.
+-        </p>
+-      )}
+-
+-      {data && overlayHolds && (
+-        <div className="card esccard">
+-          {/* ⚑ */}
+-          <div className="escwhat">emergency hold · blocks every terminal</div>
+-          <OverlayRow cardId={data.card_id} overlay={data.overlay}
+-                      seat={seat} onActed={onActed} />
+-        </div>
+-      )}
+-
+-      {data && data.unserved.length > 0 && (
+-        <div className="card esccard">
+-          {/* the count carries its basis (DON'T 5). ⚑ */}
+-          <div className="escwhat">
+-            {`${data.unserved.length} audience`
+-              + `${data.unserved.length === 1 ? '' : 's'} still owed a notice`}
+-          </div>
+-          {data.unserved.map((a) => (
+-            // THE SAME JOIN THE STORE REFUSES ON — `protect.py`'s CAS asks
+-            // whether any notice on THIS SLOT is in flight, and so does
+-            // this row. Per-slot, never per-card: a live notice on
+-            // audience 1 says nothing about audience 0, and the coarse
+-            // reading would put a false sentence on every other slot.
+-            <AudienceRow key={a.audience_idx} cardId={data.card_id} a={a}
+-                         live={data.in_flight.some(
+-                           (n) => n.audience_idx === a.audience_idx)}
+-                         seat={seat} onActed={onActed} />
+-          ))}
+-        </div>
+-      )}
+-
+-      {data && data.in_flight.length > 0 && (
+-        <div className="card esccard">
+-          {/* ⚑ */}
+-          <div className="escwhat">
+-            {`${data.in_flight.length} notice`
+-              + `${data.in_flight.length === 1 ? '' : 's'} in flight`}
+-          </div>
+-          {data.in_flight.map((n) => (
+-            <NoticeRow key={n.notice_id} n={n} seat={seat}
+-                       onActed={onActed} />
+-          ))}
+-        </div>
+-      )}
+-
+-      {data && data.open_tasks.length > 0 && (
+-        <div className="card esccard">
+-          {/* ⚑ */}
+-          <div className="escwhat">
+-            {`${data.open_tasks.length} escalation`
+-              + `${data.open_tasks.length === 1 ? '' : 's'} unanswered`}
+-          </div>
+-          {data.open_tasks.map((t) => (
+-            <TaskRow key={t.task_id} t={t} seat={seat} onActed={onActed} />
+-          ))}
+-        </div>
+-      )}
+-    </section></SessionRefusal.Provider>
+-  )
+-}
++    </>}
++  </section></SessionRefusal.Provider>
++}
++function available(key:string,data:CardHolds) {
++  return data.unserved.some(a=>targetKey({act:'audience_discharge',targetId:data.card_id,audienceIdx:a.audience_idx})===key&&!data.in_flight.some(n=>n.audience_idx===a.audience_idx))
++    ||data.in_flight.some(n=>n.state==='notice_active'&&targetKey({act:'notice_resolve',targetId:n.notice_id})===key)
++    ||data.open_tasks.some(t=>targetKey({act:'stale_resolve',targetId:t.task_id})===key)
++}
+--- /dev/null
++++ b/web/src/console/holdsReview.ts
+@@ -0,0 +1,154 @@
++import { hasVisibleCharacter } from './reason'
++import { actorKey, copyActor, isId, recordedTime, sameTime, validSeat } from './freezeReview'
++import type { Seat } from './freezeReview'
++import { recordedReasonMatches, validReason as plainReason, words } from './noticeReview'
++import type { NoticeWords } from './CaseRoom'
++export type { Seat }
++export type Act = 'audience_discharge' | 'notice_resolve' | 'stale_resolve'
++export type AudienceHold = { audience_idx: number; status: string }
++export type NoticeHold = { notice_id: string; audience_idx: number; state: string }
++export type TaskHold = { task_id: string; kind: string; opened_at: string }
++export type CardHolds = { card_id: string; overlay: string; live_overlays: string[]; unserved: AudienceHold[]; in_flight: NoticeHold[]; open_tasks: TaskHold[] }
++export type Proposal = { act: Act; actor: Seat; reason: string; cardId: string | null; targetId: string; audienceIdx?: number; current: CardHolds | null }
++type Audience = {card_id:string; audience_idx:number; status:'unserved'|'served'|'discharged'}
++type Base = {format:'holds-action-review/v1'; actor:Seat; commitment:string}
++export type DischargeReview = Base & {act:'audience_discharge'; target:{audience:Audience; in_flight:[]}; proposal:{reason:string; recorded_reason:string; audience_status:'discharged'}}
++export type EndingReview = Base & {act:'notice_resolve'; target:{notice:{notice_id:string;card_id:string;audience_idx:number;state:'notice_active'};words:NoticeWords;audience:Audience;queued_rows_to_withdraw:number};proposal:{reason:string;recorded_reason:string;notice_state:'notice_resolved';audience_status:Audience['status']}}
++export type StaleReview = Base & {act:'stale_resolve';target:{task:TaskHold & {card_id:string|null;resolved_at:null};open_tasks:TaskHold[];stale_pending:boolean|null};proposal:{reason:string;task_resolved:true;stale_pending:boolean|null}}
++export type HoldsReview = DischargeReview | EndingReview | StaleReview
++export type Receipt = {kind:'event_staging';staging_id:string;at:string}|{kind:'escalation_task';task_id:string}
++export type Result = {record:Receipt; actor:string; at:string; message:string}
++// Proposed factual/circumstance copy; COPY.md records its branch and status.
++export const CHANGED = 'The proposal changed. Return to editing and review it again.'
++export const INVALID = 'The action review could not be verified. Review it again before confirming.'
++export const UNAVAILABLE = 'The action review is unavailable.'
++export const UNKNOWN = 'The action result could not be verified. This attempt will not be repeated here.'
++export const PRIOR = 'A previous request for this target still needs its recorded outcome checked.'
++export const PENDING = 'This request is awaiting a result.'
++export const REFUSAL_STATUSES = [401,404,409,422]
++export const labels = {
++  audience_discharge:['Review obligation discharge','Discharge this obligation','Why this obligation is being discharged, in your words'],
++  notice_resolve:['Review notice ending','End this notice','Why this notice is ending, in your words'],
++  stale_resolve:['Review escalation resolution','Resolve this escalation','Why this escalation task is being resolved, in your words'],
++} as const
++export function consequence(r: HoldsReview): string {
++  if (r.act === 'audience_discharge') return 'Records this audience obligation as discharged. This does not establish that anyone was told, and it does not prevent a later notice.'
++  if (r.act === 'notice_resolve') return `Ends this notice and withdraws the ${r.target.queued_rows_to_withdraw} queued deliveries shown in this review. Messages already being sent may still arrive. Delivered messages are not recalled. The resulting audience status does not establish delivery.`
++  return 'Records this escalation task as resolved. ' + (r.target.task.card_id === null
++    ? 'This task is not associated with a card.' : `The review shows ${r.target.open_tasks.length - 1} other open escalation tasks on this card.`)
++    + ' Resolving this task does not establish that the problem is fixed or that the card can close.'
++}
++type Obj=Record<string,unknown>
++const obj=(v:unknown):v is Obj=>v!==null && typeof v==='object' && !Array.isArray(v)
++const keys=(v:unknown,names:readonly string[]):v is Obj=>obj(v) && Object.keys(v).length===names.length && names.every(n=>Object.hasOwn(v,n))
++const str=(v:unknown):v is string=>typeof v==='string'
++const text=(v:unknown):v is string=>str(v)&&hasVisibleCharacter(v)
++const integer=(v:unknown):v is number=>Number.isSafeInteger(v)
++export const sameId=(a:unknown,b:unknown):boolean=>isId(a)&&isId(b)&&a.toLowerCase()===b.toLowerCase()
++const audience=(v:unknown):v is Audience=>keys(v,['card_id','audience_idx','status'])&&isId(v.card_id)&&integer(v.audience_idx)&&str(v.status)&&['unserved','served','discharged'].includes(v.status)
++const task=(v:unknown):v is TaskHold=>keys(v,['task_id','kind','opened_at'])&&isId(v.task_id)&&text(v.kind)&&recordedTime(v.opened_at)
++const sameTask=(a:TaskHold,b:TaskHold)=>sameId(a.task_id,b.task_id)&&a.kind===b.kind&&sameTime(a.opened_at,b.opened_at)
++function frozen<T>(v:T):T {
++  const copy=JSON.parse(JSON.stringify(v)) as T
++  function freeze(x:unknown) {if (x!==null && typeof x==='object') {Object.values(x).forEach(freeze);Object.freeze(x)}}
++  freeze(copy);return copy
++}
++export function validReason(act:Act,reason:string) {
++  return act==='stale_resolve' ? Array.from(reason).length<=512 && hasVisibleCharacter(reason) : plainReason(reason)
++}
++// Python 3.12 str.strip's full finite whitespace set, independently generated
++// in python-strip-fixtures.json. Validation/display only: never alter the wire
++// actor or raw human reason. Unlike JS trim, BOM is preserved and NEL is removed.
++export function recordedActor(handle:string):string {
++  return handle.replace(/^[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g,'')
++}
++export function parseHolds(v:unknown,cardId:string):CardHolds|null {
++  if (!keys(v,['card_id','overlay','live_overlays','unserved','in_flight','open_tasks']) || !sameId(v.card_id,cardId)
++    || !text(v.overlay) || !Array.isArray(v.live_overlays) || !v.live_overlays.every(text)
++    || new Set(v.live_overlays).size!==v.live_overlays.length || !Array.isArray(v.unserved)
++    || !Array.isArray(v.in_flight)||!Array.isArray(v.open_tasks)) return null
++  const slots=new Set<number>(), notices=new Set<string>(),tasks=new Set<string>()
++  for(const a of v.unserved) {
++    if(!keys(a,['audience_idx','status'])||!integer(a.audience_idx)||a.status!=='unserved'||slots.has(a.audience_idx))return null
++    slots.add(a.audience_idx)
++  }
++  for(const n of v.in_flight) {
++    if(!keys(n,['notice_id','audience_idx','state'])||!isId(n.notice_id)||!integer(n.audience_idx)
++      ||!str(n.state)||!['approved','dispatching','notice_active'].includes(n.state)||notices.has(n.notice_id.toLowerCase()))return null
++    notices.add(n.notice_id.toLowerCase())
++  }
++  for(const t of v.open_tasks) {if(!task(t)||tasks.has(t.task_id.toLowerCase()))return null;tasks.add(t.task_id.toLowerCase())}
++  return frozen(v as CardHolds)
++}
++export function targetKey(p:Pick<Proposal,'act'|'targetId'|'audienceIdx'>) {
++  return JSON.stringify([p.act,p.targetId.toLowerCase(),p.act==='audience_discharge'?p.audienceIdx:null])
++}
++export function reviewTarget(r:HoldsReview):Pick<Proposal,'act'|'targetId'|'audienceIdx'> {
++  return r.act==='audience_discharge'?{act:r.act,targetId:r.target.audience.card_id,audienceIdx:r.target.audience.audience_idx}
++    :{act:r.act,targetId:r.act==='notice_resolve'?r.target.notice.notice_id:r.target.task.task_id}
++}
++export function reviewCard(r:HoldsReview) {return r.act==='stale_resolve'?r.target.task.card_id:r.target.audience.card_id}
++export function finalUrl(p:Pick<Proposal,'act'|'targetId'|'audienceIdx'>) {
++  return p.act==='audience_discharge'?`/api/console/cards/${p.targetId}/audiences/${p.audienceIdx}/discharge`
++    :p.act==='notice_resolve'?`/api/console/notices/${p.targetId}/resolve`:`/api/console/stale/${p.targetId}/resolve`
++}
++export const reviewUrl=(p:Pick<Proposal,'act'|'targetId'|'audienceIdx'>)=>`${finalUrl(p)}-review`
++export const finalBody=(r:HoldsReview)=>({reason:r.proposal.reason,review_commitment:r.commitment})
++export function parseReview(v:unknown,p:Proposal):HoldsReview {
++  const fail=():never=>{throw new Error(INVALID)}
++  if(!validSeat(p.actor)||!validReason(p.act,p.reason)||!isId(p.targetId)
++    ||!keys(v,['format','act','actor','target','proposal','commitment'])||v.format!=='holds-action-review/v1'||v.act!==p.act
++    ||!validSeat(v.actor)||actorKey(v.actor)!==actorKey(p.actor)||!str(v.commitment)||v.commitment.length!==64||!/^[0-9a-f]{64}$/.test(v.commitment)
++    ||!obj(v.target)||!obj(v.proposal)||v.proposal.reason!==p.reason)return fail()
++  const t=v.target,q=v.proposal
++  if(p.cardId!==null && (!p.current||!sameId(p.current.card_id,p.cardId)))return fail()
++  if(p.act==='audience_discharge') {
++    if(!keys(t,['audience','in_flight'])||!audience(t.audience)||t.audience.status!=='unserved'
++      ||!sameId(t.audience.card_id,p.cardId)||!sameId(p.targetId,p.cardId)||t.audience.audience_idx!==p.audienceIdx
++      ||!Array.isArray(t.in_flight)||t.in_flight.length!==0||!keys(q,['reason','recorded_reason','audience_status'])
++      ||q.audience_status!=='discharged'||!str(q.recorded_reason)||!recordedReasonMatches(p.reason,q.recorded_reason)
++      ||!p.current?.unserved.some(a=>a.audience_idx===p.audienceIdx&&a.status==='unserved')
++      ||p.current.in_flight.some(n=>n.audience_idx===p.audienceIdx))return fail()
++  } else if(p.act==='notice_resolve') {
++    if(!keys(t,['notice','words','audience','queued_rows_to_withdraw'])||!keys(t.notice,['notice_id','card_id','audience_idx','state'])
++      ||!sameId(t.notice.notice_id,p.targetId)||!sameId(t.notice.card_id,p.cardId)||!integer(t.notice.audience_idx)||t.notice.state!=='notice_active'
++      ||!words(t.words)||!audience(t.audience)||!sameId(t.audience.card_id,t.notice.card_id)||t.audience.audience_idx!==t.notice.audience_idx
++      ||!integer(t.queued_rows_to_withdraw)||t.queued_rows_to_withdraw<0||!keys(q,['reason','recorded_reason','notice_state','audience_status'])
++      ||q.notice_state!=='notice_resolved'||q.audience_status!==(t.audience.status==='unserved'?'served':t.audience.status)
++      ||!str(q.recorded_reason)||!recordedReasonMatches(p.reason,q.recorded_reason)
++      ||!p.current?.in_flight.some(n=>sameId(n.notice_id,p.targetId)&&n.audience_idx===(t.notice as EndingReview['target']['notice']).audience_idx&&n.state==='notice_active'))return fail()
++  } else {
++    if(!keys(t,['task','open_tasks','stale_pending'])||!keys(t.task,['task_id','card_id','kind','opened_at','resolved_at'])
++      ||!sameId(t.task.task_id,p.targetId)||!text(t.task.kind)||!recordedTime(t.task.opened_at)||t.task.resolved_at!==null
++      ||!(p.cardId===null?t.task.card_id===null:sameId(t.task.card_id,p.cardId))||!Array.isArray(t.open_tasks)||!t.open_tasks.length
++      ||!t.open_tasks.every(task)||!keys(q,['reason','task_resolved','stale_pending'])||q.task_resolved!==true)return fail()
++    const list=t.open_tasks as TaskHold[],named=t.task as StaleReview['target']['task']
++    if(!list.some(x=>sameTask(x,named))||list.some((x,i)=>i>0&&list[i-1].task_id.toLowerCase()>=x.task_id.toLowerCase()))return fail()
++    if(p.cardId===null) {if(t.stale_pending!==null||q.stale_pending!==null||list.length!==1||p.current!==null)return fail()}
++    else {
++      if(typeof t.stale_pending!=='boolean'||q.stale_pending!==(list.length===1?false:t.stale_pending)
++        ||p.current!.open_tasks.length!==list.length||!p.current!.open_tasks.every(x=>list.some(y=>sameTask(x,y))))return fail()
++    }
++  }
++  return frozen({...v,actor:copyActor(v.actor)}) as HoldsReview
++}
++export function parseResult(v:unknown,r:HoldsReview):Result|null {
++  if(!obj(v)||v.format!=='holds-action-result/v1'||v.act!==r.act||v.reason!==r.proposal.reason)return null
++  const actor=r.act==='stale_resolve'?r.actor.handle:recordedActor(r.actor.handle)
++  if(r.act==='stale_resolve') {
++    if(!keys(v,['format','act','reason','resolved','task_id','card_id','resolved_by','resolved_at','stale_pending','record'])
++      ||v.resolved!==true||!sameId(v.task_id,r.target.task.task_id)||!(r.target.task.card_id===null?v.card_id===null:sameId(v.card_id,r.target.task.card_id))
++      ||v.resolved_by!==actor||!recordedTime(v.resolved_at)||v.stale_pending!==r.proposal.stale_pending
++      ||!keys(v.record,['kind','task_id'])||v.record.kind!=='escalation_task'||!sameId(v.record.task_id,r.target.task.task_id))return null
++    return frozen({record:{kind:'escalation_task',task_id:v.record.task_id as string},actor,at:v.resolved_at,message:'The escalation task was recorded as resolved.'})
++  }
++  if(v.recorded_reason!==r.proposal.recorded_reason||!keys(v.record,['kind','staging_id','at'])||v.record.kind!=='event_staging'||!isId(v.record.staging_id)||!recordedTime(v.record.at))return null
++  if(r.act==='audience_discharge') {
++    if(!keys(v,['format','act','reason','recorded_reason','card_id','audience_idx','status','discharged_by','record'])
++      ||!sameId(v.card_id,r.target.audience.card_id)||v.audience_idx!==r.target.audience.audience_idx||v.status!=='discharged'||v.discharged_by!==actor)return null
++  } else if(!keys(v,['format','act','reason','recorded_reason','notice_id','state','held_rows_withdrawn','resolved_by','audience','record'])
++    ||!sameId(v.notice_id,r.target.notice.notice_id)||v.state!=='notice_resolved'||v.held_rows_withdrawn!==r.target.queued_rows_to_withdraw||v.resolved_by!==actor
++    ||!audience(v.audience)||!sameId(v.audience.card_id,r.target.audience.card_id)||v.audience.audience_idx!==r.target.audience.audience_idx||v.audience.status!==r.proposal.audience_status)return null
++  return frozen({record:{kind:'event_staging',staging_id:v.record.staging_id,at:v.record.at},actor,at:v.record.at,
++    message:r.act==='audience_discharge'?'The obligation discharge was recorded.':'The notice ending was recorded.'})
++}
+--- /dev/null
++++ b/web/src/console/HoldsReview.test.tsx
+@@ -0,0 +1,212 @@
++import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
++import { afterEach, describe, expect, it, vi } from 'vitest'
++import { Holds } from './Holds'
++
++import { card,seat,holds,proposal,review,receipt } from './holdsReview.fixtures'
++import { labels,UNKNOWN,PRIOR,PENDING } from './holdsReview'
++import type { Act,CardHolds,HoldsReview,Proposal,Seat } from './holdsReview'
++import { act,within } from '@testing-library/react'
++const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers:{'Content-Type':'application/json'} })
++afterEach(() => { cleanup(); vi.unstubAllGlobals() })
++describe('three Holds untimed consumers', () => {
++  for (const label of ['Review obligation discharge','Review notice ending','Review escalation resolution']) {
++    it(`offers a separate native ${label} control without a timer`, async () => {
++      const fetcher=vi.fn().mockResolvedValue(json(holds)); vi.stubGlobal('fetch',fetcher)
++      render(<Holds cardId={card} seat={seat}/>);
++      await screen.findByText('no_update')
++      const button=screen.getByRole('button',{name:label})
++      const input=button.parentElement!.querySelector('input,textarea')!
++      fireEvent.change(input,{target:{value:'Observed reason'}})
++      expect(button.getAttribute('disabled')).toBeNull()
++      fireEvent.pointerDown(button)
++      expect(fetcher).toHaveBeenCalledTimes(1)
++    })
++  }
++})
++function deferred<T>() {let resolve!:(value:T)=>void;const promise=new Promise<T>(r=>{resolve=r});return {promise,resolve}}
++function fixture() {
++  const state={data:structuredClone(holds),actor:{...seat},read:null as (()=>Response|Promise<Response>)|null,
++    prepare:null as ((p:Proposal)=>Response|Promise<Response>)|null,final:null as ((r:HoldsReview)=>Response|Promise<Response>)|null}
++  const snapshots=new Map<string,HoldsReview>()
++  const fetcher=vi.fn((url:string,init?:RequestInit):Response|Promise<Response>=>{
++    if(!init?.method)return state.read?state.read():json(state.data)
++    const reason=JSON.parse(String(init.body)).reason as string
++    const operation:Act=url.includes('/audiences/')?'audience_discharge':url.includes('/notices/')?'notice_resolve':'stale_resolve'
++    const p=proposal(operation,reason,state.actor,state.data)
++    if(operation==='audience_discharge') {p.targetId=state.data.card_id;p.audienceIdx=Number(/audiences\/(-?\d+)/.exec(url)![1])}
++    if(url.endsWith('-review')) {const r=review(p);snapshots.set(url.slice(0,-7),r);return state.prepare?state.prepare(p):json(r)}
++    const r=snapshots.get(url);if(!r)throw Error('Final without review')
++    return state.final?state.final(r):json(receipt(r))
++  })
++  vi.stubGlobal('fetch',fetcher)
++  return {state,fetcher,snapshots,finalCalls:()=>fetcher.mock.calls.filter(([url,init])=>init?.method==='POST'&&!url.endsWith('-review'))}
++}
++async function openReview(operation:Act,reason='  Observed reason  ') {
++  const input=await screen.findByLabelText(labels[operation][2])
++  fireEvent.change(input,{target:{value:reason}})
++  fireEvent.click(screen.getByRole('button',{name:labels[operation][0]}))
++  const button=await screen.findByRole('button',{name:labels[operation][1]})
++  return {input,button}
++}
++function sign(button:HTMLElement){button.focus();fireEvent.click(button)}
++const empty:CardHolds={...holds,unserved:[],in_flight:[],open_tasks:[]}
++describe('Holds retained attempts and origin ownership',()=>{
++  for(const operation of ['audience_discharge','notice_resolve','stale_resolve'] as Act[]) {
++    it(`${operation} sends raw review then separate exact final once and displays actual receipt`,async()=>{
++      const f=fixture();render(<Holds cardId={card} seat={seat}/>);
++      const {button}=await openReview(operation,'  Exact raw reason  ')
++      expect(f.finalCalls()).toHaveLength(0)
++      expect(document.activeElement?.tagName).toBe('H3')
++      sign(button);fireEvent.click(button)
++      await screen.findByText(operation==='stale_resolve'?'The escalation task was recorded as resolved.':operation==='notice_resolve'?'The notice ending was recorded.':'The obligation discharge was recorded.')
++      expect(f.finalCalls()).toHaveLength(1)
++      expect(JSON.parse(String(f.finalCalls()[0][1]?.body))).toEqual({reason:'  Exact raw reason  ',review_commitment:'a'.repeat(64)})
++      expect(screen.getByText(operation==='stale_resolve'?'Task record reference':'Staging record reference')).toBeTruthy()
++      expect(screen.queryByRole('button',{name:labels[operation][0]})).toBeNull()
++    })
++  }
++  it('Back to edit and Cancel review preserve the raw draft and move no final request',async()=>{
++    const f=fixture();render(<Holds cardId={card} seat={seat}/>);const {input}=await openReview('audience_discharge')
++    fireEvent.click(screen.getByRole('button',{name:'Back to edit'}));expect((input as HTMLInputElement).value).toBe('  Observed reason  ')
++    expect(document.activeElement).toBe(screen.getByRole('button',{name:'Review obligation discharge'}))
++    fireEvent.click(screen.getByRole('button',{name:'Review obligation discharge'}));await screen.findByRole('button',{name:'Discharge this obligation'})
++    fireEvent.click(screen.getByRole('button',{name:'Cancel review'}));expect((input as HTMLInputElement).value).toBe('  Observed reason  ')
++    expect(f.finalCalls()).toHaveLength(0)
++  })
++  it('cancels a pending review without accepting its late snapshot or stealing fresh focus',async()=>{
++    const f=fixture(),d=deferred<Response>();f.state.prepare=()=>d.promise
++    render(<><Holds cardId={card} seat={seat}/><input aria-label="Outside draft"/></>)
++    const input=await screen.findByLabelText(labels.audience_discharge[2]);fireEvent.change(input,{target:{value:'First reason'}})
++    fireEvent.click(screen.getByRole('button',{name:labels.audience_discharge[0]}));fireEvent.click(await screen.findByRole('button',{name:'Cancel review'}))
++    const outside=screen.getByLabelText('Outside draft');outside.focus()
++    await act(async()=>d.resolve(json(review(proposal('audience_discharge','First reason')))))
++    expect(screen.queryByRole('button',{name:labels.audience_discharge[1]})).toBeNull();expect(document.activeElement).toBe(outside);expect(f.finalCalls()).toHaveLength(0)
++  })
++  it('invalidates a reviewed target on a successful read that removes it',async()=>{
++    const f=fixture();render(<Holds cardId={card} seat={seat}/>);const {button}=await openReview('audience_discharge')
++    f.state.data={...holds,unserved:[]};fireEvent.click(screen.getByRole('button',{name:'Reload holds'}))
++    await waitFor(()=>expect(screen.queryByRole('button',{name:'Discharge this obligation'})).toBeNull())
++    fireEvent.click(button);expect(f.finalCalls()).toHaveLength(0)
++    f.state.data=structuredClone(holds);fireEvent.click(screen.getByRole('button',{name:'Reload holds'}))
++    expect((await screen.findByLabelText(labels.audience_discharge[2]) as HTMLInputElement).value).toBe('')
++  })
++  it('keeps pending then unknown after a sibling succeeds and rereads away the first target',async()=>{
++    const f=fixture(),lost=deferred<Response>();f.state.final=r=>r.act==='audience_discharge'?lost.promise:json(receipt(r))
++    render(<Holds cardId={card} seat={seat}/>);sign((await openReview('audience_discharge','Private first reason')).button)
++    await screen.findByText(PENDING)
++    f.state.data={...holds,unserved:[],in_flight:[]}
++    sign((await openReview('notice_resolve','Sibling reason')).button)
++    await screen.findByText('The notice ending was recorded.')
++    expect(screen.getByText(PENDING)).toBeTruthy()
++    await act(async()=>lost.resolve(json({detail:'Transport did not carry the result'},502)))
++    expect(screen.getByText(UNKNOWN)).toBeTruthy();expect(screen.getAllByText('Private first reason').length).toBeGreaterThan(0)
++    expect(screen.queryByRole('button',{name:'Review obligation discharge'})).toBeNull();expect(f.finalCalls()).toHaveLength(2)
++  })
++  it('unknown survives failed reads and empty reads without interpreting removal as success',async()=>{
++    const f=fixture();f.state.final=()=>json({detail:'Lost result'},502);render(<Holds cardId={card} seat={seat}/>);
++    sign((await openReview('audience_discharge')).button);await screen.findByText(UNKNOWN)
++    f.state.read=()=>json({detail:'Read failed'},503);fireEvent.click(screen.getByRole('button',{name:'Reload holds'}));await screen.findByText('what holds this card open could not be read')
++    expect(screen.getByText(UNKNOWN)).toBeTruthy()
++    f.state.read=()=>json(empty);fireEvent.click(screen.getByRole('button',{name:'Reload holds'}));await screen.findByText(/This read does not establish the outcome/)
++    expect(screen.getByText(UNKNOWN)).toBeTruthy();expect(screen.queryByText('The obligation discharge was recorded.')).toBeNull();expect(f.finalCalls()).toHaveLength(1)
++  })
++  for(const response of ['malformed200','wrong200','html409','empty422','unlisted403'])it(`keeps ${response} unknown and locked`,async()=>{
++    const f=fixture();f.state.final=r=>response==='malformed200'?json({}):response==='wrong200'?json({...receipt(r),discharged_by:'different'}):response==='html409'?new Response('proxy refused',{status:409}):response==='empty422'?json({detail:[]},422):json({detail:'Forbidden'},403)
++    render(<Holds cardId={card} seat={seat}/>);sign((await openReview('audience_discharge')).button);await screen.findByText(UNKNOWN)
++    fireEvent.click(screen.getByRole('button',{name:'Reload holds'}));await waitFor(()=>expect(f.fetcher.mock.calls.filter(([,i])=>!i?.method).length).toBe(2))
++    expect(screen.queryByRole('button',{name:'Review obligation discharge'})).toBeNull();expect(f.finalCalls()).toHaveLength(1)
++  })
++  it('a witnessed refusal permits only a newly prepared review and keeps the unfinished reason',async()=>{
++    const f=fixture();f.state.final=()=>json({detail:'The reviewed state changed.'},409);render(<Holds cardId={card} seat={seat}/>);
++    const {button}=await openReview('audience_discharge','Retained refusal draft');sign(button);await screen.findByText('The reviewed state changed.')
++    expect((screen.getByLabelText(labels.audience_discharge[2]) as HTMLInputElement).value).toBe('Retained refusal draft')
++    fireEvent.click(button);expect(f.finalCalls()).toHaveLength(1)
++    fireEvent.click(screen.getByRole('button',{name:labels.audience_discharge[0]}));await screen.findByRole('button',{name:labels.audience_discharge[1]})
++    expect(f.fetcher.mock.calls.filter(([url])=>url.endsWith('discharge-review'))).toHaveLength(2)
++  })
++  for(const field of ['operator_id','tenant_id','handle','display_name','seat'] as const)it(`changing ${field} clears cached context and ignores the old preparation`,async()=>{
++    const f=fixture(),pending=deferred<Response>();f.state.prepare=()=>pending.promise
++    const view=render(<Holds cardId={card} seat={seat}/>);const input=await screen.findByLabelText(labels.audience_discharge[2])
++    fireEvent.change(input,{target:{value:'Private old draft'}});fireEvent.click(screen.getByRole('button',{name:'Review obligation discharge'}))
++    const next={...seat,[field]:field.endsWith('_id')?'11111111-0000-0000-0000-000000000001':'New identity'};f.state.actor=next
++    view.rerender(<Holds cardId={card} seat={next}/>);const fresh=await screen.findByLabelText(labels.audience_discharge[2]);expect((fresh as HTMLInputElement).value).toBe('');fresh.focus()
++    await act(async()=>pending.resolve(json(review(proposal('audience_discharge','Private old draft')))))
++    expect(screen.queryByText('Private old draft')).toBeNull();expect(screen.queryByRole('button',{name:'Discharge this obligation'})).toBeNull();expect(document.activeElement).toBe(fresh);expect(f.finalCalls()).toHaveLength(0)
++  })
++  for(const kind of ['completed','refused','unauthorized'] as const)it(`late old ${kind} cannot revoke current identity, overwrite a draft or steal focus`,async()=>{
++    const f=fixture(),pending=deferred<Response>(),onUnauthorized=vi.fn();f.state.final=()=>pending.promise
++    const view=render(<Holds cardId={card} seat={seat} onUnauthorized={onUnauthorized}/>);sign((await openReview('audience_discharge','Old actor secret')).button)
++    const next={...seat,handle:'other@example.edu',display_name:'Other operator',seat:'Example campus · Other operator'};f.state.actor=next
++    view.rerender(<Holds cardId={card} seat={next} onUnauthorized={onUnauthorized}/>);const fresh=await screen.findByLabelText(labels.stale_resolve[2]);fireEvent.change(fresh,{target:{value:'New draft'}});fresh.focus()
++    expect(screen.queryByText('Old actor secret')).toBeNull();expect(screen.getByText(PRIOR)).toBeTruthy()
++    const old=f.snapshots.values().next().value!;await act(async()=>pending.resolve(kind==='completed'?json(receipt(old)):json({detail:'Old response'},kind==='refused'?409:401)))
++    expect(onUnauthorized).not.toHaveBeenCalled();expect((fresh as HTMLTextAreaElement).value).toBe('New draft');expect(document.activeElement).toBe(fresh)
++    expect(screen.queryByText('Old actor secret')).toBeNull();expect(screen.queryByText('The obligation discharge was recorded.')).toBeNull()
++  })
++  it('A→B→A retains a same-campus unknown target latch and redacts the old review',async()=>{
++    const f=fixture();f.state.final=()=>json({},502);const view=render(<Holds cardId={card} seat={seat}/>);sign((await openReview('audience_discharge','Never reveal old draft')).button);await screen.findByText(UNKNOWN)
++    const other={...seat,handle:'other@example.edu'};f.state.actor=other;view.rerender(<Holds cardId={card} seat={other}/>);await screen.findByLabelText(labels.stale_resolve[2])
++    f.state.actor=seat;view.rerender(<Holds cardId={card} seat={seat}/>);await screen.findByLabelText(labels.stale_resolve[2])
++    expect(screen.getByText(PRIOR)).toBeTruthy();expect(screen.queryByText('Never reveal old draft')).toBeNull();expect(screen.queryByRole('button',{name:labels.audience_discharge[0]})).toBeNull()
++  })
++  it('a generation change with the same actor ignores the old read and requires a fresh empty draft',async()=>{
++    const f=fixture(),oldRead=deferred<Response>();f.state.read=()=>oldRead.promise
++    const view=render(<Holds cardId={card} seat={seat} sessionVersion={1}/>);await waitFor(()=>expect(f.fetcher).toHaveBeenCalledTimes(1))
++    f.state.read=()=>json(empty);view.rerender(<Holds cardId={card} seat={seat} sessionVersion={2}/>);await screen.findByText(/This read does not establish the outcome/)
++    await act(async()=>oldRead.resolve(json(holds)));expect(screen.queryByText('no_update')).toBeNull();expect(screen.queryByRole('button',{name:labels.audience_discharge[0]})).toBeNull()
++  })
++  it('a stale card A callback cannot overwrite card B or its focus',async()=>{
++    const f=fixture(),old=deferred<Response>();f.state.read=()=>old.promise
++    const view=render(<Holds cardId={card} seat={seat}/>);await waitFor(()=>expect(f.fetcher).toHaveBeenCalledTimes(1))
++    const cardB='aaaaaaaa-0000-0000-0000-000000000002';f.state.data={...holds,card_id:cardB};f.state.read=()=>json(f.state.data)
++    view.rerender(<Holds cardId={cardB} seat={seat}/>);const fresh=await screen.findByLabelText(labels.audience_discharge[2]);fresh.focus()
++    await act(async()=>old.resolve(json(holds)));expect(fresh.isConnected).toBe(true);expect(document.activeElement).toBe(fresh)
++  })
++  for(const phase of ['read','review','final'] as const)it(`current ${phase} 401 revokes before decoding its delayed body`,async()=>{
++    const f=fixture(),body=deferred<unknown>(),onUnauthorized=vi.fn()
++    const response={status:401,ok:false,json:()=>body.promise} as Response
++    if(phase==='read')f.state.read=()=>response
++    if(phase==='review')f.state.prepare=()=>response
++    if(phase==='final')f.state.final=()=>response
++    render(<Holds cardId={card} seat={seat} onUnauthorized={onUnauthorized}/>);
++    if(phase==='review'){const input=await screen.findByLabelText(labels.audience_discharge[2]);fireEvent.change(input,{target:{value:'Reason'}});fireEvent.click(screen.getByRole('button',{name:labels.audience_discharge[0]}))}
++    if(phase==='final')sign((await openReview('audience_discharge')).button)
++    await waitFor(()=>expect(onUnauthorized).toHaveBeenCalledTimes(1))
++    expect(screen.queryByText('no_update')).toBeNull();expect(screen.queryByRole('button',{name:'Reload holds'})).toBeNull()
++    await act(async()=>body.resolve({detail:'Session expired'}));expect(screen.queryByRole('button',{name:'Discharge this obligation'})).toBeNull()
++  })
++  it('null or partial identities start no guarded read and expose no rows',async()=>{
++    const f=fixture();const view=render(<Holds cardId={card} seat={null}/>);expect(f.fetcher).not.toHaveBeenCalled()
++    view.rerender(<Holds cardId={card} seat={{handle:seat.handle,display_name:seat.display_name} as Seat}/>);expect(f.fetcher).not.toHaveBeenCalled();expect(screen.queryByText('no_update')).toBeNull()
++  })
++  it('failed sibling reread preserves another unfinished reason and recovers only its removed focus',async()=>{
++    const f=fixture(),lastRead=deferred<Response>();render(<><Holds cardId={card} seat={seat}/><input aria-label="Outside draft"/></>);
++    const {button}=await openReview('audience_discharge');const pending=deferred<Response>();f.state.final=()=>pending.promise;sign(button)
++    const draft=screen.getByLabelText(labels.stale_resolve[2]);fireEvent.change(draft,{target:{value:'Unfinished clock reason'}});draft.focus()
++    f.state.read=()=>lastRead.promise;const r=f.snapshots.values().next().value!;await act(async()=>pending.resolve(json(receipt(r))))
++    expect(document.activeElement).toBe(draft)
++    await act(async()=>lastRead.resolve(json({},503)))
++    expect(document.activeElement).toBe(screen.getByRole('button',{name:'Reload holds'}))
++    f.state.read=()=>json({...holds,unserved:[]});fireEvent.click(screen.getByRole('button',{name:'Reload holds'}))
++    const recovered=await screen.findByLabelText(labels.stale_resolve[2]);expect((recovered as HTMLTextAreaElement).value).toBe('Unfinished clock reason')
++  })
++  it('a late success updates its own retained status without stealing an unrelated field focus',async()=>{
++    const f=fixture(),pending=deferred<Response>();f.state.final=()=>pending.promise;render(<><Holds cardId={card} seat={seat}/><input aria-label="Outside draft"/></>)
++    sign((await openReview('audience_discharge')).button);const outside=screen.getByLabelText('Outside draft');outside.focus()
++    const r=f.snapshots.values().next().value!;await act(async()=>pending.resolve(json(receipt(r))))
++    expect(document.activeElement).toBe(outside);expect(screen.getByText('The obligation discharge was recorded.')).toBeTruthy()
++  })
++  it('unavailable notice content remains reviewable and shows the queued and in-progress limits',async()=>{
++    const f=fixture();f.state.prepare=p=>{const r=review(p);if(r.act==='notice_resolve')r.target.words={source:'notice_columns',body:null,refusal:'No rendered content is available.',instruction:null};return json(r)}
++    render(<Holds cardId={card} seat={seat}/>);await openReview('notice_resolve')
++    expect(screen.getByText('No rendered content is available.')).toBeTruthy();expect(screen.getByText(/Messages already being sent may still arrive/)).toBeTruthy()
++    expect(within(screen.getByRole('region',{name:'Review notice ending'})).getByText('served')).toBeTruthy()
++  })
++})
++it('renders the actual current and resulting stored card hold alongside the named task',async()=>{
++  fixture();render(<Holds cardId={card} seat={seat}/>);await openReview('stale_resolve')
++  const before=screen.getByText('Recorded card escalation hold').parentElement!
++  const after=screen.getByText('Recorded hold after this action').parentElement!
++  expect(within(before).getByText('present')).toBeTruthy();expect(within(after).getByText('not present')).toBeTruthy()
++  expect(screen.getByText(/does not establish that the problem is fixed or that the card can close/)).toBeTruthy()
++})
+--- /dev/null
++++ b/web/src/console/holdsReview.test.ts
+@@ -0,0 +1,117 @@
++import { describe,expect,it } from 'vitest'
++import { actorKey } from './freezeReview'
++import { finalBody,parseHolds,parseResult,parseReview,recordedActor,sameId,validReason } from './holdsReview'
++import type { Act, EndingReview, HoldsReview, StaleReview } from './holdsReview'
++import { at,card,holds,otherTask,proposal,receipt,review,seat,task } from './holdsReview.fixtures'
++import { stripCases } from './pythonStripFixtures'
++const acts:Act[]=['audience_discharge','notice_resolve','stale_resolve']
++function changed<T>(value:T,path:string,replace:unknown):T {
++  const copy=structuredClone(value),parts=path.split('.');let node=copy as Record<string,unknown>
++  for(const part of parts.slice(0,-1))node=node[part] as Record<string,unknown>
++  node[parts.at(-1)!]=replace;return copy
++}
++describe('exact finite Holds review and receipt wire',()=>{
++  for(const act of acts) {
++    it(`${act} accepts its exact review and own operation receipt`,()=>{
++      const p=proposal(act),r=parseReview(review(p),p)
++      expect(parseResult(receipt(r),r)).not.toBeNull();expect(finalBody(r)).toEqual({reason:p.reason,review_commitment:r.commitment})
++      expect(Object.isFrozen(r)).toBe(true);expect(Object.isFrozen(r.target)).toBe(true)
++    })
++    for(const key of ['operator_id','tenant_id','handle','display_name','seat'] as const)it(`${act} refuses changed exact actor ${key}`,()=>{
++      const p=proposal(act),r=review(p);r.actor[key]=key.endsWith('_id')?'11111111-0000-0000-0000-000000000001':'different'
++      expect(()=>parseReview(r,p)).toThrow()
++    })
++    for(const [path,value] of [['format','other'],['act','other'],['commitment','A'.repeat(64)],['proposal.reason','Observed reason'],['extra',true]])it(`${act} refuses ${path} mismatch`,()=>{
++      const p=proposal(act);expect(()=>parseReview(changed(review(p),String(path),value),p)).toThrow()
++    })
++    for(const [path,value] of [['format','other'],['act','other'],['reason','Other'],['record.kind','sealed'],['extra',true]])it(`${act} treats unmatched receipt ${path} as unknown`,()=>{
++      const r=review(proposal(act));expect(parseResult(changed(receipt(r),String(path),value),r)).toBeNull()
++    })
++  }
++  it('admits signed negative audience indexes and semantic UUID casing without altering configured actor',()=>{
++    const p=proposal('audience_discharge');p.targetId=card.toUpperCase();p.cardId=card.toUpperCase();p.actor.tenant_id=p.actor.tenant_id.toUpperCase()
++    const r=review(p);if(r.act!=='audience_discharge')throw Error();r.target.audience.card_id=card
++    expect(parseReview(r,p)).toEqual(r);expect(actorKey(r.actor)).toBe(actorKey(p.actor));expect(parseHolds(holds,card.toUpperCase())).not.toBeNull()
++  })
++  it('rejects fractional, unsafe, wrong or in-flight audience discharge targets',()=>{
++    const p=proposal('audience_discharge'),r=review(p)
++    for(const value of [0,0.5,Number.MAX_SAFE_INTEGER+1])expect(()=>parseReview(changed(r,'target.audience.audience_idx',value),p)).toThrow()
++    expect(()=>parseReview(changed(r,'target.in_flight',[{notice_id:task,state:'approved'}]),p)).toThrow()
++  })
++  it('preserves raw reasons, validates only the finite Python recorded representation',()=>{
++    const p=proposal('audience_discharge','\ufeff\u3000Human reason\u3000'),r=review(p)
++    if(r.act==='stale_resolve')throw Error();r.proposal.recorded_reason='\ufeff\u3000Human reason'
++    expect(parseReview(r,p)).toEqual(r);expect(finalBody(r).reason).toBe(p.reason)
++    expect(()=>parseReview(changed(r,'proposal.recorded_reason','Human reason'),p)).toThrow()
++  })
++  for(const row of stripCases)it(`Python3.12 handle projection U+${row.raw.codePointAt(0)!.toString(16)}`,()=>expect(recordedActor(row.raw)).toBe(row.recorded))
++  it('verifies the normalized stored handle only for the two stripping performers',()=>{
++    for(const act of acts){const r=review(proposal(act,'Reason',{...seat,handle:'\u0085operator@example.edu\u0085'}));const response=receipt(r)
++      if(act==='audience_discharge')Object.assign(response,{discharged_by:'operator@example.edu'});else if(act==='notice_resolve')Object.assign(response,{resolved_by:'operator@example.edu'})
++      expect(parseResult(response,r)).not.toBeNull()
++      const wrong=act==='stale_resolve'?'operator@example.edu':r.actor.handle
++      expect(parseResult(changed(response,act==='audience_discharge'?'discharged_by':'resolved_by',wrong),r)).toBeNull()
++    }
++  })
++  it('allows unavailable notice words and each lawful resulting audience status',()=>{
++    const p=proposal('notice_resolve'),r=review(p) as EndingReview
++    r.target.words={source:'notice_columns',body:null,refusal:'No rendered content is available.',instruction:null}
++    for(const status of ['unserved','served','discharged'] as const){r.target.audience.status=status;r.proposal.audience_status=status==='unserved'?'served':status;expect(parseReview(r,p)).toEqual(r)}
++    expect(()=>parseReview(changed(r,'target.words.refusal',null),p)).toThrow()
++  })
++  it('rejects notice queue, status, identity and returned withdrawal mismatches',()=>{
++    const p=proposal('notice_resolve'),r=review(p)
++    for(const [path,value] of [['target.queued_rows_to_withdraw',-1],['target.queued_rows_to_withdraw',1.5],['proposal.audience_status','unserved'],['target.notice.notice_id',task],['target.audience.audience_idx',1]])expect(()=>parseReview(changed(r,String(path),value),p)).toThrow()
++    for(const [path,value] of [['held_rows_withdrawn',1],['audience.status','unserved'],['notice_id',task],['record.at','2026-02-30T00:00:00Z']])expect(parseResult(changed(receipt(r),String(path),value),r)).toBeNull()
++  })
++  it('binds exact stale membership, named kind/time and derived remaining hold',()=>{
++    const c=structuredClone(holds);c.open_tasks.push({task_id:otherTask,kind:'repeat',opened_at:at});const p=proposal('stale_resolve','Reason',seat,c),r=review(p) as StaleReview
++    expect(parseReview(r,p)).toEqual(r)
++    for(const [path,value] of [['target.open_tasks',r.target.open_tasks.slice(1)],['target.open_tasks',[...r.target.open_tasks].reverse()],['target.open_tasks',[r.target.open_tasks[0],r.target.open_tasks[0]]],['target.task.kind','other'],['target.task.opened_at','2026-09-14T10:00:00.123457Z'],['proposal.stale_pending',false]])expect(()=>parseReview(changed(r,String(path),value),p)).toThrow()
++    const changedCurrent=structuredClone(p);changedCurrent.current!.open_tasks[1].kind='different';expect(()=>parseReview(r,changedCurrent)).toThrow()
++  })
++  it('compares equivalent timestamp offsets at microsecond precision',()=>{
++    const p=proposal('stale_resolve'),r=review(p) as StaleReview
++    r.target.task.opened_at='2026-09-14T15:30:00.123456+05:30';r.target.open_tasks[0].opened_at=r.target.task.opened_at
++    expect(parseReview(r,p)).toEqual(r)
++    r.target.task.opened_at='2026-09-14T15:30:00.123457+05:30';expect(()=>parseReview(r,p)).toThrow()
++  })
++  it('supports the cardless stale protocol without inventing a campus UI read',()=>{
++    const p=proposal('stale_resolve','Reason',seat,null),r=review(p)
++    expect(parseReview(r,p)).toEqual(r);expect(parseResult(receipt(r),r)).not.toBeNull()
++    expect(()=>parseReview(changed(r,'proposal.stale_pending',false),p)).toThrow()
++    expect(()=>parseReview(changed(r,'proposal.recorded_reason','Reason'),p)).toThrow()
++  })
++  it('retains stale multiline/control allowance and codepoint limits without adding it to other acts',()=>{
++    expect(validReason('stale_resolve','Answer\n\u0085here')).toBe(true);expect(validReason('notice_resolve','Answer\nhere')).toBe(false)
++    expect(validReason('stale_resolve','😀'.repeat(512))).toBe(true);expect(validReason('stale_resolve','😀'.repeat(513))).toBe(false)
++    expect(validReason('audience_discharge','x'.repeat(2000))).toBe(true);expect(validReason('audience_discharge','x'.repeat(2001))).toBe(false)
++  })
++  it('rejects malformed public read members and duplicate UUIDs before rendering',()=>{
++    for(const [path,value] of [['card_id',task],['unserved',[{audience_idx:-1,status:'served'}]],['in_flight',[{notice_id:task,audience_idx:0,state:'notice_resolved'}]],['open_tasks',[holds.open_tasks[0],{...holds.open_tasks[0],task_id:task.toUpperCase()}]],['open_tasks',[{...holds.open_tasks[0],opened_at:'2026-02-30T00:00:00Z'}]],['extra',1]])expect(parseHolds(changed(holds,String(path),value),card)).toBeNull()
++    expect(sameId(card,card.toUpperCase())).toBe(true)
++  })
++  it('the receipt parser does not claim independently authenticated historical review proof',()=>{
++    const r:HoldsReview=review(proposal('audience_discharge'))
++    const response=receipt(r);Object.assign(response,{record:{kind:'event_staging',staging_id:'11111111-0000-0000-0000-000000000001',at}})
++    expect(parseResult(response,r)).not.toBeNull() // Exact trusted server association is a dependency, not a client signature check.
++  })
++})
++describe('untrusted wire enum values are never coerced',()=>{
++  for(const value of [['unserved'],0,{value:'unserved'}])it(`rejects audience status JSON ${JSON.stringify(value)}`,()=>{
++    const p=proposal('notice_resolve'),r=review(p)
++    expect(()=>parseReview(changed(r,'target.audience.status',value),p)).toThrow()
++    expect(parseResult(changed(receipt(r),'audience.status',value),r)).toBeNull()
++  })
++  for(const value of [['notice_active'],0,{value:'notice_active'}])it(`rejects public notice state JSON ${JSON.stringify(value)}`,()=>{
++    expect(parseHolds(changed(holds,'in_flight.0.state',value),card)).toBeNull()
++  })
++})
++it('does not invent a repair for a false historical card hold with multiple open tasks',()=>{
++  const c=structuredClone(holds);c.open_tasks.push({task_id:otherTask,kind:'repeat',opened_at:at})
++  const p=proposal('stale_resolve','Reason',seat,c),r=review(p) as StaleReview
++  r.target.stale_pending=false;r.proposal.stale_pending=false
++  expect(parseReview(r,p)).toEqual(r)
++  expect(parseResult(receipt(r),r)).not.toBeNull()
++  expect(()=>parseReview(changed(r,'proposal.stale_pending',true),p)).toThrow()
++})
+--- /dev/null
++++ b/web/src/console/holdsReview.fixtures.ts
+@@ -0,0 +1,25 @@
++import type { Act, CardHolds, HoldsReview, Proposal, Seat } from './holdsReview'
++export const card='aaaaaaaa-0000-0000-0000-000000000001'
++export const notice='bbbbbbbb-0000-0000-0000-000000000001'
++export const task='cccccccc-0000-0000-0000-000000000001'
++export const otherTask='cccccccc-0000-0000-0000-000000000002'
++export const at='2026-09-14T10:00:00.123456Z'
++export const seat:Seat={operator_id:'dddddddd-0000-0000-0000-000000000001',tenant_id:'eeeeeeee-0000-0000-0000-000000000001',handle:'operator@example.edu',display_name:'Fictional operator',seat:'Example campus · Fictional operator'}
++export const holds:CardHolds={card_id:card,overlay:'none',live_overlays:['engaged','contact_attempted'],unserved:[{audience_idx:-1,status:'unserved'}],in_flight:[{notice_id:notice,audience_idx:0,state:'notice_active'}],open_tasks:[{task_id:task,kind:'no_update',opened_at:at}]}
++export function proposal(act:Act,reason='  Observed reason  ',actor=seat,current:CardHolds|null=structuredClone(holds)):Proposal {
++  return {act,actor:{...actor},reason,cardId:current?.card_id??null,current,targetId:act==='audience_discharge'?card:act==='notice_resolve'?notice:task,audienceIdx:act==='audience_discharge'?-1:undefined}
++}
++export function review(p:Proposal):HoldsReview {
++  const base={format:'holds-action-review/v1' as const,actor:{...p.actor},commitment:'a'.repeat(64)}
++  if(p.act==='audience_discharge')return {...base,act:p.act,target:{audience:{card_id:p.targetId,audience_idx:p.audienceIdx!,status:'unserved'},in_flight:[]},proposal:{reason:p.reason,recorded_reason:p.reason.replace(/^ +| +$/g,''),audience_status:'discharged'}}
++  if(p.act==='notice_resolve')return {...base,act:p.act,target:{notice:{notice_id:p.targetId,card_id:p.cardId!,audience_idx:0,state:'notice_active'},words:{source:'signed_artifact',body:'Use the north route.',refusal:null,instruction:'Use the north route.'},audience:{card_id:p.cardId!,audience_idx:0,status:'unserved'},queued_rows_to_withdraw:2},proposal:{reason:p.reason,recorded_reason:p.reason.replace(/^ +| +$/g,''),notice_state:'notice_resolved',audience_status:'served'}}
++  const tasks=p.current?.open_tasks??[{task_id:p.targetId,kind:'no_update',opened_at:at}]
++  return {...base,act:p.act,target:{task:{...tasks.find(t=>t.task_id.toLowerCase()===p.targetId.toLowerCase())!,card_id:p.cardId,resolved_at:null},open_tasks:structuredClone(tasks).sort((a,b)=>a.task_id.toLowerCase().localeCompare(b.task_id.toLowerCase())),stale_pending:p.cardId===null?null:true},proposal:{reason:p.reason,task_resolved:true,stale_pending:p.cardId===null?null:tasks.length>1}}
++}
++export function receipt(r:HoldsReview) {
++  const base={format:'holds-action-result/v1',act:r.act,reason:r.proposal.reason}
++  if(r.act==='stale_resolve')return {...base,resolved:true,task_id:r.target.task.task_id,card_id:r.target.task.card_id,resolved_by:r.actor.handle,resolved_at:at,stale_pending:r.proposal.stale_pending,record:{kind:'escalation_task',task_id:r.target.task.task_id}}
++  const common={...base,recorded_reason:r.proposal.recorded_reason,record:{kind:'event_staging',staging_id:'ffffffff-0000-0000-0000-000000000001',at}}
++  return r.act==='audience_discharge'?{...common,...r.target.audience,status:'discharged',discharged_by:r.actor.handle}
++    :{...common,notice_id:r.target.notice.notice_id,state:'notice_resolved',held_rows_withdrawn:r.target.queued_rows_to_withdraw,resolved_by:r.actor.handle,audience:{...r.target.audience,status:r.proposal.audience_status}}
++}
+--- /dev/null
++++ b/web/src/console/pythonStripFixtures.ts
+@@ -0,0 +1,139 @@
++// Generated with Python 3.12; source record: python-strip-fixtures.json.
++export const stripCases = [
++  {
++    "raw": "\toperator@example.edu\t",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\noperator@example.edu\n",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u000boperator@example.edu\u000b",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\foperator@example.edu\f",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\roperator@example.edu\r",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u001coperator@example.edu\u001c",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u001doperator@example.edu\u001d",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u001eoperator@example.edu\u001e",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u001foperator@example.edu\u001f",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": " operator@example.edu ",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u0085operator@example.edu\u0085",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u00a0operator@example.edu\u00a0",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u1680operator@example.edu\u1680",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2000operator@example.edu\u2000",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2001operator@example.edu\u2001",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2002operator@example.edu\u2002",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2003operator@example.edu\u2003",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2004operator@example.edu\u2004",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2005operator@example.edu\u2005",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2006operator@example.edu\u2006",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2007operator@example.edu\u2007",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2008operator@example.edu\u2008",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2009operator@example.edu\u2009",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u200aoperator@example.edu\u200a",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2028operator@example.edu\u2028",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u2029operator@example.edu\u2029",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u202foperator@example.edu\u202f",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u205foperator@example.edu\u205f",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\u3000operator@example.edu\u3000",
++    "recorded": "operator@example.edu"
++  },
++  {
++    "raw": "\ufeffoperator@example.edu\ufeff",
++    "recorded": "\ufeffoperator@example.edu\ufeff"
++  },
++  {
++    "raw": "\u200boperator@example.edu\u200b",
++    "recorded": "\u200boperator@example.edu\u200b"
++  },
++  {
++    "raw": "\u180eoperator@example.edu\u180e",
++    "recorded": "\u180eoperator@example.edu\u180e"
++  },
++  {
++    "raw": "\u2060operator@example.edu\u2060",
++    "recorded": "\u2060operator@example.edu\u2060"
++  },
++  {
++    "raw": "\u200eoperator@example.edu\u200e",
++    "recorded": "\u200eoperator@example.edu\u200e"
++  }
++]
+--- a/web/src/console/SessionPropagationMatrix.test.tsx
++++ b/web/src/console/SessionPropagationMatrix.test.tsx
+@@ -8,6 +8,8 @@
+ import {Ledger} from './Ledger'
+ import {ACTOR,deferred,posture,response} from './freezeFixtures'
+ import {notice,notices,approval,refusal,CARD,N1} from './noticeReview.fixtures'
++import {review as holdsReviewFixture,receipt as holdsReceipt} from './holdsReview.fixtures'
++import type {Act,HoldsReview} from './holdsReview'
+ const RAW='A fictional reviewed account.'
+ const PAGE='00000000-0000-4000-8000-000000000021', TASK='00000000-0000-4000-8000-000000000022', QID='00000000-0000-4000-8000-000000000023'
+ const page={page_id:PAGE,subject_kind:'escalation_task',subject_id:TASK,card_id:CARD,contact_ref:'private-dispatch-person',channel:'sms',sent_at:'2026-09-14T12:00:00Z',ack_deadline:'2026-09-14T12:10:00Z',stale_sealed_at:null}
+@@ -16,14 +18,15 @@
+ const holds={card_id:CARD,overlay:'contact_attempted',live_overlays:['contact_attempted'],unserved:[{audience_idx:0,status:'unserved'}],in_flight:[{notice_id:N1,audience_idx:1,state:'notice_active'}],open_tasks:[{task_id:TASK,kind:'private-hold-kind',opened_at:'2026-09-14T12:00:00Z'}]}
+ const ledger={card_id:CARD,entries:[{event_id:TASK,seq:1,literal:'report_received',actor_type:'human',actor_ref:'private-ledger-actor',recorded_at:'2026-09-14T12:00:00Z'}],chain:{entries:1,breaks:0,first_break:null,at:'2026-09-14T12:01:00Z',checked:['bytes'],unchecked:['anchor']}}
+ const guardedReads=['dispatch','escalations','quarantine','holds','ledger'] as const
+-const modern=['page','contact','approve','reject'] as const
++const modern=['page','contact','approve','reject','discharge','ending','stale'] as const
+ type Modern=typeof modern[number]
+-const labels:Record<Modern,[string,string,string|null]>={page:['Review page acknowledgment','Acknowledge this page',null],contact:['Review contact claim','Close this contact task','How you reached them, in your words'],approve:['Review notice approval','Approve this notice','Why this notice, in your words'],reject:['Review notice refusal','Refuse this notice','Why you are refusing, in your words']}
+-const path:Record<Modern,string>={page:`/api/console/pages/${PAGE}/acknowledge`,contact:`/api/console/escalations/${TASK}/resolve`,approve:`/api/console/notices/${N1}/approve`,reject:`/api/console/notices/${N1}/reject`}
++const labels:Record<Modern,[string,string,string|null]>={page:['Review page acknowledgment','Acknowledge this page',null],contact:['Review contact claim','Close this contact task','How you reached them, in your words'],approve:['Review notice approval','Approve this notice','Why this notice, in your words'],reject:['Review notice refusal','Refuse this notice','Why you are refusing, in your words'],discharge:['Review obligation discharge','Discharge this obligation','Why this obligation is being discharged, in your words'],ending:['Review notice ending','End this notice','Why this notice is ending, in your words'],stale:['Review escalation resolution','Resolve this escalation','Why this escalation task is being resolved, in your words']}
++const path:Record<Modern,string>={page:`/api/console/pages/${PAGE}/acknowledge`,contact:`/api/console/escalations/${TASK}/resolve`,approve:`/api/console/notices/${N1}/approve`,reject:`/api/console/notices/${N1}/reject`,discharge:`/api/console/cards/${CARD}/audiences/0/discharge`,ending:`/api/console/notices/${N1}/resolve`,stale:`/api/console/stale/${TASK}/resolve`}
+ const reviewPath=(kind:Modern)=>kind==='approve'?`/api/console/notices/${N1}/approval-review`:`${path[kind]}-review`
+ function wire(){
+  const control:{hook?:(url:string,init?:RequestInit)=>Response|Promise<Response>|undefined;actor:typeof ACTOR}={actor:ACTOR}
+  const calls:Array<{url:string;init?:RequestInit}>=[]
++ const holdsSnapshots=new Map<string,HoldsReview>()
+  vi.spyOn(globalThis,'fetch').mockImplementation(async(input,init)=>{
+   const url=String(input);calls.push({url,init});const custom=control.hook?.(url,init);if(custom)return custom
+   if(url.endsWith('/whoami'))return response(control.actor)
+@@ -38,6 +41,14 @@
+    if(url.endsWith('/queue'))return response({rows:[],total:0})
+   }
+   const reason=JSON.parse(String(init?.body??'{}')).reason
++  for(const [kind,act] of [['discharge','audience_discharge'],['ending','notice_resolve'],['stale','stale_resolve']] as const){
++   if(url===reviewPath(kind)){
++    const r=holdsReviewFixture({act:act as Act,actor:control.actor,reason,cardId:CARD,targetId:kind==='discharge'?CARD:kind==='ending'?N1:TASK,audienceIdx:kind==='discharge'?0:undefined,current:holds})
++    if(r.act==='notice_resolve'){r.target.notice.audience_idx=1;r.target.audience.audience_idx=1}
++    holdsSnapshots.set(path[kind],r);return response(r)
++   }
++   if(url===path[kind])return response(holdsReceipt(holdsSnapshots.get(url)!))
++  }
+   if(url===reviewPath('page'))return response({act:'page_ack',actor:control.actor,proposal:{},commitment:'a'.repeat(64),target:{page:{...page,acked_at:null,acked_by:null},card:null,assignment:null,assignee:null,resolve_after:null}})
+   if(url===reviewPath('contact'))return response({task,actor:control.actor,reason,commitment:'b'.repeat(64)})
+   if(url===reviewPath('approve'))return response(approval(reason,notice(),control.actor))
+@@ -73,10 +84,8 @@
+  await act(async()=>body.resolve(null));expect(document.activeElement).toBe(outside)
+ })
+ const legacy=[{name:'quarantine',label:'Why this should not have been destroyed, in your words',button:/Hold to put it back/,path:`/api/console/quarantine/${QID}/readmit`},
+- {name:'handoff',label:'How you know the person was handed off, in your words',button:/Hold to confirm the handoff/,path:`/api/console/cards/${CARD}/handoff-confirmed`},
+- {name:'discharge',label:'Why these people are no longer owed a notice, in your words',button:/Hold to discharge the obligation/,path:`/api/console/cards/${CARD}/audiences/0/discharge`},
+- {name:'notice resolve',label:'Why the matter is over, in your words',button:/Hold to resolve the notice/,path:`/api/console/notices/${N1}/resolve`},
+- {name:'clock',label:'What you did about the silence, in your words',button:/Hold to answer the clock/,path:`/api/console/stale/${TASK}/resolve`}]
++ {name:'handoff',label:'How you know the person was handed off, in your words',button:/Hold to confirm the handoff/,path:`/api/console/cards/${CARD}/handoff-confirmed`}
++]
+ it.each(legacy)('legacy $name final401 propagates before body without claiming cancellation',async test=>{
+  const w=wire();await mountShell();const pending=deferred<Response>(),body=deferred<unknown>();w.control.hook=url=>url===test.path?pending.promise:undefined
+  fireEvent.change(screen.getByLabelText(test.label),{target:{value:RAW}});const button=screen.getByRole('button',{name:test.button});button.focus();fireEvent.pointerDown(button)

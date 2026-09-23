@@ -1,0 +1,243 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate02/pipeline.py
++++ exchange/inference-whole-pass-2026-09-23/candidate03/pipeline.py
+@@ -56,6 +56,7 @@
+     _the_graph_release_must_be_the_one_in_force, _an_identifier_must_be_on_the_list)
+ 
+ import contextlib
++import _thread
+ import copy
+ import json
+ import threading
+@@ -117,6 +118,9 @@
+     rounds: dict = field(default_factory=dict)
+     lock: object = field(default_factory=threading.Lock)
+     active: bool = False
++    lease_connection: object = None
++    lease_card_id: UUID | None = None
++    cleanup_status: dict = field(default_factory=dict)  # fixed cleanup regions, safe classes only
+ 
+ 
+ @dataclass(repr=False)
+@@ -140,6 +144,8 @@
+     launch_gate: threading.Event = field(default_factory=threading.Event)
+     holder: object = field(default_factory=_new_receipt_holder)
+     thread: object = None
++    termination_lock: object = None
++    cleanup_error: str | None = None
+     launch_state: str = 'not_invoked'
+     authorized: bool = False
+     collected: bool = False
+@@ -159,9 +165,10 @@
+     def cancel(self, error):
+         if self.control is None or (isinstance(self.control,Exception) and not isinstance(error,Exception)):
+             self.control=error
++        # Record first; opening gates belongs to protected round cleanup.
++        # A second control at a gate cannot leave this method unwinding instead
++        # of the final propagation path for the already-recorded first object.
+         self.cancelled=True
+-        with self.lock:
+-            for slot in self.slots.values():slot.launch_gate.set()
+ 
+ 
+ class PassReconciliationRequired(ValueError):
+@@ -172,6 +179,10 @@
+     from inference_dispatch_composition import dispatch_fictional_attempt, _DeadlineConnection
+     from qualification_store import read_fictional_current_locked
+     try:
++        # Bound CPython 3.12 initializes this thread-state exit sentinel before target
++        # entry. We retain it before any join/is_alive and never acquire/release
++        # it. These private Thread objects have this one cleanup owner.
++        slot.termination_lock=getattr(threading.current_thread(),'_tstate_lock',None)
+         slot.entered.set()
+         slot.launch_gate.wait()
+         with round_owner.lock:
+@@ -191,6 +202,28 @@
+         slot.error=exc
+     finally:
+         slot.ready.set()
++
++
++def _finish_durable_thread(slot, *, deadline):
++    """Bounded interpreter thread-state exit observation, not a wire deadline.
++
++    CPython's interrupted blocking join can mark a still-running thread stopped.
++    Its captured interpreter-owned sentinel is independent of that mutable flag.
++    This is the pinned CPython thread-state witness, not OS-level attestation.
++    Unsupported/absent evidence stays unknown. Even join(timeout=0) can block
++    in CPython's shutdown-lock bookkeeping, so no join/is_alive is called here.
++    Interpreter-maintained bookkeeping remains CPython's responsibility. No
++    other owner joins these private threads, and this code never acquires or
++    releases their sentinel.
++    """
++    sentinel=slot.termination_lock
++    if type(sentinel) is not _thread.LockType or not slot.ready.is_set():return False
++    while sentinel.locked():
++        remaining=deadline-time.monotonic()
++        if remaining<=0:return False
++        time.sleep(min(.025,remaining))
++    slot.cleanup_error=None
++    return True
+ 
+ 
+ def _retain_receipt(runtime, slot, card_id):
+@@ -280,6 +313,9 @@
+             return (dict(card_id=None,attempt_id=None,observation_id=None,
+                 status='runtime_busy',error=None),)
+         out=[]
++        if owner.lease_connection is not None:
++            out.append(dict(card_id=str(owner.lease_card_id),attempt_id=None,observation_id=None,
++                status='lease_release_unconfirmed',error=owner.cleanup_status.get('lease_release',{}).get('error')))
+         for attempt,item in owner.receipts.items():
+             r=item.holder.receipt;v=r.late_observation
+             out.append(dict(card_id=str(item.card_id),attempt_id=str(attempt),
+@@ -289,8 +325,15 @@
+             for slot in round_owner.slots.values():
+                 if not slot.collected:
+                     out.append(dict(card_id=str(round_owner.card_id),attempt_id=str(slot.attempt_id),
+-                        observation_id=None,status='launch_or_cleanup_unconfirmed',error=None))
++                        observation_id=None,status='launch_or_cleanup_unconfirmed',error=slot.cleanup_error))
+         return tuple(out)
++
++
++def fictional_cleanup_diagnostics(runtime):
++    """Fixed-region diagnostic failures, distinct from pending work authority."""
++    with runtime._owner.lock:
++        return tuple(dict(region=region,**value)
++            for region,value in sorted(runtime._owner.cleanup_status.items()))
+ 
+ 
+ def reconcile_fictional_runtime(runtime, *, persistence_dsn, tenant_id):
+@@ -302,6 +345,14 @@
+                 status='runtime_busy',error=None),)
+         owner.active=True
+     try:
++        # The lease's caller owns its connection. Observe a confirmed close;
++        # never close someone else's connection merely to clear this status.
++        with owner.lock:
++            if owner.lease_connection is not None and owner.lease_connection.closed:
++                owner.lease_connection=None;owner.lease_card_id=None
++                if 'lease_release' in owner.cleanup_status:
++                    owner.cleanup_status['lease_release']['state']='confirmed_by_connection_close'
++        cleanup_deadline=time.monotonic()+5.0
+         for key,round_owner in tuple(owner.rounds.items()):
+             if round_owner.tenant_id!=UUID(str(tenant_id)):continue
+             for slot in round_owner.slots.values():
+@@ -309,10 +360,10 @@
+                 # A completed target has no transport remaining. A failure in
+                 # join/transfer is retained for a future bounded cycle.
+                 try:
+-                    if slot.thread is not None:slot.thread.join()
+                     _retain_receipt(runtime,slot,round_owner.card_id)
++                    if not _finish_durable_thread(slot,deadline=cleanup_deadline):continue
+                 except Exception as exc:
+-                    slot.error=exc
++                    slot.cleanup_error=type(exc).__name__
+                     continue
+                 slot.collected=True
+             if all(s.collected for s in round_owner.slots.values()):
+@@ -332,7 +383,7 @@
+         yield;return
+     owner=runtime._owner
+     with owner.lock:
+-        if owner.active or owner.receipts or owner.rounds:
++        if owner.active or owner.receipts or owner.rounds or owner.lease_connection is not None:
+             raise PassReconciliationRequired('Captured work is waiting for its live recovery owner.')
+         owner.active=True
+     try:yield
+@@ -400,6 +451,7 @@
+     identity=uuid4()
+     state.runtime._owner.rounds[identity]=owner  # before any child can exist
+     unresolved=[]
++    cleanup_deadline=None
+     try:
+         for step in steps:
+             if step in STEPS_WITHOUT_AN_INPUT:continue
+@@ -441,6 +493,7 @@
+                             # Do not repeatedly call a failed waiter. Real admitted
+                             # children still drain to their existing bounded lifetime.
+                             if isinstance(exc,Exception):wait_failed=True
++                if cleanup_deadline is None:cleanup_deadline=time.monotonic()+5.0
+                 for step,slot in owner.slots.items():
+                     if slot.collected:continue
+                     if slot.launch_state=='not_invoked':
+@@ -452,9 +505,11 @@
+                     if slot.cleanup_attempted:continue
+                     slot.cleanup_attempted=True
+                     try:
+-                        if slot.thread is not None:slot.thread.join()
+                         _retain_receipt(state.runtime,slot,state.handle.card_id)
++                        if not _finish_durable_thread(slot,deadline=cleanup_deadline):
++                            unresolved.append(slot.attempt_id);continue
+                     except BaseException as exc:
++                        slot.cleanup_error=type(exc).__name__
+                         # Retain this exact completed slot for the next bounded cycle;
+                         # never retry ordinary join/transfer failures in a tight loop.
+                         unresolved.append(slot.attempt_id);owner.cancel(exc);continue
+@@ -486,7 +541,9 @@
+                     state.runtime._owner.rounds.pop(identity,None)
+                 break
+             except BaseException as exc:
+-                if isinstance(exc,Exception):raise
++                if isinstance(exc,Exception):
++                    if owner.control is not None and not isinstance(owner.control,Exception):raise owner.control
++                    raise
+                 owner.cancel(exc)
+     if owner.control is not None:raise owner.control
+     unresolved.extend(i for i in state.runtime._owner.receipts if i in {s.attempt_id for s in owner.slots.values()})
+@@ -1345,7 +1402,7 @@
+ 
+ 
+ @contextlib.contextmanager
+-def _card_lease(conn, tenant_id: str, card_id: str):
++def _card_lease(conn, tenant_id: str, card_id: str, *, runtime=None):
+     """§5.3's create LEASE, applied to the understand pass: **one writer
+     per card, ACROSS CONNECTIONS.**
+ 
+@@ -1456,16 +1513,31 @@
+                 "— §5.3's create LEASE is one writer per card, ever; a "
+                 "second concurrent pass would seal a second outcome into a "
+                 "store that cannot repair it")
++    original=None
+     try:
+         yield
++    except BaseException as exc:
++        original=exc
++        raise
+     finally:
+-        # The connection is autocommit by precondition (checked above),
+-        # so this unlock cannot be stranded behind a poisoned
+-        # transaction. That precondition is the cure; a rollback here is
+-        # not, and the comment above the check records why.
+-        with conn.cursor() as cur:
+-            cur.execute(
+-                "SELECT pg_advisory_unlock(hashtextextended(%s, 0))", (key,))
++        # Autocommit avoids a poisoned transaction, not a failed connection.
++        # The caller retains connection ownership; unknown unlock is recorded
++        # separately and can clear only on confirmed release/that exact close.
++        try:
++            with conn.cursor() as cur:
++                cur.execute(
++                    "SELECT pg_advisory_unlock(hashtextextended(%s, 0))", (key,))
++        except BaseException as exc:
++            try:
++                if runtime is not None:
++                    with runtime._owner.lock:
++                        runtime._owner.lease_connection=conn
++                        runtime._owner.lease_card_id=UUID(str(card_id))
++                        runtime._owner.cleanup_status['lease_release']={
++                            'state':'unconfirmed','error':type(exc).__name__}
++            finally:
++                if original is not None and not isinstance(original,Exception):raise original
++            raise
+ 
+ 
+ def _round_prompts(prompts, steps, claims: dict) -> dict[str, str]:
+@@ -1691,7 +1763,7 @@
+     if fictional_runtime is not None and not capture_inputs:
+         raise ValueError('Fictional durable runtime requires captured inputs.')
+     state = _PassState(capture_requested=capture_inputs,runtime=fictional_runtime,started_at=started_at)
+-    with _claim_fictional_runtime(fictional_runtime), _card_lease(conn, tenant_id, card_id):
++    with _claim_fictional_runtime(fictional_runtime), _card_lease(conn, tenant_id, card_id,runtime=fictional_runtime):
+         try:
+             result = _run_pass(conn, tenant_id=tenant_id, card_id=card_id, call=call,
+                 prompts=prompts, input_refs=input_refs, model_for=model_for,

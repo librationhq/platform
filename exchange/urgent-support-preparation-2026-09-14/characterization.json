@@ -1,0 +1,73 @@
+{
+  "basis": "Current-source lexical/schema/static inspection only; no model, database, provider, or proposed route implementation.",
+  "tripwire_version": "v1.5",
+  "fictional_lexicon_probes": [
+    {
+      "id": "historical_no_age",
+      "text": "A member reports a past assault and asks for support.",
+      "hit": false
+    },
+    {
+      "id": "historical_explicit_adult",
+      "text": "I am an adult. I was assaulted last year and want support.",
+      "hit": false
+    },
+    {
+      "id": "historical_plus_present_lexicon",
+      "text": "I am an adult. I was assaulted last year. Someone is trapped in the stairwell now.",
+      "hit": true
+    },
+    {
+      "id": "overdose_lexicon",
+      "text": "An overdose has happened in the fictional north hall.",
+      "hit": true
+    }
+  ],
+  "u1_current_fields": [
+    "campus_relevant",
+    "category_hint",
+    "confidence",
+    "emergency_like",
+    "person_implicating",
+    "rationale"
+  ],
+  "u1_existing_shape_accepted": true,
+  "u1_new_support_field_rejected": [
+    {
+      "location": [
+        "support_need"
+      ],
+      "type": "extra_forbidden"
+    }
+  ],
+  "emergency_field_ast_reads": {
+    "packages/spine/understand/pipeline.py": [
+      {
+        "function": "_may_be_in_danger",
+        "line": 836
+      }
+    ],
+    "packages/spine/walk.py": [],
+    "packages/spine/worker.py": []
+  },
+  "ast_scope_limit": "Only attribute/getattr reads in the three named modules. Not a repository-wide proof of no emergency consumer; strings, dynamic lookup, and other modules are not covered.",
+  "source_sha256": {
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+    "exchange/RULINGS_2026-09-03.md": "d8ea2c8b0d3168abc98a4631916e923257f56d58a472301c1c085f39417efea5",
+    "packages/spine/intake/tripwire.py": "fc680aedcb127350538fd7c789821c663144680c3e75b88f48d2f06ca460de02",
+    "packages/spine/intake/intake.py": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+    "packages/spine/understand/contracts.py": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+    "packages/spine/understand/prompts.py": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+    "packages/spine/understand/pipeline.py": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4",
+    "packages/spine/walk.py": "ecf6b1ba00513ae23872e1643a050d59535a0ec074c8f5d9c39becf28d9aea24",
+    "packages/spine/worker.py": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+    "packages/spine/route/apply.py": "15f7b40ea925d613d0c101b5bef0f27c20657874c2a9313b1bc038d0bfb37dad",
+    "packages/spine/statespec/model.py": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742",
+    "packages/spine/triage/release.py": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5",
+    "packages/spine/api/app.py": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+    "packages/spine/assign/store.py": "752038c14b313beb32544f50fa0c85fa1fc8450104094683fa60b762aa8a2e48",
+    "packages/spine/escalation.py": "0295b010df2aaa0a0f213b7f8134822e6447ed10ab15bf45633ee5f3078c3361",
+    "packages/spine/paging.py": "2d9a62d09f6bd40030e97d0fb4cc2bb9a4e3f5f4acd3793bcbb2ce7e331f32b6",
+    "web/src/ReportPage.tsx": "1b034c29ddb27f943dd05d6d9930df5ea3041f817351dbd881be38964a50c19b"
+  }
+}

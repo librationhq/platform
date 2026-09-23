@@ -1,0 +1,38 @@
+{
+  "tests": {
+    "tests_run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "successful": true
+  },
+  "types": 0,
+  "report_statuses": [
+    200,
+    200,
+    200,
+    200,
+    401,
+    409,
+    409,
+    409
+  ],
+  "receipts": 4,
+  "source_inputs_reverified": 273,
+  "executables_reverified": 2,
+  "web_copy_changes": [],
+  "http_stopped": true,
+  "child_reaped": true,
+  "owned_worker_absent": true,
+  "artifacts": {
+    "exchange/member-http-integration-2026-09-15/run-focus-v2.py": "9c191651472cb8765a22fb8f53b959607da6ffdc5cdcac9ee4962fa8e283ca27",
+    "exchange/member-http-integration-2026-09-15/focus-v2-runtime-sources.json": "0d527020169630b1bdf373354e1a13e76c862f1f5935b5c6e3dcc9503eb1c61f",
+    "exchange/member-http-integration-2026-09-15/focus02/inputs.json": "0d527020169630b1bdf373354e1a13e76c862f1f5935b5c6e3dcc9503eb1c61f",
+    "exchange/member-http-integration-2026-09-15/focus02/results.json": "6ea542ff80fa06541dc168a630ad9d199887228ff4d72b8acf58c9ac7e321149",
+    "exchange/member-http-integration-2026-09-15/focus02/child-results.json": "198595e10ced90af22866de0e9e571e9dbccc81591911f6736f167dc82482f8b",
+    "exchange/member-http-integration-2026-09-15/focus02/vitest.json": "fe1d9ab329e9e66f884a6c89931df7cd903d8c762d387260dc9e5bbb2c0f7be5",
+    "exchange/member-http-integration-2026-09-15/focus02/tests.log": "c12bf5888e06756f5960b3ada86b4fcc46c72ed83c6e5976541f9847220af613",
+    "exchange/member-http-integration-2026-09-15/focus02/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "scope": "Root actual HTTP with synthetic cookie bridge and historical SQL; covers focus successor02, which retains an independently refused focus-intent gap. No native-browser/AT/full-oracle or landing qualification."
+}

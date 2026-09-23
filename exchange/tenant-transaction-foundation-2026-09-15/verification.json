@@ -1,0 +1,17 @@
+{
+  "production_target_count": 1,
+  "original_prefix_unchanged": true,
+  "existing_function_ast_unchanged": [
+    "_canonical",
+    "assert_session_tenant",
+    "session_tenant"
+  ],
+  "patch_returncode": 0,
+  "reconstructed_subject_sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+  "source_compile_pass": true,
+  "actual_root_tenancy_unchanged": true,
+  "no_product_source_applied": true,
+  "test_harness_scope": "packet-controlled explicit SUBJECT_PATH/TEST_DSN; not proposed normal gate test module",
+  "candidate01": true,
+  "candidate02": true
+}

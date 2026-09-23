@@ -1,0 +1,33 @@
+[
+  {
+    "case": "expired-versus-noop",
+    "phase": "prepare",
+    "status": 401,
+    "private_actor_disclosed": false
+  },
+  {
+    "case": "expired-versus-noop",
+    "phase": "final",
+    "status": 401,
+    "private_actor_disclosed": false
+  },
+  {
+    "case": "multiple-episode-first-arrival",
+    "rejected_real_episodes": 3,
+    "rollback_absent": true,
+    "retry_status": 200,
+    "exact_single_receipt": true
+  },
+  {
+    "case": "final-locks-through-result",
+    "both_waits_measured": true,
+    "result_status": 200,
+    "result_precedes_later_writers": true
+  },
+  {
+    "case": "campus-name-first-arrival-wait",
+    "stale_status": 409,
+    "stale_created_row": false,
+    "fresh_status": 200
+  }
+]

@@ -1,0 +1,136 @@
+{
+  "scope": "T0 off-cliff source preparation of prospective T2 product correction; no import/execution or landing.",
+  "investigation": {
+    "path": "exchange/verification-retained-ratification-2026-09-19/INVESTIGATION.md",
+    "bytes": 13380,
+    "sha256": "883e0e4e59cacfab6b9bcad4b8afe1394cbc92e5acd2716aef251ec8543b98f6"
+  },
+  "governing_reference": {
+    "path": "FORKS.md",
+    "bytes": 46970,
+    "sha256": "88aa1e7b6a515987359bfe2d133738746425d81f3fcaccfd99965eebdd78bb37",
+    "lines": "461-536; final F-010 ruling 2026-09-02"
+  },
+  "originals": {
+    "pipeline.py": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/pipeline.py",
+      "bytes": 117529,
+      "sha256": "d689c83f7755dfb2933287421a6637d8f34354df8b82d5d5fc648a3166c49f76"
+    },
+    "walk.py": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/walk.py",
+      "bytes": 15147,
+      "sha256": "8b6be090cb532d570c21ec680e1fd6a80035fa8b20b8ff36b35e1202f97e5a07"
+    },
+    "apply.py": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/route/apply.py",
+      "bytes": 22850,
+      "sha256": "4a5ee858a1daaf83679b59131da5c37d6e9a2645981cb8e1ecd1c06bffca061f"
+    },
+    "verification.py": {
+      "path": "packages/spine/verification.py",
+      "bytes": 15624,
+      "sha256": "90d56d23fa56d2d0498668ea13dbdbb3bc80bd2209be52f44ab4f93624fb7353"
+    }
+  },
+  "candidates": {
+    "pipeline.py": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/pipeline.py",
+      "bytes": 117980,
+      "sha256": "407c50501a7d9db9b1d539746d87021c76c067f98a921a7a3be034898925a674"
+    },
+    "walk.py": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/walk.py",
+      "bytes": 15334,
+      "sha256": "dcad7b57643e1b2ba0dc74ad0db554890c42a74a4be642f64d557d6bb3589507"
+    },
+    "apply.py": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/apply.py",
+      "bytes": 24869,
+      "sha256": "aac332f054e30661466530b535ea6c3c3f3dcbeb3b4aba254a8333fd0aa64ee4"
+    },
+    "verification.py": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/verification.py",
+      "bytes": 19875,
+      "sha256": "a0ec9580b86ee15754c859766c506031a55f772410bc1098bc5289756399f233"
+    }
+  },
+  "changed_function_bodies": {
+    "pipeline.py": [
+      "run_pipeline",
+      "_run_pass",
+      "_seal"
+    ],
+    "walk.py": [
+      "understand_route_and_draft",
+      "_finish_machine_tail_owned"
+    ],
+    "apply.py": [
+      "route_card"
+    ],
+    "verification.py": [
+      "attest_verification"
+    ]
+  },
+  "unchanged_function_bodies": {
+    "pipeline.py": [
+      "_Slot",
+      "_spawn",
+      "_run_step",
+      "ProviderHealth",
+      "_ms",
+      "_wait_alive",
+      "_await_round",
+      "_structurally_skipped",
+      "_needs_an_operator",
+      "_ambiguous",
+      "_may_be_in_danger",
+      "_no_question_when_they_may_be_in_danger",
+      "_the_graph_release_must_be_the_one_in_force",
+      "_an_identifier_must_be_on_the_list",
+      "_gated",
+      "_card_lease",
+      "_round_prompts",
+      "_pii_view",
+      "_require_persistence_entry",
+      "_persistence_unit",
+      "_land_for_a_human",
+      "_land_the_card",
+      "enter_understanding",
+      "_seal_pipeline"
+    ],
+    "walk.py": [
+      "_advance_to_triaged"
+    ],
+    "apply.py": [
+      "_action",
+      "_literal",
+      "_guard_and_effect",
+      "commit_action",
+      "_actor",
+      "_card_is_elevated",
+      "override"
+    ],
+    "verification.py": []
+  },
+  "new_function_bodies": {
+    "pipeline.py": [],
+    "walk.py": [],
+    "apply.py": [
+      "_machine_issue_basis"
+    ],
+    "verification.py": [
+      "_verification_basis"
+    ]
+  },
+  "patch": {
+    "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/candidate.patch",
+    "bytes": 23234,
+    "sha256": "1e381a4e8bd7b095e4f00aee223e721dd6e5cbf3427eeead91109603b82a9c7d"
+  },
+  "readme": {
+    "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/README.md",
+    "bytes": 4927,
+    "sha256": "031bbba3e3f45bc9098382176fb04b67cc80346347cd65774da80cb3345013e4"
+  }
+}

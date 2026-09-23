@@ -1,0 +1,704 @@
+--- a/packages/spine/console/notice_read.py
++++ b/packages/spine/console/notice_read.py
+@@ -35,8 +35,8 @@
+ WITHHELD VARIANT, MEASURED.** `spine.delivery_projections.recipient_ref`
+ and `.endpoint` are the people a notice reached; this is the operator
+ console, the one surface 0015 keeps person-data off. So the delivery read
+-is an AGGREGATE — `(channel, state) → count` — and carries no recipient
+-identity at all. §5.6's law is that a withheld thing SAYS it is withheld and
++is an AGGREGATE — `(channel, state) → count`, with bounded suppression
++cause counts — and carries no recipient identity at all. §5.6's law is that a withheld thing SAYS it is withheld and
+ why; the surface states exactly that ("recipient identities withheld from
+ this seat · you act on the audience, not the person"). The aggregate is the
+ data half of that withholding, not a shortcut around it.
+@@ -51,8 +51,11 @@
+ link-tap proxy, a handset prefetch, a forwarded link — never a person
+ reading); `carrier_delivered` is the carrier's hand-off, not a human's eye;
+ `dispatched`/`sending`/`queued` are in flight; `outcome_ambiguous` is the
+-channel never answering. `endpoint_suppressed` and `failed` are the fates
+-that did not go. **A rung this read does not recognise is classed `presumed`,
++channel never answering. The existing `did_not_go` category includes
++`endpoint_suppressed` and `failed`. The latter also admits an email complaint
++after gateway acceptance: that category is unresolved semantic debt, not
++proof of non-receipt. This bounded causal projection preserves it and the
++client shows the raw failed state. **A rung this read does not recognise is classed `presumed`,
+ never `confirmed`** — the safe direction for an unknown to be wrong in.
+ 
+ **WHAT `confirmed` DOES NOT MEAN HERE, said out loud** (DON'T 4): §5.6's
+@@ -93,7 +96,7 @@
+ from datetime import datetime
+ from typing import Literal
+ 
+-from pydantic import BaseModel, ConfigDict
++from pydantic import BaseModel, ConfigDict, Field
+ 
+ from packages.spine.notify.compose import NEWEST_SNAPSHOT
+ from packages.spine.notify.send import NO_SIGNED_WORDS, signed_words
+@@ -135,6 +138,22 @@
+     approver_ref: str
+     reason: str
+     approved_at: datetime
++
++
++class SuppressionCause(BaseModel):
++    """A bounded presentation of a recorded cause, never recipient detail.
++
++    Audience withdrawal deliberately does not expose the declaration basis.
++    Unavailable retains rows whose cause is absent, malformed or ambiguous.
++    This read does not verify a seal or decide consent/restore-reach policy.
++    """
++
++    model_config = ConfigDict(extra="forbid")
++
++    cause: Literal["no_endpoint", "opted_out", "audience_withdrawal",
++                   "notice_resolved", "notice_expired", "sibling_delivered",
++                   "unavailable"]
++    count: int = Field(gt=0)
+ 
+ 
+ class DeliveryRung(BaseModel):
+@@ -156,6 +175,9 @@
+     #: surface defect this console can have (DON'T 4); this boolean is where
+     #: that defect is refused before it can reach a pixel.
+     claims_read: bool
++    #: Only suppressed rungs have cause counts; they sum to the rung count.
++    #: Neither source payloads nor a recipient's identity leave this read.
++    suppression_causes: list[SuppressionCause] = Field(default_factory=list)
+ 
+ 
+ class Confession(BaseModel):
+@@ -305,19 +327,77 @@
+ ORDER BY n.created_at, n.notice_id
+ """
+ 
+-# THE AGGREGATE, AND THE AGGREGATE IS THE POINT: no `recipient_ref`, no
+-# `endpoint`, no `page_token` — nothing that names or reaches a person. The
+-# join to `spine.notices` scopes by card, because `delivery_projections`
+-# carries `notice_id`, not `card_id`.
++# The final result contains only notice/channel/state/count and bounded cause
++# counts. recipient_ref stays inside this statement for exact-grain matching;
++# no endpoint, page_token, raw event, or detail is returned. The notices join
++# scopes by card because delivery_projections carries notice_id, not card_id.
+ _DELIVERIES = """
+-SELECT d.notice_id, d.channel, d.state, count(*) AS n
+-FROM spine.delivery_projections d
+-JOIN spine.notices n
+-  ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id
+-WHERE d.tenant_id = %(t)s AND n.card_id = %(c)s
+-GROUP BY d.notice_id, d.channel, d.state
+-ORDER BY d.notice_id, d.channel, d.state
++WITH deliveries AS MATERIALIZED (
++    SELECT d.notice_id, d.channel, d.state, d.recipient_ref, n.card_id
++    FROM spine.delivery_projections d
++    JOIN spine.notices n
++      ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id
++    WHERE d.tenant_id = %(t)s AND n.card_id = %(c)s
++), records AS MATERIALIZED (
++    SELECT e.card_id, e.payload
++    FROM spine.events e
++    WHERE e.tenant_id = %(t)s AND e.card_id = %(c)s
++      AND e.literal = 'delivery.endpoint_suppressed'
++    UNION ALL
++    SELECT s.card_id, s.payload
++    FROM spine.event_staging s
++    WHERE s.tenant_id = %(t)s AND s.card_id = %(c)s
++      AND s.literal = 'delivery.endpoint_suppressed' AND NOT s.folded
++), evidence AS MATERIALIZED (
++    SELECT r.card_id, lower(r.payload->>'notice_id') AS notice_id,
++           r.payload->>'member_ref' AS member_ref,
++           r.payload->>'channel' AS channel, count(*) AS n,
++           min(CASE WHEN jsonb_typeof(r.payload->'why') = 'string'
++                    THEN r.payload->>'why' END) AS why
++    FROM records r
++    WHERE jsonb_typeof(r.payload->'notice_id') = 'string'
++      AND jsonb_typeof(r.payload->'member_ref') = 'string'
++      AND jsonb_typeof(r.payload->'channel') = 'string'
++    GROUP BY r.card_id, lower(r.payload->>'notice_id'),
++             r.payload->>'member_ref', r.payload->>'channel'
++), classified AS (
++    SELECT d.notice_id, d.channel, d.state,
++        CASE WHEN d.state <> 'endpoint_suppressed' THEN NULL
++             WHEN evidence.n IS DISTINCT FROM 1 THEN 'unavailable'
++             WHEN evidence.why = 'declaration_revoked' THEN 'audience_withdrawal'
++             WHEN evidence.why IN ('no_endpoint', 'opted_out',
++                    'notice_resolved', 'notice_expired', 'sibling_delivered')
++                  THEN evidence.why
++             ELSE 'unavailable' END AS cause
++    FROM deliveries d
++    LEFT JOIN evidence
++      ON d.state = 'endpoint_suppressed' AND evidence.card_id = d.card_id
++     AND evidence.notice_id = d.notice_id::text
++     AND evidence.member_ref = d.recipient_ref
++     AND evidence.channel = d.channel
++), groups AS (
++    SELECT notice_id, channel, state, cause, count(*) AS n
++    FROM classified GROUP BY notice_id, channel, state, cause
++)
++SELECT notice_id, channel, state, sum(n)::bigint AS n,
++       COALESCE(jsonb_agg(jsonb_build_object('cause', cause, 'count', n)
++                         ORDER BY cause) FILTER (WHERE cause IS NOT NULL),
++                '[]'::jsonb) AS suppression_causes
++FROM groups GROUP BY notice_id, channel, state
++ORDER BY notice_id, channel, state
+ """
++# Evidence is aggregated once at the immutable delivery grain before the
++# set-based join. Count every matching record, including malformed why;
++# absence is NULL after the join and is unavailable just like duplicates.
++# One statement sees the row and its exact-grain record at one snapshot.
++# Fold atomically inserts events and marks staging folded; including only
++# unfolded stages avoids both double counts and a pre-fold blind interval.
++# Folded=true is not proof of sealing: a quarantined stage also gets that flag.
++# Suppression has no supported outbound transition, and 0070/0089 keep its
++# tenant/notice/recipient/channel grain unique and immutable. Multiple matching
++# records therefore yield unavailable, even when they repeat the same cause.
++# Never parse detail (it contains a human's reason), re-read today's consent,
++# rank unrelated events by time, or return these internal matching keys.
+ 
+ 
+ def _words(conn, *, tenant_id: str, row: dict) -> NoticeWords:
+@@ -413,7 +493,8 @@
+         honesty, claims_read = _classify(d["state"])
+         by_notice.setdefault(str(d["notice_id"]), []).append(DeliveryRung(
+             channel=d["channel"], state=d["state"], count=d["n"],
+-            honesty=honesty, claims_read=claims_read))
++            honesty=honesty, claims_read=claims_read,
++            suppression_causes=d["suppression_causes"]))
+ 
+     notices = []
+     for r in rows:
+--- a/web/src/console/CaseRoom.tsx
++++ b/web/src/console/CaseRoom.tsx
+@@ -35,9 +35,9 @@
+ //    CHECK guarantees it only on first-party channels); `gateway_accepted` is
+ //    the ceiling and it is NOT a read — it renders as a presumed `Entry` with
+ //    all three signals (§5.6a, DON'T 4).
+-//  - **The fates that did not go** — a suppression the endpoint asked for
+-//    (◦, amber) and a failure (✕, INK, never alarm: a refusal that worked is
+-//    the system behaving, §7.3).
++//  - **Suppression and failure fates** — suppression has several recorded
++//    causes (◦, amber). A failed state (✕, INK) alone proves neither carrier
++//    fault nor non-receipt; its legacy did_not_go grouping remains a debt.
+ //  - **The withheld variant** (§5.6 L164): the operator sees the audience's
+ //    FATES, never its people — `notice_read.py` aggregates so no recipient
+ //    identity rides out (0015's whole reason), and this says so.
+@@ -65,6 +65,9 @@
+   /** True for `confirmed_read` and nothing else — the one claim that may not
+    *  lie, computed and witnessed one layer down. */
+   claims_read: boolean
++  /** Absent/null on older reads; never interpreted as zero suppressed rows.
++   * Future cause codes render as unavailable, never as unreviewed prose. */
++  suppression_causes?: { cause: string; count: number }[] | null
+ }
+ export type Approval = {
+   approver_ref: string
+@@ -218,6 +221,18 @@
+  *  spelled one way in the ladder and another in the fates. */
+ function chan(channel: string): string {
+   return sentence(`channel:${channel}`) ?? channel
++}
++
++/** Known cause sentences speak only for their own recorded counts. Unknown
++ * codes coalesce without exposing their raw values or inventing a cause. */
++function suppressionFates(d: DeliveryRung) {
++  const counts = new Map<string, number>()
++  for (const c of d.suppression_causes ?? [{ cause: 'unavailable', count: d.count }]) {
++    const cause = sentence(`delivery-cause:${c.cause}`) === null ? 'unavailable' : c.cause
++    counts.set(cause, (counts.get(cause) ?? 0) + c.count)
++  }
++  return [...counts].map(([cause, count]) => ({ cause, count,
++    said: sentence(`delivery-cause:${cause}`) ?? d.state }))
+ }
+ 
+ /** The delivery-honesty panel (§5.6 L399-403) — a required fixture of any
+@@ -280,33 +295,25 @@
+             : `the wire proves ${d.state}, no more — never a read`}
+         />
+       ))}
+-      {fates.map((d) => {
++      {fates.flatMap((d) => {
+         const held = d.state === 'endpoint_suppressed'
+-        // HIS SENTENCE FOR THE FATE, VIA THE LEXICON — L355 for the
+-        // suppression he drew, `A35-RAT 2026-08-14` for the failure he
+-        // ratified. Both words `_DID_NOT_GO` admits now speak in his voice.
+-        //
+-        // **THE ORPHAN DIED WITH THAT RATIFICATION.** This line carried a
+-        // build-authored tail — `did not reach the channel` — as the
+-        // fallback: a sentence living OUTSIDE the map, on the surface,
+-        // unmarked, the last one R8's sweep could not reach because a
+-        // fallback is not a map entry. Row 12 gave the slot his words, so the
+-        // tail is gone and the fallback is the raw wire term, which is what
+-        // `null` MEANS everywhere else on this console. Composing prose here
+-        // again would be growing the second home back.
+-        const said = sentence(`delivery:${d.state}`)
+-        return (
++        // State alone establishes neither a texted STOP nor carrier fault /
++        // non-receipt. Keep the raw failed fallback; its legacy did_not_go
++        // category is not redefined or qualified by this wording correction.
++        const rows = held ? suppressionFates(d)
++          : [{ cause: 'state', count: d.count, said: d.state }]
++        return rows.map(({ cause, count, said }) => (
+           <div className={`fate ${held ? 'held' : 'gone'}`}
+-               key={`${d.channel}-${d.state}`}>
++               key={`${d.channel}-${d.state}-${cause}`}>
+             {/* DON'T 5 — never a bare mark: the reason travels with it. The
+                 MARK stays gated on the raw wire word: the register is the
+                 state's, and a sentence must never be able to move it.
+                 A44 delivery:fate · A44-RAT 2026-08-16 */}
+             <b>{held ? '◦' : '✕'}</b>{' '}
+-            {`${d.count} ${chan(d.channel)} · `}
+-            {said ?? d.state}
++            {`${count} ${chan(d.channel)} · `}
++            {said}
+           </div>
+-        )
++        ))
+       })}
+       {/* §5.6's WITHHELD variant, on the audience: the operator sees the
+           fates, never the people.
+@@ -316,9 +323,10 @@
+           column, whose siblings are reports. This entry sits at the foot of
+           the DELIVERY LADDER, whose rungs are `(channel, state) → count`, so
+           what is withheld here is the people the notice was SENT TO. The
+-          build's sentence is provably true of its own read: `_DELIVERIES`
+-          (`console/notice_read.py`) selects no `recipient_ref`, no
+-          `endpoint`, no `page_token`, and GROUP BYs to a count. The drawn
++          build's sentence is supported by the aggregate result: `_DELIVERIES`
++          (`console/notice_read.py`) returns no `recipient_ref`, `endpoint`,
++          or `page_token`. Internal cause matching uses recipient_ref, but
++          only counts and bounded cause codes leave the statement. The drawn
+           sentence would be factually WRONG in this slot — no reporter
+           identity is anywhere near this panel. **What had quietly fallen
+           behind was DESIGN.md §5.6's own component table**, which quoted the
+--- a/web/src/console/noticeReview.ts
++++ b/web/src/console/noticeReview.ts
+@@ -194,10 +194,31 @@
+       || !isId(n.confession.correction_event_id) || !nullable(n.confession.corrected_literal, text)
+       || !nullable(n.confession.corrected_at, recordedTime))) return null
+     for (const d of n.deliveries) {
+-      if (!keys(d, ['channel', 'state', 'count', 'honesty', 'claims_read']) || !text(d.channel)
++      const rungKeys = ['channel', 'state', 'count', 'honesty', 'claims_read']
++      if ((!keys(d, rungKeys) && !keys(d, [...rungKeys, 'suppression_causes'])) || !text(d.channel)
+         || !text(d.state) || !integer(d.count) || !string(d.honesty) || !['confirmed', 'presumed', 'did_not_go'].includes(d.honesty)
+         || typeof d.claims_read !== 'boolean' || d.claims_read !== (d.state === 'confirmed_read')
+         || (d.claims_read && d.honesty !== 'confirmed')) return null
++      // Legacy absence/null leaves cause unavailable, never a zero count.
++      // Future string codes can be displayed generically; their raw text is
++      // never rendered. Present breakdowns must conserve the whole rung.
++      if (d.suppression_causes !== undefined && d.suppression_causes !== null) {
++        if (!Array.isArray(d.suppression_causes)) return null
++        if (d.state !== 'endpoint_suppressed') {
++          if (d.suppression_causes.length !== 0) return null
++        } else {
++          let total = 0
++          const causes = new Set<string>()
++          for (const c of d.suppression_causes) {
++            if (!keys(c, ['cause', 'count']) || !text(c.cause) || causes.has(c.cause)
++              || !integer(c.count) || c.count === 0) return null
++            causes.add(c.cause)
++            total += c.count
++            if (!Number.isSafeInteger(total)) return null
++          }
++          if (total !== d.count) return null
++        }
++      }
+     }
+   }
+   return v as CardNotices
+--- a/web/src/console/lexicon.ts
++++ b/web/src/console/lexicon.ts
+@@ -337,6 +337,18 @@
+   'delivery:queued': null,
+   'delivery:sending': null,
+ 
++  // SUPPRESSION CAUSE · bounded aggregate evidence, not a delivery-state
++  // synonym. Candidate factual copy; two independent D10 classifications
++  // and enactment remain owed. The older state-only STOP/carrier entries
++  // above are preserved, but this CaseRoom block no longer applies them.
++  'delivery-cause:no_endpoint': 'withheld: no endpoint was available',
++  'delivery-cause:opted_out': 'withheld under a recorded channel suppression',
++  'delivery-cause:audience_withdrawal': "withheld after withdrawal from this notice’s audience",
++  'delivery-cause:notice_resolved': 'cancelled while queued because this notice was resolved',
++  'delivery-cause:notice_expired': 'cancelled while queued because this notice expired',
++  'delivery-cause:sibling_delivered': 'fallback cancelled while queued after the primary channel reported delivery',
++  'delivery-cause:unavailable': 'suppressed: the cause is not available in this view',
++
+   // ── CHANNEL · `spine.delivery_projections.channel` (0006) → the terms
+   //    row and the fate rows.
+   'channel:email': 'email', // L300, L467
+--- a/web/src/console/CaseRoom.test.tsx
++++ b/web/src/console/CaseRoom.test.tsx
+@@ -217,31 +217,26 @@
+   })
+ })
+ 
+-describe('§7.3 — the fates that did not go carry their reason', () => {
+-  it('shows a suppression (◦, held) and a failure (✕, gone), each with why',
++describe('§7.3 — suppression and failure preserve their evidenced meaning', () => {
++  it('shows bare suppression (◦, held) as unavailable and failure (✕, gone) as raw state',
+      async () => {
+     const { container } = await withNotices(notices([approved()]))
+     await waitFor(() =>
+       expect(container.querySelector('.fate')).toBeTruthy())
+     const held = container.querySelector('.fate.held')!
+     expect(held.textContent).toContain('◦')
+-    // R8 — DON'T 5's reason is now HIS, verbatim off the rail he drew (L355:
+-    // "they texted STOP — honored ahead of the roster"). This line used to
+-    // carry a paraphrase written inline, which is the second home the one
+-    // map exists to close. The CHANNEL is his word too (L300/L393/L467).
++    // This legacy fixture carries no event cause. The preserved original
++    // test applied the STOP sentence from state alone; that is the defect.
+     expect(held.textContent).toContain(
+-      'they texted STOP — honored ahead of the roster')
++      'suppressed: the cause is not available in this view')
+     expect(held.textContent).toContain('SMS')
+     expect(held.textContent).not.toContain('sms')
+     const gone = container.querySelector('.fate.gone')!
+-    // `A35-RAT 2026-08-14` row 12 — the other half of `_DID_NOT_GO` now
+-    // speaks too, and the WHOLE ROW is asserted rather than a substring: this
+-    // is the slot where the console's last build-authored sentence lived (the
+-    // fallback tail `· did not reach the channel`, outside the map, unmarked,
+-    // uncited), and an exact match is what proves the tail is gone rather
+-    // than merely joined by his words.
++    // Failure alone does not establish carrier fault or non-receipt. This
++    // bounded cure uses the existing raw-state fallback without renaming
++    // the broader did_not_go grouping.
+     expect(gone.textContent).toBe(
+-      '✕ 1 email · the carrier failed it — nothing reached them')
++      '✕ 1 email · failed')
+     // ✕ is INK, never alarm — a refusal that worked is the system behaving.
+     expect(container.querySelector('.breakage')).toBeNull()
+   })
+--- /dev/null
++++ b/packages/spine/tests/test_suppression_causes.py
+@@ -0,0 +1,249 @@
++"""Finite fictional PG evidence: actual read, selected actual writers and fold.
++
++No provider calls: adapter seams are existing in-process test fakes. Bare-row
++fixtures intentionally qualify legacy/malformed evidence, not a real send.
++"""
++import json
++import threading
++import uuid
++import unittest
++from datetime import datetime, timedelta, timezone
++
++import psycopg
++
++from packages.spine.console.notice_read import read_notices
++from packages.spine.notify.lifecycle import resolve_notice, expire_notice
++from packages.spine.notify.send import record_dlr, record_endpoint_suppression, run_send, release_deferred
++from packages.spine.store.fold import fold_staging
++from packages.spine.tests import db_util
++from packages.spine.tests import test_console_notices as console_cases
++from packages.spine.tests import test_send_worker as send_cases
++from packages.spine.tests import test_cascade_wire as cascade_cases
++
++TENANT, CROSS = console_cases.TENANT, console_cases.CROSS
++T1, FakeAdapter = send_cases.T1, send_cases.FakeAdapter
++SmsAdapter, EmailAdapter = cascade_cases.SmsAdapter, cascade_cases.EmailAdapter
++
++
++class CauseProjection(unittest.TestCase):
++    # Reuse finite fixture helpers, not TestCase inheritance: ordinary module
++    # discovery must not duplicate the maintained suites or their seed keys.
++    setUpClass = classmethod(console_cases.ConsoleNoticesTest.setUpClass.__func__)
++    tearDownClass = classmethod(console_cases.ConsoleNoticesTest.tearDownClass.__func__)
++    _card = console_cases.ConsoleNoticesTest._card
++    _drafted = console_cases.ConsoleNoticesTest._drafted
++    _approved = console_cases.ConsoleNoticesTest._approved
++    def _row(self, notice, *, state='endpoint_suppressed', channel='sms', detail=None, receipt=None, member=None):
++        member = member or 'PRIVATE-MEMBER-' + uuid.uuid4().hex
++        with self.conn.cursor() as cur:
++            cur.execute("INSERT INTO spine.delivery_projections (tenant_id,notice_id,recipient_ref,channel,state,endpoint,detail,receipt_ref) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING delivery_id",
++                        (TENANT,notice,member,channel,state,'private@example.edu' if channel=='email' else '+15550149',detail,receipt))
++            did=str(cur.fetchone()[0])
++        return did,member
++
++    def _stage(self,card,notice,member,why='opted_out',*,channel='sms',tenant=TENANT,patch=None,payload=None):
++        if payload is None:
++            payload={'notice_id':notice,'member_ref':member,'channel':channel,'why':why,
++                     '_actor':{'type':'system_job','ref':'fictional-cause-test'}}
++            payload.update(patch or {})
++        with self.conn.cursor() as cur:
++            cur.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) VALUES (%s,%s,'delivery.endpoint_suppressed',%s) RETURNING staging_id",
++                        (tenant,card,json.dumps(payload)))
++            return str(cur.fetchone()[0])
++
++    def _read(self,card):
++        with self.conn.cursor() as cur:
++            cur.execute("SELECT set_config('app.tenant_id',%s,false)",(TENANT,))
++        out=read_notices(self.conn,tenant_id=TENANT,card_id=card)
++        for notice in out.notices:
++            for row in notice.deliveries:
++                data=row.model_dump()
++                self.assertIn('suppression_causes',data,'No causal projection was returned')
++                self.assertEqual(sum(c['count'] for c in data['suppression_causes']),
++                                 row.count if row.state=='endpoint_suppressed' else 0)
++        return out
++
++    def _causes(self,card,channel='sms'):
++        return {c.cause:c.count for n in self._read(card).notices for d in n.deliveries
++                if d.channel==channel and d.state=='endpoint_suppressed' for c in d.suppression_causes}
++
++    def test_legacy_detail_and_preference_do_not_invent_a_cause(self):
++        card,notice=self._approved()
++        _,member=self._row(notice,detail='opted_out — notice resolved: never sent')
++        with self.conn.cursor() as cur:
++            record_endpoint_suppression(cur,tenant_id=TENANT,channel='sms',endpoint='+15550149',suppressed=True,source='sms_stop')
++        self.assertEqual(self._causes(card),{'unavailable':1})
++
++    def test_mixed_bounded_causes_keep_totals_and_private_fields_out(self):
++        card,notice=self._approved()
++        expected={'no_endpoint':1,'opted_out':2,'audience_withdrawal':1,'notice_resolved':1,'notice_expired':1,'sibling_delivered':1,'unavailable':2}
++        for why in ['no_endpoint','opted_out','opted_out','declaration_revoked','notice_resolved','notice_expired','sibling_delivered','future-cause',None]:
++            _,member=self._row(notice,detail='PRIVATE-DETAIL')
++            self._stage(card,notice,member,why,patch={'private_note':'PRIVATE-EVENT'})
++        self.assertEqual(self._causes(card),expected)
++        blob=self._read(card).model_dump_json()
++        for marker in ['PRIVATE-','private@example.edu','+15550149','declaration_revoked','future-cause','recipient_ref','member_ref','payload']:
++            self.assertNotIn(marker,blob)
++
++    def test_malformed_why_values_and_payloads_preserve_unavailable_rows(self):
++        card,notice=self._approved()
++        for why in [None,True,7,['opted_out'],{'why':'opted_out'},'']:
++            _,member=self._row(notice)
++            self._stage(card,notice,member,why)
++        for malformed in [[],42,None,'opted_out']:
++            self._row(notice)
++            # JSON null is supplied directly so _stage's default is not used.
++            with self.conn.cursor() as cur:
++                cur.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) VALUES (%s,%s,'delivery.endpoint_suppressed',%s)",(TENANT,card,json.dumps(malformed)))
++        self.assertEqual(self._causes(card),{'unavailable':10})
++
++    def test_duplicate_or_conflicting_matching_events_do_not_get_ranked(self):
++        card,notice=self._approved()
++        for meanings in [('opted_out','opted_out'),('notice_resolved','opted_out')]:
++            _,member=self._row(notice)
++            for why in meanings:self._stage(card,notice,member,why)
++        self.assertEqual(self._causes(card),{'unavailable':2})
++        fold_staging(self.conn,tenant_id=TENANT)
++        self.assertEqual(self._causes(card),{'unavailable':2})
++
++    def test_exact_grain_tenant_card_channel_member_and_uuid_type(self):
++        card,notice=self._approved();other_card,other_notice=self._approved()
++        _,member=self._row(notice)
++        self._stage(card,notice,member,tenant=CROSS)
++        self._stage(other_card,notice,member)
++        self._stage(card,other_notice,member)
++        self._stage(card,notice,member,channel='email')
++        self._stage(card,notice,'unrelated-member')
++        self._stage(card,notice,member,patch={'notice_id':[notice]})
++        self._stage(card,notice,member,patch={'notice_id':'not a uuid'})
++        self.assertEqual(self._causes(card),{'unavailable':1})
++        self._stage(card,notice.upper(),member,'no_endpoint')
++        self.assertEqual(self._causes(card),{'no_endpoint':1})
++
++    def test_fold_moves_one_cause_without_double_count_or_false_quarantine_evidence(self):
++        card,notice=self._approved();_,member=self._row(notice)
++        self._stage(card,notice,member,'no_endpoint')
++        self.assertEqual(self._causes(card),{'no_endpoint':1})
++        folded=fold_staging(self.conn,tenant_id=TENANT)
++        self.assertGreater(folded['sealed'],0)
++        self.assertEqual(self._causes(card),{'no_endpoint':1})
++        bad_card,bad_notice=self._approved();_,bad_member=self._row(bad_notice)
++        self._stage(bad_card,bad_notice,bad_member,'opted_out',patch={'_actor':{'type':'not-a-ratified-type','ref':'fictional'}})
++        self.assertGreater(fold_staging(self.conn,tenant_id=TENANT)['quarantined'],0)
++        self.assertEqual(self._causes(bad_card),{'unavailable':1})
++
++    def test_actual_fold_paused_between_insert_and_fold_flag_keeps_one_visible_cause(self):
++        card,notice=self._approved();_,member=self._row(notice)
++        sid=self._stage(card,notice,member,'notice_expired')
++        entered=threading.Event();release=threading.Event();errors=[]
++        class Cursor:
++            def __init__(self,cursor):self.cursor=cursor
++            def __enter__(self):self.cursor.__enter__();return self
++            def __exit__(self,*args):return self.cursor.__exit__(*args)
++            def __getattr__(self,name):return getattr(self.cursor,name)
++            def execute(self,query,params=None):
++                if str(query).startswith('UPDATE spine.event_staging SET folded') and str(params[1])==sid:
++                    entered.set()
++                    if not release.wait(10):raise RuntimeError('bounded fold pause timed out')
++                return self.cursor.execute(query,params)
++        class Connection:
++            def __init__(self,conn):self.conn=conn
++            def __getattr__(self,name):return getattr(self.conn,name)
++            def cursor(self,*args,**kwargs):return Cursor(self.conn.cursor(*args,**kwargs))
++        def run():
++            try:
++                with psycopg.connect(db_util.DSN,autocommit=True) as conn:
++                    conn.execute("SELECT set_config('app.tenant_id',%s,false)",(TENANT,))
++                    fold_staging(Connection(conn),tenant_id=TENANT)
++            except BaseException as exc:errors.append(exc)
++        thread=threading.Thread(target=run)
++        thread.start()
++        try:
++            self.assertTrue(entered.wait(10),'the actual target fold did not reach the paused boundary')
++            self.assertEqual(self._causes(card),{'notice_expired':1})
++        finally:release.set();thread.join(10)
++        self.assertFalse(thread.is_alive());self.assertEqual(errors,[])
++        self.assertEqual(self._causes(card),{'notice_expired':1})
++
++    def test_real_resolve_expire_and_sibling_cancel_are_not_stop(self):
++        for act,cause in [(resolve_notice,'notice_resolved'),(expire_notice,'notice_expired')]:
++            card,notice=self._approved()
++            self.conn.execute("UPDATE spine.notices SET state='notice_active',expiry=now()+interval '1 day' WHERE notice_id=%s",(notice,))
++            self._row(notice,state='queued',detail='held for quiet hours')
++            self._row(notice,state='sending')
++            act(self.conn,tenant_id=TENANT,notice_id=notice,actor_ref='fictional-operator',reason='cancelled: sms delivered first — notice expired: never sent — opted_out')
++            self.assertEqual(self._causes(card),{cause:1})
++            self.assertEqual([d.count for n in self._read(card).notices for d in n.deliveries if d.state=='sending'],[1])
++        card,notice=self._approved();receipt='fictional-sms-'+uuid.uuid4().hex
++        _,member=self._row(notice,state='gateway_accepted',receipt=receipt)
++        self._row(notice,state='queued',channel='email',member=member)
++        record_dlr(self.conn,tenant_id=TENANT,provider_ref=receipt,status='delivered')
++        self.assertEqual(self._causes(card,'email'),{'sibling_delivered':1})
++
++    def test_real_complaint_remains_failed_and_gets_no_suppression_cause(self):
++        card,notice=self._approved();receipt='fictional-email-'+uuid.uuid4().hex
++        self._row(notice,state='gateway_accepted',channel='email',receipt=receipt)
++        record_dlr(self.conn,tenant_id=TENANT,provider_ref=receipt,status='complaint')
++        row=self._read(card).notices[0].deliveries[0]
++        self.assertEqual((row.state,row.honesty,row.claims_read),('failed','did_not_go',False))
++        self.assertEqual(row.suppression_causes,[])
++
++
++class MintCauses(unittest.TestCase):
++    setUpClass = classmethod(send_cases.SendWorker.setUpClass.__func__)
++    tearDownClass = classmethod(send_cases.SendWorker.tearDownClass.__func__)
++    setUp = send_cases.SendWorker.setUp
++    _authorized = send_cases.SendWorker._authorized
++    _deliveries = send_cases.SendWorker._deliveries
++    def _assert_causes(self,card,expected):
++        out=read_notices(self.conn,tenant_id=T1,card_id=card)
++        rows=[r for n in out.notices for r in n.deliveries if r.state=='endpoint_suppressed']
++        self.assertEqual({c.cause:c.count for r in rows for c in r.suppression_causes},expected)
++
++    def test_actual_mint_no_endpoint_and_opt_out(self):
++        card,notice,outbox=self._authorized('gap',people=2,contacts=False)
++        run_send(self.conn,tenant_id=T1,outbox_id=outbox,claimant='fictional-mint-gap',adapter=FakeAdapter())
++        self._assert_causes(card,{'no_endpoint':2})
++        card,notice,outbox=self._authorized('ref',people=1)
++        with self.conn.cursor() as cur:
++            cur.execute("SELECT endpoint FROM spine.member_contacts WHERE tenant_id=%s AND member_ref='d1-ref-00' AND superseded_at IS NULL",(T1,))
++            endpoint=cur.fetchone()[0]
++            record_endpoint_suppression(cur,tenant_id=T1,channel='sms',endpoint=endpoint,suppressed=True,source='sms_stop')
++        run_send(self.conn,tenant_id=T1,outbox_id=outbox,claimant='fictional-mint-optout',adapter=FakeAdapter())
++        self._assert_causes(card,{'opted_out':1})
++        with self.conn.cursor() as cur:
++            record_endpoint_suppression(cur,tenant_id=T1,channel='sms',endpoint=endpoint,suppressed=False,source='sms_start')
++        self._assert_causes(card,{'opted_out':1})
++
++    def test_actual_revocation_mint_uses_coarse_audience_withdrawal(self):
++        # Execute the maintained full declaration/approval/revocation writer
++        # scenario, then independently inspect this new read projection.
++        send_cases.SendWorker.test_a_REVOKED_declaration_is_WITHHELD_and_recorded(self)
++        with self.conn.cursor() as cur:
++            cur.execute("SELECT DISTINCT n.card_id FROM spine.notices n JOIN spine.delivery_projections d ON d.tenant_id=n.tenant_id AND d.notice_id=n.notice_id WHERE d.tenant_id=%s AND d.detail='declaration_revoked'",(T1,))
++            cards=[str(row[0]) for row in cur.fetchall()]
++        self.assertEqual(len(cards),1)
++        self._assert_causes(cards[0],{'audience_withdrawal':1})
++
++
++class DriveCauses(unittest.TestCase):
++    setUpClass = classmethod(cascade_cases.CascadeWire.setUpClass.__func__)
++    tearDownClass = classmethod(cascade_cases.CascadeWire.tearDownClass.__func__)
++    _set_quiet = cascade_cases.CascadeWire._set_quiet
++    _notice = cascade_cases.CascadeWire._notice
++    def test_actual_held_drive_rechecks_optout_and_persists_its_cause(self):
++        self._set_quiet(covers_now=True)
++        notice,outbox=self._notice('night','routine',[('a','+15550161','fictional-night@example.edu')])
++        sms,email=SmsAdapter(),EmailAdapter()
++        run_send(self.conn,tenant_id=T1,outbox_id=outbox,claimant='fictional-drive',adapter=sms,email_adapter=email)
++        self.assertEqual((sms.sent,email.sent),([],[]))
++        with self.conn.cursor() as cur:
++            record_endpoint_suppression(cur,tenant_id=T1,channel='sms',endpoint='+15550161',suppressed=True,source='sms_stop')
++            cur.execute("UPDATE spine.delivery_projections SET deferred_until=now()-interval '1 second' WHERE notice_id=%s",(notice,))
++            cur.execute("SELECT card_id FROM spine.notices WHERE notice_id=%s",(notice,));card=str(cur.fetchone()[0])
++        release_deferred(self.conn,tenant_id=T1,adapter=sms,email_adapter=email)
++        self.assertEqual(sms.sent,[])
++        out=read_notices(self.conn,tenant_id=T1,card_id=card)
++        row=next(d for n in out.notices for d in n.deliveries if d.channel=='sms')
++        self.assertEqual(row.state,'endpoint_suppressed')
++        self.assertEqual([(c.cause,c.count) for c in row.suppression_causes],[('opted_out',1)])
+--- /dev/null
++++ b/web/src/console/SuppressionCauses.test.tsx
+@@ -0,0 +1,79 @@
++import {cleanup, render, waitFor} from '@testing-library/react'
++import {afterEach, describe, expect, it, vi} from 'vitest'
++import {CaseRoom} from './CaseRoom'
++import type {DeliveryRung} from './CaseRoom'
++import {parseNotices} from './noticeReview'
++import {CARD, json, notice, notices} from './noticeReview.fixtures'
++
++afterEach(() => { cleanup(); vi.restoreAllMocks() })
++const labels = {
++  no_endpoint: 'withheld: no endpoint was available',
++  opted_out: 'withheld under a recorded channel suppression',
++  audience_withdrawal: 'withheld after withdrawal from this notice’s audience',
++  notice_resolved: 'cancelled while queued because this notice was resolved',
++  notice_expired: 'cancelled while queued because this notice expired',
++  sibling_delivered: 'fallback cancelled while queued after the primary channel reported delivery',
++  unavailable: 'suppressed: the cause is not available in this view',
++}
++const rung = (over: Partial<DeliveryRung> = {}): DeliveryRung => ({channel:'sms', state:'endpoint_suppressed',
++  count:1, honesty:'did_not_go', claims_read:false, ...over})
++const payload = (d = rung()) => notices([notice({state:'notice_active', deliveries:[d]})])
++async function show(d: DeliveryRung) {
++  vi.spyOn(globalThis,'fetch').mockResolvedValue(json(payload(d)))
++  const result=render(<CaseRoom cardId={CARD}/>)
++  await waitFor(() => expect(result.container.querySelector('.fate')).not.toBeNull())
++  return result
++}
++
++describe('causal suppression counts', () => {
++  it('does not attribute a legacy bare suppression to a texted STOP', async () => {
++    const {container}=await show(rung())
++    expect(container.querySelector('.fate.held')?.textContent).toBe(`◦ 1 SMS · ${labels.unavailable}`)
++    expect(container.textContent).not.toContain('they texted STOP')
++  })
++  it('does not attribute the failed state to carrier fault or non-receipt', async () => {
++    const {container}=await show(rung({state:'failed'}))
++    expect(container.querySelector('.fate.gone')?.textContent).toBe('✕ 1 SMS · failed')
++    expect(container.textContent).not.toContain('nothing reached them')
++  })
++  it.each(Object.entries(labels))('renders only the established %s cause count',async(cause,label)=>{
++    const {container}=await show(rung({count:3,suppression_causes:[{cause,count:3}]}))
++    expect(container.querySelector('.fate.held')?.textContent).toBe(`◦ 3 SMS · ${label}`)
++    expect(container.textContent).not.toContain('they texted STOP')
++  })
++  it('keeps mixed cause counts distinct and coalesces unrecognized codes without exposing them',async()=>{
++    const error=vi.spyOn(console,'error').mockImplementation(()=>{})
++    const {container}=await show(rung({count:10,suppression_causes:[
++      {cause:'notice_resolved',count:2},{cause:'opted_out',count:3},
++      {cause:'FUTURE_PRIVATE_MARKER_A',count:1},{cause:'FUTURE_PRIVATE_MARKER_B',count:4}]}))
++    expect([...container.querySelectorAll('.fate')].map(e=>e.textContent)).toEqual([
++      `◦ 2 SMS · ${labels.notice_resolved}`,`◦ 3 SMS · ${labels.opted_out}`,`◦ 5 SMS · ${labels.unavailable}`])
++    expect(container.textContent).not.toContain('FUTURE_PRIVATE_MARKER')
++    expect(error).not.toHaveBeenCalled()
++  })
++  it('null legacy evidence preserves the complete unavailable count',async()=>{
++    const {container}=await show(rung({count:4,suppression_causes:null}))
++    expect(container.querySelector('.fate')?.textContent).toBe(`◦ 4 SMS · ${labels.unavailable}`)
++  })
++  it.each([
++    [{cause:'opted_out',count:0}], [{cause:'opted_out',count:-1}], [{cause:'opted_out',count:1.5}],
++    [{cause:'opted_out',count:'1'}], [{cause:'opted_out',count:true}], [{cause:['opted_out'],count:1}],
++    [{cause:'',count:1}], [{cause:'opted_out',count:1,recipient_ref:'PRIVATE'}],
++    [{cause:'opted_out',count:1},{cause:'opted_out',count:1}], [],
++    [{cause:'opted_out',count:Number.MAX_SAFE_INTEGER},{cause:'unavailable',count:1}],
++    [{cause:'notice_resolved',count:2}], 'not-an-array', {},
++  ])('refuses malformed or nonconserving breakdown %j',values=>{
++    const body=payload()
++    ;(body.notices[0].deliveries[0] as unknown as Record<string,unknown>).suppression_causes=values
++    expect(parseNotices(body,CARD)).toBeNull()
++  })
++  it('rejects a cause on a nonsuppressed state and extra private rung keys',()=>{
++    expect(parseNotices(payload(rung({state:'failed',suppression_causes:[{cause:'opted_out',count:1}]})),CARD)).toBeNull()
++    const body=payload();Object.assign(body.notices[0].deliveries[0],{detail:'PRIVATE'})
++    expect(parseNotices(body,CARD)).toBeNull()
++  })
++  it('accepts empty nonsuppressed cause lists without changing the read ceiling',()=>{
++    const body=payload(rung({state:'gateway_accepted',honesty:'presumed',suppression_causes:[]}))
++    expect(parseNotices(body,CARD)?.notices[0].deliveries[0].claims_read).toBe(false)
++  })
++})

@@ -1,0 +1,459 @@
+{
+  "scope": "Eighteen fictional composed LivingLoop HTTP/worker methods, real local PostgreSQL and owned scripted provider sockets; not complete platform acceptance. One additional assertion exposes actual chain-organ errors before the existing anchoring assertion.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/PREPARATION-v3.json",
+    "bytes": 3772,
+    "sha256": "5d95d05db505d0c6ad5a07cca57c6891561cfbcc32edbe99ff46b7209e4dffa9"
+  },
+  "runtime": {
+    "packet": "exchange/living-loop-runtime-qualification-2026-09-19",
+    "preflight_file": "preflight-v5.py",
+    "preflight_sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec",
+    "manifest_file": "RUNTIME-v2.json",
+    "manifest_sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946",
+    "run": "run04",
+    "result_sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132",
+    "python": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "module_map_sha256": "ae5f9fa1a3c959893749a3f46b21fc150ebcdb8f864c997652af549fac08fdb2",
+  "oidc_override": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/candidate01/oidc.py",
+    "bytes": 21633,
+    "sha256": "2da5c13290a320587d0cc5972a6666d954282942981fe8334b8b22896c7e8134"
+  },
+  "oidc_cure_result": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/cure-rehearsal-v2/run01/child-results.json",
+    "bytes": 90066,
+    "sha256": "a505d406bbab77a397a50029af006b8cdfcb6b1419f9a7eb3a640fae6421e116"
+  },
+  "test_module": "living_loop_contracts",
+  "test_ids": [
+    "living_loop_contracts.LivingLoop.test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER",
+    "living_loop_contracts.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS",
+    "living_loop_contracts.LivingLoop.test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker",
+    "living_loop_contracts.LivingLoop.test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked",
+    "living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM",
+    "living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING",
+    "living_loop_contracts.LivingLoop.test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle",
+    "living_loop_contracts.LivingLoop.test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it",
+    "living_loop_contracts.LivingLoop.test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE",
+    "living_loop_contracts.LivingLoop.test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT",
+    "living_loop_contracts.LivingLoop.test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet",
+    "living_loop_contracts.LivingLoop.test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key",
+    "living_loop_contracts.LivingLoop.test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED",
+    "living_loop_contracts.LivingLoop.test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA",
+    "living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER",
+    "living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire",
+    "living_loop_contracts.LivingLoop.test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking",
+    "living_loop_contracts.LivingLoop.test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback"
+  ],
+  "port": 9856,
+  "expected_sql_count": 138,
+  "review_inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/SOURCE-REVIEW.md",
+      "bytes": 8582,
+      "sha256": "e1104113530fd250f2d1738131298f4a9945888b18ef458ba85da8a8a9cb63d5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/API-BOUNDARY-REVIEW.md",
+      "bytes": 14852,
+      "sha256": "98404132bdb28c267aea22f538b20b4c99067f974092f97f135bfe2a4e2ac20e"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/HELPER-BOUNDARY-REVIEW.md",
+      "bytes": 6746,
+      "sha256": "9486e257ff8c6d3489d8d4d372ac15fc4a5bd60aade56e97f1c9e452351adf20"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/STATIC-REVIEW.md",
+      "bytes": 6003,
+      "sha256": "5fa4d47d5b33d8f2b655235ef79a9e503a46629dc04131e2a2db545814bf572e"
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/READINESS-v5.md",
+      "bytes": 4518,
+      "sha256": "822417709965e1fa8076284f209ca9a1c3f9108c202b28cc7e8ec9f0f251b138"
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/OUTCOME-run04.md",
+      "bytes": 5349,
+      "sha256": "41dcf61cd903697a3985979de53f4e72d55f2110bbdcb5a7ca20df428f90799d"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/SOURCE-REVIEW.md",
+      "bytes": 5376,
+      "sha256": "3e9c32e6230ec4bb56c8069c235becdc6b02e702e91fc0216a7d8f672962518f"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/READINESS.md",
+      "bytes": 4876,
+      "sha256": "79ac6aa1127d9a9d94a1bdcd131b76812c6f61779bcf29d605ef39fe5fa4e2b8"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/SELECTION.json",
+      "bytes": 6978,
+      "sha256": "14a29e3049dfc17a9c62d04b04933dff11ae273da0225af6fd691e3e6d573305"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/run01/parent-results.json",
+      "bytes": 1402,
+      "sha256": "60e51a48b0455b252ad9b7826b1033b6907095a80eb96460f5359f722ba30271"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/run01/child-results.json",
+      "bytes": 92012,
+      "sha256": "301119b5f799015c245a8f19e0588bd65e5905aa71e16350c7d8c2b4ccd101d2"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/cure-rehearsal-v2/SELECTION.json",
+      "bytes": 7182,
+      "sha256": "7d10339bf82c366a78422e95b7cb0b203286bee43eb677c7029949eb9855e7bb"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/cure-rehearsal-v2/run01/parent-results.json",
+      "bytes": 1404,
+      "sha256": "11106c767a78d36bb04bf697840392e4c58e00075e3e923d78a61a010e5d6386"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/OUTCOME-v2.md",
+      "bytes": 4781,
+      "sha256": "7fa40fd6c89d1f6883f71c2c7337c1253419ae0acadbfd920fa9e3f31707a4a0"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/SELECTION.json",
+      "bytes": 7496,
+      "sha256": "39f8fa0aac70c31b8d7e8a29226ecbdac835c98ab2024abedfc5b639f14048e2"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/PREPARATION-v2.json",
+      "bytes": 3348,
+      "sha256": "82ded6c0bd39272902be0139279551f42f09b61490fb48d5956771e1d8445d8f"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/SELECTION-v2.json",
+      "bytes": 8224,
+      "sha256": "a646a77549d7dfa57ecd203901444a98b10e384e9540d77cf95616e6eb3ac4ba"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run_db-v2.py",
+      "bytes": 20958,
+      "sha256": "0f78f1908324c27652bd6f55c2eb0c792802daaeea74d823151b8b74b2613097"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/READINESS.md",
+      "bytes": 5371,
+      "sha256": "6246f919fc01fe431945563e67e2a641c62b1bda4ce15f1c66fba608a3ef5dae"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/READINESS-v2.md",
+      "bytes": 4357,
+      "sha256": "eb570a81c2b76d9140652fb0d0a57d902d41899ef2d0ff777ff6341bf9b44f4c"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run01/parent-results.json",
+      "bytes": 137778,
+      "sha256": "08370ecef25e91f26affb46aeb49d83feb74d97ea142b3f174b904b7f06d6620"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run01/child-results.json",
+      "bytes": 356174,
+      "sha256": "ca108dd2503c70031c51dd2e9c4be72480ac0183cf36a7f343ab8310e59f08a9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run01/tests.txt",
+      "bytes": 1173,
+      "sha256": "a83847ce8c8bcaf34ab1a9600380fd0f91a10cc68f3d94eb66be39c2668a72cb"
+    },
+    {
+      "path": "exchange/intake-api-source-owner-2026-09-19/SOURCE-BINDINGS.json",
+      "bytes": 4771,
+      "sha256": "a88bf9e9f0a5f5849325d7db196e91adeebd7164d5ac2e22828ca3dc3c5a13bd"
+    },
+    {
+      "path": "exchange/intake-api-source-owner-2026-09-19/SOURCE-REVIEW.md",
+      "bytes": 7516,
+      "sha256": "0ce3274c5e00be6dc0f55c54cef942c6f09fab442370988d6acd929a03010a39"
+    },
+    {
+      "path": "exchange/intake-api-source-owner-2026-09-19/app.patch",
+      "bytes": 1255,
+      "sha256": "e20167ae6a85ba0a47e54b404aa97bf5d820a55e3edcf0d1874826573a320d3b"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/listener-cure.patch",
+      "bytes": 1041,
+      "sha256": "11b7f76bc5a37b1dc3e7bfafa1e18f2381fb03e4555f7e998450a07ccd17a650"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/LISTENER-CURE-REVIEW.md",
+      "bytes": 3240,
+      "sha256": "4d46eb34f75bf62c97513ea3271e527e17f1d48a28a308d4a072d4883246561d"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/listener-diagnostic-result.json",
+      "bytes": 1208,
+      "sha256": "2fd2f4b53d3c627de22ba4ae8c341ba9e1886d4615e6a1b2f522a12ee2700713"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/OUTCOME-run02.md",
+      "bytes": 7487,
+      "sha256": "d9fceb2d76cc0a545227a6ee56cf9470f40dbc9273f3d317e1ad697c4488bbba"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/READINESS-v3.md",
+      "bytes": 4884,
+      "sha256": "a76a9d8aa056890536c971cbe7491e6f5d6a145ed2ee5a108806ae86d599ecaa"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/SELECTION-v3.json",
+      "bytes": 10404,
+      "sha256": "0a1f6c6d420ffb7ac11e4f6859450f3228659b8980f882c62b7015e7f7f974a5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run_db-v3.py",
+      "bytes": 20958,
+      "sha256": "84ea060c5585480d279215d5b8481e9eec576ae23ebcfc52f75287df0144bc85"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/review-opening-schema/PREPARATION.json",
+      "bytes": 5259,
+      "sha256": "5bdd00f437e9d4218e3047f8149f378d3f3cc42956130a9d4bea6b1e74c1ecff"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/review-opening-schema/schema-selection.patch",
+      "bytes": 1100,
+      "sha256": "a684ec8a6ff70783e6991e0c4fc29ebb23dc9447f8a7a07e60395f06d05510dc"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/review-opening-schema/README.md",
+      "bytes": 3697,
+      "sha256": "602397332d1b32a803b41a559809291bdbaac8b7b2276846ec1b67f9539b55a1"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/OUTCOME-run03.md",
+      "bytes": 5882,
+      "sha256": "9fc8055ed166d0141901a7e470f278434788f04a8133bf75a0788ab489cfc6ad"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/READINESS-v4.md",
+      "bytes": 4362,
+      "sha256": "187197ef04d34a6a8c1c92492836c4cbc8f97928dbb6a63a6f1ed118686e481c"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run_db-v4.py",
+      "bytes": 21321,
+      "sha256": "5a3080283bae1346104f986e16d6fef1dca7c9a08af538cbbc901a05f6a1aed6"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/SELECTION-v4.json",
+      "bytes": 13849,
+      "sha256": "5bbcb49935b8e6121322e8fe3c46b68a17dd420d7206966febc823ffbb41d143"
+    },
+    {
+      "path": "db/migrations/0125_the_review_opening_stays_private.sql",
+      "bytes": 960,
+      "sha256": "3218d2049d687441dc19748dd4781e8c0aa04d77ba384ed047017c4280e3d91e"
+    },
+    {
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    },
+    {
+      "path": "db/migrations/0005_releases.sql",
+      "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80"
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/db/migrations/0125_the_switch_names_its_actual_episode.sql",
+      "sha256": "2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/compose.py",
+      "sha256": "3d2203a750fd4ec1957ab805797d3a7490a9e0467c2567b5ff96485c0a29de44"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run_db-v5.py",
+      "bytes": 21627,
+      "sha256": "f218294d0b4998e2e50f77f5a5a40220d6d3b9d83d93ad336eeb67a6e092971f"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/SELECTION-v5.json",
+      "bytes": 17770,
+      "sha256": "bcdfdd99d8911ba47b474d50fd8cce2be822b04b1a8ccce54e037560bcb16c72"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/READINESS-v5.md",
+      "bytes": 3919,
+      "sha256": "635e4df989ffea8f350d89177db29293c5daf41a46f1c2e5465bd074b22b4d94"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/OUTCOME-run04.md",
+      "bytes": 4961,
+      "sha256": "7b955e3c37ba73440ad3b40c77684651c8a3dbdb7b9708391a990ce0e76f510d"
+    },
+    {
+      "path": "exchange/confession-origin-owner-composition-2026-09-19/SOURCE-BINDINGS.json",
+      "bytes": 3577,
+      "sha256": "5b8646dda259554e077bde4e3b5161e5330a54f3269fc4aa1d64b26afddc562c"
+    },
+    {
+      "path": "exchange/confession-origin-owner-composition-2026-09-19/composition.patch",
+      "bytes": 36436,
+      "sha256": "fc1125a00e0bef35a7b069fce40fcad3628f8ffb920ef43e10700489722e8e78"
+    },
+    {
+      "path": "exchange/confession-origin-owner-composition-2026-09-19/README.md",
+      "bytes": 2861,
+      "sha256": "31f2928219655fa1ffc5882547746a7a119364ab25778e1341fb0a17f5a1753a"
+    },
+    {
+      "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/SOURCE-BINDINGS.json",
+      "bytes": 4379,
+      "sha256": "98f6e4eb98c9926be1f7230b7aa4978fca4e9899109e881933285ac47a558e5c"
+    },
+    {
+      "path": "exchange/verification-retained-ratification-2026-09-19/SOURCE-REVIEW.md",
+      "bytes": 7811,
+      "sha256": "bebd06e3feb0e3308b38a4cc1cba6a69678834853c78b68a8e0ea15ac352a02d"
+    },
+    {
+      "path": "exchange/verification-retained-ratification-2026-09-19/rehearsal/OUTCOME-run02.md",
+      "bytes": 4863,
+      "sha256": "7d24e712d9192d31a5cb895c3bdc058f6c36eb829e7abcfa611034bf6c394a8d"
+    },
+    {
+      "path": "exchange/intake-api-source-owner-2026-09-19/rehearsal/OUTCOME-run01.md",
+      "bytes": 5640,
+      "sha256": "ddccfcc2de84144ece579da871379fa87220009ce246c10c7e940c573597bc46"
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/source-manifest.json",
+      "bytes": 60279,
+      "sha256": "e34dae782e1b070b3b4c80ed0dab7b03f9a9c2c7c2584725f8c041651c4b41d1"
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/CONTRACT-IMPLEMENTATION.md",
+      "bytes": 10399,
+      "sha256": "9889e9ad314c1c60ddff38873e8cd70c9abe24e783604eb7d2dfeee4f6577745"
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-one/independent-review.md",
+      "bytes": 10395,
+      "sha256": "e3d159e2885da8dcb3cb3a2b6912621a5e247320e899f7ceeb7d1eb20724704b"
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-two/independent-review.md",
+      "bytes": 7746,
+      "sha256": "4fb6c466ef500ebc88006aa45d376d4c45f2f3fad6d0d1b6a931a4d9ae245ec5"
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+      "bytes": 74173,
+      "sha256": "6aed44fbd8a7044846949e55ffca5043485c4ebec11e10f375315613301a4918"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/anchor-diagnostic-v4.patch",
+      "bytes": 508,
+      "sha256": "dd421ea16f6233a62c2b6f710e60dd883131f337baf649f0324d494bd20c05e9"
+    }
+  ],
+  "execution_limits": {
+    "parent_seconds": 360,
+    "child_seconds": 150,
+    "command_seconds": 30,
+    "cleanup_command_seconds": 20,
+    "final_thread_join_seconds": 10,
+    "maximum_observed_provider_endpoints": 64,
+    "database": "fresh owned cached ARM PostgreSQL; 1 GiB / 2 CPUs / 256 PIDs; exact loopback binding; no image pull or host mount",
+    "network": "Python endpoints: registered actual local provider listeners and owned DB; external DNS refused before resolution; no universal native sandbox claim"
+  },
+  "public_ca_files": [
+    {
+      "path": "/opt/homebrew/etc/ca-certificates/cert.pem",
+      "bytes": 289562,
+      "sha256": "2907fa07d144ade2c5afb3abaad65610ff9e88e31bb576bcb0b09ebff3b8295a"
+    }
+  ],
+  "public_ca_directory": "/opt/homebrew/etc/openssl@3/certs",
+  "intake_app_override": {
+    "path": "exchange/intake-api-source-owner-2026-09-19/app.py",
+    "bytes": 70696,
+    "sha256": "34c86dd6a8f35156974a39b7c59cd10d2e7912553ef89eb4b0267576e8d9ce92"
+  },
+  "intake_override": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/intake/intake.py",
+    "bytes": 9770,
+    "sha256": "9bca11e370fd9c2df610b5a739a5b4215be16a557ccfa2974eaa186edfa75e10"
+  },
+  "scope_limits_successor": [
+    "Current legacy intake API ownership only; separate R3 receipt design unchanged.",
+    "Actual off-tree app.__file__ changes CONSOLE_DIST; no static-asset or mounted UI qualification.",
+    "Historical v4 preserved eighteen methods and137SQL. This v5 adds one schema fragment as explicitly disclosed below; source/test and runtime trust limitations remain.",
+    "Listener admission uses actual SO_TYPE and successful listen(8) after exact ownership/address checks; no new network destination class.",
+    "Schema successor: eighteen methods and94modules unchanged;137original SQL inputs keep their relative order, one exact unnumbered private review-opening fragment precedes the fixture. No gap-free migration-chain qualification.",
+    "v6 composes the qualified F-010 pipeline/walk/route/verification changes and reviewed-origin constructors with current confession phase owners. Exactly six module bindings change,94modules/138SQL/18methods remain; no HTTP ratification/verification authority or complete correction claim."
+  ],
+  "schema_insert_before_fixture": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/review-opening-schema/review_opening.prospective.sql",
+    "sha256": "71da97ae51417004c3e68dbd84906a8293f303b0cad747205acceeacb53f7cb1"
+  },
+  "ordered_SQL_sha256": "8fe50cc3991b6d3ed266f65885996e3378bdbacfbf26f3f4386d4b7623f0b3d0",
+  "integration_overrides": {
+    "packages.spine.understand.pipeline": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/pipeline.py",
+      "bytes": 117980,
+      "sha256": "407c50501a7d9db9b1d539746d87021c76c067f98a921a7a3be034898925a674"
+    },
+    "packages.spine.walk": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/walk.py",
+      "bytes": 15334,
+      "sha256": "dcad7b57643e1b2ba0dc74ad0db554890c42a74a4be642f64d557d6bb3589507"
+    },
+    "packages.spine.route.apply": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/apply.py",
+      "bytes": 24869,
+      "sha256": "aac332f054e30661466530b535ea6c3c3f3dcbeb3b4aba254a8333fd0aa64ee4"
+    },
+    "packages.spine.verification": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/verification.py",
+      "bytes": 19875,
+      "sha256": "a0ec9580b86ee15754c859766c506031a55f772410bc1098bc5289756399f233"
+    },
+    "packages.spine.notify.confession": {
+      "path": "exchange/confession-origin-owner-composition-2026-09-19/confession.py",
+      "bytes": 80950,
+      "sha256": "dfd6905a3ca0fcf42257da332f6c8337612956469313d3eba59a9a9116f33723"
+    },
+    "packages.spine.criteria.people": {
+      "path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+      "bytes": 69384,
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+    }
+  },
+  "diagnostic_test_override": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v4.py",
+    "bytes": 128363,
+    "sha256": "a3d1129d193fe1e37c187c6510658c3260a4d6679aaafda2ba3697c4c6f407a6"
+  }
+}

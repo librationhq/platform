@@ -1,0 +1,29 @@
+test_a_control_ordinary_beat_consumes_exact_ready_receipt (probes.Isolation.test_a_control_ordinary_beat_consumes_exact_ready_receipt) ... ok
+test_b_bad_due_legacy_record_must_not_hide_unrelated_ready_receipt_and_debt (probes.Isolation.test_b_bad_due_legacy_record_must_not_hide_unrelated_ready_receipt_and_debt) ... FAIL
+
+======================================================================
+FAIL: test_b_bad_due_legacy_record_must_not_hide_unrelated_ready_receipt_and_debt (probes.Isolation.test_b_bad_due_legacy_record_must_not_hide_unrelated_ready_receipt_and_debt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/reviewer-two/probes.py", line 62, in test_b_bad_due_legacy_record_must_not_hide_unrelated_ready_receipt_and_debt
+    self.assertEqual(errors,[], 'One refused due record must not abort unrelated receipt/debt recovery on every beat')
+AssertionError: Lists differ: ["ValueError: notice '55f55c56-3351-45d4-b[487 chars]ine"] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+"ValueError: notice '55f55c56-3351-45d4-b6c0-c027e2574b03''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send — re-approval through the fresh gate is the lawful path, never a generic line"
+
++ []
+- ["ValueError: notice '55f55c56-3351-45d4-b6c0-c027e2574b03''s approval carries "
+-  'no signed rendered body (a seal from before D-086 piece 2): its words were '
+-  'never signed, so it does not send — re-approval through the fresh gate is '
+-  'the lawful path, never a generic line',
+-  "ValueError: notice '55f55c56-3351-45d4-b6c0-c027e2574b03''s approval carries "
+-  'no signed rendered body (a seal from before D-086 piece 2): its words were '
+-  'never signed, so it does not send — re-approval through the fresh gate is '
+-  'the lawful path, never a generic line'] : One refused due record must not abort unrelated receipt/debt recovery on every beat
+
+----------------------------------------------------------------------
+Ran 2 tests in 16.847s
+
+FAILED (failures=1)

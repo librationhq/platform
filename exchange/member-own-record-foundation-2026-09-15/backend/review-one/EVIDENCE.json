@@ -1,0 +1,113 @@
+{
+  "scope": "Source-only review; no candidate/test import or runtime/API/DB execution",
+  "direct_source_bindings": {
+    "packages.spine.api.app": {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/api/app.py",
+      "sha256": "e1537d40f6e9ce3c529eb2d6a36987379125b4e344f73f4d9bbbefccfc3fedb4",
+      "matches": true
+    },
+    "packages.spine.api.member_session": {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/api/member_session.py",
+      "sha256": "68d7870e24998c0cdddec75f0ebb2224811e19dcac6dbede8420e116a0761b46",
+      "matches": true
+    },
+    "packages.spine.api.db": {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f",
+      "matches": true
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "matches": true
+    },
+    "packages.spine.notify.compose": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/compose.py",
+      "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1",
+      "matches": true
+    },
+    "packages.spine.notify.send": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/send.py",
+      "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b",
+      "matches": true
+    },
+    "packages.spine.correction_origin": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/correction_origin.py",
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec",
+      "matches": true
+    },
+    "packages.spine.intake.receipt_intake": {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/intake/receipt_intake.py",
+      "sha256": "1d9f1c04adabfcc54d98b33a3a1713fcd0decbd8f9f5b84306c2d6415cc8bae6",
+      "matches": true
+    },
+    "packages.spine.intake.intake": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/intake.py",
+      "sha256": "a158dfda4f57125a4141060d305657b0d28c8acad9be3cea768fc8e49ad371e7",
+      "matches": true
+    },
+    "packages.spine.intake.damper": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/damper.py",
+      "sha256": "02733c6964451e59e1eca0719d62996460c6ae6caa414c92e019625df36f904d",
+      "matches": true
+    },
+    "packages.spine.store.fold": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold.py",
+      "sha256": "5fb4da854c874d358a07299a61e9d512944b1479f625bf430344196b2693f8c7",
+      "matches": true
+    },
+    "historical-sql:0131_report_origins_do_not_move.sql": {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "matches": true
+    },
+    "historical-sql:receipt_engagement.sql": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5",
+      "matches": true
+    },
+    "member-sql": {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "sha256": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6",
+      "matches": true
+    }
+  },
+  "candidate_python_checks": [
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/api/member_record.py",
+      "sha256": "e928442a710225abe67b9c2d7b319c2cd3de2f3526874bf50cbfd723dcf31ba5",
+      "matches": true,
+      "ast_parse": true
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_record.py",
+      "sha256": "0b5c9b959736cd38e6284cbd7e35d1338cce79eba5668832adb331267a14c24d",
+      "matches": true,
+      "ast_parse": true
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_record_correction.py",
+      "sha256": "32d4522cf0010ae307dca69f48ab0ff2126ff65ca1710617e01cbcd6ede25bbf",
+      "matches": true,
+      "ast_parse": true
+    }
+  ],
+  "test_selection_matches": true,
+  "prepared_method_count": 14,
+  "diff_matches_current_files": {
+    "files/packages/spine/api/member_record.py": true,
+    "files/packages/spine/tests/test_member_record.py": true,
+    "files/packages/spine/tests/test_member_record_correction.py": true,
+    "fixture.sql": true
+  },
+  "record_hashes": {
+    "exchange/member-own-record-foundation-2026-09-15/SCOPE.md": "3d6ef948021ba6c81f512eacae19722c42abb6557cbfd878e0428968929fec43",
+    "exchange/member-own-record-foundation-2026-09-15/backend/README.md": "b9fbd3cbe5411c833adbce2eed3fa3d39460d4543e3dba8f686716e2e00520e0",
+    "exchange/member-own-record-foundation-2026-09-15/backend/sources.json": "2554d245c78686543f8218fb49ea905708c8651001a32047251451f6a7c01ce3",
+    "exchange/member-own-record-foundation-2026-09-15/backend/source-checks-v2.json": "309b30ec9371a2b482edfdd7017cd2b26ec7a7a59900829bb596b87cf8b9adcd",
+    "exchange/member-own-record-foundation-2026-09-15/backend/implementation-v2.diff": "1f0498e174cb91705feefa7988a7d1c722cd2d26a756187a5233395e7bce8530",
+    "exchange/member-own-record-foundation-2026-09-15/backend/fixture.sql": "9cb1cc94ef29013996ecfe13eb9e39f592aaf9392b0950933d02a586168ddd59"
+  },
+  "runtime_tests_executed": 0,
+  "sql_executed": false
+}

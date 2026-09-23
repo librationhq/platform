@@ -1,0 +1,88 @@
+{
+  "scope": "T0 off-cliff candidate preparation; prospective T2; not executed or accepted",
+  "basis": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-api-preparation/AUTHORITY-MAP.md",
+      "bytes": 9876,
+      "sha256": "5df1c5da08194c7ff10ca642cf195eeb03cb45c33d8ad44479acf708d6d35a45"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-api-preparation/RETRY-CONTRACT.md",
+      "bytes": 14554,
+      "sha256": "68b74d4a1c730a292379e8b4c182dee4579d9dcb9813e8c3013b80d7545d4189"
+    }
+  ],
+  "bases": {
+    "apply": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/apply.py",
+      "bytes": 24869,
+      "sha256": "aac332f054e30661466530b535ea6c3c3f3dcbeb3b4aba254a8333fd0aa64ee4"
+    },
+    "ratify": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/ratify.py",
+      "bytes": 29783,
+      "sha256": "80d372bd03f02376a95f19d6b8b142bcf97ba9628fb0301464fd02df649ddf9b"
+    }
+  },
+  "candidates": {
+    "apply": {
+      "path": "exchange/ratification-operation-identity-2026-09-19/candidate01/apply.py",
+      "bytes": 26395,
+      "sha256": "35baca62ec9aea16dd3f99710791b906dcb6116929fde92b8615d2c1e1e330cd"
+    },
+    "ratify": {
+      "path": "exchange/ratification-operation-identity-2026-09-19/candidate01/ratify.py",
+      "bytes": 30473,
+      "sha256": "6ba766b24d1556ee50bc4b30827ffeab87bc10173139379ca900e3d4ade2682e"
+    }
+  },
+  "patch": {
+    "path": "exchange/ratification-operation-identity-2026-09-19/candidate01/candidate.patch",
+    "bytes": 5726,
+    "sha256": "6ce5d1846008d1bc74bf87e36149080072577c9c67c03e29dd35581f61bc6d17"
+  },
+  "identity_schema": [
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "bytes": 10074,
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/schema.sql",
+      "bytes": 12388,
+      "sha256": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be"
+    }
+  ],
+  "changed_top_level_functions": {
+    "apply": [
+      "commit_action"
+    ],
+    "ratify": [
+      "ratify"
+    ]
+  },
+  "unchanged_top_level_functions": {
+    "apply": [
+      "_action",
+      "_literal",
+      "_guard_and_effect",
+      "_actor",
+      "_card_is_elevated",
+      "_machine_issue_basis",
+      "route_card",
+      "override"
+    ],
+    "ratify": [
+      "_named",
+      "_reasoned",
+      "_lawful_bases",
+      "dispose_not_campus"
+    ]
+  },
+  "excluded": "HTTP authority/review/receipt integration, recovery, schema/retention/order/key changes; no other product edits"
+}

@@ -1,0 +1,108 @@
+Prepared record candidate, main base eb18e296d91b619dfa7359eb26694c789e6d84c7
+Command: ["python3", "evals/run_evals.py"]
+Started: 2026-09-14T10:03:55.799197+00:00
+
+== run_evals: the oracle ==
+• drift: ✓ loop.sh
+• drift: ✓ evals/run_evals.py
+• drift: ✓ .github/workflows/ai-code-gates.yml
+• drift: ✓ .gitignore
+• drift: ✓ evals/statespec_shards.py
+• card:  ✓ intact
+• gate: canon-pins             $ python3 evals/check_pins.py
+  ✓ pass
+• gate: spine-statespec        $ python3 evals/statespec_shards.py
+  ✗ FAIL (exit 1)
+        ----------------------------------------------------------------------
+        Traceback (most recent call last):
+          File "/Users/deepankerseth/Work/libration-campaign/execution/buildout-decisions-20260914/packages/spine/tests/test_walk_join.py", line 112, in setUpClass
+            db_util.start_db()
+            ~~~~~~~~~~~~~~~~^^
+          File "/Users/deepankerseth/Work/libration-campaign/execution/buildout-decisions-20260914/packages/spine/tests/db_util.py", line 65, in start_db
+            raise RuntimeError(f"container start failed: {r.stderr.decode()}")
+        RuntimeError: container start failed: permission denied while trying to connect to the docker API at unix:///Users/deepankerseth/.docker/run/docker.sock
+        
+        
+        ----------------------------------------------------------------------
+        Ran 331 tests in 80.893s
+        
+        FAILED (errors=17)
+    statespec-shards: RED ❌ · 117 modules · 737 tests · 6 shards · wall 81.6s · per-shard 5.5/81.6/5.9/7.9/13.1/52.7s (slowest 81.6s, idlest 5.5s)
+• gate: db-apply               $ python3 db/apply_harness.py
+  ✗ FAIL (exit 1)
+    db-apply: ✗ docker daemon unavailable — the LIVE apply did not run.
+      Protocol: pgrep -x 'Docker Desktop' (must be empty) → open -a 'Docker Desktop'
+      → re-run this harness once the daemon answers `docker info`.
+• gate-check: judgment-invariants    ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. No adverse-judgment surface exists in this repo yet: no authority-citation field, no bounds-check, no appeal path, and §18 still records the Judge-Agent charter as owed before the first feature that can judge a person. The waiver lifts in the act that builds that surface — a judgment the machine can make is what Gate 1 exists for, and may not ship unguarded.
+• gate-check: exit-drill             ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. There is no deployment, no infrastructure to rebuild and no restore target; DEPLOY_COUNCIL.md names IaC as what will make the drill's 'rebuild' a command, and it does not exist yet. test_proof_export.py round-trips a sealed proof through a file — the verifier half, carrying no freshness clock — so naming it here would report a quarterly operational drill as done by running a unit test. Lifts at the first environment; Gate 4 is 'built to be left', and an undrilled exit is a lock-in.
+• gate-check: notice-invariants      $ python3 -m unittest packages.spine.tests.test_console_notices
+  ✗ FAIL (exit 1)
+    ERROR: setUpClass (packages.spine.tests.test_console_notices.ConsoleNoticesTest)
+    ----------------------------------------------------------------------
+    Traceback (most recent call last):
+      File "/Users/deepankerseth/Work/libration-campaign/execution/buildout-decisions-20260914/packages/spine/tests/test_console_notices.py", line 67, in setUpClass
+        db_util.start_db()
+        ~~~~~~~~~~~~~~~~^^
+      File "/Users/deepankerseth/Work/libration-campaign/execution/buildout-decisions-20260914/packages/spine/tests/db_util.py", line 65, in start_db
+        raise RuntimeError(f"container start failed: {r.stderr.decode()}")
+    RuntimeError: container start failed: permission denied while trying to connect to the docker API at unix:///Users/deepankerseth/.docker/run/docker.sock
+    
+    
+    ----------------------------------------------------------------------
+    Ran 0 tests in 0.247s
+    
+    FAILED (errors=1)
+• gate-check: action-plane-typed     $ python3 -m unittest packages.spine.tests.test_understand
+  ✗ FAIL (exit 1)
+    ERROR: setUpClass (packages.spine.tests.test_understand.RunEnvelopeTest)
+    ----------------------------------------------------------------------
+    Traceback (most recent call last):
+      File "/Users/deepankerseth/Work/libration-campaign/execution/buildout-decisions-20260914/packages/spine/tests/test_understand.py", line 318, in setUpClass
+        db_util.start_db()
+        ~~~~~~~~~~~~~~~~^^
+      File "/Users/deepankerseth/Work/libration-campaign/execution/buildout-decisions-20260914/packages/spine/tests/db_util.py", line 65, in start_db
+        raise RuntimeError(f"container start failed: {r.stderr.decode()}")
+    RuntimeError: container start failed: permission denied while trying to connect to the docker API at unix:///Users/deepankerseth/.docker/run/docker.sock
+    
+    
+    ----------------------------------------------------------------------
+    Ran 15 tests in 0.247s
+    
+    FAILED (errors=1)
+• gate-check: policy-floors          $ python3 -m unittest packages.spine.tests.test_policy_floors
+  ✗ FAIL (exit 1)
+    ERROR: setUpClass (packages.spine.tests.test_policy_floors.PolicyFloors)
+    ----------------------------------------------------------------------
+    Traceback (most recent call last):
+      File "/Users/deepankerseth/Work/libration-campaign/execution/buildout-decisions-20260914/packages/spine/tests/test_policy_floors.py", line 203, in setUpClass
+        db_util.start_db()
+        ~~~~~~~~~~~~~~~~^^
+      File "/Users/deepankerseth/Work/libration-campaign/execution/buildout-decisions-20260914/packages/spine/tests/db_util.py", line 65, in start_db
+        raise RuntimeError(f"container start failed: {r.stderr.decode()}")
+    RuntimeError: container start failed: permission denied while trying to connect to the docker API at unix:///Users/deepankerseth/.docker/run/docker.sock
+    
+    
+    ----------------------------------------------------------------------
+    Ran 0 tests in 0.244s
+    
+    FAILED (errors=1)
+• gate-check: pii-lint               $ python3 -m unittest packages.spine.tests.test_fictional_register packages.spine.tests.test_pii
+  ✗ FAIL (exit 1)
+    ERROR: setUpClass (packages.spine.tests.test_pii.PiiPipelineTest)
+    ----------------------------------------------------------------------
+    Traceback (most recent call last):
+      File "/Users/deepankerseth/Work/libration-campaign/execution/buildout-decisions-20260914/packages/spine/tests/test_pii.py", line 117, in setUpClass
+        db_util.start_db()
+        ~~~~~~~~~~~~~~~~^^
+      File "/Users/deepankerseth/Work/libration-campaign/execution/buildout-decisions-20260914/packages/spine/tests/db_util.py", line 65, in start_db
+        raise RuntimeError(f"container start failed: {r.stderr.decode()}")
+    RuntimeError: container start failed: permission denied while trying to connect to the docker API at unix:///Users/deepankerseth/.docker/run/docker.sock
+    
+    
+    ----------------------------------------------------------------------
+    Ran 21 tests in 6.714s
+    
+    FAILED (errors=1)
+== RESULT: RED ❌ ==
+
+Exit: 1

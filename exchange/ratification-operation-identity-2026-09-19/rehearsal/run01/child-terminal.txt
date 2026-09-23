@@ -1,0 +1,1 @@
+OPERATION_IDENTITY_OBSERVATION {"kind": "outer_commit_rollback_then_retry", "sqlstate": "PX961", "returned_before_commit_failure": true, "same_identity_committed_once": true}

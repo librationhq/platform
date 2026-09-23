@@ -1,0 +1,65 @@
+{
+  "scope": "Independent bounded Holds-v2 review; all48 sources and original refusal/focus probe reverified unchanged. No product/service/browser/PG/Git changes.",
+  "subject": {
+    "README.md": "5f0218787e8d57fbe515046a24c0c825f464be1cc19075cc4cefcad5a8d1ccdb",
+    "source-manifest.json": "18ed55b7e51b5e134ab29d7998d684f044bcc4a542e5f9ad28b156f8562bc633",
+    "holds-only.patch": "b9c7ce58043d231202c4a3d91bb0b2b1ae419fde597c68aaf85d976c76c164d4",
+    "successor.patch": "db0a34aea8358056e9ddfafa3933cf6ab2da44237f8979401b63d316fabc4e95",
+    "candidate.patch": "22ad228d686f28cad13995d7d7470d1c4dbab60ed647d99014d18c0fe8656de8",
+    "COPY-DELTA.md": "79e19397e3f48ccfc4b9786c3f31505090d7c1ae9bd23bd19653b9bbcfa1cf6c"
+  },
+  "evidence": {
+    "prepare.py": "57702adfb723ebd1b427b80c78cbd18015fa7fb9d8ca2c78600764bfa591f27d",
+    "source-verification.json": "ec13272f7563e9cd9a7e5cddf0f241f07a315b8cc89aab8132fedb570354cbe2",
+    "vitest.config.mjs": "9bc97b544425f2972ae96e4adf4ba572081b929d938b104a07d7475dcd3aa55e",
+    "maintained.config.mjs": "6aa03556a25248aab804a1fd67e1f53161f1353d167fa87c9f830225ade78f1b",
+    "candidate/web/tsconfig.json": "df90d66da8f1fabab8e9932bc4fd0a2ac7e5b98a360b85d9b23cad1d55b92b6b",
+    "probes/read-removal-focus.test.tsx": "79689d74362de4e33d0e5b6783fe2dcd91cb52e12b6a4183a45aef3fdefe5810",
+    "original-focus.txt": "69de3ae2800af9868543395d00cb86a0626535c4ee52edad581c2a0f9fd2a8a4",
+    "probes/cancelled-preparation.first.txt": "af857012c38e298315efcc8b5ffde5b98e464c667e0679de8689a01eb365a31f",
+    "cancelled-preparation.txt": "91eeec2d38585e034775b6bb15e26806aee43b8d3d7334394dad8e7cab70d34e",
+    "probes/cancelled-preparation.delayed-body.txt": "6be06a208bbbede24e36fcb1da7a2f35764a95a66ad7cea10af8a07306b75095",
+    "cancelled-preparation-final.txt": "096d032f63e46bc150f8eb4507f70128c7067fef40fd6f6b937c4bf6b54129cf",
+    "probes/cancelled-preparation.test.tsx": "75e76a00518ec67e258e864b0e9e5f05bc854eecd1c9d08d3f3f5d012384e735",
+    "cancelled-preparation-qualified.txt": "4cd9f21d3d0e580fd833b6f52d07c49208e79bd5529101c26c67cf01478c5f30",
+    "probes/recovery-controls.test.tsx": "6ae073c501e879ed508a17933f677fc20f1dac41dffc79a1c04d92e278a23055",
+    "recovery-controls.txt": "02330dbb1c0180620c1b8b9cb652e0622444fe9053c7deea67d5f06004a7323d",
+    "maker-20.txt": "fc391465702ed57ed6db21245a705101b2b15682b3d5c6dc4dca6e4f59c73fe3",
+    "maintained-adjustments.txt": "f2b591f155b7851a672a05cdfa6770c3f8b9c4f73c730a7ea9b3e9b8db8ac073",
+    "shell-401-selected.txt": "2234a938c30c8a385705b94c0b3c5e6be3418dd4832318f8a88c2f9efe3c10ce",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "types-final.txt": "cb2146e4ddbb9dc969f132ab4623d1eb65e6230ba318e33b2955e2f04b4aa6d4",
+    "types-qualified.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "tests": {
+    "original_focus": {
+      "pass": 2
+    },
+    "cancelled_preparation": {
+      "fail": 2,
+      "pass": 1,
+      "first_attempt": "Whole response delayed; same2fail/1pass preserved.",
+      "final_attempt": "Older headers and body decoder observed before cancellation/newer preparation; only older body completion delayed. Uses actual Response with mocked json method."
+    },
+    "independent_recovery_controls": {
+      "pass": 3
+    },
+    "maker_recovery": {
+      "pass": 20
+    },
+    "maintained_adjustments": {
+      "pass": 2,
+      "skipped": 34
+    },
+    "composed_shell_401": {
+      "pass": 10,
+      "skipped": 50
+    },
+    "typescript": {
+      "exit_code": 0,
+      "diagnostics": 0
+    }
+  },
+  "counts": "Final selected40 scenarios:38pass,2fail. Earlier race executions retained separately, not added to unique scenario count.",
+  "harness_history": "Strengthened delayed-body probe initially used an incomplete Response mock and failed TypeScript. Replaced it with an actual Response whose json method is mocked; preserved old source/log/diagnostic, reran three cases and strict TypeScript. No candidate changes."
+}

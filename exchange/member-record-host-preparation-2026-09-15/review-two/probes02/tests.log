@@ -1,0 +1,23 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/review-two/web
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/ReviewerRecordHost.test.tsx > requires verification of a replacement owner and rejects the old reader even when its response ignores cancellation 62ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/ReviewerRecordHost.test.tsx > invalidates a displayed page across a batched external pause and same-session refresh without silently remounting it 82ms
+ ✓ src/ReviewerRecordHost.test.tsx > performs no context or record request on a hidden first visit until a visible host check 15ms
+ ✓ src/ReviewerRecordHost.test.tsx > accepts only the last of overlapping focus and pageshow context checks 18ms
+ ✓ src/ReviewerRecordHost.test.tsx > preserves the held report when the actual SPA link is activated 25ms
+ ✓ src/ReviewerRecordHost.test.tsx > ignores a late record after successful logout and does not treat that response as a new verified session 22ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  21:00:24
+   Duration  955ms (transform 44ms, setup 0ms, import 170ms, tests 224ms, environment 481ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/review-two/probes02/vitest.json

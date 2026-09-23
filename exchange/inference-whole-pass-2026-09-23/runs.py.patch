@@ -1,0 +1,21 @@
+--- exchange/inference-terminal-metering-2026-09-20/candidate01/runs.py
++++ exchange/inference-whole-pass-2026-09-23/candidate01/runs.py
+@@ -424,9 +424,17 @@
+     if type(metadata) is not RecordedRunMetadata:
+         raise ValueError('Owned run metadata is unavailable.')
+     metadata.__post_init__()
++    input_refs=list(metadata.source_refs)
++    if step=='u2':
++        row=conn.execute("SELECT basis->>'taxonomy_release' FROM spine.understanding_passes "
++            'WHERE tenant_id=%s AND card_id=%s AND pass_id=%s',
++            (tenant_id,card_id,pass_handle.pass_id)).fetchone()
++        if row is None or not row[0]:
++            raise ValueError('Captured taxonomy identity is unavailable.')
++        input_refs.append('taxonomy:'+row[0])
+     return _record_step_owned(conn,tenant_id=tenant_id,card_id=card_id,step=step,
+         model_id=model_id,model_version=model_version,prompt_digest=metadata.prompt_digest,
+-        recorded_at=metadata.recorded_at,input_refs=list(metadata.source_refs),source_refs=list(metadata.source_refs),
++        recorded_at=metadata.recorded_at,input_refs=input_refs,source_refs=list(metadata.source_refs),
+         response=response,tokens_in=tokens_in,tokens_out=tokens_out,tokens_estimated=tokens_estimated,
+         latency_ms=latency_ms,leaves=leaves,provider=provider,model_served=None,pass_handle=pass_handle,
+         run_id=run_id,staging_id=staging_id,result_acceptance_id=result_acceptance_id,

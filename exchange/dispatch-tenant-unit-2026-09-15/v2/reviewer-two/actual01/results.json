@@ -1,0 +1,107 @@
+{
+  "run": 5,
+  "success": true,
+  "selected": [
+    "probes.Review.test_a_adopted_expired_page_refusal_regression",
+    "probes.Review.test_b_deferred_reassignment_failure_rolls_back_both_rows_and_events",
+    "probes.Review.test_c_adopted_expired_other_assignee_refusal_regression",
+    "probes.Review.test_d_disappearing_page_lookup_refusal_rechecks_key_and_live_directory",
+    "probes.Review.test_e_unrelated_in_body_database_fault_is_not_queried_as_a_domain_refusal"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.57442691596225,
+  "observations": [
+    {
+      "case": "adopted-expired-page",
+      "preparation_final_valid_expired_controls": true
+    },
+    {
+      "case": "deferred-reassign",
+      "error": [
+        [
+          "23514",
+          "reviewer_reassign_commit"
+        ]
+      ],
+      "status": 500,
+      "old_row_restored": true,
+      "new_row_absent": true,
+      "event_delta_on_failure": 0,
+      "recovery": 200,
+      "recovery_event_delta": 2,
+      "raw_reason_preserved": true
+    },
+    {
+      "case": "adopted-other-assignee",
+      "valid403_expired401": true
+    },
+    {
+      "case": "lookup-after-delete-wait",
+      "final": false,
+      "change": "none",
+      "status": 404,
+      "actual_blocker": true,
+      "page_events": 0
+    },
+    {
+      "case": "lookup-after-delete-wait",
+      "final": false,
+      "change": "rotate-key",
+      "status": 401,
+      "actual_blocker": true,
+      "page_events": 0
+    },
+    {
+      "case": "lookup-after-delete-wait",
+      "final": false,
+      "change": "disable-seat",
+      "status": 401,
+      "actual_blocker": true,
+      "page_events": 0
+    },
+    {
+      "case": "lookup-after-delete-wait",
+      "final": true,
+      "change": "none",
+      "status": 404,
+      "actual_blocker": true,
+      "page_events": 0
+    },
+    {
+      "case": "lookup-after-delete-wait",
+      "final": true,
+      "change": "rotate-key",
+      "status": 401,
+      "actual_blocker": true,
+      "page_events": 0
+    },
+    {
+      "case": "lookup-after-delete-wait",
+      "final": true,
+      "change": "disable-seat",
+      "status": 401,
+      "actual_blocker": true,
+      "page_events": 0
+    },
+    {
+      "case": "in-body-sql-fault",
+      "status": 500,
+      "sqlstate": "22012",
+      "reauth_calls": 1,
+      "no_assignment_or_event_on_failure": true,
+      "recovery": 200
+    }
+  ],
+  "input_count": 282,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 fictional component, client pool, no transaction proxy/deployment qualification"
+}

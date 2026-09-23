@@ -1,0 +1,17 @@
+{
+  "documents": {
+    "README.md": "af3c0b4adc671d16d2729603c67a6d3dd544ebd28020a3dbf8c8b0c488ce28fb",
+    "source-manifest-corrected.json": "6a52f776bd121a79138b1b70d27000bd05e21a86fab535db7f8807532948aac7",
+    "evidence-manifest.json": "b6b2f1a04fc262b52ed45a9aa7893e068deeec365d0d7a0a605c1cb17a8a512c"
+  },
+  "identical_selected_source_entries": 62,
+  "correct_patch_bindings": {
+    "candidate.patch": "85920d8c99608a26c9a713eb4e6d0450654e09a275bd6d377dc44cc0f8df8dc9",
+    "cumulative.patch": "4563e118e3632259530de7a93d3da58b07a9c01c8023488eb386b880a15e9710"
+  },
+  "maker_evidence_file_hashes_verified": 21,
+  "corrected_metadata_only": [
+    "metadata_correction",
+    "patches"
+  ]
+}

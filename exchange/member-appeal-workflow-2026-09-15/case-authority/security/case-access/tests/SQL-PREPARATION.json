@@ -1,0 +1,48 @@
+{
+  "scope": "T0/off-cliff independent SQL-only supplement; frozen preparation, not runtime results",
+  "outputs": [
+    {"path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/sql-fixture.sql", "sha256": "742de437ab36b3a16937edcf8820100f25e68f30a9fbd0faf7416bc0f9d82ffe"},
+    {"path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/sql-contracts.sql", "sha256": "d5c9395c6647ea6c65f2c267fbfcb33103d7b4929ca0eb637dd50495602e1783"},
+    {"path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/SQL-README.md", "sha256": "31d03ac45da774a1e6cd799176417f87e12770f06e75fee640caa7157cea6244"}
+  ],
+  "selected_schema_basis": [
+    {"path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/sql-selection/ORDERED-SQL.json", "sha256": "5d51438c31ba5e3e5fca0f7b2f11f8f53ef2f164dcbf84e9cabea41e23588255", "schema_count": 127},
+    {"path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql", "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058"},
+    {"path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/schema/opening_metadata.prospective.sql", "sha256": "ac1cf5cfbb63ef7b14f2b7de41476298c385c6b8d23fb0b725e429b803ca650e"},
+    {"path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.prospective.sql", "sha256": "c36f111c8d9deda3834abdf519ec4b2be5dab136ac4e6620795e0b88a63ee776"},
+    {"path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql", "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5"},
+    {"path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql", "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de"}
+  ],
+  "sql_inputs_including_fixture": 133,
+  "contracts_separate_from_schema_inputs": true,
+  "expected_markers_in_order": [
+    "PASS: case-sql/witness-role-isolation",
+    "PASS: case-sql/real-nested-receipt-transfer",
+    "PASS: case-sql/published-config-and-backup-integrity",
+    "PASS: case-sql/assessment-membership-and-release-binding",
+    "PASS: case-sql/tombstones-and-aba-retention",
+    "PASS: case-sql/synthetic-fixture-boundary",
+    "PASS: case-sql/tenant-rls-and-default-denials",
+    "PASS: case-sql/source-and-witness-rollback"
+  ],
+  "expected_marker_count": 8,
+  "fixture_roles": ["case_sql_writer", "case_sql_reader"],
+  "role_limit": "NOLOGIN ordinary non-bypass SQL probe roles, separate from the future metadata API role; no witness-owner membership or configuration issuer authority",
+  "inspection": {
+    "source_read": true,
+    "maker_finite_fixture_compatibility_feedback_received": true,
+    "candidate_imported": false,
+    "sql_executed": false,
+    "tests_executed": false,
+    "services_started": false,
+    "runtime_repaired": false
+  },
+  "limits": [
+    "Explicit SQL tenant/nonce protocol does not establish actual Python tenancy ownership.",
+    "Direct unanchored opening plus source-bearing assessment is a structural schema fixture, not an API-admissible case.",
+    "The initial digest is an explicit fixture correlation marker, not Python producer or sealed-proof evidence.",
+    "No authentication, Python canonical writer, API read/route, protected-storage, cryptographic-shred or fairness qualification.",
+    "Original 18 source-fence methods and integrated Python API suite remain separate unexecuted obligations.",
+    "Root must independently bind/review the full SQL inputs and owned no-network runtime; this file grants no execution or landing acceptance."
+  ]
+}

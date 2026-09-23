@@ -1,0 +1,55 @@
+{
+  "scope": "Independent bounded suppression cause code/copy review, T0/off-cliff, exchange only",
+  "verdict": "ACCEPT bounded candidate, not landing",
+  "subjects": {
+    "README.md": "21c82fe325a3bbb1596a299f1f052899d9a8a1e928f9759d85694154e062aab7",
+    "source-manifest.json": "bf48a0c324f941c625232e9f951e20b1d6e56d77d6e103e31cfc3cee59f8871a",
+    "candidate.patch": "51e51368f8f1fe7b2d3be78e4aba0d8ce5e41f8dec745be949580bb46a18c768",
+    "COPY-CLASSIFICATION.md": "d14695c6818170a70bc698f68b786d26eebae3e765837cc3521c2720891f3d03"
+  },
+  "design_sha256": "79def86f9bcc80b3901f9e94c4ec8ce83b6d33d64835e6d05978025c1a8bf4ec",
+  "results": {
+    "actual_pg_tests": 12,
+    "own_pg_counterexamples": 4,
+    "pg_passed": 12,
+    "dom_parser_tests": 31,
+    "own_dom_parser_cases": 4,
+    "dom_parser_passed": 31,
+    "changed_existing_test_passed": 1,
+    "existing_tests_not_selected": 25,
+    "typescript_exit": 0
+  },
+  "pg_scope": "Current public runtime with candidate notice_read and frozen31 lifecycle only; not full31 composition. All124 public migrations;206 import/schema/probe input hashes rechecked. Worker4290 absent before launch; immutable local image; loopback9791;1GiB/2CPU/256PID;three fixture lifetimes created/removed after label checks; final absent. No provider calls.",
+  "evidence": {
+    "prepare.py": "acd9315c615b71f41b919f77c6d4ba007f7134e97f1ede214b744a52104a83bd",
+    "source-verification.json": "e94e8fbca1eccdde16a44c076a28099aaa49e97b7517c07bf7ce28188d1b0118",
+    "pg_probe.py": "45b4a86195c5fd0d3bb5373b2cefe1cf89bb54025951b056ec7fd74f7e97bfea",
+    "pg_probe.first.txt": "9e94527c24c1cbf1fbe71be3b69636ff81f8492099226c468cc9083128ea31d6",
+    "pg-preflight-01.txt": "5eac909476608e2bc011a2b749c19573ce270e56bc0f8e87205325537e73501f",
+    "pg-tests.txt": "2164e68d5cae7680bf5edd720453f9a16db5d2dbca64f5ae47d09ca01a9a5877",
+    "pg-results.json": "6fd02c144871128972a58f75b29c4c5c1ab9305892fbf54c77cc284e3789350c",
+    "web-start-failure.txt": "6d74a4ba8cbde47fd970b2d037bc0b984aac8a3216909a885b6bc1703fae117a",
+    "web-tests.txt": "45e17d242f49f88fb2a02634a1bb3c850fec6cbeea6131cf37f602caa9ebee81",
+    "changed-test.txt": "b44c86edb5ba58cf77c14cdcf8e9d8fa12302a324f0ea4bafde7d9a3e985dd4d",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "harness-notes.txt": "9211920a92ecb03b90d7103eb66fe088aa72e1656bcf69ddbb3a110368693150",
+    "candidate/web/vitest.config.mjs": "13d0991930d9b814852e7fceef0447905c3b1326f1682356992bb418ca76004e",
+    "candidate/web/maintained.config.mjs": "d8e9876d76a5ea015ec9b28bf509d4d4ebe36188cc609864428cf2b104bc481e",
+    "candidate/web/tsconfig.json": "120b5d32fd26571fb729ea182990a260fa8583856d2480fd7d653e311d86bfb9",
+    "candidate/web/src/console/IndependentCauses.test.tsx": "ebaf9207913627d2e7e1bdfdb60a1993ff9e287bbf5b9a3b06c5e8b67273b243"
+  },
+  "commands": {
+    "pg": "/private/tmp/libration-r6-py312-olh27u7l/bin/python <this-directory>/pg_probe.py",
+    "web": "From candidate/web, existing Node22.23.2: node_modules/vitest/vitest.mjs run --config vitest.config.mjs --configLoader runner --reporter verbose",
+    "changed_test": "Same Node command with --config maintained.config.mjs -t \"shows bare suppression\"",
+    "typescript": "From candidate/web, existing Node22.23.2: node_modules/typescript/bin/tsc --noEmit --pretty false"
+  },
+  "limits": [
+    "No full oracle, native browser, served model or assistive technology check",
+    "No least-privilege/RLS qualification, seal verification or complete-response snapshot claim",
+    "No protection against all auxiliary-information inference from aggregate small counts",
+    "failed -> did_not_go remains open semantic debt",
+    "D10 mechanism/enactment and further independent review remain separate"
+  ],
+  "stop": "Bounded review complete; no further run or product act armed."
+}

@@ -1,0 +1,47 @@
+--- a/packages/spine/tests/test_migration_release.py
++++ b/packages/spine/tests/test_migration_release.py
+@@ -1,7 +1,7 @@
+ """Real-PostgreSQL regression coverage for the separate gated release runner.
+ 
+-Uses the ordinary test image, current on-disk migrations and a uniquely owned
+-networkless container. The small psql proxy below transports real SQL; its
++Uses the ordinary test image, current on-disk migrations and the existing
++per-worker container identity, so forced shard cleanup also owns this fixture. The small psql proxy below transports real SQL; its
+ explicit fault modes exercise capture, final verification and client death.
+ No SQL results are mocked, no release authority is supplied outside fiction,
+ and missing Docker/image/runtime dependencies fail rather than skip.
+@@ -22,7 +22,7 @@
+ 
+ ROOT = Path(__file__).resolve().parents[3]
+ sys.path.insert(0, str(ROOT))
+-from packages.spine.tests.db_util import IMAGE  # noqa: E402
++from packages.spine.tests.db_util import IMAGE, CONTAINER, stop_db  # noqa: E402
+ 
+ PLACEHOLDER = '(computed by the apply harness at apply time)'
+ FIXTURE = f"""BEGIN;
+@@ -45,7 +45,7 @@
+     payload = sys.stdin.buffer.read()
+     label = os.environ['RELEASE_TEST_LABEL']
+     container = os.environ['RELEASE_TEST_CONTAINER']
+-    assert container.startswith('spine-release-test-')
++    assert container == CONTAINER
+     assert label.startswith('attempt_') and label[8:].isalnum()
+     Path(os.environ['RELEASE_TEST_TRACE']).write_text('psql dispatched\n')
+     fault = os.environ.get('RELEASE_TEST_FAULT', '')
+@@ -106,11 +106,12 @@
+         if not cls.docker or not cls.bash:
+             raise RuntimeError('Docker and Bash are required for release tests')
+         cls.owner = uuid.uuid4().hex
+-        cls.container = 'spine-release-test-' + cls.owner
+-        names = cls.command(cls.docker, 'ps', '-a', '--format', '{{.Names}}').stdout.splitlines()
+-        if cls.container in names:
+-            raise RuntimeError('Refusing an occupied test container identity')
++        cls.container = CONTAINER
+         cls.command(cls.docker, 'image', 'inspect', IMAGE)
++        # Modules run sequentially within a worker. Reset its prior fixture
++        # using the same ownership protocol as every start_db() caller. The
++        # sealed shard sweep can then remove this fixture after forced death.
++        stop_db()
+         cls.temp = tempfile.TemporaryDirectory(prefix='spine-release-test-')
+         cls.addClassCleanup(cls.temp.cleanup)
+         cls.scratch = Path(cls.temp.name)

@@ -1,0 +1,15 @@
+test_absent_and_production_refuse_exact_fictional_roundtrip (qualification_store_contracts.QualificationStoreContracts.test_absent_and_production_refuse_exact_fictional_roundtrip) ... ok
+test_withdraw_republish_keeps_signed_generation_and_monotone_authorization (qualification_store_contracts.QualificationStoreContracts.test_withdraw_republish_keeps_signed_generation_and_monotone_authorization) ... ok
+test_configuration_replacement_history_reset_and_orphan_refuse (qualification_store_contracts.QualificationStoreContracts.test_configuration_replacement_history_reset_and_orphan_refuse) ... ok
+test_real_roles_scope_and_actual_owner_boundary (qualification_store_contracts.QualificationStoreContracts.test_real_roles_scope_and_actual_owner_boundary) ... ok
+test_actual_routing_insert_exact_step_and_wildcard_invalidate (qualification_store_contracts.QualificationStoreContracts.test_actual_routing_insert_exact_step_and_wildcard_invalidate) ... ok
+test_both_current_read_and_withdrawal_commit_orders (qualification_store_contracts.QualificationStoreContracts.test_both_current_read_and_withdrawal_commit_orders) ... ok
+test_both_actual_route_insert_and_current_read_lock_orders (qualification_store_contracts.QualificationStoreContracts.test_both_actual_route_insert_and_current_read_lock_orders) ... ok
+test_nowait_unwinds_complete_owner_and_releases_tenant_fence (qualification_store_contracts.QualificationStoreContracts.test_nowait_unwinds_complete_owner_and_releases_tenant_fence) ... ok
+test_expiry_after_real_source_wait_and_not_before (qualification_store_contracts.QualificationStoreContracts.test_expiry_after_real_source_wait_and_not_before) ... ok
+test_real_insert_commit_faults_and_malformed_stored_candidate_refuse (qualification_store_contracts.QualificationStoreContracts.test_real_insert_commit_faults_and_malformed_stored_candidate_refuse) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 3.996s
+
+OK

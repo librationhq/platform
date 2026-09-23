@@ -1,0 +1,22 @@
+test_intake_delete_refusals_leave_frozen_restore_unit_usable (probe.FinalComposition.test_intake_delete_refusals_leave_frozen_restore_unit_usable) ... FAIL
+
+======================================================================
+FAIL: test_intake_delete_refusals_leave_frozen_restore_unit_usable (probe.FinalComposition.test_intake_delete_refusals_leave_frozen_restore_unit_usable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-tenant-units-integration-2026-09-15/reviewer-one/probe.py", line 47, in setUp
+    self.assertEqual(self.client.get('/api/console/session/whoami').json(),identity)
+AssertionError: {'detail': 'this seat has no witnessed sess[118 chars]ly.'} != {'operator_id': '9ead77fb-05f9-47aa-9444-b0[179 chars]era'}
+- {'detail': 'this seat has no witnessed session — an operator must sign in. '
+-            'This refusal does not say whether a session was absent, expired, '
+-            'or forged, deliberately.'}
++ {'display_name': 'Dean Rivera',
++  'handle': 'dean-rivera',
++  'operator_id': '9ead77fb-05f9-47aa-9444-b0e3b387445f',
++  'seat': 'Meridian Ridge University (synthetic) · Dean Rivera',
++  'tenant_id': '00000000-0000-4000-8000-000000000001'}
+
+----------------------------------------------------------------------
+Ran 1 test in 15.958s
+
+FAILED (failures=1)

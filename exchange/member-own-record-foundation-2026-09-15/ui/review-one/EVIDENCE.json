@@ -1,0 +1,20 @@
+{
+  "status": "Bounded source review approved; host/native/wording/landing qualification excluded",
+  "tests": {
+    "passed": 21,
+    "failed": 0,
+    "pending": 0,
+    "total": 21
+  },
+  "typecheck_exit": 0,
+  "hashes": {
+    "REVIEW.md": "c234aa58c82537c33ae096197c0d9438fe7a1aaf260e0660c8a1fb974c63d42a",
+    "RESULTS.json": "34faea5ac4dafaaf5ca60889b788330e6f258aab88a818cd7d62636a8a52fac3",
+    "ReviewerRecordBody.test.tsx": "e17b059b5ac10d80b52d8d48655056385a171d341abeb4e085473aab06dfcfc0",
+    "run.py": "6526225770f68b9b838ea1fd14866dbd5c45f6bc3d3ba1e10b76db62f2a2b9c2",
+    "tests.log": "7e71763e4f469dd24216d526f44295a5d88ea53294c468cb6fd97ac8c11a0adb",
+    "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "vitest.json": "358f3e5a04233df428fb337d72555a1e7a4e96ac8065d6d66aec12979d4deb5c"
+  },
+  "input_drift": []
+}

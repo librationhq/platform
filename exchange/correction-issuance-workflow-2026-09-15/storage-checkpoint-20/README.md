@@ -1,0 +1,13 @@
+# Storage checkpoint, not a workflow freeze
+
+2026-09-15. Delegated maker; T0/off-cliff exchange preparation only. These exact four source files were executed by `../storage-04`: 20 methods passed on Python 3.12.14 / actual owned PG18, 35.24 seconds. Worker4318 and its owned volumes were removed; all measured inputs were unchanged. The original eight-method checkpoint and expanded 13-method red (two failures, one error) remain preserved separately.
+
+The source-capture helper validates current signed artifact hash through the existing `correction_origin.source_context`, actual snapshot tenant/card/lineage and current audience identity. Missing snapshot, wrong-card snapshot/approval and bad hash yield explicit uncaptured context; initial correction staging remains available. Immutable operation metadata retains the exact captured relationship after a later lawful withdrawal. It never selects a replacement approval during operation recovery.
+
+The database guard binds the actual relational identities; it does not duplicate Python artifact hashing. `record_operation` is a low-level persistence primitive requiring the caller to supply already-qualified capture and to compare the whole original proposal with the actual staged payload. The final HTTP caller and its post-wait access/identity checks are not built. A later public recovery reader must also validate the immutable captured artifact before presenting it as available and apply current ancestry/access before any record references or author/context are disclosed.
+
+The write-isolation boundary is explicit: operation INSERT; every staging INSERT or identity-changing UPDATE; and correction.issued input UPDATE require READ COMMITTED. Read-only receipt transactions are not restricted. The tests preserve and cure stale-snapshot input mutation and cleaned-up identity reuse. Raw pending deletion can yield unavailable; it does not erase the durable operation or permit identity reuse. No new raw retention FK was added.
+
+This checkpoint does not qualify initial review, protected-record authorization, final HTTP reauthentication, complete request-content verification, historical human review proof, C1c, or the full correction journey. The separate report-origin access foundation is pending. No API/UI source, reserved enactment or product/canon/Git change belongs to this packet.
+
+The parent requested a test pause after this run while the founder-authorized migration renumbering is coordinated. This checkpoint keeps its executed numbering and hashes unchanged; it is not a claim that the current candidate numbering is ready for composition. Further fixtures and parent-reference updates await that coordination.

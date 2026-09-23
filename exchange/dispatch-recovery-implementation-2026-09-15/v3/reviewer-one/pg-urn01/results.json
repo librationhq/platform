@@ -1,0 +1,62 @@
+{
+  "run": 1,
+  "success": false,
+  "failures": [
+    [
+      "urn_probe.StoredURN.test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-one/urn_probe.py\", line 58, in test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery\n    self.assertEqual(errors,[],'A stored snapshot spelling must not abort independent worker recovery')\nAssertionError: Lists differ: [{'type': 'InvalidTextRepresentation', 'de[323 chars]\\''}] != []\n\nFirst list contains 2 additional elements.\nFirst extra element 0:\n{'type': 'InvalidTextRepresentation', 'detail': 'invalid input syntax for type uuid: \"urn:uuid:5399dab3-a0cd-4205-aa69-be57c517b1c5\"\\nCONTEXT:  unnamed portal parameter $2 = \\'...\\''}\n\n+ []\n- [{'detail': 'invalid input syntax for type uuid: '\n-             '\"urn:uuid:5399dab3-a0cd-4205-aa69-be57c517b1c5\"\\n'\n-             \"CONTEXT:  unnamed portal parameter $2 = '...'\",\n-   'type': 'InvalidTextRepresentation'},\n-  {'detail': 'invalid input syntax for type uuid: '\n-             '\"urn:uuid:5399dab3-a0cd-4205-aa69-be57c517b1c5\"\\n'\n-             \"CONTEXT:  unnamed portal parameter $2 = '...'\",\n-   'type': 'InvalidTextRepresentation'}] : A stored snapshot spelling must not abort independent worker recovery\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 15.552276458009146,
+  "own_observations": [
+    {
+      "python_uuid_accepts": true,
+      "raw": "urn:uuid:5399dab3-a0cd-4205-aa69-be57c517b1c5",
+      "canonical": "5399dab3-a0cd-4205-aa69-be57c517b1c5",
+      "resume_error": {
+        "type": "InvalidTextRepresentation",
+        "detail": "invalid input syntax for type uuid: \"urn:uuid:5399dab3-a0cd-4205-aa69-be57c517b1c5\"\nCONTEXT:  unnamed portal parameter $2 = '...'",
+        "record_refusal": false
+      },
+      "worker_errors": [
+        {
+          "type": "InvalidTextRepresentation",
+          "detail": "invalid input syntax for type uuid: \"urn:uuid:5399dab3-a0cd-4205-aa69-be57c517b1c5\"\nCONTEXT:  unnamed portal parameter $2 = '...'"
+        },
+        {
+          "type": "InvalidTextRepresentation",
+          "detail": "invalid input syntax for type uuid: \"urn:uuid:5399dab3-a0cd-4205-aa69-be57c517b1c5\"\nCONTEXT:  unnamed portal parameter $2 = '...'"
+        }
+      ],
+      "receipt_states_before_manual": [
+        "executed",
+        "executed"
+      ],
+      "debt_calls": 0,
+      "adapter_calls": [],
+      "good_delivery_state": "queued",
+      "bad_record_unchanged": true,
+      "manual_receipt": {
+        "outbox_id": "43ab9d5a-58c0-46b4-8f72-0371fe2691c2",
+        "proof": "sealed",
+        "handoff": "acknowledged"
+      },
+      "receipt_state_after_manual": "acknowledged"
+    }
+  ],
+  "replayed_observations": [],
+  "input_count": 287,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "selected": [
+    "urn_probe.StoredURN.test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery"
+  ]
+}

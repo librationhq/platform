@@ -1,0 +1,11 @@
+--- tests/fixture.sql
++++ tests02/fixture.sql
+@@ -39,6 +39,8 @@
+ GRANT SELECT ON spine.appeal_responsibility_latest TO member_opening_candidate;
+ GRANT UPDATE(appeal_id) ON spine.appeals TO member_opening_candidate;
+ GRANT UPDATE(staging_id) ON spine.event_staging TO member_opening_candidate;
++-- Historical0096 bigserial staging_seq uses nextval on this exact sequence.
++GRANT USAGE ON SEQUENCE spine.event_staging_staging_seq_seq TO member_opening_candidate;
+ -- Selected0128 keep_fold_source is an invoker INSERT guard.
+ GRANT SELECT(tenant_id,staging_id) ON spine.event_staging_outcomes TO member_opening_candidate;
+ -- No UPDATE/DELETE/TRUNCATE on new associations, no issuer/operator grant,

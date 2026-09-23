@@ -1,0 +1,19 @@
+--- db/migrations/0125_the_review_opening_stays_private.sql
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/review-opening-schema/review_opening.prospective.sql
+@@ -1,3 +1,8 @@
++-- Prospective mixed-schema rehearsal only; not a numbered migration.
++-- Exact canonical 0125 review-opening DDL below; only its registry INSERT
++-- is omitted because the selected console switch already registers 0125.
++-- Neither original migration nor the founder's landing order is changed.
++
+ -- The review commitment covers the complete retained artifact without making
+ -- its restricted dependency flags guessable from a public hash. Its opening
+ -- belongs with the already private artifact, not in the exported event chain.
+@@ -13,7 +18,4 @@
+     'snapshot digest and event terms it rederives the submitted commitment. '
+     'The existing approvals_insert_only ALWAYS trigger covers this column.';
+ 
+-INSERT INTO spine.schema_migrations (version, file_sha256)
+-VALUES ('0125', '(computed by the apply harness at apply time)');
+-
+ COMMIT;

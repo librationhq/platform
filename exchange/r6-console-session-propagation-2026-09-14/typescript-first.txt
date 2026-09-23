@@ -1,0 +1,5 @@
+exchange/r6-console-session-propagation-2026-09-14/candidate/web/src/console/Holds.tsx(323,8): error TS2304: Cannot find name 'readVisit'.
+exchange/r6-console-session-propagation-2026-09-14/candidate/web/src/console/Holds.tsx(323,30): error TS2304: Cannot find name 'visit'.
+exchange/r6-console-session-propagation-2026-09-14/candidate/web/src/console/Quarantine.test.tsx(42,7): error TS2739: Type '{ handle: string; display_name: string; }' is missing the following properties from type 'Seat': operator_id, tenant_id, seat
+exchange/r6-console-session-propagation-2026-09-14/candidate/web/src/console/Quarantine.tsx(299,8): error TS2304: Cannot find name 'readVisit'.
+exchange/r6-console-session-propagation-2026-09-14/candidate/web/src/console/Quarantine.tsx(299,30): error TS2304: Cannot find name 'visit'.

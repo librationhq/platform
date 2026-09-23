@@ -1,0 +1,41 @@
+{
+  "receipt_id": "8854b3f5-32bc-4bdb-95eb-1dcb77abd615",
+  "original_ground": [
+    "84711a20-bd37-4884-a7bb-f0fefde15e9e",
+    "bacc7081-8883-4c75-8351-4a570b0d3bae",
+    "8d05433c-4dc7-46f6-902d-b1df10f9fc68",
+    null
+  ],
+  "current_staging": [
+    "8d05433c-4dc7-46f6-902d-b1df10f9fc68",
+    "055020d7-9a47-4da0-a4f4-b0ba29dc4af0",
+    "redirect.engaged",
+    true
+  ],
+  "events": [
+    [
+      "4277fb2f-3f57-45f7-8ae1-123a326bf77a",
+      "8d05433c-4dc7-46f6-902d-b1df10f9fc68",
+      "055020d7-9a47-4da0-a4f4-b0ba29dc4af0",
+      "redirect.engaged",
+      {
+        "scope": {
+          "kind": "intake_receipt",
+          "receipt_id": "8854b3f5-32bc-4bdb-95eb-1dcb77abd615"
+        },
+        "revision": 1,
+        "ground_id": "84711a20-bd37-4884-a7bb-f0fefde15e9e",
+        "generation": "r3-intake-receipt/v1",
+        "receipt_id": "8854b3f5-32bc-4bdb-95eb-1dcb77abd615",
+        "engagement_id": "bacc7081-8883-4c75-8351-4a570b0d3bae",
+        "decision_generation": "r3-receipt-entry/v1"
+      }
+    ]
+  ],
+  "unrelated_card_id": "055020d7-9a47-4da0-a4f4-b0ba29dc4af0",
+  "mutation_refusal": null,
+  "fold": {
+    "sealed": 1,
+    "quarantined": 0
+  }
+}

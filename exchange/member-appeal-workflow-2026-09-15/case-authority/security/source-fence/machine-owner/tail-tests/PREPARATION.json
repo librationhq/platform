@@ -1,0 +1,296 @@
+{
+  "scope": "T0/off-cliff maker-authored deterministic-tail regression preparation; source-only",
+  "author_independence": "Test author also implemented tail-candidate01; independent source and fixture review are owed.",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/walk.py",
+      "bytes": 15109,
+      "sha256": "9cf0ab7bdf4094a74446a118b51f7d48562272fbce9cdb0f5ae9dc1b62694c73"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/SOURCE-BINDINGS.json",
+      "bytes": 7964,
+      "sha256": "97d6bf6e9ca66216041e4c07d0561ade9d3a75136c85c6495883ae2b7aafebe8"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/candidate01/worker.py",
+      "bytes": 100489,
+      "sha256": "142679e395d8bf64ed143bb700d565f11c96df1872aa158d62d79922fe408473"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/candidate01/SOURCE-BINDINGS.json",
+      "bytes": 4162,
+      "sha256": "f2914673c5afa59597f12c2e8228f29e16317dc8b946ad3ee40110712ee10759"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tests/PREPARATION.json",
+      "bytes": 10315,
+      "sha256": "477151551aba1e15f7e1c16ab7f437aba11c7e4119fcdb3aa1c5be630664c8e7"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/tests/test_worker_ratified_owner_independent.py",
+      "bytes": 21543,
+      "sha256": "515fb568402c1c89376280e18308e4daf5e873d1550a04cf4934ee44ed4bc38b"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/tests/fixture.sql",
+      "bytes": 3390,
+      "sha256": "a0610a5e600f0aa0387161184182b4a348d28ab36a8310ce0b7ee6b81e9c05e3"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/tests/PREPARATION.json",
+      "bytes": 11972,
+      "sha256": "120a8aa1ae788d00ea3e8558080ab8141e37362367e1a5cfd59998d9dcd4a6a6"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+      "bytes": 12881,
+      "sha256": "365f5aa96f7c7d57f222882651a32571dcad0f55428a1c6b344650180f769c69"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+      "bytes": 49887,
+      "sha256": "d04e4b0d17c20ebdb2db4bf19b9d0274ba2c39fe5615183711d322dc75cf4fc6"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+      "bytes": 2884,
+      "sha256": "569ecba0f04fa5327f4c507187d0571a98a37742be21a6e3cc9aca88f885f781"
+    },
+    {
+      "path": "packages/spine/criteria/people.py",
+      "bytes": 68456,
+      "sha256": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d"
+    },
+    {
+      "path": "packages/spine/criteria/expand.py",
+      "bytes": 27315,
+      "sha256": "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b"
+    },
+    {
+      "path": "packages/spine/route/resolve.py",
+      "bytes": 19659,
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d"
+    },
+    {
+      "path": "packages/spine/notify/templates.py",
+      "bytes": 30563,
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/route/apply.py",
+      "bytes": 22850,
+      "sha256": "4a5ee858a1daaf83679b59131da5c37d6e9a2645981cb8e1ecd1c06bffca061f"
+    },
+    {
+      "path": "packages/spine/statespec/model.py",
+      "bytes": 41865,
+      "sha256": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742"
+    },
+    {
+      "path": "packages/spine/reasons.py",
+      "bytes": 5974,
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "bytes": 7056,
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+      "bytes": 22411,
+      "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/sql-rehearsal/SQL-BOUND-FILES-v2.json",
+      "bytes": 53650,
+      "sha256": "5c8d53f0d30a1fb187f1a764a0ba583a3dcbea0a3a834e401ee727944f21111a"
+    },
+    {
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "bytes": 3540,
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "bytes": 7770,
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "bytes": 11447,
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04"
+    },
+    {
+      "path": "db/migrations/0013_triage_floor.sql",
+      "bytes": 4070,
+      "sha256": "9f4c4cf97f954af41be201affd275a1be6a335e2c94b3881641677da3933c49f"
+    },
+    {
+      "path": "db/migrations/0014_triage_read_paths.sql",
+      "bytes": 3079,
+      "sha256": "ad486a8972902e4c6bfdb680fda1c79b1adec3f64f42c8f18942237e52d31663"
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "bytes": 10074,
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "bytes": 12683,
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e"
+    },
+    {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "bytes": 39440,
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5"
+    },
+    {
+      "path": "db/migrations/0005_releases.sql",
+      "bytes": 18024,
+      "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80"
+    },
+    {
+      "path": "db/migrations/0031_the_graph_release.sql",
+      "bytes": 11411,
+      "sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-tests/test_machine_tail.py",
+      "bytes": 22595,
+      "sha256": "29b3a72235dbc0b8c02ba4b3e9c6984d689d0abc857583f5c8da44b4313e9924"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-tests/fixture.sql",
+      "bytes": 3405,
+      "sha256": "46dae9eb7eaae47c06338f3a4cd60e741ab3a8b2ce6cbf32d26ba5dde56eea8e"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-tests/README.md",
+      "bytes": 5631,
+      "sha256": "732e8d725ff2389703b7a0633694dd064c1c98bbdd50095120906dcbd5b09c53"
+    }
+  ],
+  "suite_alias": "machine_tail_contracts",
+  "required_selected_modules": {
+    "packages.spine.tenancy": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+    "appeal_security_fence": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+    "packages.spine.notify.draft": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+    "packages.spine.notify.compose": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+    "packages.spine.approval_lock": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+    "packages.spine.criteria.people": "packages/spine/criteria/people.py",
+    "packages.spine.criteria.expand": "packages/spine/criteria/expand.py",
+    "packages.spine.route.resolve": "packages/spine/route/resolve.py",
+    "packages.spine.notify.templates": "packages/spine/notify/templates.py",
+    "packages.spine.route.apply": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/route/apply.py",
+    "packages.spine.statespec.model": "packages/spine/statespec/model.py",
+    "packages.spine.reasons": "packages/spine/reasons.py"
+  },
+  "extraction_contracts": [
+    {
+      "alias": "machine_tail_owner",
+      "source": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/walk.py",
+      "source_sha256": "9cf0ab7bdf4094a74446a118b51f7d48562272fbce9cdb0f5ae9dc1b62694c73",
+      "exact_definitions_sha256": {
+        "_finish_machine_tail_owned": "3a8e1ac2db2f64d3eaa3655b113b6d8014895f9cc0ab6d6e22634439024493eb",
+        "_advance_to_triaged": "070a2e7844f43d2407ea972faadb6283da297c67de6df727035f922dd05e2082"
+      },
+      "preserve_future_annotations": true,
+      "actual_globals": [
+        "psycopg",
+        "packages.spine.tenancy.TenantContextError",
+        "packages.spine.tenancy.assert_session_tenant",
+        "packages.spine.tenancy.tenant_transaction",
+        "appeal_security_fence.enter_security_admission",
+        "packages.spine.route.apply.route_card",
+        "packages.spine.notify.draft.assess_and_draft",
+        "packages.spine.route.resolve.Assignment",
+        "packages.spine.statespec.model.Base",
+        "packages.spine.statespec.model.CardState",
+        "packages.spine.statespec.model.actions"
+      ],
+      "full_module_import": false
+    },
+    {
+      "alias": "worker_recovery_owner",
+      "source": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/candidate01/worker.py",
+      "source_sha256": "142679e395d8bf64ed143bb700d565f11c96df1872aa158d62d79922fe408473",
+      "exact_definitions_sha256": {
+        "_require_draft_database": "236d54d9410db4a68d6e2916671186424ffc2b56c941938ce6109c8d1cb7c9bb",
+        "_recover_sealed_strand": "3c3290b258a93d0f45e131013b3130fcb080660ea8402da49cc5dc50576c3d6a",
+        "_recover_sealed_strand_owned": "d91dc549ec99ff1edc94c0ad0f595a818e3cfb1e4d27bfa0eca564249e2f197a"
+      },
+      "preserve_future_annotations": true,
+      "actual_globals": [
+        "psycopg",
+        "packages.spine.tenancy.TenantContextError",
+        "packages.spine.tenancy.assert_session_tenant",
+        "packages.spine.tenancy.tenant_transaction",
+        "appeal_security_fence.enter_source_write",
+        "machine_tail_owner._advance_to_triaged"
+      ],
+      "full_module_import": false
+    }
+  ],
+  "schema_basis": {
+    "manifest": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/sql-rehearsal/SQL-BOUND-FILES-v2.json",
+    "sha256": "5c8d53f0d30a1fb187f1a764a0ba583a3dcbea0a3a834e401ee727944f21111a",
+    "ordered_prefix_count": 132,
+    "exclude_last": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/sql-fixture.sql",
+    "append_fixture": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-tests/fixture.sql",
+    "resulting_sql_count": 133,
+    "newly_executed": false
+  },
+  "static_checks": {
+    "test_AST_parsed": true,
+    "prepared_methods": [
+      "test_populated_assignment_commits_complete_tail_on_fresh_connection",
+      "test_zero_recipients_commits_assessment_without_notice_or_lower_candidate",
+      "test_graph_exception_commits_routing_exception_without_assessment",
+      "test_late_sql_and_commit_faults_preserve_completion_then_only_recover_to_triaged",
+      "test_concurrent_tail_waits_source_x_before_advance_and_duplicate_loses_cas"
+    ],
+    "method_count": 5,
+    "advance_matches_prior_exact_extraction": true,
+    "recovery_matches_prior_exact_extractions": true,
+    "target_imports": false
+  },
+  "qualification": {
+    "tests_executed": false,
+    "SQL_executed": false,
+    "runtime_allocated": false,
+    "full_import_closure_qualified": false,
+    "independent_fixture_review_complete": false,
+    "production_or_landing_approval": false
+  },
+  "limits": [
+    "Structural synthetic claims and completion only; no model validation, pipeline, current-pass or proof claim.",
+    "Public orchestrator, worker counters, provider and sticky/human paths are not extracted or tested.",
+    "Actual narrow recovery tests state only, not waiting-clock operation, contact or automatic draft retry.",
+    "No dependency restoration, service allocation or execution supplied."
+  ]
+}

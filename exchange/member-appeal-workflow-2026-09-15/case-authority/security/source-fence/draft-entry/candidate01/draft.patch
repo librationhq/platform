@@ -1,0 +1,22 @@
+--- packages/spine/notify/draft.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py
+@@ -25,6 +25,8 @@
+ 
+ import json
+ from datetime import datetime, timedelta
++
++from appeal_security_fence import enter_security_admission
+ 
+ from packages.spine.criteria.expand import expand
+ from packages.spine.criteria.people import (
+@@ -81,6 +83,10 @@
+             f"urgency {urgency!r} is not one of canon U4's classes "
+             f"{URGENCY_CLASSES} — a notice's class is a ratified "
+             "vocabulary, not free text")
++    # Prospective entry: the caller owns the transaction and chooses this
++    # exclusive mode before other locks. Assessment seals acquire lineage/FK
++    # locks, so the later compose hook alone cannot establish the right order.
++    enter_security_admission(conn, tenant_id=tenant_id)
+     assessed = _assess(conn, tenant_id=tenant_id, card_id=card_id,
+                        entities=entities, now=now)
+     snapshot_id = assessed["snapshot_id"]

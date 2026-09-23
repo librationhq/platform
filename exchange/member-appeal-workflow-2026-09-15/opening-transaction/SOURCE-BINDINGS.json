@@ -1,0 +1,123 @@
+{
+  "scope": "T0/off-cliff private structural member-opening preparation; maker source binding, not independent review or public acceptance",
+  "outputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py",
+      "sha256": "8f777e67e129d485ebf84bf795b9219929aae482f390376af919655b32c3ab46"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/schema/opening_metadata.prospective.sql",
+      "sha256": "ac1cf5cfbb63ef7b14f2b7de41476298c385c6b8d23fb0b725e429b803ca650e"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/README.md",
+      "sha256": "1b67beebcf56c43e2c268caff418402dee65636b19539f14f2f81fd985a8ea5a"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate02/member_target.py",
+      "sha256": "7fd6f275ee844eaeca9e82542f1d11d9eea21ec98f863a7d831e5f7527c2919b",
+      "read_scope": "full; exact target types, relationship facts and fences"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/member-action/candidate02/member_session.py",
+      "sha256": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850",
+      "read_scope": "previously full; member_for_action reread125\u2013220"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate04/responsibility.py",
+      "sha256": "8b137ab2dd40ee37f40aa696a022feba2d9eb05cf480d2961f83e2f50b17a2cb",
+      "read_scope": "full; transition_metadata and atomic append"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058",
+      "read_scope": "full; exact initial duty and composite keys"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/README.md",
+      "sha256": "1991b011740bba2ceb83a420c75f08c6b60375bd5e60754e30e9697c15aeebfd",
+      "read_scope": "full; trusted structural storage limits"
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "read_scope": "full; ownership and savepoint contract"
+    },
+    {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "sha256": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6",
+      "read_scope": "full; member/session keys and retained identity"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/sql-selection/ORDERED-SQL.json",
+      "sha256": "5d51438c31ba5e3e5fca0f7b2f11f8f53ef2f164dcbf84e9cabea41e23588255",
+      "read_scope": "maker-known complete ordered schema selection;127files; only selection metadata reread"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "read_scope": "lines1\u2013223; literal and staging contract"
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "read_scope": "lines25\u201365; NULL-card appeal event requires actual scope"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "read_scope": "full; actual appeal table and tenant keys"
+    },
+    {
+      "path": "db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a",
+      "read_scope": "full; appeal identity/concerns/time/anchor immutability"
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "read_scope": "full; inherited future-table privileges explicitly revoked here"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/assessment/REPORT.md",
+      "sha256": "63b5c7d802308604176143a72fceb35db2c22ea7d6895ff30ecbc35a66257746",
+      "read_scope": "maker-known source assessment; appended private-rehearsal boundary"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/assessment/COMPARISON-BINDING.json",
+      "sha256": "f88825c10f4d982ec35448070275149ea71da556399b571e15c29875b0e27e59",
+      "read_scope": "full; selected target successor and finite shared-store limits"
+    }
+  ],
+  "python_aliases": {
+    "appeal_member_targets": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate02/member_target.py",
+    "packages.spine.api.member_session": "exchange/member-appeal-workflow-2026-09-15/member-action/candidate02/member_session.py",
+    "appeal_responsibility": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate04/responsibility.py",
+    "packages.spine.tenancy": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py"
+  },
+  "sql_order": {
+    "base_selection": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/sql-selection/ORDERED-SQL.json",
+    "base_count": 127,
+    "append": [
+      "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "exchange/member-appeal-workflow-2026-09-15/opening-transaction/schema/opening_metadata.prospective.sql"
+    ],
+    "total_schema_files": 129,
+    "fixture": "Independent fictional test grants are separate, not selected or executed by maker."
+  },
+  "verification": {
+    "new_python_ast_parsed": true,
+    "imports_executed": false,
+    "sql_executed": false,
+    "tests_executed": false,
+    "services_started": false
+  },
+  "limits": [
+    "Unvalidated opaque trusted-storage concern reference; no body read/copied/hashed.",
+    "Original association and initial duty on replay, not current target visibility or latest duty.",
+    "Public acceptance and producer completion false; proof/reference validation not_evaluated.",
+    "Not a governed expiring burst damper, protected store, operator permission, real-campus notice entitlement, or landing."
+  ]
+}

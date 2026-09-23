@@ -1,0 +1,34 @@
+{
+  "web/src/MemberRecordBody.test.tsx": {
+    "path": "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/src/MemberRecordBody.test.tsx",
+    "sha256": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc"
+  },
+  "web/src/MemberRecordBody.tsx": {
+    "path": "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/src/MemberRecordBody.tsx",
+    "sha256": "fb72a5e21e20a588831703d8343d70c4ba939d5d6ba6d9d12039a08d59f31092"
+  },
+  "web/src/memberRecord.ts": {
+    "path": "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/src/memberRecord.ts",
+    "sha256": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929"
+  },
+  "web/src/reportSession.ts": {
+    "path": "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/src/reportSession.ts",
+    "sha256": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc"
+  },
+  "web/src/reportSubmission.ts": {
+    "path": "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/src/reportSubmission.ts",
+    "sha256": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45"
+  },
+  "web/package.json": {
+    "path": "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/package.json",
+    "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+  },
+  "web/tsconfig.json": {
+    "path": "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/tsconfig.json",
+    "sha256": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a"
+  },
+  "web/src/memberReporting.ts": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/candidate01/inputs/web/src/memberReporting.ts",
+    "sha256": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae"
+  }
+}

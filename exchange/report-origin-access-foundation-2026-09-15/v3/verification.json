@@ -1,0 +1,20 @@
+{
+  "source_manifest_sha256": "4c62b0fac6e27eee12d45df001ebad252f1747e2f317035e57323908583ef678",
+  "v3_only_patch_sha256": "5f81334b72f9c3fddf1dec9c489cfbcf5906f3723757ea049a0d5b4967bf3d30",
+  "test_report_visits_sha256": "0388379085b22b3623059e6777e2bb3b1eb5920755c8c7b3759c098ca02003a9",
+  "migration_sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+  "all_parent_sources_verified_unchanged": true,
+  "all_ReportVisits_method_bodies_AST_identical": true,
+  "ordinary_discovery_before": 32,
+  "ordinary_discovery_after": 10,
+  "origin_module_unchanged_count": 22,
+  "discovered_overlap_after": 0,
+  "seven_named_helpers_same_objects": true,
+  "actual_pg_methods": 10,
+  "failures": 0,
+  "errors": 0,
+  "zero_fuzz_reconstruction": true,
+  "container_and_volumes_removed": true,
+  "container_absent": true,
+  "limits": "One test module import/helper qualification only; unchanged v2 SQL and runtime. No migration/P0/current authority qualification."
+}

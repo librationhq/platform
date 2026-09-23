@@ -1,0 +1,28 @@
+{
+  "prepared_at": "2026-09-15T12:49:05.404514+00:00",
+  "runtime_executed": false,
+  "source_ast_parsed": [
+    "run.py",
+    "files/packages/spine/tests/test_member_report_lock_wait.py"
+  ],
+  "candidate_and_original_13_tests_unchanged": {
+    "files/packages/spine/api/app.py": "e1537d40f6e9ce3c529eb2d6a36987379125b4e344f73f4d9bbbefccfc3fedb4",
+    "files/packages/spine/intake/receipt_intake.py": "c858725ae3fd14f7d0f99cc5d2ce8e01200bd1f21e300a933bbaabddb79e1dfd",
+    "files/packages/spine/tests/test_member_report_binding.py": "ae4e3b8197f2b6c2faa1e1a77657ba56c996e8ba5c332dc733e925361a89d9d9"
+  },
+  "new_inputs": {
+    "run.py": "684d1d40c7b6f318662be2e0564ffe69c8fd33c195b4ddcdc7cd51ab75047c68",
+    "runtime-sources.json": "18a4f68ac989f1dc110123edc6b1ae6a28353b4524b9f2646435bbe21faec1bd",
+    "runtime-fixture.sql": "fdd0555fae4bbe42c63ce9f3ae0f9fcd2f80ef01055f753aa0c5f39d65defd24",
+    "files/packages/spine/tests/test_member_report_lock_wait.py": "cfbb0d4034d790aa3f2387b7d84a77d4a5a60a7f7402d2aaa6bf2aed206fec92"
+  },
+  "explicit_import_bindings": 98,
+  "historical_sql_inputs": 130,
+  "added_sql_inputs": 2,
+  "selected_methods": {
+    "ordinary": 13,
+    "lock-wait": 1,
+    "all": 14
+  },
+  "baseline_expectation": "The extra lock-wait test asserts 401/no receipt and is expected to expose the unchanged pre-lock session-read gap. No expectedFailure decorator and no cure."
+}

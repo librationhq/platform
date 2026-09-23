@@ -1,0 +1,52 @@
+{
+  "measured_at_utc": "2026-09-14T03:42:14.158906+00:00",
+  "instrument": "Python hashlib.sha256 over an explicit 21-file allowlist and the five source candidates; subprocess git read-only status/rev-parse/log calls",
+  "frozen_review_manifest": "/Users/deepankerseth/Work/libration-campaign/approval-integrity-2026-09-14/code-review-two-cure-manifest-final.json",
+  "frozen_submitted_population": 21,
+  "frozen_submitted_hashes": {
+    "db/migrations/0124_the_review_opening_stays_private.sql": "847ac44d65d3bc26ce708330eab58a16a426db3a919c70af741500b212eb0fac",
+    "evidence/briefs/approval-review-2026-09-14.md": "8bb8c3f42b1131ff6f413df1077e8da1abbaa1a440e6751546fcadd5bb9830df",
+    "evidence/captures/approval-review-privacy-red-2026-09-14.txt": "b65dcaf48ee4852219a7a2c86a186f20e774680a9a2887e108160ce701302ddf",
+    "evidence/captures/approval-review-red-2026-09-14.txt": "98f621c1f072ab3bcc9ff54e8cceb1ac81ddfe9f2b25d9b729797b7207457db6",
+    "evidence/captures/approval-review-ui-red-2026-09-14.txt": "754ade766533c4effb09883a26b826facc490727c281850d495b62c0829c8ac7",
+    "evidence/doors/approval-review-design-2026-09-14.md": "4f9a31106894ba123eb8817fe6d642de3dc64307be1e908fdad063f7ac8a0fc4",
+    "packages/spine/api/console_api.py": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+    "packages/spine/approval_lock.py": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b",
+    "packages/spine/criteria/people.py": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d",
+    "packages/spine/notify/approval_review.py": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412",
+    "packages/spine/notify/compose.py": "b5d937254916a75985ddde1be7a1601ae788d9a9f3276481c5cafb128448bfea",
+    "packages/spine/tests/test_approval_review.py": "3f85fef7a19f9416c33393537ea8f252cafafe2145bf6c1f6ff3128e667f938b",
+    "packages/spine/tests/test_console_approve.py": "ec2f9ca9e0466ea059f62b5549be909c1b9478ed6e4316bfbc63d0c5fe921b93",
+    "packages/spine/tests/test_console_reject.py": "994199f7383e073f14015363dfa6eafff4ebfd755a3f5e4e2f07641b53acaed3",
+    "packages/spine/tests/test_full_loop_rehearsal.py": "8ef54e7fe04525a366a0f6326fb03b62bdc2e9c6cc7a41e0940619a16368e470",
+    "packages/spine/tests/test_living_loop.py": "89f0377c2d20bc0bd9ce2cf048998de19f72a3ff7d0101786c72c6619b198873",
+    "packages/spine/tests/test_notify_compose.py": "4e22f0c59cb9d72ce1f693eab24458f696cba8318d808c440024fc49fc55604f",
+    "packages/spine/tests/test_reason_visible.py": "a80b8f0be0ab2c0a494975b5595e847cb809301dbe2dd8d74c48bccb590f9951",
+    "web/src/console/ApprovalReview.test.tsx": "cf6d42b4e3bbd56cfd84757e147fa0ae01f9342f72d71cb3a9e37a57d61566a9",
+    "web/src/console/CaseRoom.test.tsx": "058e6bffc2e26f76f82641f074fd7ff4ba03935d3cf5cb49ae73c32f45ee9169",
+    "web/src/console/CaseRoom.tsx": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa"
+  },
+  "frozen_submitted_equal_prior_manifest": true,
+  "five_amendment_source_files_unchanged": {
+    "fix_plan.md": true,
+    "CAMPAIGN_CONTRACT.md": true,
+    "exchange/STANDING_AUTHORITY.md": true,
+    "evals/check_pins.py": true,
+    "DECISIONS.md": true
+  },
+  "primary": {
+    "branch": "main",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "porcelain": ""
+  },
+  "worktree": {
+    "head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+    "branch": "codex/approval-review-regression"
+  },
+  "standing_authority_last_author": "eb18e29 Deepanker Seth <41160550+DeepankerSeth@users.noreply.github.com> the founder's standing authority, given 2026-09-13 (#166)",
+  "limits": [
+    "No global clean claim for the c380 worktree.",
+    "No parked package content read or modified by this boundary check.",
+    "No oracle or enactment performed."
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "web/src/console/ReviewConfirm.tsx": {
+    "source": "exchange/r6-dispatch-client-2026-09-14/v2/shared-candidate/web/src/console/ReviewConfirm.tsx",
+    "sha256": "d7ebbfc4fbdde88e6caa44e26a225686cff6bf57835517e6330957914017855c"
+  },
+  "web/src/console/ReviewConfirm.test.tsx": {
+    "source": "exchange/r6-dispatch-client-2026-09-14/v2/shared-candidate/web/src/console/ReviewConfirm.test.tsx",
+    "sha256": "a03ae4c0bc8de859d2a560afbf8e8f21372aff8869369f96730209e6481a2a59"
+  },
+  "web/src/console/Escalations.tsx": {
+    "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/Escalations.tsx",
+    "sha256": "7139dbe2ec7a534a490f09b8bda281b172f8947f8bd75879d518fd392d4c4961"
+  },
+  "web/src/console/Escalations.test.tsx": {
+    "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/Escalations.test.tsx",
+    "sha256": "48efa8029e8bc495918d91c00a5063c40958506d9c1bc8b855299da0c596fb31"
+  },
+  "web/src/console/console-shell.css": {
+    "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/console-shell.css",
+    "sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+  },
+  "web/src/console/EscalationsRetention.test.tsx": {
+    "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/EscalationsRetention.test.tsx",
+    "sha256": "81ce8e93d059c86dcb141f577dfafb869bb44a1bb61ccc1746c2442014f9b210"
+  },
+  "web/src/console/reason.ts": {
+    "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/reason.ts",
+    "sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9"
+  },
+  "web/src/console/lexicon.ts": {
+    "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/lexicon.ts",
+    "sha256": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af"
+  },
+  "web/src/console/console-tokens.css": {
+    "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/console-tokens.css",
+    "sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+  },
+  "web/src/console/Dispatch.tsx": {
+    "source": "exchange/r6-dispatch-client-2026-09-14/v2/candidate/web/src/console/Dispatch.tsx",
+    "sha256": "f2e1b1758aae99691491d8b8dc7f43a59356e87a5bcf556df903457ca7c014e4"
+  },
+  "web/src/console/Dispatch.test.tsx": {
+    "source": "exchange/r6-dispatch-client-2026-09-14/v2/candidate/web/src/console/Dispatch.test.tsx",
+    "sha256": "ac0d7cc58e429b26769720f7d14ead4f15570436d983ec332b53feeb5c92a4f6"
+  },
+  "web/src/console/dispatchReview.ts": {
+    "source": "exchange/r6-dispatch-client-2026-09-14/v2/candidate/web/src/console/dispatchReview.ts",
+    "sha256": "e318eb6f5a24af807b3d387d6900aa445e4d7183e16d257543c42a74d466d49b"
+  }
+}

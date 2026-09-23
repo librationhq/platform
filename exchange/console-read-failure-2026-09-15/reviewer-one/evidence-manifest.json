@@ -1,0 +1,17 @@
+{
+  "files": {
+    "independent-review.md": "f26b399368418da17d3f3afc3e67c6eba15d63b84719885e3e60d16a276e4f69",
+    "prepare.py": "c0b60da064ba936728757f1f78e534a343d2349c0ed97934aa70a01ecea88500",
+    "source-check.json": "f7a0a254a64899c1c5d399b0306746ee8c8287027d93fb81f5753d7ba44cfeb3",
+    "final-check.json": "bf8ae4f9816daf3192b28df6545510dddb45c8e62e6679646969cad4c9044426",
+    "delta-reconstruction.txt": "856837e9e83541d6395829c18912fa45fe97d12ccfaef55c94f9c27877026dd7",
+    "cumulative-reconstruction.txt": "64c21cb0679b51114f43e0c43c51faa18238663e2ddc16cc5e022f299aa5a048",
+    "vitest.config.mjs": "ebb1fa65b209a8fd12fc503bad9cbd618c081ff514363ba87d9048fb4e18a7a9",
+    "baseline.config.mjs": "c2157327f7425e6874e6a0eef767abe174761ad302c1cc86549fede8387cac87",
+    "tests.txt": "30673ecb3583c899f07253f410e0a3ca25253bf35b571914e06f9baba6423846",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "baseline.txt": "f1a7f3acd3f4cdccf2a20de25ad70fe10b71c74ae74aba1d59a3f495b432fe49",
+    "candidate/web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "candidate/web/src/console/IndependentReadErrors.test.tsx": "27f7e32ab3169a03d1942aa5f3f765590fe1d2e3c3feb80c36ea626838dba14a"
+  }
+}

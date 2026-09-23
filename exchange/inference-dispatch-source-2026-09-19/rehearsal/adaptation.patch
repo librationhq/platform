@@ -1,0 +1,113 @@
+--- exchange/inference-attempt-store-2026-09-19/rehearsal-v2/run_db.py
++++ exchange/inference-dispatch-source-2026-09-19/rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""Prospective attempt-store rehearsal; exact owned DB, no provider calls."""
++"""Disabled exact-attempt source-observation rehearsal; no dispatch permission."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'selection.json'
+-SELECTION_SHA = '8f11f4915e8a7019d470c7638ec479b193ddafd184d1c2ab921bfe955ec8a3db'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = 'b21c6540e7392ebd918fa99ccec9cfeb9c1e480735d7b81ff2eaab2e3ad5e6ed'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -66,31 +66,50 @@
+     imports = {name: bind(item) for name, item in prep['required_selected_modules'].items()}
+     base_ref = prep['base_preparation']
+     base = json.loads(snapshot(ROOT / base_ref['path'], base_ref['sha256']))
+-    recipe = base['schema_recipe']
++    basis_ref = base['base_preparation']
++    bind(basis_ref)
++    basis = json.loads(snapshot(ROOT / basis_ref['path'], basis_ref['sha256']))
++    recipe = basis['schema_recipe']
+     reference = recipe['base_preparation']
+     bind(reference)
+     ancestor = json.loads(snapshot(ROOT / reference['path'], reference['sha256']))
+     prefix = ancestor[recipe['field']][:recipe['prefix_count']] + recipe['append']
++    attempt_sql = base['schema_setup']
+     sql_map = prep['schema_setup']
+     if (recipe['prefix_count'] != 132 or len(prefix) != 135
+-            or sql_map[:135] != prefix or len(sql_map[135:]) != 4
++            or attempt_sql[:135] != prefix or len(attempt_sql) != 139
++            or sql_map[:139] != attempt_sql or len(sql_map[139:]) != 1
++            or prep['schema_basis']['prefix_count'] != 139
++            or prep['schema_basis']['append_count'] != 1
++            or prep['schema_basis']['base_preparation'] != base_ref
++            or prep['schema_basis']['prefix_sha256'] != base['schema_materialized_sha256']
++            or hashlib.sha256(json.dumps(attempt_sql, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
++               != base['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(prefix, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+-               != base['schema_materialized_sha256']
++               != basis['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(sql_map, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                != prep['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(prep['required_selected_modules'], sort_keys=True,
+                                         separators=(',', ':')).encode()).hexdigest()
+                != prep['module_inventory_sha256']):
+         raise RuntimeError('Exact reviewed schema recipe or module inventory differs.')
++    base_modules = base['required_selected_modules']
++    additions = {'inference_dispatch_sources', 'packages.spine.context_sources',
++                 'packages.spine.store.envelope', 'dispatch_source_contracts'}
++    if (len(base_modules) != 26 or set(imports) != set(base_modules) | additions
++            or any(prep['required_selected_modules'].get(name) != item for name, item in base_modules.items())
++            or hashlib.sha256(json.dumps(base_modules, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
++               != base['module_inventory_sha256']):
++        raise RuntimeError('Exact attempt-store base module selection changed.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 26 or len(sql) != 139 or prep['module_count'] != 26
+-            or prep['schema_count'] != 139 or len(prep['test_ids']) != 8
+-            or len(set(prep['test_ids'])) != 8 or selection['test_ids'] != prep['test_ids']
++    if (len(imports) != 30 or len(sql) != 140 or prep['module_count'] != 30
++            or prep['schema_count'] != 140 or len(prep['test_ids']) != 7
++            or len(set(prep['test_ids'])) != 7 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9876
+-            or selection['expected_sql_count'] != 139
++            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9877
++            or selection['expected_sql_count'] != 140
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+                    for item in imports.values()) != 4):
+@@ -167,7 +186,7 @@
+                 return importlib.util.spec_from_loader(fullname, Loader(), origin=path,
+                     is_package=Path(path).name == '__init__.py')
+             if fullname == 'packages' or fullname.startswith(('packages.', 'appeal_', 'worker_',
+-                    'machine_', 'ratification_', 'publisher_', 'verification_', 'operation_', 'card_authority_', 'pass_input_', 'pass_basis_', 'pass_orchestration_', 'understanding_pass_', 'inference_', 'qualification_', 'attempt_store_')):
++                    'machine_', 'ratification_', 'publisher_', 'verification_', 'operation_', 'card_authority_', 'pass_input_', 'pass_basis_', 'pass_orchestration_', 'understanding_pass_', 'inference_', 'qualification_', 'attempt_store_', 'dispatch_source_')):
+                 raise ImportError('Unselected repository import: ' + fullname)
+             return None
+     sys.meta_path.insert(0, Subjects)
+@@ -233,7 +252,7 @@
+         def call_guard(frame, event, arg):
+             if event == 'call' and frame.f_code in forbidden:
+                 record['forbidden_calls'].append(forbidden[frame.f_code])
+-                raise RuntimeError('Outside selected attempt-store calls: ' + forbidden[frame.f_code])
++                raise RuntimeError('Outside selected dispatch-source calls: ' + forbidden[frame.f_code])
+             return None  # No line/return tracing or changes to the tests' own profiles.
+         guard = call_guard
+         sys.settrace(guard); threading.settrace(guard)
+@@ -245,14 +264,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact eight identities.')
++            raise RuntimeError('Discovered tests differ from the exact seven identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 8 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 7 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}

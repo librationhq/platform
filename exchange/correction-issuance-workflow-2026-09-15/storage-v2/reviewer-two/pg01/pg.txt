@@ -1,0 +1,13 @@
+test_current_handle_after_source_wait_and_foreign_operator_rejected (independent_storage.IndependentStorage.test_current_handle_after_source_wait_and_foreign_operator_rejected) ... {"probe": "postwait_actor", "handle_change_refusal": "P0001", "foreign_same_handle_operator": "refused", "source": "pending"}
+ok
+test_merge_identity_destination_after_actual_key_wait (independent_storage.IndependentStorage.test_merge_identity_destination_after_actual_key_wait) ... {"probe": "merge", "sqlstate": "P0001", "target": {"status": "unavailable"}, "other": {"status": "sealed", "event_id": "836b108c-7f90-4423-8423-6b185930c916"}, "fold": {"sealed": 1, "quarantined": 0}}
+ok
+test_same_transaction_two_outcomes_and_selective_raw_cleanup (independent_storage.IndependentStorage.test_same_transaction_two_outcomes_and_selective_raw_cleanup) ... {"probe": "two_terminal_outcomes", "fold": {"sealed": 1, "quarantined": 1}, "after_selective_redaction": [{"status": "unavailable"}, {"status": "sealed", "event_id": "8a117ee6-a83d-4a9a-8222-e997887e2c48"}]}
+ok
+test_upsert_after_wait_aborts_earlier_completed_sibling_transaction (independent_storage.IndependentStorage.test_upsert_after_wait_aborts_earlier_completed_sibling_transaction) ... {"probe": "upsert", "sqlstate": "P0001", "earlier_staging": 0, "earlier_operation": 0, "target_before": {"status": "unavailable"}, "fold": {"sealed": 0, "quarantined": 0}, "target_after": {"status": "unavailable"}}
+ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 15.921s
+
+OK

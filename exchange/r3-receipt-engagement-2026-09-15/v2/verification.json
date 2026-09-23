@@ -1,0 +1,109 @@
+{
+  "source_manifest_sha256": "8e6f7e69a91a5be3f720592b45b4979b5af743831a69e01ad69a53419f909b57",
+  "own_runtime": {
+    "db/migrations/0128_fold_outcomes_keep_their_actual_source.sql": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517",
+    "packages/spine/store/fold.py": "5fb4da854c874d358a07299a61e9d512944b1479f625bf430344196b2693f8c7",
+    "packages/spine/store/fold_receipts.py": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3",
+    "packages/spine/tests/test_fold_receipts.py": "d72d14091fe7699a603261753d5fcd425296c5bfda481d1961eae733897caab0"
+  },
+  "reconstruction": {
+    "own-delta.patch": {
+      "exit_code": 0,
+      "targets": 4,
+      "offsets": 0,
+      "fuzz": 0,
+      "all_result_hashes_match": true,
+      "temporary_tree_removed": true
+    },
+    "candidate.patch": {
+      "exit_code": 0,
+      "targets": 58,
+      "offsets": 0,
+      "fuzz": 0,
+      "all_result_hashes_match": true,
+      "temporary_tree_removed": true
+    },
+    "v2-only.patch": {
+      "exit_code": 0,
+      "targets": 4,
+      "offsets": 0,
+      "fuzz": 0,
+      "all_result_hashes_match": true,
+      "temporary_tree_removed": true
+    }
+  },
+  "finite_python_ast_parse": "pass",
+  "test_runs": {
+    "candidate-01": {
+      "summary_sha256": "49a4bd814e70048d994a87197274868b5a8787a937253049bbbc4308185c8787",
+      "log_sha256": "5eb9c51992784558e007a3d8e9f2602ae1a25143e1e53e5cbbf8b624f1cc332b",
+      "baseline": false,
+      "selected": [
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_actual_null_card_success_and_quarantine_remain_null",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_association_query_cancellation_is_not_misreported_as_poison_source",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_changed_source_during_lock_wait_is_folded_current_not_captured",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_completed_quarantine_identity_cannot_be_reused_by_update",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_completed_staging_identity_cannot_be_reused_by_update",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_current_tenant_guard_and_actual_app_rls",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_deleted_source_during_wait_is_not_sealed",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_equal_unrelated_event_cannot_be_attached_and_receipt_fault_rolls_back",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_exact_success_receipts_for_identical_payloads",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_explicit_machine_actor_is_not_promoted_or_newly_refused",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_fold_first_keeps_observed_actor_when_later_raw_edit_waits",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_immediate_constraint_override_fails_atomically_and_default_remains_usable",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_missing_wrong_actor_literal_subject_and_legacy_are_unavailable",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_nonnull_event_origin_cannot_precede_source_insertion",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_old_quarantine_origin_cannot_be_backfilled",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_origin_insert_associates_immediately_and_cannot_commit_uncompleted_source",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_outcome_source_and_quarantine_identity_are_immutable",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_outer_transaction_rollback_does_not_publish_any_outcome",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_privileged_explicit_tenant_sequencer_contract_is_preserved",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_quarantine_binding_cannot_return_after_redaction_or_deletion",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_quarantine_initial_binding_is_derived_not_claimed",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_quarantine_is_exact_and_reconciliation_does_not_change_it",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_quarantine_origin_cannot_commit_uncompleted_source",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_quarantine_receipt_fault_rolls_back_original_source",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_sealed_receipt_survives_raw_cleanup_and_completed_id_cannot_recur",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_source_cannot_be_recreated_between_origin_and_transaction_completion",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_source_changes_before_selection_use_the_current_binding",
+        "packages.spine.tests.test_fold_receipts.FoldReceipts.test_two_actual_app_folders_publish_one_outcome_per_source",
+        "packages.spine.tests.test_intake.IntakeSliceTest.test_fold_seals_the_chain",
+        "packages.spine.tests.test_intake.IntakeSliceTest.test_fold_actor_mapping_door_f7",
+        "packages.spine.tests.test_intake.IntakeSliceTest.test_fold_quarantines_poison_and_keeps_going",
+        "packages.spine.tests.test_intake.IntakeSliceTest.test_quarantine_preserves_the_actor_door_f4",
+        "packages.spine.tests.test_human_act_actor.HumanActActor.test_a_MACHINE_literal_with_NO_actor_still_SEALS_as_SYSTEM_JOB",
+        "packages.spine.tests.test_human_act_actor.HumanActActor.test_a_BLANK_human_ref_is_REFUSED_like_a_MISSING_one",
+        "packages.spine.tests.test_human_act_actor.HumanActActor.test_an_EXPLICIT_MACHINE_actor_FOLDS_and_is_LEFT_FOR_THE_BOUNDARY",
+        "packages.spine.tests.test_human_act_actor.HumanActActor.test_a_WIDER_actor_is_REFUSED_rather_than_SEALED_UNVERIFIABLE"
+      ],
+      "run": 38,
+      "failures": 0,
+      "errors": 0,
+      "seconds": 51.654390915995464,
+      "container": "spine-intake-test-pg-4318",
+      "label": "r3-fold-receipts-2026-09-15-4318",
+      "events": [
+        "absence, loopback port and immutable local image verified",
+        "created spine-intake-test-pg-4318",
+        "label-checked container and volume removal",
+        "created spine-intake-test-pg-4318",
+        "label-checked container and volume removal",
+        "created spine-intake-test-pg-4318",
+        "label-checked container and volume removal"
+      ],
+      "container_absent": true,
+      "all_inputs_unchanged": true,
+      "runtime_python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+      "limits": "Fictional actual PG; no HTTP/access grant/provider/exported-proof qualification."
+    }
+  },
+  "notes": [
+    "Frozen v1 remains preserved; its later retro-link red is recorded separately.",
+    "38-case run: 30 maintained/new methods plus eight unchanged fold compatibility methods.",
+    "Parent server54v3 differs from the initial server54 only in three test fixtures, verified separately.",
+    "Immediate constraint override and source cleanup before fold transaction commit are measured atomic refusals, not supported successful modes.",
+    "No full oracle, HTTP/access grant/provider/exported-proof or production SLO qualification."
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "command": [
+    "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+    "--project",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-http-integration-2026-09-15/web/tsconfig.json"
+  ],
+  "typecheck_exit": 0,
+  "http_api_db_server_executed": false,
+  "vitest_executed": false,
+  "input_drift": []
+}

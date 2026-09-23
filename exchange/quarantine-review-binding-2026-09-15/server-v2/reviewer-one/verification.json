@@ -1,0 +1,60 @@
+{
+  "subject_manifest": "8323a84b0a47c4fde47ffaa6052e601105b2b6570e2da8bbb3f1fe7634b01e7c",
+  "candidate_unchanged": true,
+  "prior_refusal_unchanged": true,
+  "artifacts": {
+    "source-verification.json": "cd989fb16bac6fe3855070ad85638ff5524f1f141681caae18742fa089ee0cdd",
+    "probes.py": "5661baab7f2654051898ee8e710945e7942d4e3cf6a748557b215f58d482888d",
+    "run_pg.py": "089591c93a8b88c80ef277c2557338ddb90efed4fbe5e6cd9821ebc27640b403",
+    "replay.py": "90bb954fd0a32c00ecb36ce88ae63d02eb319e4a0b585c5c19a0e0f99ee50c98",
+    "baseline.txt": "9d94f294e0c997b38ef257a5f64b4b9893cf2895284bf58edb4e00e5b34ba1b8",
+    "baseline-result.json": "f755c87fbbdec1610bebc2008ecde885889d20f9da7dcc28c45371ee1616cd60",
+    "baseline-inputs.json": "78586ee92efcfa7d3ef3ccabd1ba59173aff3b1592411200b521bb81e82c2b0d",
+    "candidate.txt": "5c1792db39862c8e794a4d72c7843aeb7858d713ccca8b16b9e685c4583e90e4",
+    "candidate-result.json": "84ddf782a5dcb42fed67745c66c0a3b68525c09ac28d14a11372938313dbf4d8",
+    "candidate-inputs.json": "674c6abfa51afaf9a0be9301ce5fb69b07ff31bd9e1e43e043e0d484ae07222a",
+    "delta-patch.txt": "e89379d6c4b91453d2a9244ca112bddca8d62f3ae9e5d5530f44005d8230b434",
+    "cumulative-patch.txt": "2cade91bed46e36448bc4349342fd4e0cbbe97c7d762f960a31b18218a25a335"
+  },
+  "basis": {
+    "exchange/quarantine-review-binding-2026-09-15/PROTOCOL-PROPOSAL.md": "c5381b256158fe0b3913611e2201084700341293c9f665ec3defddecccde7539",
+    "/Users/deepankerseth/Work/libration-campaign/BUILDOUT-WORDING-DECISION-2026-09-14.md": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9"
+  },
+  "candidate_run": {
+    "baseline": false,
+    "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+    "events": [
+      "created spine-intake-test-pg-4312",
+      "label-checked removal with volumes"
+    ],
+    "absent_after": true,
+    "tests": 6,
+    "ok": true,
+    "errors": [],
+    "failures": []
+  },
+  "baseline_run": {
+    "baseline": true,
+    "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+    "events": [
+      "created spine-intake-test-pg-4312",
+      "label-checked removal with volumes"
+    ],
+    "absent_after": true,
+    "tests": 1,
+    "ok": false,
+    "errors": [],
+    "failures": [
+      [
+        "test_exact_prior_non_string_replay (successor_review_one_probe.PrivacySuccessor.test_exact_prior_non_string_replay) (key='source_channel')",
+        "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/server-v2/reviewer-one/replay.py\", line 35, in test_non_string_private_claims_do_not_escape_validation_details\n    self.assertNotIn(str(value),out.text,'Private non-string claim bypassed the existing redacted projection.')\nAssertionError: '5550101' unexpectedly found in '{\"detail\":\"unknown source_channel 5550101\"}' : Private non-string claim bypassed the existing redacted projection.\n"
+      ],
+      [
+        "test_exact_prior_non_string_replay (successor_review_one_probe.PrivacySuccessor.test_exact_prior_non_string_replay) (key='verification_tier')",
+        "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/server-v2/reviewer-one/replay.py\", line 35, in test_non_string_private_claims_do_not_escape_validation_details\n    self.assertNotIn(str(value),out.text,'Private non-string claim bypassed the existing redacted projection.')\nAssertionError: '5550199' unexpectedly found in '{\"detail\":\"unknown verification_tier 5550199\"}' : Private non-string claim bypassed the existing redacted projection.\n"
+      ]
+    ]
+  }
+}

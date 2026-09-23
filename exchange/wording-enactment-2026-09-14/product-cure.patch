@@ -1,0 +1,203 @@
+--- a/web/src/console/CaseRoom.tsx
++++ b/web/src/console/CaseRoom.tsx
+@@ -439,6 +439,7 @@
+       signal: controller.signal,
+     }).then(async (response) => {
+       const body = await response.json()
++      // COPY review:unavailable · D10-RAT 2026-09-14
+       if (!response.ok) throw new Error(body?.detail || 'The review is unavailable.')
+       if (body?.format !== 'notice-approval-review/v1'
+           || body.notice_id !== n.notice_id || body.approver_ref !== seat.handle
+@@ -446,6 +447,7 @@
+           || typeof body.view?.rendered_body !== 'string'
+           || !Number.isSafeInteger(body.view?.recipient_count)
+           || body.view.recipient_count < 0) {
++        // COPY review:invalid · D10-RAT 2026-09-14
+         throw new Error('The review could not be verified. Reload it before approving.')
+       }
+       if (!controller.signal.aborted) setReview(body)
+@@ -472,6 +474,7 @@
+     {failure && <div className="theact approval-review-error">
+       <p className="terms" role="alert"><b className="warn">{failure}</b></p>
+       <button type="button" onClick={() => setGeneration((value) => value + 1)}>
++        {/* COPY review:reload · D10-RAT 2026-09-14 */}
+         Reload review
+       </button>
+     </div>}
+@@ -650,9 +653,12 @@
+       </p>
+ 
+       {review && <details className="terms">
+-        <summary>Audience evidence for this approval</summary>
+-        <p>Owner: {review.owner_ref}. Criteria: {review.view.criteria_version}.</p>
+-        <p>Restricted audience evidence is not available in this view.</p>
++        {/* COPY review:summary · D10-RAT 2026-09-14 */}
++        <summary>Audience summary</summary>
++        {/* COPY review:attribution · D10-RAT 2026-09-14 */}
++        <p>Notice owner: {review.owner_ref}. Criteria version: {review.view.criteria_version}.</p>
++        {/* COPY review:limit · D10-RAT 2026-09-14 */}
++        <p>This view does not show restricted audience details.</p>
+       </details>}
+ 
+       {people !== null && (seat ? (
+--- a/web/src/console/ConsoleShell.tsx
++++ b/web/src/console/ConsoleShell.tsx
+@@ -71,12 +71,22 @@
+     case 'in':
+       return seat.who.seat
+     case 'out':
++      // COPY seat:out · D10-REVIEW
+       return 'no operator signed in'
+     case 'error':
++      // COPY seat:unavailable · D10-REVIEW
+       return 'the seat could not be read'
+     case 'loading':
+       return ''
+   }
++}
++
++function isWhoAmI(value: unknown): value is WhoAmI {
++  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
++  const row = value as Record<string, unknown>
++  return ['operator_id', 'handle', 'display_name', 'tenant_id', 'seat'].every(
++    (key) => typeof row[key] === 'string' && hasVisibleCharacter(row[key] as string),
++  )
+ }
+ 
+ function useSeat(): { seat: SeatState; refresh: () => void } {
+@@ -85,17 +95,16 @@
+     setSeat({ at: 'loading' })
+     let live = true
+     fetch('/api/console/session/whoami')
+-      .then((r) => {
+-        // 401 is the acting-plane guard's flat refusal — no session. It is the
+-        // ordinary SIGNED-OUT state, not a failure: the masthead shows no name
+-        // and the room shows the sign-in. Any other non-ok IS a failure.
+-        if (r.status === 401) return null
+-        if (!r.ok) throw new Error(r.statusText)
+-        return r.json()
++      .then(async (r): Promise<SeatState> => {
++        // Only the explicit unauthenticated response establishes signed out.
++        // A missing or malformed successful body is an unavailable seat read.
++        if (r.status === 401) return { at: 'out' }
++        if (!r.ok) return { at: 'error' }
++        const who: unknown = await r.json()
++        return isWhoAmI(who) ? { at: 'in', who } : { at: 'error' }
+       })
+-      .then((w) => {
+-        if (!live) return
+-        setSeat(w ? { at: 'in', who: w as WhoAmI } : { at: 'out' })
++      .then((next) => {
++        if (live) setSeat(next)
+       })
+       .catch(() => {
+         if (live) setSeat({ at: 'error' })
+@@ -149,6 +158,7 @@
+       }
+       if (r.status === 410) {
+         const body = (await r.json().catch(() => ({}))) as { detail?: unknown }
++        // COPY signin:retired · D10-REVIEW
+         setRetired(
+           typeof body.detail === 'string'
+             ? body.detail
+@@ -264,9 +274,12 @@
+   const at = new Date(iso).getTime()
+   if (Number.isNaN(at)) return ''
+   const mins = Math.max(0, Math.floor((Date.now() - at) / 60000))
++  // COPY posture:minutes · D10-REVIEW
+   if (mins < 60) return `${mins}m ago`
+   const hours = Math.floor(mins / 60)
++  // COPY posture:hours · D10-REVIEW
+   if (hours < 24) return `${hours}h ago`
++  // COPY posture:days · D10-REVIEW
+   return `${Math.floor(hours / 24)}d ago`
+ }
+ 
+@@ -358,7 +371,8 @@
+         // The server's own sentence, never narrowed (§7.3: mark + reason) — a
+         // 409 telling this operator that a colleague already stopped the
+         // campus, and why, is the most useful thing this surface can say.
+-        throw new Error(body?.detail || `the switch was refused (${r.status})`)
++        // COPY posture:error · D10-REVIEW
++        throw new Error(body?.detail || `The switch returned an error response (${r.status}).`)
+       }
+       // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
+       // `read_send_posture`), so the standing row above updates from the
+--- a/web/src/console/ConsoleShell.test.tsx
++++ b/web/src/console/ConsoleShell.test.tsx
+@@ -70,9 +70,11 @@
+ function mockConsole({
+   posture,
+   session = OPERATOR as Record<string, unknown> | null,
++  whoami,
+ }: {
+   posture: unknown
+   session?: Record<string, unknown> | null
++  whoami?: () => Promise<Response>
+ }) {
+   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+     const url =
+@@ -82,6 +84,7 @@
+           ? input.href
+           : input.url
+     if (url.includes('/session/whoami')) {
++      if (whoami) return whoami()
+       return Promise.resolve(
+         session ? jsonResponse(session) : jsonResponse({ detail: 'no' }, 401),
+       )
+@@ -893,3 +896,55 @@
+     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+   })
+ })
++
++// D10 product cure: successful HTTP is not proof of a valid operator seat.
++// These use the production router and preserve 401 as a separate positive
++// signed-out case in the masthead tests above.
++describe('D10 — malformed seat reads remain unavailable', () => {
++  const invalid: [string, unknown][] = [
++    ['null', null], ['empty object', {}], ['array', []],
++    ['text', 'not a seat'], ['false', false], ['zero', 0],
++    ...['operator_id', 'handle', 'display_name', 'tenant_id', 'seat'].flatMap(
++      (key): [string, unknown][] => [
++        [`missing ${key}`, Object.fromEntries(Object.entries(OPERATOR).filter(([name]) => name !== key))],
++        [`non-string ${key}`, { ...OPERATOR, [key]: 17 }],
++        [`invisible ${key}`, { ...OPERATOR, [key]: '\u200b' }],
++      ],
++    ),
++  ]
++  it.each(invalid)('does not turn 200/%s into signed out or authenticated', async (_name, body) => {
++    mockConsole({ posture: { sends_open: true, thrown_by: null, reason: null },
++      whoami: () => Promise.resolve(jsonResponse(body)) })
++    const { container } = await at('/console')
++    await waitFor(() => expect(container.querySelector('.console .mast .meta')?.textContent)
++      .toBe('the seat could not be read'))
++    expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
++    expect(container.querySelector('.console .mast .meta')?.textContent).not.toBe(OPERATOR.seat)
++  })
++  it.each([
++    ['server error', () => Promise.resolve(jsonResponse({}, 503))],
++    ['invalid JSON', () => Promise.resolve(new Response('{', { status: 200 }))],
++    ['network failure', () => Promise.reject(new TypeError('fictional unavailable transport'))],
++  ] as const)('preserves unavailable on %s', async (_name, whoami) => {
++    mockConsole({ posture: { sends_open: true, thrown_by: null, reason: null }, whoami })
++    const { container } = await at('/console')
++    await waitFor(() => expect(container.querySelector('.console .mast .meta')?.textContent)
++      .toBe('the seat could not be read'))
++    expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
++  })
++})
++
++describe('D10 — outcome-limited switch error', () => {
++  it('does not claim refusal from a 503 response without detail', async () => {
++    const { container, calls } = await withFreeze({ answer: [{}, 503] })
++    const btn = uncover(container)
++    fireEvent.change(container.querySelector('.reasonin')!,
++      { target: { value: 'fictional rehearsal stop' } })
++    fireEvent.pointerDown(btn)
++    await waitFor(() => expect(container.querySelector('.freezebox .refused')?.textContent)
++      .toBe('The switch returned an error response (503).'),
++      { timeout: FREEZE_HOLD_MS * 3 })
++    expect(sendsValue()?.textContent).toBe('open') // unchanged last-known read
++    expect(throws(calls)).toHaveLength(1) // no automatic retry
++  }, 20000)
++})

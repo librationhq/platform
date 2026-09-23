@@ -1,0 +1,79 @@
+{
+  "success": false,
+  "run_id": "aa87ce15-cbe1-46c0-b0f6-83f7717b092b",
+  "tenant_id": "0eb69f0d-cf79-4263-8a41-f29278fc78d0",
+  "seconds": 19.383949125069194,
+  "source_manifest": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json",
+  "source_sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "inputs": 310,
+  "input_changes": [],
+  "unbound_imports": [],
+  "processes": {},
+  "http_port": 54596,
+  "http_stopped": true,
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "observations": [
+    {
+      "label": "embedded-nul",
+      "request_id": "5340695b-71c6-4493-825c-2c5f23eb9f7f",
+      "status": 500,
+      "expected_status": 422,
+      "status_matches": false,
+      "receipt_rows": 0,
+      "response_bytes": 21
+    },
+    {
+      "label": "affirmative-nul",
+      "request_id": "5165bc8a-78bb-4b8d-b20b-fd7974564dc3",
+      "status": 500,
+      "expected_status": 422,
+      "status_matches": false,
+      "receipt_rows": 0,
+      "response_bytes": 21
+    },
+    {
+      "label": "lone-surrogate",
+      "request_id": "cebc5b0a-2760-408c-88ba-785b2996811c",
+      "status": 500,
+      "expected_status": 422,
+      "status_matches": false,
+      "receipt_rows": 0,
+      "response_bytes": 21
+    },
+    {
+      "label": "contact-nul",
+      "request_id": "bcd69337-3693-4c93-b9dc-e4218ee7fe9e",
+      "status": 500,
+      "expected_status": 422,
+      "status_matches": false,
+      "receipt_rows": 0,
+      "response_bytes": 21
+    },
+    {
+      "label": "valid-control",
+      "request_id": "0ac637c7-3baf-4b20-b8ca-8e67ae9d41f4",
+      "status": 200,
+      "expected_status": 200,
+      "status_matches": true,
+      "receipt_rows": 1,
+      "response_bytes": 359,
+      "response_receipt_id": "eaa74883-ce98-43d0-b514-14e5749e4284"
+    }
+  ],
+  "validations": [],
+  "database": {
+    "reports": 1,
+    "intake_receipts": 1,
+    "intake_ground_revisions": 0,
+    "emergency_engagements": 0,
+    "intake_overflow": 0,
+    "outbox": 0
+  },
+  "error": "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-text-boundary-2026-09-15/run.py\", line 169, in <module>\n    assert all(o['status_matches'] for o in observations), 'Expected input validation did not hold; see observations'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Expected input validation did not hold; see observations\n",
+  "scope": "Actual loopback HTTP and PostgreSQL; five direct fictional requests. Historical130 SQL fixture. No native browser/AT, real data, protected operator access, provider send or landing."
+}

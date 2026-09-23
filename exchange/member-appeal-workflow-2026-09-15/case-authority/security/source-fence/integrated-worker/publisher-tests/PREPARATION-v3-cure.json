@@ -1,0 +1,255 @@
+{
+  "scope": "T0/off-cliff eight-method publisher qualification preparation; prospective T2 sources; cure only, not executed.",
+  "maker": "root; source/test/preparation maker, not independent acceptance",
+  "source_selection_base": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-tests/PREPARATION-v2.json",
+    "bytes": 57975,
+    "sha256": "9f39f4e699ed3e5a5b8950715d1cf49b578f2e0e791197281752b08eedd3a610"
+  },
+  "source_selection_overlay": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/PREPARATION.json",
+    "bytes": 10044,
+    "sha256": "5b9a544cb76a2f7600fc1525cd415f4550a9578091f409df77087454982969c1"
+  },
+  "publisher_manifest": {
+    "path": "exchange/r3-receipt-engagement-2026-09-15/v2/source-manifest.json",
+    "bytes": 42590,
+    "sha256": "8e6f7e69a91a5be3f720592b45b4979b5af743831a69e01ad69a53419f909b57"
+  },
+  "publisher_own_targets": {
+    "db/migrations/0128_fold_outcomes_keep_their_actual_source.sql": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "bytes": 10074,
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517"
+    },
+    "packages/spine/store/fold.py": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold.py",
+      "bytes": 32297,
+      "sha256": "5fb4da854c874d358a07299a61e9d512944b1479f625bf430344196b2693f8c7"
+    },
+    "packages/spine/store/fold_receipts.py": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "bytes": 4640,
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3"
+    },
+    "packages/spine/tests/test_fold_receipts.py": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/tests/test_fold_receipts.py",
+      "bytes": 29614,
+      "sha256": "d72d14091fe7699a603261753d5fcd425296c5bfda481d1961eae733897caab0"
+    }
+  },
+  "module_overrides": {
+    "packages.spine.worker": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/worker.py",
+      "bytes": 106510,
+      "sha256": "29c203d863fc3cc28551e314350aaf10c4e741549d6ffa5d52fad46f63cd668d"
+    },
+    "packages.spine.store.fold": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/fold.py",
+      "bytes": 32808,
+      "sha256": "21c59e7467230273aaad0cd31fd1c734b3ac0312fa1ea733b622b924a235675e"
+    }
+  },
+  "additional_modules": {
+    "ratification_fixture_v3": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py",
+      "bytes": 39884,
+      "sha256": "a9f852280d6100de13e1ace9de112ce376faf042c045fc57b06eb7aa9ed473f0"
+    }
+  },
+  "test_module": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/test_publisher_integration_v3.py",
+    "bytes": 26333,
+    "sha256": "b6d72743b1216d2bde14e0b9ed09a30c1d91cfe674d01a6c6125fc6b895b3d60"
+  },
+  "suite_alias": "publisher_integration_contracts",
+  "test_class": "PublisherIntegrationContracts",
+  "methods": [
+    "test_actual_producer_seal_chain_and_human_tail_once",
+    "test_publisher_tenant_and_permission_boundaries_preserve_pending_work",
+    "test_real_poison_and_explicit_machine_actor_do_not_authorize_old_claims",
+    "test_late_real_association_error_and_cancellation_roll_back_whole_batch",
+    "test_outer_rollback_and_other_connection_visibility_remain_honest",
+    "test_actual_pending_share_and_publisher_orders_commit_or_rollback",
+    "test_opposing_two_row_orders_serialize_without_database_deadlock",
+    "test_waited_source_values_determine_publication_order"
+  ],
+  "test_ids": [
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_actual_producer_seal_chain_and_human_tail_once",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_publisher_tenant_and_permission_boundaries_preserve_pending_work",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_real_poison_and_explicit_machine_actor_do_not_authorize_old_claims",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_late_real_association_error_and_cancellation_roll_back_whole_batch",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_outer_rollback_and_other_connection_visibility_remain_honest",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_actual_pending_share_and_publisher_orders_commit_or_rollback",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_opposing_two_row_orders_serialize_without_database_deadlock",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_waited_source_values_determine_publication_order"
+  ],
+  "schema_recipe": {
+    "base_prefix_count": 132,
+    "overlay_additions": 4,
+    "unchanged_human_fixture": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/fixture_v3.sql",
+      "bytes": 4179,
+      "sha256": "7544fbb5c6874a24bfae53c9f849712e75db09ecb349a9b3843c2985511c60e9"
+    },
+    "new_final_fixture": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/fixture.sql",
+      "bytes": 2421,
+      "sha256": "af800ce0a08a4d4f93673b046777a1fd3939dfc8c20e5837f401976291a8c4d1"
+    }
+  },
+  "expected_materialization": {
+    "product_modules": 61,
+    "fixture_helper_modules": 1,
+    "test_modules": 1,
+    "actual_empty_package_initializers": 11,
+    "module_map_including_helper_sha256": "e3587d8a062bc3e40911dc8a202addc4e93f8db51f93b5ef423d39e3fc232010",
+    "ordered_SQL_count": 138,
+    "ordered_SQL_sha256": "5dbfe0a79ebc0ea539b9d7cff5164a8a634c7ae1d2be2abdb4d69a6710e857d4"
+  },
+  "reference_inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/SOURCE-BINDINGS.json",
+      "bytes": 2736,
+      "sha256": "6eded0770bbf1e6c145d3532ea5a2812994c12b9fdc48004299a8cf740f31039"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/SOURCE-REVIEW.md",
+      "bytes": 3494,
+      "sha256": "e0d78809a673edae5ca985ad2305300e2b34b4f45416a7ca42c83627ab339a64"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/PREPARATION-v3.json",
+      "bytes": 48458,
+      "sha256": "2c449e7b5929efd66ead9f2c520b9215c1bcb4d786ff16d6f02ca1c0336f6792"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/SOURCE-REVIEW-v3.md",
+      "bytes": 5184,
+      "sha256": "8e61af0cb68b2c26c9c1d71f8e72f462da2a0ad703c71b60f688e2111cd9323c"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/schema.sql",
+      "bytes": 12388,
+      "sha256": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/ratify.py",
+      "bytes": 29783,
+      "sha256": "80d372bd03f02376a95f19d6b8b142bcf97ba9628fb0301464fd02df649ddf9b"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/SOURCE-BINDINGS.json",
+      "bytes": 2261,
+      "sha256": "d1ad1c2d5caf459f792bf166f31a760277da4450fdee416106135f88cc2a33f8"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/fold.patch",
+      "bytes": 1874,
+      "sha256": "97b34b4e4428be0227902c59720f72a990379f52cfb8cb8a59610ee47635c7a2"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/README.md",
+      "bytes": 3522,
+      "sha256": "54390c087cc0c60dd16759aaf53607cd3b8c7a901c22e43882e5018a993ea4f6"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/publisher-v3.patch",
+      "bytes": 6374,
+      "sha256": "9382e03e2892800c327370a73a596d127462cfc9aef9c9b8010783c77b09eea4"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-rehearsal-v2/OUTCOME-REVIEW.md",
+      "bytes": 5835,
+      "sha256": "70d351ac69e69eeded293c828355e3269ded91bc73911fa9f62e60e48c2bfa8c"
+    }
+  ],
+  "runtime_reference": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "prerequisite_parent_sha256": "4f8eaad8cbb1900bf520e3d08cb64a3729a86ed8e8f297c3995196464605040e",
+  "configuration": {
+    "proposed_port": 9855,
+    "admin_username": "postgres",
+    "admin_password": "test",
+    "app_username": "spine_app",
+    "app_password": "fictional-integrated-ratification",
+    "database": "postgres",
+    "connect_timeout": 3,
+    "statement_timeout_ms": 16000,
+    "lock_timeout_ms": 13000,
+    "test_only_helper_config": "new configure validates9855, then assigns exact DSN tuple to ratification_fixture_v3._CONFIG; old9851 configure is never called"
+  },
+  "selection_interface": "Same61 product modules plus helper and v3 test. SQL first132+four schemas+human-v3 fixture+publisher fault fixture. Exactly eight IDs at9855; no inherited tests. Baseline/cure use identical test bytes.",
+  "execution_boundary": {
+    "admitted": "real fold_staging/receipt reading and worker._seal(sign=None), actual current ratifier and human routing under inherited guard; typed fixture ownership; real ordinary SQL errors and bounded lock schedules",
+    "forbidden": "all other worker organs, beat/main/run_forever, checkpoint/signing/TSA, provider/model/HTTP/send, old structural publish/quarantine helper entry, inherited nine tests, stopped composite/normalizer07/ground-subject/iteration06",
+    "publisher_guard": "default-deny selected product Python entries except exact listed publisher/receipt/tenant/reason helpers, plus _seal only with explicit seal=True; includes nested code; BaseException refusal",
+    "human_guard": "unchanged frozen human-v3 observed() around consumer calls; actual producer allowed outside that context",
+    "chain": "independent event envelope/seq/prev_hash/row_hash/head/exact-origin assertions, not TSA or exported proof"
+  },
+  "contention_regression": "Hold A; observe actual publisher A wait, actual pending ratifier wait and B probe blocked by publisher or ratifier, with actual captured query. Cancel/reap probe then release A. Require no database deadlock/timeouts, exact final effects and clock order A,B. An eighth real-wait clock/actor edit requires fresh actor and order B,A. Baseline and cure share all test bytes; actual RED stays RED.",
+  "reused_cases": "Current v3 setup/role/graph/producer/consumer/state/jobs; old receipt test patterns for real association SQL fault, outer rollback/visibility, actor preservation and wrong-tenant refusal. No old db_util startup or test methods selected.",
+  "static_checks": {
+    "all_selected_module_AST_parsed": true,
+    "selected_modules_plus_test": 63,
+    "repository_from_names_checked": 246,
+    "missing_repository_from_names": [],
+    "test_inventory": 8,
+    "runtime_executed": false
+  },
+  "remaining": [
+    "Independent exact cure/test and launcher reviews",
+    "Actual old-source RED and candidate outcome under identical v3 tests",
+    "Existing publisher receipt suite and other writer schedules remain owed",
+    "Full heartbeat, operational load, recovery/discharge, production grants, signing/proof and platform acceptance remain unqualified"
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/fixture.sql",
+      "bytes": 2421,
+      "sha256": "af800ce0a08a4d4f93673b046777a1fd3939dfc8c20e5837f401976291a8c4d1"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/README.md",
+      "bytes": 9226,
+      "sha256": "d57d9e409e374b415706c7866fe98062dc661af73baa4e6be4726d1fd1561992"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/README-v2.md",
+      "bytes": 2191,
+      "sha256": "ce8d326b1158559364501ca858c255393a5a749fcf753ccf82472fa4d9fcc0d2"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/README.md",
+      "bytes": 3522,
+      "sha256": "54390c087cc0c60dd16759aaf53607cd3b8c7a901c22e43882e5018a993ea4f6"
+    }
+  ],
+  "predecessor_preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/PREPARATION-v2.json",
+    "bytes": 14002,
+    "sha256": "564555fad4ed22f0519f458dd8070b13ce1b5736e56870b5c238bba7b1355454"
+  },
+  "predecessor_test": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/test_publisher_integration_v2.py",
+    "bytes": 24059,
+    "sha256": "e71c811f035c327bd24f5c57b1f9557b651f552bace82c24878c004711bfa1ae"
+  },
+  "observed_query_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/ratify.py",
+    "bytes": 29783,
+    "sha256": "80d372bd03f02376a95f19d6b8b142bcf97ba9628fb0301464fd02df649ddf9b"
+  },
+  "v3_successor": {
+    "variant": "cure",
+    "first_six_method_AST_unchanged": true,
+    "seventh_prerequisite": "actual B wait blocker may be publisher or ratifier, including a soft waiter; outcome obligations retained with exact publication order added",
+    "eighth": "real committed post-wait clock and actor values determine publication",
+    "runtime_executed": false
+  }
+}

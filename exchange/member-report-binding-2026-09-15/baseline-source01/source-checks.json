@@ -1,0 +1,22 @@
+{
+  "source_only": true,
+  "ast_parsed": [
+    "files/packages/spine/api/app.py",
+    "files/packages/spine/intake/receipt_intake.py",
+    "files/packages/spine/tests/test_member_report_binding.py"
+  ],
+  "outputs": {
+    "files/packages/spine/api/app.py": "e1537d40f6e9ce3c529eb2d6a36987379125b4e344f73f4d9bbbefccfc3fedb4",
+    "files/packages/spine/intake/receipt_intake.py": "c858725ae3fd14f7d0f99cc5d2ce8e01200bd1f21e300a933bbaabddb79e1dfd",
+    "files/packages/spine/tests/test_member_report_binding.py": "ae4e3b8197f2b6c2faa1e1a77657ba56c996e8ba5c332dc733e925361a89d9d9"
+  },
+  "inputs_unchanged": [
+    "app_base",
+    "receipt_base",
+    "member_backend",
+    "member_interface"
+  ],
+  "tests_unchanged_since_before_implementation": true,
+  "test_methods_authored_not_run": 13,
+  "runtime_executed": false
+}

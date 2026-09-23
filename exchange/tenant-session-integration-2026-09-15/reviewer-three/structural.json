@@ -1,0 +1,12 @@
+{
+  "method": "test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE",
+  "instrument_path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_suite_integrity.py",
+  "instrument_sha256": "126a6ebe5058226ef95ee0b5a549413cb42b38438d8e48a82a860c8e00bcbc01",
+  "only_candidate_path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/tests/test_session_transactions.py",
+  "candidate_sha256": "bf86660a787d4c6bf6bfd91adb013e358df4de23f1cdb3b0a53d05369564fb79",
+  "probe_sha256": "71a7e09df66be90199a2ba7e3bd15178e7b5ade5e96a14444ecff6c8b2bfa912",
+  "run": 1,
+  "failures": 1,
+  "errors": 0,
+  "scope": "One existing method, one explicitly supplied file. No repository discovery or oracle."
+}

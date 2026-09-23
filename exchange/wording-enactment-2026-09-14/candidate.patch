@@ -1,0 +1,1126 @@
+--- a/A43_PANEL_SENTENCES.md
++++ b/A43_PANEL_SENTENCES.md
+@@ -592,3 +592,71 @@
+ on two surfaces that behave correctly. What is unfinished is whose voice they
+ are in — and on the panel where a named human says NO, that is worth one
+ short sitting.
++
++---
++
++## D10 — bounded routine interface wording, adopted 2026-09-14
++
++This addendum changes the exclusive-authorship rule above and the same rule in
++A44 only within the bounds below. The founder selected **“Approve bounded
++delegation and W1–W6 (Recommended)”** in the buildout decision session
++(consolidated Q2, recorded as answer31). The source packet was
++`BUILDOUT-WORDING-DECISION-2026-09-14.md`, SHA-256
++`2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9`.
++The candidate was drafted by Codex and adopted by the founder; this is not a
++claim of original founder authorship. Initial authority/guard enactment and
++merge remain reserved. Existing A43/A44 words keep their actual citations.
++
++Delegated wording is limited to neutral navigation/field labels, loading,
++empty and retry states, instructions for an already-authorized interface,
++truthful explanations of an existing implementation limit, and accessibility
++text with the same meaning. Preserve the design grammar, correct attribution,
++plain language and useful recovery. Do not imply attention, delivery, safety,
++access, anonymity or completeness that the evidence does not establish.
++
++Covenant/policy meaning, emergency or protective instructions, outward notices,
++who decides/approves/receives/reads, approval consequences, legal assurances,
++retention/deletion/privacy guarantees, thresholds/calibrated meanings, and
++material changes to existing wording about these remain founder-reserved.
++Moving a sentence to a server response does not change its authority class.
++Uncertain consequential classification returns to the founder while independent
++work continues.
++
++`design/console/COPY_CATALOG.json` records each exact source fragment, surface,
++authority class, maker and behavioral basis. For delegated entries, the same
++two independent feature/cure reviewers explicitly approve classification and
++truthfulness. Their ordinary review records bind the entry's exact content
++without its review-reference fields; this avoids circular hashes. This adds no
++new reviewer role. A catalog or marker never supplies its own review authority.
++
++The safeguard, accepted classes, required evidence, exemptions and acceptance
++behavior remain reserved. Compliant routine catalog entries, including their
++measured occurrence accounting, may accompany ordinary reviewed features after
++this boundary is enacted. No file-wide exemption is added. The syntax scan covers the named and tested paths through JSX, local constants,
++helpers, state, fallbacks and attributes; it does not prove arbitrary runtime
++program behavior. New copy on those paths fails without an exact authority entry.
++Runtime data/imported behavior and actual semantic truth still require feature
++review and behavior tests; syntax extraction cannot prove them.
++
++### Exact founder-adopted initial copy
++
++The brace expressions below are the existing source bindings for the two
++placeholders in the adopted W2; they grant no new data access. All six belong
++to `CaseRoom.tsx` and use the marker cite `D10-RAT 2026-09-14`.
++
++| Key | Exact source fragment |
++|---|---|
++| `review:summary` | `Audience summary` |
++| `review:attribution` | `Notice owner: {review.owner_ref}. Criteria version: {review.view.criteria_version}.` |
++| `review:limit` | `This view does not show restricted audience details.` |
++| `review:reload` | `Reload review` |
++| `review:invalid` | `The review could not be verified. Reload it before approving.` |
++| `review:unavailable` | `The review is unavailable.` |
++
++The switch/seat/elapsed-time/sign-in entries newly exposed by the syntax scan have no
++founder-exact-wording cite from this sitting. They use the delegated lane and
++remain unaccepted until both independent semantic reviews exist. The seat-read
++product cure preserves authenticated, explicitly unauthenticated, and invalid
++or unavailable states. The switch-error correction claims only an error
++response, preserving uncertainty about effects. Neither change activates a send
++or alters the separate untimed-confirmation amendment.
+--- a/A44_PANEL_SENTENCES_2.md
++++ b/A44_PANEL_SENTENCES_2.md
+@@ -701,3 +701,16 @@
+ surfaces that behave correctly. What is unfinished is whose voice they are in
+ — and on the panel where a named human says YES, and on the queue that exists
+ so a real person is not lost, that is worth one short sitting.
++
++
++---
++
++## D10 authority addendum, adopted 2026-09-14
++
++A43's appended “D10 — bounded routine interface wording” section applies to
++this sheet's exclusive-authorship rule within its stated bounds. Existing
++A44 rows, dates and citations remain their original record. Exact newly
++adopted W1–W6 and independently reviewed routine entries use the D10 catalog;
++this pointer neither ratifies other historical copy nor applies the separate
++untimed-confirmation amendment. Initial authority/safeguard merge remains
++founder-reserved.
+--- a/packages/spine/tests/test_console_panel_sentences.py
++++ b/packages/spine/tests/test_console_panel_sentences.py
+@@ -1,129 +1,22 @@
+-# A43 + A44 — THE PANELS' SENTENCES ARE HIS, AND THE GUARD SAYS SO IN FOUR
+-# TEETH.
++# A43/A44 authority remains guarded by presence, cite shape and the recorded
++# sitting. D10 adds an exact catalog for founder-adopted and reviewed routine
++# copy. Syntax extraction uses the existing TypeScript compiler, required in
++# every Python shard; missing Node/compiler, parse errors or malformed output
++# refuse. No optional skip and no relocation of the oracle tooth.
+ #
+-# **FOUNDER RULING `A43-RAT 2026-08-15`** (the sheet `A43_PANEL_SENTENCES.md`,
+-# under P-6's *"ONE SHEET, BOTH PANELS"*): 23 rows ruled in three rounds,
+-# nothing struck. Rows 1–4 were ruled AS CLASSES over all five ceremonies —
+-# the sign panel, the last inch's resolve act, the refusal, the re-admission
+-# and the freeze switch — so this file reaches four surfaces, not two.
++# Fixed JSX regions, prose attributes, Error/setRefused arguments and their
++# local constant/helper/useState values are scanned. Types/comments are not
++# prose. The named historical UNRULED_SURFACES and SHELL_DOCKET remain exactly
++# scoped debts, not newly ratified text. Imported/runtime values and semantic
++# truth remain behavior/review obligations; this is not whole-program proof.
++# `tools/console_strings.cjs` is the single extractor for source and table
++# fragments. The fragment wrappers are never used for production-source reads.
+ #
+-# **FOUNDER RULING `A44-RAT 2026-08-16`** (the sheet
+-# `A44_PANEL_SENTENCES_2.md`, under A43's own F2 — *"the sign panel + last
+-# inch get their own short sheet on the same law"*): 24 further rows ruled in
+-# three rounds, nothing struck. Two moved a rendered thing and both were
+-# declared before he ruled — **row 2**, the act card's kicker, which stopped
+-# hard-coding a state and now asks the lexicon like its sibling (on a `draft`
+-# notice that kicker changed from *AWAITING SIGNATURE* to *DRAFTED, UNSIGNED*,
+-# closing a two-voices split that was live ten pixels apart), and **row 12**,
+-# the delivery panel's heading, which got his drawn word back (*Delivery* →
+-# **`Delivery honesty`**, L399). **THE BOUND MOVED WITH IT:** `CaseRoom.tsx`
+-# was scanned at `RefusePanel` alone precisely so this sheet could come later;
+-# both surfaces now enter the scan WHOLE. **`ConsoleShell.tsx` JOINED THEM AT
+-# THE RE-DOOR'S WAVE 4 (F-5):** it was a FILE-shaped exemption, so build prose
+-# appended to any of its sentences was invisible to tooth 4 — the exemption is
+-# now a LIST of the exact strings his queue has not reached (`SHELL_DOCKET`),
+-# and a twenty-seventh sentence on that surface reds.
+-#
+-# **WHY A NEW SIBLING AND NOT A WIDENING OF `test_console_lexicon.py`.**
+-# That guard's power is a DERIVED domain: it reads the migrations, computes
+-# every `<axis>:<literal>` the six registries admit, and holds the map's keys
+-# exactly equal to it. **Panel chrome has no registry.** There is nothing to
+-# derive a domain from, and a chrome sentence put into `lexicon.ts` would go
+-# red immediately on that guard's own `extra` assertion — *"THE MAP CARRIES A
+-# WORD NO REGISTRY ADMITS"*. So the map is not the home. What DOES transplant
+-# is the half that matters: the **cite discipline**, `_CITE` and the two
+-# checks behind it — an `L<n>` verified against the locked candidate's actual
+-# line, a ratification cite verified against §11's own register row.
+-#
+-# **THE FOUR TEETH, AND EACH ONE IS A DIFFERENT FAILURE:**
+-#
+-#   1. PRESENCE — every ratified sentence is really in its file, and carries
+-#      its marker there. A sentence silently reworded goes red naming itself.
+-#      **Read against the file with its COMMENTS STRUCK**, because that is
+-#      what the surface says: a sentence a comment happens to quote is not a
+-#      sentence the surface renders, and a marker comment landing between two
+-#      halves of one JSX region must not be able to hide the region from its
+-#      own row (it does, on the confession line, which is how this was
+-#      measured rather than assumed).
+-#   2. CITE SHAPE — every marker carries `L<n>`, `A43-RAT <date>` or
+-#      `A44-RAT <date>` and NOTHING ELSE, so no hand invents an authority by
+-#      typing one.
+-#   3. AUTHORITY — the `L` cites are read against the DRAWN HTML (the words
+-#      are really on that line); the ratification cites are read against
+-#      DESIGN.md's own register row FOR THAT SITTING — §11-A43 or §11-A44 —
+-#      so a cite is checked against the sitting it actually names. A cite
+-#      nobody can check is decoration whichever authority it names.
+-#   4. TOTALITY, HONESTLY BOUNDED — a JSX-text scan over ALL FOUR ruled
+-#      surfaces, whole, failing on any human-readable string that does not
+-#      EQUAL a fragment RATIFIED FOR THAT SURFACE, with a count control so a
+-#      regex gone deaf reds instead of passing over nothing. **PER SURFACE
+-#      AND BY EQUALITY SINCE bc8f690's P2-1:** the old flat join of all 87
+-#      fragments, tested with `assertIn`, admitted a delivery claim planted
+-#      on any panel. The shell's un-ruled sentences are exempt BY NAME
+-#      (`SHELL_DOCKET`), never by being in an unscanned file.
+-#
+-# **TOOTH 4 IS THE WHOLE POINT AND ITS CEILING IS DECLARED RATHER THAN
+-# CLAIMED CLOSED.** Teeth 1–3 make a list that is CORRECT; only tooth 4 makes
+-# it COMPLETE — without it the next build-authored sentence lands on these
+-# panels and nothing notices, which is exactly how the fate row's orphan tail
+-# survived R8's whole sweep and sat on a live surface, unmarked and
+-# uncitable, until A35 row 12 retired it.
+-#
+-# **THE RESIDUAL, NAMED (what the scan CANNOT see) — RE-MEASURED AT A44:**
+-#
+-#   * a sentence assembled from a VARIABLE, or concatenated across a BRANCH
+-#     into a name this file never reads. **AND IT HAS ITS FIRST LIVE
+-#     INSTANCE**: `Escalations.tsx`'s 401 is two adjacent string literals,
+-#     and `new Error\(\s*(['"`])(.+?)\1` captures the FIRST chunk only — *no
+-#     operator is signed in — the last inch names* is scanned, *an unreached
+-#     person, so it answers only to a witnessed seat* is not. The row
+-#     `esc:401` carries BOTH chunks, so tooth 1 holds the half tooth 4 cannot
+-#     see; the arm was left un-folded and the instance named instead, which
+-#     is the sheet's own §5.2 choice.
+-#   * the same shape, one level over: a `new Error(body?.detail || …)`
+-#     FALLBACK is invisible to the Error arm, because what follows `Error(`
+-#     is an identifier and not a quote. **This was already true on the A43
+-#     bound and nobody had said so** — three of its own rows sat in it.
+-#     **MEASURED at this tip: exactly NINE ratified rows on the scanned
+-#     surfaces are invisible to tooth 4, and they are two shapes and no
+-#     others.** Seven are that fallback (`refuse:fallback` · `sign:fallback`
+-#     · `case:readfail` · `readmit:fallback` · `quarantine:readfail` ·
+-#     `close:fallback` · `esc:readfail`); two carry no WORD at all and so
+-#     fail the scan's own three-letter test — the delivery ladder's join
+-#     `on` and the fates' `◦` / `✕`. **Every one of the nine is held by
+-#     tooth 1 and its marker**, which is why a row invisible to the scan is
+-#     a stated cost and not a hole: a hand re-wording any of them still goes
+-#     red, by name.
+-#   * prose in an attribute other than `aria-label`, `said` and `tier` (a
+-#     `title`, a `placeholder`, an `alt`) — none exist on these surfaces
+-#     today, and one added tomorrow is invisible here. `said`/`tier` were
+-#     added at A44 because `<Entry>`'s props are where row 1's whole sentence
+-#     lives, and without the arm the most careful row on that sheet would
+-#     have ratified UNGUARDED.
+-#   * `web/src/console/Entry.tsx`, a third file no bound opens. Two of its
+-#     three minted strings are DRAWN L382 verbatim and minted by the
+-#     component so no caller can drop a signal; the `withheld · ` prefix
+-#     (`Entry.tsx:50`) is BUILD-AUTHORED and in no register at all. It is
+-#     A44's flag F-A, docketed rather than smuggled into a row — stated here
+-#     so the exception is a decision and not a discovery.
+-#   * `ConsoleShell.tsx`'s 26 UN-RULED strings — §11-A32's flagged
+-#     sentences (*Lift the cover* · *Lift the cover to thaw* · the throw's
+-#     and the lift's consequence lines), the sign-in ceremony's chrome, the
+-#     posture rail's labels and the sandbox banner. A guard demanding cites
+-#     for sentences nobody has ruled on would be a red gate against his own
+-#     queue, so they stay exempt — but the exemption is now `SHELL_DOCKET`,
+-#     26 exact strings, each re-checked for still being on the surface, and
+-#     four of them named as MACHINERY the region splitter reports rather
+-#     than as prose. **An exemption is not a cite and this file does not
+-#     pretend otherwise;** what changed is that the hole is exactly the size
+-#     of the queue instead of the size of a file.
+-#
+-# The residual is the reason tooth 4 is *bounded totality* and not
+-# *totality*. Named, not claimed closed.
+-#
+-# No container, no network, stdlib only — it costs its shard nothing and
+-# rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
+-# with zero edits to `evals/`, exactly as `test_console_lexicon.py` does.
++# D10's initial guard/authority change is founder-reserved; routine catalog
++# entries subsequently travel with the existing two independent feature reviews.
++import hashlib
++import json
++import subprocess
+ import pathlib
+ import re
+ import unittest
+@@ -375,7 +268,7 @@
+     "sign:kicker": (
+         CASEROOM, ("{sentence(`notice_state:${n.state}`) ?? n.state} "
+                    "{n.urgency ? ` · ${n.urgency}` : ''} "
+-                   "{n.harm_correction ? ' · harm correction' : ''}",),
++                   "{n.harm_correction ? ' · harm correction' : ''}", "parts.push('harm correction')"),
+         "Awaiting signature"),
+     # ── ROWS 3–8 · THE SIGN PANEL'S REMAINDER ─────────────────────────
+     "sign:title": (CASEROOM, ("Approve this notice",), None),
+@@ -573,7 +466,7 @@
+     row (the confession line is exactly that shape), and a sentence a comment
+     happens to quote is not a sentence the surface renders.
+     """
+-    return _COMMENTS.sub(" ", source(name))
++    return _syntax(source(name), "comments")
+ 
+ 
+ def markers(name: str) -> list[tuple[str, str, int]]:
+@@ -662,193 +555,74 @@
+ # now enters the scan WHOLE, beside `Escalations.tsx`, `Quarantine.tsx` and
+ # the `ConsoleShell.tsx` exception named in the module docstring.
+ 
+-_COMMENTS = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
+-#: A JSX text region: everything between a `>` and the next `<`. Deliberately
+-#: NOT `[^<>{}]+` — three of the ratified sentences live inside expression
+-#: containers (a ternary, a template literal), and a scan that skipped braces
+-#: would be blind to exactly the shapes a new sentence is likeliest to arrive
+-#: in. **`(?<!=)` is load-bearing and it was MEASURED, not guessed:** without
+-#: it an arrow function's `=>` opens a "text region" that runs to the next
+-#: generic, and the scan reports `useState` calls as prose — a guard crying
+-#: about the machinery is one whose next reader loosens it.
+-_JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
+-#: The literal forms the sheets named, plus `aria-label` — the first of the
+-#: THREE attributes that carry prose on these surfaces (`said` and `tier`
+-#: joined it at A44, through `_PROP` below).
+-_LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
+-                      r"""|setRefused\(\s*(['"`])(.+?)\3"""
+-                      r"""|aria-label=(")(.+?)\5""", re.S)
+-#: **THE JSX-ATTRIBUTE ARM (A44).** `<Entry>` carries prose in its `said` and
+-#: `tier` props — a plain string on the withheld variant, template literals
+-#: (one of them a TERNARY holding two) on the delivery rungs. Row 1 of the
+-#: A44 sheet lives entirely in these two props, so without this arm the most
+-#: carefully measured row on that sheet would have ratified UNGUARDED, which
+-#: is the exact failure tooth 4 exists to prevent. The value region tolerates
+-#: one level of brace nesting, because `${…}` interpolations are exactly that.
+-_PROP = re.compile(r"\b(?:said|tier)=(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
+-                   re.S)
+-#: Every string or template literal inside such a region.
+-_PROP_LITERAL = re.compile(r"(['\"`])(.+?)\1", re.S)
+-#: An expression container with no string in it is machinery, never prose:
+-#: `{seat.display_name}`, `{n.notice_id}`, `{age(q.quarantined_at)}`.
+ _MACHINERY = re.compile(r"\{[^{}'\"`]*\}")
+-#: A literal with no WORD in it is punctuation the JSX is JOINING with, never
+-#: prose — `{parts.join(' · ')}`, `{held ? '◦' : '✕'}`, `{' '}`. Struck before
+-#: the machinery test so the container behind it can be seen for what it is.
+-#: **Measured, not guessed:** widening the bound to `CaseRoom.tsx` whole put
+-#: two such containers in front of the scan, and a guard that reds on
+-#: `parts.join` is one the next reader loosens rather than obeys.
+ _PUNCT_LITERAL = re.compile(r"(['\"`])[^A-Za-z'\"`]*\1")
+-#: The LEXICON's one home, reached through `sentence(…)`. Those words are
+-#: `lexicon.ts`'s, each carrying its own cite there under
+-#: `test_console_lexicon.py`'s DERIVED-domain guard — a panel cite for them
+-#: would be this file claiming a sentence that does not live on its surface
+-#: (§0.3 of the A44 sheet: lexicon-owned strings are not candidates).
+ _LEXICON_CALL = re.compile(r"sentence\(`[^`]*`\)")
+-#: The two ends of a text region that are not text at all: the CLOSE of the
+-#: expression before it (`)} …`) and the OPEN of the one after it (`… {queued
+-#: && (`). Both are quote-free by construction — a `{` that holds a string is
+-#: a sentence in an expression container, which is precisely what three of
+-#: the ratified rows are, so the classes exclude quotes and those survive.
+-_TRAILING_CLOSE = re.compile(r"^[^{}'\"`]*\}")
+-_LEADING_OPEN = re.compile(r"\{[^{}'\"`]*$")
+-
+-
+-#: **THE SECOND PLACE JSX RENDERS, AND THE SCAN WAS BLIND TO IT** (the
+-#: re-door's WAVE-4 F-4). `rendered()` found `return ( … )` and nothing
+-#: else, so `const Aside = () => <p>a sentence nobody ruled</p>` — an
+-#: arrow component, or any paren-less `return <…>` — put words on a ruled
+-#: surface INVISIBLY. This matches the `=>` or `return` that is followed
+-#: directly by a JSX tag; `_arrow_block` below finds where that expression
+-#: ends. Nothing on this tree renders that way today (measured: zero new
+-#: strings across all four surfaces), which is precisely why the arm has
+-#: to exist before something does.
+-_ARROW_JSX = re.compile(r"(?:=>|\breturn)\s*(?=<[A-Za-z])")
+-
+-
+-def _arrow_block(body: str, at: int) -> str:
+-    """From `at` (a `<` opening a JSX expression) to where that expression
+-    ends: the closer of whatever construct holds it, or a `;` at its own
+-    nesting level. String literals are skipped, so a bracket inside a
+-    sentence cannot end the block early. Bounded by construction — an
+-    unbalanced closer or a statement end always arrives — so this can
+-    never swallow the file the way an unbounded `>`…`<` scan does.
++_SCANNER = REPO / "tools" / "console_strings.cjs"
++_CATALOG = REPO / "design" / "console" / "COPY_CATALOG.json"
++
++
++_SYNTAX_RESULTS = {}
++
++
++def _syntax_many(requests):
++    missing = list(dict.fromkeys((text, mode) for text, mode in requests
++                                 if (text, mode) not in _SYNTAX_RESULTS))
++    if not missing:
++        return
++    proc = subprocess.run(
++        ["node", str(_SCANNER)], cwd=REPO,
++        input=json.dumps([{"text": text, "mode": mode} for text, mode in missing]),
++        capture_output=True, text=True, timeout=30,
++    )
++    if proc.returncode:
++        raise AssertionError("console syntax extraction refused: " + proc.stderr)
++    data = json.loads(proc.stdout)
++    assert isinstance(data, list) and len(data) == len(missing), "invalid parser response"
++    for key, result in zip(missing, data):
++        if key[1] == "comments":
++            assert isinstance(result, str), "invalid uncommented source"
++        else:
++            assert isinstance(result, list) and all(isinstance(v, str) for v in result), "invalid copy census"
++        _SYNTAX_RESULTS[key] = result
++
++
++def _syntax(text: str, mode: str = "source"):
++    _syntax_many([(text, mode)])
++    return _SYNTAX_RESULTS[(text, mode)]
++
++
++def human_strings(text: str) -> list[str]:
++    """Fixed copy from valid TSX, with local constants/helpers followed.
++
++    The AST distinguishes code from JSX and reads fallback branches. The
++    established three-letter prose filter is retained. Small joins/marks stay
++    held by their original exact-presence rows, as before.
+     """
+-    j, depth, quote = at, 0, ""
+-    while j < len(body):
+-        ch = body[j]
+-        if quote:
+-            if ch == "\\":
+-                j += 1
+-            elif ch == quote:
+-                quote = ""
+-        elif ch in "'\"`":
+-            quote = ch
+-        elif ch in "({[":
+-            depth += 1
+-        elif ch in ")}]":
+-            if not depth:
+-                break
+-            depth -= 1
+-        elif ch == ";" and not depth:
+-            break
+-        j += 1
+-    return body[at:j]
+-
+-
+-def rendered(body: str) -> list[str]:
+-    """The `return ( … )` blocks and the arrow/paren-less JSX bodies — the
+-    places JSX renders.
+-
+-    **THE BOUND IS ON THE SCAN'S DOMAIN AND IT COSTS NOTHING IT WANTED.** A
+-    `>`…`<` scan over a whole `.tsx` reads TypeScript as prose: `useState<T>`
+-    and `) => void` between them open a region that swallows the file's
+-    machinery, and a guard that reds on `const [reason, setReason]` is one
+-    the next reader loosens rather than obeys. Parens are counted with string
+-    literals skipped, so a `(` inside a sentence cannot end the block early.
+-    """
+-    out, i = [], 0
+-    while (at := body.find("return (", i)) != -1:
+-        j, depth, quote = at + len("return ("), 1, ""
+-        while j < len(body) and depth:
+-            ch = body[j]
+-            if quote:
+-                if ch == "\\":
+-                    j += 1
+-                elif ch == quote:
+-                    quote = ""
+-            elif ch in "'\"`":
+-                quote = ch
+-            elif ch == "(":
+-                depth += 1
+-            elif ch == ")":
+-                depth -= 1
+-            j += 1
+-        out.append(body[at:j])
+-        i = j
+-    out += [_arrow_block(body, m.end()) for m in _ARROW_JSX.finditer(body)]
+-    return out
+-
+-
+-def human_strings(text: str) -> list[str]:
+-    """Every human-readable string a reader could meet in `text`."""
+-    body = _COMMENTS.sub(" ", text)
+-    found = [m.group(1) for block in rendered(body)
+-             for m in _JSX_TEXT.finditer(block)]
+-    # The literal forms are read over the WHOLE body: `new Error(…)` and
+-    # `setRefused(…)` live in the async handlers, never inside a render.
+-    found += [m.group(2) or m.group(4) or m.group(6)
+-              for m in _LITERAL.finditer(body)]
+-    # …and the prose that rides a JSX ATTRIBUTE rather than a text node.
+-    found += [lit.group(2) for prop in _PROP.finditer(body)
+-              for lit in _PROP_LITERAL.finditer(prop.group(0))]
+     out = []
+-    for raw in found:
+-        said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
+-        if not said:
+-            continue
+-        # Strike the joining punctuation, then the lexicon's own words, then
+-        # the machinery — and ask whether any WORD is left. `{' '}` answers
+-        # no; `{loud ? 'emergency lane · destroyed' : 'destroyed'}` answers
+-        # yes. The strikes are for the QUESTION only: what is stored is the
+-        # string as the file writes it, so the row it is checked against is
+-        # the row a reader would go and find.
+-        bare = _MACHINERY.sub(
+-            "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
++    for raw in _syntax(text):
++        said = flat(raw)
++        bare = _MACHINERY.sub("", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+         if re.search(r"[A-Za-z]{3,}", bare):
+             out.append(said)
+     return out
+ 
+ 
+ def _scan_pieces(fragment: str) -> set[str]:
+-    """Everything TOOTH 4 could see of one ratified fragment.
+-
+-    A fragment is the sentence AS THE SOURCE WRITES IT — several carry
+-    their markup (`<span className="k">Owner</span>`), several are one
+-    half of a JSX-split sentence — while `human_strings` sees the text
+-    REGION (`Owner`) or the literal inside a prop. Comparing the two by
+-    equality needs one normaliser, and this is it: the same `_JSX_TEXT`,
+-    `_LEADING_OPEN`, `_TRAILING_CLOSE` and `_PROP_LITERAL` the scan runs,
+-    applied to the ratified side. Measured at this tip: every one of the
+-    110 scanned strings equals a piece of a fragment of a row belonging to
+-    the surface it was read from.
+-    """
+-    out = {flat(fragment)}
+-    for text in _JSX_TEXT.findall(">" + fragment + "<"):
+-        said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("",
+-                                                         flat(text))).strip()
+-        if said:
+-            out.add(said)
+-    out |= {flat(lit.group(2)) for lit in _PROP_LITERAL.finditer(fragment)}
+-    return out
++    return {flat(s) for s in _syntax(fragment, "fragment")}
+ 
+ 
+ def surface_fragments() -> dict[str, set[str]]:
+     """`file -> every string tooth 4 may lawfully meet on THAT surface`."""
++    _syntax_many([(f, "fragment") for _, fragments, _ in TABLE.values() for f in fragments]
++                 + [(f, "fragment") for entry in catalog() for f in entry["fragments"]])
+     out: dict[str, set[str]] = {}
+     for name, fragments, _ in TABLE.values():
+         for fragment in fragments:
+             out.setdefault(name, set()).update(_scan_pieces(fragment))
++    for entry in catalog():
++        for fragment in entry["fragments"]:
++            out.setdefault(entry["surface"], set()).update(_scan_pieces(fragment))
+     return out
+ 
+ 
+@@ -909,6 +683,99 @@
+ }
+ 
+ 
++_D10_MARK = re.compile(r"COPY (?P<key>[a-z][a-z0-9.]*:[a-z0-9.]+)(?P<cites>(?:(?!\*/)[^\n])*)")
++_CLASSES = frozenset({"navigation-or-field-label", "loading-empty-retry",
++    "existing-interface-instruction", "existing-implementation-limit", "equivalent-accessibility-text"})
++_FOUNDER_D10 = frozenset({"review:summary", "review:attribution", "review:limit",
++    "review:reload", "review:invalid", "review:unavailable"})
++
++
++def catalog():
++    data = json.loads(_CATALOG.read_text())
++    assert set(data) == {"version", "entries"} and data["version"] == 1
++    assert isinstance(data["entries"], list)
++    return data["entries"]
++
++
++def entry_digest(entry):
++    return hashlib.sha256(json.dumps({k: v for k, v in entry.items() if k != "reviews"},
++        sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
++
++
++def shell_pieces():
++    _syntax_many([(s, "fragment") for s in SHELL_DOCKET])
++    return set().union(*(_scan_pieces(s) for s in SHELL_DOCKET))
++
++
++def validate_entry(entry):
++    expected = {"key", "surface", "fragments", "scan_units", "authority", "classification",
++                "maker", "behavioral_basis", "reviews"}
++    assert set(entry) == expected, "catalog entry fields differ from D10 contract"
++    assert re.fullmatch(r"[a-z][a-z0-9.]*:[a-z0-9.]+", entry["key"])
++    assert entry["surface"] in ruled_surfaces(), "catalog does not widen surface exemptions"
++    assert entry["classification"] in _CLASSES, "unapproved routine-copy class"
++    assert isinstance(entry["fragments"], list) and entry["fragments"]
++    assert all(isinstance(f, str) and flat(f) for f in entry["fragments"])
++    assert type(entry["scan_units"]) is int and entry["scan_units"] > 0
++    assert isinstance(entry["maker"], str) and entry["maker"].strip()
++    assert isinstance(entry["behavioral_basis"], str) and entry["behavioral_basis"].strip()
++    assert isinstance(entry["reviews"], list)
++    if entry["authority"] == "founder-adopted":
++        assert entry["key"] in _FOUNDER_D10 and entry["surface"] == CASEROOM
++        assert entry["reviews"] == [], "do not disguise feature review as the founder's adoption"
++        record = (REPO / "A43_PANEL_SENTENCES.md").read_text()
++        for fragment in entry["fragments"]:
++            row = f"| `{entry['key']}` | `{fragment}` |"
++            assert record.splitlines().count(row) == 1, "founder exact wording not in the adopted record"
++        assert "D10 — bounded routine interface wording, adopted 2026-09-14" in record
++    else:
++        assert entry["authority"] == "reviewed-routine", "invented authority"
++        assert len(entry["reviews"]) >= 2, "routine copy requires two independent semantic approvals"
++        people, paths = set(), set()
++        for review in entry["reviews"]:
++            assert set(review) == {"reviewer", "path", "sha256"}
++            assert review["reviewer"].strip() and review["reviewer"] != entry["maker"]
++            relative = pathlib.PurePosixPath(review["path"])
++            assert relative.parts[:2] == ("evidence", "doors") and ".." not in relative.parts
++            assert not any("DOSSIER" in part or part == ".env" for part in relative.parts)
++            path = REPO / relative
++            assert path.resolve().is_relative_to((REPO / "evidence" / "doors").resolve())
++            body = path.read_bytes()
++            assert hashlib.sha256(body).hexdigest() == review["sha256"], "review bytes changed"
++            line = f"D10-COPY-REVIEW {entry['key']} {entry_digest(entry)} APPROVE classification-and-truthfulness"
++            assert body.decode().splitlines().count(line) == 1, "review does not approve this exact entry"
++            assert f"D10-REVIEWER {review['reviewer']}" in body.decode().splitlines()
++            people.add(review["reviewer"]); paths.add(review["path"])
++        assert len(people) >= 2 and len(paths) >= 2, "maker or duplicate review is not two independent checkers"
++
++
++class TheD10CatalogHasAuthority(unittest.TestCase):
++    def test_every_catalog_entry_has_a_real_authority_and_local_marker(self):
++        entries = catalog()
++        keys = [e["key"] for e in entries]
++        self.assertEqual(len(keys), len(set(keys)), "duplicate catalog key")
++        self.assertEqual(_FOUNDER_D10, {e["key"] for e in entries if e["authority"] == "founder-adopted"})
++        for entry in entries:
++            with self.subTest(key=entry["key"]):
++                validate_entry(entry)
++                body = source(entry["surface"])
++                visible = flat(rendered_source(entry["surface"]))
++                for fragment in entry["fragments"]:
++                    self.assertIn(flat(fragment), visible)
++                marks = [m for m in _D10_MARK.finditer(body) if m.group("key") == entry["key"]]
++                self.assertTrue(marks, "catalog row lacks its marker at the source")
++                for mark in marks:
++                    cite = "D10-RAT 2026-09-14" if entry["authority"] == "founder-adopted" else "D10-REVIEW"
++                    self.assertEqual(cite, mark.group("cites").strip().strip("·").strip())
++                    line = body[:mark.start()].count("\n")
++                    window = flat("\n".join(_syntax(body, "comments").splitlines()[max(0, line-_NEAR):line+_NEAR+1]))
++                    self.assertTrue(any(flat(f) in window for f in entry["fragments"]), "marker not at its copy")
++        for where in ruled_surfaces():
++            for mark in _D10_MARK.finditer(source(where)):
++                self.assertIn(mark.group("key"), keys, "invented catalog marker")
++                self.assertEqual(where, next(e["surface"] for e in entries if e["key"] == mark.group("key")))
++
++
+ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
+     """TOOTH 1 · PRESENCE. A ratified sentence silently reworded goes red."""
+ 
+@@ -960,9 +827,9 @@
+         """
+         for key, _cites, line, where in every_marker():
+             with self.subTest(key=key, at=f"{where}:{line}"):
+-                lines = source(where).splitlines()
+-                window = flat(_COMMENTS.sub(" ", "\n".join(
+-                    lines[max(0, line - 1 - _NEAR):line + _NEAR])))
++                lines = rendered_source(where).splitlines()
++                window = flat("\n".join(
++                    lines[max(0, line - 1 - _NEAR):line + _NEAR]))
+                 self.assertTrue(
+                     any(flat(f) in window for f in TABLE[key][1]),
+                     f"{where}:{line} carries the `{key}` cite and the "
+@@ -1126,7 +993,7 @@
+         for where, body in self.panels():
+             for said in human_strings(body):
+                 found += 1
+-                if where == SHELL and said in SHELL_DOCKET:
++                if where == SHELL and said in shell_pieces():
+                     continue
+                 # `self.fail` and not `assertIn`: the haystack is a hundred
+                 # ratified strings, and a refusal that prints all of them is
+@@ -1144,26 +1011,16 @@
+                         "fate row's orphan tail survived R8's whole sweep on "
+                         "a live surface, unmarked and uncitable. Put it on "
+                         "the next sheet, or cite the row it belongs to")
+-        # A scan that matched nothing passes exactly like one that scanned.
+-        # **RE-MEASURED AT THIS TIP, NEVER ESTIMATED** — that is the whole
+-        # point of a count control, and the A44 sheet's §5.2 says so in as
+-        # many words. It read 29 on the A43 bound (`Quarantine.tsx` whole +
+-        # `CaseRoom.tsx`'s `RefusePanel`) and 79 on the three-surface one —
+-        # Quarantine 20 · CaseRoom 41 · Escalations 18. It reads **110** now
+-        # that `ConsoleShell.tsx`'s 31 are scanned rather than exempt.
+-        self.assertEqual(
+-            110, found, f"the JSX-text scan found {found} human-readable "
+-            "strings across the ruled surfaces — it reads 110, so the regex "
+-            "has gone deaf or a panel has lost its words")
+-        # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
+-        # entry that stops matching is a sentence that moved — the exemption
+-        # must not outlive the string it was written for.
+-        shell_said = set(human_strings(source(SHELL)))
+-        self.assertEqual(
+-            [], sorted(SHELL_DOCKET - shell_said),
+-            "the shell docket names strings the shell no longer renders: "
+-            f"{sorted(SHELL_DOCKET - shell_said)}. A standing exemption for "
+-            "a sentence that is gone is a hole waiting for the next one")
++        # The baseline counts the existing governed source units after the
++        # parser correction, excluding the catalog's exact occurrence units.
++        # Each catalog record contributes its measured units; adding routine
++        # copy does not require changing the safeguard. Neither units nor a
++        # review record can authorize an unlisted string.
++        expected = 155 + sum(e["scan_units"] for e in catalog())
++        self.assertEqual(expected, found, f"copy census changed: expected {expected}, found {found}")
++        shell_body = flat(rendered_source(SHELL))
++        for historical in SHELL_DOCKET:
++            self.assertIn(flat(historical), shell_body, "historical shell docket no longer present")
+ 
+     def test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW(self):
+         """**THE CENSUS TOOTH — what the four-constant tuple could not be.**
+@@ -1209,10 +1066,11 @@
+         passes on a panel that has grown a sentence, and nothing says so.
+         Driven here rather than by hand: a new paragraph in the quarantine
+         card's own grammar is seen, and named."""
++        # A span preserves valid TSX even when the paragraph is a root return.
++        # The previous pair of sibling paragraphs was syntactically invalid.
+         planted = source(QUARANTINE).replace(
+             '<p className="esccalm">',
+-            '<p className="esccalm">Everything is fine, we think.</p>'
+-            '<p className="esccalm">', 1)
++            '<p className="esccalm"><span>Everything is fine, we think.</span>', 1)
+         self.assertIn("Everything is fine, we think.", human_strings(planted))
+ 
+     def test_the_SCAN_would_SEE_a_sentence_planted_in_a_JSX_ATTRIBUTE(self):
+@@ -1287,5 +1145,41 @@
+                          "strike, which is what makes tooth 2 red on it")
+ 
+ 
++class TheSyntaxBoundaryIsHeld(unittest.TestCase):
++    def test_types_comments_and_projection_do_not_become_prose(self):
++        text = "type State = 'Invisible prose'; // hidden words\n" + (
++            "function View(){if (!seat) return <p/>\n"
++            "const review: Projection | null = record ? {...record} : null;"
++            "return <p>Visible words</p>}")
++        self.assertEqual(["Visible words"], human_strings(text))
++        self.assertEqual("const x = 1;", _syntax("const x = 1; // x", "comments").rstrip())
++        self.assertNotIn("comment only", _syntax("function V(){return <p>{/* comment only */}Words here</p>}", "comments"))
++        self.assertIn("Read https://example.edu/help", human_strings("function V(){return <p>Read https://example.edu/help</p>}"))
++
++    def test_fallback_local_helper_state_and_assignment_are_seen(self):
++        bodies = [
++            "function V(){throw new Error(body?.detail || 'Unreviewed words.')}",
++            "const missing='Unreviewed words.';function V(){throw new Error(missing)}",
++            "function words(){return 'Unreviewed words.'};function V(){return <p>{words()}</p>}",
++            "function V(){return <p>{format('Unreviewed words.')}</p>}",
++            "function V(){const [words,setWords]=useState('');setWords('Unreviewed words.');return <p>{words}</p>}",
++            "let words='';words='Unreviewed words.';function V(){return <p>{words}</p>}",
++            "function V(){const words=[];words.push('Unreviewed words.');return <p>{words.join(' ')}</p>}",
++        ]
++        for body in bodies:
++            with self.subTest(body=body):
++                self.assertIn('Unreviewed words.', human_strings(body))
++
++    def test_prose_attributes_and_both_branches_are_seen(self):
++        for attr in ('aria-label', 'aria-description', 'title', 'placeholder', 'alt', 'said', 'tier', 'label', 'onLabel', 'data-guidance'):
++            self.assertIn('Unreviewed words.', human_strings(f'function V(){{return <p {attr}="Unreviewed words."/>}}'))
++        self.assertIn('unreviewed second clause.', human_strings("function V(){throw new Error('First clause ' + 'unreviewed second clause.')}"))
++        self.assertIn('Unreviewed words.', human_strings("function V(){setRefused(ok ? detail : 'Unreviewed words.')}"))
++
++    def test_invalid_production_tsx_refuses(self):
++        with self.assertRaisesRegex(AssertionError, 'invalid TSX'):
++            human_strings('function V(){return <p>Unclosed')
++
++
+ if __name__ == "__main__":
+     unittest.main()
+--- /dev/null
++++ b/tools/console_strings.cjs
+@@ -0,0 +1,207 @@
++/* Syntax extraction only. Authority/classification remains in the Python guard.
++ * Uses the repository's existing TypeScript devDependency. No transpilation,
++ * evaluation, network, import following, runtime execution, or optional skip.
++ */
++const ts = require(require.resolve('typescript', { paths: [process.cwd() + '/web'] }))
++const fs = require('node:fs')
++
++function scan(text, name = 'surface.tsx', commentsOnly = false) {
++  const path = '/surface.tsx'
++  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
++  if (file.parseDiagnostics.length) {
++    throw new Error(`${name}: invalid TSX: ${file.parseDiagnostics.map(d => ts.flattenDiagnosticMessageText(d.messageText, ' ')).join('; ')}`)
++  }
++  // No imports or libraries are read: only local declarations can introduce
++  // fixed copy here. Data arriving from other modules/the wire stays dynamic.
++  const host = {
++    getSourceFile: p => p === path ? file : undefined,
++    getDefaultLibFileName: () => '', writeFile: () => {}, getCurrentDirectory: () => '/',
++    getDirectories: () => [], fileExists: p => p === path,
++    readFile: p => p === path ? text : undefined, getCanonicalFileName: p => p,
++    useCaseSensitiveFileNames: () => true, getNewLine: () => '\n',
++  }
++  const program = ts.createProgram([path], { noLib: true, noResolve: true, jsx: ts.JsxEmit.Preserve }, host)
++  const checker = program.getTypeChecker()
++  const visible = text.split('')
++  const removeComments = n => {
++    if (ts.isJsxExpression(n) && !n.expression) {
++      for (let at = n.getStart(file); at < n.end; at++) if (visible[at] !== '\n') visible[at] = ' '
++    }
++    const ranges = [...(ts.getLeadingCommentRanges(text, n.pos) || []),
++      ...(ts.getTrailingCommentRanges(text, n.end) || [])]
++    for (const {pos, end} of ranges) for (let at = pos; at < end; at++) if (visible[at] !== '\n') visible[at] = ' '
++    for (const child of n.getChildren(file)) removeComments(child)
++  }
++  removeComments(file)
++  const uncommented = visible.join('')
++  if (commentsOnly) return uncommented
++  const out = []
++  const emitted = new Set()
++  const source = n => uncommented.slice(n.getStart(file), n.end)
++  const hasJSX = n => {
++    if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)) return true
++    return !!ts.forEachChild(n, c => hasJSX(c) || undefined)
++  }
++  const emit = (n, value) => {
++    const key = `${n.pos}:${n.end}:${value}`
++    if (value.trim() && !emitted.has(key)) { emitted.add(key); out.push(value) }
++  }
++  const literal = n => ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)
++  const structural = new Set(['className', 'id', 'key', 'htmlFor', 'type', 'role',
++    'method', 'action', 'href', 'src', 'name', 'autoComplete', 'inputMode', 'variant',
++    'aria-describedby', 'aria-labelledby', 'aria-hidden', 'aria-live',
++    'aria-atomic', 'aria-relevant', 'aria-controls', 'aria-expanded', 'aria-pressed'])
++
++  function values(n, seen = new Set()) {
++    if (!n || seen.has(n)) return []
++    seen = new Set(seen).add(n)
++    if (literal(n)) return [[n, n.text]]
++    if (ts.isTemplateExpression(n)) return [[n, source(n).slice(1, -1)]]
++    if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n)
++        || ts.isTypeAssertionExpression(n) || ts.isSatisfiesExpression(n)) return values(n.expression, seen)
++    if (ts.isConditionalExpression(n)) return [...values(n.whenTrue, seen), ...values(n.whenFalse, seen)]
++    if (ts.isBinaryExpression(n)) {
++      if ([ts.SyntaxKind.PlusToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(n.operatorToken.kind)) {
++        return [...values(n.left, seen), ...values(n.right, seen)]
++      }
++      if (n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return values(n.right, seen)
++      return [] // comparisons produce booleans, not their operands' prose
++    }
++    if (ts.isArrayLiteralExpression(n)) return n.elements.flatMap(e => values(e, seen))
++    if (ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n)) {
++      if (n.body && !ts.isBlock(n.body)) return values(n.body, seen)
++      const found = []
++      const returns = p => {
++        if (p !== n.body && ts.isFunctionLike(p)) return
++        if (ts.isReturnStatement(p)) found.push(...values(p.expression, seen))
++        else ts.forEachChild(p, returns)
++      }
++      if (n.body) returns(n.body)
++      return found
++    }
++    if (ts.isCallExpression(n)) {
++      if (ts.isIdentifier(n.expression) && n.expression.text === 'sentence') return [] // separately guarded lexicon
++      // URL query parameter names are schema keys, not displayed values.
++      if (ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'get'
++          && ts.isNewExpression(n.expression.expression)
++          && ts.isIdentifier(n.expression.expression.expression)
++          && n.expression.expression.expression.text === 'URLSearchParams') return []
++      if (ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'join') {
++        return [...values(n.expression.expression, seen), ...n.arguments.flatMap(a => values(a, seen))]
++      }
++      return [...values(n.expression, seen), ...n.arguments.flatMap(a => values(a, seen))]
++    }
++    if (ts.isIdentifier(n) || ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) {
++      const symbol = checker.getSymbolAtLocation(ts.isPropertyAccessExpression(n) ? n.name : n)
++      const found = []
++      for (const d of symbol?.declarations || []) {
++        if (d.getSourceFile() !== file) continue
++        if (d.initializer) found.push(...values(d.initializer, seen))
++        else if (ts.isFunctionLike(d)) found.push(...values(d, seen))
++        if (ts.isBindingElement(d) && ts.isArrayBindingPattern(d.parent)
++            && d.parent.elements[0] === d) {
++          const binding = d.parent.parent
++          const call = binding.initializer
++          if (call && ts.isCallExpression(call) && ts.isIdentifier(call.expression)
++              && call.expression.text === 'useState') {
++            found.push(...values(call.arguments[0], seen))
++            const setter = d.parent.elements[1]
++            const setterSymbol = setter && checker.getSymbolAtLocation(setter.name)
++            const assignments = at => {
++              if (ts.isCallExpression(at) && checker.getSymbolAtLocation(at.expression) === setterSymbol && setterSymbol) {
++                found.push(...values(at.arguments[0], seen))
++              }
++              ts.forEachChild(at, assignments)
++            }
++            assignments(file)
++          }
++        }
++      }
++      // Arrays used to compose a displayed value can acquire constant pieces
++      // after their initializer (the existing kicker uses parts.push).
++      if (symbol) {
++        const additions = at => {
++          if (ts.isBinaryExpression(at) && [ts.SyntaxKind.EqualsToken, ts.SyntaxKind.PlusEqualsToken].includes(at.operatorToken.kind)
++              && checker.getSymbolAtLocation(at.left) === symbol) {
++            found.push(...values(at.right, seen))
++          }
++          if (ts.isCallExpression(at) && ts.isPropertyAccessExpression(at.expression)
++              && ['push', 'unshift'].includes(at.expression.name.text)
++              && checker.getSymbolAtLocation(at.expression.expression) === symbol) {
++            found.push(...at.arguments.flatMap(a => values(a, seen)))
++          }
++          ts.forEachChild(at, additions)
++        }
++        additions(file)
++      }
++      return found
++    }
++    return []
++  }
++
++  function children(parent) {
++    let pending = []
++    const flush = () => {
++      if (pending.length) {
++        const raw = pending.map(n => ts.isJsxExpression(n) ? source(n) : text.slice(n.pos, n.end)).join('')
++        // A region with only dynamic data/punctuation is not an authored sentence.
++        const fixed = pending.flatMap(n => ts.isJsxText(n) ? [[n, text.slice(n.pos, n.end)]] : values(n.expression))
++        if (fixed.some(([, s]) => /[A-Za-z]{3,}/.test(s))) emit(pending[0], raw)
++        for (const n of pending) if (ts.isJsxExpression(n)) {
++          // Resolve local constants/helpers too, so moving a literal behind
++          // a variable does not remove it from the inventory.
++          for (const [at, s] of values(n.expression)) emit(at, s)
++        }
++        pending = []
++      }
++    }
++    for (const child of parent.children) {
++      if (ts.isJsxText(child)) pending.push(child)
++      else if (ts.isJsxExpression(child) && child.expression && !hasJSX(child.expression)) pending.push(child)
++      else if (ts.isJsxExpression(child) && !child.expression) { /* comment */ }
++      else flush()
++    }
++    flush()
++  }
++
++  function visit(n) {
++    if (ts.isTypeNode(n) || ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) return
++    if (ts.isJsxElement(n) || ts.isJsxFragment(n)) children(n)
++    if (ts.isJsxAttribute(n) && !structural.has(n.name.getText(file))
++) {
++      const value = n.initializer && (ts.isJsxExpression(n.initializer) ? n.initializer.expression : n.initializer)
++      for (const [at, s] of values(value)) emit(at, s)
++    }
++    if ((ts.isNewExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'Error')
++        || (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'setRefused')) {
++      for (const a of n.arguments || []) for (const [at, s] of values(a)) emit(at, s)
++    }
++    ts.forEachChild(n, visit)
++  }
++  visit(file)
++  return out
++}
++
++function pieces(fragment) {
++  const found = [fragment]
++  const trials = [
++    `function Copy() { return (<>${fragment}</>) }`,
++    `function Copy() { throw new Error(${fragment}) }`,
++    `function Copy() { return <Copy ${fragment} /> }`,
++  ]
++  for (const trial of trials) {
++    try { found.push(...scan(trial, 'authority fragment')) }
++    catch (error) {
++      if (!error.message.includes('invalid TSX:')) throw error
++      // A table fragment may be JSX, an attribute, or an expression. The
++      // original remains held by presence; only syntactically valid wrappers
++      // contribute extracted pieces. Production source never uses this mode.
++    }
++  }
++  return found
++}
++module.exports = { scan, pieces }
++if (require.main === module) {
++  const request = JSON.parse(fs.readFileSync(0, 'utf8'))
++  process.stdout.write(JSON.stringify(request.map(({text, name, mode}) => mode === 'fragment' ? pieces(text) : scan(text, name, mode === 'comments'))))
++}
+--- /dev/null
++++ b/design/console/COPY_CATALOG.json
+@@ -0,0 +1,174 @@
++{
++  "version": 1,
++  "entries": [
++    {
++      "key": "review:summary",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "Audience summary"
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "navigation-or-field-label",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "ReviewSignPanel details presents a safe summary of the authenticated approval review.",
++      "reviews": []
++    },
++    {
++      "key": "review:attribution",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "Notice owner: {review.owner_ref}. Criteria version: {review.view.criteria_version}."
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "navigation-or-field-label",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "Both values come from the same authenticated approval-review response; owner_ref is notice ownership and criteria_version is a version.",
++      "reviews": []
++    },
++    {
++      "key": "review:limit",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "This view does not show restricted audience details."
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "existing-implementation-limit",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The reduced projection omits private audience basis for every case; the statement is unconditional and reveals no protected-case branch.",
++      "reviews": []
++    },
++    {
++      "key": "review:reload",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "Reload review"
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The button increments generation and re-reads the approval review; it does not approve or send.",
++      "reviews": []
++    },
++    {
++      "key": "review:invalid",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "The review could not be verified. Reload it before approving."
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The response format, notice, acting seat, commitment and view checks failed; the panel withholds an approvable review.",
++      "reviews": []
++    },
++    {
++      "key": "review:unavailable",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "The review is unavailable."
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The approval-review HTTP read failed without usable server detail; no cause or outcome is invented.",
++      "reviews": []
++    },
++    {
++      "key": "seat:out",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "no operator signed in"
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "Only the explicit HTTP401 branch sets out after the separate session-read cure; 200/null or malformed bodies set error. This is the console session, not a claim that no campus operators exist.",
++      "reviews": []
++    },
++    {
++      "key": "seat:unavailable",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "the seat could not be read"
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The error branch covers non-OK responses other than401, invalid or empty successful bodies, JSON failures and transport failures; none is relabeled as signed out.",
++      "reviews": []
++    },
++    {
++      "key": "posture:minutes",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "${mins}m ago"
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "navigation-or-field-label",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "since() labels the computed nonnegative elapsed minutes from the supplied recorded timestamp; invalid/missing timestamps remain blank. This is formatting, not a claim of checked clock synchronization.",
++      "reviews": []
++    },
++    {
++      "key": "posture:hours",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "${hours}h ago"
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "navigation-or-field-label",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "since() labels whole elapsed hours after60minutes and before24hours from the supplied timestamp. No activation deadline is introduced.",
++      "reviews": []
++    },
++    {
++      "key": "posture:days",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "${Math.floor(hours / 24)}d ago"
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "navigation-or-field-label",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "since() labels whole elapsed days after24hours from the supplied timestamp. No activation deadline is introduced.",
++      "reviews": []
++    },
++    {
++      "key": "posture:error",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "The switch returned an error response (${r.status})."
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The fetch returned a non-OK HTTP response without usable detail. This sentence does not claim that the switch had no effect or that retrying is safe.",
++      "reviews": []
++    },
++    {
++      "key": "signin:retired",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "This campus signs in through its identity provider."
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "existing-interface-instruction",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "Only the login HTTP 410 branch without string detail uses this fallback. packages/spine/api/session.py raises _PASSWORD_RETIRED when oidc.provider() is present. The existing campus-account link is separately docketed; this entry changes neither access nor the sign-in flow.",
++      "reviews": []
++    }
++  ]
++}
+--- a/.github/workflows/ai-code-gates.yml
++++ b/.github/workflows/ai-code-gates.yml
+@@ -60,6 +60,18 @@
+           python -m pip install --quiet "psycopg[binary]==3.3.4" \
+             "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
+             "httpx==0.28.1"
++
++      # D10 keeps the copy tooth in the standalone Python oracle and gives
++      # its single syntax extractor the same locked toolchain as web-tests.
++      # Missing Node/TypeScript refuses; no skip or second copy definition.
++      - uses: actions/setup-node@v4
++        with:
++          node-version: "22"
++          cache: npm
++          cache-dependency-path: web/package-lock.json
++      - name: Install the console syntax toolchain for the oracle
++        run: npm ci
++        working-directory: web
+ 
+       # THE MATRIX AND THE PARTITION WIDTH MUST BE THE SAME NUMBER, and one
+       # of the two ways they can disagree is SILENT. A matrix LARGER than

@@ -1,0 +1,11 @@
+{
+  "source_manifest_sha256": "4c62b0fac6e27eee12d45df001ebad252f1747e2f317035e57323908583ef678",
+  "verified_candidate_sources": 4,
+  "verified_parent_sources": 60,
+  "verified_evidence": 13,
+  "runtime_SQL_unchanged": true,
+  "all_visit_method_ASTs_unchanged": true,
+  "visit_methods": 10,
+  "direct_TestCase_import_absent": true,
+  "own_execution": "static source/AST/hash inspection; no additional PG run"
+}

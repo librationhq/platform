@@ -1,0 +1,19 @@
+{
+  "correction": "E17.1 explicitly treats guard-constant moves as T3 cliff 8; scope expansion also invokes cliff 6.",
+  "old_patch_sha256": "40742bac63221ec6691c1c89bed4ab54587b03b287fafb723e77077723df879a",
+  "new_patch_sha256": "17d8a8804a37654a3fb8be74b86dd996e8474c460ad5f4c5e12bb1a321524bde",
+  "only_substitution": {
+    "old": "act on cliff 6, T3, not an ordinary",
+    "new": "act on cliffs 6 and 8, T3, not an ordinary"
+  },
+  "files": {
+    "fix_plan.md": "063df045b50b815319680000180462a283121e1fac1b40d50efcdc1c3fa36666",
+    "CAMPAIGN_CONTRACT.md": "b0b4d5df36df9ef44511615c3ab826d25038f509f0b038e69098fe1185625d97",
+    "exchange/STANDING_AUTHORITY.md": "24434674dfe730fe6602db97f92f4bb0dfd20292f354c3cd0c8a3d9e457ff362",
+    "evals/check_pins.py": "3c9ec1152cbc84c2e7d1c2b8664d83ed891410d06bc4db3fec6ff30782dcd104",
+    "DECISIONS.md": "5d2fc653b863cfa79ae47c7f7369a43d4ed593ff8426f12af387af125413c07e"
+  },
+  "apply_check_and_application_passed": true,
+  "all_other_final_files_identical": true,
+  "limits": "Finite scratch verification, not a full oracle, semantic loop, enactment or landing. Original patch and evidence retained."
+}

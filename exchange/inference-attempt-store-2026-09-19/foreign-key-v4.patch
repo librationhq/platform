@@ -1,0 +1,12 @@
+--- exchange/inference-attempt-store-2026-09-19/schema-v3.sql
++++ exchange/inference-attempt-store-2026-09-19/schema-v4.sql
+@@ -38,7 +38,8 @@
+     tenant_id uuid NOT NULL, attempt_id uuid NOT NULL, probe_nonce uuid NOT NULL,
+     released_current boolean NOT NULL, recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+     PRIMARY KEY(tenant_id,attempt_id),
+-    FOREIGN KEY(tenant_id,attempt_id,probe_nonce) REFERENCES spine.inference_attempt_health_admissions
++    FOREIGN KEY(tenant_id,attempt_id,probe_nonce)
++        REFERENCES spine.inference_attempt_health_admissions(tenant_id,attempt_id,probe_nonce)
+ );
+ CREATE TABLE spine.inference_attempt_settlements (
+     tenant_id uuid NOT NULL, attempt_id uuid NOT NULL, settlement_id uuid NOT NULL UNIQUE,

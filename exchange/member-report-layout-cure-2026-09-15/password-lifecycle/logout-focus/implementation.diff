@@ -1,0 +1,46 @@
+--- approved/MemberReport.tsx
++++ logout-focus/MemberReport.tsx
+@@ -16,6 +16,7 @@
+     // Clear before paint; ordinary local typing does not change this snapshot.
+     setPassword('')
+   }, [owner, state])
++  const sessionStatus = useRef<HTMLDivElement>(null)
+   const reportRegion = useRef<HTMLDivElement>(null)
+   const editingPosition = useRef<{ submission: ReportSubmission; start: number; end: number;
+     phase: 'editing' | 'preparation_failed'; direction: 'forward' | 'backward' | 'none' } | null>(null)
+@@ -79,7 +80,8 @@
+       <h1>Report a campus issue</h1>
+       <section className="member-session" aria-labelledby="member-session-heading">
+         <h2 id="member-session-heading" className="visually-hidden">Member session</h2>
+-        <div role="status" aria-live="polite">
++        <div id="member-session-status" ref={sessionStatus} tabIndex={-1} role="status"
++          aria-labelledby="member-session-heading" aria-live="polite" aria-atomic="true">
+           {state.action === 'login' ? <p>Checking sign-in…</p>
+             : state.action === 'logout' ? <p>Checking sign-out…</p>
+               : state.error ? <p>{state.error}</p>
+@@ -87,15 +89,21 @@
+                   : state.status === 'unavailable' ? <p>Your session could not be checked. Check it again before continuing.</p>
+                     : member ? <p>{member.display_name.trim()
+                       ? `Signed in as ${member.display_name}.` : 'Signed in with your member session.'}</p> : null}
++          {state.status === 'ready' && <p className="dim">
++            {member ? 'Reporting with your member session.' : 'Reporting without a verified member session.'}
++          </p>}
+         </div>
+-        {state.status === 'ready' && <p className="dim">
+-          {member ? 'Reporting with your member session.' : 'Reporting without a verified member session.'}
+-        </p>}
+         {!state.action && (state.status !== 'ready' || state.error) && state.status !== 'closed'
+           && <button type="button" onClick={() => { void owner.refresh() }}>Check session</button>}
+         {canSignOut && <>
+           {clearingWarning}
+-          <button className="secondary" type="button" onClick={() => { void owner.logout() }}>Sign out</button>
++          <button className="secondary" type="button" onClick={() => {
++            // A deliberate sign-out removes this control. Recover immediately,
++            // including browsers where a pointer click does not focus buttons.
++            // No completion effect may take a later focus choice.
++            sessionStatus.current?.focus({ preventScroll: true })
++            void owner.logout()
++          }}>Sign out</button>
+         </>}
+         {!member && state.status !== 'closed' && (
+           <>

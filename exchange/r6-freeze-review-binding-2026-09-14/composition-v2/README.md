@@ -1,0 +1,21 @@
+# Composed campus review and causal posture — root verification
+
+T0/off-cliff exchange-only preparation. Root composed the unchanged, disjoint source candidates: core v2 `2da52926728fad3a1dcb3a4af71406d1c1cf77728c19a242ee2a84881ae7480e` and causal-posture v2 `55bbf933fcb1e1a5723d82af24060e3f8caabe8684a023e645918b87a59de108`. No target is authored again here. The 25-target combined patch is `311ff185c750d2a26f6f90155d6f3f15b843398242b12547c59beaae44b342fe`; its source manifest is `2cd0f4a05434b9a9e8162ec507d540ace99589d44f4a063e2a26fecc82fbc32b`.
+
+The two-file UUID correction and four-file posture correction do not overlap. Actual `/usr/bin/patch -p1 --fuzz=0` application against finite original-file copies reproduced every final target hash. The temporary reconstruction was removed. `source-manifest.json` names each exact candidate source path, actual original digest or absence, and both frozen dependency manifests/patches. The frozen maker packets, old-core posture composition and all earlier refusal evidence remain intact.
+
+**81 tests passed in 123.618 seconds**, existing Python3.12.14 and psycopg3.3.4, real fictional PostgreSQL. This combines the 9 causal/legacy methods, all15 corrected freeze-review methods, 14 existing freeze-route methods, 14 primitive/episode methods, 11 existing posture methods and 18 notice-review compatibility methods. Subcases are not separate tests. The omitted original timed-hold witness is incompatible with selected Q6 and is not falsely reported as passed; its eventual authorized safeguard replacement remains owed with consumer qualification. This finite integration suite is not the full oracle.
+
+Command: `/private/tmp/libration-r6-py312-olh27u7l/bin/python -B exchange/r6-freeze-review-binding-2026-09-14/composition-v2/run.py --worker 4288 --integration`.
+
+The runner is adapted from the frozen posture runner, selecting corrected core v2 and adding explicit composed-source verification. All source and dependency bindings passed before the run. It used the existing local image with no pull, loopback9789, 1 GB/2 CPU/256 PID limits, label `r6-freeze-server-composition-v2`, and only worker4288. Label-checked cleanup completed; the final capture verifies absence. No install occurred. The inherited Starlette/httpx deprecation warning is preserved, not hidden or addressed with an unrelated dependency change.
+
+Capture `tests.txt`: `a5af99706a68390a3ec44daa9239d7ff6ae0347e612ec050cf960882248fd8de`.
+
+Root post-run `verification.json`: `ba91bf6010aa45e17844ce893d434d9f50c4afa1736899ab6e647b5e5ddf7ad4`. It rechecks all25 sources, both frozen dependencies and all21 actual original approval files, the test result and cleanup capture. A fresh full-porcelain read of the primary checkout established `main` at `eb18e296d91b619dfa7359eb26694c789e6d84c7`, with an empty result including untracked files.
+
+Core v2 has two independent bounded acceptances, separately read/rehashed by root. At this packet's preparation, the two independent posture reviews are still underway. The combined green run is integration evidence, not root's independent approval of root-authored code or a waiver of a later review finding.
+
+A reviewer measured a specific new constraint-mode limit: `SET CONSTRAINTS ALL IMMEDIATE` before a flip refuses with23503 and rolls back both state and episode; the default-deferred HTTP path succeeds, and making constraints immediate after the completed flip succeeds. That reviewer-owned diagnostic is not included in these81 root cases. No inspected supported HTTP caller switches the constraints early. This remains an explicit operating boundary, not a claim that every possible database constraint mode was qualified.
+
+The untimed consumer, complete rendered-copy review, any necessary reserved wording act, browser/API integration, whole Shell/visual/assistive qualification, durable navigation reconciliation and historical outer-review proof remain open. Full oracle, reserved source/schema enactment and an independent door remain owed. No product, canon, Git, parked package/HOLD, account/spend or real-use gate was advanced. Root verification is complete for this frozen server composition; the overall goal remains active on the independent reviews and consumer work.

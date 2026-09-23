@@ -1,0 +1,8 @@
+PASS_FAULT PX971
+PASS_FAULT PX972
+PASS_TAXONOMY_NOWAIT_UNWOUND
+PASS_BLOCKED {"waiter": 1083, "owner": 1079, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1091, "owner": 1087, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1092, "owner": 1087, "query": "SELECT spine.enter_case_source_write($1::uuid)"}
+PASS_BLOCKED {"waiter": 1099, "owner": 1098, "query": "INSERT INTO spine.event_staging(staging_id,tenant_id,card_id,literal,payload) VALUES($1,$2,$3,'under"}
+PASS_BLOCKED {"waiter": 1100, "owner": 1098, "query": "INSERT INTO spine.event_staging(staging_id,tenant_id,card_id,literal,payload) VALUES($1,$2,$3,'under"}

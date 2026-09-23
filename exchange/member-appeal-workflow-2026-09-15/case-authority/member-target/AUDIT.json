@@ -1,0 +1,121 @@
+{
+  "scope": "Fictional local member-target admission only; exact historical selected schema and ordinary local test role; not production or complete appeal qualification",
+  "candidate02_sha256": "7fd6f275ee844eaeca9e82542f1d11d9eea21ec98f863a7d831e5f7527c2919b",
+  "runs": [
+    {
+      "run": "dbtest01",
+      "manifest": "DB-BOUND-FILES-02.json",
+      "runner": "run_db02.py",
+      "successful": false,
+      "tests_run": 21,
+      "failures": 0,
+      "errors_including_subtests": 21,
+      "skipped": 0,
+      "top_level_ok": 0,
+      "test_seconds": 0.821,
+      "parent_seconds": 16.05374208302237,
+      "child_exit_code": 1,
+      "bound_files": 141,
+      "loaded_imports": 10,
+      "applied_sql": 128,
+      "checks": {
+        "all_current_bound_hashes_match": true,
+        "runner_hash_match": true,
+        "manifest_hash_match": true,
+        "ordered_sql_matches": true,
+        "imports_exact": true,
+        "complete_drift_no_changes": true,
+        "child_reaped": true,
+        "owned_worker_absent_recorded": true,
+        "scratch_removed_recorded": true,
+        "scratch_absent_now": true,
+        "no_interrupt": true,
+        "expected_method_count": true,
+        "empty_terminal": true
+      },
+      "evidence": {
+        "results.json": "83a0471b7a709b613b02a0ab56fa8229b13c0f82d30f2893198a8a8cad88889e",
+        "child-results.json": "cb7ad70b6842fe6e20e08e9e56bb153b17fe3321fb843dbe7e496a9d024a0de4",
+        "tests.txt": "11c04f80a9031501550f2db9ad86d721e6b771d2e30e4f28005d460592816c49",
+        "child-terminal.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "run": "dbtest02",
+      "manifest": "DB-BOUND-FILES-03.json",
+      "runner": "run_db03.py",
+      "successful": false,
+      "tests_run": 21,
+      "failures": 3,
+      "errors_including_subtests": 20,
+      "skipped": 0,
+      "top_level_ok": 8,
+      "test_seconds": 1.589,
+      "parent_seconds": 15.013162165996619,
+      "child_exit_code": 1,
+      "bound_files": 141,
+      "loaded_imports": 10,
+      "applied_sql": 128,
+      "checks": {
+        "all_current_bound_hashes_match": true,
+        "runner_hash_match": true,
+        "manifest_hash_match": true,
+        "ordered_sql_matches": true,
+        "imports_exact": true,
+        "complete_drift_no_changes": true,
+        "child_reaped": true,
+        "owned_worker_absent_recorded": true,
+        "scratch_removed_recorded": true,
+        "scratch_absent_now": true,
+        "no_interrupt": true,
+        "expected_method_count": true,
+        "empty_terminal": true
+      },
+      "evidence": {
+        "results.json": "1d157ea13f4d574d0ae3baf95727e59de5f965a6875597ed6647c90594d62086",
+        "child-results.json": "0dc307a5386292273c44782ea1ed599ee35030f01af0dbb90e87b9926fe44330",
+        "tests.txt": "b485fc69d2a652142bec1a3c45f381ef7516d131edb148d3b57a8a1dcb27f0da",
+        "child-terminal.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "run": "dbtest03",
+      "manifest": "DB-BOUND-FILES-04.json",
+      "runner": "run_db04.py",
+      "successful": true,
+      "tests_run": 21,
+      "failures": 0,
+      "errors_including_subtests": 0,
+      "skipped": 0,
+      "top_level_ok": 21,
+      "test_seconds": 7.287,
+      "parent_seconds": 20.868141832994297,
+      "child_exit_code": 0,
+      "bound_files": 141,
+      "loaded_imports": 10,
+      "applied_sql": 128,
+      "checks": {
+        "all_current_bound_hashes_match": true,
+        "runner_hash_match": true,
+        "manifest_hash_match": true,
+        "ordered_sql_matches": true,
+        "imports_exact": true,
+        "complete_drift_no_changes": true,
+        "child_reaped": true,
+        "owned_worker_absent_recorded": true,
+        "scratch_removed_recorded": true,
+        "scratch_absent_now": true,
+        "no_interrupt": true,
+        "expected_method_count": true,
+        "empty_terminal": true
+      },
+      "evidence": {
+        "results.json": "56b79705310e94a3ab675bbe4d646f506465f509ca5d6f9503cdc8a2eab50588",
+        "child-results.json": "f0216995504443f0276e92650d7ab29c5bc25789affdc00bf6ce1937d6acc461",
+        "tests.txt": "9024dcc5c50b6735a41b1001d3f152ec948dad2f2ae97de93d8a2ffa3d9c1da0",
+        "child-terminal.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  ],
+  "cleanup_evidence": "Existing owned instrument records plus actual scratch absence; no new Docker inspection or runtime performed by this audit."
+}

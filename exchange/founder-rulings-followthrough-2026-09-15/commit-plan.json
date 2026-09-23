@@ -1,0 +1,20 @@
+[
+  {
+    "old": "fb89a80f618befdc7589ac3b96b7b7b25a513595",
+    "tree": "75cb958d01628f1a680184231ec84f23d4af174c",
+    "message": "exchange/founder-rulings-followthrough-2026-09-15/commit-1-message.txt",
+    "evidence": "evidence/captures/approval-review-red-2026-09-14.txt"
+  },
+  {
+    "old": "33c8c225c982054a55cc72dbd7b52fdd0af746ae",
+    "tree": "67e0e1d8dcf4971a7143933cc4d2d2d6aaffb232",
+    "message": "exchange/founder-rulings-followthrough-2026-09-15/commit-2-message.txt",
+    "evidence": "evidence/captures/approval-review-ui-red-2026-09-14.txt"
+  },
+  {
+    "old": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+    "tree": "c3ee7073841b8c6fce3163f700c805ddb31aaeef",
+    "message": "exchange/founder-rulings-followthrough-2026-09-15/commit-3-message.txt",
+    "evidence": "evidence/captures/approval-review-privacy-red-2026-09-14.txt"
+  }
+]

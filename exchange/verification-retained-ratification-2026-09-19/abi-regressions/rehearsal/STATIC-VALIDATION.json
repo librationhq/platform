@@ -1,0 +1,52 @@
+{
+  "scope": "Static source/JSON/AST/hash validation only; no imports, SQL, Docker or runtime execution.",
+  "suites": {
+    "pipeline": {
+      "bound_reference_occurrences": 162,
+      "distinct_bound_paths": 162,
+      "whole_modules": 15,
+      "actual_empty_initializers": 3,
+      "SQL_inputs": 133,
+      "exact_method_ids": [
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_start_cas_commits_early_return_and_preserves_later_states",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_deadline_and_terminal_pairs_commit_or_refuse_atomically",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_real_step_persistence_commits_run_and_actor_linked_stage",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_each_late_commit_refusal_rolls_back_its_entire_new_unit",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_source_entry_precedes_all_four_mutation_boundaries",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_callbacks_and_each_checkout_leave_legacy_lease_intact",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_best_effort_failure_landing_keeps_type_only_and_suppresses_refusal"
+      ],
+      "repository_from_symbols_checked": 42,
+      "unresolved_repository_symbols": [],
+      "forbidden_ordinary_function_identities": 7,
+      "port": 9862,
+      "output_absent": true,
+      "execution_enabled": false
+    },
+    "tail": {
+      "bound_reference_occurrences": 209,
+      "distinct_bound_paths": 209,
+      "whole_modules": 62,
+      "actual_empty_initializers": 11,
+      "SQL_inputs": 133,
+      "exact_method_ids": [
+        "abi_tail_tests.MachineTailContracts.test_populated_assignment_commits_complete_tail_on_fresh_connection",
+        "abi_tail_tests.MachineTailContracts.test_zero_recipients_commits_assessment_without_notice_or_lower_candidate",
+        "abi_tail_tests.MachineTailContracts.test_graph_exception_commits_routing_exception_without_assessment",
+        "abi_tail_tests.MachineTailContracts.test_late_sql_and_commit_faults_preserve_completion_then_only_recover_to_triaged",
+        "abi_tail_tests.MachineTailContracts.test_concurrent_tail_waits_source_x_before_advance_and_duplicate_loses_cas"
+      ],
+      "repository_from_symbols_checked": 242,
+      "unresolved_repository_symbols": [],
+      "forbidden_ordinary_function_identities": 29,
+      "port": 9863,
+      "output_absent": true,
+      "execution_enabled": false
+    }
+  },
+  "unchanged_AST_functions_from_F010_v3": [
+    "snapshot",
+    "public_ca_observation",
+    "main"
+  ]
+}

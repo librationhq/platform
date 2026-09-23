@@ -1,0 +1,44 @@
+--- exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py
++++ exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v3.py
+@@ -11,6 +11,7 @@
+ from uuid import UUID, uuid4
+ 
+ import psycopg
++from pydantic import ValidationError
+ from psycopg.conninfo import make_conninfo
+ from psycopg.types.json import Jsonb
+ import inference_dispatch_composition_contracts as prior
+@@ -149,14 +150,31 @@
+         self.assertGreaterEqual(time.monotonic(),done.started_at+done.manifest.scope.settings.hard_timeout_seconds)
+         self.assertEqual(done.facts.latency_ms,int((done.done_at-done.started_at)*1000))
+         self.assertEqual(terminal[0]['facts'],done.facts.wire())
+-        original=done.output_bytes;receipt.output.rationale='Fictional mutable receipt replacement.'
++        original=done.output_bytes
++        self.assertIs(type(receipt.output),prior.U1Relevance)
++        with self.assertRaises(ValidationError) as frozen:
++            receipt.output.rationale='Fictional mutable receipt replacement.'
++        self.assertEqual([(e['type'],e['loc']) for e in frozen.exception.errors()],
++            [('frozen_instance',('rationale',))])
++        alternate_output=receipt.output.model_copy(update={
++            'rationale':'Fictional mutable receipt replacement.',
++            'campus_relevant':False,'confidence':0.12})
++        alternate_receipt=replace(receipt,output=alternate_output)
++        self.assertIsNot(alternate_receipt.output,receipt.output)
++        self.assertIs(alternate_receipt.completion,done)
++        self.assertTrue(receipt.output.campus_relevant)
++        self.assertFalse(alternate_receipt.output.campus_relevant)
+         self.assertEqual(done.output_bytes,original)
+         with self.assertRaises(FrozenInstanceError):done.done_at=time.monotonic()
+         relay.release.set();relay.close();peer.close()
+-        before=self.snapshot();ids=self.ids();result=self.record(receipt,ids)
++        before=self.snapshot();ids=self.ids();result=self.record(alternate_receipt,ids)
+         self.assertEqual(self.snapshot(),before);self.assertEqual(result.run_id,ids['run_id'])
+         run,event,association=self.stored(case,ids)
+         self.assertEqual(run['latency_ms'],done.facts.latency_ms)
++        self.assertEqual(run['output']['campus_relevant'],done.decode()['campus_relevant'])
++        self.assertEqual(run['output']['confidence'],done.decode()['confidence'])
++        self.assertTrue(run['output']['campus_relevant'])
++        self.assertNotEqual(run['output']['confidence'],alternate_receipt.output.confidence)
+         self.assertNotIn('Fictional mutable receipt replacement.',json.dumps((run,event,association)))
+         self.assertEqual(len(peer.requests),1)
+         print('ACCEPTANCE_OWNED_CLOCK '+json.dumps(dict(latency_ms=run['latency_ms'],

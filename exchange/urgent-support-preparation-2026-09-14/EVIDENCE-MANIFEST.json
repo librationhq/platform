@@ -1,0 +1,32 @@
+{
+  "captured_at_utc": "2026-09-14T03:18:42.153586+00:00",
+  "artifact_sha256": {
+    "R3-ROUTE-DESIGN.md": "5e9dd86dbbfd03aac1933d06316c3b37bb2db3a7d57862c45119b40c7e7f9a66",
+    "independent-route-review.md": "5b3a88e3ad6385235a88d8bee6bc5f83ffb7ea0fe62244ce2995e187445a19a6",
+    "characterize.py": "f7427c174fc0a1e741f12763504bd20bd44ccfc67ae6fa5cbc45f58ca40ab703",
+    "characterization.json": "de8361a490a230b14b57f8841f8afe6e72ff7aeaa61fb93a11f15ec91da68a11",
+    "context-collision.json": "5bf154b36ec54f46379dbc92406cfb39185b03b8c56381ff495d44fb1812f240"
+  },
+  "source_check": {
+    "captured_sources": 17,
+    "all_unchanged": true,
+    "scope": "The finite source list captured by characterize.py, not a complete repository census."
+  },
+  "approval_cure_check": {
+    "submitted_files": 21,
+    "all_unchanged": true,
+    "scope": "The existing 21-file review submission including evidence, not all product files."
+  },
+  "primary_checkout": {
+    "branch": "main",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "porcelain": []
+  },
+  "evidence_scope": "Five fictional lexicon inputs, two schema attempts, static inspection and independent design review. No model, DB, provider, integration, or qualified safety-corpus run.",
+  "decision_state": {
+    "settled_choices": 29,
+    "pending_asks": 5,
+    "new_question_this_turn": false
+  },
+  "explicit_stop": "This bounded report-only R3 investigation is complete. Exact floor predicates, prompt/event/schema amendment and case adjudication remain unfinished. No implementation or landing proceeds across the decision-session and reserved-act boundaries. Full platform goal remains incomplete; no runtime job or scheduled firing was started."
+}

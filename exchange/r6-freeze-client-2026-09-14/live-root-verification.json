@@ -1,0 +1,26 @@
+{
+  "primary": {
+    "branch": "main\n",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7\n",
+    "full_porcelain": ""
+  },
+  "frozen_actual_originals_checked": 21,
+  "client_snapshot_files_checked": 34,
+  "root_cure_patch": "0e80e158de0af0f4c3171c724eb7db5048c1d7f700caf27c2a9c494c5bb7614d",
+  "root_cure_manifest": "126618e0a2a6936fd36bdcbf165be6e5693deb835954d2867475633bf65cab64",
+  "live_evidence": {
+    "server.py": "bed9dd83029cd27e7026bfb7b8d54919a67729aecfcaa828f8ab9f06cfcea4f2",
+    "prepare-live.py": "5f29e2ff3cefdc9722aefdc48c5b26b72285cb16a4b7f1c32f01b73533d36684",
+    "live-main.tsx": "009427bfb7b0d9bc568c41863269afc1d6dcfbb1bcd2c8fca6a44932903e6123",
+    "live.html": "e17fa1a7aa7ecc53ef236c99fe9ae7eb0d114cc895a1f9cb3fdd3dc9398226b0",
+    "live-vite.config.mjs": "ed784039772b2a1db9f8f4bdfeed41a0e28c4035d39ede7aa2861311efc4771c",
+    "live-snapshot-manifest.json": "a049936b5da902b7dacc9fac1740a63221b682f98a63f901ad4a7fa0555f472e",
+    "initial-database.json": "cbade57d6d91e58e8c9335c0520ec0da8a86aca658f5167b4863001c2de8ca21",
+    "final-database.json": "367d01996692627b1649bca8d4aae0f4a37044247ebbe0d2819323d3f2e4af71",
+    "live-server.txt": "cf1ebdbcd61102f02b1841f931d10282806b11efa0813d8e6d13a089855ffff9",
+    "live-server-permitted.txt": "ce391c341e7d28e4ec7bcd104175b87e49681b78d1f03135b3d4a5c4925e8926",
+    "live-vite.txt": "5d45e9c60eb8d07c5e00b1a3cd356a48fa60013118874d5e41d4b8fe112f5bb9",
+    "live-vite-permitted.txt": "20ec3d20a9cd1eca5060289ccbe9068294e76cdea30f079df9a77f051c8e92a9"
+  },
+  "cleanup": "Both owned processes ended; server log confirms labeled database absent; CUA tab7 closed."
+}

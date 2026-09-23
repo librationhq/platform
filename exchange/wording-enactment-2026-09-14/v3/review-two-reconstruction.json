@@ -1,0 +1,12 @@
+{
+  "v3_complete_patch_sha256": "b752f3631fe681405662e821ae040bc75789aca191712fb95abd771a3a0be7b5",
+  "combined_delta_check": {
+    ".github/workflows/ai-code-gates.yml": "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f",
+    "A43_PANEL_SENTENCES.md": "967dcde79ea274c7eca472f5ff2a526e4820c5e7b8b5687768d951abd4227d9b",
+    "A44_PANEL_SENTENCES_2.md": "aa39b54341efb22a2fade13feccf8b4ee99340809271981d74eee10e0d6013c4",
+    "design/console/COPY_CATALOG.json": "Only reviews fields differ; all other fields identical.",
+    "packages/spine/tests/test_console_panel_sentences.py": "88baf210765f21fbc95387ab4813a08b75c388dbee7c3153d0672515bc0c3b54",
+    "tools/console_strings.cjs": "a53c97d688bc3e4e24c7e965c512b0bb510cc38418f46e32a684e4cb6f5725fa"
+  },
+  "additional_targets": "Two byte-identical actual v2 reports, independently verified in review-two-overlay.json."
+}

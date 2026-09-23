@@ -1,0 +1,24 @@
+# Notice client v3 — submitted successor
+
+**T0/off-cliff exchange-only maker submission. No implementation acceptance, independent door, authority enactment or landing is claimed.**
+
+Final patch: `candidate-v3.patch` — **85f07916a949694c6ec458dd3a9d9defe74b01f46c8eb462b0c8ad9a79247f40**. Final source/runtime/dependency manifest: `source-manifest-v3.json` — **c6adca900b6082e0d3db55bf163fc10e8a36627e068429a83d964caf48dcc8e7**. Current successor sources are under `candidate/` and are exactly the seven files named by that manifest. `README.md` records v2's broader design and evidence; this document supersedes its final-source/version pointers.
+
+The candidate supplies separate untimed notice approval and refusal reviews, exact server-reviewed actor/reason/artifact bindings, independent drafts, and one notice-level competing-intent exclusion. It preserves unsigned public reads and refuses to treat GET success as authentication. Current GET/preparation/final 401 revokes the acting visit; late callbacks cannot restore A→B→A actor/card visits. Refusal remains possible without an assessment or rendered notice body, displays the server-owned stored reason and submits raw reason bytes. Approval completion is never represented as delivery or proof sealing.
+
+A CaseRoom-lifetime ledger retains unresolved attempts through row disappearance, failed/sibling rereads and detached results. It retains only necessary immutable attribution copied from the accepted review (action, notice/card IDs, reviewed actor name/handle), not the full audience/words artifact. Both local and retained statuses remain attributable. Prior-visit actor-specific context stays redacted. Pending/unknown reason edits are disabled; explicit Back/Cancel focuses the retained status through unchanged shared v4 behavior.
+
+V3's only change from frozen v2 is the ordinary parser cure: urgency and delivery-honesty enum membership now require actual strings. The earlier `String(...)` coercion admitted JSON arrays and contradicted the claimed shape boundary. Two focused red witnesses reproduce the failures in `array-shape-red-node22.txt`; those values are refused after the cure. No schema member, substantive policy, authority or UI copy changes in v3.
+
+## Exact evidence
+
+- **127 passed**, five files, under actual **Node v22.23.2** at `/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node`: 26 retained CaseRoom + 2 ApprovalReview + 33 NoticeActions + 48 adapter + 18 unchanged shared tests. `candidate-tests-v3-node22.txt` is the capture.
+- **Strict TypeScript exits 0** under that same runtime; both `tsc-v3-node22.txt` and the direct exit-confirmed `tsc-v3-node22-confirmed.txt` are empty successful captures.
+- The seven-file patch reconstructs exactly in the disposable `reconstruction-v3/`; `patch-reconstruction-v3.txt` records the application. **All 21 frozen original approval-cure source hashes remain unchanged**, as do the finite original context files.
+- Unchanged shared source: `ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1` (18 tests). Unchanged CSS: `f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0`. Both are dependencies excluded from the seven-file patch; their exact paths are in the manifest.
+- Unchanged server contract: `5923e76ac86573b0406e129a729d590a5e58f208d00104f1c7532b911878204d`; observed server cumulative patch `5275a42863a2b676c16e1c26a9c5126cf2e631067d0bae23f4a095dabbb27827`. Tests here use fictional responses and do not qualify that server's locks or transactions.
+- D10 CaseRoom intentions and Q6 opener composition are unchanged; the other three files in D10's product-cure patch are not adopted. `COPY-AND-COVERAGE.md` records exact copy classifications, W4 recovery-path retirement, substantive original-test successors and all corrections. Two independent copy classifications remain owed.
+
+The unchanged 65-test original baseline remains separate. The first frozen candidate and its attribution/dismissal red witness are preserved under `first-frozen/` and `attribution-focus-red.txt`. Exact v2 sources, manifest, Node22 evidence and README are preserved under `second-frozen/`. Earlier Node26 and narrower/failed captures remain historical evidence, not current qualification.
+
+Axe found no DOM violations and explicitly marked color-contrast incomplete. These finite jsdom/fake-fetch results establish no native browser layout/reflow, native keyboard/assistive-technology qualification, live server/DB/provider/model behavior, delivery, full Shell identity flow, cross-parent navigation/reload durability, or full oracle result. No model/served-identity claim is made. Composed server/client/browser qualification, durable reconciliation, independent code/copy review and the full oracle remain separate acceptance work. This bounded maker pass stops at submission; no source is landed or advanced.

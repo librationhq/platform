@@ -1,0 +1,51 @@
+{
+  "status": "Preparation only, not independent review or runtime qualification",
+  "manifest_sha256": "6af53aefaae62f2d5857af687aec4a78808d1f3b8e7ec5c52f1952f52fb2024d",
+  "harness_sha256": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+  "prior_input_entries_preserved": 289,
+  "new_input_count": 294,
+  "external_input_count": 2,
+  "imports": 95,
+  "historical_sql_fixture_entries": 133,
+  "web_selection_count": 14,
+  "candidate_sources": {
+    "web/src/MemberReport.tsx": {
+      "candidate_path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/candidate01/inputs/web/src/MemberReport.tsx",
+      "candidate_sha256": "1e8c2c5906cd9405faa350bf526d65cd1c86a06e8b0252a377238fa04e90c3ef",
+      "prepared_sha256": "1e8c2c5906cd9405faa350bf526d65cd1c86a06e8b0252a377238fa04e90c3ef",
+      "byte_identical_to_candidate": true
+    },
+    "web/src/ReportPage.tsx": {
+      "candidate_path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/candidate01/inputs/web/src/ReportPage.tsx",
+      "candidate_sha256": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94",
+      "prepared_sha256": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94",
+      "byte_identical_to_candidate": true
+    },
+    "web/src/tokens.css": {
+      "candidate_path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/candidate01/inputs/web/src/tokens.css",
+      "candidate_sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
+      "prepared_sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
+      "byte_identical_to_candidate": true
+    },
+    "web/src/main.tsx": {
+      "candidate_path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/candidate01/inputs/web/src/main.tsx",
+      "candidate_sha256": "0f4897d8b5446bc088d394500736ebc5c381282e8ed1f36ad2932edb07aac3b4",
+      "prepared_sha256": "3c44e35dcc71529c0dbbf277288555d1df4a26340810ebda43a92ba87bea1dd3",
+      "byte_identical_to_candidate": false
+    }
+  },
+  "witness_sha256": "da64ccf8e1e979e5a8aa2efc5f5104925e45277c722b04d18620bc89b7b6bbde",
+  "harness_byte_identical": true,
+  "python_ast_parse": true,
+  "all_prior_metadata_input_bindings_preserved": true,
+  "note": "This preparation reads/hashes only named harness/manifests, the four candidate source files, their four prior selected counterparts and the visibility source/README. It preserves other input entries as metadata; root runtime preflight verifies their current bytes.",
+  "execution_counts": {
+    "harness": 0,
+    "types": 0,
+    "builds": 0,
+    "api_db": 0,
+    "browser": 0,
+    "allocated_workers": 0
+  },
+  "all_294_runtime_input_contents_rehashed": false
+}

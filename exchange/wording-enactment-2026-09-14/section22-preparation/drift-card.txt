@@ -1,0 +1,6 @@
+• drift: ✓ loop.sh
+• drift: ✓ evals/run_evals.py
+• drift: ✓ .github/workflows/ai-code-gates.yml
+• drift: ✓ .gitignore
+• drift: ✓ evals/statespec_shards.py
+• card:  ✓ intact

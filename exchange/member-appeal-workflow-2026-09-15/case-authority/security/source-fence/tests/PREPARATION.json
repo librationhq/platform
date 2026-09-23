@@ -1,0 +1,144 @@
+{
+  "scope": "T0/off-cliff independent fictional tests/fixture preparation; no runtime or candidate authorship",
+  "test_methods": [
+    "test_writer_modes_are_parallel_and_other_tenants_are_unaffected",
+    "test_admission_first_blocks_actual_intake_before_any_domain_write",
+    "test_writer_first_waits_then_admission_reads_current_committed_state",
+    "test_backstop_plain_update_fences_before_report_row_lock",
+    "test_existing_release_node_edge_and_new_release_inserts_are_fenced",
+    "test_new_related_report_phantom_and_receipt_ancestry_mutation_are_fenced",
+    "test_actual_shred_waits_before_dek_and_scrubs_receipt_bound_content",
+    "test_actual_route_enters_exclusively_before_graph_and_reads_published_graph",
+    "test_actual_triage_entry_and_pure_commit_have_distinct_modes",
+    "test_shared_to_exclusive_refuses_without_waiting_for_other_shared_holder",
+    "test_release_keeps_admission_and_reentrant_write_never_downgrades_it",
+    "test_containing_rollback_releases_mode_and_lock_then_readmission_waits_fresh",
+    "test_scoped_marker_alone_is_not_a_lock_witness",
+    "test_missing_or_stale_context_refuses_without_poisoning_owned_transaction",
+    "test_no_implicit_commit_or_head_revision_and_outer_rollback_is_clean",
+    "test_eight_statement_guards_require_context_and_always_triggers_remain_enabled",
+    "test_tenant_rls_row_coherence_and_fence_key_privileges_are_distinct",
+    "test_unrelated_database_failure_remains_database_failure_and_local_unit_recovers"
+  ],
+  "top_level_method_count": 18,
+  "outputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tests/test_source_fence_independent.py",
+      "sha256": "001c80f28e56ba235c1e01d29a0f913fa822019640d685a38aa5ce4b9bb047e3",
+      "bytes": 37398
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tests/fixture.sql",
+      "sha256": "9cfc8c44403461c4050bf713eeb185fc4c1bf52c933358d1e602be5f436df68e",
+      "bytes": 2066
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tests/README.md",
+      "sha256": "6d5657a969086bd20f620985fdd69999bcc030cff1df23327527164f4727f463",
+      "bytes": 3379
+    }
+  ],
+  "subjects_and_selected_dependencies": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/SOURCE-BINDINGS.json",
+      "sha256": "c9180ea3cadbb569c1881883f9198d371c870f93ff04b395fae58e3caab40cb2",
+      "bytes": 8710
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9",
+      "bytes": 3194
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5",
+      "bytes": 7056
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/README.md",
+      "sha256": "999c91a359184396d0c4dcdd76e97b66632857d90b1059f4847edc2421d71b95",
+      "bytes": 7443
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/intake/intake.py",
+      "sha256": "9bca11e370fd9c2df610b5a739a5b4215be16a557ccfa2974eaa186edfa75e10",
+      "bytes": 9770
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/store/envelope.py",
+      "sha256": "709d2acc73faa859fbfc19b41e132272ff8ff2ae11cfd2c6df09ac3258693ba9",
+      "bytes": 5369
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/route/apply.py",
+      "sha256": "4a5ee858a1daaf83679b59131da5c37d6e9a2645981cb8e1ecd1c06bffca061f",
+      "bytes": 22850
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/triage/ratify.py",
+      "sha256": "638f1ff9e69bd8bdfbec043a5ee528f50fc22b5f00ffc916901b2f139727cecd",
+      "bytes": 24719
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "bytes": 13890
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/sql-selection/ORDERED-SQL.json",
+      "sha256": "5d51438c31ba5e3e5fca0f7b2f11f8f53ef2f164dcbf84e9cabea41e23588255",
+      "bytes": 47243
+    },
+    {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5",
+      "bytes": 39440
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "bytes": 12683
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "bytes": 4177
+    }
+  ],
+  "entry": {
+    "suite_alias": "appeal_source_fence_contracts",
+    "candidate_alias": "appeal_security_fence",
+    "configure": "configure(*, admin_dsn, app_dsn)",
+    "worker": 4341,
+    "host": "127.0.0.1",
+    "port": 9842,
+    "database": "postgres",
+    "app_role": "source_fence_candidate",
+    "password_status": "explicitly fictional",
+    "schema_files_before_fixture": 128,
+    "sql_files_with_fixture": 129
+  },
+  "runtime_boundary": "Parent-owned manifest must hash and bind all 18 named repository modules, installed dependencies, all 129 SQL inputs, exact runner and suite. This preparation is not execution readiness or a test result.",
+  "static_verification": {
+    "test_ast_parsed": true,
+    "referenced_subject_hashes_verified": true,
+    "candidate_imported": false,
+    "sql_executed": false,
+    "tests_executed": false,
+    "services_started": false
+  },
+  "final_draft_delta": {
+    "prior_test_sha256": "50a998ad5494c9278628e12845084cd65387b7f8cbbd4bcf0cf3100f64fd3577",
+    "prior_fixture_sha256": "a918bfb6f08d1ad3eea5df74accab1759ef781718417665011534f94d52b66b5",
+    "changes": [
+      "Two narrow console schema/view fixture grants required by existing invoker terminal guard.",
+      "Optional exact PostgreSQL message assertion in sql_refusal; DEK TRUNCATE now identifies the new fence guard."
+    ]
+  },
+  "limits": [
+    "No production role or case permission grant.",
+    "No classification, protected-store, cryptographic shredding or sealed-proof qualification.",
+    "No notice/copy writer closure, universal legacy prelock closure, fairness, throughput or outer deadline proof.",
+    "No runtime findings yet; no landing or complete platform acceptance."
+  ]
+}

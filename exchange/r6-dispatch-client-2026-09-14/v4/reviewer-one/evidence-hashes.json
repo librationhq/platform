@@ -1,0 +1,13 @@
+{
+  "candidate.patch": "0062b803c18db4e3369079ff96f9da5f993063ed3c3056a445c3e93e4dd8fed1",
+  "cure-only.patch": "d590a66f959ecaac5b2dc2a6e220c0d4652f3211615a8f79a26a7baa28e13273",
+  "shared-dependency.patch": "e3a628f4f36ab257a35f02df8744fe3cfc50fec98508181009a8c3d99918bf85",
+  "shared-cure-only.patch": "6bd86f82fdc0cb418712f8af40a12f32a868be55726c35ae5309e14205475435",
+  "source-manifest.json": "ebbd12da9e9c7fdfdae43ca918c9231c74092582cea5199a942b956de86a3f67",
+  "README.md": "3ea783d22f194a815be838a00c8c2b42f2cf27ba3c34f4abfc63291f933725a3",
+  "verification.json": "deeea1aecbe864b788ffa30921263b3bed0c7357c98b8f216a925dd78b30495e",
+  "reviewer-one/web/src/console/independent.test.tsx": "54d352295508c1498fe1177ace12fb659dfe0c4211ced626839cf22a02cfb3f3",
+  "reviewer-one/test-output.txt": "164e09f15698818603c72cfc4885b9ca5b6a4000f7045f2b7f3386eeba850f24",
+  "reviewer-one/type-output.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "reviewer-one/verified-inputs.json": "6003538b08289f5d139ca3c0dc3eecce05d981b6d6b3809fbf8a0558d9758b9a"
+}

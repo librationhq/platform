@@ -1,0 +1,98 @@
+{
+  "scope": "T0/off-cliff independent report-only appeal authorization and member mutation fencing assessment",
+  "author": "/root/member_record_client_review_two",
+  "instruments": [
+    "Finite named source reads and named-term searches",
+    "Filename-only discovery",
+    "SHA-256 binding"
+  ],
+  "executed_tests_services_imports_or_git": false,
+  "no_whole_repository_absence_claim": true,
+  "findings": [
+    "No generic operator case-permission helper identified in inspected sources",
+    "Assignment acknowledgement is an act-specific assignee predicate, not general authority",
+    "Read-time evidence shield lacks cleared-operator branch in inspected migrations",
+    "Member action fencing is a coherent narrower prerequisite without case permission",
+    "Operator logout has no durable revocation"
+  ],
+  "root_member_for_action_proposal": "Design comment only; no candidate source or runtime result reviewed",
+  "files": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/assessment/REPORT.md",
+      "read_span": "full; read first",
+      "sha256": "47867716c07b3b660cc539629db7bca270a457151445393407bcd33d3ba4fa93"
+    },
+    {
+      "path": "packages/spine/api/session.py",
+      "read_span": "1-90,205-375,488-544 (prior finite read retained),817-850; named authority-term search",
+      "sha256": "508d9ccc95b080b8a7e6b2f594392d853258e20afad7d0173ded9b05c706dd1a"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "read_span": "176-235,848-890,2835-2925; named authority-term search",
+      "sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe"
+    },
+    {
+      "path": "packages/spine/console/ledger.py",
+      "read_span": "204-273; named function/authority-term search",
+      "sha256": "475c0488fb6e2ef7835bdde951df614fd389dc1c3168684b0dea6ba67f063594"
+    },
+    {
+      "path": "packages/spine/approval_lock.py",
+      "read_span": "full",
+      "sha256": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b"
+    },
+    {
+      "path": "packages/spine/tests/test_access_matrix.py",
+      "read_span": "1-150; source only, no execution",
+      "sha256": "eb5d344bece61900ec79831695798d81d37593c65b5ecb4a06336c35dd39f8e0"
+    },
+    {
+      "path": "db/migrations/0028_the_evidence_and_its_read_time_shield.sql",
+      "read_span": "full",
+      "sha256": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb"
+    },
+    {
+      "path": "db/migrations/0029_the_shield_learns_about_shredding.sql",
+      "read_span": "full",
+      "sha256": "b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff"
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "read_span": "full in preceding assessment; retained read",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    },
+    {
+      "path": "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+      "read_span": "full in preceding assessment; retained read",
+      "sha256": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "read_span": "92-177,1821-1828 (prior finite read retained); named shield/role/permission search",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+    },
+    {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/api/member_session.py",
+      "read_span": "95-155; full prior finite read retained including logout213-231",
+      "sha256": "68d7870e24998c0cdddec75f0ebb2224811e19dcac6dbede8420e116a0761b46"
+    },
+    {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "read_span": "full",
+      "sha256": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6"
+    }
+  ],
+  "report": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/authorization-review/REPORT.md",
+    "words": 582,
+    "sha256": "883a5f535f2e1f89d212663d246733a8182a2d68dc758d2c43fe5b8933cb2aab"
+  },
+  "limits": [
+    "Case/role/shield authority requires governed mappings not established by active seat",
+    "All participating configuration/ancestry writers require compatible fence protocol",
+    "Expiry checked at admission; no frozen-clock promise",
+    "No new policy, storage or production access grant"
+  ],
+  "status": "explicit stop after report"
+}

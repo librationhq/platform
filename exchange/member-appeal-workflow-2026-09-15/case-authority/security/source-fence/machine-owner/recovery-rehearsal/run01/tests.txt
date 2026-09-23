@@ -1,0 +1,12 @@
+test_absent_degraded_or_other_card_completion_is_false (worker_recovery_contracts.WorkerRecoveryContracts.test_absent_degraded_or_other_card_completion_is_false) ... ok
+test_actual_queue_counts_committed_recoveries_and_skips_continuation (worker_recovery_contracts.WorkerRecoveryContracts.test_actual_queue_counts_committed_recoveries_and_skips_continuation) ... ok
+test_admission_blocks_source_entry_before_discriminator (worker_recovery_contracts.WorkerRecoveryContracts.test_admission_blocks_source_entry_before_discriminator) ... ok
+test_deferred_commit_failure_rolls_back_and_queue_does_not_count_success (worker_recovery_contracts.WorkerRecoveryContracts.test_deferred_commit_failure_rolls_back_and_queue_does_not_count_success) ... ok
+test_parallel_shared_writer_does_not_block_recovery (worker_recovery_contracts.WorkerRecoveryContracts.test_parallel_shared_writer_does_not_block_recovery) ... ok
+test_staging_and_event_only_completion_recover_without_new_work (worker_recovery_contracts.WorkerRecoveryContracts.test_staging_and_event_only_completion_recover_without_new_work) ... ok
+test_unowned_old_entry_and_stale_card_refuse_without_changes (worker_recovery_contracts.WorkerRecoveryContracts.test_unowned_old_entry_and_stale_card_refuse_without_changes) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.700s
+
+OK

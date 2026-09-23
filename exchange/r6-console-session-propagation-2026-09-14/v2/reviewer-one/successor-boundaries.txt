@@ -1,0 +1,16 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/v2/reviewer-one
+
+ ✓ probes/successor-boundaries.test.tsx > revoked explicit public reads respect serial order without readmission, private context or unknown reconciliation 149ms
+ ✓ probes/successor-boundaries.test.tsx > new-generation: late old401 cannot change the fresh draft; current401 still revokes and recovers owned focus 24ms
+ ✓ probes/successor-boundaries.test.tsx > A-B-A: late old401 cannot change the fresh draft; current401 still revokes and recovers owned focus 24ms
+ ✓ probes/successor-boundaries.test.tsx > current guarded401 after admission uses Shell fallback for a removed sibling control before body 35ms
+ ✓ probes/successor-boundaries.test.tsx > current guarded401 after admission preserves outside focus before body 25ms
+ ✓ probes/successor-boundaries.test.tsx > a new admitted public401 is effective after startup401, while prior loading reads cannot displace it 28ms
+ ✓ probes/successor-boundaries.test.tsx > diagnostic: existing explicit operator reload401 and sign-in completion have no focus recovery 32ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  00:46:32
+   Duration  1.01s (transform 165ms, setup 0ms, import 248ms, tests 318ms, environment 358ms)
+

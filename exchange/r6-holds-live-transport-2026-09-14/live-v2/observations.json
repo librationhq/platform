@@ -1,0 +1,42 @@
+{
+  "successful_read_removal": {
+    "focused_before": "Discharge this obligation button",
+    "focused_after": "Reload holds button",
+    "unfinished_sibling_reason": "Fictional retained task reason.\nThe problem remains open.",
+    "concurrent_actor": "fixture-only actual direct performer, no browser final for slot -1"
+  },
+  "unknown": {
+    "actual_status": 200,
+    "browser_status": 502,
+    "final_submissions": 1,
+    "retained_after_empty_read": true,
+    "proposal_labelled_as_proposed": true
+  },
+  "stale_recovery": {
+    "stale_final": 409,
+    "old_read_review_disabled": true,
+    "explicit_recovery_read": 500,
+    "failed_read_focus": "Reload holds",
+    "next_read": 200,
+    "raw_multiline_reason_retained": true,
+    "fresh_final": 200
+  },
+  "final_browser": {
+    "only_holds_button": "Reload holds",
+    "returned_record_groups": 2,
+    "unknown_retained": true,
+    "current_obligation_claim": false
+  },
+  "locator_errors": [
+    "Waited for fixture-specific read error; client deliberately renders generic read failure instead. Fresh DOM established actual failure/focus.",
+    "Waited for guessed notice success sentence; actual sentence is The notice ending was recorded. Fresh DOM established correct receipt."
+  ],
+  "browser_dev_errors_and_warnings": [],
+  "cleanup": {
+    "tab10": "closed",
+    "vite69775_exit": 130,
+    "api86640_exit": 0,
+    "worker4283": "removed; asserted by server"
+  },
+  "acceptance": "positive affected-path evidence only; v2 cancelled-preparation refusal remains controlling"
+}

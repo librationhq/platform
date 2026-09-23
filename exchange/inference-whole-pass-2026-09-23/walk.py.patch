@@ -1,0 +1,45 @@
+--- exchange/understanding-pass-orchestration-2026-09-19/candidate02/walk.py
++++ exchange/inference-whole-pass-2026-09-23/candidate01/walk.py
+@@ -27,13 +27,14 @@
+     _READ_THE_GRAPH_RELEASE, run_pipeline)
+ 
+ 
+-def understand_route_and_draft(conn, *, tenant_id: str, card_id: str, call, prompts: dict, input_refs: list, model_for, taxonomy_release: str, calendar_window: str, now, health, persistence_dsn: str, provider: str | None=None, graph_release=_READ_THE_GRAPH_RELEASE, capture_inputs: bool=False) -> dict:
++def understand_route_and_draft(conn, *, tenant_id: str, card_id: str, call, prompts: dict, input_refs: list, model_for, taxonomy_release: str, calendar_window: str, now, health, persistence_dsn: str, provider: str | None=None, graph_release=_READ_THE_GRAPH_RELEASE, capture_inputs: bool=False, fictional_runtime=None) -> dict:
+     _require_persistence_entry(conn, persistence_dsn=persistence_dsn, tenant_id=tenant_id)
+     # Same-session lease acquisition inside run_pipeline is reentrant. Keep
+     # this outer claim until routing/drafting has committed or failed.
+     with _card_lease(conn, tenant_id, card_id):
+-        result = run_pipeline(conn, tenant_id=tenant_id, card_id=card_id, call=call, prompts=prompts, input_refs=input_refs, model_for=model_for, taxonomy_release=taxonomy_release, health=health, provider=provider, graph_release=graph_release, persistence_dsn=persistence_dsn, capture_inputs=capture_inputs)
++        result = run_pipeline(conn, tenant_id=tenant_id, card_id=card_id, call=call, prompts=prompts, input_refs=input_refs, model_for=model_for, taxonomy_release=taxonomy_release, health=health, provider=provider, graph_release=graph_release, persistence_dsn=persistence_dsn, capture_inputs=capture_inputs,fictional_runtime=fictional_runtime)
+         metadata = {key: result[key] for key in ('pass_handle', 'conclusion_id', 'current', 'source_status')}
++        metadata['recovery_attempt_ids']=result.get('recovery_attempt_ids',())
+         if not result['current']:
+             raise PassBasisUnavailable("A successor attempt owns the card.")
+         claims, route = (result['claims'], result['route'])
+@@ -43,11 +44,11 @@
+             return {**metadata, 'route': 'continue', 'landed': True, 'outcome': None, 'claims': claims, 'run_refs': run_refs, 'draft': None}
+         if route != 'continue':
+             return {**metadata, 'route': route, 'landed': landed, 'outcome': None, 'claims': claims, 'run_refs': run_refs, 'draft': None}
+-        tail = _finish_machine_tail_owned(conn, tenant_id=tenant_id, card_id=card_id, claims=claims, u2_run_id=run_refs['u2'], persistence_dsn=persistence_dsn, calendar_window=calendar_window, now=now, pass_handle=result['pass_handle'], conclusion_id=result['conclusion_id'], run_refs=run_refs)
++        tail = _finish_machine_tail_owned(conn, tenant_id=tenant_id, card_id=card_id, claims=claims, u2_run_id=run_refs['u2'], persistence_dsn=persistence_dsn, calendar_window=calendar_window, now=now, pass_handle=result['pass_handle'], conclusion_id=result['conclusion_id'], run_refs=run_refs,fictional_runtime=fictional_runtime)
+         return {**metadata, **tail, 'claims': claims, 'run_refs': run_refs}
+ 
+ 
+-def _finish_machine_tail_owned(conn, *, tenant_id: str, card_id: str, claims: dict, u2_run_id: str, persistence_dsn: str, calendar_window: str, now, pass_handle=None, conclusion_id=None, run_refs=None) -> dict:
++def _finish_machine_tail_owned(conn, *, tenant_id: str, card_id: str, claims: dict, u2_run_id: str, persistence_dsn: str, calendar_window: str, now, pass_handle=None, conclusion_id=None, run_refs=None, fictional_runtime=None) -> dict:
+     if not isinstance(persistence_dsn, str) or not persistence_dsn.strip():
+         raise ValueError('Machine tail requires an explicit database DSN.')
+     if conn.closed or not conn.autocommit or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+@@ -60,6 +61,11 @@
+             if pass_handle is None:
+                 _assert_legacy_unclaimed(work, tenant_id, card_id)
+             else:
++                if fictional_runtime is not None:
++                    from inference_stage_acceptance import require_current_fictional_results
++                    require_current_fictional_results(work,pass_handle=pass_handle,
++                        run_refs={k:UUID(v) for k,v in run_refs.items()},scope_id=fictional_runtime.scope_id,
++                        next_step='effect',claims=claims,conclusion_id=conclusion_id)
+                 basis = pass_basis.read_current_pass_basis(work, tenant_id=UUID(tenant_id), card_id=UUID(card_id))
+                 exact = tuple(sorted((step, UUID(identity)) for step, identity in run_refs.items()))
+                 if (basis.status != "current" or basis.handle != pass_handle

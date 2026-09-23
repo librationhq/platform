@@ -1,0 +1,25 @@
+{
+  "scope": "Independent bounded terminal guard v2 storage/protocol and discovery review; no standalone deployment approval",
+  "candidate_sha256": "a376e07e8c4c6a19d0fe872e1260b7016f53c8e697f93aeafe61354b1a09c306",
+  "delta_sha256": "6e81fd2cf3c3d0922c1b80712a4730f148b266d09aa74f48ed0f981f2d0b682d",
+  "manifest_sha256": "d18664ea7d0f388fcf9160d8bf95cb6da8ec2f8e6f4ee95a479fc86e17475c87",
+  "readme_sha256": "306629e7d713d99496aa25fd2132abc8b922234e42c63d1c4219ab268d61148e",
+  "evidence": {
+    "independent-review.md": "1d3b4de2df2bc7b81d28f8e6c64afa2a4506cb89468145a25e2e369f6c1d1162",
+    "source_check.py": "2d0b04652756847cde9f3d103314988f98a8a150b0990a6673643c026e03d26e",
+    "source-check.json": "479b5980d41939c9119a1f8c14e3a01a8368fcc7cc1436d28011f30d35a223b3",
+    "source-check.txt": "258b2b5000b63ac034d3c3ded860b2ef0f34319e04865caff7ef66da7a6b2ad8",
+    "probe_pg.py": "9bd3b9f418294a5dac235ac8c2c31792b2ebc2199cb9bcaf124bf1b6e592dba6",
+    "pg-results.json": "da51563537cf010fc59113a064b8bfcdef3306af21aaaf367c24b288d685ac6d",
+    "pg-probes-authorized.txt": "fb724806e6a4816d0a1a0a282175e48c58fc5ee46c4e2fa20ebc8b6bf298cda3",
+    "probe_pg-denied.py": "df3cfb4935104f6f7afa5af632c5e8b50ee8f5b1547bbe64ed705676275bc0b1",
+    "pg-probes.txt": "151c1a3ed018ec96284efbcf27c266df8358c8ead991ed562e145c3b69c50ec7"
+  },
+  "own_pg_methods": 6,
+  "selected_maintained_pg_methods": 2,
+  "pg_total": 8,
+  "pg_passed": true,
+  "discovery_unique_intended": 33,
+  "worker4298_cleanup": "absent verified in execution",
+  "verdict": "bounded SAFE TO LAND; coupled release dependencies unresolved"
+}

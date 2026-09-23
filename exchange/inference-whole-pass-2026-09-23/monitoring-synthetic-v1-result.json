@@ -1,0 +1,292 @@
+{
+  "adapter_sha256": "7af07f08865d7fe1444c541d33cc2e6174925abe47545ae109be1c7f2aff812d",
+  "cases": [
+    {
+      "mode": "nested",
+      "new_thread": false,
+      "bodies": [
+        "synthetic-body-entered"
+      ],
+      "blocked_same_exception": [],
+      "observations": [
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          "synthetic-existing-receipt",
+          "synthetic-existing-receipt"
+        ]
+      ],
+      "failures": [],
+      "monitor": {
+        "errors": [],
+        "events": {
+          "start": 1,
+          "return": 1
+        },
+        "fixture_sessions": 1,
+        "fixture_sessions_closed": 1,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-boundary",
+          "4": "libration-fictional-observer"
+        },
+        "cleanup": {
+          "intact_through_cleanup": true,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": true
+    },
+    {
+      "mode": "nested",
+      "new_thread": true,
+      "bodies": [
+        "synthetic-body-entered"
+      ],
+      "blocked_same_exception": [],
+      "observations": [
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          "synthetic-existing-receipt",
+          "synthetic-existing-receipt"
+        ]
+      ],
+      "failures": [],
+      "monitor": {
+        "errors": [],
+        "events": {
+          "start": 1,
+          "return": 1
+        },
+        "fixture_sessions": 1,
+        "fixture_sessions_closed": 1,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-boundary",
+          "4": "libration-fictional-observer"
+        },
+        "cleanup": {
+          "intact_through_cleanup": true,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": true
+    },
+    {
+      "mode": "ordinary",
+      "new_thread": false,
+      "bodies": [],
+      "blocked_same_exception": [
+        true,
+        true
+      ],
+      "observations": [],
+      "failures": [],
+      "monitor": {
+        "errors": [
+          "SystemExit",
+          "SystemExit",
+          "RuntimeError"
+        ],
+        "events": {
+          "guard_start": 2
+        },
+        "fixture_sessions": 0,
+        "fixture_sessions_closed": 0,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-boundary",
+          "4": "libration-fictional-observer"
+        },
+        "cleanup": {
+          "intact_through_cleanup": false,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": false
+    },
+    {
+      "mode": "ordinary",
+      "new_thread": true,
+      "bodies": [],
+      "blocked_same_exception": [
+        true,
+        true
+      ],
+      "observations": [],
+      "failures": [],
+      "monitor": {
+        "errors": [
+          "SystemExit",
+          "SystemExit",
+          "RuntimeError"
+        ],
+        "events": {
+          "guard_start": 2
+        },
+        "fixture_sessions": 0,
+        "fixture_sessions_closed": 0,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-boundary",
+          "4": "libration-fictional-observer"
+        },
+        "cleanup": {
+          "intact_through_cleanup": false,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": false
+    },
+    {
+      "mode": "returns",
+      "new_thread": false,
+      "bodies": [],
+      "blocked_same_exception": [],
+      "observations": [
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          "synthetic-existing-receipt",
+          "synthetic-existing-receipt"
+        ],
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          null,
+          "synthetic-existing-receipt"
+        ]
+      ],
+      "failures": [],
+      "monitor": {
+        "errors": [],
+        "events": {
+          "start": 2,
+          "return": 1,
+          "unwind": 1
+        },
+        "fixture_sessions": 1,
+        "fixture_sessions_closed": 1,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-boundary",
+          "4": "libration-fictional-observer"
+        },
+        "cleanup": {
+          "intact_through_cleanup": true,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": true
+    },
+    {
+      "mode": "returns",
+      "new_thread": true,
+      "bodies": [],
+      "blocked_same_exception": [],
+      "observations": [
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          "synthetic-existing-receipt",
+          "synthetic-existing-receipt"
+        ],
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          null,
+          "synthetic-existing-receipt"
+        ]
+      ],
+      "failures": [],
+      "monitor": {
+        "errors": [],
+        "events": {
+          "start": 2,
+          "return": 1,
+          "unwind": 1
+        },
+        "fixture_sessions": 1,
+        "fixture_sessions_closed": 1,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-boundary",
+          "4": "libration-fictional-observer"
+        },
+        "cleanup": {
+          "intact_through_cleanup": true,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": true
+    }
+  ],
+  "original_profile_nested": {
+    "bodies": [
+      "synthetic-body-entered"
+    ],
+    "blocked": []
+  },
+  "product_modules_executed": false
+}

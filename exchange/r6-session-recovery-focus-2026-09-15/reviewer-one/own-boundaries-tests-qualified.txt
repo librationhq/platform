@@ -1,0 +1,20 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/reviewer-one/candidate/web
+
+ ✓ src/console/reviewer-session-boundaries.test.tsx > two reload events in one React batch produce exactly one new identity read 111ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > batched native form-submit events are synchronously fenced through delayed identity decoding 42ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > reload body valid does not resurrect an outside focus claim removed during decoding 32ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > reload body invalid does not resurrect an outside focus claim removed during decoding 31ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > reload body decode-error does not resurrect an outside focus claim removed during decoding 30ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > re-entering the retained reload before settlement creates current ownership rather than a permanent old claim 26ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > login identity body invalid transfers the most recently focused form field to recovery without admission 30ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > login identity body decode-error transfers the most recently focused form field to recovery without admission 28ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > retired410 body settlement cannot reclaim an outside node removed after login focus was relinquished 83ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > late decoded identity from a removed Shell cannot replace or focus its newly signed-out successor 20ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > an unknown campus act remains locked through child401, reload401 and successful form readmission 103ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  01:48:44
+   Duration  1.47s (transform 173ms, setup 0ms, import 320ms, tests 537ms, environment 511ms)
+

@@ -1,0 +1,9 @@
+test_fallback_local_helper_state_and_assignment_are_seen (candidate_guard.TheSyntaxBoundaryIsHeld.test_fallback_local_helper_state_and_assignment_are_seen) ... ok
+test_invalid_production_tsx_refuses (candidate_guard.TheSyntaxBoundaryIsHeld.test_invalid_production_tsx_refuses) ... ok
+test_prose_attributes_and_both_branches_are_seen (candidate_guard.TheSyntaxBoundaryIsHeld.test_prose_attributes_and_both_branches_are_seen) ... ok
+test_types_comments_and_projection_do_not_become_prose (candidate_guard.TheSyntaxBoundaryIsHeld.test_types_comments_and_projection_do_not_become_prose) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 4.652s
+
+OK

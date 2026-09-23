@@ -1,0 +1,15 @@
+{
+  "historical_report_sha256": "9d8e2110f967a149a3203867001a88c71dd97da75d85a01cc2482ebdab195e85",
+  "historical_binding_path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-completeness/SOURCE-BINDINGS.json",
+  "historical_binding_sha256": "57b023e4eca5a92decb3dc4dc143c91b6873e967af6d56e83909f01fd6bbf44d",
+  "current_report": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-completeness/REPORT.md",
+    "sha256": "aea488f0b69d62cb4202a3931b777864492376d88f56c8ebf0f0ec39cf915ac7"
+  },
+  "correction_source": {
+    "path": "db/migrations/0089_the_accept_moment_stops_moving.sql",
+    "sha256": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e",
+    "read_scope": "full; whole-row-minus-mutable delivery identity guard"
+  },
+  "change": "Append-only selected0089 correction; no source/runtime or provider scope change"
+}

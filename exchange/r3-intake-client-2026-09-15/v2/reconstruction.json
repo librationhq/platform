@@ -1,0 +1,14 @@
+{
+  "candidate.patch": {
+    "targets": 3,
+    "exit_code": 0,
+    "output": "patching file 'web/src/ReportPage.tsx'\npatching file 'web/src/reportSubmission.ts'\npatching file 'web/src/ReportPage.test.tsx'\n",
+    "matches": true
+  },
+  "cure.patch": {
+    "targets": 3,
+    "exit_code": 0,
+    "output": "patching file 'web/src/ReportPage.tsx'\npatching file 'web/src/reportSubmission.ts'\npatching file 'web/src/ReportPage.test.tsx'\n",
+    "matches": true
+  }
+}

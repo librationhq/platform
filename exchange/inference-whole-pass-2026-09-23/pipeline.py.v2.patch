@@ -1,0 +1,489 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate01/pipeline.py
++++ exchange/inference-whole-pass-2026-09-23/candidate02/pipeline.py
+@@ -60,7 +60,7 @@
+ import json
+ import threading
+ import time
+-from dataclasses import dataclass, field
++from dataclasses import dataclass, field, replace
+ from typing import Any, Callable
+ from uuid import UUID, uuid4
+ from packages.spine.understand import pass_basis
+@@ -101,6 +101,7 @@
+     scope_id: UUID
+     physical_port: int
+     physical_tls: bool = False
++    _owner: object = field(default_factory=lambda: _RecoveryOwner(),init=False,repr=False,compare=False)
+ 
+     def __post_init__(self):
+         if (type(self.scope_id) is not UUID or type(self.physical_port) is not int
+@@ -108,43 +109,245 @@
+             raise ValueError('Fictional pass runtime is unavailable.')
+ 
+ 
+-@dataclass
++@dataclass(repr=False)
++class _RecoveryOwner:
++    # Boot-once runtime owns these across beats. No protected value is a log or
++    # return field; unresolved evidence is never evicted to admit another pass.
++    receipts: dict = field(default_factory=dict)
++    rounds: dict = field(default_factory=dict)
++    lock: object = field(default_factory=threading.Lock)
++    active: bool = False
++
++
++@dataclass(repr=False)
++class _ReceiptRecovery:
++    holder: object
++    card_id: UUID
++    status: str = 'unconfirmed'
++    error_kind: str | None = None
++
++
++def _new_receipt_holder():
++    from inference_dispatch_composition import DispatchReceiptHolder
++    return DispatchReceiptHolder()
++
++
++@dataclass(repr=False)
+ class _DurableSlot:
+     attempt_id: UUID = field(default_factory=uuid4)
+     ready: threading.Event = field(default_factory=threading.Event)
+-    receipt: object = None
++    entered: threading.Event = field(default_factory=threading.Event)
++    launch_gate: threading.Event = field(default_factory=threading.Event)
++    holder: object = field(default_factory=_new_receipt_holder)
++    thread: object = None
++    launch_state: str = 'not_invoked'
++    authorized: bool = False
++    collected: bool = False
++    cleanup_attempted: bool = False
+     error: BaseException | None = None
++
++
++@dataclass(repr=False)
++class _DurableRound:
++    tenant_id: UUID
++    card_id: UUID
++    slots: dict = field(default_factory=dict)
++    lock: object = field(default_factory=threading.Lock)
++    cancelled: bool = False
++    control: BaseException | None = None
++
++    def cancel(self, error):
++        if self.control is None or (isinstance(self.control,Exception) and not isinstance(error,Exception)):
++            self.control=error
++        self.cancelled=True
++        with self.lock:
++            for slot in self.slots.values():slot.launch_gate.set()
+ 
+ 
+ class PassReconciliationRequired(ValueError):
+     """Actual durable identities remain discoverable; no transport retry is implied."""
+ 
+ 
+-def _run_durable_stage(slot, *, persistence_dsn, tenant_id, state, step, run_refs, claims):
++def _run_durable_stage(slot, *, round_owner, persistence_dsn, tenant_id, state, step, run_refs, claims):
+     from inference_dispatch_composition import dispatch_fictional_attempt, _DeadlineConnection
+     from qualification_store import read_fictional_current_locked
+     try:
++        slot.entered.set()
++        slot.launch_gate.wait()
++        with round_owner.lock:
++            if not slot.authorized or round_owner.cancelled:return
+         with _DeadlineConnection.open(persistence_dsn,time.monotonic()+BUDGETS['first_progress_seconds']) as work:
+             with tenant_transaction(work, tenant_id=tenant_id):
+                 enter_security_admission(work, tenant_id=tenant_id)
+                 current, = read_fictional_current_locked(work,tenant_id=UUID(tenant_id),
+                     scope_id=state.runtime.scope_id,stages=(step,))
+-        slot.receipt=dispatch_fictional_attempt(db_dsn=persistence_dsn,tenant_id=UUID(tenant_id),
++        dispatch_fictional_attempt(db_dsn=persistence_dsn,tenant_id=UUID(tenant_id),
+             scope_id=state.runtime.scope_id,pass_handle=state.handle,captured=state.captured,
+             manifest=current.manifest,attempt_id=slot.attempt_id,
+             physical_port=state.runtime.physical_port,physical_tls=state.runtime.physical_tls,
+-            dependency_run_refs=run_refs,dependency_claims=claims,on_progress=lambda: None)
++            dependency_run_refs=run_refs,dependency_claims=claims,on_progress=lambda: None,
++            receipt_holder=slot.holder)
+     except BaseException as exc:
+-        slot.receipt=getattr(exc,'receipt',None)
+         slot.error=exc
+     finally:
+         slot.ready.set()
+ 
+ 
++def _retain_receipt(runtime, slot, card_id):
++    receipt=slot.holder.receipt
++    if receipt is not None and receipt.terminal is not None and (
++            receipt.settlement_status!='committed' or receipt.late_status=='unconfirmed'):
++        runtime._owner.receipts.setdefault(slot.attempt_id,
++            _ReceiptRecovery(slot.holder,UUID(str(card_id))))
++
++
++def _receipt_state(conn, receipt):
++    """Read exact original IDs and compare owned content; no accepted-use grant."""
++    from inference_terminal_store import read_fictional_terminal
++    from inference_attempt_store import read_fictional_attempt
++    from inference_late_observations import read_fictional_observation
++    s=receipt.terminal
++    meter=read_fictional_terminal(conn,tenant_id=s.tenant_id,attempt_id=s.attempt_id,
++        settlement_id=s.settlement_id,acceptance_id=s.acceptance_id,run_id=s.run_id,staging_id=s.staging_id)
++    if meter is None:return False,False
++    facts=read_fictional_attempt(conn,tenant_id=s.tenant_id,attempt_id=s.attempt_id).settlement
++    if (facts is None or facts.facts!=s.facts or meter.dispatch_id!=s.dispatch_id
++            or meter.request_id!=s.request_id or meter.prompt_digest!=s.prompt_digest
++            or meter.identity!=s.identity or meter.requested_echo!=s.requested_echo
++            or meter.metering()!=s.metering()
++            or meter.observer()!=json.loads(json.dumps(s.observer_wire()))
++            or meter.runner_diagnostic!=s.runner_diagnostic):
++        raise ValueError('Retained terminal differs from the owned receipt.')
++    v=receipt.late_observation
++    if v is None:return True,True
++    stored=read_fictional_observation(conn,tenant_id=v.tenant_id,attempt_id=v.attempt_id,
++        settlement_id=v.settlement_id,run_id=v.run_id,observation_id=v.observation_id)
++    if stored is not None and stored.observation!=v:
++        raise ValueError('Retained final observation differs from the owned receipt.')
++    return True,stored is not None
++
++
++def _reconcile_receipt(item, *, persistence_dsn):
++    from inference_dispatch_composition import _DeadlineConnection
++    from inference_terminal_store import settle_fictional_terminal
++    from inference_late_observations import record_fictional_observation
++    receipt=item.holder.receipt
++    # One fresh read, at most one exact write owner, and one fresh final read.
++    # Each short owner has the existing five-second cleanup budget, independent
++    # of the completed transport lifetime. No loop here retries indefinitely.
++    def owned(write=False):
++        with _DeadlineConnection.open(persistence_dsn,time.monotonic()+5.0) as work:
++            with tenant_transaction(work,tenant_id=str(receipt.terminal.tenant_id)):
++                enter_security_admission(work,tenant_id=receipt.terminal.tenant_id)
++                terminal,late=_receipt_state(work,receipt)
++                if write:
++                    if not terminal:
++                        settle_fictional_terminal(work,snapshot=receipt.terminal)
++                    if receipt.late_observation is not None and not late:
++                        record_fictional_observation(work,observation=receipt.late_observation)
++                return terminal,late
++    def refused(exc):
++        return isinstance(exc,ValueError) or (isinstance(exc,psycopg.Error)
++            and exc.sqlstate in ('P0001','23505','23514','42501'))
++    terminal=late=False
++    for phase in ('read','write','final_read'):
++        if terminal and late:break
++        try:
++            terminal,late=owned(write=phase=='write')
++        except Exception as exc:
++            item.status='refused' if refused(exc) else 'unconfirmed'
++            item.error_kind=type(exc).__name__
++            if item.status=='refused':return False
++            # A failed initial read cannot justify a write. A failed write may
++            # have committed, so only the final exact read follows uncertainty.
++            if phase=='read':return False
++            if phase=='final_read':return False
++    if terminal and late:
++        item.holder.receipt=replace(receipt,settlement_status='committed',
++            late_status='committed' if receipt.late_observation is not None else 'not_needed')
++        return True
++    item.status='unconfirmed';item.error_kind=None
++    return False
++
++
++def fictional_recovery_status(runtime):
++    """Content-free live obligations; never serialize their protected owners."""
++    owner=runtime._owner
++    with owner.lock:
++        # The claimant alone may mutate retained collections. Readers never
++        # inspect a changing round or mistake active work for an empty owner.
++        if owner.active:
++            return (dict(card_id=None,attempt_id=None,observation_id=None,
++                status='runtime_busy',error=None),)
++        out=[]
++        for attempt,item in owner.receipts.items():
++            r=item.holder.receipt;v=r.late_observation
++            out.append(dict(card_id=str(item.card_id),attempt_id=str(attempt),
++                observation_id=None if v is None else str(v.observation_id),
++                status=item.status,error=item.error_kind))
++        for round_owner in owner.rounds.values():
++            for slot in round_owner.slots.values():
++                if not slot.collected:
++                    out.append(dict(card_id=str(round_owner.card_id),attempt_id=str(slot.attempt_id),
++                        observation_id=None,status='launch_or_cleanup_unconfirmed',error=None))
++        return tuple(out)
++
++
++def reconcile_fictional_runtime(runtime, *, persistence_dsn, tenant_id):
++    """One bounded beat/shutdown cycle, mutually exclusive with the live pass."""
++    owner=runtime._owner
++    with owner.lock:
++        if owner.active:
++            return (dict(card_id=None,attempt_id=None,observation_id=None,
++                status='runtime_busy',error=None),)
++        owner.active=True
++    try:
++        for key,round_owner in tuple(owner.rounds.items()):
++            if round_owner.tenant_id!=UUID(str(tenant_id)):continue
++            for slot in round_owner.slots.values():
++                if slot.collected or not slot.ready.is_set():continue
++                # A completed target has no transport remaining. A failure in
++                # join/transfer is retained for a future bounded cycle.
++                try:
++                    if slot.thread is not None:slot.thread.join()
++                    _retain_receipt(runtime,slot,round_owner.card_id)
++                except Exception as exc:
++                    slot.error=exc
++                    continue
++                slot.collected=True
++            if all(s.collected for s in round_owner.slots.values()):
++                del owner.rounds[key]
++        for attempt,item in tuple(owner.receipts.items()):
++            if item.holder.receipt.terminal.tenant_id!=UUID(str(tenant_id)):continue
++            if _reconcile_receipt(item,persistence_dsn=persistence_dsn):
++                del owner.receipts[attempt]
++    finally:
++        with owner.lock:owner.active=False
++    return fictional_recovery_status(runtime)
++
++
++@contextlib.contextmanager
++def _claim_fictional_runtime(runtime):
++    if runtime is None:
++        yield;return
++    owner=runtime._owner
++    with owner.lock:
++        if owner.active or owner.receipts or owner.rounds:
++            raise PassReconciliationRequired('Captured work is waiting for its live recovery owner.')
++        owner.active=True
++    try:yield
++    finally:
++        with owner.lock:owner.active=False
++
++
+ def _collect_durable_stage(conn, *, tenant_id, persistence_dsn, state, step, slot):
+     from inference_terminal_store import discover_fictional_terminal, project_fictional_nonpositive
+     from inference_stage_acceptance import record_fictional_stage_result
+-    receipt=slot.receipt
++    _retain_receipt(state.runtime,slot,state.handle.card_id)
++    item=state.runtime._owner.receipts.get(slot.attempt_id)
++    if item is not None and _reconcile_receipt(item,persistence_dsn=persistence_dsn):
++        del state.runtime._owner.receipts[slot.attempt_id]
++    receipt=slot.holder.receipt
+     if receipt is not None:
+         state.receipts[step]=receipt  # protected transient ownership, never a log/return field
+     with _persistence_unit(conn,persistence_dsn=persistence_dsn,tenant_id=tenant_id,admission=True) as work:
+@@ -178,6 +381,118 @@
+     return str(terminal.run_id),Abstained(cause=body['cause'],failure_kind=body['failure_kind'])
+ 
+ 
++def _launch_durable_slot(slot, *, owner, persistence_dsn, tenant_id, state, step, prior_refs, prior_claims):
++    slot.thread=threading.Thread(target=_run_durable_stage,kwargs=dict(slot=slot,
++        round_owner=owner,persistence_dsn=persistence_dsn,tenant_id=tenant_id,
++        state=state,step=step,run_refs=prior_refs,claims=prior_claims),daemon=False)
++    slot.launch_state='start_unconfirmed'
++    slot.thread.start()
++    with owner.lock:
++        slot.launch_state='acknowledged'
++        if not owner.cancelled:slot.authorized=True
++        slot.launch_gate.set()
++
++
++def _run_captured_round(conn, *, tenant_id, card_id, persistence_dsn, state, steps,
++                        prior_refs, prior_claims, claims, degraded, observed_causes,
++                        deadline, deadline_handled, landed):
++    owner=_DurableRound(UUID(tenant_id),UUID(card_id))
++    identity=uuid4()
++    state.runtime._owner.rounds[identity]=owner  # before any child can exist
++    unresolved=[]
++    try:
++        for step in steps:
++            if step in STEPS_WITHOUT_AN_INPUT:continue
++            slot=_DurableSlot();owner.slots[step]=slot
++            _launch_durable_slot(slot,owner=owner,persistence_dsn=persistence_dsn,
++                tenant_id=tenant_id,state=state,step=step,prior_refs=prior_refs,prior_claims=prior_claims)
++        while any(s.authorized and not s.ready.is_set() for s in owner.slots.values()):
++            if not deadline_handled and time.monotonic()>=deadline:
++                deadline_handled=True
++                landed=_land_the_card(conn,tenant_id,card_id,BUDGETS['card_landing_seconds'],
++                    persistence_dsn=persistence_dsn,state=state)
++            for slot in owner.slots.values():
++                if slot.error is not None and not isinstance(slot.error,Exception):
++                    raise slot.error
++            waiting=next((s for s in owner.slots.values() if s.authorized and not s.ready.is_set()),None)
++            if waiting is not None:waiting.ready.wait(.025)
++    except BaseException as exc:
++        owner.cancel(exc)
++    finally:
++        # A process control between checkpoints resumes cleanup, preserving its
++        # original object. Ordinary fallible operations below advance once or
++        # transfer their exact slot; they never drive this continuation loop.
++        while True:
++            try:
++                # Cancel unconsumed launch permission. Only the child's finally marks
++                # completion; an interrupted native start remains an owned uncertainty.
++                with owner.lock:
++                    owner.cancelled=True
++                    for slot in owner.slots.values():slot.launch_gate.set()
++                for slot in owner.slots.values():
++                    if not slot.authorized:continue
++                    wait_failed=False
++                    while not slot.ready.is_set():
++                        try:
++                            if wait_failed:time.sleep(.025)
++                            else:slot.ready.wait(.025)
++                        except BaseException as exc:
++                            owner.cancel(exc)
++                            # Do not repeatedly call a failed waiter. Real admitted
++                            # children still drain to their existing bounded lifetime.
++                            if isinstance(exc,Exception):wait_failed=True
++                for step,slot in owner.slots.items():
++                    if slot.collected:continue
++                    if slot.launch_state=='not_invoked':
++                        # The launch function was never entered or construction failed
++                        # before native start was invoked. No child needs a ready bit.
++                        slot.collected=True;unresolved.append(slot.attempt_id);continue
++                    if not slot.ready.is_set():
++                        unresolved.append(slot.attempt_id);continue
++                    if slot.cleanup_attempted:continue
++                    slot.cleanup_attempted=True
++                    try:
++                        if slot.thread is not None:slot.thread.join()
++                        _retain_receipt(state.runtime,slot,state.handle.card_id)
++                    except BaseException as exc:
++                        # Retain this exact completed slot for the next bounded cycle;
++                        # never retry ordinary join/transfer failures in a tight loop.
++                        unresolved.append(slot.attempt_id);owner.cancel(exc);continue
++                    if slot.error is not None and not isinstance(slot.error,Exception):
++                        owner.cancel(slot.error)
++                    if not slot.authorized:
++                        slot.collected=True;continue
++                    try:
++                        state.run_refs[step],claims[step]=_collect_durable_stage(conn,
++                            tenant_id=tenant_id,persistence_dsn=persistence_dsn,state=state,
++                            step=step,slot=slot)
++                        if isinstance(claims[step],Abstained) and not _structurally_skipped(claims[step]):
++                            degraded.append(step)
++                        receipt=slot.holder.receipt
++                        if receipt is not None and receipt.facts is not None and receipt.facts.refusal_signals:
++                            observed_causes.add('refusal')
++                    except BaseException as exc:
++                        unresolved.append(slot.attempt_id)
++                        if not isinstance(exc,Exception):owner.cancel(exc)
++                    slot.collected=True  # its actual receipt is already owned/transferred
++                if not deadline_handled and time.monotonic()>=deadline:
++                    deadline_handled=True
++                    try:
++                        landed=_land_the_card(conn,tenant_id,card_id,BUDGETS['card_landing_seconds'],
++                            persistence_dsn=persistence_dsn,state=state)
++                    except BaseException as exc:
++                        owner.cancel(exc)  # one attempt; never a persistence retry loop
++                if all(s.collected for s in owner.slots.values()):
++                    state.runtime._owner.rounds.pop(identity,None)
++                break
++            except BaseException as exc:
++                if isinstance(exc,Exception):raise
++                owner.cancel(exc)
++    if owner.control is not None:raise owner.control
++    unresolved.extend(i for i in state.runtime._owner.receipts if i in {s.attempt_id for s in owner.slots.values()})
++    return tuple(dict.fromkeys(unresolved)),deadline_handled,landed
++
++
+ def _run_captured_pass(conn, *, tenant_id, card_id, model_for, taxonomy_release,
+                        persistence_dsn, state, provider):
+     _start_pass(conn,tenant_id=tenant_id,card_id=card_id,taxonomy_release=taxonomy_release,
+@@ -206,7 +521,6 @@
+     for round_ in ROUNDS:
+         prior_refs={k:UUID(v) for k,v in state.run_refs.items()}
+         prior_claims=copy.deepcopy(claims)
+-        pending={}
+         for step in round_:
+             if step in STEPS_WITHOUT_AN_INPUT:
+                 with _persistence_unit(conn,persistence_dsn=persistence_dsn,tenant_id=tenant_id,admission=True) as work:
+@@ -219,60 +533,11 @@
+                     Abstained(cause='not_dispatched',failure_kind=NO_INPUT_KIND,detail=NO_INPUT_DETAIL),
+                     built,list(captured.source_refs),model_for,None,leaves,taxonomy_release,
+                     provider=provider,persistence_dsn=persistence_dsn,state=state)
+-        for step in round_:
+-            if step in STEPS_WITHOUT_AN_INPUT:
+-                continue
+-            slot=_DurableSlot();pending[step]=slot
+-            try:
+-                threading.Thread(target=_run_durable_stage,kwargs=dict(slot=slot,persistence_dsn=persistence_dsn,
+-                    tenant_id=tenant_id,state=state,step=step,run_refs=prior_refs,claims=prior_claims),daemon=True).start()
+-            except BaseException as exc:
+-                slot.error=exc;slot.ready.set()
+-        control=None;landing_error=None
+-        # This collector selects card visibility only. Each Flight owns its one
+-        # watchdog terminal, persistence, cleanup and health sample.
+-        while any(not v.ready.is_set() for v in pending.values()):
+-            try:
+-                if not deadline_handled and time.monotonic()>=deadline:
+-                    deadline_handled=True
+-                    try:
+-                        landed=_land_the_card(conn,tenant_id,card_id,BUDGETS['card_landing_seconds'],
+-                            persistence_dsn=persistence_dsn,state=state)
+-                    except Exception as exc:
+-                        landing_error=exc
+-                waiting=next((v for v in pending.values() if not v.ready.is_set()),None)
+-                if waiting is not None:
+-                    waiting.ready.wait(0.025)
+-            except BaseException as exc:
+-                control=control or exc  # drain every live receipt before process-control unwind
+-        for step,slot in pending.items():
+-            if slot.error is not None and not isinstance(slot.error,Exception):
+-                control=control or slot.error
+-            try:
+-                state.run_refs[step],claims[step]=_collect_durable_stage(conn,tenant_id=tenant_id,
+-                    persistence_dsn=persistence_dsn,state=state,step=step,slot=slot)
+-                if isinstance(claims[step],Abstained) and not _structurally_skipped(claims[step]):
+-                    degraded.append(step)
+-                if slot.receipt is not None and slot.receipt.facts is not None and slot.receipt.facts.refusal_signals:
+-                    observed_causes.add('refusal')
+-            except BaseException as exc:
+-                unresolved.append(slot.attempt_id)
+-                if not isinstance(exc,Exception):
+-                    control=control or exc
+-        if not deadline_handled and time.monotonic()>=deadline:
+-            deadline_handled=True
+-            try:
+-                landed=_land_the_card(conn,tenant_id,card_id,BUDGETS['card_landing_seconds'],
+-                    persistence_dsn=persistence_dsn,state=state)
+-            except BaseException as exc:
+-                if isinstance(exc,Exception):
+-                    landing_error=landing_error or exc
+-                else:
+-                    control=control or exc
+-        if control is not None:
+-            raise control
+-        if landing_error is not None:
+-            raise landing_error
++        pending_ids,deadline_handled,landed=_run_captured_round(conn,tenant_id=tenant_id,
++            card_id=card_id,persistence_dsn=persistence_dsn,state=state,steps=round_,
++            prior_refs=prior_refs,prior_claims=prior_claims,claims=claims,degraded=degraded,
++            observed_causes=observed_causes,deadline=deadline,deadline_handled=deadline_handled,landed=landed)
++        unresolved.extend(pending_ids)
+         if unresolved or (round_ is ROUNDS[0] and _gated(claims)):
+             break
+     causes=sorted({c.cause for c in claims.values() if isinstance(c,Abstained)
+@@ -1426,7 +1691,7 @@
+     if fictional_runtime is not None and not capture_inputs:
+         raise ValueError('Fictional durable runtime requires captured inputs.')
+     state = _PassState(capture_requested=capture_inputs,runtime=fictional_runtime,started_at=started_at)
+-    with _card_lease(conn, tenant_id, card_id):
++    with _claim_fictional_runtime(fictional_runtime), _card_lease(conn, tenant_id, card_id):
+         try:
+             result = _run_pass(conn, tenant_id=tenant_id, card_id=card_id, call=call,
+                 prompts=prompts, input_refs=input_refs, model_for=model_for,
+@@ -1438,8 +1703,12 @@
+                 source_status=state.final.source_status if state.final is not None else None)
+             return result
+         except BaseException as exc:
+-            _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__,
+-                persistence_dsn=persistence_dsn, state=state)
++            try:
++                _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__,
++                    persistence_dsn=persistence_dsn, state=state)
++            except BaseException:
++                if not isinstance(exc,Exception):raise exc
++                raise
+             raise
+ 
+ 

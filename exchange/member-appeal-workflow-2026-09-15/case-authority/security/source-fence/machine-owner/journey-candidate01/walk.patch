@@ -1,0 +1,14 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/walk.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/walk.py
+@@ -110,9 +110,10 @@
+         return {"route": route, "landed": landed,
+                 "outcome": None, "claims": claims, "draft": None}
+ 
+-    return _finish_machine_tail_owned(
++    tail = _finish_machine_tail_owned(
+         conn, tenant_id=tenant_id, card_id=card_id, claims=claims,
+         persistence_dsn=persistence_dsn, calendar_window=calendar_window, now=now)
++    return {**tail, "claims": claims}
+ 
+ 
+ def _finish_machine_tail_owned(conn, *, tenant_id: str, card_id: str,

@@ -1,0 +1,1078 @@
+--- a/web/src/console/CaseRoom.tsx
++++ b/web/src/console/CaseRoom.tsx
+@@ -1,5 +1,6 @@
+ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+ 
++import type {SessionBoundary} from './consoleSession'
+ import { Entry } from './Entry'
+ import { sentence } from './lexicon'
+ import { ReviewConfirm } from './ReviewConfirm'
+@@ -369,7 +370,7 @@
+ // or refusal-state expansion is introduced by this interaction.
+ const APPROVABLE = ['draft', 'pending_approval']
+ const REFUSABLE = APPROVABLE
+-type Visit = { identity: string; cardId: string; revoked: boolean }
++type Visit = { identity: string; cardId: string; version: number; revoked: boolean }
+ type Attempt = { token: number; noticeId: string; tenantId: string; cardId: string;
+   visit: Visit; act: NoticeAct; context: string; rowGeneration: number; kind: 'pending' | ConfirmationResult['kind']; message: string }
+ type Ledger = {
+@@ -535,12 +536,12 @@
+     <NoticeAction n={n} cardId={cardId} seat={seat} act="reject" ownToken={ownToken} /></>
+ }
+ 
+-export function CaseRoom({ cardId, seat: suppliedSeat = null }: { cardId: string; seat?: Seat | null }) {
++export function CaseRoom({ cardId, seat: suppliedSeat = null, sessionVersion = 0, onUnauthorized }: { cardId: string; seat?: Seat | null } & SessionBoundary) {
+   const seat = validSeat(suppliedSeat) ? suppliedSeat : null
+   const identity = identityOf(seat)
+-  const visitRef = useRef<Visit>({ identity, cardId, revoked: false })
+-  if (visitRef.current.identity !== identity || visitRef.current.cardId !== cardId) {
+-    visitRef.current = { identity, cardId, revoked: false }
++  const visitRef = useRef<Visit>({ identity, cardId, version: sessionVersion, revoked: false })
++  if (visitRef.current.identity !== identity || visitRef.current.cardId !== cardId || visitRef.current.version !== sessionVersion) {
++    visitRef.current = { identity, cardId, version: sessionVersion, revoked: false }
+   }
+   const visit = visitRef.current
+   type Read = { visit: Visit | null; data: CardNotices | null; error: string | null; state: 'loading' | 'done' | 'failed' }
+@@ -550,14 +551,17 @@
+   const alive = useRef(true), focusToken = useRef<number | null>(null)
+   const statusRefs = useRef(new Map<number, HTMLParagraphElement>())
+   const sessionStatus = useRef<HTMLParagraphElement>(null)
++  const surface = useRef<HTMLElement>(null), removedFocus = useRef<Element | null>(null)
+   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+   function current(origin: Visit) { return alive.current && visitRef.current === origin }
+   function publish(next: Attempt[]) { recordsRef.current = next; if (alive.current) setRecords(next) }
+   function revoke(origin: Visit) {
+     if (!current(origin) || origin.revoked) return
++    removedFocus.current = surface.current?.contains(document.activeElement) ? document.activeElement : null
+     const revoked = { ...origin, revoked: true }
+     visitRef.current = revoked; readVisit.current = null; focusToken.current = null
+     setRead({ visit: revoked, data: null, error: null, state: 'failed' })
++    onUnauthorized?.()
+     // No automatic GET requalifies an acting session. The new visit is
+     // revoked; explicit public rereading remains possible below.
+   }
+@@ -589,7 +593,10 @@
+       }
+     },
+   }
+-  useLayoutEffect(() => { if (visit.revoked) sessionStatus.current?.focus() }, [visit])
++  useLayoutEffect(() => {
++    const prior = removedFocus.current; removedFocus.current = null
++    if (visit.revoked && prior && !prior.isConnected && document.activeElement === document.body) sessionStatus.current?.focus()
++  }, [visit])
+   useLayoutEffect(() => {
+     if (visit.revoked || focusToken.current === null) return
+     const record = recordsRef.current.find(r => r.token === focusToken.current)
+@@ -632,7 +639,7 @@
+     if (node) statusRefs.current.set(token, node); else statusRefs.current.delete(token)
+   }
+   if (!data && !error && !visit.revoked && visibleRecords.length === 0) return null
+-  return <Attempts.Provider value={ledger}><section className="caseroom">
++  return <Attempts.Provider value={ledger}><section className="caseroom" ref={surface}>
+     {visit.revoked && <p className="refused" role="status" tabIndex={-1} ref={sessionStatus}>{SESSION_REQUIRED}</p>}
+     {/* A still-mounted action owns its local refusal. After a row remount,
+         the parent owns that result while the row offers a fresh review.
+--- a/web/src/console/NoticeActions.test.tsx
++++ b/web/src/console/NoticeActions.test.tsx
+@@ -309,7 +309,7 @@
+     render(shell())
+     if (phase !== 'get') { await reason(); if (phase === 'final') fireEvent.click(await open()); else fireEvent.click(screen.getByRole('button', { name: 'Review notice approval' })) }
+     const status = await screen.findByText(SESSION_REQUIRED)
+-    expect(document.activeElement).toBe(status)
++    expect(document.activeElement).toBe(phase === 'get' ? document.body : status)
+     expect(screen.queryByText('Reviewed notice words.', { exact: false })).toBeNull()
+     expect(screen.queryByLabelText(approveReason)).toBeNull()
+     const reads = w.calls.filter(c => !c.init?.method).length; await flush()
+--- a/web/src/console/Dispatch.tsx
++++ b/web/src/console/Dispatch.tsx
+@@ -1,5 +1,7 @@
+ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+ import type { ReactNode } from 'react'
++import {validSeat, GUARDED_ADMISSION} from './consoleSession'
++import type {SessionBoundary} from './consoleSession'
+ import { ReviewConfirm } from './ReviewConfirm'
+ import { isActionRefusal } from './actionResponse'
+ import type { ConfirmationResult } from './ReviewConfirm'
+@@ -20,7 +22,7 @@
+   assign: ['Review assignment', 'Assign this case', 'One card lands on a named seat.', 'an assignment recorded — never the work begun'],
+   reassign: ['Review reassignment', 'Reassign this case', 'The assignment passes to a new seat.', "the old assignment closes in your name, with your reason — the new seat's clock starts fresh"],
+ }
+-type Visit = { readonly identity: string; readonly number: number; readonly revoked: boolean }
++type Visit = { readonly identity: string; readonly number: number; readonly version: number; readonly revoked: boolean }
+ const sessionUnavailable = 'no operator is signed in — pages and assignments answer only to a witnessed seat'
+ const identityOf = (seat: Seat | null) => JSON.stringify(seat ? [seat.operator_id, seat.handle, seat.display_name, seat.tenant_id, seat.seat] : null)
+ type Attempt = { token: number; key: string; tenantId: string; visit: Visit; kind: 'pending' | ConfirmationResult['kind']; message: string; context: string; inlineStatus: boolean }
+@@ -197,12 +199,13 @@
+   </div>
+ }
+ 
+-export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
++export function Dispatch({ seat: suppliedSeat = null, sessionVersion = 0, onUnauthorized }: { seat?: Seat | null } & SessionBoundary = {}) {
++  const seat = validSeat(suppliedSeat) ? suppliedSeat : null
+   const identity = identityOf(seat)
+-  const visitRef = useRef<Visit>({ identity, number: 0, revoked: false })
++  const visitRef = useRef<Visit>({ identity, number: 0, version: sessionVersion, revoked: false })
+   const qualifiedVisit = useRef<Visit | null>(null), focusToken = useRef<number | null>(null)
+-  if (visitRef.current.identity !== identity) {
+-    visitRef.current = { identity, number: visitRef.current.number + 1, revoked: false }
++  if (visitRef.current.identity !== identity || visitRef.current.version !== sessionVersion) {
++    visitRef.current = { identity, number: visitRef.current.number + 1, version: sessionVersion, revoked: false }
+     qualifiedVisit.current = null; focusToken.current = null
+   }
+   // Object identity is an ephemeral UI visit boundary, not server authority.
+@@ -228,6 +231,7 @@
+     // This also invalidates already-issued GETs before their next await ends.
+     // No same-visit read or late success is allowed to clear the revocation.
+     setRead({ visit: revoked, state: 'failed', data: null, error: sessionUnavailable })
++    onUnauthorized?.()
+   }
+   const ledger: Ledger = { visit, revoke, records: records.filter(r => r.tenantId === seat?.tenant_id),
+     begin(key, message, actor, context) {
+@@ -273,7 +277,7 @@
+     }
+   }, [records, read.state, visit])
+   useEffect(() => {
+-    if (visit.revoked) return
++    if (visit.revoked || !seat) return
+     let live = true
+     setRead({ visit, state: 'loading', data: null, error: null })
+     fetch('/api/console/dispatch').then(async response => {
+@@ -294,8 +298,8 @@
+     })
+     return () => { live = false }
+   }, [acted, visit])
+-  if (visit.revoked) return <section ref={surface} className="dispatch" aria-label="Dispatch — pages and assignments">
+-    <p className="escrefused" role="status" tabIndex={-1} ref={sessionStatus}><b>the dispatch lane could not be read</b>{` — ${sessionUnavailable}`}</p>
++  if (visit.revoked || !seat) return <section ref={surface} className="dispatch" aria-label="Dispatch — pages and assignments">
++    <p className="escrefused" role="status" tabIndex={-1} ref={sessionStatus}><b>the dispatch lane could not be read</b>{` — ${visit.revoked ? sessionUnavailable : GUARDED_ADMISSION}`}</p>
+   </section>
+   const data = read.visit === visit ? read.data : null
+   const refused = read.visit === visit ? read.error : null
+--- a/web/src/console/Dispatch.test.tsx
++++ b/web/src/console/Dispatch.test.tsx
+@@ -102,26 +102,26 @@
+ })
+ 
+ describe('Dispatch read truths retained', () => {
+-  it('paints no loading fiction', () => { vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {})); const ui = render(<Dispatch />); expect(ui.container.innerHTML).toBe('') })
++  it('paints no loading fiction', () => { vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {})); const ui = render(<Dispatch seat={SEAT} />); expect(ui.container.innerHTML).toBe('') })
+   it.each([null, {}, { pages: [] }, { assignments: [] }, false])('refuses incomplete successful reads: %j', async body => {
+-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(body)); const ui = render(<Dispatch />)
++    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(body)); const ui = render(<Dispatch seat={SEAT} />)
+     expect((await ui.findByRole('status')).textContent).toContain('the read answered with no record')
+     expect(ui.queryByText(/Nothing waits/)).toBeNull()
+   })
+   it.each([401, 503])('keeps failed read %s out of calm', async status => {
+-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({ detail: 'unavailable' }, status)); const ui = render(<Dispatch />)
++    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({ detail: 'unavailable' }, status)); const ui = render(<Dispatch seat={SEAT} />)
+     await ui.findByText('the dispatch lane could not be read'); expect(ui.queryByText(/Nothing waits/)).toBeNull()
+   })
+   it('shows calm only for both empty arrays and no unknown act', async () => {
+     vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(lane({ pages: [], assignments: [] })))
+-    const ui = render(<Dispatch />); await ui.findByText(/Nothing waits/)
+-  })
+-  it('renders complete rows, stale only from the server mark, and no acting controls without a seat', async () => {
++    const ui = render(<Dispatch seat={SEAT} />); await ui.findByText(/Nothing waits/)
++  })
++  it('renders complete rows and marks stale only from the server record for a witnessed seat', async () => {
+     vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(lane({ pages: [page({ stale_sealed_at: TIME })] })))
+-    const ui = render(<Dispatch />); await ui.findByText('escalation_task')
++    const ui = render(<Dispatch seat={SEAT} />); await ui.findByText('escalation_task')
+     expect(ui.container.querySelectorAll('.esc.high')).toHaveLength(1)
+-    expect(ui.getByText('oncall-night')).toBeTruthy(); expect(ui.getByText('facilities-day')).toBeTruthy()
+-    expect(ui.queryAllByRole('button')).toHaveLength(0)
++    expect(ui.getByText('oncall-night')).toBeTruthy(); expect(ui.getAllByText('facilities-day').length).toBeGreaterThan(0)
++    expect(ui.getByRole('button', {name:'Review page acknowledgment'})).toBeTruthy()
+   })
+ })
+ 
+@@ -460,12 +460,12 @@
+     expect(ui.queryByText(/Nothing waits/)).toBeNull()
+     expect(finalCalls(ui.fetch)).toHaveLength(2)
+   })
+-  it('refetches a prior 401 when the signed-in seat arrives', async () => {
++  it('waits to read until a full signed-in seat arrives', async () => {
+     let reads = 0
+-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ++reads === 1 ? response({ detail: 'signed out' }, 401) : response(lane()))
++    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => (reads++, response(lane())))
+     const ui = render(<Dispatch seat={null} />); await ui.findByText('the dispatch lane could not be read')
+     ui.rerender(<Dispatch seat={SEAT} />)
+-    await ui.findByRole('button', { name: names.page_ack[0] }); expect(reads).toBe(2)
++    await ui.findByRole('button', { name: names.page_ack[0] }); expect(reads).toBe(1)
+   })
+   it('logout immediately hides cached rows and a late successful act under the old seat', async () => {
+     const pending = deferred<Response>(); let reads = 0
+--- a/web/src/console/Escalations.tsx
++++ b/web/src/console/Escalations.tsx
+@@ -1,5 +1,7 @@
+ import { isActionRefusal } from './actionResponse'
+ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
++import {validSeat, GUARDED_ADMISSION} from './consoleSession'
++import type {SessionBoundary} from './consoleSession'
+ import { ReviewConfirm } from './ReviewConfirm'
+ import type { ConfirmationResult } from './ReviewConfirm'
+ 
+@@ -449,8 +451,9 @@
+     closed:0, closedBy:null, completion:null}
+ }
+ 
+-export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
+-  const identity = JSON.stringify(seat ? actorValues(seat) : null)
++export function Escalations({ seat: suppliedSeat = null, sessionVersion = 0, onUnauthorized }: { seat?: Seat | null } & SessionBoundary = {}) {
++  const seat = validSeat(suppliedSeat) ? suppliedSeat : null
++  const identity = JSON.stringify([seat ? actorValues(seat) : null, sessionVersion])
+   const [lane, setLane] = useState(() => emptyLane(identity))
+   // Reset during render so no cached person row is painted under a changed
+   // identity. A fresh scope also distinguishes leaving and returning to the
+@@ -461,14 +464,22 @@
+   const data = current ? lane.data : null
+   const refused = current ? lane.refused : null
+   const completion = current && lane.qualified ? lane.completion : null
+-  const onSessionRefused = useCallback((focus = true) => {
++  const liveScope = useRef(scope), alive = useRef(true)
++  liveScope.current = scope
++  const surface = useRef<HTMLElement>(null), removedFocus = useRef<Element | null>(null)
++  useEffect(() => {alive.current = true; return () => {alive.current = false}}, [])
++  const onSessionRefused = useCallback((_focus = true) => {
++    if (!alive.current || liveScope.current !== scope) return
++    liveScope.current = {}
++    removedFocus.current = surface.current?.contains(document.activeElement) ? document.activeElement : null
+     // A fresh revoked scope invalidates pending reads as well as cached rows.
+     // Only an observed identity visit may start another read; a late action
+     // result cannot silently restore this refused visit's access.
+     setLane(previous => previous.scope !== scope ? previous : {
+-      ...emptyLane(previous.identity), revoked:true, refused:SESSION_REQUIRED, focusRefusal:focus,
++      ...emptyLane(previous.identity), revoked:true, refused:SESSION_REQUIRED, focusRefusal:true,
+     })
+-  }, [scope])
++    onUnauthorized?.()
++  }, [scope, onUnauthorized])
+   const attempts = useRef(new Map<string, ContactAttempt>())
+   const [, redrawAttempts] = useState(0)
+   const runAttempt = useCallback<RunAttempt>((review, owner, send) => {
+@@ -514,7 +525,8 @@
+   const completionNode = useRef<HTMLParagraphElement>(null)
+   const refusalNode = useRef<HTMLParagraphElement>(null)
+   useLayoutEffect(() => {
+-    if (lane.focusRefusal) refusalNode.current?.focus()
++    const prior = removedFocus.current; removedFocus.current = null
++    if (lane.focusRefusal && prior && !prior.isConnected && document.activeElement === document.body) refusalNode.current?.focus()
+   }, [scope, lane.focusRefusal])
+   const onResolved = useCallback((actorName: string) => {
+     // Candidate truthful result/status copy; two D10 classifications owed.
+@@ -527,7 +539,7 @@
+   }, [closed, scope])
+ 
+   useEffect(() => {
+-    if (lane.revoked) return
++    if (lane.revoked || !seat) return
+     let live = true
+     // Cleared before the re-read so a close that lands and a re-read that
+     // then FAILS cannot render the old queue beside an admission that it
+@@ -585,6 +597,8 @@
+ 
+   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
+   // materializes when the read lands. No spinner, no skeleton.
++  if (!seat) return <section className="escalations" ref={surface} aria-label="Unreached — the last inch"><p className="escrefused" role="status"><b>the last inch could not be read from this seat</b>{` — ${GUARDED_ADMISSION}`}</p></section>
++
+   if (!data && !refused && !completion && detachedAttempts.length === 0) return null
+ 
+   return (
+@@ -593,7 +607,7 @@
+     // same miss A43 found on the quarantine card, one surface over. Its twin
+     // `quarantine:aria` got his cite last night; this one gets it now.
+     // A44 esc:aria · A44-RAT 2026-08-16
+-    <section className="escalations" aria-label="Unreached — the last inch">
++    <section ref={surface} className="escalations" aria-label="Unreached — the last inch">
+       {completion && <p className="escactstatus" ref={completionNode}
+         role="status" tabIndex={-1}>{completion}</p>}
+       {detachedAttempts.map(attempt => <p className="refused" role="status"
+--- a/web/src/console/Escalations.test.tsx
++++ b/web/src/console/Escalations.test.tsx
+@@ -50,7 +50,7 @@
+   )
+   return render(
+     <main className="console">
+-      <Escalations />
++      <Escalations seat={SEAT} />
+     </main>,
+   )
+ }
+@@ -93,7 +93,7 @@
+     <main className="console"><Escalations seat={seat} /></main>,
+   )
+   await waitFor(() =>
+-    expect(view.container.querySelector('.esccard')).toBeTruthy())
++    expect(view.container.querySelector(seat ? '.esccard' : '.escrefused')).toBeTruthy())
+   return { ...view, calls }
+ }
+ 
+@@ -110,7 +110,7 @@
+     vi.spyOn(globalThis, 'fetch')
+       .mockReturnValue(new Promise<Response>(() => {}))
+     const { container } = render(
+-      <main className="console"><Escalations /></main>,
++      <main className="console"><Escalations seat={SEAT} /></main>,
+     )
+     expect(container.querySelector('.escalations')).toBeNull()
+     expect(container.querySelector('[role="progressbar"]')).toBeNull()
+@@ -308,8 +308,9 @@
+     const view = await withAct(null)
+     expect(view.queryByRole('button')).toBeNull()
+     expect(view.container.querySelector('.reasonin')).toBeNull()
+-    expect(view.container.textContent).toContain('Asking is free')
+-    expect(view.container.textContent).toContain('esc-to-close')
++    expect(view.container.textContent).toContain('a verified operator identity is required')
++    expect(view.container.textContent).not.toContain('esc-to-close')
++    expect(view.calls).toHaveLength(0)
+   })
+ 
+   it('requires a visible reason and never starts on pointer-down or time passage', async () => {
+@@ -405,7 +406,7 @@
+     'invalidates an open review when the observed actor %s changes', async (field) => {
+       const view = await withAct()
+       const final = await open(view) as HTMLButtonElement
+-      view.rerender(<main className="console"><Escalations seat={{ ...SEAT, [field]: `${SEAT[field]}-changed` }} /></main>)
++      view.rerender(<main className="console"><Escalations seat={{ ...SEAT, [field]: field === 'operator_id' || field === 'tenant_id' ? '00000000-0000-4000-8000-000000000093' : `${SEAT[field]}-changed` }} /></main>)
+       // The identity-scoped lane now removes cached person context entirely.
+       // A detached old control is also unavailable; it need not stay painted
+       // merely to expose a disabled property to this component witness.
+--- a/web/src/console/EscalationsRetention.test.tsx
++++ b/web/src/console/EscalationsRetention.test.tsx
+@@ -152,7 +152,7 @@
+ })
+ 
+ describe('read identity changes invalidate cached contact data', () => {
+-  it('refreshes an initially signed-out read after the witnessed seat arrives',async () => {
++  it('reads only after the witnessed seat arrives',async () => {
+     let signedIn = false
+     const fetcher = vi.spyOn(globalThis,'fetch').mockImplementation(async () =>
+       signedIn ? json({escalations:tasks}) : new Response('{}',{status:401}))
+@@ -161,7 +161,7 @@
+     signedIn = true
+     view.rerender(<Escalations seat={actor}/>)
+     await view.findByText('example-member-1',{selector:'.escwho'})
+-    expect(fetcher).toHaveBeenCalledTimes(2)
++    expect(fetcher).toHaveBeenCalledTimes(1)
+   })
+ 
+   it('hides cached task identity and late attempt results when the seat signs out',async () => {
+@@ -236,7 +236,6 @@
+     let finishOld!: (response: Response) => void
+     const oldRead = new Promise<Response>(resolve => {finishOld = resolve})
+     const fetcher = vi.spyOn(globalThis,'fetch').mockReturnValueOnce(oldRead)
+-      .mockResolvedValueOnce(new Response('{}',{status:401}))
+       .mockResolvedValue(json({escalations:[tasks[1]]}))
+     const view = render(<Escalations seat={actor}/>)
+     view.rerender(<Escalations seat={null}/>)
+@@ -246,7 +245,7 @@
+     await act(async () => finishOld(json({escalations:[tasks[0]]})))
+     expect(view.queryByText('example-member-1')).toBeNull()
+     expect(view.getByText('example-member-2',{selector:'.escwho'})).toBeTruthy()
+-    expect(fetcher).toHaveBeenCalledTimes(3)
++    expect(fetcher).toHaveBeenCalledTimes(2)
+   })
+ 
+   it.each(['review','final'] as const)('redacts all cached task context after an action %s returns 401',async stage => {
+--- a/web/src/console/ConsoleShell.tsx
++++ b/web/src/console/ConsoleShell.tsx
+@@ -1,4 +1,4 @@
+-import { useCallback, useEffect, useRef, useState } from 'react'
++import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+ 
+ import './console-tokens.css'
+ import './console-shell.css'
+@@ -91,11 +91,12 @@
+     })()
+   }, [])
+   useEffect(() => { refresh(); return () => { generation.current++ } }, [refresh])
+-  const revoke = (expected: number) => {
+-    if (expected !== generation.current) return
++  const revoke = useCallback((expected: number) => {
++    if (expected !== generation.current) return false
+     const next = ++generation.current
+     setSeat({ at: 'error', generation: next })
+-  }
++    return true
++  }, [])
+   return { seat, refresh, revoke }
+ }
+ 
+@@ -245,8 +246,20 @@
+ export function ConsoleShell() {
+   const card = askedCard()
+   const { seat, refresh, revoke } = useSeat()
++  const shell = useRef<HTMLElement>(null), recovery = useRef<HTMLButtonElement>(null)
++  const removedFocus = useRef<Element | null>(null)
++  const onUnauthorized = useCallback(() => {
++    const prior = shell.current?.contains(document.activeElement) ? document.activeElement : null
++    if (revoke(seat.generation)) removedFocus.current = prior
++  }, [revoke, seat.generation])
++  useLayoutEffect(() => {
++    const prior = removedFocus.current; removedFocus.current = null
++    // Child recovery wins. Only the exact removed control can ask the Shell
++    // to recover otherwise-lost focus; unrelated surviving focus stays put.
++    if (seat.at === 'error' && prior && !prior.isConnected && document.activeElement === document.body) recovery.current?.focus()
++  }, [seat])
+   return (
+-    <main className="console">
++    <main className="console" ref={shell}>
+       {/* STRIP 1 · THE NON-PRODUCTION MARKER — L274, verbatim.
+           DESIGN.md §6 records that this strip "is rendered NOWHERE in
+           web/src" and that its three tokens were cured (§11-A2) BEFORE it
+@@ -336,7 +349,7 @@
+               from this prop. (This read is itself gated (R3), so a signed-out
+               browser meets the amber admission rather than a row; the prop
+               still travels because the seat can go while the page is open.) */}
+-          <Escalations seat={seat.at === 'in' ? seat.who : null} />
++          <Escalations seat={seat.at === 'in' ? seat.who : null} sessionVersion={seat.generation} onUnauthorized={onUnauthorized} />
+           {/* WHAT THE MACHINE DESTROYED stands SECOND, and the order is a
+               decision rather than a layout accident. Founder ruling C5-8 (the
+               fifth council, 2026-08-14) put the quarantine here — *"§11-A42:
+@@ -358,7 +371,7 @@
+               overrules the machine, and a row offers no ceremony at all when
+               nobody is signed in (DON'T 11). It is only a LABEL — the
+               operator the server records comes from the signed cookie. */}
+-          <Quarantine seat={seat.at === 'in' ? seat.who : null} />
++          <Quarantine seat={seat.at === 'in' ? seat.who : null} sessionVersion={seat.generation} onUnauthorized={onUnauthorized} />
+           {/* SCREEN 2 · STORM — the operator queue, drawn whole (LOCKED by
+               the founder 2026-08-11 "build it"; landed R-4, 2026-08-28:
+               GET /api/console/queue, §10's read, BUILT server-side since
+@@ -403,9 +416,9 @@
+               offers no ceremony at all when nobody is signed in (DON'T 11).
+               It is only a LABEL — the name the server records comes from
+               the signed cookie, never from this prop. */}
+-          <Dispatch seat={seat.at === 'in' ? seat.who : null} />
++          <Dispatch seat={seat.at === 'in' ? seat.who : null} sessionVersion={seat.generation} onUnauthorized={onUnauthorized} />
+           {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
+-          {seat.at === 'error' && <button type="button" className="ghost" onClick={refresh}>Reload operator session</button>}
++          {seat.at === 'error' && <button ref={recovery} type="button" className="ghost" onClick={refresh}>Reload operator session</button>}
+           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
+               a human: the panel shows WHO will sign, and shows no signature
+               affordance at all when nobody is signed in (DON'T 11). It is
+@@ -414,7 +427,7 @@
+           {card && (
+             <CaseRoom
+               cardId={card}
+-              seat={seat.at === 'in' ? seat.who : null}
++              seat={seat.at === 'in' ? seat.who : null} sessionVersion={seat.generation} onUnauthorized={onUnauthorized}
+             />
+           )}
+           {/* THE SEAT TRAVELS INTO THE LEDGER SINCE C2-3, and for a reason
+@@ -445,8 +458,8 @@
+               prop. (This read is itself gated, born beside its two new
+               acts, so a signed-out browser meets the amber admission
+               rather than a row.) */}
+-          {card && <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
+-          {card && <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
++          {card && <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} sessionVersion={seat.generation} onUnauthorized={onUnauthorized} />}
++          {card && <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} sessionVersion={seat.generation} onUnauthorized={onUnauthorized} />}
+           {/* THE SEAT TRAVELS INTO THE RAIL SINCE R2, for the case-room's own
+               reason: the `Sends` row now carries the FREEZE SWITCH, the act
+               names the human who throws it, and a rail offers no ceremony at
+@@ -455,7 +468,7 @@
+               from this prop. The READ above it stands regardless: the
+               acting-plane guard gates acts, never reads. */}
+           <CampusSends seat={seat.at === 'in' ? seat.who : null} sessionVersion={seat.generation}
+-            onUnauthorized={() => revoke(seat.generation)} />
++            onUnauthorized={onUnauthorized} />
+         </div>
+       </div>
+     </main>
+--- a/web/src/console/Holds.tsx
++++ b/web/src/console/Holds.tsx
+@@ -1,4 +1,9 @@
+-import { useCallback, useEffect, useRef, useState } from 'react'
++import { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react'
++
++import {GUARDED_ADMISSION, useGuardedSession} from './consoleSession'
++import type {Seat, SessionBoundary} from './consoleSession'
++export type {Seat} from './consoleSession'
++const SessionRefusal = createContext<(() => void) | undefined>(undefined)
+ 
+ import { hasVisibleCharacter } from './reason'
+ 
+@@ -132,7 +137,7 @@
+  *  deliberately NOT imported from one (reaching into a sibling component is
+  *  the coupling the house declines). A LABEL ONLY: the name the server
+  *  records comes from the signed cookie, and nothing here can name one. */
+-export type Seat = { handle: string; display_name: string }
++// A full witnessed seat comes from the Shell; a display label is not admission.
+ 
+ /** THE ELAPSED AGE — the siblings' helper, body-identical (NaN gives '',
+  *  clamped at 0, LARGEST UNIT ONLY; `Escalations.tsx` carries the whole
+@@ -234,12 +239,13 @@
+ /** One act's POST, the siblings' wire shape: the server's own `detail`
+  *  surfaced whole (§7.3 — never narrowed), a machine fallback only when a
+  *  response carries no sentence at all (⚑ build-authored fallbacks). */
+-async function post(url: string, body: unknown, fallback: string) {
++async function post(url: string, body: unknown, fallback: string, onUnauthorized?: () => void) {
+   const r = await fetch(url, {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+     body: JSON.stringify(body),
+   })
++  if (r.status === 401) onUnauthorized?.()
+   if (!r.ok) {
+     const parsed = await r.json().catch(() => null)
+     // A validation 422's detail is a LIST, not a sentence — only a string
+@@ -275,13 +281,14 @@
+   const [sending, setSending] = useState(false)
+   const [refused, setRefused] = useState<string | null>(null)
+   const ready = hasVisibleCharacter(reason) && !sending
++  const onUnauthorized = useContext(SessionRefusal)
+   async function commit() {
+     setSending(true)
+     setRefused(null)
+     try {
+       // The reason is the body's ONE fact — the human is the session's
+       // witnessed operator, and every one of these bodies FORBIDS extras.
+-      await post(url, { reason }, 'the act was refused')
++      await post(url, { reason }, 'the act was refused', onUnauthorized)
+       onActed()
+     } catch (err) {
+       setRefused((err as Error).message)
+@@ -547,25 +554,32 @@
+ }
+ 
+ export function Holds(
+-  { cardId, seat = null }: { cardId: string; seat?: Seat | null },
++  { cardId, seat: suppliedSeat = null, sessionVersion = 0, onUnauthorized }: { cardId: string; seat?: Seat | null } & SessionBoundary,
+ ) {
+-  const [data, setData] = useState<CardHolds | null>(null)
++  const {seat, visit, current, revoke} = useGuardedSession(suppliedSeat, sessionVersion, onUnauthorized, cardId)
++  const [stored, setData] = useState<CardHolds | null>(null)
++  const readVisit = useRef(visit)
++  const data = seat && readVisit.current === visit ? stored : null
+   const [refused, setRefused] = useState<string | null>(null)
+   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
+   // precedent): what the surface then shows is the RECORD's answer to what
+   // still holds, read back from the wire.
+   const [acted, setActed] = useState(0)
+-  const onActed = useCallback(() => setActed((n) => n + 1), [])
++  const onActed = useCallback(() => {if (current()) setActed((n) => n + 1)}, [current])
+ 
+   useEffect(() => {
++    if (!seat) return
+     let live = true
+     // Cleared before the re-read so an act that lands and a re-read that
+     // then FAILS cannot render the old holds beside an admission that they
+     // could not be read.
++    readVisit.current = visit
+     setData(null)
+     setRefused(null)
+     fetch(`/api/console/cards/${cardId}/holds`)
+       .then(async (r) => {
++        if (!live || !current()) return
++        if (r.status === 401) revoke()
+         if (r.ok) return r.json()
+         // The read is gated (born beside its acts), so 401 is an ordinary
+         // answer meaning one specific thing: this browser has no witnessed
+@@ -582,7 +596,7 @@
+       // overlay. A body that parses but is not that shape answered nothing
+       // in the contract; admit it rather than crash or blank.
+       .then((got) => {
+-        if (!live) return
++        if (!live || !current()) return
+         const h = got as CardHolds
+         if (h && typeof h.overlay === 'string'
+             && Array.isArray(h.live_overlays)
+@@ -594,13 +608,14 @@
+           setRefused('the read answered with no record')
+         }
+       })
+-      .catch((err: Error) => { if (live) setRefused(err.message) })
++      .catch((err: Error) => { if (live && current()) setRefused(err.message) })
+     return () => { live = false }
+-  }, [cardId, acted])
++  }, [cardId, acted, visit, current, revoke])
+ 
+   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
+   // materializes when the read lands. No spinner, no skeleton.
+-  if (!data && !refused) return null
++  if (!seat) return <section className="holds" aria-label="What holds this card open"><p className="escrefused" role="status"><b>what holds this card open could not be read</b>{` — ${GUARDED_ADMISSION}`}</p></section>
++  if (!data && (!refused || readVisit.current !== visit)) return null
+ 
+   // THE OVERLAY IS A HOLD ONLY WHEN THE STATESPEC SAYS SO, and the read
+   // carries that set so this file keeps no copy of `OVERLAY_LIVE`.
+@@ -612,8 +627,8 @@
+ 
+   return (
+     // ⚑ the section's name to a screen-reader user.
+-    <section className="holds" aria-label="What holds this card open">
+-      {refused && (
++    <SessionRefusal.Provider value={revoke}><section className="holds" aria-label="What holds this card open">
++      {readVisit.current === visit && refused && (
+         // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
+         // calm: an unreadable card reported as free would be the false calm
+         // the covenant refuses. ⚑ the lead.
+@@ -689,6 +704,6 @@
+           ))}
+         </div>
+       )}
+-    </section>
++    </section></SessionRefusal.Provider>
+   )
+ }
+--- a/web/src/console/Ledger.tsx
++++ b/web/src/console/Ledger.tsx
+@@ -1,4 +1,8 @@
+-import { useEffect, useState } from 'react'
++import { useEffect, useRef, useState } from 'react'
++
++import {GUARDED_ADMISSION, useGuardedSession} from './consoleSession'
++import type {Seat, SessionBoundary} from './consoleSession'
++export type {Seat} from './consoleSession'
+ 
+ import { sentence } from './lexicon'
+ 
+@@ -179,20 +183,28 @@
+  *  down rather than re-fetched: the masthead already asked. The shape
+  *  `CaseRoom.tsx` and `Escalations.tsx` already take, for the same reason,
+  *  declared locally by the same house rule they follow. */
+-export type Seat = { handle: string; display_name: string }
++// The ledger route is guarded (2026-08-27); historical public-read comments
++// below are not the current admission contract.
+ 
+ export function Ledger(
+-  { cardId, seat = null }: { cardId: string; seat?: Seat | null },
++  { cardId, seat: suppliedSeat = null, sessionVersion = 0, onUnauthorized }: { cardId: string; seat?: Seat | null } & SessionBoundary,
+ ) {
+-  const [led, setLed] = useState<CardLedger | null>(null)
++  const {seat, visit, current, revoke} = useGuardedSession(suppliedSeat, sessionVersion, onUnauthorized, cardId)
++  const [stored, setLed] = useState<CardLedger | null>(null)
++  const readVisit = useRef(visit)
++  const led = seat && readVisit.current === visit ? stored : null
+   const [refused, setRefused] = useState<string | null>(null)
+ 
+   useEffect(() => {
++    if (!seat) return
+     let live = true
++    readVisit.current = visit
+     setLed(null)
+     setRefused(null)
+     fetch(`/api/console/cards/${cardId}/ledger`)
+       .then(async (r) => {
++        if (!live || !current()) return
++        if (r.status === 401) {revoke(); return}
+         if (r.ok) return r.json()
+         // THE REFUSAL CARRIES ITS OWN REASON, and the reason is the
+         // server's, not one this surface guessed (§7.3: mark + reason,
+@@ -207,22 +219,23 @@
+       // blank forever wearing the appearance reserved for a read still in
+       // flight — `ConsoleShell.tsx` meets the identical case on the rail.
+       .then((l) => {
+-        if (!live) return
++        if (!live || !current()) return
+         if (l) setLed(l as CardLedger)
+         else setRefused('the read answered with no record')
+       })
+-      .catch((e: Error) => { if (live) setRefused(e.message) })
++      .catch((e: Error) => { if (live && current()) setRefused(e.message) })
+     return () => { live = false }
+-  }, [cardId])
++  }, [cardId, visit, current, revoke])
+ 
+   // LOADING IS NOTHING (§7.2, DON'T 10). No spinner exists in this product
+   // and a skeleton would mimic entries that may not exist; the shell is
+   // already painted and this column materializes when the read lands.
+-  if (!led && !refused) return null
++  if (!seat) return <section className="ledgrid"><div className="who" role="status"><b>✕ no ledger</b>{` — ${GUARDED_ADMISSION}`}</div></section>
++  if (!led && (!refused || readVisit.current !== visit)) return null
+ 
+   return (
+     <section className="ledgrid">
+-      {refused && (
++      {readVisit.current === visit && refused && (
+         // A QUIET MARK AND A REASON — never alarm. A read that was refused
+         // is the system behaving (§7.3); the alarm register belongs to the
+         // chain having broken, which is a different fact entirely.
+--- a/web/src/console/Quarantine.tsx
++++ b/web/src/console/Quarantine.tsx
+@@ -1,4 +1,9 @@
+-import { useCallback, useEffect, useRef, useState } from 'react'
++import { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react'
++
++import {GUARDED_ADMISSION, useGuardedSession} from './consoleSession'
++import type {Seat, SessionBoundary} from './consoleSession'
++export type {Seat} from './consoleSession'
++const SessionRefusal = createContext<(() => void) | undefined>(undefined)
+ 
+ import { hasVisibleCharacter } from './reason'
+ 
+@@ -111,7 +116,7 @@
+  *  `age()` makes one file over). It is a LABEL ONLY — the operator the
+  *  server records comes from the signed cookie, and nothing in this file can
+  *  name one. */
+-export type Seat = { handle: string; display_name: string }
++// A full witnessed seat comes from the Shell; a display label is not admission.
+ 
+ /** THE ELAPSED AGE, `Escalations.tsx`'s helper for its own reason: a bare
+  *  HH:MM clock on a standing queue reads like a time TODAY, so a three-day-old
+@@ -164,6 +169,7 @@
+   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+ 
+   const ready = hasVisibleCharacter(reason) && !sending
++  const onUnauthorized = useContext(SessionRefusal)
+   const stop = useCallback(() => {
+     if (timer.current !== null) clearTimeout(timer.current)
+     timer.current = null
+@@ -187,6 +193,7 @@
+           body: JSON.stringify({ reason }),
+         },
+       )
++      if (r.status === 401) onUnauthorized?.()
+       if (!r.ok) {
+         const body = await r.json().catch(() => null)
+         // The server's own sentence, never narrowed (§7.3: mark + reason).
+@@ -368,18 +375,13 @@
+   )
+ }
+ 
+-// A guarded read belongs to one seated identity visit. Changing that identity
+-// discards the old component and its requests before any of its data can paint.
+-export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
+-  if (!seat) return <section className="quarantine" aria-label="Destroyed — what the machine could not process">
+-    <p className="escrefused" role="status"><b>what the machine destroyed could not be read from this seat</b>
+-      {' — a verified operator identity is required to read this record'}</p>
+-  </section>
+-  return <QuarantineVisit key={JSON.stringify(seat)} seat={seat}/>
+-}
+-
+-function QuarantineVisit({ seat }: { seat: Seat }) {
+-  const [data, setData] = useState<OpenQuarantine | null>(null)
++// The parent survives session changes; the guarded read and legacy callbacks
++// belong to an exact visit. This does not qualify legacy re-admission recovery.
++export function Quarantine({ seat: suppliedSeat = null, sessionVersion = 0, onUnauthorized }: { seat?: Seat | null } & SessionBoundary = {}) {
++  const {seat, visit, current, revoke} = useGuardedSession(suppliedSeat, sessionVersion, onUnauthorized)
++  const [stored, setData] = useState<OpenQuarantine | null>(null)
++  const readVisit = useRef(visit)
++  const data = seat && readVisit.current === visit ? stored : null
+   const [refused, setRefused] = useState<string | null>(null)
+   // A RE-READ AFTER THE ACT, not a local state patch (the `Escalations.tsx`
+   // precedent): the list the surface then shows is the RECORD's answer to
+@@ -389,20 +391,27 @@
+   // row it belongs to is gone by then. Only `overflowed` is shown: it is the
+   // fact the operator would otherwise have to assume away.
+   const [queued, setQueued] = useState(false)
++  const queuedVisit = useRef(visit)
+   const onReadmitted = useCallback((disposition: string) => {
++    if (!current()) return
++    queuedVisit.current = visit
+     setQueued(disposition === 'overflowed')
+     setDone((n) => n + 1)
+-  }, [])
++  }, [current])
+ 
+   useEffect(() => {
++    if (!seat) return
+     let live = true
+     // Cleared before the re-read so an act that lands and a re-read that then
+     // FAILS cannot render the old list beside an admission that it could not
+     // be read (the `Escalations.tsx` precedent).
++    readVisit.current = visit
+     setData(null)
+     setRefused(null)
+     fetch('/api/console/quarantine')
+       .then(async (r) => {
++        if (!live || !current()) return
++        if (r.status === 401) revoke()
+         if (r.ok) return r.json()
+         // C4-3 gated this read (*"behind require_operator"*), so 401 is an
+         // expected answer and it means something specific: not that the read
+@@ -427,7 +436,7 @@
+       // silent blank is DON'T 6 on a surface whose whole job is to stop a
+       // destroyed report being invisible.
+       .then((d) => {
+-        if (!live) return
++        if (!live || !current()) return
+         if (d && Array.isArray((d as OpenQuarantine).quarantined)) {
+           setData(d as OpenQuarantine)
+         } else {
+@@ -435,20 +444,21 @@
+           setRefused('the read answered with no record')
+         }
+       })
+-      .catch((err: Error) => { if (live) setRefused(err.message) })
++      .catch((err: Error) => { if (live && current()) setRefused(err.message) })
+     return () => { live = false }
+-  }, [done])
++  }, [done, visit, current, revoke])
+ 
+   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
+   // materializes when the read lands. No spinner, no skeleton.
+-  if (!data && !refused) return null
++  if (!seat) return <section className="quarantine" aria-label="Destroyed — what the machine could not process"><p className="escrefused" role="status"><b>what the machine destroyed could not be read from this seat</b>{` — ${GUARDED_ADMISSION}`}</p></section>
++  if (!data && (!refused || readVisit.current !== visit)) return null
+ 
+   return (
+     // THE SURFACE'S NAME to a screen-reader user, and a sighted reader
+     // never meets it. Ratified in Round 3 — no register had ever carried it.
+     // A43 quarantine:aria · A43-RAT 2026-08-15
+-    <section className="quarantine" aria-label="Destroyed — what the machine could not process">
+-      {refused && (
++    <SessionRefusal.Provider value={revoke}><section className="quarantine" aria-label="Destroyed — what the machine could not process">
++      {readVisit.current === visit && refused && (
+         // §7.3 / DON'T 2 — an amber admission (Voice 3 limit), NEVER the calm
+         // and NEVER alarm. A surface that showed calm because the read failed
+         // would be saying "nothing was destroyed", the most dangerous
+@@ -460,7 +470,7 @@
+         </p>
+       )}
+ 
+-      {queued && (
++      {queuedVisit.current === visit && queued && (
+         // THE ACT'S OWN ANSWER, KEPT HONEST. `qqueued` is the ONE class this
+         // file adds and it is deliberately UNSTYLED — every pixel comes from
+         // `escrefused`, the section's own amber admission. It exists so this
+@@ -502,6 +512,6 @@
+           ))}
+         </div>
+       )}
+-    </section>
++    </section></SessionRefusal.Provider>
+   )
+ }
+--- a/web/src/console/Quarantine.test.tsx
++++ b/web/src/console/Quarantine.test.tsx
+@@ -39,7 +39,7 @@
+ import type { OpenQuarantine, Quarantined, Seat } from './Quarantine'
+ 
+ const QID = 'cccccccc-0000-4000-8000-000000000001'
+-const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
++const SEAT: Seat = { operator_id:'bbbbbbbb-0000-4000-8000-000000000001', tenant_id:'cccccccc-0000-4000-8000-000000000001', seat:'Example Campus · Dean Rivera', handle: 'dean-rivera', display_name: 'Dean Rivera' }
+ /** The P1's own row, verbatim from `test_console_quarantine.py`'s fixture:
+  *  a lawful emergency SMS filed under a reason FALSE about it. */
+ const P1_REASON = 'undrainable intake_overflow row: ValueError'
+@@ -288,8 +288,8 @@
+       { detail: 'this seat has no witnessed session' }, 401)
+     await waitFor(() =>
+       expect(container.querySelector('.escrefused')).toBeTruthy())
+-    expect(container.textContent).toContain('no operator is signed in')
+-    expect(container.textContent).toContain('witnessed seat')
++    expect(container.textContent).toContain('a verified operator identity is required')
++    expect(container.textContent).toContain('required to read this record')
+     expect(container.textContent).not.toContain('destroyed nothing')
+     expect(container.querySelector('.esccalm')).toBeNull()
+     expect(container.querySelector('.breakage')).toBeNull()
+--- /dev/null
++++ b/web/src/console/consoleSession.ts
+@@ -0,0 +1,34 @@
++import {useCallback, useEffect, useRef, useState} from 'react'
++import {actorKey, validSeat} from './freezeReview'
++import type {Seat} from './freezeReview'
++export type {Seat} from './freezeReview'
++
++// The Shell owns the generation and revocation decision. The callback belongs
++// to the originating generation; it is not permission to act or a fresh login.
++export type SessionBoundary = {sessionVersion?: number; onUnauthorized?: () => void}
++export const GUARDED_ADMISSION = 'a verified operator identity is required to read this record'
++export {validSeat}
++
++type Visit = {identity: string; version: number; target: string; revoked: boolean}
++// The three legacy guarded readers need the same read/callback lifetime. Their
++// action protocols are unchanged and are not qualified by this read boundary.
++export function useGuardedSession(supplied: Seat | null, version: number, onUnauthorized?: () => void, target = '') {
++  const seat = validSeat(supplied) ? supplied : null
++  const identity = actorKey(seat)
++  const ref = useRef<Visit>({identity, version, target, revoked:false})
++  if (ref.current.identity !== identity || ref.current.version !== version || ref.current.target !== target) {
++    ref.current = {identity, version, target, revoked:false}
++  }
++  const visit = ref.current
++  const mounted = useRef(true)
++  const [, redraw] = useState(0)
++  useEffect(() => {mounted.current = true; return () => {mounted.current = false}}, [])
++  const current = useCallback(() => mounted.current && ref.current === visit && !visit.revoked && seat !== null, [visit, seat])
++  const revoke = useCallback(() => {
++    if (!current()) return
++    visit.revoked = true
++    redraw(n => n + 1)
++    onUnauthorized?.()
++  }, [visit, current, onUnauthorized])
++  return {seat:visit.revoked ? null : seat, visit, current, revoke}
++}
+--- /dev/null
++++ b/web/src/console/SessionPropagation.test.tsx
+@@ -0,0 +1,30 @@
++import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react'
++import {afterEach, expect, it, vi} from 'vitest'
++import {ConsoleShell} from './ConsoleShell'
++import {ACTOR, deferred, posture, response} from './freezeFixtures'
++const CARD='00000000-0000-4000-8000-000000000041'
++afterEach(()=>{cleanup();vi.restoreAllMocks();window.history.replaceState({},'', '/')})
++it('current Dispatch review401 revokes Shell and guarded siblings before its body parses',async()=>{
++ const body=deferred<unknown>();const json=vi.fn(()=>body.promise)
++ const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async(input,init)=>{
++  const url=String(input)
++  if(url.endsWith('/whoami'))return response(ACTOR)
++  if(url.endsWith('/send-posture'))return response(posture())
++  if(url.endsWith('/assign-review'))return {status:401,ok:false,json} as unknown as Response
++  if(url.endsWith('/dispatch'))return response({pages:[],assignments:[]})
++  if(url.endsWith('/quarantine'))return response({quarantined:[{quarantine_id:CARD,reason:'private quarantine marker',quarantined_at:'2026-09-14T12:00:00Z',source:'worker',readmittable:false,claimed_channel:null,claimed_tier:null,claimed_lane:null}]})
++  if(url.endsWith('/escalations'))return response({escalations:[]})
++  if(url.endsWith('/queue'))return response({rows:[],total:0})
++  throw Error(`Unexpected ${url} ${init?.method}`)
++ })
++ render(<ConsoleShell/>);await screen.findByText('private quarantine marker')
++ fireEvent.change(await screen.findByLabelText('The card to assign, by its id'),{target:{value:CARD}})
++ fireEvent.change(screen.getByLabelText('The seat that takes it'),{target:{value:'fictional-ops'}})
++ fireEvent.click(screen.getByRole('button',{name:'Review assignment'}))
++ await waitFor(()=>expect(screen.queryByText(ACTOR.seat)).toBeNull())
++ expect(screen.queryByText('private quarantine marker')).toBeNull()
++ expect(screen.queryByRole('button',{name:'Review campus send stop'})).toBeNull()
++ expect(screen.getByRole('button',{name:'Reload operator session'})).toBeTruthy()
++ expect(fetch.mock.calls.filter(([,init])=>init?.method==='POST')).toHaveLength(1)
++ await act(async()=>body.resolve({detail:'expired'}))
++})
+--- /dev/null
++++ b/web/src/console/SessionPropagationMatrix.test.tsx
+@@ -0,0 +1,148 @@
++import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react'
++import {afterEach,expect,it,vi} from 'vitest'
++import {ConsoleShell} from './ConsoleShell'
++import {Dispatch} from './Dispatch'
++import {Escalations} from './Escalations'
++import {Quarantine} from './Quarantine'
++import {Holds} from './Holds'
++import {Ledger} from './Ledger'
++import {ACTOR,deferred,posture,response} from './freezeFixtures'
++import {notice,notices,approval,refusal,CARD,N1} from './noticeReview.fixtures'
++const RAW='A fictional reviewed account.'
++const PAGE='00000000-0000-4000-8000-000000000021', TASK='00000000-0000-4000-8000-000000000022', QID='00000000-0000-4000-8000-000000000023'
++const page={page_id:PAGE,subject_kind:'escalation_task',subject_id:TASK,card_id:CARD,contact_ref:'private-dispatch-person',channel:'sms',sent_at:'2026-09-14T12:00:00Z',ack_deadline:'2026-09-14T12:10:00Z',stale_sealed_at:null}
++const task={task_id:TASK,notice_id:N1,member_ref:'private-contact-person',reason:'unreached_timeout',high_need:false,opened_at:'2026-09-14T12:00:00Z',notice_owner_ref:'owner-example',notice_urgency:'urgent',notice_harm_correction:false,notice_state:'notice_active'}
++const quarantine={quarantine_id:QID,reason:'private-quarantine-reason',quarantined_at:'2026-09-14T12:00:00Z',source:'worker',readmittable:true,claimed_channel:null,claimed_tier:null,claimed_lane:null}
++const holds={card_id:CARD,overlay:'contact_attempted',live_overlays:['contact_attempted'],unserved:[{audience_idx:0,status:'unserved'}],in_flight:[{notice_id:N1,audience_idx:1,state:'notice_active'}],open_tasks:[{task_id:TASK,kind:'private-hold-kind',opened_at:'2026-09-14T12:00:00Z'}]}
++const ledger={card_id:CARD,entries:[{event_id:TASK,seq:1,literal:'report_received',actor_type:'human',actor_ref:'private-ledger-actor',recorded_at:'2026-09-14T12:00:00Z'}],chain:{entries:1,breaks:0,first_break:null,at:'2026-09-14T12:01:00Z',checked:['bytes'],unchecked:['anchor']}}
++const guardedReads=['dispatch','escalations','quarantine','holds','ledger'] as const
++const modern=['page','contact','approve','reject'] as const
++type Modern=typeof modern[number]
++const labels:Record<Modern,[string,string,string|null]>={page:['Review page acknowledgment','Acknowledge this page',null],contact:['Review contact claim','Close this contact task','How you reached them, in your words'],approve:['Review notice approval','Approve this notice','Why this notice, in your words'],reject:['Review notice refusal','Refuse this notice','Why you are refusing, in your words']}
++const path:Record<Modern,string>={page:`/api/console/pages/${PAGE}/acknowledge`,contact:`/api/console/escalations/${TASK}/resolve`,approve:`/api/console/notices/${N1}/approve`,reject:`/api/console/notices/${N1}/reject`}
++const reviewPath=(kind:Modern)=>kind==='approve'?`/api/console/notices/${N1}/approval-review`:`${path[kind]}-review`
++function wire(){
++ const control:{hook?:(url:string,init?:RequestInit)=>Response|Promise<Response>|undefined;actor:typeof ACTOR}={actor:ACTOR}
++ const calls:Array<{url:string;init?:RequestInit}>=[]
++ vi.spyOn(globalThis,'fetch').mockImplementation(async(input,init)=>{
++  const url=String(input);calls.push({url,init});const custom=control.hook?.(url,init);if(custom)return custom
++  if(url.endsWith('/whoami'))return response(control.actor)
++  if(url.endsWith('/send-posture'))return response(posture())
++  if(!init?.method){
++   if(url.endsWith('/dispatch'))return response({pages:[page],assignments:[]})
++   if(url.endsWith('/escalations'))return response({escalations:[task]})
++   if(url.endsWith('/quarantine'))return response({quarantined:[quarantine]})
++   if(url.endsWith('/holds'))return response(holds)
++   if(url.endsWith('/ledger'))return response(ledger)
++   if(url.endsWith('/notices'))return response(notices())
++   if(url.endsWith('/queue'))return response({rows:[],total:0})
++  }
++  const reason=JSON.parse(String(init?.body??'{}')).reason
++  if(url===reviewPath('page'))return response({act:'page_ack',actor:control.actor,proposal:{},commitment:'a'.repeat(64),target:{page:{...page,acked_at:null,acked_by:null},card:null,assignment:null,assignee:null,resolve_after:null}})
++  if(url===reviewPath('contact'))return response({task,actor:control.actor,reason,commitment:'b'.repeat(64)})
++  if(url===reviewPath('approve'))return response(approval(reason,notice(),control.actor))
++  if(url===reviewPath('reject'))return response(refusal(reason,notice(),control.actor))
++  if(url===path.page)return response({page_id:PAGE,acknowledged_by:control.actor.handle})
++  if(url===path.contact)return response({task_id:TASK,notice_id:N1,member_ref:task.member_ref,reason:task.reason,high_need:false,resolved_by:control.actor.handle,resolved_at:'2026-09-14T12:02:00Z'})
++  if(url===path.approve)return response({approval_id:TASK,state:'approved',approved_by:control.actor.handle})
++  if(url===path.reject)return response({notice_id:N1,state:'rejected',held_rows_withdrawn:0,rejected_by:control.actor.handle})
++  throw Error(`Unexpected fixture ${url}`)
++ });return {control,calls}
++}
++async function mountShell(){window.history.replaceState({},'',`/?card=${CARD}`);render(<><input aria-label="Outside draft"/><ConsoleShell/></>);await screen.findByText('private-quarantine-reason');await screen.findByText('private-ledger-actor');await screen.findByLabelText('Why this campus stops, in your words')}
++async function open(kind:Modern){if(labels[kind][2])fireEvent.change(await screen.findByLabelText(labels[kind][2]!),{target:{value:RAW}});fireEvent.click(await screen.findByRole('button',{name:labels[kind][0]}));return await screen.findByRole('button',{name:labels[kind][1]})}
++function redacted(){expect(document.querySelector('.mast .meta')?.textContent).toBe('the seat could not be read');for(const name of ['private-quarantine-reason','private-ledger-actor','private-contact-person','private-dispatch-person','private-hold-kind'])expect(screen.queryByText(name)).toBeNull();expect(screen.queryByRole('link',{name:/Export sealed proof/})).toBeNull();expect(screen.queryByRole('button',{name:'Review campus send stop'})).toBeNull();expect(screen.queryByRole('button',{name:'Review notice approval'})).toBeNull()}
++afterEach(()=>{cleanup();vi.restoreAllMocks();window.history.replaceState({},'', '/')})
++it.each(guardedReads)('current %s GET401 revokes Shell before JSON and recovers only removed sibling focus',async lane=>{
++ const w=wire(),pending=deferred<Response>(),body=deferred<unknown>();const json=vi.fn(()=>body.promise)
++ w.control.hook=(url,init)=>!init?.method&&url.endsWith('/'+lane)?pending.promise:undefined
++ window.history.replaceState({},'',`/?card=${CARD}`);render(<ConsoleShell/>);
++ const field=await screen.findByLabelText('Why this campus stops, in your words');field.focus();fireEvent.change(field,{target:{value:RAW}})
++ await act(async()=>pending.resolve({status:401,ok:false,json} as unknown as Response))
++ redacted();expect(json).not.toHaveBeenCalled();expect(document.activeElement).toBe(screen.getByRole('button',{name:'Reload operator session'}));expect(w.calls.filter(c=>c.url.endsWith('/whoami'))).toHaveLength(1)
++})
++it.each(modern.flatMap(kind=>['prepare','final'].map(stage=>({kind,stage}))))('$kind / $stage response 401 globally redacts before body and preserves unrelated focus',async({kind,stage})=>{
++ const w=wire();await mountShell();const pending=deferred<Response>(),body=deferred<unknown>()
++ const target=stage==='prepare'?reviewPath(kind):path[kind]
++ w.control.hook=url=>url===target?pending.promise:undefined
++ if(stage==='final')fireEvent.click(await open(kind));else {if(labels[kind][2])fireEvent.change(screen.getByLabelText(labels[kind][2]!),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:labels[kind][0]}))}
++ await waitFor(()=>expect(w.calls.some(c=>c.url===target)).toBe(true))
++ const outside=screen.getByLabelText('Outside draft');outside.focus();fireEvent.change(outside,{target:{value:'untouched draft'}})
++ await act(async()=>pending.resolve({status:401,ok:false,json:()=>body.promise} as Response))
++ redacted();expect(document.activeElement).toBe(outside)
++ await act(async()=>body.resolve(null));expect(document.activeElement).toBe(outside)
++})
++const legacy=[{name:'quarantine',label:'Why this should not have been destroyed, in your words',button:/Hold to put it back/,path:`/api/console/quarantine/${QID}/readmit`},
++ {name:'handoff',label:'How you know the person was handed off, in your words',button:/Hold to confirm the handoff/,path:`/api/console/cards/${CARD}/handoff-confirmed`},
++ {name:'discharge',label:'Why these people are no longer owed a notice, in your words',button:/Hold to discharge the obligation/,path:`/api/console/cards/${CARD}/audiences/0/discharge`},
++ {name:'notice resolve',label:'Why the matter is over, in your words',button:/Hold to resolve the notice/,path:`/api/console/notices/${N1}/resolve`},
++ {name:'clock',label:'What you did about the silence, in your words',button:/Hold to answer the clock/,path:`/api/console/stale/${TASK}/resolve`}]
++it.each(legacy)('legacy $name final401 propagates before body without claiming cancellation',async test=>{
++ const w=wire();await mountShell();const pending=deferred<Response>(),body=deferred<unknown>();w.control.hook=url=>url===test.path?pending.promise:undefined
++ fireEvent.change(screen.getByLabelText(test.label),{target:{value:RAW}});const button=screen.getByRole('button',{name:test.button});button.focus();fireEvent.pointerDown(button)
++ await act(async()=>{await new Promise(resolve=>setTimeout(resolve,920))});expect(w.calls.filter(c=>c.url===test.path)).toHaveLength(1)
++ await act(async()=>pending.resolve({status:401,ok:false,json:()=>body.promise} as Response));redacted();expect(document.activeElement).toBe(screen.getByRole('button',{name:'Reload operator session'}))
++ await act(async()=>body.resolve({detail:'expired'}));expect(w.calls.filter(c=>c.url===test.path)).toHaveLength(1)
++})
++const readers={Dispatch,Escalations,Quarantine,Holds,Ledger}
++it.each(Object.entries(readers))('%s never fetches guarded data with null/incomplete identity',async(_name,Component)=>{
++ const w=wire();const props={cardId:CARD,seat:null};const view=render(<Component {...props}/>);expect(w.calls).toHaveLength(0)
++ view.rerender(<Component {...props} seat={{handle:ACTOR.handle,display_name:ACTOR.display_name} as typeof ACTOR}/>);expect(w.calls).toHaveLength(0);expect(view.container.textContent).toContain('a verified operator identity is required')
++})
++it.each(Object.entries(readers))('%s old GET401 cannot revoke same full actor in a fresh session generation',async(_name,Component)=>{
++ const w=wire(),pending=deferred<Response>();let reads=0;w.control.hook=(_url,init)=>!init?.method&&++reads===1?pending.promise:undefined
++ const revoked=vi.fn(),view=render(<Component cardId={CARD} seat={ACTOR} sessionVersion={1} onUnauthorized={revoked}/>)
++ view.rerender(<Component cardId={CARD} seat={ACTOR} sessionVersion={2} onUnauthorized={revoked}/>);await waitFor(()=>expect(reads).toBe(2))
++ await act(async()=>pending.resolve(response(null,401)));expect(revoked).not.toHaveBeenCalled();expect(view.container.textContent).not.toContain('a verified operator identity is required')
++})
++it('the public notice read after global revocation cannot restore any action authority',async()=>{
++ const w=wire();await mountShell();w.control.hook=url=>url===reviewPath('page')?response(null,401):undefined
++ fireEvent.click(screen.getByRole('button',{name:'Review page acknowledgment'}));await screen.findByText('the seat could not be read');redacted()
++ fireEvent.click(await screen.findByRole('button',{name:'Reload case'}));await screen.findByText(/Sign in to approve this notice/);redacted();expect(w.calls.filter(c=>c.url.endsWith('/whoami'))).toHaveLength(1)
++})
++it.each(modern)('%s late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit',async kind=>{
++ const w=wire(),pending=deferred<Response>();await mountShell();w.control.hook=url=>url===path[kind]?pending.promise:undefined
++ fireEvent.click(await open(kind));await waitFor(()=>expect(w.calls.filter(c=>c.url===path[kind])).toHaveLength(1))
++ // A different current authenticated consumer revokes, then the same exact actor reloads.
++ w.control.hook=url=>url===path[kind]?pending.promise:url.endsWith('/quarantine')?undefined:url===reviewPath(kind==='page'?'contact':'page')?response(null,401):undefined
++ const other:Modern=kind==='page'?'contact':'page';if(labels[other][2])fireEvent.change(screen.getByLabelText(labels[other][2]!),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:labels[other][0]}))
++ await screen.findByText('the seat could not be read');w.control.hook=url=>url===path[kind]?pending.promise:undefined
++ fireEvent.click(screen.getByRole('button',{name:'Reload operator session'}));await screen.findByText(ACTOR.seat);await screen.findByText('private-quarantine-reason')
++ const outside=screen.getByLabelText('Outside draft');outside.focus();const before=w.calls.length
++ await act(async()=>pending.resolve(response(null,401)));expect(screen.getByText(ACTOR.seat)).toBeTruthy();expect(document.activeElement).toBe(outside);expect(w.calls).toHaveLength(before)
++ const control=screen.queryByRole('button',{name:labels[kind][0]});expect(control===null||(control as HTMLButtonElement).disabled).toBe(true)
++ expect(w.calls.filter(c=>c.url===path[kind])).toHaveLength(1)
++})
++
++it.each([['Holds',Holds],['Ledger',Ledger]] as const)('%s card visit hides prior data before a new read and ignores old401',async(_name,Component)=>{
++ const w=wire(),pending=deferred<Response>();let read=0;w.control.hook=(_url,init)=>!init?.method&&++read===1?pending.promise:undefined
++ const revoke=vi.fn(),view=render(<Component cardId={CARD} seat={ACTOR} onUnauthorized={revoke}/>);
++ view.rerender(<Component cardId="00000000-0000-4000-8000-000000000099" seat={ACTOR} onUnauthorized={revoke}/>);
++ await waitFor(()=>expect(read).toBe(2));await act(async()=>pending.resolve(response(null,401)));expect(revoke).not.toHaveBeenCalled()
++})
++it.each(modern)('%s old preparation401 cannot revoke or disturb the same actor after session recovery',async kind=>{
++ const w=wire(),pending=deferred<Response>();await mountShell();w.control.hook=url=>url===reviewPath(kind)?pending.promise:undefined
++ if(labels[kind][2])fireEvent.change(screen.getByLabelText(labels[kind][2]!),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:labels[kind][0]}))
++ await waitFor(()=>expect(w.calls.some(c=>c.url===reviewPath(kind))).toBe(true))
++ const other:Modern=kind==='page'?'contact':'page';w.control.hook=url=>url===reviewPath(kind)?pending.promise:url===reviewPath(other)?response(null,401):undefined
++ if(labels[other][2])fireEvent.change(screen.getByLabelText(labels[other][2]!),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:labels[other][0]}))
++ await screen.findByText('the seat could not be read');w.control.hook=undefined
++ fireEvent.click(screen.getByRole('button',{name:'Reload operator session'}));await screen.findByText(ACTOR.seat)
++ const field=await screen.findByLabelText('Why this campus stops, in your words');field.focus();fireEvent.change(field,{target:{value:RAW}});const count=w.calls.length
++ await act(async()=>pending.resolve(response(null,401)));expect(screen.getByText(ACTOR.seat)).toBeTruthy();expect(document.activeElement).toBe(field);expect(w.calls).toHaveLength(count)
++ expect(screen.getByRole('button',{name:labels[kind][0]})).toBeTruthy();expect(w.calls.filter(c=>c.url===path[kind])).toHaveLength(0)
++})
++it.each(Object.entries(readers))('%s A→B→A rejects first-visit401 while retaining the current read and outside focus',async(_name,Component)=>{
++ const w=wire(),old=deferred<Response>();let reads=0;w.control.hook=(_url,init)=>!init?.method&&++reads===1?old.promise:undefined
++ const onUnauthorized=vi.fn(),view=render(<><input aria-label="Outside draft"/><Component cardId={CARD} seat={ACTOR} onUnauthorized={onUnauthorized}/></>)
++ view.rerender(<><input aria-label="Outside draft"/><Component cardId={CARD} seat={{...ACTOR,tenant_id:'00000000-0000-4000-8000-0000000000cc'}} onUnauthorized={onUnauthorized}/></>);await waitFor(()=>expect(reads).toBe(2))
++ view.rerender(<><input aria-label="Outside draft"/><Component cardId={CARD} seat={ACTOR} onUnauthorized={onUnauthorized}/></>);await waitFor(()=>expect(reads).toBe(3))
++ const field=screen.getByLabelText('Outside draft');field.focus();await act(async()=>old.resolve(response(null,401)))
++ expect(onUnauthorized).not.toHaveBeenCalled();expect(document.activeElement).toBe(field);expect(reads).toBe(3)
++})
++it.each(modern)('%s current preparation401 recovers lost focus without subsequent public reads stealing it',async kind=>{
++ const w=wire();await mountShell();w.control.hook=url=>url===reviewPath(kind)?response(null,401):undefined
++ if(labels[kind][2])fireEvent.change(screen.getByLabelText(labels[kind][2]!),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:labels[kind][0]}))
++ await screen.findByText('the seat could not be read');const recovery=screen.getByRole('button',{name:'Reload operator session'});expect(document.activeElement).toBe(recovery)
++ const outside=screen.getByLabelText('Outside draft');outside.focus();fireEvent.click(await screen.findByRole('button',{name:'Reload case'}));await screen.findByText(/Sign in to approve this notice/);expect(document.activeElement).toBe(outside)
++})

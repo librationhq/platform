@@ -1,0 +1,68 @@
+{
+  "status": "Prospective Q5 ordered fixture correction; no runtime or instrument enabled",
+  "preparation": {
+    "path": "exchange/inference-attention-2026-09-23/tests/UNIT-PREPARATION-v3.json",
+    "bytes": 135775,
+    "sha256": "720988a52745c806b2fa3d7edc6023d32ab227baac278787b65d67cc56de8d5e"
+  },
+  "previous_preparation": {
+    "path": "exchange/inference-attention-2026-09-23/tests/UNIT-PREPARATION-v2.json",
+    "bytes": 131780,
+    "sha256": "e2d305bc91a478a3221c245a9a1b3b0b63b73c308e28081ae92ca181572d63bd"
+  },
+  "source_bindings": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v8.json",
+      "bytes": 43846,
+      "sha256": "5a02886bda33991c280efced855ea8ea93d7e6a0934df3d7644fec76c3746dca"
+    }
+  ],
+  "q5_source_binding": {
+    "path": "exchange/inference-attention-2026-09-23/BINDINGS-v3.json",
+    "bytes": 4006,
+    "sha256": "f200a8c05c5c14c29cdaa90d1454f6f585ed8cfcf1c7fe4f33cc2e14b92165fc"
+  },
+  "selected_tests": {
+    "path": "exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v2.py",
+    "bytes": 53785,
+    "sha256": "700c00cec75144a9886cffdd1804df9cbd6cf199a58653e65f83ce997e14cfeb"
+  },
+  "patch": {
+    "path": "exchange/inference-attention-2026-09-23/tests/evidence-unit-ordered-fixture-v2.patch",
+    "bytes": 14212,
+    "sha256": "7f1e3c7ba634dedc7821783abf9aef28a64203460c3b4747276acaa71a7f5902"
+  },
+  "explanation": {
+    "path": "exchange/inference-attention-2026-09-23/tests/UNIT-FIXTURE-CORRECTION-v3.md",
+    "bytes": 5265,
+    "sha256": "6fff262464ffa68321b3c09fb832acc2d24777078daa176e8608eaba3be0946d"
+  },
+  "predecessor_outcome": {
+    "path": "exchange/inference-attention-2026-09-23/unit-rehearsal-v2/OUTCOME-run01.md",
+    "bytes": 6873,
+    "sha256": "781ded1e1ff4012cac9bfd4c4dadd91c8929cbbd64ec29e8dd075914d62dd72e"
+  },
+  "selected_alias_changes": [
+    "inference_attention_contracts"
+  ],
+  "module_count": 83,
+  "actual_empty_package_count": 11,
+  "schema_count": 163,
+  "method_count": 17,
+  "static_verified": {
+    "all_selected_refs_match": true,
+    "full_selected_Python_AST_parse": true,
+    "original16_test_ASTs_identical": true,
+    "only4_class_methods_change": [
+      "direct_case",
+      "observed_wire",
+      "observation_case",
+      "test_bounded_unpublished_scan_and_actual_transport_refusal_union"
+    ],
+    "all_other_top_level_ASTs_identical": true,
+    "SQL_order_and_bytes_unchanged": true,
+    "test_IDs_unchanged": true
+  },
+  "execution_enabled": false,
+  "target_import_or_execution": false
+}

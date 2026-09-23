@@ -1,0 +1,17 @@
+{
+  "scope": "Independent nonauthor approval of cumulative four-target Holds successor only; no landing/enactment",
+  "files": {
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/REPORT.md": "d43d01bf9aa81435af5b4a37240e7c469dd48b1585dfda5256344e50fea8859c",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/source_check.py": "7ecbb30ca202e0fcab2f8552a6f3e576789f0fa8d0f1ae793f0a0ff091377b42",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/source-check.json": "4ea923236699dc6380abef80ce1f2a1eaf9fc690d433ec2ee626ad30582a2ba8",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/candidate.patch.reconstruction.txt": "0b20e2e6d31dac2eb58cb649f85231a106a2a4455e60167b14072a573434812e",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/cumulative.patch.reconstruction.txt": "4141a003a6896477d6b2f83aac7a3868c2831cfea4ddc945ec2f9de247be0c72",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/integrity.txt": "1128144e2e101f012718d220fecb5b97f4e9277d9baa61230068b3b649fc0b08",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/probes.py": "82272f2a3a24e5e720cf29cd6a9421591b0a0303da715de228d59ecad7ab30dc",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/run_env.py": "735d1354abd4f5ee292e146809a555563db8a60c719a43333f3c0e4af6de4d1b",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/run.py": "38669b154d007652a55ef76f5edc90f56d0ba1795326e7163b922815c94f3e54",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/pg01/inputs.json": "76f1af48e107f78def2ede9aa14b239e3225ca1d5dd3391402cfb8017413eb02",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/pg01/tests.txt": "6acaab6da0b01538435987c4092f3df45b9775a4cc0282e6f5fc904c865b062d",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/pg01/results.json": "eb484a75a2470bbb12b5ad2b00bef835031279d011fac6394004d6749bce10a8"
+  }
+}

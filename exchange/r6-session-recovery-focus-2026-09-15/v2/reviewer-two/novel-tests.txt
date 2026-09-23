@@ -1,0 +1,62 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/v2/reviewer-two
+
+ ✓ probes/continuous-focus.test.tsx > reload null-blur uses continuous ownership across the parse/commit boundary 131ms
+ ✓ probes/continuous-focus.test.tsx > reload leave-return uses continuous ownership across the parse/commit boundary 31ms
+ ✓ probes/continuous-focus.test.tsx > reload continuous uses continuous ownership across the parse/commit boundary 26ms
+ ✓ probes/continuous-focus.test.tsx > reload chain-depart uses continuous ownership across the parse/commit boundary 24ms
+ ✓ probes/continuous-focus.test.tsx > signin null-blur uses continuous ownership across the parse/commit boundary 30ms
+ ✓ probes/continuous-focus.test.tsx > signin leave-return uses continuous ownership across the parse/commit boundary 27ms
+ ✓ probes/continuous-focus.test.tsx > signin continuous uses continuous ownership across the parse/commit boundary 26ms
+ ✓ probes/continuous-focus.test.tsx > signin chain-depart uses continuous ownership across the parse/commit boundary 27ms
+ ✓ probes/continuous-focus.test.tsx > retired null-blur uses continuous ownership across the parse/commit boundary 77ms
+ ✓ probes/continuous-focus.test.tsx > retired leave-return uses continuous ownership across the parse/commit boundary 73ms
+ ✓ probes/continuous-focus.test.tsx > retired continuous uses continuous ownership across the parse/commit boundary 75ms
+ ✓ probes/continuous-focus.test.tsx > retired chain-depart uses continuous ownership across the parse/commit boundary 74ms
+ ✓ probes/continuous-focus.test.tsx > current guarded child401 null-blur respects focus movement after revocation queues 23ms
+ ✓ probes/continuous-focus.test.tsx > current guarded child401 leave-return respects focus movement after revocation queues 21ms
+ ✓ probes/continuous-focus.test.tsx > current guarded child401 same-shell-chain respects focus movement after revocation queues 20ms
+ ✓ probes/continuous-focus.test.tsx > current guarded child401 outside-removed respects focus movement after revocation queues 19ms
+ ✓ probes/continuous-focus.test.tsx > current guarded child401 surviving-shell respects focus movement after revocation queues 20ms
+ ✓ probes/continuous-focus.test.tsx > an unowned SignIn heading retains focus when retirement removes only the form 73ms
+ × probes/continuous-focus.test.tsx > a new explicit recovery establishes new ownership after a prior null departure 29ms
+   → expected <button type="button" …(3)></button> to be <span tabindex="-1" class="meta"></span> // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  probes/continuous-focus.test.tsx > a new explicit recovery establishes new ownership after a prior null departure
+AssertionError: expected <button type="button" …(3)></button> to be <span tabindex="-1" class="meta"></span> // Object.is equality
+
+- Expected
++ Received
+
+- <span
+-   class="meta"
+-   tabindex="-1"
++ <button
++   aria-busy="true"
++   aria-disabled="true"
++   class="ghost"
++   type="button"
+  >
+-   Example Campus · Fiction Operator
+- </span>
++   Reading operator session
++ </button>
+
+ ❯ probes/continuous-focus.test.tsx:118:33
+    116|  const reload=await screen.findByRole('button',{name:'Reload operator …
+    117|  s.who=()=>Promise.resolve(response(ACTOR));reload.focus();fireEvent.c…
+    118|  expect(document.activeElement).toBe(await screen.findByText(ACTOR.sea…
+       |                                 ^
+    119| })
+    120|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+   Start at  02:15:47
+   Duration  2.00s (transform 197ms, setup 0ms, import 337ms, tests 825ms, environment 728ms)
+

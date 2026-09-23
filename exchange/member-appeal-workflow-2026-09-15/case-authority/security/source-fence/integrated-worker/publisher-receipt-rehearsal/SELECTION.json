@@ -1,0 +1,66 @@
+{
+  "scope": "Thirty original receipt regressions on the prepared publisher-order cure, with direct ordinary-role authentication and bounded database/process/thread lifecycle.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/PREPARATION.json",
+    "bytes": 15528,
+    "sha256": "74100d74409d093eb4242a615af7e4a478ca4736f5aa52a82d07119adcfc308d"
+  },
+  "runtime": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "test_module": "fold_receipt_contracts",
+  "test_ids": [
+    "fold_receipt_contracts.FoldReceipts.test_exact_success_receipts_for_identical_payloads",
+    "fold_receipt_contracts.FoldReceipts.test_missing_wrong_actor_literal_subject_and_legacy_are_unavailable",
+    "fold_receipt_contracts.FoldReceipts.test_quarantine_is_exact_and_reconciliation_does_not_change_it",
+    "fold_receipt_contracts.FoldReceipts.test_actual_null_card_success_and_quarantine_remain_null",
+    "fold_receipt_contracts.FoldReceipts.test_explicit_machine_actor_is_not_promoted_or_newly_refused",
+    "fold_receipt_contracts.FoldReceipts.test_current_tenant_guard_and_actual_app_rls",
+    "fold_receipt_contracts.FoldReceipts.test_outcome_source_and_quarantine_identity_are_immutable",
+    "fold_receipt_contracts.FoldReceipts.test_sealed_receipt_survives_raw_cleanup_and_completed_id_cannot_recur",
+    "fold_receipt_contracts.FoldReceipts.test_quarantine_binding_cannot_return_after_redaction_or_deletion",
+    "fold_receipt_contracts.FoldReceipts.test_privileged_explicit_tenant_sequencer_contract_is_preserved",
+    "fold_receipt_contracts.FoldReceipts.test_old_quarantine_origin_cannot_be_backfilled",
+    "fold_receipt_contracts.FoldReceipts.test_equal_unrelated_event_cannot_be_attached_and_receipt_fault_rolls_back",
+    "fold_receipt_contracts.FoldReceipts.test_quarantine_receipt_fault_rolls_back_original_source",
+    "fold_receipt_contracts.FoldReceipts.test_outer_transaction_rollback_does_not_publish_any_outcome",
+    "fold_receipt_contracts.FoldReceipts.test_changed_source_during_lock_wait_is_folded_current_not_captured",
+    "fold_receipt_contracts.FoldReceipts.test_deleted_source_during_wait_is_not_sealed",
+    "fold_receipt_contracts.FoldReceipts.test_two_actual_app_folders_publish_one_outcome_per_source",
+    "fold_receipt_contracts.FoldReceipts.test_fold_first_keeps_observed_actor_when_later_raw_edit_waits",
+    "fold_receipt_contracts.FoldReceipts.test_source_changes_before_selection_use_the_current_binding",
+    "fold_receipt_contracts.FoldReceipts.test_quarantine_initial_binding_is_derived_not_claimed",
+    "fold_receipt_contracts.FoldReceipts.test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source",
+    "fold_receipt_contracts.FoldReceipts.test_immediate_constraint_override_fails_atomically_and_default_remains_usable",
+    "fold_receipt_contracts.FoldReceipts.test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction",
+    "fold_receipt_contracts.FoldReceipts.test_nonnull_event_origin_cannot_precede_source_insertion",
+    "fold_receipt_contracts.FoldReceipts.test_origin_insert_associates_immediately_and_cannot_commit_uncompleted_source",
+    "fold_receipt_contracts.FoldReceipts.test_quarantine_origin_cannot_commit_uncompleted_source",
+    "fold_receipt_contracts.FoldReceipts.test_source_cannot_be_recreated_between_origin_and_transaction_completion",
+    "fold_receipt_contracts.FoldReceipts.test_completed_staging_identity_cannot_be_reused_by_update",
+    "fold_receipt_contracts.FoldReceipts.test_completed_quarantine_identity_cannot_be_reused_by_update",
+    "fold_receipt_contracts.FoldReceipts.test_association_query_cancellation_is_not_misreported_as_poison_source"
+  ],
+  "port": 9857,
+  "app_username": "spine_app",
+  "app_password": "fictional-integrated-ratification",
+  "expected_sql_count": 137,
+  "review_inputs": [],
+  "child_adaptation": "Exact previous child body with both DSN connect_timeout query strings removed; fixture _connect still enforces connect_timeout=3. No other child behavior change."
+}

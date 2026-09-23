@@ -1,0 +1,20 @@
+{
+  "maker_evidence_bindings_verified": 25,
+  "runtime_difference_candidate_vs_baseline": [
+    "packages/spine/api/console_api.py"
+  ],
+  "candidate_api": {
+    "path": "exchange/dispatch-tenant-unit-2026-09-15/files/packages/spine/api/console_api.py",
+    "sha256": "d14d4c8a735b3ec817d271a31bfebff28f50dbef27b8d97b71eab450e0551e86"
+  },
+  "parent_api": {
+    "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/console_api.py",
+    "sha256": "6cca342a713cf81c55b162f3ead897e03229089c1e39bdca217c49160d58cfb2"
+  },
+  "same_six_wait_observation_outcomes": true,
+  "source_manifest_sha256": "6e915a77f357fa886ecf929790d3ead7a4927bc8e570fff93a8ca15f840516d2",
+  "probe_sha256": "223911ea5b8cd5d4e18a4e1501d235bf9f20b4d19aa3cda9ede8f506751a2bcb",
+  "both_runs_inputs_unchanged": true,
+  "both_workers_cleaned": true,
+  "scope": "Only two reused probes, parent API substitution; no full historical suite reproduction."
+}

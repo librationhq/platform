@@ -1,0 +1,14 @@
+test_under_the_limit_admits_straight_through (receipt_compatibility.MaintainedDamperSubset.test_under_the_limit_admits_straight_through) ... ok
+test_drained_overflow_becomes_a_real_report (receipt_compatibility.MaintainedDamperSubset.test_drained_overflow_becomes_a_real_report) ... ok
+test_drain_preserves_occurred_at_door_f5 (receipt_compatibility.MaintainedDamperSubset.test_drain_preserves_occurred_at_door_f5) ... ok
+test_drained_row_leaves_no_plaintext_behind_door_f4 (receipt_compatibility.MaintainedDamperSubset.test_drained_row_leaves_no_plaintext_behind_door_f4) ... ok
+test_a_FAILURE_BEFORE_THE_CLAIM_re_raises_ITSELF (receipt_compatibility.MaintainedDamperSubset.test_a_FAILURE_BEFORE_THE_CLAIM_re_raises_ITSELF)
+**`"id" not in claimed` — the first leg of the drain's two-axis ... ok
+test_the_MOMENT_WE_RECEIVED_IT_survives_the_drain (receipt_compatibility.MaintainedDamperSubset.test_the_MOMENT_WE_RECEIVED_IT_survives_the_drain)
+**`arrived_at=queued_at` had no witness.** Its own comment says ... ok
+test_two_drainers_never_double_land_door_f3 (receipt_compatibility.MaintainedDamperSubset.test_two_drainers_never_double_land_door_f3) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 16.113s
+
+OK

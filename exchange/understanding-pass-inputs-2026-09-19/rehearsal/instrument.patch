@@ -1,0 +1,88 @@
+--- exchange/ratification-card-authority-2026-09-19/rehearsal/run_db.py
++++ exchange/understanding-pass-inputs-2026-09-19/rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""Prospective card-authority rehearsal; six whole modules, exact owned DB."""
++"""Prospective captured-input rehearsal; ten whole modules, exact owned DB."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'a673179f9ca2bcbbbcaea199e5795857db742557023e9762a6408d20beb1c3eb'
++SELECTION_SHA = '27ec19cd8effcf55d8a20ca6236b3ad3ae72d043938909f270d18e784a3eb797'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -66,24 +66,24 @@
+     imports = {name: bind(item) for name, item in prep['required_selected_modules'].items()}
+     recipe = prep['schema_recipe']
+     base = json.loads(snapshot(ROOT / recipe['base_preparation']['path'], recipe['base_preparation']['sha256']))
+-    sql_map = base['schema_setup'][:132] + recipe['append']
+-    if (recipe['field'] != 'schema_setup' or recipe['prefix_count'] != 132
+-            or len(recipe['append']) != 2
++    sql_map = base['schema_setup'][:131] + recipe['append']
++    if (recipe['field'] != 'schema_setup' or recipe['prefix_count'] != 131
++            or len(recipe['append']) != 3
+             or hashlib.sha256(json.dumps(sql_map, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                != prep['schema_materialized_sha256']):
+         raise RuntimeError('Exact reviewed schema recipe differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 6 or len(sql) != 134 or prep['module_count'] != 6
+-            or prep['schema_count'] != 134 or len(prep['test_ids']) != 16
+-            or len(set(prep['test_ids'])) != 16 or selection['test_ids'] != prep['test_ids']
++    if (len(imports) != 10 or len(sql) != 134 or prep['module_count'] != 10
++            or prep['schema_count'] != 134 or len(prep['test_ids']) != 8
++            or len(set(prep['test_ids'])) != 8 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9866
++            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9868
+             or selection['expected_sql_count'] != 134
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+-                   for item in imports.values()) != 2):
++                   for item in imports.values()) != 3):
+         raise RuntimeError('Exact module, SQL, initializer, test or configuration inventory differs.')
+     if selection['app_username'] != 'spine_app' or selection['app_password'] != prep['configuration']['app_password']:
+         raise RuntimeError('The fictional ordinary-role identity changed.')
+@@ -157,7 +157,7 @@
+                 return importlib.util.spec_from_loader(fullname, Loader(), origin=path,
+                     is_package=Path(path).name == '__init__.py')
+             if fullname == 'packages' or fullname.startswith(('packages.', 'appeal_', 'worker_',
+-                    'machine_', 'ratification_', 'publisher_', 'verification_', 'operation_', 'card_authority_')):
++                    'machine_', 'ratification_', 'publisher_', 'verification_', 'operation_', 'card_authority_', 'pass_input_', 'understanding_pass_')):
+                 raise ImportError('Unselected repository import: ' + fullname)
+             return None
+     sys.meta_path.insert(0, Subjects)
+@@ -208,8 +208,9 @@
+         # This closure contains no route, worker, provider or anchor source.
+         # Whole-module import selection rejects those paths; there are no
+         # uncalled product functions inside a selected module to trace-guard.
+-        if sys.gettrace() is not None or threading.gettrace() is not None:
+-            raise RuntimeError('An ambient trace would obscure this finite rehearsal.')
++        if (sys.gettrace() is not None or threading.gettrace() is not None
++                or sys.getprofile() is not None or threading.getprofile() is not None):
++            raise RuntimeError('An ambient trace/profile would obscure this finite rehearsal.')
+         test.configure(admin_dsn=f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+             app_dsn=f"postgresql://{selection['app_username']}:{selection['app_password']}@127.0.0.1:{port}/postgres?connect_timeout=3")
+         suite = unittest.defaultTestLoader.loadTestsFromModule(test)
+@@ -217,14 +218,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact sixteen identities.')
++            raise RuntimeError('Discovered tests differ from the exact eight identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 16 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 8 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}

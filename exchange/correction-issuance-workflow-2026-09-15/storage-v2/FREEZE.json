@@ -1,0 +1,8 @@
+{
+  "README.md": "61872c9440df84b2bc362927b2520c2b031aae3cdd7b8e52a28a92d0dae59cd5",
+  "source-manifest.json": "1de9a6f99dadc9490f310e51b285aec70b6e4defb4dd7db2ef18edc8f6a8d1e3",
+  "dependency-manifest.json": "5e570242714d2f7a32ab8cd1e13c8479fd5725b45ff41820707bf8069127f294",
+  "candidate.patch": "44e1ff411f19ed5cbed33d8a5a4d09e75b6ffb02c164df6d9677a14641e87de1",
+  "guard-only.patch": "771f0374b7b85105b1ba794b60264acce8bb5d61bb1a69bba013735048c8791c",
+  "reconstruction.json": "0e87028bb42a37029791c14b3991506ccc794958df43e5ceba5a2eb9e95786ed"
+}

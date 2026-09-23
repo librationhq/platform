@@ -1,0 +1,11 @@
+# Preserved v4: usage on each side of the identity observation limit
+
+T0 preparation only. No product changes, target imports, SQL or runtime execution. All earlier tests, bindings and failed runs remain intact.
+
+The actual v3 run failed one subcase of seventeen methods: `identity='overflow'` expected `(17,5)` and observed `(None,None)`. Its frame sequence placed 34 distinct fingerprints between the first answer/model frame and the usage frame. The selected client observes each frame and immediately raises `identity_limit` when the 32-identity bound is exceeded (`client.py:951–953`). It cannot observe a later usage frame after that stop. The saved `rehearsal-v3/run01/tests.txt` is SHA-256 `ccb04aeab9ae1f1069113004c75a6ac11b6b6429ffc91a2bae85005c6355cb65`; the failed parent is `5a1ccc580a7744cde0167286a545c4a998fa56b388bfe9958335e2b60795dfd3`. This correction does not call that run a pass.
+
+`test_acceptance_v4.py` preserves the original pre-usage overflow schedule and asserts absent counts with `unknown` sources, the actual `identity_limit`/`observation_limit`, 32 retained identities, overflow, transport failure and a nonterminal observation. A second subcase, `overflow_after_usage`, places the existing usage frame before the overflow and requires both reported counterparts `(17,5)` to survive. Both subcases retain the actual acceptance refusal, zero run/event/result trio, and unchanged health during the attempted acceptance. All other identity modes retain their original reported-count assertion. The actual per-field large-count, zero, missing, invalid and overflow usage tests earlier in the method are unchanged.
+
+Only `test_wire_identity_minimization_and_int64_per_field_usage` changes. The seven other acceptance methods and all helpers are AST-exact to v3, and the original nine composition methods remain unchanged. This adds one subcase, not a test method: 17 IDs, 37 whole modules, four empty packages and 144 SQL inputs remain. The schema02 correction, product modules, fixtures, relay, runtime, ports and guard contract are unchanged.
+
+Independent final test review, finite instrument readiness, an actual bounded run and saved-outcome audit remain required. This fixture correction confers no model/provider, production, full-platform, metering-completeness or landing qualification.

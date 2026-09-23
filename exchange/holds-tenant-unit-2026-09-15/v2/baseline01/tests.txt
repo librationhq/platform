@@ -1,0 +1,30 @@
+test_real_locks_expiry_disabled_and_valid_controls (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_real_locks_expiry_disabled_and_valid_controls) ... FAIL
+
+======================================================================
+FAIL: test_real_locks_expiry_disabled_and_valid_controls (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_real_locks_expiry_disabled_and_valid_controls)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/v2/files/packages/spine/tests/test_holds_transactions.py", line 88, in test_real_locks_expiry_disabled_and_valid_controls
+    with self._pooled():
+         ^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/contextlib.py", line 144, in __exit__
+    next(self.gen)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/v2/files/packages/spine/tests/test_holds_transactions.py", line 76, in _pooled
+    self.assertEqual(conn.execute('SHOW statement_timeout').fetchone(), initial_timeout)
+AssertionError: Tuples differ: ('6s',) != ('0',)
+
+First differing element 0:
+'6s'
+'0'
+
+- ('6s',)
+?   ^^
+
++ ('0',)
+?   ^
+
+
+----------------------------------------------------------------------
+Ran 1 test in 17.346s
+
+FAILED (failures=1)

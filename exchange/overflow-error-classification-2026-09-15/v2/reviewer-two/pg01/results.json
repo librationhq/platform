@@ -1,0 +1,105 @@
+{
+  "methods": 2,
+  "selected": [
+    "probes.QuarantineSeam.test_null_empty_and_blank_remain_anonymous_and_private",
+    "probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type"
+  ],
+  "failures": [],
+  "errors": [],
+  "observations": [
+    {
+      "case": "anonymous",
+      "value": null,
+      "review": 200,
+      "final": 200,
+      "stored_reporter_ref": null
+    },
+    {
+      "case": "anonymous",
+      "value": "",
+      "review": 200,
+      "final": 200,
+      "stored_reporter_ref": null
+    },
+    {
+      "case": "anonymous",
+      "value": " \t\u3000 ",
+      "review": 200,
+      "final": 200,
+      "stored_reporter_ref": null
+    },
+    {
+      "case": "reporter-type",
+      "value": false,
+      "get": 200,
+      "review": 409,
+      "target_readmittable": null,
+      "final": null,
+      "final_body": null,
+      "unchanged_after_final": true
+    },
+    {
+      "case": "reporter-type",
+      "value": 0,
+      "get": 200,
+      "review": 409,
+      "target_readmittable": null,
+      "final": null,
+      "final_body": null,
+      "unchanged_after_final": true
+    },
+    {
+      "case": "reporter-type",
+      "value": [],
+      "get": 200,
+      "review": 409,
+      "target_readmittable": null,
+      "final": null,
+      "final_body": null,
+      "unchanged_after_final": true
+    },
+    {
+      "case": "reporter-type",
+      "value": {},
+      "get": 200,
+      "review": 409,
+      "target_readmittable": null,
+      "final": null,
+      "final_body": null,
+      "unchanged_after_final": true
+    },
+    {
+      "case": "reporter-type",
+      "value": 5550101,
+      "get": 200,
+      "review": 409,
+      "target_readmittable": null,
+      "final": null,
+      "final_body": null,
+      "unchanged_after_final": true
+    },
+    {
+      "case": "reporter-type",
+      "value": {
+        "private": "5550199"
+      },
+      "get": 200,
+      "review": 409,
+      "target_readmittable": null,
+      "final": null,
+      "final_body": null,
+      "unchanged_after_final": true
+    }
+  ],
+  "seconds": 17.765737292007543,
+  "input_changes": [],
+  "worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "label": "overflow-review-two-v2-20260915-4318-c149",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Narrow recheck of original preparation P2 on historical127/legacy Quarantine HTTP only; no classification-suite repetition or production grant."
+}

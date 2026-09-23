@@ -1,0 +1,123 @@
+test_actual_destination_permission_failure_keeps_input_and_recovers_once (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_destination_permission_failure_keeps_input_and_recovers_once) ... FAIL
+test_actual_sql_faults_after_report_insert_are_not_payload_failures (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures) ... 
+  test_actual_sql_faults_after_report_insert_are_not_payload_failures (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures) (label='table') ... FAIL
+  test_actual_sql_faults_after_report_insert_are_not_payload_failures (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures) (label='column') ... FAIL
+  test_actual_sql_faults_after_report_insert_are_not_payload_failures (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures) (label='function') ... FAIL
+  test_actual_sql_faults_after_report_insert_are_not_payload_failures (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures) (label='arithmetic') ... FAIL
+  test_actual_sql_faults_after_report_insert_are_not_payload_failures (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures) (label='constraint') ... FAIL
+test_actual_statement_cancellation_keeps_input_and_recovers_once (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_statement_cancellation_keeps_input_and_recovers_once) ... ok
+test_explicit_malformed_input_is_preserved_and_neighbor_progresses (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_explicit_malformed_input_is_preserved_and_neighbor_progresses) ... ERROR
+test_known_missing_content_and_valid_legacy_time_and_blank_ref (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_known_missing_content_and_valid_legacy_time_and_blank_ref) ... ERROR
+test_unknown_and_retryable_performer_failures_propagate_unchanged (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_unknown_and_retryable_performer_failures_propagate_unchanged) ... ERROR
+test_worker_retry_boundary_remains_distinct_from_input_classification (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_worker_retry_boundary_remains_distinct_from_input_classification) ... ERROR
+
+======================================================================
+ERROR: test_explicit_malformed_input_is_preserved_and_neighbor_progresses (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_explicit_malformed_input_is_preserved_and_neighbor_progresses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py", line 40, in setUp
+    self.admin.execute('DELETE FROM '+table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_known_missing_content_and_valid_legacy_time_and_blank_ref (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_known_missing_content_and_valid_legacy_time_and_blank_ref)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py", line 40, in setUp
+    self.admin.execute('DELETE FROM '+table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_unknown_and_retryable_performer_failures_propagate_unchanged (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_unknown_and_retryable_performer_failures_propagate_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py", line 40, in setUp
+    self.admin.execute('DELETE FROM '+table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_worker_retry_boundary_remains_distinct_from_input_classification (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_worker_retry_boundary_remains_distinct_from_input_classification)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py", line 40, in setUp
+    self.admin.execute('DELETE FROM '+table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+FAIL: test_actual_destination_permission_failure_keeps_input_and_recovers_once (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_destination_permission_failure_keeps_input_and_recovers_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py", line 77, in test_actual_destination_permission_failure_keeps_input_and_recovers_once
+    with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: InsufficientPrivilege not raised
+
+======================================================================
+FAIL: test_actual_sql_faults_after_report_insert_are_not_payload_failures (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures) (label='table')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py", line 97, in test_actual_sql_faults_after_report_insert_are_not_payload_failures
+    with self.assertRaises(psycopg.Error) as caught:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+======================================================================
+FAIL: test_actual_sql_faults_after_report_insert_are_not_payload_failures (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures) (label='column')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py", line 97, in test_actual_sql_faults_after_report_insert_are_not_payload_failures
+    with self.assertRaises(psycopg.Error) as caught:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+======================================================================
+FAIL: test_actual_sql_faults_after_report_insert_are_not_payload_failures (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures) (label='function')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py", line 97, in test_actual_sql_faults_after_report_insert_are_not_payload_failures
+    with self.assertRaises(psycopg.Error) as caught:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+======================================================================
+FAIL: test_actual_sql_faults_after_report_insert_are_not_payload_failures (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures) (label='arithmetic')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py", line 97, in test_actual_sql_faults_after_report_insert_are_not_payload_failures
+    with self.assertRaises(psycopg.Error) as caught:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+======================================================================
+FAIL: test_actual_sql_faults_after_report_insert_are_not_payload_failures (packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures) (label='constraint')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py", line 97, in test_actual_sql_faults_after_report_insert_are_not_payload_failures
+    with self.assertRaises(psycopg.Error) as caught:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+----------------------------------------------------------------------
+Ran 7 tests in 17.064s
+
+FAILED (failures=6, errors=4)

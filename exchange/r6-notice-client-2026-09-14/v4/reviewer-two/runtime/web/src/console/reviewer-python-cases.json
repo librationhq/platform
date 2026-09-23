@@ -1,0 +1,1963 @@
+{
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "unicode": "15.0.0",
+  "source_sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+  "admitted_spaces": [
+    "U+0020",
+    "U+00A0",
+    "U+1680",
+    "U+2000",
+    "U+2001",
+    "U+2002",
+    "U+2003",
+    "U+2004",
+    "U+2005",
+    "U+2006",
+    "U+2007",
+    "U+2008",
+    "U+2009",
+    "U+200A",
+    "U+202F",
+    "U+205F",
+    "U+3000"
+  ],
+  "forbidden_count": 76,
+  "case_count": 387,
+  "cases": [
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u200aKeep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u202fKeep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u205fKeep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00 ",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u00a0",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u1680",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u2000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u2001",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u2002",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u2003",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u2004",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u2005",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u2006",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u2007",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u2008",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u2009",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u200a",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u202f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u205f",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000Keep\u00a0internal  spacing.\ud83d\ude00\u3000",
+      "recorded": "Keep\u00a0internal  spacing.\ud83d\ude00",
+      "allowed": true
+    },
+    {
+      "raw": " \ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u3000",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u00a0\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u205f",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u1680\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u202f",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u2000\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u200a",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u2001\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u2009",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u2002\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u2008",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u2003\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u2007",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u2004\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u2006",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u2005\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u2005",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u2006\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u2004",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u2007\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u2003",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u2008\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u2002",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u2009\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u2001",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u200a\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u2000",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u202f\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u1680",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u205f\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff\u00a0",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u3000\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff ",
+      "recorded": "\ufeff  Keep\u00a0internal  spacing.\ud83d\ude00  \ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\ufeffKeep reason.\ud83d\ude00\ufeff",
+      "recorded": "\ufeffKeep reason.\ud83d\ude00\ufeff",
+      "allowed": true
+    },
+    {
+      "raw": "\u180eKeep reason.\ud83d\ude00\u180e",
+      "recorded": "\u180eKeep reason.\ud83d\ude00\u180e",
+      "allowed": true
+    },
+    {
+      "raw": "\u200bKeep reason.\ud83d\ude00\u200b",
+      "recorded": "\u200bKeep reason.\ud83d\ude00\u200b",
+      "allowed": true
+    },
+    {
+      "raw": "\u200dKeep reason.\ud83d\ude00\u200d",
+      "recorded": "\u200dKeep reason.\ud83d\ude00\u200d",
+      "allowed": true
+    },
+    {
+      "raw": "\u2060Keep reason.\ud83d\ude00\u2060",
+      "recorded": "\u2060Keep reason.\ud83d\ude00\u2060",
+      "allowed": true
+    },
+    {
+      "raw": "\u0000Keep reason.\ud83d\ude00\u0000",
+      "recorded": "\u0000Keep reason.\ud83d\ude00\u0000",
+      "allowed": false
+    },
+    {
+      "raw": "\u0001Keep reason.\ud83d\ude00\u0001",
+      "recorded": "\u0001Keep reason.\ud83d\ude00\u0001",
+      "allowed": false
+    },
+    {
+      "raw": "\u0002Keep reason.\ud83d\ude00\u0002",
+      "recorded": "\u0002Keep reason.\ud83d\ude00\u0002",
+      "allowed": false
+    },
+    {
+      "raw": "\u0003Keep reason.\ud83d\ude00\u0003",
+      "recorded": "\u0003Keep reason.\ud83d\ude00\u0003",
+      "allowed": false
+    },
+    {
+      "raw": "\u0004Keep reason.\ud83d\ude00\u0004",
+      "recorded": "\u0004Keep reason.\ud83d\ude00\u0004",
+      "allowed": false
+    },
+    {
+      "raw": "\u0005Keep reason.\ud83d\ude00\u0005",
+      "recorded": "\u0005Keep reason.\ud83d\ude00\u0005",
+      "allowed": false
+    },
+    {
+      "raw": "\u0006Keep reason.\ud83d\ude00\u0006",
+      "recorded": "\u0006Keep reason.\ud83d\ude00\u0006",
+      "allowed": false
+    },
+    {
+      "raw": "\u0007Keep reason.\ud83d\ude00\u0007",
+      "recorded": "\u0007Keep reason.\ud83d\ude00\u0007",
+      "allowed": false
+    },
+    {
+      "raw": "\bKeep reason.\ud83d\ude00\b",
+      "recorded": "\bKeep reason.\ud83d\ude00\b",
+      "allowed": false
+    },
+    {
+      "raw": "\tKeep reason.\ud83d\ude00\t",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\nKeep reason.\ud83d\ude00\n",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\u000bKeep reason.\ud83d\ude00\u000b",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\fKeep reason.\ud83d\ude00\f",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\rKeep reason.\ud83d\ude00\r",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\u000eKeep reason.\ud83d\ude00\u000e",
+      "recorded": "\u000eKeep reason.\ud83d\ude00\u000e",
+      "allowed": false
+    },
+    {
+      "raw": "\u000fKeep reason.\ud83d\ude00\u000f",
+      "recorded": "\u000fKeep reason.\ud83d\ude00\u000f",
+      "allowed": false
+    },
+    {
+      "raw": "\u0010Keep reason.\ud83d\ude00\u0010",
+      "recorded": "\u0010Keep reason.\ud83d\ude00\u0010",
+      "allowed": false
+    },
+    {
+      "raw": "\u0011Keep reason.\ud83d\ude00\u0011",
+      "recorded": "\u0011Keep reason.\ud83d\ude00\u0011",
+      "allowed": false
+    },
+    {
+      "raw": "\u0012Keep reason.\ud83d\ude00\u0012",
+      "recorded": "\u0012Keep reason.\ud83d\ude00\u0012",
+      "allowed": false
+    },
+    {
+      "raw": "\u0013Keep reason.\ud83d\ude00\u0013",
+      "recorded": "\u0013Keep reason.\ud83d\ude00\u0013",
+      "allowed": false
+    },
+    {
+      "raw": "\u0014Keep reason.\ud83d\ude00\u0014",
+      "recorded": "\u0014Keep reason.\ud83d\ude00\u0014",
+      "allowed": false
+    },
+    {
+      "raw": "\u0015Keep reason.\ud83d\ude00\u0015",
+      "recorded": "\u0015Keep reason.\ud83d\ude00\u0015",
+      "allowed": false
+    },
+    {
+      "raw": "\u0016Keep reason.\ud83d\ude00\u0016",
+      "recorded": "\u0016Keep reason.\ud83d\ude00\u0016",
+      "allowed": false
+    },
+    {
+      "raw": "\u0017Keep reason.\ud83d\ude00\u0017",
+      "recorded": "\u0017Keep reason.\ud83d\ude00\u0017",
+      "allowed": false
+    },
+    {
+      "raw": "\u0018Keep reason.\ud83d\ude00\u0018",
+      "recorded": "\u0018Keep reason.\ud83d\ude00\u0018",
+      "allowed": false
+    },
+    {
+      "raw": "\u0019Keep reason.\ud83d\ude00\u0019",
+      "recorded": "\u0019Keep reason.\ud83d\ude00\u0019",
+      "allowed": false
+    },
+    {
+      "raw": "\u001aKeep reason.\ud83d\ude00\u001a",
+      "recorded": "\u001aKeep reason.\ud83d\ude00\u001a",
+      "allowed": false
+    },
+    {
+      "raw": "\u001bKeep reason.\ud83d\ude00\u001b",
+      "recorded": "\u001bKeep reason.\ud83d\ude00\u001b",
+      "allowed": false
+    },
+    {
+      "raw": "\u001cKeep reason.\ud83d\ude00\u001c",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\u001dKeep reason.\ud83d\ude00\u001d",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\u001eKeep reason.\ud83d\ude00\u001e",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\u001fKeep reason.\ud83d\ude00\u001f",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\u007fKeep reason.\ud83d\ude00\u007f",
+      "recorded": "\u007fKeep reason.\ud83d\ude00\u007f",
+      "allowed": false
+    },
+    {
+      "raw": "\u0080Keep reason.\ud83d\ude00\u0080",
+      "recorded": "\u0080Keep reason.\ud83d\ude00\u0080",
+      "allowed": false
+    },
+    {
+      "raw": "\u0081Keep reason.\ud83d\ude00\u0081",
+      "recorded": "\u0081Keep reason.\ud83d\ude00\u0081",
+      "allowed": false
+    },
+    {
+      "raw": "\u0082Keep reason.\ud83d\ude00\u0082",
+      "recorded": "\u0082Keep reason.\ud83d\ude00\u0082",
+      "allowed": false
+    },
+    {
+      "raw": "\u0083Keep reason.\ud83d\ude00\u0083",
+      "recorded": "\u0083Keep reason.\ud83d\ude00\u0083",
+      "allowed": false
+    },
+    {
+      "raw": "\u0084Keep reason.\ud83d\ude00\u0084",
+      "recorded": "\u0084Keep reason.\ud83d\ude00\u0084",
+      "allowed": false
+    },
+    {
+      "raw": "\u0085Keep reason.\ud83d\ude00\u0085",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\u0086Keep reason.\ud83d\ude00\u0086",
+      "recorded": "\u0086Keep reason.\ud83d\ude00\u0086",
+      "allowed": false
+    },
+    {
+      "raw": "\u0087Keep reason.\ud83d\ude00\u0087",
+      "recorded": "\u0087Keep reason.\ud83d\ude00\u0087",
+      "allowed": false
+    },
+    {
+      "raw": "\u0088Keep reason.\ud83d\ude00\u0088",
+      "recorded": "\u0088Keep reason.\ud83d\ude00\u0088",
+      "allowed": false
+    },
+    {
+      "raw": "\u0089Keep reason.\ud83d\ude00\u0089",
+      "recorded": "\u0089Keep reason.\ud83d\ude00\u0089",
+      "allowed": false
+    },
+    {
+      "raw": "\u008aKeep reason.\ud83d\ude00\u008a",
+      "recorded": "\u008aKeep reason.\ud83d\ude00\u008a",
+      "allowed": false
+    },
+    {
+      "raw": "\u008bKeep reason.\ud83d\ude00\u008b",
+      "recorded": "\u008bKeep reason.\ud83d\ude00\u008b",
+      "allowed": false
+    },
+    {
+      "raw": "\u008cKeep reason.\ud83d\ude00\u008c",
+      "recorded": "\u008cKeep reason.\ud83d\ude00\u008c",
+      "allowed": false
+    },
+    {
+      "raw": "\u008dKeep reason.\ud83d\ude00\u008d",
+      "recorded": "\u008dKeep reason.\ud83d\ude00\u008d",
+      "allowed": false
+    },
+    {
+      "raw": "\u008eKeep reason.\ud83d\ude00\u008e",
+      "recorded": "\u008eKeep reason.\ud83d\ude00\u008e",
+      "allowed": false
+    },
+    {
+      "raw": "\u008fKeep reason.\ud83d\ude00\u008f",
+      "recorded": "\u008fKeep reason.\ud83d\ude00\u008f",
+      "allowed": false
+    },
+    {
+      "raw": "\u0090Keep reason.\ud83d\ude00\u0090",
+      "recorded": "\u0090Keep reason.\ud83d\ude00\u0090",
+      "allowed": false
+    },
+    {
+      "raw": "\u0091Keep reason.\ud83d\ude00\u0091",
+      "recorded": "\u0091Keep reason.\ud83d\ude00\u0091",
+      "allowed": false
+    },
+    {
+      "raw": "\u0092Keep reason.\ud83d\ude00\u0092",
+      "recorded": "\u0092Keep reason.\ud83d\ude00\u0092",
+      "allowed": false
+    },
+    {
+      "raw": "\u0093Keep reason.\ud83d\ude00\u0093",
+      "recorded": "\u0093Keep reason.\ud83d\ude00\u0093",
+      "allowed": false
+    },
+    {
+      "raw": "\u0094Keep reason.\ud83d\ude00\u0094",
+      "recorded": "\u0094Keep reason.\ud83d\ude00\u0094",
+      "allowed": false
+    },
+    {
+      "raw": "\u0095Keep reason.\ud83d\ude00\u0095",
+      "recorded": "\u0095Keep reason.\ud83d\ude00\u0095",
+      "allowed": false
+    },
+    {
+      "raw": "\u0096Keep reason.\ud83d\ude00\u0096",
+      "recorded": "\u0096Keep reason.\ud83d\ude00\u0096",
+      "allowed": false
+    },
+    {
+      "raw": "\u0097Keep reason.\ud83d\ude00\u0097",
+      "recorded": "\u0097Keep reason.\ud83d\ude00\u0097",
+      "allowed": false
+    },
+    {
+      "raw": "\u0098Keep reason.\ud83d\ude00\u0098",
+      "recorded": "\u0098Keep reason.\ud83d\ude00\u0098",
+      "allowed": false
+    },
+    {
+      "raw": "\u0099Keep reason.\ud83d\ude00\u0099",
+      "recorded": "\u0099Keep reason.\ud83d\ude00\u0099",
+      "allowed": false
+    },
+    {
+      "raw": "\u009aKeep reason.\ud83d\ude00\u009a",
+      "recorded": "\u009aKeep reason.\ud83d\ude00\u009a",
+      "allowed": false
+    },
+    {
+      "raw": "\u009bKeep reason.\ud83d\ude00\u009b",
+      "recorded": "\u009bKeep reason.\ud83d\ude00\u009b",
+      "allowed": false
+    },
+    {
+      "raw": "\u009cKeep reason.\ud83d\ude00\u009c",
+      "recorded": "\u009cKeep reason.\ud83d\ude00\u009c",
+      "allowed": false
+    },
+    {
+      "raw": "\u009dKeep reason.\ud83d\ude00\u009d",
+      "recorded": "\u009dKeep reason.\ud83d\ude00\u009d",
+      "allowed": false
+    },
+    {
+      "raw": "\u009eKeep reason.\ud83d\ude00\u009e",
+      "recorded": "\u009eKeep reason.\ud83d\ude00\u009e",
+      "allowed": false
+    },
+    {
+      "raw": "\u009fKeep reason.\ud83d\ude00\u009f",
+      "recorded": "\u009fKeep reason.\ud83d\ude00\u009f",
+      "allowed": false
+    },
+    {
+      "raw": "\u2028Keep reason.\ud83d\ude00\u2028",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\u2029Keep reason.\ud83d\ude00\u2029",
+      "recorded": "Keep reason.\ud83d\ude00",
+      "allowed": false
+    },
+    {
+      "raw": "\u202aKeep reason.\ud83d\ude00\u202a",
+      "recorded": "\u202aKeep reason.\ud83d\ude00\u202a",
+      "allowed": false
+    },
+    {
+      "raw": "\u202bKeep reason.\ud83d\ude00\u202b",
+      "recorded": "\u202bKeep reason.\ud83d\ude00\u202b",
+      "allowed": false
+    },
+    {
+      "raw": "\u202cKeep reason.\ud83d\ude00\u202c",
+      "recorded": "\u202cKeep reason.\ud83d\ude00\u202c",
+      "allowed": false
+    },
+    {
+      "raw": "\u202dKeep reason.\ud83d\ude00\u202d",
+      "recorded": "\u202dKeep reason.\ud83d\ude00\u202d",
+      "allowed": false
+    },
+    {
+      "raw": "\u202eKeep reason.\ud83d\ude00\u202e",
+      "recorded": "\u202eKeep reason.\ud83d\ude00\u202e",
+      "allowed": false
+    },
+    {
+      "raw": "\u2066Keep reason.\ud83d\ude00\u2066",
+      "recorded": "\u2066Keep reason.\ud83d\ude00\u2066",
+      "allowed": false
+    },
+    {
+      "raw": "\u2067Keep reason.\ud83d\ude00\u2067",
+      "recorded": "\u2067Keep reason.\ud83d\ude00\u2067",
+      "allowed": false
+    },
+    {
+      "raw": "\u2068Keep reason.\ud83d\ude00\u2068",
+      "recorded": "\u2068Keep reason.\ud83d\ude00\u2068",
+      "allowed": false
+    },
+    {
+      "raw": "\u2069Keep reason.\ud83d\ude00\u2069",
+      "recorded": "\u2069Keep reason.\ud83d\ude00\u2069",
+      "allowed": false
+    }
+  ]
+}

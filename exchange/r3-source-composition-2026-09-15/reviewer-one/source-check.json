@@ -1,0 +1,30 @@
+{
+  "subject_bindings": {
+    "source-manifest.json": "72eaec6fb879b0e8fd4a3d081147b4247d3bd597f85aa431e6c3daf344e7e136",
+    "README.md": "6a8ea4e28cf49d8340aa4d5a45de94ffb2f53500fbbb8a770a12daac99ae2c70",
+    "evidence-manifest.json": "cf8874b1506458b793720278786de0c7fb1e67deac914668e2b31d1a341adbb5"
+  },
+  "parent_bindings": {
+    "exchange/console-tenant-units-integration-2026-09-15/source-manifest-with-intake.json": "ca21085de354d154725cf163a1d5ee686186cb477e07b406578fc26cf838a028",
+    "exchange/r3-receipt-engagement-2026-09-15/v2/source-manifest.json": "8e6f7e69a91a5be3f720592b45b4979b5af743831a69e01ad69a53419f909b57",
+    "exchange/report-origin-access-foundation-2026-09-15/v3/source-manifest.json": "4c62b0fac6e27eee12d45df001ebad252f1747e2f317035e57323908583ef678"
+  },
+  "root_artifacts_verified": 9,
+  "selected": 73,
+  "compiled": 68,
+  "base65_entries_identical": true,
+  "fold_own4_and_origin4_only": true,
+  "prior_fixture_corrections_identical": true,
+  "composition_reconstructed": true,
+  "added_targets": [
+    "db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+    "db/migrations/0131_report_origins_do_not_move.sql",
+    "packages/spine/store/fold.py",
+    "packages/spine/store/fold_receipts.py",
+    "packages/spine/tests/test_console.py",
+    "packages/spine/tests/test_fold_receipts.py",
+    "packages/spine/tests/test_report_origin.py",
+    "packages/spine/tests/test_report_visits.py"
+  ],
+  "authorship": "Reviewer authored none of the eight new selected files; earlier freeze-unit work is inherited and not independently reapproved here."
+}

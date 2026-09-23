@@ -1,0 +1,58 @@
+{
+  "scope": "T0 AST/hash only; no target import, runtime, SQL or tests",
+  "predecessor_ref_occurrences": 100,
+  "predecessor_distinct_paths": 96,
+  "predecessor_refs_match": true,
+  "proposed_module_count": 79,
+  "internal_absolute_from_occurrences": 424,
+  "internal_relative_from_occurrences": 2,
+  "unresolved_imports": [],
+  "source_changes": {
+    "captured_finalization.py": {
+      "changed": [
+        "FinalizationOwner",
+        "_close",
+        "_body",
+        "_write",
+        "begin",
+        "execute",
+        "retire",
+        "reconcile",
+        "status"
+      ],
+      "added": [
+        "_preferred",
+        "_close_slot",
+        "checkpoint_visibility",
+        "_retirable",
+        "_reconcile_outcome"
+      ],
+      "removed": [],
+      "unchanged_count": 9
+    },
+    "pipeline.py": {
+      "changed": [
+        "reconcile_fictional_runtime",
+        "_land_the_card",
+        "_finalize_captured"
+      ],
+      "added": [
+        "_land_the_card_owned"
+      ],
+      "removed": [],
+      "unchanged_count": 56
+    },
+    "worker.py": {
+      "changed": [],
+      "added": [],
+      "removed": [],
+      "unchanged_count": 33
+    }
+  },
+  "worker_bytes_unchanged": true,
+  "legacy_run_pass_AST_unchanged": true,
+  "budgets_AST_unchanged": true,
+  "schema_delta": false,
+  "source12_adopted": false,
+  "execution_enabled": false
+}

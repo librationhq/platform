@@ -1,0 +1,369 @@
+test_early_and_sticky_returns_preserve_the_exact_committed_pass_map (inference_whole_pass_contracts.WholePassContracts.test_early_and_sticky_returns_preserve_the_exact_committed_pass_map) ... ERROR
+test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail) ... ERROR
+test_partial_persistence_error_lands_current_pass_with_only_committed_refs (inference_whole_pass_contracts.WholePassContracts.test_partial_persistence_error_lands_current_pass_with_only_committed_refs) ... ERROR
+test_superseded_deadline_error_and_final_cannot_change_new_head_card (inference_whole_pass_contracts.WholePassContracts.test_superseded_deadline_error_and_final_cannot_change_new_head_card) ... ERROR
+test_worker_commits_capture_before_provider_and_drafts_exactly_once (inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once) ... ERROR
+test_current_completed_recovery_is_advance_only_without_provider_or_draft (inference_whole_pass_contracts.WholePassContracts.test_current_completed_recovery_is_advance_only_without_provider_or_draft) ... ERROR
+test_new_head_excludes_old_completed_recovery_and_old_tail (inference_whole_pass_contracts.WholePassContracts.test_new_head_excludes_old_completed_recovery_and_old_tail) ... ERROR
+test_legacy_null_recording_cannot_authorize_effects_after_retained_start (inference_whole_pass_contracts.WholePassContracts.test_legacy_null_recording_cannot_authorize_effects_after_retained_start) ... ERROR
+test_deferred_final_failure_does_not_repurpose_the_conclusion_identity (inference_whole_pass_contracts.WholePassContracts.test_deferred_final_failure_does_not_repurpose_the_conclusion_identity) ... ERROR
+test_controlled_capture_unavailable_commits_head_and_human_error_without_call (inference_whole_pass_contracts.WholePassContracts.test_controlled_capture_unavailable_commits_head_and_human_error_without_call) ... ERROR
+test_committed_transport_failure_keeps_refusal_union_and_partial_usage (inference_whole_pass_contracts.WholePassContracts.test_committed_transport_failure_keeps_refusal_union_and_partial_usage) ... ERROR
+test_every_other_called_stage_keeps_real_failure_as_an_immutable_absence (inference_whole_pass_contracts.WholePassContracts.test_every_other_called_stage_keeps_real_failure_as_an_immutable_absence) ... ERROR
+test_completed_positive_refusal_is_gated_and_recorded_as_abstention (inference_whole_pass_contracts.WholePassContracts.test_completed_positive_refusal_is_gated_and_recorded_as_abstention) ... ERROR
+test_negative_and_mixed_decline_dag_remain_real_qualified_results (inference_whole_pass_contracts.WholePassContracts.test_negative_and_mixed_decline_dag_remain_real_qualified_results) ... ERROR
+test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries (inference_whole_pass_contracts.WholePassContracts.test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries) ... ERROR
+test_human_ratification_after_early_visibility_is_not_overwritten_by_late_model_work (inference_whole_pass_contracts.WholePassContracts.test_human_ratification_after_early_visibility_is_not_overwritten_by_late_model_work) ... ERROR
+test_qualification_expiry_after_actual_card_lock_wait_prevents_accepted_use (inference_whole_pass_contracts.WholePassContracts.test_qualification_expiry_after_actual_card_lock_wait_prevents_accepted_use) ... ERROR
+test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation) ... ERROR
+test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable) ... ERROR
+test_actual_prior_run_and_structural_event_guards_refuse_exact_negative_inputs (inference_whole_pass_contracts.WholePassContracts.test_actual_prior_run_and_structural_event_guards_refuse_exact_negative_inputs) ... ERROR
+test_usable_decimal_history_retries_exactly_without_rewriting_stored_json (inference_whole_pass_contracts.WholePassContracts.test_usable_decimal_history_retries_exactly_without_rewriting_stored_json) ... ERROR
+test_real_breaker_denial_projects_without_a_fifth_post_or_health_sample (inference_whole_pass_contracts.WholePassContracts.test_real_breaker_denial_projects_without_a_fifth_post_or_health_sample) ... ERROR
+test_ready_child_control_survives_delayed_interpreter_exit_once (inference_whole_cleanup_contracts.WholeCleanupContracts.test_ready_child_control_survives_delayed_interpreter_exit_once) ... ERROR
+test_missing_exit_witness_retains_work_until_actual_sentinel_is_restored (inference_whole_cleanup_contracts.WholeCleanupContracts.test_missing_exit_witness_retains_work_until_actual_sentinel_is_restored) ... ERROR
+test_concurrent_reconciliation_cannot_take_an_active_pass_owner (inference_whole_cleanup_contracts.WholeCleanupContracts.test_concurrent_reconciliation_cannot_take_an_active_pass_owner) ... ERROR
+test_late_cancelled_child_control_is_delivered_once_on_reconciliation (inference_whole_cleanup_contracts.WholeCleanupContracts.test_late_cancelled_child_control_is_delivered_once_on_reconciliation) ... ERROR
+test_worker_exit_refreshes_pending_after_its_actual_lease_connection_closes (inference_whole_cleanup_contracts.WholeCleanupContracts.test_worker_exit_refreshes_pending_after_its_actual_lease_connection_closes) ... ERROR
+test_worker_preserves_first_control_when_shutdown_logging_raises_second (inference_whole_cleanup_contracts.WholeCleanupContracts.test_worker_preserves_first_control_when_shutdown_logging_raises_second) ... ERROR
+
+======================================================================
+ERROR: test_early_and_sticky_returns_preserve_the_exact_committed_pass_map (inference_whole_pass_contracts.WholePassContracts.test_early_and_sticky_returns_preserve_the_exact_committed_pass_map)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (4, u1, 0, anthropic, fictional-u1-a1e90df1c464418c9b87e3948bb6b402, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail (inference_whole_pass_contracts.WholePassContracts.test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (5, u1, 0, anthropic, fictional-u1-684cb7b3e0bd48f3a77eca5152cc7b24, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_partial_persistence_error_lands_current_pass_with_only_committed_refs (inference_whole_pass_contracts.WholePassContracts.test_partial_persistence_error_lands_current_pass_with_only_committed_refs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (6, u1, 0, anthropic, fictional-u1-ab880b743ae84bf0af1918fa1649a0d9, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_superseded_deadline_error_and_final_cannot_change_new_head_card (inference_whole_pass_contracts.WholePassContracts.test_superseded_deadline_error_and_final_cannot_change_new_head_card)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (7, u1, 0, anthropic, fictional-u1-0363d1832e08409faa93509bf11eb552, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_worker_commits_capture_before_provider_and_drafts_exactly_once (inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (8, u1, 0, anthropic, fictional-u1-a0b8eb5b92f6459f8c307489a8d081fc, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_current_completed_recovery_is_advance_only_without_provider_or_draft (inference_whole_pass_contracts.WholePassContracts.test_current_completed_recovery_is_advance_only_without_provider_or_draft)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (9, u1, 0, anthropic, fictional-u1-4ef6798442a143e9b8fdc8f99bbfd479, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_new_head_excludes_old_completed_recovery_and_old_tail (inference_whole_pass_contracts.WholePassContracts.test_new_head_excludes_old_completed_recovery_and_old_tail)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (10, u1, 0, anthropic, fictional-u1-91626db89a8e44549fe602da63215c96, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_legacy_null_recording_cannot_authorize_effects_after_retained_start (inference_whole_pass_contracts.WholePassContracts.test_legacy_null_recording_cannot_authorize_effects_after_retained_start)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (11, u1, 0, anthropic, fictional-u1-066fbb2381a9456bb15bdb40ec6734c0, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_deferred_final_failure_does_not_repurpose_the_conclusion_identity (inference_whole_pass_contracts.WholePassContracts.test_deferred_final_failure_does_not_repurpose_the_conclusion_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (12, u1, 0, anthropic, fictional-u1-1db2480ffd6342b1b9a750dcc5170cc2, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_controlled_capture_unavailable_commits_head_and_human_error_without_call (inference_whole_pass_contracts.WholePassContracts.test_controlled_capture_unavailable_commits_head_and_human_error_without_call)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (13, u1, 0, anthropic, fictional-u1-54ad7846b47249dcbbcc880968dcc2e8, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_committed_transport_failure_keeps_refusal_union_and_partial_usage (inference_whole_pass_contracts.WholePassContracts.test_committed_transport_failure_keeps_refusal_union_and_partial_usage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (14, u1, 0, anthropic, fictional-u1-03202b720504427ab08bcd3981f5bc2e, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_every_other_called_stage_keeps_real_failure_as_an_immutable_absence (inference_whole_pass_contracts.WholePassContracts.test_every_other_called_stage_keeps_real_failure_as_an_immutable_absence)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (15, u1, 0, anthropic, fictional-u1-58c1f89c7cdd4bb9abced98ae47bfbec, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_completed_positive_refusal_is_gated_and_recorded_as_abstention (inference_whole_pass_contracts.WholePassContracts.test_completed_positive_refusal_is_gated_and_recorded_as_abstention)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (16, u1, 0, anthropic, fictional-u1-7a1e9a0ac30b47ab9764ea9eb778b5e9, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_negative_and_mixed_decline_dag_remain_real_qualified_results (inference_whole_pass_contracts.WholePassContracts.test_negative_and_mixed_decline_dag_remain_real_qualified_results)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (17, u1, 0, anthropic, fictional-u1-881998ec792f444b813acef91fd01fbe, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries (inference_whole_pass_contracts.WholePassContracts.test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (18, u1, 0, anthropic, fictional-u1-d1e62d5c692149059751498bed38ef62, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_human_ratification_after_early_visibility_is_not_overwritten_by_late_model_work (inference_whole_pass_contracts.WholePassContracts.test_human_ratification_after_early_visibility_is_not_overwritten_by_late_model_work)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (19, u1, 0, anthropic, fictional-u1-136ad28849834431bc73e9653f756f50, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_qualification_expiry_after_actual_card_lock_wait_prevents_accepted_use (inference_whole_pass_contracts.WholePassContracts.test_qualification_expiry_after_actual_card_lock_wait_prevents_accepted_use)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (20, u1, 0, anthropic, fictional-u1-319b2c72995e40a389ffb3abeb746d84, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_original_final_observation_survives_conclusion_and_later_worker_reconciliation (inference_whole_pass_contracts.WholePassContracts.test_original_final_observation_survives_conclusion_and_later_worker_reconciliation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (21, u1, 0, anthropic, fictional-u1-29c8c2c5db7749208f357f8d6fe3c340, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable (inference_whole_pass_contracts.WholePassContracts.test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (22, u1, 0, anthropic, fictional-u1-e70471bd7d8944709a022d3857b570c5, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_actual_prior_run_and_structural_event_guards_refuse_exact_negative_inputs (inference_whole_pass_contracts.WholePassContracts.test_actual_prior_run_and_structural_event_guards_refuse_exact_negative_inputs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (23, u1, 0, anthropic, fictional-u1-5bc87931ae524bf7b8a612758cea42fc, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_usable_decimal_history_retries_exactly_without_rewriting_stored_json (inference_whole_pass_contracts.WholePassContracts.test_usable_decimal_history_retries_exactly_without_rewriting_stored_json)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (24, u1, 0, anthropic, fictional-u1-7f15ac45161446efb8f749834785b40a, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_real_breaker_denial_projects_without_a_fifth_post_or_health_sample (inference_whole_pass_contracts.WholePassContracts.test_real_breaker_denial_projects_without_a_fifth_post_or_health_sample)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (25, u1, 0, anthropic, fictional-u1-ba26cdf0b1a247a785d8c76557a8401e, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_ready_child_control_survives_delayed_interpreter_exit_once (inference_whole_cleanup_contracts.WholeCleanupContracts.test_ready_child_control_survives_delayed_interpreter_exit_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (26, u1, 0, anthropic, fictional-u1-059cec9389724b08896de206e0a7dd2d, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_missing_exit_witness_retains_work_until_actual_sentinel_is_restored (inference_whole_cleanup_contracts.WholeCleanupContracts.test_missing_exit_witness_retains_work_until_actual_sentinel_is_restored)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (27, u1, 0, anthropic, fictional-u1-144ced12bd854247be4c643dc2b73d1e, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_concurrent_reconciliation_cannot_take_an_active_pass_owner (inference_whole_cleanup_contracts.WholeCleanupContracts.test_concurrent_reconciliation_cannot_take_an_active_pass_owner)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (28, u1, 0, anthropic, fictional-u1-dc79e6c12da746a3b8b8b5e9a697b3f4, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_late_cancelled_child_control_is_delivered_once_on_reconciliation (inference_whole_cleanup_contracts.WholeCleanupContracts.test_late_cancelled_child_control_is_delivered_once_on_reconciliation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (29, u1, 0, anthropic, fictional-u1-2f226ec2359b49c597e3ed38deeb9f7b, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_worker_exit_refreshes_pending_after_its_actual_lease_connection_closes (inference_whole_cleanup_contracts.WholeCleanupContracts.test_worker_exit_refreshes_pending_after_its_actual_lease_connection_closes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (30, u1, 0, anthropic, fictional-u1-9d9e507f2f76423597ddc2bf42ca3cdb, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+======================================================================
+ERROR: test_worker_preserves_first_control_when_shutdown_logging_raises_second (inference_whole_cleanup_contracts.WholeCleanupContracts.test_worker_preserves_first_control_when_shutdown_logging_raises_second)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v1.py", line 112, in setUp
+    self.routes[step] = self.route_writer.execute('INSERT INTO spine.ai_model_routing '
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "ai_model_routing" violates check constraint "a_cite_names_an_authority_and_a_date"
+DETAIL:  Failing row contains (31, u1, 0, anthropic, fictional-u1-f7631b3b21534221875ec186efdbb2e8, fictional-v1, FOUNDER_RATIFIED, FICTIONAL WHOLE-PASS FIXTURE, 2199-01-03, null).
+
+----------------------------------------------------------------------
+Ran 28 tests in 4.857s
+
+FAILED (errors=28)

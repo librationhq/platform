@@ -1,0 +1,1975 @@
+{
+  "scope": "25 named pure-string cases at two affirmative settings; two stubbed controller response histories. No API import, endpoint, connection or persistence.",
+  "runtime": {
+    "node": "v22.23.2",
+    "unicode": "17.0",
+    "icu": "78.2",
+    "typescript": "5.9.3",
+    "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "python_unicode": "15.0.0",
+    "pydantic": "2.13.5"
+  },
+  "inputs": {
+    "client": {
+      "path": "exchange/r3-intake-client-2026-09-15/v4/files/web/src/reportSubmission.ts",
+      "sha256": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767"
+    },
+    "page": {
+      "path": "exchange/r3-intake-client-2026-09-15/v4/files/web/src/ReportPage.tsx",
+      "sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585"
+    },
+    "console": {
+      "path": "web/src/console/reason.ts",
+      "sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9"
+    },
+    "reasons": {
+      "path": "packages/spine/reasons.py",
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "api": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/api/app.py",
+      "sha256": "3a548195bfcb493574083a2f8dc9c7e4d0e9245f4005d5567723a22f3e86493d"
+    }
+  },
+  "own_inputs": {
+    "measure.py": "00799a1741f6625666f72a56079d6c6c8ba0dfa361b88e47d7707d1c18fd39bb",
+    "measure_client.cjs": "c8e920e7cd1090b70d1f4b556001aedf0e02437f8e5a51a6b6ad268e36c33df1",
+    "cases.json": "1fe77dea535eb938eaf5d516078ab5eef7f5e14e64d388bb53373583bd5ebdaf"
+  },
+  "extraction": {
+    "class_start_line": 134,
+    "class_end_line": 168,
+    "class_source_sha256": "574cd6a950321d6dce7f8a217f639ee947ceca1b120f85e883b8060d93e5498f",
+    "change": "Only the local predicate import was replaced by the unchanged extracted actual predicate; no validation rule changed."
+  },
+  "cases": [
+    {
+      "name": "empty",
+      "affirmative": false,
+      "utf16_units": 0,
+      "codepoints": 0,
+      "trim_nonempty": false,
+      "console_visible": false,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 0,
+      "python_visible": false,
+      "python_categories": {},
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "empty",
+      "affirmative": true,
+      "utf16_units": 0,
+      "codepoints": 0,
+      "trim_nonempty": false,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": true,
+      "body_unchanged": true,
+      "python_length": 0,
+      "python_visible": false,
+      "python_categories": {},
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "space",
+      "affirmative": false,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": false,
+      "console_visible": false,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+0020": "Zs"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "space",
+      "affirmative": true,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": false,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": true,
+      "body_unchanged": false,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+0020": "Zs"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "tab_newline",
+      "affirmative": false,
+      "utf16_units": 2,
+      "codepoints": 2,
+      "trim_nonempty": false,
+      "console_visible": false,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 2,
+      "python_visible": false,
+      "python_categories": {
+        "U+0009": "Cc",
+        "U+000A": "Cc"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "tab_newline",
+      "affirmative": true,
+      "utf16_units": 2,
+      "codepoints": 2,
+      "trim_nonempty": false,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": true,
+      "body_unchanged": false,
+      "python_length": 2,
+      "python_visible": false,
+      "python_categories": {
+        "U+0009": "Cc",
+        "U+000A": "Cc"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "nbsp",
+      "affirmative": false,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": false,
+      "console_visible": false,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+00A0": "Zs"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "nbsp",
+      "affirmative": true,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": false,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": true,
+      "body_unchanged": false,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+00A0": "Zs"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "bom",
+      "affirmative": false,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": false,
+      "console_visible": false,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+FEFF": "Cf"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "bom",
+      "affirmative": true,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": false,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": true,
+      "body_unchanged": false,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+FEFF": "Cf"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "zero_width_space",
+      "affirmative": false,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+200B": "Cf"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "zero_width_space",
+      "affirmative": true,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+200B": "Cf"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "zero_width_joiner",
+      "affirmative": false,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+200D": "Cf"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "zero_width_joiner",
+      "affirmative": true,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+200D": "Cf"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "private_use_e000",
+      "affirmative": false,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+E000": "Co"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "private_use_e000",
+      "affirmative": true,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+E000": "Co"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "combining_acute",
+      "affirmative": false,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": true,
+      "python_categories": {
+        "U+0301": "Mn"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "combining_acute",
+      "affirmative": true,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": true,
+      "python_categories": {
+        "U+0301": "Mn"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "variation_selector",
+      "affirmative": false,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": true,
+      "python_categories": {
+        "U+FE0F": "Mn"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "variation_selector",
+      "affirmative": true,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": true,
+      "python_categories": {
+        "U+FE0F": "Mn"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "unassigned_0378",
+      "affirmative": false,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+0378": "Cn"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "unassigned_0378",
+      "affirmative": true,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+0378": "Cn"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "codepoint_105c0",
+      "affirmative": false,
+      "utf16_units": 2,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+105C0": "Cn"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "codepoint_105c0",
+      "affirmative": true,
+      "utf16_units": 2,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+105C0": "Cn"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "codepoint_1cc00",
+      "affirmative": false,
+      "utf16_units": 2,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+1CC00": "Cn"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "codepoint_1cc00",
+      "affirmative": true,
+      "utf16_units": 2,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+1CC00": "Cn"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "value_error"
+          ]
+        }
+      }
+    },
+    {
+      "name": "astral_smile",
+      "affirmative": false,
+      "utf16_units": 2,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": true,
+      "python_categories": {
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "astral_smile",
+      "affirmative": true,
+      "utf16_units": 2,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": true,
+      "python_categories": {
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "visible_plus_zwsp",
+      "affirmative": false,
+      "utf16_units": 2,
+      "codepoints": 2,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 2,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu",
+        "U+200B": "Cf"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "visible_plus_zwsp",
+      "affirmative": true,
+      "utf16_units": 2,
+      "codepoints": 2,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 2,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu",
+        "U+200B": "Cf"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "visible_plus_nul",
+      "affirmative": false,
+      "utf16_units": 2,
+      "codepoints": 2,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 2,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu",
+        "U+0000": "Cc"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "visible_plus_nul",
+      "affirmative": true,
+      "utf16_units": 2,
+      "codepoints": 2,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 2,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu",
+        "U+0000": "Cc"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "lone_high_surrogate",
+      "affirmative": false,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+D800": "Cs"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_unicode"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "json_invalid"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_unicode"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "json_invalid"
+          ]
+        }
+      }
+    },
+    {
+      "name": "lone_high_surrogate",
+      "affirmative": true,
+      "utf16_units": 1,
+      "codepoints": 1,
+      "trim_nonempty": true,
+      "console_visible": false,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 1,
+      "python_visible": false,
+      "python_categories": {
+        "U+D800": "Cs"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_unicode"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "json_invalid"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_unicode"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "json_invalid"
+          ]
+        }
+      }
+    },
+    {
+      "name": "visible_plus_high_surrogate",
+      "affirmative": false,
+      "utf16_units": 2,
+      "codepoints": 2,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 2,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu",
+        "U+D800": "Cs"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_unicode"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "json_invalid"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_unicode"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "json_invalid"
+          ]
+        }
+      }
+    },
+    {
+      "name": "visible_plus_high_surrogate",
+      "affirmative": true,
+      "utf16_units": 2,
+      "codepoints": 2,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 2,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu",
+        "U+D800": "Cs"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_unicode"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "json_invalid"
+          ]
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_unicode"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "json_invalid"
+          ]
+        }
+      }
+    },
+    {
+      "name": "ascii_20000",
+      "affirmative": false,
+      "utf16_units": 20000,
+      "codepoints": 20000,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 20000,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "ascii_20000",
+      "affirmative": true,
+      "utf16_units": 20000,
+      "codepoints": 20000,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 20000,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "ascii_20001",
+      "affirmative": false,
+      "utf16_units": 20001,
+      "codepoints": 20001,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 20001,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_too_long"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "string_too_long"
+          ]
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "ascii_20001",
+      "affirmative": true,
+      "utf16_units": 20001,
+      "codepoints": 20001,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 20001,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_too_long"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "string_too_long"
+          ]
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "astral_10000",
+      "affirmative": false,
+      "utf16_units": 20000,
+      "codepoints": 10000,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 10000,
+      "python_visible": true,
+      "python_categories": {
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "astral_10000",
+      "affirmative": true,
+      "utf16_units": 20000,
+      "codepoints": 10000,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": true,
+      "client_phase": "received",
+      "body_empty": false,
+      "body_unchanged": true,
+      "python_length": 10000,
+      "python_visible": true,
+      "python_categories": {
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "astral_10001",
+      "affirmative": false,
+      "utf16_units": 20002,
+      "codepoints": 10001,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 10001,
+      "python_visible": true,
+      "python_categories": {
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "astral_10001",
+      "affirmative": true,
+      "utf16_units": 20002,
+      "codepoints": 10001,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 10001,
+      "python_visible": true,
+      "python_categories": {
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "astral_20000",
+      "affirmative": false,
+      "utf16_units": 40000,
+      "codepoints": 20000,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 20000,
+      "python_visible": true,
+      "python_categories": {
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "astral_20000",
+      "affirmative": true,
+      "utf16_units": 40000,
+      "codepoints": 20000,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 20000,
+      "python_visible": true,
+      "python_categories": {
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "astral_20001",
+      "affirmative": false,
+      "utf16_units": 40002,
+      "codepoints": 20001,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 20001,
+      "python_visible": true,
+      "python_categories": {
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_too_long"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "string_too_long"
+          ]
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "astral_20001",
+      "affirmative": true,
+      "utf16_units": 40002,
+      "codepoints": 20001,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 20001,
+      "python_visible": true,
+      "python_categories": {
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": false,
+          "error_types": [
+            "string_too_long"
+          ]
+        },
+        "json": {
+          "accepted": false,
+          "error_types": [
+            "string_too_long"
+          ]
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "mixed_19999_ascii_plus_astral",
+      "affirmative": false,
+      "utf16_units": 20001,
+      "codepoints": 20000,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 20000,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu",
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": null
+    },
+    {
+      "name": "mixed_19999_ascii_plus_astral",
+      "affirmative": true,
+      "utf16_units": 20001,
+      "codepoints": 20000,
+      "trim_nonempty": true,
+      "console_visible": true,
+      "client_sent": false,
+      "client_phase": "editing",
+      "body_empty": null,
+      "body_unchanged": null,
+      "python_length": 20000,
+      "python_visible": true,
+      "python_categories": {
+        "U+0041": "Lu",
+        "U+1F642": "So"
+      },
+      "model_original": {
+        "object": {
+          "accepted": true,
+          "unchanged": true
+        },
+        "json": {
+          "accepted": true,
+          "unchanged": true
+        }
+      },
+      "model_client_body": null
+    }
+  ],
+  "histories": [
+    {
+      "initial": "422",
+      "after_first": "uncertain",
+      "edit_accepted": false,
+      "after_second": "uncertain",
+      "request_retained": true,
+      "id_calls": 1,
+      "body_calls": 2,
+      "bodies_identical": true,
+      "separate_phase": "editing",
+      "separate_marks_earlier_unconfirmed": true
+    },
+    {
+      "initial": "uncertain_then_422",
+      "after_first": "uncertain",
+      "edit_accepted": false,
+      "after_second": "uncertain",
+      "request_retained": true,
+      "id_calls": 1,
+      "body_calls": 2,
+      "bodies_identical": true,
+      "separate_phase": "editing",
+      "separate_marks_earlier_unconfirmed": true
+    }
+  ],
+  "bound_inputs_unchanged": true
+}

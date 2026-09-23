@@ -1,0 +1,513 @@
+{
+  "scope": {
+    "worker": 24141,
+    "container": "spine-intake-test-pg-24141",
+    "login_change": "Disposable DB only: ALTER spine_app LOGIN with a fictional credential",
+    "candidate_change": "Disposable DB only: GRANT spine_console_reader TO spine_app WITH INHERIT FALSE, SET TRUE",
+    "unconfigured": [
+      "understanding/model",
+      "calendar routing/pages",
+      "TSA anchoring"
+    ],
+    "provider": "FakeAdapter in process; no provider traffic or carrier-delivery evidence"
+  },
+  "postgres_control": {
+    "fixture_card": "4bd109ec-5905-4dbc-8acb-03eecf70348e",
+    "fixture_notice": "2100183e-011d-4c07-9c79-ec513d34c7ed",
+    "http": {
+      "ledger_without_session": {
+        "ok": true,
+        "value": {
+          "status": 401,
+          "body": {
+            "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+          }
+        }
+      },
+      "intake": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "body": {
+            "disposition": "admitted",
+            "card_id": "3f8d7510-8bcc-4ac4-ba4f-c878962a3f7a",
+            "report_id": "3899d31b-8934-4e03-8f43-4be1bf915fac",
+            "emergency_redirect": false,
+            "safety_line_elevated": false
+          }
+        }
+      },
+      "login": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "body": {
+            "operator_id": "d978cc6e-8725-4883-b70e-9d6911603262",
+            "handle": "dean-rivera",
+            "display_name": "Dean Rivera",
+            "tenant_id": "00000000-0000-4000-8000-000000000001",
+            "seat": "Meridian Ridge University (synthetic) \u00b7 Dean Rivera"
+          }
+        }
+      },
+      "whoami": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "body": {
+            "operator_id": "d978cc6e-8725-4883-b70e-9d6911603262",
+            "handle": "dean-rivera",
+            "display_name": "Dean Rivera",
+            "tenant_id": "00000000-0000-4000-8000-000000000001",
+            "seat": "Meridian Ridge University (synthetic) \u00b7 Dean Rivera"
+          }
+        }
+      },
+      "queue": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "body": {
+            "rows": [
+              {
+                "card_id": "be63498e-7bf4-4287-84cc-83707f922e70",
+                "base": "received",
+                "resolve": "none",
+                "protect": "none",
+                "overlay": "none",
+                "stale_pending": false,
+                "report_id": "17b3d456-af52-4f95-b73d-32bdf146894b",
+                "source_channel": "member_web",
+                "verification_tier": "unverified",
+                "intake_priority": "normal",
+                "intake_rank": 3,
+                "received_at": "2026-09-14T02:19:18.018147Z",
+                "occurred_at": null,
+                "content_withheld": false,
+                "content_text": "Fictional own campus ordinary report.",
+                "assist_state": "not_run",
+                "floored": false,
+                "card_created_at": "2026-09-14T02:19:18.016334Z",
+                "content_shredded": false,
+                "report_count": 1
+              },
+              {
+                "card_id": "a03d57df-5629-4523-8ee3-137be81972e8",
+                "base": "received",
+                "resolve": "none",
+                "protect": "none",
+                "overlay": "none",
+                "stale_pending": false,
+                "report_id": "eef35df7-9771-42f5-9b49-bdb64771a737",
+                "source_channel": "member_web",
+                "verification_tier": "unverified",
+                "intake_priority": "normal",
+                "intake_rank": 3,
+                "received_at": "2026-09-14T02:19:18.019815Z",
+                "occurred_at": null,
+                "content_withheld": true,
+                "content_text": null,
+                "assist_state": "not_run",
+                "floored": false,
+                "card_created_at": "2026-09-14T02:19:18.019364Z",
+                "content_shredded": false,
+                "report_count": 1
+              },
+              {
+                "card_id": "3f8d7510-8bcc-4ac4-ba4f-c878962a3f7a",
+                "base": "received",
+                "resolve": "none",
+                "protect": "none",
+                "overlay": "none",
+                "stale_pending": false,
+                "report_id": "3899d31b-8934-4e03-8f43-4be1bf915fac",
+                "source_channel": "member_web",
+                "verification_tier": "unverified",
+                "intake_priority": "normal",
+                "intake_rank": 3,
+                "received_at": "2026-09-14T02:19:18.095416Z",
+                "occurred_at": null,
+                "content_withheld": false,
+                "content_text": "The elevator is out in fictional Runtime Hall postgres_control.",
+                "assist_state": "not_run",
+                "floored": false,
+                "card_created_at": "2026-09-14T02:19:18.095416Z",
+                "content_shredded": false,
+                "report_count": 1
+              }
+            ],
+            "total": 3,
+            "backlog": {
+              "waiting": 0,
+              "waiting_tripwire": 0,
+              "oldest_enqueued_at": null,
+              "waiting_deferred": 0
+            },
+            "assist_banner": null
+          }
+        }
+      },
+      "evidence": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "body": []
+        }
+      },
+      "foreign_evidence": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "body": []
+        }
+      },
+      "notices": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "body": {
+            "card_id": "4bd109ec-5905-4dbc-8acb-03eecf70348e",
+            "notices": [
+              {
+                "notice_id": "2100183e-011d-4c07-9c79-ec513d34c7ed",
+                "state": "draft",
+                "owner_ref": "ops-lead",
+                "urgency": null,
+                "harm_correction": false,
+                "expiry": null,
+                "approval": null,
+                "recipient_count": 3,
+                "deliveries": [],
+                "confession": null,
+                "words": {
+                  "source": "notice_columns",
+                  "body": "Campus notice about Send Hall ok. We have not classed how urgent this is, so we are telling you now rather than waiting. Open the link in this message for what is known. If this is an emergency, call 911. \u2014 Meridian Ridge University (synthetic)",
+                  "refusal": null,
+                  "instruction": null
+                }
+              }
+            ]
+          }
+        }
+      },
+      "review": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "body": {
+            "format": "notice-approval-review/v1",
+            "tenant_id": "00000000-0000-4000-8000-000000000001",
+            "notice_id": "2100183e-011d-4c07-9c79-ec513d34c7ed",
+            "card_id": "4bd109ec-5905-4dbc-8acb-03eecf70348e",
+            "harm_correction": false,
+            "audience_idx": 0,
+            "state": "draft",
+            "owner_ref": "ops-lead",
+            "urgency": null,
+            "expiry": null,
+            "correction_event_id": null,
+            "safety_adjacent": false,
+            "approver_ref": "dean-rivera",
+            "view": {
+              "snapshot_id": "6767237b-2be7-457d-8a82-8b9282d5741a",
+              "recipient_count": 3,
+              "criteria_version": "criteria/v1",
+              "template_release": "notice-templates/v2",
+              "template_id": "ordinary.unclassified",
+              "template_slots": {
+                "place": "Send Hall ok",
+                "campus": "Meridian Ridge University (synthetic)"
+              },
+              "instruction": null,
+              "rendered_body": "Campus notice about Send Hall ok. We have not classed how urgent this is, so we are telling you now rather than waiting. Open the link in this message for what is known. If this is an emergency, call 911. \u2014 Meridian Ridge University (synthetic)",
+              "link_rule": "{base}/n/{page_token} \u2014 the per-recipient capability link, appended at send time outside the signed body (F-A45-7 fork (a)); this artifact never carries a person's token"
+            },
+            "commitment": "3012eff53cc76d022c2fd55523c9d80311a12e2f17bf1fe88947ee57faf83157"
+          }
+        }
+      },
+      "health": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "body": {
+            "db_reachable": true,
+            "last_beat_at": null,
+            "last_beat_age_seconds": null,
+            "provider_breaker_open": false,
+            "spend_ceiling_reached": false,
+            "spend_this_month_usd": 0.0,
+            "mind": "unconfigured"
+          }
+        }
+      },
+      "approve": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "body": {
+            "approval_id": "2bfcfe16-cf13-483d-8407-e4f02c75f9e2",
+            "state": "approved",
+            "approved_by": "dean-rivera"
+          }
+        }
+      },
+      "ledger_after_worker": {
+        "ok": true,
+        "value": {
+          "status": 200,
+          "body": {
+            "card_id": "4bd109ec-5905-4dbc-8acb-03eecf70348e",
+            "entries": [
+              {
+                "event_id": "18ead1cb-06b6-42c3-9e70-2d30fda5dd7b",
+                "seq": 1,
+                "literal": "impact.assessed",
+                "actor_type": "system_job",
+                "actor_ref": "criteria.assess",
+                "payload_keys": [
+                  "coverage_gap",
+                  "criteria_version",
+                  "entities_whose_declarations_were_all_revoked",
+                  "entities_whose_people_were_all_excluded",
+                  "entities_without_people",
+                  "graph_release_ref",
+                  "included_without_named_relation",
+                  "possible_member_ref_case_mismatch",
+                  "possible_ref_case_mismatch",
+                  "recipient_count",
+                  "snapshot_id",
+                  "stale_sources",
+                  "truncated_at_depth",
+                  "unfollowed",
+                  "unknown_seeds"
+                ],
+                "recorded_at": "2026-09-14T02:19:18.310314Z"
+              },
+              {
+                "event_id": "e38fabf1-ce15-4c1a-b89d-cda3896b1aa2",
+                "seq": 2,
+                "literal": "notice.drafted",
+                "actor_type": "system_job",
+                "actor_ref": "notify.compose",
+                "payload_keys": [
+                  "audience_idx",
+                  "notice_id"
+                ],
+                "recorded_at": "2026-09-14T02:19:18.310314Z"
+              },
+              {
+                "event_id": "4057e251-3238-4b4d-8131-83918f0f47d5",
+                "seq": 4,
+                "literal": "notice.approved",
+                "actor_type": "human",
+                "actor_ref": "dean-rivera",
+                "payload_keys": [
+                  "approval_id",
+                  "notice_id",
+                  "review_commitment",
+                  "review_terms"
+                ],
+                "recorded_at": "2026-09-14T02:19:18.310314Z"
+              },
+              {
+                "event_id": "7ea09014-ffa6-443a-9412-a41828ba1a8e",
+                "seq": 5,
+                "literal": "notice.dispatched",
+                "actor_type": "system_job",
+                "actor_ref": "notify.send",
+                "payload_keys": [
+                  "channels",
+                  "expiry",
+                  "notice_id",
+                  "recipient_count",
+                  "signed_count",
+                  "withdrawn_count"
+                ],
+                "recorded_at": "2026-09-14T02:19:18.310314Z"
+              },
+              {
+                "event_id": "225d5fab-e46b-451e-964d-4e2028ca4859",
+                "seq": 6,
+                "literal": "delivery.state_changed",
+                "actor_type": "system_job",
+                "actor_ref": "notify.send",
+                "payload_keys": [
+                  "delivery_id",
+                  "detail",
+                  "from",
+                  "to"
+                ],
+                "recorded_at": "2026-09-14T02:19:18.310314Z"
+              },
+              {
+                "event_id": "5677009d-f39c-4b9a-ab8a-991c20aa6bbe",
+                "seq": 7,
+                "literal": "delivery.state_changed",
+                "actor_type": "system_job",
+                "actor_ref": "notify.send",
+                "payload_keys": [
+                  "delivery_id",
+                  "detail",
+                  "from",
+                  "to"
+                ],
+                "recorded_at": "2026-09-14T02:19:18.310314Z"
+              },
+              {
+                "event_id": "cb156838-8c08-428d-8491-a3894effa5bf",
+                "seq": 8,
+                "literal": "delivery.state_changed",
+                "actor_type": "system_job",
+                "actor_ref": "notify.send",
+                "payload_keys": [
+                  "delivery_id",
+                  "detail",
+                  "from",
+                  "to"
+                ],
+                "recorded_at": "2026-09-14T02:19:18.310314Z"
+              },
+              {
+                "event_id": "af3fc2d2-62ef-4bd1-a967-b78a513dd2c5",
+                "seq": 9,
+                "literal": "delivery.state_changed",
+                "actor_type": "system_job",
+                "actor_ref": "notify.send",
+                "payload_keys": [
+                  "delivery_id",
+                  "detail",
+                  "from",
+                  "to"
+                ],
+                "recorded_at": "2026-09-14T02:19:18.310314Z"
+              },
+              {
+                "event_id": "fc9e6dc1-ce54-4f7e-8a01-607c702b283f",
+                "seq": 10,
+                "literal": "delivery.state_changed",
+                "actor_type": "system_job",
+                "actor_ref": "notify.send",
+                "payload_keys": [
+                  "delivery_id",
+                  "detail",
+                  "from",
+                  "to"
+                ],
+                "recorded_at": "2026-09-14T02:19:18.310314Z"
+              },
+              {
+                "event_id": "62c1ffed-5d3f-45d6-8efb-8bf3785f57ce",
+                "seq": 11,
+                "literal": "delivery.state_changed",
+                "actor_type": "system_job",
+                "actor_ref": "notify.send",
+                "payload_keys": [
+                  "delivery_id",
+                  "detail",
+                  "from",
+                  "to"
+                ],
+                "recorded_at": "2026-09-14T02:19:18.310314Z"
+              }
+            ],
+            "chain": {
+              "entries": 11,
+              "breaks": 0,
+              "first_break": null,
+              "at": "2026-09-14T02:19:18.344870Z",
+              "checked": [
+                "canonical",
+                "chain"
+              ],
+              "unchecked": [
+                "merkle",
+                "timestamp",
+                "coverage"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "identity": [
+      [
+        "postgres",
+        "postgres",
+        true,
+        true,
+        true,
+        true
+      ]
+    ],
+    "worker_beat": {
+      "ok": true,
+      "value": {
+        "errors": {},
+        "understanding": {
+          "unconfigured": "understanding (call \u00b7 prompts \u00b7 model \u00b7 release \u00b7 breaker)"
+        },
+        "lifecycle": {
+          "expired": 0
+        },
+        "dispatch": {
+          "armed": 1,
+          "dispatched": [
+            {
+              "notice_id": "2100183e-011d-4c07-9c79-ec513d34c7ed",
+              "accepted": 3,
+              "failed": 0,
+              "ambiguous": 0,
+              "unroutable": 0,
+              "withheld": 0,
+              "suppressed": 0,
+              "deferred": 0,
+              "withdrawn": 0
+            }
+          ],
+          "refused": [],
+          "released": []
+        },
+        "last_inch": {
+          "opened": 0,
+          "standing": 0,
+          "refused": 0
+        },
+        "chain": {
+          "sealed": 11,
+          "quarantined": 0,
+          "anchored": 0,
+          "anchoring": "unconfigured"
+        },
+        "ratified": {
+          "unconfigured": "calendar_window (which seat answers now)"
+        },
+        "stale": {
+          "notice_tasks": 0,
+          "card_tasks": 0,
+          "ack_tasks": 0
+        },
+        "page": {
+          "unconfigured": "calendar_window (the page fires after hours)"
+        }
+      }
+    },
+    "fake_provider_accepts_this_beat": 3,
+    "notice_state": [
+      [
+        "notice_active"
+      ]
+    ],
+    "deliveries": [
+      [
+        "gateway_accepted",
+        3
+      ]
+    ]
+  },
+  "instrument_failure": {
+    "type": "RaiseException",
+    "error": "a source cannot claim freshness from the future: as_of 2026-09-14 02:19:18.346453+00 is later than now(). Freshness is `now - as_of`, so this would make stale data look infinitely fresh and switch \u00a75.5's doubt-expansion OFF \u2014 the one direction that narrows an audience with nobody deciding to\nCONTEXT:  PL/pgSQL function spine.a_mirrored_belief_is_not_rewritten() line 11 at RAISE"
+  },
+  "container_present_after_cleanup": false
+}

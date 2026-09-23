@@ -1,0 +1,119 @@
+{
+  "run": 5,
+  "success": true,
+  "selected": [
+    "probes.HoldsSignedURN.test_all_three_acts_use_one_owned_backend",
+    "probes.HoldsSignedURN.test_corrupt_result_rolls_back_all_three_acts",
+    "probes.HoldsSignedURN.test_known_deferred_hold_refuses_then_recovery_commits",
+    "probes.HoldsSignedURN.test_real_locks_expiry_disabled_and_valid_controls",
+    "probes.HoldsSignedURN.test_unknown_sql_failure_at_commit_remains_error_then_recovery_commits"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 18.070596541976556,
+  "input_count": 286,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "observations": {
+    "identity": [
+      {
+        "case": "probes.HoldsSignedURN.test_all_three_acts_use_one_owned_backend",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.HoldsSignedURN.test_corrupt_result_rolls_back_all_three_acts",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.HoldsSignedURN.test_known_deferred_hold_refuses_then_recovery_commits",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.HoldsSignedURN.test_real_locks_expiry_disabled_and_valid_controls",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.HoldsSignedURN.test_unknown_sql_failure_at_commit_remains_error_then_recovery_commits",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      }
+    ],
+    "holds": [
+      {
+        "case": "probes.HoldsSignedURN.test_all_three_acts_use_one_owned_backend",
+        "review_calls": 9,
+        "physical_backends": 1,
+        "idle_context_empty": true,
+        "statement_timeout_before_and_after": "0"
+      },
+      {
+        "case": "probes.HoldsSignedURN.test_corrupt_result_rolls_back_all_three_acts",
+        "review_calls": 6,
+        "physical_backends": 1,
+        "idle_context_empty": true,
+        "statement_timeout_before_and_after": "0"
+      },
+      {
+        "case": "actual-card-hold-deferred",
+        "caught": [
+          [
+            "23514",
+            "card_hold_i5"
+          ]
+        ],
+        "failure_http": 409,
+        "failure_events": 0,
+        "recovery_http": 200,
+        "recovery_events": 1
+      },
+      {
+        "case": "probes.HoldsSignedURN.test_known_deferred_hold_refuses_then_recovery_commits",
+        "review_calls": 3,
+        "physical_backends": 1,
+        "idle_context_empty": true,
+        "statement_timeout_before_and_after": "0"
+      },
+      {
+        "case": "probes.HoldsSignedURN.test_real_locks_expiry_disabled_and_valid_controls",
+        "review_calls": 52,
+        "physical_backends": 1,
+        "idle_context_empty": true,
+        "statement_timeout_before_and_after": "0"
+      },
+      {
+        "case": "unexpected-deferred-sql-fault",
+        "caught": [
+          "XX000"
+        ],
+        "failure_http": 500,
+        "failure_events": 0,
+        "recovery_http": 200,
+        "recovery_events": 1
+      },
+      {
+        "case": "probes.HoldsSignedURN.test_unknown_sql_failure_at_commit_remains_error_then_recovery_commits",
+        "review_calls": 3,
+        "physical_backends": 1,
+        "idle_context_empty": true,
+        "statement_timeout_before_and_after": "0"
+      }
+    ]
+  },
+  "scope": "Five explicitly selected Holds methods with real signed URN cookies; historical127 and client pooling only."
+}

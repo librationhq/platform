@@ -1,0 +1,16 @@
+test_regular_continuation_rechecks_sending_after_real_notice_lock_wait (__main__.IndependentRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait) ... {"observed_blocked_backend": 988}
+{"pid": 988, "continued": [{"notice_id": "95cdfc5a-6177-4c38-845d-30425bd54e4d", "continued": "notice_active"}], "notice_state": "notice_active", "delivery_state": "sending", "receipt": {"outbox_id": "b7934369-0cc8-4d6b-bbe1-b8202d6e31a9", "proof": "sealed", "handoff": "incomplete"}}
+FAIL
+
+======================================================================
+FAIL: test_regular_continuation_rechecks_sending_after_real_notice_lock_wait (__main__.IndependentRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/reviewer-one/continuation_probe.py", line 71, in test_regular_continuation_rechecks_sending_after_real_notice_lock_wait
+    self.assertNotIn({'notice_id':item[1],'continued':'notice_active'},state['continued'],'Regular continuation must not claim activation after current sending wins the wait')
+AssertionError: {'notice_id': '95cdfc5a-6177-4c38-845d-30425bd54e4d', 'continued': 'notice_active'} unexpectedly found in [{'notice_id': '95cdfc5a-6177-4c38-845d-30425bd54e4d', 'continued': 'notice_active'}] : Regular continuation must not claim activation after current sending wins the wait
+
+----------------------------------------------------------------------
+Ran 1 test in 17.548s
+
+FAILED (failures=1)

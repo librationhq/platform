@@ -1,0 +1,5 @@
+RATIFICATION_OBSERVATION {"blockers": [1310], "kind": "blocked", "owner_pid": 1310, "schedule": "budget-population-run", "wait_event": "transactionid", "waiting_pid": 1311}
+RATIFICATION_OBSERVATION {"blockers": [1312], "kind": "blocked", "owner_pid": 1312, "schedule": "budget-budget-run", "wait_event": "transactionid", "waiting_pid": 1313}
+RATIFICATION_OBSERVATION {"blockers": [1314], "kind": "blocked", "owner_pid": 1314, "schedule": "budget-population-attempt", "wait_event": "transactionid", "waiting_pid": 1315}
+RATIFICATION_OBSERVATION {"blockers": [1316], "kind": "blocked", "owner_pid": 1316, "schedule": "budget-budget-attempt", "wait_event": "transactionid", "waiting_pid": 1317}
+BUDGET_UNIT {"case": "actual_commit_ack_loss", "conclusion": "991c54cc-2afe-4a66-b032-fdc54698284c", "actual_commit": true, "exact_read": true, "repriced": false, "provider_calls": 0}

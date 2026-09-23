@@ -1,0 +1,11 @@
+{
+  "status": "Initial sandbox preflight failed before runtime creation",
+  "runner_sha256": "d1bc472f31eb81d73855c62312c3cec4ad67d4d947f0eae1175759872ba0a4a3",
+  "source_manifest_sha256": "a2b9429ba3a370cccc5e9457af503c8eca8b46a3891b3e5b1bd77724b9c32981",
+  "exit_code": 1,
+  "failed_command": ["docker", "ps", "-a", "--format", "{{.Names}}"],
+  "failure": "subprocess.CalledProcessError at imported run_env.py read-only absence preflight",
+  "database_or_server_creation_reached": false,
+  "run_output_creation_reached": false,
+  "next": "Same exact bounded command through Docker sandbox escalation; no source change"
+}

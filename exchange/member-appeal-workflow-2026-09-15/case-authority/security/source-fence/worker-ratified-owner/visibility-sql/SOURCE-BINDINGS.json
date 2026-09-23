@@ -1,0 +1,146 @@
+{
+  "status": "frozen_source_preparation_not_executed",
+  "scope": "Two actual worker SQL statements only; no Python application, fold producer, owner registry, concurrency, route or proof qualification.",
+  "sources": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/worker.py",
+      "bytes": 99136,
+      "sha256": "b53d4f3d2a52a3fd9e09238850b24da7a3ecb5b896425ef131e593be6dd825e8"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/worker.patch",
+      "bytes": 10833,
+      "sha256": "a3b16ef386adf2e14032dee9193cc64c259af29ee5c53d804eeea94823591432"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/README.md",
+      "bytes": 3507,
+      "sha256": "41e4e4174565c5e4746498aab317d689e914bbaee00cf7020aead6e91bdad4c0"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/SOURCE-BINDINGS.json",
+      "bytes": 3870,
+      "sha256": "6b8809089b23e74e6aa9e8c977efbf15c049bf3fce9a480dcee9498a1731a2fc"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/CLAIM-VISIBILITY.md",
+      "bytes": 12477,
+      "sha256": "7ae27e16cdfba67e29eb77a11b7c8b5c4b7d704d6de7b024373908a736790611"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/sql-rehearsal/SQL-BOUND-FILES-v2.json",
+      "bytes": 53650,
+      "sha256": "5c8d53f0d30a1fb187f1a764a0ba583a3dcbea0a3a834e401ee727944f21111a"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/sql-rehearsal/run_sql02.py",
+      "bytes": 8580,
+      "sha256": "46969ee66f5312bc9d29564ad09117b023f3468bf5814ff98e93781d1eac38dd"
+    },
+    {
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "bytes": 3540,
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "bytes": 7770,
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d"
+    },
+    {
+      "path": "db/migrations/0096_the_staged_seals_learn_their_order.sql",
+      "bytes": 6958,
+      "sha256": "071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157"
+    },
+    {
+      "path": "db/migrations/0123_the_second_ratification_names_the_first.sql",
+      "bytes": 8252,
+      "sha256": "77784553047889640c76c321754432958084be886f53de81dc4241c418958160"
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "bytes": 10074,
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "bytes": 7056,
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+      "bytes": 22411,
+      "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/visibility-sql/prepare_queries.py",
+      "bytes": 6861,
+      "sha256": "94d7d3d54018e2cffc4e354f83f204437ed74631dc42efc1864e889f95b8c839"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/visibility-sql/fixture.sql",
+      "bytes": 1565,
+      "sha256": "54032ea93d283ea7c99a87a56c949e1d493d1a8f722e106eadead2082d3e4181"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/visibility-sql/contracts.sql",
+      "bytes": 26117,
+      "sha256": "b967a4cb8ae10f956dc6e07c9a019019639172371083f1389871381d14003b88"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/visibility-sql/README.md",
+      "bytes": 4457,
+      "sha256": "0697d1da8d10f74801b78074345d71d4827535697098b1774f4e6e47cdd79a8c"
+    }
+  ],
+  "sql_basis": {
+    "manifest": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/sql-rehearsal/SQL-BOUND-FILES-v2.json",
+    "manifest_sha256": "5c8d53f0d30a1fb187f1a764a0ba583a3dcbea0a3a834e401ee727944f21111a",
+    "selection": "first 132 ordered sql entries only; exclude inherited fixture and contracts",
+    "schema_count": 132,
+    "historical_count": 123,
+    "prospective_count": 9,
+    "ordered_prefix_sha256": "b658e37294bd59f4d33d590316e4a234dfedadcec5f38e8547959675d5126f9c",
+    "selected_actual_file_hashes_matched": true
+  },
+  "expected_passes": [
+    "PASS: ordinary metadata role",
+    "PASS: pending supersession",
+    "PASS: exact-origin publication",
+    "PASS: first-only pending",
+    "PASS: retained quarantine is nonpublication",
+    "PASS: raw retention limitation observed",
+    "PASS: missing and legacy bindings",
+    "PASS: exact card and literal binding",
+    "PASS: deferred backlog does not fill ready window",
+    "PASS: later read observes newly pending candidate",
+    "PASS: newest sequence identity",
+    "PASS: ordinary tenant isolation",
+    "PASS: complete assertion inventory"
+  ],
+  "assertion_count": 28,
+  "limitation_marker": "PASS: raw retention limitation observed",
+  "static_checks": {
+    "extractor_AST_parsed": true,
+    "extractor_executed": false,
+    "worker_imported": false,
+    "SQL_executed": false
+  },
+  "generated_artifacts_pending_root_reviewed_extraction": [
+    "queries.sql",
+    "tests.sql",
+    "EXTRACTION.json"
+  ],
+  "readiness_pending": [
+    "Root generation and full generated text read",
+    "Independent source readiness",
+    "Root-owned finite runtime manifest and lifecycle"
+  ]
+}

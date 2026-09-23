@@ -1,0 +1,9 @@
+{
+  "status": "frozen source-backed protocol proposal only; no implementation, behavioral tests or independent approval",
+  "files": {
+    "README.md": "1a3977214c9c081f19a94acd238c7ca4e8317c84da0b3879c208e34e69d8b4bf",
+    "PROTOCOL-PROPOSAL.md": "c5381b256158fe0b3913611e2201084700341293c9f665ec3defddecccde7539",
+    "source-verification.json": "ad380a554745c20a474ae3ef5bedef550733772f4c2dd0cd1f9d539f8c8bb3e3",
+    "verify_sources.py": "ad29a703890ea9fa84b8e5f9de59ddfc56f25b08ad074f763c6625b1baa02917"
+  }
+}

@@ -1,0 +1,13 @@
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker=4286; candidate=True
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) ... ok
+test_reason_only_can_no_longer_discharge (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_discharge) ... ok
+test_reason_only_can_no_longer_end_notice (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_end_notice) ... ok
+test_reason_only_can_no_longer_resolve_task (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_resolve_task) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 15.625s
+
+OK
+Owned PostgreSQL container absent after label-checked cleanup.

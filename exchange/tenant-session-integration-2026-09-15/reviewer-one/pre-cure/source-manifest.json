@@ -1,0 +1,32 @@
+{
+  "packages/spine/api/db.py": {
+    "source": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+    "snapshot": "exchange/tenant-session-integration-2026-09-15/reviewer-one/pre-cure/files/packages/spine/api/db.py",
+    "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f"
+  },
+  "packages/spine/api/session.py": {
+    "source": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py",
+    "snapshot": "exchange/tenant-session-integration-2026-09-15/reviewer-one/pre-cure/files/packages/spine/api/session.py",
+    "sha256": "afbc7c54e9d229352571674b3eaa201240bc24972a76f3efe485553068d60c56"
+  },
+  "packages/spine/api/console_api.py": {
+    "source": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/console_api.py",
+    "snapshot": "exchange/tenant-session-integration-2026-09-15/reviewer-one/pre-cure/files/packages/spine/api/console_api.py",
+    "sha256": "6cca342a713cf81c55b162f3ead897e03229089c1e39bdca217c49160d58cfb2"
+  },
+  "packages/spine/tests/test_notice_action_review.py": {
+    "source": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/tests/test_notice_action_review.py",
+    "snapshot": "exchange/tenant-session-integration-2026-09-15/reviewer-one/pre-cure/files/packages/spine/tests/test_notice_action_review.py",
+    "sha256": "6f69e7d34f98cca97305dd9db057a7e3a420a93815b579c08daa18429ef8c976"
+  },
+  "packages/spine/tests/test_session_transactions.py": {
+    "source": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/tests/test_session_transactions.py",
+    "snapshot": "exchange/tenant-session-integration-2026-09-15/reviewer-one/pre-cure/files/packages/spine/tests/test_session_transactions.py",
+    "sha256": "d87dd25b8aa0dd391271b2fd71535c40b471d705d4d9cda8cf72a47c5fa4cac2"
+  },
+  "packages/spine/tenancy.py": {
+    "source": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+    "snapshot": "exchange/tenant-session-integration-2026-09-15/reviewer-one/pre-cure/files/packages/spine/tenancy.py",
+    "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+  }
+}

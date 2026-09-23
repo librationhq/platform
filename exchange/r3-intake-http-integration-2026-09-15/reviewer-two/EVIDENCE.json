@@ -1,0 +1,25 @@
+{
+  "status": "Frozen source-only independent review; exact runner isolation refusal",
+  "files": {
+    "REPORT.md": "4c82b83c5e146ede8caa2cc0df1a4a63d62cf51e83b251c3a026d20137a687fe",
+    "SOURCE-CHECKS.json": "6cc32067be72992342b1a8fac0d7db7bd9e99ab21ba777385efc8772d69bc724",
+    "vite-loader-evidence.txt": "91dc2829f17ed9d4225f26be15a5511d24948f1105eab891f61d8d5c455bc9df",
+    "subject/run.py": "d1bc472f31eb81d73855c62312c3cec4ad67d4d947f0eae1175759872ba0a4a3",
+    "subject/ReportHttp.test.tsx": "4a787d85324afe78f1e7b6d8505a127d0b46cbfc88bd77433fa7757f0e63f09a",
+    "subject/web/vitest.config.mts": "9a9c059ab371aa5d5b09fdf0a0a84b072ea9056456ecb33690665d0c3d115963",
+    "subject/web/tsconfig.json": "3f5f85198f75a2e073b4e14e6803813570bfb9a2a508e1e1b96248f3990fcc2a",
+    "subject/web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "subject/web/src/ReportHttp.test.tsx": "4a787d85324afe78f1e7b6d8505a127d0b46cbfc88bd77433fa7757f0e63f09a",
+    "subject/web/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "subject/web/src/reportSubmission.ts": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a"
+  },
+  "subject": {
+    "run.py": "d1bc472f31eb81d73855c62312c3cec4ad67d4d947f0eae1175759872ba0a4a3",
+    "ReportHttp.test.tsx": "4a787d85324afe78f1e7b6d8505a127d0b46cbfc88bd77433fa7757f0e63f09a",
+    "web/vitest.config.mts": "9a9c059ab371aa5d5b09fdf0a0a84b072ea9056456ecb33690665d0c3d115963"
+  },
+  "executed_tests": 0,
+  "services_started": 0,
+  "source_input_count": 12,
+  "all_read_inputs_unchanged": true
+}

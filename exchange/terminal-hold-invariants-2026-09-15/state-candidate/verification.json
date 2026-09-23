@@ -1,0 +1,74 @@
+{
+  "scope": "Maker evidence; independent review owed; no full oracle, floor completion or enactment",
+  "baseline": {
+    "methods": 3,
+    "subtest_failures": 3,
+    "errors": 2,
+    "seconds": 17.167,
+    "selected_method_ASTs_unchanged": true
+  },
+  "initial_candidate": {
+    "methods": 39,
+    "passed": 38,
+    "fixture_assertion_failures": 1,
+    "seconds": 108.615,
+    "compatibility_passed": 20,
+    "compatibility_ids": [
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_a_DEFAULT_card_on_the_same_graph_still_ROUTES_with_no_scope",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_a_SUCCESSFUL_route_seals_the_entity_it_COULD_NOT_SEE",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_a_human_OVERRIDE_records_its_reason_and_a_named_actor",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_a_resolved_route_moves_the_card_AND_seals_its_reason",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_an_ELEVATED_card_is_never_HANDED_to_its_resolved_chain",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_an_ELEVATED_card_with_NO_owner_is_a_PLAIN_exception",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_an_override_with_NO_reason_is_REFUSED",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_an_unresolvable_route_seals_route_exception_with_its_path",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_atomicity_holds_in_the_OTHER_statement_order_too",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_the_card_MOVE_and_its_EVENT_are_atomic",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_the_literal_is_READ_from_the_statespec_not_chosen_here",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_the_statespec_REFUSES_routing_from_a_state_it_does_not_rule",
+      "packages.spine.tests.test_route.RouteSealAndStateTest.test_the_target_state_comes_FROM_the_statespec_not_from_this_code",
+      "packages.spine.tests.test_triage_exits.TriageExits.test_an_ENGAGED_OVERLAY_refuses_not_campus_as_a_409_NOT_a_crash",
+      "packages.spine.tests.test_triage_exits.TriageExits.test_a_wrong_state_ratify_is_a_409_not_a_500",
+      "packages.spine.tests.test_assignment.AssignmentSchema.test_the_ACK_ADVANCES_THE_CARDS_RESOLVE_AXIS_clocked_and_sealed",
+      "packages.spine.tests.test_workorder.WorkOrderTest.test_a_FOREIGN_in_progress_STARTS_the_resolve_track_in_EITHER_ORDER",
+      "packages.spine.tests.test_workorder.WorkOrderTest.test_a_FOREIGN_closed_at_acknowledged_WALKS_THROUGH_in_progress",
+      "packages.spine.tests.test_workorder.WorkOrderTest.test_THEIR_close_BEFORE_the_ack_is_WALKED_by_the_ack",
+      "packages.spine.tests.test_verification.Attestation.test_a_card_at_WORK_DONE_reaches_VERIFIED_RESOLVED_by_attestation"
+    ]
+  },
+  "final_own": {
+    "default_discovered": 20,
+    "passed": 20,
+    "seconds": 31.03,
+    "class_counts": {
+      "ActualCallers": 2,
+      "ActualCardState": 18
+    }
+  },
+  "runtime_changed_between_candidate_runs": false,
+  "candidate_source_sha256": "e6f1e2d9ad3b8c63d9bf1e5401399b1dfa5283e74cd01e66da8d6b2272d92ac5",
+  "worker4300_cleaned_after_each_owned_run": true,
+  "evidence": {
+    "PLAN.md": "b940173a0b5078dc2253bc97b411df1ba35416039f27fad0ae0e9558233967b9",
+    "README.md": "67fe85fdc8211ae0cf4ca28c00c96c8b1bf75a16632a5022a49b58a084b52a0b",
+    "caller-inventory.json": "3f68360720d0d7a132209cd76ff8147f623cce55ae082fc82cb4e302f516c8cd",
+    "caller-inventory-runtime.json": "28d0ac120a737dd28d26b019907e35836258f9bb8b4d0d221978db37a5d65379",
+    "overlay.py": "08d368da73f2ca6389c0eef9a08be900bc38c11905fa17808e2062e215562abd",
+    "run.py": "df89739e95d1bc39977450758a5d8719a8c55313358f31b8de03cc9a9eec7393",
+    "freeze.py": "a2a11ee16b081b02aaa378d817b34209826b98f83546ab2098042d88010002ba",
+    "freeze.txt": "52815c936b5c064a6167a15e7c54113eec56ac74b1491d7081d826a48e9ee4e8",
+    "source-manifest.json": "c7cfbd5115b9b2b1df9042c5fda0e3bdf32c8698800ce8b8645b243df53a79a8",
+    "own-delta.patch": "8c22fc3be403db07394469a4c5dd85daf6c3d4e7fcf12ddc42b9aa3a80dfba77",
+    "candidate.patch": "c4462c1c07093cafbb37168a7429b30b2032e0804751b1aa72b5e1c05b609adb",
+    "own-delta.patch.reconstruction.txt": "220e142fae3c660d671bdd044ae36589efd9c552df3524a98d88319492a97fb2",
+    "candidate.patch.reconstruction.txt": "c1d1a5a1b4e22a36f8dbcfb5b3f4409d34201ec84df6cc7f290e101eba4b6062",
+    "baseline-pg.txt": "601a4baf159900e04c8963ed4048303845bf18e7ba72fb71bb7ff5c7ebe3380a",
+    "baseline-pg-owned.txt": "a7e98caad37cc20caae66ee4d32dc76c523a7d7c2dccaa3ec424f05553caf815",
+    "baseline-result.json": "afe18205126e26e2b5d3cc461eda1819a39c88c6eed0c98a4f1071f2d9fe1d1c",
+    "candidate-pg.txt": "409bb11e246671da7c74c13b33ad369e884b39c7262caa950259449f2cbcb7b4",
+    "candidate-own-final-pg.txt": "2ccb644f27536f09a777077faa86ff95e91423d11539cff494b3d23d4b11bd57",
+    "result.json": "6ae7cd21c9c919db278a85c6b528dcd1ec46db0249c391ff5eb3955421b87140",
+    "history/test_actual_card_state-first.py": "abc355b1949af453a362296c8aa33451f1e192b341415356c05435d4556dc45d",
+    "history/result-first.json": "86aa072a1b6dc084b85e7bf0c742ce846a0bb125708a47a7700cfc25ef919c02"
+  }
+}

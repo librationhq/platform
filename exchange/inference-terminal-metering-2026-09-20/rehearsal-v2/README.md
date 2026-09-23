@@ -1,0 +1,5 @@
+# Preserved terminal fixture rerun preparation
+
+T0 instrument preparation; prospective T2 fictional execution. The first run and its failed verdict remain preserved. Only the reviewed graph-ID fixture correction is selected through the new test preparation: one alias changes, all22 method bodies,146 SQL inputs, source, relay, grants and42-module inventory count remain. All six operational runner function/class ASTs are unchanged; only descriptive docstring and selector hash differ.
+
+The existing exact runtime, three loopback ports, 240-second child/360-second parent limits, forbidden-call controls and owned-container cleanup remain. No test has been rerun. Preserve these disabled files. Enabling may change only execution_enabled to true, unmet_prerequisites to [], required_reviews to exactly the unchanged SOURCE-REVIEW.md, new TEST-REVIEW-v2.md and this sibling READINESS.md with exact hashes, plus runner descriptive docstring/selector filename/hash. Independently check that finite delta before external-hash invocation. No product fix, broader qualification, production, activation or landing is implied.

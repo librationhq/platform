@@ -1,0 +1,3 @@
+consumer-only.patch: exact reconstruction of 8 targets; sha256=7900975312d31de0daf8d7dd4510f5e5e7207df0b57c79e4dadc35762ac482e2
+candidate.patch: exact reconstruction of 11 targets; sha256=f2ea6920de554e7c511d080d655cb1fff5ef600419dd4e668d2f6acf8d3487bd
+source-manifest.json: 8845c9413c4fa3c744bc628099710c95638c06bd8d2c3c13a6dd4b6f86faa5a4

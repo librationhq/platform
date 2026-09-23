@@ -1,0 +1,87 @@
+{
+  "manifest": "8e6f7e69a91a5be3f720592b45b4979b5af743831a69e01ad69a53419f909b57",
+  "own_sources_unchanged": true,
+  "inherited_parent_sources_unchanged": 54,
+  "finite_caller_schema_inputs_verified": {
+    "packages/spine/worker.py": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+    "packages/spine/notify/correction.py": "3bcd1a08176d8e2940292e649b7145ce9edac952982d4daca2eef963bb307dfb",
+    "packages/spine/store/anchor.py": "f586fd9bd563754f069e1e92116fc74020bc60c24018cc493e0d5ee0544ae419",
+    "packages/spine/intake/damper.py": "f67931f8ea76d139d9ba697cfb8f68f862a1ce807bd308ce4d35421c51d2ec46",
+    "packages/spine/api/console_api.py": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+    "packages/spine/proof/export.py": "65ed8f7aec428b239fdd1ff4a653968de332d7535484f437a8cdbee14e46291f",
+    "packages/spine/store/envelope.py": "6278d78cb3a2068cf8e403f3921d9743d60751281571dcb906175759c6d6c09a",
+    "packages/spine/tenancy.py": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+    "db/migrations/0001_tenants_and_rls.sql": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df",
+    "db/migrations/0002_sealed_store.sql": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+    "db/migrations/0116_the_role_that_rls_binds.sql": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+  },
+  "read_documents": {
+    "exchange/r3-receipt-engagement-2026-09-15/v2/README.md": "2505bffa4f9481d07ea71ad0736f46bf09fcca847468ed7c473256142b58a55e",
+    "exchange/r3-receipt-engagement-2026-09-15/v2/INTERFACE-ERRATUM.md": "d741eafe82fabc2a6a85f9b5ea6747bce280cdf727d9ca7f53ed25048bb36926",
+    "exchange/r3-receipt-engagement-2026-09-15/INTERFACE-AND-NEXT.md": "42f2d35740ad260002a9c19e2b8c3dfeb2a51929711c29d03d67861280727cad",
+    "exchange/r3-receipt-engagement-2026-09-15/COPY.md": "046a4e46c68c89894878073cc421b95593ab945eedfd478d8603069d5a82a185",
+    "exchange/r3-receipt-engagement-2026-09-15/README.md": "9d9f4e8c073b71656e4fd989eee35ae2e4d77dbb14b6248ddfe2b56b442e26fe"
+  },
+  "first_run": {
+    "baseline": false,
+    "selected": [
+      "independent_receipt_boundary.ReceiptBoundary.test_always_guards_refuse_orphan_event_and_quarantine_reuse_under_replica_mode",
+      "independent_receipt_boundary.ReceiptBoundary.test_copy_and_on_conflict_cannot_reuse_a_completed_source_identity",
+      "independent_receipt_boundary.ReceiptBoundary.test_late_association_failure_rolls_back_prior_seal_and_poison_then_recovers",
+      "independent_receipt_boundary.ReceiptBoundary.test_one_sql_statement_cannot_create_two_outcomes_for_the_same_pending_source",
+      "independent_receipt_boundary.ReceiptBoundary.test_quarantine_loss_is_monotone_across_same_transaction_restore",
+      "independent_receipt_boundary.ReceiptBoundary.test_second_reader_never_sees_provisional_outcome_as_committed"
+    ],
+    "run": 6,
+    "failures": 0,
+    "errors": 1,
+    "seconds": 16.811354334000498,
+    "container": "spine-intake-test-pg-4319",
+    "label": "r3-fold-receipt-reviewer-two-20260915-4319",
+    "events": [
+      "absence, loopback port and immutable local image verified",
+      "created spine-intake-test-pg-4319",
+      "label-checked container and volume removal"
+    ],
+    "container_absent": true,
+    "all_inputs_unchanged": true,
+    "runtime_python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "limits": "Fictional actual PG; no HTTP/access grant/provider/exported-proof qualification."
+  },
+  "corrected_selected_run": {
+    "baseline": false,
+    "selected": [
+      "independent_receipt_boundary.ReceiptBoundary.test_late_association_failure_rolls_back_prior_seal_and_poison_then_recovers",
+      "independent_receipt_boundary.ReceiptBoundary.test_quarantine_loss_is_monotone_across_same_transaction_restore"
+    ],
+    "run": 2,
+    "failures": 0,
+    "errors": 0,
+    "seconds": 16.874983291956596,
+    "container": "spine-intake-test-pg-4319",
+    "label": "r3-fold-receipt-reviewer-two-20260915-4319",
+    "events": [
+      "absence, loopback port and immutable local image verified",
+      "created spine-intake-test-pg-4319",
+      "label-checked container and volume removal"
+    ],
+    "container_absent": true,
+    "all_inputs_unchanged": true,
+    "runtime_python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "limits": "Fictional actual PG; no HTTP/access grant/provider/exported-proof qualification."
+  },
+  "distinct_methods_with_final_success": 6,
+  "artifacts": {
+    "source-verification.json": "8d613093b40f8bdbfc6af97b9105acb44ab0ed6feb06ad17a43f7a618a1767d9",
+    "probes.py": "dbbc67eb4f7a628951608d863afaf7075c47212de2f6a5a174bb64afe5fc66f6",
+    "probes-v2.py": "93421c76b914e70066458158d8a6e1629db7341192e311830f13cea71607eeaf",
+    "run.py": "57f364d07c94e014e0d068bf2e9197901f0dac04b5596d341af745816b18f1fd",
+    "run-v2.py": "6cd3f85973fc9576753093c6cefb9389aabf32e4c51ed4d151e4fbcba71ae67d",
+    "independent-01/pg.txt": "195b52c7f9cada5c8dae233ace3e20d5e0244f4892b12c01508bdf5b5b44cfce",
+    "independent-01/summary.json": "92d93859dc1e0aa7f66f9a3f1a59483a956c10614eb1c02bc84d0786a6e85ccc",
+    "independent-01/inputs.json": "f3253c178660299de56d690b7fe9f627a36f7dfc4ab15a9fb4103691ba72a465",
+    "independent-02/pg.txt": "1647b384a1a657c6b01d5623d740a1bcdb1804c39a3d5dae9c159e2490970b23",
+    "independent-02/summary.json": "71cf18d590c41a4170661dbf68ab07510d43fd0aadc7ff6c64da89c07bb555fd",
+    "independent-02/inputs.json": "dce55d71314b5a9426665081726734b5624362895b00c1bd85ea354ed7d8a823"
+  }
+}

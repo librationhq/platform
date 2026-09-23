@@ -1,0 +1,70 @@
+{
+  "status": "Prepared for independent exact review; not runtime qualified",
+  "preparation": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/tests/PREPARATION.json",
+    "bytes": 101998,
+    "sha256": "fd961c324f803a2a7fe09b9160b52afdee19a7fc141d8cbb50c63b873265d174"
+  },
+  "readme": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/tests/README.md",
+    "bytes": 10556,
+    "sha256": "70b534e24acf22d15cd30759ca8f94a516f400437184e4ddd1fd80b1dea9b0fc"
+  },
+  "obligations": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/tests/OBLIGATIONS.json",
+    "bytes": 15953,
+    "sha256": "09e974c0075d36e940b498cdb98a163d9dd5df2b429342e6480a68e438cacef0"
+  },
+  "source_binding": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/BINDINGS-v2.json",
+    "bytes": 15359,
+    "sha256": "7488164740ca6f16b78cf1d85aef7d9c341aa0f683bf870f18d511cda486adb7"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/tests/test_ordered.py",
+      "bytes": 34093,
+      "sha256": "98e62101cd4277a29b1b7145e5cac1450e828904e05ad3f722cf92845608183d"
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py",
+      "bytes": 32537,
+      "sha256": "513890fec4b0af3f2dc3c91f305648919d22d578701dd8228367a7d4e51547b8"
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture.py",
+      "bytes": 19302,
+      "sha256": "f4570e82166cebc2756167daf32ea32cd49d31058c664f1cc2ec6fdc3603b983"
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/tests/legacy-bootstrap.sql",
+      "bytes": 15897,
+      "sha256": "4bdfa2bb5741087c910f9bb92d224bb37171d142fe7262454c98bda875ccba97"
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/tests/fixture.sql",
+      "bytes": 372,
+      "sha256": "04f505123e56c336c8a089a556c6875bdd1c0dad4943c436f82c97e28ac57af7"
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/tests/README.md",
+      "bytes": 10556,
+      "sha256": "70b534e24acf22d15cd30759ca8f94a516f400437184e4ddd1fd80b1dea9b0fc"
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/tests/OBLIGATIONS.json",
+      "bytes": 15953,
+      "sha256": "09e974c0075d36e940b498cdb98a163d9dd5df2b429342e6480a68e438cacef0"
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/tests/wire.patch",
+      "bytes": 4932,
+      "sha256": "f93b46d11413cd336d843b2a2ee09e62c8f9a5a5d9bf6afff741f3da10c48fc6"
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/tests/compat.patch",
+      "bytes": 5423,
+      "sha256": "8694bd9559ef084ebb59651efc526fe14793fc044a5dbbb2de821e7a8665ffdb"
+    }
+  ]
+}

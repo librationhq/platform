@@ -1,0 +1,40 @@
+{
+  "source_sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+  "routes": {
+    "/send-posture": {
+      "name": "console_send_posture",
+      "line": 346,
+      "signature": ""
+    },
+    "/escalations": {
+      "name": "console_escalations",
+      "line": 577,
+      "signature": "operator: WitnessedOperator=Depends(require_operator)"
+    },
+    "/quarantine": {
+      "name": "console_quarantine",
+      "line": 646,
+      "signature": "operator: WitnessedOperator=Depends(require_operator)"
+    },
+    "/cards/{card_id}/ledger": {
+      "name": "console_card_ledger",
+      "line": 850,
+      "signature": "card_id: uuid.UUID, operator: WitnessedOperator=Depends(require_operator)"
+    },
+    "/cards/{card_id}/notices": {
+      "name": "console_card_notices",
+      "line": 888,
+      "signature": "card_id: uuid.UUID"
+    },
+    "/cards/{card_id}/holds": {
+      "name": "console_card_holds",
+      "line": 1282,
+      "signature": "card_id: uuid.UUID, operator: WitnessedOperator=Depends(require_operator)"
+    },
+    "/dispatch": {
+      "name": "console_dispatch",
+      "line": 2647,
+      "signature": "operator: WitnessedOperator=Depends(require_operator)"
+    }
+  }
+}

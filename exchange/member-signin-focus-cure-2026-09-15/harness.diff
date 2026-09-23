@@ -1,0 +1,51 @@
+--- retry-focus/run.py
++++ signin-focus/run.py
+@@ -1,4 +1,4 @@
+-"""Finite cached frontend retry tests; preserve original 89 and seven reviewer probes."""
++"""Finite sign-in focus cure; preserve all101 predecessor tests and six independent probes."""
+ import argparse
+ import hashlib
+ import json
+@@ -8,8 +8,8 @@
+ import subprocess
+ 
+ HERE = Path(__file__).resolve().parent
+-BASE = HERE.parent
+-ROOT = HERE.parents[4]
++ROOT = HERE.parents[1]
++BASE = ROOT / 'exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus'
+ NODE = Path('/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node')
+ DEPS = ROOT / 'web/node_modules'
+ parser = argparse.ArgumentParser()
+@@ -39,24 +39,22 @@
+         raise RuntimeError(f'Cached dependency drift: {Path(path).name}')
+ if args.run == 'candidate01':
+     (WEB / 'src/MemberReport.tsx').write_bytes((HERE / 'web/src/MemberReport.tsx').read_bytes())
+-probe = BASE / 'review-two/LogoutFocusReviewTwo.test.tsx'
+-refusal = BASE / 'review-two/REVIEW.md'
+-expected_probe = '76098b472d4df37549847da75306ccd6444cb267abf5092a21fa1d217f75f013'
+-expected_refusal = 'd370cb18fbb29b2a65ee3a1c0d1920413bc2eaf8f73039f006539f2875a5924b'
+-for path, sha in [(probe, expected_probe), (refusal, expected_refusal)]:
++probe = ROOT / 'exchange/member-signin-focus-review-2026-09-15/SigninFocusFinal.test.tsx'
++refusal = ROOT / 'exchange/member-signin-focus-review-2026-09-15/REPORT.md'
++for path, sha in [(probe, '33dcc8d932b533d9be4c87e587e628061e5d9da9c982eaac5fe6d3219e7e9a69'),
++                  (refusal, '9d529afbb1adda89967496ab6b3b2f92f3f368d8891d2e5cadeb1f0600ea289a')]:
+     if digest(path) != sha:
+         raise RuntimeError('Reviewer binding drift: ' + path.name)
+     originals[str(path)] = sha
+-(WEB / 'src/LogoutFocusReviewTwo.test.tsx').write_bytes(probe.read_bytes())
+-(WEB / 'src/SessionRetryFocus.test.tsx').write_bytes((HERE / 'SessionRetryFocus.test.tsx').read_bytes())
++(WEB / 'src/SigninFocusFinal.test.tsx').write_bytes(probe.read_bytes())
+ config = (WEB / 'vitest.config.mts').read_text()
+ assert config.count('include: [') == 1 and config.count('plugins: [react()],') == 1
+-config = config.replace('include: [', 'include: ["src/SessionRetryFocus.test.tsx", "src/LogoutFocusReviewTwo.test.tsx", ')
++config = config.replace('include: [', 'include: ["src/SigninFocusFinal.test.tsx", ')
+ # The base configuration already disables environment-file discovery.
+ (WEB / 'vitest.config.mts').write_text(config)
+ (WEB / 'node_modules').symlink_to(DEPS, target_is_directory=True)
+ paths = [OUTPUT / 'inputs' / name for name in manifest if name.startswith('web/')]
+-paths += [WEB / 'src/LogoutFocusReviewTwo.test.tsx', WEB / 'src/SessionRetryFocus.test.tsx']
++paths += [WEB / 'src/SigninFocusFinal.test.tsx']
+ inputs = {str(path.relative_to(OUTPUT)): digest(path) for path in paths}
+ (OUTPUT / 'inputs/run.py').write_bytes((HERE / 'run.py').read_bytes())
+ (OUTPUT / 'tmp').mkdir()

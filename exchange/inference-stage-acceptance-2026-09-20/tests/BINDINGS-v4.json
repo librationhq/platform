@@ -1,0 +1,106 @@
+{
+  "status": "T0 frozen v4 identity-limit usage test correction; unexecuted; independent review required",
+  "preparation": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/tests/PREPARATION-v4.json",
+    "bytes": 78922,
+    "sha256": "4d1181ca7d95ec3a014a3ef5068f70f569aac8d8d871c79cd33ffc72f9987fb2"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v4.py",
+      "bytes": 38518,
+      "sha256": "a34015e05b0b6bf879eb61c52c249dfe938de04c69c2d665ebc7be9bf851d2f1"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/acceptance_wire_fixture.py",
+      "bytes": 14858,
+      "sha256": "49b393eed053a6a1ab2443036e895eed3b33b27d31b42cd797cb9e33c49674db"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/relay.patch",
+      "bytes": 3718,
+      "sha256": "34b11d59e42ec27d11592a083814ca3c6a421dd99b8e80c7696182ab2b349122"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/fixture.sql",
+      "bytes": 2709,
+      "sha256": "489d6ca3df0b9e80c869cfae7455a5bd76be6ebb516dd4cb914b5e84ad6e6a7b"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/README.md",
+      "bytes": 6410,
+      "sha256": "34bbdbd9d552f633d013f203c58f4a93b2d7091c8ccbde20d748294f2ed0141b"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/README-v2.md",
+      "bytes": 1762,
+      "sha256": "5bd4ff802517bb4174014534bb2edfaa3be02edd5c65ef7a2a8438ee93c1f79d"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test-coverage-v2.patch",
+      "bytes": 1863,
+      "sha256": "d1e59718ff7df4002ed155fbedbbfc57694c6d2aa83f6672f71d11c4650f9206"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/README-v3.md",
+      "bytes": 2219,
+      "sha256": "ed892f0729d01cca5919675862720c778d2b734c35c3955e2bb820845172db9e"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test-frozen-output-v3.patch",
+      "bytes": 2821,
+      "sha256": "c531946bcf956e59e3cc88f0f10c6c7fe2dcbaf8b261c6936180621d2a031108"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/README-v4.md",
+      "bytes": 2323,
+      "sha256": "b25d187a46be5f5f8ec2ec1ca4413dbb4c3a72e73da878d45e6bc86f0f8c8f3b"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/tests/test-identity-usage-v4.patch",
+      "bytes": 3756,
+      "sha256": "360abd316a515554e1d2199240c1bedba78b23ff5254c48e1b2c7eb5ed88922d"
+    }
+  ],
+  "source_binding": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/BINDINGS-v2.json",
+    "bytes": 18249,
+    "sha256": "b64b08dd397f006e62020850d2a931395314fdf4e167b7035f5caf793e87ee4b"
+  },
+  "source_review": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/SOURCE-REVIEW-v2.md",
+    "bytes": 3311,
+    "sha256": "f7c8bda359167f7fa6492f86b8bd9064288b9e3b16cb17343f31d68a63113c11"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-dispatch-composition-2026-09-19/tests/PREPARATION.json",
+    "bytes": 63030,
+    "sha256": "9848bf955c9a91c7a1c8639b69c376aa5955d2358d79763ea617b84bea753c4f"
+  },
+  "module_count": 37,
+  "empty_package_count": 4,
+  "schema_count": 144,
+  "test_count": 17,
+  "static_target_imports": false,
+  "static_target_execution": false,
+  "predecessor": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/tests/BINDINGS-v3.json",
+    "bytes": 3610,
+    "sha256": "02b29d15d564b327dd67b2e858ac4bcd39755c4870bd4e049e2a2041b794f717"
+  },
+  "changed_methods": [
+    "test_wire_identity_minimization_and_int64_per_field_usage"
+  ],
+  "other_test_and_helper_AST_exact": true,
+  "failed_predecessor_outcome": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v3/run01/parent-results.json",
+    "bytes": 123652,
+    "sha256": "5a1ccc580a7744cde0167286a545c4a998fa56b388bfe9958335e2b60795dfd3"
+  },
+  "schema_index_changed": null,
+  "failed_predecessor_tests": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v3/run01/tests.txt",
+    "bytes": 4321,
+    "sha256": "ccb04aeab9ae1f1069113004c75a6ac11b6b6429ffc91a2bae85005c6355cb65"
+  }
+}

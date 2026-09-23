@@ -1,0 +1,36 @@
+{
+  "manifest": "e9efa42a5d27b7007850fa4c8a1fde8c0e53c84b7c65f642572c54c6742d1d4e",
+  "patches": {
+    "own-delta.patch": "7b99b29be59c1b9c948d56959aad043e80e27af8b4f3342663f23b09f7708b78",
+    "candidate.patch": "c9201a3a75941db04cc14cea631eacfdc1064ce7434712bbb12b99354429d8c2"
+  },
+  "checks": [
+    {
+      "check": "v1 reverse reconstructs all 61 historical originals",
+      "passed": true,
+      "historical_aliases_exact": true,
+      "alias_reconstruction_scope": "test_approval_review overlap only; 0124 is a separately bound bootstrap input",
+      "fuzz_or_offset": false
+    },
+    {
+      "check": "own 2-target delta reconstructs final 61 targets",
+      "passed": true,
+      "fuzz_or_offset": false
+    },
+    {
+      "check": "cumulative patch reconstructs final 61 targets from historical originals",
+      "passed": true,
+      "fuzz_or_offset": false
+    },
+    {
+      "check": "all 18 prior test methods unchanged; 7 added; no TestCase import/inheritance expansion",
+      "passed": true,
+      "class_test_count": 25
+    },
+    {
+      "check": "wire-loop AST unchanged except six existing raise types; run_send, _begin_delivery, _move byte-scope AST unchanged",
+      "passed": true,
+      "strict_wire_event_status": "P0 RED remains controlling; not rerun in v2"
+    }
+  ]
+}

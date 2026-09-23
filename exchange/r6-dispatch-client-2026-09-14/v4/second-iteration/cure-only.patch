@@ -1,0 +1,219 @@
+--- a/web/src/console/Dispatch.tsx
++++ b/web/src/console/Dispatch.tsx
+@@ -22,12 +22,13 @@
+ type Visit = { readonly identity: string; readonly number: number; readonly revoked: boolean }
+ const sessionUnavailable = 'no operator is signed in — pages and assignments answer only to a witnessed seat'
+ const identityOf = (seat: Seat | null) => JSON.stringify(seat ? [seat.operator_id, seat.handle, seat.display_name, seat.tenant_id, seat.seat] : null)
+-type Attempt = { token: number; key: string; tenantId: string; visit: Visit; kind: 'pending' | ConfirmationResult['kind']; message: string }
++type Attempt = { token: number; key: string; tenantId: string; visit: Visit; kind: 'pending' | ConfirmationResult['kind']; message: string; context: string; inlineStatus: boolean }
+ type Ledger = {
+   records: Attempt[]
+   visit: Visit
+   revoke: (visit: Visit) => void
+-  begin: (key: string, message: string, actor: Seat) => number | null
++  begin: (key: string, message: string, actor: Seat, context: string) => number | null
++  releaseStatus: (token: number) => void
+   finish: (key: string, token: number, outcome: ConfirmationResult, detached: boolean) => void
+ }
+ const Attempts = createContext<Ledger | null>(null)
+@@ -101,7 +102,13 @@
+   const [minutes, setMinutes] = useState('30'), [reason, setReason] = useState('')
+   const firstInput = useRef<HTMLInputElement>(null)
+   const mounted = useRef(true), ownToken = useRef<number | null>(null)
+-  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
++  useEffect(() => {
++    mounted.current = true
++    return () => {
++      mounted.current = false
++      if (ownToken.current !== null) ledger.releaseStatus(ownToken.current)
++    }
++  }, [])
+   const id = act === 'page_ack' ? page!.page_id : act === 'assign' ? card.trim().toLowerCase() : assignment!.assignment_id
+   const key = `${act}:${id}`
+   const record = ledger.records.find(r => r.key === key)
+@@ -123,11 +130,12 @@
+   function reset() { setReason(''); setAssignee(''); setMinutes('30'); if (act === 'assign') setCard('') }
+   async function commit(r: Review): Promise<ConfirmationResult> {
+     const attemptKey = `${r.act}:${r.act === 'page_ack' ? r.target.page!.page_id : r.act === 'assign' ? r.target.card!.card_id : r.target.assignment!.assignment_id}`
+-    const pending = `Waiting for the result of ${LABELS[r.act][1].toLowerCase()} by ${r.actor.display_name} (${r.actor.handle}).`
+-    const token = ledger.begin(attemptKey, pending, r.actor)
++    const context = `${LABELS[r.act][0]} · ${attemptKey.slice(attemptKey.indexOf(':') + 1)} · ${r.actor.display_name} (${r.actor.handle}) · ${r.actor.seat}`
++    const pending = `${context} — Waiting for the action result.`
++    const token = ledger.begin(attemptKey, pending, r.actor, context)
+     if (token === null) return { kind: 'uncertain', message: UNKNOWN }
+     ownToken.current = token
+-    let outcome: ConfirmationResult = { kind: 'uncertain', message: UNKNOWN }
++    let outcome: ConfirmationResult = { kind: 'uncertain', message: `${context} — ${UNKNOWN}` }
+     try {
+       const response = await fetch(endpoint(r.act, attemptKey.slice(attemptKey.indexOf(':') + 1)), {
+         method: 'POST', headers: { 'Content-Type': 'application/json' },
+@@ -166,8 +174,8 @@
+       prepareReview={proposal => prepare(proposal, () => ledger.revoke(ledger.visit))} renderReview={r => <ReviewFacts review={r} />}
+       confirmDetails={r => <>by {r.actor.display_name} ({r.actor.handle}){needsReason ? ' · reason required' : ''}</>}
+       onConfirm={commit} onCancel={reset} changedMessage={CHANGED} uncertainMessage={UNKNOWN}
+-      preparingMessage="Reading the current record for review." pendingMessage="Waiting for the action result." />
+-    {blocked && <p className="refused">{record.visit === ledger.visit ? record.message : 'This action has an earlier attempt in this view. It cannot be repeated here.'}</p>}
++      preparingMessage="Reading the current record for review." pendingMessage={record?.message ?? 'Waiting for the action result.'} />
++    {blocked && <p className="refused">This action has an earlier attempt in this view. It cannot be repeated here.</p>}
+   </div>
+ }
+ 
+@@ -218,12 +226,18 @@
+     setRead({ visit: revoked, state: 'failed', data: null, error: sessionUnavailable })
+   }
+   const ledger: Ledger = { visit, revoke, records: records.filter(r => r.tenantId === seat?.tenant_id),
+-    begin(key, message, actor) {
++    begin(key, message, actor, context) {
+       if (!current(visit) || qualifiedVisit.current !== visit || identityOf(actor) !== visit.identity
+         || recordRef.current.some(r => r.key === key && r.tenantId === actor.tenant_id && r.kind !== 'refused')) return null
+       const token = ++nextToken.current
+-      publish([...recordRef.current.filter(r => !(r.key === key && r.tenantId === actor.tenant_id)), { key, token, tenantId: actor.tenant_id, visit, kind: 'pending', message }])
++      publish([...recordRef.current.filter(r => !(r.key === key && r.tenantId === actor.tenant_id)), { key, token, tenantId: actor.tenant_id, visit, kind: 'pending', message, context, inlineStatus: true }])
+       return token
++    },
++    releaseStatus(token) {
++      // Display ownership never clears an attempt or grants permission to act.
++      // Promotion during a sibling reread does not claim keyboard focus.
++      if (!alive.current || !recordRef.current.some(r => r.token === token && r.inlineStatus)) return
++      publish(recordRef.current.map(r => r.token === token ? { ...r, inlineStatus: false } : r))
+     },
+     finish(key, token, outcome, detached) {
+       const original = recordRef.current.find(r => r.key === key && r.token === token && r.kind === 'pending')
+@@ -231,7 +245,7 @@
+       // Settling old truth is separate from authority to disturb this visit.
+       const foreground = current(original.visit) && qualifiedVisit.current === original.visit
+       if (foreground && (outcome.kind === 'completed' || detached)) focusToken.current = token
+-      publish(recordRef.current.map(r => r.token === token ? { ...r, ...outcome } : r))
++      publish(recordRef.current.map(r => r.token === token ? { ...r, ...outcome, inlineStatus: outcome.kind !== 'completed' && !detached } : r))
+       if (foreground && outcome.kind === 'completed') {
+         setRead({ visit: original.visit, state: 'loading', data: null, error: null })
+         setActed(n => n + 1)
+@@ -277,11 +291,11 @@
+   </section>
+   const data = read.visit === visit ? read.data : null
+   const refused = read.visit === visit ? read.error : null
+-  const shownRecords = qualifiedVisit.current === visit && seat ? records.filter(r => r.visit === visit) : []
++  const shownRecords = qualifiedVisit.current === visit && seat ? records.filter(r => r.visit === visit && !r.inlineStatus) : []
+   if (!data && !refused && shownRecords.length === 0) return null
+   return <Attempts.Provider value={ledger}><section className="dispatch" aria-label="Dispatch — pages and assignments">
+     {shownRecords.map(r => <p key={r.token} ref={node => { if (node) statusRefs.current.set(r.token, node); else statusRefs.current.delete(r.token) }} className="escactstatus" role="status" tabIndex={-1}>
+-      {r.message}{r.kind === 'completed' ? read.state === 'loading' ? ' The dispatch record is being reloaded.' : read.state === 'failed' ? ' The dispatch record could not be reloaded.' : ' The dispatch record was reloaded.' : ''}
++      {r.kind === 'refused' && <><b>{r.context}</b>{' — '}</>}{r.message}{r.kind === 'completed' ? read.state === 'loading' ? ' The dispatch record is being reloaded.' : read.state === 'failed' ? ' The dispatch record could not be reloaded.' : ' The dispatch record was reloaded.' : ''}
+     </p>)}
+     {refused && <p className="escrefused" role="status"><b>the dispatch lane could not be read</b>{` — ${refused}`}</p>}
+     {data && data.pages.length === 0 && data.assignments.length === 0 && !ledger.records.some(r => r.kind === 'pending' || r.kind === 'uncertain') && <p className="esccalm">Nothing waits on this lane — every page answered, every assignment acknowledged.</p>}
+--- a/web/src/console/Dispatch.test.tsx
++++ b/web/src/console/Dispatch.test.tsx
+@@ -199,6 +199,112 @@
+ })
+ 
+ describe('wire truth and preserved outcomes', () => {
++  it.each(['pending', 'uncertain'] as const)('presents one named %s result in the original reviewed row', async state => {
++    const pending = deferred<Response>()
++    const ui = await mount({ final: () => state === 'pending' ? pending.promise : Promise.reject(new Error('lost transport')) })
++    const final = await open(ui, 'page_ack'); fireEvent.click(final)
++    if (state === 'uncertain') await waitFor(() => expect(ui.container.textContent).toContain('could not be verified'))
++    const statuses = ui.getAllByRole('status')
++    expect(statuses).toHaveLength(1); expect(document.activeElement).toBe(statuses[0])
++    expect(statuses[0].textContent).toContain(PAGE); expect(statuses[0].textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(final.closest('section')!.contains(statuses[0])).toBe(true)
++    expect(ui.getAllByText(state === 'pending' ? /Waiting for / : /could not be verified/)).toHaveLength(1)
++    fireEvent.click(final); expect(finalCalls(ui.fetch)).toHaveLength(1)
++  })
++  it.each(['Back to edit', 'Cancel review'])('keeps its one named unknown result and lock after %s', async control => {
++    const ui = await mount({ final: async () => { throw new Error('lost transport') } })
++    fireEvent.click(await open(ui, 'page_ack')); await waitFor(() => expect(ui.container.textContent).toContain('could not be verified'))
++    fireEvent.click(ui.getByRole('button', { name: control }))
++    const statuses = ui.getAllByRole('status')
++    expect(statuses).toHaveLength(1); expect(statuses[0].textContent).toContain(PAGE)
++    expect(statuses[0].textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(ui.getAllByText(/could not be verified/)).toHaveLength(1)
++    const opener = ui.getByRole('button', { name: names.page_ack[0] }) as HTMLButtonElement
++    expect(opener.disabled).toBe(true); fireEvent.click(opener); expect(finalCalls(ui.fetch)).toHaveLength(1)
++  })
++  it.each([['pending', 'absent'], ['pending', 'remounted'], ['uncertain', 'absent'], ['uncertain', 'remounted']] as const)('retains one named %s result with its row %s after sibling success', async (state, row) => {
++    const pending = deferred<Response>(), reread = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: () => ++reads === 1 ? Promise.resolve(response(lane())) : reread.promise,
++      final: kind => kind === 'page_ack' ? state === 'pending' ? pending.promise : Promise.reject(new Error('lost transport')) : Promise.resolve(response(receipt(kind))) })
++    fireEvent.click(await open(ui, 'page_ack'))
++    if (state === 'uncertain') await waitFor(() => expect(ui.container.textContent).toContain('could not be verified'))
++    fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await waitFor(() => expect(ui.queryByRole('button', { name: names.page_ack[1] })).toBeNull())
++    await act(async () => reread.resolve(response(row === 'absent' ? lane({ pages: [], assignments: [] }) : lane())))
++    const matcher = state === 'pending' ? /Waiting for / : /could not be verified/
++    const statuses = ui.getAllByRole('status').filter(node => matcher.test(node.textContent ?? ''))
++    expect(statuses).toHaveLength(1); expect(statuses[0].textContent).toContain(PAGE)
++    expect(statuses[0].textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(ui.getAllByText(matcher)).toHaveLength(1)
++    expect(document.activeElement?.textContent).toContain(`Case ${CARD} reassigned by`)
++    expect(ui.queryByText(/Nothing waits/)).toBeNull()
++    if (row === 'remounted') {
++      const opener = ui.getByRole('button', { name: names.page_ack[0] }) as HTMLButtonElement
++      expect(opener.disabled).toBe(true); fireEvent.click(opener)
++    }
++    expect(finalCalls(ui.fetch)).toHaveLength(2)
++  })
++  it('releasing an old identity refusal preserves focus and text in an independent new draft', async () => {
++    const nextRead = deferred<Response>(); let reads = 0
++    const fetch = wire({ read: () => ++reads === 1 ? Promise.resolve(response(lane())) : nextRead.promise,
++      final: async () => response({ detail: 'The reviewed record changed.' }, 409) })
++    const view = (seat: Seat) => <main><label>New draft<input /></label><Dispatch seat={seat} /></main>
++    const ui = render(view(SEAT)); await ui.findByRole('button', { name: names.page_ack[0] })
++    fireEvent.click(await open(ui, 'page_ack'))
++    await waitFor(() => expect(ui.container.textContent).toContain('This attempt was refused.'))
++    const draft = ui.getByLabelText('New draft') as HTMLInputElement
++    fireEvent.change(draft, { target: { value: 'Unfinished independent note' } }); draft.focus()
++    ui.rerender(view({ ...SEAT, handle: 'new-operator', display_name: 'New Operator', seat: 'Example Campus · New Operator' }))
++    expect(document.activeElement).toBe(draft); expect(draft.value).toBe('Unfinished independent note')
++    expect(ui.queryByText(/This attempt was refused\./)).toBeNull()
++    await act(async () => nextRead.resolve(response(lane())))
++    expect(document.activeElement).toBe(draft); expect(draft.value).toBe('Unfinished independent note')
++    expect(ui.queryByText(/This attempt was refused\./)).toBeNull(); expect(finalCalls(fetch)).toHaveLength(1)
++  })
++  it('presents one visible accessible refusal in the remaining reviewed row, with focus and reviewed context', async () => {
++    const ui = await mount({ final: async () => response({ detail: 'The reviewed record changed.' }, 409) })
++    const final = await open(ui, 'page_ack'); fireEvent.click(final)
++    await waitFor(() => expect(ui.container.textContent).toContain('This attempt was refused.'))
++    const statuses = ui.getAllByRole('status').filter(node => node.textContent?.includes('This attempt was refused.'))
++    expect(statuses).toHaveLength(1)
++    expect(ui.getAllByText(/This attempt was refused\./)).toHaveLength(1)
++    expect(document.activeElement).toBe(statuses[0])
++    const reviewSection = final.closest('section')!
++    expect(reviewSection.textContent).toContain(PAGE); expect(reviewSection.textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(reviewSection.contains(statuses[0])).toBe(true)
++    fireEvent.click(final); expect(finalCalls(ui.fetch)).toHaveLength(1)
++    fireEvent.click(ui.getByRole('button', { name: 'Back to edit' }))
++    const reopened = await open(ui, 'page_ack')
++    expect((reopened as HTMLButtonElement).disabled).toBe(false); expect(finalCalls(ui.fetch)).toHaveLength(1)
++  })
++  it('a refusal arriving after row disappearance has one focused retained status with reviewed target and actor', async () => {
++    const pending = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => response(++reads === 1 ? lane() : lane({ pages: [], assignments: [] })),
++      final: kind => kind === 'page_ack' ? pending.promise : Promise.resolve(response(receipt(kind))) })
++    fireEvent.click(await open(ui, 'page_ack')); fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await waitFor(() => expect(ui.queryByRole('button', { name: names.page_ack[1] })).toBeNull())
++    await act(async () => pending.resolve(response({ detail: 'The reviewed record changed.' }, 409)))
++    const statuses = ui.getAllByRole('status').filter(node => node.textContent?.includes('This attempt was refused.'))
++    expect(statuses).toHaveLength(1); expect(document.activeElement).toBe(statuses[0])
++    expect(statuses[0].textContent).toContain(PAGE); expect(statuses[0].textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(ui.container.textContent).not.toContain(`Page ${PAGE} acknowledged by`)
++    expect(finalCalls(ui.fetch).filter(([url]) => url === path('page_ack'))).toHaveLength(1)
++  })
++  it.each(['absent', 'remounted'])('a retained refusal survives a sibling reread with its row %s without duplication or focus theft', async presence => {
++    const reread = deferred<Response>(); let reads = 0
++    const ui = await mount({ read: async () => ++reads === 1 ? response(lane()) : reread.promise,
++      final: async kind => kind === 'page_ack' ? response({ detail: 'The reviewed record changed.' }, 409) : response(receipt(kind)) })
++    fireEvent.click(await open(ui, 'page_ack')); await waitFor(() => expect(ui.container.textContent).toContain('This attempt was refused.'))
++    fill(ui, 'reassign'); fireEvent.click(await open(ui, 'reassign'))
++    await waitFor(() => expect(ui.queryByRole('button', { name: names.page_ack[1] })).toBeNull())
++    await act(async () => reread.resolve(response(presence === 'absent' ? lane({ pages: [], assignments: [] }) : lane())))
++    const statuses = ui.getAllByRole('status').filter(node => node.textContent?.includes('This attempt was refused.'))
++    expect(statuses).toHaveLength(1); expect(statuses[0].textContent).toContain(PAGE)
++    expect(statuses[0].textContent).toContain(`${SEAT.display_name} (${SEAT.handle})`)
++    expect(document.activeElement?.textContent).toContain(`Case ${CARD} reassigned by`)
++    expect(finalCalls(ui.fetch)).toHaveLength(2)
++    if (presence === 'remounted') expect((ui.getByRole('button', { name: names.page_ack[0] }) as HTMLButtonElement).disabled).toBe(false)
++  })
+   it.each(['completed', 'refused', 'uncertain'])('a late %s record after revocation cannot steal focus from session recovery', async outcome => {
+     const pending = deferred<Response>(); let reads = 0
+     const fetch = wire({ read: async () => { reads++; return response(lane()) },

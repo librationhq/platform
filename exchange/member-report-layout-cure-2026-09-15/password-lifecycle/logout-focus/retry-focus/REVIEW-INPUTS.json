@@ -1,0 +1,131 @@
+{
+  "web/src/ReportPage.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/ReportPage.tsx",
+    "sha256": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94"
+  },
+  "web/src/reportSubmission.ts": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/reportSubmission.ts",
+    "sha256": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45"
+  },
+  "web/src/ReportPage.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/ReportPage.test.tsx",
+    "sha256": "ca952415a5ff2e93ef4a53d6e979d5273a1559690199571905e1c4f68a8e5d52"
+  },
+  "web/src/ReportLifecycle.test.ts": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/ReportLifecycle.test.ts",
+    "sha256": "d476c7c9e8ef3c22194ef473a6a67382274506dcafe007211bdaa6d582608743"
+  },
+  "web/src/ReportSession.test.ts": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/ReportSession.test.ts",
+    "sha256": "d3c5aeaebc33fdbb8db074800f377a02547aa6c8a014ae45b3982c54967a313d"
+  },
+  "web/src/reportSession.ts": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/reportSession.ts",
+    "sha256": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc"
+  },
+  "web/src/memberReporting.ts": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/memberReporting.ts",
+    "sha256": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae"
+  },
+  "web/src/MemberReporting.test.ts": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReporting.test.ts",
+    "sha256": "3a6ffeca9842cdd2011896fc4caded54292e62c2058592304414dc05473d7f9c"
+  },
+  "web/src/MemberReport.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReport.tsx",
+    "sha256": "536b1a9087adad728b65be6bf56ab8b13af85872bcf443971305f4c4d53da2ef"
+  },
+  "web/src/MemberReport.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReport.test.tsx",
+    "sha256": "9683cca15d4ee67c03ba76a0cb424b0580df7ce2d641c79d033ab2be418f190f"
+  },
+  "web/src/MemberReturnFocus.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReturnFocus.test.tsx",
+    "sha256": "a7473743b598e0fa0702536598f541660f043b00eaeb14fb184589b124970b27"
+  },
+  "web/src/MemberEditingPosition.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberEditingPosition.test.tsx",
+    "sha256": "55b80e23137a84da31a51099dd84a5a61a0dbc94d3afc5fbc38eaf83a766db72"
+  },
+  "web/src/FocusReviewOne.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/FocusReviewOne.test.tsx",
+    "sha256": "ca9c4308f1d92769f54f313c89e124f29b77d68f77ccf45bd25f7cbac9e41efe"
+  },
+  "web/src/ReviewerFailureFocus.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/ReviewerFailureFocus.test.tsx",
+    "sha256": "3842b3b500cd36d0d800f4b201441678c3811cd71ee45d6b6fe42db02bd4d7c0"
+  },
+  "web/package.json": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/package.json",
+    "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+  },
+  "web/tsconfig.json": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/tsconfig.json",
+    "sha256": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a"
+  },
+  "web/vitest.config.mts": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/vitest.config.mts",
+    "sha256": "5b4dc7d572f37eec1bee8c5b45096e88a4589436f904052395049796dfc6d213"
+  },
+  "web/src/main.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/main.tsx",
+    "sha256": "0f4897d8b5446bc088d394500736ebc5c381282e8ed1f36ad2932edb07aac3b4"
+  },
+  "web/src/SafetyLine.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/SafetyLine.tsx",
+    "sha256": "8a8ad2f2b62f504bd3ebe1d570de3d46c6bb4a310d1ea7713281c05543ccfa17"
+  },
+  "web/src/EmergencyHelp.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/EmergencyHelp.tsx",
+    "sha256": "603462b0eaec7488b0b455c66a881ad7806979dfca0e5d3435aa66dd2f033d41"
+  },
+  "web/src/tokens.css": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/tokens.css",
+    "sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52"
+  },
+  "web/src/MemberReportLayout.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReportLayout.test.tsx",
+    "sha256": "48f320349c7a1f0ddd8ead88d65a618cfd03022daa42952936f6afb473081014"
+  },
+  "web/src/ReviewerLayoutFinal.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/ReviewerLayoutFinal.test.tsx",
+    "sha256": "775da46c9274c8e433688a6e482f00bbe7f712439713d582f988eff09e56e9f0"
+  },
+  "web/src/reviewerCapturedCss.ts": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/reviewerCapturedCss.ts",
+    "sha256": "b60e147bd1e959b01e6e8b309cf68a70cb2532f9068f04877b358458d521b446"
+  },
+  "web/src/CredentialLifetime.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/CredentialLifetime.test.tsx",
+    "sha256": "e2048bdab60cc29a21d391322f3e8d14fe8cfcef1e36150e1179f2c0877276f9"
+  },
+  "web/src/LogoutFocus.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/LogoutFocus.test.tsx",
+    "sha256": "3c311cec8007f139b4f3ae75c3951f048c931c2273a4ea2153ae09538b9f09bc"
+  },
+  "web/src/LogoutFocusReviewTwo.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/LogoutFocusReviewTwo.test.tsx",
+    "sha256": "76098b472d4df37549847da75306ccd6444cb267abf5092a21fa1d217f75f013"
+  },
+  "web/src/SessionRetryFocus.test.tsx": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/SessionRetryFocus.test.tsx",
+    "sha256": "3f53bd4eb335f781ee6223c41ff576a16a10fc67671453bacb3379330f03d9da"
+  },
+  "run.py": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/run.py",
+    "sha256": "8855ea0056fa28f8dcc0b1d0bba795805ab81cca88593f2076e445fa7462e27c"
+  },
+  "runner": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/run.py",
+    "sha256": "8855ea0056fa28f8dcc0b1d0bba795805ab81cca88593f2076e445fa7462e27c",
+    "execution_note": "Run original retry-focus/run.py only; captured relocated runner is evidence with relative-root assumptions."
+  },
+  "implementation.diff": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/implementation.diff",
+    "sha256": "1143522f07e0a1bdb0e666e254cf82b8cfa638ec9e391353eb10e6dee3be6e76"
+  },
+  "README.md": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/README.md",
+    "sha256": "c1e0a310e975f46064207bbddfc736bc109aa1d2aae66d86d349249332b2959c"
+  }
+}

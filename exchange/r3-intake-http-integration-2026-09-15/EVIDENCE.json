@@ -1,0 +1,22 @@
+{
+  "status": "Actual component integration evidence; independent review pending; no landing/full-platform claim",
+  "backend_manifest_sha256": "a2b9429ba3a370cccc5e9457af503c8eca8b46a3891b3e5b1bd77724b9c32981",
+  "client_manifest_sha256": "107d582f54f39ea509be92a6a023b28303fbcf4f66413e6409d9cefd64f7eab6",
+  "files": {
+    "run.py": "d1bc472f31eb81d73855c62312c3cec4ad67d4d947f0eae1175759872ba0a4a3",
+    "ReportHttp.test.tsx": "4a787d85324afe78f1e7b6d8505a127d0b46cbfc88bd77433fa7757f0e63f09a",
+    "web/src/ReportHttp.test.tsx": "4a787d85324afe78f1e7b6d8505a127d0b46cbfc88bd77433fa7757f0e63f09a",
+    "web/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "web/src/reportSubmission.ts": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a",
+    "web/vitest.config.mts": "9a9c059ab371aa5d5b09fdf0a0a84b072ea9056456ecb33690665d0c3d115963",
+    "web/tsconfig.json": "3f5f85198f75a2e073b4e14e6803813570bfb9a2a508e1e1b96248f3990fcc2a",
+    "web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "initial-launch.json": "6c1931739d50b59edd13e06cf572f2a1731385fcc6f709664c237a4f3eca9eb8",
+    "preparation-types.log": "2a6b9d77304e6fe5eaddcb7d29761a85e896b4b8195c502a1fffbaf5e5df7e91",
+    "preparation-types-02.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run-01/inputs.json": "906060639dc449ea72c8c37286d95e050b33c6e7da9732c40939fc623d63d69c",
+    "run-01/results.json": "1c2dbf0fb8c6c4f3a94f8c351788289e85922ea4a89030ef6d63ba0eb25af435",
+    "run-01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run-01/tests.log": "732f4a3f8d36a2fdb08d0d9b7c2b931ce3b32d9de0aba78cf31217988b7f7d5a"
+  }
+}

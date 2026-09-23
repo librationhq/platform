@@ -1,0 +1,90 @@
+{
+  "scope": "DISABLED/unselected budget no-dispatch storage and helper candidate; integration and qualification remain",
+  "artifacts": [
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/schema.sql",
+      "bytes": 34821,
+      "sha256": "1cff592d382ee72683a96141398be2243dfdd5a7247e270505626e95dcf7ecf3"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/budget.py",
+      "bytes": 7878,
+      "sha256": "46e5bc23982c39ddda0995a9c5130c2877ff2786c66c44d01bebcda710aea547"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/schema.sql.patch",
+      "bytes": 35439,
+      "sha256": "29e0c9147cf0f45197a4c234b7334a1094b0d03b4c7587d8aae32682b3881445"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/budget.py.patch",
+      "bytes": 8161,
+      "sha256": "3c0d8faf7740e76c682700eca112a11b0eb1d575e1768e4ea768a6833465911a"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/queue-overrides.patch",
+      "bytes": 4682,
+      "sha256": "5c19e44ba1f9562e93c0ced7fc6fc034863537574f201fc8547b4cd30b6543a7"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/CANONICAL-QUERY.json",
+      "bytes": 581,
+      "sha256": "7df77d883f454025d6b16ea5f43844da740e19f6e55106e74710e395411ccb43"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/README.md",
+      "bytes": 10478,
+      "sha256": "483ed603593713f5042de15a8eb3b3ee7582e1543e6dce9f1007979ae82ec802"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/STATIC.json",
+      "bytes": 1283,
+      "sha256": "5d561ea894a4004f9af474c72202908efd9f64cc21a9a3a3f6358733ce87ca3d"
+    }
+  ],
+  "source_basis": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v8.json",
+      "bytes": 43846,
+      "sha256": "5a02886bda33991c280efced855ea8ea93d7e6a0934df3d7644fec76c3746dca"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/BINDINGS-v3.json",
+      "bytes": 4006,
+      "sha256": "f200a8c05c5c14c29cdaa90d1454f6f585ed8cfcf1c7fe4f33cc2e14b92165fc"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/candidate02/evidence.py",
+      "bytes": 10226,
+      "sha256": "e764c13fb42fa2108ac9ea78c927cab343760c4d1e50df90cb0d472fa8aaff70"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/candidate03/schema.sql",
+      "bytes": 32186,
+      "sha256": "3eb1960f95d52cab61a437f985667e7533baf537ec5acde76057478420fdad80"
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/spend.py",
+      "bytes": 22314,
+      "sha256": "69db2309cc23f4795a7cb616f527083dfe97393a4ebd9dbab522b77b4fc10889"
+    }
+  ],
+  "authority_and_design": [
+    {
+      "path": "exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md",
+      "bytes": 13402,
+      "sha256": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/Q5-FINALIZATION-RECOVERY-NOTE.md",
+      "bytes": 11960,
+      "sha256": "6ca6a2dd9d94e6f13d454a4bf3a3b0473b3f55ffb183eeb5dd275a21b67ae3fd"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/QUEUE-LOCK-ANALYSIS.md",
+      "bytes": 8453,
+      "sha256": "ca8c8e6c812a1068bb6f77dcdc1513ac9ee68faf7d07dc410add1102225d6ac3"
+    }
+  ],
+  "execution_enabled": false
+}

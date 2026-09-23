@@ -1,0 +1,31 @@
+{
+  "scope": "Static preparation only; no target imports, launcher execution, database, Docker, services or tests.",
+  "runner_sha256": "66c661e77a55ddd3721419abb92abaa3cb0fd37929a2a34980acffef7cb9f0f7",
+  "selection_sha256": "e0558d3cae66e7b86f56c12b56cd0a639a00e94d3791b5002992f8860a3f454e",
+  "readme_sha256": "eed2e433f4981a6bf4c64dd45d3950d3ec04152e39a93e6dde9dffdd3cf07374",
+  "finite_references_verified": 819,
+  "selected_modules_parsed": 65,
+  "actual_empty_initializers": 11,
+  "ordered_SQL_inputs": 138,
+  "exact_test_ids": 14,
+  "configure_keywords": [
+    "admin_dsn",
+    "app_dsn"
+  ],
+  "port": 9860,
+  "execution_enabled": false,
+  "bound_reviews": 0,
+  "parent_function_sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872",
+  "parent_source_span": [
+    204,
+    370
+  ],
+  "child_deadline_seconds": 150,
+  "parent_deadline_seconds": 360,
+  "target_imports_or_execution": false,
+  "limits": [
+    "AST and byte bindings cannot establish runtime behavior.",
+    "Independent source review and launcher readiness are not yet bound.",
+    "Execution requires an explicitly reviewed enabling successor."
+  ]
+}

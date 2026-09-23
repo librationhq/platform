@@ -1,0 +1,431 @@
+{
+  "scope": "read-only source investigation; no implementation or runtime tests",
+  "compositions": {
+    "client": {
+      "manifest": "exchange/console-read-composition-2026-09-15/source-manifest.json",
+      "manifest_sha256": "6567b65caa7440f5b24d6fb44714b1eec94c05d1b54756d3d873b4420d3f2891",
+      "verified_count": 61,
+      "files": {
+        "web/src/console/CaseRoom.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/CaseRoom.tsx",
+          "sha256": "170e7364f5d7deebd36f5247c0c07a2f6c31e44a7049141c2fd0e9a82cd5adf7"
+        },
+        "web/src/console/noticeReview.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/noticeReview.ts",
+          "sha256": "84b8f9ae9108fbfa7409ee86d549d5ef030a5d0b6f2cdc60ae22788747959c9f"
+        },
+        "web/src/console/CaseRoom.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/CaseRoom.test.tsx",
+          "sha256": "c00be7a03b5864267acc481105c20035ef33772f32d03a829ed63bd6b11dc133"
+        },
+        "web/src/console/ApprovalReview.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/ApprovalReview.test.tsx",
+          "sha256": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc"
+        },
+        "web/src/console/NoticeActions.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/NoticeActions.test.tsx",
+          "sha256": "e91d3306037f063d594758776e3788503caf0bfccc44340919eb9c3165992407"
+        },
+        "web/src/console/noticeReview.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/noticeReview.test.tsx",
+          "sha256": "573998f1c8941ad14217e23fb0fd36bf0a89e52ccb03828bf35598b6a18e4444"
+        },
+        "web/src/console/noticeReview.fixtures.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/noticeReview.fixtures.ts",
+          "sha256": "113de26d421ec5d35a1216f9c89b4eb0e96085b29819191a71fb5d4f96303858"
+        },
+        "web/src/console/ReviewConfirm.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/ReviewConfirm.tsx",
+          "sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1"
+        },
+        "web/src/console/ReviewConfirm.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/ReviewConfirm.test.tsx",
+          "sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421"
+        },
+        "web/src/console/console-shell.css": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/console-shell.css",
+          "sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+        },
+        "web/src/console/Dispatch.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/Dispatch.tsx",
+          "sha256": "a172b8a57354c1408efa26e29c4a50a41fc9b11dcb71727648d903f3b9350ed6"
+        },
+        "web/src/console/Dispatch.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/Dispatch.test.tsx",
+          "sha256": "a3442062caa264fa61867bdabb12706c8019598c4ad5a5fdffe0d76f7cd275a3"
+        },
+        "web/src/console/dispatchReview.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/dispatchReview.ts",
+          "sha256": "e8ee7747d3c302cdb9ca8c2148c8434756067acbffb1710b93239a544b435f7e"
+        },
+        "web/src/console/Escalations.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/Escalations.tsx",
+          "sha256": "edeb1ce3bb5a20c482374874187444dd0b46bf4eb9aac8e247d70f745ca05491"
+        },
+        "web/src/console/Escalations.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/Escalations.test.tsx",
+          "sha256": "122460573a14218a4ad8db378fdfee571470860496ad564f157bb1b292414ea6"
+        },
+        "web/src/console/EscalationsRetention.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/EscalationsRetention.test.tsx",
+          "sha256": "a9a79768600af336caf5388f9f33a4d018eeacf71e04b342c7e08be124db3f5b"
+        },
+        "web/src/console/reason.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/reason.ts",
+          "sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9"
+        },
+        "web/src/console/lexicon.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/lexicon.ts",
+          "sha256": "971d86bec0aa29c897c895955170c5604b320c98f1a019bd228b07c23b81ad1c"
+        },
+        "web/src/console/console-tokens.css": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/console-tokens.css",
+          "sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+        },
+        "web/src/console/Entry.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/Entry.tsx",
+          "sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9"
+        },
+        "web/src/console/actionResponse.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/actionResponse.ts",
+          "sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d"
+        },
+        "web/src/console/actionResponse.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/actionResponse.test.tsx",
+          "sha256": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a"
+        },
+        "web/src/console/ConsoleShell.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/ConsoleShell.tsx",
+          "sha256": "1632baaed0d6d45c2a682eeb2233c8c05860cf6fccc5999cf5e267ef15009779"
+        },
+        "web/src/console/Holds.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/Holds.tsx",
+          "sha256": "7d353a74b756226545df90da54159aa9e0b9a9ddec0d4c1704877ca92837fe2b"
+        },
+        "web/src/console/Ledger.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/Ledger.tsx",
+          "sha256": "ad873edf3bd61d7a856d67cc8f7f1f88dfb6ff3d9ea16e49655cc5e44701f5a3"
+        },
+        "web/src/console/Quarantine.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/Quarantine.tsx",
+          "sha256": "912854168eb810ff2185c940fcfa3bd1563487f852848b137fc769ee15b1ca5f"
+        },
+        "web/src/console/Storm.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/Storm.tsx",
+          "sha256": "471dc6b713433d48a56356213d3d5e2a6a38271b434159afb0ce627f6053859d"
+        },
+        "web/src/console/ConsoleShell.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/ConsoleShell.test.tsx",
+          "sha256": "c5adcd889134f210c5823923f39138696cb4be2157c06ec096d7d31e12755503"
+        },
+        "web/src/console/CampusSends.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/CampusSends.tsx",
+          "sha256": "58bcf70341e5a50ee54babe59122afc981c8f811c86de1710ddf1a213c818ae0"
+        },
+        "web/src/console/freezeReview.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/freezeReview.ts",
+          "sha256": "4181cc7610a39aa292fa7694471a66c53dc5722ca553db59fda6eed839b15e84"
+        },
+        "web/src/console/campus-sends.css": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/campus-sends.css",
+          "sha256": "f43ad87b05f1cfe9d32149875611617d003e342014ff5e58c0369f469002d4bb"
+        },
+        "web/src/console/CampusSends.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/CampusSends.test.tsx",
+          "sha256": "48bd77e5decf46f5b963067a61a6f6a8e1989ba70d885666ba6a48360c891d7e"
+        },
+        "web/src/console/freezeReview.test.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/freezeReview.test.ts",
+          "sha256": "08ea581ae5e5b1fd2481514751f64a8dea80c8e99529cf94da8534ee9abcc15c"
+        },
+        "web/src/console/freezeFixtures.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/freezeFixtures.ts",
+          "sha256": "0786d5a6f336ff20abf2248b57d58897d7d52d8edd98ba07eab578257871f2f5"
+        },
+        "web/src/console/CampusSendsReadRecovery.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/CampusSendsReadRecovery.test.tsx",
+          "sha256": "2f4864b803cf6e539e3cbf4df8f0d9991291839af566707ff734a23708dc95fa"
+        },
+        "web/src/console/Quarantine.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/Quarantine.test.tsx",
+          "sha256": "eb195f61f369e17366e3e306e28b558db0eebf5daeef5389b86656dcbfa6ff3b"
+        },
+        "web/src/console/ShellSessionBoundaries.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/ShellSessionBoundaries.test.tsx",
+          "sha256": "11f03743d89290e26fc41cf94a428041e3030ba9e630da1a9e5dac1e9846b69a"
+        },
+        "web/src/console/ConsoleSessionOwnership.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/ConsoleSessionOwnership.test.tsx",
+          "sha256": "9622e3c66912e4fff9570e0619175735466a56a452356ae3aab1f37549c445f5"
+        },
+        "web/src/console/consoleSession.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/consoleSession.ts",
+          "sha256": "e114ca4e6ae66f7605f91cfaa09f310bad49387981454226942f46e903460f77"
+        },
+        "web/src/console/SessionPropagation.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/SessionPropagation.test.tsx",
+          "sha256": "4b22cd0f65e363e15736927cb3ac5f200b330abeb5fed67ace280f7ef3a2570a"
+        },
+        "web/src/console/SessionPropagationMatrix.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/SessionPropagationMatrix.test.tsx",
+          "sha256": "5fa32c2bc5bf20e070f97944e9cd441d478590f344ecab350dc3577426022b24"
+        },
+        "web/src/console/holdsReview.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/holdsReview.ts",
+          "sha256": "a8c36f922ab3ae86ee6ee4982d9ca89a823c13fca117d0285b9a399b51999e4a"
+        },
+        "web/src/console/HoldsReview.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/HoldsReview.test.tsx",
+          "sha256": "6ff4e4f31a6dac5e4661e59c4bbc1373be302f16eb9f4a4fea6a644cd53bce90"
+        },
+        "web/src/console/holdsReview.test.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/holdsReview.test.ts",
+          "sha256": "70d7f769ef9d7eba7bd9a1376a4043b71e9032fc3e937915d38116a8a1ded19e"
+        },
+        "web/src/console/holdsReview.fixtures.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/holdsReview.fixtures.ts",
+          "sha256": "4a8df0e755468dc89e2dbaab9ef85252f69bee81326fbfb9073fb0014297ce7f"
+        },
+        "web/src/console/pythonStripFixtures.ts": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/pythonStripFixtures.ts",
+          "sha256": "df99cca2289dd6cd75172198f43c45799f984c9b27d570c03da6a1c3ad871ff8"
+        },
+        "web/src/console/HoldsRecovery.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/HoldsRecovery.test.tsx",
+          "sha256": "726558c72ade93feabf0f03a3de6bced3bf69546b2fac74ba6ee06fb510e4a7f"
+        },
+        "web/src/console/HoldsRemovalProbe.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/HoldsRemovalProbe.test.tsx",
+          "sha256": "bc824476a97e0c1d65d0729f94ea544cf550802113592cb27bf6b57ec80e0264"
+        },
+        "web/src/console/CancelledPreparationProbe.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/CancelledPreparationProbe.test.tsx",
+          "sha256": "9cd6dba0a6e951f8eadc14a4cc29be34d52e0eac12eedc370ca8e453ec98fb7d"
+        },
+        "web/src/console/HoldsPreparationOwnership.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/HoldsPreparationOwnership.test.tsx",
+          "sha256": "e7631b5f4ba730847edf24e86c3d9f602627cfe3058006bb27fa7054291f151c"
+        },
+        "web/src/console/SessionRecoveryFocus.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/SessionRecoveryFocus.test.tsx",
+          "sha256": "4b98723734db3e1f92068478fd5dd797a14b666fd2b3a6ab768d779c23b60428"
+        },
+        "web/src/console/SessionRecoveryCommitGap.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/SessionRecoveryCommitGap.test.tsx",
+          "sha256": "0fda12a6e5e1a7a7141c08f1a13f5773710f2e2d678d943e2f75ce7f8ef80f5b"
+        },
+        "web/src/console/SuppressionCauses.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/SuppressionCauses.test.tsx",
+          "sha256": "fba4abdf79e6e513f024bf1a79e5897735df4ab68274802b8ca366636cba0519"
+        },
+        "packages/spine/console/notice_read.py": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/packages/spine/console/notice_read.py",
+          "sha256": "4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2"
+        },
+        "packages/spine/tests/test_suppression_causes.py": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/packages/spine/tests/test_suppression_causes.py",
+          "sha256": "94f5804b8f5ca9b2a6ac043125a7f453e2ffe814661694b2247505760785d5cd"
+        },
+        "packages/spine/tests/test_console_notices.py": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/packages/spine/tests/test_console_notices.py",
+          "sha256": "1fd60104693ee566aa3077c2fb3bad59350f262a48e656ecc86d3524b3f3bc03"
+        },
+        "packages/spine/tests/test_delivery_failure_honesty.py": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/packages/spine/tests/test_delivery_failure_honesty.py",
+          "sha256": "510c6ab4f3ef7198aaf60dc8e3073a5fe6bb07623c9a7d7b3a904d7331983905"
+        },
+        "web/src/console/DeliveryFailure.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/DeliveryFailure.test.tsx",
+          "sha256": "dae262107d4bcba0bf84339ee8fc89bbd7b9904ca9dd9b17c91e5b9ced2f65b7"
+        },
+        "web/src/console/CaseReadFailure.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/CaseReadFailure.test.tsx",
+          "sha256": "220b5eb8a6341400233396456111dd7d5c9d9174821b3eb7c865459f8dff9fb7"
+        },
+        "web/src/console/ConsoleReadFailure.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/ConsoleReadFailure.test.tsx",
+          "sha256": "6dddb171d3d605354030072a2001ce9264cb1d51a2452e35bcd620188e95b33b"
+        },
+        "web/src/console/CaseReadFocus.test.tsx": {
+          "path": "exchange/console-read-composition-2026-09-15/candidate/web/src/console/CaseReadFocus.test.tsx",
+          "sha256": "dd5f81adb1b996f2133591c9d480fe37b9ac7fb9421984ade6e577316c11f692"
+        }
+      }
+    },
+    "server": {
+      "manifest": "exchange/r6-holds-review-binding-2026-09-14/source-manifest.json",
+      "manifest_sha256": "e13772753b8bdf15d76f1b46e3addb15adbdca1a835a1c4e92c5ca8c726288a2",
+      "verified_count": 31,
+      "files": {
+        "db/migrations/0125_the_switch_names_its_actual_episode.sql": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/db/migrations/0125_the_switch_names_its_actual_episode.sql",
+          "sha256": "2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf"
+        },
+        "packages/spine/api/console_api.py": {
+          "path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/api/console_api.py",
+          "sha256": "b223c9c72dbd2529fc1eb24f0f573cf773ebb3eef4016c6b28c05168c5ace09c"
+        },
+        "packages/spine/console/dispatch_review.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/console/dispatch_review.py",
+          "sha256": "b8ea6450c588752b3a319fb124d266e6f04fe6d7121b13141607d4b2c872518e"
+        },
+        "packages/spine/console/freeze_review.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/console/freeze_review.py",
+          "sha256": "5a78ff5faed0d233c0624a9e46812342e6621c3dea2270d6594518fd054793d8"
+        },
+        "packages/spine/console/holds_review.py": {
+          "path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/console/holds_review.py",
+          "sha256": "aec8c9d71a0af20454ad4e978e7bdaa0f6731d2bd658c32d0719790e763e3304"
+        },
+        "packages/spine/console/posture.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/packages/spine/console/posture.py",
+          "sha256": "21b25c83db8dedbf2765505c82c94076507a90e69d90fd517db703c6987ff5a2"
+        },
+        "packages/spine/escalation.py": {
+          "path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/escalation.py",
+          "sha256": "079cad9b3e0759412380d03f6e3bf98ba8248135b562c012cab4501123869855"
+        },
+        "packages/spine/notify/compose.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/compose.py",
+          "sha256": "118c32d475cd20d122084bf3ae19ce268f11fa863216371fa02bc78ced004510"
+        },
+        "packages/spine/notify/freeze.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/freeze.py",
+          "sha256": "c44ec2e35a16171423d8b9d8ada3ba8a49885027742b4e489663e6e53c987fea"
+        },
+        "packages/spine/notify/lifecycle.py": {
+          "path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/notify/lifecycle.py",
+          "sha256": "d40c8676ae042dd3f0e73e0b51c71e4d3dc6dad56c7784ceb80ea01bf2c5d950"
+        },
+        "packages/spine/notify/notice_action_review.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/notice_action_review.py",
+          "sha256": "67df7a41454ce8abcf6c899bace05361ad8e2fb2640f3540d180b18589238563"
+        },
+        "packages/spine/notify/restore_reach.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/restore_reach.py",
+          "sha256": "ad7fdfdf28a7e31113da7c7afdbf82f2f6394fb0c4fd73b72c20a466c4281229"
+        },
+        "packages/spine/notify/restore_reach_review.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/restore_reach_review.py",
+          "sha256": "b4464656ab671710313d5641b9be4b7a71019823e535b387f261b9f52fef4e99"
+        },
+        "packages/spine/protect.py": {
+          "path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/protect.py",
+          "sha256": "f495ea001f8af60d60c99b70b2e5df6a947b6765100c35065a57cbd623d8deb6"
+        },
+        "packages/spine/tests/test_approval_review.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_approval_review.py",
+          "sha256": "01aacba4799f4b04c85dfcf3830e8724b93fd16d235947d7b2b559ebba3c871d"
+        },
+        "packages/spine/tests/test_console_approve.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_approve.py",
+          "sha256": "2a407deecea41825ec5f4beaee080d22447fb088888a5a323d19d48264573f83"
+        },
+        "packages/spine/tests/test_console_dispatch.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_dispatch.py",
+          "sha256": "ac81ebdd3338ff759d2e9ea3f8fe5dc131754b335a0e49755d544468e2901b0f"
+        },
+        "packages/spine/tests/test_console_escalations.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_escalations.py",
+          "sha256": "09584ee6767cc363e457dcd3dcc5ad70b8664c768a2c23ef9fac0c3054ff82a9"
+        },
+        "packages/spine/tests/test_console_freeze.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_freeze.py",
+          "sha256": "1d8ee500c9ed45655f820ca5cca71fb302668a96a948fa119488ac928153abf9"
+        },
+        "packages/spine/tests/test_console_holds.py": {
+          "path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py",
+          "sha256": "6201c5f8409cfe08df88c515b7068f69f03f67785e4200942c0983e9c97bf722"
+        },
+        "packages/spine/tests/test_console_reject.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_reject.py",
+          "sha256": "d361894f06e7b5c84dcdc577e22256aa770149d209bbe9b9e0d9134a765ed22b"
+        },
+        "packages/spine/tests/test_dispatch_review.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_dispatch_review.py",
+          "sha256": "e341d052e5b994c138ebbe470a9855673a0dd925dd637ecfe53bcfea5bfe4f46"
+        },
+        "packages/spine/tests/test_freeze.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/packages/spine/tests/test_freeze.py",
+          "sha256": "280b2ca7072f5be2fc1642f640a0f2c525e873c9a84f9c80abc95b4f51a5fb6e"
+        },
+        "packages/spine/tests/test_freeze_review.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_freeze_review.py",
+          "sha256": "ed7af00b2720790336a3fc0cc020e3903d775a624cbbe07fa9557d4e6d20ee48"
+        },
+        "packages/spine/tests/test_full_loop_rehearsal.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_full_loop_rehearsal.py",
+          "sha256": "b2082f25f2dba6b3e330645f0672622d536e1565ae26e13d2d60d7d1bda76d10"
+        },
+        "packages/spine/tests/test_holds_review.py": {
+          "path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py",
+          "sha256": "ad63a919c7e98439fc42c285e0640d80e53fad48a00c0257e13761199c998c23"
+        },
+        "packages/spine/tests/test_living_loop.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_living_loop.py",
+          "sha256": "e6a1ec5545843d62de237dd007571de59d979809347ad6658059c3397435e6ba"
+        },
+        "packages/spine/tests/test_notice_action_review.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_notice_action_review.py",
+          "sha256": "d3a8ae77e18b1d3c674d9d9f5531032d17cd52c8c5ec12dcd9b3d531293e4fb7"
+        },
+        "packages/spine/tests/test_posture_causality.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/packages/spine/tests/test_posture_causality.py",
+          "sha256": "dd59829be0a38ba7d86ab4068baf837ee94a5d468d04e3e57dcc0df10518bec1"
+        },
+        "packages/spine/tests/test_reason_visible.py": {
+          "path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_reason_visible.py",
+          "sha256": "c9a786fef70689679ea6b6716c406984d8a0df69cfeb0e4ab0b0eee8ac520ea7"
+        },
+        "packages/spine/tests/test_restore_reach_review.py": {
+          "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_restore_reach_review.py",
+          "sha256": "a683fcb673116f1e3d6f403069777d083717e70f707c606fa83e56420b4d045b"
+        }
+      }
+    }
+  },
+  "named_inputs": {
+    "START_HERE.md": {
+      "sha256": "c216571be4d2a995b596c54240e08d5dd1b9774b0932132766373821edfcf9cb"
+    },
+    "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md": {
+      "sha256": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58"
+    },
+    "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md": {
+      "sha256": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54"
+    },
+    "packages/spine/console/quarantine_read.py": {
+      "sha256": "c61d54c5d687d0e76acd7986bf9e1e6e5d62bf5d210a90afa191056bba2db482"
+    },
+    "packages/spine/intake/damper.py": {
+      "sha256": "f67931f8ea76d139d9ba697cfb8f68f862a1ce807bd308ce4d35421c51d2ec46"
+    },
+    "packages/spine/intake/intake.py": {
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844"
+    },
+    "packages/spine/store/envelope.py": {
+      "sha256": "6278d78cb3a2068cf8e403f3921d9743d60751281571dcb906175759c6d6c09a"
+    },
+    "packages/spine/api/session.py": {
+      "sha256": "508d9ccc95b080b8a7e6b2f594392d853258e20afad7d0173ded9b05c706dd1a"
+    },
+    "packages/spine/tests/test_console_quarantine.py": {
+      "sha256": "011c80a55954a9145ea0feeab7329cc478f391cbf017f8026aff21acfb2fa408"
+    },
+    "packages/spine/tests/test_reason_visible.py": {
+      "sha256": "a80b8f0be0ab2c0a494975b5595e847cb809301dbe2dd8d74c48bccb590f9951"
+    },
+    "db/migrations/0002_sealed_store.sql": {
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql": {
+      "sha256": "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107"
+    },
+    "db/migrations/0102_the_re_admission_gets_its_word.sql": {
+      "sha256": "f14279870a772302b65cfe4906752d28afd101bfcf964ed1cca4e4e8adcb9e58"
+    },
+    "/Users/deepankerseth/Work/libration-campaign/BUILDOUT-WORDING-DECISION-2026-09-14.md": {
+      "sha256": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9"
+    }
+  }
+}

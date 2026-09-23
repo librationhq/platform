@@ -1,0 +1,73 @@
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker=4286; candidate=True
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) ... 
+  test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) (act='audience_discharge') ... FAIL
+  test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) (act='notice_resolve') ... FAIL
+  test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) (act='stale_resolve') ... FAIL
+test_reason_only_can_no_longer_discharge (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_discharge) ... FAIL
+test_reason_only_can_no_longer_end_notice (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_end_notice) ... FAIL
+test_reason_only_can_no_longer_resolve_task (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_resolve_task) ... FAIL
+
+======================================================================
+FAIL: test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) (act='audience_discharge')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 67, in test_prepare_is_read_only_and_final_records_exact_result
+    review=self._review(path)
+           ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 31, in _review
+    self.assertEqual(response.status_code,200,response.text)
+AssertionError: 405 != 200 : {"detail":"Method Not Allowed"}
+
+======================================================================
+FAIL: test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) (act='notice_resolve')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 67, in test_prepare_is_read_only_and_final_records_exact_result
+    review=self._review(path)
+           ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 31, in _review
+    self.assertEqual(response.status_code,200,response.text)
+AssertionError: 405 != 200 : {"detail":"Method Not Allowed"}
+
+======================================================================
+FAIL: test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) (act='stale_resolve')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 67, in test_prepare_is_read_only_and_final_records_exact_result
+    review=self._review(path)
+           ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 31, in _review
+    self.assertEqual(response.status_code,200,response.text)
+AssertionError: 405 != 200 : {"detail":"Method Not Allowed"}
+
+======================================================================
+FAIL: test_reason_only_can_no_longer_discharge (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_discharge)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 47, in test_reason_only_can_no_longer_discharge
+    self.assertEqual(self.client.post(path,json={'reason':'Unreviewed.'}).status_code,422)
+AssertionError: 200 != 422
+
+======================================================================
+FAIL: test_reason_only_can_no_longer_end_notice (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_end_notice)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 52, in test_reason_only_can_no_longer_end_notice
+    self.assertEqual(self.client.post(path,json={'reason':'Unreviewed.'}).status_code,422)
+AssertionError: 200 != 422
+
+======================================================================
+FAIL: test_reason_only_can_no_longer_resolve_task (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_resolve_task)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 57, in test_reason_only_can_no_longer_resolve_task
+    self.assertEqual(self.client.post(path,json={'reason':'Unreviewed.'}).status_code,422)
+AssertionError: 200 != 422
+
+----------------------------------------------------------------------
+Ran 4 tests in 15.686s
+
+FAILED (failures=6)
+Owned PostgreSQL container absent after label-checked cleanup.

@@ -1,0 +1,12 @@
+--- test_completion.py
++++ test_completion_v2.py
+@@ -96,7 +96,8 @@
+         slot = self.start(call, started=started)
+         self.assertTrue(entered.wait(1))
+         (parsed, _), health = self.await_one(slot)
+-        self.assertEqual(parsed.cause, "hard_timeout")
++        # No progress was ever observed, so the earlier liveness deadline owns the timeout.
++        self.assertEqual(parsed.cause, "first_progress")
+         before = P._settled_metering(slot)
+         release.set()
+         self.assertTrue(slot.done.wait(2))

@@ -1,0 +1,16 @@
+{
+  "unchanged_original_frozen_inputs": 15,
+  "artifacts": {
+    "REVIEW.md": "0f95fe9a47f509f0047bf049c4311528cae882eeea96ebbe653a785cb5965051",
+    "INDEPENDENT-RESULTS.json": "263414be582bb8ba9c34bbab2f7e98a91b2ab4d37ac1dfd5609e4b1933211eda",
+    "PROBE-RESULTS.json": "b0181495e855f1ed326ec1b1353b99b0622c58fd050e0065d255c3b7b7bce23f",
+    "INPUT-VERIFICATION.json": "1accbbf4bf8590eb9cb9de60663110d55d2eb29710145c13b6ec245df41cde8f",
+    "frozen-web/src/ReviewerTwo.test.tsx": "90585922847a35ec694718cd28a0d6018ff882232fe575c693d759d9e3ad3c69",
+    "frozen-web/vitest.reviewer.config.mts": "72c9d33b8a5188878d11692fa908c5d8bd81a2f93b3ab8032369a2c1c07d70ce",
+    "frozen-web/tsconfig.reviewer.json": "d870a391dea0b14654e16ac286d196e6a5d47bbf192264a4eb055991bc860098",
+    "independent-types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-tests.log": "998073df41a407516dde1093fbfae4224cbd092c832d40c07c833d6b0a659fc0",
+    "probes-types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "probes-tests.log": "63f9c56346cad86a285daf76a39179c7da7ca2237c0770378630dd1986cfda4f"
+  }
+}

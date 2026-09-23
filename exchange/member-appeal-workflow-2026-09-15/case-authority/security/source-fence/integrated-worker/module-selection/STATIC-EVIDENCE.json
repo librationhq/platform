@@ -1,0 +1,576 @@
+{
+  "scope": "Static AST and byte observations only; no target imports, SQL or tests. Maker evidence, not independent approval.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/PREPARATION.json",
+    "bytes": 10044,
+    "sha256": "5b9a544cb76a2f7600fc1525cd415f4550a9578091f409df77087454982969c1"
+  },
+  "module_inventory": [
+    "appeal_security_fence",
+    "packages",
+    "packages.spine",
+    "packages.spine.approval_lock",
+    "packages.spine.correction_origin",
+    "packages.spine.criteria",
+    "packages.spine.criteria.expand",
+    "packages.spine.criteria.people",
+    "packages.spine.escalation",
+    "packages.spine.intake",
+    "packages.spine.intake.damper",
+    "packages.spine.intake.intake",
+    "packages.spine.intake.tripwire",
+    "packages.spine.notify",
+    "packages.spine.notify.approval_review",
+    "packages.spine.notify.cascade",
+    "packages.spine.notify.compose",
+    "packages.spine.notify.dispatch",
+    "packages.spine.notify.draft",
+    "packages.spine.notify.freeze",
+    "packages.spine.notify.lifecycle",
+    "packages.spine.notify.provider",
+    "packages.spine.notify.restore_reach",
+    "packages.spine.notify.send",
+    "packages.spine.notify.sms",
+    "packages.spine.notify.templates",
+    "packages.spine.notify.token",
+    "packages.spine.paging",
+    "packages.spine.pii",
+    "packages.spine.reasons",
+    "packages.spine.route",
+    "packages.spine.route.apply",
+    "packages.spine.route.resolve",
+    "packages.spine.statespec",
+    "packages.spine.statespec.model",
+    "packages.spine.store",
+    "packages.spine.store.anchor",
+    "packages.spine.store.envelope",
+    "packages.spine.store.fold",
+    "packages.spine.store.fold_receipts",
+    "packages.spine.store.merkle",
+    "packages.spine.tenancy",
+    "packages.spine.terminal_holds",
+    "packages.spine.triage",
+    "packages.spine.triage.ratify",
+    "packages.spine.understand",
+    "packages.spine.understand.client",
+    "packages.spine.understand.contracts",
+    "packages.spine.understand.health_store",
+    "packages.spine.understand.pipeline",
+    "packages.spine.understand.prompts",
+    "packages.spine.understand.provider",
+    "packages.spine.understand.router",
+    "packages.spine.understand.runs",
+    "packages.spine.understand.spend",
+    "packages.spine.understand.taxonomy",
+    "packages.spine.walk",
+    "packages.spine.window",
+    "packages.spine.worker",
+    "packages.spine.workorder",
+    "packages.spine.workorder.contract"
+  ],
+  "repository_from_import_symbols": {
+    "files_including_test": 62,
+    "requested_names": 243,
+    "resolved_names": 243,
+    "unresolved": [],
+    "module_scope_requested_names": 225,
+    "function_or_class_scope_requested_names": 18,
+    "record_sha256": "3b3b59506d0ba8d2b831867b43763b62e8c54abac0c88fabb0596d7bb06d591c",
+    "record_encoding": "UTF-8 JSON sorted keys and compact separators; records sorted source_module,line,name; each record contains scope/from_module/name/resolution. Direct module AST bindings or selected package children only."
+  },
+  "repository_import_edges": {
+    "packages": [],
+    "packages.spine": [],
+    "packages.spine.criteria": [],
+    "packages.spine.intake": [],
+    "packages.spine.notify": [],
+    "packages.spine.route": [],
+    "packages.spine.statespec": [],
+    "packages.spine.store": [],
+    "packages.spine.triage": [],
+    "packages.spine.understand": [],
+    "packages.spine.workorder": [],
+    "appeal_security_fence": [
+      "__future__",
+      "packages.spine.tenancy",
+      "psycopg",
+      "uuid"
+    ],
+    "packages.spine.approval_lock": [
+      "appeal_security_fence",
+      "contextlib",
+      "packages.spine.tenancy",
+      "uuid"
+    ],
+    "packages.spine.criteria.expand": [
+      "__future__",
+      "dataclasses",
+      "packages.spine.tenancy"
+    ],
+    "packages.spine.criteria.people": [
+      "__future__",
+      "dataclasses",
+      "datetime",
+      "hashlib",
+      "json",
+      "packages.spine.approval_lock",
+      "packages.spine.criteria.expand",
+      "packages.spine.reasons",
+      "packages.spine.statespec.model",
+      "packages.spine.tenancy",
+      "packages.spine.workorder.contract",
+      "re"
+    ],
+    "packages.spine.escalation": [
+      "__future__",
+      "appeal_security_fence",
+      "json",
+      "packages.spine.reasons",
+      "packages.spine.tenancy",
+      "psycopg",
+      "psycopg.pq",
+      "uuid"
+    ],
+    "packages.spine.intake.damper": [
+      "datetime",
+      "hashlib",
+      "json",
+      "packages.spine.intake.intake",
+      "packages.spine.intake.tripwire",
+      "packages.spine.reasons",
+      "packages.spine.tenancy",
+      "psycopg",
+      "re",
+      "unicodedata"
+    ],
+    "packages.spine.intake.intake": [
+      "datetime",
+      "json",
+      "packages.spine.intake.tripwire",
+      "packages.spine.reasons",
+      "packages.spine.store.envelope",
+      "typing"
+    ],
+    "packages.spine.intake.tripwire": [
+      "re",
+      "unicodedata"
+    ],
+    "packages.spine.notify.approval_review": [
+      "hashlib",
+      "hmac",
+      "json",
+      "packages.spine.approval_lock",
+      "packages.spine.notify.compose",
+      "packages.spine.notify.token"
+    ],
+    "packages.spine.notify.cascade": [
+      "__future__",
+      "dataclasses",
+      "datetime",
+      "zoneinfo"
+    ],
+    "packages.spine.notify.compose": [
+      "__future__",
+      "appeal_security_fence",
+      "collections",
+      "hmac",
+      "json",
+      "packages.spine.approval_lock",
+      "packages.spine.correction_origin",
+      "packages.spine.notify.approval_review",
+      "packages.spine.notify.freeze",
+      "packages.spine.notify.templates",
+      "packages.spine.notify.token",
+      "packages.spine.reasons",
+      "packages.spine.tenancy"
+    ],
+    "packages.spine.notify.dispatch": [
+      "__future__",
+      "appeal_security_fence",
+      "contextlib",
+      "json",
+      "packages.spine.approval_lock",
+      "packages.spine.notify.freeze",
+      "packages.spine.tenancy",
+      "packages.spine.terminal_holds",
+      "psycopg",
+      "uuid"
+    ],
+    "packages.spine.notify.draft": [
+      "__future__",
+      "appeal_security_fence",
+      "datetime",
+      "json",
+      "packages.spine.criteria.expand",
+      "packages.spine.criteria.people",
+      "packages.spine.notify.compose",
+      "packages.spine.route.resolve",
+      "packages.spine.tenancy"
+    ],
+    "packages.spine.notify.freeze": [
+      "__future__",
+      "json",
+      "packages.spine.reasons",
+      "uuid"
+    ],
+    "packages.spine.notify.lifecycle": [
+      "__future__",
+      "appeal_security_fence",
+      "json",
+      "packages.spine.reasons",
+      "packages.spine.tenancy"
+    ],
+    "packages.spine.notify.provider": [
+      "__future__"
+    ],
+    "packages.spine.notify.restore_reach": [
+      "__future__",
+      "json",
+      "logging",
+      "packages.spine.reasons",
+      "packages.spine.tenancy"
+    ],
+    "packages.spine.notify.send": [
+      "__future__",
+      "datetime",
+      "json",
+      "os",
+      "packages.spine.correction_origin",
+      "packages.spine.notify.cascade",
+      "packages.spine.notify.compose",
+      "packages.spine.notify.dispatch",
+      "packages.spine.notify.freeze",
+      "packages.spine.notify.sms",
+      "packages.spine.store.fold_receipts",
+      "packages.spine.tenancy",
+      "psycopg.errors",
+      "uuid"
+    ],
+    "packages.spine.notify.sms": [
+      "__future__",
+      "packages.spine.notify.provider",
+      "typing"
+    ],
+    "packages.spine.notify.templates": [
+      "__future__",
+      "dataclasses",
+      "json",
+      "packages.spine.pii",
+      "packages.spine.tenancy",
+      "packages.spine.understand.prompts",
+      "re"
+    ],
+    "packages.spine.notify.token": [
+      "__future__",
+      "collections.abc",
+      "dataclasses",
+      "hashlib",
+      "json",
+      "packages.spine.tenancy",
+      "types"
+    ],
+    "packages.spine.paging": [
+      "__future__",
+      "datetime",
+      "json",
+      "packages.spine.reasons",
+      "packages.spine.tenancy"
+    ],
+    "packages.spine.pii": [
+      "__future__",
+      "re"
+    ],
+    "packages.spine.reasons": [
+      "__future__"
+    ],
+    "packages.spine.route.apply": [
+      "__future__",
+      "appeal_security_fence",
+      "json",
+      "packages.spine.reasons",
+      "packages.spine.route.resolve",
+      "packages.spine.statespec.model"
+    ],
+    "packages.spine.route.resolve": [
+      "__future__",
+      "dataclasses",
+      "datetime"
+    ],
+    "packages.spine.statespec.model": [
+      "__future__",
+      "dataclasses",
+      "enum",
+      "typing"
+    ],
+    "packages.spine.store.anchor": [
+      "__future__",
+      "base64",
+      "binascii",
+      "hashlib",
+      "os",
+      "packages.spine.store.merkle",
+      "packages.spine.tenancy",
+      "subprocess",
+      "tempfile",
+      "uuid"
+    ],
+    "packages.spine.store.envelope": [
+      "hashlib",
+      "secrets"
+    ],
+    "packages.spine.store.fold": [
+      "hashlib",
+      "json",
+      "packages.spine.reasons"
+    ],
+    "packages.spine.store.merkle": [
+      "__future__",
+      "hashlib"
+    ],
+    "packages.spine.tenancy": [
+      "__future__",
+      "contextlib",
+      "dataclasses",
+      "psycopg.pq",
+      "threading",
+      "uuid",
+      "weakref"
+    ],
+    "packages.spine.triage.ratify": [
+      "__future__",
+      "appeal_security_fence",
+      "packages.spine.reasons",
+      "packages.spine.route.apply",
+      "packages.spine.statespec.model"
+    ],
+    "packages.spine.understand.client": [
+      "__future__",
+      "collections",
+      "http.client",
+      "json",
+      "socket",
+      "threading",
+      "time"
+    ],
+    "packages.spine.understand.contracts": [
+      "__future__",
+      "pydantic",
+      "typing"
+    ],
+    "packages.spine.understand.health_store": [
+      "__future__",
+      "packages.spine.understand.pipeline",
+      "packages.spine.understand.router",
+      "psycopg.types.json"
+    ],
+    "packages.spine.understand.pipeline": [
+      "__future__",
+      "appeal_security_fence",
+      "contextlib",
+      "copy",
+      "dataclasses",
+      "json",
+      "packages.spine.pii",
+      "packages.spine.tenancy",
+      "packages.spine.understand.client",
+      "packages.spine.understand.contracts",
+      "packages.spine.understand.prompts",
+      "packages.spine.understand.provider",
+      "packages.spine.understand.runs",
+      "packages.spine.understand.spend",
+      "packages.spine.understand.taxonomy",
+      "psycopg",
+      "threading",
+      "time",
+      "typing"
+    ],
+    "packages.spine.understand.prompts": [
+      "__future__",
+      "json",
+      "packages.spine.tenancy",
+      "packages.spine.understand.runs",
+      "packages.spine.understand.taxonomy"
+    ],
+    "packages.spine.understand.provider": [
+      "__future__",
+      "json",
+      "packages.spine.understand.client",
+      "packages.spine.understand.runs",
+      "typing"
+    ],
+    "packages.spine.understand.router": [
+      "__future__",
+      "collections",
+      "os",
+      "packages.spine.understand.provider",
+      "typing"
+    ],
+    "packages.spine.understand.runs": [
+      "__future__",
+      "appeal_security_fence",
+      "hashlib",
+      "json",
+      "packages.spine.understand.contracts",
+      "pydantic",
+      "typing"
+    ],
+    "packages.spine.understand.spend": [
+      "__future__",
+      "datetime"
+    ],
+    "packages.spine.understand.taxonomy": [
+      "__future__"
+    ],
+    "packages.spine.walk": [
+      "__future__",
+      "appeal_security_fence",
+      "packages.spine.notify.draft",
+      "packages.spine.route.apply",
+      "packages.spine.route.resolve",
+      "packages.spine.statespec.model",
+      "packages.spine.tenancy",
+      "packages.spine.understand.pipeline",
+      "psycopg"
+    ],
+    "packages.spine.window": [
+      "__future__",
+      "datetime",
+      "json",
+      "zoneinfo"
+    ],
+    "packages.spine.worker": [
+      "__future__",
+      "appeal_security_fence",
+      "argparse",
+      "collections",
+      "datetime",
+      "functools",
+      "json",
+      "logging",
+      "os",
+      "packages.spine.escalation",
+      "packages.spine.intake.damper",
+      "packages.spine.notify.dispatch",
+      "packages.spine.notify.draft",
+      "packages.spine.notify.lifecycle",
+      "packages.spine.notify.restore_reach",
+      "packages.spine.notify.send",
+      "packages.spine.paging",
+      "packages.spine.reasons",
+      "packages.spine.route.apply",
+      "packages.spine.route.resolve",
+      "packages.spine.store.anchor",
+      "packages.spine.store.fold",
+      "packages.spine.tenancy",
+      "packages.spine.triage.ratify",
+      "packages.spine.understand.health_store",
+      "packages.spine.understand.pipeline",
+      "packages.spine.understand.prompts",
+      "packages.spine.understand.router",
+      "packages.spine.walk",
+      "packages.spine.window",
+      "psycopg",
+      "signal",
+      "time"
+    ],
+    "packages.spine.workorder.contract": [
+      "__future__",
+      "collections.abc",
+      "dataclasses",
+      "datetime",
+      "re",
+      "typing"
+    ],
+    "packages.spine.terminal_holds": [
+      "packages.spine.tenancy",
+      "psycopg.pq",
+      "uuid"
+    ],
+    "packages.spine.correction_origin": [
+      "packages.spine.approval_lock",
+      "packages.spine.notify.compose",
+      "packages.spine.notify.send",
+      "packages.spine.reasons",
+      "packages.spine.tenancy",
+      "packages.spine.terminal_holds",
+      "uuid"
+    ],
+    "packages.spine.store.fold_receipts": [
+      "dataclasses",
+      "json",
+      "packages.spine.tenancy",
+      "uuid"
+    ],
+    "machine_journey_contracts": [
+      "appeal_security_fence",
+      "contextlib",
+      "datetime",
+      "packages.spine",
+      "packages.spine.store",
+      "packages.spine.understand",
+      "packages.spine.understand.health_store",
+      "psycopg",
+      "psycopg.conninfo",
+      "psycopg.pq",
+      "psycopg.types.json",
+      "sys",
+      "threading",
+      "time",
+      "unittest",
+      "urllib.parse",
+      "uuid"
+    ]
+  },
+  "plain_repository_imports": [
+    {
+      "source_module": "machine_journey_contracts",
+      "line": 20,
+      "module": "appeal_security_fence",
+      "present": true
+    }
+  ],
+  "module_scope_repository_cycles": [],
+  "dynamic_import_or_code_calls": [],
+  "method_inventory": [
+    "test_confident_journey_preserves_claims_drafts_once_and_counts_after_commit",
+    "test_not_campus_journey_keeps_the_card_for_a_human",
+    "test_slow_confident_journey_keeps_the_actual_sticky_human_landing",
+    "test_tail_faults_keep_real_completion_and_recovery_never_replays_or_drafts",
+    "test_prompt_failure_diagnostics_omit_content_and_next_card_still_completes",
+    "test_recovery_commit_refusal_omits_content_without_claiming_recovery"
+  ],
+  "SQL_count": 137,
+  "selected_source_hashes_current": true,
+  "actual_empty_initializers": 11,
+  "new_third_party_requirements": [],
+  "source_execution": false,
+  "runtime_execution": false,
+  "SQL_execution": false,
+  "independent_readiness": false,
+  "initialization_review": {
+    "coverage": "Every selected module body plus class bodies, definition decorators/defaults and annotations considered; no target execution.",
+    "observed_effects": [
+      "Data constants, comprehensions, frozensets, UUID field-name joins and regex compilation.",
+      "Dataclasses, NamedTuples, Enum/Protocol definitions, contextmanager/property/classmethod decorators and namedtuple instances.",
+      "Actual Pydantic model/Field/ConfigDict/validator construction with previously qualified no-plugin runtime gate.",
+      "logging.getLogger handles; typed tenancy WeakKeyDictionary and Lock objects.",
+      "Pure initialization helpers: intake.tripwire._fold normalizes lexicon text; criteria.people.not_consumed constructs dictionaries; ratify._lawful_bases asks actual route._action/statespec.actions guards over in-memory CardState."
+    ],
+    "definition_only": [
+      "Canonical store.fold module literal set and functions; fold entry is forbidden.",
+      "Actual card-proof anchor module definitions; checkpoint entry is forbidden.",
+      "Actual store.fold_receipts dataclass/exception/constants; function-local receipt import is selected but no resolver call is admitted.",
+      "Provider host specifications and callable definitions; no credential read, builder or HTTP invocation at module initialization."
+    ],
+    "worker_main_guard": "if __name__ == __main__ invokes main only for script entry. The selected module must load under packages.spine.worker, never __main__.",
+    "no_observed_initialization_DB_network_process_or_file_mutation_calls": true,
+    "limits": "Static source characterization and established library construction semantics; not new runtime evidence or proof of every callable body. Conditional function-local imports were checked for symbol existence even though these six tests do not invoke their organs."
+  },
+  "remaining_qualification": [
+    "No unresolved repository from-import names or selected import edges. External standard-library/dependency symbol resolution and full-module initialization still require the reviewed runtime run.",
+    "137-file ordered disposable SQL selection is source-bound, not executed as this composition. No migration numbering or production privilege completeness assertion.",
+    "Exact six existing methods exercise _understand only. Human producer/consumer, actual beat/logger, expiration/stale/dispatch organs and new correction/hold schema behaviors are not qualified by these six methods.",
+    "Canonical fold does not become a qualified publisher for 0128 from definition-only loading. The stopped prospective fold is not selected.",
+    "Known dispatch strict commit-to-wire/event failure, human/beat returned diagnostic content, owner/role integration and full caller adaptation remain separate defects/obligations."
+  ]
+}

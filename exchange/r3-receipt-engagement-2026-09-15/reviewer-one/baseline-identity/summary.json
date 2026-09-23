@@ -1,0 +1,28 @@
+{
+  "subject_manifest": "e7216fbc89d19be416e7408b8bebd601e2f64eb51730b5fcf97c8ecfd1726efe",
+  "subject": "v1",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "migrations": 128,
+  "selected": [
+    "probes.ReceiptReview.test_pending_update_cannot_reuse_completed_staging_identity",
+    "probes.ReceiptReview.test_legacy_update_cannot_reuse_deleted_quarantine_identity"
+  ],
+  "run": 2,
+  "failures": 2,
+  "errors": 0,
+  "seconds": 17.3575640830677,
+  "inputs_count": 260,
+  "inputs_sha256": "1525f48218e5b86bf8aaf0fb5cfd99c22c5297dd6bc90cee5683d09847ea5886",
+  "events": [
+    "exclusive absence, free loopback port and pinned image verified",
+    "created spine-intake-test-pg-4317",
+    "label-checked removal including volumes"
+  ],
+  "container": "spine-intake-test-pg-4317",
+  "port": 9818,
+  "container_absent": true,
+  "changed_inputs": [],
+  "all_inputs_unchanged": true,
+  "limits": "Independent fictional PG receipt scope, not authorization, portable proof, full oracle or landing."
+}

@@ -1,0 +1,16 @@
+{
+  "stage": "Tests and fault fixture frozen before first candidate implementation",
+  "date": "2026-09-15",
+  "tests": {
+    "path": "files/packages/spine/tests/test_member_record.py",
+    "sha256": "f1b3dcdaaef47564b150d47c3c9c0cf93c723fdb3ef855532eea7c561caf0bf1"
+  },
+  "fixture": {
+    "path": "fixture.sql",
+    "sha256": "9cb1cc94ef29013996ecfe13eb9e39f592aaf9392b0950933d02a586168ddd59"
+  },
+  "pre_freeze_edit": "Removed unused import, cleared malformed test cookie before valid login, and added explicit non-synthetic notice refusal case. Earlier draft test hash was 9347e723a9d000ce4537e0d0306005e41074072fc2f89a2a57cf14cad7144cbe.",
+  "executed": false,
+  "committed_red_first": false,
+  "runtime_authority": "None. Root must read the exact harness and assign a worker before any API/DB execution."
+}

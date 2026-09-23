@@ -1,0 +1,10 @@
+The initial source verifier stopped at line 73:
+    assert len(chosen)==3
+    AssertionError
+
+It selected Holds v2 own_targets, which correctly names only its two test-only
+successor edits, instead of cumulative_targets, which names the accepted
+four-target component (API plus three test targets). The original checker is
+preserved as verify_sources-first.py. The correction reads cumulative_targets.
+No candidate source, manifest, report, or test was changed. Reconstruction had
+not yet begun and no runtime or container was started by this source check.

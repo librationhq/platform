@@ -1,0 +1,28 @@
+--- a/prospective/receipt_engagement.sql
++++ b/prospective/receipt_engagement.sql
+@@ -532,6 +532,16 @@
+ CREATE FUNCTION spine.guard_receipt_event() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
+ DECLARE g spine.intake_ground_revisions; e spine.emergency_engagements; expected jsonb;
+ BEGIN
++    IF TG_OP='UPDATE' THEN
++        -- The source subject is the one validated at INSERT, including NULL
++        -- before admission. Later receipt/card movement cannot rewrite it.
++        IF (OLD.literal='redirect.engaged' OR NEW.literal='redirect.engaged')
++           AND (NEW.tenant_id,NEW.staging_id,NEW.card_id,NEW.literal,NEW.payload)
++               IS DISTINCT FROM (OLD.tenant_id,OLD.staging_id,OLD.card_id,OLD.literal,OLD.payload) THEN
++            RAISE EXCEPTION 'Receipt ground staging identity is immutable' USING ERRCODE='23514';
++        END IF;
++        RETURN NEW;
++    END IF;
+     IF NEW.literal IN ('redirect.deflection_sealed','redirect.contact_attempted','redirect.handoff_confirmed') AND NEW.card_id IS NOT NULL THEN
+         PERFORM spine.receipt_rc();
+         PERFORM 1 FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=NEW.card_id FOR NO KEY UPDATE;
+@@ -560,7 +570,7 @@
+     END IF;
+     RETURN NEW;
+ END $$;
+-CREATE TRIGGER receipt_event_shape BEFORE INSERT ON spine.event_staging
++CREATE TRIGGER receipt_event_shape BEFORE INSERT OR UPDATE ON spine.event_staging
+ FOR EACH ROW EXECUTE FUNCTION spine.guard_receipt_event();
+ CREATE TRIGGER receipt_event_shape BEFORE INSERT ON spine.events
+ FOR EACH ROW EXECUTE FUNCTION spine.guard_receipt_event();

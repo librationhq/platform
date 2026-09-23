@@ -1,0 +1,13 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v2/reviewer-two/candidate/web
+
+ ✓ src/console/reviewer-new-recovery.test.tsx > audience_discharge raw/proposed stored values never become an actual record when the returned actor mismatches 196ms
+ ✓ src/console/reviewer-new-recovery.test.tsx > notice_resolve raw/proposed stored values never become an actual record when the returned actor mismatches 58ms
+ ✓ src/console/reviewer-new-recovery.test.tsx > a recovery read from a departed identity cannot revoke the new identity or restore the old recovery draft 47ms
+ ✓ src/console/reviewer-new-recovery.test.tsx > a superseded failed recovery read cannot replace a newer one-task read or repeat the refused final 98ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  01:02:08
+   Duration  1.36s (transform 99ms, setup 0ms, import 219ms, tests 401ms, environment 633ms)
+

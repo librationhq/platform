@@ -1,0 +1,80 @@
+{
+  "scope": "Root finite preflight and no-service probe evidence only",
+  "source_inputs": 306,
+  "external_inputs": 2,
+  "imports": 105,
+  "ordered_sql": 135,
+  "web_targets": 17,
+  "input_changes": [],
+  "all_predecessor_entries_preserved": true,
+  "only_changed_web_selection": [
+    "src/MemberReport.tsx"
+  ],
+  "probes": {
+    "baseline01": {
+      "normal": {
+        "sha256": "67161f9b2ffd600524ab2b2e196ef9d1eff98311e9f60b9f628b0567d223a4f4",
+        "return_code": 0,
+        "escaped_exception": null,
+        "removed": true,
+        "results_present": true,
+        "successful": true,
+        "drift_check_complete": null
+      },
+      "KeyboardInterrupt": {
+        "sha256": "c53c359230bb17bc4dcf7f038d0fffe39db3a487398e442b7ac68ab43f58a892",
+        "return_code": null,
+        "escaped_exception": "KeyboardInterrupt: Injected during final drift collection",
+        "removed": false,
+        "results_present": false,
+        "successful": null,
+        "drift_check_complete": null
+      },
+      "RuntimeError": {
+        "sha256": "34727cf932fdee9cfc04922515267723d191ba38ba665da20524e505e1b2a978",
+        "return_code": null,
+        "escaped_exception": "RuntimeError: Injected during final drift collection",
+        "removed": false,
+        "results_present": false,
+        "successful": null,
+        "drift_check_complete": null
+      }
+    },
+    "candidate01": {
+      "normal": {
+        "sha256": "bd41fbe73ede1ddf0c9ebb7948b75e804f6def9904f269b01711dda0cce0c63c",
+        "return_code": 0,
+        "escaped_exception": null,
+        "removed": true,
+        "results_present": true,
+        "successful": true,
+        "drift_check_complete": true
+      },
+      "KeyboardInterrupt": {
+        "sha256": "ced3fcab28a19529e064e53d94431738dc80029d6ed5eac62d85cb24a5f86546",
+        "return_code": 1,
+        "escaped_exception": null,
+        "removed": true,
+        "results_present": true,
+        "successful": false,
+        "drift_check_complete": false
+      },
+      "RuntimeError": {
+        "sha256": "36a642555902003e63bde7fc4a2af677adbc959fdc451acb804941d3dfa903ea",
+        "return_code": 1,
+        "escaped_exception": null,
+        "removed": true,
+        "results_present": true,
+        "successful": false,
+        "drift_check_complete": false
+      }
+    }
+  },
+  "subjects": {
+    "run.py": "7019007d23323154d144962130de8662c280b1faa05efbb0e2e07bc9cbd73217",
+    "runtime-sources.json": "199da30310dfa70ff506f58582ad3c0a4121e20110341687f956b2e7b3d236b9",
+    "test_cleanup.py": "6bf1c2cb83e9e69b028e88c5a22783ef52ff4963349e89e722aaf4913e234c65",
+    "PREPARATION.json": "ddec6da9b3b927597dd4843f02043cf2b5e09de1bb919c16f1bde4eb0c3142ca"
+  },
+  "no_services_executed": true
+}

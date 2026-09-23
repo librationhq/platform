@@ -1,0 +1,70 @@
+{
+  "scope": "Eight actual publisher integration tests on cure; same test bytes on both subjects, strict real outcomes and bounded lifecycle.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/PREPARATION-v3-cure.json",
+    "bytes": 15032,
+    "sha256": "c532ac89f77b9509d20bd9a478ed73c0d18fb8b7d5d151a88883f856e6392458"
+  },
+  "runtime": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "child",
+        "first_line": 132,
+        "last_line": 201,
+        "sha256": "deaadfc54571de0bab570dd28db6aec014a0786520e831894d5197045c91c9d0"
+      },
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "test_module": "publisher_integration_contracts",
+  "test_ids": [
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_actual_producer_seal_chain_and_human_tail_once",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_publisher_tenant_and_permission_boundaries_preserve_pending_work",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_real_poison_and_explicit_machine_actor_do_not_authorize_old_claims",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_late_real_association_error_and_cancellation_roll_back_whole_batch",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_outer_rollback_and_other_connection_visibility_remain_honest",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_actual_pending_share_and_publisher_orders_commit_or_rollback",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_opposing_two_row_orders_serialize_without_database_deadlock",
+    "publisher_integration_contracts.PublisherIntegrationContracts.test_waited_source_values_determine_publication_order"
+  ],
+  "port": 9855,
+  "app_username": "spine_app",
+  "app_password": "fictional-integrated-ratification",
+  "expected_sql_count": 138,
+  "review_inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/README.md",
+      "bytes": 9226,
+      "sha256": "d57d9e409e374b415706c7866fe98062dc661af73baa4e6be4726d1fd1561992"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/README-v2.md",
+      "bytes": 2191,
+      "sha256": "ce8d326b1158559364501ca858c255393a5a749fcf753ccf82472fa4d9fcc0d2"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/SOURCE-REVIEW.md",
+      "bytes": 8093,
+      "sha256": "1b55a18950af04d306e6134a1e68aa6dc442018d33e13403e4d3e53635e77178"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/README.md",
+      "bytes": 3522,
+      "sha256": "54390c087cc0c60dd16759aaf53607cd3b8c7a901c22e43882e5018a993ea4f6"
+    }
+  ]
+}

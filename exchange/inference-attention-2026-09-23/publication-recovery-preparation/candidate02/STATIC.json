@@ -1,0 +1,64 @@
+{
+  "scope": "T0 static source/test maker inspection only; no target import, SQL or runtime",
+  "function_AST_deltas": {
+    "evidence.py": {
+      "unchanged": [
+        "ObservationCursor.__post_init__",
+        "ObservationPublication.__post_init__",
+        "ObservationPublication.fold_binding",
+        "QueueBasis.__post_init__",
+        "RetainedQueueBasis.__post_init__",
+        "_basis",
+        "_pass_arguments",
+        "_require",
+        "_row",
+        "_sorted_tuple",
+        "_uuid",
+        "list_unpublished_fictional_observations",
+        "observation_receipt",
+        "publish_fictional_observation",
+        "publish_observation",
+        "read_fictional_pass_queue_basis",
+        "read_fictional_publication",
+        "read_retained_queue_basis",
+        "retain_fictional_pass_queue_basis",
+        "retain_pass_queue_basis"
+      ],
+      "changed": [
+        "page_unpublished_fictional_observations"
+      ],
+      "added": [
+        "upper_unpublished_fictional_observation"
+      ],
+      "removed": []
+    },
+    "publication_recovery.py": {
+      "unchanged": [
+        "_close_owned",
+        "_kind",
+        "_owned",
+        "_refused",
+        "_visit"
+      ],
+      "changed": [
+        "sweep_fictional_publications"
+      ],
+      "added": [],
+      "removed": []
+    }
+  },
+  "original_Q5_functions_unchanged": 19,
+  "custody_functions_AST_unchanged": true,
+  "worker_pipeline_source08_exact": true,
+  "proposed_modules": 85,
+  "empty_packages": 11,
+  "SQL": 164,
+  "proposed_methods": 2,
+  "selected_methods": 0,
+  "internal_from_symbols": 465,
+  "relative_symbols": 2,
+  "missing_internal_symbols": [],
+  "source_clocks_unchanged": true,
+  "source_visit_limit_unchanged": true,
+  "target_execution": false
+}

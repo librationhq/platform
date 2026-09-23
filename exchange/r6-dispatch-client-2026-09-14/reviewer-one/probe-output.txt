@@ -1,0 +1,347 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/reviewer-one/web
+
+stderr | src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a prepare 401
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a final 401
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ × src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a prepare 401 153ms
+   → expected '1 page unanswered · a named answer is…' not to contain 'fictional-oncall'
+   → expected <button type="button" …(3)>…(1)</button> to be null
+   → expected false to be true // Object.is equality
+   → expected [ Array(1) ] to have a length of +0 but got 1
+ × src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a final 401 73ms
+   → expected 'This attempt was refused. Session has…' not to contain 'fictional-oncall'
+   → expected <button type="button" …(3)>…(1)</button> to be null
+   → expected false to be true // Object.is equality
+   → expected [ Array(1) ] to have a length of +0 but got 1
+ × src/console/independent.test.tsx > restores page-opener focus after cancelling pending preparation 18ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ ✓ src/console/independent.test.tsx > retains exact microsecond identity across nonzero UTC offsets and rejects one-microsecond drift 1ms
+ ✓ src/console/independent.test.tsx > requires a reviewed placeholder identity and rejects reuse of the old reassignment identity 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a prepare 401
+AssertionError: expected '1 page unanswered · a named answer is…' not to contain 'fictional-oncall'
+
+Expected: "fictional-oncall"
+Received: "1 page unanswered · a named answer is owedunansweredescalation_task44444444-4444-4444-8444-444444444444 · seam → fictional-oncall · sent 2h · ack overdueThe review is unavailable. Session has expired.Review page acknowledgment1 assigned · awaiting acknowledgmentassigned · unacknowledged66666666-6666-4666-8666-666666666666→ fictional-operator · assigned 2h · ack overdueReview assignment acknowledgmentReview assignment acknowledgmentActing asFictional Operator (fictional-operator) · Example Campus · Fictional OperatorCard66666666-6666-4666-8666-666666666666Current card stateactiveCurrent resolve stateowner_assignedResulting resolve stateacknowledgedProtect statenoneEmergency overlaynonePrior terminal stateNoneStale pendingNoCurrent assignment55555555-5555-4555-8555-555555555555 · assignedCurrent assigneefictional-operatorAssigned2026-09-14T12:00:00.123456ZAcknowledgment deadline2026-09-14T12:00:00.123456ZThe work clock starts.your own statement, sealed in your name - the guard admits only the assignee's seatBack to editCancel reviewAcknowledge this assignmentby Fictional Operator (fictional-operator)The seat that takes it nowMinutes allowed to acknowledgeWhy this passes to another seat, in your wordsReview reassignmentassign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment"
+
+ ❯ src/console/independent.test.tsx:33:45
+     31|   await waitFor(() => expect(ui.container.textContent).toContain('Sess…
+     32|   // No auth props change is required: the actual observed 401 is the …
+     33|   expect.soft(ui.container.textContent).not.toContain('fictional-oncal…
+       |                                             ^
+     34|   expect.soft(ui.queryByRole('button', { name: 'Acknowledge this assig…
+     35|   expect.soft((sibling as HTMLButtonElement).disabled).toBe(true)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a prepare 401
+AssertionError: expected <button type="button" …(3)>…(1)</button> to be null
+
+- Expected:
+null
+
++ Received:
+<button
+  aria-describedby="_r_1_-actor"
+  aria-label="Acknowledge this assignment"
+  class="fill"
+  type="button"
+>
+  Acknowledge this assignment
+  <small
+    id="_r_1_-actor"
+  >
+    by 
+    Fictional Operator
+     (
+    fictional-operator
+    )
+  </small>
+</button>
+
+ ❯ src/console/independent.test.tsx:34:82
+     32|   // No auth props change is required: the actual observed 401 is the …
+     33|   expect.soft(ui.container.textContent).not.toContain('fictional-oncal…
+     34|   expect.soft(ui.queryByRole('button', { name: 'Acknowledge this assig…
+       |                                                                                  ^
+     35|   expect.soft((sibling as HTMLButtonElement).disabled).toBe(true)
+     36|   fireEvent.click(sibling)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a prepare 401
+ FAIL  src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a final 401
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/console/independent.test.tsx:35:56
+     33|   expect.soft(ui.container.textContent).not.toContain('fictional-oncal…
+     34|   expect.soft(ui.queryByRole('button', { name: 'Acknowledge this assig…
+     35|   expect.soft((sibling as HTMLButtonElement).disabled).toBe(true)
+       |                                                        ^
+     36|   fireEvent.click(sibling)
+     37|   expect(calls.filter(path => path === `/api/console/assignments/${ass…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a prepare 401
+ FAIL  src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a final 401
+AssertionError: expected [ Array(1) ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ src/console/independent.test.tsx:37:109
+     35|   expect.soft((sibling as HTMLButtonElement).disabled).toBe(true)
+     36|   fireEvent.click(sibling)
+     37|   expect(calls.filter(path => path === `/api/console/assignments/${ass…
+       |                                                                                                             ^
+     38| })
+     39|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a final 401
+AssertionError: expected 'This attempt was refused. Session has…' not to contain 'fictional-oncall'
+
+Expected: "fictional-oncall"
+Received: "This attempt was refused. Session has expired. Return to editing and review the current record before confirming again.1 page unanswered · a named answer is owedunansweredescalation_task44444444-4444-4444-8444-444444444444 · seam → fictional-oncall · sent 2h · ack overdueReview page acknowledgmentReview page acknowledgmentActing asFictional Operator (fictional-operator) · Example Campus · Fictional OperatorPage33333333-3333-4333-8333-333333333333Subjectescalation_task · 44444444-4444-4444-8444-444444444444Contact and channelfictional-oncall · seamSent2026-09-14T12:00:00.123456ZAcknowledgment deadline2026-09-14T12:00:00.123456ZStale markNoneAcknowledgedNoThe page stops waiting.an answer by name — never the breach beneath it closedThis attempt was refused. Session has expired. Return to editing and review the current record before confirming again.Back to editCancel reviewAcknowledge this pageby Fictional Operator (fictional-operator)1 assigned · awaiting acknowledgmentassigned · unacknowledged66666666-6666-4666-8666-666666666666→ fictional-operator · assigned 2h · ack overdueReview assignment acknowledgmentReview assignment acknowledgmentActing asFictional Operator (fictional-operator) · Example Campus · Fictional OperatorCard66666666-6666-4666-8666-666666666666Current card stateactiveCurrent resolve stateowner_assignedResulting resolve stateacknowledgedProtect statenoneEmergency overlaynonePrior terminal stateNoneStale pendingNoCurrent assignment55555555-5555-4555-8555-555555555555 · assignedCurrent assigneefictional-operatorAssigned2026-09-14T12:00:00.123456ZAcknowledgment deadline2026-09-14T12:00:00.123456ZThe work clock starts.your own statement, sealed in your name - the guard admits only the assignee's seatBack to editCancel reviewAcknowledge this assignmentby Fictional Operator (fictional-operator)The seat that takes it nowMinutes allowed to acknowledgeWhy this passes to another seat, in your wordsReview reassignmentassign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment"
+
+ ❯ src/console/independent.test.tsx:33:45
+     31|   await waitFor(() => expect(ui.container.textContent).toContain('Sess…
+     32|   // No auth props change is required: the actual observed 401 is the …
+     33|   expect.soft(ui.container.textContent).not.toContain('fictional-oncal…
+       |                                             ^
+     34|   expect.soft(ui.queryByRole('button', { name: 'Acknowledge this assig…
+     35|   expect.soft((sibling as HTMLButtonElement).disabled).toBe(true)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  src/console/independent.test.tsx > redacts cached rows and cancels sibling review after a final 401
+AssertionError: expected <button type="button" …(3)>…(1)</button> to be null
+
+- Expected:
+null
+
++ Received:
+<button
+  aria-describedby="_r_5_-actor"
+  aria-label="Acknowledge this assignment"
+  class="fill"
+  type="button"
+>
+  Acknowledge this assignment
+  <small
+    id="_r_5_-actor"
+  >
+    by 
+    Fictional Operator
+     (
+    fictional-operator
+    )
+  </small>
+</button>
+
+ ❯ src/console/independent.test.tsx:34:82
+     32|   // No auth props change is required: the actual observed 401 is the …
+     33|   expect.soft(ui.container.textContent).not.toContain('fictional-oncal…
+     34|   expect.soft(ui.queryByRole('button', { name: 'Acknowledge this assig…
+       |                                                                                  ^
+     35|   expect.soft((sibling as HTMLButtonElement).disabled).toBe(true)
+     36|   fireEvent.click(sibling)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  src/console/independent.test.tsx > restores page-opener focus after cancelling pending preparation
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <section
++       aria-label="Dispatch — pages and assignments"
++       class="dispatch"
++     >
++       <div
++         class="card esccard"
++       >
++         <div
++           class="escwhat"
++         >
++           1 page unanswered · a named answer is owed
++         </div>
++         <div
++           class="esc"
++         >
++           <div
++             class="esckick"
++           >
++             unanswered
++           </div>
++           <div
++             class="escwho"
++           >
++             escalation_task
++           </div>
++           <div
++             class="escmeta"
++           >
++             <span
++               class="mono"
++             >
++               44444444-4444-4444-8444-444444444444
++             </span>
++              · 
++             <span
++               class="mono"
++             >
++               seam
++             </span>
++              → 
++             <span
++               class="mono"
++             >
++               fictional-oncall
++             </span>
++              · sent 
++             <span
++               class="mono"
++             >
++               2h
++             </span>
++              · 
++             ack overdue
++           </div>
++           <div
++             class="escact"
++           >
++             <div
++               class="reviewconfirm"
++             >
++               <div />
+                <button
+                  class="fill"
+                  type="button"
+                >
+                  Review page acknowledgment
++               </button>
++             </div>
++           </div>
++         </div>
++       </div>
++       <div
++         class="card esccard"
++       >
++         <div
++           class="escwhat"
++         >
++           assign a case
++         </div>
++         <div
++           class="escact"
++         >
++           <div
++             class="reviewconfirm"
++           >
++             <div>
++               <label
++                 class="reasonlabel"
++                 for="assign--card"
++               >
++                 The card to assign, by its id
++               </label>
++               <input
++                 class="reasonin"
++                 id="assign--card"
++                 value=""
++               />
++               <label
++                 class="reasonlabel"
++                 for="assign--seat"
++               >
++                 The seat that takes it
++               </label>
++               <input
++                 class="reasonin"
++                 id="assign--seat"
++                 maxlength="64"
++                 value=""
++               />
++               <label
++                 class="reasonlabel"
++                 for="assign--minutes"
++               >
++                 Minutes allowed to acknowledge
++               </label>
++               <input
++                 class="reasonin"
++                 id="assign--minutes"
++                 inputmode="numeric"
++                 type="text"
++                 value="30"
++               />
++             </div>
++             <button
++               class="fill"
++               disabled=""
++               type="button"
++             >
++               Review assignment
+              </button>
++           </div>
++         </div>
++       </div>
++     </section>
++   </div>
++ </body>
+
+ ❯ src/console/independent.test.tsx:52:29
+     50|   await act(async () => resolve(response(reviewed)))
+     51|   expect(ui.queryByRole('button', { name: 'Acknowledge this page' })).…
+     52|   expect(afterCancellation).toBe(opener)
+       |                             ^
+     53| })
+     54|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+   Start at  19:53:29
+   Duration  820ms (transform 59ms, setup 0ms, import 126ms, tests 247ms, environment 358ms)
+

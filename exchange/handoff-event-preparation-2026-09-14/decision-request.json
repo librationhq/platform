@@ -1,0 +1,18 @@
+{
+  "status": "Prepared question; not yet delivered or answered.",
+  "candidate": "HANDOFF-CONTRACT-CANDIDATE.md",
+  "candidate_sha256": "9990b0dae7fb47870c10faa6a7cf528e66f2f87585fdf4734129a64f117311ed",
+  "scope": "New legacy-migration release policy only; existing nine decision requests remain pending. Whole R3 enactment and implementation remain separate.",
+  "tool_payload": {
+    "questions": [
+      {
+        "title": "R3 \u2014 Old emergency holds under the new historical-assault policy. An emergency hold created under the earlier rule may now qualify for protected urgent support with no remaining emergency grounds. The 27 August ruling ties release to a confirmed handoff, so this new release permission needs your word. I recommend the bounded named-human reclassification in clause 10a of the [reviewed proposal](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/handoff-event-preparation-2026-09-14/HANDOFF-CONTRACT-CANDIDATE.md>): require the adopted adult/past rule, account for every emergency ground, bind the current review, retain protected support, and preserve all old contact evidence and unresolved delivery work. This records reclassification, never a handoff that did not happen or a finding that the person is safe. It adds a narrow release permission and one accountable review per affected legacy case; the exact safeguard amendment remains reserved. Your alternative is to decide each such case yourself, which retains direct control but creates repeated founder dependencies. Historical evidence remains durable under either course; a missed response or disclosure cannot be undone. Which policy should the R3 amendment carry? This choice does not enact R3, authorize a send, or advance any parked package.",
+        "options": [
+          "Bounded named-human reclassification (Recommended)",
+          "Founder decides each legacy case"
+        ]
+      }
+    ]
+  },
+  "pre_delivery_revision": "Added the exact older authority and a direct link to the concrete reviewed clause; no policy scope changed, no question delivered yet."
+}

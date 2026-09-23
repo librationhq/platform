@@ -1,0 +1,5 @@
+{
+  "executed_checks": 0,
+  "error": "Assertion before any subprocess: expected an explicit Vitest test-list entry, but the frozen config already uses task-local test globs.",
+  "resolution": "Use the original copied config, whose finite copied directory includes the new test. Restore the original TS config; its finite copied directory also already includes the test."
+}

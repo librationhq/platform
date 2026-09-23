@@ -1,0 +1,219 @@
+{
+  "captured_at_utc": "2026-09-15T00:01:00.867253+00:00",
+  "scope": "Finite public inputs read in whole or targeted relevant sections; hash binding is whole-file identity, not a claim of full-file semantic review. fix_plan evidence is range-only. No source composition or product mutation.",
+  "files": {
+    "ARCHITECTURE.md": {
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+      "bytes": 154219
+    },
+    "START_HERE.md": {
+      "sha256": "c216571be4d2a995b596c54240e08d5dd1b9774b0932132766373821edfcf9cb",
+      "bytes": 8071
+    },
+    "exchange/handoff-event-preparation-2026-09-14/HANDOFF-CONTRACT-CANDIDATE.md": {
+      "sha256": "9990b0dae7fb47870c10faa6a7cf528e66f2f87585fdf4734129a64f117311ed",
+      "bytes": 29371
+    },
+    "exchange/handoff-event-preparation-2026-09-14/EVIDENCE-MANIFEST.json": {
+      "sha256": "dfb88337794f040c74a1428ea57891583a738b367e5c23a106b08b070136cbde",
+      "bytes": 4654
+    },
+    "exchange/handoff-event-preparation-2026-09-14/independent-contract-review.md": {
+      "sha256": "6d8ec421ae97ef2e1f7eadb2ff539ccd3f5227891022a85e704eaa1b5bd416f6",
+      "bytes": 13338
+    },
+    "exchange/handoff-event-preparation-2026-09-14/independent-boundary-analysis.md": {
+      "sha256": "0616fdf605f17d84883cb9221c316dbf3778a36ea317ac66e777bcedb12f8d83",
+      "bytes": 14194
+    },
+    "exchange/handoff-event-preparation-2026-09-14/independent-evidence-review.md": {
+      "sha256": "e6cc6f67fc55d7cc9ee1d12e595f146d60faf6e9ad012baca984747bf8ddd86b",
+      "bytes": 10364
+    },
+    "exchange/handoff-event-preparation-2026-09-14/characterize_current_handoff.py": {
+      "sha256": "ba67e42a498c480a410a341283256518a359d962d5b43652c9aac4382a68b668",
+      "bytes": 7222
+    },
+    "exchange/handoff-event-preparation-2026-09-14/characterization.json": {
+      "sha256": "282bc4eaf074a5ebcf20dd3e43af537ed61e5fcd81acd3158b0933d5cb421e5e",
+      "bytes": 17052
+    },
+    "exchange/intake-decision-preparation-2026-09-14/ENTRY-CONTRACT-CANDIDATE.md": {
+      "sha256": "158df7b12c84d77ead08edc1ee0de2ba830eacd90f014552b8f538cd9911f925",
+      "bytes": 18366
+    },
+    "exchange/support-obligation-preparation-2026-09-14/SUPPORT-OBLIGATION-CANDIDATE.md": {
+      "sha256": "a7f195b6889c6f7474f9ce2eb6fa6108a2bf44132f9fc8982d9c90fdb533767b",
+      "bytes": 23108
+    },
+    "exchange/u1-input-generation-preparation-2026-09-14/INPUT-CONTRACT-CANDIDATE.md": {
+      "sha256": "ddfa80b83b4f4df68b759106a0361ac3c8961a4d382f245008f18510a669cbd6",
+      "bytes": 23951
+    },
+    "exchange/r3-combined-amendment-preparation-2026-09-14/PACKAGE-BINDING.json": {
+      "sha256": "af5a2df9d7ff8170ec7a109aabd862519ca444c11c93d41cc820aae8068b7d58",
+      "bytes": 3428
+    },
+    "exchange/decision-enactment-2026-09-14/README.md": {
+      "sha256": "ba5c815e3b9dca8317e67ff5e88b70a0fda6d2a9561c42628fef4bf16a783857",
+      "bytes": 107926
+    },
+    "exchange/decision-enactment-2026-09-14/public-selections-preview.md": {
+      "sha256": "231679451a77e1b3d68fe06e41e053edc4e1a2b1326fae569aff992efb18cfb1",
+      "bytes": 27740
+    },
+    "exchange/correction-audience-anchor-2026-09-15/source-manifest.json": {
+      "sha256": "e34dae782e1b070b3b4c80ed0dab7b03f9a9c2c7c2584725f8c041651c4b41d1",
+      "bytes": 60279
+    },
+    "exchange/quarantine-review-binding-2026-09-15/server-v2/source-manifest.json": {
+      "sha256": "8323a84b0a47c4fde47ffaa6052e601105b2b6570e2da8bbb3f1fe7634b01e7c",
+      "bytes": 18619
+    },
+    "exchange/quarantine-proposed-reason-2026-09-15/source-manifest.json": {
+      "sha256": "0eeef8b12599fd8f383dfe048c4afec841079122bffd1126f687809369e40ed6",
+      "bytes": 29863
+    },
+    "packages/spine/api/app.py": {
+      "sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+      "bytes": 70445
+    },
+    "packages/spine/api/console_api.py": {
+      "sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+      "bytes": 177967
+    },
+    "packages/spine/triage/release.py": {
+      "sha256": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5",
+      "bytes": 4402
+    },
+    "packages/spine/reasons.py": {
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+      "bytes": 5974
+    },
+    "packages/spine/statespec/model.py": {
+      "sha256": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742",
+      "bytes": 41865
+    },
+    "packages/spine/store/fold.py": {
+      "sha256": "3ab6394a391318d3392b8735e57cc48fd692a7f38fd9559a5a284f26497193f6",
+      "bytes": 31008
+    },
+    "packages/spine/intake/intake.py": {
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+      "bytes": 9666
+    },
+    "packages/spine/intake/damper.py": {
+      "sha256": "f67931f8ea76d139d9ba697cfb8f68f862a1ce807bd308ce4d35421c51d2ec46",
+      "bytes": 77879
+    },
+    "packages/spine/intake/tripwire.py": {
+      "sha256": "fc680aedcb127350538fd7c789821c663144680c3e75b88f48d2f06ca460de02",
+      "bytes": 16878
+    },
+    "packages/spine/worker.py": {
+      "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+      "bytes": 90435
+    },
+    "packages/spine/walk.py": {
+      "sha256": "ecf6b1ba00513ae23872e1643a050d59535a0ec074c8f5d9c39becf28d9aea24",
+      "bytes": 12032
+    },
+    "packages/spine/understand/contracts.py": {
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+      "bytes": 21827
+    },
+    "packages/spine/understand/prompts.py": {
+      "sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+      "bytes": 41007
+    },
+    "packages/spine/understand/pipeline.py": {
+      "sha256": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4",
+      "bytes": 114598
+    },
+    "packages/spine/understand/runs.py": {
+      "sha256": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+      "bytes": 23816
+    },
+    "packages/spine/console/holds.py": {
+      "sha256": "07a3c6f1f1afc9246e76f983f58cf8bf7467cd30dfaa35801f635bbfcb1cd5b1",
+      "bytes": 11080
+    },
+    "packages/spine/escalation.py": {
+      "sha256": "0295b010df2aaa0a0f213b7f8134822e6447ed10ab15bf45633ee5f3078c3361",
+      "bytes": 18368
+    },
+    "packages/spine/paging.py": {
+      "sha256": "2d9a62d09f6bd40030e97d0fb4cc2bb9a4e3f5f4acd3793bcbb2ce7e331f32b6",
+      "bytes": 16517
+    },
+    "packages/spine/notify/dispatch.py": {
+      "sha256": "c9747ccb3f358f17eb269a46bf6125f7a91db76f6d6a78038801a96540894084",
+      "bytes": 62631
+    },
+    "packages/spine/notify/send.py": {
+      "sha256": "09d810c49ffd9fa8f587cfae9add59d55045b0691250fa6130f7222574a3e28e",
+      "bytes": 88622
+    },
+    "packages/spine/notify/draft.py": {
+      "sha256": "1fefece0fe16584b9ed61590fda5389e061f5cbe78e8483b4f04610a85d8f49d",
+      "bytes": 12535
+    },
+    "packages/spine/criteria/people.py": {
+      "sha256": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d",
+      "bytes": 68456
+    },
+    "db/migrations/0002_sealed_store.sql": {
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "bytes": 12625
+    },
+    "db/migrations/0003_cards_and_tuple.sql": {
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "bytes": 7770
+    },
+    "db/migrations/0006_approvals_and_projections.sql": {
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "bytes": 10667
+    },
+    "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py": {
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf",
+      "bytes": 69384
+    },
+    "exchange/quarantine-review-binding-2026-09-15/server-candidate/files/packages/spine/api/console_api.py": {
+      "sha256": "72b43ed46bdebdef676c8a03b0dade97fae05896b63a863d3a38c1f57ab15301",
+      "bytes": 144094
+    },
+    "exchange/quarantine-review-binding-2026-09-15/server-candidate/files/packages/spine/intake/damper.py": {
+      "sha256": "cf2f76e937548cada9267d86a95efddb243d5f38509105a0c546968c4d712638",
+      "bytes": 78225
+    },
+    "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/api/console_api.py": {
+      "sha256": "ea6774b9e5cff26582be5b6c093a4a77de1ebec25c566187bf54fb30eacf0601",
+      "bytes": 148175
+    },
+    "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/terminal_holds.py": {
+      "sha256": "f2f9c8b2afce08f984c1525cf26a880169f85fdbfaa9b0d35f3582601d7945df",
+      "bytes": 1591
+    },
+    "exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/route/apply.py": {
+      "sha256": "e6f1e2d9ad3b8c63d9bf1e5401399b1dfa5283e74cd01e66da8d6b2272d92ac5",
+      "bytes": 16050
+    }
+  },
+  "ranges": [
+    {
+      "path": "fix_plan.md",
+      "first_line": 20170,
+      "last_line": 20174,
+      "bytes": 368,
+      "range_sha256": "ced7321c5496daf7ec444ec030bdaa8f87c3774b71721481ca51d29486a7f1fd"
+    },
+    {
+      "path": "fix_plan.md",
+      "first_line": 20463,
+      "last_line": 20474,
+      "bytes": 859,
+      "range_sha256": "5efb636b888ac7ee105826eb202e051d4ef11d360cfa6af62e08813a5cf1d028"
+    }
+  ],
+  "metadata_only_note": "The client70 manifest identifies corrected notice_read; its reader behavior is not independently re-reviewed here. The hub is an appendable index measured at capture time, not authority to broaden the task."
+}

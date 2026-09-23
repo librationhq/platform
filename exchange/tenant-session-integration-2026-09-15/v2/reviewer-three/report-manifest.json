@@ -1,0 +1,39 @@
+{
+  "verdict": "APPROVED \u2014 bounded cumulative eight-target source scope; no landing",
+  "subject": {
+    "source-manifest.json": "e0889aae147e2b16f4d4974a10c5d6649a2dae3e015bb40b8ffef256a8e68e06",
+    "README.md": "fc81a8466fed2c43ebb0ecc052ce6c11d675cc8b70f9aeea5b5362ace55f2fc3",
+    "evidence-manifest.json": "5f1cd6aaf97178c60a29295349fa70714ac6043d711e94f4f251b4b7e786aabb",
+    "own-delta.patch": "bccddb7ecca08f777734bebcb408da0e792bd4077c155995a522b392d82ef9cb",
+    "candidate.patch": "e0f416f5481143a559fd81a16580091aa4bffafcf357ca151bb80cb37d85ed0f"
+  },
+  "owned_evidence": {
+    "REPORT.md": "6bb21fae4097464ff0adb578585e16bd0ba3aa2f64edb00095945652d05ec5f5",
+    "check_successor.py": "bd91215bd1a03ce8fdeb00b6cf224f9b9371e82576c41988f60476c63100c04a",
+    "check_successor-harness01.py": "40b713d6d78bcb9b7ba1c247f6d732e633b23a7f36848ee0ae59b7bf7ce975ac",
+    "harness01.txt": "be8a5a2e5e71d24432162284152e83bc86da269b055946564764988f660f20b3",
+    "source-and-discovery.json": "93586e2a5e4eb88c87802cf1a164cd7c9936099bf71efe254b595f4310f5cdd0",
+    "final-source-check.json": "4b7872814485971cd7e4301fc17e17b25e670cd6be664b97a4a30d28793970f1",
+    "own-delta.patch.reconstruction.txt": "bb491a81be24ac559e395053447b222d66cee7bf577154c92b9fe0e344273f6a",
+    "candidate.patch.reconstruction.txt": "28f77778d7bb33f718a3375a6cc3c1d1a59f84263e889b0eae74c92e96d58afc",
+    "structural-successor.txt": "73e75761a1ddac1943e143c0168a264c10f15a304d5ce652b0266ddcc84c36c7",
+    "discovery_probe.py": "34ce58d811e592931fb65b0db9236866bfe0492ad56be0ea90aa27b34680bfaa",
+    "discovery-baseline.json": "16664d0e39ae8e99e76eafb1a38626f2d696f4f32d01029067c42b228eb9c76c",
+    "run_env.py": "434d9f80429a6e386efb82bd5c1548f0c7514edd39a9624a399c353981cccc3b",
+    "run.py": "789650dbbcbabeea3e7bc62cf550d08d11b4128ff9f220f948a8c612c10d75c0",
+    "pg-launch.txt": "f1705b61599965c78ae6bdde8cc08df7203ab29495b87db6bbde3c43315cdc6e",
+    "pg01/inputs.json": "3e4410546348767342df26f33ba1433f0e88884b26dce41386eca59510abe249",
+    "pg01/results.json": "354a37faf68401fc2a2cdcb2d260b3fd0e520a1e9407039901208e61c0aecbb6",
+    "pg01/tests.txt": "b3120766d762c25da99098f682575fd097efa07b585926adb2e5a5328c1433ec"
+  },
+  "prior_report": {
+    "path": "exchange/tenant-session-integration-2026-09-15/reviewer-three/REPORT.md",
+    "sha256": "cbb94ba9f8eb58495db6f3b9d29718ed256076ce96eb616f4e8d5479205e21d8"
+  },
+  "runtime_unchanged": true,
+  "new_pg_methods": 8,
+  "ordinary_unique_cases": 67,
+  "exact_integrity_methods_passed": 2,
+  "worker_absent": true,
+  "maker_of_none_for_cumulative_eight": true
+}

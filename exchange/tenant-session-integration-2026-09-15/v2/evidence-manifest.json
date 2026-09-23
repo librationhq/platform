@@ -1,0 +1,33 @@
+{
+  "evidence": {
+    "README.md": "fc81a8466fed2c43ebb0ecc052ce6c11d675cc8b70f9aeea5b5362ace55f2fc3",
+    "source-manifest.json": "e0889aae147e2b16f4d4974a10c5d6649a2dae3e015bb40b8ffef256a8e68e06",
+    "own-delta.patch": "bccddb7ecca08f777734bebcb408da0e792bd4077c155995a522b392d82ef9cb",
+    "candidate.patch": "e0f416f5481143a559fd81a16580091aa4bffafcf357ca151bb80cb37d85ed0f",
+    "own-delta.patch.reconstruction.txt": "bb491a81be24ac559e395053447b222d66cee7bf577154c92b9fe0e344273f6a",
+    "candidate.patch.reconstruction.txt": "28f77778d7bb33f718a3375a6cc3c1d1a59f84263e889b0eae74c92e96d58afc",
+    "freeze_sources.py": "806dc9afd68e67d507d75783cc97aff621dc4403fbac839e760d1f1b389f8a3b",
+    "structural_probe.py": "b7960e288af87fabf87cc5e2635bacaf6959660652a266d229fb46c9e150b8f6",
+    "structural.json": "675cf0a700ecac22d25e0cbfbc7c3f5bb8e36160c7f8648b5b2ac061fe675f28",
+    "structural.txt": "13340bcbb7c733ab408f32d186f177105e25956b2144d8e24f070bd5b9d30a36",
+    "discovery_probe.py": "b7695f367a09782aacd96a762e599ba1079cd43a7bee78526e01b79ce99b71f3",
+    "discovery.json": "193825e4377b7acc3e395ffb35d44cd86276a57cb5d8cf6567a47a4fa2d06f93",
+    "discovery.txt": "0bd01796f0314a7ea1eff0fe1d8240e6db847a23492af37b850c5cd9c8a5a991",
+    "run.py": "efe919945d2adb0faa1ee7befb1e7a85a20c2d5e4b9fa561973481523ff19c06",
+    "run_ordinary.py": "0ddd49bbacdb7403bd28add26d05b7f22832cae04083b897a2b401d30ee6402a",
+    "run_env.py": "7a33aacc74df8e86af1220a9bc56e58a1b0b5aa99e14327bef83a5db19ff222f",
+    "candidate01/results.json": "63c9d9661be5496a1e6087f801ad478d1245f6768dfc700bc1bfbfe3c955d42c",
+    "candidate01/inputs.json": "f38b7497abded6abb209835b48e869e3580e2da1a77e7fd825e1703afe2184d9",
+    "candidate01/runtime-sources.json": "eb0bab95db200e1ef4f1bb0e05719c3126626cf6ab03020937bc08d1b7d70d90",
+    "candidate01/tests.txt": "39762d07a4639ee38a70e92e7c35fff64c9e6bf3b49b3e682cc71525600b3c74",
+    "candidate02/results.json": "52fc8f30391bbb699921984eaf8ed07535a09b39ef34b13e1f8e8df05bb8d27a",
+    "candidate02/inputs.json": "a49b398bbb587131bbecce0ba97c1d3dd97d1b6bc6f96314a02cf4d05edd62c5",
+    "candidate02/runtime-sources.json": "05777ad5d398ea018b2e62be97880f2d19757d181d27fe4b42bdeeb078fab540",
+    "candidate02/tests.txt": "4888bfc79645d625317cf7c3283d6c25abefc0b93f9245823b28d005000221d1",
+    "candidate03/results.json": "d96b4c39db637b4f5610ae5bdfa77209c26706e5b4734c9f5af07877015df703",
+    "candidate03/inputs.json": "e606b21acfbb28b1f9687ad13561ad4d4f0034f518752069bd14cb84870649d2",
+    "candidate03/runtime-sources.json": "bd24e23953c45d210492a8e3a85f98dea803403875588b2772897533b6ef0e7c",
+    "candidate03/tests.txt": "34c1494c79c578465fedf50706d0657ef8422cb2810d136d595aa89290a4b214"
+  },
+  "scope": "Maker evidence for frozen test-only successor; reviews separate; no full oracle/landing."
+}

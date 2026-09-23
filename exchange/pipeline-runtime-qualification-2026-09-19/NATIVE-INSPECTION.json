@@ -1,0 +1,31 @@
+[
+  {
+    "command": [
+      "/usr/bin/file",
+      "/private/tmp/libration-pipeline-runtime-wvhm0djd/native-inspection/_pydantic_core.cpython-312-darwin.so"
+    ],
+    "exit_code": 0,
+    "stdout": "/private/tmp/libration-pipeline-runtime-wvhm0djd/native-inspection/_pydantic_core.cpython-312-darwin.so: Mach-O 64-bit dynamically linked shared library arm64\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "/usr/bin/otool",
+      "-L",
+      "/private/tmp/libration-pipeline-runtime-wvhm0djd/native-inspection/_pydantic_core.cpython-312-darwin.so"
+    ],
+    "exit_code": 0,
+    "stdout": "/private/tmp/libration-pipeline-runtime-wvhm0djd/native-inspection/_pydantic_core.cpython-312-darwin.so:\n\t@rpath/pydantic_core._pydantic_core.cpython-312-darwin.so (compatibility version 0.0.0, current version 0.0.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "/usr/bin/otool",
+      "-D",
+      "/private/tmp/libration-pipeline-runtime-wvhm0djd/native-inspection/_pydantic_core.cpython-312-darwin.so"
+    ],
+    "exit_code": 0,
+    "stdout": "/private/tmp/libration-pipeline-runtime-wvhm0djd/native-inspection/_pydantic_core.cpython-312-darwin.so:\n@rpath/pydantic_core._pydantic_core.cpython-312-darwin.so\n",
+    "stderr": ""
+  }
+]

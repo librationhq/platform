@@ -1,0 +1,151 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-http-integration-2026-09-15/candidate01/web
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"login","label":"alpha","identity":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"948e2dae-32a3-4462-9146-f320be5fb25f","session_id":"dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","display_name":"Fictional alpha"}}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"login","label":"beta","identity":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"7e2b655d-a4c1-46a8-8e19-aaa601b9236f","session_id":"8c5dbb54-5e67-4d9f-9eb5-2d93238cd7de","display_name":"Fictional beta"}}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"4623f136-ff53-476e-bc0a-8a4a6d5944e4","report_id":"012a1baa-7fc5-49ff-a858-952dae42b4bf","receipt_id":"4a817998-1e7a-4b38-86e8-01441a016bf7","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"98d2bfa1-acb1-4fd9-b320-3a4c1dbc5da7","report_id":"d2a7c5c2-722e-4399-899c-278ff06d85bd","receipt_id":"6abbc4ed-1e44-4821-9743-ba7fcd034c03","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"573bd241-0089-44c1-be98-58f1461aa18e","report_id":"b1110533-b217-43ed-9d4f-13c2db4e197b","receipt_id":"4ea00f4a-2348-494c-915c-45b66d208329","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"d0adca06-a7fd-45fd-9164-8a256f3b43e5","report_id":"36c31808-a218-49f8-9a53-741329e25056","receipt_id":"bc605a61-bcc5-4f83-b5e7-f8f3fc61c5e1","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"6655dace-23ee-4a41-bf5c-86f3309cbed9","report_id":"460dd3f8-2821-48f1-b252-feca85a8e654","receipt_id":"57289fa0-4339-4747-8b10-8c7dbbfe920f","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"d7b84577-d8ae-4d88-9e84-672e72ab695c","report_id":"03b38941-17bd-459e-a90a-7599ff9640f0","receipt_id":"f06cf4d5-9170-48c7-a2d0-3e1b22a61c21","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"30a22987-9916-4465-8778-3e1185fb3a47","report_id":"513b8492-c025-449e-a9b8-d588d3f4c998","receipt_id":"d918b4dd-7e1a-4d88-8c9f-98cbdd6b99ab","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"054ececd-91d2-4b70-a7d8-bb0cd3133ad8","report_id":"b2b9aa4d-5614-4845-8d2d-f54d1b34734e","receipt_id":"4ff91f0b-9e68-4c53-bc1a-1298f998deb8","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"11ddacbc-b1ce-4217-8281-730e64edf2cd","report_id":"dd3c06ab-8a17-42d1-897e-411c0dd89eda","receipt_id":"a65f89e6-d4ed-42ec-9b87-d38b73339679","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"cd7fb232-a547-473f-987d-006f9a23c7c0","report_id":"16754031-eb5d-46fb-a0a6-83583b01150e","receipt_id":"5b65d515-c004-43be-b48e-d41269a08cbf","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"32efdc8a-3f07-482b-945d-55a93a8c44ab","report_id":"49e69ed6-7204-4f35-92db-bffff8462826","receipt_id":"e3d7e4fb-addf-4fae-9f95-9b689dafbc86","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"86500837-c752-4907-bbe7-66ecd527ef63","report_id":"c3f3d7a6-d456-4ccd-8ce8-991be17d88c9","receipt_id":"def0c298-e590-4d61-9b82-c9602be7b64e","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"16d1b61f-0860-43a5-8640-a151590fe0dc","report_id":"7004316e-a010-4c63-bc80-e24e8c840e41","receipt_id":"76ed9502-5513-43d2-b470-b1982aee5882","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"04126b6e-fa0b-408d-a72e-07546f7d057d","report_id":"078ea3be-ceae-4e10-8492-eece93faf4bb","receipt_id":"679922dd-3ebe-4e92-bc10-1570b5714f27","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"5edb7c63-e7eb-4499-85e1-cf1cca56f90e","report_id":"c94a46b3-94d0-4d29-8c50-0b6c5f8e18b0","receipt_id":"1e06bd3a-fd9c-4bb2-9228-aac06036cec6","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"03917090-a7e3-4dab-a6c8-8e77fa399e4a","report_id":"30a8c0cc-920b-4a91-8495-62b27a35dd19","receipt_id":"7eb654a1-7c81-4496-bd53-2dfe0f7bf391","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"f35d6ec1-683f-4450-88e2-e27f94a70d86","report_id":"0d1f2b2c-2c2a-41e0-986c-463587cf3592","receipt_id":"62f77015-b073-4056-816a-049fd1993f66","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"2f9587ab-7130-45c2-9fce-81b3bbbc0bca","report_id":"0843d010-8ada-4522-a6dd-660a7d0b3645","receipt_id":"2d023ee9-eac3-4590-bace-f4cc6b802e42","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"cf68f211-c7f5-4970-85a0-a2c1f03d53e1","report_id":"f11c4035-0d07-4453-936f-744390461d2a","receipt_id":"c4d63333-bea7-421e-a92a-ea39ca2f48c2","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"e6e6ec1f-1fda-42db-a817-805565b03231","report_id":"c9b23506-57d1-47c0-b1bd-8c13854968f7","receipt_id":"1e9a0794-0751-4897-aea6-eb80b33f18fb","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"alpha","request_id":"074197e9-f962-47c4-b0c3-de23599acb90","report_id":"ad140345-c389-49f3-8dc6-538e490f7245","receipt_id":"c6fc665b-2691-47ed-aa03-d01df6109136","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"report","label":"beta","request_id":"7980fb7b-04ec-4c11-9989-ddf5efb61fa6","report_id":"5aa7c35d-161f-458e-9569-f7d27d931fc4","receipt_id":"6e98fe67-b60c-43e3-8d56-37bf143020eb","scope":"79a68aea-5264-4b90-a06a-0c462dbd84c3/8c5dbb54-5e67-4d9f-9eb5-2d93238cd7de","status":200}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"alpha","status":200,"scope":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"948e2dae-32a3-4462-9146-f320be5fb25f","session_id":"dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e"},"view_kind":"reports","object_refs":["report:ad140345-c389-49f3-8dc6-538e490f7245","report:c9b23506-57d1-47c0-b1bd-8c13854968f7","report:f11c4035-0d07-4453-936f-744390461d2a","report:0843d010-8ada-4522-a6dd-660a7d0b3645","report:0d1f2b2c-2c2a-41e0-986c-463587cf3592","report:30a8c0cc-920b-4a91-8495-62b27a35dd19","report:c94a46b3-94d0-4d29-8c50-0b6c5f8e18b0","report:078ea3be-ceae-4e10-8492-eece93faf4bb","report:7004316e-a010-4c63-bc80-e24e8c840e41","report:c3f3d7a6-d456-4ccd-8ce8-991be17d88c9","report:49e69ed6-7204-4f35-92db-bffff8462826","report:16754031-eb5d-46fb-a0a6-83583b01150e","report:dd3c06ab-8a17-42d1-897e-411c0dd89eda","report:b2b9aa4d-5614-4845-8d2d-f54d1b34734e","report:513b8492-c025-449e-a9b8-d588d3f4c998","report:03b38941-17bd-459e-a90a-7599ff9640f0","report:460dd3f8-2821-48f1-b252-feca85a8e654","report:36c31808-a218-49f8-9a53-741329e25056","report:b1110533-b217-43ed-9d4f-13c2db4e197b","report:d2a7c5c2-722e-4399-899c-278ff06d85bd"],"pagination_cutoff":"2026-09-15T14:44:13.258568+00:00","read_started_at":"2026-09-15T14:44:13.258568+00:00"}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"alpha","status":200,"scope":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"948e2dae-32a3-4462-9146-f320be5fb25f","session_id":"dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e"},"view_kind":"reports","object_refs":["report:012a1baa-7fc5-49ff-a858-952dae42b4bf"],"pagination_cutoff":"2026-09-15T14:44:13.258568+00:00","read_started_at":"2026-09-15T14:44:13.280216+00:00"}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"beta","status":200,"scope":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"7e2b655d-a4c1-46a8-8e19-aaa601b9236f","session_id":"8c5dbb54-5e67-4d9f-9eb5-2d93238cd7de"},"view_kind":"reports","object_refs":["report:5aa7c35d-161f-458e-9569-f7d27d931fc4"],"pagination_cutoff":"2026-09-15T14:44:13.300315+00:00","read_started_at":"2026-09-15T14:44:13.300315+00:00"}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"beta","status":409}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"logout","label":"alpha"}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"revoked","label":"alpha","session_id":"dda1a75f-e7f0-4dd0-9b9f-0615e590ec5e"}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"login","label":"alpha","identity":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"948e2dae-32a3-4462-9146-f320be5fb25f","session_id":"cd97c4f9-f1c9-4ff0-8451-1a51c63be95f","display_name":"Fictional alpha"}}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"alpha","status":200,"scope":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"948e2dae-32a3-4462-9146-f320be5fb25f","session_id":"cd97c4f9-f1c9-4ff0-8451-1a51c63be95f"},"view_kind":"reports","object_refs":["report:ad140345-c389-49f3-8dc6-538e490f7245","report:c9b23506-57d1-47c0-b1bd-8c13854968f7","report:f11c4035-0d07-4453-936f-744390461d2a","report:0843d010-8ada-4522-a6dd-660a7d0b3645","report:0d1f2b2c-2c2a-41e0-986c-463587cf3592","report:30a8c0cc-920b-4a91-8495-62b27a35dd19","report:c94a46b3-94d0-4d29-8c50-0b6c5f8e18b0","report:078ea3be-ceae-4e10-8492-eece93faf4bb","report:7004316e-a010-4c63-bc80-e24e8c840e41","report:c3f3d7a6-d456-4ccd-8ce8-991be17d88c9","report:49e69ed6-7204-4f35-92db-bffff8462826","report:16754031-eb5d-46fb-a0a6-83583b01150e","report:dd3c06ab-8a17-42d1-897e-411c0dd89eda","report:b2b9aa4d-5614-4845-8d2d-f54d1b34734e","report:513b8492-c025-449e-a9b8-d588d3f4c998","report:03b38941-17bd-459e-a90a-7599ff9640f0","report:460dd3f8-2821-48f1-b252-feca85a8e654","report:36c31808-a218-49f8-9a53-741329e25056","report:b1110533-b217-43ed-9d4f-13c2db4e197b","report:d2a7c5c2-722e-4399-899c-278ff06d85bd"],"pagination_cutoff":"2026-09-15T14:44:13.403005+00:00","read_started_at":"2026-09-15T14:44:13.403005+00:00"}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"alpha","status":200,"scope":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"948e2dae-32a3-4462-9146-f320be5fb25f","session_id":"cd97c4f9-f1c9-4ff0-8451-1a51c63be95f"},"view_kind":"reports","object_refs":["report:012a1baa-7fc5-49ff-a858-952dae42b4bf"],"pagination_cutoff":"2026-09-15T14:44:13.403005+00:00","read_started_at":"2026-09-15T14:44:13.425145+00:00"}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"alpha","status":200,"scope":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"948e2dae-32a3-4462-9146-f320be5fb25f","session_id":"cd97c4f9-f1c9-4ff0-8451-1a51c63be95f"},"view_kind":"reports","object_refs":["report:ad140345-c389-49f3-8dc6-538e490f7245","report:c9b23506-57d1-47c0-b1bd-8c13854968f7","report:f11c4035-0d07-4453-936f-744390461d2a","report:0843d010-8ada-4522-a6dd-660a7d0b3645","report:0d1f2b2c-2c2a-41e0-986c-463587cf3592","report:30a8c0cc-920b-4a91-8495-62b27a35dd19","report:c94a46b3-94d0-4d29-8c50-0b6c5f8e18b0","report:078ea3be-ceae-4e10-8492-eece93faf4bb","report:7004316e-a010-4c63-bc80-e24e8c840e41","report:c3f3d7a6-d456-4ccd-8ce8-991be17d88c9","report:49e69ed6-7204-4f35-92db-bffff8462826","report:16754031-eb5d-46fb-a0a6-83583b01150e","report:dd3c06ab-8a17-42d1-897e-411c0dd89eda","report:b2b9aa4d-5614-4845-8d2d-f54d1b34734e","report:513b8492-c025-449e-a9b8-d588d3f4c998","report:03b38941-17bd-459e-a90a-7599ff9640f0","report:460dd3f8-2821-48f1-b252-feca85a8e654","report:36c31808-a218-49f8-9a53-741329e25056","report:b1110533-b217-43ed-9d4f-13c2db4e197b","report:d2a7c5c2-722e-4399-899c-278ff06d85bd"],"pagination_cutoff":"2026-09-15T14:44:13.445930+00:00","read_started_at":"2026-09-15T14:44:13.445930+00:00"}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"alpha","status":200,"scope":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"948e2dae-32a3-4462-9146-f320be5fb25f","session_id":"cd97c4f9-f1c9-4ff0-8451-1a51c63be95f"},"view_kind":"reports","object_refs":["report:ad140345-c389-49f3-8dc6-538e490f7245","report:c9b23506-57d1-47c0-b1bd-8c13854968f7","report:f11c4035-0d07-4453-936f-744390461d2a","report:0843d010-8ada-4522-a6dd-660a7d0b3645","report:0d1f2b2c-2c2a-41e0-986c-463587cf3592","report:30a8c0cc-920b-4a91-8495-62b27a35dd19","report:c94a46b3-94d0-4d29-8c50-0b6c5f8e18b0","report:078ea3be-ceae-4e10-8492-eece93faf4bb","report:7004316e-a010-4c63-bc80-e24e8c840e41","report:c3f3d7a6-d456-4ccd-8ce8-991be17d88c9","report:49e69ed6-7204-4f35-92db-bffff8462826","report:16754031-eb5d-46fb-a0a6-83583b01150e","report:dd3c06ab-8a17-42d1-897e-411c0dd89eda","report:b2b9aa4d-5614-4845-8d2d-f54d1b34734e","report:513b8492-c025-449e-a9b8-d588d3f4c998","report:03b38941-17bd-459e-a90a-7599ff9640f0","report:460dd3f8-2821-48f1-b252-feca85a8e654","report:36c31808-a218-49f8-9a53-741329e25056","report:b1110533-b217-43ed-9d4f-13c2db4e197b","report:d2a7c5c2-722e-4399-899c-278ff06d85bd"],"pagination_cutoff":"2026-09-15T14:44:13.464704+00:00","read_started_at":"2026-09-15T14:44:13.464704+00:00"}
+
+stdout | src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"alpha","status":409}
+
+stdout | src/MemberRecordHttp.test.ts > anonymous and copied revoked cookies refuse; an authenticated empty read is still audited
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"session","status":401}
+
+stdout | src/MemberRecordHttp.test.ts > anonymous and copied revoked cookies refuse; an authenticated empty read is still audited
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"login","label":"session","identity":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"812f1318-847d-464a-b37c-a465555212a3","session_id":"9082b918-7f43-47c5-b1bb-e979585e5bef","display_name":"Fictional session"}}
+
+stdout | src/MemberRecordHttp.test.ts > anonymous and copied revoked cookies refuse; an authenticated empty read is still audited
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"session","status":200,"scope":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"812f1318-847d-464a-b37c-a465555212a3","session_id":"9082b918-7f43-47c5-b1bb-e979585e5bef"},"view_kind":"reports","object_refs":[],"pagination_cutoff":"2026-09-15T14:44:13.541622+00:00","read_started_at":"2026-09-15T14:44:13.541622+00:00"}
+
+stdout | src/MemberRecordHttp.test.ts > anonymous and copied revoked cookies refuse; an authenticated empty read is still audited
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"logout","label":"session"}
+
+stdout | src/MemberRecordHttp.test.ts > anonymous and copied revoked cookies refuse; an authenticated empty read is still audited
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"revoked","label":"session","session_id":"9082b918-7f43-47c5-b1bb-e979585e5bef"}
+
+stdout | src/MemberRecordHttp.test.ts > anonymous and copied revoked cookies refuse; an authenticated empty read is still audited
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"session","status":401}
+
+ ✓ src/MemberRecordHttp.test.ts > actual report history crosses HTTP pagination and survives a new session without broadening ownership 1716ms
+stdout | src/MemberRecordHttp.test.ts > direct synthetic notice fixtures cross the real adapter with recipient-specific projection and unavailable guidance
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"login","label":"notice","identity":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"ac75c1a1-c2fc-4105-bbfb-ee9882d605d0","session_id":"618851ae-53f7-4b3d-a531-08f15a861086","display_name":"Fictional notice"}}
+
+stdout | src/MemberRecordHttp.test.ts > direct synthetic notice fixtures cross the real adapter with recipient-specific projection and unavailable guidance
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"login","label":"notice-other","identity":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"6cf1280c-d3aa-44bf-9604-0633b9627111","session_id":"f949effb-58f8-4ee2-a2ec-85d7107e369b","display_name":"Fictional notice_other"}}
+
+stdout | src/MemberRecordHttp.test.ts > direct synthetic notice fixtures cross the real adapter with recipient-specific projection and unavailable guidance
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"notice","status":200,"scope":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"ac75c1a1-c2fc-4105-bbfb-ee9882d605d0","session_id":"618851ae-53f7-4b3d-a531-08f15a861086"},"view_kind":"notices","object_refs":["notice:13e40f24-1811-429c-a42f-5f890c1d3768","notice:1ab8f9cc-5067-437d-bad7-713523a59d72"],"pagination_cutoff":"2026-09-15T14:44:13.666368+00:00","read_started_at":"2026-09-15T14:44:13.666368+00:00"}
+
+ ✓ src/MemberRecordHttp.test.ts > anonymous and copied revoked cookies refuse; an authenticated empty read is still audited 104ms
+stdout | src/MemberRecordHttp.test.ts > direct synthetic notice fixtures cross the real adapter with recipient-specific projection and unavailable guidance
+MEMBER_RECORD_HTTP_OBSERVATION {"run_id":"53c44b39-90eb-4fd1-b893-4e84b79303e8","kind":"record","label":"notice-other","status":200,"scope":{"tenant_id":"79a68aea-5264-4b90-a06a-0c462dbd84c3","member_id":"6cf1280c-d3aa-44bf-9604-0633b9627111","session_id":"f949effb-58f8-4ee2-a2ec-85d7107e369b"},"view_kind":"notices","object_refs":["notice:a1009318-9a51-4a9d-a824-274845864c96","notice:1ab8f9cc-5067-437d-bad7-713523a59d72"],"pagination_cutoff":"2026-09-15T14:44:13.689389+00:00","read_started_at":"2026-09-15T14:44:13.689389+00:00"}
+
+ ✓ src/MemberRecordHttp.test.ts > direct synthetic notice fixtures cross the real adapter with recipient-specific projection and unavailable guidance 113ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  20:14:11
+   Duration  2.08s (transform 31ms, setup 0ms, import 42ms, tests 1.96s, environment 0ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-http-integration-2026-09-15/candidate01/vitest.json

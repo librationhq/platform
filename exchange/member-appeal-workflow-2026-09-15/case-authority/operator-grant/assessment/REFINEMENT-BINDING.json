@@ -1,0 +1,9 @@
+{
+  "scope": "Append-only source refinement; no code or runtime",
+  "prior_report_sha256": "321c84deb9211542df3dded555df2f994fcaf77142dd87ba12d3ce58bcd9ff02",
+  "prior_source_bindings_sha256": "341fc5defabc888e9d44f0cca6429e75d081a38f3c0fc8fbf44a0820a52097a0",
+  "appended_text_sha256": "4232564f0e3b18ecc513279f81a3209b54c61cde08b817d0a28bbe716e5ca0e0",
+  "current_report_sha256": "aeb634e66b3277a2d6125c834c58e2a4727e09b49aaceebe7d8c06c9eae2d1f9",
+  "original_report_prefix_preserved": true,
+  "new_source_reads": []
+}

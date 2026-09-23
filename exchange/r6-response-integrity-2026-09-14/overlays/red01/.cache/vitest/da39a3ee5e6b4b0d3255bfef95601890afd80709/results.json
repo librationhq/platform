@@ -1,0 +1,1 @@
+{"version":"4.1.10","results":[[":src/console/EscalationsRetention.test.tsx",{"duration":0,"failed":false}],[":src/console/Escalations.test.tsx",{"duration":191.96441600000003,"failed":true}],[":src/console/ReviewConfirm.test.tsx",{"duration":0,"failed":false}],[":src/console/Dispatch.test.tsx",{"duration":183.560792,"failed":true}]]}

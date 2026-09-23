@@ -1,0 +1,33 @@
+{
+  "imports": {
+    "packages/spine/api/console_api.py": {
+      "path": "exchange/dispatch-tenant-unit-2026-09-15/v2/files/packages/spine/api/console_api.py",
+      "sha256": "0dda96a912782e267fd7c38abddd01693c4153fcf83f21a0a2934fd4904399e1"
+    },
+    "packages/spine/api/session.py": {
+      "path": "exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/api/session.py",
+      "sha256": "a86afabb8fbb746cfa6b8df2012096364afdbf1c25b8948ae03ab61c027c7cff"
+    },
+    "packages/spine/api/db.py": {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f"
+    },
+    "packages/spine/tenancy.py": {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+    },
+    "packages/spine/console/dispatch_review.py": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/dispatch_review.py",
+      "sha256": "b8ea6450c588752b3a319fb124d266e6f04fe6d7121b13141607d4b2c872518e"
+    },
+    "packages/spine/tests/test_console_dispatch.py": {
+      "path": "exchange/dispatch-tenant-unit-2026-09-15/files/packages/spine/tests/test_console_dispatch.py",
+      "sha256": "7593774833249574d3ced1a4e189200563b6545fdb69c44da78b846a428a7ef9"
+    },
+    "packages/spine/tests/test_dispatch_transactions.py": {
+      "path": "exchange/dispatch-tenant-unit-2026-09-15/v2/files/packages/spine/tests/test_dispatch_transactions.py",
+      "sha256": "6562169e3bc6228f7085e1fe1f92a1d66d2fd332cf2d3e62b46540cf0aeac078"
+    }
+  },
+  "scope": "Seven explicit modules; no test discovery, DB or repository scanner."
+}

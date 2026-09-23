@@ -1,0 +1,53 @@
+{
+  "status": "maker verified v3, awaits independent v3 recheck and integration",
+  "subjects": {
+    "candidate.patch": "cb06f245c94f776345d38063d988810919b758ae458781b31bfe844162b993b4",
+    "cure-only.patch": "7ad1a1666399b91ba161d7f4cbf7b20ce96070fe986d97d928c6733713ec7966",
+    "shared-dependency.patch": "4fb2c8153a23a3af779c2edcf1bef94097af264f1a9be6c30e05a7a9f7dae0b8",
+    "source-manifest.json": "e87f0afd6fbdbb653fd5ac70145c073d3bf7ea6e04f496d367adb3c9be8a43d8",
+    "predecessor-sha256.json": "52ee2e8e56a7e9dc7fb015d87e6cd707c3d812f2832ae027e593d2839db01d26",
+    "prepare.py": "2dd40058eeca7871ca307e1a3a9679a2a7f0e07e0a30db4ae84a61eb7d8d736f",
+    "candidate01-tests.txt": "d6723808b183e780a195539b91151701c75faf43ed216856a77ad681a65a9f64",
+    "candidate01-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "predecessor01-tests.txt": "1d2e8f18591115f5371226a4629445ad8e01a16d6797278bb74b126bc7f6825e",
+    "patch-verification.json": "07e452d9deb2da6b0fb28dadfe8bb8cd16b339fe933e8ff6b8bb8440477fa328"
+  },
+  "tests": {
+    "total": 121,
+    "passed": 121,
+    "by_file": {
+      "Dispatch.test.tsx": 109,
+      "ReviewConfirm.test.tsx": 12
+    },
+    "duration_seconds": 5.71,
+    "runtime": "Node22.23.2 / Vitest4.1.10 / jsdom",
+    "capture": "candidate01-tests.txt"
+  },
+  "predecessor_replay": {
+    "failed": 3,
+    "skipped": 118,
+    "capture": "predecessor01-tests.txt",
+    "failure": "all three fail at activeElement===recovery: completed/refused/uncertain old settlement steals focus under v2",
+    "source": "frozen v2 95d6\u2026 plus unchanged d7ebb\u2026 shared"
+  },
+  "strict_finite_typescript_exit": 0,
+  "patch_checks": "two reconstructions match every source/test hash; see patch-verification.json",
+  "unchanged_dependencies": [
+    "dispatchReview.ts",
+    "shared ReviewConfirm.tsx",
+    "shared ReviewConfirm.test.tsx",
+    "v6 console-shell.css"
+  ],
+  "independent_v2_failure_evidence": {
+    "reviewer_two_report": "ad48d41710485c52b630c924817e8495b2cf523807191b34b6eabd807e08886f",
+    "reviewer_two_capture": "2420e411ceeddd1264f573588fa5d520d27c24d3b18379b9d220ef4f01d7e3a6",
+    "reviewer_one_capture_relayed_by_root": "207bcc8c16eb44047cba8214e2e6f1073b33ffb6b9eabbf229539a6ebf7e0f55",
+    "reviewer_one_final_report_read": "dd10b6fd7de6624df0544d35bdbba1036a93bd3925bf64bf460e6991efe7fa97"
+  },
+  "limits": [
+    "independent v3 verdict not claimed",
+    "real browser/API/AT integration owned by root",
+    "no full oracle, protected scanner, actual landing or authority changes",
+    "durable navigation/process-loss reconciliation remains owed"
+  ]
+}

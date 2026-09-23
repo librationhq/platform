@@ -1,0 +1,1883 @@
+{
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "worker": 4298,
+  "port": 9799,
+  "migrations": 124,
+  "settings": {
+    "jit": "off",
+    "statement_timeout": "8s",
+    "work_mem": "4MB"
+  },
+  "measurement": "Four EXPLAIN ANALYZE BUFFERS TIMING FALSE samples in rotated baseline/v1/v2/v3 order; single local capped instance, not production percentiles or SLO.",
+  "profiles": [
+    {
+      "name": "fanout1024",
+      "deliveries": 1024,
+      "suppressed": 1024,
+      "records": 1024,
+      "samples": {
+        "baseline": [
+          0.389,
+          0.429,
+          0.331,
+          0.351
+        ],
+        "v1": [
+          127.912,
+          137.826,
+          141.091,
+          139.988
+        ],
+        "v2": [
+          5.824,
+          6.093,
+          7.396,
+          6.475
+        ],
+        "v3": [
+          5.556,
+          4.955,
+          4.78,
+          5.038
+        ]
+      },
+      "plans": [
+        {
+          "mode": "baseline",
+          "file": "plan-fanout1024-baseline-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": []
+        },
+        {
+          "mode": "v1",
+          "file": "plan-fanout1024-v1-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 1024.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 13,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 1.0,
+              "Actual Loops": 1024,
+              "Rows Removed by Filter": 1023,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v2",
+          "file": "plan-fanout1024-v2-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 1024.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 13,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 1024.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 1024.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 1024.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v3",
+          "file": "plan-fanout1024-v3-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 3",
+              "Actual Rows": 1.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g",
+              "Parent Relationship": "Inner"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 4",
+              "Actual Rows": 1.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed_1",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 1024.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g_1",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 1024.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 13,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 1024.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": 1,
+              "Disk Usage": 0,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 1024.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "records",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 1024.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        }
+      ],
+      "medians": {
+        "baseline": 0.37,
+        "v1": 138.90699999999998,
+        "v2": 6.284,
+        "v3": 4.9965
+      },
+      "same_outputs": true
+    },
+    {
+      "name": "fanout4096",
+      "deliveries": 4096,
+      "suppressed": 4096,
+      "records": 4096,
+      "samples": {
+        "baseline": [
+          1.77,
+          1.336,
+          1.486,
+          1.37
+        ],
+        "v1": [
+          2152.992,
+          1973.05,
+          1996.01,
+          2008.177
+        ],
+        "v2": [
+          28.158,
+          27.538,
+          28.85,
+          29.338
+        ],
+        "v3": [
+          20.588,
+          20.254,
+          23.106,
+          21.239
+        ]
+      },
+      "plans": [
+        {
+          "mode": "baseline",
+          "file": "plan-fanout4096-baseline-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": []
+        },
+        {
+          "mode": "v1",
+          "file": "plan-fanout4096-v1-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 4096.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 1040,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 1.0,
+              "Actual Loops": 4096,
+              "Rows Removed by Filter": 4095,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v2",
+          "file": "plan-fanout4096-v2-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 4096.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 1040,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 4096.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 4096.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 4096.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v3",
+          "file": "plan-fanout4096-v3-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 3",
+              "Actual Rows": 1.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g",
+              "Parent Relationship": "Inner"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 4",
+              "Actual Rows": 1.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed_1",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 4096.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 1040,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 4096.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g_1",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 4096.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": 1,
+              "Disk Usage": 0,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 4096.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "records",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 4096.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        }
+      ],
+      "medians": {
+        "baseline": 1.428,
+        "v1": 2002.0935,
+        "v2": 28.504,
+        "v3": 20.9135
+      },
+      "same_outputs": true
+    },
+    {
+      "name": "queued0",
+      "deliveries": 2048,
+      "suppressed": 0,
+      "records": 0,
+      "samples": {
+        "baseline": [
+          1.17,
+          1.209,
+          0.995,
+          1.117
+        ],
+        "v1": [
+          2.208,
+          2.19,
+          2.217,
+          2.074
+        ],
+        "v2": [
+          1.926,
+          1.819,
+          2.004,
+          1.929
+        ],
+        "v3": [
+          1.938,
+          1.89,
+          1.82,
+          1.906
+        ]
+      },
+      "plans": [
+        {
+          "mode": "baseline",
+          "file": "plan-queued0-baseline-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": []
+        },
+        {
+          "mode": "v1",
+          "file": "plan-queued0-v1-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Index Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v2",
+          "file": "plan-queued0-v2-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Index Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": 1,
+              "Disk Usage": 0,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v3",
+          "file": "plan-queued0-v3-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 3",
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g",
+              "Parent Relationship": "Inner"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 4",
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed_1",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g_1",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "Index Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": 1,
+              "Disk Usage": 0,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "records",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        }
+      ],
+      "medians": {
+        "baseline": 1.1435,
+        "v1": 2.199,
+        "v2": 1.9275,
+        "v3": 1.898
+      },
+      "same_outputs": true
+    },
+    {
+      "name": "queued8192",
+      "deliveries": 2048,
+      "suppressed": 0,
+      "records": 8192,
+      "samples": {
+        "baseline": [
+          1.362,
+          1.342,
+          1.211,
+          1.144
+        ],
+        "v1": [
+          2.375,
+          2.516,
+          2.628,
+          2.625
+        ],
+        "v2": [
+          51.774,
+          51.806,
+          51.185,
+          52.01
+        ],
+        "v3": [
+          2.071,
+          2.123,
+          2.172,
+          2.179
+        ]
+      },
+      "plans": [
+        {
+          "mode": "baseline",
+          "file": "plan-queued8192-baseline-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": []
+        },
+        {
+          "mode": "v1",
+          "file": "plan-queued8192-v1-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v2",
+          "file": "plan-queued8192-v2-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 8192.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 5142,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 8192.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 8192.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 8192.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v3",
+          "file": "plan-queued8192-v3-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 3",
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g",
+              "Parent Relationship": "Inner"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 4",
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed_1",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g_1",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": 1,
+              "Disk Usage": 0,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "records",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        }
+      ],
+      "medians": {
+        "baseline": 1.2765,
+        "v1": 2.5705,
+        "v2": 51.79,
+        "v3": 2.1475
+      },
+      "same_outputs": true
+    },
+    {
+      "name": "queued32768",
+      "deliveries": 2048,
+      "suppressed": 0,
+      "records": 32768,
+      "samples": {
+        "baseline": [
+          2.816,
+          1.547,
+          1.623,
+          1.61
+        ],
+        "v1": [
+          3.925,
+          2.777,
+          2.739,
+          2.779
+        ],
+        "v2": [
+          179.954,
+          171.479,
+          173.943,
+          169.962
+        ],
+        "v3": [
+          2.584,
+          2.468,
+          2.464,
+          2.366
+        ]
+      },
+      "plans": [
+        {
+          "mode": "baseline",
+          "file": "plan-queued32768-baseline-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": []
+        },
+        {
+          "mode": "v1",
+          "file": "plan-queued32768-v1-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v2",
+          "file": "plan-queued32768-v2-0.json",
+          "temp_read_blocks": 1197,
+          "temp_written_blocks": 2579,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 32768.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 13337,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 32768.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 32768.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 32768.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v3",
+          "file": "plan-queued32768-v3-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 3",
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g",
+              "Parent Relationship": "Inner"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 4",
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed_1",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g_1",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": 1,
+              "Disk Usage": 0,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "records",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        }
+      ],
+      "medians": {
+        "baseline": 1.6165,
+        "v1": 2.778,
+        "v2": 172.711,
+        "v3": 2.466
+      },
+      "same_outputs": true
+    },
+    {
+      "name": "sparse32768",
+      "deliveries": 64,
+      "suppressed": 1,
+      "records": 32768,
+      "samples": {
+        "baseline": [
+          0.111,
+          0.095,
+          0.074,
+          0.103
+        ],
+        "v1": [
+          29.536,
+          19.891,
+          18.979,
+          18.312
+        ],
+        "v2": [
+          205.475,
+          182.038,
+          167.0,
+          168.754
+        ],
+        "v3": [
+          39.669,
+          44.413,
+          33.901,
+          37.801
+        ]
+      },
+      "plans": [
+        {
+          "mode": "baseline",
+          "file": "plan-sparse32768-baseline-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": []
+        },
+        {
+          "mode": "v1",
+          "file": "plan-sparse32768-v1-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 926,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Bitmap Heap Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 32768.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 1.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 32767,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v2",
+          "file": "plan-sparse32768-v2-0.json",
+          "temp_read_blocks": 1197,
+          "temp_written_blocks": 2579,
+          "evidence": [
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Bitmap Heap Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 32768.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Member"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 32768.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 32768.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "r",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 32768.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        },
+        {
+          "mode": "v3",
+          "file": "plan-sparse32768-v3-0.json",
+          "temp_read_blocks": 0,
+          "temp_written_blocks": 0,
+          "evidence": [
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 3",
+              "Actual Rows": 1.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 0.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 4,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "events",
+              "Alias": "e",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 0,
+              "Actual Loops": 0,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g",
+              "Parent Relationship": "Inner"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": "InitPlan 4",
+              "Actual Rows": 1.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "needed_1",
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "Bitmap Heap Scan",
+              "CTE Name": null,
+              "Subplan Name": null,
+              "Actual Rows": 32768.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": "event_staging",
+              "Alias": "s",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "needed",
+              "Subplan Name": null,
+              "Actual Rows": 1.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": 0,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "g_1",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "Aggregate",
+              "CTE Name": null,
+              "Subplan Name": "CTE evidence",
+              "Actual Rows": 1.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": 1,
+              "Disk Usage": 0,
+              "Relation Name": null,
+              "Alias": null,
+              "Parent Relationship": "InitPlan"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "records",
+              "Subplan Name": null,
+              "Actual Rows": 1.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "records",
+              "Parent Relationship": "Outer"
+            },
+            {
+              "Node Type": "CTE Scan",
+              "CTE Name": "evidence",
+              "Subplan Name": null,
+              "Actual Rows": 1.0,
+              "Actual Loops": 1,
+              "Rows Removed by Filter": null,
+              "HashAgg Batches": null,
+              "Disk Usage": null,
+              "Relation Name": null,
+              "Alias": "evidence",
+              "Parent Relationship": "Outer"
+            }
+          ]
+        }
+      ],
+      "medians": {
+        "baseline": 0.099,
+        "v1": 19.435,
+        "v2": 175.39600000000002,
+        "v3": 38.735
+      },
+      "same_outputs": true
+    }
+  ],
+  "functional": [
+    {
+      "case": "actual fold switches matching cause to events branch without duplication",
+      "output": [
+        [
+          "sms",
+          "endpoint_suppressed",
+          1,
+          [
+            {
+              "cause": "opted_out",
+              "count": 1
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "case": "six CASE-key non-string variants remain unrelated to sealed matching record",
+      "variants": 6
+    },
+    {
+      "case": "canonical uppercase matching malformed why makes exactly one grain unavailable",
+      "output": [
+        [
+          "sms",
+          "endpoint_suppressed",
+          3,
+          [
+            {
+              "cause": "opted_out",
+              "count": 2
+            },
+            {
+              "cause": "unavailable",
+              "count": 1
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "case": "noncanonical notice near-misses and changed member case remain unrelated",
+      "output": [
+        [
+          "sms",
+          "endpoint_suppressed",
+          3,
+          [
+            {
+              "cause": "opted_out",
+              "count": 2
+            },
+            {
+              "cause": "unavailable",
+              "count": 1
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "case": "identical recognized duplicate is unavailable, not chosen by min",
+      "output": [
+        [
+          "sms",
+          "endpoint_suppressed",
+          3,
+          [
+            {
+              "cause": "opted_out",
+              "count": 1
+            },
+            {
+              "cause": "unavailable",
+              "count": 2
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "case": "folded contradictory stage without sealed successor is excluded",
+      "output": [
+        [
+          "sms",
+          "endpoint_suppressed",
+          3,
+          [
+            {
+              "cause": "opted_out",
+              "count": 1
+            },
+            {
+              "cause": "unavailable",
+              "count": 2
+            }
+          ]
+        ]
+      ]
+    }
+  ],
+  "readers": {
+    "baseline": "59284c802db19957308a3c55dcd318fbb5605a23b3b2614b7ce46324f7b01825",
+    "v1": "b06a4fdd9542db3dca1ddf16383b596c4746d0a93f100e6ab1d3bc8d03dbb6ed",
+    "v2": "cd4fba2528e5e45333a8719de70d2ce273738b76f3e370d6066fa765fd7dde73",
+    "v3": "df59639329b581c9cb673b53cbe444846b7154115d88602cdcacdff684a7666a"
+  },
+  "completed": true,
+  "cleanup": "assigned worker absent after checked-label cleanup",
+  "probe_sha256": "ea9d669852df233d90f63bc6b42098eac3735727c9421d1fca20b2cd30b92e36"
+}

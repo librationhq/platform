@@ -1,0 +1,1572 @@
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -204,6 +204,8 @@
+ from packages.spine.notify.compose import record_approval
+ from packages.spine.console.freeze_review import (
+     locked_freeze_review, verify_freeze_review, episode_boundary, recorded_episode)
++from packages.spine.console.holds_review import (
++    locked_holds_review, verify_holds_review, verified_holds_result)
+ from packages.spine.notify.notice_action_review import (
+     locked_notice_action, verify_notice_action, locked_actor, APPROVAL_REFUSED)
+ from packages.spine.notify.approval_review import read_approval_review
+@@ -1217,9 +1219,60 @@
+     return {"disposed": "not_campus", "card_id": str(card_id)}
+ 
+ 
+-class StaleResolveIn(BaseModel):
++
++
++def _holds_review_or_act(target_id, body, operator, session_cookie, act, *,
++                         confirm, audience_idx=None):
++    """Reviewed preconditions and the existing performer share one transaction."""
++    tenant_id = os.environ["SPINE_TENANT_ID"]
++    if act != "stale_resolve" and not has_visible_character(body.reason):
++        detail = ("a discharge carries its reason — 'why these people are no "
++                  "longer owed a notice' is the whole of what this seal records"
++                  if act == "audience_discharge" else
++                  "a resolution carries its reason — an ending nobody can "
++                  "explain is an ending nobody can appeal")
++        raise HTTPException(status_code=422, detail=detail)
++    with _conn() as conn:
++        try:
++            with locked_holds_review(conn, tenant_id=tenant_id,
++                target_id=str(target_id), audience_idx=audience_idx, act=act,
++                reason=body.reason, actor=_whoami(operator).model_dump(),
++                reauthorize=lambda: (
++                    _whoami(require_operator(session_cookie)).model_dump(),
++                    _session_secret())) as review:
++                if not confirm:
++                    return review
++                verify_holds_review(review, body.review_commitment)
++                actor = review["actor"]["handle"]
++                if act == "audience_discharge":
++                    result = discharge_audience(conn, tenant_id=tenant_id,
++                        card_id=str(target_id), audience_idx=audience_idx,
++                        actor_ref=actor, reason=body.reason, with_record=True)
++                elif act == "notice_resolve":
++                    result = resolve_notice(conn, tenant_id=tenant_id,
++                        notice_id=str(target_id), actor_ref=actor,
++                        reason=body.reason, with_record=True)
++                else:
++                    result = resolve_stale_task(conn, tenant_id=tenant_id,
++                        task_id=str(target_id), actor_ref=actor,
++                        reason=body.reason, with_record=True)
++                with conn.cursor() as cur:
++                    return verified_holds_result(cur, tenant_id=tenant_id,
++                                                 review=review, result=result)
++        except LookupError:
++            raise HTTPException(status_code=404,
++                detail=_FLAT_MISS_NOTICE if act == "notice_resolve" else _FLAT_MISS) from None
++        except (ValueError, psycopg.errors.IntegrityError) as exc:
++            raise HTTPException(status_code=409, detail=_a_refusal(exc)) from None
++
++
++class StaleResolveReviewIn(BaseModel):
+     model_config = ConfigDict(extra="forbid")
+     reason: str = Field(min_length=1, max_length=512)
++
++
++class StaleResolveIn(StaleResolveReviewIn):
++    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+ 
+ 
+ @router.get("/stale")
+@@ -1242,47 +1295,37 @@
+         return {"tasks": read_stale_tasks(conn, tenant_id=tenant_id)}
+ 
+ 
++@router.post("/stale/{task_id}/resolve-review")
++def console_resolve_stale_review(
++    task_id: uuid.UUID, body: StaleResolveReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _holds_review_or_act(task_id, body, operator, session_cookie,
++                                "stale_resolve", confirm=False)
++
++
+ @router.post("/stale/{task_id}/resolve")
+ def console_resolve_stale(
+     task_id: uuid.UUID, body: StaleResolveIn,
+     operator: WitnessedOperator = Depends(require_operator),
+-) -> dict:
+-    """A NAMED HUMAN answers the clock. The record of the answer is the
+-    task row itself — `resolved_by` + `resolution_note`, all-or-none with
+-    the timestamp (0115) — because the statespec rules `stale_resolved`
+-    INTERNAL: no table literal. The card's `stale_pending` clears only
+-    when its LAST open task closes."""
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
+-    with _conn() as conn:
+-        try:
+-            resolve_stale_task(conn, tenant_id=tenant_id,
+-                               task_id=str(task_id),
+-                               actor_ref=operator.handle,
+-                               reason=body.reason)
+-        except (ValueError, psycopg.errors.IntegrityError) as exc:
+-            raise HTTPException(status_code=409,
+-                                detail=_a_refusal(exc)) from None
+-    return {"resolved": True, "task_id": str(task_id)}
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _holds_review_or_act(task_id, body, operator, session_cookie,
++                                "stale_resolve", confirm=True)
+ 
+ 
+ # ── THE LAST MILE · arc 1 — WHAT HOLDS A CARD OPEN, AND THE ONE HOLD THAT
+ #    HAD NO PERFORMER AT ALL ────────────────────────────────────────────────
+-class DischargeIn(BaseModel):
+-    """The discharge body — a REASON, and only a reason.
+-
+-    **THE HUMAN WHO ENDS THE OBLIGATION IS NOT HERE AND CANNOT BE**, and on
+-    this act that law bites hardest of all: ARCHITECTURE §5.9 spells the
+-    seal `protect.obligation_discharged{audience_ref, reason, ratified_by}`,
+-    and `ratified_by` is the WHOLE accountability — a campus deciding it
+-    owed someone nothing, under a name. The name is the session's witnessed
+-    operator; a body that even tries to bind one is REFUSED
+-    (`extra="forbid"` → 422). `audience_ref` is not here either: it is the
+-    PATH, because the audience is a slot on a card and a body could name a
+-    different card's.
+-    """
++class DischargeReviewIn(BaseModel):
++    """The unchanged reason contract for non-committing review."""
+     model_config = ConfigDict(extra="forbid")
+     reason: str = Field(min_length=1, max_length=2000)
+     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
++
++
++class DischargeIn(DischargeReviewIn):
++    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+ 
+ 
+ @router.get("/cards/{card_id}/holds", response_model=CardHolds)
+@@ -1322,76 +1365,24 @@
+                                 detail=_FLAT_MISS) from None
+ 
+ 
++@router.post("/cards/{card_id}/audiences/{audience_idx}/discharge-review")
++def console_discharge_audience_review(
++    card_id: uuid.UUID, audience_idx: int, body: DischargeReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _holds_review_or_act(card_id, body, operator, session_cookie,
++                                "audience_discharge", confirm=False, audience_idx=audience_idx)
++
++
+ @router.post("/cards/{card_id}/audiences/{audience_idx}/discharge")
+ def console_discharge_audience(
+     card_id: uuid.UUID, audience_idx: int, body: DischargeIn,
+     operator: WitnessedOperator = Depends(require_operator),
+-) -> dict:
+-    """**THE DISCHARGE LAW GETS ITS ONE ACT** — D-059's per-audience seal,
+-    ratified in 0002's closed table, given columns and a CHECK by 0003, and
+-    performed by NOTHING for the whole life of this platform until now.
+-
+-    THE SECOND OF THE FOUR HOLDS, and the only one whose performer did not
+-    exist: `terminals_unblocked`'s `obligations_met(s)` requires every
+-    ratified audience SERVED or DISCHARGED, `notify/draft.py` INSERTs the
+-    audience row at its `unserved` default, and ~~no writer anywhere ever
+-    moved that column~~ **no SUCCESSFUL writer anywhere ever moved that
+-    column** (narrowed 2026-08-30, the door's F12: `db/apply_harness.py`
+-    INSERTs `status='discharged'` as a NEGATIVE witness —
+-    `expect_fail=True, named="discharge_is_sealed"` — which never lands and
+-    is the point of it). So the clause was FALSE forever for every card that
+-    ever drafted a notice. `packages/spine/protect.py::discharge_audience`
+-    is the writer; this is its door.
+-
+-    **IT ENDS AN OBLIGATION THAT IS STILL OWED — never one already met, AND
+-    NEVER ONE A NOTICE IS SERVING RIGHT NOW.** The store's CAS moves only
+-    from `unserved`, so an audience a notice actually SERVED cannot be
+-    re-spelled as one a human excused (§5.9's two endings are two different
+-    facts, and the surface must not let an operator blur them to make a card
+-    close). And since 2026-08-30 the CAS carries a second predicate — no
+-    notice on this slot in `NOTICE_IN_FLIGHT` — because `unserved` is ALSO
+-    what the row reads for the whole live window, when the notice is
+-    approved, dispatching or active and people are being reached. The door
+-    drove the gap: `DISCHARGE over a LIVE, DISPATCHED notice -> 200`, sealed
+-    permanently. The refusal names the lawful act instead (resolve the
+-    notice), which is the half a wall alone would not have.
+-
+-    **`audience_ref`, WHAT IT CARRIES, AND WHOSE QUESTION THAT IS.**
+-    `spine.audiences` holds no name for an audience — its whole identity is
+-    `(tenant, card, audience_idx)` — so the seal carries the slot index, as
+-    a string, and `protect.py`'s header argues that reading at length. It is
+-    ⚑ on the ratification sheet as HIS question, not settled by this route.
+-
+-    The refusals: no session → 401; an unknown field, a blank or oversize
+-    reason, or a control character in it → 422 at the model; a
+-    whitespace-only reason → 422 beneath it; no such audience slot readable
+-    from this seat → 404, flat; an audience already `served` or
+-    `discharged` → 409 in the store's own sentence; **an audience whose slot
+-    carries an IN-FLIGHT notice → 409 in the store's own sentence, which
+-    names the resolve.**
+-    """
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
+-    if not has_visible_character(body.reason):
+-        raise HTTPException(
+-            status_code=422,
+-            detail="a discharge carries its reason — 'why these people are "
+-                   "no longer owed a notice' is the whole of what this seal "
+-                   "records")
+-    with _conn() as conn:
+-        try:
+-            return discharge_audience(
+-                conn, tenant_id=tenant_id, card_id=str(card_id),
+-                audience_idx=audience_idx, actor_ref=operator.handle,
+-                reason=body.reason)
+-        except LookupError:
+-            # FLAT, like every card-scoped miss on this router: an audience
+-            # slot that does not exist, one on a card in another campus and
+-            # one on a card with nothing sealed yet must be one answer, or
+-            # the path is an enumeration oracle over both ids at once.
+-            raise HTTPException(status_code=404,
+-                                detail=_FLAT_MISS) from None
+-        except ValueError as e:
+-            raise HTTPException(status_code=409, detail=str(e)) from None
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _holds_review_or_act(card_id, body, operator, session_cookie,
++                                "audience_discharge", confirm=True, audience_idx=audience_idx)
+ 
+ 
+ @router.get("/cards/{card_id}/export")
+@@ -1555,93 +1546,35 @@
+             raise HTTPException(status_code=409, detail=str(e)) from None
+ 
+ 
+-class ResolveNoticeIn(BaseModel):
+-    """The resolve body — a REASON, and only a reason.
+-
+-    **THE HUMAN WHO ENDS IT IS NOT HERE AND CANNOT BE** — the family's law
+-    once more (`WithdrawIn`, `ApproveIn`, `ResolveIn`, `FreezeIn`,
+-    `CorrectionIn`, `ConfessIn`, `ReadmitIn`, `RejectIn`, and now this).
+-    `resolve_notice` takes `actor_ref` as an argument and has since D6; here
+-    the name is the session's witnessed operator, and a body that even TRIES
+-    to supply one is REFUSED (`extra="forbid"` → 422). On THIS act the
+-    reason is the whole record a member can appeal against: a standing
+-    notice said the water was off, and this is the campus saying it is back
+-    on. Named `ResolveNoticeIn` rather than reusing `ResolveIn` — that class
+-    is the last-inch task's body, and one shape serving two different acts
+-    is how a widened bound on one silently widens the other.
+-    """
++class ResolveNoticeReviewIn(BaseModel):
++    """The unchanged reason contract for non-committing review."""
+     model_config = ConfigDict(extra="forbid")
+     reason: str = Field(min_length=1, max_length=2000)
+     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+ 
+ 
++class ResolveNoticeIn(ResolveNoticeReviewIn):
++    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
++
++
++@router.post("/notices/{notice_id}/resolve-review")
++def console_resolve_notice_review(
++    notice_id: uuid.UUID, body: ResolveNoticeReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _holds_review_or_act(notice_id, body, operator, session_cookie,
++                                "notice_resolve", confirm=False)
++
++
+ @router.post("/notices/{notice_id}/resolve")
+ def console_resolve_notice(
+     notice_id: uuid.UUID, body: ResolveNoticeIn,
+     operator: WitnessedOperator = Depends(require_operator),
+-) -> dict:
+-    """**THE INCIDENT IS OVER AND A NAMED HUMAN SAYS SO** — THE LAST MILE,
+-    arc 1 (his ruling in council, 2026-08-29: *"close the loop before
+-    deploying it"*).
+-
+-    `notify/lifecycle.py::resolve_notice` was written at D6 — the act D3's
+-    third door called *the gravest honesty gap any door had found*, because
+-    without it ops could clear a water outage in four hours and the
+-    institution's own page said "in effect" for six more days. **It has had
+-    ZERO non-test callers since the day it landed.** This is its door.
+-
+-    **AND IT IS ONE OF THE FOUR HOLDS.** `terminals_unblocked`'s third
+-    clause is `not live_notice(s)` — a notice at `approved`, `dispatching`
+-    or `notice_active` blocks every terminal — and `notice_active` is the
+-    only one of the three a human may end. So a card whose notice dispatched
+-    could not close, and the act that would have let it close had no button.
+-    The other two in-flight states are not a gap this route can fill: an
+-    `approved` notice is recalled by `…/withdraw` (safety fork #1) and a
+-    `dispatching` one is mid-wire, where the honest answer is to wait.
+-
+-    **THE AUDIENCE ENDS WITH IT NOW, WHICH IS NEW AND IS DISCLOSED HERE
+-    BECAUSE THIS ROUTE IS WHERE AN OPERATOR MEETS IT.** `_end_notice` marks
+-    the notice's audience SERVED on the two honest lifecycle ends — the
+-    statespec's own `_serve`, unperformed until 2026-08-30. Without that,
+-    resolving a notice cleared the third hold and left the SECOND one
+-    (`obligations_met`) standing forever, and the only path out would have
+-    been to seal a DISCHARGE over an audience a notice had actually served:
+-    a false record wearing a lawful word.
+-
+-    The refusals, each its own honest answer:
+-      * no session → 401 (the guard, before this body runs);
+-      * an unknown field, a blank or oversize reason, or a reason carrying a
+-        control character → 422 at the model;
+-      * a whitespace-only reason → 422 beneath the model, in the store's own
+-        sentence;
+-      * a notice this seat cannot see → 404, the FLAT miss the sibling reads
+-        use, so the route is not an enumeration oracle;
+-      * a notice not at `notice_active` → 409 carrying the CAS's own
+-        sentence, which names the state it actually found and the edge the
+-        statespec allows.
+-    """
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
+-    if not has_visible_character(body.reason):
+-        # `Field(min_length=1)` refuses "" at the model; this refuses a
+-        # whitespace-only reason, which is the same false record one space
+-        # over — and refuses it BEFORE the connection opens, so nothing is
+-        # written. (`_end_notice` refuses it too; this is the belt that
+-        # makes the answer a 422 rather than a 409 mislabelling a blank
+-        # reason as a wrong-state conflict — the M5a door's own finding.)
+-        raise HTTPException(
+-            status_code=422,
+-            detail="a resolution carries its reason — an ending nobody can "
+-                   "explain is an ending nobody can appeal")
+-    with _conn() as conn:
+-        try:
+-            return resolve_notice(
+-                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+-                actor_ref=operator.handle, reason=body.reason)
+-        except LookupError:
+-            raise HTTPException(status_code=404,
+-                                detail=_FLAT_MISS_NOTICE) from None
+-        except ValueError as e:
+-            raise HTTPException(status_code=409, detail=str(e)) from None
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _holds_review_or_act(notice_id, body, operator, session_cookie,
++                                "notice_resolve", confirm=True)
+ 
+ 
+ # ── Notice review and the two distinct human confirmations ────────────────
+--- /dev/null
++++ b/packages/spine/console/holds_review.py
+@@ -0,0 +1,222 @@
++"""Exact three-act Holds preconditions; existing performers own the mutations."""
++from contextlib import contextmanager
++from uuid import UUID
++import hashlib
++import hmac
++import json
++
++from packages.spine.console.notice_read import _words
++from packages.spine.escalation import lock_stale_resolution
++from packages.spine.notify.notice_action_review import locked_actor
++from packages.spine.reasons import has_visible_character
++from packages.spine.statespec.model import NOTICE_IN_FLIGHT
++from packages.spine.tenancy import assert_session_tenant
++
++_DOMAIN = b'libration/holds-action-review/v1\0'
++REVIEW_REFUSED = ('This review cannot be used for this action. This attempt did '
++    'not record the action. Review it again before confirming.')
++_IN_FLIGHT = frozenset(state.value for state in NOTICE_IN_FLIGHT)
++_NOTICE = ('notice_id, card_id, audience_idx, state, approval_id, instruction, '
++           'owner_ref, expiry, template_release, template_id, template_slots, '
++           'harm_correction, urgency, safety_adjacent, correction_event_id, created_at')
++
++
++def _json(value):
++    if isinstance(value, UUID):
++        return str(value)
++    if hasattr(value, 'isoformat'):
++        return value.isoformat()
++    raise TypeError(type(value).__name__)
++
++
++def _task(row):
++    return dict(task_id=str(row[0]), card_id=str(row[1]) if row[1] else None,
++                kind=row[2], opened_at=row[3].isoformat(),
++                resolved_at=row[4].isoformat() if row[4] else None)
++
++
++def _audience(cur, tenant_id, card_id, idx):
++    cur.execute('SELECT status, discharge_reason, discharged_by, created_at '
++        'FROM spine.audiences WHERE tenant_id=%s AND card_id=%s '
++        'AND audience_idx=%s FOR UPDATE', (tenant_id, card_id, idx))
++    row=cur.fetchone()
++    if row is None:
++        raise LookupError('audience')
++    return dict(card_id=str(card_id), audience_idx=idx, status=row[0]), row
++
++
++def _discharge(cur, tenant_id, card_id, idx):
++    cur.execute('SELECT notice_id, state FROM spine.notices WHERE tenant_id=%s '
++        'AND card_id=%s AND audience_idx=%s ORDER BY notice_id FOR UPDATE',
++        (tenant_id, card_id, idx))
++    notices=cur.fetchall()
++    audience,row=_audience(cur,tenant_id,card_id,idx)
++    cur.execute('SELECT notice_id, state FROM spine.notices WHERE tenant_id=%s '
++        'AND card_id=%s AND audience_idx=%s ORDER BY notice_id',
++        (tenant_id,card_id,idx))
++    if cur.fetchall()!=notices:
++        raise ValueError(REVIEW_REFUSED)
++    if audience['status']!='unserved' or any(n[1] in _IN_FLIGHT for n in notices):
++        raise ValueError(REVIEW_REFUSED)
++    return dict(audience=audience,in_flight=[]), dict(audience=row,notices=notices)
++
++
++def _notice(conn, cur, tenant_id, notice_id):
++    cur.execute(f'SELECT {_NOTICE} FROM spine.notices WHERE tenant_id=%s '
++                'AND notice_id=%s FOR UPDATE',(tenant_id,notice_id))
++    row=cur.fetchone()
++    if row is None:
++        raise LookupError('notice')
++    if row[3]!='notice_active':
++        raise ValueError(REVIEW_REFUSED)
++    cur.execute('SELECT delivery_id, recipient_ref, channel, state, updated_at, '
++        'detail, deferred_until FROM spine.delivery_projections '
++        'WHERE tenant_id=%s AND notice_id=%s ORDER BY delivery_id FOR UPDATE',
++        (tenant_id,notice_id))
++    deliveries=cur.fetchall()
++    audience,audience_row=_audience(cur,tenant_id,row[1],row[2])
++    # Approvals are immutable and the post-approval association cannot re-point.
++    cur.execute('SELECT approver_ref, artifact FROM spine.approvals '
++                'WHERE tenant_id=%s AND approval_id=%s',(tenant_id,row[4]))
++    approval=cur.fetchone()
++    words=_words(conn,tenant_id=tenant_id,row=dict(notice_id=notice_id,
++        approver_ref=approval[0] if approval else None,
++        artifact=approval[1] if approval else None,instruction=row[5])).model_dump()
++    return dict(notice=dict(notice_id=str(row[0]),card_id=str(row[1]),
++        audience_idx=row[2],state=row[3]),words=words,audience=audience,
++        queued_rows_to_withdraw=sum(d[3]=='queued' for d in deliveries)), dict(
++        notice=row,approval=approval,deliveries=deliveries,audience=audience_row)
++
++
++def _stale(cur, tenant_id, task_id):
++    named, rows, card = lock_stale_resolution(cur, tenant_id=tenant_id, task_id=task_id)
++    tasks=[{k:v for k,v in _task(r).items() if k in ('task_id','kind','opened_at')}
++           for r in rows if r[4] is None]
++    return dict(task=_task(named),open_tasks=tasks,
++                stale_pending=card[-1] if card else None), dict(tasks=rows,card=card)
++
++
++@contextmanager
++def locked_holds_review(conn, *, tenant_id, target_id, audience_idx, act, reason,
++                        actor, reauthorize):
++    """READ COMMITTED child locks, parent UPDATE fence, then fresh membership.
++
++    FK key-share waits conflict with FOR UPDATE, not FOR NO KEY UPDATE.
++    Never acquire a newly discovered child's lock while holding its parent.
++    All business and directory locks precede same-cookie reauthentication.
++    """
++    with conn.transaction(),conn.cursor() as cur:
++        assert_session_tenant(cur,tenant_id)
++        cur.execute('SHOW transaction_isolation')
++        if cur.fetchone()[0]!='read committed':
++            raise ValueError(REVIEW_REFUSED)
++        if not has_visible_character(reason):
++            raise ValueError('answering an escalation needs a recorded reason: the clock '
++                "noticed silence, and 'handled' with no sentence behind it is how silence wins twice")
++        try:
++            if act=='audience_discharge':
++                target,hidden=_discharge(cur,tenant_id,target_id,audience_idx)
++                proposal=dict(reason=reason,recorded_reason=reason.strip(),audience_status='discharged')
++                literals=['protect.obligation_discharged']
++            elif act=='notice_resolve':
++                target,hidden=_notice(conn,cur,tenant_id,target_id)
++                proposal=dict(reason=reason,recorded_reason=reason.strip(),notice_state='notice_resolved',
++                    audience_status='served' if target['audience']['status']=='unserved' else target['audience']['status'])
++                literals=['delivery.endpoint_suppressed','notice.resolved']
++            elif act=='stale_resolve':
++                target,hidden=_stale(cur,tenant_id,target_id)
++                proposal=dict(reason=reason,task_resolved=True,stale_pending=(
++                    None if target['task']['card_id'] is None else
++                    False if len(target['open_tasks'])==1 else target['stale_pending']))
++                literals=[]
++            else:
++                raise ValueError(REVIEW_REFUSED)
++        except (ValueError, LookupError):
++            # Even a changed-state refusal follows authentication after waits.
++            locked_actor(cur,tenant_id=tenant_id,actor=actor,
++                         reauthorize=reauthorize,refusal=REVIEW_REFUSED)
++            raise
++        # Existing staging FKs reference the immutable literal table and tenant.
++        cur.execute('SELECT literal FROM spine.event_literals WHERE literal=ANY(%s) '
++                    'ORDER BY literal FOR KEY SHARE',(literals,))
++        cur.fetchall()
++        current,key=locked_actor(cur,tenant_id=tenant_id,actor=actor,
++            reauthorize=reauthorize,refusal=REVIEW_REFUSED)
++        review=dict(format='holds-action-review/v1',act=act,actor=current,
++                    target=target,proposal=proposal)
++        canonical=json.dumps(dict(review=review,hidden=hidden),default=_json,
++            sort_keys=True,separators=(',',':'),ensure_ascii=True,allow_nan=False).encode()
++        review['commitment']=hmac.new(key,_DOMAIN+canonical,hashlib.sha256).hexdigest()
++        yield review
++
++
++def verify_holds_review(review,commitment):
++    if not hmac.compare_digest(review['commitment'],commitment):
++        raise ValueError(REVIEW_REFUSED)
++
++
++def verified_holds_result(cur, *, tenant_id, review, result):
++    """Verify this performer's exact returned row before its transaction commits."""
++    act=review['act'];target=review['target'];proposal=review['proposal']
++    actor=review['actor']['handle'];reason=proposal['reason']
++    out=dict(format='holds-action-result/v1',act=act,reason=reason)
++    error='The recorded Holds action could not be verified.'
++    if act=='stale_resolve':
++        task=target['task']
++        cur.execute('SELECT task_id,card_id,resolved_by,resolution_note,resolved_at '
++            'FROM spine.escalation_tasks WHERE tenant_id=%s AND task_id=%s',
++            (tenant_id,task['task_id']))
++        row=cur.fetchone()
++        if row is None or row!=result or row[0]!=UUID(task['task_id']) or (
++            row[1] != (UUID(task['card_id']) if task['card_id'] else None)
++            or row[2]!=actor or row[3]!=reason or row[4] is None):
++            raise RuntimeError(error)
++        stale=None
++        if row[1] is not None:
++            cur.execute('SELECT stale_pending FROM spine.cards WHERE tenant_id=%s AND card_id=%s',
++                        (tenant_id,row[1]))
++            stale=cur.fetchone()[0]
++        if stale!=proposal['stale_pending']:
++            raise RuntimeError(error)
++        return dict(out,resolved=True,task_id=str(row[0]),card_id=task['card_id'],
++            resolved_by=row[2],resolved_at=row[4].isoformat(),stale_pending=stale,
++            record=dict(kind='escalation_task',task_id=str(row[0])))
++    record=result.get('_record')
++    if not record or len(record)!=6:
++        raise RuntimeError(error)
++    cur.execute('SELECT staging_id,tenant_id,card_id,literal,payload,created_at '
++                'FROM spine.event_staging WHERE staging_id=%s',(record[0],))
++    if cur.fetchone()!=record or record[1]!=UUID(tenant_id):
++        raise RuntimeError(error)
++    payload=record[4];audience=target['audience']
++    literal='protect.obligation_discharged' if act=='audience_discharge' else 'notice.resolved'
++    expected=dict(reason=proposal['recorded_reason'],_actor=dict(type='human',ref=actor.strip()))
++    if act=='audience_discharge':
++        expected.update(audience_ref=str(audience['audience_idx']),ratified_by=actor.strip())
++    else:
++        expected.update(notice_id=target['notice']['notice_id'],actor_ref=actor.strip(),
++                        held_rows_withdrawn=target['queued_rows_to_withdraw'])
++    if record[2]!=UUID(audience['card_id']) or record[3]!=literal or payload!=expected:
++        raise RuntimeError(error)
++    cur.execute('SELECT status,discharged_by,discharge_reason FROM spine.audiences '
++        'WHERE tenant_id=%s AND card_id=%s AND audience_idx=%s',
++        (tenant_id,audience['card_id'],audience['audience_idx']))
++    actual=cur.fetchone()
++    if actual is None or actual[0]!=proposal['audience_status']:
++        raise RuntimeError(error)
++    out.update(record=dict(kind='event_staging',staging_id=str(record[0]),at=record[5].isoformat()),
++               recorded_reason=proposal['recorded_reason'])
++    if act=='audience_discharge':
++        if actual[1:]!=(actor.strip(),proposal['recorded_reason']):
++            raise RuntimeError(error)
++        out.update(card_id=audience['card_id'],audience_idx=audience['audience_idx'],
++                   status=actual[0],discharged_by=actual[1])
++    else:
++        cur.execute('SELECT state FROM spine.notices WHERE tenant_id=%s AND notice_id=%s',
++                    (tenant_id,target['notice']['notice_id']))
++        if cur.fetchone()!=('notice_resolved',) or result['held_rows_withdrawn']!=expected['held_rows_withdrawn']:
++            raise RuntimeError(error)
++        out.update(notice_id=target['notice']['notice_id'],state='notice_resolved',
++            held_rows_withdrawn=result['held_rows_withdrawn'],resolved_by=payload['actor_ref'],
++            audience=dict(audience,status=actual[0]))
++    return out
+--- a/packages/spine/escalation.py
++++ b/packages/spine/escalation.py
+@@ -275,8 +275,58 @@
+     return 1
+ 
+ 
++def lock_stale_resolution(cur, *, tenant_id, task_id):
++    """Lock the exact task set before its card, under one READ COMMITTED TX.
++
++    Both direct resolution and HTTP review use this order. Parent FOR UPDATE
++    fences child FK inserts; NO KEY UPDATE would not. A new child committed
++    during a wait causes refusal, never a child-lock acquisition under its
++    parent. The caller retains these locks through its write and commit.
++    """
++    from uuid import UUID
++    from psycopg.pq import TransactionStatus
++    if cur.connection.info.transaction_status != TransactionStatus.INTRANS:
++        raise ValueError('Escalation resolution requires one enclosing transaction.')
++    assert_session_tenant(cur, tenant_id)
++    cur.execute('SHOW transaction_isolation')
++    if cur.fetchone()[0] != 'read committed':
++        raise ValueError('Escalation resolution requires READ COMMITTED isolation.')
++    fields = 'task_id, card_id, kind, opened_at, resolved_at'
++    changed = 'The task set changed. Read the current tasks before resolving this escalation.'
++    missing = 'No open escalation task is readable for this action in this campus.'
++    cur.execute('SELECT card_id FROM spine.escalation_tasks '
++                'WHERE tenant_id=%s AND task_id=%s', (tenant_id, task_id))
++    initial = cur.fetchone()
++    if initial is None:
++        raise ValueError(missing)
++    card_id = initial[0]
++    predicate = 'card_id=%s' if card_id is not None else 'task_id=%s'
++    key = card_id if card_id is not None else task_id
++    cur.execute(f'SELECT {fields} FROM spine.escalation_tasks WHERE tenant_id=%s '
++                f'AND {predicate} ORDER BY task_id FOR UPDATE', (tenant_id, key))
++    rows = cur.fetchall()
++    card = None
++    if card_id is not None:
++        cur.execute('SELECT base, resolve, protect, overlay, prior_terminal, stale_pending '
++                    'FROM spine.cards WHERE tenant_id=%s AND card_id=%s FOR UPDATE',
++                    (tenant_id, card_id))
++        card = cur.fetchone()
++        if card is None:
++            raise ValueError(changed)
++        cur.execute(f'SELECT {fields} FROM spine.escalation_tasks WHERE tenant_id=%s '
++                    'AND card_id=%s ORDER BY task_id', (tenant_id, card_id))
++        if cur.fetchall() != rows:
++            raise ValueError(changed)
++    named = next((r for r in rows if r[0] == UUID(task_id)), None)
++    if named is None or named[1] != card_id:
++        raise ValueError(changed)
++    if named[4] is not None:
++        raise ValueError(missing)
++    return named, rows, card
++
++
+ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
+-                       actor_ref: str, reason: str) -> None:
++                       actor_ref: str, reason: str, with_record: bool = False):
+     """`stale_resolved` — a NAMED HUMAN answers the clock.
+ 
+     The statespec rules this act INTERNAL ("no table literal"), so the
+@@ -297,12 +347,13 @@
+     with conn.transaction():
+         with conn.cursor() as cur:
+             assert_session_tenant(cur, tenant_id)
++            lock_stale_resolution(cur, tenant_id=tenant_id, task_id=task_id)
+             cur.execute(
+                 "UPDATE spine.escalation_tasks SET resolved_at = now(), "
+                 "resolved_by = %s, resolution_note = %s "
+                 "WHERE tenant_id = %s AND task_id = %s "
+                 "  AND resolved_at IS NULL "
+-                "RETURNING card_id",
++                "RETURNING task_id,card_id,resolved_by,resolution_note,resolved_at",
+                 (actor_ref, reason, tenant_id, task_id))
+             row = cur.fetchone()
+             if row is None:
+@@ -310,7 +361,7 @@
+                     f"no OPEN escalation task {task_id!r} in this campus — "
+                     "it may be already answered, or not exist. Nothing was "
+                     "written")
+-            card_id = row[0]
++            card_id = row[1]
+             if card_id is not None:
+                 cur.execute(
+                     "UPDATE spine.cards c SET stale_pending = false "
+@@ -320,6 +371,9 @@
+                     "    AND t.card_id = c.card_id "
+                     "    AND t.resolved_at IS NULL)",
+                     (tenant_id, card_id))
++
++    if with_record:
++        return row
+ 
+ 
+ def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
+--- a/packages/spine/notify/lifecycle.py
++++ b/packages/spine/notify/lifecycle.py
+@@ -158,7 +158,7 @@
+ 
+ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
+                 reason: str, act: str,
+-                actor_type: str = "human") -> dict:
++                actor_type: str = "human", with_record: bool = False) -> dict:
+     literal, from_states, to_state, rows_may_exist, supersedes_approval = \
+         _ACTS[act]
+     if not has_visible_character(actor_ref):
+@@ -330,23 +330,28 @@
+                     str(prior_approval_id) if prior_approval_id else None)
+             cur.execute(
+                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+-                "literal, payload) VALUES (%s, %s, %s, %s)",
++                "literal, payload) VALUES (%s, %s, %s, %s) "
++                "RETURNING staging_id,tenant_id,card_id,literal,payload,created_at",
+                 (tenant_id, card_id, literal, json.dumps(payload)))
++            record = cur.fetchone()
+     out = {"notice_id": str(notice_id), "state": to_state,
+            "held_rows_withdrawn": withdrawn}
+     if supersedes_approval:
+         out["superseded_approval_id"] = (
+             str(prior_approval_id) if prior_approval_id else None)
++    if with_record:
++        out["_record"] = record
+     return out
+ 
+ 
+ def resolve_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
+-                   reason: str) -> dict:
++                   reason: str, with_record: bool = False) -> dict:
+     """notice_active → notice_resolved: the incident is over and a named
+     human says so, with the reason on the record. Still-held rows end
+     with it — withdrawn, never sent, never stranded."""
+     return _end_notice(conn, tenant_id=tenant_id, notice_id=notice_id,
+-                       actor_ref=actor_ref, reason=reason, act="resolve")
++                       actor_ref=actor_ref, reason=reason, act="resolve",
++                       with_record=with_record)
+ 
+ 
+ def expire_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
+--- a/packages/spine/protect.py
++++ b/packages/spine/protect.py
+@@ -91,7 +91,7 @@
+ 
+ def discharge_audience(conn, *, tenant_id: str, card_id: str,
+                        audience_idx: int, actor_ref: str,
+-                       reason: str) -> dict:
++                       reason: str, with_record: bool = False) -> dict:
+     """`protect.obligation_discharged` — the per-audience seal. Moves ONE
+     audience `unserved → discharged` and stages the literal in the SAME
+     transaction, `triage/release.py`'s shape exactly: the CAS is the
+@@ -219,7 +219,8 @@
+             cur.execute(
+                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                 "literal, payload) VALUES "
+-                "(%s, %s, 'protect.obligation_discharged', %s)",
++                "(%s, %s, 'protect.obligation_discharged', %s) "
++                "RETURNING staging_id,tenant_id,card_id,literal,payload,created_at",
+                 (tenant_id, card_id, json.dumps({
+                     # ARCHITECTURE §5.9's three fields, spelled as it
+                     # spells them. `_actor` is 0002's ratified vocabulary
+@@ -230,5 +231,10 @@
+                     "reason": reason.strip(),
+                     "ratified_by": actor_ref.strip(),
+                     "_actor": {"type": "human", "ref": actor_ref.strip()}})))
+-    return {"card_id": str(card_id), "audience_idx": audience_idx,
++            record = cur.fetchone()
++    out = {"card_id": str(card_id), "audience_idx": audience_idx,
+             "status": "discharged", "discharged_by": actor_ref.strip()}
++
++    if with_record:
++        out["_record"] = record
++    return out
+--- a/packages/spine/tests/test_console_holds.py
++++ b/packages/spine/tests/test_console_holds.py
+@@ -201,6 +201,19 @@
+         cls.conn.close()
+         cls.rival.close()
+ 
++    def _post(self, path, *, json):
++        """Existing act cases now traverse review; invalid input stays invalid."""
++        reviewed_act = (path.endswith('/discharge') or
++                        path.endswith('/resolve') and
++                        (path.startswith('/api/console/notices/') or
++                         path.startswith('/api/console/stale/')))
++        if reviewed_act:
++            review = self.client.post(path + '-review', json=json)
++            if review.status_code != 200:
++                return review
++            json = dict(json, review_commitment=review.json()['commitment'])
++        return self.client.post(path, json=json)
++
+     # ── fixtures ─────────────────────────────────────────────────────────
+     def _card(self, *, conn=None, tenant=TENANT, base="triaged",
+               overlay="none", stale=False):
+@@ -265,7 +278,7 @@
+ 
+     def _sign_in(self):
+         self.client.cookies.clear()
+-        r = self.client.post("/api/console/session/login",
++        r = self._post("/api/console/session/login",
+                              json={"handle": HANDLE, "password": PW})
+         self.assertEqual(r.status_code, 200, r.text)
+ 
+@@ -370,7 +383,7 @@
+         self._sign_in()
+         card = self._card()
+         self._audience(card)
+-        r = self.client.post(
++        r = self._post(
+             f"/api/console/cards/{card}/audiences/0/discharge",
+             json={"reason": "the wing was empty for the whole window"})
+         self.assertEqual(r.status_code, 200, r.text)
+@@ -404,17 +417,17 @@
+         self._audience(card)
+         body = {"reason": "nobody in the building"}
+         url = f"/api/console/cards/{card}/audiences/0/discharge"
+-        self.assertEqual(self.client.post(url, json=body).status_code, 200)
+-        second = self.client.post(url, json=body)
++        self.assertEqual(self._post(url, json=body).status_code, 200)
++        second = self._post(url, json=body)
+         self.assertEqual(second.status_code, 409, second.text)
+-        self.assertIn("discharged", second.json()["detail"])
++        self.assertIn("Review it again", second.json()["detail"])
+ 
+         served = self._card()
+         self._audience(served)
+         with self.conn.cursor() as cur:
+             cur.execute("UPDATE spine.audiences SET status = 'served' WHERE "
+                         "tenant_id = %s AND card_id = %s", (TENANT, served))
+-        r = self.client.post(
++        r = self._post(
+             f"/api/console/cards/{served}/audiences/0/discharge", json=body)
+         self.assertEqual(r.status_code, 409, r.text)
+         self.assertEqual(self._audience_row(served)[0], "served",
+@@ -433,7 +446,7 @@
+         self._audience(card)
+         notice = self._live_notice(card)
+         self.assertEqual(len(self._holds(card)["in_flight"]), 1)
+-        r = self.client.post(f"/api/console/notices/{notice}/resolve",
++        r = self._post(f"/api/console/notices/{notice}/resolve",
+                              json={"reason": "the water is back on"})
+         self.assertEqual(r.status_code, 200, r.text)
+         self.assertEqual(r.json()["state"], "notice_resolved")
+@@ -468,17 +481,17 @@
+         self._sign_in()
+         card = self._card()
+         self._audience(card)
+-        r = self.client.post(
++        r = self._post(
+             f"/api/console/cards/{card}/audiences/0/discharge",
+             json={"reason": "the notice was for a wing we do not own"})
+         self.assertEqual(r.status_code, 200, r.text)
+         notice = self._live_notice(card)
+-        r = self.client.post(f"/api/console/notices/{notice}/resolve",
++        r = self._post(f"/api/console/notices/{notice}/resolve",
+                              json={"reason": "withdrawn upstream"})
+         self.assertEqual(r.status_code, 200, r.text)
+         self.assertEqual(self._audience_row(card)[0], "discharged")
+ 
+-    def test_a_DISCHARGE_over_a_LIVE_NOTICE_REFUSES_and_NAMES_THE_HONEST_ACT(
++    def test_a_DISCHARGE_over_a_LIVE_NOTICE_REFUSES_the_review(
+             self):
+         """**THE DOOR'S F1, PINNED — a permanent false seal was reachable.**
+ 
+@@ -510,16 +523,13 @@
+                 card = self._card()
+                 self._audience(card)
+                 self._live_notice(card, state=state)
+-                r = self.client.post(
++                r = self._post(
+                     f"/api/console/cards/{card}/audiences/0/discharge",
+                     json={"reason": "we never told them"})
+                 self.assertEqual(r.status_code, 409, r.text)
+                 detail = r.json()["detail"]
+-                self.assertIn(state, detail)
+-                self.assertIn("RESOLVE THE NOTICE", detail,
+-                              "the refusal does not name the honest act — a "
+-                              "wall an operator cannot get past is the dead "
+-                              "end this lane exists to end")
++                self.assertIn("Review it again", detail,
++                              "an ineligible review must refuse without a write")
+                 self.assertEqual(
+                     self._audience_row(card),
+                     ("unserved", None, None),
+@@ -549,14 +559,14 @@
+         self._audience(card, 0)
+         self._audience(card, 1)
+         notice = self._live_notice(card, 1)
+-        r = self.client.post(
++        r = self._post(
+             f"/api/console/cards/{card}/audiences/0/discharge",
+             json={"reason": "slot 0 was never in scope"})
+         self.assertEqual(r.status_code, 200, r.text)
+         self.assertEqual(self._audience_row(card, 0)[0], "discharged")
+         self.assertEqual(self._audience_row(card, 1)[0], "unserved",
+                          "one slot's discharge reached another slot's row")
+-        r = self.client.post(f"/api/console/notices/{notice}/resolve",
++        r = self._post(f"/api/console/notices/{notice}/resolve",
+                              json={"reason": "the water is back on"})
+         self.assertEqual(r.status_code, 200, r.text)
+         self.assertEqual(self._audience_row(card, 1)[0], "served")
+@@ -584,7 +594,7 @@
+         self._audience(card)
+         first = self._live_notice(card)
+         self._live_notice(card)
+-        r = self.client.post(f"/api/console/notices/{first}/resolve",
++        r = self._post(f"/api/console/notices/{first}/resolve",
+                              json={"reason": "the first matter is over"})
+         self.assertEqual(r.status_code, 200, r.text)
+         got = self._holds(card)
+@@ -605,10 +615,10 @@
+                 "(%s,%s,0,'draft','facilities-day') RETURNING notice_id",
+                 (TENANT, card))
+             draft = str(cur.fetchone()[0])
+-        r = self.client.post(f"/api/console/notices/{draft}/resolve",
++        r = self._post(f"/api/console/notices/{draft}/resolve",
+                              json={"reason": "too early"})
+         self.assertEqual(r.status_code, 409, r.text)
+-        self.assertIn("notice_active", r.json()["detail"])
++        self.assertIn("Review it again", r.json()["detail"])
+         self.assertEqual(self._audience_row(card)[0], "unserved")
+ 
+     # ── 4 · the guards ───────────────────────────────────────────────────
+@@ -617,7 +627,7 @@
+         self._sign_in()
+         card = self._card()
+         self._audience(card)
+-        r = self.client.post(
++        r = self._post(
+             f"/api/console/cards/{card}/audiences/0/discharge",
+             json={"reason": "ok", "ratified_by": "ghost-in-the-body"})
+         self.assertEqual(r.status_code, 422, r.text)
+@@ -653,9 +663,9 @@
+         theirs = self._card(conn=self.rival, tenant=RIVAL)
+         self._audience(theirs, conn=self.rival, tenant=RIVAL)
+         body = {"reason": "not mine to end"}
+-        a = self.client.post(
++        a = self._post(
+             f"/api/console/cards/{absent}/audiences/0/discharge", json=body)
+-        b = self.client.post(
++        b = self._post(
+             f"/api/console/cards/{theirs}/audiences/0/discharge", json=body)
+         self.assertEqual((a.status_code, b.status_code), (404, 404),
+                          f"{a.text} / {b.text}")
+@@ -708,7 +718,7 @@
+         # `commit_action` evaluates `early_not_campus`'s own
+         # `terminals_unblocked` clause against a default-axes fiction, so
+         # 0003's `overlay_blocks_terminals` CHECK is what actually refuses.
+-        blocked = self.client.post(dispose, json=why)
++        blocked = self._post(dispose, json=why)
+         self.assertEqual(blocked.status_code, 409, blocked.text)
+         with self.conn.cursor() as cur:
+             cur.execute("SELECT base FROM spine.cards WHERE card_id = %s",
+@@ -717,18 +727,18 @@
+ 
+         # HOLD 1 — the overlay, released by the named human (M5a's act, a
+         # route since 2026-08-27 and reachable from no surface until now).
+-        r = self.client.post(f"/api/console/cards/{card}/handoff-confirmed",
++        r = self._post(f"/api/console/cards/{card}/handoff-confirmed",
+                              json={"reason": "she reached 911 on the line"})
+         self.assertEqual(r.status_code, 200, r.text)
+ 
+         # HOLD 3 — the notice, ended; its AUDIENCE ends with it, which is
+         # what also clears HOLD 2 on this card.
+-        r = self.client.post(f"/api/console/notices/{notice}/resolve",
++        r = self._post(f"/api/console/notices/{notice}/resolve",
+                              json={"reason": "the outage is over"})
+         self.assertEqual(r.status_code, 200, r.text)
+ 
+         # HOLD 4 — the clock, answered.
+-        r = self.client.post(f"/api/console/stale/{task}/resolve",
++        r = self._post(f"/api/console/stale/{task}/resolve",
+                              json={"reason": "the desk picked it up at 07:00"})
+         self.assertEqual(r.status_code, 200, r.text)
+ 
+@@ -740,7 +750,7 @@
+             "a hold survived its own release act")
+ 
+         # AND NOW IT CLOSES.
+-        done = self.client.post(dispose, json=why)
++        done = self._post(dispose, json=why)
+         self.assertEqual(done.status_code, 200, done.text)
+         with self.conn.cursor() as cur:
+             cur.execute("SELECT base, stale_pending FROM spine.cards WHERE "
+@@ -786,7 +796,7 @@
+         got = self._holds(card)
+         self.assertEqual(len(got["unserved"]), 1)
+         self.assertEqual(len(got["in_flight"]), 1)
+-        r = self.client.post(f"/api/console/cards/{card}/not-campus",
++        r = self._post(f"/api/console/cards/{card}/not-campus",
+                              json={"reason": "the city's road, not ours"})
+         self.assertEqual(
+             r.status_code, 200,
+@@ -813,7 +823,7 @@
+         self._sign_in()
+         card = self._card(base="triage_review")
+         self._task(card)
+-        r = self.client.post(f"/api/console/cards/{card}/not-campus",
++        r = self._post(f"/api/console/cards/{card}/not-campus",
+                              json={"reason": "not ours"})
+         self.assertEqual(r.status_code, 409, r.text)
+         self.assertIn("escalation", r.json()["detail"])
+--- /dev/null
++++ b/packages/spine/tests/test_holds_review.py
+@@ -0,0 +1,580 @@
++"""Three Holds confirmations on real fictional PostgreSQL; no handoff claim."""
++import unittest
++from packages.spine.tests.test_console_holds import Holds, TENANT, RIVAL, HANDLE
++
++class HoldsReview(unittest.TestCase):
++    setUpClass = classmethod(Holds.setUpClass.__func__)
++    tearDownClass = classmethod(Holds.tearDownClass.__func__)
++    _card = Holds._card
++    _audience = Holds._audience
++    _live_notice = Holds._live_notice
++    _task = Holds._task
++    _sign_in = Holds._sign_in
++
++    def setUp(self):
++        self._sign_in()
++
++    def _fixture(self, act):
++        card=self._card()
++        if act=='stale_resolve':
++            target=self._task(card)
++            path=f'/api/console/stale/{target}/resolve'
++        else:
++            self._audience(card)
++            target=self._live_notice(card) if act=='notice_resolve' else card
++            path=(f'/api/console/notices/{target}/resolve' if act=='notice_resolve'
++                  else f'/api/console/cards/{card}/audiences/0/discharge')
++        return card,target,path
++
++    def _review(self,path,reason='  Reviewed this exact obligation.  '):
++        response=self.client.post(path+'-review',json={'reason':reason})
++        self.assertEqual(response.status_code,200,response.text)
++        return response.json()
++
++    def _final(self,path,review,**changes):
++        return self.client.post(path,json=dict(reason=review['proposal']['reason'],
++            review_commitment=review['commitment'],**changes))
++
++    def _state(self,act,card,target):
++        if act=='audience_discharge':
++            return self.conn.execute('SELECT status FROM spine.audiences WHERE card_id=%s',(card,)).fetchone()[0]
++        if act=='notice_resolve':
++            return self.conn.execute('SELECT state FROM spine.notices WHERE notice_id=%s',(target,)).fetchone()[0]
++        return self.conn.execute('SELECT resolved_at FROM spine.escalation_tasks WHERE task_id=%s',(target,)).fetchone()[0]
++
++    def test_reason_only_can_no_longer_discharge(self):
++        card,target,path=self._fixture('audience_discharge')
++        self.assertEqual(self.client.post(path,json={'reason':'Unreviewed.'}).status_code,422)
++        self.assertEqual(self._state('audience_discharge',card,target),'unserved')
++
++    def test_reason_only_can_no_longer_end_notice(self):
++        card,target,path=self._fixture('notice_resolve')
++        self.assertEqual(self.client.post(path,json={'reason':'Unreviewed.'}).status_code,422)
++        self.assertEqual(self._state('notice_resolve',card,target),'notice_active')
++
++    def test_reason_only_can_no_longer_resolve_task(self):
++        card,target,path=self._fixture('stale_resolve')
++        self.assertEqual(self.client.post(path,json={'reason':'Unreviewed.'}).status_code,422)
++        self.assertIsNone(self._state('stale_resolve',card,target))
++
++    def test_prepare_is_read_only_and_final_records_exact_result(self):
++        for act,before,after in [('audience_discharge','unserved','discharged'),
++                                  ('notice_resolve','notice_active','notice_resolved'),
++                                  ('stale_resolve',None,'resolved')]:
++            with self.subTest(act=act):
++                card,target,path=self._fixture(act)
++                identity=self.client.get('/api/console/session').json()
++                review=self._review(path)
++                self.assertEqual(review['format'],'holds-action-review/v1')
++                self.assertEqual(review['act'],act)
++                self.assertEqual(set(review['actor']),{'operator_id','tenant_id','handle','display_name','seat'})
++                self.assertEqual(review['actor']['handle'],HANDLE)
++                self.assertEqual(self._state(act,card,target),before)
++                response=self._final(path,review)
++                self.assertEqual(response.status_code,200,response.text)
++                result=response.json();self.assertEqual(result['format'],'holds-action-result/v1')
++                self.assertEqual(result['act'],act)
++                self.assertEqual(result['reason'],review['proposal']['reason'])
++                if act=='stale_resolve':
++                    self.assertIsNotNone(self._state(act,card,target))
++                    self.assertEqual(result['resolved_by'],HANDLE)
++                    self.assertFalse(result['stale_pending'])
++                else:
++                    self.assertEqual(self._state(act,card,target),after)
++                    row=self.conn.execute('SELECT payload,created_at FROM spine.event_staging WHERE staging_id=%s',
++                        (result['record']['staging_id'],)).fetchone()
++                    self.assertEqual(row[0]['_actor'],{'type':'human','ref':HANDLE})
++                    self.assertEqual(row[0]['reason'],result['recorded_reason'])
++                    self.assertEqual(row[1].isoformat(),result['record']['at'])
++                self.assertEqual(self._final(path,review).status_code,409)
++
++    def _connection(self):
++        import psycopg
++        from packages.spine.tests import db_util
++        c=psycopg.connect(db_util.DSN,autocommit=True)
++        c.execute("SELECT set_config('app.tenant_id',%s,false)",(TENANT,))
++        c.execute("SET statement_timeout='6000ms'")
++        return c
++
++    def _wait_for_blocker(self, waiting, blocker):
++        import time
++        end=time.monotonic()+4
++        while time.monotonic()<end:
++            if blocker.info.backend_pid in self.conn.execute('SELECT pg_blocking_pids(%s)',
++                (waiting.info.backend_pid,)).fetchone()[0]:return
++            time.sleep(.01)
++        self.fail('Expected the real PostgreSQL lock wait')
++
++    def _http_wait(self,path,review,blocker,*,expires=False,change=None,prepare=False):
++        from contextlib import contextmanager
++        from concurrent.futures import ThreadPoolExecutor
++        from threading import Event
++        import time
++        from unittest.mock import patch
++        from fastapi.testclient import TestClient
++        from packages.spine.api import console_api,session
++        from packages.spine.api.app import app
++        cookie=dict(self.client.cookies);opened=[];entered=Event();clock=[time.time()]
++        original=console_api._conn;verify=session._verify_token
++        @contextmanager
++        def connection():
++            with original() as c:
++                c.execute("SET statement_timeout='6000ms'")
++                opened.append(c);entered.set();yield c
++        def verify_at(token):
++            with patch.object(session.time,'time',return_value=clock[0]):return verify(token)
++        def send():
++            with TestClient(app,cookies=cookie,raise_server_exceptions=False) as client:
++                body={'reason':review['proposal']['reason']}
++                if not prepare:body['review_commitment']=review['commitment']
++                return client.post(path+('-review' if prepare else ''),json=body)
++        with ThreadPoolExecutor(max_workers=1) as pool,patch.object(console_api,'_conn',connection),patch.object(session,'_verify_token',side_effect=verify_at):
++            future=pool.submit(send)
++            try:
++                self.assertTrue(entered.wait(4));self._wait_for_blocker(opened[0],blocker)
++                if expires:clock[0]+=session.SESSION_TTL_SECONDS+1
++                if change:change()
++            finally:blocker.commit()
++            return future.result(timeout=8)
++
++    def test_exact_reason_target_and_commitment_binding(self):
++        for act in ('audience_discharge','notice_resolve','stale_resolve'):
++            with self.subTest(act=act):
++                card,target,path=self._fixture(act);review=self._review(path)
++                for body in [dict(reason=review['proposal']['reason'].strip(),review_commitment=review['commitment']),
++                    dict(reason=review['proposal']['reason'],review_commitment='0'*64)]:
++                    self.assertEqual(self.client.post(path,json=body).status_code,409)
++                other=self._fixture(act)[2]
++                self.assertEqual(self._final(other,review).status_code,409)
++                self.assertEqual(self._final(path,review).status_code,200)
++
++    def test_session_expiry_after_every_business_and_directory_lock(self):
++        for act in ('audience_discharge','notice_resolve','stale_resolve'):
++            for parent in (False,True):
++                for prepare in (False,True):
++                    with self.subTest(act=act,parent=parent,prepare=prepare):
++                        card,target,path=self._fixture(act);review=self._review(path)
++                        with self._connection() as blocker:
++                            blocker.execute('BEGIN')
++                            if parent and act=='stale_resolve':sql='SELECT 1 FROM spine.cards WHERE card_id=%s FOR UPDATE';params=(card,)
++                            elif parent or act=='audience_discharge':sql='SELECT 1 FROM spine.audiences WHERE card_id=%s FOR UPDATE';params=(card,)
++                            elif act=='notice_resolve':sql='SELECT 1 FROM spine.notices WHERE notice_id=%s FOR UPDATE';params=(target,)
++                            else:sql='SELECT 1 FROM spine.escalation_tasks WHERE task_id=%s FOR UPDATE';params=(target,)
++                            blocker.execute(sql,params)
++                            response=self._http_wait(path,review,blocker,expires=True,prepare=prepare)
++                        self.assertEqual(response.status_code,401,response.text)
++                        self.assertEqual(self._state(act,card,target),None if act=='stale_resolve' else 'unserved' if act=='audience_discharge' else 'notice_active')
++        for table,column in [('operators','operator_id'),('tenants','tenant_id')]:
++            card,target,path=self._fixture('stale_resolve');review=self._review(path)
++            with self._connection() as blocker:
++                blocker.execute('BEGIN');blocker.execute(f'SELECT 1 FROM spine.{table} WHERE {column}=%s FOR UPDATE',
++                    (review['actor'][column],))
++                response=self._http_wait(path,review,blocker,expires=True)
++            self.assertEqual(response.status_code,401,response.text)
++
++    def test_changed_actor_disabled_actor_and_valid_wait_control(self):
++        for change,expected in [('renamed',409),('disabled',401),('none',200)]:
++            for act in ('audience_discharge','notice_resolve','stale_resolve'):
++                with self.subTest(act=act,change=change):
++                    card,target,path=self._fixture(act);review=self._review(path);actor=review['actor']
++                    with self._connection() as blocker:
++                        blocker.execute('BEGIN')
++                        clause="display_name='Changed Fictional Seat'" if change=='renamed' else 'active=false' if change=='disabled' else 'active=active'
++                        blocker.execute(f'UPDATE spine.operators SET {clause} WHERE operator_id=%s',(actor['operator_id'],))
++                        response=self._http_wait(path,review,blocker)
++                    try:self.assertEqual(response.status_code,expected,response.text)
++                    finally:self.conn.execute('UPDATE spine.operators SET active=true,display_name=%s WHERE operator_id=%s',(actor['display_name'],actor['operator_id']))
++
++    def test_full_actor_and_key_changes_refuse_old_review(self):
++        import os
++        from unittest.mock import patch
++        from packages.spine.api import session
++        for act in ('audience_discharge','notice_resolve','stale_resolve'):
++            card,target,path=self._fixture(act);review=self._review(path)
++            old=self.conn.execute('SELECT display_name FROM spine.tenants WHERE tenant_id=%s',(TENANT,)).fetchone()[0]
++            self.conn.execute("UPDATE spine.tenants SET display_name='Changed Fictional Campus' WHERE tenant_id=%s",(TENANT,))
++            try:self.assertEqual(self._final(path,review).status_code,409)
++            finally:self.conn.execute('UPDATE spine.tenants SET display_name=%s WHERE tenant_id=%s',(old,TENANT))
++            with patch.dict(os.environ,SPINE_SESSION_SECRET='different-fictional-key'):
++                self.client.cookies.clear();self.client.cookies.set(session.SESSION_COOKIE,session.mint_token(review['actor']['operator_id'],TENANT))
++                self.assertEqual(self._final(path,review).status_code,409)
++            self._sign_in()
++
++    def test_configured_uuid_spelling_is_exact_actor_identity(self):
++        import os
++        from unittest.mock import patch
++        from packages.spine.api import session
++        # Original fixture UUID includes hex letters, so uppercase is a real difference.
++        self.assertNotEqual(TENANT,TENANT.upper())
++        for act in ('audience_discharge','notice_resolve','stale_resolve'):
++            card,target,path=self._fixture(act)
++            with patch.dict(os.environ,SPINE_TENANT_ID=TENANT.upper()):
++                self._sign_in();review=self._review(path)
++                self.assertEqual(review['actor']['tenant_id'],TENANT.upper())
++                self.assertEqual(self._final(path,review).status_code,200)
++                self.client.cookies.set(session.SESSION_COOKIE,session.mint_token(review['actor']['operator_id'],RIVAL))
++                self.assertEqual(self.client.post(path+'-review',json={'reason':'Other campus.'}).status_code,401)
++            self._sign_in()
++
++    def test_reason_predicates_and_recorded_python_representation(self):
++        for act in ('audience_discharge','notice_resolve','stale_resolve'):
++            card,target,path=self._fixture(act)
++            for reason in ('','x'*(513 if act=='stale_resolve' else 2001)):
++                self.assertEqual(self.client.post(path+'-review',json={'reason':reason}).status_code,422)
++            self.assertEqual(self.client.post(path+'-review',json={'reason':'   '}).status_code,409 if act=='stale_resolve' else 422)
++            reason='\u0085 Reason\nwith existing raw controls. \u0085' if act=='stale_resolve' else '\ufeff  Exact decoded reason.  '
++            review=self._review(path,reason)
++            self.assertEqual(review['proposal']['reason'],reason)
++            if act!='stale_resolve':self.assertEqual(review['proposal']['recorded_reason'],reason.strip())
++            result=self._final(path,review);self.assertEqual(result.status_code,200,result.text)
++            self.assertEqual(result.json()['reason'],reason)
++
++    def _delivery(self,notice,person='fictional-recipient',state='queued',conn=None):
++        return (conn or self.conn).execute('INSERT INTO spine.delivery_projections '
++            '(tenant_id,notice_id,recipient_ref,channel,state,endpoint) VALUES (%s,%s,%s,\'sms\',%s,\'555-0101\') RETURNING delivery_id',
++            (TENANT,notice,person,state)).fetchone()[0]
++
++    def test_notice_queued_set_binding_started_rows_and_atomic_events(self):
++        card,notice,path=self._fixture('notice_resolve')
++        first=self._delivery(notice);self._delivery(notice,'already-started','sending')
++        review=self._review(path)
++        self.assertEqual(review['target']['queued_rows_to_withdraw'],1)
++        self.assertIsNone(review['target']['words']['body'])
++        self.assertIsNotNone(review['target']['words']['refusal'])
++        self.conn.execute("UPDATE spine.delivery_projections SET state='sending' WHERE delivery_id=%s",(first,))
++        self._delivery(notice,'new-same-count')
++        fresh=self._review(path)
++        self.assertEqual(fresh['target'],review['target'])
++        self.assertNotEqual(fresh['commitment'],review['commitment'])
++        self.assertEqual(self._final(path,review).status_code,409)
++        result=self._final(path,fresh);self.assertEqual(result.status_code,200,result.text)
++        self.assertEqual(result.json()['held_rows_withdrawn'],1)
++        self.assertEqual(self.conn.execute("SELECT state,count(*) FROM spine.delivery_projections WHERE notice_id=%s GROUP BY state ORDER BY state",(notice,)).fetchall(),[('endpoint_suppressed',1),('sending',2)])
++        self.assertEqual(self.conn.execute("SELECT literal,count(*) FROM spine.event_staging WHERE card_id=%s GROUP BY literal ORDER BY literal",(card,)).fetchall(),[('delivery.endpoint_suppressed',1),('notice.resolved',1)])
++
++    def test_expiry_after_delivery_lock_and_material_notice_audience_changes(self):
++        card,notice,path=self._fixture('notice_resolve');delivery=self._delivery(notice);review=self._review(path)
++        with self._connection() as blocker:
++            blocker.execute('BEGIN');blocker.execute('SELECT 1 FROM spine.delivery_projections WHERE delivery_id=%s FOR UPDATE',(delivery,))
++            response=self._http_wait(path,review,blocker,expires=True)
++        self.assertEqual(response.status_code,401,response.text)
++        self.conn.execute("UPDATE spine.notices SET owner_ref='another-fictional-seat' WHERE notice_id=%s",(notice,))
++        self.assertEqual(self._final(path,review).status_code,409)
++        review=self._review(path)
++        self.conn.execute("UPDATE spine.audiences SET status='served' WHERE card_id=%s",(card,))
++        self.assertEqual(self._final(path,review).status_code,409)
++
++    def test_task_secondary_set_and_cardless_results(self):
++        card,task,path=self._fixture('stale_resolve');second=self._task(card,kind='approval_waiting')
++        review=self._review(path);self.assertTrue(review['proposal']['stale_pending'])
++        from packages.spine.api import console_api
++        console_api.resolve_stale_task(self.conn,tenant_id=TENANT,task_id=second,actor_ref=HANDLE,reason='Handled another clock.')
++        self.assertEqual(self._final(path,review).status_code,409)
++        self.assertEqual(self._final(path,self._review(path)).status_code,200)
++        task=self._task(None);path=f'/api/console/stale/{task}/resolve';review=self._review(path)
++        self.assertIsNone(review['target']['task']['card_id']);self.assertIsNone(review['proposal']['stale_pending'])
++        result=self._final(path,review);self.assertEqual(result.status_code,200,result.text)
++        self.assertIsNone(result.json()['stale_pending'])
++
++    def test_result_mismatch_rolls_back_state_event_and_delivery_changes(self):
++        from unittest.mock import patch
++        from packages.spine.api import console_api
++        from fastapi.testclient import TestClient
++        from packages.spine.api.app import app
++        for act,name in [('audience_discharge','discharge_audience'),('notice_resolve','resolve_notice'),('stale_resolve','resolve_stale_task')]:
++            card,target,path=self._fixture(act)
++            if act=='notice_resolve':self._delivery(target)
++            review=self._review(path);original=getattr(console_api,name)
++            def corrupted(*args,**kwargs):
++                out=original(*args,**kwargs)
++                return tuple(out[:-1])+(None,) if act=='stale_resolve' else dict(out,_record=None)
++            with patch.object(console_api,name,side_effect=corrupted),TestClient(app,cookies=dict(self.client.cookies),raise_server_exceptions=False) as client:
++                response=client.post(path,json={'reason':review['proposal']['reason'],'review_commitment':review['commitment']})
++            self.assertEqual(response.status_code,500,response.text)
++            self.assertEqual(self._state(act,card,target),None if act=='stale_resolve' else 'unserved' if act=='audience_discharge' else 'notice_active')
++            self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s',(card,)).fetchone()[0],0)
++            if act=='notice_resolve':self.assertEqual(self.conn.execute('SELECT state FROM spine.delivery_projections WHERE notice_id=%s',(target,)).fetchone()[0],'queued')
++
++    def test_unsupported_repeatable_read_refuses_without_mutation(self):
++        from contextlib import contextmanager
++        from unittest.mock import patch
++        from packages.spine.api import console_api
++        original=console_api._conn
++        @contextmanager
++        def connection():
++            with original() as conn:
++                conn.execute('SET default_transaction_isolation TO \'repeatable read\'');yield conn
++        for act in ('audience_discharge','notice_resolve','stale_resolve'):
++            card,target,path=self._fixture(act)
++            with patch.object(console_api,'_conn',connection):
++                response=self.client.post(path+'-review',json={'reason':'A bounded review.'})
++            self.assertEqual(response.status_code,409,response.text)
++
++    def _new_child(self,act,card,target,conn):
++        if act=='audience_discharge':
++            return conn.execute("INSERT INTO spine.notices (tenant_id,card_id,audience_idx,owner_ref) VALUES (%s,%s,0,'fictional-seat') RETURNING notice_id",(TENANT,card)).fetchone()[0]
++        if act=='notice_resolve':return self._delivery(target,'concurrent-child',conn=conn)
++        return conn.execute("INSERT INTO spine.escalation_tasks (tenant_id,card_id,kind) VALUES (%s,%s,'new-fk-probe') RETURNING task_id",(TENANT,card)).fetchone()[0]
++
++    def test_committed_insert_during_parent_wait_invalidates_review(self):
++        # NO KEY UPDATE blocks our FOR UPDATE while allowing FK KEY SHARE.
++        for act in ('audience_discharge','notice_resolve','stale_resolve'):
++            with self.subTest(act=act):
++                card,target,path=self._fixture(act);review=self._review(path)
++                table,key,value=('audiences','card_id',card) if act=='audience_discharge' else ('notices','notice_id',target) if act=='notice_resolve' else ('cards','card_id',card)
++                with self._connection() as blocker,self._connection() as writer:
++                    blocker.execute('BEGIN');blocker.execute(f'SELECT 1 FROM spine.{table} WHERE {key}=%s FOR NO KEY UPDATE',(value,))
++                    response=self._http_wait(path,review,blocker,change=lambda:self._new_child(act,card,target,writer))
++                self.assertEqual(response.status_code,409,response.text)
++                self.assertEqual(self._state(act,card,target),None if act=='stale_resolve' else 'unserved' if act=='audience_discharge' else 'notice_active')
++
++    def test_parent_update_lock_fences_later_insert_until_our_commit(self):
++        from concurrent.futures import ThreadPoolExecutor
++        from threading import Event
++        from unittest.mock import patch
++        from fastapi.testclient import TestClient
++        from packages.spine.api.app import app
++        from packages.spine.console import holds_review
++        for act in ('audience_discharge','notice_resolve','stale_resolve'):
++            with self.subTest(act=act):
++                card,target,path=self._fixture(act);review=self._review(path)
++                reached=Event();release=Event();locked=[];original=holds_review.locked_actor
++                def paused(cur,**kwargs):
++                    locked.append(cur.connection);reached.set()
++                    if not release.wait(5):raise RuntimeError('test wait expired')
++                    return original(cur,**kwargs)
++                def final():
++                    with TestClient(app,cookies=dict(self.client.cookies)) as client:
++                        return client.post(path,json={'reason':review['proposal']['reason'],'review_commitment':review['commitment']})
++                with self._connection() as writer,ThreadPoolExecutor(max_workers=2) as pool,patch.object(holds_review,'locked_actor',side_effect=paused):
++                    writer.execute('BEGIN')
++                    future=pool.submit(final)
++                    try:
++                        self.assertTrue(reached.wait(4))
++                        inserting=pool.submit(self._new_child,act,card,target,writer)
++                        self._wait_for_blocker(writer,locked[0])
++                    finally:release.set()
++                    response=future.result(timeout=8);inserting.result(timeout=8)
++                    writer.rollback()  # This is an FK lock witness, not new send authority.
++                self.assertEqual(response.status_code,200,response.text)
++
++    def test_same_target_concurrent_confirmations_record_only_one_act(self):
++        from concurrent.futures import ThreadPoolExecutor
++        from fastapi.testclient import TestClient
++        from packages.spine.api.app import app
++        for act in ('audience_discharge','notice_resolve','stale_resolve'):
++            card,target,path=self._fixture(act);review=self._review(path);cookies=dict(self.client.cookies)
++            def final():
++                with TestClient(app,cookies=cookies) as client:
++                    return client.post(path,json={'reason':review['proposal']['reason'],'review_commitment':review['commitment']})
++            with ThreadPoolExecutor(max_workers=2) as pool:
++                a=pool.submit(final);b=pool.submit(final);responses=[a.result(timeout=8),b.result(timeout=8)]
++            self.assertEqual(sorted(r.status_code for r in responses),[200,409])
++            if act!='stale_resolve':self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s',(card,)).fetchone()[0],1)
++
++    def test_two_task_reviews_refuse_changed_secondary_state_then_finish(self):
++        from concurrent.futures import ThreadPoolExecutor
++        from fastapi.testclient import TestClient
++        from packages.spine.api.app import app
++        card,task,path=self._fixture('stale_resolve');other=self._task(card,kind='another-clock')
++        second=f'/api/console/stale/{other}/resolve';reviews=[self._review(path),self._review(second)]
++        cookies=dict(self.client.cookies)
++        def final(i):
++            with TestClient(app,cookies=cookies) as client:
++                return client.post([path,second][i],json={'reason':reviews[i]['proposal']['reason'],'review_commitment':reviews[i]['commitment']})
++        with ThreadPoolExecutor(max_workers=2) as pool:
++            a=pool.submit(final,0);b=pool.submit(final,1);responses=[a.result(timeout=8),b.result(timeout=8)]
++        self.assertEqual(sorted(r.status_code for r in responses),[200,409])
++        still=[path,second][next(i for i,r in enumerate(responses) if r.status_code==409)]
++        self.assertEqual(self._final(still,self._review(still)).status_code,200)
++        self.assertEqual(self.conn.execute('SELECT stale_pending FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),(False,))
++
++    def test_supported_internal_open_waits_without_cycle_and_preserves_new_debt(self):
++        from concurrent.futures import ThreadPoolExecutor
++        from threading import Event
++        from unittest.mock import patch
++        from fastapi.testclient import TestClient
++        from packages.spine.api.app import app
++        from packages.spine.api import console_api
++        from packages.spine.console import holds_review
++        import sys
++        escalation=sys.modules['packages.spine.escalation']
++        card,task,path=self._fixture('stale_resolve');review=self._review(path)
++        reached=Event();release=Event();locked=[];original=holds_review.locked_actor
++        def pause(cur,**kwargs):
++            locked.append(cur.connection);reached.set()
++            if not release.wait(5):raise RuntimeError('test wait expired')
++            return original(cur,**kwargs)
++        def final():
++            with TestClient(app,cookies=dict(self.client.cookies)) as client:
++                return client.post(path,json={'reason':review['proposal']['reason'],'review_commitment':review['commitment']})
++        with self._connection() as writer,ThreadPoolExecutor(max_workers=2) as pool,patch.object(holds_review,'locked_actor',side_effect=pause):
++            a=pool.submit(final)
++            try:
++                self.assertTrue(reached.wait(4))
++                b=pool.submit(escalation._open,writer,tenant_id=TENANT,card_id=card,kind='new-supported-clock',literal='notice.stale_escalated',payload={})
++                self._wait_for_blocker(writer,locked[0])
++            finally:release.set()
++            response=a.result(timeout=8);created=b.result(timeout=8)
++        self.assertEqual(response.status_code,200,response.text)
++        self.assertFalse(response.json()['stale_pending'])
++        self.assertEqual(created,1)
++        self.assertEqual(self.conn.execute('SELECT stale_pending FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),(True,))
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.escalation_tasks WHERE card_id=%s AND resolved_at IS NULL',(card,)).fetchone()[0],1)
++
++    def test_flat_misses_cookieless_and_extra_identity_are_refused(self):
++        from uuid import uuid4
++        for act in ('audience_discharge','notice_resolve','stale_resolve'):
++            card,target,path=self._fixture(act)
++            self.assertEqual(self.client.post(path+'-review',json={'reason':'No supplied actor.','actor_ref':HANDLE}).status_code,422)
++            self.client.cookies.clear()
++            self.assertEqual(self.client.post(path+'-review',json={'reason':'No cookie.'}).status_code,401)
++            self._sign_in()
++            missing=path.replace(target,str(uuid4()))
++            expected=409 if act=='stale_resolve' else 404
++            absent=self.client.post(missing+'-review',json={'reason':'Missing target.'})
++            self.assertEqual(absent.status_code,expected)
++            rivalcard=self._card(conn=self.rival,tenant=RIVAL)
++            if act=='audience_discharge':
++                self._audience(rivalcard,conn=self.rival,tenant=RIVAL);rival=rivalcard
++            elif act=='notice_resolve':
++                self._audience(rivalcard,conn=self.rival,tenant=RIVAL);rival=self._live_notice(rivalcard,conn=self.rival,tenant=RIVAL)
++            else:rival=self._task(rivalcard,conn=self.rival,tenant=RIVAL)
++            cross=self.client.post(path.replace(target,rival)+'-review',json={'reason':'Missing target.'})
++            self.assertEqual((cross.status_code,cross.json()),(absent.status_code,absent.json()))
++
++    def test_existing_terminal_advisory_hold_witness_remains_explicit(self):
++        # This is the existing known defect witness, not acceptance of that defect.
++        Holds.test_TWO_OF_THE_FOUR_HOLDS_ARE_ADVISORY_AND_THE_STORE_LETS_A_CARD_PAST_THEM(self)
++
++    _holds=Holds._holds
++
++    def test_changed_target_after_wait_does_not_mask_expired_session(self):
++        for act in ('audience_discharge','notice_resolve','stale_resolve'):
++            card,target,path=self._fixture(act);review=self._review(path)
++            with self._connection() as blocker:
++                blocker.execute('BEGIN')
++                if act=='audience_discharge':blocker.execute("UPDATE spine.audiences SET status='served' WHERE card_id=%s",(card,))
++                elif act=='notice_resolve':blocker.execute("UPDATE spine.notices SET state='expired' WHERE notice_id=%s",(target,))
++                else:blocker.execute("UPDATE spine.escalation_tasks SET resolved_at=now(),resolved_by='fictional-seat',resolution_note='Handled previously.' WHERE task_id=%s",(target,))
++                result=self._http_wait(path,review,blocker,expires=True)
++            self.assertEqual(result.status_code,401,result.text)
++
++    def test_returned_stage_identifies_actual_insert_despite_prior_matching_stage(self):
++        from psycopg.types.json import Jsonb
++        for act in ('audience_discharge','notice_resolve'):
++            card,target,path=self._fixture(act);review=self._review(path)
++            actor=review['actor']['handle'];reason=review['proposal']['recorded_reason']
++            payload={'reason':reason,'_actor':{'type':'human','ref':actor}}
++            if act=='audience_discharge':literal='protect.obligation_discharged';payload.update(audience_ref='0',ratified_by=actor)
++            else:literal='notice.resolved';payload.update(notice_id=target,actor_ref=actor,held_rows_withdrawn=0)
++            prior=self.conn.execute('INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) VALUES (%s,%s,%s,%s) RETURNING staging_id',
++                (TENANT,card,literal,Jsonb(payload))).fetchone()[0]
++            result=self._final(path,review);self.assertEqual(result.status_code,200,result.text)
++            self.assertNotEqual(result.json()['record']['staging_id'],str(prior))
++            self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE tenant_id=%s AND card_id=%s AND literal=%s',(TENANT,card,literal)).fetchone()[0],2)
++
++    def test_direct_two_task_resolvers_clear_after_the_last_closure(self):
++        # Force both old task updates before either card predicate; a corrected
++        # second resolver instead visibly waits for the first task-set lock.
++        from concurrent.futures import ThreadPoolExecutor
++        from contextlib import contextmanager
++        from threading import Event
++        import time,sys
++        card,first,path=self._fixture('stale_resolve');second=self._task(card,kind='second-direct-clock')
++        entered=[Event(),Event()];finished=[Event(),Event()];allow_update=Event();allow_commit=Event()
++        class Cursor:
++            def __init__(self,cur,i):self.cur=cur;self.i=i
++            def __getattr__(self,name):return getattr(self.cur,name)
++            def execute(self,sql,params=None):
++                special='UPDATE spine.cards c SET stale_pending = false' in sql
++                if special:
++                    entered[self.i].set()
++                    if not allow_update.wait(5):raise RuntimeError('test update wait expired')
++                result=self.cur.execute(sql,params)
++                if special:
++                    finished[self.i].set()
++                    if not allow_commit.wait(5):raise RuntimeError('test commit wait expired')
++                return result
++        class Connection:
++            def __init__(self,c,i):self.c=c;self.i=i
++            def transaction(self):return self.c.transaction()
++            @contextmanager
++            def cursor(self):
++                with self.c.cursor() as cur:yield Cursor(cur,self.i)
++        with self._connection() as a,self._connection() as b,ThreadPoolExecutor(max_workers=2) as pool:
++            def resolve(c,i,task):
++                return sys.modules['packages.spine.escalation'].resolve_stale_task(Connection(c,i),
++                    tenant_id=TENANT,task_id=task,actor_ref=HANDLE,reason='Answered this independent task.')
++            fa=pool.submit(resolve,a,0,first)
++            try:
++                self.assertTrue(entered[0].wait(4))
++                fb=pool.submit(resolve,b,1,second)
++                end=time.monotonic()+4;serialized=False
++                while time.monotonic()<end:
++                    blocked=self.conn.execute('SELECT pg_blocking_pids(%s)',(b.info.backend_pid,)).fetchone()[0]
++                    if a.info.backend_pid in blocked:serialized=True;break
++                    if entered[1].is_set():break
++                    time.sleep(.01)
++                self.assertTrue(serialized or entered[1].is_set())
++                allow_update.set()
++                if not serialized:
++                    self.assertTrue(finished[0].wait(4));self.assertTrue(finished[1].wait(4))
++            finally:allow_update.set();allow_commit.set()
++            self.assertIsNone(fa.result(timeout=8));self.assertIsNone(fb.result(timeout=8))
++        self.assertEqual(self.conn.execute('SELECT stale_pending,(SELECT count(*) FROM spine.escalation_tasks WHERE card_id=%s AND resolved_at IS NULL) FROM spine.cards WHERE card_id=%s',(card,card)).fetchone(),(False,0))
++        self.assertEqual(self.conn.execute('SELECT resolved_by,resolution_note FROM spine.escalation_tasks WHERE task_id=ANY(%s::uuid[]) ORDER BY task_id',([first,second],)).fetchall(),[(HANDLE,'Answered this independent task.')]*2)
++
++    def test_discharge_preparation_itself_refuses_every_in_flight_state(self):
++        from packages.spine.statespec.model import NOTICE_IN_FLIGHT
++        for state in sorted(s.value for s in NOTICE_IN_FLIGHT):
++            card=self._card();self._audience(card);self._live_notice(card,state=state)
++            response=self.client.post(f'/api/console/cards/{card}/audiences/0/discharge-review',json={'reason':'Review the current obligation.'})
++            self.assertEqual(response.status_code,409,response.text)
++            self.assertEqual(self.conn.execute('SELECT status FROM spine.audiences WHERE card_id=%s',(card,)).fetchone(),('unserved',))
++
++    def test_direct_resolution_refuses_new_membership_after_parent_wait(self):
++        from concurrent.futures import ThreadPoolExecutor
++        import sys
++        resolve=sys.modules['packages.spine.escalation'].resolve_stale_task
++        card,task,path=self._fixture('stale_resolve')
++        with self._connection() as blocker,self._connection() as resolver,self._connection() as writer,ThreadPoolExecutor(max_workers=1) as pool:
++            blocker.execute('BEGIN');blocker.execute('SELECT 1 FROM spine.cards WHERE card_id=%s FOR NO KEY UPDATE',(card,))
++            future=pool.submit(resolve,resolver,tenant_id=TENANT,task_id=task,actor_ref=HANDLE,reason='Resolve the named clock.')
++            try:
++                self._wait_for_blocker(resolver,blocker)
++                self._new_child('stale_resolve',card,task,writer)
++            finally:blocker.commit()
++            with self.assertRaisesRegex(ValueError,'task set changed'):future.result(timeout=8)
++        self.assertIsNone(self._state('stale_resolve',card,task))
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.escalation_tasks WHERE card_id=%s AND resolved_at IS NULL',(card,)).fetchone()[0],2)
++
++    def test_supported_open_started_first_finishes_then_direct_resolution_refuses_changed_set(self):
++        from concurrent.futures import ThreadPoolExecutor
++        import sys
++        escalation=sys.modules['packages.spine.escalation']
++        card,task,path=self._fixture('stale_resolve')
++        with self._connection() as blocker,self._connection() as opener,self._connection() as resolver,ThreadPoolExecutor(max_workers=2) as pool:
++            blocker.execute('BEGIN');blocker.execute('SELECT 1 FROM spine.cards WHERE card_id=%s FOR NO KEY UPDATE',(card,))
++            opening=pool.submit(escalation._open,opener,tenant_id=TENANT,card_id=card,kind='concurrent-supported-clock',literal='notice.stale_escalated',payload={'probe':True})
++            try:
++                self._wait_for_blocker(opener,blocker)
++                resolving=pool.submit(escalation.resolve_stale_task,resolver,tenant_id=TENANT,task_id=task,actor_ref=HANDLE,reason='Resolve the named clock.')
++                self._wait_for_blocker(resolver,blocker)
++            finally:blocker.commit()
++            self.assertEqual(opening.result(timeout=8),1)
++            with self.assertRaisesRegex(ValueError,'task set changed'):resolving.result(timeout=8)
++        self.assertIsNone(self._state('stale_resolve',card,task))
++        tasks=self.conn.execute('SELECT task_id FROM spine.escalation_tasks WHERE card_id=%s AND resolved_at IS NULL ORDER BY task_id',(card,)).fetchall()
++        for row in tasks:escalation.resolve_stale_task(self.conn,tenant_id=TENANT,task_id=str(row[0]),actor_ref=HANDLE,reason='Reviewed the current clock.')
++        self.assertEqual(self.conn.execute('SELECT stale_pending FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),(False,))
++
++    def test_direct_helper_requires_transaction_and_preserves_unique_open_dedup(self):
++        import sys
++        escalation=sys.modules['packages.spine.escalation']
++        card,task,path=self._fixture('stale_resolve')
++        with self.conn.cursor() as cur:
++            with self.assertRaisesRegex(ValueError,'enclosing transaction'):
++                escalation.lock_stale_resolution(cur,tenant_id=TENANT,task_id=task)
++        self.assertEqual(escalation._open(self.conn,tenant_id=TENANT,card_id=card,kind='waiting_card',literal='report.stale_escalated',payload={'probe':True}),0)
++        self.assertIsNone(escalation.resolve_stale_task(self.conn,tenant_id=TENANT,task_id=task,actor_ref=HANDLE,reason='Preserve the default direct result.'))
+--- a/packages/spine/tests/test_reason_visible.py
++++ b/packages/spine/tests/test_reason_visible.py
+@@ -1322,9 +1322,11 @@
+             # opens, so a blank reason answers 422 and never a 409 wearing a
+             # wrong-state sentence (the M5a door's own finding).
+             "notice_resolve": (f"/api/console/notices/{u}/resolve",
+-                               {"reason": reason}),
++                               {"reason": reason,"review_commitment":"0"*64}),
++            "notice_resolve_review": (f"/api/console/notices/{u}/resolve-review", {"reason":reason}),
+             "discharge": (f"/api/console/cards/{u}/audiences/0/discharge",
+-                          {"reason": reason}),
++                          {"reason": reason,"review_commitment":"0"*64}),
++            "discharge_review": (f"/api/console/cards/{u}/audiences/0/discharge-review", {"reason":reason}),
+         }
+ 
+     def test_every_route_refuses_every_invisible_reason(self):

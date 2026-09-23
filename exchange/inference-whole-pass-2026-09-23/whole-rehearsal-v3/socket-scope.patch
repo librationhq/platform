@@ -1,0 +1,20 @@
+--- exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v2/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v3/run_db.py
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '81e777e957cf8a1997532c2ff7aab2014acf920d42f2de9a7db74f5d44dc308c'
++SELECTION_SHA = 'ed33cbed6e523f2aaa48dfb688ab6da0de67536a2a07de477baf45a699ac324d'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -218,7 +218,7 @@
+                 'os.forkpty', 'os.exec', 'pty.spawn', 'socket.gethostbyname', 'socket.gethostbyaddr',
+                 'socket.getnameinfo', 'socket.sendto', 'socket.sendmsg'}
+             if event == 'socket.__new__':
+-                refused |= args[1] not in (socket.AF_UNIX, socket.AF_INET) or args[2] & 15 != socket.SOCK_STREAM
++                refused |= args[1] != socket.AF_INET or args[2] & 15 != socket.SOCK_STREAM
+             elif event == 'socket.connect':
+                 refused |= not endpoint(args[1], {9878, 9890, 9891})
+             elif event == 'socket.bind':

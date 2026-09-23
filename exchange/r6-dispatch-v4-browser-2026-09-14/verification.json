@@ -1,0 +1,78 @@
+{
+  "instrument": "CUA native AX/key actions and read-only DOM evaluation on owned tab 5",
+  "scope": "Frozen six-file v4 client snapshot with explicitly simulated transport and identity; no backend act",
+  "observations_transcribed_from_tool_results": [
+    {
+      "stage": "pending",
+      "visible_status_count": 1,
+      "focused_tag": "P",
+      "focused_text": "Review page acknowledgment · cccccccc-0000-4000-8000-000000000001 · Dean Rivera (dean-rivera) · Example Campus · Dean Rivera — Waiting for the action result.",
+      "status_text": "Review page acknowledgment · cccccccc-0000-4000-8000-000000000001 · Dean Rivera (dean-rivera) · Example Campus · Dean Rivera — Waiting for the action result.",
+      "observed_prepare_calls": 1,
+      "observed_final_calls": 1
+    },
+    {
+      "stage": "refused",
+      "visible_status_count": 1,
+      "focused_tag": "P",
+      "focused_text": "This attempt was refused. The fictional reviewed record changed. Return to editing and review the current record before confirming again.",
+      "status_text": "This attempt was refused. The fictional reviewed record changed. Return to editing and review the current record before confirming again.",
+      "observed_prepare_calls": 1,
+      "observed_final_calls": 1
+    },
+    {
+      "stage": "unknown",
+      "visible_status_count": 1,
+      "focused_tag": "P",
+      "focused_text": "Review page acknowledgment · cccccccc-0000-4000-8000-000000000001 · Dean Rivera (dean-rivera) · Example Campus · Dean Rivera — The action result could not be verified. This attempt will not be repeated here.",
+      "status_text": "Review page acknowledgment · cccccccc-0000-4000-8000-000000000001 · Dean Rivera (dean-rivera) · Example Campus · Dean Rivera — The action result could not be verified. This attempt will not be repeated here.",
+      "observed_prepare_calls": 1,
+      "observed_final_calls": 1
+    },
+    {
+      "stage": "unknown-back",
+      "visible_status_count": 1,
+      "focused_tag": "P",
+      "focused_text": "Review page acknowledgment · cccccccc-0000-4000-8000-000000000001 · Dean Rivera (dean-rivera) · Example Campus · Dean Rivera — The action result could not be verified. This attempt will not be repeated here.",
+      "status_text": "Review page acknowledgment · cccccccc-0000-4000-8000-000000000001 · Dean Rivera (dean-rivera) · Example Campus · Dean Rivera — The action result could not be verified. This attempt will not be repeated here.",
+      "observed_prepare_calls": 1,
+      "observed_final_calls": 1,
+      "opener_disabled": true
+    },
+    {
+      "stage": "unknown-cancel",
+      "visible_status_count": 1,
+      "focused_tag": "P",
+      "focused_text": "Review page acknowledgment · cccccccc-0000-4000-8000-000000000001 · Dean Rivera (dean-rivera) · Example Campus · Dean Rivera — The action result could not be verified. This attempt will not be repeated here.",
+      "status_text": "Review page acknowledgment · cccccccc-0000-4000-8000-000000000001 · Dean Rivera (dean-rivera) · Example Campus · Dean Rivera — The action result could not be verified. This attempt will not be repeated here.",
+      "observed_prepare_calls": 1,
+      "observed_final_calls": 1,
+      "opener_disabled": true
+    }
+  ],
+  "native_activation": [
+    "Return on explicit final",
+    "Space on explicit final",
+    "Return on Back to edit",
+    "Space on Cancel review"
+  ],
+  "browser_errors_and_warnings": [],
+  "cleanup": {
+    "tab_5": "closed",
+    "vite_session_46048_exit": 130
+  },
+  "limits": [
+    "No actual API or PostgreSQL run in this witness",
+    "No native screen reader announcements or full visual/responsive qualification",
+    "No durable reconciliation or full ConsoleShell qualification",
+    "No full oracle, enactment or landing"
+  ],
+  "files": {
+    "PLAN.md": "c69c3045463b44c45eabd80e56fed8ba9ece395b2f6ea458356e505f30a3004c",
+    "source-manifest.json": "991a004ca79009efc11e70e618c32afceb43edfc0d8340fe3df6b3b7f80ea63c",
+    "fixture.tsx": "66bc2c2398f01ca05c5c345d162319160ac08db44567cca8739670cf3919ea39",
+    "index.html": "577eef2a5c603e076af0089f03f3e3b196e09f996da3db6d80d4df9322b73f6f",
+    "vite.config.mjs": "76769560393e65eba23f534af927304d57d96e242eb82263aff4ad06138dd6b2",
+    "vite-output.txt": "ce03bad81d603ea4a375869de0f640e0257a8112824352cbb4a76f0a75674213"
+  }
+}

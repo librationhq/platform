@@ -1,0 +1,37 @@
+--- exchange/understanding-pass-inputs-2026-09-19/tests/pre-version-fixture.sql
++++ exchange/understanding-pass-inputs-2026-09-19/tests/pre-version-fixture-v2.sql
+@@ -12,8 +12,8 @@
+ INSERT INTO spine.cards(card_id,tenant_id)
+ VALUES('71000000-0000-4000-8000-000000000003','71000000-0000-4000-8000-000000000001');
+ INSERT INTO spine.reports(report_id,tenant_id,card_id,source_channel,
+-                          verification_tier,content_text,provenance)
++                          verification_tier,intake_priority,content_text,provenance)
+ VALUES('71000000-0000-4000-8000-000000000004','71000000-0000-4000-8000-000000000001',
+-       '71000000-0000-4000-8000-000000000003','member_web','unverified',
++       '71000000-0000-4000-8000-000000000003','member_web','unverified','normal',
+        'Fictional report predating source witnesses','{"fixture":"capture-legacy"}');
+ COMMIT;
+--- exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v2.py
++++ exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v3.py
+@@ -124,8 +124,8 @@
+     def report(self, words, *, card=None, report=None):
+         report = report or uuid4()
+         self.owned(self.app, lambda c: c.execute('INSERT INTO spine.reports(report_id,tenant_id,'
+-            'card_id,source_channel,verification_tier,content_text,received_at,provenance) '
+-            "VALUES(%s,%s,%s,'member_web','unverified',%s,%s,%s)",
++            'card_id,source_channel,verification_tier,intake_priority,content_text,received_at,provenance) '
++            "VALUES(%s,%s,%s,'member_web','unverified','normal',%s,%s,%s)",
+             (report, self.tenant, card or self.card, words, NOW, Jsonb({'fixture': 'fictional-capture'}))))
+         return report
+ 
+@@ -320,8 +320,8 @@
+                 with self.subTest(bound=invalid), self.assertRaises(ValueError):
+                     taxonomy.load_release(self.app, self.taxonomy, max_leaves=invalid)
+         self.owned(self.app, lambda c: c.execute('INSERT INTO spine.reports(tenant_id,card_id,'
+-            'source_channel,verification_tier,content_text,provenance) '
+-            "SELECT %s,%s,'member_web','unverified','Fictional bounded report',"
++            'source_channel,verification_tier,intake_priority,content_text,provenance) '
++            "SELECT %s,%s,'member_web','unverified','normal','Fictional bounded report',"
+             "'{\"fixture\":\"capture-bounds\"}'::jsonb FROM generate_series(1,%s)",
+             (self.tenant, self.card, prompts.MAX_CAPTURE_SOURCES)))
+         with self.assertRaises(prompts.PassInputsUnavailable):

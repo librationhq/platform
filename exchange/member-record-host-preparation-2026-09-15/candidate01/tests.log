@@ -1,0 +1,2522 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/web
+
+ ✓ src/MemberRecordBody.test.tsx > announces loading and an empty bounded page without moving initial focus 96ms
+ ✓ src/MemberRecordBody.test.tsx > keeps report dispositions, withheld reasons and live timestamps distinct 17ms
+ ✓ src/MemberRecordBody.test.tsx > labels expired notice words as recorded guidance and renders them as plain text 30ms
+ ✓ src/MemberRecordBody.test.tsx > labels withdrawn notice words as recorded guidance and renders them as plain text 21ms
+ ✓ src/MemberRecordBody.test.tsx > preserves withheld and unavailable notice guidance and delivery uncertainty 15ms
+ ✓ src/MemberRecordBody.test.tsx > shows one page, sends only its next cursor, and refreshes the selected kind to newest 38ms
+ ✓ src/MemberRecordBody.test.tsx > supersedes an ignored notices response when the person returns to Reports 17ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when tenant_id changes 8ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when member_id changes 8ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when session_id changes 8ms
+ ✓ src/MemberRecordBody.test.tsx > disposes an unmounted reader and ignores its late body 1ms
+ ✓ src/MemberRecordBody.test.tsx > remains usable after StrictMode setup and cleanup without reviving the first read 4ms
+ ✓ src/MemberRecordBody.test.tsx > clears records for a sanitized failure and retries without showing server details 16ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 401 recovery without inventing a sign-in or appeal link 5ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 409 recovery without inventing a sign-in or appeal link 5ms
+ ✓ src/MemberRecordBody.test.tsx > rejects a mismatched response scope without rendering its record 3ms
+ ✓ src/MemberRecordBody.test.tsx > recovers focus from Next page before it disappears and never steals later chosen focus 14ms
+ ✓ src/MemberRecordBody.test.tsx > retains focus on native record-type and refresh controls while announcing results 14ms
+stderr | src/MemberRecord.test.tsx > requires a route-entry context check even if the shared owner already holds a ready member
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+stderr | src/MemberRecord.test.tsx > offers the real report route but requests no records for an unverified session
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > requires a route-entry context check even if the shared owner already holds a ready member 1027ms
+   → Unable to find an element with the text: Checking your session…. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > removes displayed records when an external refresh starts and requires explicit host rechecking afterward
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > offers the real report route but requests no records for an unverified session 1006ms
+   → Unable to find an element with the text: Records require a current member session.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > remounts the reader after a fast same-session check and ignores the previous request that did not honor abort
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > removes displayed records when an external refresh starts and requires explicit host rechecking afterward 1005ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > clears the old record when verified tenant_id changes
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > remounts the reader after a fast same-session check and ignores the previous request that did not honor abort 1005ms
+   → Unable to find an element with the text: Loading reports…. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > clears the old record when verified member_id changes
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > clears the old record when verified tenant_id changes 1005ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > clears the old record when verified session_id changes
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > clears the old record when verified member_id changes 1004ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > removes records while hidden and reloads only after a visible return and fresh context
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > clears the old record when verified session_id changes 1004ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > requires fresh context after a window focus event
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > removes records while hidden and reloads only after a visible return and fresh context 1005ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > requires fresh context after a window pageshow event
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > requires fresh context after a window focus event 1006ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > removes records at logout initiation and leaves honest recovery after an unconfirmed logout
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > requires fresh context after a window pageshow event 1004ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > pauses the shared owner on route departure and cancels a pending record read
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > removes records at logout initiation and leaves honest recovery after an unconfirmed logout 1004ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > survives StrictMode without disposed readers or unverified old results
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > pauses the shared owner on route departure and cancels a pending record read 1005ms
+   → Unable to find an element with the text: Loading reports…. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stderr | src/MemberRecord.test.tsx > keeps context failure distinct from an empty record and preserves the shared report draft through read-only navigation
+Error: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+    at createFiberFromTypeAndProps (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5021:28)
+    at createFiberFromElement (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:5035:14)
+    at reconcileChildFibersImpl (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:6920:31)
+    at /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:7098:33
+    at reconcileChildren (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:9701:13)
+    at updateFunctionComponent (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:10182:7)
+    at beginWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18)
+    at runWithFiberInDEV (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at performUnitOfWork (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17641:22)
+    at workLoopSync (/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/cjs/react-dom-client.development.js:17469:41) {
+  [stack]: [Getter/Setter],
+  [message]: "Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.\n" +
+    '\n' +
+    'Check the render method of `component`.'
+}
+
+The above error occurred in the <component> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundaryImpl.
+
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Element type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.
+
+ × src/MemberRecord.test.tsx > survives StrictMode without disposed readers or unverified old results 1005ms
+   → Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/MemberRecord.test.tsx > keeps context failure distinct from an empty record and preserves the shared report draft through read-only navigation 1004ms
+   → Unable to find an element with the text: Your session could not be checked. Check it again before continuing.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/MemberRecord.test.tsx > requires a route-entry context check even if the shared owner already holds a ready member
+TestingLibraryElementError: Unable to find an element with the text: Checking your session…. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:47:16
+     45|   const records = vi.fn<typeof fetch>().mockResolvedValue(page())
+     46|   mount(owner, records)
+     47|   await screen.findByText('Checking your session…')
+       |                ^
+     48|   expect(records).not.toHaveBeenCalled()
+     49|   await act(async () => { pending.resolve(context()) })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/14]⎯
+
+ FAIL  src/MemberRecord.test.tsx > offers the real report route but requests no records for an unverified session
+TestingLibraryElementError: Unable to find an element with the text: Records require a current member session.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:59:16
+     57|   const records = vi.fn<typeof fetch>()
+     58|   const view = mount(owner, records)
+     59|   await screen.findByText('Records require a current member session.')
+       |                ^
+     60|   expect(records).not.toHaveBeenCalled()
+     61|   expect(screen.getByRole('link', { name: 'Go to the report form' }).g…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/14]⎯
+
+ FAIL  src/MemberRecord.test.tsx > removes displayed records when an external refresh starts and requires explicit host rechecking afterward
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:74:16
+     72|   const records = vi.fn<typeof fetch>().mockResolvedValueOnce(page()).…
+     73|   mount(owner, records)
+     74|   await screen.findByText(reportId)
+       |                ^
+     75|   act(() => { void owner.refresh() })
+     76|   expect(screen.queryByText(reportId)).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/14]⎯
+
+ FAIL  src/MemberRecord.test.tsx > remounts the reader after a fast same-session check and ignores the previous request that did not honor abort
+TestingLibraryElementError: Unable to find an element with the text: Loading reports…. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:90:16
+     88|   const records = vi.fn<typeof fetch>().mockReturnValueOnce(late.promi…
+     89|   mount(owner, records)
+     90|   await screen.findByText('Loading reports…')
+       |                ^
+     91|   fireEvent.click(screen.getByRole('button', { name: 'Check session' }…
+     92|   await screen.findByText(otherId)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/14]⎯
+
+ FAIL  src/MemberRecord.test.tsx > clears the old record when verified tenant_id changes
+ FAIL  src/MemberRecord.test.tsx > clears the old record when verified member_id changes
+ FAIL  src/MemberRecord.test.tsx > clears the old record when verified session_id changes
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:104:16
+    102|   const records = vi.fn<typeof fetch>().mockResolvedValueOnce(page()).…
+    103|   mount(owner, records)
+    104|   await screen.findByText(reportId)
+       |                ^
+    105|   fireEvent.click(screen.getByRole('button', { name: 'Check session' }…
+    106|   expect(screen.queryByText(reportId)).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/14]⎯
+
+ FAIL  src/MemberRecord.test.tsx > removes records while hidden and reloads only after a visible return and fresh context
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:116:16
+    114|   const records = vi.fn<typeof fetch>().mockResolvedValueOnce(page()).…
+    115|   mount(owner, records)
+    116|   await screen.findByText(reportId)
+       |                ^
+    117|   const visibility = vi.spyOn(document, 'visibilityState', 'get').mock…
+    118|   act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/14]⎯
+
+ FAIL  src/MemberRecord.test.tsx > requires fresh context after a window focus event
+ FAIL  src/MemberRecord.test.tsx > requires fresh context after a window pageshow event
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:136:16
+    134|   const records = vi.fn<typeof fetch>().mockResolvedValueOnce(page()).…
+    135|   mount(owner, records)
+    136|   await screen.findByText(reportId)
+       |                ^
+    137|   act(() => { window.dispatchEvent(new Event(event)) })
+    138|   expect(screen.queryByText(reportId)).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/14]⎯
+
+ FAIL  src/MemberRecord.test.tsx > removes records at logout initiation and leaves honest recovery after an unconfirmed logout
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:149:16
+    147|   const records = vi.fn<typeof fetch>().mockResolvedValue(page())
+    148|   mount(owner, records)
+    149|   await screen.findByText(reportId)
+       |                ^
+    150|   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    151|   expect(screen.queryByText(reportId)).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+
+ FAIL  src/MemberRecord.test.tsx > pauses the shared owner on route departure and cancels a pending record read
+TestingLibraryElementError: Unable to find an element with the text: Loading reports…. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:165:16
+    163|   const records = vi.fn<typeof fetch>().mockReturnValue(waiting.promis…
+    164|   const view = mount(owner, records)
+    165|   await screen.findByText('Loading reports…')
+       |                ^
+    166|   await act(async () => { await view.router.navigate({ to: '/' }) })
+    167|   await screen.findByText('Fictional report route')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+
+ FAIL  src/MemberRecord.test.tsx > survives StrictMode without disposed readers or unverified old results
+TestingLibraryElementError: Unable to find an element with the text: dddddddd-dddd-dddd-dddd-dddddddddddd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:178:16
+    176|   const records = vi.fn<typeof fetch>().mockImplementation(async () =>…
+    177|   mount(owner, records, true)
+    178|   await screen.findByText(reportId)
+       |                ^
+    179|   expect(owner.getSnapshot().status).toBe('ready')
+    180|   expect(screen.getAllByRole('main')).toHaveLength(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/14]⎯
+
+ FAIL  src/MemberRecord.test.tsx > keeps context failure distinct from an empty record and preserves the shared report draft through read-only navigation
+TestingLibraryElementError: Unable to find an element with the text: Your session could not be checked. Check it again before continuing.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"padding: 0.5rem; max-width: 100%;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 0.5rem;"[39m
+      [36m>[39m
+        [36m<strong[39m
+          [33mstyle[39m=[32m"font-size: 1rem;"[39m
+        [36m>[39m
+          [0mSomething went wrong![0m
+        [36m</strong>[39m
+        [36m<button[39m
+          [33mstyle[39m=[32m"appearance: none; font-size: 0.6em; border: 1px solid; padding: 0.1rem 0.2rem; font-weight: bold; border-radius: 0.25rem;"[39m
+        [36m>[39m
+          [0mHide Error[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"height: 0.25rem;"[39m
+      [36m/>[39m
+      [36m<div>[39m
+        [36m<pre[39m
+          [33mstyle[39m=[32m"font-size: 0.7em; border: 1px solid red; border-radius: 0.25rem; padding: 0.3rem; color: red; overflow: auto;"[39m
+        [36m>[39m
+          [36m<code>[39m
+            [0mElement type is invalid: expected a string (for built-in components) or a class/function (for composite components) but got: undefined. You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.
+
+Check the render method of `component`.[0m
+          [36m</code>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecord.test.tsx:192:16
+    190|   const records = vi.fn<typeof fetch>().mockResolvedValue(page())
+    191|   mount(owner, records)
+    192|   await screen.findByText('Your session could not be checked. Check it…
+       |                ^
+    193|   expect(records).not.toHaveBeenCalled()
+    194|   expect(screen.queryByText('No reports on this page.')).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/14]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  14 failed | 18 passed (32)
+   Start at  20:48:54
+   Duration  15.76s (transform 59ms, setup 0ms, import 270ms, tests 14.41s, environment 925ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/candidate01/vitest.json

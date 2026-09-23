@@ -1,0 +1,29 @@
+{
+  "subject_manifest_sha256": "41600fa4cfbf908fe8f49b4591327aef545d97788f9d8231d161319ed192b7ff",
+  "candidate_runtime_sha256": "1632baaed0d6d45c2a682eeb2233c8c05860cf6fccc5999cf5e267ef15009779",
+  "copied_source_count": 52,
+  "source_hashes_rechecked_after_tests": true,
+  "evidence": {
+    "REPORT.md": "e229069c3cb108989989e2fef6515df576957733ff36cf55f8e0c627324eca36",
+    "source-verification.json": "b0f48a5f2ff392e58f454348e758dfa5c2af81ae9a5f8933286a4f1b81e6c200",
+    "reconstruction.json": "c6a512fef1cb641e75661c8dbb3f932e15b35979b35ab4b44b6e498f99e2a2cf",
+    "reconstruct-actual.txt": "8104aacf4ea2549b04bec19f76d6ac00b285ff2818bb3210b4c3aef9b90f3b45",
+    "reconstruct-predecessor.txt": "a37bf675ba3d0a6e19f6ae6a06463a946bafbae0891c5eec1d2f86d75f824a52",
+    "probes/continuous-focus.test.tsx": "b14d6cd0dee3f29e0b5b067080d7f797ae06f1182b95bc3768ced494e4113ede",
+    "probes/independent-session-focus.test.tsx": "307ef433491b784efb19262d0dca8e3fa56fcd62413a1b4e4ae5c5eb867d5dc6",
+    "probe-history/continuous-focus-initial.tsx": "1fcbde6bb48f1563ee4c43d0db0a79e4f075c75ce95141d964dfe64254479527",
+    "baseline/ConsoleShell.tsx": "8641e844e6a3b54d45958012e87b00d3727c484b78bfd03aefaf012f9a658e10",
+    "novel-tests.txt": "b4e091c08745fbd3748ee3e475615b9f778cae72e7e25ea2c4fd6809450a543e",
+    "verification-tests.txt": "cde187c4b935200b3dc06b778ad3e2652d1d310c4d4bea0fd855a5199d751191",
+    "baseline-tests.txt": "0b15db6a31afbd6e0abf530002778e365d6b47535324426bffdf8b9b3448ceed",
+    "vitest.config.mjs": "32f462dc2fe6f64467e24ea757ade889bda88899d5246666cb110f7b0593dcd3",
+    "vitest.baseline.config.mjs": "caf30cfc5a888ccecca4d44a7f49281cfe5de10f0f4b4d71813d0cd9d5680bb8",
+    "tsconfig.json": "29867a70dbc266faabf5a68712eec3662d600cef544366ee4a9b03c5db01ca8c",
+    "candidate/web/tsconfig.json": "4a0f36ddc5f06ab79447ff38e2263bbc903ab45415bcf5a72154eb59a63c5044",
+    "typecheck.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "typecheck-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "compare-text.cjs": "18dfe786e8d49b44bed8e54dc3d9cc302543efba32913098c9250325f351191a",
+    "text-comparison.json": "c1dc79b372ccd1174742bfeb941fd4b5db21877750c782173ea729de2b12280b",
+    "environment.json": "251fa59209e5a8b33a2a7d2b4f4663f0cba19681d9eb5f04d02b8e551638c557"
+  }
+}

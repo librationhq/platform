@@ -1,0 +1,223 @@
+{
+  "base": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+  "container": "libration-migration-cure-d7d93de9e252",
+  "image": "postgres@sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2",
+  "runner": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/v3/candidate/infra/migrate.sh",
+  "attempts": [
+    {
+      "test": "__main__.IdentifierContract.test_unquoted_unicode_refuses_before_connection",
+      "label": "case_f645be4f5421",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: non-ASCII unquoted SQL tokens are unsupported; quote Unicode identifiers\n"
+    },
+    {
+      "test": "__main__.IdentifierContract.test_unquoted_unicode_refuses_before_connection",
+      "label": "case_82ca6dbd98c9",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: non-ASCII unquoted SQL tokens are unsupported; quote Unicode identifiers\n"
+    },
+    {
+      "test": "__main__.IdentifierContract.test_unquoted_unicode_refuses_before_connection",
+      "label": "case_f2927f28aa89",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: non-ASCII unquoted SQL tokens are unsupported; quote Unicode identifiers\n"
+    },
+    {
+      "test": "__main__.IdentifierContract.test_unquoted_unicode_refuses_before_connection",
+      "label": "case_a6e7d094f7f4",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: non-ASCII unquoted SQL tokens are unsupported; quote Unicode identifiers\n"
+    },
+    {
+      "test": "__main__.IdentifierContract.test_unquoted_unicode_refuses_before_connection",
+      "label": "case_035fa0d70a88",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: non-ASCII unquoted SQL tokens are unsupported; quote Unicode identifiers\n"
+    },
+    {
+      "test": "__main__.IdentifierContract.test_unquoted_unicode_refuses_before_connection",
+      "label": "case_02759571c141",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: non-ASCII unquoted SQL tokens are unsupported; quote Unicode identifiers\n"
+    },
+    {
+      "test": "__main__.IdentifierContract.test_ascii_identifier_suffix_is_not_escape_prefix",
+      "label": "case_2b0f3d327163",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: 0001_probe.sql: internal transaction control is unsupported\n"
+    },
+    {
+      "test": "__main__.IdentifierContract.test_ascii_identifier_suffix_is_not_escape_prefix",
+      "label": "case_9c65fc6828cd",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: 0001_probe.sql: internal transaction control is unsupported\n"
+    },
+    {
+      "test": "__main__.IdentifierContract.test_ascii_identifier_suffix_is_not_escape_prefix",
+      "label": "case_8c14443ccdf9",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: 0001_probe.sql: internal transaction control is unsupported\n"
+    },
+    {
+      "test": "__main__.IdentifierContract.test_ascii_identifier_suffix_is_not_escape_prefix",
+      "label": "case_02deb2a5e4fe",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: 0001_probe.sql: internal transaction control is unsupported\n"
+    },
+    {
+      "test": "__main__.IdentifierContract.test_ascii_identifier_suffix_is_not_escape_prefix",
+      "label": "case_f05a272a75c3",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: 0001_probe.sql: internal transaction control is unsupported\n"
+    },
+    {
+      "test": "__main__.IdentifierContract.test_unicode_quoted_regions_preserve_text_and_hash",
+      "label": "case_84e4c9485289",
+      "mode": "normal",
+      "returncode": 0,
+      "stdout": "migrate: captured 1 migration files before connecting\nmigrate: applied 0001_probe.sql sha 85a68461bb38d484c2aa5c5737dff37c1edf9aee152015a5b113b5177124fc23\nmigrate: verified 1 captured migrations; previously applied 0\n",
+      "stderr": ""
+    }
+  ],
+  "observations": {
+    "test_unicode_quoted_regions_preserve_text_and_hash": {
+      "source": "BEGIN;\nCREATE SCHEMA IF NOT EXISTS spine;\nCREATE TABLE IF NOT EXISTS spine.schema_migrations (\n version text PRIMARY KEY, file_sha256 text NOT NULL,\n applied_at timestamptz NOT NULL DEFAULT now());\nCREATE TABLE IF NOT EXISTS spine.probe_effects (id int NOT NULL);\nINSERT INTO spine.probe_effects VALUES (1);\n-- caf\u00e9 \u00e9E' COMMIT; \u4e16\u754c \ud83d\udd4a\n/* outer caf\u00e9 /* nested \u6f22E' COMMIT; */ end */\nCREATE DOMAIN \"\u00e9E\" AS text;\nCREATE FUNCTION spine.\"r\u00e9sum\u00e9\"() RETURNS text LANGUAGE sql AS $body$\n SELECT 'caf\u00e9 \u4e16\u754c';\n$body$;\nCREATE TABLE spine.\"caf\u00e9\" (txt text, typed text, body text);\nINSERT INTO spine.\"caf\u00e9\" VALUES ('caf\u00e9 \u2014 \u4e16\u754c \ud83d\udd4a', \"\u00e9E\"'first\\', spine.\"r\u00e9sum\u00e9\"());\n\nINSERT INTO spine.schema_migrations (version,file_sha256)\n VALUES ('0001','(computed by the apply harness at apply time)')\n ON CONFLICT (version) DO NOTHING;\nCOMMIT;\n",
+      "result": {
+        "test": "__main__.IdentifierContract.test_unicode_quoted_regions_preserve_text_and_hash",
+        "label": "case_84e4c9485289",
+        "mode": "normal",
+        "returncode": 0,
+        "stdout": "migrate: captured 1 migration files before connecting\nmigrate: applied 0001_probe.sql sha 85a68461bb38d484c2aa5c5737dff37c1edf9aee152015a5b113b5177124fc23\nmigrate: verified 1 captured migrations; previously applied 0\n",
+        "stderr": ""
+      },
+      "stored": "caf\u00e9 \u2014 \u4e16\u754c \ud83d\udd4a|first\\|caf\u00e9 \u4e16\u754c"
+    }
+  },
+  "runner_sha256": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+  "postgres_version": "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+  "runtime_shape": {
+    "Binds": null,
+    "ContainerIDFile": "",
+    "LogConfig": {
+      "Type": "json-file",
+      "Config": {}
+    },
+    "NetworkMode": "none",
+    "PortBindings": {},
+    "RestartPolicy": {
+      "Name": "no",
+      "MaximumRetryCount": 0
+    },
+    "AutoRemove": false,
+    "VolumeDriver": "",
+    "VolumesFrom": null,
+    "ConsoleSize": [
+      0,
+      0
+    ],
+    "CapAdd": null,
+    "CapDrop": null,
+    "CgroupnsMode": "private",
+    "Dns": null,
+    "DnsOptions": [],
+    "DnsSearch": [],
+    "ExtraHosts": null,
+    "GroupAdd": null,
+    "IpcMode": "private",
+    "Cgroup": "",
+    "Links": null,
+    "OomScoreAdj": 0,
+    "PidMode": "",
+    "Privileged": false,
+    "PublishAllPorts": false,
+    "ReadonlyRootfs": true,
+    "SecurityOpt": null,
+    "Tmpfs": {
+      "/tmp": "rw,nosuid,nodev",
+      "/var/lib/postgresql": "rw,nosuid,nodev,size=512m",
+      "/var/run/postgresql": "rw,nosuid,nodev"
+    },
+    "UTSMode": "",
+    "UsernsMode": "",
+    "ShmSize": 67108864,
+    "Runtime": "runc",
+    "Isolation": "",
+    "CpuShares": 0,
+    "Memory": 1073741824,
+    "NanoCpus": 2000000000,
+    "CgroupParent": "",
+    "BlkioWeight": 0,
+    "BlkioWeightDevice": [],
+    "BlkioDeviceReadBps": [],
+    "BlkioDeviceWriteBps": [],
+    "BlkioDeviceReadIOps": [],
+    "BlkioDeviceWriteIOps": [],
+    "CpuPeriod": 0,
+    "CpuQuota": 0,
+    "CpuRealtimePeriod": 0,
+    "CpuRealtimeRuntime": 0,
+    "CpusetCpus": "",
+    "CpusetMems": "",
+    "Devices": [],
+    "DeviceCgroupRules": null,
+    "DeviceRequests": null,
+    "MemoryReservation": 0,
+    "MemorySwap": 2147483648,
+    "MemorySwappiness": null,
+    "OomKillDisable": null,
+    "PidsLimit": 128,
+    "Ulimits": null,
+    "CpuCount": 0,
+    "CpuPercent": 0,
+    "IOMaximumIOps": 0,
+    "IOMaximumBandwidth": 0,
+    "MaskedPaths": [
+      "/proc/acpi",
+      "/proc/asound",
+      "/proc/interrupts",
+      "/proc/kcore",
+      "/proc/keys",
+      "/proc/latency_stats",
+      "/proc/sched_debug",
+      "/proc/scsi",
+      "/proc/timer_list",
+      "/proc/timer_stats",
+      "/sys/devices/virtual/powercap",
+      "/sys/firmware"
+    ],
+    "ReadonlyPaths": [
+      "/proc/bus",
+      "/proc/fs",
+      "/proc/irq",
+      "/proc/sys",
+      "/proc/sysrq-trigger"
+    ]
+  },
+  "cleanup": {
+    "returncode": 0,
+    "stdout": "libration-migration-cure-d7d93de9e252\n",
+    "stderr": ""
+  }
+}

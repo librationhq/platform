@@ -1,0 +1,11 @@
+{
+  "configured": "6B549577-EDF9-45BA-8DB1-81E913EE8573",
+  "prepared_target": "6B549577-EDF9-45BA-8DB1-81E913EE8573",
+  "review_status": 200,
+  "final_status": 200,
+  "final_body": "{\"format\":\"campus-send-result/v1\",\"act\":\"freeze\",\"target\":{\"tenant_id\":\"6B549577-EDF9-45BA-8DB1-81E913EE8573\",\"campus_name\":\"Fictional Fresh Campus\"},\"episode\":{\"episode_id\":\"836c149c-0ef5-49de-b988-c9279f9a3af7\",\"scope\":\"tenant\",\"tenant_id\":\"6B549577-EDF9-45BA-8DB1-81E913EE8573\",\"action\":\"frozen\",\"actor_ref\":\"dean-rivera\",\"reason\":\"Fictional uppercase tenant qualification.\",\"at\":\"2026-09-14T16:50:36.898767+00:00\"},\"posture\":{\"sends_open\":false,\"frozen_globally\":false,\"frozen_for_campus\":true,\"thrown_by\":\"dean-rivera\",\"reason\":\"Fictional uppercase tenant qualification.\",\"at\":\"2026-09-14T16:50:36.898767Z\",\"scope\":\"tenant\",\"last_beat_at\":null}}",
+  "row_after": [
+    true
+  ],
+  "episode_count_after": 1
+}

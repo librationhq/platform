@@ -1,0 +1,15 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-row-composition-2026-09-15/reviewer-one/runtime/web
+
+ ✓ src/console/ReviewerOneRows.test.tsx > accepts all serialized actual Dispatch model rows, preserving nulls, empty refs and six microsecond digits 2ms
+ ✓ src/console/ReviewerOneRows.test.tsx > keeps all sixteen actual Escalation nullable context combinations and same-person distinct task identities 1ms
+ ✓ src/console/ReviewerOneRows.test.tsx > normalizes every UUID field without conflating page-assignment namespace or altering arbitrary context case 0ms
+ ✓ src/console/ReviewerOneRows.test.tsx > one malformed row at either end refuses the complete mixed response, including the valid opposite lane 0ms
+ ✓ src/console/ReviewerOneRows.test.tsx > dispatch whole-response refusal removes every valid row/control and preserves outside focus 31ms
+ ✓ src/console/ReviewerOneRows.test.tsx > escalations whole-response refusal removes every valid row/control and preserves outside focus 8ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  04:34:10
+   Duration  887ms (transform 104ms, setup 0ms, import 207ms, tests 45ms, environment 535ms)
+

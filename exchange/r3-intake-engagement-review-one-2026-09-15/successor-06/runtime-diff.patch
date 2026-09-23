@@ -1,0 +1,191 @@
+--- exchange/r3-intake-engagement-2026-09-15/iterations/iteration-03/files/packages/spine/intake/damper.py
++++ exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/damper.py
+@@ -1024,11 +1024,11 @@
+                     cur.execute('SELECT affirmative_request,lexical_hit FROM spine.intake_receipts '
+                                 'WHERE tenant_id=%s AND receipt_id=%s', (tenant_id,receipt_id))
+                     affirmative,lexical = cur.fetchone()
+                 landed,queued = window_counts(conn,tenant_id=tenant_id,source_channel=channel)
+                 burst = 0
+-                if fields['verification_tier']=='unverified' and landed+queued<cap and not (affirmative or lexical):
++                if fields['verification_tier']=='unverified' and landed+queued<cap and not lexical:
+                     burst = record_content_key(conn,tenant_id=tenant_id,source_channel=channel,
+                                                key=content_key(fields['content_text']))
+                 damped = fields['verification_tier']=='unverified' and (
+                     landed+queued>=cap or burst>BURST['identical_tolerance'])
+                 if damped:
+--- exchange/r3-intake-engagement-2026-09-15/iterations/iteration-03/files/packages/spine/api/app.py
++++ exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/api/app.py
+@@ -618,11 +618,10 @@
+                         # it 'direct' (the typed-web-form word) on the one
+                         # channel where sender identity is unverified would
+                         # be a false provenance.
+                         "chain": "relay",
+                         "endpoint_matched": bool(matched)})
+-    hit = tripwire_hit(body.body)
+     elevated = _safety_line_elevated()
+     disposition = ("admitted" if out["disposition"] == "admitted"
+                    else "queued")
+     received = ("Your report was received. Its admission status is unavailable."
+                 if out["admission_state"] == "unavailable" else
+@@ -633,11 +632,13 @@
+     # The REDIRECT (a tripwire hit or a reserved word — a fact about the
+     # message) is distinct from the BREAKER being open (a fact about the
+     # system). Either puts the safety line first; only the message-level
+     # facts set `emergency_redirect`, which the surface reads as "this
+     # message named an emergency", never "our breaker tripped".
+-    redirect = hit or forced_redirect
++    # A same-key retry retains the actually accepted observation, including
++    # when today's lexical implementation differs from that acceptance.
++    redirect = out['emergency_redirect']
+     if redirect or elevated:
+         reply = SMS_EMERGENCY_REDIRECT + " " + received
+     else:
+         reply = received + " " + SMS_SAFETY_LINE
+     return SmsInboundOut(reply=reply, disposition=disposition,
+--- exchange/r3-intake-engagement-2026-09-15/iterations/iteration-03/files/packages/spine/triage/release.py
++++ exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/triage/release.py
+@@ -48,11 +48,11 @@
+             from packages.spine.intake.receipt_intake import is_r3_card
+             cur.execute('SELECT card_id FROM spine.cards WHERE tenant_id=%s AND card_id=%s FOR NO KEY UPDATE',
+                         (tenant_id,card_id))
+             cur.fetchone()
+             if is_r3_card(cur,tenant_id=tenant_id,card_id=card_id):
+-                raise ValueError('This receipt generation requires its current engagement handoff.')
++                raise ValueError('This report cannot use the legacy handoff confirmation.')
+             cur.execute(
+                 "UPDATE spine.cards SET overlay = 'handoff_confirmed' "
+                 "WHERE tenant_id = %s AND card_id = %s "
+                 "AND overlay = 'contact_attempted'",
+                 (tenant_id, card_id))
+--- exchange/r3-intake-engagement-2026-09-15/iterations/iteration-03/prospective/receipt_engagement.sql
++++ exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql
+@@ -79,12 +79,14 @@
+ ALTER TABLE spine.intake_overflow ADD COLUMN intake_receipt_id uuid;
+ ALTER TABLE spine.intake_overflow ADD COLUMN admission_pending boolean NOT NULL DEFAULT false;
+ ALTER TABLE spine.intake_overflow ADD COLUMN source_quarantine_id uuid;
+ ALTER TABLE spine.reports ADD COLUMN intake_receipt_id uuid;
+ ALTER TABLE spine.reports ADD COLUMN source_overflow_id uuid UNIQUE;
++ALTER TABLE spine.reports ADD COLUMN intake_transfer_xid xid8;
+ ALTER TABLE spine.staging_quarantine ADD COLUMN intake_receipt_id uuid;
+ ALTER TABLE spine.staging_quarantine ADD COLUMN intake_overflow_origin uuid;
++ALTER TABLE spine.staging_quarantine ADD COLUMN intake_transfer_xid xid8;
+ -- No FK retains raw input. Identity-bearing columns below are insert-bound.
+ CREATE UNIQUE INDEX one_receipt_report ON spine.reports(intake_receipt_id)
+     WHERE intake_receipt_id IS NOT NULL;
+ CREATE UNIQUE INDEX one_receipt_queue ON spine.intake_overflow(intake_receipt_id)
+     WHERE intake_receipt_id IS NOT NULL;
+@@ -211,10 +213,27 @@
+    AND r.content_text IS NOT DISTINCT FROM q.payload->>'content_text'
+    AND r.occurred_at IS NOT DISTINCT FROM (q.payload->>'occurred_at')::timestamptz
+    AND r.provenance=q.payload->'provenance')
+ $$;
+ 
++-- Actual top-level transaction identity, not wall time or row xmin. The
++-- latter changes across subtransactions and ordinary later updates. This
++-- insert-bound scalar contains no source text and gives no reader authority.
++CREATE FUNCTION spine.bind_intake_transfer_transaction() RETURNS trigger
++LANGUAGE plpgsql SECURITY INVOKER AS $$
++DECLARE origin_id uuid; BEGIN
++    origin_id=(to_jsonb(NEW)->>(CASE TG_TABLE_NAME WHEN 'reports' THEN 'source_overflow_id' ELSE 'intake_overflow_origin' END))::uuid;
++    NEW.intake_transfer_xid=CASE WHEN origin_id IS NULL THEN NULL ELSE pg_current_xact_id() END;
++    RETURN NEW;
++END $$;
++CREATE TRIGGER intake_transfer_transaction BEFORE INSERT ON spine.reports
++FOR EACH ROW EXECUTE FUNCTION spine.bind_intake_transfer_transaction();
++CREATE TRIGGER intake_transfer_transaction BEFORE INSERT ON spine.staging_quarantine
++FOR EACH ROW EXECUTE FUNCTION spine.bind_intake_transfer_transaction();
++ALTER TABLE spine.reports ENABLE ALWAYS TRIGGER intake_transfer_transaction;
++ALTER TABLE spine.staging_quarantine ENABLE ALWAYS TRIGGER intake_transfer_transaction;
++
+ CREATE FUNCTION spine.observe_intake_source() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$
+ DECLARE q spine.intake_overflow; k spine.staging_quarantine; r spine.intake_receipts;
+ BEGIN
+     IF TG_TABLE_NAME='intake_overflow' THEN
+         IF EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+@@ -245,34 +264,36 @@
+         END IF;
+         UPDATE spine.intake_receipts SET first_overflow_id=COALESCE(first_overflow_id,NEW.overflow_id),
+           source_kind='overflow',source_id=NEW.overflow_id WHERE tenant_id=NEW.tenant_id AND receipt_id=NEW.intake_receipt_id;
+     ELSIF TG_TABLE_NAME='reports' THEN
+         IF NEW.source_overflow_id IS NULL THEN
+-            IF NEW.intake_receipt_id IS NOT NULL THEN
++            IF NEW.intake_receipt_id IS NOT NULL OR NEW.intake_transfer_xid IS NOT NULL THEN
+                 RAISE EXCEPTION 'Receipt report requires actual source' USING ERRCODE='23514';
+             END IF;
+             RETURN NULL;
+         END IF;
+         SELECT * INTO q FROM spine.intake_overflow WHERE tenant_id=NEW.tenant_id AND overflow_id=NEW.source_overflow_id FOR UPDATE;
+-        IF q.overflow_id IS NULL OR NOT spine.check_report_transfer(NEW.tenant_id,q.overflow_id,NEW.report_id) THEN
++        IF NEW.intake_transfer_xid IS DISTINCT FROM pg_current_xact_id()
++           OR q.overflow_id IS NULL OR NOT spine.check_report_transfer(NEW.tenant_id,q.overflow_id,NEW.report_id) THEN
+             RAISE EXCEPTION 'Intake transfer does not match its source' USING ERRCODE='23514';
+         END IF;
+         IF NEW.intake_receipt_id IS NOT NULL THEN
+             UPDATE spine.intake_receipts SET source_kind='report',source_id=NEW.report_id,
+               report_id=NEW.report_id,original_card_id=NEW.origin_card_id
+              WHERE tenant_id=NEW.tenant_id AND receipt_id=NEW.intake_receipt_id;
+             PERFORM spine.lock_receipt_cards(NEW.tenant_id,NEW.intake_receipt_id);
+         END IF;
+     ELSE
+         IF NEW.intake_overflow_origin IS NULL THEN
+-            IF NEW.intake_receipt_id IS NOT NULL THEN
++            IF NEW.intake_receipt_id IS NOT NULL OR NEW.intake_transfer_xid IS NOT NULL THEN
+                 RAISE EXCEPTION 'Receipt quarantine requires actual source' USING ERRCODE='23514';
+             END IF;
+             RETURN NULL;
+         END IF;
+         SELECT * INTO q FROM spine.intake_overflow WHERE tenant_id=NEW.tenant_id AND overflow_id=NEW.intake_overflow_origin FOR UPDATE;
+-        IF q.overflow_id IS NULL OR NEW.intake_receipt_id IS DISTINCT FROM q.intake_receipt_id
++        IF NEW.intake_transfer_xid IS DISTINCT FROM pg_current_xact_id()
++           OR q.overflow_id IS NULL OR NEW.intake_receipt_id IS DISTINCT FROM q.intake_receipt_id
+            OR NEW.staging_row IS DISTINCT FROM jsonb_build_object('source','spine.intake_overflow','overflow_id',q.overflow_id::text,'payload',q.payload) THEN
+             RAISE EXCEPTION 'Intake transfer does not match its source' USING ERRCODE='23514';
+         END IF;
+         IF NEW.intake_receipt_id IS NOT NULL THEN
+             UPDATE spine.intake_receipts SET source_kind='quarantine',source_id=NEW.quarantine_id
+@@ -326,13 +347,28 @@
+     rid=OLD.intake_receipt_id;
+     IF TG_OP='UPDATE' THEN
+         IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id OR NEW.intake_receipt_id IS DISTINCT FROM rid
+            OR (TG_TABLE_NAME='intake_overflow' AND (to_jsonb(NEW)->'overflow_id' IS DISTINCT FROM to_jsonb(OLD)->'overflow_id' OR to_jsonb(NEW)->'source_quarantine_id' IS DISTINCT FROM to_jsonb(OLD)->'source_quarantine_id'))
+            OR (TG_TABLE_NAME='reports' AND to_jsonb(NEW)->'source_overflow_id' IS DISTINCT FROM to_jsonb(OLD)->'source_overflow_id')
++           OR (TG_TABLE_NAME<>'intake_overflow' AND to_jsonb(NEW)->'intake_transfer_xid' IS DISTINCT FROM to_jsonb(OLD)->'intake_transfer_xid')
+            OR (TG_TABLE_NAME='staging_quarantine' AND (to_jsonb(NEW)->'quarantine_id' IS DISTINCT FROM to_jsonb(OLD)->'quarantine_id' OR to_jsonb(NEW)->'intake_overflow_origin' IS DISTINCT FROM to_jsonb(OLD)->'intake_overflow_origin')) THEN
+             RAISE EXCEPTION 'Intake source identity cannot change' USING ERRCODE='23514';
+         END IF;
++    END IF;
++    IF TG_OP='DELETE' THEN changed=true;
++    ELSIF TG_TABLE_NAME='reports' THEN
++        changed=(NEW.reporter_ref,NEW.content_text,NEW.occurred_at,NEW.provenance,NEW.source_channel,NEW.verification_tier)
++            IS DISTINCT FROM (OLD.reporter_ref,OLD.content_text,OLD.occurred_at,OLD.provenance,OLD.source_channel,OLD.verification_tier);
++    ELSIF TG_TABLE_NAME='intake_overflow' THEN changed=NEW.payload IS DISTINCT FROM OLD.payload;
++    ELSE changed=NEW.staging_row IS DISTINCT FROM OLD.staging_row;
++    END IF;
++    -- A SET CONSTRAINTS flush cannot release this immediate origin-transaction
++    -- guard. Reconciliation metadata is allowed; later lawful raw cleanup is
++    -- still allowed, and then makes comparison unavailable below.
++    IF changed AND TG_TABLE_NAME<>'intake_overflow'
++       AND (to_jsonb(OLD)->>'intake_transfer_xid')::xid8=pg_current_xact_id() THEN
++        RAISE EXCEPTION 'Intake transfer raw destination must survive its transaction' USING ERRCODE='23514';
+     END IF;
+     IF rid IS NOT NULL THEN
+         PERFORM spine.receipt_rc();
+         PERFORM 1 FROM spine.intake_receipts WHERE tenant_id=OLD.tenant_id AND receipt_id=rid FOR UPDATE;
+         IF TG_TABLE_NAME='reports' AND TG_OP='UPDATE' THEN
+@@ -342,16 +378,10 @@
+                 FOR c IN SELECT DISTINCT x FROM unnest(ARRAY[OLD.card_id,NEW.card_id]) x ORDER BY x LOOP
+                     PERFORM 1 FROM spine.cards WHERE tenant_id=OLD.tenant_id AND card_id=c FOR NO KEY UPDATE;
+                     IF NOT FOUND THEN RAISE EXCEPTION 'Receipt subject is unavailable' USING ERRCODE='23514'; END IF;
+                 END LOOP;
+             END IF;
+-            changed=(NEW.reporter_ref,NEW.content_text,NEW.occurred_at,NEW.provenance,NEW.source_channel,NEW.verification_tier)
+-                IS DISTINCT FROM (OLD.reporter_ref,OLD.content_text,OLD.occurred_at,OLD.provenance,OLD.source_channel,OLD.verification_tier);
+-        ELSIF TG_OP='UPDATE' THEN
+-            changed=CASE TG_TABLE_NAME WHEN 'intake_overflow' THEN to_jsonb(NEW)->'payload' IS DISTINCT FROM to_jsonb(OLD)->'payload'
+-                     ELSE to_jsonb(NEW)->'staging_row' IS DISTINCT FROM to_jsonb(OLD)->'staging_row' END;
+-        ELSE changed=true;
+         END IF;
+         -- A completed transfer changes the pointer before source removal.
+         -- A later raw cleanup/mutation is lawful but comparison cannot revive.
+         IF changed THEN
+             UPDATE spine.intake_receipts SET comparison_available=false

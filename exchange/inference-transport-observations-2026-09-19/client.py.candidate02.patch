@@ -1,0 +1,389 @@
+--- exchange/inference-transport-observations-2026-09-19/candidate01/client.py
++++ exchange/inference-transport-observations-2026-09-19/candidate02/client.py
+@@ -80,7 +80,7 @@
+ import http.client
+ import json
+ from collections import namedtuple
+-from dataclasses import dataclass
++from dataclasses import dataclass, replace
+ import socket
+ import threading
+ import time
+@@ -209,6 +209,7 @@
+     invalid_usage_fields: tuple[str, ...]
+     overflow_usage_fields: tuple[str, ...]
+     answer_chars: int
++    cleanup_error_code: str | None = None
+ 
+     def __post_init__(self):
+         if type(self.protocol) is not str or self.protocol not in {"anthropic", "openai_compat", "unknown"}:
+@@ -217,6 +218,8 @@
+             raise ValueError("facts.exit_code: invalid code")
+         if self.error_code is not None and (type(self.error_code) is not str or self.error_code not in ERROR_CODES):
+             raise ValueError("facts.error_code: invalid code")
++        if self.cleanup_error_code is not None and (type(self.cleanup_error_code) is not str or self.cleanup_error_code != "watchdog_cleanup"):
++            raise ValueError("facts.cleanup_error_code: invalid code")
+         for field in ("frame_count", "stream_bytes", "empty_identity_count", "invalid_identity_count", "answer_chars"):
+             _integer(getattr(self, field), "facts." + field)
+         _integer(self.identity_count, "facts.identity_count", maximum=MAX_IDENTITY_OBSERVATIONS)
+@@ -294,6 +297,49 @@
+                  observation: WireObservation | None = None):
+         super().__init__("stream_truncated")
+         self.observation = observation
++
++
++class _WireObject(dict):
++    """Ephemeral parser node retaining duplicate pairs only for safety markers."""
++    def __init__(self, pairs):
++        super().__init__(pairs)
++        self.pairs = tuple(pairs)
++
++
++def _wire_values(obj, key):
++    if isinstance(obj, _WireObject):
++        return tuple(value for name, value in obj.pairs if name == key)
++    return ()
++
++
++def _ambiguous_refusals(obj, protocol):
++    """Presence of a documented marker survives rejection of ambiguous JSON.
++
++    No ambiguous identity, usage or output becomes accepted data. Paths stay
++    protocol-specific; an arbitrary occurrence of a word is never a refusal.
++    """
++    markers = set()
++    if protocol == "anthropic":
++        for kind in _wire_values(obj, "type"):
++            if kind == "message_delta":
++                for delta in _wire_values(obj, "delta"):
++                    if any(v == "refusal" for v in _wire_values(delta, "stop_reason")):
++                        markers.add("anthropic_stop_reason_refusal")
++            if kind == "message_start":
++                for message in _wire_values(obj, "message"):
++                    if any(v == "refusal" for v in _wire_values(message, "stop_reason")):
++                        markers.add("anthropic_stop_reason_refusal")
++    elif protocol == "openai_compat":
++        for choices in _wire_values(obj, "choices"):
++            if not isinstance(choices, list):
++                continue
++            for choice in choices:
++                if any(v == "content_filter" for v in _wire_values(choice, "finish_reason")):
++                    markers.add("openai_content_filter")
++                for delta in _wire_values(choice, "delta"):
++                    if any(isinstance(v, str) and v for v in _wire_values(delta, "refusal")):
++                        markers.add("openai_delta_refusal")
++    return markers
+ 
+ 
+ class _Observer:
+@@ -369,12 +415,28 @@
+         if self.protocol == "openai_compat" and raw.strip() == "[DONE]":
+             self.terminal_seen = True
+             return
++        duplicate = False
++        def object_pairs(pairs):
++            nonlocal duplicate
++            value = _WireObject(pairs)
++            duplicate |= len(value) != len(pairs)
++            return value
+         try:
+-            obj = json.loads(raw)
++            obj = json.loads(raw, object_pairs_hook=object_pairs)
+         except (ValueError, RecursionError):
+-            return                         # garbage is never evidence or progress
++            if self.protocol in {"anthropic", "openai_compat"}:
++                raise ProviderStreamError("invalid_frame", observation=
++                    self.freeze("invalid_frame", "invalid_frame")) from None
++            return
+         if not isinstance(obj, dict):
++            if self.protocol in {"anthropic", "openai_compat"}:
++                raise ProviderStreamError("invalid_frame", observation=
++                    self.freeze("invalid_frame", "invalid_frame"))
+             return
++        if duplicate and self.protocol in {"anthropic", "openai_compat"}:
++            self.refusals.update(_ambiguous_refusals(obj, self.protocol))
++            raise ProviderStreamError("invalid_frame", observation=
++                self.freeze("invalid_frame", "invalid_frame"))
+         if self.protocol == "anthropic":
+             kind = obj.get("type")
+             message = obj.get("message")
+@@ -457,85 +519,97 @@
+ 
+ 
+ class _Watchdog:
+-    """Enforces both deadlines against ELAPSED time, and aborts for real.
+-
+-    Its own object, not an inline timer, because `first_progress` stops
+-    mattering the moment a first token arrives and the deadline it
+-    enforces has to change at that instant — a one-shot timer armed at
+-    call time would either abort a healthy long stream or never fire.
++    """Deadline, progress and terminal ordering share one synchronization lock.
++
++    A late progress frame cannot renew an elapsed window. A terminal selection
++    stops the watchdog before its caller publishes success; the thread is joined
++    with a bounded wait. This orders local observations, not remote execution.
+     """
+-
+     def __init__(self, sock, first_progress: float, hard_timeout: float,
+                  clock=time.monotonic, started: float | None = None):
+         self._sock = sock
+         self._clock = clock
+-        # `started` is passed in so the budget COVERS THE CONNECT. Taking
+-        # it here started the clock after the handshake, which is the
+-        # window a door measured running unguarded.
+         self._started = clock() if started is None else started
+         self._first_progress = first_progress
+         self._hard_timeout = hard_timeout
+-        self._progressed = False
+         self._last_progress = self._started
+         self._lock = threading.Lock()
+         self.cause: str | None = None
+         self._stop = threading.Event()
+         self._thread = threading.Thread(target=self._watch, daemon=True,
+                                         name="u-client-watchdog")
++        self._thread_started = False
+ 
+     def start(self) -> None:
+         self._thread.start()
+-
+-    def progressed(self) -> None:
+-        """Reset the liveness window. NOT a one-shot flag.
+-
+-        A door named the real defect: the budget was doing two jobs. As
+-        a one-shot, the first frame bought the whole hard timeout — so a
+-        provider that said `message_start` and then pinged forever rode
+-        30s. As a RESETTING window it does the job §5.1 actually
+-        describes: the provider must keep streaming something real, and
+-        the hard timeout remains the total cap. Silent or ping-only
+-        still dies at the budget; a legitimately slow answer that keeps
+-        emitting documented frames does not.
+-        """
++        self._thread_started = True
++
++    def _deadline_locked(self):
++        hard = self._started + self._hard_timeout
++        live = self._last_progress + self._first_progress
++        return (live, "first_progress") if live < hard else (hard, "hard_timeout")
++
++    def _expire_locked(self):
++        deadline, cause = self._deadline_locked()
++        if not self._stop.is_set() and self._clock() >= deadline:
++            self.cause = cause
++            self._stop.set()
++        return deadline
++
++    def _shutdown(self):
++        try:
++            self._sock.shutdown(socket.SHUT_RDWR)
++        except OSError:
++            pass
++
++    def check(self):
+         with self._lock:
+-            self._progressed = True
+-            self._last_progress = self._clock()
+-
+-    def _deadline(self) -> tuple[float, str]:
++            self._expire_locked()
++            cause = self.cause
++        if cause is not None:
++            self._shutdown()
++        return cause
++
++    def progressed(self):
+         with self._lock:
+-            hard = self._started + self._hard_timeout
+-            live = self._last_progress + self._first_progress
+-            # The TOTAL cap always wins; within it, the provider must
+-            # keep proving it is alive.
+-            if live < hard:
+-                return live, "first_progress"
+-            return hard, "hard_timeout"
+-
+-    def _watch(self) -> None:
+-        while not self._stop.is_set():
+-            deadline, cause = self._deadline()
+-            remaining = deadline - self._clock()
+-            if remaining <= 0:
+-                self.cause = cause
+-                # SHUTDOWN, not close: this is what makes the blocked
+-                # recv in the calling thread RAISE. Closing alone can
+-                # leave it parked on a file descriptor nobody will
+-                # feed.
+-                try:
+-                    self._sock.shutdown(socket.SHUT_RDWR)
+-                except OSError:
+-                    pass                    # already gone; nothing owed
++            self._expire_locked()
++            if not self._stop.is_set():
++                self._last_progress = self._clock()
++            cause = self.cause
++        if cause is not None:
++            self._shutdown()
++        return cause
++
++    def complete(self):
++        with self._lock:
++            self._expire_locked()
++            self._stop.set()
++            cause = self.cause
++        if cause is not None:
++            self._shutdown()
++        self._thread.join(timeout=0.25)
++        return cause, not self._thread.is_alive()
++
++    def _watch(self):
++        while True:
++            with self._lock:
++                deadline = self._expire_locked()
++                stopped = self._stop.is_set()
++                cause = self.cause
++                remaining = deadline - self._clock()
++            if cause is not None:
++                self._shutdown()
++            if stopped:
+                 return
+-            # Re-check often enough that a first token arriving late in
+-            # the first-progress window still moves the deadline before
+-            # the old one fires.
+-            self._stop.wait(min(remaining, 0.05))
++            self._stop.wait(min(max(remaining, 0), 0.05))
+ 
+     def cancel(self) -> bool:
+-        self._stop.set()
+-        self._thread.join(timeout=0.25)
+-        return not self._thread.is_alive()
++        with self._lock:
++            self._stop.set()
++        if self._thread_started:
++            self._thread.join(timeout=0.25)
++            return not self._thread.is_alive()
++        return True
+ 
+ 
+ def anthropic_is_progress(data: str) -> bool:
+@@ -701,6 +775,8 @@
+         if isinstance(delta.get("reasoning_content"), str) \
+                 and delta["reasoning_content"]:
+             return True
++        if isinstance(delta.get("refusal"), str) and delta["refusal"]:
++            return True
+         if delta.get("tool_calls"):
+             return True
+     return False
+@@ -778,14 +854,20 @@
+     conn = dog = None
+     chunks: list[str] = []
+     error_code = "request_encoding"
++    terminal_error = None
++    started = time.monotonic()
+     try:
+         # Capture caller-owned mutable request values before connect/any I/O.
+         request_bytes = json.dumps(body).encode("utf-8")
+         request_headers = {**headers, "accept": "text/event-stream"}
+         cls = http.client.HTTPSConnection if tls else http.client.HTTPConnection
+-        started = time.monotonic()
+-        conn = cls(host, port, timeout=_socket_timeout(
+-            first_progress_seconds, hard_timeout_seconds))
++        deadline = started + min(first_progress_seconds, hard_timeout_seconds)
++        remaining = deadline - time.monotonic()
++        if remaining <= 0:
++            cause = "first_progress" if first_progress_seconds < hard_timeout_seconds else "hard_timeout"
++            raise CallAborted(cause, observation=observer.freeze(cause))
++        conn = cls(host, port, timeout=min(remaining, _socket_timeout(
++            first_progress_seconds, hard_timeout_seconds)))
+         error_code = "socket_error"
+         conn.connect()
+         conn.auto_open = 0  # http.client.send refuses a second implicit connect
+@@ -793,6 +875,9 @@
+         dog = _Watchdog(conn.sock, first_progress_seconds,
+                         hard_timeout_seconds, started=started)
+         dog.start()
++        cause = dog.check()
++        if cause is not None:
++            raise CallAborted(cause, observation=observer.freeze(cause))
+         conn.request("POST", path, body=request_bytes, headers=request_headers)
+         resp = conn.getresponse()
+         observer.http_status = resp.status
+@@ -831,36 +916,53 @@
+             chunks.append(data)
+             error_code = "callback_error"
+             if adapter.is_progress(data):
+-                dog.progressed()
++                cause = dog.progressed()
++                if cause is not None:
++                    raise CallAborted(cause, observation=observer.freeze(cause))
+                 on_progress()
+             error_code = "socket_error"
+             if adapter.is_terminal(data):
+                 observer.terminal_seen = True
+                 done = True
+                 break
+-        if dog.cause is not None:
+-            raise CallAborted(dog.cause, observation=observer.freeze(dog.cause))
++        cause, clean = dog.complete()
++        if cause is not None:
++            observation = observer.freeze(cause)
++            if not clean:
++                observation = replace(observation, facts=replace(
++                    observation.facts, cleanup_error_code="watchdog_cleanup"))
++            raise CallAborted(cause, observation=observation)
++        if not clean:
++            observation = observer.freeze("transport_error", "watchdog_cleanup")
++            raise ProviderStreamError("watchdog_cleanup", observation=replace(
++                observation, facts=replace(observation.facts,
++                    cleanup_error_code="watchdog_cleanup")))
+         if not done:
+             raise StreamTruncated(observation=observer.freeze("truncated"))
+         if observer.unsupported_fallback:
+             raise ProviderStreamError("unsupported_fallback", observation=
+                 observer.freeze("provider_error", "unsupported_fallback"))
+         return {"events": chunks, "observation": observer.freeze("complete")}
+-    except (CallAborted, ProviderHTTPError, ProviderStreamError, StreamTruncated):
++    except (CallAborted, ProviderHTTPError, ProviderStreamError, StreamTruncated) as exc:
+         chunks.clear()
++        terminal_error = exc
++        if exc.observation is None:  # e.g. an unqualified legacy callback
++            exc.observation = observer.freeze("transport_error", "callback_error")
+         raise
+     except Exception as exc:
+         chunks.clear()
+         if dog is not None and dog.cause is not None:
+-            raise CallAborted(dog.cause, observation=observer.freeze(dog.cause)) from None
+-        if isinstance(exc, http.client.IncompleteRead):
+-            raise StreamTruncated(observation=observer.freeze("truncated")) from None
+-        if isinstance(exc, (TimeoutError, socket.timeout)) and dog is None:
+-            error_code = "connect_timeout"
+-        elif isinstance(exc, http.client.HTTPException):
+-            error_code = "http_protocol_error"
+-        raise ProviderStreamError(error_code, observation=
+-            observer.freeze("transport_error", error_code)) from None
++            terminal_error = CallAborted(dog.cause, observation=observer.freeze(dog.cause))
++        elif isinstance(exc, http.client.IncompleteRead):
++            terminal_error = StreamTruncated(observation=observer.freeze("truncated"))
++        else:
++            if isinstance(exc, (TimeoutError, socket.timeout)) and dog is None:
++                error_code = "connect_timeout"
++            elif isinstance(exc, http.client.HTTPException):
++                error_code = "http_protocol_error"
++            terminal_error = ProviderStreamError(error_code, observation=
++                observer.freeze("transport_error", error_code))
++        raise terminal_error from None
+     finally:
+         clean = True
+         try:
+@@ -871,5 +973,12 @@
+                 conn.close()
+         if not clean:
+             chunks.clear()
+-            raise ProviderStreamError("watchdog_cleanup", observation=
+-                observer.freeze("transport_error", "watchdog_cleanup")) from None
++            if terminal_error is not None:
++                observation = terminal_error.observation
++                terminal_error.observation = replace(observation, facts=replace(
++                    observation.facts, cleanup_error_code="watchdog_cleanup"))
++            else:
++                observation = observer.freeze("transport_error", "watchdog_cleanup")
++                raise ProviderStreamError("watchdog_cleanup", observation=replace(
++                    observation, facts=replace(observation.facts,
++                        cleanup_error_code="watchdog_cleanup"))) from None

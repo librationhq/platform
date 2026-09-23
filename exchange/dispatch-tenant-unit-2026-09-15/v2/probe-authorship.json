@@ -1,0 +1,12 @@
+{
+  "source_path": "exchange/dispatch-tenant-unit-2026-09-15/reviewer-one/probes.py",
+  "source_sha256": "223911ea5b8cd5d4e18a4e1501d235bf9f20b4d19aa3cda9ede8f506751a2bcb",
+  "author": "/root/approval_code_review_one",
+  "methods": [
+    "_after_wait",
+    "test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+    "test_expired_waiter_is_reauthenticated_before_other_assignee_refusal"
+  ],
+  "method_ast_unchanged": true,
+  "pool_helper": "Copied methods use pool alias to existing maintained _pooled fixture; other methods unchanged."
+}

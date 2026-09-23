@@ -1,0 +1,18 @@
+{
+  "verdict": "bounded APPROVE of exact two-target correction producer receipt candidate",
+  "subject_manifest": "6c1522ef744daf1cb8b224074c6ada1438beec60353c8d24315455fdf7a233dd",
+  "files": {
+    "independent-review.md": "bbdb40eaa31d35dab5a34516d785fe213396030cab7782abf6497afc80bb774d",
+    "prepare.py": "ce8bb465d9752c4c73aa6ea78b38252ece57e34807bc551a7056b46b7b3e14e2",
+    "source-verification.json": "b5212de943488bcb74849dce5457142f37a4c1712e0092a840bd3c7cb6fbec6f",
+    "probes.py": "26d1f24ab7bd27749105ab6664d6a19219e26ad600e520ea62bf7266b2be5376",
+    "run.py": "e0a19e50983656f68d925dd5d7fe064366c382d234451a6165f9b25b114a69cc",
+    "own-delta-patch.txt": "d1ee68e78b8273bb8e8a91ded7a20cb3d62f1af32ad464390fc072e3567b1e3d",
+    "candidate-patch.txt": "7997d9cf67f1a0ff3333591440d889317c2faf904b33a5808fc624275c551a70",
+    "launch.txt": "af559781873d9d890e6bc5f1d5239dc98c5fc65ff7e25179386dd26000a138bd",
+    "launch-02.txt": "7c34a2fbc8cf76dd9eae177fa3980c34032ebed06cf89573ba1d356288f796ea",
+    "candidate-01/pg.txt": "e7114fef798aa2e1073a969960d3b771a27069c9839d81b4e28f2fc8d23eeb64",
+    "candidate-01/summary.json": "7c34a2fbc8cf76dd9eae177fa3980c34032ebed06cf89573ba1d356288f796ea",
+    "candidate-01/inputs.json": "73fa802f2506894238553cec93aa8d5a2f28801579c2ca482ee63883a7614328"
+  }
+}

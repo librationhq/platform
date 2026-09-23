@@ -1,0 +1,17 @@
+test_correction_shape_rejections_and_engine_boundary (probes.ArtifactBoundary.test_correction_shape_rejections_and_engine_boundary) ... ok
+test_discovery_is_exact_and_nonduplicating (probes.ArtifactBoundary.test_discovery_is_exact_and_nonduplicating) ... ok
+test_legacy_json_shapes_preserve_exact_old_encoder (probes.ArtifactBoundary.test_legacy_json_shapes_preserve_exact_old_encoder) ... ok
+test_initial_drive_checks_artifact_then_current_epoch_before_adapter (probes.PublicPaths.test_initial_drive_checks_artifact_then_current_epoch_before_adapter) ... ok
+test_public_resume_real_freeze_then_lift_and_engine_error_propagation (probes.PublicPaths.test_public_resume_real_freeze_then_lift_and_engine_error_propagation) ... ok
+test_public_tenant_and_connection_guards_precede_malformed_refusal (probes.PublicPaths.test_public_tenant_and_connection_guards_precede_malformed_refusal) ... ok
+test_resume_malformed_snapshot_refuses_before_epoch_sql_without_changes (probes.PublicPaths.test_resume_malformed_snapshot_refuses_before_epoch_sql_without_changes) ... ok
+test_other_record_shapes_preserve_later_work_and_exact_refusals (packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_other_record_shapes_preserve_later_work_and_exact_refusals) ... ok
+test_z_missing_link_rule_is_record_local_not_a_worker_abort (packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_z_missing_link_rule_is_record_local_not_a_worker_abort) ... ok
+test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible) ... ok
+test_public_connection_contract_refuses_before_claim (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_public_connection_contract_refuses_before_claim) ... ok
+test_preparation_exception_rolls_back_before_durable_release (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_preparation_exception_rolls_back_before_durable_release) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 48.506s
+
+OK

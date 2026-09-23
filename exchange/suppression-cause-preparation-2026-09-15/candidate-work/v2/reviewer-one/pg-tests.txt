@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/v2/reviewer-one/pg_probe.py", line 12, in <module>
+    r=inspect()
+      ^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/v2/reviewer-one/pg_probe.py", line 10, in inspect
+    if r.returncode and 'no such object' not in r.stderr.lower() and 'no such container' not in r.stderr.lower():raise RuntimeError(r.stderr)
+                                                                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: permission denied while trying to connect to the docker API at unix:///Users/deepankerseth/.docker/run/docker.sock
+

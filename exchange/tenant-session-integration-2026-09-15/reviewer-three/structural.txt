@@ -1,0 +1,23 @@
+test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (bounded_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE — ... FAIL
+
+======================================================================
+FAIL: test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (bounded_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE —
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_suite_integrity.py", line 343, in test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE
+    self.assertEqual(
+AssertionError: Lists differ: ['test_session_transactions.py::SessionTransactions'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'test_session_transactions.py::SessionTransactions'
+
+- ['test_session_transactions.py::SessionTransactions']
++ [] : a TestCase reads the database but never calls `start_db()`, so it runs on whatever database the PREVIOUS class left — and WHICH class that is depends on the shard count. That makes a green gate a claim about the partition rather than about the code, and it makes the suite's shared fictional endpoints (19 of 77 are claimed by more than one module) a live collision instead of a harmless one. Give the class its own `start_db()`
+
+----------------------------------------------------------------------
+Ran 1 test in 0.004s
+
+FAILED (failures=1)

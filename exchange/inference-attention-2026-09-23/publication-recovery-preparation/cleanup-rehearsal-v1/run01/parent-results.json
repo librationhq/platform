@@ -1,0 +1,4305 @@
+{
+  "passed": true,
+  "container": "libration-source-fence-3a956140532349fa9bd645256e8698d0",
+  "owner_label": "3a956140532349fa9bd645256e8698d0",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "interrupted_by": [],
+  "child_spawned": true,
+  "child_reaped": true,
+  "runner_sha256": "97310f5dd7e3d879fd93d194b3183e61ae21ca08b830411bd7e87aec66a5766a",
+  "preflight_result_sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132",
+  "selection_sha256": "a09a318157e929b4db16a021de3115f72ec28d98c6c256c918c45533b547baec",
+  "runtime_sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946",
+  "applied_sql": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0001_tenants_and_rls.sql",
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0003_cards_and_tuple.sql",
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0005_releases.sql",
+      "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0006_approvals_and_projections.sql",
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0007_retention_and_residue.sql",
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0008_intake_read_paths.sql",
+      "sha256": "e7ab9fc9f85551f4c9772e31b47c1dede8186f8ac48fda89b93100f9a8b77da0"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0009_anchor_resolution.sql",
+      "sha256": "a4456dfa6edbc3a4c3d10fba7a8eb08ec758ab41acaea4fe9e4e045e092e6096"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0010_overflow_channel.sql",
+      "sha256": "782076fd640ddfa1bcc3df2b619a83983ef495364a6849681b703f6b7494593b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0011_content_keys.sql",
+      "sha256": "abae4d1765b3be034af017958c94a7671b49dac2d988fe7aab7a2476d24fec0f"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0012_burst_deferral.sql",
+      "sha256": "93199a753bd759885803fddeca16f7407781f603b073855081a71a8d5dbb8c6e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0013_triage_floor.sql",
+      "sha256": "9f4c4cf97f954af41be201affd275a1be6a335e2c94b3881641677da3933c49f"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0014_triage_read_paths.sql",
+      "sha256": "ad486a8972902e4c6bfdb680fda1c79b1adec3f64f42c8f18942237e52d31663"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0015_console_read_path.sql",
+      "sha256": "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0016_queue_is_cards.sql",
+      "sha256": "2b032394d93069ca2837992d4b46a59e98c0ec2ca37c6956279ab0ba0153e153"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0017_console_definer_view.sql",
+      "sha256": "39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0018_one_triage_order.sql",
+      "sha256": "d16831f5081dca95e06a3d74d3a431ab23799b6b3f225d16bdfa2c11c5b46f93"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0019_queue_honesty.sql",
+      "sha256": "9b45fad4a2fd2f5cb867a3e01afa37f02a36313e7ffdfb62a1bd3e9226e88360"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0020_overflow_is_visible.sql",
+      "sha256": "404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0021_shred_from_the_record.sql",
+      "sha256": "d09946a123862d782f3092e3c7461298a28f48eec4f7f91c44034c1f68b239e7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0022_no_phantom_cards.sql",
+      "sha256": "425d4d8d26edf7a7209ef4ee35cff339746a7ab6fcad493a433926b27cbf7fd3"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0023_backlog_says_deferred.sql",
+      "sha256": "93241700819b84699ee5c2f4f5f62d1cf190cd3c71a0e89b9219b4d36120ab7c"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0024_the_queue_filters_early.sql",
+      "sha256": "8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0025_raw_is_not_understood.sql",
+      "sha256": "4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0026_declined_is_not_understood.sql",
+      "sha256": "41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0027_the_comment_says_four_states.sql",
+      "sha256": "2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0028_the_evidence_and_its_read_time_shield.sql",
+      "sha256": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0029_the_shield_learns_about_shredding.sql",
+      "sha256": "b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0030_the_shred_follows_the_ancestry.sql",
+      "sha256": "aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0031_the_graph_release.sql",
+      "sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0032_the_synthetic_campus_graph.sql",
+      "sha256": "ad67058ffdedc9c67c31db68bfabcb6970140676591952ee3c722f8e4952f41e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0033_the_quarantine_follows_the_edges.sql",
+      "sha256": "c7027e4890a918aa7e6d5a9d33bf7b375706915bfc5a43850408fdc882447b4f"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0034_the_type_gate_survives_replica_mode.sql",
+      "sha256": "9f4ec30d7c435e37884b8ffacee77398856f9e9131e619926bb420c19a19f166"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0035_the_ri_hardening_becomes_a_law.sql",
+      "sha256": "ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0036_the_class_gate_the_law_actually_names.sql",
+      "sha256": "96e19269e7f879068704e23e3e24c3a7b148a74a66236f1dd6aac27da52b2ad5"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0037_the_third_companion_and_a_real_confidence.sql",
+      "sha256": "5e5c8ffce8b9f498fafba0502f0a2a9b135b962a52b6779e133cdff1ddb38f5e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql",
+      "sha256": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0039_in_force_means_most_recently_ratified.sql",
+      "sha256": "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0040_the_work_order_store.sql",
+      "sha256": "5ae9afc095d9761f99d85b39ae8568169f9b69b0e4388dc8b52a0dc7246c05f2"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0041_the_coherence_law_walked_back_in.sql",
+      "sha256": "657cef69ecb7711750b0b34d2f3d272e49b96c0f942776e01a6f6fcf42362478"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0042_an_abandoned_draft_never_crossed.sql",
+      "sha256": "bb699048593a803f53c3dc99b7cab01543b45f9d81c7dcf73503567a8e152abe"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0043_a_node_id_is_a_name_and_two_corrections.sql",
+      "sha256": "f81c21f57ac54a36ecb286d05756b8901f4373f9e1bcd7e50a6be10e3fcfb48a"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0044_the_cure_recreated_its_own_defect_one_field_over.sql",
+      "sha256": "fa76f65c92a5ebeb25edde9b73ffa8c7371b3abc2e2f0b113ddb7a7f4c1227cc"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0045_one_law_both_engines_read_the_same.sql",
+      "sha256": "38ffee5c77e746bdc3cb22d5e382e2711f6a1ad70a05786e491f95d25ee86e2a"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0046_the_hardening_stops_naming_its_tables.sql",
+      "sha256": "277e59d24400dce5d045e09480c5f2ac4033a05a71cecb12833d94395c1db9fa"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0047_the_hardening_stops_naming_its_schema.sql",
+      "sha256": "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0048_the_assignment_and_the_restraint.sql",
+      "sha256": "34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0049_the_incumbent_and_the_person_i_left_out.sql",
+      "sha256": "d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0050_the_memberships_mirror.sql",
+      "sha256": "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0051_the_map_assembled_across_relations.sql",
+      "sha256": "e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0052_the_expansion_law_reaches_its_reader.sql",
+      "sha256": "ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0053_the_replace_erased_what_0033_warned_about.sql",
+      "sha256": "dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0054_a_declaration_is_the_members_own.sql",
+      "sha256": "c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql",
+      "sha256": "40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0056_one_live_declaration_per_thing.sql",
+      "sha256": "3e97c0536da8d59e5fd98b7f0918b60668a7c0377096e6f15158ac9e98d1c53b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0057_the_snapshot_says_what_it_counts.sql",
+      "sha256": "9e0c07cff6ee617ff33a2233d866cebc30647511b8e2cce43bda6d855768a218"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0058_the_digest_binds_the_recipient_set.sql",
+      "sha256": "2a688b0dff1ea1fa630b9bc9276f9609a5abda2a284d84cb9583bca77e943e8e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0059_the_threshold_set_and_what_the_digest_does_not_cover.sql",
+      "sha256": "e340c11b2103b7d116f7ad27537bb7e448c31a0821a1ec5dc789988f45dbc2ad"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0060_the_ratified_thresholds_are_named_not_denied.sql",
+      "sha256": "d97c2bb6ee14a8dff6419028d5261ee406a02e784c33da1f2ea23d4ffddb9cf2"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0061_the_quotation_is_the_whole_row.sql",
+      "sha256": "ddd2fca170d53980473399c1d0cd722f3c9c80fcadac4e8b338c4b9bedfe40f8"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0062_the_content_law_is_total.sql",
+      "sha256": "9080ec1ab9358d179234ea0046bbe95560140982dcabc29ce2e9ed3438e45713"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0063_what_the_alphabet_does_and_what_it_does_not.sql",
+      "sha256": "7243f2b51660dc23560fad9bd982bc79953c644c4a71db30ca11cc316192e6ba"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0064_one_live_token_per_authorization.sql",
+      "sha256": "97a11fc62ad84691489841bbda91df76defc36caef8b99f7191a78f66c619030"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0065_the_token_inherits_postgres_rendering.sql",
+      "sha256": "c8dadc6f8106934042df69da0d441b60b52b96fcfbcc0bd065475121858ebd6d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0066_the_breaker_holds_state.sql",
+      "sha256": "47d8b6669489c9bca22de3e2e9ca8d94acb1141fd566e0b1d1bef8601550363b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql",
+      "sha256": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql",
+      "sha256": "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0069_the_machine_can_finally_reach_a_person.sql",
+      "sha256": "412c36d31251ce736210d897c2495126106df5491869bf8f33704365971c04e4"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0070_one_delivery_truth_with_its_guards.sql",
+      "sha256": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql",
+      "sha256": "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql",
+      "sha256": "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql",
+      "sha256": "60b25ab7048f2a4b6e82313fc444bb5c62c45644212daa72424246ad3aeb8a19"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0074_the_columns_say_only_what_a_fetch_can_prove.sql",
+      "sha256": "b684cd3f772d8c0b49a0ba33dbc2659770ac45f0e6b55847ff2a3c8f67b29a2b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql",
+      "sha256": "a21b2485bc4e3350290d2d155e282ef817a1ab1e95c72e218b1e2c91470d230a"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0076_the_rulings_become_rows.sql",
+      "sha256": "8a39780569379a003bf6926f994c491ece484bcca5b4e9fba827be3f1d2bf40b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql",
+      "sha256": "5d7dada3f31ab74369db1aeaffd1149ba79cd1b5a3bb6394c49c401b8347613b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql",
+      "sha256": "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0079_the_refusal_gets_its_word.sql",
+      "sha256": "aeac26da01617b3a29abe0c96420c91804d3c2363d7b1c33992e9b9006b669fb"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0080_the_model_spend_has_a_ceiling.sql",
+      "sha256": "fc6710fc7599f14e6e665da36870a73ca4dd0744d46ea7933892ee88f1f8a072"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql",
+      "sha256": "25d77f6377742a0495fa97f851f1ee091e3a68aa0189b2687c26c93369cab8bf"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql",
+      "sha256": "45397cbb2f522bf0a017b88aaeb8222588ca205a27871ff17db37a4fe7def133"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0083_the_gravest_switch_learns_who_and_why.sql",
+      "sha256": "bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0084_the_assignment_learns_its_words.sql",
+      "sha256": "1ae59c2e0cd5aab855ae352a529f15976249a5daff9deded6d7d63c1315c2559"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0085_the_six_send_classes_are_named.sql",
+      "sha256": "9ec6a6c8539a77d8eb070772f2dfccfdcf962a08473c1cb594f6ba130698d58d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql",
+      "sha256": "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+      "sha256": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql",
+      "sha256": "ed00b5a5ae506ae8fd6ada2a90f0685b2168c529d3bc01d77339385870f218c1"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0089_the_accept_moment_stops_moving.sql",
+      "sha256": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql",
+      "sha256": "a2a5b30282091f3fc95825855be3aa7980fb15dd98cc7979ef875a55062b8db7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0091_the_restore_reach_slate_becomes_rows.sql",
+      "sha256": "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0093_the_tied_throws_learn_their_order.sql",
+      "sha256": "1a04fd5a3adebb817dba93fe3da5853c83f65e1fd4c802a6fdcd4da8ee214937"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0094_the_last_inch_gets_its_word_and_its_seal.sql",
+      "sha256": "43d9b5879427f74665ef73973a86d05b0d8eda0e73e7f293c525a2ad561c0f36"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0095_the_last_inch_gets_closed_by_a_name.sql",
+      "sha256": "7921471171f1947b82ff8c86ae9875e4c316484ecdf1e23a424aa2a99f7a3527"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0096_the_staged_seals_learn_their_order.sql",
+      "sha256": "071184ae403391a3618c7ecb7b1970b83fa2e213c4d8b38b240fcc1c47fca157"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0097_one_rail_item_per_notice.sql",
+      "sha256": "d9fe925c53c1ec5bdf77e452992cd00dd510d9497108010ef8bc15be42e00600"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0098_the_heartbeat_leaves_one_honest_mark.sql",
+      "sha256": "9289227b0a9a7cc4d4a1cc52cd924109d227219a52736f346556189a7d83e0f2"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+      "sha256": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0100_the_overflow_column_learns_the_founders_sms.sql",
+      "sha256": "80db6a5a2d94f3ce2f3da871e5b5ef6bfa39d608352368cae5c1a58d4d81e5e4"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql",
+      "sha256": "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0102_the_re_admission_gets_its_word.sql",
+      "sha256": "f14279870a772302b65cfe4906752d28afd101bfcf964ed1cca4e4e8adcb9e58"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0103_the_words_a_person_reads_have_a_release.sql",
+      "sha256": "8a12db0ea898d8059aa13bab4df34a3153b18ddad151460e59d2424b80d14dbe"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0104_the_words_a_frightened_person_reads_are_his.sql",
+      "sha256": "6cad79341474312a31d582f20801d8fbf1f33a08452093a0d3b9aeb36855fe3e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0105_the_mind_is_routed_by_ratified_rows.sql",
+      "sha256": "420bed163c6123a26e63ea5872f777584cf45c2beba5b6271cfeb5326c965e98"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0106_the_signed_words_cannot_move.sql",
+      "sha256": "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0107_a_stated_line_must_be_visible.sql",
+      "sha256": "069ade751b0d016662decb5239cff286ba9e5b147edd734b9415c69a089d9af2"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0108_the_seal_carries_the_model_that_answered.sql",
+      "sha256": "7c4fc29384280dcb6dcf25596a1148a9bee50ae690f62d38f1077a965a4f2da1"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0109_a_stated_line_may_not_reverse_itself.sql",
+      "sha256": "844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0110_one_dead_letter_per_destroyed_report.sql",
+      "sha256": "74a5c599931fd9c0526759e337134b589e265a8977b4808c3dc3c7b5da9c6728"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0111_a_node_id_is_not_a_way_to_reach_a_person.sql",
+      "sha256": "7b2fce382d871924ec41716bafc17c56968a46a8fa68df42135400eb04abf161"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0113_card_deadline_floors_the_queue.sql",
+      "sha256": "0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0114_the_card_lands_before_the_mind_concludes.sql",
+      "sha256": "a9987467a1e98cb81c62515d84db2fcdb72afe95fa5f44142fd152f17ae4dce1"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0115_the_clock_over_waiting.sql",
+      "sha256": "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0116_the_role_that_rls_binds.sql",
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0117_the_meter_tells_the_truth.sql",
+      "sha256": "707b90d0cdffd4da3cc7a3b2a355f34ad254d517d5733b9f1e0dc90812490790"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0118_the_window_hour.sql",
+      "sha256": "46a58abd846625dcbf716a48edc1c79f4d830aa92b5e73b91afb31c8173b4699"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0119_the_campus_window.sql",
+      "sha256": "c1cbbdb450c09a3190bc47870a5eb1dfd8e78122ba9695ffa09497769276f1ea"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0120_the_page_lane.sql",
+      "sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0121_the_high_need_arm.sql",
+      "sha256": "d1715f8abe5c3832b7b69624919a64cd728498032273150539a7327ac37ca74c"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0122_the_assignment_grows_up.sql",
+      "sha256": "2971628e2557531e58d21a8f376342f0fcf39a04d6e0fbc7e4aec21e765541ca"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0123_the_second_ratification_names_the_first.sql",
+      "sha256": "77784553047889640c76c321754432958084be886f53de81dc4241c418958160"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "sha256": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/schema/opening_metadata.prospective.sql",
+      "sha256": "ac1cf5cfbb63ef7b14f2b7de41476298c385c6b8d23fb0b725e429b803ca650e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.prospective.sql",
+      "sha256": "c36f111c8d9deda3834abdf519ec4b2be5dab136ac4e6620795e0b88a63ee776"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+      "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/db/migrations/0125_the_switch_names_its_actual_episode.sql",
+      "sha256": "2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/db/migrations/0126_committed_cards_keep_their_holds.sql",
+      "sha256": "4c4717fae88d152fac2fafac5c9b09c1f5f9287fa4f17cbe8c85610ec217c044"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/db/migrations/0127_correction_snapshot_origin.sql",
+      "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/schema.sql",
+      "sha256": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/fixture_v3.sql",
+      "sha256": "7544fbb5c6874a24bfae53c9f849712e75db09ecb349a9b3843c2985511c60e9"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-basis-2026-09-19/candidate02/schema.sql",
+      "sha256": "c25653bba35b9b1713fbf7cb52b2c5e4b51fcb088aeb75c905cbd4a6b603e4f1"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-orchestration-2026-09-19/tests/fixture.sql",
+      "sha256": "12ce226506dac24eb32e01d81533b1a9e9ac3d02832742477f7d7676e4218e83"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/fixture.sql",
+      "sha256": "d82dbd8afbf9a37840a08d3869414e9d153f11e228d2e76e10258f507106f1e7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-basis-2026-09-19/tests/fixture.sql",
+      "sha256": "e35b651286b2fe7298273c9004ab78d3e7f69d0f0695116a9baf1dc010bb8b4c"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-qualification-store-2026-09-19/schema.sql",
+      "sha256": "8a388cfeadb4a55e740c659b465fc42ca652ec5c9bb7f035af77d1a8e5217630"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-qualification-store-2026-09-19/tests/fixture.sql",
+      "sha256": "574bbb31115d00a20a71baa5d1e5f738c0407d7a228d904a0847f265f34a5337"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/schema-v5.sql",
+      "sha256": "8319ed8e74565097be4d9afb388b5ce2775dd1be3a9d6640b06e069b269333a4"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/fixture.sql",
+      "sha256": "e66da03c7c92cce2046d036732038653708a5f7dbb5420b5516e01c78e895ed8"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-dispatch-source-2026-09-19/tests/fixture.sql",
+      "sha256": "95e35bc9fec3fc8e8bf6ce565988862ad2adf03cf6bd497ea4280e35f3220c65"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-dispatch-composition-2026-09-19/candidate01/schema.sql",
+      "sha256": "3d4e3368ccafcce299ae1188a71a33035ae91087d58371adba3af31551d414b9"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-dispatch-composition-2026-09-19/tests/fixture.sql",
+      "sha256": "5e39e53dbe12e9b6ea35694f1c9206b2e62963102cb4e05a744c6dd2ac908005"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate02/schema.sql",
+      "sha256": "2e79ea40d8c10c0e9e7693323a576c7d743b9d92330c57fc5d6fb752674b41bc"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/fixture.sql",
+      "sha256": "489d6ca3df0b9e80c869cfae7455a5bd76be6ebb516dd4cb914b5e84ad6e6a7b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-effective-spend-2026-09-20/tests/legacy-bootstrap-v2.sql",
+      "sha256": "00c67c083158044df47a95f2741dff151ae29a5f678efb904669e23c46a91a83"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/candidate01/schema.sql",
+      "sha256": "c0aa768d99901e0a5dbaea40c32cb33e57251077b276329dcdb3c6f4c1f44d84"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/fixture.sql",
+      "sha256": "9e0d1da81d0c8c26679c8d05db442825ee086c609e73bdd650b9153a4ffb3c46"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-effective-spend-2026-09-20/schema.sql",
+      "sha256": "6fd82c5361e2def47086b77b1b3e98271ecc9531a916b8898e7c10f992b49ed8"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-effective-spend-2026-09-20/tests/fixture.sql",
+      "sha256": "0cc21e0670862ac89c7eeb40bdd0b5045126b78fa351bcdaaa59e29d90798ce4"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/legacy-bootstrap-v2.sql",
+      "sha256": "09b7faf339826faf4d1bb3d24fef1fcf4160a6e530a903271824d0d076470855"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate03/schema.sql",
+      "sha256": "b9852faf293cf4b4c0969ad2b996baca5709f3d7bbcd1865274150ff524cf57a"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/fixture.sql",
+      "sha256": "04f505123e56c336c8a089a556c6875bdd1c0dad4943c436f82c97e28ac57af7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate06/schema.sql",
+      "sha256": "34809a94639e712e5e1d98910a90caf0119f5891dce6386654b3f6782efa7421"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/fixture.sql",
+      "sha256": "9814427beeecdfb6ee675c4b0017ec343b0196c208c2ecf1b5fcf06dba87ba8c"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/candidate03/schema.sql",
+      "sha256": "3eb1960f95d52cab61a437f985667e7533baf537ec5acde76057478420fdad80"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/fixture.sql",
+      "sha256": "dcffe1010d90a1853d04e3d832c98c314debd6b58f690967cce94df32024a239"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/fixture_evidence_unit.sql",
+      "sha256": "305bfe3d830c420df3304d3cef796fe89ba6f98f8ed20c7043e6a8554bc6ace0"
+    }
+  ],
+  "commands": [
+    {
+      "arguments": [
+        "ps",
+        "-a",
+        "--filter",
+        "name=^/libration-source-fence-3a956140532349fa9bd645256e8698d0$",
+        "--format",
+        "{{.ID}}"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "image",
+        "inspect",
+        "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a"
+      ],
+      "returncode": 0,
+      "stdout": "[\n    {\n        \"Id\": \"sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a\",\n        \"RepoTags\": [\n            \"pgvector/pgvector:pg18\"\n        ],\n        \"RepoDigests\": [\n            \"pgvector/pgvector@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a\"\n        ],\n        \"Comment\": \"buildkit.dockerfile.v0\",\n        \"Created\": \"2026-08-13T21:28:04.803847094Z\",\n        \"Config\": {\n            \"ExposedPorts\": {\n                \"5432/tcp\": {}\n            },\n            \"Env\": [\n                \"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/18/bin\",\n                \"GOSU_VERSION=1.19\",\n                \"LANG=en_US.utf8\",\n                \"PG_MAJOR=18\",\n                \"PG_VERSION=18.6-1.pgdg12+2\",\n                \"PGDATA=/var/lib/postgresql/18/docker\"\n            ],\n            \"Entrypoint\": [\n                \"docker-entrypoint.sh\"\n            ],\n            \"Cmd\": [\n                \"postgres\"\n            ],\n            \"Volumes\": {\n                \"/var/lib/postgresql\": {}\n            },\n            \"StopSignal\": \"SIGINT\"\n        },\n        \"Architecture\": \"arm64\",\n        \"Os\": \"linux\",\n        \"Size\": 650034909,\n        \"RootFS\": {\n            \"Type\": \"layers\",\n            \"Layers\": [\n                \"sha256:709e0d49f62206f760d5392af4f1dab26c0017f4242f3975ffe0b2ce705f42e6\",\n                \"sha256:c3830407c1d12baa88641157d51f56569be12586a351dcee9322e75bb6c12081\",\n                \"sha256:a15a70ff0ecd69cda65593a58784a08d45aee1b3862f2045fd66bbec4056c459\",\n                \"sha256:7771a0f5e6561effde4bd1004a23809b164ceaceb6f2cef8949e4d02871718a2\",\n                \"sha256:75cce217d25265392a08f5b9daa968639b4d514804bc0db43b82d625f6f65fab\",\n                \"sha256:749338446274437f85bdb7c282fec020063fc5b725d3b2921d584ec082f6a845\",\n                \"sha256:293e3cdf997ef3cbe18c0879ec4d5b05fa9217758536bf9308e313054c90547b\",\n                \"sha256:35e9b350679963910554d3c5feb443f36fced57796748c4c2769cceb5bdb7bee\",\n                \"sha256:51d7752faa687c5e3a6bb2f7cb4b79e7b1278f24d02115fff152a6ccc1bf7c08\",\n                \"sha256:036b0264eb4cde4322e88809c7a68894c67cd9efe6a7a250c889b79441d29a63\",\n                \"sha256:f3acdd57e2f5f6456af7183e52ccc73a65a64c81649f084fc7a639a80171a1da\",\n                \"sha256:e7c9c33c5b3616d1c9186adad5073c6d27abb59f62f26af3189c01872506a939\",\n                \"sha256:266651411b720b374e8fbfcc337abcd6cce3df6ee8f9c3c5b0410e6a49a6b252\",\n                \"sha256:7692124dffbaa09ebb2c1d6f2e880dd282522573d757a92d1db19279ba94160e\",\n                \"sha256:468ed845c0d5dfcbbcce6719f4b80fcd6f8ba174f72e6156f9121ba502b9bef8\"\n            ]\n        },\n        \"Metadata\": {\n            \"LastTagTime\": \"2026-09-05T18:17:39.8028858Z\"\n        },\n        \"Descriptor\": {\n            \"mediaType\": \"application/vnd.oci.image.index.v1+json\",\n            \"digest\": \"sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a\",\n            \"size\": 1609\n        },\n        \"Identity\": {\n            \"Pull\": [\n                {\n                    \"Repository\": \"docker.io/pgvector/pgvector\"\n                }\n            ]\n        }\n    }\n]\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "run",
+        "-d",
+        "--pull=never",
+        "--name",
+        "libration-source-fence-3a956140532349fa9bd645256e8698d0",
+        "--label",
+        "libration.source-fence.owner=3a956140532349fa9bd645256e8698d0",
+        "--memory=1g",
+        "--cpus=2",
+        "--pids-limit=256",
+        "-e",
+        "POSTGRES_PASSWORD=test",
+        "-p",
+        "127.0.0.1:9878:5432",
+        "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a"
+      ],
+      "returncode": 0,
+      "stdout": "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "ps",
+        "-a",
+        "--filter",
+        "name=^/libration-source-fence-3a956140532349fa9bd645256e8698d0$",
+        "--format",
+        "{{.ID}}"
+      ],
+      "returncode": 0,
+      "stdout": "070b15ab684f\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "inspect",
+        "libration-source-fence-3a956140532349fa9bd645256e8698d0"
+      ],
+      "returncode": 0,
+      "stdout": "[\n    {\n        \"Id\": \"070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3\",\n        \"Created\": \"2026-09-23T14:14:17.449766137Z\",\n        \"Path\": \"docker-entrypoint.sh\",\n        \"Args\": [\n            \"postgres\"\n        ],\n        \"State\": {\n            \"Status\": \"running\",\n            \"Running\": true,\n            \"Paused\": false,\n            \"Restarting\": false,\n            \"OOMKilled\": false,\n            \"Dead\": false,\n            \"Pid\": 4053,\n            \"ExitCode\": 0,\n            \"Error\": \"\",\n            \"StartedAt\": \"2026-09-23T14:14:17.528735679Z\",\n            \"FinishedAt\": \"0001-01-01T00:00:00Z\"\n        },\n        \"Image\": \"sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a\",\n        \"ResolvConfPath\": \"/var/lib/docker/containers/070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3/resolv.conf\",\n        \"HostnamePath\": \"/var/lib/docker/containers/070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3/hostname\",\n        \"HostsPath\": \"/var/lib/docker/containers/070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3/hosts\",\n        \"LogPath\": \"/var/lib/docker/containers/070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3/070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3-json.log\",\n        \"Name\": \"/libration-source-fence-3a956140532349fa9bd645256e8698d0\",\n        \"RestartCount\": 0,\n        \"Driver\": \"overlayfs\",\n        \"Platform\": \"linux\",\n        \"MountLabel\": \"\",\n        \"ProcessLabel\": \"\",\n        \"AppArmorProfile\": \"\",\n        \"ExecIDs\": null,\n        \"HostConfig\": {\n            \"Binds\": null,\n            \"ContainerIDFile\": \"\",\n            \"LogConfig\": {\n                \"Type\": \"json-file\",\n                \"Config\": {}\n            },\n            \"NetworkMode\": \"bridge\",\n            \"PortBindings\": {\n                \"5432/tcp\": [\n                    {\n                        \"HostIp\": \"127.0.0.1\",\n                        \"HostPort\": \"9878\"\n                    }\n                ]\n            },\n            \"RestartPolicy\": {\n                \"Name\": \"no\",\n                \"MaximumRetryCount\": 0\n            },\n            \"AutoRemove\": false,\n            \"VolumeDriver\": \"\",\n            \"VolumesFrom\": null,\n            \"ConsoleSize\": [\n                0,\n                0\n            ],\n            \"CapAdd\": null,\n            \"CapDrop\": null,\n            \"CgroupnsMode\": \"private\",\n            \"Dns\": null,\n            \"DnsOptions\": [],\n            \"DnsSearch\": [],\n            \"ExtraHosts\": null,\n            \"GroupAdd\": null,\n            \"IpcMode\": \"private\",\n            \"Cgroup\": \"\",\n            \"Links\": null,\n            \"OomScoreAdj\": 0,\n            \"PidMode\": \"\",\n            \"Privileged\": false,\n            \"PublishAllPorts\": false,\n            \"ReadonlyRootfs\": false,\n            \"SecurityOpt\": null,\n            \"UTSMode\": \"\",\n            \"UsernsMode\": \"\",\n            \"ShmSize\": 67108864,\n            \"Runtime\": \"runc\",\n            \"Isolation\": \"\",\n            \"CpuShares\": 0,\n            \"Memory\": 1073741824,\n            \"NanoCpus\": 2000000000,\n            \"CgroupParent\": \"\",\n            \"BlkioWeight\": 0,\n            \"BlkioWeightDevice\": [],\n            \"BlkioDeviceReadBps\": [],\n            \"BlkioDeviceWriteBps\": [],\n            \"BlkioDeviceReadIOps\": [],\n            \"BlkioDeviceWriteIOps\": [],\n            \"CpuPeriod\": 0,\n            \"CpuQuota\": 0,\n            \"CpuRealtimePeriod\": 0,\n            \"CpuRealtimeRuntime\": 0,\n            \"CpusetCpus\": \"\",\n            \"CpusetMems\": \"\",\n            \"Devices\": [],\n            \"DeviceCgroupRules\": null,\n            \"DeviceRequests\": null,\n            \"MemoryReservation\": 0,\n            \"MemorySwap\": 2147483648,\n            \"MemorySwappiness\": null,\n            \"OomKillDisable\": null,\n            \"PidsLimit\": 256,\n            \"Ulimits\": null,\n            \"CpuCount\": 0,\n            \"CpuPercent\": 0,\n            \"IOMaximumIOps\": 0,\n            \"IOMaximumBandwidth\": 0,\n            \"MaskedPaths\": [\n                \"/proc/acpi\",\n                \"/proc/asound\",\n                \"/proc/interrupts\",\n                \"/proc/kcore\",\n                \"/proc/keys\",\n                \"/proc/latency_stats\",\n                \"/proc/sched_debug\",\n                \"/proc/scsi\",\n                \"/proc/timer_list\",\n                \"/proc/timer_stats\",\n                \"/sys/devices/virtual/powercap\",\n                \"/sys/firmware\"\n            ],\n            \"ReadonlyPaths\": [\n                \"/proc/bus\",\n                \"/proc/fs\",\n                \"/proc/irq\",\n                \"/proc/sys\",\n                \"/proc/sysrq-trigger\"\n            ]\n        },\n        \"Storage\": {\n            \"RootFS\": {\n                \"Snapshot\": {\n                    \"Name\": \"overlayfs\"\n                }\n            }\n        },\n        \"Mounts\": [\n            {\n                \"Type\": \"volume\",\n                \"Name\": \"a27c47ff4e7351fe4022a49236ceb48093a905ea375a41cce6d9696015e6a00c\",\n                \"Source\": \"/var/lib/docker/volumes/a27c47ff4e7351fe4022a49236ceb48093a905ea375a41cce6d9696015e6a00c/_data\",\n                \"Destination\": \"/var/lib/postgresql\",\n                \"Driver\": \"local\",\n                \"Mode\": \"\",\n                \"RW\": true,\n                \"Propagation\": \"\"\n            }\n        ],\n        \"Config\": {\n            \"Hostname\": \"070b15ab684f\",\n            \"Domainname\": \"\",\n            \"User\": \"\",\n            \"AttachStdin\": false,\n            \"AttachStdout\": false,\n            \"AttachStderr\": false,\n            \"ExposedPorts\": {\n                \"5432/tcp\": {}\n            },\n            \"Tty\": false,\n            \"OpenStdin\": false,\n            \"StdinOnce\": false,\n            \"Env\": [\n                \"POSTGRES_PASSWORD=test\",\n                \"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/18/bin\",\n                \"GOSU_VERSION=1.19\",\n                \"LANG=en_US.utf8\",\n                \"PG_MAJOR=18\",\n                \"PG_VERSION=18.6-1.pgdg12+2\",\n                \"PGDATA=/var/lib/postgresql/18/docker\"\n            ],\n            \"Cmd\": [\n                \"postgres\"\n            ],\n            \"Image\": \"sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a\",\n            \"Volumes\": {\n                \"/var/lib/postgresql\": {}\n            },\n            \"WorkingDir\": \"\",\n            \"Entrypoint\": [\n                \"docker-entrypoint.sh\"\n            ],\n            \"Labels\": {\n                \"libration.source-fence.owner\": \"3a956140532349fa9bd645256e8698d0\"\n            },\n            \"StopSignal\": \"SIGINT\"\n        },\n        \"NetworkSettings\": {\n            \"SandboxID\": \"df5ad34218dbf707f7011dd3268de8914fab52bda296e8ec58225b30a1ff85b9\",\n            \"SandboxKey\": \"/var/run/docker/netns/df5ad34218db\",\n            \"Ports\": {\n                \"5432/tcp\": [\n                    {\n                        \"HostIp\": \"127.0.0.1\",\n                        \"HostPort\": \"9878\"\n                    }\n                ]\n            },\n            \"Networks\": {\n                \"bridge\": {\n                    \"IPAMConfig\": null,\n                    \"Links\": null,\n                    \"Aliases\": null,\n                    \"DriverOpts\": null,\n                    \"GwPriority\": 0,\n                    \"NetworkID\": \"8e0c8fbdcd17d13e7c47cc3e69558c18ef4a42f0d38981e4b866376f1aae4585\",\n                    \"EndpointID\": \"bbe9fc9baedeefc9e243130b943e16714334514f858c693ec79f755d3ff32ca8\",\n                    \"Gateway\": \"172.17.0.1\",\n                    \"IPAddress\": \"172.17.0.2\",\n                    \"MacAddress\": \"f6:cb:66:bd:ec:d2\",\n                    \"IPPrefixLen\": 16,\n                    \"IPv6Gateway\": \"\",\n                    \"GlobalIPv6Address\": \"\",\n                    \"GlobalIPv6PrefixLen\": 0,\n                    \"DNSNames\": null\n                }\n            }\n        },\n        \"ImageManifestDescriptor\": {\n            \"mediaType\": \"application/vnd.oci.image.manifest.v1+json\",\n            \"digest\": \"sha256:46481fb03d04f9160a2373d305f769eb34040fc866e7bd74b8f5b84a50cc2952\",\n            \"size\": 3149,\n            \"platform\": {\n                \"architecture\": \"arm64\",\n                \"os\": \"linux\"\n            }\n        }\n    }\n]\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "pg_isready",
+        "-h",
+        "127.0.0.1",
+        "-U",
+        "postgres"
+      ],
+      "returncode": 2,
+      "stdout": "127.0.0.1:5432 - no response\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "pg_isready",
+        "-h",
+        "127.0.0.1",
+        "-U",
+        "postgres"
+      ],
+      "returncode": 2,
+      "stdout": "127.0.0.1:5432 - no response\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "pg_isready",
+        "-h",
+        "127.0.0.1",
+        "-U",
+        "postgres"
+      ],
+      "returncode": 2,
+      "stdout": "127.0.0.1:5432 - no response\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "pg_isready",
+        "-h",
+        "127.0.0.1",
+        "-U",
+        "postgres"
+      ],
+      "returncode": 2,
+      "stdout": "127.0.0.1:5432 - no response\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "pg_isready",
+        "-h",
+        "127.0.0.1",
+        "-U",
+        "postgres"
+      ],
+      "returncode": 0,
+      "stdout": "127.0.0.1:5432 - accepting connections\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": " harden_graph_ri \n-----------------\n \n(1 row)\n\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": " harden_graph_ri \n-----------------\n \n(1 row)\n\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "              set_config              \n--------------------------------------\n f3820a8f-3a69-40ea-a93c-80f8e28754cd\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n              set_config              \n--------------------------------------\n f0ba0fea-2d01-4e7d-ae95-3c74573bdb1e\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n              set_config              \n--------------------------------------\n 235936a9-4218-4aa6-bcf5-a57345beb0b8\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n              set_config              \n--------------------------------------\n e2b5bf93-88ea-4b67-b906-18b6606f4e3c\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n                                            admit_fictional_attempt_health                                            \n----------------------------------------------------------------------------------------------------------------------\n (ee000000-0000-4000-8000-000000000001,ee000000-0000-4000-8000-000000000301,closed,,,\"2026-09-23 14:14:44.342797+00\")\n(1 row)\n\n                                                                                                                                                                                                                                                                                                         settle_fictional_inference_attempt                                                                                                                                                                                                                                                                                                         \n----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n (ee000000-0000-4000-8000-000000000001,ee000000-0000-4000-8000-000000000301,ee000000-0000-4000-8000-000000000401,\"{\"\"outcome\"\": \"\"transport_error\"\", \"\"tokens_in\"\": null, \"\"error_code\"\": \"\"socket_error\"\", \"\"latency_ms\"\": 1, \"\"tokens_out\"\": null, \"\"call_started\"\": true, \"\"terminal_seen\"\": false, \"\"observed_at_ms\"\": 1, \"\"refusal_signals\"\": [], \"\"tokens_in_source\"\": \"\"unknown\"\", \"\"tokens_out_source\"\": \"\"unknown\"\", \"\"transport_started\"\": true, \"\"cleanup_error_code\"\": null, \"\"qualification_reason\"\": null, \"\"request_write_attempted\"\": false, \"\"qualification_at_acceptance\"\": \"\"not_assessed\"\"}\",f,\"2026-09-23 14:14:44.348208+00\")\n(1 row)\n\n                                                                                                                                                                                                                                                                                                    settle_fictional_inference_attempt                                                                                                                                                                                                                                                                                                     \n-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n (ee000000-0000-4000-8000-000000000001,ee000000-0000-4000-8000-000000000302,ee000000-0000-4000-8000-000000000402,\"{\"\"outcome\"\": \"\"not_dispatched\"\", \"\"tokens_in\"\": null, \"\"error_code\"\": null, \"\"latency_ms\"\": null, \"\"tokens_out\"\": null, \"\"call_started\"\": false, \"\"terminal_seen\"\": false, \"\"observed_at_ms\"\": 1, \"\"refusal_signals\"\": [], \"\"tokens_in_source\"\": \"\"unknown\"\", \"\"tokens_out_source\"\": \"\"unknown\"\", \"\"transport_started\"\": false, \"\"cleanup_error_code\"\": null, \"\"qualification_reason\"\": null, \"\"request_write_attempted\"\": false, \"\"qualification_at_acceptance\"\": \"\"not_assessed\"\"}\",,\"2026-09-23 14:14:44.350535+00\")\n(1 row)\n\n              set_config              \n--------------------------------------\n de146a0a-61e4-4ad0-85ac-6da442a9acc1\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n record_fictional_dispatch_phase \n---------------------------------\n \n(1 row)\n\n                                            admit_fictional_attempt_health                                            \n----------------------------------------------------------------------------------------------------------------------\n (ee000000-0000-4000-8000-000000000001,ee000000-0000-4000-8000-000000000304,closed,,,\"2026-09-23 14:14:44.369806+00\")\n(1 row)\n\n record_fictional_dispatch_phase \n---------------------------------\n \n(1 row)\n\n record_fictional_dispatch_phase \n---------------------------------\n \n(1 row)\n\n                                                                                                                                                                                                                                                                                                 settle_fictional_inference_attempt                                                                                                                                                                                                                                                                                                 \n------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n (ee000000-0000-4000-8000-000000000001,ee000000-0000-4000-8000-000000000304,ee000000-0000-4000-8000-000000000404,\"{\"\"outcome\"\": \"\"completed_valid\"\", \"\"tokens_in\"\": 30, \"\"error_code\"\": null, \"\"latency_ms\"\": 1, \"\"tokens_out\"\": 10, \"\"call_started\"\": true, \"\"terminal_seen\"\": true, \"\"observed_at_ms\"\": 1, \"\"refusal_signals\"\": [], \"\"tokens_in_source\"\": \"\"reported\"\", \"\"tokens_out_source\"\": \"\"reported\"\", \"\"transport_started\"\": true, \"\"cleanup_error_code\"\": null, \"\"qualification_reason\"\": null, \"\"request_write_attempted\"\": true, \"\"qualification_at_acceptance\"\": \"\"not_assessed\"\"}\",t,\"2026-09-23 14:14:44.378864+00\")\n(1 row)\n\n              set_config              \n--------------------------------------\n fc380475-f3c2-41ef-b0e5-0e9191fc4a2f\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n              set_config              \n--------------------------------------\n 720209fd-4266-42cf-9742-020b49072dd5\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "              set_config              \n--------------------------------------\n 34480576-49c8-4dd0-8303-f8e74974572a\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n              set_config              \n--------------------------------------\n 303ea000-f759-4bda-8869-a0b96cbc945d\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n              set_config              \n--------------------------------------\n 15f2435d-bf56-4e5f-bf91-11e78ef55bb4\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n              set_config              \n--------------------------------------\n bbd7c472-a305-411f-acd1-f88dbb528adc\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n record_fictional_dispatch_phase \n---------------------------------\n \n(1 row)\n\n                                            admit_fictional_attempt_health                                            \n----------------------------------------------------------------------------------------------------------------------\n (ef000000-0000-4000-8000-000000000001,ef000000-0000-4000-8000-000000000301,closed,,,\"2026-09-23 14:14:45.253485+00\")\n(1 row)\n\n record_fictional_dispatch_phase \n---------------------------------\n \n(1 row)\n\n record_fictional_dispatch_phase \n---------------------------------\n \n(1 row)\n\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     store_fictional_terminal_meter                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     \n--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n (ef000000-0000-4000-8000-000000000001,ef000000-0000-4000-8000-000000000301,ef000000-0000-4000-8000-000000000401,ef000000-0000-4000-8000-000000000701,ef000000-0000-4000-8000-000000000601,ef000000-0000-4000-8000-000000000801,ef000000-0000-4000-8000-000000000901,ef000000-0000-4000-8000-000000001001,\"2026-09-23 14:14:45.236502+00\",\"\\\\xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"[\"\"report:ef000000-0000-4000-8000-000000000501\"\"]\",\"{\"\"version\"\": 1.0, \"\"raw_identity\"\": \"\"omitted\"\", \"\"identity_count\"\": 1.0, \"\"identity_overflow\"\": false, \"\"model_echo_present\"\": true, \"\"observation_present\"\": true, \"\"empty_identity_count\"\": 0.0, \"\"invalid_identity_count\"\": 0.0, \"\"fingerprint_echo_present\"\": false, \"\"conflicting_identity_kinds\"\": []}\",consistent_unverified,\"{\"\"status\"\": \"\"resolved\"\", \"\"version\"\": 1.0, \"\"estimator\"\": \"\"observed_char_floor_v1\"\", \"\"tokens_in\"\": 9223372036854775807.0, \"\"latency_ms\"\": 1.0, \"\"tokens_out\"\": 0.0, \"\"answer_chars\"\": 0.0, \"\"prompt_chars\"\": 40.0, \"\"tokens_estimated\"\": false, \"\"tokens_in_source\"\": \"\"reported\"\", \"\"tokens_out_source\"\": \"\"reported\"\", \"\"invalid_usage_fields\"\": [], \"\"overflow_usage_fields\"\": []}\")\n(1 row)\n\n                                                                                                                                                                                                                                                                                                                                                                                         store_fictional_attempt_observation                                                                                                                                                                                                                                                                                                                                                                                         \n---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n (ef000000-0000-4000-8000-000000000001,ef000000-0000-4000-8000-000000000301,ef000000-0000-4000-8000-000000000401,ef000000-0000-4000-8000-000000000601,ef000000-0000-4000-8000-000000001301,2,1,\"{\"\"protocol\"\": \"\"anthropic\"\", \"\"exit_code\"\": \"\"complete\"\", \"\"tokens_in\"\": 9223372036854775807.0, \"\"error_code\"\": null, \"\"tokens_out\"\": 0.0, \"\"frame_count\"\": 3.0, \"\"http_status\"\": 200.0, \"\"answer_chars\"\": 0.0, \"\"stream_bytes\"\": 100.0, \"\"terminal_seen\"\": true, \"\"identity_count\"\": 1.0, \"\"refusal_signals\"\": [\"\"anthropic_stop_reason_refusal\"\"], \"\"identity_overflow\"\": false, \"\"cleanup_error_code\"\": null, \"\"empty_identity_count\"\": 0.0, \"\"invalid_usage_fields\"\": [], \"\"overflow_usage_fields\"\": [], \"\"invalid_identity_count\"\": 0.0, \"\"conflicting_identity_kinds\"\": []}\",\"2026-09-23 14:14:45.274217+00\")\n(1 row)\n\n              set_config              \n--------------------------------------\n 0888fa80-6c04-46ee-a211-d244f409c28b\n(1 row)\n\n enter_case_security_admission \n-------------------------------\n \n(1 row)\n\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "exec",
+        "-i",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "ps",
+        "-a",
+        "--filter",
+        "name=^/libration-source-fence-3a956140532349fa9bd645256e8698d0$",
+        "--format",
+        "{{.ID}}"
+      ],
+      "returncode": 0,
+      "stdout": "070b15ab684f\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "inspect",
+        "libration-source-fence-3a956140532349fa9bd645256e8698d0"
+      ],
+      "returncode": 0,
+      "stdout": "[\n    {\n        \"Id\": \"070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3\",\n        \"Created\": \"2026-09-23T14:14:17.449766137Z\",\n        \"Path\": \"docker-entrypoint.sh\",\n        \"Args\": [\n            \"postgres\"\n        ],\n        \"State\": {\n            \"Status\": \"running\",\n            \"Running\": true,\n            \"Paused\": false,\n            \"Restarting\": false,\n            \"OOMKilled\": false,\n            \"Dead\": false,\n            \"Pid\": 4053,\n            \"ExitCode\": 0,\n            \"Error\": \"\",\n            \"StartedAt\": \"2026-09-23T14:14:17.528735679Z\",\n            \"FinishedAt\": \"0001-01-01T00:00:00Z\"\n        },\n        \"Image\": \"sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a\",\n        \"ResolvConfPath\": \"/var/lib/docker/containers/070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3/resolv.conf\",\n        \"HostnamePath\": \"/var/lib/docker/containers/070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3/hostname\",\n        \"HostsPath\": \"/var/lib/docker/containers/070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3/hosts\",\n        \"LogPath\": \"/var/lib/docker/containers/070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3/070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3-json.log\",\n        \"Name\": \"/libration-source-fence-3a956140532349fa9bd645256e8698d0\",\n        \"RestartCount\": 0,\n        \"Driver\": \"overlayfs\",\n        \"Platform\": \"linux\",\n        \"MountLabel\": \"\",\n        \"ProcessLabel\": \"\",\n        \"AppArmorProfile\": \"\",\n        \"ExecIDs\": null,\n        \"HostConfig\": {\n            \"Binds\": null,\n            \"ContainerIDFile\": \"\",\n            \"LogConfig\": {\n                \"Type\": \"json-file\",\n                \"Config\": {}\n            },\n            \"NetworkMode\": \"bridge\",\n            \"PortBindings\": {\n                \"5432/tcp\": [\n                    {\n                        \"HostIp\": \"127.0.0.1\",\n                        \"HostPort\": \"9878\"\n                    }\n                ]\n            },\n            \"RestartPolicy\": {\n                \"Name\": \"no\",\n                \"MaximumRetryCount\": 0\n            },\n            \"AutoRemove\": false,\n            \"VolumeDriver\": \"\",\n            \"VolumesFrom\": null,\n            \"ConsoleSize\": [\n                0,\n                0\n            ],\n            \"CapAdd\": null,\n            \"CapDrop\": null,\n            \"CgroupnsMode\": \"private\",\n            \"Dns\": null,\n            \"DnsOptions\": [],\n            \"DnsSearch\": [],\n            \"ExtraHosts\": null,\n            \"GroupAdd\": null,\n            \"IpcMode\": \"private\",\n            \"Cgroup\": \"\",\n            \"Links\": null,\n            \"OomScoreAdj\": 0,\n            \"PidMode\": \"\",\n            \"Privileged\": false,\n            \"PublishAllPorts\": false,\n            \"ReadonlyRootfs\": false,\n            \"SecurityOpt\": null,\n            \"UTSMode\": \"\",\n            \"UsernsMode\": \"\",\n            \"ShmSize\": 67108864,\n            \"Runtime\": \"runc\",\n            \"Isolation\": \"\",\n            \"CpuShares\": 0,\n            \"Memory\": 1073741824,\n            \"NanoCpus\": 2000000000,\n            \"CgroupParent\": \"\",\n            \"BlkioWeight\": 0,\n            \"BlkioWeightDevice\": [],\n            \"BlkioDeviceReadBps\": [],\n            \"BlkioDeviceWriteBps\": [],\n            \"BlkioDeviceReadIOps\": [],\n            \"BlkioDeviceWriteIOps\": [],\n            \"CpuPeriod\": 0,\n            \"CpuQuota\": 0,\n            \"CpuRealtimePeriod\": 0,\n            \"CpuRealtimeRuntime\": 0,\n            \"CpusetCpus\": \"\",\n            \"CpusetMems\": \"\",\n            \"Devices\": [],\n            \"DeviceCgroupRules\": null,\n            \"DeviceRequests\": null,\n            \"MemoryReservation\": 0,\n            \"MemorySwap\": 2147483648,\n            \"MemorySwappiness\": null,\n            \"OomKillDisable\": null,\n            \"PidsLimit\": 256,\n            \"Ulimits\": null,\n            \"CpuCount\": 0,\n            \"CpuPercent\": 0,\n            \"IOMaximumIOps\": 0,\n            \"IOMaximumBandwidth\": 0,\n            \"MaskedPaths\": [\n                \"/proc/acpi\",\n                \"/proc/asound\",\n                \"/proc/interrupts\",\n                \"/proc/kcore\",\n                \"/proc/keys\",\n                \"/proc/latency_stats\",\n                \"/proc/sched_debug\",\n                \"/proc/scsi\",\n                \"/proc/timer_list\",\n                \"/proc/timer_stats\",\n                \"/sys/devices/virtual/powercap\",\n                \"/sys/firmware\"\n            ],\n            \"ReadonlyPaths\": [\n                \"/proc/bus\",\n                \"/proc/fs\",\n                \"/proc/irq\",\n                \"/proc/sys\",\n                \"/proc/sysrq-trigger\"\n            ]\n        },\n        \"Storage\": {\n            \"RootFS\": {\n                \"Snapshot\": {\n                    \"Name\": \"overlayfs\"\n                }\n            }\n        },\n        \"Mounts\": [\n            {\n                \"Type\": \"volume\",\n                \"Name\": \"a27c47ff4e7351fe4022a49236ceb48093a905ea375a41cce6d9696015e6a00c\",\n                \"Source\": \"/var/lib/docker/volumes/a27c47ff4e7351fe4022a49236ceb48093a905ea375a41cce6d9696015e6a00c/_data\",\n                \"Destination\": \"/var/lib/postgresql\",\n                \"Driver\": \"local\",\n                \"Mode\": \"\",\n                \"RW\": true,\n                \"Propagation\": \"\"\n            }\n        ],\n        \"Config\": {\n            \"Hostname\": \"070b15ab684f\",\n            \"Domainname\": \"\",\n            \"User\": \"\",\n            \"AttachStdin\": false,\n            \"AttachStdout\": false,\n            \"AttachStderr\": false,\n            \"ExposedPorts\": {\n                \"5432/tcp\": {}\n            },\n            \"Tty\": false,\n            \"OpenStdin\": false,\n            \"StdinOnce\": false,\n            \"Env\": [\n                \"POSTGRES_PASSWORD=test\",\n                \"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/18/bin\",\n                \"GOSU_VERSION=1.19\",\n                \"LANG=en_US.utf8\",\n                \"PG_MAJOR=18\",\n                \"PG_VERSION=18.6-1.pgdg12+2\",\n                \"PGDATA=/var/lib/postgresql/18/docker\"\n            ],\n            \"Cmd\": [\n                \"postgres\"\n            ],\n            \"Image\": \"sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a\",\n            \"Volumes\": {\n                \"/var/lib/postgresql\": {}\n            },\n            \"WorkingDir\": \"\",\n            \"Entrypoint\": [\n                \"docker-entrypoint.sh\"\n            ],\n            \"Labels\": {\n                \"libration.source-fence.owner\": \"3a956140532349fa9bd645256e8698d0\"\n            },\n            \"StopSignal\": \"SIGINT\"\n        },\n        \"NetworkSettings\": {\n            \"SandboxID\": \"df5ad34218dbf707f7011dd3268de8914fab52bda296e8ec58225b30a1ff85b9\",\n            \"SandboxKey\": \"/var/run/docker/netns/df5ad34218db\",\n            \"Ports\": {\n                \"5432/tcp\": [\n                    {\n                        \"HostIp\": \"127.0.0.1\",\n                        \"HostPort\": \"9878\"\n                    }\n                ]\n            },\n            \"Networks\": {\n                \"bridge\": {\n                    \"IPAMConfig\": null,\n                    \"Links\": null,\n                    \"Aliases\": null,\n                    \"DriverOpts\": null,\n                    \"GwPriority\": 0,\n                    \"NetworkID\": \"8e0c8fbdcd17d13e7c47cc3e69558c18ef4a42f0d38981e4b866376f1aae4585\",\n                    \"EndpointID\": \"bbe9fc9baedeefc9e243130b943e16714334514f858c693ec79f755d3ff32ca8\",\n                    \"Gateway\": \"172.17.0.1\",\n                    \"IPAddress\": \"172.17.0.2\",\n                    \"MacAddress\": \"f6:cb:66:bd:ec:d2\",\n                    \"IPPrefixLen\": 16,\n                    \"IPv6Gateway\": \"\",\n                    \"GlobalIPv6Address\": \"\",\n                    \"GlobalIPv6PrefixLen\": 0,\n                    \"DNSNames\": null\n                }\n            }\n        },\n        \"ImageManifestDescriptor\": {\n            \"mediaType\": \"application/vnd.oci.image.manifest.v1+json\",\n            \"digest\": \"sha256:46481fb03d04f9160a2373d305f769eb34040fc866e7bd74b8f5b84a50cc2952\",\n            \"size\": 3149,\n            \"platform\": {\n                \"architecture\": \"arm64\",\n                \"os\": \"linux\"\n            }\n        }\n    }\n]\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "rm",
+        "-f",
+        "-v",
+        "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3"
+      ],
+      "returncode": 0,
+      "stdout": "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "ps",
+        "-a",
+        "--filter",
+        "name=^/libration-source-fence-3a956140532349fa9bd645256e8698d0$",
+        "--format",
+        "{{.ID}}"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "scope": "Standalone cleanup-only exact6 methods/85modules/11empty/163SQL; PostgreSQL9878 only; provider/client/fold/whole-worker execution forbidden",
+  "selected_imports": {
+    "appeal_security_fence": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "inference_attempt_protocol": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/protocol.py",
+      "sha256": "57bb74d7028d15a0db53ac1a7e8addfdda50cb73408c74678c807734060a8281"
+    },
+    "inference_attempt_store": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/attempts.py",
+      "sha256": "47230cfc43185bcbf12b5e556d918609893b3d9f64973166d825bd063794581c"
+    },
+    "inference_attention_contracts": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v3.py",
+      "sha256": "7f875a03f43a67054c88b4f0169c8c082ad5f1fe225c38f6235210d6b2dbedd7"
+    },
+    "inference_attention_evidence": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate02/evidence.py",
+      "sha256": "87e446f384c23f99d06e88e3fb052ec3b3299ac1914ac9a231414a95ddfd3281"
+    },
+    "inference_attention_publication_wire": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/publication_wire_draft.py",
+      "sha256": "668b5a12d94af1a38aa6574fc4e6af9b5c90b2177e9ef1343b0a234a3b8d13d4"
+    },
+    "inference_dispatch_composition": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate06/composition.py",
+      "sha256": "b1a80c52110e262993a1a962e2b80f8d1993bed2119e3e54c80f6fd8969eac4d"
+    },
+    "inference_dispatch_sources": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-dispatch-source-2026-09-19/inspection.py",
+      "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+    },
+    "inference_late_observations": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py",
+      "sha256": "588d849bc9fdd0fdecb08b1ee67c2777c3337d041ebabc33f3426f1c40a34028"
+    },
+    "inference_ordered_wire": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py",
+      "sha256": "2f93e65bc05aa52f5275dd8a01effdc16d93eef034da4ad0b8da26a2800f218e"
+    },
+    "inference_stage_acceptance": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate08/acceptance.py",
+      "sha256": "ee976b7707876e7aa3800c59c98a9849a693a07b3aaba741212319778c0c28f5"
+    },
+    "inference_stage_completion": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/completion.py",
+      "sha256": "b85e2116ee1b4eff82fd246c485c8e1d3c7a29b1fd698efd9d5bf3679ff0613b"
+    },
+    "inference_terminal_counts": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/candidate01/counts.py",
+      "sha256": "edc8c3249ae1c7835cc3712fb14ed7a7d7b4aa5e38ef13edbe1ac127b3f85fb6"
+    },
+    "inference_terminal_metadata": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/candidate01/metadata.py",
+      "sha256": "b30d47f596995b3e4d256bb5aea5640d64e225250950c8ad87a52b4458712ea3"
+    },
+    "inference_terminal_store": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/helper.py",
+      "sha256": "c78054c13e4bd2bd6c0990c6e5143ecc8ecdf1981960ba001c09ad2f42a60d46"
+    },
+    "inference_terminal_values": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/metering.py",
+      "sha256": "13c9b0a1b2c3fe46e8d6d9b1762df1b621c432171e72277352e3d6f124b5e285"
+    },
+    "inference_whole_pass_contracts": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v6.py",
+      "sha256": "91963d25a162083505bd57ccfe3a373b51653a12746ec055c256be4e4ab2dc01"
+    },
+    "inference_whole_pass_wire": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/wire_fixture_v2.py",
+      "sha256": "eed59643462be224a0875954933badd6cd8381b0d12e95d4feaafc55472fa474"
+    },
+    "packages": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.approval_lock": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+      "sha256": "569ecba0f04fa5327f4c507187d0571a98a37742be21a6e3cc9aca88f885f781"
+    },
+    "packages.spine.context_sources": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/card-context-foundation-2026-09-19/shared/context_sources.py",
+      "sha256": "b7e784fe033a576187f40a20a3ebc4c7f97e6e501b6c0f1f796c65c865953f1f"
+    },
+    "packages.spine.correction_origin": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/correction_origin.py",
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+    },
+    "packages.spine.criteria": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/criteria/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.criteria.expand": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/criteria/expand.py",
+      "sha256": "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b"
+    },
+    "packages.spine.criteria.people": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/criteria/people.py",
+      "sha256": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d"
+    },
+    "packages.spine.escalation": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/escalation.py",
+      "sha256": "04f0096949ea10488fd3c6a75ae8002d87aaa90687a3fe35a8389e35df1cc2ba"
+    },
+    "packages.spine.intake": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.intake.damper": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/damper.py",
+      "sha256": "f67931f8ea76d139d9ba697cfb8f68f862a1ce807bd308ce4d35421c51d2ec46"
+    },
+    "packages.spine.intake.intake": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/intake.py",
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844"
+    },
+    "packages.spine.intake.tripwire": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/intake/tripwire.py",
+      "sha256": "fc680aedcb127350538fd7c789821c663144680c3e75b88f48d2f06ca460de02"
+    },
+    "packages.spine.notify": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.notify.approval_review": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/approval_review.py",
+      "sha256": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412"
+    },
+    "packages.spine.notify.cascade": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/cascade.py",
+      "sha256": "67d2ee066a6818b1097509c287367c4150d4269a355bef5569a95306fdfab962"
+    },
+    "packages.spine.notify.compose": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/compose.py",
+      "sha256": "3d2203a750fd4ec1957ab805797d3a7490a9e0467c2567b5ff96485c0a29de44"
+    },
+    "packages.spine.notify.dispatch": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/dispatch.py",
+      "sha256": "1c4f4d2031d2aa96b697ba338353be24493013053c47699d7ea2ebc2c8b24d5b"
+    },
+    "packages.spine.notify.draft": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+      "sha256": "365f5aa96f7c7d57f222882651a32571dcad0f55428a1c6b344650180f769c69"
+    },
+    "packages.spine.notify.freeze": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/freeze.py",
+      "sha256": "c44ec2e35a16171423d8b9d8ada3ba8a49885027742b4e489663e6e53c987fea"
+    },
+    "packages.spine.notify.lifecycle": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/lifecycle.py",
+      "sha256": "6d809ff7ae55704abdd3246155a247839b51e54780b02137e60b9ddcb7aa4326"
+    },
+    "packages.spine.notify.provider": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/provider.py",
+      "sha256": "0aaeadccf933ae794e6c60abb362d40ca602f18da0356982d9458ec92a56f67e"
+    },
+    "packages.spine.notify.restore_reach": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/restore_reach.py",
+      "sha256": "4ef90e03b084ae824f89138e302366d644d5f5f873a93d69498c42f181a50c9a"
+    },
+    "packages.spine.notify.send": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/send.py",
+      "sha256": "b57a70f6372d69bec63c0bc1ce753cf084ed553494cfdfad488e8057f05c190e"
+    },
+    "packages.spine.notify.sms": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/sms.py",
+      "sha256": "c1fa55b6b29da3ea49c1d78a903ead6c892d23b5e641036a8b3926ed91801431"
+    },
+    "packages.spine.notify.templates": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/templates.py",
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83"
+    },
+    "packages.spine.notify.token": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/token.py",
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac"
+    },
+    "packages.spine.paging": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/paging.py",
+      "sha256": "2d9a62d09f6bd40030e97d0fb4cc2bb9a4e3f5f4acd3793bcbb2ce7e331f32b6"
+    },
+    "packages.spine.pii": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/pii.py",
+      "sha256": "368cae733a0827f2664c2d3c2a1a6646fee00d2ceea5a721b4005d3e85dfb6a7"
+    },
+    "packages.spine.reasons": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/reasons.py",
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "packages.spine.route": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/route/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.route.apply": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/verification-retained-ratification-2026-09-19/candidate01/apply.py",
+      "sha256": "aac332f054e30661466530b535ea6c3c3f3dcbeb3b4aba254a8333fd0aa64ee4"
+    },
+    "packages.spine.route.resolve": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/route/resolve.py",
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d"
+    },
+    "packages.spine.statespec": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/statespec/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.statespec.model": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/statespec/model.py",
+      "sha256": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742"
+    },
+    "packages.spine.store": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/store/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.store.anchor": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/anchor.py",
+      "sha256": "481637092e4cfed7d25403f6c82fd875b86f0ba8856b1cb1f8b1de53f8c45738"
+    },
+    "packages.spine.store.envelope": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/store/envelope.py",
+      "sha256": "709d2acc73faa859fbfc19b41e132272ff8ff2ae11cfd2c6df09ac3258693ba9"
+    },
+    "packages.spine.store.fold": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/fold.py",
+      "sha256": "21c59e7467230273aaad0cd31fd1c734b3ac0312fa1ea733b622b924a235675e"
+    },
+    "packages.spine.store.fold_receipts": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3"
+    },
+    "packages.spine.store.merkle": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/store/merkle.py",
+      "sha256": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7"
+    },
+    "packages.spine.tenancy": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.terminal_holds": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/terminal_holds.py",
+      "sha256": "f2f9c8b2afce08f984c1525cf26a880169f85fdbfaa9b0d35f3582601d7945df"
+    },
+    "packages.spine.triage": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/triage/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.triage.ratify": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/ratify.py",
+      "sha256": "80d372bd03f02376a95f19d6b8b142bcf97ba9628fb0301464fd02df649ddf9b"
+    },
+    "packages.spine.understand": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/understand/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand.client": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/client.py",
+      "sha256": "877631f03078adc6003b0558ef19737519ca56da76a8eaac23067a6fb3eb5897"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/candidate01/contracts.py",
+      "sha256": "713eeb9398a0d49fd45a19ab37a9786367dc9fcc5a731a18a22e3d3fe3bde456"
+    },
+    "packages.spine.understand.health_store": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/understand/health_store.py",
+      "sha256": "ff91022806b64c0ffa2cc3246d58e6af3a6da8ce9b273adea243b71eb2a4c860"
+    },
+    "packages.spine.understand.pass_basis": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-basis-2026-09-19/candidate01/pass_basis.py",
+      "sha256": "7a4bd305e5a0be5505a9b7cd5f8da24b7eb03e9dba0ac0c077e0d9d554148914"
+    },
+    "packages.spine.understand.pipeline": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate07/pipeline.py",
+      "sha256": "62ae3f8b406250dd2d2c4abae09c2265f6cf722e45b5df3277eb95b958922f90"
+    },
+    "packages.spine.understand.prompts": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py",
+      "sha256": "3c8968ea135b9be349e831131a18af7048ce01ae1f20236f933347abd67f771a"
+    },
+    "packages.spine.understand.provider": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-dispatch-composition-2026-09-19/candidate01/provider.py",
+      "sha256": "cc579dd78f295581ea9f312cdb2702a7ab36fd9e13c4ca00a13ce894ac5edd3e"
+    },
+    "packages.spine.understand.router": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/understand/router.py",
+      "sha256": "b0e3a43471dd4ac88c96effb76632e653620601887a7179755f1e7b82317361b"
+    },
+    "packages.spine.understand.runs": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/runs.py",
+      "sha256": "fafb27f6c890d5484b0994cc72b1e025c4b9e7879c620b3256f7de633b8de299"
+    },
+    "packages.spine.understand.spend": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/spend.py",
+      "sha256": "69db2309cc23f4795a7cb616f527083dfe97393a4ebd9dbab522b77b4fc10889"
+    },
+    "packages.spine.understand.taxonomy": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/candidate01/taxonomy.py",
+      "sha256": "51f671e87dab13c2aa76560e7027c5409aeb8845721a8d6cd136a7b053dd8859"
+    },
+    "packages.spine.walk": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/walk.py",
+      "sha256": "4758bc8b551234386a5186aeadfa159862ba3a203be2b5b00d40971fa869a012"
+    },
+    "packages.spine.window": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/window.py",
+      "sha256": "9196d626e9eb813ba1b20b28db6f6dc8b17dbf46a60046bae69c372e30b76c32"
+    },
+    "packages.spine.worker": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate04/worker.py",
+      "sha256": "7c8d9185a2870c173dede6cb675ffdbfa64cb1de395f55ce9fe6731cce255cf7"
+    },
+    "packages.spine.workorder": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/workorder/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.workorder.contract": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/workorder/contract.py",
+      "sha256": "a28dcb03ccc14a2fccca2f6000d1bea34af3ee08b9286dea59f3acaa5fb42a41"
+    },
+    "qualification_candidates": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-qualification-foundation-2026-09-19/qualification_candidates.py",
+      "sha256": "a47c9b7230453ae4d38adff4f6633870c761e068170057e3a5cf782d9ee39430"
+    },
+    "qualification_store": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate08/qualification_store.py",
+      "sha256": "49ee47433e1ff8b1257c01eae0c97e325c7080713c2c033e31dc98956c2950c7"
+    },
+    "ratification_fixture_v3": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py",
+      "sha256": "a9f852280d6100de13e1ace9de112ce376faf042c045fc57b06eb7aa9ed473f0"
+    },
+    "inference_observation_recovery": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-preparation/publication_recovery.py",
+      "sha256": "006fd58cc869e7e1aa587bad5c67bb9e56a5c90fea4268fce42ce676a518436e"
+    },
+    "inference_publication_cleanup_contracts": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/test_cleanup_v1.py",
+      "sha256": "1beac2f25fb9afb7a7441dea39f70c9dc8c19e5a8e77ba177e4e17533bd9b50c"
+    }
+  },
+  "container_id": "070b15ab684ffcf121e07cc603dc9f5014ab0cb077d848a7bf505a109a7affd3",
+  "database_binding": "127.0.0.1:9878",
+  "child_exit_code": 0,
+  "input_drift": [],
+  "owned_container_absent": true,
+  "output_hashes": {
+    "child-terminal.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests.txt": "1207b3548e6ba3d45ebe4ae0021b22ea1910d947f42912f2951d1dc112cd6d96",
+    "child-results.json": "951d7b52938fc4bd56c2be6d66e6ec973075cb2db09054e10d8a67c9620d34e8"
+  },
+  "cache_created": false,
+  "finalization_signal_cutoff": true,
+  "elapsed_seconds": 61.821895040920936
+}

@@ -1,0 +1,8 @@
+{
+  "status": "maker-frozen interface; independent review pending",
+  "files": {
+    "consoleSession.ts": "e114ca4e6ae66f7605f91cfaa09f310bad49387981454226942f46e903460f77",
+    "Holds.tsx": "7e8911e21f4480d2a43de0babac53cbd7dd7313a1496fee656c31cd5326a8f52"
+  },
+  "verification": "helper-freeze-tests.txt: 61 passed; strict TypeScript exit0"
+}

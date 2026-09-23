@@ -1,0 +1,78 @@
+Candidate over exact 38-source base; Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a owned localhost4308/9809
+test_prior_not_campus_c1a_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1a_waits_for_governed_g4_selection) ... 
+  test_prior_not_campus_c1a_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1a_waits_for_governed_g4_selection) (discharged=False) ... FAIL
+  test_prior_not_campus_c1a_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1a_waits_for_governed_g4_selection) (discharged=True) ... FAIL
+test_prior_not_campus_c1b_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1b_waits_for_governed_g4_selection) ... 
+  test_prior_not_campus_c1b_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1b_waits_for_governed_g4_selection) (discharged=False) ... FAIL
+  test_prior_not_campus_c1b_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1b_waits_for_governed_g4_selection) (discharged=True) ... FAIL
+test_prior_not_campus_c1c_refuses_before_any_new_mint (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1c_refuses_before_any_new_mint) ... 
+  test_prior_not_campus_c1c_refuses_before_any_new_mint (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1c_refuses_before_any_new_mint) (discharged=False) ... FAIL
+  test_prior_not_campus_c1c_refuses_before_any_new_mint (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1c_refuses_before_any_new_mint) (discharged=True) ... FAIL
+
+======================================================================
+FAIL: test_prior_not_campus_c1a_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1a_waits_for_governed_g4_selection) (discharged=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py", line 483, in test_prior_not_campus_c1a_waits_for_governed_g4_selection
+    with self.assertRaisesRegex(ValueError, 'not available'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_prior_not_campus_c1a_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1a_waits_for_governed_g4_selection) (discharged=True)
+----------------------------------------------------------------------
+ValueError: the corrected notice has no approved impact snapshot on this card
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py", line 483, in test_prior_not_campus_c1a_waits_for_governed_g4_selection
+    with self.assertRaisesRegex(ValueError, 'not available'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "not available" does not match "the corrected notice has no approved impact snapshot on this card"
+
+======================================================================
+FAIL: test_prior_not_campus_c1b_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1b_waits_for_governed_g4_selection) (discharged=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py", line 492, in test_prior_not_campus_c1b_waits_for_governed_g4_selection
+    with self.assertRaisesRegex(ValueError, 'not available'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_prior_not_campus_c1b_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1b_waits_for_governed_g4_selection) (discharged=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py", line 492, in test_prior_not_campus_c1b_waits_for_governed_g4_selection
+    with self.assertRaisesRegex(ValueError, 'not available'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_prior_not_campus_c1c_refuses_before_any_new_mint (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1c_refuses_before_any_new_mint) (discharged=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py", line 501, in test_prior_not_campus_c1c_refuses_before_any_new_mint
+    with self.assertRaisesRegex(ValueError, 'not available'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_prior_not_campus_c1c_refuses_before_any_new_mint (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1c_refuses_before_any_new_mint) (discharged=True)
+----------------------------------------------------------------------
+ValueError: the corrected notice has no approved impact snapshot on this card
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py", line 501, in test_prior_not_campus_c1c_refuses_before_any_new_mint
+    with self.assertRaisesRegex(ValueError, 'not available'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "not available" does not match "the corrected notice has no approved impact snapshot on this card"
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.291s
+
+FAILED (failures=6)
+Owned worker4308 absent after label-checked container/volume cleanup.

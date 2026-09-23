@@ -1,0 +1,213 @@
+{
+  "subjects": {
+    "approval": {
+      "card_id": "9646513c-b364-4bb4-9298-794fa4eb9c30",
+      "notice_id": "5dbd9416-4b91-480c-adb5-f69f42a34306"
+    },
+    "unavailable_refusal": {
+      "card_id": "52e7d356-0d7b-4f39-9d0c-032051b5bc4b",
+      "notice_id": "b71a917c-9d7e-4390-b1b1-001d3dba0b63"
+    },
+    "changed_approval": {
+      "card_id": "9dec5634-b4d4-462b-9e5c-056a160d3298",
+      "notice_id": "679f02d0-a2ec-4ccd-ae29-128aabb4f49e"
+    },
+    "expired_refusal": {
+      "card_id": "6ff7a40b-9974-42a1-97d1-87053ec15632",
+      "notice_id": "049c4abc-4324-4b57-b645-f7923f950871"
+    }
+  },
+  "notices": [
+    [
+      "049c4abc-4324-4b57-b645-f7923f950871",
+      "6ff7a40b-9974-42a1-97d1-87053ec15632",
+      "draft",
+      null,
+      null
+    ],
+    [
+      "5dbd9416-4b91-480c-adb5-f69f42a34306",
+      "9646513c-b364-4bb4-9298-794fa4eb9c30",
+      "draft",
+      null,
+      null
+    ],
+    [
+      "679f02d0-a2ec-4ccd-ae29-128aabb4f49e",
+      "9dec5634-b4d4-462b-9e5c-056a160d3298",
+      "draft",
+      null,
+      null
+    ],
+    [
+      "b71a917c-9d7e-4390-b1b1-001d3dba0b63",
+      "52e7d356-0d7b-4f39-9d0c-032051b5bc4b",
+      "draft",
+      null,
+      null
+    ]
+  ],
+  "approvals": [],
+  "events": [
+    [
+      "9646513c-b364-4bb4-9298-794fa4eb9c30",
+      "impact.assessed",
+      {
+        "_actor": {
+          "ref": "criteria.assess",
+          "type": "system_job"
+        },
+        "unfollowed": [],
+        "snapshot_id": "64156b12-2d1b-44f5-9e80-271e0b124551",
+        "coverage_gap": [
+          "registration",
+          "role"
+        ],
+        "stale_sources": [],
+        "unknown_seeds": [],
+        "recipient_count": 3,
+        "criteria_version": "criteria/v1",
+        "graph_release_ref": "console-instruction-graph/v1",
+        "truncated_at_depth": false,
+        "entities_without_people": [],
+        "possible_ref_case_mismatch": [],
+        "included_without_named_relation": [],
+        "possible_member_ref_case_mismatch": [],
+        "entities_whose_people_were_all_excluded": [],
+        "entities_whose_declarations_were_all_revoked": []
+      }
+    ],
+    [
+      "9646513c-b364-4bb4-9298-794fa4eb9c30",
+      "notice.drafted",
+      {
+        "_actor": {
+          "ref": "notify.compose",
+          "type": "system_job"
+        },
+        "notice_id": "5dbd9416-4b91-480c-adb5-f69f42a34306",
+        "audience_idx": 0
+      }
+    ],
+    [
+      "52e7d356-0d7b-4f39-9d0c-032051b5bc4b",
+      "impact.assessed",
+      {
+        "_actor": {
+          "ref": "criteria.assess",
+          "type": "system_job"
+        },
+        "unfollowed": [],
+        "snapshot_id": "890329d2-18ea-4ad3-b0ed-c160d12611fa",
+        "coverage_gap": [
+          "registration",
+          "role"
+        ],
+        "stale_sources": [],
+        "unknown_seeds": [],
+        "recipient_count": 6,
+        "criteria_version": "criteria/v1",
+        "graph_release_ref": "console-instruction-graph/v1",
+        "truncated_at_depth": false,
+        "entities_without_people": [],
+        "possible_ref_case_mismatch": [],
+        "included_without_named_relation": [],
+        "possible_member_ref_case_mismatch": [],
+        "entities_whose_people_were_all_excluded": [],
+        "entities_whose_declarations_were_all_revoked": []
+      }
+    ],
+    [
+      "52e7d356-0d7b-4f39-9d0c-032051b5bc4b",
+      "notice.drafted",
+      {
+        "_actor": {
+          "ref": "notify.compose",
+          "type": "system_job"
+        },
+        "notice_id": "b71a917c-9d7e-4390-b1b1-001d3dba0b63",
+        "audience_idx": 0
+      }
+    ],
+    [
+      "9dec5634-b4d4-462b-9e5c-056a160d3298",
+      "impact.assessed",
+      {
+        "_actor": {
+          "ref": "criteria.assess",
+          "type": "system_job"
+        },
+        "unfollowed": [],
+        "snapshot_id": "89cee9d9-47e9-4010-9ff6-15ab4b78c78e",
+        "coverage_gap": [
+          "registration",
+          "role"
+        ],
+        "stale_sources": [],
+        "unknown_seeds": [],
+        "recipient_count": 9,
+        "criteria_version": "criteria/v1",
+        "graph_release_ref": "console-instruction-graph/v1",
+        "truncated_at_depth": false,
+        "entities_without_people": [],
+        "possible_ref_case_mismatch": [],
+        "included_without_named_relation": [],
+        "possible_member_ref_case_mismatch": [],
+        "entities_whose_people_were_all_excluded": [],
+        "entities_whose_declarations_were_all_revoked": []
+      }
+    ],
+    [
+      "9dec5634-b4d4-462b-9e5c-056a160d3298",
+      "notice.drafted",
+      {
+        "_actor": {
+          "ref": "notify.compose",
+          "type": "system_job"
+        },
+        "notice_id": "679f02d0-a2ec-4ccd-ae29-128aabb4f49e",
+        "audience_idx": 0
+      }
+    ],
+    [
+      "6ff7a40b-9974-42a1-97d1-87053ec15632",
+      "impact.assessed",
+      {
+        "_actor": {
+          "ref": "criteria.assess",
+          "type": "system_job"
+        },
+        "unfollowed": [],
+        "snapshot_id": "8a5fe98e-9571-4d19-8a79-b4e194bd4328",
+        "coverage_gap": [
+          "registration",
+          "role"
+        ],
+        "stale_sources": [],
+        "unknown_seeds": [],
+        "recipient_count": 12,
+        "criteria_version": "criteria/v1",
+        "graph_release_ref": "console-instruction-graph/v1",
+        "truncated_at_depth": false,
+        "entities_without_people": [],
+        "possible_ref_case_mismatch": [],
+        "included_without_named_relation": [],
+        "possible_member_ref_case_mismatch": [],
+        "entities_whose_people_were_all_excluded": [],
+        "entities_whose_declarations_were_all_revoked": []
+      }
+    ],
+    [
+      "6ff7a40b-9974-42a1-97d1-87053ec15632",
+      "notice.drafted",
+      {
+        "_actor": {
+          "ref": "notify.compose",
+          "type": "system_job"
+        },
+        "notice_id": "049c4abc-4324-4b57-b645-f7923f950871",
+        "audience_idx": 0
+      }
+    ]
+  ]
+}

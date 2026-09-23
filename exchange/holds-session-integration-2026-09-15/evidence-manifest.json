@@ -1,0 +1,16 @@
+{
+  "scope": "Root verification of independently approved Holds delta with accepted session UUID reader; no landing",
+  "files": {
+    "exchange/holds-session-integration-2026-09-15/README.md": "c49b5bc90ec7a09ed6bca6f145f963a0d1f9da13da4ce7cd8562bf4b4fdb32a3",
+    "exchange/holds-session-integration-2026-09-15/run.py": "0e1cdf141921e1038c17b947fbd46d0d73809a9b32801799e392a1d2132b8868",
+    "exchange/holds-session-integration-2026-09-15/probes.py": "09ee83d0b39f4a3afc8b521ff86529a776b1a3a2afae0c8995969f43c6b549dc",
+    "exchange/holds-session-integration-2026-09-15/composition-check.json": "0f5b40869c38502323db457b6a3d980aea8d8eb39012d91700bcf898241719f3",
+    "exchange/holds-session-integration-2026-09-15/run01/inputs.json": "ffa1662eb928cad14200cef0dd8c2f59271805a4cdc4ca71347f7bf541c969d7",
+    "exchange/holds-session-integration-2026-09-15/run01/sources.json": "240e4367c7b4711f14b816d38693c39b16de5dbffca9a58cf523057141d6e87e",
+    "exchange/holds-session-integration-2026-09-15/run01/results.json": "295cd7e18dae2288c1ac8b1ee71215f23871ca2e495e52e7ddd6a0eca4065ed3",
+    "exchange/holds-session-integration-2026-09-15/run01/tests.txt": "54f178a5a563eb4d63dbe413a7974c1f81e6dcd77cb63774c4716c7b21560d35",
+    "exchange/holds-tenant-unit-2026-09-15/v2/source-manifest.json": "0a9708b80be1fcf9f667dc9e24d3c17dbe4dcb99d9cc2fa3279a56a0e50dc054",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/report-manifest.json": "2f956b2289017f0a9ea180848aba3296e88c361ecddb8b279aff7fdfc3c810c6",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/evidence-manifest.json": "05ce2c469da3b5aa5d8f07d517269f20a8612d9aa59fa4ba683b7be3a0f395c2"
+  }
+}

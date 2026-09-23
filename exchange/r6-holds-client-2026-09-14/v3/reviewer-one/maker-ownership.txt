@@ -1,0 +1,26 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v3/reviewer-one
+
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > audience_discharge cancelled 404 cannot mutate its replacement review 171ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > audience_discharge cancelled 409 cannot mutate its replacement review 51ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > audience_discharge cancelled malformed200 cannot mutate its replacement review 44ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > audience_discharge cancellation during old409 body decoding fences the late recovery write 38ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > audience_discharge draft A→B→A cannot restore ownership to the first preparation 41ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > notice_resolve cancelled 404 cannot mutate its replacement review 42ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > notice_resolve cancelled 409 cannot mutate its replacement review 44ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > notice_resolve cancelled malformed200 cannot mutate its replacement review 40ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > notice_resolve cancellation during old409 body decoding fences the late recovery write 40ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > notice_resolve draft A→B→A cannot restore ownership to the first preparation 36ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > stale_resolve cancelled 404 cannot mutate its replacement review 42ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > stale_resolve cancelled 409 cannot mutate its replacement review 42ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > stale_resolve cancelled malformed200 cannot mutate its replacement review 39ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > stale_resolve cancellation during old409 body decoding fences the late recovery write 38ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > stale_resolve draft A→B→A cannot restore ownership to the first preparation 37ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > an old cancelled preparation cannot affect a newer pending/unknown final after editor unmount 54ms
+ ✓ candidate/web/src/console/HoldsPreparationOwnership.test.tsx > cancelling preparation does not suppress a same-visit401 session revocation 34ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  01:18:46
+   Duration  1.71s (transform 92ms, setup 0ms, import 194ms, tests 835ms, environment 581ms)
+

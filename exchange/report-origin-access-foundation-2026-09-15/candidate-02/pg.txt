@@ -1,0 +1,430 @@
+test_app_birth_copy_and_reserved_ids_are_not_a_read_grant (packages.spine.tests.test_report_origin.ReportOrigin.test_app_birth_copy_and_reserved_ids_are_not_a_read_grant) ... ERROR
+test_copy_and_birth_concurrency_both_orders_and_rollbacks (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_and_birth_concurrency_both_orders_and_rollbacks) ... 
+  test_copy_and_birth_concurrency_both_orders_and_rollbacks (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_and_birth_concurrency_both_orders_and_rollbacks) (first='birth', commit=True) ... FAIL
+  test_copy_and_birth_concurrency_both_orders_and_rollbacks (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_and_birth_concurrency_both_orders_and_rollbacks) (first='birth', commit=False) ... FAIL
+  test_copy_and_birth_concurrency_both_orders_and_rollbacks (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_and_birth_concurrency_both_orders_and_rollbacks) (first='copy', commit=True) ... ERROR
+  test_copy_and_birth_concurrency_both_orders_and_rollbacks (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_and_birth_concurrency_both_orders_and_rollbacks) (first='copy', commit=False) ... ERROR
+test_copy_default_and_after_trigger_assigned_ids (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_default_and_after_trigger_assigned_ids) ... ERROR
+test_deleted_identity_and_new_id_update_cannot_cross (packages.spine.tests.test_report_origin.ReportOrigin.test_deleted_identity_and_new_id_update_cannot_cross) ... ok
+test_deleted_report_identity_cannot_be_reborn (packages.spine.tests.test_report_origin.ReportOrigin.test_deleted_report_identity_cannot_be_reborn) ... ok
+test_foreign_reference_is_withheld_without_reservation_disclosure (packages.spine.tests.test_report_origin.ReportOrigin.test_foreign_reference_is_withheld_without_reservation_disclosure) ... ERROR
+test_late_before_trigger_card_change_refuses_atomically (packages.spine.tests.test_report_origin.ReportOrigin.test_late_before_trigger_card_change_refuses_atomically) ... ok
+test_legacy_origins_stay_unknown_and_observed_ids_stay_reserved (packages.spine.tests.test_report_origin.ReportOrigin.test_legacy_origins_stay_unknown_and_observed_ids_stay_reserved) ... ok
+test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) ... 
+  test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d', 'report:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d']) ... ERROR
+  test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report:{0F7E21F1-9390-42BF-9BB7-BF3AA7FC4E1D}']) ... ERROR
+  test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d', 'bad']) ... ERROR
+  test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d', None]) ... ERROR
+  test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d', {'report': '0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d'}]) ... ERROR
+  test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=[]) ... ERROR
+  test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs={}) ... ERROR
+  test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=None) ... ERROR
+  test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=2) ... ERROR
+  test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report: not-a-uuid']) ... ERROR
+  test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['taxonomy:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d']) ... ERROR
+test_missing_source_reference_cannot_acquire_a_later_report (packages.spine.tests.test_report_origin.ReportOrigin.test_missing_source_reference_cannot_acquire_a_later_report) ... ok
+test_nullable_birth_wrong_origin_and_wrong_parent_roll_back (packages.spine.tests.test_report_origin.ReportOrigin.test_nullable_birth_wrong_origin_and_wrong_parent_roll_back) ... ok
+test_on_conflict_skip_does_not_reserve_a_non_inserted_id (packages.spine.tests.test_report_origin.ReportOrigin.test_on_conflict_skip_does_not_reserve_a_non_inserted_id) ... ok
+test_origin_identity_mutations_and_replica_reuse_refuse (packages.spine.tests.test_report_origin.ReportOrigin.test_origin_identity_mutations_and_replica_reuse_refuse) ... ok
+test_outer_rollback_releases_uncommitted_reservation (packages.spine.tests.test_report_origin.ReportOrigin.test_outer_rollback_releases_uncommitted_reservation) ... ok
+test_repeatable_read_cannot_ignore_a_new_reservation (packages.spine.tests.test_report_origin.ReportOrigin.test_repeatable_read_cannot_ignore_a_new_reservation) ... ok
+test_repoint_after_actual_shred_remains_withheld (packages.spine.tests.test_report_origin.ReportOrigin.test_repoint_after_actual_shred_remains_withheld) ... ok
+test_a_repointed_report_keeps_its_shredded_origin (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_repointed_report_keeps_its_shredded_origin)
+Normative successor to the preserved0030 defect-pinning tripwire. ... ok
+test_a_shredded_ancestor_on_ANOTHER_CARD_still_withholds (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_shredded_ancestor_on_ANOTHER_CARD_still_withholds)
+**THE EIGHTH RE-CREATION, inside the cure for the seventh.** ... ok
+test_a_SHREDDED_card_withholds_its_evidence_and_its_DIGEST (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_SHREDDED_card_withholds_its_evidence_and_its_DIGEST)
+**THE SEVENTH RE-CREATION, and the gravest.** `0028` withheld ... ok
+test_a_NON_ARRAY_source_refs_withholds_instead_of_KILLING_the_view (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_NON_ARRAY_source_refs_withholds_instead_of_KILLING_the_view)
+The fourth fail-closed shape, and it was fatal. `source_refs` ... ok
+test_the_reader_is_SEALED_OUT_of_the_base_table_yet_still_works (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_reader_is_SEALED_OUT_of_the_base_table_yet_still_works)
+THE DISCRIMINATOR, re-aimed after 0017 moved the shield. ... ok
+
+======================================================================
+ERROR: test_app_birth_copy_and_reserved_ids_are_not_a_read_grant (packages.spine.tests.test_report_origin.ReportOrigin.test_app_birth_copy_and_reserved_ids_are_not_a_read_grant)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 113, in test_app_birth_copy_and_reserved_ids_are_not_a_read_grant
+    self.run_copy(card, ['report:'+rid], conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_copy_and_birth_concurrency_both_orders_and_rollbacks (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_and_birth_concurrency_both_orders_and_rollbacks) (first='copy', commit=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 268, in test_copy_and_birth_concurrency_both_orders_and_rollbacks
+    else: self.run_copy(card,['report:'+rid],conn=a)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_copy_and_birth_concurrency_both_orders_and_rollbacks (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_and_birth_concurrency_both_orders_and_rollbacks) (first='copy', commit=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 268, in test_copy_and_birth_concurrency_both_orders_and_rollbacks
+    else: self.run_copy(card,['report:'+rid],conn=a)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_copy_default_and_after_trigger_assigned_ids (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_default_and_after_trigger_assigned_ids)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 205, in test_copy_default_and_after_trigger_assigned_ids
+    with app.cursor().copy('COPY spine.reports(report_id,tenant_id,card_id,source_channel,'
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/contextlib.py", line 137, in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 330, in copy
+    raise ex.with_traceback(None)
+psycopg.errors.FeatureNotSupported: COPY FROM not supported with row-level security
+HINT:  Use INSERT statements instead.
+
+======================================================================
+ERROR: test_foreign_reference_is_withheld_without_reservation_disclosure (packages.spine.tests.test_report_origin.ReportOrigin.test_foreign_reference_is_withheld_without_reservation_disclosure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 156, in test_foreign_reference_is_withheld_without_reservation_disclosure
+    self.run_copy(card, ['report:'+fr], conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d', 'report:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 139, in test_malformed_duplicate_canonical_and_mixed_ancestry
+    self.run_copy(target, refs, conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report:{0F7E21F1-9390-42BF-9BB7-BF3AA7FC4E1D}'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 139, in test_malformed_duplicate_canonical_and_mixed_ancestry
+    self.run_copy(target, refs, conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d', 'bad'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 139, in test_malformed_duplicate_canonical_and_mixed_ancestry
+    self.run_copy(target, refs, conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d', None])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 139, in test_malformed_duplicate_canonical_and_mixed_ancestry
+    self.run_copy(target, refs, conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d', {'report': '0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d'}])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 139, in test_malformed_duplicate_canonical_and_mixed_ancestry
+    self.run_copy(target, refs, conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=[])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 139, in test_malformed_duplicate_canonical_and_mixed_ancestry
+    self.run_copy(target, refs, conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs={})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 139, in test_malformed_duplicate_canonical_and_mixed_ancestry
+    self.run_copy(target, refs, conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 139, in test_malformed_duplicate_canonical_and_mixed_ancestry
+    self.run_copy(target, refs, conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=2)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 139, in test_malformed_duplicate_canonical_and_mixed_ancestry
+    self.run_copy(target, refs, conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['report: not-a-uuid'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 139, in test_malformed_duplicate_canonical_and_mixed_ancestry
+    self.run_copy(target, refs, conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+ERROR: test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) (refs=['taxonomy:0f7e21f1-9390-42bf-9bb7-bf3aa7fc4e1d'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 139, in test_malformed_duplicate_canonical_and_mixed_ancestry
+    self.run_copy(target, refs, conn=app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 51, in run_copy
+    return (conn or self.conn).execute(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table report_identity_reservations
+CONTEXT:  SQL statement "INSERT INTO spine.report_identity_reservations(report_id,tenant_id)
+    SELECT DISTINCT id,NEW.tenant_id FROM (
+        SELECT spine.try_uuid(
+            CASE WHEN r.ref LIKE 'report:%' THEN substring(r.ref from 8) END) AS id
+        FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(NEW.source_refs)='array' THEN NEW.source_refs
+                 ELSE '[]'::jsonb END) AS r(ref)
+    ) refs WHERE id IS NOT NULL ORDER BY id
+    ON CONFLICT(report_id) DO NOTHING"
+PL/pgSQL function spine.reserve_report_references() line 7 at SQL statement
+
+======================================================================
+FAIL: test_copy_and_birth_concurrency_both_orders_and_rollbacks (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_and_birth_concurrency_both_orders_and_rollbacks) (first='birth', commit=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 277, in test_copy_and_birth_concurrency_both_orders_and_rollbacks
+    try: self.wait_locked(b)
+         ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 259, in wait_locked
+    self.fail('Contender did not reach a real database lock wait')
+AssertionError: Contender did not reach a real database lock wait
+
+======================================================================
+FAIL: test_copy_and_birth_concurrency_both_orders_and_rollbacks (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_and_birth_concurrency_both_orders_and_rollbacks) (first='birth', commit=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 277, in test_copy_and_birth_concurrency_both_orders_and_rollbacks
+    try: self.wait_locked(b)
+         ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 259, in wait_locked
+    self.fail('Contender did not reach a real database lock wait')
+AssertionError: Contender did not reach a real database lock wait
+
+----------------------------------------------------------------------
+Ran 21 tests in 40.485s
+
+FAILED (failures=2, errors=16)

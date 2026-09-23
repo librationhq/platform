@@ -1,0 +1,14 @@
+--- candidate02/worker.py
++++ candidate03/worker.py
+@@ -1113,9 +1113,9 @@
+                 ratifications.append({"card_id": card_id,
+                                       **result["ratification"]})
+         except Exception as exc:  # noqa: BLE001 — one card, never the campus
+-            # IDS AND COUNTS IN A LOG, NEVER THE PEOPLE (C3-4).
++            # Identify the failed phase/type without copying SQL message or DETAIL.
+             failures.append({"card_id": card_id,
+-                             "error": f"{type(exc).__name__}: {exc}"})
++                             "error": f"route: {type(exc).__name__}"})
+     return {"routed": routed, "drafted": drafted, "unclaimed": int(unclaimed),
+             "deferred_at_queue": int(deferred_at_queue),
+             "deferred_during_route": deferred_during_route,

@@ -1,0 +1,243 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/reviewer-two/web
+
+ × src/Independent.test.tsx > refuses a JSON array in admission_state rather than publishing a saved receipt 96ms
+   → expected 'received' to be 'uncertain' // Object.is equality
+ × src/Independent.test.tsx > moves focus to the new report input when the received-result button disappears 29ms
+   → expected <body><div>…(1)</div></body> to be <textarea id="content" …(3)></textarea> // Object.is equality
+ × src/Independent.test.tsx > moves focus to the new input after explicit separate-report intent under uncertainty 20ms
+   → expected <body><div>…(1)</div></body> to be <textarea id="content" …(3)></textarea> // Object.is equality
+ × src/Independent.test.tsx > retains usable status focus while a retry is pending instead of dropping its removed control to BODY 20ms
+   → expected <body><div>…(1)</div></body> to be <div id="report-status" …(3)>…(4)</div> // Object.is equality
+ ✓ src/Independent.test.tsx > suppresses same-tick retries and keeps emergency guidance without inventing contact calls 24ms
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 104ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 34ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 30ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 20ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 2ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 12ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 12ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 14ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 20ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/Independent.test.tsx > refuses a JSON array in admission_state rather than publishing a saved receipt
+AssertionError: expected 'received' to be 'uncertain' // Object.is equality
+
+Expected: "uncertain"
+Received: "received"
+
+ ❯ src/Independent.test.tsx:29:37
+     27|   fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+     28|   await act(async () => { await Promise.resolve(); await Promise.resol…
+     29|   expect(owner.getSnapshot().phase).toBe('uncertain')
+       |                                     ^
+     30|   expect(owner.getSnapshot().receipt).toBeNull()
+     31|   expect(screen.queryByText('Received.')).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/Independent.test.tsx > moves focus to the new report input when the received-result button disappears
+AssertionError: expected <body><div>…(1)</div></body> to be <textarea id="content" …(3)></textarea> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main>
++       <h1>
++         Report a campus issue
++       </h1>
++       <p
++         class="dim"
++       >
++         Reporting as member-demo@example.edu (local dev session — fictional).
++       </p>
++       <form
++         aria-describedby="report-status"
++       >
++         <label
++           for="content"
++         >
++           What is happening, and where?
++         </label>
+          <textarea
+            id="content"
+            maxlength="20000"
+            required=""
+            rows="5"
++         />
++         <label>
++           <input
++             type="checkbox"
+            />
++           I am asking for emergency help with this report.
++         </label>
++         <p
++           class="dim"
++         >
++           AI helps organize reports. People remain responsible for decisions.
++         </p>
++         <button
++           disabled=""
++           type="submit"
++         >
++           Send report
++         </button>
++       </form>
++       <div
++         aria-live="polite"
++         id="report-status"
++         role="status"
++         tabindex="-1"
++       />
++       <p
++         class="dim"
++       >
++         This page keeps the current submission only while this tab remains open. Reloading or closing it loses this page’s retry information.
++       </p>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/Independent.test.tsx:44:34
+     42|   fireEvent.click(restart)
+     43|   expect(owner.getSnapshot().phase).toBe('editing')
+     44|   expect(document.activeElement).toBe(screen.getByLabelText('What is h…
+       |                                  ^
+     45| })
+     46|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/Independent.test.tsx > moves focus to the new input after explicit separate-report intent under uncertainty
+AssertionError: expected <body><div>…(1)</div></body> to be <textarea id="content" …(3)></textarea> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main>
++       <h1>
++         Report a campus issue
++       </h1>
++       <p
++         class="dim"
++       >
++         Reporting as member-demo@example.edu (local dev session — fictional).
++       </p>
++       <p
++         class="banner"
++       >
++         An earlier submission remains unconfirmed. It may already have been received.
++       </p>
++       <form
++         aria-describedby="report-status"
++       >
++         <label
++           for="content"
++         >
++           What is happening, and where?
++         </label>
+          <textarea
+            id="content"
+            maxlength="20000"
+            required=""
+            rows="5"
++         />
++         <label>
++           <input
++             type="checkbox"
++           />
++           I am asking for emergency help with this report.
++         </label>
++         <p
++           class="dim"
++         >
++           AI helps organize reports. People remain responsible for decisions.
++         </p>
++         <button
++           disabled=""
++           type="submit"
++         >
++           Send report
++         </button>
++       </form>
++       <div
++         aria-live="polite"
++         id="report-status"
++         role="status"
++         tabindex="-1"
+        />
++       <p
++         class="dim"
++       >
++         This page keeps the current submission only while this tab remains open. Reloading or closing it loses this page’s retry information.
++       </p>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/Independent.test.tsx:56:34
+     54|   fireEvent.click(restart)
+     55|   expect(owner.getSnapshot().earlierUnconfirmed).toBe(true)
+     56|   expect(document.activeElement).toBe(screen.getByLabelText('What is h…
+       |                                  ^
+     57| })
+     58|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/Independent.test.tsx > retains usable status focus while a retry is pending instead of dropping its removed control to BODY
+AssertionError: expected <body><div>…(1)</div></body> to be <div id="report-status" …(3)>…(4)</div> // Object.is equality
+
+- Expected
++ Received
+
+@@ -1,5 +1,16 @@
++ <body>
++   <div>
++     <main>
++       <h1>
++         Report a campus issue
++       </h1>
++       <p
++         class="dim"
++       >
++         Reporting as member-demo@example.edu (local dev session — fictional).
++       </p>
+        <div
+          aria-live="polite"
+          id="report-status"
+          role="status"
+          tabindex="-1"
+@@ -25,6 +36,9 @@
+          <button
+            type="button"
+          >
+            Start another report
+          </button>
++       </div>
++     </main>
+    </div>
++ </body>
+
+ ❯ src/Independent.test.tsx:73:18
+     71|   // Settle before asserting so no deliberately pending test transport…
+     72|   await act(async () => { finish(response(valid())); await Promise.res…
+     73|   expect(active).toBe(screen.getByRole('status'))
+       |                  ^
+     74|   expect(transport).toHaveBeenCalledTimes(2)
+     75| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  4 failed | 10 passed (14)
+   Start at  13:17:55
+   Duration  1.04s (transform 75ms, setup 0ms, import 269ms, tests 439ms, environment 1.11s)
+

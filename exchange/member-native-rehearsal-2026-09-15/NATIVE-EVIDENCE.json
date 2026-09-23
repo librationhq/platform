@@ -1,0 +1,94 @@
+{
+  "status": "Bounded native fictional receipt observed; lifecycle cleaned; layout defects open; native focus/cookie qualification unestablished.",
+  "run_id": "682cf5b0-3767-4299-9c25-599ea9eb1597",
+  "files": {
+    "run.py": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+    "runtime-sources.json": "e01b27c82ae95439c5609ff53ce3d584119c6596e25d43f78e4479a409f9b52e",
+    "NATIVE-OBSERVATIONS.md": "759681c8260b59cd78f103127671f93614fe0145bbb569fa9af7eba4c799bb00",
+    "design-review/REVIEW.md": "61646edf180e03de928493bfbdc661135f9159cca7cd9355bc27a80f6cd898ec",
+    "rehearsal01/results.json": "fb96adf5e31ca0b7d528047de1c5da580c3b14d4121ddbfee1bd99aeb03c8236",
+    "rehearsal01/child-results.json": "e1d6e2fc99384902c015464136651f21fb4cd9d440f5a1c8da5acd8ae6ffef7c",
+    "rehearsal01/inputs.json": "e01b27c82ae95439c5609ff53ce3d584119c6596e25d43f78e4479a409f9b52e",
+    "rehearsal01/build.log": "b5d09bc9fa0efc69b247bd84675c17cc948735ffa005f4fdd5e677acd57be1cb",
+    "rehearsal01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "root_reverification": {
+    "source_count": 289,
+    "source_changes": [],
+    "executable_count": 2,
+    "executable_changes": []
+  },
+  "observations": [
+    {
+      "method": "GET",
+      "path": "/api/member/session/context",
+      "status": 200,
+      "cookie_present": false,
+      "context_member": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/member/session/context",
+      "status": 200,
+      "cookie_present": false,
+      "context_member": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/reports",
+      "status": 200,
+      "cookie_present": false,
+      "receipt_id": "0346a115-7455-437f-aca5-f593eadd2958"
+    }
+  ],
+  "database": {
+    "receipts": {
+      "0346a115-7455-437f-aca5-f593eadd2958": {
+        "request_id": "98f8c891-2e2a-48b6-ba6e-66db5328810b",
+        "reporter_ref": null,
+        "tier": "unverified",
+        "scope": "4d98bc40-11a1-4027-8159-675e2eb5fcfc/unverified"
+      }
+    },
+    "receipt_count": 1,
+    "returned_receipts_present": true,
+    "unobserved_receipts": []
+  },
+  "native_checks": {
+    "receipt_display_matches_database": true,
+    "receipt_denies_human_read_or_responsibility_inference": true,
+    "start_another_clears_and_focuses": true,
+    "narrow_viewport": {
+      "width": 390,
+      "height": 844,
+      "document_scroll_width": 390,
+      "textarea_width": 350
+    },
+    "tab_order_observed": [
+      "report textarea",
+      "emergency checkbox",
+      "Send report"
+    ],
+    "native_return_focus": "UNESTABLISHED: hidden transition/revalidation not observed",
+    "native_authentication": "UNESTABLISHED: no login/logout",
+    "assistive_technology": "UNESTABLISHED",
+    "console": "UNESTABLISHED: profile extension/storage noise",
+    "saved_screenshots": []
+  },
+  "findings": [
+    "P2 optional full sign-in form dominates report task",
+    "P2 checkbox inherits350px text-input geometry"
+  ],
+  "cleanup": {
+    "http_thread_stopped": true,
+    "child_reaped": true,
+    "owned_worker_absent": true,
+    "stop_reason": "root_stop_file"
+  },
+  "limits": [
+    "two-route rehearsal not complete app router",
+    "historical SQL not current migration qualification",
+    "broader refused backend paths preserved",
+    "no full oracle, landing, activation or complete platform claim"
+  ]
+}

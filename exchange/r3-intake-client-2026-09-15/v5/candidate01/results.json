@@ -1,0 +1,23 @@
+{
+  "checks": {
+    "types": {
+      "exit_code": 0,
+      "seconds": 0.9364186670864001
+    },
+    "tests": {
+      "exit_code": 0,
+      "seconds": 1.4915090409340337
+    }
+  },
+  "input_hashes": {
+    "src/ReportPage.tsx": "c29c0c18ebcf5d5ac4b75b0c9e379d897328615e4b77f56cbe4f5a9cc6368e16",
+    "src/reportSubmission.ts": "bf208f1540623e951ae0a5bbfe039da7b6ce640ec596be42e5bd5a3140e948d0",
+    "src/ReportPage.test.tsx": "f79d5a0e1b36e2d2281e2334159a000dbac1ec43cd7f119a003407b79888a371",
+    "vitest.config.mts": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+    "tsconfig.json": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+  },
+  "changed_inputs": [],
+  "node": "v22.23.2",
+  "scope": "Finite TypeScript and jsdom tests; stubbed fetch, no real API/browser/layout/AT qualification."
+}

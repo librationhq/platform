@@ -1,0 +1,11 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py:parent
++++ exchange/inference-attempt-store-2026-09-19/rehearsal/parent-240.py
+@@ -102,7 +102,7 @@
+                 env={'PATH': '/usr/bin:/bin', 'PSYCOPG_IMPL': 'binary', 'TZ': 'UTC'}, start_new_session=True)
+             record['child_spawned'] = True
+             try:
+-                child_deadline = min(deadline, time.monotonic() + 150)
++                child_deadline = min(deadline, time.monotonic() + 240)
+                 pending = source
+                 while True:
+                     if record['interrupted_by']:

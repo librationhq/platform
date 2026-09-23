@@ -1,0 +1,1 @@
+exchange/r6-native-confirmation-2026-09-14/overlays/candidate-01/web/src/console/ReviewConfirm.test.tsx(60,36): error TS2493: Tuple type '[]' of length '0' has no element at index '0'.

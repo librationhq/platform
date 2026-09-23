@@ -1,0 +1,17 @@
+{
+  "command": "/private/tmp/libration-r6-py312-olh27u7l/bin/python -B exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/run-extra-v2.py",
+  "subject_sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "sources": {
+    "exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/test_transaction_identity_v2.py": "bea71fa074d6b320f14301830f30aada0828c8b7d971eec63f5d42cb981a43cf",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/run-extra-v2.py": "d3c40562e64c7e36f4b70c32b5c6941e2f834b438d737ea03114caef5f7de747",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/test_transaction_identity.py": "6db391aa8f99338ea5a118cdab192accae76c042bdf3422c806aa96a9bd11906",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/run-extra.py": "a712ae0d85077bf8e89f591589f8203616d4eb568d92c177b49ab6429ce3117b"
+  },
+  "changes": "Only reviewer fixture NULL\u2192empty content text, selected reviewer filename, distinct output path. No candidate/helper/original9 changes.",
+  "method_count": 1,
+  "subcases": [
+    "report",
+    "quarantine"
+  ],
+  "authorization": "await explicit root review before launch"
+}

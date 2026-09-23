@@ -1,0 +1,151 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-contact-attempt-retention-2026-09-14/overlays/action401-green/web
+
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > discards a review response when the proposal changed during preparation 90ms
+stderr | src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > R3 — a 401 admits the SEAT is needed, never the calm and never blank
+An update to Escalations inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/Escalations.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 17ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > flags the high-need row with the amber attention register 14ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > does NOT flag an ordinary unreached row — loud is EARNED 7ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NAMES the person — the §11-A26 departure, the machine voice 6ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NEVER takes the alarm register — a person unreached is not breakage 5ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > carries the reason in words (DON'T 5) and the notice context 5ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > speaks the THIRD reason in HIS words — the bare token is gone (A35) 5ms
+ ✓ src/console/Escalations.test.tsx > §7.1 — no one unreached is the calm best-state > renders a calm sentence, no card, no alarm 3ms
+ ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits the failure and does NOT show "no one unreached" 5ms
+ ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 5ms
+ ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > R3 — a 401 admits the SEAT is needed, never the calm and never blank 4ms
+ ✓ src/console/Escalations.test.tsx > F4 — opened_at renders the ELAPSED AGE, never a wall clock > renders a days-old task as its age ("3d"), not a HH:MM time 4ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > offers no act without the witnessed seat 6ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > issues only one preparation for simultaneous opener activations 10ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > synchronously latches final activation and retains a definite refusal until a fresh review 37ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > an exception after submission stays unknown and cannot be retried after cancellation 21ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > can cancel a pending preparation; its late result cannot replace a new review 13ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > keeps focus on pending review status with cancellation next in reading order 8ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the refused result before recovery controls without authorizing another try 17ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the uncertain result before recovery controls without authorizing another try 18ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > never treats becoming ineligible during review as fresh authority 13ms
+ ✓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=false 170ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > requires a visible reason and never starts on pointer-down or time passage 65ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > opens a distinct server review without closing, focusing its heading not its final button 41ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > posts the reviewed reason and commitment once, with no caller-chosen resolver 26ms
+ ✓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=true 50ms
+ ✓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps the pending act locked through an immediately answered reread and late uncertainty 54ms
+ ✓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps a late accepted act closed even if the reread returns its stale open row 42ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > Back to edit preserves the reason; Cancel review clears it; neither closes 38ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > does not cancel normal Enter or Space events; key events alone do not invent native clicks in jsdom 24ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > refuses confirmation after an observed reason change and requires a new review 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor operator_id changes 23ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor tenant_id changes 23ms
+ ✓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains the attempt through an actually unmounted row and a held reread 41ms
+ ✓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > does not present an empty queue as settled while an attempt remains uncertain 40ms
+ ✓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > refreshes an initially signed-out read after the witnessed seat arrives 7ms
+ ✓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > hides cached task identity and late attempt results when the seat signs out 22ms
+ ✓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > ignores a former campus read that arrives after the new campus response 5ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor handle changes 21ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor display_name changes 22ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor seat changes 21ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > shows a definite server refusal; another attempt requires another review 39ms
+ ✓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > redacts retained person context after a real read refusal with an unchanged seat label 42ms
+ ✓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > keeps the same-campus attempt locked for another operator without exposing the first review 28ms
+ ✓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > does not revive an old read after leaving and returning to the same identity 6ms
+ ✓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > redacts all cached task context after an action review returns 401 22ms
+ ✓ src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > redacts all cached task context after an action final returns 401 21ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 500 outcome locked, even after dismissing or editing 27ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 502 outcome locked, even after dismissing or editing 28ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 503 outcome locked, even after dismissing or editing 27ms
+ ✓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > rereads only after the accepted act and never removes a row from local memory 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-02-30T00:00:00Z 8ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-02-29T00:00:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 1900-02-29T00:00:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2024-04-31T00:00:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-00-14T00:00:00Z 8ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-13-14T00:00:00Z 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-00T00:00:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 0000-09-14T00:00:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T24:00:00Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:60:00Z 8ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:60Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00+24:00 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00+00:60 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00.1234567Z 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00Z
+ 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-02-30T00:00:00Z uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-02-29T00:00:00Z uncertain 22ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 1900-02-29T00:00:00Z uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2024-04-31T00:00:00Z uncertain 22ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-00-14T00:00:00Z uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-13-14T00:00:00Z uncertain 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-00T00:00:00Z uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 0000-09-14T00:00:00Z uncertain 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T24:00:00Z uncertain 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:60:00Z uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:60Z uncertain 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00+24:00 uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00+00:60 uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00.1234567Z uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00 uncertain 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00Z
+ uncertain 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2024-02-29T23:59:59.123456+05:30 without date normalization 10ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2000-02-29T01:02:03.000001-04:45 without date normalization 9ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2026-09-14T00:00:00Z without date normalization 10ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2026-09-14T01:02:03.1+00:00 without date normalization 10ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2024-02-29T23:59:59.123456+05:30 21ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2000-02-29T01:02:03.000001-04:45 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2026-09-14T00:00:00Z 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2026-09-14T01:02:03.1+00:00 19ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for empty body in the server review 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for wrong target in the server review 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for different reason in the server review 5ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for different actor in the server review 5ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for invalid commitment in the server review 7ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for missing context in the server review 5ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for stale context in the server review 6ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task task_id changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task member_ref changes, including change-and-restore 10ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_id changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task reason changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task high_need changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task opened_at changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_owner_ref changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_urgency changes, including change-and-restore 11ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_harm_correction changes, including change-and-restore 12ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_state changes, including change-and-restore 10ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 empty success into a completed claim or reread 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong task into a completed claim or reread 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong notice into a completed claim or reread 21ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong person into a completed claim or reread 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong opening reason into a completed claim or reread 21ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong high-need flag into a completed claim or reread 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong actor into a completed claim or reread 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 invalid closure time into a completed claim or reread 17ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface
+axe escalations: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 ambiguous closure time into a completed claim or reread 20ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an empty queue response 18ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an unreadable queue response 17ms
+ ✓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an malformed queue response 18ms
+ ✓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a queue row 33ms
+ ✓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface 14ms
+
+ Test Files  3 passed (3)
+      Tests  123 passed (123)
+   Start at  19:52:20
+   Duration  2.40s (transform 210ms, setup 0ms, import 610ms, tests 2.30s, environment 1.66s)
+

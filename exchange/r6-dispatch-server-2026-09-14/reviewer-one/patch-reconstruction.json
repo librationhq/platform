@@ -1,0 +1,22 @@
+{
+  "dispatch_reconstruction": [
+    "packages/spine/api/console_api.py",
+    "packages/spine/console/dispatch_review.py",
+    "packages/spine/tests/test_console_dispatch.py",
+    "packages/spine/tests/test_dispatch_review.py"
+  ],
+  "composed_reconstruction": [
+    "packages/spine/api/console_api.py",
+    "packages/spine/console/dispatch_review.py",
+    "packages/spine/notify/restore_reach.py",
+    "packages/spine/notify/restore_reach_review.py",
+    "packages/spine/tests/test_console_dispatch.py",
+    "packages/spine/tests/test_console_escalations.py",
+    "packages/spine/tests/test_dispatch_review.py",
+    "packages/spine/tests/test_full_loop_rehearsal.py",
+    "packages/spine/tests/test_reason_visible.py",
+    "packages/spine/tests/test_restore_reach_review.py"
+  ],
+  "checks": "Exact hunk contexts and counts, no fuzzy offsets; final byte equality; Python AST parse. No repo patch applied.",
+  "predecessor_sha256": "a63a7805fd770ec15f220c1f61188d22bc96afb7411fbb7cf2d8e36a6ad27493"
+}

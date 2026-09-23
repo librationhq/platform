@@ -1,0 +1,86 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/v2/reviewer-two
+
+stdout | probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'startup'
+bounded public-state counts {
+  lane: 'notices',
+  stage: 'startup',
+  before: 2,
+  reads: 2,
+  whoReads: 1,
+  posts: 0,
+  mast: ''
+}
+
+stdout | probes/public-refusal.test.tsx > public notice401 must not re-revoke the already-unseated Shell into an automatic GET loop
+public401 bounded counts { noticeReads: 4, whoReads: 1, posts: 0 }
+
+stdout | probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'unseated'
+bounded public-state counts {
+  lane: 'notices',
+  stage: 'unseated',
+  before: 2,
+  reads: 2,
+  whoReads: 1,
+  posts: 0,
+  mast: 'no operator signed in'
+}
+
+stdout | probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'signed-in'
+bounded public-state counts {
+  lane: 'notices',
+  stage: 'signed-in',
+  before: 3,
+  reads: 4,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+ ✓ probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'startup' 48ms
+ ✓ probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'unseated' 33ms
+stdout | probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'startup'
+bounded public-state counts {
+  lane: 'send-posture',
+  stage: 'startup',
+  before: 2,
+  reads: 2,
+  whoReads: 1,
+  posts: 0,
+  mast: ''
+}
+
+ ✓ probes/public-refusal.test.tsx > public notice401 must not re-revoke the already-unseated Shell into an automatic GET loop 70ms
+stdout | probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'unseated'
+bounded public-state counts {
+  lane: 'send-posture',
+  stage: 'unseated',
+  before: 2,
+  reads: 2,
+  whoReads: 1,
+  posts: 0,
+  mast: 'no operator signed in'
+}
+
+ ✓ probes/public-refusal.test.tsx > successful public notice read and deliberate reread do not replace session authority 107ms
+stdout | probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'signed-in'
+bounded public-state counts {
+  lane: 'send-posture',
+  stage: 'signed-in',
+  before: 3,
+  reads: 4,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+ ✓ probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'signed-in' 29ms
+ ✓ probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'startup' 30ms
+ ✓ probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'unseated' 28ms
+ ✓ probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'signed-in' 22ms
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  00:40:57
+   Duration  1.24s (transform 359ms, setup 0ms, import 754ms, tests 370ms, environment 1.12s)
+

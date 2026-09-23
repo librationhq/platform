@@ -1,0 +1,17 @@
+RATIFICATION_OBSERVATION {"checkout_reused": true, "injection": "observer at second classifier call", "kind": "stream_failure_cleanup", "selected_before_error": 1, "sqlstate": "22012", "stream_closed": true}
+RATIFICATION_OBSERVATION {"blockers": [1095], "kind": "blocked", "owner_pid": 1095, "schedule": {"change": "actor", "commit": true, "first": "producer"}, "wait_event": "transactionid", "waiting_pid": 1100}
+RATIFICATION_OBSERVATION {"change": "actor", "commit": true, "first": "producer", "kind": "pending_row_result", "producer_refused": false, "witness_count": 2}
+RATIFICATION_OBSERVATION {"blockers": [1095], "kind": "blocked", "owner_pid": 1095, "schedule": {"change": "actor", "commit": false, "first": "producer"}, "wait_event": "transactionid", "waiting_pid": 1101}
+RATIFICATION_OBSERVATION {"change": "actor", "commit": false, "first": "producer", "kind": "pending_row_result", "producer_refused": false, "witness_count": 1}
+RATIFICATION_OBSERVATION {"blockers": [1095], "kind": "blocked", "owner_pid": 1095, "schedule": {"change": "actor", "commit": true, "first": "mutation"}, "wait_event": "transactionid", "waiting_pid": 1102}
+RATIFICATION_OBSERVATION {"change": "actor", "commit": true, "first": "mutation", "kind": "pending_row_result", "producer_refused": true, "witness_count": 1}
+RATIFICATION_OBSERVATION {"blockers": [1095], "kind": "blocked", "owner_pid": 1095, "schedule": {"change": "actor", "commit": false, "first": "mutation"}, "wait_event": "transactionid", "waiting_pid": 1103}
+RATIFICATION_OBSERVATION {"change": "actor", "commit": false, "first": "mutation", "kind": "pending_row_result", "producer_refused": false, "witness_count": 2}
+RATIFICATION_OBSERVATION {"blockers": [1106], "kind": "blocked", "owner_pid": 1106, "schedule": {"commit": true, "first": "producer"}, "wait_event": "transactionid", "waiting_pid": 1110}
+RATIFICATION_OBSERVATION {"commit": true, "first": "producer", "kind": "source_x_result", "routed": false}
+RATIFICATION_OBSERVATION {"blockers": [1106], "kind": "blocked", "owner_pid": 1106, "schedule": {"commit": false, "first": "producer"}, "wait_event": "transactionid", "waiting_pid": 1112}
+RATIFICATION_OBSERVATION {"commit": false, "first": "producer", "kind": "source_x_result", "routed": true}
+RATIFICATION_OBSERVATION {"blockers": [1114], "kind": "blocked", "owner_pid": 1114, "schedule": {"commit": true, "first": "route"}, "wait_event": "transactionid", "waiting_pid": 1115}
+RATIFICATION_OBSERVATION {"commit": true, "first": "route", "kind": "source_x_result", "routed": true}
+RATIFICATION_OBSERVATION {"blockers": [1117], "kind": "blocked", "owner_pid": 1117, "schedule": {"commit": false, "first": "route"}, "wait_event": "transactionid", "waiting_pid": 1118}
+RATIFICATION_OBSERVATION {"commit": false, "first": "route", "kind": "source_x_result", "routed": false}

@@ -1,0 +1,142 @@
+{
+  "run": 33,
+  "success": true,
+  "selected": [
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_LIFTING_an_unfrozen_campus_is_409_and_NAMES_NOBODY",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_NO_SESSION_refuses_401_and_NAMES_NOBODY",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_a_BLANK_reason_refuses_422_in_BOTH_directions",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_a_CAMPUS_LIFT_never_claims_OPEN_while_the_PLATFORM_stands",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_a_DOUBLE_THROW_is_409_naming_the_STANDING_owner",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_a_body_that_NAMES_A_THROWER_is_REFUSED_not_reinterpreted",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_a_reason_the_SCHEMA_would_refuse_is_refused_AT_THE_EDGE",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_the_ANSWER_IS_THE_POSTURE_READ_the_strip_already_makes",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_the_FENCE_REFUSES_A_SEND_under_a_route_thrown_freeze",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_the_FREEZE_HOLD_the_surface_spends_is_the_DRAWN_3000ms",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_the_LIFT_is_a_NEW_EPISODE_never_an_erasure",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_the_RACE_ARM_IS_REACHED_THROUGH_THE_ROUTE_and_answers_409",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_the_RACE_arm_names_the_class_POSTGRES_ACTUALLY_RAISES",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_the_route_THROWS_and_the_EPISODE_NAMES_THE_SESSION_OPERATOR",
+    "packages.spine.tests.test_console_freeze.FreezeRoute.test_the_thrower_is_the_SESSION_seat_not_the_first_seat",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_absent_campus_review_and_first_insert_bind_version_and_identity",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_actor_disable_rename_and_valid_wait_control",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_both_reviews_read_only_and_exact_one_episode_receipt",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_campus_and_global_ABA_versions_invalidate_equal_public_review",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_campus_lift_under_global_freeze_remains_eligible_and_honest",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_duplicate_concurrent_final_has_one_actual_episode",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_equivalent_uuid_configuration_preserves_review_and_both_actual_acts",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_full_identity_and_binding_key_changes_refuse_old_review",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_raw_reason_and_commitment_tampering_do_not_record",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_reason_only_cannot_stop_campus_without_review",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_same_transaction_prior_episodes_are_below_exact_receipt_boundary",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_schema_failure_and_receipt_failure_roll_back_switch_and_episode",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_session_expires_after_each_real_dependency_lock_in_both_phases",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_target_and_global_writers_wait_but_other_campus_proceeds",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_writer_commit_while_final_waits_refuses_changed_campus_or_global",
+    "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_actual_deferred_commit_failures_roll_back_and_recover_both_acts",
+    "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts",
+    "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_current_seat_disable_rename_and_valid_real_wait_control"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 75.38245604198892,
+  "observations": [
+    {
+      "case": "actual-deferred-freeze",
+      "act": "freeze",
+      "caught": [
+        [
+          "P0001",
+          "fictional_freeze_deferred"
+        ]
+      ],
+      "body_completed_before_failure": true,
+      "failure_http": 409,
+      "failure_episodes": 0,
+      "switch_row_unchanged": true,
+      "recovery_http": 200,
+      "recovery_episodes": 1
+    },
+    {
+      "case": "actual-deferred-freeze",
+      "act": "freeze",
+      "caught": [
+        [
+          "23514",
+          "fictional_freeze_deferred"
+        ]
+      ],
+      "body_completed_before_failure": true,
+      "failure_http": 500,
+      "failure_episodes": 0,
+      "switch_row_unchanged": true,
+      "recovery_http": 200,
+      "recovery_episodes": 1
+    },
+    {
+      "case": "actual-deferred-freeze",
+      "act": "lift",
+      "caught": [
+        [
+          "P0001",
+          "fictional_freeze_deferred"
+        ]
+      ],
+      "body_completed_before_failure": true,
+      "failure_http": 409,
+      "failure_episodes": 0,
+      "switch_row_unchanged": true,
+      "recovery_http": 200,
+      "recovery_episodes": 1
+    },
+    {
+      "case": "actual-deferred-freeze",
+      "act": "lift",
+      "caught": [
+        [
+          "23514",
+          "fictional_freeze_deferred"
+        ]
+      ],
+      "body_completed_before_failure": true,
+      "failure_http": 500,
+      "failure_episodes": 0,
+      "switch_row_unchanged": true,
+      "recovery_http": 200,
+      "recovery_episodes": 1
+    },
+    {
+      "case": "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_actual_deferred_commit_failures_roll_back_and_recover_both_acts",
+      "review_calls": 12,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_current_seat_disable_rename_and_valid_real_wait_control",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    }
+  ],
+  "inputs_count": 285,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4321",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4321",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4321",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "source_mode": "candidate API and maintained fixtures",
+  "scope": "Historical127 freeze matrices and tenant-unit controls only. Legacy timed UI exact ConsoleShell input, not untimed R6 qualification."
+}

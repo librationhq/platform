@@ -1,0 +1,14 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_concurrent_signatures_create_one_permanent_approval (__main__.IndependentProbes.test_concurrent_signatures_create_one_permanent_approval) ... ok
+test_disclosed_old_opening_cannot_forge_review_for_another_input (__main__.IndependentProbes.test_disclosed_old_opening_cannot_forge_review_for_another_input) ... ok
+test_event_and_retained_approval_reconstruct_review_commitment (__main__.IndependentProbes.test_event_and_retained_approval_reconstruct_review_commitment) ... ok
+test_existing_foreign_notice_and_missing_id_return_identical_404 (__main__.IndependentProbes.test_existing_foreign_notice_and_missing_id_return_identical_404) ... ok
+test_mutable_terms_require_fresh_review (__main__.IndependentProbes.test_mutable_terms_require_fresh_review) ... ok
+test_outer_transaction_can_rollback_successful_approval (__main__.IndependentProbes.test_outer_transaction_can_rollback_successful_approval) ... ok
+test_review_read_has_no_business_row_writes_and_public_shape_stays_restrained (__main__.IndependentProbes.test_review_read_has_no_business_row_writes_and_public_shape_stays_restrained) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 28.045s
+
+OK

@@ -1,0 +1,68 @@
+{
+  "run": 2,
+  "success": false,
+  "selected": [
+    "probes.Review.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback",
+    "probes.Review.test_b_owned_rls_unit_survives_domain_rollback_and_pool_tenant_change"
+  ],
+  "failures": [
+    [
+      "probes.Review.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/reviewer-two/probes.py\", line 63, in test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback\n    self.assertEqual(response.status_code,409,'Named terminal hold refusal must retain its existing409 mapping at the actual outer commit')\nAssertionError: 500 != 409 : Named terminal hold refusal must retain its existing409 mapping at the actual outer commit\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.286738666938618,
+  "observations": [
+    {
+      "case": "actual-deferred-card-hold",
+      "approval_status": 500,
+      "approval_body": "Internal Server Error",
+      "caught_commit_errors": [
+        {
+          "type": "CheckViolation",
+          "constraint": "card_hold_i5",
+          "sqlstate": "23514"
+        }
+      ],
+      "approval_rows_and_events": 0,
+      "terminal_base_preserved": true,
+      "context_after_rollback": [
+        "",
+        ""
+      ],
+      "rejection_control": 200,
+      "rejection_events": 1
+    },
+    {
+      "case": "owned-domain-savepoint-pool-reuse",
+      "role": [
+        "spine_app",
+        false,
+        false
+      ],
+      "pid": 982,
+      "same_connection_tenants": [
+        "00000000-0000-4000-8000-000000000001",
+        "43678509-1c22-49ab-8c0f-ced679559ced",
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "saved_card_committed": "fcf430ab-d157-4b2a-ac2d-58c3de81b8ec",
+      "rolled_back_card_absent": "ace9ff88-eeb8-4b2a-93db-4f95197351ec",
+      "foreign_card_hidden": true,
+      "ambient_marker_not_ownership": true,
+      "next_owned_unit_valid": true
+    }
+  ],
+  "input_count": 276,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 fictional component, client pool, no transaction proxy/deployment qualification"
+}

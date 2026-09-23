@@ -1,0 +1,1136 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/overlays/baseline01/web
+
+ × src/console/Dispatch.test.tsx > baseline behavioral regressions > rejects fractional minutes before any review or act 165ms
+   → Unable to find an accessible element with the role "button" and name `/^(Hold to assign the case|Review assignment)$/`
+
+Here are the accessible roles:
+
+  region:
+
+  Name "Dispatch — pages and assignments":
+  [36m<section[39m
+    [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+    [33mclass[39m=[32m"dispatch"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Hold to acknowledge the pageacknowledged by Dean Rivera · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-p-cccccccc-0000-4000-8000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to close on their behalfclosed on behalf by Dean Rivera · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-b-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to reassignreassigned by Dean Rivera · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-r-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to assign the caseassigned by Dean Rivera · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-assign"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-p-cccccccc-0000-4000-8000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"escmeta"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-b-dddddddd-0000-4000-8000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-r-dddddddd-0000-4000-8000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-assign"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Why you are closing this for facilities-day, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"behalf-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "The seat that takes it now":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"reseat-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why this passes to another seat, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"rewhy-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "The card to assign, by its id":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"assign-card"[39m
+    [33mvalue[39m=[32m"eeeeeeee-0000-4000-8000-000000000001"[39m
+  [36m/>[39m
+
+  Name "The seat that takes it":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"assign-seat"[39m
+    [33mvalue[39m=[32m"facilities-next"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  spinbutton:
+
+  Name "Minutes allowed to acknowledge":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"remins-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mmin[39m=[32m"1"[39m
+    [33mtype[39m=[32m"number"[39m
+    [33mvalue[39m=[32m"30"[39m
+  [36m/>[39m
+
+  Name "Minutes allowed to acknowledge":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"assign-mins"[39m
+    [33mmin[39m=[32m"1"[39m
+    [33mtype[39m=[32m"number"[39m
+    [33mvalue[39m=[32m"1.9"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+      [33mclass[39m=[32m"dispatch"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 page unanswered · a named answer is owed[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0munanswered[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mescalation_task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mffffffff-0000-4000-8000-000000000001[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m card [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0meeeeeeee-0000-4000-8000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mseam[0m
+            [36m</span>[39m
+            [0m → [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0moncall-night[0m
+            [36m</span>[39m
+            [0m · sent [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m10h[0m
+            [36m</span>[39m
+            [0m · [0m
+            [0mack overdue[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-p-cccccccc-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to acknowledge the page[0m
+                [36m<small>[39m
+                  [0macknowledged by Dean Rivera · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-p-cccccccc-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe page stops waiting.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0man answer by name — never the breach beneath it closed[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 assigned · awaiting acknowledgment[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0massigned · unacknowledged[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0meeeeeeee-0000-4000-8000-000000000001[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0m→ [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mfacilities-day[0m
+            [36m</span>[39m
+            [0m · assigned [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m10h[0m
+            [36m</span>[39m
+            [0m · [0m
+            [0mack overdue[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0mAn acknowledgment is the assignee's own act — and[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mfacilities-day[0m
+              [36m</span>[39m
+              [0m is not at this seat.[0m
+            [36m</p>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"behalf-dddddddd-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mWhy you are closing this for [0m
+              [0mfacilities-day[0m
+              [0m, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"behalf-dddddddd-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-b-dddddddd-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to close on their behalf[0m
+                [36m<small>[39m
+                  [0mclosed on behalf by Dean Rivera · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-b-dddddddd-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe ack closes on their behalf.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour own act, sealed in your name, for the absent assignee — never dressed as their statement[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"reseat-dddddddd-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mThe seat that takes it now[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"reseat-dddddddd-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"remins-dddddddd-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mMinutes allowed to acknowledge[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"remins-dddddddd-0000-4000-8000-000000000001"[39m
+              [33mmin[39m=[32m"1"[39m
+              [33mtype[39m=[32m"number"[39m
+              [33mvalue[39m=[32m"30"[39m
+            [36m/>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"rewhy-dddddddd-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mWhy this passes to another seat, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"rewhy-dddddddd-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-r-dddddddd-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to reassign[0m
+                [36m<small>[39m
+                  [0mreassigned by Dean Rivera · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-r-dddddddd-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe assignment passes to a new seat.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe old assignment closes in your name, with your reason — the new seat's clock starts fresh[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0massign a case[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escact"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"reasonlabel"[39m
+            [33mfor[39m=[32m"assign-card"[39m
+          [36m>[39m
+            [0mThe card to assign, by its id[0m
+          [36m</label>[39m
+          [36m<input[39m
+            [33mclass[39m=[32m"reasonin"[39m
+            [33mid[39m=[32m"assign-card"[39m
+            [33mvalue[39m=[32m"eeeeeeee-0000-4000-8000-000000000001"[39m
+          [36m/>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"reasonlabel"[39m
+            [33mfor[39m=[32m"assign-seat"[39m
+          [36m>[39m
+            [0mThe seat that takes it[0m
+          [36m</label>[39m
+          [36m<input[39m
+            [33mclass[39m=[32m"reasonin"[39m
+            [33mid[39m=[32m"assign-seat"[39m
+            [33mvalue[39m=[32m"facilities-next"[39m
+          [36m/>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"reasonlabel"[39m
+            [33mfor[39m=[32m"assign-mins"[39m
+          [36m>[39m
+            [0mMinutes allowed to acknowledge[0m
+          [36m</label>[39m
+          [36m<input[39m
+            [33mclass[39m=[32m"reasonin"[39m
+            [33mid[39m=[32m"assign-mins"[39m
+            [33mmin[39m=[32m"1"[39m
+            [33mtype[39m=[32m"number"[39m
+            [33mvalue[39m=[32m"1.9"[39m
+          [36m/>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"actrow"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33maria-describedby[39m=[32m"weight-assign"[39m
+              [33mclass[39m=[32m"fill signhold"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mHold to assign the case[0m
+              [36m<small>[39m
+                [0massigned by Dean Rivera · sealed[0m
+              [36m</small>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"holdring"[39m
+                [33mdata-safety-motion[39m=[32m"true"[39m
+              [36m/>[39m
+            [36m</button>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"wnote"[39m
+              [33mid[39m=[32m"weight-assign"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mOne card lands on a named seat.[0m
+              [36m</b>[39m
+              [0m [0m
+              [0mThe hold is the weight.[0m
+              [36m<span[39m
+                [33mclass[39m=[32m"wmeta"[39m
+              [36m>[39m
+                [0man assignment recorded — never the work begun[0m
+              [36m</span>[39m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/console/Dispatch.test.tsx > baseline behavioral regressions > pointer down without release never performs a final act 982ms
+   → expected [ [ …(2) ] ] to have a length of +0 but got 1
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > paints no loading fiction
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: null
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"pages":[]}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"assignments":[]}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: false
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 401 out of calm
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 503 out of calm
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > shows calm only for both empty arrays and no unknown act
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > renders complete rows, stale only from the server mark, and no acting controls without a seat
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > page_ack opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > assignment_ack opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > assign opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > pointer down, waiting, and Enter in an input cannot commit
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "0"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "-1"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1.9"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "30tail"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1e3"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "525601"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "9007199254740993"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes ""
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes " 30 "
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 1
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 525600
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf requires visible reason while other acts have none
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign requires visible reason while other acts have none
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > Back to edit sends no final act; back preserves and cancel clears reason
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > Cancel review sends no final act; back preserves and cancel clears reason
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates a reviewed proposal even when text changes back
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity operator_id changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity handle changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity display_name changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity tenant_id changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity seat changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > focuses preparation status with Cancel next and ignores its late response after cancellation
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > accepts equivalent UTC spellings without discarding microseconds
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a one-microsecond change that Date parsing would collapse
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: actor
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: target
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: reason
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible sent date
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible deadline
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible stale mark
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: commitment
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment assigned_at
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment ack_deadline
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: null
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"cccccccc-0000-4000-8000-000000000001","acknowledged_by":"someone-else"}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"dddddddd-0000-4000-8000-000000000002","acknowledged_by":"dean-rivera"}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 401 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 403 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 404 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 409 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 422 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > focuses persistent exact completion even when reread fails
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps the actual signer when seat props change while the request is pending
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a pending page attempt or allow retry
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a uncertain page attempt or allow retry
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains a late unknown result after a sibling removes its row, without calling disappearance success
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps the normal review free from automatic accessibility violations
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2024-02-29T23:59:59.123456+05:30
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2000-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2026-09-14T00:00:00-23:59
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2024-02-30T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 1900-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T24:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:60Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:00+24:00
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/Dispatch.test.tsx > baseline behavioral regressions > rejects fractional minutes before any review or act
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name `/^(Hold to assign the case|Review assignment)$/`
+
+Here are the accessible roles:
+
+  region:
+
+  Name "Dispatch — pages and assignments":
+  [36m<section[39m
+    [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+    [33mclass[39m=[32m"dispatch"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Hold to acknowledge the pageacknowledged by Dean Rivera · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-p-cccccccc-0000-4000-8000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to close on their behalfclosed on behalf by Dean Rivera · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-b-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to reassignreassigned by Dean Rivera · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-r-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to assign the caseassigned by Dean Rivera · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-assign"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-p-cccccccc-0000-4000-8000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"escmeta"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-b-dddddddd-0000-4000-8000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-r-dddddddd-0000-4000-8000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-assign"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Why you are closing this for facilities-day, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"behalf-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "The seat that takes it now":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"reseat-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why this passes to another seat, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"rewhy-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "The card to assign, by its id":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"assign-card"[39m
+    [33mvalue[39m=[32m"eeeeeeee-0000-4000-8000-000000000001"[39m
+  [36m/>[39m
+
+  Name "The seat that takes it":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"assign-seat"[39m
+    [33mvalue[39m=[32m"facilities-next"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  spinbutton:
+
+  Name "Minutes allowed to acknowledge":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"remins-dddddddd-0000-4000-8000-000000000001"[39m
+    [33mmin[39m=[32m"1"[39m
+    [33mtype[39m=[32m"number"[39m
+    [33mvalue[39m=[32m"30"[39m
+  [36m/>[39m
+
+  Name "Minutes allowed to acknowledge":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"assign-mins"[39m
+    [33mmin[39m=[32m"1"[39m
+    [33mtype[39m=[32m"number"[39m
+    [33mvalue[39m=[32m"1.9"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+      [33mclass[39m=[32m"dispatch"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 page unanswered · a named answer is owed[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0munanswered[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mescalation_task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mffffffff-0000-4000-8000-000000000001[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m card [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0meeeeeeee-0000-4000-8000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mseam[0m
+            [36m</span>[39m
+            [0m → [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0moncall-night[0m
+            [36m</span>[39m
+            [0m · sent [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m10h[0m
+            [36m</span>[39m
+            [0m · [0m
+            [0mack overdue[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-p-cccccccc-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to acknowledge the page[0m
+                [36m<small>[39m
+                  [0macknowledged by Dean Rivera · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-p-cccccccc-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe page stops waiting.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0man answer by name — never the breach beneath it closed[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 assigned · awaiting acknowledgment[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0massigned · unacknowledged[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0meeeeeeee-0000-4000-8000-000000000001[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0m→ [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mfacilities-day[0m
+            [36m</span>[39m
+            [0m · assigned [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m10h[0m
+            [36m</span>[39m
+            [0m · [0m
+            [0mack overdue[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0mAn acknowledgment is the assignee's own act — and[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mfacilities-day[0m
+              [36m</span>[39m
+              [0m is not at this seat.[0m
+            [36m</p>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"behalf-dddddddd-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mWhy you are closing this for [0m
+              [0mfacilities-day[0m
+              [0m, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"behalf-dddddddd-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-b-dddddddd-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to close on their behalf[0m
+                [36m<small>[39m
+                  [0mclosed on behalf by Dean Rivera · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-b-dddddddd-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe ack closes on their behalf.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour own act, sealed in your name, for the absent assignee — never dressed as their statement[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"reseat-dddddddd-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mThe seat that takes it now[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"reseat-dddddddd-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"remins-dddddddd-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mMinutes allowed to acknowledge[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"remins-dddddddd-0000-4000-8000-000000000001"[39m
+              [33mmin[39m=[32m"1"[39m
+              [33mtype[39m=[32m"number"[39m
+              [33mvalue[39m=[32m"30"[39m
+            [36m/>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"rewhy-dddddddd-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mWhy this passes to another seat, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"rewhy-dddddddd-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-r-dddddddd-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to reassign[0m
+                [36m<small>[39m
+                  [0mreassigned by Dean Rivera · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-r-dddddddd-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe assignment passes to a new seat.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe old assignment closes in your name, with your reason — the new seat's clock starts fresh[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0massign a case[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escact"[39m
+        [36m>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"reasonlabel"[39m
+            [33mfor[39m=[32m"assign-card"[39m
+          [36m>[39m
+            [0mThe card to assign, by its id[0m
+          [36m</label>[39m
+          [36m<input[39m
+            [33mclass[39m=[32m"reasonin"[39m
+            [33mid[39m=[32m"assign-card"[39m
+            [33mvalue[39m=[32m"eeeeeeee-0000-4000-8000-000000000001"[39m
+          [36m/>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"reasonlabel"[39m
+            [33mfor[39m=[32m"assign-seat"[39m
+          [36m>[39m
+            [0mThe seat that takes it[0m
+          [36m</label>[39m
+          [36m<input[39m
+            [33mclass[39m=[32m"reasonin"[39m
+            [33mid[39m=[32m"assign-seat"[39m
+            [33mvalue[39m=[32m"facilities-next"[39m
+          [36m/>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"reasonlabel"[39m
+            [33mfor[39m=[32m"assign-mins"[39m
+          [36m>[39m
+            [0mMinutes allowed to acknowledge[0m
+          [36m</label>[39m
+          [36m<input[39m
+            [33mclass[39m=[32m"reasonin"[39m
+            [33mid[39m=[32m"assign-mins"[39m
+            [33mmin[39m=[32m"1"[39m
+            [33mtype[39m=[32m"number"[39m
+            [33mvalue[39m=[32m"1.9"[39m
+          [36m/>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"actrow"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33maria-describedby[39m=[32m"weight-assign"[39m
+              [33mclass[39m=[32m"fill signhold"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mHold to assign the case[0m
+              [36m<small>[39m
+                [0massigned by Dean Rivera · sealed[0m
+              [36m</small>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"holdring"[39m
+                [33mdata-safety-motion[39m=[32m"true"[39m
+              [36m/>[39m
+            [36m</button>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"wnote"[39m
+              [33mid[39m=[32m"weight-assign"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mOne card lands on a named seat.[0m
+              [36m</b>[39m
+              [0m [0m
+              [0mThe hold is the weight.[0m
+              [36m<span[39m
+                [33mclass[39m=[32m"wmeta"[39m
+              [36m>[39m
+                [0man assignment recorded — never the work begun[0m
+              [36m</span>[39m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/Dispatch.test.tsx:82:23
+     80|     const form = cardInput.closest<HTMLElement>('.escact')!
+     81|     fireEvent.change(within(form).getByLabelText('Minutes allowed to a…
+     82|     const button = ui.getByRole('button', { name: /^(Hold to assign th…
+       |                       ^
+     83|     expect((button as HTMLButtonElement).disabled).toBe(true)
+     84|     expect(finalCalls(fetch)).toHaveLength(0)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > baseline behavioral regressions > pointer down without release never performs a final act
+AssertionError: expected [ [ …(2) ] ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ src/console/Dispatch.test.tsx:92:31
+     90|     fireEvent.pointerDown(button)
+     91|     await act(async () => { await new Promise(resolve => setTimeout(re…
+     92|     expect(finalCalls(fetch)).toHaveLength(0)
+       |                               ^
+     93|   })
+     94| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 73 skipped (75)
+   Start at  19:34:01
+   Duration  1.95s (transform 90ms, setup 0ms, import 256ms, tests 1.15s, environment 441ms)
+

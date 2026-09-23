@@ -1,0 +1,5 @@
+{
+  "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_session.py",
+  "sha256": "d496ebb525ec74c1041c1cc735e03c018b508c289d5e0057f98492fa32f97500",
+  "ordering": "Appended missing-cookie outage and browser origin/content-type tests before corresponding origin/content-type implementation. Initial tests unmodified. No tests executed or committed; no E3.5 claim."
+}

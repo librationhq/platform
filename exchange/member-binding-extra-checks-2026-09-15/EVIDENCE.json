@@ -1,0 +1,16 @@
+{
+  "status": "Four independently authored methods executed by root, all pass; separate from original 14",
+  "artifacts": {
+    "run.py": "97e018c987ff0f8044f59e035c95fb1308f197a110141abb1dddaef42713d3cb",
+    "runtime-sources.json": "0ff009203753481a836f1f5c815407d7fedb47f987eba89411f4cfaacfde3834",
+    "run01/inputs.json": "0ff009203753481a836f1f5c815407d7fedb47f987eba89411f4cfaacfde3834",
+    "run01/results.json": "183799774d0fa32e876b137f41e21ed1835c9b2b47034230b662d4de5749be4b",
+    "run01/child-results.json": "d9de7e8756f8c1417b3ea7101c8c220981f85404cca0af5c9d3827f6491a5e35",
+    "run01/tests.txt": "baf23e426a0b86f52d8199dc03f0fa9b0b6d96d45e67ca94e66d19e4866c3bb2"
+  },
+  "methods": 4,
+  "isolation_subcases_in_one_method": 3,
+  "inputs_reverified": 238,
+  "owned_worker_removed": true,
+  "scope": "ASGI + real PostgreSQL historical fixture; no new product changes or broader backend verdict"
+}

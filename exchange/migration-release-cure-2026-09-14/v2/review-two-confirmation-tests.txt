@@ -1,0 +1,11 @@
+test_review_cr_comment_boundary (__main__.ReviewBoundary.test_review_cr_comment_boundary) ... test_review_cr_comment_boundary normal exit 1
+ok
+test_review_reset_string_mode (__main__.ReviewBoundary.test_review_reset_string_mode) ... test_review_reset_string_mode normal exit 1
+ok
+test_review_ambient_encoding (__main__.ReviewBoundary.test_review_ambient_encoding) ... test_review_ambient_encoding normal exit 0
+ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 2.264s
+
+OK

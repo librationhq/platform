@@ -1,0 +1,38 @@
+--- exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate02/publication_recovery.py
++++ exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-preparation/publication_recovery.py
+@@ -225,3 +225,35 @@
+             result['cleanup'] = 'unconfirmed'
+         result['elapsed_seconds'] = time.monotonic() - started
+         state._lock.release()
++
++
++def cleanup_fictional_publications(state, *, primary=None):
++    """Close only this inactive state's retained connection; start no work.
++
++    An existing caller control stays primary through _close_owned. The caller
++    still owns propagation of that original object (normally a bare raise).
++    A new process control propagates; ordinary close failure is safe status.
++    This is a fresh custody observation, never a publication/debt conclusion.
++    """
++    if type(state) is not PublicationRecovery or (primary is not None and not isinstance(primary, BaseException)):
++        return {'status': 'configuration_refused', 'cleanup': 'unavailable'}
++    if not state._lock.acquire(blocking=False):
++        return {'status': 'busy', 'cleanup': 'owned_by_active_sweep'}
++    try:
++        state._cleanup_error = None
++        try:
++            _close_owned(state, primary=primary)
++        except Exception:
++            # _close_owned recorded only its bounded class and retained the
++            # exact connection unless the actual closed property confirmed it.
++            pass
++        retained = state._connection is not None
++        failed = retained or state._cleanup_error is not None
++        result = {'status': 'cleanup_unconfirmed' if failed else 'cleanup_confirmed',
++                  'cleanup': 'unconfirmed' if failed else 'confirmed',
++                  'connection_retained': retained}
++        if state._cleanup_error is not None:
++            result['error_kind'] = state._cleanup_error
++        return result
++    finally:
++        state._lock.release()

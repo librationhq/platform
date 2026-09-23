@@ -1,0 +1,30 @@
+{
+  "cumulative": {
+    "web/src/console/Dispatch.tsx": "26e57206b7020d27954ae476d156875395efbf73937152ac644b39b48b29d77c",
+    "web/src/console/Dispatch.test.tsx": "43a488a0f456fd689f543c494ef45ee6b06eb410f854a64dca1a0f1ffedf0398",
+    "web/src/console/dispatchReview.ts": "e8ee7747d3c302cdb9ca8c2148c8434756067acbffb1710b93239a544b435f7e",
+    "web/src/console/Escalations.tsx": "5d2658c1a04580aa95a35a233e1e957625afe574720438da4104f931dae9f8d8",
+    "web/src/console/Escalations.test.tsx": "bfa0cf50225a94f29d1976abf2375fb99cfc9571d44ff545b9a880574726f8d5",
+    "web/src/console/EscalationsRetention.test.tsx": "81ce8e93d059c86dcb141f577dfafb869bb44a1bb61ccc1746c2442014f9b210",
+    "web/src/console/actionResponse.ts": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+    "web/src/console/actionResponse.test.tsx": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a"
+  },
+  "delta": {
+    "web/src/console/Dispatch.tsx": "26e57206b7020d27954ae476d156875395efbf73937152ac644b39b48b29d77c",
+    "web/src/console/Dispatch.test.tsx": "43a488a0f456fd689f543c494ef45ee6b06eb410f854a64dca1a0f1ffedf0398",
+    "web/src/console/dispatchReview.ts": "e8ee7747d3c302cdb9ca8c2148c8434756067acbffb1710b93239a544b435f7e",
+    "web/src/console/Escalations.tsx": "5d2658c1a04580aa95a35a233e1e957625afe574720438da4104f931dae9f8d8",
+    "web/src/console/Escalations.test.tsx": "bfa0cf50225a94f29d1976abf2375fb99cfc9571d44ff545b9a880574726f8d5",
+    "web/src/console/EscalationsRetention.test.tsx": "81ce8e93d059c86dcb141f577dfafb869bb44a1bb61ccc1746c2442014f9b210",
+    "web/src/console/actionResponse.ts": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+    "web/src/console/actionResponse.test.tsx": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a"
+  },
+  "external": {
+    "reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+    "lexicon.ts": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+    "console-tokens.css": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+    "console-shell.css": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+    "ReviewConfirm.tsx": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+    "ReviewConfirm.test.tsx": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421"
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "captures": {
+    "baseline02": {
+      "result_sha256": "cc4e04a6d820b7230de926af2008cdea017d0b3dc27c76de02999dbb4cb10800",
+      "run": 3,
+      "failures": 3,
+      "errors": 0,
+      "seconds": 18.75014762498904,
+      "inputs": 280,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true
+    },
+    "candidate01": {
+      "result_sha256": "9768fc19303d95d5f4750bca131cb71eafb56942b90f16d7541e27c459babd5b",
+      "run": 20,
+      "failures": 0,
+      "errors": 1,
+      "seconds": 50.63967025000602,
+      "inputs": 282,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true
+    },
+    "candidate02": {
+      "result_sha256": "fb016c4286240f538509d8467d7f1a4bd3d534e0feb43d578caa311519272bc9",
+      "run": 7,
+      "failures": 1,
+      "errors": 0,
+      "seconds": 18.01550366706215,
+      "inputs": 281,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true
+    },
+    "candidate03": {
+      "result_sha256": "a3f07f8a8c3e5bb9412bab952057ee3e3c78eefd8ebd2bd246c524c8425b50a0",
+      "run": 2,
+      "failures": 0,
+      "errors": 0,
+      "seconds": 17.4740903750062,
+      "inputs": 281,
+      "post_run_inputs_unchanged": true,
+      "owned_worker_absent": true
+    }
+  },
+  "distinct_passing_methods_on_identical_runtime_send_bytes": [
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_ack_requires_exact_fold_and_late_callback_still_lands",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_keeps_fk_share_compatible_and_active_later_send_meaning",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_requires_owned_read_committed_transaction",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_actual_quarantine_cannot_acknowledge_or_remint",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_completed_dispatch_continues_under_later_freeze_idempotently",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_or_malformed_binding_is_not_zero_effect_or_new_authority",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_same_context_sibling_event_cannot_acknowledge_this_outbox",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sealed_queued_sending_and_ambiguous_work_are_not_acknowledged",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sending_is_not_completed_or_reset_by_continuation",
+    "packages.spine.tests.test_send_worker.SendWorker.test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE",
+    "packages.spine.tests.test_send_worker.SendWorker.test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line",
+    "packages.spine.tests.test_send_worker.SendWorker.test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link",
+    "packages.spine.tests.test_stop_during_hold.StopDuringHold.test_a_HARM_CORRECTION_is_WITHHELD_and_the_LAST_INCH_opens",
+    "packages.spine.tests.test_stop_during_hold.StopDuringHold.test_a_STOP_recorded_DURING_the_hold_STOPS_the_send_at_RELEASE",
+    "packages.spine.tests.test_stop_during_hold.StopDuringHold.test_an_EMERGENCY_still_REACHES_a_STOPped_endpoint_at_the_drive"
+  ],
+  "passing_population": 20,
+  "not_one_final_20_method_green_run": true,
+  "seven_final_new_test_bodies_bound_to_actual_passing_captures": true,
+  "two_exact_worker_log_projections_preserve_refusal_notice_and_reason": true,
+  "worker_log_probe_scope": "actual AST function with mocked log sink, no services",
+  "prior_runner_reconstruction_sha256": "7490b691e90877f9e8f09cd5ca31b298763f76a372f9c870cba69e4e9d27d237",
+  "strict_wire_event": "Original post-entry-gap01 has 3 strict failures; unchanged wire path and preparation event remain controlling, not rerun or cured here"
+}

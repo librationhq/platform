@@ -1,0 +1,7 @@
+test_unicode_identifier_before_literal (__main__.UnicodeBoundary.test_unicode_identifier_before_literal) ... test_unicode_identifier_before_literal normal exit 1
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 1.376s
+
+OK

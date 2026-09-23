@@ -1,0 +1,8 @@
+{
+  "files": {
+    "AUTHORITY-RESOLUTION.md": "33b57a14867a2c106ec174d90bcd3a163fcf046963424863ebf65534f702c7cb",
+    "authority-bindings.json": "c3ced9d6a8823ac0f8cf57631313d63adb9fb1033af9ad28c1b3b1107a8ffb65"
+  },
+  "prior_freeze_sha256": "499398d5762d7f36168613d09d4a4bb5baa6459f6856a165576fbf9d5d4dd45c",
+  "status": "frozen appended erratum; runtime unchanged"
+}

@@ -1,0 +1,15 @@
+{
+  "method": "test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE",
+  "instrument_path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_suite_integrity.py",
+  "instrument_sha256": "126a6ebe5058226ef95ee0b5a549413cb42b38438d8e48a82a860c8e00bcbc01",
+  "only_candidates": {
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/v2/files/packages/spine/tests/test_session_transactions.py": "52452905cce5d294c3135c75a69163ecce51813ac7b96c8edc9959a00e650dad",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/v2/files/packages/spine/tests/test_approval_review.py": "2ea9c1693305661a2e83b20cb06d1155bcabf0de81cf860ddc55778ad446ff18",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-transaction-gate-coverage-2026-09-15/files/packages/spine/tests/test_tenant_transaction.py": "ba944832936e6956b56b6504b1b69d7425e460341c87f0396a3aa238cb9200c6"
+  },
+  "probe_sha256": "540440751b3d0db8f5dd5ffdc42a8990e698b06c88b5e7bedfb3acdc8dcaf5d3",
+  "run": 1,
+  "failures": 0,
+  "errors": 0,
+  "scope": "One existing method, three explicitly supplied files. No repository discovery or oracle."
+}

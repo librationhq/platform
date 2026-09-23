@@ -1,0 +1,20 @@
+{
+  "subject_manifest_sha256": "e6431d529482e6668d96c0e1e29b823f0408fdb9deded935288aec46043eda64",
+  "subject_source_sha256": "1e8c2c5906cd9405faa350bf526d65cd1c86a06e8b0252a377238fa04e90c3ef",
+  "files": {
+    "REVIEW.md": "6895642ac67ff1c8efc0e0a9294c432106c6eda9a048c00cfc7ecb1da7a9d34b",
+    "SUBJECT.json": "28e4f4a5df61bf22a7dd9b29b41249826b784159a71e5095a706d8973db34d15",
+    "SOURCE-COMPARISON.json": "914e6cca3d98ec94e4b8320488943109569bd0a0d2f896c1cb2c0cbceafa1281",
+    "run.py": "59056aef879964cacdd35a5a3756e5b081c864a07df71b90857995b45d8962af",
+    "web/src/ReviewerLayout.test.tsx": "2923512f5657e531c5717e633a425251b5abc76a8c39c6393b31f60eb7bb652a",
+    "web/src/ReviewerCredentialFocus.test.tsx": "e645b3d08a8174df2e8729bf23cd44c46ab65fd05d119145194570b1ecb8090c",
+    "web/reviewer.config.mts": "ff9ad9276377fa938919c044ec5cab9e2ae64ec62f1c4202a1a26f1a2b3fb201",
+    "frozen01/results.json": "0c697f81edd93221c865f37b6f4ad460c938daf3b75a6a543f963fced226198a",
+    "frozen01/vitest.json": "919b8e0d2bfbc1e979a1f6121501e3eb0eb29f3c7eb0e928a3dce03214540e5e",
+    "probes01/results.json": "e5832fab27c7af074f57a8f39fd0ef5a6c59a8bc04150769c2e1b9751db3db42",
+    "probes01/vitest.json": "fdb4514b9542206c24a936a009a11cffcf615ff1996430bc5868cd04e778bc8e"
+  },
+  "resolved_prior_finding": "R1: exact unchanged full logout reproduction passes on successor; prior refusal preserved",
+  "verdict": "APPROVED FOR BOUNDED PREPARATION",
+  "scope": "Source review and cached TypeScript/jsdom; fictional stub fetch only"
+}

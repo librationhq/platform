@@ -1,0 +1,10 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-native-confirmation-2026-09-14/reviewer-one-probe
+
+ ✓ ActorDuringFlight.test.tsx > keeps the submitted review actor when seat props change while the close response is pending 121ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  18:58:09
+   Duration  711ms (transform 54ms, setup 0ms, import 137ms, tests 122ms, environment 361ms)
+

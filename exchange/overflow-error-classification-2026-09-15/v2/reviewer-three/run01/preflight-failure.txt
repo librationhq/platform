@@ -1,0 +1,11 @@
+First invocation review_run.py stopped before any test or container creation.
+Source verification and cumulative patch reconstruction had passed.
+The original runner snapshot is runner-at-preflight.py.
+
+CalledProcessError: Command ['docker', 'ps', '-a', '--format', '{{.Names}}'] returned non-zero exit status 1.
+The direct diagnostic command returned:
+permission denied while trying to connect to the docker API at unix:///Users/deepankerseth/.docker/run/docker.sock
+
+This is a sandbox transport failure, not a candidate test failure. A second
+attempt uses the same bounded runner and separate run02 output under the user's
+explicit disposable worker authorization, with sandbox escalation.

@@ -1,0 +1,8 @@
+PASS_BLOCKED {"waiter": 1145, "owner": 1136, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1146, "owner": 1140, "query": "SELECT spine.enter_case_source_write($1::uuid)"}
+DISPATCH_METADATA_PROJECTION {"positive_controls": 4, "observed_query_rows": 24, "attempt": "b2eb20d8-af7a-45b4-8d2e-908aa8d23874"}
+DISPATCH_PAIRED_VERSIONS {"queries": 1, "pairs": 7, "kinds": ["report", "receipt", "card", "dek", "ai_run"], "same_uuid_kinds": ["report", "card"], "local_cross_pair_excluded": true, "foreign_source_created": true, "original_order_preserved": true, "attempt": "85785e2e-45a6-419b-a431-1dcc6edaf8c9"}
+DISPATCH_MULTI_ATTEMPT {"attempts": 3, "version_queries": 1, "empty_dependency_projection": true, "exact_id_order": true, "no_authority": true}
+PASS_BLOCKED {"waiter": 1203, "owner": 1194, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1204, "owner": 1198, "query": "SELECT spine.enter_case_source_write($1::uuid)"}
+DISPATCH_BATCH_ORDERING {"writer_first": true, "reader_first": true, "same_owner_write_visible": true, "savepoint_rollback_fresh": true}

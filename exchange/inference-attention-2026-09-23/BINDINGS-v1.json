@@ -1,0 +1,76 @@
+{
+  "status": "Frozen unselected candidate01; independent review and all runtime qualification remain owed",
+  "cliff": "T0 off-cliff static source preparation only; no target import/SQL/runtime",
+  "base_product_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v6.json",
+    "bytes": 41890,
+    "sha256": "89adc943c52af140583eb5720050e2b3cfb3eb8242aa8a828393068d5880fd5d"
+  },
+  "source": {
+    "inference_attention_evidence": {
+      "path": "exchange/inference-attention-2026-09-23/candidate01/evidence.py",
+      "bytes": 10226,
+      "sha256": "e764c13fb42fa2108ac9ea78c927cab343760c4d1e50df90cb0d472fa8aaff70"
+    }
+  },
+  "schema": {
+    "path": "exchange/inference-attention-2026-09-23/candidate01/schema.sql",
+    "bytes": 21061,
+    "sha256": "4ff6ca046ccdd4fa7103df9a59070a47d9118e63095bb0c6cc8ae6f128064422"
+  },
+  "draft_tests": {
+    "path": "exchange/inference-attention-2026-09-23/tests/test_evidence_draft.py",
+    "bytes": 6626,
+    "sha256": "16de58f8217fc1935801d593315a3db010cc4e9b8df9bb098dfd1db19c4940aa"
+  },
+  "draft_fixture": {
+    "path": "exchange/inference-attention-2026-09-23/tests/fixture.sql",
+    "bytes": 544,
+    "sha256": "dcffe1010d90a1853d04e3d832c98c314debd6b58f690967cce94df32024a239"
+  },
+  "selected_methods": [],
+  "artifacts": [
+    {
+      "path": "exchange/inference-attention-2026-09-23/INTERFACE.md",
+      "bytes": 8547,
+      "sha256": "5fbb4c70b47a16aa328007525e9b5b7e54f7787fb2283c96d72fbfa5e008848a"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/STATUS-v1.md",
+      "bytes": 2603,
+      "sha256": "fd5427b73f3db1ac4c8daba8f05bc1cb8a96b571634bdadb409a0535fec2b1a1"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/PLAN.md",
+      "bytes": 3004,
+      "sha256": "2c4f24f68079045980453911f163917a25b765851b9a70556143312d97cb5199"
+    }
+  ],
+  "prior_design": {
+    "path": "exchange/inference-whole-pass-2026-09-23/Q5-CONSUMER-DESIGN.md",
+    "bytes": 18776,
+    "sha256": "54c1ed9b6816c1cb9347c44cb79b99f002dc978441442d0d3fc784a1f4b4a4dc"
+  },
+  "static_checks": {
+    "python": {
+      "exchange/inference-attention-2026-09-23/candidate01/evidence.py": {
+        "AST": "parsed",
+        "functions": 19
+      },
+      "exchange/inference-attention-2026-09-23/tests/test_evidence_draft.py": {
+        "AST": "parsed",
+        "functions": 9
+      }
+    },
+    "known_import_aliases_missing": [],
+    "runtime_executed": false
+  },
+  "limits": [
+    "No runner-use-disposition producer/table dependency yet",
+    "No worker/pipeline/shared-queue integration",
+    "No actual human responsibility delivery",
+    "No target execution or PostgreSQL syntax/runtime qualification",
+    "No production grants/enactment",
+    "No full preparation/import closure selection"
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "scope": "Static fictional test preparation bindings only",
+  "preparation": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/PREPARATION.json",
+    "bytes": 56331,
+    "sha256": "1587afea1c24e276c2bd86f14158479aad78c25b86e6137d2a403c1ef483c801"
+  },
+  "source_bindings": [
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/INTERFACE.md",
+      "bytes": 6410,
+      "sha256": "bb125f314c0bfb725eef3c97eb925c0c1494918fdaba21e59d87fef74aa21723"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/README.md",
+      "bytes": 8873,
+      "sha256": "4cb580f9b0ce1a042f334d8a9a17c1dbb67c3495e1581b6e06d2b1437a2a4efb"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/README-v2.md",
+      "bytes": 1261,
+      "sha256": "1290c442ab36bf7e7063c1dc9eeccab80cd737c00c5a13d7843fe413bd8990da"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/schema.sql",
+      "bytes": 34862,
+      "sha256": "04a6ce19a58f123bc4878024f06fa9813488f87bd2c528a83843701768ca0767"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/schema-v2.sql",
+      "bytes": 35031,
+      "sha256": "63d13e25c8ff499bb74d2575e271c0b82e121be61d985fecc0a9290b07a998e7"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/helper.py",
+      "bytes": 16330,
+      "sha256": "4592314eb402338bd1b9f6211f815b060e25a1671de01b727acf2fda0952a599"
+    }
+  ],
+  "test_artifacts": [
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store.py",
+      "bytes": 43082,
+      "sha256": "4efd756614533a71cb9f46b420420255d75fa4ce425cdb0f768ee0e23faea205"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/fixture.sql",
+      "bytes": 2854,
+      "sha256": "e66da03c7c92cce2046d036732038653708a5f7dbb5420b5516e01c78e895ed8"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/SCENARIOS.md",
+      "bytes": 7898,
+      "sha256": "615c2452abab4fe19b846f10862002de58dc96fbbcd715f2e9f685833bc755ee"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/README.md",
+      "bytes": 3835,
+      "sha256": "350a37adb9a659c940b8c41a57782eccd1ce5dba8ca9154ca6013de64f57bf3e"
+    }
+  ],
+  "module_count": 26,
+  "schema_count": 139,
+  "module_inventory_sha256": "6b1743906408a09240d8f8b0b8eba3998ecd1fc22800dec58d14e81f5f954493",
+  "schema_materialized_sha256": "57b3831df14717e9480a15983fe9947ea78876b8ab52509b288b0dbacf36de8e"
+}

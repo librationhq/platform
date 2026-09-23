@@ -1,0 +1,3 @@
+import {defineConfig} from "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/dist/config.js";
+import react from "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/@vitejs/plugin-react/dist/index.js";
+export default defineConfig({root:"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/reviewer-two/runtime/web",cacheDir:"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/reviewer-two/cache",plugins:[react()],test:{css:true,environment:"jsdom",globals:true,include:["src/console/shell-focus.test.tsx","src/console/holdsReview.test.ts","src/console/HoldsReview.test.tsx"],reporters:["verbose"]}});

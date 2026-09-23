@@ -1,0 +1,42 @@
+{
+  "tenant_id": "ABCDEFAB-0000-4000-8000-000000000001",
+  "global_row": [
+    {
+      "frozen": true
+    },
+    2,
+    "2026-09-14 17:58:28.977212+00:00",
+    null
+  ],
+  "campus_row": null,
+  "episodes": [
+    [
+      "45165ee3-1e45-43a4-85df-3e00c2b15665",
+      "global",
+      null,
+      "frozen",
+      "fictional-legacy-keeper",
+      "Fictional stop before the attribution upgrade.",
+      "2026-09-14 17:58:28.977212+00:00",
+      1
+    ]
+  ],
+  "quarantined": [
+    [
+      "c8da0bfc-15b5-4bda-be04-2e17cc50eee2",
+      "unfoldable staging row: FictionalBrowserFixture",
+      null
+    ]
+  ],
+  "posture": {
+    "sends_open": false,
+    "frozen_globally": true,
+    "frozen_for_campus": false,
+    "thrown_by": null,
+    "reason": null,
+    "at": null,
+    "scope": "global",
+    "last_beat_at": null,
+    "attribution_source": "unavailable"
+  }
+}

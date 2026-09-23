@@ -1,0 +1,30 @@
+# Card-context run01 — independent saved-evidence audit
+
+The saved evidence supports **eight of eight tests passing**, with zero failures, errors, skips, expected failures or unexpected successes. No material evidence inconsistency found. Tests took 2.804 seconds; the recorded child took 3.891 seconds and parent 24.061 seconds. This is the finite internal card-context result, not model qualification or permission to act.
+
+I made neither the new reader, eight tests, role fixture nor root-owned launcher. I authored the reused shared extraction and retained-pass implementation/helper suite; this audit does not independently approve those subjects. Their separate accepted evidence remains the dependency basis. I previously independently reviewed these new tests. This audit used saved files and stdlib-only AST/JSON/hash checks; no target import, rerun, SQL or Docker command occurred.
+
+| Actual artifact | SHA-256 |
+| --- | --- |
+| `run_db-v2.py` | `8c024996462ca6217bb43f8628d11db8acc98a52ac34f287d83cf884c7661095` |
+| `SELECTION-v2.json` | `db8d069d420ae38cd30da0c6fd1ca57c98866332c0d0274ec0d5fdfca3690ef9` |
+| `run01/parent-results.json` | `2e962a22733739dd6ab2a4e7b951d75660bea55df8f20c59132b5839ce5178d7` |
+| `run01/child-results.json` | `54fcdb4901b624f38d74f26baba47bc7402c9df3cff19e76b458a56fe9b5272c` |
+| `run01/tests.txt` | `dbd0a40b56aa0c253c8720cefae5fc52bfa652a91b33b9e49cb82ec7311b45ac` |
+| `run01/child-terminal.txt` | `27d6f64af03385363c40bae56d3400133022543fe90525559752b29253d370bd` |
+
+The enabled successor matches the independently reviewed preparation: every function/class AST is unchanged. Only selection path/hash and the permitted explanatory comment change; selection enables execution, binds the exact test review and instrument readiness `25da0b1057162ab3245a9c2709da2f3b70e27e5bb4f61834a951cbf4f51f8f91`, and clears their prerequisites. The comment correctly disclaims a universal function-call restriction. Original disabled files remain preserved.
+
+All nineteen selected whole-module origins and hashes match preparation, including candidate02 reader `876390725dbabfaa45fe0aa821fa8ba41dacb1876382eff47970c3d333d63517`, shared context source and actual test. The log names exactly the eight selected methods in their defined order; inherited capture/basis test bodies were not counted. All 137 ordered SQL entries match selection and each has a successful actual `psql -X ... ON_ERROR_STOP=1` command. The explicit pre-version fixture and ordinary role grants therefore reached setup rather than remaining hypothetical. Initial non-ready `pg_isready` probes precede a successful readiness probe; they are not SQL/test failures.
+
+The completed assertions establish actual same-pass parsed U1/U4 flags/abstention with unknown qualification/concern/authority fields; no fallback across absent, newer incomplete or stale passes; independently enumerated copied/moved ancestry and preservation of elevation; unavailable missing/deleted/shredded/versionless sources; and actual owner, tenant and report-prose privilege refusals. The malformed-output cases remain declared direct robustness INSERTs, not parser/model evidence.
+
+The terminal contains exactly two `PASS_BLOCKED` observations: reader backend 1110 blocked by writer 1104 at `enter_case_security_admission`, then writer 1111 blocked by reader 1108 during report elevation UPDATE. Their reviewed helper required actual `pg_blocking_pids` plus Lock state; subsequent assertions observed committed elevation/version changes. `CONTEXT_TAXONOMY_NOWAIT_UNWOUND` occurs only after the expected lock error escaped the complete reader owner, IDLE was confirmed, and the original writer obtained source ownership plus fence KEY SHARE NOWAIT. The fresh subsequent read passed.
+
+`CONTEXT_JSON_OBSERVER` records 191 actual decodes and one rejection: the deliberately exercised sentinel positive control. All sixteen candidate-read subcases completed without a second rejection and checked exact shape/status values. This establishes the exercised SQL JSONB projection, not arbitrary-query confidentiality. The reader still has real SELECT capabilities on underlying model/staging JSON columns and real UPDATE-column privileges subject to guards; the separate actual column denial is report `content_text`. No database-enforced universal metadata-only role is claimed.
+
+Rehashed 177 bound reference paths and all 358 observed runtime-file paths without a mismatch. The child records 397 module origins, unchanged startup origins, no input/runtime drift, no audit refusals, no cache, no surviving extra threads, and restored traces/profiles. Fourteen hash-bound native images appear before subjects and fifteen afterward, adding actual Pydantic core; these counts include two external Homebrew OpenSSL images. All recorded native file hashes rechecked. The two macOS system-cache images retain their explicit host-identity trust basis and null standalone hashes. Recorded live host revalidation succeeded. Public CA file/directory identity is unchanged across all three observations; directory contents and TLS behavior are not qualified.
+
+Both saved container inspections agree on exact ID `684c2813b275940a1efe20f3f60f8ff1f49a2d554fabb38c7b75a3ac557b27fb`, owner label `43bdd3d310694230b6315a34ae8ca273`, image, loopback 9872 and the 1 GiB/two CPU/256 PID limits. Exact-ID `rm -f -v` succeeded, followed by an empty exact-name listing. The parent records child exit 0 and reaping, no timeout/interruption, owned-container absence, and the explicit finalization signal cutoff. I verified these saved cleanup results rather than issuing a new container query.
+
+This pass establishes the eight reviewed internal evidence contracts with fictional data. It does not qualify real model performance/served identity, trustworthy negative concern, original jurisdiction or own-chain adjudication, current actor/card authority, production grants, receipt issuance, full pipeline/publisher behavior, public APIs, protected retention, activation or whole-platform completion. The separate twenty-method appeal compatibility result is not part of this eight-test verdict.

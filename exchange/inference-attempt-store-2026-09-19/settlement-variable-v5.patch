@@ -1,0 +1,38 @@
+--- schema-v4.sql
++++ schema-v5.sql
+@@ -418,7 +418,7 @@
+ RETURNS spine.inference_attempt_settlements LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,spine AS $$
+ DECLARE a spine.inference_attempts; old spine.inference_attempt_settlements;
+         p spine.inference_attempt_health_admissions; h spine.provider_health; v jsonb;
+-        sample boolean; outcomes jsonb; bad integer; count_samples integer; ours boolean; stamp timestamptz;
++        sample boolean; sample_window jsonb; bad integer; count_samples integer; ours boolean; stamp timestamptz;
+ BEGIN
+     IF s IS NULL OR spine.inference_settlement_facts_valid(f) IS NOT TRUE THEN
+         RAISE EXCEPTION 'Invalid closed attempt settlement';
+@@ -454,10 +454,10 @@
+         IS NOT DISTINCT FROM ROW(t,i,p.probe_nonce);
+     IF sample IS NOT NULL THEN
+         IF jsonb_typeof(h.outcomes)<>'array' THEN RAISE EXCEPTION 'Existing breaker window unavailable'; END IF;
+-        SELECT coalesce(jsonb_agg(value ORDER BY n),'[]'::jsonb) INTO outcomes FROM (
++        SELECT coalesce(jsonb_agg(value ORDER BY n),'[]'::jsonb) INTO sample_window FROM (
+             SELECT value,n FROM jsonb_array_elements(h.outcomes||jsonb_build_array(jsonb_build_array(sample,f->'latency_ms')))
+                 WITH ORDINALITY AS x(value,n) ORDER BY n DESC LIMIT 10) last_window;
+-        FOR v IN SELECT value FROM jsonb_array_elements(outcomes) LOOP
++        FOR v IN SELECT value FROM jsonb_array_elements(sample_window) LOOP
+             IF jsonb_typeof(v)<>'array' OR jsonb_array_length(v)<>2
+                OR jsonb_typeof(v->0)<>'boolean'
+                OR (v->1<>'null'::jsonb AND (jsonb_typeof(v->1)<>'number'
+@@ -466,10 +466,10 @@
+                 RAISE EXCEPTION 'Existing breaker sample unavailable';
+             END IF;
+         END LOOP;
+-        count_samples:=jsonb_array_length(outcomes);
+-        SELECT count(*) INTO bad FROM jsonb_array_elements(outcomes) x
++        count_samples:=jsonb_array_length(sample_window);
++        SELECT count(*) INTO bad FROM jsonb_array_elements(sample_window) x
+             WHERE x->0='false'::jsonb OR (x->1<>'null'::jsonb AND (x->>1)::numeric>=20000);
+-        UPDATE spine.provider_health SET outcomes=settle_fictional_inference_attempt.outcomes,
++        UPDATE spine.provider_health SET outcomes=sample_window,
+             opened_at=CASE WHEN count_samples<4 THEN opened_at
+                            WHEN bad::numeric/count_samples>=0.5 THEN stamp ELSE NULL END,
+             updated_at=stamp WHERE provider=a.provider;

@@ -1,0 +1,35 @@
+{
+  "checks": {
+    "exact_two_file_diff": true,
+    "exact_target_set": true,
+    "line_count_32_added_3_removed": true,
+    "one_changed_block": true,
+    "baseline_materialized_blocks_match": true,
+    "card_identical": true,
+    "card_pinned": true,
+    "complete_original_row_preserved": true,
+    "no_other_constitution_edits": true,
+    "only_two_executable_checker_constants": true,
+    "manifest_and_seal_match_extracted_blocks": true,
+    "standalone_contract_pin_preserved": true,
+    "registry_machine_seal_matches": true,
+    "five_registry_machine_pairs_match": true,
+    "d10_workflow_patch_matches_embedded_bytes": true,
+    "d10_supplied_workflow_matches_reconstruction": true,
+    "maker_verification_hashes_match": true,
+    "actual_inputs_unchanged": true
+  },
+  "inputs": {
+    "3_Engineering.md": "b7fdd1ac58d6ebc8caf792dcdcd9dddd091df8b202f398f457864c931f5fc2ea",
+    "evals/check_pins.py": "9d6764ac88e497425f2a2770a6fc0aa3e0e1b105c08d263b5e47e783e837f8bc"
+  },
+  "outputs": {
+    "3_Engineering.md": "eb1a63a5810ce850e45edca4b2e89fd7f6092e7333eb769d854f73475c0e0e57",
+    "evals/check_pins.py": "83d41091723f22bf6b434d40aa94039dcce9c91d325027b89654fd29cf124e40"
+  },
+  "patch_sha256": "379bd191e24fa2860589dc614ff1720afcdcaace9f0f9bf450967a3628ea588a",
+  "manifest": "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f  .github/workflows/ai-code-gates.yml\n9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\nadb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69  evals/run_evals.py\n581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89  evals/statespec_shards.py\nb80673ab1211c49c8b40583b134cecc18afc91f36d64655454880721b93a2fb8  loop.sh\n",
+  "seal": "ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a",
+  "old_row_sha256": "e80ff60417b7ad483a2f29fa3842994e5ef555811c13a51e1b54b59fd4d2dcb1",
+  "unchanged_card_sha256": "e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a"
+}

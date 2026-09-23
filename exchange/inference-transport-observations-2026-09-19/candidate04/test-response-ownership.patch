@@ -1,0 +1,70 @@
+--- exchange/inference-transport-observations-2026-09-19/tests/test_transport_observations_v2.py
++++ exchange/inference-transport-observations-2026-09-19/tests/test_transport_observations_v3.py
+@@ -300,6 +300,7 @@
+                 self.assertNotIn("fictional secret", str(exc))
+ 
+     def test_refusal_truncation_and_real_partial_chunk_failure_preserve_facts(self):
++        retained_errors = []  # Keep real response ownership alive through every subcase.
+         for protocol, frames in (
+             ("anthropic", [a_start(), a_text("partial"), {"type": "message_delta",
+                 "delta": {"stop_reason": "refusal"}, "usage": {"output_tokens": 9}}]),
+@@ -309,15 +310,41 @@
+             for chunked in (False, True):
+                 with self.subTest(protocol=protocol, chunked=chunked):
+                     actions = frames + ([("wire", b"200\r\ndata: incomplete")] if chunked else [])
+-                    with self.assertRaises(client.StreamTruncated) as caught:
++                    try:
+                         self.invoke(protocol, actions, chunked=chunked)
+-                    facts = caught.exception.observation.facts
++                    except client.StreamTruncated as exc:
++                        retained_errors.append(exc)
++                    else:
++                        self.fail("the genuine partial stream did not report truncation")
++                    failure = retained_errors[-1]
++                    # assertRaises clears tracebacks; keep this one intact and
++                    # find actual resources by type, not a transport local name.
++                    tb = failure.__traceback__
++                    stream_frames = []
++                    while tb is not None:
++                        if tb.tb_frame.f_code is client.stream_call.__code__:
++                            stream_frames.append(tb.tb_frame)
++                        tb = tb.tb_next
++                    self.assertEqual(len(stream_frames), 1)
++                    values = tuple(stream_frames[0].f_locals.values())
++                    responses = {id(v): v for v in values
++                                 if isinstance(v, client.http.client.HTTPResponse)}
++                    watchdogs = {id(v): v for v in values if isinstance(v, client._Watchdog)}
++                    self.assertEqual(len(responses), 1)
++                    self.assertEqual(len(watchdogs), 1)
++                    for response in responses.values():
++                        self.assertTrue(response.closed)
++                        self.assertIsNone(response.fp)
++                    for watchdog in watchdogs.values():
++                        self.assertEqual(watchdog._sock.fileno(), -1)
++                    facts = failure.observation.facts
+                     self.assertEqual(facts.exit_code, "truncated")
+                     self.assertEqual(facts.answer_chars, 7)
+                     self.assertEqual(facts.tokens_out, 9)
+                     self.assertTrue(facts.refusal_signals)
+                     self.assertFalse(facts.terminal_seen)
+-                    self.assertFalse(hasattr(caught.exception, "events"))
++                    self.assertFalse(hasattr(failure, "events"))
++        self.assertEqual(len(retained_errors), 4)
+ 
+     def test_refusal_watchdog_exit_keeps_facts_and_reaps_actual_watchdog(self):
+         for protocol, first in (
+@@ -433,9 +460,11 @@
+                     replace(obs.facts, **changes)
+         with self.assertRaises(ValueError):
+             replace(obs.identities[0], value=["bad"])
+-        secondary = replace(obs, facts=replace(obs.facts, cleanup_error_code="watchdog_cleanup"))
+-        self.assertEqual(secondary.facts.exit_code, obs.facts.exit_code)
+-        self.assertEqual(secondary.facts.cleanup_error_code, "watchdog_cleanup")
++        for code in ("watchdog_cleanup", "response_cleanup", "connection_cleanup", "multiple_cleanup_failures"):
++            secondary = replace(obs, facts=replace(obs.facts, cleanup_error_code=code))
++            self.assertEqual(secondary.facts.exit_code, obs.facts.exit_code)
++            self.assertEqual(secondary.facts.cleanup_error_code, code)
++            self.assertIn(code, client.ERROR_CODES)
+         self.assertEqual(client.ProviderStreamError("fictional secret", "other secret").kind, "other_provider_error")
+         self.assertEqual(str(client.ProviderStreamError("fictional secret", "other secret")), "other_provider_error")
+ 

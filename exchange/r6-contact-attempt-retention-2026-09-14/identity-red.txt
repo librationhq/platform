@@ -1,0 +1,286 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-contact-attempt-retention-2026-09-14/overlays/identity-red/web
+
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > discards a review response when the proposal changed during preparation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > issues only one preparation for simultaneous opener activations
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > synchronously latches final activation and retains a definite refusal until a fresh review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > an exception after submission stays unknown and cannot be retried after cancellation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > can cancel a pending preparation; its late result cannot replace a new review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > keeps focus on pending review status with cancellation next in reading order
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the refused result before recovery controls without authorizing another try
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the uncertain result before recovery controls without authorizing another try
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > never treats becoming ineligible during review as fresh authority
+ ↓ src/console/Escalations.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > flags the high-need row with the amber attention register
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > does NOT flag an ordinary unreached row — loud is EARNED
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NAMES the person — the §11-A26 departure, the machine voice
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NEVER takes the alarm register — a person unreached is not breakage
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > carries the reason in words (DON'T 5) and the notice context
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > speaks the THIRD reason in HIS words — the bare token is gone (A35)
+ ↓ src/console/Escalations.test.tsx > §7.1 — no one unreached is the calm best-state > renders a calm sentence, no card, no alarm
+ ↓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits the failure and does NOT show "no one unreached"
+ ↓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank
+ ↓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > R3 — a 401 admits the SEAT is needed, never the calm and never blank
+ ↓ src/console/Escalations.test.tsx > F4 — opened_at renders the ELAPSED AGE, never a wall clock > renders a days-old task as its age ("3d"), not a HH:MM time
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > offers no act without the witnessed seat
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > requires a visible reason and never starts on pointer-down or time passage
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > opens a distinct server review without closing, focusing its heading not its final button
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > posts the reviewed reason and commitment once, with no caller-chosen resolver
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > Back to edit preserves the reason; Cancel review clears it; neither closes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > does not cancel normal Enter or Space events; key events alone do not invent native clicks in jsdom
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > refuses confirmation after an observed reason change and requires a new review
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor operator_id changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor tenant_id changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor handle changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor display_name changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor seat changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > shows a definite server refusal; another attempt requires another review
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 500 outcome locked, even after dismissing or editing
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 502 outcome locked, even after dismissing or editing
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 503 outcome locked, even after dismissing or editing
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > rereads only after the accepted act and never removes a row from local memory
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-02-30T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-02-29T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 1900-02-29T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2024-04-31T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-00-14T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-13-14T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-00T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 0000-09-14T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T24:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:60:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:60Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00+24:00
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00+00:60
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00.1234567Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > refuses impossible or non-wire review opened_at 2026-09-14T00:00:00Z
+
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-02-30T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-02-29T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 1900-02-29T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2024-04-31T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-00-14T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-13-14T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-00T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 0000-09-14T00:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T24:00:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:60:00Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:60Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00+24:00 uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00+00:60 uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00.1234567Z uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00 uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps impossible or non-wire resolved_at 2026-09-14T00:00:00Z
+ uncertain
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2024-02-29T23:59:59.123456+05:30 without date normalization
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2000-02-29T01:02:03.000001-04:45 without date normalization
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2026-09-14T00:00:00Z without date normalization
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped review opened_at 2026-09-14T01:02:03.1+00:00 without date normalization
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2024-02-29T23:59:59.123456+05:30
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2000-02-29T01:02:03.000001-04:45
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2026-09-14T00:00:00Z
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > accepts valid Python-shaped resolved_at 2026-09-14T01:02:03.1+00:00
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for empty body in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for wrong target in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for different reason in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for different actor in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for invalid commitment in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for missing context in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for stale context in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task task_id changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task member_ref changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_id changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task reason changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task high_need changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task opened_at changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_owner_ref changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_urgency changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_harm_correction changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_state changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 empty success into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong task into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong notice into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong person into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong opening reason into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong high-need flag into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong actor into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 invalid closure time into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 ambiguous closure time into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an empty queue response
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an unreadable queue response
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an malformed queue response
+ ↓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a queue row
+ ↓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=false
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains an unknown result when the later reread fails=true
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps the pending act locked through an immediately answered reread and late uncertainty
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > keeps a late accepted act closed even if the reread returns its stale open row
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > retains the attempt through an actually unmounted row and a held reread
+ ↓ src/console/EscalationsRetention.test.tsx > contact attempts survive a sibling closure and lane reread > does not present an empty queue as settled while an attempt remains uncertain
+ × src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > refreshes an initially signed-out read after the witnessed seat arrives 1034ms
+   → Unable to find an element with the text: example-member-1, which matches selector '.escwho'. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escrefused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mthe last inch could not be read from this seat[0m
+        [36m</b>[39m
+        [0m — no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escrefused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mthe last inch could not be read from this seat[0m
+        [36m</b>[39m
+        [0m — no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > hides cached task identity and late attempt results when the seat signs out 111ms
+   → expected <div class="escwho"></div> to be null
+ × src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > ignores a former campus read that arrives after the new campus response 1005ms
+   → Unable to find an element with the text: example-new-campus, which matches selector '.escwho'. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > refreshes an initially signed-out read after the witnessed seat arrives
+TestingLibraryElementError: Unable to find an element with the text: example-member-1, which matches selector '.escwho'. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escrefused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mthe last inch could not be read from this seat[0m
+        [36m</b>[39m
+        [0m — no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Unreached — the last inch"[39m
+      [33mclass[39m=[32m"escalations"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escrefused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mthe last inch could not be read from this seat[0m
+        [36m</b>[39m
+        [0m — no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/EscalationsRetention.test.tsx:153:16
+    151|     signedIn = true
+    152|     view.rerender(<Escalations seat={actor}/>)
+    153|     await view.findByText('example-member-1',{selector:'.escwho'})
+       |                ^
+    154|     expect(fetcher).toHaveBeenCalledTimes(2)
+    155|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > hides cached task identity and late attempt results when the seat signs out
+AssertionError: expected <div class="escwho"></div> to be null
+
+- Expected:
+null
+
++ Received:
+<div
+  class="escwho"
+>
+  example-member-1
+</div>
+
+ ❯ src/console/EscalationsRetention.test.tsx:163:73
+    161|     f.denyRead()
+    162|     f.view.rerender(<Escalations seat={null}/>)
+    163|     expect(f.view.queryByText('example-member-1',{selector:'.escwho'})…
+       |                                                                         ^
+    164|     await act(async () => f.loseFirst(new TypeError('fictional late lo…
+    165|     await f.view.findByText(/the last inch could not be read from this…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/console/EscalationsRetention.test.tsx > read identity changes invalidate cached contact data > ignores a former campus read that arrives after the new campus response
+TestingLibraryElementError: Unable to find an element with the text: example-new-campus, which matches selector '.escwho'. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/EscalationsRetention.test.tsx:178:16
+    176|     const nextActor = {...actor,tenant_id:'dddddddd-0000-4000-8000-000…
+    177|     view.rerender(<Escalations seat={nextActor}/>)
+    178|     await view.findByText('example-new-campus',{selector:'.escwho'})
+       |                ^
+    179|     await act(async () => finishOld(json({escalations:[tasks[0]]})))
+    180|     expect(view.queryByText('example-member-1')).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed | 2 skipped (3)
+      Tests  3 failed | 115 skipped (118)
+   Start at  19:38:05
+   Duration  3.06s (transform 182ms, setup 0ms, import 604ms, tests 2.15s, environment 1.76s)
+

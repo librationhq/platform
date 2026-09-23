@@ -1,0 +1,175 @@
+{
+  "run": 6,
+  "success": true,
+  "selected": [
+    "probes.Review.test_a_missing_link",
+    "probes.Review.test_b_urn",
+    "probes.Review.test_c_current_epoch",
+    "probes.Review.test_d_current_revocation_after_wait",
+    "probes.Review.test_e_parse_transaction_rollback_and_nonparse_error_scope",
+    "probes.Review.test_f_combined_spelling_and_visible_refusal_leave_idle_and_exact_hash"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.370886540971696,
+  "observations": [
+    {
+      "case": "precise-parser-transaction",
+      "parse_transaction_status": [
+        "2"
+      ],
+      "epoch_entry_status": [
+        "0"
+      ],
+      "parse_fault": "DivisionByZero",
+      "epoch_fault": "InvalidTextRepresentation",
+      "faults_not_record_refusals": true,
+      "idle_after_both": true,
+      "record_and_staging_unchanged": true
+    },
+    {
+      "case": "spelling",
+      "label": "uppercase-braced-four-groups",
+      "accepted": true,
+      "raw": "{D7F7-9B5B-4446-4B21-A78B-A15E-3757-F193}",
+      "hash": "b393267df67fd89194a1f519d434324bddfc5b7936e53446958327e7350ddd4a",
+      "detail": null,
+      "idle_and_unchanged": true
+    },
+    {
+      "case": "spelling",
+      "label": "upper-compact",
+      "accepted": true,
+      "raw": "DD570C2B165249948E07D15C7E7F1810",
+      "hash": "36d7acf41abfe66d118008df2f18a2046141adfe3ff033d80a66b847b363a174",
+      "detail": null,
+      "idle_and_unchanged": true
+    },
+    {
+      "case": "spelling",
+      "label": "canonical",
+      "accepted": true,
+      "raw": "0eec8180-0682-4d2d-873e-980332cd795a",
+      "hash": "a4259af3623898f25b5a7322e5fb87b5182d768861feae78f5b41766882066d6",
+      "detail": null,
+      "idle_and_unchanged": true
+    },
+    {
+      "case": "spelling",
+      "label": "URN",
+      "accepted": false,
+      "raw": "urn:uuid:aa1e0270-94bc-415b-891c-b28e094c5013",
+      "hash": "174a034c7a5cf87a50cfa913bc4294c4c54996fad5ace99b3d5bc1b607c6d289",
+      "detail": "The approved snapshot identity has an unsupported database UUID spelling.",
+      "idle_and_unchanged": true
+    },
+    {
+      "case": "spelling",
+      "label": "wrong-prefix",
+      "accepted": false,
+      "raw": "UUID:d0585c58-f90b-4079-8b30-c2fc55385578",
+      "hash": "14bd127353f83808e4f02b9a469a46661c4b17140f800dd7a23ff3f812b945d5",
+      "detail": "The approved snapshot identity has an unsupported database UUID spelling.",
+      "idle_and_unchanged": true
+    },
+    {
+      "case": "spelling",
+      "label": "unclosed-brace",
+      "accepted": false,
+      "raw": "{c87529f9-e499-4586-9fdb-ebad63e89952",
+      "hash": "f5257eacf29301ec4615b5d823f2268cb34a0fbe995d9de5b1f3f4810c3903dd",
+      "detail": "The approved snapshot identity has an unsupported database UUID spelling.",
+      "idle_and_unchanged": true
+    }
+  ],
+  "prior_observations": [
+    {
+      "case": "missing-link-rule",
+      "worker_errors": [],
+      "healthy_states": [
+        "acknowledged",
+        "acknowledged"
+      ],
+      "debt_calls": 2,
+      "new_calls": 0,
+      "direct_receipt": null,
+      "incomplete_record_unchanged": true
+    },
+    {
+      "case": "urn-snapshot-worker",
+      "artifact": {
+        "sample": [],
+        "link_rule": "{base}/n/{page_token} \u2014 the per-recipient capability link, appended at send time outside the signed body (F-A45-7 fork (a)); this artifact never carries a person's token",
+        "instruction": null,
+        "k_threshold": 5,
+        "snapshot_id": "urn:uuid:40bde3e2-8eb0-4af8-aafe-f2d6c4d0c0a2",
+        "template_id": "ordinary.unclassified",
+        "rendered_body": "Campus notice about Fictional recovery hall. We have not classed how urgent this is, so we are telling you now rather than waiting. Open the link in this message for what is known. If this is an emergency, call 911. \u2014 Meridian Ridge University (synthetic)",
+        "criteria_trace": [
+          {
+            "stale": false,
+            "people": 1,
+            "declared": false,
+            "high_need": false,
+            "edge_types": [],
+            "under_doubt": false
+          }
+        ],
+        "template_slots": {
+          "place": "Fictional recovery hall",
+          "campus": "Meridian Ridge University (synthetic)"
+        },
+        "recipient_count": 1,
+        "criteria_version": "criteria/v1",
+        "template_release": "notice-templates/v2",
+        "sample_suppressed": "below_k"
+      },
+      "rendering_hash": "9fdf5da11de20c07fa232e3026ccc7b8c34f640f8a720141d87aa80bc12ce697",
+      "python_uuid": "40bde3e2-8eb0-4af8-aafe-f2d6c4d0c0a2",
+      "worker_errors": [],
+      "states": [
+        {
+          "ready": "acknowledged",
+          "healthy_delivery": "gateway_accepted"
+        },
+        {
+          "ready": "acknowledged",
+          "healthy_delivery": "gateway_accepted"
+        }
+      ],
+      "debt_calls": 2,
+      "worker_calls": [
+        "e74d1151-d7b3-4495-8367-1a77e7e1468e"
+      ],
+      "manual_receipt": null,
+      "manual_send": null,
+      "manual_final_calls": [
+        "e74d1151-d7b3-4495-8367-1a77e7e1468e"
+      ],
+      "bad_unchanged": true,
+      "bad_stage_delta": 0
+    },
+    {
+      "case": "epoch-public-entry",
+      "resume": "EpochStale",
+      "release": {
+        "notice_id": "3b85beeb-f394-41e9-8ca7-ab9405e59ddf",
+        "epoch_refused": "notice '3b85beeb-f394-41e9-8ca7-ab9405e59ddf': the approval that authorized this send has been REVOKED since the hold began \u2014 a revoked authorization does not reach a wire, however long it waited"
+      },
+      "release_refusal_delta": 1,
+      "calls": 0
+    }
+  ],
+  "maintained_observations": {},
+  "input_count": 292,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Fictional historical 128 migration sequence; no successor numbering, provider, full AC2/AC10, or gate qualification"
+}

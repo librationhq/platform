@@ -1,0 +1,22 @@
+{
+  "status": "Four maker HTTP/jsdom/API/PostgreSQL methods passed; no full backend or landing approval",
+  "files": {
+    "run-v3.py": "a4581985e89537b7b90b3fe4556d62eaa18480a0bf78e9e5a6f598208893e8ea",
+    "ReportHttp-v3.test.tsx": "82ea588cb906b596bc4f154218e55abeb2681778981bfc5e7ea5dcf4a50c7f9b",
+    "web-v3/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "web-v3/src/reportSubmission.ts": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+    "web-v3/src/ReportHttp.test.tsx": "82ea588cb906b596bc4f154218e55abeb2681778981bfc5e7ea5dcf4a50c7f9b",
+    "web-v3/vitest.config.mts": "9a9c059ab371aa5d5b09fdf0a0a84b072ea9056456ecb33690665d0c3d115963",
+    "web-v3/tsconfig.json": "3f5f85198f75a2e073b4e14e6803813570bfb9a2a508e1e1b96248f3990fcc2a",
+    "web-v3/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "run-03/inputs.json": "2b3e8446acc3f966e2d7fd46447b96ef79587e0d86e31ffd37e433cc911e2985",
+    "run-03/results.json": "ec282077c426f81c9a3d5158732f102b3b617254f808f976d85c9cc72c3697cf",
+    "run-03/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run-03/tests.log": "e618e82ddf7a3d0e1ecce82e6057c03a380d1e5733282de845d23baa27698574"
+  },
+  "source_manifest_sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "client_manifest_sha256": "094ac728a162c1b9a3250914a2cdc75bc7855fd187d93d1da860876313821d05",
+  "methods": 4,
+  "recorded_input_hashes_reverified": 317,
+  "scope": "Fictional historical130 fixture; jsdom, actual loopback HTTP and PostgreSQL. No ground-subject cure selected."
+}

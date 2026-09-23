@@ -1,0 +1,31 @@
+{
+  "verdict": "bounded APPROVE of frozen receiptv2; no enactment or landing",
+  "subject_manifest": "8e6f7e69a91a5be3f720592b45b4979b5af743831a69e01ad69a53419f909b57",
+  "files": {
+    "independent-review.md": "9704873da55e4462ee95748cdbaca7505325777dda6410aee62eab8f11c1f928",
+    "initial-source-review.json": "0431f03bd36ce884b80f73350b5d8faeb18ad14cb14e0222db81560279078384",
+    "source-verification.json": "38814bc331adfa8d1c41056263c8ba25b088b83f513c3385bf77d1b278aba713",
+    "unchanged-boundaries.json": "0b67b9c79dfc1dd5e190cf5dfe0f94cd0bc8bd58ce4dd8ad1cd493871470226d",
+    "prepare.py": "81e75748c619accf5c31be586d6ad98044deb5ba5fbe8d267fc30e598e011fb4",
+    "complete-verification.py": "9791e7d0427b326d9ad875d9b85f10e91898cd43e95c5179423b876ef84c72d7",
+    "probes.py": "abda34b8bf0bdc420f3701a63ced4426b98782656839e8e62d99375a7a066d89",
+    "probes_scope.py": "cc98b6fc35d2c535a99549b415ec62acfd89819268e3f8ee68db35a1a3994d0b",
+    "run.py": "78a698e9423bff3629ac733dad3742c0fdc1526bb75007ee6a6d5b1ca91614f4",
+    "run_followup.py": "be8cdf4424ea030942017fc954f84c4306e8111697bf757858d9b1169d3bcdcf",
+    "own-delta-reconstruction.txt": "a005d1d017a0d87fc68472fb6b3f31f5a7bdd312d17db9ff535d95f53d4985f3",
+    "candidate-reconstruction.txt": "3768fccfa4999d4de480fe4b1afe689a8f42cf6b739c27e39812314112aec275",
+    "v2-only-reconstruction.txt": "a005d1d017a0d87fc68472fb6b3f31f5a7bdd312d17db9ff535d95f53d4985f3",
+    "baseline-launch.txt": "a1106b783ccfdda7eb77baa166a2301905baafe1f31d3c522091f2cdc507b9e9",
+    "candidate-launch.txt": "8253b50507ab9037b7c17b0110cc691e1e3e9bceda9bdb47e533942fd6372cc4",
+    "followup-launch.txt": "8e42a13679ed09e90b8e409bb4889929eabca97edf74d6e979c547616fe793a3",
+    "baseline-identity/pg.txt": "d89591427b297c5b740233cd1df77c19781f121d0bee97a86803beaa08c70bda",
+    "baseline-identity/summary.json": "a1106b783ccfdda7eb77baa166a2301905baafe1f31d3c522091f2cdc507b9e9",
+    "baseline-identity/inputs.json": "1525f48218e5b86bf8aaf0fb5cfd99c22c5297dd6bc90cee5683d09847ea5886",
+    "candidate-six/pg.txt": "4ec558887ad172072fd424b154e496223a1a028feb5853b6b06612447ea5f05a",
+    "candidate-six/summary.json": "8253b50507ab9037b7c17b0110cc691e1e3e9bceda9bdb47e533942fd6372cc4",
+    "candidate-six/inputs.json": "24f67ef696615db0ea83b6a1ef8a79a794edfd1cdb6958a944819464cff722e5",
+    "candidate-followup/pg.txt": "ac3468874f7f62b6b2f3ecc1cbe62abf1995da2a0a6386c5b3c0cf4cdcec9acf",
+    "candidate-followup/summary.json": "8e42a13679ed09e90b8e409bb4889929eabca97edf74d6e979c547616fe793a3",
+    "candidate-followup/inputs.json": "eec93b6e1d1dbd303ecc3bd9c39a531a58c077c7cf9ae92afc1ed051612aeacc"
+  }
+}

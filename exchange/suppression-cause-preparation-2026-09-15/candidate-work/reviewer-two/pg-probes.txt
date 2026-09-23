@@ -1,0 +1,11 @@
+permission denied while trying to connect to the docker API at unix:///Users/deepankerseth/.docker/run/docker.sock
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/reviewer-two/probe_pg.py", line 14, in <module>
+    if NAME in subprocess.check_output(['docker','ps','-a','--format','{{.Names}}'],text=True).splitlines():raise RuntimeError('assigned worker occupied, no removal')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 466, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['docker', 'ps', '-a', '--format', '{{.Names}}']' returned non-zero exit status 1.

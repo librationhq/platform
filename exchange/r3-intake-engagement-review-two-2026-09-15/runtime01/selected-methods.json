@@ -1,0 +1,6 @@
+[
+  "probe_subject_association.SubjectAssociation.test_pending_ground_cannot_be_folded_on_an_unrelated_card",
+  "probe_subject_association.SubjectAssociation.test_untouched_receipt_time_ground_folds_with_its_null_subject",
+  "probe_subject_association.SubjectAssociation.test_changed_ground_payload_is_not_accepted_as_the_original_fact",
+  "probe_affirmative_whitespace.AffirmativeWhitespace.test_affirmative_input_allowed_by_fixed_client_has_a_receipt"
+]

@@ -1,0 +1,608 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/base/web
+
+ ❯ src/console/QuarantineGeneration.test.tsx (7 tests | 6 failed) 346ms
+   × a sibling read generation disables an accepted review and requires another preparation 167ms
+   × slow sibling reread keeps the actual other input/draft, then invalid 500 read removes context with owned recovery 36ms
+   × slow sibling reread keeps the actual other input/draft, then invalid 200 read removes context with owned recovery 33ms
+   × the prospective final description is neutral with zero submitted actions 27ms
+   × retained uncertain facts are historical in an optional native disclosure; outcome remains visible 31ms
+   × retained completed facts are historical in an optional native disclosure; outcome remains visible 28ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/QuarantineGeneration.test.tsx > a sibling read generation disables an accepted review and requires another preparation
+TestingLibraryElementError: Unable to find an element with the text: Refreshing quarantine. These records may have changed.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33maria-busy[39m=[32m"true"[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload quarantine[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"escact"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"refused"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mRe-admission recorded.[0m
+          [0m [0m
+          [0mcccccccc-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0mDean Rivera[0m
+          [0m ([0m
+          [0mdean-rivera[0m
+          [0m) · [0m
+          [0mExample Campus · Dean Rivera[0m
+          [0m — admitted · [0m
+          [0meeeeeeee-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0mffffffff-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0m2026-09-15T12:00:00.123456+00:00[0m
+        [36m</p>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"contactreview"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mReport reference[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mcccccccc-0000-4000-8000-000000000001[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mActor[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mDean Rivera[0m
+            [0m ([0m
+            [0mdean-rivera[0m
+            [0m) · [0m
+            [0mExample Campus · Dean Rivera[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mMachine reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mqueue row names no usable source_channel[0m
+            [36m</span>[39m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mSource[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mspine.intake_overflow[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mClaimed channel[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mmember_sms[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mClaimed tier[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0munverified[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mCurrent lane[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mtripwire_lexicon[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mQuarantined at[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m2026-09-14T12:00:00.123456Z[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mYour reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m  the recorded reason was false  [0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mRecorded reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mthe recorded reason was false[0m
+          [36m</dd>[39m
+        [36m</dl>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"wnote"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mIt goes back through the real intake door.[0m
+          [36m</b>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wmeta"[39m
+          [36m>[39m
+            [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+          [36m</span>[39m
+        [36m</p>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/QuarantineGeneration.test.tsx:29:16
+     27|  const w=await mount([qrow(),qrow(OTHER)]),b=await open(OTHER),old=wit…
+     28|  w.state.read=()=>r.promise;await confirm();await screen.findByText(/R…
+     29|  expect(screen.getByText('Refreshing quarantine. These records may hav…
+       |                ^
+     30|  expect((old as HTMLButtonElement).disabled).toBe(true);fireEvent.clic…
+     31|  await act(async()=>r.resolve(response({quarantined:[qrow(OTHER)]})))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/console/QuarantineGeneration.test.tsx > slow sibling reread keeps the actual other input/draft, then invalid 500 read removes context with owned recovery
+ FAIL  src/console/QuarantineGeneration.test.tsx > slow sibling reread keeps the actual other input/draft, then invalid 200 read removes context with owned recovery
+TypeError: Cannot read properties of null (reading 'focus')
+ ❯ src/console/QuarantineGeneration.test.tsx:42:8
+     40|  await confirm();await screen.findByText(/Re-admission recorded/)
+     41|  const input=document.getElementById(`put-${OTHER}`) as HTMLInputEleme…
+     42|  input.focus();fireEvent.change(input,{target:{value:'unfinished exact…
+       |        ^
+     43|  expect((within(input.closest('.esc') as HTMLElement).getByRole('butto…
+     44|  expect(document.activeElement).toBe(input)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/console/QuarantineGeneration.test.tsx > the prospective final description is neutral with zero submitted actions
+AssertionError: expected 're-admitted by Dean Rivera (dean-rive…' to be 'Acting as Dean Rivera (dean-rivera) ·…' // Object.is equality
+
+Expected: "Acting as Dean Rivera (dean-rivera) · reason required"
+Received: "re-admitted by Dean Rivera (dean-rivera) · reason required"
+
+ ❯ src/console/QuarantineGeneration.test.tsx:61:84
+     59| it('the prospective final description is neutral with zero submitted a…
+     60|  const w=await mount(),r=await open(),b=within(r).getByRole('button',{…
+     61|  expect(document.getElementById(b.getAttribute('aria-describedby')!)?.…
+       |                                                                                    ^
+     62|  expect(finals(w.calls)).toHaveLength(0)
+     63| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  src/console/QuarantineGeneration.test.tsx > retained uncertain facts are historical in an optional native disclosure; outcome remains visible
+TestingLibraryElementError: Unable to find an element with the text: Reviewed details. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload quarantine[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"escact"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"refused"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mThe re-admission result could not be verified. This attempt will not be repeated here.[0m
+          [0m [0m
+          [0mcccccccc-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0mDean Rivera[0m
+          [0m ([0m
+          [0mdean-rivera[0m
+          [0m) · [0m
+          [0mExample Campus · Dean Rivera[0m
+        [36m</p>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"contactreview"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mReport reference[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mcccccccc-0000-4000-8000-000000000001[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mActor[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mDean Rivera[0m
+            [0m ([0m
+            [0mdean-rivera[0m
+            [0m) · [0m
+            [0mExample Campus · Dean Rivera[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mMachine reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mqueue row names no usable source_channel[0m
+            [36m</span>[39m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mSource[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mspine.intake_overflow[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mClaimed channel[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mmember_sms[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mClaimed tier[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0munverified[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mCurrent lane[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mtripwire_lexicon[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mQuarantined at[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m2026-09-14T12:00:00.123456Z[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mYour reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m  the recorded reason was false  [0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mRecorded reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mthe recorded reason was false[0m
+          [36m</dd>[39m
+        [36m</dl>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"wnote"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mIt goes back through the real intake door.[0m
+          [36m</b>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wmeta"[39m
+          [36m>[39m
+            [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"actrow"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"ghost"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mBack to edit[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"ghost"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mCancel review[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 destroyed · never became a report[0m
+        [36m</div>[39m
+        [36m<div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc high"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0memergency lane · destroyed[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mqueue row names no usable source_channel[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mmember_sms[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0munverified[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mtripwire_lexicon[0m
+              [36m</span>[39m
+              [0m · destroyed [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m11h[0m
+              [36m</span>[39m
+              [0m ago[0m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/QuarantineGeneration.test.tsx:68:23
+     66|  await confirm();await screen.findByText(kind==='completed'?/Re-admiss…
+     67|  const status=screen.getByRole('status');expect(status.textContent).to…
+     68|  const summary=screen.getByText('Reviewed details'),details=summary.cl…
+       |                       ^
+     69|  expect(within(details).getByText('Lane at review',{selector:'dt'})).t…
+     70|  expect(w.container.textContent).not.toContain('It goes back through t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  src/console/QuarantineGeneration.test.tsx > retained completed facts are historical in an optional native disclosure; outcome remains visible
+TestingLibraryElementError: Unable to find an element with the text: Reviewed details. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload quarantine[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"escact"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"refused"[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mtabindex[39m=[32m"-1"[39m
+        [36m>[39m
+          [0mRe-admission recorded.[0m
+          [0m [0m
+          [0mcccccccc-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0mDean Rivera[0m
+          [0m ([0m
+          [0mdean-rivera[0m
+          [0m) · [0m
+          [0mExample Campus · Dean Rivera[0m
+          [0m — admitted · [0m
+          [0meeeeeeee-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0mffffffff-0000-4000-8000-000000000001[0m
+          [0m · [0m
+          [0m2026-09-15T12:00:00.123456+00:00[0m
+        [36m</p>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"contactreview"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mReport reference[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mcccccccc-0000-4000-8000-000000000001[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mActor[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mDean Rivera[0m
+            [0m ([0m
+            [0mdean-rivera[0m
+            [0m) · [0m
+            [0mExample Campus · Dean Rivera[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mMachine reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mqueue row names no usable source_channel[0m
+            [36m</span>[39m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mSource[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mspine.intake_overflow[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mClaimed channel[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mmember_sms[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mClaimed tier[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0munverified[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mCurrent lane[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mtripwire_lexicon[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mQuarantined at[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m2026-09-14T12:00:00.123456Z[0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mYour reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m  the recorded reason was false  [0m
+          [36m</dd>[39m
+          [36m<dt>[39m
+            [0mRecorded reason[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0mthe recorded reason was false[0m
+          [36m</dd>[39m
+        [36m</dl>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"wnote"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mIt goes back through the real intake door.[0m
+          [36m</b>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wmeta"[39m
+          [36m>[39m
+            [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+          [36m</span>[39m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 destroyed · never became a report[0m
+        [36m</div>[39m
+        [36m<div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc high"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0memergency lane · destroyed[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mqueue row names no usable source_channel[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mmember_sms[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0munverified[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mtripwire_lexicon[0m
+              [36m</span>[39m
+              [0m · destroyed [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m11h[0m
+              [36m</span>[39m
+              [0m ago[0m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/QuarantineGeneration.test.tsx:68:23
+     66|  await confirm();await screen.findByText(kind==='completed'?/Re-admiss…
+     67|  const status=screen.getByRole('status');expect(status.textContent).to…
+     68|  const summary=screen.getByText('Reviewed details'),details=summary.cl…
+       |                       ^
+     69|  expect(within(details).getByText('Lane at review',{selector:'dt'})).t…
+     70|  expect(w.container.textContent).not.toContain('It goes back through t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed (7)
+   Start at  04:42:17
+   Duration  1.36s (transform 105ms, setup 0ms, import 207ms, tests 346ms, environment 678ms)
+

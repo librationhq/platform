@@ -1,0 +1,278 @@
+{
+  "run": 5,
+  "success": true,
+  "selected": [
+    "probes.IndependentHolds.test_actual_statement_timeout_preserves_sqlstate_and_recovers",
+    "probes.IndependentHolds.test_disabled_and_changed_target_after_real_wait_is_flat_401",
+    "probes.IndependentHolds.test_domain_refusal_after_mutation_rolls_back_before_second_guard",
+    "probes.IndependentHolds.test_sql_error_after_mutation_is_not_reauthenticated_or_masked",
+    "probes.IndependentHolds.test_unfamiliar_integrity_error_at_commit_keeps_existing_409_mapping"
+  ],
+  "independent_methods": 5,
+  "reused_test_methods": 0,
+  "reused_helpers": "named candidate fixture setup, target builders, review HTTP, state readers, actual wait synchronizer",
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 17.52820704190526,
+  "observations": [
+    {
+      "probe": "actual-postgresql-statement-timeout",
+      "sqlstate": [
+        "57014"
+      ],
+      "http": 500,
+      "real_blocker_observed": true,
+      "timeout_restored": "11s",
+      "recovery_http": 200
+    },
+    {
+      "method": "test_actual_statement_timeout_preserves_sqlstate_and_recovers",
+      "backend": 983,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "forced_rls_nonowned_tables": [
+        "audiences",
+        "cards",
+        "delivery_projections",
+        "escalation_tasks",
+        "event_staging",
+        "notices",
+        "operators"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "probe": "disabled-plus-target-change-real-wait",
+      "act": "audience_discharge",
+      "prepare": false,
+      "http": 401,
+      "flat": true,
+      "events": 0
+    },
+    {
+      "probe": "disabled-plus-target-change-real-wait",
+      "act": "audience_discharge",
+      "prepare": true,
+      "http": 401,
+      "flat": true,
+      "events": 0
+    },
+    {
+      "probe": "disabled-plus-target-change-real-wait",
+      "act": "notice_resolve",
+      "prepare": false,
+      "http": 401,
+      "flat": true,
+      "events": 0
+    },
+    {
+      "probe": "disabled-plus-target-change-real-wait",
+      "act": "notice_resolve",
+      "prepare": true,
+      "http": 401,
+      "flat": true,
+      "events": 0
+    },
+    {
+      "probe": "disabled-plus-target-change-real-wait",
+      "act": "stale_resolve",
+      "prepare": false,
+      "http": 401,
+      "flat": true,
+      "events": 0
+    },
+    {
+      "probe": "disabled-plus-target-change-real-wait",
+      "act": "stale_resolve",
+      "prepare": true,
+      "http": 401,
+      "flat": true,
+      "events": 0
+    },
+    {
+      "method": "test_disabled_and_changed_target_after_real_wait_is_flat_401",
+      "backend": 986,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "forced_rls_nonowned_tables": [
+        "audiences",
+        "cards",
+        "delivery_projections",
+        "escalation_tasks",
+        "event_staging",
+        "notices",
+        "operators"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "probe": "domain-after-real-mutation",
+      "act": "audience_discharge",
+      "guard_states_and_staged_count": [
+        [
+          "INTRANS",
+          0
+        ],
+        [
+          "INTRANS",
+          0
+        ]
+      ],
+      "http": 409,
+      "recovery_http": 200
+    },
+    {
+      "probe": "domain-after-real-mutation",
+      "act": "notice_resolve",
+      "guard_states_and_staged_count": [
+        [
+          "INTRANS",
+          0
+        ],
+        [
+          "INTRANS",
+          0
+        ]
+      ],
+      "http": 409,
+      "recovery_http": 200
+    },
+    {
+      "probe": "domain-after-real-mutation",
+      "act": "stale_resolve",
+      "guard_states_and_staged_count": [
+        [
+          "INTRANS",
+          0
+        ],
+        [
+          "INTRANS",
+          0
+        ]
+      ],
+      "http": 409,
+      "recovery_http": 200
+    },
+    {
+      "method": "test_domain_refusal_after_mutation_rolls_back_before_second_guard",
+      "backend": 994,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "forced_rls_nonowned_tables": [
+        "audiences",
+        "cards",
+        "delivery_projections",
+        "escalation_tasks",
+        "event_staging",
+        "notices",
+        "operators"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "probe": "SQL-after-real-mutation",
+      "act": "audience_discharge",
+      "sqlstates": [
+        "42883"
+      ],
+      "guard_states": [
+        "INTRANS"
+      ],
+      "http": 500,
+      "rollback_state_event_delivery": true,
+      "recovery_http": 200
+    },
+    {
+      "probe": "SQL-after-real-mutation",
+      "act": "notice_resolve",
+      "sqlstates": [
+        "42883"
+      ],
+      "guard_states": [
+        "INTRANS"
+      ],
+      "http": 500,
+      "rollback_state_event_delivery": true,
+      "recovery_http": 200
+    },
+    {
+      "probe": "SQL-after-real-mutation",
+      "act": "stale_resolve",
+      "sqlstates": [
+        "42883"
+      ],
+      "guard_states": [
+        "INTRANS"
+      ],
+      "http": 500,
+      "rollback_state_event_delivery": true,
+      "recovery_http": 200
+    },
+    {
+      "method": "test_sql_error_after_mutation_is_not_reauthenticated_or_masked",
+      "backend": 996,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "forced_rls_nonowned_tables": [
+        "audiences",
+        "cards",
+        "delivery_projections",
+        "escalation_tasks",
+        "event_staging",
+        "notices",
+        "operators"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "probe": "unfamiliar-integrity-at-commit",
+      "sqlstate_constraint": [
+        [
+          "23505",
+          "fictional_hold_unique"
+        ]
+      ],
+      "http": 409,
+      "rollback_state_event_delivery": true,
+      "recovery_http": 200
+    },
+    {
+      "method": "test_unfamiliar_integrity_error_at_commit_keeps_existing_409_mapping",
+      "backend": 998,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "forced_rls_nonowned_tables": [
+        "audiences",
+        "cards",
+        "delivery_projections",
+        "escalation_tasks",
+        "event_staging",
+        "notices",
+        "operators"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    }
+  ],
+  "inputs": 288,
+  "input_changes": [],
+  "unbound_runtime_repo_imports": [],
+  "owned_worker_absent": true,
+  "ownership_cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127, fictional PostgreSQL18, client connection pool only."
+}

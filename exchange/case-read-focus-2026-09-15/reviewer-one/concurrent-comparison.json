@@ -1,0 +1,56 @@
+{
+  "predecessor_manifest_sha256": "feead8950e182df806b5e02f94f6f006dc73545dc8c54fcdf43335c452c4f52d",
+  "baseline_sources": 59,
+  "identical_probe_hashes": {
+    "CaseReadFocusReviewerOne.test.tsx": "a55ed03ce27191aa8ff81cc49d733048346043edc68f699188d9d057fbe5403a",
+    "ConcurrentVisitReviewerOne.test.tsx": "2769eb9e69dcbc314ab16e401f202c60d343c27e469598fc31f443d019573ac2"
+  },
+  "runs": [
+    {
+      "name": "candidate-initial-control",
+      "command": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--configLoader",
+        "native",
+        "--config",
+        "vitest.concurrent.config.mjs",
+        "-t",
+        "initial response remains current"
+      ],
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/runtime/web",
+      "exit": 1,
+      "capture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/candidate-initial-control.txt"
+    },
+    {
+      "name": "predecessor-concurrent-controls",
+      "command": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--configLoader",
+        "native",
+        "--config",
+        "vitest.concurrent.config.mjs",
+        "-t",
+        "initial response remains current|abandoning a suspended"
+      ],
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/baseline-runtime/web",
+      "exit": 1,
+      "capture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/predecessor-concurrent-controls.txt"
+    },
+    {
+      "name": "strict-types-final",
+      "command": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/typescript/bin/tsc",
+        "-p",
+        "tsconfig.json"
+      ],
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/runtime/web",
+      "exit": 0,
+      "capture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/strict-types-final.txt"
+    }
+  ]
+}

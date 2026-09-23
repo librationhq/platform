@@ -1,0 +1,1 @@
+Harness-only assertion at check_sources.py:45: expected console_restore_reach_review; actual changed functions were ['console_review_escalation_resolution', 'console_resolve_escalation']. The former expected name was guessed incorrectly. Hash and cumulative patch reconstruction had passed before this assertion. No product source changed.

@@ -1,0 +1,16 @@
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/backend/run.py", line 144, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/backend/run.py", line 80, in main
+    assert not present(), "Worker already exists; refusing to touch it"
+               ^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/backend/run.py", line 74, in present
+    return name in docker("ps", "-a", "--format", "{{.Names}}").stdout.splitlines()
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/backend/run.py", line 70, in docker
+    return subprocess.run(["docker", *command], input=data, text=True,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['docker', 'ps', '-a', '--format', '{{.Names}}']' returned non-zero exit status 1.

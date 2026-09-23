@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/server-candidate/run.py", line 66, in <module>
+    assert NAME not in names(),'Assigned worker occupied; refusing to touch it'
+                       ^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/server-candidate/run.py", line 65, in names
+    def names():return docker('ps','-a','--format','{{.Names}}').stdout.splitlines()
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/server-candidate/run.py", line 64, in docker
+    def docker(*cmd):return subprocess.run(['docker',*cmd],check=True,capture_output=True,text=True)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['docker', 'ps', '-a', '--format', '{{.Names}}']' returned non-zero exit status 1.

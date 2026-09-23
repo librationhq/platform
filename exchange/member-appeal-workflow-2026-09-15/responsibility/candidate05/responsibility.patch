@@ -1,0 +1,112 @@
+--- candidate04/responsibility.py
++++ candidate05/responsibility.py
+@@ -102,35 +102,66 @@
+     return [_row(row) for row in cur.fetchall()]
+ 
+ 
+-def _source(cur, tenant_id, appeal_id, staging_id, parent, metadata):
+-    cur.execute("SELECT card_id,literal,payload,created_at, "
+-                "(payload->'concerns') IS NOT DISTINCT FROM "
+-                "(SELECT concerns FROM spine.appeals WHERE tenant_id=%s AND appeal_id=%s) "
+-                "FROM spine.event_staging WHERE tenant_id=%s AND staging_id=%s FOR SHARE",
+-                (tenant_id, appeal_id, tenant_id, staging_id))
++def _route_source(cur, tenant_id, appeal_id, staging_id, parent, metadata):
++    # The isolated SQL reader returns only validated structural fields. The
++    # caller never SELECTs raw staging payload or the appeal's concern/opener.
++    cur.execute("SELECT card_id,created_at,appeal_matches,metadata_matches,"
++                "actor_shape_valid,actor_reference_valid,actor_type,actor_ref,destination_operator_id "
++                "FROM spine.appeal_route_source(%s,%s,%s,%s::jsonb)",
++                (tenant_id, appeal_id, staging_id,
++                 json.dumps(metadata, sort_keys=True, separators=(",", ":"))))
+     row = cur.fetchone()
+     if row is None:
+         raise ResponsibilitySourceError("Responsibility source is unavailable.")
+-    card_id, literal, payload, created_at, concerns_match = row
++    (card_id, created_at, appeal_matches, metadata_matches, actor_shape_valid,
++     actor_reference_valid, actor_type, actor_ref, destination) = row
++    if card_id != parent["card_id"] or appeal_matches is not True or metadata_matches is not True:
++        raise ResponsibilitySourceError("Responsibility source does not match the transition.")
++    if actor_shape_valid is not True:
++        raise ResponsibilitySourceError("Responsibility source has no explicit actor claim.")
++    if actor_reference_valid is not True:
++        raise ResponsibilitySourceError("Responsibility actor reference is malformed.")
++    actor = {"type": actor_type, "ref": actor_ref}
++    # This is reconstructed safe structure, not a retrieved payload. The SQL
++    # projection validates exactly canonical destination spelling before cast.
++    payload = {"to": str(destination) if destination is not None else None}
++    return card_id, "appeal.routed", payload, created_at, actor
++
++
++def _source(cur, tenant_id, appeal_id, staging_id, parent, metadata):
+     kind = metadata["kind"]
+-    if (card_id != parent["card_id"] or literal != "appeal." + kind
+-            or not isinstance(payload, dict) or payload.get("appeal_id") != appeal_id
+-            or json.dumps(payload.get("responsibility"), sort_keys=True, separators=(",", ":"))
+-               != json.dumps(metadata, sort_keys=True, separators=(",", ":"))):
+-        raise ResponsibilitySourceError("Responsibility source does not match the transition.")
+-    actor = payload.get("_actor")
+-    if (not isinstance(actor, dict) or set(actor) != {"type", "ref"}
+-            or not isinstance(actor["type"], str) or actor["type"] not in {"human", "system_job"}):
+-        raise ResponsibilitySourceError("Responsibility source has no explicit actor claim.")
+-    try:
+-        if actor["type"] == "human":
+-            actor = {"type": "human", "ref": _uuid(actor["ref"])}
+-        else:
+-            if not actor["ref"]:
+-                raise ValueError()
+-            _ref(actor["ref"])
+-    except ValueError:
+-        raise ResponsibilitySourceError("Responsibility actor reference is malformed.") from None
++    if kind == "routed":
++        card_id, literal, payload, created_at, actor = _route_source(
++            cur, tenant_id, appeal_id, staging_id, parent, metadata)
++    else:
++        cur.execute("SELECT card_id,literal,payload,created_at, "
++                    "(payload->'concerns') IS NOT DISTINCT FROM "
++                    "(SELECT concerns FROM spine.appeals WHERE tenant_id=%s AND appeal_id=%s) "
++                    "FROM spine.event_staging WHERE tenant_id=%s AND staging_id=%s FOR SHARE",
++                    (tenant_id, appeal_id, tenant_id, staging_id))
++        row = cur.fetchone()
++        if row is None:
++            raise ResponsibilitySourceError("Responsibility source is unavailable.")
++        card_id, literal, payload, created_at, concerns_match = row
++        kind = metadata["kind"]
++        if (card_id != parent["card_id"] or literal != "appeal." + kind
++                or not isinstance(payload, dict) or payload.get("appeal_id") != appeal_id
++                or json.dumps(payload.get("responsibility"), sort_keys=True, separators=(",", ":"))
++                   != json.dumps(metadata, sort_keys=True, separators=(",", ":"))):
++            raise ResponsibilitySourceError("Responsibility source does not match the transition.")
++        actor = payload.get("_actor")
++        if (not isinstance(actor, dict) or set(actor) != {"type", "ref"}
++                or not isinstance(actor["type"], str) or actor["type"] not in {"human", "system_job"}):
++            raise ResponsibilitySourceError("Responsibility source has no explicit actor claim.")
++        try:
++            if actor["type"] == "human":
++                actor = {"type": "human", "ref": _uuid(actor["ref"])}
++            else:
++                if not actor["ref"]:
++                    raise ValueError()
++                _ref(actor["ref"])
++        except ValueError:
++            raise ResponsibilitySourceError("Responsibility actor reference is malformed.") from None
+     used = {"tenant_id": tenant_id, "appeal_id": appeal_id, "staging_id": staging_id,
+             "card_id": str(card_id) if card_id is not None else None,
+             "literal": literal, "actor": actor, "responsibility": metadata,
+@@ -187,12 +218,14 @@
+         assert_tenant_transaction(cur, tenant_id)
+     with conn.transaction(), conn.cursor() as cur:
+         assert_tenant_transaction(cur, tenant_id)
+-        cur.execute("SELECT card_id,created_at,opened_by,state,answer_class,answered_by "
+-                    "FROM spine.appeals WHERE tenant_id=%s AND appeal_id=%s FOR UPDATE", (tenant_id, appeal_id))
++        parent_columns = (("card_id", "created_at") if kind == "routed" else
++                          ("card_id", "created_at", "opened_by", "state", "answer_class", "answered_by"))
++        cur.execute("SELECT " + ",".join(parent_columns) +
++                    " FROM spine.appeals WHERE tenant_id=%s AND appeal_id=%s FOR UPDATE", (tenant_id, appeal_id))
+         row = cur.fetchone()
+         if row is None:
+             raise ResponsibilitySourceError("Appeal is unavailable.")
+-        parent = dict(zip(("card_id", "created_at", "opened_by", "state", "answer_class", "answered_by"), row))
++        parent = dict(zip(parent_columns, row))
+         origin_time, digest = _source(cur, tenant_id, appeal_id, staging_id, parent, metadata)
+         cur.execute("SELECT 1 FROM spine.appeal_responsibility_revisions "
+                     "WHERE tenant_id=%s AND revision_staging_id=%s AND appeal_id<>%s LIMIT 1",

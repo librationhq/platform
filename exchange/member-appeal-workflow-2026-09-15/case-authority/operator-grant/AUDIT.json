@@ -1,0 +1,99 @@
+{
+  "scope": "T0/off-cliff exchange-only fictional explicit-grant component; no integrated appeal authorization or landing",
+  "instrument": "Root finite JSON assertions, SHA-256 recomputation and exact loaded-module/ordered-SQL comparison; no new runtime",
+  "execution": {
+    "session_id": 56643,
+    "exit_code": 0,
+    "worker": 4339,
+    "port": 9840,
+    "parent_seconds": 33.201715582981706,
+    "test_seconds": 16.847,
+    "tests": 17,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "terminal_bytes": 0
+  },
+  "closure": {
+    "files": 139,
+    "imports": 10,
+    "sql": 126,
+    "historical_sql": 123,
+    "exact_sql_order": true,
+    "exact_loaded_modules": true,
+    "all_current_hashes_match": true
+  },
+  "cleanup": {
+    "child_reaped": true,
+    "owned_worker_absent_recorded": true,
+    "scratch_removed_recorded": true,
+    "scratch_path_absent_observed": true,
+    "separate_docker_inspection_performed": false,
+    "interrupted": false
+  },
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/run_db.py",
+      "sha256": "08cc3a701f0d08005b7f57a53773f9c0529c0654c0fd47b31eab05f5efc84f4d"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/DB-BOUND-FILES.json",
+      "sha256": "7677991e7ee644101d6343ccde147c195708375f3abc981d0c5896c0d29e25fd"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate03/explicit_grants.py",
+      "sha256": "552eec249d2567fa9905f26907a0a19b004ed476524270a72d32fb3ea691a99e"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.prospective.sql",
+      "sha256": "c36f111c8d9deda3834abdf519ec4b2be5dab136ac4e6620795e0b88a63ee776"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/tests/test_explicit_grants_independent.py",
+      "sha256": "5722d579380a51a9aa46005ef53e2805805601773ee8577b65f2bb2f33dc72b1"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/tests/fixture.sql",
+      "sha256": "19a98e30abc1e450974023f8d201862d85917d3c3bab1c0604e0401a12d9a312"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/tests/PREPARATION.json",
+      "sha256": "1ae388db5eee0b8485179cd2250343dedcc504457943621aa89a3b9c9f972a20"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/review-two/SOURCE-REVIEW.md",
+      "sha256": "eb67a2c726c6c376d141d2e0b340ccc851396ad824222804e944d04c04d2d12a"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/review-two/RUNTIME-DRAFT-REVIEW.md",
+      "sha256": "c4352321b7c977f190037cd052280773d0efd112646c210d2cabcfa3c26e9bf6"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/review-two/FINAL-READINESS.md",
+      "sha256": "be2d4b1f8e168500f92caa9deb955834e5b198860f3a947f3eaea975521bcbe4"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/dbtest01/results.json",
+      "sha256": "62656e5b1baf9c9ff7041fa45a852780d9adee47704437fc300120712f8a5645"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/dbtest01/child-results.json",
+      "sha256": "1222820b8ed39333c4d9962b9cee1043870ef604356ebc56967e25f75e52c54b"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/dbtest01/tests.txt",
+      "sha256": "fc1e1e31965c87fc17d3521abe71ff7fe6931b5010da335bd683f1af24335618"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/dbtest01/child-terminal.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "limits": [
+    "Historical SQL 0001\u20130123 plus selected prospective schemas and fictional roles, not current full migrations.",
+    "Grant provenance records are not authenticated issuer authority.",
+    "No scope/shield/ancestry security, protected content access, destination eligibility, appeal producer or proof seal is qualified.",
+    "Admission-time expiry is not commit-time qualification; later waits and containing-savepoint rollback require re-admission.",
+    "No production role grants, actual institutional setup, activation, oracle or landing acceptance."
+  ]
+}

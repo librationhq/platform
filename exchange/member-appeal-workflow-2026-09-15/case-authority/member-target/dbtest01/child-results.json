@@ -1,0 +1,21 @@
+{
+  "tests_run": 21,
+  "failures": 0,
+  "errors": 21,
+  "skipped": 0,
+  "successful": false,
+  "scratch_owned_by_parent": true,
+  "loaded_modules": {
+    "packages": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.api": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.reasons": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages.spine.api.oidc": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de",
+    "packages.spine.tenancy": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+    "packages.spine.api.db": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f",
+    "packages.spine.api.member_session": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850",
+    "member_opening_target": "9a1128295874cd98a76499ba3d75849b349d5cb32bfc08062fa4241417010070",
+    "member_target_contracts": "c3bb63c4dc8ba5335d0a1d9d72fa4cc977cdbf8ab6091de0492c6c93bcfbd340"
+  },
+  "scope": "actual PostgreSQL member opening-target ownership; historical schemas and fictional fixtures; no protected content, operator grants, appeal producer, institutional identity or proof-seal qualification"
+}

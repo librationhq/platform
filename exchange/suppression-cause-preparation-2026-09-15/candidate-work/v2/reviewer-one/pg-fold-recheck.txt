@@ -1,0 +1,12 @@
+Assigned worker4299 absent before launch.
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] selected 1 image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a worker4299 localhost9800 1GiB/2CPU/256PID no pulls
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_actual_fold_paused_between_insert_and_fold_flag_keeps_one_visible_cause (__main__.Independent.test_actual_fold_paused_between_insert_and_fold_flag_keeps_one_visible_cause) ... ok
+Removed only owned worker4299 and its volumes after label check.
+
+----------------------------------------------------------------------
+Ran 1 test in 15.585s
+
+OK
+Final worker4299 absent; capture written.

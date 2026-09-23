@@ -1,0 +1,170 @@
+{
+  "status": "design_only_no_target_import_or_execution",
+  "successor_compose_binding": "3d2203a750fd4ec1957ab805797d3a7490a9e0467c2567b5ff96485c0a29de44",
+  "sources": [
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/compose.py",
+      "sha256": "37fe1af3c688b50fcd453bbc11f27af8855da561653739cbcb622a086c454f32",
+      "selected_nodes": [
+        {
+          "name": "InvalidApprovalArtifact",
+          "lines": [
+            332,
+            333
+          ],
+          "sha256": "f5895f8493182392c176d34c1bf226296a90e8ccb0f94510c469c7a235638e63"
+        },
+        {
+          "name": "artifact_hash",
+          "lines": [
+            336,
+            362
+          ],
+          "sha256": "f43f00e36f3eda81e830e83246aafef2780ab98c8ca185ef0b6b4aeb2c9cf334"
+        },
+        {
+          "name": "_legacy_artifact_hash",
+          "lines": [
+            365,
+            383
+          ],
+          "sha256": "90f7cd5b1fd7f4387090a039aad5d14d1642c6bff5dc21f5fdcacec3da360f14"
+        }
+      ],
+      "use": "historical contract comparison only; not executed by proposed suite"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+      "sha256": "d04e4b0d17c20ebdb2db4bf19b9d0274ba2c39fe5615183711d322dc75cf4fc6",
+      "selected_nodes": [
+        {
+          "name": "artifact_hash",
+          "lines": [
+            322,
+            358
+          ],
+          "sha256": "f6eea6cceba5ebf30f3040bb222440429f8f2bc71dd9808bc53e0ae3e1cd7d74"
+        }
+      ],
+      "use": "proposed pure extraction; not executed"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/correction_origin.py",
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec",
+      "selected_nodes": [
+        {
+          "name": "FORMAT",
+          "lines": [
+            9,
+            9
+          ],
+          "sha256": "8b1549c8d820a415ffa9e76d03e5b3987e1c6b7a2a8a26be353b0f9eb092b652"
+        },
+        {
+          "name": "FIELDS",
+          "lines": [
+            10,
+            10
+          ],
+          "sha256": "6198472aa03f55f78e20221ba9c6b4814aaaac45c53dc62396ef95f601a1f673"
+        },
+        {
+          "name": "origin",
+          "lines": [
+            14,
+            31
+          ],
+          "sha256": "82ecf430b707e8198eb850b6f08b54cecb0eb992ff9ed76fbfcbf418e0ea7828"
+        },
+        {
+          "name": "artifact_origin",
+          "lines": [
+            154,
+            161
+          ],
+          "sha256": "f1bc0249d1e67387917f3f5bd1bb3235f63c25da7cccdc7515ee4933674cf196"
+        }
+      ],
+      "use": "proposed pure extraction; not executed"
+    },
+    {
+      "path": "packages/spine/notify/token.py",
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac",
+      "selected_nodes": [
+        {
+          "name": "commit_fields",
+          "lines": [
+            459,
+            489
+          ],
+          "sha256": "fe98c02719b72e65284fab190375db2a8d9ba86be72d60f030b7a57422874aa9"
+        }
+      ],
+      "use": "proposed pure extraction; not executed"
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v4/files/packages/spine/notify/send.py",
+      "sha256": "2260bb08875daa8e54531d55a812f5ff1e34f3260894677e94ee0b1cc21cc69d",
+      "selected_nodes": [],
+      "use": "consumer source context only, not an extraction"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/compose.py",
+      "sha256": "3d2203a750fd4ec1957ab805797d3a7490a9e0467c2567b5ff96485c0a29de44",
+      "selected_nodes": [
+        {
+          "name": "InvalidApprovalArtifact",
+          "lines": [
+            333,
+            334
+          ],
+          "sha256": "f5895f8493182392c176d34c1bf226296a90e8ccb0f94510c469c7a235638e63"
+        },
+        {
+          "name": "artifact_hash",
+          "lines": [
+            337,
+            363
+          ],
+          "sha256": "f43f00e36f3eda81e830e83246aafef2780ab98c8ca185ef0b6b4aeb2c9cf334"
+        },
+        {
+          "name": "_legacy_artifact_hash",
+          "lines": [
+            366,
+            384
+          ],
+          "sha256": "90f7cd5b1fd7f4387090a039aad5d14d1642c6bff5dc21f5fdcacec3da360f14"
+        }
+      ],
+      "use": "actual candidate pure extraction; not executed"
+    }
+  ],
+  "design_sha256": "9548484b9cb4832a914ce09bfb601639ee51de436a7f6a1641954689fb863593",
+  "successor_source_manifest": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/SOURCE-BINDINGS.json",
+    "sha256": "f0fdd130f716bbcc8eb6bd531a1436e7d8ef362de9d94139714d818da4e9682a"
+  },
+  "extraction_aliases": {
+    "artifact_commitment_pure": [
+      "commit_fields"
+    ],
+    "correction_origin_pure": [
+      "FORMAT",
+      "FIELDS",
+      "origin",
+      "artifact_origin"
+    ],
+    "artifact_contract_legacy": [
+      "artifact_hash"
+    ],
+    "artifact_contract_candidate": [
+      "InvalidApprovalArtifact",
+      "artifact_hash",
+      "_legacy_artifact_hash"
+    ]
+  },
+  "suite_alias": "artifact_contract_tests",
+  "class_name": "ArtifactContractTests",
+  "planned_test_method_count": 6
+}

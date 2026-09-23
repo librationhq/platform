@@ -1,0 +1,111 @@
+{
+  "verdict": "REFUSED",
+  "finding": "R1: P2 deterministic Quarantine preparation/submission reporter_ref validation divergence",
+  "authorship": "Reviewer authored neither selected delta target; reviewer probes remain outside candidate.",
+  "candidate_bindings": {
+    "README.md": "886dc4c6069381869ffbd9cebc034caa5f9fe8b701c1982a1395a1d20600f71f",
+    "source-manifest.json": "e72ed9d49a3f1be1806f9f7df5412f7ec028b76358022cf92595a0b0fcb2562d",
+    "candidate.patch": "176940266940317b10b97424c21800fbe405071a705afe38024efb5a6d747a3d",
+    "evidence-manifest.json": "fd33bd82abba360016bde285d6882209a4b9bdff91b5189c5ada4e04ace5d1c1"
+  },
+  "parent_manifest": {
+    "path": "exchange/dispatch-session-integration-2026-09-15/source-manifest.json",
+    "sha256": "b72e9e4e9f1c799b73aeb2c76fd93095fae0c3f7329efb028563895b0207df11"
+  },
+  "targets": {
+    "packages/spine/intake/damper.py": {
+      "candidate_path": "exchange/overflow-error-classification-2026-09-15/files/packages/spine/intake/damper.py",
+      "candidate_sha256": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039",
+      "original_path": "exchange/overflow-error-classification-2026-09-15/originals/packages/spine/intake/damper.py",
+      "original_sha256": "cf2f76e937548cada9267d86a95efddb243d5f38509105a0c546968c4d712638"
+    },
+    "packages/spine/tests/test_overflow_error_classification.py": {
+      "candidate_path": "exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py",
+      "candidate_sha256": "922f9397e83e0325c55073cddfaa7c2481c5250801634c3183c0af56d73328f7",
+      "original_path": null,
+      "original_sha256": null
+    }
+  },
+  "wording_classification_source": {
+    "path": "/Users/deepankerseth/Work/libration-campaign/BUILDOUT-WORDING-DECISION-2026-09-14.md",
+    "sha256": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9",
+    "read_scope": "Boundary of the recommended delegation and Related wording correction/internal-diagnostic clarification; selected Q2 supplied by root; no enactment inferred."
+  },
+  "supplemental_caller_source": {
+    "path": "packages/spine/console/quarantine_read.py",
+    "sha256": "c61d54c5d687d0e76acd7986bf9e1e6e5d62bf5d210a90afa191056bba2db482",
+    "read_scope": "Named marker/readmittable contract and actual _row projection, alongside selected helper and API."
+  },
+  "artifacts": {
+    "REPORT.md": {
+      "sha256": "e9579efa5ea541338e4f43ab8421b8082f39f4c1f4fa4e369ea59f774804f2a8",
+      "bytes": 6536
+    },
+    "verify_source.py": {
+      "sha256": "05074967a121f547b68027d79a48d54faae9c1220cd44fd8df19f1c29df23469",
+      "bytes": 4222
+    },
+    "source-check.json": {
+      "sha256": "e26fd0e0e9b62ce09e84af821d12628af00246a29c36c22698a5bcb2d5c18d75",
+      "bytes": 905
+    },
+    "run_env.py": {
+      "sha256": "5b7868603d5a4577a1886f61c86925a3fd0433ba474c925f6e161449f63bc877",
+      "bytes": 6832
+    },
+    "probes.py": {
+      "sha256": "7f3a3a965ca13598fdc4e40d0e438c719ef3791f4a63a51c3bbc64892fa8a080",
+      "bytes": 9783
+    },
+    "run.py": {
+      "sha256": "98e6e208cbdf4a6d4e22228bc58bfa789f15c7629fd4629d6715e6db6000b5dc",
+      "bytes": 2272
+    },
+    "discovery.py": {
+      "sha256": "fe8e6561201ff4975a1a180703ee33c4c7428a8396fff761bb536657c40e147a",
+      "bytes": 1207
+    },
+    "discovery.json": {
+      "sha256": "b71b0f9c57c26c8a48407b2f8eb77b9a6517ba75fc3d7112df106f63b0d88c74",
+      "bytes": 1456
+    },
+    "caller_alignment_check.py": {
+      "sha256": "3ab86733dd3e81ba04c0e37ffe83eb74f75fdfc390e76424b1e934aac01e1d38",
+      "bytes": 1728
+    },
+    "caller-alignment.json": {
+      "sha256": "870f3e4c6be8526e8fe4763aae8fce8bf5ff7503310b3f06b05d9fa0bb7d089e",
+      "bytes": 1179
+    },
+    "run01/inputs.json": {
+      "sha256": "c9479d9a7b81fc681a4b0eb7638a84a5006c8531c39466bc64b16adffc20d400",
+      "bytes": 38068
+    },
+    "run01/runtime-sources.json": {
+      "sha256": "b430a3e8439755d3b5d583e49e6bec0532aecf34043e807e91d6d5ac0ff1f3eb",
+      "bytes": 15342
+    },
+    "run01/tests.txt": {
+      "sha256": "e7ea709b14759847d5a7fb5019ed011d71fbc1da185396fa00720629bb8b540d",
+      "bytes": 2719
+    },
+    "run01/results.json": {
+      "sha256": "65768db59043748b90e59a8aa3f978824fb776e951b40588a904b3d53865e9e3",
+      "bytes": 3858
+    },
+    "reconstruction/packages/spine/intake/damper.py": {
+      "sha256": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039",
+      "bytes": 79013
+    },
+    "reconstruction/packages/spine/tests/test_overflow_error_classification.py": {
+      "sha256": "922f9397e83e0325c55073cddfaa7c2481c5250801634c3183c0af56d73328f7",
+      "bytes": 9921
+    }
+  },
+  "execution": "13 unittest methods passed on owned PostgreSQL; separate no-DB caller-alignment check exited1 and records actual mismatch.",
+  "source_recheck_unchanged": true,
+  "unresolved": [
+    "R1"
+  ],
+  "limits": "Historical127; hypothetical fixture DELETE grant only; no production role or authority/guard/P0/full platform/landing approval."
+}

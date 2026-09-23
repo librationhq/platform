@@ -1,0 +1,127 @@
+--- a/web/src/ReportPage.tsx
++++ b/web/src/ReportPage.tsx
+@@ -7,10 +7,23 @@
+ export function ReportPage({ submission = reportSubmission }: { submission?: ReportSubmission }) {
+   const state = useSyncExternalStore(submission.subscribe, submission.getSnapshot)
+   const statusRef = useRef<HTMLDivElement>(null)
++  const formRef = useRef<HTMLFormElement>(null)
++  const contentRef = useRef<HTMLTextAreaElement>(null)
++  const previousPhase = useRef(state.phase)
+   const canEdit = state.phase === 'editing' || state.phase === 'preparation_failed'
+   const receipt = state.receipt
+   useEffect(() => {
+-    if (['received', 'uncertain', 'preparation_failed'].includes(state.phase)) statusRef.current?.focus()
++    const previous = previousPhase.current
++    previousPhase.current = state.phase
++    const active = document.activeElement
++    const ownsFocus = active === document.body
++      || statusRef.current?.contains(active) || formRef.current?.contains(active)
++    if (!ownsFocus) return
++    if (state.phase === 'editing' && (previous === 'received' || previous === 'uncertain')) {
++      contentRef.current?.focus()
++    } else if (['sending', 'received', 'uncertain', 'preparation_failed'].includes(state.phase)) {
++      statusRef.current?.focus()
++    }
+   }, [state.phase])
+ 
+   return (
+@@ -21,10 +34,10 @@
+         <p className="banner">An earlier submission remains unconfirmed. It may already have been received.</p>
+       )}
+       {state.phase !== 'received' && (
+-        <form onSubmit={(event) => { event.preventDefault(); void submission.send() }}
++        <form ref={formRef} onSubmit={(event) => { event.preventDefault(); void submission.send() }}
+           aria-describedby="report-status">
+           <label htmlFor="content">What is happening, and where?</label>
+-          <textarea id="content" rows={5} maxLength={20000}
++          <textarea id="content" ref={contentRef} rows={5} maxLength={20000}
+             required={!state.affirmative} value={state.text} readOnly={!canEdit}
+             onChange={(event) => submission.edit(event.target.value, state.affirmative)} />
+           <label>
+--- a/web/src/reportSubmission.ts
++++ b/web/src/reportSubmission.ts
+@@ -33,7 +33,8 @@
+   if (v.receipt_generation !== 'r3-intake-receipt/v1'
+       || typeof v.receipt_id !== 'string' || !uuid.test(v.receipt_id)
+       || typeof v.emergency_redirect !== 'boolean'
+-      || !['admitted', 'overflowed', 'pending', 'unavailable'].includes(String(v.admission_state))
++      || typeof v.admission_state !== 'string'
++      || !['admitted', 'overflowed', 'pending', 'unavailable'].includes(v.admission_state)
+       || v.disposition !== (admitted ? 'admitted' : 'queued')
+       || (v.request_id !== undefined && v.request_id !== requestId)
+       || (admitted
+--- a/web/src/ReportPage.test.tsx
++++ b/web/src/ReportPage.test.tsx
+@@ -190,3 +190,72 @@
+   expect(JSON.parse(String(transport.mock.calls[1][1]?.body)).request_id).toBe(nextId)
+   expect(screen.queryByText(/earlier submission remains unconfirmed/)).toBeNull()
+ })
++
++it('requires a primitive admission-state string before releasing retry information', async () => {
++  for (const value of [['pending'], ['admitted'], [['unavailable']]]) {
++    const transport = vi.fn<typeof fetch>().mockResolvedValue(json(receipt('pending', { admission_state: value })))
++    const submission = createReportSubmission(transport, () => firstId)
++    submission.edit('Fictional malformed-state receipt.', false)
++    await submission.send()
++    expect(submission.getSnapshot().phase).toBe('uncertain')
++    expect(submission.getSnapshot().request?.request_id).toBe(firstId)
++    expect(submission.getSnapshot().text).toBe('Fictional malformed-state receipt.')
++    expect(submission.getSnapshot().receipt).toBeNull()
++  }
++})
++
++it('moves focus to the new report field after a received report is left deliberately', async () => {
++  const submission = createReportSubmission(vi.fn<typeof fetch>().mockResolvedValue(json(receipt())), () => firstId)
++  submission.edit('Fictional completed receipt.', false)
++  await submission.send()
++  render(<ReportPage submission={submission} />)
++  const button = screen.getByRole('button', { name: 'Start another report' })
++  button.focus()
++  fireEvent.click(button)
++  expect(document.activeElement).toBe(screen.getByLabelText('What is happening, and where?'))
++})
++
++it('moves focus to the new report field after uncertainty is explicitly left behind', async () => {
++  const submission = createReportSubmission(vi.fn<typeof fetch>().mockRejectedValue(new Error('Fictional lost response')), () => firstId)
++  submission.edit('Fictional uncertain receipt.', false)
++  await submission.send()
++  render(<ReportPage submission={submission} />)
++  const button = screen.getByRole('button', { name: 'Start a separate report' })
++  button.focus()
++  fireEvent.click(button)
++  expect(document.activeElement).toBe(screen.getByLabelText('What is happening, and where?'))
++  expect(screen.getByText(/An earlier submission remains unconfirmed/)).toBeTruthy()
++})
++
++it('keeps focus on the status while a focused retry is pending', async () => {
++  let finish!: (response: Response) => void
++  const transport = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error('Fictional lost response'))
++    .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
++  const submission = createReportSubmission(transport, () => firstId)
++  submission.edit('Fictional retry focus.', false)
++  await submission.send()
++  render(<ReportPage submission={submission} />)
++  const button = screen.getByRole('button', { name: 'Try again' })
++  button.focus()
++  fireEvent.click(button)
++  try {
++    expect(document.activeElement).toBe(screen.getByRole('status'))
++    expect(screen.getByRole('status').textContent).toContain('Waiting for confirmation')
++  } finally {
++    await act(async () => { finish(json(receipt())); await Promise.resolve() })
++  }
++})
++
++it('does not steal focus from another control when a pending receipt completes', async () => {
++  let finish!: (response: Response) => void
++  const transport = vi.fn<typeof fetch>().mockImplementation(() => new Promise((resolve) => { finish = resolve }))
++  const submission = createReportSubmission(transport, () => firstId)
++  render(<><button>Unrelated navigation</button><ReportPage submission={submission} /></>)
++  enter()
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  const navigation = screen.getByRole('button', { name: 'Unrelated navigation' })
++  navigation.focus()
++  await act(async () => { finish(json(receipt())); await Promise.resolve() })
++  await screen.findByText(receiptId)
++  expect(document.activeElement).toBe(navigation)
++})

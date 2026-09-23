@@ -1,0 +1,76 @@
+{
+  "run": 7,
+  "success": false,
+  "failures": [
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_destination_permission_failure_keeps_input_and_recovers_once",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 77, in test_actual_destination_permission_failure_keeps_input_and_recovers_once\n    with self.assertRaises(psycopg.errors.InsufficientPrivilege):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: InsufficientPrivilege not raised\n"
+    ],
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures (label='table')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 97, in test_actual_sql_faults_after_report_insert_are_not_payload_failures\n    with self.assertRaises(psycopg.Error) as caught:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Error not raised\n"
+    ],
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures (label='column')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 97, in test_actual_sql_faults_after_report_insert_are_not_payload_failures\n    with self.assertRaises(psycopg.Error) as caught:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Error not raised\n"
+    ],
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures (label='function')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 97, in test_actual_sql_faults_after_report_insert_are_not_payload_failures\n    with self.assertRaises(psycopg.Error) as caught:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Error not raised\n"
+    ],
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures (label='arithmetic')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 97, in test_actual_sql_faults_after_report_insert_are_not_payload_failures\n    with self.assertRaises(psycopg.Error) as caught:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Error not raised\n"
+    ],
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures (label='constraint')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 97, in test_actual_sql_faults_after_report_insert_are_not_payload_failures\n    with self.assertRaises(psycopg.Error) as caught:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Error not raised\n"
+    ],
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_explicit_malformed_input_is_preserved_and_neighbor_progresses (defect={'content_text': []})",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 142, in test_explicit_malformed_input_is_preserved_and_neighbor_progresses\n    self.assertEqual([r['overflow_id'] for r in out],[str(good)])\nAssertionError: Lists differ: ['07ef9343-ae1e-4a55-a3d5-3c8ca1dfb936', '1fd220f0-d8ff-4ccb-bb23-6b7f87ba5a27'] != ['1fd220f0-d8ff-4ccb-bb23-6b7f87ba5a27']\n\nFirst differing element 0:\n'07ef9343-ae1e-4a55-a3d5-3c8ca1dfb936'\n'1fd220f0-d8ff-4ccb-bb23-6b7f87ba5a27'\n\nFirst list contains 1 additional elements.\nFirst extra element 1:\n'1fd220f0-d8ff-4ccb-bb23-6b7f87ba5a27'\n\n- ['07ef9343-ae1e-4a55-a3d5-3c8ca1dfb936', '1fd220f0-d8ff-4ccb-bb23-6b7f87ba5a27']\n+ ['1fd220f0-d8ff-4ccb-bb23-6b7f87ba5a27']\n"
+    ],
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_known_missing_content_and_valid_legacy_time_and_blank_ref",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 154, in test_known_missing_content_and_valid_legacy_time_and_blank_ref\n    self.assertEqual([row['overflow_id'] for row in out],[str(good)])\nAssertionError: Lists differ: [] != ['2b6fd938-2644-459b-889f-3f6c1c13b47f']\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n'2b6fd938-2644-459b-889f-3f6c1c13b47f'\n\n- []\n+ ['2b6fd938-2644-459b-889f-3f6c1c13b47f']\n"
+    ],
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_unknown_and_retryable_performer_failures_propagate_unchanged (error='ValueError')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 128, in test_unknown_and_retryable_performer_failures_propagate_unchanged\n    with self.assertRaises(type(error)) as caught:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ValueError not raised\n"
+    ],
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_unknown_and_retryable_performer_failures_propagate_unchanged (error='KeyError')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 128, in test_unknown_and_retryable_performer_failures_propagate_unchanged\n    with self.assertRaises(type(error)) as caught:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: KeyError not raised\n"
+    ],
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_unknown_and_retryable_performer_failures_propagate_unchanged (error='TypeError')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 128, in test_unknown_and_retryable_performer_failures_propagate_unchanged\n    with self.assertRaises(type(error)) as caught:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: TypeError not raised\n"
+    ],
+    [
+      "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_unknown_and_retryable_performer_failures_propagate_unchanged (error='RuntimeError')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py\", line 128, in test_unknown_and_retryable_performer_failures_propagate_unchanged\n    with self.assertRaises(type(error)) as caught:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: RuntimeError not raised\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "selected": [
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_destination_permission_failure_keeps_input_and_recovers_once",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_statement_cancellation_keeps_input_and_recovers_once",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_explicit_malformed_input_is_preserved_and_neighbor_progresses",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_known_missing_content_and_valid_legacy_time_and_blank_ref",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_unknown_and_retryable_performer_failures_propagate_unchanged",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_worker_retry_boundary_remains_distinct_from_input_classification"
+  ],
+  "seconds": 17.33382854203228,
+  "input_count": 282,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127/common61, explicit fixture-only overflow DELETE grant to isolate error classification; not whole-role or migration qualification"
+}

@@ -1,0 +1,16 @@
+{
+  "tests_run": 10,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "successful": true,
+  "scratch_owned_by_parent": true,
+  "loaded_modules": {
+    "packages": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.tenancy": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+    "appeal_responsibility": "8b137ab2dd40ee37f40aa696a022feba2d9eb05cf480d2961f83e2f50b17a2cb",
+    "appeal_responsibility_contracts": "f65485a795cbadf8aba5a6ca958fdc4b9b0f846930a909030663453f4e8097e0"
+  },
+  "scope": "actual PostgreSQL appeal responsibility storage; controlled transaction schedules; no authorized producer, protected content, proof, pager, API or browser"
+}

@@ -1,0 +1,27 @@
+{
+  "reviewed_runner_sha256": "b0af236a9087f52ce8ff7bb93d45ba42dcccf266f5aee7d2c0ba8f59cbc28d8c",
+  "runner_hash_at_report_write": "5b3bdd713718cdfe4788a63c6c7620d7c8d863657a8fe34eef47535541cec0ab",
+  "other_bindings": {
+    "db-bootstrap.sql": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/db-bootstrap.sql",
+      "sha256": "64ac87df500742bbbfc2de4a2eabfe1a6a16a8cf17160b52b39952427a390503"
+    },
+    "DB-HISTORICAL-INPUTS.json": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/DB-HISTORICAL-INPUTS.json",
+      "sha256": "c3a60f6300900266ba8c37c77a98373b388d1743abce7b3ac4664a9e5fc31d2b"
+    }
+  },
+  "historical_parent_manifest": {
+    "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-style-native-rehearsal-2026-09-15/runtime-sources.json",
+    "sha256": "fbd952ef7ca4be042706236f76ab5a9dae05f28bdbdf5b8677ff0c7fd6d2a2fd"
+  },
+  "metadata_results": {
+    "123_unique_ordered_paths": true,
+    "numbers_exactly1_through123": true,
+    "all_path_hash_pairs_match_prior_manifest": true,
+    "prior_manifest_hash_matches": true,
+    "sql_bodies_rehashed": false
+  },
+  "report_sha256": "d44dfd2295506f336d415fcd425eccdd8fc597ec8a40967d83579caf8a2bbe1c",
+  "execution_count": 0
+}

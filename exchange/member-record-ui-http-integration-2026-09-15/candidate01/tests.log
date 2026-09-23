@@ -1,0 +1,362 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/candidate01/web
+
+ ✓ src/MemberRecordBody.test.tsx > announces loading and an empty bounded page without moving initial focus 96ms
+ ✓ src/MemberRecordBody.test.tsx > keeps report dispositions, withheld reasons and live timestamps distinct 21ms
+ ✓ src/MemberRecordBody.test.tsx > labels expired notice words as recorded guidance and renders them as plain text 29ms
+ ✓ src/MemberRecordBody.test.tsx > labels withdrawn notice words as recorded guidance and renders them as plain text 21ms
+ ✓ src/MemberRecordBody.test.tsx > preserves withheld and unavailable notice guidance and delivery uncertainty 18ms
+ ✓ src/MemberRecordBody.test.tsx > shows one page, sends only its next cursor, and refreshes the selected kind to newest 52ms
+ ✓ src/MemberRecordBody.test.tsx > supersedes an ignored notices response when the person returns to Reports 19ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when tenant_id changes 9ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when member_id changes 9ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when session_id changes 10ms
+ ✓ src/MemberRecordBody.test.tsx > disposes an unmounted reader and ignores its late body 2ms
+ ✓ src/MemberRecordBody.test.tsx > remains usable after StrictMode setup and cleanup without reviving the first read 7ms
+ ✓ src/MemberRecordBody.test.tsx > clears records for a sanitized failure and retries without showing server details 18ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 401 recovery without inventing a sign-in or appeal link 6ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 409 recovery without inventing a sign-in or appeal link 6ms
+ ✓ src/MemberRecordBody.test.tsx > rejects a mismatched response scope without rendering its record 4ms
+ ✓ src/MemberRecordBody.test.tsx > recovers focus from Next page before it disappears and never steals later chosen focus 15ms
+ ✓ src/MemberRecordBody.test.tsx > retains focus on native record-type and refresh controls while announcing results 19ms
+Not implemented: Window's scrollTo() method
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"GET","path":"/api/member/session/context","status":200}
+
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"POST","path":"/api/member/session/login","status":200}
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"login","label":"alpha","identity":{"tenant_id":"669d3601-828c-47ac-a400-ec6efbc334a8","member_id":"42962ec6-1738-419f-972a-9e312791ba10","session_id":"4e1fd039-f743-4c0b-a8e6-423ad2518246","display_name":"Fictional alpha"}}
+
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"GET","path":"/api/member/session/context","status":200}
+
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"POST","path":"/api/reports","status":200}
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"report","label":"alpha","request_id":"155ee52a-a62c-4ccf-a21e-442e901c19a8","report_id":"b5fdab95-2b53-493b-9d58-5630254a68e1","receipt_id":"71c2209c-9d33-4039-b99c-3e39c73fb049","scope":"669d3601-828c-47ac-a400-ec6efbc334a8/4e1fd039-f743-4c0b-a8e6-423ad2518246","status":200}
+
+Not implemented: Window's scrollTo() method
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"GET","path":"/api/member/session/context","status":200}
+
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"GET","path":"/api/member/record","status":200}
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"record","label":"alpha","status":200,"scope":{"tenant_id":"669d3601-828c-47ac-a400-ec6efbc334a8","member_id":"42962ec6-1738-419f-972a-9e312791ba10","session_id":"4e1fd039-f743-4c0b-a8e6-423ad2518246"},"view_kind":"reports","object_refs":["report:b5fdab95-2b53-493b-9d58-5630254a68e1"],"pagination_cutoff":"2026-09-15T15:58:11.133498+00:00","read_started_at":"2026-09-15T15:58:11.133498+00:00"}
+
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"GET","path":"/api/member/record","status":200}
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"record","label":"alpha","status":200,"scope":{"tenant_id":"669d3601-828c-47ac-a400-ec6efbc334a8","member_id":"42962ec6-1738-419f-972a-9e312791ba10","session_id":"4e1fd039-f743-4c0b-a8e6-423ad2518246"},"view_kind":"notices","object_refs":[],"pagination_cutoff":"2026-09-15T15:58:11.177857+00:00","read_started_at":"2026-09-15T15:58:11.177857+00:00"}
+
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"GET","path":"/api/member/record","status":200}
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"record","label":"alpha","status":200,"scope":{"tenant_id":"669d3601-828c-47ac-a400-ec6efbc334a8","member_id":"42962ec6-1738-419f-972a-9e312791ba10","session_id":"4e1fd039-f743-4c0b-a8e6-423ad2518246"},"view_kind":"reports","object_refs":["report:b5fdab95-2b53-493b-9d58-5630254a68e1"],"pagination_cutoff":"2026-09-15T15:58:11.230849+00:00","read_started_at":"2026-09-15T15:58:11.230849+00:00"}
+
+Not implemented: Window's scrollTo() method
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"GET","path":"/api/member/session/context","status":200}
+
+Not implemented: Window's scrollTo() method
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"GET","path":"/api/member/session/context","status":200}
+
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"GET","path":"/api/member/record","status":200}
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"record","label":"alpha","status":200,"scope":{"tenant_id":"669d3601-828c-47ac-a400-ec6efbc334a8","member_id":"42962ec6-1738-419f-972a-9e312791ba10","session_id":"4e1fd039-f743-4c0b-a8e6-423ad2518246"},"view_kind":"reports","object_refs":["report:b5fdab95-2b53-493b-9d58-5630254a68e1"],"pagination_cutoff":"2026-09-15T15:58:11.348558+00:00","read_started_at":"2026-09-15T15:58:11.348558+00:00"}
+
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"POST","path":"/api/member/session/logout","status":200}
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"logout","label":"alpha","session_id":"4e1fd039-f743-4c0b-a8e6-423ad2518246"}
+
+stdout | src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"alpha","method":"GET","path":"/api/member/session/context","status":200}
+
+Not implemented: Window's scrollTo() method
+stdout | src/MemberRecordUiHttp.test.tsx > recorded guidance remains recipient-scoped and disappears after actual server revocation is observed
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"notice","method":"GET","path":"/api/member/session/context","status":200}
+
+stdout | src/MemberRecordUiHttp.test.tsx > recorded guidance remains recipient-scoped and disappears after actual server revocation is observed
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"notice","method":"POST","path":"/api/member/session/login","status":200}
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"login","label":"notice","identity":{"tenant_id":"669d3601-828c-47ac-a400-ec6efbc334a8","member_id":"7d19db55-b107-4ead-8ea6-7a526d091590","session_id":"4f49da95-e9ff-4dbb-a6bf-7be7ea92d7c3","display_name":"Fictional notice"}}
+
+ × src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it 1647ms
+   → Unable to find an element with the text: Records require a current member session.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<nav[39m
+      [33maria-label[39m=[32m"Rehearsal pages"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33maria-current[39m=[32m"page"[39m
+        [33mclass[39m=[32m"active"[39m
+        [33mdata-status[39m=[32m"active"[39m
+        [33mhref[39m=[32m"/record"[39m
+      [36m>[39m
+        [0mOpen retained record[0m
+      [36m</a>[39m
+    [36m</nav>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<h1>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mCheck your session before continuing.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<nav[39m
+      [33maria-label[39m=[32m"Rehearsal pages"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33maria-current[39m=[32m"page"[39m
+        [33mclass[39m=[32m"active"[39m
+        [33mdata-status[39m=[32m"active"[39m
+        [33mhref[39m=[32m"/record"[39m
+      [36m>[39m
+        [0mOpen retained record[0m
+      [36m</a>[39m
+    [36m</nav>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<h1>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mCheck your session before continuing.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+stdout | src/MemberRecordUiHttp.test.tsx > recorded guidance remains recipient-scoped and disappears after actual server revocation is observed
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"notice","method":"GET","path":"/api/member/session/context","status":200}
+
+Not implemented: Window's scrollTo() method
+stdout | src/MemberRecordUiHttp.test.tsx > recorded guidance remains recipient-scoped and disappears after actual server revocation is observed
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"notice","method":"GET","path":"/api/member/session/context","status":200}
+
+stdout | src/MemberRecordUiHttp.test.tsx > recorded guidance remains recipient-scoped and disappears after actual server revocation is observed
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"notice","method":"GET","path":"/api/member/record","status":200}
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"record","label":"notice","status":200,"scope":{"tenant_id":"669d3601-828c-47ac-a400-ec6efbc334a8","member_id":"7d19db55-b107-4ead-8ea6-7a526d091590","session_id":"4f49da95-e9ff-4dbb-a6bf-7be7ea92d7c3"},"view_kind":"reports","object_refs":[],"pagination_cutoff":"2026-09-15T15:58:12.567175+00:00","read_started_at":"2026-09-15T15:58:12.567175+00:00"}
+
+stdout | src/MemberRecordUiHttp.test.tsx > recorded guidance remains recipient-scoped and disappears after actual server revocation is observed
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"notice","method":"GET","path":"/api/member/record","status":200}
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"record","label":"notice","status":200,"scope":{"tenant_id":"669d3601-828c-47ac-a400-ec6efbc334a8","member_id":"7d19db55-b107-4ead-8ea6-7a526d091590","session_id":"4f49da95-e9ff-4dbb-a6bf-7be7ea92d7c3"},"view_kind":"notices","object_refs":["notice:7cb768c5-0a06-4a49-b3cc-085fe2bfdb48","notice:7552d441-6ab1-4c62-8266-a4ed268761c3"],"pagination_cutoff":"2026-09-15T15:58:12.648261+00:00","read_started_at":"2026-09-15T15:58:12.648261+00:00"}
+
+stdout | src/MemberRecordUiHttp.test.tsx > recorded guidance remains recipient-scoped and disappears after actual server revocation is observed
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"notice","method":"POST","path":"/api/member/session/logout","status":200}
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"logout","label":"notice","session_id":"4f49da95-e9ff-4dbb-a6bf-7be7ea92d7c3"}
+
+stdout | src/MemberRecordUiHttp.test.tsx > recorded guidance remains recipient-scoped and disappears after actual server revocation is observed
+MEMBER_RECORD_UI_HTTP_OBSERVATION {"run_id":"d948e54a-a9a5-4e5c-bd89-9d085534a10d","kind":"request","label":"notice","method":"GET","path":"/api/member/session/context","status":401}
+
+ ✓ src/MemberRecordUiHttp.test.tsx > recorded guidance remains recipient-scoped and disappears after actual server revocation is observed 333ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > requires a route-entry context check even if the shared owner already holds a ready member 52ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > offers the real report route but requests no records for an unverified session 67ms
+ ✓ src/MemberRecord.test.tsx > removes displayed records when an external refresh starts and requires explicit host rechecking afterward 35ms
+ ✓ src/MemberRecord.test.tsx > remounts the reader after a fast same-session check and ignores the previous request that did not honor abort 24ms
+ ✓ src/MemberRecord.test.tsx > clears the old record when verified tenant_id changes 26ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > clears the old record when verified member_id changes 23ms
+ ✓ src/MemberRecord.test.tsx > clears the old record when verified session_id changes 24ms
+ ✓ src/MemberRecord.test.tsx > removes records while hidden and reloads only after a visible return and fresh context 19ms
+ ✓ src/MemberRecord.test.tsx > requires fresh context after a window focus event 19ms
+ ✓ src/MemberRecord.test.tsx > requires fresh context after a window pageshow event 16ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > removes records at logout initiation and leaves honest recovery after an unconfirmed logout 24ms
+ ✓ src/MemberRecord.test.tsx > pauses the shared owner on route departure and cancels a pending record read 10ms
+ ✓ src/MemberRecord.test.tsx > survives StrictMode without disposed readers or unverified old results 15ms
+ ✓ src/MemberRecord.test.tsx > keeps context failure distinct from an empty record and preserves the shared report draft through read-only navigation 14ms
+ ✓ src/Presentation.test.tsx > gives the report a readable date heading while retaining its exact identity and timestamps in details 100ms
+ ✓ src/Presentation.test.tsx > keeps exact page times and the distinction between entry cutoff and live state in optional page details 8ms
+ ✓ src/Presentation.test.tsx > puts notice identity and exact expiry in details while preserving lifecycle, guidance bytes and delivery meaning 32ms
+ ✓ src/Presentation.test.tsx > keeps UTC dates and full provenance at a day boundary despite a non-English browser language 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/MemberRecordUiHttp.test.tsx > submitted report is visible in its own record; route visits retain a draft and sign-out clears it
+TestingLibraryElementError: Unable to find an element with the text: Records require a current member session.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<nav[39m
+      [33maria-label[39m=[32m"Rehearsal pages"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33maria-current[39m=[32m"page"[39m
+        [33mclass[39m=[32m"active"[39m
+        [33mdata-status[39m=[32m"active"[39m
+        [33mhref[39m=[32m"/record"[39m
+      [36m>[39m
+        [0mOpen retained record[0m
+      [36m</a>[39m
+    [36m</nav>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<h1>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mCheck your session before continuing.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<nav[39m
+      [33maria-label[39m=[32m"Rehearsal pages"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33maria-current[39m=[32m"page"[39m
+        [33mclass[39m=[32m"active"[39m
+        [33mdata-status[39m=[32m"active"[39m
+        [33mhref[39m=[32m"/record"[39m
+      [36m>[39m
+        [0mOpen retained record[0m
+      [36m</a>[39m
+    [36m</nav>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"member-record"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Member pages"[39m
+      [36m>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/"[39m
+        [36m>[39m
+          [0mGo to the report form[0m
+        [36m</a>[39m
+      [36m</nav>[39m
+      [36m<h1>[39m
+        [0mYour retained record[0m
+      [36m</h1>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mrole[39m=[32m"status"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [0mCheck your session before continuing.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"member-session"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mCheck session[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/MemberRecordUiHttp.test.tsx:177:16
+    175|   signOut.focus(); fireEvent.click(signOut)
+    176|   expect(screen.queryByText(http.reports[0].report_id)).toBeNull()
+    177|   await screen.findByText('Records require a current member session.')
+       |                ^
+    178|   expect(document.activeElement?.textContent).toBe('Records require a …
+    179|   expect(http.owner.getSnapshot().context?.member).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 37 passed (38)
+   Start at  21:28:09
+   Duration  5.03s (transform 83ms, setup 0ms, import 418ms, tests 2.88s, environment 1.45s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/candidate01/vitest.json

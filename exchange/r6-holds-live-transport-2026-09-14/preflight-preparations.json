@@ -1,0 +1,113 @@
+{
+  "actor": {
+    "operator_id": "c66cbbda-1206-46b4-bbbd-56911f3f6f35",
+    "handle": "dean-rivera",
+    "display_name": "Dean Rivera",
+    "tenant_id": "00000000-0000-4000-8000-0000000000FA",
+    "seat": "Last Mile College \u00b7 Dean Rivera"
+  },
+  "reviews": {
+    "audience_discharge": {
+      "format": "holds-action-review/v1",
+      "act": "audience_discharge",
+      "actor": {
+        "operator_id": "c66cbbda-1206-46b4-bbbd-56911f3f6f35",
+        "handle": "dean-rivera",
+        "display_name": "Dean Rivera",
+        "tenant_id": "00000000-0000-4000-8000-0000000000FA",
+        "seat": "Last Mile College \u00b7 Dean Rivera"
+      },
+      "target": {
+        "audience": {
+          "card_id": "ab27b001-7616-4925-9cd8-aca0b4d3f585",
+          "audience_idx": -1,
+          "status": "unserved"
+        },
+        "in_flight": []
+      },
+      "proposal": {
+        "reason": "  Fictional exact reason for browser preparation.  ",
+        "recorded_reason": "Fictional exact reason for browser preparation.",
+        "audience_status": "discharged"
+      },
+      "commitment": "bdaf0749ded6b05b3f2dad7fad70897a2541cab8d3adc3fe2eb6cd941555ce85"
+    },
+    "notice_resolve": {
+      "format": "holds-action-review/v1",
+      "act": "notice_resolve",
+      "actor": {
+        "operator_id": "c66cbbda-1206-46b4-bbbd-56911f3f6f35",
+        "handle": "dean-rivera",
+        "display_name": "Dean Rivera",
+        "tenant_id": "00000000-0000-4000-8000-0000000000FA",
+        "seat": "Last Mile College \u00b7 Dean Rivera"
+      },
+      "target": {
+        "notice": {
+          "notice_id": "7823f74e-f76e-4be0-a21a-634dcd492984",
+          "card_id": "ab27b001-7616-4925-9cd8-aca0b4d3f585",
+          "audience_idx": 0,
+          "state": "notice_active"
+        },
+        "words": {
+          "source": "signed_artifact",
+          "body": null,
+          "refusal": "notice '7823f74e-f76e-4be0-a21a-634dcd492984''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line",
+          "instruction": null
+        },
+        "audience": {
+          "card_id": "ab27b001-7616-4925-9cd8-aca0b4d3f585",
+          "audience_idx": 0,
+          "status": "unserved"
+        },
+        "queued_rows_to_withdraw": 1
+      },
+      "proposal": {
+        "reason": "  Fictional exact reason for browser preparation.  ",
+        "recorded_reason": "Fictional exact reason for browser preparation.",
+        "notice_state": "notice_resolved",
+        "audience_status": "served"
+      },
+      "commitment": "4ad90079e44c232c0bfbdbfb77f60bf7aedf133b0afc338b4544b74e24d2e37c"
+    },
+    "stale_resolve": {
+      "format": "holds-action-review/v1",
+      "act": "stale_resolve",
+      "actor": {
+        "operator_id": "c66cbbda-1206-46b4-bbbd-56911f3f6f35",
+        "handle": "dean-rivera",
+        "display_name": "Dean Rivera",
+        "tenant_id": "00000000-0000-4000-8000-0000000000FA",
+        "seat": "Last Mile College \u00b7 Dean Rivera"
+      },
+      "target": {
+        "task": {
+          "task_id": "815dbb42-3e26-4ce0-85be-cc7b7d8fea33",
+          "card_id": "ab27b001-7616-4925-9cd8-aca0b4d3f585",
+          "kind": "waiting_card",
+          "opened_at": "2026-09-14T18:26:50.708055+00:00",
+          "resolved_at": null
+        },
+        "open_tasks": [
+          {
+            "task_id": "5f84e314-9d62-4fe9-a569-58be44c557f9",
+            "kind": "approval_waiting",
+            "opened_at": "2026-09-14T18:26:50.710081+00:00"
+          },
+          {
+            "task_id": "815dbb42-3e26-4ce0-85be-cc7b7d8fea33",
+            "kind": "waiting_card",
+            "opened_at": "2026-09-14T18:26:50.708055+00:00"
+          }
+        ],
+        "stale_pending": true
+      },
+      "proposal": {
+        "reason": "  Fictional exact reason for browser preparation.  ",
+        "task_resolved": true,
+        "stale_pending": true
+      },
+      "commitment": "8612c145ee17f4e78b3b841d660d62bc5c027c37fa0088d5c476b104c9e8d18d"
+    }
+  }
+}

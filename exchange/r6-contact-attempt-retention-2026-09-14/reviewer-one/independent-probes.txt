@@ -1,0 +1,13 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-contact-attempt-retention-2026-09-14/reviewer-one/overlay/web
+
+ ✓ src/console/ReviewerOne.test.tsx > reviewer-one fresh visits and late callback probes > A→B→A: late old final success cannot replace the fresh visit or steal focus 133ms
+ ✓ src/console/ReviewerOne.test.tsx > reviewer-one fresh visits and late callback probes > A→B→A: late old final refusal cannot replace the fresh visit or steal focus 41ms
+ ✓ src/console/ReviewerOne.test.tsx > reviewer-one fresh visits and late callback probes > A→B→A: late old review 401 does not revoke the fresh visit or erase its new draft 25ms
+ ✓ src/console/ReviewerOne.test.tsx > reviewer-one fresh visits and late callback probes > a delayed old read 401 cannot revoke the next identity after its own successful read 8ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  20:01:01
+   Duration  930ms (transform 50ms, setup 0ms, import 135ms, tests 209ms, environment 490ms)
+

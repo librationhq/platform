@@ -1,0 +1,60 @@
+"""Finite owned PostgreSQL tests, no gate or provider."""
+import sys,json,time,unittest
+from pathlib import Path
+import run_env as env
+from packages.spine.tests import test_dispatch_recovery, test_notify_dispatch, test_send_worker
+HERE=Path(__file__).resolve().parent
+output=Path(sys.argv[sys.argv.index('--output')+1]);assert not output.exists();output.mkdir(parents=True)
+selected=[]
+for name in sorted(n for n in test_dispatch_recovery.DispatchRecovery.__dict__ if n.startswith('test_')):
+ selected.append(test_dispatch_recovery.DispatchRecovery(name))
+for name in ['test_A_REVOKED_AUTHORIZATION_BETWEEN_CLAIM_AND_WIRE_FAILS_CLOSED',
+ 'test_AN_UNCHANGED_EPOCH_PROCEEDS','test_THE_COMPARE_IS_INSIDE_THE_CLAIM_NOT_BEFORE_IT',
+ 'test_A_NOTICE_WITHDRAWN_AFTER_THE_COMPARISON_NEVER_REACHES_THE_WIRE',
+ 'test_A_NEW_AUDIENCE_UNDER_THE_SAME_RELEASE_NEVER_REACHES_THE_WIRE',
+ 'test_AN_EXPIRED_CLAIM_NEVER_REACHES_THE_WIRE','test_A_COMMITTED_SEND_IS_NEVER_UN_EXECUTED',
+ 'test_THE_CONTRACT_REFUSES_AN_OPEN_TRANSACTION_NOT_JUST_A_MODE',
+ 'test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED']:
+ selected.append(test_notify_dispatch.AuthorizationEpoch(name))
+for name in ['test_the_HAPPY_path_dispatches_and_DLRs_confirm',
+ 'test_a_TRANSPORT_DEATH_is_outcome_ambiguous']:
+ selected.append(test_send_worker.SendWorker(name))
+if '--entry-only' in sys.argv:
+    wanted={'test_stop_that_wins_during_row_wait_is_withheld',
+            'test_declaration_withdrawal_that_wins_during_wait_is_withheld',
+            'test_case_token_revocation_during_row_wait_refuses_entry',
+            'test_expiry_passing_during_row_wait_refuses_entry',
+            'test_supported_freeze_that_wins_during_row_wait_refuses_entry'}
+    selected=[t for t in selected if t._testMethodName in wanted]
+if '--only' in sys.argv:
+    wanted=sys.argv[sys.argv.index('--only')+1]
+    selected=[t for t in selected if t._testMethodName==wanted]
+    assert selected,wanted
+hashes=dict(env.hashes)
+for module in tuple(sys.modules.values()):
+ filename=getattr(module,'__file__',None)
+ if filename:
+  p=Path(filename).resolve()
+  if p.is_relative_to(env.ROOT) and p.suffix=='.py':hashes[str(p.relative_to(env.ROOT))]=env.sha(p)
+(output/'inputs.json').write_text(json.dumps(hashes,indent=2)+'\n')
+for target,path in env.sources.items():
+ if path.is_relative_to(env.HERE/'files'):
+  dest=output/'files'/target;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(path.read_bytes())
+(output/Path(__file__).name).write_bytes(Path(__file__).read_bytes())
+result=None;start=time.monotonic()
+try:
+ print(f'Fictional PG18; {len(env.db_util.MIGRATIONS)} migrations; Python '+sys.version,flush=True)
+ print(json.dumps([t.id() for t in selected],indent=2),flush=True)
+ result=unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(selected))
+finally:
+ env.remove();assert not env.present()
+ changed=[n for n,h in hashes.items() if env.sha(env.ROOT/n)!=h];assert not changed,changed
+ record={'run':result.testsRun if result else 0,'success':result.wasSuccessful() if result else False,
+ 'selected':[t.id() for t in selected],'seconds':time.monotonic()-start,
+ 'failures':[(t.id(),detail) for t,detail in result.failures] if result else [],
+ 'errors':[(t.id(),detail) for t,detail in result.errors] if result else [],
+ 'skips':result.skipped if result else [],'cleanup':env.events,'owned_worker_absent':True,
+ 'input_count':len(hashes),'post_run_inputs_unchanged':True,'image':env.IMAGE,'python':sys.version}
+ (output/'results.json').write_text(json.dumps(record,indent=2)+'\n')
+ print(json.dumps({k:record[k] for k in ['run','success','owned_worker_absent']}),flush=True)
+raise SystemExit(0 if result and result.wasSuccessful() else 1)

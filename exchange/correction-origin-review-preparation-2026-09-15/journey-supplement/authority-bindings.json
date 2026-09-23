@@ -1,0 +1,229 @@
+{
+  "ledger_ranges": [
+    {
+      "bytes": "UTF-8 original line bytes including line endings",
+      "first_line": 7518,
+      "last_line": 7576,
+      "path": "fix_plan.md",
+      "sha256": "2be4653d7f2cef583cbd743ea33defc8d151a7eb8d9cab573eeeb080f484d923"
+    },
+    {
+      "bytes": "UTF-8 original line bytes including line endings",
+      "first_line": 7547,
+      "last_line": 7548,
+      "path": "fix_plan.md",
+      "sha256": "5311f692b32a7678f6cc3633a6a4454245a9f820acbc8ec726906f4560ec1725"
+    },
+    {
+      "bytes": "UTF-8 original line bytes including line endings",
+      "first_line": 7549,
+      "last_line": 7567,
+      "path": "fix_plan.md",
+      "sha256": "012974e2ee4c6e5e310ee98aa20b77f134098a9d413ff3fecb2700279fc1d559"
+    },
+    {
+      "bytes": "UTF-8 original line bytes including line endings",
+      "first_line": 7562,
+      "last_line": 7567,
+      "path": "fix_plan.md",
+      "sha256": "5a83483b1752d04735bd1386bca8e34befea0e71fc86fb74345c82d1fe9d55c4"
+    }
+  ],
+  "migration_bootstrap_names_only": [
+    "db/migrations/0001_tenants_and_rls.sql",
+    "db/migrations/0002_sealed_store.sql",
+    "db/migrations/0003_cards_and_tuple.sql",
+    "db/migrations/0004_intake_and_cures.sql",
+    "db/migrations/0005_releases.sql",
+    "db/migrations/0006_approvals_and_projections.sql",
+    "db/migrations/0007_retention_and_residue.sql",
+    "db/migrations/0008_intake_read_paths.sql",
+    "db/migrations/0009_anchor_resolution.sql",
+    "db/migrations/0010_overflow_channel.sql",
+    "db/migrations/0011_content_keys.sql",
+    "db/migrations/0012_burst_deferral.sql",
+    "db/migrations/0013_triage_floor.sql",
+    "db/migrations/0014_triage_read_paths.sql",
+    "db/migrations/0015_console_read_path.sql",
+    "db/migrations/0016_queue_is_cards.sql",
+    "db/migrations/0017_console_definer_view.sql",
+    "db/migrations/0018_one_triage_order.sql",
+    "db/migrations/0019_queue_honesty.sql",
+    "db/migrations/0020_overflow_is_visible.sql",
+    "db/migrations/0021_shred_from_the_record.sql",
+    "db/migrations/0022_no_phantom_cards.sql",
+    "db/migrations/0023_backlog_says_deferred.sql",
+    "db/migrations/0024_the_queue_filters_early.sql",
+    "db/migrations/0025_raw_is_not_understood.sql",
+    "db/migrations/0026_declined_is_not_understood.sql",
+    "db/migrations/0027_the_comment_says_four_states.sql",
+    "db/migrations/0028_the_evidence_and_its_read_time_shield.sql",
+    "db/migrations/0029_the_shield_learns_about_shredding.sql",
+    "db/migrations/0030_the_shred_follows_the_ancestry.sql",
+    "db/migrations/0031_the_graph_release.sql",
+    "db/migrations/0032_the_synthetic_campus_graph.sql",
+    "db/migrations/0033_the_quarantine_follows_the_edges.sql",
+    "db/migrations/0034_the_type_gate_survives_replica_mode.sql",
+    "db/migrations/0035_the_ri_hardening_becomes_a_law.sql",
+    "db/migrations/0036_the_class_gate_the_law_actually_names.sql",
+    "db/migrations/0037_the_third_companion_and_a_real_confidence.sql",
+    "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql",
+    "db/migrations/0039_in_force_means_most_recently_ratified.sql",
+    "db/migrations/0040_the_work_order_store.sql",
+    "db/migrations/0041_the_coherence_law_walked_back_in.sql",
+    "db/migrations/0042_an_abandoned_draft_never_crossed.sql",
+    "db/migrations/0043_a_node_id_is_a_name_and_two_corrections.sql",
+    "db/migrations/0044_the_cure_recreated_its_own_defect_one_field_over.sql",
+    "db/migrations/0045_one_law_both_engines_read_the_same.sql",
+    "db/migrations/0046_the_hardening_stops_naming_its_tables.sql",
+    "db/migrations/0047_the_hardening_stops_naming_its_schema.sql",
+    "db/migrations/0048_the_assignment_and_the_restraint.sql",
+    "db/migrations/0049_the_incumbent_and_the_person_i_left_out.sql",
+    "db/migrations/0050_the_memberships_mirror.sql",
+    "db/migrations/0051_the_map_assembled_across_relations.sql",
+    "db/migrations/0052_the_expansion_law_reaches_its_reader.sql",
+    "db/migrations/0053_the_replace_erased_what_0033_warned_about.sql",
+    "db/migrations/0054_a_declaration_is_the_members_own.sql",
+    "db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql",
+    "db/migrations/0056_one_live_declaration_per_thing.sql",
+    "db/migrations/0057_the_snapshot_says_what_it_counts.sql",
+    "db/migrations/0058_the_digest_binds_the_recipient_set.sql",
+    "db/migrations/0059_the_threshold_set_and_what_the_digest_does_not_cover.sql",
+    "db/migrations/0060_the_ratified_thresholds_are_named_not_denied.sql",
+    "db/migrations/0061_the_quotation_is_the_whole_row.sql",
+    "db/migrations/0062_the_content_law_is_total.sql",
+    "db/migrations/0063_what_the_alphabet_does_and_what_it_does_not.sql",
+    "db/migrations/0064_one_live_token_per_authorization.sql",
+    "db/migrations/0065_the_token_inherits_postgres_rendering.sql",
+    "db/migrations/0066_the_breaker_holds_state.sql",
+    "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql",
+    "db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql",
+    "db/migrations/0069_the_machine_can_finally_reach_a_person.sql",
+    "db/migrations/0070_one_delivery_truth_with_its_guards.sql",
+    "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql",
+    "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql",
+    "db/migrations/0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql",
+    "db/migrations/0074_the_columns_say_only_what_a_fetch_can_prove.sql",
+    "db/migrations/0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql",
+    "db/migrations/0076_the_rulings_become_rows.sql",
+    "db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql",
+    "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql",
+    "db/migrations/0079_the_refusal_gets_its_word.sql",
+    "db/migrations/0080_the_model_spend_has_a_ceiling.sql",
+    "db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql",
+    "db/migrations/0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql",
+    "db/migrations/0083_the_gravest_switch_learns_who_and_why.sql",
+    "db/migrations/0084_the_assignment_learns_its_words.sql",
+    "db/migrations/0085_the_six_send_classes_are_named.sql",
+    "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql",
+    "db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+    "db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql",
+    "db/migrations/0089_the_accept_moment_stops_moving.sql",
+    "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql",
+    "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql",
+    "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+    "db/migrations/0093_the_tied_throws_learn_their_order.sql",
+    "db/migrations/0094_the_last_inch_gets_its_word_and_its_seal.sql",
+    "db/migrations/0095_the_last_inch_gets_closed_by_a_name.sql",
+    "db/migrations/0096_the_staged_seals_learn_their_order.sql",
+    "db/migrations/0097_one_rail_item_per_notice.sql",
+    "db/migrations/0098_the_heartbeat_leaves_one_honest_mark.sql",
+    "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+    "db/migrations/0100_the_overflow_column_learns_the_founders_sms.sql",
+    "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql",
+    "db/migrations/0102_the_re_admission_gets_its_word.sql",
+    "db/migrations/0103_the_words_a_person_reads_have_a_release.sql",
+    "db/migrations/0104_the_words_a_frightened_person_reads_are_his.sql",
+    "db/migrations/0105_the_mind_is_routed_by_ratified_rows.sql",
+    "db/migrations/0106_the_signed_words_cannot_move.sql",
+    "db/migrations/0107_a_stated_line_must_be_visible.sql",
+    "db/migrations/0108_the_seal_carries_the_model_that_answered.sql",
+    "db/migrations/0109_a_stated_line_may_not_reverse_itself.sql",
+    "db/migrations/0110_one_dead_letter_per_destroyed_report.sql",
+    "db/migrations/0111_a_node_id_is_not_a_way_to_reach_a_person.sql",
+    "db/migrations/0112_the_appeal_cannot_be_removed.sql",
+    "db/migrations/0113_card_deadline_floors_the_queue.sql",
+    "db/migrations/0114_the_card_lands_before_the_mind_concludes.sql",
+    "db/migrations/0115_the_clock_over_waiting.sql",
+    "db/migrations/0116_the_role_that_rls_binds.sql",
+    "db/migrations/0117_the_meter_tells_the_truth.sql",
+    "db/migrations/0118_the_window_hour.sql",
+    "db/migrations/0119_the_campus_window.sql",
+    "db/migrations/0120_the_page_lane.sql",
+    "db/migrations/0121_the_high_need_arm.sql",
+    "db/migrations/0122_the_assignment_grows_up.sql",
+    "db/migrations/0123_the_second_ratification_names_the_first.sql",
+    "db/migrations/0124_the_review_opening_stays_private.sql"
+  ],
+  "parent_manifests": [
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/source-manifest.json",
+      "sha256": "e34dae782e1b070b3b4c80ed0dab7b03f9a9c2c7c2584725f8c041651c4b41d1"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/source-manifest.json",
+      "sha256": "9a9ad34935f272c5988f5d2ce41dab6046140bf15490cd62da1be6281757ddae"
+    }
+  ],
+  "preserved_supplement_files": [
+    {
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/journey-supplement/README.md",
+      "sha256": "21a701a640aead94480e172c2c221619f588df0a7a4c64a0b15700937a7701c9"
+    },
+    {
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/journey-supplement/SUPPLEMENT.md",
+      "sha256": "0d0cc35236a6841a649f909b77af0be9cc45ee36d43185666d2c3d51bed39e41"
+    },
+    {
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/journey-supplement/inspect_sources.py",
+      "sha256": "03d93d25ed0c35c1952dd74e1bbdcf10c8a83f23e548e44f70e77d804057279d"
+    },
+    {
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/journey-supplement/inspection-evidence.json",
+      "sha256": "f5fc54aa0b4839e35be2efdf950d5091d67827eeced5da53a78847323d66604d"
+    },
+    {
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/journey-supplement/source-bindings.json",
+      "sha256": "19e0dc40323c397554462d27bb97d4aad439b2d8a4b67dc79afabf7124ebfc1a"
+    },
+    {
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/journey-supplement/FREEZE.json",
+      "sha256": "499398d5762d7f36168613d09d4a4bb5baa6459f6856a165576fbf9d5d4dd45c"
+    }
+  ],
+  "runtime_tests": null,
+  "scope": "appended authority/schema precision erratum; source inspection only",
+  "sources": [
+    {
+      "path": "db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+      "sha256": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597"
+    },
+    {
+      "path": "db/migrations/0097_one_rail_item_per_notice.sql",
+      "sha256": "d9fe925c53c1ec5bdf77e452992cd00dd510d9497108010ef8bc15be42e00600"
+    },
+    {
+      "path": "db/migrations/0106_the_signed_words_cannot_move.sql",
+      "sha256": "725aeec037d580cf013f85d85db1f4b094dbdf165fd402c268d34cc729978379"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/api/console_api.py",
+      "sha256": "93039fe44e42055fc7fdfb5f66e12fb1fde1a92f8c43d3b77e5027c6423a98aa",
+      "target": "packages/spine/api/console_api.py"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/notify/confession.py",
+      "sha256": "6aed44fbd8a7044846949e55ffca5043485c4ebec11e10f375315613301a4918",
+      "target": "packages/spine/notify/confession.py"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+      "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88",
+      "target": "db/migrations/0127_correction_snapshot_origin.sql"
+    },
+    {
+      "path": "packages/spine/worker.py",
+      "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef"
+    }
+  ]
+}

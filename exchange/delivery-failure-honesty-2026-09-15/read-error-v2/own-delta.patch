@@ -1,0 +1,102 @@
+--- a/web/src/console/CaseRoom.tsx
++++ b/web/src/console/CaseRoom.tsx
+@@ -639,7 +639,7 @@
+       if (!response.ok) throw new Error(refusalBody(body) && typeof body.detail === 'string'
+         ? body.detail : `the read failed (${response.status})`)
+       const data = parseNotices(body, cardId)
+-      if (!data) throw new Error('the read answered with no record')
++      if (!data) throw new Error(sentence('case-read:unverified')!)
+       readVisit.current = visit
+       setRead({ visit, data, error: null, state: 'done' })
+     }).catch((error: Error) => {
+@@ -666,7 +666,7 @@
+         {r.visit === visit ? r.message : PRIOR_ATTEMPT}{r.visit === visit && r.kind === 'completed' ? read.state === 'loading' ? ' The case read is being refreshed.'
+           : read.state === 'failed' ? ' The case read could not be refreshed.' : ' The case read was refreshed.' : ''}
+       </p>)}
+-    {error && <div className="who" role="status"><b>✕ no case</b>{` — ${error}`}</div>}
++    {error && <div className="who" role="status"><b>✕ {sentence('case-read:unavailable')}</b>{` — ${error}`}</div>}
+     <button type="button" className="ghost" onClick={() => {
+       setRead({ visit, data: null, error: null, state: 'loading' }); setGeneration(n => n + 1)
+     }}>Reload case</button>
+--- a/web/src/console/lexicon.ts
++++ b/web/src/console/lexicon.ts
+@@ -353,6 +353,11 @@
+   // New factual D10 candidate; the older attributed entry remains above.
+   'delivery-status:failed': 'failed — this status alone does not establish whether it reached the person',
+ 
++  // A failed read establishes unavailability, not that the case is absent.
++  // Routine factual D10 candidates; initial enactment remains separate.
++  'case-read:unavailable': 'case read unavailable',
++  'case-read:unverified': 'the returned case record could not be verified',
++
+   // ── CHANNEL · `spine.delivery_projections.channel` (0006) → the terms
+   //    row and the fate rows.
+   'channel:email': 'email', // L300, L467
+--- a/web/src/console/CaseRoom.test.tsx
++++ b/web/src/console/CaseRoom.test.tsx
+@@ -434,14 +434,14 @@
+     const { container } = await withNotices({ detail }, 404)
+     await waitFor(() => expect(container.textContent).toContain(detail))
+     expect(container.querySelector('.breakage')).toBeNull()
+-    expect(container.textContent).toContain('✕ no case')
++    expect(container.textContent).toContain('✕ case read unavailable')
+   })
+ 
+   it('admits a 200 that PARSES TO A FALSY BODY rather than sitting blank',
+      async () => {
+     const { container } = await withNotices(null)
+     await waitFor(() =>
+-      expect(container.textContent).toContain('answered with no record'))
++      expect(container.textContent).toContain('the returned case record could not be verified'))
+   })
+ })
+ 
+--- /dev/null
++++ b/web/src/console/CaseReadFailure.test.tsx
+@@ -0,0 +1,46 @@
++import {cleanup, fireEvent, render, waitFor} from '@testing-library/react'
++import {afterEach, expect, it, vi} from 'vitest'
++import {CaseRoom} from './CaseRoom'
++import {CARD, json, notice, notices} from './noticeReview.fixtures'
++
++afterEach(()=>{cleanup();vi.restoreAllMocks()})
++const bad = notices([notice({state:'notice_active',deliveries:[{
++  channel:'email',state:'failed',count:2,honesty:'confirmed',claims_read:false,
++}]})])
++const good = notices([notice({state:'notice_active',deliveries:[{
++  channel:'email',state:'failed',count:2,honesty:'presumed',claims_read:false,
++}]})])
++
++it('calls a populated malformed read unverifiable, not absent, and recovers on reload',async()=>{
++  const fetch=vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(json(bad)).mockResolvedValueOnce(json(good))
++  const ui=render(<CaseRoom cardId={CARD}/>)
++  const status=await ui.findByRole('status')
++  expect(status.textContent).toBe('✕ case read unavailable — the returned case record could not be verified')
++  expect(ui.container.textContent).not.toContain('no case')
++  expect(ui.container.textContent).not.toContain('no record')
++  expect(ui.container.querySelector('article')).toBeNull()
++  fireEvent.click(ui.getByRole('button',{name:'Reload case'}))
++  await waitFor(()=>expect(ui.container.querySelector('.fate.gone')?.textContent).toContain('2 email · failed'))
++  expect(ui.queryByRole('status')).toBeNull()
++  expect(fetch).toHaveBeenCalledTimes(2)
++  expect(fetch.mock.calls.every(([url,init])=>String(url).endsWith('/notices')&&(!init?.method||init.method==='GET'))).toBe(true)
++})
++
++it.each([
++  ['outage',()=>Promise.resolve(json({detail:'Fictional upstream outage.'},503)),'Fictional upstream outage.'],
++  ['network',()=>Promise.reject(new Error('Fictional connection loss.')),'Fictional connection loss.'],
++] as const)('calls a %s failure unavailable while preserving its reason',async(_name,response,reason)=>{
++  vi.spyOn(globalThis,'fetch').mockImplementation(response)
++  const ui=render(<CaseRoom cardId={CARD}/>)
++  expect((await ui.findByRole('status')).textContent).toBe('✕ case read unavailable — '+reason)
++  expect(ui.container.querySelector('article')).toBeNull()
++  expect(ui.getByRole('button',{name:'Reload case'})).toBeTruthy()
++})
++
++it('keeps a valid empty notice list distinct from an unavailable read',async()=>{
++  vi.spyOn(globalThis,'fetch').mockResolvedValue(json(notices([])))
++  const ui=render(<CaseRoom cardId={CARD}/>)
++  await ui.findByText('No notice has been drafted on this card yet.')
++  expect(ui.queryByRole('status')).toBeNull()
++  expect(ui.container.textContent).not.toContain('unavailable')
++})

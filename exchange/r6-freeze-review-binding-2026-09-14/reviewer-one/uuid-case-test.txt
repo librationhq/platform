@@ -1,0 +1,21 @@
+Exact cumulative/delta reconstruction, 21 candidate targets, 23 runtime dependencies and 21 originals verified.
+Initial worker4285 absent; loopback port9786 free; existing image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; selected count=1.
+test_uppercase_uuid_config_has_same_lawful_final_as_canonical_control (independent_freeze_probes.IndependentFreeze.test_uppercase_uuid_config_has_same_lawful_final_as_canonical_control) ... FAIL
+
+======================================================================
+FAIL: test_uppercase_uuid_config_has_same_lawful_final_as_canonical_control (independent_freeze_probes.IndependentFreeze.test_uppercase_uuid_config_has_same_lawful_final_as_canonical_control)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/reviewer-one/probes.py", line 78, in test_uppercase_uuid_config_has_same_lawful_final_as_canonical_control
+    self.assertEqual(upper.status_code,200,f'Uppercase final: {upper.status_code} {upper.text}; canonical control: {canonical.status_code}. Login and preparation both succeeded.')
+AssertionError: 500 != 200 : Uppercase final: 500 Internal Server Error; canonical control: 200. Login and preparation both succeeded.
+
+----------------------------------------------------------------------
+Ran 1 test in 15.562s
+
+FAILED (failures=1)
+Worker4285 absent after label-checked cleanup; other workers untouched.
+21 frozen originals remain unchanged.

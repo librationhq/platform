@@ -1,0 +1,143 @@
+{
+  "format": "dispatch-owner-source-binding-v1",
+  "status": "source preparation only; independent review and runtime qualification pending",
+  "scope": "T0/off-cliff; owned initial dispatch preparation only",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/worker.py",
+      "sha256": "be9185efa46eae732504c0d22e6b8023e1a39d1a4cd1de05bcb072b570d686c0",
+      "purpose": "worker parent; dispatch/beat/configuration spans"
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v4/files/packages/spine/notify/send.py",
+      "sha256": "2260bb08875daa8e54531d55a812f5ff1e34f3260894677e94ee0b1cc21cc69d",
+      "purpose": "send parent; run_send and retained wire/recovery delta"
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/notify/dispatch.py",
+      "sha256": "e5a3f61d7ce0159a352c805cf11941c29ca69174693a2910e86380e07287daea",
+      "purpose": "dispatch parent; entry/claim/preparation/release/epoch contracts"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc",
+      "purpose": "selected actual ownership and tenant assertion"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9",
+      "purpose": "selected appeal_security_fence alias; source X admission"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+      "sha256": "569ecba0f04fa5327f4c507187d0571a98a37742be21a6e3cc9aca88f885f781",
+      "purpose": "selected reentrant source/lineage/notice locking"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/terminal_holds.py",
+      "sha256": "f2f9c8b2afce08f984c1525cf26a880169f85fdbfaa9b0d35f3582601d7945df",
+      "purpose": "selected lock_hold_cards"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/freeze.py",
+      "sha256": "c44ec2e35a16171423d8b9d8ada3ba8a49885027742b4e489663e6e53c987fea",
+      "purpose": "selected lock_correction_freeze spans"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/compose.py",
+      "sha256": "3d2203a750fd4ec1957ab805797d3a7490a9e0467c2567b5ff96485c0a29de44",
+      "purpose": "selected source-fenced artifact-contract union; not full import closure"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/correction_origin.py",
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec",
+      "purpose": "selected artifact origin prerequisite; schema/runtime unqualified here"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/ENTRY-DESIGN.md",
+      "sha256": "83b145ade666410e7169fec2b3bb6805d8f7f7870eb6fd03a1b7eba973d11057",
+      "purpose": "earlier ownership design; parent selection refined separately"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/PARENT-SELECTION.md",
+      "sha256": "82561e45a22a45648118c47b4f41df73e26adbf12649f21e0237e67fdf4e8b6c",
+      "purpose": "finite parent-selection record; compose gap now selects union above"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/dispatch.py",
+      "sha256": "1c4f4d2031d2aa96b697ba338353be24493013053c47699d7ea2ebc2c8b24d5b"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/send.py",
+      "sha256": "b57a70f6372d69bec63c0bc1ce753cf084ed553494cfdfad488e8057f05c190e"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/worker.py",
+      "sha256": "add28b920ad9623bdbd39d794a177371a54424cf32bd4d0fedd93b77cf982c65"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/dispatch.patch",
+      "sha256": "f9f2fe6710f13600d0b2bbf467b61b28860b34b8861487a23ba53cb245ccbdc7"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/send.patch",
+      "sha256": "6beebc88a09d2fb45d7f9845bbcf047ec98f427c814d839fe08117992bc82274"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/worker.patch",
+      "sha256": "8edce9ea3838e0119a073532dada02fe8bada1d001f19515a4f52078ae674751"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/README.md",
+      "sha256": "3e284e6a010c55b8dc5cfdd2f7480e5b6465efb49f89c4331585efa2f9b11b01"
+    }
+  ],
+  "static_checks": {
+    "worker": {
+      "changed_definitions": [
+        "_dispatch",
+        "beat"
+      ],
+      "added_definitions": [],
+      "byte_identical_definitions": 28,
+      "exact_unified_diff": true,
+      "ast_parsed_without_import": true
+    },
+    "send": {
+      "changed_definitions": [
+        "run_send"
+      ],
+      "added_definitions": [],
+      "byte_identical_definitions": 19,
+      "exact_unified_diff": true,
+      "ast_parsed_without_import": true
+    },
+    "dispatch": {
+      "changed_definitions": [
+        "dispatch_preparation"
+      ],
+      "added_definitions": [
+        "_require_preparation_entry"
+      ],
+      "byte_identical_definitions": 13,
+      "exact_unified_diff": true,
+      "ast_parsed_without_import": true
+    }
+  },
+  "additional_static_checks": [
+    "run_send AST equals exact v4 parent after only declared DSN/preflight/yielded-connection normalization",
+    "send wire/recovery suffix byte-identical from the original wire marker to EOF",
+    "dispatch preparation non-docstring string literal multiset unchanged"
+  ],
+  "runtime_executed": false,
+  "runtime_allowlist": false,
+  "limits": [
+    "Explicit same-configured-database contract, not physical identity proof",
+    "No complete direct-caller inventory or correction-origin schema/runtime selection",
+    "Fresh checkout/owner readiness is tested only when actual preparation occurs",
+    "No whole-send owner; all inherited provider/continuation behavior unchanged",
+    "No complete runtime/import/SQL/role composition, timeout, fairness or wire revocation claim"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "status": "Independent investigation complete; recommendations only, no implementation approval",
+  "files": {
+    "REPORT.md": "b03a2c82565e0ea29f9195c66209977c2d0777951abf8f23ab675b6725747752",
+    "measure.py": "00799a1741f6625666f72a56079d6c6c8ba0dfa361b88e47d7707d1c18fd39bb",
+    "measure_client.cjs": "c8e920e7cd1090b70d1f4b556001aedf0e02437f8e5a51a6b6ad268e36c33df1",
+    "cases.json": "1fe77dea535eb938eaf5d516078ab5eef7f5e14e64d388bb53373583bd5ebdaf",
+    "measurement.json": "8251630a0072f5739670ce096cb2345a7061b3303371e55159db57d87c151004"
+  },
+  "inspected_source_inputs": {
+    "client": {
+      "path": "exchange/r3-intake-client-2026-09-15/v4/files/web/src/reportSubmission.ts",
+      "sha256": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767"
+    },
+    "page": {
+      "path": "exchange/r3-intake-client-2026-09-15/v4/files/web/src/ReportPage.tsx",
+      "sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585"
+    },
+    "console": {
+      "path": "web/src/console/reason.ts",
+      "sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9"
+    },
+    "reasons": {
+      "path": "packages/spine/reasons.py",
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "api": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/api/app.py",
+      "sha256": "3a548195bfcb493574083a2f8dc9c7e4d0e9245f4005d5567723a22f3e86493d"
+    }
+  },
+  "extraction": {
+    "class_start_line": 134,
+    "class_end_line": 168,
+    "class_source_sha256": "574cd6a950321d6dce7f8a217f639ee947ceca1b120f85e883b8060d93e5498f",
+    "change": "Only the local predicate import was replaced by the unchanged extracted actual predicate; no validation rule changed."
+  },
+  "counts": {
+    "named_strings": 25,
+    "affirmative_settings": 2,
+    "case_rows": 50,
+    "stubbed_response_histories": 2,
+    "endpoint_executions": 0
+  },
+  "runtime": {
+    "node": "v22.23.2",
+    "unicode": "17.0",
+    "icu": "78.2",
+    "typescript": "5.9.3",
+    "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "python_unicode": "15.0.0",
+    "pydantic": "2.13.5"
+  }
+}

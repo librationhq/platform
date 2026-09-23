@@ -1,0 +1,205 @@
+Image already local: sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
+Python: 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] worker4301 localhost9802; 1GiB,2CPU,256pids; no pull
+Reader: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/baseline/packages/spine/console/notice_read.py sha256 cd4fba2528e5e45333a8719de70d2ce273738b76f3e370d6066fa765fd7dde73
+Selected methods: 3 baseline: True compatibility: False
+test_failure_does_not_claim_non_receipt_or_a_read (packages.spine.tests.test_delivery_failure_honesty.Classification.test_failure_does_not_claim_non_receipt_or_a_read) ... FAIL
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_bare_legacy_failed_row_has_no_invented_fate (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_bare_legacy_failed_row_has_no_invented_fate) ... FAIL
+test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) ... 
+  test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='sms', before='gateway_accepted', status='failed') ... FAIL
+  test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='dispatched', status='failed') ... FAIL
+  test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='gateway_accepted', status='failed') ... FAIL
+  test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='dispatched', status='complaint') ... FAIL
+  test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='gateway_accepted', status='complaint') ... FAIL
+  test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='failed', status='complaint') ... FAIL
+  test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='failed', status='failed') ... FAIL
+
+======================================================================
+FAIL: test_failure_does_not_claim_non_receipt_or_a_read (packages.spine.tests.test_delivery_failure_honesty.Classification.test_failure_does_not_claim_non_receipt_or_a_read)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 16, in test_failure_does_not_claim_non_receipt_or_a_read
+    self.assertEqual(_classify('failed'), ('presumed', False))
+AssertionError: Tuples differ: ('did_not_go', False) != ('presumed', False)
+
+First differing element 0:
+'did_not_go'
+'presumed'
+
+- ('did_not_go', False)
++ ('presumed', False)
+
+======================================================================
+FAIL: test_bare_legacy_failed_row_has_no_invented_fate (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_bare_legacy_failed_row_has_no_invented_fate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 54, in test_bare_legacy_failed_row_has_no_invented_fate
+    assert_failed(self, public_rows(self, notices_cases.TENANT, card)[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 37, in assert_failed
+    case.assertEqual((row['state'], row['honesty'], row['claims_read'], row['count']),
+AssertionError: Tuples differ: ('failed', 'did_not_go', False, 1) != ('failed', 'presumed', False, 1)
+
+First differing element 1:
+'did_not_go'
+'presumed'
+
+- ('failed', 'did_not_go', False, 1)
+?              ---------
+
++ ('failed', 'presumed', False, 1)
+?             +++++++
+
+
+======================================================================
+FAIL: test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='sms', before='gateway_accepted', status='failed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 73, in test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling
+    assert_failed(self, public_rows(self, notices_cases.TENANT, card)[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 37, in assert_failed
+    case.assertEqual((row['state'], row['honesty'], row['claims_read'], row['count']),
+AssertionError: Tuples differ: ('failed', 'did_not_go', False, 1) != ('failed', 'presumed', False, 1)
+
+First differing element 1:
+'did_not_go'
+'presumed'
+
+- ('failed', 'did_not_go', False, 1)
+?              ---------
+
++ ('failed', 'presumed', False, 1)
+?             +++++++
+
+
+======================================================================
+FAIL: test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='dispatched', status='failed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 73, in test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling
+    assert_failed(self, public_rows(self, notices_cases.TENANT, card)[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 37, in assert_failed
+    case.assertEqual((row['state'], row['honesty'], row['claims_read'], row['count']),
+AssertionError: Tuples differ: ('failed', 'did_not_go', False, 1) != ('failed', 'presumed', False, 1)
+
+First differing element 1:
+'did_not_go'
+'presumed'
+
+- ('failed', 'did_not_go', False, 1)
+?              ---------
+
++ ('failed', 'presumed', False, 1)
+?             +++++++
+
+
+======================================================================
+FAIL: test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='gateway_accepted', status='failed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 73, in test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling
+    assert_failed(self, public_rows(self, notices_cases.TENANT, card)[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 37, in assert_failed
+    case.assertEqual((row['state'], row['honesty'], row['claims_read'], row['count']),
+AssertionError: Tuples differ: ('failed', 'did_not_go', False, 1) != ('failed', 'presumed', False, 1)
+
+First differing element 1:
+'did_not_go'
+'presumed'
+
+- ('failed', 'did_not_go', False, 1)
+?              ---------
+
++ ('failed', 'presumed', False, 1)
+?             +++++++
+
+
+======================================================================
+FAIL: test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='dispatched', status='complaint')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 73, in test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling
+    assert_failed(self, public_rows(self, notices_cases.TENANT, card)[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 37, in assert_failed
+    case.assertEqual((row['state'], row['honesty'], row['claims_read'], row['count']),
+AssertionError: Tuples differ: ('failed', 'did_not_go', False, 1) != ('failed', 'presumed', False, 1)
+
+First differing element 1:
+'did_not_go'
+'presumed'
+
+- ('failed', 'did_not_go', False, 1)
+?              ---------
+
++ ('failed', 'presumed', False, 1)
+?             +++++++
+
+
+======================================================================
+FAIL: test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='gateway_accepted', status='complaint')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 73, in test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling
+    assert_failed(self, public_rows(self, notices_cases.TENANT, card)[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 37, in assert_failed
+    case.assertEqual((row['state'], row['honesty'], row['claims_read'], row['count']),
+AssertionError: Tuples differ: ('failed', 'did_not_go', False, 1) != ('failed', 'presumed', False, 1)
+
+First differing element 1:
+'did_not_go'
+'presumed'
+
+- ('failed', 'did_not_go', False, 1)
+?              ---------
+
++ ('failed', 'presumed', False, 1)
+?             +++++++
+
+
+======================================================================
+FAIL: test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='failed', status='complaint')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 73, in test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling
+    assert_failed(self, public_rows(self, notices_cases.TENANT, card)[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 37, in assert_failed
+    case.assertEqual((row['state'], row['honesty'], row['claims_read'], row['count']),
+AssertionError: Tuples differ: ('failed', 'did_not_go', False, 1) != ('failed', 'presumed', False, 1)
+
+First differing element 1:
+'did_not_go'
+'presumed'
+
+- ('failed', 'did_not_go', False, 1)
+?              ---------
+
++ ('failed', 'presumed', False, 1)
+?             +++++++
+
+
+======================================================================
+FAIL: test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) (channel='email', before='failed', status='failed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 73, in test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling
+    assert_failed(self, public_rows(self, notices_cases.TENANT, card)[0])
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/packages/spine/tests/test_delivery_failure_honesty.py", line 37, in assert_failed
+    case.assertEqual((row['state'], row['honesty'], row['claims_read'], row['count']),
+AssertionError: Tuples differ: ('failed', 'did_not_go', False, 1) != ('failed', 'presumed', False, 1)
+
+First differing element 1:
+'did_not_go'
+'presumed'
+
+- ('failed', 'did_not_go', False, 1)
+?              ---------
+
++ ('failed', 'presumed', False, 1)
+?             +++++++
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 15.572s
+
+FAILED (failures=9)
+Assigned worker absent after label-checked container+volume cleanup.

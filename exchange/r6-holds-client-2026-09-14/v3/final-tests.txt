@@ -1,0 +1,554 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v3/candidate/web
+
+stderr | src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation 409 cannot disable its newer successfully reviewed proposal
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/HoldsRemovalProbe.test.tsx > successful target removal restores focus after removing the owned review 220ms
+ ✓ src/console/HoldsRemovalProbe.test.tsx > successful target removal preserves an outside draft 58ms
+stderr | src/console/HoldsPreparationOwnership.test.tsx > audience_discharge cancelled 404 cannot mutate its replacement review
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review obligation discharge control without a timer 130ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review notice ending control without a timer 44ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review escalation resolution control without a timer 24ms
+stderr | src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation malformed200 cannot disable its newer successfully reviewed proposal
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation 409 cannot disable its newer successfully reviewed proposal 245ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge pending separates retained review facts from returned records 240ms
+stderr | src/console/HoldsPreparationOwnership.test.tsx > audience_discharge cancelled 409 cannot mutate its replacement review
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > audience_discharge cancelled 404 cannot mutate its replacement review 271ms
+stderr | src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation valid200 cannot disable its newer successfully reviewed proposal
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation malformed200 cannot disable its newer successfully reviewed proposal 74ms
+ ✓ src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation valid200 cannot disable its newer successfully reviewed proposal 53ms
+stderr | src/console/HoldsPreparationOwnership.test.tsx > audience_discharge cancelled malformed200 cannot mutate its replacement review
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > audience_discharge sends raw review then separate exact final once and displays actual receipt 107ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > notice_resolve sends raw review then separate exact final once and displays actual receipt 56ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge unknown separates retained review facts from returned records 71ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge refused separates retained review facts from returned records 52ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > audience_discharge cancelled 409 cannot mutate its replacement review 62ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > audience_discharge cancelled malformed200 cannot mutate its replacement review 53ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current dispatch GET401 revokes Shell before JSON and recovers only removed sibling focus 187ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > stale_resolve sends raw review then separate exact final once and displays actual receipt 49ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > Back to edit and Cancel review preserve the raw draft and move no final request 57ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > cancels a pending review without accepting its late snapshot or stealing fresh focus 25ms
+stderr | src/console/HoldsPreparationOwnership.test.tsx > notice_resolve cancelled 404 cannot mutate its replacement review
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge completed separates retained review facts from returned records 51ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve pending separates retained review facts from returned records 45ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve unknown separates retained review facts from returned records 47ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > audience_discharge cancellation during old409 body decoding fences the late recovery write 50ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > audience_discharge draft A→B→A cannot restore ownership to the first preparation 45ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > notice_resolve cancelled 404 cannot mutate its replacement review 43ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current escalations GET401 revokes Shell before JSON and recovers only removed sibling focus 57ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current quarantine GET401 revokes Shell before JSON and recovers only removed sibling focus 46ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current holds GET401 revokes Shell before JSON and recovers only removed sibling focus 35ms
+stderr | src/console/HoldsPreparationOwnership.test.tsx > notice_resolve cancelled 409 cannot mutate its replacement review
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/HoldsPreparationOwnership.test.tsx > notice_resolve cancelled malformed200 cannot mutate its replacement review
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve refused separates retained review facts from returned records 41ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve completed separates retained review facts from returned records 49ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > invalidates a reviewed target on a successful read that removes it 49ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps pending then unknown after a sibling succeeds and rereads away the first target 72ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > notice_resolve cancelled 409 cannot mutate its replacement review 42ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > notice_resolve cancelled malformed200 cannot mutate its replacement review 42ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current ledger GET401 revokes Shell before JSON and recovers only removed sibling focus 41ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'page' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 74ms
+stderr | src/console/HoldsPreparationOwnership.test.tsx > stale_resolve cancelled 404 cannot mutate its replacement review
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve pending separates retained review facts from returned records 35ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve unknown separates retained review facts from returned records 40ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve refused separates retained review facts from returned records 35ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > unknown survives failed reads and empty reads without interpreting removal as success 53ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps malformed200 unknown and locked 44ms
+stderr | src/console/HoldsPreparationOwnership.test.tsx > stale_resolve cancelled 409 cannot mutate its replacement review
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > notice_resolve cancellation during old409 body decoding fences the late recovery write 43ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > notice_resolve draft A→B→A cannot restore ownership to the first preparation 39ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > stale_resolve cancelled 404 cannot mutate its replacement review 44ms
+stderr | src/console/HoldsPreparationOwnership.test.tsx > stale_resolve cancelled malformed200 cannot mutate its replacement review
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'page' / 'final' response 401 globally redacts before body and preserves unrelated focus 123ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps wrong200 unknown and locked 41ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps html409 unknown and locked 44ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps empty422 unknown and locked 40ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve completed separates retained review facts from returned records 42ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale final409 requires explicit reread, preserves raw draft and never automatically submits 88ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > stale_resolve cancelled 409 cannot mutate its replacement review 42ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > stale_resolve cancelled malformed200 cannot mutate its replacement review 40ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > stale_resolve cancellation during old409 body decoding fences the late recovery write 38ms
+stderr | src/console/HoldsPreparationOwnership.test.tsx > an old cancelled preparation cannot affect a newer pending/unknown final after editor unmount
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 74ms
+ ✓ src/console/HoldsRecovery.test.tsx > changed prepared task membership gives a usable reload path instead of repeating a stale proposal 54ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps unlisted403 unknown and locked 39ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a witnessed refusal permits only a newly prepared review and keeps the unfinished reason 63ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing operator_id clears cached context and ignores the old preparation 19ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > stale_resolve draft A→B→A cannot restore ownership to the first preparation 38ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > an old cancelled preparation cannot affect a newer pending/unknown final after editor unmount 55ms
+ ✓ src/console/HoldsPreparationOwnership.test.tsx > cancelling preparation does not suppress a same-visit401 session revocation 36ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing tenant_id clears cached context and ignores the old preparation 18ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing handle clears cached context and ignores the old preparation 19ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing display_name clears cached context and ignores the old preparation 18ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing seat clears cached context and ignores the old preparation 20ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old completed cannot revoke current identity, overwrite a draft or steal focus 32ms
+ ✓ src/console/HoldsRecovery.test.tsx > failed explicit recovery retains another unknown latch and the unfinished raw draft 85ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized prepare404 offers an explicit reload without automatically repeating the action 22ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized final404 offers an explicit reload without automatically repeating the action 36ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized prepare409 offers an explicit reload without automatically repeating the action 21ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'final' response 401 globally redacts before body and preserves unrelated focus 175ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized final409 offers an explicit reload without automatically repeating the action 34ms
+ ✓ src/console/HoldsRecovery.test.tsx > reason and stripped actor projections are labelled proposed before recording and after an unknown result 33ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old refused cannot revoke current identity, overwrite a draft or steal focus 33ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old unauthorized cannot revoke current identity, overwrite a draft or steal focus 32ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > A→B→A retains a same-campus unknown target latch and redacts the old review 40ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a generation change with the same actor ignores the old read and requires a fresh empty draft 6ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a stale card A callback cannot overwrite card B or its focus 7ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 69ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current read 401 revokes before decoding its delayed body 4ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current review 401 revokes before decoding its delayed body 12ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current final 401 revokes before decoding its delayed body 26ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > null or partial identities start no guarded read and expose no rows 1ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > failed sibling reread preserves another unfinished reason and recovers only its removed focus 36ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'final' response 401 globally redacts before body and preserves unrelated focus 117ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 63ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a late success updates its own retained status without stealing an unrelated field focus 28ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > unavailable notice content remains reviewable and shows the queued and in-progress limits 24ms
+ ✓ src/console/HoldsReview.test.tsx > renders the actual current and resulting stored card hold alongside the named task 24ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'final' response 401 globally redacts before body and preserves unrelated focus 109ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'discharge' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 62ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'discharge' / 'final' response 401 globally redacts before body and preserves unrelated focus 107ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'ending' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 59ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'ending' / 'final' response 401 globally redacts before body and preserves unrelated focus 105ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'stale' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 60ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'stale' / 'final' response 401 globally redacts before body and preserves unrelated focus 101ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'quarantine' final401 propagates before body without claiming cancellation 983ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'handoff' final401 propagates before body without claiming cancellation 993ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds old GET401 cannot revoke same full actor in a fresh session generation 4ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger old GET401 cannot revoke same full actor in a fresh session generation 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > the public notice read after global revocation cannot restore any action authority 74ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 156ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 196ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 144ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 141ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 153ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 151ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 146ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds card visit hides prior data before a new read and ignores old401 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger card visit hides prior data before a new read and ignores old401 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page old preparation401 cannot revoke or disturb the same actor after session recovery 107ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact old preparation401 cannot revoke or disturb the same actor after session recovery 102ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve old preparation401 cannot revoke or disturb the same actor after session recovery 102ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject old preparation401 cannot revoke or disturb the same actor after session recovery 105ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge old preparation401 cannot revoke or disturb the same actor after session recovery 106ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending old preparation401 cannot revoke or disturb the same actor after session recovery 107ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale old preparation401 cannot revoke or disturb the same actor after session recovery 105ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch A→B→A rejects first-visit401 while retaining the current read and outside focus 5ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations A→B→A rejects first-visit401 while retaining the current read and outside focus 5ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine A→B→A rejects first-visit401 while retaining the current read and outside focus 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds A→B→A rejects first-visit401 while retaining the current read and outside focus 7ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger A→B→A rejects first-visit401 while retaining the current read and outside focus 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page current preparation401 recovers lost focus without subsequent public reads stealing it 55ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact current preparation401 recovers lost focus without subsequent public reads stealing it 66ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve current preparation401 recovers lost focus without subsequent public reads stealing it 63ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject current preparation401 recovers lost focus without subsequent public reads stealing it 57ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge current preparation401 recovers lost focus without subsequent public reads stealing it 61ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending current preparation401 recovers lost focus without subsequent public reads stealing it 63ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale current preparation401 recovers lost focus without subsequent public reads stealing it 60ms
+
+ Test Files  6 passed (6)
+      Tests  138 passed (138)
+   Start at  01:05:56
+   Duration  7.42s (transform 962ms, setup 0ms, import 1.98s, tests 10.10s, environment 4.63s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v3/final-tests.json

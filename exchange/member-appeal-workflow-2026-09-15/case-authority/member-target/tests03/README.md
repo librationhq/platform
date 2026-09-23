@@ -1,0 +1,3 @@
+Fixture correction after actual dbtest01 setup failure. T0/off-cliff, fictional exchange preparation.
+
+All21 methods in dbtest01 failed before their bodies: new_report omitted reports.intake_priority, required NOT NULL by historical0014 and constrained by0013. The successor explicitly seeds normal, consistent with the fixture receipt/overflow attention values and its false emergency flags. This does not test or change the actual intake-priority classifier. Every assertion, candidate, schema and grant is unchanged. The exact two-line patch is preserved; the complete prior suite and failed result remain. No further runtime has yet executed.

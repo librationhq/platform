@@ -1,0 +1,126 @@
+{
+  "return_code": 1,
+  "escaped_exception": null,
+  "record": {
+    "worker": 4330,
+    "container": "spine-member-native-pg-4330",
+    "label": "member-native-fictional-fixed-label",
+    "image": "fake-image",
+    "suite": "native",
+    "successful": false,
+    "schema": "135 exact inherited SQL inputs: historical130 + member SQL + fixture grants + insert-time witness + record read grants + audit fault fixture; not current migrations",
+    "database_binding": "127.0.0.1:9831",
+    "public_http_listener": false,
+    "loopback_http_listener": true,
+    "applied_sql": [],
+    "child_reaped": true,
+    "child_exit_code": 0,
+    "native_qualification_inferred": false,
+    "rehearsal": {
+      "stop_reason": "fictional_no_service_child",
+      "http_thread_stopped": true,
+      "successful": true
+    },
+    "input_changes": [
+      "probe:first"
+    ],
+    "drift_check_complete": false,
+    "drift_error": "RuntimeError: Injected during final drift collection",
+    "owned_worker_absent": true,
+    "seconds": 0.0
+  },
+  "subject": "successor",
+  "injected": "RuntimeError",
+  "fake_operations": {
+    "present": false,
+    "inspected": true,
+    "removed": true,
+    "calls": [
+      [
+        "docker",
+        "ps",
+        "-a",
+        "--format",
+        "{{.Names}}"
+      ],
+      [
+        "docker",
+        "image",
+        "inspect",
+        "fake-image",
+        "--format",
+        "{{.Id}}"
+      ],
+      [
+        "docker",
+        "run",
+        "-d",
+        "--pull=never",
+        "--name",
+        "spine-member-native-pg-4330",
+        "--label",
+        "libration.candidate=member-native-fictional-fixed-label",
+        "--memory=1g",
+        "--cpus=2",
+        "--pids-limit=256",
+        "-e",
+        "POSTGRES_PASSWORD=test",
+        "-p",
+        "127.0.0.1:9831:5432",
+        "fake-image"
+      ],
+      [
+        "docker",
+        "exec",
+        "spine-member-native-pg-4330",
+        "pg_isready",
+        "-h",
+        "127.0.0.1",
+        "-U",
+        "postgres"
+      ],
+      [
+        "docker",
+        "ps",
+        "-a",
+        "--format",
+        "{{.Names}}"
+      ],
+      [
+        "docker",
+        "inspect",
+        "--format",
+        "{{index .Config.Labels \"libration.candidate\"}}",
+        "spine-member-native-pg-4330"
+      ],
+      [
+        "docker",
+        "rm",
+        "-f",
+        "-v",
+        "spine-member-native-pg-4330"
+      ],
+      [
+        "docker",
+        "ps",
+        "-a",
+        "--format",
+        "{{.Names}}"
+      ]
+    ],
+    "hash_calls": [
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-native-rehearsal-2026-09-15/candidate01/RuntimeError/first",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-native-rehearsal-2026-09-15/candidate01/RuntimeError/second"
+    ],
+    "process_group_calls": [
+      [
+        424242,
+        15
+      ]
+    ]
+  },
+  "captured_stdout": "{\"successful\": false, \"suite\": \"native\", \"seconds\": 0.0, \"input_changes\": [\"probe:first\"], \"owned_worker_absent\": true}\n",
+  "actual_subprocesses": 0,
+  "actual_sockets": 0,
+  "actual_containers": 0
+}

@@ -1,0 +1,17 @@
+{
+  "scope": "Actual IAB keyboard sign-out observation; separate native sign-in P2 open; no full auth/native/AT acceptance",
+  "source": "536b1a9087adad728b65be6bf56ab8b13af85872bcf443971305f4c4d53da2ef",
+  "worker": 4328,
+  "cleanup": "HTTPstopped/childreaped/workerabsent/tabclosed",
+  "artifacts": {
+    "run.py": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+    "runtime-sources.json": "136e897595c12a1260af98401cb8bca48505a401c35e2d4b77881b2b25cf4f5a",
+    "NATIVE-OBSERVATIONS.md": "758455ae6856126db796fbcb4cb7624e175eff5a5bffda07059a206b8bf9abfe",
+    "rehearsal01/inputs.json": "136e897595c12a1260af98401cb8bca48505a401c35e2d4b77881b2b25cf4f5a",
+    "rehearsal01/ready.json": "ca3012928d38282f33a260b0c9ea7196252b34bbdb52b345daca6cce4fbe700e",
+    "rehearsal01/results.json": "06699ae002dbbc8b84f48fcf06611df747098d4e47b91403e65c3842dad9bb49",
+    "rehearsal01/child-results.json": "c6bb8d3c7c663931f6d9e3b7fe253cc3e8ff3aa7d4c6eca26ae5f26b42bf67c7",
+    "rehearsal01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rehearsal01/build.log": "2195ebf976c22c40d4808cd4735351c9bddf826842f5d86f1661133d2135065c"
+  }
+}

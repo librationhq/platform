@@ -1,0 +1,195 @@
+{
+  "format": "r6-freeze-client-source/v1",
+  "scope": "T0 off-cliff exchange-only maker candidate; no acceptance or enactment",
+  "contract_sha256": "d31c5e306ae8df3a1a272a8797d209ab52e5a30ec8d0615909e61bd6733e00bc",
+  "patches": {
+    "consumer-only.patch": "7900975312d31de0daf8d7dd4510f5e5e7207df0b57c79e4dadc35762ac482e2",
+    "candidate.patch": "f2ea6920de554e7c511d080d655cb1fff5ef600419dd4e668d2f6acf8d3487bd"
+  },
+  "files": [
+    {
+      "path": "web/src/console/ConsoleShell.tsx",
+      "role": "own",
+      "source_sha256": "e1cf389ecb5e4520d1111cc472ec52c367d71b54d8ab9345d3a555a01b6a0b17",
+      "candidate_sha256": "c5f57548f16f6158fef708effd8a646ac12c2ccbcc292ddc584bf1e5c0a833a8"
+    },
+    {
+      "path": "web/src/console/CampusSends.tsx",
+      "role": "own",
+      "source_sha256": null,
+      "candidate_sha256": "836bc6f763f1a3d973f893d10d788cd7218eb7a59bd91d41d29418c5eaca3925"
+    },
+    {
+      "path": "web/src/console/freezeReview.ts",
+      "role": "own",
+      "source_sha256": null,
+      "candidate_sha256": "4181cc7610a39aa292fa7694471a66c53dc5722ca553db59fda6eed839b15e84"
+    },
+    {
+      "path": "web/src/console/campus-sends.css",
+      "role": "own",
+      "source_sha256": null,
+      "candidate_sha256": "f43ad87b05f1cfe9d32149875611617d003e342014ff5e58c0369f469002d4bb"
+    },
+    {
+      "path": "web/src/console/ConsoleShell.test.tsx",
+      "role": "own",
+      "source_sha256": "a48f9e5f08ed9962f374b6ddae74287bb99cf3e88478c2d88ddcddcdbe8ae788",
+      "candidate_sha256": "c5adcd889134f210c5823923f39138696cb4be2157c06ec096d7d31e12755503"
+    },
+    {
+      "path": "web/src/console/CampusSends.test.tsx",
+      "role": "own",
+      "source_sha256": null,
+      "candidate_sha256": "48bd77e5decf46f5b963067a61a6f6a8e1989ba70d885666ba6a48360c891d7e"
+    },
+    {
+      "path": "web/src/console/freezeReview.test.ts",
+      "role": "own",
+      "source_sha256": null,
+      "candidate_sha256": "08ea581ae5e5b1fd2481514751f64a8dea80c8e99529cf94da8534ee9abcc15c"
+    },
+    {
+      "path": "web/src/console/freezeFixtures.ts",
+      "role": "own",
+      "source_sha256": null,
+      "candidate_sha256": "0786d5a6f336ff20abf2248b57d58897d7d52d8edd98ba07eab578257871f2f5"
+    },
+    {
+      "path": "web/src/console/ReviewConfirm.tsx",
+      "role": "frozen dependency",
+      "source_sha256": null,
+      "candidate_sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1"
+    },
+    {
+      "path": "web/src/console/actionResponse.ts",
+      "role": "frozen dependency",
+      "source_sha256": null,
+      "candidate_sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d"
+    },
+    {
+      "path": "web/src/console/console-shell.css",
+      "role": "frozen dependency",
+      "source_sha256": "af0bee939b378f2e718b369d99602245864a90c909223c82392e8de05a3f2a1c",
+      "candidate_sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+    }
+  ],
+  "finite_inputs": [
+    {
+      "source": "web/src/console/ConsoleShell.tsx",
+      "target": "web/src/console/ConsoleShell.tsx",
+      "sha256": "e1cf389ecb5e4520d1111cc472ec52c367d71b54d8ab9345d3a555a01b6a0b17",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "web/src/console/CaseRoom.tsx",
+      "target": "web/src/console/CaseRoom.tsx",
+      "sha256": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "web/src/console/Dispatch.tsx",
+      "target": "web/src/console/Dispatch.tsx",
+      "sha256": "b1ce08935323fba30531d44ac945ef6930554f726788da007401d8b95bfafcb4",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "web/src/console/Escalations.tsx",
+      "target": "web/src/console/Escalations.tsx",
+      "sha256": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "web/src/console/Holds.tsx",
+      "target": "web/src/console/Holds.tsx",
+      "sha256": "6ac35ae3ed222c923b717ce82621718f9f42b0b32813d267b294f81f6cd2b627",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "web/src/console/Ledger.tsx",
+      "target": "web/src/console/Ledger.tsx",
+      "sha256": "53456495792ead8e64fe378f135c5d10703fc145f4f2c83200dd77a5196a97a0",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "web/src/console/Quarantine.tsx",
+      "target": "web/src/console/Quarantine.tsx",
+      "sha256": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "web/src/console/Storm.tsx",
+      "target": "web/src/console/Storm.tsx",
+      "sha256": "471dc6b713433d48a56356213d3d5e2a6a38271b434159afb0ce627f6053859d",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "web/src/console/Entry.tsx",
+      "target": "web/src/console/Entry.tsx",
+      "sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "web/src/console/reason.ts",
+      "target": "web/src/console/reason.ts",
+      "sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "web/src/console/lexicon.ts",
+      "target": "web/src/console/lexicon.ts",
+      "sha256": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "web/src/console/console-tokens.css",
+      "target": "web/src/console/console-tokens.css",
+      "sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+      "role": "actual source baseline / finite support"
+    },
+    {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/ReviewConfirm.tsx",
+      "target": "web/src/console/ReviewConfirm.tsx",
+      "sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+      "role": "unchanged frozen dependency"
+    },
+    {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/actionResponse.ts",
+      "target": "web/src/console/actionResponse.ts",
+      "sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+      "role": "unchanged frozen dependency"
+    },
+    {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/console-shell.css",
+      "target": "web/src/console/console-shell.css",
+      "sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+      "role": "unchanged frozen dependency"
+    },
+    {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/ReviewConfirm.test.tsx",
+      "target": "web/src/console/ReviewConfirm.test.tsx",
+      "sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421",
+      "role": "unchanged shared compatibility tests"
+    },
+    {
+      "source": "web/src/console/ConsoleShell.test.tsx",
+      "target": "web/src/console/ConsoleShell.test.tsx",
+      "sha256": "a48f9e5f08ed9962f374b6ddae74287bb99cf3e88478c2d88ddcddcdbe8ae788",
+      "role": "original complete test history preserved; superseded timer/read assumptions in candidate"
+    }
+  ],
+  "reviewed_server_dependency": {
+    "core_v2_patch": "2da52926728fad3a1dcb3a4af71406d1c1cf77728c19a242ee2a84881ae7480e",
+    "core_v2_manifest": "f6bee08db51647e8c7009f497fb77af9ed4f1f29a9b5dee4d756184a190216e4",
+    "posture_v2_patch": "55bbf933fcb1e1a5723d82af24060e3f8caabe8684a023e645918b87a59de108",
+    "posture_v2_manifest": "d5a1bd3f782ca1111ad7dc038afa6a9e52dd8f906f340d3a8975f0d00339f1ae"
+  },
+  "source_basis": {
+    "packages/spine/api/session.py": "508d9ccc95b080b8a7e6b2f594392d853258e20afad7d0173ded9b05c706dd1a",
+    "packages/spine/notify/send.py": "09d810c49ffd9fa8f587cfae9add59d55045b0691250fa6130f7222574a3e28e",
+    "packages/spine/worker.py": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+    "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58",
+    "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54"
+  }
+}

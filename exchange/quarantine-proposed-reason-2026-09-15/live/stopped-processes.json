@@ -1,0 +1,10 @@
+{
+  "api": {
+    "pid": 32761,
+    "signal": "SIGINT"
+  },
+  "vite": {
+    "pid": 32979,
+    "signal": "SIGINT"
+  }
+}

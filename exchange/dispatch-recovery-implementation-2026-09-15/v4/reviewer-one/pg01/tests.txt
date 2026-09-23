@@ -1,0 +1,14 @@
+test_initial_drive_checks_artifact_then_current_epoch_before_adapter (probes.ParserControls.test_initial_drive_checks_artifact_then_current_epoch_before_adapter) ... ok
+test_public_resume_real_freeze_then_lift_and_engine_error_propagation (probes.ParserControls.test_public_resume_real_freeze_then_lift_and_engine_error_propagation) ... ok
+test_public_tenant_and_connection_guards_precede_malformed_refusal (probes.ParserControls.test_public_tenant_and_connection_guards_precede_malformed_refusal) ... ok
+test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery (probes.ParserControls.test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery) ... ok
+test_parse_transaction_real_database_fault_rolls_back_and_is_not_record_refusal (probes.ParserControls.test_parse_transaction_real_database_fault_rolls_back_and_is_not_record_refusal) ... ok
+test_identical_sqlstate_outside_parse_is_not_swallowed (probes.ParserControls.test_identical_sqlstate_outside_parse_is_not_swallowed) ... ok
+test_pure_parser_sql_order_and_engine_error (probes.ParserControls.test_pure_parser_sql_order_and_engine_error) ... ok
+test_new_test_module_owns_all_seven_cases (probes.Discovery.test_new_test_module_owns_all_seven_cases) ... ok
+test_database_spellings_preserve_hashes_and_restore_idle_after_refusal (packages.spine.tests.test_dispatch_record_isolation.DatabaseUUIDSpelling.test_database_spellings_preserve_hashes_and_restore_idle_after_refusal) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 33.343s
+
+OK

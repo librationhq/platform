@@ -1,0 +1,44 @@
+{
+  "verdict": "NOT SAFE TO LAND \u2014 bounded three-target member-intake client review",
+  "files": {
+    "REPORT.md": "655c905710b5f5a2a09dddba934f6381d76bebc54f1ce54dd149370a1c696ec5",
+    "source-checks.json": "a13d6d4a13324fe00e52aeb89fd263dd5c721959059c36e066a6ed6c1e3967fc",
+    "reconstruction.log": "0601d1d5710d26b39d68164ab84c2739274479c7ab3b4e1ef3df5da63795d8d2",
+    "run_checks.py": "2c588fccb8441007cf7ae4484ae0ff3ea169b912a42628568550b18a5176d393",
+    "web/src/Independent.test.tsx": "20e5f943057cc354ce6840c7eac310fcdb1f3f41f087f46b11ffe59269d08c90",
+    "run01/results.json": "aaaedbf80133f926c482539c072b17871bbd53b977f0684f1d5d8ac21a5b7bb8",
+    "run01/tests.log": "fcd20540208bdccf51bc7635dff306dcdbbebd53807193e3248af3f18b188266",
+    "run01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run01/inputs/src/ReportPage.tsx": "1495c685b42e237ab05219a407a33e6ddd9029007b9e5555b23448c5df1feb77",
+    "run01/inputs/src/reportSubmission.ts": "0f0757b2df6cbeeec586d7680a81c4de3ab3c415fef25f9934adc3c8cd8eb20b",
+    "run01/inputs/src/ReportPage.test.tsx": "930d2fa1b2a0186953705d6b9a8c5e3a8b62946125b84324d23a7432ad327721",
+    "run01/inputs/src/Independent.test.tsx": "20e5f943057cc354ce6840c7eac310fcdb1f3f41f087f46b11ffe59269d08c90",
+    "run01/inputs/vitest.config.mts": "31925fe879eda13fa50647a000b7e15b7f21fbfc6f58c84aa5d56d5f171c454c",
+    "run01/inputs/tsconfig.json": "498f372254dfb6f9da9a2abe0618215bca7e8e0220fdbb19e5084ccc5cf116d2",
+    "run01/inputs/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+  },
+  "subject": {
+    "README.md": "03301fb3662b5322cf111b9d526ada497cfe97f5b4d9eacc26f6528de9b1fea5",
+    "source-manifest.json": "dc565b971ca33b8c3fd4efe87c1369ab86283fc70258c8e00367c4ec5e71afe4",
+    "candidate.patch": "5665461b964b835e5ccb7a8655ecacdefde0ed052f3898bb08d314e7af57e69e",
+    "evidence-manifest.json": "bd344b0cd790f59462d2fda08052deccf0886e3732b05566208a353b2962d851",
+    "DEPENDENCY-BOUNDARY-CORRECTION.md": "a9b94bb0f4631e8eb44c2c1382c2e0caeb202692968bff460c63eaee5b2d7e7b"
+  },
+  "final_recheck": {
+    "candidate_sources_unchanged": 3,
+    "copied_source_config_inputs_unchanged": 7,
+    "live_ReportPage_unchanged": true
+  },
+  "execution": {
+    "typecheck_exit": 0,
+    "tests": 14,
+    "passed": 10,
+    "failed": 4,
+    "own_tests": 5,
+    "own_passed": 1,
+    "own_failed": 4,
+    "maintained_tests_replayed": 9,
+    "scope": "Stubbed fetch/jsdom; no actual API/browser/AT/network/DB."
+  },
+  "authorship": "Reviewer authored none of three candidate targets; own five probes independently authored. No current peer review consulted."
+}

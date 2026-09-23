@@ -1,0 +1,18 @@
+{
+  "scope": "Artifacts under this report directory, excluding this manifest itself. Not a landing or qualification manifest.",
+  "files": {
+    "README.md": "554f4f6aa78be4ee24efd70896d5936e584da2eba92e13001a0b2e224e2d5fe6",
+    "boundary-check.json": "11e6e6b2b2de4170d99c12931cb5038883bcbc0c57490d6a21ac3ffe08e38130",
+    "check_capture.py": "fc650a281205438a344aacf0da92a7b3499b988312e3fe0a2fffa3bfd07cf0ad",
+    "independent-role-design-review.md": "114a0d89ef3078695e138f2284de7d325ef3a0f9b59295f25cc6c299ff9a7dfc",
+    "run-01/results.json": "18e3892366f2b934cae30658da53098c1497645a36a5f33accda2595071d5e63",
+    "run-01/source-manifest.json": "792af97c3084f9e87b5d4088064f815bf2eec7d7300b3b8b79b3d18cc806ecb2",
+    "run-01-driver.log": "4d4abec9c03656f47d85d2f595d964b6e359fb8e1277d27aa15e0094c4e9a908",
+    "run-02/claim-check.json": "4fbd7e4f50b1fe2eca9069fc1f44515ffca7c3e963424aeadb9c70a377a72dc8",
+    "run-02/results.json": "3b63ec7557105c86bd59f0eec4e98e6e85a8b445ed9a9bd3a42a70fc316c4d9f",
+    "run-02/runtime_probe.py": "a311c745614b32659eb1e5578e671c4581bbd5b7ebc4bb2674127eaa5a6eacf2",
+    "run-02/source-manifest.json": "792af97c3084f9e87b5d4088064f815bf2eec7d7300b3b8b79b3d18cc806ecb2",
+    "run-02-driver.log": "e5a8eba3b1d637f29ea9f24997d9d1c2d181919b3572390f0ff2ca3518e7b561",
+    "runtime_probe.py": "a311c745614b32659eb1e5578e671c4581bbd5b7ebc4bb2674127eaa5a6eacf2"
+  }
+}

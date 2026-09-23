@@ -1,0 +1,26 @@
+{
+  "date": "2026-09-15",
+  "verdict": "APPROVE bounded v2 focus-departure cure only",
+  "test_results": {
+    "original_exact_probe": 11,
+    "new_independent": 16,
+    "maintained_successor": 9,
+    "total_passed": 36,
+    "failed": 0,
+    "exit_code": 0
+  },
+  "strict_types_exit_code": 0,
+  "source_recheck": "all52 submitted copies and recorded52 source/51 predecessor inputs unchanged",
+  "prior_refusal_preserved_sha256": "982e059545841d0f4bfd3d52e53dc3dd9a742546c6434511236c9951d42387a6",
+  "artifacts": {
+    "independent-review.md": "fd3f04ff9bd6b106ce6a697407b4dfa6d82300b7c84917b5af6f5a4bc4f4a57d",
+    "probes/independent-session-focus.test.tsx": "307ef433491b784efb19262d0dca8e3fa56fcd62413a1b4e4ae5c5eb867d5dc6",
+    "probes/blur-boundaries.test.tsx": "1bd46bf6abcb87fb6443d97dbab3518102aefb8a9e3633a58cf63a57003892e5",
+    "tests.txt": "066f0a04e241d8f4e0069707338abcaf3948ebb551003961de90c1b3fbbdff6e",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "source-verification.json": "611d0f78d799ebd01bc3ece0753144f545b08d5556fd15a9eb6b0c4946bd51e0",
+    "prepare.py": "49d2b0fbdd138565a178ba8a805112dfec048359280fb265c8155bca0c9d6df0",
+    "vitest.config.mjs": "9beb756202b75553d50bc3c737b86af2aabefc1386760c87fb6ee46b0089ebb9",
+    "candidate/web/tsconfig.json": "df90d66da8f1fabab8e9932bc4fd0a2ac7e5b98a360b85d9b23cad1d55b92b6b"
+  }
+}

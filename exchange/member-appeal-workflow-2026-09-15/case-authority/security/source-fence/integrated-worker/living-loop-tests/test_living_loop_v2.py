@@ -1,0 +1,2360 @@
+"""ARC-δ — THE LIVING LOOP: the same story, and NOTHING drives the organs.
+
+**THE FOUNDER'S C2-1, THE SECOND COUNCIL 2026-08-13:** *"the dispatch
+worker on its own clock (autocommit per P2-1's law) + the missing organ
+routes; the rehearsal extends to witness the loop driving ITSELF."* The
+measured fact that ruled it: `run_send` and `fold_staging` had ZERO
+production callers.
+
+**HOW THIS DIFFERS FROM `test_full_loop_rehearsal.py`, WHICH IS THE WHOLE
+POINT.** That witness proves the ORGANS and the joints between them, and it
+drives four of them as library calls because nothing in a running process
+ever did. This one proves there is a HEARTBEAT: after the member's report
+lands on the intake route, **this file never calls an organ again**. Every
+machine act happens inside `packages.spine.worker.beat`, and every human act
+happens through an HTTP route with a session cookie behind it. What is
+asserted is that the loop MOVED ITSELF — a report became an understanding,
+an understanding became a draft, a signed draft became bytes on a wire, a
+refused send became a named human's task, and all of it became a folded
+chain, because a clock ticked four times.
+
+**THE TWO THINGS THIS FILE IS ALLOWED TO TOUCH, AND WHY.**
+
+  * the FIXTURE (the campus, its graph, its residents) — the mirror of an
+    institution's own systems, which no organ in this repo writes; and
+  * the SEAMS the worker takes as arguments and may never invent — the
+    stubbed model, the fake wire, a fake TSA signer. Every one is a seam
+    `packages/` already declares (`run_pipeline`'s `call`, `sms.py`'s
+    adapter Protocol, `anchor.py`'s injected `sign`), and each is passed to
+    the worker exactly as production would pass a real one.
+
+Anything else — a `run_send`, an `assess_and_draft`, a `fold_staging` — is a
+test driving the machine, and the presence of one in this file would make
+every green line below a claim about a witness rather than about a system.
+
+**THE STORY, AND WHICH SIDE OF THE LINE EACH STEP IS ON:**
+
+| step | act | who does it |
+|---|---|---|
+| ⓪ a member's STOP | `POST /webhooks/sms/inbound` | the MEMBER (route) |
+| ① a report | `POST /api/reports` | the MEMBER (route) |
+| ② understand · route · draft | **BEAT 1** | the WORKER |
+| ③ sign | `POST /api/console/notices/{id}/approve` | a NAMED HUMAN (route) |
+| ④ arm · dispatch · sweep · fold | **BEAT 2** | the WORKER |
+| ⑤ the freeze | `POST /api/console/send-posture/freeze` | a NAMED HUMAN |
+| ⑥ the refused beat | **BEAT 3** | the WORKER |
+| ⑦ the lift, then the send | route, then **BEAT 4** | HUMAN, then WORKER |
+| ⑧ the correction | `POST /api/console/cards/{id}/corrections` | a NAMED HUMAN |
+| ⑨ the fold that seals it | **BEAT 5** | the WORKER |
+| ⑩ the confession | `POST /api/console/cards/{id}/confessions` | a NAMED HUMAN |
+| ⑪ the apology on the wire | **BEAT 6** | the WORKER |
+
+**AND THE FAILURE LEGS, because a heartbeat that only works is not
+witnessed:** an organ killed inside the worker (the beat survives, reports
+honestly, and the chain still folds); a stop signal between organs; and the
+production entry point run with NOTHING configured, which must say so
+rather than report a quiet campus.
+
+**WHAT THIS CANNOT DO.** ② rides a STUBBED model — the eight `ai_run` rows
+this story seals are honest seals OF A STUB (`test_full_loop_rehearsal.py`
+says the same of its own hop, and the disclosure belongs in both files
+rather than in the one a reader happens to open). The anchor's TSA is a
+fake signer: what is witnessed here is the worker's CADENCE (anchor what is
+not yet anchored, and nothing on the next beat), never the token — a REAL
+RFC-3161 token is `test_proof_verify.py`'s subject and the rehearsal's ⑩.
+"""
+import contextlib
+import json
+import os
+import pathlib
+import socket
+import sys
+import threading
+import time
+import unittest
+from unittest import mock
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlsplit
+
+
+import psycopg  # noqa: E402
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.console.posture import read_send_posture  # noqa: E402
+from packages.spine.notify.sms import SendRefused  # noqa: E402
+import packages.spine.tests  # noqa: E402 — actual original socket tripwire
+from packages.spine.understand.contracts import STEPS  # noqa: E402
+from packages.spine.understand.prompts import (  # noqa: E402
+    prompts_for as ratified_prompts)
+from packages.spine.understand.health_store import (  # noqa: E402
+    HEALTH_PROVIDER, DbProviderHealth, health_provider)
+from packages.spine.understand.router import PROVIDERS  # noqa: E402
+
+# Separate reviewed launcher owns creation, schema application and removal.
+# This file neither starts canonical db_util's Docker nor selects ambient DSNs.
+TEST_DSN = None
+_REGISTER_PROVIDER = None
+T1 = "00000000-0000-4000-8000-000000000001"
+
+
+def configure(database_dsn, *, register_provider):
+    global TEST_DSN, _REGISTER_PROVIDER
+    value = urlsplit(database_dsn)
+    if (value.scheme != 'postgresql' or value.hostname != '127.0.0.1'
+            or value.port != 9856 or value.username != 'postgres'
+            or value.password != 'test' or value.path != '/postgres'
+            or value.fragment
+            or parse_qs(value.query, keep_blank_values=True) != {'connect_timeout': ['3']}):
+        raise ValueError('Explicit isolated fictional LivingLoop administrator DSN required.')
+    if not callable(register_provider):
+        raise ValueError('The launcher must observe each owned provider listener.')
+    TEST_DSN = database_dsn
+    _REGISTER_PROVIDER = register_provider
+
+RELEASE = "living-loop/v1"
+#: In the real past — `spine.memberships`' freshness trigger (0051) refuses
+#: an `as_of` later than the database's own wall clock, and it refuses it
+#: LOUDLY (measured while writing this file: a `NOW` on today's date put
+#: `as_of` an hour into the future and the fixture would not build). The
+#: rehearsal's own date, for the same reason it chose one.
+NOW = datetime(2026, 8, 12, 14, 0, tzinfo=timezone.utc)
+#: The seat the founder signs in as (0092 seeds it, in the open).
+SEAT = "dean-rivera"
+#: A SECOND seeded seat (0092), and it is load-bearing rather than colour:
+#: the confession is AUTHORIZED from this one while the correction was
+#: NAMED by the first, so "the approver is the correction's human" is a
+#: claim two different strings can tell apart. With one seat playing both
+#: roles, a route that echoed its own session would look identical to one
+#: that read the sealed chain.
+OTHER_SEAT = "ops-lead"
+PW = "meridian-sandbox"
+
+HALL = "space-loop-hall"
+ANNEX = "space-loop-annex"
+DESK = "seat-loop-desk"
+
+WREN = "loop-wren"          # high-need; the carrier REFUSES the number
+OKAFOR = "loop-okafor"      # reached
+NADIA = "loop-nadia"        # said STOP months ago; suppressed
+TAM = "loop-tam"            # reached
+EP = {WREN: "+15550151", OKAFOR: "+15550152", NADIA: "+15550153",
+      TAM: "+15550154"}
+
+
+class _Rolled(Exception):
+    """The sentinel that ABANDONS a positive-control transaction. A schema
+    sabotage is only lawful in a witness if the schema comes back byte for
+    byte, and a rollback is the only undo that cannot be forgotten."""
+
+
+class FakeWire:
+    """The SMS seam's fake — `sms.py`'s Protocol, nothing more. There is no
+    provider, no credential and no network anywhere behind it."""
+
+    def __init__(self, refuse=()):
+        self.refuse = set(refuse)
+        self.sent = []
+
+    def send(self, *, endpoint, body, client_ref):
+        if endpoint in self.refuse:
+            raise SendRefused("the carrier refused this number")
+        self.sent.append(endpoint)
+        return f"SM-{client_ref[:8]}"
+
+
+def _confident(step):
+    """A confident U1-U8 answer for the stubbed model call — the
+    rehearsal's own fixture, and `urgency` is `elevated` for the reason it
+    states there: Q-38's ratified band has `routine`/`elevated` HONOR a
+    member's opt-out, so an elevated notice is the class where a STOP
+    really stops."""
+    base = {"rationale": "because", "confidence": 0.9}
+    return {
+        "u1": {**base, "campus_relevant": True, "emergency_like": False,
+               "person_implicating": False},
+        "u2": {**base, "leaf": "utility.electric_power"},
+        "u3": {**base, "graph_release_ref": RELEASE,
+               "candidates": [{"entity_ref": HALL, "rank": 1, "score": 0.95},
+                              {"entity_ref": ANNEX, "rank": 2,
+                               "score": 0.20}]},
+        "u4": {**base, "urgency": "elevated", "safety_adjacent": False,
+               "person_implicating": False},
+        "u5": {**base},
+        "u6": {**base},
+        "u7": {**base, "issue_description": "the hall lost power"},
+        "u8": {**base},
+    }[step]
+
+
+#: The env var the funded key lives in — asserted against `worker`'s own gap
+#: name, so the two can never drift into naming different variables.
+KEY_ENV = "ANTHROPIC_API_KEY"
+#: Obviously not a credential. `make_anthropic_call` only checks that the key
+#: is non-empty, and every witness below points at a LOCAL fake — the registry
+#: host is never reached, and `build_call` refuses a non-loopback override.
+FICTIONAL_KEY = "fictional-key-not-funded"
+
+
+def _scripted_prompt(conn, card_id, step, card_so_far, *,
+                     taxonomy_release=None, graph_release=None):
+    """P-1's ruled seam — `prompts_for(card_id, step, card_so_far)`, with the
+    connection bound first — answering with a SCRIPTED string.
+
+    **DELIBERATELY NOT THE FOUNDER'S TEXT, and the reason is what these
+    witnesses are for.** Everything in this module drives a FAKE provider
+    that keys its answers to the step; a prompt is an input here, not the
+    subject. His nine ratified texts are driven against the real builder in
+    `test_prompts.py`, and the assembler's DEFAULT is that builder — which
+    is exactly why this override exists: it proves a caller may still supply
+    its own, so wiring the default broke no existing caller.
+
+    `graph_release` joined `taxonomy_release` in the seam at the re-door's
+    WAVE-3 f89d4c7 F-1 — one release per pass, read by the CALLER and
+    handed to the builder rather than re-read inside it. A scripted
+    builder ignores both; it accepts them because `worker.main` binds them
+    and a stub that refused the seam would be testing a seam nobody has.
+    """
+    return f"prompt for {step}"
+
+
+@contextlib.contextmanager
+def _key(value):
+    """`ANTHROPIC_API_KEY` present (a fictional string) or absent, for the
+    length of a block, restored either way. The key is an ENVIRONMENT fact —
+    `SPINE_SESSION_SECRET`'s law applies to it identically — so a witness
+    that wants one sets the environment, exactly as a deploy does."""
+    old = os.environ.get(KEY_ENV)
+    if value is None:
+        os.environ.pop(KEY_ENV, None)
+    else:
+        os.environ[KEY_ENV] = value
+    try:
+        yield
+    finally:
+        if old is None:
+            os.environ.pop(KEY_ENV, None)
+        else:
+            os.environ[KEY_ENV] = old
+
+
+def _chunk(payload: bytes) -> bytes:
+    return b"%x\r\n%s\r\n" % (len(payload), payload)
+
+
+def _frame(obj: dict) -> bytes:
+    return _chunk(b"data: " + json.dumps(obj).encode() + b"\n\n")
+
+
+#: `FakeProvider(served_model=…)`'s default: echo the requested model back,
+#: which is what `message_start` carries on a healthy Anthropic wire.
+#: A sentinel rather than a magic string, so that `None` can mean the OTHER
+#: thing Q-40 has to distinguish — a provider that echoed NOTHING.
+_ECHO = object()
+
+
+class FakeProvider:
+    """A LOCAL server speaking Anthropic's documented streaming frames.
+
+    **THE TRANSPORT IS REAL; ONLY THE PROVIDER IS FAKE.** Everything between
+    this socket and the claim — `client.stream_call`'s watchdog, the
+    `ANTHROPIC` adapter's terminal/progress/error predicates,
+    `provider._assemble`'s text-and-usage read, `CallResult`, the tokens that
+    reach `ai_runs` — is the production code, on a real wire. NO TEST IN THIS
+    REPO EVER CALLS THE LIVE PROVIDER (billing + determinism): the founder's
+    funded key exists only in a deployed environment, and `build_call`'s host
+    override is loopback-only by construction.
+
+    `test_provider.py::_FakeAnthropic` serves ONE connection; a whole
+    understanding pass is EIGHT (three rounds, four concurrent at the peak),
+    so this one accepts in a loop and answers each on its own thread. It
+    reads the step out of the prompt it was sent and answers with the
+    rehearsal's own confident claim for that step.
+    """
+
+    def __init__(self, *, input_tokens=11, output_tokens=7,
+                 served_model=_ECHO):
+        self._in, self._out = input_tokens, output_tokens
+        #: Q-40's knob. `_ECHO` (the default) answers like a healthy
+        #: provider — the model the request asked for. A STRING is served
+        #: verbatim and is how the mismatch leg is driven. `None` OMITS
+        #: `message.model` entirely, which is the provider that says
+        #: nothing and must seal NULL rather than a copied request.
+        self._served = served_model
+        self.connections = 0
+        self._stop = threading.Event()
+        self._lock = threading.Lock()
+        self._close_lock = threading.Lock()
+        self._handlers = []
+        self._sockets = set()
+        self.sock = socket.socket()
+        try:
+            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            self.sock.bind(("127.0.0.1", 0))
+            self.sock.listen(8)
+            self.sock.settimeout(0.2)
+            self.port = self.sock.getsockname()[1]
+            # Observe the actual bound listener; never replace its transport.
+            # The launcher retains this endpoint for the intentional dead-wire leg.
+            _REGISTER_PROVIDER(self.sock)
+            self._accept_thread = threading.Thread(
+                target=self._accept, name=f"living-loop-accept-{self.port}",
+                daemon=False)
+            self._accept_thread.start()
+        except BaseException:
+            self.sock.close()
+            raise
+
+    def close(self):
+        """Kill the wire. A later connect is REFUSED, which is what makes the
+        breaker leg a real transport failure rather than a stubbed one."""
+        # Stop registration under the same lock that starts each handler.
+        # No handler can appear after the snapshot used for bounded joins.
+        with self._close_lock:
+            with self._lock:
+                self._stop.set()
+                self.sock.close()
+                sockets = list(self._sockets)
+                handlers = list(self._handlers)
+            for conn in sockets:
+                try:
+                    conn.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                conn.close()
+            deadline = time.monotonic() + 5.0
+            threads = [self._accept_thread, *handlers]
+            for thread in threads:
+                thread.join(max(0.0, deadline - time.monotonic()))
+            survivors = [thread.name for thread in threads if thread.is_alive()]
+            if survivors:
+                raise AssertionError(f"Fictional provider threads survived close: {survivors}")
+            with self._lock:
+                if self._sockets or self.sock.fileno() != -1:
+                    raise AssertionError("Fictional provider sockets survived close.")
+
+    def _accept(self):
+        while not self._stop.is_set():
+            try:
+                conn, _ = self.sock.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            with self._lock:
+                if self._stop.is_set():
+                    conn.close()
+                    return
+                conn.settimeout(3.0)
+                self.connections += 1
+                handler = threading.Thread(
+                    target=self._answer, args=(conn,),
+                    name=f"living-loop-answer-{self.port}-{self.connections}",
+                    daemon=False)
+                self._sockets.add(conn)
+                try:
+                    handler.start()
+                except BaseException:
+                    self._sockets.remove(conn)
+                    conn.close()
+                    raise
+                self._handlers.append(handler)
+
+    @staticmethod
+    def _request(c) -> dict:
+        """The POSTed body, read to its declared LENGTH.
+
+        **ONE `recv` IS NOT A REQUEST, and this fake learned it the way
+        everything here gets learned — measured.** A single read returned a
+        split request often enough that round 3's steps came back
+        token-less: the fake failed to parse, hung up, and the production
+        client honestly reported a truncated stream. A fake that is flaky is
+        a witness that lies in both directions.
+        """
+        deadline = time.monotonic() + 5.0
+        def receive():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Fictional provider request budget exhausted.")
+            c.settimeout(min(3.0, remaining))
+            return c.recv(65536)
+        raw = b""
+        while b"\r\n\r\n" not in raw:
+            chunk = receive()
+            if not chunk:
+                raise ConnectionError("no request")
+            raw += chunk
+        head, _, body = raw.partition(b"\r\n\r\n")
+        headers = dict(line.split(b":", 1)
+                       for line in head.split(b"\r\n")[1:] if b":" in line)
+        length = int(headers.get(b"Content-Length",
+                                 headers.get(b"content-length", b"0")))
+        while len(body) < length:
+            chunk = receive()
+            if not chunk:
+                break
+            body += chunk
+        c.settimeout(3.0)
+        return json.loads(body)
+
+    def _answer(self, c):
+        try:
+            body = self._request(c)
+            prompt = body["messages"][0]["content"]
+            step = next(s for s in STEPS if prompt.endswith(s))
+            text = json.dumps(_confident(step))
+            c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+                      b"Transfer-Encoding: chunked\r\n\r\n")
+            message = {"id": "msg_1",
+                       "usage": {"input_tokens": self._in,
+                                 "output_tokens": 1}}
+            served = (body["model"] if self._served is _ECHO
+                      else self._served)
+            if served is not None:
+                message["model"] = served
+            c.sendall(_frame({"type": "message_start",
+                              "message": message}))
+            c.sendall(_frame({"type": "content_block_start", "index": 0,
+                              "content_block": {"type": "text", "text": ""}}))
+            c.sendall(_frame({"type": "content_block_delta", "index": 0,
+                              "delta": {"type": "text_delta", "text": text}}))
+            c.sendall(_frame({"type": "content_block_stop", "index": 0}))
+            c.sendall(_frame({"type": "message_delta",
+                              "delta": {"stop_reason": "end_turn"},
+                              "usage": {"output_tokens": self._out}}))
+            c.sendall(_frame({"type": "message_stop"}))
+            c.sendall(b"0\r\n\r\n")
+        except Exception:      # noqa: BLE001 — a fake, never the subject
+            pass
+        finally:
+            # The request was fully drained before the first byte of the
+            # answer, so this is a FIN and not the RST `test_provider.py`
+            # warns about — a fake that hangs up on the client it answers.
+            try:
+                c.close()
+            except OSError:
+                pass
+            with self._lock:
+                self._sockets.discard(c)
+
+
+class LivingLoop(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if TEST_DSN is None:
+            raise RuntimeError('configure(database_dsn) and external schema setup are required.')
+        old_env = {key: os.environ.get(key) for key in (
+            'SPINE_DATABASE_URL', 'SPINE_TENANT_ID', 'SPINE_SESSION_SECRET')}
+        def restore_environment():
+            for key, value in old_env.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+        cls.addClassCleanup(restore_environment)
+        # The TestClient's process IS this process, so the routes read the
+        # same database the worker beats against. A FIXED signing secret
+        # makes sign-in deterministic (`test_console_approve.py`'s protocol).
+        os.environ["SPINE_DATABASE_URL"] = TEST_DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.addClassCleanup(cls.client.close)
+        cls.conn = psycopg.connect(TEST_DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            cls.ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (C2-1)',"
+                "'2026-08-13','the living-loop campus')", (RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (T1, RELEASE, cls.ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"arc-delta"}'))
+            for node, kind, label in ((HALL, "space", "Loop Hall"),
+                                      (ANNEX, "space", "Loop Annex"),
+                                      (DESK, "duty_seat", "Loop Facilities")):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,%s,%s,'asserted_fact',"
+                    "'{\"source_document\":\"plan.pdf\"}')",
+                    (T1, RELEASE, cls.ontology, node, kind, label))
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) VALUES "
+                "(%s,%s,%s,'route_to',%s,%s,'asserted_fact',"
+                "'{\"source_document\":\"plan.pdf\"}',"
+                "'{\"issue_class\":\"utility.electric_power\"}')",
+                (T1, RELEASE, cls.ontology, HALL, DESK))
+            for ref in (WREN, OKAFOR, NADIA, TAM):
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                    "entity_ref, relation, valid_from, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
+                    "'sis.housing',%s,%s)",
+                    (T1, ref, HALL, NOW - timedelta(days=30),
+                     NOW - timedelta(hours=1), NOW))
+                cur.execute(
+                    "INSERT INTO spine.member_contacts (tenant_id, "
+                    "member_ref, channel, endpoint, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
+                    "%s,%s)",
+                    (T1, ref, EP[ref], NOW - timedelta(hours=1), NOW))
+            # **THE CAMPUS'S OWN CLOCK (Q-31), and it is a FIXTURE fact
+            # like the roster.** `run_send` REFUSES to evaluate the
+            # ratified quiet-hours window without it — *"refusing to send
+            # a holdable notice on a guessed clock"* — which is the
+            # system being right: activation configures this, not a
+            # default. Measured live while writing the held leg below,
+            # which could not hold a row until the campus had a clock.
+            cur.execute("UPDATE spine.tenants SET timezone = %s "
+                        "WHERE tenant_id = %s",
+                        ("America/Los_Angeles", T1))
+            # §5.5 step 4 — the resident who DECLARED that this building
+            # blocks them. The most-at-risk mark is the person's own
+            # statement about their own life, never our assignment.
+            cur.execute(
+                "INSERT INTO spine.declared_dependencies (tenant_id, "
+                "member_ref, target_ref, target_kind, relation, placed_at) "
+                "VALUES (%s,%s,%s,'space','depends on it',%s)",
+                (T1, WREN, HALL, NOW - timedelta(days=5)))
+        # ⓪ …and the resident who texted STOP, long before any of this —
+        # HER OWN ACT, through the route she would really use.
+        stopped = cls.client.post("/webhooks/sms/inbound",
+                                  json={"from_number": EP[NADIA],
+                                        "body": "STOP"})
+        assert stopped.status_code == 200, stopped.text
+        assert stopped.json()["disposition"] == "consent", stopped.text
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        # Database/process/container teardown belongs to the reviewed launcher.
+
+    # ── the seams the worker takes, and NOTHING else ────────────────────
+    def _understanding(self, urgency="elevated"):
+        """The bundle `run_pipeline` demands and the worker may not invent.
+
+        The breaker is the DURABLE one, built from the DSN exactly as
+        `api/app.py` builds it (Q-14) — a fresh in-memory breaker per call
+        is structurally always-closed, which is the hole the interstitial
+        debt tripwire named.
+        """
+        def call(step, prompt, on_progress):
+            # **`on_progress()` WAS TRIED HERE AND MEASURED WORTHLESS —
+            # recorded so the next hand does not re-spend the hour.** 33 of
+            # this suite's 37 `call` stubs open with it, and this one does
+            # not, which reads like the bug. It is not. `_wait_alive`
+            # re-arms on a progress report, but ONE report buys exactly ONE
+            # more 4.0s window measured from that report — and a stub
+            # reports at spawn+ε, so the gain is ε. DRIVEN 2026-08-19:
+            # stalling u1 4.5s inside its own thread is RED with this line
+            # and RED without it, identically. The real dependence is on
+            # §5.1's 4.0s `first_progress` budget being met by a local
+            # stub on a host that may deschedule it, and no line in this
+            # witness can own that. `_notice_of` below now NAMES that case
+            # instead of unpacking None; the budget question itself is
+            # production law and is the founder's.
+            # `urgency` is a KNOB because Q-32's quiet-hours band and
+            # Q-38's opt-out band are different widths: `elevated`
+            # OVERRIDES quiet hours (measured — the held leg below went RED
+            # on exactly this), and `routine` is the class a campus's night
+            # actually holds. The stub answers the same way for everything
+            # else.
+            answer = _confident(step)
+            return {**answer, "urgency": urgency} if step == "u4" else answer
+
+        return worker.Understanding(
+            call=call,
+            # P-1's seam shape (`A40-PROMPT-RAT 2026-08-15`), with the
+            # connection bound first: a SCRIPTED prompt, because this
+            # witness keys a fake provider's answers to the step and not to
+            # the founder's text. `test_prompts` drives his real builder.
+            prompts_for=_scripted_prompt,
+            model_for=lambda step: ("stub-model", "v0"),
+            taxonomy_release="issue-taxonomy/v0",
+            window_at=lambda now: "business_hours",
+            health=DbProviderHealth(
+                lambda: psycopg.connect(TEST_DSN, autocommit=True)))
+
+    def _beat(self, *, wire=None, understanding=True, sign=None,
+              urgency="elevated"):
+        """ONE beat of the real worker, on a real autocommit connection —
+        the same shape `run_forever` gives it."""
+        return worker.beat(
+            self.conn, tenant_id=T1, adapter=wire,
+            understanding=(self._understanding(urgency) if understanding
+                           else None),
+            sign=sign, now=NOW, draft_dsn=TEST_DSN)
+
+    def _approval_body(self, notice_id, body):
+        """Use the real reason/actor review; retain the original v1 artifact."""
+        review = self.client.post(
+            f"/api/console/notices/{notice_id}/approval-review",
+            json={"reason": body["reason"]})
+        self.assertEqual(review.status_code, 200, review.text)
+        self.assertEqual(review.json()["format"], "notice-approval-action-review/v1")
+        return {**body, "action_commitment": review.json()["commitment"]}
+
+    def _freeze_body(self, target, body):
+        """The actual campus switch review precedes the unchanged human act."""
+        review = self.client.post(target + "-review", json=body)
+        self.assertEqual(review.status_code, 200, review.text)
+        self.assertEqual(review.json()["format"], "campus-send-review/v1")
+        return {**body, "review_commitment": review.json()["commitment"]}
+
+    @contextlib.contextmanager
+    def _expiry_commit_refusal(self, notice_id):
+        """Observe the real PostgreSQL exception; replace no product callable."""
+        seen = []
+        old_trace = sys.gettrace()
+        self.assertIsNone(old_trace, "The expiry observer requires an unused trace hook.")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, expiry<now(), card_id FROM spine.notices "
+                        "WHERE tenant_id=%s AND notice_id=%s", (T1, notice_id))
+            before = cur.fetchone()
+            self.assertEqual(before[:2], ('notice_active', True))
+            cur.execute("SELECT delivery_id FROM spine.delivery_projections "
+                        "WHERE tenant_id=%s AND notice_id=%s AND state='queued' "
+                        "ORDER BY delivery_id", (T1, notice_id))
+            expected = [row[0] for row in cur.fetchall()]
+            self.assertTrue(expected, "The expiry fault requires actual queued deliveries.")
+            cur.execute("INSERT INTO spine.living_loop_expiry_fault "
+                        "(tenant_id,notice_id,expected_delivery_ids) VALUES(%s,%s,%s)",
+                        (T1, notice_id, expected))
+        def observe(frame, event, arg):
+            if event == 'exception' and frame.f_code is worker._expire.__code__:
+                exc = arg[1]
+                if isinstance(exc, psycopg.Error):
+                    seen.append((exc.sqlstate, exc.diag.message_primary))
+            return observe
+        try:
+            sys.settrace(observe)
+            yield
+        finally:
+            installed = sys.gettrace()
+            sys.settrace(old_trace)
+            with self.conn.cursor() as cur:
+                cur.execute("DELETE FROM spine.living_loop_expiry_fault "
+                            "WHERE tenant_id=%s AND notice_id=%s", (T1, notice_id))
+            self.assertIs(installed, observe, "Expiry observer was replaced or removed.")
+        self.assertEqual(seen, [('PX942', 'Fictional LivingLoop expiry commit refusal')])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE tenant_id=%s AND notice_id=%s",
+                        (T1, notice_id))
+            self.assertEqual(cur.fetchone()[0], 'notice_active')
+            cur.execute("SELECT delivery_id FROM spine.delivery_projections "
+                        "WHERE tenant_id=%s AND notice_id=%s AND state='queued' "
+                        "ORDER BY delivery_id", (T1, notice_id))
+            self.assertEqual([row[0] for row in cur.fetchall()], expected)
+        self.assertNotIn('notice.expired', self._chain(str(before[2])))
+
+    # ── reads a witness is allowed (no organ is driven by any of these) ──
+    def _card_state(self, card_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, resolve FROM spine.cards "
+                        "WHERE card_id = %s", (card_id,))
+            return cur.fetchone()
+
+    def setUp(self):
+        """**EVERY TEST STARTS FROM A STATED BREAKER, NOT AN INHERITED ONE.**
+
+        `spine.provider_health` is ONE ROW keyed by provider — not by
+        tenant, not by card, not by test — and the durable breaker this
+        witness builds reads it. Two tests here deliberately drive the
+        provider into failure (`test_a_DEAD_WIRE…`, `test_a_MALFORMED…`),
+        and `_close_the_circuit` already existed for exactly that reason:
+        its docstring says *"the dead-wire witness's failures land in this
+        same row — across two tests, two bundles and two connections"*.
+
+        **BUT ONLY TWO OF THE FOURTEEN TESTS CALLED IT, EACH DEFENDING
+        ITSELF, AND `test_an_EXPIRED_APOLOGY…` SITS IN THE GAP** — position
+        5, immediately after both dirtying tests, defending nothing. On a
+        fast machine that gap is invisible: the window holds one bad
+        outcome against `min_samples: 4`, so the circuit never opens and
+        the test passes. MEASURED HERE 2026-08-19: `outcomes=1 bad=1`,
+        breaker closed, 0 admit refusals, green every time.
+
+        **CI FOUND IT ON FOREIGN HARDWARE THE SAME DAY.** On a slower
+        runner more failures land inside the rolling window of 10, the
+        circuit OPENS, and `open_seconds: 30` outlives the test that
+        opened it — so the next pass abstained `breaker_open`, drafted
+        nothing, and `_notice_of` returned None into an unpack:
+        `TypeError: cannot unpack non-iterable NoneType object`. A green
+        that depended on the machine being fast is a green about the
+        machine.
+
+        Closing it HERE rather than adding a third call site is the whole
+        point: a shared global that each test must remember to defend
+        against will be forgotten again by the next test somebody adds.
+        The two existing explicit calls stay — they are load-bearing
+        WITHIN their tests, after work that dirties the row again.
+
+        This weakens nothing. No test here asserts anything about
+        inheriting another test's circuit; the two that care about the
+        breaker state set it themselves, in the open.
+        """
+        self._close_the_circuit()
+
+    def _notice_of(self, card_id, harm=False):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT notice_id, state FROM spine.notices WHERE "
+                        "tenant_id=%s AND card_id=%s AND harm_correction=%s "
+                        "ORDER BY created_at DESC LIMIT 1",
+                        (T1, card_id, harm))
+            row = cur.fetchone()
+            # **A DEGRADED PASS MUST NOT ARRIVE AS `TypeError`.** Eight of
+            # this file's ten call sites UNPACK this pair, so a missing
+            # notice reached CI as `cannot unpack non-iterable NoneType
+            # object` — a sentence that names the witness's syntax and not
+            # one word of the cause. `None` is legitimate exactly once here
+            # (a card the beat has not drafted for YET — the `assertIsNone`
+            # in `test_ONE_INCIDENT…`, while the card is still `received`;
+            # a line NUMBER here would rot the first time anyone edits
+            # above it, as this comment's own first draft did), and it is
+            # never legitimate once the card is in `triage_review`: that
+            # is §5.9's `pipeline_abstain`, the machine saying it could not
+            # understand and handing the card to a person. So say THAT,
+            # with the sealed causes that explain it, and leave the
+            # `assertIsNone` leg untouched.
+            if row is None:
+                cur.execute("SELECT base FROM spine.cards WHERE "
+                            "tenant_id=%s AND card_id=%s", (T1, card_id))
+                base = (cur.fetchone() or [None])[0]
+                if base == "triage_review":
+                    cur.execute(
+                        "SELECT literal, payload->'cause' FROM spine.events "
+                        "WHERE tenant_id=%s AND card_id=%s AND literal LIKE "
+                        "'understand.%%' ORDER BY seq", (T1, card_id))
+                    raise AssertionError(
+                        f"NO NOTICE WAS DRAFTED because the understanding "
+                        f"pass ABSTAINED and the card went to "
+                        f"`triage_review` (§5.9 pipeline_abstain) — this is "
+                        f"the machine handing a card to a human, not a "
+                        f"missing row. Sealed: {cur.fetchall()!r}")
+            # str, because every id this witness hands back goes into a
+            # JSON body or is compared against one the routes returned.
+            return (str(row[0]), row[1]) if row else None
+
+    def _rows(self, notice_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT recipient_ref, state, detail FROM "
+                        "spine.delivery_projections WHERE tenant_id=%s AND "
+                        "notice_id=%s ORDER BY recipient_ref", (T1, notice_id))
+            return {m: (s, d) for m, s, d in cur.fetchall()}
+
+    def _chain(self, card_id=None):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT literal FROM spine.events WHERE tenant_id=%s "
+                + ("AND card_id=%s " if card_id else "")
+                + "ORDER BY seq",
+                (T1, card_id) if card_id else (T1,))
+            return [lit for (lit,) in cur.fetchall()]
+
+    def _sign_in(self, handle=SEAT):
+        self.client.cookies.clear()
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": handle, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def _report(self, text):
+        r = self.client.post("/api/reports",
+                             json={"reporter_ref": "wren@example.edu",
+                                   "content_text": text})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["disposition"], "admitted", r.text)
+        return r.json()["card_id"]
+
+    # ── THE STORY ───────────────────────────────────────────────────────
+    def test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS(self):
+        # ── ① A MEMBER REPORTS. The last organ call this file makes is the
+        # member's own POST; everything after it is a beat or a ceremony.
+        card = self._report("The whole hall lost power tonight and the "
+                            "outlets in every room are dead.")
+        self.assertEqual(self._card_state(card), ("received", "none"))
+        self.assertIsNone(self._notice_of(card),
+                          "a notice existed before any beat ran")
+
+        # ── ② BEAT 1 — the worker understands, routes and drafts. NOTHING
+        # in this file called the pipeline: the trigger is the card's own
+        # state, which is why neither organ has an HTTP route.
+        b1 = self._beat(wire=FakeWire())
+        self.assertEqual(b1["errors"], {}, f"beat 1 reported errors: {b1}")
+        self.assertEqual(b1["understanding"]["understood"], 1)
+        self.assertEqual(b1["understanding"]["drafted"], 1,
+                         "the beat understood a card and drafted nothing — "
+                         "the loop stops one organ short of the human")
+        # THE WHOLE §5.9 WALK, UNDER ONE BEAT: `received` →
+        # `understanding` (the pipeline's CAS) → `triaged`
+        # (`pipeline_complete`) → `active` with the resolve track OPEN
+        # (`routing_success`: *"triaged → active, tracks open at
+        # owner_assigned"*). Four state moves, no hand on any of them.
+        self.assertEqual(self._card_state(card), ("active", "owner_assigned"),
+                         "the card did not walk §5.9 under its own beat — "
+                         "these moves are nobody's to make by hand")
+        notice, state = self._notice_of(card)
+        self.assertEqual(state, "draft",
+                         "THE MACHINE APPROVED ITS OWN DRAFT — the one "
+                         "invariant the whole product turns on")
+        self.assertEqual(
+            self._beat(wire=FakeWire())["understanding"]["understood"], 0,
+            "the second beat re-understood a card that had already moved — "
+            "a beat that re-walks its own work would seal a second "
+            "assessment and draft a second notice to the same people")
+
+        # ── ③ SIGN — the witnessed human, through hold-to-sign's own route.
+        self.client.cookies.clear()
+        blind = self.client.post(f"/api/console/notices/{notice}/approve",
+                                 json={"reason": "no session"})
+        self.assertEqual(blind.status_code, 401,
+                         "an UNWITNESSED caller approved a notice")
+        self._sign_in()
+        signed = self.client.post(
+            f"/api/console/notices/{notice}/approve",
+            json=self._approval_body(notice, {"review_commitment": self.client.get(
+                f"/api/console/notices/{notice}/approval-review"
+            ).json()["commitment"], "reason": "the outage affects every Loop Hall resident"}))
+        self.assertEqual(signed.status_code, 200, signed.text)
+        self.assertEqual(signed.json()["approved_by"], SEAT)
+
+        # ── ④ BEAT 2 — the worker ARMS what a human approved, drains §5.7's
+        # rail, sweeps the last inch and folds the chain. Four people, three
+        # outcomes, and NOBODY IS SILENTLY DROPPED.
+        wire = FakeWire(refuse={EP[WREN]})
+        b2 = self._beat(wire=wire)
+        self.assertEqual(b2["errors"], {}, f"beat 2 reported errors: {b2}")
+        self.assertEqual(b2["dispatch"]["armed"], 1,
+                         "the beat armed nothing for an APPROVED notice — "
+                         "nothing in `packages/` arms an ordinary notice, so "
+                         "a worker that does not arm has nothing to drain "
+                         "and the loop stops dead at the signature")
+        self.assertEqual(b2["dispatch"]["refused"], [])
+        self.assertEqual(
+            [(d["accepted"], d["failed"], d["suppressed"])
+             for d in b2["dispatch"]["dispatched"]], [(2, 1, 1)],
+            f"the beat's own tally is not two reached, one failed, one "
+            f"withheld: {b2['dispatch']}")
+        self.assertEqual(sorted(wire.sent), sorted([EP[OKAFOR], EP[TAM]]),
+                         "the bytes went somewhere the tally does not admit")
+        rows = self._rows(notice)
+        self.assertEqual(rows[OKAFOR][0], "gateway_accepted")
+        self.assertEqual(rows[WREN][0], "failed",
+                         "a carrier refusal must land as failed, never "
+                         "dressed as delivered")
+        self.assertEqual(
+            rows[NADIA], ("endpoint_suppressed", "opted_out"),
+            "the member who said STOP has no honest row")
+        # THE LAST INCH OPENED ON THE SAME BEAT, and the seat can read it.
+        self.assertEqual(b2["last_inch"]["opened"], 2,
+                         f"the sweep did not open the two owed tasks: "
+                         f"{b2['last_inch']}")
+        self._sign_in()
+        queue = self.client.get("/api/console/escalations")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        listed = queue.json()["escalations"]
+        self.assertTrue(listed[0]["high_need"],
+                        "the most-at-risk person is not what the seat meets "
+                        "first")
+        self.assertEqual(listed[0]["member_ref"], WREN)
+        self.assertEqual(listed[0]["reason"], "channel_failed",
+                         "a dead channel is not a clock that ran out (R6)")
+        # AND THE BEAT FOLDED ITS OWN WORK INTO THE CHAIN.
+        self.assertGreater(b2["chain"]["sealed"], 0)
+        self.assertEqual(b2["chain"]["quarantined"], 0)
+        self.assertEqual(b2["chain"]["anchoring"], "unconfigured",
+                         "the beat claimed to anchor with no TSA configured")
+        chain = self._chain(card)
+        for literal in ("report.received", "understand.pipeline_completed",
+                        "route.resolved", "notice.approved",
+                        "notice.dispatched", "restore_reach.opened"):
+            self.assertIn(literal, chain,
+                          f"the folded chain does not carry {literal!r} — "
+                          f"the beats moved the story and the record does "
+                          f"not show it ({chain})")
+
+        # ── ⑤⑥ THE FREEZE — thrown mid-story, through the route, and the
+        # NEXT BEAT's sends stop at the fence. A second report gives the
+        # worker something to carry into the frozen campus.
+        second = self._report("The hall is dark again and the lifts are "
+                              "out on the east side.")
+        b3 = self._beat(wire=FakeWire())
+        self.assertEqual(b3["understanding"]["drafted"], 1)
+        followup, _ = self._notice_of(second)
+        self._sign_in()
+        self.assertEqual(
+            self.client.post(f"/api/console/notices/{followup}/approve",
+                             json=self._approval_body(followup, {"review_commitment": self.client.get(
+                f"/api/console/notices/{followup}/approval-review"
+            ).json()["commitment"], "reason": "the repair window is set and "
+                                             "the hall must be told"})
+                             ).status_code, 200)
+        thrown = self.client.post(
+            "/api/console/send-posture/freeze",
+            json=self._freeze_body('/api/console/send-posture/freeze', {"reason": "a burst main in the west quad — stop every "
+                            "send until the crews report"}))
+        self.assertEqual(thrown.status_code, 200, thrown.text)
+        self.assertEqual(thrown.json()["format"], "campus-send-result/v1")
+        self.assertFalse(thrown.json()["posture"]["sends_open"])
+        frozen_wire = FakeWire()
+        b4 = self._beat(wire=frozen_wire)
+        self.assertEqual(b4["errors"], {},
+                         "a FROZEN campus killed the beat — a refusal is not "
+                         "an error, and the chain must keep folding while "
+                         "the sends are stopped")
+        self.assertEqual(frozen_wire.sent, [],
+                         "bytes left a FROZEN campus — the switch the "
+                         "console throws is not the one that governs the "
+                         "worker's sends")
+        self.assertEqual(len(b4["dispatch"]["refused"]), 1,
+                         f"the frozen beat did not report its refusal: "
+                         f"{b4['dispatch']}")
+        self.assertIn("FREEZE", b4["dispatch"]["refused"][0]["refused"],
+                      "the refusal does not name the FREEZE, so the operator "
+                      "who threw the switch would be told only that "
+                      "something went stale")
+        self.assertEqual(b4["dispatch"]["dispatched"], [])
+
+        # ── ⑦ THE LIFT, and the very next beat carries what the freeze held.
+        lifted = self.client.post(
+            "/api/console/send-posture/freeze/lift",
+            json=self._freeze_body('/api/console/send-posture/freeze/lift', {"reason": "the main is capped and the crews are clear"}))
+        self.assertEqual(lifted.status_code, 200, lifted.text)
+        thawed = FakeWire()
+        b5 = self._beat(wire=thawed)
+        self.assertEqual(b5["dispatch"]["armed"], 0,
+                         "the beat armed a SECOND item for a notice already "
+                         "on the rail — the refused item must survive the "
+                         "freeze, not be duplicated by it")
+        self.assertEqual(
+            sorted(thawed.sent),
+            sorted([EP[OKAFOR], EP[WREN], EP[TAM]]),
+            "the lift did not re-open the fence — or the member who said "
+            "STOP was reached by the follow-up")
+
+        # ── ⑧ THE CORRECTION — a named human says our guidance harmed
+        # people, through the route that had never existed. It STAGES; only
+        # a beat can seal it.
+        ledger = self.client.get(f"/api/console/cards/{card}/ledger")
+        self.assertEqual(ledger.status_code, 200, ledger.text)
+        approved_event = [e["event_id"] for e in ledger.json()["entries"]
+                          if e["literal"] == "notice.approved"][0]
+        self.client.cookies.clear()
+        self.assertEqual(
+            self.client.post(f"/api/console/cards/{card}/corrections",
+                             json={"reason": "x",
+                                   "corrects_event_id": approved_event,
+                                   "harmed_recipients": [NADIA]}
+                             ).status_code, 401,
+            "an UNWITNESSED caller corrected the institution's own record — "
+            "and the name it seals becomes a confession's APPROVER")
+        self._sign_in()
+        named = self.client.post(
+            f"/api/console/cards/{card}/corrections",
+            json={"reason": "the notice named the wrong wing; residents were "
+                            "sent toward the closed stair",
+                  "corrects_event_id": approved_event,
+                  "corrects_notice_id": notice,
+                  "harmed_recipients": [NADIA, OKAFOR],
+                  "actor_ref": "somebody-else"})
+        self.assertEqual(named.status_code, 422,
+                         "a body NAMED the human answering for the harm and "
+                         "was not refused — that name becomes the approver "
+                         "of a send to the people it names")
+        corrected = self.client.post(
+            f"/api/console/cards/{card}/corrections",
+            json={"reason": "the notice named the wrong wing; residents were "
+                            "sent toward the closed stair",
+                  "corrects_event_id": approved_event,
+                  "corrects_notice_id": notice,
+                  "harmed_recipients": [NADIA, OKAFOR]})
+        self.assertEqual(corrected.status_code, 200, corrected.text)
+        self.assertTrue(corrected.json()["harm_correction"],
+                        "a correction NAMING harmed people was recorded as "
+                        "an ordinary one")
+        self.assertEqual(corrected.json()["issued_by"], SEAT)
+
+        # ── ⑨ BEAT 6 SEALS THE NAMING. Until it does the correction is
+        # STAGED, and `authorize_confession_send` refuses a naming nobody
+        # can verify — so the confession door cannot even be shown the id.
+        # This is the loop working: the human names, the machine seals, the
+        # human then chooses how long the apology stands.
+        self.assertEqual(
+            [e for e in self.client.get(
+                f"/api/console/cards/{card}/ledger").json()["entries"]
+             if e["literal"] == "correction.issued"], [],
+            "a STAGED correction is already readable as a sealed event — "
+            "the confession could then be authorized against a naming the "
+            "chain does not carry")
+        premature = self.client.post(
+            f"/api/console/cards/{card}/confessions",
+            # **THE EXPIRY IS WALL-CLOCK RELATIVE, and it MUST be.** `NOW` is
+            # the rehearsal's own date IN THE PAST (0051's freshness trigger
+            # refuses a future `as_of`, which is why it is), and a confession
+            # expiry is the one value on this route that is a promise about
+            # the FUTURE: `console_confess`'s first guard is
+            # `body.expiry <= now()` → 422. `NOW + 2 days` was in the future
+            # when this was written and stopped being so at 2026-08-14T14:00Z,
+            # from which moment this witness measured the EXPIRY guard instead
+            # of the flat 404 it exists for. It did not go quiet: it went
+            # RED, which is how it was found — the fuse was silent, the
+            # detonation was not. Every other confession in
+            # this file already computes its expiry from `datetime.now`; this
+            # one did not, and the assertion below is what noticed.
+            json={"correction_event_id": approved_event,
+                  "expiry": (datetime.now(timezone.utc)
+                             + timedelta(days=2)).isoformat()})
+        self.assertEqual(premature.status_code, 404,
+                         "the console confessed against a notice.approved "
+                         "event as though it were a correction")
+        b6 = self._beat(wire=FakeWire())
+        self.assertGreater(b6["chain"]["sealed"], 0)
+        correction_event = [
+            e["event_id"] for e in
+            self.client.get(f"/api/console/cards/{card}/ledger").json()[
+                "entries"] if e["literal"] == "correction.issued"][0]
+
+        # ── ⑩ THE CONFESSION — authorized by a named human, at the seat,
+        # with the expiry §5.6 requires and nothing may default. **A
+        # DIFFERENT SEAT SIGNS IN HERE**, which is what makes the approver
+        # assertion below a real one: `ops-lead` seats the clock, and the
+        # apology still flies under the name of the human who NAMED the
+        # harm. (Whether one operator may seat the clock on a colleague's
+        # confession is canon's question, flagged §11 on the route; what
+        # this witness holds is that nobody can move the NAME.)
+        self._sign_in(OTHER_SEAT)
+        # **THE SMUGGLE LOOP — `extra="forbid"` is the guard that keeps a
+        # caller from naming the human an apology flies under, and a guard
+        # without a witness is a claim.** Five fields, each the name a
+        # different layer of this system uses for "who did it", plus
+        # `reason` (which C1b takes from the SEALED correction and must
+        # never be re-supplied here). Every one must be REFUSED — never
+        # silently dropped, which is the re-attribution the covenant
+        # distrusts.
+        for smuggled in ("approver_ref", "actor_ref", "approved_by",
+                         "operator", "reason"):
+            probe = self.client.post(
+                f"/api/console/cards/{card}/confessions",
+                json={"correction_event_id": correction_event,
+                      "expiry": (datetime.now(timezone.utc)
+                                 + timedelta(days=2)).isoformat(),
+                      smuggled: "somebody-else"})
+            self.assertEqual(
+                probe.status_code, 422,
+                f"the confession door accepted a body carrying "
+                f"{smuggled!r} — a caller can name the human an apology to "
+                f"harmed people is sent under, or replace the words the "
+                f"correction sealed")
+        self.assertEqual(
+            self.client.post(
+                f"/api/console/cards/{card}/confessions",
+                json={"correction_event_id": correction_event,
+                      "expiry": (NOW - timedelta(days=1)).isoformat()}
+            ).status_code, 422,
+            "an apology was authorized with an expiry already in the past")
+        confessed = self.client.post(
+            f"/api/console/cards/{card}/confessions",
+            json={"correction_event_id": correction_event,
+                  "expiry": (datetime.now(timezone.utc)
+                             + timedelta(days=2)).isoformat()})
+        self.assertEqual(confessed.status_code, 200, confessed.text)
+        self.assertEqual(
+            confessed.json()["approved_by"], SEAT,
+            "the confession's approver is not the human who NAMED the harm "
+            "— C1b binds the correction's own actor, read back out of the "
+            "sealed chain, and no session may supply it")
+        self.assertEqual(
+            confessed.json()["authorized_by"], OTHER_SEAT,
+            "the route did not report the seat that actually authorized "
+            "this, so a reader could not tell the two humans apart")
+        again = self.client.post(
+            f"/api/console/cards/{card}/confessions",
+            json={"correction_event_id": correction_event,
+                  "expiry": (datetime.now(timezone.utc)
+                             + timedelta(days=2)).isoformat()})
+        self.assertEqual(again.status_code, 409,
+                         "one sealed correction was confessed TWICE — the "
+                         "harmed person gets the same apology twice, past "
+                         "their live STOP twice (0087)")
+
+        # ── ⑪ BEAT 7 drives the apology to the wire, and R1 BITES THERE:
+        # a harm_correction NEVER transmits through a live STOP. The machine
+        # binds its own power where it feels most righteous.
+        confession, _ = self._notice_of(card, harm=True)
+        c_wire = FakeWire()
+        b7 = self._beat(wire=c_wire)
+        self.assertEqual(b7["errors"], {}, f"beat 7 reported errors: {b7}")
+        self.assertEqual(b7["dispatch"]["armed"], 0,
+                         "the beat armed a SECOND rail item for a confession "
+                         "that armed its own — the harmed person would be "
+                         "apologized to twice")
+        self.assertEqual(
+            c_wire.sent, [EP[OKAFOR]],
+            "R1 VIOLATED: the harm_correction transmitted through a live "
+            "STOP. A person who revoked consent was messaged anyway by the "
+            "one class that feels most righteous about doing it")
+        self.assertEqual(self._rows(confession)[NADIA],
+                         ("endpoint_suppressed", "opted_out"),
+                         "the refused confession left no honest row")
+        # …and the obligation to her did not vanish with the refusal: the
+        # SAME beat opened the task a named human must carry by hand.
+        self._sign_in()
+        owed = {(e["notice_id"], e["member_ref"])
+                for e in self.client.get(
+                    "/api/console/escalations").json()["escalations"]}
+        self.assertIn(
+            (confession, NADIA), owed,
+            "the suppressed CONFESSION opened no task — the apology stops at "
+            "the STOP and no human is told it is owed, which is the silent "
+            "drop R1 exists to prevent")
+
+        # ── THE ANCHOR'S CADENCE — anchor what is not yet anchored, and
+        # nothing on the beat after. (The token is a FAKE signer's: what is
+        # witnessed here is the worker's rule, never the timestamp — a real
+        # RFC-3161 token is `test_proof_verify.py`'s subject.)
+        signed_cards = []
+        b8 = self._beat(wire=FakeWire(),
+                        sign=lambda q: signed_cards.append(q) or b"fake-token")
+        self.assertEqual(b8["chain"]["anchoring"], "on")
+        self.assertEqual(b8["chain"]["anchored"], 2,
+                         "the beat did not anchor exactly the two cards "
+                         "carrying unanchored folded events")
+        b9 = self._beat(wire=FakeWire(), sign=lambda q: b"fake-token")
+        self.assertEqual(b9["chain"]["anchored"], 0,
+                         "the beat re-anchored a card with nothing new — a "
+                         "cadence that re-signs an unchanged card burns a "
+                         "TSA request per beat, forever")
+
+        # ── THE FAILURE LEGS ───────────────────────────────────────────
+        # AN ORGAN DIES INSIDE THE WORKER. The beat must SURVIVE, report it
+        # honestly, and keep folding: a campus whose chain stopped because
+        # one sweep raised would be a worse machine than one that says so.
+        real_sweep = worker.open_restore_reach_tasks
+        try:
+            worker.open_restore_reach_tasks = _boom
+            self._report("A third report, so the beat has work to fold.")
+            hurt = self._beat(wire=FakeWire())
+        finally:
+            worker.open_restore_reach_tasks = real_sweep
+        self.assertIn("last_inch", hurt["errors"],
+                      "an organ raised inside the beat and the beat did not "
+                      "say so")
+        self.assertIn("RuntimeError", hurt["errors"]["last_inch"])
+        self.assertNotIn("chain", hurt["errors"])
+        self.assertGreater(
+            hurt["chain"]["sealed"], 0,
+            "one organ's failure stopped the chain from folding — the beat "
+            "is not isolated, it is a chain of single points of failure")
+        self.assertEqual(hurt["understanding"]["understood"], 1,
+                         "the organs BEFORE the failure did not run")
+
+        # A STOP ASKED FOR BETWEEN ORGANS is honored between organs, and
+        # nothing new is started.
+        worker._STOPPING = True
+        try:
+            stopped = self._beat(wire=FakeWire())
+        finally:
+            worker._STOPPING = False
+        self.assertEqual(
+            stopped["stopped_before"],
+            ["understanding", "lifecycle", "dispatch", "last_inch", "chain",
+             # The sixth organ (2026-08-27): it carries a human's
+             # ratification onward, and it honours a stop like every
+             # sibling. Its place in this list is the whole assertion —
+             # an organ added without landing here would be an organ a
+             # stopping worker could still start.
+             "ratified",
+             # organ 7 (2026-08-27): floor 4's clock over waiting — last
+             # of the card-moving organs, because it measures what the
+             # beat's own organs left waiting.
+             "stale",
+             # organ 8 (2026-08-28): the page lane — it only READS what
+             # organ 7 left, and it honours a stop like every sibling.
+             "page"],
+            "a stopping worker started organs anyway")
+        self.assertEqual(stopped["errors"], {})
+
+    def test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it(self):
+        """**THE ARC-δ DOOR'S P1, REPRODUCED — a defect the heartbeat made
+        reachable and the heartbeat therefore owes a fence for.**
+
+        Driven live by the door: a confession authorized with a THREE-SECOND
+        expiry, held by a campus freeze, lifted after the clock passed —
+        and the next beat SENT it (`sent=['+1555…']`), then parked the
+        notice `notice_active` carrying a past expiry forever. Neither
+        `current_epoch` nor `verify_hold_epoch` had an expiry leg (§5.7
+        enumerates revocation · freeze · cap · release, and §5.6's triad
+        expiry is not on that list), and `expire_due_notices` had zero
+        production callers.
+
+        Two shapes, because the cure is two disjoint halves:
+
+          * **the FENCE** — an `approved` notice past its clock is refused
+            at the claim, naming the expiry. This is the sharper of the two
+            at T0: with no adapter configured the beat drives nothing, so
+            authorized sends ACCUMULATE on the rail and are claimed the day
+            a wire is wired — hours or days after their clocks ran out.
+          * **the SWEEPER** — a `notice_active` notice past its clock is
+            ENDED, so the refusal is a brief window and not a permanent
+            strand. The fence cannot do this half (it refuses, it does not
+            end) and the sweeper cannot do the other (it only sweeps
+            `notice_active`, and an accumulated notice is still `approved`).
+        """
+        card = self._report("The annex lost power and the lifts are out.")
+        self._beat(wire=FakeWire())                       # understand+draft
+        notice, _ = self._notice_of(card)
+        self._sign_in()
+        self.assertEqual(
+            self.client.post(f"/api/console/notices/{notice}/approve",
+                             json=self._approval_body(notice, {"review_commitment": self.client.get(
+                f"/api/console/notices/{notice}/approval-review"
+            ).json()["commitment"], "reason": "the annex must be told"})
+                             ).status_code, 200)
+        # A beat to ARM · DISPATCH · FOLD: the correction below can only
+        # point at a SEALED event, and the sweeper's half needs this notice
+        # to actually reach `notice_active` the way a real one does.
+        self._beat(wire=FakeWire())
+        ledger = self.client.get(f"/api/console/cards/{card}/ledger")
+        approved_event = [e["event_id"] for e in ledger.json()["entries"]
+                          if e["literal"] == "notice.approved"][0]
+        self.client.post(
+            f"/api/console/cards/{card}/corrections",
+            json={"reason": "the annex notice sent people to a locked bay",
+                  "corrects_event_id": approved_event,
+                  "corrects_notice_id": notice,
+                  "harmed_recipients": [OKAFOR]})
+        self._beat(wire=FakeWire())                       # fold the naming
+        correction_event = [
+            e["event_id"] for e in
+            self.client.get(f"/api/console/cards/{card}/ledger").json()[
+                "entries"] if e["literal"] == "correction.issued"][-1]
+
+        # ── THE DOOR'S OWN SHAPE. A three-second apology, authorized
+        # honestly, with NO adapter configured — so the beat cannot send it
+        # and it waits on §5.7's rail exactly as a T0 campus's would.
+        confessed = self.client.post(
+            f"/api/console/cards/{card}/confessions",
+            json={"correction_event_id": correction_event,
+                  "expiry": (datetime.now(timezone.utc)
+                             + timedelta(seconds=3)).isoformat()})
+        self.assertEqual(confessed.status_code, 200, confessed.text)
+        confession, _ = self._notice_of(card, harm=True)
+        held = self._beat(wire=None)                      # T0: no wire
+        self.assertIn("unconfigured", held["dispatch"])
+        time.sleep(4)                                     # the clock passes
+
+        # THE FENCE REFUSES, AND NAMES THE CLOCK. Before the cure this beat
+        # put an expired apology on the wire.
+        late = FakeWire()
+        after = self._beat(wire=late)
+        self.assertEqual(
+            late.sent, [],
+            "AN EXPIRED APOLOGY FLEW: bytes left for a notice whose own "
+            "printed expiry had already passed, so a person was reached "
+            "with guidance the institution had said was over")
+        self.assertEqual(len(after["dispatch"]["refused"]), 1,
+                         f"the beat did not report the refusal: "
+                         f"{after['dispatch']}")
+        self.assertIn("EXPIRED", after["dispatch"]["refused"][0]["refused"],
+                      "the refusal does not name the EXPIRY — the operator "
+                      "would be told only that something went stale, on the "
+                      "one fact a named human set with their own hand")
+        self.assertEqual(after["errors"], {},
+                         "an expired notice killed the beat; a refusal is "
+                         "not an error")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE notice_id=%s",
+                        (confession,))
+            self.assertEqual(cur.fetchone()[0], "approved",
+                             "the refused apology moved state — a refusal "
+                             "is recoverable, never an ending")
+
+        # ── THE SWEEPER'S HALF. An ACTIVE notice past its clock is ENDED by
+        # the beat, on the human's own clock, with that clock as the reason.
+        # (The ordinary notice above is `notice_active` — it dispatched on
+        # the first beat of this method — so a past expiry on it is exactly
+        # what the sweeper is for.)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.notices SET expiry = now() - interval '1 hour' "
+                "WHERE tenant_id=%s AND notice_id=%s AND state='notice_active'",
+                (T1, notice))
+            self.assertEqual(cur.rowcount, 1,
+                             "the fixture's own premise is gone: the notice "
+                             "is not active, so this proves nothing about "
+                             "the sweeper")
+        swept = self._beat(wire=FakeWire())
+        self.assertEqual(swept["lifecycle"]["expired"], 1,
+                         f"the beat left a notice ACTIVE past its own "
+                         f"printed expiry: {swept['lifecycle']}")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE notice_id=%s",
+                        (notice,))
+            self.assertEqual(cur.fetchone()[0], "expired")
+        self.assertIn(
+            "notice.expired", self._chain(card),
+            "the ending was not sealed — a notice that ends outside the "
+            "chain is a state change the record cannot explain")
+
+        # ── THE THIRD LEG: `verify_hold_epoch`, WITH THE SWEEPER DOWN.
+        # The D3 door's own scenario is 400 rows held 21:30→08:00 — and if
+        # the notice's clock passes under that hold, every one of them
+        # would drive at 08:00. In a healthy beat the sweeper ENDS the
+        # notice first and this leg never fires, which is exactly why it
+        # must be witnessed with the sweeper KILLED: organ isolation means
+        # a broken lifecycle organ does NOT stop dispatch, and then this
+        # leg is the only thing between a passed clock and a person's
+        # phone. Defense in depth, proven at the depth.
+        held_card = self._report("The quad lamps are out along the path.")
+        self._beat(wire=FakeWire(), urgency="routine")
+        held_notice, _ = self._notice_of(held_card)
+        self._sign_in()
+        self.assertEqual(
+            self.client.post(f"/api/console/notices/{held_notice}/approve",
+                             json=self._approval_body(held_notice, {"review_commitment": self.client.get(
+                f"/api/console/notices/{held_notice}/approval-review"
+            ).json()["commitment"], "reason": "the path is dark tonight"})
+                             ).status_code, 200)
+        with self.conn.cursor() as cur:
+            # The ratified quiet-hours window, moved to cover the present
+            # moment — `test_cascade_wire.py`'s own fixture idiom. Rows
+            # minted under it are HELD (`queued`, with a future clock).
+            cur.execute("UPDATE spine.send_policy SET value = %s "
+                        "WHERE policy_key = 'quiet_hours'",
+                        ('{"start": "00:00", "end": "23:59"}',))
+        quiet = FakeWire()
+        self._beat(wire=quiet)
+        self.assertEqual(quiet.sent, [],
+                         "the quiet hours did not hold the rows, so there "
+                         "is no HOLD for this leg to be about")
+        with self.conn.cursor() as cur:
+            # The hold ELAPSES (pulling a clock earlier is lawful; 0075
+            # refuses only a push-back) and the notice's own expiry passes
+            # under it — the door's scenario, compressed.
+            cur.execute(
+                "UPDATE spine.delivery_projections SET deferred_until = "
+                "now() - interval '1 minute' WHERE tenant_id=%s AND "
+                "notice_id=%s AND state='queued'", (T1, held_notice))
+            self.assertGreater(cur.rowcount, 0, "no held row to release")
+            cur.execute(
+                "UPDATE spine.notices SET expiry = now() - interval '1 hour' "
+                "WHERE tenant_id=%s AND notice_id=%s", (T1, held_notice))
+        # Fail the actual owned expiry commit after its real writes. The
+        # dispatch and no-send assertions below are unchanged.
+        with self._expiry_commit_refusal(held_notice):
+            morning = FakeWire()
+            out = self._beat(wire=morning)
+        self.assertIn("lifecycle", out["errors"])
+        self.assertEqual(
+            morning.sent, [],
+            "THE MORNING BATCH FLEW FOR AN EXPIRED NOTICE: rows held "
+            "overnight drove after the notice's own clock had passed, with "
+            "the sweeper that would have ended it broken")
+        refused = [r for r in out["dispatch"]["released"]
+                   if "epoch_refused" in r]
+        self.assertEqual(len(refused), 1,
+                         f"the release did not refuse: {out['dispatch']}")
+        self.assertIn("expiry", refused[0]["epoch_refused"],
+                      "the release's refusal does not name the notice's own "
+                      "clock as the reason it stopped")
+
+    def test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA(self):
+        """**§11-A37's second half, ruled C3-2 (THE THIRD COUNCIL
+        2026-08-13): *"the rail's double-arm refusal becomes SCHEMA law"*.**
+
+        Both arming writers were check-then-act with nothing underneath —
+        `_arm_approved`'s `NOT EXISTS` and `authorize_confession_send`'s
+        `EXISTS` each read the rail and then wrote to it in two statements.
+        Migration 0097 puts the fence under both.
+
+        **THE INSERT IS DRIVEN DIRECTLY, BYPASSING BOTH GUARDS, WHICH IS THE
+        ONLY WAY TO WITNESS A SCHEMA.** Calling `_arm_approved` twice proves
+        the python predicate and nothing else — it would stay green with the
+        index dropped, which is exactly the state this migration ends. So
+        this drives the statement a racing second writer would win, and the
+        database is what refuses.
+
+        **AND THE POSITIVE CONTROL IS IN THE SAME TEST, ROLLED BACK.** With
+        the index dropped inside a transaction that is then abandoned, the
+        identical INSERT SUCCEEDS. Without that leg, a `UniqueViolation`
+        raised by some other constraint would read as a pass.
+        """
+        card = self._report("A transformer blew behind the annex loading "
+                            "bay and the corridor lights are out.")
+        self._beat(wire=FakeWire())                       # understand+draft
+        notice, _ = self._notice_of(card)
+        self._sign_in()
+        self.assertEqual(
+            self.client.post(f"/api/console/notices/{notice}/approve",
+                             json=self._approval_body(notice, {"review_commitment": self.client.get(
+                f"/api/console/notices/{notice}/approval-review"
+            ).json()["commitment"], "reason": "the annex must be told"})
+                             ).status_code, 200)
+
+        # ① THE WORKER'S OWN ARM STILL WORKS — the fence must not have made
+        # the ordinary path refuse.
+        armed = worker._arm_approved(self.conn, tenant_id=T1)
+        self.assertEqual(armed, 1, "the worker armed no approved notice — "
+                                   "the index refused the lawful writer")
+        self.assertEqual(self._rail_items(notice), 1)
+
+        # ② A SECOND BEAT'S ARM IS STILL A NO-OP (the guard, doing its job:
+        # the ordinary path never has to meet an exception).
+        self.assertEqual(worker._arm_approved(self.conn, tenant_id=T1), 0)
+        self.assertEqual(self._rail_items(notice), 1)
+
+        # ③ THE RACING WRITER, DRIVEN PAST THE GUARD — SEQUENTIAL.
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            self._arm_directly(notice)
+        self.assertEqual(self._rail_items(notice), 1,
+                         "a second rail item survived the refusal")
+
+        # ④ THE RACING WRITER, GENUINELY CONCURRENT — two dispatch workers on
+        # one campus, which is the shape "ONE process per campus" was the
+        # only defence against. A sequential refusal alone would not prove
+        # it: the interesting instant is while the first INSERT is STILL IN
+        # FLIGHT, and what must be true then is that the second writer
+        # cannot proceed either.
+        #
+        # **THE KEY IS A BARE UUID AND NOT A NOTICE, deliberately.**
+        # `payload_ref` is jsonb with no foreign key, so the subject here is
+        # the INDEX and nothing else — inventing a whole second card to
+        # measure a unique constraint would put a fixture between the
+        # witness and the thing it witnesses.
+        racing = "00000000-0000-4000-8000-0000000009e7"
+        other = psycopg.connect(TEST_DSN)
+        self.addCleanup(other.close)
+        with other.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            # Bounded, so a witness that would otherwise hang forever fails
+            # in a quarter second with a sentence instead.
+            cur.execute("SET lock_timeout = '250ms'")
+        with self.conn.transaction():            # worker A, mid-INSERT
+            self._arm_directly(racing)
+            with self.assertRaises(psycopg.errors.Error) as blocked:
+                self._arm_directly(racing, conn=other)   # worker B
+            self.assertEqual(
+                blocked.exception.sqlstate, "55P03",
+                "worker B was not made to WAIT on worker A's uncommitted "
+                f"row — it got {blocked.exception.sqlstate!r} instead, so "
+                "the two writers are not being serialized at all")
+        other.rollback()
+        # A committed, B retries: now it is a duplicate rather than a wait.
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            self._arm_directly(racing, conn=other)
+        other.rollback()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.outbox WHERE "
+                        "tenant_id=%s AND payload_ref->>'notice_id'=%s",
+                        (T1, racing))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the racing pair left two rail items")
+        self.assertEqual(self._rail_items(notice), 1)
+
+        # ⑤ THE POSITIVE CONTROL — the index is what refuses, and nothing
+        # else. Dropped inside a transaction this block then ABANDONS, so
+        # the schema is byte-identical afterwards and ⑥ re-proves it.
+        try:
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute("DROP INDEX spine."
+                                "outbox_one_dispatch_per_notice")
+                self._arm_directly(notice)
+                self.assertEqual(
+                    self._rail_items(notice), 2,
+                    "the bypass INSERT did not land even with the index "
+                    "dropped — this witness is measuring something else")
+                raise _Rolled
+        except _Rolled:
+            pass
+
+        # ⑥ THE INDEX IS BACK AND STILL BITES — the rollback restored it,
+        # and the campus is where ③ left it.
+        self.assertEqual(self._rail_items(notice), 1)
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            self._arm_directly(notice)
+
+        # ⑦ AND THE OTHER WRITER — the confession's arming, which is the one
+        # whose failure TEXTED A HARMED PERSON TWICE — still lands. It is a
+        # different notice id, so the index is silent about it, which is the
+        # law being narrow rather than absent: 0087's "one sealed correction
+        # is confessed once" is confession.py's own and NOT this index's.
+        #
+        # A BEAT FIRST, because a correction may only point at a SEALED
+        # event and the approval above is still staged: the ledger read
+        # below came back empty of `notice.approved` until the chain organ
+        # folded it (measured — the first run of this witness went RED on
+        # exactly that IndexError).
+        self._beat(wire=FakeWire())
+        ledger = self.client.get(f"/api/console/cards/{card}/ledger")
+        approved_event = [e["event_id"] for e in ledger.json()["entries"]
+                          if e["literal"] == "notice.approved"][0]
+        self.assertEqual(self.client.post(
+            f"/api/console/cards/{card}/corrections",
+            json={"reason": "the annex notice named a bay that was locked",
+                  "corrects_event_id": approved_event,
+                  "corrects_notice_id": notice,
+                  "harmed_recipients": [OKAFOR]}).status_code, 200)
+        self._beat(wire=FakeWire())                       # fold the naming
+        correction_event = [
+            e["event_id"] for e in
+            self.client.get(f"/api/console/cards/{card}/ledger").json()[
+                "entries"] if e["literal"] == "correction.issued"][-1]
+        r = self.client.post(
+            f"/api/console/cards/{card}/confessions",
+            # the same class of defect one instance over, cured in the same
+            # act: a LITERAL future date is a fuse, not a fixture. This one
+            # was still six days out; it would have failed exactly the way
+            # its sibling above did, on 2026-08-20.
+            json={"correction_event_id": correction_event,
+                  "expiry": (datetime.now(timezone.utc)
+                             + timedelta(days=6)).isoformat()})
+        self.assertEqual(r.status_code, 200, r.text)
+        confession, _ = self._notice_of(card, harm=True)
+        self.assertEqual(
+            self._rail_items(confession), 1,
+            "the confession's own arming was refused by the rail's new "
+            "teeth — the index is wider than the law it was ruled for")
+
+    def _rail_items(self, notice_id):
+        """How many `notice.dispatch` items name this notice. Tenant-wide
+        and type-filtered, exactly as 0097's index is keyed."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.outbox WHERE tenant_id=%s AND "
+                "side_effect_type='notice.dispatch' AND "
+                "payload_ref->>'notice_id' = %s", (T1, str(notice_id)))
+            return cur.fetchone()[0]
+
+    def _arm_directly(self, notice_id, *, conn=None):
+        """THE RACING WRITER'S OWN STATEMENT — the arming INSERT with no
+        `NOT EXISTS` and no `EXISTS` in front of it. This is what both
+        production writers do AFTER their guard has answered, and it is the
+        statement a second worker wins the race with."""
+        with (conn or self.conn).cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'notice.dispatch',%s)",
+                (T1, json.dumps({"notice_id": str(notice_id)})))
+
+    def test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT(self):
+        """**§11-A38's honest middle, ruled C3-4 (THE THIRD COUNCIL
+        2026-08-13): *"last-beat timestamp on the posture read — a fact,
+        never a pretended NOC"*.**
+
+        Before this, a campus whose worker had died looked EXACTLY like a
+        campus with nothing to do. The cure is one column (0098), stamped by
+        the beat's last act, and it must be true in all four directions:
+        absent before any beat, present after one, MOVING between beats, and
+        never a verdict.
+        """
+        with self.conn.cursor() as cur:
+            # The fixture's own campus has been beaten by every test above,
+            # so the "never beaten" leg is measured on a campus of its own —
+            # a tenant row is the whole fixture this needs.
+            fresh = "00000000-0000-4000-8000-0000000009e5"
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s,'unbeaten-college',"
+                "'Unbeaten College (synthetic)', true) "
+                "ON CONFLICT DO NOTHING", (fresh,))
+            cur.execute("SELECT last_beat_at FROM spine.tenants "
+                        "WHERE tenant_id=%s", (fresh,))
+            self.assertIsNone(
+                cur.fetchone()[0],
+                "a campus that has never been beaten claims a heartbeat — "
+                "0098 seeded a DEFAULT, which is the one lie this column "
+                "exists to stop anybody telling")
+
+        self._beat(wire=FakeWire())
+        first = self._last_beat()
+        self.assertIsNotNone(
+            first, "a completed beat left no mark — the console cannot tell "
+                   "this campus's worker from a dead one")
+
+        # IT MOVES. A stamp written once and never again is worse than none:
+        # it would read as a live worker forever.
+        time.sleep(0.01)
+        self._beat(wire=FakeWire())
+        self.assertGreater(
+            self._last_beat(), first,
+            "the second beat did not move the mark — the age an operator "
+            "reads would freeze at the first beat this process ever ran")
+
+        # AND A BROKEN ORGAN DOES NOT COST THE MARK. Liveness is a readout;
+        # losing the readout must not be a consequence of the thing it
+        # describes going wrong — that is precisely when it is read.
+        broken = worker._sweep
+        worker._sweep = _boom
+        try:
+            out = self._beat(wire=FakeWire())
+        finally:
+            worker._sweep = broken
+        self.assertIn("last_inch", out["errors"], "the organ did not fail — "
+                                                  "this leg proves nothing")
+        self.assertNotIn("last_beat", out["errors"])
+        self.assertGreater(self._last_beat(), first)
+
+        # THE READ SERVES IT, AND THE FENCE'S OWN ANSWER IS UNMOVED. The
+        # console's `Sends` row and this heartbeat ride one model; a
+        # heartbeat that changed what the fence reported would be the
+        # "two readings of one switch" `posture.py` refuses.
+        posture = read_send_posture(self.conn, tenant_id=T1)
+        self.assertEqual(posture.last_beat_at, self._last_beat())
+        self.assertTrue(posture.sends_open)
+
+    def _last_beat(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT last_beat_at FROM spine.tenants "
+                        "WHERE tenant_id=%s", (T1,))
+            return cur.fetchone()[0]
+
+    def test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED(self):
+        """`python3 -m packages.spine.worker --once` — the real entry point,
+        with nothing wired.
+
+        **THIS IS WHAT AN HONEST FIRST RUN LOOKS LIKE (§8.4).** `main()` now
+        assembles the mind for real (ARC-ζ) and it still comes back `None`
+        here, because the four things it may not invent are the four this
+        campus does not carry: **`ANTHROPIC_API_KEY`, `prompts`, `model` and
+        `calendar_window`** — the exact list `understanding_gaps` prints. (The
+        taxonomy release is NOT among them any more: `issue-taxonomy/v0` is
+        ratified, and the assembler reads it.) There is no SMS provider
+        either, so the two organs that need seams report `unconfigured` and
+        drive nothing, while the record organs (the sweep and the chain) run
+        for real. A worker that reported `understood: 0` and `dispatched: []`
+        here would be telling an operator that a quiet campus had nothing to
+        do.
+        """
+        import signal as _signal
+        old = {s: _signal.getsignal(s)
+               for s in (_signal.SIGTERM, _signal.SIGINT)}
+        self.addCleanup(lambda: [_signal.signal(s, h)
+                                 for s, h in old.items()])
+        self.assertEqual(worker.main(["--once"]), 0)
+        out = worker.run_forever(TEST_DSN, tenant_id=T1, once=True)
+        self.assertIn("unconfigured", out["understanding"])
+        self.assertIn("unconfigured", out["dispatch"])
+        self.assertEqual(out["errors"], {})
+        # The record organs are not seams and always run.
+        self.assertIn("sealed", out["chain"])
+        self.assertIn("opened", out["last_inch"])
+
+    def test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback(self):
+        """The obligation `test_pipeline.py::walk_known` puts on every
+        production caller of `understand_and_route` (its own honest limit:
+        the enumeration *"cannot TYPE-check that an enumerated caller's
+        breaker is durable — that is what each caller's own witness must
+        prove"*).
+
+        Two halves, because either alone is passable by a module that
+        quietly falls back: the ONE constructor this module offers builds
+        `DbProviderHealth` under the SHARED key — `health_provider(conn)`,
+        the ROUTED provider, which on every post-0105 campus is `fireworks`
+        (THE HANDOFF's ratified wildcard; D-094, 2026-08-20) — and the
+        module names no in-memory `ProviderHealth` anywhere — so there is
+        nothing for a `health=None` to fall back TO, which is the exact
+        hole the interstitial-debt tripwire existed to catch.
+        """
+        import inspect
+        health = worker.durable_health(TEST_DSN, self.conn)
+        self.assertIsInstance(health, DbProviderHealth)
+        self.assertEqual(health.provider, health_provider(self.conn))
+        self.assertEqual(health.provider, "fireworks",
+                         "the ratified route names fireworks, so the key "
+                         "must follow it — a writer keyed elsewhere is the "
+                         "outage-under-the-wrong-key finding, back")
+        # It reconnects with a DSN that CARRIES ITS CREDENTIALS — a breaker
+        # built from `conn.info.dsn` would drop the password and fail
+        # authentication on every read, which is a durable breaker that
+        # accumulates nothing.
+        self.assertFalse(health.is_open)
+        src = inspect.getsource(worker)
+        self.assertNotIn(
+            "ProviderHealth()", src,
+            "the worker can construct an IN-MEMORY breaker — outages would "
+            "stop accumulating where §5.1a(iii)'s intake surface reads them "
+            "and the 911 interstitial would never fire")
+
+    # ── ARC-ζ · THE REAL MIND — the assembler, at its seams ──────────────
+    def _health_outcomes(self) -> list:
+        """The DURABLE breaker's rolling window, newest last. The one read
+        that can tell `durable_health` from an in-memory breaker: an
+        in-memory one leaves this table untouched forever.
+
+        **COUNTING IT WOULD NOT DO, and that is `ProviderHealth`'s own
+        semantics rather than a quirk of this fixture:** the window is capped
+        at `BREAKER["window"]` (10), so on a campus that has already been
+        busy the count stops growing while the CONTENT keeps changing. What
+        this witness reads is therefore the newest OUTCOME.
+        """
+        # UNDER THE ROUTED KEY (D-094): the assembler's breaker is keyed by
+        # `health_provider(conn)` — `fireworks` on every post-0105 campus —
+        # and this read follows the same symbol, so the two agree at every
+        # boot (same-symbol, not same-instant — the 0105 door's note; a
+        # mid-boot ratification could split one boot and the next heals it).
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT outcomes FROM spine.provider_health "
+                        "WHERE provider = %s",
+                        (health_provider(self.conn),))
+            row = cur.fetchone()
+        return list(row[0]) if row else []
+
+    def _close_the_circuit(self):
+        """Start from a KNOWN-CLOSED breaker.
+
+        **THE INTERFERENCE THIS AVOIDS IS ITSELF THE PROOF.** The dead-wire
+        witness's failures land in this same `spine.provider_health` row —
+        across two tests, two bundles and two connections — because the
+        breaker the assembler builds is the DURABLE one. An in-memory breaker
+        could not reach from one test into the next, and this method would
+        never have been needed. So the state is stated rather than inherited.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.provider_health WHERE provider = %s",
+                        (health_provider(self.conn),))
+
+    def _runs(self, card_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT step, model_id, model_version, tokens_in, "
+                        "tokens_out, output FROM spine.ai_runs "
+                        "WHERE tenant_id = %s AND card_id = %s ORDER BY step",
+                        (T1, card_id))
+            return cur.fetchall()
+
+    def _run_providers(self, card_id) -> list:
+        """`ai_runs.provider` per sealed step (0105), in step order."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT provider FROM spine.ai_runs "
+                        "WHERE tenant_id = %s AND card_id = %s ORDER BY step",
+                        (T1, card_id))
+            return [p for (p,) in cur.fetchall()]
+
+    def test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle(self):
+        """D-094 (migration 0105): `ai_runs.provider` is the allowlist name
+        of the vendor the pass's call was BUILT for, written beside
+        `model_id`/`model_version` into the row that cannot be repaired. A
+        bundle that predates the router — the stubbed `Understanding` this
+        file drives its story with, `provider` left to its `None` default
+        — seals NULL: history stays NULL by law.
+
+        This file assembles on the EXPLICIT-model path (a witness override,
+        which reads no route), so the provider the call is built for is the
+        fallback constant's — `anthropic`, the very name `build_call` was
+        handed, whose wire the loopback fake speaks — and that is what every
+        one of the eight rows records. `test_model_routing` drives the
+        ROUTED (ratified-fireworks) shape of the same seam."""
+        self._close_the_circuit()
+        legacy = self._report("The annex door is jammed shut again tonight.")
+        self._beat()                                   # the stub bundle
+        self.assertEqual(len(self._run_providers(legacy)), len(STEPS))
+        self.assertEqual(set(self._run_providers(legacy)), {None},
+                         "a bundle carrying no provider must seal NULL — "
+                         "history is never back-filled with a guess")
+
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        routed = self._report("The hallway lights in Loop Hall are out.")
+        mind = self._assemble(fake)
+        self.assertEqual(mind.provider, "anthropic")
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+        self.assertEqual(out["errors"], {})
+        providers = self._run_providers(routed)
+        self.assertEqual(len(providers), len(STEPS))
+        self.assertEqual(set(providers), {"anthropic"},
+                         "the assembled mind's runs must carry the provider "
+                         "the call was built for, on every sealed step")
+
+    def _run_served(self, card_id) -> list:
+        """`(step, model_id, model_served)` per sealed run (0108), in step
+        order. `model_id` rides along because the whole of Q-40 is the
+        DIFFERENCE between the two: reading the served column alone could
+        not tell an echo from a copy of the request."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT step, model_id, model_served FROM "
+                        "spine.ai_runs WHERE tenant_id = %s AND card_id = %s "
+                        "ORDER BY step", (T1, card_id))
+            return cur.fetchall()
+
+    def _payloads(self, card_id, literal) -> list:
+        """The FOLDED payloads for one literal on one card, in seal order.
+        `spine.events`, not `event_staging` — a beat folds, and the sealed
+        chain is the record Q-40's claim is about."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = %s "
+                        "ORDER BY seq", (T1, card_id, literal))
+            return [p for (p,) in cur.fetchall()]
+
+    def test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM(self):
+        """**Q-40's SERVED-MODEL SEAL — the founder's D-094 order that the
+        SERVED model id is sealed into the record from the WIRE ITSELF,
+        never assumed from config.**
+
+        `provider._assemble` has read `message_start`'s `model` into
+        `CallResult.model_served` since the card-6 lock-in, and until
+        migration 0108 it had ZERO CONSUMERS: `pipeline.py` unpacked only
+        output and tokens, and `runs.py` sealed the CALLER'S ROUTE beside
+        it. So the record said the wire truth was guarded while the tree
+        carried the request back to itself — Book II §8.4 D-1.
+
+        Driven with a provider that answers under a DIFFERENT name than the
+        one it was asked for. The sealed row must carry that name verbatim,
+        beside the id we asked for, and the mismatch must appear in the
+        pass's own seal as a FACT.
+
+        **NO REFUSAL IS INVENTED HERE.** Whether a mismatch must degrade the
+        card is the founder's; the router already refuses an unrouted pair.
+        This witness pins that the run still completes and that the record
+        can no longer be silent about which model answered.
+        """
+        self._close_the_circuit()
+        served = "kimi-k3-us-0731"          # not the id this pass asks for
+        fake = FakeProvider(served_model=served)
+        self.addCleanup(fake.close)
+        card = self._report("The Loop Annex stairwell light is flickering "
+                            "and the handrail is loose.")
+        mind = self._assemble(fake)
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+        self.assertEqual(out["errors"], {})
+
+        rows = self._run_served(card)
+        self.assertEqual([r[0] for r in rows], list(STEPS),
+                         "the eight U-steps did not all seal")
+        dispatched = []
+        for step, model_id, model_served in rows:
+            self.assertEqual(model_id, "fictional-sonnet", step)
+            if step == "u5":
+                # C5-5: U5 never reaches the wire, so no provider ever
+                # spoke for it and NULL is the only honest seal.
+                self.assertIsNone(model_served, step)
+                continue
+            dispatched.append(step)
+            self.assertEqual(
+                model_served, served,
+                f"{step}: the seal did not carry the provider's own echo. "
+                "A row that repeats the id we ASKED for is the exact claim "
+                "D-094 forbids — the served model assumed from config")
+        self.assertEqual(dispatched, [s for s in STEPS if s != "u5"])
+
+        # THE SEALED RUN EVENT SAYS BOTH, so the mismatch is readable in the
+        # chain without a join onto a table the console cannot reach.
+        steps_said = {}
+        for payload in self._payloads(card, "understand.step_completed"):
+            steps_said[payload["step"]] = (payload.get("model_requested"),
+                                           payload.get("model_served"))
+        for step in dispatched:
+            self.assertEqual(steps_said.get(step), ("fictional-sonnet", served),
+                             f"{step}: the run event does not carry BOTH the "
+                             "model requested and the model served")
+
+        # AND THE PASS'S OWN SEAL NAMES IT — written only when TRUE, on the
+        # precedent of `clarify_responder_only`: a key present on every pass
+        # would say nothing, and a `false` on the ordinary majority would
+        # read as a determination nobody made.
+        pipeline = self._payloads(card, "understand.pipeline_completed")
+        self.assertEqual(len(pipeline), 1, "the pass did not seal once")
+        self.assertEqual(pipeline[0].get("model_served_mismatch"), dispatched,
+                         "the pass completed under a model nobody asked for "
+                         "and its own seal did not say so")
+        # NOT a refusal and NOT a degradation: that fork is the founder's.
+        self.assertEqual(pipeline[0]["steps_degraded"], [])
+
+    def test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING(self):
+        """The other half, and the one a copied request would pass: a wire
+        whose `message_start` carries NO `model` field at all seals NULL —
+        never the requested id back-filled in as agreement.
+
+        NULL here means exactly what NULL means in `provider` (0105): the
+        provider did not say. `spine.ai_runs` forbids repair, so a guess
+        written once is a guess forever.
+        """
+        self._close_the_circuit()
+        fake = FakeProvider(served_model=None)
+        self.addCleanup(fake.close)
+        card = self._report("The annex bike room door is propped open again.")
+        mind = self._assemble(fake)
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+        self.assertEqual(out["errors"], {})
+
+        rows = self._run_served(card)
+        self.assertEqual([r[0] for r in rows], list(STEPS))
+        for step, model_id, model_served in rows:
+            self.assertEqual(model_id, "fictional-sonnet", step)
+            self.assertIsNone(
+                model_served,
+                f"{step}: a silent provider was sealed as agreement. NULL is "
+                "'the provider did not say'; the requested id copied into "
+                "this column is a false record of who answered")
+        # No echo is no mismatch — the fact key stays absent rather than
+        # asserting an agreement nobody witnessed.
+        pipeline = self._payloads(card, "understand.pipeline_completed")
+        self.assertEqual(len(pipeline), 1)
+        self.assertNotIn("model_served_mismatch", pipeline[0])
+
+    def _assemble(self, fake, **kw):
+        """The production assembler, on the witnesses' EXPLICIT-model path:
+        a fictional model name (which keeps the call on the fallback
+        provider's anthropic wire — the wire this file's fake speaks — and
+        reads NO route), the rehearsal's stub prompts, and a window.
+        Everything else it derives itself: the key from the environment, the
+        release from `spine.releases`, the call from `router.build_call`,
+        the breaker from `worker.durable_health` (keyed to the ROUTED
+        provider — `test_model_routing` drives the routed path itself)."""
+        with _key(FICTIONAL_KEY):
+            return worker.assemble_understanding(
+                self.conn,
+                model=("fictional-sonnet", "alias"),
+                prompts_for=_scripted_prompt,
+                window_at=lambda now: "business_hours",
+                host="127.0.0.1", port=fake.port, **kw)
+
+    def test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key(self):
+        """**UNCONFIGURED HONESTY, PRESERVED — the founder's own condition
+        on C3-1a** (*"unconfigured honesty preserved until his funded key
+        lands in the environment"*).
+
+        With no key the assembler builds NOTHING and says which ingredients
+        are missing, by name. It never reads the key's VALUE — only whether
+        the environment carries one — and `build_call` reads it straight from
+        the environment at build time, so no committed file anywhere can hold
+        it (`SPINE_SESSION_SECRET`'s law, applied identically).
+
+        **WHICH key is the ROUTE's since D-094:** with `model=None` the
+        wildcard route is in force (fireworks, THE HANDOFF), so the variable
+        the mind asks for is the ROUTED provider's — asserted through the
+        same symbols production reads, never a string spelled here.
+        """
+        routed_key = PROVIDERS[health_provider(self.conn)].key_env
+        with _key(None), mock.patch.dict(os.environ, {}):
+            os.environ.pop(routed_key, None)
+            gaps = worker.understanding_gaps(self.conn)
+            self.assertEqual(gaps[0], routed_key, gaps)
+            self.assertIsNone(
+                worker.assemble_understanding(self.conn),
+                "the assembler built a mind with no funded key")
+        # AND THE BEAT IS EXACTLY THE SHAPE IT IS TODAY: the organ says
+        # `unconfigured` and drives nothing — never a zero that reads like a
+        # quiet campus.
+        out = worker.beat(self.conn, tenant_id=T1, understanding=None, now=NOW, draft_dsn=TEST_DSN)
+        self.assertIn("unconfigured", out["understanding"])
+        self.assertEqual(out["errors"], {})
+
+    def test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet(self):
+        """The measured truth this arc found, KEPT CURRENT as the rows
+        landed: the mind refuses to assemble while any lawful ingredient is
+        missing, and it names each one.
+
+        **THE MODEL IS A RATIFIED ROW NOW (D-094 + THE HANDOFF,
+        2026-08-20).** `router.py` said *"per-step model choice … are
+        founder-RATIFIED ROWS (`ai_model_routing`)"* and the table did not
+        exist; migration 0105 seats it WITH the founder's ratified wildcard
+        (fireworks) and his three-rate price. So `model` left this list the
+        way `prompts` did — closed by his act — and what remains on a fresh
+        campus is exactly: the ROUTED provider's funded key
+        (`FIREWORKS_API_KEY`; the fictional anthropic key this file sets is
+        no longer the one the routed mind asks for), and the calendar
+        window (the vocabulary is seeded; the CLOCK that decides which
+        window it is now exists only as English in a node label). The
+        awaiting-ratification and awaiting-price gap NAMES are driven in
+        `test_model_routing` on a staged-bare campus.
+
+        The taxonomy release is NOT in that list, and that is the point of
+        the distinction: `issue-taxonomy/v0` IS ratified (0005, D-058), so
+        the assembler reads it rather than asking for it.
+        """
+        routed_key = PROVIDERS[health_provider(self.conn)].key_env
+        with _key(FICTIONAL_KEY), mock.patch.dict(os.environ, {}):
+            os.environ.pop(routed_key, None)
+            gaps = worker.understanding_gaps(self.conn)
+            # **`prompts` LEFT THIS LIST WHEN HIS TEXTS LANDED; `model` LEFT
+            # IT WHEN HIS ROUTE DID.** Naming either a gap now would report
+            # an ingredient that IS configured as missing.
+            self.assertEqual(gaps, [routed_key, "calendar_window"], gaps)
+            self.assertNotIn("taxonomy_release", gaps)
+            self.assertNotIn("model", gaps)
+            # and with the routed key present (a fake), ONE gap remains: the
+            # campus's clock.
+            with mock.patch.dict(os.environ,
+                                 {routed_key: "fw-test-fake-key-000000"}):
+                self.assertEqual(worker.understanding_gaps(self.conn),
+                                 ["calendar_window"])
+
+    def test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER(self):
+        """**THE PRECONDITION ARC-ζ LEFT STANDING, CLOSED.** Omit
+        `build_call`'s loopback `host=` with a key in the environment and the
+        call is built against `api.anthropic.com` — a real, BILLED call on the
+        founder's key, with every gate still green. `packages/spine/tests/
+        __init__.py` arms a process-wide tripwire on `socket.socket.connect`
+        before any test module is imported; this is the drive that proves it
+        catches the exact mistake, through the production assembler, not
+        through a scan of the source that could be worded around.
+        """
+        # (a) DETERMINISTIC, DNS-FREE AND EGRESS-FREE EVEN WHEN IT FAILS:
+        # 192.0.2.1 is RFC 5737 TEST-NET-1, which is never routed to a real
+        # host — so a DISARMED tripwire (the sabotage that proves this guard
+        # is load-bearing) reaches nobody, and the short timeout makes it fail
+        # in a fifth of a second instead of hanging.
+        sock = socket.socket()
+        sock.settimeout(0.2)
+        self.addCleanup(sock.close)
+        with self.assertRaises(RuntimeError) as literal:
+            sock.connect(("192.0.2.1", 443))
+        self.assertIn("MAY NOT LEAVE THIS MACHINE", str(literal.exception))
+        # (b) THE REAL MISTAKE: a witness that forgets `host=`. The bundle
+        # assembles happily — the registry endpoint is the LAWFUL production
+        # target — and the wire is what refuses.
+        with _key(FICTIONAL_KEY):
+            astray = worker.assemble_understanding(
+                self.conn, model=("fictional-sonnet", "alias"),
+                prompts_for=_scripted_prompt,
+                window_at=lambda now: "business_hours")
+        self.assertIsNotNone(astray)
+        with self.assertRaises(RuntimeError) as caught:
+            astray.call("u1", "prompt for u1", lambda: None)
+        self.assertIn("MAY NOT LEAVE THIS MACHINE", str(caught.exception))
+
+    def test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked(self):
+        """`_seal` does `model_id, model_version = model_for(step)`, so a bare
+        two-character string unpacks into two ONE-CHARACTER columns of a row
+        that cannot be repaired. The guard is the loud refusal that stops it,
+        and an unwitnessed guard is one a later hand deletes."""
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        for bad in ("ab", ("only-one",), ("model", ""), ["model", "v1"]):
+            with self.subTest(model=bad), _key(FICTIONAL_KEY):
+                with self.assertRaises(ValueError) as caught:
+                    worker.assemble_understanding(
+                        self.conn, model=bad,
+                        prompts_for=_scripted_prompt,
+                        window_at=lambda now: "business_hours",
+                        host="127.0.0.1", port=fake.port)
+                self.assertIn("(model_id, model_version)",
+                              str(caught.exception))
+
+    def test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE(self):
+        """**THE ARC ITSELF: the worker's understanding seam, wired to the
+        REAL call factory, driving a real beat end to end.**
+
+        Nothing here is stubbed above the socket. `assemble_understanding`
+        builds the call through `router.build_call` → `make_anthropic_call` →
+        `client.stream_call`; the answer comes back over a real TCP
+        connection as documented SSE frames; the usage the provider reported
+        is read out by `provider._assemble` and sealed into `spine.ai_runs`.
+        That last fact is what makes D5 piece 1's ceiling see real money —
+        left unthreaded, the breaker sums zeros forever.
+        """
+        self._close_the_circuit()
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        card = self._report("Loop Hall lost power again tonight and the "
+                            "outlets on the second floor are dead.")
+        mind = self._assemble(fake)
+        self.assertIsNotNone(mind, "the assembler refused a complete bundle")
+
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["understanding"]["failures"], [])
+        self.assertGreaterEqual(out["understanding"]["understood"], 1)
+
+        runs = self._runs(card)
+        self.assertEqual([r[0] for r in runs], list(STEPS),
+                         "the eight U-steps did not all seal")
+        for step, model_id, model_version, t_in, t_out, output in runs:
+            self.assertEqual(model_id, "fictional-sonnet")
+            self.assertEqual(model_version, "alias")
+            # **U5 NEVER REACHES THE WIRE** — founder ruling C5-5
+            # (`A40-PROMPT-RAT 2026-08-14`): there is no pgvector recall,
+            # no episodic store and no rule keys, so the step abstains
+            # structurally and costs NOTHING rather than paying for a
+            # question the system cannot ask. It still SEALS — the row
+            # count asserted above is unchanged — and it is pinned here
+            # BY NAME AND BY CAUSE, so a second step going quiet on the
+            # wire cannot hide behind this branch.
+            if step == "u5":
+                self.assertEqual(output.get("cause"), "not_dispatched", step)
+                self.assertEqual(output.get("failure_kind"),
+                                 "no_recall_producer", step)
+                self.assertEqual((t_in, t_out), (None, None), step)
+                continue
+            # THE PROVIDER'S OWN NUMBERS, off the wire — not a fabricated
+            # zero and not a NULL. A bare-dict fake seals NULLs here; only a
+            # real `CallResult` from a real stream carries these.
+            self.assertEqual((t_in, t_out), (11, 7), step)
+            self.assertNotIn("cause", output, f"{step} abstained: {output}")
+        self.assertGreaterEqual(fake.connections, len(STEPS) - 1)
+        # AND THE CARD MOVED THE WHOLE WAY on what a real model said: off
+        # `received`, understood, routed, and OWNED by a named desk — the
+        # same end state the stubbed story reaches, reached here over a
+        # socket.
+        self.assertEqual(self._card_state(card), ("active", "owner_assigned"))
+
+    def test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker(self):
+        """**P5 DISCHARGED, AND THIS IS THE READ THAT PROVES IT.**
+        `durable_health` said in its own docstring that its obligation was
+        *"discharged by a witness's constructor, not by a production
+        assembler — said plainly because there is no assembler yet"*. There
+        is one now, and it calls THIS function: the outcomes of a dead
+        provider land in `spine.provider_health`, the shared table
+        `api/app.py::_safety_line_elevated` reads to decide whether §5.1a(iii)
+        elevates the 911 line. A fresh in-memory breaker would leave the
+        table exactly as it found it — which is the whole hole Q-14 exists
+        to abolish, and it is what this assertion catches.
+        """
+        self._close_the_circuit()
+        fake = FakeProvider()
+        fake.close()                      # the wire is dead before we call it
+        mind = self._assemble(fake)
+        self.assertIsNotNone(mind)
+        self._report("The annex lights are out and the door will not open.")
+
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+        self.assertEqual(out["errors"], {})
+        outcomes = self._health_outcomes()
+        self.assertTrue(
+            outcomes,
+            "a refused provider recorded NOTHING in spine.provider_health — "
+            "the assembler is not handing the pipeline the DURABLE breaker")
+        self.assertIs(
+            outcomes[-1][0], False,
+            f"the refusal was recorded as a SUCCESS: {outcomes[-1]!r}")
+
+    def test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire(self):
+        """**D5 piece 1, consulted by the assembled mind** — the $200/mo
+        ceiling ratified in 0080 (slate I). `_run_pass` asks
+        `spend_ceiling_reached` BEFORE any model call, so an over-budget
+        campus abstains WHOLE in front of a named human and spends nothing.
+
+        **THE DRIVE IS THE CEILING SIDE OF `spend >= ceiling`, DELIBERATELY.**
+        `spine.ai_runs` is immutable at rest (0007 R4), so a witness that
+        seeded spend to cross a $200 wall could never un-seed it — every
+        later pass on this campus would abstain forever. Lowering the
+        ratified row and restoring it exercises the same predicate and leaves
+        the record as it found it.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT value FROM spine.send_policy "
+                        "WHERE policy_key = 'ai_spend_ceiling'")
+            ratified = cur.fetchone()[0]
+
+        def restore():
+            with self.conn.cursor() as cur2:
+                cur2.execute("UPDATE spine.send_policy SET value = %s "
+                             "WHERE policy_key = 'ai_spend_ceiling'",
+                             (json.dumps(ratified),))
+        self.addCleanup(restore)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.send_policy SET value = %s "
+                        "WHERE policy_key = 'ai_spend_ceiling'",
+                        (json.dumps({**ratified, "usd_month": 0}),))
+
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        card = self._report("The east stair light is flickering badly.")
+        mind = self._assemble(fake)
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+
+        self.assertEqual(out["errors"], {})
+        self.assertGreaterEqual(out["understanding"]["to_a_human"], 1)
+        self.assertEqual(
+            fake.connections, 0,
+            "a card over the ratified ceiling still reached the provider")
+        runs = self._runs(card)
+        self.assertEqual([r[0] for r in runs], list(STEPS))
+        for step, _m, _v, t_in, t_out, output in runs:
+            self.assertEqual(output.get("cause"), "spend_ceiling", step)
+            # An abstained run records NO tokens — it must add nothing to the
+            # sum that gates the next pass.
+            self.assertEqual((t_in, t_out), (None, None), step)
+
+
+    def test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER(self):
+        """**THE RE-DOOR'S c9f0232 F5 — the branch that asks the builder for
+        EIGHT PROMPTS AGAINST AN EMPTY CARD, driven through the production
+        builder for the first time.**
+
+        The ceiling refuses before any model call, and `ai_runs.prompt_hash`
+        is NOT NULL, so `_run_pass` still asks the builder for all eight
+        steps with `card_so_far = {}` — which is the truth (no step ran, so
+        no step had a card so far). At `c9f0232` that raised `KeyError: 'u2'`
+        inside the card-so-far renderer: the whole degraded path died on a
+        campus that was over budget, and the witness above never saw it
+        because it drives a SCRIPTED prompt source.
+
+        On main `render_card_so_far` tolerates `{}` (it returns `""` on a
+        falsy map) and NOTHING GUARDED THAT TOLERANCE. This is the guard:
+        the ceiling path, `worker.assemble_understanding` with no
+        `prompts_for` override — so the mind carries HIS builder — and the
+        two things the branch promises, eight sealed `spend_ceiling`
+        abstentions and a route to a named human.
+
+        RED-first (2026-08-21, measured): with `render_card_so_far` given
+        the sha's own shape — a direct `card_so_far['u2']` — the whole
+        degraded pass dies before it seals anything and this fails on
+        `[] != ['u1' … 'u8']`. (Merely deleting the `if not card_so_far:
+        return ""` early exit does NOT redden it: the loop below is empty
+        anyway. Named because a probe that proves nothing is worse than
+        none, and the tolerance under witness here is the RENDERER'S as a
+        whole, not that one line.)
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT value FROM spine.send_policy "
+                        "WHERE policy_key = 'ai_spend_ceiling'")
+            ratified = cur.fetchone()[0]
+
+        def restore():
+            with self.conn.cursor() as cur2:
+                cur2.execute("UPDATE spine.send_policy SET value = %s "
+                             "WHERE policy_key = 'ai_spend_ceiling'",
+                             (json.dumps(ratified),))
+        self.addCleanup(restore)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.send_policy SET value = %s "
+                        "WHERE policy_key = 'ai_spend_ceiling'",
+                        (json.dumps({**ratified, "usd_month": 0}),))
+
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        card = self._report("The annex door will not latch at all tonight.")
+        with _key(FICTIONAL_KEY):
+            mind = worker.assemble_understanding(
+                self.conn, model=("fictional-sonnet", "alias"),
+                window_at=lambda now: "business_hours",
+                host="127.0.0.1", port=fake.port)
+        # THE WHOLE POINT OF THE WITNESS, ASSERTED RATHER THAN ASSUMED: a
+        # scripted stub here would make everything below true of a fixture.
+        self.assertIs(
+            mind.prompts_for, ratified_prompts,
+            "the mind is not carrying HIS builder, so this witness measures "
+            "a stub's tolerance of an empty card and not the product's")
+
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
+                          now=NOW, draft_dsn=TEST_DSN)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(
+            fake.connections, 0,
+            "a card over the ratified ceiling still reached the provider")
+        runs = self._runs(card)
+        self.assertEqual(
+            [r[0] for r in runs], list(STEPS),
+            "the degraded path did not seal all eight steps through his "
+            "builder — the empty card-so-far is not being tolerated")
+        for step, _m, _v, t_in, t_out, output in runs:
+            self.assertEqual(output.get("cause"), "spend_ceiling", step)
+            self.assertEqual((t_in, t_out), (None, None), step)
+        # …AND IT REACHES A HUMAN. The machine binding its own power is only
+        # honest if it then tells a person (§5.1a).
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.events WHERE tenant_id=%s "
+                        "AND card_id=%s AND literal='understand.pipeline_"
+                        "degraded'", (T1, card))
+            sealed = cur.fetchone()
+        self.assertIsNotNone(sealed, "no degraded seal for the ceiling pass")
+        self.assertTrue(
+            sealed[0]["needs_operator"],
+            "the over-budget card was not routed to a named human — the "
+            "machine bound its own power and told nobody")
+        self.assertEqual(sorted(sealed[0]["cause"]), ["spend_ceiling"])
+
+    # ── THE WIRE · the end state, and it is the arc's whole claim ────────
+    def test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking(self):
+        """**THE CROWN. Both halves, and neither is worth anything alone.**
+
+        For the whole life of this repo the mind has been honest-idle for
+        FOUR reasons, and `understanding_gaps` named them: the funded key,
+        the prompts, the per-step model, the campus's window clock. Three
+        of those were rows and knobs. **One was his hand** — *"the prompt
+        is what the model is TOLD about a real person's report"*, and
+        `worker.py` said in so many words that writing eight *"is not a gap
+        a machine may fill"*.
+
+        He wrote nine (`A40-PROMPT-RAT 2026-08-15`, all ratified as
+        drafted). So this witness asserts the state that ruling produced:
+
+          **(a) THE GAP LIST NO LONGER NAMES `prompts`.** With a model and
+          a window supplied and no key in the environment, the ONE thing
+          missing is the funded key. Not "among the things missing" —
+          `assertEqual` on the whole list, because the claim is that the
+          machine is ONE environment variable from thinking, and a list
+          with a second item would make that sentence false.
+
+          **(b) AND IT IS PROVABLY NOT THINKING.** The assembler still
+          returns `None`, the organ still reports `unconfigured`, the beat
+          still drives nothing, and the card the reporter filed is STILL
+          SITTING ON `received` — untouched, not half-understood. C3-1a's
+          condition, kept: *"unconfigured honesty preserved until his
+          funded key lands in the environment."*
+
+          **(c) THE MIND IT WOULD ASSEMBLE CARRIES HIS TEXTS**, with no
+          override anywhere — `prompts_for` IS `understand/prompts.py`'s
+          builder, so the thing one variable away is the machine reading
+          the words he ratified and not a stub that happens to be wired.
+
+          **(d) AND IT STILL CANNOT REACH A MODEL FROM A TEST.** The
+          process-wide socket tripwire (`tests/__init__.py`) refuses any
+          connect that leaves this machine, so (c)'s bundle is inert here
+          by construction — asserted through the REAL assembled call, not
+          by reading the source.
+        """
+        model, window = ("fictional-sonnet", "alias"), (lambda now: "business_hours")
+        card = self._report("The Loop Hall door will not open.")
+
+        with _key(None):
+            self.assertEqual(
+                worker.understanding_gaps(self.conn, model=model,
+                                          window_at=window),
+                [KEY_ENV],
+                "THE MACHINE IS NOT ONE ENV VAR FROM THINKING. Every "
+                "ingredient but the founder's funded key is now lawful — "
+                "his nine texts closed the last one a machine could not")
+            self.assertIsNone(
+                worker.assemble_understanding(self.conn, model=model,
+                                              window_at=window),
+                "the assembler built a mind with no funded key")
+            out = worker.beat(self.conn, tenant_id=T1, understanding=None,
+                              now=NOW, draft_dsn=TEST_DSN)
+
+        self.assertEqual(out["understanding"], {"unconfigured": (
+            "understanding (call · prompts · model · release · breaker)")})
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(
+            self._card_state(card)[0], "received",
+            "the card must be UNTOUCHED: an idle mind that had moved a "
+            "card would be a machine claiming work it did not do")
+
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        with _key(FICTIONAL_KEY):
+            mind = worker.assemble_understanding(
+                self.conn, model=model, window_at=window,
+                host="127.0.0.1", port=fake.port)
+        self.assertIsNotNone(mind)
+        self.assertIs(
+            mind.prompts_for, ratified_prompts,
+            "the assembled mind must carry HIS builder — a default that "
+            "quietly resolved to a stub would make (a) a lie")
+
+        with _key(FICTIONAL_KEY):
+            astray = worker.assemble_understanding(
+                self.conn, model=model, window_at=window)
+        with self.assertRaises(RuntimeError) as caught:
+            astray.call("u1", "prompt for u1", lambda: None)
+        self.assertIn("MAY NOT LEAVE THIS MACHINE", str(caught.exception))
+
+
+def _boom(*_args, **_kwargs):
+    raise RuntimeError("the sweep died")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,491 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/reviewer-two
+
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI201 cannot admit an operator even with a valid-looking actor body 127ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI204 cannot admit an operator even with a valid-looking actor body 30ms
+ ✓ probes/independent-session-focus.test.tsx > WhoAmI404 cannot admit an operator even with a valid-looking actor body 26ms
+ ✓ probes/independent-session-focus.test.tsx > Tab-equivalent movement inside retained form tracks current ownership through identity-read retry 48ms
+ ✓ probes/independent-session-focus.test.tsx > late decoded WhoAmI after Shell replacement cannot admit or focus its old actor 24ms
+ ✓ probes/independent-session-focus.test.tsx > StrictMode startup obsolete identity completion cannot replace signed-out state or autofocus 13ms
+ ✓ probes/independent-session-focus.test.tsx > pending consequential attempt survives explicit recovery and late uncertainty without retry or focus theft 58ms
+ × probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects React-owned removed-outside focus 25ms
+   → expected <span tabindex="-1" class="meta"></span> to be <body><div>…(2)</div></body> // Object.is equality
+ ✓ probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects React-owned surviving-outside focus 19ms
+ ✓ probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects React-owned stays-owned focus 18ms
+ × probes/independent-session-focus.test.tsx > retired410 parsing/commit gap also respects departure to a removed React-owned outside control 76ms
+   → expected <a class="fill" …(1)></a> to be <body><div>…(2)</div></body> // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  probes/independent-session-focus.test.tsx > terminal parsing/commit gap respects React-owned removed-outside focus
+AssertionError: expected <span tabindex="-1" class="meta"></span> to be <body><div>…(2)</div></body> // Object.is equality
+
+- Expected
++ Received
+
+- <body>
+-   <div>
+-     <span />
+-     <main
+-       class="console"
+-     >
+-       <div
+-         class="sandbox"
+-       >
+-         <b>
+-           SANDBOX
+-         </b>
+-          — non-production · every person and place is fictional · nothing here can reach a phone
+-       </div>
+-       <div
+-         class="surface"
+-       >
+-         <header
+-           class="mast"
+-         >
+-           <span
+-             class="wordmark"
+-           >
+-             LIBRATION
+-           </span>
+  <span
+    class="meta"
+    tabindex="-1"
+  >
+    Example Campus · Fiction Operator
+  </span>
+-         </header>
+-         <div
+-           class="room"
+-         >
+-           <section
+-             aria-label="Unreached — the last inch"
+-             class="escalations"
+-           >
+-             <p
+-               class="esccalm"
+-             >
+-               No one is unreached — every notice’s audience has been reached, or its last inch is already worked.
+-             </p>
+-           </section>
+-           <section
+-             aria-label="Destroyed — what the machine could not process"
+-             class="quarantine"
+-           >
+-             <p
+-               class="esccalm"
+-             >
+-               The machine has destroyed nothing that is still unreconciled.
+-             </p>
+-           </section>
+-           <section
+-             aria-label="The queue — Screen 2, storm"
+-             class="storm"
+-           >
+-             <p
+-               class="escrefused"
+-               role="status"
+-             >
+-               <b>
+-                 the queue could not be read
+-               </b>
+-                — 
+-               the read answered with no record
+-             </p>
+-           </section>
+-           <section
+-             aria-label="Dispatch — pages and assignments"
+-             class="dispatch"
+-           >
+-             <p
+-               class="esccalm"
+-             >
+-               Nothing waits on this lane — every page answered, every assignment acknowledged.
+-             </p>
+-             <div
+-               class="card esccard"
+-             >
+-               <div
+-                 class="escwhat"
+-               >
+-                 assign a case
+-               </div>
+-               <div
+-                 class="escact"
+-               >
+-                 <div
+-                   class="reviewconfirm"
+-                 >
+-                   <div>
+-                     <label
+-                       class="reasonlabel"
+-                       for="assign--card"
+-                     >
+-                       The card to assign, by its id
+-                     </label>
+-                     <input
+-                       class="reasonin"
+-                       id="assign--card"
+-                       value=""
+-                     />
+-                     <label
+-                       class="reasonlabel"
+-                       for="assign--seat"
+-                     >
+-                       The seat that takes it
+-                     </label>
+-                     <input
+-                       class="reasonin"
+-                       id="assign--seat"
+-                       maxlength="64"
+-                       value=""
+-                     />
+-                     <label
+-                       class="reasonlabel"
+-                       for="assign--minutes"
+-                     >
+-                       Minutes allowed to acknowledge
+-                     </label>
+-                     <input
+-                       class="reasonin"
+-                       id="assign--minutes"
+-                       inputmode="numeric"
+-                       type="text"
+-                       value="30"
+-                     />
+-                   </div>
+-                   <button
+-                     class="fill"
+-                     disabled=""
+-                     type="button"
+-                   >
+-                     Review assignment
+-                   </button>
+-                 </div>
+-               </div>
+-             </div>
+-           </section>
+-           <aside
+-             class="rail"
+-           >
+-             <div
+-               class="card railcard campus-sends"
+-             >
+-               <h4>
+-                 This seat
+-               </h4>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Sends
+-                 </dt>
+-                 <dd>
+-                   <span
+-                     class="seal"
+-                   >
+-                     open
+-                   </span>
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Campus stop
+-                 </dt>
+-                 <dd>
+-                   not stopped
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Platform stop
+-                 </dt>
+-                 <dd>
+-                   not stopped
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Last beat
+-                 </dt>
+-                 <dd>
+-                   no heartbeat recorded
+-                 </dd>
+-               </dl>
+-               <button
+-                 class="ghost"
+-                 type="button"
+-               >
+-                 Reload send posture
+-               </button>
+-               <div>
+-                 <div
+-                   class="freezebox campus-send-stop"
+-                 >
+-                   <div
+-                     class="reviewconfirm"
+-                   >
+-                     <div>
+-                       <p
+-                         class="wnote"
+-                       >
+-                         Stops new sends and release of held sends for this campus. Messages already being sent may still arrive.
+-                       </p>
+-                       <label
+-                         class="reasonlabel"
+-                         for="_r_8_"
+-                       >
+-                         Why this campus stops, in your words
+-                       </label>
+-                       <input
+-                         class="reasonin"
+-                         id="_r_8_"
+-                         value=""
+-                       />
+-                     </div>
+-                     <button
+-                       class="fill"
+-                       disabled=""
+-                       type="button"
+-                     >
+-                       Review campus send stop
+-                     </button>
+-                   </div>
+-                 </div>
+-               </div>
+-             </div>
+-           </aside>
+-         </div>
+-       </div>
+-     </main>
+-   </div>
+- </body>
+
+ ❯ probes/independent-session-focus.test.tsx:106:33
+    104|  const identity=await screen.findByText(ACTOR.seat)
+    105|  if(move==='removed-outside')expect(outside.isConnected).toBe(false)
+    106|  expect(document.activeElement).toBe(move==='removed-outside'?document…
+       |                                 ^
+    107| })
+    108| it('retired410 parsing/commit gap also respects departure to a removed…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  probes/independent-session-focus.test.tsx > retired410 parsing/commit gap also respects departure to a removed React-owned outside control
+AssertionError: expected <a class="fill" …(1)></a> to be <body><div>…(2)</div></body> // Object.is equality
+
+- Expected
++ Received
+
+- <body>
+-   <div>
+-     <span />
+-     <main
+-       class="console"
+-     >
+-       <div
+-         class="sandbox"
+-       >
+-         <b>
+-           SANDBOX
+-         </b>
+-          — non-production · every person and place is fictional · nothing here can reach a phone
+-       </div>
+-       <div
+-         class="surface"
+-       >
+-         <header
+-           class="mast"
+-         >
+-           <span
+-             class="wordmark"
+-           >
+-             LIBRATION
+-           </span>
+-           <span
+-             class="meta"
+-             tabindex="-1"
+-           >
+-             no operator signed in
+-           </span>
+-         </header>
+-         <div
+-           class="room"
+-         >
+-           <section
+-             aria-label="Unreached — the last inch"
+-             class="escalations"
+-           >
+-             <p
+-               class="escrefused"
+-               role="status"
+-             >
+-               <b>
+-                 the last inch could not be read from this seat
+-               </b>
+-                — a verified operator identity is required to read this record
+-             </p>
+-           </section>
+-           <section
+-             aria-label="Destroyed — what the machine could not process"
+-             class="quarantine"
+-           >
+-             <p
+-               class="escrefused"
+-               role="status"
+-             >
+-               <b>
+-                 what the machine destroyed could not be read from this seat
+-               </b>
+-                — a verified operator identity is required to read this record
+-             </p>
+-           </section>
+-           <section
+-             aria-label="The queue — Screen 2, storm"
+-             class="storm"
+-           >
+-             <p
+-               class="escrefused"
+-               role="status"
+-             >
+-               <b>
+-                 the queue could not be read
+-               </b>
+-                — 
+-               the read answered with no record
+-             </p>
+-           </section>
+-           <section
+-             aria-label="Dispatch — pages and assignments"
+-             class="dispatch"
+-           >
+-             <p
+-               class="escrefused"
+-               role="status"
+-               tabindex="-1"
+-             >
+-               <b>
+-                 the dispatch lane could not be read
+-               </b>
+-                — a verified operator identity is required to read this record
+-             </p>
+-           </section>
+-           <section
+-             aria-busy="false"
+-             aria-label="Operator sign-in"
+-             class="card signin"
+-           >
+-             <h3
+-               tabindex="-1"
+-             >
+-               Sign in to the console
+-             </h3>
+-             <p
+-               class="refused"
+-               role="status"
+-             >
+-               Fictional campus uses its identity provider.
+-             </p>
+  <a
+    class="fill"
+    href="/api/console/session/oidc/start"
+  >
+    Sign in with your campus account
+  </a>
+-           </section>
+-           <aside
+-             class="rail"
+-           >
+-             <div
+-               class="card railcard campus-sends"
+-             >
+-               <h4>
+-                 This seat
+-               </h4>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Sends
+-                 </dt>
+-                 <dd>
+-                   <span
+-                     class="seal"
+-                   >
+-                     open
+-                   </span>
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Campus stop
+-                 </dt>
+-                 <dd>
+-                   not stopped
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Platform stop
+-                 </dt>
+-                 <dd>
+-                   not stopped
+-                 </dd>
+-               </dl>
+-               <dl
+-                 class="contactreview"
+-               >
+-                 <dt>
+-                   Last beat
+-                 </dt>
+-                 <dd>
+-                   no heartbeat recorded
+-                 </dd>
+-               </dl>
+-               <button
+-                 class="ghost"
+-                 type="button"
+-               >
+-                 Reload send posture
+-               </button>
+-               <p
+-                 class="unsigned"
+-                 role="status"
+-                 tabindex="-1"
+-               >
+-                 Asking is free; acting signs your name. Sign in to move this switch.
+-               </p>
+-             </div>
+-           </aside>
+-         </div>
+-       </div>
+-     </main>
+-   </div>
+- </body>
+
+ ❯ probes/independent-session-focus.test.tsx:119:73
+    117|  })
+    118|  await screen.findByRole('link',{name:'Sign in with your campus accoun…
+    119|  expect(outside.isConnected).toBe(false);expect(document.activeElement…
+       |                                                                         ^
+    120| })
+    121|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 9 passed (11)
+   Start at  01:57:29
+   Duration  1.37s (transform 191ms, setup 0ms, import 300ms, tests 466ms, environment 508ms)
+

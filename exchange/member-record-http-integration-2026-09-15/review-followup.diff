@@ -1,0 +1,24 @@
+--- before-signal/run.py
++++ run.py
+@@ -1,6 +1,7 @@
+ """Root-review-required own-record adapter/HTTP/PG witness on fictional data.
+ 
+-No helper import, migration discovery, image pull, volume mount or live service.
++Finite reviewed fixture import; no migration discovery, image pull, volume mount
++or live service.
+ The parent controls PostgreSQL and cleanup; a bounded child imports only named
+ repository modules and runs three actual read-adapter-to-HTTP regressions.
+ """
+@@ -360,6 +361,12 @@
+     args = parser.parse_args()
+     if not 4000 <= args.worker <= 5000 or not args.run.isascii() or not args.run.isalnum():
+         raise SystemExit("A root-assigned worker and simple run name are required")
++    if not args.child:
++        # Make ordinary TERM/INT interruption enter the owned-parent cleanup.
++        def interrupted(signum, frame):
++            raise KeyboardInterrupt('Parent interrupted by signal ' + str(signum))
++        signal.signal(signal.SIGTERM, interrupted)
++        signal.signal(signal.SIGINT, interrupted)
+     return child(args) if args.child else parent(args)
+ 
+ 

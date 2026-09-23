@@ -1,0 +1,47 @@
+--- exchange/inference-effective-spend-2026-09-20/tests/test_effective.py
++++ exchange/inference-effective-spend-2026-09-20/tests/test_effective_v3.py
+@@ -33,6 +33,7 @@
+  'test_observation_atomicity_concurrency_and_real_commit_ack_loss',
+  'test_ordinary_observation_guards_and_historical_reconciliation',
+  'test_bounded_issue_discovery_and_preterminal_upgrade_history',
++ 'test_terminal_numeric_price_precision',
+ )
+ LEGACY_TENANT=UUID('ee000000-0000-4000-8000-000000000001')
+ 
+@@ -195,6 +196,36 @@
+             "VALUES('ai_spend_ceiling',%s::jsonb,%s,%s,%s)",policy)
+         print('EFFECTIVE_DECIMAL '+json.dumps(dict(subtotal=str(exact),comparison='numeric Decimal',
+             legacy_int64_sum_exceeds_int64=True)),flush=True)
++
++    def test_terminal_numeric_price_precision(self):
++        # Real loopback cumulative int64 usage, priced with finite fractional
++        # rates. This covers the terminal branch separately from legacy runs.
++        huge=2**63-1
++        frames=self.frames()
++        frames[0]['message']['usage']['input_tokens']=huge
++        frames[2]['usage']['output_tokens']=huge-1
++        case,receipt=self.completed(frames=frames)
++        model=self.configs['u1']['manifest'].requested_model_id
++        incoming=Decimal('0.1234567890123456789')
++        outgoing=Decimal('7.0000000000000000001')
++        self.price(model,str(incoming),str(outgoing))
++        with localcontext() as ctx:
++            ctx.prec=80
++            exact=(Decimal(huge)*incoming+Decimal(huge-1)*outgoing)/Decimal(1000000)
++            evidence=self.evidence(now=self.meter(case).logical_run_at)
++            self.assertEqual((evidence.status,evidence.terminal_count,evidence.legacy_run_count),('resolved',1,0))
++            self.assertEqual(evidence.known_subtotal_usd,exact)
++            # The old division rounds before multiplication; the actual DB
++            # control must differ, rather than relying on a copied SQL string.
++            old_quotient=self.admin.execute('SELECT %s::numeric/1e6',(huge,)).fetchone()[0]
++            self.assertNotEqual(old_quotient,Decimal(huge)/Decimal(1000000))
++            for delta,reached in ((Decimal('1e-25'),False),(Decimal(0),True),(Decimal('-1e-25'),True)):
++                self.set_policy(str(exact+delta))
++                self.assertIs(self.owned(self.runner,lambda c:spend.spend_ceiling_reached(c,tenant_id=self.tenant)),reached)
++            self.record(receipt,self.ids())
++            self.assertEqual(self.evidence().known_subtotal_usd,exact)
++        print('TERMINAL_EXACT_NUMERIC '+json.dumps(dict(actual_subtotal=str(evidence.known_subtotal_usd),
++            exact=str(exact),old_numeric_quotient=str(old_quotient),counts=[huge,huge-1])),flush=True)
+ 
+     def test_per_field_supplementation_flags_order_and_no_call(self):
+         self.routes['u1']=self.route('u1','moonshot');self.publish('u1');model=self.configs['u1']['manifest'].requested_model_id

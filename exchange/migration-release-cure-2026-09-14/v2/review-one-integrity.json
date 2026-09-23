@@ -1,0 +1,11 @@
+{
+  "patch_sha256": "6cec01b7d898e65e86729f01425345c32545717bdc9d69e2c0ba42d9b05c2b4f",
+  "reconstructed_target_files": [
+    "infra/migrate.py",
+    "infra/migrate.sh"
+  ],
+  "target_bytes_equal_candidate": true,
+  "v2_source_manifest_all_match": true,
+  "v1_candidate_witness_manifest_all_match": true,
+  "v1_review_preserved_sha256": "d1d8244fe60c9bf1615c07700b31e7c190b9b2e51499c9e6b3008e980be89c07"
+}

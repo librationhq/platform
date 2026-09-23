@@ -1,0 +1,31 @@
+{
+  "cases": {
+    "retained": 674,
+    "maker_new": 23,
+    "reviewer_unchanged": 8,
+    "total": 705,
+    "passed": 705
+  },
+  "strict_typescript_exit": 0,
+  "reviewer_red": {
+    "failed": 7,
+    "passed": 1
+  },
+  "maker_red": {
+    "failed": 16,
+    "passed": 7
+  },
+  "reviewer_probe_hashes": {
+    "public-refusal.test.tsx": "7aacdd718a4733e8ecba7b094560075171763a43317f2987acdf8f7bc2359480",
+    "public-states.test.tsx": "0a2c0c5cd1ff40ae32fc428575d593137f72f4cc9398ff09b04d6c05e650811a"
+  },
+  "captures": {
+    "final-tests.txt": "63dde19078a76322960bde287040c4df1e4c790e5b728c19eba699072f5d6940",
+    "final-typescript.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reviewer-probe-red.txt": "df78fe5f9ea61a1d72272a3c087bd627c393c2d9228eae2af7aa2bb74359d645",
+    "reviewer-expanded-red.txt": "7c0dfe3995191f136d7677336aca097603b0ede2d69112502ab1793d280ce067",
+    "public-cure-red.txt": "5403551245a33d985df89ad5cb4e2edb4254f89146486eab35ad90d227b8d3d3",
+    "reviewer-green.txt": "2f92b2bbc6e3c91fc582ca9f701c3c26826568b094d2b96d2604acf2506ea3c1"
+  },
+  "source_manifest_sha256": "21436bd666f7f410caf6ef9d5abe0d94f6293751311fce54f330b9f0dc44fc6b"
+}

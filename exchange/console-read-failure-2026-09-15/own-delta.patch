@@ -1,0 +1,157 @@
+--- a/web/src/console/Dispatch.tsx
++++ b/web/src/console/Dispatch.tsx
+@@ -1,3 +1,4 @@
++import { sentence } from './lexicon'
+ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+ import type { ReactNode } from 'react'
+ import {validSeat, GUARDED_ADMISSION} from './consoleSession'
+@@ -287,12 +288,12 @@
+         const parsed = await response.json().catch(() => null)
+         throw new Error(typeof parsed?.detail === 'string' ? parsed.detail : `the read failed (${response.status})`)
+       }
+-      const got: unknown = await response.json()
++      const got: unknown = await response.json().catch(() => null)
+       if (!live || !current(visit)) return
+       if (got && typeof got === 'object' && 'pages' in got && 'assignments' in got && Array.isArray(got.pages) && Array.isArray(got.assignments)) {
+         qualifiedVisit.current = visit
+         setRead({ visit, state: 'done', data: got as OpenDispatch, error: null })
+-      } else setRead({ visit, state: 'failed', data: null, error: 'the read answered with no record' })
++      } else setRead({ visit, state: 'failed', data: null, error: sentence('read:unverified')! })
+     }).catch((error: Error) => {
+       if (live && current(visit)) setRead({ visit, state: 'failed', data: null, error: error.message })
+     })
+--- a/web/src/console/Quarantine.tsx
++++ b/web/src/console/Quarantine.tsx
+@@ -1,3 +1,4 @@
++import { sentence } from './lexicon'
+ import { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react'
+ 
+ import {GUARDED_ADMISSION, useGuardedSession} from './consoleSession'
+@@ -412,7 +413,7 @@
+       .then(async (r) => {
+         if (!live || !current()) return
+         if (r.status === 401) revoke()
+-        if (r.ok) return r.json()
++        if (r.ok) return r.json().catch(() => null)
+         // C4-3 gated this read (*"behind require_operator"*), so 401 is an
+         // expected answer and it means something specific: not that the read
+         // broke, but that this browser has no witnessed seat. Said in the
+@@ -440,8 +441,8 @@
+         if (d && Array.isArray((d as OpenQuarantine).quarantined)) {
+           setData(d as OpenQuarantine)
+         } else {
+-          // A43 quarantine:norecord · A43-RAT 2026-08-15
+-          setRefused('the read answered with no record')
++          // Replaces the A43 absence wording; this D10 candidate asserts only verification failure.
++          setRefused(sentence('read:unverified')!)
+         }
+       })
+       .catch((err: Error) => { if (live && current()) setRefused(err.message) })
+--- a/web/src/console/Escalations.tsx
++++ b/web/src/console/Escalations.tsx
+@@ -551,7 +551,7 @@
+     update({data:null, refused:null})
+     fetch('/api/console/escalations')
+       .then(async (r) => {
+-        if (r.ok) return r.json()
++        if (r.ok) return r.json().catch(() => null)
+         // R3 (founder, 2026-08-12) — this read sits behind `require_operator`
+         // because it NAMES a person, so 401 is an expected answer here and it
+         // means something specific: not that the read broke, but that this
+@@ -583,8 +583,8 @@
+           update({data:d as OpenEscalations, qualified:true,
+             ...(closedBy ? {completion:`The contact task was closed by ${closedBy}. The last inch has been reloaded.`} : {})})
+         } else {
+-          // A44 esc:norecord · A44-RAT 2026-08-16
+-          update({refused:'the read answered with no record',
++          // Replaces the A44 absence wording; this D10 candidate asserts only verification failure.
++          update({refused:sentence('read:unverified')!,
+             ...(closedBy ? {completion:`The contact task was closed by ${closedBy}. The last inch could not be reloaded.`} : {})})
+         }
+       })
+--- a/web/src/console/lexicon.ts
++++ b/web/src/console/lexicon.ts
+@@ -357,6 +357,8 @@
+   // Routine factual D10 candidates; initial enactment remains separate.
+   'case-read:unavailable': 'case read unavailable',
+   'case-read:unverified': 'the returned case record could not be verified',
++  // Invalid/undecodable console reads establish no record-absence fact.
++  'read:unverified': 'the response could not be verified',
+ 
+   // ── CHANNEL · `spine.delivery_projections.channel` (0006) → the terms
+   //    row and the fate rows.
+--- a/web/src/console/Dispatch.test.tsx
++++ b/web/src/console/Dispatch.test.tsx
+@@ -105,7 +105,7 @@
+   it('paints no loading fiction', () => { vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {})); const ui = render(<Dispatch seat={SEAT} />); expect(ui.container.innerHTML).toBe('') })
+   it.each([null, {}, { pages: [] }, { assignments: [] }, false])('refuses incomplete successful reads: %j', async body => {
+     vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(body)); const ui = render(<Dispatch seat={SEAT} />)
+-    expect((await ui.findByRole('status')).textContent).toContain('the read answered with no record')
++    expect((await ui.findByRole('status')).textContent).toContain('the response could not be verified')
+     expect(ui.queryByText(/Nothing waits/)).toBeNull()
+   })
+   it.each([401, 503])('keeps failed read %s out of calm', async status => {
+--- a/web/src/console/Quarantine.test.tsx
++++ b/web/src/console/Quarantine.test.tsx
+@@ -275,7 +275,7 @@
+      async () => {
+     const { container } = await withQuarantine(null)
+     await waitFor(() =>
+-      expect(container.textContent).toContain('answered with no record'))
++      expect(container.textContent).toContain('the response could not be verified'))
+     expect(container.querySelector('.esccalm')).toBeNull()
+   })
+ 
+--- a/web/src/console/Escalations.test.tsx
++++ b/web/src/console/Escalations.test.tsx
+@@ -250,7 +250,7 @@
+      async () => {
+     const { container } = await withEscalations(null)
+     await waitFor(() =>
+-      expect(container.textContent).toContain('answered with no record'))
++      expect(container.textContent).toContain('the response could not be verified'))
+     expect(container.querySelector('.esccalm')).toBeNull()
+   })
+ 
+--- /dev/null
++++ b/web/src/console/ConsoleReadFailure.test.tsx
+@@ -0,0 +1,39 @@
++import {cleanup, render} from '@testing-library/react'
++import {afterEach, expect, it, vi} from 'vitest'
++import {Dispatch} from './Dispatch'
++import {Escalations} from './Escalations'
++import {Quarantine} from './Quarantine'
++
++const SEAT={operator_id:'aaaaaaaa-0000-4000-8000-000000000001',tenant_id:'bbbbbbbb-0000-4000-8000-000000000001',handle:'dean-rivera',display_name:'Dean Rivera',seat:'Example Campus · Dean Rivera'}
++afterEach(()=>{cleanup();vi.restoreAllMocks()})
++const cases=[
++  ['dispatch',Dispatch,{pages:[],assignments:[]}],
++  ['escalations',Escalations,{escalations:[]}],
++  ['quarantine',Quarantine,{quarantined:[]}],
++] as const
++
++for(const [name,View,empty] of cases){
++  for(const kind of ['malformed','undecodable'] as const){
++    it(`${name} rejects ${kind} evidence without absence or decoder-body claims`,async()=>{
++      const fetch=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(
++        kind==='malformed'?JSON.stringify({data:'PRIVATE-RESPONSE-BODY'}):'PRIVATE-RESPONSE-BODY { not json',
++        {status:200,headers:{'Content-Type':'application/json'}},
++      ))
++      const ui=render(<View seat={SEAT}/>)
++      expect((await ui.findByRole('status')).textContent).toContain('the response could not be verified')
++      expect(ui.container.textContent).not.toContain('no record')
++      expect(ui.container.textContent).not.toContain('PRIVATE-')
++      expect(ui.container.textContent).not.toMatch(/Nothing waits|No one is unreached|destroyed nothing/)
++      expect(ui.queryAllByRole('button')).toHaveLength(0)
++      expect(fetch).toHaveBeenCalledTimes(1)
++      expect(fetch.mock.calls[0][1]?.method??'GET').toBe('GET')
++    })
++  }
++  it(`${name} keeps a valid empty list distinct from failed validation`,async()=>{
++    vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify(empty),{status:200}))
++    const ui=render(<View seat={SEAT}/>)
++    await ui.findByText(/Nothing waits|No one is unreached|destroyed nothing/)
++    expect(ui.queryByRole('status')).toBeNull()
++    expect(ui.container.textContent).not.toContain('could not be verified')
++  })
++}

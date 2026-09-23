@@ -1,0 +1,81 @@
+{
+  "run": 13,
+  "success": true,
+  "selected": [
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_destination_permission_failure_keeps_input_and_recovers_once",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_statement_cancellation_keeps_input_and_recovers_once",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_explicit_malformed_input_is_preserved_and_neighbor_progresses",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_known_missing_content_and_valid_legacy_time_and_blank_ref",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_unknown_and_retryable_performer_failures_propagate_unchanged",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_worker_retry_boundary_remains_distinct_from_input_classification",
+    "probes.IndependentOverflow.test_current_application_delete_gap_remains_loud_and_unfixed",
+    "probes.IndependentOverflow.test_invalid_arrival_cannot_drain_waiting_work_or_create_content_keys",
+    "probes.IndependentOverflow.test_later_sql_failure_rolls_back_earlier_row_in_owned_batch",
+    "probes.IndependentOverflow.test_python_fault_after_real_performer_rolls_back_proof_and_queue",
+    "probes.IndependentOverflow.test_quarantine_final_generic_diagnostic_does_not_echo_private_reporter",
+    "probes.IndependentOverflow.test_timestamp_dialect_and_invisible_anonymous_ref_match_all_three_inputs"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 37.882960791001096,
+  "observations": [
+    {
+      "case": "current-role-delete-gap",
+      "without_fixture_grant": "42501",
+      "state_unchanged": true,
+      "only_hypothetical_fixture_grant_recovers": true
+    },
+    {
+      "case": "invalid-arrival-before-any-side-effect",
+      "defects": 7,
+      "state_unchanged": true,
+      "drain_not_called": true,
+      "key_not_called": true,
+      "healthy_arrival_and_prior_queue_reports": 2
+    },
+    {
+      "case": "owned-batch-later-actual-sql-failure",
+      "sqlstate": "23514",
+      "all_snapshot_state_rolled_back": true,
+      "recovery_reports": 2,
+      "retry_empty": true
+    },
+    {
+      "case": "python-after-actual-performer",
+      "original_performer_completed": true,
+      "same_exception": true,
+      "all_snapshot_state_rolled_back": true,
+      "recovery_once": true
+    },
+    {
+      "case": "quarantine-actual-generic-diagnostic",
+      "review_http": 200,
+      "final_http": 409,
+      "detail": "reporter_ref must be a string or None",
+      "private_marker_absent": true,
+      "reconciliation_and_all_snapshot_state_unchanged": true,
+      "fixture_role": "existing legacy HTTP connection; not application-role qualification"
+    },
+    {
+      "case": "entry-queue-quarantine-time-parity",
+      "source_payload_unchanged": true,
+      "accepted_iso_week_offset": true,
+      "invisible_ref_is_anonymous": true,
+      "reports": 2
+    }
+  ],
+  "inputs_count": 285,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Exact overflow two-target cure, historical127, hypothetical DELETE grant for application-role diagnostic controls; no production-role cure."
+}

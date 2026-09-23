@@ -1,0 +1,20 @@
+{
+  "subject": {
+    "README.md": "5c8c7a5bc04242bd94a83d2c6566019ee3572864142d99d8284926b43221c9c9",
+    "source-manifest.json": "0eeef8b12599fd8f383dfe048c4afec841079122bffd1126f687809369e40ed6",
+    "own-delta.patch": "e16acd4303a3dee0fd84ed63a2e5f4aeb5d9368339cb96e51d2a3a9268f45e91",
+    "candidate.patch": "053b229bcf57e8b39406e23f8d8fa9339a3ffe8baff404cf54f3d3516a2257a9"
+  },
+  "quarantine_sha256": "2f3878627dacfb6cc45fc011984bb5240d0d3981e4dbe6b63ab278490127f724",
+  "parent_manifest": "1542910b541fc1d799b60017733365ea2488fffcde8bf1a6d9fbb3ef18e0f176",
+  "candidate_count": 70,
+  "byte_identical_parent_targets": 69,
+  "changed": [
+    "web/src/console/Quarantine.tsx"
+  ],
+  "literal_only": true,
+  "cumulative_is_parent_patch_with_same_single_literal_change": true,
+  "narrow_reconstruction": "zero fuzz or offset, exact result",
+  "copied_original_probe_sha256": "54046e6abdc9cb55c3fc641544e07fca44197fb6964834cbff2712ece5cb0c17",
+  "runtime_client_count": 66
+}

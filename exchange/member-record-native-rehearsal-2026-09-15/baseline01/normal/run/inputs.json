@@ -1,0 +1,15 @@
+{
+  "inputs": {
+    "probe:first": {
+      "path": "first",
+      "sha256": "first"
+    },
+    "probe:second": {
+      "path": "second",
+      "sha256": "second"
+    }
+  },
+  "external_inputs": {},
+  "sql_order": [],
+  "harness_sha256": "fake-harness"
+}

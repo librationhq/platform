@@ -1,0 +1,79 @@
+{
+  "scope": "T2 integrity/privacy candidate; source-only; no execution/landing",
+  "changes": [
+    {
+      "file": "walk.py",
+      "predecessor": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/walk.py",
+        "bytes": 15109,
+        "sha256": "9cf0ab7bdf4094a74446a118b51f7d48562272fbce9cdb0f5ae9dc1b62694c73"
+      },
+      "candidate": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/walk.py",
+        "bytes": 15147,
+        "sha256": "8b6be090cb532d570c21ec680e1fd6a80035fa8b20b8ff36b35e1202f97e5a07"
+      },
+      "changed_definitions": [
+        "understand_route_and_draft"
+      ],
+      "unchanged_definitions": 2
+    },
+    {
+      "file": "worker.py",
+      "predecessor": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/worker.py",
+        "bytes": 98782,
+        "sha256": "cde65026aaea60e5e9f3b02dadfdc49900a503f2d7b5200ab202f4c7c9594dd3"
+      },
+      "candidate": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/worker.py",
+        "bytes": 98780,
+        "sha256": "72281c09e72bfc557cd9c6ad8d12dcc8ca2bdf35b1933d551f015b0c76f63244"
+      },
+      "changed_definitions": [
+        "_understand"
+      ],
+      "unchanged_definitions": 27
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/walk.py",
+      "bytes": 15147,
+      "sha256": "8b6be090cb532d570c21ec680e1fd6a80035fa8b20b8ff36b35e1202f97e5a07"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/worker.py",
+      "bytes": 98780,
+      "sha256": "72281c09e72bfc557cd9c6ad8d12dcc8ca2bdf35b1933d551f015b0c76f63244"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/walk.patch",
+      "bytes": 736,
+      "sha256": "4340423fb80801a5cdca88eb8caed90b29c2b1df9c44a683083f259de89e8f58"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/worker.patch",
+      "bytes": 1163,
+      "sha256": "862af68626e49746219e6b75132f5c85c521587ee8030affe353a12b76e881f0"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/README.md",
+      "bytes": 2909,
+      "sha256": "7ce6cdbe0d04fb7ddd5cc5064b84942ae14f070a32c537e3f188a259ff0bf256"
+    }
+  ],
+  "reserved_unchanged": [
+    "grader",
+    "caller guard",
+    "canonical callers",
+    "sealed prompts",
+    "thresholds",
+    "parked packages"
+  ],
+  "static_checks": {
+    "parsed": true,
+    "walk_private_definitions_byte_identical": 2,
+    "worker_other_definitions_byte_identical": 27
+  }
+}

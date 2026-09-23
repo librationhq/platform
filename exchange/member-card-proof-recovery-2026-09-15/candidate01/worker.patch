@@ -1,0 +1,50 @@
+--- predecessor/worker.py
++++ card-recovery/worker.py
+@@ -973,20 +973,31 @@
+ def _seal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes | None = None) -> dict:
+     """Fold, then anchor cards and the tenant head with configured seams.
+ 
+-    The tenant anchor additionally requires an explicit CA. Existing card
+-    anchoring keeps its separate configuration and cadence; neither metric
+-    establishes production TSA configuration or external witness custody.
++    Explicit CA enables verified card recovery and tenant-head anchoring.
++    Without it the legacy card lane remains unverified and follows missing-leaf
++    cadence. No metric establishes production TSA setup or witness custody.
+     """
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+     folded = fold_staging(conn, tenant_id=tenant_id)
+     anchored = 0
++    tenant_configured = sign is not None and bool(trusted_ca_pem)
+     if sign is not None:
+-        for card_id in _unanchored_cards(conn, tenant_id=tenant_id):
+-            checkpoint_card(conn, tenant_id=tenant_id, card_id=card_id,
+-                            sign=sign)
+-            anchored += 1
+-    tenant_configured = sign is not None and bool(trusted_ca_pem)
++        if tenant_configured:
++            # Leaves alone cannot establish a valid timestamp. Revalidate every
++            # current card under explicit trust, including fully indexed cards.
++            with conn.cursor() as cur:
++                cur.execute("SELECT DISTINCT card_id FROM spine.events "
++                            "WHERE tenant_id=%s AND card_id IS NOT NULL ORDER BY card_id",
++                            (tenant_id,))
++                cards = [str(card) for (card,) in cur.fetchall()]
++        else:
++            cards = _unanchored_cards(conn, tenant_id=tenant_id)
++        for card_id in cards:
++            receipt = checkpoint_card(
++                conn, tenant_id=tenant_id, card_id=card_id, sign=sign,
++                trusted_ca_pem=trusted_ca_pem if tenant_configured else None)
++            anchored += int(receipt is not None)
+     tenant_anchored = 0
+     if tenant_configured:
+         receipt = checkpoint_tenant(conn, tenant_id=tenant_id, sign=sign,
+@@ -994,6 +1005,7 @@
+         tenant_anchored = int(receipt is not None)
+     return {**folded, "anchored": anchored,
+             "anchoring": "on" if sign is not None else "unconfigured",
++            "card_verification": "configured" if tenant_configured else "unconfigured",
+             "tenant_anchored": tenant_anchored,
+             "tenant_anchoring": "on" if tenant_configured else "unconfigured"}
+ 

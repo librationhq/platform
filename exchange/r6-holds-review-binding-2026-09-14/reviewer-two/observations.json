@@ -1,0 +1,66 @@
+[
+  {
+    "postwait_actor_change": "audience_discharge",
+    "stale_status": 409,
+    "fresh_status": 200
+  },
+  {
+    "postwait_actor_change": "notice_resolve",
+    "stale_status": 409,
+    "fresh_status": 200
+  },
+  {
+    "postwait_actor_change": "stale_resolve",
+    "stale_status": 409,
+    "fresh_status": 200
+  },
+  {
+    "literal_wait_expiry": "audience_discharge",
+    "status": 401,
+    "staged": 0
+  },
+  {
+    "literal_wait_expiry": "notice_resolve",
+    "status": 401,
+    "staged": 0
+  },
+  {
+    "mixed_resolvers": {
+      "first_receipt_stale_pending": true,
+      "final_card": [
+        false,
+        0
+      ],
+      "default_direct_result": null,
+      "staged_events": 0
+    }
+  },
+  {
+    "negative_audience_index": -3,
+    "path_uuid": "4E213E69-EAFE-461E-B70C-69BEB437ABE2",
+    "result_card_id": "4e213e69-eafe-461e-b70c-69beb437abe2",
+    "raw_preserved": true,
+    "projection": "Exact fictional reason.",
+    "prior_matching_record_reused": false
+  },
+  {
+    "wrong_plausible_task_result": {
+      "status": 500,
+      "target_rollback": true,
+      "prior_other_task_unchanged": true,
+      "retry_same_review_after_rollback": 200
+    }
+  },
+  {
+    "actual_event_staging_foreign_keys": [
+      [
+        "event_staging_literal_fkey",
+        "FOREIGN KEY (literal) REFERENCES spine.event_literals(literal)"
+      ],
+      [
+        "event_staging_tenant_id_fkey",
+        "FOREIGN KEY (tenant_id) REFERENCES spine.tenants(tenant_id)"
+      ]
+    ]
+  }
+]

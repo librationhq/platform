@@ -1,0 +1,9 @@
+test_a_additional_python_accepted_forms_preserve_meaning_after_sql_rejection (probes.Review.test_a_additional_python_accepted_forms_preserve_meaning_after_sql_rejection) ... ok
+test_b_equivalent_uuid_payload_cannot_reuse_signature_or_normalize_tenant (probes.Review.test_b_equivalent_uuid_payload_cannot_reuse_signature_or_normalize_tenant) ... ok
+test_c_replaced_uuid_same_handle_does_not_transfer_old_claim (probes.Review.test_c_replaced_uuid_same_handle_does_not_transfer_old_claim) ... ok
+test_d_maintained_unrelated_sql_fault_remains_visible_and_cleanup_works (probes.Review.test_d_maintained_unrelated_sql_fault_remains_visible_and_cleanup_works) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 15.268s
+
+OK

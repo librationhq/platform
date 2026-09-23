@@ -1,0 +1,45 @@
+{
+  "status": "Frozen source-v8 retained37 preparation; independent selection/instrument review and execution owed",
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/tests/PREPARATION-REGRESSION-v8.json",
+    "bytes": 114382,
+    "sha256": "6211782ed7273bd80b555d4f454b45df0a15bc7782834d33d0ea98b518ea396d"
+  },
+  "source_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v8.json",
+    "bytes": 43846,
+    "sha256": "5a02886bda33991c280efced855ea8ea93d7e6a0934df3d7644fec76c3746dca"
+  },
+  "source_review": {
+    "path": "exchange/inference-whole-pass-2026-09-23/SOURCE-REVIEW-v8.md",
+    "bytes": 7838,
+    "sha256": "8e93e908130b7bba2c6bcbb765d43fd7cf7ca087af5f91866f09b68e7885b0f5"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/tests/PREPARATION-v3.json",
+    "bytes": 108930,
+    "sha256": "6caa21d449d8314bb5685d96251737a67de52dd2f9d12bb0c25e0d894b4ff11e"
+  },
+  "preserved_passed_preparation_v7": {
+    "path": "exchange/inference-whole-pass-2026-09-23/tests/PREPARATION-REGRESSION-v7.json",
+    "bytes": 110093,
+    "sha256": "0ef2f467d333d5f0ae0a281e2a1302e55c8138e1eb58195d83e2db7e82b1cde5"
+  },
+  "preserved_passed_bindings_v7": {
+    "path": "exchange/inference-whole-pass-2026-09-23/tests/BINDINGS-REGRESSION-v7.json",
+    "bytes": 4790,
+    "sha256": "ea3748351b927423d33cc4a07508dd8cb2438a429644eebb8863aa9543c6644d"
+  },
+  "preserved_passed_v7_outcome": {
+    "path": "exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v7/OUTCOME-run01.md",
+    "bytes": 11639,
+    "sha256": "373279dd0a82b05e2a9346e7f63756cea8c839d4f41c0d587d76a58bc9f4b3c6"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION-v8.md",
+      "bytes": 2224,
+      "sha256": "343c3e1006c33bcf545ce7cf6b125be764331bc5f54d2d213ac196eb759ba4ff"
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "bindings": {
+    "exchange/console-tenant-units-integration-2026-09-15/source-manifest.json": "e065fdeef522c578ddec6ea5a36656283f4a2314fcf93694f1a69d95c08593d5",
+    "exchange/overflow-error-classification-2026-09-15/v2/source-manifest.json": "f120e061f59df308751fce696b51697b28d7891c142fc43f671c3c919efeacec",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-one/REPORT.md": "7447eb4c86913971696a979142eab34206b5599c54299e0e6a95261a0cbdc265",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-one/ATTRIBUTION-CORRECTION.md": "079f234d073daa91dc11534db5aae620ce3e0f96f2e5ec5a22ce51250aacfc09",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-two/REPORT.md": "402df8b660dc6f6291fa738c37412b4805dc4d016b6ebb890d4f0c9be0bf62fb",
+    "exchange/overflow-error-classification-2026-09-15/v2/reviewer-three/REPORT.md": "6d0fbbf4909dd86d58dda1dc3e3b0006654acdc71afb27ac2f9bebb1322b7944",
+    "exchange/dispatch-session-integration-2026-09-15/source-manifest.json": "b72e9e4e9f1c799b73aeb2c76fd93095fae0c3f7329efb028563895b0207df11",
+    "exchange/holds-freeze-integration-2026-09-15/source-manifest.json": "a67da42b052d708127f7b3b6846604b81248b11411f7042677561179e5a17ef8",
+    "exchange/restore-reach-tenant-unit-2026-09-15/v2/source-manifest-corrected.json": "6a52f776bd121a79138b1b70d27000bd05e21a86fab535db7f8807532948aac7",
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/REPORT.md": "555772855339af25a0eb0b56fd537e742d887250bead6e107a4bb44b9c178e38",
+    "exchange/restore-reach-tenant-unit-2026-09-15/v2/reviewer-one/REPORT.md": "704d9c255e48f80a13acc815cdae4c0ccf2a0e43470e5d0caf436665cef7c4f7",
+    "exchange/restore-reach-tenant-unit-2026-09-15/v2/reviewer-two/REPORT.md": "06f0c7152d1efe64781034ce0f18aec932b000cbb5fd8d5dc158bed624b149be",
+    "exchange/holds-tenant-unit-2026-09-15/v2/source-manifest.json": "0a9708b80be1fcf9f667dc9e24d3c17dbe4dcb99d9cc2fa3279a56a0e50dc054",
+    "exchange/freeze-tenant-unit-2026-09-15/source-manifest.json": "44ee832286bb24b0c4c7243f926ecc4ca571da04d48001ebe85d59a50334361b",
+    "exchange/restore-reach-tenant-unit-2026-09-15/source-manifest.json": "98509bc4e97ada29b56cd703a80827ac278dbf9a77cf929dc391cab4fcdb8a39"
+  },
+  "selected": 65,
+  "compiled": 62,
+  "targets": [
+    "packages/spine/api/console_api.py",
+    "packages/spine/console/quarantine_review.py",
+    "packages/spine/intake/damper.py",
+    "packages/spine/tests/test_console_escalations.py",
+    "packages/spine/tests/test_console_freeze.py",
+    "packages/spine/tests/test_console_holds.py",
+    "packages/spine/tests/test_freeze_review.py",
+    "packages/spine/tests/test_freeze_transactions.py",
+    "packages/spine/tests/test_holds_review.py",
+    "packages/spine/tests/test_holds_transactions.py",
+    "packages/spine/tests/test_overflow_error_classification.py",
+    "packages/spine/tests/test_restore_reach_review.py",
+    "packages/spine/tests/test_restore_reach_transactions.py"
+  ],
+  "function_sources": {
+    "_holds_review_or_act": "accepted Holds v2",
+    "_move_switch": "accepted Freeze",
+    "console_review_escalation_resolution": "accepted restore v2 corrected",
+    "console_resolve_escalation": "accepted restore v2 corrected"
+  },
+  "function_only_composition_exact": true,
+  "decorators_unchanged": true,
+  "disjoint_console_test_targets": {
+    "holds": [
+      "packages/spine/tests/test_console_holds.py",
+      "packages/spine/tests/test_holds_review.py",
+      "packages/spine/tests/test_holds_transactions.py"
+    ],
+    "freeze": [
+      "packages/spine/tests/test_console_freeze.py",
+      "packages/spine/tests/test_freeze_review.py",
+      "packages/spine/tests/test_freeze_transactions.py"
+    ],
+    "restore": [
+      "packages/spine/tests/test_console_escalations.py",
+      "packages/spine/tests/test_restore_reach_review.py",
+      "packages/spine/tests/test_restore_reach_transactions.py"
+    ]
+  },
+  "final_added_intake_targets": [
+    "packages/spine/console/quarantine_review.py",
+    "packages/spine/intake/damper.py",
+    "packages/spine/tests/test_overflow_error_classification.py"
+  ],
+  "patch_stdout": "patching file 'packages/spine/api/console_api.py'\npatching file 'packages/spine/console/quarantine_review.py'\npatching file 'packages/spine/intake/damper.py'\npatching file 'packages/spine/tests/test_console_escalations.py'\npatching file 'packages/spine/tests/test_console_freeze.py'\npatching file 'packages/spine/tests/test_console_holds.py'\npatching file 'packages/spine/tests/test_freeze_review.py'\npatching file 'packages/spine/tests/test_freeze_transactions.py'\npatching file 'packages/spine/tests/test_holds_review.py'\npatching file 'packages/spine/tests/test_holds_transactions.py'\npatching file 'packages/spine/tests/test_overflow_error_classification.py'\npatching file 'packages/spine/tests/test_restore_reach_review.py'\npatching file 'packages/spine/tests/test_restore_reach_transactions.py'\n",
+  "patch_stderr": "",
+  "root_runs_separate": {
+    "run01": {
+      "run": 8,
+      "selected": [
+        "probes.RestoreSignedURN.test_actual_deferred_commit_errors_keep_status_and_recover_once",
+        "probes.RestoreSignedURN.test_claim_rollback_and_recovery_preserve_frozen_episode_then_lift",
+        "probes.RestoreSignedURN.test_expiry_after_all_four_dependency_locks_in_both_phases",
+        "probes.RestoreSignedURN.test_late_result_and_unknown_sql_failure_roll_back_then_recover",
+        "probes.RestoreSignedURN.test_prepare_is_owned_readonly_and_close_records_exactly_once",
+        "probes.RestoreSignedURN.test_real_wait_current_actor_and_changed_target_refusal_precedence",
+        "probes.RestoreSignedURN.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable",
+        "holds_freeze_probes.HoldsFreezeInteraction.test_freeze_holds_and_lift_share_one_clean_backend"
+      ],
+      "seconds": 36.1271867089672,
+      "input_count": 292,
+      "input_changes": [],
+      "owned_worker_absent": true
+    },
+    "intake01": {
+      "run": 3,
+      "selected": [
+        "packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_anonymous_blank_and_visible_reporters_keep_existing_normalization",
+        "packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_corrected_private_reporter_recovers_once_with_exact_binding",
+        "packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_malformed_reporter_is_refused_before_review_without_effect"
+      ],
+      "seconds": 17.81238579202909,
+      "input_count": 296,
+      "input_changes": [],
+      "owned_worker_absent": true
+    }
+  }
+}

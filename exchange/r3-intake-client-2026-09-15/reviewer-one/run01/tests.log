@@ -1,0 +1,134 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/reviewer-one
+
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 108ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 31ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 28ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 20ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 3ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 12ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 12ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 17ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 19ms
+ × independent.test.tsx > refuses array-valued admission state instead of confirming and discarding retry input 42ms
+   → expected 'received' to be 'uncertain' // Object.is equality
+   → expected undefined to be '00000000-0000-4000-8000-000000004301' // Object.is equality
+   → expected '' to be 'Fictional blocked accessible entrance…' // Object.is equality
+   → expected { …(7) } to be null
+   → expected <strong></strong> to be null
+ ✓ independent.test.tsx > keeps ownership while headers arrived but the response body is unresolved across remount 7ms
+ ✓ independent.test.tsx > preserves affirmative guidance when a valid acceptance has emergency_redirect false 73ms
+ ✓ independent.test.tsx > enforces the narrative bound even for an affirmative request through the owner API 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  independent.test.tsx > refuses array-valued admission state instead of confirming and discarding retry input
+AssertionError: expected 'received' to be 'uncertain' // Object.is equality
+
+Expected: "uncertain"
+Received: "received"
+
+ ❯ independent.test.tsx:27:47
+     25|   })
+     26|   await act(async () => { await submission.send() })
+     27|   expect.soft(submission.getSnapshot().phase).toBe('uncertain')
+       |                                               ^
+     28|   expect.soft(submission.getSnapshot().request?.request_id).toBe(reque…
+     29|   expect.soft(submission.getSnapshot().text).toBe('Fictional blocked a…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  independent.test.tsx > refuses array-valued admission state instead of confirming and discarding retry input
+AssertionError: expected undefined to be '00000000-0000-4000-8000-000000004301' // Object.is equality
+
+- Expected:
+"00000000-0000-4000-8000-000000004301"
+
++ Received:
+undefined
+
+ ❯ independent.test.tsx:28:61
+     26|   await act(async () => { await submission.send() })
+     27|   expect.soft(submission.getSnapshot().phase).toBe('uncertain')
+     28|   expect.soft(submission.getSnapshot().request?.request_id).toBe(reque…
+       |                                                             ^
+     29|   expect.soft(submission.getSnapshot().text).toBe('Fictional blocked a…
+     30|   expect.soft(submission.getSnapshot().receipt).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  independent.test.tsx > refuses array-valued admission state instead of confirming and discarding retry input
+AssertionError: expected '' to be 'Fictional blocked accessible entrance…' // Object.is equality
+
+- Expected
++ Received
+
+- Fictional blocked accessible entrance at example.edu.
+
+ ❯ independent.test.tsx:29:46
+     27|   expect.soft(submission.getSnapshot().phase).toBe('uncertain')
+     28|   expect.soft(submission.getSnapshot().request?.request_id).toBe(reque…
+     29|   expect.soft(submission.getSnapshot().text).toBe('Fictional blocked a…
+       |                                              ^
+     30|   expect.soft(submission.getSnapshot().receipt).toBeNull()
+     31|   expect.soft(screen.queryByText('Received.')).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  independent.test.tsx > refuses array-valued admission state instead of confirming and discarding retry input
+AssertionError: expected { …(7) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "admission_state": [
+    "pending",
+  ],
+  "card_id": null,
+  "disposition": "queued",
+  "emergency_redirect": false,
+  "receipt_generation": "r3-intake-receipt/v1",
+  "receipt_id": "00000000-0000-4000-8000-000000004302",
+  "report_id": null,
+}
+
+ ❯ independent.test.tsx:30:49
+     28|   expect.soft(submission.getSnapshot().request?.request_id).toBe(reque…
+     29|   expect.soft(submission.getSnapshot().text).toBe('Fictional blocked a…
+     30|   expect.soft(submission.getSnapshot().receipt).toBeNull()
+       |                                                 ^
+     31|   expect.soft(screen.queryByText('Received.')).toBeNull()
+     32| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  independent.test.tsx > refuses array-valued admission state instead of confirming and discarding retry input
+AssertionError: expected <strong></strong> to be null
+
+- Expected:
+null
+
++ Received:
+<strong>
+  Received.
+</strong>
+
+ ❯ independent.test.tsx:31:48
+     29|   expect.soft(submission.getSnapshot().text).toBe('Fictional blocked a…
+     30|   expect.soft(submission.getSnapshot().receipt).toBeNull()
+     31|   expect.soft(screen.queryByText('Received.')).toBeNull()
+       |                                                ^
+     32| })
+     33|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 12 passed (13)
+   Start at  13:18:13
+   Duration  1.70s (transform 43ms, setup 0ms, import 195ms, tests 374ms, environment 936ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/reviewer-one/run01/tests.json

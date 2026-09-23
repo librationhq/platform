@@ -1,0 +1,76 @@
+{
+  "status": "prospective_source_only_not_execution_qualified",
+  "not_a_runtime_import_allowlist": true,
+  "sources": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate01/worker.py",
+      "bytes": 97080,
+      "sha256": "d69192f05100c4cbf11367cc67190e3a8b8d81217f1c217eff38abf5c8e286a6",
+      "scope": "exact parent"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate01/SOURCE-BINDINGS.json",
+      "bytes": 5262,
+      "sha256": "e8f68b65ea5e7bd65cac31e0461346e7460ec3d8032f6f975f7837c30f5283ff",
+      "scope": "inherited source selections"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/CLAIM-VISIBILITY.md",
+      "bytes": 12477,
+      "sha256": "7ae27e16cdfba67e29eb77a11b7c8b5c4b7d704d6de7b024373908a736790611",
+      "scope": "finite investigation including retained metadata supplement"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02-review/DESIGN.md",
+      "bytes": 3561,
+      "sha256": "4c8061eb5392967884a82aaf2bdca4d1bf6cca57184e881dd08e444e4f6de54d",
+      "scope": "independent design challenge"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "scope": "event and staging definitions"
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "bytes": 10074,
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517",
+      "scope": "required exact outcome schema"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/worker.py",
+      "bytes": 99136,
+      "sha256": "b53d4f3d2a52a3fd9e09238850b24da7a3ecb5b896425ef131e593be6dd825e8"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/worker.patch",
+      "bytes": 10833,
+      "sha256": "a3b16ef386adf2e14032dee9193cc64c259af29ee5c53d804eeea94823591432"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/README.md",
+      "bytes": 3507,
+      "sha256": "41e4e4174565c5e4746498aab317d689e914bbaee00cf7020aead6e91bdad4c0"
+    }
+  ],
+  "module_selections": {
+    "packages.spine.worker": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/worker.py",
+    "packages.spine.route.apply": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/route/apply.py",
+    "packages.spine.notify.draft": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+    "packages.spine.tenancy": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+    "appeal_security_fence": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py"
+  },
+  "static_checks": {
+    "AST_parsed": true,
+    "non_delta_AST_identical": true,
+    "execution": false
+  },
+  "remaining": [
+    "Independent source review and actual query/application qualification.",
+    "Deleted or reclassified staging, legacy binding and publication participation.",
+    "Membership/declaration/ontology participation and machine tail ownership."
+  ]
+}

@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/run.py", line 32, in <module>
+    assert hashlib.sha256((CORE/'candidate.patch').read_bytes()).hexdigest() == '2da52926728fad3a1dcb3a4af71406d1c1cf77728c19a242ee2a84881ae7480e'
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py", line 1019, in read_bytes
+    with self.open(mode='rb') as f:
+         ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/deepankerseth/.codex/worktrees/c380/exchange/r6-freeze-review-binding-2026-09-14/v2/candidate.patch'

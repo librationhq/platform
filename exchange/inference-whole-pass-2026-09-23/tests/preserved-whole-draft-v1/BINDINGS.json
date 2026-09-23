@@ -1,0 +1,29 @@
+{
+  "status": "Unselected unexecuted draft preserved before source-v6 typed-boundary, callback-instrumentation and human-takeover corrections",
+  "files": [
+    {
+      "original": "exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass.py",
+      "preserved": "exchange/inference-whole-pass-2026-09-23/tests/preserved-whole-draft-v1/test_whole_pass.py",
+      "bytes": 113223,
+      "sha256": "4b27f8fd12ca314c06483aa609467fc50f905eb43558e71f519de96a60711f63"
+    },
+    {
+      "original": "exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py",
+      "preserved": "exchange/inference-whole-pass-2026-09-23/tests/preserved-whole-draft-v1/wire_fixture.py",
+      "bytes": 16422,
+      "sha256": "565bcbf73a5d55277451c3134e26f261c76d339d622f525ce9a18e6872db021c"
+    },
+    {
+      "original": "exchange/inference-whole-pass-2026-09-23/tests/fixture.sql",
+      "preserved": "exchange/inference-whole-pass-2026-09-23/tests/preserved-whole-draft-v1/fixture.sql",
+      "bytes": 3741,
+      "sha256": "9814427beeecdfb6ee675c4b0017ec343b0196c208c2ecf1b5fcf06dba87ba8c"
+    },
+    {
+      "original": "exchange/inference-whole-pass-2026-09-23/tests/JOURNEY-DRAFT-NOTES.md",
+      "preserved": "exchange/inference-whole-pass-2026-09-23/tests/preserved-whole-draft-v1/JOURNEY-DRAFT-NOTES.md",
+      "bytes": 8033,
+      "sha256": "da8cbb3c7f04b2c499e6dc7d3438bbe70b1a5553fce2fdfc8de8c97538cdaed5"
+    }
+  ]
+}

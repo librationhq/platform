@@ -1,0 +1,36 @@
+{
+  "cumulative": [
+    "packages/spine/console/notice_read.py",
+    "web/src/console/CaseRoom.tsx",
+    "web/src/console/noticeReview.ts",
+    "web/src/console/lexicon.ts",
+    "web/src/console/CaseRoom.test.tsx",
+    "packages/spine/tests/test_suppression_causes.py",
+    "web/src/console/SuppressionCauses.test.tsx"
+  ],
+  "narrow": [
+    "packages/spine/console/notice_read.py"
+  ],
+  "unchanged_six": [
+    "web/src/console/CaseRoom.tsx",
+    "web/src/console/noticeReview.ts",
+    "web/src/console/lexicon.ts",
+    "web/src/console/CaseRoom.test.tsx",
+    "packages/spine/tests/test_suppression_causes.py",
+    "web/src/console/SuppressionCauses.test.tsx"
+  ],
+  "non_query_ast_equal": true,
+  "read_only_originals": 17,
+  "readers": {
+    "baseline": "59284c802db19957308a3c55dcd318fbb5605a23b3b2614b7ce46324f7b01825",
+    "v1": "b06a4fdd9542db3dca1ddf16383b596c4746d0a93f100e6ab1d3bc8d03dbb6ed",
+    "v2": "cd4fba2528e5e45333a8719de70d2ce273738b76f3e370d6066fa765fd7dde73",
+    "v3": "df59639329b581c9cb673b53cbe444846b7154115d88602cdcacdff684a7666a"
+  },
+  "queries": {
+    "baseline": "dbb24ab2d079ee7361f2b0e88ca0995c4ca4b3ba212f17d92dae15fbc460f962",
+    "v1": "b85077a361c65ac80681e9ee2c7f30a7843e669affaf0abfa72a9b6d134e4384",
+    "v2": "9fb1daca7078560d8c7364090aa2c9230ece3fdfe8623e3d5af2d1ebb3ced3b1",
+    "v3": "afd0caf658979607c4a1f0ea1100dc6bbfe896e3dcdb9f04869db8e16cf13853"
+  }
+}

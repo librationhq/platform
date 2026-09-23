@@ -1,0 +1,78 @@
+{
+  "baseline": false,
+  "portability": false,
+  "selected": [
+    "independent_ancestry.AncestryReview.test_deleted_visited_card_withholds_without_raw_retention_fk",
+    "independent_ancestry.AncestryReview.test_effective_acl_and_restrictive_policy_preflight",
+    "independent_ancestry.AncestryReview.test_multirow_move_failure_rolls_back_prior_edges_and_copy_transaction",
+    "independent_ancestry.AncestryReview.test_original_multihop",
+    "independent_ancestry.AncestryReview.test_upsert_movement_keeps_birth_and_cross_tenant_reuse_refuses"
+  ],
+  "run": 5,
+  "failures": 0,
+  "errors": 1,
+  "seconds": 15.736636416986585,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "container": "spine-intake-test-pg-4317",
+  "label": "origin-ancestry-review-two-20260915-4317",
+  "preflight": true,
+  "events": [
+    "Absence, loopback port and immutable local image verified",
+    "Created spine-intake-test-pg-4317",
+    "Label-checked removal of owned container and volumes"
+  ],
+  "container_absent": true,
+  "all_inputs_unchanged": true,
+  "observations": [
+    {
+      "case": "acl-and-policy",
+      "effective_app_privileges": {
+        "report_identity_reservations": {
+          "SELECT": false,
+          "INSERT": true,
+          "UPDATE": false,
+          "DELETE": false,
+          "TRUNCATE": false,
+          "REFERENCES": false,
+          "TRIGGER": false
+        },
+        "report_card_ancestry": {
+          "SELECT": false,
+          "INSERT": true,
+          "UPDATE": false,
+          "DELETE": false,
+          "TRUNCATE": false,
+          "REFERENCES": false,
+          "TRIGGER": false
+        }
+      },
+      "restrictive_policy_refused": true,
+      "source_force_enabled": true
+    },
+    {
+      "case": "transaction-rollback",
+      "extra_edges": 0,
+      "extra_copy_rows": 0,
+      "unvisited_shred_withheld": false,
+      "claim_and_hash_preserved": true
+    },
+    {
+      "case": "upsert-and-foreign-reuse",
+      "birth_preserved": true,
+      "all_three_edges": true,
+      "claim_and_hash_withheld": true,
+      "foreign_rebirth": "generic23505"
+    }
+  ],
+  "original_observations": [
+    {
+      "case": "intermediate-shred",
+      "birth_unchanged": true,
+      "after_shred_withheld": true,
+      "after_second_move_withheld": true,
+      "claim_returned": false,
+      "prompt_hash_returned": false
+    }
+  ],
+  "scope": "Historical128 plus isolated0131 v1/v2 component behavior only. No gapless install, P0, RDS, HTTP authority or writer-currentness qualification."
+}

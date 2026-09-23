@@ -1,0 +1,81 @@
+{
+  "scope": "Independent instrument and existing no-service evidence review; no execution by reviewer; actual DB run evidence pending",
+  "files": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/run_verify.py",
+      "sha256": "fb39cfa61c6240f398e7c1b2b5df29cca52a57a3c00879ac71a6429bffbca3f7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/RUNTIME-SOURCES.json",
+      "sha256": "4c7da7b0478ae49b06ccfd443f906388aef5d2c7c56b0a1e4ab45fad5689bbdd"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/run_db.py",
+      "sha256": "4911d9d2d3eb8ca4dd0c287e4f94861abc224d55815b2e7cdf29a6041859dd28"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/DB-BOUND-FILES.json",
+      "sha256": "511c34b0e1a1d7a2e1a5f9725dc703e6a3c84d49a41dc4064b89a1839ab76460"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/verifier-tests/card_verifier_contracts.py",
+      "sha256": "43de4ce0b237815ceb0033f1d08f23b2b95d7cb8721672a7c19858550a9d509e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/tests/test_card_recovery_independent.py",
+      "sha256": "d37709b4364a0ac84770e6e1174005463f21a6eae95efde5c65180c67a981e5b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/predecessor_db_contracts.py",
+      "sha256": "532f8f18f8299bab5957ad6e07e7b62decdb9d9795b0f00d1a66c30ea81bb205"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/tenant_worker_contracts.py",
+      "sha256": "f1872057fb201dabac69e38fb782198f6578bcc181ecdc1ce9c69e63af07fd76"
+    }
+  ],
+  "no_service_evidence": {
+    "baseline01": {
+      "results_sha256": "12027b352a5bae86e8f0831dcd044449d59bf675549e3e14555163e96cc7047f",
+      "tests_sha256": "992f24495ed03eb40d5ba5a0fd21d60d4dd0619f012550391e5b69b5b52fd379",
+      "tests_run": 37,
+      "failures": 17,
+      "errors": 4,
+      "skipped": 0,
+      "success": false,
+      "checks": {
+        "before_exact_bound": true,
+        "runner_hash_matches": true,
+        "manifest_hash_matches": true,
+        "hashes_complete_no_drift": true,
+        "scratch_removed": true,
+        "37_method_lines": true,
+        "failure_error_transcript_counts": true
+      }
+    },
+    "candidate01-run": {
+      "results_sha256": "6a09773e05291e9a2598413c0e6a70f91355dce03070c80d4f5b1dd328c6cb85",
+      "tests_sha256": "2ba4b254069e271cefa56889cb9e4513549b811d3e1a48e18674de18f6b9672c",
+      "tests_run": 37,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "success": true,
+      "checks": {
+        "before_exact_bound": true,
+        "runner_hash_matches": true,
+        "manifest_hash_matches": true,
+        "hashes_complete_no_drift": true,
+        "scratch_removed": true,
+        "37_method_lines": true,
+        "failure_error_transcript_counts": true
+      }
+    }
+  },
+  "db_preflight": {
+    "161_unique_inputs_match": true,
+    "16_imports_bound": true,
+    "125_sql_exact_predecessor": true,
+    "no_reviewer_execution": true
+  }
+}

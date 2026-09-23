@@ -1,0 +1,146 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/reviewer-two/runtime/web
+
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge accepts its exact review and own operation receipt 4ms
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor operator_id
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor tenant_id
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor handle
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor display_name
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor seat
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses format mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses act mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses commitment mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses proposal.reason mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses extra mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt format as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt act as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt reason as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt record.kind as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt extra as unknown
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve accepts its exact review and own operation receipt 1ms
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor operator_id
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor tenant_id
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor handle
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor display_name
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor seat
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses format mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses act mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses commitment mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses proposal.reason mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses extra mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt format as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt act as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt reason as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt record.kind as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt extra as unknown
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve accepts its exact review and own operation receipt 1ms
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor operator_id
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor tenant_id
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor handle
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor display_name
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor seat
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses format mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses act mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses commitment mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses proposal.reason mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses extra mismatch
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt format as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt act as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt reason as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt record.kind as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt extra as unknown
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > admits signed negative audience indexes and semantic UUID casing without altering configured actor
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects fractional, unsafe, wrong or in-flight audience discharge targets
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > preserves raw reasons, validates only the finite Python recorded representation
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+9
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+a
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+b
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+c
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+d
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1c
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1d
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1e
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1f
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+20
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+85
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+a0
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1680
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2000
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2001
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2002
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2003
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2004
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2005
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2006
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2007
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2008
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2009
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200a
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2028
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2029
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+202f
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+205f
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+3000
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+feff
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200b
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+180e
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2060
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200e
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > verifies the normalized stored handle only for the two stripping performers
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > allows unavailable notice words and each lawful resulting audience status
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects notice queue, status, identity and returned withdrawal mismatches
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > binds exact stale membership, named kind/time and derived remaining hold
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > compares equivalent timestamp offsets at microsecond precision 1ms
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > supports the cardless stale protocol without inventing a campus UI read
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > retains stale multiline/control allowance and codepoint limits without adding it to other acts
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects malformed public read members and duplicate UUIDs before rendering
+ ↓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > the receipt parser does not claim independently authenticated historical review proof
+ ↓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects audience status JSON ["unserved"]
+ ↓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects audience status JSON 0
+ ↓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects audience status JSON {"value":"unserved"}
+ ↓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects public notice state JSON ["notice_active"]
+ ↓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects public notice state JSON 0
+ ↓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects public notice state JSON {"value":"notice_active"}
+ ↓ src/console/holdsReview.test.ts > does not invent a repair for a false historical card hold with multiple open tasks
+ ↓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review obligation discharge control without a timer
+ ↓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review notice ending control without a timer
+ ↓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review escalation resolution control without a timer
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > audience_discharge sends raw review then separate exact final once and displays actual receipt 160ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > notice_resolve sends raw review then separate exact final once and displays actual receipt 53ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > stale_resolve sends raw review then separate exact final once and displays actual receipt 44ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > Back to edit and Cancel review preserve the raw draft and move no final request 48ms
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > cancels a pending review without accepting its late snapshot or stealing fresh focus
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > invalidates a reviewed target on a successful read that removes it
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps pending then unknown after a sibling succeeds and rereads away the first target 76ms
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > unknown survives failed reads and empty reads without interpreting removal as success
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps malformed200 unknown and locked
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps wrong200 unknown and locked
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps html409 unknown and locked
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps empty422 unknown and locked
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps unlisted403 unknown and locked
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a witnessed refusal permits only a newly prepared review and keeps the unfinished reason
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing operator_id clears cached context and ignores the old preparation
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing tenant_id clears cached context and ignores the old preparation
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing handle clears cached context and ignores the old preparation
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing display_name clears cached context and ignores the old preparation
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing seat clears cached context and ignores the old preparation
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old completed cannot revoke current identity, overwrite a draft or steal focus
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old refused cannot revoke current identity, overwrite a draft or steal focus
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old unauthorized cannot revoke current identity, overwrite a draft or steal focus
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > A→B→A retains a same-campus unknown target latch and redacts the old review
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a generation change with the same actor ignores the old read and requires a fresh empty draft
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a stale card A callback cannot overwrite card B or its focus
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current read 401 revokes before decoding its delayed body 4ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current review 401 revokes before decoding its delayed body 13ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current final 401 revokes before decoding its delayed body 29ms
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > null or partial identities start no guarded read and expose no rows
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > failed sibling reread preserves another unfinished reason and recovers only its removed focus
+ ↓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a late success updates its own retained status without stealing an unrelated field focus
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > unavailable notice content remains reviewable and shows the queued and in-progress limits 30ms
+ ↓ src/console/HoldsReview.test.tsx > renders the actual current and resulting stored card hold alongside the named task
+
+ Test Files  2 passed (2)
+      Tests  13 passed | 124 skipped (137)
+   Start at  00:29:18
+   Duration  1.36s (transform 177ms, setup 0ms, import 321ms, tests 467ms, environment 1.18s)
+

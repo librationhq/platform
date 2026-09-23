@@ -1,0 +1,1433 @@
+{
+  "run": 1,
+  "success": false,
+  "failures": [
+    [
+      "__main__.Starvation.test_101_earlier_blocked_items_do_not_starve_later_ready_work (boundary='activation')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/starvation_probe.py\", line 58, in test_101_earlier_blocked_items_do_not_starve_later_ready_work\n    self.assertEqual(state,'notice_active')\nAssertionError: 'dispatching' != 'notice_active'\n- dispatching\n+ notice_active\n\n"
+    ],
+    [
+      "__main__.Starvation.test_101_earlier_blocked_items_do_not_starve_later_ready_work (boundary='receipt')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/starvation_probe.py\", line 69, in test_101_earlier_blocked_items_do_not_starve_later_ready_work\n    self.assertEqual(outbox,'acknowledged')\nAssertionError: 'executed' != 'acknowledged'\n- executed\n+ acknowledged\n\n"
+    ]
+  ],
+  "errors": [],
+  "observations": {
+    "earlier_blocked": 101,
+    "activation": [
+      {
+        "notice_id": "b7d9d349-c8f9-4353-a8cd-af5a7f4f376e",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "6605cf31-ef37-4e3b-978e-d89898f37481",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "673089f6-de5b-4bf9-bb23-5c5e09e36dc3",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "f177eca0-e980-4646-ad44-982007c1538a",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "6c096dda-0266-441f-aec8-02c9e357597b",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "4b64001c-479c-4329-8a99-d9ee923a6a92",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "30aa49b6-75f4-4001-85fb-1a1f33a191c8",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "3fb11312-c297-4bb1-9938-aa8ebe2613c2",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "338a28ea-4ee1-436c-b171-5ba99471f6bc",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "dc9bd2d7-91b2-4c48-94de-68a5391ddb6b",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "e5eba56b-fc0f-4544-b56d-fe6583b1b281",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "688c98d6-e687-4a7c-9d86-bbc4287c001c",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "d55e154f-e5d9-4701-a429-b85de6343f06",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "3305fad1-628a-422d-8dc3-6b19ef6a61d1",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "7a8d1848-32b7-4b15-a708-6b3854b90b41",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "d5c51958-8409-4f32-b3a7-89ae31a3ce59",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "8e1e8cb3-edfe-4785-919c-2043546a2d1d",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "592eea03-4ecd-461b-bcdd-97af7a52a678",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "43a59632-1f08-4b22-8427-c88f1aae00df",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "aa76bcb5-da8e-4fcb-8591-127e9005efa1",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "d7a60e0f-be63-4c25-94e2-119221b4a3f8",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "181bfdd7-0dc0-42b4-a279-c2d78fc9ba20",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "89d6c84e-65ba-491e-bacc-9fefaa7bfda9",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "8af95d29-b2ef-4036-951b-adef6bbf018a",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "9a7938d0-f989-4c53-a646-f5d6511720f8",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "26a06c90-3420-45c1-9928-c216c6230cf8",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "1843426a-290d-43b6-af56-b2b4fc756bdb",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "943da245-7730-4d1c-88cf-8fcfb94017ff",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "a5e253c1-2bdb-4879-a5b2-edd5a7f4106e",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "edbc4686-fc58-4b0f-99e6-fc6c1667a7b1",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "c523df3a-095c-4a07-9b7a-a073dcd30951",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "518a804b-9081-4a34-a789-0bfadfe41bbd",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "0074f196-1304-4e89-be53-f282aa8e892e",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "b0f5c672-d3c9-4429-a36f-76c0bb6553bd",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "8b0d8375-f387-4183-8299-1183f20ed305",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "a477c936-d0bb-4d4a-b55a-27aa25c99312",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "77b8e201-1b06-4c56-b7ac-aa92fafeccc4",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "a81a4611-7cb2-45c0-be98-a454c3db2c68",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "4b8588e1-fbff-48c1-8185-a2ea43d3c7b5",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "ad67eff2-92af-42f9-8e42-6ee3f39d0076",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "8af3932a-8187-4230-bfff-a7039c9d921c",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "b5edd153-3cac-4352-b449-12163ae96d04",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "1db20f8b-9122-43be-981a-cd0431ebfaa5",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "4161b95b-21c6-477a-98e9-a65aeb813539",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "9dc00279-c3ca-4449-a11b-5e469c9b584c",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "e1371189-2787-4ccc-aec8-9d95e3587a69",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "0af16e9a-fd1a-46ca-8f3b-01a60136b0a3",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "63aaa601-b535-4acc-835f-c26c7029cd49",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "1d7a6080-9b2a-4156-8bd2-6cbb372c9493",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "bba96891-ca5e-4ebd-a7d6-fe98bc059a14",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "7055dec6-937f-4e64-8fb7-04b935538397",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "92c14cc1-1a0b-4180-a811-e813858a278c",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "8bae7b3d-0045-47ac-871c-7564439d7726",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "9ab81fe6-26db-4ff0-868a-3407479947ad",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "4368cf5f-e300-4dc4-be85-f12720e94a5c",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "6ff61bb7-7501-48f4-aff5-ccd6efa5e223",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "ce169af4-f329-4924-aebd-fd6d6c3647e8",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "bb07fddc-fdab-431a-8356-6161ebaec15e",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "42ac22f1-686e-4cee-985c-5e93ec02dd78",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "1a4f3f9b-a4f2-473e-a159-24677ec71ace",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "70819b18-f98f-44b9-8090-57bdfcd45b7d",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "296e6575-4e4a-441d-8641-f988ad6bcb7e",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "ce19a2f8-a6b4-47ec-80e9-9e5b8430a8f2",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "24f6d68e-c793-4d98-b3dd-b1f914c2fb17",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "516bdf59-9877-4cfb-88b0-877b5da28363",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "d9d635b4-dba3-450a-a8df-6e90e75b3632",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "b98e488b-bfb3-4d20-a731-d646741653ed",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "d455654f-1b69-4fa0-9b0c-691651665a58",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "2592e2bc-5f82-4cf8-b065-a59dc17e947f",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "d0ae0f51-2c74-4268-89cf-d5f987896320",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "7e4e2985-2185-46bb-a32e-96ea754ccbb9",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "85e94768-55f4-4655-8981-293136ec1459",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "06eac21a-229c-4729-a568-52f85e4b69ea",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "cadc59f9-5b9a-4f7e-9a7e-e377c9774ebe",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "b8ba6636-b469-4eac-909e-91867948baef",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "6ca8ec74-6afd-4485-afb5-44c4bd3c0bf4",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "75dac754-cdcf-4b46-a951-76e4f786de33",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "0bf64b48-f8cd-401d-89fc-d682d2a23b4d",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "d6708bd5-1292-41eb-b379-1d1bd72f187a",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "96dbc768-3ece-4426-9814-f53626c0fe7e",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "ec865eaa-5cae-433a-b2b6-f2b2e84b1345",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "580a4f83-d4f9-4263-9533-d75e259c2db2",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "4c0e4694-4b4b-45b5-baa8-b3385b2d14e3",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "6a179879-c35b-495b-9eda-fb07826ffb89",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "ccf9cf80-b4d4-4fc4-8625-2fd54d566c55",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "2efb3384-4971-45a6-92b1-1125b6a147cb",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "32182654-8a16-4b8c-907f-89c80f0b4225",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "e3f6a5ae-bcee-42c2-ae4f-bb3a5305eefd",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "56b1c5de-8423-43de-8d09-4330e1c39869",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "d501696e-59f5-46c6-b5e6-2e4e8802114c",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "216d5669-6a04-4246-85b5-86e7473ffe25",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "4c9ba57f-6420-4ac3-8e41-de733760aef5",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "832c17ab-1a68-448a-88de-7c3b64631cf4",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "80cef9ce-c972-4fa6-a541-d470ad5dbb1d",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "2741c5ec-172a-48d5-a28c-9c36f4b760fb",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "66b96976-7cb5-40df-94d8-cb1a772ea3d3",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "1dc1117e-e693-4438-8182-9c72ffcd93ca",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "2e22ee48-75d7-4496-ab15-1d775bd70782",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "a0d17e92-d7e8-403a-8dc5-e429bda3c4f9",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      },
+      {
+        "notice_id": "76286874-c0d3-4e48-882e-bfb5a9ae997f",
+        "accepted": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "unresolved_sending": 1
+      }
+    ],
+    "activation_state": "dispatching",
+    "activation_seconds": 0.9923779590753838,
+    "receipt": [
+      {
+        "outbox_id": "0f36a057-0a6c-4247-8235-a099595e6ce3",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "49e76dbd-6c21-4e09-83f9-c107ffb9cee1",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "44bddcc7-e449-45f4-bddf-bfb6c832ae04",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "e0486286-e407-40c5-baa8-25ca19e17386",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "446400ec-0555-4f2d-a5a4-16ac344ae46e",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "d2669a48-d7b7-40e6-8753-2aef6c38ca95",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "c53c31eb-8dad-42e6-bdff-e25b01a71b66",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "7c425e03-05d9-494a-a552-a7c5c52ac0cd",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "452566dc-36c3-4808-a164-9920ca23ec68",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "bddc2567-897b-49f3-9bb5-d4b5f898d552",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "628e2c1a-259f-4c87-9d9b-7266d2c5478b",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "7818f804-dce4-4028-a4f9-24cf66f9801b",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "e54876b0-e446-492a-b6e5-8c99b7144a03",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "03aa2c00-d1c8-47f5-aaf8-594e8d6bbfbb",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "41d287cb-a12b-4611-9a7e-9ec3a6795e0e",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "dc1686e5-385f-4ed0-95b4-6eeff60c5c41",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "6fceb13c-bb96-4d5c-927b-0da432a7e329",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "2d3bfbe4-b80b-422a-927e-b5a70d5c2591",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "322bd5f7-155a-4998-991c-2585a56a023b",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "b824c7da-6434-4725-875b-c8b4b5dab70d",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "6afc78bc-75c8-4ae1-9d10-46b3174a55d7",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "9dea800b-f0ce-4f94-9dd3-e1495d5ee3b5",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "e4b11d9e-d832-4574-bc60-bb7f4885b79f",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "fd9c9161-7d78-43cd-89db-291a114609a9",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "569c51b2-03ad-40cb-817a-5418b56f3889",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "1df577bc-8f76-421f-9497-5536ca70c78e",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "2feb3d04-e4bb-413e-bbf3-fd5d48f5b299",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "f173dafb-fd9f-46b8-bd80-dd4dafb5bdb5",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "2511471a-e0d4-43ff-8e80-28efb5dd1aff",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "4e76dbcf-e9c2-4275-ae2b-51c2bd075137",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "c6d950c7-7c25-4969-b0e9-d9bcf6917830",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "74f2e89d-57ab-4f03-8664-663334248bd2",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "f300bb06-393a-4612-9624-0b6213416bd5",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "4afcf160-059d-45d5-9180-5f452e7ac4df",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "f2f7a0bd-9fa2-44cf-9541-fb3e136aa23b",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "0aa30d65-7b13-49e4-aa0c-9e87dffaf2b7",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "146dc3c8-a657-4d5f-b434-533b4c0a8ffd",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "b12fc62e-5576-493e-b5eb-ef511ce1debb",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "c6900d04-d3ed-4864-b000-1b4b2e8f46dc",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "04e6bf6b-6804-4fce-8305-f2c7035c6fbf",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "2cf9df8c-de2e-42d2-a2b3-8ab671fab5a2",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "354a1011-0233-4e52-b363-44118b585287",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "8aeb8432-d632-4fcf-adae-d44b79bb8c7b",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "0d73783d-601d-4eef-b116-a18c2cbbd790",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "7a8a894c-0d49-43a9-bf30-549503dc7d4e",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "a10addf6-1061-4d9b-adfb-efe9cf2fd85a",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "76ba1fa6-6785-4a72-8635-eca978d855ee",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "6b69448a-8073-4a38-a5b0-d34608e8161a",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "d2ff7c00-47d2-4948-aacc-7e7373ceb4e7",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "58a0f9f2-0f87-48df-ac25-f5cb9a96a7bb",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "ee53f3f4-71b8-486d-b6b5-087a45655c0c",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "d351b766-4e94-4f1e-a951-984c4e2a7276",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "571996e4-f841-459e-b662-13b064017c27",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "1d690901-a1fb-4657-bec0-008c8b1b8802",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "2f348027-cc96-4618-99ad-a902007496e7",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "87cdab61-a41a-45d4-8158-d9c2e219cb59",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "02629643-ce0d-4ec2-a7fc-bb7fd644fc73",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "4fef15aa-792f-4d97-b34a-746dd9f0f469",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "d3628b35-9e8e-415b-87b3-43b360db4d4a",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "f8384411-67cd-4832-a899-0ff5c563688e",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "a2260eab-413f-48f8-9adf-bebb0bf21a99",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "08f24550-27a0-4491-a5bc-045bb76a0998",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "9ea1d0c0-f61f-4426-aeb3-e2cdcd051fd9",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "c70a6a3f-2824-4f18-9eb9-12631d89c50f",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "43ab16a0-aa08-40ed-8a34-6545ce61c2c5",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "b908c307-0ef5-4119-b426-2bb31bb74390",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "ee3f0233-8847-42de-b09d-ffb405dbbfbe",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "899b334f-7ca1-4226-88b2-397102a20b6f",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "98e213e6-7bea-48c7-9681-72a451efdd28",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "0672a77b-0899-40a7-96ff-c9dccb35eafb",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "f27203b0-ef2f-4a65-a9d5-561a46cada71",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "bacea53e-7923-4045-99d3-f7d7437502c1",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "32acba2e-fab1-4957-8c8a-d817a9d3faec",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "6adb85d7-285b-4a15-83b3-4f8a64e0231f",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "b09f668b-6782-43dc-b63a-be9814b43ee3",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "4581492c-2c52-43c9-95d8-05cedaf2ab70",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "f9eb057b-cab3-40ac-b0c9-33cf28e03fae",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "a74b49ac-07bc-4465-8f65-2de896a6fc32",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "cd34a4a1-f8f0-4eb1-8dac-343061f73569",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "4a173939-74db-4b36-beb1-caea1739c5f4",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "4011cd4c-d097-471e-b122-70016cbe9f93",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "1d4e7da9-5487-4b1a-b84c-e3e586700993",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "2b79ed91-b922-499a-8deb-f21f87b8b84b",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "fa644417-4b0e-4196-8b54-f69c107e3337",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "b5763b04-608a-480a-912c-7158dc66b0b2",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "42aecb7d-2456-450b-b421-ad3628871d38",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "c5cb90df-f6ec-4dc0-9c6a-debcc96d7e53",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "487ceb25-936e-4630-aaef-64be7810d3ec",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "16b0e787-42a0-474e-aaa3-daabfb611fc5",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "6bbd6cb5-78b5-4d38-81fa-65f3ab7687ba",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "e564b870-26f3-4d37-9a78-6e5caa3b58ee",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "25a28ac3-72ab-42ce-bc6c-016fa6ca6de1",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "51a532be-1d3c-4321-b869-71699e48ccaf",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "3f203e52-635a-4731-8bd3-7fbd92a6d344",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "71768ceb-d7c7-433a-b86c-f49c37bcbd81",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "d98422a3-614d-480b-a139-21d924a145d3",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "7946aff4-4a7e-46e8-ade8-b604cdea01b6",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "6b649cb1-9b55-4844-8a7c-89591a068361",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "06c845c9-4f58-4fb2-92df-a40c41f199bb",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      },
+      {
+        "outbox_id": "0fc8bb15-8f46-4b1f-8142-3cafc4154e29",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      }
+    ],
+    "receipt_seconds": 0.5108711660141125,
+    "ready_outbox_state": "executed",
+    "scanned": 100,
+    "blocked_rows_unchanged": true,
+    "only_ready_fake_call": true
+  },
+  "seconds": 32.58614575001411,
+  "owned_worker_absent": true,
+  "post_run_inputs_unchanged": true,
+  "input_count": 276
+}

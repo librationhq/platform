@@ -1,0 +1,7 @@
+test_real_liveness_refusal_logs_failure_then_recovers_without_running_any_organ (beat_diagnostic_contracts.BeatDiagnosticContracts.test_real_liveness_refusal_logs_failure_then_recovers_without_running_any_organ) ... ok
+test_real_pending_refusal_stops_later_organs_marks_alive_and_logs_fixed_statuses (beat_diagnostic_contracts.BeatDiagnosticContracts.test_real_pending_refusal_stops_later_organs_marks_alive_and_logs_fixed_statuses) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.167s
+
+OK

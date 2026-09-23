@@ -1,0 +1,43 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-two/runtime/web
+
+ ✓ src/console/IndependentCaseReadFocus.test.tsx > keeps the committed reload control through header and body waits, clearing old editors immediately 120ms
+ ✓ src/console/IndependentCaseReadFocus.test.tsx > an old decoding success cannot replace a newer failed read or clear its control state 80ms
+ ✓ src/console/IndependentCaseReadFocus.test.tsx > an old decoding malformed cannot replace a newer failed read or clear its control state 72ms
+ ✓ src/console/IndependentCaseReadFocus.test.tsx > a change of only actor display_name requires a newly materialized visit, including A-B-A 24ms
+ ✓ src/console/IndependentCaseReadFocus.test.tsx > a change of only actor seat requires a newly materialized visit, including A-B-A 19ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'success' 101ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'server error' 26ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'malformed' 19ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'unauthorized' 19ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'network error' 17ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'success' 13ms
+ ✓ src/console/IndependentCaseReadFocus.test.tsx > a change of only actor operator_id requires a newly materialized visit, including A-B-A 20ms
+ ✓ src/console/IndependentCaseReadFocus.test.tsx > a change of only actor tenant_id requires a newly materialized visit, including A-B-A 17ms
+ ✓ src/console/IndependentCaseReadFocus.test.tsx > unmount and remount reset materialization; the retired read401 cannot revoke the new instance 17ms
+ ✓ src/console/IndependentCaseReadFocus.test.tsx > repeated explicit public401 reads retain the revoked control without loops or restoring actions 25ms
+ ✓ src/console/IndependentCaseReadFocus.test.tsx > outside focus removed by React is not reclaimed by the delayed read 13ms
+ ✓ src/console/IndependentCaseReadFocus.test.tsx > StrictMode commit/effect replay retains one same-visit reload surface without startup autofocus 15ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'server error' 11ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'malformed' 13ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'unauthorized' 13ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'network error' 11ms
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed success never reclaims focus after the person moves outside 13ms
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed server error never reclaims focus after the person moves outside 11ms
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed malformed never reclaims focus after the person moves outside 10ms
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed unauthorized never reclaims focus after the person moves outside 10ms
+ ✓ src/console/CaseReadFocus.test.tsx > two deliberate rereads keep one control and ignore an older401 after the second read starts 22ms
+ ✓ src/console/CaseReadFocus.test.tsx > the first load still materializes only after its response, without taking focus 10ms
+ ✓ src/console/CaseReadFocus.test.tsx > a new card visit cannot reuse the prior surface or a late read during A-B-A navigation 22ms
+ ✓ src/console/CaseReadFocus.test.tsx > a new actor visit cannot reuse the prior surface or a late read during A-B-A navigation 21ms
+ ✓ src/console/CaseReadFocus.test.tsx > a new session generation visit cannot reuse the prior surface or a late read during A-B-A navigation 22ms
+ ✓ src/console/CaseReadFocus.test.tsx > a reload invalidates a prepared action and its detached final control cannot post 38ms
+ ✓ src/console/CaseReadFocus.test.tsx > the pending attempt survives delayed error and successful rereads with no new final 38ms
+ ✓ src/console/CaseReadFocus.test.tsx > the unknown attempt survives delayed error and successful rereads with no new final 45ms
+ ✓ src/console/CaseReadFocus.test.tsx > a composed current401 clears global authority and keeps an honest Shell recovery focus 66ms
+
+ Test Files  2 passed (2)
+      Tests  34 passed (34)
+   Start at  03:40:03
+   Duration  1.74s (transform 369ms, setup 0ms, import 671ms, tests 998ms, environment 1.24s)
+

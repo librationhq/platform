@@ -1,0 +1,24 @@
+{
+  "files": {
+    "README.md": "9572e463ef4f8723f941b43be22538f96e3cef09a8663cfea8445068d6af2208",
+    "source-manifest.json": "351f462cc96b4f2ad8d3a42a9cbc40fa52999717b52c4a464967216d47c62112",
+    "own-delta.patch": "08efbcbdfac4bf8935b45e41c527749691f35762050d61d8789f54a5001b9aab",
+    "candidate.patch": "02ecc49720aaaa5867f308e653bb51202a83ed4359cf9fdd5dff4f648b8ee62c",
+    "own-delta.patch.reconstruction.txt": "5ac450d404e670336625f64615ba3124aa6766668efcf5b849d2bd3ecdf81301",
+    "candidate.patch.reconstruction.txt": "869811019ab5a925b3ff93ec9741c8ae64851b06adbc23e8fdabfbbd90c15b8e",
+    "probe-authorship.json": "75e8bcd28e2c30badef0209fbfc9b3dd7244eaff7dfdf0e1beb111c6d8b936d2",
+    "run.py": "a39294664c7e70e9038ca8eb3b8e08871c5d287f9625f864fa3c2827973c1610",
+    "run_env.py": "3afc42630b7fb7a0e9cd405ff8aefa58cce4e0f733ae1df144caecfb19b80528",
+    "discovery_probe.py": "18235d6174795afbad55041a6b7e62ddbdee97a5222c7346d8f682bcbfc59954",
+    "discovery.json": "6af0fceb95e0a780b0ee8ed5637c7881e910562a0594130b5cec0919f64ab75e",
+    "discovery.txt": "f891ea5cbc745912c26189ed73823936105bba0c8abacafb8fb766b4b58ada53",
+    "structural_probe.py": "0f50a7c9aa2bb6ca5bbdd65e7c30d5159ba7eeae39018c8bf9c6a0e2ec3971fd",
+    "structural.json": "3c2144f4695da9f712fa1875200ab70a0a09fb5db026e358b08e0060004c8b7b",
+    "structural.txt": "b29bf8ee9c27fe2bbb412e4e972609b27cf48ad70d83129500b4510c04931a9b",
+    "candidate01/results.json": "19f6304bb759eaa6748a87c0274c722a21748723217131ced3033f1b55e8ed51",
+    "candidate01/tests.txt": "458056859ab2c660bad0e852e88b593f5404cf03ac53826077998e6fa2668833",
+    "candidate01/inputs.json": "83d4c9178943046280e14db9709656e0e24465c56b72280be7f4567420f5d2de",
+    "candidate01/runtime-sources.json": "67e34e66562ab197410e30472b9b73e1726c47fe3922cf532f0110c01e5a1b05"
+  },
+  "status": "Frozen maker evidence for exact refusal successor; independent rechecks owed; no landing."
+}

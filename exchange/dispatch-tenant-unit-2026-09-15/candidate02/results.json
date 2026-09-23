@@ -1,0 +1,56 @@
+{
+  "run": 3,
+  "success": true,
+  "selected": [
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend",
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_all_five_reviewed_acts_use_one_owned_backend",
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.184007083065808,
+  "observations": [
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_all_five_reviewed_acts_use_one_owned_backend",
+      "review_calls": 10,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "actual-deferred-assignment",
+      "caught": [
+        [
+          "23514",
+          "fictional_assignment_deferred"
+        ]
+      ],
+      "failure_http": 500,
+      "failure_assignment_events": 0,
+      "recovery_http": 200,
+      "recovery_assignment_events": 1
+    },
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits",
+      "review_calls": 3,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    }
+  ],
+  "input_count": 280,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 fictional component, client pool, no transaction proxy/deployment qualification"
+}

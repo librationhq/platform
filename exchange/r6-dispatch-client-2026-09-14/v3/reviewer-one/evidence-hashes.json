@@ -1,0 +1,10 @@
+{
+  "candidate.patch": "cb06f245c94f776345d38063d988810919b758ae458781b31bfe844162b993b4",
+  "cure-only.patch": "7ad1a1666399b91ba161d7f4cbf7b20ce96070fe986d97d928c6733713ec7966",
+  "source-manifest.json": "e87f0afd6fbdbb653fd5ac70145c073d3bf7ea6e04f496d367adb3c9be8a43d8",
+  "shared-dependency.patch": "4fb2c8153a23a3af779c2edcf1bef94097af264f1a9be6c30e05a7a9f7dae0b8",
+  "reviewer-one/web/src/console/independent.test.tsx": "07170e5d16df24eec8a107e134ea2f4ea45bb57c55536173732abaa2e8896dc9",
+  "reviewer-one/test-output.txt": "ea21c53e7554f0a0c9e2b8187a684738ad1422e1500be4fa1d42280b49def409",
+  "reviewer-one/type-output.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "reviewer-one/verified-inputs.json": "6fdc690167500f37dc3b82e73baad78ad8785bca973e9c1f0d4098118f3bca25"
+}

@@ -1,0 +1,30 @@
+--- exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v5/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v6/run_db.py
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '1d1fb2e26646313272533eebe17140e02cba6eb6c0066d5319234765fb2a1f22'
++SELECTION_SHA = '7847bc760052a16786228de320b9782712f2467f81b68dfff1d73e59a80f8b95'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -273,10 +273,15 @@
+             raise RuntimeError('The exact whole-worker forbidden code inventory differs.')
+         if any(v is not None for v in (sys.getprofile(),threading.getprofile(),sys.gettrace(),threading.gettrace())):
+             raise RuntimeError('An ambient observer would obscure the whole-worker guard.')
++        forbidden_ids = {id(code): (code, name) for code, name in forbidden.items()}
+         def call_guard(frame, event, arg):
+-            if event == 'call' and frame.f_code in forbidden:
+-                record['forbidden_calls'].append(forbidden[frame.f_code])
+-                raise RuntimeError('Outside selected whole-worker scope: ' + forbidden[frame.f_code])
++            if event != 'call':
++                return
++            code = frame.f_code
++            found = forbidden_ids.get(id(code))
++            if found is not None and found[0] is code:
++                record['forbidden_calls'].append(found[1])
++                raise RuntimeError('Outside selected whole-worker scope: ' + found[1])
+         guard = call_guard
+         guard_code = guard.__code__
+         record['call_guard_origin'] = {'filename': guard_code.co_filename,

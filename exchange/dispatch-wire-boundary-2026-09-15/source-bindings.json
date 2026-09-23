@@ -1,0 +1,145 @@
+{
+  "scope": "Finite read-only design sources; not whole-composition verification",
+  "selected_manifest_sha256": "e9efa42a5d27b7007850fa4c8a1fde8c0e53c84b7c65f642572c54c6742d1d4e",
+  "selected_checks": [
+    {
+      "target": "packages/spine/notify/send.py",
+      "matches_selected_manifest": true
+    },
+    {
+      "target": "packages/spine/notify/dispatch.py",
+      "matches_selected_manifest": true
+    },
+    {
+      "target": "packages/spine/notify/freeze.py",
+      "matches_selected_manifest": true
+    },
+    {
+      "target": "packages/spine/console/freeze_review.py",
+      "matches_selected_manifest": true
+    },
+    {
+      "target": "packages/spine/notify/lifecycle.py",
+      "matches_selected_manifest": true
+    },
+    {
+      "target": "packages/spine/criteria/people.py",
+      "matches_selected_manifest": true
+    },
+    {
+      "target": "packages/spine/tests/test_dispatch_recovery.py",
+      "matches_selected_manifest": true
+    }
+  ],
+  "sources": {
+    "architecture": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/ARCHITECTURE.md",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+    },
+    "selected_manifest": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/source-manifest.json",
+      "sha256": "e9efa42a5d27b7007850fa4c8a1fde8c0e53c84b7c65f642572c54c6742d1d4e"
+    },
+    "send": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/notify/send.py",
+      "sha256": "ab32443e3b8529dda26885d7c11d89ff9278078e975e75359ebabfbba687fa7a"
+    },
+    "dispatch": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/notify/dispatch.py",
+      "sha256": "e5a3f61d7ce0159a352c805cf11941c29ca69174693a2910e86380e07287daea"
+    },
+    "freeze": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/freeze.py",
+      "sha256": "c44ec2e35a16171423d8b9d8ada3ba8a49885027742b4e489663e6e53c987fea"
+    },
+    "freeze_review": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/freeze_review.py",
+      "sha256": "5a78ff5faed0d233c0624a9e46812342e6621c3dea2270d6594518fd054793d8"
+    },
+    "lifecycle": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/lifecycle.py",
+      "sha256": "d40c8676ae042dd3f0e73e0b51c71e4d3dc6dad56c7784ceb80ea01bf2c5d950"
+    },
+    "people": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/criteria/people.py",
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+    },
+    "token": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/token.py",
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac"
+    },
+    "app": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/app.py",
+      "sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e"
+    },
+    "lineage": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/approval_lock.py",
+      "sha256": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b"
+    },
+    "reassess": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/reassess.py",
+      "sha256": "82e2cfdc28621367efe10464286954335c2272b46b88ecb5133adebb54455cc5"
+    },
+    "route": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/route/resolve.py",
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d"
+    },
+    "restore": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/restore_reach.py",
+      "sha256": "4ef90e03b084ae824f89138e302366d644d5f5f873a93d69498c42f181a50c9a"
+    },
+    "sms": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/sms.py",
+      "sha256": "c1fa55b6b29da3ea49c1d78a903ead6c892d23b5e641036a8b3926ed91801431"
+    },
+    "email": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/email.py",
+      "sha256": "446f9d17d4721ed76999559788f770f161b310b550cfd5266cfb4af59617a1ab"
+    },
+    "provider": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/provider.py",
+      "sha256": "0aaeadccf933ae794e6c60abb362d40ca602f18da0356982d9458ec92a56f67e"
+    },
+    "tenancy": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tenancy.py",
+      "sha256": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24"
+    },
+    "literals": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    "policies": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql",
+      "sha256": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3"
+    },
+    "versions": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql",
+      "sha256": "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142"
+    },
+    "prewire": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0070_one_delivery_truth_with_its_guards.sql",
+      "sha256": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace"
+    },
+    "moves": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0089_the_accept_moment_stops_moving.sql",
+      "sha256": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e"
+    },
+    "model": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/statespec/model.py",
+      "sha256": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742"
+    },
+    "adapter_fixture": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py",
+      "sha256": "7cce76dad19e1dd32f7e7a3adddf06326aaadeb8aabb29a40cc1791ee7fc4066"
+    },
+    "gap_probe": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py",
+      "sha256": "5f0b45770c693d3a157b01455f50f4c4b647b709f58af856c9dc9c028f279bc3"
+    },
+    "gap_results": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post-entry-gap01/results.json",
+      "sha256": "92a754e5eb4fcd1b22ab8248b61f3cd98525fd0cd0282aee55b7cd823ee79e72"
+    }
+  },
+  "runtime_executed": false
+}

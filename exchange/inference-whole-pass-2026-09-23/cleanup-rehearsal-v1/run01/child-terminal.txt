@@ -1,0 +1,21 @@
+WHOLE_CLEANUP {"case": "ready_child_control", "exact_control": true, "shared_cleanup_seconds": 5.005077249952592, "next_worker_backpressured": true, "replayed_control": false}
+WHOLE_CLEANUP {"case": "missing_exit_witness", "injected_metadata_loss": true, "exact_sentinel_restored": true, "extra_posts": 0}
+WHOLE_CLEANUP {"case": "concurrent_active_owner", "actual_separate_caller": true, "guarded_reconciliation": true, "active_ownership_unchanged": true}
+WHOLE_CLEANUP {"case": "late_child_control", "parent_identity": true, "child_identity": true, "child_once": true, "posts": 0, "terminal_rows": 0, "health_unchanged": true}
+WHOLE_CLEANUP {"case": "post_close_status", "final_status_failure": false, "original_then_logging_control": false, "actual_unlock_sqlstate": "42501", "exact_connection_closed": true, "original_acl_restored": true}
+WHOLE_CLEANUP {"case": "post_close_status", "final_status_failure": true, "original_then_logging_control": false, "actual_unlock_sqlstate": "42501", "exact_connection_closed": true, "original_acl_restored": true}
+WHOLE_CLEANUP {"case": "post_close_status", "final_status_failure": false, "original_then_logging_control": true, "actual_unlock_sqlstate": "42501", "exact_connection_closed": true, "original_acl_restored": true}
+WHOLE_CLEANUP_REMAINING {"case": "between_submissions", "exact_control": true, "actual_started_sibling_drained": true, "unstarted_ready_fabricated": false, "requests": ["u1", "u2"]}
+WHOLE_CLEANUP_REMAINING {"case": "between_collections", "exact_control": true, "interrupted_stage_accepted": false, "later_sibling_accepted": true, "actual_terminal_count": 4}
+WHOLE_CLEANUP_REMAINING {"case": "cancelled_gate_failure", "mode": "not_invoked", "original_control_preserved": true, "bounded_recovery": true, "cancelled_stage_post": false}
+WHOLE_CLEANUP_REMAINING {"case": "cancelled_gate_failure", "mode": "started_ungranted", "original_control_preserved": true, "bounded_recovery": true, "cancelled_stage_post": false}
+WHOLE_CLEANUP_REMAINING {"case": "first_control_final_SQL", "exact_control": true, "actual_sqlstate": "PX962", "conclusion_committed": false}
+WHOLE_CLEANUP_REMAINING {"case": "first_control_unlock_SQL", "exact_control": true, "actual_sqlstate": "42501", "exact_connection_close_required": true}
+WHOLE_CLEANUP_REMAINING {"case": "persistent_landing_SQL", "actual_sqlstate": "PX963", "deadline_owner_calls": 1, "elapsed_seconds": 4.859739959007129, "later_recovery_without_post": true}
+WHOLE_CLEANUP_REMAINING {"case": "actual_start_reuse_failure", "actual_RuntimeError": true, "no_OS_failure_claim": true, "classified_not_started": false, "ready_only_from_real_child": true}
+inference evidence remains unconfirmed at shutdown: [{"card_id": "40f05c79-0ed7-4a4f-ae40-a925ee153f59", "attempt_id": null, "observation_id": null, "status": "lease_release_unconfirmed", "error": "InsufficientPrivilege"}]
+inference cleanup diagnostics: [{"region": "lease_release", "state": "unconfirmed", "error": "InsufficientPrivilege"}]
+WHOLE_CLEANUP_REMAINING {"case": "failed_connection_close", "interrupted": false, "exact_control": true, "retained_until_actual_close": true, "close_failure_injected_at_actual_entry": true, "cleanup_close_by_fixture": true}
+inference evidence remains unconfirmed at shutdown: [{"card_id": "351bc144-b9c3-4dce-86b0-7cf34cf68266", "attempt_id": null, "observation_id": null, "status": "lease_release_unconfirmed", "error": "InsufficientPrivilege"}]
+inference cleanup diagnostics: [{"region": "connection_close", "state": "unconfirmed", "error": "OSError"}, {"region": "lease_release", "state": "unconfirmed", "error": "InsufficientPrivilege"}]
+WHOLE_CLEANUP_REMAINING {"case": "failed_connection_close", "interrupted": true, "exact_control": true, "retained_until_actual_close": true, "close_failure_injected_at_actual_entry": true, "cleanup_close_by_fixture": true}

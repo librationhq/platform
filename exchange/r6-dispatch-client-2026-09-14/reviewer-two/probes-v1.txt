@@ -1,0 +1,99 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/reviewer-two/snapshot/web
+
+stdout | src/console/reviewer-two.test.tsx > a current-identity 401 from prepare redacts retained private lane/review context
+401_BOUNDARY prepare {"reads":1,"text":"1 page unanswered · a named answer is owedunansweredescalation_taskeeeeeeee-0000-4000-8000-000000000012 · card dddddddd-0000-4000-8000-000000000008 · seam → fictional-private-contact · sent 4h · ack overdueThe review is unavailable. signed outReview page acknowledgmentassign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment","focused":"The review is unavailable. signed out"}
+
+stdout | src/console/reviewer-two.test.tsx > a current-identity 401 from confirm redacts retained private lane/review context
+401_BOUNDARY confirm {"reads":1,"text":"This attempt was refused. signed out Return to editing and review the current record before confirming again.1 page unanswered · a named answer is owedunansweredescalation_taskeeeeeeee-0000-4000-8000-000000000012 · card dddddddd-0000-4000-8000-000000000008 · seam → fictional-private-contact · sent 4h · ack overdueReview page acknowledgmentReview page acknowledgmentActing asFictional Keeper (fictional-keeper) · Example Campus · Fictional KeeperPagecccccccc-0000-4000-8000-000000000007Subjectescalation_task · eeeeeeee-0000-4000-8000-000000000012Carddddddddd-0000-4000-8000-000000000008Contact and channelfictional-private-contact · seamSent2026-09-14T10:00:00ZAcknowledgment deadline2026-09-14T10:30:00ZStale markNoneAcknowledgedNoThe page stops waiting.an answer by name — never the breach beneath it closedThis attempt was refused. signed out Return to editing and review the current record before confirming again.Back to editCancel reviewAcknowledge this pageby Fictional Keeper (fictional-keeper)assign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment","focused":"This attempt was refused. signed out Return to editing and review the current record before confirming again."}
+
+stdout | src/console/reviewer-two.test.tsx > late completed action under another operator cannot erase their current draft or focus
+LATE_OTHER_IDENTITY {"reads":3,"inputConnected":false,"focused":"BODY","text":""}
+
+ × src/console/reviewer-two.test.tsx > a current-identity 401 from prepare redacts retained private lane/review context 102ms
+   → expected '1 page unanswered · a named answer is…' not to contain 'fictional-private-contact'
+ × src/console/reviewer-two.test.tsx > a current-identity 401 from confirm redacts retained private lane/review context 42ms
+   → expected 'This attempt was refused. signed out …' not to contain 'fictional-private-contact'
+ × src/console/reviewer-two.test.tsx > late completed action under another operator cannot erase their current draft or focus 38ms
+   → expected false to be true // Object.is equality
+stdout | src/console/reviewer-two.test.tsx > same UUID with changed handle/seat must not publish or focus previous identity callback
+SAME_UUID_CHANGED_IDENTITY {"reads":3,"text":"Page cccccccc-0000-4000-8000-000000000007 acknowledged by Fictional Keeper (fictional-keeper). The dispatch record was reloaded.1 page unanswered · a named answer is owedunansweredescalation_taskeeeeeeee-0000-4000-8000-000000000012 · card dddddddd-0000-4000-8000-000000000008 · seam → fictional-private-contact · sent 4h · ack overdueReview page acknowledgmentPage cccccccc-0000-4000-8000-000000000007 acknowledged by Fictional Keeper (fictional-keeper).assign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment","focused":"Page cccccccc-0000-4000-8000-000000000007 acknowledged by Fictional Keeper (fictional-keeper). The dispatch record was reloaded."}
+
+ × src/console/reviewer-two.test.tsx > same UUID with changed handle/seat must not publish or focus previous identity callback 32ms
+   → expected 'Page cccccccc-0000-4000-8000-00000000…' not to contain 'Fictional Keeper'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > a current-identity 401 from prepare redacts retained private lane/review context
+AssertionError: expected '1 page unanswered · a named answer is…' not to contain 'fictional-private-contact'
+
+Expected: "fictional-private-contact"
+Received: "1 page unanswered · a named answer is owedunansweredescalation_taskeeeeeeee-0000-4000-8000-000000000012 · card dddddddd-0000-4000-8000-000000000008 · seam → fictional-private-contact · sent 4h · ack overdueThe review is unavailable. signed outReview page acknowledgmentassign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment"
+
+ ❯ src/console/reviewer-two.test.tsx:29:39
+     27|  await waitFor(()=>expect(ui.container.textContent).toContain('signed …
+     28|  console.log('401_BOUNDARY',stage,JSON.stringify({reads,text:ui.contai…
+     29|  expect(ui.container.textContent).not.toContain(p.contact_ref)
+       |                                       ^
+     30|  expect(ui.container.textContent).not.toContain(oldSeat.display_name)
+     31|  expect(ui.queryByRole('button',{name:'Review assignment'})).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > a current-identity 401 from confirm redacts retained private lane/review context
+AssertionError: expected 'This attempt was refused. signed out …' not to contain 'fictional-private-contact'
+
+Expected: "fictional-private-contact"
+Received: "This attempt was refused. signed out Return to editing and review the current record before confirming again.1 page unanswered · a named answer is owedunansweredescalation_taskeeeeeeee-0000-4000-8000-000000000012 · card dddddddd-0000-4000-8000-000000000008 · seam → fictional-private-contact · sent 4h · ack overdueReview page acknowledgmentReview page acknowledgmentActing asFictional Keeper (fictional-keeper) · Example Campus · Fictional KeeperPagecccccccc-0000-4000-8000-000000000007Subjectescalation_task · eeeeeeee-0000-4000-8000-000000000012Carddddddddd-0000-4000-8000-000000000008Contact and channelfictional-private-contact · seamSent2026-09-14T10:00:00ZAcknowledgment deadline2026-09-14T10:30:00ZStale markNoneAcknowledgedNoThe page stops waiting.an answer by name — never the breach beneath it closedThis attempt was refused. signed out Return to editing and review the current record before confirming again.Back to editCancel reviewAcknowledge this pageby Fictional Keeper (fictional-keeper)assign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment"
+
+ ❯ src/console/reviewer-two.test.tsx:29:39
+     27|  await waitFor(()=>expect(ui.container.textContent).toContain('signed …
+     28|  console.log('401_BOUNDARY',stage,JSON.stringify({reads,text:ui.contai…
+     29|  expect(ui.container.textContent).not.toContain(p.contact_ref)
+       |                                       ^
+     30|  expect(ui.container.textContent).not.toContain(oldSeat.display_name)
+     31|  expect(ui.queryByRole('button',{name:'Review assignment'})).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > late completed action under another operator cannot erase their current draft or focus
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/console/reviewer-two.test.tsx:51:28
+     49|  await act(async()=>pending.resolve(response(receipt)))
+     50|  console.log('LATE_OTHER_IDENTITY',JSON.stringify({reads,inputConnecte…
+     51|  expect(input.isConnected).toBe(true)
+       |                            ^
+     52|  expect(document.activeElement).toBe(input)
+     53|  expect(input.value).toBe(CARD)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > same UUID with changed handle/seat must not publish or focus previous identity callback
+AssertionError: expected 'Page cccccccc-0000-4000-8000-00000000…' not to contain 'Fictional Keeper'
+
+Expected: "Fictional Keeper"
+Received: "Page cccccccc-0000-4000-8000-000000000007 acknowledged by Fictional Keeper (fictional-keeper). The dispatch record was reloaded.1 page unanswered · a named answer is owedunansweredescalation_taskeeeeeeee-0000-4000-8000-000000000012 · card dddddddd-0000-4000-8000-000000000008 · seam → fictional-private-contact · sent 4h · ack overdueReview page acknowledgmentPage cccccccc-0000-4000-8000-000000000007 acknowledged by Fictional Keeper (fictional-keeper).assign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment"
+
+ ❯ src/console/reviewer-two.test.tsx:70:39
+     68|  await act(async()=>pending.resolve(response(receipt)))
+     69|  console.log('SAME_UUID_CHANGED_IDENTITY',JSON.stringify({reads,text:u…
+     70|  expect(ui.container.textContent).not.toContain(oldSeat.display_name)
+       |                                       ^
+     71|  expect(document.activeElement).toBe(input)
+     72| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  19:48:57
+   Duration  788ms (transform 61ms, setup 0ms, import 128ms, tests 216ms, environment 356ms)
+

@@ -1,0 +1,51 @@
+--- exchange/inference-whole-pass-2026-09-23/worker-batch-diagnostic/run_db-enabled.py
++++ exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic/run_db.py
+@@ -1,4 +1,4 @@
+-"""ENABLED passive worker-cost diagnostic; original assertions and deadlines unchanged."""
++"""DISABLED passive worker CPU/security diagnostic; original assertions and deadlines unchanged."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION-enabled.json'
+-SELECTION_SHA = '51a52655cf4ff30c81bb0dbe0101ec63fb3008b2e3d73a17c20953d2c01a58b0'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = '225f1e27d88fc66a69b28800cf14c68e02205f0d17a0753b04353593195f7c28'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -290,7 +290,9 @@
+              composition.dispatch_fictional_attempt, composition._Flight._owned,
+              composition._DeadlineConnection.open, composition._Flight._current,
+              composition._Flight._source, acceptance.require_current_fictional_results,
+-             registry.read_fictional_current_locked, attempts._current)}
++             registry.read_fictional_current_locked, attempts._current,
++             sys.modules['appeal_security_fence']._enter,
++             sys.modules['inference_dispatch_sources'].inspect_dispatch_sources)}
+         record['worker_path_diagnostic'] = []
+         record['diagnostic_overflow'] = False
+         diagnostic_lock = threading.Lock()
+@@ -304,7 +306,10 @@
+                 return
+             local = frame.f_locals
+             row = {'function': name, 'event': event, 'at': time.monotonic(),
+-                   'thread': threading.get_ident()}
++                   'thread': threading.get_ident(), 'thread_cpu': time.thread_time()}
++            if frame.f_code is sys.modules['appeal_security_fence']._enter.__code__:
++                row['admission'] = local['admission']
++                row['caller'] = frame.f_back.f_code.co_qualname
+             if type(local.get('step')) is str:
+                 row['step'] = local['step']
+             for key in ('steps','stages'):
+@@ -334,7 +339,7 @@
+                         if type(v) in (list,tuple) and all(type(s) is str for s in v):
+                             row[key] = list(v[:8])
+             with diagnostic_lock:
+-                if len(record['worker_path_diagnostic']) < 1024:
++                if len(record['worker_path_diagnostic']) < 4096:
+                     record['worker_path_diagnostic'].append(row)
+                 else:
+                     record['diagnostic_overflow'] = True

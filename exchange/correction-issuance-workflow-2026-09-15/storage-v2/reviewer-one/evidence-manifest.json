@@ -1,0 +1,18 @@
+{
+  "verdict": "BOUNDED APPROVE",
+  "subject_manifest": "1de9a6f99dadc9490f310e51b285aec70b6e4defb4dd7db2ef18edc8f6a8d1e3",
+  "files": {
+    "independent-review.md": "482101b93ecc86dab0a20cc9917e9f6f5fc037812fd182dd5daa79261f771ed2",
+    "verify_sources.py": "48eb0d4c80975718ec9d62021b7af82b6b67964fbc71eee628fddeef1e3c70ad",
+    "source-verification.json": "8c34b16a9d83da132839e8280ccc48c2709f2506c01acad5c0df79e819e26a78",
+    "run_env.py": "06da0493bc5b0d68720213598abfcb26bfe736626c51f65c9ddadac4473d3757",
+    "upstream-probes.py": "3d19f16175b464e4f083d4de63ae129150a62d97d756b39d0192f371d8e17750",
+    "probes.py": "b8dc88b331657f9de96aab86a44baac1ef012b72214c0f6107d072be4a9d4141",
+    "pg01-driver.txt": "403448bdcaead53ee1f01b4bd6a741a57057bf3c97d039cedce61bab63f04442",
+    "pg01/summary.json": "69180314b7ec3c1ecffb5a585381199385feb159e07ffda8f850dae2438333c0",
+    "pg01/inputs.json": "2c5bcf409c784e27d48dc7a98d3b564e9ffc156768389b8af8ba754e7b760ef1",
+    "pg01/runtime-sources.json": "4c77799fb99f4db32b5236e41e6463e96b09c8e602553f8a83ce8d1da0da0b49",
+    "pg01/historical-aliases.json": "9033810b3f7d2658541adbe5982b56bc20400c23c537d5b5111543fe973ec62e",
+    "pg01/0129_correction_operations_keep_their_input.sql": "75db585aefb4b7f272bbb2fa0214d09210c9fd0a5f5ce43510e3e0b7f4c19cbc"
+  }
+}

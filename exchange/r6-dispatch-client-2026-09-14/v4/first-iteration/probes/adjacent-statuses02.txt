@@ -1,0 +1,21 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v4
+
+stdout | probes/adjacent-statuses.test.tsx > adjacent status observation; counts are measurements, not acceptance floors > records actual pending DOM after a page attempt
+{"observation":"pending","count":2,"statuses":[{"text":"Waiting for the result of acknowledge this page by Dean Rivera (dean-rivera).","focused":false},{"text":"Waiting for the action result.","focused":true}]}
+
+stdout | probes/adjacent-statuses.test.tsx > adjacent status observation; counts are measurements, not acceptance floors > records actual uncertain DOM after a page attempt
+{"observation":"uncertain","count":2,"statuses":[{"text":"The action result could not be verified. This attempt will not be repeated here.","focused":false},{"text":"The action result could not be verified. This attempt will not be repeated here.","focused":true}]}
+
+stdout | probes/adjacent-statuses.test.tsx > adjacent status observation; counts are measurements, not acceptance floors > records actual completed DOM after a page attempt
+{"observation":"completed","count":1,"statuses":[{"text":"Page cccccccc-0000-4000-8000-000000000001 acknowledged by Dean Rivera (dean-rivera). The dispatch record was reloaded.","focused":true}]}
+
+ ✓ probes/adjacent-statuses.test.tsx > adjacent status observation; counts are measurements, not acceptance floors > records actual pending DOM after a page attempt 143ms
+ ✓ probes/adjacent-statuses.test.tsx > adjacent status observation; counts are measurements, not acceptance floors > records actual uncertain DOM after a page attempt 45ms
+ ✓ probes/adjacent-statuses.test.tsx > adjacent status observation; counts are measurements, not acceptance floors > records actual completed DOM after a page attempt 41ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  20:37:56
+   Duration  809ms (transform 65ms, setup 0ms, import 131ms, tests 231ms, environment 358ms)
+

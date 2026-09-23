@@ -1,0 +1,14 @@
+test_preparation_and_verified_admission_use_one_owned_backend (packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_preparation_and_verified_admission_use_one_owned_backend) ... FAIL
+
+======================================================================
+FAIL: test_preparation_and_verified_admission_use_one_owned_backend (packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_preparation_and_verified_admission_use_one_owned_backend)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-tenant-unit-2026-09-15/files/packages/spine/tests/test_quarantine_transactions.py", line 85, in test_preparation_and_verified_admission_use_one_owned_backend
+    self.assertEqual(out.status_code, 200, out.text)
+AssertionError: 500 != 200 : Internal Server Error
+
+----------------------------------------------------------------------
+Ran 1 test in 16.099s
+
+FAILED (failures=1)

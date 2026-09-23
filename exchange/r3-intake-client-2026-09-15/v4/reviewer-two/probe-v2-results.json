@@ -1,0 +1,52 @@
+{
+  "runs": [
+    {
+      "name": "independent-v2-types",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "-p",
+        "tsconfig.independent-v2.json"
+      ],
+      "exit_code": 0,
+      "seconds": 0.872,
+      "capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "independent-v2-candidate",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--config",
+        "vitest.independent-v2.config.mts",
+        "--configLoader",
+        "runner",
+        "--reporter",
+        "verbose"
+      ],
+      "exit_code": 0,
+      "seconds": 1.25,
+      "capture_sha256": "c3b22b0f3b0517c560d7dcbf72be56339f3fa3c4f6aec5de143c979440d49111"
+    },
+    {
+      "name": "independent-v2-parent",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--config",
+        "vitest.independent-v2.config.mts",
+        "--configLoader",
+        "runner",
+        "--reporter",
+        "verbose"
+      ],
+      "exit_code": 1,
+      "seconds": 0.983,
+      "capture_sha256": "24de498be35c73def577606d58b80189aca33f49f10455875cf651248be50df5"
+    }
+  ],
+  "changed_inputs": []
+}

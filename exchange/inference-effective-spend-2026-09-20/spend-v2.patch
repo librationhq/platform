@@ -1,0 +1,31 @@
+--- exchange/inference-effective-spend-2026-09-20/spend.py
++++ exchange/inference-effective-spend-2026-09-20/spend-v2.py
+@@ -151,6 +151,8 @@
+     return start, nxt
+ 
+ 
++# Multiply by the exact per-token decimal: numeric division can round a large
++# quotient before a rate is applied. No intermediate division or float.
+ # One statement snapshot, numeric token arithmetic, no copied prompt/output or
+ # model-echo strings. MIN below is used ONLY with COUNT(DISTINCT)=1; it is not a
+ # max/latest authority rule. Unknown fields contribute no amount to the explicit
+@@ -226,7 +228,7 @@
+     coalesce(sum(CASE WHEN e.effective_source='not_called' OR e.effective_count=0 THEN 0::numeric
+                      WHEN (CASE WHEN e.field_name='tokens_in' THEN coalesce(price.usd_per_mtok_in,policy.rate_in)
+                        ELSE coalesce(price.usd_per_mtok_out,policy.rate_out) END)::text IN ('NaN','Infinity','-Infinity') THEN NULL
+-                     ELSE e.effective_count/1e6 * CASE WHEN e.field_name='tokens_in'
++                     ELSE e.effective_count * 0.000001::numeric * CASE WHEN e.field_name='tokens_in'
+                        THEN coalesce(price.usd_per_mtok_in,policy.rate_in)
+                        ELSE coalesce(price.usd_per_mtok_out,policy.rate_out) END END),0) AS known_usd
+   FROM effective e CROSS JOIN policy
+@@ -245,8 +247,8 @@
+       AS pricing_unavailable,
+     CASE WHEN (coalesce(a.tokens_in,0)<>0 AND coalesce(price.usd_per_mtok_in,policy.rate_in)::text IN ('NaN','Infinity','-Infinity'))
+            OR (coalesce(a.tokens_out,0)<>0 AND coalesce(price.usd_per_mtok_out,policy.rate_out)::text IN ('NaN','Infinity','-Infinity')) THEN NULL
+-      ELSE (CASE WHEN coalesce(a.tokens_in,0)=0 THEN 0::numeric ELSE a.tokens_in/1e6*coalesce(price.usd_per_mtok_in,policy.rate_in) END)
+-         +(CASE WHEN coalesce(a.tokens_out,0)=0 THEN 0::numeric ELSE a.tokens_out/1e6*coalesce(price.usd_per_mtok_out,policy.rate_out) END)
++      ELSE (CASE WHEN coalesce(a.tokens_in,0)=0 THEN 0::numeric ELSE a.tokens_in * 0.000001::numeric*coalesce(price.usd_per_mtok_in,policy.rate_in) END)
++         +(CASE WHEN coalesce(a.tokens_out,0)=0 THEN 0::numeric ELSE a.tokens_out * 0.000001::numeric*coalesce(price.usd_per_mtok_out,policy.rate_out) END)
+       END AS usd
+   FROM scope q JOIN spine.ai_runs a ON a.tenant_id=q.tenant_id CROSS JOIN policy
+   LEFT JOIN LATERAL (

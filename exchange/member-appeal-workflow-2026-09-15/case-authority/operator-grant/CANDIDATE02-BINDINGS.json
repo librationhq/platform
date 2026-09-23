@@ -1,0 +1,37 @@
+{
+  "scope": "P1 credential recheck after grant-history wait; source-only",
+  "selected_python": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate02/explicit_grants.py",
+    "sha256": "bf689b06184630f8f8cc2c5fbf5dd247e3c9a65c82551e96fb3d3820cdd50085"
+  },
+  "preserved_python": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate01/explicit_grants.py",
+    "sha256": "eb058d161142444ee107279d86967b012a2ea453b31958b92657134b89c72051"
+  },
+  "selected_schema": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.prospective.sql",
+    "sha256": "c36f111c8d9deda3834abdf519ec4b2be5dab136ac4e6620795e0b88a63ee776",
+    "unchanged": true
+  },
+  "exact_patch": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate02/explicit_grants.patch",
+    "sha256": "61b71d7eeded215df4edea054f57dce16a473d37cbd95efd211b6e1055ff3043"
+  },
+  "readme": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/README.md",
+    "sha256": "1d95cec6f11c0d3f1d82e5f542191c8468c2197a1700fbfa78b57e6d0851abb8",
+    "prior_sha256": "b10d3fa55d3d609e71dcc676ff86c518da05b091df957e2cc82ab73a84dc79f4",
+    "prior_prefix_preserved": true
+  },
+  "prior_successor_bindings": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/SUCCESSOR-BINDINGS.json",
+    "sha256": "c8a58c9aa58b0c5a712f8ab7889288f7ecd1db65d510c49ecb41de3eaefbfb85"
+  },
+  "verification": {
+    "ast_parse": true,
+    "imports_executed": false,
+    "sql_executed": false,
+    "tests_executed": false
+  },
+  "required_runtime_followup": "Observe actual grant-history ACCESS EXCLUSIVE blocker via pg_blocking_pids, expire cookie while waiting, release blocker, assert uniform401 including missing/denied grant."
+}

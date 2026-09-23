@@ -1,0 +1,110 @@
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { ReportPage } from './ReportPage'
+import { memberReporting } from './memberReporting'
+import type { MemberReporting } from './memberReporting'
+import type { ReportSubmission } from './reportSubmission'
+
+// The route tree continues to supply the standing emergency-help banner.
+// This host owns context visibility; the server owns authentication and receipt scope.
+export function MemberReport({ owner = memberReporting }: { owner?: MemberReporting }) {
+  const state = useSyncExternalStore(owner.subscribe, owner.getSnapshot)
+  const [handle, setHandle] = useState('')
+  const [password, setPassword] = useState('')
+  const reportRegion = useRef<HTMLDivElement>(null)
+  const editingPosition = useRef<{ submission: ReportSubmission; start: number; end: number;
+    direction: 'forward' | 'backward' | 'none' } | null>(null)
+  useLayoutEffect(() => {
+    if (state.action || state.status === 'closed') editingPosition.current = null
+    if (state.status !== 'ready') return
+    const position = editingPosition.current
+    editingPosition.current = null
+    if (!position || position.submission !== state.submission
+      || state.submission.getSnapshot().phase !== 'editing'
+      || document.visibilityState === 'hidden' || document.activeElement !== document.body) return
+    const input = reportRegion.current?.querySelector<HTMLTextAreaElement>('textarea#content')
+    if (input) {
+      input.focus({ preventScroll: true })
+      input.setSelectionRange(position.start, position.end, position.direction)
+    }
+  }, [state])
+  useEffect(() => {
+    const refresh = () => {
+      const current = owner.getSnapshot()
+      const active = document.activeElement
+      if (current.status === 'ready') {
+        // Keep only editing coordinates, bound to the exact held owner; never
+        // retain the detached textarea or another copy of its narrative.
+        editingPosition.current = current.submission?.getSnapshot().phase === 'editing'
+          && active instanceof HTMLTextAreaElement && active.id === 'content'
+          && reportRegion.current?.contains(active)
+          ? { submission: current.submission, start: active.selectionStart,
+            end: active.selectionEnd, direction: active.selectionDirection } : null
+      }
+      if (document.visibilityState === 'hidden') owner.pause()
+      else void owner.refresh()
+    }
+    const choseAnotherControl = (event: FocusEvent) => {
+      if (event.target instanceof Node && event.target !== document.body
+        && !reportRegion.current?.contains(event.target)) editingPosition.current = null
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    window.addEventListener('pageshow', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    document.addEventListener('focusin', choseAnotherControl)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('pageshow', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+      document.removeEventListener('focusin', choseAnotherControl)
+      // A route remount reuses the same owner, but may not display its draft
+      // until another context check succeeds. Disposal is an identity boundary.
+      owner.pause()
+    }
+  }, [owner])
+  const member = state.status === 'ready' ? state.context?.member : null
+  return (
+    <>
+      <section aria-labelledby="member-session-heading">
+        <h2 id="member-session-heading">Member session</h2>
+        <div role="status" aria-live="polite">
+          {state.action === 'login' ? <p>Checking sign-in…</p>
+            : state.action === 'logout' ? <p>Checking sign-out…</p>
+              : state.error ? <p>{state.error}</p>
+                : state.status === 'checking' ? <p>Checking your session…</p>
+                  : state.status === 'unavailable' ? <p>Your session could not be checked. Check it again before continuing.</p>
+                    : member ? <p>{member.display_name.trim()
+                      ? `Signed in as ${member.display_name}.` : 'Signed in with your member session.'}</p> : null}
+        </div>
+        {!state.action && (state.status !== 'ready' || state.error) && state.status !== 'closed'
+          && <button type="button" onClick={() => { void owner.refresh() }}>Check session</button>}
+        {state.status !== 'closed' && <p className="dim">
+          Signing in or out clears this tab’s current report. A submitted report may already have been received.
+        </p>}
+        {!state.action && (member || state.status === 'unavailable' || state.error)
+          && <button type="button" onClick={() => { void owner.logout() }}>Sign out</button>}
+        {!member && state.status !== 'closed' && (
+            <form aria-label="Member sign-in" onSubmit={(event) => {
+              event.preventDefault()
+              const enteredPassword = password
+              setPassword('')
+              void owner.login(handle, enteredPassword)
+            }}>
+              <p>Sign-in is optional for reporting.</p>
+              <label htmlFor="member-handle">Member handle</label>
+              <input id="member-handle" autoComplete="username" value={handle} required disabled={!!state.action}
+                onChange={(event) => setHandle(event.target.value)} />
+              <label htmlFor="member-password">Password</label>
+              <input id="member-password" type="password" autoComplete="current-password" value={password}
+                required disabled={!!state.action} onChange={(event) => setPassword(event.target.value)} />
+              <button type="submit" disabled={!!state.action}>Sign in</button>
+            </form>
+          )}
+      </section>
+      <div ref={reportRegion}>
+        {state.status === 'ready' && state.submission && <ReportPage submission={state.submission}
+          reporterDescription={member ? 'Reporting with your member session.' : 'Reporting without a verified member session.'} />}
+      </div>
+    </>
+  )
+}

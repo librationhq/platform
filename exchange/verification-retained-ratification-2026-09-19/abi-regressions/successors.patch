@@ -1,0 +1,317 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-tests/test_pipeline_owner_independent.py
++++ exchange/verification-retained-ratification-2026-09-19/abi-regressions/test_pipeline_owner.py
+@@ -1,8 +1,7 @@
+-"""Seven prospective real-PG persistence groups; not executed.
+-
+-The future instrument must supply exact pipeline helper extractions and real
+-selected runs/tenancy/fence modules. Runs' contracts/Pydantic closure is an
+-unapproved future prerequisite, never a fixture parser or a skipped pass.
++"""Seven existing persistence regressions adapted to F-010's actual run ID.
++
++Whole selected pipeline/runs modules; source preparation only. Existing real
++connection observation, ownership, lease, rollback and SQL faults are retained.
+ """
+ from contextlib import contextmanager
+ import hashlib
+@@ -18,7 +17,7 @@
+ from psycopg.pq import TransactionStatus
+ from psycopg.types.json import Jsonb
+ 
+-import pipeline_persistence_owner as adapter
++from packages.spine.understand import pipeline as adapter
+ import appeal_security_fence as fence
+ from packages.spine import tenancy
+ from packages.spine.understand import runs as real_runs
+@@ -266,7 +265,7 @@
+         card = self._card(report=True)
+         context = self._context()
+         with self._observe_real_connect() as opened:
+-            result = self._invoke('step', card)
++            run_id, result = self._invoke('step', card)
+         self._one_checkout_closed(opened)
+         self._assert_legacy(context)
+         self.assertEqual(result.cause, 'invalid_output')
+@@ -274,6 +273,7 @@
+         self.assertEqual(state, ('understanding', 'none', 'none'))
+         self.assertEqual(len(runs), 1)
+         run = runs[0]
++        self.assertEqual(run_id, str(run[0]))
+         self.assertEqual(run[1:4], ('u1', *MODEL))
+         self.assertEqual(bytes(run[4]), hashlib.sha256(PROMPT.encode()).digest())
+         self.assertEqual(run[5:7], (self.refs[card], self.refs[card]))
+@@ -307,8 +307,11 @@
+                 # Same actual helper can retry after the fixture's commit refusal.
+                 result = self._invoke(boundary, card)
+                 if boundary == 'step':
+-                    self.assertEqual(result.cause, 'invalid_output')
+-                    self.assertEqual(len(self._state(card)[2]), 1)
++                    run_id, claim = result
++                    self.assertEqual(claim.cause, 'invalid_output')
++                    persisted = self._state(card)[2]
++                    self.assertEqual(len(persisted), 1)
++                    self.assertEqual(run_id, str(persisted[0][0]))
+                 else:
+                     self.assertIsNone(result)
+                     expected = 'understanding' if boundary == 'start' else 'triage_review'
+@@ -349,8 +352,10 @@
+                 result = job.result()
+                 state, stages, runs = self._state(card)
+                 if boundary == 'step':
+-                    self.assertEqual(result.cause, 'invalid_output')
++                    run_id, claim = result
++                    self.assertEqual(claim.cause, 'invalid_output')
+                     self.assertEqual((len(stages), len(runs)), (1, 1))
++                    self.assertEqual(run_id, str(runs[0][0]))
+                 else:
+                     self.assertIsNone(result)
+                     self.assertEqual(state[0], 'triage_review')
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-tests/test_machine_tail.py
++++ exchange/verification-retained-ratification-2026-09-19/abi-regressions/test_machine_tail.py
+@@ -1,9 +1,8 @@
+-"""Prepared actual-PG contracts for the deterministic machine tail only.
+-
+-Maker-authored regression tests: the author also made the selected tail.
+-A future independently reviewed root instrument supplies exact function
+-extractions with real dependencies. This file imports no full worker/walk,
+-model parser, provider, pipeline, prompt, or folding implementation.
++"""Five existing deterministic-tail regressions with actual recorded U2 setup.
++
++Whole selected walk/worker/runs modules. Actual parser/record_step establishes
++fixture provenance before the tail; completion remains an explicitly structural
++fixture, not evidence of a full model pass. No provider/fold/checkpoint runs.
+ """
+ from contextlib import contextmanager
+ from datetime import datetime, timedelta, timezone
+@@ -20,10 +19,11 @@
+ from psycopg.pq import TransactionStatus
+ from psycopg.types.json import Jsonb
+ 
+-import machine_tail_owner as adapter
+-import worker_recovery_owner as recovery
++from packages.spine import walk as adapter
++from packages.spine import worker as recovery
+ import appeal_security_fence as fence
+ from packages.spine import tenancy
++from packages.spine.understand import runs as real_runs
+ from packages.spine.notify.draft import assess_and_draft
+ from packages.spine.route.apply import route_card
+ from packages.spine.route.resolve import Assignment, RoutingException
+@@ -65,7 +65,7 @@
+ 
+ class TailJob:
+     """One real legacy connection and one actual helper-owned connection."""
+-    def __init__(self, app_dsn, tenant, card):
++    def __init__(self, app_dsn, tenant, card, u2_run_id):
+         self.name = 'machine-tail-job-' + uuid4().hex
+         self.legacy_name = self.name + '-legacy'
+         self.output = None
+@@ -79,7 +79,7 @@
+                                      autocommit=True) as conn:
+                     conn.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+                     self.output = adapter._finish_machine_tail_owned(conn, tenant_id=tenant,
+-                        card_id=card, claims=fictional_claims(), persistence_dsn=work_dsn,
++                        card_id=card, claims=fictional_claims(), u2_run_id=u2_run_id, persistence_dsn=work_dsn,
+                         calendar_window='business_hours', now=NOW)
+             except BaseException as exc:
+                 self.error = exc
+@@ -114,6 +114,7 @@
+         self.addCleanup(self.observer.close)
+         self.addCleanup(self.legacy.close)
+         self.jobs = []
++        self.run_refs = {}
+         self.addCleanup(self._cleanup_jobs)
+         self.tenant = str(uuid4())
+         self.release = 'machine-tail-fixture/' + self.tenant
+@@ -187,14 +188,28 @@
+                 job.thread.join(18)
+             self.assertFalse(job.thread.is_alive(), 'Owned tail thread was not reaped.')
+ 
+-    def _card(self, card=None):
++    def _card(self, card=None, *, issue='access.entrance'):
+         card = card or str(uuid4())
+         with tenancy.tenant_transaction(self.admin, tenant_id=self.tenant):
+             fence.enter_security_admission(self.admin, tenant_id=self.tenant)
+             self.admin.execute('INSERT INTO spine.cards(tenant_id,card_id,base) '
+                                "VALUES(%s,%s,'understanding')", (self.tenant, card))
+-            # Administrative structural fixture, committed BEFORE the tail.
+-            # No model/provider run, fold, valid chain or current-pass proof.
++        # Ordinary typed source ownership and the actual parser/recording path.
++        # Only the database-generated, committed identity is handed to the tail.
++        with tenancy.tenant_transaction(self.legacy, tenant_id=self.tenant):
++            run_id, claim = real_runs.record_step(self.legacy, tenant_id=self.tenant,
++                card_id=card, step='u2', model_id='fictional-tail-model',
++                model_version='fixture-v1', prompt='Fictional tail classification.',
++                input_refs=['card:' + card], source_refs=['card:' + card],
++                response={'leaf': issue, 'confidence': .99, 'rationale': 'Fictional class.'},
++                leaves={issue: True})
++            self.assertIsInstance(claim, real_runs.CLAIM_TYPES['u2'])
++            self.assertEqual(claim.leaf, issue)
++        self.run_refs[card] = run_id
++        with tenancy.tenant_transaction(self.admin, tenant_id=self.tenant):
++            fence.enter_security_admission(self.admin, tenant_id=self.tenant)
++            # Completion is still a structural fixture, committed after the
++            # actual U2 source. It establishes no complete model/provider pass.
+             self.admin.execute('INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) '
+                 "VALUES(%s,%s,'understand.pipeline_completed',%s)",
+                 (self.tenant, card, Jsonb({'steps_degraded': [], 'gated_at_u1': False,
+@@ -204,7 +219,7 @@
+ 
+     def _tail(self, card, claims=None, dsn=None):
+         return adapter._finish_machine_tail_owned(self.legacy, tenant_id=self.tenant,
+-            card_id=card, claims=claims or fictional_claims(),
++            card_id=card, claims=claims or fictional_claims(), u2_run_id=self.run_refs[card],
+             persistence_dsn=dsn or self.app_dsn, calendar_window='business_hours', now=NOW)
+ 
+     def _state(self, card):
+@@ -242,7 +257,7 @@
+         with patch.object(adapter.psycopg, 'connect', observe):
+             yield attempts, opened
+ 
+-    def _assert_success(self, card, result, original_completion):
++    def _assert_success(self, card, result, original_source):
+         self.assertEqual(set(result), {'route', 'landed', 'issue_class', 'entities',
+                                       'urgency', 'safety_adjacent', 'outcome', 'draft'})
+         self.assertEqual((result['route'], result['landed'], result['issue_class'],
+@@ -252,11 +267,14 @@
+         self.assertEqual(result['outcome'].owner_ref, SEAT)
+         state, staged, counts = self._state(card)
+         self.assertEqual(state, ('active', 'owner_assigned', 'impact_assessing'))
+-        self.assertEqual(staged[0], original_completion)
++        self.assertEqual(staged[:2], original_source)
+         self.assertEqual([x[1] for x in staged],
+-                         [COMPLETED, 'route.resolved', 'impact.assessed', 'notice.drafted'])
+-        self.assertEqual(counts, (0, 0, 1, 1, 1))
+-        route = staged[1][2]
++                         ['understand.step_completed', COMPLETED, 'route.resolved', 'impact.assessed', 'notice.drafted'])
++        self.assertEqual(counts, (1, 0, 1, 1, 1))
++        route = staged[2][2]
++        self.assertEqual((route['leaf'], route['leaf_source'], route['u2_run_id']),
++                         ('access.entrance', 'machine', self.run_refs[card]))
++        self.assertEqual(original_source[0][2]['ai_run_id'], self.run_refs[card])
+         self.assertEqual(route['owner_ref'], SEAT)
+         self.assertEqual(route['graph_release'], self.release)
+         self.assertEqual(route['rule_path'], [[POPULATED, 'route_to', SEAT]])
+@@ -269,14 +287,14 @@
+                 'ON n.tenant_id=s.tenant_id AND n.card_id=s.card_id '
+                 'WHERE s.tenant_id=%s AND s.card_id=%s', (self.tenant, card)).fetchone()
+         self.assertEqual((str(row[0]), row[1], str(row[2])),
+-                         (staged[2][2]['snapshot_id'], 3, staged[3][2]['notice_id']))
++                         (staged[3][2]['snapshot_id'], 3, staged[4][2]['notice_id']))
+         self.assertEqual(row[3:], (SEAT, 'draft', 'routine', True))
+         self.assertEqual(result['draft'], {'snapshot_id': str(row[0]), 'notice_id': str(row[2]),
+                                          'recipient_count': 3, 'margin_expanded': False})
+ 
+     def test_populated_assignment_commits_complete_tail_on_fresh_connection(self):
+         card = self._card()
+-        original = self._state(card)[1][0]
++        original = self._state(card)[1]
+         before = self._legacy_context()
+         with self._observe_real_connect() as (attempts, opened):
+             result = self._tail(card)
+@@ -288,7 +306,7 @@
+ 
+     def test_zero_recipients_commits_assessment_without_notice_or_lower_candidate(self):
+         card = self._card()
+-        original = self._state(card)[1][0]
++        original = self._state(card)[1]
+         result = self._tail(card, fictional_claims(top=EMPTY))
+         self.assertIsInstance(result['outcome'], Assignment)
+         self.assertEqual(result['entities'], [EMPTY])
+@@ -297,32 +315,34 @@
+         self.assertFalse(result['draft']['margin_expanded'])
+         state, staged, counts = self._state(card)
+         self.assertEqual(state, ('active', 'owner_assigned', 'impact_assessing'))
+-        self.assertEqual(staged[0], original)
+-        self.assertEqual([x[1] for x in staged], [COMPLETED, 'route.resolved', 'impact.assessed'])
+-        self.assertEqual(counts, (0, 0, 1, 0, 0))
+-        self.assertEqual(staged[1][2]['reached'], [EMPTY])
+-        self.assertEqual(staged[2][2]['recipient_count'], 0)
++        self.assertEqual(staged[:2], original)
++        self.assertEqual([x[1] for x in staged], ['understand.step_completed', COMPLETED, 'route.resolved', 'impact.assessed'])
++        self.assertEqual(counts, (1, 0, 1, 0, 0))
++        self.assertEqual(staged[2][2]['reached'], [EMPTY])
++        self.assertEqual(staged[2][2]['u2_run_id'], self.run_refs[card])
++        self.assertEqual(staged[2][2]['leaf_source'], 'machine')
++        self.assertEqual(staged[3][2]['recipient_count'], 0)
+         with tenancy.tenant_transaction(self.observer, tenant_id=self.tenant):
+             row = self.observer.execute('SELECT snapshot_id,recipient_count FROM spine.impact_snapshots '
+                 'WHERE tenant_id=%s AND card_id=%s', (self.tenant, card)).fetchone()
+         self.assertEqual((str(row[0]), row[1]), (result['draft']['snapshot_id'], 0))
+-        self.assertEqual(str(row[0]), staged[2][2]['snapshot_id'])
++        self.assertEqual(str(row[0]), staged[3][2]['snapshot_id'])
+ 
+     def test_graph_exception_commits_routing_exception_without_assessment(self):
+-        card = self._card()
+-        original = self._state(card)[1][0]
++        card = self._card(issue='condition.pest')
++        original = self._state(card)[1]
+         result = self._tail(card, fictional_claims(issue='condition.pest'))
+         self.assertIsInstance(result['outcome'], RoutingException)
+         self.assertIsNone(result['draft'])
+         state, staged, counts = self._state(card)
+         self.assertEqual(state, ('routing_exception', 'none', 'none'))
+-        self.assertEqual(staged[0], original)
+-        self.assertEqual([x[1] for x in staged], [COMPLETED, 'route.exception'])
+-        self.assertEqual(counts, (0, 0, 0, 0, 0))
+-        self.assertEqual(staged[1][2]['reason'],
++        self.assertEqual(staged[:2], original)
++        self.assertEqual([x[1] for x in staged], ['understand.step_completed', COMPLETED, 'route.exception'])
++        self.assertEqual(counts, (1, 0, 0, 0, 0))
++        self.assertEqual(staged[2][2]['reason'],
+             'no duty seat owns this issue class for any named entity in the release in force')
+-        self.assertEqual(staged[1][2]['reached'], [POPULATED])
+-        self.assertEqual(staged[1][2]['graph_release'], self.release)
++        self.assertEqual(staged[2][2]['reached'], [POPULATED])
++        self.assertEqual(staged[2][2]['graph_release'], self.release)
+ 
+     def test_late_sql_and_commit_faults_preserve_completion_then_only_recover_to_triaged(self):
+         for suffix, mode, message in (
+@@ -332,7 +352,7 @@
+                 card = self._card('00000000-0000-4000-8000-00000000' + suffix)
+                 original = self._state(card)
+                 self.assertEqual(original[0], ('understanding', 'none', 'none'))
+-                self.assertEqual(original[2], (0, 0, 0, 0, 0))
++                self.assertEqual(original[2], (1, 0, 0, 0, 0))
+                 before = self._legacy_context()
+                 with self._observe_real_connect() as (attempts, opened):
+                     with self.assertRaisesRegex(psycopg.errors.RaiseException, message):
+@@ -353,8 +373,8 @@
+                 self._assert_legacy(before)
+                 self.assertEqual(self._state(card),
+                     (('triaged', 'none', 'none'), original[1], original[2]))
+-                # No folded human ratification/AI/route/assessment/draft was
+-                # created. Waiting-clock execution or actual contact is not tested.
++                # No additional AI row, folded human ratification, route,
++                # assessment or draft was created. Waiting-clock execution or actual contact is not tested.
+ 
+     def _blocked(self, job, blocker):
+         deadline = time.monotonic() + 5
+@@ -371,16 +391,16 @@
+ 
+     def test_concurrent_tail_waits_source_x_before_advance_and_duplicate_loses_cas(self):
+         card = self._card()
+-        original = self._state(card)[1][0]
++        original = self._state(card)[1]
+         blocker = psycopg.connect(self.admin_dsn, autocommit=True)
+         self.addCleanup(blocker.close)
+         with blocker.transaction():
+             blocker.execute('LOCK TABLE spine.notices IN ACCESS EXCLUSIVE MODE')
+-            first = TailJob(self.app_dsn, self.tenant, card)
++            first = TailJob(self.app_dsn, self.tenant, card, self.run_refs[card])
+             self.jobs.append(first)
+             first_pid, query, _ = self._blocked(first, blocker.info.backend_pid)
+             self.assertIn('notice', query.lower())
+-            second = TailJob(self.app_dsn, self.tenant, card)
++            second = TailJob(self.app_dsn, self.tenant, card, self.run_refs[card])
+             self.jobs.append(second)
+             _, query, _ = self._blocked(second, first_pid)
+             self.assertIn('enter_case_security_admission', query)
+@@ -393,7 +413,7 @@
+                 rows = self.observer.execute('SELECT staging_id,literal,payload FROM spine.event_staging '
+                     'WHERE tenant_id=%s AND card_id=%s ORDER BY staging_seq',
+                     (self.tenant, card)).fetchall()
+-                self.assertEqual(rows, [original])
++                self.assertEqual(rows, original)
+             self.assertFalse(first.done.is_set())
+             self.assertFalse(second.done.is_set())
+         result = first.result()

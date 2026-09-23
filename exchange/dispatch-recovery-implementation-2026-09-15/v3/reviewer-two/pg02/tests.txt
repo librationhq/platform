@@ -1,0 +1,6 @@
+test_z_missing_link_rule_is_record_local_not_a_worker_abort (probes.Review.test_z_missing_link_rule_is_record_local_not_a_worker_abort) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 15.542s
+
+OK

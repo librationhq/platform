@@ -1,0 +1,13 @@
+--- test_dispatch_sources.py
++++ test_dispatch_sources_v2.py
+@@ -149,8 +149,8 @@
+                 'normalizer_version,decision_generation,affirmative_request,lexical_hit,lexicon_version,'
+                 'attention_priority) VALUES(%s,%s,\'member_web\',\'r3-intake-input/v1\',\'fictional-fixture\','
+                 "'r3-receipt-entry/v1',false,false,'fictional-lexicon','normal')",(receipt,self.tenant))
+-            c.execute('INSERT INTO spine.intake_overflow(overflow_id,tenant_id,source_channel,payload,intake_receipt_id) '
+-                "VALUES(%s,%s,'member_web',%s,%s)",(overflow,self.tenant,Jsonb(payload),receipt))
++            c.execute('INSERT INTO spine.intake_overflow(overflow_id,tenant_id,payload,intake_receipt_id) '
++                'VALUES(%s,%s,%s,%s)',(overflow,self.tenant,Jsonb(payload),receipt))
+             c.execute('INSERT INTO spine.reports(report_id,tenant_id,card_id,source_channel,verification_tier,'
+                 'reporter_ref,content_text,occurred_at,provenance,intake_priority,intake_receipt_id,source_overflow_id) '
+                 "VALUES(%s,%s,%s,'member_web','unverified',NULL,%s,NULL,%s,'normal',%s,%s)",

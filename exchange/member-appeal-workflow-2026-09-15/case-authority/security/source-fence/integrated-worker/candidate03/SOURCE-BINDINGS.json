@@ -1,0 +1,53 @@
+{
+  "scope": "Prospective T2 unlanded source cure; only human per-card error projection changes. T0 files under exchange; no canonical change.",
+  "base": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate02/worker.py",
+    "bytes": 106490,
+    "sha256": "d52f05d248b04b107b4d611a6916e04828b2168c73ed57823554a17912d79377"
+  },
+  "candidate": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/worker.py",
+    "bytes": 106510,
+    "sha256": "29c203d863fc3cc28551e314350aaf10c4e741549d6ffa5d52fad46f63cd668d"
+  },
+  "patch": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/worker.patch",
+    "bytes": 823,
+    "sha256": "c942bd442ba399428edda1daf83ad962fb1a291523d1fd35aaacd0f2beb6f86c"
+  },
+  "baseline_evidence": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-rehearsal/run01/parent-results.json",
+      "bytes": 129088,
+      "sha256": "cda11a852634c4b1e4731e09e840fbde844cad2944747d6e5065880fb738ddc3"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-rehearsal/run01/child-results.json",
+      "bytes": 243735,
+      "sha256": "7b4b2678124824ba4a79c7df6bd45d4708ac5fe62572236b485e9104c247f419"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-rehearsal/run01/tests.txt",
+      "bytes": 18320,
+      "sha256": "4c04fb940e6b0106d47ca6be2cd614ceb2287e4b72d553c050b7fcad97d9bb89"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-rehearsal/run01/child-terminal.txt",
+      "bytes": 2837,
+      "sha256": "6039bf4d24da102eb3514611a7689d0bf6fa86e880cac415616c0730403dd282"
+    }
+  ],
+  "tests_unchanged": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py",
+    "bytes": 35187,
+    "sha256": "03067af5430defaafbcd919b86cc52c6b74a110af0e13e157c07c2ff404a3f65"
+  },
+  "changed_functions": [
+    "_route_ratified"
+  ],
+  "unchanged_function_count": 30,
+  "old_function_sha256": "f2228d833401517e375691865b88c57caa4a86ab49ff85a9c938d362fc447ec9",
+  "new_function_sha256": "3566de8ef092674b73f32e1b6a0da4c20dd795078a8894b9c6516830b31435ea",
+  "function_span_convention": "ast.get_source_segment, no appended newline",
+  "runtime_execution": false
+}

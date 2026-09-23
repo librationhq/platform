@@ -1,0 +1,16 @@
+--- candidate02/ReportPage.tsx
++++ candidate03/ReportPage.tsx
+@@ -22,10 +22,9 @@
+     const ownsFocus = active === document.body
+       || statusRef.current?.contains(active) || formRef.current?.contains(active)
+     if (!ownsFocus) return
+-    // A new failure needs its status announced; returning to an existing
+-    // failure must preserve the editable field restored by the session host.
+-    if (state.phase === 'preparation_failed' && previous === state.phase
+-      && formRef.current?.contains(active)) return
++    // A new failure needs status focus. Remounting an existing failure is
++    // not a new event and must preserve the person's current focus choice.
++    if (state.phase === 'preparation_failed' && previous === state.phase) return
+     if (state.phase === 'editing' && (previous === 'received' || previous === 'uncertain')) {
+       contentRef.current?.focus()
+     } else if (['sending', 'received', 'uncertain', 'preparation_failed'].includes(state.phase)) {

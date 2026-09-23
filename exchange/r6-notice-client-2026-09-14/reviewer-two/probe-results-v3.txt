@@ -1,0 +1,77 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/reviewer-two/runtime/web
+
+stdout | src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 409 detail []
+Reviewer malformed refusal actual statuses: {"status":409,"detail":[],"before":["Notice approval · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). the approval was refused (409)"]}
+
+stdout | src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 422 detail [null,"not a validation issue"]
+Reviewer malformed refusal actual statuses: {"status":422,"detail":[null,"not a validation issue"],"before":["Notice approval · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). the approval was refused (422)"]}
+
+stdout | src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > refuses a contradictory recorded reason instead of offering confirmation for words the server cannot record from this raw input
+Reviewer contradictory recorded reason rendered: Reload casedrafted, unsigned · urgentNoticeOwnerfacilities-exampleApproved bynot yet — no human has signed this noticeExpiry15:30Delivery honestyNothing has been dispatched for this notice yet.Recipient identities are withheld from this seatwithheld · you act on the audience, not the persondrafted, unsigned · urgentApprove this notice“Public draft words.”3 people in the bound audience · valid until 15:30cap · channel order withheld from this read — not yet on the wireWhy this notice, in your wordsReview notice approvalRefuse this noticeA refusal ends this notice. It can never be signed or sent afterwards.Why you are refusing, in your wordsReview notice refusalReview notice refusalNoticeaaaaaaaa-0000-4000-8000-000000000001Card11111111-2222-4333-8444-555555555555Statedrafted, unsignedNotice ownerfacilities-exampleUrgencyurgentSafety adjacentNoHarm correctionNoExpiry2026-09-15T10:00:00ZActing operatorExample Operator (operator-example)SeatapproverReason to be recordedAn unrelated invented reason.“Public draft words.”A refusal ends this notice. It can never be signed or sent afterwards.Nobody is reached.your reason will be recorded under your name — nothing carries it to the drafterBack to editCancel reviewRefuse this noticeActing as Example Operator · reason required
+
+ × src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 409 detail [] 150ms
+   → expected null not to be null
+ × src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 422 detail [null,"not a validation issue"] 45ms
+   → expected null not to be null
+ × src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > refuses a contradictory recorded reason instead of offering confirmation for words the server cannot record from this raw input 22ms
+   → expected <button type="button" …(3)>…(1)</button> to be null
+ ✓ src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > still allows editing and fresh review after a proper definite 409 56ms
+ ✓ src/console/reviewer-two.test.tsx > independent visit/body race controls > late old completed cannot change a same-UUID renamed actor draft, reread or focus 38ms
+ ✓ src/console/reviewer-two.test.tsx > independent visit/body race controls > late old 401 cannot change a same-UUID renamed actor draft, reread or focus 37ms
+ ✓ src/console/reviewer-two.test.tsx > independent visit/body race controls > current final 401 redacts before a delayed body and its late body cannot retake recovery focus 27ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 409 detail []
+ FAIL  src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 422 detail [null,"not a validation issue"]
+AssertionError: expected null not to be null
+ ❯ src/console/reviewer-two.test.tsx:24:63
+     22|     const before = Array.from(document.querySelectorAll('[role="status…
+     23|     console.log('Reviewer malformed refusal actual statuses:', JSON.st…
+     24|     expect(screen.queryByText(UNKNOWN, { exact: false })).not.toBeNull…
+       |                                                               ^
+     25|     fireEvent.click(screen.getByRole('button', { name: 'Back to edit' …
+     26|     expect((screen.getByRole('button', { name: 'Review notice approval…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > refuses a contradictory recorded reason instead of offering confirmation for words the server cannot record from this raw input
+AssertionError: expected <button type="button" …(3)>…(1)</button> to be null
+
+- Expected:
+null
+
++ Received:
+<button
+  aria-describedby="_r_5_-actor"
+  aria-label="Refuse this notice"
+  class="fill"
+  type="button"
+>
+  Refuse this notice
+  <small
+    id="_r_5_-actor"
+  >
+    Acting as 
+    Example Operator
+     · reason required
+  </small>
+</button>
+
+ ❯ src/console/reviewer-two.test.tsx:40:74
+     38|     await waitFor(() => expect(w.preparations()).toHaveLength(1))
+     39|     console.log('Reviewer contradictory recorded reason rendered:', do…
+     40|     expect(screen.queryByRole('button', { name: 'Refuse this notice' }…
+       |                                                                          ^
+     41|     expect(screen.queryByText(INVALID_REFUSAL)).not.toBeNull()
+     42|     expect(w.finals()).toHaveLength(0)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 4 passed (7)
+   Start at  21:20:32
+   Duration  1.16s (transform 64ms, setup 0ms, import 164ms, tests 375ms, environment 523ms)
+

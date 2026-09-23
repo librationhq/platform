@@ -1,0 +1,6 @@
+test_mapped_deferred_hold_failure_keeps_existing_409_contract (probes.IndependentIntegration.test_mapped_deferred_hold_failure_keeps_existing_409_contract) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 15.831s
+
+OK

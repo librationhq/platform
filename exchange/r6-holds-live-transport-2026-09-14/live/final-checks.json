@@ -1,0 +1,12 @@
+{
+  "browser_source_bindings": 46,
+  "backend_bindings": 31,
+  "frozen_actual_originals": 21,
+  "wire_responses": 13,
+  "actual_successful_acts": 4,
+  "lost_response_final_submissions": 1,
+  "final_card_base": "triaged",
+  "staged_events": 4,
+  "server_cleanup_assertion": "passed",
+  "verification_scope": "finite source/wire/database checks"
+}

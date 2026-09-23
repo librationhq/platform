@@ -1,0 +1,70 @@
+--- exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs.py
++++ exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v2.py
+@@ -34,6 +34,8 @@
+     'test_missing_legacy_witness_and_shredded_ancestor_refuse',
+     'test_finite_inventory_and_taxonomy_bounds_refuse_without_truncation',
+     'test_capture_waits_for_actual_source_writer_then_reads_committed_input',
++    'test_taxonomy_unavailability_is_typed_for_actual_capture',
++    'test_total_source_budget_counts_report_and_dek_witnesses_together',
+ )
+ 
+ 
+@@ -387,6 +389,58 @@
+         self.assertGreater(job['result'].source_versions[0].revision, before.source_versions[0].revision)
+ 
+ 
++    def test_taxonomy_unavailability_is_typed_for_actual_capture(self):
++        self.report('Fictional taxonomy error typing input.')
++        missing = 'fictional-absent-taxonomy-'+str(self.tenant)
++        empty = 'fictional-empty-taxonomy-'+str(self.tenant)
++        overflow = 'fictional-overflow-taxonomy-'+str(self.tenant)
++        def seed(c):
++            for release in (empty, overflow):
++                c.execute('INSERT INTO spine.releases(release_id,kind,ratified_by,ratified_at) '
++                    "VALUES(%s,'taxonomy','fictional-capture-fixture','2026-09-19')", (release,))
++            c.execute('INSERT INTO spine.taxonomy_leaves(release_id,leaf,family,routing) '
++                "SELECT %s,'access.fictional_'||i::text,'access',true "
++                'FROM generate_series(1,%s) AS g(i)',
++                (overflow, prompts.MAX_CAPTURE_TAXONOMY_LEAVES+1))
++        self.owned(self.source, seed)
++        for kind, release in (('missing', missing), ('wrong_kind', self.graph),
++                              ('empty', empty), ('overflow', overflow)):
++            with self.subTest(kind=kind):
++                with tenancy.tenant_transaction(self.app, tenant_id=str(self.tenant)):
++                    with self.assertRaises(prompts.PassInputsUnavailable) as caught:
++                        prompts.capture_pass_inputs(self.app, tenant_id=self.tenant,
++                            card_id=self.card, taxonomy_release=release)
++                    self.assertEqual(str(caught.exception), 'Understanding pass inputs are unavailable.')
++                    self.assertIsNone(caught.exception.__cause__)
++                    self.assertTrue(caught.exception.__suppress_context__)
++                    self.assertEqual(self.app.execute('SELECT 1').fetchone(), (1,))
++                self.assertEqual(self.app.info.transaction_status, TransactionStatus.IDLE)
++        self.assertEqual(len(self.capture().reports), 1)
++
++    def test_total_source_budget_counts_report_and_dek_witnesses_together(self):
++        report = self.report('Fictional cumulative input budget.')
++        def deks(c, first, last):
++            c.execute('INSERT INTO spine.dek_registry(tenant_id,card_id,person_ref,data_class,'
++                'wrapped_dek,salt_commitment) '
++                "SELECT %s,%s,'fictional-budget-ref-'||i::text,'fictional-capture',%s,%s "
++                'FROM generate_series(%s,%s) AS g(i)',
++                (self.tenant, self.card, b'fictional-wrapped-key', b'fictional-salt', first, last))
++        self.owned(self.app, lambda c: deks(c, 1, prompts.MAX_CAPTURE_SOURCES-1))
++        boundary = self.capture()
++        self.assertEqual(boundary.source_refs, (runs.report_ref(report),))
++        self.assertEqual(len(boundary.ancestor_deks), 511)
++        self.assertEqual(len(boundary.source_versions), 512)
++        self.assertEqual(sum(v.source_kind=='report' for v in boundary.source_versions), 1)
++        self.assertEqual(sum(v.source_kind=='dek' for v in boundary.source_versions), 511)
++        self.owned(self.app, lambda c: deks(c, prompts.MAX_CAPTURE_SOURCES, prompts.MAX_CAPTURE_SOURCES))
++        with self.assertRaises(prompts.PassInputsUnavailable):
++            self.capture()
++        self.assertEqual(self.owned(self.app, lambda c: c.execute('SELECT count(*) '
++            'FROM spine.case_security_source_versions WHERE tenant_id=%s '
++            "AND source_kind IN ('report','receipt','dek')", (self.tenant,)).fetchone()), (513,))
++        self.assertEqual(len(boundary.source_versions), 512)
++
++
+ METHODS_STEPS = ('u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'u8')
+ 
+ 

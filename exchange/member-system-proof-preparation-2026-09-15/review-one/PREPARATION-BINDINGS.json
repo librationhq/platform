@@ -1,0 +1,78 @@
+{
+  "status": "Prepared only; no subject/test/OpenSSL/service execution",
+  "tier": "T0/off-cliff report-only",
+  "test_source": {
+    "path": "exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py",
+    "sha256": "2403f0f10b225c6f1edbf04d6b7d2cb39f52362aa88cb2b957e47bea6acf530b"
+  },
+  "test_methods": 29,
+  "test_method_names": [
+    "test_legacy_card_only_remains_valid_with_unpinned_warning",
+    "test_system_only_new_format_is_covered",
+    "test_mixed_new_format_retains_card_and_system_coverage",
+    "test_new_format_card_only_still_requires_tenant_checkpoint",
+    "test_card_only_new_format_with_both_anchor_types_passes",
+    "test_new_format_without_checkpoint_field_fails",
+    "test_new_format_without_checkpoints_fails",
+    "test_legacy_format_does_not_gain_system_coverage_from_extra_field",
+    "test_unknown_format_cannot_enable_system_coverage",
+    "test_trusted_ca_is_external_even_when_bundle_claims_another",
+    "test_new_bundle_obeys_exact_external_expected_head",
+    "test_older_valid_head_is_not_a_claim_of_current_completeness",
+    "test_reordered_input_list_is_sorted_without_losing_sequence_guarantee",
+    "test_same_tenant_is_required_despite_valid_rehashed_chain_and_signature",
+    "test_seq_is_contiguous_unique_positive_integer",
+    "test_checkpoint_tenant_must_match_chain_even_with_valid_foreign_tenant_digest",
+    "test_checkpoint_requires_canonical_uuid",
+    "test_checkpoint_version_is_exact_integer_one",
+    "test_checkpoint_head_seq_is_positive_postgres_bigint_not_bool",
+    "test_checkpoint_head_hash_is_exact_32_bytes",
+    "test_checkpoint_must_match_exact_final_head",
+    "test_wrong_hash_token_cannot_cover_correct_claimed_head",
+    "test_domain_terminator_uuid_and_big_endian_sequence_are_signed",
+    "test_card_token_cannot_be_replayed_as_tenant_timestamp",
+    "test_broken_tenant_token_fails",
+    "test_tenant_timestamp_cannot_replace_any_card_proof_layer",
+    "test_new_timestamp_does_not_excuse_noncanonical_columns",
+    "test_new_timestamp_does_not_excuse_broken_chain_linkage",
+    "test_empty_new_export_never_proves_something"
+  ],
+  "ast_parse_only": true,
+  "runtime_operations": 0,
+  "named_source_reads": {
+    "packages/spine/proof/verify.py": {
+      "sha256": "c5da34903da8fae34d3a0b7c22a69fee6a0b3b2f57ec7f679edf2851698a728c",
+      "mode": "content read"
+    },
+    "packages/spine/proof/export.py": {
+      "sha256": "65ed8f7aec428b239fdd1ff4a653968de332d7535484f437a8cdbee14e46291f",
+      "mode": "content read"
+    },
+    "packages/spine/store/anchor.py": {
+      "sha256": "f586fd9bd563754f069e1e92116fc74020bc60c24018cc493e0d5ee0544ae419",
+      "mode": "content read"
+    },
+    "packages/spine/store/merkle.py": {
+      "sha256": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7",
+      "mode": "content read"
+    },
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py": {
+      "sha256": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7",
+      "mode": "content read"
+    },
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/export.py": {
+      "sha256": "5124f02a8a724a099886002e0febbd3dffde3ed76df6bde1600e82123acab31a",
+      "mode": "content read"
+    },
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/store/anchor.py": {
+      "sha256": "20401f272c60da2814f61370c214f566fc6feda08baa65bff6296852988dff0e",
+      "mode": "content read"
+    },
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/store/merkle.py": {
+      "sha256": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7",
+      "mode": "hash only"
+    }
+  },
+  "report_sha256": "428e4eb21e41e4522f1fd83005631021d8f26515c6aa79fbe5b5c1595ba8d1ad",
+  "contract_refinement": "head_seq is positive PostgreSQL bigint <= 2**63-1; malformed new-format inputs return a negative result; supplied explicitly by root"
+}

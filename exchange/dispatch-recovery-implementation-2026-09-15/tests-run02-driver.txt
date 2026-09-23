@@ -1,0 +1,82 @@
+Fictional PG18; 128 migrations; Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]
+[
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_ack_requires_exact_fold_and_late_callback_still_lands",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_actual_quarantine_cannot_acknowledge_or_remint",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_case_token_revocation_during_row_wait_refuses_entry",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_claim_reaper_excludes_live_locked_and_executed_work",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_completed_dispatch_continues_under_later_freeze_idempotently",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_declaration_withdrawal_that_wins_during_wait_is_withheld",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_expiry_passing_during_row_wait_refuses_entry",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_or_malformed_binding_is_not_zero_effect_or_new_authority",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_preparation_exception_rolls_back_before_durable_release",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_provider_entry_sees_durable_complete_fanout_and_idle_connection",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_public_connection_contract_refuses_before_claim",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_real_parent_wait_cannot_extend_one_second_lease",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_same_context_sibling_event_cannot_acknowledge_this_outbox",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sealed_queued_sending_and_ambiguous_work_are_not_acknowledged",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sending_is_not_completed_or_reset_by_continuation",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_stop_that_wins_during_row_wait_is_withheld",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_supported_freeze_that_wins_during_row_wait_refuses_entry",
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_two_workers_consume_one_outbox_without_duplicate_recipients",
+  "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_REVOKED_AUTHORIZATION_BETWEEN_CLAIM_AND_WIRE_FAILS_CLOSED",
+  "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_AN_UNCHANGED_EPOCH_PROCEEDS",
+  "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_THE_COMPARE_IS_INSIDE_THE_CLAIM_NOT_BEFORE_IT",
+  "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_NOTICE_WITHDRAWN_AFTER_THE_COMPARISON_NEVER_REACHES_THE_WIRE",
+  "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_NEW_AUDIENCE_UNDER_THE_SAME_RELEASE_NEVER_REACHES_THE_WIRE",
+  "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_AN_EXPIRED_CLAIM_NEVER_REACHES_THE_WIRE",
+  "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_COMMITTED_SEND_IS_NEVER_UN_EXECUTED",
+  "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_THE_CONTRACT_REFUSES_AN_OPEN_TRANSACTION_NOT_JUST_A_MODE",
+  "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED",
+  "packages.spine.tests.test_send_worker.SendWorker.test_the_HAPPY_path_dispatches_and_DLRs_confirm",
+  "packages.spine.tests.test_send_worker.SendWorker.test_a_TRANSPORT_DEATH_is_outcome_ambiguous"
+]
+test_ack_requires_exact_fold_and_late_callback_still_lands (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_ack_requires_exact_fold_and_late_callback_still_lands) ... ok
+test_actual_quarantine_cannot_acknowledge_or_remint (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_actual_quarantine_cannot_acknowledge_or_remint) ... ok
+test_case_token_revocation_during_row_wait_refuses_entry (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_case_token_revocation_during_row_wait_refuses_entry) ... {"observed_blocked_backend": 985}
+ok
+test_claim_reaper_excludes_live_locked_and_executed_work (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_claim_reaper_excludes_live_locked_and_executed_work) ... ok
+test_completed_dispatch_continues_under_later_freeze_idempotently (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_completed_dispatch_continues_under_later_freeze_idempotently) ... ok
+test_declaration_withdrawal_that_wins_during_wait_is_withheld (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_declaration_withdrawal_that_wins_during_wait_is_withheld) ... {"observed_blocked_backend": 988}
+ok
+test_expiry_passing_during_row_wait_refuses_entry (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_expiry_passing_during_row_wait_refuses_entry) ... {"observed_blocked_backend": 990}
+ok
+test_legacy_or_malformed_binding_is_not_zero_effect_or_new_authority (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_or_malformed_binding_is_not_zero_effect_or_new_authority) ... ok
+test_preparation_exception_rolls_back_before_durable_release (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_preparation_exception_rolls_back_before_durable_release) ... ok
+test_provider_entry_sees_durable_complete_fanout_and_idle_connection (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_provider_entry_sees_durable_complete_fanout_and_idle_connection) ... ok
+test_public_connection_contract_refuses_before_claim (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_public_connection_contract_refuses_before_claim) ... ok
+test_real_parent_wait_cannot_extend_one_second_lease (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_real_parent_wait_cannot_extend_one_second_lease) ... {"observed_blocked_backend": 993}
+ok
+test_same_context_sibling_event_cannot_acknowledge_this_outbox (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_same_context_sibling_event_cannot_acknowledge_this_outbox) ... ok
+test_sealed_queued_sending_and_ambiguous_work_are_not_acknowledged (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sealed_queued_sending_and_ambiguous_work_are_not_acknowledged) ... ok
+test_sending_is_not_completed_or_reset_by_continuation (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sending_is_not_completed_or_reset_by_continuation) ... ok
+test_stop_that_wins_during_row_wait_is_withheld (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_stop_that_wins_during_row_wait_is_withheld) ... {"observed_blocked_backend": 995}
+ok
+test_supported_freeze_that_wins_during_row_wait_refuses_entry (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_supported_freeze_that_wins_during_row_wait_refuses_entry) ... {"observed_blocked_backend": 997}
+ok
+test_two_workers_consume_one_outbox_without_duplicate_recipients (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_two_workers_consume_one_outbox_without_duplicate_recipients) ... ok
+test_A_REVOKED_AUTHORIZATION_BETWEEN_CLAIM_AND_WIRE_FAILS_CLOSED (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_REVOKED_AUTHORIZATION_BETWEEN_CLAIM_AND_WIRE_FAILS_CLOSED)
+§5.7's own reason for existing: *"a worker paused after its ... ok
+test_AN_UNCHANGED_EPOCH_PROCEEDS (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_AN_UNCHANGED_EPOCH_PROCEEDS)
+The fence must not refuse the lawful case, or it is the ... ok
+test_THE_COMPARE_IS_INSIDE_THE_CLAIM_NOT_BEFORE_IT (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_THE_COMPARE_IS_INSIDE_THE_CLAIM_NOT_BEFORE_IT)
+*"compare-and-proceed inside the claim, not check-then-hope ... ok
+test_A_NOTICE_WITHDRAWN_AFTER_THE_COMPARISON_NEVER_REACHES_THE_WIRE (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_NOTICE_WITHDRAWN_AFTER_THE_COMPARISON_NEVER_REACHES_THE_WIRE)
+**THE FENCE'S OWN NOTICE LEG, witnessed where only the fence ... ok
+test_A_NEW_AUDIENCE_UNDER_THE_SAME_RELEASE_NEVER_REACHES_THE_WIRE (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_NEW_AUDIENCE_UNDER_THE_SAME_RELEASE_NEVER_REACHES_THE_WIRE)
+**THE EPOCH WAS SELF-REFERENTIAL AND A DOOR PROVED IT.** It ... ok
+test_AN_EXPIRED_CLAIM_NEVER_REACHES_THE_WIRE (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_AN_EXPIRED_CLAIM_NEVER_REACHES_THE_WIRE)
+§5.7: claims are *"single-claimant leases **with expiry**"*. ... ok
+test_A_COMMITTED_SEND_IS_NEVER_UN_EXECUTED (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_COMMITTED_SEND_IS_NEVER_UN_EXECUTED)
+**A door rewrote a COMMITTED send back to `pending`.** Two ... ok
+test_THE_CONTRACT_REFUSES_AN_OPEN_TRANSACTION_NOT_JUST_A_MODE (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_THE_CONTRACT_REFUSES_AN_OPEN_TRANSACTION_NOT_JUST_A_MODE)
+**MY FIRST CONTRACT CHECKED `conn.autocommit` — THE MODE, NOT ... ok
+test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED)
+Claims are single-claimant leases. A second worker holding ... ok
+test_the_HAPPY_path_dispatches_and_DLRs_confirm (packages.spine.tests.test_send_worker.SendWorker.test_the_HAPPY_path_dispatches_and_DLRs_confirm) ... ok
+test_a_TRANSPORT_DEATH_is_outcome_ambiguous (packages.spine.tests.test_send_worker.SendWorker.test_a_TRANSPORT_DEATH_is_outcome_ambiguous) ... ok
+
+----------------------------------------------------------------------
+Ran 29 tests in 53.804s
+
+OK
+{"run": 29, "success": true, "owned_worker_absent": true}

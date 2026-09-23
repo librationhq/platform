@@ -1,0 +1,19 @@
+test_encoded_direct_parsing_control_cannot_escape_transaction (__main__.EncodedControl.test_encoded_direct_parsing_control_cannot_escape_transaction) ... test_encoded_direct_parsing_control_cannot_escape_transaction normal exit 3
+FAIL
+
+======================================================================
+FAIL: test_encoded_direct_parsing_control_cannot_escape_transaction (__main__.EncodedControl.test_encoded_direct_parsing_control_cannot_escape_transaction)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/v3/root-review-unicode-control.py", line 27, in test_encoded_direct_parsing_control_cannot_escape_transaction
+    self.assertEqual(exists, 'f', 'direct encoded parsing control must not enable a premature COMMIT')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 't' != 'f'
+- t
++ f
+ : direct encoded parsing control must not enable a premature COMMIT
+
+----------------------------------------------------------------------
+Ran 1 test in 3.820s
+
+FAILED (failures=1)

@@ -1,0 +1,24 @@
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker=4286; candidate=True
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_changed_actor_disabled_actor_and_valid_wait_control (packages.spine.tests.test_holds_review.HoldsReview.test_changed_actor_disabled_actor_and_valid_wait_control) ... ok
+test_configured_uuid_spelling_is_exact_actor_identity (packages.spine.tests.test_holds_review.HoldsReview.test_configured_uuid_spelling_is_exact_actor_identity) ... ok
+test_exact_reason_target_and_commitment_binding (packages.spine.tests.test_holds_review.HoldsReview.test_exact_reason_target_and_commitment_binding) ... ok
+test_expiry_after_delivery_lock_and_material_notice_audience_changes (packages.spine.tests.test_holds_review.HoldsReview.test_expiry_after_delivery_lock_and_material_notice_audience_changes) ... ok
+test_full_actor_and_key_changes_refuse_old_review (packages.spine.tests.test_holds_review.HoldsReview.test_full_actor_and_key_changes_refuse_old_review) ... ok
+test_notice_queued_set_binding_started_rows_and_atomic_events (packages.spine.tests.test_holds_review.HoldsReview.test_notice_queued_set_binding_started_rows_and_atomic_events) ... ok
+test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) ... ok
+test_reason_only_can_no_longer_discharge (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_discharge) ... ok
+test_reason_only_can_no_longer_end_notice (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_end_notice) ... ok
+test_reason_only_can_no_longer_resolve_task (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_resolve_task) ... ok
+test_reason_predicates_and_recorded_python_representation (packages.spine.tests.test_holds_review.HoldsReview.test_reason_predicates_and_recorded_python_representation) ... ok
+test_result_mismatch_rolls_back_state_event_and_delivery_changes (packages.spine.tests.test_holds_review.HoldsReview.test_result_mismatch_rolls_back_state_event_and_delivery_changes) ... ok
+test_session_expiry_after_every_business_and_directory_lock (packages.spine.tests.test_holds_review.HoldsReview.test_session_expiry_after_every_business_and_directory_lock) ... ok
+test_task_secondary_set_and_cardless_results (packages.spine.tests.test_holds_review.HoldsReview.test_task_secondary_set_and_cardless_results) ... ok
+test_unsupported_repeatable_read_refuses_without_mutation (packages.spine.tests.test_holds_review.HoldsReview.test_unsupported_repeatable_read_refuses_without_mutation) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 20.018s
+
+OK
+Owned PostgreSQL container absent after label-checked cleanup.

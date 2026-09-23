@@ -1,0 +1,15 @@
+--- /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/visibility-sql/contracts.sql
++++ /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/visibility-sql/contracts-v2.sql
+@@ -139,7 +139,11 @@
+ COMMIT;
+ BEGIN;
+ SET LOCAL app.tenant_id=:'tenant';
+-UPDATE spine.staging_quarantine SET reconciled_at=clock_timestamp()
++-- 0101 requires all three attribution fields together. This is fictional
++-- metadata setup, not a human re-admission or withdrawal-authority claim.
++UPDATE spine.staging_quarantine SET reconciled_at=clock_timestamp(),
++ reconciled_by='a6109000-0000-4000-8000-000000000001',
++ reconciled_reason='Fictional query fixture; no withdrawal authority'
+  WHERE quarantine_id='a6104000-0000-4000-8000-000000000301';
+ COMMIT;
+ BEGIN;

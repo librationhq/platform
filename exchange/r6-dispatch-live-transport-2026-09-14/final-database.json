@@ -1,0 +1,197 @@
+{
+  "subjects": {
+    "page": "b8080963-c507-4da8-870b-268c3f9ebc15",
+    "changed_page": "fe009420-6d9c-4497-9a69-666c024ced1f",
+    "assign_card": "678081ee-95c6-4f3f-a8ab-f5e563c199de",
+    "own": {
+      "card_id": "2ebe4ef4-48e3-4eb7-9fa1-d4342895e24e",
+      "assignment_id": "299be30d-97e7-49c3-8f5c-5bb77b84d656"
+    },
+    "behalf": {
+      "card_id": "8b4ea97a-32fc-4817-8db5-04289440ac2f",
+      "assignment_id": "b4761f42-774b-49e7-b6c7-3b57913d5cfe"
+    },
+    "reassign": {
+      "card_id": "be307671-7d23-498e-91cf-c672dc972c9d",
+      "assignment_id": "c4a3e760-fed7-4330-95ef-ae023e7e4cac"
+    }
+  },
+  "pages": [
+    [
+      "b8080963-c507-4da8-870b-268c3f9ebc15",
+      "2026-09-14 14:45:55.821407+00:00",
+      "dean-rivera"
+    ],
+    [
+      "fe009420-6d9c-4497-9a69-666c024ced1f",
+      null,
+      null
+    ]
+  ],
+  "assignments": [
+    [
+      "299be30d-97e7-49c3-8f5c-5bb77b84d656",
+      "2ebe4ef4-48e3-4eb7-9fa1-d4342895e24e",
+      "assignee_acknowledged",
+      "dean-rivera",
+      "dean-rivera",
+      "dean-rivera",
+      "2026-09-14 14:39:41.405719+00:00",
+      "2026-09-14 15:09:41.405719+00:00"
+    ],
+    [
+      "b4761f42-774b-49e7-b6c7-3b57913d5cfe",
+      "8b4ea97a-32fc-4817-8db5-04289440ac2f",
+      "assignee_acknowledged",
+      "facilities-day",
+      "dean-rivera",
+      "dean-rivera",
+      "2026-09-14 14:39:41.411961+00:00",
+      "2026-09-14 15:09:41.411961+00:00"
+    ],
+    [
+      "c4a3e760-fed7-4330-95ef-ae023e7e4cac",
+      "be307671-7d23-498e-91cf-c672dc972c9d",
+      "reassigned",
+      "grounds-night",
+      "dean-rivera",
+      null,
+      "2026-09-14 14:39:41.417396+00:00",
+      "2026-09-14 15:09:41.417396+00:00"
+    ],
+    [
+      "7d6ab087-7ce4-4e56-aa94-7ead0721dd47",
+      "be307671-7d23-498e-91cf-c672dc972c9d",
+      "assigned",
+      "switchboard-night",
+      "dean-rivera",
+      null,
+      "2026-09-14 14:47:13.116594+00:00",
+      "2026-09-14 15:04:13.116594+00:00"
+    ],
+    [
+      "aeedfa4e-14a6-4fb5-a6ca-56094cbb0fd4",
+      "678081ee-95c6-4f3f-a8ab-f5e563c199de",
+      "assigned",
+      "facilities-day",
+      "dean-rivera",
+      null,
+      "2026-09-14 14:47:47.562180+00:00",
+      "2026-09-14 14:58:47.562180+00:00"
+    ]
+  ],
+  "events": [
+    [
+      "assign.assigned",
+      {
+        "by": "dean-rivera",
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "assignee": "dean-rivera",
+        "ack_deadline": "2026-09-14T15:09:41.405719+00:00",
+        "assignment_id": "299be30d-97e7-49c3-8f5c-5bb77b84d656"
+      }
+    ],
+    [
+      "assign.assigned",
+      {
+        "by": "dean-rivera",
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "assignee": "facilities-day",
+        "ack_deadline": "2026-09-14T15:09:41.411961+00:00",
+        "assignment_id": "b4761f42-774b-49e7-b6c7-3b57913d5cfe"
+      }
+    ],
+    [
+      "assign.assigned",
+      {
+        "by": "dean-rivera",
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "assignee": "grounds-night",
+        "ack_deadline": "2026-09-14T15:09:41.417396+00:00",
+        "assignment_id": "c4a3e760-fed7-4330-95ef-ae023e7e4cac"
+      }
+    ],
+    [
+      "page.acknowledged",
+      {
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "page_id": "b8080963-c507-4da8-870b-268c3f9ebc15",
+        "subject_id": "660b2e3d-cb42-4e41-a996-18fc43a8e634",
+        "subject_kind": "escalation_task"
+      }
+    ],
+    [
+      "assign.acknowledged",
+      {
+        "by": "dean-rivera",
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        }
+      }
+    ],
+    [
+      "assign.acknowledged_on_behalf",
+      {
+        "by": "dean-rivera",
+        "for": "facilities-day",
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "reason": "Fictional facilities duty confirmed by the operator."
+      }
+    ],
+    [
+      "assign.reassigned",
+      {
+        "by": "dean-rivera",
+        "to": "switchboard-night",
+        "from": "grounds-night",
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "reason": "Fictional duty transfer to the named available seat."
+      }
+    ],
+    [
+      "assign.assigned",
+      {
+        "by": "dean-rivera",
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "assignee": "switchboard-night",
+        "ack_deadline": "2026-09-14T15:04:13.116594+00:00",
+        "assignment_id": "7d6ab087-7ce4-4e56-aa94-7ead0721dd47"
+      }
+    ],
+    [
+      "assign.assigned",
+      {
+        "by": "dean-rivera",
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "assignee": "facilities-day",
+        "ack_deadline": "2026-09-14T14:58:47.562180+00:00",
+        "assignment_id": "aeedfa4e-14a6-4fb5-a6ca-56094cbb0fd4"
+      }
+    ]
+  ]
+}

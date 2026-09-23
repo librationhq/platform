@@ -1,0 +1,42 @@
+{
+  "verdict": "REFUSED",
+  "finding_count": 1,
+  "severity": "P2",
+  "scope": "Exact v1 prospective three-target client, report-only T0/off-cliff. 9 maker tests pass; 3/4 independent tests pass with one reproduced malformed-receipt failure.",
+  "source_manifest_sha256": "dc565b971ca33b8c3fd4efe87c1369ab86283fc70258c8e00367c4ec5e71afe4",
+  "files": {
+    "REPORT.md": "9c2feb659345ecac08d3040110300af7ca4ef73a6afc4443b284cdf13ad5ce19",
+    "independent.test.tsx": "e9759d1ccdf8c2dae5a0cff9e7c54b33f113d135eab6cc471c23982a440aa3bc",
+    "run_review.py": "c08343a799002fb41e1712fca641f5d4ae378a476582a2f8b1a95f540cdc7aad",
+    "vitest.config.mts": "52d9288d30b1b2f581c307bd3ac74c622d21f884d3960c0cfd4bcfaca7f3daa9",
+    "tsconfig.json": "59771d4f87abd19bdda2b19c177cbe2d2d409bb86359694e4e9f0fd89d5a4a02",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "src/ReportPage.tsx": "1495c685b42e237ab05219a407a33e6ddd9029007b9e5555b23448c5df1feb77",
+    "src/reportSubmission.ts": "0f0757b2df6cbeeec586d7680a81c4de3ab3c415fef25f9934adc3c8cd8eb20b",
+    "src/ReportPage.test.tsx": "930d2fa1b2a0186953705d6b9a8c5e3a8b62946125b84324d23a7432ad327721",
+    "run01/results.json": "11322ab16e268223a43b9e4ed4f4952dfb8db669e702bd39419e59c68b6b0ed5",
+    "run01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run01/tests.log": "096a0ff66972ea54e50ceac9df06ab81396e0c9567ff61b3a3c829b46238f946",
+    "run01/tests.json": "33fece086b84da16dd85cc0df12d74285045600182a1fbae15c8a7d45adebeba",
+    "run01/post-run-bindings.json": "1f82c3c4b9bbf1d25700ef087c58c284a77856f6809fb6e9cd43816d21d2837a"
+  },
+  "external_bindings_reference": "run01/results.json",
+  "tests": {
+    "maker": {
+      "run": 9,
+      "passed": 9
+    },
+    "independent": {
+      "run": 4,
+      "passed": 3,
+      "failed": 1
+    },
+    "typescript_exit": 0
+  },
+  "scope_limits": [
+    "stubbed fetch/jsdom only",
+    "no actual HTTP/backend/provider/browser/AT",
+    "reserved prospective copy not ratified",
+    "no dependency-tree immutability claim"
+  ]
+}

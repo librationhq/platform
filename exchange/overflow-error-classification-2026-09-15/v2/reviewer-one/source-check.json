@@ -1,0 +1,41 @@
+{
+  "frozen_bindings": {
+    "README.md": "bbbc82280b80f1426614f5b1b2f71338e655a4374fbf8a498aa29384b5840de1",
+    "source-manifest.json": "f120e061f59df308751fce696b51697b28d7891c142fc43f671c3c919efeacec",
+    "cumulative.patch": "4b0d6b9baa623df462cb4097b7f1571a751bf3a35e850b8d0ffbc6d5d52f9713",
+    "evidence-manifest.json": "6f8d8c2540716256b6622e77223d2b368b7028350e904a279b83dd315b74a4f6"
+  },
+  "selected": 62,
+  "compiled": 59,
+  "reconstruction": {
+    "candidate.patch": "patching file 'packages/spine/console/quarantine_review.py'\npatching file 'packages/spine/tests/test_overflow_error_classification.py'\n",
+    "cumulative.patch": "patching file 'packages/spine/intake/damper.py'\npatching file 'packages/spine/console/quarantine_review.py'\npatching file 'packages/spine/tests/test_overflow_error_classification.py'\n"
+  },
+  "cumulative_targets": [
+    "packages/spine/intake/damper.py",
+    "packages/spine/console/quarantine_review.py",
+    "packages/spine/tests/test_overflow_error_classification.py"
+  ],
+  "unchanged_damper": true,
+  "one_line_caller_cure": true,
+  "original_test_prefix_exact": true,
+  "inherited_entries_match": true,
+  "test_methods": {
+    "OverflowErrorClassification": [
+      "test_actual_destination_permission_failure_keeps_input_and_recovers_once",
+      "test_actual_sql_faults_after_report_insert_are_not_payload_failures",
+      "test_actual_statement_cancellation_keeps_input_and_recovers_once",
+      "test_unknown_and_retryable_performer_failures_propagate_unchanged",
+      "test_explicit_malformed_input_is_preserved_and_neighbor_progresses",
+      "test_known_missing_content_and_valid_legacy_time_and_blank_ref",
+      "test_worker_retry_boundary_remains_distinct_from_input_classification"
+    ],
+    "QuarantineReporterValidation": [
+      "test_malformed_reporter_is_refused_before_review_without_effect",
+      "test_anonymous_blank_and_visible_reporters_keep_existing_normalization",
+      "test_corrected_private_reporter_recovers_once_with_exact_binding"
+    ]
+  },
+  "original_refusal_preserved": "e9579efa5ea541338e4f43ab8421b8082f39f4c1f4fa4e369ea59f774804f2a8",
+  "authorship": "Reviewer authored none of the cumulative three targets."
+}

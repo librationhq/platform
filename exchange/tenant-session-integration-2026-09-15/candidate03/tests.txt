@@ -1,0 +1,10 @@
+test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback (packages.spine.tests.test_session_transactions.SessionTransactions.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback) ... ok
+test_directory_reads_follow_two_tenants_on_one_physical_backend (packages.spine.tests.test_session_transactions.SessionTransactions.test_directory_reads_follow_two_tenants_on_one_physical_backend) ... ok
+test_key_rotation_during_notice_wait_cannot_sign (packages.spine.tests.test_session_transactions.SessionTransactions.test_key_rotation_during_notice_wait_cannot_sign) ... ok
+test_private_reauthentication_refuses_unowned_and_wrong_tenant_connections (packages.spine.tests.test_session_transactions.SessionTransactions.test_private_reauthentication_refuses_unowned_and_wrong_tenant_connections) ... ok
+test_review_and_confirmation_do_not_need_a_second_checkout (packages.spine.tests.test_session_transactions.SessionTransactions.test_review_and_confirmation_do_not_need_a_second_checkout) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 16.347s
+
+OK

@@ -1,0 +1,101 @@
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker4300; image=sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a; baseline=True; discovered=19
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_base_only_actions_preserve_real_resolve_and_protect (packages.spine.tests.test_actual_card_state.ActualCardState.test_base_only_actions_preserve_real_resolve_and_protect) ... 
+  test_base_only_actions_preserve_real_resolve_and_protect (packages.spine.tests.test_actual_card_state.ActualCardState.test_base_only_actions_preserve_real_resolve_and_protect) (name='operator_ratify') ... FAIL
+  test_base_only_actions_preserve_real_resolve_and_protect (packages.spine.tests.test_actual_card_state.ActualCardState.test_base_only_actions_preserve_real_resolve_and_protect) (name='routing_exception') ... FAIL
+  test_base_only_actions_preserve_real_resolve_and_protect (packages.spine.tests.test_actual_card_state.ActualCardState.test_base_only_actions_preserve_real_resolve_and_protect) (name='early_not_campus') ... FAIL
+test_expected_resolve_is_only_an_assertion_not_an_effect_mode (packages.spine.tests.test_actual_card_state.ActualCardState.test_expected_resolve_is_only_an_assertion_not_an_effect_mode) ... ERROR
+test_resolve_guard_reads_actual_axis_without_optional_expectation (packages.spine.tests.test_actual_card_state.ActualCardState.test_resolve_guard_reads_actual_axis_without_optional_expectation) ... ERROR
+
+======================================================================
+ERROR: test_expected_resolve_is_only_an_assertion_not_an_effect_mode (packages.spine.tests.test_actual_card_state.ActualCardState.test_expected_resolve_is_only_an_assertion_not_an_effect_mode)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/tests/test_actual_card_state.py", line 65, in test_expected_resolve_is_only_an_assertion_not_an_effect_mode
+    self.commit(card,'routing_success',expect_resolve=expectation)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/tests/test_actual_card_state.py", line 36, in commit
+    return apply.commit_action(kw.pop('conn',self.conn),kw.pop('tenant',T),card,name,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/route/apply.py", line 218, in commit_action
+    raise ValueError(
+ValueError: 'routing_success' moves the protect axis, which an expect_resolve call deliberately does not write: this engine will not half-apply an effect
+
+======================================================================
+ERROR: test_resolve_guard_reads_actual_axis_without_optional_expectation (packages.spine.tests.test_actual_card_state.ActualCardState.test_resolve_guard_reads_actual_axis_without_optional_expectation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/tests/test_actual_card_state.py", line 72, in test_resolve_guard_reads_actual_axis_without_optional_expectation
+    self.commit(card,'resolve_ack',expect_base='active')
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/tests/test_actual_card_state.py", line 36, in commit
+    return apply.commit_action(kw.pop('conn',self.conn),kw.pop('tenant',T),card,name,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/route/apply.py", line 193, in commit_action
+    after = _guard_and_effect(action_name, expect_base, expect_resolve)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/route/apply.py", line 73, in _guard_and_effect
+    raise ValueError(
+ValueError: the statespec forbids 'resolve_ack' from 'active'
+
+======================================================================
+FAIL: test_base_only_actions_preserve_real_resolve_and_protect (packages.spine.tests.test_actual_card_state.ActualCardState.test_base_only_actions_preserve_real_resolve_and_protect) (name='operator_ratify')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/tests/test_actual_card_state.py", line 59, in test_base_only_actions_preserve_real_resolve_and_protect
+    self.assertEqual(self.state(card)[1:],before[1:])
+AssertionError: Tuples differ: ('none', 'none', 'handoff_confirmed', None, False) != ('work_done', 'guiding', 'handoff_confirmed', None, False)
+
+First differing element 0:
+'none'
+'work_done'
+
+- ('none', 'none', 'handoff_confirmed', None, False)
+?   ^        ^^^
+
++ ('work_done', 'guiding', 'handoff_confirmed', None, False)
+?   ^^^^^^       +++++ ^
+
+
+======================================================================
+FAIL: test_base_only_actions_preserve_real_resolve_and_protect (packages.spine.tests.test_actual_card_state.ActualCardState.test_base_only_actions_preserve_real_resolve_and_protect) (name='routing_exception')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/tests/test_actual_card_state.py", line 59, in test_base_only_actions_preserve_real_resolve_and_protect
+    self.assertEqual(self.state(card)[1:],before[1:])
+AssertionError: Tuples differ: ('none', 'none', 'handoff_confirmed', None, False) != ('work_done', 'guiding', 'handoff_confirmed', None, False)
+
+First differing element 0:
+'none'
+'work_done'
+
+- ('none', 'none', 'handoff_confirmed', None, False)
+?   ^        ^^^
+
++ ('work_done', 'guiding', 'handoff_confirmed', None, False)
+?   ^^^^^^       +++++ ^
+
+
+======================================================================
+FAIL: test_base_only_actions_preserve_real_resolve_and_protect (packages.spine.tests.test_actual_card_state.ActualCardState.test_base_only_actions_preserve_real_resolve_and_protect) (name='early_not_campus')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/tests/test_actual_card_state.py", line 59, in test_base_only_actions_preserve_real_resolve_and_protect
+    self.assertEqual(self.state(card)[1:],before[1:])
+AssertionError: Tuples differ: ('none', 'none', 'handoff_confirmed', None, False) != ('work_done', 'guiding', 'handoff_confirmed', None, False)
+
+First differing element 0:
+'none'
+'work_done'
+
+- ('none', 'none', 'handoff_confirmed', None, False)
+?   ^        ^^^
+
++ ('work_done', 'guiding', 'handoff_confirmed', None, False)
+?   ^^^^^^       +++++ ^
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 17.167s
+
+FAILED (failures=3, errors=2)
+Owned worker4300 absent after label-checked cleanup.

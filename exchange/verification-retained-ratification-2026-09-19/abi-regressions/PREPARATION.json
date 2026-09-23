@@ -1,0 +1,321 @@
+{
+  "scope": "T0/off-cliff source preparation; unexecuted explicit ABI successors, no source/checker/threshold change.",
+  "base_preparation": {
+    "path": "exchange/verification-retained-ratification-2026-09-19/tests/PREPARATION.json",
+    "bytes": 51351,
+    "sha256": "d346012131b8a6cc87475c8ad0d53408b4f43428127cdff9bc75975c10bcf3f6"
+  },
+  "base_candidate_bindings": {
+    "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/SOURCE-BINDINGS.json",
+    "bytes": 4379,
+    "sha256": "98f6e4eb98c9926be1f7230b7aa4978fca4e9899109e881933285ac47a558e5c"
+  },
+  "suites": {
+    "pipeline": {
+      "test_alias": "abi_pipeline_tests",
+      "class": "PipelineOwnershipContracts",
+      "test_module": {
+        "path": "exchange/verification-retained-ratification-2026-09-19/abi-regressions/test_pipeline_owner.py",
+        "bytes": 24400,
+        "sha256": "4f1a16a401a3b5f8eaac591b8ecd885f54a765c873ba3ef805685fe7987679f0"
+      },
+      "original_test": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-tests/test_pipeline_owner_independent.py",
+        "bytes": 24135,
+        "sha256": "2a2490dbcef2772e96be8cf44969fe02caa5594d5959fd4ff057aea20511af25"
+      },
+      "original_preparation": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-tests/PREPARATION.json",
+        "bytes": 29093,
+        "sha256": "038aa2afffc2284f035c8beb96be5f4cf518b0a2befd3d7c174d1f82542e74f4"
+      },
+      "unchanged_fixture": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-tests/fixture.sql",
+        "bytes": 5420,
+        "sha256": "afd9fae80f6aa069a832d4a29fa38ba7b9ef14ad42c41071fb1cc6f315baae11"
+      },
+      "required_module_names": [
+        "appeal_security_fence",
+        "packages",
+        "packages.spine",
+        "packages.spine.pii",
+        "packages.spine.tenancy",
+        "packages.spine.understand",
+        "packages.spine.understand.client",
+        "packages.spine.understand.contracts",
+        "packages.spine.understand.pipeline",
+        "packages.spine.understand.prompts",
+        "packages.spine.understand.provider",
+        "packages.spine.understand.runs",
+        "packages.spine.understand.spend",
+        "packages.spine.understand.taxonomy"
+      ],
+      "module_count_including_test": 15,
+      "actual_empty_initializers": 3,
+      "test_ids": [
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_start_cas_commits_early_return_and_preserves_later_states",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_deadline_and_terminal_pairs_commit_or_refuse_atomically",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_real_step_persistence_commits_run_and_actor_linked_stage",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_each_late_commit_refusal_rolls_back_its_entire_new_unit",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_source_entry_precedes_all_four_mutation_boundaries",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_callbacks_and_each_checkout_leave_legacy_lease_intact",
+        "abi_pipeline_tests.PipelineOwnershipContracts.test_best_effort_failure_landing_keeps_type_only_and_suppresses_refusal"
+      ],
+      "method_count": 7,
+      "schema_selection": {
+        "base_prefix_count": 132,
+        "base_prefix_sha256": "0c05a22730f96884c5e976732159d32a4b833353ac9686e5d92eb72b9146e04d",
+        "final_fixture": {
+          "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-tests/fixture.sql",
+          "bytes": 5420,
+          "sha256": "afd9fae80f6aa069a832d4a29fa38ba7b9ef14ad42c41071fb1cc6f315baae11"
+        },
+        "SQL_count": 133
+      },
+      "configuration": {
+        "entry": "configure(admin_dsn, app_dsn)",
+        "host": "127.0.0.1",
+        "port": "Not allocated: exact isolated port required in reviewed launcher.",
+        "admin_user": "postgres",
+        "admin_password": "test",
+        "app_user": "spine_app",
+        "app_password": "fictional-pipeline-owner",
+        "database": "postgres",
+        "connect_timeout": 3
+      },
+      "separate_database_required": true
+    },
+    "tail": {
+      "test_alias": "abi_tail_tests",
+      "class": "MachineTailContracts",
+      "test_module": {
+        "path": "exchange/verification-retained-ratification-2026-09-19/abi-regressions/test_machine_tail.py",
+        "bytes": 24270,
+        "sha256": "3a0d2a2863a9a94fef24f30caaccda2644a474220879ccd47da9c07fbfaa3abe"
+      },
+      "original_test": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-tests/test_machine_tail.py",
+        "bytes": 22595,
+        "sha256": "29b3a72235dbc0b8c02ba4b3e9c6984d689d0abc857583f5c8da44b4313e9924"
+      },
+      "original_preparation": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-tests/PREPARATION.json",
+        "bytes": 14405,
+        "sha256": "8ef37fa752fb6588628e0ebf4195365ff9ff4e7a31272d6903f5cdd1e9393b42"
+      },
+      "unchanged_fixture": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-tests/fixture.sql",
+        "bytes": 3405,
+        "sha256": "46dae9eb7eaae47c06338f3a4cd60e741ab3a8b2ce6cbf32d26ba5dde56eea8e"
+      },
+      "required_module_names": [
+        "appeal_security_fence",
+        "packages",
+        "packages.spine",
+        "packages.spine.approval_lock",
+        "packages.spine.correction_origin",
+        "packages.spine.criteria",
+        "packages.spine.criteria.expand",
+        "packages.spine.criteria.people",
+        "packages.spine.escalation",
+        "packages.spine.intake",
+        "packages.spine.intake.damper",
+        "packages.spine.intake.intake",
+        "packages.spine.intake.tripwire",
+        "packages.spine.notify",
+        "packages.spine.notify.approval_review",
+        "packages.spine.notify.cascade",
+        "packages.spine.notify.compose",
+        "packages.spine.notify.dispatch",
+        "packages.spine.notify.draft",
+        "packages.spine.notify.freeze",
+        "packages.spine.notify.lifecycle",
+        "packages.spine.notify.provider",
+        "packages.spine.notify.restore_reach",
+        "packages.spine.notify.send",
+        "packages.spine.notify.sms",
+        "packages.spine.notify.templates",
+        "packages.spine.notify.token",
+        "packages.spine.paging",
+        "packages.spine.pii",
+        "packages.spine.reasons",
+        "packages.spine.route",
+        "packages.spine.route.apply",
+        "packages.spine.route.resolve",
+        "packages.spine.statespec",
+        "packages.spine.statespec.model",
+        "packages.spine.store",
+        "packages.spine.store.anchor",
+        "packages.spine.store.envelope",
+        "packages.spine.store.fold",
+        "packages.spine.store.fold_receipts",
+        "packages.spine.store.merkle",
+        "packages.spine.tenancy",
+        "packages.spine.terminal_holds",
+        "packages.spine.triage",
+        "packages.spine.triage.ratify",
+        "packages.spine.understand",
+        "packages.spine.understand.client",
+        "packages.spine.understand.contracts",
+        "packages.spine.understand.health_store",
+        "packages.spine.understand.pipeline",
+        "packages.spine.understand.prompts",
+        "packages.spine.understand.provider",
+        "packages.spine.understand.router",
+        "packages.spine.understand.runs",
+        "packages.spine.understand.spend",
+        "packages.spine.understand.taxonomy",
+        "packages.spine.walk",
+        "packages.spine.window",
+        "packages.spine.worker",
+        "packages.spine.workorder",
+        "packages.spine.workorder.contract"
+      ],
+      "module_count_including_test": 62,
+      "actual_empty_initializers": 11,
+      "test_ids": [
+        "abi_tail_tests.MachineTailContracts.test_populated_assignment_commits_complete_tail_on_fresh_connection",
+        "abi_tail_tests.MachineTailContracts.test_zero_recipients_commits_assessment_without_notice_or_lower_candidate",
+        "abi_tail_tests.MachineTailContracts.test_graph_exception_commits_routing_exception_without_assessment",
+        "abi_tail_tests.MachineTailContracts.test_late_sql_and_commit_faults_preserve_completion_then_only_recover_to_triaged",
+        "abi_tail_tests.MachineTailContracts.test_concurrent_tail_waits_source_x_before_advance_and_duplicate_loses_cas"
+      ],
+      "method_count": 5,
+      "schema_selection": {
+        "base_prefix_count": 132,
+        "base_prefix_sha256": "0c05a22730f96884c5e976732159d32a4b833353ac9686e5d92eb72b9146e04d",
+        "final_fixture": {
+          "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-tests/fixture.sql",
+          "bytes": 3405,
+          "sha256": "46dae9eb7eaae47c06338f3a4cd60e741ab3a8b2ce6cbf32d26ba5dde56eea8e"
+        },
+        "SQL_count": 133
+      },
+      "configuration": {
+        "entry": "configure(admin_dsn, app_dsn)",
+        "host": "127.0.0.1",
+        "port": "Not allocated: exact isolated port required in reviewed launcher.",
+        "admin_user": "postgres",
+        "admin_password": "test",
+        "app_user": "spine_app",
+        "app_password": "fictional-machine-tail",
+        "database": "postgres",
+        "connect_timeout": 3
+      },
+      "separate_database_required": true
+    }
+  },
+  "preserved_F010_coverage": {
+    "test_module": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/tests/test_verification_basis.py",
+      "bytes": 26936,
+      "sha256": "0a45c3b41d211f2c906368a1d881faa8c57d48bc61aa8c5d931d1b7411ce5424"
+    },
+    "test_ids": [
+      "verification_basis_contracts.VerificationBasisContracts.test_real_machine_pipeline_routes_its_actual_u2_and_verifies_after_publication",
+      "verification_basis_contracts.VerificationBasisContracts.test_published_human_wins_over_machine_and_survives_raw_erasure",
+      "verification_basis_contracts.VerificationBasisContracts.test_newest_published_human_wins_despite_reversed_raw_times",
+      "verification_basis_contracts.VerificationBasisContracts.test_pending_quarantined_and_erased_sources_block_all_fallback",
+      "verification_basis_contracts.VerificationBasisContracts.test_invalid_latest_published_human_never_exposes_older_or_machine_choice",
+      "verification_basis_contracts.VerificationBasisContracts.test_metadata_only_refusals_do_not_read_payload_and_positive_control_does",
+      "verification_basis_contracts.VerificationBasisContracts.test_coverage_owner_tenant_and_source_mode_boundaries_refuse_without_writes",
+      "verification_basis_contracts.VerificationBasisContracts.test_legacy_raw_manual_missing_and_mismatched_machine_bases_refuse",
+      "verification_basis_contracts.VerificationBasisContracts.test_actual_route_rejects_foreign_wrong_step_and_mismatched_run_refs_atomically",
+      "verification_basis_contracts.VerificationBasisContracts.test_source_writer_first_waits_then_new_pending_history_refuses",
+      "verification_basis_contracts.VerificationBasisContracts.test_admission_first_blocks_later_source_writer_until_commit",
+      "verification_basis_contracts.VerificationBasisContracts.test_waited_coverage_invalidation_refuses_without_fetching_a_basis",
+      "verification_basis_contracts.VerificationBasisContracts.test_late_real_commit_fault_rolls_back_both_words_and_retry_seals_once",
+      "verification_basis_contracts.VerificationBasisContracts.test_class_reasons_names_evidence_and_override_rules_remain_binding"
+    ],
+    "duplicate_new_tests": 0
+  },
+  "canonical_inspection_context": [
+    {
+      "path": "packages/spine/tests/test_walk_front.py",
+      "bytes": 12328,
+      "sha256": "35d3f212f64d77ffb112432643f7da5d1653ef5034600ebc2c18b50bdeb18da4"
+    },
+    {
+      "path": "packages/spine/tests/test_walk_join.py",
+      "bytes": 18873,
+      "sha256": "e90a3ca7e51bf751de5c974c2ecee8fc1f1aa6af2e298ca4fec03b7ad57eb43f"
+    },
+    {
+      "path": "packages/spine/tests/test_full_loop_rehearsal.py",
+      "bytes": 59040,
+      "sha256": "8ef54e7fe04525a366a0f6326fb03b62bdc2e9c6cc7a41e0940619a16368e470"
+    },
+    {
+      "path": "packages/spine/tests/test_pipeline.py",
+      "bytes": 161934,
+      "sha256": "4a594bfc64351502588f2a7193749988e99fd836c5ffc816614565bc17cfc2be"
+    },
+    {
+      "path": "packages/spine/tests/test_criteria_seal.py",
+      "bytes": 58885,
+      "sha256": "cb01ea16c602adb60538fbcab73898fed0b3542acb9fab3d651b3cb08fa7e0a5"
+    },
+    {
+      "path": "packages/spine/tests/test_approval_review.py",
+      "bytes": 23885,
+      "sha256": "dffe6c38b5c90e576e3c22a40297471dcb26a56dbb95b4ff1dde6f619272e95f"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/verification-retained-ratification-2026-09-19/abi-regressions/README.md",
+      "bytes": 5119,
+      "sha256": "0b3757490e9da1f70583ba34d7e196d7923a485ff1fbc81021de8e753fcd7ce1"
+    },
+    {
+      "path": "exchange/verification-retained-ratification-2026-09-19/abi-regressions/successors.patch",
+      "bytes": 17920,
+      "sha256": "74ef10ea7ec4949020a5dfd144a092ea6581e50643eb777786631be5c6770b0c"
+    }
+  ],
+  "static_validation": {
+    "targets_imported": false,
+    "tests_executed": false,
+    "SQL_executed": false,
+    "existing_method_names_preserved": true,
+    "selected_repository_from_import_symbols_checked": 245,
+    "unresolved": [],
+    "product_extractions": 0,
+    "runtime_reference": {
+      "packet": "exchange/living-loop-runtime-qualification-2026-09-19",
+      "helper": {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/preflight-v5.py",
+        "bytes": 32728,
+        "sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec"
+      },
+      "manifest": {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME-v2.json",
+        "bytes": 156198,
+        "sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946"
+      },
+      "python": {
+        "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+        "bytes": 34640,
+        "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+      },
+      "prerequisites": [
+        {
+          "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/parent-results.json",
+          "bytes": 1018,
+          "sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132"
+        },
+        {
+          "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/child-results.json",
+          "bytes": 290894,
+          "sha256": "a4e84f3b1131586deff872caea32e96f5911fdd4f7a260bba78e9da15977bcd7"
+        },
+        {
+          "path": "exchange/living-loop-runtime-qualification-2026-09-19/OUTCOME-run04.md",
+          "bytes": 5349,
+          "sha256": "41dcf61cd903697a3985979de53f4e72d55f2110bbdcb5a7ca20df428f90799d"
+        }
+      ]
+    },
+    "limits": "Static finite source/ABI checks only. Independent review and a separately reviewed finite launcher remain owed."
+  }
+}

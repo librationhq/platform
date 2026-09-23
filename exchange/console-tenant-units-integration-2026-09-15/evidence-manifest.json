@@ -1,0 +1,25 @@
+{
+  "status": "Root composition evidence; independent review pending",
+  "files": {
+    "README.md": "3293eebe1ed3710f7458e16293de2a1b5fb329fad8193a31d197a3e75a0c02a2",
+    "compose.py": "c429730caa1f6f74ac328c51dce1c16be598b1e750f7695acc866ffa95ff948a",
+    "probes.py": "bf345d703b82688da5a661eb8c355fa0ffe4490e846b380185e6b7a6b1ef92b0",
+    "run.py": "9abd489a1f68a1732ef6380f772967160955fc946c22c8c4582e99b6cfaee512",
+    "run_with_intake.py": "02e3ee5beef21e1f659797954b1a7c62a7088674028fce72b0c29efc068ebb50",
+    "source-manifest.json": "e065fdeef522c578ddec6ea5a36656283f4a2314fcf93694f1a69d95c08593d5",
+    "source-manifest-with-intake.json": "ca21085de354d154725cf163a1d5ee686186cb477e07b406578fc26cf838a028",
+    "candidate.patch": "5fcc67178fb136d6540fabb68d5775962f8062d00adebaa1fe332c96e138a023",
+    "candidate-with-intake.patch": "b15ad3d2ced5b849835c477eee7704823c959cdebc15250be1c6565ac2af62b5",
+    "reconstruction-with-intake.txt": "32c66e2f2e3751c0666723a6c178a6074a2d5873874f764d7ef3fd5a1476157f",
+    "files/packages/spine/api/console_api.py": "001af6a296ab19021011b083487a1b7211342219814702810e743126f698e830",
+    "run01/inputs.json": "6acd0176b6695d1e58de8f5d08f21c2b5878a992b44b81b762442e56bc9534c5",
+    "run01/sources.json": "f2d1ac1eb6bb5976abcfe7b2cb66da0dad58a4969c1c9745654d0fcdaee39598",
+    "run01/tests.txt": "7d95a1108ef259444a5cf6bb7e1959612b26347f3c61a3c28a4ef4f8a1d1824c",
+    "run01/results.json": "bccde800983f383f5d4e346d013afda9994c08db38851595340bdbdef3736814",
+    "intake01/inputs.json": "5abfe563a554a7437c85013691eb06493b38d08e964c6fa7099c57e344c09268",
+    "intake01/sources.json": "a76b6a5d4b0eec96620a170bdfee77d1954b45d1eb7b4ed748ac61339c151c8b",
+    "intake01/tests.txt": "de9597fe83e69155efe07e4c46bb51c303e6cc468edc074fc17d5638aeeb9f8f",
+    "intake01/results.json": "6b550816984570c4049afb840af1870d940ce024a9f6fc6495521620df6bc697"
+  },
+  "scope": "Separate8-on64 and3-on65 executions; not11-on65."
+}

@@ -1,0 +1,12 @@
+{
+  "status": "Frozen narrow source recheck",
+  "files": {
+    "REPORT.md": "3bfd7259da83593219806dba9ed018556ec6b371631dff0a75eb36f188b22887",
+    "SOURCE-CHECKS.json": "67c8489f11331099613dd90102a006ca660b749b0787aea872f3fe132c590c18",
+    "run-v2.py": "8e0f859b627173a32c57b6daeb3cc77d64d5e8fc544a5977469ba95780fad033",
+    "loader-only.patch": "54be254b7ae75580c3b4ebc10dfa65f9cfb87fc19699cf363233fd02e7626df2"
+  },
+  "original_review_preserved": true,
+  "new_runner_sha256": "8e0f859b627173a32c57b6daeb3cc77d64d5e8fc544a5977469ba95780fad033",
+  "runtime_execution": false
+}

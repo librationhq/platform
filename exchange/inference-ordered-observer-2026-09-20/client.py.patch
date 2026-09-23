@@ -1,0 +1,241 @@
+--- exchange/inference-dispatch-composition-2026-09-19/candidate01/client.py
++++ exchange/inference-ordered-observer-2026-09-20/candidate01/client.py
+@@ -84,6 +84,7 @@
+ import socket
+ import threading
+ import time
++from uuid import UUID
+ 
+ #: The socket's own per-operation timeout. NOT the deadline — see the
+ #: module docstring.
+@@ -145,7 +146,8 @@
+ }) | CLEANUP_ERROR_CODES
+ 
+ EXIT_CODES = frozenset({"complete", "http_error", "provider_error", "truncated",
+-    "first_progress", "hard_timeout", "transport_error", "observation_limit", "invalid_frame"})
++    "first_progress", "hard_timeout", "transport_error", "observation_limit", "invalid_frame",
++    "in_progress"})  # Private live prefix only; never a terminal/late receipt.
+ IDENTITY_SOURCES = frozenset({"anthropic_message_start", "anthropic_fallback_from",
+     "anthropic_fallback_to", "anthropic_fallback_iteration", "openai_chunk"})
+ REFUSAL_SIGNALS = frozenset({"anthropic_stop_reason_refusal", "openai_content_filter",
+@@ -239,9 +241,33 @@
+ 
+ 
+ @dataclass(frozen=True, slots=True, repr=False)
++class UsageCursor:
++    """Actual local observer positions, never remote attestation or authority."""
++    request_id: UUID
++    frame_count: int
++    tokens_in_frame: int | None
++    tokens_out_frame: int | None
++
++    def __post_init__(self):
++        if type(self.request_id) is not UUID:
++            raise ValueError("cursor.request_id: invalid identity")
++        _integer(self.frame_count, "cursor.frame_count")
++        for name in ("tokens_in_frame", "tokens_out_frame"):
++            value = getattr(self, name)
++            if value is not None:
++                _integer(value, "cursor." + name, minimum=1, maximum=self.frame_count)
++
++    def wire(self):
++        self.__post_init__()
++        return {"request_id": str(self.request_id), "frame_count": self.frame_count,
++                "tokens_in_frame": self.tokens_in_frame, "tokens_out_frame": self.tokens_out_frame}
++
++
++@dataclass(frozen=True, slots=True, repr=False)
+ class WireObservation:
+     facts: ObservationFacts
+     identities: tuple[IdentityObservation, ...]
++    cursor: UsageCursor | None = None
+ 
+     def __post_init__(self):
+         if type(self.facts) is not ObservationFacts or type(self.identities) is not tuple or \
+@@ -256,6 +282,14 @@
+                           if len({v.value for v in self.identities if v.kind == kind}) > 1)
+         if conflicts != self.facts.conflicting_identity_kinds:
+             raise ValueError("observation.identities: inconsistent conflicts")
++        if self.cursor is not None:
++            if type(self.cursor) is not UsageCursor:
++                raise ValueError("observation.cursor: invalid type")
++            self.cursor.__post_init__()
++            if self.cursor.frame_count != self.facts.frame_count or any(
++                    (getattr(self.facts, name) is None) != (getattr(self.cursor, name + "_frame") is None)
++                    for name in ("tokens_in", "tokens_out")):
++                raise ValueError("observation.cursor: inconsistent positions")
+ 
+ 
+ def observed_model(observation: WireObservation) -> str | None:
+@@ -352,8 +386,9 @@
+     Usage is cumulative: keep each last valid field independently; malformed
+     later values remain explicit and cannot erase a measured count.
+     """
+-    def __init__(self, protocol: str):
++    def __init__(self, protocol: str, request_id: UUID | None = None):
+         self.protocol = protocol
++        self.request_id = request_id
+         self.frame_count = self.stream_bytes = self.answer_chars = 0
+         self.http_status = None
+         self.terminal_seen = False
+@@ -362,6 +397,7 @@
+         self.identities = {}
+         self.refusals = set()
+         self.tokens_in = self.tokens_out = None
++        self.tokens_in_frame = self.tokens_out_frame = None
+         self.invalid_usage = set()
+         self.overflow_usage = set()
+         self.unsupported_fallback = False
+@@ -411,6 +447,7 @@
+                 self.overflow_usage.add(field)
+             else:
+                 setattr(self, field, value)
++                setattr(self, field + "_frame", self.frame_count)
+ 
+     def observe(self, raw: str):
+         self.frame_count += 1
+@@ -503,7 +540,9 @@
+             self.http_status, exit_code, error_code, len(identities), self.empty,
+             self.invalid, self.overflow, conflicts, tuple(sorted(self.refusals)),
+             self.tokens_in, self.tokens_out, tuple(sorted(self.invalid_usage)),
+-            tuple(sorted(self.overflow_usage)), self.answer_chars), identities)
++            tuple(sorted(self.overflow_usage)), self.answer_chars), identities,
++            None if self.request_id is None else UsageCursor(self.request_id, self.frame_count,
++                self.tokens_in_frame, self.tokens_out_frame))
+ 
+ 
+ def observe_events(events, *, protocol: str) -> WireObservation:
+@@ -528,7 +567,12 @@
+     with a bounded wait. This orders local observations, not remote execution.
+     """
+     def __init__(self, sock, first_progress: float, hard_timeout: float,
+-                 clock=time.monotonic, started: float | None = None):
++                 clock=time.monotonic, started: float | None = None, flight=None):
++        if flight is not None:
++            from inference_dispatch_composition import _Flight
++            if type(flight) is not _Flight:
++                raise ValueError("watchdog.flight: invalid owner")
++        self._flight = flight
+         self._sock = sock
+         self._clock = clock
+         self._started = clock() if started is None else started
+@@ -556,6 +600,13 @@
+         if not self._stop.is_set() and now >= deadline:
+             self.cause = cause
+             self._stop.set()
++            if self._flight is not None:
++                # The existing clock selects once before shutdown. This is an
++                # in-memory concrete owner operation, never a DB callback.
++                try:
++                    self._flight.observed_deadline(cause)
++                finally:
++                    self._shutdown()
+         return deadline
+ 
+     def _shutdown(self):
+@@ -876,11 +927,13 @@
+         raise DispatchStopped("request_mismatch")
+     protocol = ("anthropic" if adapter is ANTHROPIC else
+                 "openai_compat" if adapter is OPENAI_COMPAT else "unknown")
+-    observer = _Observer(protocol)
++    observer = _Observer(protocol, None if dispatch_flight is None else prepared_request.request_id)
++    if dispatch_flight is not None:
++        dispatch_flight.observe_prefix(observer.freeze("in_progress"))
+     conn = dog = resp = None
+     chunks: list[str] = []
+     error_code = "request_encoding"
+-    terminal_error = None
++    terminal_error = final_observation = None
+     control_unwind = False
+     started = time.monotonic() if dispatch_flight is None else dispatch_flight.started
+     try:
+@@ -905,7 +958,7 @@
+         conn.auto_open = 0  # http.client.send refuses a second implicit connect
+         conn.sock.settimeout(max(0.05, hard_timeout_seconds) + 5.0)
+         dog = _Watchdog(conn.sock, first_progress_seconds,
+-                        hard_timeout_seconds, started=started)
++                        hard_timeout_seconds, started=started, flight=dispatch_flight)
+         dog.start()
+         cause = dog.check()
+         if cause is not None:
+@@ -919,6 +972,8 @@
+         conn.request("POST", path, body=request_bytes, headers=request_headers)
+         resp = conn.getresponse()
+         observer.http_status = resp.status
++        if dispatch_flight is not None:
++            dispatch_flight.observe_prefix(observer.freeze("in_progress"))
+         if resp.status >= 400:
+             raise ProviderHTTPError(resp.status,
+                 observation=observer.freeze("http_error"))
+@@ -942,7 +997,13 @@
+             except UnicodeError:
+                 raise ProviderStreamError("invalid_frame", observation=
+                     observer.freeze("invalid_frame", "invalid_frame")) from None
+-            observer.observe(data)  # BEFORE errors/limits/terminal branching
++            try:
++                observer.observe(data)  # BEFORE errors/limits/terminal branching
++            finally:
++                # The entire frame, including bounded malformed/refusal facts,
++                # is published together. No half-frame usage cursor escapes.
++                if dispatch_flight is not None:
++                    dispatch_flight.observe_prefix(observer.freeze("in_progress"))
+             failed = adapter.error_of(data)
+             if failed is not None:
+                 kind = failed[0] if failed[0] in ERROR_CODES else "other_provider_error"
+@@ -980,7 +1041,8 @@
+         if observer.unsupported_fallback:
+             raise ProviderStreamError("unsupported_fallback", observation=
+                 observer.freeze("provider_error", "unsupported_fallback"))
+-        return {"events": chunks, "observation": observer.freeze("complete")}
++        final_observation = observer.freeze("complete")
++        return {"events": chunks, "observation": final_observation}
+     except (DispatchStopped, CallAborted, ProviderHTTPError, ProviderStreamError, StreamTruncated) as exc:
+         chunks.clear()
+         terminal_error = exc
+@@ -1033,21 +1095,28 @@
+                         conn.close()
+                 except Exception:
+                     cleanup_errors.add("connection_cleanup")
+-        if cleanup_errors:
+-            cleanup_code = (next(iter(cleanup_errors)) if len(cleanup_errors) == 1
+-                            else "multiple_cleanup_failures")
+-            chunks.clear()
+-            if terminal_error is not None:
+-                observation = terminal_error.observation
+-                terminal_error.observation = replace(observation, facts=replace(
+-                    observation.facts, cleanup_error_code=cleanup_code))
+-            elif control_unwind and dispatch_flight is not None:
+-                observed = dispatch_flight.control_observation
+-                dispatch_flight.control_observation = replace(observed, facts=replace(
+-                    observed.facts, cleanup_error_code=cleanup_code))
+-            elif not control_unwind:
+-                # Ordinary cleanup failure must not replace process-control unwind.
+-                observation = observer.freeze("transport_error", cleanup_code)
+-                raise ProviderStreamError(cleanup_code, observation=replace(
+-                    observation, facts=replace(observation.facts,
+-                        cleanup_error_code=cleanup_code))) from None
++        try:
++            if cleanup_errors:
++                cleanup_code = (next(iter(cleanup_errors)) if len(cleanup_errors) == 1
++                                else "multiple_cleanup_failures")
++                chunks.clear()
++                if terminal_error is not None:
++                    observation = terminal_error.observation
++                    terminal_error.observation = replace(observation, facts=replace(
++                        observation.facts, cleanup_error_code=cleanup_code))
++                elif control_unwind and dispatch_flight is not None:
++                    observed = dispatch_flight.control_observation
++                    dispatch_flight.control_observation = replace(observed, facts=replace(
++                        observed.facts, cleanup_error_code=cleanup_code))
++                elif not control_unwind:
++                    # Ordinary cleanup failure must not replace process-control unwind.
++                    observation = observer.freeze("transport_error", cleanup_code)
++                    terminal_error = ProviderStreamError(cleanup_code, observation=replace(
++                        observation, facts=replace(observation.facts,
++                            cleanup_error_code=cleanup_code)))
++                    raise terminal_error from None
++        finally:
++            if dispatch_flight is not None:
++                published = (terminal_error.observation if terminal_error is not None else
++                    dispatch_flight.control_observation if control_unwind else final_observation)
++                dispatch_flight.observe_final(published)

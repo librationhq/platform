@@ -1,0 +1,22 @@
+Independent actual PG slice: 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a worker spine-intake-test-pg-4314 port 9815
+test_actual_legacy_function_and_versioned_hash_remain_distinct_for_every_origin_field (independent_probes.IndependentOrigin.test_actual_legacy_function_and_versioned_hash_remain_distinct_for_every_origin_field) ... ok
+test_c1b_rechecks_not_campus_origin_after_waiting_for_parent (independent_probes.IndependentOrigin.test_c1b_rechecks_not_campus_origin_after_waiting_for_parent) ... ok
+test_equal_legacy_source_artifacts_do_not_collapse_distinct_source_obligations (independent_probes.IndependentOrigin.test_equal_legacy_source_artifacts_do_not_collapse_distinct_source_obligations) ... ok
+test_unrelated_withdrawal_does_not_poison_origin_but_malformed_matching_one_refuses_whole (independent_probes.IndependentOrigin.test_unrelated_withdrawal_does_not_poison_origin_but_malformed_matching_one_refuses_whole) ... ok
+test_direct_app_insert_enforces_relationship_without_new_privileges (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_direct_app_insert_enforces_relationship_without_new_privileges) ... ok
+test_replica_origin_relation_and_immutability_guards_and_fk_catalog (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_replica_origin_relation_and_immutability_guards_and_fk_catalog) ... ok
+test_existing_fk_key_share_holders_do_not_deadlock_parent_protocol (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_existing_fk_key_share_holders_do_not_deadlock_parent_protocol) ... ok
+test_parent_terminal_change_after_wait_refuses_c1a_without_a_seal (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_parent_terminal_change_after_wait_refuses_c1a_without_a_seal) ... ok
+test_a_HARM_CORRECTION_does_NOT_transmit_through_a_STOP (packages.spine.tests.test_confession.Confession.test_a_HARM_CORRECTION_does_NOT_transmit_through_a_STOP)
+**R1, THE LAW: A HARM_CORRECTION NEVER TRANSMITS THROUGH A STOP — ... ok
+test_the_FREEZE_rides_the_APPROVAL_of_a_DIRECTLY_composed_confession (packages.spine.tests.test_confession.Confession.test_the_FREEZE_rides_the_APPROVAL_of_a_DIRECTLY_composed_confession)
+**THE TWO-PERSON REQUIREMENT WAS A PROPERTY OF ONE FUNCTION, ... ok
+test_equivalent_card_uuid_is_a_lawful_c1c_target (packages.spine.tests.test_c1c_uuid_identity.C1cUuidIdentity.test_equivalent_card_uuid_is_a_lawful_c1c_target) ... ok
+test_equivalent_event_spellings_cannot_arm_twice_across_processes (packages.spine.tests.test_c1c_uuid_identity.C1cUuidIdentity.test_equivalent_event_spellings_cannot_arm_twice_across_processes) ... C1C_UUID_WITNESS {"lease_bypassed": false, "first": {"notice_id": "c1620234-dc3e-40b5-bb01-6d8a7f9b4f29"}, "second": {"error": "ValueError", "message": "correction '1b862065-f9de-4f78-8512-2c84af841d2f' \u2014 the naming that says we harmed people over notice '4410765b-1695-468f-87ce-714574733acb' \u2014 has ALREADY been confessed by notice(s) ['c1620234-dc3e-40b5-bb01-6d8a7f9b4f29 (approved)']: one sealed correction is confessed ONCE. A second arming would send the people we harmed the same apology twice, and would leave 'did we tell that person?' with two tallies and no record. If the harmed set or the words were wrong, that is a NEW correction a named human seals, not a second flight of this one. EVERY notice on this card carrying this correction: ['c1620234-dc3e-40b5-bb01-6d8a7f9b4f29 (state=approved, armed=True)'] \u2014 the unarmed `approved` ones are stranded attempts that never flew and are NOT what refuses this act; they are listed because a refusal that hid them would be a partial account of the one record that has to be whole"}, "notice_snapshot_outbox_counts": [1, 1, 1]}
+ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 65.626s
+
+OK
+Owned worker4314 absent after label-checked container/volume cleanup.

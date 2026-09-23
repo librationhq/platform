@@ -1,0 +1,475 @@
+{
+  "status": "frozen exchange candidate; two independent reviews and native composition owed",
+  "submitted_files": {
+    "web/src/console/CaseRoom.tsx": {
+      "actual_original_sha256": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/CaseRoom.tsx",
+      "predecessor_sha256": "35a9f654f84ecfabd5ecd8204af95110373fe2c205a2605e4b1f795b15fe800d",
+      "candidate_sha256": "289563ce396f24bcde83d36a603d8666f0ba067e0fbf5dd559de703bf60cd2a6",
+      "role": "own failure correction"
+    },
+    "web/src/console/noticeReview.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/noticeReview.ts",
+      "predecessor_sha256": "c4bb93be0196888545d8e0a69b8fd748a6e2bbc6329ae77729d446af671bb593",
+      "candidate_sha256": "84b8f9ae9108fbfa7409ee86d549d5ef030a5d0b6f2cdc60ae22788747959c9f",
+      "role": "own failure correction"
+    },
+    "web/src/console/CaseRoom.test.tsx": {
+      "actual_original_sha256": "058e6bffc2e26f76f82641f074fd7ff4ba03935d3cf5cb49ae73c32f45ee9169",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/CaseRoom.test.tsx",
+      "predecessor_sha256": "0383f1445ed39a99c3d6cb71b0691ba30c4e43ee1e55e31b7c0793e2d72e80df",
+      "candidate_sha256": "f3542ec92fda7ba48f671b5c4d8bd05f167c0835efec62f35ca706cc4a5dbc2e",
+      "role": "own failure correction"
+    },
+    "web/src/console/ApprovalReview.test.tsx": {
+      "actual_original_sha256": "cf6d42b4e3bbd56cfd84757e147fa0ae01f9342f72d71cb3a9e37a57d61566a9",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/ApprovalReview.test.tsx",
+      "predecessor_sha256": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc",
+      "candidate_sha256": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/NoticeActions.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/NoticeActions.test.tsx",
+      "predecessor_sha256": "e91d3306037f063d594758776e3788503caf0bfccc44340919eb9c3165992407",
+      "candidate_sha256": "e91d3306037f063d594758776e3788503caf0bfccc44340919eb9c3165992407",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/noticeReview.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/noticeReview.test.tsx",
+      "predecessor_sha256": "573998f1c8941ad14217e23fb0fd36bf0a89e52ccb03828bf35598b6a18e4444",
+      "candidate_sha256": "573998f1c8941ad14217e23fb0fd36bf0a89e52ccb03828bf35598b6a18e4444",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/noticeReview.fixtures.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/noticeReview.fixtures.ts",
+      "predecessor_sha256": "113de26d421ec5d35a1216f9c89b4eb0e96085b29819191a71fb5d4f96303858",
+      "candidate_sha256": "113de26d421ec5d35a1216f9c89b4eb0e96085b29819191a71fb5d4f96303858",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/ReviewConfirm.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/ReviewConfirm.tsx",
+      "predecessor_sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+      "candidate_sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/ReviewConfirm.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/ReviewConfirm.test.tsx",
+      "predecessor_sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421",
+      "candidate_sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/console-shell.css": {
+      "actual_original_sha256": "af0bee939b378f2e718b369d99602245864a90c909223c82392e8de05a3f2a1c",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/console-shell.css",
+      "predecessor_sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+      "candidate_sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/Dispatch.tsx": {
+      "actual_original_sha256": "b1ce08935323fba30531d44ac945ef6930554f726788da007401d8b95bfafcb4",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/Dispatch.tsx",
+      "predecessor_sha256": "031726ff957e883b569133cfb63c1f903652ddd723af84c188a864e2260250fa",
+      "candidate_sha256": "031726ff957e883b569133cfb63c1f903652ddd723af84c188a864e2260250fa",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/Dispatch.test.tsx": {
+      "actual_original_sha256": "21561c9c8fa7078a60aaff6875caeff4c18f97cef7ea7cd71df72921b46560f0",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/Dispatch.test.tsx",
+      "predecessor_sha256": "c4ea8085b7f51f4765b537bfa10bf59b8a1c727515647f4a9a0cf8cee01830f3",
+      "candidate_sha256": "c4ea8085b7f51f4765b537bfa10bf59b8a1c727515647f4a9a0cf8cee01830f3",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/dispatchReview.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/dispatchReview.ts",
+      "predecessor_sha256": "e8ee7747d3c302cdb9ca8c2148c8434756067acbffb1710b93239a544b435f7e",
+      "candidate_sha256": "e8ee7747d3c302cdb9ca8c2148c8434756067acbffb1710b93239a544b435f7e",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/Escalations.tsx": {
+      "actual_original_sha256": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/Escalations.tsx",
+      "predecessor_sha256": "a63298d2e7d99eba0f42467edc2f471ba5aaced65c7a4977f5de8972d414f40e",
+      "candidate_sha256": "a63298d2e7d99eba0f42467edc2f471ba5aaced65c7a4977f5de8972d414f40e",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/Escalations.test.tsx": {
+      "actual_original_sha256": "2161bda4f361e08d01d9ee8d029b3ec5a0188b5fa319e6941cfd85c8d9cdd17a",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/Escalations.test.tsx",
+      "predecessor_sha256": "2a6da6bcb08d077258940f8519c9d8e10da1b92d3d4bbb3a57e50748d5c13758",
+      "candidate_sha256": "2a6da6bcb08d077258940f8519c9d8e10da1b92d3d4bbb3a57e50748d5c13758",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/EscalationsRetention.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/EscalationsRetention.test.tsx",
+      "predecessor_sha256": "a9a79768600af336caf5388f9f33a4d018eeacf71e04b342c7e08be124db3f5b",
+      "candidate_sha256": "a9a79768600af336caf5388f9f33a4d018eeacf71e04b342c7e08be124db3f5b",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/reason.ts": {
+      "actual_original_sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/reason.ts",
+      "predecessor_sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+      "candidate_sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/lexicon.ts": {
+      "actual_original_sha256": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/lexicon.ts",
+      "predecessor_sha256": "9fc1078b37150253fe1dae6dbb66a400ce97d5e3d107c1fbef38cfc5d647e7a3",
+      "candidate_sha256": "352de7afcc4d9432b8e18a4b328846337fda322e1e53d7a738b2c4b4d1669f99",
+      "role": "own failure correction"
+    },
+    "web/src/console/console-tokens.css": {
+      "actual_original_sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/console-tokens.css",
+      "predecessor_sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+      "candidate_sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/Entry.tsx": {
+      "actual_original_sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/Entry.tsx",
+      "predecessor_sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9",
+      "candidate_sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/actionResponse.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/actionResponse.ts",
+      "predecessor_sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+      "candidate_sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/actionResponse.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/actionResponse.test.tsx",
+      "predecessor_sha256": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a",
+      "candidate_sha256": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/ConsoleShell.tsx": {
+      "actual_original_sha256": "e1cf389ecb5e4520d1111cc472ec52c367d71b54d8ab9345d3a555a01b6a0b17",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/ConsoleShell.tsx",
+      "predecessor_sha256": "1632baaed0d6d45c2a682eeb2233c8c05860cf6fccc5999cf5e267ef15009779",
+      "candidate_sha256": "1632baaed0d6d45c2a682eeb2233c8c05860cf6fccc5999cf5e267ef15009779",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/Holds.tsx": {
+      "actual_original_sha256": "6ac35ae3ed222c923b717ce82621718f9f42b0b32813d267b294f81f6cd2b627",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/Holds.tsx",
+      "predecessor_sha256": "7d353a74b756226545df90da54159aa9e0b9a9ddec0d4c1704877ca92837fe2b",
+      "candidate_sha256": "7d353a74b756226545df90da54159aa9e0b9a9ddec0d4c1704877ca92837fe2b",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/Ledger.tsx": {
+      "actual_original_sha256": "53456495792ead8e64fe378f135c5d10703fc145f4f2c83200dd77a5196a97a0",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/Ledger.tsx",
+      "predecessor_sha256": "ad873edf3bd61d7a856d67cc8f7f1f88dfb6ff3d9ea16e49655cc5e44701f5a3",
+      "candidate_sha256": "ad873edf3bd61d7a856d67cc8f7f1f88dfb6ff3d9ea16e49655cc5e44701f5a3",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/Quarantine.tsx": {
+      "actual_original_sha256": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/Quarantine.tsx",
+      "predecessor_sha256": "7356529d5b7255ab3ccb14d314d5e1024a10c3446c0bca72f688905aff9a7542",
+      "candidate_sha256": "7356529d5b7255ab3ccb14d314d5e1024a10c3446c0bca72f688905aff9a7542",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/Storm.tsx": {
+      "actual_original_sha256": "471dc6b713433d48a56356213d3d5e2a6a38271b434159afb0ce627f6053859d",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/Storm.tsx",
+      "predecessor_sha256": "471dc6b713433d48a56356213d3d5e2a6a38271b434159afb0ce627f6053859d",
+      "candidate_sha256": "471dc6b713433d48a56356213d3d5e2a6a38271b434159afb0ce627f6053859d",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/ConsoleShell.test.tsx": {
+      "actual_original_sha256": "a48f9e5f08ed9962f374b6ddae74287bb99cf3e88478c2d88ddcddcdbe8ae788",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/ConsoleShell.test.tsx",
+      "predecessor_sha256": "c5adcd889134f210c5823923f39138696cb4be2157c06ec096d7d31e12755503",
+      "candidate_sha256": "c5adcd889134f210c5823923f39138696cb4be2157c06ec096d7d31e12755503",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/CampusSends.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/CampusSends.tsx",
+      "predecessor_sha256": "58bcf70341e5a50ee54babe59122afc981c8f811c86de1710ddf1a213c818ae0",
+      "candidate_sha256": "58bcf70341e5a50ee54babe59122afc981c8f811c86de1710ddf1a213c818ae0",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/freezeReview.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/freezeReview.ts",
+      "predecessor_sha256": "4181cc7610a39aa292fa7694471a66c53dc5722ca553db59fda6eed839b15e84",
+      "candidate_sha256": "4181cc7610a39aa292fa7694471a66c53dc5722ca553db59fda6eed839b15e84",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/campus-sends.css": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/campus-sends.css",
+      "predecessor_sha256": "f43ad87b05f1cfe9d32149875611617d003e342014ff5e58c0369f469002d4bb",
+      "candidate_sha256": "f43ad87b05f1cfe9d32149875611617d003e342014ff5e58c0369f469002d4bb",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/CampusSends.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/CampusSends.test.tsx",
+      "predecessor_sha256": "48bd77e5decf46f5b963067a61a6f6a8e1989ba70d885666ba6a48360c891d7e",
+      "candidate_sha256": "48bd77e5decf46f5b963067a61a6f6a8e1989ba70d885666ba6a48360c891d7e",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/freezeReview.test.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/freezeReview.test.ts",
+      "predecessor_sha256": "08ea581ae5e5b1fd2481514751f64a8dea80c8e99529cf94da8534ee9abcc15c",
+      "candidate_sha256": "08ea581ae5e5b1fd2481514751f64a8dea80c8e99529cf94da8534ee9abcc15c",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/freezeFixtures.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/freezeFixtures.ts",
+      "predecessor_sha256": "0786d5a6f336ff20abf2248b57d58897d7d52d8edd98ba07eab578257871f2f5",
+      "candidate_sha256": "0786d5a6f336ff20abf2248b57d58897d7d52d8edd98ba07eab578257871f2f5",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/CampusSendsReadRecovery.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/CampusSendsReadRecovery.test.tsx",
+      "predecessor_sha256": "2f4864b803cf6e539e3cbf4df8f0d9991291839af566707ff734a23708dc95fa",
+      "candidate_sha256": "2f4864b803cf6e539e3cbf4df8f0d9991291839af566707ff734a23708dc95fa",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/Quarantine.test.tsx": {
+      "actual_original_sha256": "593a6a4c9581a85ece543d1ec4a25baf2cd145f87a979b46d5df7dfb8c4c6ac9",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/Quarantine.test.tsx",
+      "predecessor_sha256": "6f6738da9562ce6234d688fb6f0d0ba2ec9d4bd4a3eecae0f6d4b1c0e86e5c01",
+      "candidate_sha256": "6f6738da9562ce6234d688fb6f0d0ba2ec9d4bd4a3eecae0f6d4b1c0e86e5c01",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/ShellSessionBoundaries.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/ShellSessionBoundaries.test.tsx",
+      "predecessor_sha256": "11f03743d89290e26fc41cf94a428041e3030ba9e630da1a9e5dac1e9846b69a",
+      "candidate_sha256": "11f03743d89290e26fc41cf94a428041e3030ba9e630da1a9e5dac1e9846b69a",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/ConsoleSessionOwnership.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/ConsoleSessionOwnership.test.tsx",
+      "predecessor_sha256": "9622e3c66912e4fff9570e0619175735466a56a452356ae3aab1f37549c445f5",
+      "candidate_sha256": "9622e3c66912e4fff9570e0619175735466a56a452356ae3aab1f37549c445f5",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/consoleSession.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/consoleSession.ts",
+      "predecessor_sha256": "e114ca4e6ae66f7605f91cfaa09f310bad49387981454226942f46e903460f77",
+      "candidate_sha256": "e114ca4e6ae66f7605f91cfaa09f310bad49387981454226942f46e903460f77",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/SessionPropagation.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/SessionPropagation.test.tsx",
+      "predecessor_sha256": "4b22cd0f65e363e15736927cb3ac5f200b330abeb5fed67ace280f7ef3a2570a",
+      "candidate_sha256": "4b22cd0f65e363e15736927cb3ac5f200b330abeb5fed67ace280f7ef3a2570a",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/SessionPropagationMatrix.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/SessionPropagationMatrix.test.tsx",
+      "predecessor_sha256": "5fa32c2bc5bf20e070f97944e9cd441d478590f344ecab350dc3577426022b24",
+      "candidate_sha256": "5fa32c2bc5bf20e070f97944e9cd441d478590f344ecab350dc3577426022b24",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/holdsReview.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/holdsReview.ts",
+      "predecessor_sha256": "a8c36f922ab3ae86ee6ee4982d9ca89a823c13fca117d0285b9a399b51999e4a",
+      "candidate_sha256": "a8c36f922ab3ae86ee6ee4982d9ca89a823c13fca117d0285b9a399b51999e4a",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/HoldsReview.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/HoldsReview.test.tsx",
+      "predecessor_sha256": "6ff4e4f31a6dac5e4661e59c4bbc1373be302f16eb9f4a4fea6a644cd53bce90",
+      "candidate_sha256": "6ff4e4f31a6dac5e4661e59c4bbc1373be302f16eb9f4a4fea6a644cd53bce90",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/holdsReview.test.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/holdsReview.test.ts",
+      "predecessor_sha256": "70d7f769ef9d7eba7bd9a1376a4043b71e9032fc3e937915d38116a8a1ded19e",
+      "candidate_sha256": "70d7f769ef9d7eba7bd9a1376a4043b71e9032fc3e937915d38116a8a1ded19e",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/holdsReview.fixtures.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/holdsReview.fixtures.ts",
+      "predecessor_sha256": "4a8df0e755468dc89e2dbaab9ef85252f69bee81326fbfb9073fb0014297ce7f",
+      "candidate_sha256": "4a8df0e755468dc89e2dbaab9ef85252f69bee81326fbfb9073fb0014297ce7f",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/pythonStripFixtures.ts": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/pythonStripFixtures.ts",
+      "predecessor_sha256": "df99cca2289dd6cd75172198f43c45799f984c9b27d570c03da6a1c3ad871ff8",
+      "candidate_sha256": "df99cca2289dd6cd75172198f43c45799f984c9b27d570c03da6a1c3ad871ff8",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/HoldsRecovery.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/HoldsRecovery.test.tsx",
+      "predecessor_sha256": "726558c72ade93feabf0f03a3de6bced3bf69546b2fac74ba6ee06fb510e4a7f",
+      "candidate_sha256": "726558c72ade93feabf0f03a3de6bced3bf69546b2fac74ba6ee06fb510e4a7f",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/HoldsRemovalProbe.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/HoldsRemovalProbe.test.tsx",
+      "predecessor_sha256": "bc824476a97e0c1d65d0729f94ea544cf550802113592cb27bf6b57ec80e0264",
+      "candidate_sha256": "bc824476a97e0c1d65d0729f94ea544cf550802113592cb27bf6b57ec80e0264",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/CancelledPreparationProbe.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/CancelledPreparationProbe.test.tsx",
+      "predecessor_sha256": "9cd6dba0a6e951f8eadc14a4cc29be34d52e0eac12eedc370ca8e453ec98fb7d",
+      "candidate_sha256": "9cd6dba0a6e951f8eadc14a4cc29be34d52e0eac12eedc370ca8e453ec98fb7d",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/HoldsPreparationOwnership.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/HoldsPreparationOwnership.test.tsx",
+      "predecessor_sha256": "e7631b5f4ba730847edf24e86c3d9f602627cfe3058006bb27fa7054291f151c",
+      "candidate_sha256": "e7631b5f4ba730847edf24e86c3d9f602627cfe3058006bb27fa7054291f151c",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/SessionRecoveryFocus.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/SessionRecoveryFocus.test.tsx",
+      "predecessor_sha256": "4b98723734db3e1f92068478fd5dd797a14b666fd2b3a6ab768d779c23b60428",
+      "candidate_sha256": "4b98723734db3e1f92068478fd5dd797a14b666fd2b3a6ab768d779c23b60428",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/SessionRecoveryCommitGap.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/SessionRecoveryCommitGap.test.tsx",
+      "predecessor_sha256": "0fda12a6e5e1a7a7141c08f1a13f5773710f2e2d678d943e2f75ce7f8ef80f5b",
+      "candidate_sha256": "0fda12a6e5e1a7a7141c08f1a13f5773710f2e2d678d943e2f75ce7f8ef80f5b",
+      "role": "unchanged dependency"
+    },
+    "web/src/console/SuppressionCauses.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web/src/console/SuppressionCauses.test.tsx",
+      "predecessor_sha256": "84b92437b2a007f94a81825e5da1b9216cd620cea75f0266aefca1476ab84c72",
+      "candidate_sha256": "fba4abdf79e6e513f024bf1a79e5897735df4ab68274802b8ca366636cba0519",
+      "role": "own failure correction"
+    },
+    "packages/spine/console/notice_read.py": {
+      "actual_original_sha256": "59284c802db19957308a3c55dcd318fbb5605a23b3b2614b7ce46324f7b01825",
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/candidate-work/v3/final/files/packages/spine/console/notice_read.py",
+      "predecessor_sha256": "df59639329b581c9cb673b53cbe444846b7154115d88602cdcacdff684a7666a",
+      "candidate_sha256": "4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2",
+      "role": "own failure correction"
+    },
+    "packages/spine/tests/test_suppression_causes.py": {
+      "actual_original_sha256": null,
+      "predecessor_path": "exchange/suppression-cause-preparation-2026-09-15/candidate-work/v2/files/packages/spine/tests/test_suppression_causes.py",
+      "predecessor_sha256": "b44861da7f7c71177c845437b0cd58b2587e77c03dcc89ed3f2720034ee1095a",
+      "candidate_sha256": "94f5804b8f5ca9b2a6ac043125a7f453e2ffe814661694b2247505760785d5cd",
+      "role": "own failure correction"
+    },
+    "packages/spine/tests/test_console_notices.py": {
+      "actual_original_sha256": "0d267f56503d3e741eab80b3195edc5093094e0ab2dcdc454841c88d1893ebd0",
+      "predecessor_path": "packages/spine/tests/test_console_notices.py",
+      "predecessor_sha256": "0d267f56503d3e741eab80b3195edc5093094e0ab2dcdc454841c88d1893ebd0",
+      "candidate_sha256": "1fd60104693ee566aa3077c2fb3bad59350f262a48e656ecc86d3524b3f3bc03",
+      "role": "own failure correction"
+    },
+    "packages/spine/tests/test_delivery_failure_honesty.py": {
+      "actual_original_sha256": null,
+      "predecessor_path": null,
+      "predecessor_sha256": null,
+      "candidate_sha256": "510c6ab4f3ef7198aaf60dc8e3073a5fe6bb07623c9a7d7b3a904d7331983905",
+      "role": "own failure correction"
+    },
+    "web/src/console/DeliveryFailure.test.tsx": {
+      "actual_original_sha256": null,
+      "predecessor_path": null,
+      "predecessor_sha256": null,
+      "candidate_sha256": "dae262107d4bcba0bf84339ee8fc89bbd7b9904ca9dd9b17c91e5b9ced2f65b7",
+      "role": "own failure correction"
+    }
+  },
+  "own_targets": [
+    "packages/spine/console/notice_read.py",
+    "packages/spine/tests/test_console_notices.py",
+    "packages/spine/tests/test_suppression_causes.py",
+    "packages/spine/tests/test_delivery_failure_honesty.py",
+    "web/src/console/CaseRoom.tsx",
+    "web/src/console/noticeReview.ts",
+    "web/src/console/lexicon.ts",
+    "web/src/console/CaseRoom.test.tsx",
+    "web/src/console/SuppressionCauses.test.tsx",
+    "web/src/console/DeliveryFailure.test.tsx"
+  ],
+  "patches": {
+    "own-delta.patch": {
+      "sha256": "4a5b29576b8dda8ef2d3fcde963243f79efb731568d64c49b300e1f2dbc63ee2",
+      "changed_targets": 10
+    },
+    "candidate.patch": {
+      "sha256": "b810bce609cbe957ca774bff945123ed67579ae2f80ba20605f282e88452b70c",
+      "changed_targets": 54
+    }
+  },
+  "dependencies": {
+    "query_manifest_path": "exchange/suppression-cause-preparation-2026-09-15/candidate-work/v3/final/source-manifest.json",
+    "query_manifest_sha256": "0e7fa4a81814030506a22e9bea6d878ae505a24c7336d006f024abf94c8e03f0",
+    "client_manifest_sha256": "81aba6dace49ae72f571f9d9086989a25d48d45bfd3df6bf81a87d358c8084b9"
+  },
+  "verification": {
+    "pg_methods": 33,
+    "pg_errors": 0,
+    "pg_failures": 0,
+    "client_cases": 263,
+    "client_files": 9,
+    "strict_types_exit": 0,
+    "reader_AST_only_classification_and_docs": true,
+    "actual_pg_inputs_reverified": 206,
+    "native_composition": "not run"
+  },
+  "evidence": {
+    "README.md": "23bbfc7ceb910a1158a73f4940e9ec1b36406944be8d4516307de4d0519b0561",
+    "freeze.py": "f8cb5ef408e95d6607233c4d1eaf24fb4c5b7060ee693916289f7d5d637d66a4",
+    "run_pg.py": "3009c1259538329221aa4607caa55e60f4cbe9dd94f746ab72d5107ea53db45f",
+    "input-bindings.json": "52ebf20d0bc8319f98ce67a167b8d294f1db71cab20079f92e3305e57e47cbfd",
+    "classification-only.patch": "2c9fc3355a18e0cf96e70b45889990f3b5c5506745daf64a377dfb8904899b35",
+    "query-composition.json": "d2adff74251a717842bb18b497a3805eae22efba782c258d27bf51209c9866ea",
+    "client-baseline.txt": "c00429a2a5bde8027df1564a80a804e1f9a030e03023622d8774858cc85a7f05",
+    "client-candidate.txt": "f9ac81d222150671588a6bbd31cbff0dc99d01b705b014408ef86faed39e8b22",
+    "client-regression.txt": "810501393f664eb358294635698bd98a048f16f25248c21bfe3ebae99e7155d1",
+    "initial-types.txt": "820cb04f18b4a305f7d1085fe7927b8cd16c3c45473bf0b8ec3159771aa191c7",
+    "types-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pg-baseline.txt": "69466778c6f0c84d88a2114572db7b6a0e9b402903f7f93d2b645589b681238e",
+    "pg-baseline-bindings.json": "cc2f1422d59ea7fc22dc9bcfbd6407ff3959a371eedb1ac3544886ceb004230f",
+    "pg-candidate.txt": "ba970c658927f1e625be824592c84776625beeae118894f78f9e5380bd3b0599",
+    "pg-candidate-bindings.json": "563cdde0362b84b1669ac178843e537cc86d21d61fb8e138fe8138e12d0e9ba8",
+    "probe-history/DeliveryFailure.initial.test.tsx": "cf3c8dcd272c06eceaedeb8bd1037cd7d1a3eeb87b631aa83ccc3bd4d61d87be",
+    "baseline/packages/spine/console/notice_read.py": "cd4fba2528e5e45333a8719de70d2ce273738b76f3e370d6066fa765fd7dde73",
+    "baseline/packages/spine/tests/test_console_notices.py": "0d267f56503d3e741eab80b3195edc5093094e0ab2dcdc454841c88d1893ebd0",
+    "baseline/packages/spine/tests/test_suppression_causes.py": "b44861da7f7c71177c845437b0cd58b2587e77c03dcc89ed3f2720034ee1095a",
+    "history/pre-query-composition-notice_read.py": "6c4e46a03b1477ae1f49d8d61f9694a9a2fa2c578965389ce9722628e6e13ca8",
+    "history/input-bindings-v2.json": "61afc42d51c475c160268c4acc7bb0c75596e070812106c9efb594f981ee359a",
+    "candidate/web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "candidate/web/vitest.config.mjs": "6efcfcf1e549d8aa754fdfc032681de027222d2abaeae8b0a2501aaee8f35200",
+    "candidate/web/vitest.failure.config.mjs": "9684662e317c3346028d098b28eb392b5738a7fe38485f9a2186159f9936ab50"
+  }
+}

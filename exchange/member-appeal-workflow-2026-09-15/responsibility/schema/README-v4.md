@@ -1,0 +1,1 @@
+Unnumbered T0 preparation; unexecuted. V4 adds only a nonunique tenant/staging index for source-consumption and replay lookup; one answer/correction transition may produce two rows. No new constraint, grant, authority or proof claim. V3 and its digest contract remain preserved. Independent SQL review required.

@@ -1,0 +1,1 @@
+CAPTURE_OBSERVATION {"kind": "source-writer-wait", "waiting_pid": 1075, "owner_pid": 1073, "blockers": [1073]}

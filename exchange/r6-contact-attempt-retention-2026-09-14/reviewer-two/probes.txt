@@ -1,0 +1,15 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-contact-attempt-retention-2026-09-14/reviewer-two/snapshot/web
+
+ ✓ src/console/reviewer-two.test.tsx > current review 401 redacts before a never-arriving response body, and old success cannot restore access 134ms
+ ✓ src/console/reviewer-two.test.tsx > current final 401 redacts before a never-arriving response body, and old success cannot restore access 49ms
+ ✓ src/console/reviewer-two.test.tsx > A to B to A does not give old success callback authority over the fresh draft or focus 30ms
+ ✓ src/console/reviewer-two.test.tsx > A to B to A does not give old 401 callback authority over the fresh draft or focus 28ms
+ ✓ src/console/reviewer-two.test.tsx > all identity fields are display boundaries even with unchanged UUIDs; a late result preserves the new draft 23ms
+ ✓ src/console/reviewer-two.test.tsx > an absent queue row never upgrades a malformed late receipt, and another operator receives only the neutral latch 40ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  19:59:32
+   Duration  867ms (transform 51ms, setup 0ms, import 117ms, tests 306ms, environment 355ms)
+

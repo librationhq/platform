@@ -1,0 +1,70 @@
+{
+  "scope": "Static source/link/host metadata only; no target import or execution. Names from preserved actual run03, not independent code-byte authentication.",
+  "host_version_source": {
+    "path": "/System/Library/CoreServices/SystemVersion.plist",
+    "bytes": 603,
+    "sha256": "6151cb883e5b48d43a33d4d41956405a1cd502e0c8622319388d943e2cb804a1"
+  },
+  "sw_vers_observed": {
+    "command": "/usr/bin/sw_vers",
+    "ProductName": "macOS",
+    "ProductVersion": "26.6.2",
+    "BuildVersion": "25G83"
+  },
+  "product": {
+    "ProductName": "macOS",
+    "ProductVersion": "26.6.2",
+    "ProductBuildVersion": "25G83"
+  },
+  "kernel": {
+    "sysname": "Darwin",
+    "release": "25.6.0",
+    "version": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:18:49 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6000",
+    "machine": "arm64"
+  },
+  "actual_loader_observation": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/run03/parent-results.json",
+      "bytes": 1020,
+      "sha256": "6a1dba2cedcf4a1c1cd1bc6d9490349020e7dd6589343a3985f2d165b1f3cb84"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/run03/child-results.json",
+      "bytes": 283067,
+      "sha256": "dbff032cd7a9943f3c13e5dafebe911d93090bc5aa52d2116b70e9e7aef5eb40"
+    }
+  ],
+  "system_images": [
+    {
+      "path": "/usr/lib/libcrypto.46.dylib",
+      "standalone_file_exists": false,
+      "identity_basis": "Actual dyld-reported image path from run03; trusted as an exact macOS host-system image for this bound host build.",
+      "sha256_status": "Unavailable: no readable standalone file. No shared-cache extraction, cache UUID/signature or code-byte authentication claim."
+    },
+    {
+      "path": "/usr/lib/libssl.48.dylib",
+      "standalone_file_exists": false,
+      "identity_basis": "Actual dyld-reported image path from run03; trusted as an exact macOS host-system image for this bound host build.",
+      "sha256_status": "Unavailable: no readable standalone file. No shared-cache extraction, cache UUID/signature or code-byte authentication claim."
+    }
+  ],
+  "link_entry": {
+    "source": {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_scproxy.cpython-312-darwin.so",
+      "bytes": 53312,
+      "sha256": "4d4db3afaebb5b06d240ac3ee2de0825aea0e96e72fecc4741079790a0dcfcd6"
+    },
+    "instrument": "/usr/bin/otool -L",
+    "dependencies": [
+      "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+      "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+      "/usr/lib/libSystem.B.dylib"
+    ],
+    "limit": "These exact framework load commands establish a host-framework entry. The absent standalone framework binaries prevent tracing the precise transitive path to both crypto images with this file-only instrument."
+  },
+  "unchanged_external_link_evidence": {
+    "instrument": "/usr/bin/otool -L plus Path.resolve and SHA-256",
+    "python_ssl_hashlib": "The selected _ssl and _hashlib load commands name /opt/homebrew/opt/openssl@3; that symlink resolves to the already pinned 3.6.3 keg.",
+    "packaged_libpq_ssl": "Selected libpq and packaged libssl name @loader_path SSL/crypto. No alternate packaged or Homebrew path is admitted."
+  }
+}

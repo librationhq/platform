@@ -1,0 +1,37 @@
+{
+  "format": "suppression-cause-source-analysis/v1",
+  "scope": "T0 off-cliff report/design only; no source, product, canon, gate, Git, service, or parked-package mutation. Targeted spans, not whole-file semantic audits.",
+  "basis": {
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-live-transport-2026-09-14/live/SUPPRESSION-ATTRIBUTION-FINDING.md": "b3c74dd4dfd8a589f092baba514cfa9630d79a29e85682457651721127d72d34",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-live-transport-2026-09-14/live/final-database.json": "6f22c390ae5020137c32bbd7e94a1713e0cc97c8e71d89406833d7acc682998b",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-live-transport-2026-09-14/live/verification.json": "b6f4add5252042e8de5cdd9bc4e44e9e21b4060181e15eb3ea3c16e8f6ff38c1",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-live-transport-2026-09-14/live/snapshot-manifest.json": "8fd30576b23e5fd34e0177a648d8916f406a8085c629e25c2aacec8bab52e30a",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-live-transport-2026-09-14/live/snapshot/web/src/console/CaseRoom.tsx": "b909b91d5e7363b62aa347cacdb73cdc66973972a21d798936ec0a2f5ffa1565",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-live-transport-2026-09-14/live/snapshot/web/src/console/lexicon.ts": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-live-transport-2026-09-14/live/snapshot/web/src/console/noticeReview.ts": "c0c6e0b189fdba997d7e5eaa7c657c15f5977478f1803c4cebc3b05f1c954062",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/source-manifest.json": "e13772753b8bdf15d76f1b46e3addb15adbdca1a835a1c4e92c5ca8c726288a2",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/notify/lifecycle.py": "d40c8676ae042dd3f0e73e0b51c71e4d3dc6dad56c7784ceb80ea01bf2c5d950",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/restore_reach.py": "ad7fdfdf28a7e31113da7c7afdbf82f2f6394fb0c4fd73b72c20a466c4281229",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/console/notice_read.py": "59284c802db19957308a3c55dcd318fbb5605a23b3b2614b7ce46324f7b01825",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/send.py": "09d810c49ffd9fa8f587cfae9add59d55045b0691250fa6130f7222574a3e28e",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/restore_reach.py": "4ef90e03b084ae824f89138e302366d644d5f5f873a93d69498c42f181a50c9a",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/cascade.py": "67d2ee066a6818b1097509c287367c4150d4269a355bef5569a95306fdfab962",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/app.py": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/store/fold.py": "3ab6394a391318d3392b8735e57cc48fd692a7f38fd9559a5a284f26497193f6",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0002_sealed_store.sql": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0006_approvals_and_projections.sql": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0070_one_delivery_truth_with_its_guards.sql": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql": "5d7dada3f31ab74369db1aeaffd1149ba79cd1b5a3bb6394c49c401b8347613b",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0089_the_accept_moment_stops_moving.sql": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_console_notices.py": "0d267f56503d3e741eab80b3195edc5093094e0ab2dcdc454841c88d1893ebd0",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_lifecycle.py": "4c76f3ebfe132f51685fdee15134b48be17df8d8c06ddd3f10828fc022d8d98a",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_cascade_cancel.py": "95691de82242c187b0430269b52ead41a5af2b3b224242cc6ef52cf7c624d4f3"
+  },
+  "read_method": "Finite named-file reads; focused notify searches and targeted test/module filename discovery. No corpus/hidden/protected payloads. Fold.py and0002 exact dependencies expressly admitted by parent.",
+  "checks_performed": [
+    "Read source and cited existing root capture only; no replay of browser/API/PG witness",
+    "AST comparison: restore_reach _OBLIGATION_SURVIVES/_OBLIGATION_ENDED/_ENDING_MARKS/_obligation_survives are equal in actual source and frozen31 override; candidate lines296/300/324/356 respectively"
+  ],
+  "runtime_checks_performed": false
+}

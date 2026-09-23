@@ -1,0 +1,25 @@
+test_every_falsy_actor_keeps_existing_machine_default_and_human_quarantine (probes.ReceiptReview.test_every_falsy_actor_keeps_existing_machine_default_and_human_quarantine) ... FAIL
+test_existing_sealed_receipt_never_crosses_current_app_tenant (probes.ReceiptReview.test_existing_sealed_receipt_never_crosses_current_app_tenant) ... ok
+test_legacy_update_cannot_reuse_deleted_quarantine_identity (probes.ReceiptReview.test_legacy_update_cannot_reuse_deleted_quarantine_identity) ... ok
+test_pending_update_cannot_reuse_completed_staging_identity (probes.ReceiptReview.test_pending_update_cannot_reuse_completed_staging_identity) ... ok
+test_second_receipt_database_fault_rolls_back_batch_then_poison_isolates (probes.ReceiptReview.test_second_receipt_database_fault_rolls_back_batch_then_poison_isolates) ... ok
+test_uncommitted_fold_is_not_visible_and_outer_rollback_preserves_pending (probes.ReceiptReview.test_uncommitted_fold_is_not_visible_and_outer_rollback_preserves_pending) ... ok
+
+======================================================================
+FAIL: test_every_falsy_actor_keeps_existing_machine_default_and_human_quarantine (probes.ReceiptReview.test_every_falsy_actor_keeps_existing_machine_default_and_human_quarantine)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-receipt-engagement-2026-09-15/reviewer-one/probes.py", line 53, in test_every_falsy_actor_keeps_existing_machine_default_and_human_quarantine
+    self.assertEqual(fold.fold_staging(self.conn, tenant_id=self.tenant), {'sealed': 6, 'quarantined': 6})
+AssertionError: {'sealed': 0, 'quarantined': 12} != {'sealed': 6, 'quarantined': 6}
+- {'quarantined': 12, 'sealed': 0}
+?                 ^^            ^
+
++ {'quarantined': 6, 'sealed': 6}
+?                 ^            ^
+
+
+----------------------------------------------------------------------
+Ran 6 tests in 16.174s
+
+FAILED (failures=1)

@@ -1,0 +1,22 @@
+{
+  "tier": "T0",
+  "cliff": "off-cliff",
+  "role": "report-only reviewer",
+  "hashes": {
+    "exchange/r3-intake-client-2026-09-15/v5/source-manifest.json": "46eddc7d2c7c895c32369ee8c9f3803d85911180e7a21feeb36791adb28f6f54",
+    "exchange/r3-intake-client-2026-09-15/v5/input-recovery.patch": "3b04ed33a4b03a7f263006284c2b945ebfc2232ee65b8875dbe141ea66eb14c8",
+    "exchange/r3-intake-client-2026-09-15/v4/source-manifest.json": "094ac728a162c1b9a3250914a2cdc75bc7855fd187d93d1da860876313821d05",
+    "exchange/r3-intake-client-2026-09-15/v5/files/web/src/ReportPage.tsx": "c29c0c18ebcf5d5ac4b75b0c9e379d897328615e4b77f56cbe4f5a9cc6368e16",
+    "exchange/r3-intake-client-2026-09-15/v4/files/web/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "exchange/r3-intake-client-2026-09-15/v5/files/web/src/reportSubmission.ts": "bf208f1540623e951ae0a5bbfe039da7b6ce640ec596be42e5bd5a3140e948d0",
+    "exchange/r3-intake-client-2026-09-15/v4/files/web/src/reportSubmission.ts": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+    "exchange/r3-intake-client-2026-09-15/v5/files/web/src/ReportPage.test.tsx": "f79d5a0e1b36e2d2281e2334159a000dbac1ec43cd7f119a003407b79888a371",
+    "exchange/r3-intake-client-2026-09-15/v4/files/web/src/ReportPage.test.tsx": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+    "exchange/intake-decision-preparation-2026-09-14/ENTRY-CONTRACT-CANDIDATE.md": "158df7b12c84d77ead08edc1ee0de2ba830eacd90f014552b8f538cd9911f925",
+    "exchange/wording-enactment-2026-09-14/v2/authority-addendum.md": "de77c6d517675e759fdba4ee14e06ee573535d8cec65956d97720114806d819d"
+  },
+  "original_prefix_tests": 18,
+  "added_tests": 7,
+  "ordinary_total": 25,
+  "patch_exactly_reconstructed": true
+}

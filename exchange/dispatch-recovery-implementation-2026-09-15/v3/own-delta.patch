@@ -1,0 +1,301 @@
+--- a/packages/spine/notify/compose.py
++++ b/packages/spine/notify/compose.py
+@@ -329,18 +329,34 @@
+     }
+ 
+ 
++class InvalidApprovalArtifact(ValueError):
++    """A stored artifact cannot supply the existing hash inputs."""
++
++
+ def artifact_hash(artifact: dict) -> bytes:
+     """Preserve the historical 13 fields; explicitly version originated corrections."""
+     if not isinstance(artifact, dict):
+-        raise ValueError('An approval artifact must be an object.')
++        raise InvalidApprovalArtifact('An approval artifact must be an object.')
++    required = ('recipient_count', 'criteria_version', 'snapshot_id',
++                'criteria_trace', 'sample', 'sample_suppressed', 'k_threshold',
++                'template_release', 'template_id', 'template_slots',
++                'instruction', 'rendered_body', 'link_rule')
++    if any(key not in artifact for key in required):
++        raise InvalidApprovalArtifact('An approval artifact is missing required hash inputs.')
++    if any(not isinstance(artifact[key], str) for key in
++           ('criteria_version', 'snapshot_id', 'rendered_body', 'link_rule')):
++        raise InvalidApprovalArtifact('An approval artifact has invalid text hash inputs.')
+     version = artifact.get('artifact_format')
+     if 'artifact_format' not in artifact and 'correction_origin' not in artifact:
+         return _legacy_artifact_hash(artifact)
+     if version != CORRECTION_FORMAT or 'correction_origin' not in artifact:
+-        raise ValueError('The correction artifact format or origin is unavailable.')
+-    source = artifact_origin(artifact['correction_origin'])
++        raise InvalidApprovalArtifact('The correction artifact format or origin is unavailable.')
++    try:
++        source = artifact_origin(artifact['correction_origin'])
++    except ValueError as exc:
++        raise InvalidApprovalArtifact(str(exc)) from None
+     if source != artifact['correction_origin']:
+-        raise ValueError('The correction artifact origin is not in its canonical typed form.')
++        raise InvalidApprovalArtifact('The correction artifact origin is not in its canonical typed form.')
+     return commit_fields((b'libration/correction-origin-artifact/v1',
+         _legacy_artifact_hash(artifact), json.dumps(source, sort_keys=True,
+         separators=(',', ':'), ensure_ascii=True, allow_nan=False).encode()))
+--- a/packages/spine/notify/send.py
++++ b/packages/spine/notify/send.py
+@@ -132,7 +132,7 @@
+ # recomputes `artifact_hash` over the stored artifact and holds it to
+ # `approvals.rendering_hash` — a second spelling of the hash here would be
+ # a second thing that can drift from what the approver actually signed.
+-from packages.spine.notify.compose import artifact_hash
++from packages.spine.notify.compose import artifact_hash, InvalidApprovalArtifact
+ from packages.spine.notify.dispatch import (
+     EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch,
+     dispatch_preparation, _assert_connection_contract, _verify_hold_epoch)
+@@ -845,6 +845,7 @@
+     member's own act, and no urgency puts them back (0054). It is
+     counted in `withheld`, and `restore_reach.py::_OBLIGATION_ENDED`
+     keeps the last-inch queue from chasing them."""
++    _assert_connection_contract(conn)
+     with conn.cursor() as cur:
+         cur.execute(
+             "SELECT a.artifact, a.rendering_hash, n.urgency, "
+@@ -866,7 +867,11 @@
+     own_content, own_card, own_audience = own_columns[:4], own_columns[4], own_columns[5]
+     if signed_words(artifact) is None:
+         raise ApprovalRecordRefused(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
+-    if artifact_hash(artifact) != bytes(rendering_hash):
++    try:
++        actual_hash = artifact_hash(artifact)
++    except InvalidApprovalArtifact as exc:
++        raise ApprovalRecordRefused(f"notice {notice_id!r}: {exc}") from None
++    if actual_hash != bytes(rendering_hash):
+         raise ApprovalRecordRefused(
+             f"notice {notice_id!r}'s stored artifact does not match its "
+             "sealed rendering_hash: the content moved after approval, "
+@@ -893,6 +898,14 @@
+         if (not harm_correction or captured['anchor_card_id'] != str(own_card)
+                 or captured['anchor_audience_idx'] != own_audience):
+             raise ApprovalRecordRefused('The correction notice no longer matches its approved obligation anchor.')
++    try:
++        snapshot_id = str(uuid.UUID(artifact['snapshot_id']))
++    except ValueError:
++        raise ApprovalRecordRefused('The approved snapshot identity is not a UUID.') from None
++    # Validate stored hash inputs before the hold checker passes snapshot_id
++    # to PostgreSQL. Every caller reaches the same current-epoch check here,
++    # before any delivery mutation or adapter call.
++    verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
+     rendered = artifact["rendered_body"]
+     with conn.cursor() as cur:
+         # **THE CLOCK IS PART OF "QUEUED", AND THIS LINE IS WHERE QUIET
+@@ -916,7 +929,7 @@
+         # refused; refusing it here too is the same law at the drive.
+         cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
+                     "WHERE tenant_id = %s AND snapshot_id = %s",
+-                    (tenant_id, artifact["snapshot_id"]))
++                    (tenant_id, snapshot_id))
+         snap = cur.fetchone()
+         if snap is None:
+             raise ApprovalRecordRefused(
+@@ -1051,7 +1064,6 @@
+     # whose fence ran long ago — same hold, same gap, same law.** A
+     # single-notice operator act refuses LOUDLY rather than in a return
+     # value; the rows stay queued and recoverable.
+-    verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
+     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
+                            notice_id=notice_id,
+                            adapters={"sms": adapter,
+@@ -1143,8 +1155,6 @@
+         # notice's morning release, and the rows stay queued because an
+         # epoch refusal is recoverable, never an ending.
+         try:
+-            verify_hold_epoch(conn, tenant_id=tenant_id,
+-                              notice_id=str(notice_id))
+             counts = _drive_queued(conn, tenant_id=tenant_id,
+                                    card_id=str(card_id),
+                                    notice_id=str(notice_id),
+--- /dev/null
++++ b/packages/spine/tests/test_dispatch_record_isolation.py
+@@ -0,0 +1,171 @@
++"""Stored-record isolation with unchanged approval hash encodings."""
++import copy
++from datetime import timedelta
++import json
++import unittest
++import uuid
++from unittest.mock import patch
++
++from packages.spine.notify import compose, send
++from packages.spine.tests import test_dispatch_recovery as fixture
++from packages.spine.tests import test_send_worker as legacy
++from packages.spine.notify.draft import assess_and_draft
++from packages.spine.store.fold import fold_staging
++from packages.spine.worker import _dispatch
++
++T=fixture.T
++observations=[]
++BASE={'recipient_count': 0, 'criteria_version': 'criteria/v1', 'snapshot_id': '00000000-0000-4000-8000-000000000001', 'criteria_trace': [], 'sample': [], 'sample_suppressed': None, 'k_threshold': 5, 'template_release': None, 'template_id': None, 'template_slots': None, 'instruction': None, 'rendered_body': 'Fictional guidance.', 'link_rule': 'fictional link rule'}
++
++class ArtifactInputs(unittest.TestCase):
++    def test_historical_null_encoding_stays_exact(self):
++        self.assertEqual(compose.artifact_hash(BASE).hex(), '70e59a7ee9b98348429d6d0af5d49b762bb48b0c0f491d0dd6224c0deebfd219')
++        extended={**BASE,'unsigned_historical_extension':{'fictional':True}}
++        self.assertEqual(compose.artifact_hash(extended),compose.artifact_hash(BASE))
++
++    def test_required_hash_fields_and_text_types_are_explicit(self):
++        cases=[]
++        for key in BASE:
++            value=copy.deepcopy(BASE);del value[key];cases.append(value)
++        for key in ('criteria_version','snapshot_id','rendered_body','link_rule'):
++            for invalid in (None,5,[],{}):
++                cases.append({**BASE,key:invalid})
++        for artifact in cases:
++            with self.subTest(artifact_keys=list(artifact)):
++                error=None
++                try:compose.artifact_hash(artifact)
++                except Exception as exc:error=exc
++                self.assertIsInstance(error,getattr(compose,'InvalidApprovalArtifact',()),
++                                      'Unprocessable stored hash inputs need a data-specific refusal')
++
++    def test_hash_engine_errors_remain_engine_errors(self):
++        for error in (ValueError('fictional engine failure'),KeyError('fictional internal key'),RuntimeError('fictional failure')):
++            with patch.object(compose,'commit_fields',side_effect=error):
++                with self.assertRaises(type(error)) as caught:compose.artifact_hash(BASE)
++                self.assertIs(caught.exception,error)
++                self.assertNotIsInstance(caught.exception,getattr(compose,'InvalidApprovalArtifact',()))
++
++class StoredApprovalRecovery(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        fixture.DispatchRecovery.setUpClass()
++        cls.conn=fixture.DispatchRecovery.conn
++        cls.ontology=fixture.DispatchRecovery.ontology
++        cls.counter=0
++    @classmethod
++    def tearDownClass(cls):fixture.DispatchRecovery.tearDownClass()
++    setUp=fixture.DispatchRecovery.setUp
++    authorized=fixture.DispatchRecovery.authorized
++    connect=fixture.DispatchRecovery.connect
++    prepare=fixture.DispatchRecovery.prepare
++    snapshot=fixture.DispatchRecovery.snapshot
++    recovery_record=fixture.DispatchRecovery.recovery_record
++    _dispatching_with_hand_minted_approval=legacy.SendWorker._dispatching_with_hand_minted_approval
++
++    def stored_due(self, change):
++        """Build the normal draft, then INSERT its incomplete legacy approval."""
++        suffix=uuid.uuid4().hex.translate(str.maketrans('0123456789','ghijklmnop'))
++        space='record-recovery-'+suffix
++        self.conn.execute('INSERT INTO spine.graph_nodes '
++            '(tenant_id,release_id,ontology_release,node_id,node_type,label,epistemic_class,provenance) '
++            "VALUES(%s,%s,%s,%s,'space','Fictional recovery hall','asserted_fact',"
++            "'{\"source_document\":\"fictional.pdf\"}')",(T,legacy.RELEASE,self.ontology,space))
++        card=str(self.conn.execute("INSERT INTO spine.cards(tenant_id,base) VALUES(%s,'triaged') RETURNING card_id",(T,)).fetchone()[0])
++        self.conn.execute('INSERT INTO spine.memberships '
++            '(tenant_id,member_ref,entity_ref,relation,valid_from,source,as_of,mirrored_at) '
++            "VALUES(%s,%s,%s,'residence',%s,'sis.housing',%s,%s)",
++            (T,'fictional-'+suffix,space,legacy.NOW-timedelta(days=30),legacy.NOW-timedelta(hours=1),legacy.NOW))
++        draft=assess_and_draft(self.conn,tenant_id=T,card_id=card,entities=[space],owner_ref='fictional-operator',now=legacy.NOW)
++        notice=draft['notice_id']
++        snapshot=str(self.conn.execute('SELECT snapshot_id FROM spine.impact_snapshots WHERE tenant_id=%s AND card_id=%s',(T,card)).fetchone()[0])
++        artifact=compose.rendering_artifact(self.conn,tenant_id=T,snapshot_id=snapshot,notice_id=notice)
++        change(artifact)
++        try:digest=compose.artifact_hash(artifact)
++        except (ValueError,KeyError,TypeError,AttributeError):digest=b'\0'*32
++        approval=self.conn.execute('INSERT INTO spine.approvals '
++            '(tenant_id,card_id,approver_ref,reason,rendering_hash,artifact) '
++            "VALUES(%s,%s,%s,'Fictional stored-record compatibility witness',%s,%s) RETURNING approval_id",
++            (T,card,legacy.APPROVER,digest,json.dumps(artifact))).fetchone()[0]
++        self.conn.execute("UPDATE spine.notices SET state='approved',approval_id=%s WHERE notice_id=%s",(approval,notice))
++        self.conn.execute("UPDATE spine.notices SET state='dispatching' WHERE notice_id=%s",(notice,))
++        self.conn.execute('INSERT INTO spine.delivery_projections '
++            '(tenant_id,notice_id,recipient_ref,channel,endpoint,state) '
++            "VALUES(%s,%s,'fictional-incomplete','sms','+15550199','queued')",(T,notice))
++        return card,notice
++
++    def test_other_record_shapes_preserve_later_work_and_exact_refusals(self):
++        cases=[
++            (lambda a:a.update(criteria_version=None),'invalid text hash inputs'),
++            (lambda a:a.update(rendered_body=7),'invalid text hash inputs'),
++            (lambda a:a.update(artifact_format='fictional-unknown-format'),'format or origin is unavailable'),
++            (lambda a:a.update(artifact_format=compose.CORRECTION_FORMAT,correction_origin={}),
++             'requires its exact origin and target anchor'),
++            (lambda a:a.update(snapshot_id='fictional-not-a-uuid'),'snapshot identity is not a UUID'),
++        ]
++        bad=[(*self.stored_due(change),message) for change,message in cases]
++        before={notice:self.recovery_record(notice) for _,notice,_ in bad}
++        staged={card:self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s',(card,)).fetchone() for card,_,_ in bad}
++        good=self.authorized();delivery=self.prepare(good)[0]
++        self.conn.execute("UPDATE spine.delivery_projections SET deferred_until=clock_timestamp()-interval '1 second' WHERE delivery_id=%s",(delivery[0],))
++        adapter=fixture.CheckedAdapter(self.conn)
++        with patch.object(send,'dispatch_recovery_debt',wraps=send.dispatch_recovery_debt) as debt:
++            for beat in range(2):
++                errors=[];result=None
++                try:result=_dispatch(self.conn,tenant_id=T,adapter=adapter,claimant='fictional-record-recovery')
++                except Exception as exc:errors.append(type(exc).__name__+': '+str(exc))
++                observations.append({'case':'other-record-shapes','beat':beat,'errors':errors,'calls':list(adapter.sent)})
++                self.assertEqual(errors,[])
++                entries={entry['notice_id']:entry for entry in result['released']}
++                for card,notice,message in bad:
++                    self.assertIn(message,entries[notice]['record_refused'])
++                    self.assertEqual(self.recovery_record(notice),before[notice])
++                    self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s',(card,)).fetchone(),staged[card])
++                if beat==0:
++                    order=[entry['notice_id'] for entry in result['released']]
++                    self.assertTrue(all(order.index(notice)<order.index(good[1]) for _,notice,_ in bad))
++                    fold_staging(self.conn,tenant_id=T)
++                else:self.assertIn(good[2],result['receipts']['acknowledged_outbox_ids'])
++            self.assertEqual(debt.call_count,2)
++        self.assertEqual(adapter.sent,[str(delivery[0])])
++
++    def test_z_missing_link_rule_is_record_local_not_a_worker_abort(self):
++        ready=self.authorized();initial=fixture.CheckedAdapter(self.conn)
++        send.run_send(self.conn,tenant_id=T,outbox_id=ready[2],claimant='fictional-ready',adapter=initial)
++        self.assertEqual(len(initial.sent),1)
++        fold_staging(self.conn,tenant_id=T)
++        self.assertEqual(self.snapshot(ready)[0],'executed')
++        artifact=self.conn.execute('SELECT artifact FROM spine.approvals WHERE approval_id=%s',
++                                   (ready[3],)).fetchone()[0]
++        self.assertIsInstance(artifact['rendered_body'],str)
++        del artifact['link_rule']
++        suffix='independent-'+uuid.uuid4().hex.translate(str.maketrans('0123456789','ghijklmnop'))
++        self.conn.execute('INSERT INTO spine.graph_nodes '
++            '(tenant_id,release_id,ontology_release,node_id,node_type,label,epistemic_class,provenance) '
++            "VALUES(%s,%s,%s,%s,'space','Fictional incomplete-record hall','asserted_fact',"
++            "'{\"source_document\":\"fictional.pdf\"}')",(T,legacy.RELEASE,self.ontology,'space-d1-'+suffix))
++        card,notice=self._dispatching_with_hand_minted_approval(suffix,artifact,b'\0'*32)
++        self.conn.execute('INSERT INTO spine.delivery_projections '
++            '(tenant_id,notice_id,recipient_ref,channel,endpoint,state) '
++            "VALUES(%s,%s,'fictional-incomplete','sms','+15550199','queued')",(T,notice))
++        original=self.recovery_record(notice)
++        adapter=fixture.CheckedAdapter(self.conn);errors=[];states=[];results=[]
++        with patch.object(send,'dispatch_recovery_debt',wraps=send.dispatch_recovery_debt) as debt:
++            for _ in range(2):
++                try:results.append(_dispatch(self.conn,tenant_id=T,adapter=adapter,claimant='fictional-incomplete'))
++                except Exception as exc:errors.append({'type':type(exc).__name__,'detail':str(exc)})
++                states.append(self.snapshot(ready)[0])
++            debt_calls=debt.call_count
++        manual=send._reconcile_dispatch_receipt(self.conn,tenant_id=T,outbox_id=ready[2])
++        # A direct acknowledgement after worker failure proves the healthy
++        # receipt is consumable. A cured worker already acknowledges it.
++        if manual is None:self.assertEqual(states[-1],'acknowledged')
++        else:self.assertEqual(manual.get('handoff'),'acknowledged')
++        obs={'case':'missing-link-rule','worker_errors':errors,'healthy_states':states,
++             'debt_calls':debt_calls,'new_calls':len(adapter.sent),'direct_receipt':manual,
++             'incomplete_record_unchanged':self.recovery_record(notice)==original}
++        observations.append(obs);print(json.dumps(obs),flush=True)
++        self.assertEqual(adapter.sent,[])
++        self.assertEqual(self.recovery_record(notice),original)
++        self.assertEqual(errors,[],'A missing stored hash-input field is record-local; preserve refusal and independent recovery')
++        self.assertEqual(states,['acknowledged','acknowledged'])
++        self.assertEqual(debt_calls,2)
+--- a/packages/spine/tests/test_dispatch_recovery.py
++++ b/packages/spine/tests/test_dispatch_recovery.py
+@@ -519,7 +519,9 @@
+         self.assertEqual(self.recovery_record(item[1]), before)
+         self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s', (item[0],)).fetchone(), staged)
+         self.assertEqual(adapter.sent, [])
+-        self.assertEqual(send.release_deferred(self.conn, tenant_id=T, adapter=adapter)[0]['accepted'], 1)
++        released = send.release_deferred(self.conn, tenant_id=T, adapter=adapter)
++        subject = next(row for row in released if row['notice_id'] == item[1])
++        self.assertEqual(subject['accepted'], 1)
+ 
+     def test_activation_requires_owned_read_committed_transaction(self):
+         item = self.authorized()

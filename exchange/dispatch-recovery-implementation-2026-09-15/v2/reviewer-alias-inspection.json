@@ -1,0 +1,27 @@
+{
+  "runner": "exchange/dispatch-recovery-implementation-2026-09-15/reviewer-one/run_env.py",
+  "runner_sha256": "0810e8333f0b833b1ea55d2cc4d89f106d64213ac1b31317677d4a1d2241b055",
+  "probe_sha256": "6878a9151d578756cfab242747af5000c61b8b7e93b0c5efcd880f6b7b058691",
+  "configured_source": "exchange/migration-numbering-successor-2026-09-15/historical-inputs/packages/spine/tests/test_approval_review.py",
+  "configured_sha256": "3f85fef7a19f9416c33393537ea8f252cafafe2145bf6c1f6ff3128e667f938b",
+  "actually_imported": null,
+  "probe_subjects": {
+    "packages.spine.notify.send": {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/notify/send.py",
+      "sha256": "50cbaf4b73c191bb7c5fe87fd2b4a786bfc4cfc7d67fce7411d90155d4892430"
+    },
+    "packages.spine.notify.dispatch": {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/notify/dispatch.py",
+      "sha256": "e5a3f61d7ce0159a352c805cf11941c29ca69174693a2910e86380e07287daea"
+    },
+    "packages.spine.worker": {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/worker.py",
+      "sha256": "41a3cc02f0c111732c3a9ac983ca14a212ce0556cafd0299115f810de34e88fa"
+    },
+    "packages.spine.tests.test_dispatch_recovery": {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py",
+      "sha256": "1479119f7d5d654c3a7d3a5f1b301bd51c0cd1240cef37acac5373d9f26b0600"
+    }
+  },
+  "scope": "Current import-only replay of exact reviewer imports; historical logs did not separately record loaded-module provenance. No database/test execution."
+}

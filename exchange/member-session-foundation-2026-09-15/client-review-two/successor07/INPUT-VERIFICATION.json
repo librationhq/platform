@@ -1,0 +1,66 @@
+{
+  "verified_inputs": {
+    "src/ReportPage.tsx": {
+      "sha256": "4fdd82b6e1edfc74c813a17b297e96bcd3336c5143f791afebebed656aae577f",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/src/ReportPage.tsx"
+    },
+    "src/reportSubmission.ts": {
+      "sha256": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/src/reportSubmission.ts"
+    },
+    "src/ReportPage.test.tsx": {
+      "sha256": "ca952415a5ff2e93ef4a53d6e979d5273a1559690199571905e1c4f68a8e5d52",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/src/ReportPage.test.tsx"
+    },
+    "src/ReportLifecycle.test.ts": {
+      "sha256": "d476c7c9e8ef3c22194ef473a6a67382274506dcafe007211bdaa6d582608743",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/src/ReportLifecycle.test.ts"
+    },
+    "src/ReportSession.test.ts": {
+      "sha256": "d3c5aeaebc33fdbb8db074800f377a02547aa6c8a014ae45b3982c54967a313d",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/src/ReportSession.test.ts"
+    },
+    "src/reportSession.ts": {
+      "sha256": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/src/reportSession.ts"
+    },
+    "src/memberReporting.ts": {
+      "sha256": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/src/memberReporting.ts"
+    },
+    "src/MemberReporting.test.ts": {
+      "sha256": "3a6ffeca9842cdd2011896fc4caded54292e62c2058592304414dc05473d7f9c",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/src/MemberReporting.test.ts"
+    },
+    "src/MemberReport.tsx": {
+      "sha256": "b24ddd18064b08a0823143a2bc2dc38d5555bfb31fa18e128cd536730c6b65dc",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/src/MemberReport.tsx"
+    },
+    "src/MemberReport.test.tsx": {
+      "sha256": "4eeca9be8d701b5d872e0bb5847a7c6aabfddbdc70c99372e391783cc2b792fa",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/src/MemberReport.test.tsx"
+    },
+    "vitest.config.mts": {
+      "sha256": "f373101ccfb3fb17936e7b16c894cd2e0e62a9a59755c88a49e40b7b96af8a61",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/vitest.config.mts"
+    },
+    "tsconfig.json": {
+      "sha256": "27164f3e2428ea71cd98568a583e8b3c16fae0025cc0539359870d6cb5f5fd25",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/tsconfig.json"
+    },
+    "package.json": {
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/package.json"
+    },
+    "router": {
+      "sha256": "4cb466d63bc29bc0156a903982e034eee3dd44fe7ac55fe21edd8c889a875275",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/src/router.tsx"
+    },
+    "runner": {
+      "sha256": "0ea71a91ffe89ee31f97056118707305b63515b378c9b6a8288e0787b598f95b",
+      "source": "exchange/member-session-foundation-2026-09-15/client/candidate07/inputs/run_checks.py"
+    }
+  },
+  "matching_root_executed_inputs": 13,
+  "unchanged_six_case_probe_sha256": "90585922847a35ec694718cd28a0d6018ff882232fe575c693d759d9e3ad3c69"
+}

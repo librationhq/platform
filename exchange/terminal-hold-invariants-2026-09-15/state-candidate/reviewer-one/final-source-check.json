@@ -1,0 +1,21 @@
+{
+  "candidate_still_unchanged": true,
+  "targets": 38,
+  "dependencies": 12,
+  "bootstrap_migrations": 124,
+  "hashes": {
+    "README.md": "67fe85fdc8211ae0cf4ca28c00c96c8b1bf75a16632a5022a49b58a084b52a0b",
+    "candidate.patch": "c4462c1c07093cafbb37168a7429b30b2032e0804751b1aa72b5e1c05b609adb",
+    "own-delta.patch": "8c22fc3be403db07394469a4c5dd85daf6c3d4e7fcf12ddc42b9aa3a80dfba77",
+    "source-manifest.json": "c7cfbd5115b9b2b1df9042c5fda0e3bdf32c8698800ce8b8645b243df53a79a8",
+    "verification.json": "58eb5e624bb884abd33f3fe0f1666e8495c7a8d7edaccecf6dd5d51dc9a7c21d",
+    "probes.py": "72ecb444071ce6d96dffdb5cb286db27f8e4cd00c875803752b1b275db4f6d2f",
+    "run.py": "2f3a390469a92d61cc014de0571bb09cefd02e832550fdafe45dc8b80d0cffca",
+    "pg-first.txt": "ed488b91bf340b462a81f3e3805b90c96ed8edb72a43814bff00fdb09e6421f2",
+    "pg-owned.txt": "44ab56a5497b539bbd553879a68bb26f377c1d0caf9c7130dfb7dc4009eeb4a7",
+    "result.json": "3e7ff756b734a2a6f4f2d56b90deba4675b245598bb0802d954e3aa6012a6e28",
+    "prepare.py": "d20c4b268aa187892d9ab354e12204406110a58d2c979e1074ddf5296f60db1f",
+    "source-verification.json": "2aa73781f294e051228f11bc6bed0ca7dcd0751e99feae75b293ae788f84825a",
+    "caller-check.json": "9474b575cd90a6c992afb8f087612b1ae61ba1e6bd6636da2d59e0d5c6ae8db3"
+  }
+}

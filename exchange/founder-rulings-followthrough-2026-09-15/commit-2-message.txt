@@ -1,0 +1,7 @@
+test: require the sign panel to use its reviewed content
+
+Local red-first UI history under E3.5, not a landing. Both new tests fail before any CaseRoom implementation change: the sign panel uses public text rather than the authenticated review and has no stale-review reset. No product implementation is included in this commit.
+
+Landing-Basis: ruling 19 · exchange/STANDING_AUTHORITY.md at eb18e296d91b619dfa7359eb26694c789e6d84c7 · E3.5 local red-first evidence: evidence/captures/approval-review-ui-red-2026-09-14.txt; not a green landing
+Co-Authored-By: Codex <noreply@openai.com>
+Codex-Session: codex://threads/01a09ccd-a436-7882-bc8e-b126f3faf16a

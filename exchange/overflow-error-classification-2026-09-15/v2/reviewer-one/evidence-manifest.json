@@ -1,0 +1,136 @@
+{
+  "verdict": "APPROVED",
+  "scope": "Current cumulative three-target delta only; no landing",
+  "resolved": [
+    "R1: deterministic preparation/submission reporter_ref validation mismatch"
+  ],
+  "authorship": "Reviewer authored none of the current cumulative three targets; original reviewer probes reused outside candidate with corrected preparation expectation.",
+  "candidate_bindings": {
+    "README.md": "bbbc82280b80f1426614f5b1b2f71338e655a4374fbf8a498aa29384b5840de1",
+    "source-manifest.json": "f120e061f59df308751fce696b51697b28d7891c142fc43f671c3c919efeacec",
+    "cumulative.patch": "4b0d6b9baa623df462cb4097b7f1571a751bf3a35e850b8d0ffbc6d5d52f9713",
+    "evidence-manifest.json": "6f8d8c2540716256b6622e77223d2b368b7028350e904a279b83dd315b74a4f6"
+  },
+  "own_patch_sha256": "b9bad042dfe2a7066ab48a4cca2388b21d7ce7fb8b2da7ef6b13a080fcbf228c",
+  "cumulative_base": {
+    "path": "exchange/dispatch-session-integration-2026-09-15/source-manifest.json",
+    "sha256": "b72e9e4e9f1c799b73aeb2c76fd93095fae0c3f7329efb028563895b0207df11"
+  },
+  "cumulative_targets": {
+    "packages/spine/intake/damper.py": {
+      "candidate_path": "exchange/overflow-error-classification-2026-09-15/files/packages/spine/intake/damper.py",
+      "candidate_sha256": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039",
+      "original_path": "exchange/overflow-error-classification-2026-09-15/originals/packages/spine/intake/damper.py",
+      "original_sha256": "cf2f76e937548cada9267d86a95efddb243d5f38509105a0c546968c4d712638"
+    },
+    "packages/spine/console/quarantine_review.py": {
+      "candidate_path": "exchange/overflow-error-classification-2026-09-15/v2/files/packages/spine/console/quarantine_review.py",
+      "candidate_sha256": "09e943ed76908ddd8f88b6948d5315587d7261eadc934f77dffc64e49385e2eb",
+      "original_path": "exchange/overflow-error-classification-2026-09-15/v2/originals/packages/spine/console/quarantine_review.py",
+      "original_sha256": "5003d92443db59619f46c13ea80bd2c809704bc17e9e8c3923bc4aba42509a53"
+    },
+    "packages/spine/tests/test_overflow_error_classification.py": {
+      "candidate_path": "exchange/overflow-error-classification-2026-09-15/v2/files/packages/spine/tests/test_overflow_error_classification.py",
+      "candidate_sha256": "16bfaccdffc0483a4ecd3999534364f69de3333ec7d38733741f72e6a695eae3",
+      "original_path": "exchange/overflow-error-classification-2026-09-15/v2/originals/packages/spine/tests/test_overflow_error_classification.py",
+      "original_sha256": "922f9397e83e0325c55073cddfaa7c2481c5250801634c3183c0af56d73328f7"
+    }
+  },
+  "preserved_original_review": {
+    "REPORT.md": {
+      "path": "exchange/overflow-error-classification-2026-09-15/reviewer-one/REPORT.md",
+      "sha256": "e9579efa5ea541338e4f43ab8421b8082f39f4c1f4fa4e369ea59f774804f2a8"
+    },
+    "evidence-manifest.json": {
+      "path": "exchange/overflow-error-classification-2026-09-15/reviewer-one/evidence-manifest.json",
+      "sha256": "a68f2b5aea1cee9bce6d0b350581c2a6cfb623a71db2e24c945b8d4e83e0dd7f"
+    },
+    "probes.py": {
+      "path": "exchange/overflow-error-classification-2026-09-15/reviewer-one/probes.py",
+      "sha256": "7f3a3a965ca13598fdc4e40d0e438c719ef3791f4a63a51c3bbc64892fa8a080"
+    },
+    "caller-alignment.json": {
+      "path": "exchange/overflow-error-classification-2026-09-15/reviewer-one/caller-alignment.json",
+      "sha256": "870f3e4c6be8526e8fe4763aae8fce8bf5ff7503310b3f06b05d9fa0bb7d089e"
+    },
+    "run01/results.json": {
+      "path": "exchange/overflow-error-classification-2026-09-15/reviewer-one/run01/results.json",
+      "sha256": "65768db59043748b90e59a8aa3f978824fb776e951b40588a904b3d53865e9e3"
+    }
+  },
+  "wording_classification_source": {
+    "path": "/Users/deepankerseth/Work/libration-campaign/BUILDOUT-WORDING-DECISION-2026-09-14.md",
+    "sha256": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9",
+    "read_scope": "Boundary of the recommended delegation and Related wording correction/internal-diagnostic clarification; selected Q2 supplied by root; no enactment inferred."
+  },
+  "artifacts": {
+    "REPORT.md": {
+      "sha256": "7447eb4c86913971696a979142eab34206b5599c54299e0e6a95261a0cbdc265",
+      "bytes": 5511
+    },
+    "verify_source.py": {
+      "sha256": "209a6efa5bd43bb143f6ba3ffd37214154eba22deab1197a3d4eb9bbe77c3628",
+      "bytes": 6328
+    },
+    "source-check.json": {
+      "sha256": "985e8af0531172a87f0db5408cb03f88f453e171c73b4cbe0b381438ae873da2",
+      "bytes": 2208
+    },
+    "run_env.py": {
+      "sha256": "ab8c0232dfbec5f2bd07e756fafeb19cfc94acbfd15c82bd1625b386e1ffbecb",
+      "bytes": 7314
+    },
+    "probes.py": {
+      "sha256": "40fc214f8ba78c8369e6ee6f72dbef68d8464c4f2f6c3f3b6fd7c51748a35386",
+      "bytes": 9721
+    },
+    "run.py": {
+      "sha256": "564bad1918b31d52f6898f4154a6a2605dfc9b3f305d684aa6b47cd33a5d2eee",
+      "bytes": 2820
+    },
+    "run01/inputs.json": {
+      "sha256": "d1ee7ad835fc30988ddb47c417ec5bf73eef989f61d2a2970cade233f1faea38",
+      "bytes": 38591
+    },
+    "run01/runtime-sources.json": {
+      "sha256": "a5f228c3ddd7e80dc5a9d3a5b543b8e1080441351aacd9096e669f46c7460325",
+      "bytes": 15348
+    },
+    "run01/discovery.json": {
+      "sha256": "b5ad8ecd3c1ab6e5827650523c9ec66683dc08d47eed2d4d343eb9b0178e74f6",
+      "bytes": 1701
+    },
+    "run01/results.json": {
+      "sha256": "91a2360f4070f774a691e96f322d8d5b7b8b66ba2582fe540f902c90c07e3cdb",
+      "bytes": 3423
+    },
+    "run01/tests.txt": {
+      "sha256": "1888649b0a059588d4b0eafc77fd2291d11b6b41f8fab1f165ff907e1b311184",
+      "bytes": 1817
+    },
+    "reconstruction-candidate/packages/spine/console/quarantine_review.py": {
+      "sha256": "09e943ed76908ddd8f88b6948d5315587d7261eadc934f77dffc64e49385e2eb",
+      "bytes": 11485
+    },
+    "reconstruction-candidate/packages/spine/tests/test_overflow_error_classification.py": {
+      "sha256": "16bfaccdffc0483a4ecd3999534364f69de3333ec7d38733741f72e6a695eae3",
+      "bytes": 16959
+    },
+    "reconstruction-cumulative/packages/spine/intake/damper.py": {
+      "sha256": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039",
+      "bytes": 79013
+    },
+    "reconstruction-cumulative/packages/spine/console/quarantine_review.py": {
+      "sha256": "09e943ed76908ddd8f88b6948d5315587d7261eadc934f77dffc64e49385e2eb",
+      "bytes": 11485
+    },
+    "reconstruction-cumulative/packages/spine/tests/test_overflow_error_classification.py": {
+      "sha256": "16bfaccdffc0483a4ecd3999534364f69de3333ec7d38733741f72e6a695eae3",
+      "bytes": 16959
+    }
+  },
+  "execution": "Nine actual methods passed on exact cumulative candidate, zero errors/skips;10 unique ordinary tests discovered in exact changed module.",
+  "source_recheck_unchanged": true,
+  "unresolved_findings": [],
+  "limits": "Historical127; hypothetical fixture DELETE grant only; legacy Quarantine HTTP; no production-role/full matrix/authority guard/current migration/P0/platform/landing approval."
+}

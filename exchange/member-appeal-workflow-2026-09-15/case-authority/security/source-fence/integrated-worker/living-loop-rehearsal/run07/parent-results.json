@@ -1,0 +1,29 @@
+{
+  "passed": false,
+  "container": "libration-source-fence-5eae88b5eb4c45b49eac482f925c6186",
+  "owner_label": "5eae88b5eb4c45b49eac482f925c6186",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "interrupted_by": [],
+  "child_spawned": false,
+  "child_reaped": false,
+  "runner_sha256": "75f05583153f61a15d080251257239cab0a1cc74714ca9fdff9786dc3cbb4e92",
+  "preflight_result_sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132",
+  "selection_sha256": "1005e92c4bb5e9b89bcdd7f9ba795a5c3e84745ea174e32c4646ab23427bd319",
+  "runtime_sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946",
+  "applied_sql": [],
+  "commands": [],
+  "error": {
+    "type": "RuntimeError",
+    "message": "The selected cache prefix must be fresh and absent."
+  },
+  "input_drift": [],
+  "owned_container_absent": true,
+  "output_hashes": {
+    "child-terminal.txt": null,
+    "tests.txt": null,
+    "child-results.json": null
+  },
+  "cache_created": false,
+  "finalization_signal_cutoff": true,
+  "elapsed_seconds": 0.346309959073551
+}

@@ -1,0 +1,19 @@
+--- exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/compose.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/compose.py
+@@ -73,6 +73,7 @@
+ audience reader or its access-event protocol.
+ """
+ from __future__ import annotations
++from appeal_security_fence import enter_security_admission
+ from packages.spine.correction_origin import FORMAT as CORRECTION_FORMAT, FIELDS as ORIGIN_FIELDS, COLUMNS as ORIGIN_COLUMNS, origin as typed_origin, artifact_origin
+ 
+ import json
+@@ -470,6 +471,8 @@
+     to the possibility that this was urgent. That is a real default, not a
+     silent one.
+     """
++    # Prospective owned-transaction entry; precedes this writer's reads/locks.
++    enter_security_admission(conn, tenant_id=tenant_id)
+     if urgency is not None and urgency not in URGENCY_CLASSES:
+         # Refuse HERE rather than let 0075's CHECK refuse at the INSERT: a
+         # caller passing 'high' or 'p1' deserves the enum in the error,

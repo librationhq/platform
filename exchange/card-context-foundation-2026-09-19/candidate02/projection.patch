@@ -1,0 +1,58 @@
+--- exchange/card-context-foundation-2026-09-19/candidate01/card_context.py
++++ exchange/card-context-foundation-2026-09-19/candidate02/card_context.py
+@@ -48,22 +48,23 @@
+     own_chain_status: str = field(default='unknown', init=False)
+ 
+ 
+-def _observation_status(*, object_type, has_flag, flag, has_abstention,
+-                        abstention, has_cause, cause_type):
++def _observation_status(*, object_type, has_flag, flag_type, flag,
++                        has_abstention, abstention_type, abstention, has_cause, cause_type):
+     """Describe exact recorded JSON; never turn absent evidence into false."""
+     if object_type != 'object':
+         return 'malformed', None
+     if has_abstention:
+-        if abstention is True and not has_flag and has_cause and cause_type == 'string':
++        if (abstention_type == 'boolean' and abstention is True
++                and not has_flag and has_cause and cause_type == 'string'):
+             return 'recorded_abstention', None
+         return 'malformed', None
+     if has_cause:
+         return 'malformed', None
+     if not has_flag:
+         return 'missing', None
+-    if flag is None:
++    if flag_type == 'null':
+         return 'null', None
+-    if type(flag) is not bool:
++    if flag_type != 'boolean' or type(flag) is not bool:
+         return 'malformed', None
+     return 'recorded_boolean', flag
+ 
+@@ -79,8 +80,13 @@
+             continue
+         row = conn.execute(
+             'SELECT source_refs,model_id,model_version,provider,model_served,'
+-            "jsonb_typeof(output),output ? 'person_implicating',output->'person_implicating',"
+-            "output ? 'abstained',output->'abstained',output ? 'cause',jsonb_typeof(output->'cause') "
++            "jsonb_typeof(output),output ? 'person_implicating',jsonb_typeof(output->'person_implicating'),"
++            "CASE WHEN jsonb_typeof(output->'person_implicating')='boolean' "
++            "THEN output->'person_implicating' ELSE NULL END,"
++            "output ? 'abstained',jsonb_typeof(output->'abstained'),"
++            "CASE WHEN jsonb_typeof(output->'abstained')='boolean' "
++            "THEN output->'abstained' ELSE NULL END,"
++            "output ? 'cause',jsonb_typeof(output->'cause') "
+             'FROM spine.ai_runs WHERE tenant_id=%s AND card_id=%s '
+             'AND understanding_pass_id=%s AND run_id=%s AND step=%s',
+             (tenant, card, retained.handle.pass_id, run_id, step)).fetchone()
+@@ -91,8 +97,8 @@
+                 or any(type(ref) is not str or ref not in report_refs for ref in refs)):
+             raise CardContextUnavailable()
+         status, flag = _observation_status(**dict(zip(
+-            ('object_type', 'has_flag', 'flag', 'has_abstention', 'abstention',
+-             'has_cause', 'cause_type'), shape)))
++            ('object_type', 'has_flag', 'flag_type', 'flag', 'has_abstention',
++             'abstention_type', 'abstention', 'has_cause', 'cause_type'), shape)))
+         result.append(ConcernObservation(
+             step, run_id, run_versions[str(run_id)], status, flag,
+             'complete' if set(refs) == report_refs else 'partial',

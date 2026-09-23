@@ -1,0 +1,7 @@
+test_every_falsy_actor_keeps_existing_machine_default_and_human_quarantine (probes_scope.ReceiptReview.test_every_falsy_actor_keeps_existing_machine_default_and_human_quarantine) ... ok
+test_missing_origin_refuses_at_insert_then_actual_source_can_fold (probes_scope.ReceiptReview.test_missing_origin_refuses_at_insert_then_actual_source_can_fold) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 16.265s
+
+OK

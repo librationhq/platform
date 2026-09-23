@@ -1,0 +1,393 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/worker.py
++++ exchange/understanding-pass-orchestration-2026-09-19/candidate01/worker.py
+@@ -227,6 +227,7 @@
+ from functools import partial
+ 
+ import psycopg
++from uuid import UUID
+ 
+ from appeal_security_fence import enter_security_admission, enter_source_write
+ 
+@@ -249,6 +250,7 @@
+ from packages.spine.understand.health_store import (
+     HEALTH_PROVIDER, DbProviderHealth, health_provider)
+ from packages.spine.understand.pipeline import BUDGETS
++from packages.spine.understand import pass_basis
+ from packages.spine.understand.prompts import (
+     graph_release_in_force, prompts_for as ratified_prompts)
+ from packages.spine.understand.router import (NoRatifiedRoute, PROVIDERS,
+@@ -285,7 +287,7 @@
+ #: stub bundle, or anything assembled before the router — and seals NULL.
+ Understanding = namedtuple(
+     "Understanding", "call prompts_for model_for taxonomy_release "
+-                     "window_at health provider", defaults=(None,))
++                     "window_at health provider capture_inputs", defaults=(None, False))
+ 
+ #: **A COURTESY TO THE BEAT'S WALL CLOCK, NOT A RATE LIMIT** — the same
+ #: distinction `intake/worker.py::MAX_ROWS_PER_CHANNEL` draws, and for a
+@@ -344,179 +346,43 @@
+ 
+ 
+ # ── organ 1: understanding ───────────────────────────────────────────────
+-def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
+-    """Cards on `received` with the reports that are their input refs.
+-
+-    OLDEST FIRST: a queue that served the newest first would leave the
+-    first report of a flood permanently behind the last one.
+-
+-    **AND OLDEST-FIRST IS NOT A TOTAL ORDER BY ITSELF, WHICH IS WHY BOTH
+-    ORDER BYs BELOW CARRY A FINAL TIEBREAK.** `spine.reports.received_at`
+-    and `spine.cards.created_at` are both `NOT NULL DEFAULT now()` —
+-    TRANSACTION START — so rows written in one transaction tie to the
+-    microsecond and the uuid keys break that tie AT RANDOM. That is
+-    0017's P2-1 on this exact table (`console.queue` tiebreaks on
+-    `r.report_id`; two reports tied on tier AND arrival otherwise let an
+-    unrelated UPDATE flip which one represented the card), and it is the
+-    defect 0093 cured on `spine.send_freeze_episodes` and 0096 on
+-    `spine.event_staging`. **THE TIEBREAK IS THE ONE THE SIBLING READERS
+-    ALREADY USE, not one chosen here:** `report_id`, as in `console.queue`
+-    (0017 → 0038) and `understand/prompts.py::_reports`. Driven on this
+-    schema with ten reports tied on one card: `ORDER BY r.received_at`
+-    alone disagreed with the order both siblings produce 200/200;
+-    with `r.report_id` appended, 0/200. It matters because this list is
+-    sealed into `spine.ai_runs.input_refs` / `source_refs`, and that row
+-    can never be repaired.
+-
+-    **THE LIMIT, SAID PLAINLY: the tie is reachable at this query and is
+-    not yet PRODUCED by the live path.** No writer here builds a card
+-    with two reports — `intake/intake.py::intake_report` mints a FRESH
+-    card per report, and the damper's drain calls it once per queued row
+-    — so today every card reaching this queue carries exactly one. The
+-    writer that would make the tie live is the one `intake/damper.py`
+-    names for itself: *"many reports becoming ONE desk item carrying a
+-    corroboration count — needs §5.2's card merge, which is unbuilt."*
+-    The tiebreak is seated ahead of that because the row it protects is
+-    INSERT-only, not because the defect is live today.
+-    """
++def _pending_cards(conn, *, tenant_id: str, limit: int, capture_inputs: bool = False) -> list[tuple]:
++    if capture_inputs:
++        # The actual capture owns the bounded input list; enumeration needs
++        # only card identities and must not aggregate unlimited report IDs.
++        with conn.cursor() as cur:
++            assert_session_tenant(cur, tenant_id)
++            cur.execute("SELECT c.card_id FROM spine.cards c WHERE c.tenant_id=%s "
++                "AND c.base IN ('received','understanding') AND EXISTS "
++                "(SELECT 1 FROM spine.reports r WHERE r.tenant_id=c.tenant_id AND r.card_id=c.card_id) "
++                "ORDER BY c.created_at,c.card_id LIMIT %s", (tenant_id,limit))
++            return [(str(row[0]), []) for row in cur.fetchall()]
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+-        cur.execute(
+-            "SELECT c.card_id, array_agg(r.report_id ORDER BY r.received_at, "
+-            "r.report_id) "
+-            "FROM spine.cards c "
+-            "JOIN spine.reports r ON r.tenant_id = c.tenant_id "
+-            "  AND r.card_id = c.card_id "
+-            # 'understanding' TOO (R-1, 2026-08-28 — REWRITTEN after
+-            # the R-1 door's B1: a first cut blamed the dirty prompt,
+-            # which F-11 cured 2026-08-15 — `run_pipeline`'s
+-            # except-BaseException lands every in-pass raise in
+-            # `triage_review`, witnessed by test_pii's later-round leg).
+-            # The TRUE strand classes this pick covers: (a) PROCESS DEATH
+-            # mid-pass (crash/OOM/SIGKILL — no except runs; no TERMINAL
+-            # EVENT staged, so the full re-run mints no duplicate event —
+-            # completed rounds' ai_runs step rows DO exist and a re-run
+-            # adds fresh ones, real re-spent calls the meter rightly
+-            # counts) and the
+-            # same-shaped case where `_land_for_a_human`'s best-effort
+-            # landing itself failed; (b) the seal/advance crash gap on
+-            # the CONTINUE route, which takes walk.py's RULED narrow path
+-            # (`_recover_sealed_strand`), never the re-run. With one
+-            # worker (`run_forever` sleeps only after the synchronous
+-            # beat returns) a card on 'understanding' at fetch time IS a
+-            # prior beat's leaving. MULTI-worker residue, credited
+-            # honestly: `_card_lease`'s advisory lock already refuses a
+-            # truly-concurrent second pass loudly; what remains is the
+-            # sequential-interleave duplicate (B picks, A finishes, B
+-            # re-runs through `_MAY_START`'s tolerance) — owed WITH that
+-            # deployment. A deterministic re-failing card burns real
+-            # calls each beat, BOUNDED by two standing walls (the spend
+-            # ceiling abstains the pass; an opening breaker degrades it
+-            # to a human) and TIMED by the waiting clock.
+-            "WHERE c.tenant_id = %s AND c.base IN ('received', "
+-            "'understanding') "
+-            "GROUP BY c.card_id, c.created_at "
+-            "ORDER BY c.created_at, c.card_id LIMIT %s",
+-            (tenant_id, limit))
+-        return [(str(c), [f"report:{r}" for r in refs])
+-                for c, refs in cur.fetchall()]
++        cur.execute("SELECT c.card_id, array_agg(r.report_id ORDER BY r.received_at, r.report_id) FROM spine.cards c JOIN spine.reports r ON r.tenant_id = c.tenant_id   AND r.card_id = c.card_id WHERE c.tenant_id = %s AND c.base IN ('received', 'understanding') GROUP BY c.card_id, c.created_at ORDER BY c.created_at, c.card_id LIMIT %s", (tenant_id, limit))
++        return [(str(c), [f'report:{r}' for r in refs]) for c, refs in cur.fetchall()]
+ 
+ 
+ def _recover_sealed_strand(conn, *, tenant_id: str, card_id: str) -> bool:
+-    """walk.py's OWN ruled recovery, built (R-1, 2026-08-28 — the door's
+-    B2): a crash between the pipeline's atomic seal+route and the
+-    orchestrator's advance leaves a card in `understanding` WITH
+-    `understand.pipeline_completed` already staged — and walk's residual
+-    rules "THE NARROW RECOVERY IS THIS FUNCTION ALONE — never a re-run of
+-    the whole orchestrator" (a re-run mints the forbidden SECOND completed
+-    event plus re-spent provider calls). The discriminator needs no
+-    payload read: the degraded and triage_review routes move the card in
+-    the SAME transaction as their seal (`_seal_pipeline`), so a card
+-    still in `understanding` beside a completed event can only be the
+-    continue-route gap. True → `_advance_to_triaged` alone, no re-run."""
++    # Actual admission serializes recovery with a new start, even though this
++    # caller precedes the pipeline's session lease.
++    enter_security_admission(conn, tenant_id=tenant_id)
++    head = conn.execute("SELECT pass_id FROM spine.understanding_pass_heads "
++        "WHERE tenant_id=%s AND card_id=%s", (tenant_id,card_id)).fetchone()
++    if head is not None:
++        basis = pass_basis.read_current_pass_basis(conn, tenant_id=UUID(tenant_id), card_id=UUID(card_id))
++        if (basis.status != "current" or basis.handle is None
++                or basis.literal != "understand.pipeline_completed"
++                or basis.route != "continue" or basis.receipt_status not in ("pending", "sealed")):
++            return False
++        _advance_to_triaged(conn, tenant_id=tenant_id, card_id=card_id)
++        return True
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+-        cur.execute(
+-            "SELECT EXISTS (SELECT 1 FROM spine.event_staging WHERE "
+-            "  tenant_id = %s AND card_id = %s "
+-            "  AND literal = 'understand.pipeline_completed') "
+-            "OR EXISTS (SELECT 1 FROM spine.events WHERE "
+-            "  tenant_id = %s AND card_id = %s "
+-            "  AND literal = 'understand.pipeline_completed')",
+-            (tenant_id, card_id, tenant_id, card_id))
++        cur.execute("SELECT EXISTS (SELECT 1 FROM spine.event_staging WHERE   tenant_id = %s AND card_id = %s   AND literal = 'understand.pipeline_completed') OR EXISTS (SELECT 1 FROM spine.events WHERE   tenant_id = %s AND card_id = %s   AND literal = 'understand.pipeline_completed')", (tenant_id, card_id, tenant_id, card_id))
+         if not cur.fetchone()[0]:
+             return False
+     _advance_to_triaged(conn, tenant_id=tenant_id, card_id=card_id)
+-    # **WHERE THE RECOVERED CARD LANDS, SAID PLAINLY (the R-1 re-door's
+-    # B1):** `triaged` with no `claim.ratified` — the unclaimed backlog.
+-    # Organ 6 COUNTS it (`unclaimed`) and never works it; ~~no waiting
+-    # clock times `triaged`;~~ ~~no route
+-    # leads out but a human's ratify
+-    # from... nowhere (ratify CAS's from `triage_review`)~~
+-    # — DATED LIFT 2026-08-29 (the road-walk door's F-B3; old words kept
+-    # because they were true when written and the sweep that should have
+-    # caught them edited the lines above and below this one). FALSE
+-    # against `triage/ratify.py:_RATIFY_BASES = _lawful_bases(
+-    # "operator_ratify")`, which ASKS the statespec rather than naming a
+-    # base, and the statespec has said `triage_review | triaged` since
+-    # his ⌁ of the same morning. THE ROUTE OUT IS A HUMAN'S RATIFY FROM
+-    # RIGHT HERE: driven live, `ratify()` on a stale unratified `triaged`
+-    # card succeeds.
+-    # **AND THE FIRST OF THOSE TWO STRUCK CLAUSES WAS RESTORED 2026-08-29
+-    # (the arc's own door, F3): the same lift DELETED it outright while
+-    # striking its neighbour.** In `git show HEAD:packages/spine/worker.py`
+-    # the sentence spans lines 436-438: *"Organ 6 COUNTS it (`unclaimed`)
+-    # and never works it; no waiting clock times `triaged`; no route
+-    # leads out but a human's ratify from... nowhere"* — three clauses;
+-    # the tree kept two.
+-    # That is the in-place rewrite this very block calls out ("old words
+-    # kept because they were true when written"), at the line range it
+-    # calls it out at, committed by the act of calling it out. The
+-    # replacement verdict is TRUE and stands unchanged below —
+-    # `escalation.py`'s `_CARD_WAITING_BASES` really does contain
+-    # `triaged`, so a waiting clock really does time it now — so what was
+-    # owed here was the FORM and never the correction: the true new words
+-    # keep their place, and the old ones keep theirs beside them, struck.
+-    # And this
+-    # recovery typically fires on the FIRST beat after the crash — i.e.
+-    # it removes the card from the understanding clock's reach before
+-    # that clock can ever tell a human. The card is SAVED from a re-run
+-    # and PARKED, visibly counted, quietly unworked. The onward member
+-    # — a waiting-clock arm for unratified-`triaged`, or a
+-    # deterministic re-route from the sealed claims — was a FOUNDER-LANE
+-    # decision, and HE RULED IT on 2026-08-29 at the 4AM council:
+-    # "(a) the waiting-clock arm". `triaged` is now in
+-    # `escalation.py`'s `_CARD_WAITING_BASES`, so W14-4's birth-age
+-    # clock reaches this card and a named human is told. Corrected here
+-    # 2026-08-29 by this hand under his exemption — the arm landed the
+-    # same night and these words did not follow it until now.
+-    # ~~STILL TRUE AND STILL OWED: the clock TELLS someone; it does not
+-    # give them a lever. From unratified-`triaged` the only human acts
+-    # are `early_not_campus` and `merge`, and both are gated on
+-    # `terminals_unblocked`, which the very escalation this arm opens
+-    # blocks via `stale_pending`. Named, not smuggled.~~
+-    # — DATED LIFT 2026-08-29 (the road-walk door's F-T2; old words kept).
+-    # This paragraph was written into this file by the same change that
+-    # falsified it: `statespec/model.py` in the same tree already made
+-    # `operator_ratify` a human act from `triaged`. **HALF OF IT WAS
+-    # ALWAYS FALSE AND HALF OF IT IS STILL OWED, and both halves are
+-    # driven rather than reasoned:**
+-    #   · THE CARRYING-FORWARD HALF IS CURED. The clock now opens on a
+-    #     lever: `ratify()` on a stale unratified-`triaged` card
+-    #     SUCCEEDS — measured — because `operator_ratify`'s guard reads
+-    #     `base` alone and carries no `terminals_unblocked` clause to be
+-    #     blocked by. A human paged about this card can say "yes, this is
+-    #     ours, here is what it is" and organ 6 carries it on.
+-    #   · THE CLOSING HALF IS STILL OWED, exactly as written. Measured on
+-    #     a stale `triaged` card: `dispose_not_campus` → REFUSED,
+-    #     `merge` → REFUSED, both by 0115's `stale_blocks_terminals`
+-    #     CHECK at the write (never by the vacuous statespec guard this
+-    #     paragraph credited — `commit_action`'s own docstring says why).
+-    #     A human who reads this card and concludes it is NOT the
+-    #     campus's still cannot honestly close it while the clock its own
+-    #     escalation opened is running. That is the surviving half of the
+-    #     dead end, and it is the founder's.
+-    # Named, not smuggled — which is what the old sentence got right.
+     return True
+ 
+ 
+@@ -527,129 +393,47 @@
+     return draft_dsn
+ 
+ 
+-def _recover_sealed_strand_owned(conn, *, draft_dsn: str, tenant_id: str,
+-                                 card_id: str) -> bool:
+-    """Own only the existing sealed-strand discriminator and narrow CAS.
+-
+-    The legacy checkout stays idle and keeps its existing tenant context. The
+-    new checkout uses the explicit worker DSN, with no provider or routing work
+-    in this unit. Preserve the original recovery result and refusal semantics.
+-    """
++def _recover_sealed_strand_owned(conn, *, draft_dsn: str, tenant_id: str, card_id: str) -> bool:
+     draft_dsn = _require_draft_database(draft_dsn)
+-    if (conn.closed or not conn.autocommit
+-            or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE):
+-        raise TenantContextError("Recovery entry requires an idle autocommit worker connection.")
++    if conn.closed or not conn.autocommit or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
++        raise TenantContextError('Recovery entry requires an idle autocommit worker connection.')
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+     with psycopg.connect(draft_dsn, autocommit=True) as recovery_conn:
+         with tenant_transaction(recovery_conn, tenant_id=tenant_id):
+-            # Shared entry precedes the old discriminator and any card lock.
+-            enter_source_write(recovery_conn, tenant_id=tenant_id)
+-            recovered = _recover_sealed_strand(
+-                recovery_conn, tenant_id=tenant_id, card_id=card_id)
+-    # Owner commit and connection close must finish before reporting success.
++            enter_security_admission(recovery_conn, tenant_id=tenant_id)
++            recovered = _recover_sealed_strand(recovery_conn, tenant_id=tenant_id, card_id=card_id)
+     return recovered
+ 
+ 
+-def _understand(conn, *, tenant_id: str, understanding: Understanding,
+-                now: datetime, draft_dsn: str | None) -> dict:
+-    """Walk every pending card through the REAL pipeline, then draft.
+-
+-    Per-card isolation inside the organ: one card whose model call dies
+-    must not cost the campus the rest of its queue. The card is left
+-    wherever the pipeline left it (`understanding` on a mid-pass failure,
+-    which `walk.py` already declares as a strand with no automated
+-    recovery), and the beat carries the reason.
+-    """
++def _understand(conn, *, tenant_id: str, understanding: Understanding, now: datetime, draft_dsn: str | None) -> dict:
+     draft_dsn = _require_draft_database(draft_dsn)
+     understood = drafted = 0
+     to_a_human = 0
+     recovered = 0
+     failures = []
+-    for card_id, input_refs in _pending_cards(
+-            conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT):
+-        # the seal/advance crash gap takes the RULED narrow path — never
+-        # the full re-run (walk.py's own law; _recover_sealed_strand).
++    for card_id, input_refs in _pending_cards(conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT, capture_inputs=understanding.capture_inputs):
+         try:
+-            if _recover_sealed_strand_owned(
+-                    conn, draft_dsn=draft_dsn, tenant_id=tenant_id,
+-                    card_id=card_id):
++            if _recover_sealed_strand_owned(conn, draft_dsn=draft_dsn, tenant_id=tenant_id, card_id=card_id):
+                 recovered += 1
+                 continue
+-        except Exception as exc:   # noqa: BLE001 — per-card isolation
+-            failures.append({"card_id": card_id,
+-                             "error": f"recover: {type(exc).__name__}"})
++        except Exception as exc:
++            failures.append({'card_id': card_id, 'error': f'recover: {type(exc).__name__}'})
+             continue
+-        graph_release = graph_release_in_force(conn)
++        graph_release = None if understanding.capture_inputs else graph_release_in_force(conn)
+         try:
+-            walked = understand_route_and_draft(
+-                conn, tenant_id=tenant_id, card_id=card_id,
+-                call=understanding.call, persistence_dsn=draft_dsn,
+-                # **THE SEAM, NAMED — founder ruling P-1** (`A40-PROMPT-RAT
+-                # 2026-08-15`): `prompts_for(card_id, step, card_so_far)`,
+-                # PER STEP. This line is the whole wiring: `_round_prompts`
+-                # asks it at the top of every round with the claims the
+-                # PRIOR rounds committed, so §5.1's "Card so far" column
+-                # stops being a promise. The connection is bound here and
+-                # not in the bundle because `main` assembles the mind on a
+-                # connection it then CLOSES.
+-                # **ONE READ OF THE GRAPH RELEASE PER CARD, HANDED TO
+-                # BOTH HALVES** (the re-door's WAVE-3 f89d4c7 F-1). The
+-                # builder used to read it again, per step, two provider
+-                # rounds after the pass snapshotted it — so a release
+-                # ratified mid-pass made U8 echo an id its own prompt had
+-                # pasted and the seam seal a sentence whose every clause
+-                # was false. Read here, bound into the builder AND handed
+-                # to the pass: `taxonomy_release`'s discipline, applied to
+-                # its sibling.
+-                prompts=partial(understanding.prompts_for, conn, card_id,
+-                                taxonomy_release=understanding
+-                                .taxonomy_release,
+-                                graph_release=graph_release),
+-                input_refs=input_refs, model_for=understanding.model_for,
+-                taxonomy_release=understanding.taxonomy_release,
+-                graph_release=graph_release,
+-                calendar_window=understanding.window_at(now), now=now,
+-                health=understanding.health,
+-                provider=understanding.provider)
+-            # Completed walk returns, not all durable model completions: a
+-            # later tail refusal leaves pipeline evidence but is not counted.
++            walked = understand_route_and_draft(conn, tenant_id=tenant_id, card_id=card_id, call=understanding.call, persistence_dsn=draft_dsn, prompts={} if understanding.capture_inputs else partial(understanding.prompts_for, conn, card_id, taxonomy_release=understanding.taxonomy_release, graph_release=graph_release), input_refs=input_refs, model_for=understanding.model_for, taxonomy_release=understanding.taxonomy_release, graph_release=graph_release, calendar_window=understanding.window_at(now), now=now, health=understanding.health, provider=understanding.provider, capture_inputs=understanding.capture_inputs)
+             understood += 1
+-            if walked["route"] != "continue":
+-                # The pipeline parked the card for a named human (§5.9
+-                # `pipeline_abstain`). The machine stops — auto-routing a
+-                # card it was not confident about is the guessed entity
+-                # §5.1 forbids.
++            if walked['route'] != 'continue':
+                 to_a_human += 1
+                 continue
+-            if not isinstance(walked["outcome"], Assignment):
+-                # A sticky human landing or a RoutingException has no
+-                # machine assignment/draft; retain its existing human path.
++            if not isinstance(walked['outcome'], Assignment):
+                 continue
+-            # **THE CLASS U4 COMPUTED MUST REACH THE NOTICE, AND THE FIRST
+-            # CUT OF THIS CALL DROPPED IT — found by the expiry witness's
+-            # held leg, which could not hold a row because every notice
+-            # this loop drafted was UNCLASSIFIED.** 0075 is explicit that
+-            # NULL means "unclassified" and that an unclassified notice is
+-            # **NOT HELD** (the asymmetry is deliberate: never delay a gas
+-            # leak for a comfort feature). So a worker that dropped the
+-            # class made every notice it drafted immune to quiet hours,
+-            # and Q-38's opt-out carve-out unreachable — the machine
+-            # computing a person-facing classification and then throwing
+-            # it away one function later.
+-            out = walked["draft"]
+-            # `notice_id is None` is §5.5's RECORDED no-impact
+-            # determination — sealed, and deliberately not a notice to
+-            # nobody. It is not a failure and is not counted as a draft.
+-            drafted += 1 if out["notice_id"] else 0
+-        except Exception as exc:  # noqa: BLE001 — one card, never the campus
+-            # THE CARD ID IS A CARD, NOT A PERSON (γ-D2, now RULED — C3-4:
+-            # ids and counts in a log, never the people): the id and the
+-            # exception type are what a log may carry.
+-            failures.append({"card_id": card_id,
+-                             "error": f"understand: {type(exc).__name__}"})
+-    return {"understood": understood, "recovered": recovered, "drafted": drafted,
+-            "to_a_human": to_a_human, "failures": failures}
++            out = walked['draft']
++            drafted += 1 if out['notice_id'] else 0
++        except Exception as exc:
++            failures.append({'card_id': card_id, 'error': f'understand: {type(exc).__name__}'})
++    return {'understood': understood, 'recovered': recovered, 'drafted': drafted, 'to_a_human': to_a_human, 'failures': failures}
+ 
+ 
+ # ── organ 2: the clock a human set ───────────────────────────────────────
+@@ -1651,7 +1435,8 @@
+         # the routed provider's (`health_provider(conn)`, inside).
+         health=durable_health(os.environ["SPINE_DATABASE_URL"], conn),
+         # SEALED with every run this bundle produces (`ai_runs.provider`).
+-        provider=provider)
++        provider=provider,
++        capture_inputs=prompts_for is None or prompts_for is ratified_prompts)
+ 
+ 
+ # The logger owns a finite output schema. Raw beat results are not log-safe.

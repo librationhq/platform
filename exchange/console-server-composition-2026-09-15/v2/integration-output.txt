@@ -1,0 +1,755 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; image=sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a; 127 migrations; 54 targeted fixture-successor witnesses; runtime and schema unchanged
+test_a_rolled_back_winner_allows_a_separately_current_attempt (packages.spine.tests.test_quarantine_review.QuarantineReview.test_a_rolled_back_winner_allows_a_separately_current_attempt) ... ERROR
+test_actual_cookie_expiry_after_each_wait_rolls_back_all_work (packages.spine.tests.test_quarantine_review.QuarantineReview.test_actual_cookie_expiry_after_each_wait_rolls_back_all_work) ... ERROR
+test_admitted_result_is_exact_and_private_receipt_is_not_returned (packages.spine.tests.test_quarantine_review.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned) ... ERROR
+test_commitment_cannot_move_between_quarantine_targets (packages.spine.tests.test_quarantine_review.QuarantineReview.test_commitment_cannot_move_between_quarantine_targets) ... ERROR
+test_current_operator_handle_constraint_excludes_python_strip_characters (packages.spine.tests.test_quarantine_review.QuarantineReview.test_current_operator_handle_constraint_excludes_python_strip_characters) ... ERROR
+test_direct_default_result_and_non_autocommit_contract_survive (packages.spine.tests.test_quarantine_review.QuarantineReview.test_direct_default_result_and_non_autocommit_contract_survive) ... ERROR
+test_failed_receipt_verification_rolls_back_a_measured_drain (packages.spine.tests.test_quarantine_review.QuarantineReview.test_failed_receipt_verification_rolls_back_a_measured_drain) ... ERROR
+test_full_actor_name_handle_campus_and_other_signer_bind (packages.spine.tests.test_quarantine_review.QuarantineReview.test_full_actor_name_handle_campus_and_other_signer_bind) ... ERROR
+test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes (packages.spine.tests.test_quarantine_review.QuarantineReview.test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes) ... ERROR
+test_key_rotation_after_channel_wait_rolls_back (packages.spine.tests.test_quarantine_review.QuarantineReview.test_key_rotation_after_channel_wait_rolls_back) ... ERROR
+test_malformed_producer_and_receipt_outputs_roll_back (packages.spine.tests.test_quarantine_review.QuarantineReview.test_malformed_producer_and_receipt_outputs_roll_back) ... ERROR
+test_overflow_is_verified_without_inventing_reversal_event (packages.spine.tests.test_quarantine_review.QuarantineReview.test_overflow_is_verified_without_inventing_reversal_event) ... ERROR
+test_paged_and_unrelated_row_changes_do_not_invalidate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_paged_and_unrelated_row_changes_do_not_invalidate) ... ERROR
+test_post_channel_expiry_restores_opportunistically_drained_queue (packages.spine.tests.test_quarantine_review.QuarantineReview.test_post_channel_expiry_restores_opportunistically_drained_queue) ... ERROR
+test_postwait_private_conflict_and_disable_are_authenticated_first (packages.spine.tests.test_quarantine_review.QuarantineReview.test_postwait_private_conflict_and_disable_are_authenticated_first) ... ERROR
+test_prepare_is_side_effect_free_and_exact_private_binding (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding) ... ERROR
+test_prepare_never_drains_a_real_backlog (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_never_drains_a_real_backlog) ... ERROR
+test_reason_only_final_has_no_http_bypass (packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_only_final_has_no_http_bypass) ... ERROR
+test_reason_validation_and_no_session_preparation_do_not_mutate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_validation_and_no_session_preparation_do_not_mutate) ... ERROR
+test_remaining_public_fields_and_tripwire_policy_invalidate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_remaining_public_fields_and_tripwire_policy_invalidate) ... ERROR
+test_two_finals_for_one_row_have_one_result_and_one_refusal (packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_finals_for_one_row_have_one_result_and_one_refusal) ... ERROR
+test_two_quarantines_share_channel_without_a_lock_cycle (packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_quarantines_share_channel_without_a_lock_cycle) ... ERROR
+test_uppercase_path_and_configured_tenant_preserve_actual_identity (packages.spine.tests.test_quarantine_review.QuarantineReview.test_uppercase_path_and_configured_tenant_preserve_actual_identity) ... ERROR
+test_expired_row_wait_still_precedes_private_type_refusal (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_expired_row_wait_still_precedes_private_type_refusal) ... ERROR
+test_hidden_type_change_between_review_and_final_stays_private (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_hidden_type_change_between_review_and_final_stays_private) ... ERROR
+test_non_string_claims_have_uniform_safe_refusal_and_no_effect (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_non_string_claims_have_uniform_safe_refusal_and_no_effect) ... ERROR
+test_other_private_validation_values_are_not_reflected (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_other_private_validation_values_are_not_reflected) ... ERROR
+test_visible_string_diagnostics_and_valid_input_remain_unchanged (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_visible_string_diagnostics_and_valid_input_remain_unchanged) ... ERROR
+test_a_BLANK_reason_refuses_422_and_the_row_STAYS_ON_THE_SURFACE (packages.spine.tests.test_console_quarantine.Quarantine.test_a_BLANK_reason_refuses_422_and_the_row_STAYS_ON_THE_SURFACE)
+A whitespace-only reason is the same false record one space over ... ERROR
+test_a_CROSS_TENANT_row_is_the_FLAT_404_and_the_RIVAL_row_STANDS (packages.spine.tests.test_console_quarantine.Quarantine.test_a_CROSS_TENANT_row_is_the_FLAT_404_and_the_RIVAL_row_STANDS)
+A witnessed seat at one campus must not learn that another campus ... ERROR
+test_a_DESTROYED_report_is_SEEN_and_a_NAMED_HUMAN_LANDS_it (packages.spine.tests.test_console_quarantine.Quarantine.test_a_DESTROYED_report_is_SEEN_and_a_NAMED_HUMAN_LANDS_it)
+**THE WHOLE ARC, END TO END.** A member's emergency report is ... ERROR
+test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK (packages.spine.tests.test_console_quarantine.Quarantine.test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK)
+**THE TRANSACTION BOUNDARY, WITNESSED WHERE IT CAN ACTUALLY BE ... ERROR
+test_a_FOLD_shaped_row_is_VISIBLE_and_REFUSES_re_admission (packages.spine.tests.test_console_quarantine.Quarantine.test_a_FOLD_shaped_row_is_VISIBLE_and_REFUSES_re_admission)
+`store/fold.py` quarantines an UNFOLDABLE STAGED EVENT — a ... ERROR
+test_a_REFUSED_re_entry_leaves_NO_SEAL_IN_THE_CHAIN (packages.spine.tests.test_console_quarantine.Quarantine.test_a_REFUSED_re_entry_leaves_NO_SEAL_IN_THE_CHAIN)
+A payload the arrival path refuses reaches no seal at all: the ... ERROR
+test_a_SECOND_readmit_REFUSES_409_and_NAMES_THE_FIRST_HUMAN (packages.spine.tests.test_console_quarantine.Quarantine.test_a_SECOND_readmit_REFUSES_409_and_NAMES_THE_FIRST_HUMAN)
+**ONE ROW, ONE RE-ADMISSION.** A second attempt would mint a ... ERROR
+test_a_SECOND_readmit_SEALS_NOTHING (packages.spine.tests.test_console_quarantine.Quarantine.test_a_SECOND_readmit_SEALS_NOTHING)
+The CAS refuses the second attempt, so the seal is written ONCE — ... ERROR
+test_a_SIGNED_IN_seat_SEES_the_dead_letter (packages.spine.tests.test_console_quarantine.Quarantine.test_a_SIGNED_IN_seat_SEES_the_dead_letter)
+THE POSITIVE CONTROL, and it is load-bearing: a route that refused ... ERROR
+test_a_body_that_NAMES_AN_OPERATOR_is_REFUSED_not_reinterpreted (packages.spine.tests.test_console_quarantine.Quarantine.test_a_body_that_NAMES_AN_OPERATOR_is_REFUSED_not_reinterpreted)
+`extra="forbid"` → 422, never a silent re-attribution: on the act ... ERROR
+test_a_payload_the_ARRIVAL_PATH_REFUSES_LEAVES_THE_ROW_OPEN (packages.spine.tests.test_console_quarantine.Quarantine.test_a_payload_the_ARRIVAL_PATH_REFUSES_LEAVES_THE_ROW_OPEN)
+**THE ONE THING WORSE THAN A DESTROYED REPORT IS A DESTROYED ... ERROR
+test_an_OVERFLOWED_re_entry_SEALS_NOTHING_and_the_LIMIT_IS_DECLARED (packages.spine.tests.test_console_quarantine.Quarantine.test_an_OVERFLOWED_re_entry_SEALS_NOTHING_and_the_LIMIT_IS_DECLARED)
+**THE ONE BRANCH C5-7 DOES NOT REACH, PINNED AS A LIMIT RATHER ... ERROR
+test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY (packages.spine.tests.test_console_quarantine.Quarantine.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY)
+The table is FORCE-RLS. With `app.tenant_id` unset, a role that ... ERROR
+test_received_at_is_NOT_BACKDATED_and_the_REPORTERS_time_survives (packages.spine.tests.test_console_quarantine.Quarantine.test_received_at_is_NOT_BACKDATED_and_the_REPORTERS_time_survives)
+**0010's OWN LAW, DRIVEN THROUGH THE RE-ENTRY.** `intake.py`: ... ERROR
+test_spine_console_reader_is_DENIED_on_the_quarantine_table (packages.spine.tests.test_console_quarantine.Quarantine.test_spine_console_reader_is_DENIED_on_the_quarantine_table)
+WHY this read runs as the connected role with its tenant predicate ... ERROR
+test_the_CAP_still_BINDS_on_re_entry_and_the_word_is_OVERFLOWED (packages.spine.tests.test_console_quarantine.Quarantine.test_the_CAP_still_BINDS_on_re_entry_and_the_word_is_OVERFLOWED)
+**A RE-ADMITTED REPORT DOES NOT JUMP THE QUEUE** (C4-3: *"re-entry ... ERROR
+test_the_LEXICON_decides_AGAIN_and_FLOORS_the_lane_UPWARD (packages.spine.tests.test_console_quarantine.Quarantine.test_the_LEXICON_decides_AGAIN_and_FLOORS_the_lane_UPWARD)
+A row queued under an older lexicon carries an older lane. On ... ERROR
+test_the_MINTED_WORD_exists_and_carries_HIS_RULING (packages.spine.tests.test_console_quarantine.Quarantine.test_the_MINTED_WORD_exists_and_carries_HIS_RULING)
+The word is in the closed vocabulary, in its own namespace, and ... ERROR
+test_the_READ_serves_NO_person_data_though_the_PAYLOAD_holds_it (packages.spine.tests.test_console_quarantine.Quarantine.test_the_READ_serves_NO_person_data_though_the_PAYLOAD_holds_it)
+**THE DECLARED DECISION, HELD BY A TEST.** The quarantine payload ... ERROR
+test_the_REPORTERS_OWN_provenance_time_is_NEVER_OVERWRITTEN (packages.spine.tests.test_console_quarantine.Quarantine.test_the_REPORTERS_OWN_provenance_time_is_NEVER_OVERWRITTEN)
+Where the channel gave a `time` of its own, §5.0 says it IS the ... ERROR
+test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER (packages.spine.tests.test_console_quarantine.Quarantine.test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER)
+**THE WITNESS C5-7 EXISTS FOR.** A named human puts a destroyed ... ERROR
+test_the_ROUTES_REFUSE_without_a_session_and_NAME_NOTHING (packages.spine.tests.test_console_quarantine.Quarantine.test_the_ROUTES_REFUSE_without_a_session_and_NAME_NOTHING)
+**C4-3: *"behind require_operator"*.** Both the read and the act. ... ERROR
+test_the_SCHEMA_refuses_a_RECONCILE_with_NO_HUMAN_behind_it (packages.spine.tests.test_console_quarantine.Quarantine.test_the_SCHEMA_refuses_a_RECONCILE_with_NO_HUMAN_behind_it)
+0101's `staging_quarantine_reconciled_together`. The Python ... ERROR
+test_the_act_REFUSES_a_CALLER_OWNED_TRANSACTION (packages.spine.tests.test_console_quarantine.Quarantine.test_the_act_REFUSES_a_CALLER_OWNED_TRANSACTION)
+ARC-β door P2-1's law, taken from `resolve_restore_reach_task`: ... ERROR
+test_the_read_is_NEWEST_FIRST_and_an_EMPTY_read_is_NOT_a_miss (packages.spine.tests.test_console_quarantine.Quarantine.test_the_read_is_NEWEST_FIRST_and_an_EMPTY_read_is_NOT_a_miss)
+Newest first (the founder's own word), because this queue's ... ERROR
+test_direct_correction_preserves_current_and_unimplemented_g4_boundaries (packages.spine.tests.test_terminal_holds.CorrectionDependency.test_direct_correction_preserves_current_and_unimplemented_g4_boundaries) ... ok
+
+======================================================================
+ERROR: test_a_rolled_back_winner_allows_a_separately_current_attempt (packages.spine.tests.test_quarantine_review.QuarantineReview.test_a_rolled_back_winner_allows_a_separately_current_attempt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_actual_cookie_expiry_after_each_wait_rolls_back_all_work (packages.spine.tests.test_quarantine_review.QuarantineReview.test_actual_cookie_expiry_after_each_wait_rolls_back_all_work)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_admitted_result_is_exact_and_private_receipt_is_not_returned (packages.spine.tests.test_quarantine_review.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_commitment_cannot_move_between_quarantine_targets (packages.spine.tests.test_quarantine_review.QuarantineReview.test_commitment_cannot_move_between_quarantine_targets)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_current_operator_handle_constraint_excludes_python_strip_characters (packages.spine.tests.test_quarantine_review.QuarantineReview.test_current_operator_handle_constraint_excludes_python_strip_characters)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_direct_default_result_and_non_autocommit_contract_survive (packages.spine.tests.test_quarantine_review.QuarantineReview.test_direct_default_result_and_non_autocommit_contract_survive)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_failed_receipt_verification_rolls_back_a_measured_drain (packages.spine.tests.test_quarantine_review.QuarantineReview.test_failed_receipt_verification_rolls_back_a_measured_drain)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_full_actor_name_handle_campus_and_other_signer_bind (packages.spine.tests.test_quarantine_review.QuarantineReview.test_full_actor_name_handle_campus_and_other_signer_bind)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes (packages.spine.tests.test_quarantine_review.QuarantineReview.test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_key_rotation_after_channel_wait_rolls_back (packages.spine.tests.test_quarantine_review.QuarantineReview.test_key_rotation_after_channel_wait_rolls_back)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_malformed_producer_and_receipt_outputs_roll_back (packages.spine.tests.test_quarantine_review.QuarantineReview.test_malformed_producer_and_receipt_outputs_roll_back)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_overflow_is_verified_without_inventing_reversal_event (packages.spine.tests.test_quarantine_review.QuarantineReview.test_overflow_is_verified_without_inventing_reversal_event)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_paged_and_unrelated_row_changes_do_not_invalidate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_paged_and_unrelated_row_changes_do_not_invalidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_post_channel_expiry_restores_opportunistically_drained_queue (packages.spine.tests.test_quarantine_review.QuarantineReview.test_post_channel_expiry_restores_opportunistically_drained_queue)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_postwait_private_conflict_and_disable_are_authenticated_first (packages.spine.tests.test_quarantine_review.QuarantineReview.test_postwait_private_conflict_and_disable_are_authenticated_first)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_prepare_is_side_effect_free_and_exact_private_binding (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_prepare_never_drains_a_real_backlog (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_never_drains_a_real_backlog)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_reason_only_final_has_no_http_bypass (packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_only_final_has_no_http_bypass)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_reason_validation_and_no_session_preparation_do_not_mutate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_validation_and_no_session_preparation_do_not_mutate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_remaining_public_fields_and_tripwire_policy_invalidate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_remaining_public_fields_and_tripwire_policy_invalidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_two_finals_for_one_row_have_one_result_and_one_refusal (packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_finals_for_one_row_have_one_result_and_one_refusal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_two_quarantines_share_channel_without_a_lock_cycle (packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_quarantines_share_channel_without_a_lock_cycle)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_uppercase_path_and_configured_tenant_preserve_actual_identity (packages.spine.tests.test_quarantine_review.QuarantineReview.test_uppercase_path_and_configured_tenant_preserve_actual_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_expired_row_wait_still_precedes_private_type_refusal (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_expired_row_wait_still_precedes_private_type_refusal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_hidden_type_change_between_review_and_final_stays_private (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_hidden_type_change_between_review_and_final_stays_private)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_non_string_claims_have_uniform_safe_refusal_and_no_effect (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_non_string_claims_have_uniform_safe_refusal_and_no_effect)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_other_private_validation_values_are_not_reflected (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_other_private_validation_values_are_not_reflected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_visible_string_diagnostics_and_valid_input_remain_unchanged (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_visible_string_diagnostics_and_valid_input_remain_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_quarantine_review.py", line 53, in setUp
+    self.conn.execute('TRUNCATE spine.cards CASCADE')
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_a_BLANK_reason_refuses_422_and_the_row_STAYS_ON_THE_SURFACE (packages.spine.tests.test_console_quarantine.Quarantine.test_a_BLANK_reason_refuses_422_and_the_row_STAYS_ON_THE_SURFACE)
+A whitespace-only reason is the same false record one space over
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_a_CROSS_TENANT_row_is_the_FLAT_404_and_the_RIVAL_row_STANDS (packages.spine.tests.test_console_quarantine.Quarantine.test_a_CROSS_TENANT_row_is_the_FLAT_404_and_the_RIVAL_row_STANDS)
+A witnessed seat at one campus must not learn that another campus
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_a_DESTROYED_report_is_SEEN_and_a_NAMED_HUMAN_LANDS_it (packages.spine.tests.test_console_quarantine.Quarantine.test_a_DESTROYED_report_is_SEEN_and_a_NAMED_HUMAN_LANDS_it)
+**THE WHOLE ARC, END TO END.** A member's emergency report is
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK (packages.spine.tests.test_console_quarantine.Quarantine.test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK)
+**THE TRANSACTION BOUNDARY, WITNESSED WHERE IT CAN ACTUALLY BE
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_a_FOLD_shaped_row_is_VISIBLE_and_REFUSES_re_admission (packages.spine.tests.test_console_quarantine.Quarantine.test_a_FOLD_shaped_row_is_VISIBLE_and_REFUSES_re_admission)
+`store/fold.py` quarantines an UNFOLDABLE STAGED EVENT — a
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_a_REFUSED_re_entry_leaves_NO_SEAL_IN_THE_CHAIN (packages.spine.tests.test_console_quarantine.Quarantine.test_a_REFUSED_re_entry_leaves_NO_SEAL_IN_THE_CHAIN)
+A payload the arrival path refuses reaches no seal at all: the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_a_SECOND_readmit_REFUSES_409_and_NAMES_THE_FIRST_HUMAN (packages.spine.tests.test_console_quarantine.Quarantine.test_a_SECOND_readmit_REFUSES_409_and_NAMES_THE_FIRST_HUMAN)
+**ONE ROW, ONE RE-ADMISSION.** A second attempt would mint a
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_a_SECOND_readmit_SEALS_NOTHING (packages.spine.tests.test_console_quarantine.Quarantine.test_a_SECOND_readmit_SEALS_NOTHING)
+The CAS refuses the second attempt, so the seal is written ONCE —
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_a_SIGNED_IN_seat_SEES_the_dead_letter (packages.spine.tests.test_console_quarantine.Quarantine.test_a_SIGNED_IN_seat_SEES_the_dead_letter)
+THE POSITIVE CONTROL, and it is load-bearing: a route that refused
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_a_body_that_NAMES_AN_OPERATOR_is_REFUSED_not_reinterpreted (packages.spine.tests.test_console_quarantine.Quarantine.test_a_body_that_NAMES_AN_OPERATOR_is_REFUSED_not_reinterpreted)
+`extra="forbid"` → 422, never a silent re-attribution: on the act
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_a_payload_the_ARRIVAL_PATH_REFUSES_LEAVES_THE_ROW_OPEN (packages.spine.tests.test_console_quarantine.Quarantine.test_a_payload_the_ARRIVAL_PATH_REFUSES_LEAVES_THE_ROW_OPEN)
+**THE ONE THING WORSE THAN A DESTROYED REPORT IS A DESTROYED
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_an_OVERFLOWED_re_entry_SEALS_NOTHING_and_the_LIMIT_IS_DECLARED (packages.spine.tests.test_console_quarantine.Quarantine.test_an_OVERFLOWED_re_entry_SEALS_NOTHING_and_the_LIMIT_IS_DECLARED)
+**THE ONE BRANCH C5-7 DOES NOT REACH, PINNED AS A LIMIT RATHER
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY (packages.spine.tests.test_console_quarantine.Quarantine.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY)
+The table is FORCE-RLS. With `app.tenant_id` unset, a role that
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_received_at_is_NOT_BACKDATED_and_the_REPORTERS_time_survives (packages.spine.tests.test_console_quarantine.Quarantine.test_received_at_is_NOT_BACKDATED_and_the_REPORTERS_time_survives)
+**0010's OWN LAW, DRIVEN THROUGH THE RE-ENTRY.** `intake.py`:
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_spine_console_reader_is_DENIED_on_the_quarantine_table (packages.spine.tests.test_console_quarantine.Quarantine.test_spine_console_reader_is_DENIED_on_the_quarantine_table)
+WHY this read runs as the connected role with its tenant predicate
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_the_CAP_still_BINDS_on_re_entry_and_the_word_is_OVERFLOWED (packages.spine.tests.test_console_quarantine.Quarantine.test_the_CAP_still_BINDS_on_re_entry_and_the_word_is_OVERFLOWED)
+**A RE-ADMITTED REPORT DOES NOT JUMP THE QUEUE** (C4-3: *"re-entry
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_the_LEXICON_decides_AGAIN_and_FLOORS_the_lane_UPWARD (packages.spine.tests.test_console_quarantine.Quarantine.test_the_LEXICON_decides_AGAIN_and_FLOORS_the_lane_UPWARD)
+A row queued under an older lexicon carries an older lane. On
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_the_MINTED_WORD_exists_and_carries_HIS_RULING (packages.spine.tests.test_console_quarantine.Quarantine.test_the_MINTED_WORD_exists_and_carries_HIS_RULING)
+The word is in the closed vocabulary, in its own namespace, and
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_the_READ_serves_NO_person_data_though_the_PAYLOAD_holds_it (packages.spine.tests.test_console_quarantine.Quarantine.test_the_READ_serves_NO_person_data_though_the_PAYLOAD_holds_it)
+**THE DECLARED DECISION, HELD BY A TEST.** The quarantine payload
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_the_REPORTERS_OWN_provenance_time_is_NEVER_OVERWRITTEN (packages.spine.tests.test_console_quarantine.Quarantine.test_the_REPORTERS_OWN_provenance_time_is_NEVER_OVERWRITTEN)
+Where the channel gave a `time` of its own, §5.0 says it IS the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER (packages.spine.tests.test_console_quarantine.Quarantine.test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER)
+**THE WITNESS C5-7 EXISTS FOR.** A named human puts a destroyed
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_the_ROUTES_REFUSE_without_a_session_and_NAME_NOTHING (packages.spine.tests.test_console_quarantine.Quarantine.test_the_ROUTES_REFUSE_without_a_session_and_NAME_NOTHING)
+**C4-3: *"behind require_operator"*.** Both the read and the act.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_the_SCHEMA_refuses_a_RECONCILE_with_NO_HUMAN_behind_it (packages.spine.tests.test_console_quarantine.Quarantine.test_the_SCHEMA_refuses_a_RECONCILE_with_NO_HUMAN_behind_it)
+0101's `staging_quarantine_reconciled_together`. The Python
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_the_act_REFUSES_a_CALLER_OWNED_TRANSACTION (packages.spine.tests.test_console_quarantine.Quarantine.test_the_act_REFUSES_a_CALLER_OWNED_TRANSACTION)
+ARC-β door P2-1's law, taken from `resolve_restore_reach_task`:
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+======================================================================
+ERROR: test_the_read_is_NEWEST_FIRST_and_an_EMPTY_read_is_NOT_a_miss (packages.spine.tests.test_console_quarantine.Quarantine.test_the_read_is_NEWEST_FIRST_and_an_EMPTY_read_is_NOT_a_miss)
+Newest first (the founder's own word), because this queue's
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_console_quarantine.py", line 159, in setUp
+    cur.execute("TRUNCATE spine.cards CASCADE")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)
+CONTEXT:  PL/pgSQL function spine.forbid_release_mutation() line 3 at RAISE
+
+----------------------------------------------------------------------
+Ran 54 tests in 67.011s
+
+FAILED (errors=53)
+{
+  "tests_run": 54,
+  "all_selected_successful": false,
+  "current_witness_failures": [
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_BLANK_reason_refuses_422_and_the_row_STAYS_ON_THE_SURFACE",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_CROSS_TENANT_row_is_the_FLAT_404_and_the_RIVAL_row_STANDS",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_DESTROYED_report_is_SEEN_and_a_NAMED_HUMAN_LANDS_it",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_FOLD_shaped_row_is_VISIBLE_and_REFUSES_re_admission",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_REFUSED_re_entry_leaves_NO_SEAL_IN_THE_CHAIN",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_SECOND_readmit_REFUSES_409_and_NAMES_THE_FIRST_HUMAN",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_SECOND_readmit_SEALS_NOTHING",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_SIGNED_IN_seat_SEES_the_dead_letter",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_body_that_NAMES_AN_OPERATOR_is_REFUSED_not_reinterpreted",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_payload_the_ARRIVAL_PATH_REFUSES_LEAVES_THE_ROW_OPEN",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_an_OVERFLOWED_re_entry_SEALS_NOTHING_and_the_LIMIT_IS_DECLARED",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_received_at_is_NOT_BACKDATED_and_the_REPORTERS_time_survives",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_spine_console_reader_is_DENIED_on_the_quarantine_table",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_CAP_still_BINDS_on_re_entry_and_the_word_is_OVERFLOWED",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_LEXICON_decides_AGAIN_and_FLOORS_the_lane_UPWARD",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_MINTED_WORD_exists_and_carries_HIS_RULING",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_READ_serves_NO_person_data_though_the_PAYLOAD_holds_it",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_REPORTERS_OWN_provenance_time_is_NEVER_OVERWRITTEN",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_ROUTES_REFUSE_without_a_session_and_NAME_NOTHING",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_SCHEMA_refuses_a_RECONCILE_with_NO_HUMAN_behind_it",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_act_REFUSES_a_CALLER_OWNED_TRANSACTION",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_read_is_NEWEST_FIRST_and_an_EMPTY_read_is_NOT_a_miss",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_a_rolled_back_winner_allows_a_separately_current_attempt",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_actual_cookie_expiry_after_each_wait_rolls_back_all_work",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_commitment_cannot_move_between_quarantine_targets",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_current_operator_handle_constraint_excludes_python_strip_characters",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_direct_default_result_and_non_autocommit_contract_survive",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_failed_receipt_verification_rolls_back_a_measured_drain",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_full_actor_name_handle_campus_and_other_signer_bind",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_key_rotation_after_channel_wait_rolls_back",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_malformed_producer_and_receipt_outputs_roll_back",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_overflow_is_verified_without_inventing_reversal_event",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_paged_and_unrelated_row_changes_do_not_invalidate",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_post_channel_expiry_restores_opportunistically_drained_queue",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_postwait_private_conflict_and_disable_are_authenticated_first",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_never_drains_a_real_backlog",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_only_final_has_no_http_bypass",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_validation_and_no_session_preparation_do_not_mutate",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_remaining_public_fields_and_tripwire_policy_invalidate",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_finals_for_one_row_have_one_result_and_one_refusal",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_quarantines_share_channel_without_a_lock_cycle",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_uppercase_path_and_configured_tenant_preserve_actual_identity",
+    "packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_expired_row_wait_still_precedes_private_type_refusal",
+    "packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_hidden_type_change_between_review_and_final_stays_private",
+    "packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_non_string_claims_have_uniform_safe_refusal_and_no_effect",
+    "packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_other_private_validation_values_are_not_reflected",
+    "packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_visible_string_diagnostics_and_valid_input_remain_unchanged"
+  ],
+  "owned_worker_absent": true
+}

@@ -1,0 +1,18 @@
+{
+  "scope": "Prospective member backend only; isolated existing0001+0092+candidate, not current-migration/app/real-use qualification",
+  "verification": "Root read both independent full reports and maker runtime evidence; backend source inputs and harness rehashed",
+  "independent_reviews": 2,
+  "independent_reviewer_api_db_runs": 0,
+  "maker_unittest_methods": 17,
+  "artifacts": {
+    "backend/sources.json": "86ca9e909d3ad44bc193d97be3045ba8c08aecc8c965a2a2a9828b9f96af7270",
+    "backend/REPORT.md": "94a725d285d9dc1f0ed42a7ae5eaac007352816a889c0b996127f0945d8d4863",
+    "backend/run02/results.json": "90de9df8be3b0d496d1486870c94520470475727a5d034b46544d359019fb26e",
+    "backend/run02/tests.txt": "d12ee72c51658cb0e5329530c195f584242847cc21ed26f96bee4cf43d46fcc5",
+    "backend/run02/runtime-sources.json": "b4e42cc83de03b3fa0dbab98c18b195f27438e14e5c8aeb9c340b45bbb3dca2b",
+    "review-one/REVIEW.md": "e67d7cf118f2a8191e1764434342da7623da4f47757f2bbb5821c762e0b36679",
+    "review-one/MEASUREMENTS.json": "616ec42452ce360a8c75b0302f141e928fa9d9df85bc1b1331393a95fbf143fb",
+    "review-two/REVIEW.md": "8d98cd8d80ecccc9d12c0498000db0fd99777af242a5889ff61ffbd46d91a7a3",
+    "review-two/BINDINGS.json": "401c327e72498d7ab1ae871c2b57f68653d37922297f8ee497ee0d720511c2b5"
+  }
+}

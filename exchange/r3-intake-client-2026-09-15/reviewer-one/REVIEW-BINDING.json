@@ -1,0 +1,8 @@
+{
+  "verdict": "REFUSED",
+  "files": {
+    "REPORT.md": "9c2feb659345ecac08d3040110300af7ca4ef73a6afc4443b284cdf13ad5ce19",
+    "evidence-manifest.json": "f6ee0091f87fc2ff3912d82f0ba45cf018cda3bb3796f8366c7ed99c864d391f",
+    "LINE-REFERENCE-CORRECTION.md": "8d7efc7375d822ce385b28553075a5da9c35b4e0268004e4d106e8fc9fd6387b"
+  }
+}

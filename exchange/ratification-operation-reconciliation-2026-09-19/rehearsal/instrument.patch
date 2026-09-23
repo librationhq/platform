@@ -1,0 +1,91 @@
+--- exchange/ratification-operation-identity-2026-09-19/rehearsal/run_db-v2.py
++++ exchange/ratification-operation-reconciliation-2026-09-19/rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""Prospective operation-identity rehearsal; whole subjects, exact owned DB."""
++"""Prospective exact-operation reconciliation; real producer and publisher, owned DB."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION-v2.json'
+-SELECTION_SHA = '7bd23da86ca1f8c8ddf108882e7990462ab4cf1910d71c66c31c5cdecf700614'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = 'a07b7a979b1261b583f42a4a849ae5dcb4094fec2034b0b82a490f7132770400'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -73,17 +73,17 @@
+                != prep['schema_materialized_sha256']):
+         raise RuntimeError('Exact reviewed schema recipe differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 13 or len(sql) != 134 or prep['module_count'] != 13
+-            or prep['schema_count'] != 134 or len(prep['test_ids']) != 7
+-            or len(set(prep['test_ids'])) != 7 or selection['test_ids'] != prep['test_ids']
++    if (len(imports) != 18 or len(sql) != 134 or prep['module_count'] != 18
++            or prep['schema_count'] != 134 or len(prep['test_ids']) != 9
++            or len(set(prep['test_ids'])) != 9 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9861
++            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9865
+             or selection['expected_sql_count'] != 134
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+-                   for item in imports.values()) != 5):
++                   for item in imports.values()) != 6):
+         raise RuntimeError('Exact module, SQL, initializer, test or configuration inventory differs.')
+     if selection['app_username'] != 'spine_app' or selection['app_password'] != prep['configuration']['app_password']:
+         raise RuntimeError('The fictional ordinary-role identity changed.')
+@@ -99,6 +99,18 @@
+             or prerequisite.get('manifest_sha256') != RUNTIME_SHA
+             or prerequisite['child-results.json']['sha256'] != rt['prerequisites'][1]['sha256']):
+         raise RuntimeError('The exact selected runtime qualification is not a pass.')
++    qualified = selection['binding_qualification']
++    bp = json.loads(snapshot(ROOT / qualified['parent']['path'], qualified['parent']['sha256']))
++    bc = json.loads(snapshot(ROOT / qualified['child']['path'], qualified['child']['sha256']))
++    bt = bc.get('tests', {})
++    if (bp.get('passed') is not True or bc.get('passed') is not True
++            or bp.get('child_reaped') is not True or bp.get('returncode') != 0
++            or bp['child-results.json']['sha256'] != qualified['child']['sha256']
++            or bp['tests.txt']['sha256'] != qualified['tests']['sha256']
++            or bp.get('interpreter_sha256') != PYTHON_SHA
++            or bt.get('successful') is not True or bt.get('tests_run') != 13
++            or any(bt.get(name) for name in ('failures','errors','skipped','expected_failures','unexpected_successes'))):
++        raise RuntimeError('The exact binding prerequisite is not the qualified thirteen-test pass.')
+     helper_path = RUNTIME_DIR / 'preflight-v5.py'
+     helper = types.ModuleType('verification_runtime_gate')
+     helper.__file__ = str(helper_path)
+@@ -205,9 +217,9 @@
+         record['public_default_ca_before_subject'] = public_ca_observation(selection)
+         test = subject_modules(selection, check)
+         record['public_default_ca_after_subject'] = public_ca_observation(selection)
+-        # No pipeline/provider/worker/anchor module belongs to this thirteen-module
+-        # closure. Refuse the generic engine's routing entries; ratify and
+-        # commit_action remain the real selected producer functions.
++        # No pipeline/provider/worker/anchor module belongs to this closure.
++        # Refuse generic routing entries; actual ratifier, publisher and receipt
++        # reader remain selected and execute without callable replacement.
+         apply_module = sys.modules['packages.spine.route.apply']
+         functions = [getattr(apply_module, name) for name in ('route_card', 'override')]
+         for function in functions:
+@@ -235,14 +247,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact seven identities.')
++            raise RuntimeError('Discovered tests differ from the exact nine identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 7 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 9 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}

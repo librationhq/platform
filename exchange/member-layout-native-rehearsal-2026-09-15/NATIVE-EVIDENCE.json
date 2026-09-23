@@ -1,0 +1,72 @@
+{
+  "scope": "Actual in-app browser on fictional local API/PG; no native hidden transition established",
+  "source_changes": [],
+  "bound_inputs": 294,
+  "external_inputs": 2,
+  "run_id": "818e506f-7a2f-49e5-8212-23773b514413",
+  "processes": {
+    "types": {
+      "command": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+        "--project",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-layout-native-rehearsal-2026-09-15/rehearsal01/web/tsconfig.json"
+      ],
+      "exit_code": 0,
+      "seconds": 0.9512253330321983
+    },
+    "build": {
+      "command": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vite/bin/vite.js",
+        "build",
+        "--configLoader",
+        "runner",
+        "--config",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-layout-native-rehearsal-2026-09-15/rehearsal01/web/vite.config.mts"
+      ],
+      "exit_code": 0,
+      "seconds": 0.3273012079298496
+    }
+  },
+  "request_count": 8,
+  "receipts": {
+    "receipts": {
+      "1a600288-bf8d-4def-a0e7-61d4b5fe1386": {
+        "request_id": "ddacba12-fe95-4fdc-9a67-199699332e4f",
+        "reporter_ref": "29848537-3756-4497-81d3-b2bc800da65e",
+        "tier": "authenticated_member",
+        "scope": "4df6a9ea-a795-44ea-ad5b-2739f5047801/c72ba23b-bab7-4172-9223-e4eddef12ca6"
+      },
+      "4574b111-3073-467b-9b10-5ada9c741770": {
+        "request_id": "7ce3a1c5-30ed-4162-a3cd-90f7ab3eb502",
+        "reporter_ref": null,
+        "tier": "unverified",
+        "scope": "4df6a9ea-a795-44ea-ad5b-2739f5047801/unverified"
+      }
+    },
+    "receipt_count": 2,
+    "returned_receipts_present": true,
+    "unobserved_receipts": []
+  },
+  "cleanup": {
+    "child_reaped": true,
+    "child_exit_code": 0,
+    "owned_worker_absent": true,
+    "input_changes": [],
+    "seconds": 274.78629479091614
+  },
+  "outstanding": [
+    "Native logout focus/status P2, assigned narrow successor",
+    "Native hidden/return unestablished; both trusted counters zero",
+    "No full router/current migrations/AT/production qualification"
+  ],
+  "artifacts": {
+    "run.py": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+    "runtime-sources.json": "6af53aefaae62f2d5857af687aec4a78808d1f3b8e7ec5c52f1952f52fb2024d",
+    "review-one/REVIEW.md": "aef273b4c36191be6ae6542b03406757712c727cb9c885ee24ded64177734d3d",
+    "rehearsal01/results.json": "640cca36969d698cf697ed703cfe6b3c2181212dee49d5c0e5bbd65ea5fb1975",
+    "rehearsal01/child-results.json": "a614756e96945c01305002a3de0b085be13ae2c30cb82bb3efb7cbe315d9bbee",
+    "NATIVE-OBSERVATIONS.md": "73753efca257e80a37abe0df644f32062c4d451b434158745a92abeaac21836f"
+  }
+}

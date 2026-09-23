@@ -1,0 +1,316 @@
+{
+  "mode": "Independent source and root-execution artifact review only; zero reviewer API/DB/browser/test runtime; no candidate imports",
+  "verdict": "APPROVE bounded preparation; MRR2-1 resolved in exact successor; not a landing/gate or whole-platform qualification",
+  "target_manifest_sha256": "eeb3356e4bee47404d2a298c9a2b13e49b78f05322f2f070f99d8fc6503acadc",
+  "reviewed_input_hashes": [
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/review-two/REVIEW.md",
+      "sha256": "765feef2ca4d7ee7c159f606944ed9e614beb458792b20a8e0359582506d711d"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/review-two/SOURCE-EVIDENCE.json",
+      "sha256": "57dd503e77fcd2a04e7f0b7cd69cac2ed7be7e702fe7b238c880821a018cfcf2"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/source-checks-v2.json",
+      "sha256": "309b30ec9371a2b482edfdd7017cd2b26ec7a7a59900829bb596b87cf8b9adcd"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/sources.json",
+      "sha256": "2554d245c78686543f8218fb49ea905708c8651001a32047251451f6a7c01ce3"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/README.md",
+      "sha256": "b9fbd3cbe5411c833adbce2eed3fa3d39460d4543e3dba8f686716e2e00520e0"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/SCOPE.md",
+      "sha256": "3d6ef948021ba6c81f512eacae19722c42abb6557cbfd878e0428968929fec43"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/fixture.sql",
+      "sha256": "9cb1cc94ef29013996ecfe13eb9e39f592aaf9392b0950933d02a586168ddd59"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/read-grants.sql",
+      "sha256": "d88bce687460930de2bb7f261315f17f72e865ba5faa3022fbea340d820b2f86"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/RUNTIME-EVIDENCE.json",
+      "sha256": "5fdf8dcd6eaea1c1fead88d79a40463e12b891bde1ecb7cc052350d14ce1d89f"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/member_record.py",
+      "sha256": "0deb56f9185dea033b9324b4c55176e2e94346b6fa6688b630fe94fa39db8535"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/composition/app.py",
+      "sha256": "619dfc007bb6b1739434bf4c7ba84f3070d8c756cc3dd5bf745cdec5a92747eb"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/implementation.diff",
+      "sha256": "cb3940c9473e4f33df1fe31d3f3373b9904df7ef74b1a723418412a61a03ef15"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/composition/implementation.diff",
+      "sha256": "5bc095345fe726a7f5f6fce88ea624c5a4ad81efbfaa097a073caa1e9d0dfda5"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/api/member_record.py",
+      "sha256": "e928442a710225abe67b9c2d7b319c2cd3de2f3526874bf50cbfd723dcf31ba5"
+    },
+    {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/api/app.py",
+      "sha256": "e1537d40f6e9ce3c529eb2d6a36987379125b4e344f73f4d9bbbefccfc3fedb4"
+    },
+    {
+      "path": "exchange/member-report-binding-2026-09-15/runtime-fixture.sql",
+      "sha256": "fdd0555fae4bbe42c63ce9f3ae0f9fcd2f80ef01055f753aa0c5f39d65defd24"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_record.py",
+      "sha256": "0b5c9b959736cd38e6284cbd7e35d1338cce79eba5668832adb331267a14c24d"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/files/packages/spine/tests/test_member_record_correction.py",
+      "sha256": "32d4522cf0010ae307dca69f48ab0ff2126ff65ca1710617e01cbcd6ede25bbf"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/review-root/test_member_record_cursor_bounds.py",
+      "sha256": "583d199f9290330381f57cc90334efe19a14516ffd9d936937fd18fa299c60cd"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/review-root/test_member_record_assembly.py",
+      "sha256": "89990d54498099029fbc7298190a983e0a9c8106de963f88b133445f3692bd45"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/runtime-sources.json",
+      "sha256": "5d0e92872c739ffefed87882f7e1767a707d442be6625c6091f37c5ab6302e3e"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/run.py",
+      "sha256": "1ab5d05904a75f17bd3f0260215bb209289fd569fbc58ab58bf67041039e2362"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/baseline01/inputs.json",
+      "sha256": "5d0e92872c739ffefed87882f7e1767a707d442be6625c6091f37c5ab6302e3e"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/baseline01/results.json",
+      "sha256": "df6aeae3dbb5941acb68f1f7b2a11b9515edb919137abab3e0f561a11ecc44e9"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/baseline01/child-results.json",
+      "sha256": "deed18757c42d428396121fbcce53684704835795523bbf7f64d3b58d3b03901"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/baseline01/tests.txt",
+      "sha256": "4da215c7dc3317a36a2da25b1673aeb0a967c73e45898720504ec441e9643c6e"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/baseline01/child-terminal.txt",
+      "sha256": "e9027044e59dd60434fe7ad815f7f417931bc576cd6b88a2f4ce841b1bfbc510"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/cursor-cure-runtime-sources.json",
+      "sha256": "f2d1fd23bcd86a149e6548873c06d341842e4f127e2772ebf053c25a35396c59"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/run-cursor-cure.py",
+      "sha256": "94704aacebc2cff8bcd8a8c561418b6d3224332ac4983f5453d189e3163e7752"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/candidate01/inputs.json",
+      "sha256": "f2d1fd23bcd86a149e6548873c06d341842e4f127e2772ebf053c25a35396c59"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/candidate01/results.json",
+      "sha256": "b214c808a1b3408b9d57c781e564c8f69357df4a8aca217daa481a44f52301a8"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/candidate01/child-results.json",
+      "sha256": "8b0a63e12406d4ff0e952747d492e12fd8efafe8b533262bb315fe318668fb49"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/candidate01/tests.txt",
+      "sha256": "d960b349b9013c47e28e2c2b7adfa81acb03ca18c4e0bdb9c13513497695988f"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/candidate01/child-terminal.txt",
+      "sha256": "e9027044e59dd60434fe7ad815f7f417931bc576cd6b88a2f4ce841b1bfbc510"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assembly-baseline-runtime-sources.json",
+      "sha256": "e768241abca1d6b2dbad532ca27c72fb8104ca039a737430288c2ea8a3e78a1c"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/run-assembly-baseline.py",
+      "sha256": "3ffb7b298f3dff7ff1d9e57f1df56abf44bdb8173a5592b31ff9df4d5faa40e1"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assemblybaseline01/inputs.json",
+      "sha256": "e768241abca1d6b2dbad532ca27c72fb8104ca039a737430288c2ea8a3e78a1c"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assemblybaseline01/results.json",
+      "sha256": "34b8a144e15044f2c6b30ae3f732a18906fadb662498364d52513c6a26dfc9b8"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assemblybaseline01/child-results.json",
+      "sha256": "1f77f730f31fda4da4e49ecc3052f14649e3c8b3661a92946fcb075da44e3d7e"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assemblybaseline01/tests.txt",
+      "sha256": "c447815540cc492e534b30cc06ac5e6fd6332c13fad56cf70940863be86452b4"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assemblybaseline01/child-terminal.txt",
+      "sha256": "e9027044e59dd60434fe7ad815f7f417931bc576cd6b88a2f4ce841b1bfbc510"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assembled-runtime-sources.json",
+      "sha256": "eeb3356e4bee47404d2a298c9a2b13e49b78f05322f2f070f99d8fc6503acadc"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/run-assembled.py",
+      "sha256": "86607d536c8297394b4fb500be40e3687d977a4419cdcde41b30cc6326674e0a"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assembled01/inputs.json",
+      "sha256": "eeb3356e4bee47404d2a298c9a2b13e49b78f05322f2f070f99d8fc6503acadc"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assembled01/results.json",
+      "sha256": "fd705e2638c80d925dd954e69eb37a2872f2cdb941c0f076c5cf09293d963aff"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assembled01/child-results.json",
+      "sha256": "8e169c52bac51f9b9b804acdb62fb8b51db71cc0acba1275ef80e39a0577337d"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assembled01/tests.txt",
+      "sha256": "546d44c35e8db357265f8da4e6f183c9656f9385d791c6b880bf647bc92195b2"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/runtime/assembled01/child-terminal.txt",
+      "sha256": "e9027044e59dd60434fe7ad815f7f417931bc576cd6b88a2f4ce841b1bfbc510"
+    }
+  ],
+  "reviewed_input_count": 48,
+  "complete_diff_checks": [
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/implementation.diff",
+      "matches_actual_complete_diff": true
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/composition/implementation.diff",
+      "matches_actual_complete_diff": true
+    }
+  ],
+  "ast_parse_count": 7,
+  "original_14_test_definitions_unchanged": true,
+  "original_14_test_selection_unchanged": true,
+  "cursor_tests_unchanged_across_four_runs": true,
+  "assembly_test_and_selection_unchanged_between_assembly_runs": true,
+  "sql_bindings_unchanged": true,
+  "root_runs": [
+    {
+      "run": "baseline01",
+      "executor": "root; not this reviewer",
+      "manifest_sha256": "5d0e92872c739ffefed87882f7e1767a707d442be6625c6091f37c5ab6302e3e",
+      "harness_sha256": "1ab5d05904a75f17bd3f0260215bb209289fd569fbc58ab58bf67041039e2362",
+      "input_count": 245,
+      "import_allowlist_count": 102,
+      "sql_binding_count": 135,
+      "loaded_count": 92,
+      "loaded_bindings_match": true,
+      "selected_tests_match": true,
+      "sql_order_matches": true,
+      "tests": {
+        "tests_run": 16,
+        "failures": 0,
+        "errors": 2,
+        "skipped": 0,
+        "successful": false
+      },
+      "parent_successful": false,
+      "input_changes": [],
+      "child_process_terminated": true,
+      "owned_worker_absent": true
+    },
+    {
+      "run": "candidate01",
+      "executor": "root; not this reviewer",
+      "manifest_sha256": "f2d1fd23bcd86a149e6548873c06d341842e4f127e2772ebf053c25a35396c59",
+      "harness_sha256": "94704aacebc2cff8bcd8a8c561418b6d3224332ac4983f5453d189e3163e7752",
+      "input_count": 245,
+      "import_allowlist_count": 102,
+      "sql_binding_count": 135,
+      "loaded_count": 92,
+      "loaded_bindings_match": true,
+      "selected_tests_match": true,
+      "sql_order_matches": true,
+      "tests": {
+        "tests_run": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "successful": true
+      },
+      "parent_successful": true,
+      "input_changes": [],
+      "child_process_terminated": true,
+      "owned_worker_absent": true
+    },
+    {
+      "run": "assemblybaseline01",
+      "executor": "root; not this reviewer",
+      "manifest_sha256": "e768241abca1d6b2dbad532ca27c72fb8104ca039a737430288c2ea8a3e78a1c",
+      "harness_sha256": "3ffb7b298f3dff7ff1d9e57f1df56abf44bdb8173a5592b31ff9df4d5faa40e1",
+      "input_count": 246,
+      "import_allowlist_count": 103,
+      "sql_binding_count": 135,
+      "loaded_count": 93,
+      "loaded_bindings_match": true,
+      "selected_tests_match": true,
+      "sql_order_matches": true,
+      "tests": {
+        "tests_run": 17,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0,
+        "successful": false
+      },
+      "parent_successful": false,
+      "input_changes": [],
+      "child_process_terminated": true,
+      "owned_worker_absent": true
+    },
+    {
+      "run": "assembled01",
+      "executor": "root; not this reviewer",
+      "manifest_sha256": "eeb3356e4bee47404d2a298c9a2b13e49b78f05322f2f070f99d8fc6503acadc",
+      "harness_sha256": "86607d536c8297394b4fb500be40e3687d977a4419cdcde41b30cc6326674e0a",
+      "input_count": 246,
+      "import_allowlist_count": 103,
+      "sql_binding_count": 135,
+      "loaded_count": 93,
+      "loaded_bindings_match": true,
+      "selected_tests_match": true,
+      "sql_order_matches": true,
+      "tests": {
+        "tests_run": 17,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "successful": true
+      },
+      "parent_successful": true,
+      "input_changes": [],
+      "child_process_terminated": true,
+      "owned_worker_absent": true
+    }
+  ],
+  "root_runtime_stability_basis": "Root harness results and captured manifests; reviewer did not re-read/hash the full 246 transitive source inputs or run cleanup commands",
+  "independent_runtime_tests": 0
+}

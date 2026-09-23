@@ -1,0 +1,10 @@
+Candidate over exact 38-source base; Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a owned localhost4308/9809
+test_prior_not_campus_c1a_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1a_waits_for_governed_g4_selection) ... ok
+test_prior_not_campus_c1b_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1b_waits_for_governed_g4_selection) ... ok
+test_prior_not_campus_c1c_refuses_before_any_new_mint (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1c_refuses_before_any_new_mint) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.306s
+
+OK
+Owned worker4308 absent after label-checked container/volume cleanup.

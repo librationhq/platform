@@ -1,0 +1,28 @@
+{
+  "run": 1,
+  "success": false,
+  "selected": [
+    "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts"
+  ],
+  "failures": [
+    [
+      "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/freeze-tenant-unit-2026-09-15/files/packages/spine/tests/test_freeze_transactions.py\", line 75, in test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts\n    reviewed.FreezeReview.test_both_reviews_read_only_and_exact_one_episode_receipt(self)\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/freeze-tenant-unit-2026-09-15/files/packages/spine/tests/test_freeze_review.py\", line 89, in test_both_reviews_read_only_and_exact_one_episode_receipt\n    before=self._episodes();review=self._review(act)\n                                   ^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/freeze-tenant-unit-2026-09-15/files/packages/spine/tests/test_freeze_review.py\", line 70, in _review\n    self.assertEqual(response.status_code,200,response.text)\nAssertionError: 409 != 200 : {\"detail\":\"This caller does not own an active transaction for the requested tenant.\"}\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 17.44656449998729,
+  "observations": [],
+  "inputs_count": 286,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4321",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "source_mode": "legacy API with maintained fixtures",
+  "scope": "Historical127 freeze matrices and tenant-unit controls only. Legacy timed UI exact ConsoleShell input, not untimed R6 qualification."
+}

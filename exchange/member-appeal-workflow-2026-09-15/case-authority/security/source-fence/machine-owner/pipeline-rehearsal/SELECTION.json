@@ -1,0 +1,151 @@
+{
+  "scope": "Seven unchanged fictional PostgreSQL pipeline persistence methods using actual contracts and record_step; no full pipeline or provider qualification.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-tests/PREPARATION.json",
+    "sha256": "038aa2afffc2284f035c8beb96be5f4cf518b0a2befd3d7c174d1f82542e74f4"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "child",
+        "first_line": 132,
+        "last_line": 201,
+        "sha256": "deaadfc54571de0bab570dd28db6aec014a0786520e831894d5197045c91c9d0"
+      },
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "imports": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand": {
+      "path": "packages/spine/understand/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "packages/spine/understand/contracts.py",
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/understand/runs.py",
+      "sha256": "0832f30970b3b63b835f75863cbdaddc4e3e2b4e65452674a4bc986ad9c3c40a"
+    },
+    "pipeline_persistence_owner": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/pipeline.py",
+      "sha256": "d689c83f7755dfb2933287421a6637d8f34354df8b82d5d5fc648a3166c49f76"
+    },
+    "pipeline_persistence_contracts": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-tests/test_pipeline_owner_independent.py",
+      "sha256": "2a2490dbcef2772e96be8cf44969fe02caa5594d5959fd4ff057aea20511af25"
+    }
+  },
+  "extraction": {
+    "module": "pipeline_persistence_owner",
+    "hash_convention": "complete UTF-8 source lines, including decorators and final newline",
+    "nodes": [
+      {
+        "name": "_require_persistence_entry",
+        "first_line": 1384,
+        "last_line": 1391,
+        "sha256": "f14b643f2e6c38a51ed24e81c0b1f5d7125407707e903001923f948b6678dddc"
+      },
+      {
+        "name": "_persistence_unit",
+        "first_line": 1394,
+        "last_line": 1406,
+        "sha256": "fd0ec9dc571acdfe68b108afd3a6dddacfaf037b2f713e62ff717c6e2f60d805"
+      },
+      {
+        "name": "_card_lease",
+        "first_line": 1160,
+        "last_line": 1281,
+        "sha256": "4ff1dd9f9f2444d56ada09e4cb2e1d1c94fc887b419c1d49631956efdf7ce056"
+      },
+      {
+        "name": "enter_understanding",
+        "first_line": 1957,
+        "last_line": 2005,
+        "sha256": "6ca349c81b15612a67bcff94cc09da1165c2e18417c915cc839c50f3650abcf5"
+      },
+      {
+        "name": "_land_the_card",
+        "first_line": 1522,
+        "last_line": 1560,
+        "sha256": "b88c0fa73145c7fd417e65d32190b78b94472a13365591e7c90b0f179a5f6109"
+      },
+      {
+        "name": "_seal",
+        "first_line": 1912,
+        "last_line": 1945,
+        "sha256": "61ab32f9de9307d4cf7737cf1c785fcb9678a98eece21823b654f081a13c3be8"
+      },
+      {
+        "name": "_seal_pipeline",
+        "first_line": 2008,
+        "last_line": 2105,
+        "sha256": "1a455ae4d2bd0c3e6b438d6387db786c42b0af9a9ab3670ab873723753334a08"
+      },
+      {
+        "name": "_land_for_a_human",
+        "first_line": 1459,
+        "last_line": 1519,
+        "sha256": "8dc885cbe04388321079f0e729e2e3973c6f0783dfffbe4e961dc02ee14856ed"
+      },
+      {
+        "name": "_MAY_START",
+        "first_line": 1954,
+        "last_line": 1954,
+        "sha256": "dbcc84ed29fdddc35984e8b4ede2700b52b3afe2d1d21b935afda909e347a48f"
+      }
+    ],
+    "constant_values": {
+      "_MAY_START": [
+        "received",
+        "understanding",
+        "triage_review"
+      ]
+    }
+  },
+  "port": 9846,
+  "app_username": "spine_app",
+  "app_password": "fictional-pipeline-owner",
+  "expected_sql_count": 133,
+  "test_module": "pipeline_persistence_contracts",
+  "test_ids": [
+    "pipeline_persistence_contracts.PipelineOwnershipContracts.test_start_cas_commits_early_return_and_preserves_later_states",
+    "pipeline_persistence_contracts.PipelineOwnershipContracts.test_deadline_and_terminal_pairs_commit_or_refuse_atomically",
+    "pipeline_persistence_contracts.PipelineOwnershipContracts.test_real_step_persistence_commits_run_and_actor_linked_stage",
+    "pipeline_persistence_contracts.PipelineOwnershipContracts.test_each_late_commit_refusal_rolls_back_its_entire_new_unit",
+    "pipeline_persistence_contracts.PipelineOwnershipContracts.test_source_entry_precedes_all_four_mutation_boundaries",
+    "pipeline_persistence_contracts.PipelineOwnershipContracts.test_callbacks_and_each_checkout_leave_legacy_lease_intact",
+    "pipeline_persistence_contracts.PipelineOwnershipContracts.test_best_effort_failure_landing_keeps_type_only_and_suppresses_refusal"
+  ],
+  "runtime": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  }
+}

@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/reviewer-one/pg_probe.py", line 12, in <module>
+    r=inspect()
+      ^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/reviewer-one/pg_probe.py", line 10, in inspect
+    if r.returncode and 'No such object' not in r.stderr and 'No such container' not in r.stderr:raise RuntimeError(r.stderr)
+                                                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: error: no such object: spine-intake-test-pg-4290
+

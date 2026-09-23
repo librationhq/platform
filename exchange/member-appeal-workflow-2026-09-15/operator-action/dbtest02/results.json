@@ -1,0 +1,26 @@
+{
+  "worker": 4337,
+  "container": "spine-operator-action-pg-4337",
+  "label": "operator-action-0e86261c-e164-4158-b751-af5fce296d96",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "successful": true,
+  "runner_sha256": "9b02e4161edca82b44423da3497029a24162fdc57d91a9f0912bebc8c53cdef6",
+  "manifest_sha256": "c120b7d73417d761c77f08d03670b9ba24513b2fdffb67c97af1cd7ec6d6cb8c",
+  "database_binding": "127.0.0.1:9838",
+  "schema": "historical0001+0092 and fictional operator grants; not current full migrations",
+  "public_listener": false,
+  "api_listener": false,
+  "applied_sql": [
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0001_tenants_and_rls.sql",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/operator-action/tests/fixture.sql"
+  ],
+  "child_reaped": true,
+  "child_exit_code": 0,
+  "input_changes": [],
+  "drift_check_complete": true,
+  "owned_worker_absent": true,
+  "scratch_removed": true,
+  "seconds": 7.858029333990999,
+  "interrupted_by": null
+}

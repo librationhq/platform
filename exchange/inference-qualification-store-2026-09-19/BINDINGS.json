@@ -1,0 +1,56 @@
+{
+  "scope": "T0 preparation / prospective T2 fictional-only mechanics; no execution",
+  "subjects": [
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/schema.sql",
+      "bytes": 18907,
+      "sha256": "8a388cfeadb4a55e740c659b465fc42ca652ec5c9bb7f035af77d1a8e5217630"
+    },
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/helper.py",
+      "bytes": 15610,
+      "sha256": "2895b70b7e2f780917d3f2fe066252e54e5578af79e215aeaf3871e575f81703"
+    }
+  ],
+  "tests": [
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/tests/SCENARIOS.md",
+      "bytes": 2339,
+      "sha256": "eb4a936fa4eb81ad8a31889a4b3f8d64850dbf3508a0bd5d780953e303119eff"
+    },
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/tests/test_store.py",
+      "bytes": 29129,
+      "sha256": "bd7e790762b083730699bc68bb93ae573a4866bdecb90fcd2edb71806c9147a9"
+    },
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/tests/fixture.sql",
+      "bytes": 4055,
+      "sha256": "574bbb31115d00a20a71baa5d1e5f738c0407d7a228d904a0847f265f34a5337"
+    },
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/tests/PREPARATION.json",
+      "bytes": 33874,
+      "sha256": "e80efe3f0a92a4470b455270809a8f1b4dd047e8cd14784e55221bb4d88e8ff4"
+    }
+  ],
+  "readme": {
+    "path": "exchange/inference-qualification-store-2026-09-19/README.md",
+    "bytes": 7782,
+    "sha256": "fe8e01929415e8405ab6178173da68f765077a754ff9580193894d40d6d8045c"
+  },
+  "design_basis": {
+    "path": "exchange/inference-qualification-foundation-2026-09-19/ORDERING-PROPOSAL.md",
+    "bytes": 17852,
+    "sha256": "28c4cd784510cac6049b5d59175e5eb21ec25fa6a917eec423db67aa0bdb8cd8"
+  },
+  "candidate_codec": {
+    "path": "exchange/inference-qualification-foundation-2026-09-19/qualification_candidates.py",
+    "bytes": 14343,
+    "sha256": "a47c9b7230453ae4d38adff4f6633870c761e068170057e3a5cf782d9ee39430"
+  },
+  "new_event_literals": [],
+  "new_numbered_migrations": [],
+  "production_grants": [],
+  "executed": false
+}

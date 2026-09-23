@@ -1,0 +1,54 @@
+FAIL migration_body_is_transactional_and_rolls_back_without_history_change Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 74, in throws
+    fn()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 207, in exercise
+    raise DeliberateRollback()
+migration_rollback.<locals>.DeliberateRollback
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 63, in check
+    evidence = fn()
+               ^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 208, in migration_rollback
+    throws(DeliberateRollback, exercise)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 76, in throws
+    return str(exc).splitlines()[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^
+IndexError: list index out of range
+
+PASS actual_0083_0093_0125_upgrade_keeps_unbound_legacy_truth
+PASS existing_grants_policies_trigger_seats_function_authority_unchanged
+PASS both_scopes_use_causal_pointer_despite_reversed_transaction_start
+PASS one_statement_keeps_heartbeat_state_and_attribution_in_one_snapshot
+FAIL savepoint_and_outer_rollback_restore_exact_pointer_and_history Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 74, in throws
+    fn()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 327, in inner
+    raise RollbackProbe()
+nested_rollback.<locals>.RollbackProbe
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 63, in check
+    evidence = fn()
+               ^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 333, in nested_rollback
+    throws(RollbackProbe, outer)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 74, in throws
+    fn()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 328, in outer
+    throws(RollbackProbe, inner)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 76, in throws
+    return str(exc).splitlines()[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^
+IndexError: list index out of range
+
+PASS app_fabricated_rows_cannot_become_current_cause_or_cross_tenant_read
+PASS constraint_failure_and_replica_preserve_whole_transition_atomicity
+PASS concurrent_first_upsert_serializes_and_never_exposes_uncommitted_cause
+PASS update_delete_and_both_truncate_paths_preserve_episode_history
+Owned worker4289 absent after label-checked cleanup.
+Independent checks: 8 passed / 2 failed

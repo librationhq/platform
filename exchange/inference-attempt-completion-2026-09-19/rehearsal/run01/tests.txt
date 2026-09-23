@@ -1,0 +1,29 @@
+test_actual_input_usage_survives_missing_output_usage (completion_contracts.CompletionContracts.test_actual_input_usage_survives_missing_output_usage) ... ok
+test_actual_output_usage_survives_missing_input_usage (completion_contracts.CompletionContracts.test_actual_output_usage_survives_missing_input_usage) ... ok
+test_already_completed_sibling_after_hard_deadline_is_not_accepted (completion_contracts.CompletionContracts.test_already_completed_sibling_after_hard_deadline_is_not_accepted) ... ok
+test_card_visibility_deadline_does_not_settle_the_call (completion_contracts.CompletionContracts.test_card_visibility_deadline_does_not_settle_the_call) ... ok
+test_exception_mutation_after_return_cannot_change_settled_cause (completion_contracts.CompletionContracts.test_exception_mutation_after_return_cannot_change_settled_cause) ... ok
+test_nested_return_is_owned_before_other_code_can_change_it (completion_contracts.CompletionContracts.test_nested_return_is_owned_before_other_code_can_change_it) ... ok
+test_non_json_output_fails_as_output_without_retaining_its_object (completion_contracts.CompletionContracts.test_non_json_output_fails_as_output_without_retaining_its_object) ... ok
+test_prevalidated_positive_contract_remains_compatible (completion_contracts.CompletionContracts.test_prevalidated_positive_contract_remains_compatible) ... ok
+test_provider_error_prose_is_not_copied_into_failure_kind (completion_contracts.CompletionContracts.test_provider_error_prose_is_not_copied_into_failure_kind) ... ok
+test_refusal_facts_prevent_a_completed_positive_claim (completion_contracts.CompletionContracts.test_refusal_facts_prevent_a_completed_positive_claim) ... ok
+test_split_prompt_estimate_counts_both_turns_not_tuple_length (completion_contracts.CompletionContracts.test_split_prompt_estimate_counts_both_turns_not_tuple_length) ... ok
+test_timeout_snapshot_cannot_acquire_late_identity_or_usage (completion_contracts.CompletionContracts.test_timeout_snapshot_cannot_acquire_late_identity_or_usage) ... FAIL
+test_transport_failure_preserves_coexisting_refusal_and_usage (completion_contracts.CompletionContracts.test_transport_failure_preserves_coexisting_refusal_and_usage) ... ok
+
+======================================================================
+FAIL: test_timeout_snapshot_cannot_acquire_late_identity_or_usage (completion_contracts.CompletionContracts.test_timeout_snapshot_cannot_acquire_late_identity_or_usage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-completion-2026-09-19/test_completion.py", line 99, in test_timeout_snapshot_cannot_acquire_late_identity_or_usage
+    self.assertEqual(parsed.cause, "hard_timeout")
+AssertionError: 'first_progress' != 'hard_timeout'
+- first_progress
++ hard_timeout
+
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.006s
+
+FAILED (failures=1)

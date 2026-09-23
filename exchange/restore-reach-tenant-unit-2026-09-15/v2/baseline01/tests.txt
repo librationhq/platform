@@ -1,0 +1,15 @@
+test_session_expiring_during_claim_insert_keeps_task_open_and_retryable (packages.spine.tests.test_restore_reach_transactions.RestoreReachTransactions.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable) ... 
+  test_session_expiring_during_claim_insert_keeps_task_open_and_retryable (packages.spine.tests.test_restore_reach_transactions.RestoreReachTransactions.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable) (expires=True) ... FAIL
+
+======================================================================
+FAIL: test_session_expiring_during_claim_insert_keeps_task_open_and_retryable (packages.spine.tests.test_restore_reach_transactions.RestoreReachTransactions.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable) (expires=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/v2/files/packages/spine/tests/test_restore_reach_transactions.py", line 280, in test_session_expiring_during_claim_insert_keeps_task_open_and_retryable
+    self.assertEqual(response.status_code, 401 if expires else 200, response.text)
+AssertionError: 200 != 401 : {"task_id":"54f51bc9-78e8-4d30-a069-2402b939ba87","notice_id":"4fc2036d-fdff-4bac-af26-5fda42195488","member_ref":"review-e22b2068fcb04054b1688e8c947c827a","reason":"unreached_timeout","high_need":true,"resolved_by":"dean-rivera","resolved_at":"2026-09-15T06:35:30.595126+00:00"}
+
+----------------------------------------------------------------------
+Ran 1 test in 16.308s
+
+FAILED (failures=1)

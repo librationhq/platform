@@ -1,0 +1,98 @@
+test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) ... 
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='seat:out') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='seat:unavailable') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:minutes') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:hours') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:days') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:error') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='signin:retired') ... FAIL
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='seat:out')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 761, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 734, in validate_entry
+    assert len(entry["reviews"]) >= 2, "routine copy requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine copy requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='seat:unavailable')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 761, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 734, in validate_entry
+    assert len(entry["reviews"]) >= 2, "routine copy requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine copy requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:minutes')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 761, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 734, in validate_entry
+    assert len(entry["reviews"]) >= 2, "routine copy requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine copy requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:hours')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 761, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 734, in validate_entry
+    assert len(entry["reviews"]) >= 2, "routine copy requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine copy requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:days')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 761, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 734, in validate_entry
+    assert len(entry["reviews"]) >= 2, "routine copy requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine copy requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:error')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 761, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 734, in validate_entry
+    assert len(entry["reviews"]) >= 2, "routine copy requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine copy requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (candidate_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='signin:retired')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 761, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/test_console_panel_sentences.py", line 734, in validate_entry
+    assert len(entry["reviews"]) >= 2, "routine copy requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine copy requires two independent semantic approvals
+
+----------------------------------------------------------------------
+Ran 1 test in 0.244s
+
+FAILED (failures=7)
+EXPECTED_PENDING_REVIEW_REFUSALS_ONLY True

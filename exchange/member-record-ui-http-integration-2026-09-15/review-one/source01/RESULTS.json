@@ -1,0 +1,83 @@
+{
+  "scope": "Source and types only; no harness, test, API, DB, Docker, server or browser execution",
+  "command": [
+    "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+    "--project",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/review-one/source01/web/tsconfig.json"
+  ],
+  "environment": {
+    "PATH": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin:/usr/bin:/bin",
+    "LANG": "en_US.UTF-8",
+    "NODE_ENV": "test",
+    "NO_COLOR": "1",
+    "TMPDIR": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/review-one/source01/tmp"
+  },
+  "exit": 0,
+  "timed_out": false,
+  "reaped": true,
+  "seconds": 1.2786380000179633,
+  "source_bindings": {
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/runtime-sources.json": "2fba6c38beb391be944023a61e149991faca31fec7e13cd9c2ed3dd1851678f5",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/run.py": "e8c40093ac83ba8a246a6cc39d76a9d8ec7ba46aa5105145fbbc0cfdd04ac08c",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/fixture.py": "44423546af0239105037d9acca0436be8be31ccbb6a50613ccaa4701a5da73f8",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/harness.diff": "a57ddf91fa6b55a45384fe2bc78f17a0b84e0e4adbf633a1a05b4f51700b6823",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/web/src/MemberRecordUiHttp.test.tsx": "e6f05771a15dcfb61eca008fe47ca9e9c49831e25c304b78603bcbcb7351ee2a",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-http-integration-2026-09-15/runtime-sources.json": "06579f803e706f1cb836a23328153733310b14e74047ce4a518b3636da10c1ed",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-http-integration-2026-09-15/fixture.py": "5d64c1ebef6d3655f5a94b21b0c59a335d7fd7b0a5064b0576269cdf9b01143b",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordRoute.tsx": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecord.test.tsx": "788e0e5efe6bfd586714748acf7dc6357e9713a4af3c35673f32e55aa5dd0790",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordBody.test.tsx": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/MemberRecordBody.tsx": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/Presentation.test.tsx": "8fa3d2656758a11d702d63aead0556e6afe9f04bdfafc098aef99c8f16ec664b",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/candidate01/inputs/web/src/MemberReport.tsx": "bf12fc0c92e81de9349d5d87c99d3ecdb735359d4039382917c963d1bcc7eea7",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/candidate01/inputs/web/src/ReportPage.tsx": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-http-integration-2026-09-15/web/src/memberRecord.ts": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-http-integration-2026-09-15/web/src/memberReporting.ts": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-http-integration-2026-09-15/web/src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-http-integration-2026-09-15/web/src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-http-integration-2026-09-15/web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/web/tsconfig.json": "08f7a26d7c03ea6ddb0324f8e417331aa5904fb784141da2c4811b6c171c7ec5",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/web/vitest.config.mts": "5ca02fb7d2eb93d1a3f580829aeba3d87c5ac6129402bca136b490c2a2dcca93",
+    "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node": "18e387c90ab8a8400183e8bdd396376e1e875b91b4c874b894dcade7b35bf572",
+    "/private/tmp/libration-r6-py312-olh27u7l/bin/python": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc": "8d5fa5bd883fec0979fc2004f1fe1d99aef40570155d550eadc0b03b55513bf0",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/lib/tsc.js": "2cffde0b8c6760dfb0b5b0382bbb7e00ba6a8b2d981b9205b256a700a481d983",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/lib/_tsc.js": "e8f349eabd48486bdb2bf9dc1a00c89d58297270c54b745838879e2859194419",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-ui-http-integration-2026-09-15/review-one/check.py": "98dd708b5fdc458144ec8c54aa55746900df23e33cf92fedacd78ad08f21869a"
+  },
+  "copied_inputs": {
+    "web/src/MemberRecordRoute.tsx": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401",
+    "web/src/MemberRecord.test.tsx": "788e0e5efe6bfd586714748acf7dc6357e9713a4af3c35673f32e55aa5dd0790",
+    "web/src/MemberRecordBody.test.tsx": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc",
+    "web/src/MemberRecordBody.tsx": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+    "web/src/Presentation.test.tsx": "8fa3d2656758a11d702d63aead0556e6afe9f04bdfafc098aef99c8f16ec664b",
+    "web/src/MemberReport.tsx": "bf12fc0c92e81de9349d5d87c99d3ecdb735359d4039382917c963d1bcc7eea7",
+    "web/src/ReportPage.tsx": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94",
+    "web/src/MemberRecordUiHttp.test.tsx": "e6f05771a15dcfb61eca008fe47ca9e9c49831e25c304b78603bcbcb7351ee2a",
+    "web/src/memberRecord.ts": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929",
+    "web/src/memberReporting.ts": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+    "web/src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "web/src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "web/tsconfig.json": "08f7a26d7c03ea6ddb0324f8e417331aa5904fb784141da2c4811b6c171c7ec5",
+    "web/vitest.config.mts": "5ca02fb7d2eb93d1a3f580829aeba3d87c5ac6129402bca136b490c2a2dcca93"
+  },
+  "changes": [],
+  "manifest_comparison": {
+    "inputs": 290,
+    "inherited_inputs": 272,
+    "inherited_changes": [],
+    "inherited_import_changes": [],
+    "imports": 105,
+    "sql_unchanged": true,
+    "sql_count": 135,
+    "web_count": 15
+  },
+  "not_approved": [
+    "Pending-successor MemberReport",
+    "Full composition or runtime",
+    "Native/AT/browser cookie policy",
+    "Notice production, current schema or complete own-record capability"
+  ]
+}

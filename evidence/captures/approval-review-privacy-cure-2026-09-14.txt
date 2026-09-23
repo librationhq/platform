@@ -1,0 +1,22 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_approval_winner_blocks_instruction_change_and_seals_coherent_words (packages.spine.tests.test_approval_review.ApprovalReview.test_approval_winner_blocks_instruction_change_and_seals_coherent_words) ... ok
+test_approval_winner_serializes_snapshot_insert_until_commit (packages.spine.tests.test_approval_review.ApprovalReview.test_approval_winner_serializes_snapshot_insert_until_commit) ... ok
+test_concurrent_snapshot_winner_refuses_old_same_count_review (packages.spine.tests.test_approval_review.ApprovalReview.test_concurrent_snapshot_winner_refuses_old_same_count_review) ... ok
+test_existing_internal_approval_has_no_review_opening (packages.spine.tests.test_approval_review.ApprovalReview.test_existing_internal_approval_has_no_review_opening) ... ok
+test_failed_event_write_rolls_back_approval_and_notice_together (packages.spine.tests.test_approval_review.ApprovalReview.test_failed_event_write_rolls_back_approval_and_notice_together) ... ok
+test_hidden_rendering_change_requires_a_new_review (packages.spine.tests.test_approval_review.ApprovalReview.test_hidden_rendering_change_requires_a_new_review) ... ok
+test_key_rotation_stales_review_without_changing_visible_content (packages.spine.tests.test_approval_review.ApprovalReview.test_key_rotation_stales_review_without_changing_visible_content) ... ok
+test_opening_is_private_immutable_and_reconstructs_without_live_key (packages.spine.tests.test_approval_review.ApprovalReview.test_opening_is_private_immutable_and_reconstructs_without_live_key) ... ok
+test_reason_only_cannot_approve_unreviewed_replacement (packages.spine.tests.test_approval_review.ApprovalReview.test_reason_only_cannot_approve_unreviewed_replacement) ... ok
+test_review_from_another_notice_is_not_transferable (packages.spine.tests.test_approval_review.ApprovalReview.test_review_from_another_notice_is_not_transferable) ... ok
+test_review_requires_a_session_and_missing_notice_is_flat (packages.spine.tests.test_approval_review.ApprovalReview.test_review_requires_a_session_and_missing_notice_is_flat) ... ok
+test_review_withholds_restricted_data_for_small_and_larger_audiences (packages.spine.tests.test_approval_review.ApprovalReview.test_review_withholds_restricted_data_for_small_and_larger_audiences) ... ok
+test_second_operator_cannot_replace_the_first_operators_review (packages.spine.tests.test_approval_review.ApprovalReview.test_second_operator_cannot_replace_the_first_operators_review) ... ok
+test_session_change_requires_the_new_operator_to_review (packages.spine.tests.test_approval_review.ApprovalReview.test_session_change_requires_the_new_operator_to_review) ... ok
+test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor (packages.spine.tests.test_approval_review.ApprovalReview.test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 16.950s
+
+OK

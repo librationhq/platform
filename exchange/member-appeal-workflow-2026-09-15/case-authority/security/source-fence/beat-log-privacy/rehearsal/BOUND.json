@@ -1,0 +1,55 @@
+{
+  "scope": "Fictional stdlib-only actual logger boundary; no full worker or database imports",
+  "inputs": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/worker.py",
+      "sha256": "beda7be141ff45382ef186eded6e167310222f000a0c683604baac1484f7bd88"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/tests/test_beat_log_privacy.py",
+      "sha256": "fe56e9ac720f607fc7d854ba0d7eb489a9313cb0bb45a002a2ac11138149ecaf"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/SOURCE-BINDINGS.json",
+      "sha256": "8e41f3ba2b04a3d5c72f0ec2d9913e53c292194c8c42a78e728b24fee3d947c6"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/README.md",
+      "sha256": "4e63e3f47fa48044a7a94740c42d96c5d04c5b4ae1e94b0cda89cda712ce741a"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/tests/PREPARATION.json",
+      "sha256": "02a7842db4f3b465d3e46674d4338a0710b76f45c7553e119c1ef1328770988e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/tests/README.md",
+      "sha256": "6688bb4da0123adf15f64a7cdb901ebfcc230289d29ea9da6e793000021263c7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/tests/SOURCE-REVIEW.md",
+      "sha256": "2c64b6dcd145b956fd96add7957b747113a109ee4da99d79071f19b266a3e398"
+    }
+  ],
+  "source": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/worker.py",
+  "test": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/tests/test_beat_log_privacy.py",
+  "extractions": {
+    "_BEAT_LOG_ORGANS": "b57f1713e33bfc34f6f95e1741682efb650c9ec42906fffe2e1710d0546d502e",
+    "_BEAT_LOG_OPTIONAL": "fa38b113a8aca2252eb54409f2f97295d5b2b3cca4b555e617ca8448025185e8",
+    "_BEAT_LOG_COUNTERS": "eb73164ad50862d608d04aa2ca8ea01afb4d5c6c955558b7e965b95b4a12e4b7",
+    "_BEAT_LOG_LIST_COUNTS": "93202c9d8c7e6416e921613a1c02db9589f52eb64dc8a51cb73a83308e7fce1e",
+    "_BEAT_LOG_MAX_COUNT": "3eae05356bd00063796beb0a3805ba76ae95589ffd8374657b3fb91b64c249bd",
+    "_beat_log_string_keys": "47396ac6f13eb3c6fb29dbdb1e5baee34fbd263ba6fe849db805ce09ef35554a",
+    "_beat_log_projection": "21ba98a6f28854b3645a8dd323c5a840a128af46ce6a463905deb95c04d50aa0",
+    "_log_beat": "86a363914cf89df3fa0fe5c9cb787fd793ff6b63b7221dd9a16438111f419b6a"
+  },
+  "test_ids": [
+    "beat_log_contracts.BeatLogPrivacyContracts.test_exact_allowlisted_counters_use_return_semantics_and_signed64_bounds",
+    "beat_log_contracts.BeatLogPrivacyContracts.test_known_refusal_shapes_and_nested_private_values_never_enter_logs",
+    "beat_log_contracts.BeatLogPrivacyContracts.test_hostile_opaque_values_and_list_elements_are_not_touched",
+    "beat_log_contracts.BeatLogPrivacyContracts.test_malformed_envelopes_and_hostile_mapping_keys_refuse_without_coercion",
+    "beat_log_contracts.BeatLogPrivacyContracts.test_bad_counter_types_missing_values_and_lists_are_not_silently_zeroed",
+    "beat_log_contracts.BeatLogPrivacyContracts.test_unconfigured_quiet_stop_and_error_conflicts_have_fixed_statuses",
+    "beat_log_contracts.BeatLogPrivacyContracts.test_stopped_lists_and_wrappers_reject_hostile_values_without_echo",
+    "beat_log_contracts.BeatLogPrivacyContracts.test_raw_return_objects_and_private_details_are_not_mutated"
+  ]
+}

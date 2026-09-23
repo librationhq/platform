@@ -1,0 +1,144 @@
+{
+  "scope": "T0/off-cliff prospective strict beat log projection; source-only",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/worker.py",
+      "bytes": 100079,
+      "sha256": "72ef5060afe3b9e369b179813cd2e5c05df42307102f0c89ae856348b3f8d96d"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/restore-reach-owner/ENTRY-FINDING.md",
+      "bytes": 7890,
+      "sha256": "3dc2e1814b3d84d61f7561cb6fab0f464de8084a122e35fed2d4cd2ffd1825e9"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/worker.py",
+      "bytes": 105034,
+      "sha256": "beda7be141ff45382ef186eded6e167310222f000a0c683604baac1484f7bd88"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/worker.patch",
+      "bytes": 6732,
+      "sha256": "d8ace8eab91a03819eb7cd6276a86b149d40f5ba98b11a58e186938dcb8ec3e5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/README.md",
+      "bytes": 4147,
+      "sha256": "4e63e3f47fa48044a7a94740c42d96c5d04c5b4ae1e94b0cda89cda712ce741a"
+    }
+  ],
+  "extraction_contract": {
+    "module_alias": "beat_log_privacy",
+    "source": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/worker.py",
+    "source_sha256": "beda7be141ff45382ef186eded6e167310222f000a0c683604baac1484f7bd88",
+    "exact_function_source_sha256": {
+      "_beat_log_string_keys": "47396ac6f13eb3c6fb29dbdb1e5baee34fbd263ba6fe849db805ce09ef35554a",
+      "_beat_log_projection": "21ba98a6f28854b3645a8dd323c5a840a128af46ce6a463905deb95c04d50aa0",
+      "_log_beat": "86a363914cf89df3fa0fe5c9cb787fd793ff6b63b7221dd9a16438111f419b6a"
+    },
+    "exact_constant_source_sha256": {
+      "_BEAT_LOG_ORGANS": "b57f1713e33bfc34f6f95e1741682efb650c9ec42906fffe2e1710d0546d502e",
+      "_BEAT_LOG_OPTIONAL": "fa38b113a8aca2252eb54409f2f97295d5b2b3cca4b555e617ca8448025185e8",
+      "_BEAT_LOG_COUNTERS": "eb73164ad50862d608d04aa2ca8ea01afb4d5c6c955558b7e965b95b4a12e4b7",
+      "_BEAT_LOG_LIST_COUNTS": "93202c9d8c7e6416e921613a1c02db9589f52eb64dc8a51cb73a83308e7fce1e",
+      "_BEAT_LOG_MAX_COUNT": "3eae05356bd00063796beb0a3805ba76ae95589ffd8374657b3fb91b64c249bd"
+    },
+    "preserve_future_annotations": true,
+    "actual_globals": [
+      "json (stdlib)",
+      "log (real recording logging.Logger)"
+    ],
+    "full_worker_import": false,
+    "private_function_contract": "_beat_log_projection returns fixed plain dict, or None only for a valid empty/all-unconfigured envelope; _log_beat emits exactly once for a projection."
+  },
+  "static_checks": {
+    "AST_parsed": true,
+    "exact_patch": true,
+    "changed_existing_functions": [
+      "_log_beat"
+    ],
+    "added_functions": [
+      "_beat_log_projection",
+      "_beat_log_string_keys"
+    ],
+    "byte_identical_existing_functions": [
+      "_stop_requested",
+      "_connect",
+      "_pending_cards",
+      "_recover_sealed_strand",
+      "_require_draft_database",
+      "_recover_sealed_strand_owned",
+      "_understand",
+      "_expire",
+      "_arm_approved",
+      "_pending_items",
+      "_dispatch",
+      "_ratified_claims",
+      "_route_ratified_owned",
+      "_route_ratified",
+      "_unanchored_cards",
+      "_seal",
+      "_mark_beat",
+      "beat",
+      "_sweep",
+      "durable_health",
+      "_taxonomy_release_in_force",
+      "understanding_gaps",
+      "_ingredients",
+      "assemble_understanding",
+      "run_forever",
+      "_install_signal_handlers",
+      "main"
+    ],
+    "unchanged_function_count": 27,
+    "beat_raw_return_unchanged": true,
+    "target_imports": false
+  },
+  "log_schema": {
+    "name": "beat-log/v1",
+    "organ_names": [
+      "understanding",
+      "lifecycle",
+      "dispatch",
+      "last_inch",
+      "chain",
+      "ratified",
+      "stale",
+      "page"
+    ],
+    "error_only_name": "last_beat",
+    "statuses": [
+      "returned",
+      "failed",
+      "unconfigured",
+      "stopped"
+    ],
+    "counter_type": "exact builtin int 0..2**63-1",
+    "seam_wrapper_organs": [
+      "understanding",
+      "dispatch",
+      "ratified",
+      "page"
+    ],
+    "raw_or_nested_values_logged": false,
+    "unknown_result_fields": "intentionally omitted",
+    "unknown_envelope_names": "fixed invalid_output marker, no copied name",
+    "default_stringifier": false
+  },
+  "qualification": {
+    "tests_executed": false,
+    "target_imports": false,
+    "SQL_executed": false,
+    "services_allocated": false,
+    "independent_test_evidence": false,
+    "whole_worker_or_upstream_private_consumer_qualified": false,
+    "production_or_landing_approval": false
+  },
+  "limits": [
+    "Finite payload-content exclusion; no comprehensive other-log/raw-consumer, covert-channel or timing claim.",
+    "Counters describe locally established worker-return semantics, not overall success/delivery/qualification.",
+    "Root-reviewed independent test preparation/execution remains separate; no provider/fold/dispatch source expansion."
+  ]
+}

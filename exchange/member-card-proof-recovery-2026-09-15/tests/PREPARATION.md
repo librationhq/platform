@@ -1,0 +1,11 @@
+# Independent card-recovery test preparation
+
+T0, off-cliff, exchange-only. Fourteen actual-PostgreSQL test methods are frozen in `test_card_recovery_independent.py`. AST parsing passed; this reviewer has executed no tests, database, service, container, or network operation. Exact test, candidate, and helper hashes are recorded in `BINDINGS.json`.
+
+The interface requires explicit DSNs for the parent's worker 4334 at 127.0.0.1:9835, named fixture roles, exact OpenSSL, and existing owned scratch. Fictional staging and deliberate historical defects use the explicit-tenant admin fixture. Export reads use the checked non-superuser/non-BYPASSRLS application role. Expected leaves, RFC6962 roots, and signed root/range commitments are independently derived from actual folded event rows; the local TSA helper supplies real fictional RFC3161 tokens.
+
+Expected coverage includes fully indexed cards with bad timestamps; immutable null, empty, malformed, and wrong-authority historical tokens; a valid replacement first, middle, and last in both explicitly distinguished proof formats; wrong-actual-range refusal; card growth preserving old rows and issuance times; failed/invalid signing without partial new evidence; retry; verified idle reuse; valid receipts filling missing leaves without signing; leaf hash and wrong-card conflicts; missing-CA compatibility; and explicit configuration/tenant refusals. Worker metrics include the new `card_verification` status.
+
+The post-read conflict case is declared deterministic instrumentation: a signer callback commits a conflicting leaf through a real second connection before returning a valid token. The producer must roll back its own leaf/checkpoint writes while preserving the independently committed conflict. No query rows are mocked, and no general concurrency or exactly-once guarantee is claimed.
+
+Preparation used the requested assessment, named predecessor helpers/schema, complete candidate patches, and bounded AST loader. The full worker is never imported. Root must review the complete tests and finite harness before execution. No runtime success, retroactive validation of an old issuance, member API behavior, current-migration qualification, external authority/custody, production configuration, or landing verdict is established here.

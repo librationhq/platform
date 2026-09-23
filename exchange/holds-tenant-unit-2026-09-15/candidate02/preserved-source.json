@@ -1,0 +1,7 @@
+{
+  "exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py": {
+    "preserved_path": "exchange/holds-tenant-unit-2026-09-15/candidate02/test_holds_review.py",
+    "sha256": "97161e0467389e540e4146677bf12500b665065e177c568d0bfcf88ff0c637a5",
+    "reason": "Strengthen adapted repeatable-read test to distinguish the helper isolation refusal from the outer transaction ownership guard."
+  }
+}

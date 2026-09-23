@@ -1,0 +1,20 @@
+test_unicode_identifier_before_literal (__main__.UnicodeBoundary.test_unicode_identifier_before_literal) ... test_unicode_identifier_before_literal normal exit 3
+test_unicode_identifier_before_literal normal exit 3
+FAIL
+
+======================================================================
+FAIL: test_unicode_identifier_before_literal (__main__.UnicodeBoundary.test_unicode_identifier_before_literal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/v2/review-two-unicode-boundary.py", line 29, in test_unicode_identifier_before_literal
+    self.assertEqual(survives, 'f', 'accepted E-prefix boundary must not hide a real COMMIT')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 't' != 'f'
+- t
++ f
+ : accepted E-prefix boundary must not hide a real COMMIT
+
+----------------------------------------------------------------------
+Ran 1 test in 2.022s
+
+FAILED (failures=1)

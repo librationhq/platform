@@ -1,0 +1,81 @@
+{
+  "scope": "Preserved fictional test successor bindings only",
+  "previous_bindings": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/BINDINGS.json",
+    "bytes": 2503,
+    "sha256": "a1b2922a8770e0b84e7962341968752ec6783383fcfb163b83449034278fd951"
+  },
+  "preparation": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/PREPARATION-v2.json",
+    "bytes": 57613,
+    "sha256": "207d3bbec1ca73a340bfac941a986e4be851e2c5c456d9faf799f820a2f84830"
+  },
+  "source_bindings": [
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/INTERFACE.md",
+      "bytes": 6410,
+      "sha256": "bb125f314c0bfb725eef3c97eb925c0c1494918fdaba21e59d87fef74aa21723"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/README.md",
+      "bytes": 8873,
+      "sha256": "4cb580f9b0ce1a042f334d8a9a17c1dbb67c3495e1581b6e06d2b1437a2a4efb"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/README-v2.md",
+      "bytes": 1261,
+      "sha256": "1290c442ab36bf7e7063c1dc9eeccab80cd737c00c5a13d7843fe413bd8990da"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/README-v3.md",
+      "bytes": 2285,
+      "sha256": "6eabaf60de713872fad62fc0c9e433130d4ed61fef8f44a92ae43f72a2f8ba3e"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/schema-v3.sql",
+      "bytes": 35518,
+      "sha256": "234698d9d0f25a33a5296d10198d1c84c02c68017b08d7aea17d768a5a8d5315"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/helper-v2.py",
+      "bytes": 16561,
+      "sha256": "d15602b3d3c18e2777549055fd9451858db8598d051ef0df3a87d1eceead07c3"
+    }
+  ],
+  "test_artifacts": [
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py",
+      "bytes": 48349,
+      "sha256": "f52915eed7acfe66b93e732d379305931d235129a6acd12ae23a9e100f10aefa"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/fixture.sql",
+      "bytes": 2854,
+      "sha256": "e66da03c7c92cce2046d036732038653708a5f7dbb5420b5516e01c78e895ed8"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/SCENARIOS.md",
+      "bytes": 7898,
+      "sha256": "615c2452abab4fe19b846f10862002de58dc96fbbcd715f2e9f685833bc755ee"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/README.md",
+      "bytes": 3835,
+      "sha256": "350a37adb9a659c940b8c41a57782eccd1ce5dba8ca9154ca6013de64f57bf3e"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/CORRECTION-v2.md",
+      "bytes": 2408,
+      "sha256": "a9d4b43b712a927f7feb3aebfa072359701937d7bec3f0ba297726b2e279cd24"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/deadline-controls-v2.patch",
+      "bytes": 5779,
+      "sha256": "37f4826b7aaad3985ca0fff186ec5c15b15c21f624e7192fc0721b2bb9f1e1ed"
+    }
+  ],
+  "module_count": 26,
+  "schema_count": 139,
+  "module_inventory_sha256": "d8aabfeccda8544dbc9f4864f80346a2066c8f156769076214d45fa2d40d9257",
+  "schema_materialized_sha256": "31e45230c221e675670390556e66bf0692f42959311e9e8eb0cca2d441832eaf"
+}

@@ -1,0 +1,49 @@
+{
+  "scope": "Frozen v4:18 ordinary plus3 independent jsdom methods; stubbed fetch/fake time only. No full Unicode/backend qualification.",
+  "node": "v22.23.2",
+  "checks": {
+    "types": {
+      "exit_code": 0,
+      "seconds": 0.8834850419079885
+    },
+    "tests": {
+      "exit_code": 1,
+      "seconds": 1.8620966660091653
+    }
+  },
+  "external_inputs": {
+    "exchange/r3-intake-client-2026-09-15/v4/source-manifest.json": "094ac728a162c1b9a3250914a2cdc75bc7855fd187d93d1da860876313821d05",
+    "exchange/r3-intake-client-2026-09-15/v3/source-manifest.json": "107d582f54f39ea509be92a6a023b28303fbcf4f66413e6409d9cefd64f7eab6",
+    "exchange/r3-intake-client-2026-09-15/DEPENDENCY-BOUNDARY-CORRECTION.md": "a9b94bb0f4631e8eb44c2c1382c2e0caeb202692968bff460c63eaee5b2d7e7b",
+    "exchange/r3-intake-client-2026-09-15/v3/reviewer-one/REPORT.md": "feb3de5d519f0e303f17cfcf0100d591ad443967d158eeb99c60d391f0e91bd0",
+    "exchange/r3-intake-client-2026-09-15/v3/files/web/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "exchange/r3-intake-client-2026-09-15/v4/files/web/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "exchange/r3-intake-client-2026-09-15/v3/files/web/src/reportSubmission.ts": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a",
+    "exchange/r3-intake-client-2026-09-15/v4/files/web/src/reportSubmission.ts": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+    "exchange/r3-intake-client-2026-09-15/v3/files/web/src/ReportPage.test.tsx": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d",
+    "exchange/r3-intake-client-2026-09-15/v4/files/web/src/ReportPage.test.tsx": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+    "exchange/r3-intake-client-2026-09-15/v4/whitespace-cure.patch": "7fcebf550f7fe752e7e751c1c55b0b6a9a72bbd36513eb25a10eecb8b57aa5dc",
+    "exchange/r3-intake-client-2026-09-15/v4/files/web/tsconfig.json": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+    "exchange/r3-intake-client-2026-09-15/v4/files/web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "exchange/r3-intake-client-2026-09-15/v4/files/web/vitest.config.mts": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a"
+  },
+  "changed_external_inputs": [],
+  "reviewer_inputs": {
+    "src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "src/reportSubmission.ts": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+    "src/ReportPage.test.tsx": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+    "whitespace.test.tsx": "f3061946884f024302bdaecc016bcd61ebdc1ff1c96d251d604ddcdc8c4d4bc2",
+    "vitest.config.mts": "8bb4de089d5321138a2c6a2669dd21cc2d8c5bf0794c86ebe07af17a09522b53",
+    "tsconfig.json": "77826990537d70c246ce3665d556ae1f008bc817a722a2a91f7aac1560c2d67b",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "run_review.py": "dd3797079e9d20c2a30fdc4113509b3014e047584a14a4665bab3c21391b511b"
+  },
+  "changed_reviewer_inputs": [],
+  "patch_reconstruction": [
+    "web/src/reportSubmission.ts",
+    "web/src/ReportPage.test.tsx"
+  ],
+  "prior16_exact_prefix": true,
+  "page_unchanged": true,
+  "dependency_boundary": "Existing dependency symlink is not read-only enforcement; local config/cache and configLoader=runner; no whole dependency immutability claim."
+}

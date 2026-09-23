@@ -1,0 +1,9 @@
+# Disabled acceptance rehearsal v4
+
+T0 instrument preparation; prospective T2 fictional execution. No target import or execution.
+
+The preserved v3 run has one failed overflow usage expectation. This successor selects only test_acceptance_v4.py: preserve overflow before usage with explicitly unknown counts, and add usage before overflow with reported17/5 retained. Both require actual identity_limit and acceptance refusal. Product source02, SQL, fixtures, original nine regressions and all other tests remain unchanged. Exact test review remains required; source-v2 review continues to govern unchanged products.
+
+The runner changes only its selector hash; all six operational function/class ASTs are unchanged. Preparation, one test module inventory entry and correction/outcome evidence are rebound. Selection remains37 whole modules/four empty initializers,144 SQL and17 exact method IDs. Module digest is c8ac6d0339f0414a4faafde60c4b7c2d13107b2dbdd3c6da3e7c897b072a6c63; SQL digest3840e31782a77a7d1460a682729b5168d49f655b50d1d1d57e94a0c7a133761b. The same240/360-second budgets, selected runtime, ports9878/9890/9891, eleven guards and owned cleanup apply. Earlier READINESS reports retain the complete instrument review and its limits. No terminal-meter source is selected.
+
+Preserve these disabled files. Enabling may change only execution_enabled to true, required_reviews to exactly SOURCE-REVIEW-v2.md, TEST-REVIEW-v4.md and this successor's READINESS.md with final hashes, unmet_prerequisites to [], and runner descriptive docstring plus selector filename/hash. Independent exact enabling check precedes external-hash invocation. No operational/test/source/privilege change belongs to enabling. Saved failures remain failed; no full-platform, production, worker, spend, late-safety or landing claim follows from this bounded rerun.

@@ -1,0 +1,31 @@
+{
+  "tests": 7,
+  "failures": 1,
+  "errors": 2,
+  "observations": {
+    "discovery": {
+      "default_module": 32,
+      "own_class": 10
+    },
+    "missing_card": {
+      "pending_delete_withheld": true,
+      "commit_sqlstate": "23503"
+    },
+    "stale_move": {
+      "sqlstate": "40001",
+      "phantom_last_edge": false
+    }
+  },
+  "seconds": 16.342450791969895,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "owned_worker": "spine-intake-test-pg-4319",
+  "label": "report-origin-v2-review-one-2026-09-15-4319",
+  "container_absent": true,
+  "all_inputs_unchanged": true,
+  "events": [
+    "Absence, port and exact local image verified",
+    "Created spine-intake-test-pg-4319",
+    "Label-checked removal of owned container and volumes"
+  ],
+  "scope": "Own historical component probes, not current deployment or HTTP authority."
+}

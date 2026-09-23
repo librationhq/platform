@@ -1,0 +1,12 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14
+
+ ✓ integration/CuredBoundaries.test.tsx > a sibling background401 cannot steal the campus session-recovery focus 163ms
+ ✓ integration/CuredBoundaries.test.tsx > a guarded quarantine row disappears when the parent revokes the acting identity 61ms
+ ✓ integration/CuredBoundaries.test.tsx > a signed-out background dispatch read leaves another draft focused 7ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  23:17:22
+   Duration  1.15s (transform 171ms, setup 0ms, import 320ms, tests 232ms, environment 503ms)
+

@@ -1,0 +1,12 @@
+
+  VITE v8.2.0  ready in 224 ms
+
+  ➜  Local:   http://127.0.0.1:4177/
+7:15:14 PM [vite] exchange/r6-live-transport-2026-09-14/vite.config.mjs changed, restarting server...
+7:15:14 PM [vite] server restarted.
+7:15:57 PM [vite] (client) page reload index.html
+7:17:38 PM [vite] (client) page reload first-fixture-attempt/index.html
+7:19:09 PM [vite] (client) hmr update /fixture.tsx, /fixture.tsx?transport-v2
+7:19:09 PM [vite] (client) [console.error] You are calling ReactDOMClient.createRoot() on a container that has already been passed to createRoot() before. Instead, call root.render() on the existing root instead if you want to update it.
+7:19:09 PM [vite] (client) hmr invalidate /fixture.tsx?transport-v2 Could not Fast Refresh ("true" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+7:19:09 PM [vite] (client) page reload fixture.tsx

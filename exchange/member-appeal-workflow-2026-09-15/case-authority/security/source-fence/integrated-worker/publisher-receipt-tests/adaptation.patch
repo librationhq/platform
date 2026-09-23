@@ -1,0 +1,215 @@
+--- exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/tests/test_fold_receipts.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py
+@@ -1,5 +1,5 @@
+ """Fictional actual-PG witnesses for exact internal fold outcomes."""
+-from concurrent.futures import ThreadPoolExecutor
++from concurrent.futures import Future
+ from contextlib import contextmanager
+ from dataclasses import replace
+ import json
+@@ -9,24 +9,95 @@
+ from uuid import uuid4
+ 
+ import psycopg
+-from packages.spine.tests import db_util
++from psycopg.conninfo import conninfo_to_dict
+ from packages.spine.store import fold
+ from packages.spine.store.fold_receipts import (
+     FoldBinding, FoldOutcomeWriteFailed, FOLD_OUTCOME_SQLSTATE, resolve_fold_receipt)
+ 
+ 
++# The external reviewed launcher owns this disposable database and schema.
++# No db_util, Docker startup, ambient database URL, or extra database grant.
++_CONFIG = None
++
++
++def configure(admin_dsn, app_dsn):
++    global _CONFIG
++    if _CONFIG is not None:
++        raise RuntimeError('The receipt fixture was already configured.')
++    for dsn, user, password in (
++            (admin_dsn, 'postgres', 'test'),
++            (app_dsn, 'spine_app', 'fictional-integrated-ratification')):
++        actual = conninfo_to_dict(dsn)
++        expected = {'host': '127.0.0.1', 'port': '9857', 'dbname': 'postgres',
++                    'user': user, 'password': password}
++        if actual != expected:
++            raise ValueError('Expected the exact owned loopback receipt fixture DSN.')
++    _CONFIG = (admin_dsn, app_dsn)
++
++
++def _connect(dsn):
++    return psycopg.connect(
++        dsn, autocommit=True, connect_timeout=3,
++        options='-c statement_timeout=16000 -c lock_timeout=13000 '
++                '-c idle_in_transaction_session_timeout=20000')
++
++
++@contextmanager
++def owned_pool(*connections):
++    """One real call per supplied connection, with tracked bounded cleanup."""
++    jobs = []
++    class Pool:
++        def submit(self, function, *args, **kwargs):
++            conn = (getattr(function, '__self__', None)
++                    or (args[0] if args else None))
++            if (not any(conn is item for item in connections)
++                    or any(conn is prior[0] for prior in jobs)):
++                raise ValueError('Fixture job must own one distinct supplied connection.')
++            future = Future()
++            def invoke():
++                if not future.set_running_or_notify_cancel():
++                    return
++                try:
++                    future.set_result(function(*args, **kwargs))
++                except BaseException as exc:
++                    future.set_exception(exc)
++            thread = threading.Thread(target=invoke, daemon=True,
++                                      name='fictional-fold-receipt')
++            jobs.append((conn, future, thread))
++            thread.start()
++            return future
++    try:
++        yield Pool()
++    finally:
++        cancellation_errors = []
++        for conn, future, thread in jobs:
++            if not future.done():
++                future.cancel()
++                try:
++                    conn.cancel_safe(timeout=2)
++                except BaseException as exc:
++                    cancellation_errors.append(type(exc).__name__)
++        deadline = time.monotonic() + 18
++        for conn, future, thread in jobs:
++            thread.join(max(0, deadline - time.monotonic()))
++        if any(thread.is_alive() for _, _, thread in jobs):
++            raise AssertionError('Owned receipt fixture thread did not terminate.')
++        if cancellation_errors:
++            raise AssertionError('Receipt fixture cancellation failed: '
++                                 + ','.join(cancellation_errors))
++
++
+ class FoldReceipts(unittest.TestCase):
+     @classmethod
+     def setUpClass(cls):
+-        db_util.start_db()
+-
+-    @classmethod
+-    def tearDownClass(cls):
+-        db_util.stop_db()
++        if _CONFIG is None:
++            raise RuntimeError('configure(admin_dsn, app_dsn) is required.')
++        if psycopg.pq.version() < 170000:
++            raise RuntimeError('Bounded cancellation requires the qualified libpq >=17.')
+ 
+     def setUp(self):
+         self.tenant = str(uuid4())
+-        self.owner = psycopg.connect(db_util.DSN, autocommit=True)
++        self.owner = _connect(_CONFIG[0])
+         self.addCleanup(self.owner.close)
+         self.owner.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
+         self.owner.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) "
+@@ -39,10 +110,17 @@
+             (self.tenant,)).fetchone()[0])
+ 
+     def connection(self):
+-        conn = psycopg.connect(db_util.DSN, autocommit=True)
+-        conn.execute('SET ROLE spine_app')
+-        conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
+-        return conn
++        conn = _connect(_CONFIG[1])
++        try:
++            role = conn.execute('SELECT current_user,session_user,rolsuper,rolbypassrls '
++                                'FROM pg_roles WHERE rolname=current_user').fetchone()
++            if role != ('spine_app', 'spine_app', False, False):
++                raise AssertionError('Expected the ordinary directly authenticated app role.')
++            conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
++            return conn
++        except BaseException:
++            conn.close()
++            raise
+ 
+     def stage(self, *, card=True, literal='notice.drafted', actor=True, payload=None):
+         cid = self.card if card is True else card
+@@ -253,7 +331,7 @@
+ 
+     def test_changed_source_during_lock_wait_is_folded_current_not_captured(self):
+         b=self.stage()
+-        with self.connection() as worker,ThreadPoolExecutor(max_workers=1) as pool:
++        with self.connection() as worker,owned_pool(worker) as pool:
+             with self.conn.transaction():
+                 self.conn.execute('SELECT 1 FROM spine.event_staging WHERE staging_id=%s FOR UPDATE',
+                                   (b.staging_id,))
+@@ -273,7 +351,7 @@
+         b=self.stage()
+         # spine_app correctly has no DELETE. This controlled owner mutation tests
+         # the actual application's fold against disappearance, without any grant.
+-        with self.connection() as worker,ThreadPoolExecutor(max_workers=1) as pool:
++        with self.connection() as worker,owned_pool(worker) as pool:
+             with self.owner.transaction():
+                 self.owner.execute('SELECT 1 FROM spine.event_staging WHERE staging_id=%s FOR UPDATE',
+                                    (b.staging_id,))
+@@ -286,7 +364,7 @@
+ 
+     def test_two_actual_app_folders_publish_one_outcome_per_source(self):
+         b=self.stage()
+-        with self.connection() as first,self.connection() as second,ThreadPoolExecutor(max_workers=2) as pool:
++        with self.connection() as first,self.connection() as second,owned_pool(first,second) as pool:
+             with self.conn.transaction():
+                 self.conn.execute('SELECT 1 FROM spine.event_staging WHERE staging_id=%s FOR UPDATE',
+                                   (b.staging_id,))
+@@ -308,7 +386,7 @@
+                     entered.set()
+                     if not release.wait(8):raise AssertionError('Fixture release was not signalled')
+                 return result
+-        with self.connection() as worker,self.connection() as writer,ThreadPoolExecutor(max_workers=2) as pool:
++        with self.connection() as worker,self.connection() as writer,owned_pool(worker,writer) as pool:
+             worker.cursor_factory=PausedCursor
+             f1=pool.submit(fold.fold_staging,worker,tenant_id=self.tenant)
+             self.assertTrue(entered.wait(8))
+@@ -495,3 +573,44 @@
+         self.assertEqual(self.count('events'),0)
+         self.assertEqual(self.count('staging_quarantine'),0)
+         self.assertEqual(self.result(b),{'status':'pending'})
++
++
++METHODS = (
++    'test_exact_success_receipts_for_identical_payloads',
++    'test_missing_wrong_actor_literal_subject_and_legacy_are_unavailable',
++    'test_quarantine_is_exact_and_reconciliation_does_not_change_it',
++    'test_actual_null_card_success_and_quarantine_remain_null',
++    'test_explicit_machine_actor_is_not_promoted_or_newly_refused',
++    'test_current_tenant_guard_and_actual_app_rls',
++    'test_outcome_source_and_quarantine_identity_are_immutable',
++    'test_sealed_receipt_survives_raw_cleanup_and_completed_id_cannot_recur',
++    'test_quarantine_binding_cannot_return_after_redaction_or_deletion',
++    'test_privileged_explicit_tenant_sequencer_contract_is_preserved',
++    'test_old_quarantine_origin_cannot_be_backfilled',
++    'test_equal_unrelated_event_cannot_be_attached_and_receipt_fault_rolls_back',
++    'test_quarantine_receipt_fault_rolls_back_original_source',
++    'test_outer_transaction_rollback_does_not_publish_any_outcome',
++    'test_changed_source_during_lock_wait_is_folded_current_not_captured',
++    'test_deleted_source_during_wait_is_not_sealed',
++    'test_two_actual_app_folders_publish_one_outcome_per_source',
++    'test_fold_first_keeps_observed_actor_when_later_raw_edit_waits',
++    'test_source_changes_before_selection_use_the_current_binding',
++    'test_quarantine_initial_binding_is_derived_not_claimed',
++    'test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source',
++    'test_immediate_constraint_override_fails_atomically_and_default_remains_usable',
++    'test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction',
++    'test_nonnull_event_origin_cannot_precede_source_insertion',
++    'test_origin_insert_associates_immediately_and_cannot_commit_uncompleted_source',
++    'test_quarantine_origin_cannot_commit_uncompleted_source',
++    'test_source_cannot_be_recreated_between_origin_and_transaction_completion',
++    'test_completed_staging_identity_cannot_be_reused_by_update',
++    'test_completed_quarantine_identity_cannot_be_reused_by_update',
++    'test_association_query_cancellation_is_not_misreported_as_poison_source',
++)
++
++
++def load_tests(loader, tests, pattern):
++    discovered = set(loader.getTestCaseNames(FoldReceipts))
++    if discovered != set(METHODS) or len(METHODS) != 30:
++        raise RuntimeError('The exact thirty-method receipt inventory changed.')
++    return unittest.TestSuite(FoldReceipts(name) for name in METHODS)

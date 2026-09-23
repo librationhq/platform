@@ -1,0 +1,60 @@
+{
+  "status": "Frozen maker successor; independent reviews required; no landing",
+  "maker": "/root/holds_independent_review_two",
+  "tier": "T0",
+  "cliff": "off-cliff",
+  "bindings": {
+    "source-manifest.json": "f120e061f59df308751fce696b51697b28d7891c142fc43f671c3c919efeacec",
+    "candidate.patch": "b9bad042dfe2a7066ab48a4cca2388b21d7ce7fb8b2da7ef6b13a080fcbf228c",
+    "cumulative.patch": "4b0d6b9baa623df462cb4097b7f1571a751bf3a35e850b8d0ffbc6d5d52f9713"
+  },
+  "preserved_predecessor_bindings": {
+    "source-manifest.json": "e72ed9d49a3f1be1806f9f7df5412f7ec028b76358022cf92595a0b0fcb2562d",
+    "candidate.patch": "176940266940317b10b97424c21800fbe405071a705afe38024efb5a6d747a3d",
+    "reviewer-one/REPORT.md": "e9579efa5ea541338e4f43ab8421b8082f39f4c1f4fa4e369ea59f774804f2a8",
+    "reviewer-one/evidence-manifest.json": "a68f2b5aea1cee9bce6d0b350581c2a6cfb623a71db2e24c945b8d4e83e0dd7f"
+  },
+  "files": {
+    "README.md": "bbbc82280b80f1426614f5b1b2f71338e655a4374fbf8a498aa29384b5840de1",
+    "baseline-transcript.txt": "7bdd86e2afe8258c31d5c036f9c3294998198c1addc8f1a2dd8cc96032bd14eb",
+    "baseline01/discovery.json": "bdda469f20f7f792138a207c79687ed62d0276275373e1832e1d00e28f7aa2cf",
+    "baseline01/inputs.json": "7d65f517ecf36b63bd34b427a8981da86a9de9e1b4124c6698a3d9a70aaf63c9",
+    "baseline01/results.json": "3e6908d92350f2c11735e62bddf9706ce5620bd54515c86b0dde5ec1bd04c2c0",
+    "baseline01/runtime-sources.json": "0acfb5bd4a17debdc5ca09cb16b0c731a9ddc124f4806d1f6330202ee0bd9c29",
+    "baseline01/tests.txt": "12ae3dab079a1118a0ef87e6fc05f7fe65bed1fb1f08a1a6fbbfd9025dadfac9",
+    "candidate-transcript.txt": "b2b94af7950c7419dd23ab99a72e0623f293491b7b256a848c90ab95f575762c",
+    "candidate.patch": "b9bad042dfe2a7066ab48a4cca2388b21d7ce7fb8b2da7ef6b13a080fcbf228c",
+    "candidate01/discovery.json": "bdda469f20f7f792138a207c79687ed62d0276275373e1832e1d00e28f7aa2cf",
+    "candidate01/inputs.json": "540a209b4dd409e5350df0eadc4559549ec91dc321ee3a10ad01c0e1d5a5948a",
+    "candidate01/results.json": "9bd094c932b30aa929c0191f1950f258a96578ed31bf55738cf734d11210a91d",
+    "candidate01/runtime-sources.json": "a5f228c3ddd7e80dc5a9d3a5b543b8e1080441351aacd9096e669f46c7460325",
+    "candidate01/tests.txt": "235bf5c7693b198365fe4570d3d9110ac9f7f82b3ee01c5e06a4e0fa01035cf8",
+    "cumulative.patch": "4b0d6b9baa623df462cb4097b7f1571a751bf3a35e850b8d0ffbc6d5d52f9713",
+    "files/packages/spine/console/quarantine_review.py": "09e943ed76908ddd8f88b6948d5315587d7261eadc934f77dffc64e49385e2eb",
+    "files/packages/spine/tests/test_overflow_error_classification.py": "16bfaccdffc0483a4ecd3999534364f69de3333ec7d38733741f72e6a695eae3",
+    "freeze_candidate.py": "943b7ed43b36db1e9acc6f62ac598d02b32f1a6548299daf6876a8032f3e6d17",
+    "freeze_evidence.py": "416361fe09cc4f01e3dfbd7e40068bf800557d7cd953ba0818503cb8777c7af1",
+    "originals/packages/spine/console/quarantine_review.py": "5003d92443db59619f46c13ea80bd2c809704bc17e9e8c3923bc4aba42509a53",
+    "originals/packages/spine/tests/test_overflow_error_classification.py": "922f9397e83e0325c55073cddfaa7c2481c5250801634c3183c0af56d73328f7",
+    "prepare_runner.py": "acdf82f527920d8cd5b07fb58c681c5212a9cbf48e145ec039712750295d6d3a",
+    "prepare_tests.py": "952ff8cd67486ea3ed5f334cbaa31ff56817d393dcb1f8ecf22c8554ddecf103",
+    "reconstruction-cumulative.txt": "0002f2df82099c0974d872499d0822e3671b2d3f0ba7d459dc475d2cf71ee16b",
+    "reconstruction-cumulative/packages/spine/console/quarantine_review.py": "09e943ed76908ddd8f88b6948d5315587d7261eadc934f77dffc64e49385e2eb",
+    "reconstruction-cumulative/packages/spine/intake/damper.py": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039",
+    "reconstruction-cumulative/packages/spine/tests/test_overflow_error_classification.py": "16bfaccdffc0483a4ecd3999534364f69de3333ec7d38733741f72e6a695eae3",
+    "reconstruction-own.txt": "439b79a90189f445b3aff4dc30f8b9991a6b5001ccf157b0c93735f204b0ab68",
+    "reconstruction-own/packages/spine/console/quarantine_review.py": "09e943ed76908ddd8f88b6948d5315587d7261eadc934f77dffc64e49385e2eb",
+    "reconstruction-own/packages/spine/tests/test_overflow_error_classification.py": "16bfaccdffc0483a4ecd3999534364f69de3333ec7d38733741f72e6a695eae3",
+    "run.py": "a4ab10094a5804b9d034414161ea1cd83c0407b3ad0c89e80fb180d6fe39d375",
+    "run_env.py": "d5e3b154f22ad621e753f07d46b3992b0fed03ae012ff77fd101eafb4d2a480c",
+    "source-manifest.json": "f120e061f59df308751fce696b51697b28d7891c142fc43f671c3c919efeacec",
+    "source-verification.json": "7d33597f4e0c0365e69e8b769e4c73d5d29d8d4d1db0d35d62154aabd8a6943d",
+    "test-addition.py.txt": "40d92924f49d5622675389f060d9fb02efbd8e6e4a8d7c7c13945c20f946328e"
+  },
+  "results": {
+    "baseline": "3 methods;9 expected failure records;0 errors/skips",
+    "candidate": "24 methods pass;0 failures/errors/skips",
+    "discovery": "10 ordinary module tests;unique, no foreign TestCase duplication"
+  },
+  "scope": "Selected62 historical127; own two-target caller cure and cumulative three-target classification delta only."
+}

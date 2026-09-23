@@ -1,0 +1,120 @@
+--- exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/run_db-enabled-v2.py
++++ exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/run_db.py
+@@ -1,4 +1,4 @@
+-"""ENABLED one-tool selective monitoring; source08, test body and clocks unchanged."""
++"""DISABLED actual PostgreSQL wait sampling; source08, original test/clocks unchanged."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION-enabled-v2.json'
+-SELECTION_SHA = '0351cf3af7de52cf1d4224fe4371a9ef4be233d1f0427de3d093a7389c7164ea'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = 'c8b4eb22ab0d60d7ef3c343cadca867d20746ecb630c0ec158aa9e429020a0be'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -74,7 +74,8 @@
+         '015cb243f027bd177fae532e11388edfc7727be8886228c2e62b819330501efc'))
+     products = product_basis['selected_product_modules']
+     extras = {'ratification_fixture_v3','inference_ordered_wire',
+-        'inference_whole_pass_contracts','inference_whole_pass_wire','inference_selective_monitor'}
++        'inference_whole_pass_contracts','inference_whole_pass_wire','inference_selective_monitor',
++        'inference_pg_wait_sampler'}
+     sql_map = prep['schema_setup']
+     fixture = next(item for item in sql_map if item['path'] ==
+         'exchange/inference-whole-pass-2026-09-23/tests/fixture.sql')
+@@ -90,10 +91,20 @@
+             or hashlib.sha256(json.dumps(sql_map,sort_keys=True,separators=(',',':')).encode()).hexdigest() != prep['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(prep['required_selected_modules'],sort_keys=True,separators=(',',':')).encode()).hexdigest() != prep['module_inventory_sha256']):
+         raise RuntimeError('The exact whole-worker sources or SQL composition differ.')
++    predecessor = json.loads(snapshot(ROOT / prep['predecessor_preparation']['path'],
++        prep['predecessor_preparation']['sha256']))
++    if ({name: item for name, item in prep['required_selected_modules'].items()
++            if name != 'inference_pg_wait_sampler'} != predecessor['required_selected_modules']
++            or sql_map != predecessor['schema_setup']
++            or prep['source_bindings'] != predecessor['source_bindings']
++            or prep['test_ids'] != predecessor['test_ids']
++            or selection['wait_observer'] != prep['configuration']['wait_observer']
++            or selection['wait_observer'] != prep['instrument_contract']['wait_observer']):
++        raise RuntimeError('The exact unchanged predecessor selection or observer contract differs.')
+     sql = [bind(item) for item in sql_map]
+     if selection['diagnostic_test_ids'] != ['inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once']:
+         raise RuntimeError('The exact single unchanged diagnostic method differs.')
+-    if (len(imports) != 81 or len(sql) != 160 or prep['module_count'] != 81
++    if (len(imports) != 82 or len(sql) != 160 or prep['module_count'] != 82
+             or prep['schema_count'] != 160 or len(prep['test_ids']) != 1 or prep['method_count'] != 1
+             or len(set(prep['test_ids'])) != 1
+             or selection['test_ids'] != prep['test_ids']
+@@ -198,7 +209,7 @@
+ 
+ def child(runner_sha, prerequisite_sha, port):
+     record = {'passed': False, 'forbidden_calls': [], 'audit_refusals': []}
+-    helper = check = guard = monitor = None
++    helper = check = guard = monitor = wait_sampler = None
+     items, threads_before = [], None
+     started = time.monotonic()
+     try:
+@@ -322,6 +333,16 @@
+                 if frame.f_code is sys.modules['appeal_security_fence']._enter.__code__:
+                     row['admission'] = local['admission']
+                     row['caller'] = frame.f_back.f_code.co_qualname
++                    conn = local['conn']
++                    if type(conn) not in (psycopg.Connection, composition._DeadlineConnection):
++                        raise RuntimeError('Unknown connection type at passive fence PID boundary.')
++                    # Native connection metadata only; no SQL or product helper
++                    # call inside the monitoring callback's suppressed region.
++                    row['connection_closed'] = bool(conn.closed)
++                    row['backend_pid'] = None if conn.closed else conn.info.backend_pid
++                    if row['backend_pid'] is not None and (type(row['backend_pid']) is not int
++                            or row['backend_pid'] <= 0):
++                        raise RuntimeError('Invalid actual backend PID at fence entry.')
+                 if type(local.get('step')) is str:
+                     row['step'] = local['step']
+                 for key in ('steps','stages'):
+@@ -403,8 +424,23 @@
+         if actual != expected:
+             raise RuntimeError('Discovered tests differ from the exact selected identities.')
+         record['test_ids'] = actual
+-        with (OUTPUT / 'tests.txt').open('x') as stream:
+-            result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
++        sampler_module = sys.modules['inference_pg_wait_sampler']
++        constants = dict(target_interval_seconds=sampler_module.INTERVAL_SECONDS,
++            duration_cap_seconds=sampler_module.DURATION_SECONDS, sample_cap=sampler_module.SAMPLE_CAP,
++            rows_per_sample_cap=sampler_module.ROWS_PER_SAMPLE, total_row_cap=sampler_module.TOTAL_ROW_CAP,
++            blocker_cap=sampler_module.BLOCKER_CAP, start_wait_seconds=sampler_module.START_WAIT_SECONDS,
++            stop_join_seconds=sampler_module.STOP_JOIN_SECONDS)
++        if any(selection['wait_observer'][key] != value for key, value in constants.items()):
++            raise RuntimeError('The exact finite wait observer constants differ.')
++        wait_sampler = sampler_module.WaitSampler()
++        try:
++            wait_sampler.start()
++            with (OUTPUT / 'tests.txt').open('x') as stream:
++                result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
++        finally:
++            # End sampling at the actual unittest return, including test-owned
++            # teardown. Existing product-thread cleanup below is unchanged.
++            wait_sampler.stop()
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+@@ -432,6 +468,16 @@
+             record['passed'] = bool(record['passed'] and not record['unexpected_live_threads']
+                 and record['monitoring_intact_through_cleanup'] and record['legacy_observers_absent']
+                 and record['monitoring_removed'])
++        # Recheck after product-thread/monitor cleanup. An earlier cap/error/
++        # failed sampler join stays disqualifying even if the thread later exits.
++        if wait_sampler is not None:
++            observer_alive = wait_sampler.thread.is_alive()
++            record['postgres_wait_observer'] = (wait_sampler.record if not observer_alive else
++                {'unclean_live_observer': True, 'samples_withheld_while_mutating': True})
++            record['postgres_wait_observer_clean'] = wait_sampler.is_clean()
++        else:
++            record['postgres_wait_observer_clean'] = False
++        record['passed'] = bool(record['passed'] and record['postgres_wait_observer_clean'])
+         if check is not None:
+             try:
+                 helper.load_manifest(PREFLIGHT_SHA, RUNTIME_SHA)

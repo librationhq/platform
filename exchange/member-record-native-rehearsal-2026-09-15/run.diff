@@ -1,0 +1,68 @@
+--- exchange/member-record-native-preparation-2026-09-15/run.py
++++ exchange/member-record-native-rehearsal-2026-09-15/run.py
+@@ -460,31 +460,43 @@
+         record["run_error"] = type(exc).__name__
+         record["error_detail"] = str(exc)
+     finally:
+-        drift = [key for key, entry in manifest["inputs"].items()
+-                 if not unchanged(ROOT / entry["path"], entry["sha256"])]
+-        if not unchanged(Path(__file__), manifest["harness_sha256"]):
+-            drift.append("run.py")
+-        if not unchanged(MANIFEST, manifest_hash):
+-            drift.append("runtime-sources.json")
+-        for key, entry in manifest['external_inputs'].items():
+-            if not unchanged(Path(entry['path']), entry['sha256']):
+-                drift.append('external:' + key)
++        drift = []
+         record["input_changes"] = drift
+-        record["owned_worker_absent"] = not may_own
++        record["drift_check_complete"] = False
+         try:
+-            if may_own:
+-                if present(cleanup=True):
+-                    actual = docker("inspect", "--format", "{{index .Config.Labels \"libration.candidate\"}}",
+-                                    name, cleanup=True).stdout.strip()
+-                    if actual != label:
+-                        raise RuntimeError("Worker ownership changed; refusing removal")
+-                    docker("rm", "-f", "-v", name, cleanup=True)
+-                record["owned_worker_absent"] = not present(cleanup=True)
++            for key, entry in manifest["inputs"].items():
++                if not unchanged(ROOT / entry["path"], entry["sha256"]):
++                    drift.append(key)
++            if not unchanged(Path(__file__), manifest["harness_sha256"]):
++                drift.append("run.py")
++            if not unchanged(MANIFEST, manifest_hash):
++                drift.append("runtime-sources.json")
++            for key, entry in manifest['external_inputs'].items():
++                if not unchanged(Path(entry['path']), entry['sha256']):
++                    drift.append('external:' + key)
++            record["drift_check_complete"] = True
+         except BaseException as exc:
+-            record["cleanup_error"] = type(exc).__name__ + ": " + str(exc)
+-        record["seconds"] = time.monotonic() - started
+-        record["successful"] = bool(record["successful"] and not drift and record["owned_worker_absent"])
+-        (output / "results.json").write_text(json.dumps(record, indent=2) + "\n")
++            record["drift_error"] = type(exc).__name__ + ": " + str(exc)
++        finally:
++            # Drift failure or the first TERM/INT during hashing cannot skip
++            # labelled disposal or the final failure record.
++            record["owned_worker_absent"] = not may_own
++            try:
++                if may_own:
++                    if present(cleanup=True):
++                        actual = docker("inspect", "--format", "{{index .Config.Labels \"libration.candidate\"}}",
++                                        name, cleanup=True).stdout.strip()
++                        if actual != label:
++                            raise RuntimeError("Worker ownership changed; refusing removal")
++                        docker("rm", "-f", "-v", name, cleanup=True)
++                    record["owned_worker_absent"] = not present(cleanup=True)
++            except BaseException as exc:
++                record["cleanup_error"] = type(exc).__name__ + ": " + str(exc)
++            finally:
++                record["seconds"] = time.monotonic() - started
++                record["successful"] = bool(record["successful"] and record["drift_check_complete"]
++                                            and not drift and record["owned_worker_absent"])
++                (output / "results.json").write_text(json.dumps(record, indent=2) + "\n")
+     print(json.dumps({k: record[k] for k in ("successful", "suite", "seconds", "input_changes", "owned_worker_absent")}))
+     return 0 if record["successful"] else 1
+ 

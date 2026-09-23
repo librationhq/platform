@@ -1,0 +1,25 @@
+test_pending_update_cannot_reuse_completed_staging_identity (probes.ReceiptReview.test_pending_update_cannot_reuse_completed_staging_identity) ... FAIL
+test_legacy_update_cannot_reuse_deleted_quarantine_identity (probes.ReceiptReview.test_legacy_update_cannot_reuse_deleted_quarantine_identity) ... FAIL
+
+======================================================================
+FAIL: test_pending_update_cannot_reuse_completed_staging_identity (probes.ReceiptReview.test_pending_update_cannot_reuse_completed_staging_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-receipt-engagement-2026-09-15/reviewer-one/probes.py", line 23, in test_pending_update_cannot_reuse_completed_staging_identity
+    with self.assertRaises(psycopg.Error):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+======================================================================
+FAIL: test_legacy_update_cannot_reuse_deleted_quarantine_identity (probes.ReceiptReview.test_legacy_update_cannot_reuse_deleted_quarantine_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-receipt-engagement-2026-09-15/reviewer-one/probes.py", line 39, in test_legacy_update_cannot_reuse_deleted_quarantine_identity
+    with self.assertRaises(psycopg.Error):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+----------------------------------------------------------------------
+Ran 2 tests in 17.293s
+
+FAILED (failures=2)

@@ -1,0 +1,63 @@
+{
+  "run": 4,
+  "success": true,
+  "selected": [
+    "probes.Review.test_a_maintained_five_act_control",
+    "probes.Review.test_b_deferred_reassignment_failure_rolls_back_both_rows_and_events",
+    "probes.Review.test_c_page_campus_wait_expires_before_ack_and_same_intent_recovers",
+    "probes.Review.test_d_foreign_target_and_wrong_assignee_do_not_poison_owned_unit"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 17.40238258393947,
+  "observations": [
+    {
+      "case": "maintained-five-act-control",
+      "passed": true
+    },
+    {
+      "case": "deferred-reassign",
+      "error": [
+        [
+          "23514",
+          "reviewer_reassign_commit"
+        ]
+      ],
+      "status": 500,
+      "old_row_restored": true,
+      "new_row_absent": true,
+      "event_delta_on_failure": 0,
+      "recovery": 200,
+      "recovery_event_delta": 2,
+      "raw_reason_preserved": true
+    },
+    {
+      "case": "page-campus-directory-wait",
+      "actual_blocker": true,
+      "expired_status": 401,
+      "no_ack_before_recovery": true,
+      "recovery": 200,
+      "duplicate": 409
+    },
+    {
+      "case": "flat-foreign-and-own-act-authority",
+      "foreign_prepare_final": [
+        404,
+        404
+      ],
+      "wrong_assignee": 403,
+      "permitted_on_behalf": 200
+    }
+  ],
+  "input_count": 282,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 fictional component, client pool, no transaction proxy/deployment qualification"
+}

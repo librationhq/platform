@@ -1,0 +1,8 @@
+{
+  "scope": "design only; no implementation approval",
+  "artifacts": {
+    "IMPLEMENTATION-DESIGN.md": "e6e392227f5ecd7f9382606c561ceb736c86e199ba0a3661fd5ed77ebe0c4a68",
+    "source-hashes.json": "7546208c109296014d4cc57df46cdca0f6508278e528d9bc394333c79a047607",
+    "search-evidence.txt": "9785ffd53a84be199c947d034e25ed264dbbcda7b79532e97f7db0212cf4c235"
+  }
+}

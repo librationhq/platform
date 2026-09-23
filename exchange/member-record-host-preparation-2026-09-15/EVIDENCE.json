@@ -1,0 +1,40 @@
+{
+  "scope": "Prospective host plus original record body; fictional frontend only",
+  "host_sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401",
+  "body_sha256": "fb72a5e21e20a588831703d8343d70c4ba939d5d6ba6d9d12039a08d59f31092",
+  "input_changes": [],
+  "input_count": 14,
+  "maker_tests": {
+    "baseline04": [
+      30,
+      32
+    ],
+    "candidate05": [
+      32,
+      32
+    ],
+    "types_exit": 0
+  },
+  "independent_reviews": {
+    "one": "37/37, TS0; no host/body authorship",
+    "two": "32/32 plus6 supplementary, TS0; no host/body authorship; prior authorship of unchanged adapter disclosed"
+  },
+  "unestablished": [
+    "Actual HTTP/API/native host composition",
+    "Presentation successor",
+    "Full retained-record rights, retired-source ownership and notice producers",
+    "Applicable wording enactment and landing"
+  ],
+  "artifacts": {
+    "REVIEW-INPUTS.json": "0b17c0aa653e831075d33b2b474c9622e7d5134b335077300850a05e4a6cb5e2",
+    "candidate05/results.json": "148364f2e0ed6b39bf6f0f23efeadbf67f661541be12cc200cf9cf3bac5ce314",
+    "candidate05/vitest.json": "b95ef4b8c337efeeac85215b18af1178a316f1dca86ec7ec4fe5019f722d74b7",
+    "baseline04/results.json": "640d942647bb34a644e73a742b249914a44479d45cfaeef9c036f3bccb6e94a1",
+    "baseline04/vitest.json": "e962be1fcc8113de09bc664a8d5f44ee9652d487003b7f91ead17ba43712950d",
+    "review-one/REVIEW.md": "d46c3e4dfe7500944f9b95b2ff068e36b85c144c4d1a734e4f434382fc4d257c",
+    "review-one/RESULTS.json": "d46bafe7e8e79a6790e906a091824857d022b5413b0c5ef3c0c055237aed70c9",
+    "review-two/REVIEW.md": "a56df56a59fb8b2645a76008d0f60da0b570658fe6974aca62c23e494988e6d6",
+    "review-two/EVIDENCE.json": "c13a26255babf99628d29b3eb15e9bf47e0a07e4fac52b1bc026444b6cf17997",
+    "README.md": "8edfaa0323a99532ee29840cf272428c6c9f9269cce5cd4fd22543566839c7f0"
+  }
+}

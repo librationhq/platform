@@ -1,0 +1,79 @@
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -1918,7 +1918,7 @@
+     try:
+         with tenant_connection(tenant_id) as conn:
+             try:
+-                return resolve_restore_reach_task(
++                result = resolve_restore_reach_task(
+                     conn, tenant_id=tenant_id, task_id=str(task_id),
+                     resolver_ref=operator.handle, reason=body.reason,
+                     review_commitment=body.review_commitment,
+@@ -1927,6 +1927,11 @@
+                     review_reauthorize=lambda: (
+                         _whoami(_require_operator_in_transaction(conn, session_cookie)).model_dump(),
+                         _session_secret()))
++                # Staging the claim can wait after the review callback. Keep
++                # task and claim provisional until this same cookie is checked
++                # again inside their still-open tenant transaction.
++                _require_operator_in_transaction(conn, session_cookie)
++                return result
+             except (LookupError, PermissionError, ValueError):
+                 # A target or directory refusal can precede the helper's
+                 # normal callback after a wait. Its savepoint has unwound;
+--- a/packages/spine/tests/test_restore_reach_transactions.py
++++ b/packages/spine/tests/test_restore_reach_transactions.py
+@@ -107,7 +107,7 @@
+             self.assertEqual(self._close(task, review).status_code, 409)
+             self.assertEqual(len(self._staged(task)), 1)
+ 
+-    def _wait(self, task, review, blocker, *, expires=False, prepare=False):
++    def _wait(self, task, review, blocker, *, expires=False, prepare=False, expected_query=None):
+         opened, entered, clock = [], Event(), [time.time()]
+         owner, verify = console_api.tenant_connection, session._verify_token
+         @contextmanager
+@@ -134,6 +134,12 @@
+                         (opened[0].info.backend_pid,)).fetchone()[0]: break
+                     time.sleep(.01)
+                 else: self.fail('Request did not reach the actual PostgreSQL lock wait')
++                if expected_query is not None:
++                    query = self.conn.execute('SELECT query FROM pg_stat_activity WHERE pid=%s',
++                        (opened[0].info.backend_pid,)).fetchone()[0]
++                    self.assertIn(expected_query, query)
++                    observations.append({'case': self.id(), 'blocked_query': query,
++                                         'expires_after_wait': expires})
+                 if expires: clock[0] += session.SESSION_TTL_SECONDS + 1
+             finally: blocker.commit()
+             return future.result(timeout=8)
+@@ -255,3 +261,31 @@
+                 self.assertEqual(len(self._staged(task)), 1)
+                 observations.append({'case': 'deferred-error', 'caught': caught, 'body_completed_before_commit': True,
+                     'failure_http': 500, 'recovery_http': 200, 'recovery_events': 1})
++
++
++    def test_session_expiring_during_claim_insert_keeps_task_open_and_retryable(self):
++        with self._pooled() as (pool, timeout, backend):
++            for expires in (False, True):
++                with self.subTest(expires=expires):
++                    self._sign_in()
++                    task = self._task()
++                    review = self._review(task)
++                    with psycopg.connect(db_util.DSN, autocommit=True) as blocker:
++                        blocker.execute('BEGIN')
++                        blocker.execute("SELECT literal FROM spine.event_literals "
++                            "WHERE literal='restore_reach.resolved' FOR UPDATE")
++                        response = self._wait(task, review, blocker, expires=expires,
++                            expected_query='INSERT INTO spine.event_staging')
++                    self._clean(pool, timeout, backend)
++                    self.assertEqual(response.status_code, 401 if expires else 200, response.text)
++                    if expires:
++                        self.assertEqual(response.json(), {'detail': session._UNWITNESSED.detail})
++                        self._unchanged(task)
++                        self._sign_in()
++                        renewed = self._review(task, review['reason'])
++                        recovery = self._close(task, renewed)
++                        self.assertEqual(recovery.status_code, 200, recovery.text)
++                        self.assertEqual(self._close(task, renewed).status_code, 409)
++                    self.assertEqual(self._task_row(task)[1:], (review['actor']['handle'], review['reason']))
++                    self.assertEqual(len(self._staged(task)), 1)
++                    self._clean(pool, timeout, backend)

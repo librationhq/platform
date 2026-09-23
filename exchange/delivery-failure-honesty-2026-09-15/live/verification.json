@@ -1,0 +1,76 @@
+{
+  "status": "bounded native read truthfulness established; reload-focus P2 remains",
+  "clients": {
+    "candidate-work": {
+      "manifest": "6e0fd6df0c60e27c4ef85924f763e0adac647de2462724bc82c4372bec120569",
+      "files": 58
+    },
+    "read-error-v2": {
+      "manifest": "feead8950e182df806b5e02f94f6f006dc73545dc8c54fcdf43335c452c4f52d",
+      "files": 59
+    }
+  },
+  "server_sources": 31,
+  "runtime_schema_inputs_reverified": 253,
+  "actual_reads": 18,
+  "injected_outages": 2,
+  "product_posts": [
+    {
+      "method": "POST",
+      "path": "/api/console/session/login",
+      "status": 200
+    }
+  ],
+  "count_delta": {
+    "cards": 0,
+    "audiences": 0,
+    "notices": 0,
+    "delivery_projections": 0,
+    "event_staging": 1,
+    "events": 0,
+    "outbox": 0,
+    "escalation_tasks": 0
+  },
+  "browser_tabs_closed": [
+    14,
+    15,
+    16
+  ],
+  "api_exit": 0,
+  "vite_exits": [
+    130,
+    130
+  ],
+  "cleanup": "owned database absent",
+  "remaining": [
+    "reload button focus lost through loading",
+    "whole-client accessibility and visual qualification",
+    "reserved enactment and full oracle"
+  ],
+  "evidence": {
+    "README.md": "57959aef7d0b8432a4d13c4988f0552bac3e4cadd68c35414cdd14e0faa22afb",
+    "verify.py": "9c1ede677e90046ff37fef704fff980f20f5e43b5d0d77ecddbd231b2c06da2d",
+    "server.py": "1247ad144174079b03e887c7bc891e69dc2f49389310fe8288b260e05aecdd31",
+    "control.py": "31bde25123536ff213c032c9d09c3e8bc827a94df7bb6d17013016412ccb196c",
+    "live-main.tsx": "f6a1ea42dced5fea0d47b8dd192784ccece067ff52a29d9e48af8bac446ba05c",
+    "live.html": "70fff63c441e2a4cec41ea261b4494ecd4efc0f76a54454b3b897224867d941f",
+    "vite.config.mjs": "633ffcf0b4169342e369130b1f35d8c6c49341aededf1b0fa677c241ecf7d723",
+    "vite-v2.config.mjs": "1d68c43d3c43bf28979c20ee7728f60e7f14f33dbd951967c726620b20d3e620",
+    "seed.json": "2ed0b1cfd48969d0e6df70283605e5a23e9fbd5eb958f382193228ea9ffe9009",
+    "phase-boundary.json": "bcb479c009fb34765bd35c52d9277a6c56e9a5e35545fa4eb5e37764b7ad3a36",
+    "requests.jsonl": "4abdc72089bd1f39d1dab00c15a4669173a6a6346a3c6e4bcefede5360ceaa60",
+    "controls.jsonl": "a0b23e516214be88f5fc6a3ba18629de5393004bfc737796f03595e61e2688f0",
+    "actual-reads.jsonl": "96778b5f2d0b71929da6fd3b6dbc25736959a9b29700e1a2f69ddc09303ca10b",
+    "browser-reads.jsonl": "fb3f65546bf4b96f2815068ee7ab28b8457d9c562e0624ce05a71f676246d1f2",
+    "server-log.txt": "24cf7d2461f10cc8b3c1919eabaefa7436499c7bd4f581306863a469e17e943b",
+    "vite-log.txt": "995759e4ff6a00d44417581ed2222ec0d627462947b098d5931304562f657f93",
+    "vite-v2-log.txt": "ce03bad81d603ea4a375869de0f640e0257a8112824352cbb4a76f0a75674213",
+    "final-database-counts.json": "a0af5d050cc9b92b86c032a0338ecd4162efc43c8442079893400dba129be783",
+    "runtime-bindings.json": "688e766136328dc51ca10d16f7ea1d30d1a83492c4bc1a2ef4e39f860ae136b2",
+    "vite-sandbox-first.txt": "d126c615b1e1388b80790544bde8dba8fd3a7e40220c116d4be1ac362d9e45e6",
+    "vite-sandbox-listen.txt": "5d45e9c60eb8d07c5e00b1a3cd356a48fa60013118874d5e41d4b8fe112f5bb9",
+    "attempt-one/server.py": "8b385b3e38c1bff32a892143b63b33692fb3d88ca808daae2de8b527f6b5c3a8",
+    "attempt-one/server-log.txt": "d9e4a900dbb83306f79d91e674237d525fd7dd746b0af1be37288e536e997685",
+    "attempt-one/runtime-bindings.json": "688e766136328dc51ca10d16f7ea1d30d1a83492c4bc1a2ef4e39f860ae136b2"
+  }
+}

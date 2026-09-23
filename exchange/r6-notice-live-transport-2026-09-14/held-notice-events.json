@@ -1,0 +1,14 @@
+[
+  {
+    "stage": "notice lock held",
+    "row": [
+      "679f02d0-a2ec-4ccd-ae29-128aabb4f49e",
+      "draft",
+      "ops-lead"
+    ]
+  },
+  {
+    "stage": "owner changed and lock released",
+    "notice_id": "679f02d0-a2ec-4ccd-ae29-128aabb4f49e"
+  }
+]

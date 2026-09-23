@@ -1,0 +1,80 @@
+{
+  "carried-types": {
+    "exit_code": 0,
+    "seconds": 1.2041040409822017,
+    "command": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+      "--project",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-one/candidate07/web/tsconfig.json"
+    ]
+  },
+  "carried-tests": {
+    "exit_code": 0,
+    "seconds": 1.8773036249913275,
+    "command": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+      "run",
+      "--configLoader",
+      "runner",
+      "--config",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-one/candidate07/web/vitest.config.mts",
+      "--root",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-one/candidate07/web",
+      "--reporter=verbose"
+    ]
+  },
+  "independent-types": {
+    "exit_code": 0,
+    "seconds": 0.7675850840751082,
+    "command": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+      "--project",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-one/candidate07/web/tsconfig.independent.json"
+    ]
+  },
+  "independent-tests": {
+    "exit_code": 0,
+    "seconds": 0.9400277499807999,
+    "command": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+      "run",
+      "--configLoader",
+      "runner",
+      "--config",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-one/candidate07/web/vitest.independent.config.mts",
+      "--root",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-one/candidate07/web",
+      "--reporter=verbose"
+    ]
+  },
+  "successor-types": {
+    "exit_code": 0,
+    "seconds": 0.6100205420516431,
+    "command": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+      "--project",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-one/candidate07/web/tsconfig.successor.json"
+    ]
+  },
+  "successor-tests": {
+    "exit_code": 0,
+    "seconds": 0.8072776660555974,
+    "command": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+      "run",
+      "--configLoader",
+      "runner",
+      "--config",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-one/candidate07/web/vitest.successor.config.mts",
+      "--root",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-one/candidate07/web",
+      "--reporter=verbose"
+    ]
+  }
+}

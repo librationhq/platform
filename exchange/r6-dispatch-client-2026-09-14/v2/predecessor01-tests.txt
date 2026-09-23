@@ -1,0 +1,2157 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v2/overlays/predecessor01/web
+
+ ↓ src/console/Dispatch.test.tsx > baseline behavioral regressions > hides a cached campus lane immediately on logout
+ ↓ src/console/Dispatch.test.tsx > baseline behavioral regressions > rejects fractional minutes before any review or act
+ ↓ src/console/Dispatch.test.tsx > baseline behavioral regressions > pointer down without release never performs a final act
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > paints no loading fiction
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: null
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"pages":[]}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"assignments":[]}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: false
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 401 out of calm
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 503 out of calm
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > shows calm only for both empty arrays and no unknown act
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > renders complete rows, stale only from the server mark, and no acting controls without a seat
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > page_ack opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > assignment_ack opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > assign opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > pointer down, waiting, and Enter in an input cannot commit
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "0"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "-1"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1.9"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "30tail"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1e3"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "525601"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "9007199254740993"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes ""
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes " 30 "
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 1
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 525600
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf requires visible reason while other acts have none
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign requires visible reason while other acts have none
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > Back to edit sends no final act; back preserves and cancel clears reason
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > Cancel review sends no final act; back preserves and cancel clears reason
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates a reviewed proposal even when text changes back
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity operator_id changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity handle changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity display_name changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity tenant_id changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity seat changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > focuses preparation status with Cancel next and ignores its late response after cancellation
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 revokes every cached/review control and focuses the existing admission 108ms
+   → expected '1 page unanswered · a named answer is…' not to contain 'oncall-night'
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 revokes every cached/review control and focuses the existing admission 51ms
+   → expected 'This attempt was refused. signed out …' not to contain 'oncall-night'
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > an old-visit prepare 401 cannot revoke the current visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > an old-visit confirm 401 cannot revoke the current visit
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > A to B to A is a fresh visit that an older successful callback cannot refresh or focus 59ms
+   → expected 4 to be 3 // Object.is equality
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > A to B to A does not let the first A visit revoke the later A visit
+ × src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review page acknowledgment preparation restores the enabled native opener when no edit field exists 1091ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"reviewconfirm"[39m
+      [36m>[39m
+        [36m<div />[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"fill"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReview page acknowledgment[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 prevents an older pending GET from restoring private data 1055ms
+   → expected 'Case eeeeeeee-0000-4000-8000-00000000…' to match /no operator is signed in|signed out/
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+          [33mclass[39m=[32m"dispatch"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escactstatus"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtabindex[39m=[32m"-1"[39m
+          [36m>[39m
+            [0mCase eeeeeeee-0000-4000-8000-000000000001 reassigned by Dean Rivera (dean-rivera). New assignment: dddddddd-0000-4000-8000-000000000002.[0m
+            [0m The dispatch record is being reloaded.[0m
+          [36m</p>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 prevents an older pending GET from restoring private data 80ms
+   → expected 'This attempt was refused. signed out …' not to contain 'oncall-night'
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a successful late sibling after a current 401 cannot refetch or clear revocation 80ms
+   → expected 2 to be 1 // Object.is equality
+ × src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review assignment acknowledgment preparation restores the enabled native opener when no edit field exists 1014ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"reviewconfirm"[39m
+      [36m>[39m
+        [36m<div />[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"fill"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReview assignment acknowledgment[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > discards a review response when the proposal changed during preparation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > issues only one preparation for simultaneous opener activations
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > synchronously latches final activation and retains a definite refusal until a fresh review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > an exception after submission stays unknown and cannot be retried after cancellation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > can cancel a pending preparation; its late result cannot replace a new review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > keeps focus on pending review status with cancellation next in reading order
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the refused result before recovery controls without authorizing another try
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the uncertain result before recovery controls without authorizing another try
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > never treats becoming ineligible during review as fresh authority
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending page_ack review returns focus to its enabled native opener without a final POST 1024ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+          [33mclass[39m=[32m"dispatch"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0m1 page unanswered · a named answer is owed[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esc"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esckick"[39m
+              [36m>[39m
+                [0munanswered[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwho"[39m
+              [36m>[39m
+                [0mescalation_task[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escmeta"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mffffffff-0000-4000-8000-000000000001[0m
+                [36m</span>[39m
+                [0m · card [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0meeeeeeee-0000-4000-8000-000000000001[0m
+                [36m</span>[39m
+                [0m · [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mseam[0m
+                [36m</span>[39m
+                [0m → [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0moncall-night[0m
+                [36m</span>[39m
+                [0m · sent [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0m10h[0m
+                [36m</span>[39m
+                [0m · [0m
+                [0mack overdue[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div />[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview page acknowledgment[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0m1 assigned · awaiting acknowledgment[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esc"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esckick"[39m
+              [36m>[39m
+                [0massigned · unacknowledged[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwho"[39m
+              [36m>[39m
+                [0meeeeeeee-0000-4000-8000-000000000001[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escmeta"[39m
+              [36m>[39m
+                [0m→ [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mfacilities-day[0m
+                [36m</span>[39m
+                [0m · assigned [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0m10h[0m
+                [36m</span>[39m
+                [0m · [0m
+                [0mack overdue[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div>[39m
+                    [36m<p[39m
+                      [33mclass[39m=[32m"escmeta"[39m
+                    [36m>[39m
+                      [0mAn acknowledgment is the assignee's own act — and [0m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"mono"[39m
+                      [36m>[39m
+                        [0mfacilities-day[0m
+                      [36m</span>[39m
+                      [0m is not at this seat.[0m
+                    [36m</p>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [36m>[39m
+                      [0mWhy you are closing this for facilities-day, in your words[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                      [33mmaxlength[39m=[32m"2000"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</div>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview acknowledgment closure[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                    [36m>[39m
+                      [0mThe seat that takes it now[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                      [33mmaxlength[39m=[32m"64"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                    [36m>[39m
+                      [0mMinutes allowed to acknowledge[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m"30"[39m
+                    [36m/>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [36m>[39m
+                      [0mWhy this passes to another seat, in your words[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                      [33mmaxlength[39m=[32m"2000"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</div>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview reassignment[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0massign a case[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--card"[39m
+                  [36m>[39m
+                    [0mThe card to assign, by its id[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--card"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--seat"[39m
+                  [36m>[39m
+                    [0mThe seat that takes it[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--seat"[39m
+                    [33mmaxlength[39m=[32m"64"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--minutes"[39m
+                  [36m>[39m
+                    [0mMinutes allowed to acknowledge[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--minutes"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m"30"[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview assignment[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending assignment_ack review returns focus to its enabled native opener without a final POST 1025ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+          [33mclass[39m=[32m"dispatch"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0m1 page unanswered · a named answer is owed[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esc"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esckick"[39m
+              [36m>[39m
+                [0munanswered[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwho"[39m
+              [36m>[39m
+                [0mescalation_task[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escmeta"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mffffffff-0000-4000-8000-000000000001[0m
+                [36m</span>[39m
+                [0m · card [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0meeeeeeee-0000-4000-8000-000000000001[0m
+                [36m</span>[39m
+                [0m · [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mseam[0m
+                [36m</span>[39m
+                [0m → [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0moncall-night[0m
+                [36m</span>[39m
+                [0m · sent [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0m10h[0m
+                [36m</span>[39m
+                [0m · [0m
+                [0mack overdue[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div />[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview page acknowledgment[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0m1 assigned · awaiting acknowledgment[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esc"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esckick"[39m
+              [36m>[39m
+                [0massigned · unacknowledged[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwho"[39m
+              [36m>[39m
+                [0meeeeeeee-0000-4000-8000-000000000001[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escmeta"[39m
+              [36m>[39m
+                [0m→ [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mdean-rivera[0m
+                [36m</span>[39m
+                [0m · assigned [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0m10h[0m
+                [36m</span>[39m
+                [0m · [0m
+                [0mack overdue[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div />[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview assignment acknowledgment[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                    [36m>[39m
+                      [0mThe seat that takes it now[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                      [33mmaxlength[39m=[32m"64"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                    [36m>[39m
+                      [0mMinutes allowed to acknowledge[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m"30"[39m
+                    [36m/>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [36m>[39m
+                      [0mWhy this passes to another seat, in your words[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                      [33mmaxlength[39m=[32m"2000"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</div>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview reassignment[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0massign a case[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--card"[39m
+                  [36m>[39m
+                    [0mThe card to assign, by its id[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--card"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--seat"[39m
+                  [36m>[39m
+                    [0mThe seat that takes it[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--seat"[39m
+                    [33mmaxlength[39m=[32m"64"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--minutes"[39m
+                  [36m>[39m
+                    [0mMinutes allowed to acknowledge[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--minutes"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m"30"[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview assignment[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > preserves the application refusal explanation without displaying parser internals
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps unknown status and its no-retry latch through a sibling reread failure
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refetches a prior 401 when the signed-in seat arrives
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > logout immediately hides cached rows and a late successful act under the old seat
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > ignores an old-campus read that answers after a new-campus read
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains the same-campus unknown lock for another operator while redacting the original actor
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > redacts retained statuses when the current lane read actually returns 401 95ms
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > assignment_ack refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > on_behalf refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > assign refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reassign refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reviews an existing unassigned placeholder and requires its exact resulting assignment id
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a changed relative-minute proposal before final confirmation
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > accepts equivalent UTC spellings without discarding microseconds
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a one-microsecond change that Date parsing would collapse
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: actor
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: target
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: reason
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible sent date
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible deadline
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible stale mark
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: commitment
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment assigned_at
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment ack_deadline
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: null
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"cccccccc-0000-4000-8000-000000000001","acknowledged_by":"someone-else"}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"dddddddd-0000-4000-8000-000000000002","acknowledged_by":"dean-rivera"}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 403 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 404 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 409 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 422 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > focuses persistent exact completion even when reread fails
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after operator_id changes cannot disturb or disclose into the new visit 38ms
+   → expected false to be true // Object.is equality
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after handle changes cannot disturb or disclose into the new visit 41ms
+   → expected false to be true // Object.is equality
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after display_name changes cannot disturb or disclose into the new visit 39ms
+   → expected false to be true // Object.is equality
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after tenant_id changes cannot disturb or disclose into the new visit 39ms
+   → expected false to be true // Object.is equality
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after seat changes cannot disturb or disclose into the new visit 37ms
+   → expected false to be true // Object.is equality
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a pending page attempt or allow retry
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a uncertain page attempt or allow retry
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains a late unknown result after a sibling removes its row, without calling disappearance success
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps the normal review free from automatic accessibility violations
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2024-02-29T23:59:59.123456+05:30
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2000-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2026-09-14T00:00:00-23:59
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2024-02-30T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 1900-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T24:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:60Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:00+24:00
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 15 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 revokes every cached/review control and focuses the existing admission
+AssertionError: expected '1 page unanswered · a named answer is…' not to contain 'oncall-night'
+
+Expected: "oncall-night"
+Received: "1 page unanswered · a named answer is owedunansweredescalation_taskffffffff-0000-4000-8000-000000000001 · card eeeeeeee-0000-4000-8000-000000000001 · seam → oncall-night · sent 10h · ack overdueThe review is unavailable. signed outReview page acknowledgment1 assigned · awaiting acknowledgmentassigned · unacknowledgedeeeeeeee-0000-4000-8000-000000000001→ facilities-day · assigned 10h · ack overdueAn acknowledgment is the assignee's own act — and facilities-day is not at this seat.Why you are closing this for facilities-day, in your wordsReview acknowledgment closureThe seat that takes it nowMinutes allowed to acknowledgeWhy this passes to another seat, in your wordsReview reassignmentassign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment"
+
+ ❯ src/console/Dispatch.test.tsx:207:42
+    205|     if (stage === 'confirm') fireEvent.click(await ui.findByRole('butt…
+    206|     await waitFor(() => expect(ui.container.textContent).toMatch(/no o…
+    207|     expect(ui.container.textContent).not.toContain('oncall-night'); ex…
+       |                                          ^
+    208|     expect(ui.container.textContent).toContain('no operator is signed …
+    209|     expect(ui.queryAllByRole('button')).toHaveLength(0)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/15]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 revokes every cached/review control and focuses the existing admission
+AssertionError: expected 'This attempt was refused. signed out …' not to contain 'oncall-night'
+
+Expected: "oncall-night"
+Received: "This attempt was refused. signed out Return to editing and review the current record before confirming again.1 page unanswered · a named answer is owedunansweredescalation_taskffffffff-0000-4000-8000-000000000001 · card eeeeeeee-0000-4000-8000-000000000001 · seam → oncall-night · sent 10h · ack overdueReview page acknowledgmentReview page acknowledgmentActing asDean Rivera (dean-rivera) · Example Campus · Dean RiveraPagecccccccc-0000-4000-8000-000000000001Subjectescalation_task · ffffffff-0000-4000-8000-000000000001Cardeeeeeeee-0000-4000-8000-000000000001Contact and channeloncall-night · seamSent2026-09-14T09:00:00.123456+05:30Acknowledgment deadline2026-09-14T10:00:00+05:30Stale markNoneAcknowledgedNoThe page stops waiting.an answer by name — never the breach beneath it closedThis attempt was refused. signed out Return to editing and review the current record before confirming again.Back to editCancel reviewAcknowledge this pageby Dean Rivera (dean-rivera)1 assigned · awaiting acknowledgmentassigned · unacknowledgedeeeeeeee-0000-4000-8000-000000000001→ facilities-day · assigned 10h · ack overdueAn acknowledgment is the assignee's own act — and facilities-day is not at this seat.Why you are closing this for facilities-day, in your wordsReview acknowledgment closureThe seat that takes it nowMinutes allowed to acknowledgeWhy this passes to another seat, in your wordsReview reassignmentassign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment"
+
+ ❯ src/console/Dispatch.test.tsx:207:42
+    205|     if (stage === 'confirm') fireEvent.click(await ui.findByRole('butt…
+    206|     await waitFor(() => expect(ui.container.textContent).toMatch(/no o…
+    207|     expect(ui.container.textContent).not.toContain('oncall-night'); ex…
+       |                                          ^
+    208|     expect(ui.container.textContent).toContain('no operator is signed …
+    209|     expect(ui.queryAllByRole('button')).toHaveLength(0)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/15]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > A to B to A is a fresh visit that an older successful callback cannot refresh or focus
+AssertionError: expected 4 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 4
+
+ ❯ src/console/Dispatch.test.tsx:235:19
+    233|     fireEvent.change(input, { target: { value: CARD } }); input.focus()
+    234|     await act(async () => pending.resolve(response(receipt('page_ack')…
+    235|     expect(reads).toBe(3); expect(input.isConnected).toBe(true); expec…
+       |                   ^
+    236|     expect(ui.container.textContent).not.toContain(`Page ${PAGE} ackno…
+    237|     expect((ui.getByRole('button', { name: names.page_ack[0] }) as HTM…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/15]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 prevents an older pending GET from restoring private data
+AssertionError: expected 'Case eeeeeeee-0000-4000-8000-00000000…' to match /no operator is signed in|signed out/
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+          [33mclass[39m=[32m"dispatch"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escactstatus"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtabindex[39m=[32m"-1"[39m
+          [36m>[39m
+            [0mCase eeeeeeee-0000-4000-8000-000000000001 reassigned by Dean Rivera (dean-rivera). New assignment: dddddddd-0000-4000-8000-000000000002.[0m
+            [0m The dispatch record is being reloaded.[0m
+          [36m</p>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected:
+/no operator is signed in|signed out/
+
++ Received:
+"Case eeeeeeee-0000-4000-8000-000000000001 reassigned by Dean Rivera (dean-rivera). New assignment: dddddddd-0000-4000-8000-000000000002. The dispatch record is being reloaded."
+
+ ❯ src/console/Dispatch.test.tsx:262:58
+    260|     await waitFor(() => expect(reads).toBe(2))
+    261|     await act(async () => unauthorized.resolve(response({ detail: 'sig…
+    262|     await waitFor(() => expect(ui.container.textContent).toMatch(/no o…
+       |                                                          ^
+    263|     await act(async () => reread.resolve(response(lane())))
+    264|     expect(ui.container.textContent).not.toContain('oncall-night'); ex…
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/15]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 prevents an older pending GET from restoring private data
+AssertionError: expected 'This attempt was refused. signed out …' not to contain 'oncall-night'
+
+Expected: "oncall-night"
+Received: "This attempt was refused. signed out Return to editing and review the current record before confirming again.Case eeeeeeee-0000-4000-8000-000000000001 reassigned by Dean Rivera (dean-rivera). New assignment: dddddddd-0000-4000-8000-000000000002. The dispatch record was reloaded.1 page unanswered · a named answer is owedunansweredescalation_taskffffffff-0000-4000-8000-000000000001 · card eeeeeeee-0000-4000-8000-000000000001 · seam → oncall-night · sent 10h · ack overdueReview page acknowledgment1 assigned · awaiting acknowledgmentassigned · unacknowledgedeeeeeeee-0000-4000-8000-000000000001→ facilities-day · assigned 10h · ack overdueAn acknowledgment is the assignee's own act — and facilities-day is not at this seat.Why you are closing this for facilities-day, in your wordsReview acknowledgment closureThe seat that takes it nowMinutes allowed to acknowledgeWhy this passes to another seat, in your wordsReview reassignmentCase eeeeeeee-0000-4000-8000-000000000001 reassigned by Dean Rivera (dean-rivera). New assignment: dddddddd-0000-4000-8000-000000000002.assign a caseThe card to assign, by its idThe seat that takes itMinutes allowed to acknowledgeReview assignment"
+
+ ❯ src/console/Dispatch.test.tsx:264:42
+    262|     await waitFor(() => expect(ui.container.textContent).toMatch(/no o…
+    263|     await act(async () => reread.resolve(response(lane())))
+    264|     expect(ui.container.textContent).not.toContain('oncall-night'); ex…
+       |                                          ^
+    265|     expect(reads).toBe(2)
+    266|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/15]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a successful late sibling after a current 401 cannot refetch or clear revocation
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ src/console/Dispatch.test.tsx:274:19
+    272|     await waitFor(() => expect(ui.container.textContent).toMatch(/no o…
+    273|     await act(async () => sibling.resolve(response(receipt('reassign')…
+    274|     expect(reads).toBe(1); expect(ui.queryAllByRole('button')).toHaveL…
+       |                   ^
+    275|     expect(document.activeElement?.textContent).toContain('no operator…
+    276|     ui.rerender(<main className="console"><Dispatch seat={{ ...SEAT }}…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/15]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending page_ack review returns focus to its enabled native opener without a final POST
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+          [33mclass[39m=[32m"dispatch"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0m1 page unanswered · a named answer is owed[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esc"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esckick"[39m
+              [36m>[39m
+                [0munanswered[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwho"[39m
+              [36m>[39m
+                [0mescalation_task[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escmeta"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mffffffff-0000-4000-8000-000000000001[0m
+                [36m</span>[39m
+                [0m · card [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0meeeeeeee-0000-4000-8000-000000000001[0m
+                [36m</span>[39m
+                [0m · [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mseam[0m
+                [36m</span>[39m
+                [0m → [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0moncall-night[0m
+                [36m</span>[39m
+                [0m · sent [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0m10h[0m
+                [36m</span>[39m
+                [0m · [0m
+                [0mack overdue[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div />[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview page acknowledgment[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0m1 assigned · awaiting acknowledgment[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esc"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esckick"[39m
+              [36m>[39m
+                [0massigned · unacknowledged[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwho"[39m
+              [36m>[39m
+                [0meeeeeeee-0000-4000-8000-000000000001[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escmeta"[39m
+              [36m>[39m
+                [0m→ [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mfacilities-day[0m
+                [36m</span>[39m
+                [0m · assigned [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0m10h[0m
+                [36m</span>[39m
+                [0m · [0m
+                [0mack overdue[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div>[39m
+                    [36m<p[39m
+                      [33mclass[39m=[32m"escmeta"[39m
+                    [36m>[39m
+                      [0mAn acknowledgment is the assignee's own act — and [0m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"mono"[39m
+                      [36m>[39m
+                        [0mfacilities-day[0m
+                      [36m</span>[39m
+                      [0m is not at this seat.[0m
+                    [36m</p>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [36m>[39m
+                      [0mWhy you are closing this for facilities-day, in your words[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"on_behalf-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                      [33mmaxlength[39m=[32m"2000"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</div>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview acknowledgment closure[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                    [36m>[39m
+                      [0mThe seat that takes it now[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                      [33mmaxlength[39m=[32m"64"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                    [36m>[39m
+                      [0mMinutes allowed to acknowledge[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m"30"[39m
+                    [36m/>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [36m>[39m
+                      [0mWhy this passes to another seat, in your words[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                      [33mmaxlength[39m=[32m"2000"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</div>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview reassignment[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0massign a case[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--card"[39m
+                  [36m>[39m
+                    [0mThe card to assign, by its id[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--card"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--seat"[39m
+                  [36m>[39m
+                    [0mThe seat that takes it[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--seat"[39m
+                    [33mmaxlength[39m=[32m"64"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--minutes"[39m
+                  [36m>[39m
+                    [0mMinutes allowed to acknowledge[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--minutes"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m"30"[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview assignment[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main
++       class="console"
++     >
++       <section
++         aria-label="Dispatch — pages and assignments"
++         class="dispatch"
++       >
++         <div
++           class="card esccard"
++         >
++           <div
++             class="escwhat"
++           >
++             1 page unanswered · a named answer is owed
++           </div>
++           <div
++             class="esc"
++           >
++             <div
++               class="esckick"
++             >
++               unanswered
++             </div>
++             <div
++               class="escwho"
++             >
++               escalation_task
++             </div>
++             <div
++               class="escmeta"
++             >
++               <span
++                 class="mono"
++               >
++                 ffffffff-0000-4000-8000-000000000001
++               </span>
++                · card 
++               <span
++                 class="mono"
++               >
++                 eeeeeeee-0000-4000-8000-000000000001
++               </span>
++                · 
++               <span
++                 class="mono"
++               >
++                 seam
++               </span>
++                → 
++               <span
++                 class="mono"
++               >
++                 oncall-night
++               </span>
++                · sent 
++               <span
++                 class="mono"
++               >
++                 10h
++               </span>
++                · 
++               ack overdue
++             </div>
++             <div
++               class="escact"
++             >
++               <div
++                 class="reviewconfirm"
++               >
++                 <div />
+                  <button
+                    class="fill"
+                    type="button"
+                  >
+                    Review page acknowledgment
+                  </button>
++               </div>
++             </div>
++           </div>
++         </div>
++         <div
++           class="card esccard"
++         >
++           <div
++             class="escwhat"
++           >
++             1 assigned · awaiting acknowledgment
++           </div>
++           <div
++             class="esc"
++           >
++             <div
++               class="esckick"
++             >
++               assigned · unacknowledged
++             </div>
++             <div
++               class="escwho"
++             >
++               eeeeeeee-0000-4000-8000-000000000001
++             </div>
++             <div
++               class="escmeta"
++             >
++               → 
++               <span
++                 class="mono"
++               >
++                 facilities-day
++               </span>
++                · assigned 
++               <span
++                 class="mono"
++               >
++                 10h
++               </span>
++                · 
++               ack overdue
++             </div>
++             <div
++               class="escact"
++             >
++               <div
++                 class="reviewconfirm"
++               >
++                 <div>
++                   <p
++                     class="escmeta"
++                   >
++                     An acknowledgment is the assignee's own act — and 
++                     <span
++                       class="mono"
++                     >
++                       facilities-day
++                     </span>
++                      is not at this seat.
++                   </p>
++                   <label
++                     class="reasonlabel"
++                     for="on_behalf-dddddddd-0000-4000-8000-000000000001-reason"
++                   >
++                     Why you are closing this for facilities-day, in your words
++                   </label>
++                   <input
++                     class="reasonin"
++                     id="on_behalf-dddddddd-0000-4000-8000-000000000001-reason"
++                     maxlength="2000"
++                     value=""
++                   />
++                 </div>
++                 <button
++                   class="fill"
++                   disabled=""
++                   type="button"
++                 >
++                   Review acknowledgment closure
++                 </button>
++               </div>
++             </div>
++             <div
++               class="escact"
++             >
++               <div
++                 class="reviewconfirm"
++               >
++                 <div>
++                   <label
++                     class="reasonlabel"
++                     for="reassign-dddddddd-0000-4000-8000-000000000001-seat"
++                   >
++                     The seat that takes it now
++                   </label>
++                   <input
++                     class="reasonin"
++                     id="reassign-dddddddd-0000-4000-8000-000000000001-seat"
++                     maxlength="64"
++                     value=""
++                   />
++                   <label
++                     class="reasonlabel"
++                     for="reassign-dddddddd-0000-4000-8000-000000000001-minutes"
++                   >
++                     Minutes allowed to acknowledge
++                   </label>
++                   <input
++                     class="reasonin"
++                     id="reassign-dddddddd-0000-4000-8000-000000000001-minutes"
++                     inputmode="numeric"
++                     type="text"
++                     value="30"
++                   />
++                   <label
++                     class="reasonlabel"
++                     for="reassign-dddddddd-0000-4000-8000-000000000001-reason"
++                   >
++                     Why this passes to another seat, in your words
++                   </label>
++                   <input
++                     class="reasonin"
++                     id="reassign-dddddddd-0000-4000-8000-000000000001-reason"
++                     maxlength="2000"
++                     value=""
++                   />
++                 </div>
++                 <button
++                   class="fill"
++                   disabled=""
++                   type="button"
++                 >
++                   Review reassignment
++                 </button>
++               </div>
++             </div>
++           </div>
++         </div>
++         <div
++           class="card esccard"
++         >
++           <div
++             class="escwhat"
++           >
++             assign a case
++           </div>
++           <div
++             class="escact"
++           >
++             <div
++               class="reviewconfirm"
++             >
++               <div>
++                 <label
++                   class="reasonlabel"
++                   for="assign--card"
++                 >
++                   The card to assign, by its id
++                 </label>
++                 <input
++                   class="reasonin"
++                   id="assign--card"
++                   value=""
++                 />
++                 <label
++                   class="reasonlabel"
++                   for="assign--seat"
++                 >
++                   The seat that takes it
++                 </label>
++                 <input
++                   class="reasonin"
++                   id="assign--seat"
++                   maxlength="64"
++                   value=""
++                 />
++                 <label
++                   class="reasonlabel"
++                   for="assign--minutes"
++                 >
++                   Minutes allowed to acknowledge
++                 </label>
++                 <input
++                   class="reasonin"
++                   id="assign--minutes"
++                   inputmode="numeric"
++                   type="text"
++                   value="30"
++                 />
++               </div>
++               <button
++                 class="fill"
++                 disabled=""
++                 type="button"
++               >
++                 Review assignment
++               </button>
++             </div>
++           </div>
++         </div>
++       </section>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/console/Dispatch.test.tsx:286:56
+    284|     opener.focus(); fireEvent.click(opener)
+    285|     const cancel = ui.getByRole('button', { name: 'Cancel review' }); …
+    286|     await waitFor(() => expect(document.activeElement).toBe(opener))
+       |                                                        ^
+    287|     expect(opener.disabled).toBe(false); expect(opener.tagName).toBe('…
+    288|     await act(async () => pending.resolve(response(review(kind, {}, da…
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/15]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending assignment_ack review returns focus to its enabled native opener without a final POST
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+          [33mclass[39m=[32m"dispatch"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0m1 page unanswered · a named answer is owed[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esc"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esckick"[39m
+              [36m>[39m
+                [0munanswered[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwho"[39m
+              [36m>[39m
+                [0mescalation_task[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escmeta"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mffffffff-0000-4000-8000-000000000001[0m
+                [36m</span>[39m
+                [0m · card [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0meeeeeeee-0000-4000-8000-000000000001[0m
+                [36m</span>[39m
+                [0m · [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mseam[0m
+                [36m</span>[39m
+                [0m → [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0moncall-night[0m
+                [36m</span>[39m
+                [0m · sent [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0m10h[0m
+                [36m</span>[39m
+                [0m · [0m
+                [0mack overdue[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div />[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview page acknowledgment[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0m1 assigned · awaiting acknowledgment[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esc"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esckick"[39m
+              [36m>[39m
+                [0massigned · unacknowledged[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwho"[39m
+              [36m>[39m
+                [0meeeeeeee-0000-4000-8000-000000000001[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escmeta"[39m
+              [36m>[39m
+                [0m→ [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0mdean-rivera[0m
+                [36m</span>[39m
+                [0m · assigned [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"mono"[39m
+                [36m>[39m
+                  [0m10h[0m
+                [36m</span>[39m
+                [0m · [0m
+                [0mack overdue[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div />[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview assignment acknowledgment[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escact"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"reviewconfirm"[39m
+                [36m>[39m
+                  [36m<div>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                    [36m>[39m
+                      [0mThe seat that takes it now[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-seat"[39m
+                      [33mmaxlength[39m=[32m"64"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                    [36m>[39m
+                      [0mMinutes allowed to acknowledge[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-minutes"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m"30"[39m
+                    [36m/>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"reasonlabel"[39m
+                      [33mfor[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                    [36m>[39m
+                      [0mWhy this passes to another seat, in your words[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33mclass[39m=[32m"reasonin"[39m
+                      [33mid[39m=[32m"reassign-dddddddd-0000-4000-8000-000000000001-reason"[39m
+                      [33mmaxlength[39m=[32m"2000"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</div>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"fill"[39m
+                    [33mdisabled[39m=[32m""[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mReview reassignment[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"card esccard"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhat"[39m
+            [36m>[39m
+              [0massign a case[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"reviewconfirm"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--card"[39m
+                  [36m>[39m
+                    [0mThe card to assign, by its id[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--card"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--seat"[39m
+                  [36m>[39m
+                    [0mThe seat that takes it[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--seat"[39m
+                    [33mmaxlength[39m=[32m"64"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"assign--minutes"[39m
+                  [36m>[39m
+                    [0mMinutes allowed to acknowledge[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"assign--minutes"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m"30"[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"fill"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReview assignment[0m
+                [36m</button>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main
++       class="console"
++     >
++       <section
++         aria-label="Dispatch — pages and assignments"
++         class="dispatch"
++       >
++         <div
++           class="card esccard"
++         >
++           <div
++             class="escwhat"
++           >
++             1 page unanswered · a named answer is owed
++           </div>
++           <div
++             class="esc"
++           >
++             <div
++               class="esckick"
++             >
++               unanswered
++             </div>
++             <div
++               class="escwho"
++             >
++               escalation_task
++             </div>
++             <div
++               class="escmeta"
++             >
++               <span
++                 class="mono"
++               >
++                 ffffffff-0000-4000-8000-000000000001
++               </span>
++                · card 
++               <span
++                 class="mono"
++               >
++                 eeeeeeee-0000-4000-8000-000000000001
++               </span>
++                · 
++               <span
++                 class="mono"
++               >
++                 seam
++               </span>
++                → 
++               <span
++                 class="mono"
++               >
++                 oncall-night
++               </span>
++                · sent 
++               <span
++                 class="mono"
++               >
++                 10h
++               </span>
++                · 
++               ack overdue
++             </div>
++             <div
++               class="escact"
++             >
++               <div
++                 class="reviewconfirm"
++               >
++                 <div />
++                 <button
++                   class="fill"
++                   type="button"
++                 >
++                   Review page acknowledgment
++                 </button>
++               </div>
++             </div>
++           </div>
++         </div>
++         <div
++           class="card esccard"
++         >
++           <div
++             class="escwhat"
++           >
++             1 assigned · awaiting acknowledgment
++           </div>
++           <div
++             class="esc"
++           >
++             <div
++               class="esckick"
++             >
++               assigned · unacknowledged
++             </div>
++             <div
++               class="escwho"
++             >
++               eeeeeeee-0000-4000-8000-000000000001
++             </div>
++             <div
++               class="escmeta"
++             >
++               → 
++               <span
++                 class="mono"
++               >
++                 dean-rivera
++               </span>
++                · assigned 
++               <span
++                 class="mono"
++               >
++                 10h
++               </span>
++                · 
++               ack overdue
++             </div>
++             <div
++               class="escact"
++             >
++               <div
++                 class="reviewconfirm"
++               >
++                 <div />
+                  <button
+                    class="fill"
+                    type="button"
+                  >
+                    Review assignment acknowledgment
++                 </button>
++               </div>
++             </div>
++             <div
++               class="escact"
++             >
++               <div
++                 class="reviewconfirm"
++               >
++                 <div>
++                   <label
++                     class="reasonlabel"
++                     for="reassign-dddddddd-0000-4000-8000-000000000001-seat"
++                   >
++                     The seat that takes it now
++                   </label>
++                   <input
++                     class="reasonin"
++                     id="reassign-dddddddd-0000-4000-8000-000000000001-seat"
++                     maxlength="64"
++                     value=""
++                   />
++                   <label
++                     class="reasonlabel"
++                     for="reassign-dddddddd-0000-4000-8000-000000000001-minutes"
++                   >
++                     Minutes allowed to acknowledge
++                   </label>
++                   <input
++                     class="reasonin"
++                     id="reassign-dddddddd-0000-4000-8000-000000000001-minutes"
++                     inputmode="numeric"
++                     type="text"
++                     value="30"
++                   />
++                   <label
++                     class="reasonlabel"
++                     for="reassign-dddddddd-0000-4000-8000-000000000001-reason"
++                   >
++                     Why this passes to another seat, in your words
++                   </label>
++                   <input
++                     class="reasonin"
++                     id="reassign-dddddddd-0000-4000-8000-000000000001-reason"
++                     maxlength="2000"
++                     value=""
++                   />
++                 </div>
++                 <button
++                   class="fill"
++                   disabled=""
++                   type="button"
++                 >
++                   Review reassignment
+                  </button>
++               </div>
++             </div>
++           </div>
++         </div>
++         <div
++           class="card esccard"
++         >
++           <div
++             class="escwhat"
++           >
++             assign a case
++           </div>
++           <div
++             class="escact"
++           >
++             <div
++               class="reviewconfirm"
++             >
++               <div>
++                 <label
++                   class="reasonlabel"
++                   for="assign--card"
++                 >
++                   The card to assign, by its id
++                 </label>
++                 <input
++                   class="reasonin"
++                   id="assign--card"
++                   value=""
++                 />
++                 <label
++                   class="reasonlabel"
++                   for="assign--seat"
++                 >
++                   The seat that takes it
++                 </label>
++                 <input
++                   class="reasonin"
++                   id="assign--seat"
++                   maxlength="64"
++                   value=""
++                 />
++                 <label
++                   class="reasonlabel"
++                   for="assign--minutes"
++                 >
++                   Minutes allowed to acknowledge
++                 </label>
++                 <input
++                   class="reasonin"
++                   id="assign--minutes"
++                   inputmode="numeric"
++                   type="text"
++                   value="30"
++                 />
++               </div>
++               <button
++                 class="fill"
++                 disabled=""
++                 type="button"
++               >
++                 Review assignment
++               </button>
++             </div>
++           </div>
++         </div>
++       </section>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/console/Dispatch.test.tsx:286:56
+    284|     opener.focus(); fireEvent.click(opener)
+    285|     const cancel = ui.getByRole('button', { name: 'Cancel review' }); …
+    286|     await waitFor(() => expect(document.activeElement).toBe(opener))
+       |                                                        ^
+    287|     expect(opener.disabled).toBe(false); expect(opener.tagName).toBe('…
+    288|     await act(async () => pending.resolve(response(review(kind, {}, da…
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/15]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after operator_id changes cannot disturb or disclose into the new visit
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after handle changes cannot disturb or disclose into the new visit
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after display_name changes cannot disturb or disclose into the new visit
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after tenant_id changes cannot disturb or disclose into the new visit
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after seat changes cannot disturb or disclose into the new visit
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/console/Dispatch.test.tsx:456:31
+    454|     fireEvent.change(input, { target: { value: CARD } }); input.focus()
+    455|     await act(async () => result.resolve(response(receipt('page_ack'))…
+    456|     expect(input.isConnected).toBe(true); expect(input.value).toBe(CAR…
+       |                               ^
+    457|     expect(document.activeElement).toBe(input); expect(reads).toBe(2)
+    458|     expect(ui.container.textContent).not.toContain(`Page ${PAGE} ackno…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/15]⎯
+
+ FAIL  src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review page acknowledgment preparation restores the enabled native opener when no edit field exists
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"reviewconfirm"[39m
+      [36m>[39m
+        [36m<div />[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"fill"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReview page acknowledgment[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <div
++       class="reviewconfirm"
++     >
++       <div />
+        <button
+          class="fill"
+          type="button"
+        >
+          Review page acknowledgment
+        </button>
++     </div>
++   </div>
++ </body>
+
+ ❯ src/console/ReviewConfirm.test.tsx:36:56
+     34|     opener.focus(); fireEvent.click(opener)
+     35|     const cancel = view.getByRole('button', { name: 'Cancel review' })…
+     36|     await waitFor(() => expect(document.activeElement).toBe(opener))
+       |                                                        ^
+     37|     expect(opener.disabled).toBe(false); expect(opener.tabIndex).toBe(…
+     38|     await act(async () => pending.resolve(proposal))
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/15]⎯
+
+ FAIL  src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review assignment acknowledgment preparation restores the enabled native opener when no edit field exists
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"reviewconfirm"[39m
+      [36m>[39m
+        [36m<div />[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"fill"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReview assignment acknowledgment[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <div
++       class="reviewconfirm"
++     >
++       <div />
+        <button
+          class="fill"
+          type="button"
+        >
+          Review assignment acknowledgment
+        </button>
++     </div>
++   </div>
++ </body>
+
+ ❯ src/console/ReviewConfirm.test.tsx:36:56
+     34|     opener.focus(); fireEvent.click(opener)
+     35|     const cancel = view.getByRole('button', { name: 'Cancel review' })…
+     36|     await waitFor(() => expect(document.activeElement).toBe(opener))
+       |                                                        ^
+     37|     expect(opener.disabled).toBe(false); expect(opener.tabIndex).toBe(…
+     38|     await act(async () => pending.resolve(proposal))
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/15]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  15 failed | 1 passed | 98 skipped (114)
+   Start at  19:59:56
+   Duration  4.44s (transform 141ms, setup 0ms, import 337ms, tests 5.88s, environment 728ms)
+

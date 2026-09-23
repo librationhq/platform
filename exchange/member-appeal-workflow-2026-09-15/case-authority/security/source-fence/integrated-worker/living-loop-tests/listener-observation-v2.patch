@@ -1,0 +1,38 @@
+--- test_living_loop.py
++++ test_living_loop_v2.py
+@@ -93,11 +93,12 @@
+ # Separate reviewed launcher owns creation, schema application and removal.
+ # This file neither starts canonical db_util's Docker nor selects ambient DSNs.
+ TEST_DSN = None
++_REGISTER_PROVIDER = None
+ T1 = "00000000-0000-4000-8000-000000000001"
+ 
+ 
+-def configure(database_dsn):
+-    global TEST_DSN
++def configure(database_dsn, *, register_provider):
++    global TEST_DSN, _REGISTER_PROVIDER
+     value = urlsplit(database_dsn)
+     if (value.scheme != 'postgresql' or value.hostname != '127.0.0.1'
+             or value.port != 9856 or value.username != 'postgres'
+@@ -105,7 +106,10 @@
+             or value.fragment
+             or parse_qs(value.query, keep_blank_values=True) != {'connect_timeout': ['3']}):
+         raise ValueError('Explicit isolated fictional LivingLoop administrator DSN required.')
++    if not callable(register_provider):
++        raise ValueError('The launcher must observe each owned provider listener.')
+     TEST_DSN = database_dsn
++    _REGISTER_PROVIDER = register_provider
+ 
+ RELEASE = "living-loop/v1"
+ #: In the real past — `spine.memberships`' freshness trigger (0051) refuses
+@@ -289,6 +293,9 @@
+             self.sock.listen(8)
+             self.sock.settimeout(0.2)
+             self.port = self.sock.getsockname()[1]
++            # Observe the actual bound listener; never replace its transport.
++            # The launcher retains this endpoint for the intentional dead-wire leg.
++            _REGISTER_PROVIDER(self.sock)
+             self._accept_thread = threading.Thread(
+                 target=self._accept, name=f"living-loop-accept-{self.port}",
+                 daemon=False)

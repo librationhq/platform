@@ -1,0 +1,42 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-http-integration-2026-09-15/web-v4
+
+stdout | src/ReportHttp.test.tsx > receives an affirmative-only report through the actual HTTP adapter
+R3_HTTP_OBSERVATION {"run_id":"86f542a7-119f-4bc1-a933-7d9d7f71cb5b","label":"affirmative-only","call":1,"request_id":"1a8a65ca-9d2b-454b-9177-628e8b320ed5","receipt_id":"f9b6d0a7-c583-493b-a002-b304614cb270","report_id":"c2e4f1aa-ec08-4924-828d-2a9644567cc3","card_id":"88d34a0c-f145-44f3-9502-c370bd637082","admission_state":"admitted"}
+
+stdout | src/ReportHttp.test.tsx > recovers a lost accepted response with the same actual receipt
+R3_HTTP_OBSERVATION {"run_id":"86f542a7-119f-4bc1-a933-7d9d7f71cb5b","label":"lost-response","call":1,"request_id":"4578f200-444c-4bc9-908a-84a2a9c6b9ff","receipt_id":"fed59be4-225b-46b8-97dc-d2cd152f66de","report_id":"39657a51-43cf-4f5b-a902-a0d0115daffc","card_id":"767e47a6-f442-4ec2-ba00-a2182365ead4","admission_state":"admitted"}
+
+ ✓ src/ReportHttp.test.tsx > receives an affirmative-only report through the actual HTTP adapter 280ms
+stdout | src/ReportHttp.test.tsx > recovers a lost accepted response with the same actual receipt
+R3_HTTP_OBSERVATION {"run_id":"86f542a7-119f-4bc1-a933-7d9d7f71cb5b","label":"lost-response","call":2,"request_id":"4578f200-444c-4bc9-908a-84a2a9c6b9ff","receipt_id":"fed59be4-225b-46b8-97dc-d2cd152f66de","report_id":"39657a51-43cf-4f5b-a902-a0d0115daffc","card_id":"767e47a6-f442-4ec2-ba00-a2182365ead4","admission_state":"admitted"}
+
+ ✓ src/ReportHttp.test.tsx > recovers a lost accepted response with the same actual receipt 160ms
+stdout | src/ReportHttp.test.tsx > preserves two deliberate submissions despite identical narrative
+R3_HTTP_OBSERVATION {"run_id":"86f542a7-119f-4bc1-a933-7d9d7f71cb5b","label":"separate-identical","call":1,"request_id":"3c2b09c2-fdaf-4f1d-bc46-edc99663ea76","receipt_id":"77e7ddef-a9ab-4098-9cc1-398f9dedd655","report_id":"b75d47da-79e7-4780-862f-f2fad2aa7470","card_id":"a2b1b326-744d-4dfc-a095-8e8e1c3eb82c","admission_state":"admitted"}
+
+stdout | src/ReportHttp.test.tsx > preserves two deliberate submissions despite identical narrative
+R3_HTTP_OBSERVATION {"run_id":"86f542a7-119f-4bc1-a933-7d9d7f71cb5b","label":"separate-identical","call":2,"request_id":"82c78879-d45b-4916-96a6-dc36e216489c","receipt_id":"36bcd847-bec6-44ee-96e5-a7755db4fa7f","report_id":"bcfa9430-fb0c-46d6-929d-f9029a2cfcfb","card_id":"de85f0fd-8527-44a0-a5ff-bfe977398331","admission_state":"admitted"}
+
+ ✓ src/ReportHttp.test.tsx > preserves two deliberate submissions despite identical narrative 221ms
+stdout | src/ReportHttp.test.tsx > submits affirmative whitespace through the actual API as one empty narrative
+R3_HTTP_OBSERVATION {"run_id":"86f542a7-119f-4bc1-a933-7d9d7f71cb5b","label":"affirmative-whitespace","call":1,"request_id":"2299cdab-76dd-4eaa-9f5e-dd7d6ef89566","receipt_id":"9136ae41-76f5-4dac-9dc6-210284497714","report_id":"eceb28f3-d938-4d01-911f-3fe69e29f0cc","card_id":"e0c70dc9-ad5a-402c-991b-9488dbd0b1d3","admission_state":"admitted"}
+
+ ✓ src/ReportHttp.test.tsx > submits affirmative whitespace through the actual API as one empty narrative 113ms
+stdout | src/ReportHttp.test.tsx > receives a complete 20000-code-point report through the actual API
+R3_HTTP_OBSERVATION {"run_id":"86f542a7-119f-4bc1-a933-7d9d7f71cb5b","label":"code-point-limit","call":1,"request_id":"addd67e8-7dff-4961-acae-4a5610de6b80","receipt_id":"8140a026-338d-4964-8579-57c024aecae4","report_id":"243ae633-3809-4488-8c4f-e3cd5e36223b","card_id":"8d5fd565-fb02-48c4-be30-2da5b86c2c8a","admission_state":"admitted"}
+
+stdout | src/ReportHttp.test.tsx > keeps an actual validation-rejected draft for explicit correction under a new identity
+R3_HTTP_VALIDATION {"run_id":"86f542a7-119f-4bc1-a933-7d9d7f71cb5b","request_id":"e4f8bcf4-9b1c-4e7f-bcbf-7e2793b34042","status":422}
+
+stdout | src/ReportHttp.test.tsx > keeps an actual validation-rejected draft for explicit correction under a new identity
+R3_HTTP_OBSERVATION {"run_id":"86f542a7-119f-4bc1-a933-7d9d7f71cb5b","label":"validation-recovery","call":1,"request_id":"ad871e3d-8ef9-402c-a75c-1cd7a6ddc0ab","receipt_id":"006066ce-12f2-4162-ae78-45ec9ad48dba","report_id":"be1950a5-f519-43ae-b0e6-b359469e72c4","card_id":"17267e9f-1b31-472e-8c99-3572a6584f36","admission_state":"admitted"}
+
+ ✓ src/ReportHttp.test.tsx > receives a complete 20000-code-point report through the actual API 117ms
+ ✓ src/ReportHttp.test.tsx > keeps an actual validation-rejected draft for explicit correction under a new identity 97ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  17:14:19
+   Duration  1.92s (transform 41ms, setup 0ms, import 149ms, tests 1.00s, environment 659ms)
+

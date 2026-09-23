@@ -1,0 +1,268 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/composed-client/candidate/web
+
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > agrees with all 115 Python-derived edge/internal/control/BOM fixture outcomes without rewriting raw submission 8ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects unrelated recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects subsequence recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects truncated recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects collapsed internal space recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects BOM stripped recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects internal NBSP changed recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects array-shaped urgency instead of coercing it into an enum string 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects array-shaped delivery honesty instead of coercing it into an enum string 1ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > freezes one complete safe response and preserves the two distinct approval layers 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor operator_id mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor handle mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor display_name mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor tenant_id mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor seat mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval card_id=11111111-2222-4333-8444-555555555556 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval notice_id=aaaaaaaa-0000-4000-8000-000000000002 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval tenant_id=bbbbbbbb-0000-4000-8000-000000000002 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval state=approved 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval audience_idx=-1 1ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval audience_idx=1.5 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval urgency=unknown 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval expiry=2026-02-30T10:00:00Z 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval safety_adjacent=false 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval harm_correction=0 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval correction_event_id=not-an-id 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval approver_ref=alternate-example 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer reason 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer commitment 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer format 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition opening 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition suppression_flag 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition dependency_sample 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition snapshot_digest 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map null 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map undefined 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map {"instruction":["nested"]} 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map {"instruction":123} 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > accepts server-owned recorded reason without a client strip approximation 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason null 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "" 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "​" 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "line\nbreak" 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refusal requires exclusive words and excludes audience data, even if assessment is absent 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > success must match the exact narrow receipt and acting handle 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity null 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"handle":"operator-example","display_name":"Example Operator"} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"operator_id":null,"tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver"} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"operator_id":"bbbbbbbb-0000-4000-8000-000000000001","tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver","extraneous":true} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > matches the existing visible one-line reason bounds without trimming 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope null 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":null} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":[null]} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":{}} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not silently admit foreign IDs, duplicate rows, extra private fields, or ambiguous words 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > does not attribute a legacy bare suppression to a texted STOP 33ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > does not attribute the failed state to carrier fault or non-receipt 7ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established no_endpoint cause count 7ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established opted_out cause count 5ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established audience_withdrawal cause count 4ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established notice_resolved cause count 5ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established notice_expired cause count 8ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established sibling_delivered cause count 5ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established unavailable cause count 11ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > keeps mixed cause counts distinct and coalesces unrecognized codes without exposing them 7ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > null legacy evidence preserves the complete unavailable count 8ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":0} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":-1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1.5} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":"1"} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":true} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":["opted_out"],"count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"","count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1,"recipient_ref":"PRIVATE"} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown undefined 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":9007199254740991} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"notice_resolved","count":2} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown "not-an-array" 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > rejects a cause on a nonsuppressed state and extra private rung keys 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > accepts empty nonsuppressed cause lists without changing the read ceiling 0ms
+ ✓ src/console/CaseRoom.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 19ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > shows owner · the NAMED approver + reason + time · expiry 18ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > a DRAFT says no human has signed — never an anonymous gravity 8ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > never renders "valid until None" for a notice with no expiry 6ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders a gateway_accepted rung with ALL THREE presumption signals 9ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > a gateway_accepted rung NEVER claims a read; confirmed_read does 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders the withheld variant — the audience's people, not shown 6ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — suppression and failure preserve their evidenced meaning > shows bare suppression (◦, held) as unavailable and failure (✕, gone) as raw state 9ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — suppression and failure preserve their evidenced meaning > renders a fate with NO sentence as the wire's own word, never prose 7ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > reads "awaiting signature", not the column's word 11ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > preserves nonproduction marker, actual seat masthead and rail location 41ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > the ACT card asks the SAME home — one state, one sentence 8ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for draft 7ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for approved 7ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for dispatching 9ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_active 10ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_resolved 7ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for expired 6ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for withdrawn 8ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for rejected 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > keeps the URGENCY raw — the axis he ruled, not a gap 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > names the corrected event and its same-audience reach 11ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > keeps a literal he never drew RAW, rather than inventing one 8ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > says so honestly when the corrected event is not readable 8ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API's FLAT refusal without narrowing it 9ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":null}) 81ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":[]}) 21ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":null,"handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}}) 26ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"not-a-uuid","seat":"Example Campus · Fiction Operator"}}) 20ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > requires visible one-line reasons; pointer down or keydown alone never prepares or commits 204ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 4ms
+stdout | src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room
+CaseRoom axe incomplete (not passes): [ 'color-contrast' ]
+
+ ✓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room 169ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"​","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}}) 41ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator","extra":"hidden"}}) 18ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":""}}) 14ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a contradictory public posture never offers an act or reports open 27ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > 401 whoami remains distinct from malformed200 and offers the existing sign-in 26ms
+ ✓ src/console/SessionRecoveryCommitGap.test.tsx > reload respects removed-outside focus between parsing and terminal commit 190ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > keeps a focused explicit reload reachable during its read, then focuses sign-in after401 176ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > keeps approval and refusal reasons independent and permits both reviews without either final 89ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > refusal works without assessment or rendered words, displays server stored reason, and submits raw bytes 57ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for notice_active 10ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for approved 8ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for dispatched 8ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for rejected 14ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a failed identity read can be explicitly re-read and accepted 42ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current prepare401 clears Shell and sibling actor before the body resolves 55ms
+ ✓ src/console/SessionRecoveryCommitGap.test.tsx > reload respects surviving-outside focus between parsing and terminal commit 54ms
+ ✓ src/console/SessionRecoveryCommitGap.test.tsx > reload respects inside focus between parsing and terminal commit 42ms
+ ✓ src/console/SessionRecoveryCommitGap.test.tsx > signin respects removed-outside focus between parsing and terminal commit 43ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current dispatch GET401 revokes Shell before JSON and recovers only removed sibling focus 225ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current escalations GET401 revokes Shell before JSON and recovers only removed sibling focus 78ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > keeps sign-in ownership through login and identity validation, then focuses the verified identity 80ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > never autofocuses startup or steals an outside control during explicit reload 46ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > explicit reload 200 preserves its pending control and reaches only its current result 36ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for superseded 6ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity null 11ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity {"handle":"operator-example","display_name":"Example Operator"} 9ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity {"operator_id":"","tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver"} 9ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > does not turn changed reason back to identical bytes into reuse of an older prepared review 37ms
+ ✓ src/console/SessionRecoveryCommitGap.test.tsx > signin respects surviving-outside focus between parsing and terminal commit 34ms
+ ✓ src/console/SessionRecoveryCommitGap.test.tsx > signin respects inside focus between parsing and terminal commit 45ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current final401 clears Shell and sibling actor before the body resolves 70ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > StrictMode old whoami cannot re-seat after current action401 55ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > late whoami from an unmounted Shell cannot republish into its replacement 11ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > explicit reload 500 preserves its pending control and reaches only its current result 28ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > explicit reload malformed200 preserves its pending control and reaches only its current result 36ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > does not revive a relinquished focus claim when an outside node is removed before the reply 24ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > login's WhoAmI401 never admits an actor and preserves a usable recovery 34ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > actual final request has no actor or tenant body authority input 56ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current quarantine GET401 revokes Shell before JSON and recovers only removed sibling focus 68ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current holds GET401 revokes Shell before JSON and recovers only removed sibling focus 48ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > blocks the other prepared action synchronously while the first final is pending 77ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown transport across Back, public reload, and a row returning 59ms
+ ✓ src/console/SessionRecoveryCommitGap.test.tsx > retired respects removed-outside focus between parsing and terminal commit 83ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > login's WhoAmI500 never admits an actor and preserves a usable recovery 29ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > login from button retains focus and blocks duplicate submits through WhoAmI 34ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > login from handle retains focus and blocks duplicate submits through WhoAmI 29ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current ledger GET401 revokes Shell before JSON and recovers only removed sibling focus 58ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'page' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 86ms
+ ✓ src/console/SessionRecoveryCommitGap.test.tsx > retired respects surviving-outside focus between parsing and terminal commit 77ms
+ ✓ src/console/SessionRecoveryCommitGap.test.tsx > retired respects inside focus between parsing and terminal commit 76ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown malformed200 across Back, public reload, and a row returning 52ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown server500 across Back, public reload, and a row returning 53ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > login from password retains focus and blocks duplicate submits through WhoAmI 30ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > retired password door's delayed410 moves removed form focus to the existing SSO link 82ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown unknownstatus across Back, public reload, and a row returning 51ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown wrongactor across Back, public reload, and a row returning 51ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > keeps pending through a failed sibling reread and handles a late result after row unmount 32ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > retired password door's delayed410 preserves outside focus 74ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > a departed login's late 200 cannot alter the replacement Shell 24ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'page' / 'final' response 401 globally redacts before body and preserves unrelated focus 129ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 74ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > a different notice completing cannot clear the first notice pending boundary during its sibling reload 64ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > does not optimistically publish approval as delivery or as the public stored notice state 32ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > a departed login's late 401 cannot alter the replacement Shell 27ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > a departed login's late 410-body cannot alter the replacement Shell 77ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > a departed login's late network-error cannot alter the replacement Shell 25ms
+ ✓ src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > names both immutable notice/act/actor subjects after two unknown outcomes and vanished rows 60ms
+ ✓ src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > unknown Back to edit focuses its retained status and keeps both acts locked 39ms
+ ✓ src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > unknown Cancel review focuses its retained status and keeps both acts locked 38ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'final' response 401 globally redacts before body and preserves unrelated focus 180ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 74ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > the malformed-409 retry successor keeps one final after Back to edit and rereading 45ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > the malformed-409 retry successor keeps one final after Cancel review and rereading 41ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > does not leave a detached refusal focus request armed for a later unrelated read 35ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > malformed approve validation body stays unknown through dismissal and reread 41ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > malformed reject validation body stays unknown through dismissal and reread 38ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'final' response 401 globally redacts before body and preserves unrelated focus 122ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > proper 422 issues refuse approve and permit only a fresh review 49ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > proper 422 issues refuse reject and permit only a fresh review 44ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > discards stale GET A→B→A, including a body that resolves after headers 26ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 66ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > a stale preparation and its 401 cannot open or revoke a later identical actor visit 35ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > card A→B→A loses the old review even with the same actor and matching card again 31ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current get 401 clears acting context; explicit public reread never reauthenticates 9ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current prepare 401 clears acting context; explicit public reread never reauthenticates 18ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current final 401 clears acting context; explicit public reread never reauthenticates 31ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'final' response 401 globally redacts before body and preserves unrelated focus 110ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'discharge' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 65ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'discharge' / 'final' response 401 globally redacts before body and preserves unrelated focus 106ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > keeps a late old final separate from a current visit and retains a generic no-retry boundary 40ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > retains an unknown old visit after returning, without old actor/reason display or a false empty state 31ms
+stdout | src/console/NoticeActions.test.tsx > reports axe DOM violations and incomplete checks for both exact review surfaces
+Notice actions axe incomplete (not passes): [ 'color-contrast' ]
+
+ ✓ src/console/NoticeActions.test.tsx > reports axe DOM violations and incomplete checks for both exact review surfaces 102ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'ending' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 62ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'ending' / 'final' response 401 globally redacts before body and preserves unrelated focus 107ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'stale' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 61ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'stale' / 'final' response 401 globally redacts before body and preserves unrelated focus 106ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'quarantine' final401 propagates before body without claiming cancellation 985ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'handoff' final401 propagates before body without claiming cancellation 990ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch never fetches guarded data with null/incomplete identity 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds old GET401 cannot revoke same full actor in a fresh session generation 4ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > the public notice read after global revocation cannot restore any action authority 76ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 161ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 203ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 147ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 140ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 148ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 147ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 151ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds card visit hides prior data before a new read and ignores old401 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger card visit hides prior data before a new read and ignores old401 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page old preparation401 cannot revoke or disturb the same actor after session recovery 112ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact old preparation401 cannot revoke or disturb the same actor after session recovery 109ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve old preparation401 cannot revoke or disturb the same actor after session recovery 106ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject old preparation401 cannot revoke or disturb the same actor after session recovery 105ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge old preparation401 cannot revoke or disturb the same actor after session recovery 106ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending old preparation401 cannot revoke or disturb the same actor after session recovery 106ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale old preparation401 cannot revoke or disturb the same actor after session recovery 107ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch A→B→A rejects first-visit401 while retaining the current read and outside focus 5ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations A→B→A rejects first-visit401 while retaining the current read and outside focus 5ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine A→B→A rejects first-visit401 while retaining the current read and outside focus 4ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds A→B→A rejects first-visit401 while retaining the current read and outside focus 5ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger A→B→A rejects first-visit401 while retaining the current read and outside focus 4ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page current preparation401 recovers lost focus without subsequent public reads stealing it 57ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact current preparation401 recovers lost focus without subsequent public reads stealing it 66ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve current preparation401 recovers lost focus without subsequent public reads stealing it 64ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject current preparation401 recovers lost focus without subsequent public reads stealing it 60ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge current preparation401 recovers lost focus without subsequent public reads stealing it 59ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending current preparation401 recovers lost focus without subsequent public reads stealing it 61ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale current preparation401 recovers lost focus without subsequent public reads stealing it 62ms
+
+ Test Files  8 passed (8)
+      Tests  251 passed (251)
+   Start at  02:27:44
+   Duration  7.86s (transform 1.61s, setup 0ms, import 3.12s, tests 10.54s, environment 7.59s)
+

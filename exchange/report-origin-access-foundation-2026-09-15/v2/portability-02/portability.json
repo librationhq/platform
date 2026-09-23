@@ -1,0 +1,75 @@
+{
+  "fixture_setup": [
+    "CREATE ROLE origin_maintenance_owner NOSUPERUSER NOBYPASSRLS NOLOGIN",
+    "GRANT USAGE,CREATE ON SCHEMA spine TO origin_maintenance_owner",
+    "GRANT REFERENCES ON spine.tenants TO origin_maintenance_owner",
+    "ALTER TABLE spine.reports OWNER TO origin_maintenance_owner",
+    "ALTER TABLE spine.ai_runs OWNER TO origin_maintenance_owner"
+  ],
+  "source_state": [
+    [
+      "ai_runs",
+      "origin_maintenance_owner",
+      true,
+      true
+    ],
+    [
+      "reports",
+      "origin_maintenance_owner",
+      true,
+      true
+    ]
+  ],
+  "view_owner": "spine_console_owner",
+  "app_can_become_owner": false,
+  "owner_can_become_view_owner": false,
+  "event_triggers_before": [
+    [
+      "graph_ri_stays_always",
+      "O"
+    ]
+  ],
+  "actual_role": [
+    "origin_maintenance_owner",
+    false,
+    false
+  ],
+  "complete_migration_error": {
+    "sqlstate": "42501",
+    "message": "must be owner of table tenants",
+    "context": "SQL statement \"ALTER TABLE spine.tenants ENABLE ALWAYS TRIGGER \"RI_ConstraintTrigger_a_18642\"\"\nPL/pgSQL function spine.harden_graph_ri() line 18 at EXECUTE\nSQL statement \"SELECT spine.harden_graph_ri()\"\nPL/pgSQL function spine.harden_graph_ri_on_ddl() line 3 at PERFORM"
+  },
+  "installed": false,
+  "after_attempt": [
+    false,
+    null,
+    null,
+    0
+  ],
+  "force_after": [
+    [
+      "ai_runs",
+      true,
+      true
+    ],
+    [
+      "reports",
+      true,
+      true
+    ]
+  ],
+  "event_triggers_after": [
+    [
+      "graph_ri_stays_always",
+      "O"
+    ]
+  ],
+  "app_scope_after": {
+    "00000000-0000-4000-8000-00000000a131": [
+      [
+        "00000000-0000-4000-8000-00000000a131"
+      ]
+    ],
+    "00000000-0000-4000-8000-000000000001": []
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "scope": "Append-only source assessment refinement; no implementation or execution",
+  "subject": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/assessment/REPORT.md",
+    "sha256": "63b5c7d802308604176143a72fceb35db2c22ea7d6895ff30ecbc35a66257746"
+  },
+  "preserved_assessment_prefix_sha256": "1095d8448dd1858ca31f2d877ca5cb25988b6fb174ded952bb0ae242e51dccc0",
+  "prior_exact_input_bindings": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/assessment/SOURCE-BINDINGS.json",
+    "sha256": "c9cbd7bd252e0621878f843f042942a2216a9b93c6e6f0e372811c616aca6bb9",
+    "all_30_input_hashes_rechecked": true
+  },
+  "selected_successor": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate02/member_target.py",
+    "sha256": "7fd6f275ee844eaeca9e82542f1d11d9eea21ec98f863a7d831e5f7527c2919b",
+    "comparison": "Complete mechanical diff versus previously read candidate01: only reporter_ref parameter receives explicit ::text cast; candidate01 is preserved, not the next implementation selection."
+  },
+  "expanded_finite_read": {
+    "path": "packages/spine/store/envelope.py",
+    "sha256": "6278d78cb3a2068cf8e403f3921d9743d60751281571dcb906175759c6d6c09a",
+    "read_scope": "full; DEV-IDENTITY envelope/commitment, report_content-only scrub registry; no appeal-content reference validator"
+  },
+  "limits": [
+    "Private structural opening rehearsal only; no public accepted-appeal endpoint.",
+    "Fictional concern references are unqualified, not protected-reference validation.",
+    "Existing adapter, validated reference, and real protected-storage qualification are distinct.",
+    "No parked P0 reconstruction, policy invention, runtime, imports, tests, services, or landing approval.",
+    "R1/R2/D10 pending; Q11/Q12 deferred; Q13 unanswered."
+  ]
+}

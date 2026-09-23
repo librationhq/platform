@@ -1,0 +1,11 @@
+--- exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v6/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v7/run_db.py
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '4fe75055f6d55681908b55b4aa5306e3e116767fbde9580cda49043348fbfa7c'
++SELECTION_SHA = '3ef7d1affb150590fc1c477642fd3e830a371d20256b2e6440febd0751b84519'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

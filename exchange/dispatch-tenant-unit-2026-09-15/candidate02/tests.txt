@@ -1,0 +1,8 @@
+test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend) ... ok
+test_all_five_reviewed_acts_use_one_owned_backend (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_all_five_reviewed_acts_use_one_owned_backend) ... ok
+test_unknown_deferred_failure_rolls_back_and_next_assignment_commits (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 15.890s
+
+OK

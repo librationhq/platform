@@ -1,0 +1,12 @@
+{
+  "all7_candidate_baseline_reconstruction_bindings_exact": true,
+  "named_original_dependencies_unchanged": 17,
+  "runtime_bindings_exact": 17,
+  "actual_pg_inputs_unchanged": 129,
+  "manifest_sha256": "bf48a0c324f941c625232e9f951e20b1d6e56d77d6e103e31cfc3cee59f8871a",
+  "patch_sha256": "51e51368f8f1fe7b2d3be78e4aba0d8ce5e41f8dec745be949580bb46a18c768",
+  "D10_sha256": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9",
+  "readme_sha256": "21c82fe325a3bbb1596a299f1f052899d9a8a1e928f9759d85694154e062aab7",
+  "design_sha256": "79def86f9bcc80b3901f9e94c4ec8ce83b6d33d64835e6d05978025c1a8bf4ec",
+  "copy_sha256": "d14695c6818170a70bc698f68b786d26eebae3e765837cc3521c2720891f3d03"
+}

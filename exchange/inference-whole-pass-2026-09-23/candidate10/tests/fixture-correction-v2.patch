@@ -1,0 +1,39 @@
+--- a/test_dispatch_sources_candidate.py
++++ b/test_dispatch_sources_candidate_v2.py
+@@ -514,6 +514,10 @@
+ 
+ 
+     def batch_case(self):
++        if 'u3' not in self.configs:
++            # Initialize the actual extra stage before admitting these cases.
++            self.routes['u3']=self.route('u3','moonshot')
++            self.publish('u3')
+         case=self.captured_case(step='u2')
+         first=self.args(case,step='u1'); self.admit(first)
+         third=self.args(case,step='u3',dependencies=case['args']['dependency_run_ids'])
+@@ -605,19 +609,19 @@
+         # observation may survive a later call even inside this outer owner.
+         case,identities=self.batch_case();dek=case['deks'][0][0]
+         class UndoFixture(Exception):pass
+-        with tenancy.tenant_transaction(self.app,tenant_id=str(self.tenant)):
+-            before=inspector.inspect_dispatch_sources_batch(self.app,tenant_id=self.tenant,
++        with tenancy.tenant_transaction(self.runner,tenant_id=str(self.tenant)):
++            before=inspector.inspect_dispatch_sources_batch(self.runner,tenant_id=self.tenant,
+                 attempt_ids=identities)
+             try:
+-                with self.app.transaction():
+-                    self.app.execute('UPDATE spine.dek_registry SET hold_scoped_rewrap=true '
++                with self.runner.transaction():
++                    self.runner.execute('UPDATE spine.dek_registry SET hold_scoped_rewrap=true '
+                         'WHERE tenant_id=%s AND dek_id=%s',(self.tenant,dek))
+-                    changed=inspector.inspect_dispatch_sources_batch(self.app,tenant_id=self.tenant,
++                    changed=inspector.inspect_dispatch_sources_batch(self.runner,tenant_id=self.tenant,
+                         attempt_ids=identities)
+                     self.assertTrue(all('hold_scope_authority_unknown' in self.codes(item) for item in changed))
+                     raise UndoFixture()
+             except UndoFixture:pass
+-            restored=inspector.inspect_dispatch_sources_batch(self.app,tenant_id=self.tenant,
++            restored=inspector.inspect_dispatch_sources_batch(self.runner,tenant_id=self.tenant,
+                 attempt_ids=identities)
+             self.assertEqual(restored,before)
+         print('DISPATCH_BATCH_ORDERING '+json.dumps(dict(writer_first=True,reader_first=True,

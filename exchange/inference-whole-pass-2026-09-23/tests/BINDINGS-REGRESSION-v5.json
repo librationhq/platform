@@ -1,0 +1,75 @@
+{
+  "status": "Confirmed SQL alias correction retained37 preparation; source review pending, no execution",
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/tests/PREPARATION-REGRESSION-v5.json",
+    "bytes": 102090,
+    "sha256": "7b7283a08a9c6efacfe05f4acefdd4a2df5d34ec05b218ee140d00f401c0ce6d"
+  },
+  "source_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v5.json",
+    "bytes": 39206,
+    "sha256": "42e81634d295d9f340ca1b2fdee6c0ce1b7ed26105f039f51d538d25190d1317"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/tests/PREPARATION-v3.json",
+    "bytes": 108930,
+    "sha256": "6caa21d449d8314bb5685d96251737a67de52dd2f9d12bb0c25e0d894b4ff11e"
+  },
+  "preserved_failed_preparation_v4": {
+    "path": "exchange/inference-whole-pass-2026-09-23/tests/PREPARATION-REGRESSION-v4.json",
+    "bytes": 100082,
+    "sha256": "07a43ee4ecf0f4487b06a7fe84013e89ce2beff27ea5a7848a2b8e1d3dbd4d15"
+  },
+  "preserved_failed_bindings_v4": {
+    "path": "exchange/inference-whole-pass-2026-09-23/tests/BINDINGS-REGRESSION-v4.json",
+    "bytes": 2856,
+    "sha256": "a7721e01f28d27e24e3b11e49601c0682b829a073ef911889bd5897e6008199a"
+  },
+  "ordered_predecessor_outcome": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/rehearsal-v3/OUTCOME-run01.md",
+    "bytes": 11673,
+    "sha256": "2c48c6aa460517f0e566e6237b66942aac4917e74d0f061a4aa550abe9052f5d"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION.md",
+      "bytes": 2615,
+      "sha256": "b8ac787c317d794038f13495a53439e6b1d2a61c1d0e022a1eda0dda83361af1"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/regression-grants.sql",
+      "bytes": 369,
+      "sha256": "87e5c878381cf60a130551502f563aa7d5235eeb578b6b1d1a61ae9c05de6f6b"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION-v2.md",
+      "bytes": 2320,
+      "sha256": "2a4104e04d86820a1051fd6775f2ba055d84450c77c8dde029bd90531834cac2"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py",
+      "bytes": 39393,
+      "sha256": "ae2244470fcddb51011a90789a3a7cc9a08e19755d9d607a29deed1f0a7317f3"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/ordered-regression.patch",
+      "bytes": 3432,
+      "sha256": "f3dab7ce03d37f0666f25e0bf9d9be43b658a4ea5d8f2fda08d34ce60e82c990"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION-v3.md",
+      "bytes": 1980,
+      "sha256": "26176f10c309a41b61894815712efeab4ed891bd9c26731b2f0f8c31ef371f02"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION-v4.md",
+      "bytes": 1824,
+      "sha256": "78e43fa82800376348fdd498e3f9c2f1922545bdb8037de07c540ecdbf75617f"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION-v5.md",
+      "bytes": 2226,
+      "sha256": "440e713b75fa8308c4021e624226616eff8e25146771bc9b155fc74d77cad78a"
+    }
+  ]
+}

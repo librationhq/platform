@@ -1,0 +1,44 @@
+{
+  "status": "Frozen prospective length and validation draft-recovery correction; maker25 pass, independent review pending",
+  "tier": "T0",
+  "cliff": "off-cliff",
+  "parent_manifest_sha256": "094ac728a162c1b9a3250914a2cdc75bc7855fd187d93d1da860876313821d05",
+  "files": {
+    "web/src/ReportPage.tsx": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v5/files/web/src/ReportPage.tsx",
+      "candidate_sha256": "c29c0c18ebcf5d5ac4b75b0c9e379d897328615e4b77f56cbe4f5a9cc6368e16",
+      "parent_path": "exchange/r3-intake-client-2026-09-15/v4/files/web/src/ReportPage.tsx",
+      "parent_sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585"
+    },
+    "web/src/reportSubmission.ts": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v5/files/web/src/reportSubmission.ts",
+      "candidate_sha256": "bf208f1540623e951ae0a5bbfe039da7b6ce640ec596be42e5bd5a3140e948d0",
+      "parent_path": "exchange/r3-intake-client-2026-09-15/v4/files/web/src/reportSubmission.ts",
+      "parent_sha256": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767"
+    },
+    "web/src/ReportPage.test.tsx": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v5/files/web/src/ReportPage.test.tsx",
+      "candidate_sha256": "f79d5a0e1b36e2d2281e2334159a000dbac1ec43cd7f119a003407b79888a371",
+      "parent_path": "exchange/r3-intake-client-2026-09-15/v4/files/web/src/ReportPage.test.tsx",
+      "parent_sha256": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be"
+    }
+  },
+  "patch_sha256": "3b04ed33a4b03a7f263006284c2b945ebfc2232ee65b8875dbe141ea66eb14c8",
+  "base_tests": 18,
+  "added_tests": 7,
+  "baseline": {
+    "passed": 20,
+    "failed": 5,
+    "types_exit": 0
+  },
+  "candidate": {
+    "passed": 25,
+    "failed": 0,
+    "types_exit": 0
+  },
+  "limitations": [
+    "No Unicode character-policy amendment or broader normalization",
+    "No definitive nonacceptance claim from422",
+    "No native browser/AT, actual HTTP, product or reserved wording enactment"
+  ]
+}

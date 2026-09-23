@@ -1,0 +1,12 @@
+{
+  "status": "MECHANICAL CHECKER-HUNK COMPOSITION ONLY; not full amendment application or enactment",
+  "r1r2_patch_sha256": "17d8a8804a37654a3fb8be74b86dd996e8474c460ad5f4c5e12bb1a321524bde",
+  "section22_patch_sha256": "379bd191e24fa2860589dc614ff1720afcdcaace9f0f9bf450967a3628ea588a",
+  "both_orders_same_checker_bytes": true,
+  "each_hunk_confirmed_changed_disposable_bytes": true,
+  "combined_checker_sha256": "82ffed773dc875c86165f8fd569dc9cb9cc8cacbd9914d891eac5ecf7c02f9be",
+  "combined_contract_pin": "b0b4d5df36df9ef44511615c3ab826d25038f509f0b038e69098fe1185625d97",
+  "combined_section22_seal": "ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a",
+  "actual_checker_unchanged": true,
+  "remaining": "Rebase on actual prior public record; preserve both amendments; regenerate D-078 final checker binding and review exact combined artifact."
+}

@@ -1,0 +1,26 @@
+{
+  "runtime_executed": false,
+  "harness_ast_parsed": true,
+  "input_count": 272,
+  "external_input_count": 2,
+  "sql_count": 133,
+  "import_count": 95,
+  "sql_bindings_equal_to_candidate01": true,
+  "production_import_bindings_equal_to_candidate01": true,
+  "input_drift": [],
+  "manifest_sha256": "9ea9ca7090fb67cddf397ce9a4a0a6fb41ede8e3bbc02f16e31d5f88bb564fcd",
+  "harness_sha256": "a59a5e6027fee68fc4b5b8c334484b9abd390acb7b78831c52730aaeced51d1a",
+  "client07_unchanged": {
+    "src/MemberReport.tsx": true,
+    "src/memberReporting.ts": true,
+    "src/reportSession.ts": true,
+    "src/reportSubmission.ts": true,
+    "src/ReportPage.tsx": true
+  },
+  "new_files_sha256": {
+    "run.py": "a59a5e6027fee68fc4b5b8c334484b9abd390acb7b78831c52730aaeced51d1a",
+    "web/src/MemberHttp.test.tsx": "94d594f5c31a3cac258e0f774209fd14ed0925bd29b98f0d7880ebfa38d32aad",
+    "web/vitest.config.mts": "bd2118209c0c8f46e15ce2937bd15ca8d6137472399a1cd808e7a86ce68e2080",
+    "web/tsconfig.json": "70c5d817c8b60ad3f58f86b364645b49a79d2bbd7f7b00c912402e112b6a9389"
+  }
+}

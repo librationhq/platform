@@ -1,0 +1,73 @@
+{
+  "counts": {
+    "cards": 2,
+    "reports": 2,
+    "staging_quarantine": 4,
+    "intake_overflow": 0,
+    "event_staging": 4,
+    "events": 0,
+    "outbox": 0
+  },
+  "quarantines": [
+    [
+      "01ffb7b9-f4ce-4530-a249-d156192f7af1",
+      null,
+      null,
+      null
+    ],
+    [
+      "064fd6a2-6948-4f9c-a3fa-f9bedfd2e136",
+      null,
+      null,
+      null
+    ],
+    [
+      "1cec9aed-fe77-435c-b0d3-6f6e7361d211",
+      "2026-09-14 23:03:20.554959+00:00",
+      "dean-rivera",
+      "The fictional intake issue was corrected."
+    ],
+    [
+      "b64e1389-e6eb-4873-916c-e7b13aecb996",
+      "2026-09-14 23:04:51.451538+00:00",
+      "dean-rivera",
+      "The fictional defect was corrected; retain any uncertain result."
+    ]
+  ],
+  "readmission_staging": [
+    [
+      "05d424f6-9d4d-4dc4-a5d6-98e4f8fdcc59",
+      "27b4fc6f-a2c6-48e5-a747-e83a759046bb",
+      "quarantine.readmitted",
+      {
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "reason": "Fictional unknown review target.",
+        "report_id": "0e9ff716-ece5-4a58-a8c7-a6f1657e77cf",
+        "quarantine_id": "b64e1389-e6eb-4873-916c-e7b13aecb996",
+        "readmitted_by": "dean-rivera",
+        "quarantined_at": "2026-09-14T22:58:45.462974+00:00",
+        "readmitted_reason": "The fictional defect was corrected; retain any uncertain result."
+      }
+    ],
+    [
+      "ff3d9010-9093-4bb6-abef-296696782f73",
+      "577c8e65-a4b8-4a61-9de3-8ba19bd811f3",
+      "quarantine.readmitted",
+      {
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "reason": "Fictional admitted review target.",
+        "report_id": "2c10ac66-965f-46f4-9d46-c42519ef815a",
+        "quarantine_id": "1cec9aed-fe77-435c-b0d3-6f6e7361d211",
+        "readmitted_by": "dean-rivera",
+        "quarantined_at": "2026-09-14T22:58:45.460469+00:00",
+        "readmitted_reason": "The fictional intake issue was corrected."
+      }
+    ]
+  ]
+}

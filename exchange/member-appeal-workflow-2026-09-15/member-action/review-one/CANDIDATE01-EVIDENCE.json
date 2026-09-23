@@ -1,0 +1,50 @@
+{
+  "scope": "Independent source review only; candidate01 savepoint contract finding",
+  "reviewer": "/root/member_record_client_review_two",
+  "implementation_authorship": false,
+  "executed_tests": false,
+  "instrument_results": {
+    "exact_unified_diff": true,
+    "original_AST_unchanged_after_removing_only_member_for_action": true,
+    "candidate_new_function_lines": [
+      131,
+      179
+    ]
+  },
+  "finding": "P2 containing-savepoint rollback releases acquired row locks; require admission reacquisition",
+  "status": "source approval pending finding disposition",
+  "files": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/member-action/candidate01/member_session.py",
+      "sha256": "92880a8542d8c2beb4bbe7b3e02a3bebe200764bb8dc94b78f6827870d2723ed"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/member-action/candidate01/member_session.patch",
+      "sha256": "0a62b6c7b38434da8fd4d54df44d24660f102535fadffb968261dcb8c6b64294"
+    },
+    {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/api/member_session.py",
+      "sha256": "68d7870e24998c0cdddec75f0ebb2224811e19dcac6dbede8420e116a0761b46"
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+    },
+    {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f"
+    },
+    {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "sha256": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6"
+    },
+    {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/fixture.sql",
+      "sha256": "461899fa68fad1c53d953592eaa7925c0af783961a40d3046ffc8057da7d8929"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/member-action/review-one/CANDIDATE01-FINDING.md",
+      "sha256": "0f14b38ab9691541248979fc39bbfb0a892bd8ef53626267a88d268ad421cdd1"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "report_sha256": "017cbc4e4d224a3c21db87567f95d02a22520e360381f0cb44515460be162bfa",
+  "verification_sha256": "eceea7d19883ab3ead7a15788d2b443e93a1d4f278732dd24f49c97e102c6709",
+  "subject_manifest_sha256": "1875f0231652afd020a6472a1a2f33c0c848cead6181f3fdbba02fef2b1576c2",
+  "narrow_identity_mechanism": "No blocking defect established in reviewed birth-origin/reservation guarantees",
+  "broader_ancestry_deployable_access": "REFUSED/unestablished; actual multi-hop shred failure preserved",
+  "independent_pg_methods": 4,
+  "passes": 3,
+  "failures": 1,
+  "errors": 0,
+  "container_absent": true
+}

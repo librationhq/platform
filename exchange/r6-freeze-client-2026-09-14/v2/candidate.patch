@@ -1,0 +1,2614 @@
+--- a/web/src/console/ConsoleShell.tsx
++++ b/web/src/console/ConsoleShell.tsx
+@@ -9,7 +9,9 @@
+ import { Ledger } from './Ledger'
+ import { Quarantine } from './Quarantine'
+ import { Storm } from './Storm'
+-import { hasVisibleCharacter } from './reason'
++import { CampusSends } from './CampusSends'
++import { validSeat, copyActor } from './freezeReview'
++import type { Seat as WhoAmI } from './freezeReview'
+ 
+ // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
+ // surface on the seated law.
+@@ -48,19 +50,7 @@
+ // act, signing in, and this shell takes no acts at all yet. `ReportPage.tsx`
+ // keeps its own `DEV_MEMBER`: the member surface's session is a separate seam,
+ // not this arc's.
+-type WhoAmI = {
+-  operator_id: string
+-  handle: string
+-  display_name: string
+-  tenant_id: string
+-  seat: string
+-}
+-
+-type SeatState =
+-  | { at: 'loading' }
+-  | { at: 'in'; who: WhoAmI }
+-  | { at: 'out' }
+-  | { at: 'error' }
++type SeatState = ({ at: 'loading' } | { at: 'in'; who: WhoAmI } | { at: 'out' } | { at: 'error' }) & { generation: number }
+ 
+ // The masthead label for each state. LOADING renders nothing (§7.2 / §11-A5b:
+ // materialize when it lands, never a spinner). SIGNED OUT says so plainly — a
+@@ -79,33 +69,34 @@
+   }
+ }
+ 
+-function useSeat(): { seat: SeatState; refresh: () => void } {
+-  const [seat, setSeat] = useState<SeatState>({ at: 'loading' })
++function useSeat() {
++  const generation = useRef(0)
++  const [seat, setSeat] = useState<SeatState>({ at: 'loading', generation: 0 })
+   const refresh = useCallback(() => {
+-    setSeat({ at: 'loading' })
+-    let live = true
+-    fetch('/api/console/session/whoami')
+-      .then((r) => {
+-        // 401 is the acting-plane guard's flat refusal — no session. It is the
+-        // ordinary SIGNED-OUT state, not a failure: the masthead shows no name
+-        // and the room shows the sign-in. Any other non-ok IS a failure.
+-        if (r.status === 401) return null
+-        if (!r.ok) throw new Error(r.statusText)
+-        return r.json()
+-      })
+-      .then((w) => {
+-        if (!live) return
+-        setSeat(w ? { at: 'in', who: w as WhoAmI } : { at: 'out' })
+-      })
+-      .catch(() => {
+-        if (live) setSeat({ at: 'error' })
+-      })
+-    return () => {
+-      live = false
+-    }
++    const request = ++generation.current
++    setSeat({ at: 'loading', generation: request })
++    void (async () => {
++      try {
++        const response = await fetch('/api/console/session/whoami')
++        if (request !== generation.current) return
++        if (response.status === 401) { setSeat({ at: 'out', generation: request }); return }
++        if (response.status !== 200) throw new Error('seat unavailable')
++        const body: unknown = await response.json()
++        if (request !== generation.current) return
++        if (!validSeat(body)) throw new Error('seat invalid')
++        setSeat({ at: 'in', who: copyActor(body), generation: request })
++      } catch {
++        if (request === generation.current) setSeat({ at: 'error', generation: request })
++      }
++    })()
+   }, [])
+-  useEffect(() => refresh(), [refresh])
+-  return { seat, refresh }
++  useEffect(() => { refresh(); return () => { generation.current++ } }, [refresh])
++  const revoke = (expected: number) => {
++    if (expected !== generation.current) return
++    const next = ++generation.current
++    setSeat({ at: 'error', generation: next })
++  }
++  return { seat, refresh, revoke }
+ }
+ 
+ /** THE T1 CROSSING's front door — the exact path `session.py` names inside its
+@@ -223,462 +214,9 @@
+   )
+ }
+ 
+-// The subset of `SendPosture` (`packages/spine/console/posture.py`) this
+-// surface actually renders. `frozen_globally` and `scope` are still read by
+-// the API and shown by nothing, so they stay undeclared — a type that
+-// promises a field no pixel carries is the same soft claim in another layer.
+-//
+-// **TWO OF THE FOUR THIS COMMENT USED TO REFUSE ARE NOW LOAD-BEARING (R2).**
+-// `frozen_for_campus` decides which act the freeze switch offers, and it is
+-// NOT `sends_open`: that folds in the PLATFORM switch, which this seat cannot
+-// move, so a campus whose own switch is open under a global freeze must still
+-// be offered the THROW and never a lift of a switch it does not own. `at` is
+-// the `time` in the founder's own R2 sentence — *"the standing strip flips
+-// FROZEN with owner/reason/time"* — and it rides the A13 precedent with the
+-// two rows already beside it.
+-//
+-// **`last_beat_at` IS THE THIRD ONE THIS COMMENT ONCE WOULD HAVE REFUSED, AND
+-// IT IS HIS (§11-A38, ruling C3-4).** A38's own third column offered the
+-// honest middle — *"a rail row that says 'last beat 4 minutes ago' with no
+-// colour and no verdict"* — and that is what is rendered: an elapsed age, in
+-// ordinary ink, and the plain admission when there is none.
+-type SendPosture = {
+-  sends_open: boolean
+-  frozen_for_campus: boolean
+-  thrown_by: string | null
+-  reason: string | null
+-  at: string | null
+-  last_beat_at: string | null
+-}
+-
+-/** HOW LONG THIS CAMPUS HAS BEEN STOPPED — the `time` in the founder's R2
+- *  sentence, rendered as ELAPSED AGE rather than a bare clock. That is the
+- *  safety-fork-#2 F4 lesson taken as the class it is: a standing state that
+- *  began three days ago must not read like it began at three minutes past.
+- *  A local helper, on the house's own convention — `Escalations.tsx::age`,
+- *  `CaseRoom.tsx::clock` and `Ledger.tsx::clock` are three copies of this
+- *  same call, each declining to reach into a sibling component for a
+- *  function. */
+-function since(iso: string | null): string {
+-  if (!iso) return ''
+-  const at = new Date(iso).getTime()
+-  if (Number.isNaN(at)) return ''
+-  const mins = Math.max(0, Math.floor((Date.now() - at) / 60000))
+-  if (mins < 60) return `${mins}m ago`
+-  const hours = Math.floor(mins / 60)
+-  if (hours < 24) return `${hours}h ago`
+-  return `${Math.floor(hours / 24)}d ago`
+-}
+-
+-/** THE HOLD THAT THROWS THE GRAVEST SWITCH (§5.8's motion, L504-507).
+- *
+- *  **3000ms, NOT THE 900ms SIGN-HOLD, AND THE DIFFERENCE IS THE DRAWING'S.**
+- *  §7.5's motion table gives the freeze its own row — *"cover lifts 180ms;
+- *  throw face holds 3000ms; ring in the alarm register — the only animated
+- *  alarm"* — beside the hold-to-sign row's 900ms. Two acts, two deliberation
+- *  times, and this is the one the founder called the gravest control in the
+- *  product. `--dur-freeze-throw` carries the same number in the token sheet
+- *  and `test_console_design.py` pins both; a `HOLD_MS` here would be bound to
+- *  the WRONG token by that guard, which is why this constant has its own
+- *  name.
+- *
+- *  **Reduced motion does not touch it** — the ring carries
+- *  `data-safety-motion` (§11-A10) and this timer is plain JS. §7.5: *"Reduced
+- *  motion removes decoration; it may not remove ceremony."* */
+-export const FREEZE_HOLD_MS = 3000
+-
+-/** **THE FREEZE SWITCH — the gravest control in the product** (founder ruling
+- *  R2, 2026-08-12: *"A7 BLESSED — §5.8's READING IS THE DRAWING"*).
+- *
+- *  Built strictly from what §5.8 specifies: it lives on *"its own surface
+- *  reachable from the rail's `Sends` row"* — this card, which IS that row's
+- *  home and is SEAT-scoped exactly as a campus-wide act is (the case-room's
+- *  grave stack, §5.8's other option, is CARD-scoped and would put a
+- *  campus-wide stop on one card's surface). The COVER carries the consequence
+- *  in the weight-note's voice, in the candidate's own words. The throw face is
+- *  the one `.fill` in the alarm register with the REQUIRED reason input above
+- *  it, and the `.fill small` reads the drawn line. Lifting is the same
+- *  ceremony.
+- *
+- *  **WHAT IS MINE AND NOT HIS, FLAGGED §11-A32 RATHER THAN PASSED OFF AS
+- *  DRAWN:** the cover's own affordance wording, both button labels, and the
+- *  LIFT's entire face — §5.8 says lifting is "the same ceremony" and draws
+- *  none of its words. The lift is rendered in ORDINARY ink and not the alarm
+- *  register, because §2.3 lets a register speak only when its state is true
+- *  and *lifting* a freeze is a return to normal, not a breakage; §5.8 puts
+- *  alarm on the THROW's ring alone (*"the only place alarm ever animates"*).
+- *  His eye on all of it.
+- *
+- *  **THE SURFACE NEVER OFFERS A PATH THE SCHEMA WILL REFUSE** (§5.8's own
+- *  law): the direction comes from `frozen_for_campus`, so a frozen campus is
+- *  offered only the lift and an open one only the throw. 0083 refuses a write
+- *  that moves nothing, and a face that offered one would be inviting a
+- *  refusal. */
+-function FreezeSwitch(
+-  { posture, seat, onMoved }:
+-  { posture: SendPosture; seat: WhoAmI | null
+-    onMoved: (next: SendPosture) => void },
+-) {
+-  const throwing = !posture.frozen_for_campus
+-  const [uncovered, setUncovered] = useState(false)
+-  const [reason, setReason] = useState('')
+-  const [holding, setHolding] = useState(false)
+-  const [sending, setSending] = useState(false)
+-  const [refused, setRefused] = useState<string | null>(null)
+-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+-
+-  const ready = hasVisibleCharacter(reason) && !sending
+-  const stop = useCallback(() => {
+-    if (timer.current !== null) clearTimeout(timer.current)
+-    timer.current = null
+-    setHolding(false)
+-  }, [])
+-  useEffect(() => stop, [stop])
+-
+-  async function commit() {
+-    stop()
+-    setSending(true)
+-    setRefused(null)
+-    try {
+-      const r = await fetch(
+-        throwing
+-          ? '/api/console/send-posture/freeze'
+-          : '/api/console/send-posture/freeze/lift',
+-        {
+-          method: 'POST',
+-          headers: { 'Content-Type': 'application/json' },
+-          // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no actor
+-          // field here and the server FORBIDS one (`FreezeIn`, extra=forbid)
+-          // — the name comes from the session or the request is refused.
+-          body: JSON.stringify({ reason }),
+-        },
+-      )
+-      if (!r.ok) {
+-        const body = await r.json().catch(() => null)
+-        // The server's own sentence, never narrowed (§7.3: mark + reason) — a
+-        // 409 telling this operator that a colleague already stopped the
+-        // campus, and why, is the most useful thing this surface can say.
+-        throw new Error(body?.detail || `the switch was refused (${r.status})`)
+-      }
+-      // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
+-      // `read_send_posture`), so the standing row above updates from the
+-      // server's reading and never from an assumption made here about what
+-      // the act must have done.
+-      onMoved((await r.json()) as SendPosture)
+-      setReason('')
+-      setUncovered(false)
+-    } catch (err) {
+-      setRefused((err as Error).message)
+-    } finally {
+-      setSending(false)
+-    }
+-  }
+-
+-  function start() {
+-    if (!ready || timer.current !== null) return
+-    setHolding(true)
+-    timer.current = setTimeout(commit, FREEZE_HOLD_MS)
+-  }
+-
+-  // DON'T 11 / §5.9 — no name, no act. Said plainly rather than shown as a
+-  // disabled button teasing the gravest control in the product. It keeps the
+-  // `.freezebox` wrapper: the sentence stands in the place the act would,
+-  // under the same hairline that separates the switch from the readout it
+-  // moves. A bare paragraph would float against the `Sends` rows as if it
+-  // were one of them.
+-  if (!seat) {
+-    return (
+-      <div className="freezebox">
+-        {/* A43 noseat:freeze · L280 · A43-RAT 2026-08-15 */}
+-        <p className="unsigned">
+-          Asking is free; acting signs your name. Sign in to move this switch.
+-        </p>
+-      </div>
+-    )
+-  }
+-
+-  return (
+-    <div className="freezebox">
+-      {/* THE COVER'S CONSEQUENCE, IN HIS OWN WORDS for the throw (§5.8), and
+-          it STAYS on screen after the cover is lifted: §5.2's law puts the
+-          consequence beside the button, and a sentence that vanished at the
+-          moment of the act would state the weight everywhere except where it
+-          is felt. */}
+-      <p className="wnote">
+-        <b>
+-          {throwing
+-            ? 'Every send stops. The ones already held stop too.'
+-            : 'Sends can move again. The fence re-opens; nothing is re-sent '
+-              + 'by lifting.'}
+-        </b>
+-      </p>
+-      {!uncovered && (
+-        <button
+-          type="button"
+-          className="ghost freezecover"
+-          onClick={() => setUncovered(true)}
+-        >
+-          {throwing ? 'Lift the cover' : 'Lift the cover to thaw'}
+-        </button>
+-      )}
+-      {uncovered && (
+-        <div className="freezeface">
+-          {/* A43 ask:freeze · A43-RAT 2026-08-15 */}
+-          <label className="reasonlabel" htmlFor="freeze-reason">
+-            {throwing
+-              ? 'Why this campus stops, in your words'
+-              : 'Why it is safe to send again, in your words'}
+-          </label>
+-          <input
+-            id="freeze-reason"
+-            className="reasonin"
+-            value={reason}
+-            disabled={sending}
+-            onChange={(e) => setReason(e.target.value)}
+-          />
+-          <div className="actrow">
+-            <button
+-              type="button"
+-              className={`fill signhold${throwing ? ' freezethrow' : ''}`
+-                + `${holding ? ' holding' : ''}`}
+-              disabled={!ready}
+-              // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard
+-              // law). It matters most here: stopping every send on a campus
+-              // must not land on a keypress that happens to be where the
+-              // focus was.
+-              onPointerDown={start}
+-              onPointerUp={stop}
+-              onPointerLeave={stop}
+-              onPointerCancel={stop}
+-              onKeyDown={(e) => {
+-                if (e.key === 'Enter') e.preventDefault()
+-                if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
+-              }}
+-              onKeyUp={(e) => { if (e.key === ' ') stop() }}
+-              onBlur={stop}
+-            >
+-              {/* A43 hold:freeze · A43-RAT 2026-08-15 */}
+-              {throwing ? 'Hold to stop every send' : 'Hold to let sends resume'}
+-              {/* §5.8's DRAWN accountability line, verbatim — and it names
+-                  the human the SERVER will record, never a name this page
+-                  could send. HIS, AND ROUND 1 LEFT IT UNTOUCHED: the drawing
+-                  is §5.8's prose rather than a line of the locked candidate,
+-                  so its checkable authority is the sitting's own record.
+-                  A43 act:freeze.small · A43-RAT 2026-08-15 */}
+-              <small>
+-                signs {seat.display_name} · reason required · recorded as an
+-                episode
+-              </small>
+-              {/* THE INK RING. `freezering` is UNCONDITIONAL and carries the
+-                  3000ms: the ring must fill over exactly as long as the timer
+-                  that commits, and a LIFT whose ring finished at 900ms while
+-                  the act landed at 3000ms would be §7.5's theatre-over-the-act
+-                  defect in the other direction. The ALARM COLOUR is the
+-                  FACE's, not the ring's (`.freezethrow .holdring` in the
+-                  sheet) — §5.8 animates alarm on the throw, and §2.3 lets a
+-                  register speak only when its state is true.
+-                  `data-safety-motion` is §11-A10's hook: the reduced-motion
+-                  block does not reach it, so the drawn 3000ms stands for the
+-                  operator who most needs the deliberation. */}
+-              <span
+-                className="holdring freezering"
+-                data-safety-motion
+-                aria-hidden="true"
+-              />
+-            </button>
+-          </div>
+-        </div>
+-      )}
+-      {refused && (
+-        // §7.3 / DON'T 2 — amber ATTENTION carrying the server's own
+-        // sentence, never alarm, and the switch STAYS WHERE IT WAS: a
+-        // refused throw must leave the campus exactly as it found it.
+-        <p className="refused" role="status">{refused}</p>
+-      )}
+-    </div>
+-  )
+-}
+-
+-function ThisSeat({ seat }: { seat: WhoAmI | null }) {
+-  const [posture, setPosture] = useState<SendPosture | null>(null)
+-  const [unread, setUnread] = useState(false)
+-
+-  useEffect(() => {
+-    let live = true
+-    fetch('/api/console/send-posture')
+-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
+-      // A 200 WHOSE BODY *PARSES TO A FALSY VALUE* IS A READ THAT DID NOT
+-      // ANSWER, and it takes the same admission as a read that failed.
+-      //
+-      // **THE SENTENCE HERE USED TO SAY "carrying no payload", AND THAT
+-      // NAMED THE WRONG MECHANISM** (F6). A truly EMPTY 200 never reaches
+-      // this branch at all — `r.json()` rejects on zero bytes and the
+-      // `.catch` below already admits it. What this guard is actually for
+-      // is a body that parses fine and is falsy: `null`, `0`, `false`, `""`.
+-      // Those arrive as a resolved value, and both branches below are gated
+-      // on truthiness — so without this the card would sit painted and
+-      // permanently blank, a silent nothing (DON'T 6) wearing the one
+-      // appearance this rail reserves for a read still in flight. The cure
+-      // was always right; the comment described a different bug, and a
+-      // comment that mis-names the mechanism is how the next hand deletes
+-      // the guard for being redundant.
+-      .then((p) => {
+-        if (!live) return
+-        if (p) setPosture(p as SendPosture)
+-        else setUnread(true)
+-      })
+-      .catch(() => { if (live) setUnread(true) })
+-    return () => { live = false }
+-  }, [])
+-
+-  return (
+-    <aside className="rail">
+-      <div className="card railcard">
+-        <h4>This seat</h4>
+-        {/* **THE FOUR ROWS THIS CARD DOES NOT RENDER.** §5.5 draws five —
+-            Keeper, Sends, Model breaker, AI spend, Chain — and exactly one
+-            of them has a read. §10 marks `Sends` BUILT
+-            (`console_api.py:57`) and marks `Model breaker`, `AI spend` and
+-            `Chain` owed: no read exists behind them. `Keeper` has no row in
+-            that map at all — the named human comes from the session layer
+-            §6 puts in phase 2, which is the same wall the masthead's seat
+-            meets. So this card refuses four while the map owes three, and
+-            the two lists differ by exactly that one. A rail row is a
+-            READOUT OF MACHINE STATE, and a readout filled from a fixture is
+-            a claim nobody checked — `Chain: verified 19:42` invented here
+-            would be the console asserting its own record is intact. That is
+-            categorically worse than a fictional seat label on a page whose
+-            first line declares itself fictional, which is why the masthead
+-            takes the fixture and this card refuses one. §7.1: nothing to
+-            show is nothing shown; never filler. **And this is no longer
+-            only a comment:** `ConsoleShell.test.tsx` goes RED on any of the
+-            four appearing here.
+-
+-            **AND THE CARD NOW CARRIES ONE ROW §5.5 NEVER DREW — `Last beat`
+-            — WHICH IS THE RULE, NOT THE EXCEPTION TO IT (§11-A38, ruling
+-            C3-4).** The law above is that a rail row must be a READOUT OF
+-            MACHINE STATE with a real read behind it; that is exactly what
+-            `last_beat_at` is (0098, stamped by the worker's own beat). What
+-            it refuses is what the four refuse: it states a fact and takes
+-            no verdict, so it can never become the green chip §8.4 warns
+-            about. It is his row and not mine — flagged in DESIGN.md §11
+-            beside the two the freeze already put here (A13). */}
+-
+-        {/* LOADING IS THIS — the shell already painted, and this row not yet
+-            materialized (§7.2, §11-A5b). No spinner exists in the product
+-            (DON'T 10), and a skeleton row would mimic content that may not
+-            arrive at all. */}
+-
+-        {unread && (
+-          <div className="kv">
+-            <span className="k">Sends</span>
+-            {/* Voice 3 admitting a limit earns amber (§4). It must never
+-                fall back to `open`: a rail that says sends are permitted
+-                because the read failed is the one failure `posture.py` was
+-                built to refuse. */}
+-            <span className="v warn">could not read</span>
+-          </div>
+-        )}
+-
+-        {posture && (
+-          <>
+-            <div className="kv">
+-              <span className="k">Sends</span>
+-              <span className={posture.sends_open ? 'v seal' : 'v warn'}>
+-                {posture.sends_open
+-                  ? 'open'
+-                  : posture.thrown_by
+-                    ? 'frozen'
+-                    // `posture.py`'s own instruction to this surface,
+-                    // verbatim: render "frozen · no episode recorded" —
+-                    // NEVER "frozen by —". An unattributed freeze is a fact
+-                    // about our record, not a nameless human.
+-                    : 'frozen · no episode recorded'}
+-              </span>
+-            </div>
+-            {/* §7.3 / DON'T 5 — no state on this rail is ever bare. A freeze
+-                in force names the human who threw it and the reason they
+-                gave; the schema refuses a throw that carries neither
+-                (`notify/freeze.py`). **NEITHER ROW IS DRAWN** — the wire
+-                serves them and the candidate does not, so they are an
+-                invention on the A11 precedent, flagged §11-A13.
+-                Each row is gated on its OWN value, so
+-                a missing one is absent rather than blank — a key with an
+-                empty value is the silent nothing DON'T 6 forbids. */}
+-            {!posture.sends_open && posture.thrown_by && (
+-              <div className="kv">
+-                <span className="k">Thrown by</span>
+-                {/* a machine-minted actor ref — the machine voice (§3.1) */}
+-                <span className="v mono">{posture.thrown_by}</span>
+-              </div>
+-            )}
+-            {!posture.sends_open && posture.reason && (
+-              <div className="kv">
+-                <span className="k">Reason</span>
+-                <span className="v">{posture.reason}</span>
+-              </div>
+-            )}
+-            {/* THE `time` IN THE FOUNDER'S OWN R2 SENTENCE — *"the standing
+-                strip flips FROZEN with owner/reason/time"*. It rides the same
+-                A13 precedent as the two rows above it (invented rows on his
+-                rail, flagged not smuggled), and it is rendered as ELAPSED AGE
+-                for the F4 reason: a campus stopped three days ago must not
+-                read as a clock time from this morning. */}
+-            {!posture.sends_open && since(posture.at) && (
+-              <div className="kv">
+-                <span className="k">Since</span>
+-                <span className="v mono">{since(posture.at)}</span>
+-              </div>
+-            )}
+-            {/* **THE HONEST MIDDLE — §11-A38, ruled C3-4.** The founder's own
+-                shape, taken whole: a fact, no colour, no verdict. It stands
+-                UNCONDITIONALLY, unlike the three rows above it, because those
+-                explain a state that is true and this one IS the state — a row
+-                that appeared only when a beat existed would hide exactly the
+-                campus this row is for.
+-
+-                ELAPSED AGE, on `since` (the F4 law, shared with the freeze's
+-                own row): a worker that died three days ago must not read as a
+-                clock time from this morning.
+-
+-                **AND ABSENCE IS A SENTENCE, IN THE ORDINARY REGISTER.** Never
+-                amber (§4 / DON'T 2: attention is earned by a state being bad,
+-                and at T0 no worker is deployed anywhere — a missing heartbeat
+-                is the ordinary answer, not a breakage), never blank (DON'T 6),
+-                never `—`. `since()` returns '' for a null or unparseable
+-                timestamp, which is what makes one expression cover both. */}
+-            <div className="kv">
+-              <span className="k">Last beat</span>
+-              {since(posture.last_beat_at)
+-                ? (
+-                  <span className="v mono">
+-                    {since(posture.last_beat_at)}
+-                  </span>
+-                  )
+-                : <span className="v">no heartbeat recorded</span>}
+-            </div>
+-            {/* THE ACT ON THE ROW ABOVE (R2, §5.8). It stands under the
+-                readouts, because the `Sends` row is where §5.8 says the
+-                switch is reached from — and the strip it flips is in the
+-                group above it, updated from the act's own answer.
+-
+-                **"DIRECTLY above it" IS WHAT THIS USED TO SAY, AND A38's
+-                row made that false rather than merely loose.** `Last beat`
+-                is a readout and belongs with the readouts, so it stands
+-                between them and the act; the act still answers with
+-                `read_send_posture`'s own model, so every row above it —
+-                the heartbeat included — is refreshed by the throw. */}
+-            <FreezeSwitch
+-              posture={posture}
+-              seat={seat}
+-              onMoved={setPosture}
+-            />
+-          </>
+-        )}
+-      </div>
+-    </aside>
+-  )
+-}
++// The untimed campus-send consumer now owns the rail read and the two
++// exact-review acts. The replaced timer/cover and speculative attribution
++// comments remain in the frozen original source preserved by this packet.
+ 
+ // **WHICH CARD THE LEDGER READS, AND WHY IT COMES FROM THE URL.**
+ //
+@@ -706,7 +244,7 @@
+ 
+ export function ConsoleShell() {
+   const card = askedCard()
+-  const { seat, refresh } = useSeat()
++  const { seat, refresh, revoke } = useSeat()
+   return (
+     <main className="console">
+       {/* STRIP 1 · THE NON-PRODUCTION MARKER — L274, verbatim.
+@@ -867,6 +405,7 @@
+               the signed cookie, never from this prop. */}
+           <Dispatch seat={seat.at === 'in' ? seat.who : null} />
+           {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
++          {seat.at === 'error' && <button type="button" className="ghost" onClick={refresh}>Reload operator session</button>}
+           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
+               a human: the panel shows WHO will sign, and shows no signature
+               affordance at all when nobody is signed in (DON'T 11). It is
+@@ -915,7 +454,8 @@
+               the human the server records comes from the signed cookie, never
+               from this prop. The READ above it stands regardless: the
+               acting-plane guard gates acts, never reads. */}
+-          <ThisSeat seat={seat.at === 'in' ? seat.who : null} />
++          <CampusSends seat={seat.at === 'in' ? seat.who : null} sessionVersion={seat.generation}
++            onUnauthorized={() => revoke(seat.generation)} />
+         </div>
+       </div>
+     </main>
+--- /dev/null
++++ b/web/src/console/CampusSends.tsx
+@@ -0,0 +1,245 @@
++import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
++import './campus-sends.css'
++import { ReviewConfirm } from './ReviewConfirm'
++import type { ConfirmationResult } from './ReviewConfirm'
++import { isActionRefusal } from './actionResponse'
++import { actorKey, CHANGED, consequence, copyActor, finalUrl, parsePosture, parseResult,
++  parseReview, PENDING, postureKey, PRIOR, REFUSAL_STATUSES, reviewUrl, SESSION_REQUIRED,
++  UNAVAILABLE, UNKNOWN, validReason, validSeat } from './freezeReview'
++import type { Posture, Proposal, Seat, SendResult, SendReview } from './freezeReview'
++
++type Visit = { key: string; version: number; revoked: boolean }
++type Draft = { visit: Visit; act: 'freeze' | 'lift'; reason: string }
++type ReadRecovery = { visit: Visit; serial: number; owner: Element }
++type Attempt = { id: number; visit: Visit; review: SendReview; kind: 'pending' | ConfirmationResult['kind']; message: string; result: SendResult | null }
++type Props = { seat: Seat | null; sessionVersion?: number; onUnauthorized?: () => void }
++function Field({ label, children }: { label: string; children: React.ReactNode }) {
++  return <dl className="contactreview"><dt>{label}</dt><dd>{children}</dd></dl>
++}
++function State({ stopped }: { stopped: boolean }) { return <>{stopped ? 'stopped' : 'not stopped'}</> }
++function Actor({ actor }: { actor: Seat }) { return <>{actor.display_name} ({actor.handle}) · {actor.seat}</> }
++function ReviewFacts({ review: r }: { review: SendReview }) {
++  return <div className="contactreview">
++    <Field label="Campus">{r.target.campus_name}</Field>
++    <Field label="Campus reference"><span className="mono">{r.target.tenant_id}</span></Field>
++    <Field label="Current campus stop"><State stopped={r.current.frozen_for_campus}/></Field>
++    <Field label="Current platform stop"><State stopped={r.current.frozen_globally}/></Field>
++    <Field label="Proposed campus stop"><State stopped={r.proposal.frozen_for_campus}/></Field>
++    <Field label="Proposed send posture">{r.proposal.sends_open ? 'open' : 'stopped'}</Field>
++    {r.current.campus_stop && <div>
++      <p>Current campus switch record</p>
++      <Field label="Recorded by">{r.current.campus_stop.actor_ref}</Field>
++      <Field label="Recorded reason"><span className="review-reason">{r.current.campus_stop.reason}</span></Field>
++      <Field label="Record timestamp"><time dateTime={r.current.campus_stop.at}>{r.current.campus_stop.at}</time></Field>
++    </div>}
++    <Field label="Acting operator"><Actor actor={r.actor}/></Field>
++    <Field label="Your reason"><span className="review-reason">{r.proposal.reason}</span></Field>
++    <p className="wnote">{consequence(r.act, r.current.frozen_globally)}</p>
++  </div>
++}
++function PostureFacts({ posture: p }: { posture: Posture }) {
++  const age = p.last_beat_at === null ? null : Math.max(0, Math.floor((Date.now() - Date.parse(p.last_beat_at)) / 60000))
++  const beat = age === null ? 'no heartbeat recorded' : age < 60 ? `${age}m ago` : age < 1440 ? `${Math.floor(age / 60)}h ago` : `${Math.floor(age / 1440)}d ago`
++  return <>
++    <Field label="Sends"><span className={p.sends_open ? 'seal' : 'warn'}>{p.sends_open ? 'open' : 'frozen'}</span></Field>
++    <Field label="Campus stop"><State stopped={p.frozen_for_campus}/></Field>
++    <Field label="Platform stop"><State stopped={p.frozen_globally}/></Field>
++    {p.attribution_source === 'unavailable' && <p>Platform sends are stopped. Attribution is unavailable in this record.</p>}
++    {(p.attribution_source === 'episode' || p.attribution_source === 'campus_record') && <>
++      <Field label="Attribution source">{p.attribution_source === 'episode' ? 'Current recorded episode' : 'Current campus switch record; episode attribution is not established.'}</Field>
++      <Field label="Controlling scope">{p.scope === 'global' ? 'platform' : 'campus'}</Field>
++      <Field label="Recorded by">{p.thrown_by}</Field>
++      <Field label="Recorded reason"><span className="review-reason">{p.reason}</span></Field>
++      <Field label="Record timestamp"><time dateTime={p.at!}>{p.at}</time></Field>
++    </>}
++    <Field label="Last beat">{beat}</Field>
++  </>
++}
++function SendEditor({ seat, posture, reason, onReasonChange, prepare, confirm }: {
++  seat: Seat; posture: Posture; reason: string; onReasonChange: (reason: string) => void; prepare: (p: Proposal) => Promise<SendReview>;
++  confirm: (r: SendReview) => Promise<ConfirmationResult>
++}) {
++  const field = useRef<HTMLInputElement>(null)
++  const id = useId(), act = posture.frozen_for_campus ? 'lift' : 'freeze'
++  const proposal: Proposal = { act, actor: copyActor(seat), reason, current: posture }
++  return <div className={`freezebox${act === 'freeze' ? ' campus-send-stop' : ''}`}>
++    <ReviewConfirm proposal={proposal} revision={JSON.stringify([actorKey(seat), reason, act, postureKey(posture)])}
++      ready={validReason(reason)}
++      openLabel={act === 'freeze' ? 'Review campus send stop' : 'Review campus send resumption'}
++      confirmLabel={act === 'freeze' ? 'Stop campus sends' : 'Resume campus sends'}
++      editing={<>
++        <p className="wnote">{consequence(act, posture.frozen_globally)}</p>
++        <label className="reasonlabel" htmlFor={id}>{act === 'freeze'
++          ? 'Why this campus stops, in your words' : 'Why this campus’s send stop is being removed, in your words'}</label>
++        <input id={id} ref={field} className="reasonin" value={reason} onChange={e => onReasonChange(e.target.value)}/>
++        {reason && !validReason(reason) && <p className="refused">Use one visible line of plain text, up to 512 characters.</p>}
++      </>}
++      editFocusRef={field} prepareReview={prepare} renderReview={r => <ReviewFacts review={r}/>}
++      confirmDetails={r => <>signs {r.actor.display_name} ({r.actor.handle}) · reason required · recorded as an episode</>}
++      onConfirm={confirm} onCancel={() => {}} changedMessage={CHANGED} uncertainMessage={UNKNOWN}
++      preparingMessage="The campus send review is being read." pendingMessage={PENDING}/>
++  </div>
++}
++
++/** One mounted campus surface owns attempts; public reads never reconcile them.
++ * Identity visits own private context and focus, while a same-campus latch
++ * survives those visits. Full navigation/remount durability remains unbuilt. */
++export function CampusSends({ seat: suppliedSeat, sessionVersion = 0, onUnauthorized }: Props) {
++  const seat = validSeat(suppliedSeat) ? suppliedSeat : null
++  const key = actorKey(seat)
++  const scope = useRef<Visit>({ key, version: sessionVersion, revoked: false })
++  if (scope.current.key !== key || scope.current.version !== sessionVersion) {
++    scope.current = { key, version: sessionVersion, revoked: false }
++  }
++  const visit = scope.current
++  const [read, setRead] = useState<{ visit: Visit; posture: Posture | null; failed: boolean }>({ visit, posture: null, failed: false })
++  const [tick, setTick] = useState(0)
++  const [records, setRecords] = useState<Attempt[]>([])
++  const [draft, setDraft] = useState<Draft | null>(null)
++  useEffect(() => { setDraft(null) }, [visit])
++  const attempts = useRef<Attempt[]>([])
++  const serial = useRef(0), readSerial = useRef(0)
++  const focusRequest = useRef<number | 'session' | null>(null)
++  const nodes = useRef(new Map<number, HTMLDivElement>())
++  const admission = useRef<HTMLParagraphElement>(null)
++  const denied = useRef(false)
++  const editorBoundary = useRef<HTMLDivElement>(null)
++  const reloadButton = useRef<HTMLButtonElement>(null)
++  const readRecovery = useRef<ReadRecovery | null>(null)
++  const mounted = useRef(true)
++  useEffect(() => { mounted.current = true; return () => { mounted.current = false; readSerial.current++ } }, [])
++  const current = (v: Visit) => mounted.current && scope.current === v && !v.revoked
++  function publish() { if (mounted.current) setRecords([...attempts.current]) }
++  function revoke(v: Visit) {
++    if (!current(v)) return
++    v.revoked = true
++    denied.current = true
++    setDraft(null)
++    readSerial.current++
++    focusRequest.current = 'session'
++    setRead({ visit: v, posture: null, failed: false })
++    onUnauthorized?.()
++  }
++  useEffect(() => {
++    if (visit.revoked) return
++    const id = ++readSerial.current
++    setRead(previous => previous.visit === visit ? previous : { visit, posture: null, failed: false })
++    void (async () => {
++      let posture: Posture | null = null
++      try {
++        const response = await fetch('/api/console/send-posture')
++        if (response.status === 401 && id === readSerial.current) revoke(visit)
++        if (response.status === 200) posture = parsePosture(await response.json())
++      } catch { /* A failed public read establishes no posture or permission. */ }
++      if (current(visit) && id === readSerial.current) {
++        const owner = document.activeElement
++        // Recover only focus this failed read is about to remove. An outside
++        // draft or retained result/session status still owns its own focus.
++        if (!posture && owner && editorBoundary.current?.contains(owner)
++          && focusRequest.current === null) readRecovery.current = { visit, serial: id, owner }
++        if (posture) {
++          const nextAct = posture.frozen_for_campus ? 'lift' : 'freeze'
++          setDraft(previous => previous?.visit === visit && previous.act !== nextAct ? null : previous)
++        }
++        setRead({ visit, posture, failed: !posture })
++      }
++    })()
++    // A reload explicitly refreshes posture only, never a session or attempt.
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [visit, tick])
++  useLayoutEffect(() => {
++    const request = focusRequest.current
++    const recovery = readRecovery.current
++    focusRequest.current = null
++    readRecovery.current = null
++    if (request === 'session') admission.current?.focus()
++    else if (request !== null) nodes.current.get(request)?.focus()
++    else if (recovery && current(recovery.visit) && read.visit === recovery.visit
++      && read.failed && readSerial.current === recovery.serial && !recovery.owner.isConnected
++      && document.activeElement === document.body) reloadButton.current?.focus()
++  }, [records, read, visit])
++  const posture = read.visit === visit && !visit.revoked ? read.posture : null
++  const tenant = seat?.tenant_id.toLowerCase()
++  const locked = tenant !== undefined && records.some(a => a.review.target.tenant_id.toLowerCase() === tenant
++    && (a.kind === 'pending' || a.kind === 'uncertain'))
++  const visible = seat && !visit.revoked ? records.filter(a => a.visit === visit) : []
++  const hiddenLock = locked && !visible.some(a => a.kind === 'pending' || a.kind === 'uncertain')
++  async function prepare(p: Proposal) {
++    const v = visit
++    if (!current(v) || !seat || actorKey(p.actor) !== key || locked) throw new Error(CHANGED)
++    let response: Response
++    try { response = await fetch(reviewUrl(p.act), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: p.reason }) }) }
++    catch { throw new Error(UNAVAILABLE) }
++    if (response.status === 401) revoke(v)
++    const body: unknown = await response.json().catch(() => null)
++    if (!current(v)) throw new Error(SESSION_REQUIRED)
++    if (response.status !== 200) throw new Error(REFUSAL_STATUSES.includes(response.status) && isActionRefusal(response.status, body)
++      && typeof body.detail === 'string' ? body.detail : UNAVAILABLE)
++    return parseReview(body, p)
++  }
++  async function confirm(r: SendReview): Promise<ConfirmationResult> {
++    const v = visit
++    if (!current(v) || !seat || actorKey(r.actor) !== key || attempts.current.some(a =>
++      a.review.target.tenant_id.toLowerCase() === r.target.tenant_id.toLowerCase()
++      && (a.kind === 'pending' || a.kind === 'uncertain'))) return { kind: 'refused', message: PRIOR }
++    const attempt: Attempt = { id: ++serial.current, visit: v, review: r, kind: 'pending', message: PENDING, result: null }
++    attempts.current.push(attempt)
++    focusRequest.current = attempt.id
++    publish()
++    let outcome: ConfirmationResult = { kind: 'uncertain', message: UNKNOWN }
++    let result: SendResult | null = null
++    try {
++      const response = await fetch(finalUrl(r.act), { method: 'POST', headers: { 'Content-Type': 'application/json' },
++        body: JSON.stringify({ reason: r.proposal.reason, review_commitment: r.commitment }) })
++      if (response.status === 401) revoke(v)
++      const body: unknown = await response.json().catch(() => null)
++      if (response.status === 200) {
++        result = parseResult(body, r)
++        if (result) outcome = { kind: 'completed', message: r.act === 'freeze'
++          ? 'The campus send stop was recorded as an episode.' : 'The campus send resumption was recorded as an episode.' }
++      } else if (REFUSAL_STATUSES.includes(response.status) && isActionRefusal(response.status, body)) {
++        outcome = { kind: 'refused', message: typeof body.detail === 'string' ? body.detail : 'The campus send change was refused. Check the reason and review it again.' }
++      }
++    } catch { /* The server may have acted; leave the same-campus latch set. */ }
++    attempt.kind = outcome.kind; attempt.message = outcome.message; attempt.result = result
++    if (current(v)) {
++      focusRequest.current = attempt.id
++      if (result) {
++        // A pending older public response cannot replace the committed snapshot.
++        readSerial.current++
++        setDraft(null)
++        setRead({ visit: v, posture: result.posture, failed: false })
++      }
++    }
++    publish()
++    return outcome
++  }
++  return <aside className="rail"><div className="card railcard campus-sends">
++    <h4>This seat</h4>
++    {read.visit === visit && read.failed && <Field label="Sends"><span className="warn">could not read</span></Field>}
++    {posture && <PostureFacts posture={posture}/>}
++    <button ref={reloadButton} type="button" className="ghost" onClick={() => setTick(n => n + 1)}>Reload send posture</button>
++    {(!seat || visit.revoked) && <p className="unsigned" role="status" tabIndex={-1} ref={admission}>
++      {visit.revoked || denied.current ? SESSION_REQUIRED : 'Asking is free; acting signs your name. Sign in to move this switch.'}
++    </p>}
++    {visible.map(a => <div key={a.id} className="freezebox" role="status" tabIndex={-1}
++      ref={node => { if (node) nodes.current.set(a.id, node); else nodes.current.delete(a.id) }}>
++      <p className="refused">{a.message}</p>
++      <ReviewFacts review={a.review}/>
++      {a.result && <div className="contactreview">
++        <Field label="Recorded episode"><span className="mono">{a.result.episode.episode_id}</span></Field>
++        <Field label="Recorded action">{a.result.episode.action}</Field>
++        <Field label="Episode timestamp"><time dateTime={a.result.episode.at}>{a.result.episode.at}</time></Field>
++        <p>This timestamp is the database transaction’s start time. It is not the exact time the switch changed.</p>
++      </div>}
++    </div>)}
++    {hiddenLock && <p className="refused" role="status">{PRIOR}</p>}
++    {seat && !visit.revoked && posture && !locked && <div ref={editorBoundary}>
++      <SendEditor key={`${key}:${sessionVersion}:${records.filter(a => a.visit === visit).length}`}
++        seat={seat} posture={posture}
++        reason={draft?.visit === visit && draft.act === (posture.frozen_for_campus ? 'lift' : 'freeze') ? draft.reason : ''}
++        onReasonChange={reason => { if (current(visit)) setDraft({ visit, act: posture.frozen_for_campus ? 'lift' : 'freeze', reason }) }}
++        prepare={prepare} confirm={confirm}/>
++    </div>}
++  </div></aside>
++}
+--- /dev/null
++++ b/web/src/console/freezeReview.ts
+@@ -0,0 +1,159 @@
++import { hasVisibleCharacter } from './reason'
++
++export type Seat = { operator_id: string; handle: string; display_name: string; tenant_id: string; seat: string }
++export type Posture = {
++  sends_open: boolean; frozen_globally: boolean; frozen_for_campus: boolean;
++  thrown_by: string | null; reason: string | null; at: string | null;
++  scope: 'global' | 'tenant' | null; last_beat_at: string | null;
++  attribution_source: 'episode' | 'campus_record' | 'unavailable' | null
++}
++export type CampusStop = { actor_ref: string; reason: string; at: string }
++export type Proposal = { act: 'freeze' | 'lift'; actor: Seat; reason: string; current: Posture }
++export type SendReview = {
++  format: 'campus-send-review/v1'; act: 'freeze' | 'lift';
++  target: { tenant_id: string; campus_name: string };
++  current: { frozen_globally: boolean; frozen_for_campus: boolean; sends_open: boolean; campus_stop: CampusStop | null };
++  proposal: { reason: string; frozen_for_campus: boolean; sends_open: boolean };
++  actor: Seat; commitment: string
++}
++export type SendResult = {
++  format: 'campus-send-result/v1'; act: 'freeze' | 'lift'; target: SendReview['target'];
++  episode: { episode_id: string; scope: 'tenant'; tenant_id: string; action: 'frozen' | 'unfrozen'; actor_ref: string; reason: string; at: string };
++  posture: Posture
++}
++export const INVALID_REVIEW = 'The campus send review could not be verified. Review it again before confirming.'
++export const UNAVAILABLE = 'The campus send review is unavailable.'
++export const CHANGED = 'The proposal changed. Return to editing and review it again.'
++export const UNKNOWN = 'The campus send result could not be verified. This attempt will not be repeated here.'
++export const SESSION_REQUIRED = 'The operator session could not be verified. Reload the operator session before acting.'
++export const PRIOR = 'A previous request for this campus still needs its recorded outcome checked.'
++export const PENDING = 'The campus send change is awaiting a result.'
++export const REFUSAL_STATUSES = [401, 409, 422]
++// CONSEQUENCE CANDIDATES, UNRATIFIED. See this packet's copy classification.
++export const STOP_CONSEQUENCE = 'Stops new sends and release of held sends for this campus. Messages already being sent may still arrive.'
++export const RESUME_CONSEQUENCE = 'Removes this campus’s send stop. Eligible queued and held sends may resume automatically. It does not resend messages already sent.'
++export const GLOBAL_RESUME_CONSEQUENCE = 'Removes this campus’s stop, but the platform-wide stop still blocks sends. It does not resend messages already sent.'
++export function consequence(act: 'freeze' | 'lift', global: boolean) {
++  return act === 'freeze' ? STOP_CONSEQUENCE : global ? GLOBAL_RESUME_CONSEQUENCE : RESUME_CONSEQUENCE
++}
++type Obj = Record<string, unknown>
++const obj = (v: unknown): v is Obj => v !== null && typeof v === 'object' && !Array.isArray(v)
++const keys = (v: unknown, names: readonly string[]): v is Obj => obj(v)
++  && Object.keys(v).length === names.length && names.every(n => Object.hasOwn(v, n))
++const text = (v: unknown): v is string => typeof v === 'string' && hasVisibleCharacter(v)
++export const isId = (v: unknown): v is string => typeof v === 'string' && v.length === 36
++  && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
++const bool = (v: unknown): v is boolean => typeof v === 'boolean'
++// Explicit Gregorian validation. Date.parse normalizes impossible dates;
++// Python's wire permits microseconds and numeric offsets, including UTC Z.
++export function recordedTime(v: unknown): v is string {
++  if (typeof v !== 'string') return false
++  const p = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-](\d{2}):(\d{2}))$/.exec(v)
++  if (!p || p[0].length !== v.length) return false
++  const [y, m, d, h, min, s] = [1, 2, 3, 4, 5, 6].map(i => Number(p[i]))
++  const days = [31, y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
++  return y > 0 && m > 0 && m <= 12 && d > 0 && d <= days[m - 1]
++    && h <= 23 && min <= 59 && s <= 59
++    && (p[8] === 'Z' || Number(p[9]) < 24 && Number(p[10]) < 60)
++}
++function recordedReason(v: unknown): v is string {
++  return text(v)
++    && !/[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(v)
++}
++export function validReason(v: unknown): v is string { return recordedReason(v) && Array.from(v).length <= 512 }
++export function sameTime(a: string, b: string): boolean {
++  const micros = (v: string) => BigInt(Date.parse(v)) * 1000n + BigInt(((/\.(\d+)/.exec(v)?.[1] ?? '') + '000000').slice(3, 6))
++  return recordedTime(a) && recordedTime(b) && micros(a) === micros(b)
++}
++export function validSeat(v: unknown): v is Seat {
++  return keys(v, ['operator_id', 'handle', 'display_name', 'tenant_id', 'seat'])
++    && isId(v.operator_id) && isId(v.tenant_id) && text(v.handle) && text(v.display_name) && text(v.seat)
++}
++export function actorKey(v: Seat | null) {
++  return v ? JSON.stringify([v.operator_id, v.handle, v.display_name, v.tenant_id, v.seat]) : 'none'
++}
++export function copyActor(v: Seat): Seat {
++  return Object.freeze({ operator_id: v.operator_id, handle: v.handle, display_name: v.display_name, tenant_id: v.tenant_id, seat: v.seat })
++}
++function fence(v: Obj): boolean {
++  return bool(v.frozen_globally) && bool(v.frozen_for_campus) && bool(v.sends_open)
++    && v.sends_open === (!v.frozen_globally && !v.frozen_for_campus)
++}
++function campusStop(v: unknown): v is CampusStop {
++  return keys(v, ['actor_ref', 'reason', 'at']) && text(v.actor_ref) && recordedReason(v.reason) && recordedTime(v.at)
++}
++export function parsePosture(v: unknown): Posture | null {
++  if (!keys(v, ['sends_open', 'frozen_globally', 'frozen_for_campus', 'thrown_by', 'reason', 'at', 'scope', 'last_beat_at', 'attribution_source'])
++    || !fence(v) || !(v.last_beat_at === null || recordedTime(v.last_beat_at))) return null
++  if (v.sends_open) {
++    if ([v.scope, v.attribution_source, v.thrown_by, v.reason, v.at].some(x => x !== null)) return null
++  } else {
++    if (v.scope !== (v.frozen_globally ? 'global' : 'tenant')) return null
++    if (v.attribution_source === 'unavailable') {
++      if (v.scope !== 'global' || [v.thrown_by, v.reason, v.at].some(x => x !== null)) return null
++    } else if (v.attribution_source === 'episode' || v.attribution_source === 'campus_record') {
++      if (v.attribution_source === 'campus_record' && v.scope !== 'tenant') return null
++      if (!text(v.thrown_by) || !recordedReason(v.reason) || !recordedTime(v.at)) return null
++    } else return null
++  }
++  return Object.freeze({ sends_open: v.sends_open as boolean, frozen_globally: v.frozen_globally as boolean,
++    frozen_for_campus: v.frozen_for_campus as boolean, thrown_by: v.thrown_by as string | null,
++    reason: v.reason as string | null, at: v.at as string | null, scope: v.scope as Posture['scope'],
++    last_beat_at: v.last_beat_at as string | null, attribution_source: v.attribution_source as Posture['attribution_source'] })
++}
++export function postureKey(p: Posture) {
++  // A heartbeat changes no permission or reviewed send-control fact.
++  return JSON.stringify([p.sends_open, p.frozen_globally, p.frozen_for_campus, p.thrown_by, p.reason, p.at, p.scope, p.attribution_source])
++}
++export function parseReview(v: unknown, p: Proposal): SendReview {
++  const fail = (): never => { throw new Error(INVALID_REVIEW) }
++  if (!validSeat(p.actor) || !validReason(p.reason)
++    || !keys(v, ['format', 'act', 'target', 'current', 'proposal', 'actor', 'commitment'])
++    || v.format !== 'campus-send-review/v1' || v.act !== p.act
++    || !keys(v.target, ['tenant_id', 'campus_name']) || !isId(v.target.tenant_id) || !text(v.target.campus_name)
++    || v.target.tenant_id !== p.actor.tenant_id
++    // This is the server's existing WhoAmI format, never a split/guess of a campus name.
++    || `${v.target.campus_name} · ${p.actor.display_name}` !== p.actor.seat
++    || !validSeat(v.actor) || actorKey(v.actor) !== actorKey(p.actor)
++    || typeof v.commitment !== 'string' || v.commitment.length !== 64 || !/^[0-9a-f]{64}$/.test(v.commitment)
++    || !keys(v.current, ['frozen_globally', 'frozen_for_campus', 'sends_open', 'campus_stop']) || !fence(v.current)
++    || !keys(v.proposal, ['reason', 'frozen_for_campus', 'sends_open'])) return fail()
++  const c = v.current, next = v.proposal, frozen = p.act === 'freeze'
++  if (c.frozen_globally !== p.current.frozen_globally || c.frozen_for_campus !== p.current.frozen_for_campus
++    || c.sends_open !== p.current.sends_open || c.frozen_for_campus === frozen
++    || (c.frozen_for_campus ? !campusStop(c.campus_stop) : c.campus_stop !== null)
++    || next.reason !== p.reason || next.frozen_for_campus !== frozen
++    || next.sends_open !== (!c.frozen_globally && !frozen)) return fail()
++  // A known campus attribution must agree in actor/reason; episode time is
++  // not necessarily the current-row timestamp returned by campus_stop.
++  if (p.current.scope === 'tenant' && campusStop(c.campus_stop)
++    && (c.campus_stop.actor_ref !== p.current.thrown_by || c.campus_stop.reason !== p.current.reason)) return fail()
++  return Object.freeze({ format: 'campus-send-review/v1', act: p.act,
++    target: Object.freeze({ tenant_id: v.target.tenant_id, campus_name: v.target.campus_name }),
++    current: Object.freeze({ frozen_globally: c.frozen_globally as boolean, frozen_for_campus: c.frozen_for_campus as boolean,
++      sends_open: c.sends_open as boolean, campus_stop: campusStop(c.campus_stop) ? Object.freeze({ actor_ref: c.campus_stop.actor_ref, reason: c.campus_stop.reason, at: c.campus_stop.at }) : null }),
++    proposal: Object.freeze({ reason: p.reason, frozen_for_campus: frozen, sends_open: next.sends_open as boolean }),
++    actor: copyActor(v.actor), commitment: v.commitment })
++}
++export function parseResult(v: unknown, r: SendReview): SendResult | null {
++  if (!keys(v, ['format', 'act', 'target', 'episode', 'posture']) || v.format !== 'campus-send-result/v1'
++    || v.act !== r.act || !keys(v.target, ['tenant_id', 'campus_name'])
++    || v.target.tenant_id !== r.target.tenant_id || v.target.campus_name !== r.target.campus_name
++    || !keys(v.episode, ['episode_id', 'scope', 'tenant_id', 'action', 'actor_ref', 'reason', 'at'])) return null
++  const e = v.episode, posture = parsePosture(v.posture)
++  if (!isId(e.episode_id) || e.scope !== 'tenant' || e.tenant_id !== r.target.tenant_id
++    || e.action !== (r.act === 'freeze' ? 'frozen' : 'unfrozen') || e.actor_ref !== r.actor.handle
++    || e.reason !== r.proposal.reason || !recordedTime(e.at) || !posture
++    || posture.frozen_for_campus !== r.proposal.frozen_for_campus
++    || posture.frozen_globally !== r.current.frozen_globally || posture.sends_open !== r.proposal.sends_open) return null
++  // A freshly stopped campus under no global stop must be attributed to this
++  // actual episode. A controlling global stop has its own independent actor.
++  if (r.act === 'freeze' && !r.current.frozen_globally
++    && (posture.attribution_source !== 'episode' || posture.thrown_by !== e.actor_ref
++      || posture.reason !== e.reason || !sameTime(posture.at!, e.at))) return null
++  return Object.freeze({ format: 'campus-send-result/v1', act: r.act, target: r.target,
++    episode: Object.freeze({ episode_id: e.episode_id, scope: 'tenant', tenant_id: r.target.tenant_id,
++      action: e.action as 'frozen' | 'unfrozen', actor_ref: e.actor_ref as string, reason: r.proposal.reason, at: e.at }), posture })
++}
++export const reviewUrl = (act: 'freeze' | 'lift') => `/api/console/send-posture/freeze${act === 'lift' ? '/lift' : ''}-review`
++export const finalUrl = (act: 'freeze' | 'lift') => `/api/console/send-posture/freeze${act === 'lift' ? '/lift' : ''}`
+--- /dev/null
++++ b/web/src/console/campus-sends.css
+@@ -0,0 +1,11 @@
++/* Campus stop keeps the existing freeze alarm pair. This local selector
++   styles only the explicit final act; no timer or shared primitive changes. */
++.console .campus-send-stop .reviewconfirm section .actrow > .fill {
++  background: var(--alarm-wash);
++  color: var(--alarm-text);
++  border: 1px solid var(--alarm-text);
++  box-shadow: none;
++}
++.console .campus-send-stop .reviewconfirm section .actrow > .fill small {
++  color: var(--alarm-text);
++}
+--- a/web/src/console/ConsoleShell.test.tsx
++++ b/web/src/console/ConsoleShell.test.tsx
+@@ -1,895 +1,59 @@
+-// PILOT ARC A · phase 1B — the console shell, checked.
+-//
+-// **AND THIS SUITE IS NOT GATED EITHER.** `web/` sits outside every gate:
+-// CI runs `python evals/run_evals.py`, whose GATES are three python
+-// commands. `a11y.test.tsx:25-29` says so in its own words — "`npm test` is
+-// a command a human must remember" — and wiring it is anchor-branch work
+-// the founder owns (Q-15). Saying it again here is the alternative to a
+-// passing run of this file being quoted as a floor.
+-//
+-// (The word that stood there was a CSS named colour, and the python guard
+-// below caught it in prose on its first run over these files. Kept as a
+-// note rather than silently reworded: a guard whose first catch is a
+-// comment is a guard that is actually reading, and the alternative — a
+-// carve-out for prose — is how the one-home-of-colour rule dies.)
+-//
+-// The layer that IS gated over these files is
+-// `packages/spine/tests/test_console_design.py`, which rides the sharded
+-// python gate and scans `web/src/console/**` — including this file — for
+-// colour literals outside the token sheet, for a third font face, and for a
+-// size that is not a rung of the closed ladder. Before phase 1B it scanned
+-// zero files; that guard now has something to hold. (The last two only
+-// reached this directory when the door asked them to: they had been reading
+-// the token sheet alone — the one file a builder never writes in.)
+-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+-import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
+-import axe from 'axe-core'
+-import { afterEach, describe, expect, it, vi } from 'vitest'
+-
+-import { FREEZE_HOLD_MS } from './ConsoleShell'
+-import { router } from '../router'
+-
+-// The masthead no longer renders a constant — it renders whatever
+-// `GET /api/console/session/whoami` resolves the signed session to (§11-A14
+-// closed). This is the operator the mock signs in as; the masthead test
+-// asserts THIS string, so a build that hardcoded a seat again would fail it.
+-const OPERATOR = {
+-  operator_id: '00000000-0000-4000-8000-0000000000aa',
+-  handle: 'dean-rivera',
+-  display_name: 'Dean Rivera',
+-  tenant_id: '00000000-0000-4000-8000-000000000001',
+-  seat: 'Meridian Ridge University (synthetic) · Dean Rivera',
++import {StrictMode} from 'react'
++import {act,cleanup,fireEvent,render,screen} from '@testing-library/react'
++import {afterEach,describe,expect,it,vi} from 'vitest'
++import {ConsoleShell} from './ConsoleShell'
++import {ACTOR,RAW,deferred,posture,proposal,response,result,review} from './freezeFixtures'
++import {SESSION_REQUIRED} from './freezeReview'
++vi.mock('./CaseRoom',()=>({CaseRoom:()=>null}))
++vi.mock('./Dispatch',()=>({Dispatch:()=>null}))
++vi.mock('./Escalations',()=>({Escalations:({seat}:{seat:{handle:string}|null})=><div data-testid="sibling-seat">{seat?.handle??'no witnessed actor'}</div>}))
++vi.mock('./Holds',()=>({Holds:()=>null}))
++vi.mock('./Ledger',()=>({Ledger:()=>null}))
++vi.mock('./Quarantine',()=>({Quarantine:()=>null}))
++vi.mock('./Storm',()=>({Storm:()=>null}))
++afterEach(()=>{cleanup();vi.restoreAllMocks();window.history.replaceState(null,'','/')})
++function wire(who:unknown=ACTOR) {
++ const calls:{url:string;body:any}[]=[]
++ const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async(input,init)=>{
++  const url=String(input),body=init?.body?JSON.parse(String(init.body)):null;calls.push({url,body})
++  if(url.endsWith('/whoami'))return response(who)
++  if(url.endsWith('-review'))return response(review(proposal(posture(),ACTOR,body.reason)))
++  if(init?.method)return response(result())
++  return response(posture())
++ });return {fetch,calls}
+ }
+-
+-function jsonResponse(body: unknown, status = 200) {
+-  return new Response(JSON.stringify(body), {
+-    status,
+-    headers: { 'Content-Type': 'application/json' },
+-  })
++async function enterReview() {
++ await screen.findByRole('textbox',{name:'Why this campus stops, in your words'});fireEvent.change(screen.getByRole('textbox'),{target:{value:RAW}})
++ fireEvent.click(screen.getByRole('button',{name:'Review campus send stop'}));await screen.findByRole('button',{name:'Stop campus sends'})
+ }
+-
+-/** Mount the PRODUCTION router at one path. Never a rebuilt copy.
+- *
+- * Lifted from `a11y.test.tsx:39-46` rather than exported from it: the
+- * source file is not this phase's to edit, and seven lines duplicated is a
+- * smaller debt than a test file importing another test file. The property
+- * it protects is the same one — §IX.10 forbids a test that agrees with a
+- * router it built itself. */
+-async function at(path: string) {
+-  const r = router
+-  r.update({ history: createMemoryHistory({ initialEntries: [path] }) })
+-  const view = render(<RouterProvider router={r} />)
+-  await waitFor(() => expect(document.querySelector('main')).toBeTruthy())
+-  return view
+-}
+-
+-/** Route the TWO reads the shell makes independently: the seat (whoami) and
+- *  the rail (send-posture). `session: null` => whoami answers the guard's flat
+- *  401, i.e. signed out. A single canned body would conflate them — whoami
+- *  would receive a posture and the masthead would render nonsense. */
+-function mockConsole({
+-  posture,
+-  session = OPERATOR as Record<string, unknown> | null,
+-}: {
+-  posture: unknown
+-  session?: Record<string, unknown> | null
+-}) {
+-  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+-    const url =
+-      typeof input === 'string'
+-        ? input
+-        : input instanceof URL
+-          ? input.href
+-          : input.url
+-    if (url.includes('/session/whoami')) {
+-      return Promise.resolve(
+-        session ? jsonResponse(session) : jsonResponse({ detail: 'no' }, 401),
+-      )
+-    }
+-    // the last-inch read (safety fork #2) — a SEAT-scoped read the shell now
+-    // makes unconditionally, so this suite must route it too. These tests are
+-    // about the shell's strips/masthead/rail, not the escalations surface
+-    // (`Escalations.test.tsx` owns that), so it answers the calm best-state
+-    // (§7.1, no one unreached) — a clean empty rather than a wrong-shape body.
+-    if (url.includes('/escalations')) {
+-      return Promise.resolve(jsonResponse({ escalations: [] }))
+-    }
+-    // the quarantine read (C5-8) — the second SEAT-scoped read the shell
+-    // makes unconditionally, routed for the same reason as the last inch:
+-    // these tests are about the shell's strips/masthead/rail, not that
+-    // surface (`Quarantine.test.tsx` owns it), so it answers the calm
+-    // best-state — a clean empty, never a wrong-shape body.
+-    if (url.includes('/quarantine')) {
+-      return Promise.resolve(jsonResponse({ quarantined: [] }))
+-    }
+-    if (url.includes('/console/queue')) {
+-      // Screen 2 · STORM (R-4): the third unconditional read, routed per
+-      // this suite's own rule — the calm best-state in the FULL contract
+-      // shape (rows AND total AND backlog), never a wrong-shape body.
+-      return Promise.resolve(jsonResponse({
+-        rows: [], total: 0, assist_banner: null,
+-        backlog: { waiting: 0, waiting_tripwire: 0,
+-                   oldest_enqueued_at: null, waiting_deferred: 0 },
+-      }))
+-    }
+-    // the send-posture read (the rail); login is driven directly in its own test
+-    return Promise.resolve(jsonResponse(posture))
+-  })
+-}
+-
+-async function mount(opts: {
+-  posture: unknown
+-  session?: Record<string, unknown> | null
+-}) {
+-  mockConsole(opts)
+-  return at('/console')
+-}
+-
+-/** Mount `/console` SIGNED IN, with one canned posture answer. */
+-async function withPosture(body: unknown) {
+-  return mount({ posture: body })
+-}
+-
+-/** The `Sends` row's value cell — the one the rail's law is about. */
+-function sendsValue() {
+-  const row = screen.getByText('Sends').closest('.kv')
+-  return row?.querySelector('.v')
+-}
+-
+-afterEach(() => {
+-  vi.restoreAllMocks()
++describe('Shell identity and send consumer integration',()=>{
++ it('preserves nonproduction marker, actual seat masthead and rail location',async()=>{wire();const {container}=render(<ConsoleShell/>);await screen.findByText(ACTOR.seat);expect(container.querySelector('.mast .meta')?.textContent).toBe(ACTOR.seat);expect(container.querySelector('.console .sandbox')?.textContent).toContain('SANDBOX');expect(container.querySelector('.room > .rail .campus-sends')).toBeTruthy();expect(screen.getByTestId('sibling-seat').textContent).toBe(ACTOR.handle)})
++ it.each([null,[],{...ACTOR,operator_id:null},{...ACTOR,tenant_id:'not-a-uuid'},{...ACTOR,handle:'\u200b'},{...ACTOR,extra:'hidden'},{...ACTOR,seat:''}].map(body=>({body})))('malformed successful whoami never seats an actor (%j)',async({body})=>{wire(body);const {container}=render(<ConsoleShell/>);await screen.findByText('the seat could not be read');expect(container.querySelector('.mast .meta')?.textContent).not.toBe(ACTOR.seat);expect(screen.getByTestId('sibling-seat').textContent).toBe('no witnessed actor');expect(screen.queryByRole('button',{name:/^Review campus send/})).toBeNull();expect(screen.queryByRole('region',{name:'Operator sign-in'})).toBeNull()})
++ it('a contradictory public posture never offers an act or reports open',async()=>{const w=wire();w.fetch.mockImplementation(async input=>response(String(input).includes('whoami')?ACTOR:{...posture(),frozen_globally:true}));render(<ConsoleShell/>);await screen.findByText('could not read');expect(screen.queryByText('open')).toBeNull();expect(screen.queryByRole('textbox')).toBeNull()})
++ it('401 whoami remains distinct from malformed200 and offers the existing sign-in',async()=>{const w=wire();w.fetch.mockImplementation(async input=>String(input).includes('whoami')?response(null,401):response(posture()));render(<ConsoleShell/>);await screen.findByText('no operator signed in');expect(screen.getByRole('region',{name:'Operator sign-in'})).toBeTruthy();expect(screen.queryByRole('button',{name:/Review campus send/})).toBeNull()})
++ it('a failed identity read can be explicitly re-read and accepted',async()=>{const w=wire(null);render(<ConsoleShell/>);await screen.findByText('the seat could not be read');w.fetch.mockImplementation(async input=>response(String(input).includes('whoami')?ACTOR:posture()));fireEvent.click(screen.getByRole('button',{name:'Reload operator session'}));await screen.findByRole('button',{name:'Review campus send stop'});expect(screen.getByTestId('sibling-seat').textContent).toBe(ACTOR.handle)})
++ it.each(['prepare','final'])('current %s401 clears Shell and sibling actor before the body resolves',async(stage)=>{
++  const body=deferred<unknown>(),w=wire();render(<ConsoleShell/>);await screen.findByRole('textbox');
++  if(stage==='final')await enterReview();else fireEvent.change(screen.getByRole('textbox'),{target:{value:RAW}})
++  w.fetch.mockResolvedValueOnce({status:401,ok:false,json:()=>body.promise} as Response)
++  fireEvent.click(screen.getByRole('button',{name:stage==='final'?'Stop campus sends':'Review campus send stop'}))
++  await screen.findByText('the seat could not be read');expect(screen.getByTestId('sibling-seat').textContent).toBe('no witnessed actor');expect(document.querySelector('.mast .meta')?.textContent).not.toBe(ACTOR.seat)
++  expect(screen.queryByText(new RegExp(ACTOR.display_name))).toBeNull();expect(document.activeElement).toBe(screen.getByText(SESSION_REQUIRED))
++  expect(screen.queryByRole('textbox')).toBeNull();expect(screen.queryByRole('button',{name:/^Review campus send/})).toBeNull()
++  await act(async()=>body.resolve(null));expect(screen.getByRole('button',{name:'Reload operator session'})).toBeTruthy()
++  fireEvent.click(screen.getByRole('button',{name:'Reload operator session'}));await screen.findByText(ACTOR.seat)
++  if(stage==='final')expect(screen.queryByRole('textbox')).toBeNull();else await screen.findByRole('textbox')
++ })
++ it('StrictMode old whoami cannot re-seat after current action401',async()=>{
++  const old=deferred<Response>(),w=wire();let who=0
++  w.fetch.mockImplementation(async(input,init)=>{const url=String(input);if(url.endsWith('whoami')){who++;return who===1?old.promise:response(ACTOR)}if(url.endsWith('-review'))return response(review());if(init?.method)return response(null,401);return response(posture())})
++  render(<StrictMode><ConsoleShell/></StrictMode>);await enterReview();fireEvent.click(screen.getByRole('button',{name:'Stop campus sends'}));await screen.findByText('the seat could not be read')
++  await act(async()=>old.resolve(response(ACTOR)));expect(screen.getByTestId('sibling-seat').textContent).toBe('no witnessed actor');expect(screen.queryByRole('textbox')).toBeNull()
++ })
++ it('late whoami from an unmounted Shell cannot republish into its replacement',async()=>{
++  const old=deferred<Response>(),w=wire();w.fetch.mockImplementation(async input=>String(input).includes('whoami')?old.promise:response(posture()))
++  const first=render(<ConsoleShell/>);first.unmount();w.fetch.mockImplementation(async input=>String(input).includes('whoami')?response(null,401):response(posture()))
++  render(<ConsoleShell/>);await screen.findByText('no operator signed in');await act(async()=>old.resolve(response(ACTOR)));expect(screen.getByTestId('sibling-seat').textContent).toBe('no witnessed actor')
++ })
++ it('actual final request has no actor or tenant body authority input',async()=>{const w=wire();render(<ConsoleShell/>);await enterReview();fireEvent.click(screen.getByRole('button',{name:'Stop campus sends'}));await screen.findByText('The campus send stop was recorded as an episode.');expect(w.calls.filter(x=>x.url.endsWith('/freeze'))[0].body).toEqual({reason:RAW,review_commitment:'a'.repeat(64)})})
+ })
+-
+-describe('§6 — the two permanent strips', () => {
+-  it('renders THE SANDBOX STRIP, which nothing rendered before', async () => {
+-    // DESIGN.md §6, measured before this phase: "No sandbox strip is
+-    // rendered anywhere in `web/src`. Its three tokens are declared and
+-    // proven, the word SANDBOX is the string §11-A2 was cured to keep
+-    // legible, and nothing puts it on a screen yet."
+-    const { container } = await withPosture({
+-      sends_open: true, thrown_by: null, reason: null,
+-    })
+-    const strip = container.querySelector('.console .sandbox')
+-    expect(strip).not.toBeNull()
+-    expect(strip!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+-      'SANDBOX — non-production · every person and place is fictional · '
+-      + 'nothing here can reach a phone',
+-    )
+-    // The marker itself is the `<b>` the sheet paints amber (§11-A2's
+-    // cure). A strip whose non-production word is ordinary text is the
+-    // defect that cure exists to prevent arriving.
+-    expect(strip!.querySelector('b')!.textContent).toBe('SANDBOX')
+-  })
+-
+-  it('keeps the STANDING SAFETY LINE above the console', async () => {
+-    // §6 names the existing `<SafetyLine />` render as the console's own
+-    // safety strip, so `/console` is a child of the root that carries it.
+-    // A route tree change that took the line off this surface would be
+-    // §5.1a leg (i) lost on the gravest screen in the product — this is the
+-    // assertion that makes that loud.
+-    await withPosture({ sends_open: true, thrown_by: null, reason: null })
+-    // **NOT `getByRole('banner')`, AND THE REASON IS A MEASUREMENT THIS
+-    // SURFACE MADE.** `a11y.test.tsx:63-71` records that testing-library
+-    // maps EVERY `<header>` to `banner` unconditionally — it implements
+-    // aria-query's attribute constraints and not its "scoped to the body
+-    // element" one. The candidate draws the masthead as `<header
+-    // class="mast">` (L282) and this shell renders it INSIDE `<main>`,
+-    // where HTML-AAM demotes it to `generic`; a real browser therefore has
+-    // exactly one banner on this page and the harness sees two. Querying
+-    // the safety line by its own role and name is unambiguous in both.
+-    const line = screen.getByRole('note', { name: 'Emergency guidance' })
+-    expect(line.textContent).toContain('911')
+-    expect(line.textContent).toContain('555-0199')
+-    // …and it stands ABOVE the console surface, not inside it: the strip
+-    // belongs to the shell of the whole app, which is what makes it
+-    // structural for routes that do not exist yet.
+-    expect(line.closest('main')).toBeNull()
+-  })
+-})
+-
+-describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)',
+-  () => {
+-  it('renders the wordmark and the SESSION seat — never a constant', async () => {
+-    // DON'T 11: "the operator's name is in the masthead." The seat is no
+-    // longer a fixture — it is whatever `GET /session/whoami` resolves the
+-    // signed session to. The asserted string is the MOCKED whoami's, so a
+-    // build that hardcoded a seat again (the old §11-A14 defect) fails here.
+-    const { container } = await withPosture({
+-      sends_open: true, thrown_by: null, reason: null,
+-    })
+-    await waitFor(() =>
+-      expect(
+-        container.querySelector('.console .mast .meta')!.textContent,
+-      ).toBe(OPERATOR.seat),
+-    )
+-    expect(container.querySelector('.console .wordmark')!.textContent).toBe(
+-      'LIBRATION',
+-    )
+-  })
+-
+-  it('says NO OPERATOR SIGNED IN and offers sign-in when the session is '
+-     + 'absent', async () => {
+-    // The acting-plane guard's flat 401 is the ordinary signed-out state, not
+-    // a failure. A seat with no one at it shows no name (never a blank posing
+-    // as a name), and the room offers the ONE thing that is not an act.
+-    const { container } = await mount({
+-      posture: { sends_open: true, thrown_by: null, reason: null },
+-      session: null,
+-    })
+-    await waitFor(() =>
+-      expect(
+-        container.querySelector('.console .mast .meta')!.textContent,
+-      ).toBe('no operator signed in'),
+-    )
+-    expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy()
+-    expect(screen.getByLabelText('Operator handle')).toBeTruthy()
+-    expect(screen.getByLabelText('Password')).toBeTruthy()
+-  })
+-
+-  it('shows the RETIRED password door and the crossing that replaced it',
+-     async () => {
+-    // ARC-η. When the campus has an IdP the server answers the sign-in POST
+-    // with 410 and a sentence naming the crossing (`session.py::
+-    // _PASSWORD_RETIRED`). Before this branch existed that answer fell into
+-    // the generic failure and this form said "Please try again" — an
+-    // instruction to retry a door that is closed for good.
+-    const detail =
+-      'the sandbox password retired when this campus crossed to its identity '
+-      + 'provider (T1, founder ruling C3-1c, 2026-08-13). Sign in at '
+-      + '/api/console/session/oidc/start — the seat is the same; only the '
+-      + 'proof of who you are moved.'
+-    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+-      const url = typeof input === 'string' ? input
+-        : input instanceof URL ? input.href : input.url
+-      if (url.includes('/session/login')) {
+-        return Promise.resolve(jsonResponse({ detail }, 410))
+-      }
+-      if (url.includes('/session/whoami')) {
+-        return Promise.resolve(jsonResponse({ detail: 'no' }, 401))
+-      }
+-      if (url.includes('/escalations')) {
+-        return Promise.resolve(jsonResponse({ escalations: [] }))
+-      }
+-      if (url.includes('/quarantine')) {
+-        return Promise.resolve(jsonResponse({ quarantined: [] }))
+-      }
+-      if (url.includes('/console/queue')) {
+-        // Screen 2 · STORM (R-4): the third unconditional read, routed per
+-        // this suite's own rule — the calm best-state in the FULL contract
+-        // shape (rows AND total AND backlog), never a wrong-shape body.
+-        return Promise.resolve(jsonResponse({
+-          rows: [], total: 0, assist_banner: null,
+-          backlog: { waiting: 0, waiting_tripwire: 0,
+-                     oldest_enqueued_at: null, waiting_deferred: 0 },
+-        }))
+-      }
+-      return Promise.resolve(
+-        jsonResponse({ sends_open: true, thrown_by: null, reason: null }),
+-      )
+-    })
+-    const { container } = await at('/console')
+-    await waitFor(() =>
+-      expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+-    fireEvent.change(screen.getByLabelText('Operator handle'),
+-                     { target: { value: 'dean-rivera' } })
+-    fireEvent.change(screen.getByLabelText('Password'),
+-                     { target: { value: 'meridian-sandbox' } })
+-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+-    // THE SERVER'S OWN SENTENCE, verbatim — it carries the ruling and the path.
+-    await waitFor(() =>
+-      expect(container.querySelector('.signin .refused')!.textContent)
+-        .toBe(detail))
+-    // and a way through: the link, pointing at the crossing's own route.
+-    const link = screen.getByRole('link',
+-                                  { name: 'Sign in with your campus account' })
+-    expect(link.getAttribute('href')).toBe('/api/console/session/oidc/start')
+-    // the retired door is GONE, not merely refused — no field invites a
+-    // password the server will never look at again.
+-    expect(screen.queryByLabelText('Password')).toBeNull()
+-  })
+-
+-  it('admits it could not read the seat rather than showing a name', async () => {
+-    // The seat read can fail like any other (DON'T 6). The masthead must not
+-    // invent a name on our uncertainty; it says so, and shows no sign-in form
+-    // (a failed read is not a signed-out state).
+-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+-      new Response('nope', { status: 500 }),
+-    )
+-    const { container } = await at('/console')
+-    await waitFor(() =>
+-      expect(
+-        container.querySelector('.console .mast .meta')!.textContent,
+-      ).toBe('the seat could not be read'),
+-    )
+-    expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
+-  })
+-})
+-
+-describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
+-  it('paints the card and materializes NOTHING while the read is in '
+-     + 'flight', async () => {
+-    // §7.2 / §11-A5b: "render the shell immediately and materialize content
+-    // when it lands — never a full-page spinner, never a skeleton that
+-    // mimics content that may not exist." DON'T 10: no spinner exists.
+-    vi.spyOn(globalThis, 'fetch')
+-      .mockReturnValue(new Promise<Response>(() => {}))
+-    await at('/console')
+-    expect(screen.getByText('This seat')).toBeTruthy()
+-    expect(screen.queryByText('Sends')).toBeNull()
+-    expect(document.querySelector('[role="progressbar"]')).toBeNull()
+-  })
+-
+-  it('renders the OPEN state in the seal register', async () => {
+-    // L350 / L139: `Sends: open` takes `--seal-text`, and §5.5's law is
+-    // that the register is earned by the value being the GOOD state — never
+-    // by the row existing.
+-    await withPosture({ sends_open: true, thrown_by: null, reason: null })
+-    const v = await waitFor(() => {
+-      const el = sendsValue()
+-      expect(el).toBeTruthy()
+-      return el!
+-    })
+-    expect(v.textContent).toBe('open')
+-    expect(v.className).toContain('seal')
+-    expect(v.className).not.toContain('warn')
+-  })
+-
+-  it('renders a FROZEN switch with the named human and the reason',
+-     async () => {
+-    // §7.3 / DON'T 5: no state on this rail is ever bare. The posture
+-    // carries the attribution out of the INSERT-only episode log
+-    // (migration 0083) precisely so the surface can name it.
+-    await withPosture({
+-      sends_open: false,
+-      thrown_by: 'seat-safety-director',
+-      reason: 'gas leak at Halvorsen Hall — sends held pending evacuation',
+-    })
+-    const v = await waitFor(() => {
+-      const el = sendsValue()
+-      expect(el).toBeTruthy()
+-      return el!
+-    })
+-    expect(v.textContent).toBe('frozen')
+-    // Attention earned by state (§4, voice 2) — never the alarm register,
+-    // which is truth-of-breakage only (DON'T 2). A frozen switch is the
+-    // system behaving.
+-    expect(v.className).toContain('warn')
+-    expect(v.className).not.toContain('seal')
+-    expect(screen.getByText('seat-safety-director')).toBeTruthy()
+-    expect(screen.getByText(/gas leak at Halvorsen Hall/)).toBeTruthy()
+-  })
+-
+-  it('says NO EPISODE RECORDED rather than naming nobody', async () => {
+-    // `posture.py`'s own instruction to this surface: "the surface must
+-    // render it as `frozen · no episode recorded` — never `frozen by —`: an
+-    // unattributed freeze is a fact about our record, not a nameless
+-    // human." The branch survives for a database restored below 0083.
+-    await withPosture({ sends_open: false, thrown_by: null, reason: null })
+-    const v = await waitFor(() => {
+-      const el = sendsValue()
+-      expect(el).toBeTruthy()
+-      return el!
+-    })
+-    expect(v.textContent).toBe('frozen · no episode recorded')
+-    expect(screen.queryByText('Thrown by')).toBeNull()
+-    expect(document.body.textContent).not.toContain('frozen by')
+-  })
+-
+-  it('admits it could not read rather than claiming a state', async () => {
+-    // The failure that must never be silent (DON'T 6) and must never soften
+-    // into `open` (DON'T 4). A rail that reports sends are permitted
+-    // because its own read failed is the exact disagreement
+-    // `posture.py` was written to refuse.
+-    vi.spyOn(globalThis, 'fetch')
+-      .mockResolvedValue(new Response('nope', { status: 500 }))
+-    await at('/console')
+-    const v = await waitFor(() => {
+-      const el = sendsValue()
+-      expect(el).toBeTruthy()
+-      return el!
+-    })
+-    expect(v.textContent).toBe('could not read')
+-    expect(v.className).toContain('warn')
+-    expect(document.body.textContent).not.toContain('open')
+-  })
+-
+-  it('admits it could not read when a 200 PARSES TO A FALSY BODY',
+-     async () => {
+-    // **THIS TEST AND ITS PROSE NAMED THE WRONG MECHANISM (F6), AND THE
+-    // WRONG ONE WAS ALREADY SAFE.** Both said "a 200 carrying NO PAYLOAD".
+-    // A truly empty 200 never reaches the branch under test: `r.json()`
+-    // REJECTS on zero bytes and the `.catch` in `ConsoleShell.tsx` admits it
+-    // — the guard would have been provably redundant, which is exactly the
+-    // reasoning by which a later hand deletes a guard that is not.
+-    //
+-    // What the guard actually catches is a body that PARSES and is falsy —
+-    // `null`, `0`, `false`, `""` — and that is what this test has always
+-    // sent (`JSON.stringify(null)` is the four bytes `null`, not an empty
+-    // body). `response_model=SendPosture` cannot answer one, but a proxy, a
+-    // cache, or any 200 that did not come from the API can, and `r.ok` is
+-    // true for all of them. Both branches of this card are gated on
+-    // truthiness: with neither the posture nor the failure flag set, the
+-    // card would sit showing its heading and NOTHING ELSE, permanently,
+-    // with no admission that the read did not answer. §7.1's "nothing to
+-    // show is nothing shown" is about having nothing to SAY; this is
+-    // something to say, and saying it silently is DON'T 6. A blank that will
+-    // never fill is indistinguishable from a read still in flight — the one
+-    // state on this rail allowed to look like that is the one that IS still
+-    // in flight.
+-    await withPosture(null)
+-    const v = await waitFor(() => {
+-      const el = sendsValue()
+-      expect(el).toBeTruthy()
+-      return el!
+-    })
+-    expect(v.textContent).toBe('could not read')
+-    expect(v.className).toContain('warn')
+-  })
+-
+-  it('REFUSES the four rows that have no read behind them', async () => {
+-    // **THE RAIL'S STRICTER RULE, PUT IN A MACHINE'S HANDS.** §5.5 draws
+-    // five rows — `Keeper`, `Sends`, `Model breaker`, `AI spend`, `Chain`
+-    // (L349–353; the cite here read L348–352 and was wrong by one at both
+-    // ends — L348 is the `.railcard` div and L353 is `Chain`. Re-measured
+-    // against the candidate, and the commit message that repeated it cannot
+-    // be edited, so the correction lives at the claim) — and exactly one of
+-    // them has a read today. A rail row is
+-    // a READOUT OF MACHINE STATE, so a row filled from the candidate's
+-    // fixture is a claim nobody checked: `Chain: verified 19:42` rendered
+-    // here is **the console asserting that its own record is intact**, on
+-    // the one surface whose entire job is that the record can be doubted.
+-    // That is categorically worse than a fictional seat label on a page
+-    // whose first line declares itself fictional — which is why the
+-    // masthead takes the fixture and this card refuses one (§7.1: nothing
+-    // to show is nothing shown; never filler).
+-    //
+-    // **AND UNTIL NOW THE RULE WAS A COMMENT.** It was written in
+-    // `ConsoleShell.tsx` beside the empty space where the four rows are
+-    // not — and pasting the candidate's own four rows back in left every
+-    // witness in this file green. A rule no machine holds is a rule that
+-    // survives exactly as long as the next person who reads the comment.
+-    // These four assertions are what make that paste RED, and they were
+-    // mutation-verified against precisely it.
+-    await withPosture({ sends_open: true, thrown_by: null, reason: null })
+-    await waitFor(() => expect(sendsValue()).toBeTruthy())
+-    expect(screen.queryByText('Chain')).toBeNull()
+-    expect(screen.queryByText('Keeper')).toBeNull()
+-    expect(screen.queryByText('Model breaker')).toBeNull()
+-    expect(screen.queryByText('AI spend')).toBeNull()
+-  })
+-
+-  // §11-A38 — THE HONEST MIDDLE, ruled C3-4 (THE THIRD COUNCIL 2026-08-13).
+-  // The one row on this card §5.5 never drew, and the reason it is lawful
+-  // where the four above are not: it has a real read behind it
+-  // (`spine.tenants.last_beat_at`, 0098, stamped by the worker's own beat)
+-  // and it takes NO verdict. These two witnesses are what keep it that way.
+-  it('renders the LAST BEAT as an elapsed AGE, never a wall clock',
+-     async () => {
+-    // The F4 law, taken as the class it is (safety fork #2, and the freeze's
+-    // own `Since` row): a worker that stopped three days ago must not read
+-    // as a clock time from this morning — that is the reading that makes a
+-    // dead machine look like a machine that just ran.
+-    await withPosture({
+-      sends_open: true, thrown_by: null, reason: null,
+-      last_beat_at: new Date(Date.now() - 4 * 60 * 1000).toISOString(),
+-    })
+-    const row = await waitFor(() => {
+-      const el = screen.getByText('Last beat').closest('.kv')
+-      expect(el).toBeTruthy()
+-      return el!
+-    })
+-    const v = row.querySelector('.v')!
+-    expect(v.textContent).toBe('4m ago')
+-    // NO VERDICT AND NO REGISTER (§8.4: honest visibility, never a pretended
+-    // NOC). A value that took the seal register for "recent" would be this
+-    // build inventing the number of seconds a campus may go unbeaten.
+-    // (The word this line first used was a CSS named colour, and the python
+-    // design guard caught it in prose — the same catch its own header
+-    // records. Kept as a note: a guard whose catch is a comment is a guard
+-    // that is actually reading.)
+-    expect(v.className).not.toContain('seal')
+-    expect(v.className).not.toContain('warn')
+-  })
+-
+-  it('says NO HEARTBEAT RECORDED when there is none — never amber, never '
+-     + 'blank', async () => {
+-    // At T0 no worker is deployed anywhere, so this is the ORDINARY answer
+-    // and not a breakage: §4 / DON'T 2 reserve attention for a state that is
+-    // actually bad, and DON'T 6 forbids the silent nothing that a blank cell
+-    // or an em-dash would be.
+-    await withPosture({
+-      sends_open: true, thrown_by: null, reason: null, last_beat_at: null,
+-    })
+-    const row = await waitFor(() => {
+-      const el = screen.getByText('Last beat').closest('.kv')
+-      expect(el).toBeTruthy()
+-      return el!
+-    })
+-    const v = row.querySelector('.v')!
+-    expect(v.textContent).toBe('no heartbeat recorded')
+-    expect(v.className).not.toContain('warn')
+-    expect(v.className).not.toContain('seal')
+-    // …and the row is THERE at all, which is the half a conditional render
+-    // would quietly lose: a campus with no heartbeat is exactly the campus
+-    // this row exists for.
+-    expect(screen.getByText('Last beat')).toBeTruthy()
+-  })
+-})
+-
+-describe('axe — the necessary layer, never the sufficient one', () => {
+-  it('finds no violation on /console, and REPORTS what it could not judge',
+-     async () => {
+-    const { container } = await withPosture({
+-      sends_open: false,
+-      thrown_by: 'seat-safety-director',
+-      reason: 'a reason the schema refused to let be empty',
+-    })
+-    await waitFor(() => expect(sendsValue()).toBeTruthy())
+-    const result = await axe.run(container, {
+-      resultTypes: ['violations', 'incomplete'],
+-    })
+-    // INCOMPLETE IS NOT A PASS, and on THIS surface the gap is the point:
+-    // under jsdom `colour-contrast` cannot be measured at all
+-    // (`a11y.test.tsx:141-144`). Every contrast claim the console makes is
+-    // held one layer down, by
+-    // `packages/spine/tests/test_console_design.py` — which is why that
+-    // witness exists in python rather than here.
+-    if (result.incomplete.length) {
+-      console.log(`axe /console: ${result.incomplete.length} rule(s) `
+-        + `INCOMPLETE (not passes): `
+-        + result.incomplete.map((r) => r.id).join(', '))
+-    }
+-    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+-  })
+-})
+-
+-// ============================================================================
+-// R2 · THE FREEZE SWITCH — the gravest control in the product, on the rail.
+-//
+-// Founder ruling R2 (2026-08-12): *"A7 BLESSED — §5.8's READING IS THE
+-// DRAWING."* These witnesses hold the ceremony §5.8 draws and the two
+-// properties the python gate cannot see from here: that the surface offers
+-// only the direction the schema will accept, and that the clock which THROWS
+-// is the drawn 3000ms rather than the 900ms belonging to a different act.
+-// ============================================================================
+-const OPEN_POSTURE = {
+-  sends_open: true, frozen_for_campus: false,
+-  thrown_by: null, reason: null, at: null,
+-}
+-const FROZEN_POSTURE = {
+-  sends_open: false, frozen_for_campus: true,
+-  thrown_by: 'dean-rivera',
+-  reason: 'the west quad is flooding',
+-  at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
+-}
+-
+-/** **THE PLATFORM SWITCH IS THROWN AND THIS CAMPUS'S IS NOT** — the posture
+- *  `ConsoleShell.tsx:229-233`'s own comment describes and nothing witnessed.
+- *  `sends_open` folds BOTH switches, so it reads `false` here while the one
+- *  switch this seat owns is still open. The rail says frozen; the act this
+- *  operator can take is a THROW. */
+-const PLATFORM_FROZEN_POSTURE = {
+-  sends_open: false, frozen_for_campus: false,
+-  thrown_by: 'platform-ops',
+-  reason: 'a platform-wide send pause',
+-  at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+-}
+-
+-type Call = { url: string; init?: RequestInit }
+-
+-/** Mount `/console` with a posture, RECORDING every call, and answer the
+- *  freeze POST with `answer`. The default answer is the frozen posture — the
+- *  route really does return `read_send_posture`, so the mock returning a
+- *  posture is the wire's own shape and not a convenience. */
+-async function withFreeze({
+-  posture = OPEN_POSTURE as Record<string, unknown>,
+-  session = OPERATOR as Record<string, unknown> | null,
+-  answer = [FROZEN_POSTURE, 200] as [unknown, number],
+-} = {}) {
+-  const calls: Call[] = []
+-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+-    const url =
+-      typeof input === 'string'
+-        ? input
+-        : input instanceof URL
+-          ? input.href
+-          : input.url
+-    calls.push({ url, init })
+-    if (url.includes('/session/whoami')) {
+-      return Promise.resolve(
+-        session ? jsonResponse(session) : jsonResponse({ detail: 'no' }, 401),
+-      )
+-    }
+-    if (url.includes('/escalations')) {
+-      return Promise.resolve(jsonResponse({ escalations: [] }))
+-    }
+-    if (url.includes('/quarantine')) {
+-      return Promise.resolve(jsonResponse({ quarantined: [] }))
+-    }
+-    if (url.includes('/console/queue')) {
+-      // Screen 2 · STORM (R-4): the third unconditional read, routed per
+-      // this suite's own rule — the calm best-state in the FULL contract
+-      // shape (rows AND total AND backlog), never a wrong-shape body.
+-      return Promise.resolve(jsonResponse({
+-        rows: [], total: 0, assist_banner: null,
+-        backlog: { waiting: 0, waiting_tripwire: 0,
+-                   oldest_enqueued_at: null, waiting_deferred: 0 },
+-      }))
+-    }
+-    if (url.includes('/send-posture/freeze')) {
+-      return Promise.resolve(jsonResponse(answer[0], answer[1]))
+-    }
+-    return Promise.resolve(jsonResponse(posture))
+-  })
+-  const view = await at('/console')
+-  await waitFor(() =>
+-    expect(view.container.querySelector('.freezebox')).toBeTruthy())
+-  return { ...view, calls }
+-}
+-
+-const throws = (calls: Call[]) =>
+-  calls.filter((c) => c.url.includes('/send-posture/freeze'))
+-
+-/** Lift the cover — the deliberate second step §5.8 puts before the act. */
+-function uncover(container: HTMLElement) {
+-  fireEvent.click(container.querySelector('.freezecover')!)
+-  return container.querySelector('.signhold') as HTMLButtonElement
+-}
+-
+-describe('§5.8 — the freeze switch, built from the drawing', () => {
+-  it('keeps the ACT BEHIND A COVER — nothing to hold until it is lifted',
+-     async () => {
+-    // §5.8's motion (L504-507) begins with a cover, and a cover that is not a
+-    // real barrier is decoration. The throw face does not EXIST until it is
+-    // lifted, so there is no button under the pointer to press by accident.
+-    const { container } = await withFreeze()
+-    expect(container.querySelector('.signhold')).toBeNull()
+-    expect(container.querySelector('.reasonin')).toBeNull()
+-    expect(uncover(container)).toBeTruthy()
+-  })
+-
+-  it('states the CONSEQUENCE in his own words, and keeps it on screen',
+-     async () => {
+-    // §5.8: the cover is "a `.card` face carrying the consequence in the
+-    // weight-note's voice — *'Every send stops. The ones already held stop
+-    // too.'*" It STAYS after the cover lifts, because §5.2 puts the
+-    // consequence beside the button and a sentence that vanished at the
+-    // moment of the act would state the weight everywhere except where it is
+-    // felt.
+-    const { container } = await withFreeze()
+-    const said = () => container.querySelector('.freezebox .wnote')!.textContent
+-    expect(said()).toContain('Every send stops. The ones already held stop too')
+-    uncover(container)
+-    expect(said()).toContain('Every send stops. The ones already held stop too')
+-  })
+-
+-  it('refuses to arm without a typed reason', async () => {
+-    const { container } = await withFreeze()
+-    const btn = uncover(container)
+-    expect(btn.disabled).toBe(true)
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'a burst main in Cadwell Commons' } })
+-    expect((container.querySelector('.signhold') as HTMLButtonElement).disabled)
+-      .toBe(false)
+-  })
+-
+-  it('commits NOTHING on an early release', async () => {
+-    const { container, calls } = await withFreeze()
+-    const btn = uncover(container)
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'too quick' } })
+-    fireEvent.pointerDown(btn)
+-    expect(btn.className).toContain('holding')
+-    fireEvent.pointerUp(btn)
+-    await new Promise((r) => setTimeout(r, FREEZE_HOLD_MS + 200))
+-    expect(throws(calls)).toHaveLength(0)
+-  }, 20000)
+-
+-  it('a full hold POSTS a reason and NOTHING that names a thrower',
+-     async () => {
+-    const { container, calls } = await withFreeze()
+-    const btn = uncover(container)
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'a burst main in Cadwell Commons' } })
+-    fireEvent.pointerDown(btn)
+-    const post = await waitFor(() => {
+-      const c = throws(calls)[0]
+-      expect(c).toBeTruthy()
+-      return c!
+-    }, { timeout: FREEZE_HOLD_MS * 3 })
+-    expect(post.url).toContain('/api/console/send-posture/freeze')
+-    expect(post.url).not.toContain('/lift')
+-    expect(post.init!.method).toBe('POST')
+-    const body = JSON.parse(String(post.init!.body))
+-    expect(body).toEqual({ reason: 'a burst main in Cadwell Commons' })
+-    // THE LOAD-BEARING NEGATIVE: no actor rides the body. The name is the
+-    // session's, and the server FORBIDS a body that carries one — on the
+-    // gravest control in the product, a name the page could send is a name
+-    // anyone could send.
+-    expect(JSON.stringify(body)).not.toContain(OPERATOR.handle)
+-  }, 20000)
+-
+-  it('never throws on Enter — pointer-hold or Space-hold only', async () => {
+-    // §7.5's keyboard law, and it matters most here: stopping every send on a
+-    // campus must not land on a keypress that happens to be where focus was.
+-    const { container, calls } = await withFreeze()
+-    const btn = uncover(container)
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'a reason' } })
+-    fireEvent.keyDown(btn, { key: 'Enter' })
+-    await new Promise((r) => setTimeout(r, FREEZE_HOLD_MS + 200))
+-    expect(throws(calls)).toHaveLength(0)
+-    expect(btn.className).not.toContain('holding')
+-  }, 20000)
+-
+-  it('spends the DRAWN 3000ms and marks itself for reduced motion',
+-     async () => {
+-    // §7.5's Freeze row: "throw face holds **3000ms**". It is NOT the 900ms
+-    // sign-hold — two acts, two deliberation times — and it survives
+-    // `prefers-reduced-motion` intact via `data-safety-motion` (§11-A10).
+-    // `test_console_design.py` binds this constant to `--dur-freeze-throw`;
+-    // this holds the SURFACE that spends it.
+-    expect(FREEZE_HOLD_MS).toBe(3000)
+-    const { container } = await withFreeze()
+-    uncover(container)
+-    const ring = container.querySelector('.freezering')!
+-    expect(ring.hasAttribute('data-safety-motion')).toBe(true)
+-    expect(ring.className).toContain('holdring')
+-  })
+-
+-  it('names the human the SERVER will record, on the button itself',
+-     async () => {
+-    // §5.8's drawn `.fill small`: "signs <name> · reason required · recorded
+-    // as an episode". DON'T 11 — no act without a name on it.
+-    const { container } = await withFreeze()
+-    const btn = uncover(container)
+-    expect(btn.querySelector('small')!.textContent!.replace(/\s+/g, ' '))
+-      .toBe(`signs ${OPERATOR.display_name} · reason required · recorded as `
+-        + 'an episode')
+-  })
+-
+-  it('offers NO ACT AT ALL when nobody is at the seat', async () => {
+-    // DON'T 11 / §5.9 — "asking is free; acting signs your name". A calm
+-    // sentence, never a disabled button teasing the gravest control.
+-    const { container } = await withFreeze({ session: null })
+-    expect(container.querySelector('.freezebox .unsigned')).toBeTruthy()
+-    expect(container.querySelector('.freezecover')).toBeNull()
+-    expect(container.querySelector('.signhold')).toBeNull()
+-  })
+-})
+-
+-describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
+-  it('offers only the LIFT on a frozen campus, and NOT in the alarm register',
+-     async () => {
+-    // §5.8's own law: "the surface must not offer a path that the schema will
+-    // refuse". 0083 refuses a write that moves nothing, so a frozen campus is
+-    // offered the lift alone. And the lift is ORDINARY INK: §2.3 lets a
+-    // register speak only when its state is true, and lifting a freeze is a
+-    // return to normal, not a breakage (§11-A32 — his eye).
+-    const { container, calls } = await withFreeze({
+-      posture: FROZEN_POSTURE,
+-      answer: [OPEN_POSTURE, 200],
+-    })
+-    const btn = uncover(container)
+-    expect(btn.textContent).toContain('Hold to let sends resume')
+-    expect(btn.className).not.toContain('freezethrow')
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'the main is capped' } })
+-    fireEvent.pointerDown(btn)
+-    const post = await waitFor(() => {
+-      const c = throws(calls)[0]
+-      expect(c).toBeTruthy()
+-      return c!
+-    }, { timeout: FREEZE_HOLD_MS * 3 })
+-    expect(post.url).toContain('/send-posture/freeze/lift')
+-    expect(JSON.parse(String(post.init!.body)))
+-      .toEqual({ reason: 'the main is capped' })
+-  }, 20000)
+-
+-  it('offers the THROW under a PLATFORM freeze this seat does not own',
+-     async () => {
+-    // **THE DIRECTION IS `frozen_for_campus`, NEVER `sends_open`** — the
+-    // 2026-08-21 re-door's F2: swapping `ConsoleShell.tsx:319` to
+-    // `!posture.sends_open` passed 27/27, and every witness above kept
+-    // passing because both fixtures moved the two flags together.
+-    // Under a PLATFORM freeze they come apart: `sends_open` folds in a switch
+-    // this seat cannot move, so a face reading it would offer this operator
+-    // only "let sends resume" — a lift of a switch they do not own, answered
+-    // 409 "nothing to lift" — while the campus stop they DO own is
+-    // unreachable. That is the gravest control in the product, missing, in a
+-    // platform incident, which is exactly when a campus most needs its own.
+-    const { container, calls } = await withFreeze({
+-      posture: PLATFORM_FROZEN_POSTURE,
+-      answer: [{ ...PLATFORM_FROZEN_POSTURE, frozen_for_campus: true,
+-                 thrown_by: OPERATOR.handle,
+-                 reason: 'the west stair is impassable' }, 200],
+-    })
+-    // the rail tells the truth about the FENCE (both switches folded)…
+-    await waitFor(() => expect(sendsValue()!.textContent).toBe('frozen'))
+-    // …and the switch offers the act this seat can actually take.
+-    const btn = uncover(container)
+-    expect(btn.textContent).toContain('Hold to stop every send')
+-    expect(btn.textContent).not.toContain('Hold to let sends resume')
+-    expect(btn.className).toContain('freezethrow')
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'the west stair is impassable' } })
+-    fireEvent.pointerDown(btn)
+-    const post = await waitFor(() => {
+-      const c = throws(calls)[0]
+-      expect(c).toBeTruthy()
+-      return c!
+-    }, { timeout: FREEZE_HOLD_MS * 3 })
+-    expect(post.url).toContain('/api/console/send-posture/freeze')
+-    expect(post.url).not.toContain('/lift')
+-  }, 20000)
+-
+-  it('wears the ALARM REGISTER on the throw and only there', async () => {
+-    // §5.8: the throw face is "the one `.fill` rendered in the alarm
+-    // register", and its ring is "the only place alarm ever animates".
+-    const { container } = await withFreeze()
+-    const btn = uncover(container)
+-    expect(btn.className).toContain('freezethrow')
+-    expect(btn.textContent).toContain('Hold to stop every send')
+-  })
+-
+-  it('flips the STANDING STRIP from the act\'s own answer', async () => {
+-    // R2's blessed sentence, end to end: *"the standing strip flips FROZEN
+-    // with owner/reason/time"*. The route returns `read_send_posture`, so the
+-    // row above updates from the SERVER's reading of the switch and never
+-    // from an assumption this page made about what its own POST must have
+-    // done.
+-    const { container } = await withFreeze()
+-    await waitFor(() => expect(sendsValue()!.textContent).toBe('open'))
+-    const btn = uncover(container)
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'a burst main' } })
+-    fireEvent.pointerDown(btn)
+-    await waitFor(() => expect(sendsValue()!.textContent).toBe('frozen'),
+-                  { timeout: FREEZE_HOLD_MS * 3 })
+-    // owner · reason · time — the three the founder named, each on its own row
+-    // and each gated on its own value (DON'T 6: never a key with a blank).
+-    expect(screen.getByText('Thrown by')).toBeTruthy()
+-    expect(container.textContent).toContain('dean-rivera')
+-    expect(screen.getByText('Reason')).toBeTruthy()
+-    expect(container.textContent).toContain('the west quad is flooding')
+-    expect(screen.getByText('Since')).toBeTruthy()
+-    expect(container.textContent).toContain('3h ago')
+-    // the cover is BACK DOWN over the act it just took — the next act starts
+-    // from the same deliberate first step.
+-    expect(container.querySelector('.signhold')).toBeNull()
+-  }, 20000)
+-
+-  it('shows the server\'s refusal quietly and leaves the switch WHERE IT WAS',
+-     async () => {
+-    // The 409 that names the colleague who already stopped the campus is the
+-    // most useful sentence this surface can carry, so it is shown VERBATIM
+-    // (§7.3: mark + reason) in amber ATTENTION — never alarm (DON'T 2/7),
+-    // because a refused throw is the machine working, not breaking.
+-    const detail = "this campus's sends are ALREADY frozen — 'ops-lead' "
+-      + 'stopped them at 2026-08-13T09:00:00+00:00'
+-    const { container, calls } = await withFreeze({ answer: [{ detail }, 409] })
+-    const btn = uncover(container)
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'I also think we should stop' } })
+-    fireEvent.pointerDown(btn)
+-    await waitFor(() =>
+-      expect(container.querySelector('.freezebox .refused')).toBeTruthy(),
+-                  { timeout: FREEZE_HOLD_MS * 3 })
+-    expect(container.querySelector('.freezebox .refused')!.textContent)
+-      .toContain('ALREADY frozen')
+-    expect(container.querySelector('.breakage')).toBeNull()
+-    // THE SWITCH DID NOT MOVE ON SCREEN EITHER — a refused throw must leave
+-    // the rail reading exactly what it read before.
+-    expect(sendsValue()!.textContent).toBe('open')
+-    expect(throws(calls)).toHaveLength(1)
+-  }, 20000)
+-})
+-
+-describe('axe — the freeze switch', () => {
+-  it('finds no violation on the throw face', async () => {
+-    const { container } = await withFreeze()
+-    uncover(container)
+-    const result = await axe.run(container, { resultTypes: ['violations'] })
+-    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+-  })
+-})
+--- /dev/null
++++ b/web/src/console/CampusSends.test.tsx
+@@ -0,0 +1,252 @@
++import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react'
++import {afterEach,describe,expect,it,vi} from 'vitest'
++import css from './campus-sends.css?raw'
++import {CampusSends} from './CampusSends'
++import {ACTOR,RAW,TIME,deferred,posture,proposal,response,result,review} from './freezeFixtures'
++import {GLOBAL_RESUME_CONSEQUENCE,PENDING,PRIOR,SESSION_REQUIRED,STOP_CONSEQUENCE,UNKNOWN} from './freezeReview'
++import type {Posture,Seat,SendReview} from './freezeReview'
++afterEach(()=>{cleanup();vi.restoreAllMocks()})
++function transport(initial=posture(),final?:()=>Promise<Response>) {
++ let p=initial
++ const requests:{url:string;body:any}[]=[]
++ let prepared:SendReview=review(proposal(p))
++ const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async (input,init)=>{
++  const url=String(input);const body=init?.body?JSON.parse(String(init.body)):null
++  requests.push({url,body})
++  if(!init?.method)return response(p)
++  if(url.endsWith('-review')) {prepared=review(proposal(p,ACTOR,body.reason));return response(prepared)}
++  return final?final():response(result(prepared))
++ })
++ return {requests,fetch,setPosture:(next:Posture)=>{p=next},getPrepared:()=>prepared,finals:()=>requests.filter(x=>x.body&&!x.url.endsWith('-review'))}
++}
++const reasonField=()=>screen.getByRole('textbox',{name:/^Why/})
++async function open(reason=RAW) {
++ fireEvent.change(reasonField(),{target:{value:reason}})
++ const opener=screen.getByRole('button',{name:/^Review campus send/})
++ fireEvent.click(opener)
++ await screen.findByRole('heading',{name:/^Review campus send/})
++ return opener
++}
++const finalButton=()=>screen.getByRole('button',{name:/^(Stop campus sends|Resume campus sends)$/})
++async function ready(seat:Seat|null=ACTOR,sessionVersion=1) {
++ const view=render(<CampusSends seat={seat} sessionVersion={sessionVersion}/>);
++ if(seat)await screen.findByRole('textbox');else await screen.findByText('Sends')
++ return view
++}
++function statusText(text:string) {return screen.getByText(text).closest('[role=status]')!}
++describe('native review and exact final',()=>{
++ it.each([[false,false],[false,true],[true,false],[true,true]] as const)('records reviewed campus act with global=%s campus=%s',async(g,c)=>{
++  const wire=transport(posture(g,c));await ready();const opener=await open()
++  expect(document.activeElement).toBe(screen.getByRole('heading',{name:/^Review campus send/}))
++  expect(wire.finals()).toHaveLength(0);expect(finalButton()).not.toBe(opener)
++  const panel=screen.getByRole('heading',{name:/^Review campus send/}).closest('section')!
++  expect(panel.textContent).toContain(ACTOR.tenant_id);expect(panel.textContent).toContain(ACTOR.handle)
++  expect(within(panel).getByText(RAW,{exact:true,normalizer:v=>v}).textContent).toBe(RAW)
++  if(g&&c)expect(within(panel).getByText(GLOBAL_RESUME_CONSEQUENCE)).toBeTruthy()
++  fireEvent.click(finalButton())
++  const completed=await screen.findByText(c?'The campus send resumption was recorded as an episode.':'The campus send stop was recorded as an episode.')
++  expect(wire.finals()).toHaveLength(1)
++  expect(wire.finals()[0].body).toEqual({reason:RAW,review_commitment:'a'.repeat(64)})
++  expect(document.activeElement).toBe(completed.closest('[role=status]'))
++  expect(screen.getByText('Recorded episode')).toBeTruthy()
++  if(g) {expect(screen.getByText('global-operator')).toBeTruthy();expect(screen.getByText('Sends').parentElement?.textContent).toContain('frozen')}
++ })
++ it('Enter on the reason and pointer press/release alone do not post; native click opens only',async()=>{
++  const wire=transport();await ready();fireEvent.change(reasonField(),{target:{value:RAW}})
++  fireEvent.keyDown(reasonField(),{key:'Enter'});expect(wire.requests.filter(x=>x.body)).toHaveLength(0)
++  const opener=screen.getByRole('button',{name:'Review campus send stop'})
++  fireEvent.pointerDown(opener);fireEvent.pointerUp(opener);expect(wire.requests.filter(x=>x.body)).toHaveLength(0)
++  await act(async()=>opener.click());await screen.findByRole('button',{name:'Stop campus sends'})
++  expect(wire.finals()).toHaveLength(0)
++  fireEvent.pointerDown(finalButton());fireEvent.pointerCancel(finalButton());expect(wire.finals()).toHaveLength(0)
++ })
++ it.each(['Back to edit','Cancel review'])('%s returns usable focus without a final request',async(label)=>{
++  const wire=transport();await ready();await open();fireEvent.click(screen.getByRole('button',{name:label}))
++  expect(document.activeElement).toBe(screen.getByRole('button',{name:'Review campus send stop'}));expect(wire.finals()).toHaveLength(0)
++ })
++ it('cancels a pending review and ignores its later result',async()=>{
++  const wait=deferred<Response>(),wire=transport();wire.fetch.mockImplementation(async(_input,init)=>init?.method?wait.promise:response(posture()))
++  await ready();fireEvent.change(reasonField(),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:'Review campus send stop'}))
++  expect(document.activeElement?.textContent).toContain('review is being read')
++  fireEvent.click(screen.getByRole('button',{name:'Cancel review'}))
++  expect(document.activeElement).toBe(screen.getByRole('button',{name:'Review campus send stop'}))
++  await act(async()=>wait.resolve(response(review())))
++  expect(screen.queryByRole('button',{name:'Stop campus sends'})).toBeNull()
++ })
++ it('refuses a replaced reason while its review is being read',async()=>{
++  const wait=deferred<Response>(),wire=transport();wire.fetch.mockImplementation(async(_input,init)=>init?.method?wait.promise:response(posture()))
++  await ready();fireEvent.change(reasonField(),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:'Review campus send stop'}))
++  fireEvent.change(reasonField(),{target:{value:'Changed reason'}});await act(async()=>wait.resolve(response(review())))
++  expect(screen.queryByRole('button',{name:'Stop campus sends'})).toBeNull();expect(screen.getByText(/proposal changed/)).toBeTruthy()
++ })
++ it('ignores heartbeat-only refresh while invalidating a material stop change',async()=>{
++  const wire=transport();await ready();await open();const initialFinal=finalButton()
++  wire.setPosture({...posture(),last_beat_at:TIME});fireEvent.click(screen.getByRole('button',{name:'Reload send posture'}))
++  await waitFor(()=>expect(screen.getByText('Last beat').parentElement?.textContent).not.toContain('no heartbeat'))
++  expect(finalButton()).toBe(initialFinal);expect((finalButton() as HTMLButtonElement).disabled).toBe(false)
++  wire.setPosture(posture(true));fireEvent.click(screen.getByRole('button',{name:'Reload send posture'}))
++  await screen.findByText('Platform sends are stopped. Attribution is unavailable in this record.')
++  expect((finalButton() as HTMLButtonElement).disabled).toBe(true);fireEvent.click(finalButton());expect(wire.finals()).toHaveLength(0)
++ })
++ it('a double native final event cannot outrun the parent latch',async()=>{
++  const wait=deferred<Response>(),wire=transport(posture(),()=>wait.promise);await ready();await open();const final=finalButton()
++  act(()=>{final.click();final.click()});expect(wire.finals()).toHaveLength(1);expect(screen.getAllByText(PENDING)).toHaveLength(1)
++  expect(document.activeElement).toBe(statusText(PENDING));await act(async()=>wait.resolve(response(result())))
++ })
++ it('a successful episode permits a distinct freshly reviewed opposite act and keeps both receipts',async()=>{
++  const wire=transport();await ready();await open();fireEvent.click(finalButton());await screen.findByText('The campus send stop was recorded as an episode.')
++  wire.setPosture({...posture(false,true),thrown_by:ACTOR.handle,reason:RAW})
++  await open('Resume after the inspection');fireEvent.click(finalButton());await screen.findByText('The campus send resumption was recorded as an episode.')
++  expect(wire.finals()).toHaveLength(2);expect(screen.getAllByText('Recorded episode')).toHaveLength(2)
++ })
++})
++describe('outcome integrity and retention',()=>{
++ const malformed=[['empty200',200,null],['unexpected201',201,result()],['wrong-target200',200,{...result(),target:{tenant_id:'wrong',campus_name:'Example Campus'}}],['bad422',422,{detail:[{}]}],['empty422',422,{detail:[]}],['wrong-status403',403,{detail:'refused'}],['bad409',409,{detail:null}],['server500',500,{detail:'unavailable'}]] as const
++ it.each(malformed)('%s remains unknown across read failure, refresh and opposite direction',async(_label,status,body)=>{
++  const wire=transport(posture(),async()=>response(body,status));await ready();await open();fireEvent.click(finalButton());await screen.findByText(UNKNOWN)
++  expect(document.activeElement).toBe(statusText(UNKNOWN));expect(screen.queryByRole('textbox')).toBeNull()
++  wire.fetch.mockResolvedValueOnce(response(null,500));fireEvent.click(screen.getByRole('button',{name:'Reload send posture'}));await screen.findByText('could not read')
++  expect(screen.getByText(UNKNOWN)).toBeTruthy();wire.setPosture(posture(false,true));fireEvent.click(screen.getByRole('button',{name:'Reload send posture'}));await screen.findByText('frozen')
++  expect(screen.queryByRole('button',{name:/Review campus send/})).toBeNull();expect(wire.finals()).toHaveLength(1)
++ })
++ it('transport loss remains unknown even if a later aggregate exactly resembles the attempted act',async()=>{
++  const wire=transport(posture(),async()=>{throw new Error('response lost')});await ready();await open();fireEvent.click(finalButton());await screen.findByText(UNKNOWN)
++  wire.setPosture(result().posture);fireEvent.click(screen.getByRole('button',{name:'Reload send posture'}));await screen.findByText('frozen')
++  expect(screen.queryByText('Recorded episode')).toBeNull();expect(screen.queryByRole('textbox')).toBeNull();expect(wire.finals()).toHaveLength(1)
++ })
++ it.each([[409,{detail:'The reviewed switch changed.'}],[422,{detail:[{loc:['body','reason'],msg:'A reason is required',type:'missing'}]}]] as const)('a declared %s refusal needs a fresh review and remains visible after reload',async(status,body)=>{
++  const wire=transport(posture(),async()=>response(body,status));await ready();await open();fireEvent.click(finalButton())
++  const text=status===409?'The reviewed switch changed.':'The campus send change was refused. Check the reason and review it again.'
++  await screen.findByText(text);expect(screen.queryByRole('button',{name:'Stop campus sends'})).toBeNull()
++  expect(screen.getAllByText(text)).toHaveLength(1);reasonField().focus();fireEvent.change(reasonField(),{target:{value:'fresh draft'}})
++  fireEvent.click(screen.getByRole('button',{name:'Reload send posture'}));await waitFor(()=>expect(wire.requests.filter(x=>!x.body)).toHaveLength(2))
++  expect(document.activeElement).toBe(reasonField());expect((reasonField() as HTMLInputElement).value).toBe('fresh draft')
++  await open('New review after refusal');expect(wire.requests.filter(x=>x.url.endsWith('-review'))).toHaveLength(2)
++ })
++ it('a late refusal persists when the public read removes the editor',async()=>{
++  const wait=deferred<Response>(),wire=transport(posture(),()=>wait.promise);await ready();await open();fireEvent.click(finalButton())
++  wire.fetch.mockResolvedValueOnce(response(null,500));fireEvent.click(screen.getByRole('button',{name:'Reload send posture'}));await screen.findByText('could not read')
++  await act(async()=>wait.resolve(response({detail:'The reviewed switch changed.'},409)))
++  expect(screen.getAllByText('The reviewed switch changed.')).toHaveLength(1);expect(document.activeElement).toBe(statusText('The reviewed switch changed.'))
++  expect(screen.getByText(ACTOR.tenant_id)).toBeTruthy();expect(wire.finals()).toHaveLength(1)
++ })
++ it('an older public read cannot replace a newer committed posture',async()=>{
++  const late=deferred<Response>(),wire=transport();await ready();await open()
++  wire.fetch.mockReturnValueOnce(late.promise);fireEvent.click(screen.getByRole('button',{name:'Reload send posture'}));fireEvent.click(finalButton());await screen.findByText('The campus send stop was recorded as an episode.')
++  await act(async()=>late.resolve(response(posture())))
++  expect(screen.getByText('Sends').parentElement?.textContent).toContain('frozen')
++ })
++})
++describe('identity visits and 401 barriers',()=>{
++ it.each(['prepare','final','read'])('current %s 401 redacts before reading its body and ignores older reads',async(stage)=>{
++  const slowBody=deferred<unknown>(),lateRead=deferred<Response>(),wire=transport();const view=await ready()
++  if(stage!=='read') {await open();if(stage==='prepare'){fireEvent.click(screen.getByRole('button',{name:'Back to edit'}))}}
++  wire.fetch.mockReturnValueOnce(lateRead.promise);fireEvent.click(screen.getByRole('button',{name:'Reload send posture'}))
++  const denied={ok:false,status:401,json:()=>slowBody.promise} as Response
++  wire.fetch.mockResolvedValueOnce(denied)
++  if(stage==='final')fireEvent.click(finalButton());else if(stage==='prepare')fireEvent.click(screen.getByRole('button',{name:'Review campus send stop'}));else fireEvent.click(screen.getByRole('button',{name:'Reload send posture'}))
++  await screen.findByText(SESSION_REQUIRED)
++  expect(screen.queryByText(new RegExp(ACTOR.display_name))).toBeNull();expect(screen.queryByRole('textbox')).toBeNull();expect(screen.queryByRole('button',{name:/^(Stop campus sends|Resume campus sends|Review campus send)/})).toBeNull()
++  expect(document.activeElement).toBe(screen.getByText(SESSION_REQUIRED))
++  await act(async()=>lateRead.resolve(response(posture())))
++  expect(screen.queryByRole('textbox')).toBeNull()
++  await act(async()=>slowBody.resolve({detail:null}));expect(screen.queryByRole('textbox')).toBeNull()
++  view.rerender(<CampusSends seat={ACTOR} sessionVersion={2}/>);await screen.findByText('Sends')
++  if(stage==='final') {expect(screen.getByText(PRIOR)).toBeTruthy();expect(screen.queryByRole('textbox')).toBeNull()}
++ })
++ it.each(['operator_id','handle','display_name','tenant_id','seat'] as const)('late action after %s change retains latch privately without refresh or focus theft',async(field)=>{
++  const late=deferred<Response>(),wire=transport(posture(),()=>late.promise);const view=render(<><input aria-label="Other draft"/><CampusSends seat={ACTOR} sessionVersion={1}/></>);await screen.findByRole('textbox',{name:/^Why/});await open();fireEvent.click(finalButton())
++  const other={...ACTOR,[field]:field.endsWith('_id')?'00000000-0000-4000-8000-0000000000DD':`Another ${field}`}
++  view.rerender(<><input aria-label="Other draft"/><CampusSends seat={other} sessionVersion={2}/></>)
++  await screen.findByText('Sends');screen.getByRole('textbox',{name:'Other draft'}).focus();const count=wire.requests.length
++  await act(async()=>late.resolve(response(result())))
++  expect(document.activeElement).toBe(screen.getByRole('textbox',{name:'Other draft'}));expect(wire.requests).toHaveLength(count)
++  expect(screen.queryByText('The campus send stop was recorded as an episode.')).toBeNull()
++  expect(screen.queryByText(ACTOR.tenant_id)).toBeNull()
++ })
++ it('A-B-A cannot turn an old successful response into the current visit receipt',async()=>{
++  const late=deferred<Response>(),wire=transport(posture(),()=>late.promise);const view=await ready();await open();fireEvent.click(finalButton())
++  view.rerender(<CampusSends seat={null} sessionVersion={2}/>);await screen.findByText(/Asking is free/)
++  view.rerender(<CampusSends seat={ACTOR} sessionVersion={3}/>);await screen.findByText(PRIOR)
++  await act(async()=>late.resolve(response(result())))
++  expect(screen.queryByText('Recorded episode')).toBeNull();expect(screen.queryByText('The campus send stop was recorded as an episode.')).toBeNull();expect(wire.finals()).toHaveLength(1)
++ })
++ it('an old prepare401 cannot revoke a new visit or steal focus',async()=>{
++  const late=deferred<Response>(),wire=transport();wire.fetch.mockImplementation(async(_input,init)=>init?.method?late.promise:response(posture()))
++  const view=await ready();fireEvent.change(reasonField(),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:'Review campus send stop'}))
++  view.rerender(<CampusSends seat={ACTOR} sessionVersion={2}/>);await screen.findByRole('textbox');reasonField().focus()
++  await act(async()=>late.resolve(response({detail:'no session'},401)))
++  expect(document.activeElement).toBe(reasonField());expect(screen.queryByText(SESSION_REQUIRED)).toBeNull()
++ })
++ it('a revoked visit focuses admission once, and late settlement never steals recovery focus',async()=>{
++  const late=deferred<Response>(),wire=transport(posture(),()=>late.promise);render(<><input aria-label="Recovery"/><CampusSends seat={ACTOR}/></>);await screen.findByRole('textbox',{name:'Why this campus stops, in your words'})
++  fireEvent.change(screen.getByRole('textbox',{name:'Why this campus stops, in your words'}),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:'Review campus send stop'}));await screen.findByRole('button',{name:'Stop campus sends'});fireEvent.click(finalButton())
++  wire.fetch.mockResolvedValueOnce(response(null,401));fireEvent.click(screen.getByRole('button',{name:'Reload send posture'}));await screen.findByText(SESSION_REQUIRED)
++  screen.getByRole('textbox',{name:'Recovery'}).focus();await act(async()=>late.resolve(response(result())))
++  expect(document.activeElement).toBe(screen.getByRole('textbox',{name:'Recovery'}));expect(screen.queryByText('Recorded episode')).toBeNull()
++ })
++})
++describe('additional required read/review boundaries',()=>{
++ it.each(['pending','uncertain'])('a %s attempt still locks the same campus after only UUID letter-case re-entry',async(kind)=>{
++  const late=deferred<Response>(),wire=transport(posture(),()=>late.promise);const view=await ready();await open();fireEvent.click(finalButton())
++  if(kind==='uncertain'){await act(async()=>late.resolve(response({detail:[{}]},422)));await screen.findByText(UNKNOWN)}
++  view.rerender(<CampusSends seat={{...ACTOR,tenant_id:ACTOR.tenant_id.toLowerCase()}} sessionVersion={2}/>)
++  await screen.findByText(PRIOR);await screen.findByText('Sends')
++  expect(screen.queryByRole('textbox')).toBeNull();expect(screen.queryByRole('button',{name:/^Review campus send/})).toBeNull()
++  expect(screen.queryByText(RAW,{exact:true,normalizer:v=>v})).toBeNull();expect(wire.finals()).toHaveLength(1)
++  if(kind==='pending')await act(async()=>late.resolve(response(result())))
++ })
++
++ it.each([['extra review field',200,{...review(),hidden:'authority'}],['wrong actor',200,{...review(),actor:{...ACTOR,handle:'other'}}],['unexpected201',201,review()],['malformed409',409,{detail:[]}]] as const)('a %s preparation offers no final action',async(_label,status,body)=>{
++  const wire=transport();wire.fetch.mockImplementation(async(_input,init)=>init?.method?response(body,status):response(posture()));await ready()
++  fireEvent.change(reasonField(),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:'Review campus send stop'}))
++  await screen.findByText(/campus send review (could not be verified|is unavailable)/)
++  expect(screen.queryByRole('button',{name:'Stop campus sends'})).toBeNull()
++ })
++ it('same-state ABA refusal cannot reuse the old final and requires a new commitment',async()=>{
++  let prepared=0;const calls:any[]=[]
++  vi.spyOn(globalThis,'fetch').mockImplementation(async(input,init)=>{
++    if(!init?.method)return response(posture());const url=String(input),body=JSON.parse(String(init.body));calls.push({url,body})
++    if(url.endsWith('-review')){const r=review(proposal(posture(),ACTOR,body.reason));r.commitment=++prepared===1?'a'.repeat(64):'b'.repeat(64);return response(r)}
++    if(body.review_commitment==='a'.repeat(64))return response({detail:'The switch changed and returned to the same state. Review again.'},409)
++    const r=review(proposal(posture(),ACTOR,body.reason));r.commitment='b'.repeat(64);return response(result(r))
++  })
++  await ready();await open();fireEvent.click(finalButton());await screen.findByText('The switch changed and returned to the same state. Review again.')
++  expect(screen.queryByRole('button',{name:'Stop campus sends'})).toBeNull();await open();fireEvent.click(finalButton());await screen.findByText('The campus send stop was recorded as an episode.')
++  expect(calls.filter(c=>!c.url.endsWith('-review')).map(c=>c.body.review_commitment)).toEqual(['a'.repeat(64),'b'.repeat(64)])
++ })
++ it('the former campus public read cannot overwrite a new campus visit',async()=>{
++  const old=deferred<Response>();let reads=0
++  vi.spyOn(globalThis,'fetch').mockImplementation(async()=>++reads===1?old.promise:response(posture(true)))
++  const view=render(<CampusSends seat={ACTOR} sessionVersion={1}/>)
++  view.rerender(<CampusSends seat={{...ACTOR,tenant_id:'00000000-0000-4000-8000-0000000000DD'}} sessionVersion={2}/>)
++  await screen.findByText('Platform sends are stopped. Attribution is unavailable in this record.')
++  await act(async()=>old.resolve(response(posture())))
++  expect(screen.queryByText('open')).toBeNull();expect(screen.getByText('Platform sends are stopped. Attribution is unavailable in this record.')).toBeTruthy()
++ })
++
++})
++describe('honest standing evidence',()=>{
++ it('shows legacy global unavailable and keeps reason/actor/time absent',async()=>{transport(posture(true,true));await ready();expect(screen.getByText('Platform sends are stopped. Attribution is unavailable in this record.')).toBeTruthy();expect(screen.queryByText('Record timestamp')).toBeNull();expect(document.body.textContent).not.toContain('no episode recorded')})
++ it('shows legacy campus current record with its actual timestamp and no episode seal',async()=>{const p=posture(false,true,'campus_record');p.at='2001-01-01T00:00:00Z';transport(p);await ready();expect(screen.getByText('Current campus switch record; episode attribution is not established.')).toBeTruthy();expect(screen.getByText(p.at)).toBeTruthy();expect(screen.queryByText('Since')).toBeNull();expect(screen.queryByText('Recorded episode')).toBeNull()})
++ it('public posture without a validated operator never opens an act',async()=>{transport();await ready(null);expect(screen.queryByRole('textbox')).toBeNull();expect(screen.getByText(/Asking is free/)).toBeTruthy()})
++ it('exact raw reason remains visible with the preserved wrapping stylesheet',async()=>{transport();await ready();await open();const reason=screen.getByText(RAW,{exact:true,normalizer:v=>v});expect(reason.closest('dd')).toBeTruthy();expect(reason.closest('.contactreview')).toBeTruthy();expect(screen.getAllByText(STOP_CONSEQUENCE).filter(e=>!e.closest('[hidden]'))).toHaveLength(1)})
++})
++
++describe('the stop final keeps its existing visual distinction',()=>{
++ it.each([[false,true],[true,false]] as const)('campus frozen=%s: local alarm selectors match final=%s only',async(frozen,matches)=>{
++  const style=document.createElement('style');style.textContent=css;document.head.append(style)
++  try {
++   transport(posture(false,frozen));render(<main className="console"><CampusSends seat={ACTOR}/></main>);await screen.findByRole('textbox',{name:/^Why/});const opener=await open()
++   const rules=Array.from(style.sheet!.cssRules) as CSSStyleRule[]
++   expect(rules).toHaveLength(2)
++   const targets=Array.from(document.querySelectorAll(rules[0].selectorText))
++   expect(targets).toEqual(matches?[finalButton()]:[]);expect(targets).not.toContain(opener)
++   expect(Array.from(document.querySelectorAll(rules[1].selectorText))).toEqual(matches?[finalButton().querySelector('small')]:[])
++   expect(rules[0].style.getPropertyValue('background')).toBe('var(--alarm-wash)')
++   expect(rules[0].style.getPropertyValue('color')).toBe('var(--alarm-text)')
++   expect(rules[0].style.getPropertyValue('border')).toBe('1px solid var(--alarm-text)')
++   expect(rules[0].style.getPropertyValue('box-shadow')).toBe('none')
++  } finally {style.remove()}
++ })
++})
+--- /dev/null
++++ b/web/src/console/freezeReview.test.ts
+@@ -0,0 +1,49 @@
++import {describe,expect,it} from 'vitest'
++import {actorKey,parsePosture,parseReview,parseResult,recordedTime,sameTime,validReason,validSeat} from './freezeReview'
++import {ACTOR,posture,proposal,review,result,RAW,TIME} from './freezeFixtures'
++describe('strict current send posture',()=>{
++ it.each([[false,false,null],[false,true,'episode'],[false,true,'campus_record'],[true,false,'episode'],[true,true,'unavailable']] as const)('admits coherent global=%s campus=%s source=%s',(g,c,s)=>expect(parsePosture(posture(g,c,s))).toEqual(posture(g,c,s)))
++ it.each([
++  ['null',()=>null],['array',()=>[]],['hidden field',()=>({...posture(),authority:true})],
++  ['missing field',()=>{const p:any=posture();delete p.scope;return p}],['string false',()=>({...posture(),frozen_globally:'false'})],
++  ['contradictory fence',()=>({...posture(),frozen_globally:true})],['open attribution',()=>({...posture(),reason:'old'})],
++  ['global precedence',()=>({...posture(true,true,'episode'),scope:'tenant'})],['global campus record',()=>posture(true,true,'campus_record')],
++  ['campus unavailable',()=>posture(false,true,'unavailable')],['unavailable actor',()=>({...posture(true),thrown_by:'invented'})],
++  ['impossible beat',()=>({...posture(),last_beat_at:'2026-02-30T00:00:00Z'})],
++  ['impossible record time',()=>({...posture(false,true),at:'2025-02-29T00:00:00Z'})],
++ ])('rejects %s',(_name,make)=>expect(parsePosture(make())).toBeNull())
++ it('accepts a long existing record reason without inventing the API proposal limit',()=>expect(parsePosture({...posture(false,true),reason:'a'.repeat(600)})).not.toBeNull())
++})
++describe('exact untimed proposal and result',()=>{
++ it.each([[false,false],[false,true],[true,false],[true,true]] as const)('validates both acts and controlling scopes (%s,%s)',(g,c)=>{
++  const p=proposal(posture(g,c));const r=parseReview(review(p),p);expect(parseResult(result(r),r)).not.toBeNull()
++  expect(r.proposal.reason).toBe(RAW);expect(Object.isFrozen(r.actor)).toBe(true);expect(Object.isFrozen(r.current)).toBe(true)
++ })
++ it('accepts uppercase target/operator spelling and preserves it',()=>{const r=parseReview(review(),proposal());expect(r.target.tenant_id).toBe(ACTOR.tenant_id);expect(r.actor.operator_id).toBe(ACTOR.operator_id)})
++ it.each(['operator_id','handle','display_name','tenant_id','seat'] as const)('rejects a changed %s',field=>{const r=review();r.actor[field]+='changed';expect(()=>parseReview(r,proposal())).toThrow()})
++ it.each([
++  ['target', (r:any)=>r.target.tenant_id='00000000-0000-4000-8000-0000000000DD'],['campus name',(r:any)=>r.target.campus_name='Other campus'],
++  ['reason trim',(r:any)=>r.proposal.reason=RAW.trim()],['hidden actor',(r:any)=>r.actor.authority=true],['hidden current',(r:any)=>r.current.stamp='secret'],
++  ['wrong proposal',(r:any)=>r.proposal.sends_open=true],['current contradiction',(r:any)=>r.current.sends_open=false],['wrong act',(r:any)=>r.act='lift'],
++  ['empty commitment',(r:any)=>r.commitment=''],['trailing commitment newline',(r:any)=>r.commitment+='\n'],['array act',(r:any)=>r.act=['freeze']],['unexpected campus record',(r:any)=>r.current.campus_stop={actor_ref:'x',reason:'x',at:TIME}],
++ ])('rejects review %s',(_label,mutate)=>{const r=review();mutate(r);expect(()=>parseReview(r,proposal())).toThrow()})
++ it('accepts separator-bearing campus and operator names without splitting them',()=>{const actor={...ACTOR,display_name:'Fiction · Operator',seat:'Example · Campus · Fiction · Operator'};const p=proposal(posture(),actor);const r=review(p);r.target.campus_name='Example · Campus';expect(parseReview(r,p).target.campus_name).toBe('Example · Campus')})
++ it('keeps current campus row timestamp distinct from actual episode time',()=>{const p=proposal(posture(false,true));const r=review(p);r.current.campus_stop!.at='2001-01-01T00:00:00Z';expect(parseReview(r,p).current.campus_stop?.at).toContain('2001')})
++ it.each([
++  ['null',()=>null],['bare posture',()=>posture()],['empty envelope',()=>({})],
++  ...['episode_id','scope','tenant_id','action','actor_ref','reason','at'].map(k=>[k,()=>{const out:any=result();out.episode[k]=k==='at'?'2026-02-30T00:00:00Z':'incorrect';return out}] as const),
++  ['wrong controlling attribution',()=>{const out=result();out.posture.thrown_by='other';return out}],
++  ['contradictory final fence',()=>{const out=result();out.posture.sends_open=true;return out}],
++  ['extra result',()=>({...result(),sent:true})],['extra episode',()=>({...result(),episode:{...result().episode,commitment:'hidden'}})],
++ ] as [string,()=>unknown][])('rejects result %s',(_label,make)=>expect(parseResult(make(),review())).toBeNull())
++ it('accepts an actual campus lift episode while another person controls the global stop',()=>{const r=review(proposal(posture(true,true)));const out=parseResult(result(r),r)!;expect(out.episode.actor_ref).toBe(ACTOR.handle);expect(out.posture.thrown_by).toBe('global-operator');expect(out.posture.sends_open).toBe(false)})
++ it('does not require timestamps to be newer than previous stops or current time',()=>{const r=review();const out=result(r);out.episode.at='2001-01-01T00:00:00Z';out.posture.at=out.episode.at;expect(parseResult(out,r)).not.toBeNull()})
++})
++describe('source values',()=>{
++ it.each(['2026-02-30T00:00:00Z','2025-02-29T00:00:00Z','2026-01-01T24:00:00Z','2026-01-01T00:00:60Z','2026-01-01T00:00:00+24:00','2026-01-01T00:00:00','2026-01-01T00:00:00Z\n'])('rejects impossible timestamp %s',v=>expect(recordedTime(v)).toBe(false))
++ it('rejects a trailing-newline UUID despite the regex end-anchor convention',()=>expect(validSeat({...ACTOR,operator_id:ACTOR.operator_id+'\n'})).toBe(false))
++ it('compares equivalent UTC spellings at microsecond precision',()=>{expect(sameTime(TIME,TIME.replace('+00:00','Z'))).toBe(true);expect(sameTime(TIME,TIME.replace('123456','123457'))).toBe(false);expect(sameTime(TIME,TIME.replace('12:00:00','17:30:00').replace('+00:00','+05:30'))).toBe(true)})
++ it.each(['','\u200b','\nreason','reason\u202e','a'.repeat(513)])('rejects an invalid raw reason (%s)',v=>expect(validReason(v)).toBe(false))
++ it('counts Python codepoints, preserving astral and edge spaces',()=>{expect(validReason('😀'.repeat(512))).toBe(true);expect(validReason(RAW)).toBe(true)})
++ it('requires exact complete identity and distinguishes every value',()=>{expect(validSeat(ACTOR)).toBe(true);expect(validSeat({...ACTOR,extra:1})).toBe(false);expect(actorKey({...ACTOR,seat:'different'})).not.toBe(actorKey(ACTOR))})
++})
+--- /dev/null
++++ b/web/src/console/freezeFixtures.ts
+@@ -0,0 +1,26 @@
++import type { Posture, Proposal, Seat, SendReview, SendResult } from './freezeReview'
++export const ACTOR: Seat = { operator_id: '00000000-0000-4000-8000-0000000000AA', handle: 'ops-fiction', display_name: 'Fiction Operator', tenant_id: '00000000-0000-4000-8000-0000000000BB', seat: 'Example Campus · Fiction Operator' }
++export const TIME = '2026-09-14T12:00:00.123456+00:00'
++export const RAW = '  Prepare another routing check.\u00a0'
++export function posture(global = false, campus = false, source: Posture['attribution_source'] = global ? 'unavailable' : campus ? 'episode' : null): Posture {
++  return { sends_open: !global && !campus, frozen_globally: global, frozen_for_campus: campus,
++    scope: global ? 'global' : campus ? 'tenant' : null, attribution_source: source,
++    thrown_by: source === 'episode' || source === 'campus_record' ? global ? 'global-operator' : 'previous-campus-operator' : null,
++    reason: source === 'episode' || source === 'campus_record' ? 'Prior stop reason' : null,
++    at: source === 'episode' || source === 'campus_record' ? TIME : null, last_beat_at: null }
++}
++export function proposal(p = posture(), actor = ACTOR, reason = RAW): Proposal { return {act:p.frozen_for_campus ? 'lift' : 'freeze',current:p,actor,reason} }
++export function review(p = proposal()): SendReview {
++  const frozen = p.act === 'freeze'
++  return {format:'campus-send-review/v1',act:p.act,target:{tenant_id:p.actor.tenant_id,campus_name:'Example Campus'},
++    current:{frozen_globally:p.current.frozen_globally,frozen_for_campus:p.current.frozen_for_campus,sends_open:p.current.sends_open,
++      campus_stop:p.current.frozen_for_campus?{actor_ref:p.current.scope==='tenant'?p.current.thrown_by!:'campus-operator',reason:p.current.scope==='tenant'?p.current.reason!:'A campus stop',at:TIME}:null},
++    proposal:{reason:p.reason,frozen_for_campus:frozen,sends_open:!p.current.frozen_globally&&!frozen},actor:{...p.actor},commitment:'a'.repeat(64)}
++}
++export function result(r = review()): SendResult {
++  const p=posture(r.current.frozen_globally,r.proposal.frozen_for_campus,r.current.frozen_globally?'episode':r.proposal.frozen_for_campus?'episode':null)
++  if(!r.current.frozen_globally&&r.proposal.frozen_for_campus) {p.thrown_by=r.actor.handle;p.reason=r.proposal.reason;p.at=TIME.replace('+00:00','Z')}
++  return {format:'campus-send-result/v1',act:r.act,target:{...r.target},episode:{episode_id:'00000000-0000-4000-8000-0000000000CC',scope:'tenant',tenant_id:r.target.tenant_id,action:r.act==='freeze'?'frozen':'unfrozen',actor_ref:r.actor.handle,reason:r.proposal.reason,at:TIME},posture:p}
++}
++export function response(body:unknown,status=200) {return new Response(JSON.stringify(body),{status})}
++export function deferred<T>() {let resolve!:(v:T)=>void;let reject!:(e:unknown)=>void;const promise=new Promise<T>((yes,no)=>{resolve=yes;reject=no});return {promise,resolve,reject}}
+--- /dev/null
++++ b/web/src/console/ReviewConfirm.tsx
+@@ -0,0 +1,194 @@
++import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
++import type { ReactNode, RefObject } from 'react'
++
++export type ConfirmationResult =
++  | { kind: 'completed'; message: string }
++  | { kind: 'refused'; message: string }
++  | { kind: 'uncertain'; message: string }
++
++type Props<T, R> = {
++  /** An action adapter explicitly copies immutable scalar values. This
++   * component neither serializes arbitrary props nor invents server binding. */
++  proposal: T
++  revision: string
++  ready: boolean
++  openLabel: string
++  confirmLabel: string
++  editing: ReactNode
++  editFocusRef?: RefObject<HTMLElement | null>
++  prepareReview: (proposal: T) => Promise<R>
++  renderReview: (snapshot: R) => ReactNode
++  confirmDetails?: (snapshot: R) => ReactNode
++  onConfirm: (snapshot: R) => Promise<ConfirmationResult>
++  onCancel: () => void
++  changedMessage: string
++  uncertainMessage: string
++  preparingMessage: string
++  pendingMessage: string
++}
++
++/** Native, untimed review before a distinct explicit act. Adapters own wire
++ * authority, exact server binding, outcome classification and reconciliation.
++ * An uncertain attempt stays locked for this mounted action; dismissing its
++ * review does not clear it. A new prop value does not authorize another try. */
++export function ReviewConfirm<T, R>({ proposal, revision, ready, openLabel,
++  confirmLabel, editing, editFocusRef, prepareReview, renderReview, confirmDetails, onConfirm, onCancel,
++  changedMessage, uncertainMessage, preparingMessage, pendingMessage }: Props<T, R>) {
++  const [review, setReview] = useState<{ snapshot: R; revision: string; epoch: number } | null>(null)
++  const [opening, setOpening] = useState(false)
++  const preparing = useRef(false)
++  const openingAttempt = useRef(0)
++  const [sending, setSending] = useState(false)
++  const [result, setResult] = useState<ConfirmationResult | null>(null)
++  const started = useRef(false)
++  const attempt = useRef<ConfirmationResult | null>(null)
++  const current = useRef({ revision, ready, epoch: 0 })
++  if (current.current.revision !== revision || current.current.ready !== ready) {
++    current.current = { revision, ready, epoch: current.current.epoch + 1 }
++  }
++  const opener = useRef<HTMLButtonElement>(null)
++  const heading = useRef<HTMLHeadingElement>(null)
++  const statusNode = useRef<HTMLParagraphElement>(null)
++  const restoreFocus = useRef(false)
++  const id = useId()
++  const changed = !!review && (review.epoch !== current.current.epoch || !ready)
++  const locked = started.current || result?.kind === 'uncertain'
++    || result?.kind === 'completed'
++
++  useEffect(() => {
++    if (review) heading.current?.focus()
++    else if (restoreFocus.current && !opening) {
++      if (opener.current?.disabled) {
++        const edit = editFocusRef?.current
++        if (edit?.isConnected && !edit.matches(':disabled, [aria-disabled="true"]')
++          && !edit.closest('[hidden], [inert]')) edit.focus()
++        // An unknown result can keep an action with no edit field locked.
++        // Only this explicit leave restores focus; late results do not set it.
++        if (!edit || document.activeElement !== edit) statusNode.current?.focus()
++      } else opener.current?.focus()
++      restoreFocus.current = false
++    }
++  }, [review, opening, editFocusRef])
++
++  // Native disabling can drop focus from the control that was activated.
++  // Establish its truthful status as the next focus target before paint;
++  // recovery controls follow that status in document order.
++  useLayoutEffect(() => {
++    if (opening || sending || result) statusNode.current?.focus()
++  }, [opening, sending, result])
++
++  async function open() {
++    if (review || locked || started.current || preparing.current || !ready
++      || attempt.current?.kind === 'completed'
++      || attempt.current?.kind === 'uncertain') return
++    const openingEpoch = current.current.epoch
++    const attemptId = ++openingAttempt.current
++    preparing.current = true
++    setOpening(true)
++    setResult(null)
++    attempt.current = null
++    try {
++      const snapshot = await prepareReview(proposal)
++      if (attemptId !== openingAttempt.current) return
++      if (current.current.epoch !== openingEpoch || !current.current.ready) {
++        setResult({ kind: 'refused', message: changedMessage })
++      } else {
++        setReview({ snapshot, revision, epoch: openingEpoch })
++      }
++    } catch (error) {
++      if (attemptId !== openingAttempt.current) return
++      setResult({ kind: 'refused', message: error instanceof Error
++        ? error.message : changedMessage })
++    } finally {
++      if (attemptId === openingAttempt.current) {
++        preparing.current = false
++        setOpening(false)
++      }
++    }
++  }
++
++  function cancelOpening() {
++    openingAttempt.current += 1
++    preparing.current = false
++    restoreFocus.current = true
++    setOpening(false)
++    onCancel()
++  }
++
++  function leave(cancel: boolean) {
++    if (started.current) return
++    // Retain an unknown/completed result, including its no-retry boundary.
++    if (result?.kind === 'refused') setResult(null)
++    restoreFocus.current = true
++    setReview(null)
++    if (cancel) onCancel()
++  }
++
++  async function confirm() {
++    if (!review || locked || started.current || attempt.current || review.epoch !== current.current.epoch
++      || !current.current.ready) return
++    // Synchronous latch: a second event cannot outrun a React state update.
++    started.current = true
++    setSending(true)
++    let outcome: ConfirmationResult
++    try {
++      outcome = await onConfirm(review.snapshot)
++    } catch {
++      outcome = { kind: 'uncertain', message: uncertainMessage }
++    }
++    // Even a definite refusal requires returning to editing and opening a
++    // fresh review. The final button cannot simply be pressed a second time.
++    attempt.current = outcome
++    setResult(outcome)
++    setSending(false)
++    started.current = false
++  }
++
++  const attemptStatus = (sending || result) && <p className="refused"
++    ref={statusNode} role="status" tabIndex={-1}>
++    {sending ? pendingMessage : result?.message}
++  </p>
++
++  return <div className="reviewconfirm">
++    <div hidden={!!review}>{editing}</div>
++    {!review && !opening && attemptStatus}
++    {/* Keep the opener's actual DOM node distinct from the final button.
++        Its click can only open; the newly rendered final control receives
++        neither that event nor automatic focus. */}
++    <button ref={opener} type="button" className="fill"
++      hidden={!!review} disabled={!ready || locked || opening}
++      aria-busy={opening || undefined} onClick={open}>
++      {openLabel}
++    </button>
++    {opening && <>
++      <p className="refused" ref={statusNode} role="status" tabIndex={-1}>
++        {preparingMessage}
++      </p>
++      <button type="button" className="ghost" onClick={cancelOpening}>
++        Cancel review
++      </button>
++    </>}
++    {review && <section aria-labelledby={`${id}-title`}
++      aria-busy={sending || undefined}>
++      <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>{openLabel}</h3>
++      {renderReview(review.snapshot)}
++      {changed && <p className="refused" role="status">{changedMessage}</p>}
++      {attemptStatus}
++      <div className="actrow">
++        <button type="button" className="ghost" onClick={() => leave(false)} disabled={sending}>
++          Back to edit
++        </button>
++        <button type="button" className="ghost" onClick={() => leave(true)} disabled={sending}>
++          Cancel review
++        </button>
++        <button type="button" className="fill" onClick={confirm}
++          aria-label={confirmLabel}
++          aria-describedby={confirmDetails ? `${id}-actor` : undefined}
++          disabled={changed || sending || !!result || locked}>
++          {confirmLabel}
++          {confirmDetails && <small id={`${id}-actor`}>{confirmDetails(review.snapshot)}</small>}
++        </button>
++      </div>
++    </section>}
++  </div>
++}
+--- /dev/null
++++ b/web/src/console/actionResponse.ts
+@@ -0,0 +1,23 @@
++import { hasVisibleCharacter } from './reason'
++
++type RecordValue = Record<string, unknown>
++const record = (value: unknown): value is RecordValue => value !== null
++  && typeof value === 'object' && !Array.isArray(value)
++const visible = (value: unknown): value is string => typeof value === 'string'
++  && hasVisibleCharacter(value)
++const pathSegment = (value: unknown) => visible(value)
++  || typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
++const issue = (value: unknown) => record(value) && Array.isArray(value.loc)
++  && value.loc.length > 0 && value.loc.every(pathSegment)
++  && visible(value.msg) && visible(value.type)
++
++/** Recognize only declared application refusals. Each adapter also keeps its
++ * own narrower status allowlist. A status alone, or an arbitrary JSON array,
++ * cannot establish that a consequential attempt was refused. Pydantic/FastAPI
++ * issue metadata such as input/ctx/url may exist; it is never rendered here. */
++export function isActionRefusal(status: number, body: unknown): body is { detail: string | unknown[] } {
++  if (![401, 403, 404, 409, 422].includes(status) || !record(body)) return false
++  if (visible(body.detail)) return true
++  return status === 422 && Array.isArray(body.detail) && body.detail.length > 0
++    && body.detail.every(issue)
++}
+--- a/web/src/console/console-shell.css
++++ b/web/src/console/console-shell.css
+@@ -802,3 +802,18 @@
+ .console .signhold.holding .holdring.freezering {
+   animation-duration: var(--dur-freeze-throw);
+ }
++
++/* R6: the contact review stays in document order, with wrapping references
++   and native controls. No timing or motion supplies authorization. */
++.console .reviewconfirm { min-width: 0; }
++.console .reviewconfirm h3 {
++  font-size: var(--fs-act);
++  margin: 14px 0;
++}
++.console .reviewconfirm section { min-width: 0; }
++.console .reviewconfirm .actrow { margin-top: 14px; }
++.console .reviewconfirm button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
++.console .reviewconfirm button:disabled { opacity: .55; }
++.console .contactreview { margin: 0 0 14px; overflow-wrap: anywhere; }
++.console .contactreview dt { color: var(--ink-muted); font-size: var(--fs-caption); }
++.console .contactreview dd { margin: 0 0 10px; font-size: var(--fs-note); white-space: pre-wrap; }
+--- /dev/null
++++ b/web/src/console/CampusSendsReadRecovery.test.tsx
+@@ -0,0 +1,66 @@
++import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react'
++import {afterEach,expect,it,vi} from 'vitest'
++import {CampusSends} from './CampusSends'
++import {ACTOR,RAW,deferred,posture,proposal,response,result,review} from './freezeFixtures'
++import {SESSION_REQUIRED} from './freezeReview'
++import type {Posture,SendReview} from './freezeReview'
++const field=()=>screen.getByRole('textbox',{name:/^Why/}) as HTMLInputElement
++const reload=()=>screen.getByRole('button',{name:'Reload send posture'})
++afterEach(()=>{cleanup();vi.restoreAllMocks()})
++function transport(){
++ const pending=deferred<Response>();let reads=0, p=posture(), prepared:SendReview=review();let finals=0
++ vi.spyOn(globalThis,'fetch').mockImplementation(async(input,init)=>{
++  if(!init?.method){reads++;return reads===2?pending.promise:response(p)}
++  const url=String(input),body=JSON.parse(String(init.body))
++  if(url.endsWith('-review')){prepared=review(proposal(p,ACTOR,body.reason));return response(prepared)}
++  finals++;p=result(prepared).posture;return response(result(prepared))
++ })
++ return {pending,setPosture:(next:Posture)=>{p=next},reads:()=>reads,finals:()=>finals}
++}
++async function mount(){const view=render(<CampusSends seat={ACTOR} sessionVersion={1}/>);await screen.findByRole('textbox',{name:/^Why/});return view}
++async function edit(raw=RAW){fireEvent.change(field(),{target:{value:raw}})}
++async function open(){fireEvent.click(screen.getByRole('button',{name:/^Review campus send/}));await screen.findByRole('button',{name:/^(Stop campus sends|Resume campus sends)$/})}
++it.each(['server500','null200','incoherent200','invalidJSON200'] as const)('%s read failure recovers own focus and exact unfinished reason after a valid same-act read',async(kind)=>{
++ const wire=transport();await mount();await edit();fireEvent.click(reload());await waitFor(()=>expect(wire.reads()).toBe(2))
++ field().focus();fireEvent.change(field(),{target:{value:RAW+' Continued exactly.  '}})
++ await act(async()=>wire.pending.resolve(kind==='server500'?response(null,500):kind==='null200'?response(null):kind==='incoherent200'?response({...posture(),frozen_globally:true}):new Response('not json',{status:200})))
++ await screen.findByText('could not read');expect(document.activeElement).toBe(reload());expect(screen.queryByRole('textbox',{name:/^Why/})).toBeNull();expect(screen.queryByRole('button',{name:/^Review campus send/})).toBeNull()
++ fireEvent.click(reload());await screen.findByRole('textbox',{name:/^Why/});expect(field().value).toBe(RAW+' Continued exactly.  ');expect(wire.finals()).toBe(0)
++})
++it('unfinished raw reason survives failure even when another draft owns focus',async()=>{
++ const wire=transport();render(<><input aria-label="Outside draft"/><CampusSends seat={ACTOR} sessionVersion={1}/></>);await screen.findByRole('textbox',{name:/^Why/});await edit()
++ fireEvent.click(reload());const other=screen.getByRole('textbox',{name:'Outside draft'});other.focus()
++ await act(async()=>wire.pending.resolve(response(null,500)));await screen.findByText('could not read');expect(document.activeElement).toBe(other)
++ fireEvent.click(reload());await screen.findByRole('textbox',{name:/^Why/});expect(field().value).toBe(RAW);expect(document.activeElement).toBe(other)
++})
++it.each(['heading','final','back'] as const)('failed read recovers a removed %s review focus without submitting or retaining the old review',async(owner)=>{
++ const wire=transport();await mount();await edit();await open();fireEvent.click(reload())
++ const owned=owner==='heading'?screen.getByRole('heading',{name:'Review campus send stop'}):screen.getByRole('button',{name:owner==='final'?'Stop campus sends':'Back to edit'});owned.focus()
++ await act(async()=>wire.pending.resolve(response(null,500)));await screen.findByText('could not read');expect(document.activeElement).toBe(reload());expect(wire.finals()).toBe(0)
++ fireEvent.click(reload());await screen.findByRole('textbox',{name:/^Why/});expect(field().value).toBe(RAW);expect(screen.queryByRole('button',{name:'Stop campus sends'})).toBeNull()
++})
++it('a failed read does not take focus from a retained completed receipt',async()=>{
++ const wire=transport();await mount();await edit();await open();fireEvent.click(screen.getByRole('button',{name:'Stop campus sends'}));const done=await screen.findByText('The campus send stop was recorded as an episode.');const status=done.closest('[role=status]') as HTMLElement
++ expect(document.activeElement).toBe(status);fireEvent.click(reload());status.focus();await act(async()=>wire.pending.resolve(response(null,500)));await screen.findByText('could not read');expect(document.activeElement).toBe(status);expect(wire.finals()).toBe(1)
++})
++it('a newer valid read prevents old failure recovery from stealing current draft focus',async()=>{
++ const wire=transport();await mount();await edit();fireEvent.click(reload());fireEvent.click(reload());await waitFor(()=>expect(wire.reads()).toBe(3));field().focus()
++ await act(async()=>wire.pending.resolve(response(null,500)));expect(document.activeElement).toBe(field());expect(field().value).toBe(RAW);expect(screen.queryByText('could not read')).toBeNull()
++})
++it.each(['operator_id','tenant_id','handle','display_name','seat','session'] as const)('%s identity/visit change clears the unfinished raw reason rather than exposing it on return',async(part)=>{
++ vi.spyOn(globalThis,'fetch').mockImplementation(async()=>response(posture()));const view=await mount();await edit();const other=part==='session'?ACTOR:{...ACTOR,[part]:part.endsWith('_id')?'00000000-0000-4000-8000-0000000000DD':'Another fictional value'}
++ view.rerender(<CampusSends seat={other} sessionVersion={2}/>);await screen.findByRole('textbox',{name:/^Why/});expect(field().value).toBe('')
++ view.rerender(<CampusSends seat={ACTOR} sessionVersion={3}/>);await screen.findByRole('textbox',{name:/^Why/});expect(field().value).toBe('')
++})
++it('read401 clears unfinished reason and keeps session focus instead of read recovery',async()=>{
++ const wire=transport();const view=await mount();await edit();fireEvent.click(reload());field().focus()
++ await act(async()=>wire.pending.resolve(response(null,401)));await screen.findByText(SESSION_REQUIRED);expect(document.activeElement).toBe(screen.getByText(SESSION_REQUIRED));expect(screen.queryByRole('textbox',{name:/^Why/})).toBeNull()
++ view.rerender(<CampusSends seat={ACTOR} sessionVersion={2}/>);await screen.findByRole('textbox',{name:/^Why/});expect(field().value).toBe('')
++})
++it('a stop draft is never reused for resumption or resurrected when posture returns to stop',async()=>{
++ const wire=transport();await mount();await edit();wire.setPosture(posture(false,true));fireEvent.click(reload());await act(async()=>wire.pending.resolve(response(posture(false,true))));await screen.findByRole('textbox',{name:'Why this campus’s send stop is being removed, in your words'});expect(field().value).toBe('')
++ await edit('Fresh resumption reason');wire.setPosture(posture());fireEvent.click(reload());await screen.findByRole('textbox',{name:'Why this campus stops, in your words'});expect(field().value).toBe('')
++})
++it('a verified successful act clears the draft for the next deliberate act',async()=>{
++ const wire=transport();await mount();await edit();await open();fireEvent.click(screen.getByRole('button',{name:'Stop campus sends'}));await screen.findByText('The campus send stop was recorded as an episode.');await screen.findByRole('textbox',{name:/^Why/});expect(field().value).toBe('');expect(wire.finals()).toBe(1)
++})

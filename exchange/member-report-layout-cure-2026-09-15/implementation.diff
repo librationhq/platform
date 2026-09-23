@@ -1,0 +1,214 @@
+--- original/web/src/MemberReport.tsx
++++ layout-cure/web/src/MemberReport.tsx
+@@ -64,10 +64,15 @@
+     }
+   }, [owner])
+   const member = state.status === 'ready' ? state.context?.member : null
++  const canSignOut = !state.action && Boolean(member || state.status === 'unavailable' || state.error)
++  const clearingWarning = <p className="dim">
++    Signing in or out clears this tab’s current report. A submitted report may already have been received.
++  </p>
+   return (
+-    <>
+-      <section aria-labelledby="member-session-heading">
+-        <h2 id="member-session-heading">Member session</h2>
++    <main className="member-report">
++      <h1>Report a campus issue</h1>
++      <section className="member-session" aria-labelledby="member-session-heading">
++        <h2 id="member-session-heading" className="visually-hidden">Member session</h2>
+         <div role="status" aria-live="polite">
+           {state.action === 'login' ? <p>Checking sign-in…</p>
+             : state.action === 'logout' ? <p>Checking sign-out…</p>
+@@ -77,35 +82,50 @@
+                     : member ? <p>{member.display_name.trim()
+                       ? `Signed in as ${member.display_name}.` : 'Signed in with your member session.'}</p> : null}
+         </div>
++        {state.status === 'ready' && <p className="dim">
++          {member ? 'Reporting with your member session.' : 'Reporting without a verified member session.'}
++        </p>}
+         {!state.action && (state.status !== 'ready' || state.error) && state.status !== 'closed'
+           && <button type="button" onClick={() => { void owner.refresh() }}>Check session</button>}
+-        {state.status !== 'closed' && <p className="dim">
+-          Signing in or out clears this tab’s current report. A submitted report may already have been received.
+-        </p>}
+-        {!state.action && (member || state.status === 'unavailable' || state.error)
+-          && <button type="button" onClick={() => { void owner.logout() }}>Sign out</button>}
++        {canSignOut && <>
++          {clearingWarning}
++          <button className="secondary" type="button" onClick={() => { void owner.logout() }}>Sign out</button>
++        </>}
+         {!member && state.status !== 'closed' && (
++          <>
++            <p className="dim">Sign-in is optional for reporting.</p>
++            <details className="member-sign-in" onToggle={(event) => {
++              if (!event.currentTarget.open) setPassword('')
++            }}>
++              <summary onClick={(event) => {
++                // Native toggle events can coalesce across close/reopen. Clear
++                // at the closing activation as well; keep native toggling intact.
++                if (event.currentTarget.closest('details')?.open) setPassword('')
++              }}>Sign in</summary>
+             <form aria-label="Member sign-in" onSubmit={(event) => {
+               event.preventDefault()
+               const enteredPassword = password
+               setPassword('')
+               void owner.login(handle, enteredPassword)
+             }}>
+-              <p>Sign-in is optional for reporting.</p>
++              {clearingWarning}
+               <label htmlFor="member-handle">Member handle</label>
+               <input id="member-handle" autoComplete="username" value={handle} required disabled={!!state.action}
+                 onChange={(event) => setHandle(event.target.value)} />
+               <label htmlFor="member-password">Password</label>
+               <input id="member-password" type="password" autoComplete="current-password" value={password}
+                 required disabled={!!state.action} onChange={(event) => setPassword(event.target.value)} />
+-              <button type="submit" disabled={!!state.action}>Sign in</button>
++              <button className="secondary" type="submit" disabled={!!state.action}>Sign in</button>
+             </form>
++            </details>
++          </>
+           )}
+       </section>
++      {/* Session controls remain outside this ref: choosing one cancels saved
++          report focus even if context verification subsequently removes it. */}
+       <div ref={reportRegion}>
+-        {state.status === 'ready' && state.submission && <ReportPage submission={state.submission}
+-          reporterDescription={member ? 'Reporting with your member session.' : 'Reporting without a verified member session.'} />}
++        {state.status === 'ready' && state.submission && <ReportPage submission={state.submission} />}
+       </div>
+-    </>
++    </main>
+   )
+ }
+--- original/web/src/ReportPage.tsx
++++ layout-cure/web/src/ReportPage.tsx
+@@ -4,9 +4,7 @@
+ 
+ // Prospective R3 surface. New affirmative/help wording requires its reserved
+ // enactment; this candidate is not authority to send or a claim of staffing.
+-export function ReportPage({ submission,
+-  reporterDescription = 'Reporting without a verified member session.',
+-}: { submission: ReportSubmission; reporterDescription?: string }) {
++export function ReportPage({ submission }: { submission: ReportSubmission }) {
+   const state = useSyncExternalStore(submission.subscribe, submission.getSnapshot)
+   const statusRef = useRef<HTMLDivElement>(null)
+   const formRef = useRef<HTMLFormElement>(null)
+@@ -33,15 +31,13 @@
+   }, [state.phase])
+ 
+   return (
+-    <main>
+-      <h1>Report a campus issue</h1>
+-      <p className="dim">{reporterDescription}</p>
++    <>
+       {state.earlierUnconfirmed && (
+         <p className="banner">An earlier submission remains unconfirmed. It may already have been received.</p>
+       )}
+       {state.phase !== 'received' && (
+         <form ref={formRef} onSubmit={(event) => { event.preventDefault(); void submission.send() }}
+-          aria-describedby="report-status">
++          aria-label="Report a campus issue" aria-describedby="report-status">
+           <label htmlFor="content">What is happening, and where?</label>
+           <textarea id="content" ref={contentRef} rows={5}
+             required={!state.affirmative} value={state.text} readOnly={!canEdit}
+@@ -49,10 +45,10 @@
+             aria-describedby={tooLong ? 'report-length-error' : undefined}
+             onChange={(event) => submission.edit(event.target.value, state.affirmative)} />
+           {tooLong && <p id="report-length-error">The report is too long. Shorten it before sending.</p>}
+-          <label>
++          <label className="report-affirmative">
+             <input type="checkbox" checked={state.affirmative} disabled={!canEdit}
+               onChange={(event) => submission.edit(state.text, event.target.checked)} />
+-            I am asking for emergency help with this report.
++            <span>I am asking for emergency help with this report.</span>
+           </label>
+           <p className="dim">AI helps organize reports. People remain responsible for decisions.</p>
+           {canEdit && (
+@@ -79,7 +75,7 @@
+             )}
+             <button type="button" onClick={() => { void submission.send() }}>Try again</button>
+             <p>Starting a separate report leaves this submission unconfirmed and may create another report.</p>
+-            <button type="button" onClick={submission.startAnother}>Start a separate report</button>
++            <button className="secondary" type="button" onClick={submission.startAnother}>Start a separate report</button>
+           </>
+         )}
+         {state.phase === 'received' && receipt && (
+@@ -99,7 +95,7 @@
+           Reloading or closing it loses this page’s retry information.</p>
+       )}
+       {(state.affirmative || receipt?.emergency_redirect) && <EmergencyGuidance />}
+-    </main>
++    </>
+   )
+ }
+ 
+--- original/web/src/tokens.css
++++ layout-cure/web/src/tokens.css
+@@ -2,7 +2,8 @@
+  * demo repo's pulse-tokens.css is the reference; D-008: "faithful reuse;
+  * demo lineage"). This is a minimal seed CITING its source, not a copy —
+  * the full DS integration is its own later work, tracked in the ledger.
+- * AA contrast holds on every pair used here. */
++ * The control-edge change verifies selected adjacent color pairs only;
++ * it does not establish comprehensive contrast or accessibility acceptance. */
+ :root {
+   --lb-bg: #0f1115;
+   --lb-surface: #171a21;
+@@ -13,6 +14,7 @@
+   --lb-danger-bg: #2a1416;
+   --lb-ok: #8fd6a8;
+   --lb-hair: #2a2f3a;
++  --lb-control-edge: #657184;
+   --lb-radius: 10px;
+   --lb-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+ }
+@@ -27,17 +29,17 @@
+ main { max-width: 40rem; margin: 0 auto; padding: 1rem 1.25rem 4rem; }
+ a { color: var(--lb-accent); }
+ label { display: block; font-weight: 600; margin: 1rem 0 0.25rem; }
+-textarea, input {
++textarea, input:not([type="checkbox"]):not([type="radio"]) {
+   width: 100%;
+   background: var(--lb-surface);
+   color: var(--lb-text);
+-  border: 1px solid var(--lb-hair);
++  border: 1px solid var(--lb-control-edge);
+   border-radius: var(--lb-radius);
+   padding: 0.65rem 0.75rem;
+   font: inherit;
+ }
+ textarea:focus-visible, input:focus-visible, button:focus-visible,
+-a:focus-visible {
++a:focus-visible, summary:focus-visible {
+   outline: 2px solid var(--lb-accent);
+   outline-offset: 2px;
+ }
+@@ -71,3 +73,17 @@
+ .banner--ok { border-color: var(--lb-ok); }
+ .deflection h1 { color: var(--lb-danger); }
+ .dim { color: var(--lb-text-dim); font-size: 0.9rem; }
++
++/* Report-first framing; DOM order and native control behavior remain intact. */
++.member-header { max-width: 40rem; margin: 0 auto; padding: 0 1.25rem; }
++.member-report h1 { margin: 0 0 0.75rem; }
++.member-session { border-bottom: 1px solid var(--lb-hair); padding-bottom: 0.75rem; margin-bottom: 0.75rem; }
++.member-session p { margin: 0.35rem 0; overflow-wrap: anywhere; }
++.member-session button { margin-top: 0.5rem; }
++.member-sign-in summary { width: fit-content; min-height: 44px; padding: 0.5rem 0; color: var(--lb-accent); cursor: pointer; }
++.member-sign-in form { background: var(--lb-surface); border: 1px solid var(--lb-hair); border-radius: var(--lb-radius); padding: 0.75rem; }
++button.secondary { background: transparent; color: var(--lb-accent); border: 1px solid var(--lb-control-edge); }
++.report-affirmative { display: flex; align-items: flex-start; gap: 0.625rem; min-height: 44px; padding: 0.5rem 0; cursor: pointer; }
++.report-affirmative input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.2rem 0 0; padding: 0; accent-color: var(--lb-accent); }
++.report-affirmative span { min-width: 0; }
++.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+--- original/web/src/main.tsx
++++ layout-cure/web/src/main.tsx
+@@ -8,7 +8,7 @@
+ 
+ // Rehearsal composition only: actual components, two finite routes. This is
+ // not the product router and establishes no console or full-route acceptance.
+-const rootRoute = createRootRoute({ component: () => <><header><SafetyLine /></header><Outlet /></> })
++const rootRoute = createRootRoute({ component: () => <><header className="member-header"><SafetyLine /></header><Outlet /></> })
+ const report = createRoute({ getParentRoute: () => rootRoute, path: '/', component: MemberReport })
+ const emergency = createRoute({ getParentRoute: () => rootRoute, path: '/emergency-help', component: EmergencyHelp })
+ const router = createRouter({ routeTree: rootRoute.addChildren([report, emergency]) })

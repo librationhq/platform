@@ -1,0 +1,161 @@
+{
+  "reviewer": "/root/member_record_client_review_two",
+  "scope": "Review of root-executed, frozen no-service verifier evidence; no rerun",
+  "candidate_sha256": "8c989e38be373407d01d05860c0beb74109fbe2ee85a584f02f8cd1ae6f86631",
+  "disposition": "APPROVED for bounded verifier recovery; no database/worker/production/landing qualification",
+  "authorship": {
+    "independent_tests": "reviewer",
+    "candidate_implementation": "not reviewer",
+    "run_execution": "root"
+  },
+  "review_instruments": [
+    "Complete runner and manifest read",
+    "Result JSON and method logs read",
+    "Four full error tracebacks read",
+    "Standard-library finite log count derivation",
+    "SHA-256 of named files and all seven explicit manifest inputs"
+  ],
+  "review_executed_tests": false,
+  "runs": {
+    "baseline01": {
+      "recorded": {
+        "mode": "baseline",
+        "tests_run": 37,
+        "failures": 17,
+        "errors": 4,
+        "skipped": 0,
+        "tests_successful": false,
+        "success": false,
+        "manifest_sha256": "4c7da7b0478ae49b06ccfd443f906388aef5d2c7c56b0a1e4ab45fad5689bbdd",
+        "runner_sha256": "fb39cfa61c6240f398e7c1b2b5df29cca52a57a3c00879ac71a6429bffbca3f7",
+        "drift": [],
+        "final_hashes_complete": true,
+        "scratch_removed": true,
+        "elapsed_seconds": 1.9738568330649287
+      },
+      "log_method_headers": 37,
+      "log_original_29_successes": 29,
+      "log_failure_observations": 17,
+      "log_error_observations": 4,
+      "log_affected_new_methods": [
+        "test_growing_card_requires_its_new_root_and_tolerates_invalid_prior_token",
+        "test_invalid_receipts_without_an_independently_valid_replacement_still_refuse",
+        "test_repair_does_not_excuse_canonical_chain_leaf_or_external_head_damage",
+        "test_same_root_valid_repair_survives_each_stored_token_and_both_orders",
+        "test_structurally_malformed_checkpoint_is_not_a_stored_nullable_token",
+        "test_valid_actual_range_survives_same_root_wrong_range_in_either_order",
+        "test_wrong_actual_range_refuses_even_when_its_distinct_digest_is_validly_signed"
+      ],
+      "runner_matches_current": true,
+      "before_matches_manifest": true
+    },
+    "candidate01-run": {
+      "recorded": {
+        "mode": "candidate",
+        "tests_run": 37,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "tests_successful": true,
+        "success": true,
+        "manifest_sha256": "4c7da7b0478ae49b06ccfd443f906388aef5d2c7c56b0a1e4ab45fad5689bbdd",
+        "runner_sha256": "fb39cfa61c6240f398e7c1b2b5df29cca52a57a3c00879ac71a6429bffbca3f7",
+        "drift": [],
+        "final_hashes_complete": true,
+        "scratch_removed": true,
+        "elapsed_seconds": 2.2795916670002043
+      },
+      "log_method_headers": 37,
+      "log_original_29_successes": 29,
+      "log_failure_observations": 0,
+      "log_error_observations": 0,
+      "log_affected_new_methods": [],
+      "runner_matches_current": true,
+      "before_matches_manifest": true
+    }
+  },
+  "manifest_current_bindings": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py",
+      "sha256": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7",
+      "current_sha256": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/verify.py",
+      "sha256": "8c989e38be373407d01d05860c0beb74109fbe2ee85a584f02f8cd1ae6f86631",
+      "current_sha256": "8c989e38be373407d01d05860c0beb74109fbe2ee85a584f02f8cd1ae6f86631"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py",
+      "sha256": "2403f0f10b225c6f1edbf04d6b7d2cb39f52362aa88cb2b957e47bea6acf530b",
+      "current_sha256": "2403f0f10b225c6f1edbf04d6b7d2cb39f52362aa88cb2b957e47bea6acf530b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/verifier-tests/card_verifier_contracts.py",
+      "sha256": "43de4ce0b237815ceb0033f1d08f23b2b95d7cb8721672a7c19858550a9d509e",
+      "current_sha256": "43de4ce0b237815ceb0033f1d08f23b2b95d7cb8721672a7c19858550a9d509e"
+    },
+    {
+      "path": "/private/tmp/libration-r6-py312-olh27u7l/bin/python",
+      "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e",
+      "current_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+    },
+    {
+      "path": "/opt/homebrew/bin/openssl",
+      "sha256": "25f77fa08a8eeae132018418cde8b2a36f87dccf2e196a91fb235d51503a65e3",
+      "current_sha256": "25f77fa08a8eeae132018418cde8b2a36f87dccf2e196a91fb235d51503a65e3"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/run.py",
+      "sha256": "ce7430bfba8ff0dbd849b5bfdcabb6e528db79f12f1e2b2c427c5bc6bea3dc98",
+      "current_sha256": "ce7430bfba8ff0dbd849b5bfdcabb6e528db79f12f1e2b2c427c5bc6bea3dc98"
+    }
+  ],
+  "files": [
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/run_verify.py",
+      "bytes": 4964,
+      "sha256": "fb39cfa61c6240f398e7c1b2b5df29cca52a57a3c00879ac71a6429bffbca3f7"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/RUNTIME-SOURCES.json",
+      "bytes": 1719,
+      "sha256": "4c7da7b0478ae49b06ccfd443f906388aef5d2c7c56b0a1e4ab45fad5689bbdd"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/baseline01/RESULTS.json",
+      "bytes": 1871,
+      "sha256": "12027b352a5bae86e8f0831dcd044449d59bf675549e3e14555163e96cc7047f"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/baseline01/tests.txt",
+      "bytes": 37885,
+      "sha256": "992f24495ed03eb40d5ba5a0fd21d60d4dd0619f012550391e5b69b5b52fd379"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/candidate01-run/RESULTS.json",
+      "bytes": 1869,
+      "sha256": "6a09773e05291e9a2598413c0e6a70f91355dce03070c80d4f5b1dd328c6cb85"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/candidate01-run/tests.txt",
+      "bytes": 6404,
+      "sha256": "2ba4b254069e271cefa56889cb9e4513549b811d3e1a48e18674de18f6b9672c"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/verifier-tests/SOURCE-REVIEW.md",
+      "bytes": 2839,
+      "sha256": "5f2009536df6d0237729ab55eddab2a16ce709fee9759afb3a0a7fc6d98d64a5"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/verifier-tests/SOURCE-REVIEW-EVIDENCE.json",
+      "bytes": 3731,
+      "sha256": "0a685108562d72512c1c9a62355e4c78e3f966db962246bde68ff65a789c5b48"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/verifier-tests/RUNTIME-EVIDENCE-REVIEW.md",
+      "bytes": 2623,
+      "sha256": "9d62c3a4d91d15eade674f924633e494329f9b8dfdb57256b5db5e5eb058baf8"
+    }
+  ]
+}

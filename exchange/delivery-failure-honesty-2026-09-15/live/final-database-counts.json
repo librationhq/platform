@@ -1,0 +1,10 @@
+{
+  "cards": 1,
+  "audiences": 1,
+  "notices": 1,
+  "delivery_projections": 13,
+  "event_staging": 13,
+  "events": 0,
+  "outbox": 0,
+  "escalation_tasks": 0
+}

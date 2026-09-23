@@ -1,0 +1,47 @@
+--- exchange/understanding-pass-orchestration-2026-09-19/candidate01/worker.py
++++ exchange/understanding-pass-orchestration-2026-09-19/candidate02/worker.py
+@@ -249,7 +249,7 @@
+ from packages.spine.triage.ratify import RATIFICATION_LITERALS
+ from packages.spine.understand.health_store import (
+     HEALTH_PROVIDER, DbProviderHealth, health_provider)
+-from packages.spine.understand.pipeline import BUDGETS
++from packages.spine.understand.pipeline import BUDGETS, PassInProgress, _card_lease
+ from packages.spine.understand import pass_basis
+ from packages.spine.understand.prompts import (
+     graph_release_in_force, prompts_for as ratified_prompts)
+@@ -399,11 +399,12 @@
+         raise TenantContextError('Recovery entry requires an idle autocommit worker connection.')
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+-    with psycopg.connect(draft_dsn, autocommit=True) as recovery_conn:
+-        with tenant_transaction(recovery_conn, tenant_id=tenant_id):
+-            enter_security_admission(recovery_conn, tenant_id=tenant_id)
+-            recovered = _recover_sealed_strand(recovery_conn, tenant_id=tenant_id, card_id=card_id)
+-    return recovered
++    with _card_lease(conn, tenant_id, card_id):
++        with psycopg.connect(draft_dsn, autocommit=True) as recovery_conn:
++            with tenant_transaction(recovery_conn, tenant_id=tenant_id):
++                enter_security_admission(recovery_conn, tenant_id=tenant_id)
++                recovered = _recover_sealed_strand(recovery_conn, tenant_id=tenant_id, card_id=card_id)
++        return recovered
+ 
+ 
+ def _understand(conn, *, tenant_id: str, understanding: Understanding, now: datetime, draft_dsn: str | None) -> dict:
+@@ -417,6 +418,8 @@
+             if _recover_sealed_strand_owned(conn, draft_dsn=draft_dsn, tenant_id=tenant_id, card_id=card_id):
+                 recovered += 1
+                 continue
++        except PassInProgress:
++            continue
+         except Exception as exc:
+             failures.append({'card_id': card_id, 'error': f'recover: {type(exc).__name__}'})
+             continue
+@@ -431,6 +434,8 @@
+                 continue
+             out = walked['draft']
+             drafted += 1 if out['notice_id'] else 0
++        except PassInProgress:
++            continue
+         except Exception as exc:
+             failures.append({'card_id': card_id, 'error': f'understand: {type(exc).__name__}'})
+     return {'understood': understood, 'recovered': recovered, 'drafted': drafted, 'to_a_human': to_a_human, 'failures': failures}

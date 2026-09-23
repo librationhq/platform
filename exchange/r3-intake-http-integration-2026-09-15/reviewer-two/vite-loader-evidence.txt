@@ -1,0 +1,45 @@
+36807: async function loadConfigFromFile(configEnv, configFile, configRoot = process.cwd(), logLevel, customLogger, configLoader = "bundle") {
+36808: 	if (configLoader !== "bundle" && configLoader !== "runner" && configLoader !== "native") throw new Error(`Unsupported configLoader: ${configLoader}. Accepted values are 'bundle', 'runner', and 'native'.`);
+36809: 	const start = performance$1.now();
+36810: 	const getTime = () => `${(performance$1.now() - start).toFixed(2)}ms`;
+36811: 	let resolvedPath;
+36812: 	if (configFile) resolvedPath = path.resolve(configFile);
+36813: 	else for (const filename of DEFAULT_CONFIG_FILES) {
+36814: 		const filePath = path.resolve(configRoot, filename);
+36815: 		if (!fs.existsSync(filePath)) continue;
+36816: 		resolvedPath = filePath;
+36817: 		break;
+36818: 	}
+36819: 	if (!resolvedPath) {
+36820: 		debug?.("no config file found.");
+36821: 		return null;
+36822: 	}
+36823: 	try {
+36824: 		const { configExport, dependencies } = await (configLoader === "bundle" ? bundleAndLoadConfigFile(resolvedPath, configRoot, logLevel, customLogger) : configLoader === "runner" ? runnerImportConfigFile(resolvedPath) : nativeImportConfigFile(resolvedPath));
+36825: 		debug?.(`config file loaded in ${getTime()}`);
+36993: );
+36994: async function loadConfigFromBundledFile(fileName, bundledCode, isESM) {
+36995: 	if (isESM) {
+36996: 		const nodeModulesDir = typeof process.versions.deno === "string" ? void 0 : findNearestNodeModules(path.dirname(fileName));
+36997: 		let viteTempDir = nodeModulesDir ? path.resolve(nodeModulesDir, ".vite-temp") : void 0;
+36998: 		if (viteTempDir) try {
+36999: 			await fsp.mkdir(viteTempDir, { recursive: true });
+37000: 		} catch (e) {
+37001: 			if (e.code === "EACCES") viteTempDir = void 0;
+37002: 			else throw e;
+37003: 		}
+37004: 		const hash = `timestamp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+37005: 		const tempFileName = viteTempDir ? path.resolve(viteTempDir, `${path.basename(fileName)}.${hash}.mjs`) : `${fileName}.${hash}.mjs`;
+37006: 		const pathToIgnore = viteTempDir ?? tempFileName;
+37007: 		ignoreInput(pathToIgnore);
+37008: 		ignoreOutput(pathToIgnore);
+37009: 		await fsp.writeFile(tempFileName, bundledCode);
+37010: 		try {
+37011: 			return (await import(pathToFileURL(tempFileName).href)).default;
+37012: 		} finally {
+37013: 			fs.unlink(tempFileName, () => {});
+37014: 		}
+37015: 	} else {
+37016: 		const extension = path.extname(fileName);
+37017: 		const realFileName = await promisifiedRealpath(fileName);
+37018: 		const loaderExt = extension in _require.extensions ? extension : ".js";

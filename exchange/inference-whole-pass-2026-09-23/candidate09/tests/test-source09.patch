@@ -1,0 +1,144 @@
+--- exchange/inference-dispatch-source-2026-09-19/tests/test_dispatch_sources_v3.py
++++ exchange/inference-whole-pass-2026-09-23/candidate09/tests/test_dispatch_sources_candidate.py
+@@ -21,7 +21,7 @@
+ from packages.spine.understand import pass_basis as basis,runs
+ 
+ SENTINEL='FICTIONAL_DISPATCH_PROTECTED_SENTINEL'
+-METHODS=(
++PROPOSED_METHODS=(
+  'test_observed_metadata_empty_inventory_hold_and_head_are_not_permission',
+  'test_real_receipt_edit_comparison_and_vocabulary_growth_preserve_distinctions',
+  'test_actual_report_dek_deletion_and_all_ancestor_shreds_are_unavailable',
+@@ -29,7 +29,9 @@
+  'test_real_moves_missing_intermediate_and_association_guards',
+  'test_source_reader_and_withdrawal_both_actual_lock_orders',
+  'test_ordinary_owner_cross_tenant_and_metadata_transfer_boundary',
++ 'test_batched_versions_preserve_pairs_transfer_and_original_order',
+ )
++METHODS=()  # Disabled until independent test/selection/instrument review.
+ 
+ 
+ def configure(*,admin_dsn,app_dsn):
+@@ -392,6 +394,121 @@
+         print('DISPATCH_METADATA_PROJECTION '+json.dumps(dict(positive_controls=4,
+             observed_query_rows=len(observed),attempt=str(case['args']['attempt_id']))),flush=True)
+ 
++    @contextmanager
++    def watch_version_rows(self,connection):
++        # Passive, connection-local observation at the real psycopg tuple
++        # decoder. No SQL, product call, altered value or alternate connection
++        # occurs inside either callback. Its overhead is not a latency measure.
++        original=connection.row_factory
++        observed={'queries':0,'rows':[]}
++        columns=('source_kind','source_id','revision','live')
++        def factory(cursor):
++            actual=tuple_row(cursor)
++            selected=tuple(column.name for column in cursor.description or ())==columns
++            if selected:observed['queries']+=1
++            def make(values):
++                row=actual(values)
++                if selected:
++                    self.assertLess(len(observed['rows']),inspector.MAX_SOURCES+1)
++                    observed['rows'].append(row)
++                return row
++            return make
++        connection.row_factory=factory
++        try:
++            yield observed
++            self.assertIs(connection.row_factory,factory)
++        finally:
++            connection.row_factory=original
++        self.assertIs(connection.row_factory,original)
++
++    def test_batched_versions_preserve_pairs_transfer_and_original_order(self):
++        card=self.new_card()
++        shared=self.report('Fictional same-UUID report source.',card=card,report=card)
++        crossed=self.report('Fictional selected report cross-pair.',card=card)
++        receipt,linked_report=self.receipt_report(card)
++        # Real source edits produce distinct revisions for the same UUID in
++        # different kinds. No protected witness or captured basis is changed.
++        for word in ('first','second'):
++            self.assertEqual(self.owned(self.app,lambda c,word=word:c.execute(
++                'UPDATE spine.reports SET content_text=%s WHERE tenant_id=%s AND report_id=%s',
++                ('Fictional '+word+' same-UUID edit.',self.tenant,shared)).rowcount),1)
++        self.assertEqual(self.owned(self.app,lambda c:c.execute(
++            'UPDATE spine.cards SET implicated_refs=%s WHERE tenant_id=%s AND card_id=%s',
++            (['fictional-duty-seat'],self.tenant,card)).rowcount),1)
++        case=self.captured_case(card=card,step='u2')
++        dek=case['deks'][0][0]
++        dependency=case['args']['dependency_run_ids'][0]
++        expected_by_kind={'report':{shared,crossed,linked_report},'receipt':{receipt},
++                          'card':{card},'dek':{dek},'ai_run':{dependency}}
++        expected=[(kind,identity) for kind,identities in expected_by_kind.items()
++                  for identity in sorted(identities,key=str)]
++        self.assertEqual(len(expected),7)
++        # A live local (card, crossed) exists, while only (report, crossed)
++        # belongs to this attempt. Separate ANY(kind) and ANY(uuid) predicates
++        # would transfer this unwanted row even if later Python ignored it.
++        self.assertEqual(self.owned(self.app,lambda c:c.execute(
++            "INSERT INTO spine.cards(tenant_id,card_id,base) VALUES(%s,%s,'understanding')",
++            (self.tenant,crossed)).rowcount),1)
++        foreign=uuid4()
++        self.admin.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) '
++            "VALUES(%s,%s,'Fictional paired-source foreign campus',true)",
++            (foreign,'capture-'+foreign.hex))
++        self.admin.execute('INSERT INTO spine.case_security_fences(tenant_id) VALUES(%s)',(foreign,))
++        # UUIDs are globally unique within each actual source table. A foreign
++        # card can lawfully reuse our receipt UUID across kinds, not a local
++        # card UUID. Tenant predicate and FORCE RLS jointly bound this read.
++        def foreign_source(c):
++            fence.enter_source_write(c,tenant_id=foreign)
++            return c.execute("INSERT INTO spine.cards(tenant_id,card_id,base) "
++                "VALUES(%s,%s,'understanding')",(foreign,receipt)).rowcount
++        self.assertEqual(self.owned(self.app,foreign_source,tenant=foreign),1)
++        foreign_row=self.owned(self.app,lambda c:c.execute(
++            'SELECT source_kind,source_id,revision,live FROM spine.case_security_source_versions '
++            "WHERE tenant_id=%s AND source_kind='card' AND source_id=%s",
++            (foreign,receipt)).fetchone(),tenant=foreign)
++        self.assertEqual(foreign_row,('card',receipt,1,True))
++        def all_local(c):
++            return c.execute('SELECT source_kind,source_id,revision,live '
++                'FROM spine.case_security_source_versions WHERE tenant_id=%s',
++                (self.tenant,)).fetchall()
++        actual_before={row[:2]:row[2:] for row in self.owned(self.app,all_local)}
++        self.assertEqual(actual_before[('report',shared)],(3,True))
++        self.assertEqual(actual_before[('card',shared)],(2,True))
++        original=self.runner.row_factory
++        with self.watch_version_rows(self.runner) as observed:
++            # A real positive control establishes that the passive observer
++            # sees a transferred distractor, rather than filtering it itself.
++            control=self.owned(self.runner,lambda c:c.execute(
++                'SELECT source_kind,source_id,revision,live FROM spine.case_security_source_versions '
++                "WHERE tenant_id=%s AND source_kind='card' AND source_id=%s",
++                (self.tenant,crossed)).fetchall())
++            self.assertEqual(control,[('card',crossed,1,True)])
++            self.assertEqual(observed,{'queries':1,'rows':control})
++            observed['queries']=0;observed['rows'].clear()
++            result=self.no_authority(self.observe(case),status='observed')
++            self.assertEqual(observed['queries'],1)
++            pairs=[row[:2] for row in observed['rows']]
++            self.assertEqual(pairs,sorted(expected,key=lambda pair:(pair[0],str(pair[1]))))
++            self.assertEqual(len(set(pairs)),len(expected))
++            self.assertNotIn(('card',crossed),pairs)
++            self.assertNotIn(('card',receipt),pairs)
++            self.assertEqual({row[:2]:row[2:] for row in observed['rows']},
++                             {pair:actual_before[pair] for pair in expected})
++            self.assertEqual([(v.kind,v.source_id) for v in result.versions],expected)
++            self.assertNotEqual(pairs,expected)  # SQL order must not become output order.
++            captured={(v.source_kind,v.source_id):v.revision for v in case['cap'].source_versions}
++            self.assertEqual([(v.kind,v.source_id,v.captured_revision,v.observed_revision,v.live)
++                              for v in result.versions],
++                [(kind,identity,captured.get((kind,identity)),*actual_before[(kind,identity)])
++                 for kind,identity in expected])
++        self.assertIs(self.runner.row_factory,original)
++        self.assertEqual(self.runner.info.transaction_status,TransactionStatus.IDLE)
++        self.assertEqual({row[:2]:row[2:] for row in self.owned(self.app,all_local)},actual_before)
++        print('DISPATCH_PAIRED_VERSIONS '+json.dumps(dict(queries=1,pairs=len(expected),
++            kinds=list(expected_by_kind),same_uuid_kinds=['report','card'],
++            local_cross_pair_excluded=True,foreign_source_created=True,
++            original_order_preserved=True,attempt=str(case['args']['attempt_id']))),flush=True)
++
+ 
+ def load_tests(loader,tests,pattern):
+-    return unittest.TestSuite(DispatchSourceContracts(name) for name in METHODS)
++    raise RuntimeError("Disabled source09 test candidate: independent selection and instrument review required.")

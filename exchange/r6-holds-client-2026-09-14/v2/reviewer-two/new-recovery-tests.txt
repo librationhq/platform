@@ -1,0 +1,1542 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v2/reviewer-two/candidate/web
+
+ × src/console/reviewer-new-recovery.test.tsx > audience_discharge raw/proposed stored values never become an actual record when the returned actor mismatches 1115ms
+   → Unable to find role="button" and name "Discharge this obligation"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_0_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_0_"[39m
+                  [33mvalue[39m=[32m"  Fictional reason　"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"refused"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mThe action review could not be verified. Review it again before confirming.[0m
+              [36m</p>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"refused"[39m
+            [36m>[39m
+              [0mReload holds before preparing this action again.[0m
+            [36m</p>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"ghost"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReload holds for a new review[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_4_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_4_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_0_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_0_"[39m
+                  [33mvalue[39m=[32m"  Fictional reason　"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"refused"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mThe action review could not be verified. Review it again before confirming.[0m
+              [36m</p>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"refused"[39m
+            [36m>[39m
+              [0mReload holds before preparing this action again.[0m
+            [36m</p>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"ghost"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReload holds for a new review[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_4_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_4_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/console/reviewer-new-recovery.test.tsx > notice_resolve raw/proposed stored values never become an actual record when the returned actor mismatches 1019ms
+   → Unable to find role="button" and name "End this notice"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_6_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_6_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_8_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_8_"[39m
+                  [33mvalue[39m=[32m"  Fictional reason　"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"refused"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mThe action review could not be verified. Review it again before confirming.[0m
+              [36m</p>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"refused"[39m
+            [36m>[39m
+              [0mReload holds before preparing this action again.[0m
+            [36m</p>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"ghost"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReload holds for a new review[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_a_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_a_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_6_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_6_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_8_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_8_"[39m
+                  [33mvalue[39m=[32m"  Fictional reason　"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"refused"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mThe action review could not be verified. Review it again before confirming.[0m
+              [36m</p>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"refused"[39m
+            [36m>[39m
+              [0mReload holds before preparing this action again.[0m
+            [36m</p>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"ghost"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReload holds for a new review[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_a_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_a_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/console/reviewer-new-recovery.test.tsx > a recovery read from a departed identity cannot revoke the new identity or restore the old recovery draft 59ms
+ ✓ src/console/reviewer-new-recovery.test.tsx > a superseded failed recovery read cannot replace a newer one-task read or repeat the refused final 98ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/reviewer-new-recovery.test.tsx > audience_discharge raw/proposed stored values never become an actual record when the returned actor mismatches
+TestingLibraryElementError: Unable to find role="button" and name "Discharge this obligation"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_0_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_0_"[39m
+                  [33mvalue[39m=[32m"  Fictional reason　"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"refused"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mThe action review could not be verified. Review it again before confirming.[0m
+              [36m</p>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"refused"[39m
+            [36m>[39m
+              [0mReload holds before preparing this action again.[0m
+            [36m</p>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"ghost"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReload holds for a new review[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_4_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_4_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_0_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_0_"[39m
+                  [33mvalue[39m=[32m"  Fictional reason　"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"refused"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mThe action review could not be verified. Review it again before confirming.[0m
+              [36m</p>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"refused"[39m
+            [36m>[39m
+              [0mReload holds before preparing this action again.[0m
+            [36m</p>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"ghost"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReload holds for a new review[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_4_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_4_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ open src/console/reviewer-new-recovery.test.tsx:19:275
+
+ ❯ src/console/reviewer-new-recovery.test.tsx:22:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/reviewer-new-recovery.test.tsx > notice_resolve raw/proposed stored values never become an actual record when the returned actor mismatches
+TestingLibraryElementError: Unable to find role="button" and name "End this notice"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_6_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_6_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_8_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_8_"[39m
+                  [33mvalue[39m=[32m"  Fictional reason　"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"refused"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mThe action review could not be verified. Review it again before confirming.[0m
+              [36m</p>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"refused"[39m
+            [36m>[39m
+              [0mReload holds before preparing this action again.[0m
+            [36m</p>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"ghost"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReload holds for a new review[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_a_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_a_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_6_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_6_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_8_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_8_"[39m
+                  [33mvalue[39m=[32m"  Fictional reason　"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"refused"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mThe action review could not be verified. Review it again before confirming.[0m
+              [36m</p>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"refused"[39m
+            [36m>[39m
+              [0mReload holds before preparing this action again.[0m
+            [36m</p>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"ghost"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReload holds for a new review[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_a_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_a_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ open src/console/reviewer-new-recovery.test.tsx:19:275
+
+ ❯ src/console/reviewer-new-recovery.test.tsx:22:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  01:01:21
+   Duration  3.32s (transform 107ms, setup 0ms, import 242ms, tests 2.29s, environment 663ms)
+

@@ -1,0 +1,37 @@
+test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal (probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal) ... 
+  test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal (probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal) (final=False, expire=True) ... FAIL
+  test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal (probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal) (final=True, expire=True) ... FAIL
+test_expired_waiter_is_reauthenticated_before_other_assignee_refusal (probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal) ... 
+  test_expired_waiter_is_reauthenticated_before_other_assignee_refusal (probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal) (expire=True) ... FAIL
+test_exit_owner_guard_refusal_rolls_back_page_and_event_then_recovers (probes.IndependentDispatch.test_exit_owner_guard_refusal_rolls_back_page_and_event_then_recovers) ... ok
+test_all_five_reviewed_acts_use_one_owned_backend (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_all_five_reviewed_acts_use_one_owned_backend) ... ok
+test_unknown_deferred_failure_rolls_back_and_next_assignment_commits (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits) ... ok
+
+======================================================================
+FAIL: test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal (probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal) (final=False, expire=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-tenant-unit-2026-09-15/reviewer-one/probes.py", line 106, in test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal
+    self.assertEqual(response.status_code,401 if expire else 409,response.text)
+AssertionError: 409 != 401 : {"detail":"no UNACKED page '69f25087-06b1-4ccf-bb5f-e2741592976a' in this campus — it may be already acknowledged, or not exist. Nothing was written"}
+
+======================================================================
+FAIL: test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal (probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal) (final=True, expire=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-tenant-unit-2026-09-15/reviewer-one/probes.py", line 106, in test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal
+    self.assertEqual(response.status_code,401 if expire else 409,response.text)
+AssertionError: 409 != 401 : {"detail":"no UNACKED page '88788135-0d4e-4240-8c59-a021dc8c0bdb' in this campus — it may be already acknowledged, or not exist. Nothing was written"}
+
+======================================================================
+FAIL: test_expired_waiter_is_reauthenticated_before_other_assignee_refusal (probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal) (expire=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-tenant-unit-2026-09-15/reviewer-one/probes.py", line 123, in test_expired_waiter_is_reauthenticated_before_other_assignee_refusal
+    self.assertEqual(response.status_code,401 if expire else 403,response.text)
+AssertionError: 403 != 401 : {"detail":"an acknowledgment is the assignee's own act — this assignment belongs to another seat"}
+
+----------------------------------------------------------------------
+Ran 5 tests in 30.740s
+
+FAILED (failures=3)

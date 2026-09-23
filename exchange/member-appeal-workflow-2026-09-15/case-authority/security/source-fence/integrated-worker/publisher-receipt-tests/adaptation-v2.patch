@@ -1,0 +1,43 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts_v2.py
+@@ -11,6 +11,7 @@
+ import psycopg
+ from psycopg.conninfo import conninfo_to_dict
+ from packages.spine.store import fold
++from packages.spine.tenancy import tenant_transaction
+ from packages.spine.store.fold_receipts import (
+     FoldBinding, FoldOutcomeWriteFailed, FOLD_OUTCOME_SQLSTATE, resolve_fold_receipt)
+ 
+@@ -103,11 +104,19 @@
+         self.owner.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) "
+                            "VALUES(%s,%s,'Fictional fold fixture',true)",
+                            (self.tenant, 'fold-' + self.tenant))
++        self.owner.execute('INSERT INTO spine.case_security_fences(tenant_id) VALUES(%s)',
++                           (self.tenant,))
+         self.conn = self.connection()
+         self.addCleanup(self.conn.close)
+-        self.card = str(self.conn.execute(
+-            'INSERT INTO spine.cards(tenant_id) VALUES(%s) RETURNING card_id',
+-            (self.tenant,)).fetchone()[0])
++        self.card = self.new_card()
++
++    def new_card(self):
++        # Seed only the fixture card through the actual current transaction owner.
++        # Ordinary fold/receipt callers below retain their original session scope.
++        with _connect(_CONFIG[1]) as seed, tenant_transaction(seed, tenant_id=self.tenant):
++            return str(seed.execute(
++                'INSERT INTO spine.cards(tenant_id) VALUES(%s) RETURNING card_id',
++                (self.tenant,)).fetchone()[0])
+ 
+     def connection(self):
+         conn = _connect(_CONFIG[1])
+@@ -421,8 +430,7 @@
+ 
+     def test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source(self):
+         b=self.stage()
+-        other_card=str(self.conn.execute('INSERT INTO spine.cards(tenant_id) VALUES(%s) RETURNING card_id',
+-                                        (self.tenant,)).fetchone()[0])
++        other_card=self.new_card()
+         # These SQL-valid fabricated rows are deliberate substitution attempts,
+         # not a claim that their fixture canonical bytes form a verified chain.
+         for origin,card,ref in [(None,self.card,'fixture.fold'),

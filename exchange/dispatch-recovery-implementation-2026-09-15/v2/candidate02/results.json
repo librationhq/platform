@@ -1,0 +1,124 @@
+{
+  "run": 7,
+  "success": false,
+  "selected": [
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_requires_owned_read_committed_transaction",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_keeps_fk_share_compatible_and_active_later_send_meaning"
+  ],
+  "failures": [
+    [
+      "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py\", line 487, in test_legacy_refusal_keeps_later_queued_neighbor_releasing\n    self.assertEqual(result['released'][0]['notice_id'], bad[1])\nAssertionError: '65f73f06-e3f1-452d-9e3f-3f7af3cf6ce8' != '828c62f2-b4c5-4aea-817a-c39f4ffc134a'\n- 65f73f06-e3f1-452d-9e3f-3f7af3cf6ce8\n+ 828c62f2-b4c5-4aea-817a-c39f4ffc134a\n\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 18.01550366706215,
+  "observations": {
+    "post_wait_activation": {
+      "pid": 987,
+      "continued": [
+        {
+          "notice_id": "2d1b940a-6d2c-47c2-897c-b5985a687e6f",
+          "continued": "dispatching"
+        }
+      ],
+      "notice_state": "dispatching",
+      "delivery_state": "sending",
+      "receipt": {
+        "outbox_id": "efe2ee97-d831-44f4-84ff-dc8918e633de",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      }
+    },
+    "legacy_isolation": {
+      "worker_errors": [],
+      "healthy_states": [
+        "acknowledged",
+        "acknowledged"
+      ],
+      "debt_calls": 2,
+      "worker_results": [
+        {
+          "armed": 0,
+          "dispatched": [],
+          "refused": [],
+          "released": [
+            {
+              "notice_id": "65f73f06-e3f1-452d-9e3f-3f7af3cf6ce8",
+              "record_refused": "notice '65f73f06-e3f1-452d-9e3f-3f7af3cf6ce8''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line"
+            }
+          ],
+          "reclaimed": 0,
+          "continued": [],
+          "receipts": {
+            "scanned": 3,
+            "not_acquired": 0,
+            "pending": 0,
+            "quarantined": 0,
+            "unavailable": 0,
+            "incomplete": 2,
+            "acknowledged": 1,
+            "acknowledged_outbox_ids": [
+              "4bf4f241-d120-47ae-844c-0633493e9062"
+            ]
+          },
+          "recovery_debt": {
+            "sending": 2,
+            "outcome_ambiguous": 0,
+            "executed_without_preparation_binding": 0,
+            "ambiguity_reconciliation": "unqualified",
+            "poison_retry_and_paging": "unimplemented"
+          }
+        },
+        {
+          "armed": 0,
+          "dispatched": [],
+          "refused": [],
+          "released": [
+            {
+              "notice_id": "65f73f06-e3f1-452d-9e3f-3f7af3cf6ce8",
+              "record_refused": "notice '65f73f06-e3f1-452d-9e3f-3f7af3cf6ce8''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line"
+            }
+          ],
+          "reclaimed": 0,
+          "continued": [],
+          "receipts": {
+            "scanned": 2,
+            "not_acquired": 0,
+            "pending": 0,
+            "quarantined": 0,
+            "unavailable": 0,
+            "incomplete": 2,
+            "acknowledged": 0,
+            "acknowledged_outbox_ids": []
+          },
+          "recovery_debt": {
+            "sending": 2,
+            "outcome_ambiguous": 0,
+            "executed_without_preparation_binding": 0,
+            "ambiguity_reconciliation": "unqualified",
+            "poison_retry_and_paging": "unimplemented"
+          }
+        }
+      ],
+      "new_adapter_calls": 0,
+      "direct_result": null
+    }
+  },
+  "input_count": 281,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Fictional historical 128 migration sequence; no successor numbering, provider, full AC2/AC10, or gate qualification"
+}

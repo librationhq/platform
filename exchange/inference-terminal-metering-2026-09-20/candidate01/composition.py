@@ -1,0 +1,451 @@
+"""Actual synthetic-loopback U1 dispatch, never a production authority producer.
+
+One request, actual short owners, same retained attempt and health settlement.
+No accepted-use association, provider identity attestation or late safety claim.
+"""
+from dataclasses import dataclass
+import math
+import select
+import time
+from uuid import UUID, uuid4
+
+import psycopg
+from psycopg import pq
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
+import qualification_candidates as values
+import qualification_store as registry
+import inference_attempt_store as attempts
+from inference_dispatch_sources import inspect_dispatch_sources
+from appeal_security_fence import enter_security_admission
+from packages.spine.tenancy import tenant_transaction
+from packages.spine.understand.pass_basis import PassHandle, _metadata
+from packages.spine.understand.prompts import CapturedInputs, prompts_from_capture
+from packages.spine.understand.runs import parse_response
+from packages.spine.understand.contracts import Abstained, MODEL_DECLINABLE_CAUSES
+from packages.spine.understand import client, provider
+from inference_stage_completion import OwnedStageCompletion, own_stage_completion, _own_output
+from inference_terminal_values import TerminalSnapshot, capture_terminal
+from inference_terminal_store import settle_fictional_terminal
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class DispatchReceipt:
+    attempt_id: UUID
+    dispatch_id: UUID
+    request_id: UUID
+    settlement_id: UUID
+    settlement_status: str
+    facts: attempts.SettlementFacts | None
+    phase: str
+    stop_reason: str | None
+    output: object = None  # protected transient validated claim, never accepted use
+    observation: client.WireObservation | None = None  # untrusted echoes remain transient
+    accepted_use: str = 'not_established'
+    completion: OwnedStageCompletion | None = None
+    terminal: TerminalSnapshot | None = None
+    projection_ids: tuple[UUID,UUID,UUID] | None = None
+
+
+class DispatchUncertain(RuntimeError):
+    """Exact identity for historical reconciliation, never a retry instruction."""
+    def __init__(self, receipt):
+        self.receipt = receipt
+        super().__init__('Fictional dispatch state is unconfirmed; reconcile the exact identities.')
+
+
+def dispatch_attempt(*args, **kwargs):
+    raise registry.ProductionQualificationUnavailable('Production verifier and flow authority are unavailable.')
+
+
+def _remaining(deadline):
+    value = deadline - time.monotonic()
+    if value <= 0:
+        raise client.DispatchStopped('database_deadline')
+    return value
+
+
+class _DeadlineConnection(psycopg.Connection):
+    """Real libpq/psycopg connection, bounded polling; no thread or callable patch."""
+    @classmethod
+    def open(cls, dsn, deadline):
+        params = conninfo_to_dict(dsn)
+        allowed = {'host', 'hostaddr', 'port', 'dbname', 'user', 'password', 'connect_timeout'}
+        if (set(params) - allowed or params.get('host') != '127.0.0.1'
+                or params.get('hostaddr', '127.0.0.1') != '127.0.0.1'
+                or not params.get('port', '').isdigit() or not 1 <= int(params['port']) <= 65535
+                or not all(params.get(k) for k in ('dbname', 'user', 'password'))):
+            raise client.DispatchStopped('current_binding')
+        ms = max(1, min(2147483647, int(_remaining(deadline) * 1000)))
+        params.update(hostaddr='127.0.0.1', sslmode='disable', gssencmode='disable',
+            options=f'-c statement_timeout={ms} -c lock_timeout={ms} -c transaction_timeout={ms}')
+        # No ambient host, DNS, SSL default or alternate connection attempts.
+        pgconn = pq.PGconn.connect_start(make_conninfo(**params).encode())
+        try:
+            while True:
+                remaining = _remaining(deadline)
+                status = pgconn.connect_poll()
+                if status == pq.PollingStatus.OK:
+                    break
+                if status not in (pq.PollingStatus.READING, pq.PollingStatus.WRITING):
+                    raise client.DispatchStopped('database_uncertain')
+                fd = pgconn.socket
+                select.select([fd] if status == pq.PollingStatus.READING else [],
+                              [fd] if status == pq.PollingStatus.WRITING else [], [], remaining)
+            pgconn.nonblocking = 1
+            conn = cls(pgconn)
+            conn.deadline = deadline
+            conn.autocommit = True
+            conn.prepare_threshold = None
+            _remaining(deadline)
+            return conn
+        except BaseException:
+            try:
+                pgconn.finish()
+            except Exception:
+                pass  # preserve the original failure/control unwind
+            raise
+
+    def wait(self, gen, interval=0.1):
+        # Consume the actual psycopg query/COMMIT generator. Closing the owned
+        # socket on timeout leaves commit unknown, not a fabricated rollback.
+        try:
+            _remaining(self.deadline)
+            wanted = next(gen)
+            while True:
+                remaining = _remaining(self.deadline)
+                fd = self.pgconn.socket
+                read, write, _ = select.select([fd] if int(wanted) & 1 else [],
+                    [fd] if int(wanted) & 2 else [], [], min(remaining, interval))
+                _remaining(self.deadline)
+                wanted = gen.send((1 if read else 0) | (2 if write else 0))
+        except StopIteration as finished:
+            return finished.value
+        except BaseException:
+            try:
+                self.close()
+            except Exception:
+                pass  # the connection failure/unknown COMMIT stays primary
+            raise
+        finally:
+            gen.close()
+
+
+def require_fictional_source_observation(conn, *, tenant_id, attempt_id, pass_handle, capture_id):
+    """Fresh same-owner U1 protection check, not a provider-purpose grant.
+
+    Factored from the exact dispatch guard for acceptance reuse. The existing
+    inspector enters actual source admission and checks the retained attempt.
+    """
+    observed = inspect_dispatch_sources(conn, tenant_id=tenant_id, attempt_id=attempt_id)
+    if (observed.pass_handle != pass_handle or observed.capture_id != capture_id
+            or observed.dependency_run_ids or observed.pass_head_status != 'current'):
+        raise client.DispatchStopped('current_binding')
+    if observed.source_status == 'unavailable':
+        raise client.DispatchStopped('source_unavailable')
+    if observed.source_status != 'observed':
+        raise client.DispatchStopped('protection_unknown')
+    # This is the bounded unchanged-DEK case, not a universal history claim.
+    # Ordinary report/receipt/card revisions and comparison availability are
+    # deliberately not equated with purpose withdrawal.
+    deks = [v for v in observed.versions if v.kind == 'dek']
+    if (not deks or any(v.captured_revision is None or v.captured_revision != v.observed_revision
+                       or v.live is not True for v in deks)):
+        raise client.DispatchStopped('protection_unknown')
+    return observed
+
+
+class _Flight:
+    """Private coordinator state; no arbitrary authority callback is accepted."""
+    __slots__ = ('dsn', 'tenant', 'scope', 'handle', 'captured', 'manifest', 'attempt',
+        'port', 'tls', 'started', 'cleanup_seconds', 'deadline', 'dispatch_id', 'request_id',
+        'settlement_id', 'acceptance_id', 'run_id', 'staging_id', 'request', 'phase', 'admission', 'control_observation',
+        'call_started', 'transport_started', 'request_write_attempted')
+
+    def __init__(self, *, dsn, tenant, scope, handle, captured, manifest, attempt,
+                 port, tls, started, cleanup_seconds):
+        self.dsn, self.tenant, self.scope = dsn, tenant, scope
+        self.handle, self.captured, self.manifest = handle, captured, manifest
+        self.attempt, self.port, self.tls = attempt, port, tls
+        self.started, self.cleanup_seconds = started, cleanup_seconds
+        settings = manifest.scope.settings
+        self.deadline = started + min(settings.first_progress_seconds, settings.hard_timeout_seconds)
+        self.dispatch_id, self.request_id, self.settlement_id = uuid4(), uuid4(), uuid4()
+        self.acceptance_id, self.run_id, self.staging_id = uuid4(), uuid4(), uuid4()
+        self.request = None
+        self.phase = 'unclaimed'
+        self.admission = None
+        self.control_observation = None
+        self.call_started = self.transport_started = self.request_write_attempted = False
+
+    def _owned(self, operation, *, cleanup=False):
+        deadline = time.monotonic() + self.cleanup_seconds if cleanup else self.deadline
+        conn = None
+        try:
+            conn = _DeadlineConnection.open(self.dsn, deadline)
+            control_unwind = False
+            try:
+                with tenant_transaction(conn, tenant_id=str(self.tenant)):
+                    result = operation(conn)
+                _remaining(deadline)  # acknowledged COMMIT before any network effect
+                return result
+            except BaseException as exc:
+                control_unwind = not isinstance(exc, Exception)
+                raise
+            finally:
+                try:
+                    conn.close()
+                except Exception:
+                    if not control_unwind:
+                        raise  # outer conversion treats failed close as uncertain
+        except client.DispatchStopped:
+            raise
+        except (registry.QualificationUnavailable, attempts.AttemptUnavailable):
+            raise client.DispatchStopped('current_binding') from None
+        except Exception:
+            # Never copy driver/provider text into an immutable receipt or error.
+            raise client.DispatchStopped('database_uncertain') from None
+
+    def _capture_matches(self, conn):
+        row = conn.execute('SELECT generation,capture_id,basis FROM spine.understanding_passes '
+            'WHERE tenant_id=%s AND card_id=%s AND pass_id=%s',
+            (self.tenant, self.handle.card_id, self.handle.pass_id)).fetchone()
+        if row != (self.handle.generation, self.captured.capture_id, _metadata(self.captured)):
+            raise client.DispatchStopped('capture_mismatch')
+
+    def _source(self, conn):
+        return require_fictional_source_observation(conn, tenant_id=self.tenant,
+            attempt_id=self.attempt, pass_handle=self.handle, capture_id=self.captured.capture_id)
+
+    def _current(self, conn):
+        enter_security_admission(conn, tenant_id=self.tenant)
+        current, = registry.read_fictional_current_locked(conn, tenant_id=self.tenant,
+                            scope_id=self.scope, stages=('u1',))
+        if current.manifest != self.manifest:
+            raise client.DispatchStopped('current_binding')
+        return current
+
+    def admit(self):
+        def unit(conn):
+            self._current(conn)
+            self._capture_matches(conn)
+            admission = attempts.admit_fictional_attempt(conn, tenant_id=self.tenant,
+                scope_id=self.scope, card_id=self.handle.card_id, pass_id=self.handle.pass_id,
+                step='u1', attempt_id=self.attempt,
+                expected_manifest_commitment=values.manifest_commitment(self.manifest), dependency_run_ids=())
+            if conn.execute('SELECT 1 FROM spine.inference_attempt_dispatches WHERE tenant_id=%s AND attempt_id=%s',
+                            (self.tenant, self.attempt)).fetchone() is not None:
+                raise client.DispatchStopped('already_claimed')
+            self._source(conn)
+            self._record_phase(conn, 'prepared')
+            return admission
+        self.admission = self._owned(unit)
+        self.phase = 'prepared'
+
+    def match_request(self, request, host, port, path, headers, body, first, hard, adapter, tls):
+        settings = self.manifest.scope.settings
+        expected_adapter = client.ANTHROPIC if settings.wire == 'anthropic' else client.OPENAI_COMPAT
+        if (type(request) is not provider.PreparedRequest or request is not self.request
+                or request.request_id != self.request_id or request.attempt_id != self.attempt
+                or request.capture_id != self.captured.capture_id
+                or request.manifest != self.manifest or host != '127.0.0.1' or port != self.port
+                or tls is not self.tls or request.physical_port != port or request.physical_tls is not tls
+                or path != settings.path or headers != dict(request.headers) or body is not None
+                or first != settings.first_progress_seconds or hard != settings.hard_timeout_seconds
+                or adapter is not expected_adapter):
+            raise client.DispatchStopped('request_mismatch')
+
+    def _record_phase(self, conn, name):
+        conn.execute('SELECT spine.record_fictional_dispatch_phase(%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+            (self.tenant, self.attempt, self.dispatch_id, self.request_id, self.captured.capture_id,
+             '127.0.0.1', self.port, self.tls, name))
+
+    def _phase(self, request, name):
+        if request is not self.request:
+            raise client.DispatchStopped('request_mismatch')
+        if self.phase != ('prepared' if name == 'before_connect' else 'before_connect'):
+            raise client.DispatchStopped('already_claimed')
+        def unit(conn):
+            self._current(conn)
+            actual = attempts.revalidate_fictional_attempt(conn, tenant_id=self.tenant, attempt_id=self.attempt)
+            if actual != self.admission:
+                raise client.DispatchStopped('current_binding')
+            self._capture_matches(conn)
+            self._source(conn)
+            if name == 'before_connect':
+                health = attempts.admit_fictional_health(conn, tenant_id=self.tenant, attempt_id=self.attempt)
+                if health.decision == 'breaker_open':
+                    return False  # preserve the actual denied admission on commit
+            self._record_phase(conn, name)
+            return True
+        if not self._owned(unit):
+            raise client.DispatchStopped('breaker_open')
+        self.phase = name
+
+    def before_connect(self, request):
+        self._phase(request, 'before_connect')
+        self.call_started = True
+
+    def transport_entry(self):
+        if self.phase != 'before_connect' or self.transport_started:
+            raise client.DispatchStopped('already_claimed')
+        self.transport_started = True  # actual connect is the next client operation
+
+    def before_request(self, request):
+        if not self.transport_started:
+            raise client.DispatchStopped('current_binding')
+        self._phase(request, 'before_request')
+
+    def request_entry(self):
+        if self.phase != 'before_request' or self.request_write_attempted:
+            raise client.DispatchStopped('already_claimed')
+        self.request_write_attempted = True  # attempted entry, not byte-delivery proof
+
+    def settle(self, snapshot):
+        def unit(conn):
+            enter_security_admission(conn, tenant_id=self.tenant)
+            owner = conn.execute('SELECT dispatch_id,request_id FROM spine.inference_attempt_dispatches '
+                'WHERE tenant_id=%s AND attempt_id=%s', (self.tenant, self.attempt)).fetchone()
+            if owner != (self.dispatch_id, self.request_id):
+                raise client.DispatchStopped('already_claimed')
+            return settle_fictional_terminal(conn, snapshot=snapshot)
+        return self._owned(unit, cleanup=True)
+
+
+def _facts(flight, outcome, observation, *, done_at, error=None):
+    wire = None if observation is None else observation.facts
+    incoming = None if wire is None else wire.tokens_in
+    outgoing = None if wire is None else wire.tokens_out
+    return attempts.SettlementFacts(outcome=outcome, call_started=flight.call_started,
+        transport_started=flight.transport_started, request_write_attempted=flight.request_write_attempted,
+        terminal_seen=False if wire is None else wire.terminal_seen,
+        refusal_signals=() if wire is None else wire.refusal_signals, error_code=error,
+        cleanup_error_code=None if wire is None else wire.cleanup_error_code,
+        tokens_in=incoming, tokens_in_source='unknown' if incoming is None else 'reported',
+        tokens_out=outgoing, tokens_out_source='unknown' if outgoing is None else 'reported',
+        latency_ms=max(0, int((done_at-flight.started)*1000)) if flight.call_started else None,
+        observed_at_ms=int(time.time()*1000))
+
+
+def dispatch_fictional_attempt(*, db_dsn, tenant_id, scope_id, pass_handle, captured, manifest,
+        attempt_id, physical_port, physical_tls=False, on_progress, cleanup_timeout_seconds=5.0):
+    started = time.monotonic()  # includes admission, rendering and JSON encoding
+    if (not all(type(v) is UUID for v in (tenant_id, scope_id, attempt_id))
+            or type(pass_handle) is not PassHandle or type(captured) is not CapturedInputs
+            or type(manifest) is not values.BackendManifestCandidate
+            or type(physical_port) is not int or not 1 <= physical_port <= 65535
+            or type(physical_tls) is not bool or not callable(on_progress)
+            or type(cleanup_timeout_seconds) not in (int, float)
+            or not math.isfinite(cleanup_timeout_seconds) or not 0 < cleanup_timeout_seconds <= 30):
+        raise client.DispatchStopped('current_binding')
+    captured.__post_init__(); pass_handle.__post_init__(); manifest.__post_init__()
+    if (captured.tenant_id, captured.card_id) != (tenant_id, pass_handle.card_id) or pass_handle.tenant_id != tenant_id:
+        raise client.DispatchStopped('capture_mismatch')
+    if manifest.scope.stage != 'u1':
+        raise client.DispatchStopped('dependency_unavailable')
+    flight = _Flight(dsn=db_dsn, tenant=tenant_id, scope=scope_id, handle=pass_handle,
+        captured=captured, manifest=manifest, attempt=attempt_id, port=physical_port, tls=physical_tls,
+        started=started, cleanup_seconds=cleanup_timeout_seconds)
+    # A lost claim COMMIT acknowledgement may leave the immutable claim stored.
+    # Preserve all generated IDs, make no call, and never retry the claim/send.
+    try:
+        flight.admit()
+    except client.DispatchStopped as exc:
+        if exc.reason in ('database_uncertain', 'database_deadline'):
+            raise DispatchUncertain(DispatchReceipt(attempt_id, flight.dispatch_id,
+                flight.request_id, flight.settlement_id, 'claim_unconfirmed', None,
+                flight.phase, exc.reason,projection_ids=(flight.acceptance_id,flight.run_id,flight.staging_id))) from None
+        raise
+    output = observation = stop = prompt = None
+    outcome, error = 'local_failure', None
+    control = None
+    try:
+        prompt = prompts_from_capture(captured, 'u1', {})
+        flight.request = provider.prepare_fictional_request(request_id=flight.request_id, attempt_id=attempt_id,
+            capture_id=captured.capture_id, manifest=manifest, prompt=prompt,
+            physical_port=physical_port, physical_tls=physical_tls)
+        result = provider.call_prepared_fictional(flight.request, flight=flight, on_progress=on_progress)
+        observation = result.observation
+        if observation.facts.refusal_signals:
+            # Valid-looking JSON cannot cancel an actual provider refusal.
+            outcome = 'refusal'
+        else:
+            output = parse_response('u1', result.output)
+            if type(output) is Abstained:
+                outcome = 'model_declined_valid' if output.cause in MODEL_DECLINABLE_CAUSES else 'invalid_output'
+            else:
+                outcome = 'completed_valid'
+        if time.monotonic() >= started + manifest.scope.settings.hard_timeout_seconds:
+            output, outcome = None, 'hard_timeout'
+    except client.DispatchStopped as exc:
+        observation, stop = exc.observation, exc.reason
+        if flight.call_started and exc.reason == 'database_deadline':
+            settings = manifest.scope.settings
+            outcome = 'first_progress' if settings.first_progress_seconds < settings.hard_timeout_seconds else 'hard_timeout'
+        else:
+            outcome = 'local_failure'
+    except client.CallAborted as exc:
+        observation = exc.observation
+        outcome = exc.cause
+    except client.StreamTruncated as exc:
+        observation, outcome = exc.observation, 'truncated'
+    except client.ProviderHTTPError as exc:
+        observation, outcome = exc.observation, 'transport_error'
+    except client.ProviderStreamError as exc:
+        observation = exc.observation
+        error = exc.kind
+        if error in client.CLEANUP_ERROR_CODES | {'request_encoding','callback_error'}:
+            outcome = 'local_failure'
+        elif error == 'assembly_error':
+            outcome = 'invalid_output'
+        else:
+            outcome = 'transport_error'
+    except Exception:
+        stop = 'current_binding'  # local parser/renderer fault, never provider blame
+    except BaseException as exc:
+        control = exc  # actual process-control unwind, preserved after bounded settlement
+        observation = flight.control_observation
+        if observation is not None and observation.facts.exit_code in ('first_progress', 'hard_timeout'):
+            outcome = observation.facts.exit_code
+    owned = terminal = None
+    try:
+        # Ownership is part of completion. The exact measured instant follows
+        # serialization, and precedes every settlement operation.
+        kind, encoded = _own_output('u1', output)
+        done_at = time.monotonic()
+        if outcome in ('completed_valid', 'model_declined_valid'):
+            if done_at >= started + manifest.scope.settings.hard_timeout_seconds:
+                output, outcome, kind, encoded = None, 'hard_timeout', 'invalid', None
+            elif encoded is None:
+                output, outcome = None, 'invalid_output'
+        facts = _facts(flight, outcome, observation, done_at=done_at, error=error)
+        if prompt is not None:
+            owned = own_stage_completion(tenant_id=tenant_id,scope_id=scope_id,attempt_id=attempt_id,
+                dispatch_id=flight.dispatch_id,request_id=flight.request_id,settlement_id=flight.settlement_id,
+                pass_handle=pass_handle,captured=captured,manifest=manifest,prompt=prompt,
+                started_at=started,done_at=done_at,output_kind=kind,output_bytes=encoded,
+                facts=facts,observation=observation)
+        terminal=capture_terminal(tenant_id=tenant_id,attempt_id=attempt_id,settlement_id=flight.settlement_id,
+            dispatch_id=flight.dispatch_id,request_id=flight.request_id,acceptance_id=flight.acceptance_id,
+            run_id=flight.run_id,staging_id=flight.staging_id,facts=facts,prompt=prompt,observation=observation,
+            requested_model_id=manifest.requested_model_id)
+    except Exception:
+        # An inconsistent local observation cannot be replaced with fabricated
+        # no-call facts or silently abandon its identity. No settlement retry.
+        if control is not None:
+            raise control
+        raise DispatchUncertain(DispatchReceipt(attempt_id, flight.dispatch_id,
+            flight.request_id, flight.settlement_id, 'facts_unavailable', None,
+            flight.phase, 'current_binding', None, observation,projection_ids=(flight.acceptance_id,flight.run_id,flight.staging_id))) from None
+    receipt = DispatchReceipt(attempt_id, flight.dispatch_id,
+        flight.request_id, flight.settlement_id,
+        'unconfirmed', facts, flight.phase, stop, output, observation, completion=owned,terminal=terminal,projection_ids=(flight.acceptance_id,flight.run_id,flight.staging_id))
+    try:
+        flight.settle(terminal)
+    except Exception:
+        if control is not None:
+            raise control
+        raise DispatchUncertain(receipt) from None
+    if control is not None:
+        raise control
+    return DispatchReceipt(attempt_id, flight.dispatch_id, receipt.request_id, flight.settlement_id,
+        'committed', facts, flight.phase, stop, output, observation, completion=owned,terminal=terminal,projection_ids=(flight.acceptance_id,flight.run_id,flight.staging_id))

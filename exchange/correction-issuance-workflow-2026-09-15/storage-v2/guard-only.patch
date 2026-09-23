@@ -1,0 +1,173 @@
+--- a/db/migrations/0129_correction_operations_keep_their_input.sql
++++ b/db/migrations/0129_correction_operations_keep_their_input.sql
+@@ -134,6 +134,16 @@
+     ON spine.event_staging FOR EACH ROW EXECUTE FUNCTION spine.keep_correction_operation_input();
+ ALTER TABLE spine.event_staging ENABLE ALWAYS TRIGGER correction_operation_keeps_input;
+ 
++-- BEFORE can precede a conflicting staging-key wait while another transaction
++-- records ownership and deletes the raw row. Check again after the row/key
++-- waits: the same VOLATILE function gets current READ COMMITTED visibility.
++-- This also refuses identity UPDATE reuse and rolls back a whole multirow
++-- statement. The supported producer finishes its INSERT before recording an
++-- operation, and fold creates the exact outcome before updating folded=true.
++CREATE TRIGGER correction_operation_keeps_input_after AFTER INSERT OR UPDATE
++    ON spine.event_staging FOR EACH ROW EXECUTE FUNCTION spine.keep_correction_operation_input();
++ALTER TABLE spine.event_staging ENABLE ALWAYS TRIGGER correction_operation_keeps_input_after;
++
+ INSERT INTO spine.schema_migrations (version, file_sha256)
+     VALUES ('0129', '(computed by the apply harness at apply time)');
+ COMMIT;
+--- a/packages/spine/tests/test_correction_operations.py
++++ b/packages/spine/tests/test_correction_operations.py
+@@ -266,6 +266,151 @@
+                                     (str(uuid4()),staged.binding.staging_id))
+                 old.execute('ROLLBACK')
+ 
++    def blocked(self, owner, waiter):
++        deadline=time.monotonic()+3
++        while time.monotonic()<deadline:
++            if self.conn.execute('SELECT %s=ANY(pg_blocking_pids(%s))',
++                    (owner.info.backend_pid,waiter.info.backend_pid)).fetchone()[0]:
++                return
++            time.sleep(.01)
++        self.fail('The expected real transaction wait did not occur')
++
++    def ownership_commit_race(self, mode, *, rollback=False):
++        # Maintained from independent reviewer one's probes/fold_followup:
++        # the BEFORE lookup precedes a real conflicting staging-key wait.
++        staged=stage_correction(self.conn,**self.args)
++        original=self.conn.execute('SELECT payload FROM spine.event_staging WHERE staging_id=%s',
++                                   (staged.binding.staging_id,)).fetchone()[0]
++        changed={**original,'reason':'A different fictional reason introduced during cleanup.'}
++        other=stage_correction(self.conn,**{**self.args,'reason':changed['reason']}) if mode=='update' else None
++        extra_id=str(uuid4()) if mode=='bulk' else None
++        owner=self.connection(app=False)
++        writer=self.connection()
++        owner.execute('BEGIN')
++        operation=str(uuid4())
++        with owner.cursor() as cur:
++            self.assertIsNone(operations.lock_operation(cur,tenant_id=self.tenant,operation_id=operation))
++            operations.record_operation(cur,tenant_id=self.tenant,operation_id=operation,
++                operator_id=self.operator,staged=staged,captured=dict.fromkeys(operations.FIELDS))
++        owner.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(staged.binding.staging_id,))
++        def write():
++            try:
++                if mode in ('insert','bulk'):
++                    values=[(staged.binding.staging_id,self.tenant,self.card,json.dumps(changed))]
++                    if extra_id:values.insert(0,(extra_id,self.tenant,self.card,json.dumps(changed)))
++                    writer.execute('INSERT INTO spine.event_staging(staging_id,tenant_id,card_id,literal,payload) VALUES '+
++                        ','.join(["(%s,%s,%s,'correction.issued',%s)"]*len(values)),
++                        tuple(v for row in values for v in row))
++                else:
++                    writer.execute('UPDATE spine.event_staging SET staging_id=%s WHERE staging_id=%s',
++                                   (staged.binding.staging_id,other.binding.staging_id))
++                return {'accepted':True}
++            except psycopg.Error as exc:
++                return {'accepted':False,'sqlstate':exc.sqlstate,'message':str(exc)}
++        with ThreadPoolExecutor(max_workers=1) as pool:
++            future=pool.submit(write)
++            try:self.blocked(owner,writer)
++            finally:owner.execute('ROLLBACK' if rollback else 'COMMIT')
++            result=future.result(timeout=6)
++        result['outcome_before_fold']=self.outcome(staged)
++        result['fold']=fold.fold_staging(self.conn,tenant_id=self.tenant)
++        result['outcome']=self.outcome(staged)
++        if result['outcome']['status']=='sealed':
++            result['sealed_reason']=self.conn.execute("SELECT payload->>'reason' FROM spine.events WHERE event_id=%s",
++                                                     (result['outcome']['event_id'],)).fetchone()[0]
++        with self.conn.transaction(),self.conn.cursor() as cur:
++            retained=operations.lock_operation(cur,tenant_id=self.tenant,operation_id=operation)
++        result['retained_staging_id']=str(retained['staging_id']) if retained else None
++        print(json.dumps({'mode':mode,'owner_rollback':rollback,**result}),flush=True)
++        self.assertFalse(result['accepted'],'The identity must not be reusable after a real ownership/key wait')
++        if rollback:
++            self.assertIsNone(retained)
++            self.assertEqual(result['sqlstate'],'23505')
++            self.assertEqual(result['outcome']['status'],'sealed')
++            self.assertEqual(result['sealed_reason'],self.args['reason'])
++        else:
++            self.assertEqual(result['outcome_before_fold'],{'status':'unavailable'})
++            self.assertEqual(result['outcome'],{'status':'unavailable'})
++            self.assertEqual(result['retained_staging_id'],staged.binding.staging_id)
++            self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.events WHERE fold_staging_id=%s',
++                                              (staged.binding.staging_id,)).fetchone()[0],0)
++        if extra_id:
++            self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE staging_id=%s',
++                                              (extra_id,)).fetchone()[0],0)
++        if other:
++            self.assertEqual(self.outcome(other)['status'],'sealed')
++
++    def test_insert_cannot_reuse_deleted_pending_id_after_commit_wait(self):
++        self.ownership_commit_race('insert')
++
++    def test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait(self):
++        self.ownership_commit_race('update')
++
++    def test_bulk_insert_rolls_back_earlier_unowned_row_after_ownership_wait(self):
++        self.ownership_commit_race('bulk')
++
++    def test_owner_rollback_retains_original_for_both_waiting_writes(self):
++        for mode in ('insert','update'):
++            with self.subTest(mode=mode):self.ownership_commit_race(mode,rollback=True)
++
++    def test_one_transaction_stage_operation_fold_and_cleanup_keeps_exact_sealed_source(self):
++        with self.conn.transaction(),self.conn.cursor() as cur:
++            operation=str(uuid4())
++            operations.lock_operation(cur,tenant_id=self.tenant,operation_id=operation)
++            staged=stage_correction(self.conn,**self.args)
++            operations.record_operation(cur,tenant_id=self.tenant,operation_id=operation,
++                operator_id=self.operator,staged=staged,captured=dict.fromkeys(operations.FIELDS))
++            self.assertEqual(fold.fold_staging(self.conn,tenant_id=self.tenant),{'sealed':1,'quarantined':0})
++            result=self.outcome(staged)
++        self.connection(app=False).execute('DELETE FROM spine.event_staging WHERE staging_id=%s',
++                                          (staged.binding.staging_id,))
++        self.assertEqual(self.outcome(staged),result)
++        self.assertEqual(self.conn.execute("SELECT payload->>'reason' FROM spine.events WHERE event_id=%s",
++                                          (result['event_id'],)).fetchone()[0],self.args['reason'])
++
++    def test_before_and_after_guards_are_always_with_fresh_snapshot_function(self):
++        rows=self.conn.execute("SELECT t.tgname,t.tgtype,t.tgenabled,p.provolatile FROM pg_trigger t "
++            "JOIN pg_proc p ON p.oid=t.tgfoid WHERE t.tgrelid='spine.event_staging'::regclass "
++            "AND t.tgname IN ('correction_operation_keeps_input','correction_operation_keeps_input_after') "
++            'ORDER BY t.tgname').fetchall()
++        self.assertEqual(rows,[('correction_operation_keeps_input',23,'A','v'),
++                               ('correction_operation_keeps_input_after',21,'A','v')])
++
++    def test_operator_deactivation_winning_row_wait_refuses_capture_and_rolls_back(self):
++        owner=self.connection(app=False);writer=self.connection()
++        owner.execute('BEGIN')
++        owner.execute('SELECT 1 FROM spine.operators WHERE operator_id=%s FOR UPDATE',(self.operator,))
++        operation=str(uuid4());holder={}
++        def issue():
++            try:
++                with writer.transaction(),writer.cursor() as cur:
++                    operations.lock_operation(cur,tenant_id=self.tenant,operation_id=operation)
++                    staged=stage_correction(writer,**self.args);holder['id']=staged.binding.staging_id
++                    operations.record_operation(cur,tenant_id=self.tenant,operation_id=operation,
++                        operator_id=self.operator,staged=staged,captured=dict.fromkeys(operations.FIELDS))
++                return None
++            except psycopg.Error as exc:return exc.sqlstate
++        with ThreadPoolExecutor(max_workers=1) as pool:
++            future=pool.submit(issue)
++            try:
++                self.blocked(owner,writer)
++                owner.execute('UPDATE spine.operators SET active=false WHERE operator_id=%s',(self.operator,))
++            finally:owner.execute('COMMIT')
++            self.assertIsNotNone(future.result(timeout=6))
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.correction_issuance_operations '
++                                          'WHERE operation_id=%s',(operation,)).fetchone()[0],0)
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE staging_id=%s',
++                                          (holder['id'],)).fetchone()[0],0)
++
++    def test_foreign_session_cannot_read_or_lock_retained_operation(self):
++        operation,staged=self.issue();foreign=self.connection()
++        foreign.execute("SELECT set_config('app.tenant_id',%s,false)",(str(uuid4()),))
++        self.assertEqual(foreign.execute('SELECT operation_id FROM spine.correction_issuance_operations '
++                                        'WHERE operation_id=%s',(operation,)).fetchall(),[])
++        with self.assertRaises(Exception),foreign.transaction(),foreign.cursor() as cur:
++            operations.lock_operation(cur,tenant_id=self.tenant,operation_id=operation)
++        self.assertEqual(self.outcome(staged),{'status':'pending'})
++
+ 
+ class CorrectionOperationSource(unittest.TestCase):
+     """Reuse only the named source fixture helpers, never its test suite."""

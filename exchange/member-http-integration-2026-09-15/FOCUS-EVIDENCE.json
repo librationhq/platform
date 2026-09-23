@@ -1,0 +1,38 @@
+{
+  "tests": {
+    "tests_run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "successful": true
+  },
+  "types": 0,
+  "report_statuses": [
+    200,
+    200,
+    200,
+    200,
+    401,
+    409,
+    409,
+    409
+  ],
+  "receipts": 4,
+  "source_inputs_reverified": 273,
+  "executables_reverified": 2,
+  "web_copy_changes": [],
+  "http_stopped": true,
+  "child_reaped": true,
+  "owned_worker_absent": true,
+  "artifacts": {
+    "exchange/member-http-integration-2026-09-15/run-focus.py": "b9c7543d6bb9248f32299fd9998d79d314d8663fe5c4efbdec9235a6589c4668",
+    "exchange/member-http-integration-2026-09-15/focus-runtime-sources.json": "a871697f841cab521b1c86f6dc786941469cf2c394f283464b8556f1de10e2ec",
+    "exchange/member-http-integration-2026-09-15/focus01/inputs.json": "a871697f841cab521b1c86f6dc786941469cf2c394f283464b8556f1de10e2ec",
+    "exchange/member-http-integration-2026-09-15/focus01/results.json": "88a0a29b09a5bbf97a6d88eeb8f4001248620e250d74d14abd8c936657a5d48c",
+    "exchange/member-http-integration-2026-09-15/focus01/child-results.json": "36157d52d8a7e8074dfd61328061e35e4fcd920d55626088065a1582d8cb6822",
+    "exchange/member-http-integration-2026-09-15/focus01/vitest.json": "38f667996a0de7cb7ce69aae22c4530e054e303b4be7e3212d8eef4aba7f0c3f",
+    "exchange/member-http-integration-2026-09-15/focus01/tests.log": "0bdf98e934f77b246faf04f59e18f50d97a9083a41b643de6213eafcafb78bfa",
+    "exchange/member-http-integration-2026-09-15/focus01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "scope": "Root actual HTTP with synthetic cookie bridge and historical SQL; focus cure independent reviews pending; native browser/AT/full oracle not established"
+}

@@ -1,0 +1,13 @@
+test_foreign_session_cannot_read_or_lock_retained_operation (__main__.StorageReview.test_foreign_session_cannot_read_or_lock_retained_operation) ... ok
+test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait (__main__.StorageReview.test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait) ... {"update": {"accepted": false, "sqlstate": "P0001", "message": "A correction staging identity cannot be reused\nCONTEXT:  PL/pgSQL function spine.keep_correction_operation_input() line 15 at RAISE", "outcome": {"status": "unavailable"}, "current_reason": null, "retained_original_staging_id": "863c8ce7-61aa-43fa-88e6-517081f85bfa"}}
+ok
+test_insert_cannot_reuse_deleted_pending_id_after_commit_wait (__main__.StorageReview.test_insert_cannot_reuse_deleted_pending_id_after_commit_wait) ... {"insert": {"accepted": false, "sqlstate": "P0001", "message": "A correction staging identity cannot be reused\nCONTEXT:  PL/pgSQL function spine.keep_correction_operation_input() line 15 at RAISE", "outcome": {"status": "unavailable"}, "current_reason": null, "retained_original_staging_id": "57b7ce7b-e18d-4c40-a7d4-2bfce8b2fb45"}}
+ok
+test_normal_transaction_fold_then_raw_cleanup_retains_exact_source (__main__.StorageReview.test_normal_transaction_fold_then_raw_cleanup_retains_exact_source) ... ok
+test_operator_deactivation_winning_row_wait_refuses_capture_and_rolls_back (__main__.StorageReview.test_operator_deactivation_winning_row_wait_refuses_capture_and_rolls_back) ... ok
+test_outer_rollback_after_actual_fold_removes_metadata_and_receipt (__main__.StorageReview.test_outer_rollback_after_actual_fold_removes_metadata_and_receipt) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 16.504s
+
+OK

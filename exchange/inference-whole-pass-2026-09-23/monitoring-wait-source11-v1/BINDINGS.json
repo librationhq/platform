@@ -1,0 +1,92 @@
+{
+  "scope": "DISABLED source11 wrapper-assertion worker diagnostic; exact source10 one-method wait scope and clocks; no runtime or timing acceptance implied",
+  "source_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v11.json",
+    "bytes": 47663,
+    "sha256": "cd5a28245542b019031b31239a6516a32b151310eef99dafbb4d34fa821058b9"
+  },
+  "source_review": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/SOURCE-REVIEW.md",
+    "bytes": 4533,
+    "sha256": "301cf29462c2e6502d30dce01211fc7e17f0e2191dc6b4a2955744d364867ab1"
+  },
+  "exact_predecessors": {
+    "runner": {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/run_db-v2.py",
+      "bytes": 35641,
+      "sha256": "ed870fa83bb4c813859a3edc542904e3202900bb24af9d83ddcf4b9de5bfc889"
+    },
+    "selection": {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/SELECTION-v2.json",
+      "bytes": 70073,
+      "sha256": "3e17d3b6b70d05f46673b37bb585e51127d736757699cbc92a5f2062fe782c79"
+    },
+    "preparation": {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/PREPARATION-v2.json",
+      "bytes": 124048,
+      "sha256": "7402d4c52a67d81779d126a7c5755c655f55f26290a21ad1b806b041f6b8f310"
+    }
+  },
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/PREPARATION.json",
+    "bytes": 126576,
+    "sha256": "f200f378e2639f9fb2b84e43dfeb1ca5bee382a81525a42c5ec3a5168b2b7e34"
+  },
+  "selection": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/SELECTION.json",
+    "bytes": 71950,
+    "sha256": "8c21b69aeea0a2967620182d2dc07a70d574c90b16c3833d9d8d213f37124ed4"
+  },
+  "runner": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/run_db.py",
+    "bytes": 35593,
+    "sha256": "cdd15f913d242da85bab72d3a9950d00b56f1ddf4121a33de7d4564f56910a2a"
+  },
+  "launcher_patch": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/launcher.patch",
+    "bytes": 1646,
+    "sha256": "798aa9a038c1b5c66005d43e5cde8a3451a18498c7c4f587bdfa783887b6ed89"
+  },
+  "static": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/STATIC.json",
+    "bytes": 1265,
+    "sha256": "cebd5447bb3887a5822c90e8329601b8ef0dfd1f0dfbfb2ef563a9b46797e050"
+  },
+  "preserved_source10_failed_run": {
+    "status": "FAILED predecessor source10 worker; preserved without reinterpretation as a source11 result",
+    "outcome": {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/OUTCOME-run01.md",
+      "bytes": 9527,
+      "sha256": "28b465b8ef3503ee0287181adbaf30f3a4d06aa889c7b4afe237211fed67d3b1"
+    },
+    "outputs": {
+      "parent-results.json": {
+        "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/run01/parent-results.json",
+        "bytes": 162681,
+        "sha256": "8831508709bd3eebcc577c681187416ebed25c658885247f1da5cec83faa90a0"
+      },
+      "child-results.json": {
+        "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/run01/child-results.json",
+        "bytes": 1936560,
+        "sha256": "9c2b431e77e09c93779f8515516fc09d1ac33e2187cc6c7a31f56d3b555731fa"
+      },
+      "tests.txt": {
+        "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/run01/tests.txt",
+        "bytes": 2112,
+        "sha256": "5b2f77255e0d1dd672b11be336660ac3840b324f0c1834284637a4dd35ad6b72"
+      },
+      "child-terminal.txt": {
+        "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/run01/child-terminal.txt",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "independence": "Maker preparation only; root independently reviews this adapter before any enabling.",
+  "execution_enabled": false,
+  "remaining_prerequisites": [
+    "Independent exact source11 adapter review",
+    "Separate minimal enabling and enabling-only review",
+    "Root-owned finite worker diagnostic and independent saved-outcome audit"
+  ]
+}

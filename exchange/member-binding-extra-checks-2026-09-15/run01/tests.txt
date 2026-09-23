@@ -1,0 +1,9 @@
+test_unsupported_isolation_refuses_before_identity_or_receipt (packages.spine.tests.test_member_report_review_one.MemberReportReviewOne.test_unsupported_isolation_refuses_before_identity_or_receipt) ... ok
+test_duplicate_scope_header_refuses_even_when_both_values_are_current (packages.spine.tests.test_member_report_review_one.MemberReportReviewOne.test_duplicate_scope_header_refuses_even_when_both_values_are_current) ... ok
+test_legacy_and_scoped_anonymous_replays_remain_separate_classes (packages.spine.tests.test_member_report_review_one.MemberReportReviewOne.test_legacy_and_scoped_anonymous_replays_remain_separate_classes) ... ok
+test_no_request_key_still_requires_current_member_authority (packages.spine.tests.test_member_report_review_one.MemberReportReviewOne.test_no_request_key_still_requires_current_member_authority) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.649s
+
+OK

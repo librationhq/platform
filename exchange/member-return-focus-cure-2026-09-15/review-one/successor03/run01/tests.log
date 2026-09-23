@@ -1,0 +1,91 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-one/successor03/web
+
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 113ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 34ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 31ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 21ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 3ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 13ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 13ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 18ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 19ms
+ ✓ src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 1ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 4ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 5ms
+ ✓ src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 8ms
+ ✓ src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 11ms
+ ✓ src/ReportPage.test.tsx > bounds a missing response without losing the request and ignores a late older attempt 2ms
+ ✓ src/ReportPage.test.tsx > bounds stalled response parsing and clears the timer after successful receipt 1ms
+ ✓ src/ReportPage.test.tsx > represents affirmative whitespace as empty before the first immutable attempt 1ms
+ ✓ src/ReportPage.test.tsx > preserves visible text and reuses the initially prepared affirmative body on retry 0ms
+ ✓ src/ReportPage.test.tsx > accepts the API length limit in Unicode code points without changing the text 25ms
+ ✓ src/ReportPage.test.tsx > explains an overlength draft without truncating it or allocating a request 16ms
+ ✓ src/ReportPage.test.tsx > keeps a validation-rejected draft only after explicit separate-report intent 25ms
+ ✓ src/ReportPage.test.tsx > does not reinterpret a retry validation error as proof that the first attempt was not accepted 6ms
+ ✓ src/ReportPage.test.tsx > retains a known validation problem through a later unknown failure without changing retry identity 6ms
+ ✓ src/ReportPage.test.tsx > starts an empty separate draft after an ordinary unknown failure 0ms
+ ✓ src/ReportPage.test.tsx > does not let an old late validation response alter a newer accepted receipt 1ms
+ ✓ src/MemberReporting.test.ts > loads real context endpoint with no caching and sends the fixed member scope without a claimed contact 5ms
+ ✓ src/MemberReporting.test.ts > keeps unverified reporting explicit and refuses HTTP failures as anonymous context 1ms
+ ✓ src/MemberReporting.test.ts > hides and clears an old report before sign-in, then verifies the returned cookie context 1ms
+ ✓ src/MemberReporting.test.ts > does not claim logout or restore the previous draft when durable logout is unavailable 1ms
+ ✓ src/MemberReporting.test.ts > bounds action response parsing and prevents a late action from publishing after disposal 2ms
+ ✓ src/MemberReporting.test.ts > verifies context when a route returns while sign-in is still pending 1ms
+ ✓ src/MemberReporting.test.ts > rechecks after return interrupts the context request that follows a successful sign-in 52ms
+ ✓ src/MemberReport.test.tsx > mounts a verified member report and retains its draft across route remount with fresh verification 56ms
+ ✓ src/MemberReport.test.tsx > offers unverified reporting without sign-in and clears password input immediately on submission 93ms
+ ✓ src/MemberReport.test.tsx > keeps failure recovery accessible and never treats a failed context as an unverified report 17ms
+ ✓ src/MemberReport.test.tsx > hides a background draft and rechecks before making it available when the tab returns 16ms
+ ✓ src/MemberReport.test.tsx > lets a person clear an invalid session and return to verified unverified-reporting mode without signing in 22ms
+ ✓ src/ReportSession.test.ts > keeps one report across revalidation and display rename within the same scope 2ms
+ ✓ src/ReportSession.test.ts > disposes an old draft when confirmed session changes 1ms
+ ✓ src/ReportSession.test.ts > disposes an old draft when confirmed member changes 1ms
+ ✓ src/ReportSession.test.ts > disposes an old draft when confirmed tenant changes 0ms
+ ✓ src/ReportSession.test.ts > hides and suspends during uncertainty, then resumes only the same confirmed scope 0ms
+ ✓ src/ReportSession.test.ts > requires explicit null member context and rejects cross-tenant or malformed claims 0ms
+ ✓ src/ReportSession.test.ts > does not publish stale context after clear or a newer successful check 0ms
+ ✓ src/ReportSession.test.ts > bounds an unanswered context check and settles disposal even if the loader ignores abort 1ms
+ ✓ src/ReportSession.test.ts > accepts a display name at the database code-point limit, including astral characters 0ms
+stdout | src/FocusReviewOne.test.tsx > preserves a selected edit after preparation failure when the same session returns
+REVIEW_FOCUS preparation-failed {"activeTag":"TEXTAREA","activeId":"content","activeIsTextarea":true,"readOnly":false,"phase":"preparation_failed","selection":[4,17,"backward"],"text":"A fictional campus ramp needs repair."}
+
+ ✓ src/FocusReviewOne.test.tsx > preserves a selected edit after preparation failure when the same session returns 135ms
+ ✓ src/FocusReviewOne.test.tsx > does not restore editing focus after a chosen temporary session control disappears 28ms
+ ✓ src/FocusReviewOne.test.tsx > returns to the received status rather than restoring a textarea after an in-flight receipt arrives 26ms
+stdout | src/MemberReturnFocus.test.tsx > restores the editing position after window return confirms the same scope
+FOCUS_OBSERVATION same-scope {"activeTag":"TEXTAREA","activeId":"content","activeIsReturnedTextarea":true,"activeIsOldTextarea":false,"reusedTextarea":false,"oldTextareaConnected":false,"text":"The fictional north ramp has a broken rail.","selection":[15,25,"backward"]}
+
+stdout | src/MemberReturnFocus.test.tsx > does not restore a previous scope draft or focus reference after a visibility return changes scope
+FOCUS_OBSERVATION changed-scope {"activeTag":"BODY","activeId":"","activeIsReturnedTextarea":false,"activeIsOldTextarea":false,"reusedTextarea":false,"oldTextareaConnected":false,"text":"","selection":[0,0,"none"]}
+
+ ✓ src/MemberReturnFocus.test.tsx > restores the editing position after window return confirms the same scope 129ms
+ ✓ src/MemberReturnFocus.test.tsx > does not restore a previous scope draft or focus reference after a visibility return changes scope 29ms
+stdout | src/StrictFocusReviewOne.test.tsx > preserves failure-state editing through StrictMode remount effects while a fresh failure still receives focus
+STRICT_FOCUS same-scope-failure {"activeId":"content","activeIsTextarea":true,"phase":"preparation_failed","selection":[4,19,"backward"]}
+
+stdout | src/StrictFocusReviewOne.test.tsx > discards failure-state position for a new session under StrictMode
+STRICT_FOCUS changed-session {"activeTag":"BODY","activeIsTextarea":false,"text":"","phase":"editing"}
+
+ ✓ src/StrictFocusReviewOne.test.tsx > preserves failure-state editing through StrictMode remount effects while a fresh failure still receives focus 138ms
+ ✓ src/StrictFocusReviewOne.test.tsx > discards failure-state position for a new session under StrictMode 30ms
+stdout | src/ReviewerFailureFocus.test.tsx > does not take focus for an old failure after a chosen session control disappears during return
+REVIEWER_FAILURE_FOCUS {"activeId":"","activeTag":"BODY","activeIsBody":true}
+
+ ✓ src/ReviewerFailureFocus.test.tsx > focuses a newly occurring failure status, preserves restored editing, and focuses a later fresh failure 132ms
+ ✓ src/ReviewerFailureFocus.test.tsx > does not take focus for an old failure after a chosen session control disappears during return 35ms
+ ✓ src/ReviewerFailureFocus.test.tsx > does not restore the prior failure or selected range into a new session 26ms
+ ✓ src/ReportLifecycle.test.ts > suspends edit and send until the same scope is allowed to resume 3ms
+ ✓ src/ReportLifecycle.test.ts > disposes a waiting report promptly even when transport ignores abort 2ms
+ ✓ src/ReportLifecycle.test.ts > disposes a received receipt and detaches subscribers without reviving it 1ms
+ ✓ src/ReportLifecycle.test.ts > retains exact retry input through suspension and a late uncertain result 0ms
+ ✓ src/MemberEditingPosition.test.tsx > restores the same editing range after a hidden tab returns and verifies its scope 130ms
+ ✓ src/MemberEditingPosition.test.tsx > does not take focus from a control chosen while session verification is pending 31ms
+ ✓ src/MemberEditingPosition.test.tsx > does not restore an old editing position into a new session of the same member 22ms
+
+ Test Files  10 passed (10)
+      Tests  63 passed (63)
+   Start at  19:29:40
+   Duration  7.15s (transform 113ms, setup 0ms, import 641ms, tests 1.56s, environment 4.18s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-one/successor03/run01/vitest.json

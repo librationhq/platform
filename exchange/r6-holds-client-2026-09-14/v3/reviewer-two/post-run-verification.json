@@ -1,0 +1,12 @@
+{
+  "fifty_candidate_predecessor_and_actual_bindings_unchanged": true,
+  "copy_and_render_prefix_byte_identical": true,
+  "final_request_and_parent_render_suffix_byte_identical": true,
+  "two_reviewer_prior_sources_byte_identical": true,
+  "v2_refusal_unchanged": true,
+  "v2_refusal_sha256": "8891b2ecde92cdb7bf9ee152038572c01d996fc93ca89bbcbe1bece4c3d7e7a4",
+  "stronger_body_delay_original_sha256": "75e76a00518ec67e258e864b0e9e5f05bc854eecd1c9d08d3f3f5d012384e735",
+  "maker_preserved_header_delay_copy_sha256": "af857012c38e298315efcc8b5ffde5b98e464c667e0679de8689a01eb365a31f",
+  "source_manifest_sha256": "621120b65227df8a10b6b5bb273d086753f6169671e318031c32f2d774823d7f",
+  "runtime_sha256": "7d353a74b756226545df90da54159aa9e0b9a9ddec0d4c1704877ca92837fe2b"
+}

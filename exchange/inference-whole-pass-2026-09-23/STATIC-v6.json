@@ -1,0 +1,27 @@
+{
+  "scope": "Static hash, AST and exact-patch inspection only; no target import, SQL or tests",
+  "predecessor_reference_occurrences_verified": 160,
+  "selected_modules": 76,
+  "empty_initializers": 11,
+  "all_selected_python_parses": true,
+  "changed_python_sources": 2,
+  "changed_sql_sources": 1,
+  "explicit_SQL_guard_codes": 13,
+  "sql_predicates_and_lock_order_unchanged": true,
+  "other_product_sources_unchanged": true,
+  "changed_top_level_definitions": {
+    "acceptance.py": [
+      "require_current_fictional_results"
+    ],
+    "composition.py": [
+      "_Flight",
+      "dispatch_fictional_attempt"
+    ]
+  },
+  "import_delta": [
+    "acceptance adds already-qualified psycopg",
+    "composition imports CompletionUnavailable from its existing completion dependency"
+  ],
+  "closure_basis": "Prior 76-module closure retained; no new internal module edge; completion defines the added exception symbol",
+  "target_execution": false
+}

@@ -1,0 +1,34 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client/files/web
+
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 109ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 34ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 27ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 20ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 3ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 12ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 13ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 14ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 17ms
+ ✓ src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 1ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 3ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 4ms
+ ✓ src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 7ms
+ ✓ src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 11ms
+ ✓ src/ReportPage.test.tsx > bounds a missing response without losing the request and ignores a late older attempt 2ms
+ ✓ src/ReportPage.test.tsx > bounds stalled response parsing and clears the timer after successful receipt 1ms
+ ✓ src/ReportPage.test.tsx > represents affirmative whitespace as empty before the first immutable attempt 1ms
+ ✓ src/ReportPage.test.tsx > preserves visible text and reuses the initially prepared affirmative body on retry 0ms
+ ✓ src/ReportPage.test.tsx > accepts the API length limit in Unicode code points without changing the text 26ms
+ ✓ src/ReportPage.test.tsx > explains an overlength draft without truncating it or allocating a request 15ms
+ ✓ src/ReportPage.test.tsx > keeps a validation-rejected draft only after explicit separate-report intent 23ms
+ ✓ src/ReportPage.test.tsx > does not reinterpret a retry validation error as proof that the first attempt was not accepted 6ms
+ ✓ src/ReportPage.test.tsx > retains a known validation problem through a later unknown failure without changing retry identity 5ms
+ ✓ src/ReportPage.test.tsx > starts an empty separate draft after an ordinary unknown failure 0ms
+ ✓ src/ReportPage.test.tsx > does not let an old late validation response alter a newer accepted receipt 2ms
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  17:49:14
+   Duration  1.16s (transform 48ms, setup 0ms, import 142ms, tests 357ms, environment 558ms)
+

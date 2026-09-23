@@ -1,0 +1,54 @@
+--- a/run_db.py
++++ b/run_db.py
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[3]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'f614479bcb5a301602c44e0a3cd05424cb5faad9c35bf6b0d91691fa27e05b5d'
++SELECTION_SHA = '224e66a06947172b7157f6ba55f06322f325da738b7954e293758aa692c28967'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -117,9 +117,9 @@
+             or set(candidate_modules) != set(selected_modules)
+             or selected_modules['dispatch_source_contracts'] == candidate_modules['dispatch_source_contracts']
+             or candidate['base_preparation'] != source_base_ref
+-            or candidate_ref != selection['source09_rebind']['candidate_preparation']
+-            or source_base_ref != selection['source09_rebind']['component_predecessor']
+-            or selection['source09_rebind']['selected_alias_changes'] != sorted(replacements)
++            or candidate_ref != selection['source10_rebind']['candidate_preparation']
++            or source_base_ref != selection['source10_rebind']['component_predecessor']
++            or selection['source10_rebind']['selected_alias_changes'] != sorted(replacements)
+             or source_base['schema_setup'] != sql_map or candidate['schema_setup'] != sql_map
+             or prep['schema_basis'] != candidate['schema_basis']
+             or prep['schema_basis']['base_preparation'] != source_base_ref
+@@ -134,15 +134,15 @@
+                                         separators=(',', ':')).encode()).hexdigest()
+                != candidate['module_inventory_sha256']
+             or prep['test_ids'] != candidate['test_ids']
+-            or prep['test_ids'] != source_base['test_ids'] + [selection['source09_rebind']['new_method']]
+-            or prep['methods'] != candidate['methods'] or prep['method_count'] != 8
++            or prep['test_ids'] != source_base['test_ids'] + selection['source10_rebind']['new_methods']
++            or prep['methods'] != candidate['methods'] or prep['method_count'] != 11
+             or prep['suite_alias'] != source_base['suite_alias']
+             or prep['test_class'] != source_base['test_class']):
+-        raise RuntimeError('Exact source09 two-alias, unchanged SQL or eight-method rebind differs.')
++        raise RuntimeError('Exact source10 two-alias, unchanged SQL or eleven-method rebind differs.')
+     sql = [bind(item) for item in sql_map]
+     if (len(imports) != 30 or len(sql) != 140 or prep['module_count'] != 30
+-            or prep['schema_count'] != 140 or len(prep['test_ids']) != 8
+-            or len(set(prep['test_ids'])) != 8 or selection['test_ids'] != prep['test_ids']
++            or prep['schema_count'] != 140 or len(prep['test_ids']) != 11
++            or len(set(prep['test_ids'])) != 11 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+@@ -309,7 +309,7 @@
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 8 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 11 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}

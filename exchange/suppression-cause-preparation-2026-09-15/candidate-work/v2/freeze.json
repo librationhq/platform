@@ -1,0 +1,17 @@
+{
+  "status": "T0 off-cliff exchange-only v2 performance successor; maker evidence; independent rechecks required; no enactment",
+  "source-manifest.json": "00e91882db78962e1ad21f17b83dbfd5a58dd2282eeb928e5afba3bdeb03bfcf",
+  "candidate.patch": "8f7bb973e7fcccb8d34ca56c6663819f8efd058fbc434e757662a310bcef497a",
+  "performance-only.patch": "39b472ec4f47fa4fa6ec0b63b694ce0b39da7e6f2c65c6a4792423830e6659c4",
+  "README.md": "1cc963dc8d03e869eeff6593adfe92ba68fd2448d8886f414683b1d851f381fb",
+  "verification.json": "b5f2d40ddc87d4e92ea579154c52f8363d04e3f265cf21b823597f0b8840ab93",
+  "candidate_files": {
+    "packages/spine/console/notice_read.py": "cd4fba2528e5e45333a8719de70d2ce273738b76f3e370d6066fa765fd7dde73",
+    "web/src/console/CaseRoom.tsx": "35a9f654f84ecfabd5ecd8204af95110373fe2c205a2605e4b1f795b15fe800d",
+    "web/src/console/noticeReview.ts": "c4bb93be0196888545d8e0a69b8fd748a6e2bbc6329ae77729d446af671bb593",
+    "web/src/console/lexicon.ts": "9fc1078b37150253fe1dae6dbb66a400ce97d5e3d107c1fbef38cfc5d647e7a3",
+    "web/src/console/CaseRoom.test.tsx": "0383f1445ed39a99c3d6cb71b0691ba30c4e43ee1e55e31b7c0793e2d72e80df",
+    "packages/spine/tests/test_suppression_causes.py": "b44861da7f7c71177c845437b0cd58b2587e77c03dcc89ed3f2720034ee1095a",
+    "web/src/console/SuppressionCauses.test.tsx": "84b92437b2a007f94a81825e5da1b9216cd620cea75f0266aefca1476ab84c72"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "scope": "Root finite current composition + actual browser/API/PG witness, not full oracle or release",
+  "files": {
+    "server.py": "168d2c982f1734fe20fd172cf9897827ec94db072cc5d9f48ded3fb3465f477d",
+    "live-main.tsx": "3a4f6380881439ab783451ffde6685f7e1cf69a32d39a8099a0186fdc93db285",
+    "live.html": "e17fa1a7aa7ecc53ef236c99fe9ae7eb0d114cc895a1f9cb3fdd3dc9398226b0",
+    "vite.config.mjs": "bed2af409b4fb26ac8eff2d17034e4be90502d1948c183ebbc1308ff06aab5c7",
+    "vitest.config.mjs": "e84366c0d5ae83b224fb10f3ce88c36a956a164c5ab63a8235cf98f7a816227f",
+    "snapshot-manifest.json": "7cbb4b800105e09c4f3e243347da7be672ce5e5e2e83381c833facf958c10c08",
+    "server-log.txt": "fb6cf3e289a297ee4b342a5b20aaa272640b926b3e19fdf3092107daadc14626",
+    "vite-log.txt": "ead9408334ec986abe665de620301bdce7f27e9a069c5db461a875bbcb2a2b9b",
+    "initial-database.json": "ca2a9009fe040ae93c3eca9cff36b472e2833da7fe1e19b8019393607e95efe7",
+    "final-database.json": "f527d87466c75db9c5c969eafdae21dba8c59d6b369625e2701b042ec817e4dd",
+    "combined-tests.txt": "34cc6ff557f19101f770516e28a331f046bff1e18148398e6cb3f5fd923165a7",
+    "typecheck.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "snapshot_files_verified": 38,
+  "frozen_actual_originals_verified": 21,
+  "primary": {
+    "branch": "main",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "full_porcelain": ""
+  },
+  "worktree": {
+    "branch": "codex/approval-review-regression",
+    "head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+    "tracked_porcelain": " M packages/spine/api/console_api.py\n M packages/spine/criteria/people.py\n M packages/spine/notify/compose.py\n M packages/spine/tests/test_approval_review.py\n M packages/spine/tests/test_console_approve.py\n M packages/spine/tests/test_console_reject.py\n M packages/spine/tests/test_full_loop_rehearsal.py\n M packages/spine/tests/test_living_loop.py\n M packages/spine/tests/test_notify_compose.py\n M packages/spine/tests/test_reason_visible.py\n M session/HANDOFF_LOG.md\n M web/src/console/ApprovalReview.test.tsx\n M web/src/console/CaseRoom.test.tsx\n M web/src/console/CaseRoom.tsx\n"
+  },
+  "final_api_statuses": [
+    "\"POST /api/console/send-posture/freeze-review HTTP/1.1\" 200 OK",
+    "\"POST /api/console/send-posture/freeze HTTP/1.1\" 200 OK",
+    "\"POST /api/console/send-posture/freeze/lift-review HTTP/1.1\" 200 OK",
+    "\"POST /api/console/send-posture/freeze/lift HTTP/1.1\" 200 OK",
+    "\"POST /api/console/send-posture/freeze-review HTTP/1.1\" 200 OK",
+    "\"POST /api/console/send-posture/freeze HTTP/1.1\" 401 Unauthorized"
+  ],
+  "cleanup": "API33575 and Vite16316 ended; labeled database absence recorded; CUA tab8 closed, viewport reset."
+}

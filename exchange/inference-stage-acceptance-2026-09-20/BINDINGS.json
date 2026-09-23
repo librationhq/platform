@@ -1,0 +1,528 @@
+{
+  "status": "source preparation only; unexecuted; independent source/test/runtime review still required",
+  "scope": "prospective T2; fictional usable U1 results only; no production grant or full Q5 completion",
+  "sources": {
+    "inference_stage_completion": {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/completion.py",
+      "bytes": 7414,
+      "sha256": "b45616aeeb31f8f9a6ec43acad750dcbe0c90963cb0f9437a31c9bb62ae41003"
+    },
+    "inference_stage_acceptance": {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py",
+      "bytes": 13308,
+      "sha256": "2d35be776d51f6cc1d11599c0f42dba7192c99b449701c8684a811220e2e4187"
+    },
+    "inference_dispatch_composition": {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/composition.py",
+      "bytes": 23184,
+      "sha256": "c22776eb6dee6686990a135f3bb8fe4e18cce6b87e75cab695e573bb576cade0"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/runs.py",
+      "bytes": 26445,
+      "sha256": "ff4ebae85979a99ff5698f64645385f0fb3e313918015ffd19030f9bca5ef48d"
+    }
+  },
+  "schema": {
+    "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/schema.sql",
+    "bytes": 28521,
+    "sha256": "95261408a27a1a53e74fdd4d53a35911298a9c94ff6b6f4a3168ec59af7f1558"
+  },
+  "whole_module_predecessors": {
+    "composition": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/composition.py",
+      "bytes": 21485,
+      "sha256": "471c42d3fdc28873c31a928ef89aa2605b2a68bd27efe297f7532e60ecb2042f"
+    },
+    "runs": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/runs.py",
+      "bytes": 24669,
+      "sha256": "8e0e08068a5ee5e4cf585b22014b64ad742bea5fe5cfe0a8c501fd285a6b80b4"
+    }
+  },
+  "selected_dependency_basis": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION-v2.json",
+    "bytes": 58579,
+    "sha256": "ab36a7d385b3a217efdefb8e1099a064b9fa8d6ede5f462aee83e7953aac5912"
+  },
+  "direct_repository_dependencies": {
+    "qualification_candidates": {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/qualification_candidates.py",
+      "bytes": 14343,
+      "sha256": "a47c9b7230453ae4d38adff4f6633870c761e068170057e3a5cf782d9ee39430"
+    },
+    "inference_attempt_store": {
+      "path": "exchange/inference-attempt-store-2026-09-19/helper-v2.py",
+      "bytes": 16561,
+      "sha256": "d15602b3d3c18e2777549055fd9451858db8598d051ef0df3a87d1eceead07c3"
+    },
+    "packages.spine.understand.client": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/client.py",
+      "bytes": 50113,
+      "sha256": "42fdd9ad48017823e4b1cf9ef6949d4778f9c8ec0afcbe5bde30c4408e62ce86"
+    },
+    "packages.spine.understand.pass_basis": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/pass_basis.py",
+      "bytes": 16933,
+      "sha256": "7a4bd305e5a0be5505a9b7cd5f8da24b7eb03e9dba0ac0c077e0d9d554148914"
+    },
+    "packages.spine.understand.prompts": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py",
+      "bytes": 55251,
+      "sha256": "3c8968ea135b9be349e831131a18af7048ce01ae1f20236f933347abd67f771a"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/runs.py",
+      "bytes": 26445,
+      "sha256": "ff4ebae85979a99ff5698f64645385f0fb3e313918015ffd19030f9bca5ef48d"
+    },
+    "packages.spine.understand.pipeline": {
+      "path": "exchange/inference-attempt-completion-2026-09-19/candidate01/pipeline.py",
+      "bytes": 95061,
+      "sha256": "ffca55065be38efaa98ea386b7d7606a0695a096037c68398df4420a4a04bbe2"
+    },
+    "qualification_store": {
+      "path": "exchange/inference-qualification-store-2026-09-19/helper.py",
+      "bytes": 15610,
+      "sha256": "2895b70b7e2f780917d3f2fe066252e54e5578af79e215aeaf3871e575f81703"
+    },
+    "inference_stage_completion": {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/completion.py",
+      "bytes": 7414,
+      "sha256": "b45616aeeb31f8f9a6ec43acad750dcbe0c90963cb0f9437a31c9bb62ae41003"
+    },
+    "inference_dispatch_composition": {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/composition.py",
+      "bytes": 23184,
+      "sha256": "c22776eb6dee6686990a135f3bb8fe4e18cce6b87e75cab695e573bb576cade0"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "packages/spine/understand/contracts.py",
+      "bytes": 21827,
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
+    },
+    "inference_dispatch_sources": {
+      "path": "exchange/inference-dispatch-source-2026-09-19/inspection.py",
+      "bytes": 14606,
+      "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+    },
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.understand.provider": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/provider.py",
+      "bytes": 15805,
+      "sha256": "cc579dd78f295581ea9f312cdb2702a7ab36fd9e13c4ca00a13ce894ac5edd3e"
+    }
+  },
+  "resolved_direct_imports": [
+    [
+      "inference_stage_completion",
+      "qualification_candidates",
+      null
+    ],
+    [
+      "inference_stage_completion",
+      "inference_attempt_store",
+      "SettlementFacts"
+    ],
+    [
+      "inference_stage_completion",
+      "packages.spine.understand.client",
+      "WireObservation"
+    ],
+    [
+      "inference_stage_completion",
+      "packages.spine.understand.pass_basis",
+      "PassHandle"
+    ],
+    [
+      "inference_stage_completion",
+      "packages.spine.understand.prompts",
+      "CapturedInputs"
+    ],
+    [
+      "inference_stage_completion",
+      "packages.spine.understand.runs",
+      "Prompt"
+    ],
+    [
+      "inference_stage_completion",
+      "packages.spine.understand.pipeline",
+      "_own_output"
+    ],
+    [
+      "inference_stage_completion",
+      "packages.spine.understand.pipeline",
+      "_MAX_OWNED_OUTPUT_BYTES"
+    ],
+    [
+      "inference_stage_acceptance",
+      "qualification_candidates",
+      null
+    ],
+    [
+      "inference_stage_acceptance",
+      "qualification_store",
+      null
+    ],
+    [
+      "inference_stage_acceptance",
+      "inference_attempt_store",
+      null
+    ],
+    [
+      "inference_stage_acceptance",
+      "inference_stage_completion",
+      "OwnedStageCompletion"
+    ],
+    [
+      "inference_stage_acceptance",
+      "inference_stage_completion",
+      "CompletionUnavailable"
+    ],
+    [
+      "inference_stage_acceptance",
+      "inference_stage_completion",
+      "identity_projection"
+    ],
+    [
+      "inference_stage_acceptance",
+      "inference_stage_completion",
+      "metering_projection"
+    ],
+    [
+      "inference_stage_acceptance",
+      "inference_dispatch_composition",
+      "require_fictional_source_observation"
+    ],
+    [
+      "inference_stage_acceptance",
+      "packages.spine.understand.pass_basis",
+      "PassHandle"
+    ],
+    [
+      "inference_stage_acceptance",
+      "packages.spine.understand.pass_basis",
+      "_metadata"
+    ],
+    [
+      "inference_stage_acceptance",
+      "packages.spine.understand.runs",
+      "record_step"
+    ],
+    [
+      "inference_stage_acceptance",
+      "packages.spine.understand.runs",
+      "parse_response"
+    ],
+    [
+      "inference_stage_acceptance",
+      "packages.spine.understand.runs",
+      "prompt_hash"
+    ],
+    [
+      "inference_stage_acceptance",
+      "packages.spine.understand.runs",
+      "_withhold_prose"
+    ],
+    [
+      "inference_stage_acceptance",
+      "packages.spine.understand.runs",
+      "LITERALS"
+    ],
+    [
+      "inference_stage_acceptance",
+      "packages.spine.understand.contracts",
+      "Abstained"
+    ],
+    [
+      "inference_dispatch_composition",
+      "qualification_candidates",
+      null
+    ],
+    [
+      "inference_dispatch_composition",
+      "qualification_store",
+      null
+    ],
+    [
+      "inference_dispatch_composition",
+      "inference_attempt_store",
+      null
+    ],
+    [
+      "inference_dispatch_composition",
+      "inference_dispatch_sources",
+      "inspect_dispatch_sources"
+    ],
+    [
+      "inference_dispatch_composition",
+      "appeal_security_fence",
+      "enter_security_admission"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.tenancy",
+      "tenant_transaction"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.pass_basis",
+      "PassHandle"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.pass_basis",
+      "_metadata"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.prompts",
+      "CapturedInputs"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.prompts",
+      "prompts_from_capture"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.runs",
+      "parse_response"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.contracts",
+      "Abstained"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.contracts",
+      "MODEL_DECLINABLE_CAUSES"
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.client",
+      null
+    ],
+    [
+      "inference_dispatch_composition",
+      "packages.spine.understand.provider",
+      null
+    ],
+    [
+      "inference_dispatch_composition",
+      "inference_stage_completion",
+      "OwnedStageCompletion"
+    ],
+    [
+      "inference_dispatch_composition",
+      "inference_stage_completion",
+      "own_stage_completion"
+    ],
+    [
+      "inference_dispatch_composition",
+      "inference_stage_completion",
+      "_own_output"
+    ],
+    [
+      "packages.spine.understand.runs",
+      "appeal_security_fence",
+      "enter_source_write"
+    ],
+    [
+      "packages.spine.understand.runs",
+      "packages.spine.understand.contracts",
+      "Abstained"
+    ],
+    [
+      "packages.spine.understand.runs",
+      "packages.spine.understand.contracts",
+      "CLAIM_TYPES"
+    ],
+    [
+      "packages.spine.understand.runs",
+      "packages.spine.understand.contracts",
+      "MODEL_DECLINABLE_CAUSES"
+    ],
+    [
+      "packages.spine.understand.runs",
+      "packages.spine.understand.contracts",
+      "STEPS"
+    ],
+    [
+      "packages.spine.understand.runs",
+      "inference_stage_completion",
+      "IdentityProjection"
+    ],
+    [
+      "packages.spine.understand.runs",
+      "packages.spine.understand.pass_basis",
+      "PassHandle"
+    ],
+    [
+      "packages.spine.understand.runs",
+      "packages.spine.understand.pass_basis",
+      "PassBasisUnavailable"
+    ]
+  ],
+  "authority_and_schema_references": [
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/BINDINGS.json",
+      "bytes": 12317,
+      "sha256": "fa27e089a3663a92adf3a5d6ca3bd4cefda654434f5c030973ba7132d7618b12"
+    },
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/SOURCE-REVIEW.md",
+      "bytes": 9705,
+      "sha256": "7132e046d376241aa3bab36621c64567010a4e2f8794a73d22405bc2237c981c"
+    },
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/ACCEPTANCE-NEXT.md",
+      "bytes": 11780,
+      "sha256": "0172d0e8cad1aedac23848dd51d267c059f815333b44722a6cb310589d582d1e"
+    },
+    {
+      "path": "exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md",
+      "bytes": 13402,
+      "sha256": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676"
+    },
+    {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/ORDERING-PROPOSAL.md",
+      "bytes": 17852,
+      "sha256": "28c4cd784510cac6049b5d59175e5eb21ec25fa6a917eec423db67aa0bdb8cd8"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/schema-v5.sql",
+      "bytes": 35555,
+      "sha256": "8319ed8e74565097be4d9afb388b5ce2775dd1be3a9d6640b06e069b269333a4"
+    },
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/schema.sql",
+      "bytes": 18907,
+      "sha256": "8a388cfeadb4a55e740c659b465fc42ca652ec5c9bb7f035af77d1a8e5217630"
+    },
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/schema.sql",
+      "bytes": 5986,
+      "sha256": "3d4e3368ccafcce299ae1188a71a33035ae91087d58371adba3af31551d414b9"
+    },
+    {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate02/schema.sql",
+      "bytes": 16967,
+      "sha256": "c25653bba35b9b1713fbf7cb52b2c5e4b51fcb088aeb75c905cbd4a6b603e4f1"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "bytes": 12683,
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e"
+    },
+    {
+      "path": "db/migrations/0028_the_evidence_and_its_read_time_shield.sql",
+      "bytes": 8344,
+      "sha256": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb"
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    },
+    {
+      "path": "db/migrations/0108_the_seal_carries_the_model_that_answered.sql",
+      "bytes": 4039,
+      "sha256": "7c4fc29384280dcb6dcf25596a1148a9bee50ae690f62d38f1077a965a4f2da1"
+    },
+    {
+      "path": "db/migrations/0117_the_meter_tells_the_truth.sql",
+      "bytes": 3672,
+      "sha256": "707b90d0cdffd4da3cc7a3b2a355f34ad254d517d5733b9f1e0dc90812490790"
+    }
+  ],
+  "ast_delta": {
+    "runs": {
+      "changed_existing": [
+        "record_step"
+      ],
+      "added": [],
+      "removed": []
+    },
+    "composition": {
+      "changed_existing": [
+        "DispatchReceipt",
+        "_Flight",
+        "_facts",
+        "dispatch_fictional_attempt"
+      ],
+      "added": [
+        "require_fictional_source_observation"
+      ],
+      "removed": []
+    }
+  },
+  "static_checks": {
+    "syntax_parsed_only": [
+      "exchange/inference-stage-acceptance-2026-09-20/candidate01/completion.py",
+      "exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py",
+      "exchange/inference-stage-acceptance-2026-09-20/candidate01/composition.py",
+      "exchange/inference-stage-acceptance-2026-09-20/candidate01/runs.py"
+    ],
+    "target_imports": false,
+    "sql_executed": false,
+    "tests_executed": false,
+    "writer_insert_parameter_counts": [
+      {
+        "table": "INSERT INTO spine.ai_runs",
+        "placeholders": 20,
+        "tuple_values": 20
+      },
+      {
+        "table": "INSERT INTO spine.event_staging",
+        "placeholders": 6,
+        "tuple_values": 6
+      }
+    ],
+    "selected_0131_view_definition_owner_options_comment_exact": true,
+    "known_view_grants": [
+      "0028:spine_console_reader SELECT",
+      "0116:spine_app SELECT"
+    ],
+    "no_cascade": true
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/INTERFACE.md",
+      "bytes": 3743,
+      "sha256": "7da6b486f0815cd266c38fb61bdf24fabe1838989e636549547880c0080c438a"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/README.md",
+      "bytes": 7665,
+      "sha256": "a39e3228c96ad25a13ed7dba736eadd6fd80f10ad42812a26ecb92b10987862f"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/composition.patch",
+      "bytes": 7685,
+      "sha256": "0b5bd93eabe41b30c79b783d753d62438dcf086383bcdff2b2b842477fca6766"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/runs.patch",
+      "bytes": 5193,
+      "sha256": "bbc389c53a0867692441cf6e80c21fc928a309cddb86dd88e4ec82d0960c7f7f"
+    }
+  ],
+  "sql_order": "Existing selected capture/pass and qualification/attempt v5 plus dispatch schema first; append this unnumbered schema and separately reviewed ordinary-role fixture. No migration-number claim.",
+  "limits": [
+    "No accepted-dependency DAG/structural U5 producer; current helper accepts only U1 on an open same pass.",
+    "No worker/pipeline/late-safety/spend consumer integration.",
+    "SQL structural/currentness checks do not authenticate real wire/output or protected captured prose.",
+    "Full execution selection and SQL runtime syntax qualification remain required."
+  ]
+}

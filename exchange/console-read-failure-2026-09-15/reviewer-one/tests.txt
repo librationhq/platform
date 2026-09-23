@@ -1,0 +1,30 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-read-failure-2026-09-15/reviewer-one/candidate/web
+
+ ✓ src/console/ConsoleReadFailure.test.tsx > dispatch rejects malformed evidence without absence or decoder-body claims 76ms
+ ✓ src/console/ConsoleReadFailure.test.tsx > dispatch rejects undecodable evidence without absence or decoder-body claims 9ms
+ ✓ src/console/ConsoleReadFailure.test.tsx > dispatch keeps a valid empty list distinct from failed validation 10ms
+ ✓ src/console/IndependentReadErrors.test.tsx > dispatch current401 revokes before an unread body without borrowing the new parser error 30ms
+ ✓ src/console/IndependentReadErrors.test.tsx > dispatch late decode rejection cannot overwrite a replacement session's valid empty read 67ms
+ ✓ src/console/ConsoleReadFailure.test.tsx > escalations rejects malformed evidence without absence or decoder-body claims 6ms
+ ✓ src/console/ConsoleReadFailure.test.tsx > escalations rejects undecodable evidence without absence or decoder-body claims 6ms
+ ✓ src/console/ConsoleReadFailure.test.tsx > escalations keeps a valid empty list distinct from failed validation 4ms
+ ✓ src/console/ConsoleReadFailure.test.tsx > quarantine rejects malformed evidence without absence or decoder-body claims 5ms
+ ✓ src/console/ConsoleReadFailure.test.tsx > quarantine rejects undecodable evidence without absence or decoder-body claims 5ms
+ ✓ src/console/ConsoleReadFailure.test.tsx > quarantine keeps a valid empty list distinct from failed validation 5ms
+ ✓ src/console/IndependentReadErrors.test.tsx > dispatch still presents a declared non-success server reason as a server reason 53ms
+ ✓ src/console/IndependentReadErrors.test.tsx > dispatch keeps its previous outer-container acceptance with unrelated surplus data 6ms
+ ✓ src/console/IndependentReadErrors.test.tsx > contact current401 revokes before an unread body without borrowing the new parser error 6ms
+ ✓ src/console/IndependentReadErrors.test.tsx > contact late decode rejection cannot overwrite a replacement session's valid empty read 58ms
+ ✓ src/console/IndependentReadErrors.test.tsx > contact still presents a declared non-success server reason as a server reason 8ms
+ ✓ src/console/IndependentReadErrors.test.tsx > contact keeps its previous outer-container acceptance with unrelated surplus data 3ms
+ ✓ src/console/IndependentReadErrors.test.tsx > quarantine current401 revokes before an unread body without borrowing the new parser error 6ms
+ ✓ src/console/IndependentReadErrors.test.tsx > quarantine late decode rejection cannot overwrite a replacement session's valid empty read 58ms
+ ✓ src/console/IndependentReadErrors.test.tsx > quarantine still presents a declared non-success server reason as a server reason 6ms
+ ✓ src/console/IndependentReadErrors.test.tsx > quarantine keeps its previous outer-container acceptance with unrelated surplus data 4ms
+
+ Test Files  2 passed (2)
+      Tests  21 passed (21)
+   Start at  03:37:59
+   Duration  1.19s (transform 235ms, setup 0ms, import 456ms, tests 436ms, environment 1.09s)
+

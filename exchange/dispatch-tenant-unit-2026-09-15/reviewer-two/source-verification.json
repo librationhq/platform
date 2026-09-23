@@ -1,0 +1,34 @@
+{
+  "manifest_sha256": "6e915a77f357fa886ecf929790d3ead7a4927bc8e570fff93a8ca15f840516d2",
+  "selected": 60,
+  "compiled_python": 57,
+  "unchanged_parent_targets": 57,
+  "new_targets": [
+    "packages/spine/tests/test_dispatch_transactions.py"
+  ],
+  "patch": {
+    "sha256": "20b6b6b4a5f5b4e75e69f4c18bba2f61967dbc31a083f645368805227df27d3e",
+    "exit": 0,
+    "stdout": "patching file 'packages/spine/api/console_api.py'\npatching file 'packages/spine/tests/test_console_dispatch.py'\npatching file 'packages/spine/tests/test_dispatch_transactions.py'\n",
+    "stderr": "",
+    "zero_fuzz_offset": true
+  },
+  "sole_production_function_change": "_dispatch_review_or_act",
+  "fixture_statement_extraction_ast_exact": true,
+  "other_original_test_asts_unchanged": true,
+  "maker_evidence_bindings_verified": 25,
+  "evidence_manifest_sha256": "df308ea3c961a9a450e400f6cc282b61a1dbc23ad73b4b005eeea3390dedfd61",
+  "own_artifacts": {
+    "probes.py": "211ccb0d1eb16f33aa788bae3367a5d7d88d931a3958b24e2c452c8350da5d1b",
+    "run.py": "dc4107409e9b18bd1338f6bbde40c9909a8c102f04993241874ccc91c2864c39",
+    "run_env.py": "b066705adf85884affd1e8ea72468e94ce41747d6cbdd9c4592be4db057f27ad",
+    "actual01/results.json": "d9fea4e7b5c07dc1822effd3f42353509f4c0be26ea91fcaa6f5a4150bf768d4",
+    "actual01/tests.txt": "9eb1cd71550893589c20d269cd3f5c160f158da5958870df3cd471c025c8409c",
+    "actual01/inputs.json": "a90dd49375e6ab651146390f942281f84d8acb004eb6c1ac9d5aa0a01df75397",
+    "actual01/runtime-sources.json": "33342a27c7dab2cd2a091f4c177a1c48dda0b652cebc143880b8b9c6b2bb3066",
+    "discovery_probe.py": "a3ed27e27beb26197e6c0140d45c3e903cbf6b2492eefa715e615bd13016e4bd",
+    "discovery.json": "3e8f2b08fe590b72de0d442c16c8f62d470e7247c972a9a043f6a06235093af8",
+    "discovery.txt": "554c95dfc014cbf7c9b84edda8d875c7abb2e81c391f3316fca661dbe4595100",
+    "discovery.log": "ab532ae0b2a21460cd5427d6280509c063958a5c93242bbb07e0b0eacd7e7431"
+  }
+}

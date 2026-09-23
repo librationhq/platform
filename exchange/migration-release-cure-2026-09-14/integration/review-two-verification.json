@@ -1,0 +1,57 @@
+{
+  "patch_sha256": "e339425e7b555bebf832712a09673f3a14f335f30e09ad08555785843eda25cf",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "selection": [
+    "test_encoded_direct_parsing_control_cannot_escape_transaction",
+    "test_quoted_unicode_comments_crlf_and_escape_strings_preserve_values_and_hash",
+    "test_parser_defaults_are_bound_with_utf8_and_real_escape_strings",
+    "test_session_lock_excludes_contenders_before_and_between_commits",
+    "test_client_death_before_and_after_commit_preserves_recoverable_prefix"
+  ],
+  "checks": {
+    "exact_patch_apply_and_reconstruction": true,
+    "existing_discovery_once_in_partition": [
+      [
+        "test_migration_release"
+      ],
+      [],
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "reconstructed": {
+    "infra/migrate.sh": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+    "infra/migrate.py": "c6d60cbd27f1cf0803e63234be7561b003f0279c1453e0520859fe65331946af",
+    "packages/spine/tests/test_migration_release.py": "f4df02c407d20eab9b08bb768e160a943af7c5b9397c17c6d20ae05f54aeba14"
+  },
+  "selection_exit_code": 0,
+  "selection_capture_sha256": "4c9a0ffaf1e8bf59c8362a3067e942c8e18e00dfe595fcb8e499973a7133922d",
+  "cancellation": {
+    "owned_container": "spine-release-test-806937aeead84417ad084fe0ecc3cb21",
+    "owner_label": "806937aeead84417ad084fe0ecc3cb21",
+    "child_exit_code": -9,
+    "survivor_running": true,
+    "current_sweep_command_captured_not_dispatched": [
+      [
+        "docker",
+        "rm",
+        "-f",
+        "-v",
+        "spine-intake-test-pg-1"
+      ]
+    ],
+    "owned_container_addressed_by_current_sweep": false,
+    "runtime": {
+      "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+      "network": "none",
+      "ports": {},
+      "binds": null,
+      "memory": 1073741824
+    },
+    "child_output": "migration-release: spine-release-test-806937aeead84417ad084fe0ecc3cb21 sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit\n",
+    "reviewer_exact_cleanup_exit_code": 0
+  },
+  "overlay_removed": true
+}

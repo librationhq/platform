@@ -1,0 +1,7 @@
+PASS: ordinary metadata role
+
+PASS: pending supersession
+PASS: exact-origin publication
+
+PASS: first-only pending
+

@@ -1,0 +1,6 @@
+AUTHORITY_OBSERVATION {"fresh_retry_committed": true, "kind": "partial_savepoint_refusal", "sqlstate": "PX966"}
+AUTHORITY_OBSERVATION {"kind": "outer_commit_refusal", "retry_committed": true, "returned_before_failure": true, "sqlstate": "PX967"}
+AUTHORITY_OBSERVATION {"blockers": [1123], "kind": "blocked", "owner_pid": 1123, "query_prefix": "SELECT spine.enter_case_security_admission(", "schedule": "same_head", "ungranted_locks": [["transactionid", "ShareLock"]], "wait_event": "transactionid", "waiting_pid": 1126}
+AUTHORITY_OBSERVATION {"blockers": [1132], "kind": "blocked", "owner_pid": 1132, "query_prefix": "SELECT spine.enter_case_security_admission(", "schedule": "operator_revocation", "ungranted_locks": [["transactionid", "ShareLock"]], "wait_event": "transactionid", "waiting_pid": 1133}
+AUTHORITY_OBSERVATION {"blockers": [1139], "kind": "blocked", "owner_pid": 1139, "query_prefix": "SELECT spine.enter_case_security_admission(", "schedule": "graph_change", "ungranted_locks": [["transactionid", "ShareLock"]], "wait_event": "transactionid", "waiting_pid": 1140}
+AUTHORITY_OBSERVATION {"kind": "operator_lock_available_during_source_wait", "publisher_pid": 1140}

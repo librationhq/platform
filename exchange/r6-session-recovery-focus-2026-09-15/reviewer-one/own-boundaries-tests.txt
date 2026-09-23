@@ -1,0 +1,48 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/reviewer-one/candidate/web
+
+ ✓ src/console/reviewer-session-boundaries.test.tsx > two reload events in one React batch produce exactly one new identity read 113ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > batched native form-submit events are synchronously fenced through delayed identity decoding 43ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > reload body valid does not resurrect an outside focus claim removed during decoding 30ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > reload body invalid does not resurrect an outside focus claim removed during decoding 33ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > reload body decode-error does not resurrect an outside focus claim removed during decoding 28ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > re-entering the retained reload before settlement creates current ownership rather than a permanent old claim 27ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > login identity body invalid transfers the most recently focused form field to recovery without admission 30ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > login identity body decode-error transfers the most recently focused form field to recovery without admission 29ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > retired410 body settlement cannot reclaim an outside node removed after login focus was relinquished 83ms
+ ✓ src/console/reviewer-session-boundaries.test.tsx > late decoded identity from a removed Shell cannot replace or focus its newly signed-out successor 20ms
+ × src/console/reviewer-session-boundaries.test.tsx > an unknown campus act remains locked through child401, reload401 and successful form readmission 98ms
+   → expected <button type="submit" …(2)></button> to be <span tabindex="-1" class="meta"></span> // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/reviewer-session-boundaries.test.tsx > an unknown campus act remains locked through child401, reload401 and successful form readmission
+AssertionError: expected <button type="submit" …(2)></button> to be <span tabindex="-1" class="meta"></span> // Object.is equality
+
+- Expected
++ Received
+
+- <span
+-   class="meta"
+-   tabindex="-1"
++ <button
++   aria-disabled="true"
++   class="fill"
++   type="submit"
+  >
+-   Example Campus · Fiction Operator
+- </span>
++   Signing in…
++ </button>
+
+ ❯ src/console/reviewer-session-boundaries.test.tsx:42:663
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 passed (11)
+   Start at  01:48:17
+   Duration  1.49s (transform 176ms, setup 0ms, import 325ms, tests 535ms, environment 526ms)
+

@@ -1,0 +1,31 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-http-integration-2026-09-15/web-v3
+
+stdout | src/ReportHttp.test.tsx > receives an affirmative-only report through the actual HTTP adapter
+R3_HTTP_OBSERVATION {"run_id":"6ba77fb7-3980-4c9b-86d1-47dce1c5004b","label":"affirmative-only","call":1,"request_id":"35f1192f-0262-4ae9-8e10-b0d337c0b99a","receipt_id":"0c4e7a96-0c90-4e32-985b-b261566a016c","report_id":"324d8a99-5f94-46f9-ad85-4e962895541a","card_id":"7df5d5bd-33a2-4d5f-bc87-63acc28f617b","admission_state":"admitted"}
+
+ ✓ src/ReportHttp.test.tsx > receives an affirmative-only report through the actual HTTP adapter 256ms
+stdout | src/ReportHttp.test.tsx > recovers a lost accepted response with the same actual receipt
+R3_HTTP_OBSERVATION {"run_id":"6ba77fb7-3980-4c9b-86d1-47dce1c5004b","label":"lost-response","call":1,"request_id":"46c31155-779d-43ed-86fb-6c0330a8e92e","receipt_id":"cdd35b66-aa28-4aa0-a2e4-be2ef1c5dbde","report_id":"7f924516-13c6-4077-aa88-711a6028f54d","card_id":"ad8d33e8-3e62-473e-8eb9-73e8be86baa4","admission_state":"admitted"}
+
+stdout | src/ReportHttp.test.tsx > recovers a lost accepted response with the same actual receipt
+R3_HTTP_OBSERVATION {"run_id":"6ba77fb7-3980-4c9b-86d1-47dce1c5004b","label":"lost-response","call":2,"request_id":"46c31155-779d-43ed-86fb-6c0330a8e92e","receipt_id":"cdd35b66-aa28-4aa0-a2e4-be2ef1c5dbde","report_id":"7f924516-13c6-4077-aa88-711a6028f54d","card_id":"ad8d33e8-3e62-473e-8eb9-73e8be86baa4","admission_state":"admitted"}
+
+stdout | src/ReportHttp.test.tsx > preserves two deliberate submissions despite identical narrative
+R3_HTTP_OBSERVATION {"run_id":"6ba77fb7-3980-4c9b-86d1-47dce1c5004b","label":"separate-identical","call":1,"request_id":"3ffb726a-24ea-430a-9dfa-2f0adebb8cd1","receipt_id":"668c011b-8eb8-45e9-8b15-b54e2fbb52a7","report_id":"cc9075af-3227-48f1-ad2d-c2699d500ab0","card_id":"f6a093a6-609c-4736-9f6b-93bbea80b4d7","admission_state":"admitted"}
+
+ ✓ src/ReportHttp.test.tsx > recovers a lost accepted response with the same actual receipt 173ms
+stdout | src/ReportHttp.test.tsx > preserves two deliberate submissions despite identical narrative
+R3_HTTP_OBSERVATION {"run_id":"6ba77fb7-3980-4c9b-86d1-47dce1c5004b","label":"separate-identical","call":2,"request_id":"1384324b-7bdd-4090-ad77-d293f0bca316","receipt_id":"2dc7b467-db92-4d1c-bbb6-e6e37684bfe7","report_id":"82f6a80f-eb76-4afd-ac59-61848190e70d","card_id":"8594bc3f-80f4-430a-aa58-826dc60944e2","admission_state":"admitted"}
+
+stdout | src/ReportHttp.test.tsx > submits affirmative whitespace through the actual API as one empty narrative
+R3_HTTP_OBSERVATION {"run_id":"6ba77fb7-3980-4c9b-86d1-47dce1c5004b","label":"affirmative-whitespace","call":1,"request_id":"e0c0be30-2ffe-473c-904b-3e541e4960d6","receipt_id":"2d773fe8-88ed-46b6-8331-498148902fc6","report_id":"8fdfe103-897b-49f5-ab3c-3f6abbe1541f","card_id":"9bcea7c3-009b-4802-b6fd-c43ac123cc82","admission_state":"admitted"}
+
+ ✓ src/ReportHttp.test.tsx > preserves two deliberate submissions despite identical narrative 168ms
+ ✓ src/ReportHttp.test.tsx > submits affirmative whitespace through the actual API as one empty narrative 79ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  16:32:54
+   Duration  1.47s (transform 37ms, setup 0ms, import 129ms, tests 690ms, environment 564ms)
+

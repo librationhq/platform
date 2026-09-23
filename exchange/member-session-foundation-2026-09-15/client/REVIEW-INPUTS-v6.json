@@ -1,0 +1,66 @@
+{
+  "inputs": {
+    "src/ReportPage.tsx": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/src/ReportPage.tsx",
+      "sha256": "4fdd82b6e1edfc74c813a17b297e96bcd3336c5143f791afebebed656aae577f"
+    },
+    "src/reportSubmission.ts": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/src/reportSubmission.ts",
+      "sha256": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45"
+    },
+    "src/ReportPage.test.tsx": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/src/ReportPage.test.tsx",
+      "sha256": "ca952415a5ff2e93ef4a53d6e979d5273a1559690199571905e1c4f68a8e5d52"
+    },
+    "src/ReportLifecycle.test.ts": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/src/ReportLifecycle.test.ts",
+      "sha256": "d476c7c9e8ef3c22194ef473a6a67382274506dcafe007211bdaa6d582608743"
+    },
+    "src/ReportSession.test.ts": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/src/ReportSession.test.ts",
+      "sha256": "d3c5aeaebc33fdbb8db074800f377a02547aa6c8a014ae45b3982c54967a313d"
+    },
+    "src/reportSession.ts": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/src/reportSession.ts",
+      "sha256": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc"
+    },
+    "src/memberReporting.ts": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/src/memberReporting.ts",
+      "sha256": "719863ffd8b21beb18a961aae686e54130ab02e14f8eaa8af0a6890b88e21ecf"
+    },
+    "src/MemberReporting.test.ts": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/src/MemberReporting.test.ts",
+      "sha256": "2deb98d458c0a56a11b998ed9a3c8a8001b7e5e134b5470c4c5f0ee65761c4cb"
+    },
+    "src/MemberReport.tsx": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/src/MemberReport.tsx",
+      "sha256": "117c7f375c30dae71949868caab90bb276a283936e2c523fb792e4f39f8acc48"
+    },
+    "src/MemberReport.test.tsx": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/src/MemberReport.test.tsx",
+      "sha256": "6914c24d62d8bd878240314bde7a54cbe4fa4284eee235f0e309faec208027fb"
+    },
+    "vitest.config.mts": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/vitest.config.mts",
+      "sha256": "f373101ccfb3fb17936e7b16c894cd2e0e62a9a59755c88a49e40b7b96af8a61"
+    },
+    "tsconfig.json": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/tsconfig.json",
+      "sha256": "27164f3e2428ea71cd98568a583e8b3c16fae0025cc0539359870d6cb5f5fd25"
+    },
+    "package.json": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/package.json",
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+    },
+    "router": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/files/web/src/router.tsx",
+      "sha256": "4cb466d63bc29bc0156a903982e034eee3dd44fe7ac55fe21edd8c889a875275"
+    },
+    "runner": {
+      "path": "exchange/member-session-foundation-2026-09-15/client/run_checks.py",
+      "sha256": "0ea71a91ffe89ee31f97056118707305b63515b378c9b6a8288e0787b598f95b"
+    }
+  },
+  "tested_result": "exchange/member-session-foundation-2026-09-15/client/candidate06/results.json",
+  "limits": "Router is source-prepared only; candidate06 excludes route-tree qualification. Tests are stubbed HTTP/jsdom, not native browser."
+}

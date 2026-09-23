@@ -1,0 +1,16 @@
+{
+  "questions": [
+    {
+      "title": "D12 \u2014 Which supported hosting direction should replace the paused App Runner plan? AWS closed App Runner to new customers on April 30; existing customer eligibility is unknown. I recommend standard ECS/Fargate managed through OpenTofu, retaining AWS/Ohio/RDS and one qualified ARM64 application image for the API and both workers. Private tasks, public HTTPS ingress and one NAT give a fictional core forecast of $120.56 per 730-hour month; $175 is a planning allowance, not a cap or spending approval, and excludes vendor costs and taxes. Second-best is ECS Express Mode for the API: less orchestration code, but customized networking and release settings need explicit ownership to prevent conflicting changes. Full tradeoffs and reversibility: [hosting proposal](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/gate-a-infrastructure-preparation-2026-09-14/INFRASTRUCTURE-DECISION.md>); [cost assumptions](</Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/gate-a-infrastructure-preparation-2026-09-14/COST-FORECAST.md>). This selects direction only; exact reserved amendments, privileged setup, spending, secrets and Gate A go remain yours. Which direction do you adopt?",
+      "options": [
+        "Adopt standard ECS/Fargate (Recommended)",
+        "Adopt ECS Express Mode for the API"
+      ]
+    }
+  ],
+  "status": "Prepared for AskUserTool; no answer or authority inferred.",
+  "candidate_sha256": {
+    "INFRASTRUCTURE-DECISION.md": "a64c5181534d1d0707b18fd8305757b8b6a9dd5e35d63affe87ae2fc0adcac86",
+    "COST-FORECAST.md": "65b9e4cda60659587b582b7dc0f65d1cb193ef413209309554c9585fb201911c"
+  }
+}

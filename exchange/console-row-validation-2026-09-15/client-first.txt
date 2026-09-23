@@ -1,0 +1,325 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-row-validation-2026-09-15/candidate/web
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ❯ src/console/Escalations.test.tsx (104 tests | 6 failed) 7650ms
+     × flags the high-need row with the amber attention register 1018ms
+     × does NOT flag an ordinary unreached row — loud is EARNED 1008ms
+     × NAMES the person — the §11-A26 departure, the machine voice 1004ms
+     × NEVER takes the alarm register — a person unreached is not breakage 1004ms
+     × carries the reason in words (DON'T 5) and the notice context 1003ms
+     × speaks the THIRD reason in HIS words — the bare token is gone (A35) 1002ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > flags the high-need row with the amber attention register
+AssertionError: expected null to be truthy
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Unreached — the last inch"[39m
+          [33mclass[39m=[32m"escalations"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escrefused"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtabindex[39m=[32m"-1"[39m
+          [36m>[39m
+            [36m<b>[39m
+              [0mthe last inch could not be read from this seat[0m
+            [36m</b>[39m
+            [0m — the response could not be verified[0m
+          [36m</p>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected:
+true
+
++ Received:
+null
+
+ ❯ src/console/Escalations.test.tsx:134:18
+    132|     const high = await waitFor(() => {
+    133|       const el = container.querySelector('.esc.high')
+    134|       expect(el).toBeTruthy()
+       |                  ^
+    135|       return el!
+    136|     })
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > does NOT flag an ordinary unreached row — loud is EARNED
+AssertionError: expected null to be truthy
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Unreached — the last inch"[39m
+          [33mclass[39m=[32m"escalations"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escrefused"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtabindex[39m=[32m"-1"[39m
+          [36m>[39m
+            [36m<b>[39m
+              [0mthe last inch could not be read from this seat[0m
+            [36m</b>[39m
+            [0m — the response could not be verified[0m
+          [36m</p>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected:
+true
+
++ Received:
+null
+
+ ❯ src/console/Escalations.test.tsx:148:65
+    146|   it('does NOT flag an ordinary unreached row — loud is EARNED', async…
+    147|     const { container } = await withEscalations(data)
+    148|     await waitFor(() => expect(container.querySelector('.esc')).toBeTr…
+       |                                                                 ^
+    149|     const ordinary = [...container.querySelectorAll('.esc')].find(
+    150|       (el) => el.textContent!.includes('esc-ordinary'))!
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NAMES the person — the §11-A26 departure, the machine voice
+AssertionError: expected null to be truthy
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Unreached — the last inch"[39m
+          [33mclass[39m=[32m"escalations"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escrefused"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtabindex[39m=[32m"-1"[39m
+          [36m>[39m
+            [36m<b>[39m
+              [0mthe last inch could not be read from this seat[0m
+            [36m</b>[39m
+            [0m — the response could not be verified[0m
+          [36m</p>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected:
+true
+
++ Received:
+null
+
+ ❯ src/console/Escalations.test.tsx:160:51
+    158|     const { container } = await withEscalations(data)
+    159|     await waitFor(() =>
+    160|       expect(container.querySelector('.esccard')).toBeTruthy())
+       |                                                   ^
+    161|     // a last-inch task cannot be an aggregate — the human must know W…
+    162|     // ref is machine identity, so it rides the mono voice (§3.1).
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NEVER takes the alarm register — a person unreached is not breakage
+AssertionError: expected null to be truthy
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Unreached — the last inch"[39m
+          [33mclass[39m=[32m"escalations"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escrefused"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtabindex[39m=[32m"-1"[39m
+          [36m>[39m
+            [36m<b>[39m
+              [0mthe last inch could not be read from this seat[0m
+            [36m</b>[39m
+            [0m — the response could not be verified[0m
+          [36m</p>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected:
+true
+
++ Received:
+null
+
+ ❯ src/console/Escalations.test.tsx:172:52
+    170|     const { container } = await withEscalations(data)
+    171|     await waitFor(() =>
+    172|       expect(container.querySelector('.esc.high')).toBeTruthy())
+       |                                                    ^
+    173|     // §2.3/§7.3, DON'T 2: alarm is truth-of-breakage ONLY. Nothing br…
+    174|     expect(container.querySelector('.breakage')).toBeNull()
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > carries the reason in words (DON'T 5) and the notice context
+AssertionError: expected null to be truthy
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Unreached — the last inch"[39m
+          [33mclass[39m=[32m"escalations"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escrefused"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtabindex[39m=[32m"-1"[39m
+          [36m>[39m
+            [36m<b>[39m
+              [0mthe last inch could not be read from this seat[0m
+            [36m</b>[39m
+            [0m — the response could not be verified[0m
+          [36m</p>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected:
+true
+
++ Received:
+null
+
+ ❯ src/console/Escalations.test.tsx:181:51
+    179|     const { container } = await withEscalations(data)
+    180|     await waitFor(() =>
+    181|       expect(container.querySelector('.esccard')).toBeTruthy())
+       |                                                   ^
+    182|     // the survives-suppression reason, as a sentence — never the bare…
+    183|     expect(container.textContent).toContain('obligation survives the s…
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > speaks the THIRD reason in HIS words — the bare token is gone (A35)
+AssertionError: expected null to be truthy
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Unreached — the last inch"[39m
+          [33mclass[39m=[32m"escalations"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escrefused"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtabindex[39m=[32m"-1"[39m
+          [36m>[39m
+            [36m<b>[39m
+              [0mthe last inch could not be read from this seat[0m
+            [36m</b>[39m
+            [0m — the response could not be verified[0m
+          [36m</p>[39m
+        [36m</section>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected:
+true
+
++ Received:
+null
+
+ ❯ src/console/Escalations.test.tsx:207:18
+    205|     const why = await waitFor(() => {
+    206|       const el = container.querySelector('.escwhy')
+    207|       expect(el).toBeTruthy()
+       |                  ^
+    208|       return el!
+    209|     })
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed | 18 passed (19)
+      Tests  6 failed | 610 passed (616)
+   Start at  04:01:30
+   Duration  9.32s (transform 2.14s, setup 0ms, import 5.75s, tests 35.23s, environment 13.52s)
+

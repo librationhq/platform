@@ -1,0 +1,104 @@
+["rg", "-n", "did_not_go|claims_read|honesty", "web/src", "packages/spine/console", "packages/spine/api", "--glob", "*.ts", "--glob", "*.tsx", "--glob", "*.py"]
+packages/spine/console/dispatch_read.py:113:    #: anything physical fired (§5.6a's honesty ceiling, applied to staff).
+packages/spine/api/app.py:243:    SMS webhook's own honesty): anything that can reach this port can
+packages/spine/api/app.py:1192:    came back. A liveness check that amplifies an outage is not honesty.
+packages/spine/console/notice_read.py:46:`claims_read` is True for exactly one state — `confirmed_read` — and the
+packages/spine/console/notice_read.py:47:0006 `delivery_honesty_ceiling` CHECK forbids that state on any channel but
+packages/spine/console/notice_read.py:104:#: only exist on `in_app`/`push`/`voice`, so `claims_read` cannot lie on a
+packages/spine/console/notice_read.py:115:    """`(honesty, claims_read)` for one delivery rung — the whole honesty
+packages/spine/console/notice_read.py:120:        return "did_not_go", False
+packages/spine/console/notice_read.py:142:    honesty classed and NO recipient identity on it (the module docstring
+packages/spine/console/notice_read.py:151:    #: `confirmed` · `presumed` · `did_not_go`. The surface picks §5.6's
+packages/spine/console/notice_read.py:153:    honesty: Literal["confirmed", "presumed", "did_not_go"]
+packages/spine/console/notice_read.py:158:    claims_read: bool
+packages/spine/console/notice_read.py:413:        honesty, claims_read = _classify(d["state"])
+packages/spine/console/notice_read.py:416:            honesty=honesty, claims_read=claims_read))
+packages/spine/api/console_api.py:474:    #: *"unconfigured honesty preserved until his funded key lands"*), and a
+packages/spine/api/console_api.py:1581:    third door called *the gravest honesty gap any door had found*, because
+web/src/console/CaseRoom.test.tsx:41:        honesty: 'confirmed', claims_read: true },
+web/src/console/CaseRoom.test.tsx:43:        honesty: 'presumed', claims_read: false },
+web/src/console/CaseRoom.test.tsx:45:        honesty: 'did_not_go', claims_read: false },
+web/src/console/CaseRoom.test.tsx:47:        honesty: 'did_not_go', claims_read: false },
+web/src/console/CaseRoom.test.tsx:54:    // answers with, not a shape invented here (the fixture-honesty rule).
+web/src/console/CaseRoom.test.tsx:142:    // has no artifact to read them out of (the fixture-honesty rule).
+web/src/console/CaseRoom.test.tsx:201:    // proving the variant is gated on the wire's `claims_read`, not on taste.
+web/src/console/CaseRoom.test.tsx:253:    // for — the contract is `honesty`, not the state name — to exercise the
+web/src/console/CaseRoom.test.tsx:261:        honesty: 'did_not_go', claims_read: false },
+web/src/console/CaseRoom.tsx:50: *  surface (the fixture-honesty rule `Ledger.tsx` states). */
+web/src/console/CaseRoom.tsx:55:  honesty: 'confirmed' | 'presumed' | 'did_not_go'
+web/src/console/CaseRoom.tsx:58:  claims_read: boolean
+web/src/console/CaseRoom.tsx:234:/** The delivery-honesty panel (§5.6 L399-403) — a required fixture of any
+web/src/console/CaseRoom.tsx:237:  const rungs = n.deliveries.filter((d) => d.honesty !== 'did_not_go')
+web/src/console/CaseRoom.tsx:238:  const fates = n.deliveries.filter((d) => d.honesty === 'did_not_go')
+web/src/console/CaseRoom.tsx:242:          read `Delivery` until the sitting; L399 draws `Delivery honesty` and
+web/src/console/CaseRoom.tsx:243:          §5.6 leans on that name TWICE — *"the delivery-honesty panel … a
+web/src/console/CaseRoom.tsx:246:          `delivery_honesty_ceiling` CHECK (L469), which is a DB identifier
+web/src/console/CaseRoom.tsx:254:      <div className="kicker">Delivery honesty</div>
+web/src/console/CaseRoom.tsx:263:          // THE VARIANT IS GATED ON `claims_read`, the wire-proven boolean —
+web/src/console/CaseRoom.tsx:267:          variant={d.claims_read ? 'confirmed' : 'presumed'}
+web/src/console/CaseRoom.tsx:289:          tier={d.claims_read
+web/src/console/Holds.tsx:111: *  (the siblings' fixture-honesty rule). */
+web/src/console/Entry.tsx:4:// the honesty grammar the whole case-room is built on. Two lines: `.said`
+web/src/console/ConsoleShell.tsx:44:// the fixture's dishonesty in another form.
+web/src/console/Escalations.tsx:58: *  surface (the fixture-honesty rule `CaseRoom.tsx`/`Ledger.tsx` state). */
+web/src/console/Dispatch.tsx:79: *  surface (the siblings' fixture-honesty rule). */
+web/src/console/Holds.test.tsx:34:/** The whole contract, all four clauses holding — the fixture-honesty rule:
+web/src/ReportPage.tsx:5:// queued-banner mortality honesty (W2-A1: a browser tab is not durable
+web/src/console/Storm.test.tsx:7: *  the amber admission. Plus: the whole-page honesty (banner verbatim,
+
+["rg", "-n", "\\bfailed\\b", "packages/spine/notify", "--glob", "*.py"]
+packages/spine/notify/sms.py:14:    delivery is `failed`; nothing may dress it as delivered.
+packages/spine/notify/email.py:18:webhook, where a bounce can also DEMOTE the row back to `failed`.
+packages/spine/notify/compose.py:253:    # **`<=`, NOT `<` — my own justification failed at the boundary.**
+packages/spine/notify/dispatch.py:1025:                f"outbox {outbox_id!r} failed the compare-and-proceed "
+packages/spine/notify/provider.py:17:    delivery is `failed`; nothing may dress it as delivered.
+packages/spine/notify/restore_reach.py:35:NEEDS ONE.** A send the provider REFUSED at the wire (`sending → failed`,
+packages/spine/notify/restore_reach.py:42:derivation reads the refusal itself (a `failed` row) as a CLOSED channel;
+packages/spine/notify/restore_reach.py:46:**AND ITS TWIN, R6 FLAG 5:** *"a hard-failed SMS fast-paths"*. A carrier
+packages/spine/notify/restore_reach.py:47:DLR that demotes `gateway_accepted → failed` (`send.py:946`) is the same
+packages/spine/notify/restore_reach.py:50:is going to reach that way. `failed` is the state that means dead, and it
+packages/spine/notify/restore_reach.py:59:(`gateway_accepted`/`carrier_delivered`/`confirmed_read`) or `failed`, and
+packages/spine/notify/restore_reach.py:60:`failed` now fast-paths. The 30 stays ratified and stays read (a missing
+packages/spine/notify/restore_reach.py:108:accepted and only a carrier DLR demotion (`gateway_accepted → failed`)
+packages/spine/notify/restore_reach.py:246:#:   * `state = 'failed'` — the channel is DEAD. R6's flag 2 (the wire
+packages/spine/notify/restore_reach.py:248:#:     (a carrier/ESP DLR failed it after accept) are the same fact here,
+packages/spine/notify/restore_reach.py:249:#:     and `failed` is measured-terminal: 0070's edge list gives it no
+packages/spine/notify/restore_reach.py:260:_CLOSED = ("(d.state = 'failed' OR (d.accepted_at IS NOT NULL "
+packages/spine/notify/restore_reach.py:404:    someone whose SMS failed but whose mail server accepted the message
+packages/spine/notify/restore_reach.py:448:            "  bool_or(d.state = 'failed'), "
+packages/spine/notify/send.py:20:     `failed` on a clean refusal, `outcome_ambiguous` on a transport
+packages/spine/notify/send.py:472:    outcomes. Returns `{notice_id, accepted, failed, ambiguous, deferred,
+packages/spine/notify/send.py:480:    `accepted`/`failed`/`ambiguous` count ROWS driven to the wire NOW;
+packages/spine/notify/send.py:885:    counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0,
+packages/spine/notify/send.py:949:            counts["failed"] += 1
+packages/spine/notify/send.py:951:                  delivery_id=delivery_id, expect="sending", to="failed",
+packages/spine/notify/send.py:1212:#: invented here: `delivered`/`failed` are the ratified DLR words this
+packages/spine/notify/send.py:1225:#:   * `dispatched → failed` — it bounced before any MX ever accepted it;
+packages/spine/notify/send.py:1226:#:   * `gateway_accepted → failed` — the ASYNC bounce, which is what the
+packages/spine/notify/send.py:1239:#: ruling 5), and the row lands `failed` down its own ratified edge. It
+packages/spine/notify/send.py:1266:#: ("sms","failed","failed") are absent, so a duplicate carrier DLR takes
+packages/spine/notify/send.py:1273:    ("sms", "failed", "gateway_accepted"): "failed",
+packages/spine/notify/send.py:1276:    ("email", "failed", "dispatched"): "failed",
+packages/spine/notify/send.py:1277:    ("email", "failed", "gateway_accepted"): "failed",
+packages/spine/notify/send.py:1278:    ("email", "failed", "failed"): "failed",
+packages/spine/notify/send.py:1279:    ("email", "complaint", "dispatched"): "failed",
+packages/spine/notify/send.py:1280:    ("email", "complaint", "gateway_accepted"): "failed",
+packages/spine/notify/send.py:1281:    ("email", "complaint", "failed"): "failed",
+packages/spine/notify/send.py:1338:    """The PROVIDER's half (webhook-shaped): `delivered` or `failed` for a
+packages/spine/notify/send.py:1352:    **A HARD BOUNCE LANDS AT `failed` WITH ITS DETAIL AND WRITES NO
+packages/spine/notify/send.py:1355:    failed + endpoint suppression, soft → failed + detail and retryable,
+packages/spine/notify/send.py:1361:    (detail 'dlr:failed'), and no address is retired on a guess.
+packages/spine/notify/send.py:1368:    and the row moves to `failed` down its own ratified edge, detail
+packages/spine/notify/send.py:1375:    bounce already parked the row at `failed`. THE BAND STILL OVERRIDES
+packages/spine/notify/send.py:1396:    `gateway_accepted → failed`, the ratified async-bounce edge), or the
+packages/spine/notify/send.py:1414:    if status not in ("delivered", "failed", "complaint"):
+packages/spine/notify/send.py:1422:        # row at `failed` takes the identity return below and never
+packages/spine/notify/token.py:205:    # verbatim the sentence this module failed to implement the first
+packages/spine/notify/confession.py:627:    there is a per-person fact — accepted, suppressed, failed — that only
+packages/spine/notify/confession.py:957:    # in the `finally` below (and after a failed acquire, so a lease this
+packages/spine/notify/confession.py:1058:            "and never instead of it. What failed is the mutual exclusion, "
+packages/spine/notify/confession.py:1186:        # describes (the arming failed after C1b committed). The orphan
+packages/spine/notify/confession.py:1327:    `failed` · `suppressed` · `no_delivery_record`.
+packages/spine/notify/confession.py:1397:    `failed` and the `outcome_ambiguous` half of `unknown` are ratified
+packages/spine/notify/confession.py:1480:    elif "failed" in states:
+packages/spine/notify/confession.py:1481:        outcome = "failed"

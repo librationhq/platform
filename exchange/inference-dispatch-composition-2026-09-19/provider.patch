@@ -1,0 +1,152 @@
+--- exchange/inference-transport-observations-2026-09-19/candidate02/provider.py
++++ exchange/inference-dispatch-composition-2026-09-19/candidate01/provider.py
+@@ -25,6 +25,9 @@
+ 
+ import json
+ from typing import Callable
++from dataclasses import dataclass
++from uuid import UUID
++import qualification_candidates as qualification_values
+ 
+ from packages.spine.understand.client import (ANTHROPIC, OPENAI_COMPAT,
+                                                CallResult, CallAborted, ProviderStreamError,
+@@ -144,20 +147,7 @@
+ 
+     def call(step: str, prompt, on_progress):
+         system, user = _turns(prompt)
+-        body = {
+-            "model": model,
+-            "max_tokens": max_tokens,
+-            "stream": True,
+-            "messages": [{"role": "user", "content": user}],
+-        }
+-        # ANTHROPIC'S OWN SLOT — a TOP-LEVEL `system`, never a message
+-        # with `role: "system"` (the Messages API refuses that role). The
+-        # key is ABSENT rather than null when there is no standing
+-        # instruction: a `"system": null` would be a request field the
+-        # provider must interpret, where absence is simply the older
+-        # shape every existing recording was made against.
+-        if system is not None:
+-            body["system"] = system
++        body = _request_body("anthropic", model, max_tokens, system, user, None)
+         raw = stream_call(
+             host=host, port=port, path=_PATH, headers=headers, body=body,
+             on_progress=on_progress,
+@@ -208,30 +198,8 @@
+ 
+     def call(step: str, prompt, on_progress):
+         system, user = _turns(prompt)
+-        # THE SAME BOUNDARY, THIS PROTOCOL'S SPELLING. OpenAI-compatible
+-        # hosts carry the standing instruction as a FIRST MESSAGE with
+-        # `role: "system"`; there is no top-level field. The person's
+-        # words stay in their own turn either way, which is the law —
+-        # the wire format is the vendor's.
+-        messages = [{"role": "user", "content": user}]
+-        if system is not None:
+-            messages.insert(0, {"role": "system", "content": system})
+-        body = {
+-            "model": model,
+-            "max_completion_tokens": max_completion_tokens,
+-            "stream": True,
+-            "stream_options": {"include_usage": True},
+-            "messages": messages,
+-        }
+-        if reasoning_effort is not None:
+-            # **A REASONING CONTROL, NOT A SAMPLING PARAM — RATIFIED
+-            # `"medium"` for the understand steps (D-137 ruling 2).**
+-            # K3 always reasons; the measured default was ~8.3s of
+-            # thinking before the first answer token on a real u1-shaped
+-            # call, `low` measured ~2.3s with a correct answer. Sampling
+-            # params stay locked by the standing ruling; this documented
+-            # Fireworks control enters the surface by his word only.
+-            body["reasoning_effort"] = reasoning_effort
++        body = _request_body("openai_compat", model, max_completion_tokens,
++                             system, user, reasoning_effort)
+         raw = stream_call(
+             host=host, port=port, path=path, headers=headers, body=body,
+             on_progress=on_progress,
+@@ -289,3 +257,84 @@
+         except (AttributeError, IndexError, TypeError):
+             continue
+     return total
++
++
++def _request_body(protocol, model, limit, system, user, reasoning_effort):
++    """One actual builder for both legacy factories and the composed request."""
++    if protocol == "anthropic":
++        body = {"model": model, "max_tokens": limit, "stream": True,
++                "messages": [{"role": "user", "content": user}]}
++        if system is not None:
++            body["system"] = system
++    else:
++        messages = [{"role": "user", "content": user}]
++        if system is not None:
++            messages.insert(0, {"role": "system", "content": system})
++        body = {"model": model, "max_completion_tokens": limit, "stream": True,
++                "stream_options": {"include_usage": True}, "messages": messages}
++        if reasoning_effort is not None:
++            body["reasoning_effort"] = reasoning_effort
++    return body
++
++
++@dataclass(frozen=True, slots=True, repr=False)
++class PreparedRequest:
++    """Protected ephemeral exact bytes; its construction grants no authority."""
++    request_id: UUID
++    attempt_id: UUID
++    capture_id: UUID
++    manifest: qualification_values.BackendManifestCandidate
++    physical_port: int
++    physical_tls: bool
++    body: bytes
++    headers: tuple[tuple[str, str], ...]
++
++    def __post_init__(self):
++        if (not all(type(v) is UUID for v in (self.request_id, self.attempt_id, self.capture_id))
++                or type(self.manifest) is not qualification_values.BackendManifestCandidate
++                or type(self.physical_port) is not int or not 1 <= self.physical_port <= 65535
++                or type(self.physical_tls) is not bool or type(self.body) is not bytes
++                or type(self.headers) is not tuple
++                or not all(type(p) is tuple and len(p) == 2 and all(type(v) is str for v in p)
++                           for p in self.headers)):
++            raise ValueError("Prepared request shape is unavailable.")
++        self.manifest.__post_init__()
++
++
++def prepare_fictional_request(*, request_id, attempt_id, capture_id, manifest, prompt,
++                               physical_port, physical_tls):
++    """The explicit numeric-loopback rehearsal substitution, not live egress.
++
++    Logical endpoint/settings remain exactly in manifest. No environment/key is
++    read. The literal credential is fictional; no arbitrary key may enter here.
++    """
++    if type(prompt) is not Prompt or type(manifest) is not qualification_values.BackendManifestCandidate:
++        raise ValueError("Prepared request input is unavailable.")
++    manifest.__post_init__()
++    settings = manifest.scope.settings
++    system, user = _turns(prompt)
++    body = _request_body(settings.wire, manifest.requested_model_id,
++                         settings.token_limit, system, user, settings.reasoning_effort)
++    if settings.wire == "anthropic":
++        headers = (("x-api-key", "fictional-dispatch"),
++                   ("anthropic-version", _VERSION), ("content-type", "application/json"))
++    else:
++        headers = (("authorization", "Bearer fictional-dispatch"),
++                   ("content-type", "application/json"))
++    return PreparedRequest(request_id, attempt_id, capture_id, manifest, physical_port,
++                           physical_tls, json.dumps(body).encode("utf-8"), headers)
++
++
++def call_prepared_fictional(request, *, flight, on_progress):
++    """Connected coordinator entry; the client requires its concrete owner."""
++    if type(request) is not PreparedRequest:
++        raise ValueError("Prepared request is unavailable.")
++    request.__post_init__()
++    settings = request.manifest.scope.settings
++    adapter = ANTHROPIC if settings.wire == "anthropic" else OPENAI_COMPAT
++    raw = stream_call(host="127.0.0.1", port=request.physical_port,
++        path=settings.path, headers=dict(request.headers), body=None,
++        on_progress=on_progress, first_progress_seconds=settings.first_progress_seconds,
++        hard_timeout_seconds=settings.hard_timeout_seconds, adapter=adapter,
++        tls=request.physical_tls, dispatch_flight=flight, prepared_request=request)
++    return _result(raw, settings.wire)

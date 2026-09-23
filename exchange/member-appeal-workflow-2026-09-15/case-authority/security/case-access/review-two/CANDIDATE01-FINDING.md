@@ -1,0 +1,15 @@
+# Candidate 01 — per-card source coverage refusal
+
+T0/off-cliff independent source review; no imports or runtime. **Candidate 01 is not approved.**
+
+**P1: a report elsewhere can conceal a linked card's missing report context.** `_source_set` aggregates current/observed report IDs over `pending_cards`, then adds every AI run's report references. Its final `bool(ids['report'])` establishes only one report somewhere in the connected set. It does not enforce its own comment and README requirement that each linked card have a source report.
+
+Falsifiable fixture: retained synthetic notice on card A; A has no report-card observation or current report, but has an AI run referencing report R on card B. R, its receipt, observed/current/original B relationships, live DEK/witnesses and the exact current assessment can all be valid. The first iteration obtains R from the run; later processing fills B and the global report condition succeeds. A's missing source context has never refused. With otherwise valid current grants/configuration/assessment, the candidate can return metadata or route answer debt despite the declared unknown-context boundary.
+
+Require actual current/observed report relationship coverage for every pending relevant card before copied-run expansion can support it. Keep actual missing/deleted report endpoint refusal, copied-report ancestry expansion, resource bounds, and member standing unchanged. Root and maker accepted this narrow finding; candidate 02 is being prepared separately. This is a source-reasoned reproduction, not an executed test result.
+
+Complete candidate 01 and README read; all 35 input and 13 artifact bindings match. All five captured adapters reduce to the exact predecessor AST after removing only one declared fence import and one entry call each. No other concrete finding was established in this review. Credentials are rechecked after final waits, current grant/config/assessment intervals are rechecked before return, conflicts follow private authorization, graph paths are freshly traversed, and route writes share the local savepoint. These observations are source reasoning, not runtime qualification.
+
+Bindings: candidate `c5ba023adf41336b4e97f5c561d74cacd4131dc52e63acee1b6d94386a1384a0`; README `b4f2a49f826c219297f12ddf4f4a58aefef9efa129d6d733728738dabbaa5f95`; SOURCE-BINDINGS `f0445358da1826c1cd005bf0f466318b6410fdd4c1b407274b332c8ba0ee2912`; SQL `743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de`.
+
+Unchanged limits: synthetic assessments are trusted fictional setup; immutable opaque concern binding is not protected-reference validation; all runs are not a qualified real notice producer. Retained opening permits excluding live delivery/provider state from this metadata predicate, not inventing delivery evidence. Lower writer entry hooks do not repair legacy orchestration that already holds locks or lacks the owned transaction. Source-fence Python tests remain unexecuted; no full access service, production clearance, proof, public acceptance or landing is established.

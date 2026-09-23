@@ -1,0 +1,125 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/candidate/web
+
+ × src/console/noticeReview.test.tsx > strict finite notice review contract > rejects array-shaped urgency instead of coercing it into an enum string 4ms
+   → expected [Function] to throw an error
+ × src/console/noticeReview.test.tsx > strict finite notice review contract > rejects array-shaped delivery honesty instead of coercing it into an enum string 2ms
+   → expected { …(2) } to be null
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > freezes one complete safe response and preserves the two distinct approval layers
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor operator_id mismatch
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor handle mismatch
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor display_name mismatch
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor tenant_id mismatch
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor seat mismatch
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval card_id=11111111-2222-4333-8444-555555555556
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval notice_id=aaaaaaaa-0000-4000-8000-000000000002
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval tenant_id=bbbbbbbb-0000-4000-8000-000000000002
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval state=approved
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval audience_idx=-1
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval audience_idx=1.5
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval urgency=unknown
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval expiry=2026-02-30T10:00:00Z
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval safety_adjacent=false
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval harm_correction=0
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval correction_event_id=not-an-id
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval approver_ref=alternate-example
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer reason
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer commitment
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer format
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition opening
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition suppression_flag
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition dependency_sample
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition snapshot_digest
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map null
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map undefined
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map {"instruction":["nested"]}
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map {"instruction":123}
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > accepts server-owned recorded reason without a client strip approximation
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason null
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason ""
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "​"
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "line\nbreak"
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > refusal requires exclusive words and excludes audience data, even if assessment is absent
+ ↓ src/console/noticeReview.test.tsx > strict finite notice review contract > success must match the exact narrow receipt and acting handle
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity null
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"handle":"operator-example","display_name":"Example Operator"}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"operator_id":null,"tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver"}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"operator_id":"bbbbbbbb-0000-4000-8000-000000000001","tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver","extraneous":true}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > matches the existing visible one-line reason bounds without trimming
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope null
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":null}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":[null]}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":{}}
+ ↓ src/console/noticeReview.test.tsx > public context and preconditions > does not silently admit foreign IDs, duplicate rows, extra private fields, or ambiguous words
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/noticeReview.test.tsx > strict finite notice review contract > rejects array-shaped urgency instead of coercing it into an enum string
+AssertionError: expected [Function] to throw an error
+ ❯ src/console/noticeReview.test.tsx:12:37
+     10|     const b = approval()
+     11|     ;(b.approval as unknown as Record<string, unknown>).urgency = ['ur…
+     12|     expect(() => parseReview(b, p)).toThrow()
+       |                                     ^
+     13|   })
+     14|   it('rejects array-shaped delivery honesty instead of coercing it int…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/noticeReview.test.tsx > strict finite notice review contract > rejects array-shaped delivery honesty instead of coercing it into an enum string
+AssertionError: expected { …(2) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "card_id": "11111111-2222-4333-8444-555555555555",
+  "notices": [
+    {
+      "approval": null,
+      "confession": null,
+      "deliveries": [
+        {
+          "channel": "sms",
+          "claims_read": false,
+          "count": 1,
+          "honesty": [
+            "confirmed",
+          ],
+          "state": "gateway_accepted",
+        },
+      ],
+      "expiry": "2026-09-15T10:00:00Z",
+      "harm_correction": false,
+      "notice_id": "aaaaaaaa-0000-4000-8000-000000000001",
+      "owner_ref": "facilities-example",
+      "recipient_count": 3,
+      "state": "draft",
+      "urgency": "urgent",
+      "words": {
+        "body": "Public draft words.",
+        "instruction": "Use the north entrance.",
+        "refusal": null,
+        "source": "notice_columns",
+      },
+    },
+  ],
+}
+
+ ❯ src/console/noticeReview.test.tsx:18:35
+     16|     b.notices[0].deliveries = [{ channel: 'sms', state: 'gateway_accep…
+     17|     ;(b.notices[0].deliveries[0] as unknown as Record<string, unknown>…
+     18|     expect(parseNotices(b, CARD)).toBeNull()
+       |                                   ^
+     19|   })
+     20|   it('freezes one complete safe response and preserves the two distinc…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 46 skipped (48)
+   Start at  21:15:07
+   Duration  711ms (transform 53ms, setup 0ms, import 66ms, tests 7ms, environment 530ms)
+

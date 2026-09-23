@@ -1,0 +1,42 @@
+test_another_member_cannot_replay_or_discover_prior_receipt (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_another_member_cannot_replay_or_discover_prior_receipt) ... ok
+test_body_cannot_supply_tier_member_scope_or_provenance (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_body_cannot_supply_tier_member_scope_or_provenance) ... ok
+test_cookie_changed_after_context_cannot_relabel_earlier_intent (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_cookie_changed_after_context_cannot_relabel_earlier_intent) ... ok
+test_cookie_resolution_is_inside_acceptance_transaction (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_cookie_resolution_is_inside_acceptance_transaction) ... FAIL
+test_expired_session_is_refused_at_report_acceptance (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_expired_session_is_refused_at_report_acceptance) ... ok
+test_member_identity_is_server_witnessed_and_same_session_retries (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_member_identity_is_server_witnessed_and_same_session_retries) ... ok
+test_member_scope_precondition_refuses_missing_stale_and_foreign (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_member_scope_precondition_refuses_missing_stale_and_foreign) ... ok
+test_missing_cookie_remains_unverified_with_legacy_or_explicit_scope (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_missing_cookie_remains_unverified_with_legacy_or_explicit_scope) ... ok
+test_old_intent_cannot_cross_anonymous_member_or_new_session_scope (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_old_intent_cannot_cross_anonymous_member_or_new_session_scope) ... ok
+test_public_scope_is_no_credential_and_invalid_cookie_never_downgrades (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_public_scope_is_no_credential_and_invalid_cookie_never_downgrades) ... ok
+test_rename_keeps_durable_report_identity (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_rename_keeps_durable_report_identity) ... ok
+test_revocation_and_inactive_members_refuse_before_any_receipt (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_revocation_and_inactive_members_refuse_before_any_receipt) ... ok
+test_session_lookup_outage_is_503_without_receipt_or_identity_echo (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_session_lookup_outage_is_503_without_receipt_or_identity_echo) ... ok
+test_revoked_session_cannot_accept_after_request_lock_wait (packages.spine.tests.test_member_report_lock_wait.MemberReportLockWait.test_revoked_session_cannot_accept_after_request_lock_wait) ... FAIL
+
+======================================================================
+FAIL: test_cookie_resolution_is_inside_acceptance_transaction (packages.spine.tests.test_member_report_binding.MemberReportBinding.test_cookie_resolution_is_inside_acceptance_transaction)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-binding-2026-09-15/files/packages/spine/tests/test_member_report_binding.py", line 242, in test_cookie_resolution_is_inside_acceptance_transaction
+    self.assertEqual(int(creation), int(seen[0]) % (2 ** 32))
+AssertionError: 911 != 907
+
+======================================================================
+FAIL: test_revoked_session_cannot_accept_after_request_lock_wait (packages.spine.tests.test_member_report_lock_wait.MemberReportLockWait.test_revoked_session_cannot_accept_after_request_lock_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-binding-2026-09-15/files/packages/spine/tests/test_member_report_lock_wait.py", line 60, in test_revoked_session_cannot_accept_after_request_lock_wait
+    self.assertEqual((response.status_code, self.receipt_count()), (401, 0), response.text)
+AssertionError: Tuples differ: (200, 1) != (401, 0)
+
+First differing element 0:
+200
+401
+
+- (200, 1)
++ (401, 0) : {"receipt_id":"a37afb82-fb4d-481b-8a99-4f3213d8282b","request_id":"016af57d-bb2f-4036-bbad-5e39d843fa15","receipt_generation":"r3-intake-receipt/v1","admission_state":"admitted","disposition":"admitted","card_id":"74c9f70f-8e92-433f-b41b-2449439073b4","report_id":"7094040e-e1a2-4384-a55d-93194862b402","emergency_redirect":false,"safety_line_elevated":false}
+
+----------------------------------------------------------------------
+Ran 14 tests in 1.897s
+
+FAILED (failures=2)

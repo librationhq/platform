@@ -1,0 +1,173 @@
+{
+  "scope": "T0 off-cliff preparation of prospective T2 metadata-only source inspection; no execution authority",
+  "subject": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/inspection.py",
+    "bytes": 14606,
+    "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+  },
+  "readme": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/README.md",
+    "bytes": 6037,
+    "sha256": "2a30a3e4dc1852775ccf9132d4b090dbe7e6654727c47306507c93d97bc04d33"
+  },
+  "source_references": [
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/PREWIRE-SOURCE-REVIEW.md",
+      "bytes": 12625,
+      "sha256": "bd8a2804a1993540208141fbc06905e7c2f245e8e9de77cbb1dc484607ef417e"
+    },
+    {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/ORDERING-PROPOSAL.md",
+      "bytes": 17852,
+      "sha256": "28c4cd784510cac6049b5d59175e5eb21ec25fa6a917eec423db67aa0bdb8cd8"
+    },
+    {
+      "path": "exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md",
+      "bytes": 13402,
+      "sha256": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/schema-v3.sql",
+      "bytes": 35518,
+      "sha256": "234698d9d0f25a33a5296d10198d1c84c02c68017b08d7aea17d768a5a8d5315"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/helper-v2.py",
+      "bytes": 16561,
+      "sha256": "d15602b3d3c18e2777549055fd9451858db8598d051ef0df3a87d1eceead07c3"
+    },
+    {
+      "path": "exchange/card-context-foundation-2026-09-19/shared/context_sources.py",
+      "bytes": 10629,
+      "sha256": "b7e784fe033a576187f40a20a3ebc4c7f97e6e501b6c0f1f796c65c865953f1f"
+    },
+    {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/pass_basis.py",
+      "bytes": 16933,
+      "sha256": "7a4bd305e5a0be5505a9b7cd5f8da24b7eb03e9dba0ac0c077e0d9d554148914"
+    },
+    {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate02/schema.sql",
+      "bytes": 16967,
+      "sha256": "c25653bba35b9b1713fbf7cb52b2c5e4b51fcb088aeb75c905cbd4a6b603e4f1"
+    },
+    {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py",
+      "bytes": 55251,
+      "sha256": "3c8968ea135b9be349e831131a18af7048ce01ae1f20236f933347abd67f771a"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "bytes": 12683,
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e"
+    },
+    {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "bytes": 39440,
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/store/envelope.py",
+      "bytes": 5369,
+      "sha256": "709d2acc73faa859fbfc19b41e132272ff8ff2ae11cfd2c6df09ac3258693ba9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "bytes": 7056,
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+      "bytes": 22411,
+      "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "bytes": 11927,
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92"
+    },
+    {
+      "path": "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql",
+      "bytes": 10483,
+      "sha256": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8"
+    },
+    {
+      "path": "FORKS.md",
+      "bytes": 46970,
+      "sha256": "88aa1e7b6a515987359bfe2d133738746425d81f3fcaccfd99965eebdd78bb37"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "bytes": 154219,
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+    }
+  ],
+  "direct_selected_modules": {
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.context_sources": {
+      "path": "exchange/card-context-foundation-2026-09-19/shared/context_sources.py",
+      "bytes": 10629,
+      "sha256": "b7e784fe033a576187f40a20a3ebc4c7f97e6e501b6c0f1f796c65c865953f1f"
+    },
+    "packages.spine.understand.pass_basis": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/pass_basis.py",
+      "bytes": 16933,
+      "sha256": "7a4bd305e5a0be5505a9b7cd5f8da24b7eb03e9dba0ac0c077e0d9d554148914"
+    },
+    "packages.spine.understand.prompts": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py",
+      "bytes": 55251,
+      "sha256": "3c8968ea135b9be349e831131a18af7048ce01ae1f20236f933347abd67f771a"
+    },
+    "inference_dispatch_sources": {
+      "path": "exchange/inference-dispatch-source-2026-09-19/inspection.py",
+      "bytes": 14606,
+      "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+    }
+  },
+  "direct_from_import_symbols": [
+    [
+      "appeal_security_fence",
+      "enter_security_admission"
+    ],
+    [
+      "packages.spine.tenancy",
+      "assert_tenant_transaction"
+    ],
+    [
+      "packages.spine.context_sources",
+      "MAX_SOURCES"
+    ],
+    [
+      "packages.spine.understand.pass_basis",
+      "PassHandle"
+    ],
+    [
+      "packages.spine.understand.prompts",
+      "MAX_CAPTURE_RELATIONSHIPS"
+    ]
+  ],
+  "transitive_closure": "Not an execution selection. Use real whole dependencies from the admitted retained-pass/attempt suite; no synthetic imports or target replacements.",
+  "schema_changes": [],
+  "tests_executed": false,
+  "read_scope": "Only named relevant source spans were read in long architecture/SQL basis files; whole-file hashes bind source identity, not a claim of complete independent audit."
+}

@@ -1,0 +1,12 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v2/reviewer-one
+
+ ✓ probes/recovery-controls.test.tsx > two-to-one prepared task mismatch, failed recovery and retry preserve exact raw draft and a separate unknown target 306ms
+ ✓ probes/recovery-controls.test.tsx > an old generation preparation409 cannot impose reload on the new identity draft 29ms
+ ✓ probes/recovery-controls.test.tsx > out-of-order explicit recovery reads accept only the latest target set and never automatically retry 98ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  01:02:55
+   Duration  1.50s (transform 101ms, setup 0ms, import 214ms, tests 434ms, environment 754ms)
+

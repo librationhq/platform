@@ -1,0 +1,64 @@
+--- exchange/inference-whole-pass-2026-09-23/regression-rehearsal/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/admission-diagnostic/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED retained37 regression under whole-pass component successors."""
++"""DISABLED passive admission diagnostic; original product/test failures remain failures."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '7345941dfb20fbd7e8befb8c868a5ee1281c6b24cb3875c5ab6b51b235c8e7c9'
++SELECTION_SHA = '37ea95f981b69ac08990b4dff04ad0d33517afdd965505d40b247bb24e1e9f54'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -103,7 +103,8 @@
+     if (len(imports) != 48 or len(sql) != 154 or prep['module_count'] != 48
+             or prep['schema_count'] != 154 or len(prep['test_ids']) != prep['method_count']
+             or prep['method_count'] != 37 or len(set(prep['test_ids'])) != prep['method_count']
+-            or selection['test_ids'] != prep['test_ids']
++            or selection['test_ids'] != ['inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement']
++            or selection['test_ids'][0] not in prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+@@ -269,17 +270,34 @@
+              provider.make_openai_compat_call)}
+         if sys.gettrace() is not None or threading.gettrace() is not None:
+             raise RuntimeError('An ambient trace would obscure the finite call guard.')
++        owned_code = sys.modules['inference_dispatch_composition']._Flight._owned.__code__
++        record['admission_diagnostic'] = []
++        def observe_admission(frame, event, arg):
++            if event == 'exception' and frame.f_code is owned_code:
++                exc = arg[1]
++                diag = getattr(exc, 'diag', None)
++                def bounded(value):
++                    return value[:2048] if type(value) is str else None
++                entry = {'exception_class': type(exc).__module__ + '.' + type(exc).__name__,
++                    'sqlstate': bounded(getattr(exc, 'sqlstate', None)),
++                    'message_primary': bounded(getattr(diag, 'message_primary', None)),
++                    'message_detail': bounded(getattr(diag, 'message_detail', None)),
++                    'context': bounded(getattr(diag, 'context', None)),
++                    'stop_reason': bounded(getattr(exc, 'reason', None))}
++                if entry not in record['admission_diagnostic'] and len(record['admission_diagnostic']) < 12:
++                    record['admission_diagnostic'].append(entry)
++            return observe_admission
+         def call_guard(frame, event, arg):
+             if event == 'call' and frame.f_code in forbidden:
+                 record['forbidden_calls'].append(forbidden[frame.f_code])
+                 raise RuntimeError('Outside selected stage acceptance calls: ' + forbidden[frame.f_code])
+-            return None  # No line/return tracing or changes to the tests' own profiles.
++            return observe_admission if event == 'call' and frame.f_code is owned_code else None
+         guard = call_guard
+         sys.settrace(guard); threading.settrace(guard)
+         record['forbidden_code_identities'] = sorted(forbidden.values())
+         test.configure(admin_dsn=f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+             app_dsn=f"postgresql://{selection['app_username']}:{selection['app_password']}@127.0.0.1:{port}/postgres?connect_timeout=3")
+-        suite = unittest.defaultTestLoader.loadTestsFromModule(test)
++        suite = unittest.defaultTestLoader.loadTestsFromName(selection['test_ids'][0])
+         def ids(value):
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))

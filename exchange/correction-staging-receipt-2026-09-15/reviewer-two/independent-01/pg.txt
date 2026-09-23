@@ -1,0 +1,8 @@
+test_actual_returning_survives_rewritten_id_and_later_equal_insert (independent_producer.ProducerBoundary.test_actual_returning_survives_rewritten_id_and_later_equal_insert) ... ok
+test_both_entry_points_refuse_without_damaging_a_callers_other_work (independent_producer.ProducerBoundary.test_both_entry_points_refuse_without_damaging_a_callers_other_work) ... ok
+test_receipt_and_boolean_preserve_raw_values_and_uuid_spelling (independent_producer.ProducerBoundary.test_receipt_and_boolean_preserve_raw_values_and_uuid_spelling) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.462s
+
+OK

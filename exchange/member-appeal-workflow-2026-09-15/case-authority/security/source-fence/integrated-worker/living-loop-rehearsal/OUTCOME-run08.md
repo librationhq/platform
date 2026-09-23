@@ -1,0 +1,24 @@
+# LivingLoop run08: independent saved-outcome audit
+
+T0/off-cliff audit only. No rerun, target import, SQL, Docker, network or subject change. I independently reviewed the launcher/query mechanism and made neither the original eighteen tests nor their one-assertion diagnostic amendment. I previously authored the selected intake app cure; its independent nonmaker source review remains separate.
+
+**PASS for the exact finite fictional rehearsal: 18/18 selected methods, zero failures, errors, skips, expected failures or unexpected successes.** The full saved test transcript reports 16.485 seconds; child 18.171417 seconds and parent 38.864317 seconds. The child exited 0 and was reaped. No material discrepancy was found between the saved output and the reviewed scope.
+
+| Saved artifact | SHA-256 |
+| --- | --- |
+| `run08/parent-results.json` | `aa4757780078656a2ef4f96f388b3c996f61a34e69d4013272e636e9630b66b4` |
+| `run08/child-results.json` | `07cfe065672b157cfffb335e939777567d295c7db87f4709a5b90066741024a8` |
+| `run08/tests.txt` | `9302ce15232978b3eb7648809dc5fe6cbc2133245ae9ee9c46bbd21b0d8ca5f1` |
+| `run08/child-terminal.txt` | `5223a82b65b165bf3656c0ccf2950c69847a74a3a5d3c8bfe332870133e8cf11` |
+
+The parent records the reviewed v9 runner `76f35aaf3e9513579d5d1a5846d7118c4e2075c416112d2c393a7302f4fa2f63`, unchanged v8 selection `1005e92c4bb5e9b89bcdd7f9ba795a5c3e84745ea174e32c4646ab23427bd319`, runtime manifest `9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946` and passed dependency prerequisite `e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132`. All three parent output hashes match the actual files.
+
+I read the complete test and terminal text, structured results and command evidence. Independent manifest reconstruction matches all 94 selected whole modules, the ordered 138 SQL inputs and all eighteen method identities. Every selected module's recorded file and SHA matches its selection; the separate query helper is also recorded at its actual source/hash. All 605 observed runtime files and all 239 subject/SQL/query reference occurrences rehash without mismatch. The 138 recorded psql commands returned 0. Three early `pg_isready` return codes of 2 are startup probes before readiness, not failed SQL or tests.
+
+The incident method now passes its direct empty-error assertion on the anchoring beat, the exact two-card anchoring assertion, and the next-beat zero-anchor assertion. It also reaches the later intentional organ-failure/isolation and stop-between-organs legs. The query record contains exactly two admitted calls to the pinned OpenSSL executable, each from the actual selected `anchor.make_query`, with the reviewed timestamp-query argv, distinct 32-byte digest hex strings and distinct owned `req.tsq` paths. There are no query refusals, final input errors or remaining temporary directories. Both observed directories are also absent at audit time. This record measures admitted attempts, not a standalone process-result ledger; successful real `check=True` execution/file reading plus the strict passing anchoring assertions establish the successful path. No query byte fabrication or replacement is claimed.
+
+Runtime evidence records 643 module origins, 14 then 15 hashed current-process native images, both separately declared host-system images before/after, and the exact public CA file hash/directory identity at all three observations. Startup, runtime and input drift arrays are empty; no cache was created. Nine owned provider endpoints were registered, both real-provider attempts were refused before DNS resolution, and no listener or unexpected thread survived. The terminal contains the known Starlette/HTTPX deprecation warning and intentional unconfigured-provider messages, not an unhandled test failure. Python guards do not establish a universal native/filesystem sandbox.
+
+Cleanup evidence consistently identifies container `df58ebef4ee9245c6ff8159b099ff369b8c2817a584f06ad3bf5c5f97e009186`, name/owner suffix `c6e814d57bac4d94bcc5bbd8e084d266`, exact cached image and loopback port 9856. Both saved inspections match that identity, 1 GiB memory, 2 CPUs, 256 PIDs and no host bind. The saved exact-ID `rm -f -v` returned 0; the subsequent exact-name listing is empty. Parent records `child_reaped=true`, `owned_container_absent=true`, no interruption or timeout. No fresh Docker inquiry was made in this audit.
+
+Run07 remains a separate invocation refusal before Docker, SQL or child execution; earlier product/integration RED results remain historical evidence. Run08 establishes the selected composed API/worker journeys and the local request-generation/cadence path. Provider sockets and delivery/signing seams remain fictional, including `fake-token`; no real model service, delivery backend, TSA verification, browser/static UI, generic ratification authorization, protected storage, complete-platform acceptance or landing/activation authority follows.

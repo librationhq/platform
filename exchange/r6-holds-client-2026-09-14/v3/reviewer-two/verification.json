@@ -1,0 +1,52 @@
+{
+  "scope": "T0/off-cliff exact preparation-ownership technical cure only; no full composition/oracle/door/enactment/landing authority",
+  "verdict": "SAFE TO LAND within bounded technical scope",
+  "runtime_sha256": "7d353a74b756226545df90da54159aa9e0b9a9ddec0d4c1704877ca92837fe2b",
+  "patches": {
+    "ownership-only.patch": "80c29792e3dbe0653de382b8f31ef9691c233fd3df064c691f1d9f13a8f553a6",
+    "candidate.patch": "4faffd83229e77518ed843c3df4685f3035cf25f7c96ae5dd43ae4cd8b26e092"
+  },
+  "source_manifest_sha256": "621120b65227df8a10b6b5bb273d086753f6169671e318031c32f2d774823d7f",
+  "provenance_correction_sha256": "c5fa846c5fb13059aab7b53d5927e381ee28fc7671b33377163cd62aae6eef0f",
+  "preserved_v2_refusal_sha256": "8891b2ecde92cdb7bf9ee152038572c01d996fc93ca89bbcbe1bece4c3d7e7a4",
+  "results": {
+    "initial_selected": {
+      "exit": 0,
+      "passed": 44,
+      "breakdown": {
+        "unchanged_body_delay_probe": 3,
+        "prior_own_projection_recovery": 4,
+        "maker_ownership": 17,
+        "maintained_recovery": 20
+      }
+    },
+    "new_own_ownership_boundaries": {
+      "exit": 0,
+      "passed": 8
+    },
+    "strict_types": {
+      "exit": 0
+    },
+    "prior_v2_body_delay_negative_control": {
+      "exit": 1,
+      "failed": 2,
+      "passed": 1,
+      "capture_sha256": "35b8782f5f7769fd91bd41c7823524fe8453488be4ff755951e459d3bda69ee2"
+    }
+  },
+  "artifacts": {
+    "independent-review.md": "0ace342f1bc9ab50f12438aa67267dfaa2af5a450fb7d1c3c85eec58b7650ea8",
+    "prepare.py": "5b5c7ec29bf3547d0c8e7b55e915ea12b6183f6c20b966a2bdf514b635139435",
+    "vitest.config.mjs": "cf46ee4ee7f92ffc730b0005045ba9753427656ec0e0cc61c2e5e8ee6c060839",
+    "source-verification.json": "799a21429d464d03daf5689bcbc3f851c74cd7fe33781d2a87c3c9a9eeba10f6",
+    "post-run-verification.json": "7b68526db5794e395932d05afd0e4ccdaa6e1634838bdceaf22621b66cc4e5cb",
+    "ownership-reconstruction.txt": "be93f5dc51aabdb3a284bf273b84c64af4fe9a2cfa6cf308010b24ada1aab5cd",
+    "cumulative-reconstruction.txt": "ce93bdbd57c999b6ca67f224c079bfe5b4ae9ea88013a02ca63f05a6681f6131",
+    "reviewer-cancelled-preparation.test.tsx": "2214df229dfee30ffb8538a3c325f39e740ba741894a0daafc511313210edee6",
+    "reviewer-new-recovery.test.tsx": "71a2f186b61d09c28b41ed37986ea004f1fe19c0199d11e1e203ccf52110b113",
+    "reviewer-ownership-boundaries.test.tsx": "a92683e0dacc5921b221c01d700cf5420d30b0f1f8fa8d46d4a74f4297b72fe7",
+    "initial-selected-tests.txt": "a3eb296bc280a9fef992863fa5cb557d45d6e0a0c6d5131e2f242b03823b7310",
+    "own-boundaries-tests.txt": "c0f0dd29d275f0195e94bbb7e79f452b8c711641beb477e241dd07b2d715f938",
+    "strict-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

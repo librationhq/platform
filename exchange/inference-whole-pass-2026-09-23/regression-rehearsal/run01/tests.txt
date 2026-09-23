@@ -1,0 +1,1294 @@
+test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) ... 
+  test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) (protocol='anthropic') ... ERROR
+  test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) (protocol='openai_compat') ... ERROR
+test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) ... 
+  test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='no_dek') ... ERROR
+  test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='shred') ... ERROR
+  test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='capture') ... ERROR
+  test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='stage') ... ERROR
+  test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='manifest') ... ERROR
+test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) ... 
+  test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='prepared', kind='source') ... FAIL
+  test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='prepared', kind='qualification') ... ERROR
+  test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='connected', kind='source') ... ERROR
+  test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='connected', kind='qualification') ... ERROR
+  test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='final_committed', kind='source') ... ERROR
+  test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='final_committed', kind='qualification') ... ERROR
+test_ordinary_receipt_edits_and_growth_keep_captured_bytes (inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes) ... 
+  test_ordinary_receipt_edits_and_growth_keep_captured_bytes (inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes) (moment='before_admission') ... ERROR
+  test_ordinary_receipt_edits_and_growth_keep_captured_bytes (inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes) (moment='after_prepared') ... ERROR
+test_original_deadline_includes_committed_database_wait (inference_dispatch_composition_contracts.CompositionContracts.test_original_deadline_includes_committed_database_wait) ... FAIL
+test_same_attempt_concurrency_and_true_commit_ack_loss (inference_dispatch_composition_contracts.CompositionContracts.test_same_attempt_concurrency_and_true_commit_ack_loss) ... FAIL
+test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) ... 
+  test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) (mode='refusal') ... ERROR
+  test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) (mode='truncated') ... ERROR
+  test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) (mode='decline') ... ERROR
+  test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) (mode='socket') ... ERROR
+test_terminal_fault_rollback_and_exact_historical_reconciliation (inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation) ... 
+  test_terminal_fault_rollback_and_exact_historical_reconciliation (inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation) (mode='insert') ... FAIL
+  test_terminal_fault_rollback_and_exact_historical_reconciliation (inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation) (mode='commit') ... ERROR
+test_process_control_preserves_original_and_cleans_owned_probe (inference_dispatch_composition_contracts.CompositionContracts.test_process_control_preserves_original_and_cleans_owned_probe) ... ERROR
+test_owned_completion_precedes_settlement_and_late_recording (inference_stage_acceptance_contracts.AcceptanceContracts.test_owned_completion_precedes_settlement_and_late_recording) ... FAIL
+test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) ... 
+  test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) (decline=False) ... ERROR
+  test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) (decline=True) ... ERROR
+test_withdrawal_both_orders_expiry_wait_and_source_loss (inference_stage_acceptance_contracts.AcceptanceContracts.test_withdrawal_both_orders_expiry_wait_and_source_loss) ... ERROR
+test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) ... 
+  test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='run') ... ERROR
+  test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='event') ... ERROR
+  test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='association') ... ERROR
+  test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='commit') ... ERROR
+test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) ... ERROR
+test_ordinary_sql_structural_guards_and_null_negatives (inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives) ... ERROR
+test_tagged_event_birth_mutation_cleanup_and_retained_identity (inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity) ... ERROR
+test_historical_identity_is_not_current_use_or_new_completion (inference_stage_acceptance_contracts.AcceptanceContracts.test_historical_identity_is_not_current_use_or_new_completion) ... ERROR
+test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) ... 
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=2147483647, outgoing=2147483648) ... ERROR
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=9223372036854775807, outgoing=0) ... ERROR
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=0, outgoing=9223372036854775807) ... ERROR
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=None, outgoing=0) ... ERROR
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=0, outgoing=None) ... ERROR
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=None, outgoing=None) ... ERROR
+test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) ... ERROR
+test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) ... 
+  test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) (table='terminal_fixture_faults', mode='insert') ... FAIL
+  test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) (table='terminal_fixture_faults', mode='commit') ... FAIL
+  test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) (table='dispatch_fixture_faults', mode='insert') ... FAIL
+  test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) (table='dispatch_fixture_faults', mode='commit') ... FAIL
+test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) ... FAIL
+test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) ... 
+  test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='refusal') ... ERROR
+  test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='truncated') ... ERROR
+  test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='socket') ... ERROR
+  test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='identity') ... ERROR
+test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) ... ERROR
+test_per_field_observation_missing_basis_and_no_transport (inference_terminal_contracts.TerminalContracts.test_per_field_observation_missing_basis_and_no_transport) ... ERROR
+test_qualification_disposition_never_invents_local_or_source_causes (inference_terminal_contracts.TerminalContracts.test_qualification_disposition_never_invents_local_or_source_causes) ... ERROR
+test_ordinary_terminal_guards_and_reserved_positive_consumption (inference_terminal_contracts.TerminalContracts.test_ordinary_terminal_guards_and_reserved_positive_consumption) ... FAIL
+test_terminal_projection_union_and_original_utc_month (inference_effective_spend_contracts.EffectiveContracts.test_terminal_projection_union_and_original_utc_month) ... ERROR
+test_exact_numeric_cap_latest_prices_and_no_ceiling (inference_effective_spend_contracts.EffectiveContracts.test_exact_numeric_cap_latest_prices_and_no_ceiling) ... ERROR
+test_per_field_supplementation_flags_order_and_no_call (inference_effective_spend_contracts.EffectiveContracts.test_per_field_supplementation_flags_order_and_no_call) ... ERROR
+test_observation_atomicity_concurrency_and_real_commit_ack_loss (inference_effective_spend_contracts.EffectiveContracts.test_observation_atomicity_concurrency_and_real_commit_ack_loss) ... ERROR
+test_ordinary_observation_guards_and_historical_reconciliation (inference_effective_spend_contracts.EffectiveContracts.test_ordinary_observation_guards_and_historical_reconciliation) ... ERROR
+test_bounded_issue_discovery_and_preterminal_upgrade_history (inference_effective_spend_contracts.EffectiveContracts.test_bounded_issue_discovery_and_preterminal_upgrade_history) ... ERROR
+test_terminal_numeric_price_precision (inference_effective_spend_contracts.EffectiveContracts.test_terminal_numeric_price_precision) ... ERROR
+test_actual_whole_frame_prefix_and_independent_partial_replacement (inference_ordered_contracts.OrderedContracts.test_actual_whole_frame_prefix_and_independent_partial_replacement) ... ERROR
+test_identical_final_suppressed_and_additional_refusal_retained (inference_ordered_contracts.OrderedContracts.test_identical_final_suppressed_and_additional_refusal_retained) ... ERROR
+test_final_publication_precedes_actual_parse_deadline_and_database (inference_ordered_contracts.OrderedContracts.test_final_publication_precedes_actual_parse_deadline_and_database) ... ERROR
+test_timely_owned_completion_survives_delayed_settlement (inference_ordered_contracts.OrderedContracts.test_timely_owned_completion_survives_delayed_settlement) ... ERROR
+test_process_control_after_final_publication_preserves_original (inference_ordered_contracts.OrderedContracts.test_process_control_after_final_publication_preserves_original) ... 
+  test_process_control_after_final_publication_preserves_original (inference_ordered_contracts.OrderedContracts.test_process_control_after_final_publication_preserves_original) (location='parse', refusal=False) ... ERROR
+  test_process_control_after_final_publication_preserves_original (inference_ordered_contracts.OrderedContracts.test_process_control_after_final_publication_preserves_original) (location='own', refusal=False) ... ERROR
+  test_process_control_after_final_publication_preserves_original (inference_ordered_contracts.OrderedContracts.test_process_control_after_final_publication_preserves_original) (location='own', refusal=True) ... ERROR
+  test_process_control_after_final_publication_preserves_original (inference_ordered_contracts.OrderedContracts.test_process_control_after_final_publication_preserves_original) (location='own', refusal='provider_error') ... ERROR
+test_ordered_cursor_guards_and_exact_retry_without_second_health (inference_ordered_contracts.OrderedContracts.test_ordered_cursor_guards_and_exact_retry_without_second_health) ... ERROR
+test_actual_ordered_commit_ack_loss_reconciles_original_uuid (inference_ordered_contracts.OrderedContracts.test_actual_ordered_commit_ack_loss_reconciles_original_uuid) ... FAIL
+test_genuine_preupgrade_decimal_history_and_v2_decimal_controls (inference_ordered_contracts.OrderedContracts.test_genuine_preupgrade_decimal_history_and_v2_decimal_controls) ... FAIL
+
+======================================================================
+ERROR: test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) (protocol='anthropic')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 216, in test_exact_capture_request_both_protocols_and_single_settlement
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) (protocol='openai_compat')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 215, in test_exact_capture_request_both_protocols_and_single_settlement
+    case=self.case();peer=self.peer(frames=self.frames())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='no_dek')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 240, in test_local_binding_protection_stage_and_production_refusals
+    with self.assertRaises(client.DispatchStopped) as caught:self.dispatch(case,**changes)
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='shred')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 240, in test_local_binding_protection_stage_and_production_refusals
+    with self.assertRaises(client.DispatchStopped) as caught:self.dispatch(case,**changes)
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='capture')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 240, in test_local_binding_protection_stage_and_production_refusals
+    with self.assertRaises(client.DispatchStopped) as caught:self.dispatch(case,**changes)
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='stage')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 240, in test_local_binding_protection_stage_and_production_refusals
+    with self.assertRaises(client.DispatchStopped) as caught:self.dispatch(case,**changes)
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='manifest')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 240, in test_local_binding_protection_stage_and_production_refusals
+    with self.assertRaises(client.DispatchStopped) as caught:self.dispatch(case,**changes)
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='prepared', kind='qualification')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 251, in test_withdrawal_after_prepared_and_after_connect_prevents_write
+    case=self.case();peer=self.peer(frames=self.frames())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='connected', kind='source')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 251, in test_withdrawal_after_prepared_and_after_connect_prevents_write
+    case=self.case();peer=self.peer(frames=self.frames())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='connected', kind='qualification')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 251, in test_withdrawal_after_prepared_and_after_connect_prevents_write
+    case=self.case();peer=self.peer(frames=self.frames())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='final_committed', kind='source')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 251, in test_withdrawal_after_prepared_and_after_connect_prevents_write
+    case=self.case();peer=self.peer(frames=self.frames())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='final_committed', kind='qualification')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 251, in test_withdrawal_after_prepared_and_after_connect_prevents_write
+    case=self.case();peer=self.peer(frames=self.frames())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_ordinary_receipt_edits_and_growth_keep_captured_bytes (inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes) (moment='before_admission')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 296, in test_ordinary_receipt_edits_and_growth_keep_captured_bytes
+    self.edit_and_grow(case);receipt=self.dispatch(case)
+                                     ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_ordinary_receipt_edits_and_growth_keep_captured_bytes (inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes) (moment='after_prepared')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 294, in test_ordinary_receipt_edits_and_growth_keep_captured_bytes
+    case=self.case(receipt=True);peer=self.peer(frames=self.frames())
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) (mode='refusal')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 418, in test_wire_refusal_partial_usage_truncation_and_socket_failure
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) (mode='truncated')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 417, in test_wire_refusal_partial_usage_truncation_and_socket_failure
+    peer=self.peer(frames=self.frames(answer=answer,refusal=mode=='refusal',truncate=mode=='truncated'))
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) (mode='decline')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 417, in test_wire_refusal_partial_usage_truncation_and_socket_failure
+    peer=self.peer(frames=self.frames(answer=answer,refusal=mode=='refusal',truncate=mode=='truncated'))
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) (mode='socket')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 418, in test_wire_refusal_partial_usage_truncation_and_socket_failure
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_terminal_fault_rollback_and_exact_historical_reconciliation (inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation) (mode='commit')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 435, in test_terminal_fault_rollback_and_exact_historical_reconciliation
+    case=self.case();self.open_fixture();peer=self.peer(frames=self.frames())
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_process_control_preserves_original_and_cleans_owned_probe (inference_dispatch_composition_contracts.CompositionContracts.test_process_control_preserves_original_and_cleans_owned_probe)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 467, in test_process_control_preserves_original_and_cleans_owned_probe
+    with self.assertRaises(SystemExit) as caught:self.dispatch(case,on_progress=stop)
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) (decline=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 202, in test_atomic_actual_positive_and_decline_with_fixed_ids
+    case,receipt=self.completed(answer=answer);ids=self.ids();health=self.snapshot()
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 75, in completed
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) (decline=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 202, in test_atomic_actual_positive_and_decline_with_fixed_ids
+    case,receipt=self.completed(answer=answer);ids=self.ids();health=self.snapshot()
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 74, in completed
+    case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_withdrawal_both_orders_expiry_wait_and_source_loss (inference_stage_acceptance_contracts.AcceptanceContracts.test_withdrawal_both_orders_expiry_wait_and_source_loss)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 226, in test_withdrawal_both_orders_expiry_wait_and_source_loss
+    case,receipt=self.completed();ids=self.ids()
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 75, in completed
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='run')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 273, in test_real_sql_faults_and_exact_lost_acceptance_commit_ack
+    case,receipt=self.completed();ids=self.ids();health=self.snapshot();terminal=self.terminal(case)
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 75, in completed
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='event')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 273, in test_real_sql_faults_and_exact_lost_acceptance_commit_ack
+    case,receipt=self.completed();ids=self.ids();health=self.snapshot();terminal=self.terminal(case)
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 74, in completed
+    case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='association')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 273, in test_real_sql_faults_and_exact_lost_acceptance_commit_ack
+    case,receipt=self.completed();ids=self.ids();health=self.snapshot();terminal=self.terminal(case)
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 74, in completed
+    case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='commit')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 273, in test_real_sql_faults_and_exact_lost_acceptance_commit_ack
+    case,receipt=self.completed();ids=self.ids();health=self.snapshot();terminal=self.terminal(case)
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 74, in completed
+    case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 288, in test_real_sql_faults_and_exact_lost_acceptance_commit_ack
+    case,receipt=self.completed();ids=self.ids();health=self.snapshot()
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 74, in completed
+    case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_ordinary_sql_structural_guards_and_null_negatives (inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 304, in test_ordinary_sql_structural_guards_and_null_negatives
+    case,receipt=self.completed();ids=self.ids();health=self.snapshot()
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 75, in completed
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_tagged_event_birth_mutation_cleanup_and_retained_identity (inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 378, in test_tagged_event_birth_mutation_cleanup_and_retained_identity
+    case,receipt=self.completed();ids=self.ids()
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 75, in completed
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_historical_identity_is_not_current_use_or_new_completion (inference_stage_acceptance_contracts.AcceptanceContracts.test_historical_identity_is_not_current_use_or_new_completion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 436, in test_historical_identity_is_not_current_use_or_new_completion
+    case,receipt=self.completed();ids=self.ids();result=self.record(receipt,ids);original=self.stored(case,ids)
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 75, in completed
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=2147483647, outgoing=2147483648)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 474, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 75, in completed
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=9223372036854775807, outgoing=0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 474, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 74, in completed
+    case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=0, outgoing=9223372036854775807)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 474, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 74, in completed
+    case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=None, outgoing=0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 474, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 74, in completed
+    case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=0, outgoing=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 474, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 74, in completed
+    case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=None, outgoing=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 474, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 74, in completed
+    case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 491, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids()
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 74, in completed
+    case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='refusal')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 148, in test_restart_nonpositive_projection_retains_time_identity_and_history
+    receipt=self.dispatch(case);ids=dict(zip(('acceptance_id','run_id','staging_id'),receipt.projection_ids))
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='truncated')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 147, in test_restart_nonpositive_projection_retains_time_identity_and_history
+    peer=self.peer(frames=frames)
+         ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='socket')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 148, in test_restart_nonpositive_projection_retains_time_identity_and_history
+    receipt=self.dispatch(case);ids=dict(zip(('acceptance_id','run_id','staging_id'),receipt.projection_ids))
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='identity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 147, in test_restart_nonpositive_projection_retains_time_identity_and_history
+    peer=self.peer(frames=frames)
+         ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 189, in test_restart_nonpositive_projection_retains_time_identity_and_history
+    case=self.case();self.open_fixture();peer=self.peer(frames=self.frames(refusal=True));receipt=self.dispatch(case);peer.close()
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_per_field_observation_missing_basis_and_no_transport (inference_terminal_contracts.TerminalContracts.test_per_field_observation_missing_basis_and_no_transport)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 205, in test_per_field_observation_missing_basis_and_no_transport
+    case,receipt=self.completed(frames=frames);m=self.meter(case).metering()
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 75, in completed
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_qualification_disposition_never_invents_local_or_source_causes (inference_terminal_contracts.TerminalContracts.test_qualification_disposition_never_invents_local_or_source_causes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 254, in test_qualification_disposition_never_invents_local_or_source_causes
+    with self.assertRaises(SystemExit) as stopped:self.dispatch(case,on_progress=stop)
+                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_terminal_projection_union_and_original_utc_month (inference_effective_spend_contracts.EffectiveContracts.test_terminal_projection_union_and_original_utc_month)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 167, in test_terminal_projection_union_and_original_utc_month
+    case,receipt=self.completed();logical=self.meter(case).logical_run_at
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 114, in completed
+    receipt=self.v1_dispatch(case);peer.close()
+            ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 95, in v1_dispatch
+    snapshot=replace(receipt.terminal,observation=None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py", line 1559, in replace
+    raise TypeError("replace() should be called on dataclass instances")
+TypeError: replace() should be called on dataclass instances
+
+======================================================================
+ERROR: test_exact_numeric_cap_latest_prices_and_no_ceiling (inference_effective_spend_contracts.EffectiveContracts.test_exact_numeric_cap_latest_prices_and_no_ceiling)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 199, in test_exact_numeric_cap_latest_prices_and_no_ceiling
+    case,receipt=self.completed();model=self.configs['u1']['manifest'].requested_model_id
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 112, in completed
+    return super().completed(frames=frames)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 75, in completed
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_per_field_supplementation_flags_order_and_no_call (inference_effective_spend_contracts.EffectiveContracts.test_per_field_supplementation_flags_order_and_no_call)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 268, in test_per_field_supplementation_flags_order_and_no_call
+    case,receipt=self.completed(frames=frames);original=self.meter_row(case);health=self.snapshot('moonshot')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 114, in completed
+    receipt=self.v1_dispatch(case);peer.close()
+            ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 95, in v1_dispatch
+    snapshot=replace(receipt.terminal,observation=None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py", line 1559, in replace
+    raise TypeError("replace() should be called on dataclass instances")
+TypeError: replace() should be called on dataclass instances
+
+======================================================================
+ERROR: test_observation_atomicity_concurrency_and_real_commit_ack_loss (inference_effective_spend_contracts.EffectiveContracts.test_observation_atomicity_concurrency_and_real_commit_ack_loss)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 328, in test_observation_atomicity_concurrency_and_real_commit_ack_loss
+    case,receipt=self.completed();value=self.closed_observation(receipt);health=self.snapshot();meter=self.meter_row(case)
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 114, in completed
+    receipt=self.v1_dispatch(case);peer.close()
+            ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 95, in v1_dispatch
+    snapshot=replace(receipt.terminal,observation=None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py", line 1559, in replace
+    raise TypeError("replace() should be called on dataclass instances")
+TypeError: replace() should be called on dataclass instances
+
+======================================================================
+ERROR: test_ordinary_observation_guards_and_historical_reconciliation (inference_effective_spend_contracts.EffectiveContracts.test_ordinary_observation_guards_and_historical_reconciliation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 358, in test_ordinary_observation_guards_and_historical_reconciliation
+    case,receipt=self.completed();value=self.closed_observation(receipt);body=value.wire();health=self.snapshot()
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 114, in completed
+    receipt=self.v1_dispatch(case);peer.close()
+            ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 95, in v1_dispatch
+    snapshot=replace(receipt.terminal,observation=None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py", line 1559, in replace
+    raise TypeError("replace() should be called on dataclass instances")
+TypeError: replace() should be called on dataclass instances
+
+======================================================================
+ERROR: test_bounded_issue_discovery_and_preterminal_upgrade_history (inference_effective_spend_contracts.EffectiveContracts.test_bounded_issue_discovery_and_preterminal_upgrade_history)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 392, in test_bounded_issue_discovery_and_preterminal_upgrade_history
+    case,receipt=self.completed();self.append(self.closed_observation(receipt,tokens_out=6));cases.append((case,receipt))
+                 ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 114, in completed
+    receipt=self.v1_dispatch(case);peer.close()
+            ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 95, in v1_dispatch
+    snapshot=replace(receipt.terminal,observation=None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py", line 1559, in replace
+    raise TypeError("replace() should be called on dataclass instances")
+TypeError: replace() should be called on dataclass instances
+
+======================================================================
+ERROR: test_terminal_numeric_price_precision (inference_effective_spend_contracts.EffectiveContracts.test_terminal_numeric_price_precision)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 242, in test_terminal_numeric_price_precision
+    case,receipt=self.completed(frames=frames)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 112, in completed
+    return super().completed(frames=frames)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 75, in completed
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_actual_whole_frame_prefix_and_independent_partial_replacement (inference_ordered_contracts.OrderedContracts.test_actual_whole_frame_prefix_and_independent_partial_replacement)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 160, in test_actual_whole_frame_prefix_and_independent_partial_replacement
+    case,r,peer,seen,_=self.race(self.no_progress_frames(),3)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 129, in race
+    else:receipt=self.dispatch(case)
+                 ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_identical_final_suppressed_and_additional_refusal_retained (inference_ordered_contracts.OrderedContracts.test_identical_final_suppressed_and_additional_refusal_retained)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 192, in test_identical_final_suppressed_and_additional_refusal_retained
+    case,r,peer,seen,_=self.race(self.frames(),2,after=True)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 129, in race
+    else:receipt=self.dispatch(case)
+                 ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_final_publication_precedes_actual_parse_deadline_and_database (inference_ordered_contracts.OrderedContracts.test_final_publication_precedes_actual_parse_deadline_and_database)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 218, in test_final_publication_precedes_actual_parse_deadline_and_database
+    with self.profile(probe):r=self.dispatch(case)
+                               ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_timely_owned_completion_survives_delayed_settlement (inference_ordered_contracts.OrderedContracts.test_timely_owned_completion_survives_delayed_settlement)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 252, in test_timely_owned_completion_survives_delayed_settlement
+    with self.profile(probe):r=self.dispatch(case)
+                               ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_process_control_after_final_publication_preserves_original (inference_ordered_contracts.OrderedContracts.test_process_control_after_final_publication_preserves_original) (location='parse', refusal=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 290, in test_process_control_after_final_publication_preserves_original
+    with self.assertRaises(SystemExit) as caught:self.dispatch(case)
+                                                 ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 60, in dispatch
+    receipt=super().dispatch(case,**changes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_process_control_after_final_publication_preserves_original (inference_ordered_contracts.OrderedContracts.test_process_control_after_final_publication_preserves_original) (location='own', refusal=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 280, in test_process_control_after_final_publication_preserves_original
+    peer=self.peer(frames=frames)
+         ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_process_control_after_final_publication_preserves_original (inference_ordered_contracts.OrderedContracts.test_process_control_after_final_publication_preserves_original) (location='own', refusal=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 280, in test_process_control_after_final_publication_preserves_original
+    peer=self.peer(frames=frames)
+         ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_process_control_after_final_publication_preserves_original (inference_ordered_contracts.OrderedContracts.test_process_control_after_final_publication_preserves_original) (location='own', refusal='provider_error')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 280, in test_process_control_after_final_publication_preserves_original
+    peer=self.peer(frames=frames)
+         ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+======================================================================
+ERROR: test_ordered_cursor_guards_and_exact_retry_without_second_health (inference_ordered_contracts.OrderedContracts.test_ordered_cursor_guards_and_exact_retry_without_second_health)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 313, in test_ordered_cursor_guards_and_exact_retry_without_second_health
+    case,r,peer,seen,_=self.race(frames,3,late_fault=True)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 126, in race
+    self.append(receipt.late_observation)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 129, in append
+    return self.owned(conn or self.runner,lambda c:late.record_fictional_observation(c,observation=value))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py", line 129, in <lambda>
+    return self.owned(conn or self.runner,lambda c:late.record_fictional_observation(c,observation=value))
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py", line 134, in record_fictional_observation
+    _require(type(observation) is LateObservation)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py", line 25, in _require
+    raise ObservationUnavailable('Linked observation is unavailable.')
+inference_late_observations.ObservationUnavailable: Linked observation is unavailable.
+
+======================================================================
+FAIL: test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) (moment='prepared', kind='source')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 255, in test_withdrawal_after_prepared_and_after_connect_prevents_write
+    self.assertTrue(relay.hit.wait(5))
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_original_deadline_includes_committed_database_wait (inference_dispatch_composition_contracts.CompositionContracts.test_original_deadline_includes_committed_database_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 310, in test_original_deadline_includes_committed_database_wait
+    self.assertTrue(relay.hit.wait(5))
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_same_attempt_concurrency_and_true_commit_ack_loss (inference_dispatch_composition_contracts.CompositionContracts.test_same_attempt_concurrency_and_true_commit_ack_loss)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 349, in test_same_attempt_concurrency_and_true_commit_ack_loss
+    winner_pid,winner_blockers=self.blocked_by(self.admin.info.backend_pid)
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 175, in blocked_by
+    self.fail('Expected actual dispatch blocking edge was not observed.')
+AssertionError: Expected actual dispatch blocking edge was not observed.
+
+======================================================================
+FAIL: test_terminal_fault_rollback_and_exact_historical_reconciliation (inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation) (mode='insert')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 441, in test_terminal_fault_rollback_and_exact_historical_reconciliation
+    self.assertEqual(receipt.settlement_status,'unconfirmed');self.assertEqual(receipt.facts.outcome,'completed_valid')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'claim_unconfirmed' != 'unconfirmed'
+- claim_unconfirmed
+? ------
++ unconfirmed
+
+
+======================================================================
+FAIL: test_owned_completion_precedes_settlement_and_late_recording (inference_stage_acceptance_contracts.AcceptanceContracts.test_owned_completion_precedes_settlement_and_late_recording)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 159, in test_owned_completion_precedes_settlement_and_late_recording
+    self.assertTrue(relay.hit.wait(5))
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) (table='terminal_fixture_faults', mode='insert')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 96, in test_terminal_pair_faults_concurrency_and_real_lost_ack
+    receipt,peer=self.fail_terminal(case,table=table,kind=mode)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 82, in fail_terminal
+    self.assertIsNotNone(receipt.terminal);self.assertIsNone(self.terminal(case));self.assertIsNone(self.meter_row(case))
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None
+
+======================================================================
+FAIL: test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) (table='terminal_fixture_faults', mode='commit')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 96, in test_terminal_pair_faults_concurrency_and_real_lost_ack
+    receipt,peer=self.fail_terminal(case,table=table,kind=mode)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 82, in fail_terminal
+    self.assertIsNotNone(receipt.terminal);self.assertIsNone(self.terminal(case));self.assertIsNone(self.meter_row(case))
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None
+
+======================================================================
+FAIL: test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) (table='dispatch_fixture_faults', mode='insert')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 96, in test_terminal_pair_faults_concurrency_and_real_lost_ack
+    receipt,peer=self.fail_terminal(case,table=table,kind=mode)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 82, in fail_terminal
+    self.assertIsNotNone(receipt.terminal);self.assertIsNone(self.terminal(case));self.assertIsNone(self.meter_row(case))
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None
+
+======================================================================
+FAIL: test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) (table='dispatch_fixture_faults', mode='commit')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 96, in test_terminal_pair_faults_concurrency_and_real_lost_ack
+    receipt,peer=self.fail_terminal(case,table=table,kind=mode)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 82, in fail_terminal
+    self.assertIsNotNone(receipt.terminal);self.assertIsNone(self.terminal(case));self.assertIsNone(self.meter_row(case))
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None
+
+======================================================================
+FAIL: test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 127, in test_terminal_pair_faults_concurrency_and_real_lost_ack
+    receipt=uncertain.exception.receipt;self.assertTrue(relay.hit.is_set())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_ordinary_terminal_guards_and_reserved_positive_consumption (inference_terminal_contracts.TerminalContracts.test_ordinary_terminal_guards_and_reserved_positive_consumption)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 299, in test_ordinary_terminal_guards_and_reserved_positive_consumption
+    case=self.case();receipt,peer=self.fail_terminal(case);self.clear_fault(case);s=receipt.terminal;before=self.snapshot()
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 82, in fail_terminal
+    self.assertIsNotNone(receipt.terminal);self.assertIsNone(self.terminal(case));self.assertIsNone(self.meter_row(case))
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None
+
+======================================================================
+FAIL: test_actual_ordered_commit_ack_loss_reconciles_original_uuid (inference_ordered_contracts.OrderedContracts.test_actual_ordered_commit_ack_loss_reconciles_original_uuid)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 366, in test_actual_ordered_commit_ack_loss_reconciles_original_uuid
+    case,r,peer,seen,relay=self.race(self.no_progress_frames(),3,relay=True)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 133, in race
+    peer.close();self.assertTrue(seen.get('held'))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not true
+
+======================================================================
+FAIL: test_genuine_preupgrade_decimal_history_and_v2_decimal_controls (inference_ordered_contracts.OrderedContracts.test_genuine_preupgrade_decimal_history_and_v2_decimal_controls)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py", line 504, in test_genuine_preupgrade_decimal_history_and_v2_decimal_controls
+    receipt,peer=self.fail_terminal(case,frames=frames);self.clear_fault(case);s=receipt.terminal
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 82, in fail_terminal
+    self.assertIsNotNone(receipt.terminal);self.assertIsNone(self.terminal(case));self.assertIsNone(self.meter_row(case))
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None
+
+----------------------------------------------------------------------
+Ran 37 tests in 39.208s
+
+FAILED (failures=13, errors=61)

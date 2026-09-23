@@ -1,0 +1,24 @@
+{
+  "preparation": "T0/off-cliff exchange only; frozen product unchanged",
+  "old": {
+    "exit_code": 1,
+    "tests": 3,
+    "failures": 3
+  },
+  "candidate": {
+    "exit_code": 0,
+    "tests": 15,
+    "failures": 0
+  },
+  "worker": 4117,
+  "port": "127.0.0.1:9618",
+  "cleanup": "owned test container absent after each run",
+  "evidence_sha256": {
+    "candidate.patch": "578610058c757972ce8cbe2a0089e357c10b56d245ce270cd3808ea0408a07e2",
+    "source-manifest.json": "d51f20445aa19a1bfc2ec4dd1a833f6b143dc1c81fe0d0b3c49e8e6f79160066",
+    "prepare.py": "283e115fb5c94ef0f9a2b84bdb52b7b70cb81ae94496b278931f613cc63ea731",
+    "run.py": "b5555dea5c2b53059cd340e017c69ecca5988875a1c4f7c8fd57755d861d1055",
+    "old-tests.txt": "d6bea0844af9687bd45be5fc95af0393dfe3999dd8347567e7c10c9913469e51",
+    "candidate-tests.txt": "d6711105e157d0bbaf24e2283a2cc97be73b74a70a1391c8bc989fcce7916a81"
+  }
+}

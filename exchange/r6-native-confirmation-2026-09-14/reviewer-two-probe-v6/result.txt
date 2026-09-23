@@ -1,0 +1,14 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-native-confirmation-2026-09-14/reviewer-two-probe-v6
+
+ ✓ reviewer-two-focus.test.tsx > preparation, submission and uncertainty own focus before their recovery controls, preserving the no-retry boundary 124ms
+ ✓ reviewer-two-focus.test.tsx > preserves a valid Gregorian leap day and Python microsecond timestamps with numeric offsets 25ms
+ ✓ reviewer-two.test.tsx > does not call an impossible calendar timestamp an established closure: 2026-02-30T00:00:00Z 114ms
+ ✓ reviewer-two.test.tsx > does not call an impossible calendar timestamp an established closure: 2026-02-29T00:00:00Z 26ms
+ ✓ reviewer-two.test.tsx > a rejected cancelled preparation cannot clear the current preparation latch or provide a final button 15ms
+
+ Test Files  2 passed (2)
+      Tests  5 passed (5)
+   Start at  18:58:24
+   Duration  828ms (transform 114ms, setup 0ms, import 296ms, tests 308ms, environment 863ms)
+

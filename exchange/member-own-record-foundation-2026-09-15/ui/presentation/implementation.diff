@@ -1,0 +1,80 @@
+--- original/MemberRecordBody.tsx
++++ presentation/MemberRecordBody.tsx
+@@ -83,8 +83,15 @@
+       )}
+       <div aria-busy={loading}>
+         {page && <>
+-          <p>Entry cutoff: <RecordedTime value={page.pagination_cutoff} />.</p>
+-          <p>Read started: <RecordedTime value={page.read_started_at} />. Later status can change between pages.</p>
++          <details>
++            <summary>About this page</summary>
++            <p>The entry cutoff limits which received reports or created notices are included in this page sequence.</p>
++            <p>Entry cutoff: <RecordedTime value={page.pagination_cutoff} />.</p>
++            <p>Exact entry cutoff: <code>{page.pagination_cutoff}</code>.</p>
++            <p>Read started: <RecordedTime value={page.read_started_at} />. Later status can change between pages.</p>
++            <p>Exact read start: <code>{page.read_started_at}</code>.</p>
++            <p>Refresh newest starts again from the newest available page.</p>
++          </details>
+           {page.kind === 'reports' ? <ol aria-label="Reports on this page">
+             {page.items.map(item => <ReportEntry key={item.report_id} item={item} />)}
+           </ol> : <ol aria-label="Notices on this page">
+@@ -100,19 +107,35 @@
+   )
+ }
+ 
+-function RecordedTime({ value }: { value: string }) {
+-  return <time dateTime={value}>{value.replace('T', ' ').replace(/(?:Z|\+00:00)$/, ' UTC')}</time>
++// The current interface is English. Use an explicit locale and UTC so a
++// browser's language or timezone never changes the displayed calendar date.
++// Exact API precision remains in dateTime attributes and optional details.
++const dateFormat = new Intl.DateTimeFormat('en-GB', {
++  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
++})
++const clockFormat = new Intl.DateTimeFormat('en-GB', {
++  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZone: 'UTC',
++})
++function RecordedTime({ value, dateOnly = false }: { value: string; dateOnly?: boolean }) {
++  const date = new Date(value)
++  return <time dateTime={value}>{dateFormat.format(date)}{!dateOnly && ` at ${clockFormat.format(date)} UTC`}</time>
+ }
+ 
+ function ReportEntry({ item }: { item: ReportItem }) {
+   const disposition = item.disposition
+   return <li>
+-    <h2>Report <code>{item.report_id}</code></h2>
++    <h2>Report received <RecordedTime value={item.received_at} dateOnly /></h2>
+     <p>Received: <RecordedTime value={item.received_at} />.</p>
+     <p><strong>Disposition: </strong><span>{disposition.state === 'recorded' ? 'Not campus-related.'
+       : disposition.state === 'not_recorded' ? 'No disposition recorded.' : 'Disposition unavailable.'}</span></p>
+     {disposition.state === 'recorded' && <p>Disposition recorded: <RecordedTime value={disposition.recorded_at} />.</p>}
+     <p>{disposition.reason.availability === 'withheld' ? 'Reason withheld.' : 'Reason unavailable.'}</p>
++    <details>
++      <summary>Report details</summary>
++      <p>Report reference: <code>{item.report_id}</code>.</p>
++      <p>Exact received time: <code>{item.received_at}</code>.</p>
++      {disposition.state === 'recorded' && <p>Exact disposition time: <code>{disposition.recorded_at}</code>.</p>}
++    </details>
+   </li>
+ }
+ 
+@@ -131,7 +154,7 @@
+ function NoticeEntry({ item }: { item: NoticeItem }) {
+   const lifecycle = lifecycleLabels[item.lifecycle]
+   return <li>
+-    <h2>Notice <code>{item.notice_id}</code></h2>
++    <h2>Recorded notice — {lifecycle}</h2>
+     <p>Recorded lifecycle: {lifecycle}.</p>
+     <p>{item.expires_at ? <>Recorded expiry: <RecordedTime value={item.expires_at} />.</> : 'No expiry recorded.'}</p>
+     <h3>Recorded guidance — {lifecycle}</h3>
+@@ -143,6 +166,11 @@
+       : <ul>{item.deliveries.map((delivery, index) => <li key={index}>
+         {channelLabels[delivery.channel]}: {deliveryLabels[delivery.state]}
+       </li>)}</ul>}
++    <details>
++      <summary>Notice details</summary>
++      <p>Notice reference: <code>{item.notice_id}</code>.</p>
++      {item.expires_at && <p>Exact recorded expiry: <code>{item.expires_at}</code>.</p>}
++    </details>
+   </li>
+ }
+ 

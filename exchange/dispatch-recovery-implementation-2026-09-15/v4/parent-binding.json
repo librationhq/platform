@@ -1,0 +1,13 @@
+{
+  "parent_manifest": "exchange/dispatch-recovery-implementation-2026-09-15/v3/source-manifest.json",
+  "sha256": "1ac241aeb7e1f1386e4e3918cb5fbb77a1f53e25e12660288ab3dd93e17c91a8",
+  "own_targets": [
+    "packages/spine/notify/send.py",
+    "packages/spine/tests/test_dispatch_record_isolation.py"
+  ],
+  "counterexample": {
+    "path": "exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-one/urn_probe.py",
+    "sha256": "40e8e5291ff3b07f3eafad2ecc60ed24b4e9cd42029551f3b61d595d316202df",
+    "method": "test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery"
+  }
+}

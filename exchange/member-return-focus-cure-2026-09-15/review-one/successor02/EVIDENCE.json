@@ -1,0 +1,87 @@
+{
+  "verdict": "APPROVED FOR BOUNDED PREPARATION",
+  "scope": "Successor02 focus cure only; original candidate01 refusal preserved",
+  "reviewer": "/root/member_binding_review_one",
+  "candidate_product_hashes": {
+    "MemberReport.tsx": "d12da15baf199cbe9a81d737768fb8a1e9b7721ecac7090ac54c8babcd4ee67b",
+    "ReportPage.tsx": "fb8d9e45ecf0e47029b49dde8d73feacc9cc3efd753d36a8caf460d2fc640984"
+  },
+  "runtime_counts": {
+    "root-baseline02": {
+      "numTotalTests": 58,
+      "numPassedTests": 57,
+      "numFailedTests": 1,
+      "numPendingTests": 0,
+      "success": false,
+      "failed_tests": [
+        "preserves a selected edit after preparation failure when the same session returns"
+      ]
+    },
+    "root-candidate02": {
+      "numTotalTests": 58,
+      "numPassedTests": 58,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "success": true,
+      "failed_tests": []
+    },
+    "independent-successor02": {
+      "numTotalTests": 60,
+      "numPassedTests": 60,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "success": true,
+      "failed_tests": [],
+      "split": {
+        "carried": {
+          "total": 58,
+          "passed": 58
+        },
+        "new_strictmode": {
+          "total": 2,
+          "passed": 2
+        }
+      }
+    }
+  },
+  "strictmode_observations": {
+    "same-scope-failure": {
+      "activeId": "content",
+      "activeIsTextarea": true,
+      "phase": "preparation_failed",
+      "selection": [
+        4,
+        19,
+        "backward"
+      ]
+    },
+    "changed-session": {
+      "activeTag": "BODY",
+      "activeIsTextarea": false,
+      "text": "",
+      "phase": "editing"
+    }
+  },
+  "hashes": {
+    "exchange/member-return-focus-cure-2026-09-15/REVIEW-INPUTS-v2.json": "cee71a508c6f6b7f9e24c3528948d68f21d29edd3ffc41acc205064ab01735d1",
+    "exchange/member-return-focus-cure-2026-09-15/successor.diff": "fed6af49505c506e95be36fd75b00165469063777a9a222689cc65374e1da9f6",
+    "exchange/member-return-focus-cure-2026-09-15/baseline02/results.json": "c6f918e5cc4cbb642030c539bf0187f1ced723b4e41aac5c5969438ca718eae8",
+    "exchange/member-return-focus-cure-2026-09-15/baseline02/vitest.json": "7bf5c093ccbb8ed3e88a2d33bf297584784984fba2e00dcc3fbf7a9ffce31336",
+    "exchange/member-return-focus-cure-2026-09-15/candidate02/results.json": "ae0803480545f37f82923070ed3b48317b69d388b228544248b7e8ff407f932a",
+    "exchange/member-return-focus-cure-2026-09-15/candidate02/vitest.json": "6aaf27ba765755ef2aa10a84347c361f354b1da1d7b0e688622b17cf121e0464",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/successor02/source-checks.json": "5504872f8bb2731431acc24008ef5ea9cbc1414d479a0ce8b70cb03f2b757d1c",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/successor02/web/src/StrictFocusReviewOne.test.tsx": "477607ce688166911f936980d9e6c2f58ac8cc8fc5fdf9ddb6ee8b5683ce9982",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/successor02/run01/results.json": "b1792f6edac80f4f527fadc204f9757148dfeb02357ad29a3f03d0420fe1befc",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/successor02/run01/tests.log": "ae32b2e318a1006a7dca1dcea2ffaefe5aee8848124bd1de2ddbbbdbf8f7116d",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/successor02/run01/vitest.json": "2f91ae8eefc722d81ad9312d6521f119efd794f63e5c00672f9b17e4f9a7ea21",
+    "web/src/main.tsx": "dd37d6b7c1f4ee6dd7ee869afb772984d365d0cf3744f7f82d18e2991a348129",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/REVIEW.md": "c3b4c164e38ca0eecb5ed76dacdc36ab9c834c66382f8afe34bf74994f78a8ab"
+  },
+  "limits": [
+    "Finite cached jsdom/TypeScript with stubbed transport",
+    "No native window/browser/AT qualification",
+    "No product/frozen source or earlier review edits",
+    "No peer review read",
+    "No backend/Git/provider/runtime service"
+  ]
+}

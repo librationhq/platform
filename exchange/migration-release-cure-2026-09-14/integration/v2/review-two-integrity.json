@@ -1,0 +1,8 @@
+{
+  "candidate.patch": "04ce05136bf10db9f8ebf53f0cecfacc62da2afd8797cce180814d733bb968fc",
+  "candidate/packages/spine/tests/test_migration_release.py": "b0fbacec4d7612ef0c14875c8e8be4e458c5c62dc0d532b9ecc7ca0319c10ff3",
+  "independent-review-two.md": "b35f3cf1fd568f7b71e0919e1824aef4198d0fc475fcbb7c35a63d6610dbb043",
+  "review-two-verify.py": "01aaa637801d7e2cec70721876b39a99d25f92975957a6363e6742dcc65f13ea",
+  "review-two-verification.json": "41d3ca900d8c807ba09cebfd31bcb3b85341bcfa1911f1db6d51c07f92d48b09",
+  "review-two-tests.txt": "11581bd80d687a406a073acdc36806c565b71d1ca8412edeb411db70f8bc7ae2"
+}

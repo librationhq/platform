@@ -1,0 +1,11 @@
+--- exchange/inference-dispatch-source-2026-09-19/tests/test_dispatch_sources_v2.py
++++ exchange/inference-dispatch-source-2026-09-19/tests/test_dispatch_sources_v3.py
+@@ -197,7 +197,7 @@
+             fence.enter_source_write(c,tenant_id=self.tenant)
+             self.node(c,'fictional-unrelated-place','space','Fictional additional place')
+             c.execute('INSERT INTO spine.taxonomy_leaves(release_id,leaf,family,routing) '
+-                "VALUES(%s,'fictional.unrelated','fictional',false)",(self.taxonomy,))
++                "VALUES(%s,'fictional.unrelated','service',false)",(self.taxonomy,))
+         self.owned(self.source,add)
+         growth=self.no_authority(self.observe(case),status='observed')
+         self.assertEqual(growth,after)

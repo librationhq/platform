@@ -1,0 +1,14 @@
+{
+  "packages/spine/notify/dispatch.py": {
+    "path": "packages/spine/notify/dispatch.py",
+    "sha256": "c9747ccb3f358f17eb269a46bf6125f7a91db76f6d6a78038801a96540894084"
+  },
+  "packages/spine/notify/send.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/send.py",
+    "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+  },
+  "packages/spine/worker.py": {
+    "path": "packages/spine/worker.py",
+    "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "manifest_sha256": "46eddc7d2c7c895c32369ee8c9f3803d85911180e7a21feeb36791adb28f6f54",
+  "parent_manifest_sha256": "094ac728a162c1b9a3250914a2cdc75bc7855fd187d93d1da860876313821d05",
+  "patch_sha256": "3b04ed33a4b03a7f263006284c2b945ebfc2232ee65b8875dbe141ea66eb14c8",
+  "files": {
+    "web/src/ReportPage.tsx": {
+      "candidate_sha256": "c29c0c18ebcf5d5ac4b75b0c9e379d897328615e4b77f56cbe4f5a9cc6368e16",
+      "parent_sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585"
+    },
+    "web/src/reportSubmission.ts": {
+      "candidate_sha256": "bf208f1540623e951ae0a5bbfe039da7b6ce640ec596be42e5bd5a3140e948d0",
+      "parent_sha256": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767"
+    },
+    "web/src/ReportPage.test.tsx": {
+      "candidate_sha256": "f79d5a0e1b36e2d2281e2334159a000dbac1ec43cd7f119a003407b79888a371",
+      "parent_sha256": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be"
+    }
+  },
+  "parent_test_count": 18,
+  "candidate_test_count": 25,
+  "original_18_prefix_unchanged": true,
+  "patch_exactly_reconstructed": true
+}

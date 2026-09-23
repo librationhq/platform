@@ -1,0 +1,28 @@
+{
+  "run": 1,
+  "success": false,
+  "selected": [
+    "probes.Review.test_zz_urn_snapshot_cannot_abort_independent_worker_recovery"
+  ],
+  "failures": [],
+  "errors": [
+    [
+      "probes.Review.test_zz_urn_snapshot_cannot_abort_independent_worker_recovery",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-two/probes.py\", line 200, in test_zz_urn_snapshot_cannot_abort_independent_worker_recovery\n    manual_send=send.resume_send(self.conn,tenant_id=T,notice_id=healthy[1],adapter=adapter)\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/send.py\", line 1059, in resume_send\n    raise ValueError(\nValueError: resume_send is for a stranded 'dispatching' notice; '24437ea5-42fe-4d97-81be-b8d2951969d3' is 'notice_active' \u2014 an approved notice goes through the fence, never around it\n"
+    ]
+  ],
+  "skips": [],
+  "seconds": 15.781268042046577,
+  "observations": [],
+  "maintained_observations": {},
+  "input_count": 288,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Fictional historical 128 migration sequence; no successor numbering, provider, full AC2/AC10, or gate qualification"
+}

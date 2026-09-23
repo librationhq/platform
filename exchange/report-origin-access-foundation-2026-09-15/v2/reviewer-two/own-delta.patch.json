@@ -1,0 +1,14 @@
+[
+  {
+    "reverse": true,
+    "exit": 0,
+    "stdout": "patching file 'db/migrations/0131_report_origins_do_not_move.sql'\npatching file 'packages/spine/tests/test_console.py'\npatching file 'packages/spine/tests/test_report_origin.py'\npatching file 'packages/spine/tests/test_report_visits.py'\n",
+    "stderr": ""
+  },
+  {
+    "reverse": false,
+    "exit": 0,
+    "stdout": "patching file 'db/migrations/0131_report_origins_do_not_move.sql'\npatching file 'packages/spine/tests/test_console.py'\npatching file 'packages/spine/tests/test_report_origin.py'\npatching file 'packages/spine/tests/test_report_visits.py'\n",
+    "stderr": ""
+  }
+]

@@ -1,0 +1,36 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/review-one/web
+
+ ✓ src/ReviewerLayout.test.tsx > keeps the exact uncertain request and transport body through opening and closing sign-in 147ms
+ ✓ src/ReviewerLayout.test.tsx > disposal closes real owner state and removes report, credentials and all recovery actions 20ms
+ ✓ src/ReviewerLayout.test.tsx > failed logout removes old report and keeps truthful error and recovery outside the new collapsed disclosure 27ms
+ × src/ReviewerLayout.test.tsx > does not revive an unsent password after refreshed member context removes the credential form and later logout restores it 34ms
+   → expected 'fictional-unsent-secret' to be '' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/ReviewerLayout.test.tsx > does not revive an unsent password after refreshed member context removes the credential form and later logout restores it
+AssertionError: expected 'fictional-unsent-secret' to be '' // Object.is equality
+
+- Expected
++ Received
+
++ fictional-unsent-secret
+
+ ❯ src/ReviewerLayout.test.tsx:114:73
+    112|     '/api/member/session/context', '/api/member/session/context', '/ap…
+    113|   ])
+    114|   expect((screen.getByLabelText('Password') as HTMLInputElement).value…
+       |                                                                         ^
+    115| })
+    116|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  20:24:17
+   Duration  906ms (transform 40ms, setup 0ms, import 126ms, tests 227ms, environment 484ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/review-one/probes02/vitest.json

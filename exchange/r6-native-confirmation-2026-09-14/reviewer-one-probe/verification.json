@@ -1,0 +1,35 @@
+{
+  "client_patch_sha256": "73f81f6cd9a3779e45c2c07ee4177723a4c6444a926474a0187188f8afdf89de",
+  "client_manifest_sha256": "2a5c24730512060bcdf91373fd69eadfd37c93caecc01f52198f8aa1cfb6310b",
+  "server_patch_sha256": "a63a7805fd770ec15f220c1f61188d22bc96afb7411fbb7cf2d8e36a6ad27493",
+  "server_review_sha256": "dee1a28d5fdf87c3016d1a0d41e5e45c7872930c85abea5107e78a12bb51a015",
+  "candidate_files": {
+    "web/src/console/ReviewConfirm.tsx": "3a7c67590b91255a1af4dd92a622af0475d8c07161b805ee9880224f2dc2d4b4",
+    "web/src/console/ReviewConfirm.test.tsx": "073516527245ecfcd5dfcd3ae1e0a8fec6c8b8f37acfe6a47efc0942aab225b7",
+    "web/src/console/Escalations.tsx": "1dedde5ecb4d1b7fa33b334851bd02c3f9a369c10fc8b876e49d6c28e64467a5",
+    "web/src/console/Escalations.test.tsx": "17835a53ab1abce4694e3d05507798b5031ffc758aa011f6a5e2947a32717cb2",
+    "web/src/console/console-shell.css": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+  },
+  "sources_unchanged": true,
+  "patch_apply_check_exit": 0,
+  "evidence_sha256": {
+    "reviewer-one-probe/ActorDuringFlight.test.tsx": "66e0cda9c89c2d227af0b5ae9b3b99ce59d42e01cc6777d20877fd5292b8826d",
+    "reviewer-one-probe/results.txt": "c5fc16669f7a7d782af19efe88f7821dac3d5b0b1de7ad277122bf49cca38141",
+    "reviewer-one-probe/frozen.json": "296cbbaa0e5fc90f4d8b2b2fc0b97cec4b6433a3451efdf0ed5bd7b2cbd3f205",
+    "reviewer-one-probe/vitest.config.mjs": "06256aa885bc1746631eabe2c2df39e9858c93adf8279585c9ceb0b3856a3357",
+    "tests-06.txt": "66c9aec7c6b6395e4ee4893c99a946ed09745e21fa7b52a4aad14c9b2912b9b1",
+    "types-06.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "v6-before-cure.txt": "01b7b6bbdb34bb6a480aac074b3c9a1a8ba8b856f130c2666495b1b86ff5435c",
+    "v5/candidate.patch": "c0f6905e16132bdce2b673ed1a613cb291e2944469b8fc8bab30bf35a10df907"
+  },
+  "own_runtime": {
+    "cases": 1,
+    "passed": 1,
+    "duration_ms": 711,
+    "node": "22.23.2",
+    "vitest": "4.1.10",
+    "environment": "jsdom; fictional HTTP fixtures"
+  },
+  "full_oracle_run": false,
+  "real_browser_driven_by_this_reviewer": false
+}

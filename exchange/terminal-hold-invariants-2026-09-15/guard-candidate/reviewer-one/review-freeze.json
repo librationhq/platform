@@ -1,0 +1,31 @@
+{
+  "verdict": "Production storage/protocol bounded approval; P2 test-integration correction owed before normal gate-ready candidate acceptance.",
+  "subject": {
+    "README.md": "42b18dadb5e24c674d6110f914e16242df9e4faa206a590b5da3339f5fb5d56b",
+    "source-manifest.json": "0bde1dc90ca5f579d484fbbb3bd7baf27c4b7d6f3153a8590b1622f88fa0fe5d",
+    "candidate.patch": "bf2fa3282a336882b40a664efea1bf119469b266c4e146e369b4a0d9d51cca6a",
+    "own-delta.patch": "01494ab5ed534477af55acf35e4082c9155469488d69e5daac4ddd92c3e8169c"
+  },
+  "review_files": {
+    "independent-review.md": "4948ad49d1c5c8718bcc4c2fc4dd9a61952c6fd5908e640df736b4e4e8d23076",
+    "independent-tests.txt": "066a07d557ae94b95cf102bdb855e4d09761459deb0f7f8c502bc0af9025b6e6",
+    "run_review.py": "b82ec539c65be356c654e432fc67b0db723a3f1a49009652ce7969a0e2b4dcf1",
+    "probes.py": "0d663739c23caad17b6aa8bc3e17e752df50f33874ceb1168079ec331ce74819",
+    "run-bindings.json": "79abaff9b3a35d65bcfacee59eb3fb6751eaee3096525cd2f851dd560153ca50",
+    "discovery.json": "1101854e333d10b96bb09d837380a2f383bc97291606853ec3ba42f6b2c6ed74",
+    "patch-verification.json": "ce833fcb8f501bdbb3884a55c52b6b0a73540cb57f82eb82319e452b3fc9b384",
+    "patch-cumulative.txt": "98383e5fefc0a388ae201b0ddfbe2d4847c06bfe0918a4884aee2c1e7d37348f",
+    "patch-delta.txt": "015eb4f1dd5131852207b26ebfed67b02af8b60a9ce791d0679f8d8c951a6b45"
+  },
+  "evidence": {
+    "independent_methods": 12,
+    "new_methods": 10,
+    "unchanged_maker_methods_rerun": 2,
+    "failures": 0,
+    "errors": 0,
+    "elapsed_seconds": 48.021,
+    "ordinary_discovery_methods": 223,
+    "ordinary_discovery_executed": false,
+    "worker4292_cleanup": "absent after label-checked container and volume removal"
+  }
+}

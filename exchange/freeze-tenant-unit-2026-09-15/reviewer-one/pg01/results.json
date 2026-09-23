@@ -1,0 +1,301 @@
+{
+  "methods": 8,
+  "selected": [
+    "probes.IndependentFreeze.test_actual_writer_ABA_while_waiting_invalidates_equal_public_review",
+    "probes.IndependentFreeze.test_concurrent_already_there_refusal_requires_current_cookie",
+    "probes.IndependentFreeze.test_owner_loss_after_verified_episode_rolls_back_both_acts",
+    "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_actual_deferred_commit_failures_roll_back_and_recover_both_acts",
+    "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts",
+    "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_current_seat_disable_rename_and_valid_real_wait_control",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_same_transaction_prior_episodes_are_below_exact_receipt_boundary",
+    "packages.spine.tests.test_freeze_review.FreezeReview.test_duplicate_concurrent_final_has_one_actual_episode"
+  ],
+  "failures": [],
+  "errors": [],
+  "independent_observations": [
+    {
+      "case": "ABA-after-real-wait",
+      "scope": "campus",
+      "http": 409,
+      "equal_public_review": true,
+      "different_commitment": true,
+      "request_episodes": 0
+    },
+    {
+      "case": "ABA-after-real-wait",
+      "scope": "global",
+      "http": 409,
+      "equal_public_review": true,
+      "different_commitment": true,
+      "request_episodes": 0
+    },
+    {
+      "case": "freeze-local-settings-return",
+      "before": [
+        "",
+        "",
+        "0"
+      ],
+      "after": [
+        "",
+        "",
+        "0"
+      ]
+    },
+    {
+      "case": "waited-already-there",
+      "act": "freeze",
+      "prepare": true,
+      "expired_while_blocked": false,
+      "http": 409,
+      "body": {
+        "detail": "this campus's sends are ALREADY frozen \u2014 'fictional-concurrent-seat' stopped them at 2026-09-15T05:59:09.577923+00:00 for the recorded reason 'Fictional concurrent operator grounds.'. Nothing moved and nothing was recorded: a second throw would put your name over theirs on a stop you did not make. Lift theirs and throw your own if the reason on the record is wrong."
+      },
+      "independent_writer_episodes": 1,
+      "request_episodes": 0
+    },
+    {
+      "case": "waited-already-there",
+      "act": "freeze",
+      "prepare": true,
+      "expired_while_blocked": true,
+      "http": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "independent_writer_episodes": 1,
+      "request_episodes": 0
+    },
+    {
+      "case": "waited-already-there",
+      "act": "freeze",
+      "prepare": false,
+      "expired_while_blocked": false,
+      "http": 409,
+      "body": {
+        "detail": "this campus's sends are ALREADY frozen \u2014 'fictional-concurrent-seat' stopped them at 2026-09-15T05:59:09.693712+00:00 for the recorded reason 'Fictional concurrent operator grounds.'. Nothing moved and nothing was recorded: a second throw would put your name over theirs on a stop you did not make. Lift theirs and throw your own if the reason on the record is wrong."
+      },
+      "independent_writer_episodes": 1,
+      "request_episodes": 0
+    },
+    {
+      "case": "waited-already-there",
+      "act": "freeze",
+      "prepare": false,
+      "expired_while_blocked": true,
+      "http": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "independent_writer_episodes": 1,
+      "request_episodes": 0
+    },
+    {
+      "case": "waited-already-there",
+      "act": "lift",
+      "prepare": true,
+      "expired_while_blocked": false,
+      "http": 409,
+      "body": {
+        "detail": "this campus's sends are NOT frozen \u2014 there is nothing to lift, and nothing was recorded. This refusal names nobody, deliberately: a freeze that was lifted is history, and the human who lifted it does not own a switch that is now open."
+      },
+      "independent_writer_episodes": 1,
+      "request_episodes": 0
+    },
+    {
+      "case": "waited-already-there",
+      "act": "lift",
+      "prepare": true,
+      "expired_while_blocked": true,
+      "http": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "independent_writer_episodes": 1,
+      "request_episodes": 0
+    },
+    {
+      "case": "waited-already-there",
+      "act": "lift",
+      "prepare": false,
+      "expired_while_blocked": false,
+      "http": 409,
+      "body": {
+        "detail": "this campus's sends are NOT frozen \u2014 there is nothing to lift, and nothing was recorded. This refusal names nobody, deliberately: a freeze that was lifted is history, and the human who lifted it does not own a switch that is now open."
+      },
+      "independent_writer_episodes": 1,
+      "request_episodes": 0
+    },
+    {
+      "case": "waited-already-there",
+      "act": "lift",
+      "prepare": false,
+      "expired_while_blocked": true,
+      "http": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "independent_writer_episodes": 1,
+      "request_episodes": 0
+    },
+    {
+      "case": "freeze-local-settings-return",
+      "before": [
+        "",
+        "",
+        "0"
+      ],
+      "after": [
+        "",
+        "",
+        "0"
+      ]
+    },
+    {
+      "case": "owner-lost-after-exact-episode",
+      "act": "freeze",
+      "http": 409,
+      "prior_full_row_and_episodes_preserved": true,
+      "recovery_http": 200,
+      "recovery_episodes": 1
+    },
+    {
+      "case": "owner-lost-after-exact-episode",
+      "act": "lift",
+      "http": 409,
+      "prior_full_row_and_episodes_preserved": true,
+      "recovery_http": 200,
+      "recovery_episodes": 1
+    },
+    {
+      "case": "freeze-local-settings-return",
+      "before": [
+        "",
+        "",
+        "0"
+      ],
+      "after": [
+        "",
+        "",
+        "0"
+      ]
+    }
+  ],
+  "pool_and_maintained_observations": [
+    {
+      "case": "probes.IndependentFreeze.test_actual_writer_ABA_while_waiting_invalidates_equal_public_review",
+      "review_calls": 7,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "probes.IndependentFreeze.test_concurrent_already_there_refusal_requires_current_cookie",
+      "review_calls": 16,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "probes.IndependentFreeze.test_owner_loss_after_verified_episode_rolls_back_both_acts",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "actual-deferred-freeze",
+      "act": "freeze",
+      "caught": [
+        [
+          "P0001",
+          "fictional_freeze_deferred"
+        ]
+      ],
+      "body_completed_before_failure": true,
+      "failure_http": 409,
+      "failure_episodes": 0,
+      "switch_row_unchanged": true,
+      "recovery_http": 200,
+      "recovery_episodes": 1
+    },
+    {
+      "case": "actual-deferred-freeze",
+      "act": "freeze",
+      "caught": [
+        [
+          "23514",
+          "fictional_freeze_deferred"
+        ]
+      ],
+      "body_completed_before_failure": true,
+      "failure_http": 500,
+      "failure_episodes": 0,
+      "switch_row_unchanged": true,
+      "recovery_http": 200,
+      "recovery_episodes": 1
+    },
+    {
+      "case": "actual-deferred-freeze",
+      "act": "lift",
+      "caught": [
+        [
+          "P0001",
+          "fictional_freeze_deferred"
+        ]
+      ],
+      "body_completed_before_failure": true,
+      "failure_http": 409,
+      "failure_episodes": 0,
+      "switch_row_unchanged": true,
+      "recovery_http": 200,
+      "recovery_episodes": 1
+    },
+    {
+      "case": "actual-deferred-freeze",
+      "act": "lift",
+      "caught": [
+        [
+          "23514",
+          "fictional_freeze_deferred"
+        ]
+      ],
+      "body_completed_before_failure": true,
+      "failure_http": 500,
+      "failure_episodes": 0,
+      "switch_row_unchanged": true,
+      "recovery_http": 200,
+      "recovery_episodes": 1
+    },
+    {
+      "case": "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_actual_deferred_commit_failures_roll_back_and_recover_both_acts",
+      "review_calls": 12,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_current_seat_disable_rename_and_valid_real_wait_control",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    }
+  ],
+  "seconds": 48.88092812499963,
+  "input_changes": [],
+  "worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "label": "freeze-tenant-review-one-20260915-4318",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Bounded four-target Freeze integration, historical127 fixture. Legacy timed surface test was not selected; no untimed R6/UI/current migration qualification."
+}

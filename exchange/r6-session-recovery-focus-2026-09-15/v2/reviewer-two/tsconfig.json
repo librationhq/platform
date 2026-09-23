@@ -1,0 +1,7 @@
+{
+  "extends": "./candidate/web/tsconfig.json",
+  "include": [
+    "candidate/web/src",
+    "probes"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "review_scope": "Independent preserved modeled evidence/final binding review; no test/runtime execution or active-worker interaction",
+  "checked_files": {
+    "run_db-cancellation-reviewed.py": "5b3bdd713718cdfe4788a63c6c7620d7c8d863657a8fe34eef47535541cec0ab",
+    "run_db.py": "3ebadb8c9d8fb95c5cbc15fe30824b582bfd002365e90ea3f675f2d3a1817906",
+    "DB-BOUND-FILES.json": "831786739a33f5759c260dbd0d965d696392de661fc01b4b4571f93cc1012066",
+    "DB-ROOT-PREFLIGHT.json": "bd35f28f87ca0717e8b574817acd4b19c292fbf30e9895cc0e915649372cd8cc"
+  },
+  "modeled_evidence": {
+    "cancellationbaseline01": {
+      "probe_evidence_sha256": "ffbf98b40fbed4fe8ac7aa89c45887324b047588e9d3338dd4a59f8d18c4ff95",
+      "parent_result_sha256": "bea63b38a161974ed4c60da1d1b0069285c2464c8a4ed340344e8706a2b2fc02",
+      "condition_count": 8,
+      "passing_conditions": 3,
+      "failing_conditions": [
+        "term_then_kill",
+        "final_reap",
+        "scratch_after_group_exit",
+        "interruption_preserved",
+        "reap_recorded"
+      ],
+      "recorded_real_processes": 0,
+      "recorded_real_containers": 0,
+      "recorded_real_signals": 0
+    },
+    "cancellationcandidate01": {
+      "probe_evidence_sha256": "a39973e733d33a1ac344ecbed9024c610fadb1c8e8d0ecc97e2ce81f3013ea3f",
+      "parent_result_sha256": "b1d545ab18abfe552c4c24105f2a9efea9dbf025c1f8048334d0eb38de0d19c7",
+      "condition_count": 8,
+      "passing_conditions": 8,
+      "failing_conditions": [],
+      "recorded_real_processes": 0,
+      "recorded_real_containers": 0,
+      "recorded_real_signals": 0
+    }
+  },
+  "binding_checks": {
+    "143_unique_bound_paths": true,
+    "13_imports_all_bound": true,
+    "125_unique_sql_all_bound": true,
+    "123_prefix_exact_prior_selection": true,
+    "sql_tail_exact": true,
+    "runner_delta_only_manifest_hash": true,
+    "all143_named_files_hash_match": true
+  },
+  "db_runtime_evidence_reviewed": false,
+  "test_reexecutions": 0
+}

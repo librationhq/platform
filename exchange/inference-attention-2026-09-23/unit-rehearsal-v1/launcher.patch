@@ -1,0 +1,329 @@
+--- exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v5/run_db.py
++++ exchange/inference-attention-2026-09-23/unit-rehearsal-v1/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED first28 whole-worker/cleanup qualification with an outer profile guard."""
++"""DISABLED Q5 unit qualification; exact actual fold scope, no whole-worker execution."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '1d1fb2e26646313272533eebe17140e02cba6eb6c0066d5319234765fb2a1f22'
++SELECTION_SHA = '26088b00fe026eb63d242dd2666de580e240259050d37968bd4e9469586689be'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -65,54 +65,66 @@
+     references(selection)
+     imports = {name: bind(item) for name, item in prep['required_selected_modules'].items()}
+     source_refs = prep['source_bindings']
+-    if len(source_refs) != 1:
+-        raise RuntimeError('One exact whole-pass source binding is required.')
++    if (len(source_refs) != 1 or source_refs[0]['sha256'] !=
++            '5a02886bda33991c280efced855ea8ea93d7e6a0934df3d7644fec76c3746dca'
++            or prep['q5_source_binding']['sha256'] !=
++            '4c51d2180e2b75eeae1530bb25f22ea3047d7937cf82ad94c9cf0c3cbe6bb984'):
++        raise RuntimeError('The exact source08 and Q5 candidate02 combination is required.')
+     product_basis = json.loads(snapshot(ROOT / source_refs[0]['path'], source_refs[0]['sha256']))
+-    ordered = json.loads(snapshot(ROOT / 'exchange/inference-ordered-observer-2026-09-20/tests/PREPARATION-v3.json',
+-        '6caa21d449d8314bb5685d96251737a67de52dd2f9d12bb0c25e0d894b4ff11e'))
+-    integrated = json.loads(snapshot(ROOT / 'exchange/inference-completion-integration-2026-09-19/PREPARATION-v2.json',
+-        '015cb243f027bd177fae532e11388edfc7727be8886228c2e62b819330501efc'))
++    q5 = json.loads(snapshot(ROOT / prep['q5_source_binding']['path'], prep['q5_source_binding']['sha256']))
++    whole_ref, = prep['base_preparations']
++    if whole_ref['sha256'] != '522ab9652be0b52ea2467b0c3ad8018aca8c2d757ea18ea5e2df7e1d0d9fdfbe':
++        raise RuntimeError('The exact unchanged whole-v3 support recipe is required.')
++    whole = json.loads(snapshot(ROOT / whole_ref['path'], whole_ref['sha256']))
+     products = product_basis['selected_product_modules']
+-    extras = {'ratification_fixture_v3','inference_ordered_wire',
+-        'inference_whole_pass_contracts','inference_whole_pass_wire','inference_whole_cleanup_contracts'}
++    supports = ('ratification_fixture_v3','inference_ordered_wire',
++        'inference_whole_pass_contracts','inference_whole_pass_wire')
++    additions = ('inference_attention_evidence','inference_attention_contracts',
++        'inference_attention_publication_wire')
++    expected_modules = dict(products)
++    expected_modules.update({name:whole['required_selected_modules'][name] for name in supports})
++    expected_modules.update(q5['source'])
++    expected_modules.update({name:prep['required_selected_modules'][name] for name in additions[1:]})
+     sql_map = prep['schema_setup']
+-    fixture = next(item for item in sql_map if item['path'] ==
+-        'exchange/inference-whole-pass-2026-09-23/tests/fixture.sql')
+-    expected_sql = integrated['schema_setup'] + ordered['schema_setup'][133:] + [product_basis['schema'], fixture]
+-    if (len(products) != 76 or set(imports) != set(products) | extras
+-            or any(prep['required_selected_modules'][name] != item for name,item in products.items())
+-            or prep['required_selected_modules']['ratification_fixture_v3'] != integrated['required_selected_modules']['ratification_fixture_v3']
+-            or prep['required_selected_modules']['inference_ordered_wire'] != ordered['required_selected_modules']['inference_ordered_wire']
+-            or len(integrated['schema_setup']) != 139 or len(ordered['schema_setup']) != 152
+-            or integrated['schema_setup'][:132] != ordered['schema_setup'][:132]
+-            or integrated['schema_setup'][137] != ordered['schema_setup'][132]
+-            or sql_map != expected_sql
++    extension = prep['q5_sql_extension']
++    expected_sql = whole['schema_setup'] + extension
++    if (len(products) != 76 or set(q5['source']) != {additions[0]}
++            or len(whole['schema_setup']) != 160 or len(extension) != 3
++            or extension[:2] != [q5['schema'],q5['draft_fixture']]
++            or extension[2] != {'path':'exchange/inference-attention-2026-09-23/tests/fixture_evidence_unit.sql',
++                'bytes':1351,'sha256':'305bfe3d830c420df3304d3cef796fe89ba6f98f8ed20c7043e6a8554bc6ace0'}
++            or prep['required_selected_modules'] != expected_modules or sql_map != expected_sql
+             or hashlib.sha256(json.dumps(sql_map,sort_keys=True,separators=(',',':')).encode()).hexdigest() != prep['schema_materialized_sha256']
+-            or hashlib.sha256(json.dumps(prep['required_selected_modules'],sort_keys=True,separators=(',',':')).encode()).hexdigest() != prep['module_inventory_sha256']):
+-        raise RuntimeError('The exact whole-worker sources or SQL composition differ.')
++            or hashlib.sha256(json.dumps(expected_modules,sort_keys=True,separators=(',',':')).encode()).hexdigest() != prep['module_inventory_sha256']):
++        raise RuntimeError('The exact unit source/support/SQL composition differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 81 or len(sql) != 160 or prep['module_count'] != 81
+-            or prep['schema_count'] != 160 or len(prep['test_ids']) != 28 or prep['method_count'] != 28
+-            or len(set(prep['test_ids'])) != 28
++    if (len(imports) != 83 or len(sql) != 163 or prep['module_count'] != 83
++            or prep['schema_count'] != 163 or len(prep['test_ids']) != 17 or prep['method_count'] != 17
++            or len(set(prep['test_ids'])) != 17
+             or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['test_module'] != 'inference_whole_pass_contracts'
+-            or selection['test_modules'] != ['inference_whole_pass_contracts','inference_whole_cleanup_contracts']
++            or selection['test_module'] != 'inference_attention_contracts'
++            or selection['test_modules'] != ['inference_attention_contracts']
++            or selection['configure_module'] != prep['configure_alias']
++            or selection['configure_module'] != 'inference_whole_pass_contracts'
++            or selection['unit_guard_contract'] != prep['instrument_contract']
++            or selection['unit_guard_bounds'] != {'ancestor_frames':64,'scope_violation_records':64,
++                'fold_entries':3,'assembly_entries':17,'test_lifecycle_entries':34}
+             or selection['port'] != prep['configuration']['port'] or selection['port'] != 9878
+-            or selection['expected_sql_count'] != 160
++            or selection['expected_sql_count'] != 163
+             or selection['http_port'] != 9890 or selection['relay_port'] != 9891
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(),*sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+                    for item in imports.values()) != 11):
+-        raise RuntimeError('Whole-worker inventory or endpoint scope differs.')
++        raise RuntimeError('Unit inventory, guard or endpoint scope differs.')
+     if (prep['configuration']['proposed_child_seconds'] != 480
+             or prep['configuration']['parent_seconds'] != 600
+             or selection['budgets']['child_seconds'] != 480
+             or selection['budgets']['parent_seconds'] != 600
+             or selection['instrument_source']['sha256'] != '710499bed126c8185849895ff115ddc99a9814a44b11ba4b5eaa8f65886461dc'):
+-        raise RuntimeError('The first-measurement finite whole-worker bounds differ.')
++        raise RuntimeError('The reviewed finite unit bounds differ.')
+     if selection['app_username'] != 'spine_app' or selection['app_password'] != prep['configuration']['app_password']:
+         raise RuntimeError('The fictional ordinary-role identity changed.')
+     rt = prep['runtime_reference']
+@@ -195,7 +207,9 @@
+ 
+ 
+ def child(runner_sha, prerequisite_sha, port):
+-    record = {'passed': False, 'forbidden_calls': [], 'audit_refusals': []}
++    record = {'passed': False, 'forbidden_calls': [], 'audit_refusals': [],
++        'unit_scope_violations': [], 'unit_scope_overflow': False,
++        'fold_entries': [], 'assembly_entries': [], 'test_lifecycle': []}
+     helper = check = guard = None
+     items, threads_before = [], None
+     started = time.monotonic()
+@@ -256,35 +270,133 @@
+         escalation, paging = sys.modules['packages.spine.escalation'], sys.modules['packages.spine.paging']
+         router, provider = sys.modules['packages.spine.understand.router'], sys.modules['packages.spine.understand.provider']
+         send, dispatch = sys.modules['packages.spine.notify.send'], sys.modules['packages.spine.notify.dispatch']
+-        forbidden = {fn.__code__: fn.__module__ + '.' + fn.__qualname__ for fn in
+-            (worker.main, worker._expire, worker._dispatch,
+-             worker._sweep, worker._seal, worker._route_ratified,
+-             escalation.sweep_stale, paging.sweep_pages, fold.fold_staging,
+-             anchor.checkpoint_card, anchor.checkpoint_tenant,
+-             send.run_send, send.release_deferred, dispatch.claim_for_send, dispatch.proceed_to_wire,
+-             pipeline._spawn, pipeline._run_step,
+-             pipeline.ProviderHealth.__init__, pipeline.ProviderHealth.admit,
+-             pipeline.ProviderHealth.record, pipeline.ProviderHealth.release_probe,
+-             router.build_call, provider.make_anthropic_call, provider.make_openai_compat_call)}
+-        contract = json.loads(snapshot(ROOT / selection['preparation']['path'],
+-            selection['preparation']['sha256']))['instrument_contract']
+-        if (len(forbidden) != contract['forbidden_count'] or
+-                sorted(forbidden.values()) != sorted(contract['always_forbidden_code_identities'])):
+-            raise RuntimeError('The exact whole-worker forbidden code inventory differs.')
++        walk = sys.modules['packages.spine.walk']
++        fixture = sys.modules[selection['configure_module']]
++        forbidden_functions = (worker.main, worker._expire, worker._dispatch,
++            worker._sweep, worker._seal, worker._route_ratified,
++            escalation.sweep_stale, paging.sweep_pages,
++            anchor.checkpoint_card, anchor.checkpoint_tenant,
++            send.run_send, send.release_deferred, dispatch.claim_for_send, dispatch.proceed_to_wire,
++            pipeline._spawn, pipeline._run_step,
++            pipeline.ProviderHealth.__init__, pipeline.ProviderHealth.admit,
++            pipeline.ProviderHealth.record, pipeline.ProviderHealth.release_probe,
++            router.build_call, provider.make_anthropic_call, provider.make_openai_compat_call,
++            worker.beat, worker.run_forever, worker._understand, walk.understand_route_and_draft,
++            pipeline.run_pipeline, pipeline._run_pass, pipeline._run_captured_pass)
++        # Retain the objects and compare identity. Do not recursively hash a
++        # Python code object's constant graph for every profiled event.
++        forbidden_ids = {id(fn.__code__):(fn.__code__,fn.__module__+'.'+fn.__qualname__)
++                         for fn in forbidden_functions}
++        contract = selection['unit_guard_contract']
++        if (len(forbidden_ids) != 30 or len(forbidden_ids) != contract['forbidden_count']
++                or sorted(item[1] for item in forbidden_ids.values()) !=
++                    sorted(contract['always_forbidden_code_identities'])):
++            raise RuntimeError('The exact unit forbidden code inventory differs.')
++        conditional = contract['conditional_fold']
++        fold_methods = (
++            'test_actual_sealed_receipt_raw_cleanup_retry_and_structural_u5',
++            'test_actual_quarantine_receipt_cleanup_and_later_loss_never_resends',
++            'test_publication_fold_and_delete_cannot_commit_without_original_source')
++        fold_test_ids = {'inference_attention_contracts.EvidenceContracts.'+name for name in fold_methods}
++        if (conditional['code_identity'] != 'packages.spine.store.fold.fold_staging'
++                or conditional['immediate_caller_identity'] != 'inference_attention_contracts._fold_owned'
++                or set(conditional['allowed_test_ids']) != fold_test_ids):
++            raise RuntimeError('The exact conditional-fold contract differs.')
+         if any(v is not None for v in (sys.getprofile(),threading.getprofile(),sys.gettrace(),threading.gettrace())):
+-            raise RuntimeError('An ambient observer would obscure the whole-worker guard.')
++            raise RuntimeError('An ambient observer would obscure the unit guard.')
++        original_thread = threading.get_ident()
++        active = {'case':None,'id':None,'method_code':None,'assembly_seen':False,'fold_seen':False}
++        fold_code = fold.fold_staging.__code__
++        fold_caller_code = test._fold_owned.__code__
++        fold_unit_code = test.EvidenceContracts.fold_unit.__code__
++        assembly_code = worker.assemble_understanding.__code__
++        setup_code = fixture.WholePassContracts.setUp.__code__
++        method_codes = {name:getattr(test.EvidenceContracts,name).__code__ for name in test.METHODS}
++        scope_codes = {id(fold_code):(fold_code,'fold'),id(assembly_code):(assembly_code,'assembly')}
++        def scope_violation(reason):
++            if len(record['unit_scope_violations']) < 64:
++                record['unit_scope_violations'].append(reason)
++            else:
++                record['unit_scope_overflow'] = True
++            raise RuntimeError('Outside selected Q5 unit scope: '+reason)
++        def append_scope(key, value, maximum):
++            if len(record[key]) >= maximum:
++                record['unit_scope_overflow'] = True
++                scope_violation(key+'_bound')
++            record[key].append(value)
+         def call_guard(frame, event, arg):
+-            if event == 'call' and frame.f_code in forbidden:
+-                record['forbidden_calls'].append(forbidden[frame.f_code])
+-                raise RuntimeError('Outside selected whole-worker scope: ' + forbidden[frame.f_code])
++            if event != 'call':
++                return
++            code = frame.f_code
++            found = forbidden_ids.get(id(code))
++            if found is not None and found[0] is code:
++                if len(record['forbidden_calls']) < 64:
++                    record['forbidden_calls'].append(found[1])
++                else:
++                    record['unit_scope_overflow'] = True
++                scope_violation('forbidden:'+found[1])
++            subject = scope_codes.get(id(code))
++            if subject is None or subject[0] is not code:
++                return
++            case = active['case']
++            if (threading.get_ident() != original_thread or type(case) is not test.EvidenceContracts
++                    or active['id'] not in selection['test_ids']):
++                scope_violation(subject[1]+'_case_or_thread')
++            values = case.__dict__
++            tenant, store = values.get('tenant'), values.get('store')
++            if type(tenant) is not str or len(tenant) != 36 or store is None:
++                scope_violation(subject[1]+'_fixture_identity')
++            # Bounded frame inspection only; never invoke product functions,
++            # execute SQL, wait, or replace any return value from a callback.
++            ancestor = frame.f_back
++            setup_frame = unit_frame = method_frame = None
++            for _ in range(64):
++                if ancestor is None:
++                    break
++                acode = ancestor.f_code
++                if acode is setup_code and ancestor.f_locals.get('self') is case:
++                    setup_frame = ancestor
++                if acode is fold_unit_code and ancestor.f_locals.get('self') is case:
++                    unit_frame = ancestor
++                if acode is active['method_code'] and ancestor.f_locals.get('self') is case:
++                    method_frame = ancestor
++                ancestor = ancestor.f_back
++            current = frame.f_locals
++            if subject[1] == 'assembly':
++                if (setup_frame is None or active['assembly_seen']
++                        or current.get('conn') is not store
++                        or current.get('fictional_scope_id') != values.get('scope')
++                        or current.get('host') != '127.0.0.1' or current.get('port') != 9890):
++                    scope_violation('assembly_not_exact_inherited_setup')
++                active['assembly_seen'] = True
++                append_scope('assembly_entries',{'test_id':active['id'],'thread':original_thread,
++                    'tenant_id':tenant,'connection_identity':id(store),
++                    'function_file':code.co_filename,'function_line':code.co_firstlineno,
++                    'setup_file':setup_code.co_filename,'setup_line':setup_code.co_firstlineno},17)
++                return
++            caller = frame.f_back
++            if (active['id'] not in fold_test_ids or active['fold_seen']
++                    or caller is None or caller.f_code is not fold_caller_code
++                    or unit_frame is None or method_frame is None
++                    or current.get('conn') is not store or current.get('tenant_id') != tenant
++                    or caller.f_locals.get('conn') is not store or caller.f_locals.get('tenant_id') != tenant
++                    or unit_frame.f_locals.get('connection') is not store):
++                scope_violation('fold_not_exact_owned_test_path')
++            active['fold_seen'] = True
++            append_scope('fold_entries',{'test_id':active['id'],'thread':original_thread,
++                'tenant_id':tenant,'connection_identity':id(store),'function_file':code.co_filename,
++                'function_line':code.co_firstlineno,'caller_file':fold_caller_code.co_filename,
++                'caller_line':fold_caller_code.co_firstlineno,'unit_file':fold_unit_code.co_filename,
++                'unit_line':fold_unit_code.co_firstlineno},3)
+         guard = call_guard
+         guard_code = guard.__code__
+         record['call_guard_origin'] = {'filename': guard_code.co_filename,
+             'first_line': guard_code.co_firstlineno, 'runner_sha256': runner_sha,
+             'mechanism': 'outer profile; test profile must chain this exact callable first'}
+         sys.setprofile(guard); threading.setprofile(guard)
+-        record['forbidden_code_identities'] = sorted(forbidden.values())
+-        test.configure(admin_dsn=f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
++        record['forbidden_code_identities'] = sorted(item[1] for item in forbidden_ids.values())
++        record['conditional_fold_test_ids'] = sorted(fold_test_ids)
++        fixture.configure(admin_dsn=f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+             app_dsn=f"postgresql://{selection['app_username']}:{selection['app_password']}@127.0.0.1:{port}/postgres?connect_timeout=3",
+             instrument_profile_guard=guard)
+         suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromModule(sys.modules[name])
+@@ -295,8 +407,37 @@
+         if actual != expected:
+             raise RuntimeError('Discovered tests differ from the exact selected identities.')
+         record['test_ids'] = actual
++        class UnitResult(unittest.TextTestResult):
++            def startTest(self, case):
++                name = case.__dict__.get('_testMethodName')
++                identity = 'inference_attention_contracts.EvidenceContracts.'+str(name)
++                if (threading.get_ident() != original_thread or active['case'] is not None
++                        or type(case) is not test.EvidenceContracts or identity not in selection['test_ids']
++                        or name not in method_codes):
++                    scope_violation('test_start_identity')
++                active.update(case=case,id=identity,method_code=method_codes[name],
++                              assembly_seen=False,fold_seen=False)
++                append_scope('test_lifecycle',{'test_id':identity,'event':'start','thread':original_thread},34)
++                super().startTest(case)
++            def stopTest(self, case):
++                try:
++                    if threading.get_ident() != original_thread or active['case'] is not case:
++                        scope_violation('test_stop_identity')
++                    append_scope('test_lifecycle',{'test_id':active['id'],'event':'stop',
++                        'thread':original_thread},34)
++                    super().stopTest(case)
++                finally:
++                    active.update(case=None,id=None,method_code=None,assembly_seen=False,fold_seen=False)
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+-            result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
++            result = unittest.TextTestRunner(stream=stream, verbosity=2, resultclass=UnitResult).run(suite)
++        record['unit_entries_complete'] = (
++            len(record['fold_entries']) == 3
++            and {row['test_id'] for row in record['fold_entries']} == fold_test_ids
++            and len(record['assembly_entries']) == 17
++            and sorted(row['test_id'] for row in record['assembly_entries']) == expected
++            and len(record['test_lifecycle']) == 34 and active['case'] is None
++            and sorted(row['test_id'] for row in record['test_lifecycle'] if row['event']=='start') == expected
++            and sorted(row['test_id'] for row in record['test_lifecycle'] if row['event']=='stop') == expected)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+@@ -341,7 +482,9 @@
+         record['input_drift'] = helper.drift(items) if helper is not None else ['Bindings incomplete.']
+         record['cache_created'] = (OUTPUT / 'child-pycache-absent').exists()
+         record['passed'] = bool(record['passed'] and not record['runtime_drift'] and not record['input_drift']
+-            and not record['cache_created'] and not record['forbidden_calls'] and not record['audit_refusals'])
++            and not record['cache_created'] and not record['forbidden_calls'] and not record['audit_refusals']
++            and not record['unit_scope_violations'] and not record['unit_scope_overflow']
++            and record.get('unit_entries_complete') is True)
+         record['elapsed_seconds'] = time.monotonic() - started
+         (OUTPUT / 'child-results.json').write_text(json.dumps(record, indent=2) + '\n')
+     return 0 if record['passed'] else 1

@@ -1,0 +1,31 @@
+{
+  "role": "independent reviewer two; T0/off-cliff finite preparation",
+  "candidate_patch_sha256": "578610058c757972ce8cbe2a0089e357c10b56d245ce270cd3808ea0408a07e2",
+  "manifest_bindings": {
+    "packages/spine/notify/compose.py": {
+      "source_sha256": "b5d937254916a75985ddde1be7a1601ae788d9a9f3276481c5cafb128448bfea",
+      "candidate_sha256": "69eac757e596dd2c2900b5e20743cf14b95acc67e704092811d0d2303e9b3164"
+    },
+    "packages/spine/tests/test_approval_review.py": {
+      "source_sha256": "3f85fef7a19f9416c33393537ea8f252cafafe2145bf6c1f6ff3128e667f938b",
+      "candidate_sha256": "7e758b78125860fe0ed52e459ffa105f953f1aa1547e664051faca1dc27130d8"
+    }
+  },
+  "all_recorded_evidence_hashes_match": true,
+  "compose_ast_difference": "Exactly one constant: the mismatch ValueError sentence; normalization restores identical AST.",
+  "test_methods_before_and_after": 15,
+  "changed_existing_methods": [
+    "test_concurrent_snapshot_winner_refuses_old_same_count_review",
+    "test_key_rotation_stales_review_without_changing_visible_content",
+    "test_review_from_another_notice_is_not_transferable",
+    "test_session_change_requires_the_new_operator_to_review"
+  ],
+  "temporary_patch_application": "Both exact target hashes reconstructed successfully; no live source/index/ref mutation.",
+  "database_testing": "Audited the exact driver and raw 3-RED / 15-GREEN captures; no database rerun by this reviewer.",
+  "fresh_dependency_hashes_for_review_context_only": {
+    "packages/spine/api/console_api.py": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+    "packages/spine/approval_lock.py": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b",
+    "packages/spine/notify/approval_review.py": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412",
+    "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+  }
+}

@@ -1,0 +1,14 @@
+--- a/packages/spine/api/session.py
++++ b/packages/spine/api/session.py
+@@ -461,7 +461,10 @@
+ def _read_operator(conn, operator_id: str, tenant_id: str) -> WitnessedOperator | None:
+     with conn.cursor() as cur:
+         assert_tenant_transaction(cur, tenant_id)
+-        cur.execute(_SEAT_SELECT + "o.operator_id = %s", (tenant_id, operator_id))
++        # Python UUID admits spellings PostgreSQL does not, including URNs.
++        # Preserve the validated UUID's meaning at this shared SQL boundary.
++        canonical_operator_id = str(uuid.UUID(str(operator_id)))
++        cur.execute(_SEAT_SELECT + "o.operator_id = %s", (tenant_id, canonical_operator_id))
+         row = cur.fetchone()
+     return None if row is None else _witnessed(row, tenant_id)
+ 

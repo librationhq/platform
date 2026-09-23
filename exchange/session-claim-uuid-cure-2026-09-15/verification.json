@@ -1,0 +1,17 @@
+{
+  "complete_production_ast_restores_after_only_named_SQL_parameter_change": true,
+  "all_production_string_literals_unchanged": true,
+  "all_API_method_signatures_unchanged": true,
+  "compile_pass": true,
+  "patch_reconstruction_exact": true,
+  "same_14_methods_and_identical_test_bytes_in_both_runs": true,
+  "baseline_methods": 14,
+  "baseline_failure_records": 7,
+  "baseline_distinct_failed_methods": 6,
+  "baseline_errors": 0,
+  "candidate_methods": 14,
+  "candidate_passed": true,
+  "parent_sources_verified": 59,
+  "unchanged_parent_sources_in_new_composition": 58,
+  "scope": "Only the operator UUID SQL parameter changes at runtime; existing field string coercion and exact tenant spelling policy retained."
+}

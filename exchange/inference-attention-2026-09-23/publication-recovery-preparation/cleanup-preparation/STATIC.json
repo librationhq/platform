@@ -1,0 +1,42 @@
+{
+  "scope": "T0 stdlib read/hash/AST only; no target import or execution",
+  "preserved_functions_and_class": [
+    "PublicationRecovery",
+    "_kind",
+    "_refused",
+    "_close_owned",
+    "_owned",
+    "_visit",
+    "sweep_fictional_publications"
+  ],
+  "only_added_function": "cleanup_fictional_publications",
+  "predecessor_is_exact_prefix": true,
+  "method_count": 6,
+  "proposed_methods": [
+    "test_fresh_status_and_exact_type_validation_start_no_work",
+    "test_busy_actual_sweep_keeps_its_connection_until_its_owner_closes",
+    "test_failed_close_retains_exact_connection_then_retry_is_fresh",
+    "test_actual_closed_connection_clears_custody_but_first_result_keeps_error",
+    "test_original_caller_control_survives_secondary_close_control",
+    "test_new_cleanup_control_propagates_exactly_and_mutex_is_released"
+  ],
+  "module_count": 85,
+  "empty_packages": [
+    "packages",
+    "packages.spine",
+    "packages.spine.criteria",
+    "packages.spine.intake",
+    "packages.spine.notify",
+    "packages.spine.route",
+    "packages.spine.statespec",
+    "packages.spine.store",
+    "packages.spine.triage",
+    "packages.spine.understand",
+    "packages.spine.workorder"
+  ],
+  "schema_count": 163,
+  "internal_imported_symbols": 465,
+  "unresolved_internal_imported_symbols": [],
+  "source_patch_exact": true,
+  "runtime_executed": false
+}

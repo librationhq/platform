@@ -1,0 +1,76 @@
+{
+  "scope": "Only seven frozen recovery-owner regressions in an owned fictional PostgreSQL database; no completion authenticity or provider continuation qualification.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tests/PREPARATION.json",
+    "sha256": "477151551aba1e15f7e1c16ab7f437aba11c7e4119fcdb3aa1c5be630664c8e7"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "function_hash_convention": "complete UTF-8 source lines, including trailing newline",
+    "functions": [
+      {
+        "name": "child",
+        "first_line": 132,
+        "last_line": 201,
+        "sha256": "deaadfc54571de0bab570dd28db6aec014a0786520e831894d5197045c91c9d0"
+      },
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "recovery_hash_convention": "UTF-8 ast.get_source_segment for each complete node, excluding its following newline",
+  "port": 9845,
+  "app_username": "spine_app",
+  "app_password": "fictional-worker-recovery",
+  "expected_sql_count": 133,
+  "test_module": "worker_recovery_contracts",
+  "test_path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tests/test_worker_recovery_independent.py",
+  "test_ids": [
+    "worker_recovery_contracts.WorkerRecoveryContracts.test_staging_and_event_only_completion_recover_without_new_work",
+    "worker_recovery_contracts.WorkerRecoveryContracts.test_absent_degraded_or_other_card_completion_is_false",
+    "worker_recovery_contracts.WorkerRecoveryContracts.test_unowned_old_entry_and_stale_card_refuse_without_changes",
+    "worker_recovery_contracts.WorkerRecoveryContracts.test_deferred_commit_failure_rolls_back_and_queue_does_not_count_success",
+    "worker_recovery_contracts.WorkerRecoveryContracts.test_admission_blocks_source_entry_before_discriminator",
+    "worker_recovery_contracts.WorkerRecoveryContracts.test_parallel_shared_writer_does_not_block_recovery",
+    "worker_recovery_contracts.WorkerRecoveryContracts.test_actual_queue_counts_committed_recoveries_and_skips_continuation"
+  ],
+  "extraction_locations": {
+    "worker_recovery_owner": {
+      "_require_draft_database": [
+        523,
+        527
+      ],
+      "_recover_sealed_strand": [
+        425,
+        520
+      ],
+      "_recover_sealed_strand_owned": [
+        530,
+        551
+      ],
+      "_pending_cards": [
+        347,
+        422
+      ],
+      "_understand": [
+        580,
+        683
+      ],
+      "CARDS_PER_BEAT": [
+        296,
+        296
+      ]
+    },
+    "walk_recovery_advance": {
+      "_advance_to_triaged": [
+        134,
+        209
+      ]
+    }
+  }
+}

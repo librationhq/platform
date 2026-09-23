@@ -1,0 +1,2 @@
+ERROR:  Wrong refusal: expected 42501 / permission denied for function case_access_source_version, got 42501 / permission denied for function spine.case_access_source_version
+CONTEXT:  PL/pgSQL function case_sql_test.expect_error(text,text,text) line 10 at RAISE

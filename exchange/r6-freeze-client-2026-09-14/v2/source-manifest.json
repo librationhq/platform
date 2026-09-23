@@ -1,0 +1,227 @@
+{
+  "scope": "T0 off-cliff exchange-only maker v2; no approval/landing",
+  "predecessor": {
+    "candidate.patch": "f2ea6920de554e7c511d080d655cb1fff5ef600419dd4e668d2f6acf8d3487bd",
+    "consumer-only.patch": "7900975312d31de0daf8d7dd4510f5e5e7207df0b57c79e4dadc35762ac482e2",
+    "source-manifest.json": "8845c9413c4fa3c744bc628099710c95638c06bd8d2c3c13a6dd4b6f86faa5a4",
+    "reviewer-one/independent-review.md": "c63658ddff953c976eff32e0e5389698e3420c0277e1bc3d1f19c717b0a34177",
+    "reviewer-one/independent.test.tsx": "e70fda09d423de26532eca56631cef4e6c2234d7381c151b14d3d4b6919d658c",
+    "COPY-AND-COVERAGE.md": "63f57e213c92be484e9de57767630f3374a84faa75e79f14166b7d8e456470a6"
+  },
+  "files": [
+    {
+      "path": "web/src/console/ConsoleShell.tsx",
+      "role": "own",
+      "original_sha256": "e1cf389ecb5e4520d1111cc472ec52c367d71b54d8ab9345d3a555a01b6a0b17",
+      "v1_sha256": "c5f57548f16f6158fef708effd8a646ac12c2ccbcc292ddc584bf1e5c0a833a8",
+      "candidate_sha256": "c5f57548f16f6158fef708effd8a646ac12c2ccbcc292ddc584bf1e5c0a833a8"
+    },
+    {
+      "path": "web/src/console/CampusSends.tsx",
+      "role": "own",
+      "original_sha256": null,
+      "v1_sha256": "836bc6f763f1a3d973f893d10d788cd7218eb7a59bd91d41d29418c5eaca3925",
+      "candidate_sha256": "6a6fd1dacfd85e77d01c15366b3fc87e6d662bde9674b6dd2f13a374267bd2e1"
+    },
+    {
+      "path": "web/src/console/freezeReview.ts",
+      "role": "own",
+      "original_sha256": null,
+      "v1_sha256": "4181cc7610a39aa292fa7694471a66c53dc5722ca553db59fda6eed839b15e84",
+      "candidate_sha256": "4181cc7610a39aa292fa7694471a66c53dc5722ca553db59fda6eed839b15e84"
+    },
+    {
+      "path": "web/src/console/campus-sends.css",
+      "role": "own",
+      "original_sha256": null,
+      "v1_sha256": "f43ad87b05f1cfe9d32149875611617d003e342014ff5e58c0369f469002d4bb",
+      "candidate_sha256": "f43ad87b05f1cfe9d32149875611617d003e342014ff5e58c0369f469002d4bb"
+    },
+    {
+      "path": "web/src/console/ConsoleShell.test.tsx",
+      "role": "own",
+      "original_sha256": "a48f9e5f08ed9962f374b6ddae74287bb99cf3e88478c2d88ddcddcdbe8ae788",
+      "v1_sha256": "c5adcd889134f210c5823923f39138696cb4be2157c06ec096d7d31e12755503",
+      "candidate_sha256": "c5adcd889134f210c5823923f39138696cb4be2157c06ec096d7d31e12755503"
+    },
+    {
+      "path": "web/src/console/CampusSends.test.tsx",
+      "role": "own",
+      "original_sha256": null,
+      "v1_sha256": "48bd77e5decf46f5b963067a61a6f6a8e1989ba70d885666ba6a48360c891d7e",
+      "candidate_sha256": "48bd77e5decf46f5b963067a61a6f6a8e1989ba70d885666ba6a48360c891d7e"
+    },
+    {
+      "path": "web/src/console/freezeReview.test.ts",
+      "role": "own",
+      "original_sha256": null,
+      "v1_sha256": "08ea581ae5e5b1fd2481514751f64a8dea80c8e99529cf94da8534ee9abcc15c",
+      "candidate_sha256": "08ea581ae5e5b1fd2481514751f64a8dea80c8e99529cf94da8534ee9abcc15c"
+    },
+    {
+      "path": "web/src/console/freezeFixtures.ts",
+      "role": "own",
+      "original_sha256": null,
+      "v1_sha256": "0786d5a6f336ff20abf2248b57d58897d7d52d8edd98ba07eab578257871f2f5",
+      "candidate_sha256": "0786d5a6f336ff20abf2248b57d58897d7d52d8edd98ba07eab578257871f2f5"
+    },
+    {
+      "path": "web/src/console/ReviewConfirm.tsx",
+      "role": "unchanged dependency",
+      "original_sha256": null,
+      "v1_sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+      "candidate_sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1"
+    },
+    {
+      "path": "web/src/console/actionResponse.ts",
+      "role": "unchanged dependency",
+      "original_sha256": null,
+      "v1_sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+      "candidate_sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d"
+    },
+    {
+      "path": "web/src/console/console-shell.css",
+      "role": "unchanged dependency",
+      "original_sha256": "af0bee939b378f2e718b369d99602245864a90c909223c82392e8de05a3f2a1c",
+      "v1_sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+      "candidate_sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+    },
+    {
+      "path": "web/src/console/CampusSendsReadRecovery.test.tsx",
+      "role": "own",
+      "original_sha256": null,
+      "v1_sha256": null,
+      "candidate_sha256": "2f4864b803cf6e539e3cbf4df8f0d9991291839af566707ff734a23708dc95fa"
+    }
+  ],
+  "finite_inputs": [
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/CampusSends.test.tsx",
+      "target": "web/src/console/CampusSends.test.tsx",
+      "sha256": "48bd77e5decf46f5b963067a61a6f6a8e1989ba70d885666ba6a48360c891d7e"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/CampusSends.tsx",
+      "target": "web/src/console/CampusSends.tsx",
+      "sha256": "836bc6f763f1a3d973f893d10d788cd7218eb7a59bd91d41d29418c5eaca3925"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/CaseRoom.tsx",
+      "target": "web/src/console/CaseRoom.tsx",
+      "sha256": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/ConsoleShell.test.tsx",
+      "target": "web/src/console/ConsoleShell.test.tsx",
+      "sha256": "c5adcd889134f210c5823923f39138696cb4be2157c06ec096d7d31e12755503"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/ConsoleShell.tsx",
+      "target": "web/src/console/ConsoleShell.tsx",
+      "sha256": "c5f57548f16f6158fef708effd8a646ac12c2ccbcc292ddc584bf1e5c0a833a8"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/Dispatch.tsx",
+      "target": "web/src/console/Dispatch.tsx",
+      "sha256": "b1ce08935323fba30531d44ac945ef6930554f726788da007401d8b95bfafcb4"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/Entry.tsx",
+      "target": "web/src/console/Entry.tsx",
+      "sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/Escalations.tsx",
+      "target": "web/src/console/Escalations.tsx",
+      "sha256": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/Holds.tsx",
+      "target": "web/src/console/Holds.tsx",
+      "sha256": "6ac35ae3ed222c923b717ce82621718f9f42b0b32813d267b294f81f6cd2b627"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/Ledger.tsx",
+      "target": "web/src/console/Ledger.tsx",
+      "sha256": "53456495792ead8e64fe378f135c5d10703fc145f4f2c83200dd77a5196a97a0"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/Quarantine.tsx",
+      "target": "web/src/console/Quarantine.tsx",
+      "sha256": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/ReviewConfirm.test.tsx",
+      "target": "web/src/console/ReviewConfirm.test.tsx",
+      "sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/ReviewConfirm.tsx",
+      "target": "web/src/console/ReviewConfirm.tsx",
+      "sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/Storm.tsx",
+      "target": "web/src/console/Storm.tsx",
+      "sha256": "471dc6b713433d48a56356213d3d5e2a6a38271b434159afb0ce627f6053859d"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/actionResponse.ts",
+      "target": "web/src/console/actionResponse.ts",
+      "sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/campus-sends.css",
+      "target": "web/src/console/campus-sends.css",
+      "sha256": "f43ad87b05f1cfe9d32149875611617d003e342014ff5e58c0369f469002d4bb"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/console-shell.css",
+      "target": "web/src/console/console-shell.css",
+      "sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/console-tokens.css",
+      "target": "web/src/console/console-tokens.css",
+      "sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/freezeFixtures.ts",
+      "target": "web/src/console/freezeFixtures.ts",
+      "sha256": "0786d5a6f336ff20abf2248b57d58897d7d52d8edd98ba07eab578257871f2f5"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/freezeReview.test.ts",
+      "target": "web/src/console/freezeReview.test.ts",
+      "sha256": "08ea581ae5e5b1fd2481514751f64a8dea80c8e99529cf94da8534ee9abcc15c"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/freezeReview.ts",
+      "target": "web/src/console/freezeReview.ts",
+      "sha256": "4181cc7610a39aa292fa7694471a66c53dc5722ca553db59fda6eed839b15e84"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/lexicon.ts",
+      "target": "web/src/console/lexicon.ts",
+      "sha256": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af"
+    },
+    {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/reason.ts",
+      "target": "web/src/console/reason.ts",
+      "sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9"
+    }
+  ],
+  "patches": {
+    "candidate.patch": "90b5689cb2e8a1bf304d851fdb03569b240d44574a2177621f546d7201248df5",
+    "consumer-only.patch": "604098258a3a350826db733bab593f0ed15b58350ab542f30c51bd5255117ab7",
+    "focus-and-draft-only.patch": "78792514846d3ff829e57c79b0d22012a83db573a15b7dffd534a12429f8587d"
+  },
+  "external_shared_changed": false,
+  "new_product_copy": false,
+  "server_dependency": {
+    "core_v2_patch": "2da52926728fad3a1dcb3a4af71406d1c1cf77728c19a242ee2a84881ae7480e",
+    "core_v2_manifest": "f6bee08db51647e8c7009f497fb77af9ed4f1f29a9b5dee4d756184a190216e4",
+    "posture_v2_patch": "55bbf933fcb1e1a5723d82af24060e3f8caabe8684a023e645918b87a59de108",
+    "posture_v2_manifest": "d5a1bd3f782ca1111ad7dc038afa6a9e52dd8f906f340d3a8975f0d00339f1ae"
+  }
+}

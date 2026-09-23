@@ -1,0 +1,27 @@
+--- packages/spine/store/envelope.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/store/envelope.py
+@@ -9,6 +9,8 @@
+ # key ceremony (the chain is honestly "pre-ceremony" until then — the
+ # calendar's own words). Recorded in the G-12 ledger entry; changing the
+ # wrap mode is that slice's declared work, not a drift.
++from appeal_security_fence import enter_source_write
++
+ import hashlib
+ import secrets
+ 
+@@ -20,6 +22,7 @@
+     Runs inside the caller's transaction — envelope birth commits with the
+     report that references it, or not at all.
+     """
++    enter_source_write(conn, tenant_id=tenant_id)
+     with conn.cursor() as cur:
+         cur.execute(
+             "SELECT dek_id, wrapped_dek FROM spine.dek_registry "
+@@ -75,6 +78,7 @@
+     effective-clock lawfulness checks land at the retention slice; this
+     is the destruction primitive only.
+     """
++    enter_source_write(conn, tenant_id=tenant_id)
+     with conn.transaction():
+         with conn.cursor() as cur:
+             cur.execute(

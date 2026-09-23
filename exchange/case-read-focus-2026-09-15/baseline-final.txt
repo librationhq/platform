@@ -1,0 +1,709 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/base/web
+
+ × src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'success' 85ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ × src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'server error' 17ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ × src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'malformed' 15ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ × src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'unauthorized' 12ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ × src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'network error' 15ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ × src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'success' 7ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ × src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'server error' 7ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ × src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'malformed' 6ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ × src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'unauthorized' 9ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ × src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'network error' 6ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed success never reclaims focus after the person moves outside 12ms
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed server error never reclaims focus after the person moves outside 10ms
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed malformed never reclaims focus after the person moves outside 10ms
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed unauthorized never reclaims focus after the person moves outside 10ms
+ × src/console/CaseReadFocus.test.tsx > two deliberate rereads keep one control and ignore an older401 after the second read starts 11ms
+   → Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ✓ src/console/CaseReadFocus.test.tsx > the first load still materializes only after its response, without taking focus 10ms
+ ✓ src/console/CaseReadFocus.test.tsx > a new card visit cannot reuse the prior surface or a late read during A-B-A navigation 21ms
+ ✓ src/console/CaseReadFocus.test.tsx > a new actor visit cannot reuse the prior surface or a late read during A-B-A navigation 21ms
+ ✓ src/console/CaseReadFocus.test.tsx > a new session generation visit cannot reuse the prior surface or a late read during A-B-A navigation 20ms
+ × src/console/CaseReadFocus.test.tsx > a reload invalidates a prepared action and its detached final control cannot post 39ms
+   → expected <body><div>…(2)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ ✓ src/console/CaseReadFocus.test.tsx > the pending attempt survives delayed error and successful rereads with no new final 40ms
+ ✓ src/console/CaseReadFocus.test.tsx > the unknown attempt survives delayed error and successful rereads with no new final 41ms
+ × src/console/CaseReadFocus.test.tsx > a composed current401 clears global authority and keeps an honest Shell recovery focus 59ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(3)></button> // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'success'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'server error'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'malformed'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'unauthorized'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'network error'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'success'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'server error'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'malformed'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'unauthorized'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'network error'
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/console/CaseReadFocus.test.tsx:39:37
+     37|     w.control.hook = (_url, init) => !init?.method ? pending.promise :…
+     38|     activate(reload)
+     39|     expect.soft(reload.isConnected).toBe(true)
+       |                                     ^
+     40|     expect.soft(document.activeElement).toBe(reload)
+     41|     expect(screen.getByRole('button', {name:'Reload case'})).toBe(relo…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/33]⎯
+
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'success'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'server error'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'malformed'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'unauthorized'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'network error'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'success'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'server error'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'malformed'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'unauthorized'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'network error'
+AssertionError: expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
+- <button
+-   class="ghost"
+-   type="button"
+- >
+-   Reload case
+- </button>
++ <body>
++   <div />
++ </body>
+
+ ❯ src/console/CaseReadFocus.test.tsx:40:41
+     38|     activate(reload)
+     39|     expect.soft(reload.isConnected).toBe(true)
+     40|     expect.soft(document.activeElement).toBe(reload)
+       |                                         ^
+     41|     expect(screen.getByRole('button', {name:'Reload case'})).toBe(relo…
+     42|     expect(reload.closest('section')).toBe(surface)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/33]⎯
+
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'success'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'server error'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'malformed'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'unauthorized'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'network error'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'success'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'server error'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'malformed'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'unauthorized'
+ FAIL  src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'network error'
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/CaseReadFocus.test.tsx:41:19
+     39|     expect.soft(reload.isConnected).toBe(true)
+     40|     expect.soft(document.activeElement).toBe(reload)
+     41|     expect(screen.getByRole('button', {name:'Reload case'})).toBe(relo…
+       |                   ^
+     42|     expect(reload.closest('section')).toBe(surface)
+     43|     expect(reload.getAttribute('aria-busy')).toBe('true')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/33]⎯
+
+ FAIL  src/console/CaseReadFocus.test.tsx > two deliberate rereads keep one control and ignore an older401 after the second read starts
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Reload case"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/CaseReadFocus.test.tsx:75:26
+     73|   w.control.hook = (_url, init) => !init?.method ? (++reads === 1 ? fi…
+     74|   activate(reload); await waitFor(() => expect(reads).toBe(1))
+     75|   fireEvent.click(screen.getByRole('button', {name:'Reload case'})); a…
+       |                          ^
+     76|   await act(async () => first.resolve(json(null,401)))
+     77|   expect(unauthorized).not.toHaveBeenCalled(); expect(reload.getAttrib…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/33]⎯
+
+ FAIL  src/console/CaseReadFocus.test.tsx > a reload invalidates a prepared action and its detached final control cannot post
+AssertionError: expected <body><div>…(2)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <input
++       aria-label="Outside draft"
++     />
++     <section
++       class="caseroom"
++     >
+        <button
+          class="ghost"
+          type="button"
+        >
+          Reload case
++       </button>
++       <article
++         class="card casenote"
++       >
++         <div
++           class="kicker notekick attn"
++         >
++           drafted, unsigned · urgent
++         </div>
++         <h3>
++           Notice
++         </h3>
++         <div
++           class="kv"
++         >
++           <span
++             class="k"
++           >
++             Owner
++           </span>
++           <span
++             class="v mono"
++           >
++             facilities-example
++           </span>
++         </div>
++         <div
++           class="kv"
++         >
++           <span
++             class="k"
++           >
++             Approved by
++           </span>
++           <span
++             class="v warn"
++           >
++             not yet — no human has signed this notice
++           </span>
++         </div>
++         <div
++           class="kv"
++         >
++           <span
++             class="k"
++           >
++             Expiry
++           </span>
++           <span
++             class="v mono"
++           >
++             15:30
++           </span>
++         </div>
++         <div
++           class="deliverypanel"
++         >
++           <div
++             class="kicker"
++           >
++             Delivery honesty
++           </div>
++           <p
++             class="nodeliv"
++           >
++             Nothing has been dispatched for this notice yet.
++           </p>
++           <div
++             class="entry withheld"
++           >
++             <span
++               class="said"
++             >
++               Recipient identities are withheld from this seat
++             </span>
++             <span
++               class="prov"
++             >
++               withheld · 
++               you act on the audience, not the person
++             </span>
++           </div>
++         </div>
++         <div
++           class="theact"
++         >
++           <div
++             class="reviewconfirm"
++           >
++             <div>
++               <div
++                 class="kicker notekick attn"
++               >
++                 drafted, unsigned · urgent
++               </div>
++               <h4>
++                 Approve this notice
++               </h4>
++               <div
++                 class="well draftwell"
++               >
++                 “
++                 Public draft words.
++                 ”
++               </div>
++               <p
++                 class="terms"
++               >
++                 <b>
++                   3
++                 </b>
++                  people
++                  in the bound audience ·
++                  valid until 15:30
++               </p>
++               <p
++                 class="termsmeta"
++               >
++                 cap · channel order withheld from this read — not yet on the wire
++               </p>
++               <label
++                 class="reasonlabel"
++                 for="approve-aaaaaaaa-0000-4000-8000-000000000001"
++               >
++                 Why this notice, in your words
++               </label>
++               <input
++                 class="reasonin"
++                 id="approve-aaaaaaaa-0000-4000-8000-000000000001"
++                 value=""
++               />
++             </div>
++             <button
++               class="fill"
++               disabled=""
++               type="button"
++             >
++               Review notice approval
++             </button>
++           </div>
++         </div>
++         <div
++           class="theact refuseact"
++         >
++           <div
++             class="reviewconfirm"
++           >
++             <div>
++               <h4>
++                 Refuse this notice
++               </h4>
++               <p
++                 class="terms"
++               >
++                 A refusal ends this notice. It can never be signed or sent afterwards.
++               </p>
++               <label
++                 class="reasonlabel"
++                 for="reject-aaaaaaaa-0000-4000-8000-000000000001"
++               >
++                 Why you are refusing, in your words
++               </label>
++               <input
++                 class="reasonin"
++                 id="reject-aaaaaaaa-0000-4000-8000-000000000001"
++                 value=""
++               />
++             </div>
++             <button
++               class="fill"
++               disabled=""
++               type="button"
++             >
++               Review notice refusal
+              </button>
++           </div>
++         </div>
++       </article>
++     </section>
++   </div>
++ </body>
+
+ ❯ src/console/CaseReadFocus.test.tsx:124:34
+    122|   expect((await screen.findByLabelText(REASON) as HTMLInputElement).va…
+    123|   expect((screen.getByRole('button', {name:'Review notice approval'}) …
+    124|   expect(document.activeElement).toBe(reload); expect(w.preparations()…
+       |                                  ^
+    125| })
+    126|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/33]⎯
+
+ FAIL  src/console/CaseReadFocus.test.tsx > a composed current401 clears global authority and keeps an honest Shell recovery focus
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(3)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main
++       class="console"
++     >
++       <div
++         class="sandbox"
++       >
++         <b>
++           SANDBOX
++         </b>
++          — non-production · every person and place is fictional · nothing here can reach a phone
++       </div>
++       <div
++         class="surface"
++       >
++         <header
++           class="mast"
++         >
++           <span
++             class="wordmark"
++           >
++             LIBRATION
++           </span>
++           <span
++             class="meta"
++             tabindex="-1"
++           >
++             the seat could not be read
++           </span>
++         </header>
++         <div
++           class="room"
++         >
++           <section
++             aria-label="Unreached — the last inch"
++             class="escalations"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 the last inch could not be read from this seat
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <section
++             aria-label="Destroyed — what the machine could not process"
++             class="quarantine"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 what the machine destroyed could not be read from this seat
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <section
++             aria-label="The queue — Screen 2, storm"
++             class="storm"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 the queue could not be read
++               </b>
++                — 
++               the read answered with no record
++             </p>
++           </section>
++           <section
++             aria-label="Dispatch — pages and assignments"
++             class="dispatch"
++           >
++             <p
++               class="escrefused"
++               role="status"
++               tabindex="-1"
++             >
++               <b>
++                 the dispatch lane could not be read
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
+            <button
+              aria-busy="false"
+              aria-disabled="false"
+              class="ghost"
+              type="button"
+            >
+              Reload operator session
++           </button>
++           <section
++             class="caseroom"
++           >
++             <p
++               class="refused"
++               role="status"
++               tabindex="-1"
++             >
++               The operator session could not be verified. Sign in again before acting.
++             </p>
++             <button
++               class="ghost"
++               type="button"
++             >
++               Reload case
++             </button>
++           </section>
++           <section
++             aria-label="What holds this card open"
++             class="holds"
++           >
++             <p
++               class="escrefused"
++               role="status"
++               tabindex="-1"
++             >
++               <b>
++                 what holds this card open could not be read
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <section
++             class="ledgrid"
++           >
++             <div
++               class="who"
++               role="status"
++             >
++               <b>
++                 ✕ no ledger
++               </b>
++                — a verified operator identity is required to read this record
++             </div>
++           </section>
++           <aside
++             class="rail"
++           >
++             <div
++               class="card railcard campus-sends"
++             >
++               <h4>
++                 This seat
++               </h4>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Sends
++                 </dt>
++                 <dd>
++                   <span
++                     class="seal"
++                   >
++                     open
++                   </span>
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Campus stop
++                 </dt>
++                 <dd>
++                   not stopped
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Platform stop
++                 </dt>
++                 <dd>
++                   not stopped
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Last beat
++                 </dt>
++                 <dd>
++                   no heartbeat recorded
++                 </dd>
++               </dl>
++               <button
++                 class="ghost"
++                 type="button"
++               >
++                 Reload send posture
+                </button>
++               <p
++                 class="unsigned"
++                 role="status"
++                 tabindex="-1"
++               >
++                 Asking is free; acting signs your name. Sign in to move this switch.
++               </p>
++             </div>
++           </aside>
++         </div>
++       </div>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/console/CaseReadFocus.test.tsx:164:34
+    162|   await act(async () => pending.resolve(json(null,401)))
+    163|   const recovery = await screen.findByRole('button',{name:'Reload oper…
+    164|   expect(document.activeElement).toBe(recovery)
+       |                                  ^
+    165|   expect(screen.queryByRole('button',{name:'Review notice approval'}))…
+    166|   expect(screen.queryByRole('button',{name:'Review campus send stop'})…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/33]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  13 failed | 10 passed (23)
+   Start at  03:21:31
+   Duration  1.24s (transform 178ms, setup 0ms, import 304ms, tests 483ms, environment 366ms)
+

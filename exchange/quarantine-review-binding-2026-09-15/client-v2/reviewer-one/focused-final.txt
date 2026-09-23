@@ -1,0 +1,38 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/reviewer-one/runtime/web
+
+stdout | src/console/ReviewerOneV2.test.tsx > a definite refused attempt must describe its prepared normalized reason as proposed storage, not a recorded result
+REFUSED_REASON_LABEL {"labels":["Report reference","Actor","Machine reason","Source","Claimed channel","Claimed tier","Lane at review","Quarantined at","Your reason","Recorded reason"],"fields":"Reviewed detailsReport referencecccccccc-0000-4000-8000-000000000001ActorDean Rivera (dean-rivera) · Example Campus · Dean RiveraMachine reasonqueue row names no usable source_channelSourcespine.intake_overflowClaimed channelmember_smsClaimed tierunverifiedLane at reviewtripwire_lexiconQuarantined at2026-09-14T12:00:00.123456ZYour reason  the recorded reason was false  Recorded reasonthe recorded reason was false","final_requests":1}
+
+ ❯ src/console/ReviewerOneV2.test.tsx (13 tests | 1 failed) 740ms
+   × a definite refused attempt must describe its prepared normalized reason as proposed storage, not a recorded result 30ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ReviewerOneV2.test.tsx > a definite refused attempt must describe its prepared normalized reason as proposed storage, not a recorded result
+AssertionError: expected <dt></dt> to be null
+
+- Expected:
+null
+
++ Received:
+<dt>
+  Recorded reason
+</dt>
+
+ ❯ src/console/ReviewerOneV2.test.tsx:164:73
+    162|  const labels=Array.from(details.querySelectorAll('dt')).map(e=>e.text…
+    163|  console.log('REFUSED_REASON_LABEL',JSON.stringify({labels,fields:deta…
+    164|  expect(within(details).queryByText('Recorded reason',{selector:'dt'})…
+       |                                                                         ^
+    165|  expect(within(details).getByText('Proposed stored reason',{selector:'…
+    166|  expect(finals(w.calls)).toHaveLength(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 18 passed | 2 skipped (21)
+   Start at  05:02:35
+   Duration  2.04s (transform 302ms, setup 0ms, import 580ms, tests 1.20s, environment 1.70s)
+

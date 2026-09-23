@@ -1,0 +1,23 @@
+{
+  "head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+  "base": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+  "branch": "refs/heads/codex/approval-review-regression",
+  "index_entries_sha256": "7719b80909747db71dbe3853df99e5f0aff95453b7341c7ec3828ed8883d835a",
+  "files": {
+    "packages/spine/api/console_api.py": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+    "packages/spine/criteria/people.py": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d",
+    "packages/spine/notify/compose.py": "b5d937254916a75985ddde1be7a1601ae788d9a9f3276481c5cafb128448bfea",
+    "packages/spine/tests/test_approval_review.py": "3f85fef7a19f9416c33393537ea8f252cafafe2145bf6c1f6ff3128e667f938b",
+    "packages/spine/tests/test_console_approve.py": "ec2f9ca9e0466ea059f62b5549be909c1b9478ed6e4316bfbc63d0c5fe921b93",
+    "packages/spine/tests/test_console_reject.py": "994199f7383e073f14015363dfa6eafff4ebfd755a3f5e4e2f07641b53acaed3",
+    "packages/spine/tests/test_full_loop_rehearsal.py": "8ef54e7fe04525a366a0f6326fb03b62bdc2e9c6cc7a41e0940619a16368e470",
+    "packages/spine/tests/test_living_loop.py": "89f0377c2d20bc0bd9ce2cf048998de19f72a3ff7d0101786c72c6619b198873",
+    "packages/spine/tests/test_notify_compose.py": "4e22f0c59cb9d72ce1f693eab24458f696cba8318d808c440024fc49fc55604f",
+    "packages/spine/tests/test_reason_visible.py": "a80b8f0be0ab2c0a494975b5595e847cb809301dbe2dd8d74c48bccb590f9951",
+    "session/HANDOFF_LOG.md": "fe3f251300d5d28287b6fe37681d43b77f9affc77313a5070c257f84cb7fa62f",
+    "web/src/console/ApprovalReview.test.tsx": "cf6d42b4e3bbd56cfd84757e147fa0ae01f9342f72d71cb3a9e37a57d61566a9",
+    "web/src/console/CaseRoom.test.tsx": "058e6bffc2e26f76f82641f074fd7ff4ba03935d3cf5cb49ae73c32f45ee9169",
+    "web/src/console/CaseRoom.tsx": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa",
+    "db/migrations/0124_the_review_opening_stays_private.sql": "847ac44d65d3bc26ce708330eab58a16a426db3a919c70af741500b212eb0fac"
+  }
+}

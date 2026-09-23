@@ -1,0 +1,93 @@
+{
+  "client_subject": {
+    "README.md": "5d63f7a60fd99cb50854e4f0bff151b75ca885e77ba5b0be00f82dfa3ae83eaa",
+    "source-manifest.json": "8c9503f4ad8c7fcc50fa57091b530d3e18ad3403159c2a1682323c83a4da1f02",
+    "candidate.patch": "3a29a41b42d14d51788353435611f061d1d2e1b847045fe02eef61724ccc5b51",
+    "own-delta.patch": "8849faa98bd0194b2586050a7de68ee46b200c744ba98d891040a2acecb7028b"
+  },
+  "server_subject": {
+    "README.md": "d32b74f4ea2ffc708516f215e438dfb8475a3d8d9c99bd927b8c0e9cb277110e",
+    "source-manifest.json": "b9f91e501fe8857ebaff52de5eaf50f85c402805181e6b28edfbb6e349f39dfd",
+    "candidate.patch": "fa55a7606ae27fbd0d703cbab4f864a61c5fe8b1dfe3ae61a50fa4b449f94c01",
+    "own-delta.patch": "c29eee3cf2d3937785ae6d4bb44ccf6caec66281481b60a7373b72a5ad1b42ba"
+  },
+  "all_sources_reverified": {
+    "client_composition": 69,
+    "server": 35,
+    "server_python_compiled": 34
+  },
+  "patches": "Four exact reconstructions; all respective target hashes match, zero fuzz and no offset.",
+  "read_contracts": {
+    "packages/spine/console/dispatch_read.py": "de764edc13182e3de019d83b277f9ad7acbd5d9bcae27d2e5a9eeffa712562f2",
+    "packages/spine/console/escalation_read.py": "a4c478db42eb499eeee4bc3c831189206f8656c2739f0805e8004b81d75861fb"
+  },
+  "client": {
+    "final_selected": 62,
+    "passed": 61,
+    "failed": 1,
+    "strict_types_exit": 0,
+    "own_methods": 8,
+    "maintained_parser_methods": 54,
+    "controlling_finding": "Retained Current lane is old review state after fresh current row changed; P2 temporal copy."
+  },
+  "postgres": {
+    "first_run": {
+      "tests": 6,
+      "passed": 5,
+      "failed": 1,
+      "failure": "Reviewer fixture added nonexistent ADMISSION member_sms key; not a candidate defect. Original source/log preserved."
+    },
+    "corrected_overflow_run": {
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "cause_correction": "20 actual ordinary admissions filled unverified_per_window before final; full snapshot restored after verified overflow failure."
+    },
+    "final_distinct_methods_passed_across_runs": 6,
+    "independent_novel": 4,
+    "selected_maintained": 2,
+    "owned_worker": 4312,
+    "loopback_port": 9813,
+    "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+    "caps": "1GiB/2CPU/256PIDs; no pull",
+    "cleanup_both": true
+  },
+  "reviewer_fixture_disclosures": [
+    "First wire/row field-removal probe reinserted the removed page_id; its failed source/log remain. Corrected probe creates distinct row identity before removing each field. Final62 selection preserves the genuine temporal failure.",
+    "Initial lower-case consoleRows.test.ts config did not select case-sensitive ConsoleRows.test.ts; final config and62-method run select all22 maintained row-parser methods.",
+    "First DOM probe unused within import was removed before strict types; original probe remains. All functional assertions unchanged.",
+    "Server first import-path lookup assumed candidate/ and runner run_owned.py; both absent; corrected actual files/ and run.py used."
+  ],
+  "evidence": {
+    "prepare.py": "c7be5eba958f1814a406b2225e1ffdd9030f747c382b4c138d533706cad67d7c",
+    "source-bindings.json": "dfa95b8aca6713e9a08c9a459f2c670ab3a061c17e7ac3a6de142adb6f4b13df",
+    "client-cumulative.txt": "bbc8de232d6bea1020759fc92e4d1be7bb69e2977d94dfa45a5e951b088bf52d",
+    "client-own.txt": "10c77b26707d6888cd4edc27af58ec75752e786b0a5271c1c6024ba73595bf37",
+    "server-cumulative.txt": "178d839899a0f8ff62b56eebfe035d138790c681659b0c363b4476dfb9fe078f",
+    "server-own.txt": "ec3a27b0f55bd4de9d15dc3b0ab011fda95ff890b8d9c0ce7e22ea82558e4669",
+    "client-independent.txt": "6e3345fa9278dbf4e8f7a1d47c8424409a643d939f82c76e123dcae6718fb6ef",
+    "client-final-probes.txt": "0f5b4d4c949897a7c1094cd2fd2499b37800c8d88ab5ea206d37ab1b17d5a9c3",
+    "client-wire-corrected.txt": "f8cc918526767eacdc1815a8f9b1e8c3bded3b0f1ed3f519a8ef3a2c505d7f5f",
+    "client-qualified-selection.txt": "cc175b530ff9e31b16f7d9ef6f4becbdc529a0955fd40b61af3853e38daa2779",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "types-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ReviewerTwo-first.test.tsx": "ba4260ffe244055a3f1f373b6a7f48e6fc72ada958063f8d6082ee4d26820640",
+    "WireAndRows-first.test.ts": "93ec62e586b669468a5c3ca08f4d1162bbbf86e2fc098d8216af5a8c8af91e5a",
+    "web/src/console/ReviewerTwo.test.tsx": "df791c6abd068626f92213d95c5cc4eb1a9db334420986c8f3f5e8f2b0340973",
+    "web/src/console/WireAndRowsIndependent.test.ts": "4df312755dab76cdb2f415c63dc4dfe0c0e1cfa5654d510cc10d2adb7acfee95",
+    "web/src/console/actualServerWire.ts": "390b4c39594a6146c80b666e83c7878bf599c463927fbcd54765764cc9086bcd",
+    "web/vitest.config.mjs": "9a069a94e492f52f07676b30e78c66e8741e1d2ae754d91376c2cf8f826240e1",
+    "web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "pg_probe.py": "14c4f9d166ff978ee9eb6381421954fe298ba11e9704475b14264be8fb25fb17",
+    "pg_probe_v2.py": "85a85c51ddaef6a61c3fecdb44c5110a561ddbbf7d5a1c28891555563f6ea777",
+    "run_pg.py": "730a34d41b7822fb1e8babc9d82b3930da73dde8f0531d21446b9fdef57e8ac8",
+    "run_pg_v2.py": "889240d4d28b1cf9941b156ca5f8a077834ac631087c6177ae3715dfdef92f1f",
+    "pg-tests.txt": "fbbf135a9c2c67175578fd084c27fe41be38143b580531408bf70ad531bbb753",
+    "pg-overflow-control.txt": "3b64ae6a0bc404fd35f201faf521a5a3a490566379a95c72702e241e59ff95aa",
+    "independent-inputs.json": "d8f8595255c64f474f6a33b53479c75d343db39cdfa1f77bb5a852e038a387ad",
+    "independent-result.json": "0dc0b21258b338c0a7993fa710a188463341633f7506b9918137a9b7ff627e11",
+    "overflow-control-inputs.json": "d8f8595255c64f474f6a33b53479c75d343db39cdfa1f77bb5a852e038a387ad",
+    "overflow-control-result.json": "838073f857f2ce3ad8f2f7283179ef043e2f0c5cb536bc0b6e57128f4de2ae4b",
+    "actual-server-wire.json": "bfdfb6d8bde6a8b85bfd1edfde980b34f53d4fb409aced16173e9b372b3117b0"
+  }
+}

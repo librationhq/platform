@@ -1,0 +1,36 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/case_access.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate02/case_access.py
+@@ -294,14 +294,19 @@
+                 implicated.update(refs or ())
+             # Both current rows and retained observations are real relationships;
+             # a deleted report still named by an observation becomes unknown.
+-            linked = _many(cur, 'SELECT report_id FROM spine.report_card_ancestry '
+-                           'WHERE tenant_id=%s AND card_id=ANY(%s::uuid[]) ORDER BY report_id',
++            linked = _many(cur, 'SELECT report_id,card_id FROM spine.report_card_ancestry '
++                           'WHERE tenant_id=%s AND card_id=ANY(%s::uuid[]) ORDER BY report_id,card_id',
+                            (tenant, sorted(pending_cards)))
+             ids['report'].update(_source_uuid(r[0]) for r in linked)
+-            current = _many(cur, 'SELECT report_id FROM spine.reports '
++            current = _many(cur, 'SELECT report_id,card_id FROM spine.reports '
+                             'WHERE tenant_id=%s AND card_id=ANY(%s::uuid[]) ORDER BY report_id',
+                             (tenant, sorted(pending_cards)))
+             ids['report'].update(_source_uuid(r[0]) for r in current)
++            # A copied report on another card cannot establish this card's
++            # source context. Require an actual current/observed relationship
++            # for EVERY relevant card, including cards reached in later rounds.
++            covered_cards = {_source_uuid(r[1]) for r in (*linked, *current)}
++            _require(covered_cards == pending_cards)
+             deks = _many(cur, 'SELECT dek_id,shredded_at FROM spine.dek_registry '
+                          'WHERE tenant_id=%s AND card_id=ANY(%s::uuid[]) ORDER BY dek_id',
+                          (tenant, sorted(pending_cards)))
+@@ -349,8 +354,8 @@
+                 ids['report'].add(source)
+             ids['ai_run'].add(run)
+             processed_runs.add(run)
+-    # Lack of a report on a linked card is unknown, not default clearance.
+-    _require(bool(ids['report']) and sum(map(len, ids.values())) <= MAX_SOURCES)
++    # Every linked card passed its own actual-relationship coverage check.
++    _require(sum(map(len, ids.values())) <= MAX_SOURCES)
+     current = set()
+     for source_kind, source_ids in ids.items():
+         if not source_ids:

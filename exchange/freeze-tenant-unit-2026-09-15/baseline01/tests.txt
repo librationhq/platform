@@ -1,0 +1,19 @@
+test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts (packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts) ... FAIL
+
+======================================================================
+FAIL: test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts (packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/freeze-tenant-unit-2026-09-15/files/packages/spine/tests/test_freeze_transactions.py", line 75, in test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts
+    reviewed.FreezeReview.test_both_reviews_read_only_and_exact_one_episode_receipt(self)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/freeze-tenant-unit-2026-09-15/files/packages/spine/tests/test_freeze_review.py", line 89, in test_both_reviews_read_only_and_exact_one_episode_receipt
+    before=self._episodes();review=self._review(act)
+                                   ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/freeze-tenant-unit-2026-09-15/files/packages/spine/tests/test_freeze_review.py", line 70, in _review
+    self.assertEqual(response.status_code,200,response.text)
+AssertionError: 409 != 200 : {"detail":"This caller does not own an active transaction for the requested tenant."}
+
+----------------------------------------------------------------------
+Ran 1 test in 17.367s
+
+FAILED (failures=1)

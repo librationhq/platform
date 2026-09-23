@@ -1,0 +1,21 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; image=sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a; 127 migrations; 5 selected v3 reset/window/card-ID rollback and current correction-boundary methods
+test_admitted_result_is_exact_and_private_receipt_is_not_returned (packages.spine.tests.test_quarantine_review.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned) ... ok
+test_prepare_is_side_effect_free_and_exact_private_binding (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding) ... ok
+test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER (packages.spine.tests.test_console_quarantine.Quarantine.test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER)
+**THE WITNESS C5-7 EXISTS FOR.** A named human puts a destroyed ... ok
+test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK (packages.spine.tests.test_console_quarantine.Quarantine.test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK)
+**THE TRANSACTION BOUNDARY, WITNESSED WHERE IT CAN ACTUALLY BE ... ok
+test_direct_correction_preserves_current_and_unimplemented_g4_boundaries (packages.spine.tests.test_terminal_holds.CorrectionDependency.test_direct_correction_preserves_current_and_unimplemented_g4_boundaries) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 48.914s
+
+OK
+{
+  "tests_run": 5,
+  "all_selected_successful": true,
+  "current_witness_failures": [],
+  "owned_worker_absent": true
+}

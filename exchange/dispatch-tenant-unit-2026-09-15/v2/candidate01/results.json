@@ -1,0 +1,158 @@
+{
+  "run": 5,
+  "success": true,
+  "selected": [
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend",
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_all_five_reviewed_acts_use_one_owned_backend",
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal",
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.41782204201445,
+  "observations": [
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_all_five_reviewed_acts_use_one_owned_backend",
+      "review_calls": 10,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "acked-page",
+      "final": false,
+      "status": 409,
+      "body": {
+        "detail": "no UNACKED page 'b764c215-7894-4139-a722-b03fd9697d7e' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "acked-page",
+      "final": false,
+      "status": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        false
+      ],
+      "expired_after_wait": true
+    },
+    {
+      "case": "acked-page",
+      "final": true,
+      "status": 409,
+      "body": {
+        "detail": "no UNACKED page '6593b0a6-d1a4-4603-93b1-2a252db21943' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "acked-page",
+      "final": true,
+      "status": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        false
+      ],
+      "expired_after_wait": true
+    },
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+      "review_calls": 8,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "other-assignee",
+      "status": 403,
+      "body": {
+        "detail": "an acknowledgment is the assignee's own act \u2014 this assignment belongs to another seat"
+      },
+      "unchanged_events": true,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "other-assignee",
+      "status": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "unchanged_events": true,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        false
+      ],
+      "expired_after_wait": true
+    },
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal",
+      "review_calls": 2,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "actual-deferred-assignment",
+      "caught": [
+        [
+          "23514",
+          "fictional_assignment_deferred"
+        ]
+      ],
+      "failure_http": 500,
+      "failure_assignment_events": 0,
+      "recovery_http": 200,
+      "recovery_assignment_events": 1
+    },
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits",
+      "review_calls": 3,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    }
+  ],
+  "input_count": 280,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 fictional component, client pool, no transaction proxy/deployment qualification"
+}

@@ -1,0 +1,33 @@
+{
+  "status": "Stdlib preparation checks only; no target import/runtime",
+  "reference_occurrences_verified": 669,
+  "unique_paths_verified": 364,
+  "module_count": 41,
+  "empty_package_count": 4,
+  "sql_count": 154,
+  "test_count": 11,
+  "changed_top_level_function_ASTs": [
+    "bindings",
+    "child"
+  ],
+  "unchanged_top_level_function_ASTs": [
+    "snapshot",
+    "public_ca_observation",
+    "subject_modules",
+    "main"
+  ],
+  "parent_source": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/rehearsal/parent-300.py",
+    "bytes": 9830,
+    "sha256": "aa5d458e6cdaf4ecc921554b0e32c3f1f75d19972d98dae3c6f13c2c20e548df"
+  },
+  "exact_parent_span_verified": true,
+  "exact_unified_delta_reproduced": true,
+  "existing11_guard_inventory_matches": true,
+  "additional_pipeline_guard": "actual retained module globals object identity",
+  "other_selected_module_pipeline_imports": [],
+  "worker_absent_from_selection": true,
+  "scope": "AF_INET numeric loopback9878/9890/9891 only; existing native libpq limitation retained",
+  "execution_enabled": false,
+  "run01_absent": true
+}

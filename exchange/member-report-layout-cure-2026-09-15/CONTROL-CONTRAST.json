@@ -1,0 +1,23 @@
+{
+  "source": "web/src/tokens.css",
+  "sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
+  "method": "sRGB relative luminance; contrast = (lighter+0.05)/(darker+0.05)",
+  "pairs": [
+    {
+      "edge": "#657184",
+      "adjacent": "#0f1115",
+      "ratio": 3.823004058519939,
+      "minimum": 3,
+      "passes_selected_pair": true
+    },
+    {
+      "edge": "#657184",
+      "adjacent": "#171a21",
+      "ratio": 3.5224291250637063,
+      "minimum": 3,
+      "passes_selected_pair": true
+    }
+  ],
+  "decorative_hairline": "#2a2f3a",
+  "scope": "Selected nominal CSS colors only; no rendered/native, comprehensive AA or assistive-technology qualification"
+}

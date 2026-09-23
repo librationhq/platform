@@ -1,0 +1,84 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/overlays/dev03/web
+
+ ✓ src/console/Dispatch.test.tsx > baseline behavioral regressions > rejects fractional minutes before any review or act 107ms
+ ✓ src/console/Dispatch.test.tsx > baseline behavioral regressions > pointer down without release never performs a final act 972ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > paints no loading fiction 1ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: null 8ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {} 6ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"pages":[]} 5ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"assignments":[]} 5ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: false 5ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 401 out of calm 4ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 503 out of calm 4ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > shows calm only for both empty arrays and no unknown act 4ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > renders complete rows, stale only from the server mark, and no acting controls without a seat 5ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > page_ack opens a distinct review, then sends its exact reviewed body once 52ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > assignment_ack opens a distinct review, then sends its exact reviewed body once 40ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf opens a distinct review, then sends its exact reviewed body once 46ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > assign opens a distinct review, then sends its exact reviewed body once 45ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign opens a distinct review, then sends its exact reviewed body once 43ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > pointer down, waiting, and Enter in an input cannot commit 968ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "0" 18ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "-1" 18ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1.9" 18ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "30tail" 19ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1e3" 19ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "525601" 21ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "9007199254740993" 17ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "" 17ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes " 30 " 18ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 1 36ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 525600 36ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf requires visible reason while other acts have none 15ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign requires visible reason while other acts have none 18ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > Back to edit sends no final act; back preserves and cancel clears reason 34ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > Cancel review sends no final act; back preserves and cancel clears reason 35ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates a reviewed proposal even when text changes back 39ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity operator_id changes 28ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity handle changes 29ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity display_name changes 27ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity tenant_id changes 28ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity seat changes 27ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > focuses preparation status with Cancel next and ignores its late response after cancellation 26ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > accepts equivalent UTC spellings without discarding microseconds 27ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a one-microsecond change that Date parsing would collapse 20ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: actor 19ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: target 21ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: reason 22ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible sent date 19ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible deadline 21ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible stale mark 20ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: commitment 21ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment assigned_at 24ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment ack_deadline 22ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: null 45ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {} 42ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"cccccccc-0000-4000-8000-000000000001","acknowledged_by":"someone-else"} 43ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"dddddddd-0000-4000-8000-000000000002","acknowledged_by":"dean-rivera"} 41ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 401 without replay 38ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 403 without replay 36ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 404 without replay 37ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 409 without replay 38ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 422 without replay 35ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > focuses persistent exact completion even when reread fails 34ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps the actual signer when seat props change while the request is pending 37ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a pending page attempt or allow retry 82ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a uncertain page attempt or allow retry 81ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains a late unknown result after a sibling removes its row, without calling disappearance success 65ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps the normal review free from automatic accessibility violations 99ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2024-02-29T23:59:59.123456+05:30 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2000-02-29T00:00:00Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2026-09-14T00:00:00-23:59 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-02-29T00:00:00Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2024-02-30T00:00:00Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 1900-02-29T00:00:00Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T24:00:00Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:60Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:00+24:00 0ms
+
+ Test Files  1 passed (1)
+      Tests  75 passed (75)
+   Start at  19:34:02
+   Duration  4.55s (transform 90ms, setup 0ms, import 216ms, tests 3.86s, environment 377ms)
+

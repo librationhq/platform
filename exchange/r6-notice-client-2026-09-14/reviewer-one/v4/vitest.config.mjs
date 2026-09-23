@@ -1,0 +1,3 @@
+import {defineConfig} from '/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/dist/config.js'
+import react from '/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/@vitejs/plugin-react/dist/index.js'
+export default defineConfig({root:'/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/reviewer-one/v4/snapshot/web',cacheDir:'/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/reviewer-one/v4/.cache',plugins:[react()],test:{environment:"jsdom",globals:true,include:["src/console/reviewer-one.test.tsx"],reporters:["verbose"]}})

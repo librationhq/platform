@@ -1,0 +1,20 @@
+{
+  "status": "Prepared only; execution awaits root confirmation. No runtime started.",
+  "command": "/private/tmp/libration-r6-py312-olh27u7l/bin/python exchange/r3-intake-engagement-review-two-2026-09-15/run-independent.py --output exchange/r3-intake-engagement-review-two-2026-09-15/runtime01",
+  "files": {
+    "exchange/r3-intake-engagement-2026-09-15/run_env.py": "4b2eb6c255a310ee26252d40ac7698d689171fc88d1215d67c6f1003588f705d",
+    "exchange/r3-intake-engagement-review-two-2026-09-15/run_env.py": "1b185c7f4d907f778091da257a3b56667763c24c2f25c73aba1438348759bbd7",
+    "exchange/r3-intake-engagement-review-two-2026-09-15/run-independent.py": "9a047047ac2f092cf70a891e06acadf7705ddfd7210b4bd17329de732115f88e",
+    "exchange/r3-intake-engagement-review-two-2026-09-15/probe_subject_association.py": "7b481e8d0eef5cd7a9bfad03bb4a7cc7f66fdbf982fc6e24e359f0b6c243c94e",
+    "exchange/r3-intake-engagement-review-two-2026-09-15/probe_affirmative_whitespace.py": "3a7e002a5bc72c0c3c33003cabd9fdbd6e1b5b1cbde2cdb8cb06265dda4dc122",
+    "exchange/r3-intake-engagement-review-two-2026-09-15/helper-worker-only.patch": "db6391646a7e807cb32682054aab4e6f97c4bbee8a61c019c9b1b199363c4875"
+  },
+  "fixture": {
+    "worker": 4317,
+    "port": 9818,
+    "label": "r3-intake-review-two-20260915-4317",
+    "method_count": 4,
+    "selected_source_manifest_sha256": "20ae66977d9f611c8da90accc603b8a176bc8d5b8b81c961b909cbc18e5e7095",
+    "current_gapless_migrations_qualified": false
+  }
+}

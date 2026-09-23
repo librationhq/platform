@@ -1,0 +1,40 @@
+[
+  {
+    "label": "record-web-tests",
+    "command": [
+      "npm",
+      "--prefix",
+      "web",
+      "test"
+    ],
+    "exit": 0,
+    "started": "2026-09-14T10:03:28.190779+00:00",
+    "finished": "2026-09-14T10:03:53.111377+00:00",
+    "capture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/record-web-tests.txt"
+  },
+  {
+    "label": "record-web-build",
+    "command": [
+      "npm",
+      "--prefix",
+      "web",
+      "run",
+      "build"
+    ],
+    "exit": 0,
+    "started": "2026-09-14T10:03:53.111653+00:00",
+    "finished": "2026-09-14T10:03:55.799029+00:00",
+    "capture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/record-web-build.txt"
+  },
+  {
+    "label": "record-full-oracle",
+    "command": [
+      "python3",
+      "evals/run_evals.py"
+    ],
+    "exit": 1,
+    "started": "2026-09-14T10:03:55.799197+00:00",
+    "finished": "2026-09-14T10:05:26.533603+00:00",
+    "capture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/record-full-oracle.txt"
+  }
+]

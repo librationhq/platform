@@ -1,0 +1,12 @@
+Preflight: owned worker absent, port available, existing PG18 image matched.
+Runtime: 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] worker4305 localhost9806; 1GiB/2CPU/256PIDs; --pull=never
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_complaint_retry_and_late_delivery_cannot_invent_a_receipt_fate (__main__.FailureCallbackControls.test_complaint_retry_and_late_delivery_cannot_invent_a_receipt_fate) ... ok
+test_same_person_other_channel_and_other_notice_keep_independent_status (__main__.FailureCallbackControls.test_same_person_other_channel_and_other_notice_keep_independent_status) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 16.332s
+
+OK
+Cleanup: owned container/volume removed; assigned worker absent.

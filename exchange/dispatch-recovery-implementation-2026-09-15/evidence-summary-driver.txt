@@ -1,0 +1,6 @@
+{
+  "source_manifest_sha256": "7b42a43a07849c2b615136a21bf7278c9830259f9ca036c6aa31339f056d1291",
+  "summary_sha256": "e9f46efd6d90cd192d2fb96a32635c5dc160aa442e2a3f75428923313832fe74",
+  "strict_fence_red_cases": 3,
+  "final_count_conservation": true
+}

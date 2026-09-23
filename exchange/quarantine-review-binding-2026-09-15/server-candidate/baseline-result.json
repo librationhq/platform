@@ -1,0 +1,23 @@
+{
+  "baseline": true,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "events": [
+    "created spine-intake-test-pg-4310",
+    "label-checked removal with volumes"
+  ],
+  "absent_after": true,
+  "tests": 2,
+  "ok": false,
+  "errors": [],
+  "failures": [
+    [
+      "test_prepare_is_side_effect_free_and_exact_private_binding (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding)",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/server-candidate/files/packages/spine/tests/test_quarantine_review.py\", line 85, in test_prepare_is_side_effect_free_and_exact_private_binding\n    qid=self.quarantine();before=self.snapshot();r=self.prepared(qid)\n                                                   ^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/server-candidate/files/packages/spine/tests/test_quarantine_review.py\", line 74, in prepared\n    r=self.prepare(qid,reason);self.assertEqual(r.status_code,200,r.text);return r.json()\n                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 405 != 200 : {\"detail\":\"Method Not Allowed\"}\n"
+    ],
+    [
+      "test_reason_only_final_has_no_http_bypass (packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_only_final_has_no_http_bypass)",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/server-candidate/files/packages/spine/tests/test_quarantine_review.py\", line 103, in test_reason_only_final_has_no_http_bypass\n    self.assertEqual(r.status_code,422,r.text);self.assertEqual(self.snapshot(),before)\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 422 : {\"quarantine_id\":\"729768ee-6aad-4bde-81cf-ea66a6174081\",\"readmitted_by\":\"dean-rivera\",\"readmitted_at\":\"2026-09-14T22:37:02.825997+00:00\",\"disposition\":\"admitted\",\"card_id\":\"20f5b1db-0645-490d-a40d-08db36289d56\",\"report_id\":\"d9582008-170b-4297-b714-aa85cf674d21\"}\n"
+    ]
+  ]
+}

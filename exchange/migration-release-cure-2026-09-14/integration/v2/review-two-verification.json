@@ -1,0 +1,73 @@
+{
+  "patch_sha256": "04ce05136bf10db9f8ebf53f0cecfacc62da2afd8797cce180814d733bb968fc",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "worker": 23479,
+  "container": "spine-intake-test-pg-23479",
+  "worker_unused_at_start": true,
+  "reconstructed": {
+    "infra/migrate.sh": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+    "infra/migrate.py": "c6d60cbd27f1cf0803e63234be7561b003f0279c1453e0520859fe65331946af",
+    "packages/spine/tests/test_migration_release.py": "b0fbacec4d7612ef0c14875c8e8be4e458c5c62dc0d532b9ecc7ca0319c10ff3"
+  },
+  "unchanged_test_bodies": [
+    "test_ambiguous_existing_schema_and_empty_ledger_refuse",
+    "test_changed_applied_source_refuses_without_rewriting_history",
+    "test_client_death_before_and_after_commit_preserves_recoverable_prefix",
+    "test_cr_reset_and_unicode_escape_boundary_failures_refuse_before_connection",
+    "test_current_corpus_bootstrap_and_unchanged_repeat",
+    "test_encoded_direct_parsing_control_cannot_escape_transaction",
+    "test_failed_pending_transaction_rolls_back_and_retries",
+    "test_gate_owner_dsn_and_connection_failure",
+    "test_hash_binds_executed_capture_when_source_changes_after_capture",
+    "test_invalid_filenames_and_transaction_envelopes_refuse_before_connection",
+    "test_ledger_corruption_refuses_before_pending_effect",
+    "test_parser_defaults_are_bound_with_utf8_and_real_escape_strings",
+    "test_parsing_controls_refuse_and_non_utf8_server_is_not_accepted",
+    "test_pending_suffix_runs_once",
+    "test_quoted_unicode_comments_crlf_and_escape_strings_preserve_values_and_hash",
+    "test_required_final_query_failure_is_failure_then_honest_repeat",
+    "test_session_lock_excludes_contenders_before_and_between_commits",
+    "test_wrong_self_record_rolls_back_effect_and_stops_suffix"
+  ],
+  "predecessor": {
+    "id": "d7adfde04bc402c6adb8c57aa436ed9213e58c49c04b96054cd0432e3e7ddf01",
+    "owner": "1c96fa2150ae4530853131edc3a663ce",
+    "marker": "review_two_predecessor",
+    "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+    "network": "none"
+  },
+  "predecessor_to_candidate": {
+    "new_container_id": "854f08d488fba3b7054bf8c9e9ee591ad02eaf05d4fa02f3345d71df07449897",
+    "predecessor_removed": true,
+    "predecessor_marker_absent": true,
+    "candidate_owner_label": "2a42df9825794e82a25cd9d70536a231"
+  },
+  "cancellation_message": "statespec-shards: \u2717 signal 15 \u2014 killed 1 shard group(s) and swept their containers",
+  "cancellation": {
+    "child_exit_code": -9,
+    "actual_unmodified_sweep_target": "spine-intake-test-pg-23479",
+    "container_absent_after_sweep": true,
+    "sharder_source_sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89",
+    "child_capture": "migration-release: spine-intake-test-pg-23479 sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit\ntest_pending_suffix_runs_once (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_pending_suffix_runs_once) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 1.561s\n\nOK\n"
+  },
+  "interrupted_scratch_removed": true,
+  "normal_reuse": {
+    "tests": [
+      "test_encoded_direct_parsing_control_cannot_escape_transaction",
+      "test_session_lock_excludes_contenders_before_and_between_commits"
+    ],
+    "exit_code": 0,
+    "capture_sha256": "11581bd80d687a406a073acdc36806c565b71d1ca8412edeb411db70f8bc7ae2",
+    "container_absent_after_class_cleanup": true
+  },
+  "successor": {
+    "id": "a2f8629fbf0fd47024282f0c54bdffcc841262f9eace16434fe1eb59b32351d2",
+    "owner": "9860d6ae92ce40b5b8c689f3b9105d85",
+    "marker": "review_two_successor",
+    "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+    "network": "none",
+    "ordinary_stop_db_removed": true
+  },
+  "overlay_removed": true,
+  "worker_absent_at_end": true
+}

@@ -1,0 +1,10 @@
+Candidate over exact 38-source base; Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a owned localhost4308/9809
+test_equivalent_card_uuid_is_a_lawful_c1c_target (identity_probes.C1cUuidIdentity.test_equivalent_card_uuid_is_a_lawful_c1c_target) ... ok
+test_equivalent_event_spellings_cannot_arm_twice_across_processes (identity_probes.C1cUuidIdentity.test_equivalent_event_spellings_cannot_arm_twice_across_processes) ... C1C_UUID_WITNESS {"lease_bypassed": false, "first": {"notice_id": "3db1787d-25fc-478f-813c-af2a5d1cc9e9"}, "second": {"error": "ValueError", "message": "correction '6a61e022-21df-4ddb-a8c6-acaa3130b632' \u2014 the naming that says we harmed people over notice '734ac416-d8e4-4a0b-bd0d-dffbd5c053a6' \u2014 has ALREADY been confessed by notice(s) ['3db1787d-25fc-478f-813c-af2a5d1cc9e9 (approved)']: one sealed correction is confessed ONCE. A second arming would send the people we harmed the same apology twice \u2014 past their own STOP, because a confession carries the emergency carve-out \u2014 and would leave 'did we tell that person?' with two tallies and no record. If the harmed set or the words were wrong, that is a NEW correction a named human seals, not a second flight of this one. EVERY notice on this card carrying this correction: ['3db1787d-25fc-478f-813c-af2a5d1cc9e9 (state=approved, armed=True)'] \u2014 the unarmed `approved` ones are stranded attempts that never flew and are NOT what refuses this act; they are listed because a refusal that hid them would be a partial account of the one record that has to be whole"}, "notice_snapshot_outbox_counts": [1, 1, 1]}
+ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 17.061s
+
+OK
+Owned worker4308 absent after label-checked container/volume cleanup.

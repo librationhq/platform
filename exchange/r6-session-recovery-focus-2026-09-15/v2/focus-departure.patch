@@ -1,0 +1,120 @@
+--- a/web/src/console/ConsoleShell.tsx
++++ b/web/src/console/ConsoleShell.tsx
+@@ -187,7 +187,12 @@
+   }
+ 
+   return (
+-    <section ref={sectionRef} className="card signin" aria-label="Operator sign-in" aria-busy={state === 'sending'}>
++    <section ref={sectionRef} className="card signin" aria-label="Operator sign-in" aria-busy={state === 'sending'}
++      onBlurCapture={event => {
++        if (retiredFocus.current !== event.target) return
++        const next = event.relatedTarget
++        retiredFocus.current = next instanceof Element && sectionRef.current?.contains(next) ? next : null
++      }}>
+       <h3 ref={headingRef} tabIndex={-1}>Sign in to the console</h3>
+       {state === 'refused' && (
+         <p className="refused" role="status">
+@@ -278,11 +283,11 @@
+   const card = askedCard()
+   const shell = useRef<HTMLElement>(null), recovery = useRef<HTMLButtonElement>(null)
+   const signin = useRef<HTMLElement>(null), signinHeading = useRef<HTMLHeadingElement>(null), identity = useRef<HTMLSpanElement>(null)
+-  const removedFocus = useRef<{ owner: Element; generation: number } | null>(null)
++  const removedFocus = useRef<{ owner: Element; scope: HTMLElement; generation: number } | null>(null)
+   const beforeResult = useCallback((generation: number, origin?: RefreshOrigin) => {
+     const scope = origin?.kind === 'reload' ? recovery.current : origin?.kind === 'signin' ? signin.current : null
+     const owner = scope?.contains(document.activeElement) ? document.activeElement : null
+-    removedFocus.current = owner ? { owner, generation } : null
++    removedFocus.current = owner && scope ? { owner, scope, generation } : null
+   }, [])
+   const { seat, refresh, revoke } = useSeat(beforeResult)
+   const onUnauthorized = useCallback(() => {
+@@ -290,7 +295,8 @@
+     // revoke absent authority or manufacture another identity generation.
+     if (seat.at !== 'in') return
+     const prior = shell.current?.contains(document.activeElement) ? document.activeElement : null
+-    if (revoke(seat.generation)) removedFocus.current = prior ? { owner: prior, generation: seat.generation + 1 } : null
++    if (revoke(seat.generation)) removedFocus.current = prior && shell.current
++      ? { owner: prior, scope: shell.current, generation: seat.generation + 1 } : null
+   }, [revoke, seat.generation, seat.at])
+   useLayoutEffect(() => {
+     const prior = removedFocus.current; removedFocus.current = null
+@@ -302,7 +308,15 @@
+     if (seat.at === 'in') identity.current?.focus()
+   }, [seat])
+   return (
+-    <main className="console" ref={shell}>
++    <main className="console" ref={shell} onBlurCapture={event => {
++      // A queued result does not own focus after the operator leaves its
++      // surface, even if the outside control also disappears before commit.
++      const prior = removedFocus.current
++      if (!prior || prior.owner !== event.target) return
++      const next = event.relatedTarget
++      removedFocus.current = next instanceof Element && prior.scope.contains(next)
++        ? { ...prior, owner: next } : null
++    }}>
+       {/* STRIP 1 · THE NON-PRODUCTION MARKER — L274, verbatim.
+           DESIGN.md §6 records that this strip "is rendered NOWHERE in
+           web/src" and that its three tokens were cured (§11-A2) BEFORE it
+--- /dev/null
++++ b/web/src/console/SessionRecoveryCommitGap.test.tsx
+@@ -0,0 +1,60 @@
++import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react'
++import {afterEach, expect, it, vi} from 'vitest'
++import {ConsoleShell} from './ConsoleShell'
++import {ACTOR, deferred, posture, response} from './freezeFixtures'
++
++afterEach(() => { cleanup(); vi.restoreAllMocks() })
++for (const kind of ['reload', 'signin', 'retired'] as const) {
++  for (const move of ['removed-outside', 'surviving-outside', 'inside'] as const) {
++    it(`${kind} respects ${move} focus between parsing and terminal commit`, async () => {
++      const body = deferred<unknown>()
++      const held = response(null, kind === 'retired' ? 410 : 200)
++      const decode = vi.spyOn(held, 'json').mockImplementation(() => body.promise)
++      let reads = 0, logins = 0
++      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
++        const url = String(input)
++        if (url.endsWith('/whoami')) return ++reads === 1
++          ? response(null, kind === 'reload' ? 500 : 401) : held
++        if (url.endsWith('/login')) { logins++; return kind === 'retired' ? held : response({}) }
++        if (init?.method) throw Error('Unexpected consequential request')
++        if (url.endsWith('/send-posture')) return response(posture())
++        if (url.endsWith('/queue')) return response({rows: [], total: 0})
++        if (url.endsWith('/dispatch')) return response({pages: [], assignments: []})
++        if (url.endsWith('/escalations')) return response({escalations: []})
++        if (url.endsWith('/quarantine')) return response({quarantined: []})
++        throw Error(url)
++      })
++      render(<ConsoleShell />)
++      let origin: HTMLElement
++      if (kind === 'reload') origin = await screen.findByRole('button', {name: 'Reload operator session'})
++      else {
++        fireEvent.change(await screen.findByLabelText('Operator handle'), {target: {value: 'fictional@example.edu'}})
++        fireEvent.change(screen.getByLabelText('Password'), {target: {value: 'fictional-password'}})
++        origin = screen.getByRole('button', {name: 'Sign in'})
++      }
++      origin.focus(); fireEvent.click(origin)
++      await waitFor(() => expect(decode).toHaveBeenCalledTimes(1))
++      const inside = kind === 'reload' ? origin : screen.getByLabelText('Password')
++      const outside = document.createElement('input')
++      outside.setAttribute('aria-label', 'Independent temporary outside focus')
++      document.body.appendChild(outside)
++      try {
++        await act(async () => {
++          body.resolve(kind === 'retired' ? {detail: 'Fictional password route retired.'} : ACTOR)
++          await Promise.resolve(); await Promise.resolve()
++          expect(origin.isConnected).toBe(true)
++          if (move === 'inside') inside.focus()
++          else outside.focus()
++          if (move === 'removed-outside') { outside.remove(); expect(document.activeElement).toBe(document.body) }
++        })
++        const destination = kind === 'retired'
++          ? await screen.findByRole('link', {name: 'Sign in with your campus account'})
++          : await screen.findByText(ACTOR.seat)
++        expect(document.activeElement).toBe(move === 'removed-outside' ? document.body
++          : move === 'surviving-outside' ? outside : destination)
++        expect(logins).toBe(kind === 'reload' ? 0 : 1)
++        expect(reads).toBe(kind === 'retired' ? 1 : 2)
++      } finally { outside.remove() }
++    })
++  }
++}

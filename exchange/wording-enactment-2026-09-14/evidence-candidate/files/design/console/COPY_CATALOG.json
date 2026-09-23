@@ -1,0 +1,3187 @@
+{
+  "version": 2,
+  "entries": [
+    {
+      "key": "review:summary",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "Audience summary"
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "navigation-or-field-label",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "ReviewSignPanel details presents a safe summary of the authenticated approval review.",
+      "reviews": [],
+      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
+      "instances": [
+        {
+          "text": "Audience summary",
+          "start": 32236,
+          "end": 32252,
+          "line": 657,
+          "column": 18,
+          "kind": "jsx"
+        }
+      ]
+    },
+    {
+      "key": "review:attribution",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "Notice owner: {review.owner_ref}. Criteria version: {review.view.criteria_version}."
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "navigation-or-field-label",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "Both values come from the same authenticated approval-review response; owner_ref is notice ownership and criteria_version is a version.",
+      "reviews": [],
+      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
+      "instances": [
+        {
+          "text": "Notice owner: {review.owner_ref}. Criteria version: {review.view.criteria_version}.",
+          "start": 32335,
+          "end": 32418,
+          "line": 659,
+          "column": 12,
+          "kind": "jsx"
+        }
+      ]
+    },
+    {
+      "key": "review:limit",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "This view does not show restricted audience details."
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "existing-implementation-limit",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The reduced projection omits private audience basis for every case; the statement is unconditional and reveals no protected-case branch.",
+      "reviews": [],
+      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
+      "instances": [
+        {
+          "text": "This view does not show restricted audience details.",
+          "start": 32489,
+          "end": 32541,
+          "line": 661,
+          "column": 12,
+          "kind": "jsx"
+        }
+      ]
+    },
+    {
+      "key": "review:reload",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "Reload review"
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The button increments generation and re-reads the approval review; it does not approve or send.",
+      "reviews": [],
+      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
+      "instances": [
+        {
+          "text": "Reload review",
+          "start": 23866,
+          "end": 23951,
+          "line": 476,
+          "column": 81,
+          "kind": "jsx"
+        }
+      ]
+    },
+    {
+      "key": "review:invalid",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "The review could not be verified. Reload it before approving."
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The response format, notice, acting seat, commitment and view checks failed; the panel withholds an approvable review.",
+      "reviews": [],
+      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
+      "instances": [
+        {
+          "text": "The review could not be verified. Reload it before approving.",
+          "start": 22453,
+          "end": 22516,
+          "line": 451,
+          "column": 25,
+          "kind": "literal"
+        }
+      ]
+    },
+    {
+      "key": "review:unavailable",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "The review is unavailable."
+      ],
+      "scan_units": 1,
+      "authority": "founder-adopted",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The approval-review HTTP read failed without usable server detail; no cause or outcome is invented.",
+      "reviews": [],
+      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
+      "instances": [
+        {
+          "text": "The review is unavailable.",
+          "start": 21991,
+          "end": 22019,
+          "line": 443,
+          "column": 57,
+          "kind": "literal"
+        }
+      ]
+    },
+    {
+      "key": "seat:out",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "no operator signed in"
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "Only the explicit HTTP401 branch sets out after the separate session-read cure; 200/null or malformed bodies set error. This is the console session, not a claim that no campus operators exist.",
+      "reviews": [
+        {
+          "reviewer": "codex-d10-v2-review-one",
+          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+        },
+        {
+          "reviewer": "codex-d10-v2-review-two",
+          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+        }
+      ],
+      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
+      "instances": [
+        {
+          "text": "no operator signed in",
+          "start": 3358,
+          "end": 3381,
+          "line": 75,
+          "column": 14,
+          "kind": "literal"
+        }
+      ]
+    },
+    {
+      "key": "seat:unavailable",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "the seat could not be read"
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The error branch covers non-OK responses other than401, invalid or empty successful bodies, JSON failures and transport failures; none is relabeled as signed out.",
+      "reviews": [
+        {
+          "reviewer": "codex-d10-v2-review-one",
+          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+        },
+        {
+          "reviewer": "codex-d10-v2-review-two",
+          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+        }
+      ],
+      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
+      "instances": [
+        {
+          "text": "the seat could not be read",
+          "start": 3457,
+          "end": 3485,
+          "line": 78,
+          "column": 14,
+          "kind": "literal"
+        }
+      ]
+    },
+    {
+      "key": "posture:minutes",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "${mins}m ago"
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "navigation-or-field-label",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "since() labels the computed nonnegative elapsed minutes from the supplied recorded timestamp; invalid/missing timestamps remain blank. This is formatting, not a claim of checked clock synchronization.",
+      "reviews": [
+        {
+          "reviewer": "codex-d10-v2-review-one",
+          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+        },
+        {
+          "reviewer": "codex-d10-v2-review-two",
+          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+        }
+      ],
+      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
+      "instances": [
+        {
+          "text": "${mins}m ago",
+          "start": 11419,
+          "end": 11433,
+          "line": 278,
+          "column": 25,
+          "kind": "template"
+        }
+      ]
+    },
+    {
+      "key": "posture:hours",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "${hours}h ago"
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "navigation-or-field-label",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "since() labels whole elapsed hours after60minutes and before24hours from the supplied timestamp. No activation deadline is introduced.",
+      "reviews": [
+        {
+          "reviewer": "codex-d10-v2-review-one",
+          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+        },
+        {
+          "reviewer": "codex-d10-v2-review-two",
+          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+        }
+      ],
+      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
+      "instances": [
+        {
+          "text": "${hours}h ago",
+          "start": 11534,
+          "end": 11549,
+          "line": 281,
+          "column": 26,
+          "kind": "template"
+        }
+      ]
+    },
+    {
+      "key": "posture:days",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "${Math.floor(hours / 24)}d ago"
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "navigation-or-field-label",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "since() labels whole elapsed days after24hours from the supplied timestamp. No activation deadline is introduced.",
+      "reviews": [
+        {
+          "reviewer": "codex-d10-v2-review-one",
+          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+        },
+        {
+          "reviewer": "codex-d10-v2-review-two",
+          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+        }
+      ],
+      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
+      "instances": [
+        {
+          "text": "${Math.floor(hours / 24)}d ago",
+          "start": 11595,
+          "end": 11627,
+          "line": 283,
+          "column": 10,
+          "kind": "template"
+        }
+      ]
+    },
+    {
+      "key": "posture:error",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "The switch returned an error response (${r.status})."
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "loading-empty-retry",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "The fetch returned a non-OK HTTP response without usable detail. This sentence does not claim that the switch had no effect or that retrying is safe.",
+      "reviews": [
+        {
+          "reviewer": "codex-d10-v2-review-one",
+          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+        },
+        {
+          "reviewer": "codex-d10-v2-review-two",
+          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+        }
+      ],
+      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
+      "instances": [
+        {
+          "text": "The switch returned an error response (${r.status}).",
+          "start": 15993,
+          "end": 16047,
+          "line": 375,
+          "column": 41,
+          "kind": "template"
+        }
+      ]
+    },
+    {
+      "key": "signin:retired",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "This campus signs in through its identity provider."
+      ],
+      "scan_units": 1,
+      "authority": "reviewed-routine",
+      "classification": "existing-interface-instruction",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "Only the login HTTP 410 branch without string detail uses this fallback. packages/spine/api/session.py raises _PASSWORD_RETIRED when oidc.provider() is present. The existing campus-account link is separately docketed; this entry changes neither access nor the sign-in flow.",
+      "reviews": [
+        {
+          "reviewer": "codex-d10-v2-review-one",
+          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+        },
+        {
+          "reviewer": "codex-d10-v2-review-two",
+          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+        }
+      ],
+      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
+      "instances": [
+        {
+          "text": "This campus signs in through its identity provider.",
+          "start": 6970,
+          "end": 7023,
+          "line": 165,
+          "column": 15,
+          "kind": "literal"
+        }
+      ]
+    },
+    {
+      "key": "machine:caseroom",
+      "surface": "CaseRoom.tsx",
+      "fragments": [
+        "/^[0-9a-f]{64}$/",
+        "/api/console/cards/${cardId}/notices",
+        "/api/console/notices/${n.notice_id}/approval-review",
+        "/api/console/notices/${n.notice_id}/approve",
+        "/api/console/notices/${n.notice_id}/reject",
+        "Content-Type",
+        "Enter",
+        "POST",
+        "actrow",
+        "alert",
+        "application/json",
+        "attn",
+        "button",
+        "card casenote",
+        "caseroom",
+        "channel:${channel}",
+        "confession",
+        "confirmed",
+        "critical",
+        "delivery:${d.state}",
+        "deliverypanel",
+        "did_not_go",
+        "draft",
+        "endpoint_suppressed",
+        "fate ${held ? 'held' : 'gone'}",
+        "fill signhold${holding ? ' holding' : ''}",
+        "gone",
+        "held",
+        "holding",
+        "holdring",
+        "kicker notekick attn",
+        "kicker notekick${attn ? ' attn' : ''}",
+        "kv",
+        "no-${n.notice_id}",
+        "nodeliv",
+        "notice-approval-review/v1",
+        "notice_columns",
+        "pending_approval",
+        "presumed",
+        "reasonin",
+        "reasonlabel",
+        "refused",
+        "status",
+        "string",
+        "terms",
+        "terms approval-review-status",
+        "termsmeta",
+        "theact",
+        "theact approval-review-error",
+        "theact refuseact",
+        "true",
+        "unsigned",
+        "urgency:${n.urgency}",
+        "urgent",
+        "v",
+        "v mono",
+        "v warn",
+        "warn",
+        "weight-${n.notice_id}",
+        "weight-no-${n.notice_id}",
+        "well draftwell",
+        "who",
+        "why-${n.notice_id}",
+        "withheld",
+        "wmeta",
+        "wnote"
+      ],
+      "scan_units": 107,
+      "authority": "reviewed-machine",
+      "classification": "code-and-existing-machine-values",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "Technical classification proposed for these exact source instances. Most are code/data/metadata tokens, including governed lexicon lookup keys. In Escalations and Quarantine, the three age formats are existing visible machine values: A43_PANEL_SENTENCES.md lines 124-135 expressly places age() machine spans outside its candidate wording. They are not claimed to be invisible or newly founder-ratified. Both feature reviewers must verify each classification against the entire bound source, including every use of a shared value. This grants no authority to introduce or hide user-facing copy. No review has been supplied.",
+      "reviews": [
+        {
+          "reviewer": "codex-d10-v2-review-one",
+          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+        },
+        {
+          "reviewer": "codex-d10-v2-review-two",
+          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+        }
+      ],
+      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
+      "instances": [
+        {
+          "text": "urgent",
+          "start": 7100,
+          "end": 7108,
+          "line": 155,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "critical",
+          "start": 7126,
+          "end": 7136,
+          "line": 155,
+          "column": 48,
+          "kind": "literal"
+        },
+        {
+          "text": "urgency:${n.urgency}",
+          "start": 7239,
+          "end": 7261,
+          "line": 157,
+          "column": 38,
+          "kind": "template"
+        },
+        {
+          "text": "kicker notekick${attn ? ' attn' : ''}",
+          "start": 7363,
+          "end": 7402,
+          "line": 160,
+          "column": 21,
+          "kind": "template"
+        },
+        {
+          "text": "attn",
+          "start": 7388,
+          "end": 7395,
+          "line": 160,
+          "column": 46,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 7958,
+          "end": 7962,
+          "line": 176,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "v mono",
+          "start": 8140,
+          "end": 8148,
+          "line": 180,
+          "column": 25,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 8241,
+          "end": 8245,
+          "line": 184,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "v",
+          "start": 8576,
+          "end": 8579,
+          "line": 190,
+          "column": 29,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 8655,
+          "end": 8659,
+          "line": 192,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "v",
+          "start": 8793,
+          "end": 8796,
+          "line": 195,
+          "column": 29,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 8866,
+          "end": 8870,
+          "line": 197,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "v mono",
+          "start": 9008,
+          "end": 9016,
+          "line": 200,
+          "column": 29,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 9267,
+          "end": 9271,
+          "line": 206,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "v warn",
+          "start": 9464,
+          "end": 9472,
+          "line": 210,
+          "column": 27,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 9567,
+          "end": 9571,
+          "line": 213,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "v mono",
+          "start": 9915,
+          "end": 9923,
+          "line": 219,
+          "column": 37,
+          "kind": "literal"
+        },
+        {
+          "text": "v",
+          "start": 9926,
+          "end": 9929,
+          "line": 219,
+          "column": 48,
+          "kind": "literal"
+        },
+        {
+          "text": "channel:${channel}",
+          "start": 10307,
+          "end": 10327,
+          "line": 231,
+          "column": 19,
+          "kind": "template"
+        },
+        {
+          "text": "did_not_go",
+          "start": 10548,
+          "end": 10560,
+          "line": 237,
+          "column": 58,
+          "kind": "literal"
+        },
+        {
+          "text": "did_not_go",
+          "start": 10619,
+          "end": 10631,
+          "line": 238,
+          "column": 58,
+          "kind": "literal"
+        },
+        {
+          "text": "deliverypanel",
+          "start": 10663,
+          "end": 10678,
+          "line": 240,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "nodeliv",
+          "start": 11885,
+          "end": 11894,
+          "line": 258,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "confirmed",
+          "start": 12382,
+          "end": 12393,
+          "line": 267,
+          "column": 36,
+          "kind": "literal"
+        },
+        {
+          "text": "presumed",
+          "start": 12396,
+          "end": 12406,
+          "line": 267,
+          "column": 50,
+          "kind": "literal"
+        },
+        {
+          "text": "endpoint_suppressed",
+          "start": 14070,
+          "end": 14091,
+          "line": 295,
+          "column": 34,
+          "kind": "literal"
+        },
+        {
+          "text": "delivery:${d.state}",
+          "start": 14929,
+          "end": 14950,
+          "line": 308,
+          "column": 31,
+          "kind": "template"
+        },
+        {
+          "text": "fate ${held ? 'held' : 'gone'}",
+          "start": 14995,
+          "end": 15027,
+          "line": 310,
+          "column": 27,
+          "kind": "template"
+        },
+        {
+          "text": "held",
+          "start": 15010,
+          "end": 15016,
+          "line": 310,
+          "column": 42,
+          "kind": "literal"
+        },
+        {
+          "text": "gone",
+          "start": 15019,
+          "end": 15025,
+          "line": 310,
+          "column": 51,
+          "kind": "literal"
+        },
+        {
+          "text": "withheld",
+          "start": 17060,
+          "end": 17070,
+          "line": 344,
+          "column": 17,
+          "kind": "literal"
+        },
+        {
+          "text": "confession",
+          "start": 17472,
+          "end": 17484,
+          "line": 357,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "draft",
+          "start": 19441,
+          "end": 19448,
+          "line": 393,
+          "column": 21,
+          "kind": "literal"
+        },
+        {
+          "text": "pending_approval",
+          "start": 19450,
+          "end": 19468,
+          "line": 393,
+          "column": 30,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/notices/${n.notice_id}/approval-review",
+          "start": 21716,
+          "end": 21769,
+          "line": 438,
+          "column": 11,
+          "kind": "template"
+        },
+        {
+          "text": "notice-approval-review/v1",
+          "start": 22048,
+          "end": 22075,
+          "line": 444,
+          "column": 28,
+          "kind": "literal"
+        },
+        {
+          "text": "/^[0-9a-f]{64}$/",
+          "start": 22171,
+          "end": 22187,
+          "line": 446,
+          "column": 15,
+          "kind": "regex"
+        },
+        {
+          "text": "string",
+          "start": 22259,
+          "end": 22267,
+          "line": 447,
+          "column": 50,
+          "kind": "literal"
+        },
+        {
+          "text": "notice_columns",
+          "start": 23416,
+          "end": 23432,
+          "line": 469,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "terms approval-review-status",
+          "start": 23586,
+          "end": 23616,
+          "line": 473,
+          "column": 29,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 23622,
+          "end": 23630,
+          "line": 473,
+          "column": 65,
+          "kind": "literal"
+        },
+        {
+          "text": "theact approval-review-error",
+          "start": 23676,
+          "end": 23706,
+          "line": 474,
+          "column": 32,
+          "kind": "literal"
+        },
+        {
+          "text": "terms",
+          "start": 23727,
+          "end": 23734,
+          "line": 475,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "alert",
+          "start": 23740,
+          "end": 23747,
+          "line": 475,
+          "column": 33,
+          "kind": "literal"
+        },
+        {
+          "text": "warn",
+          "start": 23761,
+          "end": 23767,
+          "line": 475,
+          "column": 54,
+          "kind": "literal"
+        },
+        {
+          "text": "button",
+          "start": 23805,
+          "end": 23813,
+          "line": 476,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/notices/${n.notice_id}/approve",
+          "start": 25032,
+          "end": 25077,
+          "line": 512,
+          "column": 29,
+          "kind": "template"
+        },
+        {
+          "text": "POST",
+          "start": 25097,
+          "end": 25103,
+          "line": 513,
+          "column": 17,
+          "kind": "literal"
+        },
+        {
+          "text": "Content-Type",
+          "start": 25124,
+          "end": 25138,
+          "line": 514,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "application/json",
+          "start": 25140,
+          "end": 25158,
+          "line": 514,
+          "column": 36,
+          "kind": "literal"
+        },
+        {
+          "text": "theact",
+          "start": 26572,
+          "end": 26580,
+          "line": 553,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "kicker notekick attn",
+          "start": 28160,
+          "end": 28182,
+          "line": 577,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "well draftwell",
+          "start": 29820,
+          "end": 29836,
+          "line": 607,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "terms",
+          "start": 30379,
+          "end": 30386,
+          "line": 616,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "warn",
+          "start": 30400,
+          "end": 30406,
+          "line": 616,
+          "column": 43,
+          "kind": "literal"
+        },
+        {
+          "text": "terms",
+          "start": 30686,
+          "end": 30693,
+          "line": 624,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "warn",
+          "start": 30933,
+          "end": 30939,
+          "line": 629,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "termsmeta",
+          "start": 32018,
+          "end": 32029,
+          "line": 651,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "terms",
+          "start": 32153,
+          "end": 32160,
+          "line": 655,
+          "column": 37,
+          "kind": "literal"
+        },
+        {
+          "text": "reasonlabel",
+          "start": 32691,
+          "end": 32704,
+          "line": 667,
+          "column": 28,
+          "kind": "literal"
+        },
+        {
+          "text": "why-${n.notice_id}",
+          "start": 32714,
+          "end": 32734,
+          "line": 667,
+          "column": 51,
+          "kind": "template"
+        },
+        {
+          "text": "why-${n.notice_id}",
+          "start": 32832,
+          "end": 32852,
+          "line": 671,
+          "column": 17,
+          "kind": "template"
+        },
+        {
+          "text": "reasonin",
+          "start": 32876,
+          "end": 32886,
+          "line": 672,
+          "column": 23,
+          "kind": "literal"
+        },
+        {
+          "text": "actrow",
+          "start": 33039,
+          "end": 33047,
+          "line": 677,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "button",
+          "start": 33088,
+          "end": 33096,
+          "line": 679,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "fill signhold${holding ? ' holding' : ''}",
+          "start": 33122,
+          "end": 33165,
+          "line": 680,
+          "column": 26,
+          "kind": "template"
+        },
+        {
+          "text": "holding",
+          "start": 33148,
+          "end": 33158,
+          "line": 680,
+          "column": 52,
+          "kind": "literal"
+        },
+        {
+          "text": "weight-${n.notice_id}",
+          "start": 33231,
+          "end": 33254,
+          "line": 682,
+          "column": 33,
+          "kind": "template"
+        },
+        {
+          "text": "Enter",
+          "start": 33687,
+          "end": 33694,
+          "line": 691,
+          "column": 31,
+          "kind": "literal"
+        },
+        {
+          "text": "holdring",
+          "start": 34779,
+          "end": 34789,
+          "line": 711,
+          "column": 31,
+          "kind": "literal"
+        },
+        {
+          "text": "true",
+          "start": 34821,
+          "end": 34827,
+          "line": 711,
+          "column": 73,
+          "kind": "literal"
+        },
+        {
+          "text": "wnote",
+          "start": 35356,
+          "end": 35363,
+          "line": 720,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "weight-${n.notice_id}",
+          "start": 35368,
+          "end": 35391,
+          "line": 720,
+          "column": 38,
+          "kind": "template"
+        },
+        {
+          "text": "wmeta",
+          "start": 35803,
+          "end": 35810,
+          "line": 727,
+          "column": 31,
+          "kind": "literal"
+        },
+        {
+          "text": "refused",
+          "start": 36025,
+          "end": 36034,
+          "line": 734,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 36040,
+          "end": 36048,
+          "line": 734,
+          "column": 41,
+          "kind": "literal"
+        },
+        {
+          "text": "unsigned",
+          "start": 36319,
+          "end": 36329,
+          "line": 741,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "draft",
+          "start": 37581,
+          "end": 37588,
+          "line": 767,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "pending_approval",
+          "start": 37590,
+          "end": 37608,
+          "line": 767,
+          "column": 29,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/notices/${n.notice_id}/reject",
+          "start": 40020,
+          "end": 40064,
+          "line": 820,
+          "column": 29,
+          "kind": "template"
+        },
+        {
+          "text": "POST",
+          "start": 40084,
+          "end": 40090,
+          "line": 821,
+          "column": 17,
+          "kind": "literal"
+        },
+        {
+          "text": "Content-Type",
+          "start": 40111,
+          "end": 40125,
+          "line": 822,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "application/json",
+          "start": 40127,
+          "end": 40145,
+          "line": 822,
+          "column": 36,
+          "kind": "literal"
+        },
+        {
+          "text": "theact refuseact",
+          "start": 41298,
+          "end": 41316,
+          "line": 853,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "terms",
+          "start": 42040,
+          "end": 42047,
+          "line": 865,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "reasonlabel",
+          "start": 42247,
+          "end": 42260,
+          "line": 871,
+          "column": 28,
+          "kind": "literal"
+        },
+        {
+          "text": "no-${n.notice_id}",
+          "start": 42270,
+          "end": 42289,
+          "line": 871,
+          "column": 51,
+          "kind": "template"
+        },
+        {
+          "text": "no-${n.notice_id}",
+          "start": 42392,
+          "end": 42411,
+          "line": 875,
+          "column": 17,
+          "kind": "template"
+        },
+        {
+          "text": "reasonin",
+          "start": 42435,
+          "end": 42445,
+          "line": 876,
+          "column": 23,
+          "kind": "literal"
+        },
+        {
+          "text": "actrow",
+          "start": 42598,
+          "end": 42606,
+          "line": 881,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "button",
+          "start": 42647,
+          "end": 42655,
+          "line": 883,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "fill signhold${holding ? ' holding' : ''}",
+          "start": 42681,
+          "end": 42724,
+          "line": 884,
+          "column": 26,
+          "kind": "template"
+        },
+        {
+          "text": "holding",
+          "start": 42707,
+          "end": 42717,
+          "line": 884,
+          "column": 52,
+          "kind": "literal"
+        },
+        {
+          "text": "weight-no-${n.notice_id}",
+          "start": 42790,
+          "end": 42816,
+          "line": 886,
+          "column": 33,
+          "kind": "template"
+        },
+        {
+          "text": "Enter",
+          "start": 43306,
+          "end": 43313,
+          "line": 896,
+          "column": 31,
+          "kind": "literal"
+        },
+        {
+          "text": "holdring",
+          "start": 44515,
+          "end": 44525,
+          "line": 917,
+          "column": 31,
+          "kind": "literal"
+        },
+        {
+          "text": "true",
+          "start": 44557,
+          "end": 44563,
+          "line": 917,
+          "column": 73,
+          "kind": "literal"
+        },
+        {
+          "text": "wnote",
+          "start": 44811,
+          "end": 44818,
+          "line": 922,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "weight-no-${n.notice_id}",
+          "start": 44823,
+          "end": 44849,
+          "line": 922,
+          "column": 38,
+          "kind": "template"
+        },
+        {
+          "text": "wmeta",
+          "start": 45052,
+          "end": 45059,
+          "line": 926,
+          "column": 31,
+          "kind": "literal"
+        },
+        {
+          "text": "refused",
+          "start": 45509,
+          "end": 45518,
+          "line": 936,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 45524,
+          "end": 45532,
+          "line": 936,
+          "column": 41,
+          "kind": "literal"
+        },
+        {
+          "text": "unsigned",
+          "start": 45784,
+          "end": 45794,
+          "line": 943,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/cards/${cardId}/notices",
+          "start": 46647,
+          "end": 46685,
+          "line": 968,
+          "column": 11,
+          "kind": "template"
+        },
+        {
+          "text": "caseroom",
+          "start": 47858,
+          "end": 47868,
+          "line": 995,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "who",
+          "start": 48490,
+          "end": 48495,
+          "line": 1005,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "card casenote",
+          "start": 49196,
+          "end": 49211,
+          "line": 1023,
+          "column": 28,
+          "kind": "literal"
+        }
+      ]
+    },
+    {
+      "key": "machine:consoleshell",
+      "surface": "ConsoleShell.tsx",
+      "fragments": [
+        "${holding ? ' holding' : ''}",
+        "/api/console/send-posture",
+        "/api/console/send-posture/freeze",
+        "/api/console/send-posture/freeze/lift",
+        "/api/console/session/login",
+        "/api/console/session/oidc/start",
+        "/api/console/session/whoami",
+        "Content-Type",
+        "Enter",
+        "POST",
+        "actrow",
+        "application/json",
+        "button",
+        "card",
+        "card railcard",
+        "card signin",
+        "console",
+        "current-password",
+        "display_name",
+        "error",
+        "failed",
+        "fill",
+        "fill signhold${throwing ? ' freezethrow' : ''}",
+        "freeze-reason",
+        "freezebox",
+        "freezeface",
+        "freezethrow",
+        "ghost freezecover",
+        "handle",
+        "holding",
+        "holdring freezering",
+        "idle",
+        "in",
+        "k",
+        "kv",
+        "loading",
+        "mast",
+        "meta",
+        "object",
+        "op-handle",
+        "op-password",
+        "operator_id",
+        "out",
+        "password",
+        "rail",
+        "reasonin",
+        "reasonlabel",
+        "refused",
+        "retired",
+        "room",
+        "sandbox",
+        "seat",
+        "status",
+        "string",
+        "submit",
+        "surface",
+        "tenant_id",
+        "true",
+        "unsigned",
+        "username",
+        "v",
+        "v mono",
+        "v seal",
+        "v warn",
+        "wnote",
+        "wordmark"
+      ],
+      "scan_units": 115,
+      "authority": "reviewed-machine",
+      "classification": "code-and-existing-machine-values",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "Technical classification proposed for these exact source instances. Most are code/data/metadata tokens, including governed lexicon lookup keys. In Escalations and Quarantine, the three age formats are existing visible machine values: A43_PANEL_SENTENCES.md lines 124-135 expressly places age() machine spans outside its candidate wording. They are not claimed to be invisible or newly founder-ratified. Both feature reviewers must verify each classification against the entire bound source, including every use of a shared value. This grants no authority to introduce or hide user-facing copy. No review has been supplied.",
+      "reviews": [
+        {
+          "reviewer": "codex-d10-v2-review-one",
+          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+        },
+        {
+          "reviewer": "codex-d10-v2-review-two",
+          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+        }
+      ],
+      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
+      "instances": [
+        {
+          "text": "in",
+          "start": 3260,
+          "end": 3264,
+          "line": 71,
+          "column": 10,
+          "kind": "literal"
+        },
+        {
+          "text": "out",
+          "start": 3302,
+          "end": 3307,
+          "line": 73,
+          "column": 10,
+          "kind": "literal"
+        },
+        {
+          "text": "error",
+          "start": 3391,
+          "end": 3398,
+          "line": 76,
+          "column": 10,
+          "kind": "literal"
+        },
+        {
+          "text": "loading",
+          "start": 3495,
+          "end": 3504,
+          "line": 79,
+          "column": 10,
+          "kind": "literal"
+        },
+        {
+          "text": "object",
+          "start": 3623,
+          "end": 3631,
+          "line": 85,
+          "column": 42,
+          "kind": "literal"
+        },
+        {
+          "text": "operator_id",
+          "start": 3727,
+          "end": 3740,
+          "line": 87,
+          "column": 11,
+          "kind": "literal"
+        },
+        {
+          "text": "handle",
+          "start": 3742,
+          "end": 3750,
+          "line": 87,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "display_name",
+          "start": 3752,
+          "end": 3766,
+          "line": 87,
+          "column": 36,
+          "kind": "literal"
+        },
+        {
+          "text": "tenant_id",
+          "start": 3768,
+          "end": 3779,
+          "line": 87,
+          "column": 52,
+          "kind": "literal"
+        },
+        {
+          "text": "seat",
+          "start": 3781,
+          "end": 3787,
+          "line": 87,
+          "column": 65,
+          "kind": "literal"
+        },
+        {
+          "text": "string",
+          "start": 3829,
+          "end": 3837,
+          "line": 88,
+          "column": 34,
+          "kind": "literal"
+        },
+        {
+          "text": "loading",
+          "start": 4004,
+          "end": 4013,
+          "line": 93,
+          "column": 53,
+          "kind": "literal"
+        },
+        {
+          "text": "loading",
+          "start": 4073,
+          "end": 4082,
+          "line": 95,
+          "column": 19,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/session/whoami",
+          "start": 4116,
+          "end": 4145,
+          "line": 97,
+          "column": 11,
+          "kind": "literal"
+        },
+        {
+          "text": "out",
+          "start": 4394,
+          "end": 4399,
+          "line": 101,
+          "column": 44,
+          "kind": "literal"
+        },
+        {
+          "text": "error",
+          "start": 4434,
+          "end": 4441,
+          "line": 102,
+          "column": 33,
+          "kind": "literal"
+        },
+        {
+          "text": "in",
+          "start": 4525,
+          "end": 4529,
+          "line": 104,
+          "column": 38,
+          "kind": "literal"
+        },
+        {
+          "text": "error",
+          "start": 4545,
+          "end": 4552,
+          "line": 104,
+          "column": 58,
+          "kind": "literal"
+        },
+        {
+          "text": "error",
+          "start": 4682,
+          "end": 4689,
+          "line": 110,
+          "column": 33,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/session/oidc/start",
+          "start": 4978,
+          "end": 5011,
+          "line": 122,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "idle",
+          "start": 6239,
+          "end": 6245,
+          "line": 143,
+          "column": 5,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/session/login",
+          "start": 6379,
+          "end": 6407,
+          "line": 149,
+          "column": 29,
+          "kind": "literal"
+        },
+        {
+          "text": "POST",
+          "start": 6427,
+          "end": 6433,
+          "line": 150,
+          "column": 17,
+          "kind": "literal"
+        },
+        {
+          "text": "Content-Type",
+          "start": 6454,
+          "end": 6468,
+          "line": 151,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "application/json",
+          "start": 6470,
+          "end": 6488,
+          "line": 151,
+          "column": 36,
+          "kind": "literal"
+        },
+        {
+          "text": "refused",
+          "start": 6680,
+          "end": 6689,
+          "line": 156,
+          "column": 18,
+          "kind": "literal"
+        },
+        {
+          "text": "string",
+          "start": 6921,
+          "end": 6929,
+          "line": 163,
+          "column": 34,
+          "kind": "literal"
+        },
+        {
+          "text": "retired",
+          "start": 7052,
+          "end": 7061,
+          "line": 167,
+          "column": 18,
+          "kind": "literal"
+        },
+        {
+          "text": "failed",
+          "start": 7181,
+          "end": 7189,
+          "line": 173,
+          "column": 16,
+          "kind": "literal"
+        },
+        {
+          "text": "card signin",
+          "start": 7236,
+          "end": 7249,
+          "line": 178,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "refused",
+          "start": 7336,
+          "end": 7345,
+          "line": 180,
+          "column": 18,
+          "kind": "literal"
+        },
+        {
+          "text": "refused",
+          "start": 7372,
+          "end": 7381,
+          "line": 181,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 7387,
+          "end": 7395,
+          "line": 181,
+          "column": 37,
+          "kind": "literal"
+        },
+        {
+          "text": "failed",
+          "start": 7500,
+          "end": 7508,
+          "line": 185,
+          "column": 18,
+          "kind": "literal"
+        },
+        {
+          "text": "refused",
+          "start": 7535,
+          "end": 7544,
+          "line": 186,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 7550,
+          "end": 7558,
+          "line": 186,
+          "column": 37,
+          "kind": "literal"
+        },
+        {
+          "text": "retired",
+          "start": 7658,
+          "end": 7667,
+          "line": 190,
+          "column": 18,
+          "kind": "literal"
+        },
+        {
+          "text": "refused",
+          "start": 7706,
+          "end": 7715,
+          "line": 192,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 7721,
+          "end": 7729,
+          "line": 192,
+          "column": 39,
+          "kind": "literal"
+        },
+        {
+          "text": "fill",
+          "start": 8157,
+          "end": 8163,
+          "line": 200,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "op-handle",
+          "start": 8325,
+          "end": 8336,
+          "line": 206,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "op-handle",
+          "start": 8393,
+          "end": 8404,
+          "line": 208,
+          "column": 16,
+          "kind": "literal"
+        },
+        {
+          "text": "username",
+          "start": 8430,
+          "end": 8440,
+          "line": 209,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "op-password",
+          "start": 8605,
+          "end": 8618,
+          "line": 214,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "op-password",
+          "start": 8668,
+          "end": 8681,
+          "line": 216,
+          "column": 16,
+          "kind": "literal"
+        },
+        {
+          "text": "password",
+          "start": 8699,
+          "end": 8709,
+          "line": 217,
+          "column": 18,
+          "kind": "literal"
+        },
+        {
+          "text": "current-password",
+          "start": 8735,
+          "end": 8753,
+          "line": 218,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "submit",
+          "start": 8932,
+          "end": 8940,
+          "line": 224,
+          "column": 18,
+          "kind": "literal"
+        },
+        {
+          "text": "fill",
+          "start": 8963,
+          "end": 8969,
+          "line": 225,
+          "column": 23,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/send-posture/freeze",
+          "start": 15136,
+          "end": 15170,
+          "line": 358,
+          "column": 13,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/send-posture/freeze/lift",
+          "start": 15183,
+          "end": 15222,
+          "line": 359,
+          "column": 13,
+          "kind": "literal"
+        },
+        {
+          "text": "POST",
+          "start": 15252,
+          "end": 15258,
+          "line": 361,
+          "column": 19,
+          "kind": "literal"
+        },
+        {
+          "text": "Content-Type",
+          "start": 15281,
+          "end": 15295,
+          "line": 362,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "application/json",
+          "start": 15297,
+          "end": 15315,
+          "line": 362,
+          "column": 38,
+          "kind": "literal"
+        },
+        {
+          "text": "freezebox",
+          "start": 17119,
+          "end": 17130,
+          "line": 405,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "unsigned",
+          "start": 17215,
+          "end": 17225,
+          "line": 407,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "freezebox",
+          "start": 17373,
+          "end": 17384,
+          "line": 415,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "wnote",
+          "start": 17737,
+          "end": 17744,
+          "line": 421,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "button",
+          "start": 18031,
+          "end": 18039,
+          "line": 431,
+          "column": 16,
+          "kind": "literal"
+        },
+        {
+          "text": "ghost freezecover",
+          "start": 18060,
+          "end": 18079,
+          "line": 432,
+          "column": 21,
+          "kind": "literal"
+        },
+        {
+          "text": "freezeface",
+          "start": 18274,
+          "end": 18286,
+          "line": 439,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "reasonlabel",
+          "start": 18369,
+          "end": 18382,
+          "line": 441,
+          "column": 28,
+          "kind": "literal"
+        },
+        {
+          "text": "freeze-reason",
+          "start": 18391,
+          "end": 18406,
+          "line": 441,
+          "column": 50,
+          "kind": "literal"
+        },
+        {
+          "text": "freeze-reason",
+          "start": 18599,
+          "end": 18614,
+          "line": 447,
+          "column": 16,
+          "kind": "literal"
+        },
+        {
+          "text": "reasonin",
+          "start": 18637,
+          "end": 18647,
+          "line": 448,
+          "column": 23,
+          "kind": "literal"
+        },
+        {
+          "text": "actrow",
+          "start": 18800,
+          "end": 18808,
+          "line": 453,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "button",
+          "start": 18849,
+          "end": 18857,
+          "line": 455,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "fill signhold${throwing ? ' freezethrow' : ''}",
+          "start": 18883,
+          "end": 18931,
+          "line": 456,
+          "column": 26,
+          "kind": "template"
+        },
+        {
+          "text": "freezethrow",
+          "start": 18910,
+          "end": 18924,
+          "line": 456,
+          "column": 53,
+          "kind": "literal"
+        },
+        {
+          "text": "${holding ? ' holding' : ''}",
+          "start": 18950,
+          "end": 18980,
+          "line": 457,
+          "column": 19,
+          "kind": "template"
+        },
+        {
+          "text": "holding",
+          "start": 18963,
+          "end": 18973,
+          "line": 457,
+          "column": 32,
+          "kind": "literal"
+        },
+        {
+          "text": "Enter",
+          "start": 19473,
+          "end": 19480,
+          "line": 468,
+          "column": 31,
+          "kind": "literal"
+        },
+        {
+          "text": "holdring freezering",
+          "start": 21299,
+          "end": 21320,
+          "line": 498,
+          "column": 27,
+          "kind": "literal"
+        },
+        {
+          "text": "true",
+          "start": 21384,
+          "end": 21390,
+          "line": 500,
+          "column": 29,
+          "kind": "literal"
+        },
+        {
+          "text": "refused",
+          "start": 21724,
+          "end": 21733,
+          "line": 510,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 21739,
+          "end": 21747,
+          "line": 510,
+          "column": 37,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/send-posture",
+          "start": 22008,
+          "end": 22035,
+          "line": 522,
+          "column": 11,
+          "kind": "literal"
+        },
+        {
+          "text": "rail",
+          "start": 23383,
+          "end": 23389,
+          "line": 549,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "card railcard",
+          "start": 23412,
+          "end": 23427,
+          "line": 550,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 25723,
+          "end": 25727,
+          "line": 587,
+          "column": 26,
+          "kind": "literal"
+        },
+        {
+          "text": "k",
+          "start": 25757,
+          "end": 25760,
+          "line": 588,
+          "column": 29,
+          "kind": "literal"
+        },
+        {
+          "text": "v warn",
+          "start": 26063,
+          "end": 26071,
+          "line": 593,
+          "column": 29,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 26185,
+          "end": 26189,
+          "line": 599,
+          "column": 28,
+          "kind": "literal"
+        },
+        {
+          "text": "k",
+          "start": 26221,
+          "end": 26224,
+          "line": 600,
+          "column": 31,
+          "kind": "literal"
+        },
+        {
+          "text": "v seal",
+          "start": 26290,
+          "end": 26298,
+          "line": 601,
+          "column": 53,
+          "kind": "literal"
+        },
+        {
+          "text": "v warn",
+          "start": 26301,
+          "end": 26309,
+          "line": 601,
+          "column": 64,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 27543,
+          "end": 27547,
+          "line": 623,
+          "column": 30,
+          "kind": "literal"
+        },
+        {
+          "text": "k",
+          "start": 27581,
+          "end": 27584,
+          "line": 624,
+          "column": 33,
+          "kind": "literal"
+        },
+        {
+          "text": "v mono",
+          "start": 27712,
+          "end": 27720,
+          "line": 626,
+          "column": 33,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 27869,
+          "end": 27873,
+          "line": 630,
+          "column": 30,
+          "kind": "literal"
+        },
+        {
+          "text": "k",
+          "start": 27907,
+          "end": 27910,
+          "line": 631,
+          "column": 33,
+          "kind": "literal"
+        },
+        {
+          "text": "v",
+          "start": 27957,
+          "end": 27960,
+          "line": 632,
+          "column": 33,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 28557,
+          "end": 28561,
+          "line": 642,
+          "column": 30,
+          "kind": "literal"
+        },
+        {
+          "text": "k",
+          "start": 28595,
+          "end": 28598,
+          "line": 643,
+          "column": 33,
+          "kind": "literal"
+        },
+        {
+          "text": "v mono",
+          "start": 28644,
+          "end": 28652,
+          "line": 644,
+          "column": 33,
+          "kind": "literal"
+        },
+        {
+          "text": "kv",
+          "start": 29849,
+          "end": 29853,
+          "line": 664,
+          "column": 28,
+          "kind": "literal"
+        },
+        {
+          "text": "k",
+          "start": 29885,
+          "end": 29888,
+          "line": 665,
+          "column": 31,
+          "kind": "literal"
+        },
+        {
+          "text": "v mono",
+          "start": 30003,
+          "end": 30011,
+          "line": 668,
+          "column": 35,
+          "kind": "literal"
+        },
+        {
+          "text": "v",
+          "start": 30143,
+          "end": 30146,
+          "line": 672,
+          "column": 35,
+          "kind": "literal"
+        },
+        {
+          "text": "card",
+          "start": 32416,
+          "end": 32422,
+          "line": 718,
+          "column": 58,
+          "kind": "literal"
+        },
+        {
+          "text": "console",
+          "start": 32556,
+          "end": 32565,
+          "line": 725,
+          "column": 21,
+          "kind": "literal"
+        },
+        {
+          "text": "sandbox",
+          "start": 33015,
+          "end": 33024,
+          "line": 732,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "surface",
+          "start": 34503,
+          "end": 34512,
+          "line": 757,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "mast",
+          "start": 34540,
+          "end": 34546,
+          "line": 758,
+          "column": 27,
+          "kind": "literal"
+        },
+        {
+          "text": "wordmark",
+          "start": 34574,
+          "end": 34584,
+          "line": 759,
+          "column": 27,
+          "kind": "literal"
+        },
+        {
+          "text": "meta",
+          "start": 34628,
+          "end": 34634,
+          "line": 760,
+          "column": 27,
+          "kind": "literal"
+        },
+        {
+          "text": "room",
+          "start": 35575,
+          "end": 35581,
+          "line": 774,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "in",
+          "start": 38498,
+          "end": 38502,
+          "line": 815,
+          "column": 42,
+          "kind": "literal"
+        },
+        {
+          "text": "in",
+          "start": 40037,
+          "end": 40041,
+          "line": 837,
+          "column": 41,
+          "kind": "literal"
+        },
+        {
+          "text": "in",
+          "start": 43129,
+          "end": 43133,
+          "line": 882,
+          "column": 39,
+          "kind": "literal"
+        },
+        {
+          "text": "out",
+          "start": 43179,
+          "end": 43184,
+          "line": 883,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "in",
+          "start": 43686,
+          "end": 43690,
+          "line": 892,
+          "column": 33,
+          "kind": "literal"
+        },
+        {
+          "text": "in",
+          "start": 45720,
+          "end": 45724,
+          "line": 923,
+          "column": 59,
+          "kind": "literal"
+        },
+        {
+          "text": "in",
+          "start": 45807,
+          "end": 45811,
+          "line": 924,
+          "column": 60,
+          "kind": "literal"
+        },
+        {
+          "text": "in",
+          "start": 46395,
+          "end": 46399,
+          "line": 932,
+          "column": 39,
+          "kind": "literal"
+        }
+      ]
+    },
+    {
+      "key": "machine:escalations",
+      "surface": "Escalations.tsx",
+      "fragments": [
+        "${Math.floor(hours / 24)}d",
+        "${hours}h",
+        "${mins}m",
+        "/api/console/escalations",
+        "/api/console/escalations/${e.task_id}/resolve",
+        "Content-Type",
+        "Enter",
+        "POST",
+        "actrow",
+        "application/json",
+        "button",
+        "card esccard",
+        "esc${loud ? ' high' : ''}",
+        "escact",
+        "escalations",
+        "esccalm",
+        "esckick",
+        "escmeta",
+        "escrefused",
+        "escwhat",
+        "escwho",
+        "escwhy",
+        "fill signhold${holding ? ' holding' : ''}",
+        "high",
+        "holding",
+        "holdring",
+        "reason:${e.reason}",
+        "reasonin",
+        "reasonlabel",
+        "refused",
+        "status",
+        "true",
+        "unsigned",
+        "walk-${e.task_id}",
+        "weight-${e.task_id}",
+        "wmeta",
+        "wnote"
+      ],
+      "scan_units": 40,
+      "authority": "reviewed-machine",
+      "classification": "code-and-existing-machine-values",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "Technical classification proposed for these exact source instances. Most are code/data/metadata tokens, including governed lexicon lookup keys. In Escalations and Quarantine, the three age formats are existing visible machine values: A43_PANEL_SENTENCES.md lines 124-135 expressly places age() machine spans outside its candidate wording. They are not claimed to be invisible or newly founder-ratified. Both feature reviewers must verify each classification against the entire bound source, including every use of a shared value. This grants no authority to introduce or hide user-facing copy. No review has been supplied.",
+      "reviews": [
+        {
+          "reviewer": "codex-d10-v2-review-one",
+          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+        },
+        {
+          "reviewer": "codex-d10-v2-review-two",
+          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+        }
+      ],
+      "source_sha256": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57",
+      "instances": [
+        {
+          "text": "${mins}m",
+          "start": 5815,
+          "end": 5825,
+          "line": 102,
+          "column": 25,
+          "kind": "template"
+        },
+        {
+          "text": "${hours}h",
+          "start": 5889,
+          "end": 5900,
+          "line": 104,
+          "column": 26,
+          "kind": "template"
+        },
+        {
+          "text": "${Math.floor(hours / 24)}d",
+          "start": 5910,
+          "end": 5938,
+          "line": 105,
+          "column": 10,
+          "kind": "template"
+        },
+        {
+          "text": "/api/console/escalations/${e.task_id}/resolve",
+          "start": 8951,
+          "end": 8998,
+          "line": 169,
+          "column": 9,
+          "kind": "template"
+        },
+        {
+          "text": "POST",
+          "start": 9028,
+          "end": 9034,
+          "line": 171,
+          "column": 19,
+          "kind": "literal"
+        },
+        {
+          "text": "Content-Type",
+          "start": 9057,
+          "end": 9071,
+          "line": 172,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "application/json",
+          "start": 9073,
+          "end": 9091,
+          "line": 172,
+          "column": 38,
+          "kind": "literal"
+        },
+        {
+          "text": "unsigned",
+          "start": 10793,
+          "end": 10803,
+          "line": 213,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "escact",
+          "start": 10946,
+          "end": 10954,
+          "line": 221,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "reasonlabel",
+          "start": 11164,
+          "end": 11177,
+          "line": 225,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "walk-${e.task_id}",
+          "start": 11187,
+          "end": 11206,
+          "line": 225,
+          "column": 47,
+          "kind": "template"
+        },
+        {
+          "text": "walk-${e.task_id}",
+          "start": 11293,
+          "end": 11312,
+          "line": 229,
+          "column": 13,
+          "kind": "template"
+        },
+        {
+          "text": "reasonin",
+          "start": 11332,
+          "end": 11342,
+          "line": 230,
+          "column": 19,
+          "kind": "literal"
+        },
+        {
+          "text": "actrow",
+          "start": 11477,
+          "end": 11485,
+          "line": 235,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "button",
+          "start": 11518,
+          "end": 11526,
+          "line": 237,
+          "column": 16,
+          "kind": "literal"
+        },
+        {
+          "text": "fill signhold${holding ? ' holding' : ''}",
+          "start": 11548,
+          "end": 11591,
+          "line": 238,
+          "column": 22,
+          "kind": "template"
+        },
+        {
+          "text": "holding",
+          "start": 11574,
+          "end": 11584,
+          "line": 238,
+          "column": 48,
+          "kind": "literal"
+        },
+        {
+          "text": "weight-${e.task_id}",
+          "start": 11649,
+          "end": 11670,
+          "line": 240,
+          "column": 29,
+          "kind": "template"
+        },
+        {
+          "text": "Enter",
+          "start": 12084,
+          "end": 12091,
+          "line": 249,
+          "column": 28,
+          "kind": "literal"
+        },
+        {
+          "text": "holdring",
+          "start": 13198,
+          "end": 13208,
+          "line": 270,
+          "column": 27,
+          "kind": "literal"
+        },
+        {
+          "text": "true",
+          "start": 13240,
+          "end": 13246,
+          "line": 270,
+          "column": 69,
+          "kind": "literal"
+        },
+        {
+          "text": "wnote",
+          "start": 14025,
+          "end": 14032,
+          "line": 282,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "weight-${e.task_id}",
+          "start": 14037,
+          "end": 14058,
+          "line": 282,
+          "column": 34,
+          "kind": "template"
+        },
+        {
+          "text": "wmeta",
+          "start": 14495,
+          "end": 14502,
+          "line": 290,
+          "column": 27,
+          "kind": "literal"
+        },
+        {
+          "text": "refused",
+          "start": 14866,
+          "end": 14875,
+          "line": 299,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 14881,
+          "end": 14889,
+          "line": 299,
+          "column": 37,
+          "kind": "literal"
+        },
+        {
+          "text": "esc${loud ? ' high' : ''}",
+          "start": 15390,
+          "end": 15417,
+          "line": 315,
+          "column": 21,
+          "kind": "template"
+        },
+        {
+          "text": "high",
+          "start": 15403,
+          "end": 15410,
+          "line": 315,
+          "column": 34,
+          "kind": "literal"
+        },
+        {
+          "text": "esckick",
+          "start": 15761,
+          "end": 15770,
+          "line": 321,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "escwho",
+          "start": 15999,
+          "end": 16007,
+          "line": 326,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "escwhy",
+          "start": 17021,
+          "end": 17029,
+          "line": 341,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "reason:${e.reason}",
+          "start": 17040,
+          "end": 17060,
+          "line": 341,
+          "column": 41,
+          "kind": "template"
+        },
+        {
+          "text": "escmeta",
+          "start": 17654,
+          "end": 17663,
+          "line": 350,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/escalations",
+          "start": 19778,
+          "end": 19804,
+          "line": 396,
+          "column": 11,
+          "kind": "literal"
+        },
+        {
+          "text": "escalations",
+          "start": 22462,
+          "end": 22475,
+          "line": 447,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "escrefused",
+          "start": 23083,
+          "end": 23095,
+          "line": 457,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 23101,
+          "end": 23109,
+          "line": 457,
+          "column": 40,
+          "kind": "literal"
+        },
+        {
+          "text": "esccalm",
+          "start": 23600,
+          "end": 23609,
+          "line": 469,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "card esccard",
+          "start": 23825,
+          "end": 23839,
+          "line": 476,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "escwhat",
+          "start": 23994,
+          "end": 24003,
+          "line": 479,
+          "column": 26,
+          "kind": "literal"
+        }
+      ]
+    },
+    {
+      "key": "machine:quarantine",
+      "surface": "Quarantine.tsx",
+      "fragments": [
+        "${Math.floor(hours / 24)}d",
+        "${hours}h",
+        "${mins}m",
+        "/api/console/quarantine",
+        "/api/console/quarantine/${q.quarantine_id}/readmit",
+        "Content-Type",
+        "Enter",
+        "POST",
+        "actrow",
+        "application/json",
+        "button",
+        "card esccard",
+        "esc${loud ? ' high' : ''}",
+        "escact",
+        "esccalm",
+        "esckick",
+        "escmeta",
+        "escrefused",
+        "escrefused qqueued",
+        "escwhat",
+        "escwho",
+        "fill signhold${holding ? ' holding' : ''}",
+        "high",
+        "holding",
+        "holdring",
+        "mono",
+        "overflowed",
+        "put-${q.quarantine_id}",
+        "quarantine",
+        "reasonin",
+        "reasonlabel",
+        "refused",
+        "status",
+        "string",
+        "tripwire_lexicon",
+        "true",
+        "unsigned",
+        "weight-q-${q.quarantine_id}",
+        "wmeta",
+        "wnote"
+      ],
+      "scan_units": 48,
+      "authority": "reviewed-machine",
+      "classification": "code-and-existing-machine-values",
+      "maker": "Codex wording-enactment candidate maker",
+      "behavioral_basis": "Technical classification proposed for these exact source instances. Most are code/data/metadata tokens, including governed lexicon lookup keys. In Escalations and Quarantine, the three age formats are existing visible machine values: A43_PANEL_SENTENCES.md lines 124-135 expressly places age() machine spans outside its candidate wording. They are not claimed to be invisible or newly founder-ratified. Both feature reviewers must verify each classification against the entire bound source, including every use of a shared value. This grants no authority to introduce or hide user-facing copy. No review has been supplied.",
+      "reviews": [
+        {
+          "reviewer": "codex-d10-v2-review-one",
+          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+        },
+        {
+          "reviewer": "codex-d10-v2-review-two",
+          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+        }
+      ],
+      "source_sha256": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b",
+      "instances": [
+        {
+          "text": "${mins}m",
+          "start": 7359,
+          "end": 7369,
+          "line": 125,
+          "column": 25,
+          "kind": "template"
+        },
+        {
+          "text": "${hours}h",
+          "start": 7433,
+          "end": 7444,
+          "line": 127,
+          "column": 26,
+          "kind": "template"
+        },
+        {
+          "text": "${Math.floor(hours / 24)}d",
+          "start": 7454,
+          "end": 7482,
+          "line": 128,
+          "column": 10,
+          "kind": "template"
+        },
+        {
+          "text": "/api/console/quarantine/${q.quarantine_id}/readmit",
+          "start": 9714,
+          "end": 9766,
+          "line": 180,
+          "column": 9,
+          "kind": "template"
+        },
+        {
+          "text": "POST",
+          "start": 9796,
+          "end": 9802,
+          "line": 182,
+          "column": 19,
+          "kind": "literal"
+        },
+        {
+          "text": "Content-Type",
+          "start": 9825,
+          "end": 9839,
+          "line": 183,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "application/json",
+          "start": 9841,
+          "end": 9859,
+          "line": 183,
+          "column": 38,
+          "kind": "literal"
+        },
+        {
+          "text": "string",
+          "start": 11254,
+          "end": 11262,
+          "line": 207,
+          "column": 49,
+          "kind": "literal"
+        },
+        {
+          "text": "unsigned",
+          "start": 11766,
+          "end": 11776,
+          "line": 227,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "escact",
+          "start": 11904,
+          "end": 11912,
+          "line": 234,
+          "column": 20,
+          "kind": "literal"
+        },
+        {
+          "text": "reasonlabel",
+          "start": 11988,
+          "end": 12001,
+          "line": 236,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "put-${q.quarantine_id}",
+          "start": 12011,
+          "end": 12035,
+          "line": 236,
+          "column": 47,
+          "kind": "template"
+        },
+        {
+          "text": "put-${q.quarantine_id}",
+          "start": 12141,
+          "end": 12165,
+          "line": 240,
+          "column": 13,
+          "kind": "template"
+        },
+        {
+          "text": "reasonin",
+          "start": 12185,
+          "end": 12195,
+          "line": 241,
+          "column": 19,
+          "kind": "literal"
+        },
+        {
+          "text": "actrow",
+          "start": 12330,
+          "end": 12338,
+          "line": 246,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "button",
+          "start": 12371,
+          "end": 12379,
+          "line": 248,
+          "column": 16,
+          "kind": "literal"
+        },
+        {
+          "text": "fill signhold${holding ? ' holding' : ''}",
+          "start": 12401,
+          "end": 12444,
+          "line": 249,
+          "column": 22,
+          "kind": "template"
+        },
+        {
+          "text": "holding",
+          "start": 12427,
+          "end": 12437,
+          "line": 249,
+          "column": 48,
+          "kind": "literal"
+        },
+        {
+          "text": "weight-q-${q.quarantine_id}",
+          "start": 12502,
+          "end": 12531,
+          "line": 251,
+          "column": 29,
+          "kind": "template"
+        },
+        {
+          "text": "Enter",
+          "start": 12941,
+          "end": 12948,
+          "line": 260,
+          "column": 28,
+          "kind": "literal"
+        },
+        {
+          "text": "holdring",
+          "start": 13887,
+          "end": 13897,
+          "line": 278,
+          "column": 27,
+          "kind": "literal"
+        },
+        {
+          "text": "true",
+          "start": 13929,
+          "end": 13935,
+          "line": 278,
+          "column": 69,
+          "kind": "literal"
+        },
+        {
+          "text": "wnote",
+          "start": 14186,
+          "end": 14193,
+          "line": 283,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "weight-q-${q.quarantine_id}",
+          "start": 14198,
+          "end": 14227,
+          "line": 283,
+          "column": 34,
+          "kind": "template"
+        },
+        {
+          "text": "wmeta",
+          "start": 14412,
+          "end": 14419,
+          "line": 287,
+          "column": 27,
+          "kind": "literal"
+        },
+        {
+          "text": "refused",
+          "start": 14800,
+          "end": 14809,
+          "line": 296,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 14815,
+          "end": 14823,
+          "line": 296,
+          "column": 37,
+          "kind": "literal"
+        },
+        {
+          "text": "tripwire_lexicon",
+          "start": 15466,
+          "end": 15484,
+          "line": 313,
+          "column": 35,
+          "kind": "literal"
+        },
+        {
+          "text": "esc${loud ? ' high' : ''}",
+          "start": 15516,
+          "end": 15543,
+          "line": 315,
+          "column": 21,
+          "kind": "template"
+        },
+        {
+          "text": "high",
+          "start": 15529,
+          "end": 15536,
+          "line": 315,
+          "column": 34,
+          "kind": "literal"
+        },
+        {
+          "text": "esckick",
+          "start": 15865,
+          "end": 15874,
+          "line": 321,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "escwho",
+          "start": 16419,
+          "end": 16427,
+          "line": 330,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "escmeta",
+          "start": 16941,
+          "end": 16950,
+          "line": 338,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "mono",
+          "start": 17007,
+          "end": 17013,
+          "line": 340,
+          "column": 29,
+          "kind": "literal"
+        },
+        {
+          "text": "mono",
+          "start": 17152,
+          "end": 17158,
+          "line": 343,
+          "column": 36,
+          "kind": "literal"
+        },
+        {
+          "text": "mono",
+          "start": 17261,
+          "end": 17267,
+          "line": 346,
+          "column": 36,
+          "kind": "literal"
+        },
+        {
+          "text": "mono",
+          "start": 17356,
+          "end": 17362,
+          "line": 349,
+          "column": 25,
+          "kind": "literal"
+        },
+        {
+          "text": "unsigned",
+          "start": 18014,
+          "end": 18024,
+          "line": 362,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "overflowed",
+          "start": 19039,
+          "end": 19051,
+          "line": 383,
+          "column": 31,
+          "kind": "literal"
+        },
+        {
+          "text": "/api/console/quarantine",
+          "start": 19385,
+          "end": 19410,
+          "line": 394,
+          "column": 11,
+          "kind": "literal"
+        },
+        {
+          "text": "quarantine",
+          "start": 21674,
+          "end": 21686,
+          "line": 440,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "escrefused",
+          "start": 22121,
+          "end": 22133,
+          "line": 447,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 22139,
+          "end": 22147,
+          "line": 447,
+          "column": 40,
+          "kind": "literal"
+        },
+        {
+          "text": "escrefused qqueued",
+          "start": 23051,
+          "end": 23071,
+          "line": 465,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "status",
+          "start": 23077,
+          "end": 23085,
+          "line": 465,
+          "column": 48,
+          "kind": "literal"
+        },
+        {
+          "text": "esccalm",
+          "start": 23653,
+          "end": 23662,
+          "line": 477,
+          "column": 22,
+          "kind": "literal"
+        },
+        {
+          "text": "card esccard",
+          "start": 23830,
+          "end": 23844,
+          "line": 483,
+          "column": 24,
+          "kind": "literal"
+        },
+        {
+          "text": "escwhat",
+          "start": 24006,
+          "end": 24015,
+          "line": 486,
+          "column": 26,
+          "kind": "literal"
+        }
+      ]
+    }
+  ]
+}

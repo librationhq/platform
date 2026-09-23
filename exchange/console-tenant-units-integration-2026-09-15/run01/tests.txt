@@ -1,0 +1,13 @@
+test_actual_deferred_commit_errors_keep_status_and_recover_once (probes.RestoreSignedURN.test_actual_deferred_commit_errors_keep_status_and_recover_once) ... ok
+test_claim_rollback_and_recovery_preserve_frozen_episode_then_lift (probes.RestoreSignedURN.test_claim_rollback_and_recovery_preserve_frozen_episode_then_lift) ... ok
+test_expiry_after_all_four_dependency_locks_in_both_phases (probes.RestoreSignedURN.test_expiry_after_all_four_dependency_locks_in_both_phases) ... ok
+test_late_result_and_unknown_sql_failure_roll_back_then_recover (probes.RestoreSignedURN.test_late_result_and_unknown_sql_failure_roll_back_then_recover) ... ok
+test_prepare_is_owned_readonly_and_close_records_exactly_once (probes.RestoreSignedURN.test_prepare_is_owned_readonly_and_close_records_exactly_once) ... ok
+test_real_wait_current_actor_and_changed_target_refusal_precedence (probes.RestoreSignedURN.test_real_wait_current_actor_and_changed_target_refusal_precedence) ... ok
+test_session_expiring_during_claim_insert_keeps_task_open_and_retryable (probes.RestoreSignedURN.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable) ... ok
+test_freeze_holds_and_lift_share_one_clean_backend (holds_freeze_probes.HoldsFreezeInteraction.test_freeze_holds_and_lift_share_one_clean_backend) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 35.832s
+
+OK

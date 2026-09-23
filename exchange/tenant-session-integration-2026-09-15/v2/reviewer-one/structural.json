@@ -1,0 +1,31 @@
+{
+  "unchanged_checker": "packages/spine/tests/test_suite_integrity.py",
+  "checker_sha256": "126a6ebe5058226ef95ee0b5a549413cb42b38438d8e48a82a860c8e00bcbc01",
+  "scope": "exact existing lifecycle method, one old and three candidate files; no full suite/oracle scan",
+  "results": [
+    {
+      "name": "old-single-file",
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "skips": 0,
+      "output": "test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (finite_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)\n**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE \u2014 ... FAIL\n\n======================================================================\nFAIL: test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (finite_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)\n**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE \u2014\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_suite_integrity.py\", line 343, in test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE\n    self.assertEqual(\nAssertionError: Lists differ: ['test_session_transactions.py::SessionTransactions'] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n'test_session_transactions.py::SessionTransactions'\n\n- ['test_session_transactions.py::SessionTransactions']\n+ [] : a TestCase reads the database but never calls `start_db()`, so it runs on whatever database the PREVIOUS class left \u2014 and WHICH class that is depends on the shard count. That makes a green gate a claim about the partition rather than about the code, and it makes the suite's shared fictional endpoints (19 of 77 are claimed by more than one module) a live collision instead of a harmless one. Give the class its own `start_db()`\n\n----------------------------------------------------------------------\nRan 1 test in 0.004s\n\nFAILED (failures=1)\n",
+      "files": {
+        "exchange/tenant-session-integration-2026-09-15/files/packages/spine/tests/test_session_transactions.py": "bf86660a787d4c6bf6bfd91adb013e358df4de23f1cdb3b0a53d05369564fb79"
+      }
+    },
+    {
+      "name": "candidate-three-files",
+      "run": 1,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "output": "test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (finite_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)\n**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE \u2014 ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.015s\n\nOK\n",
+      "files": {
+        "exchange/tenant-session-integration-2026-09-15/v2/files/packages/spine/tests/test_approval_review.py": "2ea9c1693305661a2e83b20cb06d1155bcabf0de81cf860ddc55778ad446ff18",
+        "exchange/tenant-session-integration-2026-09-15/v2/files/packages/spine/tests/test_session_transactions.py": "52452905cce5d294c3135c75a69163ecce51813ac7b96c8edc9959a00e650dad",
+        "exchange/tenant-transaction-gate-coverage-2026-09-15/files/packages/spine/tests/test_tenant_transaction.py": "ba944832936e6956b56b6504b1b69d7425e460341c87f0396a3aa238cb9200c6"
+      }
+    }
+  ]
+}

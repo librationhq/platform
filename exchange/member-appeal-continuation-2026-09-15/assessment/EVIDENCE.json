@@ -1,0 +1,61 @@
+{
+  "reviewer": "/root/member_record_client_review_two",
+  "scope": "T0/off-cliff report-only bounded public appeal continuation assessment",
+  "instrument": "Exact named public excerpts/full named tests and direct schema/router/helper references; filename-only discovery; no broad content search or execution",
+  "sources": {
+    "ARCHITECTURE.md": {
+      "read_lines": [
+        1026,
+        1091
+      ],
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+    },
+    "GROUNDWORK.md": {
+      "read_lines": [
+        235,
+        320
+      ],
+      "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c"
+    },
+    "packages/spine/tests/test_appeal_permanence.py": {
+      "read_lines": "full",
+      "sha256": "f0e27537b6422c1ff9d775deb46bd89cbf0baac2346fa96f3ebaccb0f1853c69"
+    },
+    "packages/spine/tests/test_member_surface_floor.py": {
+      "read_lines": "full",
+      "sha256": "c5c41689c04ff38cf07a5178844275ee4a195fb3c7e2eee0c489f37fd8a33338"
+    },
+    "packages/spine/tests/db_util.py": {
+      "read_lines": "full",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    "db/migrations/0004_intake_and_cures.sql": {
+      "read_lines": "full",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04"
+    },
+    "db/migrations/0112_the_appeal_cannot_be_removed.sql": {
+      "read_lines": "full",
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a"
+    },
+    "web/src/router.tsx": {
+      "read_lines": "full",
+      "sha256": "26dae1ab07c335bef0a54aae0deec57d74a6ef56f26dad4625a2966138f6ff3d"
+    }
+  },
+  "filename_discovery_scope": [
+    "packages/spine",
+    "packages",
+    "web/src",
+    "db/migrations",
+    "evals (names only; no eval contents)"
+  ],
+  "claim_limits": [
+    "No whole-repository absence claim.",
+    "No tests, migrations, API, DB, browser, service, container or oracle executed.",
+    "Current policy supersession/content/registry/sealing dependencies independently investigated by root; old F005/F006 labels do not become new questions.",
+    "Existing database regression tests are not relabeled simulations: fixture human strings and row assertions do not establish authenticated routing or sealed answers.",
+    "No canon, product, Git, parked package, founder lane, vault, protected or sealed-corpus changes."
+  ],
+  "next_boundary": "Authenticated appeal service with typed own-object/unanchored entry, durable responsibility/idempotency, named-human answer and honest sealing state; same service used by proofed departed principal and full fictional journey before AC13 completion.",
+  "stop": "Report frozen; no running work or services created."
+}

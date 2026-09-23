@@ -1,0 +1,12 @@
+test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend) ... ok
+test_all_five_reviewed_acts_use_one_owned_backend (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_all_five_reviewed_acts_use_one_owned_backend) ... ok
+test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal) ... ok
+test_expired_waiter_is_reauthenticated_before_other_assignee_refusal (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal) ... ok
+test_unknown_deferred_failure_rolls_back_and_next_assignment_commits (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits) ... ok
+test_disabled_actor_after_actual_page_wait_gets_flat_401 (probes.IndependentRefusals.test_disabled_actor_after_actual_page_wait_gets_flat_401) ... ok
+test_each_domain_refusal_after_real_write_rolls_back_and_reauthenticates (probes.IndependentRefusals.test_each_domain_refusal_after_real_write_rolls_back_and_reauthenticates) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 31.601s
+
+OK

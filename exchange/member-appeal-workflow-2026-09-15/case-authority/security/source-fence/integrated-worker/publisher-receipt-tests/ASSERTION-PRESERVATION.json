@@ -1,0 +1,268 @@
+{
+  "original_test": {
+    "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/tests/test_fold_receipts.py",
+    "bytes": 29614,
+    "sha256": "d72d14091fe7699a603261753d5fcd425296c5bfda481d1961eae733897caab0"
+  },
+  "adapted_test": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py",
+    "bytes": 35416,
+    "sha256": "18bc8a382154d4213265f8330d66961e5e2b6b40f72daf03aafe97753ec7d458"
+  },
+  "method_count": 30,
+  "unchanged_method_AST": 26,
+  "lifecycle_only_method_AST": 4,
+  "assertion_calls_preserved": 116,
+  "normalization": "Only owned_pool(worker)/owned_pool(first,second)/owned_pool(worker,writer) to original ThreadPoolExecutor(max_workers=N) context expression; no assertion, SQL, fault or test outcome normalization.",
+  "unchanged_helpers": [
+    "stage",
+    "result",
+    "count",
+    "_wait_lock",
+    "outcome_fault",
+    "insert_origin_event"
+  ],
+  "methods": [
+    {
+      "method": "test_exact_success_receipts_for_identical_payloads",
+      "original_source_sha256": "cf6210d184ac4ceeb65b9f46ae58c675cb7bbb40139b7d7a7fd94f51bdb64090",
+      "adapted_source_sha256": "cf6210d184ac4ceeb65b9f46ae58c675cb7bbb40139b7d7a7fd94f51bdb64090",
+      "body_AST_unchanged": true,
+      "assertion_calls": 6,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_missing_wrong_actor_literal_subject_and_legacy_are_unavailable",
+      "original_source_sha256": "80e7e637978a4421cd40204988178d57039375ec010ac130f710dd931a715996",
+      "adapted_source_sha256": "80e7e637978a4421cd40204988178d57039375ec010ac130f710dd931a715996",
+      "body_AST_unchanged": true,
+      "assertion_calls": 2,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_quarantine_is_exact_and_reconciliation_does_not_change_it",
+      "original_source_sha256": "c9bdee2756ce17416621d44ff779ad5a684d83fc5667b2e167dfc0d67fbf9b7a",
+      "adapted_source_sha256": "c9bdee2756ce17416621d44ff779ad5a684d83fc5667b2e167dfc0d67fbf9b7a",
+      "body_AST_unchanged": true,
+      "assertion_calls": 4,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_actual_null_card_success_and_quarantine_remain_null",
+      "original_source_sha256": "bfce0648cf4f04cbfddf2d00acbe9b96d2b572722d1e7b97e4d4af55b0f45f32",
+      "adapted_source_sha256": "bfce0648cf4f04cbfddf2d00acbe9b96d2b572722d1e7b97e4d4af55b0f45f32",
+      "body_AST_unchanged": true,
+      "assertion_calls": 5,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_explicit_machine_actor_is_not_promoted_or_newly_refused",
+      "original_source_sha256": "05e4412b5d91a368abae6e41362d5e17dd60591cf2e5dfeb9d64e10167d25d40",
+      "adapted_source_sha256": "05e4412b5d91a368abae6e41362d5e17dd60591cf2e5dfeb9d64e10167d25d40",
+      "body_AST_unchanged": true,
+      "assertion_calls": 3,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_current_tenant_guard_and_actual_app_rls",
+      "original_source_sha256": "afd2cded9a7efc6dba8712ab8c63c72fa1b1ca3af4c3bb10402cbbd4dbd9292f",
+      "adapted_source_sha256": "afd2cded9a7efc6dba8712ab8c63c72fa1b1ca3af4c3bb10402cbbd4dbd9292f",
+      "body_AST_unchanged": true,
+      "assertion_calls": 6,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_outcome_source_and_quarantine_identity_are_immutable",
+      "original_source_sha256": "9f8ee26ea6707380369dc7e5d683421a6430b6a8d28363aeca36864f1e1d6500",
+      "adapted_source_sha256": "9f8ee26ea6707380369dc7e5d683421a6430b6a8d28363aeca36864f1e1d6500",
+      "body_AST_unchanged": true,
+      "assertion_calls": 3,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_sealed_receipt_survives_raw_cleanup_and_completed_id_cannot_recur",
+      "original_source_sha256": "7284748ae60165d99a39d7c8d3f89edc1887dc3cc96d862e5e6ad6aeed0daeb1",
+      "adapted_source_sha256": "7284748ae60165d99a39d7c8d3f89edc1887dc3cc96d862e5e6ad6aeed0daeb1",
+      "body_AST_unchanged": true,
+      "assertion_calls": 5,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_quarantine_binding_cannot_return_after_redaction_or_deletion",
+      "original_source_sha256": "beba68e4865150f6f26ac17235a1fbbe2e6189ff36f1ef5c9b2581319283ae7f",
+      "adapted_source_sha256": "beba68e4865150f6f26ac17235a1fbbe2e6189ff36f1ef5c9b2581319283ae7f",
+      "body_AST_unchanged": true,
+      "assertion_calls": 7,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_privileged_explicit_tenant_sequencer_contract_is_preserved",
+      "original_source_sha256": "13b2b72d956ea5ace38f7b094902438c2d1ddfcce0158353a91b53a85bca3623",
+      "adapted_source_sha256": "13b2b72d956ea5ace38f7b094902438c2d1ddfcce0158353a91b53a85bca3623",
+      "body_AST_unchanged": true,
+      "assertion_calls": 2,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_old_quarantine_origin_cannot_be_backfilled",
+      "original_source_sha256": "97593c78f9c4fe71b7fc55a66f8e8bd8b0463a91ec3cae7a5fba7f87717a4689",
+      "adapted_source_sha256": "97593c78f9c4fe71b7fc55a66f8e8bd8b0463a91ec3cae7a5fba7f87717a4689",
+      "body_AST_unchanged": true,
+      "assertion_calls": 1,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_equal_unrelated_event_cannot_be_attached_and_receipt_fault_rolls_back",
+      "original_source_sha256": "76a523ff3398de22b0adc86e8d85c76a5cec9618ee231758d059369a2b8d4c30",
+      "adapted_source_sha256": "76a523ff3398de22b0adc86e8d85c76a5cec9618ee231758d059369a2b8d4c30",
+      "body_AST_unchanged": true,
+      "assertion_calls": 6,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_quarantine_receipt_fault_rolls_back_original_source",
+      "original_source_sha256": "a3cfb78d9ae8fa76b8594743ab028b0f3edc0044afbc4db6c69209cb20c83777",
+      "adapted_source_sha256": "a3cfb78d9ae8fa76b8594743ab028b0f3edc0044afbc4db6c69209cb20c83777",
+      "body_AST_unchanged": true,
+      "assertion_calls": 4,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_outer_transaction_rollback_does_not_publish_any_outcome",
+      "original_source_sha256": "27ffe492a506b86912025f77aa3f6d28ee18b42b896784414d28a8b6670c6bbd",
+      "adapted_source_sha256": "27ffe492a506b86912025f77aa3f6d28ee18b42b896784414d28a8b6670c6bbd",
+      "body_AST_unchanged": true,
+      "assertion_calls": 4,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_changed_source_during_lock_wait_is_folded_current_not_captured",
+      "original_source_sha256": "93baa04ed00ce9995971608712aa61ae5030988fa730c6068ff35398c3896283",
+      "adapted_source_sha256": "9f420703fb275ba30ee071f85ca42cc65c24a7e550889ec8895ea88efd8937ca",
+      "body_AST_unchanged": false,
+      "assertion_calls": 4,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_deleted_source_during_wait_is_not_sealed",
+      "original_source_sha256": "42934987d8dde0683b88273ae43fa5b1459467c2fbfa7816641d2b63a95bf350",
+      "adapted_source_sha256": "4e7747a75dcacf2f12c70d741c8bd4466a91ab7ee04c5a5d22d4f6b47623a180",
+      "body_AST_unchanged": false,
+      "assertion_calls": 3,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_two_actual_app_folders_publish_one_outcome_per_source",
+      "original_source_sha256": "d500055ce9a28a96ced2a1b15a5c51f7b8634ac3f752b87bbbe8f55e05242d12",
+      "adapted_source_sha256": "8c9f66f35f241facaaa4df6ed2d376e3a19d523adaf035552a7bc4126697620a",
+      "body_AST_unchanged": false,
+      "assertion_calls": 3,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_fold_first_keeps_observed_actor_when_later_raw_edit_waits",
+      "original_source_sha256": "888e4fb3a34e9af82468cadb8b60a736bfeb28107aefca6de9ad2af166a094b8",
+      "adapted_source_sha256": "9963a5b7bc496ab30e2e1d47475cbd34949f1bc9ba08b1c3a2b0cceffb010da9",
+      "body_AST_unchanged": false,
+      "assertion_calls": 4,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_source_changes_before_selection_use_the_current_binding",
+      "original_source_sha256": "7c5007aa0662a192d058269cedb186f8cc747ea86fc5eaeda5fdf2daf55ecad5",
+      "adapted_source_sha256": "7c5007aa0662a192d058269cedb186f8cc747ea86fc5eaeda5fdf2daf55ecad5",
+      "body_AST_unchanged": true,
+      "assertion_calls": 2,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_quarantine_initial_binding_is_derived_not_claimed",
+      "original_source_sha256": "5b51eaebb461af4cf8f60727113b437c06a4f68fcbaf6d733f0b2d7b5987a122",
+      "adapted_source_sha256": "5b51eaebb461af4cf8f60727113b437c06a4f68fcbaf6d733f0b2d7b5987a122",
+      "body_AST_unchanged": true,
+      "assertion_calls": 2,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source",
+      "original_source_sha256": "9b728a6e49937958b11584d35631334c8350b1ffeee08608673a03e897f03e40",
+      "adapted_source_sha256": "9b728a6e49937958b11584d35631334c8350b1ffeee08608673a03e897f03e40",
+      "body_AST_unchanged": true,
+      "assertion_calls": 4,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_immediate_constraint_override_fails_atomically_and_default_remains_usable",
+      "original_source_sha256": "01c934c0bf8ae6f1ddaeee30eed4913f7197e45cf5ee43fb82603346dcaa312e",
+      "adapted_source_sha256": "01c934c0bf8ae6f1ddaeee30eed4913f7197e45cf5ee43fb82603346dcaa312e",
+      "body_AST_unchanged": true,
+      "assertion_calls": 5,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction",
+      "original_source_sha256": "a47ca2bbcf5a160ccd8f33c199bcfe1602175a8ca7b825f0d98ae456781ca695",
+      "adapted_source_sha256": "a47ca2bbcf5a160ccd8f33c199bcfe1602175a8ca7b825f0d98ae456781ca695",
+      "body_AST_unchanged": true,
+      "assertion_calls": 4,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_nonnull_event_origin_cannot_precede_source_insertion",
+      "original_source_sha256": "2f0bb0acdce1872ab575e910f0f279f5e0957b7efa1b6171fdb0eb048c8b6fe6",
+      "adapted_source_sha256": "2f0bb0acdce1872ab575e910f0f279f5e0957b7efa1b6171fdb0eb048c8b6fe6",
+      "body_AST_unchanged": true,
+      "assertion_calls": 5,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_origin_insert_associates_immediately_and_cannot_commit_uncompleted_source",
+      "original_source_sha256": "74a12e4b9fcc6018008bb3941448a0652a98723663f9197273c773eba9ebe836",
+      "adapted_source_sha256": "74a12e4b9fcc6018008bb3941448a0652a98723663f9197273c773eba9ebe836",
+      "body_AST_unchanged": true,
+      "assertion_calls": 4,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_quarantine_origin_cannot_commit_uncompleted_source",
+      "original_source_sha256": "bfd434dfb3ca564075a207a0b8c8f6936584e6fe30eae20a7569f58bc26459d0",
+      "adapted_source_sha256": "bfd434dfb3ca564075a207a0b8c8f6936584e6fe30eae20a7569f58bc26459d0",
+      "body_AST_unchanged": true,
+      "assertion_calls": 4,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_source_cannot_be_recreated_between_origin_and_transaction_completion",
+      "original_source_sha256": "d0efdde81630c8b7aa873f047ae6970f2a4cc5f24c01a44c296d0600b65c7c25",
+      "adapted_source_sha256": "d0efdde81630c8b7aa873f047ae6970f2a4cc5f24c01a44c296d0600b65c7c25",
+      "body_AST_unchanged": true,
+      "assertion_calls": 4,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_completed_staging_identity_cannot_be_reused_by_update",
+      "original_source_sha256": "c833fd29189e9cfa9634491165f4704953e1eb5b05ea953ced2e28c7141d98ac",
+      "adapted_source_sha256": "c833fd29189e9cfa9634491165f4704953e1eb5b05ea953ced2e28c7141d98ac",
+      "body_AST_unchanged": true,
+      "assertion_calls": 3,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_completed_quarantine_identity_cannot_be_reused_by_update",
+      "original_source_sha256": "18446c4a7a7ade4279d7aa5e177fd3f05816eaf8ea6c0d888ff78b91bbc096b6",
+      "adapted_source_sha256": "18446c4a7a7ade4279d7aa5e177fd3f05816eaf8ea6c0d888ff78b91bbc096b6",
+      "body_AST_unchanged": true,
+      "assertion_calls": 3,
+      "AST_equal_after_executor_context_normalization": true
+    },
+    {
+      "method": "test_association_query_cancellation_is_not_misreported_as_poison_source",
+      "original_source_sha256": "39a6e1846d556bd09fd88ebc2e0fa4ea06c7fd5ac75e2a7d4a05abed9eb8bcf6",
+      "adapted_source_sha256": "39a6e1846d556bd09fd88ebc2e0fa4ea06c7fd5ac75e2a7d4a05abed9eb8bcf6",
+      "body_AST_unchanged": true,
+      "assertion_calls": 4,
+      "AST_equal_after_executor_context_normalization": true
+    }
+  ],
+  "executed": false
+}

@@ -1,0 +1,73 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/reviewer-two/candidate/web
+
+ ✓ src/console/CaseRoom.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 15ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > shows owner · the NAMED approver + reason + time · expiry 16ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > a DRAFT says no human has signed — never an anonymous gravity 7ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > never renders "valid until None" for a notice with no expiry 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders a gateway_accepted rung with ALL THREE presumption signals 6ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > a gateway_accepted rung NEVER claims a read; confirmed_read does 3ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders the withheld variant — the audience's people, not shown 4ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — suppression and failure preserve their evidenced meaning > shows bare suppression (◦, held) as unavailable and failure (✕, gone) as raw state 4ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — suppression and failure preserve their evidenced meaning > renders a fate with NO sentence as the wire's own word, never prose 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > reads "awaiting signature", not the column's word 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > the ACT card asks the SAME home — one state, one sentence 6ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for draft 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for approved 3ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for dispatching 3ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_active 2ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_resolved 3ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for expired 3ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for withdrawn 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for rejected 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > keeps the URGENCY raw — the axis he ruled, not a gap 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > names the corrected event and its same-audience reach 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > keeps a literal he never drew RAW, rather than inventing one 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > says so honestly when the corrected event is not readable 4ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API's FLAT refusal without narrowing it 3ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 2ms
+stdout | src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room
+CaseRoom axe incomplete (not passes): [ 'color-contrast' ]
+
+ ✓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room 86ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > does not attribute a legacy bare suppression to a texted STOP 24ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > does not attribute the failed state to carrier fault or non-receipt 5ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established no_endpoint cause count 5ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established opted_out cause count 4ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established audience_withdrawal cause count 4ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established notice_resolved cause count 3ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established notice_expired cause count 3ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established sibling_delivered cause count 3ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > renders only the established unavailable cause count 5ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > keeps mixed cause counts distinct and coalesces unrecognized codes without exposing them 5ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > null legacy evidence preserves the complete unavailable count 3ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":0} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":-1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1.5} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":"1"} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":true} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":["opted_out"],"count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"","count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1,"recipient_ref":"PRIVATE"} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":1} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown undefined 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"opted_out","count":9007199254740991} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {"cause":"notice_resolved","count":2} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown "not-an-array" 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > refuses malformed or nonconserving breakdown {} 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > rejects a cause on a nonsuppressed state and extra private rung keys 0ms
+ ✓ src/console/SuppressionCauses.test.tsx > causal suppression counts > accepts empty nonsuppressed cause lists without changing the read ceiling 0ms
+ ✓ src/console/reviewer-cause-boundaries.test.tsx > unknown prototype/markup/bidi codes coalesce with explicit unavailable without exposing their values 27ms
+ ✓ src/console/reviewer-cause-boundaries.test.tsx > duplicate opted_out is refused even when its positive counts exactly conserve the rung 0ms
+ ✓ src/console/reviewer-cause-boundaries.test.tsx > duplicate FUTURE_PRIVATE_CODE is refused even when its positive counts exactly conserve the rung 0ms
+ ✓ src/console/reviewer-cause-boundaries.test.tsx > unknown and explicit unavailable preserve an exactly safe maximum total without arithmetic rounding 5ms
+ ✓ src/console/reviewer-cause-boundaries.test.tsx > cause counts are channel counts and remain distinct across SMS and email 5ms
+ ✓ src/console/reviewer-cause-boundaries.test.tsx > a nonempty cause cannot cross to a non-suppressed fate even with matching count 0ms
+ ✓ src/console/reviewer-cause-boundaries.test.tsx > a private field in any later breakdown item invalidates the whole read rather than leaking a partial rendering 0ms
+
+ Test Files  3 passed (3)
+      Tests  60 passed (60)
+   Start at  02:03:20
+   Duration  2.09s (transform 100ms, setup 0ms, import 375ms, tests 320ms, environment 1.14s)
+

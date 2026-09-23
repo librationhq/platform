@@ -1,0 +1,185 @@
+--- exchange/member-card-proof-recovery-2026-09-15/candidate01/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-draft-owner/candidate01/worker.py
+@@ -201,6 +201,18 @@
+ never skips the ones after it: the failure is caught, named by TYPE and
+ sentence in the beat's return, logged, and the loop goes on. A beat that
+ died on its first bad card would stop folding the chain for a campus.
++
++2026-09-15 exchange candidate continuation of the historical beat description:
++Dispatch now reclaims expired unexecuted claims, prepares pending work,
++continues recorded dispatching notices, releases due rows, and consumes exact
++fold outcomes from earlier beats. Fold still runs last. Acknowledgment is a
++bounded initial-work handoff fact, not provider delivery or protective
++completion. Aggregate sending/ambiguous/unbound counts expose unfinished
++engineering; they are not an operator page or a complete recovery mechanism.
++
++2026-09-19 prospective owner integration clarifies that inherited ordering:
++chain follows dispatch but precedes ratified routing, stale escalation, paging
++and the final liveness mark. It is not the last operation of the full beat.
+ """
+ from __future__ import annotations
+ 
+@@ -229,7 +241,8 @@
+ from packages.spine.route.resolve import Assignment
+ from packages.spine.store.anchor import checkpoint_card, checkpoint_tenant
+ from packages.spine.store.fold import fold_staging
+-from packages.spine.tenancy import assert_session_tenant
++from packages.spine.tenancy import (
++    TenantContextError, assert_session_tenant, tenant_transaction)
+ from packages.spine.triage.ratify import RATIFICATION_LITERALS
+ from packages.spine.understand.health_store import (
+     HEALTH_PROVIDER, DbProviderHealth, health_provider)
+@@ -505,8 +518,41 @@
+     return True
+ 
+ 
++def _require_draft_database(draft_dsn: str | None) -> str:
++    """A missing connection is configuration failure, before routing work."""
++    if not isinstance(draft_dsn, str) or not draft_dsn.strip():
++        raise ValueError("Drafting requires its explicitly configured database connection.")
++    return draft_dsn
++
++
++def _assess_and_draft_owned(conn, *, draft_dsn: str, tenant_id: str,
++                            card_id: str, entities, owner_ref: str,
++                            now: datetime, urgency: str,
++                            safety_adjacent: bool) -> dict:
++    """Run only the deterministic draft on a new, clean tenant-owned checkout.
++
++    The legacy worker connection must hold no transaction while this checkout
++    waits. Model/routing work already committed on that connection is not part
++    of this rollback. The selected factory acquires source X before its reads.
++    """
++    draft_dsn = _require_draft_database(draft_dsn)
++    if (conn.closed or not conn.autocommit
++            or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE):
++        raise TenantContextError("Draft entry requires an idle autocommit worker connection.")
++    with conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++    # Use the explicit service DSN supplied by run_forever, never connection
++    # introspection, ambient environment discovery, or a reset of legacy GUCs.
++    with psycopg.connect(draft_dsn, autocommit=True) as draft_conn:
++        with tenant_transaction(draft_conn, tenant_id=tenant_id):
++            return assess_and_draft(
++                draft_conn, tenant_id=tenant_id, card_id=card_id,
++                entities=entities, owner_ref=owner_ref, now=now,
++                urgency=urgency, safety_adjacent=safety_adjacent)
++
++
+ def _understand(conn, *, tenant_id: str, understanding: Understanding,
+-                now: datetime) -> dict:
++                now: datetime, draft_dsn: str | None) -> dict:
+     """Walk every pending card through the REAL pipeline, then draft.
+ 
+     Per-card isolation inside the organ: one card whose model call dies
+@@ -515,6 +561,7 @@
+     which `walk.py` already declares as a strand with no automated
+     recovery), and the beat carries the reason.
+     """
++    draft_dsn = _require_draft_database(draft_dsn)
+     understood = drafted = 0
+     to_a_human = 0
+     recovered = 0
+@@ -589,8 +636,8 @@
+             # and Q-38's opt-out carve-out unreachable — the machine
+             # computing a person-facing classification and then throwing
+             # it away one function later.
+-            out = assess_and_draft(
+-                conn, tenant_id=tenant_id, card_id=card_id,
++            out = _assess_and_draft_owned(
++                conn, draft_dsn=draft_dsn, tenant_id=tenant_id, card_id=card_id,
+                 entities=walked["entities"],
+                 owner_ref=walked["outcome"].owner_ref, now=now,
+                 urgency=walked["urgency"],
+@@ -754,6 +801,10 @@
+     gap, which is `dispatch.py`'s and not this worker's to invent a cure
+     for).
+     """
++    from packages.spine.notify.dispatch import recover_expired_claims
++    from packages.spine.notify.send import (continue_dispatching,
++                                            reconcile_dispatch_receipts, dispatch_recovery_debt)
++    reclaimed = recover_expired_claims(conn, tenant_id=tenant_id)
+     armed = _arm_approved(conn, tenant_id=tenant_id)
+     dispatched, refused = [], []
+     for outbox_id in _pending_items(conn, tenant_id=tenant_id):
+@@ -775,9 +826,13 @@
+     # across the hold (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own
+     # per-notice isolation is the one that matters and this call needs no
+     # loop of its own.
++    continued = continue_dispatching(conn, tenant_id=tenant_id)
+     released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter)
++    receipts = reconcile_dispatch_receipts(conn, tenant_id=tenant_id)
++    debt = dispatch_recovery_debt(conn, tenant_id=tenant_id)
+     return {"armed": armed, "dispatched": dispatched, "refused": refused,
+-            "released": released}
++            "released": released, "reclaimed": reclaimed, "continued": continued,
++            "receipts": receipts, "recovery_debt": debt}
+ 
+ 
+ # ── organ 6: the ratified card ───────────────────────────────────────────
+@@ -830,7 +885,8 @@
+     return row[0] if row else None
+ 
+ 
+-def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
++def _route_ratified(conn, *, tenant_id: str, window_at, now,
++                    draft_dsn: str | None) -> dict:
+     """Carry every ratified card onward — route it, then draft.
+ 
+     **THIS ORGAN IS THE OTHER HALF OF THE HANDSHAKE `triage/ratify.py`
+@@ -857,6 +913,7 @@
+     inventing an issue class and an entity — the guessed entity §5.1
+     forbids.
+     """
++    draft_dsn = _require_draft_database(draft_dsn)
+     with conn.cursor() as cur:
+         cur.execute(
+             # **ONLY CARDS THAT CARRY A RATIFICATION ENTER THE WINDOW.**
+@@ -933,8 +990,8 @@
+             # (`safety_adjacent` is what overrides a ROUTINE opt-out to
+             # reach someone in danger, so losing it silently un-reaches
+             # exactly the person the carve-out exists for).
+-            out = assess_and_draft(
+-                conn, tenant_id=tenant_id, card_id=card_id,
++            out = _assess_and_draft_owned(
++                conn, draft_dsn=draft_dsn, tenant_id=tenant_id, card_id=card_id,
+                 entities=list(claims["entities"]),
+                 owner_ref=outcome.owner_ref, now=now,
+                 urgency=claims["urgency"],
+@@ -1039,6 +1096,7 @@
+ def beat(conn, *, tenant_id: str, adapter=None,
+          understanding: Understanding | None = None, sign=None,
+          trusted_ca_pem: bytes | None = None, window_at=None,
++         draft_dsn: str | None = None,
+          now: datetime | None = None, claimant: str | None = None) -> dict:
+     """ONE beat. Returns what moved, per organ, plus what refused.
+ 
+@@ -1074,7 +1132,8 @@
+ 
+     organ("understanding",
+           lambda: _understand(conn, tenant_id=tenant_id,
+-                              understanding=understanding, now=now),
++                              understanding=understanding, now=now,
++                              draft_dsn=draft_dsn),
+           understanding,
+           "understanding (call · prompts · model · release · breaker)")
+     # BEFORE DISPATCH, deliberately: nothing whose clock has run out gets a
+@@ -1101,7 +1160,8 @@
+     # the correction is to the sentence and not to the code.
+     organ("ratified",
+           lambda: _route_ratified(conn, tenant_id=tenant_id,
+-                                  window_at=window_at, now=now),
++                                  window_at=window_at, now=now,
++                                  draft_dsn=draft_dsn),
+           window_at, "calendar_window (which seat answers now)")
+     # ── organ 7: the clock over waiting (E5.3 floor 4) ── ~~LAST~~ LAST
+     # OF THE CARD-MOVING ORGANS (the page organ below, added 2026-08-28,
+@@ -1511,7 +1571,7 @@
+             try:
+                 if conn is None:
+                     conn = _connect(dsn, tenant_id)
+-                out = beat(conn, tenant_id=tenant_id, **seams)
++                out = beat(conn, tenant_id=tenant_id, draft_dsn=dsn, **seams)
+                 _log_beat(out)
+                 if once or _stop_requested():
+                     return out

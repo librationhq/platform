@@ -1,0 +1,23 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/reviewer-one/v4/snapshot/web
+
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite approve refusal remains visible and named when its row is remounted 146ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite reject refusal remains visible and named when its row is remounted 45ms
+ ✓ src/console/reviewer-one-cure.test.tsx > independent v4 notice-specific cure boundaries > a consumed approve refusal focus request cannot move an independent draft on a later read 153ms
+ ✓ src/console/reviewer-one-cure.test.tsx > independent v4 notice-specific cure boundaries > a consumed reject refusal focus request cannot move an independent draft on a later read 54ms
+ ✓ src/console/reviewer-one-cure.test.tsx > independent v4 notice-specific cure boundaries > matches an independently enumerated Python edge-space table and submits unchanged raw reasons 5ms
+ ✓ src/console/reviewer-one-cure.test.tsx > independent v4 notice-specific cure boundaries > the notice caller keeps 403 outside its own definite-refusal statuses 39ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite approve refusal remains visible and named when its row is absent 38ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite reject refusal remains visible and named when its row is absent 32ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after operator_id changes cannot replace or focus a current sibling draft 35ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after handle changes cannot replace or focus a current sibling draft 33ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after display_name changes cannot replace or focus a current sibling draft 32ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after tenant_id changes cannot replace or focus a current sibling draft 35ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after seat changes cannot replace or focus a current sibling draft 32ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > refusal first excludes an already prepared approval within the same native event turn 42ms
+
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+   Start at  21:53:21
+   Duration  1.23s (transform 161ms, setup 0ms, import 353ms, tests 724ms, environment 994ms)
+

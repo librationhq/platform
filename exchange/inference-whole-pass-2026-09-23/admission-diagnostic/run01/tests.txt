@@ -1,0 +1,38 @@
+test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) ... 
+  test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) (protocol='anthropic') ... ERROR
+  test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) (protocol='openai_compat') ... ERROR
+
+======================================================================
+ERROR: test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) (protocol='anthropic')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 216, in test_exact_capture_request_both_protocols_and_single_settlement
+    receipt=self.dispatch(case)
+            ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) (protocol='openai_compat')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 215, in test_exact_capture_request_both_protocols_and_single_settlement
+    case=self.case();peer=self.peer(frames=self.frames())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 80, in peer
+    value=HTTPPeer(**kwargs);self.peers.append(value);return value
+          ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 383, in __init__
+    super().__init__(port)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture_v2.py", line 95, in __init__
+    self.listener.bind(('127.0.0.1', port))
+OSError: [Errno 48] Address already in use
+
+----------------------------------------------------------------------
+Ran 1 test in 0.405s
+
+FAILED (errors=2)

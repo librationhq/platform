@@ -1,0 +1,33 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/reviewer-one/runtime/web
+
+ ❯ src/console/FailureReviewerOne.test.tsx (9 tests | 1 failed) 116ms
+   × newly rejected false-confirmed classification must not deny the existing case or record 11ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  03:07:55
+   Duration  901ms (transform 86ms, setup 0ms, import 178ms, tests 116ms, environment 505ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/FailureReviewerOne.test.tsx > newly rejected false-confirmed classification must not deny the existing case or record
+AssertionError: expected '✕ no case — the read answered with no…' not to match /no case|no record/i
+
+- Expected:
+/no case|no record/i
+
++ Received:
+"✕ no case — the read answered with no record"
+
+ ❯ src/console/FailureReviewerOne.test.tsx:64:52
+     62|   expect(view.container.querySelector('.entry.confirmed')).toBeNull()
+     63|   // A body failed verification; no lookup established that the card/r…
+     64|   expect(view.getByRole('status').textContent).not.toMatch(/no case|no…
+       |                                                    ^
+     65| })
+     66|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

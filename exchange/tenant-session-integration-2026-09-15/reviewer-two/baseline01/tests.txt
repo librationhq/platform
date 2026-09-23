@@ -1,0 +1,15 @@
+test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback (probes.Review.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback) ... FAIL
+test_b_owned_rls_unit_survives_domain_rollback_and_pool_tenant_change (probes.Review.test_b_owned_rls_unit_survives_domain_rollback_and_pool_tenant_change) ... ok
+
+======================================================================
+FAIL: test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback (probes.Review.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/reviewer-two/probes.py", line 63, in test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback
+    self.assertEqual(response.status_code,409,'Named terminal hold refusal must retain its existing409 mapping at the actual outer commit')
+AssertionError: 500 != 409 : Named terminal hold refusal must retain its existing409 mapping at the actual outer commit
+
+----------------------------------------------------------------------
+Ran 2 tests in 16.243s
+
+FAILED (failures=1)

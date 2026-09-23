@@ -1,0 +1,31 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-two/frozen-web
+
+ × src/ReviewerTwo.test.tsx > offers explicit sign-out after a formerly valid cookie becomes invalid, so unverified reporting remains reachable 129ms
+   → An invalid cookie cannot be repaired by repeating context GET; explicit durable logout must remain reachable.: expected null not to be null
+ ✓ src/ReviewerTwo.test.tsx > cannot restore an old pending receipt after a confirmed session replacement 3ms
+ ✓ src/ReviewerTwo.test.tsx > retains same-session acceptance that arrives during a hidden pause without exposing it until recheck 1ms
+ ✓ src/ReviewerTwo.test.tsx > does not apply a late older context after a later check confirms unverified reporting 1ms
+ ✓ src/ReviewerTwo.test.tsx > keeps a malformed successful login response unconfirmed rather than using it as authority 1ms
+ ✓ src/ReviewerTwo.test.tsx > uses neutral signed-in text for a backend-valid non-space whitespace display name 11ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/ReviewerTwo.test.tsx > offers explicit sign-out after a formerly valid cookie becomes invalid, so unverified reporting remains reachable
+AssertionError: An invalid cookie cannot be repaired by repeating context GET; explicit durable logout must remain reachable.: expected null not to be null
+ ❯ src/ReviewerTwo.test.tsx:33:138
+     31|     await screen.findByText('Your session could not be checked. Check …
+     32|     const signOut = screen.queryByRole('button', { name: 'Sign out' })
+     33|     expect(signOut, 'An invalid cookie cannot be repaired by repeating…
+       |                                                                                                                                          ^
+     34|     fireEvent.click(signOut!)
+     35|     await screen.findByText('Reporting without a verified member sessi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  18:19:26
+   Duration  1.11s (transform 76ms, setup 0ms, import 195ms, tests 146ms, environment 661ms)
+

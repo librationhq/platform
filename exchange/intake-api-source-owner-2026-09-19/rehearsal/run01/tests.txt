@@ -1,0 +1,9 @@
+test_actual_source_fence_wait_precedes_channel_lock_and_domain_writes (intake_api_owner_contracts.IntakeAPIOwner.test_actual_source_fence_wait_precedes_channel_lock_and_domain_writes) ... ok
+test_existing_burst_queue_response_commits_without_inventing_a_card (intake_api_owner_contracts.IntakeAPIOwner.test_existing_burst_queue_response_commits_without_inventing_a_card) ... ok
+test_positive_HTTP_commits_exact_report_card_event_and_envelope (intake_api_owner_contracts.IntakeAPIOwner.test_positive_HTTP_commits_exact_report_card_event_and_envelope) ... ok
+test_real_deferred_COMMIT_refuses_response_and_rolls_back_then_retry_succeeds (intake_api_owner_contracts.IntakeAPIOwner.test_real_deferred_COMMIT_refuses_response_and_rolls_back_then_retry_succeeds) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.900s
+
+OK

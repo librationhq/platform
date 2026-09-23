@@ -1,0 +1,49 @@
+--- test_attempt_store_v2.py
++++ test_attempt_store_v3.py
+@@ -423,6 +423,37 @@
+         self.assertIsNone(self.history('inference_attempt_health_admissions',waiting['attempt_id']))
+         self.assertEqual(self.snapshot(),before)
+ 
++    def blocked_pair(self, first, second, owner):
++        jobs=(first,second); holder=owner.info.backend_pid
++        participants={first.pid,second.pid,holder}
++        self.assertEqual(len(participants),3)
++        end=time.monotonic()+4; last=[]
++        while time.monotonic()<end:
++            for job in jobs:self.assertFalse(job.done.is_set(),repr(job.error))
++            last=self.observer.execute('SELECT pid,pg_blocking_pids(pid),wait_event_type,state,query '
++                'FROM pg_stat_activity WHERE pid=ANY(%s) ORDER BY pid',
++                (sorted(participants),)).fetchall()
++            rows={row[0]:row for row in last}
++            if (set(rows)==participants and rows[holder][1]==[]
++                    and rows[holder][3]=='idle in transaction'
++                    and all(rows[job.pid][2:4]==('Lock','active')
++                        and 'spine.admit_fictional_attempt_health' in rows[job.pid][4]
++                        for job in jobs)):
++                edges={pid:set(row[1]) for pid,row in rows.items()}
++                def reaches_holder(pid,seen):
++                    if pid==holder:return True
++                    if pid in seen or not edges[pid] or not edges[pid]<=participants:return False
++                    return all(reaches_holder(blocker,seen|{pid}) for blocker in edges[pid])
++                if all(reaches_holder(job.pid,set()) for job in jobs):
++                    for job in jobs:self.assertFalse(job.done.is_set(),repr(job.error))
++                    print('ATTEMPT_BLOCKING_CHAIN '+json.dumps(dict(holder=holder,
++                        waiters=[job.pid for job in jobs],
++                        edges={str(pid):sorted(blockers) for pid,blockers in edges.items()},
++                        queries={str(pid):row[4][:100] for pid,row in rows.items()})),flush=True)
++                    return
++            time.sleep(.02)
++        self.fail('Actual bounded PostgreSQL blocker paths were not observed: '+repr(last))
++
+     def test_half_open_has_exactly_one_owned_probe_and_retry_clock(self):
+         first=self.args(self.initial); self.admit(first)
+         second=self.other_tenant_arguments()
+@@ -433,7 +464,7 @@
+             b=self.start(self.runner_dsn,lambda c:self.owned(c,lambda db:
+                 attempts.admit_fictional_health(db,tenant_id=second['tenant_id'],attempt_id=second['attempt_id']),
+                 tenant=second['tenant_id']))
+-            self.blocked(a,self.admin); self.blocked(b,self.admin)
++            self.blocked_pair(a,b,self.admin)
+         receipts=[self.finish(a),self.finish(b)]
+         self.assertEqual(sorted(r.decision for r in receipts),['breaker_open','probe'])
+         winner=next(r for r in receipts if r.decision=='probe')

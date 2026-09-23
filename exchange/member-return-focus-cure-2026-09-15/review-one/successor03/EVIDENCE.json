@@ -1,0 +1,116 @@
+{
+  "scope": "Independent finite cached TypeScript/jsdom review; no API, database, service, native browser or assistive-technology qualification.",
+  "manifest_sha256": "a98d5f02981560af3e0ec05d18d7e34a41c3d454ebbb33d9f57c1ec542823bd4",
+  "source_manifest_entries": 18,
+  "frozen_changes": [],
+  "local_inputs": {
+    "web/src/FocusReviewOne.test.tsx": "62faf32450ed535e2195d16246efe971210a1a2d86b825303f054a078e9245cb",
+    "web/src/MemberEditingPosition.test.tsx": "55b80e23137a84da31a51099dd84a5a61a0dbc94d3afc5fbc38eaf83a766db72",
+    "web/src/MemberReport.test.tsx": "4eeca9be8d701b5d872e0bb5847a7c6aabfddbdc70c99372e391783cc2b792fa",
+    "web/src/MemberReport.tsx": "d12da15baf199cbe9a81d737768fb8a1e9b7721ecac7090ac54c8babcd4ee67b",
+    "web/src/MemberReporting.test.ts": "3a6ffeca9842cdd2011896fc4caded54292e62c2058592304414dc05473d7f9c",
+    "web/src/MemberReturnFocus.test.tsx": "a7473743b598e0fa0702536598f541660f043b00eaeb14fb184589b124970b27",
+    "web/src/ReportLifecycle.test.ts": "d476c7c9e8ef3c22194ef473a6a67382274506dcafe007211bdaa6d582608743",
+    "web/src/ReportPage.test.tsx": "ca952415a5ff2e93ef4a53d6e979d5273a1559690199571905e1c4f68a8e5d52",
+    "web/src/ReportPage.tsx": "91eafc15a95f5da0c7afe284e319ab0d40350a1c070fb9fbc0cbc303f747b736",
+    "web/src/ReportSession.test.ts": "d3c5aeaebc33fdbb8db074800f377a02547aa6c8a014ae45b3982c54967a313d",
+    "web/src/ReviewerFailureFocus.test.tsx": "c501ef3c7bef7991086adab3889618c5d56da531b3b515fe67289130226eb86b",
+    "web/src/StrictFocusReviewOne.test.tsx": "477607ce688166911f936980d9e6c2f58ac8cc8fc5fdf9ddb6ee8b5683ce9982",
+    "web/src/memberReporting.ts": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+    "web/src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "web/src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "web/tsconfig.json": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a",
+    "web/vitest.config.mts": "bbf512f403f420a39d54bbea240087c368d19f1c86cab57fddf725e2bc729d68"
+  },
+  "local_changes": [],
+  "shared_web_inputs_equal_v2": {
+    "web/src/ReportPage.tsx": false,
+    "web/src/reportSubmission.ts": true,
+    "web/src/ReportPage.test.tsx": true,
+    "web/src/ReportLifecycle.test.ts": true,
+    "web/src/ReportSession.test.ts": true,
+    "web/src/reportSession.ts": true,
+    "web/src/memberReporting.ts": true,
+    "web/src/MemberReporting.test.ts": true,
+    "web/src/MemberReport.tsx": true,
+    "web/src/MemberReport.test.tsx": true,
+    "web/src/MemberReturnFocus.test.tsx": true,
+    "web/src/MemberEditingPosition.test.tsx": true,
+    "web/src/FocusReviewOne.test.tsx": true,
+    "web/package.json": true,
+    "web/tsconfig.json": true,
+    "web/vitest.config.mts": true
+  },
+  "successor_diff_sha256": "2cb771f71159b51a960675dd7d2e58cb19a2e15711ea28fad0ba41a872ca41cc",
+  "selected_tests": {
+    "FocusReviewOne.test.tsx": {
+      "total": 3,
+      "passed": 3
+    },
+    "MemberEditingPosition.test.tsx": {
+      "total": 3,
+      "passed": 3
+    },
+    "MemberReport.test.tsx": {
+      "total": 5,
+      "passed": 5
+    },
+    "MemberReporting.test.ts": {
+      "total": 7,
+      "passed": 7
+    },
+    "MemberReturnFocus.test.tsx": {
+      "total": 2,
+      "passed": 2
+    },
+    "ReportLifecycle.test.ts": {
+      "total": 4,
+      "passed": 4
+    },
+    "ReportPage.test.tsx": {
+      "total": 25,
+      "passed": 25
+    },
+    "ReportSession.test.ts": {
+      "total": 9,
+      "passed": 9
+    },
+    "ReviewerFailureFocus.test.tsx": {
+      "total": 3,
+      "passed": 3
+    },
+    "StrictFocusReviewOne.test.tsx": {
+      "total": 2,
+      "passed": 2
+    }
+  },
+  "test_totals": {
+    "frozen": 61,
+    "unchanged_reviewer_strictmode": 2,
+    "executed": 63,
+    "passed": 63,
+    "failed": 0
+  },
+  "exit_codes": {
+    "types": 0,
+    "tests": 0
+  },
+  "evidence_hashes": {
+    "source-checks.json": "dba52de47ad117ffbe4d72afe81f6ce046ca7bd0f300fb2e82a36a1dd13f8b63",
+    "run01/results.json": "b6354c80140b58cc88864ff09352e453b1d2aedae5d424b12bdf3b067d663617",
+    "run01/vitest.json": "bdabacb0c5d2d3fd118970c87fd328da72262979a1906ebee734d2e2df0a80fe",
+    "run01/tests.log": "f20fe8821288f54f2078cdd3e4f80cbe603e0bfd27175406283a10217fb2ba55",
+    "run01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "root_captures": {
+    "baseline03": {
+      "path": "exchange/member-return-focus-cure-2026-09-15/baseline03/vitest.json",
+      "sha256": "f528cf90d563b72dc611d853278ab3e48442f2ed7ae0cd85570028b301ecb412"
+    },
+    "candidate03": {
+      "path": "exchange/member-return-focus-cure-2026-09-15/candidate03/vitest.json",
+      "sha256": "0d9dec16f5642e420120b5b275ffc20b0844721b087b86b4e636fa4f027d5bc9"
+    }
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "scope": "T0/off-cliff fictional instrument preparation; five existing maker-authored deterministic-tail database regressions only; not product/schema authorization or acceptance.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-tests/PREPARATION.json",
+    "sha256": "8ef37fa752fb6588628e0ebf4195365ff9ff4e7a31272d6903f5cdd1e9393b42"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "child",
+        "first_line": 132,
+        "last_line": 201,
+        "sha256": "deaadfc54571de0bab570dd28db6aec014a0786520e831894d5197045c91c9d0"
+      },
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "runtime": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "port": 9847,
+  "app_username": "spine_app",
+  "app_password": "fictional-machine-tail",
+  "expected_sql_count": 133,
+  "test_module": "machine_tail_contracts",
+  "test_path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-tests/test_machine_tail.py",
+  "test_ids": [
+    "machine_tail_contracts.MachineTailContracts.test_populated_assignment_commits_complete_tail_on_fresh_connection",
+    "machine_tail_contracts.MachineTailContracts.test_zero_recipients_commits_assessment_without_notice_or_lower_candidate",
+    "machine_tail_contracts.MachineTailContracts.test_graph_exception_commits_routing_exception_without_assessment",
+    "machine_tail_contracts.MachineTailContracts.test_late_sql_and_commit_faults_preserve_completion_then_only_recover_to_triaged",
+    "machine_tail_contracts.MachineTailContracts.test_concurrent_tail_waits_source_x_before_advance_and_duplicate_loses_cas"
+  ],
+  "additional_imports": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.notify": {
+      "path": "packages/spine/notify/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.criteria": {
+      "path": "packages/spine/criteria/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.route": {
+      "path": "packages/spine/route/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.statespec": {
+      "path": "packages/spine/statespec/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.workorder": {
+      "path": "packages/spine/workorder/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand": {
+      "path": "packages/spine/understand/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.notify.freeze": {
+      "path": "packages/spine/notify/freeze.py",
+      "sha256": "68c43de675250e6390a5fa5d60abce167040799456a9efbc214fa7cff6212b75"
+    },
+    "packages.spine.notify.token": {
+      "path": "packages/spine/notify/token.py",
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac"
+    },
+    "packages.spine.workorder.contract": {
+      "path": "packages/spine/workorder/contract.py",
+      "sha256": "a28dcb03ccc14a2fccca2f6000d1bea34af3ee08b9286dea59f3acaa5fb42a41"
+    },
+    "packages.spine.pii": {
+      "path": "packages/spine/pii.py",
+      "sha256": "368cae733a0827f2664c2d3c2a1a6646fee00d2ceea5a721b4005d3e85dfb6a7"
+    },
+    "packages.spine.understand.prompts": {
+      "path": "packages/spine/understand/prompts.py",
+      "sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e"
+    },
+    "packages.spine.understand.taxonomy": {
+      "path": "packages/spine/understand/taxonomy.py",
+      "sha256": "6e64844f65938607dd337430912f534e6f5eb882325f865472848044d08228d2"
+    },
+    "packages.spine.notify.approval_review": {
+      "path": "packages/spine/notify/approval_review.py",
+      "sha256": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "packages/spine/understand/contracts.py",
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/understand/runs.py",
+      "sha256": "0832f30970b3b63b835f75863cbdaddc4e3e2b4e65452674a4bc986ad9c3c40a"
+    }
+  },
+  "extraction_locations": {
+    "machine_tail_owner": {
+      "_finish_machine_tail_owned": [
+        118,
+        180
+      ],
+      "_advance_to_triaged": [
+        183,
+        258
+      ]
+    },
+    "worker_recovery_owner": {
+      "_require_draft_database": [
+        523,
+        527
+      ],
+      "_recover_sealed_strand": [
+        425,
+        520
+      ],
+      "_recover_sealed_strand_owned": [
+        530,
+        551
+      ]
+    }
+  },
+  "subject_hash_convention": "ast.get_source_segment UTF-8 bytes without following newline; future annotations retained",
+  "instrument_hash_convention": "complete UTF-8 source lines including final newline"
+}

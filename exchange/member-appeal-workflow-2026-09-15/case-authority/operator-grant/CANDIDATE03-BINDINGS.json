@@ -1,0 +1,37 @@
+{
+  "scope": "Absent-head credential-error precedence cure; source-only, no acceptance claim",
+  "selected_python": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate03/explicit_grants.py",
+    "sha256": "552eec249d2567fa9905f26907a0a19b004ed476524270a72d32fb3ea691a99e"
+  },
+  "preserved_python": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate02/explicit_grants.py",
+    "sha256": "bf689b06184630f8f8cc2c5fbf5dd247e3c9a65c82551e96fb3d3820cdd50085"
+  },
+  "selected_schema": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.prospective.sql",
+    "sha256": "c36f111c8d9deda3834abdf519ec4b2be5dab136ac4e6620795e0b88a63ee776",
+    "unchanged": true
+  },
+  "exact_patch": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate03/explicit_grants.patch",
+    "sha256": "d05aad9f9c75679af00a29ab3b90b00f431f3d5586f2d2db0ce625d6650ee816"
+  },
+  "readme": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/README.md",
+    "sha256": "c39368ec785b5d0e045ab545a69bf8b382f582c22c2ce18bf9f923efdb8bb398",
+    "prior_sha256": "1d95cec6f11c0d3f1d82e5f542191c8468c2197a1700fbfa78b57e6d0851abb8",
+    "prior_prefix_preserved": true
+  },
+  "prior_successor_bindings": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/CANDIDATE02-BINDINGS.json",
+    "sha256": "23fda5fa675609149799afe7fd252007874c262309e586ff5ed0ffa97e98e762"
+  },
+  "verification": {
+    "ast_parse": true,
+    "imports_executed": false,
+    "tests_executed": false,
+    "sql_executed": false
+  },
+  "required_runtime_followup": "Observed head-relation wait with absent configuration and cookie expiry gives401; current cookie still gives flat unavailable."
+}

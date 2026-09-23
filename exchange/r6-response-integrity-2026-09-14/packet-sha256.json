@@ -1,0 +1,13 @@
+{
+  "README.md": "cb9b4c2d8d9c95d690e1b03c74ffd2fe5bac8e1c05b42bbad429dbb1c595ecb1",
+  "verification.json": "d557e9151cdbf41e931da10a1a45743a0ba67a1b9b456b60ed1ea836fe38e9ec",
+  "source-manifest.json": "d5c2abd4bac7dcc924e252cea5d7a6615f957679dd15007d793f42bb8070afd7",
+  "predecessor-manifest.json": "3e03c306426b0516e1d0026692c9d9ca7a2b8b3b578f9dedc3589f23e8e50828",
+  "prepare.py": "2a8ba632530235efdb86b9c3281b8614e579fc9129ab040ec0cd5421101accc9",
+  "freeze.py": "aa2f6337813d08198d0e28c562743c32b248031fe7a88273551eb982bfab43bc",
+  "dispatch-delta.patch": "727ed20b21eb52c33e09ea8a4434b4a0b947dd2e2d0177e07a5f6315e3f8b16f",
+  "dispatch-cumulative.patch": "e7244cc149d7a107514b37373cabcec827d7cc283d9659ed07e4047618744db4",
+  "contact-delta.patch": "567d8c3902b0a350d2919485a6ec334d3f7d024f507f87d02e3bee86fea5b339",
+  "contact-cumulative.patch": "9de1d9c6dfef4e556bd27eafeb99b1cf8144f33e86641923de22ef71aadaa09c",
+  "shared-response.patch": "5a6c869553668d3b5c95a2f51987ee4047b4edce5f11c8704894b0bd301876f5"
+}

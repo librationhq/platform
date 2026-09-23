@@ -1,0 +1,1409 @@
+{
+  "files": {
+    "CONTRACT-IMPLEMENTATION.md": {
+      "bytes": 10399,
+      "sha256": "9889e9ad314c1c60ddff38873e8cd70c9abe24e783604eb7d2dfeee4f6577745"
+    },
+    "CONTRACT-PROPOSAL.md": {
+      "bytes": 16051,
+      "sha256": "11b924ffa79cd59e85a9fad6f2ceeac39669ac336797d8c94118bca09a583c43"
+    },
+    "COPY-REGISTER.json": {
+      "bytes": 20697,
+      "sha256": "7fa1c37c7a3f925191faa1bc2de35a7f5a98f7cd0f9f118c15f8f1768bfa33eb"
+    },
+    "README.md": {
+      "bytes": 12947,
+      "sha256": "9053a67b3ec7dc18b9a0727aa344b0df19a73608cc525200293d7ff530f4c4dd"
+    },
+    "baseline-pg-owned.txt": {
+      "bytes": 3923,
+      "sha256": "331c2c9f5ab79bc54aef55c6d2828aeabeb644dce4179968376e7e5c4bfd2bf6"
+    },
+    "baseline-pg.txt": {
+      "bytes": 1377,
+      "sha256": "3b464adb0eebed6eb6f4baff86cd5bb66089b791e35d86e7e027bd08300e65ba"
+    },
+    "baseline-result.json": {
+      "bytes": 29558,
+      "sha256": "0b360c19ec721e7a7de524141f82cd4afe66efdddcf38ad2f58fac77aa3358dc"
+    },
+    "baseline_probes.py": {
+      "bytes": 4747,
+      "sha256": "307d225561e6134f93ba904a639361ac911de119cd983144e12154414774549f"
+    },
+    "candidate.patch": {
+      "bytes": 582418,
+      "sha256": "989d86d4013f4dbf30c5d757be43ed2cc818b76ccf4261d6c62dc32f9f660b79"
+    },
+    "candidate_overlay.py": {
+      "bytes": 674,
+      "sha256": "c42f9ccc62f3788f23a0ffe689712252a7af530564c1f362366d14375dce6e0d"
+    },
+    "discovery.json": {
+      "bytes": 3830,
+      "sha256": "28fab801bc5c0681b69b40dc4680014d453cef209f4a96df93727ea8a28c850b"
+    },
+    "files/db/migrations/0127_correction_snapshot_origin.sql": {
+      "bytes": 6869,
+      "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+    },
+    "files/packages/spine/correction_origin.py": {
+      "bytes": 9913,
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+    },
+    "files/packages/spine/criteria/people.py": {
+      "bytes": 69384,
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+    },
+    "files/packages/spine/notify/compose.py": {
+      "bytes": 50723,
+      "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+    },
+    "files/packages/spine/notify/confession.py": {
+      "bytes": 74173,
+      "sha256": "6aed44fbd8a7044846949e55ffca5043485c4ebec11e10f375315613301a4918"
+    },
+    "files/packages/spine/notify/send.py": {
+      "bytes": 89208,
+      "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+    },
+    "files/packages/spine/tests/test_c1c_uuid_identity.py": {
+      "bytes": 6407,
+      "sha256": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b"
+    },
+    "files/packages/spine/tests/test_correction_origin.py": {
+      "bytes": 31889,
+      "sha256": "6abbab38207ec874bf918523dd4b85d74902f6f76f4f3cc7649884aeef61ae75"
+    },
+    "final-pg-result.json": {
+      "bytes": 32619,
+      "sha256": "9ebf01436044f111305062cdf8478343d23dcbff62c7d2faa8f56b7c6be1df21"
+    },
+    "final-pg.txt": {
+      "bytes": 11599,
+      "sha256": "d2772642f29c5140d3be46d8350c022c04806a0c01b94ed2b182f5f627fec936"
+    },
+    "first-candidate-pg.txt": {
+      "bytes": 983,
+      "sha256": "df3aeb39733917e66183b851ff20b37d8bb3a217eb0a767aaba86b62154d47ab"
+    },
+    "first-candidate-result.json": {
+      "bytes": 30208,
+      "sha256": "995620f2e56820d795c654ef8d53f8d0247a9b609b63dc37fd7f530dd450656f"
+    },
+    "freeze-pg-result.json": {
+      "bytes": 32620,
+      "sha256": "09dd47ab1b9dc287b9d999338dbe8e2884ff07e2502630fd465e786df79dd3ca"
+    },
+    "freeze-pg.txt": {
+      "bytes": 11987,
+      "sha256": "a6a9148bb2cc498d745c384c54fb8bbe328e92d9ba69ae41b6e2470a948cd16d"
+    },
+    "freeze.py": {
+      "bytes": 4929,
+      "sha256": "702b5e231602b41a662a10cec50df30d06d381ae4be942edb52f9688b7e56f1b"
+    },
+    "g4-green-pg-result.json": {
+      "bytes": 30551,
+      "sha256": "d1f64911f7be32f02a6848908b61513bbc1ffd83215e995c23ddf640acd1d985"
+    },
+    "g4-green-pg.txt": {
+      "bytes": 940,
+      "sha256": "266cfd14e372f17cc75c0eb52abf7eea32c3d1e1e9802e2ece96debb057d8941"
+    },
+    "g4-red-pg-result.json": {
+      "bytes": 30549,
+      "sha256": "a073d518c777c5af5a640bc285344dfd1dfde28cbc5c8d667cc5d0f4ff37ef55"
+    },
+    "g4-red-pg.txt": {
+      "bytes": 7343,
+      "sha256": "fe6cd68ed2e9a34375fcd5c6a44b149ee8faf9b4edc873b04cedd789ff38e8bd"
+    },
+    "history/final-48/db/migrations/0127_correction_snapshot_origin.sql": {
+      "bytes": 6869,
+      "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+    },
+    "history/final-48/packages/spine/correction_origin.py": {
+      "bytes": 9426,
+      "sha256": "931fe382c8b1a0cd44957d48f8f8fd19776209e6e3b49f54b42461c4df7f34e7"
+    },
+    "history/final-48/packages/spine/criteria/people.py": {
+      "bytes": 69384,
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+    },
+    "history/final-48/packages/spine/notify/compose.py": {
+      "bytes": 50723,
+      "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+    },
+    "history/final-48/packages/spine/notify/confession.py": {
+      "bytes": 73661,
+      "sha256": "242b9649e4dffde7f26da90df963a28ab21e9dc563701344d88c50e039b25119"
+    },
+    "history/final-48/packages/spine/notify/send.py": {
+      "bytes": 89208,
+      "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+    },
+    "history/final-48/packages/spine/tests/test_c1c_uuid_identity.py": {
+      "bytes": 6407,
+      "sha256": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b"
+    },
+    "history/final-48/packages/spine/tests/test_correction_origin.py": {
+      "bytes": 27896,
+      "sha256": "7916232d53f161394eab49d0df2e8eca91fda46e1444a331c20a8b1283fdaa32"
+    },
+    "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql": {
+      "bytes": 6869,
+      "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+    },
+    "history/freeze-50/packages/spine/correction_origin.py": {
+      "bytes": 9913,
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+    },
+    "history/freeze-50/packages/spine/criteria/people.py": {
+      "bytes": 69384,
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+    },
+    "history/freeze-50/packages/spine/notify/compose.py": {
+      "bytes": 50723,
+      "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+    },
+    "history/freeze-50/packages/spine/notify/confession.py": {
+      "bytes": 73669,
+      "sha256": "c2ff806b9bda6c6f1b5f5fe581353769b3e72dfff35ecceeca13cae8ba2eddf5"
+    },
+    "history/freeze-50/packages/spine/notify/send.py": {
+      "bytes": 89208,
+      "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+    },
+    "history/freeze-50/packages/spine/tests/test_c1c_uuid_identity.py": {
+      "bytes": 6407,
+      "sha256": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b"
+    },
+    "history/freeze-50/packages/spine/tests/test_correction_origin.py": {
+      "bytes": 29492,
+      "sha256": "1e450668ac81c0f628f15dceefb7c356ae963f57167f372121de3f9648dedeab"
+    },
+    "history/g4-red/packages/spine/notify/confession.py": {
+      "bytes": 73669,
+      "sha256": "c2ff806b9bda6c6f1b5f5fe581353769b3e72dfff35ecceeca13cae8ba2eddf5"
+    },
+    "history/g4-red/packages/spine/tests/test_correction_origin.py": {
+      "bytes": 31889,
+      "sha256": "6abbab38207ec874bf918523dd4b85d74902f6f76f4f3cc7649884aeef61ae75"
+    },
+    "history/identity-green/packages/spine/notify/confession.py": {
+      "bytes": 73757,
+      "sha256": "3a1eb73109dcd3e454d72b059a2de15d3bb5df8e92c9beeb1fee0a1fc14aa9d5"
+    },
+    "history/identity-red/packages/spine/notify/confession.py": {
+      "bytes": 73140,
+      "sha256": "79380fd932fdb65bc1d5f7271712dea970bf5c17bd9536f61a8d2a21fe7a80f9"
+    },
+    "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql": {
+      "bytes": 6869,
+      "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+    },
+    "history/qualification-01/packages/spine/correction_origin.py": {
+      "bytes": 9426,
+      "sha256": "931fe382c8b1a0cd44957d48f8f8fd19776209e6e3b49f54b42461c4df7f34e7"
+    },
+    "history/qualification-01/packages/spine/criteria/people.py": {
+      "bytes": 69384,
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+    },
+    "history/qualification-01/packages/spine/notify/compose.py": {
+      "bytes": 50723,
+      "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+    },
+    "history/qualification-01/packages/spine/notify/confession.py": {
+      "bytes": 73140,
+      "sha256": "79380fd932fdb65bc1d5f7271712dea970bf5c17bd9536f61a8d2a21fe7a80f9"
+    },
+    "history/qualification-01/packages/spine/notify/send.py": {
+      "bytes": 89208,
+      "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+    },
+    "history/qualification-01/packages/spine/tests/test_correction_origin.py": {
+      "bytes": 21794,
+      "sha256": "025a9416aefd7f9b911234cc5d712b83590678dac9d0e05d9e1835dd83448131"
+    },
+    "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql": {
+      "bytes": 6869,
+      "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+    },
+    "history/qualification-02/packages/spine/correction_origin.py": {
+      "bytes": 9426,
+      "sha256": "931fe382c8b1a0cd44957d48f8f8fd19776209e6e3b49f54b42461c4df7f34e7"
+    },
+    "history/qualification-02/packages/spine/criteria/people.py": {
+      "bytes": 69384,
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+    },
+    "history/qualification-02/packages/spine/notify/compose.py": {
+      "bytes": 50723,
+      "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+    },
+    "history/qualification-02/packages/spine/notify/confession.py": {
+      "bytes": 73140,
+      "sha256": "79380fd932fdb65bc1d5f7271712dea970bf5c17bd9536f61a8d2a21fe7a80f9"
+    },
+    "history/qualification-02/packages/spine/notify/send.py": {
+      "bytes": 89208,
+      "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+    },
+    "history/qualification-02/packages/spine/tests/test_correction_origin.py": {
+      "bytes": 27896,
+      "sha256": "7916232d53f161394eab49d0df2e8eca91fda46e1444a331c20a8b1283fdaa32"
+    },
+    "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql": {
+      "bytes": 6869,
+      "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+    },
+    "history/withdrawal-final-26/packages/spine/correction_origin.py": {
+      "bytes": 9913,
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+    },
+    "history/withdrawal-final-26/packages/spine/criteria/people.py": {
+      "bytes": 69384,
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+    },
+    "history/withdrawal-final-26/packages/spine/notify/compose.py": {
+      "bytes": 50723,
+      "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+    },
+    "history/withdrawal-final-26/packages/spine/notify/confession.py": {
+      "bytes": 73661,
+      "sha256": "242b9649e4dffde7f26da90df963a28ab21e9dc563701344d88c50e039b25119"
+    },
+    "history/withdrawal-final-26/packages/spine/notify/send.py": {
+      "bytes": 89208,
+      "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+    },
+    "history/withdrawal-final-26/packages/spine/tests/test_c1c_uuid_identity.py": {
+      "bytes": 6407,
+      "sha256": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b"
+    },
+    "history/withdrawal-final-26/packages/spine/tests/test_correction_origin.py": {
+      "bytes": 29095,
+      "sha256": "9c7e7ee09248f8830ec6b9a32bf96a502a9954e6b1ad395e6dbc4372161336d3"
+    },
+    "identity-green-pg.txt": {
+      "bytes": 1889,
+      "sha256": "fc053679e82aad66987fbdccccfa35d8fe5bfcf3562fe40861fb99dbaf427084"
+    },
+    "identity-green-result.json": {
+      "bytes": 30523,
+      "sha256": "8bf93c3b4e7e21b642a9328326479fa455a3c64da5800e8b1c38dbc779c0bca3"
+    },
+    "identity-red-pg.txt": {
+      "bytes": 3350,
+      "sha256": "3f99267d8a6e25ae58eb8bfd36ab1160043c6a4607e96b7b263645d5317276bd"
+    },
+    "identity-red-result.json": {
+      "bytes": 30521,
+      "sha256": "036f753539936199c1aed639bd175747532181ee1647a2b7dddc51eec8c6246b"
+    },
+    "identity_probes.py": {
+      "bytes": 4390,
+      "sha256": "58aaaf8bc80934afb79d3dfc9416522c265318ab9f45f663219f82ffaaf1ef47"
+    },
+    "identity_worker.py": {
+      "bytes": 1394,
+      "sha256": "c6269e12837065e8d8d1191478c124fdb2e26ebfd3ee42e7fd41ca6901afd064"
+    },
+    "origin-only.patch": {
+      "bytes": 104775,
+      "sha256": "1dbbd69940b075639c50ad28d84fc32e38197764703ea3e14d8cfbef7aba650e"
+    },
+    "overlay.py": {
+      "bytes": 1888,
+      "sha256": "faba961fdd61fcba6ca708f9f47d82f8dcd00a86551f0b3dd55b9a461a367a83"
+    },
+    "predecessor/packages/spine/criteria/people.py": {
+      "bytes": 68456,
+      "sha256": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d"
+    },
+    "predecessor/packages/spine/notify/compose.py": {
+      "bytes": 49779,
+      "sha256": "118c32d475cd20d122084bf3ae19ce268f11fa863216371fa02bc78ced004510"
+    },
+    "predecessor/packages/spine/notify/confession.py": {
+      "bytes": 93239,
+      "sha256": "221af1ef6b5bfe96dae1c57e091011e6d7b57e27702a9ed28706f9d74ad99359"
+    },
+    "predecessor/packages/spine/notify/send.py": {
+      "bytes": 88622,
+      "sha256": "09d810c49ffd9fa8f587cfae9add59d55045b0691250fa6130f7222574a3e28e"
+    },
+    "qualification-01-pg.txt": {
+      "bytes": 10984,
+      "sha256": "6ade2e44a95f6df05898d7ce9269fe9681da66c8d40624cb45422ed09e05b1f9"
+    },
+    "qualification-01-result.json": {
+      "bytes": 30385,
+      "sha256": "565f421df9b0f5c8a6a61ecf0f0945c21990903bdbe58b72de532bdb58ec11a3"
+    },
+    "qualification-02-pg.txt": {
+      "bytes": 8688,
+      "sha256": "7f8e839ece29e610127f83b649d6dd7f809d9f74c3e1a6d1f6105aeb76b0d9d4"
+    },
+    "qualification-02-result.json": {
+      "bytes": 30501,
+      "sha256": "0d5c1930f26bb4985811dae02089c82a1ebd75723095b5db6e4ac676785b82fd"
+    },
+    "qualified-pg-result.json": {
+      "bytes": 32623,
+      "sha256": "5f97802c3ecacc89f91bcd3bae7a165b87be67ac41155bca13394512dbf0c60f"
+    },
+    "qualified-pg.txt": {
+      "bytes": 12537,
+      "sha256": "81a8d520ac565a09de57afaa49be95317eef13b802652641e5e3303902fa618f"
+    },
+    "reconstruction.json": {
+      "bytes": 294,
+      "sha256": "37769e87bb5c55a68c19640be80408f611032bb24b36ea4590036b6f423da865"
+    },
+    "run_baseline.py": {
+      "bytes": 3335,
+      "sha256": "2d7a77f2d9b5512075029a2e3a327639cf2f776635b4f9bffc6f68a5d3980cd0"
+    },
+    "run_final.py": {
+      "bytes": 5398,
+      "sha256": "872fa61abe6233b407a672b6bc24f93c6e76a228cfadb8e54d7444b5ef2baa03"
+    },
+    "run_first_candidate.py": {
+      "bytes": 3402,
+      "sha256": "59162c55cf72d1a4b3ef8801c86e822b9428d7a07719d4f736f61be6f1fed6d0"
+    },
+    "run_freeze.py": {
+      "bytes": 5402,
+      "sha256": "4a204339ee002ed0571917aadbe3da63e7934b82a2f97ec0c5b2aa22f0509bfe"
+    },
+    "run_g4_green.py": {
+      "bytes": 3677,
+      "sha256": "5e9bc75382fafd2d9d989228b2c0b59d211cee3fd9cf7fa190a8f50af871ed0c"
+    },
+    "run_g4_red.py": {
+      "bytes": 3669,
+      "sha256": "f1c8cf29e0fdda674e578e65d774c2c37413c7a86169470b170894fec83ed54e"
+    },
+    "run_identity_green.py": {
+      "bytes": 3430,
+      "sha256": "9d760557ba221c1f7567da9976fee263ea5bf37f3557832fef602806b40bfd01"
+    },
+    "run_identity_red.py": {
+      "bytes": 3422,
+      "sha256": "077968f847983c2c9e41b8f61359e6e27f9cd51103730be4c8f418c186585f3c"
+    },
+    "run_qualification_01.py": {
+      "bytes": 4680,
+      "sha256": "1c44ec441f1c1cc98732137f0f15dd4363f3efd2315579c3f10d9fbddfed7dc0"
+    },
+    "run_qualification_02.py": {
+      "bytes": 4680,
+      "sha256": "3cd783fffd98616cacb6472fb878bbee17165b00f684be30582a04dd766c2642"
+    },
+    "run_qualified.py": {
+      "bytes": 5414,
+      "sha256": "39168e3083c22b295626bbfe49ce5edea921ed26303003fb44c47d3698e243ad"
+    },
+    "run_source_probes.py": {
+      "bytes": 3342,
+      "sha256": "7175588aabcca158d564a4f4fc7fc554ec379a505263b5c912ba893b3ca9df2a"
+    },
+    "run_withdrawal_final.py": {
+      "bytes": 3616,
+      "sha256": "1963584947253f77ed5ccf544035398aa6046dc9bdee57d028e96f5922a5d816"
+    },
+    "source-manifest.json": {
+      "bytes": 60279,
+      "sha256": "e34dae782e1b070b3b4c80ed0dab7b03f9a9c2c7c2584725f8c041651c4b41d1"
+    },
+    "source-probes-pg.txt": {
+      "bytes": 1105,
+      "sha256": "fdfbf7f24a4b3085578f74e515cf528075ebbc00dd9c639129d07eff7a9b4217"
+    },
+    "source-probes-result.json": {
+      "bytes": 29561,
+      "sha256": "ed69f176e365924e2193eb62e4e27110a1d407347d057537f67569336e0c5dc5"
+    },
+    "source_probes.py": {
+      "bytes": 6082,
+      "sha256": "03d478619e07889714737463110d6361663a644b6e39b86b250d24f35e2fdcc2"
+    },
+    "withdrawal-final-pg.txt": {
+      "bytes": 6651,
+      "sha256": "d0ea29fab60d84a5269b29fccb2d244ed6cd9042d762676485d9983622554969"
+    },
+    "withdrawal-final-result.json": {
+      "bytes": 30676,
+      "sha256": "5335187f60872dd0827e454dab275f4ef7965ca87f786c69f34a2357f5fb5e65"
+    }
+  },
+  "final_source_bindings": "All 45 candidate source digests match qualified-pg-result.json and source-manifest.json.",
+  "format": "correction-anchor-maker-evidence/v1",
+  "historical_runs": [
+    {
+      "errors": 1,
+      "failures": 0,
+      "methods": 3,
+      "own_runtime_source_resolution": [],
+      "result": "baseline-result.json"
+    },
+    {
+      "errors": 0,
+      "failures": 0,
+      "methods": 48,
+      "own_runtime_source_resolution": [
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+          "retained_paths": [
+            "files/packages/spine/notify/compose.py",
+            "history/final-48/packages/spine/notify/compose.py",
+            "history/freeze-50/packages/spine/notify/compose.py",
+            "history/qualification-01/packages/spine/notify/compose.py",
+            "history/qualification-02/packages/spine/notify/compose.py",
+            "history/withdrawal-final-26/packages/spine/notify/compose.py"
+          ],
+          "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+          "retained_paths": [
+            "files/packages/spine/criteria/people.py",
+            "history/final-48/packages/spine/criteria/people.py",
+            "history/freeze-50/packages/spine/criteria/people.py",
+            "history/qualification-01/packages/spine/criteria/people.py",
+            "history/qualification-02/packages/spine/criteria/people.py",
+            "history/withdrawal-final-26/packages/spine/criteria/people.py"
+          ],
+          "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+          "retained_paths": [
+            "history/final-48/packages/spine/notify/confession.py",
+            "history/withdrawal-final-26/packages/spine/notify/confession.py"
+          ],
+          "sha256": "242b9649e4dffde7f26da90df963a28ab21e9dc563701344d88c50e039b25119"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+          "retained_paths": [
+            "files/packages/spine/notify/send.py",
+            "history/final-48/packages/spine/notify/send.py",
+            "history/freeze-50/packages/spine/notify/send.py",
+            "history/qualification-01/packages/spine/notify/send.py",
+            "history/qualification-02/packages/spine/notify/send.py",
+            "history/withdrawal-final-26/packages/spine/notify/send.py"
+          ],
+          "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+          "retained_paths": [
+            "history/final-48/packages/spine/correction_origin.py",
+            "history/qualification-01/packages/spine/correction_origin.py",
+            "history/qualification-02/packages/spine/correction_origin.py"
+          ],
+          "sha256": "931fe382c8b1a0cd44957d48f8f8fd19776209e6e3b49f54b42461c4df7f34e7"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+          "retained_paths": [
+            "history/final-48/packages/spine/tests/test_correction_origin.py",
+            "history/qualification-02/packages/spine/tests/test_correction_origin.py"
+          ],
+          "sha256": "7916232d53f161394eab49d0df2e8eca91fda46e1444a331c20a8b1283fdaa32"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_c1c_uuid_identity.py",
+          "retained_paths": [
+            "files/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/final-48/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/freeze-50/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/withdrawal-final-26/packages/spine/tests/test_c1c_uuid_identity.py"
+          ],
+          "sha256": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+          "retained_paths": [
+            "files/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/final-48/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql"
+          ],
+          "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+        }
+      ],
+      "result": "final-pg-result.json"
+    },
+    {
+      "errors": 0,
+      "failures": 0,
+      "methods": 3,
+      "own_runtime_source_resolution": [
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+          "retained_paths": [
+            "files/packages/spine/notify/compose.py",
+            "history/final-48/packages/spine/notify/compose.py",
+            "history/freeze-50/packages/spine/notify/compose.py",
+            "history/qualification-01/packages/spine/notify/compose.py",
+            "history/qualification-02/packages/spine/notify/compose.py",
+            "history/withdrawal-final-26/packages/spine/notify/compose.py"
+          ],
+          "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+          "retained_paths": [
+            "files/packages/spine/criteria/people.py",
+            "history/final-48/packages/spine/criteria/people.py",
+            "history/freeze-50/packages/spine/criteria/people.py",
+            "history/qualification-01/packages/spine/criteria/people.py",
+            "history/qualification-02/packages/spine/criteria/people.py",
+            "history/withdrawal-final-26/packages/spine/criteria/people.py"
+          ],
+          "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+          "retained_paths": [],
+          "sha256": "60d46f2af1fbcdb63a444451d0fd17021cce040d1de10b61456603933f2bb15f"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+          "retained_paths": [
+            "files/packages/spine/notify/send.py",
+            "history/final-48/packages/spine/notify/send.py",
+            "history/freeze-50/packages/spine/notify/send.py",
+            "history/qualification-01/packages/spine/notify/send.py",
+            "history/qualification-02/packages/spine/notify/send.py",
+            "history/withdrawal-final-26/packages/spine/notify/send.py"
+          ],
+          "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+          "retained_paths": [],
+          "sha256": "fb44a10ff75fcb617bb35c22c4b9f37fc1b4a7db01e99f67dea0bbe386660378"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+          "retained_paths": [
+            "files/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/final-48/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql"
+          ],
+          "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+        }
+      ],
+      "result": "first-candidate-result.json"
+    },
+    {
+      "errors": 0,
+      "failures": 0,
+      "methods": 50,
+      "own_runtime_source_resolution": [
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+          "retained_paths": [
+            "files/packages/spine/notify/compose.py",
+            "history/final-48/packages/spine/notify/compose.py",
+            "history/freeze-50/packages/spine/notify/compose.py",
+            "history/qualification-01/packages/spine/notify/compose.py",
+            "history/qualification-02/packages/spine/notify/compose.py",
+            "history/withdrawal-final-26/packages/spine/notify/compose.py"
+          ],
+          "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+          "retained_paths": [
+            "files/packages/spine/criteria/people.py",
+            "history/final-48/packages/spine/criteria/people.py",
+            "history/freeze-50/packages/spine/criteria/people.py",
+            "history/qualification-01/packages/spine/criteria/people.py",
+            "history/qualification-02/packages/spine/criteria/people.py",
+            "history/withdrawal-final-26/packages/spine/criteria/people.py"
+          ],
+          "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+          "retained_paths": [
+            "history/freeze-50/packages/spine/notify/confession.py",
+            "history/g4-red/packages/spine/notify/confession.py"
+          ],
+          "sha256": "c2ff806b9bda6c6f1b5f5fe581353769b3e72dfff35ecceeca13cae8ba2eddf5"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+          "retained_paths": [
+            "files/packages/spine/notify/send.py",
+            "history/final-48/packages/spine/notify/send.py",
+            "history/freeze-50/packages/spine/notify/send.py",
+            "history/qualification-01/packages/spine/notify/send.py",
+            "history/qualification-02/packages/spine/notify/send.py",
+            "history/withdrawal-final-26/packages/spine/notify/send.py"
+          ],
+          "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+          "retained_paths": [
+            "files/packages/spine/correction_origin.py",
+            "history/freeze-50/packages/spine/correction_origin.py",
+            "history/withdrawal-final-26/packages/spine/correction_origin.py"
+          ],
+          "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+          "retained_paths": [
+            "history/freeze-50/packages/spine/tests/test_correction_origin.py"
+          ],
+          "sha256": "1e450668ac81c0f628f15dceefb7c356ae963f57167f372121de3f9648dedeab"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_c1c_uuid_identity.py",
+          "retained_paths": [
+            "files/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/final-48/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/freeze-50/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/withdrawal-final-26/packages/spine/tests/test_c1c_uuid_identity.py"
+          ],
+          "sha256": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+          "retained_paths": [
+            "files/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/final-48/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql"
+          ],
+          "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+        }
+      ],
+      "result": "freeze-pg-result.json"
+    },
+    {
+      "errors": 0,
+      "failures": 0,
+      "methods": 3,
+      "own_runtime_source_resolution": [
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+          "retained_paths": [
+            "files/packages/spine/notify/compose.py",
+            "history/final-48/packages/spine/notify/compose.py",
+            "history/freeze-50/packages/spine/notify/compose.py",
+            "history/qualification-01/packages/spine/notify/compose.py",
+            "history/qualification-02/packages/spine/notify/compose.py",
+            "history/withdrawal-final-26/packages/spine/notify/compose.py"
+          ],
+          "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+          "retained_paths": [
+            "files/packages/spine/criteria/people.py",
+            "history/final-48/packages/spine/criteria/people.py",
+            "history/freeze-50/packages/spine/criteria/people.py",
+            "history/qualification-01/packages/spine/criteria/people.py",
+            "history/qualification-02/packages/spine/criteria/people.py",
+            "history/withdrawal-final-26/packages/spine/criteria/people.py"
+          ],
+          "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+          "retained_paths": [
+            "files/packages/spine/notify/confession.py"
+          ],
+          "sha256": "6aed44fbd8a7044846949e55ffca5043485c4ebec11e10f375315613301a4918"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+          "retained_paths": [
+            "files/packages/spine/notify/send.py",
+            "history/final-48/packages/spine/notify/send.py",
+            "history/freeze-50/packages/spine/notify/send.py",
+            "history/qualification-01/packages/spine/notify/send.py",
+            "history/qualification-02/packages/spine/notify/send.py",
+            "history/withdrawal-final-26/packages/spine/notify/send.py"
+          ],
+          "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+          "retained_paths": [
+            "files/packages/spine/correction_origin.py",
+            "history/freeze-50/packages/spine/correction_origin.py",
+            "history/withdrawal-final-26/packages/spine/correction_origin.py"
+          ],
+          "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+          "retained_paths": [
+            "files/packages/spine/tests/test_correction_origin.py",
+            "history/g4-red/packages/spine/tests/test_correction_origin.py"
+          ],
+          "sha256": "6abbab38207ec874bf918523dd4b85d74902f6f76f4f3cc7649884aeef61ae75"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_c1c_uuid_identity.py",
+          "retained_paths": [
+            "files/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/final-48/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/freeze-50/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/withdrawal-final-26/packages/spine/tests/test_c1c_uuid_identity.py"
+          ],
+          "sha256": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+          "retained_paths": [
+            "files/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/final-48/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql"
+          ],
+          "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+        }
+      ],
+      "result": "g4-green-pg-result.json"
+    },
+    {
+      "errors": 0,
+      "failures": 6,
+      "methods": 3,
+      "own_runtime_source_resolution": [
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+          "retained_paths": [
+            "files/packages/spine/notify/compose.py",
+            "history/final-48/packages/spine/notify/compose.py",
+            "history/freeze-50/packages/spine/notify/compose.py",
+            "history/qualification-01/packages/spine/notify/compose.py",
+            "history/qualification-02/packages/spine/notify/compose.py",
+            "history/withdrawal-final-26/packages/spine/notify/compose.py"
+          ],
+          "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+          "retained_paths": [
+            "files/packages/spine/criteria/people.py",
+            "history/final-48/packages/spine/criteria/people.py",
+            "history/freeze-50/packages/spine/criteria/people.py",
+            "history/qualification-01/packages/spine/criteria/people.py",
+            "history/qualification-02/packages/spine/criteria/people.py",
+            "history/withdrawal-final-26/packages/spine/criteria/people.py"
+          ],
+          "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+          "retained_paths": [
+            "history/freeze-50/packages/spine/notify/confession.py",
+            "history/g4-red/packages/spine/notify/confession.py"
+          ],
+          "sha256": "c2ff806b9bda6c6f1b5f5fe581353769b3e72dfff35ecceeca13cae8ba2eddf5"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+          "retained_paths": [
+            "files/packages/spine/notify/send.py",
+            "history/final-48/packages/spine/notify/send.py",
+            "history/freeze-50/packages/spine/notify/send.py",
+            "history/qualification-01/packages/spine/notify/send.py",
+            "history/qualification-02/packages/spine/notify/send.py",
+            "history/withdrawal-final-26/packages/spine/notify/send.py"
+          ],
+          "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+          "retained_paths": [
+            "files/packages/spine/correction_origin.py",
+            "history/freeze-50/packages/spine/correction_origin.py",
+            "history/withdrawal-final-26/packages/spine/correction_origin.py"
+          ],
+          "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+          "retained_paths": [
+            "files/packages/spine/tests/test_correction_origin.py",
+            "history/g4-red/packages/spine/tests/test_correction_origin.py"
+          ],
+          "sha256": "6abbab38207ec874bf918523dd4b85d74902f6f76f4f3cc7649884aeef61ae75"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_c1c_uuid_identity.py",
+          "retained_paths": [
+            "files/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/final-48/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/freeze-50/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/withdrawal-final-26/packages/spine/tests/test_c1c_uuid_identity.py"
+          ],
+          "sha256": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+          "retained_paths": [
+            "files/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/final-48/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql"
+          ],
+          "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+        }
+      ],
+      "result": "g4-red-pg-result.json"
+    },
+    {
+      "errors": 0,
+      "failures": 0,
+      "methods": 2,
+      "own_runtime_source_resolution": [
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+          "retained_paths": [
+            "files/packages/spine/notify/compose.py",
+            "history/final-48/packages/spine/notify/compose.py",
+            "history/freeze-50/packages/spine/notify/compose.py",
+            "history/qualification-01/packages/spine/notify/compose.py",
+            "history/qualification-02/packages/spine/notify/compose.py",
+            "history/withdrawal-final-26/packages/spine/notify/compose.py"
+          ],
+          "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+          "retained_paths": [
+            "files/packages/spine/criteria/people.py",
+            "history/final-48/packages/spine/criteria/people.py",
+            "history/freeze-50/packages/spine/criteria/people.py",
+            "history/qualification-01/packages/spine/criteria/people.py",
+            "history/qualification-02/packages/spine/criteria/people.py",
+            "history/withdrawal-final-26/packages/spine/criteria/people.py"
+          ],
+          "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+          "retained_paths": [
+            "history/identity-green/packages/spine/notify/confession.py"
+          ],
+          "sha256": "3a1eb73109dcd3e454d72b059a2de15d3bb5df8e92c9beeb1fee0a1fc14aa9d5"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+          "retained_paths": [
+            "files/packages/spine/notify/send.py",
+            "history/final-48/packages/spine/notify/send.py",
+            "history/freeze-50/packages/spine/notify/send.py",
+            "history/qualification-01/packages/spine/notify/send.py",
+            "history/qualification-02/packages/spine/notify/send.py",
+            "history/withdrawal-final-26/packages/spine/notify/send.py"
+          ],
+          "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+          "retained_paths": [
+            "history/final-48/packages/spine/correction_origin.py",
+            "history/qualification-01/packages/spine/correction_origin.py",
+            "history/qualification-02/packages/spine/correction_origin.py"
+          ],
+          "sha256": "931fe382c8b1a0cd44957d48f8f8fd19776209e6e3b49f54b42461c4df7f34e7"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+          "retained_paths": [
+            "history/final-48/packages/spine/tests/test_correction_origin.py",
+            "history/qualification-02/packages/spine/tests/test_correction_origin.py"
+          ],
+          "sha256": "7916232d53f161394eab49d0df2e8eca91fda46e1444a331c20a8b1283fdaa32"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+          "retained_paths": [
+            "files/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/final-48/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql"
+          ],
+          "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+        }
+      ],
+      "result": "identity-green-result.json"
+    },
+    {
+      "errors": 1,
+      "failures": 1,
+      "methods": 2,
+      "own_runtime_source_resolution": [
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+          "retained_paths": [
+            "files/packages/spine/notify/compose.py",
+            "history/final-48/packages/spine/notify/compose.py",
+            "history/freeze-50/packages/spine/notify/compose.py",
+            "history/qualification-01/packages/spine/notify/compose.py",
+            "history/qualification-02/packages/spine/notify/compose.py",
+            "history/withdrawal-final-26/packages/spine/notify/compose.py"
+          ],
+          "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+          "retained_paths": [
+            "files/packages/spine/criteria/people.py",
+            "history/final-48/packages/spine/criteria/people.py",
+            "history/freeze-50/packages/spine/criteria/people.py",
+            "history/qualification-01/packages/spine/criteria/people.py",
+            "history/qualification-02/packages/spine/criteria/people.py",
+            "history/withdrawal-final-26/packages/spine/criteria/people.py"
+          ],
+          "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+          "retained_paths": [
+            "history/identity-red/packages/spine/notify/confession.py",
+            "history/qualification-01/packages/spine/notify/confession.py",
+            "history/qualification-02/packages/spine/notify/confession.py"
+          ],
+          "sha256": "79380fd932fdb65bc1d5f7271712dea970bf5c17bd9536f61a8d2a21fe7a80f9"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+          "retained_paths": [
+            "files/packages/spine/notify/send.py",
+            "history/final-48/packages/spine/notify/send.py",
+            "history/freeze-50/packages/spine/notify/send.py",
+            "history/qualification-01/packages/spine/notify/send.py",
+            "history/qualification-02/packages/spine/notify/send.py",
+            "history/withdrawal-final-26/packages/spine/notify/send.py"
+          ],
+          "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+          "retained_paths": [
+            "history/final-48/packages/spine/correction_origin.py",
+            "history/qualification-01/packages/spine/correction_origin.py",
+            "history/qualification-02/packages/spine/correction_origin.py"
+          ],
+          "sha256": "931fe382c8b1a0cd44957d48f8f8fd19776209e6e3b49f54b42461c4df7f34e7"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+          "retained_paths": [
+            "history/final-48/packages/spine/tests/test_correction_origin.py",
+            "history/qualification-02/packages/spine/tests/test_correction_origin.py"
+          ],
+          "sha256": "7916232d53f161394eab49d0df2e8eca91fda46e1444a331c20a8b1283fdaa32"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+          "retained_paths": [
+            "files/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/final-48/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql"
+          ],
+          "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+        }
+      ],
+      "result": "identity-red-result.json"
+    },
+    {
+      "errors": 2,
+      "failures": 0,
+      "methods": 34,
+      "own_runtime_source_resolution": [
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+          "retained_paths": [
+            "files/packages/spine/notify/compose.py",
+            "history/final-48/packages/spine/notify/compose.py",
+            "history/freeze-50/packages/spine/notify/compose.py",
+            "history/qualification-01/packages/spine/notify/compose.py",
+            "history/qualification-02/packages/spine/notify/compose.py",
+            "history/withdrawal-final-26/packages/spine/notify/compose.py"
+          ],
+          "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+          "retained_paths": [
+            "files/packages/spine/criteria/people.py",
+            "history/final-48/packages/spine/criteria/people.py",
+            "history/freeze-50/packages/spine/criteria/people.py",
+            "history/qualification-01/packages/spine/criteria/people.py",
+            "history/qualification-02/packages/spine/criteria/people.py",
+            "history/withdrawal-final-26/packages/spine/criteria/people.py"
+          ],
+          "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+          "retained_paths": [
+            "history/identity-red/packages/spine/notify/confession.py",
+            "history/qualification-01/packages/spine/notify/confession.py",
+            "history/qualification-02/packages/spine/notify/confession.py"
+          ],
+          "sha256": "79380fd932fdb65bc1d5f7271712dea970bf5c17bd9536f61a8d2a21fe7a80f9"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+          "retained_paths": [
+            "files/packages/spine/notify/send.py",
+            "history/final-48/packages/spine/notify/send.py",
+            "history/freeze-50/packages/spine/notify/send.py",
+            "history/qualification-01/packages/spine/notify/send.py",
+            "history/qualification-02/packages/spine/notify/send.py",
+            "history/withdrawal-final-26/packages/spine/notify/send.py"
+          ],
+          "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+          "retained_paths": [
+            "history/final-48/packages/spine/correction_origin.py",
+            "history/qualification-01/packages/spine/correction_origin.py",
+            "history/qualification-02/packages/spine/correction_origin.py"
+          ],
+          "sha256": "931fe382c8b1a0cd44957d48f8f8fd19776209e6e3b49f54b42461c4df7f34e7"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+          "retained_paths": [
+            "history/qualification-01/packages/spine/tests/test_correction_origin.py"
+          ],
+          "sha256": "025a9416aefd7f9b911234cc5d712b83590678dac9d0e05d9e1835dd83448131"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+          "retained_paths": [
+            "files/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/final-48/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql"
+          ],
+          "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+        }
+      ],
+      "result": "qualification-01-result.json"
+    },
+    {
+      "errors": 0,
+      "failures": 0,
+      "methods": 40,
+      "own_runtime_source_resolution": [
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+          "retained_paths": [
+            "files/packages/spine/notify/compose.py",
+            "history/final-48/packages/spine/notify/compose.py",
+            "history/freeze-50/packages/spine/notify/compose.py",
+            "history/qualification-01/packages/spine/notify/compose.py",
+            "history/qualification-02/packages/spine/notify/compose.py",
+            "history/withdrawal-final-26/packages/spine/notify/compose.py"
+          ],
+          "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+          "retained_paths": [
+            "files/packages/spine/criteria/people.py",
+            "history/final-48/packages/spine/criteria/people.py",
+            "history/freeze-50/packages/spine/criteria/people.py",
+            "history/qualification-01/packages/spine/criteria/people.py",
+            "history/qualification-02/packages/spine/criteria/people.py",
+            "history/withdrawal-final-26/packages/spine/criteria/people.py"
+          ],
+          "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+          "retained_paths": [
+            "history/identity-red/packages/spine/notify/confession.py",
+            "history/qualification-01/packages/spine/notify/confession.py",
+            "history/qualification-02/packages/spine/notify/confession.py"
+          ],
+          "sha256": "79380fd932fdb65bc1d5f7271712dea970bf5c17bd9536f61a8d2a21fe7a80f9"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+          "retained_paths": [
+            "files/packages/spine/notify/send.py",
+            "history/final-48/packages/spine/notify/send.py",
+            "history/freeze-50/packages/spine/notify/send.py",
+            "history/qualification-01/packages/spine/notify/send.py",
+            "history/qualification-02/packages/spine/notify/send.py",
+            "history/withdrawal-final-26/packages/spine/notify/send.py"
+          ],
+          "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+          "retained_paths": [
+            "history/final-48/packages/spine/correction_origin.py",
+            "history/qualification-01/packages/spine/correction_origin.py",
+            "history/qualification-02/packages/spine/correction_origin.py"
+          ],
+          "sha256": "931fe382c8b1a0cd44957d48f8f8fd19776209e6e3b49f54b42461c4df7f34e7"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+          "retained_paths": [
+            "history/final-48/packages/spine/tests/test_correction_origin.py",
+            "history/qualification-02/packages/spine/tests/test_correction_origin.py"
+          ],
+          "sha256": "7916232d53f161394eab49d0df2e8eca91fda46e1444a331c20a8b1283fdaa32"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+          "retained_paths": [
+            "files/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/final-48/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql"
+          ],
+          "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+        }
+      ],
+      "result": "qualification-02-result.json"
+    },
+    {
+      "errors": 0,
+      "failures": 0,
+      "methods": 53,
+      "own_runtime_source_resolution": [
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+          "retained_paths": [
+            "files/packages/spine/notify/compose.py",
+            "history/final-48/packages/spine/notify/compose.py",
+            "history/freeze-50/packages/spine/notify/compose.py",
+            "history/qualification-01/packages/spine/notify/compose.py",
+            "history/qualification-02/packages/spine/notify/compose.py",
+            "history/withdrawal-final-26/packages/spine/notify/compose.py"
+          ],
+          "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+          "retained_paths": [
+            "files/packages/spine/criteria/people.py",
+            "history/final-48/packages/spine/criteria/people.py",
+            "history/freeze-50/packages/spine/criteria/people.py",
+            "history/qualification-01/packages/spine/criteria/people.py",
+            "history/qualification-02/packages/spine/criteria/people.py",
+            "history/withdrawal-final-26/packages/spine/criteria/people.py"
+          ],
+          "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+          "retained_paths": [
+            "files/packages/spine/notify/confession.py"
+          ],
+          "sha256": "6aed44fbd8a7044846949e55ffca5043485c4ebec11e10f375315613301a4918"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+          "retained_paths": [
+            "files/packages/spine/notify/send.py",
+            "history/final-48/packages/spine/notify/send.py",
+            "history/freeze-50/packages/spine/notify/send.py",
+            "history/qualification-01/packages/spine/notify/send.py",
+            "history/qualification-02/packages/spine/notify/send.py",
+            "history/withdrawal-final-26/packages/spine/notify/send.py"
+          ],
+          "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+          "retained_paths": [
+            "files/packages/spine/correction_origin.py",
+            "history/freeze-50/packages/spine/correction_origin.py",
+            "history/withdrawal-final-26/packages/spine/correction_origin.py"
+          ],
+          "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+          "retained_paths": [
+            "files/packages/spine/tests/test_correction_origin.py",
+            "history/g4-red/packages/spine/tests/test_correction_origin.py"
+          ],
+          "sha256": "6abbab38207ec874bf918523dd4b85d74902f6f76f4f3cc7649884aeef61ae75"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_c1c_uuid_identity.py",
+          "retained_paths": [
+            "files/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/final-48/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/freeze-50/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/withdrawal-final-26/packages/spine/tests/test_c1c_uuid_identity.py"
+          ],
+          "sha256": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+          "retained_paths": [
+            "files/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/final-48/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql"
+          ],
+          "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+        }
+      ],
+      "result": "qualified-pg-result.json"
+    },
+    {
+      "errors": 0,
+      "failures": 0,
+      "methods": 4,
+      "own_runtime_source_resolution": [],
+      "result": "source-probes-result.json"
+    },
+    {
+      "errors": 0,
+      "failures": 0,
+      "methods": 26,
+      "own_runtime_source_resolution": [
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+          "retained_paths": [
+            "files/packages/spine/notify/compose.py",
+            "history/final-48/packages/spine/notify/compose.py",
+            "history/freeze-50/packages/spine/notify/compose.py",
+            "history/qualification-01/packages/spine/notify/compose.py",
+            "history/qualification-02/packages/spine/notify/compose.py",
+            "history/withdrawal-final-26/packages/spine/notify/compose.py"
+          ],
+          "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+          "retained_paths": [
+            "files/packages/spine/criteria/people.py",
+            "history/final-48/packages/spine/criteria/people.py",
+            "history/freeze-50/packages/spine/criteria/people.py",
+            "history/qualification-01/packages/spine/criteria/people.py",
+            "history/qualification-02/packages/spine/criteria/people.py",
+            "history/withdrawal-final-26/packages/spine/criteria/people.py"
+          ],
+          "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+          "retained_paths": [
+            "history/final-48/packages/spine/notify/confession.py",
+            "history/withdrawal-final-26/packages/spine/notify/confession.py"
+          ],
+          "sha256": "242b9649e4dffde7f26da90df963a28ab21e9dc563701344d88c50e039b25119"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+          "retained_paths": [
+            "files/packages/spine/notify/send.py",
+            "history/final-48/packages/spine/notify/send.py",
+            "history/freeze-50/packages/spine/notify/send.py",
+            "history/qualification-01/packages/spine/notify/send.py",
+            "history/qualification-02/packages/spine/notify/send.py",
+            "history/withdrawal-final-26/packages/spine/notify/send.py"
+          ],
+          "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+          "retained_paths": [
+            "files/packages/spine/correction_origin.py",
+            "history/freeze-50/packages/spine/correction_origin.py",
+            "history/withdrawal-final-26/packages/spine/correction_origin.py"
+          ],
+          "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+          "retained_paths": [
+            "history/withdrawal-final-26/packages/spine/tests/test_correction_origin.py"
+          ],
+          "sha256": "9c7e7ee09248f8830ec6b9a32bf96a502a9954e6b1ad395e6dbc4372161336d3"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_c1c_uuid_identity.py",
+          "retained_paths": [
+            "files/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/final-48/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/freeze-50/packages/spine/tests/test_c1c_uuid_identity.py",
+            "history/withdrawal-final-26/packages/spine/tests/test_c1c_uuid_identity.py"
+          ],
+          "sha256": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b"
+        },
+        {
+          "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+          "retained_paths": [
+            "files/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/final-48/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/freeze-50/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-01/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/qualification-02/db/migrations/0127_correction_snapshot_origin.sql",
+            "history/withdrawal-final-26/db/migrations/0127_correction_snapshot_origin.sql"
+          ],
+          "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+        }
+      ],
+      "result": "withdrawal-final-result.json"
+    }
+  ],
+  "historical_source_unavailability": [
+    {
+      "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+      "result": "first-candidate-result.json",
+      "sha256": "60d46f2af1fbcdb63a444451d0fd17021cce040d1de10b61456603933f2bb15f"
+    },
+    {
+      "original_recorded_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+      "result": "first-candidate-result.json",
+      "sha256": "fb44a10ff75fcb617bb35c22c4b9f37fc1b4a7db01e99f67dea0bbe386660378"
+    }
+  ],
+  "status": "Frozen maker evidence, not independent acceptance or enacted authority.",
+  "test_count": "53 selected final methods: 28 origin + 2 UUID + 17 confession compatibility + 6 notice action review. Repeated runs overlap."
+}

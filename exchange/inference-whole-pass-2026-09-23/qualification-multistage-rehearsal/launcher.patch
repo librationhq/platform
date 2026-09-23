@@ -1,0 +1,50 @@
+--- exchange/inference-qualification-store-2026-09-19/rehearsal/run_db-enabled.py
++++ exchange/inference-whole-pass-2026-09-23/qualification-multistage-rehearsal/run_db.py
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION-enabled.json'
+-SELECTION_SHA = '4f14a50c9e6ce9626c9508d201f9919cbd8e73acbe2e008735bed3c5f37d7a5d'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = '59d5f3c3f6496b9581943b4df79b02283adf218128d7668c3afa765d67016949'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -73,8 +73,8 @@
+         raise RuntimeError('Exact reviewed schema recipe differs.')
+     sql = [bind(item) for item in sql_map]
+     if (len(imports) != 13 or len(sql) != 134 or prep['module_count'] != 13
+-            or prep['schema_count'] != 134 or len(prep['test_ids']) != 10
+-            or len(set(prep['test_ids'])) != 10 or selection['test_ids'] != prep['test_ids']
++            or prep['schema_count'] != 134 or len(prep['test_ids']) != 14
++            or len(set(prep['test_ids'])) != 14 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+@@ -246,14 +246,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact ten identities.')
++            raise RuntimeError('Discovered tests differ from the exact fourteen identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 10 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 14 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}
+@@ -315,7 +315,7 @@
+         raise SystemExit('External runner and passed-preflight-result SHA256 pins are required.')
+     snapshot(__file__, args[1])
+     selection = json.loads(snapshot(SELECTION, SELECTION_SHA))
+-    if selection['execution_enabled'] is not True or len(selection['required_reviews']) != 2:
++    if selection['execution_enabled'] is not True or len(selection['required_reviews']) != 3:
+         raise SystemExit('UNEXECUTABLE PREPARATION: bind independent source and launcher reviews in a reviewed successor.')
+     for item in selection['required_reviews']:
+         snapshot(ROOT / item['path'], item['sha256'])

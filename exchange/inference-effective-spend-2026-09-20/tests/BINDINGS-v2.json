@@ -1,0 +1,97 @@
+{
+  "status": "T0 frozen finite test preparation; target/SQL/runtime unexecuted; independent review/instrument/outcome required",
+  "preparation": {
+    "path": "exchange/inference-effective-spend-2026-09-20/tests/PREPARATION-v2.json",
+    "bytes": 91343,
+    "sha256": "7e8777cc19d5538d077aa7b6f992531c1a8d56e3ba6f7e26dfda5189f4b798b5"
+  },
+  "source_binding": {
+    "path": "exchange/inference-effective-spend-2026-09-20/BINDINGS.json",
+    "bytes": 8838,
+    "sha256": "b22a440668ffcbced71dfc9ca2dc9b186089e2a24ae23a718dfb4d014e53eb0c"
+  },
+  "source_review": {
+    "path": "exchange/inference-effective-spend-2026-09-20/SOURCE-REVIEW.md",
+    "bytes": 13761,
+    "sha256": "ee7cd528e71f2f8d6de207919a9ac5a58dfac8a3921a24f6198bfdc34d59a6fc"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/tests/PREPARATION-v2.json",
+    "bytes": 86800,
+    "sha256": "f81c907201efd9b72b1a3c66ab98b0546c5ae00f8bc20f31ac45160f16f3c18f"
+  },
+  "base_binding": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/tests/BINDINGS-v2.json",
+    "bytes": 1819,
+    "sha256": "03556252f948e0e727d00950db975b67169c3d6c3f511edba4128d0cdbfcfdfa"
+  },
+  "passed_base_outcome": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/rehearsal-v2/OUTCOME-run01.md",
+    "bytes": 9967,
+    "sha256": "65740a4a30510a6117147fdda3bae2e5627690e1fb3a3e89d11cc0a20c7b3b4e"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/test_effective.py",
+      "bytes": 28202,
+      "sha256": "0da3707568b35faf75f1790ec77f6f3af359d53cefb2b83c18c6af7b84d4bbc1"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/legacy-bootstrap-v2.sql",
+      "bytes": 18247,
+      "sha256": "00c67c083158044df47a95f2741dff151ae29a5f678efb904669e23c46a91a83"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/fixture.sql",
+      "bytes": 1961,
+      "sha256": "0cc21e0670862ac89c7eeb40bdd0b5045126b78fa351bcdaaa59e29d90798ce4"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/wire_fixture.py",
+      "bytes": 18044,
+      "sha256": "0d2d25e993ff0ae9fc5bbe34ccb4a45f363c782b13e891bd7ee6bc2d3941b56f"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/wire_fixture.py.patch",
+      "bytes": 4192,
+      "sha256": "33bd241033b4e90c1bdaa131b66315f4406e170efdfd727cf1ce4f0c568bffdb"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/README-v2.md",
+      "bytes": 11046,
+      "sha256": "042bc9efbdd2838371c08eba42f0b93510b53de1d37f0652dadda41c8ee4fe22"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/legacy-bootstrap-v2.patch",
+      "bytes": 4266,
+      "sha256": "a4dceb53b3475efe866d9cf7bf7c77746d9ccf72657c9d2d07ce0ef16fd3522d"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/CORRECTION-v2.md",
+      "bytes": 2593,
+      "sha256": "ea972e62ca0d28376e648c7d3d772625a1fa868e91150ff37dd2843560b76197"
+    }
+  ],
+  "module_count": 45,
+  "empty_package_count": 4,
+  "schema_count": 149,
+  "test_count": 28,
+  "original22_module_bytes_and_method_ASTs_exact": true,
+  "disclosed_base_changes": [
+    "one existing spend module replaced",
+    "legacy-bootstrap SQL inserted after actual acceptance144 before terminal schema",
+    "three whole module aliases and two tail SQL inputs added"
+  ],
+  "target_imports_or_execution": false,
+  "preserved_v1_preparation": {
+    "path": "exchange/inference-effective-spend-2026-09-20/tests/PREPARATION.json",
+    "bytes": 90139,
+    "sha256": "7d3037abd0dae1100cf66ed93b7e6f7f096dd0414e97eb5eeb1841b17e70421a"
+  },
+  "preserved_v1_binding": {
+    "path": "exchange/inference-effective-spend-2026-09-20/tests/BINDINGS.json",
+    "bytes": 3058,
+    "sha256": "f1867aecf1a5bd131bf13bf8aff9942973713d1a9e7ad445dc9f54a4ed8eee7d"
+  },
+  "correction": "Only SQL index144 successor adds missing tenant fence and seven LOCAL SQL transaction declarations/admissions. Not Python registry ownership evidence; all45 modules/28 methods/other148SQL unchanged."
+}

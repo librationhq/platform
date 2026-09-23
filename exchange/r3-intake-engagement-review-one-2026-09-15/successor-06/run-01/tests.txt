@@ -1,0 +1,14 @@
+test_01_valid_transfer_and_recovery (independent_probe.IndependentIntake.test_01_valid_transfer_and_recovery) ... ok
+test_02_default_deferred_report_mutation_rolls_back (independent_probe.IndependentIntake.test_02_default_deferred_report_mutation_rolls_back) ... ok
+test_03_immediate_before_destination_refuses_and_preserves_source (independent_probe.IndependentIntake.test_03_immediate_before_destination_refuses_and_preserves_source) ... ok
+test_04_flushed_report_update_cannot_destroy_transfer (independent_probe.IndependentIntake.test_04_flushed_report_update_cannot_destroy_transfer) ... ok
+test_05_flushed_report_delete_cannot_destroy_transfer (independent_probe.IndependentIntake.test_05_flushed_report_delete_cannot_destroy_transfer) ... ok
+test_06_flushed_quarantine_update_cannot_destroy_transfer (independent_probe.IndependentIntake.test_06_flushed_quarantine_update_cannot_destroy_transfer) ... ok
+test_07_flushed_quarantine_delete_cannot_destroy_transfer (independent_probe.IndependentIntake.test_07_flushed_quarantine_delete_cannot_destroy_transfer) ... ok
+test_08_affirmative_is_not_an_extra_burst_exemption (independent_probe.IndependentIntake.test_08_affirmative_is_not_an_extra_burst_exemption) ... ok
+test_09_retry_retains_observation_and_rejects_changed_contact (independent_probe.IndependentIntake.test_09_retry_retains_observation_and_rejects_changed_contact) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 16.310s
+
+OK

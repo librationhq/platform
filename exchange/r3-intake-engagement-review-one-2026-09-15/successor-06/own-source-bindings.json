@@ -1,0 +1,68 @@
+{
+  "packages/spine/api/app.py": {
+    "candidate_path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/api/app.py",
+    "candidate_sha256": "3a548195bfcb493574083a2f8dc9c7e4d0e9245f4005d5567723a22f3e86493d",
+    "original_path": "packages/spine/api/app.py",
+    "original_sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e"
+  },
+  "packages/spine/api/console_api.py": {
+    "candidate_path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/api/console_api.py",
+    "candidate_sha256": "3718e1d62537ea91e87693df8635bf64196302f0810403e40c2b0826498222dd",
+    "original_path": "exchange/console-tenant-units-integration-2026-09-15/files/packages/spine/api/console_api.py",
+    "original_sha256": "001af6a296ab19021011b083487a1b7211342219814702810e743126f698e830"
+  },
+  "packages/spine/console/quarantine_review.py": {
+    "candidate_path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/console/quarantine_review.py",
+    "candidate_sha256": "3b0986944af37f13af843f885eb47cc639537f5166aa4901880d55e64d3875f5",
+    "original_path": "exchange/overflow-error-classification-2026-09-15/v2/files/packages/spine/console/quarantine_review.py",
+    "original_sha256": "09e943ed76908ddd8f88b6948d5315587d7261eadc934f77dffc64e49385e2eb"
+  },
+  "packages/spine/intake/damper.py": {
+    "candidate_path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/damper.py",
+    "candidate_sha256": "02733c6964451e59e1eca0719d62996460c6ae6caa414c92e019625df36f904d",
+    "original_path": "exchange/overflow-error-classification-2026-09-15/files/packages/spine/intake/damper.py",
+    "original_sha256": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039"
+  },
+  "packages/spine/intake/intake.py": {
+    "candidate_path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/intake.py",
+    "candidate_sha256": "a158dfda4f57125a4141060d305657b0d28c8acad9be3cea768fc8e49ad371e7",
+    "original_path": "packages/spine/intake/intake.py",
+    "original_sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844"
+  },
+  "packages/spine/intake/receipt_intake.py": {
+    "candidate_path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/receipt_intake.py",
+    "candidate_sha256": "cd5870fa319c5dec23078ca5b9d238176cd0794382596801fb2bf999e20c8a2f",
+    "original_path": null,
+    "original_sha256": null
+  },
+  "packages/spine/intake/worker.py": {
+    "candidate_path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/worker.py",
+    "candidate_sha256": "e6342a6f5b68055b2d8966094d775e5199544de51406ee0528c28dc75eebaad4",
+    "original_path": "packages/spine/intake/worker.py",
+    "original_sha256": "d9e504c85decadd2af58825673c0deea66c1a9a0bb5f03bd3fda9571cab9be4c"
+  },
+  "packages/spine/route/apply.py": {
+    "candidate_path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/route/apply.py",
+    "candidate_sha256": "63347bade82e74710c81c2402c8474754909d460752541ac085ecf7540d13bd6",
+    "original_path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/route/apply.py",
+    "original_sha256": "e6f1e2d9ad3b8c63d9bf1e5401399b1dfa5283e74cd01e66da8d6b2272d92ac5"
+  },
+  "packages/spine/tests/test_receipt_intake.py": {
+    "candidate_path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/tests/test_receipt_intake.py",
+    "candidate_sha256": "bf0e8148e83039f684d81a432cb55f514be0c419bbb7ff9d2ed09485fb55ecc8",
+    "original_path": null,
+    "original_sha256": null
+  },
+  "packages/spine/triage/release.py": {
+    "candidate_path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/triage/release.py",
+    "candidate_sha256": "9a9c085fbd9ca107c4fe0cb3300b2b38f7a2006d6ec9ef22b5d56da285a0ec05",
+    "original_path": "packages/spine/triage/release.py",
+    "original_sha256": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5"
+  },
+  "prospective/receipt_engagement.sql": {
+    "candidate_path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+    "candidate_sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5",
+    "original_path": null,
+    "original_sha256": null
+  }
+}

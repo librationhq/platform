@@ -1,0 +1,40 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-signin-focus-review-2026-09-15/run02/web
+
+stdout | src/SigninFocus.test.tsx > keeps meaningful focus when successful button sign-in removes the submitting form
+SIGNIN_FOCUS_OBSERVATION {"mode":"button","activeTag":"BODY","activeId":"","activeIsBody":true,"statusConnected":true,"formConnected":false,"status":"Signed in as Fictional sign-in reviewer.Reporting with your member session.","requests":3}
+
+stdout | src/SigninFocus.test.tsx > keeps meaningful focus when successful form-from-password sign-in removes the submitting form
+SIGNIN_FOCUS_OBSERVATION {"mode":"form-from-password","activeTag":"BODY","activeId":"","activeIsBody":true,"statusConnected":true,"formConnected":false,"status":"Signed in as Fictional sign-in reviewer.Reporting with your member session.","requests":3}
+
+ × src/SigninFocus.test.tsx > keeps meaningful focus when successful button sign-in removes the submitting form 122ms
+   → expected <body><div>…(2)</div></body> not to be <body><div>…(2)</div></body> // Object.is equality
+ × src/SigninFocus.test.tsx > keeps meaningful focus when successful form-from-password sign-in removes the submitting form 26ms
+   → expected <body><div>…(2)</div></body> not to be <body><div>…(2)</div></body> // Object.is equality
+ ✓ src/SigninFocus.test.tsx > keeps an unconfirmed credential response truthful and its sign-in form usable 27ms
+ ✓ src/SigninFocus.test.tsx > does not infer a member session from login success when context is unavailable 21ms
+ ✓ src/SigninFocus.test.tsx > does not steal a later deliberate focus choice when sign-in ends in success 23ms
+ ✓ src/SigninFocus.test.tsx > does not steal a later deliberate focus choice when sign-in ends in failure 22ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/SigninFocus.test.tsx > keeps meaningful focus when successful button sign-in removes the submitting form
+ FAIL  src/SigninFocus.test.tsx > keeps meaningful focus when successful form-from-password sign-in removes the submitting form
+AssertionError: expected <body><div>…(2)</div></body> not to be <body><div>…(2)</div></body> // Object.is equality
+ ❯ src/SigninFocus.test.tsx:79:38
+     77|   // Deliberately leave the repair target open: BODY after removal is …
+     78|   // failure; a later successor can select an appropriate persistent t…
+     79|   expect(document.activeElement).not.toBe(document.body)
+       |                                      ^
+     80|   expect(document.activeElement?.isConnected).toBe(true)
+     81| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+   Start at  21:39:56
+   Duration  931ms (transform 39ms, setup 0ms, import 123ms, tests 243ms, environment 489ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-signin-focus-review-2026-09-15/run02/vitest.json

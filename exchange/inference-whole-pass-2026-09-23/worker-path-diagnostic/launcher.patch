@@ -1,0 +1,107 @@
+--- exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v4/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/worker-path-diagnostic/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED first28 whole-worker/cleanup qualification with an outer profile guard."""
++"""DISABLED passive worker-path diagnostic; original assertions and deadlines unchanged."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '39d23a1a5ab29f2d532cd1f3307eb809789fbb3c2c647b4f518500cc4f251329'
++SELECTION_SHA = 'f1bd6f0dac429ba71969f703bfabea8eefb61194349fe507e3ed3ad27ff17dc8'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -91,6 +91,8 @@
+             or hashlib.sha256(json.dumps(prep['required_selected_modules'],sort_keys=True,separators=(',',':')).encode()).hexdigest() != prep['module_inventory_sha256']):
+         raise RuntimeError('The exact whole-worker sources or SQL composition differ.')
+     sql = [bind(item) for item in sql_map]
++    if selection['diagnostic_test_ids'] != ['inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once']:
++        raise RuntimeError('The exact single unchanged diagnostic method differs.')
+     if (len(imports) != 81 or len(sql) != 160 or prep['module_count'] != 81
+             or prep['schema_count'] != 160 or len(prep['test_ids']) != 28 or prep['method_count'] != 28
+             or len(set(prep['test_ids'])) != 28
+@@ -277,7 +279,55 @@
+             if event == 'call' and frame.f_code in forbidden:
+                 record['forbidden_calls'].append(forbidden[frame.f_code])
+                 raise RuntimeError('Outside selected whole-worker scope: ' + forbidden[frame.f_code])
+-        guard = call_guard
++        composition = sys.modules['inference_dispatch_composition']
++        diagnostic_codes = {fn.__code__: fn.__qualname__ for fn in
++            (pipeline.run_pipeline, pipeline._start_pass, pipeline._run_captured_pass,
++             pipeline._run_captured_round, pipeline._collect_durable_stage,
++             pipeline._land_the_card, pipeline._seal_pipeline,
++             composition.dispatch_fictional_attempt, composition._Flight._owned,
++             composition._DeadlineConnection.open)}
++        record['worker_path_diagnostic'] = []
++        record['diagnostic_overflow'] = False
++        # Passive bounded primitive observations. No product calls, replacement,
++        # state mutation, waits, exception injection or raw prompt/output capture.
++        forbidden_guard = call_guard
++        def diagnostic_guard(frame, event, value):
++            forbidden_guard(frame, event, value)
++            name = diagnostic_codes.get(frame.f_code)
++            if name is None or event not in ('call', 'return'):
++                return
++            if len(record['worker_path_diagnostic']) >= 512:
++                record['diagnostic_overflow'] = True
++                return
++            local = frame.f_locals
++            row = {'function': name, 'event': event, 'at': time.monotonic()}
++            if type(local.get('step')) is str:
++                row['step'] = local['step']
++            if type(local.get('steps')) is list:
++                row['steps'] = local['steps'][:8]
++            state = local.get('state')
++            if state is not None:
++                row['pass_started_at'] = state.started_at
++            flight = local.get('self')
++            if type(flight) is composition._Flight:
++                row['stage'] = flight.manifest.scope.stage
++            operation = local.get('operation')
++            if type(operation) is types.FunctionType:
++                row['operation'] = operation.__qualname__
++            if event == 'return':
++                if type(value) is bool:
++                    row['returned_bool'] = value
++                elif type(value) is dict:
++                    for key in ('route','landed','current','source_status'):
++                        v = value.get(key)
++                        if v is None or type(v) in (str,bool):
++                            row[key] = v
++                    for key in ('degraded','causes','recovery_attempt_ids'):
++                        v = value.get(key)
++                        if type(v) in (list,tuple) and all(type(s) is str for s in v):
++                            row[key] = list(v[:8])
++            record['worker_path_diagnostic'].append(row)
++        guard = diagnostic_guard
+         guard_code = guard.__code__
+         record['call_guard_origin'] = {'filename': guard_code.co_filename,
+             'first_line': guard_code.co_firstlineno, 'runner_sha256': runner_sha,
+@@ -287,11 +337,11 @@
+         test.configure(admin_dsn=f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+             app_dsn=f"postgresql://{selection['app_username']}:{selection['app_password']}@127.0.0.1:{port}/postgres?connect_timeout=3",
+             instrument_profile_guard=guard)
+-        suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromModule(sys.modules[name])
+-            for name in selection['test_modules'])
++        suite = unittest.TestSuite(test.WholePassContracts(identity.rsplit('.',1)[1])
++            for identity in selection['diagnostic_test_ids'])
+         def ids(value):
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+-        expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
++        expected, actual = sorted(selection['diagnostic_test_ids']), sorted(ids(suite))
+         if actual != expected:
+             raise RuntimeError('Discovered tests differ from the exact selected identities.')
+         record['test_ids'] = actual
+@@ -300,7 +350,7 @@
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == len(selection['test_ids']) and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == len(selection['diagnostic_test_ids']) and not record['diagnostic_overflow'] and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}

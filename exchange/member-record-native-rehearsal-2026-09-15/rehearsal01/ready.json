@@ -1,0 +1,40 @@
+{
+  "run_id": "250776b4-9dba-4732-a9ea-6f9cf780154f",
+  "url": "http://127.0.0.1:53568/",
+  "window_seconds": 480,
+  "ready_unix": 1789489946.692412,
+  "stop_file": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-native-rehearsal-2026-09-15/rehearsal01/STOP",
+  "fictional_fixture": {
+    "tenant": "cc5f06ea-15f9-4295-9f74-46264f214681",
+    "password": "fictional-member-password",
+    "members": {
+      "alpha": {
+        "handle": "fictional-alpha",
+        "id": "34ae7ed3-e008-4b6d-923b-a9dc3d9e4891"
+      },
+      "beta": {
+        "handle": "fictional-beta",
+        "id": "bb69a7cf-f4fa-4bba-b0b2-bb03c1c624bc"
+      },
+      "session": {
+        "handle": "fictional-session",
+        "id": "d13a1511-4284-49d5-b3de-db182d29969b"
+      },
+      "notice": {
+        "handle": "fictional-notice",
+        "id": "0f536510-fad8-4e90-85dc-5f6b92d8fb7d"
+      },
+      "notice_other": {
+        "handle": "fictional-notice_other",
+        "id": "87683c79-5320-4f6c-8ffe-f9161ed865d4"
+      }
+    },
+    "notices": {
+      "shared": "837167c8-ba3b-40fb-923b-4bf2937bc1ab",
+      "corrupt": "301a535b-9fed-45bd-aac2-88f63d8e2038",
+      "other_only": "c7998cd6-a687-4c00-8be6-b516cb5dc30d"
+    }
+  },
+  "start": "Unverified reporting in an isolated native browser context",
+  "limits": "No TLS/cookie override, external calls, real data or AT qualification; inspect unchanged native behavior"
+}

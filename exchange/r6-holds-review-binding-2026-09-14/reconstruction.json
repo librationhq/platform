@@ -1,0 +1,8 @@
+{
+  "targets": 31,
+  "own_delta_targets": 8,
+  "patch_exit_code": 0,
+  "all_reconstructed_hashes_match": true,
+  "frozen_originals_verified": 21,
+  "temporary_reconstruction_removed": true
+}

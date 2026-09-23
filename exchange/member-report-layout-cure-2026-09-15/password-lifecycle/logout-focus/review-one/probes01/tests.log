@@ -1,0 +1,16 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/review-one/web
+
+ ✓ src/ReviewerLogoutFocus.test.tsx > clears the held draft on deliberate logout and never restores its editing focus 123ms
+ ✓ src/ReviewerLogoutFocus.test.tsx > retains the same focus target through immediately resolved batched logout and context reads 19ms
+ ✓ src/ReviewerLogoutFocus.test.tsx > does not move focus merely because an external caller starts and completes logout 19ms
+ ✓ src/ReviewerLogoutFocus.test.tsx > does not reclaim focus or read context when a pending logout finishes after route unmount 14ms
+ ✓ src/ReviewerLogoutFocus.test.tsx > keeps a later control focused after owner disposal and ignored late logout completion 18ms
+ ✓ src/ReviewerLogoutFocus.test.tsx > preserves ordinary credential typing and clears on disclosure close after an unconfirmed logout 18ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  21:18:16
+   Duration  888ms (transform 40ms, setup 0ms, import 121ms, tests 211ms, environment 480ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/review-one/probes01/vitest.json

@@ -1,0 +1,9 @@
+{
+  "basis": "Offline lexical characterization only; this fictional string is not an admitted or clinically adjudicated corpus case.",
+  "instrument": "packages.spine.intake.tripwire.tripwire_hit(text)",
+  "tripwire_version": "v1.5",
+  "text": "I am an adult. I was assaulted last year and was choked during that event. I want support.",
+  "hit": true,
+  "source_sha256": "fc680aedcb127350538fd7c789821c663144680c3e75b88f48d2f06ca460de02",
+  "limit": "A lexical hit does not establish current danger. This capture does not define a replacement classifier or authorize suppression of a current emergency."
+}

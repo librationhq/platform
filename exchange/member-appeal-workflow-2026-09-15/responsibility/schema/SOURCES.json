@@ -1,0 +1,55 @@
+{
+  "maker": "/root/member_record_client_review_two",
+  "scope": "T0/off-cliff unnumbered prospective schema; implementation preparation only",
+  "date": "2026-09-16",
+  "executed_or_self_approved": false,
+  "service_interface_agreed_with_root": true,
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/assessment/REPORT.md",
+      "sha256": "47867716c07b3b660cc539629db7bca270a457151445393407bcd33d3ba4fa93"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/authorization-review/REPORT.md",
+      "sha256": "883a5f535f2e1f89d212663d246733a8182a2d68dc758d2c43fe5b8933cb2aab"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/escalation-review/REPORT.md",
+      "sha256": "acdd61c17c6e5b29d15310af40d2f9b954c2d5dcdefb4cd63dc5114bd62b98e3"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04"
+    },
+    {
+      "path": "db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a"
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    },
+    {
+      "path": "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+      "sha256": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.prospective.sql",
+      "sha256": "93df386e72981d690d5263f535e7f08d8e22b51e1c2cbb09ebd9a7c3d7ed00fe",
+      "bytes": 5026
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/README.md",
+      "sha256": "10e6686a70c9c6e5f2b1dadd2fb8c0c5eb683e7894a3978a3ce875fe6dd4f081",
+      "bytes": 318
+    }
+  ],
+  "constraints": "One append-only ledger/latest view; no permission, storage, staging retention, proof verification or fulfillment claim",
+  "status": "complete source for independent review; no runtime"
+}

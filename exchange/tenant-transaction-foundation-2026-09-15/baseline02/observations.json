@@ -1,0 +1,5 @@
+[
+  {
+    "legacy_guard_accepts_ambient_session_guc": true
+  }
+]

@@ -1,0 +1,57 @@
+{
+  "status": "bounded maker checks only; independent review and browser/API integration owed",
+  "tests": {
+    "passed": 257,
+    "failed": 0,
+    "split": {
+      "HoldsReview.test.tsx": 36,
+      "ReviewConfirm.test.tsx": 18,
+      "SessionPropagation.test.tsx": 1,
+      "SessionPropagationMatrix.test.tsx": 60,
+      "actionResponse.test.tsx": 41,
+      "holdsReview.test.ts": 101
+    },
+    "elapsed_seconds": 7.01
+  },
+  "typecheck": {
+    "exit": 0,
+    "diagnostics": 0
+  },
+  "baseline": {
+    "tests": 3,
+    "failed": 3,
+    "meaning": "predecessor missing all three selected native review controls"
+  },
+  "reconstruction": {
+    "own_delta_targets": 7,
+    "cumulative_targets": 46,
+    "fuzz": 0,
+    "all_candidate_hashes_match": true
+  },
+  "original_bindings": {
+    "predecessor_files": 41,
+    "all_match": true
+  },
+  "node": {
+    "path": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+    "sha256": "18e387c90ab8a8400183e8bdd396376e1e875b91b4c874b894dcade7b35bf572"
+  },
+  "artifacts": {
+    "baseline-red.txt": "cca317d5a4d3b9ccb47b66b030308f7ae34ceec09ca7e74a831d4c81460a4b81",
+    "first-green.txt": "b6790efcb9d58fa1bcacec33a30deed475053769dfbf2e7ffdb2dfe6269e12a3",
+    "parser-first.txt": "e6f67ea478562df78a716dd0ef054d0890cbdf32f2df78c8f39f561e38f57426",
+    "interaction-first.txt": "6b1bc393a8d3c9398579f4826cc8995c372116acb10ec3b029a8a06532e1d465",
+    "session-composition-first.txt": "cc060baa566790d90889fd15e7101d2b3cf088a03f542ab713304dab2678b850",
+    "final-tests.txt": "24d7e42010e897fe47f15778d6a3c31c2258b5c24d10310170a04b3dd7a5f089",
+    "final-tests.json": "00f8d96f5dfe05118d1c8b9b3dc83f6823bf85c71a0dbeb8a83566d3e46b4a91",
+    "typecheck-first.txt": "39d25b422771cb58ec2eef98029b761d4120ffbd77a38d9b0e6208563e16e7d5",
+    "typecheck-second.txt": "4c827294c1921508ed8df8dcfaca3988ccc78c65ee476e1023da1d61086787d5",
+    "typecheck-third.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "typecheck-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate.patch": "6d01d0cd8d2bba3063bec480e127427d43cd60e332faa98550123eee41e28d47",
+    "own-delta.patch": "f2d88e169cfafe6ecacbd2e871b32c1181c8ea4ad5bc1aa11f04730c588d5476",
+    "source-manifest.json": "920179e9ac3b3e06a45e015c14c39957cb483668ee90514e689663eb2a6d707c",
+    "COPY.md": "b19043836aee621093abb2dd5013c7b4c366caa99a3859c1c47529914ac1fb5d",
+    "prepare.py": "2160f0de7997cc15cd71257feb24abfc94ab0b3c5420fe3fdcf6e3a4ecd372d2"
+  }
+}

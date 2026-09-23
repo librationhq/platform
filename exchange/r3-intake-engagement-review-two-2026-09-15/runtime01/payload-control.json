@@ -1,0 +1,21 @@
+{
+  "receipt_id": "03b5dcad-3ec2-4200-ac53-4f3997c690cd",
+  "original_ground": [
+    "eb114b30-3cef-4367-bac6-efb10d39ee05",
+    "e83299d1-2a02-47d0-8757-f76598a348c8",
+    "84c31fa9-3546-46c3-bbce-c90de47b49f8",
+    null
+  ],
+  "current_staging": [
+    "84c31fa9-3546-46c3-bbce-c90de47b49f8",
+    null,
+    "redirect.engaged",
+    true
+  ],
+  "events": [],
+  "mutation_refusal": null,
+  "fold": {
+    "sealed": 0,
+    "quarantined": 1
+  }
+}

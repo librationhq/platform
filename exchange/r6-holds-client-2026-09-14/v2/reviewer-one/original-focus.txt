@@ -1,0 +1,11 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v2/reviewer-one
+
+ ✓ probes/read-removal-focus.test.tsx > successful target removal restores focus after removing the owned review 144ms
+ ✓ probes/read-removal-focus.test.tsx > successful target removal preserves an outside draft 43ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  00:59:41
+   Duration  1.04s (transform 87ms, setup 0ms, import 188ms, tests 187ms, environment 556ms)
+

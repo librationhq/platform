@@ -1,0 +1,64 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-rehearsal/run_db-v2.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/machine-rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""Six frozen full-module journeys using the unchanged owned database lifecycle."""
++"""Six unchanged machine journeys against the prospective combined worker and schema."""
+ import ast
+ import hashlib
+ import importlib
+@@ -16,9 +16,9 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[6]
+-OUTPUT = HERE / 'run02'
+-SELECTION = HERE / 'SELECTION-v2.json'
+-SELECTION_SHA = '05465cf2eb8641397013cad95c48f504ec72ede9fa0c54e8e7135e2044f5314f'
++OUTPUT = HERE / 'run01'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = '8dc367c33d9c36445a432c0fd937a58da1a324f6e3c4c1c045587fca6fa3b9a6'
+ DOCKER = '/usr/local/bin/docker'
+ DOCKER_SHA = 'e3d9f77f123981d274c1d8d37376ac857b84997a77d40d7d2ec25d99df8b5743'
+ DOCKER_HOST = 'unix:///Users/deepankerseth/.docker/run/docker.sock'
+@@ -77,7 +77,15 @@
+ 
+     for entry in [prep['candidate_binding'], basis['manifest'], *prep['reference_inputs'], *prep['artifacts']]:
+         bind(entry)
+-    imports = {name: bind(entry) for name, entry in prep['required_selected_modules'].items()}
++    # The frozen preparation remains the machine-test basis. Only these two
++    # complete modules and one preceding schema are composed by this selection.
++    if (set(selection['module_overrides']) != {'packages.spine.worker', 'packages.spine.triage.ratify'}
++            or len(selection['extra_schema']) != 1):
++        raise RuntimeError('Unexpected combined-worker override scope.')
++    for entry in selection['composition_inputs']:
++        bind(entry)
++    module_inputs = {**prep['required_selected_modules'], **selection['module_overrides']}
++    imports = {name: bind(entry) for name, entry in module_inputs.items()}
+     if (prep['full_module_imports'] is not True or prep['AST_extractions']
+             or len(imports) != 58 or prep['module_count'] != 47
+             or prep['actual_empty_package_count'] != 11
+@@ -87,14 +95,15 @@
+         raise RuntimeError('The complete-module or real-empty-package inventory changed.')
+     test_path = str((ROOT / selection['test_path']).resolve())
+     imports[selection['test_module']] = {'path': test_path, 'sha256': known[test_path]}
+-    sql = [bind(entry) for entry in prep['schema_setup']]
++    sql = [bind(entry) for entry in (prep['schema_setup'][:-1]
++            + selection['extra_schema'] + prep['schema_setup'][-1:])]
+     schema_hashes = {str(Path(entry['path']).resolve()): entry['sha256'] for entry in schema['files']}
+     if (basis['ordered_prefix_count'] != 132 or len(schema['sql']) != 133
+             or schema['sql'][-1] != basis['exclude_last']
+             or [x['path'] for x in sql[:132]] != [str(Path(p).resolve()) for p in schema['sql'][:132]]
+             or any(x['sha256'] != schema_hashes[x['path']] for x in sql[:132])
+             or sql[-1]['path'] != str((prep_path.parent / 'fixture.sql').resolve())
+-            or len(sql) != selection['expected_sql_count'] or len(sql) != 133
++            or len(sql) != selection['expected_sql_count'] or len(sql) != 134
+             or basis['resulting_sql_count'] != 133):
+         raise RuntimeError('The exact schema prefix or replacement fixture changed.')
+     expected_ids = [prep['suite_alias'] + '.' + prep['test_class'] + '.' + m for m in prep['methods']]
+@@ -110,6 +119,7 @@
+         'qualification': selection['scope'], 'suite': 'full-module-understanding-journeys',
+         'instrument_source': origin, 'selection_sha256': SELECTION_SHA,
+         'full_module_imports': True, 'product_extractions': [], 'runtime': selection['runtime'],
++        'module_overrides': selection['module_overrides'], 'extra_schema': selection['extra_schema'],
+         'execution_boundaries': prep['execution_boundaries'], 'limits': prep['limits'],
+         'pydantic_plugins': 'disabled; actual validation retained'})
+     helper_path = RUNTIME_DIR / 'preflight.py'

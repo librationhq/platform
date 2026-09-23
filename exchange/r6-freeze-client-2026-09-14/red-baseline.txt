@@ -1,0 +1,44 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/baseline/web
+
+ × src/console/carried-defects.test.tsx > a malformed successful whoami must not seat an acting person 37ms
+   → expected 'Example Campus · Fiction Operator' not to be 'Example Campus · Fiction Operator' // Object.is equality
+ × src/console/carried-defects.test.tsx > contradictory successful posture must not advertise sends open 9ms
+   → expected 'Sendsopen' not to contain 'open'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/carried-defects.test.tsx > a malformed successful whoami must not seat an acting person
+AssertionError: expected 'Example Campus · Fiction Operator' not to be 'Example Campus · Fiction Operator' // Object.is equality
+ ❯ src/console/carried-defects.test.tsx:18:65
+     16|  vi.spyOn(globalThis,'fetch').mockImplementation(async input=>reply(St…
+     17|  render(<ConsoleShell/>);await screen.findByText(actor.seat)
+     18|  expect(document.querySelector('.mast .meta')?.textContent).not.toBe(a…
+       |                                                                 ^
+     19| })
+     20| it('contradictory successful posture must not advertise sends open',as…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/carried-defects.test.tsx > contradictory successful posture must not advertise sends open
+AssertionError: expected 'Sendsopen' not to contain 'open'
+
+Expected: "open"
+Received: "Sendsopen"
+
+ ❯ src/console/carried-defects.test.tsx:23:68
+     21|  vi.spyOn(globalThis,'fetch').mockImplementation(async input=>reply(St…
+     22|  render(<ConsoleShell/>);await waitFor(()=>expect(screen.getByText('Se…
+     23|  expect(screen.getByText('Sends').closest('.kv')?.textContent).not.toC…
+       |                                                                    ^
+     24| })
+     25|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  22:28:43
+   Duration  900ms (transform 60ms, setup 0ms, import 152ms, tests 47ms, environment 591ms)
+

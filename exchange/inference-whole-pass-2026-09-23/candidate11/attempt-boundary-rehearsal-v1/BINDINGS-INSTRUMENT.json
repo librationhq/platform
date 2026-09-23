@@ -1,0 +1,78 @@
+{
+  "status": "DISABLED maker instrument; independent root review and enabling review outstanding",
+  "execution_enabled": false,
+  "scope": "Source11 two original attempt-boundary methods only",
+  "files": {
+    "PREPARATION-INSTRUMENT.json": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/PREPARATION-INSTRUMENT.json",
+      "bytes": 46991,
+      "sha256": "0350b5b6b82a56c4aa1362693f1ca720132c677558ce15a697a08ee683697765"
+    },
+    "SELECTION.json": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/SELECTION.json",
+      "bytes": 43414,
+      "sha256": "c8f82c2d9f7ae450741f46287ad439a4bf803ffaf8c25589b803a4719b77a2b6"
+    },
+    "run_db.py": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/run_db.py",
+      "bytes": 22463,
+      "sha256": "517137cba69ac402e95792051c2d36c1d2da0667549db400836eee9f6116f4a2"
+    },
+    "test_attempt_boundary_selected.py": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/test_attempt_boundary_selected.py",
+      "bytes": 49853,
+      "sha256": "f3c5c1a9ed449f11e422cf3ace0fe4e14097ce5d7768e4fee811571717513c7d"
+    },
+    "test-selection-instrument.patch": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/test-selection-instrument.patch",
+      "bytes": 818,
+      "sha256": "71139e5a4162af425a709d697dd71bedf48ddb75a465ed9ccd5db07aa6cfed31"
+    },
+    "launcher.patch": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/launcher.patch",
+      "bytes": 12923,
+      "sha256": "96b344521b2429e80b5a19feb1d63d9f18bc2959d25566e0ada4e4afdfcb1c8e"
+    },
+    "STATIC-INSTRUMENT.json": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/STATIC-INSTRUMENT.json",
+      "bytes": 1795,
+      "sha256": "486c441a1563a50bfaaa95ae0adab34203dee37d7efbf0e1c4bbc51d7df0a9d9"
+    },
+    "MAKER-READINESS.md": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/MAKER-READINESS.md",
+      "bytes": 3725,
+      "sha256": "213e0d2eea9916cfe421399e2d67a818cf51ccd58542d01ca6f5e1d96a7e7f50"
+    }
+  },
+  "fixture_preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/PREPARATION.json",
+    "bytes": 46237,
+    "sha256": "6f15c7cbdc882f586fdee80b40fe1de34e0aa11235dfa8b44a2a7a76909cb05f"
+  },
+  "fixture_bindings": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/BINDINGS.json",
+    "bytes": 2658,
+    "sha256": "b4bb50cd40e0f292373db132a190444d2608262f80db7a43e29cc7cbc90d6a63"
+  },
+  "fixture_review": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/TEST-RECIPE-REVIEW.md",
+    "bytes": 4280,
+    "sha256": "920911bc2db5cb13a47d9da9ab1b89bd8a039370ce67c40f6ad0a087f22a06ee"
+  },
+  "source_review": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/SOURCE-REVIEW.md",
+    "bytes": 4533,
+    "sha256": "301cf29462c2e6502d30dce01211fc7e17f0e2191dc6b4a2955744d364867ab1"
+  },
+  "parent": {
+    "path": "exchange/inference-attempt-store-2026-09-19/rehearsal/parent-240.py",
+    "bytes": 9830,
+    "sha256": "aa84bfe168aba57c19037a4933b8d1517e7d9eead4e3640c8fe448c8755b9e13"
+  },
+  "historical_outcome": {
+    "path": "exchange/inference-attempt-store-2026-09-19/rehearsal-v3/OUTCOME-run01.md",
+    "bytes": 10389,
+    "sha256": "6fea1b2669d665fba3d05272c11fef8ee9b671731194c06c80a3c1887ec6000d"
+  },
+  "no_runtime": true
+}

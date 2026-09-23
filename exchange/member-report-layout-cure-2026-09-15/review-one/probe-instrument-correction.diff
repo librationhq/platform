@@ -1,0 +1,14 @@
+--- probes01/ReviewerLayout.test.tsx
++++ web/src/ReviewerLayout.test.tsx
+@@ -86,7 +86,10 @@
+   expect(screen.getByRole('button', { name: 'Check session' })).toBeTruthy()
+   expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+   expect(screen.queryByText('Reporting without a verified member session.')).toBeNull()
+-  expect(oldSubmission.getSnapshot().phase).toBe('disposed')
++  expect(oldSubmission.getSnapshot()).toMatchObject({ text: '', request: null, receipt: null })
++  oldSubmission.edit('Fictional forbidden revival.', false)
++  await oldSubmission.send()
++  expect(oldSubmission.getSnapshot().text).toBe('')
+   expect(transport).toHaveBeenCalledTimes(2)
+ })
+ 

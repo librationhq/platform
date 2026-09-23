@@ -1,0 +1,30 @@
+{
+  "executed": 12,
+  "unique": 12,
+  "ids": [
+    "probes.ActualStateReview.test_bad_payload_savepoint_does_not_poison_or_erase_outer_work",
+    "probes.ActualStateReview.test_model_scalar_walk_with_real_large_signed_child_references_preserves_children",
+    "probes.ActualStateReview.test_nested_success_remains_invisible_and_rolls_back_with_outer_transaction",
+    "probes.ActualStateReview.test_real_manual_override_changes_the_axes_its_model_act_intends",
+    "probes.ActualStateReview.test_savepoint_rejection_keeps_transaction_usable_for_actual_named_disposition",
+    "probes.ActualStateReview.test_scalar_and_unimplemented_effect_cannot_partially_commit",
+    "probes.ActualStateReview.test_two_actual_resolve_ack_callers_have_exactly_one_edge",
+    "probes.ActualStateReview.test_waiting_engine_uses_rolled_back_winner_state_not_dirty_candidate",
+    "probes.ActualStateReview.test_waiting_terminal_observes_committed_hold_removal",
+    "packages.spine.tests.test_assignment.AssignmentSchema.test_the_ACK_ADVANCES_THE_CARDS_RESOLVE_AXIS_clocked_and_sealed",
+    "packages.spine.tests.test_workorder.WorkOrderTest.test_THEIR_close_BEFORE_the_ack_is_WALKED_by_the_ack",
+    "packages.spine.tests.test_verification.Attestation.test_a_card_at_WORK_DONE_reaches_VERIFIED_RESOLVED_by_attestation"
+  ],
+  "fixture_events": [
+    "start",
+    "stop",
+    "start",
+    "stop",
+    "start",
+    "stop",
+    "start",
+    "stop"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "successful": true
+}

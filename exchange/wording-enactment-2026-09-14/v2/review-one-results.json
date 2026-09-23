@@ -1,0 +1,220 @@
+{
+  "runtime": "v22.23.2",
+  "patches": {
+    "candidate.patch": "8f3a3a1b22ef6a47945914a71d35bd5b7221aa80336b35c844a1e034efa56082",
+    "product-cure.patch": "961f10d863a8a30dff329e862f7a5f8d8527a43fb57a766f653e927af9b9da5a"
+  },
+  "source_hashes": {
+    "CaseRoom.tsx": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
+    "ConsoleShell.tsx": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
+    "Escalations.tsx": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57",
+    "Quarantine.tsx": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b"
+  },
+  "entry_bindings": [
+    {
+      "key": "review:summary",
+      "digest": "0c63cb5ab8389036db6797748ff385d497a63e2276682c6a03b45bb268ae54a4",
+      "instances": 1
+    },
+    {
+      "key": "review:attribution",
+      "digest": "0b5f47848298a2c3545fa36281b4380b9299432da61f3ffc9fd551e544114839",
+      "instances": 1
+    },
+    {
+      "key": "review:limit",
+      "digest": "4d29e548014a2825447ede262ccad1333f9fa5e6107aea14c24fa56b9ee52273",
+      "instances": 1
+    },
+    {
+      "key": "review:reload",
+      "digest": "2394f6d17d8df5e41f0f4817e0bfff103fbbe17bdc5fabe719f26e41240f5d1c",
+      "instances": 1
+    },
+    {
+      "key": "review:invalid",
+      "digest": "843fd8265e75ef4271071e5af16797e2436543e4549b4c1f6f8261a8c9aaae20",
+      "instances": 1
+    },
+    {
+      "key": "review:unavailable",
+      "digest": "a98c210db4028e006c27921105875a9fd76f1b9951ce0d73baf5dd785963a50b",
+      "instances": 1
+    },
+    {
+      "key": "seat:out",
+      "digest": "04fe39be92b71ef6ab635f1f797417da24476b44c888ff5e19ce5a708243fb0e",
+      "instances": 1
+    },
+    {
+      "key": "seat:unavailable",
+      "digest": "8fbe95f7156785b1722bf150ce1d58e5db453fef6114bdb313166b1ab2b53cef",
+      "instances": 1
+    },
+    {
+      "key": "posture:minutes",
+      "digest": "02f51fb1e9db659f8a3a47e95211706575b7b131c911040ea227aef02bb4a3e8",
+      "instances": 1
+    },
+    {
+      "key": "posture:hours",
+      "digest": "c3a7d8a93133719246e314d07edf6c6b83e33b25f17fe49e008d936b404da98f",
+      "instances": 1
+    },
+    {
+      "key": "posture:days",
+      "digest": "6614400f38f128f7a35fced552f8d6055260e2b6f480b187a63f591788370dc5",
+      "instances": 1
+    },
+    {
+      "key": "posture:error",
+      "digest": "693bcac599a59632834946f6a913e699d38cf0403a0d31c135355b8fc8ad0a7a",
+      "instances": 1
+    },
+    {
+      "key": "signin:retired",
+      "digest": "8c1d4eb5fe479efafeabdcafbb73420945c69eac9b6828482e8bd4776e3c0fa5",
+      "instances": 1
+    },
+    {
+      "key": "machine:caseroom",
+      "digest": "b135f74f4a1911585bae8a67329adce39b5efffe0f07001507ef27f6794929fb",
+      "instances": 107
+    },
+    {
+      "key": "machine:consoleshell",
+      "digest": "c1a4e67650a8f9fd036e9bf5a31ccc66bcfd9e91c89f3cb3c972392aa5978e59",
+      "instances": 115
+    },
+    {
+      "key": "machine:escalations",
+      "digest": "cce9e89be3b75c4702c38729c6d6b089ead678e12a24918a37c24bb21a35cfe8",
+      "instances": 40
+    },
+    {
+      "key": "machine:quarantine",
+      "digest": "9776984d54492b8c5d76b56ed4736e8481b7d7d32b38f343206e4adfdcc8fc74",
+      "instances": 48
+    }
+  ],
+  "guard": {
+    "methods": 25,
+    "errors": 0,
+    "failing_subcases": 11,
+    "failures": [
+      "test_every_catalog_entry_has_a_real_authority_and_local_marker (independent_d10_review_one.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='seat:out')",
+      "test_every_catalog_entry_has_a_real_authority_and_local_marker (independent_d10_review_one.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='seat:unavailable')",
+      "test_every_catalog_entry_has_a_real_authority_and_local_marker (independent_d10_review_one.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:minutes')",
+      "test_every_catalog_entry_has_a_real_authority_and_local_marker (independent_d10_review_one.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:hours')",
+      "test_every_catalog_entry_has_a_real_authority_and_local_marker (independent_d10_review_one.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:days')",
+      "test_every_catalog_entry_has_a_real_authority_and_local_marker (independent_d10_review_one.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:error')",
+      "test_every_catalog_entry_has_a_real_authority_and_local_marker (independent_d10_review_one.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='signin:retired')",
+      "test_every_catalog_entry_has_a_real_authority_and_local_marker (independent_d10_review_one.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:caseroom')",
+      "test_every_catalog_entry_has_a_real_authority_and_local_marker (independent_d10_review_one.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:consoleshell')",
+      "test_every_catalog_entry_has_a_real_authority_and_local_marker (independent_d10_review_one.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:escalations')",
+      "test_every_catalog_entry_has_a_real_authority_and_local_marker (independent_d10_review_one.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:quarantine')"
+    ],
+    "all_failures_are_missing_reviews": true
+  },
+  "syntax": {
+    "runtime_class_heritage": {
+      "source": "function makeLabel(value:string){return class{render(){return value}}}; class Message extends makeLabel('Unreviewed words.') {}; globalThis.observed = new Message().render();",
+      "words": []
+    },
+    "as_heritage": {
+      "source": "class Message extends ('Unreviewed words.' as unknown as typeof Component) {}",
+      "words": []
+    },
+    "satisfies_control": {
+      "source": "const text = {value:'Unreviewed words.'} satisfies Record<string,string>; function V(){return <p>{text.value}</p>}",
+      "words": [
+        "Unreviewed words."
+      ]
+    },
+    "as_const_control": {
+      "source": "const text = ('Unreviewed words.' as const);function V(){return <p>{text}</p>}",
+      "words": [
+        "Unreviewed words."
+      ]
+    },
+    "destructured_default_control": {
+      "source": "const {value='Unreviewed words.'}={};function V(){return <p>{value}</p>}",
+      "words": [
+        "Unreviewed words."
+      ]
+    },
+    "computed_property_control": {
+      "source": "const obj={['Unreviewed words.']:true};function V(){return <p>{Object.keys(obj)}</p>}",
+      "words": [
+        "Unreviewed words."
+      ]
+    },
+    "jsx_spread_control": {
+      "source": "const props={'aria-description':'Unreviewed words.'};function V(){return <p {...props}/>}",
+      "words": [
+        "aria-description",
+        "Unreviewed words."
+      ]
+    },
+    "nested_template_control": {
+      "source": "const a=`First ${`Unreviewed words.`}`;function V(){return <p>{a}</p>}",
+      "words": [
+        "First ${`Unreviewed words.`}",
+        "Unreviewed words."
+      ]
+    },
+    "decorator_control": {
+      "source": "@annotate('Unreviewed words.') class V {}",
+      "words": [
+        "Unreviewed words."
+      ]
+    },
+    "unicode_escape_control": {
+      "source": "const text='\\u0055nreviewed words.';function V(){return <p>{text}</p>}",
+      "words": [
+        "Unreviewed words."
+      ]
+    }
+  },
+  "runtime_heritage_execution": {
+    "typescript": "5.9.3",
+    "compiled": "function makeLabel(value) { return class {\n    render() { return value; }\n}; }\n;\nclass Message extends makeLabel('Unreviewed words.') {\n}\n;\nglobalThis.observed = new Message().render();\n",
+    "observed": "Unreviewed words."
+  },
+  "heritage_extension_census_unchanged": true,
+  "old_source_binding_refusal": "copy classification is not bound to current surface bytes",
+  "changed_binding_still_needs_new_reviews": "routine/machine classification requires two independent semantic approvals",
+  "identity_attacks": {
+    "distinct_control": {
+      "refused": false
+    },
+    "double_separator": {
+      "refused": true,
+      "reason": "review path must use its canonical spelling"
+    },
+    "parent_segment": {
+      "refused": true,
+      "reason": ""
+    },
+    "symbolic_file": {
+      "refused": true,
+      "reason": "[Errno 62] Too many levels of symbolic links: 'symbolic.md'"
+    },
+    "hard_link_and_claimed_other_identity": {
+      "refused": true,
+      "reason": "review must declare exactly one matching identity"
+    },
+    "nfkc_same_identity": {
+      "refused": true,
+      "reason": "two distinct reviewer identities and physical records are required"
+    },
+    "casefold_maker": {
+      "refused": true,
+      "reason": "maker identity cannot review its own classification"
+    },
+    "changed_evidence_digest": {
+      "refused": true,
+      "reason": "review bytes changed"
+    }
+  }
+}

@@ -1,0 +1,148 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/web
+
+ × src/console/DeliveryFailure.test.tsx > renders one neutral failed row for did_not_go, causes undefined 33ms
+   → expected [ '✕ 2 email · failed' ] to deeply equal [ Array(1) ]
+ × src/console/DeliveryFailure.test.tsx > renders one neutral failed row for did_not_go, causes null 7ms
+   → expected [ '✕ 2 email · failed' ] to deeply equal [ Array(1) ]
+ × src/console/DeliveryFailure.test.tsx > renders one neutral failed row for did_not_go, causes [] 6ms
+   → expected [ '✕ 2 email · failed' ] to deeply equal [ Array(1) ]
+ × src/console/DeliveryFailure.test.tsx > renders one neutral failed row for presumed, causes undefined 5ms
+   → expected [] to deeply equal [ Array(1) ]
+ × src/console/DeliveryFailure.test.tsx > renders one neutral failed row for presumed, causes null 5ms
+   → expected [] to deeply equal [ Array(1) ]
+ × src/console/DeliveryFailure.test.tsx > renders one neutral failed row for presumed, causes [] 4ms
+   → expected [] to deeply equal [ Array(1) ]
+ × src/console/DeliveryFailure.test.tsx > rejects a failed row that invents read or suppression evidence {"honesty":"confirmed","claims_read":false} 1ms
+   → expected { …(2) } to be null
+ ✓ src/console/DeliveryFailure.test.tsx > rejects a failed row that invents read or suppression evidence {"honesty":"confirmed","claims_read":true} 0ms
+ ✓ src/console/DeliveryFailure.test.tsx > rejects a failed row that invents read or suppression evidence {"honesty":"presumed","claims_read":true} 0ms
+ ✓ src/console/DeliveryFailure.test.tsx > rejects a failed row that invents read or suppression evidence {"suppression_causes":[{"cause":"opted_out","count":2}]} 0ms
+ × src/console/DeliveryFailure.test.tsx > keeps failure, suppression, acceptance and a supported read distinct 5ms
+   → expected [] to deeply equal [ Array(1) ]
+ ✓ src/console/DeliveryFailure.test.tsx > does not rewrite the unknown-fate fallback while handling known failure 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/DeliveryFailure.test.tsx > renders one neutral failed row for did_not_go, causes undefined
+ FAIL  src/console/DeliveryFailure.test.tsx > renders one neutral failed row for did_not_go, causes null
+ FAIL  src/console/DeliveryFailure.test.tsx > renders one neutral failed row for did_not_go, causes []
+AssertionError: expected [ '✕ 2 email · failed' ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+-   "✕ 2 email · failed — this status alone does not establish whether it reached the person",
++   "✕ 2 email · failed",
+  ]
+
+ ❯ src/console/DeliveryFailure.test.tsx:27:79
+     25|       expect(parseNotices(payload([row]),CARD)?.notices[0].deliveries[…
+     26|       const panel = await show([row])
+     27|       expect([...panel.querySelectorAll('.fate.gone')].map(e=>e.textCo…
+       |                                                                               ^
+     28|       expect(panel.querySelector('.entry.presumed')).toBeNull()
+     29|       expect(panel.textContent).not.toContain('nothing reached them')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  src/console/DeliveryFailure.test.tsx > renders one neutral failed row for presumed, causes undefined
+ FAIL  src/console/DeliveryFailure.test.tsx > renders one neutral failed row for presumed, causes null
+ FAIL  src/console/DeliveryFailure.test.tsx > renders one neutral failed row for presumed, causes []
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "✕ 2 email · failed — this status alone does not establish whether it reached the person",
+- ]
++ []
+
+ ❯ src/console/DeliveryFailure.test.tsx:27:79
+     25|       expect(parseNotices(payload([row]),CARD)?.notices[0].deliveries[…
+     26|       const panel = await show([row])
+     27|       expect([...panel.querySelectorAll('.fate.gone')].map(e=>e.textCo…
+       |                                                                               ^
+     28|       expect(panel.querySelector('.entry.presumed')).toBeNull()
+     29|       expect(panel.textContent).not.toContain('nothing reached them')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  src/console/DeliveryFailure.test.tsx > rejects a failed row that invents read or suppression evidence {"honesty":"confirmed","claims_read":false}
+AssertionError: expected { …(2) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "card_id": "11111111-2222-4333-8444-555555555555",
+  "notices": [
+    {
+      "approval": null,
+      "confession": null,
+      "deliveries": [
+        {
+          "channel": "email",
+          "claims_read": false,
+          "count": 2,
+          "honesty": "confirmed",
+          "state": "failed",
+        },
+      ],
+      "expiry": "2026-09-15T10:00:00Z",
+      "harm_correction": false,
+      "notice_id": "aaaaaaaa-0000-4000-8000-000000000001",
+      "owner_ref": "facilities-example",
+      "recipient_count": 3,
+      "state": "notice_active",
+      "urgency": "urgent",
+      "words": {
+        "body": "Public draft words.",
+        "instruction": "Use the north entrance.",
+        "refusal": null,
+        "source": "notice_columns",
+      },
+    },
+  ],
+}
+
+ ❯ src/console/DeliveryFailure.test.tsx:43:79
+     41|   {suppression_causes:[{cause:'opted_out',count:2}]},
+     42| ])('rejects a failed row that invents read or suppression evidence %j'…
+     43|   expect(parseNotices(payload([failed(over as Partial<DeliveryRung>)])…
+       |                                                                               ^
+     44| })
+     45|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  src/console/DeliveryFailure.test.tsx > keeps failure, suppression, acceptance and a supported read distinct
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "✕ 2 email · failed — this status alone does not establish whether it reached the person",
+- ]
++ []
+
+ ❯ src/console/DeliveryFailure.test.tsx:54:75
+     52|     {channel:'in_app',state:'confirmed_read',count:1,honesty:'confirme…
+     53|   ])
+     54|   expect([...panel.querySelectorAll('.fate.gone')].map(e=>e.textConten…
+       |                                                                           ^
+     55|   expect([...panel.querySelectorAll('.fate.held')].map(e=>e.textConten…
+     56|     '◦ 1 SMS · withheld: no endpoint was available',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 4 passed (12)
+   Start at  02:37:47
+   Duration  986ms (transform 103ms, setup 0ms, import 240ms, tests 70ms, environment 562ms)
+

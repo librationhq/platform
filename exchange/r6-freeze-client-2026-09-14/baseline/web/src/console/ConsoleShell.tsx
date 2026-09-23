@@ -1,0 +1,923 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import './console-tokens.css'
+import './console-shell.css'
+import { CaseRoom } from './CaseRoom'
+import { Dispatch } from './Dispatch'
+import { Escalations } from './Escalations'
+import { Holds } from './Holds'
+import { Ledger } from './Ledger'
+import { Quarantine } from './Quarantine'
+import { Storm } from './Storm'
+import { hasVisibleCharacter } from './reason'
+
+// THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
+// surface on the seated law.
+//
+// The law is `design/console/DESIGN.md`, extracted from the founder's
+// locked candidate; every `L<n>` here cites that HTML. It built §6's spine
+// and §4's voices and NOTHING MORE — no brief, no case, no act, no
+// hold-ring, no freeze face — because §5.8/§11-A7 blocked the gravest
+// control on his ruling.
+//
+// **THAT RULING CAME (R2, 2026-08-12) AND THE FREEZE SWITCH IS HERE**, at
+// the foot of the rail's `This seat` card: §5.8 puts it "on its own surface
+// reachable from the rail's `Sends` row", and this file owns that row. It is
+// the one ACT on this shell; everything else here is still spine and read.
+//
+// **WHAT THE SHELL IS, EXACTLY** (§6): the two permanent strips above
+// everything, the masthead that keeps a name on screen at all times, and
+// the frame the screens will land in. Plus the one rail card whose read
+// exists today — `This seat`, and of its five drawn rows only `Sends`,
+// which `GET /api/console/send-posture` answers.
+
+// **THE SEAT NOW HAS A SESSION, AND §11-A14 IS CLOSED.** §6 says the
+// masthead's mono meta carries `campus · time · the named seat`. It used to be
+// a HARDCODED fixture ('Meridian Ridge · Tue 20:04 · desk R. Okafor') because
+// T0 had no session layer to ask — flagged §11-A14 for exactly this arc. It
+// has one now: `packages/spine/api/session.py` establishes an operator session,
+// and `GET /api/console/session/whoami` returns the seat the SIGNED session
+// resolves to. The masthead's "who is here" stops being a constant and becomes
+// the logged-in human, stated by the server (an identity claim about the room
+// is not the client's to compose). The `time` component of the old fixture is
+// dropped, not faked — this arc has no live clock, and inventing one would be
+// the fixture's dishonesty in another form.
+//
+// When no one is signed in the seat has no name, and DON'T 11 ("no act without
+// a name on it") is still met — the room offers the one thing that is NOT an
+// act, signing in, and this shell takes no acts at all yet. `ReportPage.tsx`
+// keeps its own `DEV_MEMBER`: the member surface's session is a separate seam,
+// not this arc's.
+type WhoAmI = {
+  operator_id: string
+  handle: string
+  display_name: string
+  tenant_id: string
+  seat: string
+}
+
+type SeatState =
+  | { at: 'loading' }
+  | { at: 'in'; who: WhoAmI }
+  | { at: 'out' }
+  | { at: 'error' }
+
+// The masthead label for each state. LOADING renders nothing (§7.2 / §11-A5b:
+// materialize when it lands, never a spinner). SIGNED OUT says so plainly — a
+// seat with no one at it is a true state, not a blank. ERROR admits the read
+// failed rather than showing a name it does not have.
+function seatLabel(seat: SeatState): string {
+  switch (seat.at) {
+    case 'in':
+      return seat.who.seat
+    case 'out':
+      return 'no operator signed in'
+    case 'error':
+      return 'the seat could not be read'
+    case 'loading':
+      return ''
+  }
+}
+
+function useSeat(): { seat: SeatState; refresh: () => void } {
+  const [seat, setSeat] = useState<SeatState>({ at: 'loading' })
+  const refresh = useCallback(() => {
+    setSeat({ at: 'loading' })
+    let live = true
+    fetch('/api/console/session/whoami')
+      .then((r) => {
+        // 401 is the acting-plane guard's flat refusal — no session. It is the
+        // ordinary SIGNED-OUT state, not a failure: the masthead shows no name
+        // and the room shows the sign-in. Any other non-ok IS a failure.
+        if (r.status === 401) return null
+        if (!r.ok) throw new Error(r.statusText)
+        return r.json()
+      })
+      .then((w) => {
+        if (!live) return
+        setSeat(w ? { at: 'in', who: w as WhoAmI } : { at: 'out' })
+      })
+      .catch(() => {
+        if (live) setSeat({ at: 'error' })
+      })
+    return () => {
+      live = false
+    }
+  }, [])
+  useEffect(() => refresh(), [refresh])
+  return { seat, refresh }
+}
+
+/** THE T1 CROSSING's front door — the exact path `session.py` names inside its
+ *  own retirement sentence (`_PASSWORD_RETIRED`). */
+const OIDC_START = '/api/console/session/oidc/start'
+
+// THE LOGIN SEAM — minimal, and the SHAPE of auth real even though the seats
+// are fictional. An operator signs in against the seeded directory; the server
+// mints the signed session (session.py). The whoami surface above does not
+// change when the campus crosses to its IdP — and neither does this form's
+// job: it either signs a seat in, or it says the door it fronts has retired.
+//
+// **THE 410 BRANCH IS THE ONLY THING ARC-η ADDED HERE, AND IT EXISTS BECAUSE
+// THE ALTERNATIVE WAS A LIE.** When `SPINE_OIDC_*` is configured the server
+// retires the password path; without this branch that answer fell into `!r.ok`
+// and this form told the operator "The sign-in could not be sent. Please try
+// again." forever — a dead end, and an instruction to retry a door that is
+// closed for good. The server's own sentence is rendered VERBATIM (it names
+// the ruling and the door that replaced this one) beside a link to it.
+function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const [handle, setHandle] = useState('')
+  const [password, setPassword] = useState('')
+  const [retired, setRetired] = useState('')
+  const [state, setState] = useState<
+    'idle' | 'sending' | 'refused' | 'failed' | 'retired'
+  >('idle')
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setState('sending')
+    try {
+      const r = await fetch('/api/console/session/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handle, password }),
+      })
+      // The anti-oracle refusal (session.py): one message, handle or password.
+      if (r.status === 401) {
+        setState('refused')
+        return
+      }
+      if (r.status === 410) {
+        const body = (await r.json().catch(() => ({}))) as { detail?: unknown }
+        setRetired(
+          typeof body.detail === 'string'
+            ? body.detail
+            : 'This campus signs in through its identity provider.',
+        )
+        setState('retired')
+        return
+      }
+      if (!r.ok) throw new Error(r.statusText)
+      onSignedIn()
+    } catch {
+      setState('failed')
+    }
+  }
+
+  return (
+    <section className="card signin" aria-label="Operator sign-in">
+      <h3>Sign in to the console</h3>
+      {state === 'refused' && (
+        <p className="refused" role="status">
+          The handle and password did not match an active seat.
+        </p>
+      )}
+      {state === 'failed' && (
+        <p className="refused" role="status">
+          The sign-in could not be sent. Please try again.
+        </p>
+      )}
+      {state === 'retired' ? (
+        <>
+          <p className="refused" role="status">
+            {retired}
+          </p>
+          {/* The words on this link, and whether the crossing deserves a
+              button before an operator has tried the retired door at all, are
+              the founder's — DESIGN.md §11-A41. The drawn candidate has no SSO
+              affordance, so this invents no visual language: it is the drawn
+              `.fill` slab, laid out as an anchor. */}
+          <a className="fill" href={OIDC_START}>
+            Sign in with your campus account
+          </a>
+        </>
+      ) : (
+        <form onSubmit={submit}>
+          <label htmlFor="op-handle">Operator handle</label>
+          <input
+            id="op-handle"
+            autoComplete="username"
+            value={handle}
+            onChange={(e) => setHandle(e.target.value)}
+            disabled={state === 'sending'}
+          />
+          <label htmlFor="op-password">Password</label>
+          <input
+            id="op-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={state === 'sending'}
+          />
+          <button
+            type="submit"
+            className="fill"
+            disabled={state === 'sending' || !handle.trim() || !password}
+          >
+            {state === 'sending' ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+      )}
+    </section>
+  )
+}
+
+// The subset of `SendPosture` (`packages/spine/console/posture.py`) this
+// surface actually renders. `frozen_globally` and `scope` are still read by
+// the API and shown by nothing, so they stay undeclared — a type that
+// promises a field no pixel carries is the same soft claim in another layer.
+//
+// **TWO OF THE FOUR THIS COMMENT USED TO REFUSE ARE NOW LOAD-BEARING (R2).**
+// `frozen_for_campus` decides which act the freeze switch offers, and it is
+// NOT `sends_open`: that folds in the PLATFORM switch, which this seat cannot
+// move, so a campus whose own switch is open under a global freeze must still
+// be offered the THROW and never a lift of a switch it does not own. `at` is
+// the `time` in the founder's own R2 sentence — *"the standing strip flips
+// FROZEN with owner/reason/time"* — and it rides the A13 precedent with the
+// two rows already beside it.
+//
+// **`last_beat_at` IS THE THIRD ONE THIS COMMENT ONCE WOULD HAVE REFUSED, AND
+// IT IS HIS (§11-A38, ruling C3-4).** A38's own third column offered the
+// honest middle — *"a rail row that says 'last beat 4 minutes ago' with no
+// colour and no verdict"* — and that is what is rendered: an elapsed age, in
+// ordinary ink, and the plain admission when there is none.
+type SendPosture = {
+  sends_open: boolean
+  frozen_for_campus: boolean
+  thrown_by: string | null
+  reason: string | null
+  at: string | null
+  last_beat_at: string | null
+}
+
+/** HOW LONG THIS CAMPUS HAS BEEN STOPPED — the `time` in the founder's R2
+ *  sentence, rendered as ELAPSED AGE rather than a bare clock. That is the
+ *  safety-fork-#2 F4 lesson taken as the class it is: a standing state that
+ *  began three days ago must not read like it began at three minutes past.
+ *  A local helper, on the house's own convention — `Escalations.tsx::age`,
+ *  `CaseRoom.tsx::clock` and `Ledger.tsx::clock` are three copies of this
+ *  same call, each declining to reach into a sibling component for a
+ *  function. */
+function since(iso: string | null): string {
+  if (!iso) return ''
+  const at = new Date(iso).getTime()
+  if (Number.isNaN(at)) return ''
+  const mins = Math.max(0, Math.floor((Date.now() - at) / 60000))
+  if (mins < 60) return `${mins}m ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h ago`
+  return `${Math.floor(hours / 24)}d ago`
+}
+
+/** THE HOLD THAT THROWS THE GRAVEST SWITCH (§5.8's motion, L504-507).
+ *
+ *  **3000ms, NOT THE 900ms SIGN-HOLD, AND THE DIFFERENCE IS THE DRAWING'S.**
+ *  §7.5's motion table gives the freeze its own row — *"cover lifts 180ms;
+ *  throw face holds 3000ms; ring in the alarm register — the only animated
+ *  alarm"* — beside the hold-to-sign row's 900ms. Two acts, two deliberation
+ *  times, and this is the one the founder called the gravest control in the
+ *  product. `--dur-freeze-throw` carries the same number in the token sheet
+ *  and `test_console_design.py` pins both; a `HOLD_MS` here would be bound to
+ *  the WRONG token by that guard, which is why this constant has its own
+ *  name.
+ *
+ *  **Reduced motion does not touch it** — the ring carries
+ *  `data-safety-motion` (§11-A10) and this timer is plain JS. §7.5: *"Reduced
+ *  motion removes decoration; it may not remove ceremony."* */
+export const FREEZE_HOLD_MS = 3000
+
+/** **THE FREEZE SWITCH — the gravest control in the product** (founder ruling
+ *  R2, 2026-08-12: *"A7 BLESSED — §5.8's READING IS THE DRAWING"*).
+ *
+ *  Built strictly from what §5.8 specifies: it lives on *"its own surface
+ *  reachable from the rail's `Sends` row"* — this card, which IS that row's
+ *  home and is SEAT-scoped exactly as a campus-wide act is (the case-room's
+ *  grave stack, §5.8's other option, is CARD-scoped and would put a
+ *  campus-wide stop on one card's surface). The COVER carries the consequence
+ *  in the weight-note's voice, in the candidate's own words. The throw face is
+ *  the one `.fill` in the alarm register with the REQUIRED reason input above
+ *  it, and the `.fill small` reads the drawn line. Lifting is the same
+ *  ceremony.
+ *
+ *  **WHAT IS MINE AND NOT HIS, FLAGGED §11-A32 RATHER THAN PASSED OFF AS
+ *  DRAWN:** the cover's own affordance wording, both button labels, and the
+ *  LIFT's entire face — §5.8 says lifting is "the same ceremony" and draws
+ *  none of its words. The lift is rendered in ORDINARY ink and not the alarm
+ *  register, because §2.3 lets a register speak only when its state is true
+ *  and *lifting* a freeze is a return to normal, not a breakage; §5.8 puts
+ *  alarm on the THROW's ring alone (*"the only place alarm ever animates"*).
+ *  His eye on all of it.
+ *
+ *  **THE SURFACE NEVER OFFERS A PATH THE SCHEMA WILL REFUSE** (§5.8's own
+ *  law): the direction comes from `frozen_for_campus`, so a frozen campus is
+ *  offered only the lift and an open one only the throw. 0083 refuses a write
+ *  that moves nothing, and a face that offered one would be inviting a
+ *  refusal. */
+function FreezeSwitch(
+  { posture, seat, onMoved }:
+  { posture: SendPosture; seat: WhoAmI | null
+    onMoved: (next: SendPosture) => void },
+) {
+  const throwing = !posture.frozen_for_campus
+  const [uncovered, setUncovered] = useState(false)
+  const [reason, setReason] = useState('')
+  const [holding, setHolding] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const ready = hasVisibleCharacter(reason) && !sending
+  const stop = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+    setHolding(false)
+  }, [])
+  useEffect(() => stop, [stop])
+
+  async function commit() {
+    stop()
+    setSending(true)
+    setRefused(null)
+    try {
+      const r = await fetch(
+        throwing
+          ? '/api/console/send-posture/freeze'
+          : '/api/console/send-posture/freeze/lift',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no actor
+          // field here and the server FORBIDS one (`FreezeIn`, extra=forbid)
+          // — the name comes from the session or the request is refused.
+          body: JSON.stringify({ reason }),
+        },
+      )
+      if (!r.ok) {
+        const body = await r.json().catch(() => null)
+        // The server's own sentence, never narrowed (§7.3: mark + reason) — a
+        // 409 telling this operator that a colleague already stopped the
+        // campus, and why, is the most useful thing this surface can say.
+        throw new Error(body?.detail || `the switch was refused (${r.status})`)
+      }
+      // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
+      // `read_send_posture`), so the standing row above updates from the
+      // server's reading and never from an assumption made here about what
+      // the act must have done.
+      onMoved((await r.json()) as SendPosture)
+      setReason('')
+      setUncovered(false)
+    } catch (err) {
+      setRefused((err as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function start() {
+    if (!ready || timer.current !== null) return
+    setHolding(true)
+    timer.current = setTimeout(commit, FREEZE_HOLD_MS)
+  }
+
+  // DON'T 11 / §5.9 — no name, no act. Said plainly rather than shown as a
+  // disabled button teasing the gravest control in the product. It keeps the
+  // `.freezebox` wrapper: the sentence stands in the place the act would,
+  // under the same hairline that separates the switch from the readout it
+  // moves. A bare paragraph would float against the `Sends` rows as if it
+  // were one of them.
+  if (!seat) {
+    return (
+      <div className="freezebox">
+        {/* A43 noseat:freeze · L280 · A43-RAT 2026-08-15 */}
+        <p className="unsigned">
+          Asking is free; acting signs your name. Sign in to move this switch.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="freezebox">
+      {/* THE COVER'S CONSEQUENCE, IN HIS OWN WORDS for the throw (§5.8), and
+          it STAYS on screen after the cover is lifted: §5.2's law puts the
+          consequence beside the button, and a sentence that vanished at the
+          moment of the act would state the weight everywhere except where it
+          is felt. */}
+      <p className="wnote">
+        <b>
+          {throwing
+            ? 'Every send stops. The ones already held stop too.'
+            : 'Sends can move again. The fence re-opens; nothing is re-sent '
+              + 'by lifting.'}
+        </b>
+      </p>
+      {!uncovered && (
+        <button
+          type="button"
+          className="ghost freezecover"
+          onClick={() => setUncovered(true)}
+        >
+          {throwing ? 'Lift the cover' : 'Lift the cover to thaw'}
+        </button>
+      )}
+      {uncovered && (
+        <div className="freezeface">
+          {/* A43 ask:freeze · A43-RAT 2026-08-15 */}
+          <label className="reasonlabel" htmlFor="freeze-reason">
+            {throwing
+              ? 'Why this campus stops, in your words'
+              : 'Why it is safe to send again, in your words'}
+          </label>
+          <input
+            id="freeze-reason"
+            className="reasonin"
+            value={reason}
+            disabled={sending}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <div className="actrow">
+            <button
+              type="button"
+              className={`fill signhold${throwing ? ' freezethrow' : ''}`
+                + `${holding ? ' holding' : ''}`}
+              disabled={!ready}
+              // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard
+              // law). It matters most here: stopping every send on a campus
+              // must not land on a keypress that happens to be where the
+              // focus was.
+              onPointerDown={start}
+              onPointerUp={stop}
+              onPointerLeave={stop}
+              onPointerCancel={stop}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault()
+                if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
+              }}
+              onKeyUp={(e) => { if (e.key === ' ') stop() }}
+              onBlur={stop}
+            >
+              {/* A43 hold:freeze · A43-RAT 2026-08-15 */}
+              {throwing ? 'Hold to stop every send' : 'Hold to let sends resume'}
+              {/* §5.8's DRAWN accountability line, verbatim — and it names
+                  the human the SERVER will record, never a name this page
+                  could send. HIS, AND ROUND 1 LEFT IT UNTOUCHED: the drawing
+                  is §5.8's prose rather than a line of the locked candidate,
+                  so its checkable authority is the sitting's own record.
+                  A43 act:freeze.small · A43-RAT 2026-08-15 */}
+              <small>
+                signs {seat.display_name} · reason required · recorded as an
+                episode
+              </small>
+              {/* THE INK RING. `freezering` is UNCONDITIONAL and carries the
+                  3000ms: the ring must fill over exactly as long as the timer
+                  that commits, and a LIFT whose ring finished at 900ms while
+                  the act landed at 3000ms would be §7.5's theatre-over-the-act
+                  defect in the other direction. The ALARM COLOUR is the
+                  FACE's, not the ring's (`.freezethrow .holdring` in the
+                  sheet) — §5.8 animates alarm on the throw, and §2.3 lets a
+                  register speak only when its state is true.
+                  `data-safety-motion` is §11-A10's hook: the reduced-motion
+                  block does not reach it, so the drawn 3000ms stands for the
+                  operator who most needs the deliberation. */}
+              <span
+                className="holdring freezering"
+                data-safety-motion
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </div>
+      )}
+      {refused && (
+        // §7.3 / DON'T 2 — amber ATTENTION carrying the server's own
+        // sentence, never alarm, and the switch STAYS WHERE IT WAS: a
+        // refused throw must leave the campus exactly as it found it.
+        <p className="refused" role="status">{refused}</p>
+      )}
+    </div>
+  )
+}
+
+function ThisSeat({ seat }: { seat: WhoAmI | null }) {
+  const [posture, setPosture] = useState<SendPosture | null>(null)
+  const [unread, setUnread] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    fetch('/api/console/send-posture')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
+      // A 200 WHOSE BODY *PARSES TO A FALSY VALUE* IS A READ THAT DID NOT
+      // ANSWER, and it takes the same admission as a read that failed.
+      //
+      // **THE SENTENCE HERE USED TO SAY "carrying no payload", AND THAT
+      // NAMED THE WRONG MECHANISM** (F6). A truly EMPTY 200 never reaches
+      // this branch at all — `r.json()` rejects on zero bytes and the
+      // `.catch` below already admits it. What this guard is actually for
+      // is a body that parses fine and is falsy: `null`, `0`, `false`, `""`.
+      // Those arrive as a resolved value, and both branches below are gated
+      // on truthiness — so without this the card would sit painted and
+      // permanently blank, a silent nothing (DON'T 6) wearing the one
+      // appearance this rail reserves for a read still in flight. The cure
+      // was always right; the comment described a different bug, and a
+      // comment that mis-names the mechanism is how the next hand deletes
+      // the guard for being redundant.
+      .then((p) => {
+        if (!live) return
+        if (p) setPosture(p as SendPosture)
+        else setUnread(true)
+      })
+      .catch(() => { if (live) setUnread(true) })
+    return () => { live = false }
+  }, [])
+
+  return (
+    <aside className="rail">
+      <div className="card railcard">
+        <h4>This seat</h4>
+        {/* **THE FOUR ROWS THIS CARD DOES NOT RENDER.** §5.5 draws five —
+            Keeper, Sends, Model breaker, AI spend, Chain — and exactly one
+            of them has a read. §10 marks `Sends` BUILT
+            (`console_api.py:57`) and marks `Model breaker`, `AI spend` and
+            `Chain` owed: no read exists behind them. `Keeper` has no row in
+            that map at all — the named human comes from the session layer
+            §6 puts in phase 2, which is the same wall the masthead's seat
+            meets. So this card refuses four while the map owes three, and
+            the two lists differ by exactly that one. A rail row is a
+            READOUT OF MACHINE STATE, and a readout filled from a fixture is
+            a claim nobody checked — `Chain: verified 19:42` invented here
+            would be the console asserting its own record is intact. That is
+            categorically worse than a fictional seat label on a page whose
+            first line declares itself fictional, which is why the masthead
+            takes the fixture and this card refuses one. §7.1: nothing to
+            show is nothing shown; never filler. **And this is no longer
+            only a comment:** `ConsoleShell.test.tsx` goes RED on any of the
+            four appearing here.
+
+            **AND THE CARD NOW CARRIES ONE ROW §5.5 NEVER DREW — `Last beat`
+            — WHICH IS THE RULE, NOT THE EXCEPTION TO IT (§11-A38, ruling
+            C3-4).** The law above is that a rail row must be a READOUT OF
+            MACHINE STATE with a real read behind it; that is exactly what
+            `last_beat_at` is (0098, stamped by the worker's own beat). What
+            it refuses is what the four refuse: it states a fact and takes
+            no verdict, so it can never become the green chip §8.4 warns
+            about. It is his row and not mine — flagged in DESIGN.md §11
+            beside the two the freeze already put here (A13). */}
+
+        {/* LOADING IS THIS — the shell already painted, and this row not yet
+            materialized (§7.2, §11-A5b). No spinner exists in the product
+            (DON'T 10), and a skeleton row would mimic content that may not
+            arrive at all. */}
+
+        {unread && (
+          <div className="kv">
+            <span className="k">Sends</span>
+            {/* Voice 3 admitting a limit earns amber (§4). It must never
+                fall back to `open`: a rail that says sends are permitted
+                because the read failed is the one failure `posture.py` was
+                built to refuse. */}
+            <span className="v warn">could not read</span>
+          </div>
+        )}
+
+        {posture && (
+          <>
+            <div className="kv">
+              <span className="k">Sends</span>
+              <span className={posture.sends_open ? 'v seal' : 'v warn'}>
+                {posture.sends_open
+                  ? 'open'
+                  : posture.thrown_by
+                    ? 'frozen'
+                    // `posture.py`'s own instruction to this surface,
+                    // verbatim: render "frozen · no episode recorded" —
+                    // NEVER "frozen by —". An unattributed freeze is a fact
+                    // about our record, not a nameless human.
+                    : 'frozen · no episode recorded'}
+              </span>
+            </div>
+            {/* §7.3 / DON'T 5 — no state on this rail is ever bare. A freeze
+                in force names the human who threw it and the reason they
+                gave; the schema refuses a throw that carries neither
+                (`notify/freeze.py`). **NEITHER ROW IS DRAWN** — the wire
+                serves them and the candidate does not, so they are an
+                invention on the A11 precedent, flagged §11-A13.
+                Each row is gated on its OWN value, so
+                a missing one is absent rather than blank — a key with an
+                empty value is the silent nothing DON'T 6 forbids. */}
+            {!posture.sends_open && posture.thrown_by && (
+              <div className="kv">
+                <span className="k">Thrown by</span>
+                {/* a machine-minted actor ref — the machine voice (§3.1) */}
+                <span className="v mono">{posture.thrown_by}</span>
+              </div>
+            )}
+            {!posture.sends_open && posture.reason && (
+              <div className="kv">
+                <span className="k">Reason</span>
+                <span className="v">{posture.reason}</span>
+              </div>
+            )}
+            {/* THE `time` IN THE FOUNDER'S OWN R2 SENTENCE — *"the standing
+                strip flips FROZEN with owner/reason/time"*. It rides the same
+                A13 precedent as the two rows above it (invented rows on his
+                rail, flagged not smuggled), and it is rendered as ELAPSED AGE
+                for the F4 reason: a campus stopped three days ago must not
+                read as a clock time from this morning. */}
+            {!posture.sends_open && since(posture.at) && (
+              <div className="kv">
+                <span className="k">Since</span>
+                <span className="v mono">{since(posture.at)}</span>
+              </div>
+            )}
+            {/* **THE HONEST MIDDLE — §11-A38, ruled C3-4.** The founder's own
+                shape, taken whole: a fact, no colour, no verdict. It stands
+                UNCONDITIONALLY, unlike the three rows above it, because those
+                explain a state that is true and this one IS the state — a row
+                that appeared only when a beat existed would hide exactly the
+                campus this row is for.
+
+                ELAPSED AGE, on `since` (the F4 law, shared with the freeze's
+                own row): a worker that died three days ago must not read as a
+                clock time from this morning.
+
+                **AND ABSENCE IS A SENTENCE, IN THE ORDINARY REGISTER.** Never
+                amber (§4 / DON'T 2: attention is earned by a state being bad,
+                and at T0 no worker is deployed anywhere — a missing heartbeat
+                is the ordinary answer, not a breakage), never blank (DON'T 6),
+                never `—`. `since()` returns '' for a null or unparseable
+                timestamp, which is what makes one expression cover both. */}
+            <div className="kv">
+              <span className="k">Last beat</span>
+              {since(posture.last_beat_at)
+                ? (
+                  <span className="v mono">
+                    {since(posture.last_beat_at)}
+                  </span>
+                  )
+                : <span className="v">no heartbeat recorded</span>}
+            </div>
+            {/* THE ACT ON THE ROW ABOVE (R2, §5.8). It stands under the
+                readouts, because the `Sends` row is where §5.8 says the
+                switch is reached from — and the strip it flips is in the
+                group above it, updated from the act's own answer.
+
+                **"DIRECTLY above it" IS WHAT THIS USED TO SAY, AND A38's
+                row made that false rather than merely loose.** `Last beat`
+                is a readout and belongs with the readouts, so it stands
+                between them and the act; the act still answers with
+                `read_send_posture`'s own model, so every row above it —
+                the heartbeat included — is refreshed by the throw. */}
+            <FreezeSwitch
+              posture={posture}
+              seat={seat}
+              onMoved={setPosture}
+            />
+          </>
+        )}
+      </div>
+    </aside>
+  )
+}
+
+// **WHICH CARD THE LEDGER READS, AND WHY IT COMES FROM THE URL.**
+//
+// Phase 2 builds a READ SURFACE and no way to pick a card, because every
+// control that would pick one is undrawn: the candidate's route into the
+// record is the case-room's door (L344's `Open the case-room`), and the
+// queue read that would populate a list (`GET /api/console/queue`, §10,
+// BUILT) is still unwired. Inventing a picker — a dropdown, a card list, a
+// search box — would be inventing structure on a surface DESIGN.md's own
+// preamble calls SEALED.
+//
+// A query parameter invents no control at all. It is a URL an operator is
+// handed, it survives a reload, and it disappears the day the case-room door
+// exists. When it is absent, §7.1 applies exactly: nothing to show is
+// nothing shown — no empty-state card, no "select a card" prompt.
+//
+// Read off `window.location` rather than the router's search, deliberately:
+// `validateSearch` lives in `router.tsx`, which is not this arc's file to
+// edit. The one consequence, stated because it is real: under
+// `createMemoryHistory` (the render harness) the two diverge, so a test that
+// wants a card sets `window.history.replaceState` rather than a route param.
+function askedCard(): string | null {
+  return new URLSearchParams(window.location.search).get('card')
+}
+
+export function ConsoleShell() {
+  const card = askedCard()
+  const { seat, refresh } = useSeat()
+  return (
+    <main className="console">
+      {/* STRIP 1 · THE NON-PRODUCTION MARKER — L274, verbatim.
+          DESIGN.md §6 records that this strip "is rendered NOWHERE in
+          web/src" and that its three tokens were cured (§11-A2) BEFORE it
+          existed, "so the strip cannot arrive carrying the defect". This is
+          the strip arriving. The word it puts in amber is the marker
+          itself, and A2 is what keeps it legible in both themes. */}
+      <div className="sandbox">
+        <b>SANDBOX</b> — non-production · every person and place is
+        fictional · nothing here can reach a phone
+      </div>
+
+      {/* STRIP 2 · THE SAFETY LINE — NOT BUILT HERE, AND THAT IS THE
+          MEASUREMENT, NOT AN OMISSION. DESIGN.md §6 names the existing
+          component by file and line: "`router.tsx:51, 66` renders
+          `<SafetyLine />` from the root route — **that is the safety line,
+          structural exactly as this section requires**." It is rendered by
+          the root's own `<header>` banner, so it stands above every matched
+          route including this one, BY CONSTRUCTION — which is the property
+          the router's own comment says was bought at the cost of a proven
+          door. A second line inside this scope would compete with it in
+          different words, and the law asks for one standing line, not two.
+
+          THE RESIDUALS, raised rather than decided, and now his to rule on
+          in the register: the candidate draws the sandbox strip ABOVE the
+          safety line (L274 then L275) and the inherited banner puts it
+          below (§11-A16); the console's own `.safety` rules in the token
+          sheet (its `b` and its mono numbers) go unused (§11-A17); and the
+          member surface's wording stands in, so the console's own drawn
+          sentence — "it never rescues" — is on no screen, over a member
+          palette that has no light theme at all (§11-A19). */}
+
+      <div className="surface">
+        <header className="mast">
+          <span className="wordmark">LIBRATION</span>
+          <span className="meta">{seatLabel(seat)}</span>
+        </header>
+        {/* THE RAIL IS HERE UNCONDITIONALLY, AND §11-A4 SAYS IT MIGHT NOT
+            BELONG. The candidate draws the rail on the storm screen only
+            (L347); the calm screen's resting equivalent is the whisper row.
+            DESIGN.md's reading is that "the rail MATERIALIZES with the
+            storm" — flagged, not ruled. This shell cannot tell calm from
+            storm: the queue read that would say (`GET /api/console/queue`,
+            §10, BUILT) is phase 2's to wire, and the one card whose read
+            exists today lives in the rail. So the rail stands, and the
+            composition it produces — a masthead capped at the calm reading
+            column (L85) above a storm fixture — is the visible seam that
+            resolves the day the screens arrive. Raised for his eye rather
+            than settled by widening his masthead. */}
+        <div className="room">
+          {/* THE CONTENT COLUMN, WHICH PHASE 1B LEFT EMPTY ON PURPOSE. Its
+              comment then read "this phase has no content column… a phantom
+              `<div>` that exists only to push a grid cell is scaffolding".
+              The ledger is the first thing with a right to stand in it, and
+              it stands there only when a card was asked for — otherwise the
+              grid's first column is genuinely empty, which is the same §7.1
+              answer, not a new one.
+
+              **PHASE 2B ADDS THE CASE-ROOM ABOVE IT** (§5.6, the notice/case
+              READ): both are card-scoped reads of the SAME `?card=`, so the
+              case-room's live notices and the ledger's sealed record stand
+              together for one card — no picker invented, the A23 precedent
+              held. How an operator MOVES between the case-room (Screen 3) and
+              the ledger (Screen 4) is the case-room's "Open the case-room"
+              door (L344), which needs the act surfaces — phase 3. */}
+          {/* THE LOGIN SEAM lands in the content column exactly where a card's
+              case-room would, and disappears the moment whoami answers with an
+              operator. It is the room's one offer when no one is at the seat —
+              an act needs a name (DON'T 11), and signing in is how the name
+              arrives. The READS below (the rail's send-posture) stay open
+              regardless: the acting-plane guard gates acts, never reads. */}
+          {/* THE LAST INCH stands FIRST and UNCONDITIONALLY (safety fork #2).
+              It is a SEAT-scoped read — the tenant's OPEN restore-reach tasks,
+              not this card's — so it does not wait on a `?card=` the way the
+              case-room and ledger do; it is the standing "who is unreached"
+              truth §7.3 puts on the operator's seat, and the most-at-risk
+              person the machine did not reach is the first weight the seat
+              meets (most-important-first). Like the rail's send-posture it is
+              a READ, so it stands whether or not anyone is signed in — the
+              acting-plane guard gates acts, never reads; and when it is empty
+              it is §7.1's near-dark calm, not filler.
+
+              **THE SEAT TRAVELS INTO IT SINCE R4a**, for the case-room's own
+              reason: each task now carries the RESOLVE act, the act names the
+              human who closes it, and a row offers no ceremony at all when
+              nobody is signed in (DON'T 11). It is only a LABEL — the
+              resolver the server records comes from the signed cookie, never
+              from this prop. (This read is itself gated (R3), so a signed-out
+              browser meets the amber admission rather than a row; the prop
+              still travels because the seat can go while the page is open.) */}
+          <Escalations seat={seat.at === 'in' ? seat.who : null} />
+          {/* WHAT THE MACHINE DESTROYED stands SECOND, and the order is a
+              decision rather than a layout accident. Founder ruling C5-8 (the
+              fifth council, 2026-08-14) put the quarantine here — *"§11-A42:
+              the quarantine gets a card in the escalations grammar"* — and
+              §11-A42's own second question was whether a machine-failure
+              queue beside a person queue could read as if a person were
+              waiting. It sits BELOW the last inch for that reason: an
+              unreached PERSON outranks a destroyed RECORD, even when the
+              record is an emergency, because the person is waiting now and
+              the record is waiting for a judgment. Like the last inch it is
+              a SEAT-scoped read that does not wait on a `?card=`, it stands
+              whether or not anyone is signed in (the guard gates acts, never
+              reads — though this read is itself gated, so a signed-out
+              browser meets the amber admission), and when it is empty it is
+              §7.1's near-dark calm.
+
+              **THE SEAT TRAVELS INTO IT** for the last inch's own reason:
+              each row carries the RE-ADMIT act, the act names the human who
+              overrules the machine, and a row offers no ceremony at all when
+              nobody is signed in (DON'T 11). It is only a LABEL — the
+              operator the server records comes from the signed cookie. */}
+          <Quarantine seat={seat.at === 'in' ? seat.who : null} />
+          {/* SCREEN 2 · STORM — the operator queue, drawn whole (LOCKED by
+              the founder 2026-08-11 "build it"; landed R-4, 2026-08-28:
+              GET /api/console/queue, §10's read, BUILT server-side since
+              0015→0038 and fetched by nothing until this line). It stands
+              THIRD, and the ordering extends C5-8's own reason rather
+              than inventing one: an unreached PERSON (the last inch)
+              outranks a destroyed RECORD (the quarantine), and both
+              outrank the WORK QUEUE — the queue is what the seat does
+              next; the two cards above are what must never wait for it.
+              FLAGGED for his eye, not ruled here (its own flag — a
+              first cut mis-filed it under §11-A4, which asks about the
+              RAIL, not section order): whether the queue belongs above
+              the quarantine on a storm day is an unfiled ordering
+              question this comment raises and does not answer (docketed in
+              the R-4 fix_plan banner for his sweep).
+              RULED at the 4AM council, 2026-08-29 — "storm above
+              quarantine on storm days" (his words; recorded here by the
+              build as his scribe). The order below is the CALM order and
+              is the ruled default only while the storm is not real. The
+              storm-day swap is a BUILD this comment does not perform: the
+              shell cannot tell calm from storm at this line — the queue
+              read that would say so is fetched one mount down, never up
+              here. Named, not smuggled: until that arc lands, a real
+              storm renders in calm order. Like the siblings it is
+              a READ and stands whether or not anyone is signed in; its
+              rows offer no acts (the act ceremonies are their own arc,
+              in the escalations grammar, with the seat's name). */}
+          <Storm />
+          {/* THE DISPATCHER LANE stands FOURTH (founder ruling 2026-08-29,
+              "one lane, both organs"): the pages the lane sent and the
+              assignments §5.4 named, each awaiting a named answer. It sits
+              BELOW the storm by the C5-8 ordering's own extension — the two
+              person/record cards above are what must never wait, the storm
+              is what the seat does next, and this lane is how the seat
+              ANSWERS and HANDS OUT that work — and the ordering is flagged
+              on sheets/DISPATCH_LANE.md rather than ruled here. Its read is
+              gated (born beside its three acts), so a signed-out browser
+              meets the amber admission, not a row.
+
+              **THE SEAT TRAVELS INTO IT** for the case-room's own reason:
+              every row carries an act, the act names the human, and a row
+              offers no ceremony at all when nobody is signed in (DON'T 11).
+              It is only a LABEL — the name the server records comes from
+              the signed cookie, never from this prop. */}
+          <Dispatch seat={seat.at === 'in' ? seat.who : null} />
+          {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
+          {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
+              a human: the panel shows WHO will sign, and shows no signature
+              affordance at all when nobody is signed in (DON'T 11). It is
+              only a LABEL — the approver the server records comes from the
+              signed cookie, never from this prop. */}
+          {card && (
+            <CaseRoom
+              cardId={card}
+              seat={seat.at === 'in' ? seat.who : null}
+            />
+          )}
+          {/* THE SEAT TRAVELS INTO THE LEDGER SINCE C2-3, and for a reason
+              one over from the case-room's: the export takes NO name (asking
+              is free), but since 2026-08-13 the route behind it carries
+              `Depends(require_operator)` because its sealed payloads name
+              people. An `<a download>` cannot show a 401 — the browser saves
+              the refusal under the proof's own filename — so the ledger
+              withholds the link and says why. The READ above it stands
+              regardless: the entries and the chain header are open. */}
+          {/* THE HOLDS stand BETWEEN the case-room and the ledger, and the
+              placement is a decision rather than a layout accident (THE
+              LAST MILE · arc 1, his "close the loop before deploying it",
+              2026-08-29). They are card-scoped like both neighbours and
+              wait on the same `?card=`. ABOVE the ledger because the
+              ledger is the SEALED RECORD of what already happened and this
+              is what is still owed — the same most-important-first
+              ordering C5-8 used to put an unreached PERSON above a
+              destroyed RECORD. BELOW the case-room because the notices
+              are what an operator reads before deciding anything, and one
+              of these four acts ENDS one of them.
+
+              **THE SEAT TRAVELS INTO IT** for the case-room's own reason:
+              every hold carries an act, each act names the human who
+              releases it, and a row offers no ceremony at all when nobody
+              is signed in (DON'T 11). It is only a LABEL — the name the
+              server records comes from the signed cookie, never from this
+              prop. (This read is itself gated, born beside its two new
+              acts, so a signed-out browser meets the amber admission
+              rather than a row.) */}
+          {card && <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
+          {card && <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
+          {/* THE SEAT TRAVELS INTO THE RAIL SINCE R2, for the case-room's own
+              reason: the `Sends` row now carries the FREEZE SWITCH, the act
+              names the human who throws it, and a rail offers no ceremony at
+              all when nobody is signed in (DON'T 11). It is only a LABEL —
+              the human the server records comes from the signed cookie, never
+              from this prop. The READ above it stands regardless: the
+              acting-plane guard gates acts, never reads. */}
+          <ThisSeat seat={seat.at === 'in' ? seat.who : null} />
+        </div>
+      </div>
+    </main>
+  )
+}

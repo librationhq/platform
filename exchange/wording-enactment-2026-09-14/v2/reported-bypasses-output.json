@@ -1,0 +1,45 @@
+{
+  "template": {
+    "source": "const words='Unreviewed words.';function V(){return <p>{`${words}`}</p>}",
+    "frozen_v1": [],
+    "v2": [
+      "Unreviewed words."
+    ]
+  },
+  "bracket": {
+    "source": "const copy={message:'Unreviewed words.'};function V(){return <p>{copy['message']}</p>}",
+    "frozen_v1": [],
+    "v2": [
+      "Unreviewed words.",
+      "message"
+    ]
+  },
+  "destructure": {
+    "source": "const {msg}={msg:'Unreviewed words.'};function V(){return <p>{msg}</p>}",
+    "frozen_v1": [],
+    "v2": [
+      "Unreviewed words."
+    ]
+  },
+  "index": {
+    "source": "const copy=['Unreviewed words.'];function V(){return <p>{copy[0]}</p>}",
+    "frozen_v1": [],
+    "v2": [
+      "Unreviewed words."
+    ]
+  },
+  "spread": {
+    "source": "const props={title:'Unreviewed words.'};function V(){return <p {...props}/>}",
+    "frozen_v1": [],
+    "v2": [
+      "Unreviewed words."
+    ]
+  },
+  "local_sentence": {
+    "source": "function sentence(){return 'Unreviewed words.'};function V(){return <p>{sentence()}</p>}",
+    "frozen_v1": [],
+    "v2": [
+      "Unreviewed words."
+    ]
+  }
+}

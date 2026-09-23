@@ -1,0 +1,18 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-one/candidate07/web
+
+ ✓ src/IndependentReview.test.tsx > offers a server logout recovery after a presented invalid cookie prevents context verification 92ms
+ ✓ src/IndependentReview.test.tsx > rechecks on return during the context verification that follows an accepted sign-in 2ms
+ ✓ src/IndependentReview.test.tsx > disposes an in-flight old member report and fences its late receipt after a confirmed session change 1ms
+ ✓ src/IndependentReview.test.tsx > rejects an older context completion after a concurrent refresh has confirmed anonymous scope 1ms
+ ✓ src/IndependentReview.test.tsx > bounds a hung context response body without interpreting the successful HTTP status as anonymous 1ms
+ ✓ src/IndependentReview.test.tsx > keeps a background logout hidden until return and verifies the cookie before exposing unverified reporting 1ms
+ ✓ src/IndependentReview.test.tsx > does not transfer draft or retry identity across member/unverified change (starts member=true) 0ms
+ ✓ src/IndependentReview.test.tsx > does not transfer draft or retry identity across member/unverified change (starts member=false) 0ms
+ ✓ src/IndependentReview.test.tsx > renders a display-name markup string as text without creating a new interactive element 15ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  18:24:54
+   Duration  682ms (transform 42ms, setup 0ms, import 110ms, tests 116ms, environment 365ms)
+

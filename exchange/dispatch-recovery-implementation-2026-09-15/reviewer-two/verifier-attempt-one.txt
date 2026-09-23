@@ -1,0 +1,1 @@
+Initial static verifier stopped before completing reconstruction: its broad substring check rejected a patch log containing the string reject. No candidate finding was inferred from this verifier assertion. Original script and its partial owned copies remain; successor records exact stdout before checking recognized patch failure/fuzz/offset diagnostics.

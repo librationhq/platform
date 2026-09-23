@@ -1,0 +1,22 @@
+--- exchange/inference-attention-2026-09-23/unit-rehearsal-v1/run_db.py
++++ exchange/inference-attention-2026-09-23/unit-rehearsal-v2/run_db.py
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '26088b00fe026eb63d242dd2666de580e240259050d37968bd4e9469586689be'
++SELECTION_SHA = '9e201f385ac02d416c1f5d47d823fdb928f104ee8f1d3e8a9141749305cb357b'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -68,8 +68,8 @@
+     if (len(source_refs) != 1 or source_refs[0]['sha256'] !=
+             '5a02886bda33991c280efced855ea8ea93d7e6a0934df3d7644fec76c3746dca'
+             or prep['q5_source_binding']['sha256'] !=
+-            '4c51d2180e2b75eeae1530bb25f22ea3047d7937cf82ad94c9cf0c3cbe6bb984'):
+-        raise RuntimeError('The exact source08 and Q5 candidate02 combination is required.')
++            'f200a8c05c5c14c29cdaa90d1454f6f585ed8cfcf1c7fe4f33cc2e14b92165fc'):
++        raise RuntimeError('The exact source08 and Q5 candidate03 combination is required.')
+     product_basis = json.loads(snapshot(ROOT / source_refs[0]['path'], source_refs[0]['sha256']))
+     q5 = json.loads(snapshot(ROOT / prep['q5_source_binding']['path'], prep['q5_source_binding']['sha256']))
+     whole_ref, = prep['base_preparations']

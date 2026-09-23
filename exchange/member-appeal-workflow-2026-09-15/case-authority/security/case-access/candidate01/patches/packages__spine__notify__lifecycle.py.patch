@@ -1,0 +1,19 @@
+--- packages/spine/notify/lifecycle.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/lifecycle.py
+@@ -96,6 +96,7 @@
+ forbids, created by the ending itself.
+ """
+ from __future__ import annotations
++from appeal_security_fence import enter_source_write
+ 
+ import json
+ 
+@@ -159,6 +160,8 @@
+ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
+                 reason: str, act: str,
+                 actor_type: str = "human") -> dict:
++    # Prospective owned-transaction entry; precedes this writer's reads/locks.
++    enter_source_write(conn, tenant_id=tenant_id)
+     literal, from_states, to_state, rows_may_exist, supersedes_approval = \
+         _ACTS[act]
+     if not has_visible_character(actor_ref):

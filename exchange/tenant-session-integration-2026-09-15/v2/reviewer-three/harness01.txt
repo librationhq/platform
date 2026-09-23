@@ -1,0 +1,8 @@
+First finite source-audit launch, exit 1, before reconstruction/import/DB:
+  check_successor.py line 45
+  assert sha(patch) == m['patches'][filename]
+  AssertionError
+
+Harness-only: m['patches'][filename] is a record, not a digest string.
+The corrected script selects its 'sha256' key. The original script is
+preserved verbatim as check_successor-harness01.py. No candidate change.

@@ -1,0 +1,137 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-draft-owner/candidate01/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate01/worker.py
+@@ -227,6 +227,8 @@
+ from functools import partial
+ 
+ import psycopg
++
++from appeal_security_fence import enter_security_admission
+ 
+ from packages.spine.intake.damper import WORLD
+ from packages.spine.escalation import sweep_stale
+@@ -885,6 +887,69 @@
+     return row[0] if row else None
+ 
+ 
++def _route_ratified_owned(conn, *, draft_dsn: str, tenant_id: str,
++                           card_id: str, calendar_window: str,
++                           now: datetime) -> dict:
++    """Commit deterministic human-ratified routing and its first draft together.
++
++    A draft/commit failure leaves the prior triaged card eligible for the next
++    queue read. A zero-recipient assessment is successful completion. This does
++    not recover historical routed gaps or change machine sealed-strand policy.
++    """
++    draft_dsn = _require_draft_database(draft_dsn)
++    if (conn.closed or not conn.autocommit
++            or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE):
++        raise TenantContextError("Routing entry requires an idle autocommit worker connection.")
++    with conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++    with psycopg.connect(draft_dsn, autocommit=True) as work:
++        with tenant_transaction(work, tenant_id=tenant_id):
++            # Acquire before reading claims or any graph/card/parent lock.
++            enter_security_admission(work, tenant_id=tenant_id)
++            claims = _ratified_claims(work, tenant_id=tenant_id,
++                                      card_id=card_id)
++            if claims is None:  # no folded ratification at this owned read
++                return {"routed": 0, "drafted": 0}
++            outcome = route_card(
++                work, tenant_id=tenant_id, card_id=card_id,
++                issue_class=claims["issue_class"],
++                entities=list(claims["entities"]),
++                urgency=claims["urgency"],
++                calendar_window=calendar_window, now=now)
++            if not isinstance(outcome, Assignment):
++                # A `RoutingException` — no owner resolved, so there is no
++                # accountable name to hang §5.6's triad on and NOTHING is
++                # drafted. The card is in `routing_exception` with its
++                # partial path sealed, and a NAMED HUMAN places it through
++                # `POST /api/console/cards/{id}/route` (§5.2's override).
++                # **That route was written the same day this comment was**:
++                # its first draft credited `override()` as "the door" while
++                # `override()` had zero callers, so this organ's own success
++                # path ended in a state with no exits — the specified
++                # dead-end ~~`ARCHITECTURE.md:1406`~~ §5.9's stale-clock
++                # row names by that name *("the old row named a target
++                # state with no exits, a specified dead-end")*. CITE
++                # RE-ANCHORED 2026-08-29: the line number was already 7
++                # off at HEAD and this arc's own §5.7 amendment moved it
++                # 14 further, so it is replaced by the section and the
++                # phrase — `crucible/check_cites.py`'s own lesson, "a
++                # bare line number carries nothing to recover from",
++                # applied to a source-side cite nothing gates.
++                return {"routed": 1, "drafted": 0}
++            # The class the human ratified must reach the notice — the same
++            # seam `_understand` drops a card's work on if it forgets it
++            # (`safety_adjacent` is what overrides a ROUTINE opt-out to
++            # reach someone in danger, so losing it silently un-reaches
++            # exactly the person the carve-out exists for).
++            out = assess_and_draft(
++                work, tenant_id=tenant_id, card_id=card_id,
++                entities=list(claims["entities"]),
++                owner_ref=outcome.owner_ref, now=now,
++                urgency=claims["urgency"],
++                safety_adjacent=bool(claims.get("safety_adjacent")))
++            return {"routed": 1, "drafted": int(out["notice_id"] is not None)}
++
++
+ def _route_ratified(conn, *, tenant_id: str, window_at, now,
+                     draft_dsn: str | None) -> dict:
+     """Carry every ratified card onward — route it, then draft.
+@@ -954,49 +1019,12 @@
+     failures: list[dict] = []
+     for card_id in cards:
+         try:
+-            claims = _ratified_claims(conn, tenant_id=tenant_id,
+-                                      card_id=card_id)
+-            if claims is None:  # raced away between the two reads
+-                continue
+-            outcome = route_card(
+-                conn, tenant_id=tenant_id, card_id=card_id,
+-                issue_class=claims["issue_class"],
+-                entities=list(claims["entities"]),
+-                urgency=claims["urgency"],
+-                calendar_window=window_at(now), now=now)
+-            routed += 1
+-            if not isinstance(outcome, Assignment):
+-                # A `RoutingException` — no owner resolved, so there is no
+-                # accountable name to hang §5.6's triad on and NOTHING is
+-                # drafted. The card is in `routing_exception` with its
+-                # partial path sealed, and a NAMED HUMAN places it through
+-                # `POST /api/console/cards/{id}/route` (§5.2's override).
+-                # **That route was written the same day this comment was**:
+-                # its first draft credited `override()` as "the door" while
+-                # `override()` had zero callers, so this organ's own success
+-                # path ended in a state with no exits — the specified
+-                # dead-end ~~`ARCHITECTURE.md:1406`~~ §5.9's stale-clock
+-                # row names by that name *("the old row named a target
+-                # state with no exits, a specified dead-end")*. CITE
+-                # RE-ANCHORED 2026-08-29: the line number was already 7
+-                # off at HEAD and this arc's own §5.7 amendment moved it
+-                # 14 further, so it is replaced by the section and the
+-                # phrase — `crucible/check_cites.py`'s own lesson, "a
+-                # bare line number carries nothing to recover from",
+-                # applied to a source-side cite nothing gates.
+-                continue
+-            # The class the human ratified must reach the notice — the same
+-            # seam `_understand` drops a card's work on if it forgets it
+-            # (`safety_adjacent` is what overrides a ROUTINE opt-out to
+-            # reach someone in danger, so losing it silently un-reaches
+-            # exactly the person the carve-out exists for).
+-            out = _assess_and_draft_owned(
+-                conn, draft_dsn=draft_dsn, tenant_id=tenant_id, card_id=card_id,
+-                entities=list(claims["entities"]),
+-                owner_ref=outcome.owner_ref, now=now,
+-                urgency=claims["urgency"],
+-                safety_adjacent=bool(claims.get("safety_adjacent")))
+-            drafted += 1 if out["notice_id"] else 0
++            result = _route_ratified_owned(
++                conn, draft_dsn=draft_dsn, tenant_id=tenant_id,
++                card_id=card_id, calendar_window=window_at(now), now=now)
++            # These counts follow the owner commit and connection cleanup.
++            routed += result["routed"]
++            drafted += result["drafted"]
+         except Exception as exc:  # noqa: BLE001 — one card, never the campus
+             # IDS AND COUNTS IN A LOG, NEVER THE PEOPLE (C3-4).
+             failures.append({"card_id": card_id,

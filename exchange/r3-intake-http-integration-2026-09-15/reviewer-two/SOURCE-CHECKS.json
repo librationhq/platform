@@ -1,0 +1,24 @@
+{
+  "mode": "source inspection and AST parse only; no harness/test/server/DB invocation",
+  "source_hashes": {
+    "exchange/r3-intake-http-integration-2026-09-15/run.py": "d1bc472f31eb81d73855c62312c3cec4ad67d4d947f0eae1175759872ba0a4a3",
+    "exchange/r3-intake-http-integration-2026-09-15/ReportHttp.test.tsx": "4a787d85324afe78f1e7b6d8505a127d0b46cbfc88bd77433fa7757f0e63f09a",
+    "exchange/r3-intake-http-integration-2026-09-15/web/vitest.config.mts": "9a9c059ab371aa5d5b09fdf0a0a84b072ea9056456ecb33690665d0c3d115963",
+    "exchange/r3-intake-http-integration-2026-09-15/web/tsconfig.json": "3f5f85198f75a2e073b4e14e6803813570bfb9a2a508e1e1b96248f3990fcc2a",
+    "exchange/r3-intake-http-integration-2026-09-15/web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "exchange/r3-intake-http-integration-2026-09-15/web/src/ReportHttp.test.tsx": "4a787d85324afe78f1e7b6d8505a127d0b46cbfc88bd77433fa7757f0e63f09a",
+    "exchange/r3-intake-http-integration-2026-09-15/web/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "exchange/r3-intake-http-integration-2026-09-15/web/src/reportSubmission.ts": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a",
+    "exchange/dispatch-session-integration-2026-09-15/run_env.py": "d2c0d93a248fd9f56a06f858b2ad5615dd763c232bf1f3e6f8a6572cb6a3b933",
+    "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+    "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-03/source-manifest.json": "a2b9429ba3a370cccc5e9457af503c8eca8b46a3891b3e5b1bd77724b9c32981",
+    "web/node_modules/vite/dist/node/chunks/node.js": "0eba9987d27b11fd04456a04875e6afd2468f683a3b06fe023d894d7f6f08a97"
+  },
+  "run_ast_top_level_statements": 64,
+  "selected_test_methods": 3,
+  "dependency_symlink": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules",
+  "dependency_resolved": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules",
+  "client_v3_exact": true,
+  "test_copy_exact": true,
+  "selected_iteration_03_does_not_replace_preimported_db_util": true
+}

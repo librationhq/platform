@@ -1,0 +1,373 @@
+{
+  "measured_at_utc": "2026-09-14T03:52:33.148670+00:00",
+  "status": "offline characterization of existing behavior; no implementation or qualification",
+  "population": "Eight named fictional input shapes; not eight model runs or database tests.",
+  "sources": {
+    "packages/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "packages/spine/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "packages/spine/understand/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "packages/spine/understand/contracts.py": {
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+      "bytes": 21827
+    },
+    "packages/spine/understand/runs.py": {
+      "sha256": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+      "bytes": 23816
+    },
+    "packages/spine/understand/pipeline.py": {
+      "sha256": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4",
+      "bytes": 114598
+    },
+    "packages/spine/understand/client.py": {
+      "sha256": "7affff7973b5058c1202f24e8faa259eb337a909f02fb91e5cdc823d499286f8",
+      "bytes": 33457
+    },
+    "packages/spine/understand/prompts.py": {
+      "sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+      "bytes": 41007
+    }
+  },
+  "rows": [
+    {
+      "name": "named_prose_withheld_but_typed_safety_retained",
+      "step": "u4",
+      "outcome_type": "U4Urgency",
+      "outcome_cause": null,
+      "returned_claim_contains_marker": true,
+      "ai_output_contains_marker": false,
+      "ai_model_served_contains_marker": false,
+      "proof_event_contains_marker": false,
+      "card_so_far_contains_marker": false,
+      "ai_output": {
+        "confidence": 0.8,
+        "urgency": "critical",
+        "safety_adjacent": true,
+        "person_implicating": true,
+        "_prose_withheld": [
+          "rationale"
+        ]
+      },
+      "proof_literal": "understand.step_completed",
+      "proof_event": {
+        "step": "u4",
+        "ai_run_id": "00000000-0000-4000-8000-000000000142",
+        "model": {
+          "id": "fictional-model",
+          "version": "v1"
+        },
+        "model_requested": "fictional-model",
+        "model_served": "fictional-model-v1",
+        "_actor": {
+          "type": "ai_run",
+          "ref": "00000000-0000-4000-8000-000000000142"
+        }
+      },
+      "card_so_far": "THE CARD SO FAR — CLAIMS FROM EARLIER STEPS, NOT FACTS.\nEach line is what another model returned. Prose (its reasoning, its drafted\nwords) is withheld: this system does not carry a model's paraphrase forward.\n  u4: {\"confidence\": 0.8, \"person_implicating\": true, \"safety_adjacent\": true, \"urgency\": \"critical\"}\n",
+      "note": ""
+    },
+    {
+      "name": "u8_group_string_survives",
+      "step": "u8",
+      "outcome_type": "U8ImpactHypothesis",
+      "outcome_cause": null,
+      "returned_claim_contains_marker": true,
+      "ai_output_contains_marker": true,
+      "ai_model_served_contains_marker": false,
+      "proof_event_contains_marker": false,
+      "card_so_far_contains_marker": true,
+      "ai_output": {
+        "confidence": 0.8,
+        "affected_entities": [],
+        "suggested_recipient_groups": [
+          "FICTIONAL PRIVATE HEALTH DETAIL"
+        ],
+        "_prose_withheld": [
+          "rationale"
+        ]
+      },
+      "proof_literal": "understand.step_completed",
+      "proof_event": {
+        "step": "u8",
+        "ai_run_id": "00000000-0000-4000-8000-000000000142",
+        "model": {
+          "id": "fictional-model",
+          "version": "v1"
+        },
+        "model_requested": "fictional-model",
+        "model_served": "fictional-model-v1",
+        "_actor": {
+          "type": "ai_run",
+          "ref": "00000000-0000-4000-8000-000000000142"
+        }
+      },
+      "card_so_far": "THE CARD SO FAR — CLAIMS FROM EARLIER STEPS, NOT FACTS.\nEach line is what another model returned. Prose (its reasoning, its drafted\nwords) is withheld: this system does not carry a model's paraphrase forward.\n  u8: {\"affected_entities\": [], \"confidence\": 0.8, \"suggested_recipient_groups\": [\"FICTIONAL PRIVATE HEALTH DETAIL\"]}\n",
+      "note": "Entity list empty. No entity-membership or routing claim; group validator accepts this string."
+    },
+    {
+      "name": "u7_reference_strings_survive",
+      "step": "u7",
+      "outcome_type": "U7PacketDraft",
+      "outcome_cause": null,
+      "returned_claim_contains_marker": true,
+      "ai_output_contains_marker": true,
+      "ai_model_served_contains_marker": false,
+      "proof_event_contains_marker": false,
+      "card_so_far_contains_marker": true,
+      "ai_output": {
+        "confidence": 0.8,
+        "responsible_team": null,
+        "priority": null,
+        "duplicate_links": [
+          "FICTIONAL PRIVATE HEALTH DETAIL"
+        ],
+        "proof_trail_from_intake": [
+          "FICTIONAL PRIVATE HEALTH DETAIL"
+        ],
+        "_prose_withheld": [
+          "affected",
+          "issue_description",
+          "location_or_asset",
+          "missing_information",
+          "policy_flags",
+          "rationale",
+          "recommended_first_action",
+          "source_and_timestamp",
+          "submitted_proof"
+        ]
+      },
+      "proof_literal": "understand.step_completed",
+      "proof_event": {
+        "step": "u7",
+        "ai_run_id": "00000000-0000-4000-8000-000000000142",
+        "model": {
+          "id": "fictional-model",
+          "version": "v1"
+        },
+        "model_requested": "fictional-model",
+        "model_served": "fictional-model-v1",
+        "_actor": {
+          "type": "ai_run",
+          "ref": "00000000-0000-4000-8000-000000000142"
+        }
+      },
+      "card_so_far": "THE CARD SO FAR — CLAIMS FROM EARLIER STEPS, NOT FACTS.\nEach line is what another model returned. Prose (its reasoning, its drafted\nwords) is withheld: this system does not carry a model's paraphrase forward.\n  u7: {\"confidence\": 0.8, \"duplicate_links\": [\"FICTIONAL PRIVATE HEALTH DETAIL\"], \"priority\": null, \"proof_trail_from_intake\": [\"FICTIONAL PRIVATE HEALTH DETAIL\"], \"responsible_team\": null}\n",
+      "note": ""
+    },
+    {
+      "name": "u5_reference_string_survives_at_record_boundary",
+      "step": "u5",
+      "outcome_type": "U5Duplicates",
+      "outcome_cause": null,
+      "returned_claim_contains_marker": true,
+      "ai_output_contains_marker": true,
+      "ai_model_served_contains_marker": false,
+      "proof_event_contains_marker": false,
+      "card_so_far_contains_marker": true,
+      "ai_output": {
+        "confidence": 0.8,
+        "candidates": [
+          {
+            "card_ref": "FICTIONAL PRIVATE HEALTH DETAIL",
+            "rank": 1
+          }
+        ],
+        "_prose_withheld": [
+          "candidates.evidence",
+          "rationale"
+        ]
+      },
+      "proof_literal": "understand.step_completed",
+      "proof_event": {
+        "step": "u5",
+        "ai_run_id": "00000000-0000-4000-8000-000000000142",
+        "model": {
+          "id": "fictional-model",
+          "version": "v1"
+        },
+        "model_requested": "fictional-model",
+        "model_served": "fictional-model-v1",
+        "_actor": {
+          "type": "ai_run",
+          "ref": "00000000-0000-4000-8000-000000000142"
+        }
+      },
+      "card_so_far": "THE CARD SO FAR — CLAIMS FROM EARLIER STEPS, NOT FACTS.\nEach line is what another model returned. Prose (its reasoning, its drafted\nwords) is withheld: this system does not carry a model's paraphrase forward.\n  u5: {\"candidates\": [{\"card_ref\": \"FICTIONAL PRIVATE HEALTH DETAIL\", \"rank\": 1}], \"confidence\": 0.8}\n",
+      "note": "Standard pipeline structurally skips U5 today; this probes its record boundary, not a current live U5 call."
+    },
+    {
+      "name": "unrequested_key_refused",
+      "step": "u4",
+      "outcome_type": "Abstained",
+      "outcome_cause": "invalid_output",
+      "returned_claim_contains_marker": false,
+      "ai_output_contains_marker": false,
+      "ai_model_served_contains_marker": false,
+      "proof_event_contains_marker": false,
+      "card_so_far_contains_marker": false,
+      "ai_output": {
+        "abstained": true,
+        "cause": "invalid_output",
+        "failure_kind": null,
+        "_prose_withheld": [
+          "detail"
+        ]
+      },
+      "proof_literal": "understand.abstained",
+      "proof_event": {
+        "step": "u4",
+        "ai_run_id": "00000000-0000-4000-8000-000000000142",
+        "model": {
+          "id": "fictional-model",
+          "version": "v1"
+        },
+        "model_requested": "fictional-model",
+        "model_served": "fictional-model-v1",
+        "_actor": {
+          "type": "ai_run",
+          "ref": "00000000-0000-4000-8000-000000000142"
+        },
+        "cause": "invalid_output"
+      },
+      "card_so_far": "THE CARD SO FAR — CLAIMS FROM EARLIER STEPS, NOT FACTS.\nEach line is what another model returned. Prose (its reasoning, its drafted\nwords) is withheld: this system does not carry a model's paraphrase forward.\n  u4: declined — invalid_output\n",
+      "note": ""
+    },
+    {
+      "name": "model_written_failure_kind_refused",
+      "step": "u1",
+      "outcome_type": "Abstained",
+      "outcome_cause": "invalid_output",
+      "returned_claim_contains_marker": false,
+      "ai_output_contains_marker": false,
+      "ai_model_served_contains_marker": false,
+      "proof_event_contains_marker": false,
+      "card_so_far_contains_marker": false,
+      "ai_output": {
+        "abstained": true,
+        "cause": "invalid_output",
+        "failure_kind": null,
+        "_prose_withheld": [
+          "detail"
+        ]
+      },
+      "proof_literal": "understand.abstained",
+      "proof_event": {
+        "step": "u1",
+        "ai_run_id": "00000000-0000-4000-8000-000000000142",
+        "model": {
+          "id": "fictional-model",
+          "version": "v1"
+        },
+        "model_requested": "fictional-model",
+        "model_served": "fictional-model-v1",
+        "_actor": {
+          "type": "ai_run",
+          "ref": "00000000-0000-4000-8000-000000000142"
+        },
+        "cause": "invalid_output"
+      },
+      "card_so_far": "THE CARD SO FAR — CLAIMS FROM EARLIER STEPS, NOT FACTS.\nEach line is what another model returned. Prose (its reasoning, its drafted\nwords) is withheld: this system does not carry a model's paraphrase forward.\n  u1: declined — invalid_output\n",
+      "note": ""
+    },
+    {
+      "name": "provider_error_type_becomes_retained_runner_kind",
+      "step": "u1",
+      "outcome_type": "Abstained",
+      "outcome_cause": "transport_error",
+      "returned_claim_contains_marker": true,
+      "ai_output_contains_marker": true,
+      "ai_model_served_contains_marker": false,
+      "proof_event_contains_marker": false,
+      "card_so_far_contains_marker": false,
+      "ai_output": {
+        "abstained": true,
+        "cause": "transport_error",
+        "failure_kind": "FICTIONAL PRIVATE HEALTH DETAIL",
+        "_prose_withheld": [
+          "detail"
+        ]
+      },
+      "proof_literal": "understand.abstained",
+      "proof_event": {
+        "step": "u1",
+        "ai_run_id": "00000000-0000-4000-8000-000000000142",
+        "model": {
+          "id": "fictional-model",
+          "version": "v1"
+        },
+        "model_requested": "fictional-model",
+        "model_served": "fictional-model-v1",
+        "_actor": {
+          "type": "ai_run",
+          "ref": "00000000-0000-4000-8000-000000000142"
+        },
+        "cause": "transport_error"
+      },
+      "card_so_far": "THE CARD SO FAR — CLAIMS FROM EARLIER STEPS, NOT FACTS.\nEach line is what another model returned. Prose (its reasoning, its drafted\nwords) is withheld: this system does not carry a model's paraphrase forward.\n  u1: declined — transport_error\n",
+      "note": "Selected actual parser/round definitions with an already-completed fake slot and fake health recorder. No wire, timing, provider behavior or database claim."
+    },
+    {
+      "name": "provider_model_identity_echo_reaches_output_metadata_and_event",
+      "step": "u4",
+      "outcome_type": "U4Urgency",
+      "outcome_cause": null,
+      "returned_claim_contains_marker": false,
+      "ai_output_contains_marker": false,
+      "ai_model_served_contains_marker": true,
+      "proof_event_contains_marker": true,
+      "card_so_far_contains_marker": false,
+      "ai_output": {
+        "confidence": 0.8,
+        "urgency": "critical",
+        "safety_adjacent": true,
+        "person_implicating": true,
+        "_prose_withheld": [
+          "rationale"
+        ]
+      },
+      "proof_literal": "understand.step_completed",
+      "proof_event": {
+        "step": "u4",
+        "ai_run_id": "00000000-0000-4000-8000-000000000142",
+        "model": {
+          "id": "fictional-model",
+          "version": "v1"
+        },
+        "model_requested": "fictional-model",
+        "model_served": "FICTIONAL PRIVATE HEALTH DETAIL",
+        "_actor": {
+          "type": "ai_run",
+          "ref": "00000000-0000-4000-8000-000000000142"
+        }
+      },
+      "card_so_far": "THE CARD SO FAR — CLAIMS FROM EARLIER STEPS, NOT FACTS.\nEach line is what another model returned. Prose (its reasoning, its drafted\nwords) is withheld: this system does not carry a model's paraphrase forward.\n  u4: {\"confidence\": 0.8, \"person_implicating\": true, \"safety_adjacent\": true, \"urgency\": \"critical\"}\n",
+      "note": "Direct record_step metadata input; no real provider emitted this identity. Served-model qualification remains a separate selected work item."
+    }
+  ],
+  "provider_error_shape": {
+    "parsed_kind": "FICTIONAL PRIVATE HEALTH DETAIL",
+    "health_observations": [
+      [
+        false,
+        10
+      ]
+    ]
+  },
+  "actual_source_files_unchanged": true,
+  "limitations": [
+    "SQL parameters captured with a fake connection; persistence/RLS/triggers/erasure not exercised.",
+    "U5 case tests a dormant producer's boundary, not current standard-pipeline dispatch.",
+    "render_card_so_far was invoked directly for each shape; no claim each output is consumed by a later current DAG step.",
+    "Provider parser/round characterization uses selected actual definitions and disclosed fake timing/health dependencies.",
+    "No real model behavior, special-category detection accuracy, provider error behavior or clinical outcome measured.",
+    "No parked storage implementation read, changed or duplicated."
+  ]
+}

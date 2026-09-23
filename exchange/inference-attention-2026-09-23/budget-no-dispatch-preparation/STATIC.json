@@ -1,0 +1,37 @@
+{
+  "scope": "stdlib AST/text/hash only; no SQL or target execution",
+  "canonical_accounting_CTEs_after_scope_byte_identical": true,
+  "canonical_aggregate_SELECT_byte_identical": true,
+  "source_module_imports": false,
+  "SQL_executed": false,
+  "source_or_runtime_review": false,
+  "product_pipeline_changed": false,
+  "replaced_Q5_functions": [
+    "lock_fictional_queue_pass",
+    "read_fictional_pass_queue_basis",
+    "retain_fictional_pass_queue_basis"
+  ],
+  "strict_historical_validator_replaced": false,
+  "new_tables": 0,
+  "added_nullable_columns": [
+    "inference_pass_queue_basis.budget_disposition"
+  ],
+  "candidate_alias": "inference_budget_disposition",
+  "actual_alias_dependencies": [
+    "inference_attempt_store",
+    "inference_attention_evidence",
+    "qualification_store",
+    "packages.spine.understand.pass_basis",
+    "packages.spine.understand.spend"
+  ],
+  "source_parent": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v8.json",
+    "bytes": 43846,
+    "sha256": "5a02886bda33991c280efced855ea8ea93d7e6a0934df3d7644fec76c3746dca"
+  },
+  "q5_parent": {
+    "path": "exchange/inference-attention-2026-09-23/BINDINGS-v3.json",
+    "bytes": 4006,
+    "sha256": "f200a8c05c5c14c29cdaa90d1454f6f585ed8cfcf1c7fe4f33cc2e14b92165fc"
+  }
+}

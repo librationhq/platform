@@ -1,0 +1,29 @@
+--- a/packages/spine/store/fold.py
++++ b/packages/spine/store/fold.py
+@@ -315,14 +315,21 @@
+             # order to the values they drew, and the meaningful order of two
+             # different transactions is the clock. Within one transaction the
+             # clock is a constant and the sequence is the whole answer.
++            # The ratifier locks pending sources by staging_id. Acquire the
++            # overlapping rows in that same order, then publish by the ruled
++            # clock/sequence order using the values returned after any wait.
++            # Ratification source identities cannot change; this does not claim
++            # a common lock order for every maintenance writer or other literal.
+             cur.execute(
+-                "SELECT staging_id, card_id, literal, payload "
++                "WITH locked_sources AS MATERIALIZED ("
++                "SELECT staging_id, card_id, literal, payload, created_at, staging_seq "
+                 "FROM spine.event_staging WHERE tenant_id = %s "
+-                "AND folded = false ORDER BY created_at, staging_seq FOR UPDATE",
++                "AND folded = false ORDER BY staging_id FOR UPDATE) "
++                "SELECT staging_id, card_id, literal, payload FROM locked_sources "
++                "ORDER BY created_at, staging_seq",
+                 (tenant_id,))
+-            # Lock at selection: a wait must yield the current row, not seal an
+-            # earlier captured payload after a concurrent edit/delete. Same-tenant
+-            # folds already serialize on chain_state; retain the existing order.
++            # Keep the locking read: concurrent edits/deletes must not leave a
++            # stale payload in the chain. Same-tenant folds retain chain_state.
+             rows = cur.fetchall()
+             for staging_id, card_id, literal, payload in rows:
+                 try:

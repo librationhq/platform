@@ -1,0 +1,62 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v3/files/web
+
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 118ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 33ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 29ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 21ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 2ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 12ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 13ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 14ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 19ms
+ ✓ src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 1ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 4ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 5ms
+ ✓ src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 7ms
+ ✓ src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 10ms
+ × src/ReportPage.test.tsx > bounds a missing response without losing the request and ignores a late older attempt 6ms
+   → expected 'sending' to be 'uncertain' // Object.is equality
+ × src/ReportPage.test.tsx > bounds stalled response parsing and clears the timer after successful receipt 1ms
+   → expected 'sending' to be 'uncertain' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/ReportPage.test.tsx > bounds a missing response without losing the request and ignores a late older attempt
+AssertionError: expected 'sending' to be 'uncertain' // Object.is equality
+
+Expected: "uncertain"
+Received: "sending"
+
+ ❯ src/ReportPage.test.tsx:273:42
+    271|   expect(submission.getSnapshot().phase).toBe('sending')
+    272|   await vi.advanceTimersByTimeAsync(30000)
+    273|   expect(submission.getSnapshot().phase).toBe('uncertain')
+       |                                          ^
+    274|   await first
+    275|   expect(submission.getSnapshot().request?.request_id).toBe(firstId)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/ReportPage.test.tsx > bounds stalled response parsing and clears the timer after successful receipt
+AssertionError: expected 'sending' to be 'uncertain' // Object.is equality
+
+Expected: "uncertain"
+Received: "sending"
+
+ ❯ src/ReportPage.test.tsx:304:42
+    302|   await Promise.resolve()
+    303|   await vi.advanceTimersByTimeAsync(30000)
+    304|   expect(submission.getSnapshot().phase).toBe('uncertain')
+       |                                          ^
+    305|   await first
+    306|   expect(submission.getSnapshot().request?.request_id).toBe(firstId)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 14 passed (16)
+   Start at  13:32:44
+   Duration  1.17s (transform 51ms, setup 0ms, import 152ms, tests 296ms, environment 603ms)
+

@@ -1,0 +1,20 @@
+--- exchange/r3-intake-engagement-2026-09-15/iterations/iteration-02/prospective/receipt_engagement.sql
++++ exchange/r3-intake-engagement-2026-09-15/iterations/iteration-03/prospective/receipt_engagement.sql
+@@ -271,7 +271,7 @@
+         END IF;
+         SELECT * INTO q FROM spine.intake_overflow WHERE tenant_id=NEW.tenant_id AND overflow_id=NEW.intake_overflow_origin FOR UPDATE;
+         IF q.overflow_id IS NULL OR NEW.intake_receipt_id IS DISTINCT FROM q.intake_receipt_id
+-           OR NEW.staging_row IS DISTINCT FROM jsonb_build_object('source','intake_overflow','overflow_id',q.overflow_id::text,'payload',q.payload) THEN
++           OR NEW.staging_row IS DISTINCT FROM jsonb_build_object('source','spine.intake_overflow','overflow_id',q.overflow_id::text,'payload',q.payload) THEN
+             RAISE EXCEPTION 'Intake transfer does not match its source' USING ERRCODE='23514';
+         END IF;
+         IF NEW.intake_receipt_id IS NOT NULL THEN
+@@ -380,7 +380,7 @@
+     END IF;
+     SELECT EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.tenant_id=OLD.tenant_id
+       AND k.intake_overflow_origin=OLD.overflow_id AND k.intake_receipt_id IS NOT DISTINCT FROM OLD.intake_receipt_id
+-      AND k.staging_row=jsonb_build_object('source','intake_overflow','overflow_id',OLD.overflow_id::text,'payload',OLD.payload)) INTO good;
++      AND k.staging_row=jsonb_build_object('source','spine.intake_overflow','overflow_id',OLD.overflow_id::text,'payload',OLD.payload)) INTO good;
+     IF NOT good THEN
+       BEGIN
+         SELECT EXISTS(SELECT 1 FROM spine.reports p WHERE p.tenant_id=OLD.tenant_id

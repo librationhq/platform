@@ -1,0 +1,45 @@
+{
+  "reviewer": "/root/member_record_client_review_two",
+  "verdict": "APPROVED, bounded source suitability only",
+  "tier": "T0/off-cliff exchange-only",
+  "authorship": "Authored prior assessment, none of candidate implementation",
+  "bindings": {
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/anchor.py": "745873d05844a740dffaf346313e779a22533357a14e2758adcff8ba3eeb59b9",
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/worker.py": "34078f727ba85576603fa089fec4de74905e64b33dcd83ce241e156d4ae932ee",
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/worker_chain.py": "e1f4a400777b91f879fc61ab2fb37ea33d367eb2ce68a9fbe642238096187bb7",
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/anchor.patch": "b11a67b55027e76a56b9067ff647ea3822f9eceb3af913899e0179bc942c5d6b",
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/worker.patch": "0ca79fa724040277753c33921427b98afc94acd0b9888f4bedb52357a60b2b93",
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/export.py": "5124f02a8a724a099886002e0febbd3dffde3ed76df6bde1600e82123acab31a",
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7",
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/tenant_checkpoints.prospective.sql": "5b4dec4592a094593daa835843a9d9244ea10d0617c361eb238b298886c84336",
+    "packages/spine/worker.py": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/store/anchor.py": "20401f272c60da2814f61370c214f566fc6feda08baa65bff6296852988dff0e"
+  },
+  "read_scope": {
+    "candidate_worker": "full exact changed functions _seal/beat plus _unanchored_cards/_stop_requested; finite import/patch changes",
+    "candidate_anchor": "full predecessor read previously; exact patch and full changed/helper functions",
+    "loader": "full",
+    "proof_export": "full",
+    "proof_verify": "full",
+    "schema": "full exact tenant_checkpoints prospective table"
+  },
+  "static_checks": {
+    "worker_patch_exact": true,
+    "anchor_patch_exact": true,
+    "ast_syntax_parsed_without_execution": [
+      "exchange/member-system-proof-worker-2026-09-15/candidate01/anchor.py",
+      "exchange/member-system-proof-worker-2026-09-15/candidate01/worker.py",
+      "exchange/member-system-proof-worker-2026-09-15/candidate01/worker_chain.py"
+    ],
+    "loader_expected_worker_hash_matches": true,
+    "four_functions_present_once": true
+  },
+  "repair_read_compatibility": "Schema rejects empty token strings and permits duplicate exact heads; export selects all matching receipts; independent tenant verifier skips invalid nonempty tokens and accepts any matching valid one after all card checks.",
+  "limits": [
+    "No runtime/crypto/DB/API/browser/service/test execution.",
+    "Configured trust bytes are not preflight-validated as PEM; verification nonzero return codes are False and can reach signing; missing executable/timeout exceptions propagate.",
+    "No concurrent exactly-once signing guarantee, whole-worker proof or legacy-card recovery claim.",
+    "No peer report, Git, canon, protected, parked, sealed or vault work."
+  ],
+  "stop": "Complete; no running child/service; prior assessment REPORT.md preserved."
+}

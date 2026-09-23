@@ -1,0 +1,62 @@
+--- exchange/inference-attention-2026-09-23/candidate03/schema.sql:lock_fictional_queue_pass
++++ exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/schema.sql:lock_fictional_queue_pass
+@@ -1,4 +1,4 @@
+-CREATE FUNCTION spine.lock_fictional_queue_pass(t uuid,c uuid,p uuid,s uuid) RETURNS void
++CREATE OR REPLACE FUNCTION spine.lock_fictional_queue_pass(t uuid,c uuid,p uuid,s uuid) RETURNS void
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,spine AS $$
+ BEGIN
+     PERFORM spine.assert_fictional_attempt_scope(t,s);
+@@ -10,6 +10,9 @@
+     IF NOT FOUND THEN RAISE EXCEPTION 'Queue head is unavailable' USING ERRCODE='PIQ01'; END IF;
+     PERFORM pass_id FROM spine.understanding_passes WHERE tenant_id=t AND card_id=c AND pass_id=p FOR SHARE;
+     IF NOT FOUND THEN RAISE EXCEPTION 'Queue pass is unavailable' USING ERRCODE='PIQ01'; END IF;
++    IF EXISTS(SELECT 1 FROM spine.inference_pass_queue_basis WHERE tenant_id=t AND card_id=c AND pass_id=p
++              AND budget_disposition IS NOT NULL AND budget_disposition->>'scope_id' IS DISTINCT FROM s::text) THEN
++        RAISE EXCEPTION 'Queue budget scope differs' USING ERRCODE='PIQ01'; END IF;
+     IF EXISTS(SELECT 1 FROM spine.inference_attempts WHERE tenant_id=t AND card_id=c AND pass_id=p AND scope_id<>s) THEN
+         RAISE EXCEPTION 'Queue scope differs' USING ERRCODE='PIQ01'; END IF;
+ END $$;
+--- exchange/inference-attention-2026-09-23/candidate03/schema.sql:read_fictional_pass_queue_basis
++++ exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/schema.sql:read_fictional_pass_queue_basis
+@@ -1,12 +1,20 @@
+-CREATE FUNCTION spine.read_fictional_pass_queue_basis(t uuid,c uuid,p uuid,s uuid) RETURNS jsonb
++CREATE OR REPLACE FUNCTION spine.read_fictional_pass_queue_basis(t uuid,c uuid,p uuid,s uuid) RETURNS jsonb
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,spine AS $$
+-DECLARE r record; a record; f jsonb; cause_value text; gate_value boolean;
++DECLARE budget_row spine.inference_pass_queue_basis; budget_generation bigint; r record; a record; f jsonb; cause_value text; gate_value boolean;
+         causes text[]:='{}'; degraded text[]:='{}'; unresolved uuid[]:='{}';
+         run_evidence jsonb:='[]'; attempt_evidence jsonb:='[]'; seen_steps text[]:='{}';
+         allowed text[]:=ARRAY['breaker_open','card_deadline','first_progress','hard_timeout','invalid_output',
+                              'low_confidence','not_dispatched','qualification_unavailable','refusal','spend_ceiling','transport_error'];
+ BEGIN
+     PERFORM spine.lock_fictional_queue_pass(t,c,p,s);
++    SELECT * INTO budget_row FROM spine.inference_pass_queue_basis
++        WHERE tenant_id=t AND card_id=c AND pass_id=p AND budget_disposition IS NOT NULL;
++    IF FOUND THEN
++        SELECT generation INTO budget_generation FROM spine.understanding_passes
++            WHERE tenant_id=t AND card_id=c AND pass_id=p;
++        PERFORM spine.read_fictional_budget_stop(t,c,p,s,budget_generation,budget_row.conclusion_id);
++        RETURN budget_row.basis; -- committed SQL-derived stop, never live repricing
++    END IF;
+     FOR r IN SELECT step,run_id,output FROM spine.ai_runs
+               WHERE tenant_id=t AND card_id=c AND understanding_pass_id=p ORDER BY step,run_id LOOP
+         IF r.step=ANY(seen_steps) OR cardinality(seen_steps)>=8 THEN
+--- exchange/inference-attention-2026-09-23/candidate03/schema.sql:retain_fictional_pass_queue_basis
++++ exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/schema.sql:retain_fictional_pass_queue_basis
+@@ -1,4 +1,4 @@
+-CREATE FUNCTION spine.retain_fictional_pass_queue_basis(t uuid,c uuid,p uuid,s uuid,e uuid)
++CREATE OR REPLACE FUNCTION spine.retain_fictional_pass_queue_basis(t uuid,c uuid,p uuid,s uuid,e uuid)
+ RETURNS spine.inference_pass_queue_basis
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,spine AS $$
+ DECLARE prior spine.inference_pass_queue_basis; x spine.understanding_pass_conclusions;
+@@ -24,7 +24,9 @@
+        OR (b->'evidenced_gated_at_u1'<>'null'::jsonb
+            AND raw.payload->'gated_at_u1' IS DISTINCT FROM b->'evidenced_gated_at_u1') THEN
+         RAISE EXCEPTION 'Queue conclusion differs from recorded facts' USING ERRCODE='PIQ01'; END IF;
+-    INSERT INTO spine.inference_pass_queue_basis VALUES(t,c,p,e,b,(raw.payload->>'gated_at_u1')::boolean,raw.created_at)
++    INSERT INTO spine.inference_pass_queue_basis
++        (tenant_id,card_id,pass_id,conclusion_id,basis,recorded_gated_at_u1,source_created_at)
++        VALUES(t,c,p,e,b,(raw.payload->>'gated_at_u1')::boolean,raw.created_at)
+         RETURNING * INTO prior;
+     RETURN prior;
+ END $$;

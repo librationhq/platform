@@ -1,0 +1,13 @@
+
+  VITE v8.2.0  ready in 120 ms
+
+  ➜  Local:   http://127.0.0.1:4178/
+9:41:40 PM [vite] changed tsconfig file detected: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-live-transport-2026-09-14/snapshot-v3/web/tsconfig.json - Clearing cache and forcing full-reload to ensure TypeScript is compiled with updated config values.
+9:41:40 PM [vite] (client) hmr update /snapshot/web/src/console/CaseRoom.tsx
+9:41:40 PM [vite] (client) hmr update /snapshot/web/src/console/CaseRoom.tsx
+9:41:40 PM [vite] (client) hmr update /snapshot/web/src/console/ReviewConfirm.tsx
+9:41:40 PM [vite] (client) hmr update /snapshot/web/src/console/console-shell.css
+9:41:40 PM [vite] (client) hmr update /snapshot/web/src/console/CaseRoom.tsx
+9:41:40 PM [vite] (client) hmr update /snapshot/web/src/console/CaseRoom.tsx
+9:41:40 PM [vite] (client) hmr update /snapshot/web/src/console/console-tokens.css
+9:41:40 PM [vite] (client) hmr update /snapshot/web/src/console/Entry.tsx

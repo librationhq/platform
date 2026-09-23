@@ -1,0 +1,54 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{"ready": true, "worker": 4283, "backend_patch": "311ff185c750d2a26f6f90155d6f3f15b843398242b12547c59beaae44b342fe", "tenant_id": "ABCDEFAB-0000-4000-8000-000000000001", "legacy_global_attribution": "unavailable"}
+INFO:     Started server process [2155]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:4181 (Press CTRL+C to quit)
+INFO:     127.0.0.1:59179 - "GET /api/console/escalations HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:59180 - "GET /api/console/quarantine HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:59182 - "GET /api/console/dispatch HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:59184 - "GET /api/console/session/whoami HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:59183 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59181 - "GET /api/console/queue HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59189 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59204 - "POST /api/console/session/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59207 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59210 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59217 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59215 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59216 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59233 - "POST /api/console/send-posture/freeze-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59266 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59265 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59263 - "GET /api/console/queue HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59261 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59262 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59264 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59277 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59285 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59280 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59284 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59312 - "POST /api/console/send-posture/freeze-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59326 - "POST /api/console/send-posture/freeze-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59336 - "GET /fixture/evidence HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59347 - "POST /api/console/send-posture/freeze-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59363 - "POST /api/console/send-posture/freeze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59373 - "GET /fixture/evidence HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59384 - "POST /api/console/send-posture/freeze/lift-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59389 - "POST /api/console/send-posture/freeze/lift HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59417 - "POST /api/console/send-posture/freeze-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59423 - "POST /fixture/global-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59431 - "POST /api/console/send-posture/freeze HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:59490 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59494 - "POST /api/console/send-posture/freeze-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59499 - "POST /api/console/session/logout HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59505 - "POST /api/console/send-posture/freeze HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:59508 - "GET /api/console/escalations HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:59509 - "GET /api/console/dispatch HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:59511 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [2155]
+Owned fixture database absent after cleanup.

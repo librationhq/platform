@@ -1,0 +1,33 @@
+--- /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/responsibility/route-source-rehearsal/run_sql.py
++++ /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/visibility-rehearsal/run_sql.py
+@@ -14,8 +14,8 @@
+ PYTHON = Path('/private/tmp/libration-r6-py312-olh27u7l/bin/python')
+ DOCKER = '/usr/local/bin/docker'
+ IMAGE = 'sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a'
+-WORKER = 4344
+-BOUND_SHA = '4f7e1e0531c7fdca36b7cbd6684198452ef0062ab682537123db3c2cc249d4d3'
++WORKER = 4345
++BOUND_SHA = '21c3c6425316498d225ed5bcb793aeeb3a9b328664d1f79bb4d5bcaf2c43a39f'
+ _interrupted = None
+ sys.dont_write_bytecode = True
+ 
+@@ -29,8 +29,8 @@
+     output.mkdir()
+     started = time.monotonic()
+     deadline = started + 240
+-    name = f'spine-case-schema-pg-{WORKER}'
+-    label = 'case-schema-' + str(uuid4())
++    name = f'spine-ratification-visibility-pg-{WORKER}'
++    label = 'ratification-visibility-' + str(uuid4())
+     manifest = None
+     may_own = False
+     runner_hash = digest(__file__)
+@@ -39,7 +39,7 @@
+         'image': IMAGE, 'network': 'none', 'host_ports': [],
+         'public_listener': False, 'api_listener': False,
+         'runner_sha256': runner_hash, 'manifest_sha256': BOUND_SHA,
+-        'scope': 'Selected structural route-source projection SQL only; no Python application, owner registry, authentication, case route API, protected-store or full-platform qualification',
++        'scope': 'Selected ratification visibility query SQL only; no worker/application execution, Python owner registry, proof/fold producer, concurrent publication or full-platform qualification',
+         'preflight_complete': False, 'applied_sql': [],
+     }
+ 

@@ -1,0 +1,2 @@
+Command '['/usr/local/bin/docker', 'ps', '-a', '--filter', 'name=^/spine-ratification-visibility-pg-4345$', '--format', '{{.Names}}']' returned non-zero exit status 1.
+permission denied while trying to connect to the docker API at unix:///Users/deepankerseth/.docker/run/docker.sock

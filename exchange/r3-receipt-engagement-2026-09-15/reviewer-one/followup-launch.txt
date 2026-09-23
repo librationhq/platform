@@ -1,0 +1,28 @@
+{
+  "subject_manifest": "8e6f7e69a91a5be3f720592b45b4979b5af743831a69e01ad69a53419f909b57",
+  "subject": "v2",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "migrations": 128,
+  "selected": [
+    "probes_scope.ReceiptReview.test_every_falsy_actor_keeps_existing_machine_default_and_human_quarantine",
+    "probes_scope.ReceiptReview.test_missing_origin_refuses_at_insert_then_actual_source_can_fold"
+  ],
+  "run": 2,
+  "failures": 0,
+  "errors": 0,
+  "seconds": 16.34947524999734,
+  "inputs_count": 260,
+  "inputs_sha256": "eec93b6e1d1dbd303ecc3bd9c39a531a58c077c7cf9ae92afc1ed051612aeacc",
+  "events": [
+    "exclusive absence, free loopback port and pinned image verified",
+    "created spine-intake-test-pg-4317",
+    "label-checked removal including volumes"
+  ],
+  "container": "spine-intake-test-pg-4317",
+  "port": 9818,
+  "container_absent": true,
+  "changed_inputs": [],
+  "all_inputs_unchanged": true,
+  "limits": "Independent fictional PG receipt scope, not authorization, portable proof, full oracle or landing."
+}

@@ -1,0 +1,17 @@
+--- exchange/inference-whole-pass-2026-09-23/tests/test_qualification_store_multistage_v1.py
++++ exchange/inference-whole-pass-2026-09-23/tests/test_qualification_store_multistage_v2.py
+@@ -27,7 +27,7 @@
+     'test_real_insert_commit_faults_and_malformed_stored_candidate_refuse',
+ )
+ PROPOSED_METHODS = RETAINED_METHODS + ('test_multistage_unsorted_routes_withdrawal_and_same_candidate_epoch', 'test_multistage_missing_expired_and_not_yet_valid_refuse_whole_result', 'test_multistage_malformed_later_stage_keeps_valid_prefix_private', 'test_multistage_nowait_unwinds_prior_head_locks_and_source_owner')
+-METHODS = ()  # Disabled: exact source, test and finite instrument review remain owed.
++METHODS = PROPOSED_METHODS  # Exact finite selection; runner remains disabled until reviewed.
+ _CONFIG = None
+ 
+ 
+@@ -764,4 +764,4 @@
+ 
+ 
+ def load_tests(loader, tests, pattern):
+-    raise RuntimeError("Disabled multistage preparation; no execution selection is authorized.")
++    return unittest.TestSuite(QualificationStoreContracts(name) for name in METHODS)

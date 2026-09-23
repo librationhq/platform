@@ -1,0 +1,109 @@
+--- exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/console_api.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/candidate01/console_api.py
+@@ -184,9 +184,11 @@
+ from fastapi import APIRouter, Cookie, Depends, HTTPException
+ from pydantic import BaseModel, ConfigDict, Field, field_validator
+ 
++from appeal_security_fence import enter_security_admission
++
+ from packages.spine.api.db import tenant_connection
+ from packages.spine.api.session import (
+-    WitnessedOperator, require_operator, _require_operator_in_transaction,
++    WitnessedOperator, require_operator, operator_for_action, _require_operator_in_transaction,
+     _secret as _session_secret, _whoami, SESSION_COOKIE)
+ from packages.spine.assign.store import (
+     acknowledge_on_behalf, assign_card, reassign)
+@@ -1690,6 +1692,7 @@
+ def console_set_notice_instruction(
+     notice_id: uuid.UUID, body: InstructionIn,
+     operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+ ) -> dict:
+     """**A NAMED HUMAN TYPES THE ONE SENTENCE THE MACHINE MAY NOT WRITE**
+     (founder ruling A45 Q1(a), the sitting of 2026-08-20: *"an OPERATOR-TYPED
+@@ -1755,36 +1758,55 @@
+                 status_code=422,
+                 detail=str(PersonDataInNotice(
+                     where="the operator's typed line", kinds=dirty)))
+-    with _conn() as conn:
+-        with conn.cursor() as cur:
+-            cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
+-                        "AND notice_id = %s", (tenant_id, str(notice_id)))
+-            if cur.fetchone() is None:
+-                raise HTTPException(status_code=404,
+-                                    detail=_FLAT_MISS_NOTICE)
+-        try:
+-            with conn.transaction():
+-                with conn.cursor() as cur:
+-                    cur.execute(
+-                        "UPDATE spine.notices SET instruction = %s WHERE "
+-                        "tenant_id = %s AND notice_id = %s",
+-                        (line, tenant_id, str(notice_id)))
+-                # THE GATE, NOT THE VALUE: the notice's words must still
+-                # render with this line in them, or nothing is written.
+-                render_body(conn, tenant_id=tenant_id,
+-                            notice_id=str(notice_id))
+-        except psycopg.errors.RaiseException as e:
+-            # 0106's `forbid_notice_content_change_after_approval`, carrying
+-            # its own sentence out — `message_primary` and not `str(e)`, so
+-            # the operator reads the law and not a PL/pgSQL CONTEXT trace.
+-            raise HTTPException(
+-                status_code=409,
+-                detail=e.diag.message_primary or str(e)) from None
+-        except ValueError as e:
+-            # `render_body`'s family — NoLawfulTemplate / UnratifiedTemplate /
+-            # PersonDataInNotice, each already a sentence that says which row
+-            # was written wrong. The transaction is already rolled back.
+-            raise HTTPException(status_code=422, detail=str(e)) from None
++    # Prefix failures are not renderer failures. The flag also preserves the
++    # existing store-409 mapping for a refusal raised while the owner commits.
++    translate_store_refusal = False
++    try:
++        with tenant_connection(tenant_id) as conn:
++            enter_security_admission(conn, tenant_id=tenant_id)
++            operator = operator_for_action(conn, tenant_id=tenant_id, session=session_cookie)
++            with conn.cursor() as cur:
++                cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
++                            "AND notice_id = %s", (tenant_id, str(notice_id)))
++                exists = cur.fetchone() is not None
++            if not exists:
++                # Even a missing-row lookup may have waited on a relation lock.
++                operator_for_action(conn, tenant_id=tenant_id, session=session_cookie)
++                raise HTTPException(status_code=404, detail=_FLAT_MISS_NOTICE)
++            try:
++                with conn.transaction():
++                    with conn.cursor() as cur:
++                        cur.execute(
++                            "UPDATE spine.notices SET instruction = %s WHERE "
++                            "tenant_id = %s AND notice_id = %s",
++                            (line, tenant_id, str(notice_id)))
++                    # THE GATE, NOT THE VALUE: the notice's words must still
++                    # render with this line in them, or nothing is written.
++                    render_body(conn, tenant_id=tenant_id,
++                                notice_id=str(notice_id))
++            except psycopg.errors.RaiseException:
++                # The writer savepoint is rolled back before querying identity;
++                # the outer source and actor locks still belong to this unit.
++                operator_for_action(conn, tenant_id=tenant_id, session=session_cookie)
++                translate_store_refusal = True
++                raise
++            except ValueError as e:
++                # Keep renderer failures as 422 only while the real cookie is
++                # current. Auth/owner/fence errors are outside this handler.
++                operator_for_action(conn, tenant_id=tenant_id, session=session_cookie)
++                raise HTTPException(status_code=422, detail=str(e)) from None
++            # A failed post-render check aborts the outer unit, including the
++            # successful writer savepoint. Nothing commits before this check.
++            operator = operator_for_action(conn, tenant_id=tenant_id, session=session_cookie)
++            translate_store_refusal = True
++    except psycopg.errors.RaiseException as e:
++        if not translate_store_refusal:
++            raise
++        # The store's existing 409 sentence, including a commit-time refusal;
++        # prefix or credential-query backend errors are not recategorized.
++        raise HTTPException(
++            status_code=409,
++            detail=e.diag.message_primary or str(e)) from None
+     # The witnessed name rides back so the surface can say who typed it
+     # without re-asking — the server's own answer, never the client's claim.
+     return {"notice_id": str(notice_id), "instruction": line,

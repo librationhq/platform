@@ -1,0 +1,24 @@
+{
+  "subject": {
+    "README.md": "0ad17beb1993d6357542116cd87f54178a44aa8a456d9ec4b4276b46197f41b9",
+    "source-manifest.json": "1875f0231652afd020a6472a1a2f33c0c848cead6181f3fdbba02fef2b1576c2",
+    "own-delta.patch": "eb82eb3c48820b69233a5b0292b5e320cec994168e0a2aae606163cdce2a0c1a"
+  },
+  "historical_parent60_exact": true,
+  "own3_sources_exact": true,
+  "python_compiles": 58,
+  "patch_reconstructed": true,
+  "fuzz_or_offset": false,
+  "new_diagnostics": [
+    "Report identity and origin cannot be reassigned",
+    "Report identity is unavailable",
+    "Report identity migration requires complete visibility",
+    "Report origin must be its actual insertion card"
+  ],
+  "scope": "Historical128+isolated0131 only; not gapless installation or full access",
+  "new_source_hashes": {
+    "db/migrations/0131_report_origins_do_not_move.sql": "8130794e112ac5a49b151a9876740fbf8b0b14d5a5ac2266752d0a12ec341f2c",
+    "packages/spine/tests/test_console.py": "8938e309c9b95504b02216ddc9fc71b4643742464d71fbed0ea3eb18008b7a54",
+    "packages/spine/tests/test_report_origin.py": "f761ffa2860c58f91b440afad4f1fcad41d9ee631487f78770bd6cd18fd697fd"
+  }
+}

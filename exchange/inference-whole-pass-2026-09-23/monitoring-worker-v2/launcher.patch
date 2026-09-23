@@ -1,0 +1,17 @@
+--- exchange/inference-whole-pass-2026-09-23/monitoring-worker-v1/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED one-method selective monitoring; source08, test body and clocks unchanged."""
++"""DISABLED one-tool selective monitoring; source08, test body and clocks unchanged."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '34ea7bb2967b7b750517f52fc4acf81bcca7b84d2e0f87c0ff98b6dd81bbf877'
++SELECTION_SHA = '2fa9eabe18185b68977600196579fb8becbbce0e0ebf592752ebcc0b8596cdf7'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

@@ -1,0 +1,35 @@
+test_app_birth_copy_and_reserved_ids_are_not_a_read_grant (packages.spine.tests.test_report_origin.ReportOrigin.test_app_birth_copy_and_reserved_ids_are_not_a_read_grant) ... ok
+test_copy_and_birth_concurrency_both_orders_and_rollbacks (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_and_birth_concurrency_both_orders_and_rollbacks) ... ok
+test_copy_default_and_after_trigger_assigned_ids (packages.spine.tests.test_report_origin.ReportOrigin.test_copy_default_and_after_trigger_assigned_ids) ... ok
+test_deleted_identity_and_new_id_update_cannot_cross (packages.spine.tests.test_report_origin.ReportOrigin.test_deleted_identity_and_new_id_update_cannot_cross) ... ok
+test_deleted_report_identity_cannot_be_reborn (packages.spine.tests.test_report_origin.ReportOrigin.test_deleted_report_identity_cannot_be_reborn) ... ok
+test_foreign_reference_is_withheld_without_reservation_disclosure (packages.spine.tests.test_report_origin.ReportOrigin.test_foreign_reference_is_withheld_without_reservation_disclosure) ... ok
+test_late_before_trigger_card_change_refuses_atomically (packages.spine.tests.test_report_origin.ReportOrigin.test_late_before_trigger_card_change_refuses_atomically) ... ok
+test_legacy_origins_stay_unknown_and_observed_ids_stay_reserved (packages.spine.tests.test_report_origin.ReportOrigin.test_legacy_origins_stay_unknown_and_observed_ids_stay_reserved) ... ok
+test_malformed_duplicate_canonical_and_mixed_ancestry (packages.spine.tests.test_report_origin.ReportOrigin.test_malformed_duplicate_canonical_and_mixed_ancestry) ... ok
+test_missing_source_reference_cannot_acquire_a_later_report (packages.spine.tests.test_report_origin.ReportOrigin.test_missing_source_reference_cannot_acquire_a_later_report) ... ok
+test_nullable_birth_wrong_origin_and_wrong_parent_roll_back (packages.spine.tests.test_report_origin.ReportOrigin.test_nullable_birth_wrong_origin_and_wrong_parent_roll_back) ... ok
+test_on_conflict_skip_does_not_reserve_a_non_inserted_id (packages.spine.tests.test_report_origin.ReportOrigin.test_on_conflict_skip_does_not_reserve_a_non_inserted_id) ... ok
+test_origin_identity_mutations_and_replica_reuse_refuse (packages.spine.tests.test_report_origin.ReportOrigin.test_origin_identity_mutations_and_replica_reuse_refuse) ... ok
+test_outer_rollback_releases_uncommitted_reservation (packages.spine.tests.test_report_origin.ReportOrigin.test_outer_rollback_releases_uncommitted_reservation) ... ok
+test_raw_delete_and_reinsert_race_keeps_the_old_identity_reserved (packages.spine.tests.test_report_origin.ReportOrigin.test_raw_delete_and_reinsert_race_keeps_the_old_identity_reserved) ... ok
+test_repeatable_read_cannot_ignore_a_new_reservation (packages.spine.tests.test_report_origin.ReportOrigin.test_repeatable_read_cannot_ignore_a_new_reservation) ... ok
+test_replica_mode_cannot_change_origin_or_bypass_reservation (packages.spine.tests.test_report_origin.ReportOrigin.test_replica_mode_cannot_change_origin_or_bypass_reservation) ... ok
+test_repoint_after_actual_shred_remains_withheld (packages.spine.tests.test_report_origin.ReportOrigin.test_repoint_after_actual_shred_remains_withheld) ... ok
+test_stale_copy_snapshot_cannot_turn_missing_into_replacement (packages.spine.tests.test_report_origin.ReportOrigin.test_stale_copy_snapshot_cannot_turn_missing_into_replacement) ... ok
+test_two_real_ancestors_keep_current_shield_and_original_shred (packages.spine.tests.test_report_origin.ReportOrigin.test_two_real_ancestors_keep_current_shield_and_original_shred) ... ok
+test_a_repointed_report_keeps_its_shredded_origin (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_repointed_report_keeps_its_shredded_origin)
+Normative successor to the preserved0030 defect-pinning tripwire. ... ok
+test_a_shredded_ancestor_on_ANOTHER_CARD_still_withholds (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_shredded_ancestor_on_ANOTHER_CARD_still_withholds)
+**THE EIGHTH RE-CREATION, inside the cure for the seventh.** ... ok
+test_a_SHREDDED_card_withholds_its_evidence_and_its_DIGEST (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_SHREDDED_card_withholds_its_evidence_and_its_DIGEST)
+**THE SEVENTH RE-CREATION, and the gravest.** `0028` withheld ... ok
+test_a_NON_ARRAY_source_refs_withholds_instead_of_KILLING_the_view (packages.spine.tests.test_console.ConsoleReadPathTest.test_a_NON_ARRAY_source_refs_withholds_instead_of_KILLING_the_view)
+The fourth fail-closed shape, and it was fatal. `source_refs` ... ok
+test_the_reader_is_SEALED_OUT_of_the_base_table_yet_still_works (packages.spine.tests.test_console.ConsoleReadPathTest.test_the_reader_is_SEALED_OUT_of_the_base_table_yet_still_works)
+THE DISCRIMINATOR, re-aimed after 0017 moved the shield. ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 33.300s
+
+OK

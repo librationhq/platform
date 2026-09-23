@@ -1,0 +1,199 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/v4/candidate/web
+
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits a visible declared application 401 refusal 1ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits a visible declared application 403 refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits a visible declared application 404 refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits a visible declared application 409 refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits a visible declared application 422 refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > admits actual 422 issues and optional Pydantic metadata without rendering or changing it 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 200 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 400 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 401 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 403 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 404 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 409 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 418 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > never accepts validation arrays at 500 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body null unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body undefined unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":null} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":[]} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":[{}]} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":[null]} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":["error"]} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":[{"loc":["body","items",0,"reason"],"msg":"Field required","type":"missing"},{}]} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":""} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > keeps malformed or invisible body {"detail":" ​‍ "} unknown 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[""]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[" ​"]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[-1]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[0.5]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[true]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":[{}]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"loc":"body"} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"msg":""} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"msg":[]} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"type":"​"} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > rejects malformed issue fields {"type":null} 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > does not turn visible text at 200 into a declared refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > does not turn visible text at 400 into a declared refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > does not turn visible text at 418 into a declared refusal 0ms
+ ✓ src/console/actionResponse.test.tsx > finite application refusal envelopes > does not turn visible text at 500 into a declared refusal 0ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > agrees with all 115 Python-derived edge/internal/control/BOM fixture outcomes without rewriting raw submission 7ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects unrelated recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects subsequence recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects truncated recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects collapsed internal space recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects BOM stripped recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > Python3.12 recorded reason relation > rejects internal NBSP changed recorded words contrary to the raw reason 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects array-shaped urgency instead of coercing it into an enum string 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects array-shaped delivery honesty instead of coercing it into an enum string 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > freezes one complete safe response and preserves the two distinct approval layers 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor operator_id mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor handle mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor display_name mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor tenant_id mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor seat mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval card_id=11111111-2222-4333-8444-555555555556 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval notice_id=aaaaaaaa-0000-4000-8000-000000000002 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval tenant_id=bbbbbbbb-0000-4000-8000-000000000002 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval state=approved 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval audience_idx=-1 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval audience_idx=1.5 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval urgency=unknown 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval expiry=2026-02-30T10:00:00Z 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval safety_adjacent=false 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval harm_correction=0 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval correction_event_id=not-an-id 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval approver_ref=alternate-example 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer reason 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer commitment 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer format 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition opening 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition suppression_flag 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition dependency_sample 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition snapshot_digest 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map null 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map undefined 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map {"instruction":["nested"]} 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map {"instruction":123} 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > accepts server-owned recorded reason without a client strip approximation 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason null 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "" 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "​" 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "line\nbreak" 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refusal requires exclusive words and excludes audience data, even if assessment is absent 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > success must match the exact narrow receipt and acting handle 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity null 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"handle":"operator-example","display_name":"Example Operator"} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"operator_id":null,"tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver"} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"operator_id":"bbbbbbbb-0000-4000-8000-000000000001","tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver","extraneous":true} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > matches the existing visible one-line reason bounds without trimming 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope null 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":null} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":[null]} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":{}} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not silently admit foreign IDs, duplicate rows, extra private fields, or ambiguous words 0ms
+ ✓ src/console/CaseRoom.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 17ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > shows owner · the NAMED approver + reason + time · expiry 16ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > a DRAFT says no human has signed — never an anonymous gravity 8ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > never renders "valid until None" for a notice with no expiry 6ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders a gateway_accepted rung with ALL THREE presumption signals 10ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > a gateway_accepted rung NEVER claims a read; confirmed_read does 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders the withheld variant — the audience's people, not shown 5ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > shows a suppression (◦, held) and a failure (✕, gone), each with why 6ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > renders a fate with NO sentence as the wire's own word, never prose 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > reads "awaiting signature", not the column's word 10ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > the ACT card asks the SAME home — one state, one sentence 7ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is absent 115ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is absent 30ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is disabled 22ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is disabled 20ms
+ ✓ src/console/ApprovalReview.test.tsx > shows the authenticated review and submits its two bound commitments, without public-text substitution 140ms
+ ✓ src/console/ApprovalReview.test.tsx > a stale final is refused; a fresh explicit review is required and the old action is never retried 61ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > requires visible one-line reasons; pointer down or keydown alone never prepares or commits 144ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > keeps approval and refusal reasons independent and permits both reviews without either final 59ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for draft 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for approved 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for dispatching 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_active 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_resolved 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for expired 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for withdrawn 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for rejected 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > keeps the URGENCY raw — the axis he ruled, not a gap 7ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > names the corrected event and its same-audience reach 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > keeps a literal he never drew RAW, rather than inventing one 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > says so honestly when the corrected event is not readable 5ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API's FLAT refusal without narrowing it 3ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 3ms
+stdout | src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room
+CaseRoom axe incomplete (not passes): [ 'color-contrast' ]
+
+ ✓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room 91ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is disconnected 17ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is disconnected 17ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel restores the edit field after a required reason is cleared and the opener becomes disabled 10ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review page acknowledgment preparation restores the enabled native opener when no edit field exists 8ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review assignment acknowledgment preparation restores the enabled native opener when no edit field exists 7ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > discards a review response when the proposal changed during preparation 6ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > issues only one preparation for simultaneous opener activations 4ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > synchronously latches final activation and retains a definite refusal until a fresh review 20ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > an exception after submission stays unknown and cannot be retried after cancellation 17ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > can cancel a pending preparation; its late result cannot replace a new review 12ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > keeps focus on pending review status with cancellation next in reading order 9ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the refused result before recovery controls without authorizing another try 16ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the uncertain result before recovery controls without authorizing another try 14ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > never treats becoming ineligible during review as fresh authority 11ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > refusal works without assessment or rendered words, displays server stored reason, and submits raw bytes 36ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for notice_active 8ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for approved 7ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for dispatched 7ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for rejected 6ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for superseded 7ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity null 7ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity {"handle":"operator-example","display_name":"Example Operator"} 6ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity {"operator_id":"","tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver"} 6ms
+ ✓ src/console/NoticeActions.test.tsx > two untimed notice acts > does not turn changed reason back to identical bytes into reuse of an older prepared review 25ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > blocks the other prepared action synchronously while the first final is pending 56ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown transport across Back, public reload, and a row returning 49ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown malformed200 across Back, public reload, and a row returning 47ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown server500 across Back, public reload, and a row returning 44ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown unknownstatus across Back, public reload, and a row returning 45ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown wrongactor across Back, public reload, and a row returning 47ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > keeps pending through a failed sibling reread and handles a late result after row unmount 31ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > a different notice completing cannot clear the first notice pending boundary during its sibling reload 54ms
+ ✓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > does not optimistically publish approval as delivery or as the public stored notice state 28ms
+ ✓ src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > names both immutable notice/act/actor subjects after two unknown outcomes and vanished rows 50ms
+ ✓ src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > unknown Back to edit focuses its retained status and keeps both acts locked 37ms
+ ✓ src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > unknown Cancel review focuses its retained status and keeps both acts locked 34ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > the malformed-409 retry successor keeps one final after Back to edit and rereading 37ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > the malformed-409 retry successor keeps one final after Cancel review and rereading 38ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > does not leave a detached refusal focus request armed for a later unrelated read 35ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > malformed approve validation body stays unknown through dismissal and reread 37ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > malformed reject validation body stays unknown through dismissal and reread 36ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > proper 422 issues refuse approve and permit only a fresh review 44ms
+ ✓ src/console/NoticeActions.test.tsx > v4 refusal ownership and action-error boundaries > proper 422 issues refuse reject and permit only a fresh review 41ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > discards stale GET A→B→A, including a body that resolves after headers 24ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > a stale preparation and its 401 cannot open or revoke a later identical actor visit 34ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > card A→B→A loses the old review even with the same actor and matching card again 30ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current get 401 clears acting context; explicit public reread never reauthenticates 10ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current prepare 401 clears acting context; explicit public reread never reauthenticates 18ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current final 401 clears acting context; explicit public reread never reauthenticates 28ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > keeps a late old final separate from a current visit and retains a generic no-retry boundary 39ms
+ ✓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > retains an unknown old visit after returning, without old actor/reason display or a false empty state 31ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/NoticeActions.test.tsx > reports axe DOM violations and incomplete checks for both exact review surfaces
+Notice actions axe incomplete (not passes): [ 'color-contrast' ]
+
+ ✓ src/console/NoticeActions.test.tsx > reports axe DOM violations and incomplete checks for both exact review surfaces 100ms
+
+ Test Files  6 passed (6)
+      Tests  182 passed (182)
+   Start at  21:37:07
+   Duration  2.60s (transform 528ms, setup 0ms, import 1.23s, tests 2.25s, environment 4.73s)
+

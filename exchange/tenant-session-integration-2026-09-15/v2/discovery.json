@@ -1,0 +1,113 @@
+{
+  "modules": {
+    "test_approval_review": {
+      "path": "exchange/tenant-session-integration-2026-09-15/v2/files/packages/spine/tests/test_approval_review.py",
+      "sha256": "2ea9c1693305661a2e83b20cb06d1155bcabf0de81cf860ddc55778ad446ff18",
+      "defined": 15,
+      "discovered": 15,
+      "ids": [
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_approval_winner_blocks_instruction_change_and_seals_coherent_words",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_approval_winner_serializes_snapshot_insert_until_commit",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_concurrent_snapshot_winner_refuses_old_same_count_review",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_existing_internal_approval_has_no_review_opening",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_failed_event_write_rolls_back_approval_and_notice_together",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_hidden_rendering_change_requires_a_new_review",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_key_rotation_stales_review_without_changing_visible_content",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_opening_is_private_immutable_and_reconstructs_without_live_key",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_reason_only_cannot_approve_unreviewed_replacement",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_review_from_another_notice_is_not_transferable",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_review_requires_a_session_and_missing_notice_is_flat",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_review_withholds_restricted_data_for_small_and_larger_audiences",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_second_operator_cannot_replace_the_first_operators_review",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_session_change_requires_the_new_operator_to_review",
+        "packages.spine.tests.test_approval_review.ApprovalReview.test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor"
+      ]
+    },
+    "test_session_transactions": {
+      "path": "exchange/tenant-session-integration-2026-09-15/v2/files/packages/spine/tests/test_session_transactions.py",
+      "sha256": "52452905cce5d294c3135c75a69163ecce51813ac7b96c8edc9959a00e650dad",
+      "defined": 5,
+      "discovered": 5,
+      "ids": [
+        "packages.spine.tests.test_session_transactions.SessionTransactions.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback",
+        "packages.spine.tests.test_session_transactions.SessionTransactions.test_directory_reads_follow_two_tenants_on_one_physical_backend",
+        "packages.spine.tests.test_session_transactions.SessionTransactions.test_key_rotation_during_notice_wait_cannot_sign",
+        "packages.spine.tests.test_session_transactions.SessionTransactions.test_private_reauthentication_refuses_unowned_and_wrong_tenant_connections",
+        "packages.spine.tests.test_session_transactions.SessionTransactions.test_review_and_confirmation_do_not_need_a_second_checkout"
+      ]
+    },
+    "test_notice_action_review": {
+      "path": "exchange/tenant-session-integration-2026-09-15/v2/files/packages/spine/tests/test_notice_action_review.py",
+      "sha256": "e6bb84a71769896725509af948c9d4eb88e7dfc9a93c9e1b8c273016999e43a0",
+      "defined": 18,
+      "discovered": 18,
+      "ids": [
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_absent_campus_switch_is_serialized_against_first_freeze_insert",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_actor_disabled_or_renamed_while_waiting_and_valid_wait_control",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_artifact_only_cannot_approve_without_reviewed_reason_and_actor",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_both_preparations_are_read_only_and_final_attribution_is_exact",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_concurrent_duplicate_final_records_one_act_only",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_direct_correction_signature_waits_for_same_campus_and_global_freeze_winner",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_direct_correction_winner_blocks_own_and_global_freeze_but_not_other_campus",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_event_failure_rolls_back_both_http_business_acts",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_full_actor_changes_and_rotation_refuse_old_reviews",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_missing_and_tampered_reason_or_token_cannot_record_either_act",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_new_same_count_assessment_refuses_outer_review",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_public_notice_state_and_instruction_changes_require_new_review",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_refusal_available_without_assessment_or_rendering_and_binds_hidden_selection",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_refusal_uses_existing_missing_selection_representation",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_approval_parent_fk_lock",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_correction_freeze_coordination_wait",
+        "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_notice_lock_in_get_prepare_and_final"
+      ]
+    },
+    "test_tenant_transaction": {
+      "path": "exchange/tenant-transaction-gate-coverage-2026-09-15/files/packages/spine/tests/test_tenant_transaction.py",
+      "sha256": "ba944832936e6956b56b6504b1b69d7425e460341c87f0396a3aa238cb9200c6",
+      "defined": 29,
+      "discovered": 29,
+      "ids": [
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_actual_client_pool_reuses_one_backend_without_tenant_residue",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_after_rollback_independent_durable_unit_still_commits",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_baseexception_also_rolls_back",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_body_failure_rolls_back_and_context_is_clean",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_closed_connection_is_refused",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_commit_remains_visible_to_another_connection",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_database_error_cleans_ownership_before_next_unit",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_deferred_commit_failure_cleans_ownership_for_next_durable_unit",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_deferred_constraint_keeps_tenant_context_through_commit",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_guard_refuses_a_different_requested_tenant",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_idle_inherited_session_context_refuses_even_when_matching",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_internal_guard_refuses_bare_ambient_matching_session",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_legacy_session_guard_accepts_ambient_context_without_ownership",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_malformed_tenants_refuse_before_entering",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_manual_transaction_replacement_does_not_keep_ownership",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_nested_helper_refuses_but_owned_unit_survives",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_non_autocommit_mode_refuses_without_starting_transaction",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_other_connection_cannot_borrow_registered_ownership",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_other_thread_cannot_borrow_registered_ownership",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_owned_unit_yields_connection_and_canonicalizes_tenant",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_read_only_read_committed_unit_works",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_real_role_is_nonowner_and_rls_is_forced",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_refused_ambient_owner_does_not_rollback_callers_work",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_rls_refuses_other_tenants_write",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_same_physical_connection_alternates_two_tenants",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_same_tenant_domain_savepoint_rollback_remains_usable",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_session_assignment_cannot_leak_after_successful_owned_unit",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_snapshot_modes_refuse_without_changing_the_session_default",
+        "packages.spine.tests.test_tenant_transaction.TenantTransactionTest.test_wrong_local_context_refuses_and_exit_rolls_back"
+      ]
+    }
+  },
+  "unique_total": 67,
+  "checker": {
+    "method": "test_every_DEFINED_test_is_actually_COLLECTED",
+    "path": "packages/spine/tests/test_suite_integrity.py",
+    "sha256": "126a6ebe5058226ef95ee0b5a549413cb42b38438d8e48a82a860c8e00bcbc01",
+    "run": 1,
+    "failures": 0,
+    "errors": 0
+  },
+  "scope": "Four explicit modules only; no test fixtures, DB, repository scan or oracle."
+}

@@ -1,0 +1,198 @@
+--- exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v2.py
++++ exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v3.py
+@@ -4,7 +4,7 @@
+ No stopped scripted provider module is imported. This test source and its instrument
+ require independent review and execution; this file claims no qualification.
+ """
+-from contextlib import contextmanager
++from contextlib import ExitStack, contextmanager
+ from dataclasses import replace
+ from decimal import Decimal
+ import json
+@@ -39,7 +39,7 @@
+ COMPLETED, DEGRADED = 'understand.pipeline_completed', 'understand.pipeline_degraded'
+ _CONFIG = None
+ _INSTRUMENT_PROFILE_GUARD = None
+-METHODS = ('test_early_and_sticky_returns_preserve_the_exact_committed_pass_map', 'test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail', 'test_partial_persistence_error_lands_current_pass_with_only_committed_refs', 'test_superseded_deadline_error_and_final_cannot_change_new_head_card', 'test_worker_commits_capture_before_provider_and_drafts_exactly_once', 'test_current_completed_recovery_is_advance_only_without_provider_or_draft', 'test_new_head_excludes_old_completed_recovery_and_old_tail', 'test_legacy_null_recording_cannot_authorize_effects_after_retained_start', 'test_deferred_final_failure_does_not_repurpose_the_conclusion_identity', 'test_controlled_capture_unavailable_commits_head_and_human_error_without_call', 'test_committed_transport_failure_keeps_refusal_union_and_partial_usage', 'test_every_other_called_stage_keeps_real_failure_as_an_immutable_absence', 'test_completed_positive_refusal_is_gated_and_recorded_as_abstention', 'test_negative_and_mixed_decline_dag_remain_real_qualified_results', 'test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries', 'test_human_ratification_after_early_visibility_is_not_overwritten_by_late_model_work', 'test_qualification_expiry_after_actual_card_lock_wait_prevents_accepted_use', 'test_original_final_observation_survives_conclusion_and_later_worker_reconciliation', 'test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable', 'test_actual_prior_run_and_structural_event_guards_refuse_exact_negative_inputs', 'test_usable_decimal_history_retries_exactly_without_rewriting_stored_json', 'test_real_breaker_denial_projects_without_a_fifth_post_or_health_sample')
++METHODS = ()  # Disabled successor: independent review and exact selection are still owed.
+ 
+ 
+ def configure(*, admin_dsn, app_dsn, instrument_profile_guard):
+@@ -177,16 +177,33 @@
+         return self.configs[step]
+ 
+     def close_peers(self):
+-        for peer in reversed(self.peers):
+-            peer.close()
+-            self.assertEqual(peer.errors, [])
++        # ExitStack attempts every owned close even if a sibling reports an
++        # error. Failed closes remain owned; successful closes retire custody
++        # before their recorded errors are asserted, without suppressing them.
++        with ExitStack() as closing:
++            for peer in tuple(self.peers):
++                closing.callback(self.finish_peer, peer)
+         self.assertEqual(pipeline.BUDGETS, self.budgets)
+         self.assertEqual(pipeline.BREAKER, self.breaker)
+ 
+     def finish_peer(self, peer):
+         peer.close()
++        self.peers.remove(peer)
+         self.assertEqual(peer.errors, [])
+-        self.peers.remove(peer)
++
++    @contextmanager
++    def peer_scope(self):
++        # unittest.subTest suppresses its failure before the next subcase.
++        # Retire only this subcase's exact new peers before that can happen;
++        # an outer peer remains owned by its original scope.
++        existing = tuple(self.peers)
++        try:
++            yield
++        finally:
++            with ExitStack() as closing:
++                for peer in tuple(self.peers):
++                    if not any(peer is previous for previous in existing):
++                        closing.callback(self.finish_peer, peer)
+ 
+     def answers(self):
+         base = dict(rationale='Fictional entrance report.', confidence=.99)
+@@ -405,13 +422,46 @@
+             'JOIN spine.inference_terminal_meters m USING(tenant_id,attempt_id) '
+             'WHERE a.tenant_id=%s AND a.card_id=%s ORDER BY a.step', (self.tenant, card)).fetchall())
+ 
++    def assert_invalid_owned_completion(self, card, receipt):
++        # Ownership of a measured failure is not permission to accept output.
++        # Non-usable completions retain metadata but no answer bytes.
++        owned = receipt.completion
++        self.assertIs(type(owned), composition.OwnedStageCompletion)
++        self.assertEqual(owned.facts, receipt.facts)
++        self.assertEqual(owned.facts.outcome, 'invalid_output')
++        self.assertEqual((owned.output_kind, owned.output_bytes), ('invalid', None))
++        self.assertEqual((owned.attempt_id, owned.dispatch_id, owned.request_id, owned.settlement_id),
++            (receipt.terminal.attempt_id, receipt.terminal.dispatch_id,
++             receipt.terminal.request_id, receipt.terminal.settlement_id))
++        with self.assertRaises(composition.CompletionUnavailable):
++            owned.decode()
++        before = (self.snapshot(card), self.terminal_rows(card))
++        health = self.admin.execute('SELECT to_jsonb(p) FROM spine.provider_health p ORDER BY provider').fetchall()
++        with self.observed_pass():
++            with self.assertRaises(acceptance.StageAcceptanceUnavailable) as refused:
++                self.owned(self.store, lambda c: acceptance.record_fictional_stage_result(c,
++                    completion=owned, acceptance_id=receipt.terminal.acceptance_id,
++                    run_id=receipt.terminal.run_id, staging_id=receipt.terminal.staging_id))
++        self.assertEqual(refused.exception.reason, 'binding_unavailable')
++        self.assertEqual((refused.exception.attempt_id, refused.exception.acceptance_id,
++                          refused.exception.run_id, refused.exception.staging_id),
++            (receipt.terminal.attempt_id, receipt.terminal.acceptance_id,
++             receipt.terminal.run_id, receipt.terminal.staging_id))
++        self.assertEqual(self.owned(self.store, lambda c: c.execute(
++            'SELECT result_kind,nonpositive_cause FROM spine.inference_stage_results '
++            'WHERE tenant_id=%s AND attempt_id=%s', (self.tenant, receipt.attempt_id)).fetchone()),
++            ('nonpositive', 'invalid_output'))
++        self.assertEqual((self.snapshot(card), self.terminal_rows(card)), before)
++        self.assertEqual(self.admin.execute(
++            'SELECT to_jsonb(p) FROM spine.provider_health p ORDER BY provider').fetchall(), health)
++
+     def assert_no_tail(self, state):
+         self.assertEqual(state['tail_counts'], (0, 0, 0, 0))
+         self.assertFalse(any(literal == 'route.resolved' for _, literal, _ in state['staged']))
+ 
+     def test_early_and_sticky_returns_preserve_the_exact_committed_pass_map(self):
+         for mode in ('gated', 'sticky', 'spend'):
+-            with self.subTest(mode=mode):
++            with self.subTest(mode=mode), self.peer_scope():
+                 card, report = self.new_card()
+                 answers = self.answers()
+                 if mode == 'gated':
+@@ -467,7 +517,7 @@
+ 
+     def test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail(self):
+         for mode in ('report', 'taxonomy', 'graph', 'new_leaf_parse', 'shred'):
+-            with self.subTest(mode=mode):
++            with self.subTest(mode=mode), self.peer_scope():
+                 card, report = self.new_card()
+                 leaf, node = 'access.later_' + uuid4().hex, 'fictional-space-' + uuid4().hex
+                 answers = self.answers()
+@@ -521,7 +571,7 @@
+                     u2 = next(r for r in observed['receipts'] if r.terminal is not None
+                               and r.terminal.attempt_id == next(a for a, s, _ in state['attempts'] if s == 'u2'))
+                     self.assertEqual(u2.facts.outcome, 'invalid_output')
+-                    self.assertIsNone(u2.completion)
++                    self.assert_invalid_owned_completion(card, u2)
+                 else:
+                     self.assertEqual(set(peer.requests), {'u1'})
+                     self.assertNotIn('u1', result['run_refs'])
+@@ -566,7 +616,7 @@
+ 
+     def test_superseded_deadline_error_and_final_cannot_change_new_head_card(self):
+         for mode in ('deadline', 'error', 'final'):
+-            with self.subTest(mode=mode):
++            with self.subTest(mode=mode), self.peer_scope():
+                 card, _ = self.new_card()
+                 newer, observed = [], None
+                 held, release = threading.Event(), threading.Event()
+@@ -889,7 +939,7 @@
+         # U1 and U4 are separately exercised with full gating/union assertions;
+         # this covers the remaining actual stage-specific dependency boundaries.
+         for step in ('u2', 'u3', 'u6', 'u7', 'u8'):
+-            with self.subTest(step=step):
++            with self.subTest(step=step), self.peer_scope():
+                 card, report = self.new_card()
+                 peer = self.peer(modes={step: 'error_refusal'})
+                 with self.observed_pass() as observed:
+@@ -945,7 +995,7 @@
+ 
+     def test_negative_and_mixed_decline_dag_remain_real_qualified_results(self):
+         for mode in ('no_match', 'valid_decline', 'empty_impact'):
+-            with self.subTest(mode=mode):
++            with self.subTest(mode=mode), self.peer_scope():
+                 card, report = self.new_card()
+                 answers = self.answers()
+                 if mode == 'no_match':
+@@ -989,7 +1039,7 @@
+ 
+     def test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries(self):
+         for mode in ('acceptance', 'between_rounds', 'between_rounds_decline', 'effect'):
+-            with self.subTest(mode=mode):
++            with self.subTest(mode=mode), self.peer_scope():
+                 if mode != 'acceptance':
+                     self.qualify('u1')
+                     self.qualify('u2')
+@@ -1212,11 +1262,11 @@
+ 
+     def test_original_final_observation_survives_conclusion_and_later_worker_reconciliation(self):
+         for ordinal, mode in enumerate(('absent', 'lost_ack', 'continuing_write_failure', 'continuing_read_failure'), 1):
+-            with self.subTest(mode=mode):
++            with self.subTest(mode=mode), self.peer_scope():
+                 card, report = self.new_card()
+                 relay = WholePassRelay(drop_observation_ack=mode == 'lost_ack')
+                 self.peers.append(relay)
+-                relay_dsn = make_conninfo(self.runner_dsn, port=9891)
++                relay_dsn = make_conninfo(self.runner_dsn, port=9891, sslmode='disable', gssencmode='disable')
+                 peer = self.peer()
+                 seen = {'reads': [], 'writes': [], 'cycles': [], 'opens': []}
+                 health_before = self.admin.execute('SELECT outcomes FROM spine.provider_health '
+@@ -1412,7 +1462,7 @@
+                  ('u3', 'unknown_entity'), ('u8', 'entity_addresses_a_person'),
+                  ('u8', 'unknown_entity'), ('u8', 'recipient_list_in_a_claim'))
+         for step, diagnostic in cases:
+-            with self.subTest(step=step, diagnostic=diagnostic):
++            with self.subTest(step=step, diagnostic=diagnostic), self.peer_scope():
+                 card, report = self.new_card()
+                 answers = self.answers()
+                 hostile = 'fictional.person@example.edu' if diagnostic in (
+@@ -1480,7 +1530,7 @@
+                 raw = json.dumps((state['runs'], state['staged']), default=str)
+                 self.assertNotIn(hostile, raw)
+                 receipt = next(r for r in observed['receipts'] if r.terminal.attempt_id == target[1])
+-                self.assertIsNone(receipt.completion)
++                self.assert_invalid_owned_completion(card, receipt)
+                 before = self.admin.execute('SELECT to_jsonb(p) FROM spine.provider_health p '
+                     "WHERE provider='anthropic'").fetchone()[0]
+                 original = self.owned(self.store, lambda c: terminal_store.settle_fictional_terminal(c,
+@@ -1775,4 +1825,4 @@
+ 
+ 
+ def load_tests(loader, tests, pattern):
+-    return unittest.TestSuite(WholePassContracts(name) for name in METHODS)
++    raise RuntimeError('Whole-pass v3 fixture successor is disabled pending exact review and selection.')

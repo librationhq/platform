@@ -1,0 +1,36 @@
+{
+  "comparisons": {
+    "ratify.py": {
+      "changed_functions": [
+        "ratify"
+      ],
+      "functions_added": [],
+      "functions_removed": [],
+      "imports_identical": true
+    },
+    "worker.py": {
+      "changed_functions": [
+        "_ratified_claims",
+        "_route_ratified"
+      ],
+      "functions_added": [],
+      "functions_removed": [],
+      "imports_identical": true
+    }
+  },
+  "inputs": {
+    "db/migrations/0116_the_role_that_rls_binds.sql": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/triage/ratify.py": "638f1ff9e69bd8bdfbec043a5ee528f50fc22b5f00ffc916901b2f139727cecd",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/worker.py": "b53d4f3d2a52a3fd9e09238850b24da7a3ecb5b896425ef131e593be6dd825e8",
+    "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517"
+  },
+  "instrument": "Python stdlib ast.parse/ast.dump and hashlib; no target imports or execution",
+  "outputs": {
+    "ratify.py": "f7d39d308744c1a01a015d75fb7282f5775fe38a2ca26c9b93f6db538e2d4e7c",
+    "ratify.py.patch": "0b7bbdcc369c6241185b599a74a514c2a4aa24b37e533a7560289cac9fa22d6a",
+    "schema.sql": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be",
+    "worker.py": "f5a85230c595521376429b9f0fd7160ebb1fadc31c518cef5a559d99bc49641a",
+    "worker.py.patch": "2f26d7ab3bbfaaf958fca6ecb7a3a28b1f3de3e2922c11aea6426b128687a54b"
+  }
+}

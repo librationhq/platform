@@ -1,0 +1,17 @@
+{
+  "MemberReport.test.tsx": {
+    "sole_added_disclosure_setup": true,
+    "added_line_count": 1
+  },
+  "FocusReviewOne.test.tsx": {
+    "sole_added_disclosure_setup": true,
+    "added_line_count": 1
+  },
+  "ReviewerFailureFocus.test.tsx": {
+    "sole_added_disclosure_setup": true,
+    "added_line_count": 1
+  },
+  "MemberReport_focus_and_effect_prefix_exact": true,
+  "frozen_manifest_sha256": "700234caff76bce2e3d83bb408099e7e9eb4e302e0f4c4bdabf79be85699bc3d",
+  "original_member_source_sha256": "d12da15baf199cbe9a81d737768fb8a1e9b7721ecac7090ac54c8babcd4ee67b"
+}

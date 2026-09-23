@@ -1,0 +1,29 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v2/reviewer-one
+
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > audience_discharge pending separates retained review facts from returned records 222ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > audience_discharge unknown separates retained review facts from returned records 57ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > audience_discharge refused separates retained review facts from returned records 55ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > audience_discharge completed separates retained review facts from returned records 46ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > notice_resolve pending separates retained review facts from returned records 44ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > notice_resolve unknown separates retained review facts from returned records 41ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > notice_resolve refused separates retained review facts from returned records 40ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > notice_resolve completed separates retained review facts from returned records 44ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > stale_resolve pending separates retained review facts from returned records 36ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > stale_resolve unknown separates retained review facts from returned records 36ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > stale_resolve refused separates retained review facts from returned records 38ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > stale_resolve completed separates retained review facts from returned records 41ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > stale final409 requires explicit reread, preserves raw draft and never automatically submits 91ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > changed prepared task membership gives a usable reload path instead of repeating a stale proposal 58ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > failed explicit recovery retains another unknown latch and the unfinished raw draft 90ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > recognized prepare404 offers an explicit reload without automatically repeating the action 22ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > recognized final404 offers an explicit reload without automatically repeating the action 37ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > recognized prepare409 offers an explicit reload without automatically repeating the action 22ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > recognized final409 offers an explicit reload without automatically repeating the action 33ms
+ ✓ candidate/web/src/console/HoldsRecovery.test.tsx > reason and stripped actor projections are labelled proposed before recording and after an unknown result 31ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  01:03:29
+   Duration  2.14s (transform 144ms, setup 0ms, import 281ms, tests 1.09s, environment 655ms)
+

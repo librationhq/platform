@@ -1,0 +1,8 @@
+PASS_BLOCKED {"waiter": 1098, "owner": 1094, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1099, "owner": 1096, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1101, "owner": 1088, "query": "SELECT h.* FROM spine.admit_fictional_attempt_health($1,$2) h"}
+ATTEMPT_BLOCKING_CHAIN {"holder": 1102, "waiters": [1112, 1113], "edges": {"1102": [], "1112": [1102], "1113": [1112]}, "queries": {"1102": "SELECT provider FROM spine.provider_health WHERE provider='anthropic' FOR UPDATE", "1112": "SELECT h.* FROM spine.admit_fictional_attempt_health($1,$2) h", "1113": "SELECT h.* FROM spine.admit_fictional_attempt_health($1,$2) h"}}
+ATTEMPT_HALF_OPEN {"winner": "95363979-6604-40f2-9575-111e489f5234", "loser": "240ad6e3-33e5-4a61-9415-6fad02209787", "nonce": "7d8e165d-bddd-49e3-93d1-3665a7992313", "acquired_at": "2026-09-19T17:43:30.664839+00:00"}
+ATTEMPT_REAL_LEASE {"database_elapsed_seconds": "120.020408", "wall_wait_seconds": 120.62555016600527, "old_a": "f8c549af-fce4-40e9-895e-c1008d67fcc2", "new_a": "3546f7fd-eafd-4758-9710-692f3db20f1a", "old_b": "a1f17919-77f7-4bfa-9dc5-7bc109b9ebd4", "new_b": "0b212f75-afc0-4104-82bb-54afae01f644", "old_acquired": ["2026-09-19T17:43:31.590088+00:00", "2026-09-19T17:43:31.704329+00:00"], "replacements": ["2026-09-19T17:45:31.981911+00:00", "2026-09-19T17:45:32.078904+00:00"]}
+ATTEMPT_TERMINAL_FAULT {"mode": "insert", "sqlstate": "PX991", "returned_before_rollback": false, "settlement": "09189074-8cb1-417e-9c26-2b64284cdf98"}
+ATTEMPT_TERMINAL_FAULT {"mode": "commit", "sqlstate": "PX992", "returned_before_rollback": true, "settlement": "62f47599-8d16-4296-80c3-0b7d7a3de328"}

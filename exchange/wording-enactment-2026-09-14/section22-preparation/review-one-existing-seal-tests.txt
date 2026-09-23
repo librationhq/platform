@@ -1,0 +1,38 @@
+• gate-check: gate-that-is-not-there $ libration-no-such-command-9d3f1a
+  ✗ command not found — a missing gate is a FAILURE, not a skip: libration-no-such-command-9d3f1a
+• gate-check: gate-that-is-not-there $ libration-no-such-command-9d3f1a
+  ~ skipped: libration-no-such-command-9d3f1a
+• gate-check: exit-drill             $ <Gate 4: export + rebuild drill fresh within the quarter>
+  ✗ command not found — a missing gate is a FAILURE, not a skip: <Gate 4: export + rebuild drill fresh within the quarter>
+• gate-check: judgment-invariants    $ <schema test: every adverse judgment carries authority citation + bounds-check + reason + appeal path>
+  ✗ command not found — a missing gate is a FAILURE, not a skip: <schema test: every adverse judgment carries authority citation + bounds-check + reason + appeal path>
+• gate-check: smuggled-check         $ <a check nobody wired and nobody waived>
+  ✗ command not found — a missing gate is a FAILURE, not a skip: <a check nobody wired and nobody waived>
+test_T0_control_untouched_sandbox_is_green (__main__.Section22Seal.test_T0_control_untouched_sandbox_is_green) ... ok
+test_T1_block_moves_and_the_pin_does_not (__main__.Section22Seal.test_T1_block_moves_and_the_pin_does_not)
+One byte inside a block, pin untouched: RED, and it NAMES the block. ... ok
+test_T2_block_moves_and_the_pin_re_seals_in_the_same_act (__main__.Section22Seal.test_T2_block_moves_and_the_pin_re_seals_in_the_same_act)
+The lawful motion: change a block, re-seal in the same act -> GREEN. ... ok
+test_T3_the_pin_moves_alone (__main__.Section22Seal.test_T3_the_pin_moves_alone)
+A pin adrift from its subject is as bad as the reverse: RED. ... ok
+test_T4_the_CANON_FILE_override_is_gone (__main__.Section22Seal.test_T4_the_CANON_FILE_override_is_gone)
+A decoy canon named in the environment has ZERO effect anywhere. ... ok
+test_T5_the_manifest_is_total_over_section22 (__main__.Section22Seal.test_T5_the_manifest_is_total_over_section22)
+A block the pin does not cover is a RED, never an uncovered pass. ... ok
+test_T7_the_fail_open_amendment_is_load_bearing (__main__.Section22Seal.test_T7_the_fail_open_amendment_is_load_bearing)
+A missing gate FAILS — and without the amendment's line it would not. ... ok
+test_T8_six_declared_four_wired_two_waived_in_place (__main__.Section22Seal.test_T8_six_declared_four_wired_two_waived_in_place)
+SIX stay declared. Four run. Two are waived — visibly, and dated. ... ok
+test_T8b_an_unwaived_placeholder_cannot_be_added_quietly (__main__.Section22Seal.test_T8b_an_unwaived_placeholder_cannot_be_added_quietly)
+A new row with no command and no waiver is RED — no silent debt. ... ok
+test_T8c_no_founder_quotation_without_a_committed_record (__main__.Section22Seal.test_T8c_no_founder_quotation_without_a_committed_record)
+Ruling 1's general rule, made mechanical over the sealed bytes. ... ok
+test_T9_the_registry_row_agrees_with_the_seal_it_registers (__main__.Section22Seal.test_T9_the_registry_row_agrees_with_the_seal_it_registers)
+§18's Registry row must print the SAME seal the enforcement root holds. ... ok
+test_the_two_extractions_agree_block_for_block (__main__.Section22Seal.test_the_two_extractions_agree_block_for_block)
+`check_pins` copied the drift guard's method; prove it stayed copied. ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.305s
+
+OK

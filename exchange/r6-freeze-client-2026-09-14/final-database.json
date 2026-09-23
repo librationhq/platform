@@ -1,0 +1,73 @@
+{
+  "tenant_id": "ABCDEFAB-0000-4000-8000-000000000001",
+  "global_row": [
+    {
+      "frozen": false
+    },
+    3,
+    "2026-09-14 17:39:08.043342+00:00",
+    "7a9bb0e0-7aa6-42fe-a1ec-0c52eb6ec33e"
+  ],
+  "campus_row": [
+    "abcdefab-0000-4000-8000-000000000001",
+    false,
+    2,
+    "dean-rivera",
+    "  Fictional local resumption; global stop remains.  ",
+    "2026-09-14 17:38:24.032034+00:00",
+    "c9dacf8d-765b-4dea-bf9d-f137e7dbd812"
+  ],
+  "episodes": [
+    [
+      "517d5f64-6d40-4dc8-819c-f45c68f6572a",
+      "global",
+      null,
+      "frozen",
+      "fictional-legacy-keeper",
+      "Fictional stop before the attribution upgrade.",
+      "2026-09-14 17:35:12.983091+00:00",
+      1
+    ],
+    [
+      "0c0ff67c-980d-4445-8cee-d85a8a3b34a1",
+      "tenant",
+      "abcdefab-0000-4000-8000-000000000001",
+      "frozen",
+      "dean-rivera",
+      "  Fictional campus stop for integration.  ",
+      "2026-09-14 17:38:05.256504+00:00",
+      2
+    ],
+    [
+      "c9dacf8d-765b-4dea-bf9d-f137e7dbd812",
+      "tenant",
+      "abcdefab-0000-4000-8000-000000000001",
+      "unfrozen",
+      "dean-rivera",
+      "  Fictional local resumption; global stop remains.  ",
+      "2026-09-14 17:38:24.032034+00:00",
+      3
+    ],
+    [
+      "7a9bb0e0-7aa6-42fe-a1ec-0c52eb6ec33e",
+      "global",
+      null,
+      "unfrozen",
+      "fictional-fixture-keeper",
+      "Fictional global-state integration fixture.",
+      "2026-09-14 17:39:08.043342+00:00",
+      4
+    ]
+  ],
+  "posture": {
+    "sends_open": true,
+    "frozen_globally": false,
+    "frozen_for_campus": false,
+    "thrown_by": null,
+    "reason": null,
+    "at": null,
+    "scope": null,
+    "last_beat_at": null,
+    "attribution_source": null
+  }
+}

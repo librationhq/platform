@@ -1,0 +1,146 @@
+test_actual_producer_first_pending_repeat_and_exact_published_pointer (ratification_integration_contracts.RatificationIntegrationContracts.test_actual_producer_first_pending_repeat_and_exact_published_pointer) ... ERROR
+test_commit_failure_keeps_truthful_counts_and_private_diagnostics_then_retries_once (ratification_integration_contracts.RatificationIntegrationContracts.test_commit_failure_keeps_truthful_counts_and_private_diagnostics_then_retries_once) ... FAIL
+test_newest_invalid_never_falls_back_or_reads_payload_before_admission (ratification_integration_contracts.RatificationIntegrationContracts.test_newest_invalid_never_falls_back_or_reads_payload_before_admission) ... ok
+test_owned_recheck_defers_new_invalid_publication_after_queue_selection (ratification_integration_contracts.RatificationIntegrationContracts.test_owned_recheck_defers_new_invalid_publication_after_queue_selection) ... ok
+test_partial_stream_closes_on_observer_injected_real_sql_error_before_any_route (ratification_integration_contracts.RatificationIntegrationContracts.test_partial_stream_closes_on_observer_injected_real_sql_error_before_any_route) ... ok
+test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence (ratification_integration_contracts.RatificationIntegrationContracts.test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence) ... 
+  test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence (ratification_integration_contracts.RatificationIntegrationContracts.test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence) (first='producer', change='delete', commit=True) ... FAIL
+  test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence (ratification_integration_contracts.RatificationIntegrationContracts.test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence) (first='producer', change='delete', commit=False) ... FAIL
+  test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence (ratification_integration_contracts.RatificationIntegrationContracts.test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence) (first='mutation', change='delete', commit=True) ... ERROR
+  test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence (ratification_integration_contracts.RatificationIntegrationContracts.test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence) (first='mutation', change='delete', commit=False) ... ERROR
+test_producer_and_route_actual_x_orders_commit_and_rollback (ratification_integration_contracts.RatificationIntegrationContracts.test_producer_and_route_actual_x_orders_commit_and_rollback) ... ok
+test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act (ratification_integration_contracts.RatificationIntegrationContracts.test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act) ... 
+  test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act (ratification_integration_contracts.RatificationIntegrationContracts.test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act) (mode='quarantined_erased') ... ERROR
+  test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act (ratification_integration_contracts.RatificationIntegrationContracts.test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act) (mode='pending_erased') ... ERROR
+test_queue_skips_early_invalid_rows_counts_all_and_commits_first_ten_once (ratification_integration_contracts.RatificationIntegrationContracts.test_queue_skips_early_invalid_rows_counts_all_and_commits_first_ten_once) ... ok
+
+======================================================================
+ERROR: test_actual_producer_first_pending_repeat_and_exact_published_pointer (ratification_integration_contracts.RatificationIntegrationContracts.test_actual_producer_first_pending_repeat_and_exact_published_pointer)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 324, in test_actual_producer_first_pending_repeat_and_exact_published_pointer
+    self.publish(first[0]);second_event=self.publish(second[0]);self.erase(first[0]);self.erase(second[0])
+                                                                ^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 284, in erase
+    self.owned(self.app,lambda c:c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 225, in owned
+    with tenancy.tenant_transaction(conn,tenant_id=tenant or self.tenant):return operation(conn)
+                                                                                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 284, in <lambda>
+    self.owned(self.app,lambda c:c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,)))
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table event_staging
+
+======================================================================
+ERROR: test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence (ratification_integration_contracts.RatificationIntegrationContracts.test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence) (first='mutation', change='delete', commit=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 467, in test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence
+    else:mutate(self.app)
+         ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 455, in mutate
+    if change=='delete':c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table event_staging
+
+======================================================================
+ERROR: test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence (ratification_integration_contracts.RatificationIntegrationContracts.test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence) (first='mutation', change='delete', commit=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 467, in test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence
+    else:mutate(self.app)
+         ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 455, in mutate
+    if change=='delete':c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table event_staging
+
+======================================================================
+ERROR: test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act (ratification_integration_contracts.RatificationIntegrationContracts.test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act) (mode='quarantined_erased')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 352, in test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act
+    if mode.endswith('erased'):self.erase(identity)
+                               ^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 284, in erase
+    self.owned(self.app,lambda c:c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 225, in owned
+    with tenancy.tenant_transaction(conn,tenant_id=tenant or self.tenant):return operation(conn)
+                                                                                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 284, in <lambda>
+    self.owned(self.app,lambda c:c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,)))
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table event_staging
+
+======================================================================
+ERROR: test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act (ratification_integration_contracts.RatificationIntegrationContracts.test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act) (mode='pending_erased')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 352, in test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act
+    if mode.endswith('erased'):self.erase(identity)
+                               ^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 284, in erase
+    self.owned(self.app,lambda c:c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 225, in owned
+    with tenancy.tenant_transaction(conn,tenant_id=tenant or self.tenant):return operation(conn)
+                                                                                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 284, in <lambda>
+    self.owned(self.app,lambda c:c.execute('DELETE FROM spine.event_staging WHERE staging_id=%s',(identity,)))
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for table event_staging
+
+======================================================================
+FAIL: test_commit_failure_keeps_truthful_counts_and_private_diagnostics_then_retries_once (ratification_integration_contracts.RatificationIntegrationContracts.test_commit_failure_keeps_truthful_counts_and_private_diagnostics_then_retries_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 543, in test_commit_failure_keeps_truthful_counts_and_private_diagnostics_then_retries_once
+    self.assertEqual(result['failures'],[{'card_id':card,'error':'route: RaiseException'}])
+AssertionError: Lists differ: [{'ca[53 chars]r': 'RaiseException: Fictional ratification co[146 chars]SE'}] != [{'ca[53 chars]r': 'route: RaiseException'}]
+
+First differing element 0:
+{'car[52 chars]r': 'RaiseException: Fictional ratification co[145 chars]ISE'}
+{'car[52 chars]r': 'route: RaiseException'}
+
+  [{'card_id': '00000000-0000-4000-8000-000000009520',
++   'error': 'route: RaiseException'}]
+-   'error': 'RaiseException: Fictional ratification commit refusal\n'
+-            'DETAIL:  FICTIONAL-SENSITIVE-RATIFICATION-CONTENT\n'
+-            'CONTEXT:  PL/pgSQL function integrated_ratification_commit_fault() '
+-            'line 27 at RAISE'}]
+
+======================================================================
+FAIL: test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence (ratification_integration_contracts.RatificationIntegrationContracts.test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence) (first='producer', change='delete', commit=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 468, in test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence
+    job=self.start(contender);self.blocked(job,self.app.info.backend_pid,schedule=schedule)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 146, in blocked
+    self.assertFalse(job.done.is_set(),'Required blocker absent: '+repr(job.error))
+AssertionError: True is not false : Required blocker absent: InsufficientPrivilege('permission denied for table event_staging')
+
+======================================================================
+FAIL: test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence (ratification_integration_contracts.RatificationIntegrationContracts.test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence) (first='producer', change='delete', commit=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 468, in test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence
+    job=self.start(contender);self.blocked(job,self.app.info.backend_pid,schedule=schedule)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v2.py", line 146, in blocked
+    self.assertFalse(job.done.is_set(),'Required blocker absent: '+repr(job.error))
+AssertionError: True is not false : Required blocker absent: InsufficientPrivilege('permission denied for table event_staging')
+
+----------------------------------------------------------------------
+Ran 9 tests in 4.643s
+
+FAILED (failures=3, errors=5)

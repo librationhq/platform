@@ -1,0 +1,1554 @@
+diff --git a/web/src/console/Escalations.tsx b/web/src/console/Escalations.tsx
+--- a/web/src/console/Escalations.tsx
++++ b/web/src/console/Escalations.tsx
+@@ -1,4 +1,7 @@
+-import { useCallback, useEffect, useRef, useState } from 'react'
++import { isActionRefusal } from './actionResponse'
++import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
++import { ReviewConfirm } from './ReviewConfirm'
++import type { ConfirmationResult } from './ReviewConfirm'
+ 
+ import { sentence } from './lexicon'
+ import { hasVisibleCharacter } from './reason'
+@@ -22,14 +25,9 @@
+ // The screen says *unreached*; a reader must never take an open task — or
+ // a page — for someone having been reached.
+ //
+-// **AND SINCE R4a IT CARRIES THE ACT — a named human CLOSES the last inch.**
+-// This note used to say "a read, and only a read… this surface takes no acts
+-// and offers no path to one", and that is false as of the resolve slice: each
+-// row now carries the hold-to-sign ceremony (§7.5, the `CaseRoom.tsx`
+-// `SignPanel` precedent, EXACTLY — 900ms, a typed reason, Space-hold or
+-// pointer-hold and never Enter, an early release committing nothing, the
+-// duration surviving reduced motion because it is deliberation), posting to
+-// `POST /api/console/escalations/{task_id}/resolve`.
++// R4a introduced the named contact claim. R6 replaces its former timed
++// activation with server-reviewed context and distinct native confirmation.
++// The previous timer implementation remains in version history.
+ //
+ // **WHAT THE CEREMONY RECORDS IS A CLAIM, AND THE SURFACE SAYS SO.** No wire
+ // proves a knock on a door. The operator asserts they reached this person, in
+@@ -110,196 +108,255 @@
+  *  identical to `CaseRoom.tsx`'s `Seat` and deliberately NOT imported from
+  *  it — reaching into a sibling component for a type is the coupling the
+  *  house declines (the same call `age()`/`clock()` make one helper over).
+- *  It is a LABEL ONLY: the resolver the server records comes from the signed
+- *  cookie, and nothing in this file can name one. */
+-export type Seat = { handle: string; display_name: string }
+-
+-/** THE HOLD'S DURATION (§7.5, L500-503) — the SAME number as
+- *  `--dur-hold-sign` in `console-tokens.css` and as `CaseRoom.tsx`'s
+- *  `HOLD_MS`. Declared locally rather than imported for the reason above,
+- *  and it CANNOT drift: `test_console_design.py::
+- *  test_the_CLOCK_THAT_COMMITS_matches_the_ring_it_draws` collects EVERY
+- *  `const HOLD_MS` in every console component and holds them all equal to the
+- *  token. **Reduced motion does not touch it** — the ring carries
+- *  `data-safety-motion` (§11-A10) and this timer is plain JS. It is
+- *  deliberation time, not decoration, and this is the act where the
+- *  deliberation is a claim about a real person. */
+-export const HOLD_MS = 900
+-
+-/** **THE RESOLVE ACT — a named human closes the last inch** (founder ruling
+- *  R4a, 2026-08-12). The `SignPanel` ceremony, on a queue row.
+- *
+- *  **THE CONSEQUENCE, STATED (§5.2's action-row law).** The approve panel
+- *  states it in people because a send reaches many; this act reaches ONE, and
+- *  the sentence says the true thing about that one — a person comes OFF the
+- *  standing queue, on this human's word. The ref itself is not repeated in
+- *  the note: it is already on the row two lines up, and rendering a person's
+- *  identity twice to fill a drawn slot is more of them on the seat than the
+- *  act needs.
+- *
+- *  **AND IT NEVER CLAIMS A DELIVERY.** `restore_reach.resolved` seals that
+- *  the TASK is closed. The wmeta under the button says what the act is —
+- *  a human's claim to have reached them — because a closed row that read as
+- *  a confirmed reach is the presumed-vs-confirmed falsehood (§5.6a, DON'T 4)
+- *  on the surface that exists to stop a person being lost. */
+-function ResolveAct(
+-  { e, seat, onResolved }:
+-  { e: Escalation; seat: Seat | null; onResolved: () => void },
++ *  All five whoami fields bind the reviewed actor. The resolver recorded
++ *  by the server still comes from the witnessed cookie, never this object. */
++export type Seat = {
++  operator_id: string
++  handle: string
++  display_name: string
++  tenant_id: string
++  seat: string
++}
++
++/** Server-issued review for this one act. The HMAC stays opaque to the UI;
++ * server verification supplies the exact task/context/reason/actor binding. */
++type ContactReview = Readonly<{
++  task: Readonly<Escalation>
++  actor: Readonly<Seat>
++  reason: string
++  commitment: string
++}>
++type ContactProposal = Readonly<{
++  task: Readonly<Escalation>
++  actor: Readonly<Seat>
++  reason: string
++}>
++
++const REVIEW_UNAVAILABLE = 'The review is unavailable.' // Q2 W6
++// Candidate truthful limitation/status copy; two D10 classifications owed.
++const CLOSE_UNKNOWN = 'The close request’s outcome is unknown. Check the task’s recorded outcome before taking another action.'
++// Routine change/status wording candidate; review its classification with R6.
++const REVIEW_CHANGED = 'The proposal changed. Return to editing and review it again.'
++const TASK_CHANGED = 'The contact task changed. Reload the last inch before reviewing it again.'
++const PRIOR_ATTEMPT = 'A previous request in this campus session still needs its recorded outcome checked.'
++// Existing A44 esc:401 admission, shared by all three authenticated routes.
++const SESSION_REQUIRED = 'no operator is signed in — the last inch names '
++  + 'an unreached person, so it answers only to a witnessed seat'
++
++type ContactAttempt = {
++  owner: string
++  review: ContactReview
++  kind: 'pending' | 'completed' | 'uncertain'
++  message: string
++  promise: Promise<ConfirmationResult>
++}
++type RunAttempt = (review: ContactReview, owner: string,
++  send: () => Promise<ConfirmationResult>) => Promise<ConfirmationResult>
++const attemptKey = (tenant: string, task: string) => `${tenant}:${task}`
++
++function copyTask(e: Escalation): Readonly<Escalation> {
++  return Object.freeze({ task_id: e.task_id, member_ref: e.member_ref,
++    notice_id: e.notice_id, reason: e.reason, high_need: e.high_need,
++    opened_at: e.opened_at, notice_owner_ref: e.notice_owner_ref,
++    notice_urgency: e.notice_urgency,
++    notice_harm_correction: e.notice_harm_correction, notice_state: e.notice_state })
++}
++function copyActor(s: Seat): Readonly<Seat> {
++  return Object.freeze({ operator_id: s.operator_id, handle: s.handle,
++    display_name: s.display_name, tenant_id: s.tenant_id, seat: s.seat })
++}
++function actorValues(s: Seat) {
++  return [s.operator_id, s.handle, s.display_name, s.tenant_id, s.seat]
++}
++function taskValues(e: Escalation) {
++  return [e.task_id, e.member_ref, e.notice_id, e.reason, e.high_need,
++    e.opened_at, e.notice_owner_ref, e.notice_urgency,
++    e.notice_harm_correction, e.notice_state]
++}
++function isRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === 'object' && value !== null && !Array.isArray(value)
++}
++function exactKeys(value: Record<string, unknown>, keys: readonly string[]) {
++  return Object.keys(value).length === keys.length
++    && keys.every((key) => Object.hasOwn(value, key))
++}
++function isRecordedTime(value: unknown): value is string {
++  if (typeof value !== 'string') return false
++  // Python datetime's aware ISO wire: Gregorian year 1–9999, ordinary
++  // seconds (no leap-second or 24:00 normalization), at most six fractional
++  // digits, and a numeric offset strictly below 24 hours; Z is also accepted.
++  // Date.parse silently carries Feb 30 into March, so it cannot validate this.
++  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-](\d{2}):(\d{2}))$/.exec(value)
++  if (!parts || parts[0].length !== value.length) return false
++  const [year, month, day, hour, minute, second] = [1, 2, 3, 4, 5, 6]
++    .map((index) => Number(parts[index]))
++  if (year < 1 || month < 1 || month > 12 || day < 1
++    || hour > 23 || minute > 59 || second > 59) return false
++  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
++  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
++  if (day > days[month - 1]) return false
++  return parts[8] === 'Z' || (Number(parts[9]) < 24 && Number(parts[10]) < 60)
++}
++function readContactReview(body: unknown, proposal: ContactProposal): ContactReview {
++  if (!isRecord(body) || !exactKeys(body, ['task', 'actor', 'reason', 'commitment'])
++    || !isRecord(body.task) || !isRecord(body.actor)) throw new Error(REVIEW_UNAVAILABLE)
++  const t = body.task, a = body.actor
++  const strings = ['task_id', 'member_ref', 'notice_id', 'reason', 'opened_at']
++  const nullableStrings = ['notice_owner_ref', 'notice_urgency', 'notice_state']
++  if (!exactKeys(t, [...strings, ...nullableStrings, 'high_need', 'notice_harm_correction'])
++    || !strings.every((k) => typeof t[k] === 'string' && t[k] !== '')
++    || !nullableStrings.every((k) => t[k] === null || typeof t[k] === 'string')
++    || typeof t.high_need !== 'boolean'
++    || !(t.notice_harm_correction === null || typeof t.notice_harm_correction === 'boolean')
++    || !isRecordedTime(t.opened_at)
++    || t.task_id !== proposal.task.task_id
++    || !exactKeys(a, ['operator_id', 'handle', 'display_name', 'tenant_id', 'seat'])
++    || !Object.values(a).every((v) => typeof v === 'string' && v !== '')
++    || actorValues(a as Seat).some((v, i) => v !== actorValues(proposal.actor)[i])
++    || body.reason !== proposal.reason || !hasVisibleCharacter(body.reason as string)
++    || typeof body.commitment !== 'string' || !/^[0-9a-f]{64}$/.test(body.commitment)) {
++    throw new Error(REVIEW_UNAVAILABLE)
++  }
++  if (taskValues(t as Escalation).some((v, i) => v !== taskValues(proposal.task)[i])) {
++    throw new Error(TASK_CHANGED)
++  }
++  return Object.freeze({ task: copyTask(t as Escalation), actor: copyActor(a as Seat),
++    reason: body.reason as string, commitment: body.commitment })
++}
++
++/** This first R6 adapter prepares a server review, then uses a native final
++ * button. It records a person's contact claim; it cannot prove contact. */
++export function ResolveAct(
++  { e, seat, onResolved, attempt, runAttempt, onSessionRefused }:
++  { e: Escalation; seat: Seat | null; onResolved: (actorName: string) => void
++    attempt?: ContactAttempt; runAttempt?: RunAttempt; onSessionRefused?: () => void },
+ ) {
+   const [reason, setReason] = useState('')
+-  const [holding, setHolding] = useState(false)
+-  const [sending, setSending] = useState(false)
+-  const [refused, setRefused] = useState<string | null>(null)
+-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+-
+-  const ready = hasVisibleCharacter(reason) && !sending
+-  const stop = useCallback(() => {
+-    if (timer.current !== null) clearTimeout(timer.current)
+-    timer.current = null
+-    setHolding(false)
+-  }, [])
+-  useEffect(() => stop, [stop])
+-
+-  async function commit() {
+-    stop()
+-    setSending(true)
+-    setRefused(null)
++  const reasonInput = useRef<HTMLInputElement>(null)
++  const owner = useId()
++  if (!seat) {
++    return <p className="unsigned">
++      Asking is free; acting signs your name. Sign in to close this last inch.
++    </p>
++  }
++  // A sibling's successful close can recreate this row while its original
++  // request is pending or uncertain. Its parent-held attempt still governs.
++  if (attempt && (attempt.owner !== owner
++    || actorValues(attempt.review.actor).some((value, i) => value !== actorValues(seat)[i]))) {
++    return <p className="refused" role="status">{
++      actorValues(attempt.review.actor).every((value, i) => value === actorValues(seat)[i])
++        ? attempt.message : PRIOR_ATTEMPT
++    }</p>
++  }
++  const proposal: ContactProposal = Object.freeze({
++    task: copyTask(e), actor: copyActor(seat), reason: reason.trim(),
++  })
++  // Explicit action-specific scalars only. This detects observed UI changes;
++  // it is neither an authorization token nor the server commitment.
++  const revision = JSON.stringify([taskValues(e), actorValues(seat), reason])
++
++  async function prepareReview(p: ContactProposal): Promise<ContactReview> {
++    const response = await fetch(`/api/console/escalations/${p.task.task_id}/resolve-review`, {
++      method: 'POST', headers: { 'Content-Type': 'application/json' },
++      body: JSON.stringify({ reason: p.reason }),
++    })
++    if (response.status === 401) onSessionRefused?.()
++    const body: unknown = await response.json().catch(() => null)
++    if (!response.ok) throw new Error(isRecord(body) && typeof body.detail === 'string'
++      ? body.detail : REVIEW_UNAVAILABLE)
++    return readContactReview(body, p)
++  }
++
++  async function send(review: ContactReview): Promise<ConfirmationResult> {
++    // If transport, a malformed result, or a server fault leaves the outcome
++    // unknown, do not retry. An absent row in the open queue would not prove
++    // this operator's request succeeded either.
++    let response: Response
+     try {
+-      const r = await fetch(
+-        `/api/console/escalations/${e.task_id}/resolve`,
+-        {
+-          method: 'POST',
+-          headers: { 'Content-Type': 'application/json' },
+-          // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no resolver
+-          // field here and the server FORBIDS one (`ResolveIn`, extra=forbid)
+-          // — the name comes from the session or the request is refused.
+-          body: JSON.stringify({ reason }),
+-        },
+-      )
+-      if (!r.ok) {
+-        const body = await r.json().catch(() => null)
+-        // The server's own sentence, never narrowed (§7.3: mark + reason) —
+-        // a 409 telling this operator that a colleague already walked it is
+-        // the most useful thing this surface can say, and narrowing it to
+-        // "refused" would throw that away.
+-        // The FALLBACK only — reached when a response carries no `detail` at
+-        // all. A43 §2.4 ruled the family as ONE CLASS and this instance owed
+-        // only its cite.
+-        // A44 close:fallback · A44-RAT 2026-08-16
+-        throw new Error(body?.detail || `the close was refused (${r.status})`)
++      response = await fetch(`/api/console/escalations/${review.task.task_id}/resolve`, {
++        method: 'POST', headers: { 'Content-Type': 'application/json' },
++        body: JSON.stringify({ reason: review.reason, review_commitment: review.commitment }),
++      })
++    } catch {
++      return { kind: 'uncertain', message: CLOSE_UNKNOWN }
++    }
++    if (!response.ok) {
++      if (response.status === 401) onSessionRefused?.()
++      if (![401, 404, 409, 422].includes(response.status)) {
++        return { kind: 'uncertain', message: CLOSE_UNKNOWN }
+       }
+-      onResolved()
+-    } catch (err) {
+-      setRefused((err as Error).message)
+-    } finally {
+-      setSending(false)
++      const body: unknown = await response.json().catch(() => null)
++      if (!isActionRefusal(response.status, body)) return { kind: 'uncertain', message: CLOSE_UNKNOWN }
++      // Existing A44 fallback applies only to a verified application refusal.
++      return { kind: 'refused', message: typeof body.detail === 'string'
++        ? body.detail : `the close was refused (${response.status})` }
+     }
++    const body: unknown = await response.json().catch(() => null)
++    if (!isRecord(body)
++      || !exactKeys(body, ['task_id', 'notice_id', 'member_ref', 'reason', 'high_need', 'resolved_by', 'resolved_at'])
++      || body.task_id !== review.task.task_id || body.notice_id !== review.task.notice_id
++      || body.member_ref !== review.task.member_ref || body.reason !== review.task.reason
++      || body.high_need !== review.task.high_need || body.resolved_by !== review.actor.handle
++      || !isRecordedTime(body.resolved_at)) {
++      return { kind: 'uncertain', message: CLOSE_UNKNOWN }
++    }
++    onResolved(review.actor.display_name)
++    // The parent rereads actual records; no local row removal or delivery seal.
++    return { kind: 'completed', message: 'The record is being reloaded.' }
+   }
+ 
+-  function start() {
+-    if (!ready || timer.current !== null) return
+-    setHolding(true)
+-    timer.current = setTimeout(commit, HOLD_MS)
++  function commit(review: ContactReview) {
++    return runAttempt ? runAttempt(review, owner, () => send(review)) : send(review)
+   }
+ 
+-  // DON'T 11 / §5.9 — no name, no act. The shell's sign-in is the room's one
+-  // offer when nobody is at the seat; this says so rather than showing a
+-  // disabled button that teases a walk nobody could be held to.
+-  if (!seat) {
+-    return (
+-      // DON'T 11 / §5.9's atom, ruled as a CLASS in Round 1: his drawn
+-      // lead clause, then one imperative naming the act being withheld.
+-      // A43 noseat:close · L280 · A43-RAT 2026-08-15
+-      <p className="unsigned">
+-        Asking is free; acting signs your name. Sign in to close this last
+-        inch.
+-      </p>
+-    )
+-  }
+-
+-  return (
+-    <div className="escact">
+-      {/* THE REASON WELL'S QUESTION — the shape ruled as a class in Round
+-          1: <the true question of this act>, in your words.
+-          A43 ask:close · A43-RAT 2026-08-15 */}
+-      <label className="reasonlabel" htmlFor={`walk-${e.task_id}`}>
+-        How you reached them, in your words
+-      </label>
+-      <input
+-        id={`walk-${e.task_id}`}
+-        className="reasonin"
+-        value={reason}
+-        disabled={sending}
+-        onChange={(ev) => setReason(ev.target.value)}
+-      />
+-      <div className="actrow">
+-        <button
+-          type="button"
+-          className={`fill signhold${holding ? ' holding' : ''}`}
+-          disabled={!ready}
+-          aria-describedby={`weight-${e.task_id}`}
+-          // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
+-          // a claim about having reached a person must not land on a keypress
+-          // that happens to be where the focus was. Enter is swallowed.
+-          onPointerDown={start}
+-          onPointerUp={stop}
+-          onPointerLeave={stop}
+-          onPointerCancel={stop}
+-          onKeyDown={(ev) => {
+-            if (ev.key === 'Enter') ev.preventDefault()
+-            if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+-          }}
+-          onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
+-          onBlur={stop}
+-        >
+-          {/* A43 hold:close · A43-RAT 2026-08-15 */}
+-          Hold to close the last inch
+-          {/* §5.1's `.fill small` — the accountability line, never optional,
+-              and it names the human the SERVER will record. **ROUND 1's
+-              UNIFICATION:** this read `closes as {name}` until the sitting
+-              ruled the class — his two drawn `signs` forms stand untouched,
+-              and the three acts he did not draw take `<past-participle> by
+-              {name}`.
+-              A43 act:close.small · A43-RAT 2026-08-15 */}
+-          <small>
+-            closed by {seat.display_name} · reason required · sealed
+-          </small>
+-          {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
+-              reduced-motion block does not reach it, so the 900ms stands for
+-              the operator who most needs the deliberation. */}
+-          <span className="holdring" data-safety-motion aria-hidden="true" />
+-        </button>
+-        {/* §5.2's LAW, in the weight-note's voice — the consequence beside
+-            the button, and what the record will and will not say.
+-            **§11-A31 HAS WAITED SINCE R4a AND THIS IS THE ANSWER TO HALF OF
+-            IT** (A44 row 20, `A44-RAT 2026-08-16`): §5.2 asks for the
+-            consequence IN PEOPLE, and here the people are one — a count would
+-            render the numeral `1` where the drawing asks for a weight. **The
+-            other half of A31 is a LAYOUT ruling (does the last inch's act
+-            earn its own act CARD) and it stays open** — a sheet of sentences
+-            cannot close a flag about a card. The tail is his, drawn L306.
+-            A44 close:wnote · L306 · A44-RAT 2026-08-16 */}
+-        <p className="wnote" id={`weight-${e.task_id}`}>
+-          <b>One person comes off the last inch.</b>{' '}
+-          The hold is the weight.
+-          {/* The one thing a closed task most invites is the claim that
+-              someone was reached, and this refuses it on the surface that
+-              exists to stop a person being lost. §11-A31's second sentence,
+-              ruled with the first.
+-              A44 close:wmeta · A44-RAT 2026-08-16 */}
++  return <div className="escact">
++    <ReviewConfirm proposal={proposal} revision={revision}
++      ready={hasVisibleCharacter(reason)} openLabel="Review contact claim"
++      confirmLabel="Close this contact task" prepareReview={prepareReview}
++      editFocusRef={reasonInput} onConfirm={commit} onCancel={() => setReason('')}
++      changedMessage={REVIEW_CHANGED} uncertainMessage={CLOSE_UNKNOWN}
++      preparingMessage="The contact-task review is being prepared."
++      pendingMessage="The close request is in progress."
++      confirmDetails={(review) => <>closed by {review.actor.display_name} · reason required</>}
++      editing={<>
++        {/* A43 ask:close · A43-RAT 2026-08-15 */}
++        <label className="reasonlabel" htmlFor={`walk-${e.task_id}`}>
++          How you reached them, in your words
++        </label>
++        <input ref={reasonInput} id={`walk-${e.task_id}`} className="reasonin" value={reason}
++          onChange={(ev) => setReason(ev.target.value)} />
++      </>}
++      renderReview={(review) => <>
++        <dl className="contactreview">
++          <dt>Person</dt><dd>{review.task.member_ref}</dd>
++          <dt>Contact task</dt><dd className="mono">{review.task.task_id}</dd>
++          <dt>Notice</dt><dd className="mono">{review.task.notice_id}</dd>
++          <dt>Opened</dt><dd>{review.task.opened_at}</dd>
++          <dt>Why they are unreached</dt>
++          <dd>{sentence(`reason:${review.task.reason}`) ?? review.task.reason}</dd>
++          <dt>High need</dt><dd>{review.task.high_need ? 'Yes' : 'No'}</dd>
++          <dt>Notice owner</dt><dd>{review.task.notice_owner_ref ?? 'Not available'}</dd>
++          <dt>Notice urgency</dt><dd>{review.task.notice_urgency ?? 'Not available'}</dd>
++          <dt>Harm correction</dt><dd>{review.task.notice_harm_correction === null
++            ? 'Not available' : review.task.notice_harm_correction ? 'Yes' : 'No'}</dd>
++          <dt>Notice state</dt><dd>{review.task.notice_state === null ? 'Not available'
++            : sentence(`state:${review.task.notice_state}`) ?? review.task.notice_state}</dd>
++          <dt>Acting operator</dt>
++          <dd>{review.actor.display_name} · {review.actor.handle}</dd>
++          <dt>Seat</dt><dd>{review.actor.seat}</dd>
++          <dt>How you reached them, in your words</dt><dd>{review.reason}</dd>
++        </dl>
++        {/* Existing A44 consequence and evidence limit. Q6 explicitly removes
++            “The hold is the weight.” No preemptive sealed-success label. */}
++        <p className="wnote">
++          <b>One person comes off the last inch.</b>
+           <span className="wmeta">
+             your claim to have reached them — never a delivery the wire proved
+           </span>
+         </p>
+-      </div>
+-      {refused && (
+-        // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
+-        // never alarm, and the row STAYS OPEN: a refused close must leave the
+-        // person exactly where they were.
+-        <p className="refused" role="status">{refused}</p>
+-      )}
+-    </div>
+-  )
++      </>}
++    />
++  </div>
+ }
+ 
+ /** One task — a person a named human is owed. Ordinary is quiet ink; HIGH-NEED
+@@ -307,8 +364,9 @@
+  *  person the machine did not reach is the gravest ATTENTION, but nothing
+  *  broke, so it is amber and never red, DON'T 2/7). */
+ function EscRow(
+-  { e, seat, onResolved }:
+-  { e: Escalation; seat: Seat | null; onResolved: () => void },
++  { e, seat, onResolved, attempt, runAttempt, onSessionRefused }:
++  { e: Escalation; seat: Seat | null; onResolved: (actorName: string) => void
++    attempt?: ContactAttempt; runAttempt: RunAttempt; onSessionRefused: () => void },
+ ) {
+   const loud = e.high_need
+   return (
+@@ -368,31 +426,117 @@
+       {/* THE ACT SITS BELOW THE EVIDENCE — the case-room's own order: the
+           human closes what they are looking at, and the who/why/context are
+           directly above the button that ends it. */}
+-      <ResolveAct e={e} seat={seat} onResolved={onResolved} />
++      <ResolveAct e={e} seat={seat} onResolved={onResolved}
++        attempt={attempt} runAttempt={runAttempt} onSessionRefused={onSessionRefused} />
+     </div>
+   )
+ }
+ 
++type ContactLane = {
++  identity: string
++  scope: object
++  data: OpenEscalations | null
++  refused: string | null
++  qualified: boolean
++  revoked: boolean
++  focusRefusal: boolean
++  closed: number
++  closedBy: string | null
++  completion: string | null
++}
++function emptyLane(identity: string): ContactLane {
++  return {identity, scope:{}, data:null, refused:null, qualified:false, revoked:false, focusRefusal:false,
++    closed:0, closedBy:null, completion:null}
++}
++
+ export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
+-  const [data, setData] = useState<OpenEscalations | null>(null)
+-  const [refused, setRefused] = useState<string | null>(null)
++  const identity = JSON.stringify(seat ? actorValues(seat) : null)
++  const [lane, setLane] = useState(() => emptyLane(identity))
++  // Reset during render so no cached person row is painted under a changed
++  // identity. A fresh scope also distinguishes leaving and returning to the
++  // same identity: old reads and callbacks cannot populate the new visit.
++  if (lane.identity !== identity) setLane(emptyLane(identity))
++  const {scope, closed, closedBy} = lane
++  const current = lane.identity === identity
++  const data = current ? lane.data : null
++  const refused = current ? lane.refused : null
++  const completion = current && lane.qualified ? lane.completion : null
++  const onSessionRefused = useCallback((focus = true) => {
++    // A fresh revoked scope invalidates pending reads as well as cached rows.
++    // Only an observed identity visit may start another read; a late action
++    // result cannot silently restore this refused visit's access.
++    setLane(previous => previous.scope !== scope ? previous : {
++      ...emptyLane(previous.identity), revoked:true, refused:SESSION_REQUIRED, focusRefusal:focus,
++    })
++  }, [scope])
++  const attempts = useRef(new Map<string, ContactAttempt>())
++  const [, redrawAttempts] = useState(0)
++  const runAttempt = useCallback<RunAttempt>((review, owner, send) => {
++    const key = attemptKey(review.actor.tenant_id, review.task.task_id)
++    const existing = attempts.current.get(key)
++    if (existing) return existing.promise
++    // Store before invoking the request. The promise is shared by any later
++    // activation; React rendering or row unmount cannot open a second send.
++    const promise = Promise.resolve().then(send)
++      .catch((): ConfirmationResult => ({kind:'uncertain', message:CLOSE_UNKNOWN}))
++      .then(result => {
++        if (result.kind === 'refused') attempts.current.delete(key)
++        else {
++          entry.kind = result.kind
++          entry.message = result.kind === 'completed'
++            ? `The contact task was closed by ${review.actor.display_name}.`
++            : result.message
++        }
++        redrawAttempts(n => n + 1)
++        return result
++      })
++    const entry: ContactAttempt = {owner, review, promise, kind:'pending',
++      message:'The close request is in progress.'}
++    attempts.current.set(key, entry)
++    redrawAttempts(n => n + 1)
++    return promise
++  }, [])
++  // A successful read qualifies retained context for this visit. A subsequent
++  // outage does not erase an unresolved act, but a 401 or identity change
++  // redacts it. Another operator gets a neutral limitation, not private review
++  // context. None of those display changes releases the same-campus latch.
++  const detachedAttempts = [...attempts.current.values()].filter(attempt =>
++    current && lane.qualified && seat?.tenant_id === attempt.review.actor.tenant_id
++    && attempt.kind !== 'completed'
++    && !data?.escalations.some(e => e.task_id === attempt.review.task.task_id))
++  const unresolved = [...attempts.current.values()].some(attempt =>
++    seat?.tenant_id === attempt.review.actor.tenant_id && attempt.kind !== 'completed')
+   // A RE-READ AFTER THE CLOSE, not a local state patch (the `CaseRoom.tsx`
+   // precedent): the queue the surface then shows is the RECORD's answer to
+   // "who is still unreached", read back from the wire. A component that
+   // removed the row from its own memory would be showing a claim about the
+   // last inch instead of the last inch.
+-  const [closed, setClosed] = useState(0)
+-  const onResolved = useCallback(() => setClosed((n) => n + 1), [])
+-
++  const completionNode = useRef<HTMLParagraphElement>(null)
++  const refusalNode = useRef<HTMLParagraphElement>(null)
++  useLayoutEffect(() => {
++    if (lane.focusRefusal) refusalNode.current?.focus()
++  }, [scope, lane.focusRefusal])
++  const onResolved = useCallback((actorName: string) => {
++    // Candidate truthful result/status copy; two D10 classifications owed.
++    setLane(previous => previous.scope !== scope ? previous : {...previous,
++      closedBy:actorName, closed:previous.closed + 1,
++      completion:`The contact task was closed by ${actorName}. Reloading the last inch.`})
++  }, [scope])
+   useEffect(() => {
++    if (closed > 0) completionNode.current?.focus()
++  }, [closed, scope])
++
++  useEffect(() => {
++    if (lane.revoked) return
+     let live = true
+     // Cleared before the re-read so a close that lands and a re-read that
+     // then FAILS cannot render the old queue beside an admission that it
+     // could not be read — the surface would be showing a list it no longer
+     // has grounds for (the `CaseRoom.tsx` precedent). On first mount both
+     // are already null and this is a no-op.
+-    setData(null)
+-    setRefused(null)
++    const update = (change: Partial<ContactLane>) => setLane(previous =>
++      previous.scope === scope ? {...previous, ...change} : previous)
++    update({data:null, refused:null})
+     fetch('/api/console/escalations')
+       .then(async (r) => {
+         if (r.ok) return r.json()
+@@ -407,8 +551,8 @@
+         // unreadable queue as the best possible news.
+         // A44 esc:401 · A44-RAT 2026-08-16
+         if (r.status === 401) {
+-          throw new Error('no operator is signed in — the last inch names '
+-            + 'an unreached person, so it answers only to a witnessed seat')
++          if (live) onSessionRefused(false)
++          throw new Error(SESSION_REQUIRED)
+         }
+         const body = await r.json().catch(() => null)
+         // A44 esc:readfail · A44-RAT 2026-08-16
+@@ -424,19 +568,24 @@
+       .then((d) => {
+         if (!live) return
+         if (d && Array.isArray((d as OpenEscalations).escalations)) {
+-          setData(d as OpenEscalations)
++          update({data:d as OpenEscalations, qualified:true,
++            ...(closedBy ? {completion:`The contact task was closed by ${closedBy}. The last inch has been reloaded.`} : {})})
+         } else {
+           // A44 esc:norecord · A44-RAT 2026-08-16
+-          setRefused('the read answered with no record')
++          update({refused:'the read answered with no record',
++            ...(closedBy ? {completion:`The contact task was closed by ${closedBy}. The last inch could not be reloaded.`} : {})})
+         }
+       })
+-      .catch((err: Error) => { if (live) setRefused(err.message) })
++      .catch((err: Error) => { if (live) {
++        update({refused:err.message,
++          ...(closedBy ? {completion:`The contact task was closed by ${closedBy}. The last inch could not be reloaded.`} : {})})
++      } })
+     return () => { live = false }
+-  }, [closed])
++  }, [closed, closedBy, scope, lane.revoked, onSessionRefused])
+ 
+   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
+   // materializes when the read lands. No spinner, no skeleton.
+-  if (!data && !refused) return null
++  if (!data && !refused && !completion && detachedAttempts.length === 0) return null
+ 
+   return (
+     // THIS SURFACE'S NAME TO A SCREEN-READER USER, and until the A44 sitting
+@@ -445,6 +594,14 @@
+     // `quarantine:aria` got his cite last night; this one gets it now.
+     // A44 esc:aria · A44-RAT 2026-08-16
+     <section className="escalations" aria-label="Unreached — the last inch">
++      {completion && <p className="escactstatus" ref={completionNode}
++        role="status" tabIndex={-1}>{completion}</p>}
++      {detachedAttempts.map(attempt => <p className="refused" role="status"
++        key={attemptKey(attempt.review.actor.tenant_id, attempt.review.task.task_id)}>
++        {seat && actorValues(attempt.review.actor).every((value, i) => value === actorValues(seat)[i])
++          ? <><span className="mono">{attempt.review.task.member_ref}</span>{': '}{attempt.message}</>
++          : PRIOR_ATTEMPT}
++      </p>)}
+       {refused && (
+         // §7.3 / DON'T 2 — an amber admission (Voice 3 limit), NEVER the calm
+         // "no one unreached" and NEVER alarm. A surface that showed calm
+@@ -454,13 +611,13 @@
+         // collapse in §11-A42, where a read-failure's sentence was folded
+         // into a name.
+         // A44 esc:unreadable · A44-RAT 2026-08-16
+-        <p className="escrefused" role="status">
++        <p className="escrefused" role="status" ref={refusalNode} tabIndex={-1}>
+           <b>the last inch could not be read from this seat</b>
+           {` — ${refused}`}
+         </p>
+       )}
+ 
+-      {data && data.escalations.length === 0 && (
++      {data && data.escalations.length === 0 && !unresolved && (
+         // §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
+         // never a zero-state card. Only ever shown on a read that ANSWERED
+         // (the refusal branch above owns a failed read), so a calm here is a
+@@ -481,7 +638,9 @@
+           </div>
+           {data.escalations.map((e) => (
+             <EscRow key={`${e.notice_id}-${e.member_ref}`} e={e}
+-                    seat={seat} onResolved={onResolved} />
++                    seat={seat} onResolved={onResolved} runAttempt={runAttempt}
++                    onSessionRefused={onSessionRefused}
++                    attempt={seat ? attempts.current.get(attemptKey(seat.tenant_id, e.task_id)) : undefined} />
+           ))}
+         </div>
+       )}
+diff --git a/web/src/console/Escalations.test.tsx b/web/src/console/Escalations.test.tsx
+--- a/web/src/console/Escalations.test.tsx
++++ b/web/src/console/Escalations.test.tsx
+@@ -9,16 +9,21 @@
+ // the person is NAMED, that an empty queue is the calm best-state and a FAILED
+ // read is an amber admission (never the calm), and that nothing here ever
+ // takes the alarm register.
+-import { fireEvent, render, waitFor } from '@testing-library/react'
++import { act, fireEvent, render, waitFor } from '@testing-library/react'
+ import axe from 'axe-core'
+ import { afterEach, describe, expect, it, vi } from 'vitest'
+ 
+-import { Escalations, HOLD_MS } from './Escalations'
++import { Escalations, ResolveAct } from './Escalations'
+ import type { Escalation, OpenEscalations, Seat } from './Escalations'
+ 
+ const N1 = 'aaaaaaaa-0000-4000-8000-000000000001'
+ const TASK = 'bbbbbbbb-0000-4000-8000-000000000001'
+-const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
++const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera', operator_id: '00000000-0000-4000-8000-000000000091', tenant_id: '00000000-0000-4000-8000-000000000092', seat: 'Fictional campus · Dean Rivera' }
++const COMMITMENT = 'a'.repeat(64)
++
++function resolved(over: Record<string, unknown> = {}) {
++  return { task_id: TASK, notice_id: N1, member_ref: 'esc-to-close', reason: 'unreached_timeout', high_need: false, resolved_by: SEAT.handle, resolved_at: '2026-09-14T01:00:00.000Z', ...over }
++}
+ 
+ function esc(over: Partial<Escalation> = {}): Escalation {
+   return {
+@@ -55,7 +60,8 @@
+  *  test.tsx` `mockWire` pattern, and a FRESH `Response` per call because the
+  *  surface re-READS after a close and a body may only be consumed once.
+  *  Returns the call log. */
+-function mockWire(body: unknown, resolveWith: [unknown, number] = [{}, 200]) {
++function mockWire(body: unknown, resolveWith: [unknown, number] = [resolved(), 200], readAfter?: [unknown, number]) {
++  let reads = 0
+   const calls: Array<{ url: string; init?: RequestInit }> = []
+   const json = (b: unknown, s: number) =>
+     new Response(JSON.stringify(b), {
+@@ -64,8 +70,14 @@
+   vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                      init?: RequestInit) => {
+     calls.push({ url: String(url), init })
++    if (!init?.method) {
++      reads += 1
++      if (reads > 1 && readAfter) return Promise.resolve(json(readAfter[0], readAfter[1]))
++    }
+     return Promise.resolve(
+-      String(url).includes('/resolve')
++      String(url).endsWith('/resolve-review')
++        ? json({ task: esc({ member_ref: 'esc-to-close' }), actor: SEAT, reason: JSON.parse(String(init?.body)).reason, commitment: COMMITMENT }, 200)
++        : String(url).endsWith('/resolve')
+         ? json(resolveWith[0], resolveWith[1])
+         : json(body, 200))
+   }) as typeof fetch)
+@@ -73,10 +85,10 @@
+ }
+ 
+ async function withAct(seat: Seat | null = SEAT,
+-                       resolveWith: [unknown, number] = [{}, 200]) {
++                       resolveWith: [unknown, number] = [resolved(), 200], readAfter?: [unknown, number]) {
+   const calls = mockWire(
+     { escalations: [esc({ member_ref: 'esc-to-close' })] } as OpenEscalations,
+-    resolveWith)
++    resolveWith, readAfter)
+   const view = render(
+     <main className="console"><Escalations seat={seat} /></main>,
+   )
+@@ -86,9 +98,10 @@
+ }
+ 
+ const posts = (calls: Array<{ url: string; init?: RequestInit }>) =>
+-  calls.filter((c) => c.url.includes('/resolve'))
++  calls.filter((c) => c.url.endsWith('/resolve'))
+ 
+ afterEach(() => {
++  vi.useRealTimers()
+   vi.restoreAllMocks()
+ })
+ 
+@@ -280,141 +293,301 @@
+   })
+ })
+ 
+-// ── R4a · THE RESOLVE ACT — a named human closes the last inch ─────────────
+-//
+-// The properties the python witnesses cannot see: that the ceremony on a queue
+-// row IS the approve ceremony (900ms, a typed reason, no Enter, an early
+-// release committing nothing, the safety duration marked for reduced motion),
+-// that the button names the human who signs, that no session means no act at
+-// all, and that a refused close is shown quietly with the row left standing.
+-describe('DON\'T 11 / §5.9 — asking is free; acting signs your name', () => {
+-  it('names the human who will close it, on the button itself', async () => {
+-    const { container } = await withAct()
+-    const small = container.querySelector('.signhold small')!.textContent!
+-    // THE PIN MOVED WITH THE RULING (`A43-RAT 2026-08-15`, Round 1): the
+-    // three acts he did not draw unify on `<past-participle> by {name}`, so
+-    // this read `closes as Dean Rivera` until the sitting settled the class.
+-    expect(small).toContain('closed by Dean Rivera')
+-    expect(small).toContain('reason required')
+-  })
+-
+-  it('offers NO act at all when no one is at the seat', async () => {
+-    const { container } = await withAct(null)
+-    expect(container.querySelector('.signhold')).toBeNull()
+-    expect(container.querySelector('.reasonin')).toBeNull()
+-    expect(container.textContent).toContain('Asking is free')
+-    // the person is still SHOWN — the gate is on the act, never on the truth
+-    // that somebody is unreached.
+-    expect(container.textContent).toContain('esc-to-close')
+-  })
+-})
+-
+-describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
+-  it('refuses to arm without a typed reason', async () => {
+-    const { container } = await withAct()
+-    const btn = container.querySelector('.signhold') as HTMLButtonElement
+-    expect(btn.disabled).toBe(true)
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'called them at the front desk' } })
+-    expect((container.querySelector('.signhold') as HTMLButtonElement).disabled)
+-      .toBe(false)
+-  })
+-
+-  it('commits NOTHING on an early release', async () => {
+-    const { container, calls } = await withAct()
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'too quick' } })
+-    const btn = container.querySelector('.signhold')!
+-    fireEvent.pointerDown(btn)
+-    expect(btn.className).toContain('holding')
+-    fireEvent.pointerUp(btn)
+-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+-    expect(posts(calls)).toHaveLength(0)
+-  })
+-
+-  it('a full hold POSTS a reason and NOTHING that names a resolver',
+-     async () => {
+-    const { container, calls } = await withAct()
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'reached them at Reach Hall' } })
+-    fireEvent.pointerDown(container.querySelector('.signhold')!)
+-    const post = await waitFor(() => {
+-      const c = posts(calls)[0]
+-      expect(c).toBeTruthy()
+-      return c!
+-    }, { timeout: HOLD_MS * 3 })
+-    // the ACT'S OWN id — the task, not the (notice, member) pair the row is
+-    // rendered by. Closing the wrong row is the failure this asserts against.
+-    expect(post.url).toContain(`/escalations/${TASK}/resolve`)
+-    expect(post.init!.method).toBe('POST')
+-    const body = JSON.parse(String(post.init!.body))
+-    expect(body).toEqual({ reason: 'reached them at Reach Hall' })
+-    // THE LOAD-BEARING NEGATIVE: no resolver rides the body. The name is the
+-    // session's, and the server FORBIDS a body that carries one.
+-    expect(Object.keys(body)).not.toContain('resolved_by')
+-    expect(JSON.stringify(body)).not.toContain(SEAT.handle)
+-  })
+-
+-  it('never closes on Enter — pointer-hold or Space-hold only', async () => {
+-    const { container, calls } = await withAct()
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'a reason' } })
+-    const btn = container.querySelector('.signhold')!
+-    fireEvent.keyDown(btn, { key: 'Enter' })
+-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+-    expect(posts(calls)).toHaveLength(0)
+-    expect(btn.className).not.toContain('holding')
+-  })
+-
+-  it('keeps its SAFETY DURATION and marks itself for reduced motion',
+-     async () => {
+-    // §7.5's law: the hold keeps its full duration under
+-    // `prefers-reduced-motion` — "it is safety, not decoration". The CSS half
+-    // is the `data-safety-motion` marker (§11-A10) the reduced-motion block
+-    // excludes; the JS half is this clock. `test_console_design.py` holds
+-    // EVERY console `HOLD_MS` equal to `--dur-hold-sign`, which is why this
+-    // file's constant cannot drift from the case-room's.
+-    expect(HOLD_MS).toBe(900)
+-    const { container } = await withAct()
+-    const ring = container.querySelector('.holdring')!
+-    expect(ring.hasAttribute('data-safety-motion')).toBe(true)
+-  })
+-
+-  it('re-READS after a close — the queue is the record\'s answer', async () => {
+-    const { container, calls } = await withAct()
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'reached by phone' } })
+-    fireEvent.pointerDown(container.querySelector('.signhold')!)
+-    // one read on mount, the POST, then a SECOND read — a surface that
+-    // removed the row from its own memory would show a claim about the last
+-    // inch instead of the last inch.
+-    await waitFor(() => {
+-      expect(calls.filter((c) => !c.url.includes('/resolve')).length)
+-        .toBeGreaterThan(1)
+-    }, { timeout: HOLD_MS * 4 })
+-    expect(container.querySelector('.breakage')).toBeNull()
+-  })
+-
+-  it('shows the server\'s refusal quietly and leaves the person STANDING',
+-     async () => {
+-    const detail = 'restore-reach task … was already closed at 2026-08-13T09:'
+-      + '00:00+00:00 by \'ops-lead\''
+-    const { container, calls } = await withAct(SEAT, [{ detail }, 409])
+-    fireEvent.change(container.querySelector('.reasonin')!,
+-                     { target: { value: 'a reason' } })
+-    fireEvent.pointerDown(container.querySelector('.signhold')!)
+-    await waitFor(() =>
+-      expect(container.querySelector('.escact .refused')).toBeTruthy(),
+-                  { timeout: HOLD_MS * 3 })
+-    // the server's own sentence, not narrowed — a colleague already walked it
+-    // is the most useful thing this surface can say.
+-    expect(container.querySelector('.escact .refused')!.textContent)
+-      .toContain('already closed')
+-    // NEVER alarm, and the person is STILL ON THE QUEUE: a refused close must
+-    // leave them exactly where they were.
+-    expect(container.querySelector('.breakage')).toBeNull()
+-    expect(container.textContent).toContain('esc-to-close')
+-    expect(posts(calls)).toHaveLength(1)
++// R6 replaces only the superseded timer assertions. The read, named-person,
++// high-need, refusal, age and necessary axe coverage above/below is preserved.
++describe('R6 — review a contact claim, then confirm with native activation', () => {
++  const fill = (container: HTMLElement, reason = 'Fictional contact assertion.') =>
++    fireEvent.change(container.querySelector('.reasonin')!, { target: { value: reason } })
++  const open = async (view: Awaited<ReturnType<typeof withAct>>) => {
++    fill(view.container)
++    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
++    return await view.findByRole('button', { name: 'Close this contact task' })
++  }
++
++  it('offers no act without the witnessed seat', async () => {
++    const view = await withAct(null)
++    expect(view.queryByRole('button')).toBeNull()
++    expect(view.container.querySelector('.reasonin')).toBeNull()
++    expect(view.container.textContent).toContain('Asking is free')
++    expect(view.container.textContent).toContain('esc-to-close')
++  })
++
++  it('requires a visible reason and never starts on pointer-down or time passage', async () => {
++    const view = await withAct()
++    const opener = view.getByRole('button', { name: 'Review contact claim' }) as HTMLButtonElement
++    expect(opener.disabled).toBe(true)
++    fill(view.container, '\u200b\u2060')
++    expect(opener.disabled).toBe(true)
++    fill(view.container)
++    expect(opener.disabled).toBe(false)
++    vi.useFakeTimers()
++    fireEvent.pointerDown(opener)
++    fireEvent.pointerCancel(opener)
++    await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
++    expect(view.calls.filter(c => c.init?.method === 'POST')).toHaveLength(0)
++    vi.useRealTimers()
++  })
++
++  it('opens a distinct server review without closing, focusing its heading not its final button', async () => {
++    const view = await withAct()
++    const opener = view.getByRole('button', { name: 'Review contact claim' })
++    const final = await open(view)
++    expect(final).not.toBe(opener)
++    expect(final.querySelector('small')?.textContent).toBe(`closed by ${SEAT.display_name} · reason required`)
++    expect(final.getAttribute('aria-describedby')).toBe(final.querySelector('small')?.id)
++    expect(document.activeElement).toBe(view.getByRole('heading', { name: 'Review contact claim' }))
++    expect(view.container.querySelector('.contactreview')!.textContent).toContain(SEAT.display_name)
++    expect(view.container.querySelector('.contactreview')!.textContent).toContain(SEAT.seat)
++    expect(view.container.querySelector('.contactreview')!.textContent).not.toContain(SEAT.operator_id)
++    expect(view.container.querySelector('.contactreview')!.textContent).toContain(TASK)
++    expect(view.container.querySelector('.contactreview')!.textContent).toContain(N1)
++    expect(view.container.textContent).toContain('One person comes off the last inch.')
++    expect(view.container.textContent).toContain('never a delivery the wire proved')
++    expect(view.container.textContent).not.toContain('The hold is the weight.')
++    expect(view.container.textContent).not.toContain('· sealed')
++    expect(posts(view.calls)).toHaveLength(0)
++  })
++
++  it('posts the reviewed reason and commitment once, with no caller-chosen resolver', async () => {
++    const view = await withAct()
++    const final = await open(view)
++    act(() => {
++      final.dispatchEvent(new MouseEvent('click', { bubbles: true }))
++      final.dispatchEvent(new MouseEvent('click', { bubbles: true }))
++    })
++    await waitFor(() => expect(posts(view.calls)).toHaveLength(1))
++    expect(posts(view.calls)[0].url).toBe(`/api/console/escalations/${TASK}/resolve`)
++    expect(JSON.parse(String(posts(view.calls)[0].init?.body))).toEqual({
++      reason: 'Fictional contact assertion.', review_commitment: COMMITMENT,
++    })
++    expect(posts(view.calls)[0].init?.method).toBe('POST')
++  })
++
++  it('Back to edit preserves the reason; Cancel review clears it; neither closes', async () => {
++    const view = await withAct()
++    await open(view)
++    fireEvent.click(view.getByRole('button', { name: 'Back to edit' }))
++    expect((view.getByLabelText('How you reached them, in your words') as HTMLInputElement).value)
++      .toBe('Fictional contact assertion.')
++    expect(document.activeElement).toBe(view.getByRole('button', { name: 'Review contact claim' }))
++    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
++    await view.findByRole('button', { name: 'Close this contact task' })
++    fireEvent.click(view.getByRole('button', { name: 'Cancel review' }))
++    expect((view.getByLabelText('How you reached them, in your words') as HTMLInputElement).value).toBe('')
++    expect(document.activeElement).toBe(view.getByLabelText('How you reached them, in your words'))
++    expect(posts(view.calls)).toHaveLength(0)
++  })
++
++  it('does not cancel normal Enter or Space events; key events alone do not invent native clicks in jsdom', async () => {
++    const view = await withAct()
++    const final = await open(view)
++    for (const key of ['Enter', ' ']) {
++      expect(fireEvent.keyDown(final, { key })).toBe(true)
++      expect(fireEvent.keyUp(final, { key })).toBe(true)
++    }
++    expect(posts(view.calls)).toHaveLength(0)
++    // Explicit platform click simulation, not a real browser/AT assertion.
++    fireEvent.click(final, { detail: 0 })
++    await waitFor(() => expect(posts(view.calls)).toHaveLength(1))
++  })
++
++  it('refuses confirmation after an observed reason change and requires a new review', async () => {
++    const view = await withAct()
++    const final = await open(view) as HTMLButtonElement
++    fill(view.container, 'A materially different fictional account.')
++    expect(final.disabled).toBe(true)
++    expect(view.container.textContent).toContain('The proposal changed')
++    fireEvent.click(final)
++    expect(posts(view.calls)).toHaveLength(0)
++  })
++
++  it.each(['operator_id', 'tenant_id', 'handle', 'display_name', 'seat'] as const)(
++    'invalidates an open review when the observed actor %s changes', async (field) => {
++      const view = await withAct()
++      const final = await open(view) as HTMLButtonElement
++      view.rerender(<main className="console"><Escalations seat={{ ...SEAT, [field]: `${SEAT[field]}-changed` }} /></main>)
++      // The identity-scoped lane now removes cached person context entirely.
++      // A detached old control is also unavailable; it need not stay painted
++      // merely to expose a disabled property to this component witness.
++      expect(final.disabled || !final.isConnected).toBe(true)
++      expect(view.queryByRole('button', {name:'Close this contact task'})).toBeNull()
++      fireEvent.click(final)
++      expect(posts(view.calls)).toHaveLength(0)
++      const fresh = await view.findByRole('button', {name:'Review contact claim'}) as HTMLButtonElement
++      expect(fresh.disabled).toBe(true)
++      expect((view.getByLabelText('How you reached them, in your words') as HTMLInputElement).value).toBe('')
++    })
++
++  it('shows a definite server refusal; another attempt requires another review', async () => {
++    const view = await withAct(SEAT, [{ detail: 'Fictional task already closed by another operator.' }, 409])
++    fireEvent.click(await open(view))
++    await view.findByText('Fictional task already closed by another operator.')
++    expect(view.container.textContent).toContain('esc-to-close')
++    expect((view.getByRole('button', { name: 'Close this contact task' }) as HTMLButtonElement).disabled).toBe(true)
++    expect(posts(view.calls)).toHaveLength(1)
++    fireEvent.click(view.getByRole('button', { name: 'Back to edit' }))
++    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
++    await view.findByRole('button', { name: 'Close this contact task' })
++    expect(view.calls.filter(c => c.url.endsWith('/resolve-review'))).toHaveLength(2)
++    expect(posts(view.calls)).toHaveLength(1)
++  })
++
++  it.each([500, 502, 503])('keeps an uncertain %s outcome locked, even after dismissing or editing', async (status) => {
++    const view = await withAct(SEAT, [{}, status])
++    fireEvent.click(await open(view))
++    await view.findByText(/The close request’s outcome is unknown/)
++    fireEvent.click(view.getByRole('button', { name: 'Back to edit' }))
++    fill(view.container, 'Another fictional value cannot clear uncertainty.')
++    expect((view.getByRole('button', { name: 'Review contact claim' }) as HTMLButtonElement).disabled).toBe(true)
++    expect(view.container.textContent).toContain('outcome is unknown')
++    expect(posts(view.calls)).toHaveLength(1)
++  })
++
++  it('rereads only after the accepted act and never removes a row from local memory', async () => {
++    const view = await withAct()
++    fireEvent.click(await open(view))
++    await waitFor(() => expect(view.calls.filter(c => !c.init?.method)).toHaveLength(2))
++    expect(view.container.querySelector('.breakage')).toBeNull()
++    await waitFor(() => expect(view.container.textContent).toContain('esc-to-close'))
++  })
++})
++
++
++describe('R6 — exact review and truthful outcomes', () => {
++  const task = esc({ member_ref: 'esc-to-close' })
++  const reason = 'Fictional contact assertion.'
++  const snapshot = () => ({ task, actor: SEAT, reason, commitment: COMMITMENT })
++  const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status,
++    headers: { 'Content-Type': 'application/json' } })
++  async function direct(reviewBody: unknown = snapshot(), proposedTask: Escalation = task) {
++    const onResolved = vi.fn()
++    const calls: Array<{ url: string; init?: RequestInit }> = []
++    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
++      calls.push({ url: String(url), init })
++      return String(url).endsWith('/resolve-review') ? response(reviewBody) : response(resolved())
++    })
++    const view = render(<main className="console"><ResolveAct e={proposedTask} seat={SEAT} onResolved={onResolved} /></main>)
++    fireEvent.change(view.getByLabelText('How you reached them, in your words'), { target: { value: reason } })
++    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
++    return { ...view, onResolved, calls }
++  }
++
++  const invalidRecordedTimes = [
++    '2026-02-30T00:00:00Z', '2026-02-29T00:00:00Z', '1900-02-29T00:00:00Z',
++    '2024-04-31T00:00:00Z', '2026-00-14T00:00:00Z', '2026-13-14T00:00:00Z',
++    '2026-09-00T00:00:00Z', '0000-09-14T00:00:00Z', '2026-09-14T24:00:00Z',
++    '2026-09-14T00:60:00Z', '2026-09-14T00:00:60Z', '2026-09-14T00:00:00+24:00',
++    '2026-09-14T00:00:00+00:60', '2026-09-14T00:00:00.1234567Z',
++    '2026-09-14T00:00:00', '2026-09-14T00:00:00Z\n',
++  ]
++  const validRecordedTimes = [
++    '2024-02-29T23:59:59.123456+05:30', '2000-02-29T01:02:03.000001-04:45',
++    '2026-09-14T00:00:00Z', '2026-09-14T01:02:03.1+00:00',
++  ]
++
++  it.each(invalidRecordedTimes)('refuses impossible or non-wire review opened_at %s', async (opened_at) => {
++    const changed = { ...task, opened_at }
++    const view = await direct({ ...snapshot(), task: changed }, changed)
++    await view.findByText('The review is unavailable.')
++    expect(view.queryByRole('button', { name: 'Close this contact task' })).toBeNull()
++    expect(posts(view.calls)).toHaveLength(0)
++    expect(view.onResolved).not.toHaveBeenCalled()
++  })
++
++  it.each(invalidRecordedTimes)('keeps impossible or non-wire resolved_at %s uncertain', async (resolved_at) => {
++    const view = await withAct(SEAT, [resolved({ resolved_at }), 200])
++    fireEvent.change(view.getByLabelText('How you reached them, in your words'), { target: { value: reason } })
++    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
++    fireEvent.click(await view.findByRole('button', { name: 'Close this contact task' }))
++    await view.findByText(/The close request’s outcome is unknown/)
++    expect(view.calls.filter(c => !c.init?.method)).toHaveLength(1)
++    expect(posts(view.calls)).toHaveLength(1)
++  })
++
++  it.each(validRecordedTimes)('accepts valid Python-shaped review opened_at %s without date normalization', async (opened_at) => {
++    const changed = { ...task, opened_at }
++    const view = await direct({ ...snapshot(), task: changed }, changed)
++    await view.findByRole('button', { name: 'Close this contact task' })
++    expect(view.container.querySelector('.contactreview')?.textContent).toContain(opened_at)
++    expect(posts(view.calls)).toHaveLength(0)
++  })
++
++  it.each(validRecordedTimes)('accepts valid Python-shaped resolved_at %s', async (resolved_at) => {
++    const view = await withAct(SEAT, [resolved({ resolved_at }), 200])
++    fireEvent.change(view.getByLabelText('How you reached them, in your words'), { target: { value: reason } })
++    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
++    fireEvent.click(await view.findByRole('button', { name: 'Close this contact task' }))
++    await waitFor(() => expect(view.calls.filter(c => !c.init?.method)).toHaveLength(2))
++    expect(view.container.querySelector('.escactstatus')?.textContent).toContain('was closed by')
++  })
++
++  it.each([
++    ['empty body', null],
++    ['wrong target', { ...snapshot(), task: { ...task, task_id: 'fictional-wrong-task' } }],
++    ['different reason', { ...snapshot(), reason: 'Unreviewed fictional reason.' }],
++    ['different actor', { ...snapshot(), actor: { ...SEAT, operator_id: 'fictional-other-operator' } }],
++    ['invalid commitment', { ...snapshot(), commitment: 'not-an-authentication-token' }],
++    ['missing context', { ...snapshot(), task: { task_id: TASK } }],
++    ['stale context', { ...snapshot(), task: { ...task, notice_state: 'notice_expired' } }],
++  ])('never enables confirmation for %s in the server review', async (_label, reviewBody) => {
++    const view = await direct(reviewBody)
++    await view.findByRole('status')
++    expect(view.queryByRole('button', { name: 'Close this contact task' })).toBeNull()
++    expect(posts(view.calls)).toHaveLength(0)
++    expect(view.onResolved).not.toHaveBeenCalled()
++  })
++
++  it.each([
++    ['task_id', 'fictional-new-task'], ['member_ref', 'fictional-new-person'],
++    ['notice_id', 'fictional-new-notice'], ['reason', 'channel_failed'],
++    ['high_need', true], ['opened_at', '2026-09-13T00:00:00.000Z'],
++    ['notice_owner_ref', 'fictional-new-owner'], ['notice_urgency', 'critical'],
++    ['notice_harm_correction', true], ['notice_state', 'notice_expired'],
++  ])('invalidates review when observed task %s changes, including change-and-restore', async (key, value) => {
++    const view = await direct()
++    const final = await view.findByRole('button', { name: 'Close this contact task' }) as HTMLButtonElement
++    view.rerender(<main className="console"><ResolveAct e={{ ...task, [String(key)]: value }} seat={SEAT} onResolved={view.onResolved} /></main>)
++    expect(final.disabled).toBe(true)
++    view.rerender(<main className="console"><ResolveAct e={task} seat={SEAT} onResolved={view.onResolved} /></main>)
++    expect(final.disabled).toBe(true)
++    fireEvent.click(final)
++    expect(posts(view.calls)).toHaveLength(0)
++  })
++
++  it.each([
++    ['empty success', {}], ['wrong task', resolved({ task_id: 'fictional-wrong-task' })],
++    ['wrong notice', resolved({ notice_id: 'fictional-wrong-notice' })],
++    ['wrong person', resolved({ member_ref: 'fictional-wrong-person' })],
++    ['wrong opening reason', resolved({ reason: 'channel_failed' })],
++    ['wrong high-need flag', resolved({ high_need: true })],
++    ['wrong actor', resolved({ resolved_by: 'fictional-other-operator' })],
++    ['invalid closure time', resolved({ resolved_at: 'not-a-time' })],
++    ['ambiguous closure time', resolved({ resolved_at: '1' })],
++  ])('does not turn a 200 %s into a completed claim or reread', async (_label, body) => {
++    const view = await withAct(SEAT, [body, 200])
++    fireEvent.change(view.getByLabelText('How you reached them, in your words'), { target: { value: reason } })
++    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
++    fireEvent.click(await view.findByRole('button', { name: 'Close this contact task' }))
++    await view.findByText(/The close request’s outcome is unknown/)
++    expect(view.calls.filter(c => !c.init?.method)).toHaveLength(1)
++    expect(posts(view.calls)).toHaveLength(1)
++  })
++
++  it.each([
++    ['empty queue', { escalations: [] }, 200, 'The last inch has been reloaded.'],
++    ['unreadable queue', { detail: 'Fictional reread failure.' }, 500, 'The last inch could not be reloaded.'],
++    ['malformed queue', null, 200, 'The last inch could not be reloaded.'],
++  ])('keeps success focus and attribution after an %s response', async (_label, body, status, suffix) => {
++    const view = await withAct(SEAT, [resolved(), 200], [body, status as number])
++    fireEvent.change(view.getByLabelText('How you reached them, in your words'), { target: { value: reason } })
++    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
++    fireEvent.click(await view.findByRole('button', { name: 'Close this contact task' }))
++    await waitFor(() => expect(view.container.querySelector('.escactstatus')?.textContent).toContain(suffix))
++    const result = view.container.querySelector('.escactstatus')!
++    expect(document.activeElement).toBe(result)
++    expect(result.getAttribute('role')).toBe('status')
++    expect(result.textContent).toContain(`The contact task was closed by ${SEAT.display_name}.`)
++    expect(result.textContent).not.toContain('delivered')
+   })
+ })
+ 
+@@ -442,3 +615,35 @@
+     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+   })
+ })
++
++it.each([{detail:[{}]},null])('malformed error body %j never permits a second contact final', async body => {
++  const ui=await withAct(SEAT,[body,422])
++  fireEvent.change(ui.getByLabelText('How you reached them, in your words'),{target:{value:'Fictional contact account.'}})
++  fireEvent.click(ui.getByRole('button',{name:'Review contact claim'}))
++  fireEvent.click(await ui.findByRole('button',{name:'Close this contact task'}))
++  await act(async()=>{await Promise.resolve()})
++  fireEvent.click(ui.getByRole('button',{name:'Back to edit'}))
++  const opener=ui.queryByRole('button',{name:'Review contact claim'}) as HTMLButtonElement|null
++  if(opener&&!opener.disabled){fireEvent.click(opener);fireEvent.click(await ui.findByRole('button',{name:'Close this contact task'}))}
++  await act(async()=>{await Promise.resolve()})
++  expect(posts(ui.calls)).toHaveLength(1)
++})
++
++it('valid contact 422 retains the existing generic refusal and requires fresh review for retry', async () => {
++  const body={detail:[{loc:['body','reason'],msg:'Value error',type:'value_error',input:'DO NOT RENDER RAW INPUT'}]}
++  const ui=await withAct(SEAT,[body,422])
++  fireEvent.change(ui.getByLabelText('How you reached them, in your words'),{target:{value:'Fictional contact account.'}})
++  fireEvent.click(ui.getByRole('button',{name:'Review contact claim'}));fireEvent.click(await ui.findByRole('button',{name:'Close this contact task'}))
++  await ui.findByText('the close was refused (422)')
++  expect(ui.container.textContent).not.toContain('DO NOT RENDER RAW INPUT')
++  fireEvent.click(ui.getByRole('button',{name:'Back to edit'}));fireEvent.click(ui.getByRole('button',{name:'Review contact claim'}))
++  fireEvent.click(await ui.findByRole('button',{name:'Close this contact task'}));await waitFor(()=>expect(posts(ui.calls)).toHaveLength(2))
++})
++it('a malformed contact 401 immediately redacts the current action and does not restore it', async () => {
++  const ui=await withAct(SEAT,[{detail:[]},401])
++  fireEvent.change(ui.getByLabelText('How you reached them, in your words'),{target:{value:'Fictional contact account.'}})
++  fireEvent.click(ui.getByRole('button',{name:'Review contact claim'}));fireEvent.click(await ui.findByRole('button',{name:'Close this contact task'}))
++  await ui.findByText(/no operator is signed in/)
++  expect(ui.queryAllByRole('button')).toHaveLength(0);expect(ui.container.textContent).not.toContain('esc-to-close')
++  expect(posts(ui.calls)).toHaveLength(1)
++})
+diff --git a/web/src/console/EscalationsRetention.test.tsx b/web/src/console/EscalationsRetention.test.tsx
+new file mode 100644
+--- /dev/null
++++ b/web/src/console/EscalationsRetention.test.tsx
+@@ -0,0 +1,313 @@
++import {act, fireEvent, render, waitFor, within} from '@testing-library/react'
++import {afterEach, describe, expect, it, vi} from 'vitest'
++import {Escalations} from './Escalations'
++import type {Escalation, Seat} from './Escalations'
++
++const actor: Seat = {operator_id:'cccccccc-0000-4000-8000-000000000001',
++  tenant_id:'dddddddd-0000-4000-8000-000000000001', handle:'example-operator',
++  display_name:'Example Operator',seat:'Example Campus · Example Operator'}
++const tasks: Escalation[] = [1,2].map(n => ({
++  task_id:`bbbbbbbb-0000-4000-8000-00000000000${n}`,
++  notice_id:`aaaaaaaa-0000-4000-8000-00000000000${n}`,
++  member_ref:`example-member-${n}`,reason:'unreached_timeout',high_need:false,
++  opened_at:'2026-09-14T08:00:00Z',notice_owner_ref:'example-owner',
++  notice_urgency:'urgent',notice_harm_correction:false,notice_state:'notice_active',
++}))
++const json = (body: unknown) => new Response(JSON.stringify(body), {
++  headers:{'Content-Type':'application/json'},
++})
++function closed(task: Escalation) {
++  return {task_id:task.task_id,notice_id:task.notice_id,member_ref:task.member_ref,
++    reason:task.reason,high_need:task.high_need,resolved_by:actor.handle,
++    resolved_at:'2026-09-14T10:00:00Z'}
++}
++afterEach(() => vi.restoreAllMocks())
++
++function cannotReviewAgain(row: ReturnType<typeof within>) {
++  const field = row.queryByLabelText('How you reached them, in your words')
++  if (field) fireEvent.change(field,{target:{value:'A new fictional reason must not unlock this attempt'}})
++  const opener = row.queryByRole('button',{name:'Review contact claim'}) as HTMLButtonElement | null
++  expect(opener === null || opener.disabled).toBe(true)
++}
++
++async function setup(readFails = false, holdRead = false, readEmpty = false) {
++  let finishFirst!: (response: Response) => void
++  let loseFirst!: (reason: Error) => void
++  const first = new Promise<Response>((resolve,reject) => {
++    finishFirst = resolve; loseFirst = reject
++  })
++  let secondClosed = false
++  let readDenied = false
++  let actionDenied: 'review' | 'final' | null = null
++  let releaseRead!: () => void
++  const calls: string[] = []
++  vi.spyOn(globalThis,'fetch').mockImplementation(async (input,init) => {
++    const url = String(input)
++    calls.push(url)
++    if (!init?.method) {
++      if (readDenied) return new Response('{}',{status:401})
++      if (secondClosed && readFails) return new Response('unavailable',{status:503})
++      if (secondClosed && holdRead) return new Promise<Response>(resolve => {
++        releaseRead = () => resolve(json({escalations:[tasks[0]]}))
++      })
++      return json({escalations:secondClosed ? (readEmpty ? [] : [tasks[0]]) : tasks})
++    }
++    if (actionDenied === (url.endsWith('/resolve-review') ? 'review' : 'final')) {
++      return new Response('{}',{status:401})
++    }
++    const task = tasks.find(t => url.includes(t.task_id))!
++    if (url.endsWith('/resolve-review')) return json({task,actor,
++      reason:JSON.parse(String(init.body)).reason,commitment:'a'.repeat(64)})
++    if (task === tasks[0]) return first
++    secondClosed = true
++    return json(closed(task))
++  })
++  const view = render(<Escalations seat={actor}/>)
++  await view.findByText('example-member-1')
++  const row = (n:number) => within(view.getByText(`example-member-${n}`,{selector:'.escwho'}).closest('.esc') as HTMLElement)
++  async function review(n:number) {
++    const target = row(n)
++    fireEvent.change(target.getByLabelText('How you reached them, in your words'),
++      {target:{value:`Fictional contact account ${n}`}})
++    fireEvent.click(target.getByRole('button',{name:'Review contact claim'}))
++    return target.findByRole('button',{name:'Close this contact task'})
++  }
++  async function submit(n:number) {
++    fireEvent.click(await review(n))
++  }
++  const firstPosts = () => calls.filter(u => u === `/api/console/escalations/${tasks[0].task_id}/resolve`)
++  return {view,row,review,submit,finishFirst,loseFirst,firstPosts,
++    reads:() => calls.filter(url => url === '/api/console/escalations').length,
++    releaseRead:() => releaseRead(),
++    denyAction:(stage:'review'|'final') => {actionDenied = stage},
++    denyRead:() => {readDenied = true}}
++}
++
++describe('contact attempts survive a sibling closure and lane reread', () => {
++  it.each([false,true])('retains an unknown result when the later reread fails=%s',async readFails => {
++    const f = await setup(readFails)
++    await f.submit(1)
++    await act(async () => f.loseFirst(new TypeError('fictional response lost')))
++    await f.view.findByText(/The close request’s outcome is unknown/)
++    await f.submit(2)
++    await waitFor(() => expect(f.view.container.querySelector('.escactstatus')?.textContent)
++      .toContain(readFails ? 'could not be reloaded' : 'has been reloaded'))
++    expect(f.view.queryAllByText(/The close request’s outcome is unknown/)).toHaveLength(1)
++    if (!readFails) cannotReviewAgain(f.row(1))
++    expect(f.firstPosts()).toHaveLength(1)
++  })
++
++  it('keeps the pending act locked through an immediately answered reread and late uncertainty',async () => {
++    const f = await setup()
++    await f.submit(1)
++    await f.view.findByText('The close request is in progress.')
++    await f.submit(2)
++    await waitFor(() => expect(f.view.container.querySelector('.escactstatus')?.textContent)
++      .toContain('has been reloaded'))
++    cannotReviewAgain(f.row(1))
++    expect(f.row(1).getByText('The close request is in progress.')).toBeTruthy()
++    await act(async () => f.loseFirst(new TypeError('fictional late loss')))
++    expect(f.row(1).getByText(/The close request’s outcome is unknown/)).toBeTruthy()
++    expect(f.firstPosts()).toHaveLength(1)
++  })
++
++  it('keeps a late accepted act closed even if the reread returns its stale open row',async () => {
++    const f = await setup()
++    await f.submit(1)
++    await f.submit(2)
++    await waitFor(() => expect(f.view.container.querySelector('.escactstatus')?.textContent)
++      .toContain('has been reloaded'))
++    await act(async () => f.finishFirst(json(closed(tasks[0]))))
++    await waitFor(() => cannotReviewAgain(f.row(1)))
++    expect(f.row(1).getByText(/The contact task was closed by Example Operator/)).toBeTruthy()
++    expect(f.firstPosts()).toHaveLength(1)
++  })
++
++  it('retains the attempt through an actually unmounted row and a held reread',async () => {
++    const f = await setup(false,true)
++    const original = f.view.getByText('example-member-1',{selector:'.escwho'})
++    await f.submit(1)
++    await f.submit(2)
++    await waitFor(() => expect(original.isConnected).toBe(false))
++    expect(f.view.getByText(/The close request is in progress\./)).toBeTruthy()
++    await act(async () => f.releaseRead())
++    await f.view.findByText('example-member-1',{selector:'.escwho'})
++    cannotReviewAgain(f.row(1))
++    await act(async () => f.loseFirst(new TypeError('fictional late loss')))
++    expect(f.row(1).getByText(/The close request’s outcome is unknown/)).toBeTruthy()
++    expect(f.firstPosts()).toHaveLength(1)
++  })
++
++  it('does not present an empty queue as settled while an attempt remains uncertain',async () => {
++    const f = await setup(false,false,true)
++    await f.submit(1)
++    await act(async () => f.loseFirst(new TypeError('fictional loss')))
++    await f.submit(2)
++    await waitFor(() => expect(f.view.container.querySelector('.escactstatus')?.textContent)
++      .toContain('has been reloaded'))
++    expect(f.view.getByText(/The close request’s outcome is unknown/)).toBeTruthy()
++    expect(f.view.queryByText(/No one is unreached/)).toBeNull()
++    expect(f.firstPosts()).toHaveLength(1)
++  })
++})
++
++describe('read identity changes invalidate cached contact data', () => {
++  it('refreshes an initially signed-out read after the witnessed seat arrives',async () => {
++    let signedIn = false
++    const fetcher = vi.spyOn(globalThis,'fetch').mockImplementation(async () =>
++      signedIn ? json({escalations:tasks}) : new Response('{}',{status:401}))
++    const view = render(<Escalations seat={null}/>)
++    await view.findByText(/the last inch could not be read from this seat/)
++    signedIn = true
++    view.rerender(<Escalations seat={actor}/>)
++    await view.findByText('example-member-1',{selector:'.escwho'})
++    expect(fetcher).toHaveBeenCalledTimes(2)
++  })
++
++  it('hides cached task identity and late attempt results when the seat signs out',async () => {
++    const f = await setup()
++    await f.submit(1)
++    await f.view.findByText('The close request is in progress.')
++    f.denyRead()
++    f.view.rerender(<Escalations seat={null}/>)
++    expect(f.view.queryByText('example-member-1',{selector:'.escwho'})).toBeNull()
++    await act(async () => f.loseFirst(new TypeError('fictional late loss')))
++    await f.view.findByText(/the last inch could not be read from this seat/)
++    expect(f.view.container.textContent).not.toContain('example-member-1')
++    expect(f.view.container.textContent).not.toContain('Fictional contact account 1')
++  })
++
++  it('ignores a former campus read that arrives after the new campus response',async () => {
++    let finishOld!: (response: Response) => void
++    const oldRead = new Promise<Response>(resolve => {finishOld = resolve})
++    vi.spyOn(globalThis,'fetch').mockReturnValueOnce(oldRead)
++      .mockResolvedValue(json({escalations:[{...tasks[1],member_ref:'example-new-campus'}]}))
++    const view = render(<Escalations seat={actor}/>)
++    const nextActor = {...actor,tenant_id:'dddddddd-0000-4000-8000-000000000002'}
++    view.rerender(<Escalations seat={nextActor}/>)
++    await view.findByText('example-new-campus',{selector:'.escwho'})
++    await act(async () => finishOld(json({escalations:[tasks[0]]})))
++    expect(view.queryByText('example-member-1')).toBeNull()
++    expect(view.getByText('example-new-campus',{selector:'.escwho'})).toBeTruthy()
++  })
++
++  it('redacts retained person context after a real read refusal with an unchanged seat label',async () => {
++    const f = await setup()
++    await f.submit(1)
++    await f.view.findByText('The close request is in progress.')
++    f.denyRead()
++    await f.submit(2)
++    await f.view.findByText(/the last inch could not be read from this seat/)
++    expect(f.view.container.textContent).not.toContain('example-member-1')
++    expect(f.view.container.textContent).not.toContain('Example Operator')
++    await act(async () => f.loseFirst(new TypeError('fictional late loss')))
++    expect(f.view.container.textContent).not.toContain('example-member-1')
++  })
++
++  it('keeps the same-campus attempt locked for another operator without exposing the first review',async () => {
++    const f = await setup()
++    await f.submit(1)
++    await f.view.findByText('The close request is in progress.')
++    const other = {...actor,operator_id:'cccccccc-0000-4000-8000-000000000002',
++      handle:'example-other',display_name:'Example Other',seat:'Example Campus · Other'}
++    f.view.rerender(<Escalations seat={other}/>)
++    await f.view.findByText('example-member-1',{selector:'.escwho'})
++    cannotReviewAgain(f.row(1))
++    expect(f.view.container.textContent).not.toContain('Fictional contact account 1')
++    expect(f.view.container.textContent).not.toContain('Example Operator')
++    const draft = f.row(2).getByLabelText('How you reached them, in your words') as HTMLInputElement
++    fireEvent.change(draft,{target:{value:'Other operator unfinished fictional account'}})
++    draft.focus()
++    await act(async () => f.finishFirst(json(closed(tasks[0]))))
++    expect(draft.isConnected).toBe(true)
++    expect(draft.value).toBe('Other operator unfinished fictional account')
++    expect(document.activeElement).toBe(draft)
++    cannotReviewAgain(f.row(1))
++    expect(f.view.container.textContent).not.toContain('Example Operator')
++    expect(f.view.container.querySelector('.escactstatus')).toBeNull()
++    f.view.rerender(<Escalations seat={actor}/>)
++    await f.view.findByText('example-member-1',{selector:'.escwho'})
++    cannotReviewAgain(f.row(1))
++    expect(f.row(1).getByText(/The contact task was closed by Example Operator/)).toBeTruthy()
++    expect(f.firstPosts()).toHaveLength(1)
++  })
++
++  it('does not revive an old read after leaving and returning to the same identity',async () => {
++    let finishOld!: (response: Response) => void
++    const oldRead = new Promise<Response>(resolve => {finishOld = resolve})
++    const fetcher = vi.spyOn(globalThis,'fetch').mockReturnValueOnce(oldRead)
++      .mockResolvedValueOnce(new Response('{}',{status:401}))
++      .mockResolvedValue(json({escalations:[tasks[1]]}))
++    const view = render(<Escalations seat={actor}/>)
++    view.rerender(<Escalations seat={null}/>)
++    await view.findByText(/the last inch could not be read from this seat/)
++    view.rerender(<Escalations seat={actor}/>)
++    await view.findByText('example-member-2',{selector:'.escwho'})
++    await act(async () => finishOld(json({escalations:[tasks[0]]})))
++    expect(view.queryByText('example-member-1')).toBeNull()
++    expect(view.getByText('example-member-2',{selector:'.escwho'})).toBeTruthy()
++    expect(fetcher).toHaveBeenCalledTimes(3)
++  })
++
++  it.each(['review','final'] as const)('redacts all cached task context after an action %s returns 401',async stage => {
++    const f = await setup()
++    const oldFinal = await f.review(2)
++    f.denyAction(stage)
++    if (stage === 'final') fireEvent.click(oldFinal)
++    else {
++      fireEvent.change(f.row(1).getByLabelText('How you reached them, in your words'),
++        {target:{value:'Fictional account awaiting review'}})
++      fireEvent.click(f.row(1).getByRole('button',{name:'Review contact claim'}))
++    }
++    await f.view.findByText(/the last inch could not be read from this seat/)
++    expect(f.view.container.textContent).not.toContain('example-member-')
++    expect(f.view.container.textContent).not.toContain('Fictional contact account')
++    expect(document.activeElement).toBe(f.view.getByText(/the last inch could not be read from this seat/).closest('p'))
++    expect(f.view.queryByRole('button',{name:'Close this contact task'})).toBeNull()
++    fireEvent.click(oldFinal)
++    expect(f.firstPosts()).toHaveLength(0)
++  })
++
++  it('a late open-queue response cannot restore access after an action revoked the visit',async () => {
++    const f = await setup(false,true)
++    await f.submit(1)
++    await f.submit(2)
++    await waitFor(() => expect(f.view.queryByText('example-member-1',{selector:'.escwho'})).toBeNull())
++    await act(async () => f.finishFirst(new Response('{}',{status:401})))
++    await f.view.findByText(/the last inch could not be read from this seat/)
++    await act(async () => f.releaseRead())
++    expect(f.view.container.textContent).not.toContain('example-member-')
++    expect(f.view.getByText(/the last inch could not be read from this seat/)).toBeTruthy()
++    expect(f.reads()).toBe(2)
++  })
++
++  it('an old action refusal cannot revoke another operator’s current visit or erase their draft',async () => {
++    const f = await setup()
++    await f.submit(1)
++    const other = {...actor,operator_id:'cccccccc-0000-4000-8000-000000000002'}
++    f.view.rerender(<Escalations seat={other}/>)
++    await f.view.findByText('example-member-2',{selector:'.escwho'})
++    const draft = f.row(2).getByLabelText('How you reached them, in your words') as HTMLInputElement
++    fireEvent.change(draft,{target:{value:'Unfinished fictional draft'}})
++    draft.focus()
++    await act(async () => f.finishFirst(new Response('{}',{status:401})))
++    expect(draft.isConnected).toBe(true)
++    expect(draft.value).toBe('Unfinished fictional draft')
++    expect(document.activeElement).toBe(draft)
++    expect(f.view.queryByText(/the last inch could not be read from this seat/)).toBeNull()
++    expect(f.reads()).toBe(2)
++  })
++
++  it('an old successful action cannot requalify a revoked visit or start another read',async () => {
++    const f = await setup()
++    await f.submit(1)
++    f.denyAction('final')
++    await f.submit(2)
++    await f.view.findByText(/the last inch could not be read from this seat/)
++    await act(async () => f.finishFirst(json(closed(tasks[0]))))
++    expect(f.view.container.textContent).not.toContain('example-member-')
++    expect(f.view.container.textContent).not.toContain('Example Operator')
++    expect(f.reads()).toBe(1)
++    expect(f.view.getByText(/the last inch could not be read from this seat/)).toBeTruthy()
++  })
++})

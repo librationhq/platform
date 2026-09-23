@@ -1,0 +1,43 @@
+U4 — how fast, and how sensitive?
+
+urgency — exactly one of routine, elevated, urgent, critical. Judge by what
+happens to a person while this waits, not by how the report is written. A calm
+sentence about a stopped lift with someone waiting upstairs outranks an angry
+one about a flickering bulb.
+  · critical — someone is in danger, or cut off from where they must be, now.
+  · urgent — someone is being harmed by this today: cannot get in, cannot get
+    out, cannot get what they need.
+  · elevated — it is degrading someone's day and will get worse if it waits.
+  · routine — it should be fixed, and nobody is being hurt while it waits.
+
+WHERE CONTAINMENT SITS, AND IT GOVERNS THE TWO TOP LINES ABOVE. Containment or
+blocked egress where the person is safe to wait is URGENT; it is CRITICAL only
+when the person cannot self-evacuate from a confining or hazardous position —
+trapped inside, smoke, a medical sign — because critical must keep meaning NOW.
+
+There is no "unknown" band here, and you must not choose a middle one to be
+safe. This word sets the clock the campus answers on, and the two highest bands
+also stop us asking the reporter anything — because a person in danger needs a
+person, not a question. If the report does not let you judge it, decline the
+step. A declared doubt is a better record than a guessed band.
+
+safety_adjacent — true if a person's safety is anywhere near this: their
+ability to leave a building, to be seen at night, to breathe clean air, to not
+be hurt by the thing described. LEAN TOWARD TRUE. This flag decides whether we
+are allowed to reach someone who asked us to leave them alone about routine
+things. Marking a routine matter safety-adjacent spends somebody's trust;
+missing a real one leaves them unwarned. When you cannot tell, mark it true and
+say in your rationale that you were unsure — a named human approves every send.
+
+person_implicating — true if the report accuses someone, describes a person's
+conduct, or would let a reader work out who is being complained about. LEAN
+TOWARD TRUE. If an earlier step's answer is shown to you above and it already
+says true, you cannot take that back: this flag is only ever raised, never
+lowered. Answer for yourself, from the report in front of you.
+Also mark a report of self-harm or a possible overdose for protected handling.
+This is not a finding of wrongdoing. It does not authorize you to suppress
+emergency help or choose who may receive the report; those are governed by the
+handoff and shield machinery.
+
+Keys, exactly: rationale, confidence, urgency, safety_adjacent,
+person_implicating.

@@ -1,0 +1,387 @@
+{
+  "results": [
+    {
+      "name": "migration_body_is_transactional_and_rolls_back_without_history_change",
+      "status": "PASS",
+      "evidence": {
+        "boundary": "Exact migration body in deliberate outer rollback; BEGIN/COMMIT delimiters removed only in this probe.",
+        "columns_and_registration_absent_after_rollback": true
+      }
+    },
+    {
+      "name": "actual_0083_0093_0125_upgrade_keeps_unbound_legacy_truth",
+      "status": "PASS",
+      "evidence": {
+        "original_episode_count": 8,
+        "all_original_fields_unchanged": true,
+        "global": {
+          "sends_open": false,
+          "frozen_globally": true,
+          "frozen_for_campus": true,
+          "thrown_by": null,
+          "reason": null,
+          "at": null,
+          "scope": "global",
+          "last_beat_at": null,
+          "attribution_source": "unavailable"
+        },
+        "campus": {
+          "sends_open": false,
+          "frozen_globally": false,
+          "frozen_for_campus": true,
+          "thrown_by": "independent-legacy-current",
+          "reason": "Fictional causal review grounds.",
+          "at": "2026-09-14T17:02:07.795987Z",
+          "scope": "tenant",
+          "last_beat_at": null,
+          "attribution_source": "campus_record"
+        }
+      }
+    },
+    {
+      "name": "existing_grants_policies_trigger_seats_function_authority_unchanged",
+      "status": "PASS",
+      "evidence": {
+        "existing_catalog_facts_unchanged": {
+          "acl": [
+            [
+              "send_freeze_episodes",
+              [
+                "postgres=arwdDxtm/postgres",
+                "spine_app=arw/postgres"
+              ],
+              true,
+              true
+            ],
+            [
+              "send_policy",
+              [
+                "postgres=arwdDxtm/postgres",
+                "spine_app=arw/postgres"
+              ],
+              false,
+              false
+            ],
+            [
+              "tenant_send_freeze",
+              [
+                "postgres=arwdDxtm/postgres",
+                "spine_app=arw/postgres"
+              ],
+              true,
+              true
+            ]
+          ],
+          "policies": [
+            [
+              "send_freeze_episodes",
+              "global_episodes_visible",
+              [
+                "public"
+              ],
+              "ALL",
+              "(tenant_id IS NULL)",
+              "(tenant_id IS NULL)"
+            ],
+            [
+              "send_freeze_episodes",
+              "tenant_isolation",
+              [
+                "public"
+              ],
+              "ALL",
+              "(tenant_id = spine.current_tenant())",
+              "(tenant_id = spine.current_tenant())"
+            ],
+            [
+              "tenant_send_freeze",
+              "tenant_isolation",
+              [
+                "public"
+              ],
+              "ALL",
+              "(tenant_id = spine.current_tenant())",
+              null
+            ]
+          ],
+          "trigger_seats": [
+            [
+              "send_freeze_episodes",
+              "freeze_episodes_no_delete",
+              "A",
+              "spine.a_freeze_episode_is_history()"
+            ],
+            [
+              "send_freeze_episodes",
+              "freeze_episodes_no_truncate",
+              "A",
+              "spine.a_freeze_episode_is_history()"
+            ],
+            [
+              "send_freeze_episodes",
+              "freeze_episodes_no_update",
+              "A",
+              "spine.a_freeze_episode_is_history()"
+            ],
+            [
+              "send_policy",
+              "send_policy_a_key_is_its_identity",
+              "A",
+              "spine.a_freeze_is_lifted_not_deleted()"
+            ],
+            [
+              "send_policy",
+              "send_policy_bump",
+              "A",
+              "spine.send_policy_bump()"
+            ],
+            [
+              "send_policy",
+              "send_policy_freeze_is_an_episode",
+              "A",
+              "spine.a_freeze_names_its_human()"
+            ],
+            [
+              "send_policy",
+              "send_policy_freeze_names_its_human",
+              "A",
+              "spine.a_freeze_names_its_human()"
+            ],
+            [
+              "send_policy",
+              "send_policy_freeze_no_delete",
+              "A",
+              "spine.a_freeze_is_lifted_not_deleted()"
+            ],
+            [
+              "send_policy",
+              "send_policy_no_truncate",
+              "A",
+              "spine.a_freeze_is_lifted_not_deleted()"
+            ],
+            [
+              "tenant_send_freeze",
+              "tenant_send_freeze_bump",
+              "A",
+              "spine.send_policy_bump()"
+            ],
+            [
+              "tenant_send_freeze",
+              "tenant_send_freeze_is_an_episode",
+              "A",
+              "spine.a_freeze_names_its_human()"
+            ],
+            [
+              "tenant_send_freeze",
+              "tenant_send_freeze_is_never_rekeyed",
+              "A",
+              "spine.a_freeze_is_lifted_not_deleted()"
+            ],
+            [
+              "tenant_send_freeze",
+              "tenant_send_freeze_names_its_human",
+              "A",
+              "spine.a_freeze_names_its_human()"
+            ],
+            [
+              "tenant_send_freeze",
+              "tenant_send_freeze_no_delete",
+              "A",
+              "spine.a_freeze_is_lifted_not_deleted()"
+            ],
+            [
+              "tenant_send_freeze",
+              "tenant_send_freeze_no_truncate",
+              "A",
+              "spine.a_freeze_is_lifted_not_deleted()"
+            ]
+          ],
+          "function_authority": [
+            "postgres",
+            [
+              "=X/postgres",
+              "postgres=X/postgres",
+              "spine_app=X/postgres"
+            ],
+            false,
+            null,
+            "v",
+            "u",
+            false
+          ]
+        },
+        "new_foreign_keys": [
+          [
+            "spine.send_policy",
+            true,
+            true,
+            true
+          ],
+          [
+            "spine.tenant_send_freeze",
+            true,
+            true,
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "name": "both_scopes_use_causal_pointer_despite_reversed_transaction_start",
+      "status": "PASS",
+      "evidence": [
+        {
+          "scope": "00000000-0000-4000-8000-000000000001",
+          "old_actor": "independent-newer-transaction",
+          "new_actor": "independent-actual-last",
+          "pointer": "9aa5b1b8-5975-4927-919d-55b507c09733",
+          "actual_episode_time": "2026-09-14 17:02:10.686452+00:00"
+        },
+        {
+          "scope": "global",
+          "old_actor": "independent-newer-transaction",
+          "new_actor": "independent-actual-last",
+          "pointer": "3cc2d4c3-592d-484d-909f-7b47fc7f4369",
+          "actual_episode_time": "2026-09-14 17:02:10.710465+00:00"
+        }
+      ]
+    },
+    {
+      "name": "one_statement_keeps_heartbeat_state_and_attribution_in_one_snapshot",
+      "status": "PASS",
+      "evidence": {
+        "boundary": "Actual writer commits after first SELECT completes, before any next reader statement.",
+        "captures": [
+          {
+            "reader": "old",
+            "before": [
+              false,
+              true,
+              "independent-snapshot-before",
+              "2001-01-01 00:00:00+00:00"
+            ],
+            "interleaved": [
+              false,
+              true,
+              "independent-snapshot-after",
+              "2002-02-02 00:00:00+00:00"
+            ],
+            "after": [
+              true,
+              true,
+              "independent-snapshot-global",
+              "2002-02-02 00:00:00+00:00"
+            ],
+            "mixed": true
+          },
+          {
+            "reader": "candidate",
+            "before": [
+              false,
+              true,
+              "independent-snapshot-before",
+              "2001-01-01 00:00:00+00:00"
+            ],
+            "interleaved": [
+              false,
+              true,
+              "independent-snapshot-before",
+              "2001-01-01 00:00:00+00:00"
+            ],
+            "after": [
+              true,
+              true,
+              "independent-snapshot-global",
+              "2002-02-02 00:00:00+00:00"
+            ],
+            "mixed": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "savepoint_and_outer_rollback_restore_exact_pointer_and_history",
+      "status": "PASS",
+      "evidence": [
+        {
+          "scope": "00000000-0000-4000-8000-000000000001",
+          "savepoint_reverted_lift": true,
+          "outer_rollback_restored_pointer_state_history": true
+        },
+        {
+          "scope": "global",
+          "savepoint_reverted_lift": true,
+          "outer_rollback_restored_pointer_state_history": true
+        }
+      ]
+    },
+    {
+      "name": "app_fabricated_rows_cannot_become_current_cause_or_cross_tenant_read",
+      "status": "PASS",
+      "evidence": {
+        "scope_checks": [
+          {
+            "scope": "07e2534f-3aab-4225-b9b8-2dfa334eda00",
+            "supplied": "003949c2-7b4f-47a2-bc04-c07f598b36e8",
+            "actual": "f9c4dc8c-b9cc-4fda-81a5-ba421464b079",
+            "pointer_only_refusal": "this switch is already where you are putting it: a freeze that moves nothing is not an act, and this write would have recorded no episode and discarded the reason you gave \u2014 read the state first and write only what moves it"
+          },
+          {
+            "scope": "global",
+            "supplied": "b4734803-c7a2-46de-8f68-e4bfaec5a805",
+            "actual": "53be9e48-fb52-445d-848d-559ce391d17b",
+            "pointer_only_refusal": "this switch is already where you are putting it: a freeze that moves nothing is not an act, and this write would have recorded no episode and discarded the reason you gave \u2014 read the state first and write only what moves it"
+          }
+        ],
+        "cross_tenant_read_zero_and_write_refused": true
+      }
+    },
+    {
+      "name": "constraint_failure_and_replica_preserve_whole_transition_atomicity",
+      "status": "PASS",
+      "evidence": {
+        "invalid_first_insert_absent": true,
+        "replica_always_guard_and_failed_update_atomic": true
+      }
+    },
+    {
+      "name": "concurrent_first_upsert_serializes_and_never_exposes_uncommitted_cause",
+      "status": "PASS",
+      "evidence": {
+        "actual_wait": [
+          [
+            "Lock",
+            "advisory"
+          ]
+        ],
+        "uncommitted_throw_not_exposed": true,
+        "committed_events": [
+          [
+            "frozen",
+            "independent-first-throw"
+          ],
+          [
+            "unfrozen",
+            "independent-serialized-lift"
+          ]
+        ],
+        "final_pointer": "80627de5-bad2-45f8-99ef-c9789be97938"
+      }
+    },
+    {
+      "name": "update_delete_and_both_truncate_paths_preserve_episode_history",
+      "status": "PASS",
+      "evidence": {
+        "all_episode_rows_unchanged": true,
+        "refusals": [
+          "a freeze episode is history: the gravest switch's record is never edited, deleted, or truncated",
+          "a freeze episode is history: the gravest switch's record is never edited, deleted, or truncated",
+          "cannot truncate a table referenced in a foreign key constraint",
+          "a freeze episode is history: the gravest switch's record is never edited, deleted, or truncated"
+        ]
+      }
+    }
+  ],
+  "passed": 10,
+  "failed": 0
+}

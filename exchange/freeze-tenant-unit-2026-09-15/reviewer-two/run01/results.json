@@ -1,0 +1,251 @@
+{
+  "run": 4,
+  "success": true,
+  "selected": [
+    "probes.IndependentFreeze.test_changed_switch_wait_refuses_expired_or_disabled_before_details",
+    "probes.IndependentFreeze.test_error_after_actual_switch_write_keeps_mapping_and_rolls_back",
+    "probes.IndependentFreeze.test_ordinary_prior_episode_method_passes_and_detects_replayed_receipt",
+    "probes.IndependentFreeze.test_unknown_integrity_at_commit_remains_error_and_recovers"
+  ],
+  "independent_methods": 4,
+  "reused_ordinary_method": "test_same_transaction_prior_episodes_are_below_exact_receipt_boundary",
+  "ordinary_method_positive_runs": 1,
+  "ordinary_method_deliberate_negative_runs": 1,
+  "reused_helpers": "named Freeze fixture setup, review HTTP, state readers, real wait synchronizer; bounded prior-episode ordinary method as explicit positive/mutant negative control",
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.919622457935475,
+  "observations": [
+    {
+      "probe": "changed-switch-after-real-wait",
+      "act": "freeze",
+      "mode": "expired",
+      "prepare": false,
+      "http": 401,
+      "standing_owner_reason_not_exposed": true
+    },
+    {
+      "probe": "changed-switch-after-real-wait",
+      "act": "freeze",
+      "mode": "expired",
+      "prepare": true,
+      "http": 401,
+      "standing_owner_reason_not_exposed": true
+    },
+    {
+      "probe": "changed-switch-after-real-wait",
+      "act": "freeze",
+      "mode": "disabled",
+      "prepare": false,
+      "http": 401,
+      "standing_owner_reason_not_exposed": true
+    },
+    {
+      "probe": "changed-switch-after-real-wait",
+      "act": "freeze",
+      "mode": "disabled",
+      "prepare": true,
+      "http": 401,
+      "standing_owner_reason_not_exposed": true
+    },
+    {
+      "probe": "changed-switch-after-real-wait",
+      "act": "lift",
+      "mode": "expired",
+      "prepare": false,
+      "http": 401,
+      "standing_owner_reason_not_exposed": true
+    },
+    {
+      "probe": "changed-switch-after-real-wait",
+      "act": "lift",
+      "mode": "expired",
+      "prepare": true,
+      "http": 401,
+      "standing_owner_reason_not_exposed": true
+    },
+    {
+      "probe": "changed-switch-after-real-wait",
+      "act": "lift",
+      "mode": "disabled",
+      "prepare": false,
+      "http": 401,
+      "standing_owner_reason_not_exposed": true
+    },
+    {
+      "probe": "changed-switch-after-real-wait",
+      "act": "lift",
+      "mode": "disabled",
+      "prepare": true,
+      "http": 401,
+      "standing_owner_reason_not_exposed": true
+    },
+    {
+      "method": "test_changed_switch_wait_refuses_expired_or_disabled_before_details",
+      "backend": 982,
+      "review_calls": 16,
+      "role": "spine_app",
+      "nonowner_force_rls": [
+        "operators",
+        "send_freeze_episodes",
+        "tenant_send_freeze"
+      ],
+      "no_superuser_or_bypass": true,
+      "idle_context_and_freeze_actor_empty": true,
+      "advisory_locks_released": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "probe": "after-switch-write",
+      "act": "freeze",
+      "kind": "sql",
+      "http": 500,
+      "sqlstate": [
+        "42883"
+      ],
+      "guard_states": [
+        "INTRANS"
+      ],
+      "row_episodes_unchanged": true,
+      "recovery_http": 200
+    },
+    {
+      "probe": "after-switch-write",
+      "act": "freeze",
+      "kind": "domain",
+      "http": 409,
+      "sqlstate": [],
+      "guard_states": [
+        "INTRANS"
+      ],
+      "row_episodes_unchanged": true,
+      "recovery_http": 200
+    },
+    {
+      "probe": "after-switch-write",
+      "act": "lift",
+      "kind": "sql",
+      "http": 500,
+      "sqlstate": [
+        "42883"
+      ],
+      "guard_states": [
+        "INTRANS"
+      ],
+      "row_episodes_unchanged": true,
+      "recovery_http": 200
+    },
+    {
+      "probe": "after-switch-write",
+      "act": "lift",
+      "kind": "domain",
+      "http": 409,
+      "sqlstate": [],
+      "guard_states": [
+        "INTRANS"
+      ],
+      "row_episodes_unchanged": true,
+      "recovery_http": 200
+    },
+    {
+      "method": "test_error_after_actual_switch_write_keeps_mapping_and_rolls_back",
+      "backend": 991,
+      "review_calls": 12,
+      "role": "spine_app",
+      "nonowner_force_rls": [
+        "operators",
+        "send_freeze_episodes",
+        "tenant_send_freeze"
+      ],
+      "no_superuser_or_bypass": true,
+      "idle_context_and_freeze_actor_empty": true,
+      "advisory_locks_released": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "probe": "ordinary-prior-episode-test-fidelity",
+      "positive": [
+        {
+          "same_transaction_timestamp_episodes": 3,
+          "episodes_above_boundary": 1,
+          "before_seq": 26
+        }
+      ],
+      "deliberate_receipt_replay_mutant": "caught by ordinary assertNotIn",
+      "caught_assertion": "(UUID('a64e2cac-e199-40b1-80d5-35340c1fefd5'),) unexpectedly found in [(UUID('b2915698-f254-43d9-a5fd-58f30b848b08'),), (UUID('4119f230-ac7c-4912-aafb-c16644a07f00'),), (UUID('d8df705b-5dda-4bf6-9e3d-0e90f27fb45d'),), (UUID('b989577e-bb43-4ea3-b8cc-59fd245ebae0'),), (UUID('14f3dd96-a3d6-4373-8c8f-5dc1434ba719'),), (UUID('18992be1-6722-44e8-be10-3986ea90631f'),), (UUID('5ee080f3-f4cc-4ef8-b453-c8629a6c92ab'),), (UUID('14e6f156-8136-491e-aba9-0f7d09fc7d20'),), (UUID('46b8cc5f-6cbc-4a07-af50-673aede93eaf'),), (UUID('20c4d3a6-cd59-4781-aae5-5b84a086c014'),), (UUID('4f3ca254-eb69-4ec4-af10-62910d12bf37'),), (UUID('54b91e96-9251-4afa-a2d7-6480cfc18fbe'),), (UUID('e8cb6f9b-483a-4524-b22d-3dc407b55b2d'),), (UUID('0b9f0da5-6dc1-437c-99ee-0666143a52c4'),), (UUID('804d444d-a0e3-4644-8fc3-74010d6fa749'),), (UUID('cdbf91d6-a0e0-4a12-8aea-37febfee6135'),), (UUID('d1b2267d-c668-4889-859c-48710765f535'),), (UUID('0d6c9423-bef8-4eb8-92ab-b4439e312f75'),), (UUID('b9025f9d-7986-4846-80d1-3ecb2ca120cf'),), (UUID('749915bf-2bc4-4650-93b8-4af0938eff41'),), (UUID('0d394caf-64cb-4b85-a97e-5ddd1c0663d0'),), (UUID('b00eae82-5f3a-441c-b2a4-c20de819fd9a'),), (UUID('1f20b801-9b31-40cc-9b53-7ab57edc7d55'),), (UUID('434c5c26-7dab-4cd8-8606-2432f231f819'),), (UUID('85193a60-0bd6-4f47-860c-66424da8bec5'),), (UUID('a64e2cac-e199-40b1-80d5-35340c1fefd5'),)]",
+      "ordinary_method_executions": 2,
+      "positive_executions": 1,
+      "deliberate_negative_control": 1
+    },
+    {
+      "method": "test_ordinary_prior_episode_method_passes_and_detects_replayed_receipt",
+      "backend": 992,
+      "review_calls": 2,
+      "role": "spine_app",
+      "nonowner_force_rls": [
+        "operators",
+        "send_freeze_episodes",
+        "tenant_send_freeze"
+      ],
+      "no_superuser_or_bypass": true,
+      "idle_context_and_freeze_actor_empty": true,
+      "advisory_locks_released": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "probe": "unknown-integrity-at-commit",
+      "act": "freeze",
+      "sqlstate_constraint": [
+        [
+          "23505",
+          "fictional_freeze_unique"
+        ]
+      ],
+      "http": 500,
+      "body_completed": true,
+      "row_episodes_unchanged": true,
+      "recovery_http": 200
+    },
+    {
+      "probe": "unknown-integrity-at-commit",
+      "act": "lift",
+      "sqlstate_constraint": [
+        [
+          "23505",
+          "fictional_freeze_unique"
+        ]
+      ],
+      "http": 500,
+      "body_completed": true,
+      "row_episodes_unchanged": true,
+      "recovery_http": 200
+    },
+    {
+      "method": "test_unknown_integrity_at_commit_remains_error_and_recovers",
+      "backend": 993,
+      "review_calls": 6,
+      "role": "spine_app",
+      "nonowner_force_rls": [
+        "operators",
+        "send_freeze_episodes",
+        "tenant_send_freeze"
+      ],
+      "no_superuser_or_bypass": true,
+      "idle_context_and_freeze_actor_empty": true,
+      "advisory_locks_released": true,
+      "timeout_before_after": "11s"
+    }
+  ],
+  "inputs": 289,
+  "input_changes": [],
+  "unbound_runtime_repo_imports": [],
+  "owned_worker_absent": true,
+  "ownership_cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127, fictional PostgreSQL18, client connection pool only."
+}

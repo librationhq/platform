@@ -1,0 +1,126 @@
+{
+  "scope": "T0/off-cliff independent fictional test preparation; source and static parse only",
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests/test_member_target_independent.py",
+      "sha256": "24cd512e32c2908877b5ca85018afbe6124b1d45357cc5f966df33ae5336c805",
+      "bytes": 34154
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests/fixture.sql",
+      "sha256": "a7ae66997098e2f7cbfdff6b61d6573e4160f22245b4998c5dfb5abcb411a986",
+      "bytes": 2164
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests/README.md",
+      "sha256": "20f3147d618b692c5293af35d751e34a413039e72c01109c41168b4206dbdf59",
+      "bytes": 2790
+    }
+  ],
+  "inputs": [
+    {
+      "role": "candidate",
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py",
+      "sha256": "9a1128295874cd98a76499ba3d75849b349d5cb32bfc08062fa4241417010070"
+    },
+    {
+      "role": "identity",
+      "path": "exchange/member-appeal-workflow-2026-09-15/member-action/candidate02/member_session.py",
+      "sha256": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850"
+    },
+    {
+      "role": "transaction",
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+    },
+    {
+      "role": "selected_sql_manifest",
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/sql-selection/ORDERED-SQL.json",
+      "sha256": "5d51438c31ba5e3e5fca0f7b2f11f8f53ef2f164dcbf84e9cabea41e23588255"
+    },
+    {
+      "role": "member_schema",
+      "path": "exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "sha256": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6"
+    },
+    {
+      "role": "receipt_schema",
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5"
+    },
+    {
+      "role": "origin_schema",
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e"
+    },
+    {
+      "role": "receipt_producer_source_only",
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/intake/receipt_intake.py",
+      "sha256": "1d9f1c04adabfcc54d98b33a3a1713fcd0decbd8f9f5b84306c2d6415cc8bae6"
+    },
+    {
+      "role": "receipt_binding_source_only",
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/api/app.py",
+      "sha256": "e1537d40f6e9ce3c529eb2d6a36987379125b4e344f73f4d9bbbefccfc3fedb4"
+    },
+    {
+      "role": "thread_pattern_only",
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/tests02/test_operator_action_independent.py",
+      "sha256": "79c935e9dc8294014c914c3b11758a32a9957357799b573a09fdc1249f4fa069"
+    }
+  ],
+  "static_verification": {
+    "python": "/private/tmp/libration-r6-py312-olh27u7l/bin/python -B",
+    "instrument": "ast.parse(test source); SHA256 finite named files",
+    "method_count": 19,
+    "methods": [
+      "test_unanchored_requires_current_member_but_no_object_or_prior_delivery",
+      "test_closed_immutable_relationship_projection_reads_no_raw_text_or_grants",
+      "test_logged_out_submitting_session_preserves_ownership_for_current_session",
+      "test_foreign_absent_and_unproven_reports_share_one_target_refusal",
+      "test_original_card_is_not_replaced_by_current_merged_membership",
+      "test_exact_older_disposition_event_survives_newer_event_without_substitution",
+      "test_synthetic_own_notice_is_appealable_even_without_guidance_artifact",
+      "test_notice_visibility_requires_own_association_current_scope_and_eligible_state",
+      "test_typed_targets_normalize_uuids_and_do_not_accept_body_actor_fields",
+      "test_owner_required_and_no_implicit_commit_of_callers_transaction",
+      "test_receipt_cleanup_before_wait_is_observed_and_not_accepted_from_old_snapshot",
+      "test_receipt_fence_survives_savepoint_release_without_report_lock_inversion",
+      "test_missing_original_card_does_not_destroy_report_or_unanchored_standing",
+      "test_notice_qualification_change_before_wait_refuses_after_tenant_lock",
+      "test_current_session_revocation_before_identity_wait_refuses",
+      "test_later_revocation_waits_for_complete_local_target_admission",
+      "test_expiry_during_receipt_wait_is_rechecked_after_all_target_waits",
+      "test_containing_savepoint_rollback_requires_new_identity_admission",
+      "test_lock_timeout_remains_backend_failure_and_other_member_can_progress"
+    ],
+    "imports_executed": false,
+    "tests_executed": false,
+    "sql_executed": false
+  },
+  "runtime_contract": {
+    "candidate_alias": "member_opening_target",
+    "suite_alias": "member_target_contracts",
+    "configure_keywords": [
+      "admin_dsn",
+      "app_dsn"
+    ],
+    "worker": 4338,
+    "host": "127.0.0.1",
+    "port": 9839,
+    "database": "postgres",
+    "admin_role": "postgres",
+    "app_role": "member_target_candidate",
+    "app_password": "fictional-member-target",
+    "child_bound_seconds": 120,
+    "statement_timeout_seconds": 16,
+    "lock_timeout_seconds": 13
+  },
+  "limits": [
+    "Root separately owns harness and actual run.",
+    "Historical schema closure is selected via its manifest, not individually re-reviewed here.",
+    "Events are immutable local metadata fixtures, not canonical or TSA-qualified proof.",
+    "Raw source creation is fictional test setup, not a protected-content storage implementation.",
+    "No HTTP route, real identity proofing, operator permission, full appeal or landing acceptance."
+  ]
+}

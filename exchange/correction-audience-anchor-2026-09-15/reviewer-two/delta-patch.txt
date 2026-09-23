@@ -1,0 +1,8 @@
+patching file 'db/migrations/0127_correction_snapshot_origin.sql'
+patching file 'packages/spine/correction_origin.py'
+patching file 'packages/spine/criteria/people.py'
+patching file 'packages/spine/notify/compose.py'
+patching file 'packages/spine/notify/confession.py'
+patching file 'packages/spine/notify/send.py'
+patching file 'packages/spine/tests/test_c1c_uuid_identity.py'
+patching file 'packages/spine/tests/test_correction_origin.py'

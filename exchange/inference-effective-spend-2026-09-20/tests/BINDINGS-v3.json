@@ -1,0 +1,33 @@
+{
+  "status": "Frozen precision test successor; independent review and actual run required",
+  "preparation": {
+    "path": "exchange/inference-effective-spend-2026-09-20/tests/PREPARATION-v3.json",
+    "bytes": 92825,
+    "sha256": "bf377c4c10f664768b3e30d2893eaf337261c72a64643c93e2b48ad33917d10e"
+  },
+  "source_binding": {
+    "path": "exchange/inference-effective-spend-2026-09-20/BINDINGS-v2.json",
+    "bytes": 1958,
+    "sha256": "59444f5773460cdfffe4b8e7659d61c6a0f7e99c07a6d434f7e0efb6c85d5116"
+  },
+  "preserved": {
+    "path": "exchange/inference-effective-spend-2026-09-20/tests/BINDINGS-v2.json",
+    "bytes": 4137,
+    "sha256": "7306d679729b06805c9c64fb40916fc0bf4778d5a6f5a0b84940099a28be48fa"
+  },
+  "test": {
+    "path": "exchange/inference-effective-spend-2026-09-20/tests/test_effective_v3.py",
+    "bytes": 30205,
+    "sha256": "17aaba8fb3302485951908fe5247aad6683af4b4ab5694170dc1213fa244280d"
+  },
+  "patch": {
+    "path": "exchange/inference-effective-spend-2026-09-20/tests/test-precision-v3.patch",
+    "bytes": 2929,
+    "sha256": "a8e1400f947f26d3745a6a02a8560f8f6759261c89d92b7399bcd0f20790be7d"
+  },
+  "modules": 45,
+  "empty_packages": 4,
+  "sql": 149,
+  "tests": 29,
+  "original28_method_ASTs_exact": true
+}

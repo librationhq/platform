@@ -1,0 +1,15 @@
+{
+  "src/ReportPage.tsx": true,
+  "src/reportSubmission.ts": true,
+  "src/ReportPage.test.tsx": true,
+  "src/ReportLifecycle.test.ts": true,
+  "src/ReportSession.test.ts": true,
+  "src/reportSession.ts": true,
+  "src/memberReporting.ts": true,
+  "src/MemberReporting.test.ts": true,
+  "src/MemberReport.tsx": true,
+  "src/MemberReport.test.tsx": true,
+  "vitest.config.mts": true,
+  "tsconfig.json": true,
+  "package.json": true
+}

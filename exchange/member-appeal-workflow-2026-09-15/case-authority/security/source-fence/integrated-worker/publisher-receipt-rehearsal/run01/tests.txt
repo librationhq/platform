@@ -1,0 +1,485 @@
+test_exact_success_receipts_for_identical_payloads (fold_receipt_contracts.FoldReceipts.test_exact_success_receipts_for_identical_payloads) ... ERROR
+test_missing_wrong_actor_literal_subject_and_legacy_are_unavailable (fold_receipt_contracts.FoldReceipts.test_missing_wrong_actor_literal_subject_and_legacy_are_unavailable) ... ERROR
+test_quarantine_is_exact_and_reconciliation_does_not_change_it (fold_receipt_contracts.FoldReceipts.test_quarantine_is_exact_and_reconciliation_does_not_change_it) ... ERROR
+test_actual_null_card_success_and_quarantine_remain_null (fold_receipt_contracts.FoldReceipts.test_actual_null_card_success_and_quarantine_remain_null) ... ERROR
+test_explicit_machine_actor_is_not_promoted_or_newly_refused (fold_receipt_contracts.FoldReceipts.test_explicit_machine_actor_is_not_promoted_or_newly_refused) ... ERROR
+test_current_tenant_guard_and_actual_app_rls (fold_receipt_contracts.FoldReceipts.test_current_tenant_guard_and_actual_app_rls) ... ERROR
+test_outcome_source_and_quarantine_identity_are_immutable (fold_receipt_contracts.FoldReceipts.test_outcome_source_and_quarantine_identity_are_immutable) ... ERROR
+test_sealed_receipt_survives_raw_cleanup_and_completed_id_cannot_recur (fold_receipt_contracts.FoldReceipts.test_sealed_receipt_survives_raw_cleanup_and_completed_id_cannot_recur) ... ERROR
+test_quarantine_binding_cannot_return_after_redaction_or_deletion (fold_receipt_contracts.FoldReceipts.test_quarantine_binding_cannot_return_after_redaction_or_deletion) ... ERROR
+test_privileged_explicit_tenant_sequencer_contract_is_preserved (fold_receipt_contracts.FoldReceipts.test_privileged_explicit_tenant_sequencer_contract_is_preserved) ... ERROR
+test_old_quarantine_origin_cannot_be_backfilled (fold_receipt_contracts.FoldReceipts.test_old_quarantine_origin_cannot_be_backfilled) ... ERROR
+test_equal_unrelated_event_cannot_be_attached_and_receipt_fault_rolls_back (fold_receipt_contracts.FoldReceipts.test_equal_unrelated_event_cannot_be_attached_and_receipt_fault_rolls_back) ... ERROR
+test_quarantine_receipt_fault_rolls_back_original_source (fold_receipt_contracts.FoldReceipts.test_quarantine_receipt_fault_rolls_back_original_source) ... ERROR
+test_outer_transaction_rollback_does_not_publish_any_outcome (fold_receipt_contracts.FoldReceipts.test_outer_transaction_rollback_does_not_publish_any_outcome) ... ERROR
+test_changed_source_during_lock_wait_is_folded_current_not_captured (fold_receipt_contracts.FoldReceipts.test_changed_source_during_lock_wait_is_folded_current_not_captured) ... ERROR
+test_deleted_source_during_wait_is_not_sealed (fold_receipt_contracts.FoldReceipts.test_deleted_source_during_wait_is_not_sealed) ... ERROR
+test_two_actual_app_folders_publish_one_outcome_per_source (fold_receipt_contracts.FoldReceipts.test_two_actual_app_folders_publish_one_outcome_per_source) ... ERROR
+test_fold_first_keeps_observed_actor_when_later_raw_edit_waits (fold_receipt_contracts.FoldReceipts.test_fold_first_keeps_observed_actor_when_later_raw_edit_waits) ... ERROR
+test_source_changes_before_selection_use_the_current_binding (fold_receipt_contracts.FoldReceipts.test_source_changes_before_selection_use_the_current_binding) ... ERROR
+test_quarantine_initial_binding_is_derived_not_claimed (fold_receipt_contracts.FoldReceipts.test_quarantine_initial_binding_is_derived_not_claimed) ... ERROR
+test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source (fold_receipt_contracts.FoldReceipts.test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source) ... ERROR
+test_immediate_constraint_override_fails_atomically_and_default_remains_usable (fold_receipt_contracts.FoldReceipts.test_immediate_constraint_override_fails_atomically_and_default_remains_usable) ... ERROR
+test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction (fold_receipt_contracts.FoldReceipts.test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction) ... ERROR
+test_nonnull_event_origin_cannot_precede_source_insertion (fold_receipt_contracts.FoldReceipts.test_nonnull_event_origin_cannot_precede_source_insertion) ... ERROR
+test_origin_insert_associates_immediately_and_cannot_commit_uncompleted_source (fold_receipt_contracts.FoldReceipts.test_origin_insert_associates_immediately_and_cannot_commit_uncompleted_source) ... ERROR
+test_quarantine_origin_cannot_commit_uncompleted_source (fold_receipt_contracts.FoldReceipts.test_quarantine_origin_cannot_commit_uncompleted_source) ... ERROR
+test_source_cannot_be_recreated_between_origin_and_transaction_completion (fold_receipt_contracts.FoldReceipts.test_source_cannot_be_recreated_between_origin_and_transaction_completion) ... ERROR
+test_completed_staging_identity_cannot_be_reused_by_update (fold_receipt_contracts.FoldReceipts.test_completed_staging_identity_cannot_be_reused_by_update) ... ERROR
+test_completed_quarantine_identity_cannot_be_reused_by_update (fold_receipt_contracts.FoldReceipts.test_completed_quarantine_identity_cannot_be_reused_by_update) ... ERROR
+test_association_query_cancellation_is_not_misreported_as_poison_source (fold_receipt_contracts.FoldReceipts.test_association_query_cancellation_is_not_misreported_as_poison_source) ... ERROR
+
+======================================================================
+ERROR: test_exact_success_receipts_for_identical_payloads (fold_receipt_contracts.FoldReceipts.test_exact_success_receipts_for_identical_payloads)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_missing_wrong_actor_literal_subject_and_legacy_are_unavailable (fold_receipt_contracts.FoldReceipts.test_missing_wrong_actor_literal_subject_and_legacy_are_unavailable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_quarantine_is_exact_and_reconciliation_does_not_change_it (fold_receipt_contracts.FoldReceipts.test_quarantine_is_exact_and_reconciliation_does_not_change_it)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_actual_null_card_success_and_quarantine_remain_null (fold_receipt_contracts.FoldReceipts.test_actual_null_card_success_and_quarantine_remain_null)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_explicit_machine_actor_is_not_promoted_or_newly_refused (fold_receipt_contracts.FoldReceipts.test_explicit_machine_actor_is_not_promoted_or_newly_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_current_tenant_guard_and_actual_app_rls (fold_receipt_contracts.FoldReceipts.test_current_tenant_guard_and_actual_app_rls)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_outcome_source_and_quarantine_identity_are_immutable (fold_receipt_contracts.FoldReceipts.test_outcome_source_and_quarantine_identity_are_immutable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_sealed_receipt_survives_raw_cleanup_and_completed_id_cannot_recur (fold_receipt_contracts.FoldReceipts.test_sealed_receipt_survives_raw_cleanup_and_completed_id_cannot_recur)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_quarantine_binding_cannot_return_after_redaction_or_deletion (fold_receipt_contracts.FoldReceipts.test_quarantine_binding_cannot_return_after_redaction_or_deletion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_privileged_explicit_tenant_sequencer_contract_is_preserved (fold_receipt_contracts.FoldReceipts.test_privileged_explicit_tenant_sequencer_contract_is_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_old_quarantine_origin_cannot_be_backfilled (fold_receipt_contracts.FoldReceipts.test_old_quarantine_origin_cannot_be_backfilled)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_equal_unrelated_event_cannot_be_attached_and_receipt_fault_rolls_back (fold_receipt_contracts.FoldReceipts.test_equal_unrelated_event_cannot_be_attached_and_receipt_fault_rolls_back)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_quarantine_receipt_fault_rolls_back_original_source (fold_receipt_contracts.FoldReceipts.test_quarantine_receipt_fault_rolls_back_original_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_outer_transaction_rollback_does_not_publish_any_outcome (fold_receipt_contracts.FoldReceipts.test_outer_transaction_rollback_does_not_publish_any_outcome)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_changed_source_during_lock_wait_is_folded_current_not_captured (fold_receipt_contracts.FoldReceipts.test_changed_source_during_lock_wait_is_folded_current_not_captured)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_deleted_source_during_wait_is_not_sealed (fold_receipt_contracts.FoldReceipts.test_deleted_source_during_wait_is_not_sealed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_two_actual_app_folders_publish_one_outcome_per_source (fold_receipt_contracts.FoldReceipts.test_two_actual_app_folders_publish_one_outcome_per_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_fold_first_keeps_observed_actor_when_later_raw_edit_waits (fold_receipt_contracts.FoldReceipts.test_fold_first_keeps_observed_actor_when_later_raw_edit_waits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_source_changes_before_selection_use_the_current_binding (fold_receipt_contracts.FoldReceipts.test_source_changes_before_selection_use_the_current_binding)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_quarantine_initial_binding_is_derived_not_claimed (fold_receipt_contracts.FoldReceipts.test_quarantine_initial_binding_is_derived_not_claimed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source (fold_receipt_contracts.FoldReceipts.test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_immediate_constraint_override_fails_atomically_and_default_remains_usable (fold_receipt_contracts.FoldReceipts.test_immediate_constraint_override_fails_atomically_and_default_remains_usable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction (fold_receipt_contracts.FoldReceipts.test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_nonnull_event_origin_cannot_precede_source_insertion (fold_receipt_contracts.FoldReceipts.test_nonnull_event_origin_cannot_precede_source_insertion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_origin_insert_associates_immediately_and_cannot_commit_uncompleted_source (fold_receipt_contracts.FoldReceipts.test_origin_insert_associates_immediately_and_cannot_commit_uncompleted_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_quarantine_origin_cannot_commit_uncompleted_source (fold_receipt_contracts.FoldReceipts.test_quarantine_origin_cannot_commit_uncompleted_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_source_cannot_be_recreated_between_origin_and_transaction_completion (fold_receipt_contracts.FoldReceipts.test_source_cannot_be_recreated_between_origin_and_transaction_completion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_completed_staging_identity_cannot_be_reused_by_update (fold_receipt_contracts.FoldReceipts.test_completed_staging_identity_cannot_be_reused_by_update)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_completed_quarantine_identity_cannot_be_reused_by_update (fold_receipt_contracts.FoldReceipts.test_completed_quarantine_identity_cannot_be_reused_by_update)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+======================================================================
+ERROR: test_association_query_cancellation_is_not_misreported_as_poison_source (fold_receipt_contracts.FoldReceipts.test_association_query_cancellation_is_not_misreported_as_poison_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py", line 108, in setUp
+    self.card = str(self.conn.execute(
+                    ^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+----------------------------------------------------------------------
+Ran 30 tests in 0.507s
+
+FAILED (errors=30)

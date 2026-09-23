@@ -1,0 +1,104 @@
+[
+  {
+    "source": "web/src/console/ConsoleShell.tsx",
+    "target": "web/src/console/ConsoleShell.tsx",
+    "sha256": "e1cf389ecb5e4520d1111cc472ec52c367d71b54d8ab9345d3a555a01b6a0b17",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "web/src/console/CaseRoom.tsx",
+    "target": "web/src/console/CaseRoom.tsx",
+    "sha256": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "web/src/console/Dispatch.tsx",
+    "target": "web/src/console/Dispatch.tsx",
+    "sha256": "b1ce08935323fba30531d44ac945ef6930554f726788da007401d8b95bfafcb4",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "web/src/console/Escalations.tsx",
+    "target": "web/src/console/Escalations.tsx",
+    "sha256": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "web/src/console/Holds.tsx",
+    "target": "web/src/console/Holds.tsx",
+    "sha256": "6ac35ae3ed222c923b717ce82621718f9f42b0b32813d267b294f81f6cd2b627",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "web/src/console/Ledger.tsx",
+    "target": "web/src/console/Ledger.tsx",
+    "sha256": "53456495792ead8e64fe378f135c5d10703fc145f4f2c83200dd77a5196a97a0",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "web/src/console/Quarantine.tsx",
+    "target": "web/src/console/Quarantine.tsx",
+    "sha256": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "web/src/console/Storm.tsx",
+    "target": "web/src/console/Storm.tsx",
+    "sha256": "471dc6b713433d48a56356213d3d5e2a6a38271b434159afb0ce627f6053859d",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "web/src/console/Entry.tsx",
+    "target": "web/src/console/Entry.tsx",
+    "sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "web/src/console/reason.ts",
+    "target": "web/src/console/reason.ts",
+    "sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "web/src/console/lexicon.ts",
+    "target": "web/src/console/lexicon.ts",
+    "sha256": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "web/src/console/console-tokens.css",
+    "target": "web/src/console/console-tokens.css",
+    "sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+    "role": "actual source baseline / finite support"
+  },
+  {
+    "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/ReviewConfirm.tsx",
+    "target": "web/src/console/ReviewConfirm.tsx",
+    "sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+    "role": "unchanged frozen dependency"
+  },
+  {
+    "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/actionResponse.ts",
+    "target": "web/src/console/actionResponse.ts",
+    "sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+    "role": "unchanged frozen dependency"
+  },
+  {
+    "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/console-shell.css",
+    "target": "web/src/console/console-shell.css",
+    "sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+    "role": "unchanged frozen dependency"
+  },
+  {
+    "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/ReviewConfirm.test.tsx",
+    "target": "web/src/console/ReviewConfirm.test.tsx",
+    "sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421",
+    "role": "unchanged shared compatibility tests"
+  },
+  {
+    "source": "web/src/console/ConsoleShell.test.tsx",
+    "target": "web/src/console/ConsoleShell.test.tsx",
+    "sha256": "a48f9e5f08ed9962f374b6ddae74287bb99cf3e88478c2d88ddcddcdbe8ae788",
+    "role": "original complete test history preserved; superseded timer/read assumptions in candidate"
+  }
+]

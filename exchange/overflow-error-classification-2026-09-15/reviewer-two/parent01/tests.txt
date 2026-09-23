@@ -1,0 +1,7 @@
+test_null_empty_and_blank_remain_anonymous_and_private (probes.QuarantineSeam.test_null_empty_and_blank_remain_anonymous_and_private) ... ok
+test_prepare_and_final_agree_on_hidden_reporter_type (probes.QuarantineSeam.test_prepare_and_final_agree_on_hidden_reporter_type) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 18.911s
+
+OK

@@ -1,0 +1,262 @@
+{
+  "db/migrations/0125_the_switch_names_its_actual_episode.sql": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/db/migrations/0125_the_switch_names_its_actual_episode.sql",
+    "sha256": "2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf"
+  },
+  "db/migrations/0126_committed_cards_keep_their_holds.sql": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/db/migrations/0126_committed_cards_keep_their_holds.sql",
+    "sha256": "4c4717fae88d152fac2fafac5c9b09c1f5f9287fa4f17cbe8c85610ec217c044"
+  },
+  "db/migrations/0127_correction_snapshot_origin.sql": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/db/migrations/0127_correction_snapshot_origin.sql",
+    "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+  },
+  "packages/spine/api/console_api.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/api/console_api.py",
+    "sha256": "93039fe44e42055fc7fdfb5f66e12fb1fde1a92f8c43d3b77e5027c6423a98aa"
+  },
+  "packages/spine/console/dispatch_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/dispatch_review.py",
+    "sha256": "b8ea6450c588752b3a319fb124d266e6f04fe6d7121b13141607d4b2c872518e"
+  },
+  "packages/spine/console/freeze_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/freeze_review.py",
+    "sha256": "5a78ff5faed0d233c0624a9e46812342e6621c3dea2270d6594518fd054793d8"
+  },
+  "packages/spine/console/holds_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/holds_review.py",
+    "sha256": "48a9f01c93798b14493aba8a803ded74335f6de6439063ce66d88daac6daccb9"
+  },
+  "packages/spine/console/posture.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/posture.py",
+    "sha256": "21b25c83db8dedbf2765505c82c94076507a90e69d90fd517db703c6987ff5a2"
+  },
+  "packages/spine/correction_origin.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/correction_origin.py",
+    "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+  },
+  "packages/spine/criteria/people.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/criteria/people.py",
+    "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+  },
+  "packages/spine/escalation.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/escalation.py",
+    "sha256": "079cad9b3e0759412380d03f6e3bf98ba8248135b562c012cab4501123869855"
+  },
+  "packages/spine/notify/compose.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/compose.py",
+    "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+  },
+  "packages/spine/notify/confession.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/confession.py",
+    "sha256": "6aed44fbd8a7044846949e55ffca5043485c4ebec11e10f375315613301a4918"
+  },
+  "packages/spine/notify/freeze.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/freeze.py",
+    "sha256": "c44ec2e35a16171423d8b9d8ada3ba8a49885027742b4e489663e6e53c987fea"
+  },
+  "packages/spine/notify/lifecycle.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/lifecycle.py",
+    "sha256": "d40c8676ae042dd3f0e73e0b51c71e4d3dc6dad56c7784ceb80ea01bf2c5d950"
+  },
+  "packages/spine/notify/notice_action_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/notice_action_review.py",
+    "sha256": "f6c23e6084a1cbd25fe086f4828bdf9e01a1a44ddf79c7011bc5fcebe498f985"
+  },
+  "packages/spine/notify/restore_reach.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/restore_reach.py",
+    "sha256": "ad7fdfdf28a7e31113da7c7afdbf82f2f6394fb0c4fd73b72c20a466c4281229"
+  },
+  "packages/spine/notify/restore_reach_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/restore_reach_review.py",
+    "sha256": "b4464656ab671710313d5641b9be4b7a71019823e535b387f261b9f52fef4e99"
+  },
+  "packages/spine/notify/send.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/send.py",
+    "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+  },
+  "packages/spine/protect.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/protect.py",
+    "sha256": "f495ea001f8af60d60c99b70b2e5df6a947b6765100c35065a57cbd623d8deb6"
+  },
+  "packages/spine/route/apply.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/route/apply.py",
+    "sha256": "e6f1e2d9ad3b8c63d9bf1e5401399b1dfa5283e74cd01e66da8d6b2272d92ac5"
+  },
+  "packages/spine/terminal_holds.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/terminal_holds.py",
+    "sha256": "f2f9c8b2afce08f984c1525cf26a880169f85fdbfaa9b0d35f3582601d7945df"
+  },
+  "packages/spine/tests/test_actual_card_state.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_actual_card_state.py",
+    "sha256": "49bbb4e4facf7094bb7787c7c4dcdc8e0604d289a4d178686f23055e7e3fcdc5"
+  },
+  "packages/spine/tests/test_approval_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_approval_review.py",
+    "sha256": "01aacba4799f4b04c85dfcf3830e8724b93fd16d235947d7b2b559ebba3c871d"
+  },
+  "packages/spine/tests/test_c1c_uuid_identity.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_c1c_uuid_identity.py",
+    "sha256": "c08ba9142403363d7d4dd7132d0bc828e80ed91b14c3d8fe1cad0aa501fd4a9b"
+  },
+  "packages/spine/tests/test_console_approve.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_console_approve.py",
+    "sha256": "2a407deecea41825ec5f4beaee080d22447fb088888a5a323d19d48264573f83"
+  },
+  "packages/spine/tests/test_console_dispatch.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_console_dispatch.py",
+    "sha256": "ac81ebdd3338ff759d2e9ea3f8fe5dc131754b335a0e49755d544468e2901b0f"
+  },
+  "packages/spine/tests/test_console_escalations.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_console_escalations.py",
+    "sha256": "09584ee6767cc363e457dcd3dcc5ad70b8664c768a2c23ef9fac0c3054ff82a9"
+  },
+  "packages/spine/tests/test_console_freeze.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_console_freeze.py",
+    "sha256": "1d8ee500c9ed45655f820ca5cca71fb302668a96a948fa119488ac928153abf9"
+  },
+  "packages/spine/tests/test_console_holds.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_console_holds.py",
+    "sha256": "a8098c80cb04c39792d842d6bed014ede2e535141989dd44b0cf4f4182262b89"
+  },
+  "packages/spine/tests/test_console_reject.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_console_reject.py",
+    "sha256": "d361894f06e7b5c84dcdc577e22256aa770149d209bbe9b9e0d9134a765ed22b"
+  },
+  "packages/spine/tests/test_correction_origin.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_correction_origin.py",
+    "sha256": "6abbab38207ec874bf918523dd4b85d74902f6f76f4f3cc7649884aeef61ae75"
+  },
+  "packages/spine/tests/test_dispatch_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_dispatch_review.py",
+    "sha256": "e341d052e5b994c138ebbe470a9855673a0dd925dd637ecfe53bcfea5bfe4f46"
+  },
+  "packages/spine/tests/test_freeze.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_freeze.py",
+    "sha256": "280b2ca7072f5be2fc1642f640a0f2c525e873c9a84f9c80abc95b4f51a5fb6e"
+  },
+  "packages/spine/tests/test_freeze_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_freeze_review.py",
+    "sha256": "ed7af00b2720790336a3fc0cc020e3903d775a624cbbe07fa9557d4e6d20ee48"
+  },
+  "packages/spine/tests/test_full_loop_rehearsal.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_full_loop_rehearsal.py",
+    "sha256": "b2082f25f2dba6b3e330645f0672622d536e1565ae26e13d2d60d7d1bda76d10"
+  },
+  "packages/spine/tests/test_holds_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_holds_review.py",
+    "sha256": "fcd1d730776871b42dde582274f43de0e9eddd3e350775f5441502574ce31d21"
+  },
+  "packages/spine/tests/test_living_loop.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_living_loop.py",
+    "sha256": "e6a1ec5545843d62de237dd007571de59d979809347ad6658059c3397435e6ba"
+  },
+  "packages/spine/tests/test_notice_action_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_notice_action_review.py",
+    "sha256": "d3a8ae77e18b1d3c674d9d9f5531032d17cd52c8c5ec12dcd9b3d531293e4fb7"
+  },
+  "packages/spine/tests/test_posture_causality.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_posture_causality.py",
+    "sha256": "dd59829be0a38ba7d86ab4068baf837ee94a5d468d04e3e57dcc0df10518bec1"
+  },
+  "packages/spine/tests/test_reason_visible.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_reason_visible.py",
+    "sha256": "c9a786fef70689679ea6b6716c406984d8a0df69cfeb0e4ab0b0eee8ac520ea7"
+  },
+  "packages/spine/tests/test_restore_reach_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_restore_reach_review.py",
+    "sha256": "a683fcb673116f1e3d6f403069777d083717e70f707c606fa83e56420b4d045b"
+  },
+  "packages/spine/tests/test_route.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_route.py",
+    "sha256": "74e3185c9ee2d44519a373e6440388bd77b7190c1f21ca3cfe00e6759f2ba9af"
+  },
+  "packages/spine/tests/test_terminal_holds.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_terminal_holds.py",
+    "sha256": "27aa920455880a6625c7234746cdc053f6169d1eaad53286ba2c7d8ab7ec004a"
+  },
+  "packages/spine/triage/ratify.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/triage/ratify.py",
+    "sha256": "36a830b6badc7befc93e6c61d67019f0172cc10b6429370a76b7dd715eb26e0e"
+  },
+  "packages/spine/console/quarantine_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/quarantine_review.py",
+    "sha256": "5003d92443db59619f46c13ea80bd2c809704bc17e9e8c3923bc4aba42509a53"
+  },
+  "packages/spine/intake/damper.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/intake/damper.py",
+    "sha256": "cf2f76e937548cada9267d86a95efddb243d5f38509105a0c546968c4d712638"
+  },
+  "packages/spine/tests/test_console_quarantine.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_console_quarantine.py",
+    "sha256": "969f5abb4e4786cf69c5704447bd37a4ae10a31e8887f7a6f405c2e4dfe32f81"
+  },
+  "packages/spine/tests/test_quarantine_review.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_quarantine_review.py",
+    "sha256": "29e011abce1df48342957794fcbd5606affed72f782ab90548ecd62be3acb62e"
+  },
+  "packages/spine/tests/test_quarantine_review_privacy.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_quarantine_review_privacy.py",
+    "sha256": "7eae77a8adbf8e7eeaddf32ccedfae9e5635ffa1c79c79e950fa1a18a5d3bc48"
+  },
+  "packages/spine/console/notice_read.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/console/notice_read.py",
+    "sha256": "4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2"
+  },
+  "packages/spine/tests/test_suppression_causes.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_suppression_causes.py",
+    "sha256": "94f5804b8f5ca9b2a6ac043125a7f453e2ffe814661694b2247505760785d5cd"
+  },
+  "packages/spine/tests/test_console_notices.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_console_notices.py",
+    "sha256": "1fd60104693ee566aa3077c2fb3bad59350f262a48e656ecc86d3524b3f3bc03"
+  },
+  "packages/spine/tests/test_delivery_failure_honesty.py": {
+    "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_delivery_failure_honesty.py",
+    "sha256": "510c6ab4f3ef7198aaf60dc8e3073a5fe6bb07623c9a7d7b3a904d7331983905"
+  },
+  "db/migrations/0128_fold_outcomes_keep_their_actual_source.sql": {
+    "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+    "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517"
+  },
+  "packages/spine/store/fold.py": {
+    "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold.py",
+    "sha256": "5fb4da854c874d358a07299a61e9d512944b1479f625bf430344196b2693f8c7"
+  },
+  "packages/spine/store/fold_receipts.py": {
+    "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+    "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3"
+  },
+  "packages/spine/tests/test_fold_receipts.py": {
+    "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/tests/test_fold_receipts.py",
+    "sha256": "d72d14091fe7699a603261753d5fcd425296c5bfda481d1961eae733897caab0"
+  },
+  "packages/spine/notify/correction.py": {
+    "path": "exchange/correction-staging-receipt-2026-09-15/files/packages/spine/notify/correction.py",
+    "sha256": "af9fbd18203d35927d0fe85e877ac72f6e0211a0b1fc14a4a9f82ef4fdbcd54d"
+  },
+  "packages/spine/tests/test_correction_receipt.py": {
+    "path": "exchange/correction-staging-receipt-2026-09-15/files/packages/spine/tests/test_correction_receipt.py",
+    "sha256": "79ad1ef87be14c3590e69ac11ed9bfcbeb84a0416fcfd59dced1619023eff0ad"
+  },
+  "packages/spine/tests/test_report_origin.py": {
+    "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/packages/spine/tests/test_report_origin.py",
+    "sha256": "f761ffa2860c58f91b440afad4f1fcad41d9ee631487f78770bd6cd18fd697fd"
+  },
+  "db/migrations/0131_report_origins_do_not_move.sql": {
+    "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+    "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e"
+  },
+  "packages/spine/tests/test_console.py": {
+    "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/packages/spine/tests/test_console.py",
+    "sha256": "8938e309c9b95504b02216ddc9fc71b4643742464d71fbed0ea3eb18008b7a54"
+  },
+  "packages/spine/tests/test_report_visits.py": {
+    "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/packages/spine/tests/test_report_visits.py",
+    "sha256": "d431beb64b49dd91b45db1167e0048803142e14362d51f52040ffeaa6183c716"
+  },
+  "report_origin_review_replay.py": {
+    "path": "exchange/report-origin-access-foundation-2026-09-15/v2/replayed/probes.py",
+    "sha256": "8ede51eb3bdd665fce27695010612a637a9884b38f39356e72c66da40474ae4b"
+  }
+}

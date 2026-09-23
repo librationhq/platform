@@ -1,0 +1,105 @@
+{
+  "files": {
+    "db/migrations/0015_console_read_path.sql": {
+      "basis": "measured named public dependency",
+      "path": "db/migrations/0015_console_read_path.sql",
+      "sha256": "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2"
+    },
+    "exchange/correction-audience-anchor-2026-09-15/CONTRACT-IMPLEMENTATION.md": {
+      "basis": "measured named public dependency",
+      "path": "exchange/correction-audience-anchor-2026-09-15/CONTRACT-IMPLEMENTATION.md",
+      "sha256": "9889e9ad314c1c60ddff38873e8cd70c9abe24e783604eb7d2dfeee4f6577745"
+    },
+    "exchange/correction-audience-anchor-2026-09-15/README.md": {
+      "basis": "measured named public dependency",
+      "path": "exchange/correction-audience-anchor-2026-09-15/README.md",
+      "sha256": "9053a67b3ec7dc18b9a0727aa344b0df19a73608cc525200293d7ff530f4c4dd"
+    },
+    "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md": {
+      "basis": "measured named public dependency",
+      "path": "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md",
+      "sha256": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54"
+    },
+    "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md": {
+      "basis": "measured named public dependency",
+      "path": "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md",
+      "sha256": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58"
+    },
+    "packages/spine/api/console_api.py": {
+      "basis": "correction45 frozen files record",
+      "path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/api/console_api.py",
+      "sha256": "ea6774b9e5cff26582be5b6c093a4a77de1ebec25c566187bf54fb30eacf0601"
+    },
+    "packages/spine/approval_lock.py": {
+      "basis": "correction45 frozen dependency record",
+      "path": "packages/spine/approval_lock.py",
+      "sha256": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b"
+    },
+    "packages/spine/console/holds_review.py": {
+      "basis": "correction45 frozen files record",
+      "path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/console/holds_review.py",
+      "sha256": "48a9f01c93798b14493aba8a803ded74335f6de6439063ce66d88daac6daccb9"
+    },
+    "packages/spine/console/notice_read.py": {
+      "basis": "client70 frozen record, unchanged in Quarantine wording successor",
+      "path": "exchange/console-row-validation-2026-09-15/candidate/packages/spine/console/notice_read.py",
+      "sha256": "4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2"
+    },
+    "packages/spine/correction_origin.py": {
+      "basis": "correction45 frozen files record",
+      "path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/correction_origin.py",
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+    },
+    "packages/spine/notify/approval_review.py": {
+      "basis": "correction45 frozen dependency record",
+      "path": "packages/spine/notify/approval_review.py",
+      "sha256": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412"
+    },
+    "packages/spine/notify/compose.py": {
+      "basis": "correction45 frozen files record",
+      "path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/compose.py",
+      "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+    },
+    "packages/spine/notify/confession.py": {
+      "basis": "correction45 frozen files record",
+      "path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/confession.py",
+      "sha256": "6aed44fbd8a7044846949e55ffca5043485c4ebec11e10f375315613301a4918"
+    },
+    "packages/spine/notify/lifecycle.py": {
+      "basis": "correction45 frozen files record",
+      "path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/notify/lifecycle.py",
+      "sha256": "d40c8676ae042dd3f0e73e0b51c71e4d3dc6dad56c7784ceb80ea01bf2c5d950"
+    },
+    "packages/spine/notify/notice_action_review.py": {
+      "basis": "correction45 frozen files record",
+      "path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/notify/notice_action_review.py",
+      "sha256": "f6c23e6084a1cbd25fe086f4828bdf9e01a1a44ddf79c7011bc5fcebe498f985"
+    },
+    "packages/spine/notify/send.py": {
+      "basis": "correction45 frozen files record",
+      "path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/notify/send.py",
+      "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+    },
+    "packages/spine/notify/templates.py": {
+      "basis": "correction45 frozen dependency record",
+      "path": "packages/spine/notify/templates.py",
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83"
+    },
+    "web/src/console/CaseRoom.tsx": {
+      "basis": "client70 frozen record, unchanged in Quarantine wording successor",
+      "path": "exchange/console-row-validation-2026-09-15/candidate/web/src/console/CaseRoom.tsx",
+      "sha256": "170e7364f5d7deebd36f5247c0c07a2f6c31e44a7049141c2fd0e9a82cd5adf7"
+    },
+    "web/src/console/noticeReview.ts": {
+      "basis": "client70 frozen record, unchanged in Quarantine wording successor",
+      "path": "exchange/console-row-validation-2026-09-15/candidate/web/src/console/noticeReview.ts",
+      "sha256": "84b8f9ae9108fbfa7409ee86d549d5ef030a5d0b6f2cdc60ae22788747959c9f"
+    }
+  },
+  "manifests": {
+    "exchange/correction-audience-anchor-2026-09-15/source-manifest.json": "e34dae782e1b070b3b4c80ed0dab7b03f9a9c2c7c2584725f8c041651c4b41d1",
+    "exchange/quarantine-proposed-reason-2026-09-15/source-manifest.json": "0eeef8b12599fd8f383dfe048c4afec841079122bffd1126f687809369e40ed6",
+    "exchange/quarantine-row-composition-v2-2026-09-15/source-manifest.json": "1542910b541fc1d799b60017733365ea2488fffcde8bf1a6d9fbb3ef18e0f176"
+  },
+  "scope": "finite source inspection only; not whole-parent verification"
+}

@@ -1,0 +1,38 @@
+--- exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/monitoring-wait-source09-v1/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED actual PostgreSQL wait sampling; source08, original test/clocks unchanged."""
++"""DISABLED source09 paired-query worker qualification; original test/clocks and wait observer unchanged."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'c8b4eb22ab0d60d7ef3c343cadca867d20746ecb630c0ec158aa9e429020a0be'
++SELECTION_SHA = '521ad4c018974d066f0b80c87a88c7ccb05ac3bdf8002392658f08be4c019741'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -93,10 +93,17 @@
+         raise RuntimeError('The exact whole-worker sources or SQL composition differ.')
+     predecessor = json.loads(snapshot(ROOT / prep['predecessor_preparation']['path'],
+         prep['predecessor_preparation']['sha256']))
+-    if ({name: item for name, item in prep['required_selected_modules'].items()
+-            if name != 'inference_pg_wait_sampler'} != predecessor['required_selected_modules']
++    before = predecessor['required_selected_modules']
++    after = prep['required_selected_modules']
++    changed = [name for name in before if after.get(name) != before[name]]
++    delta = product_basis['selection_delta']
++    if (set(before) != set(after) or changed != ['inference_dispatch_sources']
++            or set(delta) != {'inference_dispatch_sources'}
++            or delta['inference_dispatch_sources']['before'] != before['inference_dispatch_sources']
++            or delta['inference_dispatch_sources']['after'] != after['inference_dispatch_sources']
+             or sql_map != predecessor['schema_setup']
+-            or prep['source_bindings'] != predecessor['source_bindings']
++            or len(predecessor['source_bindings']) != 1
++            or product_basis['preserved_predecessor_binding'] != predecessor['source_bindings'][0]
+             or prep['test_ids'] != predecessor['test_ids']
+             or selection['wait_observer'] != prep['configuration']['wait_observer']
+             or selection['wait_observer'] != prep['instrument_contract']['wait_observer']):

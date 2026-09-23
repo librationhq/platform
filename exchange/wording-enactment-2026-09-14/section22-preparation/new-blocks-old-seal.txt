@@ -1,0 +1,12 @@
+• vision pin: ✓ intact
+• contract pin: ✓ intact
+• floors pin: ✓ intact
+• §22 seal: ✗ §22 HAS MOVED AWAY FROM THE FOUNDER'S SEAL
+    ~ .github/workflows/ai-code-gates.yml  CHANGED  sealed 8212386c316d8bd0be02624f3ffcf73579427ef9e9a42a3e90a760a7863cb906  ->  now 694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f
+  sealed manifest sha256: 631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983
+  computed              : ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a
+  THE LAWFUL MOTION: the founder re-seals this manifest in the SAME ACT
+  that lands the block change. Editing the block without re-sealing is
+  the fork this pin exists to refuse — and moving the pin to match a
+  change he did not seal is that same fork wearing the pin's clothes.
+• canonical set: ✓ all present

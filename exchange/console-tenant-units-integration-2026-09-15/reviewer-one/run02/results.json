@@ -1,0 +1,60 @@
+{
+  "run": 1,
+  "success": true,
+  "selected": [
+    "probe.FinalComposition.test_intake_delete_refusals_leave_frozen_restore_unit_usable"
+  ],
+  "ordinary_discovered": 134,
+  "ordinary_executed": 0,
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.523185417056084,
+  "input_count": 302,
+  "input_changes": [],
+  "unbound_repository_imports": [],
+  "owned_worker_absent": true,
+  "events": [
+    "fresh preflight passed:4319 absent;9820 loopback free; exact cached image",
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "label": "final-console-composition-review-one-20260915-4319-7b891e-run02",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "observations": [
+    {
+      "malformed_reporter": false,
+      "actual_sqlstate": "42501",
+      "performer_completed": 1,
+      "full_snapshot_unchanged": true,
+      "restore_http": 200,
+      "restore_claims": 1,
+      "duplicate_http": 409,
+      "freeze_survived_restore": true,
+      "lift_http": 200,
+      "backend": 980,
+      "signed_operator_urn": true,
+      "context_empty": true,
+      "advisory_locks": 0,
+      "extra_delete_grant": false
+    },
+    {
+      "malformed_reporter": true,
+      "actual_sqlstate": "42501",
+      "performer_completed": 0,
+      "full_snapshot_unchanged": true,
+      "restore_http": 200,
+      "restore_claims": 1,
+      "duplicate_http": 409,
+      "freeze_survived_restore": true,
+      "lift_http": 200,
+      "backend": 980,
+      "signed_operator_urn": true,
+      "context_empty": true,
+      "advisory_locks": 0,
+      "extra_delete_grant": false
+    }
+  ],
+  "scope": "One new independent method with two subcases on exact final65; historical127 clientpool. No DELETE grant added; no legacy Quarantine-owner qualification; no current migration/full oracle/landing qualification."
+}

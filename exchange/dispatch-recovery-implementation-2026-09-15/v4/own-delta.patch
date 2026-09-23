@@ -1,0 +1,138 @@
+--- a/packages/spine/notify/send.py
++++ b/packages/spine/notify/send.py
+@@ -126,6 +126,8 @@
+ import os
+ import uuid
+ from datetime import datetime, timezone
++
++from psycopg.errors import InvalidTextRepresentation
+ 
+ from packages.spine.notify.cascade import plan_channels
+ # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
+@@ -898,10 +900,15 @@
+         if (not harm_correction or captured['anchor_card_id'] != str(own_card)
+                 or captured['anchor_audience_idx'] != own_audience):
+             raise ApprovalRecordRefused('The correction notice no longer matches its approved obligation anchor.')
++    # Validate with the database parser used by the epoch query. Python's
++    # UUID parser also accepts spellings (for example URNs) PostgreSQL rejects.
++    # Roll back this pure parse before converting only its input error.
+     try:
+-        snapshot_id = str(uuid.UUID(artifact['snapshot_id']))
+-    except ValueError:
+-        raise ApprovalRecordRefused('The approved snapshot identity is not a UUID.') from None
++        with conn.transaction(), conn.cursor() as cur:
++            cur.execute('SELECT %s::uuid', (artifact['snapshot_id'],))
++            snapshot_id = str(cur.fetchone()[0])
++    except InvalidTextRepresentation:
++        raise ApprovalRecordRefused('The approved snapshot identity has an unsupported database UUID spelling.') from None
+     # Validate stored hash inputs before the hold checker passes snapshot_id
+     # to PostgreSQL. Every caller reaches the same current-epoch check here,
+     # before any delivery mutation or adapter call.
+--- a/packages/spine/tests/test_dispatch_record_isolation.py
++++ b/packages/spine/tests/test_dispatch_record_isolation.py
+@@ -100,7 +100,7 @@
+             (lambda a:a.update(artifact_format='fictional-unknown-format'),'format or origin is unavailable'),
+             (lambda a:a.update(artifact_format=compose.CORRECTION_FORMAT,correction_origin={}),
+              'requires its exact origin and target anchor'),
+-            (lambda a:a.update(snapshot_id='fictional-not-a-uuid'),'snapshot identity is not a UUID'),
++            (lambda a:a.update(snapshot_id='fictional-not-a-uuid'),'unsupported database UUID spelling'),
+         ]
+         bad=[(*self.stored_due(change),message) for change,message in cases]
+         before={notice:self.recovery_record(notice) for _,notice,_ in bad}
+@@ -169,3 +169,96 @@
+         self.assertEqual(errors,[],'A missing stored hash-input field is record-local; preserve refusal and independent recovery')
+         self.assertEqual(states,['acknowledged','acknowledged'])
+         self.assertEqual(debt_calls,2)
++
++    def test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery(self):
++        complete=self.authorized();send.run_send(self.conn,tenant_id=T,outbox_id=complete[2],claimant='fictional-complete',adapter=fixture.CheckedAdapter(self.conn))
++        fold_staging(self.conn,tenant_id=T)
++        self.assertEqual(self.snapshot(complete)[0],'executed')
++        captured={}
++        def urn(artifact):
++            captured['canonical']=artifact['snapshot_id']
++            artifact['snapshot_id']='urn:uuid:'+artifact['snapshot_id']
++            captured['raw']=artifact['snapshot_id']
++        bad=self.stored_due(urn);before=self.recovery_record(bad[1])
++        good=self.authorized();delivery=self.prepare(good)[0]
++        self.conn.execute("UPDATE spine.delivery_projections SET deferred_until=clock_timestamp()-interval '1 second' WHERE delivery_id=%s",(delivery[0],))
++        self.assertEqual(str(uuid.UUID(captured['raw'])),captured['canonical'])
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.impact_snapshots WHERE tenant_id=%s AND snapshot_id=%s',(T,captured['canonical'])).fetchone(),(1,))
++        adapter=fixture.CheckedAdapter(self.conn);resume_error=None
++        try:send.resume_send(self.conn,tenant_id=T,notice_id=bad[1],adapter=adapter)
++        except Exception as exc:resume_error={'type':type(exc).__name__,'detail':str(exc),'record_refusal':isinstance(exc,send.ApprovalRecordRefused)}
++        errors=[];states=[];results=[]
++        with patch.object(send,'dispatch_recovery_debt',wraps=send.dispatch_recovery_debt) as debt:
++            for _ in range(2):
++                try:results.append(_dispatch(self.conn,tenant_id=T,adapter=adapter,claimant='fictional-urn-worker'))
++                except Exception as exc:errors.append({'type':type(exc).__name__,'detail':str(exc)})
++                states.append(self.snapshot(complete)[0])
++            debt_calls=debt.call_count
++        prior_manual=self.snapshot(complete)[0]
++        manual=send._reconcile_dispatch_receipt(self.conn,tenant_id=T,outbox_id=complete[2])
++        obs={'python_uuid_accepts':True,'raw':captured['raw'],'canonical':captured['canonical'],
++             'resume_error':resume_error,'worker_errors':errors,'receipt_states_before_manual':states,
++             'debt_calls':debt_calls,'adapter_calls':adapter.sent,'good_delivery_state':self.conn.execute('SELECT state FROM spine.delivery_projections WHERE delivery_id=%s',(delivery[0],)).fetchone()[0],
++             'bad_record_unchanged':self.recovery_record(bad[1])==before,'manual_receipt':manual,
++             'receipt_state_after_manual':self.snapshot(complete)[0]}
++        observations.append(obs);print(json.dumps(obs),flush=True)
++        self.assertEqual(before,self.recovery_record(bad[1]))
++        self.assertEqual(errors,[],'A stored snapshot spelling must not abort independent worker recovery')
++        self.assertEqual(states,['acknowledged','acknowledged'])
++        self.assertEqual(debt_calls,2)
++        self.assertEqual(adapter.sent,[str(delivery[0])])
++
++
++class DatabaseUUIDSpelling(unittest.TestCase):
++    """Parser compatibility only; no adapter, activation or initial mint claim."""
++    @classmethod
++    def setUpClass(cls):
++        StoredApprovalRecovery.setUpClass()
++        cls.conn = StoredApprovalRecovery.conn
++        cls.ontology = StoredApprovalRecovery.ontology
++
++    @classmethod
++    def tearDownClass(cls):
++        StoredApprovalRecovery.tearDownClass()
++
++    setUp = StoredApprovalRecovery.setUp
++    stored_due = StoredApprovalRecovery.stored_due
++    recovery_record = StoredApprovalRecovery.recovery_record
++
++    def test_database_spellings_preserve_hashes_and_restore_idle_after_refusal(self):
++        spellings = [
++            ('canonical', lambda value: value, True),
++            ('uppercase', str.upper, True),
++            ('no hyphens', lambda value: value.replace('-', ''), True),
++            ('braced', lambda value: '{' + value + '}', True),
++            ('four digit groups', lambda value: '-'.join(
++                value.replace('-', '')[i:i + 4] for i in range(0, 32, 4)), True),
++            ('URN', lambda value: 'urn:uuid:' + value, False),
++            ('opening brace only', lambda value: '{' + value, False),
++            ('closing brace only', lambda value: value + '}', False),
++            ('double braces', lambda value: '{{' + value + '}}', False),
++        ]
++        for name, spelling, valid in spellings:
++            with self.subTest(spelling=name):
++                def change(artifact):
++                    artifact['snapshot_id'] = spelling(artifact['snapshot_id'])
++                card, notice = self.stored_due(change)
++                before = self.recovery_record(notice)
++                staged = self.conn.execute(
++                    'SELECT count(*) FROM spine.event_staging WHERE card_id=%s',
++                    (card,)).fetchone()
++                def drive():
++                    return send._drive_queued(self.conn, tenant_id=T,
++                        card_id=card, notice_id=notice, adapters={'sms': None})
++                if valid:
++                    self.assertEqual(drive()['unroutable'], 1)
++                else:
++                    with self.assertRaisesRegex(send.ApprovalRecordRefused,
++                                                'unsupported database UUID spelling'):
++                        drive()
++                self.assertEqual(self.conn.info.transaction_status,
++                                 fixture.psycopg.pq.TransactionStatus.IDLE)
++                self.assertEqual(self.recovery_record(notice), before)
++                self.assertEqual(self.conn.execute(
++                    'SELECT count(*) FROM spine.event_staging WHERE card_id=%s',
++                    (card,)).fetchone(), staged)

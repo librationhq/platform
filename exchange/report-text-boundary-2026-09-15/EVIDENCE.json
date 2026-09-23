@@ -1,0 +1,43 @@
+{
+  "status": "Prospective direct report API correction; two independent source/evidence approvals, no landing",
+  "files": {
+    "run.py": "e67da00d91201b3417feb8ab023984454d507b2b6f960418b5e47184d800e909",
+    "run-candidate.py": "b962003ec66007a77fb07642f356a96ce093e8782c3f3be3d286827cdf4d99c2",
+    "run01/inputs.json": "34ebc4544a0de816e3aa2b3695278eb5cd2f7686e50282bb8d0339c587317d46",
+    "run01/results.json": "cd275bd2639b8988079e478b5ec5e8dfbd01d1efa286ccd84d3f3bf1354ecdeb",
+    "run01-terminal.log": "f3a1253dbbcf92a57e87b0015a3bb6a7361c48ef2f52aba115355dcbb1651c65",
+    "candidate/manifest.json": "bf84add5cc6e9a93cf68a3a8fd3c1081bb47f230228deea8dae820aae5633ea2",
+    "candidate/validation.patch": "4465eff6f1291dd24a1731ecb9374b8dfdc48a767d9d4f80c8fa2c189a44ca90",
+    "candidate/files/packages/spine/api/app.py": "9f57029a040cdbacdac150387879c8d57b713e9d9e6e08dcd80a97bc3428764d",
+    "candidate-run01/inputs.json": "a42fdca434907b516a700dc8d9636e3d96f7ccdd645a9eb4c3b43fe1b2820b4f",
+    "candidate-run01/results.json": "1e38af71d297ebc9eba3684b3b29be2a3593a17c27162dd02c43576b77d9c5dc",
+    "candidate-run01-terminal.log": "330169c6632eb3798c341abb515c11b926c717497a3b76270f9a5a2994b72929",
+    "source-review/SOURCE-REVIEW.md": "d5e05cc337a806d824183418c27d39a9864a8a081dccf9e90564e33bc3b96bec",
+    "source-review/CANDIDATE-REVIEW.md": "32a9c8e9a0baf112d5937f08f60ac555bf6998b5348c3b02e5d0a7a464f65b39",
+    "reviewer-two/REVIEW.md": "32da9ab37af62453b57144e6335be96440abfe1eebc811990be54878f46f7d14"
+  },
+  "actual_root_requests": {
+    "baseline": {
+      "total": 5,
+      "http_500": 4,
+      "http_200": 1
+    },
+    "candidate": {
+      "total": 8,
+      "http_422": 5,
+      "http_200": 3
+    }
+  },
+  "root_reverified_inputs": {
+    "baseline": 310,
+    "candidate": 311
+  },
+  "independent_runtime_cases": 0,
+  "limitations": [
+    "Historical130 fixture, not current gapless migrations or full oracle",
+    "Direct POST /api/reports only; mounted root-path qualification remains conditional",
+    "No source mutation in live product and no committed test-before-cure history",
+    "No claim for non-HTTP adapters, all Unicode, native browser/AT, human response, provider or whole-backend acceptance",
+    "Other known backend refusal and service-stopped tasks remain open"
+  ]
+}

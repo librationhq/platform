@@ -1,0 +1,31 @@
+{
+  "scope": "Prospective T2 source composition; no target import/execution/canonical edit/landing",
+  "inputs": {
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/worker.py": "72281c09e72bfc557cd9c6ad8d12dcc8ca2bdf35b1933d551f015b0c76f63244",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate03/worker.py": "c0941fd7aec81fb741b64389eb386755214d247ec6fefcc9bbafd8c32127f219",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate03/ratify.py": "80d372bd03f02376a95f19d6b8b142bcf97ba9628fb0301464fd02df649ddf9b",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate03/schema.sql": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/walk.py": "8b6be090cb532d570c21ec680e1fd6a80035fa8b20b8ff36b35e1202f97e5a07",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/pipeline.py": "d689c83f7755dfb2933287421a6637d8f34354df8b82d5d5fc648a3166c49f76",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-review-four/SOURCE-REVIEW.md": "7d35bdcd4603ffb5442d5e64a369216d981ff878b0cc11854792550146552e80"
+  },
+  "outputs": {
+    "worker.py": "2ec86f44b786051e591ab21f4e1181d86357d0805eefabfeeef70655554993af",
+    "worker.py.patch": "7d2cc75df01dfe89160d739e81cc6d16484c345fe5f6707b58d7f8e4363c6b4d"
+  },
+  "composition": {
+    "base": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/worker.py",
+    "retained_base_functions": 26,
+    "replaced_from_retention": [
+      "_ratified_claims",
+      "_route_ratified"
+    ],
+    "added_from_retention": "_declares_named_human",
+    "constant_replacement": [
+      "_RATIFICATION_UNPUBLISHED_SQL",
+      "_RATIFICATION_LATEST_SQL"
+    ],
+    "only_extra_change": "Narrow unsupported linear server-cost comment; AST unchanged",
+    "not_carried": "Obsolete _assess_and_draft_owned from retention predecessor; base machine path has atomic tail"
+  }
+}

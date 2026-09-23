@@ -1,0 +1,13 @@
+{
+  "packages/spine/notify/dispatch.py": {
+    "same_bytes": true,
+    "current": "e5a3f61d7ce0159a352c805cf11941c29ca69174693a2910e86380e07287daea",
+    "measured": "e5a3f61d7ce0159a352c805cf11941c29ca69174693a2910e86380e07287daea"
+  },
+  "packages/spine/notify/send.py": {
+    "_begin_delivery": true,
+    "_drive_queued": true,
+    "_move": true,
+    "run_send": true
+  }
+}

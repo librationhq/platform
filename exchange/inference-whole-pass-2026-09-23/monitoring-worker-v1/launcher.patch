@@ -1,0 +1,133 @@
+--- exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic-v4/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/monitoring-worker-v1/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED exact-identity observer diagnostic; source, assertions and clocks unchanged."""
++"""DISABLED one-method selective monitoring; source08, test body and clocks unchanged."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'd58297c19fc664de4ed4cf30e63d81578a98b490f862c4b93ba4cf738cfd2169'
++SELECTION_SHA = '34ea7bb2967b7b750517f52fc4acf81bcca7b84d2e0f87c0ff98b6dd81bbf877'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -74,7 +74,7 @@
+         '015cb243f027bd177fae532e11388edfc7727be8886228c2e62b819330501efc'))
+     products = product_basis['selected_product_modules']
+     extras = {'ratification_fixture_v3','inference_ordered_wire',
+-        'inference_whole_pass_contracts','inference_whole_pass_wire','inference_whole_cleanup_contracts'}
++        'inference_whole_pass_contracts','inference_whole_pass_wire','inference_selective_monitor'}
+     sql_map = prep['schema_setup']
+     fixture = next(item for item in sql_map if item['path'] ==
+         'exchange/inference-whole-pass-2026-09-23/tests/fixture.sql')
+@@ -94,14 +94,14 @@
+     if selection['diagnostic_test_ids'] != ['inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once']:
+         raise RuntimeError('The exact single unchanged diagnostic method differs.')
+     if (len(imports) != 81 or len(sql) != 160 or prep['module_count'] != 81
+-            or prep['schema_count'] != 160 or len(prep['test_ids']) != 28 or prep['method_count'] != 28
+-            or len(set(prep['test_ids'])) != 28
++            or prep['schema_count'] != 160 or len(prep['test_ids']) != 1 or prep['method_count'] != 1
++            or len(set(prep['test_ids'])) != 1
+             or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+             or selection['test_module'] != 'inference_whole_pass_contracts'
+-            or selection['test_modules'] != ['inference_whole_pass_contracts','inference_whole_cleanup_contracts']
++            or selection['test_modules'] != ['inference_whole_pass_contracts']
+             or selection['port'] != prep['configuration']['port'] or selection['port'] != 9878
+             or selection['expected_sql_count'] != 160
+             or selection['http_port'] != 9890 or selection['relay_port'] != 9891
+@@ -198,7 +198,7 @@
+ 
+ def child(runner_sha, prerequisite_sha, port):
+     record = {'passed': False, 'forbidden_calls': [], 'audit_refusals': []}
+-    helper = check = guard = None
++    helper = check = guard = monitor = None
+     items, threads_before = [], None
+     started = time.monotonic()
+     try:
+@@ -363,15 +363,38 @@
+                         record['diagnostic_errors'].append(type(exc).__name__)
+                 raise
+         guard = diagnostic_guard
+-        guard_code = guard.__code__
+-        record['call_guard_origin'] = {'filename': guard_code.co_filename,
+-            'first_line': guard_code.co_firstlineno, 'runner_sha256': runner_sha,
+-            'mechanism': 'outer profile; test profile must chain this exact callable first'}
+-        sys.setprofile(guard); threading.setprofile(guard)
++        adapter = sys.modules['inference_selective_monitor']
++        fixture_codes = {fn.__code__: fn.__module__ + '.' + fn.__qualname__ for fn in
++            (pipeline._seal_pipeline, pipeline._start_pass, pipeline.run_pipeline,
++             sys.modules['packages.spine.walk'].understand_route_and_draft,
++             pipeline._land_the_card, composition._Flight.admit,
++             composition.dispatch_fictional_attempt)}
++        local_forbidden = {fn.__code__: fn.__module__ + '.' + fn.__qualname__ for fn in
++            (worker.beat, worker.main, worker.run_forever, worker._dispatch, worker._seal,
++             fold.fold_staging, anchor.checkpoint_card, anchor.checkpoint_tenant,
++             router.build_call, provider.make_anthropic_call, provider.make_openai_compat_call,
++             pipeline._spawn, pipeline._run_step, pipeline.ProviderHealth.__init__)}
++        for key, inventory in (('fixture_observed_code_identities', fixture_codes),
++                ('fixture_forbidden_code_identities', local_forbidden),
++                ('diagnostic_code_identities', diagnostic_codes)):
++            if sorted(inventory.values()) != sorted(contract[key]):
++                raise RuntimeError('The exact selective monitoring code inventory differs: ' + key)
++        fault_function = sys.modules['packages.spine.understand.runs'].record_owned_step
++        if fault_function.__module__ + '.' + fault_function.__qualname__ != contract['fault_code_identity']:
++            raise RuntimeError('The exact SQL exception observation code differs.')
++        monitor = adapter.SelectiveMonitor(record=record, outer_codes=forbidden,
++            outer_guard=forbidden_guard, diagnostic_codes=diagnostic_codes, diagnostic=guard,
++            fixture_codes=fixture_codes, fixture_forbidden=local_forbidden,
++            fault_code=fault_function.__code__)
++        record['call_guard_origin'] = {'mechanism': 'owned CPython local monitoring, no legacy profile/trace',
++            'adapter': selection['imports']['inference_selective_monitor'],
++            'runner_sha256': runner_sha, 'outer_forbidden_count': len(forbidden),
++            'fixture_forbidden_count': len(local_forbidden), 'fixture_observed_count': len(fixture_codes),
++            'diagnostic_count': len(diagnostic_codes)}
+         record['forbidden_code_identities'] = sorted(forbidden.values())
+         test.configure(admin_dsn=f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+             app_dsn=f"postgresql://{selection['app_username']}:{selection['app_password']}@127.0.0.1:{port}/postgres?connect_timeout=3",
+-            instrument_profile_guard=guard)
++            instrument_monitor=monitor)
+         suite = unittest.TestSuite(test.WholePassContracts(identity.rsplit('.',1)[1])
+             for identity in selection['diagnostic_test_ids'])
+         def ids(value):
+@@ -398,12 +421,17 @@
+             record['threads_after_cleanup'] = [{'name': t.name, 'alive': t.is_alive(), 'daemon': t.daemon}
+                 for t in sorted(observed, key=lambda t: (t.name, t.ident or 0))]
+             record['unexpected_live_threads'] = [t.name for t in threading.enumerate() if t not in threads_before]
+-            record['call_guard_intact_through_cleanup'] = guard is not None and sys.getprofile() is guard and threading.getprofile() is guard and guard.__code__ is guard_code
+-            record['test_profiles_restored'] = sys.getprofile() is guard and threading.getprofile() is guard and sys.gettrace() is None and threading.gettrace() is None
+-            if guard is not None:
+-                sys.setprofile(None); threading.setprofile(None)
++            try:
++                record['monitoring_intact_through_cleanup'] = monitor is not None and monitor.assert_intact()
++            except BaseException as exc:
++                record['monitoring_integrity_error'] = type(exc).__name__
++                record['monitoring_intact_through_cleanup'] = False
++            record['legacy_observers_absent'] = all(value is None for value in
++                (sys.getprofile(), threading.getprofile(), sys.gettrace(), threading.gettrace()))
++            record['monitoring_removed'] = monitor is not None and monitor.close()
+             record['passed'] = bool(record['passed'] and not record['unexpected_live_threads']
+-                and record['call_guard_intact_through_cleanup'] and record['test_profiles_restored'])
++                and record['monitoring_intact_through_cleanup'] and record['legacy_observers_absent']
++                and record['monitoring_removed'])
+         if check is not None:
+             try:
+                 helper.load_manifest(PREFLIGHT_SHA, RUNTIME_SHA)
+@@ -428,7 +456,10 @@
+         record['passed'] = bool(record['passed'] and not record['runtime_drift'] and not record['input_drift']
+             and not record['cache_created'] and not record['forbidden_calls'] and not record['audit_refusals']
+             and not record.get('diagnostic_errors', ['observer unavailable'])
+-            and not record.get('diagnostic_overflow', True))
++            and not record.get('diagnostic_overflow', True)
++            and not record.get('monitoring', {}).get('errors', ['monitor unavailable'])
++            and record.get('monitoring', {}).get('fixture_sessions') == 2
++            and record.get('monitoring', {}).get('fixture_sessions_closed') == 2)
+         record['elapsed_seconds'] = time.monotonic() - started
+         (OUTPUT / 'child-results.json').write_text(json.dumps(record, indent=2) + '\n')
+     return 0 if record['passed'] else 1

@@ -1,0 +1,104 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/tests/test_instruction_owner_independent.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/tests02/test_instruction_owner_independent.py
+@@ -26,6 +26,7 @@
+ from packages.spine.notify.compose import record_approval
+ from packages.spine.notify.templates import render_body
+ from packages.spine.tenancy import tenant_transaction
++from packages.spine import tenancy
+ 
+ TENANT = "00000000-0000-4000-8000-000000000001"
+ RELEASE = "instruction-owner-fixture/v1"
+@@ -410,3 +411,93 @@
+         self.assertEqual(response.json()["detail"], "Fictional instruction commit refusal")
+         self.assertEqual(self._stored(notice), LINE)
+         self.assertEqual(self._rendered(notice), rendered)
++
++    def test_real_tenant_guard_failure_is_not_an_instruction_refusal(self):
++        # Classification injection only: corrupt LOCAL context at the renderer
++        # boundary, then let the unchanged actual renderer/guard diagnose it.
++        notice = self._drafted()
++        self._login()
++        response = self._post(notice, line=LINE)
++        self.assertEqual(response.status_code, 200, response.text)
++        before = self._rendered(notice)
++        replacement = "Use the Cadwell Commons entrance."
++        actual_render = console_api.render_body
++        self.assertIs(actual_render, render_body)
++        self.assertIs(console_api.TenantContextError, tenancy.TenantContextError)
++        self.assertIs(actual_render.__globals__["assert_session_tenant"],
++                      tenancy.assert_session_tenant)
++        observed = {}
++
++        def corrupt_context_then_render(conn, *, tenant_id, notice_id):
++            with conn.cursor() as cur:
++                tenancy.assert_tenant_transaction(cur, tenant_id)
++            observed["line_inside_writer"] = conn.execute(
++                "SELECT instruction FROM spine.notices WHERE tenant_id=%s AND notice_id=%s",
++                (tenant_id, notice_id)).fetchone()[0]
++            # A valid UUID for another fictional campus avoids a DB exception:
++            # this must exercise the typed guard, independently of cause rules.
++            conn.execute("SELECT set_config('app.tenant_id',%s,true)",
++                         ("00000000-0000-4000-8000-000000000002",))
++            try:
++                return actual_render(conn, tenant_id=tenant_id, notice_id=notice_id)
++            except tenancy.TenantContextError as error:
++                observed["guard_error"] = error
++                raise
++
++        with patch.object(console_api, "render_body", corrupt_context_then_render):
++            with self.assertRaises(tenancy.TenantContextError) as captured:
++                self._post(notice, line=replacement)
++        self.assertEqual(observed["line_inside_writer"], replacement)
++        self.assertIs(type(captured.exception), tenancy.TenantContextError)
++        self.assertIs(captured.exception, observed["guard_error"])
++        self.assertIsNone(captured.exception.__cause__)
++        self.assertEqual(self._stored(notice), LINE)
++        self.assertEqual(self._rendered(notice), before)
++        # Same real cookie remains valid after the failed request; neither
++        # disabling identity nor leaving broken outer context explains failure.
++        recovered = self._post(notice, line=replacement)
++        self.assertEqual(recovered.status_code, 200, recovered.text)
++        self.assertEqual(recovered.json()["typed_by"], SEAT)
++        self.assertEqual(self._stored(notice), replacement)
++
++    def test_real_sql_error_direct_cause_is_not_an_instruction_refusal(self):
++        # Actual PostgreSQL fault, EXPLICITLY fixture-authored ValueError
++        # wrapper. This is not a claim that canonical render_body wraps it.
++        notice = self._drafted()
++        self._login()
++        response = self._post(notice, line=LINE)
++        self.assertEqual(response.status_code, 200, response.text)
++        before = self._rendered(notice)
++        replacement = "Use the Cadwell Commons entrance."
++        observed = {}
++
++        def real_sql_fault_with_fixture_wrapper(conn, *, tenant_id, notice_id):
++            with conn.cursor() as cur:
++                tenancy.assert_tenant_transaction(cur, tenant_id)
++            observed["line_inside_writer"] = conn.execute(
++                "SELECT instruction FROM spine.notices WHERE tenant_id=%s AND notice_id=%s",
++                (tenant_id, notice_id)).fetchone()[0]
++            try:
++                conn.execute("SELECT 1 / 0")
++            except psycopg.Error as error:
++                observed["database_error"] = error
++                wrapper = ValueError("Fictional renderer dependency wrapper.")
++                observed["wrapper"] = wrapper
++                raise wrapper from error
++            raise AssertionError("The real PostgreSQL division fault did not occur.")
++
++        with patch.object(console_api, "render_body", real_sql_fault_with_fixture_wrapper):
++            with self.assertRaises(ValueError) as captured:
++                self._post(notice, line=replacement)
++        self.assertEqual(observed["line_inside_writer"], replacement)
++        self.assertIs(type(captured.exception), ValueError)
++        self.assertIs(captured.exception, observed["wrapper"])
++        self.assertIs(captured.exception.__cause__, observed["database_error"])
++        self.assertIsInstance(captured.exception.__cause__, psycopg.errors.DivisionByZero)
++        self.assertEqual(captured.exception.__cause__.sqlstate, "22012")
++        self.assertEqual(self._stored(notice), LINE)
++        self.assertEqual(self._rendered(notice), before)
++        recovered = self._post(notice, line=replacement)
++        self.assertEqual(recovered.status_code, 200, recovered.text)
++        self.assertEqual(recovered.json()["typed_by"], SEAT)
++        self.assertEqual(self._stored(notice), replacement)

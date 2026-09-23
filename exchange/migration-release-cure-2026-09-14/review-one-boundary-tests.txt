@@ -1,0 +1,52 @@
+test_review_cr_comment_boundary (__main__.ReviewBoundary.test_review_cr_comment_boundary) ... test_review_cr_comment_boundary normal exit 3
+FAIL
+test_review_empty_ledger (__main__.ReviewBoundary.test_review_empty_ledger) ... test_review_empty_ledger normal exit 3
+ok
+test_review_missing_ledger (__main__.ReviewBoundary.test_review_missing_ledger) ... test_review_missing_ledger normal exit 3
+ok
+test_review_wrong_self_record (__main__.ReviewBoundary.test_review_wrong_self_record) ... test_review_wrong_self_record normal exit 3
+ok
+test_review_reset_string_mode (__main__.ReviewBoundary.test_review_reset_string_mode) ... test_review_reset_string_mode normal exit 3
+FAIL
+test_review_encoding (__main__.ReviewBoundary.test_review_encoding) ... test_review_encoding normal exit 0
+FAIL
+test_review_connection_failure (__main__.ReviewBoundary.test_review_connection_failure) ... test_review_connection_failure normal exit 2
+ok
+
+======================================================================
+FAIL: test_review_cr_comment_boundary (__main__.ReviewBoundary.test_review_cr_comment_boundary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/review-one-probes.py", line 15, in test_review_cr_comment_boundary
+    self.assertEqual(remaining,'f','unsupported transaction boundary must refuse before effects can commit')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 't' != 'f'
+- t
++ f
+ : unsupported transaction boundary must refuse before effects can commit
+
+======================================================================
+FAIL: test_review_reset_string_mode (__main__.ReviewBoundary.test_review_reset_string_mode)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/review-one-probes.py", line 45, in test_review_reset_string_mode
+    self.assertEqual(remaining,'f','reset parsing mode must not allow an undetected internal COMMIT')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 't' != 'f'
+- t
++ f
+ : reset parsing mode must not allow an undetected internal COMMIT
+
+======================================================================
+FAIL: test_review_encoding (__main__.ReviewBoundary.test_review_encoding)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/review-one-probes.py", line 52, in test_review_encoding
+    self.assertTrue(result['returncode']!=0 or value=='café','accepted UTF-8 source must not silently store different text')
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : accepted UTF-8 source must not silently store different text
+
+----------------------------------------------------------------------
+Ran 7 tests in 3.362s
+
+FAILED (failures=3)

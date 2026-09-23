@@ -1,0 +1,46 @@
+{
+  "date": "2026-09-15",
+  "verdict": "ACCEPT bounded semantic-preserving elimination of per-delivery evidence rescan; not uniform speed/SLO approval",
+  "first_run": {
+    "passed": 9,
+    "failed": 1,
+    "failure": "paused-fold boundary not reached after reviewer history-heavy fixture contamination"
+  },
+  "fresh_isolated_fold_rerun": {
+    "passed": 1,
+    "failed": 0
+  },
+  "distinct_methods_with_passing_evidence": 10,
+  "performance_profiles": 4,
+  "unchanged_UI_or_TS_rerun": false,
+  "cleanup": {
+    "worker": 4299,
+    "label": "suppression-v2-review-one-2026-09-15",
+    "created": 2,
+    "removed_with_volumes": 2,
+    "final_absent": true
+  },
+  "actual_inputs_rechecked": 208,
+  "frozen_manifest_overlap": 204,
+  "artifact_hashes": {
+    "independent-review.md": "b758a3f5e859aa09ac0e2cce85963719c50d6320290a9a3878027712307871cc",
+    "source-verification.json": "82c12663b5496c4f3515329306f957253e6597f4104659802abeeb7564fa6026",
+    "prepare.py": "4cf14caae7e6c5897ef93fa01d91e7d72ffa3e690097f467757ece196e26a463",
+    "pg_probe.py": "207d343ed15d8e69e4218a1c6667ab426ab41be982ffe05a9e11701514df9f0d",
+    "pg_fold_recheck.py": "4815982fe92cdedfe57f34645180949ebb8c2c8462f45b4011c95b88324627ae",
+    "pg-tests.txt": "299190b52e4af054ab3f7562eeea1aa0eb723f663c77230b3af3373399d74bb9",
+    "pg-candidate.txt": "f0dd235eafc41eb7f8967c70799bd73ed8b6563379996d1bd8eab4e09a6b42d6",
+    "pg-results.json": "13f2963d1a8d5703148a746bd7d8f82a426ae02d20af620a92099cfcaf569f6f",
+    "pg-fold-recheck.txt": "946a340f741fe374985a1022e8ef6b4744fdc3327e84eb4ea22f29c671cd600f",
+    "pg-fold-results.json": "6d4510836f2a164b57ce2c5ba14f7583d52dae02361079dd97f3169c42ebe170",
+    "harness-notes.txt": "0d81125a29e689b74f3b1adb137885d10ad60b043c75d3bc64f2b8cf74515c45",
+    "plan-v1-1536-9216-endpoint_suppressed.json": "b38b42041d8754d58fc792fde884d17a9bbe27c957cccf47390f0e7105d98a1f",
+    "plan-v1-32-32768-endpoint_suppressed.json": "26d877c92b332900b3f4ab4e68927755a2d69f04ae08dad0088b2b826f5b7642",
+    "plan-v1-384-2304-endpoint_suppressed.json": "c09c124129219cc6deccc8fee22ea7e9b9e6d928140f554c1b8cb4b3c5e11ecf",
+    "plan-v1-6144-24576-queued.json": "f014487a5c9c00e583710dde7018ce782c3672cb6835610a22b690fe8b49892c",
+    "plan-v2-1536-9216-endpoint_suppressed.json": "e5a88d5a0488a8f6097699d870eac4baa924d27ad4fea7333441857c9944d22d",
+    "plan-v2-32-32768-endpoint_suppressed.json": "1703f1d406665bab7acc30457a764c5f5a4e02c72c8822b282c75bdea84e52c2",
+    "plan-v2-384-2304-endpoint_suppressed.json": "643aa366946ebfbed512084807a2d9b48544c7bd521efc2258471d9d66ee2759",
+    "plan-v2-6144-24576-queued.json": "25396ce9e4eb1bd0a6356449716305c179d6907a8c8263fdf9f197d20afda1d3"
+  }
+}

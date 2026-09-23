@@ -1,0 +1,11 @@
+# Retained component regression: confirmed admission SQL correction
+
+2026-09-23. T0/off-cliff preparation only. The four earlier preparations and bindings remain preserved. The actual regression-v4 run was RED before the intended timing discriminators, and its separate one-case diagnostic exposed SQLSTATE `55000`: the pre-loop table alias `x` collided with an unassigned PL/pgSQL record. Neither run is qualification.
+
+This successor selects whole-pass `BINDINGS-v5.json`, SHA-256 `42e81634d295d9f340ca1b2fdee6c0ce1b7ed26105f039f51d538d25190d1317`. Its sole selected executable change is SQL entry 153 (one-based): `candidate05/schema.sql`, SHA-256 `a0e5ab0e2e9c90816fbae890a6267a7908c2f494bbcffc8d5268410f5f5b8e25`. The exact diff renames that table alias and its four references to `accepted_result`; the actual loop record and all other schema bytes remain unchanged. This replaces the extension at its existing slot rather than applying both versions.
+
+All 48 module references, four empty modules, 37 test IDs and test bytes, the first 152 SQL inputs, final ordinary grants, configuration, runtime and instrument contract are identical to regression-v4. The original ordered selection still differs in the same eight product aliases and one disclosed additive-column test alias. No card-state change or weaker guard is selected. The earlier received-state hypothesis was disproved: the selected fixture's inherited `new_card` already inserts `understanding`.
+
+Source review is pending. The separate typed `CompletionUnavailable` conversion question remains outside this narrow cure. Unchanged Python selection preserves the previously checked 238 absolute and two relative internal from-symbols; product clocks stay 6/30 and instrument bounds 300/420. All whole-pass journeys and lifecycle, diagnostic, usable-decimal and platform/activation acceptance remain separate obligations.
+
+Independent exact source review, regression selection review, finite instrument review and root enabling authorization must precede execution. This preparation performs only isolated standard-library file/hash/AST inspection. No target import, SQL, test, Docker, Git, canon, provider, production or parked-package action was performed.

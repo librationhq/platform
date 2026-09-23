@@ -1,0 +1,558 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker=4289; baseline=False
+test_actual_stale_open_and_terminal_both_orders (packages.spine.tests.test_terminal_holds.Storage.test_actual_stale_open_and_terminal_both_orders) ... ok
+test_actual_stale_resolution_then_terminal_and_no_child_lock_wait (packages.spine.tests.test_terminal_holds.Storage.test_actual_stale_resolution_then_terminal_and_no_child_lock_wait) ... FAIL
+test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) ... ok
+test_app_role_clean_write_and_cross_tenant_child_refusal (packages.spine.tests.test_terminal_holds.Storage.test_app_role_clean_write_and_cross_tenant_child_refusal) ... ok
+test_app_role_reads_real_obligations_and_rejects_missing_visibility (packages.spine.tests.test_terminal_holds.Storage.test_app_role_reads_real_obligations_and_rejects_missing_visibility) ... ok
+test_bad_final_rows_roll_back_event_approval_and_delivery (packages.spine.tests.test_terminal_holds.Storage.test_bad_final_rows_roll_back_event_approval_and_delivery) ... ok
+test_child_relocation_validates_both_parents (packages.spine.tests.test_terminal_holds.Storage.test_child_relocation_validates_both_parents) ... ok
+test_child_wins_then_terminal_sees_fresh_committed_hold (packages.spine.tests.test_terminal_holds.Storage.test_child_wins_then_terminal_sees_fresh_committed_hold) ... ok
+test_disjoint_cards_do_not_share_parent_gate (packages.spine.tests.test_terminal_holds.Storage.test_disjoint_cards_do_not_share_parent_gate) ... ok
+test_final_rows_not_obsolete_trigger_images (packages.spine.tests.test_terminal_holds.Storage.test_final_rows_not_obsolete_trigger_images) ... ok
+test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) ... ok
+test_i6_active_only_preserves_reopened_correction_and_pending_scope (packages.spine.tests.test_terminal_holds.Storage.test_i6_active_only_preserves_reopened_correction_and_pending_scope) ... ok
+test_immediate_constraints_refuse_transient_bad_state_but_allow_good_final (packages.spine.tests.test_terminal_holds.Storage.test_immediate_constraints_refuse_transient_bad_state_but_allow_good_final) ... ok
+test_legacy_preflight_refuses_without_rewriting_then_clean_install (packages.spine.tests.test_terminal_holds.Storage.test_legacy_preflight_refuses_without_rewriting_then_clean_install) ... ok
+test_non_read_committed_refuses_even_currently_clean (packages.spine.tests.test_terminal_holds.Storage.test_non_read_committed_refuses_even_currently_clean) ... ok
+test_parent_gate_never_waits_on_locked_child_to_evaluate (packages.spine.tests.test_terminal_holds.Storage.test_parent_gate_never_waits_on_locked_child_to_evaluate) ... ok
+test_real_discharge_and_ending_win_before_terminal_recheck (packages.spine.tests.test_terminal_holds.Storage.test_real_discharge_and_ending_win_before_terminal_recheck) ... ok
+test_replica_mode_cannot_bypass_and_no_when_filter (packages.spine.tests.test_terminal_holds.Storage.test_replica_mode_cannot_bypass_and_no_when_filter) ... ok
+test_resting_notices_zero_and_ended_audiences_are_legal (packages.spine.tests.test_terminal_holds.Storage.test_resting_notices_zero_and_ended_audiences_are_legal) ... ok
+test_sorted_multicard_set_before_writes (packages.spine.tests.test_terminal_holds.Storage.test_sorted_multicard_set_before_writes) ... ok
+test_task_rows_are_not_a_new_i5_predicate (packages.spine.tests.test_terminal_holds.Storage.test_task_rows_are_not_a_new_i5_predicate) ... ok
+test_terminal_first_refuses_existing_hold_then_real_release_proceeds (packages.spine.tests.test_terminal_holds.Storage.test_terminal_first_refuses_existing_hold_then_real_release_proceeds) ... ok
+test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) ... ok
+test_terminal_wins_then_child_commit_refuses_after_wait (packages.spine.tests.test_terminal_holds.Storage.test_terminal_wins_then_child_commit_refuses_after_wait) ... ok
+test_two_existing_fk_holders_serialize_without_upgrade_deadlock (packages.spine.tests.test_terminal_holds.Storage.test_two_existing_fk_holders_serialize_without_upgrade_deadlock) ... ok
+test_changed_parent_axes_invalidate_old_holds_review (packages.spine.tests.test_terminal_holds.ReviewLocks.test_changed_parent_axes_invalidate_old_holds_review) ... ok
+test_new_parent_wait_precedes_holds_session_check (packages.spine.tests.test_terminal_holds.ReviewLocks.test_new_parent_wait_precedes_holds_session_check) ... ok
+test_approval_over_terminal_refuses_at_commit_without_success_receipt (packages.spine.tests.test_terminal_holds.NoticeLocks.test_approval_over_terminal_refuses_at_commit_without_success_receipt) ... ERROR
+test_new_parent_gate_precedes_approval_and_refusal_cookie_check (packages.spine.tests.test_terminal_holds.NoticeLocks.test_new_parent_gate_precedes_approval_and_refusal_cookie_check) ... ok
+test_new_parent_state_is_bound_for_both_notice_acts (packages.spine.tests.test_terminal_holds.NoticeLocks.test_new_parent_state_is_bound_for_both_notice_acts) ... ok
+test_terminal_refusal_still_available_without_new_approval_prerequisite (packages.spine.tests.test_terminal_holds.NoticeLocks.test_terminal_refusal_still_available_without_new_approval_prerequisite) ... ok
+test_changed_actor_disabled_actor_and_valid_wait_control (packages.spine.tests.test_holds_review.HoldsReview.test_changed_actor_disabled_actor_and_valid_wait_control) ... ERROR
+test_changed_target_after_wait_does_not_mask_expired_session (packages.spine.tests.test_holds_review.HoldsReview.test_changed_target_after_wait_does_not_mask_expired_session) ... ERROR
+test_committed_insert_during_parent_wait_invalidates_review (packages.spine.tests.test_holds_review.HoldsReview.test_committed_insert_during_parent_wait_invalidates_review) ... ERROR
+test_configured_uuid_spelling_is_exact_actor_identity (packages.spine.tests.test_holds_review.HoldsReview.test_configured_uuid_spelling_is_exact_actor_identity) ... ERROR
+test_direct_helper_requires_transaction_and_preserves_unique_open_dedup (packages.spine.tests.test_holds_review.HoldsReview.test_direct_helper_requires_transaction_and_preserves_unique_open_dedup) ... ERROR
+test_direct_resolution_refuses_new_membership_after_parent_wait (packages.spine.tests.test_holds_review.HoldsReview.test_direct_resolution_refuses_new_membership_after_parent_wait) ... ERROR
+test_direct_two_task_resolvers_clear_after_the_last_closure (packages.spine.tests.test_holds_review.HoldsReview.test_direct_two_task_resolvers_clear_after_the_last_closure) ... ERROR
+test_discharge_preparation_itself_refuses_every_in_flight_state (packages.spine.tests.test_holds_review.HoldsReview.test_discharge_preparation_itself_refuses_every_in_flight_state) ... ERROR
+test_exact_reason_target_and_commitment_binding (packages.spine.tests.test_holds_review.HoldsReview.test_exact_reason_target_and_commitment_binding) ... ERROR
+test_existing_terminal_advisory_hold_witness_remains_explicit (packages.spine.tests.test_holds_review.HoldsReview.test_existing_terminal_advisory_hold_witness_remains_explicit) ... ERROR
+test_expiry_after_delivery_lock_and_material_notice_audience_changes (packages.spine.tests.test_holds_review.HoldsReview.test_expiry_after_delivery_lock_and_material_notice_audience_changes) ... ERROR
+test_flat_misses_cookieless_and_extra_identity_are_refused (packages.spine.tests.test_holds_review.HoldsReview.test_flat_misses_cookieless_and_extra_identity_are_refused) ... ERROR
+test_full_actor_and_key_changes_refuse_old_review (packages.spine.tests.test_holds_review.HoldsReview.test_full_actor_and_key_changes_refuse_old_review) ... ERROR
+test_notice_queued_set_binding_started_rows_and_atomic_events (packages.spine.tests.test_holds_review.HoldsReview.test_notice_queued_set_binding_started_rows_and_atomic_events) ... ERROR
+test_parent_update_lock_fences_later_insert_until_our_commit (packages.spine.tests.test_holds_review.HoldsReview.test_parent_update_lock_fences_later_insert_until_our_commit) ... ERROR
+test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) ... ERROR
+test_reason_only_can_no_longer_discharge (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_discharge) ... ERROR
+test_reason_only_can_no_longer_end_notice (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_end_notice) ... ERROR
+test_reason_only_can_no_longer_resolve_task (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_resolve_task) ... ERROR
+test_reason_predicates_and_recorded_python_representation (packages.spine.tests.test_holds_review.HoldsReview.test_reason_predicates_and_recorded_python_representation) ... ERROR
+test_result_mismatch_rolls_back_state_event_and_delivery_changes (packages.spine.tests.test_holds_review.HoldsReview.test_result_mismatch_rolls_back_state_event_and_delivery_changes) ... ERROR
+test_returned_stage_identifies_actual_insert_despite_prior_matching_stage (packages.spine.tests.test_holds_review.HoldsReview.test_returned_stage_identifies_actual_insert_despite_prior_matching_stage) ... ERROR
+test_same_target_concurrent_confirmations_record_only_one_act (packages.spine.tests.test_holds_review.HoldsReview.test_same_target_concurrent_confirmations_record_only_one_act) ... ERROR
+test_session_expiry_after_every_business_and_directory_lock (packages.spine.tests.test_holds_review.HoldsReview.test_session_expiry_after_every_business_and_directory_lock) ... ERROR
+test_supported_internal_open_waits_without_cycle_and_preserves_new_debt (packages.spine.tests.test_holds_review.HoldsReview.test_supported_internal_open_waits_without_cycle_and_preserves_new_debt) ... ERROR
+test_supported_open_started_first_finishes_then_direct_resolution_refuses_changed_set (packages.spine.tests.test_holds_review.HoldsReview.test_supported_open_started_first_finishes_then_direct_resolution_refuses_changed_set) ... ERROR
+test_task_secondary_set_and_cardless_results (packages.spine.tests.test_holds_review.HoldsReview.test_task_secondary_set_and_cardless_results) ... ERROR
+test_two_task_reviews_refuse_changed_secondary_state_then_finish (packages.spine.tests.test_holds_review.HoldsReview.test_two_task_reviews_refuse_changed_secondary_state_then_finish) ... ERROR
+test_unsupported_repeatable_read_refuses_without_mutation (packages.spine.tests.test_holds_review.HoldsReview.test_unsupported_repeatable_read_refuses_without_mutation) ... ERROR
+test_absent_campus_switch_is_serialized_against_first_freeze_insert (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_absent_campus_switch_is_serialized_against_first_freeze_insert) ... ok
+test_actor_disabled_or_renamed_while_waiting_and_valid_wait_control (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_actor_disabled_or_renamed_while_waiting_and_valid_wait_control) ... ok
+test_artifact_only_cannot_approve_without_reviewed_reason_and_actor (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_artifact_only_cannot_approve_without_reviewed_reason_and_actor) ... ok
+test_both_preparations_are_read_only_and_final_attribution_is_exact (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_both_preparations_are_read_only_and_final_attribution_is_exact) ... ok
+test_concurrent_duplicate_final_records_one_act_only (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_concurrent_duplicate_final_records_one_act_only) ... ok
+test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available) ... ok
+test_direct_correction_signature_waits_for_same_campus_and_global_freeze_winner (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_direct_correction_signature_waits_for_same_campus_and_global_freeze_winner) ... ok
+test_direct_correction_winner_blocks_own_and_global_freeze_but_not_other_campus (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_direct_correction_winner_blocks_own_and_global_freeze_but_not_other_campus) ... ok
+test_event_failure_rolls_back_both_http_business_acts (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_event_failure_rolls_back_both_http_business_acts) ... ok
+test_full_actor_changes_and_rotation_refuse_old_reviews (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_full_actor_changes_and_rotation_refuse_old_reviews) ... ok
+test_missing_and_tampered_reason_or_token_cannot_record_either_act (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_missing_and_tampered_reason_or_token_cannot_record_either_act) ... ok
+test_new_same_count_assessment_refuses_outer_review (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_new_same_count_assessment_refuses_outer_review) ... ok
+test_public_notice_state_and_instruction_changes_require_new_review (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_public_notice_state_and_instruction_changes_require_new_review) ... ok
+test_refusal_available_without_assessment_or_rendering_and_binds_hidden_selection (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_refusal_available_without_assessment_or_rendering_and_binds_hidden_selection) ... ok
+test_refusal_uses_existing_missing_selection_representation (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_refusal_uses_existing_missing_selection_representation) ... ok
+test_session_expiry_after_approval_parent_fk_lock (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_approval_parent_fk_lock) ... ok
+test_session_expiry_after_correction_freeze_coordination_wait (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_correction_freeze_coordination_wait) ... ok
+test_session_expiry_after_notice_lock_in_get_prepare_and_final (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_notice_lock_in_get_prepare_and_final) ... ok
+
+======================================================================
+ERROR: test_approval_over_terminal_refuses_at_commit_without_success_receipt (packages.spine.tests.test_terminal_holds.NoticeLocks.test_approval_over_terminal_refuses_at_commit_without_success_receipt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 348, in test_approval_over_terminal_refuses_at_commit_without_success_receipt
+    result=self._confirm(notice,reviewed)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_notice_action_review.py", line 42, in _confirm
+    return self.client.post(f'/api/console/notices/{notice}/{act}', json=self._body(review,act,**changes))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 556, in post
+    return super().post(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1780, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 2789, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1800, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1279, in handle
+    await app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/api/console_api.py", line 1678, in console_approve_notice
+    return _notice_review_or_act(notice_id, body, operator, session_cookie,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/api/console_api.py", line 1634, in _notice_review_or_act
+    with locked_notice_action(conn, tenant_id=tenant_id,
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/contextlib.py", line 144, in __exit__
+    next(self.gen)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/notify/notice_action_review.py", line 87, in locked_notice_action
+    with conn.transaction(), locker(conn, tenant_id=tenant_id, notice_id=notice_id) as terms:
+         ^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/contextlib.py", line 144, in __exit__
+    next(self.gen)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 362, in transaction
+    with tx:
+         ^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/transaction.py", line 271, in __exit__
+    return self._conn.wait(self._exit_gen(exc_type, exc_val, exc_tb))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 484, in wait
+    return waiting.wait(gen, self.pgconn.socket, interval=interval)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "psycopg_binary/_psycopg/waiting.pyx", line 241, in psycopg_binary._psycopg.wait_c
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/transaction.py", line 115, in _exit_gen
+    yield from self._commit_gen()
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/transaction.py", line 140, in _commit_gen
+    yield from self._conn._exec_command(command)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/_connection_base.py", line 483, in _exec_command
+    raise e.error_from_result(result, encoding=self.pgconn._encoding)
+psycopg.errors.CheckViolation: I5: a terminal card retains a hold
+DETAIL:  tenant=00000000-0000-4000-8000-000000000001 card=0df821f3-9624-4460-8319-d6668a9d7586 unmet=0 live=1 stale=f
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 39 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_changed_actor_disabled_actor_and_valid_wait_control (packages.spine.tests.test_holds_review.HoldsReview.test_changed_actor_disabled_actor_and_valid_wait_control)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_changed_target_after_wait_does_not_mask_expired_session (packages.spine.tests.test_holds_review.HoldsReview.test_changed_target_after_wait_does_not_mask_expired_session)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_committed_insert_during_parent_wait_invalidates_review (packages.spine.tests.test_holds_review.HoldsReview.test_committed_insert_during_parent_wait_invalidates_review)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_configured_uuid_spelling_is_exact_actor_identity (packages.spine.tests.test_holds_review.HoldsReview.test_configured_uuid_spelling_is_exact_actor_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_direct_helper_requires_transaction_and_preserves_unique_open_dedup (packages.spine.tests.test_holds_review.HoldsReview.test_direct_helper_requires_transaction_and_preserves_unique_open_dedup)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_direct_resolution_refuses_new_membership_after_parent_wait (packages.spine.tests.test_holds_review.HoldsReview.test_direct_resolution_refuses_new_membership_after_parent_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_direct_two_task_resolvers_clear_after_the_last_closure (packages.spine.tests.test_holds_review.HoldsReview.test_direct_two_task_resolvers_clear_after_the_last_closure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_discharge_preparation_itself_refuses_every_in_flight_state (packages.spine.tests.test_holds_review.HoldsReview.test_discharge_preparation_itself_refuses_every_in_flight_state)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_exact_reason_target_and_commitment_binding (packages.spine.tests.test_holds_review.HoldsReview.test_exact_reason_target_and_commitment_binding)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_existing_terminal_advisory_hold_witness_remains_explicit (packages.spine.tests.test_holds_review.HoldsReview.test_existing_terminal_advisory_hold_witness_remains_explicit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_expiry_after_delivery_lock_and_material_notice_audience_changes (packages.spine.tests.test_holds_review.HoldsReview.test_expiry_after_delivery_lock_and_material_notice_audience_changes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_flat_misses_cookieless_and_extra_identity_are_refused (packages.spine.tests.test_holds_review.HoldsReview.test_flat_misses_cookieless_and_extra_identity_are_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_full_actor_and_key_changes_refuse_old_review (packages.spine.tests.test_holds_review.HoldsReview.test_full_actor_and_key_changes_refuse_old_review)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_notice_queued_set_binding_started_rows_and_atomic_events (packages.spine.tests.test_holds_review.HoldsReview.test_notice_queued_set_binding_started_rows_and_atomic_events)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_parent_update_lock_fences_later_insert_until_our_commit (packages.spine.tests.test_holds_review.HoldsReview.test_parent_update_lock_fences_later_insert_until_our_commit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_reason_only_can_no_longer_discharge (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_discharge)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_reason_only_can_no_longer_end_notice (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_end_notice)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_reason_only_can_no_longer_resolve_task (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_resolve_task)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_reason_predicates_and_recorded_python_representation (packages.spine.tests.test_holds_review.HoldsReview.test_reason_predicates_and_recorded_python_representation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_result_mismatch_rolls_back_state_event_and_delivery_changes (packages.spine.tests.test_holds_review.HoldsReview.test_result_mismatch_rolls_back_state_event_and_delivery_changes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_returned_stage_identifies_actual_insert_despite_prior_matching_stage (packages.spine.tests.test_holds_review.HoldsReview.test_returned_stage_identifies_actual_insert_despite_prior_matching_stage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_same_target_concurrent_confirmations_record_only_one_act (packages.spine.tests.test_holds_review.HoldsReview.test_same_target_concurrent_confirmations_record_only_one_act)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_session_expiry_after_every_business_and_directory_lock (packages.spine.tests.test_holds_review.HoldsReview.test_session_expiry_after_every_business_and_directory_lock)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_supported_internal_open_waits_without_cycle_and_preserves_new_debt (packages.spine.tests.test_holds_review.HoldsReview.test_supported_internal_open_waits_without_cycle_and_preserves_new_debt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_supported_open_started_first_finishes_then_direct_resolution_refuses_changed_set (packages.spine.tests.test_holds_review.HoldsReview.test_supported_open_started_first_finishes_then_direct_resolution_refuses_changed_set)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_task_secondary_set_and_cardless_results (packages.spine.tests.test_holds_review.HoldsReview.test_task_secondary_set_and_cardless_results)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_two_task_reviews_refuse_changed_secondary_state_then_finish (packages.spine.tests.test_holds_review.HoldsReview.test_two_task_reviews_refuse_changed_secondary_state_then_finish)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+ERROR: test_unsupported_repeatable_read_refuses_without_mutation (packages.spine.tests.test_holds_review.HoldsReview.test_unsupported_repeatable_read_refuses_without_mutation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'HoldsReview' object has no attribute '_post'
+
+======================================================================
+FAIL: test_actual_stale_resolution_then_terminal_and_no_child_lock_wait (packages.spine.tests.test_terminal_holds.Storage.test_actual_stale_resolution_then_terminal_and_no_child_lock_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 276, in test_actual_stale_resolution_then_terminal_and_no_child_lock_wait
+    self._race(resolution,lambda c:self.move(c,card)).result()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 151, in _race
+    self._wait_for_blocker(right,left)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 106, in _wait_for_blocker
+    self.fail('Expected the real PostgreSQL lock wait')
+AssertionError: Expected the real PostgreSQL lock wait
+
+----------------------------------------------------------------------
+Ran 78 tests in 91.819s
+
+FAILED (failures=1, errors=30)
+Owned worker absent after label-checked cleanup.

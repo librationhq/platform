@@ -1,0 +1,24 @@
+{
+  "status": "exact successor preparation verified",
+  "subject": {
+    "README.md": "34e60a1a2cf8ab249c2514a9d5e28362fcd6eceaa4aeee561863961bbe0c8111",
+    "source-manifest.json": "feead8950e182df806b5e02f94f6f006dc73545dc8c54fcdf43335c452c4f52d",
+    "own-delta.patch": "742e1a8011ada738990725e564d0c9a7ecde6fa90e4ad5fd2a250fc2786d8aee",
+    "candidate.patch": "30c98f6dd64ddb2bcc9a371213ba0878e998f4089fa80f3f22099ffd276c1db3"
+  },
+  "sources": 59,
+  "changed_from_prior": [
+    "web/src/console/CaseRoom.tsx",
+    "web/src/console/CaseRoom.test.tsx",
+    "web/src/console/lexicon.ts",
+    "web/src/console/CaseReadFailure.test.tsx"
+  ],
+  "unchanged_from_prior": 55,
+  "patches": {
+    "own-delta.patch": 4,
+    "candidate.patch": 55
+  },
+  "original_nine_probe_sha256": "8a007d15a418b4b6efb9bc2562443c027690e03ea318d75319370228b1150206",
+  "copied_probe_byte_identical": true,
+  "all_four_backend_and_parser_unchanged": true
+}

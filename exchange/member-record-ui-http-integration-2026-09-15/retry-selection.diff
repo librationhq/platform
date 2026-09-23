@@ -1,0 +1,30 @@
+--- before-retry/runtime-sources.json
++++ runtime-sources.json
+@@ -1518,6 +1518,10 @@
+     "ui-web:vitest.config.mts": {
+       "path": "exchange/member-record-ui-http-integration-2026-09-15/web/vitest.config.mts",
+       "sha256": "5ca02fb7d2eb93d1a3f580829aeba3d87c5ac6129402bca136b490c2a2dcca93"
++    },
++    "retry-focus-web:src/MemberReport.tsx": {
++      "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReport.tsx",
++      "sha256": "536b1a9087adad728b65be6bf56ab8b13af85872bcf443971305f4c4d53da2ef"
+     }
+   },
+   "imports": {
+@@ -1804,7 +1808,7 @@
+     "src/MemberRecordBody.test.tsx": "ui-web:src/MemberRecordBody.test.tsx",
+     "src/MemberRecordBody.tsx": "ui-web:src/MemberRecordBody.tsx",
+     "src/Presentation.test.tsx": "ui-web:src/Presentation.test.tsx",
+-    "src/MemberReport.tsx": "ui-web:src/MemberReport.tsx",
++    "src/MemberReport.tsx": "retry-focus-web:src/MemberReport.tsx",
+     "src/ReportPage.tsx": "ui-web:src/ReportPage.tsx",
+     "src/MemberRecordUiHttp.test.tsx": "ui-web:src/MemberRecordUiHttp.test.tsx",
+     "src/memberRecord.ts": "ui-web:src/memberRecord.ts",
+@@ -1816,5 +1820,6 @@
+     "vitest.config.mts": "ui-web:vitest.config.mts"
+   },
+   "selection": "Explicit four files: original18 body +14 host +4 presentation +2 UI HTTP journeys. No test discovery outside these.",
+-  "runtime_qualification": "Prospective; jsdom/Node cookie bridge, not native browser policy or visibility qualification. Audit staging is not sealing."
++  "runtime_qualification": "Prospective; jsdom/Node cookie bridge, not native browser policy or visibility qualification. Audit staging is not sealing.",
++  "retry_successor": "Only report-screen selection changes to the exact retry-focus successor; two independent source reviews pending, no runtime authorization inferred."
+ }

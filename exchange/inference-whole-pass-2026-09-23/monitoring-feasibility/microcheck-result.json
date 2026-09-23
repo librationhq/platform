@@ -1,0 +1,145 @@
+{
+  "scope": "Synthetic CPython mechanics only; no product evidence",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "checks": {
+    "local_frames_and_threads": {
+      "rows": [
+        [
+          "start",
+          "target",
+          true,
+          7,
+          8526586240
+        ],
+        [
+          "return",
+          "target",
+          true,
+          8,
+          8526586240
+        ],
+        [
+          "start",
+          "target",
+          true,
+          11,
+          6147829760
+        ],
+        [
+          "return",
+          "target",
+          true,
+          12,
+          6147829760
+        ]
+      ],
+      "all_frames_exact": true,
+      "body": [
+        7,
+        11
+      ],
+      "global_mask": 0
+    },
+    "exception_locality": {
+      "RAISE": "ValueError",
+      "PY_UNWIND": "ValueError",
+      "EXCEPTION_HANDLED": "ValueError",
+      "RERAISE": "ValueError",
+      "PY_THROW": "ValueError"
+    },
+    "raised_guard": {
+      "same_object_both": [
+        true,
+        true
+      ],
+      "callback_count": 2,
+      "body_never_entered": true,
+      "local_mask_retained": 5,
+      "callback_identity_retained": true
+    },
+    "exception_events": [
+      [
+        "RAISE",
+        "leaf",
+        true,
+        "FictionalDBError"
+      ],
+      [
+        "PY_UNWIND",
+        "leaf",
+        true,
+        "FictionalDBError"
+      ],
+      [
+        "RAISE",
+        "catches",
+        true,
+        "FictionalDBError"
+      ],
+      [
+        "EXCEPTION_HANDLED",
+        "catches",
+        true,
+        "FictionalDBError"
+      ],
+      [
+        "RAISE",
+        "leaf",
+        true,
+        "FictionalDBError"
+      ],
+      [
+        "PY_UNWIND",
+        "leaf",
+        true,
+        "FictionalDBError"
+      ],
+      [
+        "RAISE",
+        "unwinds",
+        true,
+        "FictionalDBError"
+      ],
+      [
+        "PY_UNWIND",
+        "unwinds",
+        true,
+        "FictionalDBError"
+      ]
+    ],
+    "legacy_order": [
+      "trace-call",
+      "profile-call",
+      "monitor-start",
+      "trace-line",
+      "trace-return",
+      "profile-return",
+      "monitor-return"
+    ],
+    "synthetic_callback_volume": {
+      "calls": 50000,
+      "callbacks": {
+        "profile": 100007,
+        "local": 2
+      },
+      "seconds_single_observation": {
+        "plain": 0.002010041964240372,
+        "profile": 0.012367165996693075,
+        "local": 0.002146082930266857
+      },
+      "product_performance_evidence": false
+    },
+    "free_does_not_clear": {
+      "tool_name": null,
+      "local_mask": 1
+    }
+  },
+  "cleanup": {
+    "tool_free": true,
+    "global_zero": true,
+    "all_local_zero": true,
+    "profile_none": true,
+    "trace_none": true,
+    "child_dead": true
+  }
+}

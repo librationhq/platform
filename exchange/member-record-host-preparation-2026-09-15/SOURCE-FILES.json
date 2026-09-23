@@ -1,0 +1,13 @@
+[
+  "web/src/MemberRecordRoute.tsx",
+  "web/src/MemberRecord.test.tsx",
+  "web/src/MemberRecordBody.tsx",
+  "web/src/MemberRecordBody.test.tsx",
+  "web/src/memberRecord.ts",
+  "web/src/memberReporting.ts",
+  "web/src/reportSession.ts",
+  "web/src/reportSubmission.ts",
+  "web/package.json",
+  "web/tsconfig.json",
+  "web/vitest.config.mts"
+]

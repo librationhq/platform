@@ -1,0 +1,75 @@
+--- candidate01/acceptance.py
++++ candidate06/acceptance.py
+@@ -7,6 +7,7 @@
+ from datetime import datetime
+ from uuid import UUID
+ 
++import psycopg
+ from psycopg.types.json import Jsonb
+ import qualification_candidates as values
+ import qualification_store as registry
+@@ -247,14 +248,36 @@
+     if next_step is None:
+         next_step='u2' if set(run_refs)=={'u1'} else 'effect'
+     _require(next_step in ('u1','u2','u3','u4','u6','u7','u8','effect'))
+-    # This SQL helper discovers and owns the full sorted head set before card
+-    # locks; Python then verifies the same canonical candidates under those locks.
+-    conn.execute('SELECT spine.check_fictional_pass_inputs(%s,%s,%s,%s,%s,%s,%s::uuid[],%s)',
+-        (tenant,scope_id,card,pass_handle.pass_id,pass_handle.generation,next_step,
+-         list(run_refs.values()),conclusion_id))
+     qualified=tuple(r[0] for r in rows if r[4]=='usable')
++    # The immutable associations discover the same COMPLETE sorted head set as
++    # the SQL guard. Own it before any per-stage read or card/pass lock. This
++    # preserves typed withdrawal/expiry and changed-epoch rejections without
++    # weakening the later SQL guard or its fresh validity check after lock waits.
++    lock_stages=sorted(set(qualified) | ({next_step} if next_step!='effect' else set()))
++    if lock_stages:
++        conn.execute('SELECT spine.lock_fictional_inference_current(%s,%s::text[])',
++            (scope_id,lock_stages))
+     current=({v.stage:v for v in registry.read_fictional_current_locked(conn,
+         tenant_id=tenant,scope_id=scope_id,stages=qualified)} if qualified else {})
++    admissions={}
++    for step,run,accept,attempt_id,kind,stored_scope in rows:
++        if step=='u5':
++            continue
++        _require(kind in ('usable','nonpositive') and stored_scope==scope_id)
++        a=attempts._read(conn,tenant,attempt_id)
++        if kind=='usable':
++            attempts._same_current(a,current[step])
++        admissions[attempt_id]=a
++    try:
++        conn.execute('SELECT spine.check_fictional_pass_inputs(%s,%s,%s,%s,%s,%s,%s::uuid[],%s)',
++            (tenant,scope_id,card,pass_handle.pass_id,pass_handle.generation,next_step,
++             list(run_refs.values()),conclusion_id))
++    except psycopg.Error as exc:
++        if exc.sqlstate=='PPI01':
++            raise CompletionUnavailable('Fictional stage result binding is unavailable.') from None
++        if exc.sqlstate=='PQL01':
++            raise registry.QualificationUnavailable('Fictional qualification is unavailable.') from None
++        raise
+     capture=conn.execute('SELECT capture_id FROM spine.understanding_passes WHERE tenant_id=%s '
+         'AND card_id=%s AND pass_id=%s',(tenant,card,pass_handle.pass_id)).fetchone()
+     _require(capture is not None)
+@@ -262,14 +285,17 @@
+     for step,run,accept,attempt_id,kind,stored_scope in rows:
+         if step=='u5':
+             continue  # exact structural fields were checked by the SQL boundary
+-        _require(kind in ('usable','nonpositive') and stored_scope==scope_id)
+-        a=attempts._read(conn,tenant,attempt_id)
++        a=admissions[attempt_id]
+         if kind=='usable':
+-            attempts._same_current(a,current[step])
+             require_fictional_source_observation(conn,tenant_id=tenant,attempt_id=attempt_id,
+                 pass_handle=pass_handle,capture_id=capture[0],dependency_run_ids=a.dependency_run_ids)
+-            conn.execute('SELECT spine.assert_fictional_attempt_time(a) FROM spine.inference_attempts a '
+-                'WHERE tenant_id=%s AND attempt_id=%s',(tenant,attempt_id))
++            try:
++                conn.execute('SELECT spine.assert_fictional_attempt_time(a) FROM spine.inference_attempts a '
++                    'WHERE tenant_id=%s AND attempt_id=%s',(tenant,attempt_id))
++            except psycopg.Error as exc:
++                if exc.sqlstate=='PQL01':
++                    raise registry.QualificationUnavailable('Fictional qualification is unavailable.') from None
++                raise
+         results.append(_read(conn,tenant,attempt_id))
+     if claims is not None:
+         _require(type(claims) is dict and set(claims)==set(run_refs))

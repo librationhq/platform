@@ -1,0 +1,71 @@
+{
+  "absent_after": true,
+  "artifacts": {
+    "candidate.patch": "b507b161ab657c91f815250528acba314bd7cd5633b5f8d1b8ff5406daff804c",
+    "freeze.py": "3f69bc730521ba10e36fc52fb9e35026c9a3b40ca2338e4a4cd26acd7bef2aa6",
+    "own-delta.patch": "f6f33888219517ebb6998833ded47ca4e4d6696a24e502eb5a9ba70455665d00",
+    "qualified-inputs.json": "101d43fc77aa815ba788f190f8bf2728f7f45306d0cec55c136140fcf301e8ca",
+    "qualified-result.json": "96eeb0d3de0d239a9de42230cc5d6e638a70221477d47294ecc1c16fca136553",
+    "qualified.txt": "42afa9e73566ea6b868a3b4e5d6f519cd2d763cd5ec957df1190192756de5d3d",
+    "reconstruction.json": "a23e1599fe9be6964bfeea9002f69219489617dd5bfd61961457519e90acf2e4",
+    "replay/reviewer-two-probes.py": "90bb954fd0a32c00ecb36ce88ae63d02eb319e4a0b585c5c19a0e0f99ee50c98",
+    "replay/source.json": "610d87bfba9bcdee6648e46fd29b98917d3608987612b822ee47eddde94af2b6",
+    "run.py": "c2e3ca13c31162d1c0901b9032839cb111b9709b4a1f6668c53565eb44686839",
+    "source-manifest.json": "8323a84b0a47c4fde47ffaa6052e601105b2b6570e2da8bbb3f1fe7634b01e7c",
+    "verify.py": "78996ca977722f41e541e85ddd64715926586a641132845493b729cb6eef8e74"
+  },
+  "compiled_python_targets": 35,
+  "container": "spine-intake-test-pg-4310",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "independent_refusal_preserved": {
+    "exchange/quarantine-review-binding-2026-09-15/server-candidate/reviewer-two/REPORT.md": "752eef6abf7a0f870278a2966ba3fa9033a6ea0a23a5e91bf72c6c6ad558b665",
+    "exchange/quarantine-review-binding-2026-09-15/server-candidate/reviewer-two/pg-result.json": "b495dbcc6ed91ec198d8efb44cc8a19baa93a22e116ab2e74a5f6afc27041217",
+    "exchange/quarantine-review-binding-2026-09-15/server-candidate/reviewer-two/pg.txt": "65a4dd047cd4c95b2f526c9701615f137660c7d6d94b0027dd98a5e7803429b6",
+    "exchange/quarantine-review-binding-2026-09-15/server-candidate/reviewer-two/probes.py": "90bb954fd0a32c00ecb36ce88ae63d02eb319e4a0b585c5c19a0e0f99ee50c98",
+    "exchange/quarantine-review-binding-2026-09-15/server-candidate/reviewer-two/report-manifest.json": "a4e84d3df815397a6e14bfbb64ef5c61e93391a27e45c0b5f833a67bc8ea4c6d"
+  },
+  "input_count": 173,
+  "label": "libration.candidate=quarantine-review-server-v2-2026-09-15-4310",
+  "lifecycle_events": [
+    "created spine-intake-test-pg-4310",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4310",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4310",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4310",
+    "label-checked removal with volumes"
+  ],
+  "limits": "--pull=never; 1 GiB; 2 CPUs; 256 PIDs; loopback publish only",
+  "limits_not_qualified": [
+    "No new independent review or native browser/API composition.",
+    "No full oracle, protected scanner, real data, provider, install or deployment.",
+    "No change to the direct intake validator/performance contract or generic private-payload viewer.",
+    "No durable reconciliation, overflow reversal event, folded/sealed proof or person-facing restoration.",
+    "No reserved safeguard/D10 enactment, Q11/Q12/Q13 disposition or landing."
+  ],
+  "loopback_port": 9811,
+  "migration_count": 125,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "runtime_sha256": "5003d92443db59619f46c13ea80bd2c809704bc17e9e8c3923bc4aba42509a53",
+  "scope": "One runtime type guard plus one new test module; no API/performer/shared change",
+  "source_targets": 36,
+  "status": "Maker evidence only; awaiting two independent successor reviews",
+  "tests": {
+    "errors": 0,
+    "failures": 0,
+    "methods": 59,
+    "parts": {
+      "maintained_quarantine_unchanged": 25,
+      "new_privacy": 5,
+      "unchanged_independent_replay": 6,
+      "v1_own_unchanged": 23
+    },
+    "passed": 59,
+    "replay_is_new_independent_approval": false,
+    "run": "qualified.txt",
+    "seconds_reported_by_unittest": 77.238
+  },
+  "unchanged_v1_targets": 34,
+  "worker": 4310
+}

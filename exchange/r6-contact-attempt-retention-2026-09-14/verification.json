@@ -1,0 +1,31 @@
+{
+  "scope": "exchange-only contact retention and identity cure; no landing/full oracle",
+  "tests": {
+    "command": "Node 22.23.2 Vitest with --configLoader runner, overlays/final03/vitest.config.mjs",
+    "passed": 126,
+    "failed": 0,
+    "duration_seconds": 2.38,
+    "split": {
+      "prior_cases": 109,
+      "new_retention_identity_cases": 17
+    },
+    "prior_changed_cases": "Five actor-change cases now require stale control removal, no POST, and fresh empty review state."
+  },
+  "typescript_exit": 0,
+  "patch_check_exit": 0,
+  "files": {
+    "candidate.patch": "2ada0a92c3507cbff49daa31ac119f290f280d3c88d115bdf8e648ce6e129077",
+    "retention-only.patch": "7906d86a0d3617604c327466be3f545ce9de639393fc3cd3eddb15c88a4ba6df",
+    "source-manifest.json": "7e05650f7794e7da77baa99dad5d836345d3056ada659879b827174e900f3094",
+    "patch-check.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "final03.txt": "c26962fa608bc5d9b84830199e26b96f9ae0bccf88619ec112ae9c2593e65d4f",
+    "types-final03.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "red04.txt": "81bd02075243fb7fbad2f1403c2f7529936f8e458f52efc2e9b07fb8b41b9862",
+    "identity-red.txt": "46097670819cf27fd6581c140b08908a0036d033765ae0ca207d734933692c56",
+    "action401-red.txt": "f11670333ee5013a67573dea39535ad9ce7a49a441f454473fb29b6831e0a57d",
+    "focus-red.txt": "065ee867229da33f1e1aca0131f3724056ce4be9dfb21ae30a1c04d9db1d9383",
+    "prepare.py": "f7528e4a292687491bbe9c00f567f133c48f70e64de806f25556a7fb756d98fe",
+    "freeze.py": "c183a9e4eefbc36e4da8f5a2f66d7136e55069cd00959901d3c70bcf4fc54724",
+    "overlays/final03/inputs.json": "592eb3102bff1c3a82a27b783aba543da9fee689a87195c4213c595f46dddcee"
+  }
+}

@@ -1,0 +1,474 @@
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker=4289; baseline=True
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) ... 
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='resolved', kind='unserved') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='resolved', kind='approved') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='resolved', kind='dispatching') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='resolved', kind='notice_active') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_unverified', kind='unserved') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_unverified', kind='approved') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_unverified', kind='dispatching') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_unverified', kind='notice_active') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_not_campus', kind='unserved') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_not_campus', kind='approved') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_not_campus', kind='dispatching') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_not_campus', kind='notice_active') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='merged', kind='unserved') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='merged', kind='approved') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='merged', kind='dispatching') ... FAIL
+  test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='merged', kind='notice_active') ... FAIL
+test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) ... 
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='received') ... FAIL
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='understanding') ... FAIL
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='triage_review') ... FAIL
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='triaged') ... FAIL
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='routing_exception') ... FAIL
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='active') ... FAIL
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='resolved_pending_proof') ... FAIL
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='resolved') ... FAIL
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='closed_unverified') ... FAIL
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='closed_not_campus') ... FAIL
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='merged') ... FAIL
+  test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='reopened_for_correction') ... FAIL
+test_i6_active_only_preserves_reopened_correction_and_pending_scope (packages.spine.tests.test_terminal_holds.Storage.test_i6_active_only_preserves_reopened_correction_and_pending_scope) ... FAIL
+test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) ... 
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='resolved', child='unserved', together=True) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='resolved', child='unserved', together=False) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='resolved', child='live', together=True) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='resolved', child='live', together=False) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_unverified', child='unserved', together=True) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_unverified', child='unserved', together=False) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_unverified', child='live', together=True) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_unverified', child='live', together=False) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_not_campus', child='unserved', together=True) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_not_campus', child='unserved', together=False) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_not_campus', child='live', together=True) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_not_campus', child='live', together=False) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='merged', child='unserved', together=True) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='merged', child='unserved', together=False) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='merged', child='live', together=True) ... FAIL
+  test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='merged', child='live', together=False) ... FAIL
+test_changed_parent_axes_invalidate_old_holds_review (packages.spine.tests.test_terminal_holds.ReviewLocks.test_changed_parent_axes_invalidate_old_holds_review) ... ERROR
+
+======================================================================
+ERROR: test_changed_parent_axes_invalidate_old_holds_review (packages.spine.tests.test_terminal_holds.ReviewLocks.test_changed_parent_axes_invalidate_old_holds_review)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py", line 15, in setUp
+    self._sign_in()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py", line 281, in _sign_in
+    r = self._post("/api/console/session/login",
+        ^^^^^^^^^^
+AttributeError: 'ReviewLocks' object has no attribute '_post'
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='resolved', kind='unserved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='resolved', kind='approved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='resolved', kind='dispatching')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='resolved', kind='notice_active')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_unverified', kind='unserved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_unverified', kind='approved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_unverified', kind='dispatching')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_unverified', kind='notice_active')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_not_campus', kind='unserved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_not_campus', kind='approved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_not_campus', kind='dispatching')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='closed_not_campus', kind='notice_active')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='merged', kind='unserved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='merged', kind='approved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='merged', kind='dispatching')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_all_terminal_bases_refuse_unserved_and_live (packages.spine.tests.test_terminal_holds.Storage.test_all_terminal_bases_refuse_unserved_and_live) (base='merged', kind='notice_active')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 35, in test_all_terminal_bases_refuse_unserved_and_live
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='received')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='understanding')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='triage_review')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='triaged')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='routing_exception')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='active')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='resolved_pending_proof')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='resolved')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='closed_unverified')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='closed_not_campus')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='merged')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i1_every_base_and_reopened_has_no_blanket_exemption (packages.spine.tests.test_terminal_holds.Storage.test_i1_every_base_and_reopened_has_no_blanket_exemption) (base='reopened_for_correction')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 58, in test_i1_every_base_and_reopened_has_no_blanket_exemption
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_i6_active_only_preserves_reopened_correction_and_pending_scope (packages.spine.tests.test_terminal_holds.Storage.test_i6_active_only_preserves_reopened_correction_and_pending_scope)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 70, in test_i6_active_only_preserves_reopened_correction_and_pending_scope
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='resolved', child='unserved', together=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='resolved', child='unserved', together=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='resolved', child='live', together=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='resolved', child='live', together=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_unverified', child='unserved', together=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_unverified', child='unserved', together=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_unverified', child='live', together=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_unverified', child='live', together=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_not_campus', child='unserved', together=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_not_campus', child='unserved', together=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_not_campus', child='live', together=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='closed_not_campus', child='live', together=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='merged', child='unserved', together=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='merged', child='unserved', together=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='merged', child='live', together=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+======================================================================
+FAIL: test_terminal_insert_and_later_child_write_both_refuse (packages.spine.tests.test_terminal_holds.Storage.test_terminal_insert_and_later_child_write_both_refuse) (base='merged', child='live', together=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 49, in test_terminal_insert_and_later_child_write_both_refuse
+    with self.assertRaises(psycopg.errors.CheckViolation):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckViolation not raised
+
+----------------------------------------------------------------------
+Ran 5 tests in 31.938s
+
+FAILED (failures=45, errors=1)
+Owned worker absent after label-checked cleanup.

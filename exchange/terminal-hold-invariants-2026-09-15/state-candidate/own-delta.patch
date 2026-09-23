@@ -1,0 +1,688 @@
+--- a/packages/spine/route/apply.py
++++ b/packages/spine/route/apply.py
+@@ -1,36 +1,29 @@
+-"""§5.2's remaining sentences: the seals, the state machine, the override.
+-
+-    Ownership is a typed assignment: `{owner_ref, accepted_sla,
+-    ack_deadline}`; acknowledgment clocks start at assignment;
+-    `route.resolved` / `route.exception` sealed. … a human can always
+-    override (override recorded with reason).
+-
+-**NOTHING HERE INVENTS A TRANSITION OR A LITERAL.** Both were already
+-law before this file existed, and reading the repo rather than
+-reproducing it has now saved this goal three times:
+-
+-  * `spine.event_literals` (0002) already contains `route.resolved` and
+-    `route.exception` — the vocabulary is closed and they were in it.
+-  * `statespec/model.py` already defines `routing_success`,
+-    `routing_exception` and `manual_route`, each with its guard and its
+-    effect, and `REFINEMENT` already maps each to the literal it seals
+-    (including `manual_route → route.resolved`, which I would have
+-    guessed wrong).
+-
+-So the state change below is **computed by the statespec's own effect
+-function** and then written, rather than hand-copied into an UPDATE. A
+-second copy of a state machine is a second thing to keep true; when they
+-disagree, the one that moves real cards wins and the proven one becomes
+-decoration.
++"""Apply implemented scalar state-machine actions to the actual stored tuple.
++
++The model owns guards, effects and refinement membership. Surrounding performers
++own child mutations, human authority, first/reratification meaning and proof
++finalization. This engine stages events; it does not itself fold or seal them.
+ """
+ from __future__ import annotations
+ 
+ import json
++from dataclasses import fields
++from uuid import UUID
+ 
+ from packages.spine.reasons import has_visible_character
+ from packages.spine.route.resolve import Assignment, RoutingException, resolve
+ from packages.spine.statespec.model import (
+-    Base, CardState, INTERNAL_ACTIONS, Protect, Resolve, REFINEMENT, actions)
++    Aud, Base, CardState, INTERNAL_ACTIONS, Notice, NoticeObj, Overlay,
++    Protect, Resolve, REFINEMENT, actions, live_notice, obligations_met)
++from packages.spine.terminal_holds import lock_hold_cards
++
++# The inspected runtime callers implement these actions. A model action being
++# declared does not implement its child, correction, transfer or proof performer.
++SUPPORTED_ACTIONS = frozenset({
++    'operator_ratify', 'routing_success', 'routing_exception', 'manual_route',
++    'early_not_campus', 'resolve_ack', 'resolve_start', 'resolve_work_done',
++    'resolve_verified',
++})
+ 
+ 
+ def _action(name):
+@@ -57,212 +50,107 @@
+     return lits[0]
+ 
+ 
+-def _guard_and_effect(action_name, base_now, resolve_now=None):
+-    """Ask the statespec what this action requires and produces.
+-
+-    `resolve_now` widens the fiction by exactly the one axis the caller
+-    EXPECTS (and `commit_action`'s CAS re-asserts at the write) — it is
+-    a caller's claim, never a read; every other axis stays at its
+-    default, so the ⚠ contract below still governs."""
++def _guard_and_effect(action_name: str, before: CardState) -> CardState:
++    """Evaluate one implemented action; never discard an unimplemented effect."""
++    if action_name not in SUPPORTED_ACTIONS:
++        raise ValueError(f'{action_name!r} has no implemented performer in this engine')
+     act = _action(action_name)
+-    if resolve_now is None:
+-        before = CardState(base=Base(base_now))
+-    else:
+-        before = CardState(base=Base(base_now), resolve=Resolve(resolve_now))
+     if not act.guard(before):
+         raise ValueError(
+-            f"the statespec forbids {action_name!r} from {base_now!r}"
+-            + (f" (resolve {resolve_now!r})" if resolve_now else ""))
++            f'the statespec forbids {action_name!r} from {before.base.value!r} '
++            f'(resolve {before.resolve.value!r}, protect {before.protect.value!r}, '
++            f'overlay {before.overlay.value!r}, obligations_met={obligations_met(before)}, '
++            f'live_notice={live_notice(before)}, stale_pending={before.stale_pending})')
+     after = act.effect(before)
++    if not isinstance(after, CardState):
++        raise ValueError('The model effect did not produce a CardState')
++    unsupported = [field.name for field in fields(CardState)
++                   if field.name not in {'base', 'resolve', 'protect'}
++                   and getattr(before, field.name) != getattr(after, field.name)]
++    if unsupported:
++        raise ValueError(f'{action_name!r} changes unimplemented axes {unsupported!r}; '
++                         'the effect must be applied whole by its performer')
+     return after
++
++
++def _load_state(cur, tenant_id, card_id) -> CardState:
++    """Parent gate first, then plain committed child reads without child locks."""
++    try:
++        row = lock_hold_cards(cur, tenant_id=tenant_id, card_ids=[card_id])[
++            str(UUID(str(card_id)))]
++    except LookupError as exc:
++        # Existing commit_action callers translate ValueError as a refusal.
++        raise ValueError('No card is readable in this campus for this action') from exc
++    cur.execute('SELECT audience_idx,status FROM spine.audiences '
++                'WHERE tenant_id=%s AND card_id=%s ORDER BY audience_idx',
++                (tenant_id, card_id))
++    audiences = cur.fetchall()
++    positions = {idx: i for i, (idx, _) in enumerate(audiences)}
++    cur.execute('SELECT audience_idx,state FROM spine.notices '
++                'WHERE tenant_id=%s AND card_id=%s ORDER BY notice_id',
++                (tenant_id, card_id))
++    notices = []
++    for idx, state in cur.fetchall():
++        if idx not in positions:
++            raise ValueError('A notice audience is not readable on this card; '
++                             'the complete state cannot be evaluated')
++        notices.append(NoticeObj(Notice(state), positions[idx]))
++    base, resolve_now, protect, overlay, prior, stale = row
++    return CardState(Base(base), Resolve(resolve_now), Protect(protect),
++                     Overlay(overlay), tuple(Aud(status) for _, status in audiences),
++                     tuple(notices), Base(prior) if prior is not None else None, stale)
+ 
+ 
+ def commit_action(conn, tenant_id, card_id, action_name, payload, expect_base,
+                   implicated_refs=None, literal=None, expect_resolve=None):
+-    """One transaction, §5.7: the card moves and its proof event stages
+-    together, or neither happens.
+-
+-    **PUBLIC because it is the statespec's engine, not routing's private
+-    helper** (renamed from `_commit`, 2026-08-27). It computes the state
+-    change from `statespec/model.py`'s own effect function and seals the
+-    literal `REFINEMENT` maps, and §5.9's triage exits (`triage/ratify.py`)
+-    drive it too.
+-
+-    **⚠ ITS CONTRACT IS NARROWER THAN "ANY DECLARED ACTION", and the first
+-    version of this paragraph said otherwise.** `_guard_and_effect` builds
+-    `CardState(base=Base(base_now))` — every axis but `base` at its DEFAULT
+-    — so a guard clause reading `overlay`, `audiences`, `notices` or
+-    `stale_pending` is evaluated against a fiction and passes vacuously.
+-    `early_not_campus` is exactly such an action: its `terminals_unblocked`
+-    clause never fires here, and an engaged-overlay card is refused by the
+-    store's CHECK instead (0003, `overlay_blocks_terminals`) — a real
+-    refusal at a layer whose exception class is not `ValueError`. So: this
+-    engine is correct for actions whose guard reads `base` alone, and every
+-    other action must know that the DATABASE is its guard. Widening it
+-    means reading the whole card, which is a change to what a CAS costs and
+-    is not made in passing. The
+-    alternative was a second copy of the CAS-and-seal, which this module's
+-    own header calls out: "A second copy of a state machine is a second
+-    thing to keep true; when they disagree, the one that moves real cards
+-    wins and the proven one becomes decoration."
+-
+-    **`expect_resolve=` — THE ONE-AXIS WIDENING, still a CAS (2026-09-01,
+-    the G-18 ③ arc: acknowledgment drives `resolve_ack`).** The resolve
+-    track's own actions guard on `s.resolve`, which the fiction above
+-    defaulted to `none` — so the engine refused the very transitions the
+-    statespec declares. `expect_resolve` is the same shape `expect_base`
+-    has always been: a caller's EXPECTATION, fed to the guard's fiction
+-    AND re-asserted in the UPDATE's `WHERE`, never a read — the cost of
+-    the CAS is unchanged. When it is passed, `protect` is left untouched
+-    at the write (a resolve-axis effect computed from the fiction would
+-    otherwise overwrite the card's REAL protect with the fiction's
+-    default — the exact clobber the ⚠ paragraph predicts), and an action
+-    whose effect DOES move protect is refused rather than half-applied.
+-    Every other axis keeps the ⚠ contract: the DATABASE is its guard.
+-    **The foot-gun this leaves, named (the door, 2026-09-01):** the two
+-    modes write protect DIFFERENTLY for the SAME base-only action —
+-    driven, `early_not_campus` with `expect_resolve=None` writes the
+-    fiction's `none` over a real `guiding` (HEAD's exact behavior, kept
+-    on purpose: legacy diffs measured 0), while `expect_resolve='none'`
+-    preserves it. Passing `expect_resolve` to a base-only action changes
+-    what that action writes; a caller reaching for it must mean to.
+-
+-    **INTERNAL actions stage NOTHING, and that is the model's own law.**
+-    `INTERNAL_ACTIONS` declares moves whose seals ride the SURROUNDING
+-    act (`resolve_ack`'s record is `assign/store.py`'s ratified
+-    `assign.acknowledged`, staged by the caller in the SAME transaction
+-    this call nests into as a savepoint) — so for them the state moves
+-    and no literal lands here, `payload` is ignored (pass None), and a
+-    caller passing `literal=` is refused: `REFINEMENT` has no row to
+-    check it against, and minting a word for a sealless action would be
+-    exactly the vocabulary invention this module's header forbids. §5.7's
+-    together-or-not-at-all holds at the OUTER transaction, where the
+-    surrounding act's seal lives.
+-
+-    **COMPARE-AND-SWAP, not select-then-update.** On an AUTOCOMMIT
+-    connection each statement is its own transaction, so a `SELECT … FOR
+-    UPDATE` releases before the UPDATE runs and a concurrent writer can
+-    slip between them. `enter_understanding` learned that from a door
+-    and the lesson is not re-earned here.
+-
+-    **`literal=` — THE CALLER MAY CHOOSE, BUT ONLY FROM WHAT THE MODEL
+-    DECLARED (2026-08-29, his supersession ruling; 0123).** One action can
+-    honestly seal more than one word: `operator_ratify` seals
+-    `claim.ratified` the first time a card is ratified and
+-    `claim.reratified` every time after, because the widened guard makes
+-    `TRIAGED → TRIAGED` a self-loop no compare-and-swap can refuse and the
+-    founder ruled the second act NAMED rather than refused. `REFINEMENT`'s
+-    type has always been a TUPLE of literals; `_literal` still refuses to
+-    CHOOSE for a caller that says nothing, and a word outside the action's
+-    declared tuple is refused here — so the model stays the authority for
+-    WHAT may be sealed, and only WHICH of its declared words is the
+-    caller's.
+-
+-    **AND THAT IS THE WHOLE OF WHAT THIS GUARD MODELS: WHAT may be
+-    sealed, never WHICH WORD MEANS WHAT** (recorded 2026-08-29, the
+-    arc's own door F5 — a limit named where a caller meets it rather
+-    than left to be discovered). The membership check is real and
+-    unbypassable: a word outside `REFINEMENT[action_name]` is refused
+-    here, and `_literal` refuses to CHOOSE for a caller that passes
+-    nothing, so there is no wrong default to fall into. What it does NOT
+-    know is that `claim.ratified` means FIRST. Nothing in this engine
+-    stops `commit_action(..., literal="claim.ratified")` on a card that
+-    has been ratified for a week; that condition is read from the chain
+-    in `triage/ratify.py`, under the card row's lock, and it lives
+-    NOWHERE ELSE.
+-
+-    **Why it was not moved here, decided rather than defaulted.** This
+-    engine serves 44 declared actions and is deliberately narrow — the
+-    ⚠ paragraph above says widening it "means reading the whole card,
+-    which is a change to what a CAS costs and is not made in passing."
+-    A first-versus-subsequent test is a per-literal chain read; teaching
+-    it to this function makes every routing seal pay for one act's
+-    vocabulary and puts `claim.*` semantics inside the statespec's
+-    generic engine. The database was the other candidate — a partial
+-    unique index on `spine.events` for `literal = 'claim.ratified'` —
+-    and it is refused for a sharper reason than cost: `spine.events` is
+-    written by the FOLD, not by this transaction, so the constraint
+-    would fire a beat later as a quarantined row, AFTER the operator was
+-    told 200. A refusal that arrives after the answer is not the
+-    refusal the caller needed. So the rule stays at the one writer that
+-    can enforce it at the write, and this paragraph is here so the
+-    SECOND writer of a multi-literal action reads it before inventing
+-    the same hole. `triage/ratify.py` is that writer today, and it is
+-    the only one.
++    """Read, guard, apply and stage in one READ COMMITTED transaction.
++
++    Expected base and optional resolve assert the actual post-lock state; neither
++    supplies missing axes or changes effect semantics. Parent locks persist to
++    the outer transaction's end. Children are read without row locks: the shared
++    committed-hold protocol serializes their commits against this parent gate.
++
++    Only base/resolve/protect effects are implemented here. Other axes must remain
++    identical. early_not_campus retains its existing entry with real hold checks;
++    this does not implement its outstanding complete terminal proof/reporting act.
++
++    INTERNAL actions stage nothing and reject a literal override. Other actions
++    stage exactly a declared REFINEMENT member. Multi-literal actions require the
++    caller's choice: triage.ratify owns the first-versus-reratification chain read
++    under its existing outer card lock. Membership here does not prove that choice.
+     """
+-    after = _guard_and_effect(action_name, expect_base, expect_resolve)
++    if action_name not in SUPPORTED_ACTIONS:
++        raise ValueError(f'{action_name!r} has no implemented performer in this engine')
+     if action_name in INTERNAL_ACTIONS:
+         if literal is not None:
+-            raise ValueError(
+-                f"{action_name!r} is an INTERNAL action: it seals nothing "
+-                "itself — its record is the surrounding act's own seal, "
+-                "staged by the caller in the same transaction — so there "
+-                "is no refinement row to check a word against, and a "
+-                "caller does not get to mint one at the write")
++            raise ValueError(f'{action_name!r} is INTERNAL and stages no literal')
+     elif literal is None:
+         literal = _literal(action_name)
+     elif literal not in REFINEMENT[action_name]:
+-        raise ValueError(
+-            f"{action_name!r} seals one of {REFINEMENT[action_name]!r} and "
+-            f"{literal!r} is not one of them: the statespec's refinement "
+-            "map is the law for what an action seals, and a caller does not "
+-            "get to add a word to it at the write")
+-    protect_value = after.protect.value
+-    if expect_resolve is not None:
+-        # The fiction's protect is its DEFAULT (`none`): writing it back
+-        # would clobber the card's real protect axis. A resolve-expecting
+-        # call therefore leaves protect untouched — and an action whose
+-        # effect DID move protect off the default is refused whole rather
+-        # than half-applied.
+-        if after.protect is not Protect.NONE:
+-            raise ValueError(
+-                f"{action_name!r} moves the protect axis, which an "
+-                "expect_resolve call deliberately does not write: this "
+-                "engine will not half-apply an effect")
+-        protect_value = None
++        raise ValueError(f'{literal!r} is not in REFINEMENT[{action_name!r}]')
+     with conn.transaction():
+         with conn.cursor() as cur:
+-            # `implicated_refs=None` means DO NOT TOUCH — the COALESCE
+-            # keeps one static statement instead of a branching UPDATE.
+-            # The only caller passing a value is the elevated refusal
+-            # (0038): the scope rides the same CAS transaction as the
+-            # state move and the seal, or none of the three happen.
+-            # `protect` and `resolve` ride the same COALESCE shape:
+-            # a NULL protect_value preserves the card's own protect, and
+-            # a NULL expect_resolve asserts nothing (the column is
+-            # NOT NULL by 0003, so `resolve = resolve` is always true).
++            before = _load_state(cur, tenant_id, card_id)
++            if before.base.value != expect_base or (expect_resolve is not None
++                                                    and before.resolve.value != expect_resolve):
++                expected = expect_base if expect_resolve is None else (expect_base, expect_resolve)
++                found = before.base.value if expect_resolve is None else (before.base.value, before.resolve.value)
++                raise ValueError(f'{action_name!r} expected the card in {expected!r} '
++                                 f'and found {found!r}: something else has moved it')
++            after = _guard_and_effect(action_name, before)
+             cur.execute(
+-                "UPDATE spine.cards SET base = %s, resolve = %s, "
+-                "protect = COALESCE(%s, protect), "
+-                "implicated_refs = COALESCE(%s, implicated_refs) "
+-                "WHERE tenant_id = %s AND card_id = %s "
+-                "AND base = %s AND resolve = COALESCE(%s, resolve)",
+-                (after.base.value, after.resolve.value, protect_value,
+-                 implicated_refs, tenant_id, card_id, expect_base,
+-                 expect_resolve))
++                'UPDATE spine.cards SET base=%s,resolve=%s,protect=%s, '
++                'implicated_refs=COALESCE(%s,implicated_refs) '
++                'WHERE tenant_id=%s AND card_id=%s AND base=%s AND resolve=%s',
++                (after.base.value, after.resolve.value, after.protect.value,
++                 implicated_refs, tenant_id, card_id, before.base.value,
++                 before.resolve.value))
+             if cur.rowcount != 1:
+-                cur.execute("SELECT base, resolve FROM spine.cards WHERE "
+-                            "tenant_id = %s AND card_id = %s",
+-                            (tenant_id, card_id))
+-                row = cur.fetchone()
+-                # The sentence names only the axes the caller ASSERTED:
+-                # a legacy (base-only) call reads exactly as it did
+-                # before `expect_resolve` existed — `'triaged'` and
+-                # `'active'`, never `('triaged', None)` — and a
+-                # resolve-expecting call names both halves.
+-                if expect_resolve is None:
+-                    expected, found = expect_base, (row[0] if row else None)
+-                else:
+-                    expected = (expect_base, expect_resolve)
+-                    found = tuple(row) if row else None
+-                raise ValueError(
+-                    f"{action_name!r} expected the card in {expected!r} "
+-                    f"and found {found!r}: something else has moved it, and "
+-                    "routing must not write over whatever that was")
++                raise ValueError('The actual card state changed before its effect was applied')
+             if literal is not None:
+                 cur.execute(
+-                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+-                    "literal, payload) VALUES (%s, %s, %s, %s)",
++                    'INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) '
++                    'VALUES(%s,%s,%s,%s)',
+                     (tenant_id, card_id, literal, json.dumps(payload)))
+ 
+ 
+--- a/packages/spine/triage/ratify.py
++++ b/packages/spine/triage/ratify.py
+@@ -200,15 +200,8 @@
+         # tell those two apart forever.
+         "_actor": {"type": "human", "ref": actor_ref},
+     }
+-    # WHICH base this card is standing in — READ, then re-asserted by the
+-    # CAS. `commit_action` takes ONE base (it builds `Base(base_now)` and
+-    # puts that value in the WHERE clause), so a tuple would be a type
+-    # error dressed as a widening. The pattern is `dispose_not_campus`'s,
+-    # for the same reason: the read is a LAWFULNESS check, never the
+-    # authority — and here it runs under the card row's lock (F2, below),
+-    # so nothing can move the card between this read and the write; the
+-    # CAS re-asserted at the write is the wall for every OTHER writer,
+-    # belt behind the lock on this path.
++    # Read the expected base under this act's outer card lock. The engine
++    # re-reads the actual tuple and asserts this base before applying its effect.
+     #
+     # AND — **THE ONE PRE-READ THAT IS NOT A SECOND SPELLING OF THE CAS**
+     # (his supersession ruling, 2026-08-29; 0123): whether this card is
+@@ -388,17 +381,9 @@
+     §5.9 is explicit that this is operator-ratified and that **rejection is
+     a verdict too**.
+ 
+-    **THE EMERGENCY-OVERLAY REFUSAL IS THE DATABASE'S, NOT THE STATESPEC'S,
+-    and saying otherwise was wrong.** This docstring used to credit the
+-    act's `terminals_unblocked` guard. A door executed it: `commit_action`
+-    evaluates guards against `CardState(base=...)` with every other axis at
+-    its DEFAULT, so `terminals_unblocked` is vacuously true for every card
+-    and that guard never fires here. What actually refuses an engaged-
+-    overlay card is the CHECK constraint `overlay_blocks_terminals`
+-    (migration 0003), which raises at the write. The refusal is real and
+-    correct; only the attribution was false, and a caller who believed the
+-    wrong layer would have caught the wrong exception — which is exactly
+-    what happened one file over.
++    The engine now evaluates terminals_unblocked against the actual tuple
++    under the parent hold gate. The store retains its committed-state checks.
++    This entry does not establish the complete terminal proof/reporting duties.
+     """
+     _named(actor_ref, "a disposition")
+     _reasoned(reason, "a disposition")
+--- a/packages/spine/tests/test_route.py
++++ b/packages/spine/tests/test_route.py
+@@ -675,7 +675,8 @@
+         that moves real cards would win while the proven one became
+         decoration."""
+         from packages.spine.route.apply import _guard_and_effect
+-        after = _guard_and_effect("routing_success", "triaged")
++        from packages.spine.statespec.model import Base, CardState
++        after = _guard_and_effect("routing_success", CardState(base=Base.TRIAGED))
+         card = self._triaged_card()
+         route_card(self.conn, tenant_id=T1, card_id=card,
+                    issue_class="access.entrance",
+@@ -688,8 +689,9 @@
+ 
+     def test_the_statespec_REFUSES_routing_from_a_state_it_does_not_rule(self):
+         from packages.spine.route.apply import _guard_and_effect
++        from packages.spine.statespec.model import Base, CardState
+         with self.assertRaises(ValueError):
+-            _guard_and_effect("routing_success", "received")
++            _guard_and_effect("routing_success", CardState(base=Base.RECEIVED))
+ 
+     def test_a_human_OVERRIDE_records_its_reason_and_a_named_actor(self):
+         card = self._triaged_card()
+--- /dev/null
++++ b/packages/spine/tests/test_actual_card_state.py
+@@ -0,0 +1,271 @@
++"""Actual tuple loading and narrow scalar effects, on fictional PostgreSQL."""
++from concurrent.futures import ThreadPoolExecutor
++from dataclasses import replace
++import json,time,unittest,uuid
++from unittest import mock
++import psycopg
++from packages.spine.route import apply
++from packages.spine.statespec.model import Aud,Base,CardState,Notice,NoticeObj,Overlay,Protect,Resolve
++from packages.spine.terminal_holds import lock_hold_cards
++from packages.spine.tests import db_util
++from packages.spine.tests import test_console_holds as holds_fixture
++from packages.spine.tests import test_verification as verification_fixture
++from packages.spine.tests import test_workorder as workorder_fixture
++
++T=holds_fixture.TENANT
++
++class ActualCardState(unittest.TestCase):
++    setUpClass=classmethod(holds_fixture.Holds.setUpClass.__func__)
++    tearDownClass=classmethod(holds_fixture.Holds.tearDownClass.__func__)
++    _card=holds_fixture.Holds._card
++    _audience=holds_fixture.Holds._audience
++    _live_notice=holds_fixture.Holds._live_notice
++
++    def change(self,card,**kw):
++        assert set(kw)<=set(('base','resolve','protect','overlay','prior_terminal','stale_pending'))
++        self.conn.execute('UPDATE spine.cards SET '+','.join(k+'=%s' for k in kw)+' WHERE card_id=%s',(*kw.values(),card))
++
++    def state(self,card):
++        return self.conn.execute('SELECT base,resolve,protect,overlay,prior_terminal,stale_pending FROM spine.cards WHERE card_id=%s',(card,)).fetchone()
++
++    def events(self,card):
++        return self.conn.execute('SELECT literal,payload FROM spine.event_staging WHERE card_id=%s ORDER BY staging_seq',(card,)).fetchall()
++
++    def commit(self,card,name='routing_exception',**kw):
++        return apply.commit_action(kw.pop('conn',self.conn),kw.pop('tenant',T),card,name,
++            {'_actor':{'type':'human','ref':'operator@example.edu'}},kw.pop('expect_base','triaged'),**kw)
++
++    def connection(self):
++        c=psycopg.connect(db_util.DSN,autocommit=True)
++        c.execute("SELECT set_config('app.tenant_id',%s,false)",(T,))
++        c.execute("SET statement_timeout='8s'")
++        return c
++
++    def blocked(self,waiter,holder):
++        until=time.monotonic()+4
++        while time.monotonic()<until:
++            if holder.info.backend_pid in self.conn.execute('SELECT pg_blocking_pids(%s)',(waiter.info.backend_pid,)).fetchone()[0]:return
++            time.sleep(.01)
++        self.fail('Expected parent-lock wait was not observed')
++
++    def test_base_only_actions_preserve_real_resolve_and_protect(self):
++        for name in ('operator_ratify','routing_exception','early_not_campus'):
++            with self.subTest(name=name):
++                card=self._card(overlay='handoff_confirmed')
++                self.change(card,resolve='work_done',protect='guiding')
++                before=self.state(card)
++                self.commit(card,name,**({'literal':'claim.ratified'} if name=='operator_ratify' else {}))
++                self.assertEqual(self.state(card)[1:],before[1:])
++
++    def test_expected_resolve_is_only_an_assertion_not_an_effect_mode(self):
++        states=[]
++        for expectation in (None,'none'):
++            card=self._card();self.change(card,protect='guiding')
++            self.commit(card,'routing_success',expect_resolve=expectation)
++            states.append(self.state(card))
++        self.assertEqual(states,[('active','owner_assigned','impact_assessing','none',None,False)]*2)
++
++    def test_resolve_guard_reads_actual_axis_without_optional_expectation(self):
++        card=self._card(base='active',overlay='engaged',stale=True)
++        self.change(card,resolve='owner_assigned',protect='guiding');self._audience(card,-7)
++        self.commit(card,'resolve_ack',expect_base='active')
++        self.assertEqual(self.state(card),('active','acknowledged','guiding','engaged',None,True))
++        self.assertEqual(self.events(card),[])
++
++    def test_complete_projection_uses_dense_signed_sparse_audience_mapping(self):
++        card=self._card(overlay='contact_attempted',stale=True)
++        self.change(card,resolve='work_done',protect='guiding')
++        for idx,status in [(-2147483648,'served'),(-1,'unserved'),(2147483647,'discharged')]:
++            self.conn.execute('INSERT INTO spine.audiences(tenant_id,card_id,audience_idx,status,discharged_by,discharge_reason) VALUES(%s,%s,%s,%s,%s,%s)',(T,card,idx,status,'operator@example.edu' if status=='discharged' else None,'No longer owed.' if status=='discharged' else None))
++        expected=[]
++        for idx,state in [(-1,'draft'),(2147483647,'withdrawn'),(-2147483648,'pending_approval'),(-1,'rejected')]:
++            n=str(uuid.uuid4());expected.append((n,NoticeObj(Notice(state),{-2147483648:0,-1:1,2147483647:2}[idx])))
++            self.conn.execute('INSERT INTO spine.notices(notice_id,tenant_id,card_id,audience_idx,state,owner_ref) VALUES(%s,%s,%s,%s,%s,%s)',(n,T,card,idx,state,'operator@example.edu'))
++        action=apply._action('operator_ratify');seen=[]
++        with mock.patch.object(apply,'_action',return_value=action._replace(guard=lambda s:seen.append(s) or action.guard(s))):
++            self.commit(card,'operator_ratify',literal='claim.ratified')
++        self.assertEqual(seen,[CardState(Base.TRIAGED,Resolve.WORK_DONE,Protect.GUIDING,Overlay.CONTACT_ATTEMPTED,(Aud.SERVED,Aud.UNSERVED,Aud.DISCHARGED),tuple(n for _,n in sorted(expected)),None,True)])
++
++    def test_real_holds_refuse_early_disposition_before_any_state_or_event(self):
++        for hold in ('audience','notice','overlay','stale'):
++            with self.subTest(hold=hold):
++                card=self._card(overlay='engaged' if hold=='overlay' else 'none',stale=hold=='stale')
++                if hold in ('audience','notice'):
++                    self._audience(card,-1)
++                    if hold=='notice':
++                        self.conn.execute("UPDATE spine.audiences SET status='served' WHERE card_id=%s",(card,))
++                        self._live_notice(card,idx=-1)
++                before=self.state(card),self.events(card)
++                with self.assertRaises(ValueError):self.commit(card,'early_not_campus')
++                self.assertEqual((self.state(card),self.events(card)),before)
++
++    def test_reopened_origin_is_loaded_then_unsupported_action_refuses(self):
++        card=self._card();self.change(card,base='reopened_for_correction',resolve='work_done',protect='guiding',prior_terminal='closed_not_campus')
++        before=self.state(card)
++        with self.conn.transaction(),self.conn.cursor() as cur:
++            loaded=apply._load_state(cur,T,card)
++            self.assertEqual((loaded.base,loaded.resolve,loaded.protect,loaded.prior_terminal),
++                             (Base.REOPENED_FOR_CORRECTION,Resolve.WORK_DONE,Protect.GUIDING,Base.CLOSED_NOT_CAMPUS))
++        with self.assertRaises(ValueError):self.commit(card,'reopen_verdict_error',expect_base='reopened_for_correction')
++        self.assertEqual(self.state(card),before);self.assertEqual(self.events(card),[])
++
++    def test_generic_engine_refuses_unsupported_workflows(self):
++        for name in ('overlay_engage','stale_escalate','merge','late_not_campus','resolve_pending_proof','seal_proof','close_unverified','reopen_for_correction','reterminalize','protect_complete','no_impact_determination','guide','impact_estimated_1aud','discharge_audience_0','notice_draft_aud0','notice_approve_0'):
++            with self.subTest(name=name):
++                card=self._card(base='active');self.change(card,protect='guiding',resolve='work_done');self._audience(card)
++                before=self.state(card),self.events(card)
++                with self.assertRaises(ValueError):self.commit(card,name,expect_base='active')
++                self.assertEqual((self.state(card),self.events(card)),before)
++
++    def test_unimplemented_effect_is_refused_whole_even_for_supported_name(self):
++        for field,value in [('overlay',Overlay.ENGAGED),('stale_pending',True),('prior_terminal',Base.RESOLVED),('audiences',(Aud.SERVED,)),('notices',(NoticeObj(Notice.DRAFT,0),))]:
++            with self.subTest(field=field):
++                card=self._card();before=self.state(card)
++                action=apply._action('routing_exception')
++                with mock.patch.object(apply,'_action',return_value=action._replace(effect=lambda s:replace(action.effect(s),**{field:value}))):
++                    with self.assertRaises(ValueError):self.commit(card)
++                self.assertEqual(self.state(card),before);self.assertEqual(self.events(card),[])
++
++    def test_event_failure_rolls_back_complete_tuple_and_implicated_scope(self):
++        card=self._card();self.change(card,protect='guiding',resolve='work_done')
++        before=self.state(card)
++        self.conn.execute('UPDATE spine.cards SET implicated_refs=%s WHERE card_id=%s',(['prior-fictional-seat'],card))
++        with mock.patch.object(apply,'_literal',return_value='route.not_a_ratified_literal'):
++            with self.assertRaises(psycopg.errors.ForeignKeyViolation):self.commit(card,implicated_refs=['fictional-seat'])
++        self.assertEqual(self.state(card),before);self.assertEqual(self.events(card),[])
++        self.assertEqual(self.conn.execute('SELECT implicated_refs FROM spine.cards WHERE card_id=%s',(card,)).fetchone()[0],['prior-fictional-seat'])
++
++    def test_internal_effect_and_surrounding_event_rollback_together(self):
++        card=self._card(base='active');self.change(card,resolve='owner_assigned',protect='guiding');before=self.state(card)
++        with self.assertRaisesRegex(RuntimeError,'outer rollback'):
++            with self.conn.transaction():
++                self.commit(card,'resolve_ack',expect_base='active',expect_resolve='owner_assigned')
++                self.conn.execute("INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) VALUES(%s,%s,'assign.acknowledged','{}')",(T,card))
++                raise RuntimeError('outer rollback')
++        self.assertEqual(self.state(card),before);self.assertEqual(self.events(card),[])
++        with self.assertRaises(ValueError):self.commit(card,'resolve_ack',expect_base='active',literal='assign.acknowledged')
++
++    def test_refinement_membership_does_not_choose_first_or_reratification(self):
++        card=self._card()
++        with self.assertRaises(ValueError):self.commit(card,'operator_ratify')
++        with self.assertRaises(ValueError):self.commit(card,'operator_ratify',literal='route.resolved')
++        self.commit(card,'operator_ratify',literal='claim.reratified')
++        self.assertEqual([r[0] for r in self.events(card)],['claim.reratified'])
++
++    def test_parent_wait_reads_new_axes_and_new_hold(self):
++        for hold in (False,True):
++            with self.subTest(hold=hold),self.connection() as left,self.connection() as right,ThreadPoolExecutor(max_workers=1) as pool:
++                card=self._card();left.execute('BEGIN')
++                with left.cursor() as cur:lock_hold_cards(cur,tenant_id=T,card_ids=[card])
++                left.execute("UPDATE spine.cards SET resolve='work_done',protect='guiding' WHERE card_id=%s",(card,))
++                if hold:self._audience(card,-8,conn=left)
++                future=pool.submit(self.commit,card,'early_not_campus' if hold else 'routing_exception',conn=right)
++                self.blocked(right,left);left.commit()
++                if hold:
++                    with self.assertRaises(ValueError):future.result(5)
++                    self.assertEqual(self.state(card)[0],'triaged')
++                else:
++                    future.result(5);self.assertEqual(self.state(card)[0],'routing_exception')
++                self.assertEqual(self.state(card)[1:3],('work_done','guiding'))
++
++    def test_expected_state_assertions_use_postwait_actual_values(self):
++        for axis,new in [('base','routing_exception'),('resolve','acknowledged')]:
++            with self.subTest(axis=axis),self.connection() as left,self.connection() as right,ThreadPoolExecutor(max_workers=1) as pool:
++                card=self._card(base='active' if axis=='resolve' else 'triaged')
++                if axis=='resolve':self.change(card,resolve='owner_assigned')
++                left.execute('BEGIN');left.execute('UPDATE spine.cards SET '+axis+'=%s WHERE card_id=%s',(new,card))
++                future=pool.submit(self.commit,card,'resolve_ack' if axis=='resolve' else 'routing_exception',conn=right,expect_base='active' if axis=='resolve' else 'triaged',expect_resolve='owner_assigned' if axis=='resolve' else None)
++                self.blocked(right,left);left.commit()
++                with self.assertRaises(ValueError):future.result(5)
++                self.assertEqual(self.events(card),[])
++
++    def test_no_expected_resolve_uses_postwait_resolve_for_guard(self):
++        card=self._card(base='active');self.change(card,resolve='owner_assigned',protect='guiding')
++        with self.connection() as left,self.connection() as right,ThreadPoolExecutor(max_workers=1) as pool:
++            left.execute('BEGIN');left.execute("UPDATE spine.cards SET resolve='acknowledged' WHERE card_id=%s",(card,))
++            future=pool.submit(self.commit,card,'resolve_start',conn=right,expect_base='active')
++            self.blocked(right,left);left.commit();future.result(5)
++        self.assertEqual(self.state(card)[1:3],('in_progress','guiding'))
++
++    def test_parent_evaluator_never_waits_on_existing_child_row_lock(self):
++        card=self._card();self._audience(card,-1);self.conn.execute("UPDATE spine.audiences SET status='served' WHERE card_id=%s",(card,))
++        with self.connection() as left,self.connection() as right,ThreadPoolExecutor(max_workers=1) as pool:
++            left.execute('BEGIN');left.execute('SELECT * FROM spine.audiences WHERE card_id=%s FOR UPDATE',(card,))
++            future=pool.submit(self.commit,card,'early_not_campus',conn=right)
++            try:future.result(2)
++            finally:left.rollback()
++        self.assertEqual(self.state(card)[0],'closed_not_campus')
++
++    def test_terminal_wins_and_later_child_cannot_commit_incompatible_hold(self):
++        card=self._card()
++        with self.connection() as right,ThreadPoolExecutor(max_workers=1) as pool:
++            def child():
++                with right.transaction():self._audience(card,-9,conn=right)
++            with self.conn.transaction():
++                self.commit(card,'early_not_campus');future=pool.submit(child);self.blocked(right,self.conn)
++            with self.assertRaises(psycopg.errors.CheckViolation):future.result(5)
++        self.assertEqual(self.state(card)[0],'closed_not_campus')
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.audiences WHERE card_id=%s',(card,)).fetchone()[0],0)
++
++    def test_tenant_missing_visibility_and_non_read_committed_refuse(self):
++        card=self._card()
++        for tenant,target in [(holds_fixture.RIVAL,card),(T,str(uuid.uuid4()))]:
++            with self.subTest(tenant=tenant),self.assertRaises(ValueError):self.commit(target,tenant=tenant)
++        self.commit(card,tenant=T.upper())
++        for isolation in ('REPEATABLE READ','SERIALIZABLE'):
++            card=self._card()
++            with self.connection() as c,self.assertRaisesRegex(ValueError,'READ COMMITTED'):
++                with c.transaction():c.execute('SET TRANSACTION ISOLATION LEVEL '+isolation);self.commit(card,conn=c)
++
++    def test_hidden_notice_anchor_refuses_instead_of_ignoring_the_child(self):
++        card=self._card();self._audience(card,-99)
++        self.conn.execute("INSERT INTO spine.notices(tenant_id,card_id,audience_idx,owner_ref) VALUES(%s,%s,-99,'operator@example.edu')",(T,card))
++        before=self.state(card),self.events(card)
++        # A temporary restrictive visibility policy is rolled back with the
++        # refused engine call. The notice remains visible; its anchor does not.
++        with self.assertRaisesRegex(ValueError,'notice audience'):
++            with self.conn.transaction():
++                self.conn.execute('CREATE POLICY state_fixture_hidden_anchor ON spine.audiences AS RESTRICTIVE FOR SELECT TO spine_app USING(audience_idx <> -99)')
++                self.conn.execute('SET LOCAL ROLE spine_app')
++                self.commit(card)
++        self.assertEqual((self.state(card),self.events(card)),before)
++        self.assertEqual(self.conn.execute("SELECT count(*) FROM pg_policies WHERE policyname='state_fixture_hidden_anchor'").fetchone()[0],0)
++        with self.conn.transaction():
++            self.conn.execute('SET LOCAL ROLE spine_app');self.commit(card)
++        self.assertEqual(self.state(card)[0],'routing_exception')
++
++
++class ActualCallers(unittest.TestCase):
++    setUpClass=classmethod(verification_fixture.Attestation.setUpClass.__func__)
++    tearDownClass=classmethod(verification_fixture.Attestation.tearDownClass.__func__)
++    _routed_card=workorder_fixture.WorkOrderTest._routed_card
++    _linked=workorder_fixture.WorkOrderTest._linked
++    _acknowledged=workorder_fixture.WorkOrderTest._acknowledged
++
++    def test_real_assignment_poll_and_verification_keep_nondefault_axes(self):
++        from packages.spine.workorder.contract import PollResult
++        from packages.spine.workorder.store import record_poll
++        from packages.spine.verification import attest_verification
++        T1=db_util.TENANT
++        for poll_first in (False,True):
++            with self.subTest(poll_first=poll_first):
++                card,wo,ref=self._linked()
++                self.conn.execute("UPDATE spine.cards SET protect='guiding',overlay='engaged',stale_pending=true WHERE card_id=%s",(card,))
++                self.conn.execute('INSERT INTO spine.audiences(tenant_id,card_id,audience_idx) VALUES(%s,%s,-1)',(T1,card))
++                if not poll_first:self._acknowledged(card)
++                record_poll(self.conn,tenant_id=T1,wo_id=wo,result=PollResult(their_ref=ref,status='closed'))
++                if poll_first:self._acknowledged(card)
++                self.assertEqual(self.conn.execute('SELECT resolve,protect,overlay,stale_pending FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),('work_done','guiding','engaged',True))
++                self.conn.execute("INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) VALUES(%s,%s,'claim.ratified',%s)",(T1,card,json.dumps({'issue_class':'condition.security_hardware','_actor':{'type':'human','ref':'operator@example.edu'}})))
++                out=attest_verification(self.conn,tenant_id=T1,card_id=card,actor_ref='operator@example.edu',reason_code=verification_fixture.A_CODE,evidence='A fictional instrument test was witnessed.')
++                self.assertEqual(out['resolve'],'verified_resolved')
++                self.assertEqual(self.conn.execute('SELECT protect,overlay,stale_pending FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),('guiding','engaged',True))
++
++    def test_real_ratification_and_reratification_keep_axes_and_literal_choice(self):
++        from packages.spine.triage.ratify import ratify
++        T1=db_util.TENANT
++        card=str(self.conn.execute("INSERT INTO spine.cards(tenant_id,base,resolve,protect,overlay,stale_pending) VALUES(%s,'triage_review','work_done','guiding','engaged',true) RETURNING card_id",(T1,)).fetchone()[0])
++        kw=dict(tenant_id=T1,card_id=card,issue_class='access.entrance',entity_ref='asset-opener-aspen-w',urgency='urgent',safety_adjacent=True,actor_ref='operator@example.edu',reason='The fictional door was inspected.')
++        ratify(self.conn,**kw);ratify(self.conn,**kw)
++        self.assertEqual(self.conn.execute('SELECT base,resolve,protect,overlay,stale_pending FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),('triaged','work_done','guiding','engaged',True))
++        self.assertEqual(self.conn.execute('SELECT literal FROM spine.event_staging WHERE card_id=%s ORDER BY staging_seq',(card,)).fetchall(),[('claim.ratified',),('claim.reratified',)])

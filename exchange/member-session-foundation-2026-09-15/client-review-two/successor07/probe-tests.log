@@ -1,0 +1,15 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-two/successor07/frozen-web
+
+ ✓ src/ReviewerTwo.test.tsx > offers explicit sign-out after a formerly valid cookie becomes invalid, so unverified reporting remains reachable 124ms
+ ✓ src/ReviewerTwo.test.tsx > cannot restore an old pending receipt after a confirmed session replacement 2ms
+ ✓ src/ReviewerTwo.test.tsx > retains same-session acceptance that arrives during a hidden pause without exposing it until recheck 1ms
+ ✓ src/ReviewerTwo.test.tsx > does not apply a late older context after a later check confirms unverified reporting 0ms
+ ✓ src/ReviewerTwo.test.tsx > keeps a malformed successful login response unconfirmed rather than using it as authority 0ms
+ ✓ src/ReviewerTwo.test.tsx > uses neutral signed-in text for a backend-valid non-space whitespace display name 8ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  18:24:37
+   Duration  699ms (transform 43ms, setup 0ms, import 109ms, tests 137ms, environment 365ms)
+

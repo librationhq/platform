@@ -1,0 +1,37 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v3/reviewer-one
+
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 97ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 28ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 23ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 18ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 2ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 11ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 11ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 14ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 18ms
+ ✓ src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 1ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 4ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 4ms
+ ✓ src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 6ms
+ ✓ src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 9ms
+ ✓ src/ReportPage.test.tsx > bounds a missing response without losing the request and ignores a late older attempt 2ms
+ ✓ src/ReportPage.test.tsx > bounds stalled response parsing and clears the timer after successful receipt 1ms
+ ✓ timeout.test.tsx > isolates two timed-out bodies from a third live retry and its timer 4ms
+ ✓ timeout.test.tsx > clears timers after every settled transport and validation path 4ms
+ ✓ timeout.test.tsx > permits separate intent after timeout while late old acceptance cannot replace its result 105ms
+ ✓ timeout.test.tsx > recovers a timeout across route absence with the same body on deliberate retry 10ms
+ ✓ focus-retry.test.tsx > retains exact identity through a transport failure and malformed retry without stealing outside focus 101ms
+ ✓ focus-retry.test.tsx > keeps navigation focus when a receipt arrives while the report page is unmounted 13ms
+ ✓ focus-retry.test.tsx > moves focus to retained status when acceptance removes the focused read-only narrative 6ms
+ ✓ independent.test.tsx > refuses array-valued admission state instead of confirming and discarding retry input 33ms
+ ✓ independent.test.tsx > keeps ownership while headers arrived but the response body is unresolved across remount 6ms
+ ✓ independent.test.tsx > preserves affirmative guidance when a valid acceptance has emergency_redirect false 63ms
+ ✓ independent.test.tsx > enforces the narrative bound even for an affirmative request through the owner API 1ms
+
+ Test Files  4 passed (4)
+      Tests  27 passed (27)
+   Start at  14:24:50
+   Duration  2.73s (transform 59ms, setup 0ms, import 310ms, tests 596ms, environment 1.50s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v3/reviewer-one/run02/tests.json

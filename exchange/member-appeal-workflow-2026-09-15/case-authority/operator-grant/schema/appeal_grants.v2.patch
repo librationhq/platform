@@ -1,0 +1,18 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.prospective.sql
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.prospective.sql
+@@ -38,7 +38,7 @@
+ ALTER TABLE spine.appeal_grant_revisions FORCE ROW LEVEL SECURITY;
+ CREATE POLICY tenant_isolation ON spine.appeal_grant_revisions
+     USING(tenant_id=spine.current_tenant());
+-REVOKE ALL ON spine.appeal_permission_heads,spine.appeal_grant_revisions FROM PUBLIC;
++REVOKE ALL ON spine.appeal_permission_heads,spine.appeal_grant_revisions FROM PUBLIC,spine_app;
+ 
+ CREATE FUNCTION spine.guard_appeal_permission_head() RETURNS trigger
+ LANGUAGE plpgsql SECURITY INVOKER AS $$
+@@ -119,5 +119,6 @@
+ SELECT DISTINCT ON(tenant_id,operator_id,appeal_id,action) * FROM spine.appeal_grant_revisions
+ WHERE tenant_id=spine.current_tenant()
+ ORDER BY tenant_id,operator_id,appeal_id,action,revision DESC;
++REVOKE ALL ON spine.appeal_grant_latest FROM PUBLIC,spine_app;
+ 
+ COMMIT;

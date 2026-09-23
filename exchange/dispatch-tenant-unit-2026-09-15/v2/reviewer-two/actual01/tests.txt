@@ -1,0 +1,10 @@
+test_a_adopted_expired_page_refusal_regression (probes.Review.test_a_adopted_expired_page_refusal_regression) ... ok
+test_b_deferred_reassignment_failure_rolls_back_both_rows_and_events (probes.Review.test_b_deferred_reassignment_failure_rolls_back_both_rows_and_events) ... ok
+test_c_adopted_expired_other_assignee_refusal_regression (probes.Review.test_c_adopted_expired_other_assignee_refusal_regression) ... ok
+test_d_disappearing_page_lookup_refusal_rechecks_key_and_live_directory (probes.Review.test_d_disappearing_page_lookup_refusal_rechecks_key_and_live_directory) ... ok
+test_e_unrelated_in_body_database_fault_is_not_queried_as_a_domain_refusal (probes.Review.test_e_unrelated_in_body_database_fault_is_not_queried_as_a_domain_refusal) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 16.288s
+
+OK

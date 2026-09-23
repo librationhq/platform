@@ -1,0 +1,12 @@
+--- exchange/inference-whole-pass-2026-09-23/monitoring-worker-v1/test_worker.py
++++ exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/test_worker.py
+@@ -290,7 +290,8 @@
+                 return trace_fault
+             return None
+         def observe(frame, event, value):
+-            # The independently owned monitoring guard runs before this hook.
++            # The adapter checks the observed entry before this hook; monitoring
++            # does not re-enter for calls made inside the callback.
+             code = frame.f_code
+             if event == 'call' and forbidden_ids.get(id(code)) is code:
+                 record['forbidden'].append(code.co_name)

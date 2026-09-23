@@ -1,0 +1,22 @@
+failed to load config from /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-contact-attempt-retention-2026-09-14/overlays/red01/vitest.config.mjs
+
+⎯⎯⎯⎯⎯⎯⎯ Startup Error ⎯⎯⎯⎯⎯⎯⎯⎯
+Error: EPERM: operation not permitted, mkdir '/Users/deepankerseth/node_modules/.vite-temp'
+    at async Object.mkdir (node:internal/fs/promises:858:10)
+    at async loadConfigFromBundledFile (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:36999:4)
+    at async bundleAndLoadConfigFile (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:36864:21)
+    at async loadConfigFromFile (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:36824:42)
+    at async resolveConfig (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:36433:22)
+    at async _createServer (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:26269:65)
+    at async createViteServer (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:8835:17)
+    at async createVitest (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:14221:18)
+    at async prepareVitest (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:14588:14)
+    at async startVitest (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:14531:14) {
+  errno: -1,
+  code: 'EPERM',
+  syscall: 'mkdir',
+  path: '/Users/deepankerseth/node_modules/.vite-temp'
+}
+
+
+

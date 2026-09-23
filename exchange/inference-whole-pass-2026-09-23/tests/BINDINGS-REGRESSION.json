@@ -1,0 +1,35 @@
+{
+  "status": "Frozen retained37 regression preparation only; independent source/test/instrument review required",
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/tests/PREPARATION-REGRESSION.json",
+    "bytes": 96073,
+    "sha256": "8bca223dd48e40178e6320303744239257760a1eaec386c2b150eaaa78268580"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/tests/PREPARATION-v3.json",
+    "bytes": 108930,
+    "sha256": "6caa21d449d8314bb5685d96251737a67de52dd2f9d12bb0c25e0d894b4ff11e"
+  },
+  "source_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v2.json",
+    "bytes": 36038,
+    "sha256": "cb5fa5c25704cfda9615baa16005f84dc965adeb9ae10375f75c4ee18d3daff1"
+  },
+  "ordered_predecessor_outcome": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/rehearsal-v3/OUTCOME-run01.md",
+    "bytes": 11673,
+    "sha256": "2c48c6aa460517f0e566e6237b66942aac4917e74d0f061a4aa550abe9052f5d"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/REGRESSION.md",
+      "bytes": 2615,
+      "sha256": "b8ac787c317d794038f13495a53439e6b1d2a61c1d0e022a1eda0dda83361af1"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/regression-grants.sql",
+      "bytes": 369,
+      "sha256": "87e5c878381cf60a130551502f563aa7d5235eeb578b6b1d1a61ae9c05de6f6b"
+    }
+  ]
+}

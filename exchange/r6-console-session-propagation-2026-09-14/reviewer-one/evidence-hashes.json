@@ -1,0 +1,23 @@
+{
+  "prepare.py": "6a67a322ffed75fb39fe32faefb4354becbbfc24a8525f38fee0b62903edf21f",
+  "verify-cumulative.py": "6a327405f0bbbf1cc8a07016fb26ffac74aa561d3becc15677cb92a040670f9b",
+  "preparation.txt": "0e9a7f96af715d798db9149113d1938dc552a2bcf32d50020bf64b7120881f7c",
+  "source-verification.json": "fffb6e199a4f3945b0e04a51618626bc0c6787fc7d4be94bd23941c83c68d487",
+  "cumulative.txt": "3fb24e6fe4ef27a05678d6129c6ad72e7cf858cd7653d13eaa7eaba36aee746f",
+  "cumulative-reconstruction.json": "8fc17732e7ec0ceb5df5a1962f562afc46630d729fa574511622f57b201953db",
+  "probes/public-refusal-initial.tsx": "2cf534e7e730de63c0ddf2ddaf3052b68713727f890e53e56b21ae7e1ed71861",
+  "probes/public-refusal.test.tsx": "7aacdd718a4733e8ecba7b094560075171763a43317f2987acdf8f7bc2359480",
+  "probes/public-states.test.tsx": "0a2c0c5cd1ff40ae32fc428575d593137f72f4cc9398ff09b04d6c05e650811a",
+  "probes/session-isolation.test.tsx": "f94556428007aeb64432ad10cd959d999522b88a3991c952ebc82a676e5e9f53",
+  "public-refusal.txt": "a8b3c150f9864c1374cf2f92dd47764a431e5647ddc673a28caa2d0a4fcb2ec6",
+  "public-refusal-qualified.txt": "3339502611f9a52f69c3cd05d91aa9293c6b7e85147db847ae98d6299e779b40",
+  "public-states.txt": "18b86c177cc7b264ac05e86ab579937666e4c9a27f7b240c0e8f71bbe768942d",
+  "session-isolation.txt": "bd3400529f6a23a4e4330f988b3ab0da978e32eb3cfcadfc0c5bd769c4ebf0a7",
+  "maintained.txt": "afe759036b25a98ec35ba1c17e40f23ac4a487b07ba5eb63dadea7f5d0b1506e",
+  "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "types-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "vitest.config.mjs": "6bc0c70ff36561161d2fd397641c5846d8c68f5742fe7bf97a09c2e53eef6410",
+  "maintained.config.mjs": "2ef4a2fd290ffabca085c0b4004c5372da53ec07bac6137d73efc8bddbcd60be",
+  "candidate/web/tsconfig.json": "df90d66da8f1fabab8e9932bc4fd0a2ac7e5b98a360b85d9b23cad1d55b92b6b",
+  "verification.json": "b542f3e6ec0bb5fcde125bc023d4c8ca21a091cfa0e557fef78057f02e901e1b"
+}

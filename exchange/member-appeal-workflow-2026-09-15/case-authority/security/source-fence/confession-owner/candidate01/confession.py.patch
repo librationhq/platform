@@ -1,0 +1,352 @@
+--- packages/spine/notify/confession.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/confession.py
+@@ -49,9 +49,17 @@
+ 
+ import json
+ import threading
++from contextlib import contextmanager
++from dataclasses import dataclass
++from typing import Any, Callable
++from uuid import UUID
+ from datetime import datetime, timedelta, timezone
+ 
+-from psycopg import pq
++from psycopg import Error as PsycopgError, pq
++
++from appeal_security_fence import (
++    SourceFenceModeError, SourceFenceStateError, SourceFenceUnavailable,
++    enter_security_admission)
+ 
+ from packages.spine.criteria.people import (
+     Audience, Recipient, dedupe, seal_assessment)
+@@ -59,7 +67,8 @@
+     URGENCY_FLOOR, compose_notice, record_approval)
+ from packages.spine.notify.freeze import _refuse_under_freeze
+ from packages.spine.reasons import has_visible_character
+-from packages.spine.tenancy import assert_session_tenant
++from packages.spine.tenancy import (
++    TenantContextError, assert_session_tenant, tenant_transaction)
+ 
+ #: The keys a sealed `threshold_versions` carries that THIS audience supplies
+ #: back to `seal_assessment` — the two a criteria step wrote into
+@@ -614,13 +623,84 @@
+ _ONE_CONFESSION_AT_A_TIME = threading.Lock()
+ 
+ 
++class ConfessionRefusal(ValueError):
++    """Existing domain refusal, distinct from owner/fence/caller failures."""
++
++
++class CorrectionNotFound(ConfessionRefusal):
++    """No exact folded correction on this tenant/card; HTTP maps this flat."""
++
++
++@dataclass(frozen=True)
++class ConfessionAuthorization:
++    """Captured before arming commits; authorization is not delivery."""
++    notice_id: str
++    approved_by: str
++
++
++def _check_confession_expiry(expiry: datetime) -> None:
++    if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
++        raise ConfessionRefusal(
++            f"the confession's expiry {expiry!r} is not a future moment "
++            "with a timezone: §5.6's triad has a live notice carry its "
++            "expiry/next-update, and a notice that is over before it is "
++            "sent — or one whose expiry depends on which machine reads it "
++            "— is a false record of when this guidance stops standing")
++
++
++@contextmanager
++def _confession_phase(conn, *, tenant_id: str, expiry: datetime,
++                      recheck_caller: Callable[[Any], None]):
++    """One independently durable phase; caller holds the correction lease.
++
++    The callback is a required trusted HTTP adapter, not a permission flag.
++    Actual source and identity locks precede all body reads and parent locks.
++    A refused body rolls back its savepoint before the current cookie is
++    checked again; already committed earlier phases are never undone here.
++    """
++    with tenant_transaction(conn, tenant_id=tenant_id):
++        enter_security_admission(conn, tenant_id=tenant_id)
++        recheck_caller(conn)
++        _check_confession_expiry(expiry)
++        try:
++            with conn.transaction():
++                yield
++        except (TenantContextError, SourceFenceModeError,
++                SourceFenceStateError, SourceFenceUnavailable):
++            # These are integration failures, never existing domain 409s.
++            raise
++        except ValueError as exc:
++            # assert_active_card preserves a failed query as its direct cause.
++            # Keep that exact wrapper and cause; do not turn it into domain 409.
++            if isinstance(exc.__cause__, PsycopgError):
++                raise
++            # Owner/fence entry and caller checks are outside this translation.
++            # The body savepoint has rolled back before any identity query.
++            recheck_caller(conn)
++            _check_confession_expiry(expiry)
++            if isinstance(exc, CorrectionNotFound):
++                raise
++            raise ConfessionRefusal(str(exc)) from exc
++        else:
++            recheck_caller(conn)
++            _check_confession_expiry(expiry)
++        # Owner cleanup/deferred COMMIT may still wait. This is immediate
++        # admission validity, not a clock lock or a whole-unit deadline.
++
++
+ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
+                               correction_event_id: str, expiry: datetime,
+-                              urgency: str = "urgent") -> str:
++                              urgency: str = "urgent",
++                              recheck_caller: Callable[[Any], None]) -> ConfessionAuthorization:
+     """PIECE C1c — THE WIRING. Drive a sealed `correction.issued` all the
+     way to an authorized send: C1a's audience, C1b's binding, §5.6's third
+     triad leg, and a live item on §5.7's outbox rail. Returns the
+-    confession's notice_id.
++    confession's notice and recorded approver as `ConfessionAuthorization`.
++
++    Prospective HTTP integration: a required trusted callback revalidates the
++    actual cookie on this connection in each separately owned phase. Source X
++    precedes identity/lineage/source locks. Earlier phase commits survive a
++    later refusal; no provider/model/send loop is enclosed by the owner.
+ 
+     **THE NAME SAYS AUTHORIZE, NOT REACH, AND THAT IS DELIBERATE.** This
+     function reaches nobody. `run_send` drives the wire, and what happens
+@@ -878,13 +958,12 @@
+     # carry — and a naive datetime would be silently read in whatever
+     # timezone the session happens to hold, which is not a fact a permanent
+     # record may rest on.
+-    if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+-        raise ValueError(
+-            f"the confession's expiry {expiry!r} is not a future moment "
+-            "with a timezone: §5.6's triad has a live notice carry its "
+-            "expiry/next-update, and a notice that is over before it is "
+-            "sent — or one whose expiry depends on which machine reads it "
+-            "— is a false record of when this guidance stops standing")
++    if not callable(recheck_caller):
++        raise TypeError("A confession requires its trusted same-connection caller recheck.")
++    tenant_id = str(UUID(str(tenant_id)))
++    card_id = str(UUID(str(card_id)))
++    correction_event_id = str(UUID(str(correction_event_id)))
++    _check_confession_expiry(expiry)
+     if urgency not in URGENCY_FLOOR:
+         # **HOISTED FROM C1b, WHICH ON THIS PATH IS TOO LATE (the C1c
+         # door's P2a).** C1b refuses a below-floor class before its own
+@@ -894,7 +973,7 @@
+         # will ever approve. Refused as a plain argument, before any read
+         # at all. C1b's own check stays exactly where it is: two guards
+         # reading ONE constant is defense in depth, not two laws.
+-        raise ValueError(
++        raise ConfessionRefusal(
+             f"urgency {urgency!r} is below the harm_correction safety "
+             f"FLOOR {URGENCY_FLOOR}: canon (ARCHITECTURE.md:636-641) has a "
+             f"correction of guidance that harmed a person urgency-classed "
+@@ -1016,10 +1095,11 @@
+             cur.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))",
+                         (key,))
+         try:
+-            notice_id = _authorize_under_the_lease(
++            authorization = _authorize_under_the_lease(
+                 conn, tenant_id=tenant_id, card_id=card_id,
+                 correction_event_id=correction_event_id, expiry=expiry,
+-                urgency=urgency)
++                urgency=urgency, recheck_caller=recheck_caller)
++            notice_id = authorization.notice_id
+         finally:
+             # The release is READ, never fired-and-forgotten: `false` means
+             # this session did not hold what it just took. It is CHECKED
+@@ -1058,56 +1138,33 @@
+             "and never instead of it. What failed is the mutual exclusion, "
+             "so a concurrent second confession of this correction may have "
+             "run unserialised and must be checked for")
+-    return notice_id
+-
+-
+-def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
+-                               correction_event_id: str, expiry: datetime,
+-                               urgency: str) -> str:
+-    """C1c's act, everything the lease above protects. Returns the
+-    confession's notice_id.
+-
+-    **THE CALLER HOLDS THE LEASE — this function does not take it, and
+-    nothing else may call it.** Split out only because Python scopes a
+-    `finally` with a block: keeping the act in `authorize_confession_send`
+-    would have re-indented every line of it and buried the cure in a
+-    whitespace diff. It is the same shape `pipeline.py` uses one package
+-    over (`run_pipeline` takes `_card_lease`, `_run_pass` does the work).
+-    **IT WAS NOT A PURE MOVE, AND THE COMMIT THAT MADE IT SAID THE ACT
+-    MOVED "VERBATIM" (the close-out re-door's P3).** Measured: the two
+-    cheap argument refusals stayed above the lease on purpose, and
+-    everything from the freeze read down arrived here UNCHANGED EXCEPT
+-    the double-arm refusal, which grew by seventeen lines in that same
+-    commit — the P5 repair that makes the message name every prior
+-    notice. Nothing else in the act was touched by the split.
+-    Called directly, the double-arm guard below is a bare read again and
+-    two concurrent callers can both pass it.
++    return authorization
++
++
++def _confession_inputs(conn, *, tenant_id: str, card_id: str,
++                       correction_event_id: str, freeze_leaves: str | None = None):
++    """Refresh the original structural, freeze and duplicate-arming checks.
++
++    Called only after this phase's actual source and caller admission. Raw
++    correction inputs stay inside the trusted producer and are not returned
++    by the HTTP result. Existing domain messages are retained.
+     """
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+-        # **THE GRAVEST SWITCH IS READ BEFORE THE ONE IRREVERSIBLE WRITE
+-        # (the C1c door's P2a).** `record_approval` and C1b both refuse a
+-        # single-signature confession under an active freeze — and both
+-        # sit BELOW C1a here, so a live freeze used to be discovered only
+-        # after this act had sealed a permanent audience. C1b cure-3's law
+-        # was that the freeze rides the ACT rather than a function, and on
+-        # this path the act begins at this line. Same helper, same two
+-        # switches, one reading.
+-        _refuse_under_freeze(cur, tenant_id, composed=False)
+         cur.execute(
+             "SELECT literal, actor_type, actor_ref, payload, card_id "
+             "FROM spine.events WHERE tenant_id = %s AND event_id = %s",
+             (tenant_id, correction_event_id))
+         row = cur.fetchone()
+     if row is None:
+-        raise ValueError(
++        raise CorrectionNotFound(
+             f"no sealed event {correction_event_id!r} in this tenant: a "
+             "confession is driven by a correction a named human SEALED, so "
+             "an event that is not in the chain — including one still "
+             "staged and unfolded — names nothing this act may confess to")
+     literal, actor_type, actor_ref, payload, event_card = row
+     if literal != "correction.issued":
+-        raise ValueError(
++        raise CorrectionNotFound(
+             f"event {correction_event_id!r} is a {literal!r}, not a "
+             "'correction.issued': a confession is driven by the act that "
+             "NAMED the harm, and no other event carries a harmed set to be "
+@@ -1129,12 +1186,22 @@
+         # the SENTENCE: the disagreement is between the caller and the
+         # record about which incident this is, and the downstream refusal
+         # blames the corrected notice for it.
+-        raise ValueError(
++        raise CorrectionNotFound(
+             f"correction {correction_event_id!r} was sealed on card "
+             f"{str(event_card)!r}, not {str(card_id)!r}: the caller and the "
+             "record disagree about which incident this is, and a confession "
+             "sealed against the wrong card would borrow the wrong "
+             "guidance's release")
++    with conn.cursor() as cur:
++        # **THE GRAVEST SWITCH IS READ BEFORE THE ONE IRREVERSIBLE WRITE
++        # (the C1c door's P2a).** `record_approval` and C1b both refuse a
++        # single-signature confession under an active freeze — and both
++        # sit BELOW C1a here, so a live freeze used to be discovered only
++        # after this act had sealed a permanent audience. C1b cure-3's law
++        # was that the freeze rides the ACT rather than a function, and on
++        # this path the act begins at this line. Same helper, same two
++        # switches, one reading.
++        _refuse_under_freeze(cur, tenant_id, composed=False, leaves=freeze_leaves)
+     if actor_type != "human":
+         raise ValueError(
+             f"correction {correction_event_id!r} was sealed by "
+@@ -1242,25 +1309,58 @@
+             "refusal that hid them would be a partial account of the one "
+             "record that has to be whole")
+ 
+-    # C1a — the harmed people, sealed against the corrected notice's own
+-    # signed release. C1b — the correction's human signs their own words.
+-    snapshot_id = mint_correction_audience(
+-        conn, tenant_id=tenant_id, card_id=card_id,
+-        corrected_notice_id=corrected_notice_id, harmed_recipients=harmed)
+-    notice_id = compose_and_approve_confession(
+-        conn, tenant_id=tenant_id, card_id=card_id,
+-        confession_snapshot_id=snapshot_id, approver_ref=actor_ref,
+-        # **THE REASON IS THE HUMAN'S OWN, VERBATIM.** C1b's approval is
+-        # not a second ceremony, so the recorded reason must not be a
+-        # machine's paraphrase of one: these are the words the person wrote
+-        # when they named the harm, and `approvals` is INSERT-only.
+-        reason=reason, urgency=urgency,
+-        # 0087 — the notice records WHICH correction it confesses, so the
+-        # guard above can be asked the question at all and the tally can
+-        # READ the tie-back instead of deriving one.
+-        correction_event_id=correction_event_id)
+-
+-    with conn.transaction():
++    return corrected_notice_id, harmed, actor_ref, reason
++
++
++def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
++                               correction_event_id: str, expiry: datetime,
++                               urgency: str,
++                               recheck_caller: Callable[[Any], None]) -> ConfessionAuthorization:
++    """Four owned phases under the caller's session correction lease.
++
++    Each owner commits separately. A failed later phase preserves earlier
++    snapshots or approved, unarmed orphans, exactly the retry distinction the
++    duplicate-arming guard relies on. Nothing sends to a provider here.
++    """
++    # Preflight: keep the old flat source miss before any durable producer work.
++    with _confession_phase(conn, tenant_id=tenant_id, expiry=expiry,
++                           recheck_caller=recheck_caller):
++        _confession_inputs(conn, tenant_id=tenant_id, card_id=card_id,
++                           correction_event_id=correction_event_id)
++
++    # C1a: acquire X before the corrected-notice/membership reads and seal.
++    with _confession_phase(conn, tenant_id=tenant_id, expiry=expiry,
++                           recheck_caller=recheck_caller):
++        corrected_notice_id, harmed, _, _ = _confession_inputs(
++            conn, tenant_id=tenant_id, card_id=card_id,
++            correction_event_id=correction_event_id)
++        snapshot_id = mint_correction_audience(
++            conn, tenant_id=tenant_id, card_id=card_id,
++            corrected_notice_id=corrected_notice_id, harmed_recipients=harmed)
++
++    # C1b: acquire X before MAX/INSERT audience and its parent FK, not merely
++    # at compose_notice or locked_notice after those earlier locks.
++    with _confession_phase(conn, tenant_id=tenant_id, expiry=expiry,
++                           recheck_caller=recheck_caller):
++        _, _, actor_ref, reason = _confession_inputs(
++            conn, tenant_id=tenant_id, card_id=card_id,
++            correction_event_id=correction_event_id,
++            freeze_leaves="the earlier audience snapshot remains committed; "
++                          "this phase has composed no notice and recorded no approval")
++        notice_id = compose_and_approve_confession(
++            conn, tenant_id=tenant_id, card_id=card_id,
++            confession_snapshot_id=snapshot_id, approver_ref=actor_ref,
++            reason=reason, urgency=urgency,
++            correction_event_id=correction_event_id)
++
++    # C1c: expiry and outbox append remain one independently durable unit.
++    with _confession_phase(conn, tenant_id=tenant_id, expiry=expiry,
++                           recheck_caller=recheck_caller):
++        _confession_inputs(
++            conn, tenant_id=tenant_id, card_id=card_id,
++            correction_event_id=correction_event_id,
++            freeze_leaves="the earlier audience snapshot and approved, unarmed "
++                          "notice remain committed; this arming phase wrote nothing")
+         with conn.cursor() as cur:
+             # THE THIRD TRIAD LEG, seated while the notice is `approved`
+             # and before any authorization exists to dispatch it. `expiry
+@@ -1300,7 +1400,18 @@
+                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                 "payload_ref) VALUES (%s,'notice.dispatch',%s)",
+                 (tenant_id, json.dumps({"notice_id": str(notice_id)})))
+-    return notice_id
++        with conn.cursor() as cur:
++            cur.execute(
++                "SELECT a.approver_ref FROM spine.notices n "
++                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
++                "  AND a.approval_id = n.approval_id "
++                "WHERE n.tenant_id = %s AND n.notice_id = %s",
++                (tenant_id, notice_id))
++            row = cur.fetchone()
++        if row is None:
++            raise ValueError("The confession's recorded approval is unavailable; refusing to arm it.")
++        authorization = ConfessionAuthorization(notice_id=notice_id, approved_by=row[0])
++    return authorization
+ 
+ 
+ #: Per-channel delivery states that mean the wire ACCEPTED this person's

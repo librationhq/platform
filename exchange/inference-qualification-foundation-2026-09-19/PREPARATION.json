@@ -1,0 +1,112 @@
+{
+  "authority_boundary": "All decoded data is application-recorded and untrusted. No signature verification, quality evaluation, currentness, DB generation, withdrawal or dispatch/reuse authority.",
+  "cliff": "T0 fictional exchange preparation; prospective T2 product; no runtime grant",
+  "format": "inference-qualification-value-preparation/v1",
+  "limits": {
+    "document_bytes": 65536,
+    "identifier_characters": 256,
+    "signature_bytes": 16384
+  },
+  "module_count": 2,
+  "python_floor": "3.10 (frozen slotted dataclasses and union syntax)",
+  "required_selected_modules": {
+    "qualification_candidate_contracts": {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/test_qualification_candidates.py",
+      "sha256": "f7886c3259f9ea6ad734fb15ec8ad4f130dcd61d15e340fdc252ade8ba210a6a"
+    },
+    "qualification_candidates": {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/qualification_candidates.py",
+      "sha256": "a47c9b7230453ae4d38adff4f6633870c761e068170057e3a5cf782d9ee39430"
+    }
+  },
+  "source_references": {
+    "actual_provider_configuration": {
+      "path": "packages/spine/understand/provider.py",
+      "sha256": "655afe9a5720d628742cf849a1442ba014640a9b5f01bcbad86555768730b184"
+    },
+    "actual_route_configuration": {
+      "path": "packages/spine/understand/router.py",
+      "sha256": "b0e3a43471dd4ac88c96effb76632e653620601887a7179755f1e7b82317361b"
+    },
+    "architecture_H1_H3_H4": {
+      "path": "ARCHITECTURE.md",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+    },
+    "current_captured_pipeline": {
+      "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate02/pipeline.py",
+      "sha256": "6c80bf368e17197a444962bdd56610b81c498a6519cc1cd661f56df148c2772c"
+    },
+    "current_pass_recording": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/runs.py",
+      "sha256": "8e0e08068a5ee5e4cf585b22014b64ad742bea5fe5cfe0a8c501fd285a6b80b4"
+    },
+    "current_worker_assembly": {
+      "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate02/worker.py",
+      "sha256": "2921bc16927dd5be425d4b9118dcf6d15787d157e6d08cdfc2cd72e59982bba7"
+    },
+    "d11_ratified_floor_direction_reserved_enactment": {
+      "path": "exchange/grading-accounting-2026-09-14/D11-DECISION.md",
+      "sha256": "840421c81bee3f6a56650c6be95a0f807ee916e7e06d32641f04f8f779f2ab50"
+    },
+    "existing_TSA_semantics_not_selected": {
+      "path": "packages/spine/proof/tsa.py",
+      "sha256": "eae59e4a8269fb47545c18f4d0541b34f0729ce80a235b4ae1d4a1bef34d7f99"
+    },
+    "existing_checkpoint_signer_not_qualification_issuer": {
+      "path": "packages/spine/store/anchor.py",
+      "sha256": "f586fd9bd563754f069e1e92116fc74020bc60c24018cc493e0d5ee0544ae419"
+    },
+    "existing_review_canonical_commitments": {
+      "path": "packages/spine/notify/approval_review.py",
+      "sha256": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412"
+    },
+    "existing_strict_review_envelope": {
+      "path": "exchange/ratification-review-binding-2026-09-19/ratification_review_binding.py",
+      "sha256": "ba94da2febe421b6bce416b2b4efb26f60f10e6dc733cbb6625454eabe2e1867"
+    },
+    "existing_timestamp_verifier_not_qualification_verifier": {
+      "path": "packages/spine/proof/verify.py",
+      "sha256": "c5da34903da8fae34d3a0b7c22a69fee6a0b3b2f57ec7f679edf2851698a728c"
+    },
+    "q5_ratified_text_reserved_enactment": {
+      "path": "exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md",
+      "sha256": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676"
+    }
+  },
+  "static_validation": {
+    "execution_performed": false,
+    "local_import_edge": "qualification_candidate_contracts imports selected qualification_candidates whole module.",
+    "syntax": "Both whole source files parsed using ast.parse; no import/compile/exec of targets.",
+    "test_methods": 14
+  },
+  "status": "source_only_unexecuted_unqualified",
+  "stdlib_imports": [
+    "__future__",
+    "base64",
+    "binascii",
+    "dataclasses",
+    "hashlib",
+    "json",
+    "math",
+    "re",
+    "unittest",
+    "uuid"
+  ],
+  "test_count": 14,
+  "test_ids": [
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_both_actual_adapter_shapes_roundtrip_without_defaults",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_exact_manifest_binding_includes_every_mutable_field",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_qualification_roundtrip_and_evidence_are_exact_not_scored",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_signature_envelope_has_no_circular_payload_and_no_key_policy",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_well_formed_tampering_remains_untrusted_not_signature_verified",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_unknown_identity_is_not_a_requested_identity_or_attestation",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_strict_types_reject_bool_numbers_and_subclasses",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_unknown_missing_or_secret_configuration_fields_refuse",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_canonical_parser_rejects_duplicates_whitespace_spelling_and_nonfinite",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_wire_resource_limits_are_bounded_and_fail_flat",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_signature_base64_and_exact_envelope_shape",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_times_and_rollback_are_retained_without_currentness_or_lifetime_policy",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_values_are_nested_immutable_and_representation_does_not_echo_metadata",
+    "qualification_candidate_contracts.QualificationCandidateContracts.test_technical_identifiers_cannot_carry_arbitrary_prose_and_errors_do_not_echo"
+  ]
+}

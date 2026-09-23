@@ -1,0 +1,20 @@
+{
+  "artifact": {
+    "recipient_count": 0,
+    "criteria_version": "criteria/v1",
+    "snapshot_id": "00000000-0000-4000-8000-000000000001",
+    "criteria_trace": [],
+    "sample": [],
+    "sample_suppressed": null,
+    "k_threshold": 5,
+    "template_release": null,
+    "template_id": null,
+    "template_slots": null,
+    "instruction": null,
+    "rendered_body": "Fictional guidance.",
+    "link_rule": "fictional link rule"
+  },
+  "expected_hash": "70e59a7ee9b98348429d6d0af5d49b762bb48b0c0f491d0dd6224c0deebfd219",
+  "source_sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1",
+  "instrument": "Exact AST of frozen _legacy_artifact_hash and current commit_fields, executed with json/hashlib only"
+}

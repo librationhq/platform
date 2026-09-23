@@ -1,0 +1,144 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/reviewer-one/candidate/web
+
+stdout | ../../probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'startup'
+bounded public-state counts {
+  lane: 'notices',
+  stage: 'startup',
+  before: 2,
+  reads: 7,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+stdout | ../../probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'unseated'
+bounded public-state counts {
+  lane: 'notices',
+  stage: 'unseated',
+  before: 2,
+  reads: 7,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+ × ../../probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'startup' 53ms
+   → expected 7 to be less than or equal to 3
+ × ../../probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'unseated' 35ms
+   → expected 7 to be less than or equal to 3
+stdout | ../../probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'signed-in'
+bounded public-state counts {
+  lane: 'notices',
+  stage: 'signed-in',
+  before: 3,
+  reads: 8,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+stdout | ../../probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'startup'
+bounded public-state counts {
+  lane: 'send-posture',
+  stage: 'startup',
+  before: 2,
+  reads: 7,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+stdout | ../../probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'unseated'
+bounded public-state counts {
+  lane: 'send-posture',
+  stage: 'unseated',
+  before: 2,
+  reads: 7,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+stdout | ../../probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'signed-in'
+bounded public-state counts {
+  lane: 'send-posture',
+  stage: 'signed-in',
+  before: 3,
+  reads: 8,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+ × ../../probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'signed-in' 33ms
+   → expected 8 to be less than or equal to 4
+ × ../../probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'startup' 26ms
+   → expected <p class="unsigned" …(2)></p> to be <input …(1)></input> // Object.is equality
+ × ../../probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'unseated' 31ms
+   → expected <p class="unsigned" …(2)></p> to be <input …(1)></input> // Object.is equality
+ × ../../probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'signed-in' 25ms
+   → expected <p class="unsigned" …(2)></p> to be <input …(1)></input> // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  ../../probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'startup'
+ FAIL  ../../probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'unseated'
+AssertionError: expected 7 to be less than or equal to 3
+ ❯ ../../probes/public-states.test.tsx:36:16
+     34|  console.log('bounded public-state counts',{lane,stage,before,reads,wh…
+     35|  expect(document.activeElement).toBe(outside);expect(whoReads).toBe(1)…
+     36|  expect(reads).toBeLessThanOrEqual(before+1)
+       |                ^
+     37| })
+     38|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  ../../probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'signed-in'
+AssertionError: expected 8 to be less than or equal to 4
+ ❯ ../../probes/public-states.test.tsx:36:16
+     34|  console.log('bounded public-state counts',{lane,stage,before,reads,wh…
+     35|  expect(document.activeElement).toBe(outside);expect(whoReads).toBe(1)…
+     36|  expect(reads).toBeLessThanOrEqual(before+1)
+       |                ^
+     37| })
+     38|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  ../../probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'startup'
+ FAIL  ../../probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'unseated'
+ FAIL  ../../probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'signed-in'
+AssertionError: expected <p class="unsigned" …(2)></p> to be <input …(1)></input> // Object.is equality
+
+- Expected
++ Received
+
+- <input
+-   aria-label="Independent outside draft"
+- />
++ <p
++   class="unsigned"
++   role="status"
++   tabindex="-1"
++ >
++   The operator session could not be verified. Reload the operator session before acting.
++ </p>
+
+ ❯ ../../probes/public-states.test.tsx:35:33
+     33|  for(let i=0;i<8;i++)await act(async()=>{await new Promise(resolve=>se…
+     34|  console.log('bounded public-state counts',{lane,stage,before,reads,wh…
+     35|  expect(document.activeElement).toBe(outside);expect(whoReads).toBe(1)…
+       |                                 ^
+     36|  expect(reads).toBeLessThanOrEqual(before+1)
+     37| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+   Start at  00:20:55
+   Duration  1.12s (transform 185ms, setup 0ms, import 326ms, tests 206ms, environment 492ms)
+

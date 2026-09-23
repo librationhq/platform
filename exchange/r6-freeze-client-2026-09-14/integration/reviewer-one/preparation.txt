@@ -1,0 +1,18 @@
+{
+  "verified_inputs": 59,
+  "composed_files": 38,
+  "patches": [
+    {
+      "patch": "campus",
+      "targets": 2,
+      "exit": 0,
+      "output": "patching file 'web/src/console/CampusSends.tsx'\npatching file 'web/src/console/CampusSendsReadRecovery.test.tsx'\n"
+    },
+    {
+      "patch": "integration",
+      "targets": 5,
+      "exit": 0,
+      "output": "patching file 'web/src/console/Dispatch.tsx'\npatching file 'web/src/console/Quarantine.tsx'\npatching file 'web/src/console/Quarantine.test.tsx'\npatching file 'web/src/console/ShellSessionBoundaries.test.tsx'\npatching file 'web/src/console/ConsoleSessionOwnership.test.tsx'\n"
+    }
+  ]
+}

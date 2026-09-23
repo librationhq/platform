@@ -1,0 +1,8 @@
+{
+  "files": {
+    "exchange/holds-freeze-integration-2026-09-15/README.md": "425e3c9fe5083f93b03f887a76b64ba1a70e682038101e3b93db767781b4406f",
+    "exchange/holds-freeze-integration-2026-09-15/evidence-manifest.json": "ef43aa526291a457c26f65f9dbe99e41f2254e33adab2d3418c5bd7c2510577d",
+    "exchange/holds-freeze-integration-2026-09-15/compose.py": "778e335a3530d954e322dd48616cf9c3d0b38446c1ed6f4cce9518b1c523e90e"
+  },
+  "scope": "Documentation read after source freeze; root four-method results are not independent evidence here; no current peer review read."
+}

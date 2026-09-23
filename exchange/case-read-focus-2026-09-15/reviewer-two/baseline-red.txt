@@ -1,0 +1,43 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-two/baseline/web
+
+ × src/console/IndependentCaseReadFocus.test.tsx > keeps the committed reload control through header and body waits, clearing old editors immediately 102ms
+   → expected false to be true // Object.is equality
+ ↓ src/console/IndependentCaseReadFocus.test.tsx > an old decoding success cannot replace a newer failed read or clear its control state
+ ↓ src/console/IndependentCaseReadFocus.test.tsx > an old decoding malformed cannot replace a newer failed read or clear its control state
+ ↓ src/console/IndependentCaseReadFocus.test.tsx > a change of only actor display_name requires a newly materialized visit, including A-B-A
+ ↓ src/console/IndependentCaseReadFocus.test.tsx > a change of only actor seat requires a newly materialized visit, including A-B-A
+ ↓ src/console/IndependentCaseReadFocus.test.tsx > a change of only actor operator_id requires a newly materialized visit, including A-B-A
+ ↓ src/console/IndependentCaseReadFocus.test.tsx > a change of only actor tenant_id requires a newly materialized visit, including A-B-A
+ ↓ src/console/IndependentCaseReadFocus.test.tsx > unmount and remount reset materialization; the retired read401 cannot revoke the new instance
+ ↓ src/console/IndependentCaseReadFocus.test.tsx > repeated explicit public401 reads retain the revoked control without loops or restoring actions
+ ↓ src/console/IndependentCaseReadFocus.test.tsx > outside focus removed by React is not reclaimed by the delayed read
+ ↓ src/console/IndependentCaseReadFocus.test.tsx > StrictMode commit/effect replay retains one same-visit reload surface without startup autofocus
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/IndependentCaseReadFocus.test.tsx > keeps the committed reload control through header and body waits, clearing old editors immediately
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/console/IndependentCaseReadFocus.test.tsx:22:30
+     20|   w.control.hook = () => headers.promise
+     21|   clickFocused(button)
+     22|   expect(button.isConnected).toBe(true)
+       |                              ^
+     23|   expect(document.activeElement).toBe(button)
+     24|   expect(button.closest('section')).toBe(section)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 skipped (11)
+   Start at  03:40:50
+   Duration  872ms (transform 86ms, setup 0ms, import 179ms, tests 104ms, environment 494ms)
+

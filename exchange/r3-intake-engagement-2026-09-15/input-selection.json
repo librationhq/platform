@@ -1,0 +1,42 @@
+{
+  "status": "unfrozen initial source selection; no runtime changes yet",
+  "base_manifest": "exchange/r3-source-composition-2026-09-15/source-manifest.json",
+  "base_sha256": "72eaec6fb879b0e8fd4a3d081147b4247d3bd597f85aa431e6c3daf344e7e136",
+  "files": [
+    {
+      "target": "packages/spine/api/app.py",
+      "base_path": "packages/spine/api/app.py",
+      "base_sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e"
+    },
+    {
+      "target": "packages/spine/intake/intake.py",
+      "base_path": "packages/spine/intake/intake.py",
+      "base_sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844"
+    },
+    {
+      "target": "packages/spine/intake/damper.py",
+      "base_path": "exchange/overflow-error-classification-2026-09-15/files/packages/spine/intake/damper.py",
+      "base_sha256": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039"
+    },
+    {
+      "target": "packages/spine/triage/release.py",
+      "base_path": "packages/spine/triage/release.py",
+      "base_sha256": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5"
+    },
+    {
+      "target": "packages/spine/api/console_api.py",
+      "base_path": "exchange/console-tenant-units-integration-2026-09-15/files/packages/spine/api/console_api.py",
+      "base_sha256": "001af6a296ab19021011b083487a1b7211342219814702810e743126f698e830"
+    },
+    {
+      "target": "packages/spine/store/fold.py",
+      "base_path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold.py",
+      "base_sha256": "5fb4da854c874d358a07299a61e9d512944b1479f625bf430344196b2693f8c7"
+    },
+    {
+      "target": "packages/spine/route/apply.py",
+      "base_path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/route/apply.py",
+      "base_sha256": "e6f1e2d9ad3b8c63d9bf1e5401399b1dfa5283e74cd01e66da8d6b2272d92ac5"
+    }
+  ]
+}

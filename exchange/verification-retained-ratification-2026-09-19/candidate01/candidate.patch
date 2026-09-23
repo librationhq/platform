@@ -1,0 +1,425 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/pipeline.py
++++ exchange/verification-retained-ratification-2026-09-19/candidate01/pipeline.py
+@@ -1415,7 +1415,10 @@
+                  provider: str | None = None,
+                  graph_release: str | None = _READ_THE_GRAPH_RELEASE) -> dict:
+     """Run §5.1's three rounds under the card's LEASE. Returns what was
+-    gathered, as claims.
++    gathered, as claims, plus the actual committed run_refs by step.
++
++    run_refs is orchestration provenance, never model-output schema or a
++    query for the newest run. F-010 carries this pass's U2 identity to routing.
+ 
+     `model_for` is REQUIRED and every step's prompt must exist. Both had
+     silent defaults, which wrote `("fake-model","v0")` and
+@@ -1574,6 +1577,7 @@
+     re-indent."""
+     health = health or ProviderHealth()
+     claims: dict[str, Any] = {}
++    run_refs: dict[str, str] = {}  # Actual committed step identities, outside model claims.
+     degraded: list[str] = []
+     #: Q-40 (D-094, 0108): steps whose provider answered under a DIFFERENT
+     #: model id than the route asked for. A FACT, kept apart from `degraded`
+@@ -1677,7 +1681,7 @@
+         # step had a card so far.
+         built = _round_prompts(prompts, [s for r in ROUNDS for s in r], {})
+         for step in (s for r in ROUNDS for s in r):
+-            claims[step] = _seal(conn, tenant_id, card_id, step,
++            run_refs[step], claims[step] = _seal(conn, tenant_id, card_id, step,
+                                  Abstained(cause="spend_ceiling"),
+                                  built, input_refs, model_for, None,
+                                  leaves, taxonomy_release, provider=provider,
+@@ -1687,7 +1691,7 @@
+                        "understand.pipeline_degraded", degraded,
+                        ["spend_ceiling"], gated=False, route="triage_review",
+                        persistence_dsn=persistence_dsn)
+-        return {"claims": claims, "route": "triage_review",
++        return {"claims": claims, "run_refs": run_refs, "route": "triage_review",
+                 "degraded": degraded, "causes": ["spend_ceiling"]}
+ 
+     # THE CARD'S OWN CLOCK (D-135; TWO-PHASE since D-137): one deadline
+@@ -1847,7 +1851,7 @@
+                 tin = max(1, slot.prompt_chars // 4)
+                 tout = slot.out_chars // 4
+                 testim = True
+-            claims[step] = _seal(
++            run_refs[step], claims[step] = _seal(
+                 conn, tenant_id, card_id, step, output, built, input_refs,
+                 model_for, latency, leaves, taxonomy_release,
+                 tokens_in=tin, tokens_out=tout,
+@@ -1905,7 +1909,7 @@
+                        _no_question_when_they_may_be_in_danger(claims)),
+                    served_mismatch=served_mismatch,
+                    persistence_dsn=persistence_dsn)
+-    return {"claims": claims, "route": route, "landed": landed,
++    return {"claims": claims, "run_refs": run_refs, "route": route, "landed": landed,
+             "degraded": degraded, "causes": causes}
+ 
+ 
+@@ -1934,7 +1938,7 @@
+                    if step == "u2" else input_refs)
+     with _persistence_unit(
+             conn, persistence_dsn=persistence_dsn, tenant_id=tenant_id) as write_conn:
+-        _run_id, out = record_step(
++        run_id, out = record_step(
+             write_conn, tenant_id=tenant_id, card_id=card_id, step=step,
+             model_id=model_id, model_version=model_version,
+             prompt=built[step], input_refs=step_inputs,
+@@ -1942,7 +1946,8 @@
+             tokens_in=tokens_in, tokens_out=tokens_out,
+             tokens_estimated=tokens_estimated, leaves=leaves,
+             provider=provider, model_served=model_served)
+-    return out
++    # The owner committed before its actual run identity leaves this helper.
++    return run_id, out
+ 
+ 
+ #: §5.9's `u_pipeline_start` — received → understanding. The model lists
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/walk.py
++++ exchange/verification-retained-ratification-2026-09-19/candidate01/walk.py
+@@ -79,6 +79,7 @@
+         taxonomy_release=taxonomy_release, health=health, provider=provider,
+         graph_release=graph_release, persistence_dsn=persistence_dsn)
+     claims, route = result["claims"], result["route"]
++    run_refs = result["run_refs"]
+     landed = bool(result.get("landed"))
+ 
+     if route == "continue" and landed:
+@@ -97,7 +98,7 @@
+         # healthy-slow pass, and the tranche reported the cure as the
+         # disease.)
+         return {"route": "continue", "landed": True,
+-                "outcome": None, "claims": claims, "draft": None}
++                "outcome": None, "claims": claims, "run_refs": run_refs, "draft": None}
+ 
+     if route != "continue":
+         # **THE MACHINE STOPS.** The pipeline moved the card to
+@@ -108,16 +109,17 @@
+         # card the model was not confident about would be the
+         # "guessed entity" §5.1 forbids, one layer up. Nothing is routed.
+         return {"route": route, "landed": landed,
+-                "outcome": None, "claims": claims, "draft": None}
++                "outcome": None, "claims": claims, "run_refs": run_refs, "draft": None}
+ 
+     tail = _finish_machine_tail_owned(
+         conn, tenant_id=tenant_id, card_id=card_id, claims=claims,
++        u2_run_id=run_refs["u2"],
+         persistence_dsn=persistence_dsn, calendar_window=calendar_window, now=now)
+-    return {**tail, "claims": claims}
++    return {**tail, "claims": claims, "run_refs": run_refs}
+ 
+ 
+ def _finish_machine_tail_owned(conn, *, tenant_id: str, card_id: str,
+-                                claims: dict, persistence_dsn: str,
++                                claims: dict, u2_run_id: str, persistence_dsn: str,
+                                 calendar_window: str, now) -> dict:
+     """Own only the current pass's deterministic advance, route and first draft.
+ 
+@@ -155,7 +157,8 @@
+             outcome = route_card(
+                 work, tenant_id=tenant_id, card_id=card_id, issue_class=u2.leaf,
+                 entities=entities, urgency=u4.urgency,
+-                calendar_window=calendar_window, now=now)
++                calendar_window=calendar_window, now=now,
++                u2_run_id=u2_run_id)
+             # **`safety_adjacent` RIDES OUT WITH `urgency`, AND IT WAS MISSING —
+             # measured by ARC-δ's worker, which is the first thing that ever
+             # carried this return on to §5.6's composition.** U4 answers TWO
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/route/apply.py
++++ exchange/verification-retained-ratification-2026-09-19/candidate01/apply.py
+@@ -28,6 +28,7 @@
+ from appeal_security_fence import enter_security_admission, enter_source_write
+ 
+ import json
++from uuid import UUID
+ 
+ from packages.spine.reasons import has_visible_character
+ from packages.spine.route.resolve import Assignment, RoutingException, resolve
+@@ -287,13 +288,46 @@
+     return bool(row and row[0])
+ 
+ 
++
++def _machine_issue_basis(conn, *, tenant_id: str, card_id: str, leaf: str,
++                        u2_run_id: str) -> dict:
++    """Validate the supplied, actually recorded U2 identity; never find one.
++
++    The walk supplies this pass's committed record_step return. Producer-time
++    validation establishes the stored step/card/leaf association before the
++    route is sealed, not served-model quality or
++    an authenticated human decision. It grants no recovery or legacy backfill.
++    """
++    enter_security_admission(conn, tenant_id=tenant_id)
++    if not isinstance(leaf, str) or not has_visible_character(leaf):
++        raise ValueError("Machine routing requires its recorded issue leaf.")
++    if not isinstance(u2_run_id, str):
++        raise ValueError("Machine routing requires its actual U2 run reference.")
++    try:
++        run_id = str(UUID(u2_run_id))
++    except (ValueError, TypeError, AttributeError) as exc:
++        raise ValueError("Machine routing requires a valid U2 run reference.") from exc
++    with conn.cursor() as cur:
++        cur.execute(
++            "SELECT output->>'leaf', output->>'abstained' FROM spine.ai_runs "
++            "WHERE tenant_id = %s AND card_id = %s AND run_id = %s AND step = 'u2'",
++            (tenant_id, card_id, run_id))
++        row = cur.fetchone()
++    if row is None or row[0] != leaf or row[1] == "true":
++        raise ValueError("The supplied U2 run does not establish this card's routed leaf.")
++    return {"leaf": leaf, "leaf_source": "machine", "u2_run_id": run_id}
++
++
+ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
+                entities: list[str], urgency: str, calendar_window: str,
+-               now) -> Assignment | RoutingException:
++               now, u2_run_id: str | None = None) -> Assignment | RoutingException:
+     """Resolve, then move the card and seal the reason — atomically.
+ 
+     The card must be in `triaged`: §5.9 rules routing out of triage, and
+-    a card further along belongs to whatever moved it.
++    a card further along belongs to whatever moved it. An explicit U2 run
++    reference is this machine pass's actual record_step result (F-010). Human
++    and direct callers omit it; no run is guessed and no machine attribution
++    is manufactured for their route.
+     """
+     # `resolve` reads through the routing views and takes a CURSOR; this
+     # takes a connection because it must own a transaction for §5.7's
+@@ -301,6 +335,9 @@
+     # psycopg said so immediately — the kind of mistake a type checker
+     # would have caught and a comment would not.
+     enter_security_admission(conn, tenant_id=tenant_id)
++    basis = ({"leaf": issue_class} if u2_run_id is None else
++             _machine_issue_basis(conn, tenant_id=tenant_id, card_id=card_id,
++                                 leaf=issue_class, u2_run_id=u2_run_id))
+     with conn.cursor() as cur:
+         outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
+                           entities=entities, urgency=urgency,
+@@ -345,6 +382,7 @@
+ 
+     if isinstance(outcome, Assignment):
+         payload = {
++            **basis,
+             "owner_ref": outcome.owner_ref,
+             "backups": list(outcome.backups),
+             "accepted_sla_minutes": int(
+--- packages/spine/verification.py
++++ exchange/verification-retained-ratification-2026-09-19/candidate01/verification.py
+@@ -77,22 +77,17 @@
+ two-leg rule is a requirement on the operator that this code cannot
+ check. A later release that seats the mark makes it checkable.
+ 
+-**`unknown` CANNOT INHERIT A CLASS** — the map has no row for it (both
+-lanes, verbatim-convergent: *a named human selects a supported plan
+-before verification can begin*), so the lookup refuses. The leaf is read
+-OFF THE CHAIN, by `worker.py::_ratified_claims`'s rule — the newest
+-`claim.ratified`/`claim.reratified` wins — from `event_staging`, arc 3b's
+-reasoning: the fold marks staged rows `folded` and never removes them,
+-so staging is the one store the seal is guaranteed to be in NOW, before
+-or after a fold. **A card with no ratification on its chain is refused
+-the same way.** That is a real residue, named: the machine-confident path
+-(`walk.py`) routes with U2's leaf and seals it nowhere on the card's
+-chain (`understand.pipeline_completed` carries `steps_degraded` and
+-`cause`, not a leaf), so such a card cannot be attested until a named
+-human ratifies its leaf — and `ratify` admits only `triage_review` and
+-`triaged`. Since D-137's two-phase landing very nearly every production
+-card is operator-ratified, so the residue is narrow; it is the founder's
+-to widen, not this act's to guess past by reading `ai_runs`.
++**SOURCE SUCCESSOR, 2026-09-19.** F-010's final 2026-09-02 ruling
++already permits the routed machine leaf when no human ratification exists.
++The former raw-staging reader and its unmeasured production-frequency claim
++are superseded here, not evidence of current behavior. Retained coverage and
++exact publication must establish human-source presence or absence first.
++Unqualified, unresolved or invalid latest human history refuses; it never
++falls through to an older choice or a machine record. A published named-human
++ratification always wins. Qualified absence permits only the published
++machine route's explicit leaf and actual contemporaneous U2 reference.
++Legacy leafless routes remain refused; F-010 reserves any actual backfill for
++its own doored cure. `unknown` still has no class in the unchanged map.
+ 
+ **AN IN-FLIGHT NOTICE DOES NOT BLOCK THIS EDGE.** §5.9's hold — *an
+ in-flight notice blocks `closed_unverified`* — sits on that terminal and
+@@ -102,8 +97,9 @@
+ its people a notice's honest end gets its WORK verified here and waits at
+ the base, which is exactly the both-tracks-terminal law.
+ 
+-**THE CARD LOCK IS TAKEN ONCE, FOR UPDATE, FIRST** (arcs 1–3's law; a
+-lock upgrade was driven into a real deadlock), and every read below —
++**SOURCE ADMISSION X PRECEDES THE CARD LOCK**, in the caller's typed
++READ COMMITTED tenant owner. The card lock is then taken once, FOR UPDATE;
++every read below —
+ the tuple, the codes, the leaf, the map — runs under it, in the one
+ transaction that stages `verification.class_selected` and then, through
+ the statespec's own engine (`route/apply.py::commit_action`, savepoint-
+@@ -114,10 +110,12 @@
+ from __future__ import annotations
+ 
+ import json
++from uuid import UUID
+ 
+ from packages.spine.reasons import has_visible_character
++from appeal_security_fence import enter_security_admission
+ from packages.spine.route.apply import commit_action
+-from packages.spine.tenancy import assert_session_tenant
++from packages.spine.tenancy import assert_tenant_transaction
+ from packages.spine.triage.ratify import RATIFICATION_LITERALS
+ 
+ #: The floor class, as 0005's CHECK spells it. The only class this act
+@@ -125,10 +123,99 @@
+ FLOOR_CLASS = "operator_attestation"
+ 
+ 
++
++def _verification_basis(conn, *, tenant_id: str, card_id: str) -> dict:
++    """Read a published class basis under source X, without routing eligibility.
++
++    Named-human metadata is a declaration, not authentication/case authority.
++    The caller must separately authorize the act in this same owned unit.
++    No refused human-source branch fetches protected event payload.
++    """
++    enter_security_admission(conn, tenant_id=tenant_id)
++    with conn.cursor() as cur:
++        cur.execute(
++            """
++            SELECT r.covered, r.prior_source, r.unresolved,
++                   e.event_id, e.seq, e.literal, e.actor_type, e.actor_ref,
++                   EXISTS (SELECT 1 FROM spine.event_staging_outcomes o
++                           WHERE o.tenant_id = e.tenant_id
++                             AND o.staging_id = e.fold_staging_id
++                             AND o.event_id = e.event_id)
++            FROM spine.ratification_source_state(%s::uuid, %s::uuid) r
++            LEFT JOIN LATERAL (
++                SELECT tenant_id, event_id, seq, literal, actor_type, actor_ref, fold_staging_id
++                FROM spine.events
++                WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s)
++                ORDER BY seq DESC LIMIT 1
++            ) e ON true
++            """,
++            (tenant_id, card_id, tenant_id, card_id, list(RATIFICATION_LITERALS)))
++        human = cur.fetchone()
++        if human is None or not human[0]:
++            raise ValueError("Verification requires qualified ratification-source coverage.")
++        if human[2]:
++            raise ValueError("Verification waits for unresolved ratification source history.")
++        if human[3] is not None:
++            if (not human[1] or not human[8] or human[6] != "human"
++                    or not isinstance(human[7], str) or not has_visible_character(human[7])):
++                raise ValueError("The latest ratification does not establish a published named-human choice.")
++            cur.execute(
++                "SELECT payload FROM spine.events WHERE tenant_id = %s AND card_id = %s "
++                "AND event_id = %s AND seq = %s AND literal = %s",
++                (tenant_id, card_id, human[3], human[4], human[5]))
++            selected = cur.fetchone()
++            if selected is None or not isinstance(selected[0], dict):
++                raise ValueError("The exact published ratification is unavailable.")
++            leaf = selected[0].get("issue_class")
++            if not isinstance(leaf, str) or not has_visible_character(leaf):
++                raise ValueError("The latest published human ratification has no issue leaf.")
++            return {"leaf": leaf, "leaf_source": "human",
++                    "source_event_id": str(human[3]), "source_seq": int(human[4]),
++                    "source_literal": human[5]}
++        if human[1]:
++            raise ValueError("Retained human history has no exact published ratification.")
++        # Qualified absence only. Latest route wins; a later manual/legacy route
++        # must not expose an older machine basis by filtering before LIMIT.
++        cur.execute(
++            "SELECT e.event_id, e.seq, e.actor_type, e.actor_ref, "
++            "EXISTS (SELECT 1 FROM spine.event_staging_outcomes o "
++            "WHERE o.tenant_id=e.tenant_id AND o.staging_id=e.fold_staging_id "
++            "AND o.event_id=e.event_id) FROM spine.events e "
++            "WHERE e.tenant_id=%s AND e.card_id=%s AND e.literal='route.resolved' "
++            "ORDER BY e.seq DESC LIMIT 1", (tenant_id, card_id))
++        route = cur.fetchone()
++        if (route is None or route[2:4] != ("system_job", "route.resolve") or not route[4]):
++            raise ValueError("No published machine routing basis establishes this card's verification class.")
++        cur.execute(
++            "SELECT payload FROM spine.events WHERE tenant_id=%s AND card_id=%s "
++            "AND event_id=%s AND seq=%s AND literal='route.resolved'",
++            (tenant_id, card_id, route[0], route[1]))
++        selected = cur.fetchone()
++        if selected is None or not isinstance(selected[0], dict):
++            raise ValueError("The exact published machine route is unavailable.")
++        payload = selected[0]
++        leaf, run_ref = payload.get("leaf"), payload.get("u2_run_id")
++        if (payload.get("leaf_source") != "machine" or not isinstance(leaf, str)
++                or not has_visible_character(leaf) or not isinstance(run_ref, str)):
++            raise ValueError("This route lacks its sealed leaf and U2 reference; F-010 leaves legacy backfill to a separately doored cure.")
++        try:
++            run_id = str(UUID(run_ref))
++        except (ValueError, TypeError, AttributeError) as exc:
++            raise ValueError("The published route has a malformed U2 run reference.") from exc
++        # F-010 names this published route as the retained verification basis.
++        # Producer-time validation bound the contemporaneous run/card/leaf;
++        # do not make attestation depend on source-clocked ai_runs output.
++        return {"leaf": leaf, "leaf_source": "machine", "u2_run_id": run_id,
++                "source_event_id": str(route[0]), "source_seq": int(route[1]),
++                "source_literal": "route.resolved"}
++
++
+ def attest_verification(conn, *, tenant_id: str, card_id: str,
+                         actor_ref: str, reason_code: str, evidence: str,
+                         override_reason: str | None = None) -> dict:
+-    """A NAMED OPERATOR attests that the work holds, under a ratified
++    """Require an existing typed tenant owner; acquire source X before locks.
++
++    A NAMED OPERATOR attests that the work holds, under a ratified
+     reason code, with typed evidence — and the card's resolve axis takes
+     its last edge.
+ 
+@@ -152,10 +239,11 @@
+             "absence of any wearing the shape of a field, and paperwork "
+             "alone never mints verified_resolved (§5.4)")
+     actor = {"type": "human", "ref": actor_ref}
++    enter_security_admission(conn, tenant_id=tenant_id)
+     with conn.transaction():
+         with conn.cursor() as cur:
+-            assert_session_tenant(cur, tenant_id)
+-            # THE LOCK: once, strongest, first.
++            assert_tenant_transaction(cur, tenant_id)
++            # Source X is already held; take the card lock once, strongest.
+             cur.execute("SELECT base, resolve FROM spine.cards WHERE "
+                         "tenant_id = %s AND card_id = %s FOR UPDATE",
+                         (tenant_id, card_id))
+@@ -189,23 +277,8 @@
+                     "was UNAVAILABLE — an inconvenient ride-back window is "
+                     "not among them, and attestation is the floor, never a "
+                     "convenience downgrade")
+-            # THE LEAF, off the chain: newest ratification wins
+-            # (`worker.py::_ratified_claims`'s rule), read from staging
+-            # (arc 3b's reasoning — the fold never removes a staged row).
+-            cur.execute(
+-                "SELECT payload->>'issue_class' FROM spine.event_staging "
+-                "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
+-                "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+-                (tenant_id, card_id, list(RATIFICATION_LITERALS)))
+-            found = cur.fetchone()
+-            if found is None or not found[0]:
+-                raise ValueError(
+-                    "this card carries no ratified issue class on its chain, "
+-                    "and a verification class is per issue type (§5.4): the "
+-                    "machine-confident path seals U2's leaf nowhere a card "
+-                    "reader can see, so a named human ratifies the leaf "
+-                    "first — this act will not guess one")
+-            leaf = found[0]
++            basis = _verification_basis(conn, tenant_id=tenant_id, card_id=card_id)
++            leaf = basis["leaf"]
+             cur.execute(
+                 "SELECT default_class FROM spine.verification_map WHERE "
+                 "release_id = 'issue-taxonomy/v0' AND leaf = %s", (leaf,))
+@@ -221,7 +294,7 @@
+             mapped = mapped[0]
+             payload = {
+                 "class": FLOOR_CLASS,
+-                "leaf": leaf,
++                **basis,
+                 "reason_code": reason_code,
+                 # AS TYPED — `triage/ratify.py`'s law: refuse or accept,
+                 # never silently mutate a line about to be sealed.
+@@ -257,7 +330,7 @@
+         # the CAS re-asserts the tuple this transaction read under its
+         # lock, and `verification.confirmed` is REFINEMENT's own word.
+         commit_action(conn, tenant_id, card_id, "resolve_verified",
+-                      {"class": FLOOR_CLASS, "leaf": leaf,
++                      {"class": FLOOR_CLASS, **basis,
+                        "reason_code": reason_code, "_actor": actor},
+                       expect_base="active", expect_resolve="work_done")
+     return {"card_id": str(card_id), "resolve": "verified_resolved",

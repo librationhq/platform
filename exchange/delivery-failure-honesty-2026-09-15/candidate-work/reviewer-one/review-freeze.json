@@ -1,0 +1,28 @@
+{
+  "status": "frozen bounded REFUSE; one P2 read-error wording defect; exact neutral failure copy ACCEPT classification only",
+  "subject": {
+    "README.md": "23bbfc7ceb910a1158a73f4940e9ec1b36406944be8d4516307de4d0519b0561",
+    "source-manifest.json": "6e0fd6df0c60e27c4ef85924f763e0adac647de2462724bc82c4372bec120569",
+    "own-delta.patch": "4a5b29576b8dda8ef2d3fcde963243f79efb731568d64c49b300e1f2dbc63ee2",
+    "candidate.patch": "b810bce609cbe957ca774bff945123ed67579ae2f80ba20605f282e88452b70c"
+  },
+  "post_check": "all58 submitted, recorded original, predecessor and runtime source hashes unchanged",
+  "evidence": {
+    "independent-review.md": "712840162835fd08f331fd1464513ddbb1018fd7673d2c23f864af2e78d649f1",
+    "prepare_review.py": "eb9b2395526228272e0c5215fcd515a46bdb3d4eaba88577e23797fc1cb0d5c8",
+    "preparation-results.json": "b1c975063c41e752953a8c3c6c1a72afa6a49d1027dd538f5f1badf1c1f4b559",
+    "own-reconstruction.log": "32f82c8054d8fa4889958b6e0ce3908b00ec361f8f65b8fc6d74b023d90a4bfe",
+    "cumulative-reconstruction.log": "40ed555505ceb744911e4ce1440934d3b938ac47143db4bbf8f5588a7825ae88",
+    "run_frontend.py": "26100527c356b185541c7f58d149fe9c24d275ffb1ef29d6c0e1498d2ef5339c",
+    "frontend-results.json": "e93a834eb5b6bfc3af5421247ed57c713ce5901e371fe1d3191ccbd8d59b10a7",
+    "client-probes.txt": "68658dfac95a7535c5d2d351d40929c08d509743c8b30ce6fee5bb22556ea1c5",
+    "strict-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/web/src/console/FailureReviewerOne.test.tsx": "8a007d15a418b4b6efb9bc2562443c027690e03ea318d75319370228b1150206",
+    "runtime/web/vitest.reviewer.config.mjs": "6ad1ccda2919e7cbba5b3f50142574b293e97672752c525e3a63ca504601ddb0",
+    "runtime/web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "run_pg_probes.py": "e17586d32747847efd3c3854f2ed002bd718a06ef691dee8d464cc717a080606",
+    "pg-probes.txt": "fa4c812d06c585af1a9d4ccdc8d91d3e334811adb8d9f588d582b523ed1abf64",
+    "pg-results.json": "aa14b93b61555b053be74762ac3d89a7da2139c30dd88099e3df25d3b65f0be1",
+    "freeze_review.py": "2400b37a3fe061349d4dab4bfa1d02e02dbac51c123b1d83e83a295842ae6cbd"
+  }
+}

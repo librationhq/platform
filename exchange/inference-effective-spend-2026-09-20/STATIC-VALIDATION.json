@@ -1,0 +1,66 @@
+{
+  "status": "static source inspection only; no target import or SQL/test execution",
+  "python_modules_parsed": [
+    "spend.py",
+    "observations.py"
+  ],
+  "whole_observation_fact_fields": [
+    "protocol",
+    "frame_count",
+    "stream_bytes",
+    "terminal_seen",
+    "http_status",
+    "exit_code",
+    "error_code",
+    "identity_count",
+    "empty_identity_count",
+    "invalid_identity_count",
+    "identity_overflow",
+    "conflicting_identity_kinds",
+    "refusal_signals",
+    "tokens_in",
+    "tokens_out",
+    "invalid_usage_fields",
+    "overflow_usage_fields",
+    "answer_chars",
+    "cleanup_error_code"
+  ],
+  "sql_exact_fact_keys_match": true,
+  "client_closed_vocabularies_present": [
+    "ERROR_CODES",
+    "CLEANUP_ERROR_CODES",
+    "REFUSAL_SIGNALS",
+    "EXIT_CODES"
+  ],
+  "spend_query_placeholders": 3,
+  "issue_query_placeholders": 6,
+  "fixed_observation_queries": [
+    {
+      "line": 106,
+      "placeholders": 7
+    },
+    {
+      "line": 91,
+      "placeholders": 2
+    },
+    {
+      "line": 125,
+      "placeholders": 5
+    }
+  ],
+  "sql_validation_limit": "No PostgreSQL parser, trigger, privilege, transaction or query-plan result is claimed.",
+  "direct_repository_symbols": {
+    "inference_attempt_store": [
+      "_enter",
+      "_read"
+    ],
+    "qualification_store": [
+      "ProductionQualificationUnavailable"
+    ],
+    "packages.spine.understand.client": [
+      "ObservationFacts",
+      "WireObservation"
+    ]
+  },
+  "source_field_changes_after_first_draft": "same-format last-valid counts preserved despite flags; protocol match derived from immutable configuration; no-ceiling evidence counts remain actual; one fixed observation_version=1"
+}

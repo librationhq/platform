@@ -1,0 +1,85 @@
+{
+  "status": "frozen_prospective_source_only_not_execution_qualified",
+  "not_a_runtime_import_allowlist": true,
+  "sources": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/worker.py",
+      "bytes": 99136,
+      "sha256": "b53d4f3d2a52a3fd9e09238850b24da7a3ecb5b896425ef131e593be6dd825e8",
+      "scope": "exact parent; original recovery, _understand, DSN/entry contracts, run_forever"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/SOURCE-BINDINGS.json",
+      "bytes": 3870,
+      "sha256": "6b8809089b23e74e6aa9e8c977efbf15c049bf3fce9a480dcee9498a1731a2fc",
+      "scope": "inherited selections; not a runtime import allowlist"
+    },
+    {
+      "path": "packages/spine/walk.py",
+      "bytes": 12032,
+      "sha256": "ecf6b1ba00513ae23872e1643a050d59535a0ec074c8f5d9c39becf28d9aea24",
+      "scope": "canonical _advance_to_triaged, lines 134\u2013206; unchanged model effect and CAS"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc",
+      "scope": "actual typed tenant/transaction ownership contracts, complete source read"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9",
+      "scope": "actual shared/exclusive helper contracts, complete source read"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "bytes": 7056,
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5",
+      "scope": "shared row fence, guarded card DML, mode/privilege requirements; complete source read"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/candidate01/worker.py",
+      "bytes": 100489,
+      "sha256": "142679e395d8bf64ed143bb700d565f11c96df1872aa158d62d79922fe408473"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/candidate01/worker.patch",
+      "bytes": 2691,
+      "sha256": "3e500b99ddd71e858bbd56c209b2b302d4f604b554b8db391b0db2e283933401"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/candidate01/README.md",
+      "bytes": 3358,
+      "sha256": "7ca3431d972af4b713248f6e1de96d4666e0ac2a5eaeb7c9dbe152e1aec1cab8"
+    }
+  ],
+  "module_selections": {
+    "packages.spine.worker": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/candidate01/worker.py",
+    "packages.spine.walk": "packages/spine/walk.py",
+    "packages.spine.tenancy": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+    "appeal_security_fence": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py"
+  },
+  "declared_delta": [
+    "add enter_source_write import",
+    "add _recover_sealed_strand_owned",
+    "replace only _understand recovery call with owned wrapper plus explicit draft_dsn"
+  ],
+  "static_checks": {
+    "AST_parsed": true,
+    "original_recovery_function_byte_identical": true,
+    "inverse_declared_delta_restores_all_parent_bytes": true,
+    "normalized_remainder_AST_identical": true,
+    "target_imports": false,
+    "execution": false,
+    "tests": false
+  },
+  "remaining": [
+    "Independent source review",
+    "Actual ordinary-role entry/owner/commit/cleanup and lock evidence",
+    "Completion publication and exact-pass/multiworker limits",
+    "Other machine phases and full runtime import/schema closure"
+  ]
+}

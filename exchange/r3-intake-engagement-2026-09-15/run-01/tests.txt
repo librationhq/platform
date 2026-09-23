@@ -1,0 +1,953 @@
+test_actual_web_accepts_affirmative_only_and_refuses_coerced_bool (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_actual_web_accepts_affirmative_only_and_refuses_coerced_bool) ... ERROR
+test_admission_failure_and_status_failure_use_confirmed_acceptance (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_admission_failure_and_status_failure_use_confirmed_acceptance) ... ERROR
+test_all_four_reserved_sms_commands_are_independent_affirmative_facts (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_all_four_reserved_sms_commands_are_independent_affirmative_facts) ... 
+  test_all_four_reserved_sms_commands_are_independent_affirmative_facts (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_all_four_reserved_sms_commands_are_independent_affirmative_facts) (command='EMERGENCY') ... ERROR
+  test_all_four_reserved_sms_commands_are_independent_affirmative_facts (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_all_four_reserved_sms_commands_are_independent_affirmative_facts) (command='911') ... ERROR
+  test_all_four_reserved_sms_commands_are_independent_affirmative_facts (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_all_four_reserved_sms_commands_are_independent_affirmative_facts) (command='URGENT') ... ERROR
+  test_all_four_reserved_sms_commands_are_independent_affirmative_facts (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_all_four_reserved_sms_commands_are_independent_affirmative_facts) (command='SOS') ... ERROR
+test_both_concurrent_terminal_and_receipt_movement_commit_orders (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_both_concurrent_terminal_and_receipt_movement_commit_orders) ... 
+  test_both_concurrent_terminal_and_receipt_movement_commit_orders (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_both_concurrent_terminal_and_receipt_movement_commit_orders) (movement_first=True) ... ERROR
+  test_both_concurrent_terminal_and_receipt_movement_commit_orders (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_both_concurrent_terminal_and_receipt_movement_commit_orders) (movement_first=False) ... ERROR
+test_generation_fence_preserves_legacy_control_without_contact_fabrication (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_generation_fence_preserves_legacy_control_without_contact_fabrication) ... ERROR
+test_ground_and_report_fold_have_exact_distinct_staging_receipts (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_ground_and_report_fold_have_exact_distinct_staging_receipts) ... ERROR
+test_guarded_delete_requires_destination_through_actual_commit (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_guarded_delete_requires_destination_through_actual_commit) ... ERROR
+test_malformed_timestamp_quarantines_exact_legacy_source (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_malformed_timestamp_quarantines_exact_legacy_source) ... ERROR
+test_normalizer_change_and_raw_mutation_do_not_rebind_retry (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_normalizer_change_and_raw_mutation_do_not_rebind_retry) ... ERROR
+test_quarantine_readmission_preserves_receipt_clock_and_current_duty (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_quarantine_readmission_preserves_receipt_clock_and_current_duty) ... ERROR
+test_receipt_and_two_grounds_commit_before_real_channel_wait (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_receipt_and_two_grounds_commit_before_real_channel_wait) ... FAIL
+test_report_transfer_cannot_commit_without_original_removal (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_report_transfer_cannot_commit_without_original_removal) ... ERROR
+test_retries_match_external_input_not_fresh_server_enrichment (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_retries_match_external_input_not_fresh_server_enrichment) ... ERROR
+test_scoped_ancestry_view_and_no_raw_ancestry_read (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_scoped_ancestry_view_and_no_raw_ancestry_read) ... ERROR
+test_terminal_first_allows_new_duty_and_opening_first_blocks_terminal (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_terminal_first_allows_new_duty_and_opening_first_blocks_terminal) ... ERROR
+
+======================================================================
+ERROR: test_actual_web_accepts_affirmative_only_and_refuses_coerced_bool (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_actual_web_accepts_affirmative_only_and_refuses_coerced_bool)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 167, in test_actual_web_accepts_affirmative_only_and_refuses_coerced_bool
+    response=client.post('/api/reports',json=request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 556, in post
+    return super().post(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1281, in handle
+    await super().handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 280, in handle
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/api/app.py", line 491, in create_report
+    out = submit_received_report(
+          ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_admission_failure_and_status_failure_use_confirmed_acceptance (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_admission_failure_and_status_failure_use_confirmed_acceptance)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 197, in test_admission_failure_and_status_failure_use_confirmed_acceptance
+    failed=self._submit(key=key,affirmative=True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 60, in _submit
+    return receipt_intake.submit_received_report(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_all_four_reserved_sms_commands_are_independent_affirmative_facts (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_all_four_reserved_sms_commands_are_independent_affirmative_facts) (command='EMERGENCY')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 185, in test_all_four_reserved_sms_commands_are_independent_affirmative_facts
+    response=client.post('/webhooks/sms/inbound',json={'from_number':'555-0101','body':command,'request_id':str(uuid4())})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 556, in post
+    return super().post(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1281, in handle
+    await super().handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 280, in handle
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/api/app.py", line 606, in sms_inbound
+    out = submit_received_report(
+          ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_all_four_reserved_sms_commands_are_independent_affirmative_facts (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_all_four_reserved_sms_commands_are_independent_affirmative_facts) (command='911')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 185, in test_all_four_reserved_sms_commands_are_independent_affirmative_facts
+    response=client.post('/webhooks/sms/inbound',json={'from_number':'555-0101','body':command,'request_id':str(uuid4())})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 556, in post
+    return super().post(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1281, in handle
+    await super().handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 280, in handle
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/api/app.py", line 606, in sms_inbound
+    out = submit_received_report(
+          ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_all_four_reserved_sms_commands_are_independent_affirmative_facts (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_all_four_reserved_sms_commands_are_independent_affirmative_facts) (command='URGENT')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 185, in test_all_four_reserved_sms_commands_are_independent_affirmative_facts
+    response=client.post('/webhooks/sms/inbound',json={'from_number':'555-0101','body':command,'request_id':str(uuid4())})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 556, in post
+    return super().post(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1281, in handle
+    await super().handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 280, in handle
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/api/app.py", line 606, in sms_inbound
+    out = submit_received_report(
+          ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_all_four_reserved_sms_commands_are_independent_affirmative_facts (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_all_four_reserved_sms_commands_are_independent_affirmative_facts) (command='SOS')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 185, in test_all_four_reserved_sms_commands_are_independent_affirmative_facts
+    response=client.post('/webhooks/sms/inbound',json={'from_number':'555-0101','body':command,'request_id':str(uuid4())})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 556, in post
+    return super().post(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 455, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 354, in handle_request
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/testclient.py", line 351, in handle_request
+    portal.call(self.app, scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 340, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/from_thread.py", line 265, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 670, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 2734, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 1281, in handle
+    await super().handle(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/routing.py", line 280, in handle
+    await self.app(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 158, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 144, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 706, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/routing.py", line 354, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/api/app.py", line 606, in sms_inbound
+    out = submit_received_report(
+          ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_both_concurrent_terminal_and_receipt_movement_commit_orders (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_both_concurrent_terminal_and_receipt_movement_commit_orders) (movement_first=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 327, in test_both_concurrent_terminal_and_receipt_movement_commit_orders
+    out=self._submit(key=uuid4(),affirmative=True)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 60, in _submit
+    return receipt_intake.submit_received_report(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_both_concurrent_terminal_and_receipt_movement_commit_orders (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_both_concurrent_terminal_and_receipt_movement_commit_orders) (movement_first=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 327, in test_both_concurrent_terminal_and_receipt_movement_commit_orders
+    out=self._submit(key=uuid4(),affirmative=True)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 60, in _submit
+    return receipt_intake.submit_received_report(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_generation_fence_preserves_legacy_control_without_contact_fabrication (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_generation_fence_preserves_legacy_control_without_contact_fabrication)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 251, in test_generation_fence_preserves_legacy_control_without_contact_fabrication
+    out=self._submit(affirmative=True)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 60, in _submit
+    return receipt_intake.submit_received_report(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_ground_and_report_fold_have_exact_distinct_staging_receipts (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_ground_and_report_fold_have_exact_distinct_staging_receipts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 293, in test_ground_and_report_fold_have_exact_distinct_staging_receipts
+    out=self._submit(affirmative=True)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 60, in _submit
+    return receipt_intake.submit_received_report(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_guarded_delete_requires_destination_through_actual_commit (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_guarded_delete_requires_destination_through_actual_commit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 214, in test_guarded_delete_requires_destination_through_actual_commit
+    accepted=self._accept(affirmative=True);rid=accepted.receipt_id
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 65, in _accept
+    return receipt_intake.accept_receipt(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_malformed_timestamp_quarantines_exact_legacy_source (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_malformed_timestamp_quarantines_exact_legacy_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 229, in test_malformed_timestamp_quarantines_exact_legacy_source
+    source=conn.execute('INSERT INTO spine.intake_overflow(tenant_id,payload,priority) '
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_normalizer_change_and_raw_mutation_do_not_rebind_retry (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_normalizer_change_and_raw_mutation_do_not_rebind_retry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 149, in test_normalizer_change_and_raw_mutation_do_not_rebind_retry
+    key=uuid4();first=self._submit(key=key)
+                      ^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 60, in _submit
+    return receipt_intake.submit_received_report(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_quarantine_readmission_preserves_receipt_clock_and_current_duty (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_quarantine_readmission_preserves_receipt_clock_and_current_duty)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 237, in test_quarantine_readmission_preserves_receipt_clock_and_current_duty
+    accepted=self._accept(affirmative=True,fields={**self.fields,'content_text':''})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 65, in _accept
+    return receipt_intake.accept_receipt(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_report_transfer_cannot_commit_without_original_removal (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_report_transfer_cannot_commit_without_original_removal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 308, in test_report_transfer_cannot_commit_without_original_removal
+    accepted=self._accept();rid=accepted.receipt_id;source,payload=self._raw(rid)
+             ^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 65, in _accept
+    return receipt_intake.accept_receipt(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_retries_match_external_input_not_fresh_server_enrichment (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_retries_match_external_input_not_fresh_server_enrichment)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 135, in test_retries_match_external_input_not_fresh_server_enrichment
+    key=uuid4();first=self._submit(key=key)
+                      ^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 60, in _submit
+    return receipt_intake.submit_received_report(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_scoped_ancestry_view_and_no_raw_ancestry_read (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_scoped_ancestry_view_and_no_raw_ancestry_read)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 279, in test_scoped_ancestry_view_and_no_raw_ancestry_read
+    out=self._submit(affirmative=True)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 60, in _submit
+    return receipt_intake.submit_received_report(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+ERROR: test_terminal_first_allows_new_duty_and_opening_first_blocks_terminal (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_terminal_first_allows_new_duty_and_opening_first_blocks_terminal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 267, in test_terminal_first_allows_new_duty_and_opening_first_blocks_terminal
+    out=self._submit(affirmative=True)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 60, in _submit
+    return receipt_intake.submit_received_report(conn,tenant_id=self.tenant,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 273, in submit_received_report
+    accepted = accept_receipt(conn,tenant_id=tenant_id,request_id=request_id,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/intake/receipt_intake.py", line 185, in accept_receipt
+    cur.execute('INSERT INTO spine.intake_overflow '
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "k.intake_overflow_origin" is ambiguous
+LINE 4: ...TS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_o...
+                                                             ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  EXISTS(SELECT 1 FROM spine.intake_receipts i WHERE i.first_overflow_id=NEW.overflow_id
+                   AND i.receipt_id IS DISTINCT FROM NEW.intake_receipt_id)
+           OR EXISTS(SELECT 1 FROM spine.reports p WHERE p.source_overflow_id=NEW.overflow_id)
+           OR EXISTS(SELECT 1 FROM spine.staging_quarantine k WHERE k.intake_overflow_origin=NEW.overflow_id)
+CONTEXT:  PL/pgSQL function spine.observe_intake_source() line 5 at IF
+
+======================================================================
+FAIL: test_receipt_and_two_grounds_commit_before_real_channel_wait (packages.spine.tests.test_receipt_intake.ReceiptIntake.test_receipt_and_two_grounds_commit_before_real_channel_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-01/files/packages/spine/tests/test_receipt_intake.py", line 112, in test_receipt_and_two_grounds_commit_before_real_channel_wait
+    self.assertEqual(len(rows),1)
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 15 tests in 20.382s
+
+FAILED (failures=1, errors=18)

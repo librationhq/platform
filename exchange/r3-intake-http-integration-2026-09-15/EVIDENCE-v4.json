@@ -1,0 +1,26 @@
+{
+  "status": "Six maker actual HTTP/API/PostgreSQL methods pass; source-only harness review READY for exact invocation",
+  "files": {
+    "run-v4.py": "22253d15086d715523cae2909eb92c9ec1fa8a741be05863f25e9912b3a5d72a",
+    "ReportHttp-v4.test.tsx": "8c8489a0ed9f67bd7849d5195f5d60ca5d325dbec983e7f6df659c2b6bae9fb5",
+    "web-v4/src/ReportPage.tsx": "c29c0c18ebcf5d5ac4b75b0c9e379d897328615e4b77f56cbe4f5a9cc6368e16",
+    "web-v4/src/reportSubmission.ts": "bf208f1540623e951ae0a5bbfe039da7b6ce640ec596be42e5bd5a3140e948d0",
+    "web-v4/src/ReportHttp.test.tsx": "8c8489a0ed9f67bd7849d5195f5d60ca5d325dbec983e7f6df659c2b6bae9fb5",
+    "web-v4/vitest.config.mts": "9a9c059ab371aa5d5b09fdf0a0a84b072ea9056456ecb33690665d0c3d115963",
+    "web-v4/tsconfig.json": "3f5f85198f75a2e073b4e14e6803813570bfb9a2a508e1e1b96248f3990fcc2a",
+    "web-v4/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "run-04/inputs.json": "2174be9c3eb467465de970c56c231183298c679f990433ef3e3a4223f5a16eb5",
+    "run-04/results.json": "911f5425c6b268800fe2f4939733201fd3cabf3f88fe7ceebbda4a1b90f72622",
+    "run-04/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run-04/tests.log": "b9512e71578ae2f2ffb3756d15beb6892e5e2ad381eb00787fdc1214406227a2",
+    "v4-source-review/REPORT.md": "d4973a2b83879328af7801374440fd435c6baf79f55ba12acf7587d2df0574ac",
+    "v4-source-review/source-checks.json": "806be222fca33ac43b44cc1d4a41d0dc6d2d8e726675ab2b962fa73332b110ce",
+    "v4-source-review/evidence.json": "a5217a3c107e3631805d1429828df423f50524d53d4ee0ae3eff6b09f849266a"
+  },
+  "source_manifest_sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "client_manifest_sha256": "46eddc7d2c7c895c32369ee8c9f3803d85911180e7a21feeb36791adb28f6f54",
+  "methods": 6,
+  "recorded_input_hashes_reverified": 317,
+  "source_review_inputs_reverified": 14,
+  "scope": "Fictional historical130 fixture; jsdom, actual loopback HTTP and PostgreSQL. Reviewer executed no runtime. No ground-subject cure selected; that refusal remains open."
+}

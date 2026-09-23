@@ -1,0 +1,22 @@
+failed to load config from /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/v2/candidate/web/vitest.commit.config.mjs
+
+⎯⎯⎯⎯⎯⎯⎯ Startup Error ⎯⎯⎯⎯⎯⎯⎯⎯
+Error: Build failed with 1 error:
+
+[31m[UNRESOLVED_ENTRY] [0mCannot resolve entry module vitest.commit.config.mjs.
+
+    at aggregateBindingErrorsIntoJsError (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/rolldown/dist/shared/error-BgfXq0Tb.mjs:48:18)
+    at unwrapBindingResult (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/rolldown/dist/shared/error-BgfXq0Tb.mjs:18:128)
+    at #build (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/rolldown/dist/shared/rolldown-DP_p9pd3.mjs:132:34)
+    at async bundleConfigFile (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:36962:17)
+    at async bundleAndLoadConfigFile (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:36863:18)
+    at async loadConfigFromFile (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:36824:42)
+    at async resolveConfig (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:36433:22)
+    at async _createServer (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:26269:65)
+    at async createViteServer (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:8835:17)
+    at async createVitest (file:///Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/web/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js:14221:18) {
+  errors: [Getter/Setter]
+}
+
+
+

@@ -1,0 +1,68 @@
+--- exchange/inference-dispatch-composition-2026-09-19/rehearsal/run_db.py
++++ exchange/inference-stage-acceptance-2026-09-20/rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED fictional composed dispatch rehearsal; no production authority."""
++"""DISABLED fictional stage acceptance rehearsal; no production authority."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '0c49737747200130958f8ef594b008d7eb080e870f1e7c385e3830bf4d699b76'
++SELECTION_SHA = '778a5004ea0ce1297f479b1b97bed2af561f05ade1d21fd823914d261c7439dd'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -69,14 +69,14 @@
+     base_modules = base['required_selected_modules']
+     base_sql = base['schema_setup']
+     sql_map = prep['schema_setup']
+-    additions = {'inference_dispatch_composition', 'inference_dispatch_composition_contracts',
+-                 'dispatch_pg_relay'}
+-    changed = {'packages.spine.understand.client', 'packages.spine.understand.provider'}
+-    if (len(base_modules) != 30 or len(base_sql) != 140
++    additions = {'inference_stage_completion', 'inference_stage_acceptance',
++                 'inference_stage_acceptance_contracts', 'inference_stage_acceptance_wire'}
++    changed = {'inference_dispatch_composition', 'packages.spine.understand.runs'}
++    if (len(base_modules) != 33 or len(base_sql) != 142
+             or set(imports) != set(base_modules) | additions
+             or any(prep['required_selected_modules'].get(name) != item
+                    for name, item in base_modules.items() if name not in changed)
+-            or sql_map[:140] != base_sql or len(sql_map) != 142
++            or sql_map[:142] != base_sql or len(sql_map) != 144
+             or hashlib.sha256(json.dumps(sql_map, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                != prep['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(prep['required_selected_modules'], sort_keys=True,
+@@ -84,16 +84,16 @@
+                != prep['module_inventory_sha256']):
+         raise RuntimeError('Exact reviewed base, SQL recipe or module inventory differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 33 or len(sql) != 142 or prep['module_count'] != 33
+-            or prep['schema_count'] != 142 or len(prep['test_ids']) != prep['method_count']
+-            or prep['method_count'] != 9 or len(set(prep['test_ids'])) != prep['method_count']
++    if (len(imports) != 37 or len(sql) != 144 or prep['module_count'] != 37
++            or prep['schema_count'] != 144 or len(prep['test_ids']) != prep['method_count']
++            or prep['method_count'] != 17 or len(set(prep['test_ids'])) != prep['method_count']
+             or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['test_module'] != 'inference_dispatch_composition_contracts'
++            or selection['test_module'] != 'inference_stage_acceptance_contracts'
+             or selection['port'] != prep['configuration']['port'] or selection['port'] != 9878
+-            or selection['expected_sql_count'] != 142
++            or selection['expected_sql_count'] != 144
+             or selection['http_port'] != 9890 or selection['relay_port'] != 9891
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+@@ -250,7 +250,7 @@
+         def call_guard(frame, event, arg):
+             if event == 'call' and frame.f_code in forbidden:
+                 record['forbidden_calls'].append(forbidden[frame.f_code])
+-                raise RuntimeError('Outside selected composed dispatch calls: ' + forbidden[frame.f_code])
++                raise RuntimeError('Outside selected stage acceptance calls: ' + forbidden[frame.f_code])
+             return None  # No line/return tracing or changes to the tests' own profiles.
+         guard = call_guard
+         sys.settrace(guard); threading.settrace(guard)

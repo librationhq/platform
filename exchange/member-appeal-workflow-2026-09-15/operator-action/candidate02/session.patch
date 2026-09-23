@@ -1,0 +1,30 @@
+--- exchange/member-appeal-workflow-2026-09-15/operator-action/candidate01/session.py
++++ exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py
+@@ -519,8 +519,14 @@
+     payload = _verify_token(session)
+     if payload is None:
+         raise _UNWITNESSED
+-    operator_id, token_tenant = str(payload.get("op", "")), str(payload.get("tid", ""))
+-    if token_tenant != expected_tenant or not _valid_operator_claim(operator_id, token_tenant):
++    operator_id, raw_tenant = str(payload.get("op", "")), str(payload.get("tid", ""))
++    if not _valid_operator_claim(operator_id, raw_tenant):
++        raise _UNWITNESSED
++    try:
++        token_tenant = str(uuid.UUID(raw_tenant))
++    except ValueError:
++        raise _UNWITNESSED from None
++    if token_tenant != expected_tenant:
+         raise _UNWITNESSED
+     with conn.cursor() as cur:
+         cur.execute("SELECT operator_id FROM spine.operators "
+@@ -532,8 +538,8 @@
+     current = _verify_token(session)
+     if (operator is None or current is None
+             or str(current.get("op", "")) != operator_id
+-            or str(current.get("tid", "")) != expected_tenant
+-            or not _valid_operator_claim(operator_id, token_tenant)
++            or str(current.get("tid", "")) != raw_tenant
++            or not _valid_operator_claim(operator_id, raw_tenant)
+             or operator.operator_id != str(row[0]) or operator.tenant_id != expected_tenant):
+         raise _UNWITNESSED
+     return operator

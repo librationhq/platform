@@ -1,0 +1,32 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs
+
+ ✓ src/MemberRecordBody.test.tsx > announces loading and an empty bounded page without moving initial focus 87ms
+ ✓ src/MemberRecordBody.test.tsx > keeps report dispositions, withheld reasons and live timestamps distinct 19ms
+ ✓ src/MemberRecordBody.test.tsx > labels expired notice words as recorded guidance and renders them as plain text 24ms
+ ✓ src/MemberRecordBody.test.tsx > labels withdrawn notice words as recorded guidance and renders them as plain text 18ms
+ ✓ src/MemberRecordBody.test.tsx > preserves withheld and unavailable notice guidance and delivery uncertainty 14ms
+ ✓ src/MemberRecordBody.test.tsx > shows one page, sends only its next cursor, and refreshes the selected kind to newest 47ms
+ ✓ src/MemberRecordBody.test.tsx > supersedes an ignored notices response when the person returns to Reports 17ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when tenant_id changes 8ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when member_id changes 8ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when session_id changes 8ms
+ ✓ src/MemberRecordBody.test.tsx > disposes an unmounted reader and ignores its late body 2ms
+ ✓ src/MemberRecordBody.test.tsx > remains usable after StrictMode setup and cleanup without reviving the first read 6ms
+ ✓ src/MemberRecordBody.test.tsx > clears records for a sanitized failure and retries without showing server details 15ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 401 recovery without inventing a sign-in or appeal link 5ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 409 recovery without inventing a sign-in or appeal link 4ms
+ ✓ src/MemberRecordBody.test.tsx > rejects a mismatched response scope without rendering its record 3ms
+ ✓ src/MemberRecordBody.test.tsx > recovers focus from Next page before it disappears and never steals later chosen focus 13ms
+ ✓ src/MemberRecordBody.test.tsx > retains focus on native record-type and refresh controls while announcing results 15ms
+ ✓ src/Presentation.test.tsx > gives the report a readable date heading while retaining its exact identity and timestamps in details 89ms
+ ✓ src/Presentation.test.tsx > keeps exact page times and the distinction between entry cutoff and live state in optional page details 7ms
+ ✓ src/Presentation.test.tsx > puts notice identity and exact expiry in details while preserving lifecycle, guidance bytes and delivery meaning 32ms
+ ✓ src/Presentation.test.tsx > keeps UTC dates and full provenance at a day boundary despite a non-English browser language 11ms
+
+ Test Files  2 passed (2)
+      Tests  22 passed (22)
+   Start at  08:24:32
+   Duration  1.55s (transform 44ms, setup 0ms, import 181ms, tests 452ms, environment 780ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/vitest.json

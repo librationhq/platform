@@ -1,0 +1,45 @@
+test_01_valid_transfer_and_recovery (independent_probe.IndependentIntake.test_01_valid_transfer_and_recovery) ... ok
+test_02_default_deferred_report_mutation_rolls_back (independent_probe.IndependentIntake.test_02_default_deferred_report_mutation_rolls_back) ... ok
+test_03_immediate_before_destination_refuses_and_preserves_source (independent_probe.IndependentIntake.test_03_immediate_before_destination_refuses_and_preserves_source) ... ok
+test_04_flushed_report_update_cannot_destroy_transfer (independent_probe.IndependentIntake.test_04_flushed_report_update_cannot_destroy_transfer) ... FAIL
+test_05_flushed_report_delete_cannot_destroy_transfer (independent_probe.IndependentIntake.test_05_flushed_report_delete_cannot_destroy_transfer) ... ok
+test_06_flushed_quarantine_update_cannot_destroy_transfer (independent_probe.IndependentIntake.test_06_flushed_quarantine_update_cannot_destroy_transfer) ... FAIL
+test_07_flushed_quarantine_delete_cannot_destroy_transfer (independent_probe.IndependentIntake.test_07_flushed_quarantine_delete_cannot_destroy_transfer) ... ok
+test_08_affirmative_is_not_an_extra_burst_exemption (independent_probe.IndependentIntake.test_08_affirmative_is_not_an_extra_burst_exemption) ... FAIL
+test_09_retry_retains_observation_and_rejects_changed_contact (independent_probe.IndependentIntake.test_09_retry_retains_observation_and_rejects_changed_contact) ... ok
+
+======================================================================
+FAIL: test_04_flushed_report_update_cannot_destroy_transfer (independent_probe.IndependentIntake.test_04_flushed_report_update_cannot_destroy_transfer)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py", line 139, in test_04_flushed_report_update_cannot_destroy_transfer
+    self.destructive_transaction('report', 'update', True)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py", line 101, in destructive_transaction
+    self.assertIsNotNone(error, 'The original raw source was deleted and the destination was destroyed in one committed transaction')
+AssertionError: unexpectedly None : The original raw source was deleted and the destination was destroyed in one committed transaction
+
+======================================================================
+FAIL: test_06_flushed_quarantine_update_cannot_destroy_transfer (independent_probe.IndependentIntake.test_06_flushed_quarantine_update_cannot_destroy_transfer)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py", line 145, in test_06_flushed_quarantine_update_cannot_destroy_transfer
+    self.destructive_transaction('quarantine', 'update', True)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py", line 101, in destructive_transaction
+    self.assertIsNotNone(error, 'The original raw source was deleted and the destination was destroyed in one committed transaction')
+AssertionError: unexpectedly None : The original raw source was deleted and the destination was destroyed in one committed transaction
+
+======================================================================
+FAIL: test_08_affirmative_is_not_an_extra_burst_exemption (independent_probe.IndependentIntake.test_08_affirmative_is_not_an_extra_burst_exemption)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py", line 172, in test_08_affirmative_is_not_an_extra_burst_exemption
+    self.assertEqual(results['affirmative_only'][-1], 'overflowed', 'Affirmative-only input silently gained a burst exemption')
+AssertionError: 'admitted' != 'overflowed'
+- admitted
++ overflowed
+ : Affirmative-only input silently gained a burst exemption
+
+----------------------------------------------------------------------
+Ran 9 tests in 16.479s
+
+FAILED (failures=3)

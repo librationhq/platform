@@ -1,0 +1,83 @@
+{
+  "scope": "Fictional operator identity admission and existing session router; historical 0001+0092 only, not current migrations or case authorization",
+  "expected_tests": 13,
+  "imports": {
+    "packages": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/__init__.py",
+    "packages.spine": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/__init__.py",
+    "packages.spine.api": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/__init__.py",
+    "packages.spine.api.db": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+    "packages.spine.api.oidc": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/oidc.py",
+    "packages.spine.reasons": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/reasons.py",
+    "packages.spine.tenancy": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+    "packages.spine.api.session": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+    "operator_session_before": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py",
+    "operator_action_contracts": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/operator-action/tests02/test_operator_action_independent.py"
+  },
+  "sql": [
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0001_tenants_and_rls.sql",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/operator-action/tests/fixture.sql"
+  ],
+  "files": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/oidc.py",
+      "sha256": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/reasons.py",
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py",
+      "sha256": "afbc7c54e9d229352571674b3eaa201240bc24972a76f3efe485553068d60c56"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/operator-action/tests02/test_operator_action_independent.py",
+      "sha256": "79c935e9dc8294014c914c3b11758a32a9957357799b573a09fdc1249f4fa069"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0001_tenants_and_rls.sql",
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/operator-action/tests/fixture.sql",
+      "sha256": "704b37fe5d546866d664424d74ec5458265f8bd4c25de636b7aa8214f1c761a5"
+    },
+    {
+      "path": "/private/tmp/libration-r6-py312-olh27u7l/bin/python",
+      "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+    },
+    {
+      "path": "/usr/local/bin/docker",
+      "sha256": "e3d9f77f123981d274c1d8d37376ac857b84997a77d40d7d2ec25d99df8b5743"
+    }
+  ]
+}

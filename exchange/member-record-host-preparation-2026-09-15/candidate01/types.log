@@ -1,0 +1,7 @@
+src/MemberRecord.test.tsx(5,10): error TS2724: '"./MemberRecord"' has no exported member named 'MemberRecord'. Did you mean 'MemberRecordPage'?
+src/MemberRecord.test.tsx(5,30): error TS1149: File name '/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/web/src/MemberRecord.ts' differs from already included file name '/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/web/src/memberRecord.ts' only in casing.
+  The file is in the program because:
+    Matched by include pattern 'src/*.ts' in '/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/web/tsconfig.json'
+    Imported via './MemberRecord' from file '/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/web/src/MemberRecord.test.tsx'
+    Imported via './memberRecord' from file '/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/web/src/MemberRecordBody.tsx'
+    Imported via './memberRecord' from file '/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/web/src/MemberRecordBody.tsx'

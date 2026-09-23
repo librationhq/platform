@@ -1,0 +1,16 @@
+RATIFICATION_OBSERVATION {"exact_late_preconditions": true, "kind": "publisher_batch_rollback", "mode": "error", "retry_quarantined": 1, "retry_sealed": 2, "rollback_exact": true, "sqlstate": "P0F01"}
+RATIFICATION_OBSERVATION {"exact_late_preconditions": true, "kind": "publisher_batch_rollback", "mode": "cancel", "retry_quarantined": 1, "retry_sealed": 2, "rollback_exact": true, "sqlstate": "P0F01"}
+RATIFICATION_OBSERVATION {"blockers": [1100], "kind": "blocked", "owner_pid": 1100, "schedule": {"commit": true, "first": "producer", "real_publisher": true}, "wait_event": "transactionid", "waiting_pid": 1104}
+RATIFICATION_OBSERVATION {"all_published": true, "commit": true, "first": "producer", "kind": "publisher_share_schedule", "source_count": 2}
+RATIFICATION_OBSERVATION {"blockers": [1100], "kind": "blocked", "owner_pid": 1100, "schedule": {"commit": false, "first": "producer", "real_publisher": true}, "wait_event": "transactionid", "waiting_pid": 1105}
+RATIFICATION_OBSERVATION {"all_published": true, "commit": false, "first": "producer", "kind": "publisher_share_schedule", "source_count": 1}
+RATIFICATION_OBSERVATION {"blockers": [1100], "kind": "blocked", "owner_pid": 1100, "schedule": {"commit": true, "first": "publisher", "real_publisher": true}, "wait_event": "transactionid", "waiting_pid": 1106}
+RATIFICATION_OBSERVATION {"all_published": true, "commit": true, "first": "publisher", "kind": "publisher_share_schedule", "source_count": 2}
+RATIFICATION_OBSERVATION {"blockers": [1100], "kind": "blocked", "owner_pid": 1100, "schedule": {"commit": false, "first": "publisher", "real_publisher": true}, "wait_event": "transactionid", "waiting_pid": 1107}
+RATIFICATION_OBSERVATION {"all_published": true, "commit": false, "first": "publisher", "kind": "publisher_share_schedule", "source_count": 2}
+RATIFICATION_OBSERVATION {"blockers": [1110], "kind": "blocked", "owner_pid": 1110, "schedule": {"phase": "fold_waits_A"}, "wait_event": "transactionid", "waiting_pid": 1114}
+RATIFICATION_OBSERVATION {"blockers": [1114], "kind": "blocked", "permitted_owners": [1110, 1114], "schedule": {"phase": "ratifier_pending_wait"}, "wait_event": "transactionid", "waiting_pid": 1115}
+RATIFICATION_OBSERVATION {"blockers": [1115], "kind": "blocked", "permitted_owners": [1114, 1115], "schedule": {"phase": "actual_B_blocker"}, "wait_event": "tuple", "waiting_pid": 1116}
+RATIFICATION_OBSERVATION {"kind": "opposing_order_serialization", "no_database_deadlock": true, "producer": "refused_then_fresh_act", "publisher": "committed", "source_count": 3}
+RATIFICATION_OBSERVATION {"blockers": [1119], "kind": "blocked", "owner_pid": 1119, "schedule": {"phase": "publisher_waits_for_actual_source_edit"}, "wait_event": "transactionid", "waiting_pid": 1123}
+RATIFICATION_OBSERVATION {"current_actor": true, "current_clock_order": true, "kind": "waited_source_publication", "sealed_once": true}

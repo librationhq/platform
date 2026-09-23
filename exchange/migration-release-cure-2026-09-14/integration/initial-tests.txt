@@ -1,0 +1,35 @@
+Finite overlay, ordinary unittest discovery, real owned PostgreSQL.
+Command: ['/opt/homebrew/opt/python@3.14/bin/python3.14', '-m', 'unittest', 'discover', '-v', '-s', 'packages/spine/tests', '-p', 'test_migration_release.py']
+setUpClass (test_migration_release.MigrationReleaseTests) ... ERROR
+migration-release: cleaned spine-release-test-5b38a74c9fc6403daa74d1bbef29230c
+
+======================================================================
+ERROR: setUpClass (test_migration_release.MigrationReleaseTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-release-integration-rpe2o15g/packages/spine/tests/test_migration_release.py", line 148, in setUpClass
+    cls.sql('postgres', 'SELECT version()'), flush=True)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-release-integration-rpe2o15g/packages/spine/tests/test_migration_release.py", line 97, in sql
+    return cls.command(cls.docker, 'exec', '-i', '-e', 'PGCLIENTENCODING=UTF8',
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       cls.container, 'psql', '-X', '-w', '-U', 'postgres',
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       '-d', db, '-v', 'ON_ERROR_STOP=1', '-qtA',
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       input=source).stdout.strip()
+                       ^^^^^^^^^^^^^
+  File "/private/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-release-integration-rpe2o15g/packages/spine/tests/test_migration_release.py", line 91, in command
+    raise AssertionError(f'{args!r}\nexit {result.returncode}\n'
+                         f'{result.stdout}\n{result.stderr}')
+AssertionError: ('/usr/local/bin/docker', 'exec', '-i', '-e', 'PGCLIENTENCODING=UTF8', 'spine-release-test-5b38a74c9fc6403daa74d1bbef29230c', 'psql', '-X', '-w', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qtA')
+exit 2
+
+psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: No such file or directory
+	Is the server running locally and accepting connections on that socket?
+
+
+----------------------------------------------------------------------
+Ran 0 tests in 1.072s
+
+FAILED (errors=1)

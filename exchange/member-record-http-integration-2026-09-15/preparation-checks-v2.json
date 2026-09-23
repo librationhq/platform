@@ -1,0 +1,16 @@
+{
+  "status": "Requested source-only corrections; no HTTP/API/DB/server execution.",
+  "harness_ast": "passed",
+  "native_parent_handler_exact": true,
+  "handler_sha256": "1752d12b1123b1444ab690216fb868e49b5fe94d2af51ef2eacbc20f639f19da",
+  "native_source_path": "exchange/member-native-rehearsal-2026-09-15/run.py",
+  "native_source_sha256": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+  "inputs": 272,
+  "imports": 104,
+  "sql_inputs": 135,
+  "source_drift": [],
+  "external_drift": [],
+  "harness_sha256": "0b3aa686967cf805590e65516cc8671b0bd700510f2b89033f0638b5bc4771eb",
+  "manifest_sha256": "06579f803e706f1cb836a23328153733310b14e74047ce4a518b3636da10c1ed",
+  "followup_diff_sha256": "8d086eaaf0c7ac0f26f9e861b05f6d378dbf96c0d01df4684e801497ac835d18"
+}

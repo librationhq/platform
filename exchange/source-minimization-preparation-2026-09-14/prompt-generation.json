@@ -1,0 +1,104 @@
+{
+  "status": "prospective source-contract candidate only; unratified and unapplied",
+  "direct_sources": {
+    "PROMPTS_RATIFICATION.md": {
+      "sha256": "30c8e3b84e168e6d8524afb36372c68395471d2a23682b295b825db04d429c87",
+      "bytes": 83918
+    },
+    "packages/spine/understand/prompts.py": {
+      "sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+      "bytes": 41007
+    },
+    "packages/spine/tests/test_replay.py": {
+      "sha256": "f8f0790a831185539e0b545dbff9dc11b794154b67f1c2509b9d1cd2c572df99",
+      "bytes": 14681
+    }
+  },
+  "imported_local_source_set": "The runs/contracts/empty package initializers captured by characterization.json; no other local import.",
+  "candidate_fragment_sha256": "66e8a9745eea9cae7e4f0f88268f9462acd1904815cef927a2eeb9af0ca119d9",
+  "standing_current": {
+    "sha256": "b66feeb2af5a8d7f2d93a52dda639f66b1b973cc6e6884476b2a698529e6329a",
+    "bytes": 2622
+  },
+  "standing_candidate": {
+    "sha256": "659baab20e1232e5f68c4d9f2161ed40693a7a999449d8d7b97d7db3c8c00765",
+    "bytes": 3903
+  },
+  "active_block_count": 10,
+  "all_current_active_blocks_byte_equal": true,
+  "other_nine_active_blocks_unchanged_by_proposed_replacement": true,
+  "replacement_occurrences": 1,
+  "synthetic_legacy_comparison": [
+    {
+      "step": "u1",
+      "user_bytes_same_after_existing_legacy_helper": true,
+      "helper_retains_new_system": true,
+      "synthetic_old_generation_sha256": "5455e9dadce53ac77fc412998f72d10b4bf90b50ab0879cedffa4e53892d2c7f",
+      "synthetic_changed_generation_sha256": "0fe49de2e605cd3bfed6e1ab8c48eb0e78af90a83972074176e1373cc9447167",
+      "fingerprint_changed": true
+    },
+    {
+      "step": "u2",
+      "user_bytes_same_after_existing_legacy_helper": true,
+      "helper_retains_new_system": true,
+      "synthetic_old_generation_sha256": "2c63bd12b76bf56e11937bbb943a30e259898c50eec6790d231c21af9cd51366",
+      "synthetic_changed_generation_sha256": "6a0dec2aa9b0c10ac1a933c612c8a923272634ac0bd657c0748e38dd9ce24f31",
+      "fingerprint_changed": true
+    },
+    {
+      "step": "u3",
+      "user_bytes_same_after_existing_legacy_helper": true,
+      "helper_retains_new_system": true,
+      "synthetic_old_generation_sha256": "5ca0980eb9f6eab974692240a1e0e49250114706ed8c6bf60abb642391560ec1",
+      "synthetic_changed_generation_sha256": "ef5aa3ed7f7bf76a2c4722d33538008ba3d973721fddc8e8588d3e829da72ac8",
+      "fingerprint_changed": true
+    },
+    {
+      "step": "u4",
+      "user_bytes_same_after_existing_legacy_helper": true,
+      "helper_retains_new_system": true,
+      "synthetic_old_generation_sha256": "b52ff177528f3dc4173236a3c24815a53ff1bfb4f6e13d551b6210384461f3b3",
+      "synthetic_changed_generation_sha256": "6a81e8a07e970f67a699c11d5ed332225b36e6f64c80be4f11d413d85e6dd37b",
+      "fingerprint_changed": true
+    },
+    {
+      "step": "u5",
+      "user_bytes_same_after_existing_legacy_helper": true,
+      "helper_retains_new_system": true,
+      "synthetic_old_generation_sha256": "7807cfd76185561f4dbb2985f6c63efdef3b0a8bd88d89de48baf34912fd2b4b",
+      "synthetic_changed_generation_sha256": "27794e30cd4541ccac11a5a61652b690f01bc808261597970b70321e80dc1560",
+      "fingerprint_changed": true
+    },
+    {
+      "step": "u6",
+      "user_bytes_same_after_existing_legacy_helper": true,
+      "helper_retains_new_system": true,
+      "synthetic_old_generation_sha256": "80c4b8d384ebc9a33e20307639c9d5ee4abbe995c68889dd71ae11e59596f6d4",
+      "synthetic_changed_generation_sha256": "d60e2534e063948300bbcb0e7c51d006864037724ad50119d379e32bfa8ac415",
+      "fingerprint_changed": true
+    },
+    {
+      "step": "u7",
+      "user_bytes_same_after_existing_legacy_helper": true,
+      "helper_retains_new_system": true,
+      "synthetic_old_generation_sha256": "7e4892141bc115f86a14bcc9709a400dac8b64c79b0fcae17e717665c8dbcf90",
+      "synthetic_changed_generation_sha256": "24bff619291f2e02ad5a21c27156151ac86f5e07a5085b7b32bd7b3990aa7ac1",
+      "fingerprint_changed": true
+    },
+    {
+      "step": "u8",
+      "user_bytes_same_after_existing_legacy_helper": true,
+      "helper_retains_new_system": true,
+      "synthetic_old_generation_sha256": "0d67a171cacbda7259b5750df564f21767fae8523dd190d9407c76156ed0928a",
+      "synthetic_changed_generation_sha256": "96744ba8b2f2af8fc333b974c744a84341319dbc1a59b70f8e58abeb4b3ed008",
+      "fingerprint_changed": true
+    }
+  ],
+  "actual_direct_sources_unchanged": true,
+  "limits": [
+    "Only the standing instruction is proposed to change; these are not ratified final bytes.",
+    "Synthetic turn-only contexts omit actual report data, slot filling and earlier claims.",
+    "The old/current legacy helper was executed; no historical corpus payload or actual transcript was read or rehashed.",
+    "Changed fingerprints demonstrate that current helper fails to restore an older system generation, not model behavior or corpus qualification."
+  ]
+}

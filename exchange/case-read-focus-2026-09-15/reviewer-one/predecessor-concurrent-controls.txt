@@ -1,0 +1,349 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/baseline-runtime/web
+
+ ✓ src/console/ConcurrentVisitReviewerOne.test.tsx > initial response remains current after abandoned parent transition: same committed visit 35ms
+ ↓ src/console/CaseReadFocusReviewerOne.test.tsx > a same-value actor object and unrelated parent commit do not replace the pending reload owner
+ ↓ src/console/CaseReadFocusReviewerOne.test.tsx > an explicit public reread after local401 retains focus without restoring acting authority
+ ↓ src/console/CaseReadFocusReviewerOne.test.tsx > StrictMode cleanup ignores an abandoned first-effect401 while the focused later reread waits
+ × src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: same committed visit 125ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → expected <button type="button" …(1)></button> to be <button type="button" …(1)></button> // Object.is equality
+
+If it should pass with deep equality, replace "toBe" with "toStrictEqual"
+
+Expected: <button type="button" …(1)></button>
+Received: serializes to the same string
+
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ × src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: uncommitted different card 25ms
+   → expected false to be true // Object.is equality
+   → expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → expected <button type="button" …(1)></button> to be <button type="button" …(1)></button> // Object.is equality
+
+If it should pass with deep equality, replace "toBe" with "toStrictEqual"
+
+Expected: <button type="button" …(1)></button>
+Received: serializes to the same string
+
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ × src/console/ConcurrentVisitReviewerOne.test.tsx > initial response remains current after abandoned parent transition: uncommitted different card 158ms
+   → expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div />[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 1 passed | 3 skipped (7)
+   Start at  03:32:30
+   Duration  807ms (transform 167ms, setup 0ms, import 319ms, tests 346ms, environment 729ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: same committed visit
+ FAIL  src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: uncommitted different card
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/console/CaseReadFocusReviewerOne.test.tsx:108:37
+    106|     expect.soft(reload.isConnected).toBe(true)
+    107|     if(reload.isConnected)fireEvent.click(reload)
+    108|     expect.soft(reload.isConnected).toBe(true)
+       |                                     ^
+    109|     expect.soft(document.activeElement).toBe(reload)
+    110|     await act(async()=>read.resolve(json(notices())))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: same committed visit
+ FAIL  src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: uncommitted different card
+AssertionError: expected <body><div></div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
+- <button
+-   class="ghost"
+-   type="button"
+- >
+-   Reload case
+- </button>
++ <body>
++   <div />
++ </body>
+
+ ❯ src/console/CaseReadFocusReviewerOne.test.tsx:109:41
+    107|     if(reload.isConnected)fireEvent.click(reload)
+    108|     expect.soft(reload.isConnected).toBe(true)
+    109|     expect.soft(document.activeElement).toBe(reload)
+       |                                         ^
+    110|     await act(async()=>read.resolve(json(notices())))
+    111|     await waitFor(()=>expect(screen.getByRole('button',{name:'Reload c…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: same committed visit
+ FAIL  src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: uncommitted different card
+AssertionError: expected <button type="button" …(1)></button> to be <button type="button" …(1)></button> // Object.is equality
+
+If it should pass with deep equality, replace "toBe" with "toStrictEqual"
+
+Expected: <button type="button" …(1)></button>
+Received: serializes to the same string
+
+
+Compared values have no visual difference.
+
+ ❯ src/console/CaseReadFocusReviewerOne.test.tsx:112:66
+    110|     await act(async()=>read.resolve(json(notices())))
+    111|     await waitFor(()=>expect(screen.getByRole('button',{name:'Reload c…
+    112|     expect.soft(screen.getByRole('button',{name:'Reload case'})).toBe(…
+       |                                                                  ^
+    113|     expect.soft(document.activeElement).toBe(reload)
+    114|     expect(w.calls.every(call=>call.url===`/api/console/cards/${CARD}/…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: same committed visit
+ FAIL  src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: uncommitted different card
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <section
++       class="caseroom"
++     >
+        <button
+          class="ghost"
+          type="button"
+        >
+          Reload case
+        </button>
++       <article
++         class="card casenote"
++       >
++         <div
++           class="kicker notekick attn"
++         >
++           drafted, unsigned · urgent
++         </div>
++         <h3>
++           Notice
++         </h3>
++         <div
++           class="kv"
++         >
++           <span
++             class="k"
++           >
++             Owner
++           </span>
++           <span
++             class="v mono"
++           >
++             facilities-example
++           </span>
++         </div>
++         <div
++           class="kv"
++         >
++           <span
++             class="k"
++           >
++             Approved by
++           </span>
++           <span
++             class="v warn"
++           >
++             not yet — no human has signed this notice
++           </span>
++         </div>
++         <div
++           class="kv"
++         >
++           <span
++             class="k"
++           >
++             Expiry
++           </span>
++           <span
++             class="v mono"
++           >
++             15:30
++           </span>
++         </div>
++         <div
++           class="deliverypanel"
++         >
++           <div
++             class="kicker"
++           >
++             Delivery honesty
++           </div>
++           <p
++             class="nodeliv"
++           >
++             Nothing has been dispatched for this notice yet.
++           </p>
++           <div
++             class="entry withheld"
++           >
++             <span
++               class="said"
++             >
++               Recipient identities are withheld from this seat
++             </span>
++             <span
++               class="prov"
++             >
++               withheld · 
++               you act on the audience, not the person
++             </span>
++           </div>
++         </div>
++         <div
++           class="theact"
++         >
++           <div
++             class="reviewconfirm"
++           >
++             <div>
++               <div
++                 class="kicker notekick attn"
++               >
++                 drafted, unsigned · urgent
++               </div>
++               <h4>
++                 Approve this notice
++               </h4>
++               <div
++                 class="well draftwell"
++               >
++                 “
++                 Public draft words.
++                 ”
++               </div>
++               <p
++                 class="terms"
++               >
++                 <b>
++                   3
++                 </b>
++                  people
++                  in the bound audience ·
++                  valid until 15:30
++               </p>
++               <p
++                 class="termsmeta"
++               >
++                 cap · channel order withheld from this read — not yet on the wire
++               </p>
++               <label
++                 class="reasonlabel"
++                 for="approve-aaaaaaaa-0000-4000-8000-000000000001"
++               >
++                 Why this notice, in your words
++               </label>
++               <input
++                 class="reasonin"
++                 id="approve-aaaaaaaa-0000-4000-8000-000000000001"
++                 value=""
++               />
++             </div>
++             <button
++               class="fill"
++               disabled=""
++               type="button"
++             >
++               Review notice approval
++             </button>
++           </div>
++         </div>
++         <div
++           class="theact refuseact"
++         >
++           <div
++             class="reviewconfirm"
++           >
++             <div>
++               <h4>
++                 Refuse this notice
++               </h4>
++               <p
++                 class="terms"
++               >
++                 A refusal ends this notice. It can never be signed or sent afterwards.
++               </p>
++               <label
++                 class="reasonlabel"
++                 for="reject-aaaaaaaa-0000-4000-8000-000000000001"
++               >
++                 Why you are refusing, in your words
++               </label>
++               <input
++                 class="reasonin"
++                 id="reject-aaaaaaaa-0000-4000-8000-000000000001"
++                 value=""
++               />
++             </div>
++             <button
++               class="fill"
++               disabled=""
++               type="button"
++             >
++               Review notice refusal
++             </button>
++           </div>
++         </div>
++       </article>
++     </section>
++   </div>
++ </body>
+
+ ❯ src/console/CaseReadFocusReviewerOne.test.tsx:113:41
+    111|     await waitFor(()=>expect(screen.getByRole('button',{name:'Reload c…
+    112|     expect.soft(screen.getByRole('button',{name:'Reload case'})).toBe(…
+    113|     expect.soft(document.activeElement).toBe(reload)
+       |                                         ^
+    114|     expect(w.calls.every(call=>call.url===`/api/console/cards/${CARD}/…
+    115|     expect(w.preparations()).toHaveLength(0);expect(w.finals()).toHave…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  src/console/ConcurrentVisitReviewerOne.test.tsx > initial response remains current after abandoned parent transition: uncommitted different card
+AssertionError: expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div />[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ timeout src/console/ConcurrentVisitReviewerOne.test.tsx:34:75
+     32|     expect(fetch).toHaveBeenCalledTimes(1)
+     33|     expect(String(fetch.mock.calls[0][0])).toBe(`/api/console/cards/${…
+     34|     await waitFor(()=>expect(ui.container.querySelector('.caseroom')).…
+       |                                                                           ^
+     35|   })
+     36|
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+

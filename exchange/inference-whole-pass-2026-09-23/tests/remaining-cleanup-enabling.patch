@@ -1,0 +1,25 @@
+--- exchange/inference-whole-pass-2026-09-23/tests/test_whole_cleanup_remaining_draft.py
++++ exchange/inference-whole-pass-2026-09-23/tests/test_whole_cleanup_remaining_v1.py
+@@ -25,6 +25,7 @@
+ exact source/fixture/selection/instrument reviews must precede any execution.
+ """
+ import json
++import unittest
+ import sys
+ import threading
+ import time
+@@ -34,7 +35,7 @@
+ from packages.spine import worker
+ from packages.spine.understand import pipeline
+ 
+-METHODS = ()
++METHODS = ('test_submission_control_drains_actual_started_sibling_without_launching_the_next', 'test_collection_control_keeps_all_real_terminals_and_collects_remaining_siblings', 'test_first_control_survives_gate_error_and_bounded_recovery_retires_or_releases_the_slot', 'test_first_control_survives_real_deferred_final_sql_failure', 'test_first_control_survives_actual_lease_unlock_refusal_until_exact_connection_closes', 'test_persistent_ordinary_landing_failure_is_bounded_and_recovers_without_resend', 'test_actual_thread_start_reuse_failure_preserves_ambiguous_ownership', 'test_failed_actual_connection_close_preserves_original_control_and_live_lease')
+ 
+ 
+ class RemainingCleanupContracts(WholeCleanupContracts):
+@@ -631,4 +632,4 @@
+ 
+ 
+ def load_tests(loader, tests, pattern):
+-    raise RuntimeError('Remaining cleanup draft has no execution selection.')
++    return unittest.TestSuite(RemainingCleanupContracts(name) for name in METHODS)

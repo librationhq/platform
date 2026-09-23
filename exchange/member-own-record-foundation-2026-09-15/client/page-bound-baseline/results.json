@@ -1,0 +1,37 @@
+{
+  "command": [
+    "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+    "run",
+    "--configLoader",
+    "runner",
+    "--config",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/client/web/vitest.config.mts",
+    "--root",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/client/web",
+    "-t",
+    "accepts a full bounded page even when JSON escaping expands every guidance item",
+    "--reporter=verbose",
+    "--reporter=json",
+    "--outputFile=/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-own-record-foundation-2026-09-15/client/page-bound-baseline/vitest.json"
+  ],
+  "exit_code": 1,
+  "input_hashes": {
+    "src/memberRecord.ts": "268668322c0902445a8cd0f14c7437f0bcd1c32e53912339b599bcfc2f134acc",
+    "src/memberRecord.test.ts": "153dbc295fdb77db7f9e65e9aebeed40503880e78a59ab52c485ac2698a8958e",
+    "src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "tsconfig.json": "ad51346ddc99f20cd9810bab5f39db3940f3bb937f6bfc9f06e5c8c480da5a1f",
+    "vitest.config.mts": "f67e4231f571595142d9b69fdc3167d385d25c869f495d0f1d8f95f75e49cfcc"
+  },
+  "input_changes": [],
+  "selected_test_count": 1,
+  "vitest": {
+    "numTotalTests": 22,
+    "numPassedTests": 0,
+    "numFailedTests": 1,
+    "numPendingTests": 21,
+    "success": false
+  }
+}

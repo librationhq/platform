@@ -1,0 +1,50 @@
+{
+  "status": "Bounded prospective client approved by two nonauthor reviewers; no landing or full-platform acceptance",
+  "files": {
+    "source-manifest.json": "46eddc7d2c7c895c32369ee8c9f3803d85911180e7a21feeb36791adb28f6f54",
+    "input-recovery.patch": "3b04ed33a4b03a7f263006284c2b945ebfc2232ee65b8875dbe141ea66eb14c8",
+    "baseline01/results.json": "dc04594e7febcff35c45dc6c469853ac2fb8f3f4081c97f6421c0d53f528ccf7",
+    "baseline01/tests.log": "e7a1bae2abfb4ee350dd4c6a1928e304574534800fd38e482d300da3e7348d88",
+    "baseline01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate01/results.json": "572c38c9c1cfdc5b17983fbb84691bdc5defbdcd2c1f617d10f995f2985f8981",
+    "candidate01/tests.log": "27ed186c4fbde0e56b356d8c37024a44e361a13e14ac85dedf9edad509fee195",
+    "candidate01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reviewer-one/REPORT.md": "73cd48e223e864338975d1281c995bf0ee4ba4f248283b7b36110c069178f461",
+    "reviewer-one/frozen-inputs.json": "741c4c37791253c57fa2e1ea0b1d806e21510bdb2845cf5c979b1c55b9739868",
+    "reviewer-one/final-verification.json": "ff363aca61e120810d33ed3f3c390707420698182e412e55ac066ca83b1d6ffe",
+    "reviewer-one/independent.test.tsx": "d67fd3cc39eb104fc11818d1dfbd8eb633df1d064b9343c4952edbe1ffe6b8d4",
+    "reviewer-one/ordinary01.txt": "50c1c1fc66abf97a7999f4de2d64baae16a12dea6ecfcfb9c976248f3708e2d6",
+    "reviewer-one/independent01.txt": "c4bf787c45e97a74385d2a30e6741a3055154298938dae74575083470d5d9458",
+    "reviewer-one/types01.txt": "1d4d8e7d6b2aa25482530ba368b8926bdae9b1ff97dfe1e34a2d5e121756d55d",
+    "reviewer-one/wording-classification.json": "b80f4afab6ccab8c0248b54976b668d372922ebab2ecee540ca3a8a90437e944",
+    "reviewer-two/REVIEW.md": "a9da4ba76c6e6a7842e22766d7c313920aef2289c6bb1b793ce7021e9050516a",
+    "reviewer-two/verification-summary.json": "af612414710f17e2e169eec16bba017064525d7b0257db7d0208672370a7d762",
+    "reviewer-two/input-freeze.json": "a4086960b78ee62ee348b9d2b7b1bc0030d5505acca2086c3f00ed2539b0a691",
+    "reviewer-two/web/src/independent.test.tsx": "f3500f65811824f4b1bc33008da653773742a00aa4c4c8ab5542b41dc1394f87"
+  },
+  "counts": {
+    "maker_baseline": {
+      "passed": 20,
+      "failed": 5
+    },
+    "maker_candidate": {
+      "passed": 25,
+      "failed": 0
+    },
+    "reviewer_one": {
+      "ordinary": 25,
+      "independent": 7
+    },
+    "reviewer_two": {
+      "ordinary": 25,
+      "independent": 8
+    }
+  },
+  "root_reverified": {
+    "maker_frozen_inputs_each_run": 6,
+    "reviewer_one_source_bindings": 11,
+    "reviewer_two_evidence_bindings": 10,
+    "reviewer_two_frozen_inputs": 8
+  },
+  "scope": "Receipt/length/recovery client source, finite TypeScript and jsdom. Independent probe type coverage is not asserted. Received reviewer artifacts bound here after execution; no whole dependency-tree immutability claim. Prospective D10 wording classification is not enactment."
+}

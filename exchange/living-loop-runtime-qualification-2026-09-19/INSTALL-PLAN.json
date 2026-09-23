@@ -1,0 +1,962 @@
+{
+  "status": "proposed-not-installed",
+  "scope": "T0 static preparation for a fresh sixteen-distribution HTTP dependency runtime. No repository/API imports, DB, provider, network, installation or target execution.",
+  "python": {
+    "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/bin/python3.12",
+    "bytes": 34640,
+    "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "measured_interpreter": {
+    "version": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "sysconfig_platform": "macosx-26.0-arm64",
+    "machine": "arm64",
+    "WHEEL_PKG_DIR": ""
+  },
+  "scratch": "/private/tmp/libration-living-loop-runtime-a616srbn",
+  "new_venv": "/private/tmp/libration-living-loop-runtime-a616srbn/venv",
+  "venv_absent_at_preparation": true,
+  "staged_manifest": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/STAGED-WHEELS.json",
+    "bytes": 6245,
+    "sha256": "e27ac0dfc2579f92625e5820458ce8290cb1af1cbe55ee94eac6e9fa10d2ac8c"
+  },
+  "source_investigation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-runtime-investigation/WHEELS.json",
+    "bytes": 17737,
+    "sha256": "7011cfc344ff50e601a8d45f6b96ee57d058d9c771009ec89a0475f118f1f3da"
+  },
+  "prior_runtime_read_only": {
+    "path": "exchange/pipeline-runtime-qualification-2026-09-19/RUNTIME.json",
+    "bytes": 82187,
+    "sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a"
+  },
+  "previous_install_pattern": {
+    "path": "exchange/pipeline-runtime-qualification-2026-09-19/INSTALL-PLAN.json",
+    "bytes": 5508,
+    "sha256": "ccf69345fe1900c9ec2cd1716acc9df12aadc19ffe1496b382a54362019f541e"
+  },
+  "requirements": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt",
+    "bytes": 1563,
+    "sha256": "49e62c6a2b10282788d8b51646ba8d001b81eb8c1a37de3615a07551a0191941"
+  },
+  "packages": [
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/annotated_doc-0.0.5-py3-none-any.whl",
+      "bytes": 5302,
+      "sha256": "117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101",
+      "name": "annotated-doc",
+      "version": "0.0.5",
+      "requires_python": ">=3.9",
+      "requires_dist": [],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "8c24d70c5d9153d22123353a906042fd7603df2d15c2196290b0f8a962558c46",
+      "archive_files": 8,
+      "RECORD_verified": 7,
+      "unhashed_RECORD": "annotated_doc-0.0.5.dist-info/RECORD",
+      "entry_points": [
+        {
+          "path": "annotated_doc-0.0.5.dist-info/entry_points.txt",
+          "text": "[console_scripts]\n\n[gui_scripts]\n\n"
+        }
+      ],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/annotated_types-0.8.0-py3-none-any.whl",
+      "bytes": 13427,
+      "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "requires_python": ">=3.10",
+      "requires_dist": [],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "614985b278f601b8ef863f82783b991cc3ada4b89f592eb71c7c48c5f2ef2298",
+      "archive_files": 7,
+      "RECORD_verified": 6,
+      "unhashed_RECORD": "annotated_types-0.8.0.dist-info/RECORD",
+      "entry_points": [],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/anyio-4.15.1-py3-none-any.whl",
+      "bytes": 132079,
+      "sha256": "6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101",
+      "name": "anyio",
+      "version": "4.15.1",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "exceptiongroup>=1.0.2; python_version < \"3.11\"",
+        "idna>=2.8",
+        "typing_extensions>=4.16.0; python_version < \"3.15\"",
+        "trio>=0.32.0; extra == \"trio\""
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "043aecb571af7189e8a6c528f5d8e32545f1b2cdfaaf761d51e6d5b67ea3ca81",
+      "archive_files": 53,
+      "RECORD_verified": 52,
+      "unhashed_RECORD": "anyio-4.15.1.dist-info/RECORD",
+      "entry_points": [
+        {
+          "path": "anyio-4.15.1.dist-info/entry_points.txt",
+          "text": "[pytest11]\nanyio = anyio.pytest_plugin\n"
+        }
+      ],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/certifi-2026.7.22-py3-none-any.whl",
+      "bytes": 136983,
+      "sha256": "62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775",
+      "name": "certifi",
+      "version": "2026.7.22",
+      "requires_python": ">=3.7",
+      "requires_dist": [],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "ef5af1638fbb23676ac3c5777dfcfc2cd9c348fe4172ed5ba3d277655b248090",
+      "archive_files": 12,
+      "RECORD_verified": 11,
+      "unhashed_RECORD": "certifi-2026.7.22.dist-info/RECORD",
+      "entry_points": [],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/fastapi-0.141.1-py3-none-any.whl",
+      "bytes": 131954,
+      "sha256": "bfb91aa2d334c61cb35ba9a116fc123b3d3df31640b801cf57a7a78ec3f603b3",
+      "name": "fastapi",
+      "version": "0.141.1",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "starlette>=0.46.0",
+        "pydantic>=2.9.0",
+        "typing-extensions>=4.8.0",
+        "typing-inspection>=0.4.2",
+        "annotated-doc>=0.0.2",
+        "fastapi-cli[standard]>=0.0.32; extra == \"standard\"",
+        "fastar>=0.9.0; extra == \"standard\"",
+        "httpx<1.0.0,>=0.23.0; extra == \"standard\"",
+        "jinja2>=3.1.5; extra == \"standard\"",
+        "python-multipart>=0.0.18; extra == \"standard\"",
+        "email-validator>=2.0.0; extra == \"standard\"",
+        "uvicorn[standard]>=0.12.0; extra == \"standard\"",
+        "pydantic-settings>=2.0.0; extra == \"standard\"",
+        "pydantic-extra-types>=2.0.0; extra == \"standard\"",
+        "fastapi-cli[standard-no-fastapi-cloud-cli]>=0.0.32; extra == \"standard-no-fastapi-cloud-cli\"",
+        "httpx<1.0.0,>=0.23.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "jinja2>=3.1.5; extra == \"standard-no-fastapi-cloud-cli\"",
+        "python-multipart>=0.0.18; extra == \"standard-no-fastapi-cloud-cli\"",
+        "email-validator>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "uvicorn[standard]>=0.12.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "pydantic-settings>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "pydantic-extra-types>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "fastapi-cli[standard]>=0.0.32; extra == \"all\"",
+        "httpx<1.0.0,>=0.23.0; extra == \"all\"",
+        "jinja2>=3.1.5; extra == \"all\"",
+        "python-multipart>=0.0.18; extra == \"all\"",
+        "itsdangerous>=1.1.0; extra == \"all\"",
+        "pyyaml>=5.3.1; extra == \"all\"",
+        "email-validator>=2.0.0; extra == \"all\"",
+        "uvicorn[standard]>=0.12.0; extra == \"all\"",
+        "pydantic-settings>=2.0.0; extra == \"all\"",
+        "pydantic-extra-types>=2.0.0; extra == \"all\""
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "1010c29547b4026bdb3cd1c406e0570b9d79bb448b5a61fa4d5bb5a5eb0b752c",
+      "archive_files": 61,
+      "RECORD_verified": 60,
+      "unhashed_RECORD": "fastapi-0.141.1.dist-info/RECORD",
+      "entry_points": [
+        {
+          "path": "fastapi-0.141.1.dist-info/entry_points.txt",
+          "text": "[console_scripts]\nfastapi = fastapi.cli:main\n\n[gui_scripts]\n\n"
+        }
+      ],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/h11-0.16.0-py3-none-any.whl",
+      "bytes": 37515,
+      "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+      "name": "h11",
+      "version": "0.16.0",
+      "requires_python": ">=3.8",
+      "requires_dist": [],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "28f326098ac09fcba79b8f180f96087c841fe2456215cb7b872a9c7d5cd19d64",
+      "archive_files": 17,
+      "RECORD_verified": 16,
+      "unhashed_RECORD": "h11-0.16.0.dist-info/RECORD",
+      "entry_points": [],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/httpcore-1.0.9-py3-none-any.whl",
+      "bytes": 78784,
+      "sha256": "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55",
+      "name": "httpcore",
+      "version": "1.0.9",
+      "requires_python": ">=3.8",
+      "requires_dist": [
+        "certifi",
+        "h11>=0.16",
+        "anyio<5.0,>=4.0; extra == 'asyncio'",
+        "h2<5,>=3; extra == 'http2'",
+        "socksio==1.*; extra == 'socks'",
+        "trio<1.0,>=0.22.0; extra == 'trio'"
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "fe2d4fda6199128978779e0cf27f3c045c531863fcdd987eacc74f3a18d41c21",
+      "archive_files": 36,
+      "RECORD_verified": 35,
+      "unhashed_RECORD": "httpcore-1.0.9.dist-info/RECORD",
+      "entry_points": [],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/httpx-0.28.1-py3-none-any.whl",
+      "bytes": 73517,
+      "sha256": "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad",
+      "name": "httpx",
+      "version": "0.28.1",
+      "requires_python": ">=3.8",
+      "requires_dist": [
+        "anyio",
+        "certifi",
+        "httpcore==1.*",
+        "idna",
+        "brotli; (platform_python_implementation == 'CPython') and extra == 'brotli'",
+        "brotlicffi; (platform_python_implementation != 'CPython') and extra == 'brotli'",
+        "click==8.*; extra == 'cli'",
+        "pygments==2.*; extra == 'cli'",
+        "rich<14,>=10; extra == 'cli'",
+        "h2<5,>=3; extra == 'http2'",
+        "socksio==1.*; extra == 'socks'",
+        "zstandard>=0.18.0; extra == 'zstd'"
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "febb9b0f8f3e80d57c8199c304f35c4336e8581d1d18d7983c92766b82793b25",
+      "archive_files": 29,
+      "RECORD_verified": 28,
+      "unhashed_RECORD": "httpx-0.28.1.dist-info/RECORD",
+      "entry_points": [
+        {
+          "path": "httpx-0.28.1.dist-info/entry_points.txt",
+          "text": "[console_scripts]\nhttpx = httpx:main\n"
+        }
+      ],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/idna-3.19-py3-none-any.whl",
+      "bytes": 68550,
+      "sha256": "815e7be7a7806d54abb586dc943addc79e8b2ee16915059658cbeff4b1b43bf4",
+      "name": "idna",
+      "version": "3.19",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "ruff >= 0.16.0 ; extra == \"all\"",
+        "mypy >= 1.11.2 ; extra == \"all\"",
+        "ty >= 0.0.37 ; extra == \"all\"",
+        "pytest >= 8.3.2 ; extra == \"all\"",
+        "hypothesis >= 6.141.1 ; extra == \"all\"",
+        "coverage >= 7.10.0 ; extra == \"all\""
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "4d113161aca8582e8d28fddf3ea50f19b607209c2b3e4364379a163454680084",
+      "archive_files": 16,
+      "RECORD_verified": 15,
+      "unhashed_RECORD": "idna-3.19.dist-info/RECORD",
+      "entry_points": [
+        {
+          "path": "idna-3.19.dist-info/entry_points.txt",
+          "text": "[console_scripts]\nidna=idna.cli:main\n\n"
+        }
+      ],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/psycopg-3.3.4-py3-none-any.whl",
+      "bytes": 213001,
+      "sha256": "b6bbc25ccf05c8fad3b061d9db2ef0909a555171b84b07f29458a447253d679a",
+      "name": "psycopg",
+      "version": "3.3.4",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "typing-extensions>=4.6; python_version < \"3.13\"",
+        "tzdata; sys_platform == \"win32\"",
+        "psycopg-c==3.3.4; implementation_name != \"pypy\" and extra == \"c\"",
+        "psycopg-binary==3.3.4; implementation_name != \"pypy\" and extra == \"binary\"",
+        "psycopg-pool; extra == \"pool\"",
+        "anyio>=4.0; extra == \"test\"",
+        "mypy>=1.19.0; implementation_name != \"pypy\" and extra == \"test\"",
+        "pproxy>=2.7; extra == \"test\"",
+        "pytest>=6.2.5; extra == \"test\"",
+        "pytest-cov>=3.0; extra == \"test\"",
+        "pytest-randomly>=3.5; extra == \"test\"",
+        "ast-comments>=1.1.2; extra == \"dev\"",
+        "black>=26.1.0; extra == \"dev\"",
+        "codespell>=2.2; extra == \"dev\"",
+        "cython-lint>=0.16; extra == \"dev\"",
+        "dnspython>=2.1; extra == \"dev\"",
+        "flake8>=4.0; extra == \"dev\"",
+        "isort[colors]>=6.0; extra == \"dev\"",
+        "isort-psycopg; extra == \"dev\"",
+        "mypy>=1.19.0; extra == \"dev\"",
+        "pre-commit>=4.0.1; extra == \"dev\"",
+        "types-setuptools>=57.4; extra == \"dev\"",
+        "types-shapely>=2.0; extra == \"dev\"",
+        "wheel>=0.37; extra == \"dev\"",
+        "Sphinx>=9.1; extra == \"docs\"",
+        "furo==2025.12.19; extra == \"docs\"",
+        "sphinx-autobuild>=2025.8.25; extra == \"docs\"",
+        "sphinx-autodoc-typehints>=3.10.2; extra == \"docs\""
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "daef30765d48b6c646bffb62457da8e1e969f0ff3bacf563c14da60f185c253d",
+      "archive_files": 90,
+      "RECORD_verified": 89,
+      "unhashed_RECORD": "psycopg-3.3.4.dist-info/RECORD",
+      "entry_points": [],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/psycopg_binary-3.3.4-cp312-cp312-macosx_11_0_arm64.whl",
+      "bytes": 4669943,
+      "sha256": "6402a9d8146cf4b3974ded3fd28a971e83dc6a0333eb7822524a3aa20b546578",
+      "name": "psycopg-binary",
+      "version": "3.3.4",
+      "requires_python": ">=3.10",
+      "requires_dist": [],
+      "tags": [
+        "cp312-cp312-macosx_11_0_arm64"
+      ],
+      "root_is_purelib": "false",
+      "metadata_sha256": "aa15ed5714933c326b24ccf796938f174968e2cb1d35d59656adee697657d437",
+      "archive_files": 25,
+      "RECORD_verified": 24,
+      "unhashed_RECORD": "psycopg_binary-3.3.4.dist-info/RECORD",
+      "entry_points": [],
+      "native_files": [
+        {
+          "path": "psycopg_binary/_psycopg.cpython-312-darwin.so",
+          "bytes": 786720,
+          "sha256": "518b2ea99fe5e765a5fab89144328759eab64171ef6c8b3aaed6a7b95457bfdd",
+          "magic_hex": "cffaedfe0c000001"
+        },
+        {
+          "path": "psycopg_binary/pq.cpython-312-darwin.so",
+          "bytes": 391360,
+          "sha256": "492964d535061fcb341dc32d21abf95864c1766e6b2f7b1fc87963d3474bef5d",
+          "magic_hex": "cffaedfe0c000001"
+        },
+        {
+          "path": "psycopg_binary/.dylibs/libcom_err.3.0.dylib",
+          "bytes": 73488,
+          "sha256": "5e733d1a6967ce9b6d76f20ccfb20ce752d2d8f3fb5e6fbac1b019efa131e1ac",
+          "magic_hex": "cffaedfe0c000001"
+        },
+        {
+          "path": "psycopg_binary/.dylibs/libldap.2.dylib",
+          "bytes": 478928,
+          "sha256": "13d57a864c5a40ca60715332a3ef3c6aa859cb8eb0cd2572b75c5210794c6c4f",
+          "magic_hex": "cffaedfe0c000001"
+        },
+        {
+          "path": "psycopg_binary/.dylibs/libpq.5.dylib",
+          "bytes": 373024,
+          "sha256": "35ca2a464c021278a8c8b4c884d8af5146798b7cb24b7e3bf5438bba9216e4eb",
+          "magic_hex": "cffaedfe0c000001"
+        },
+        {
+          "path": "psycopg_binary/.dylibs/libssl.3.dylib",
+          "bytes": 1036912,
+          "sha256": "ccc3785218dec826c81c15181838fbbca89a4a3f1641292f39225f1f0893fab5",
+          "magic_hex": "cffaedfe0c000001"
+        },
+        {
+          "path": "psycopg_binary/.dylibs/libcrypto.3.dylib",
+          "bytes": 5001952,
+          "sha256": "e61c4182357cdec6798ed300a73b36ab88237a33dcfda1f283e278573433ecb2",
+          "magic_hex": "cffaedfe0c000001"
+        },
+        {
+          "path": "psycopg_binary/.dylibs/libgssapi_krb5.2.2.dylib",
+          "bytes": 397696,
+          "sha256": "abae12cc0cf53b98bc5685450ebb76708ff0a01fdc051e24e0c0ef1ee8ec026a",
+          "magic_hex": "cffaedfe0c000001"
+        },
+        {
+          "path": "psycopg_binary/.dylibs/liblber.2.dylib",
+          "bytes": 137424,
+          "sha256": "54b2bc91ba2c5b729a8bb2e3687f55bdc36c4be566c3ecf8cd2b505462864acf",
+          "magic_hex": "cffaedfe0c000001"
+        },
+        {
+          "path": "psycopg_binary/.dylibs/libkrb5.3.3.dylib",
+          "bytes": 983888,
+          "sha256": "5c60a3a9167273b09caf53688675214f9042ea140e097276c979ea95480b64df",
+          "magic_hex": "cffaedfe0c000001"
+        },
+        {
+          "path": "psycopg_binary/.dylibs/libkrb5support.1.1.dylib",
+          "bytes": 110448,
+          "sha256": "81d838c5df155d9ddd0c479350e85ca49122b613efc921519cfef06ff2b7427b",
+          "magic_hex": "cffaedfe0c000001"
+        },
+        {
+          "path": "psycopg_binary/.dylibs/libk5crypto.3.1.dylib",
+          "bytes": 232464,
+          "sha256": "1265193a8551ab47e4dd48b29b8cd003f6a0c37abbd8ef900b638a1cde3c72cc",
+          "magic_hex": "cffaedfe0c000001"
+        }
+      ]
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/pydantic-2.13.5-py3-none-any.whl",
+      "bytes": 472589,
+      "sha256": "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73",
+      "name": "pydantic",
+      "version": "2.13.5",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "annotated-types>=0.6.0",
+        "pydantic-core==2.46.5",
+        "typing-extensions>=4.14.1",
+        "typing-inspection>=0.4.2",
+        "email-validator>=2.0.0; extra == 'email'",
+        "tzdata; (python_version >= '3.9' and platform_system == 'Windows') and extra == 'timezone'"
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "0685830d13647bd6f3f05526043d32a8b2a221d86b53773053d6c52bb17a9c07",
+      "archive_files": 111,
+      "RECORD_verified": 110,
+      "unhashed_RECORD": "pydantic-2.13.5.dist-info/RECORD",
+      "entry_points": [],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/pydantic_core-2.46.5-cp312-cp312-macosx_11_0_arm64.whl",
+      "bytes": 1922874,
+      "sha256": "a39ac25a9a2fa4072efdb429833c4a4c8009a51ff9eea3eeae131713cd27991e",
+      "name": "pydantic-core",
+      "version": "2.46.5",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "typing-extensions>=4.14.1"
+      ],
+      "tags": [
+        "cp312-cp312-macosx_11_0_arm64"
+      ],
+      "root_is_purelib": "false",
+      "metadata_sha256": "29768c038c0bb3564c0a87ef50ef78d18a2372474bdef0ba356a8c0fd4bd6028",
+      "archive_files": 10,
+      "RECORD_verified": 9,
+      "unhashed_RECORD": "pydantic_core-2.46.5.dist-info/RECORD",
+      "entry_points": [],
+      "native_files": [
+        {
+          "path": "pydantic_core/_pydantic_core.cpython-312-darwin.so",
+          "bytes": 4119520,
+          "sha256": "99f6e390f31a425535161fdb7720ee26643331b08732ba2509bb885a412f2e61",
+          "magic_hex": "cffaedfe0c000001"
+        }
+      ]
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/starlette-1.6.0-py3-none-any.whl",
+      "bytes": 75969,
+      "sha256": "a86dd39d14bb45f85a3d18525215a9ef0cfd1f192ac793220e72598c90335f0c",
+      "name": "starlette",
+      "version": "1.6.0",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "anyio<5,>=3.6.2",
+        "typing-extensions>=4.10.0; python_version < '3.13'",
+        "httpx2>=2.0.0; extra == 'full'",
+        "httpx<0.29.0,>=0.27.0; extra == 'full'",
+        "itsdangerous; extra == 'full'",
+        "jinja2; extra == 'full'",
+        "python-multipart>=0.0.18; extra == 'full'",
+        "pyyaml; extra == 'full'"
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "43f6240f976044f4cf9a573506d96d895391094717c55682700c931d5cd3c5a2",
+      "archive_files": 40,
+      "RECORD_verified": 39,
+      "unhashed_RECORD": "starlette-1.6.0.dist-info/RECORD",
+      "entry_points": [],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/typing_extensions-4.16.0-py3-none-any.whl",
+      "bytes": 45571,
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "requires_python": ">=3.9",
+      "requires_dist": [],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "b05084ca1d50879865178d9fff9fabeab61bdfb1f361bfbde95421ffc8f9be46",
+      "archive_files": 5,
+      "RECORD_verified": 4,
+      "unhashed_RECORD": "typing_extensions-4.16.0.dist-info/RECORD",
+      "entry_points": [],
+      "native_files": []
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/typing_inspection-0.4.4-py3-none-any.whl",
+      "bytes": 14750,
+      "sha256": "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147",
+      "name": "typing-inspection",
+      "version": "0.4.4",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "typing-extensions>=4.15.0"
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "bad3d9e6342ef6750cf5128ec942327b8bebdce0b6e4d6f67cb15b27ae5118da",
+      "archive_files": 9,
+      "RECORD_verified": 8,
+      "unhashed_RECORD": "typing_inspection-0.4.4.dist-info/RECORD",
+      "entry_points": [],
+      "native_files": []
+    }
+  ],
+  "requested_extras": {
+    "psycopg": [
+      "binary"
+    ]
+  },
+  "metadata_compatibility": {
+    "basis": "Actual staged archive METADATA/WHEEL read with stdlib only; finite numeric constraints and explicit Python3.12/macOS/CPython/psycopg-binary marker evaluation. No target imports or resolver execution.",
+    "selected_versions": {
+      "annotated-types": "0.8.0",
+      "psycopg": "3.3.4",
+      "psycopg-binary": "3.3.4",
+      "pydantic": "2.13.5",
+      "pydantic-core": "2.46.5",
+      "typing-extensions": "4.16.0",
+      "typing-inspection": "0.4.4",
+      "fastapi": "0.141.1",
+      "starlette": "1.6.0",
+      "httpx": "0.28.1",
+      "httpcore": "1.0.9",
+      "h11": "0.16.0",
+      "anyio": "4.15.1",
+      "idna": "3.19",
+      "annotated-doc": "0.0.5",
+      "certifi": "2026.7.22"
+    },
+    "active_requirements": [
+      {
+        "from": "psycopg",
+        "requirement": "typing-extensions>=4.6; python_version < \"3.13\"",
+        "selection_reason": "Python 3.12 marker",
+        "selected_name": "typing-extensions",
+        "selected_version": "4.16.0",
+        "satisfied": true
+      },
+      {
+        "from": "psycopg",
+        "requirement": "psycopg-binary==3.3.4; implementation_name != \"pypy\" and extra == \"binary\"",
+        "selection_reason": "requested psycopg binary extra on CPython",
+        "selected_name": "psycopg-binary",
+        "selected_version": "3.3.4",
+        "satisfied": true
+      },
+      {
+        "from": "pydantic",
+        "requirement": "annotated-types>=0.6.0",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "annotated-types",
+        "selected_version": "0.8.0",
+        "satisfied": true
+      },
+      {
+        "from": "pydantic",
+        "requirement": "pydantic-core==2.46.5",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "pydantic-core",
+        "selected_version": "2.46.5",
+        "satisfied": true
+      },
+      {
+        "from": "pydantic",
+        "requirement": "typing-extensions>=4.14.1",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "typing-extensions",
+        "selected_version": "4.16.0",
+        "satisfied": true
+      },
+      {
+        "from": "pydantic",
+        "requirement": "typing-inspection>=0.4.2",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "typing-inspection",
+        "selected_version": "0.4.4",
+        "satisfied": true
+      },
+      {
+        "from": "pydantic-core",
+        "requirement": "typing-extensions>=4.14.1",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "typing-extensions",
+        "selected_version": "4.16.0",
+        "satisfied": true
+      },
+      {
+        "from": "typing-inspection",
+        "requirement": "typing-extensions>=4.15.0",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "typing-extensions",
+        "selected_version": "4.16.0",
+        "satisfied": true
+      },
+      {
+        "from": "fastapi",
+        "requirement": "starlette>=0.46.0",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "starlette",
+        "selected_version": "1.6.0",
+        "satisfied": true
+      },
+      {
+        "from": "fastapi",
+        "requirement": "pydantic>=2.9.0",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "pydantic",
+        "selected_version": "2.13.5",
+        "satisfied": true
+      },
+      {
+        "from": "fastapi",
+        "requirement": "typing-extensions>=4.8.0",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "typing-extensions",
+        "selected_version": "4.16.0",
+        "satisfied": true
+      },
+      {
+        "from": "fastapi",
+        "requirement": "typing-inspection>=0.4.2",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "typing-inspection",
+        "selected_version": "0.4.4",
+        "satisfied": true
+      },
+      {
+        "from": "fastapi",
+        "requirement": "annotated-doc>=0.0.2",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "annotated-doc",
+        "selected_version": "0.0.5",
+        "satisfied": true
+      },
+      {
+        "from": "starlette",
+        "requirement": "anyio<5,>=3.6.2",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "anyio",
+        "selected_version": "4.15.1",
+        "satisfied": true
+      },
+      {
+        "from": "starlette",
+        "requirement": "typing-extensions>=4.10.0; python_version < '3.13'",
+        "selection_reason": "Python 3.12 marker",
+        "selected_name": "typing-extensions",
+        "selected_version": "4.16.0",
+        "satisfied": true
+      },
+      {
+        "from": "httpx",
+        "requirement": "anyio",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "anyio",
+        "selected_version": "4.15.1",
+        "satisfied": true
+      },
+      {
+        "from": "httpx",
+        "requirement": "certifi",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "certifi",
+        "selected_version": "2026.7.22",
+        "satisfied": true
+      },
+      {
+        "from": "httpx",
+        "requirement": "httpcore==1.*",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "httpcore",
+        "selected_version": "1.0.9",
+        "satisfied": true
+      },
+      {
+        "from": "httpx",
+        "requirement": "idna",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "idna",
+        "selected_version": "3.19",
+        "satisfied": true
+      },
+      {
+        "from": "httpcore",
+        "requirement": "certifi",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "certifi",
+        "selected_version": "2026.7.22",
+        "satisfied": true
+      },
+      {
+        "from": "httpcore",
+        "requirement": "h11>=0.16",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "h11",
+        "selected_version": "0.16.0",
+        "satisfied": true
+      },
+      {
+        "from": "anyio",
+        "requirement": "idna>=2.8",
+        "selection_reason": "ordinary dependency",
+        "selected_name": "idna",
+        "selected_version": "3.19",
+        "satisfied": true
+      },
+      {
+        "from": "anyio",
+        "requirement": "typing_extensions>=4.16.0; python_version < \"3.15\"",
+        "selection_reason": "Python 3.12 marker",
+        "selected_name": "typing-extensions",
+        "selected_version": "4.16.0",
+        "satisfied": true
+      }
+    ],
+    "all_active_requirements_satisfied": true,
+    "inactive_requirement_count": 81,
+    "inactive_reasons": [
+      {
+        "from": "anyio",
+        "reason": "Python 3.12 marker",
+        "count": 1
+      },
+      {
+        "from": "anyio",
+        "reason": "unselected extra",
+        "count": 1
+      },
+      {
+        "from": "fastapi",
+        "reason": "unselected extra",
+        "count": 27
+      },
+      {
+        "from": "httpcore",
+        "reason": "unselected extra",
+        "count": 4
+      },
+      {
+        "from": "httpx",
+        "reason": "unselected extra",
+        "count": 8
+      },
+      {
+        "from": "idna",
+        "reason": "unselected extra",
+        "count": 6
+      },
+      {
+        "from": "psycopg",
+        "reason": "macOS, not Windows",
+        "count": 1
+      },
+      {
+        "from": "psycopg",
+        "reason": "unselected extra",
+        "count": 25
+      },
+      {
+        "from": "pydantic",
+        "reason": "unselected extra",
+        "count": 2
+      },
+      {
+        "from": "starlette",
+        "reason": "unselected extra",
+        "count": 6
+      }
+    ],
+    "inactive_requirement_source": "Every exact requirement remains in packages[].requires_dist. Unselected extras are inactive, except the explicitly requested psycopg binary extra; Windows-only tzdata and Python<3.11 exceptiongroup are inactive on this measured interpreter."
+  },
+  "archive_checks": {
+    "archive_files": 529,
+    "RECORD_verified": 513,
+    "native_files": 13,
+    "archives": 16,
+    "unhashed_RECORD_files": 16,
+    "duplicate_or_overlapping_member_paths": 0,
+    "unsafe_paths_symlinks_special_files_startup_hooks_bytecode_script_members": 0,
+    "limits": "Exact bytes and archive self-consistency are not independent upstream authentication or security proof. Entry-point declarations are retained but neither their CLIs nor plugin loaders are executed."
+  },
+  "installer_seed": {
+    "purpose": "Standard-library ensurepip bootstrap tooling only; pip is not one of the sixteen target runtime distributions. No pip upgrade or download.",
+    "pip_wheel": {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/ensurepip/_bundled/pip-26.2.1-py3-none-any.whl",
+      "bytes": 1816719,
+      "sha256": "9ef9898329868a857525b58ebbd6d197b6fde86551be43d9de06d6d069459b97"
+    },
+    "ensurepip_source": {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/ensurepip/__init__.py",
+      "bytes": 9445,
+      "sha256": "bfe1123b03394ce339d1680e08edeff8298756eb73bb24fbbad09bb77ece99ea"
+    },
+    "venv_source": {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/venv/__init__.py",
+      "bytes": 26750,
+      "sha256": "976ba2fbc7b22cd2ed315d679aef096d8ddadebbc65492cf892ff29e41860c58"
+    },
+    "observed_no_ambient_config_mechanism": "PIP_CONFIG_FILE=/dev/null bypasses all pip configuration files; --isolated ignores pip environment option loading. Empty inherited environment excludes proxy/index/credential variables. ensurepip itself disables pip config and uses its bundled local wheel."
+  },
+  "commands_for_root_after_independent_review": {
+    "execution": "Sequential argv invocations, not a shell string; cwd=scratch; stdin closed; inherit no environment except explicit map below. Create only scratch/tmp first and require new_venv still absent. Rehash all inputs immediately before executing.",
+    "environment": {
+      "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+      "TMPDIR": "/private/tmp/libration-living-loop-runtime-a616srbn/tmp",
+      "PIP_CONFIG_FILE": "/dev/null",
+      "LANG": "C.UTF-8"
+    },
+    "create_venv_argv": [
+      "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/bin/python3.12",
+      "-I",
+      "-B",
+      "-m",
+      "venv",
+      "--copies",
+      "/private/tmp/libration-living-loop-runtime-a616srbn/venv"
+    ],
+    "install_argv": [
+      "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+      "-I",
+      "-B",
+      "-m",
+      "pip",
+      "--isolated",
+      "--disable-pip-version-check",
+      "--no-cache-dir",
+      "install",
+      "--no-index",
+      "--find-links",
+      "/private/tmp/libration-living-loop-runtime-a616srbn/wheels",
+      "--no-deps",
+      "--require-hashes",
+      "--only-binary=:all:",
+      "--no-compile",
+      "--no-input",
+      "--report",
+      "/private/tmp/libration-living-loop-runtime-a616srbn/install-report.json",
+      "-r",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt"
+    ],
+    "timeouts_seconds": {
+      "create_venv": 60,
+      "install": 60
+    },
+    "on_failure": "Preserve output and partial new scratch for diagnosis; do not retry into or alter any qualified prior environment. Root must consume/reap each child and retain actual exit evidence."
+  },
+  "native_inputs_for_later_preflight": [
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_ssl.cpython-312-darwin.so",
+      "bytes": 202176,
+      "sha256": "ad5d2efff2a165c4ac83cabb0c9272efef88caba468857767a3819f276991cb3"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_hashlib.cpython-312-darwin.so",
+      "bytes": 80640,
+      "sha256": "8605e6b2a60a1d44413bae94d10416f774276d5a61dd95393e746741775168c5"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_socket.cpython-312-darwin.so",
+      "bytes": 114736,
+      "sha256": "a0ae3514edd5b4c8bf7f7f1fb816d82d102789df7fa6b3e3b67d5975a1eabce3"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/select.cpython-312-darwin.so",
+      "bytes": 74960,
+      "sha256": "bb290b8a614fecc770cd3d59fd08e1d4fdaf88f1980cfb3df5a11747b80bfaf0"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_asyncio.cpython-312-darwin.so",
+      "bytes": 100304,
+      "sha256": "7e25d8691c8a1d9d440447be3e770cf65fe5a659b5bb711c09f03e72f6f40b4f"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/openssl@3/3.6.3/lib/libssl.3.dylib",
+      "bytes": 872080,
+      "sha256": "26508775e248ae567304c48f13062a3cf7316121b2036b5c058553eb8ce5ab9e",
+      "install_name": "/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/openssl@3/3.6.3/lib/libcrypto.3.dylib",
+      "bytes": 4856256,
+      "sha256": "43d6912451594740da0af43cdb054d5f3ef69b65c235d6b8006bb4ddcc3e33e5",
+      "install_name": "/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib"
+    }
+  ],
+  "later_preflight_requirements": [
+    "Validate installed exact distribution and file inventory versus these wheels, with no unselected target distributions/startup files or target bytecode.",
+    "Reuse bounded source-only import gate and parent/child deadline; repository modules remain absent. Keep Pydantic plugins disabled.",
+    "Exercise actual FastAPI/Pydantic successful and invalid JSON, sync/async handlers, headers/cookies, lifespan startup/shutdown through real in-process TestClient; do not open a server or real outbound network.",
+    "Capture and assert expected StarletteDeprecationWarning for supported HTTPX0.28.1 fallback, rather than suppressing it or requiring empty stderr.",
+    "Observe and require portal/worker thread cleanup, reject DNS/outbound/process activity across threads, permit only genuine local asyncio socketpair bookkeeping.",
+    "Observe actual packaged and external native images; bind resolved OpenSSL and stdlib native files separately, not as though old packaged-native check covered them."
+  ],
+  "limits": [
+    "This selection changes no canonical dependency declarations and grants no provider/model/DB/API/real-data execution.",
+    "Wheel metadata compatibility is not executed framework compatibility. CLI wrappers generated by installation are inert files, not authority to invoke their functions; pytest plugin declaration remains uninvoked.",
+    "Installation success alone cannot qualify runtime, application routes, whole heartbeat, publisher, protected storage, production roles or platform completion."
+  ]
+}

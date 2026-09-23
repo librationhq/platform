@@ -1,0 +1,22 @@
+test_assembled_app_requires_member_session_at_record_route (packages.spine.tests.test_member_record_assembly.MemberRecordAssembly.test_assembled_app_requires_member_session_at_record_route) ... ok
+test_empty_view_commits_exact_member_audit (packages.spine.tests.test_member_record.MemberRecord.test_empty_view_commits_exact_member_audit) ... ok
+test_actual_acceptance_cross_person_and_foreign_tenant (packages.spine.tests.test_member_record.MemberRecord.test_actual_acceptance_cross_person_and_foreign_tenant) ... ok
+test_old_logout_does_not_remove_owned_report (packages.spine.tests.test_member_record.MemberRecord.test_old_logout_does_not_remove_owned_report) ... ok
+test_unverified_uuid_text_and_mutated_source_are_excluded (packages.spine.tests.test_member_record.MemberRecord.test_unverified_uuid_text_and_mutated_source_are_excluded) ... ok
+test_merged_origin_does_not_borrow_destination_disposition (packages.spine.tests.test_member_record.MemberRecord.test_merged_origin_does_not_borrow_destination_disposition) ... ok
+test_unknown_disposition_is_unavailable_not_invented (packages.spine.tests.test_member_record.MemberRecord.test_unknown_disposition_is_unavailable_not_invented) ... ok
+test_bounded_pages_and_cursor_scope (packages.spine.tests.test_member_record.MemberRecord.test_bounded_pages_and_cursor_scope) ... ok
+test_missing_invalid_session_and_authority_query_are_refused (packages.spine.tests.test_member_record.MemberRecord.test_missing_invalid_session_and_authority_query_are_refused) ... ok
+test_notice_real_source_is_not_claimed_qualified (packages.spine.tests.test_member_record.MemberRecord.test_notice_real_source_is_not_claimed_qualified) ... ok
+test_own_notice_words_and_delivery_exclude_other_recipients (packages.spine.tests.test_member_record.MemberRecord.test_own_notice_words_and_delivery_exclude_other_recipients) ... ok
+test_later_page_names_cutoff_separately_from_live_notice_state (packages.spine.tests.test_member_record.MemberRecord.test_later_page_names_cutoff_separately_from_live_notice_state) ... ok
+test_corrupt_approval_and_unsigned_recipient_do_not_release_guidance (packages.spine.tests.test_member_record.MemberRecord.test_corrupt_approval_and_unsigned_recipient_do_not_release_guidance) ... ok
+test_audit_write_and_commit_failure_release_no_successful_body (packages.spine.tests.test_member_record.MemberRecord.test_audit_write_and_commit_failure_release_no_successful_body) ... ok
+test_versioned_correction_cannot_borrow_another_obligation_anchor (packages.spine.tests.test_member_record_correction.MemberRecordCorrection.test_versioned_correction_cannot_borrow_another_obligation_anchor) ... ok
+test_cursor_utc_underflow_is_rejected (packages.spine.tests.test_member_record_cursor_bounds.MemberRecordCursorBounds.test_cursor_utc_underflow_is_rejected) ... ok
+test_cursor_utc_overflow_is_rejected (packages.spine.tests.test_member_record_cursor_bounds.MemberRecordCursorBounds.test_cursor_utc_overflow_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 4.319s
+
+OK

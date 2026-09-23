@@ -1,0 +1,37 @@
+{
+  "status": "frozen maker evidence, no independent approval",
+  "files": {
+    "README.md": "e5a475333865e015fa4927d5aeb1c6ae18eb5632b64f6d8ff9e14e0661cd44a0",
+    "COPY-AND-COVERAGE.md": "c3fd088788bb6197a4c38ae5fb82117f146621283aa066aa3d97a9b4be9a4e1c",
+    "source-manifest.json": "434ff1e1b94033450bb2d2bff30d3acb86f4f99ec67fda901bdefe9e40a3ae46",
+    "base-manifest.json": "6567b65caa7440f5b24d6fb44714b1eec94c05d1b54756d3d873b4420d3f2891",
+    "own-delta.patch": "8849faa98bd0194b2586050a7de68ee46b200c744ba98d891040a2acecb7028b",
+    "candidate.patch": "6f75c9ddb7617897c7fb2728341e426dd31772a9b708cae26fa698f0078f82d4",
+    "freeze_packet.py": "614c08717f20d2b8b202b3bc32496188b07589b29cc0596ac810b2d4708e4179",
+    "verify_frozen.py": "0e1bec04baf686f4cc4a6cdb2f7891ac4f3df1cbe87f43f017644ca6dfb9d78a",
+    "final-source-verification.json": "c1b8eaff0b8201c48c5fce34e66a861fc01069a7ff54d3444d0c357a8c2d94a4",
+    "tests-final.txt": "ab240bfd0a124a273d9049131dbb94dc910eec2c7fcffc32987e0b14fd8c4db6",
+    "tests-final.json": "51190eb20e5b1e22e25af3f236f51a30a0a22ac8efc3f4f9d943aaec07cae15c",
+    "types-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "predecessor-red.txt": "5d942d48235ae297f983b792f3575585d1df0ee43a605d385e97e4bcf533ef3b",
+    "types-initial.txt": "104bd486d7f9585825f5b07c385daa2eed52f9f8ec08d039ee3c9737267e47fe",
+    "types-first-source.txt": "ae71321d852f9ab49f214b24e7ec02dfe588907dbe0595dfc35a1843140b3b70",
+    "focused-first.txt": "ca1505df16c7dafbcf68890601b2450c9fac18e975b5c321ec2239f6d8e1d36a",
+    "full-first.txt": "185eb61f58c41deecdf8e12392eff98b69c9423a5a8e78a958de796df2b397c3",
+    "full-second.txt": "992a87c80af59ab7046420ec555e177fff7861c1a71dbbc59999ff0401374319",
+    "full-third.txt": "920b036d759207f884121f6b1bb3891fcda8480f8cdbe1220ff45b106f354e65",
+    "history/QuarantineReview-first.test.tsx": "debbe200df74acd3182150f21f179b2f24a24e5b7963268562cd0bba00acea5c",
+    "reconstruction/1/delta.txt": "10c77b26707d6888cd4edc27af58ec75752e786b0a5271c1c6024ba73595bf37",
+    "reconstruction/1/cumulative.txt": "9e4ebbb12e2a39d31a3716dd16249e0cbe1cfde9177846ea0849a2172368b211"
+  },
+  "tests": {
+    "passed": 637,
+    "failed": 0,
+    "suites": 20,
+    "duration_seconds": 8.52,
+    "strict_typescript_exit": 0,
+    "baseline_identical_probes_failed": 4,
+    "baseline_identical_probes_passed": 0
+  },
+  "scope": "66-target candidate; nine changed targets over61; selected client tests only; no server/browser/oracle or actual source mutations"
+}

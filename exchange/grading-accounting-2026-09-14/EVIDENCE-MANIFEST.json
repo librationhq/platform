@@ -1,0 +1,41 @@
+{
+  "captured_at_utc": "2026-09-14T02:56:28.048453+00:00",
+  "scope": "D11 report-only preparation; candidate, not enacted or model qualification",
+  "artifacts_sha256": {
+    "D11-DECISION.md": "840421c81bee3f6a56650c6be95a0f807ee916e7e06d32641f04f8f779f2ab50",
+    "READ-BOUNDARY-INCIDENT.md": "b0f28486480c1782d4af8c1da151941cb11a84b9def52df82f86192b871feccc",
+    "independent-accounting-review.md": "d35ff1a4d565f5790286780480356179df333b8ab3779ebf0623368dafc2318a",
+    "characterize.py": "e2969c6dc48109b4dac650e2a59037f08fc9813cecb8f9910204221d0f08eee6",
+    "compare_proposal.py": "b73e23f6a927145c85bb8a2d38a47d1ce8320c0d3ab7e7165ec623027157ab39",
+    "proposal-comparison.json": "c2ad0c227a822abbc35b45a8f1c09e965697811e19c154c3be06cf70d0b0b0fa",
+    "proposal-comparison.log": "ee35872576d69f6bc3c008bfb889fc47c040a0974e155d9f9c6f03464843b88f",
+    "permitted-rerun-driver.log": "ba3c2f4a6afa8c5090d12f4f1c6ef1455461b866d0401aacc8f87445d3b0159a",
+    "permitted-source-rerun/characterization.json": "00093d27f3cfe00de364e957fb5385ffe8b5e398c165f83e3905e9fa54046501",
+    "permitted-source-rerun/characterize.py": "e2969c6dc48109b4dac650e2a59037f08fc9813cecb8f9910204221d0f08eee6",
+    "permitted-source-rerun/source-manifest.json": "c079e6038fa7632198d4f187e2d185896ae92911000283700e84f05208ec6327",
+    "verification.json": "d7ff93bd747cd776ebc64f28096665da7b32cedaf592e702b1a2c7d68c852769"
+  },
+  "original_capture_excluded_from_compliant_evidence": [
+    "characterization.json",
+    "characterization.log",
+    "source-manifest.json"
+  ],
+  "exclusion_reason": "Retained noncompliant provenance history; see READ-BOUNDARY-INCIDENT.md. The original source manifest was not opened or hashed by this finalizer.",
+  "prior_approval_submission": {
+    "manifest_path": "/Users/deepankerseth/Work/libration-campaign/approval-integrity-2026-09-14/code-review-two-cure-manifest-final.json",
+    "submitted_files_checked": 21,
+    "all_unchanged": true,
+    "note": "This is the 21-file submitted review set, including evidence; it is not a census of all product files."
+  },
+  "primary_checkout": {
+    "branch": "main",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "porcelain": []
+  },
+  "founder_decision_state": {
+    "recorded_prior_choices": 29,
+    "d11": "pending AskUserTool response",
+    "earlier_pending_asks": 4
+  },
+  "authority": "No implementation, acceptance amendment, landing or read-boundary self-clearance."
+}

@@ -1,0 +1,26 @@
+{
+  "recorded_at": "2026-09-15T12:35:52.822018+00:00",
+  "tests": {
+    "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/tests/test_member_report_binding.py",
+    "sha256": "ae4e3b8197f2b6c2faa1e1a77657ba56c996e8ba5c332dc733e925361a89d9d9"
+  },
+  "inputs": {
+    "app_base": {
+      "path": "exchange/report-text-boundary-2026-09-15/candidate/files/packages/spine/api/app.py",
+      "sha256": "9f57029a040cdbacdac150387879c8d57b713e9d9e6e08dcd80a97bc3428764d"
+    },
+    "receipt_base": {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/intake/receipt_intake.py",
+      "sha256": "cd5870fa319c5dec23078ca5b9d238176cd0794382596801fb2bf999e20c8a2f"
+    },
+    "member_backend": {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/api/member_session.py",
+      "sha256": "68d7870e24998c0cdddec75f0ebb2224811e19dcac6dbede8420e116a0761b46"
+    },
+    "member_interface": {
+      "path": "exchange/member-session-foundation-2026-09-15/INTERFACE.md",
+      "sha256": "63cc47220a2ba2e470185e34de84d77c95caf748654171280a0b7e70f63807cb"
+    }
+  },
+  "ordering": "Tests authored before prospective app/receipt implementation; no runtime, passing test, or committed red history claimed."
+}

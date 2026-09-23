@@ -1,0 +1,67 @@
+{
+  "v2_manifest": "ce1732a6f8002d351c5474e98ab3a69b2b52a7bd6128826735ed7ef3a94a7ac1",
+  "composition_manifest": "1542910b541fc1d799b60017733365ea2488fffcde8bf1a6d9fbb3ef18e0f176",
+  "sources_unchanged_after_tests": true,
+  "prior_refusal": {
+    "exchange/quarantine-row-composition-2026-09-15/reviewer-two/independent-client-review.md": "55ec14406fbd0361550de259255da8232157c4ae6e0228735097c5a04aa61cf6"
+  },
+  "composition_parent_manifests": {
+    "exchange/console-row-validation-2026-09-15/source-manifest.json": "a28e6559b2592fc0897d4c6db79668a8aca0518c1f62cafade00b83e9fc9f882",
+    "exchange/quarantine-row-composition-2026-09-15/source-manifest.json": "8c9503f4ad8c7fcc50fa57091b530d3e18ad3403159c2a1682323c83a4da1f02",
+    "exchange/quarantine-review-binding-2026-09-15/client-candidate/source-manifest.json": "434ff1e1b94033450bb2d2bff30d3acb86f4f99ec67fda901bdefe9e40a3ae46",
+    "exchange/quarantine-review-binding-2026-09-15/client-v2/source-manifest.json": "ce1732a6f8002d351c5474e98ab3a69b2b52a7bd6128826735ed7ef3a94a7ac1"
+  },
+  "row_targets": [
+    "web/src/console/Dispatch.tsx",
+    "web/src/console/Escalations.tsx",
+    "web/src/console/consoleRows.ts",
+    "web/src/console/ConsoleRows.test.ts",
+    "web/src/console/ConsoleRowsRead.test.tsx",
+    "web/src/console/Escalations.test.tsx"
+  ],
+  "quarantine_targets": [
+    "web/src/console/ConsoleReadFailure.test.tsx",
+    "web/src/console/Quarantine.test.tsx",
+    "web/src/console/Quarantine.tsx",
+    "web/src/console/QuarantinePredecessor.test.tsx",
+    "web/src/console/QuarantineReview.test.tsx",
+    "web/src/console/SessionPropagationMatrix.test.tsx",
+    "web/src/console/quarantineFixtures.ts",
+    "web/src/console/quarantineReview.test.ts",
+    "web/src/console/quarantineReview.ts",
+    "web/src/console/QuarantineGeneration.test.tsx"
+  ],
+  "disjoint": true,
+  "only_two_changes_from_prior69": [
+    "web/src/console/Quarantine.tsx",
+    "web/src/console/QuarantineGeneration.test.tsx"
+  ],
+  "selected_test_result": {
+    "passed": 22,
+    "failed": 0,
+    "suites": 3,
+    "duration_seconds": 1.43,
+    "typescript_exit": 0
+  },
+  "additional_truth_probe": {
+    "passed": 0,
+    "failed": 1,
+    "duration_seconds": 0.966
+  },
+  "first_truth_probe_config_excluded_it": true,
+  "artifacts": {
+    "source-verification.json": "a3968d814a8e7ba0708296608d75d1e878f757d7c6976eaf5d7574cdadc3c2e5",
+    "v2-patch.txt": "6db923555c4fba2c9f915fe554fcce25a407108466526e1c369fb115b284e05d",
+    "composition-patch.txt": "0b38f65df5c62f9756bc2bdffaa31af019017ab7ee6b2da1cb62602eddaf44b6",
+    "candidate-selected.txt": "24f7b9e21557bfcc50664bc6aafd17f24d6ea1a7cd3fcf593312db2a996a7080",
+    "types-selected.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "recorded-reason.txt": "2528447ddd29617a07265a2cfc93c4e8f486bd4dc58dff93aaab03e09cad3311",
+    "recorded-reason-qualified.txt": "7f05198a577e131d00008bf29a2ac9253e98deef48720d497c2a2a0def865bc4",
+    "web/src/console/ReviewerTwo.test.tsx": "df791c6abd068626f92213d95c5cc4eb1a9db334420986c8f3f5e8f2b0340973",
+    "web/src/console/SuccessorProbe.test.tsx": "0a37e2ca02b3fc2789289056daaf701ae748c8d8abb716c0bdb3f4a6d6fb5519",
+    "web/src/console/RecordedReasonTruth.test.tsx": "2187bba95e0a3a9349c26844180924667bc94c7e456e103770b99bf2ca3ed2c8",
+    "web/vitest.config.mjs": "96869be042b00db4e12007d4494f7a3bd50bde68f2d66bb7bf4d377cb052cff7",
+    "web/recorded.config.mjs": "bc52518559f8cd73e2e09d17daac16176785f57e1fbd590fd92a6dc20a30f829",
+    "web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04"
+  }
+}

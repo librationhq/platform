@@ -1,0 +1,26 @@
+{
+  "run": 19,
+  "success": false,
+  "failures": [
+    [
+      "packages.spine.tests.test_receipt_intake.ReceiptIntake.test_lexical_only_fallback_and_sms_retry_retain_acceptance_observation",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-engagement-2026-09-15/iterations/iteration-04/files/packages/spine/tests/test_receipt_intake.py\", line 376, in test_lexical_only_fallback_and_sms_retry_retain_acceptance_observation\n    self.assertTrue(after.json()['emergency_redirect'],after.text)\nAssertionError: False is not true : {\"receipt_id\":\"049e0e05-e7a7-4a47-a0c8-3009f6988338\",\"request_id\":\"39d143b1-847a-45e1-acbc-e6a772812848\",\"receipt_generation\":\"r3-intake-receipt/v1\",\"admission_state\":\"admitted\",\"reply\":\"Your report was received. If this is an emergency, call 911 or campus safety now.\",\"disposition\":\"admitted\",\"emergency_redirect\":false}\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 18.35626470798161,
+  "inputs": 311,
+  "input_changes": [],
+  "unbound_imports": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "source_manifest": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-04/source-manifest.json",
+  "source_manifest_sha256": "745671b19a3bd5e4f336b74c41069834b6ee158259f8306ed35513349cd45df6",
+  "scope": "historical127 + selected fold128 + origin131 + unnumbered prospective SQL; no current gapless/P0 claim"
+}

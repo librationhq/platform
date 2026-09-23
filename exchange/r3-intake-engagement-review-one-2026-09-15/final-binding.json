@@ -1,0 +1,9 @@
+{
+  "status": "final frozen review including precision correction",
+  "files": {
+    "REPORT.md": "46e55b2dbe2cd7f9cbe727cfc3f754aa73bd431c6c3608b7bdb8cf927fa21306",
+    "evidence.json": "47bcb8b166f5d2af52b5a06fc722b976849b3cf225487ecb4d1cf2bd7a75b994",
+    "REPORT-CORRECTION.md": "08a0de001c19c487311960550de5a6c40397204007031db2c6c37a9653438974"
+  },
+  "scope": "REFUSED iteration03; nine methods, six pass, three fail; no later candidate verdict"
+}

@@ -1,0 +1,173 @@
+{
+  "scope": "Source-only security/producer composition assessment; no implementation/runtime or grant-independent review",
+  "subject": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/assessment/REPORT.md",
+    "sha256": "1095d8448dd1858ca31f2d877ca5cb25988b6fb174ded952bb0ae242e51dccc0"
+  },
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/assessment/REPORT.md",
+      "sha256": "1a200def65093674999de0fa6ea14629ef6f8cdb045791ca668051b963aa2e79",
+      "read_scope": "full; bounded action/authority matrix"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/assessment/REPORT.md",
+      "sha256": "aeb634e66b3277a2d6125c834c58e2a4727e09b49aaceebe7d8c06c9eae2d1f9",
+      "read_scope": "full, including appended partial-component refinement"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/assessment/SOURCE-BINDINGS.json",
+      "sha256": "341fc5defabc888e9d44f0cca6429e75d081a38f3c0fc8fbf44a0820a52097a0",
+      "read_scope": "full; earlier finite named public source scopes; its subject hash predates appended refinement"
+    },
+    {
+      "path": "packages/spine/route/resolve.py",
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d",
+      "read_scope": "Assignment dataclass and functions103\u2013375; current-release selector121\u2013143, actual desk/backup traversal"
+    },
+    {
+      "path": "packages/spine/route/apply.py",
+      "sha256": "15f7b40ea925d613d0c101b5bef0f27c20657874c2a9313b1bc038d0bfb37dad",
+      "read_scope": "commit_action225\u2013266; elevated aggregation273\u2013284; route287\u2013386; override389\u2013425"
+    },
+    {
+      "path": "packages/spine/assign/store.py",
+      "sha256": "752038c14b313beb32544f50fa0c85fa1fc8450104094683fa60b762aa8a2e48",
+      "read_scope": "functions109\u2013177; assign_card197\u2013307; reassign493\u2013589; exact lock/directory SQL sections read"
+    },
+    {
+      "path": "db/migrations/0031_the_graph_release.sql",
+      "sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732",
+      "read_scope": "tables57\u2013155; routing views175\u2013220 and named declaration search"
+    },
+    {
+      "path": "db/migrations/0032_the_synthetic_campus_graph.sql",
+      "sha256": "ad67058ffdedc9c67c31db68bfabcb6970140676591952ee3c722f8e4952f41e",
+      "read_scope": "lines55\u2013171; actual fictional place nodes, locations, containment, duty seats, backup/policy edges"
+    },
+    {
+      "path": "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql",
+      "sha256": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8",
+      "read_scope": "lines1\u2013110,140\u2013195; stored presumed chain and caller-claimed queue predicate"
+    },
+    {
+      "path": "db/migrations/0039_in_force_means_most_recently_ratified.sql",
+      "sha256": "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840",
+      "read_scope": "full; graph release view/ratification selection basis"
+    },
+    {
+      "path": "db/migrations/0048_the_assignment_and_the_restraint.sql",
+      "sha256": "34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73",
+      "read_scope": "named declaration search only; assignment/role scope comments and schema keys"
+    },
+    {
+      "path": "packages/spine/understand/contracts.py",
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+      "read_scope": "person_implicating425\u2013454 and named field search; unknown-versus-false semantics"
+    },
+    {
+      "path": "packages/spine/understand/pipeline.py",
+      "sha256": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4",
+      "read_scope": "seal1865\u20131902; finite named-file shield/source search only, not full pipeline qualification"
+    },
+    {
+      "path": "packages/spine/walk.py",
+      "sha256": "ecf6b1ba00513ae23872e1643a050d59535a0ec074c8f5d9c39becf28d9aea24",
+      "read_scope": "full; transient entity routing inputs; finite named shield/elevation search"
+    },
+    {
+      "path": "packages/spine/triage/ratify.py",
+      "sha256": "a68fb599905f7b345a7bf48ef7837e85d50a1032ab4596fcbecdc1e6157cd33b",
+      "read_scope": "ratify72\u2013135 plus prior source-read action/card-lock sections; named shield/elevation search"
+    },
+    {
+      "path": "packages/spine/store/envelope.py",
+      "sha256": "6278d78cb3a2068cf8e403f3921d9743d60751281571dcb906175759c6d6c09a",
+      "read_scope": "lines55\u2013106; canonical report-content destruction primitive and DEK\u2192report order"
+    },
+    {
+      "path": "packages/spine/intake/intake.py",
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+      "read_scope": "lines1\u2013178; canonical insertion/default report shape, no R3 source"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+      "read_scope": "previously read90\u2013170,1010\u20131105,1785\u20131845; standing appeal and current ancestral shield/role constraints"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py",
+      "sha256": "9a1128295874cd98a76499ba3d75849b349d5cb32bfc08062fa4241417010070",
+      "read_scope": "previously full read; current reread1\u2013180; identity-derived relationship value, no appeal persistence"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate03/explicit_grants.py",
+      "sha256": "552eec249d2567fa9905f26907a0a19b004ed476524270a72d32fb3ea691a99e",
+      "read_scope": "maker-known full frozen source; component contract only, not independent review"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.prospective.sql",
+      "sha256": "c36f111c8d9deda3834abdf519ec4b2be5dab136ac4e6620795e0b88a63ee776",
+      "read_scope": "maker-known full frozen schema; permission fence only, not independent review"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+      "read_scope": "previous source read; operator_for_action identity/admission ordering"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/member-action/candidate02/member_session.py",
+      "sha256": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850",
+      "read_scope": "previous full source read; credential/member/session lock contract"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate04/responsibility.py",
+      "sha256": "8b137ab2dd40ee37f40aa696a022feba2d9eb05cf480d2961f83e2f50b17a2cb",
+      "read_scope": "previous full source read; appeal\u2192staging lock/CAS and atomic outer-unit requirement"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058",
+      "read_scope": "previous full read; tenant keys and append-only duty metadata"
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "read_scope": "previous full read; actual owned READ COMMITTED transaction"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "read_scope": "previous full read; original card/ancestry and current fail-closed evidence view"
+    },
+    {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5",
+      "read_scope": "selected schema only, previously full read; receipt/report/parent writer protocol; no R3 Python"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "read_scope": "previous read; real appeal schema and current lack of typed security/location columns in that base"
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "read_scope": "previous full read; operator directory fields and identity-only membership"
+    }
+  ],
+  "limitations": [
+    "Finite inspected mechanisms only; no whole-repository absence or whole-console audit claim.",
+    "Grant maker is not independent grant checker.",
+    "No R3 Python/fold, stopped normalizer cure, protected/sealed/founder lanes, Git, network or services.",
+    "No actual merge/elevation writer closure or protected-reference validator established by these finite sources.",
+    "R1/R2/D10 pending; Q11/Q12 deferred; Q13 unanswered."
+  ],
+  "verification": {
+    "source_hashes_only": true,
+    "ast_used_only_for_named_function_line_ranges": true,
+    "imports_executed": false,
+    "tests_executed": false,
+    "sql_executed": false
+  }
+}

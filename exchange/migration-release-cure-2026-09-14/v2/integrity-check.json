@@ -1,0 +1,49 @@
+{
+  "head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+  "main": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+  "original_candidate_and_witness_hashes_unchanged": {
+    "candidate/infra/migrate.sh": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+    "candidate/infra/migrate.py": "415befacb62eca7da1c6dd4e2502338c3a56b4fda794847c48052497d3e03ac2",
+    "test_release.py": "a0e9ef1f8af67d3911740b0e18b439d3e047805e6114c50f931f127ee6187ba4",
+    "candidate.patch": "b4ffa151458236aa3db78e221ba4b854b4a8c8fefdaeeb92f78ed39b9af80a0d"
+  },
+  "actual_123_historical_sql_files_unchanged": true,
+  "actual_runner_sha256": "051164aa1c4c539529c027b8c02de398fe4ebbafda01287cb5091e92664f9730",
+  "candidate_patch_check": 0,
+  "final_123_ledger_matches_captured_manifest_and_repeat_timestamps": true,
+  "final_sources": {
+    "candidate/infra/migrate.sh": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+    "candidate/infra/migrate.py": "3a9ff6b9afddd612cdad3cdfb9f963e96a0f126fd8bf647d60a2349be40ed749",
+    "candidate.patch": "6cec01b7d898e65e86729f01425345c32545717bdc9d69e2c0ba42d9b05c2b4f",
+    "test_settings_contract.py": "18424990d773d097ab269a6899cff0abe4b23d094e79ce3706fe16de5cd04cf6",
+    "corpus-contract.json": "7ade783fd18ae94647df980d61a62b1388e7449781f4663f62c265ee80909f8f"
+  },
+  "evidence_hashes": {
+    "boundary-final-results.json": "5eb5c865963d8cdc8e98a6450b34b9425361e179a01914fdf3b0a260f95d85ba",
+    "confirmation-final-results.json": "72bff1905ca380325bea8b01bc052c134864a5c20f91b111fb41e7fbe754e095",
+    "matrix-final-results.json": "38f46c6ca92343fd1d4dca9cf9cdd2a8bef56aa776588e9dae6487ba4dd8907d",
+    "old-boundary-results.json": "aab0d38fa04338ff785f575be0fbd218a16fef7a191f1a08c40472045268b197",
+    "old-confirmation-results.json": "36201f22d4aee0035ae13cdff4413c5243c21c39ce3821fcd483678748b65af9",
+    "original-matrix-results.json": "bf90522bb536c084a6a51cb42a29e7101b4a30ff067caee832a38c2bf55b8fcd",
+    "review-boundary-results.json": "626c7136136f5384f23db161eb2a1cd242f6111c5e05ecdbcf2d68338c973aeb",
+    "review-confirmation-results.json": "1aca98e5893787971930ee8041127d96394cd09dd8b3385e7326ae358a0bd11a",
+    "settings-final-results.json": "0193e0a47c60d2faa2c7d13a895f25ad181e30922b7ba2bdc4887f80dee692d8",
+    "settings-results.json": "0273a579b3e70fd47b59c02970345ac2925a3c121c33e3a84ee02ba9e134fedf",
+    "settings-whitespace-isolated-results.json": "0d16c75b511c3bd506e7f01024d4575019bad6ba550eaf535049baea25f63b76",
+    "settings-whitespace-results.json": "a5f2c7203617ad6f0b1baada731541a2f2f307474d26dac072f78f8d39816645"
+  },
+  "cleanup_by_result": {
+    "boundary-final-results.json": 0,
+    "confirmation-final-results.json": 0,
+    "matrix-final-results.json": 0,
+    "old-boundary-results.json": 0,
+    "old-confirmation-results.json": 0,
+    "original-matrix-results.json": 0,
+    "review-boundary-results.json": 0,
+    "review-confirmation-results.json": 0,
+    "settings-final-results.json": 0,
+    "settings-results.json": 0,
+    "settings-whitespace-isolated-results.json": 0,
+    "settings-whitespace-results.json": 0
+  }
+}

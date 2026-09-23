@@ -1,0 +1,206 @@
+{
+  "scope": "T0 static preparation of seven real-role regressions for the prospective T2 INSERT identity seam; not executed",
+  "source_binding": {
+    "path": "exchange/ratification-operation-identity-2026-09-19/candidate01/SOURCE-BINDINGS.json",
+    "bytes": 3165,
+    "sha256": "3b0bd66634aae0f57fa377ddf66e9f472e574c2caa0bb979e84a744be353e08f"
+  },
+  "required_selected_modules": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.route": {
+      "path": "packages/spine/route/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.statespec": {
+      "path": "packages/spine/statespec/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.triage": {
+      "path": "packages/spine/triage/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.reasons": {
+      "path": "packages/spine/reasons.py",
+      "bytes": 5974,
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "packages.spine.route.resolve": {
+      "path": "packages/spine/route/resolve.py",
+      "bytes": 19659,
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d"
+    },
+    "packages.spine.statespec.model": {
+      "path": "packages/spine/statespec/model.py",
+      "bytes": 41865,
+      "sha256": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742"
+    },
+    "packages.spine.route.apply": {
+      "path": "exchange/ratification-operation-identity-2026-09-19/candidate01/apply.py",
+      "bytes": 26395,
+      "sha256": "35baca62ec9aea16dd3f99710791b906dcb6116929fde92b8615d2c1e1e330cd"
+    },
+    "packages.spine.triage.ratify": {
+      "path": "exchange/ratification-operation-identity-2026-09-19/candidate01/ratify.py",
+      "bytes": 30473,
+      "sha256": "6ba766b24d1556ee50bc4b30827ffeab87bc10173139379ca900e3d4ade2682e"
+    },
+    "operation_identity_contracts": {
+      "path": "exchange/ratification-operation-identity-2026-09-19/tests/test_operation_identity.py",
+      "bytes": 18362,
+      "sha256": "0de6acf53da7af2a64217c0b9507322160642ef84b9db5cd300af7d2bcba755a"
+    }
+  },
+  "module_count": 13,
+  "actual_empty_package_count": 5,
+  "full_module_imports": true,
+  "AST_extractions": [],
+  "suite_alias": "operation_identity_contracts",
+  "test_class": "OperationIdentityContracts",
+  "methods": [
+    "test_generated_and_explicit_ids_return_the_actual_verbatim_pending_rows",
+    "test_invalid_identity_and_internal_identity_refuse_before_owner_entry",
+    "test_outer_commit_failure_rolls_back_returned_identity_and_same_id_can_retry",
+    "test_raw_identity_conflict_rolls_back_card_change_without_deduplication",
+    "test_erased_claim_identity_cannot_be_reused_for_another_card_or_literal",
+    "test_sequential_new_operations_preserve_pending_and_published_supersession",
+    "test_generic_cas_and_internal_none_return_preserve_existing_statespec_rules"
+  ],
+  "test_ids": [
+    "operation_identity_contracts.OperationIdentityContracts.test_generated_and_explicit_ids_return_the_actual_verbatim_pending_rows",
+    "operation_identity_contracts.OperationIdentityContracts.test_invalid_identity_and_internal_identity_refuse_before_owner_entry",
+    "operation_identity_contracts.OperationIdentityContracts.test_outer_commit_failure_rolls_back_returned_identity_and_same_id_can_retry",
+    "operation_identity_contracts.OperationIdentityContracts.test_raw_identity_conflict_rolls_back_card_change_without_deduplication",
+    "operation_identity_contracts.OperationIdentityContracts.test_erased_claim_identity_cannot_be_reused_for_another_card_or_literal",
+    "operation_identity_contracts.OperationIdentityContracts.test_sequential_new_operations_preserve_pending_and_published_supersession",
+    "operation_identity_contracts.OperationIdentityContracts.test_generic_cas_and_internal_none_return_preserve_existing_statespec_rules"
+  ],
+  "method_count": 7,
+  "schema_recipe": {
+    "base_preparation": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/tests/PREPARATION-v2.json",
+      "bytes": 52949,
+      "sha256": "d7e2c3760850c7a4e8c609413a139670bd3504a3165d1eb4291476e89833408b"
+    },
+    "field": "schema_setup",
+    "prefix_count": 132,
+    "append": [
+      {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/schema.sql",
+        "bytes": 12388,
+        "sha256": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be"
+      },
+      {
+        "path": "exchange/ratification-operation-identity-2026-09-19/tests/fixture.sql",
+        "bytes": 2451,
+        "sha256": "e9454784b8b82c1654fa23c98166bd36a5b2f0eb47ba11df2c6a29900f7233a1"
+      }
+    ]
+  },
+  "schema_count": 134,
+  "schema_materialized_sha256": "16cbaa0f8bfd2583a5ce39038dca647d51656072b71d68325b4f68dd2c40fb8a",
+  "runtime_reference": {
+    "packet": "exchange/living-loop-runtime-qualification-2026-09-19",
+    "helper": {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/preflight-v5.py",
+      "bytes": 32728,
+      "sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec"
+    },
+    "manifest": {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME-v2.json",
+      "bytes": 156198,
+      "sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946"
+    },
+    "python": {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+      "bytes": 34640,
+      "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+    },
+    "prerequisites": [
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/parent-results.json",
+        "bytes": 1018,
+        "sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132"
+      },
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/child-results.json",
+        "bytes": 290894,
+        "sha256": "a4e84f3b1131586deff872caea32e96f5911fdd4f7a260bba78e9da15977bcd7"
+      },
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/OUTCOME-run04.md",
+        "bytes": 5349,
+        "sha256": "41dcf61cd903697a3985979de53f4e72d55f2110bbdcb5a7ca20df428f90799d"
+      }
+    ]
+  },
+  "configuration": {
+    "port": 9861,
+    "host": "127.0.0.1",
+    "admin_user": "postgres",
+    "admin_password": "test",
+    "app_user": "spine_app",
+    "app_password": "fictional-operation-identity",
+    "database": "postgres",
+    "connect_timeout": 3,
+    "entry": "configure(admin_dsn=..., app_dsn=...)"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/ratification-operation-identity-2026-09-19/README.md",
+      "bytes": 5339,
+      "sha256": "450d74356e3c779ad4fe6956d9129b7aeeb1bea5602cd721879d7927c8a66506"
+    },
+    {
+      "path": "exchange/ratification-operation-identity-2026-09-19/candidate01/candidate.patch",
+      "bytes": 5726,
+      "sha256": "6ce5d1846008d1bc74bf87e36149080072577c9c67c03e29dd35581f61bc6d17"
+    },
+    {
+      "path": "exchange/ratification-operation-identity-2026-09-19/tests/fixture.sql",
+      "bytes": 2451,
+      "sha256": "e9454784b8b82c1654fa23c98166bd36a5b2f0eb47ba11df2c6a29900f7233a1"
+    },
+    {
+      "path": "exchange/ratification-operation-identity-2026-09-19/tests/test_operation_identity.py",
+      "bytes": 18362,
+      "sha256": "0de6acf53da7af2a64217c0b9507322160642ef84b9db5cd300af7d2bcba755a"
+    }
+  ],
+  "boundary": {
+    "imports": "Only listed complete modules and qualified psycopg/stdlib. No worker, fold, API, HTTP or provider module.",
+    "entry_points": [
+      "producer.ratify",
+      "apply.commit_action",
+      "tenancy.tenant_transaction",
+      "fence.enter_source_write",
+      "fence.enter_security_admission"
+    ],
+    "threads": 0,
+    "test_product_replacements": 0,
+    "network": "Future runner: exact owned PostgreSQL loopback endpoint only; no external connections.",
+    "publication_fixture": "Actual exact-source SQL insertion/outcome triggers; no publisher/head/hash-proof result.",
+    "activation": "None; coverage=true is privileged synthetic fresh-tenant setup only."
+  }
+}

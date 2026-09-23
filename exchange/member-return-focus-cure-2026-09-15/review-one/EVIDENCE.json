@@ -1,0 +1,91 @@
+{
+  "status": "REFUSED",
+  "severity": "P2",
+  "reviewer": "/root/member_binding_review_one",
+  "candidate_product_sha256": "4940767bd96a5d0d74d52ce7c023c014709c0e735bf5bd91606c6f7d60b4a87d",
+  "frozen_manifest_entries_verified": 16,
+  "runtime_counts": {
+    "root-baseline": {
+      "numTotalTests": 55,
+      "numPassedTests": 53,
+      "numFailedTests": 2,
+      "numPendingTests": 0,
+      "success": false,
+      "failed_test_names": [
+        "restores the same editing range after a hidden tab returns and verifies its scope",
+        "restores the editing position after window return confirms the same scope"
+      ]
+    },
+    "root-candidate": {
+      "numTotalTests": 55,
+      "numPassedTests": 55,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "success": true,
+      "failed_test_names": []
+    },
+    "independent-candidate": {
+      "numTotalTests": 58,
+      "numPassedTests": 57,
+      "numFailedTests": 1,
+      "numPendingTests": 0,
+      "success": false,
+      "failed_test_names": [
+        "preserves a selected edit after preparation failure when the same session returns"
+      ],
+      "new_probe_split": {
+        "total": 3,
+        "passed": 2,
+        "failed": 1
+      },
+      "carried_split": {
+        "total": 55,
+        "passed": 55,
+        "failed": 0
+      }
+    }
+  },
+  "observation": {
+    "activeTag": "DIV",
+    "activeId": "report-status",
+    "activeIsTextarea": false,
+    "readOnly": false,
+    "phase": "preparation_failed",
+    "selection": [
+      0,
+      0,
+      "none"
+    ],
+    "text": "A fictional campus ramp needs repair."
+  },
+  "expected": {
+    "activeIsTextarea": true,
+    "selection": [
+      4,
+      17,
+      "backward"
+    ]
+  },
+  "artifact_hashes": {
+    "exchange/member-return-focus-cure-2026-09-15/REVIEW-INPUTS.json": "5e7782bbf9ee5908dfc0aa3d4fe88e8b323136c5830438a1a1166904333351d4",
+    "exchange/member-return-focus-cure-2026-09-15/implementation.diff": "10fd20ee6db8892e3db94b0b273bcad219fdf3817384b938ed2195574884344d",
+    "exchange/member-return-focus-cure-2026-09-15/candidate01/results.json": "e3c1ec123de304e9c1308a51860e4e81604636afa7d0f05f45c0d19c943a68a0",
+    "exchange/member-return-focus-cure-2026-09-15/candidate01/vitest.json": "c8ffed54dede18e2d7c730d6393e0be32c784bbd368dafbc33ee3bd23f1bc027",
+    "exchange/member-return-focus-cure-2026-09-15/baseline01/results.json": "97e1c6455a6e5ecff42693c859e7a55c06a7145eb08e72d0608838ee9eae3f20",
+    "exchange/member-return-focus-cure-2026-09-15/baseline01/vitest.json": "1d343cb7039563723728cd1a8c78a7dbb7a0ab28e548b1a2857b8dc8f0fded2b",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/source-checks.json": "80e43c66b1673980adeef3ca063d18bcfb188f0f16e153d3ba07607d464f82af",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/web/src/FocusReviewOne.test.tsx": "62faf32450ed535e2195d16246efe971210a1a2d86b825303f054a078e9245cb",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/candidate01/PREFLIGHT.json": "9bec16c523ea82d48d9c9df0809f4b86de6ab682cda2a25b6f94d11f1e4414d3",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/candidate02/results.json": "31360fd2d0e6b46396f594941e847d41017819150becbb9407caa6e190b3eeec",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/candidate02/vitest.json": "58a9254905aa5d74a92377fc6b163112177079a33161fe98da3bc498e5072f31",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/candidate02/tests.log": "ddb3ff5fbf1486afa5da89120cbfbedbe7b9ae087df00bf3eb3b4dee6f8de250",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/candidate02/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "limitations": [
+    "Only finite jsdom/stubbed transport; no native browser/window/AT",
+    "No product/candidate/frozen source changes",
+    "Root candidate01 had55passes; independent candidate02 adds3 probes and exposes1 remaining failure",
+    "Reviewer candidate01 is a preparation failure before test execution; no runtime tests counted there",
+    "No other reviewer reports were read"
+  ]
+}

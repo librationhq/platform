@@ -1,0 +1,27 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v3/reviewer-one
+
+ ✓ probes/read-removal-focus.test.tsx > successful target removal restores focus after removing the owned review 171ms
+ ✓ probes/read-removal-focus.test.tsx > successful target removal preserves an outside draft 53ms
+ ✓ probes/ownership-lifetime.test.tsx > draft A→B→A expires old ownership before decoding without cancellation 190ms
+ ✓ probes/cancelled-preparation.test.tsx > cancelled old preparation 409 cannot disable its newer successfully reviewed proposal 232ms
+ ✓ probes/recovery-controls.test.tsx > two-to-one prepared task mismatch, failed recovery and retry preserve exact raw draft and a separate unknown target 254ms
+ ✓ probes/recovery-controls.test.tsx > an old generation preparation409 cannot impose reload on the new identity draft 25ms
+ ✓ probes/ownership-lifetime.test.tsx > identity A→B→A rejects old headers result without replacing the fresh review or outside focus 67ms
+ ✓ probes/ownership-lifetime.test.tsx > complete component unmount fences headers response from a replacement mounted for the identical identity 46ms
+ ✓ probes/ownership-lifetime.test.tsx > draft A→B→A expires old ownership after decoding without cancellation 47ms
+ ✓ probes/recovery-controls.test.tsx > out-of-order explicit recovery reads accept only the latest target set and never automatically retry 105ms
+ ✓ probes/cancelled-preparation.test.tsx > cancelled old preparation malformed200 cannot disable its newer successfully reviewed proposal 106ms
+ ✓ probes/cancelled-preparation.test.tsx > cancelled old preparation valid200 cannot disable its newer successfully reviewed proposal 98ms
+ ✓ probes/ownership-lifetime.test.tsx > identity A→B→A rejects old body result without replacing the fresh review or outside focus 52ms
+ ✓ probes/ownership-lifetime.test.tsx > complete component unmount fences body response from a replacement mounted for the identical identity 42ms
+ ✓ probes/ownership-lifetime.test.tsx > cancelled current401 still revokes before body and respects owned focus 38ms
+ ✓ probes/ownership-lifetime.test.tsx > cancelled current401 still revokes before body and respects outside focus 39ms
+ ✓ probes/ownership-lifetime.test.tsx > old401 in the same identity but new session generation cannot revoke the fresh authority 40ms
+ ✓ probes/ownership-lifetime.test.tsx > late malformed decoded preparation cannot alter newer pending/unknown parent attempt, including readmission latch 64ms
+
+ Test Files  4 passed (4)
+      Tests  18 passed (18)
+   Start at  01:18:31
+   Duration  1.63s (transform 452ms, setup 0ms, import 974ms, tests 1.67s, environment 2.56s)
+

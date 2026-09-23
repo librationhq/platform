@@ -1,0 +1,140 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/integration/reviewer-two/before-B/web
+
+ ↓ src/console/reviewer-two.test.tsx > A: a delayed malformed body removes a focused final control, restores reload, and preserves raw draft only for a fresh review
+ ↓ src/console/reviewer-two.test.tsx > A: draft preservation does not require owning focus, and an act change after a failed read discards it permanently
+ ↓ src/console/reviewer-two.test.tsx > A: old failed-body callback cannot erase or focus a new handle visit draft even with unchanged sessionVersion
+ ↓ src/console/reviewer-two.test.tsx > A: old preparation cannot restore its review or steal reload focus after a failed public read
+ × src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and tenant_id visits, including return to same A 62ms
+   → Unable to find an accessible element with the role "status"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ × src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and display_name visits, including return to same A 6ms
+   → Unable to find an accessible element with the role "status"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ × src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and operator_id visits, including return to same A 7ms
+   → Unable to find an accessible element with the role "status"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ✓ src/console/reviewer-two.test.tsx > B: preparation401 redacts before its body and recovers only exact vanished owner; late body cannot steal focus (outside=false) 68ms
+ × src/console/reviewer-two.test.tsx > B: preparation401 redacts before its body and recovers only exact vanished owner; late body cannot steal focus (outside=true) 35ms
+   → expected <p class="escrefused" …(2)>…(1)</p> to be <input …(1)></input> // Object.is equality
+ × src/console/reviewer-two.test.tsx > COMPOSE: campus failed-read recovery remains focused when background Dispatch401 arrives 64ms
+   → expected <p class="escrefused" …(2)>…(1)</p> to be <button type="button" …(1)></button> // Object.is equality
+ × src/console/reviewer-two.test.tsx > COMPOSE: campus preparation401 immediately retires guarded rows before body, and late Dispatch401 preserves admission focus 39ms
+   → expected <div class="escwho"></div> to be null
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and tenant_id visits, including return to same A
+ FAIL  src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and display_name visits, including return to same A
+ FAIL  src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and operator_id visits, including return to same A
+TestingLibraryElementError: Unable to find an accessible element with the role "status"
+
+There are no accessible roles. But there might be some inaccessible roles. If you wish to access them, then set the `hidden` option to `true`. Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/reviewer-two.test.tsx:65:144
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > B: preparation401 redacts before its body and recovers only exact vanished owner; late body cannot steal focus (outside=true)
+AssertionError: expected <p class="escrefused" …(2)>…(1)</p> to be <input …(1)></input> // Object.is equality
+
+- Expected
++ Received
+
+- <input
+-   aria-label="Another draft"
+- />
++ <p
++   class="escrefused"
++   role="status"
++   tabindex="-1"
++ >
++   <b>
++     the dispatch lane could not be read
++   </b>
++    — no operator is signed in — pages and assignments answer only to a witnessed seat
++ </p>
+
+ ❯ src/console/reviewer-two.test.tsx:79:33
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > COMPOSE: campus failed-read recovery remains focused when background Dispatch401 arrives
+AssertionError: expected <p class="escrefused" …(2)>…(1)</p> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
+- <button
+-   class="ghost"
+-   type="button"
++ <p
++   class="escrefused"
++   role="status"
++   tabindex="-1"
+  >
+-   Reload send posture
+- </button>
++   <b>
++     the dispatch lane could not be read
++   </b>
++    — no operator is signed in — pages and assignments answer only to a witnessed seat
++ </p>
+
+ ❯ src/console/reviewer-two.test.tsx:96:116
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > COMPOSE: campus preparation401 immediately retires guarded rows before body, and late Dispatch401 preserves admission focus
+AssertionError: expected <div class="escwho"></div> to be null
+
+- Expected:
+null
+
++ Received:
+<div
+  class="escwho"
+>
+  fictional-guarded-before-prep
+</div>
+
+ ❯ src/console/reviewer-two.test.tsx:113:167
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed | 4 skipped (11)
+   Start at  23:36:40
+   Duration  1.46s (transform 202ms, setup 0ms, import 379ms, tests 283ms, environment 688ms)
+

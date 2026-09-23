@@ -1,0 +1,26 @@
+--- exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/monitoring-wait-source12-v1/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED source11 wrapper-assertion worker diagnostic; original test/clocks and wait observer unchanged."""
++"""DISABLED source12 lexical phase-composition worker diagnostic; current component qualification pending."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '8c21b69aeea0a2967620182d2dc07a70d574c90b16c3833d9d8d213f37124ed4'
++SELECTION_SHA = 'd7df3d80b8e8411861a0584d921850f731c63829bb7d2f7b3f308663b97f0b27'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -97,7 +97,7 @@
+     after = prep['required_selected_modules']
+     changed = [name for name in before if after.get(name) != before[name]]
+     delta = product_basis['selection_delta']
+-    expected_changes = {'inference_attempt_store','qualification_store'}
++    expected_changes = {'inference_dispatch_composition'}
+     if (set(before) != set(after) or set(changed) != expected_changes
+             or set(delta) != expected_changes
+             or any(delta[name]['before'] != before[name] or delta[name]['after'] != after[name]

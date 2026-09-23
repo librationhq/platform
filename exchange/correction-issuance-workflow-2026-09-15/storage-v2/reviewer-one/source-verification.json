@@ -1,0 +1,11 @@
+{
+  "subject_manifest": "1de9a6f99dadc9490f310e51b285aec70b6e4defb4dd7db2ef18edc8f6a8d1e3",
+  "submitted_files": 3,
+  "both_patches_reconstruct_exactly": true,
+  "historical_transformation_exact": true,
+  "unchanged_helper": true,
+  "maintained_own_probe_bodies_unchanged": true,
+  "predecessor_maker_test_bodies_unchanged": true,
+  "python_syntax": "pass",
+  "scope": "historical component; no current-numbering or P0 qualification"
+}

@@ -1,0 +1,89 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-row-composition-2026-09-15/reviewer-two/web
+
+ ❯ src/console/WireAndRowsIndependent.test.ts (3 tests | 1 failed) 8ms
+   × requires every typed row field across both Dispatch branches without silently shrinking the queue 4ms
+stdout | src/console/ReviewerTwo.test.tsx > does not describe retained reviewed lane as current after a changed-lane reread and unknown result
+Retained reviewed fields while actual row shows normal: [{"label":"Report reference","value":"cccccccc-0000-4000-8000-000000000001"},{"label":"Actor","value":"Dean Rivera (dean-rivera) · Example Campus · Dean Rivera"},{"label":"Machine reason","value":"queue row names no usable source_channel"},{"label":"Source","value":"spine.intake_overflow"},{"label":"Claimed channel","value":"member_sms"},{"label":"Claimed tier","value":"unverified"},{"label":"Current lane","value":"tripwire_lexicon"},{"label":"Quarantined at","value":"2026-09-14T12:00:00.123456Z"},{"label":"Your reason","value":"  the recorded reason was false  "},{"label":"Recorded reason","value":"the recorded reason was false"}]
+
+ ❯ src/console/ReviewerTwo.test.tsx (5 tests | 1 failed) 232ms
+   × does not describe retained reviewed lane as current after a changed-lane reread and unknown result 161ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ReviewerTwo.test.tsx > does not describe retained reviewed lane as current after a changed-lane reread and unknown result
+AssertionError: expected { label: 'Current lane', …(1) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "label": "Current lane",
+  "value": "tripwire_lexicon",
+}
+
+ ❯ src/console/ReviewerTwo.test.tsx:19:51
+     17|  const fields=[...ui.container.querySelectorAll('dl.contactreview dt')…
+     18|  console.log('Retained reviewed fields while actual row shows normal:'…
+     19|  expect(fields.find(f=>f.label==='Current lane')).toBeUndefined()
+       |                                                   ^
+     20| })
+     21| it('keeps a completed overflow receipt historical and locked after the…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/WireAndRowsIndependent.test.ts > requires every typed row field across both Dispatch branches without silently shrinking the queue
+AssertionError: page_id: expected { pages: [ { …(9) }, { …(9) } ], …(1) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "assignments": [
+    {
+      "ack_deadline": "2026-09-15T12:01:02.123456+05:30",
+      "assigned_at": "2026-09-15T12:01:02.123456+05:30",
+      "assignee_ref": "operator-example",
+      "assignment_id": "aaaaaaaa-0000-4000-8000-000000000001",
+      "card_id": "bbbbbbbb-0000-4000-8000-000000000002",
+    },
+  ],
+  "pages": [
+    {
+      "ack_deadline": "2026-09-15T12:01:02.123456+05:30",
+      "card_id": null,
+      "channel": "seam",
+      "contact_ref": "oncall-example",
+      "page_id": "aaaaaaaa-0000-4000-8000-000000000001",
+      "sent_at": "2026-09-15T12:01:02.123456+05:30",
+      "stale_sealed_at": null,
+      "subject_id": "bbbbbbbb-0000-4000-8000-000000000002",
+      "subject_kind": "fold_quarantine",
+    },
+    {
+      "ack_deadline": "2026-09-15T12:01:02.123456+05:30",
+      "card_id": null,
+      "channel": "seam",
+      "contact_ref": "oncall-example",
+      "page_id": "bbbbbbbb-0000-4000-8000-000000000002",
+      "sent_at": "2026-09-15T12:01:02.123456+05:30",
+      "stale_sealed_at": null,
+      "subject_id": "bbbbbbbb-0000-4000-8000-000000000002",
+      "subject_kind": "fold_quarantine",
+    },
+  ],
+}
+
+ ❯ src/console/WireAndRowsIndependent.test.ts:17:204
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 1 passed (3)
+      Tests  2 failed | 38 passed (40)
+   Start at  04:32:39
+   Duration  1.13s (transform 203ms, setup 0ms, import 373ms, tests 249ms, environment 1.83s)
+

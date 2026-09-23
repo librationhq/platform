@@ -1,0 +1,12 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/candidate/web
+
+ ✓ src/console/SessionRecoveryFocus.test.tsx > keeps a focused explicit reload reachable during its read, then focuses sign-in after401 120ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > keeps sign-in ownership through login and identity validation, then focuses the verified identity 38ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > never autofocuses startup or steals an outside control during explicit reload 24ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  01:29:40
+   Duration  1.19s (transform 190ms, setup 0ms, import 315ms, tests 184ms, environment 582ms)
+

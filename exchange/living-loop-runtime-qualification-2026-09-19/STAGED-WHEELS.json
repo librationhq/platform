@@ -1,0 +1,106 @@
+{
+  "scope": "T0/off-cliff byte staging only; no install/import/network, existing environments untouched",
+  "source_manifest": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-runtime-investigation/WHEELS.json",
+    "sha256": "7011cfc344ff50e601a8d45f6b96ee57d058d9c771009ec89a0475f118f1f3da"
+  },
+  "scratch": "/private/tmp/libration-living-loop-runtime-a616srbn",
+  "wheels": [
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/annotated_types-0.8.0-py3-none-any.whl",
+      "bytes": 13427,
+      "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+      "source": "/private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/annotated_types-0.8.0-py3-none-any.whl"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/psycopg-3.3.4-py3-none-any.whl",
+      "bytes": 213001,
+      "sha256": "b6bbc25ccf05c8fad3b061d9db2ef0909a555171b84b07f29458a447253d679a",
+      "source": "/private/tmp/libration-spine-runtime-20260919-l0rn5wk_/wheels/psycopg-3.3.4-py3-none-any.whl"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/psycopg_binary-3.3.4-cp312-cp312-macosx_11_0_arm64.whl",
+      "bytes": 4669943,
+      "sha256": "6402a9d8146cf4b3974ded3fd28a971e83dc6a0333eb7822524a3aa20b546578",
+      "source": "/private/tmp/libration-spine-runtime-20260919-l0rn5wk_/wheels/psycopg_binary-3.3.4-cp312-cp312-macosx_11_0_arm64.whl"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/pydantic-2.13.5-py3-none-any.whl",
+      "bytes": 472589,
+      "sha256": "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73",
+      "source": "/private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/pydantic-2.13.5-py3-none-any.whl"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/pydantic_core-2.46.5-cp312-cp312-macosx_11_0_arm64.whl",
+      "bytes": 1922874,
+      "sha256": "a39ac25a9a2fa4072efdb429833c4a4c8009a51ff9eea3eeae131713cd27991e",
+      "source": "/private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/pydantic_core-2.46.5-cp312-cp312-macosx_11_0_arm64.whl"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/typing_extensions-4.16.0-py3-none-any.whl",
+      "bytes": 45571,
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "source": "/private/tmp/libration-spine-runtime-20260919-l0rn5wk_/wheels/typing_extensions-4.16.0-py3-none-any.whl"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/typing_inspection-0.4.4-py3-none-any.whl",
+      "bytes": 14750,
+      "sha256": "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147",
+      "source": "/private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/typing_inspection-0.4.4-py3-none-any.whl"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/fastapi-0.141.1-py3-none-any.whl",
+      "bytes": 131954,
+      "sha256": "bfb91aa2d334c61cb35ba9a116fc123b3d3df31640b801cf57a7a78ec3f603b3",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/1/f/2/a/f/1f2af80dc47fb4606790dee011cb90d98f4b9fdb43ec6e9f2bfa3084.body"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/starlette-1.6.0-py3-none-any.whl",
+      "bytes": 75969,
+      "sha256": "a86dd39d14bb45f85a3d18525215a9ef0cfd1f192ac793220e72598c90335f0c",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/2/e/d/8/d/2ed8d49f76596599eb0a971c1ffd07310c76c677d7194a31a272961c.body"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/httpx-0.28.1-py3-none-any.whl",
+      "bytes": 73517,
+      "sha256": "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/1/4/a/a/f/14aaf7643dce3f389cfaa2f24beba9e2d02071e4624c02c288b2a440.body"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/httpcore-1.0.9-py3-none-any.whl",
+      "bytes": 78784,
+      "sha256": "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/1/6/0/d/3/160d3e8f69a7eca4743b16bea3eecb80155f94e8435ce6481997004c.body"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/h11-0.16.0-py3-none-any.whl",
+      "bytes": 37515,
+      "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/3/0/e/f/1/30ef132248ab98ab0a92d2d15ee6957bdad5542ffbb630d3a32f7721.body"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/anyio-4.15.1-py3-none-any.whl",
+      "bytes": 132079,
+      "sha256": "6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/b/7/d/9/a/b7d9a230086177660ab1ad8f7fa1dc27b263e590ff025ddb48285323.body"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/idna-3.19-py3-none-any.whl",
+      "bytes": 68550,
+      "sha256": "815e7be7a7806d54abb586dc943addc79e8b2ee16915059658cbeff4b1b43bf4",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/f/7/2/2/9/f7229a960ae0f3c85284fc889fb6766d97711617a975a2ece72f9a7d.body"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/annotated_doc-0.0.5-py3-none-any.whl",
+      "bytes": 5302,
+      "sha256": "117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/5/9/5/3/1/595319f8561b81c05ef5a907d76cc8e99f1a38b2242cfe83146d4d4a.body"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/wheels/certifi-2026.7.22-py3-none-any.whl",
+      "bytes": 136983,
+      "sha256": "62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/4/1/9/6/f/4196fb32cd5477509fa68e914f1472976a27100798a6d4a646f26472.body"
+    }
+  ]
+}

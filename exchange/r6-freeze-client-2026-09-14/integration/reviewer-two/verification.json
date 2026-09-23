@@ -1,0 +1,65 @@
+{
+  "scope": "Independent reviewer two; report-only T0/off-cliff; two frozen deltas and exact finite composition",
+  "checks": {
+    "exchange/r6-freeze-client-2026-09-14/v2/README.md": "d25db564c04699a354de60398886b3ea67c5a601890839bb51658e22633beee6",
+    "exchange/r6-freeze-client-2026-09-14/v2/source-manifest.json": "b86ee04ff9ce9300b66d9535f6119e8003c6929e1c398b913938e8e9323e2fed",
+    "exchange/r6-freeze-client-2026-09-14/v2/candidate.patch": "90b5689cb2e8a1bf304d851fdb03569b240d44574a2177621f546d7201248df5",
+    "exchange/r6-freeze-client-2026-09-14/v2/consumer-only.patch": "604098258a3a350826db733bab593f0ed15b58350ab542f30c51bd5255117ab7",
+    "exchange/r6-freeze-client-2026-09-14/v2/focus-and-draft-only.patch": "78792514846d3ff829e57c79b0d22012a83db573a15b7dffd534a12429f8587d",
+    "exchange/r6-freeze-client-2026-09-14/integration/README.md": "4684837c87737b2359f76b3a68306716dc954d130eb5858298f3119478b4b2d4",
+    "exchange/r6-freeze-client-2026-09-14/integration/source-manifest.json": "126618e0a2a6936fd36bdcbf165be6e5693deb835954d2867475633bf65cab64",
+    "exchange/r6-freeze-client-2026-09-14/integration/cure.patch": "0e80e158de0af0f4c3171c724eb7db5048c1d7f700caf27c2a9c494c5bb7614d",
+    "exchange/r6-freeze-client-2026-09-14/live-snapshot-manifest.json": "a049936b5da902b7dacc9fac1740a63221b682f98a63f901ad4a7fa0555f472e",
+    "exchange/r6-freeze-client-2026-09-14/reviewer-one/independent-review.md": "c63658ddff953c976eff32e0e5389698e3420c0277e1bc3d1f19c717b0a34177",
+    "exchange/r6-freeze-client-2026-09-14/reviewer-two/independent-review.md": "c4f46ac18933847949e090b5932f9022b812c855ac8661ce895f12bc4807e6f7",
+    "exchange/r6-freeze-client-2026-09-14/COPY-AND-COVERAGE.md": "63f57e213c92be484e9de57767630f3374a84faa75e79f14166b7d8e456470a6",
+    "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58",
+    "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54",
+    "packages/spine/api/console_api.py": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+    "/Users/deepankerseth/Work/libration-campaign/BUILDOUT-WORDING-DECISION-2026-09-14.md": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9"
+  },
+  "source_verification_sha256": "9d479a66b248cf303454ba953f6d70e62ca6070e067be9977fae377005b7a12b",
+  "evidence": {
+    "prepare.py": "aef1a8f9331cffea657e46eb8e038276015ae4ca515d80142b050eb4d3e7be25",
+    "source-verification.json": "9d479a66b248cf303454ba953f6d70e62ca6070e067be9977fae377005b7a12b",
+    "reconstruct-A.txt": "5f092b61a6d17f15488438e4f0d4a2b51d3a6266056ae6db4210129bb6de1f6f",
+    "reconstruct-B.txt": "75cfde21a7a326090cb2fae270d4cc4986f2d9fcfae26e2fb92eb8c4fb6eb1b4",
+    "reviewer-two.test.tsx": "315a355b6c3b69e197c94863d2457a2449efcd055a2bb980dc5b952109a99514",
+    "current.config.mjs": "c1fc12da291e2290bc624321c7d7bd7c7298f775b5fd0ca260f632097074e322",
+    "before-A.config.mjs": "cdb8e850e80ce13b883e7b780d4ec168cc77d844b7e03ab7aa6573b490f5bd71",
+    "before-B.config.mjs": "3d13f28cc7da9ded6760bb44c111600c9201d9934a8ac50b9585265066bc540a",
+    "current-tests.txt": "fa122bd711d538270218a51bc276bca32877878c77f701926620b9af20324416",
+    "before-A-tests.txt": "5c7840ed8923e031c29adb5ff42d17b389815f02b74d31823bec51d9c8af6cc5",
+    "before-B-tests.txt": "90c654313dcc2adbfbb9947189c44f77e3005f6780e75c830d95a430c4d379b1",
+    "typecheck.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "current/web/tsconfig.json": "4a0f36ddc5f06ab79447ff38e2263bbc903ab45415bcf5a72154eb59a63c5044",
+    "initial-probe-harness.tsx": "4131ada9f14e5b240de86c22d23aa2cbb6dc0a51cce5f06d88976d6561ca8153",
+    "initial-harness-capture.txt": "769503d472016d423920a1b87f4e94546988b0d12130529af5fb1c41b61faa27",
+    "preceding-reviewer-two.test.tsx": "6cbd44e8ade9fa8e945172154a65628f18317617b8d37bbda217d232dcd30a40",
+    "preceding-current-tests.txt": "1937b1aa1609e0b8e4b699c6002fadfb3745988fc074204cb861230e9836065f",
+    "preceding-before-A-tests.txt": "118800c837e28b80340b48e810c0e18dfb45e693d060547b5ab4493fbd116e82",
+    "preceding-before-B-tests.txt": "31f84318711486448d94d8b87f1b04ecff1d5126c6bc449fdce3afb4add7b5c6",
+    "preceding-typecheck.txt": "17ed577a90416621283b58a72b48cfe4b688cf68a735ff63a7dd48a136c8c656"
+  },
+  "results": {
+    "current-tests.txt": [
+      "Test Files  1 passed (1)",
+      "Tests  11 passed (11)",
+      "Duration  1.65s (transform 218ms, setup 0ms, import 382ms, tests 467ms, environment 688ms)"
+    ],
+    "before-A-tests.txt": [
+      "Test Files  1 failed (1)",
+      "Tests  3 failed | 1 passed | 7 skipped (11)",
+      "Duration  1.41s (transform 204ms, setup 0ms, import 383ms, tests 226ms, environment 687ms)"
+    ],
+    "before-B-tests.txt": [
+      "Test Files  1 failed (1)",
+      "Tests  6 failed | 1 passed | 4 skipped (11)",
+      "Duration  1.46s (transform 202ms, setup 0ms, import 379ms, tests 283ms, environment 688ms)"
+    ]
+  },
+  "strict_typecheck_exit_code": 0,
+  "test_runtime": "Node22.23.2 / Vitest4.1.10 / jsdom / mocked fetch; no siblings mocked in ConsoleShell probes",
+  "runtime_recheck": "All 37 pre-probe composed source/test files from source-verification.json remain exact",
+  "services": "none created or touched"
+}

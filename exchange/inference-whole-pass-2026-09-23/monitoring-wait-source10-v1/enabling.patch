@@ -1,0 +1,19 @@
+--- exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/run_db-v2.py
++++ exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/run_db-enabled.py
+@@ -1,4 +1,4 @@
+-"""DISABLED source10 same-owner batch worker qualification; original test/clocks and wait observer unchanged."""
++"""ENABLED source10 same-owner batch worker qualification; original test/clocks and wait observer unchanged."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION-v2.json'
+-SELECTION_SHA = '3e17d3b6b70d05f46673b37bb585e51127d736757699cbc92a5f2062fe782c79'
++SELECTION = HERE / 'SELECTION-enabled.json'
++SELECTION_SHA = 'bde595b5ce8ca79d2903577952876b1dc8f1ed88ba7a748e68110aba0b64cfa9'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

@@ -1,0 +1,135 @@
+All 31 composed source bindings and both patches verified before loading.
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Selection: 5 reviewer-authored methods; 6 unchanged maker methods; 19 Holds + 17 lifecycle + 18 stale-clock compatibility methods.
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker=4289; candidate=True
+test_literal_fk_wait_occurs_before_cookie_reauthentication (independent_holds_probes.IndependentHolds.test_literal_fk_wait_occurs_before_cookie_reauthentication) ... ok
+test_locked_unrelated_card_task_does_not_block_named_resolution (independent_holds_probes.IndependentHolds.test_locked_unrelated_card_task_does_not_block_named_resolution) ... ok
+test_review_public_shapes_hide_history_and_child_details (independent_holds_probes.IndependentHolds.test_review_public_shapes_hide_history_and_child_details) ... ok
+test_result_verification_rolls_back_mutated_database_evidence (independent_holds_probes.IndependentHolds.test_result_verification_rolls_back_mutated_database_evidence) ... ok
+test_fault_injected_prior_matching_record_is_not_current_insert (independent_holds_probes.IndependentHolds.test_fault_injected_prior_matching_record_is_not_current_insert) ... PRIOR-ROW FAULT {"act": "audience_discharge", "status": 200, "returned_prior": true, "staging_rows": 2}
+
+  test_fault_injected_prior_matching_record_is_not_current_insert (independent_holds_probes.IndependentHolds.test_fault_injected_prior_matching_record_is_not_current_insert) (act='audience_discharge') ... FAIL
+PRIOR-ROW FAULT {"act": "notice_resolve", "status": 200, "returned_prior": true, "staging_rows": 2}
+  test_fault_injected_prior_matching_record_is_not_current_insert (independent_holds_probes.IndependentHolds.test_fault_injected_prior_matching_record_is_not_current_insert) (act='notice_resolve') ... FAIL
+test_committed_insert_during_parent_wait_invalidates_review (packages.spine.tests.test_holds_review.HoldsReview.test_committed_insert_during_parent_wait_invalidates_review) ... ok
+test_parent_update_lock_fences_later_insert_until_our_commit (packages.spine.tests.test_holds_review.HoldsReview.test_parent_update_lock_fences_later_insert_until_our_commit) ... ok
+test_direct_two_task_resolvers_clear_after_the_last_closure (packages.spine.tests.test_holds_review.HoldsReview.test_direct_two_task_resolvers_clear_after_the_last_closure) ... ok
+test_supported_open_started_first_finishes_then_direct_resolution_refuses_changed_set (packages.spine.tests.test_holds_review.HoldsReview.test_supported_open_started_first_finishes_then_direct_resolution_refuses_changed_set) ... ok
+test_changed_target_after_wait_does_not_mask_expired_session (packages.spine.tests.test_holds_review.HoldsReview.test_changed_target_after_wait_does_not_mask_expired_session) ... ok
+test_unsupported_repeatable_read_refuses_without_mutation (packages.spine.tests.test_holds_review.HoldsReview.test_unsupported_repeatable_read_refuses_without_mutation) ... ok
+test_BOTH_new_acts_and_the_read_are_behind_the_ACTING_PLANE_GUARD (packages.spine.tests.test_console_holds.Holds.test_BOTH_new_acts_and_the_read_are_behind_the_ACTING_PLANE_GUARD)
+STRUCTURAL, not behavioural — `test_console_approve.py`'s law: a ... ok
+test_ONE_of_TWO_notices_on_a_slot_serves_the_audience_and_clause_3_STILL_HOLDS (packages.spine.tests.test_console_holds.Holds.test_ONE_of_TWO_notices_on_a_slot_serves_the_audience_and_clause_3_STILL_HOLDS)
+**THE SERVE WRITE IS PER-NOTICE, because `model.py::_serve` is** — ... ok
+test_THE_LOOP_CLOSES (packages.spine.tests.test_console_holds.Holds.test_THE_LOOP_CLOSES)
+**THE WHOLE ARC, IN ONE WITNESS.** An emergency card carrying all ... ok
+test_TWO_OF_THE_FOUR_HOLDS_ARE_ADVISORY_AND_THE_STORE_LETS_A_CARD_PAST_THEM (packages.spine.tests.test_console_holds.Holds.test_TWO_OF_THE_FOUR_HOLDS_ARE_ADVISORY_AND_THE_STORE_LETS_A_CARD_PAST_THEM)
+**THE VACUITY, PINNED RATHER THAN DESCRIBED — and it is the ... ok
+test_a_DISCHARGED_audience_is_never_downgraded_by_a_notice_ending (packages.spine.tests.test_console_holds.Holds.test_a_DISCHARGED_audience_is_never_downgraded_by_a_notice_ending)
+The serve write's one guard, driven: a named human's own ruling ... ok
+test_a_DISCHARGE_over_a_LIVE_NOTICE_REFUSES_the_review (packages.spine.tests.test_console_holds.Holds.test_a_DISCHARGE_over_a_LIVE_NOTICE_REFUSES_the_review)
+**THE DOOR'S F1, PINNED — a permanent false seal was reachable.** ... ok
+test_a_SECOND_discharge_refuses_and_a_SERVED_audience_is_never_RE_SPELLED (packages.spine.tests.test_console_holds.Holds.test_a_SECOND_discharge_refuses_and_a_SERVED_audience_is_never_RE_SPELLED) ... ok
+test_a_SERVED_or_DISCHARGED_audience_is_NOT_a_hold (packages.spine.tests.test_console_holds.Holds.test_a_SERVED_or_DISCHARGED_audience_is_NOT_a_hold) ... ok
+test_a_body_that_names_the_human_is_REFUSED_and_nothing_is_written (packages.spine.tests.test_console_holds.Holds.test_a_body_that_names_the_human_is_REFUSED_and_nothing_is_written) ... ok
+test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED (packages.spine.tests.test_console_holds.Holds.test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED)
+The negative control, without which leg 8 proves only that the ... ok
+test_a_card_with_NO_holds_reports_four_empty_answers (packages.spine.tests.test_console_holds.Holds.test_a_card_with_NO_holds_reports_four_empty_answers)
+§7.1's calm, and it must be a real answer rather than a blank: ... ok
+test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY (packages.spine.tests.test_console_holds.Holds.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY)
+The silent-zero law: a card's holds reported as "none" about the ... ok
+test_resolving_a_notice_ENDS_ITS_AUDIENCE_TOO (packages.spine.tests.test_console_holds.Holds.test_resolving_a_notice_ENDS_ITS_AUDIENCE_TOO)
+`model.py::_serve` — declared by the statespec since 0002's ... ok
+test_the_DISCHARGE_seals_a_HUMAN_act_and_REACHES_THE_CHAIN (packages.spine.tests.test_console_holds.Holds.test_the_DISCHARGE_seals_a_HUMAN_act_and_REACHES_THE_CHAIN) ... ok
+test_the_HOLDS_read_is_GATED_and_the_refusal_NAMES_NOTHING (packages.spine.tests.test_console_holds.Holds.test_the_HOLDS_read_is_GATED_and_the_refusal_NAMES_NOTHING) ... ok
+test_the_IN_FLIGHT_refusal_is_PER_SLOT_and_the_honest_act_CLEARS_BOTH (packages.spine.tests.test_console_holds.Holds.test_the_IN_FLIGHT_refusal_is_PER_SLOT_and_the_honest_act_CLEARS_BOTH)
+The predicate is the STORE's mirror of what the surface shows, ... ok
+test_the_new_doors_refuse_FLAT_with_no_enumeration_oracle (packages.spine.tests.test_console_holds.Holds.test_the_new_doors_refuse_FLAT_with_no_enumeration_oracle) ... ok
+test_the_notice_resolve_refuses_a_notice_that_is_not_ACTIVE (packages.spine.tests.test_console_holds.Holds.test_the_notice_resolve_refuses_a_notice_that_is_not_ACTIVE) ... ok
+test_the_read_reports_ALL_FOUR_holds (packages.spine.tests.test_console_holds.Holds.test_the_read_reports_ALL_FOUR_holds) ... ok
+test_EXPIRE_is_the_same_act_shape (packages.spine.tests.test_lifecycle.Lifecycle.test_EXPIRE_is_the_same_act_shape) ... ok
+test_RESOLVE_moves_seals_and_ENDS_the_held_rows_in_one_act (packages.spine.tests.test_lifecycle.Lifecycle.test_RESOLVE_moves_seals_and_ENDS_the_held_rows_in_one_act)
+The whole point of D6 in one witness: ops clears the outage, ... ok
+test_UNLAWFUL_moves_and_BLANK_actors_refuse (packages.spine.tests.test_lifecycle.Lifecycle.test_UNLAWFUL_moves_and_BLANK_actors_refuse) ... ok
+test_WITHDRAW_FROM_APPROVED_recalls_supersedes_and_seals (packages.spine.tests.test_lifecycle.Lifecycle.test_WITHDRAW_FROM_APPROVED_recalls_supersedes_and_seals)
+The fork in one witness: a named human ends an approved-but- ... ok
+test_WITHDRAW_and_REJECT_are_draft_side_acts (packages.spine.tests.test_lifecycle.Lifecycle.test_WITHDRAW_and_REJECT_are_draft_side_acts)
+(The rows-exist refusal in `_end_notice` is deliberately ... ok
+test_a_WITHDRAWN_approved_notice_CANNOT_FLY (packages.spine.tests.test_lifecycle.Lifecycle.test_a_WITHDRAWN_approved_notice_CANNOT_FLY)
+The safety property: the wrong approval is now recallable AND ... ok
+test_route_409_for_a_non_approved_notice_and_422_for_blank_reason (packages.spine.tests.test_lifecycle.Lifecycle.test_route_409_for_a_non_approved_notice_and_422_for_blank_reason)
+The wrong-state CAS refusal is a 409 (distinct from the 404 miss); ... ok
+test_route_DERIVES_the_withdrawer_from_the_session_NOT_the_body (packages.spine.tests.test_lifecycle.Lifecycle.test_route_DERIVES_the_withdrawer_from_the_session_NOT_the_body)
+A reason-only body + the session → the seal names the SESSION ... ok
+test_route_REFUSES_a_body_that_TRIES_to_name_a_withdrawer (packages.spine.tests.test_lifecycle.Lifecycle.test_route_REFUSES_a_body_that_TRIES_to_name_a_withdrawer)
+The withdraw door's parity nit, taken as the honest posture: a body ... ok
+test_route_REFUSES_without_a_session (packages.spine.tests.test_lifecycle.Lifecycle.test_route_REFUSES_without_a_session)
+No cookie → the acting-plane guard's flat 401, before any notice ... ok
+test_route_WITHDRAWS_and_seals_the_SESSION_operator (packages.spine.tests.test_lifecycle.Lifecycle.test_route_WITHDRAWS_and_seals_the_SESSION_operator)
+POST /api/console/notices/{id}/withdraw behind require_operator: ... ok
+test_route_flat_404_for_a_notice_this_seat_cannot_see (packages.spine.tests.test_lifecycle.Lifecycle.test_route_flat_404_for_a_notice_this_seat_cannot_see)
+A nonexistent (or cross-tenant — the same tenant-scoped miss) id ... ok
+test_the_PAGE_finally_meets_a_REAL_resolved_notice (packages.spine.tests.test_lifecycle.Lifecycle.test_the_PAGE_finally_meets_a_REAL_resolved_notice)
+The page's over-state messages were built and witnessed against ... ok
+test_the_seal_SURVIVES_THE_FOLD_into_the_chain_itself (packages.spine.tests.test_lifecycle.Lifecycle.test_the_seal_SURVIVES_THE_FOLD_into_the_chain_itself)
+**THE DOOR'S P0, AS A WITNESS.** The first version sealed with ... ok
+test_withdraw_from_approved_REFUSES_a_non_approved_notice (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_REFUSES_a_non_approved_notice)
+The CAS: withdraw-from-approved moves ONLY from 'approved'. A draft ... ok
+test_withdraw_from_approved_REFUSES_blank_reason_and_actor (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_REFUSES_blank_reason_and_actor) ... ok
+test_withdraw_from_approved_is_LOOKUPERROR_for_a_ghost (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_is_LOOKUPERROR_for_a_ghost)
+A notice this tenant cannot see (absent / cross-tenant) is a ... ok
+test_R1s_LIMBO_a_stuck_triaged_card_ESCALATES (packages.spine.tests.test_stale_clock.StaleClock.test_R1s_LIMBO_a_stuck_triaged_card_ESCALATES)
+**THE 4AM COUNCIL'S R-1 RULING (2026-08-29): "(a) the ... ok
+test_a_PENDING_APPROVAL_notice_is_the_SAME_clock (packages.spine.tests.test_stale_clock.StaleClock.test_a_PENDING_APPROVAL_notice_is_the_SAME_clock)
+**A DOOR CAUGHT THE FIRST CUT SWEEPING `draft` ALONE.** D-081 ... ok
+test_a_PRE_SEAL_strand_is_NOT_narrow_recovered (packages.spine.tests.test_stale_clock.StaleClock.test_a_PRE_SEAL_strand_is_NOT_narrow_recovered)
+The discriminator's other leg: no completed event ⇒ not the ... ok
+test_a_ROUTINE_draft_inside_its_clock_is_NOT_escalated (packages.spine.tests.test_stale_clock.StaleClock.test_a_ROUTINE_draft_inside_its_clock_is_NOT_escalated)
+The same 45 minutes that escalates an urgent draft is inside ... ok
+test_a_STRANDED_card_is_PICKED_by_the_beats_queue (packages.spine.tests.test_stale_clock.StaleClock.test_a_STRANDED_card_is_PICKED_by_the_beats_queue)
+**V-M07's still-open half, closed (R-1, 2026-08-28 — the ... ok
+test_a_STRANDED_card_past_the_clock_ESCALATES (packages.spine.tests.test_stale_clock.StaleClock.test_a_STRANDED_card_past_the_clock_ESCALATES)
+The crash-strand nobody recovers — §5.7's repeatedly-failing ... ok
+test_a_WAITING_card_nobody_moves_is_escalated (packages.spine.tests.test_stale_clock.StaleClock.test_a_WAITING_card_nobody_moves_is_escalated) ... ok
+test_a_draft_older_than_its_clock_FORCES_a_visible_escalation (packages.spine.tests.test_stale_clock.StaleClock.test_a_draft_older_than_its_clock_FORCES_a_visible_escalation)
+**FLOOR 4's OPERATIVE CLAUSE, ALIVE.** The 2:14 AM gas leak: a ... ok
+test_an_ACKED_assignment_is_NOT_swept (packages.spine.tests.test_stale_clock.StaleClock.test_an_ACKED_assignment_is_NOT_swept) ... ok
+test_an_OPEN_escalation_BLOCKS_closing_the_card_as_a_409 (packages.spine.tests.test_stale_clock.StaleClock.test_an_OPEN_escalation_BLOCKS_closing_the_card_as_a_409)
+**0115's `stale_blocks_terminals`, FIRED FOR THE FIRST TIME ... ok
+test_an_UNACKED_assignment_past_its_deadline_ESCALATES (packages.spine.tests.test_stale_clock.StaleClock.test_an_UNACKED_assignment_past_its_deadline_ESCALATES)
+**Q-18's original clause, MEASURED AT LAST (R-2).** The sweep ... ok
+test_an_UNCLASSIFIED_draft_gets_the_URGENT_clock (packages.spine.tests.test_stale_clock.StaleClock.test_an_UNCLASSIFIED_draft_gets_the_URGENT_clock)
+0075's NULL means unclassified; the direction of error on an ... ok
+test_an_answer_with_no_NAME_or_no_REASON_or_no_TASK_is_refused (packages.spine.tests.test_stale_clock.StaleClock.test_an_answer_with_no_NAME_or_no_REASON_or_no_TASK_is_refused) ... ok
+test_resolution_is_NAMED_and_REASONED_and_clears_on_the_LAST_task (packages.spine.tests.test_stale_clock.StaleClock.test_resolution_is_NAMED_and_REASONED_and_clears_on_the_LAST_task)
+Two open clocks are two debts; paying one does not pay the ... ok
+test_the_SEAL_ADVANCE_gap_takes_the_RULED_narrow_path (packages.spine.tests.test_stale_clock.StaleClock.test_the_SEAL_ADVANCE_gap_takes_the_RULED_narrow_path)
+**walk.py's own law, executed (the R-1 door's B2).** A crash ... ok
+test_the_beat_carries_the_clock (packages.spine.tests.test_stale_clock.StaleClock.test_the_beat_carries_the_clock)
+Organ 7 runs on every beat with no seam — 0115 seeds its two ... ok
+test_the_stale_read_is_GATED_and_lists_the_open_clocks (packages.spine.tests.test_stale_clock.StaleClock.test_the_stale_read_is_GATED_and_lists_the_open_clocks) ... ok
+test_the_sweep_is_IDEMPOTENT_across_beats (packages.spine.tests.test_stale_clock.StaleClock.test_the_sweep_is_IDEMPOTENT_across_beats)
+An open task means the campus was already told; telling it ... ok
+
+======================================================================
+FAIL: test_fault_injected_prior_matching_record_is_not_current_insert (independent_holds_probes.IndependentHolds.test_fault_injected_prior_matching_record_is_not_current_insert) (act='audience_discharge')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/reviewer-one/independent_probes.py", line 96, in test_fault_injected_prior_matching_record_is_not_current_insert
+    self.assertEqual(response.status_code,500,'Fault containment: an older matching staging row is not this INSERT RETURNING. '+response.text)
+AssertionError: 200 != 500 : Fault containment: an older matching staging row is not this INSERT RETURNING. {"format":"holds-action-result/v1","act":"audience_discharge","reason":"  Reviewed this exact obligation.  ","record":{"kind":"event_staging","staging_id":"7a4a9dbb-a228-4ae9-b5ea-19b83112943d","at":"2026-09-14T18:13:59.051229+00:00"},"recorded_reason":"Reviewed this exact obligation.","card_id":"cd64269b-44f3-49d1-b253-1619bb35c9ee","audience_idx":0,"status":"discharged","discharged_by":"dean-rivera"}
+
+======================================================================
+FAIL: test_fault_injected_prior_matching_record_is_not_current_insert (independent_holds_probes.IndependentHolds.test_fault_injected_prior_matching_record_is_not_current_insert) (act='notice_resolve')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-review-binding-2026-09-14/reviewer-one/independent_probes.py", line 96, in test_fault_injected_prior_matching_record_is_not_current_insert
+    self.assertEqual(response.status_code,500,'Fault containment: an older matching staging row is not this INSERT RETURNING. '+response.text)
+AssertionError: 200 != 500 : Fault containment: an older matching staging row is not this INSERT RETURNING. {"format":"holds-action-result/v1","act":"notice_resolve","reason":"  Reviewed this exact obligation.  ","record":{"kind":"event_staging","staging_id":"6d98d2ae-d455-4f81-adfc-13a93462a579","at":"2026-09-14T18:13:59.123502+00:00"},"recorded_reason":"Reviewed this exact obligation.","notice_id":"30a8309e-03e9-45ee-8a02-b8a71485f4be","state":"notice_resolved","held_rows_withdrawn":0,"resolved_by":"dean-rivera","audience":{"card_id":"fd526a8e-4dcd-4de1-a06c-0ae1346be014","audience_idx":0,"status":"served"}}
+
+----------------------------------------------------------------------
+Ran 65 tests in 82.408s
+
+FAILED (failures=2)
+Owned PostgreSQL container absent after label-checked cleanup.

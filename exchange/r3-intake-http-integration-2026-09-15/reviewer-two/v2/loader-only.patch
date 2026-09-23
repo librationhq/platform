@@ -1,0 +1,11 @@
+--- run.py
++++ run-v2.py
+@@ -142,7 +142,7 @@
+         child_environment.pop('FORCE_COLOR', None)
+         for label, arguments in (
+                 ('types', [str(NODE), str(WEB / 'node_modules/typescript/bin/tsc'), '--noEmit']),
+-                ('tests', [str(NODE), str(WEB / 'node_modules/vitest/vitest.mjs'), 'run', '--reporter=verbose'])):
++                ('tests', [str(NODE), str(WEB / 'node_modules/vitest/vitest.mjs'), 'run', '--configLoader', 'runner', '--reporter=verbose'])):
+             before = time.monotonic()
+             with (output / (label + '.log')).open('w') as stream:
+                 result = subprocess.run(arguments, cwd=WEB, env=child_environment,

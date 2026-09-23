@@ -1,0 +1,8 @@
+test_anonymous_blank_and_visible_reporters_keep_existing_normalization (packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_anonymous_blank_and_visible_reporters_keep_existing_normalization) ... ok
+test_corrected_private_reporter_recovers_once_with_exact_binding (packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_corrected_private_reporter_recovers_once_with_exact_binding) ... ok
+test_malformed_reporter_is_refused_before_review_without_effect (packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_malformed_reporter_is_refused_before_review_without_effect) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 17.735s
+
+OK

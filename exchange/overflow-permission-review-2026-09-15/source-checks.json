@@ -1,0 +1,137 @@
+{
+  "scope": "Read-only finite source and preserved-output assessment; no new PostgreSQL execution",
+  "bindings": {
+    "exchange/quarantine-tenant-unit-2026-09-15/README.md": "c2311f6fd99190ff43c9ffb5d882f7870f6e493e7e59bc5ae97ef5c7cf0adea1",
+    "exchange/quarantine-tenant-unit-2026-09-15/GRANT-PREREQUISITE.md": "43e254bebdf70f3d75b03c1643736626735b34e55183916151d984fd62e0826e",
+    "exchange/quarantine-tenant-unit-2026-09-15/source-manifest.json": "27262c40eecb90542fd14d60d8f95adbc4a1992a7d0c98f9b0f105db301a593b",
+    "exchange/quarantine-tenant-unit-2026-09-15/evidence-manifest.json": "190a08bb6de9bbd8e7da6b942c5842c3d82b3a01b02b2bca475298d0688dc9de",
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+    "db/migrations/0001_tenants_and_rls.sql": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df",
+    "db/migrations/0002_sealed_store.sql": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+    "db/migrations/0004_intake_and_cures.sql": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+    "db/migrations/0008_intake_read_paths.sql": "e7ab9fc9f85551f4c9772e31b47c1dede8186f8ac48fda89b93100f9a8b77da0",
+    "db/migrations/0010_overflow_channel.sql": "782076fd640ddfa1bcc3df2b619a83983ef495364a6849681b703f6b7494593b",
+    "db/migrations/0012_burst_deferral.sql": "93199a753bd759885803fddeca16f7407781f603b073855081a71a8d5dbb8c6e",
+    "db/migrations/0020_overflow_is_visible.sql": "404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356",
+    "db/migrations/0100_the_overflow_column_learns_the_founders_sms.sql": "80db6a5a2d94f3ce2f3da871e5b5ef6bfa39d608352368cae5c1a58d4d81e5e4",
+    "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql": "e0abea1ed745d4f62acf865638225db7758beef0102e8dae3f4cc2dce0364107",
+    "db/migrations/0116_the_role_that_rls_binds.sql": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+    "packages/spine/intake/intake.py": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+    "packages/spine/intake/damper.py": "f67931f8ea76d139d9ba697cfb8f68f862a1ce807bd308ce4d35421c51d2ec46",
+    "packages/spine/intake/worker.py": "d9e504c85decadd2af58825673c0deea66c1a9a0bb5f03bd3fda9571cab9be4c",
+    "exchange/quarantine-tenant-unit-2026-09-15/baseline01/results.json": "5f2a9d976cea5cadfa2b94372c0af95276b5aa410e42b29900f204510fb64f2e",
+    "exchange/quarantine-tenant-unit-2026-09-15/candidate01/results.json": "451079402de4e6c8d5d9e0b1c3a63f5da1c825a9dd5b30cc142a7dad72b287c5",
+    "exchange/quarantine-tenant-unit-2026-09-15/diagnostic01/results.json": "423aaa9f5799fa17dd8a0bffc7e3fcfede11af7a0131e70ccbf52ee992079e63",
+    "exchange/quarantine-tenant-unit-2026-09-15/inherited-grant01/results.json": "8ea84779a126b29eaa3e0fe4b80e71d76eaa51fec43e063b51087a61e32a9d45",
+    "exchange/quarantine-tenant-unit-2026-09-15/hypothetical-grant01/results.json": "4576d037cfe4ca2328ff705e707a94fc78a41460dc744114b031fabadfea0532",
+    "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/intake/damper.py": "cf2f76e937548cada9267d86a95efddb243d5f38509105a0c546968c4d712638",
+    "exchange/quarantine-tenant-unit-2026-09-15/inherited-grant01/inputs.json": "220508988fd544a40d39c69d0a9d47b49f80d8c376cccab71c18e42d8c296d7d"
+  },
+  "selected_damper_functions_equal_live": {
+    "drain_overflow": true,
+    "_drain_locked": true,
+    "sweep_unchanneled": true,
+    "window_counts": true
+  },
+  "exception_hierarchy_observed_without_database": [
+    {
+      "exception": "InsufficientPrivilege",
+      "sqlstate": "42501",
+      "world": false,
+      "mro": [
+        "ProgrammingError",
+        "DatabaseError",
+        "Error"
+      ]
+    },
+    {
+      "exception": "UndefinedColumn",
+      "sqlstate": "42703",
+      "world": false,
+      "mro": [
+        "ProgrammingError",
+        "DatabaseError",
+        "Error"
+      ]
+    },
+    {
+      "exception": "NotNullViolation",
+      "sqlstate": "23502",
+      "world": false,
+      "mro": [
+        "IntegrityError",
+        "DatabaseError",
+        "Error"
+      ]
+    },
+    {
+      "exception": "InvalidTextRepresentation",
+      "sqlstate": "22P02",
+      "world": false,
+      "mro": [
+        "DataError",
+        "DatabaseError",
+        "Error"
+      ]
+    },
+    {
+      "exception": "SerializationFailure",
+      "sqlstate": "40001",
+      "world": true,
+      "mro": [
+        "OperationalError",
+        "DatabaseError",
+        "Error"
+      ]
+    },
+    {
+      "exception": "DeadlockDetected",
+      "sqlstate": "40P01",
+      "world": true,
+      "mro": [
+        "OperationalError",
+        "DatabaseError",
+        "Error"
+      ]
+    }
+  ],
+  "preserved_run_summaries": {
+    "exchange/quarantine-tenant-unit-2026-09-15/baseline01/results.json": {
+      "run": 1,
+      "success": false,
+      "seconds": 15.656381458044052,
+      "input_count": 281,
+      "owned_worker_absent": true
+    },
+    "exchange/quarantine-tenant-unit-2026-09-15/candidate01/results.json": {
+      "run": 34,
+      "success": false,
+      "seconds": 57.83014550001826,
+      "input_count": 282,
+      "owned_worker_absent": true
+    },
+    "exchange/quarantine-tenant-unit-2026-09-15/diagnostic01/results.json": {
+      "run": 1,
+      "success": false,
+      "seconds": 16.173572542029433,
+      "input_count": 282,
+      "owned_worker_absent": true
+    },
+    "exchange/quarantine-tenant-unit-2026-09-15/inherited-grant01/results.json": {
+      "run": 1,
+      "success": true,
+      "seconds": 16.242329250089824,
+      "input_count": 282,
+      "owned_worker_absent": true
+    },
+    "exchange/quarantine-tenant-unit-2026-09-15/hypothetical-grant01/results.json": {
+      "run": 6,
+      "success": true,
+      "seconds": 18.7944670409197,
+      "input_count": 282,
+      "owned_worker_absent": true
+    }
+  },
+  "no_source_mutation": true,
+  "no_database_or_network_connection": true
+}

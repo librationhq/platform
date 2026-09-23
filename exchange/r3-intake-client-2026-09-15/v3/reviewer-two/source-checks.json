@@ -1,0 +1,55 @@
+{
+  "subject_manifest": "107d582f54f39ea509be92a6a023b28303fbcf4f66413e6409d9cefd64f7eab6",
+  "subject_evidence": "4d12574187b4cdfb696be4b50cdc419a53ab5eb2dc53560a0c49ba741c472992",
+  "source_files": {
+    "web/src/ReportPage.tsx": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v3/files/web/src/ReportPage.tsx",
+      "candidate_sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+      "source_sha256": "1b034c29ddb27f943dd05d6d9930df5ea3041f817351dbd881be38964a50c19b",
+      "v2_sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585"
+    },
+    "web/src/reportSubmission.ts": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v3/files/web/src/reportSubmission.ts",
+      "candidate_sha256": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a",
+      "source_sha256": null,
+      "v2_sha256": "5c2b2e8d100f0220f22a61a24c3ac24e3f77815a1286174911c12193b285ea86"
+    },
+    "web/src/ReportPage.test.tsx": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v3/files/web/src/ReportPage.test.tsx",
+      "candidate_sha256": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d",
+      "source_sha256": null,
+      "v2_sha256": "e0f70e88af2ae94ec34f4a2bae1f21ab33aed3fecd9883c2c7ef69a2931d04ca"
+    }
+  },
+  "maker_evidence_verified": {
+    "README.md": "4b19d7d24b36ad66598765afd9d6f601e929b48f54758022b2fee90aa4c8665f",
+    "source-manifest.json": "107d582f54f39ea509be92a6a023b28303fbcf4f66413e6409d9cefd64f7eab6",
+    "run_checks.py": "be757e8953516e518a4924aba253758740526406ff8a7bc700358c0e6e0bb76e",
+    "candidate.patch": "cd5e868413c6c6ab50e611d84af0d87eb21adc84f4b74b2711feb13f5c41a891",
+    "wait-cure.patch": "f62bfc321a363b7ec223fa355ec2f9b5a512ea27195f98516af9f4e1d2307331",
+    "candidate.patch.reconstruction.log": "0601d1d5710d26b39d68164ab84c2739274479c7ab3b4e1ef3df5da63795d8d2",
+    "wait-cure.patch.reconstruction.log": "35f07f5b418ad19414ada68f4b0c902e8ab4dd5ba48887b51ec27be62dd5a44d",
+    "baseline01/results.json": "a8b27d11428cc0550168faf23906699441cf4248baf7f026f25a5b5212a3df00",
+    "baseline01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "baseline01/tests.log": "3e88c2fb7ed3f0a88d5866dc4dcae94d6b65e371c66bf3e7efa994a0a7e51542",
+    "baseline01/inputs/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "baseline01/inputs/src/reportSubmission.ts": "5c2b2e8d100f0220f22a61a24c3ac24e3f77815a1286174911c12193b285ea86",
+    "baseline01/inputs/src/ReportPage.test.tsx": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d",
+    "baseline01/inputs/vitest.config.mts": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+    "baseline01/inputs/tsconfig.json": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+    "baseline01/inputs/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "candidate01/results.json": "90d4548a0eb6591ec371ac2fa3ae93dcf76cd473d4adcdd9bf18734773243cb9",
+    "candidate01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate01/tests.log": "954b04cc9af638f50d59ad2845582b3fdaa3ad59a9ef65a54c6b6b4a2eb3d3f9",
+    "candidate01/inputs/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "candidate01/inputs/src/reportSubmission.ts": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a",
+    "candidate01/inputs/src/ReportPage.test.tsx": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d",
+    "candidate01/inputs/vitest.config.mts": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+    "candidate01/inputs/tsconfig.json": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+    "candidate01/inputs/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+  },
+  "maker_binding_count": 25,
+  "exact_cumulative_and_increment_reconstructed": true,
+  "v2_tests_retained_except_afterEach_real_timer_restore": true,
+  "page_byte_identical_v2": true
+}

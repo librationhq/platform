@@ -1,0 +1,10 @@
+test_actual_statement_timeout_preserves_sqlstate_and_recovers (probes.IndependentHolds.test_actual_statement_timeout_preserves_sqlstate_and_recovers) ... ok
+test_disabled_and_changed_target_after_real_wait_is_flat_401 (probes.IndependentHolds.test_disabled_and_changed_target_after_real_wait_is_flat_401) ... ok
+test_domain_refusal_after_mutation_rolls_back_before_second_guard (probes.IndependentHolds.test_domain_refusal_after_mutation_rolls_back_before_second_guard) ... ok
+test_sql_error_after_mutation_is_not_reauthenticated_or_masked (probes.IndependentHolds.test_sql_error_after_mutation_is_not_reauthenticated_or_masked) ... ok
+test_unfamiliar_integrity_error_at_commit_keeps_existing_409_mapping (probes.IndependentHolds.test_unfamiliar_integrity_error_at_commit_keeps_existing_409_mapping) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 17.179s
+
+OK

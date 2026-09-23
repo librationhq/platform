@@ -1,0 +1,14 @@
+test_anonymous_blank_and_visible_reporters_keep_existing_normalization (packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_anonymous_blank_and_visible_reporters_keep_existing_normalization) ... ok
+test_corrected_private_reporter_recovers_once_with_exact_binding (packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_corrected_private_reporter_recovers_once_with_exact_binding) ... ok
+test_malformed_reporter_is_refused_before_review_without_effect (packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_malformed_reporter_is_refused_before_review_without_effect) ... ok
+test_current_application_delete_gap_remains_loud_and_unfixed (probes.IndependentOverflow.test_current_application_delete_gap_remains_loud_and_unfixed) ... ok
+test_invalid_arrival_cannot_drain_waiting_work_or_create_content_keys (probes.IndependentOverflow.test_invalid_arrival_cannot_drain_waiting_work_or_create_content_keys) ... ok
+test_later_sql_failure_rolls_back_earlier_row_in_owned_batch (probes.IndependentOverflow.test_later_sql_failure_rolls_back_earlier_row_in_owned_batch) ... ok
+test_python_fault_after_real_performer_rolls_back_proof_and_queue (probes.IndependentOverflow.test_python_fault_after_real_performer_rolls_back_proof_and_queue) ... ok
+test_quarantine_preparation_generic_diagnostic_does_not_echo_private_reporter (probes.IndependentOverflow.test_quarantine_preparation_generic_diagnostic_does_not_echo_private_reporter) ... ok
+test_timestamp_dialect_and_invisible_anonymous_ref_match_all_three_inputs (probes.IndependentOverflow.test_timestamp_dialect_and_invisible_anonymous_ref_match_all_three_inputs) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 33.038s
+
+OK

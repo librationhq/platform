@@ -1,0 +1,45 @@
+{
+  "new_manifest_sha256": "fbd952ef7ca4be042706236f76ab5a9dae05f28bdbdf5b8677ff0c7fd6d2a2fd",
+  "old_manifest_sha256": "199da30310dfa70ff506f58582ad3c0a4121e20110341687f956b2e7b3d236b9",
+  "new_harness_sha256": "7019007d23323154d144962130de8662c280b1faa05efbb0e2e07bc9cbd73217",
+  "old_harness_sha256": "7019007d23323154d144962130de8662c280b1faa05efbb0e2e07bc9cbd73217",
+  "harness_bytes_equal": true,
+  "all306_input_entries_preserved": true,
+  "counts": {
+    "inputs": 309,
+    "imports": 105,
+    "sql_order": 135,
+    "web": 17
+  },
+  "added_inputs": {
+    "record-selection-styles": {
+      "path": "exchange/member-record-selection-style-2026-09-15/tokens.css",
+      "sha256": "fbc373833ffc1b7400173af3cd82cd9ba6b7bf2ddded01248bf2c961bcd4ce1e"
+    },
+    "record-native-approved-manifest": {
+      "path": "exchange/member-record-native-rehearsal-2026-09-15/runtime-sources.json",
+      "sha256": "199da30310dfa70ff506f58582ad3c0a4121e20110341687f956b2e7b3d236b9"
+    },
+    "record-native-approved-harness": {
+      "path": "exchange/member-record-native-rehearsal-2026-09-15/run.py",
+      "sha256": "7019007d23323154d144962130de8662c280b1faa05efbb0e2e07bc9cbd73217"
+    }
+  },
+  "imports_identical": true,
+  "sql_order_identical": true,
+  "external_inputs_identical": true,
+  "limits_identical": true,
+  "web_changes": {
+    "src/tokens.css": {
+      "old": "layout-web:src/tokens.css",
+      "new": "record-selection-styles"
+    }
+  },
+  "selected_css": {
+    "path": "exchange/member-record-selection-style-2026-09-15/tokens.css",
+    "sha256": "fbc373833ffc1b7400173af3cd82cd9ba6b7bf2ddded01248bf2c961bcd4ce1e"
+  },
+  "selected_css_actual_sha256": "fbc373833ffc1b7400173af3cd82cd9ba6b7bf2ddded01248bf2c961bcd4ce1e",
+  "manifest_diff_exact": true,
+  "reviewer_runtime_or_tests": false
+}

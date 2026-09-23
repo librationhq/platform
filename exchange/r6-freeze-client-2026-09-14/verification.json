@@ -1,0 +1,33 @@
+{
+  "scope": "T0 off-cliff exchange-only maker verification; no independent approval",
+  "subject": {
+    "candidate.patch": "f2ea6920de554e7c511d080d655cb1fff5ef600419dd4e668d2f6acf8d3487bd",
+    "consumer-only.patch": "7900975312d31de0daf8d7dd4510f5e5e7207df0b57c79e4dadc35762ac482e2",
+    "source-manifest.json": "8845c9413c4fa3c744bc628099710c95638c06bd8d2c3c13a6dd4b6f86faa5a4"
+  },
+  "runtime": "Node22.23.2 / Vitest4.1.10",
+  "counts": {
+    "freezeReview.test.ts": 75,
+    "ConsoleShell.test.tsx": 16,
+    "ReviewConfirm.test.tsx": 18,
+    "CampusSends.test.tsx": 50
+  },
+  "total": 159,
+  "vitest_exit": 0,
+  "typescript_exit": 0,
+  "typescript_diagnostics": 0,
+  "read_only_hash_verification_pending": false,
+  "captures": {
+    "red-baseline.txt": "8a4b74548da81c379f0f68cd523abaaf3eff09f1a0d14ea30030917a5c3e60fc",
+    "final-tests.txt": "34eb98ac30c16837ef8739a12368e6d0691fb795ff41a06a0056a107d9ae4ca2",
+    "types-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reconstruction.txt": "f078d2c235f707e39bd64bb3430b758a944c5b5d8d5e13e435eab84c2cf7aeb7"
+  },
+  "limits": [
+    "Mocked fetch/jsdom, no own real browser or AT",
+    "No own server/database execution",
+    "No full oracle, gate, source/schema enactment or landing",
+    "No durable parent-navigation reconciliation",
+    "Unratified C1-C4 consequential candidates; routine copy awaiting independent classification"
+  ]
+}

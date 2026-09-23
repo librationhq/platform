@@ -1,0 +1,576 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/confession.py
++++ exchange/confession-origin-owner-composition-2026-09-19/confession.py
+@@ -65,7 +65,9 @@
+     Audience, Recipient, dedupe, seal_assessment)
+ from packages.spine.notify.compose import (
+     URGENCY_FLOOR, compose_notice, record_approval)
+-from packages.spine.notify.freeze import _refuse_under_freeze
++from packages.spine.notify.freeze import _refuse_under_freeze, lock_correction_freeze
++from packages.spine.correction_origin import (
++    locked_source, source_context, read_captured, validate_captured, validate_event)
+ from packages.spine.reasons import has_visible_character
+ from packages.spine.tenancy import (
+     TenantContextError, assert_session_tenant, tenant_transaction)
+@@ -93,14 +95,36 @@
+ #: is where the reading was declared and where a reader of C1b looks first.
+ 
+ 
++def _refuse_unimplemented_g4(parent):
++    # Prior state is known; whether a dispatched audience exists is not proved
++    # here. Keep this branch unavailable until its governed G4 selection exists.
++    if parent[0] == 'reopened_for_correction' and parent[4] == 'closed_not_campus':
++        raise ValueError('Correction sending after a not-campus closure is not available through this path.')
++
++
++
+ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
++                             corrected_notice_id: str,
++                             harmed_recipients: list[str]) -> str:
++    """Capture one exact source and distinct named harmed set atomically.
++
++    This same-card constructor does not establish outsider-expansion authority,
++    reopen a terminal card, or infer a historical source after withdrawal.
++    """
++    with conn.transaction():
++        return _mint_correction_audience(conn, tenant_id=tenant_id, card_id=card_id,
++            corrected_notice_id=corrected_notice_id, harmed_recipients=harmed_recipients)
++
++
++
++def _mint_correction_audience(conn, *, tenant_id: str, card_id: str,
+                              corrected_notice_id: str,
+                              harmed_recipients) -> str:
+     """Seal the NAMED harmed people into an `impact_snapshot`, against the
+     corrected notice's own signed release. Returns the snapshot_id.
+ 
+     `harmed_recipients` are the member refs the human named in the correction
+-    — the authority for this audience. They are deduped (one person named
++    — this alone does not ratify outsider expansion. They are deduped (one person named
+     twice is one recipient). Refuses if none are named, if the corrected
+     notice has no approved snapshot, or if any named-harmed member has no
+     resolvable membership.
+@@ -116,47 +140,19 @@
+             "named")
+ 
+     with conn.cursor() as cur:
+-        # ~~"The reads below rely on RLS to scope to this tenant; an unset
+-        # GUC would return ZERO rows and read as 'the notice was never
+-        # signed'."~~ — RETIRED 2026-08-25 (the census arc): this path's
+-        # connection is `_conn()`'s `postgres` — rolsuper/rolbypassrls,
+-        # measured and recorded in ratified retire-form at
+-        # `api/console_api.py:236-238` — so RLS does not bind here and an
+-        # unset GUC zeroes nothing. The reads below carry their own
+-        # `WHERE n.tenant_id = %s`, so the real failure is the OTHER one:
+-        # the read SUCCEEDS against whatever tenant this work was handed,
+-        # full and valid-looking. This guard is the only belt — it proves
+-        # the session may see the tenant BEFORE any row is read. Fail loud
+-        # on the missing context (the `resolve_people` idiom); never sign
+-        # a confession into a campus nobody granted.
+-        assert_session_tenant(cur, tenant_id)
+-
+-        # ① THE CORRECTED NOTICE → ITS APPROVED SNAPSHOT. The join walks
+-        #    notice → approval → the snapshot the human actually signed
+-        #    (`send.py`'s own resolution: `a.artifact->>'snapshot_id'`). A
+-        #    DRAFT notice has a NULL `approval_id` and joins to nothing —
+-        #    which is the refusal, not an error. `n.card_id = %s` keeps the
+-        #    confession and the guidance it corrects on ONE card.
+-        cur.execute(
+-            "SELECT s.graph_release_ref, s.criteria_version, "
+-            "       s.threshold_versions "
+-            "FROM spine.notices n "
+-            "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+-            "  AND a.approval_id = n.approval_id "
+-            "JOIN spine.impact_snapshots s "
+-            "  ON s.tenant_id = n.tenant_id "
+-            "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+-            "WHERE n.tenant_id = %s AND n.notice_id = %s AND n.card_id = %s",
+-            (tenant_id, corrected_notice_id, card_id))
+-        signed = cur.fetchone()
+-        if signed is None:
+-            raise ValueError(
+-                f"corrected notice {corrected_notice_id!r} has no approved "
+-                "impact snapshot on this card: a confession is sealed "
+-                "against the exact graph release whose guidance harmed, and "
+-                "guidance no named human approved was never signed to "
+-                "confess against")
+-        release_id, criteria_version, sealed_thresholds = signed
++        notice, _, parent = locked_source(cur, tenant_id=tenant_id, card_id=card_id,
++                                          notice_id=corrected_notice_id)
++        _refuse_unimplemented_g4(parent)
++        if notice[1] is None:
++            raise ValueError("the corrected notice has no approved impact snapshot on this card")
++        source_snapshot, source = source_context(cur, tenant_id=tenant_id,
++                                                card_id=card_id, approval_id=notice[1])
++        if notice[3] != source[3]:
++            raise ValueError("The correction source notice and snapshot have different lineages.")
++        release_id, criteria_version, sealed_thresholds = source[:3]
++        captured = dict(source_notice_id=str(UUID(str(corrected_notice_id))),
++                        source_approval_id=str(notice[1]), source_snapshot_id=source_snapshot,
++                        source_audience_idx=notice[0])
+ 
+         # ② EACH NAMED-HARMED MEMBER → THEIR REAL MEMBERSHIP ROW(S). Queried
+         #    by member (the human named PEOPLE), not by entity, and limited
+@@ -232,344 +228,76 @@
+     return seal_assessment(conn, audience=audience,
+                            criteria_version=criteria_version,
+                            registry_thresholds=registry_thresholds,
+-                           harm_correction=True)
++                           harm_correction=True, correction_origin=captured)
++
+ 
+ 
+ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
+                                    confession_snapshot_id: str,
+                                    approver_ref: str, reason: str,
+                                    urgency: str = "urgent",
+-                                   correction_event_id: str | None = None
+-                                   ) -> str:
+-    """PIECE C1b — bind the confession's re-notify to EXACTLY its own sealed
+-    audience. Composes the notice on a FRESH slot and lets the correction's
+-    human approve it; returns the confession notice_id.
+-
+-    **THE APPROVER IS THE CORRECTION'S HUMAN — NOT A SECOND CEREMONY.** A
+-    confession's authority is the person who NAMED the harm in
+-    `correction.issued`. C1's wiring passes that actor here as `approver_ref`,
+-    and it is also the notice's `owner_ref` — the accountable name §5.6's
+-    triad hangs the re-notify on. No fresh sign-off is invented.
+-
+-    **THE URGENCY CLASS HAS A FLOOR, NOT A FIXED VALUE.** Canon
+-    (ARCHITECTURE.md:636-641; 0075) says a harm_correction *"is
+-    urgency-classed at issuance with a safety FLOOR"*. `URGENCY_FLOOR`
+-    above states the reading — `urgent` is the floor, `critical` passes,
+-    `routine`/`elevated`/`None` are refused — and states that it IS a
+-    reading, because canon names a floor and never names the class. The
+-    default stays `urgent`, which is the floor and the overwhelmingly
+-    common case; a confession about something worse can now say so.
+-    The never-held/parallel DELIVERY rides separately on the notice's own
+-    `safety_adjacent` AND `harm_correction` columns through piece A's
+-    `plan_channels`; the class is the notice's RECORDED fact, and it
+-    independently overrides the window.
+-
+-    **UNDER AN ACTIVE SEND-FREEZE THIS REFUSES (ARCHITECTURE.md:695-698).**
+-    Canon: the kill switch blocks new campaigns and *"a correction of an
+-    active notice's content stays available (floor 1) — BUT under an active
+-    send-freeze a correction requires two-person approval (E9.3-class),
+-    because the freeze exists precisely for the compromised-approver /
+-    channel-hijack case the single-approver carve-out would otherwise
+-    re-open."* This function approves on ONE human's authority. The
+-    two-person ceremony is UNBUILT, so under a live freeze the honest act is
+-    to refuse and NAME the missing ceremony — pilot posture: refuse now,
+-    build after. Composing anyway would be the exact carve-out canon says
+-    the freeze exists to close. **The switch is read TWICE — on entry and
+-    again immediately before COMMIT** — because one read at the top is
+-    check-then-act, and a freeze thrown mid-act would otherwise leave the
+-    forbidden artifact committed, waiting for the thaw. The pre-commit
+-    re-check says what that closes and the one window it does not.
+-    **"TWICE" IS NOW THREE TIMES ON THIS PATH, AND THE MIDDLE ONE IS NOT
+-    THIS FUNCTION'S (the cure-3 door's F2).** `record_approval` reads the
+-    switch itself whenever the notice is a harm_correction, because this
+-    function's check guarded a PATH while the forbidden artifact is minted
+-    by the ACT — `compose_notice(harm_correction=True)` + `record_approval`
+-    never came through here at all. On THIS path that middle read lands
+-    between the two below, so it now catches the mid-act throw first; the
+-    pre-commit re-check still owns the window AFTER the approval row lands
+-    and before COMMIT, and carries its own witness rather than borrowing
+-    the mid-act one (a guard that lands earlier silently steals the older
+-    guard's proof).
+-
+-    **THE LOAD-BEARING GUARD — THE REASON THIS FUNCTION EXISTS AT ALL.**
+-    `record_approval` DERIVES the newest `impact_snapshot` OF THIS NOTICE'S
+-    LINEAGE (it deleted its `snapshot_id=` param because a parameter that
+-    can only be used to show an approver one card's evidence and bind
+-    another's audience is not a parameter). Since 0086 an ordinary
+-    reassessment can no longer displace a confession — that whole class is
+-    cured in the schema, not here. What is left is real and smaller: a
+-    SECOND CONFESSION sealing on this card between C1a and this approval is
+-    still newer IN THIS LINEAGE, and binding it would confess to a different
+-    set of harmed people. So after approving we ASSERT the approval bound
+-    exactly `confession_snapshot_id`; if not we REFUSE and the whole act
+-    rolls back — compose + approve are ONE transaction. A confession that
+-    bound the wrong audience is a FALSE confession, worse than none.
+-
+-    **`correction_event_id` IS PROVENANCE, AND ONLY THE WIRING HAS IT
+-    (0087).** When a sealed `correction.issued` drove this act, C1c passes
+-    its event id and this function records it ON ITS OWN DRAFT — the
+-    structural key that makes one correction confessable ONCE (C1c's
+-    double-arm guard) and lets `confession_reach` READ the tie-back
+-    instead of deriving one. It is keyword-only and defaults to `None`, so
+-    every direct caller is unchanged and its confession honestly records
+-    no correction: none drove it.
+-
+-    **WHAT THIS PIECE DOES NOT DO — THE SEAMS IT CARRIES, NAMED SO THEY
+-    ARE OWED RATHER THAN FORGOTTEN:**
+-
+-      * **C1c MUST MINT THROUGH THIS FUNCTION — THE BIND PROOF LIVES
+-        NOWHERE ELSE (door 4's F3: the docket the fence points at, now
+-        actually carried here).** The identity fence proves the bind
+-        only for notices minted here: dispatch cannot tell mints apart,
+-        because the row does not record which act made it. Direct
+-        composition (`compose_notice(harm_correction=True)` +
+-        `record_approval`) carries the floor, the freeze, and the
+-        reassess refusal — but NOT the proof that the approval bound
+-        THIS confession's own snapshot. A C1c that composes directly
+-        builds on an unproven bind.
+-      * **THE FLOOR, THE LINEAGE FLAG AND THE CORRECTION KEY ARE
+-        PYTHON-SIDE LAW ON MUTABLE ROWS.** `notices.urgency` and
+-        `notices.harm_correction` carry no DML guard at rest (unlike
+-        `impact_snapshots.harm_correction`, immutable by trigger): a
+-        raw UPDATE can sink an approved confession below the floor or
+-        strip its lineage, and nothing refuses it. **`notices.
+-        correction_event_id` is now the THIRD column on that list and
+-        the gravest of them** — since 0087 it is what C1c's double-arm
+-        guard READS and what its advisory lease is KEYED on, so a bare
+-        UPDATE clearing it re-opens the double-confession (the harmed
+-        person texted twice past their STOP) and erases the tie-back
+-        `confession_reach` reports, in one statement, with nothing
+-        refusing. Schema teeth are a future migration's to seat; until
+-        then the constructors are the floor's only home, and every
+-        reader of these columns inherits that ceiling.
+-
+-      * **`expiry` IS NULL HERE, AND THE CLAIM THAT USED TO SIT IN THIS
+-        BULLET WAS FALSE.** It said `0006`'s `expiry_in_flight` CHECK
+-        means this notice *"CANNOT reach a live state until something
+-        sets it — the database enforces the gap"*. It does not: the
+-        dispatch move in `send.py` writes
+-        `expiry = COALESCE(expiry, now() + interval '7 days')`, so the
+-        notice reaches `notice_active` carrying a default NOBODY CHOSE,
+-        and the CHECK is satisfied by exactly the value the sentence
+-        promised could not exist. That 7-day seed is already the
+-        founder's to rule — **fork D6, surfaced and PENDING** — so it is
+-        cited here rather than changed here, and `send.py` is left alone.
+-        What is true: owner and approval are seated by this function,
+-        expiry is not; C1c may set an EXPLICIT expiry before flight, and
+-        until it does the confession flies on D6's unratified default
+-        like every other notice.
+-      * **THE TERMINAL-REFUSAL RETRY DOOR, AND IT IS NOW A REAL DOOR.**
+-        Every refusal below rolls the WHOLE act back, notice included, so
+-        there is nothing to retry in place: the path forward is to mint a
+-        fresh audience through C1a and call this again. **That path used
+-        to strand whatever it retried past** — a bare C1a mint became the
+-        newest of the confession lineage and the dispatch fence refused
+-        the ALREADY-APPROVED confession forever (the C1b re-door's P1).
+-        The fence now verifies a confession's signed seal by IDENTITY
+-        rather than recency (`dispatch.py`'s category-error chapter), so
+-        minting again strands nothing: the prescription in this bullet
+-        and the machinery under it finally agree. The C1a snapshot left
+-        behind is an UNAPPROVED assessment in an INSERT-only table — a
+-        sealed record of a computation that happened, not a false record
+-        of a confession that did not. Nothing reads an unapproved
+-        snapshot, and nothing may delete one.
+-      * **A CONFESSION NOTICE MUST NEVER BE FED TO `reassess.py`.** That
+-        path re-runs the §5.5 GRAPH WALK and seals an ORDINARY snapshot,
+-        while a confession's audience is NAMED and never computed — so a
+-        reassessment would diff a graph answer against a human's naming
+-        and, on `retouch`, strip the confession's approval. ~~No caller
+-        does it and no guard stops it; the class-check belongs with C1c's
+-        lifecycle work, and it is named rather than half-built.~~
+-        **STRUCK, AND THE GUARD BUILT (the cure-3 door's F1).** A door
+-        drove this bullet end to end — approved confession → reassess →
+-        machine CAS out of `approved` → re-approval binding a SIBLING's
+-        snapshot — so the record ended up saying a named human confessed
+-        to people they never named. A law written in a docstring and
+-        deferred to a later piece is not a law, and this one was one
+-        function call away from a false confession the whole time.
+-        `reassess_notice` now REFUSES a harm_correction notice by name,
+-        before it computes anything (its own header carries the chapter).
++                                   correction_event_id: str | None = None) -> str:
++    """Approve the requested correction snapshot on its lawful obligation anchor.
++
++    Reopened cards reuse their exact ended source obligation. The existing
++    incomplete-protect path keeps a fresh unserved slot. Neither path reopens,
++    resets protect, ratifies outsiders, or supplies two-person freeze authority.
++    Approval still derives newest lineage and must bind the requested snapshot.
++    Direct C1b retains nullable correction-event provenance (0087).
+     """
+     if urgency not in URGENCY_FLOOR:
+-        # Refused BEFORE the transaction opens, so a below-floor call
+-        # persists nothing at all. `None` lands here too: "unclassified"
+-        # is a claim nobody made about a class we KNOW.
+-        # **THE REASON USED TO NAME A MECHANIC THAT DOES NOT EXIST.** It
+-        # said a below-floor confession *"would be a notice the
+-        # quiet-hours window is allowed to hold"* — false since Q-32 was
+-        # ruled: `cascade.py` seats `elevated` in `OVERRIDES_QUIET`, and
+-        # a confession is never held on ANY class anyway (the row's
+-        # `harm_correction` + `safety_adjacent` carry that into
+-        # `plan_channels`). The refusal is the SAFETY FLOOR itself — a
+-        # reading of ARCHITECTURE.md:636-641 about how a confession is
+-        # CLASSED — not a delivery consequence, and a guard that argues
+-        # from a mechanic it does not have teaches the next reader a law
+-        # the code has not got.
+-        raise ValueError(
+-            f"urgency {urgency!r} is below the harm_correction safety "
+-            f"FLOOR {URGENCY_FLOOR}: canon (ARCHITECTURE.md:636-641) has a "
+-            f"correction of guidance that harmed a person urgency-classed "
+-            f"at issuance WITH A SAFETY FLOOR, and the class is the "
+-            f"notice's own permanent record of how grave this was. "
+-            f"Recording a confession below the safety line would be a "
+-            f"false record of that judgement — the refusal is the floor, "
+-            f"not a claim about when the notice would go out (a "
+-            f"confession is never held, whatever its class)")
++        raise ValueError(f"urgency {urgency!r} is below the harm_correction safety FLOOR {URGENCY_FLOOR}")
+     with conn.transaction():
+         with conn.cursor() as cur:
+-            # ~~"An unset tenant GUC would hide every existing audience
+-            # under RLS and read as 'slot 0 is free'"~~ — RETIRED
+-            # 2026-08-25 (the census arc): RLS does not bind on this
+-            # `postgres` path (`api/console_api.py:236-238`), and the MAX
+-            # read below carries `WHERE tenant_id = %s AND card_id = %s`,
+-            # so the slot arithmetic is right-campus regardless. What this
+-            # guard stops is a session with NO AUTHORITY over the campus
+-            # minting audiences into it — fail loud on the missing context
+-            # (mint_correction_audience's own reasoning); never seat an
+-            # audience nobody granted.
+             assert_session_tenant(cur, tenant_id)
++            captured, context = read_captured(cur, tenant_id=tenant_id, card_id=card_id,
++                                              snapshot_id=confession_snapshot_id)
++            notice, audience, parent = locked_source(cur, tenant_id=tenant_id, card_id=card_id,
++                                                      notice_id=captured['source_notice_id'])
++            _refuse_unimplemented_g4(parent)
++            from packages.spine.criteria.people import assert_active_card
++            assert_active_card(cur, tenant_id, card_id)
++            validate_captured(cur, tenant_id=tenant_id, card_id=card_id,
++                              captured=captured, context=context, notice=notice)
++            lock_correction_freeze(cur, tenant_id)
+             _refuse_under_freeze(cur, tenant_id, composed=False)
+-            # A FRESH slot, never the harming notice's (slot 0). The
+-            # `impact_snapshots` audience is CARD-scoped, so the slot does
+-            # not change what `record_approval` binds — but a confession on
+-            # the harming notice's own audience would read as a second notice
+-            # on that same audience, which it is not. Next idx above every
+-            # audience this card already carries.
+-            cur.execute(
+-                "SELECT COALESCE(MAX(audience_idx), -1) + 1 "
+-                "FROM spine.audiences WHERE tenant_id = %s AND card_id = %s",
+-                (tenant_id, card_id))
+-            audience_idx = cur.fetchone()[0]
+-            # `notices.audience_idx` is an FK into `spine.audiences`; seat the
+-            # slot before composing, the same seat `assess_and_draft` makes
+-            # for slot 0. MAX+1 is fresh by construction, so a plain INSERT.
+-            # ponytail: no ON CONFLICT — a concurrent second confession
+-            # racing the same idx BLOCKS on the first transaction's lock and
+-            # THEN aborts this one if that transaction committed (door P3-3;
+-            # PostgreSQL's unique-index wait, not an immediate error). The
+-            # earlier note said "hits the PK and aborts", which skipped the
+-            # WAIT — a caller reading it would expect a fast refusal and get
+-            # a stall for as long as the other confession takes. Either way
+-            # the outcome is a loud refusal, never a silently reused slot.
+-            cur.execute(
+-                "INSERT INTO spine.audiences (tenant_id, card_id, "
+-                "audience_idx) VALUES (%s, %s, %s)",
+-                (tenant_id, card_id, audience_idx))
+-
+-        notice_id = compose_notice(
+-            conn, tenant_id=tenant_id, card_id=card_id,
+-            audience_idx=audience_idx, owner_ref=approver_ref,
+-            # **NO ENTITY, AND THAT IS A FACT ABOUT A CONFESSION RATHER
+-            # THAN A GAP (D-086 piece 1).** This act mints its audience
+-            # from a HUMAN NAMING THE HARMED — `harmed` above is member
+-            # refs, not places — so there is no resolved entity anywhere
+-            # in this transaction. The correction templates declare
+-            # `{campus}` alone and no `{place}` for exactly that reason:
+-            # a place slot here could only ever be filled by the machine
+-            # inventing one, and `select_and_fill` refuses an empty list
+-            # the moment a template asks for a place. Whether a
+-            # correction SHOULD name the place its original named is the
+-            # founder's, and it is A45's flag F-A45-3 rather than a
+-            # guess —
+-            # the honest source would be the harming notice's own frozen
+-            # `template_slots`, which is a read this act does not make.
+-            entities=[],
+-            urgency=urgency, safety_adjacent=True,
+-            # 0086: the notice DECLARES its lineage. This is what makes
+-            # `record_approval` below bind the confession's audience rather
+-            # than the card's newest anything, and what carries the
+-            # never-held/never-staggered law into `send.py` off the ROW.
+-            harm_correction=True)
+-
++            if correction_event_id is not None:
++                validate_event(cur, tenant_id=tenant_id, card_id=card_id,
++                    event_id=correction_event_id, captured=captured,
++                    snapshot_id=confession_snapshot_id, actor=approver_ref, reason=reason)
++            if parent[0] == 'reopened_for_correction':
++                if audience[0] not in ('served', 'discharged') or notice[2] not in ('notice_resolved', 'expired', 'withdrawn'):
++                    raise ValueError('A reopened correction requires its exact ended source obligation and notice.')
++                audience_idx = captured['source_audience_idx']
++            else:
++                if parent[2] == 'protect_complete':
++                    raise ValueError('A completed protect track cannot acquire a fresh unserved correction obligation.')
++                cur.execute('SELECT COALESCE(MAX(audience_idx)::bigint,-1)+1 FROM spine.audiences '
++                            'WHERE tenant_id=%s AND card_id=%s', (tenant_id, card_id))
++                audience_idx = cur.fetchone()[0]
++                if audience_idx >= 2**31:
++                    raise ValueError('No next signed SQL audience index is available.')
++                cur.execute('INSERT INTO spine.audiences(tenant_id,card_id,audience_idx) '
++                            'VALUES(%s,%s,%s)', (tenant_id, card_id, audience_idx))
++        notice_id = compose_notice(conn, tenant_id=tenant_id, card_id=card_id,
++            audience_idx=audience_idx, owner_ref=approver_ref, entities=[], urgency=urgency,
++            safety_adjacent=True, harm_correction=True)
+         if correction_event_id is not None:
+-            # 0087 — WHICH correction this confession is, recorded on the
+-            # draft it belongs to, inside the same transaction that
+-            # composes and approves it: a confession that flew without its
+-            # key would be exactly the un-keyed row the guard cannot see.
+-            # An UPDATE rather than a `compose_notice` parameter, because
+-            # this is the CONFESSION's provenance and `compose_notice` is
+-            # the constructor every ordinary notice in the system goes
+-            # through.
+             with conn.cursor() as cur:
+-                cur.execute(
+-                    "UPDATE spine.notices SET correction_event_id = %s "
+-                    "WHERE tenant_id = %s AND notice_id = %s",
+-                    (correction_event_id, tenant_id, notice_id))
+-
+-        # The correction's human signs — `record_approval` derives + binds
+-        # the newest snapshot OF THIS NOTICE'S LINEAGE and seals THIS person
+-        # in notice.approved.
++                cur.execute('UPDATE spine.notices SET correction_event_id=%s '
++                            'WHERE tenant_id=%s AND notice_id=%s',
++                            (correction_event_id, tenant_id, notice_id))
+         record_approval(conn, tenant_id=tenant_id, notice_id=notice_id,
+                         approver_ref=approver_ref, reason=reason)
+-
+-        # THE GUARD: read the snapshot the approval ACTUALLY BOUND and demand
+-        # it is the confession's.
+         with conn.cursor() as cur:
+             bound = _bound_snapshot_id(cur, tenant_id, notice_id)
+-        if bound is None:
+-            # **A MISSING ROW IS NOT A MATCH (door P3-4) — AND THIS BRANCH
+-            # IS UNREACHABLE TODAY, measured: a sabotage replacing it with
+-            # `if False:` leaves the suite green.** Said rather than left
+-            # to read as a live guard. The read it replaces was
+-            # `cur.fetchone()[0]`, which raises `TypeError` on no row — an
+-            # untyped crash out of the one guard whose entire job is a
+-            # NAMED refusal, and a caller's `except ValueError` would not
+-            # catch it. Nothing can produce the no-row case from here
+-            # (the approval was recorded in this same transaction three
+-            # lines up), which is precisely why the shape must be a
+-            # refusal rather than an assumption: the helper's `None`
+-            # return IS reachable and IS witnessed
+-            # (`test_the_guard_reads_the_BOUND_snapshot_never_a_RE_DERIVATION`
+-            # asks it for a card with no notice), so the value exists and
+-            # this is where it must not be mistaken for a match.
+-            raise ValueError(
+-                f"the confession's notice {notice_id!r} carries no readable "
+-                "approval immediately after being approved: refusing to "
+-                "confirm a binding that cannot be read")
+-        if bound != str(confession_snapshot_id):
+-            raise ValueError(
+-                f"the confession's approval bound snapshot {bound!r}, not the "
+-                f"confession's own {str(confession_snapshot_id)!r}: a newer "
+-                "snapshot IN THIS LINEAGE — another confession — sealed on "
+-                "this card between the confession's seal (C1a) and this "
+-                "approval, and `record_approval` binds the NEWEST of the "
+-                "lineage, so this approval would confess to a different set "
+-                "of harmed people. Refusing and rolling the whole re-notify "
+-                "back: a confession that bound the wrong audience is a FALSE "
+-                "confession, worse than none")
+-        # ── THE FREEZE, RE-READ IMMEDIATELY BEFORE COMMIT ──
+-        # **THE FIRST READ WAS CHECK-THEN-ACT, WHICH §5.7 ALREADY NAMES:
+-        # *"checks without a fence are a race, not a lock."*** A freeze
+-        # committing between the read at the top of this transaction and
+-        # this COMMIT let a SINGLE-APPROVER confession land — blocked at
+-        # the wire, but the forbidden artifact EXISTS: approved, permanent
+-        # (`approvals` is INSERT-only) and ready to fly the moment the
+-        # freeze lifts, on exactly the one signature the freeze was thrown
+-        # to distrust.
+-        # **`FOR SHARE` ON THE TWO SWITCH ROWS WAS THE FIRST CURE AND IT
+-        # DOES NOT HOLD — MEASURED AGAINST `set_freeze`'S ACTUAL WRITES.**
+-        # The platform leg is an UPDATE of a row that always exists, so a
+-        # share lock would serialize it; the CAMPUS leg is an `INSERT …
+-        # ON CONFLICT`, and `freeze.py` says in words that *"a campus's
+-        # first row lands only on its first throw"* — so on the throw that
+-        # matters most there is no row to lock, and a lock clause taken
+-        # over zero rows is a lock over nothing. (It would also make the
+-        # gravest switch in the system WAIT on a confession, which is the
+-        # wrong way round.) So the honest shape is check-then-act closed
+-        # by RE-CHECK-then-refuse: the same read, at READ COMMITTED, which
+-        # takes a fresh snapshot per statement and therefore SEES the
+-        # freeze that committed since. Everything above rolls back with
+-        # this refusal — the whole act or none of it.
+-        # **THE RESIDUAL, NAMED:** a freeze committing between this
+-        # statement and the COMMIT itself still lands after a lawful
+-        # confession. That window is the transaction's own commit, not a
+-        # composition and an approval; and the wire refuses it anyway
+-        # (`current_epoch` reads the same switches). Closing it needs
+-        # SERIALIZABLE or an advisory lock `set_freeze` also takes —
+-        # neither is this piece's to introduce alone.
+-        with conn.cursor() as cur:
++            if bound is None or UUID(bound) != UUID(str(confession_snapshot_id)):
++                raise ValueError(f"The confession's approval bound {bound!r}, not its own requested snapshot "
++                                 f"{str(confession_snapshot_id)!r}; a newer snapshot in this lineage "
++                                 "requires a fresh correcting act.")
+             _refuse_under_freeze(cur, tenant_id, composed=True)
+         return notice_id
++
+ 
+ 
+ #: ONE CONFESSION AT A TIME **INSIDE THIS PROCESS** — the leg the database
+@@ -1297,8 +1025,7 @@
+             f"ALREADY been confessed by notice(s) "
+             f"{[f'{n} ({s})' for n, s in confessed]}: one sealed correction "
+             "is confessed ONCE. A second arming would send the people we "
+-            "harmed the same apology twice — past their own STOP, because a "
+-            "confession carries the emergency carve-out — and would leave "
++            "harmed the same apology twice — and would leave "
+             "'did we tell that person?' with two tallies and no record. If "
+             "the harmed set or the words were wrong, that is a NEW "
+             "correction a named human seals, not a second flight of this "
+--- packages/spine/criteria/people.py
++++ exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py
+@@ -950,7 +950,7 @@
+ 
+ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
+                     registry_thresholds: dict,
+-                    harm_correction: bool = False) -> str:
++                    harm_correction: bool = False, correction_origin: dict | None = None) -> str:
+     """§5.5 step 6 — *"Snapshot everything — criteria version, graph
+     release, memberships-as-of — into `impact.assessed`."*
+ 
+@@ -992,6 +992,10 @@
+     One transaction: the snapshot row and its seal land together or
+     neither does (§5.7, the idiom `route/apply.py` established).
+     """
++    from packages.spine.correction_origin import origin, lock_lineages
++    captured = origin(correction_origin) if correction_origin is not None else None
++    if captured is not None and not harm_correction:
++        raise ValueError('An ordinary assessment cannot carry correction origin.')
+     import hashlib
+     import json
+     if audience.people is None:
+@@ -1191,6 +1195,8 @@
+     with conn.transaction():
+         with conn.cursor() as cur:
+             assert_session_tenant(cur, audience.tenant_id)
++            if captured is not None:
++                lock_lineages(cur, audience.tenant_id, audience.card_id)
+             # Approval derives newest while holding this same lineage lock.
+             # Row-locking an existing snapshot cannot exclude a new INSERT.
+             lock_lineage(cur, tenant_id=audience.tenant_id,
+@@ -1220,12 +1226,15 @@
+                 "threshold_versions, recipient_count, inclusion_traces, "
+                 # 0086's LINEAGE marker, sealed with the row because the
+                 # row can never be told anything afterwards.
+-                "harm_correction) "
+-                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
++                "harm_correction,correction_source_notice_id,correction_source_approval_id, "
++                "correction_source_snapshot_id,correction_source_audience_idx) "
++                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
+                 (audience.tenant_id, audience.card_id, criteria_version,
+                  audience.release_id, digest, json.dumps(thresholds),
+                  len(audience.people), json.dumps(traces),
+-                 bool(harm_correction)))
++                 bool(harm_correction),
++                 *(captured[key] if captured is not None else None for key in
++                   ("source_notice_id", "source_approval_id", "source_snapshot_id", "source_audience_idx"))))
+             snapshot_id = str(cur.fetchone()[0])
+             # **EVERY WAY THE ANSWER IS SHORT RIDES IN THE SEAL.** §5.5
+             # makes each of these a VISIBLE narrowing; a seal that
+@@ -1236,6 +1245,8 @@
+                 "literal, payload) VALUES (%s,%s,'impact.assessed',%s)",
+                 (audience.tenant_id, audience.card_id, json.dumps({
+                     "snapshot_id": snapshot_id,
++                    **({"correction_origin": {"format": "correction-source/v1", **captured}}
++                       if captured is not None else {}),
+                     "recipient_count": len(audience.people),
+                     "criteria_version": criteria_version,
+                     "graph_release_ref": audience.release_id,

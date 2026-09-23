@@ -1,0 +1,57 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker=4294; discovery=default; compatibility=True
+test_current_direct_correction_constructor_conflicts_with_reopened_i1 (test_terminal_holds.CorrectionDependency.test_current_direct_correction_constructor_conflicts_with_reopened_i1) ... ok
+test_approval_over_terminal_refuses_at_commit_without_success_receipt (test_terminal_holds.NoticeLocks.test_approval_over_terminal_refuses_at_commit_without_success_receipt) ... ok
+test_new_parent_gate_precedes_approval_and_refusal_cookie_check (test_terminal_holds.NoticeLocks.test_new_parent_gate_precedes_approval_and_refusal_cookie_check) ... ok
+test_new_parent_state_is_bound_for_both_notice_acts (test_terminal_holds.NoticeLocks.test_new_parent_state_is_bound_for_both_notice_acts) ... ok
+test_terminal_refusal_still_available_without_new_approval_prerequisite (test_terminal_holds.NoticeLocks.test_terminal_refusal_still_available_without_new_approval_prerequisite) ... ok
+test_changed_parent_axes_invalidate_old_holds_review (test_terminal_holds.ReviewLocks.test_changed_parent_axes_invalidate_old_holds_review) ... ok
+test_new_parent_wait_precedes_holds_session_check (test_terminal_holds.ReviewLocks.test_new_parent_wait_precedes_holds_session_check) ... ok
+setUpClass (test_terminal_holds.Storage) ... ERROR
+setUpClass (packages.spine.tests.test_holds_review.HoldsReview) ... ERROR
+setUpClass (packages.spine.tests.test_notice_action_review.NoticeActionReview) ... ERROR
+
+======================================================================
+ERROR: setUpClass (test_terminal_holds.Storage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_console_holds.py", line 168, in setUpClass
+    db_util.start_db()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/v2/run.py", line 30, in start
+    assert not active[0],'A previous class fixture remained active'
+           ^^^^^^^^^^^^^
+AssertionError: A previous class fixture remained active
+
+======================================================================
+ERROR: setUpClass (packages.spine.tests.test_holds_review.HoldsReview)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_console_holds.py", line 168, in setUpClass
+    db_util.start_db()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/v2/run.py", line 30, in start
+    assert not active[0],'A previous class fixture remained active'
+           ^^^^^^^^^^^^^
+AssertionError: A previous class fixture remained active
+
+======================================================================
+ERROR: setUpClass (packages.spine.tests.test_notice_action_review.NoticeActionReview)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_approval_review.py", line 35, in setUpClass
+    db_util.start_db()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/v2/run.py", line 30, in start
+    assert not active[0],'A previous class fixture remained active'
+           ^^^^^^^^^^^^^
+AssertionError: A previous class fixture remained active
+
+----------------------------------------------------------------------
+Ran 7 tests in 50.537s
+
+FAILED (errors=3)
+Owned worker absent after label-checked cleanup.
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/v2/run.py", line 58, in <module>
+    assert not active[0] and events==['start','stop']*(6 if a.compatibility else 4),events
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ['start', 'stop', 'start', 'stop', 'start']

@@ -1,0 +1,30 @@
+--- original/web/src/MemberReport.test.tsx
++++ layout-cure/web/src/MemberReport.test.tsx
+@@ -33,6 +33,7 @@
+   render(<MemberReport owner={owner} />)
+   await screen.findByText('Reporting without a verified member session.')
+   expect(screen.getByRole('button', { name: 'Send report' })).toBeTruthy()
++  fireEvent.click(screen.getByText('Sign in', { selector: 'summary' }))
+   fireEvent.change(screen.getByLabelText('Member handle'), { target: { value: 'fictional-handle' } })
+   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-password' } })
+   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+--- original/web/src/FocusReviewOne.test.tsx
++++ layout-cure/web/src/FocusReviewOne.test.tsx
+@@ -69,6 +69,7 @@
+   f.input.focus()
+   f.input.setSelectionRange(4, 17, 'backward')
+   fireEvent(window, new Event('focus'))
++  fireEvent.click(screen.getByText('Sign in', { selector: 'summary' }))
+   const temporary = screen.getByLabelText('Member handle')
+   temporary.focus()
+   expect(document.activeElement).toBe(temporary)
+--- original/web/src/ReviewerFailureFocus.test.tsx
++++ layout-cure/web/src/ReviewerFailureFocus.test.tsx
+@@ -58,6 +58,7 @@
+   f.input.focus()
+   f.input.setSelectionRange(2, 14, 'backward')
+   fireEvent(window, new Event('focus'))
++  fireEvent.click(screen.getByText('Sign in', { selector: 'summary' }))
+   const chosen = screen.getByLabelText('Member handle')
+   chosen.focus()
+   expect(document.activeElement).toBe(chosen)

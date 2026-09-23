@@ -1,0 +1,20 @@
+{
+  "status": "all finite source and patch checks passed",
+  "subject": {
+    "README.md": "c06ac2d99f8f7ef6a3b39efb64af384b7cb731f4e4b0d48564157bd039839faf",
+    "source-manifest.json": "6dfc13885d2c01e6457a41f26afe3b6bbcf74687715214b90e9165d9ed6c7328",
+    "own-delta.patch": "fea9824721f4b593c8c05ef0b7d6eb7a5e7a201b82ebd2bef01c517f3e40b393",
+    "candidate.patch": "23ac1239e7a118e9d0d84a4f7fbe19e855d8a73de9f3796f54f76bc9fb20dae4"
+  },
+  "source_count": 60,
+  "changed_from_predecessor": [
+    "web/src/console/CaseRoom.tsx",
+    "web/src/console/CaseReadFocus.test.tsx"
+  ],
+  "unchanged_inherited": 58,
+  "patch_counts": {
+    "own-delta.patch": 2,
+    "candidate.patch": 56
+  },
+  "backend_and_copy_and_parser_unchanged": true
+}

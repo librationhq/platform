@@ -1,0 +1,7 @@
+# Retained37 valid-claim fixture successor
+
+2026-09-23. Maker `/root/spend_outcome_review`; T0/off-cliff static preparation only. Frozen v6 is preserved and held after independent review identified a real test-preparation defect: the added unknown-dependency subcase omitted U1Relevance's required `emergency_like` and `person_implicating` fields. It would fail model validation before reaching actual dispatch. No runtime result was claimed or obtained.
+
+`test_composition_regression_v7.py` changes only that constructed input to the existing `self.answer()` helper. That established fictional shape explicitly supplies both booleans plus relevance, confidence and rationale; the same helper feeds the real standard wire-response fixture. No expected result, guard, assertion, ID or lost-acknowledgment branch changes. The new subcase still tests correct dependency keys with an unknown UUID and must reach actual `current_binding`, with no attempt, phase, terminal, POST or health mutation.
+
+The source remains exact BINDINGS-v6 with its independent source review. The 48-module/4-empty/154-SQL/37-ID selection, configuration, clocks, instrument limits and all source references remain exact v6. Only the composition test alias changes. The v6 correction narrative and earlier failed evidence remain governing disclosures, except that this successor corrects the invalid test input. Exact preparation and instrument reviews, then actual execution, remain owed. No whole-worker, platform, activation or landing acceptance is implied.

@@ -1,0 +1,12 @@
+{
+  "scope": "Exact strings extracted by AST; no source mutation or prompt execution. Unratified candidates.",
+  "current_prompts_source_sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+  "current_u1_sha256": "dd89b7b21f130abf009d22feefc11635456d573cfe96adcd633687966eeef46b",
+  "candidate_u1_sha256": "3ff26907c7d0d4e9bd48455f84be05b7031770230d2ae4ca64f5c0d5b4322d15",
+  "current_u4_sha256": "a6c5065bd52444c5427f327ae717e4be83da4527feed1963247986e5cd744f87",
+  "candidate_u4_sha256": "3144ab0cdf87f9d16c142f88d12bfee2c7fe70a8a2a2ec21d63d1f696f0c84aa",
+  "u4_added_text": "Also mark a first-person disclosure of self-harm or possible overdose for protected handling.\nThis is not a finding of wrongdoing. It does not authorize you to suppress\nemergency help or choose who may receive the report; those are governed by the\nhandoff and shield machinery.\n",
+  "u4_only_change_is_addition": true,
+  "context_header_sha256": "df52e0161f689d7d846d35830a172deba9c03000ca43e0155e52c7c258a4b35a",
+  "limits": "These are turn/header digests, not a full qualified prompt generation, enacted ratification or compiled schema/renderer. Full snapshot renderer and amendment extraction/pins remain owed."
+}

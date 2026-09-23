@@ -1,0 +1,5 @@
+{
+  "reason": "Reviewer query instrument error: getByText does not combine a paragraph with its nested time element. Captured DOM shows the correct rendered string. Assert the complete Received paragraph textContent instead; expected strings, date inputs and implementation remain unchanged.",
+  "before_sha256": "fb5408491e7f03464499daed17d444fa91d382d2629526ad986b47a03e84c1aa",
+  "after_sha256": "c29fbcd3f7d1bd695a1b4d084c74ee486b33b8a31e2b885744405a4f61bdc221"
+}

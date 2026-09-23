@@ -1,0 +1,86 @@
+--- exchange/understanding-pass-basis-2026-09-19/candidate01/runs.py
++++ exchange/inference-stage-acceptance-2026-09-20/candidate01/runs.py
+@@ -362,7 +362,8 @@
+                 leaves: dict[str, bool] | None = None,
+                 provider: str | None = None,
+                 model_served: str | None = None,
+-                pass_handle=None) -> tuple[str, Any]:
++                pass_handle=None, run_id=None, staging_id=None,
++                result_acceptance_id=None, identity_observation=None) -> tuple[str, Any]:
+     """PARSE the raw model response, then seal it. Returns (run_id, output).
+ 
+     `provider` (0105, D-094) is the `router.PROVIDERS` key the pass's call
+@@ -381,6 +382,12 @@
+     NEVER the requested id copied across, because this row can never be
+     repaired and a guess written once is a guess forever.
+ 
++    Prospective version1 is explicit: a non-NULL result_acceptance_id carries
++    closed model-observation facts and intentionally omits model_served. The
++    historical paragraph above describes version0 only; version1 NULL never
++    claims absence of an echo. Fixed run/event IDs and the association must
++    commit reciprocally under the new unnumbered schema, without backfill.
++
+     **The parse lives HERE, and that is the whole point.** The first
+     version took `output: Any` and its docstring asserted "it is never a
+     raw model response" — which nothing enforced. A door sealed
+@@ -399,6 +406,17 @@
+     """
+     # Prospective owned-transaction entry; precedes this writer's reads/locks.
+     enter_source_write(conn, tenant_id=tenant_id)
++    identity_version = 0
++    identity_body = None
++    if any(v is not None for v in (run_id, staging_id, result_acceptance_id, identity_observation)):
++        from uuid import UUID
++        from inference_stage_completion import IdentityProjection
++        if (not all(type(v) is UUID for v in (run_id, staging_id, result_acceptance_id))
++                or type(identity_observation) is not IdentityProjection or model_served is not None
++                or pass_handle is None):
++            raise ValueError('Versioned stage-result binding is unavailable.')
++        identity_body = identity_observation.wire()
++        identity_version = 1
+     if step not in STEPS:
+         raise ValueError(f"unknown U-step {step!r}")
+     # Import locally: prompts imports report_ref from this module. The pass
+@@ -436,18 +454,18 @@
+     with conn.transaction():
+         with conn.cursor() as cur:
+             cur.execute(
+-                "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
++                "INSERT INTO spine.ai_runs (run_id, tenant_id, card_id, step, "
+                 "model_id, model_version, prompt_hash, input_refs, output, "
+                 "confidence, tokens_in, tokens_out, tokens_estimated, "
+                 "latency_ms, source_refs, "
+-                "provider, model_served, understanding_pass_id) "
+-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+-                "%s, %s, %s, %s, %s) RETURNING run_id",
+-                (tenant_id, card_id, step, model_id, model_version,
++                "provider, model_served, understanding_pass_id, result_acceptance_id, identity_projection_version) "
++                "VALUES (coalesce(%s::uuid,gen_random_uuid()), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
++                "%s, %s, %s, %s, %s, %s, %s) RETURNING run_id",
++                (run_id, tenant_id, card_id, step, model_id, model_version,
+                  prompt_hash(prompt), json.dumps(input_refs),
+                  json.dumps(body), confidence, tokens_in, tokens_out,
+                  tokens_estimated, latency_ms, json.dumps(refs), provider,
+-                 model_served, pass_id))
++                 model_served, pass_id, result_acceptance_id, identity_version))
+             run_id = cur.fetchone()[0]
+             payload = {"step": step, "ai_run_id": str(run_id),
+                        "model": {"id": model_id, "version": model_version},
+@@ -468,8 +486,14 @@
+                        "_actor": {"type": "ai_run", "ref": str(run_id)}}
+             if abstained:
+                 payload["cause"] = output.cause
++            if identity_version == 1:
++                # This explicit new version distinguishes omitted raw identity
++                # from version0's historical NULL-means-no-echo interpretation.
++                payload['identity_projection_version'] = 1
++                payload['model_observation'] = identity_body
++                payload['result_acceptance_id'] = str(result_acceptance_id)
+             cur.execute(
+-                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+-                "literal, payload) VALUES (%s, %s, %s, %s)",
+-                (tenant_id, card_id, LITERALS[abstained], json.dumps(payload)))
++                "INSERT INTO spine.event_staging (staging_id, tenant_id, card_id, "
++                "literal, payload, result_acceptance_id) VALUES (coalesce(%s::uuid,gen_random_uuid()), %s, %s, %s, %s, %s)",
++                (staging_id, tenant_id, card_id, LITERALS[abstained], json.dumps(payload), result_acceptance_id))
+     return str(run_id), output

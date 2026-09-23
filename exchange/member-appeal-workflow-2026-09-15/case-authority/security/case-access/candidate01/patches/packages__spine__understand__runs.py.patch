@@ -1,0 +1,19 @@
+--- packages/spine/understand/runs.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/understand/runs.py
+@@ -38,6 +38,7 @@
+ until it exists** — which costs nothing today, since nothing runs.
+ """
+ from __future__ import annotations
++from appeal_security_fence import enter_source_write
+ 
+ import hashlib
+ import json
+@@ -395,6 +396,8 @@
+     operator as claims, "the system degrades to a good inbox, never to
+     silence".
+     """
++    # Prospective owned-transaction entry; precedes this writer's reads/locks.
++    enter_source_write(conn, tenant_id=tenant_id)
+     if step not in STEPS:
+         raise ValueError(f"unknown U-step {step!r}")
+     # X-2's shield ancestry. REQUIRED and non-empty: the shield resolves

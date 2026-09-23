@@ -1,0 +1,16 @@
+{
+  "frozen_sources": {
+    "exchange/r6-dispatch-client-2026-09-14/v4/reviewer-two/independent-review.md": "2fc83219fa9376cc0f4de396c63935cb623108abdb68be7b3473d70e11a4b531",
+    "exchange/r6-notice-review-binding-2026-09-14/README.md": "fa593334051b800f30d0bf648f3466e0581b53d97d0dffd52d5a422771fdcb81",
+    "exchange/r6-notice-review-binding-2026-09-14/candidate.patch": "5275a42863a2b676c16e1c26a9c5126cf2e631067d0bae23f4a095dabbb27827",
+    "exchange/r6-notice-review-binding-2026-09-14/notice-only.patch": "0ac47cbefd0b7b35b44371f78ec35eb64ef040856f77b6c3aaad7b1e1d51d161",
+    "exchange/r6-notice-review-binding-2026-09-14/source-manifest.json": "465e0e06b41bf19e9f663952c13b2d0025dd9766285aa56eb561805bcc974350"
+  },
+  "maker_driver_sha256": "b43980293c3d70a459243e99cac9d220d6948971ccae6854893279bf1b284ab0",
+  "wrapper_sha256": "c6477744d1300aa32325c9abc6eeb9ec4b5c14d716a50fb83f3b462bd78b8543",
+  "allowed_driver_changes": [
+    "worker identity 4278 to 4280",
+    "owned cleanup label only"
+  ],
+  "suite": "integration plus broader, 99 distinct methods; no full oracle"
+}

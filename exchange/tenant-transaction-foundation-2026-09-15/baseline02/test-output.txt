@@ -1,0 +1,17 @@
+test_legacy_session_guard_accepts_ambient_context_without_ownership (foundation_tests.TenantTransactionTest.test_legacy_session_guard_accepts_ambient_context_without_ownership) ... ok
+test_internal_guard_refuses_bare_ambient_matching_session (foundation_tests.TenantTransactionTest.test_internal_guard_refuses_bare_ambient_matching_session) ... FAIL
+
+======================================================================
+FAIL: test_internal_guard_refuses_bare_ambient_matching_session (foundation_tests.TenantTransactionTest.test_internal_guard_refuses_bare_ambient_matching_session)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tests/test_tenant_transaction.py", line 72, in test_internal_guard_refuses_bare_ambient_matching_session
+    self.guard(cur)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tests/test_tenant_transaction.py", line 39, in guard
+    self.assertTrue(hasattr(subject, 'assert_tenant_transaction'),
+AssertionError: False is not true : The caller-owned transaction guard does not exist in this source.
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.032s
+
+FAILED (failures=1)

@@ -1,0 +1,68 @@
+{
+  "scope": "Independent static/source/captured-evidence checks only; no product runtime, fixture, database or provider",
+  "manifest": "7b42a43a07849c2b615136a21bf7278c9830259f9ca036c6aa31339f056d1291",
+  "candidate_count": 61,
+  "own_count": 4,
+  "inherited_byte_identical_count": 57,
+  "python_compile_count": 57,
+  "patch_checks": [
+    {
+      "patch": "own-delta.patch",
+      "targets": 4,
+      "historical_reverse_matches_manifest": true,
+      "forward_matches_candidate": true,
+      "fuzz_or_offset": false
+    },
+    {
+      "patch": "candidate.patch",
+      "targets": 61,
+      "historical_reverse_matches_manifest": true,
+      "forward_matches_candidate": true,
+      "fuzz_or_offset": false
+    }
+  ],
+  "historical_original_vs_current_drift": [
+    {
+      "target": "packages/spine/tests/test_approval_review.py",
+      "historical_original": "3f85fef7a19f9416c33393537ea8f252cafafe2145bf6c1f6ff3128e667f938b",
+      "current_actual": "dffe6c38b5c90e576e3c22a40297471dcb26a56dbb95b4ff1dde6f619272e95f"
+    }
+  ],
+  "own_runtime_hashes": {
+    "packages/spine/notify/dispatch.py": "e5a3f61d7ce0159a352c805cf11941c29ca69174693a2910e86380e07287daea",
+    "packages/spine/notify/send.py": "50cbaf4b73c191bb7c5fe87fd2b4a786bfc4cfc7d67fce7411d90155d4892430",
+    "packages/spine/worker.py": "41a3cc02f0c111732c3a9ac983ca14a212ce0556cafd0299115f810de34e88fa",
+    "packages/spine/tests/test_dispatch_recovery.py": "1479119f7d5d654c3a7d3a5f1b301bd51c0cd1240cef37acac5373d9f26b0600"
+  },
+  "gap_function_AST_unchanged": {
+    "run_send": true,
+    "_drive_queued": true,
+    "_begin_delivery": true,
+    "_move": true
+  },
+  "gap_dispatch_bytes_unchanged": true,
+  "maker_recorded_gap_failures": 3,
+  "maker_recorded_gap_errors": 0,
+  "independent_runtime_tests": 0,
+  "release_error_handlers": [
+    "EpochStale"
+  ],
+  "worker_call_order": [
+    "recover_expired_claims",
+    "_arm_approved",
+    "continue_dispatching",
+    "release_deferred",
+    "reconcile_dispatch_receipts",
+    "dispatch_recovery_debt"
+  ],
+  "artifacts": {
+    "exchange/dispatch-recovery-implementation-2026-09-15/README.md": "d7231e2ac640ac8864a633fcc053fc700326b723230b68fe172a0bd3e7d8a21b",
+    "exchange/dispatch-recovery-implementation-2026-09-15/evidence-summary.json": "e9f46efd6d90cd192d2fb96a32635c5dc160aa442e2a3f75428923313832fe74",
+    "exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py": "5f0b45770c693d3a157b01455f50f4c4b647b709f58af856c9dc9c028f279bc3",
+    "exchange/dispatch-recovery-implementation-2026-09-15/post-entry-gap01/results.json": "92a754e5eb4fcd1b22ab8248b61f3cd98525fd0cd0282aee55b7cd823ee79e72",
+    "exchange/dispatch-recovery-implementation-2026-09-15/post-entry-gap01/inputs.json": "94eaebf9db29515a322661133986373fe55ab6da18a7ea38f5903329336c127d",
+    "goal-objective": "034c3ac063678f8936239fd03681000dab5108c5af5ff8e7199e21fad72408ee",
+    "D10": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9",
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "status": "bounded runtime review complete; no blanket independent delta/landing approval",
+  "files": {
+    "REPORT.md": "5269d4709e69aec7c94a4bb754f171eab0b73a52bd1d67b56d7eaa5a9958f6c3",
+    "BASELINE-REFUSAL.md": "adbdf2d40f3d7eb5405e8ecd2e04110d3cd27800c0101113c07d8621fc93d984",
+    "probes.py": "84f698985f90ddd73d42647c2924b8a3ab65d49046afacd56558bb1f850ba960",
+    "successor_probes.py": "c551b56558c8d45641b54522fbf901e1b172dcc3102c5f9381c0d37fd0460f5a",
+    "successor_run.py": "046f3f967e2f67c0b3f51662cbfff1d25bf9e33d4a7eb749fc3d2cb69da59bb9",
+    "successor_run_env.py": "b4270aaaa3e663613640010e27102286a33247012cb87d2d6563d0649da752bc",
+    "final01.log": "55374f9565ba3b6d17c75781b8027a21ece5ef22330de4abce20ca4779e143a5",
+    "final01/results.json": "3b7d5fb1cf95a7291c21efcfb745c48e44bb8b8c3f043aa4bd44c3e7680b3234",
+    "final01/tests.txt": "98b4d36cedeb6a0af90738f32ba824bfe1adc0655e63927369e68f1c47056389",
+    "final01/inputs.json": "820e8ed7ceed1361583f95270f3915822b2472745d9ae594d06de6253ad44aa2",
+    "final01/runtime-sources.json": "2cd3433842914aa20ede4b3e715e08f557bb98bf2aac6f1cdcb2503b36d7661c",
+    "final-source-verification.json": "1a82deefd9168a88932b7f238486d6be09c4a9949415c9df725e074f1cfdd954",
+    "foundation-source-verification.json": "491a513ee3b4553ac0093dd300574b399540e412d494caa7c08b0f9abcd7eb78"
+  }
+}

@@ -1,0 +1,13 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/route-integration-v7/web
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRoute.test.tsx > keeps the actual safety banner during context failure and preserves the report across the emergency route 204ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  18:25:02
+   Duration  994ms (transform 114ms, setup 0ms, import 264ms, tests 204ms, environment 417ms)
+

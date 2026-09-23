@@ -1,0 +1,134 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/successor02/probe-web
+
+ ✓ src/ReviewerFocus.test.tsx > remembers a different control was chosen even after that control blurs to body 131ms
+ ✓ src/ReviewerFocus.test.tsx > does not carry selection through an unmount and new host even for the same held submission 28ms
+ ✓ src/ReviewerFocus.test.tsx > does not transfer the old editing position when the owner prop changes to an identical identity 29ms
+ ✓ src/ReviewerFocus.test.tsx > keeps the original range across two overlapping return checks and ignores the late stale result 24ms
+ ✓ src/ReviewerFocus.test.tsx > clears captured position when logout begins during a pending context check 27ms
+stdout | src/ReviewerFailureFocus.test.tsx > does not take focus for an old failure after a chosen session control disappears during return
+REVIEWER_FAILURE_FOCUS {"activeId":"report-status","activeTag":"DIV","activeIsBody":false}
+
+ ✓ src/ReviewerFailureFocus.test.tsx > focuses a newly occurring failure status, preserves restored editing, and focuses a later fresh failure 145ms
+ × src/ReviewerFailureFocus.test.tsx > does not take focus for an old failure after a chosen session control disappears during return 48ms
+   → expected <div id="report-status" …(3)>…(1)</div> to be <body><div>…(2)</div></body> // Object.is equality
+ ✓ src/ReviewerFailureFocus.test.tsx > does not restore the prior failure or selected range into a new session 43ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/ReviewerFailureFocus.test.tsx > does not take focus for an old failure after a chosen session control disappears during return
+AssertionError: expected <div id="report-status" …(3)>…(1)</div> to be <body><div>…(2)</div></body> // Object.is equality
+
+- Expected
++ Received
+
+@@ -1,76 +1,5 @@
+- <body>
+-   <div>
+-     <section
+-       aria-labelledby="member-session-heading"
+-     >
+-       <h2
+-         id="member-session-heading"
+-       >
+-         Member session
+-       </h2>
+-       <div
+-         aria-live="polite"
+-         role="status"
+-       >
+-         <p>
+-           Signed in as Fictional reviewer member.
+-         </p>
+-       </div>
+-       <p
+-         class="dim"
+-       >
+-         Signing in or out clears this tab’s current report. A submitted report may already have been received.
+-       </p>
+-       <button
+-         type="button"
+-       >
+-         Sign out
+-       </button>
+-     </section>
+-     <div>
+-       <main>
+-         <h1>
+-           Report a campus issue
+-         </h1>
+-         <p
+-           class="dim"
+-         >
+-           Reporting with your member session.
+-         </p>
+-         <form
+-           aria-describedby="report-status"
+-         >
+-           <label
+-             for="content"
+-           >
+-             What is happening, and where?
+-           </label>
+-           <textarea
+-             id="content"
+-             required=""
+-             rows="5"
+-           >
+-             A fictional ramp needs a new rail.
+-           </textarea>
+-           <label>
+-             <input
+-               type="checkbox"
+-             />
+-             I am asking for emergency help with this report.
+-           </label>
+-           <p
+-             class="dim"
+-           >
+-             AI helps organize reports. People remain responsible for decisions.
+-           </p>
+-           <button
+-             type="submit"
+-           >
+-             Send report
+-           </button>
+-         </form>
+  <div
+    aria-live="polite"
+    id="report-status"
+    role="status"
+    tabindex="-1"
+@@ -79,14 +8,5 @@
+      class="banner banner--pending"
+    >
+      The report could not be prepared. No request was sent. Try again.
+    </p>
+  </div>
+-         <p
+-           class="dim"
+-         >
+-           This page keeps the current submission only while this tab remains open. Reloading or closing it loses this page’s retry information.
+-         </p>
+-       </main>
+-     </div>
+-   </div>
+- </body>
+
+ ❯ src/ReviewerFailureFocus.test.tsx:71:34
+     69|   console.log('REVIEWER_FAILURE_FOCUS ' + JSON.stringify({ activeId: d…
+     70|     activeTag: document.activeElement?.tagName, activeIsBody: document…
+     71|   expect(document.activeElement).toBe(document.body)
+       |                                  ^
+     72| })
+     73|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 7 passed (8)
+   Start at  19:15:29
+   Duration  2.16s (transform 63ms, setup 0ms, import 361ms, tests 477ms, environment 1.10s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/successor02/probes01/vitest.json

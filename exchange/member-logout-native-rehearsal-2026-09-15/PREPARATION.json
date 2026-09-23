@@ -1,0 +1,36 @@
+{
+  "status": "Preparation only; root read and two independent source approvals required before root assigns runtime. Not independently reviewed by maker.",
+  "harness_sha256": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+  "manifest_sha256": "b6804fa72482f164a7f1d37c31b57240ae3fe82c2c5bc46878db53b04f13e098",
+  "predecessor_manifest_sha256": "6af53aefaae62f2d5857af687aec4a78808d1f3b8e7ec5c52f1952f52fb2024d",
+  "successor_sha256": "bf12fc0c92e81de9349d5d87c99d3ecdb735359d4039382917c963d1bcc7eea7",
+  "changed_web_selections": [
+    "src/MemberReport.tsx"
+  ],
+  "prior_input_count": 294,
+  "new_input_count": 296,
+  "external_input_count": 2,
+  "web_selection_count": 14,
+  "imports": 95,
+  "historical_sql_fixture_entries": 133,
+  "unchanged_original_metadata_fields": true,
+  "all_prior_input_entries_preserved": true,
+  "all_runtime_inputs_rehashed": false,
+  "note": "Only named harness, manifests, old/new MemberReport selection bytes and new preparation artifacts were hashed. Unchanged other runtime bindings were preserved as metadata; root runtime preflight checks their bytes.",
+  "execution_counts": {
+    "harness": 0,
+    "types": 0,
+    "builds": 0,
+    "api_db": 0,
+    "docker": 0,
+    "browser": 0,
+    "allocated_workers": 0
+  },
+  "artifacts": {
+    "run.py": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+    "runtime-sources.json": "b6804fa72482f164a7f1d37c31b57240ae3fe82c2c5bc46878db53b04f13e098",
+    "harness.diff": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "manifest.diff": "4ed5c5f0285bd6ccfdb145763e19fefaa124fc42ac09a12ef9eb76709c49a48b",
+    "source-selection.json": "192d45478f43c0d745bb2a8aaaace1699f3e5dc9a310e6bc5daa87fb385cb8d8"
+  }
+}

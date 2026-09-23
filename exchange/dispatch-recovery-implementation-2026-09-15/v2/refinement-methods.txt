@@ -1,0 +1,141 @@
+    _dispatching_with_hand_minted_approval = legacy.SendWorker._dispatching_with_hand_minted_approval
+
+    def legacy_due(self):
+        artifact = {'snapshot_id': str(uuid.uuid4()), 'recipient_count': 1,
+                    'criteria_version': 'criteria/v1', 'criteria_trace': [],
+                    'sample': [], 'sample_suppressed': 'below_k', 'k_threshold': 5}
+        card, notice = self._dispatching_with_hand_minted_approval('leg', artifact, b'\0' * 32)
+        row = self.conn.execute(
+            "INSERT INTO spine.delivery_projections (tenant_id,notice_id,recipient_ref,channel,endpoint,state) "
+            "VALUES (%s,%s,'fictional-poison','sms','+15550199','queued') RETURNING delivery_id",
+            (T, notice)).fetchone()[0]
+        return card, notice, str(row)
+
+    def recovery_record(self, notice):
+        # Byte-preserving data observations, not a new storage mechanism.
+        return self.conn.execute(
+            "SELECT to_jsonb(d),to_jsonb(a) FROM spine.delivery_projections d "
+            "JOIN spine.notices n USING (tenant_id,notice_id) "
+            "JOIN spine.approvals a ON a.approval_id=n.approval_id "
+            "WHERE n.tenant_id=%s AND n.notice_id=%s", (T, notice)).fetchall()
+
+    def test_legacy_refusal_does_not_block_independent_receipt_and_debt(self):
+        # Reviewer TWO's actual legacy INSERT + two ordinary worker beats.
+        # Its original direct-resolver control necessarily returns None once
+        # the worker already acknowledged the receipt; inspect that state
+        # instead of demanding a second acknowledgement as the cure oracle.
+        ready = self.authorized()
+        sent = CheckedAdapter(self.conn)
+        send.run_send(self.conn, tenant_id=T, outbox_id=ready[2], claimant='fictional-ready', adapter=sent)
+        self.assertEqual(len(sent.sent), 1)
+        fold_staging(self.conn, tenant_id=T)
+        self.assertEqual(self.snapshot(ready)[0], 'executed')
+        bad = self.legacy_due()
+        before = self.recovery_record(bad[1])
+        stage_before = self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s', (bad[0],)).fetchone()
+        adapter = CheckedAdapter(self.conn)
+        errors, states, results = [], [], []
+        with patch.object(send, 'dispatch_recovery_debt', wraps=send.dispatch_recovery_debt) as debt:
+            for _ in range(2):
+                try:
+                    results.append(_dispatch(self.conn, tenant_id=T, adapter=adapter, claimant='fictional-isolation'))
+                except Exception as exc:
+                    errors.append(type(exc).__name__ + ': ' + str(exc))
+                states.append(self.snapshot(ready)[0])
+            debt_calls = debt.call_count
+        manual = send._reconcile_dispatch_receipt(self.conn, tenant_id=T, outbox_id=ready[2])
+        if manual is not None:
+            self.assertEqual(manual.get('handoff'), 'acknowledged')
+        else:
+            self.assertEqual(states[-1], 'acknowledged')
+        observed = {'worker_errors': errors, 'healthy_states': states,
+                    'debt_calls': debt_calls, 'worker_results': results,
+                    'new_adapter_calls': len(adapter.sent), 'direct_result': manual}
+        observations['legacy_isolation'] = observed
+        print(json.dumps(observed), flush=True)
+        self.assertEqual(errors, [])
+        self.assertEqual(states, ['acknowledged', 'acknowledged'])
+        self.assertEqual(debt_calls, 2)
+        self.assertEqual(adapter.sent, [])
+        self.assertEqual(self.recovery_record(bad[1]), before)
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s', (bad[0],)).fetchone(), stage_before)
+        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.outbox WHERE payload_ref->>'notice_id'=%s", (bad[1],)).fetchone(), (0,))
+        for result in results:
+            refusal = next(row for row in result['released'] if row['notice_id'] == bad[1])
+            self.assertEqual(refusal, {'notice_id': bad[1], 'record_refused': f'notice {bad[1]!r}{send.NO_SIGNED_WORDS}'})
+            self.assertIn('recovery_debt', result)
+
+    def test_legacy_refusal_keeps_later_queued_neighbor_releasing(self):
+        bad = self.legacy_due()
+        before = self.recovery_record(bad[1])
+        ready = self.authorized()
+        delivery = self.prepare(ready)[0]
+        # NULL bad-row clock sorts first; good row is due with a real clock.
+        self.conn.execute("UPDATE spine.delivery_projections SET deferred_until=clock_timestamp()-interval '1 second' WHERE delivery_id=%s", (delivery[0],))
+        adapter = CheckedAdapter(self.conn)
+        result = _dispatch(self.conn, tenant_id=T, adapter=adapter, claimant='fictional-neighbor')
+        self.assertEqual(result['released'][0]['notice_id'], bad[1])
+        self.assertIn('record_refused', result['released'][0])
+        self.assertEqual(adapter.sent, [str(delivery[0])])
+        self.assertEqual(self.recovery_record(bad[1]), before)
+        self.assertEqual(self.snapshot(ready)[1], 'dispatching')
+        # The next ordinary beat activates and consumes only after actual fold.
+        fold_staging(self.conn, tenant_id=T)
+        second = _dispatch(self.conn, tenant_id=T, adapter=adapter, claimant='fictional-neighbor')
+        self.assertIn(ready[2], second['receipts']['acknowledged_outbox_ids'])
+        self.assertEqual(adapter.sent, [str(delivery[0])])
+        self.assertEqual(self.recovery_record(bad[1]), before)
+
+    def test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible(self):
+        item = self.authorized()
+        self.prepare(item)
+        before = self.recovery_record(item[1])
+        staged = self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s', (item[0],)).fetchone()
+        adapter = CheckedAdapter(self.conn)
+        with patch.object(send, 'artifact_hash', side_effect=ValueError('fictional unrelated engine failure')):
+            with self.assertRaisesRegex(ValueError, 'unrelated engine failure') as failure:
+                send.release_deferred(self.conn, tenant_id=T, adapter=adapter)
+            self.assertNotIsInstance(failure.exception, send.ApprovalRecordRefused)
+        def database_fault(artifact):
+            self.conn.execute('SELECT 1 / 0')
+        with patch.object(send, 'artifact_hash', side_effect=database_fault):
+            with self.assertRaises(psycopg.errors.DivisionByZero):
+                send.release_deferred(self.conn, tenant_id=T, adapter=adapter)
+        self.assertEqual(self.conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+        self.assertEqual(self.recovery_record(item[1]), before)
+        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s', (item[0],)).fetchone(), staged)
+        self.assertEqual(adapter.sent, [])
+        self.assertEqual(send.release_deferred(self.conn, tenant_id=T, adapter=adapter)[0]['accepted'], 1)
+
+    def test_activation_requires_owned_read_committed_transaction(self):
+        item = self.authorized()
+        self.prepare(item)
+        with self.conn.transaction():
+            with self.assertRaisesRegex(ValueError, 'transaction open'):
+                send._activate(self.conn, tenant_id=T, notice_id=item[1])
+        with self.connect() as c:
+            c.execute("SET default_transaction_isolation='repeatable read'")
+            with self.assertRaisesRegex(ValueError, 'READ COMMITTED'):
+                send._activate(c, tenant_id=T, notice_id=item[1])
+        self.assertEqual(self.snapshot(item)[1], 'dispatching')
+
+    def test_activation_keeps_fk_share_compatible_and_active_later_send_meaning(self):
+        item = self.authorized()
+        delivery = self.prepare(item)[0]
+        self.conn.execute("UPDATE spine.delivery_projections SET deferred_until=clock_timestamp()+interval '1 minute' WHERE delivery_id=%s", (delivery[0],))
+        with self.connect() as holder, ThreadPoolExecutor(max_workers=1) as pool:
+            with holder.transaction():
+                holder.execute('SELECT 1 FROM spine.notices WHERE notice_id=%s FOR KEY SHARE', (item[1],))
+                def activate():
+                    with self.connect() as c:
+                        return send._activate(c, tenant_id=T, notice_id=item[1])
+                self.assertTrue(pool.submit(activate).result(timeout=3))
+        self.conn.execute("UPDATE spine.delivery_projections SET deferred_until=clock_timestamp()-interval '1 second' WHERE delivery_id=%s", (delivery[0],))
+        send._move(self.conn, tenant_id=T, card_id=item[0], delivery_id=delivery[0], expect='queued', to='sending')
+        # It was already active before this later deferred attempt. No new
+        # permanent ban or backwards lifecycle is introduced by initial guard.
+        self.assertTrue(send._activate(self.conn, tenant_id=T, notice_id=item[1]))
+        self.assertEqual(self.snapshot(item)[1], 'notice_active')
+        fold_staging(self.conn, tenant_id=T)
+        self.assertEqual(self.receipt(item)['handoff'], 'incomplete')
+

@@ -1,0 +1,16 @@
+--- logout-focus/MemberReport.tsx
++++ retry-focus/MemberReport.tsx
+@@ -94,7 +94,12 @@
+           </p>}
+         </div>
+         {!state.action && (state.status !== 'ready' || state.error) && state.status !== 'closed'
+-          && <button type="button" onClick={() => { void owner.refresh() }}>Check session</button>}
++          && <button type="button" onClick={() => {
++            // Deliberate retry may remove this control. Passive refresh and
++            // later completion keep their existing focus behavior.
++            sessionStatus.current?.focus({ preventScroll: true })
++            void owner.refresh()
++          }}>Check session</button>}
+         {canSignOut && <>
+           {clearingWarning}
+           <button className="secondary" type="button" onClick={() => {

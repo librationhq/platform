@@ -1,0 +1,54 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v4/reviewer-one
+
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 100ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 30ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 25ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 19ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 2ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 11ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 11ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 13ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 17ms
+ ✓ src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 1ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 4ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 4ms
+ ✓ src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 6ms
+ ✓ src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 9ms
+ ✓ src/ReportPage.test.tsx > bounds a missing response without losing the request and ignores a late older attempt 2ms
+ ✓ src/ReportPage.test.tsx > bounds stalled response parsing and clears the timer after successful receipt 1ms
+ ✓ src/ReportPage.test.tsx > represents affirmative whitespace as empty before the first immutable attempt 1ms
+ ✓ src/ReportPage.test.tsx > preserves visible text and reuses the initially prepared affirmative body on retry 0ms
+ × whitespace.test.tsx > keeps one normalized blank body across an unmounted timeout, retry and late old response 102ms
+   → expected 1 to be +0 // Object.is equality
+ ✓ whitespace.test.tsx > normalizes only successful first preparation and preserves all visible request bytes through retry 1ms
+ ✓ whitespace.test.tsx > does not turn nonaffirmative blank or oversize input into a request 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  whitespace.test.tsx > keeps one normalized blank body across an unmounted timeout, retry and late old response
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ whitespace.test.tsx:46:30
+     44|   expect(submission.getSnapshot().receipt?.receipt_id).toBe(receiptId)
+     45|   expect(transport).toHaveBeenCalledTimes(2)
+     46|   expect(vi.getTimerCount()).toBe(0)
+       |                              ^
+     47| })
+     48|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 20 passed (21)
+   Start at  16:36:15
+   Duration  1.53s (transform 47ms, setup 0ms, import 179ms, tests 359ms, environment 829ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v4/reviewer-one/run01/tests.json

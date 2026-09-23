@@ -1,0 +1,11 @@
+--- baseline/member_record.py
++++ cursor-cure/member_record.py
+@@ -81,7 +81,7 @@
+         if after_id != value["after_id"] or not (after_at <= cutoff <= now):
+             raise CursorRejected()
+         return {"cutoff": cutoff, "after_at": after_at, "after_id": after_id}
+-    except (ValueError, TypeError, KeyError, AttributeError, UnicodeError, binascii.Error):
++    except (ValueError, OverflowError, TypeError, KeyError, AttributeError, UnicodeError, binascii.Error):
+         raise CursorRejected() from None
+ 
+ 

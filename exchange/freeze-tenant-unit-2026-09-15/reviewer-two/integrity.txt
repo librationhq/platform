@@ -1,0 +1,8 @@
+test_every_DEFINED_test_is_actually_COLLECTED (bounded_integrity_two.SuiteIntegrityTest.test_every_DEFINED_test_is_actually_COLLECTED) ... ok
+test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (bounded_integrity_two.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE — ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.023s
+
+OK

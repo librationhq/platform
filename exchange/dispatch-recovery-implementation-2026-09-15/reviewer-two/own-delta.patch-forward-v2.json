@@ -1,0 +1,6 @@
+{
+  "direction": "forward",
+  "exit_code": 0,
+  "stdout": "patching file 'packages/spine/notify/dispatch.py'\npatching file 'packages/spine/notify/send.py'\npatching file 'packages/spine/tests/test_dispatch_recovery.py'\npatching file 'packages/spine/worker.py'\n",
+  "stderr": ""
+}

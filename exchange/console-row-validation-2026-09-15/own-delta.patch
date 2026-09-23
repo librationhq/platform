@@ -1,0 +1,232 @@
+--- a/web/src/console/Dispatch.tsx
++++ b/web/src/console/Dispatch.tsx
+@@ -1,3 +1,4 @@
++import {parseDispatchRows} from './consoleRows'
+ import { sentence } from './lexicon'
+ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+ import type { ReactNode } from 'react'
+@@ -290,9 +291,10 @@
+       }
+       const got: unknown = await response.json().catch(() => null)
+       if (!live || !current(visit)) return
+-      if (got && typeof got === 'object' && 'pages' in got && 'assignments' in got && Array.isArray(got.pages) && Array.isArray(got.assignments)) {
++      const data = parseDispatchRows(got)
++      if (data) {
+         qualifiedVisit.current = visit
+-        setRead({ visit, state: 'done', data: got as OpenDispatch, error: null })
++        setRead({ visit, state: 'done', data, error: null })
+       } else setRead({ visit, state: 'failed', data: null, error: sentence('read:unverified')! })
+     }).catch((error: Error) => {
+       if (live && current(visit)) setRead({ visit, state: 'failed', data: null, error: error.message })
+--- a/web/src/console/Escalations.tsx
++++ b/web/src/console/Escalations.tsx
+@@ -1,3 +1,4 @@
++import {parseEscalationRows} from './consoleRows'
+ import { isActionRefusal } from './actionResponse'
+ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+ import {validSeat, GUARDED_ADMISSION} from './consoleSession'
+@@ -570,17 +571,13 @@
+         // A44 esc:readfail · A44-RAT 2026-08-16
+         throw new Error(body?.detail || `the read failed (${r.status})`)
+       })
+-      // A 200 must carry the contract's array. A body that parses but is NOT
+-      // that shape — a falsy body, a proxy/cache page, any 200 that did not
+-      // come from this API — answered nothing in the contract, and `r.ok` is
+-      // true for all of them. Admit it (the rail/ledger/case-room's own
+-      // falsy-body branch, widened to the wrong shape) rather than crash on
+-      // `.length`: a silent blank, or worse a thrown render, is DON'T 6 on the
+-      // one surface whose whole job is to not hide an unreached person.
++      // Validate the complete response before rendering any operational row.
++      // A failed read cannot claim an empty or partially known queue.
+       .then((d) => {
+         if (!live) return
+-        if (d && Array.isArray((d as OpenEscalations).escalations)) {
+-          update({data:d as OpenEscalations, qualified:true,
++        const data = parseEscalationRows(d)
++        if (data) {
++          update({data, qualified:true,
+             ...(closedBy ? {completion:`The contact task was closed by ${closedBy}. The last inch has been reloaded.`} : {})})
+         } else {
+           // Replaces the A44 absence wording; this D10 candidate asserts only verification failure.
+--- /dev/null
++++ b/web/src/console/consoleRows.ts
+@@ -0,0 +1,48 @@
++import {isId, isRecordedTime} from './dispatchReview'
++import type {DispatchAssignment, DispatchPage} from './dispatchReview'
++import type {Escalation, OpenEscalations} from './Escalations'
++
++type Row = Record<string, unknown>
++const keys = (v: unknown, names: readonly string[]): v is Row => v !== null
++  && typeof v === 'object' && !Array.isArray(v)
++  && Object.keys(v).length === names.length && names.every(k => Object.hasOwn(v, k))
++const text = (v: unknown): v is string => typeof v === 'string'
++const id = (v: unknown): v is string => isId(v) && v.length === 36
++const nullable = (v: unknown, check: (v: unknown) => boolean) => v === null || check(v)
++const unique = (ids: string[]) => new Set(ids.map(value => value.toLowerCase())).size === ids.length
++const pageKeys = ['page_id','subject_kind','subject_id','card_id','contact_ref','channel','sent_at','ack_deadline','stale_sealed_at']
++const assignmentKeys = ['assignment_id','card_id','assignee_ref','assigned_at','ack_deadline']
++const taskKeys = ['task_id','member_ref','notice_id','reason','high_need','opened_at','notice_owner_ref','notice_urgency','notice_harm_correction','notice_state']
++function page(v: unknown): v is DispatchPage {
++  return keys(v,pageKeys) && id(v.page_id) && id(v.subject_id) && nullable(v.card_id,id)
++    && text(v.subject_kind) && text(v.contact_ref) && text(v.channel)
++    && isRecordedTime(v.sent_at) && isRecordedTime(v.ack_deadline) && nullable(v.stale_sealed_at,isRecordedTime)
++}
++function assignment(v: unknown): v is DispatchAssignment {
++  return keys(v,assignmentKeys) && id(v.assignment_id) && id(v.card_id) && text(v.assignee_ref)
++    && isRecordedTime(v.assigned_at) && isRecordedTime(v.ack_deadline)
++}
++function task(v: unknown): v is Escalation {
++  return keys(v,taskKeys) && id(v.task_id) && id(v.notice_id) && text(v.member_ref) && text(v.reason)
++    && typeof v.high_need === 'boolean' && isRecordedTime(v.opened_at)
++    && ['notice_owner_ref','notice_urgency','notice_state'].every(k=>nullable(v[k],text))
++    && nullable(v.notice_harm_correction,v=>typeof v === 'boolean')
++}
++
++// Mirror the read producers' complete row/container types. Refuse the whole
++// read on any malformed or duplicate identity; never drop a record and imply
++// a smaller queue. Normalize only UUID spelling, leaving evidence text intact.
++export function parseDispatchRows(v: unknown): {pages:DispatchPage[];assignments:DispatchAssignment[]} | null {
++  if (!keys(v,['pages','assignments']) || !Array.isArray(v.pages) || !Array.isArray(v.assignments)
++    || !v.pages.every(page) || !v.assignments.every(assignment)
++    || !unique(v.pages.map(p=>p.page_id)) || !unique(v.assignments.map(a=>a.assignment_id))) return null
++  return {
++    pages:v.pages.map(p=>({...p,page_id:p.page_id.toLowerCase(),subject_id:p.subject_id.toLowerCase(),card_id:p.card_id?.toLowerCase()??null})),
++    assignments:v.assignments.map(a=>({...a,assignment_id:a.assignment_id.toLowerCase(),card_id:a.card_id.toLowerCase()})),
++  }
++}
++export function parseEscalationRows(v: unknown): OpenEscalations | null {
++  if (!keys(v,['escalations']) || !Array.isArray(v.escalations) || !v.escalations.every(task)
++    || !unique(v.escalations.map(t=>t.task_id))) return null
++  return {escalations:v.escalations.map(t=>({...t,task_id:t.task_id.toLowerCase(),notice_id:t.notice_id.toLowerCase()}))}
++}
+--- /dev/null
++++ b/web/src/console/ConsoleRows.test.ts
+@@ -0,0 +1,57 @@
++import {describe,expect,it} from 'vitest'
++import {parseDispatchRows,parseEscalationRows} from './consoleRows'
++const a='ABCDEFAB-0000-4000-8000-000000000001',b='BCDEFABC-0000-4000-8000-000000000002'
++const time='2024-02-29T23:59:59.123456+23:59'
++const page={page_id:a,subject_kind:'fold_quarantine',subject_id:b,card_id:null,contact_ref:'fictional-oncall',channel:'seam',sent_at:time,ack_deadline:'2026-09-15T00:00:00Z',stale_sealed_at:null}
++const assignment={assignment_id:a,card_id:b,assignee_ref:'fictional-seat',assigned_at:time,ack_deadline:'2026-09-15T00:00:00Z'}
++const task={task_id:a,member_ref:'fictional-member',notice_id:b,reason:'unreached_timeout',high_need:false,opened_at:time,notice_owner_ref:null,notice_urgency:null,notice_harm_correction:null,notice_state:null}
++describe('complete console read shapes',()=>{
++  it('normalizes only UUID spelling and leaves original values, order and microseconds intact',()=>{
++    const source={pages:[page,{...page,page_id:b,card_id:a}],assignments:[assignment]}
++    const original=JSON.stringify(source)
++    const parsed=parseDispatchRows(source)!
++    expect(parsed.pages.map(p=>p.page_id)).toEqual([a.toLowerCase(),b.toLowerCase()])
++    expect(parsed.pages[0]).toEqual({...page,page_id:a.toLowerCase(),subject_id:b.toLowerCase()})
++    expect(parsed.pages[1].card_id).toBe(a.toLowerCase())
++    expect(parsed.assignments[0]).toEqual({...assignment,assignment_id:a.toLowerCase(),card_id:b.toLowerCase()})
++    expect(JSON.stringify(source)).toBe(original)
++    expect(parsed.pages[0]).not.toBe(page)
++  })
++  it('normalizes contact task identity while preserving permitted member and machine evidence text',()=>{
++    const machine={...task,member_ref:'fictional:Mixed-CASE',reason:'recorded_machine_reason',notice_owner_ref:'Owner-Caps',notice_urgency:'diagnostic-string',notice_state:'diagnostic-state',notice_harm_correction:true}
++    expect(parseEscalationRows({escalations:[machine]})?.escalations[0]).toEqual({...machine,task_id:a.toLowerCase(),notice_id:b.toLowerCase()})
++    expect(machine.task_id).toBe(a)
++  })
++  it('preserves distinct tasks for the same notice and member instead of deduplicating people',()=>{
++    const rows=[task,{...task,task_id:b}]
++    expect(parseEscalationRows({escalations:rows})?.escalations).toHaveLength(2)
++  })
++  it('keeps page and assignment identity namespaces separate',()=>{
++    expect(parseDispatchRows({pages:[page],assignments:[assignment]})).not.toBeNull()
++  })
++  it.each(['2023-02-29T12:00:00Z','2024-02-30T12:00:00Z','0000-01-01T00:00:00Z','2026-09-15T24:00:00Z','2026-09-15T01:00:60Z','2026-09-15T12:00:00.1234567Z','2026-09-15T12:00:00+24:00','2026-09-15T12:00:00Z\n'])('refuses impossible or non-contract timestamps %j',date=>{
++    expect(parseDispatchRows({pages:[{...page,sent_at:date}],assignments:[]})).toBeNull()
++    expect(parseEscalationRows({escalations:[{...task,opened_at:date}]})).toBeNull()
++  })
++  it.each([a+'\n','{'+a+'}',a.replaceAll('-',''),'z'.repeat(36),null,[],12])('does not coerce malformed identity %j',bad=>{
++    expect(parseDispatchRows({pages:[{...page,page_id:bad}],assignments:[]})).toBeNull()
++    expect(parseEscalationRows({escalations:[{...task,notice_id:bad}]})).toBeNull()
++  })
++  it('rejects duplicate semantic identity even when display details differ',()=>{
++    expect(parseDispatchRows({pages:[page,{...page,page_id:a.toLowerCase(),contact_ref:'different-seat'}],assignments:[]})).toBeNull()
++    expect(parseEscalationRows({escalations:[task,{...task,task_id:a.toLowerCase(),member_ref:'different-fiction'}]})).toBeNull()
++  })
++  it('accepts only complete empty wrappers, preserving honest valid-empty reads',()=>{
++    expect(parseDispatchRows({pages:[],assignments:[]})).toEqual({pages:[],assignments:[]})
++    expect(parseEscalationRows({escalations:[]})).toEqual({escalations:[]})
++    for(const invalid of [null,[],{},true,{pages:[]},{pages:[],assignments:[],extra:0}])expect(parseDispatchRows(invalid)).toBeNull()
++    for(const invalid of [null,[],{},true,{escalations:null},{escalations:[],extra:0}])expect(parseEscalationRows(invalid)).toBeNull()
++  })
++  it('requires every nullable field without turning missing or wrong-typed context into null',()=>{
++    for(const key of ['notice_owner_ref','notice_urgency','notice_harm_correction','notice_state']){
++      const missing=Object.fromEntries(Object.entries(task).filter(([k])=>k!==key))
++      expect(parseEscalationRows({escalations:[missing]})).toBeNull()
++      expect(parseEscalationRows({escalations:[{...task,[key]:{private:'fictional'}}]})).toBeNull()
++    }
++  })
++})
+--- /dev/null
++++ b/web/src/console/ConsoleRowsRead.test.tsx
+@@ -0,0 +1,57 @@
++import {Component} from 'react'
++import type {ReactNode} from 'react'
++import {cleanup, render, waitFor, within} from '@testing-library/react'
++import {afterEach, describe, expect, it, vi} from 'vitest'
++import {Dispatch} from './Dispatch'
++import {Escalations} from './Escalations'
++
++const seat={operator_id:'aaaaaaaa-0000-4000-8000-000000000001',tenant_id:'bbbbbbbb-0000-4000-8000-000000000001',handle:'fictional-operator',display_name:'Fictional Operator',seat:'Example Campus · Fictional Operator'}
++const page={page_id:'cccccccc-0000-4000-8000-000000000001',subject_kind:'escalation_task',subject_id:'dddddddd-0000-4000-8000-000000000001',card_id:null,contact_ref:'fictional-oncall',channel:'seam',sent_at:'2026-09-15T09:00:00.123456Z',ack_deadline:'2026-09-15T10:00:00+00:00',stale_sealed_at:null}
++const assignment={assignment_id:'eeeeeeee-0000-4000-8000-000000000001',card_id:'ffffffff-0000-4000-8000-000000000001',assignee_ref:'fictional-assignee',assigned_at:'2026-09-15T09:00:00.000001Z',ack_deadline:'2026-09-15T10:00:00Z'}
++const task={task_id:'aaaaaaaa-0000-4000-8000-000000000099',notice_id:'bbbbbbbb-0000-4000-8000-000000000099',member_ref:'fictional-member-visible',reason:'unreached_timeout',high_need:false,opened_at:'2026-09-15T09:00:00.123456Z',notice_owner_ref:null,notice_urgency:null,notice_harm_correction:null,notice_state:null}
++class Boundary extends Component<{children:ReactNode},{failed:boolean}>{
++  state={failed:false}
++  static getDerivedStateFromError(){return {failed:true}}
++  render(){return this.state.failed?<p>Fixture captured render failure.</p>:this.props.children}
++}
++const dispatch=(p:unknown=page,a:unknown=assignment)=>({pages:[p],assignments:[a]})
++const escalation=(t:unknown=task)=>({escalations:[t]})
++const variants:[string,'dispatch'|'escalations',unknown][]=[
++  ['page object-valued channel','dispatch',dispatch({...page,channel:{secret:'PRIVATE-ROW-BODY'}})],
++  ['assignment array-valued card','dispatch',dispatch(page,{...assignment,card_id:[assignment.card_id]})],
++  ['missing nullable page key','dispatch',dispatch(Object.fromEntries(Object.entries(page).filter(([k])=>k!=='stale_sealed_at')))],
++  ['case-equivalent duplicate pages','dispatch',{pages:[page,{...page,page_id:page.page_id.toUpperCase()}],assignments:[assignment]}],
++  ['case-equivalent duplicate assignments','dispatch',{pages:[page],assignments:[assignment,{...assignment,assignment_id:assignment.assignment_id.toUpperCase()}]}],
++  ['unexpected empty-wrapper property','dispatch',{pages:[],assignments:[],private:'PRIVATE-ROW-BODY'}],
++  ['valid page plus poisoned assignment','dispatch',{pages:[page],assignments:[assignment,null]}],
++  ['string-valued high need','escalations',escalation({...task,high_need:'false'})],
++  ['missing member reference','escalations',escalation(Object.fromEntries(Object.entries(task).filter(([k])=>k!=='member_ref')))],
++  ['object-valued machine reason','escalations',escalation({...task,reason:{secret:'PRIVATE-ROW-BODY'}})],
++  ['unexpected row property','escalations',escalation({...task,report_text:'PRIVATE-ROW-BODY'})],
++  ['case-equivalent duplicate tasks','escalations',{escalations:[task,{...task,task_id:task.task_id.toUpperCase()}]}],
++  ['impossible Gregorian date','escalations',escalation({...task,opened_at:'2026-02-30T12:00:00Z'})],
++  ['valid task plus poisoned row','escalations',{escalations:[task,null]}],
++]
++afterEach(()=>{cleanup();vi.restoreAllMocks()})
++describe('whole read refusal for malformed rows',()=>{
++  it.each(variants)('%s',async(_name,lane,body)=>{
++    const fetch=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify(body)))
++    const ui=render(<Boundary><input aria-label="outside" defaultValue="fictional draft"/>{lane==='dispatch'?<Dispatch seat={seat}/>:<Escalations seat={seat}/>}</Boundary>)
++    const outside=ui.getByRole('textbox',{name:'outside'});outside.focus()
++    await waitFor(()=>expect(ui.queryByRole('status')?.textContent).toContain('the response could not be verified'),{timeout:350})
++    const region=ui.getByRole('region',{name:lane==='dispatch'?'Dispatch — pages and assignments':'Unreached — the last inch'})
++    expect(within(region).queryAllByRole('button')).toHaveLength(0)
++    expect(region.textContent).not.toMatch(/fictional-member-visible|fictional-oncall|PRIVATE-|No one is unreached|Nothing waits|no record/)
++    expect(ui.queryByText('Fixture captured render failure.')).toBeNull()
++    expect(document.activeElement).toBe(outside)
++    expect(fetch).toHaveBeenCalledTimes(1)
++    expect(fetch.mock.calls[0][1]?.method).toBeUndefined()
++  })
++  it.each(['dispatch','escalations'] as const)('%s preserves a valid populated read with nullable context',async lane=>{
++    vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify(lane==='dispatch'?dispatch():escalation())))
++    const ui=render(lane==='dispatch'?<Dispatch seat={seat}/>:<Escalations seat={seat}/>)
++    await ui.findByText(lane==='dispatch'?'fictional-oncall':'fictional-member-visible')
++    expect(ui.queryByText(/the response could not be verified/)).toBeNull()
++    expect(ui.getAllByRole('button').length).toBeGreaterThan(0)
++  })
++})
+--- a/web/src/console/Escalations.test.tsx
++++ b/web/src/console/Escalations.test.tsx
+@@ -123,7 +123,7 @@
+     escalations: [
+       esc({ member_ref: 'esc-hn', high_need: true,
+             reason: 'endpoint_suppressed' }),
+-      esc({ member_ref: 'esc-ordinary', high_need: false }),
++      esc({ task_id: 'bbbbbbbb-0000-4000-8000-000000000002', member_ref: 'esc-ordinary', high_need: false }),
+     ],
+   }
+ 

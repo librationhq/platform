@@ -1,0 +1,60 @@
+{
+  "status": "bounded root native browser/API/session witness; no whole-platform acceptance",
+  "client_manifest_sha256": "81d7c107a105f198b10e215a21bf38542770ad1a6de5d74e3da940e3d8225c12",
+  "backend_manifest_sha256": "e13772753b8bdf15d76f1b46e3addb15adbdca1a835a1c4e92c5ca8c726288a2",
+  "sources_rechecked": {
+    "client": 51,
+    "backend": 31,
+    "backend_frozen_originals": 21
+  },
+  "login_statuses": [
+    200,
+    401,
+    200
+  ],
+  "actual_identity_statuses": [
+    401,
+    401,
+    200,
+    401,
+    200
+  ],
+  "browser_identity_statuses": [
+    500,
+    401,
+    200,
+    401,
+    200
+  ],
+  "other_posts": [
+    [
+      "/api/console/send-posture/freeze-review",
+      401
+    ]
+  ],
+  "fixture_database_counts": {
+    "cards": 0,
+    "audiences": 0,
+    "notices": 0,
+    "delivery_projections": 0,
+    "event_staging": 0,
+    "outbox": 0
+  },
+  "ownership_checked_cleanup_recorded": true,
+  "evidence": {
+    "README.md": "12d4dbbb10d864359fc7cc643743c2a15597ab09a8da35c9a8d22bfb634c8377",
+    "server.py": "819f5895f6009cd8b714fa34a88e9efac8b3b325222952bac41c5516c7e4516f",
+    "control.py": "620fa50c680c2a0c34fe249c03451f501086968e7545608ed5119b3da17a1642",
+    "live.html": "57e7f3ba7ad018fe573c704b5406ae008b17fc2e6be3d78ef1f8a9a464d37417",
+    "live-main.tsx": "b5d23f725511835ba16361f46b8031b9336c45d0f570dd3161a7470f3d08aa9f",
+    "vite.config.mjs": "4538c1c03270459455edf34a89229ad69676c3316126b6aaa925bd324cd9b175",
+    "server-log.txt": "14004bdec48e3718d8533bd41859c825a10fe3ceef5b864f189147dd5b20e737",
+    "vite-log.txt": "346b82b8cc68b0d3916453f0c77c38bbc2700bc8048eb871982940a13c4f2917",
+    "actual-session-responses.jsonl": "d4a8e4fadcb69842ef9c7167bed1faab92350a0302b84c4f7a4625ac3fc2c5a9",
+    "released-session-responses.jsonl": "ed3e482c4b47b887c84b966ac82b512efbd5863b83eff2c7c89aa0e32822b6a3",
+    "instrument-controls.jsonl": "99259e433c7d89d20ddd7c4c9a91453604917b20512b68090735610b0acb60c9",
+    "final-database-counts.json": "d4a87c1d4f063b4ccc6e4f0efcfce29653fa3b6efbdc34fe7ff6fd8e65be8603",
+    "database-observation-correction.txt": "a47be55f331614c35d2f21d39f3e87f2ec8313955c6ca3c0ca589747447ee320",
+    "verify.py": "cc7bb88693dd2ae24f65130801db6f7b345911726636671e03dba7e4e65237fe"
+  }
+}

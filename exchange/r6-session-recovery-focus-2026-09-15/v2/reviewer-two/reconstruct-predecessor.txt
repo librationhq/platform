@@ -1,0 +1,2 @@
+patching file 'web/src/console/ConsoleShell.tsx'
+patching file 'web/src/console/SessionRecoveryCommitGap.test.tsx'

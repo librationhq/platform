@@ -1,0 +1,142 @@
+--- exchange/inference-dispatch-composition-2026-09-19/candidate01/composition.py
++++ exchange/inference-stage-acceptance-2026-09-20/candidate01/composition.py
+@@ -23,6 +23,7 @@
+ from packages.spine.understand.runs import parse_response
+ from packages.spine.understand.contracts import Abstained, MODEL_DECLINABLE_CAUSES
+ from packages.spine.understand import client, provider
++from inference_stage_completion import OwnedStageCompletion, own_stage_completion, _own_output
+ 
+ 
+ @dataclass(frozen=True, slots=True, repr=False)
+@@ -38,6 +39,7 @@
+     output: object = None  # protected transient validated claim, never accepted use
+     observation: client.WireObservation | None = None  # untrusted echoes remain transient
+     accepted_use: str = 'not_established'
++    completion: OwnedStageCompletion | None = None
+ 
+ 
+ class DispatchUncertain(RuntimeError):
+@@ -124,6 +126,30 @@
+             gen.close()
+ 
+ 
++def require_fictional_source_observation(conn, *, tenant_id, attempt_id, pass_handle, capture_id):
++    """Fresh same-owner U1 protection check, not a provider-purpose grant.
++
++    Factored from the exact dispatch guard for acceptance reuse. The existing
++    inspector enters actual source admission and checks the retained attempt.
++    """
++    observed = inspect_dispatch_sources(conn, tenant_id=tenant_id, attempt_id=attempt_id)
++    if (observed.pass_handle != pass_handle or observed.capture_id != capture_id
++            or observed.dependency_run_ids or observed.pass_head_status != 'current'):
++        raise client.DispatchStopped('current_binding')
++    if observed.source_status == 'unavailable':
++        raise client.DispatchStopped('source_unavailable')
++    if observed.source_status != 'observed':
++        raise client.DispatchStopped('protection_unknown')
++    # This is the bounded unchanged-DEK case, not a universal history claim.
++    # Ordinary report/receipt/card revisions and comparison availability are
++    # deliberately not equated with purpose withdrawal.
++    deks = [v for v in observed.versions if v.kind == 'dek']
++    if (not deks or any(v.captured_revision is None or v.captured_revision != v.observed_revision
++                       or v.live is not True for v in deks)):
++        raise client.DispatchStopped('protection_unknown')
++    return observed
++
++
+ class _Flight:
+     """Private coordinator state; no arbitrary authority callback is accepted."""
+     __slots__ = ('dsn', 'tenant', 'scope', 'handle', 'captured', 'manifest', 'attempt',
+@@ -182,22 +208,8 @@
+             raise client.DispatchStopped('capture_mismatch')
+ 
+     def _source(self, conn):
+-        observed = inspect_dispatch_sources(conn, tenant_id=self.tenant, attempt_id=self.attempt)
+-        if (observed.pass_handle != self.handle or observed.capture_id != self.captured.capture_id
+-                or observed.dependency_run_ids or observed.pass_head_status != 'current'):
+-            raise client.DispatchStopped('current_binding')
+-        if observed.source_status == 'unavailable':
+-            raise client.DispatchStopped('source_unavailable')
+-        if observed.source_status != 'observed':
+-            raise client.DispatchStopped('protection_unknown')
+-        # This is the bounded unchanged-DEK case, not a universal history claim.
+-        # Ordinary report/receipt/card revisions and comparison availability are
+-        # deliberately not equated with purpose withdrawal.
+-        deks = [v for v in observed.versions if v.kind == 'dek']
+-        if (not deks or any(v.captured_revision is None or v.captured_revision != v.observed_revision
+-                           or v.live is not True for v in deks)):
+-            raise client.DispatchStopped('protection_unknown')
+-        return observed
++        return require_fictional_source_observation(conn, tenant_id=self.tenant,
++            attempt_id=self.attempt, pass_handle=self.handle, capture_id=self.captured.capture_id)
+ 
+     def _current(self, conn):
+         enter_security_admission(conn, tenant_id=self.tenant)
+@@ -295,7 +307,7 @@
+         return self._owned(unit, cleanup=True)
+ 
+ 
+-def _facts(flight, outcome, observation, *, error=None):
++def _facts(flight, outcome, observation, *, done_at, error=None):
+     wire = None if observation is None else observation.facts
+     incoming = None if wire is None else wire.tokens_in
+     outgoing = None if wire is None else wire.tokens_out
+@@ -306,7 +318,7 @@
+         cleanup_error_code=None if wire is None else wire.cleanup_error_code,
+         tokens_in=incoming, tokens_in_source='unknown' if incoming is None else 'reported',
+         tokens_out=outgoing, tokens_out_source='unknown' if outgoing is None else 'reported',
+-        latency_ms=max(0, int((time.monotonic()-flight.started)*1000)) if flight.call_started else None,
++        latency_ms=max(0, int((done_at-flight.started)*1000)) if flight.call_started else None,
+         observed_at_ms=int(time.time()*1000))
+ 
+ 
+@@ -339,7 +351,7 @@
+                 flight.request_id, flight.settlement_id, 'claim_unconfirmed', None,
+                 flight.phase, exc.reason)) from None
+         raise
+-    output = observation = stop = None
++    output = observation = stop = prompt = None
+     outcome, error = 'local_failure', None
+     control = None
+     try:
+@@ -390,8 +402,24 @@
+         observation = flight.control_observation
+         if observation is not None and observation.facts.exit_code in ('first_progress', 'hard_timeout'):
+             outcome = observation.facts.exit_code
++    owned = None
+     try:
+-        facts = _facts(flight, outcome, observation, error=error)
++        # Ownership is part of completion. The exact measured instant follows
++        # serialization, and precedes every settlement operation.
++        kind, encoded = _own_output('u1', output)
++        done_at = time.monotonic()
++        if outcome in ('completed_valid', 'model_declined_valid'):
++            if done_at >= started + manifest.scope.settings.hard_timeout_seconds:
++                output, outcome, kind, encoded = None, 'hard_timeout', 'invalid', None
++            elif encoded is None:
++                output, outcome = None, 'invalid_output'
++        facts = _facts(flight, outcome, observation, done_at=done_at, error=error)
++        if prompt is not None:
++            owned = own_stage_completion(tenant_id=tenant_id,scope_id=scope_id,attempt_id=attempt_id,
++                dispatch_id=flight.dispatch_id,request_id=flight.request_id,settlement_id=flight.settlement_id,
++                pass_handle=pass_handle,captured=captured,manifest=manifest,prompt=prompt,
++                started_at=started,done_at=done_at,output_kind=kind,output_bytes=encoded,
++                facts=facts,observation=observation)
+     except Exception:
+         # An inconsistent local observation cannot be replaced with fabricated
+         # no-call facts or silently abandon its identity. No settlement retry.
+@@ -402,7 +430,7 @@
+             flight.phase, 'current_binding', None, observation)) from None
+     receipt = DispatchReceipt(attempt_id, flight.dispatch_id,
+         flight.request_id, flight.settlement_id,
+-        'unconfirmed', facts, flight.phase, stop, output, observation)
++        'unconfirmed', facts, flight.phase, stop, output, observation, completion=owned)
+     try:
+         flight.settle(facts)
+     except Exception:
+@@ -412,4 +440,4 @@
+     if control is not None:
+         raise control
+     return DispatchReceipt(attempt_id, flight.dispatch_id, receipt.request_id, flight.settlement_id,
+-        'committed', facts, flight.phase, stop, output, observation)
++        'committed', facts, flight.phase, stop, output, observation, completion=owned)

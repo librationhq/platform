@@ -1,0 +1,293 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v2/files/web
+
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 99ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 28ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 24ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 18ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 2ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 12ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 11ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 14ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 18ms
+ × src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 4ms
+   → expected 'received' to be 'uncertain' // Object.is equality
+ × src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 7ms
+   → expected <body><div>…(1)</div></body> to be <textarea id="content" …(3)></textarea> // Object.is equality
+ × src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 6ms
+   → expected <body><div>…(1)</div></body> to be <textarea id="content" …(3)></textarea> // Object.is equality
+ × src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 9ms
+   → expected <body><div>…(1)</div></body> to be <div id="report-status" …(3)>…(1)</div> // Object.is equality
+ × src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 12ms
+   → expected <div id="report-status" …(3)>…(4)</div> to be <button></button> // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information
+AssertionError: expected 'received' to be 'uncertain' // Object.is equality
+
+Expected: "uncertain"
+Received: "received"
+
+ ❯ src/ReportPage.test.tsx:200:44
+    198|     submission.edit('Fictional malformed-state receipt.', false)
+    199|     await submission.send()
+    200|     expect(submission.getSnapshot().phase).toBe('uncertain')
+       |                                            ^
+    201|     expect(submission.getSnapshot().request?.request_id).toBe(firstId)
+    202|     expect(submission.getSnapshot().text).toBe('Fictional malformed-st…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately
+AssertionError: expected <body><div>…(1)</div></body> to be <textarea id="content" …(3)></textarea> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main>
++       <h1>
++         Report a campus issue
++       </h1>
++       <p
++         class="dim"
++       >
++         Reporting as member-demo@example.edu (local dev session — fictional).
++       </p>
++       <form
++         aria-describedby="report-status"
++       >
++         <label
++           for="content"
++         >
++           What is happening, and where?
++         </label>
+          <textarea
+            id="content"
+            maxlength="20000"
+            required=""
+            rows="5"
++         />
++         <label>
++           <input
++             type="checkbox"
+            />
++           I am asking for emergency help with this report.
++         </label>
++         <p
++           class="dim"
++         >
++           AI helps organize reports. People remain responsible for decisions.
++         </p>
++         <button
++           disabled=""
++           type="submit"
++         >
++           Send report
++         </button>
++       </form>
++       <div
++         aria-live="polite"
++         id="report-status"
++         role="status"
++         tabindex="-1"
++       />
++       <p
++         class="dim"
++       >
++         This page keeps the current submission only while this tab remains open. Reloading or closing it loses this page’s retry information.
++       </p>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/ReportPage.test.tsx:215:34
+    213|   button.focus()
+    214|   fireEvent.click(button)
+    215|   expect(document.activeElement).toBe(screen.getByLabelText('What is h…
+       |                                  ^
+    216| })
+    217|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind
+AssertionError: expected <body><div>…(1)</div></body> to be <textarea id="content" …(3)></textarea> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main>
++       <h1>
++         Report a campus issue
++       </h1>
++       <p
++         class="dim"
++       >
++         Reporting as member-demo@example.edu (local dev session — fictional).
++       </p>
++       <p
++         class="banner"
++       >
++         An earlier submission remains unconfirmed. It may already have been received.
++       </p>
++       <form
++         aria-describedby="report-status"
++       >
++         <label
++           for="content"
++         >
++           What is happening, and where?
++         </label>
+          <textarea
+            id="content"
+            maxlength="20000"
+            required=""
+            rows="5"
++         />
++         <label>
++           <input
++             type="checkbox"
++           />
++           I am asking for emergency help with this report.
++         </label>
++         <p
++           class="dim"
++         >
++           AI helps organize reports. People remain responsible for decisions.
++         </p>
++         <button
++           disabled=""
++           type="submit"
++         >
++           Send report
++         </button>
++       </form>
++       <div
++         aria-live="polite"
++         id="report-status"
++         role="status"
++         tabindex="-1"
+        />
++       <p
++         class="dim"
++       >
++         This page keeps the current submission only while this tab remains open. Reloading or closing it loses this page’s retry information.
++       </p>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/ReportPage.test.tsx:226:34
+    224|   button.focus()
+    225|   fireEvent.click(button)
+    226|   expect(document.activeElement).toBe(screen.getByLabelText('What is h…
+       |                                  ^
+    227|   expect(screen.getByText(/An earlier submission remains unconfirmed/)…
+    228| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending
+AssertionError: expected <body><div>…(1)</div></body> to be <div id="report-status" …(3)>…(1)</div> // Object.is equality
+
+- Expected
++ Received
+
+@@ -1,5 +1,16 @@
++ <body>
++   <div>
++     <main>
++       <h1>
++         Report a campus issue
++       </h1>
++       <p
++         class="dim"
++       >
++         Reporting as member-demo@example.edu (local dev session — fictional).
++       </p>
+        <div
+          aria-live="polite"
+          id="report-status"
+          role="status"
+          tabindex="-1"
+@@ -25,6 +36,9 @@
+          <button
+            type="button"
+          >
+            Start another report
+          </button>
++       </div>
++     </main>
+    </div>
++ </body>
+
+ ❯ src/ReportPage.test.tsx:242:36
+    240|   fireEvent.click(button)
+    241|   try {
+    242|     expect(document.activeElement).toBe(screen.getByRole('status'))
+       |                                    ^
+    243|     expect(screen.getByRole('status').textContent).toContain('Waiting …
+    244|   } finally {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes
+AssertionError: expected <div id="report-status" …(3)>…(4)</div> to be <button></button> // Object.is equality
+
+- Expected
++ Received
+
+- <button>
+-   Unrelated navigation
++ <div
++   aria-live="polite"
++   id="report-status"
++   role="status"
++   tabindex="-1"
++ >
++   <p
++     class="banner banner--ok"
++   >
++     <strong>
++       Received.
++     </strong>
++      Reference 
++     <code>
++       00000000-0000-4000-8000-000000000201
++     </code>
++     .
++   </p>
++   <p>
++     The report is saved. Admission is pending.
++   </p>
++   <p>
++     This receipt does not confirm that a person has read the report or accepted responsibility.
++   </p>
++   <button
++     type="button"
++   >
++     Start another report
+    </button>
++ </div>
+
+ ❯ src/ReportPage.test.tsx:260:34
+    258|   await act(async () => { finish(json(receipt())); await Promise.resol…
+    259|   await screen.findByText(receiptId)
+    260|   expect(document.activeElement).toBe(navigation)
+       |                                  ^
+    261| })
+    262|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 9 passed (14)
+   Start at  13:27:08
+   Duration  1.04s (transform 41ms, setup 0ms, import 131ms, tests 265ms, environment 546ms)
+

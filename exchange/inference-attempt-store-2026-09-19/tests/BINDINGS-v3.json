@@ -1,0 +1,28 @@
+{
+  "preparation": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/PREPARATION-v3.json",
+    "bytes": 58367,
+    "sha256": "c818fe16dc1401583358d56226efc9338d2fc2e062ccd0d748ebd55c9a3ec97e"
+  },
+  "predecessor_bindings": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/BINDINGS-v2.json",
+    "bytes": 3135,
+    "sha256": "333aec406cbe692de56f2c8a9cbcb5513e714eccb535083f0fef53a434347c8b"
+  },
+  "change": "Only selected SQL index137 and supporting cure references; all26 modules/8 tests/fixture/139-input order unchanged",
+  "schema": {
+    "path": "exchange/inference-attempt-store-2026-09-19/schema-v4.sql",
+    "bytes": 35560,
+    "sha256": "32af4f415f8a617682f67b26940d622a0572ce7324a743c6166267d04167fa2f"
+  },
+  "helper": {
+    "path": "exchange/inference-attempt-store-2026-09-19/helper-v2.py",
+    "bytes": 16561,
+    "sha256": "d15602b3d3c18e2777549055fd9451858db8598d051ef0df3a87d1eceead07c3"
+  },
+  "tests": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py",
+    "bytes": 48349,
+    "sha256": "f52915eed7acfe66b93e732d379305931d235129a6acd12ae23a9e100f10aefa"
+  }
+}

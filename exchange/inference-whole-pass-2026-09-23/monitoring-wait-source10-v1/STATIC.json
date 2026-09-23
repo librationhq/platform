@@ -1,0 +1,38 @@
+{
+  "target_imports": false,
+  "target_execution": false,
+  "execution_enabled": false,
+  "source_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v10.json",
+    "bytes": 47099,
+    "sha256": "2ac8f7bd6899b27d04ad69dbfe84514b2d509ce58a4d181b7de768e016dd3b2a"
+  },
+  "exact_alias_changes": [
+    "inference_dispatch_composition",
+    "inference_dispatch_sources",
+    "inference_stage_acceptance"
+  ],
+  "selected_modules": 82,
+  "empty_packages": 11,
+  "SQL_inputs": 160,
+  "selected_test_IDs": [
+    "inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once"
+  ],
+  "launcher_AST_changed": [
+    "bindings"
+  ],
+  "launcher_AST_unchanged": [
+    "snapshot",
+    "public_ca_observation",
+    "subject_modules",
+    "child",
+    "main"
+  ],
+  "test_sampler_monitor_configuration_runtime_SQL_unchanged": true,
+  "reference_occurrences": 765,
+  "reference_paths": 383,
+  "all_references_verified": true,
+  "absolute_from_import_records": 441,
+  "relative_from_import_records": 2,
+  "component_outcome": "Unmet; no PASS assumed"
+}

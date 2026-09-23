@@ -1,0 +1,188 @@
+{
+  "scope": "Static source/AST/hash and otool inspection only; no target import, SQL, Docker or test execution.",
+  "method_preservation": {
+    "expiration": {
+      "original_test": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/tests/test_expiration_owner.py",
+        "bytes": 22349,
+        "sha256": "ecdc5638cff29cf4c3e120ff6af5c7e22bc4aba2a4251a7feb6e2525eefc76e7"
+      },
+      "successor_test": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/test_expiration_owner.py",
+        "bytes": 22527,
+        "sha256": "35ea19c536c0e50f13bc6833a5e3887edfba71dce4f2d3c7c6c6d3a861448b50"
+      },
+      "all_method_spans_byte_identical": true,
+      "span_convention": "ast.get_source_segment, no appended newline",
+      "methods": {
+        "test_actual_ending_suppresses_queued_preserves_sending_and_discharge": "3ae9a929e160a541c7279408484eb60173dfe2992a0761ccefcae9416dfee0c1",
+        "test_configuration_legacy_refusals_and_empty_checkout_close": "779d7525247ec32f9d18385a07880113f1fb56ac63e210efc120db2c53b792bd",
+        "test_deferred_failure_keeps_prior_commit_rolls_back_second_and_retries_remainder": "de025cbbb8920227058deadcc6ed0ef9fe140db872db9809d42f809749208f4c",
+        "test_direct_batch_is_caller_atomic_on_outer_rollback": "1a16ee80290e2387a10ccd9acc745a5c0bfb993aff01c78abaac811ef5ad99a4",
+        "test_duplicate_concurrent_candidates_create_one_ending": "1dde894324c56c153a8fa1328f1fd97668201917016806322f2e83a0865a0c7f",
+        "test_exact_cutoff_exclusions_and_real_null_schema_floor": "1f411c655c3ec79ffb5c4bb9e350852487575e3c6f867f88b9b78ac76a8c047a",
+        "test_real_row_wait_uses_changed_current_expiry_or_state": "27839c8d7d08dd1c2a3f7c4e1f4bc746f231a8f86c7a71d10f37173d4511bd41",
+        "test_source_exclusion_precedes_notice_lock_and_stale_recheck": "61eb0eb03cad566e07036418f0a9ef1002ad71fb6a707bf1f58dfce41dcfe65e"
+      }
+    },
+    "stale": {
+      "original_test": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/tests/test_stale_owner.py",
+        "bytes": 25035,
+        "sha256": "a60ecfa37cb596612769bbba2cfeb73cf2deb146be6a2bd180bfbb66d0a0178b"
+      },
+      "successor_test": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/test_stale_owner.py",
+        "bytes": 25217,
+        "sha256": "0d126858477a7b0feb053de231deed95d04f3f41a5836939209909f7f91b5ba8"
+      },
+      "all_method_spans_byte_identical": true,
+      "span_convention": "ast.get_source_segment, no appended newline",
+      "methods": {
+        "test_concurrent_duplicate_openings_wait_on_real_rows_and_create_one_unit": "369e83e086feffd44cfbc12fb1b61840dbd285914860ea5cfda5dbe6c1823f02",
+        "test_direct_helper_retains_caller_control_and_missing_fence_refuses_before_task": "792ea5690f9bae297692e2df85b6749ede5e8448211af1419c32f65fc96c6846",
+        "test_entry_refusals_preserve_caller_and_inherited_writer_context_is_not_readiness": "b86cc4fc40b80370ef8215d8e32292d3d3ca445ed0255ad8e3b880410c98708a",
+        "test_late_and_deferred_refusal_preserve_notice_prefix_and_retry_only_remainder": "ad081dbf136046ad538eebd16a1b2c28f52c1bfb66856f689e80c59962cc961c",
+        "test_source_fence_precedes_task_fk_and_terminal_race_keeps_existing_check": "dd8dcfe0c2775b1400e8a8d63016db98840b32f65795572b980258db94afac88",
+        "test_three_actual_arms_exact_payloads_one_checkout_distinct_commits_and_idempotence": "b0b3a3a2e352c06b640d002aaeed0d097f1ba9427d0184c34b7755b7e11126ea"
+      }
+    }
+  },
+  "source_preservation": {
+    "worker_expire_old": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/worker.py",
+      "bytes": 100079,
+      "sha256": "72ef5060afe3b9e369b179813cd2e5c05df42307102f0c89ae856348b3f8d96d"
+    },
+    "worker_expire_new": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/worker.py",
+      "bytes": 106510,
+      "sha256": "29c203d863fc3cc28551e314350aaf10c4e741549d6ffa5d52fad46f63cd668d"
+    },
+    "exact_expire_span_sha256": "bfbf3c4d6b64ee8b2c77bf82422ce01d4fc20952ebf31f8d2d86d9cc1b5a1a16",
+    "full_lifecycle_unchanged": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/lifecycle.py",
+      "bytes": 27084,
+      "sha256": "6d809ff7ae55704abdd3246155a247839b51e54780b02137e60b9ddcb7aa4326"
+    },
+    "full_escalation_unchanged": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/escalation.py",
+      "bytes": 22628,
+      "sha256": "04f0096949ea10488fd3c6a75ae8002d87aaa90687a3fe35a8389e35df1cc2ba"
+    }
+  },
+  "composition": {
+    "module_count": 61,
+    "empty_package_count": 11,
+    "module_map_sha256": "93856e291659e831acdcec44c506422fca098a2db7a1e1361bb3aa5ea3bb6857",
+    "base_132_SQL_normalized_equal_to_both_original_suites": true,
+    "base_132_SQL_normalized_sha256": "b2ea5de4ff4a1a53736fccc8205380aa367dbc3f1b7bb23d1eead3b42bd3402d",
+    "all_61_modules_and_136_shared_SQL_files_rehashed": true
+  },
+  "stdlib": {
+    "read_import_chain": "unittest.mock -> asyncio -> asyncio.base_events -> ssl -> _ssl; _hashlib is an existing hashing dependency, not a claimed direct mock import.",
+    "files_observed_in_both_prior_owner_runs_and_rehashed_now": [
+      {
+        "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/unittest/mock.py",
+        "bytes": 106317,
+        "sha256": "1de18141992c6742bff27e77c0cbe46d53d6a5ab1850574a536910508823fc5c"
+      },
+      {
+        "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/__init__.py",
+        "bytes": 1220,
+        "sha256": "61102f2b5f8fb832f0558cb66391f227970b3dd34ea2a621455587b4295e89a1"
+      },
+      {
+        "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/base_events.py",
+        "bytes": 78567,
+        "sha256": "53b71bbbd79e7fb2251460119afc379ebd71bbc599d9018313cc62ef218ae795"
+      },
+      {
+        "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/events.py",
+        "bytes": 29339,
+        "sha256": "6a18b7eee5926622c146e61a7eb39726b4656e07ca41d36b06936ffb2354f0ed"
+      },
+      {
+        "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/ssl.py",
+        "bytes": 50904,
+        "sha256": "039a0e3f1782e14824b1624c7ffefc2de31714b4a9994424be45a4271966097c"
+      },
+      {
+        "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/inspect.py",
+        "bytes": 127125,
+        "sha256": "5c54ebf0bfdc25397750e5d0f63800751650ee50e65325ff3ea4069c9bfa5f75"
+      },
+      {
+        "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pkgutil.py",
+        "bytes": 18281,
+        "sha256": "44300bc77f6f52ef2ad74d26e5053309c04f49eaa91c099356eb61426cde504f"
+      },
+      {
+        "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_ssl.cpython-312-darwin.so",
+        "bytes": 202176,
+        "sha256": "ad5d2efff2a165c4ac83cabb0c9272efef88caba468857767a3819f276991cb3"
+      },
+      {
+        "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_hashlib.cpython-312-darwin.so",
+        "bytes": 80640,
+        "sha256": "8605e6b2a60a1d44413bae94d10416f774276d5a61dd95393e746741775168c5"
+      }
+    ],
+    "old_outcome_review": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/owner-rehearsals/OUTCOME-REVIEW.md",
+      "bytes": 4451,
+      "sha256": "ce9e3c4b68ac62d9e8bb01025916972a794ac2e93b3e33e8aff6eb836ffd7e5d"
+    },
+    "not_RUNTIMEs_explicit_file_list": true,
+    "actual_new_process_loading": "not executed"
+  },
+  "native_link_inspection": [
+    {
+      "requested_path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_ssl.cpython-312-darwin.so",
+      "resolved_file": {
+        "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_ssl.cpython-312-darwin.so",
+        "bytes": 202176,
+        "sha256": "ad5d2efff2a165c4ac83cabb0c9272efef88caba468857767a3819f276991cb3"
+      },
+      "instrument": "/usr/bin/otool -L",
+      "exit_code": 0,
+      "stdout": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_ssl.cpython-312-darwin.so:\n\t/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib (compatibility version 3.0.0, current version 3.0.0)\n\t/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib (compatibility version 3.0.0, current version 3.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n"
+    },
+    {
+      "requested_path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_hashlib.cpython-312-darwin.so",
+      "resolved_file": {
+        "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_hashlib.cpython-312-darwin.so",
+        "bytes": 80640,
+        "sha256": "8605e6b2a60a1d44413bae94d10416f774276d5a61dd95393e746741775168c5"
+      },
+      "instrument": "/usr/bin/otool -L",
+      "exit_code": 0,
+      "stdout": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_hashlib.cpython-312-darwin.so:\n\t/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib (compatibility version 3.0.0, current version 3.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n"
+    },
+    {
+      "requested_path": "/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib",
+      "resolved_file": {
+        "path": "/opt/homebrew/Cellar/openssl@3/3.6.3/lib/libssl.3.dylib",
+        "bytes": 872080,
+        "sha256": "26508775e248ae567304c48f13062a3cf7316121b2036b5c058553eb8ce5ab9e"
+      },
+      "instrument": "/usr/bin/otool -L",
+      "exit_code": 0,
+      "stdout": "/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib:\n\t/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib (compatibility version 3.0.0, current version 3.0.0)\n\t/opt/homebrew/Cellar/openssl@3/3.6.3/lib/libcrypto.3.dylib (compatibility version 3.0.0, current version 3.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n"
+    },
+    {
+      "requested_path": "/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib",
+      "resolved_file": {
+        "path": "/opt/homebrew/Cellar/openssl@3/3.6.3/lib/libcrypto.3.dylib",
+        "bytes": 4856256,
+        "sha256": "43d6912451594740da0af43cdb054d5f3ef69b65c235d6b8006bb4ddcc3e33e5"
+      },
+      "instrument": "/usr/bin/otool -L",
+      "exit_code": 0,
+      "stdout": "/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib:\n\t/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib (compatibility version 3.0.0, current version 3.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n"
+    }
+  ],
+  "native_scope": "The two resolved Homebrew OpenSSL dylibs are explicit static input hashes. System libSystem remains OS-trusted; runtime native_images measures selected site-packages images and alternate libpq, not these OpenSSL dylib images. otool is static linkage, not an actual loaded-image measurement.",
+  "syntax": "All three authored Python files parsed with stdlib ast; never imported.",
+  "runtime_install": "None; only existing pinned stdlib and installed reviewed packages are selected."
+}

@@ -1,0 +1,5 @@
+patching file 'web/src/console/Dispatch.tsx'
+patching file 'web/src/console/Quarantine.tsx'
+patching file 'web/src/console/Quarantine.test.tsx'
+patching file 'web/src/console/ShellSessionBoundaries.test.tsx'
+patching file 'web/src/console/ConsoleSessionOwnership.test.tsx'

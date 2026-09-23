@@ -1,0 +1,63 @@
+{
+  "scope": "T0 maker hash/AST/JSON only; no target import or runtime",
+  "reference_trees": [
+    "PREPARATION-INSTRUMENT.json",
+    "SELECTION.json",
+    "PREPARATION.json"
+  ],
+  "reference_occurrences": 606,
+  "distinct_paths": 205,
+  "all_refs_match": true,
+  "modules": 35,
+  "empty": 4,
+  "sql": 146,
+  "methods": 2,
+  "internal_from_symbols": 143,
+  "internal_deduplicated_edges": 159,
+  "test_class_helper_ASTs_unchanged": true,
+  "selected_test_change": [
+    "METHODS exact original two IDs",
+    "original load_tests"
+  ],
+  "launcher_changed_functions": [
+    "bindings",
+    "child",
+    "main"
+  ],
+  "launcher_unchanged_functions": [
+    "snapshot",
+    "public_ca_observation",
+    "subject_modules"
+  ],
+  "child_finally_AST_unchanged": true,
+  "parent_function_exact": {
+    "name": "parent",
+    "first_line": 1,
+    "last_line": 167,
+    "sha256": "aa84bfe168aba57c19037a4933b8d1517e7d9eead4e3640c8fe448c8755b9e13",
+    "span_convention": "whole source lines through end_lineno, including trailing newline"
+  },
+  "forbidden_actual_selected_definitions": [
+    "inference_dispatch_composition._Flight.__init__",
+    "inference_dispatch_composition.dispatch_attempt",
+    "inference_dispatch_composition.dispatch_fictional_attempt",
+    "packages.spine.store.fold.fold_staging",
+    "packages.spine.understand.client.stream_call",
+    "packages.spine.understand.provider.call_prepared_fictional",
+    "packages.spine.understand.provider.make_anthropic_call",
+    "packages.spine.understand.provider.make_openai_compat_call",
+    "packages.spine.understand.router.build_call"
+  ],
+  "forbidden_count": 9,
+  "original_clocks": [
+    9876,
+    3,
+    14000,
+    11000,
+    240,
+    360
+  ],
+  "pipeline_worker_unselected": true,
+  "HTTP": false,
+  "execution_enabled": false
+}

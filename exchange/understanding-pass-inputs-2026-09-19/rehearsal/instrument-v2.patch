@@ -1,0 +1,41 @@
+--- exchange/understanding-pass-inputs-2026-09-19/rehearsal/run_db.py
++++ exchange/understanding-pass-inputs-2026-09-19/rehearsal/run_db-v2.py
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '27ec19cd8effcf55d8a20ca6236b3ad3ae72d043938909f270d18e784a3eb797'
++SELECTION = HERE / 'SELECTION-v2.json'
++SELECTION_SHA = 'ac38d3511000c454a9625822cb91997eef69ff1d527abee2778575612dddc37f'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -74,8 +74,8 @@
+         raise RuntimeError('Exact reviewed schema recipe differs.')
+     sql = [bind(item) for item in sql_map]
+     if (len(imports) != 10 or len(sql) != 134 or prep['module_count'] != 10
+-            or prep['schema_count'] != 134 or len(prep['test_ids']) != 8
+-            or len(set(prep['test_ids'])) != 8 or selection['test_ids'] != prep['test_ids']
++            or prep['schema_count'] != 134 or len(prep['test_ids']) != 10
++            or len(set(prep['test_ids'])) != 10 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+@@ -218,14 +218,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact eight identities.')
++            raise RuntimeError('Discovered tests differ from the exact ten identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 8 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 10 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}

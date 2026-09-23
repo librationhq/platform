@@ -1,0 +1,254 @@
+{
+  "methods": 7,
+  "selected": [
+    "probes.IndependentHolds.test_after_valid_receipt_owner_corruption_rolls_back_each_act",
+    "probes.IndependentHolds.test_deleted_target_wait_cannot_mask_expired_session",
+    "probes.IndependentHolds.test_literal_fk_wait_has_fresh_cookie_before_prepare_and_final",
+    "packages.spine.tests.test_holds_transactions.HoldsTransactions.test_real_locks_expiry_disabled_and_valid_controls",
+    "packages.spine.tests.test_holds_transactions.HoldsTransactions.test_known_deferred_hold_refuses_then_recovery_commits",
+    "packages.spine.tests.test_holds_transactions.HoldsTransactions.test_unknown_sql_failure_at_commit_remains_error_then_recovery_commits",
+    "packages.spine.tests.test_holds_review.HoldsReview.test_unsupported_repeatable_read_refuses_without_mutation"
+  ],
+  "failures": [],
+  "errors": [],
+  "independent_observations": [
+    {
+      "case": "marker-after-valid-receipt",
+      "act": "audience_discharge",
+      "http": 409,
+      "verified_before_fault": true,
+      "events_after_failure": 0,
+      "recovery_http": 200
+    },
+    {
+      "case": "marker-after-valid-receipt",
+      "act": "notice_resolve",
+      "http": 409,
+      "verified_before_fault": true,
+      "events_after_failure": 0,
+      "recovery_http": 200
+    },
+    {
+      "case": "marker-after-valid-receipt",
+      "act": "stale_resolve",
+      "http": 409,
+      "verified_before_fault": true,
+      "events_after_failure": 0,
+      "recovery_http": 200
+    },
+    {
+      "case": "actual-deleted-target-wait",
+      "act": "audience_discharge",
+      "expired_while_blocked": false,
+      "http": 404,
+      "body": {
+        "detail": "no sealed record is readable for that card from this seat \u2014 it may not exist, may belong to another campus, or may have nothing sealed yet. This refusal does not say which, deliberately."
+      },
+      "events": 0
+    },
+    {
+      "case": "actual-deleted-target-wait",
+      "act": "audience_discharge",
+      "expired_while_blocked": true,
+      "http": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "events": 0
+    },
+    {
+      "case": "actual-deleted-target-wait",
+      "act": "notice_resolve",
+      "expired_while_blocked": false,
+      "http": 404,
+      "body": {
+        "detail": "no notice record is readable for that card from this seat \u2014 it may not exist, may belong to another campus, or may carry no notice yet. This refusal does not say which, deliberately."
+      },
+      "events": 0
+    },
+    {
+      "case": "actual-deleted-target-wait",
+      "act": "notice_resolve",
+      "expired_while_blocked": true,
+      "http": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "events": 0
+    },
+    {
+      "case": "actual-deleted-target-wait",
+      "act": "stale_resolve",
+      "expired_while_blocked": false,
+      "http": 409,
+      "body": {
+        "detail": "The task set changed. Read the current tasks before resolving this escalation."
+      },
+      "events": 0
+    },
+    {
+      "case": "actual-deleted-target-wait",
+      "act": "stale_resolve",
+      "expired_while_blocked": true,
+      "http": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "events": 0
+    },
+    {
+      "case": "actual-literal-lock",
+      "act": "audience_discharge",
+      "prepare": true,
+      "expired_while_blocked": true,
+      "http": 401,
+      "events_at_response": 0,
+      "expired_control_recovers": true
+    },
+    {
+      "case": "actual-literal-lock",
+      "act": "audience_discharge",
+      "prepare": true,
+      "expired_while_blocked": false,
+      "http": 200,
+      "events_at_response": 0,
+      "expired_control_recovers": false
+    },
+    {
+      "case": "actual-literal-lock",
+      "act": "audience_discharge",
+      "prepare": false,
+      "expired_while_blocked": true,
+      "http": 401,
+      "events_at_response": 0,
+      "expired_control_recovers": true
+    },
+    {
+      "case": "actual-literal-lock",
+      "act": "audience_discharge",
+      "prepare": false,
+      "expired_while_blocked": false,
+      "http": 200,
+      "events_at_response": 1,
+      "expired_control_recovers": false
+    },
+    {
+      "case": "actual-literal-lock",
+      "act": "notice_resolve",
+      "prepare": true,
+      "expired_while_blocked": true,
+      "http": 401,
+      "events_at_response": 0,
+      "expired_control_recovers": true
+    },
+    {
+      "case": "actual-literal-lock",
+      "act": "notice_resolve",
+      "prepare": true,
+      "expired_while_blocked": false,
+      "http": 200,
+      "events_at_response": 0,
+      "expired_control_recovers": false
+    },
+    {
+      "case": "actual-literal-lock",
+      "act": "notice_resolve",
+      "prepare": false,
+      "expired_while_blocked": true,
+      "http": 401,
+      "events_at_response": 0,
+      "expired_control_recovers": true
+    },
+    {
+      "case": "actual-literal-lock",
+      "act": "notice_resolve",
+      "prepare": false,
+      "expired_while_blocked": false,
+      "http": 200,
+      "events_at_response": 1,
+      "expired_control_recovers": false
+    }
+  ],
+  "pool_and_maintained_observations": [
+    {
+      "case": "probes.IndependentHolds.test_after_valid_receipt_owner_corruption_rolls_back_each_act",
+      "review_calls": 9,
+      "physical_backends": 1,
+      "idle_context_empty": true,
+      "statement_timeout_before_and_after": "0"
+    },
+    {
+      "case": "probes.IndependentHolds.test_deleted_target_wait_cannot_mask_expired_session",
+      "review_calls": 12,
+      "physical_backends": 1,
+      "idle_context_empty": true,
+      "statement_timeout_before_and_after": "0"
+    },
+    {
+      "case": "probes.IndependentHolds.test_literal_fk_wait_has_fresh_cookie_before_prepare_and_final",
+      "review_calls": 20,
+      "physical_backends": 1,
+      "idle_context_empty": true,
+      "statement_timeout_before_and_after": "0"
+    },
+    {
+      "case": "packages.spine.tests.test_holds_transactions.HoldsTransactions.test_real_locks_expiry_disabled_and_valid_controls",
+      "review_calls": 52,
+      "physical_backends": 1,
+      "idle_context_empty": true,
+      "statement_timeout_before_and_after": "0"
+    },
+    {
+      "case": "actual-card-hold-deferred",
+      "caught": [
+        [
+          "23514",
+          "card_hold_i5"
+        ]
+      ],
+      "failure_http": 409,
+      "failure_events": 0,
+      "recovery_http": 200,
+      "recovery_events": 1
+    },
+    {
+      "case": "packages.spine.tests.test_holds_transactions.HoldsTransactions.test_known_deferred_hold_refuses_then_recovery_commits",
+      "review_calls": 3,
+      "physical_backends": 1,
+      "idle_context_empty": true,
+      "statement_timeout_before_and_after": "0"
+    },
+    {
+      "case": "unexpected-deferred-sql-fault",
+      "caught": [
+        "XX000"
+      ],
+      "failure_http": 500,
+      "failure_events": 0,
+      "recovery_http": 200,
+      "recovery_events": 1
+    },
+    {
+      "case": "packages.spine.tests.test_holds_transactions.HoldsTransactions.test_unknown_sql_failure_at_commit_remains_error_then_recovery_commits",
+      "review_calls": 3,
+      "physical_backends": 1,
+      "idle_context_empty": true,
+      "statement_timeout_before_and_after": "0"
+    }
+  ],
+  "seconds": 50.91723362496123,
+  "input_changes": [],
+  "worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "label": "holds-tenant-v2-review-one-20260915-4318",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Bounded independent four-target review; historical127 fictional schema, not current migration/P0 qualification."
+}

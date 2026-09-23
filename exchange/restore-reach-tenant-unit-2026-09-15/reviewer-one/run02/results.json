@@ -1,0 +1,148 @@
+{
+  "run": 1,
+  "success": false,
+  "selected": [
+    "probes02.IndependentRestoreReach.test_event_literal_fk_wait_requires_current_session"
+  ],
+  "failures": [
+    [
+      "probes02.IndependentRestoreReach.test_event_literal_fk_wait_requires_current_session (expire=True)",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/reviewer-one/probes02.py\", line 97, in test_event_literal_fk_wait_requires_current_session\n    self.assertEqual(response.status_code, 401 if expire else 200, response.text)\nAssertionError: 200 != 401 : {\"task_id\":\"75629177-0d64-4842-9a62-c85ff8056109\",\"notice_id\":\"96f16341-476e-448e-bde7-32b16bfbe947\",\"member_ref\":\"review-46ee027456ee490a84b91a76be39645e\",\"reason\":\"unreached_timeout\",\"high_need\":true,\"resolved_by\":\"dean-rivera\",\"resolved_at\":\"2026-09-15T06:24:50.721888+00:00\"}\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.892434749985114,
+  "observations": [
+    {
+      "case": "probes02.IndependentRestoreReach.test_event_literal_fk_wait_requires_current_session",
+      "prepare": false,
+      "expire": false,
+      "rotate": false,
+      "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+      "verified_before_wait": [
+        {
+          "valid": true,
+          "clock": 1789453490.6091561
+        },
+        {
+          "valid": true,
+          "clock": 1789453490.6091561
+        }
+      ],
+      "verified_total": [
+        {
+          "valid": true,
+          "clock": 1789453490.6091561
+        },
+        {
+          "valid": true,
+          "clock": 1789453490.6091561
+        }
+      ],
+      "response_status": 200,
+      "response": "{\"task_id\":\"a061ac45-3cb4-49cf-9097-3814a6fd3a56\",\"notice_id\":\"e000c4d8-3ecf-4570-aa76-2852e55048e2\",\"member_ref\":\"review-bd70263fa8df4ae1994073df8bf0d060\",\"reason\":\"unreached_timeout\",\"high_need\":true,\"resolved_by\":\"dean-rivera\",\"resolved_at\":\"2026-09-15T06:24:50.615899+00:00\"}",
+      "task_id": "a061ac45-3cb4-49cf-9097-3814a6fd3a56",
+      "task_row": [
+        "2026-09-15 06:24:50.615899+00:00",
+        "dean-rivera",
+        "Reached by the residence desk"
+      ],
+      "staged": [
+        {
+          "_actor": {
+            "ref": "dean-rivera",
+            "type": "human"
+          },
+          "task_id": "a061ac45-3cb4-49cf-9097-3814a6fd3a56",
+          "high_need": true,
+          "notice_id": "e000c4d8-3ecf-4570-aa76-2852e55048e2",
+          "member_ref": "review-bd70263fa8df4ae1994073df8bf0d060",
+          "resolved_by": "dean-rivera",
+          "opened_reason": "unreached_timeout",
+          "resolved_reason": "Reached by the residence desk"
+        }
+      ]
+    },
+    {
+      "case": "probes02.IndependentRestoreReach.test_event_literal_fk_wait_requires_current_session",
+      "prepare": false,
+      "expire": true,
+      "rotate": false,
+      "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+      "verified_before_wait": [
+        {
+          "valid": true,
+          "clock": 1789453490.7165282
+        },
+        {
+          "valid": true,
+          "clock": 1789453490.7165282
+        }
+      ],
+      "verified_total": [
+        {
+          "valid": true,
+          "clock": 1789453490.7165282
+        },
+        {
+          "valid": true,
+          "clock": 1789453490.7165282
+        }
+      ],
+      "response_status": 200,
+      "response": "{\"task_id\":\"75629177-0d64-4842-9a62-c85ff8056109\",\"notice_id\":\"96f16341-476e-448e-bde7-32b16bfbe947\",\"member_ref\":\"review-46ee027456ee490a84b91a76be39645e\",\"reason\":\"unreached_timeout\",\"high_need\":true,\"resolved_by\":\"dean-rivera\",\"resolved_at\":\"2026-09-15T06:24:50.721888+00:00\"}",
+      "task_id": "75629177-0d64-4842-9a62-c85ff8056109",
+      "task_row": [
+        "2026-09-15 06:24:50.721888+00:00",
+        "dean-rivera",
+        "Reached by the residence desk"
+      ],
+      "staged": [
+        {
+          "_actor": {
+            "ref": "dean-rivera",
+            "type": "human"
+          },
+          "task_id": "75629177-0d64-4842-9a62-c85ff8056109",
+          "high_need": true,
+          "notice_id": "96f16341-476e-448e-bde7-32b16bfbe947",
+          "member_ref": "review-46ee027456ee490a84b91a76be39645e",
+          "resolved_by": "dean-rivera",
+          "opened_reason": "unreached_timeout",
+          "resolved_reason": "Reached by the residence desk"
+        }
+      ]
+    }
+  ],
+  "maintained_observations": [
+    {
+      "case": "probes02.IndependentRestoreReach.test_event_literal_fk_wait_requires_current_session",
+      "calls": 4,
+      "backend": 978,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "force_rls_nonowner_tables": [
+        "event_staging",
+        "notices",
+        "operators",
+        "restore_reach_tasks"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    }
+  ],
+  "inputs": 286,
+  "input_changes": [],
+  "unbound_runtime_repo_imports": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "mode": "candidate",
+  "scope": "Fictional historical127, client pool, no full oracle/current migration/server-pooler qualification."
+}

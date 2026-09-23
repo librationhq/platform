@@ -1,0 +1,12 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/candidate/web
+
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review obligation discharge control without a timer 98ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review notice ending control without a timer 19ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review escalation resolution control without a timer 14ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  00:01:59
+   Duration  747ms (transform 76ms, setup 0ms, import 146ms, tests 132ms, environment 376ms)
+

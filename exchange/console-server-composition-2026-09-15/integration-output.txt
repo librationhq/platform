@@ -1,0 +1,423 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; image=sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a; 127 migrations; 45 current integration witnesses + 1 unchanged historical characterization
+test_a_rolled_back_winner_allows_a_separately_current_attempt (packages.spine.tests.test_quarantine_review.QuarantineReview.test_a_rolled_back_winner_allows_a_separately_current_attempt) ... ok
+test_actual_cookie_expiry_after_each_wait_rolls_back_all_work (packages.spine.tests.test_quarantine_review.QuarantineReview.test_actual_cookie_expiry_after_each_wait_rolls_back_all_work) ... ERROR
+test_admitted_result_is_exact_and_private_receipt_is_not_returned (packages.spine.tests.test_quarantine_review.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned) ... ERROR
+test_commitment_cannot_move_between_quarantine_targets (packages.spine.tests.test_quarantine_review.QuarantineReview.test_commitment_cannot_move_between_quarantine_targets) ... ERROR
+test_current_operator_handle_constraint_excludes_python_strip_characters (packages.spine.tests.test_quarantine_review.QuarantineReview.test_current_operator_handle_constraint_excludes_python_strip_characters) ... ERROR
+test_direct_default_result_and_non_autocommit_contract_survive (packages.spine.tests.test_quarantine_review.QuarantineReview.test_direct_default_result_and_non_autocommit_contract_survive) ... ERROR
+test_failed_receipt_verification_rolls_back_a_measured_drain (packages.spine.tests.test_quarantine_review.QuarantineReview.test_failed_receipt_verification_rolls_back_a_measured_drain) ... ERROR
+test_full_actor_name_handle_campus_and_other_signer_bind (packages.spine.tests.test_quarantine_review.QuarantineReview.test_full_actor_name_handle_campus_and_other_signer_bind) ... ERROR
+test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes (packages.spine.tests.test_quarantine_review.QuarantineReview.test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes) ... ERROR
+test_key_rotation_after_channel_wait_rolls_back (packages.spine.tests.test_quarantine_review.QuarantineReview.test_key_rotation_after_channel_wait_rolls_back) ... ERROR
+test_malformed_producer_and_receipt_outputs_roll_back (packages.spine.tests.test_quarantine_review.QuarantineReview.test_malformed_producer_and_receipt_outputs_roll_back) ... ERROR
+test_overflow_is_verified_without_inventing_reversal_event (packages.spine.tests.test_quarantine_review.QuarantineReview.test_overflow_is_verified_without_inventing_reversal_event) ... ERROR
+test_paged_and_unrelated_row_changes_do_not_invalidate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_paged_and_unrelated_row_changes_do_not_invalidate) ... ERROR
+test_post_channel_expiry_restores_opportunistically_drained_queue (packages.spine.tests.test_quarantine_review.QuarantineReview.test_post_channel_expiry_restores_opportunistically_drained_queue) ... ERROR
+test_postwait_private_conflict_and_disable_are_authenticated_first (packages.spine.tests.test_quarantine_review.QuarantineReview.test_postwait_private_conflict_and_disable_are_authenticated_first) ... ERROR
+test_prepare_is_side_effect_free_and_exact_private_binding (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding) ... ERROR
+test_prepare_never_drains_a_real_backlog (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_never_drains_a_real_backlog) ... ERROR
+test_reason_only_final_has_no_http_bypass (packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_only_final_has_no_http_bypass) ... ERROR
+test_reason_validation_and_no_session_preparation_do_not_mutate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_validation_and_no_session_preparation_do_not_mutate) ... ERROR
+test_remaining_public_fields_and_tripwire_policy_invalidate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_remaining_public_fields_and_tripwire_policy_invalidate) ... ERROR
+test_two_finals_for_one_row_have_one_result_and_one_refusal (packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_finals_for_one_row_have_one_result_and_one_refusal) ... ERROR
+test_two_quarantines_share_channel_without_a_lock_cycle (packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_quarantines_share_channel_without_a_lock_cycle) ... ERROR
+test_uppercase_path_and_configured_tenant_preserve_actual_identity (packages.spine.tests.test_quarantine_review.QuarantineReview.test_uppercase_path_and_configured_tenant_preserve_actual_identity) ... ERROR
+test_expired_row_wait_still_precedes_private_type_refusal (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_expired_row_wait_still_precedes_private_type_refusal) ... ok
+test_hidden_type_change_between_review_and_final_stays_private (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_hidden_type_change_between_review_and_final_stays_private) ... ok
+test_non_string_claims_have_uniform_safe_refusal_and_no_effect (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_non_string_claims_have_uniform_safe_refusal_and_no_effect) ... ok
+test_other_private_validation_values_are_not_reflected (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_other_private_validation_values_are_not_reflected) ... ok
+test_visible_string_diagnostics_and_valid_input_remain_unchanged (packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_visible_string_diagnostics_and_valid_input_remain_unchanged) ... ok
+test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER (packages.spine.tests.test_console_quarantine.Quarantine.test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER)
+**THE WITNESS C5-7 EXISTS FOR.** A named human puts a destroyed ... ERROR
+test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK (packages.spine.tests.test_console_quarantine.Quarantine.test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK)
+**THE TRANSACTION BOUNDARY, WITNESSED WHERE IT CAN ACTUALLY BE ... ERROR
+test_reopened_sparse_anchor_preserves_all_axes_and_distinct_harmed_set (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_reopened_sparse_anchor_preserves_all_axes_and_distinct_harmed_set) ... ok
+test_captured_withdrawal_preserves_discharge_history_before_and_after_fold (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_captured_withdrawal_preserves_discharge_history_before_and_after_fold) ... ok
+test_direct_app_insert_enforces_relationship_without_new_privileges (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_direct_app_insert_enforces_relationship_without_new_privileges) ... ok
+test_send_refuses_an_actual_anchor_change_before_adapter_work (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_send_refuses_an_actual_anchor_change_before_adapter_work) ... ok
+test_approval_over_terminal_refuses_at_commit_without_success_receipt (packages.spine.tests.test_terminal_holds.NoticeLocks.test_approval_over_terminal_refuses_at_commit_without_success_receipt) ... ok
+test_new_parent_gate_precedes_approval_and_refusal_cookie_check (packages.spine.tests.test_terminal_holds.NoticeLocks.test_new_parent_gate_precedes_approval_and_refusal_cookie_check) ... ok
+test_new_parent_state_is_bound_for_both_notice_acts (packages.spine.tests.test_terminal_holds.NoticeLocks.test_new_parent_state_is_bound_for_both_notice_acts) ... ok
+test_terminal_refusal_still_available_without_new_approval_prerequisite (packages.spine.tests.test_terminal_holds.NoticeLocks.test_terminal_refusal_still_available_without_new_approval_prerequisite) ... ok
+test_changed_parent_axes_invalidate_old_holds_review (packages.spine.tests.test_terminal_holds.ReviewLocks.test_changed_parent_axes_invalidate_old_holds_review) ... ok
+test_new_parent_wait_precedes_holds_session_check (packages.spine.tests.test_terminal_holds.ReviewLocks.test_new_parent_wait_precedes_holds_session_check) ... ok
+test_reason_only_can_no_longer_discharge (packages.spine.tests.test_holds_review.HoldsReview.test_reason_only_can_no_longer_discharge) ... ok
+test_prepare_is_read_only_and_final_records_exact_result (packages.spine.tests.test_holds_review.HoldsReview.test_prepare_is_read_only_and_final_records_exact_result) ... ok
+test_notice_queued_set_binding_started_rows_and_atomic_events (packages.spine.tests.test_holds_review.HoldsReview.test_notice_queued_set_binding_started_rows_and_atomic_events) ... ok
+test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_actual_failure_and_complaint_callbacks_keep_the_same_honesty_ceiling) ... ok
+test_mixed_statuses_keep_counts_and_suppression_evidence_separate (packages.spine.tests.test_delivery_failure_honesty.FailureRead.test_mixed_statuses_keep_counts_and_suppression_evidence_separate) ... ok
+test_current_direct_correction_constructor_conflicts_with_reopened_i1 (packages.spine.tests.test_terminal_holds.CorrectionDependency.test_current_direct_correction_constructor_conflicts_with_reopened_i1) ... 
+  test_current_direct_correction_constructor_conflicts_with_reopened_i1 (packages.spine.tests.test_terminal_holds.CorrectionDependency.test_current_direct_correction_constructor_conflicts_with_reopened_i1) (completed=True) ... ERROR
+
+======================================================================
+ERROR: test_actual_cookie_expiry_after_each_wait_rolls_back_all_work (packages.spine.tests.test_quarantine_review.QuarantineReview.test_actual_cookie_expiry_after_each_wait_rolls_back_all_work)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_admitted_result_is_exact_and_private_receipt_is_not_returned (packages.spine.tests.test_quarantine_review.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_commitment_cannot_move_between_quarantine_targets (packages.spine.tests.test_quarantine_review.QuarantineReview.test_commitment_cannot_move_between_quarantine_targets)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_current_operator_handle_constraint_excludes_python_strip_characters (packages.spine.tests.test_quarantine_review.QuarantineReview.test_current_operator_handle_constraint_excludes_python_strip_characters)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_direct_default_result_and_non_autocommit_contract_survive (packages.spine.tests.test_quarantine_review.QuarantineReview.test_direct_default_result_and_non_autocommit_contract_survive)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_failed_receipt_verification_rolls_back_a_measured_drain (packages.spine.tests.test_quarantine_review.QuarantineReview.test_failed_receipt_verification_rolls_back_a_measured_drain)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_full_actor_name_handle_campus_and_other_signer_bind (packages.spine.tests.test_quarantine_review.QuarantineReview.test_full_actor_name_handle_campus_and_other_signer_bind)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes (packages.spine.tests.test_quarantine_review.QuarantineReview.test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_key_rotation_after_channel_wait_rolls_back (packages.spine.tests.test_quarantine_review.QuarantineReview.test_key_rotation_after_channel_wait_rolls_back)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_malformed_producer_and_receipt_outputs_roll_back (packages.spine.tests.test_quarantine_review.QuarantineReview.test_malformed_producer_and_receipt_outputs_roll_back)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_overflow_is_verified_without_inventing_reversal_event (packages.spine.tests.test_quarantine_review.QuarantineReview.test_overflow_is_verified_without_inventing_reversal_event)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_paged_and_unrelated_row_changes_do_not_invalidate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_paged_and_unrelated_row_changes_do_not_invalidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_post_channel_expiry_restores_opportunistically_drained_queue (packages.spine.tests.test_quarantine_review.QuarantineReview.test_post_channel_expiry_restores_opportunistically_drained_queue)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_postwait_private_conflict_and_disable_are_authenticated_first (packages.spine.tests.test_quarantine_review.QuarantineReview.test_postwait_private_conflict_and_disable_are_authenticated_first)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_prepare_is_side_effect_free_and_exact_private_binding (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_prepare_never_drains_a_real_backlog (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_never_drains_a_real_backlog)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_reason_only_final_has_no_http_bypass (packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_only_final_has_no_http_bypass)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_reason_validation_and_no_session_preparation_do_not_mutate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_validation_and_no_session_preparation_do_not_mutate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_remaining_public_fields_and_tripwire_policy_invalidate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_remaining_public_fields_and_tripwire_policy_invalidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_two_finals_for_one_row_have_one_result_and_one_refusal (packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_finals_for_one_row_have_one_result_and_one_refusal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_two_quarantines_share_channel_without_a_lock_cycle (packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_quarantines_share_channel_without_a_lock_cycle)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_uppercase_path_and_configured_tenant_preserve_actual_identity (packages.spine.tests.test_quarantine_review.QuarantineReview.test_uppercase_path_and_configured_tenant_preserve_actual_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER (packages.spine.tests.test_console_quarantine.Quarantine.test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER)
+**THE WITNESS C5-7 EXISTS FOR.** A named human puts a destroyed
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_console_quarantine.py", line 982, in test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER
+    qid, machine_reason = self._destroyed_lawful_report()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_console_quarantine.py", line 230, in _destroyed_lawful_report
+    self._the_window_rolls()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_console_quarantine.py", line 183, in _the_window_rolls
+    cur.execute("DELETE FROM spine.cards")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK (packages.spine.tests.test_console_quarantine.Quarantine.test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK)
+**THE TRANSACTION BOUNDARY, WITNESSED WHERE IT CAN ACTUALLY BE
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_console_quarantine.py", line 158, in setUp
+    cur.execute("DELETE FROM spine.cards")
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+======================================================================
+ERROR: test_current_direct_correction_constructor_conflicts_with_reopened_i1 (packages.spine.tests.test_terminal_holds.CorrectionDependency.test_current_direct_correction_constructor_conflicts_with_reopened_i1) (completed=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_terminal_holds.py", line 421, in test_current_direct_correction_constructor_conflicts_with_reopened_i1
+    with self.assertRaises(psycopg.errors.CheckViolation) as raised:correction()
+                                                                    ^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_terminal_holds.py", line 417, in correction
+    def correction():return compose_and_approve_confession(self.conn,tenant_id=T,
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/notify/confession.py", line 209, in compose_and_approve_confession
+    _refuse_unimplemented_g4(parent)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/notify/confession.py", line 57, in _refuse_unimplemented_g4
+    raise ValueError('Correction sending after a not-campus closure is not available through this path.')
+ValueError: Correction sending after a not-campus closure is not available through this path.
+
+----------------------------------------------------------------------
+Ran 46 tests in 148.453s
+
+FAILED (errors=25)
+{
+  "tests_run": 46,
+  "all_selected_successful": false,
+  "current_witness_failures": [
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK",
+    "packages.spine.tests.test_console_quarantine.Quarantine.test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_actual_cookie_expiry_after_each_wait_rolls_back_all_work",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_commitment_cannot_move_between_quarantine_targets",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_current_operator_handle_constraint_excludes_python_strip_characters",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_direct_default_result_and_non_autocommit_contract_survive",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_failed_receipt_verification_rolls_back_a_measured_drain",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_full_actor_name_handle_campus_and_other_signer_bind",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_key_rotation_after_channel_wait_rolls_back",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_malformed_producer_and_receipt_outputs_roll_back",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_overflow_is_verified_without_inventing_reversal_event",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_paged_and_unrelated_row_changes_do_not_invalidate",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_post_channel_expiry_restores_opportunistically_drained_queue",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_postwait_private_conflict_and_disable_are_authenticated_first",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_never_drains_a_real_backlog",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_only_final_has_no_http_bypass",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_validation_and_no_session_preparation_do_not_mutate",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_remaining_public_fields_and_tripwire_policy_invalidate",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_finals_for_one_row_have_one_result_and_one_refusal",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_quarantines_share_channel_without_a_lock_cycle",
+    "packages.spine.tests.test_quarantine_review.QuarantineReview.test_uppercase_path_and_configured_tenant_preserve_actual_identity"
+  ],
+  "owned_worker_absent": true
+}

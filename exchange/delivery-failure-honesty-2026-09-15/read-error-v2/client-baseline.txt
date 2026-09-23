@@ -1,0 +1,64 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/read-error-v2/candidate/web
+
+ ❯ src/console/CaseReadFailure.test.tsx (4 tests | 3 failed) 98ms
+   × calls a populated malformed read unverifiable, not absent, and recovers on reload 78ms
+   × calls a outage failure unavailable while preserving its reason 9ms
+   × calls a network failure unavailable while preserving its reason 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/CaseReadFailure.test.tsx > calls a populated malformed read unverifiable, not absent, and recovers on reload
+AssertionError: expected '✕ no case — the read answered with no…' to be '✕ case read unavailable — the returne…' // Object.is equality
+
+Expected: "✕ case read unavailable — the returned case record could not be verified"
+Received: "✕ no case — the read answered with no record"
+
+ ❯ src/console/CaseReadFailure.test.tsx:18:30
+     16|   const ui=render(<CaseRoom cardId={CARD}/>)
+     17|   const status=await ui.findByRole('status')
+     18|   expect(status.textContent).toBe('✕ case read unavailable — the retur…
+       |                              ^
+     19|   expect(ui.container.textContent).not.toContain('no case')
+     20|   expect(ui.container.textContent).not.toContain('no record')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/console/CaseReadFailure.test.tsx > calls a outage failure unavailable while preserving its reason
+AssertionError: expected '✕ no case — Fictional upstream outage.' to be '✕ case read unavailable — Fictional u…' // Object.is equality
+
+Expected: "✕ case read unavailable — Fictional upstream outage."
+Received: "✕ no case — Fictional upstream outage."
+
+ ❯ src/console/CaseReadFailure.test.tsx:35:55
+     33|   vi.spyOn(globalThis,'fetch').mockImplementation(response)
+     34|   const ui=render(<CaseRoom cardId={CARD}/>)
+     35|   expect((await ui.findByRole('status')).textContent).toBe('✕ case rea…
+       |                                                       ^
+     36|   expect(ui.container.querySelector('article')).toBeNull()
+     37|   expect(ui.getByRole('button',{name:'Reload case'})).toBeTruthy()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/console/CaseReadFailure.test.tsx > calls a network failure unavailable while preserving its reason
+AssertionError: expected '✕ no case — Fictional connection loss.' to be '✕ case read unavailable — Fictional c…' // Object.is equality
+
+Expected: "✕ case read unavailable — Fictional connection loss."
+Received: "✕ no case — Fictional connection loss."
+
+ ❯ src/console/CaseReadFailure.test.tsx:35:55
+     33|   vi.spyOn(globalThis,'fetch').mockImplementation(response)
+     34|   const ui=render(<CaseRoom cardId={CARD}/>)
+     35|   expect((await ui.findByRole('status')).textContent).toBe('✕ case rea…
+       |                                                       ^
+     36|   expect(ui.container.querySelector('article')).toBeNull()
+     37|   expect(ui.getByRole('button',{name:'Reload case'})).toBeTruthy()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)
+   Start at  03:09:16
+   Duration  1.05s (transform 87ms, setup 0ms, import 188ms, tests 98ms, environment 661ms)
+

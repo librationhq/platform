@@ -1,0 +1,61 @@
+test_all_three_acts_use_one_owned_backend (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend) ... 
+  test_all_three_acts_use_one_owned_backend (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend) (act='audience_discharge') ... FAIL
+  test_all_three_acts_use_one_owned_backend (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend) (act='notice_resolve') ... FAIL
+  test_all_three_acts_use_one_owned_backend (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend) (act='stale_resolve') ... FAIL
+test_all_three_acts_use_one_owned_backend (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend) ... FAIL
+
+======================================================================
+FAIL: test_all_three_acts_use_one_owned_backend (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend) (act='audience_discharge')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py", line 72, in test_prepare_is_read_only_and_final_records_exact_result
+    review=self._review(path)
+           ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py", line 36, in _review
+    self.assertEqual(response.status_code,200,response.text)
+AssertionError: 409 != 200 : {"detail":"This caller does not own an active transaction for the requested tenant."}
+
+======================================================================
+FAIL: test_all_three_acts_use_one_owned_backend (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend) (act='notice_resolve')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py", line 72, in test_prepare_is_read_only_and_final_records_exact_result
+    review=self._review(path)
+           ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py", line 36, in _review
+    self.assertEqual(response.status_code,200,response.text)
+AssertionError: 409 != 200 : {"detail":"This caller does not own an active transaction for the requested tenant."}
+
+======================================================================
+FAIL: test_all_three_acts_use_one_owned_backend (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend) (act='stale_resolve')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py", line 72, in test_prepare_is_read_only_and_final_records_exact_result
+    review=self._review(path)
+           ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py", line 36, in _review
+    self.assertEqual(response.status_code,200,response.text)
+AssertionError: 409 != 200 : {"detail":"This caller does not own an active transaction for the requested tenant."}
+
+======================================================================
+FAIL: test_all_three_acts_use_one_owned_backend (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_transactions.py", line 80, in test_all_three_acts_use_one_owned_backend
+    with self._pooled():
+         ^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/contextlib.py", line 144, in __exit__
+    next(self.gen)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_transactions.py", line 75, in _pooled
+    self.assertEqual(set(backends), {conn.info.backend_pid})
+AssertionError: Items in the first set but not the second:
+984
+985
+986
+Items in the second set but not the first:
+983
+
+----------------------------------------------------------------------
+Ran 1 test in 15.357s
+
+FAILED (failures=4)

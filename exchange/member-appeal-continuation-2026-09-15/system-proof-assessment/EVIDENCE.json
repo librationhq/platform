@@ -1,0 +1,106 @@
+{
+  "reviewer": "/root/member_record_client_review_two",
+  "scope": "Independent source-only tenant/system-event proof dependency assessment",
+  "tier": "T0/off-cliff exchange-only report",
+  "instrument": "Exact named source reads, bounded searches inside the named architecture/schema files, Python pathlib/hashlib for finite source bindings; no execution of examined code",
+  "sources": {
+    "packages/spine/store/anchor.py": {
+      "sha256": "f586fd9bd563754f069e1e92116fc74020bc60c24018cc493e0d5ee0544ae419",
+      "read_lines": "full"
+    },
+    "packages/spine/store/merkle.py": {
+      "sha256": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7",
+      "read_lines": "full"
+    },
+    "packages/spine/proof/export.py": {
+      "sha256": "65ed8f7aec428b239fdd1ff4a653968de332d7535484f437a8cdbee14e46291f",
+      "read_lines": "full"
+    },
+    "packages/spine/proof/verify.py": {
+      "sha256": "c5da34903da8fae34d3a0b7c22a69fee6a0b3b2f57ec7f679edf2851698a728c",
+      "read_lines": "full"
+    },
+    "db/migrations/0002_sealed_store.sql": {
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "read_lines": [
+        [
+          1,
+          174
+        ],
+        [
+          216,
+          269
+        ]
+      ]
+    },
+    "db/migrations/0006_approvals_and_projections.sql": {
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "read_lines": [
+        [
+          181,
+          209
+        ]
+      ]
+    },
+    "db/migrations/0007_retention_and_residue.sql": {
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+      "read_lines": [
+        [
+          20,
+          27
+        ],
+        [
+          228,
+          245
+        ]
+      ]
+    },
+    "ARCHITECTURE.md": {
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+      "read_lines": [
+        [
+          885,
+          952
+        ],
+        [
+          984,
+          1022
+        ],
+        [
+          1026,
+          1091
+        ],
+        [
+          1180,
+          1230
+        ],
+        [
+          1506,
+          1530
+        ],
+        [
+          1870,
+          1895
+        ]
+      ]
+    }
+  },
+  "established_by_source": [
+    "Card checkpoint selects tenant/card events and inserts only card leaves; existing token signs root plus sequence endpoints.",
+    "Verifier reconstructs canonical/chain/per-card Merkle hashes independently; caller supplies CA/head.",
+    "NULL-card events cannot enter verified_cards and fail final coverage; system-only export fails zero-card coverage.",
+    "export_card requires a target card event and exports all tenant events plus all card leaves/checkpoints; it is not a safe member projection.",
+    "Historical schema has tenant chain_state head_seq/head_hash and insert-only checkpoint protection.",
+    "Architecture retains version compatibility, as-of checkpoint honesty, dual-TSA/custody and witnessed-log constraints."
+  ],
+  "prospective_minimum": "Immutable domain-separated signed tenant head and versioned export/independent verification; cover only NULL-card events through tenant token after existing per-card checks; support system-only histories; preserve caller trust/head pins.",
+  "limits": [
+    "No whole-repository completeness or current-schema census claimed. Named migrations are historical source evidence, not proof of present database state.",
+    "Fold/current event scope refinement and appeal payload semantics are outside this bounded assessment.",
+    "No cryptographic, database, service, browser, TSA, network, installation or test execution.",
+    "No live provider/custody/witness qualification established.",
+    "No protected/canon/Git/parked-package changes; no implementation performed."
+  ],
+  "root_coordination": "Root independently handles authority, content/registry/sealer integration and subsequent design; no metadata-only appeal interpreter created here.",
+  "stop": "Frozen report; no children/services created."
+}

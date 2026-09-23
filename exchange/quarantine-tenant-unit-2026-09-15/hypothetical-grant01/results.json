@@ -1,0 +1,151 @@
+{
+  "run": 6,
+  "success": true,
+  "selected": [
+    "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_actual_waits_refuse_expired_disabled_and_allow_current_sessions",
+    "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_failed_receipt_sql_rolls_back_before_same_connection_authentication",
+    "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_overflow_receipt_and_failed_drain_rollback_preserve_existing_contracts",
+    "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_owner_exit_refusal_rolls_back_and_preserves_existing_409_mapping",
+    "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_preparation_and_verified_admission_use_one_owned_backend",
+    "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_unknown_deferred_commit_failure_keeps_reentry_retryable"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 18.7944670409197,
+  "observations": [
+    {
+      "case": "hypothetical-fixture-privilege",
+      "table": "spine.intake_overflow",
+      "privilege": "DELETE",
+      "before": false,
+      "after": true,
+      "scope": "Disposable diagnostic only. No proposed schema or grant cure; existing role remains unqualified."
+    },
+    {
+      "case": "actual-quarantine-row-wait",
+      "final": false,
+      "session": "expired",
+      "http": 401
+    },
+    {
+      "case": "actual-quarantine-row-wait",
+      "final": false,
+      "session": "disabled",
+      "http": 401
+    },
+    {
+      "case": "actual-quarantine-row-wait",
+      "final": false,
+      "session": "valid",
+      "http": 200
+    },
+    {
+      "case": "actual-quarantine-row-wait",
+      "final": true,
+      "session": "expired",
+      "http": 401
+    },
+    {
+      "case": "actual-quarantine-row-wait",
+      "final": true,
+      "session": "disabled",
+      "http": 401
+    },
+    {
+      "case": "actual-quarantine-row-wait",
+      "final": true,
+      "session": "valid",
+      "http": 200
+    },
+    {
+      "case": "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_actual_waits_refuse_expired_disabled_and_allow_current_sessions",
+      "review_calls": 22,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "receipt-sql-failure",
+      "sqlstate": [
+        "22012"
+      ],
+      "expired": false,
+      "fresh_auth_status": [
+        "INTRANS"
+      ],
+      "http": 500,
+      "rollback": true,
+      "recovery_http": 200
+    },
+    {
+      "case": "receipt-sql-failure",
+      "sqlstate": [
+        "22012"
+      ],
+      "expired": true,
+      "fresh_auth_status": [
+        "INTRANS"
+      ],
+      "http": 401,
+      "rollback": true,
+      "recovery_http": 200
+    },
+    {
+      "case": "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_failed_receipt_sql_rolls_back_before_same_connection_authentication",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_overflow_receipt_and_failed_drain_rollback_preserve_existing_contracts",
+      "review_calls": 4,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "owner-exit-refusal",
+      "http": 409,
+      "rollback": true,
+      "recovery_http": 200
+    },
+    {
+      "case": "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_owner_exit_refusal_rolls_back_and_preserves_existing_409_mapping",
+      "review_calls": 3,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_preparation_and_verified_admission_use_one_owned_backend",
+      "review_calls": 4,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "actual-deferred-quarantine",
+      "caught": [
+        [
+          "23514",
+          "fictional_quarantine_deferred"
+        ]
+      ],
+      "rollback": true,
+      "recovery_http": 200
+    },
+    {
+      "case": "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_unknown_deferred_commit_failure_keeps_reentry_retryable",
+      "review_calls": 3,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    }
+  ],
+  "input_count": 282,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "HYPOTHETICAL MODIFIED-PRIVILEGE diagnostic: historical127 plus disposable spine_app DELETE on intake_overflow. Not current-role qualification, schema cure, oracle or deployment evidence."
+}

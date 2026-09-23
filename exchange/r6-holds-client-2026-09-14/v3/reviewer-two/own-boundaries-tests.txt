@@ -1,0 +1,17 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v3/reviewer-two/candidate/web
+
+ ✓ src/console/reviewer-ownership-boundaries.test.tsx > body-delayed first draft stays invalid after edit A-B-A even without Cancel 157ms
+ ✓ src/console/reviewer-ownership-boundaries.test.tsx > Cancel then a completed review Back-to-edit and another opening cannot revive old malformed body ownership 98ms
+ ✓ src/console/reviewer-ownership-boundaries.test.tsx > same-origin read removes then recreates the editor without restoring its first preparation owner 63ms
+ ✓ src/console/reviewer-ownership-boundaries.test.tsx > audience_discharge cancelled preparation401 still revokes while the newer final is pending 48ms
+ ✓ src/console/reviewer-ownership-boundaries.test.tsx > notice_resolve cancelled preparation401 still revokes while the newer final is pending 43ms
+ ✓ src/console/reviewer-ownership-boundaries.test.tsx > stale_resolve cancelled preparation401 still revokes while the newer final is pending 43ms
+ ✓ src/console/reviewer-ownership-boundaries.test.tsx > cancelled preparation from an old generation cannot revoke the same actor admitted again 23ms
+ ✓ src/console/reviewer-ownership-boundaries.test.tsx > editor unmount invalidates preparation recovery but does not discard a newer actual successful final 58ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  01:15:00
+   Duration  1.34s (transform 90ms, setup 0ms, import 189ms, tests 534ms, environment 518ms)
+

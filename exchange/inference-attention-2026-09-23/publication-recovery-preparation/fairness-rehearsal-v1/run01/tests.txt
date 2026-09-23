@@ -1,0 +1,7 @@
+test_continuous_tail_cannot_extend_cycle_or_starve_old_refusal (inference_publication_recovery_contracts.PublicationFairnessContracts.test_continuous_tail_cannot_extend_cycle_or_starve_old_refusal) ... ok
+test_cycle_capture_waits_for_genuine_uncommitted_original_owner (inference_publication_recovery_contracts.PublicationFairnessContracts.test_cycle_capture_waits_for_genuine_uncommitted_original_owner) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 55.107s
+
+OK

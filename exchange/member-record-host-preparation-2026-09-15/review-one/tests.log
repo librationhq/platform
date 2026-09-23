@@ -1,0 +1,70 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.10 [39m[90m/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/review-one/web[39m
+
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mannounces loading and an empty bounded page without moving initial focus[32m 94[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mkeeps report dispositions, withheld reasons and live timestamps distinct[32m 17[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mlabels expired notice words as recorded guidance and renders them as plain text[32m 28[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mlabels withdrawn notice words as recorded guidance and renders them as plain text[32m 21[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mpreserves withheld and unavailable notice guidance and delivery uncertainty[32m 15[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mshows one page, sends only its next cursor, and refreshes the selected kind to newest[32m 37[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22msupersedes an ignored notices response when the person returns to Reports[32m 17[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mremoves an old page synchronously when tenant_id changes[32m 10[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mremoves an old page synchronously when member_id changes[32m 8[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mremoves an old page synchronously when session_id changes[32m 8[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mdisposes an unmounted reader and ignores its late body[32m 1[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mremains usable after StrictMode setup and cleanup without reviving the first read[32m 6[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mclears records for a sanitized failure and retries without showing server details[32m 18[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mshows honest 401 recovery without inventing a sign-in or appeal link[32m 6[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mshows honest 409 recovery without inventing a sign-in or appeal link[32m 6[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mrejects a mismatched response scope without rendering its record[32m 4[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mrecovers focus from Next page before it disappears and never steals later chosen focus[32m 13[2mms[22m[39m
+ [32m✓[39m src/MemberRecordBody.test.tsx[2m > [22mretains focus on native record-type and refresh controls while announcing results[32m 17[2mms[22m[39m
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mrequires a route-entry context check even if the shared owner already holds a ready member[32m 52[2mms[22m[39m
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22moffers the real report route but requests no records for an unverified session[32m 67[2mms[22m[39m
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mremoves displayed records when an external refresh starts and requires explicit host rechecking afterward[32m 33[2mms[22m[39m
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mremounts the reader after a fast same-session check and ignores the previous request that did not honor abort[32m 24[2mms[22m[39m
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mclears the old record when verified tenant_id changes[32m 24[2mms[22m[39m
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mclears the old record when verified member_id changes[32m 22[2mms[22m[39m
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mclears the old record when verified session_id changes[32m 20[2mms[22m[39m
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mremoves records while hidden and reloads only after a visible return and fresh context[32m 18[2mms[22m[39m
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mrequires fresh context after a window focus event[32m 17[2mms[22m[39m
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mrequires fresh context after a window pageshow event[32m 15[2mms[22m[39m
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mremoves records at logout initiation and leaves honest recovery after an unconfirmed logout[32m 22[2mms[22m[39m
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mpauses the shared owner on route departure and cancels a pending record read[32m 10[2mms[22m[39m
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22msurvives StrictMode without disposed readers or unverified old results[32m 14[2mms[22m[39m
+ [32m✓[39m src/MemberRecord.test.tsx[2m > [22mkeeps context failure distinct from an empty record and preserves the shared report draft through read-only navigation[32m 13[2mms[22m[39m
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ [32m✓[39m src/HostReviewOne.test.tsx[2m > [22mdoes not borrow an overlapping external verification after its own pending check is superseded[32m 117[2mms[22m[39m
+ [32m✓[39m src/HostReviewOne.test.tsx[2m > [22minvalidates a displayed page after a fully batched external pause and same-session refresh[32m 31[2mms[22m[39m
+ [32m✓[39m src/HostReviewOne.test.tsx[2m > [22mdoes not let an old owner check authorize its replacement or dispose either retained report draft[32m 13[2mms[22m[39m
+ [32m✓[39m src/HostReviewOne.test.tsx[2m > [22mdoes not perform context or record reads on hidden route entry and ignores a late check after departure[32m 12[2mms[22m[39m
+ [32m✓[39m src/HostReviewOne.test.tsx[2m > [22muses the actual SPA report link while retaining the existing report draft through departure[32m 21[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m37 passed[39m[22m[90m (37)[39m
+[2m   Start at [22m 20:57:36
+[2m   Duration [22m 2.64s[2m (transform 60ms, setup 0ms, import 349ms, tests 871ms, environment 1.20s)[22m
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/review-one/vitest.json

@@ -1,0 +1,53 @@
+{
+  "scope": "Disabled source09 exact component preparation; maker static evidence only",
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate09/tests/PREPARATION-v1.json",
+    "bytes": 60250,
+    "sha256": "65719e9621ca18df4e94a6c06483ca6539c722c44084c4710e34aad1e568f0c3"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate09/tests/test_dispatch_sources_candidate.py",
+      "bytes": 32354,
+      "sha256": "a4a585665d18649fdd0a44e08650676e172a46b0e2444f282856e2fcee741d1b"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate09/tests/test-source09.patch",
+      "bytes": 8844,
+      "sha256": "9ed7c652131ad588b5475078457019833947e4f2ed9e28e26254b8fca7fbfc0e"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate09/tests/README.md",
+      "bytes": 4619,
+      "sha256": "ab11f26283b2fbb6807f205a2d7b319af7ba569260556a62f1b110175d91a162"
+    }
+  ],
+  "source": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate09/inspection.py",
+    "bytes": 14844,
+    "sha256": "e2f07ea503313eb11e418945e28c5aa9a64635605ffd84b5d965ac311c2f7021"
+  },
+  "predecessor": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION-v4.json",
+    "bytes": 59032,
+    "sha256": "2d5b35769101ff8a3981346c32b5b723d6c2632be946e6e18f252d7449ba3f21"
+  },
+  "static_verified": {
+    "module_count": 30,
+    "empty_packages": 4,
+    "SQL_count": 140,
+    "prospective_test_count": 8,
+    "selected_alias_changes": [
+      "dispatch_source_contracts",
+      "inference_dispatch_sources"
+    ],
+    "unchanged_original_class_ASTs": 19,
+    "unchanged_original_test_ASTs": 7,
+    "SQL_recipe_identical": true,
+    "all_selected_file_hashes_match": true,
+    "all_selected_Python_AST_parse": true,
+    "changed_alias_import_ASTs_identical": true
+  },
+  "execution_enabled": false,
+  "executed_targets": false
+}

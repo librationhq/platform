@@ -1,0 +1,1 @@
+error TS5058: The specified path does not exist: 'exchange/quarantine-review-binding-2026-09-15/client-candidate/candidate/web/tsconfig.json'.

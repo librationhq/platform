@@ -1,0 +1,28 @@
+{
+  "verdict": "APPROVED \u2014 exact cumulative three-target dispatcher delta only",
+  "reviewer": "/root/dispatch_refusal_independent",
+  "source_manifest_sha256": "351f462cc96b4f2ad8d3a42a9cbc40fa52999717b52c4a464967216d47c62112",
+  "maker_readme_sha256": "9572e463ef4f8723f941b43be22538f96e3cef09a8663cfea8445068d6af2208",
+  "maker_evidence_manifest_sha256": "c4bfa537baaf8d02e754748b691e8c97f68111eef3bb6018479f9914115f6b98",
+  "files": {
+    "REPORT.md": "d81b2c295e514cf2d82483ef9feace481cd89fba163824646a319b5e7180192a",
+    "verify_packet.py": "a9cef2238e77a12cd892ab42ff1f42fd438a46b0db3f8c1f430966c90bf4a705",
+    "packet-check.json": "cf6158f92ae619ad7ff54c5669477ed239dd895f5d25b29ae473b8fe2f3a1dfb",
+    "run_env.py": "ab1a816238e9a669b0996e130b2f498db7aacfc77f3f9b6fa50f8a50376bb542",
+    "run.py": "8d3e18559d3f2b9b69f49a9afa36f776d1391269e22c9671dd3fe8a7d486867c",
+    "probes.py": "01b98d5cc31120d147a3d2f5b2c3b99a79d104e2980cf45ccac9ee061744b49c",
+    "discovery.py": "6cba6ca47293cc84a3960941f066c88f6ebc838f2d580886aecf30e1f1969e78",
+    "discovery.json": "9c4cb7dc6cde7ee2df948fe6c0426b857814432668a5ab5d291ecb2c19db938a",
+    "discovery-tests.txt": "dc16e63a734ecbf4a4f17f7619674c9bf1b9807cb66ed7bd261a913c2e889566",
+    "run01/tests.txt": "6990fd320ff3968e461e81995b5b207205d254e360147f6a06c3338999be5776",
+    "run01/results.json": "7956953860c5cb409661df0b5e4df7823f08f4f61eec9fada79cef5f0c9c150d",
+    "run01/inputs.json": "19b6dfb2c3de2c93ec431c2182a7883ff66a3aff4a788911764d180f896ef416",
+    "run01/runtime-sources.json": "67e34e66562ab197410e30472b9b73e1726c47fe3922cf532f0110c01e5a1b05",
+    "reconstruct-own-delta/packages/spine/api/console_api.py": "0dda96a912782e267fd7c38abddd01693c4153fcf83f21a0a2934fd4904399e1",
+    "reconstruct-own-delta/packages/spine/tests/test_dispatch_transactions.py": "6562169e3bc6228f7085e1fe1f92a1d66d2fd332cf2d3e62b46540cf0aeac078",
+    "reconstruct-candidate/packages/spine/api/console_api.py": "0dda96a912782e267fd7c38abddd01693c4153fcf83f21a0a2934fd4904399e1",
+    "reconstruct-candidate/packages/spine/tests/test_console_dispatch.py": "7593774833249574d3ced1a4e189200563b6545fdb69c44da78b846a428a7ef9",
+    "reconstruct-candidate/packages/spine/tests/test_dispatch_transactions.py": "6562169e3bc6228f7085e1fe1f92a1d66d2fd332cf2d3e62b46540cf0aeac078"
+  },
+  "immutability": "Frozen after completion; no existing report or source overwritten by this reviewer."
+}

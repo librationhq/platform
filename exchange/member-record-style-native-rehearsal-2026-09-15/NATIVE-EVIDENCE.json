@@ -1,0 +1,79 @@
+{
+  "scope": "Root native visual and keyboard check of record type selection; CSS-only successor",
+  "run_id": "aec5ca62-c715-4f5a-af08-cb6c1260da56",
+  "css_sha256": "fbc373833ffc1b7400173af3cd82cd9ba6b7bf2ddded01248bf2c961bcd4ce1e",
+  "native_tab": "27 (closed)",
+  "viewport_override_reset": true,
+  "observed_widths": [
+    1280,
+    390
+  ],
+  "gap_css_px": 8,
+  "selected_decoration": "underline",
+  "unselected_decoration": "none",
+  "native_keyboard_focus_outline": "2px solid rgb(122, 162, 255)",
+  "native_enter_changed_selection": true,
+  "reverse_pointer_selection_observed": true,
+  "horizontal_overflow_at_observed_widths": false,
+  "warning_error_logs": [],
+  "input_count": 309,
+  "external_count": 2,
+  "imports_declared": 105,
+  "imports_loaded": 87,
+  "historical_sql_count": 135,
+  "api_requests": 10,
+  "status_counts": {
+    "200": 10
+  },
+  "database": {
+    "receipts": {},
+    "receipt_count": 0,
+    "returned_receipts_present": true,
+    "unobserved_receipts": [],
+    "record_access": {
+      "http_successes": 3,
+      "metadata_observed": 3,
+      "metadata_unavailable": 0,
+      "staged_rows": 3,
+      "unobserved_staged_rows": 0,
+      "observed_metadata_staged": true,
+      "comparison": "Exact actor, member scope, view kind, ordered object references and timestamps; staged, not sealed",
+      "limit": "Server-observed metadata is not browser receipt, rendering or comprehension; zero reads establish no journey",
+      "notice_producer": "Direct synthetic read fixtures only"
+    }
+  },
+  "runtime": {
+    "successful": true,
+    "seconds": 130.3032260000473,
+    "child_reaped": true,
+    "child_exit_code": 0,
+    "drift_check_complete": true,
+    "input_changes": [],
+    "owned_worker_absent": true
+  },
+  "http_stopped": true,
+  "types_build": {
+    "types": 0,
+    "build": 0
+  },
+  "bindings": {
+    "run.py": "7019007d23323154d144962130de8662c280b1faa05efbb0e2e07bc9cbd73217",
+    "runtime-sources.json": "fbd952ef7ca4be042706236f76ab5a9dae05f28bdbdf5b8677ff0c7fd6d2a2fd",
+    "ROOT-PREFLIGHT.json": "cca7a21006e1a5bf4d6644b3516174ed9ea9f4dec4f260a44193b410b70fb448",
+    "review-one/COMPOSITION.json": "4a7a7a455f98e4843e9648c7e0fed9983c0f33eed871527a40dbec96ee62ced6",
+    "rehearsal01/inputs.json": "fbd952ef7ca4be042706236f76ab5a9dae05f28bdbdf5b8677ff0c7fd6d2a2fd",
+    "rehearsal01/results.json": "9daf084ef48142aa1163ca7f71d3be6271a4b3d453688459a8d7e7e8f4c36ed8",
+    "rehearsal01/child-results.json": "7832268f9b45d310089f05a6f023f1259b4c99db5582dc89503fe359f7618d5e",
+    "NATIVE-OBSERVATIONS.md": "23dafec8e8e376f85e9dd290c563cf2fa34f7dc7fd8f52426b70c11ff26da5c3"
+  },
+  "css_reviews": {
+    "review-one": "da88777c19bcc347c8a3d7e2541403f92bf927d5b6af07b84351ad5c90314ee6",
+    "review-two": "2db60b5d68b7612f4d5aceaa6263cd92ce0f356f00fd46fb578c412c5f62ad24"
+  },
+  "limits": [
+    "Actual wrapped layout, forced colors, contrast and AT unmeasured",
+    "No separate report submission in this run; earlier journey separately recorded",
+    "HistoricalSQL/direct notice fixtures/audit staging, not current schema/notice production/sealedproof",
+    "No landing or complete-platform acceptance"
+  ]
+}

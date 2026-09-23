@@ -1,0 +1,23 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v2/files/web
+
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 100ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 29ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 24ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 17ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 2ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 10ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 10ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 13ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 14ms
+ ✓ src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 1ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 3ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 4ms
+ ✓ src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 6ms
+ ✓ src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 9ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  13:27:42
+   Duration  950ms (transform 42ms, setup 0ms, import 127ms, tests 243ms, environment 490ms)
+

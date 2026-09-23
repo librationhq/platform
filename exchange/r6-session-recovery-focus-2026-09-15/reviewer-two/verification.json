@@ -1,0 +1,42 @@
+{
+  "date": "2026-09-15",
+  "verdict": "REFUSE",
+  "finding": "P2 stale focus claim survives scope departure between response sampling and React commit",
+  "independent_tests": {
+    "pass": 9,
+    "fail": 2,
+    "total": 11,
+    "exit_code": 1
+  },
+  "maintained_recovery_tests": {
+    "pass": 18,
+    "fail": 0,
+    "exit_code": 0
+  },
+  "strict_types_final": {
+    "exit_code": 0,
+    "log": "types-final-11.txt"
+  },
+  "source_recheck": "all recorded input and copied candidate hashes unchanged at report freeze",
+  "source_inventory": "source-verification.json",
+  "artifacts": {
+    "independent-review.md": "982e059545841d0f4bfd3d52e53dc3dd9a742546c6434511236c9951d42387a6",
+    "probes/independent-session-focus.test.tsx": "307ef433491b784efb19262d0dca8e3fa56fcd62413a1b4e4ae5c5eb867d5dc6",
+    "probes/independent-session-focus.first.txt": "5b99df94b475457cfdbb7ecf26bc51b127d3d3c72ef96a8eaeda3c8631d85a8c",
+    "probes/independent-session-focus.external-dom.txt": "6e62d9547eb77f6f9aba258164d1e08fdc30629d4f8cdc8883cc947430f01d01",
+    "independent-tests.txt": "ca818d9a9fde0f2586cc6c68d09b17edbe3212d7746a405499998d57b14f5375",
+    "independent-tests-first.txt": "ff1dd0c9fbf74b80d39447697d9056451c6b24c00a36be50d4327efd643d1355",
+    "independent-tests-external-dom.txt": "dcfe27671b4b4732e26e1e140c078cb1522be57543a989f01f0b91fe5484853d",
+    "tests.txt": "836f7a80e7f8865479464c4e43877bf6b966c7a2ecbbc73a5086d4ca238b4dbd",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "types-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "types-react-final.txt": "fe032442574d0588c6d405199b405e4f60caea2388ec1094c63543bab737f574",
+    "types-final-11.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "harness-notes.txt": "d0f282f353036f28b050a0463780b32b62fa1b6c4b22dbfb6248db0fda3a914b",
+    "source-verification.json": "25e21be3ba55932faec6fc25bcb6c572928de485ef3117af45c354a01234b6ff",
+    "prepare.py": "eaa5a1d1d4fb6026efde428ba28551b0eaac1a0a1176e93382d771324ba78622",
+    "independent.config.mjs": "73adbf714cc58b863e2aec65a7089150917db731079bfd82761e5e27bf987ddf",
+    "vitest.config.mjs": "ef0ed740495458aa099f94c60db8cf2c0eb764d327918ef353d08ddf09ab2eda",
+    "candidate/web/tsconfig.json": "df90d66da8f1fabab8e9932bc4fd0a2ac7e5b98a360b85d9b23cad1d55b92b6b"
+  }
+}

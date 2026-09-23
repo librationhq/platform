@@ -1,0 +1,1730 @@
+--- /dev/null
++++ b/db/migrations/0127_correction_snapshot_origin.sql
+@@ -0,0 +1,121 @@
++-- RESERVED PREPARATION: immutable captured correction source, with no backfill.
++-- Existing snapshots retain NULL origin and their exact historical hash format.
++-- This records a verified source relation, not proof that alleged harm occurred.
++BEGIN;
++
++ALTER TABLE spine.impact_snapshots
++    ADD COLUMN correction_source_notice_id uuid,
++    ADD COLUMN correction_source_approval_id uuid,
++    ADD COLUMN correction_source_snapshot_id uuid,
++    ADD COLUMN correction_source_audience_idx integer,
++    ADD CONSTRAINT correction_origin_complete CHECK (
++        (correction_source_notice_id IS NULL AND correction_source_approval_id IS NULL
++         AND correction_source_snapshot_id IS NULL AND correction_source_audience_idx IS NULL)
++        OR (harm_correction AND correction_source_notice_id IS NOT NULL
++            AND correction_source_approval_id IS NOT NULL
++            AND correction_source_snapshot_id IS NOT NULL
++            AND correction_source_audience_idx IS NOT NULL)),
++    ADD CONSTRAINT impact_snapshot_tenant_identity UNIQUE (tenant_id,snapshot_id);
++
++ALTER TABLE spine.impact_snapshots
++    ADD CONSTRAINT correction_source_notice_fk FOREIGN KEY (tenant_id,correction_source_notice_id)
++        REFERENCES spine.notices (tenant_id,notice_id),
++    ADD CONSTRAINT correction_source_approval_fk FOREIGN KEY (tenant_id,correction_source_approval_id)
++        REFERENCES spine.approvals (tenant_id,approval_id),
++    ADD CONSTRAINT correction_source_snapshot_fk FOREIGN KEY (tenant_id,correction_source_snapshot_id)
++        REFERENCES spine.impact_snapshots (tenant_id,snapshot_id),
++    ADD CONSTRAINT correction_source_audience_fk FOREIGN KEY (tenant_id,card_id,correction_source_audience_idx)
++        REFERENCES spine.audiences (tenant_id,card_id,audience_idx);
++
++CREATE FUNCTION spine.capture_correction_snapshot_origin()
++RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY INVOKER
++SET search_path = pg_catalog, spine AS $$
++DECLARE
++    n spine.notices%ROWTYPE;
++    a spine.approvals%ROWTYPE;
++    s spine.impact_snapshots%ROWTYPE;
++    source_snapshot_text text;
++    lineage integer;
++BEGIN
++    IF NEW.correction_source_notice_id IS NULL
++       AND NEW.correction_source_approval_id IS NULL
++       AND NEW.correction_source_snapshot_id IS NULL
++       AND NEW.correction_source_audience_idx IS NULL THEN
++        RETURN NEW;
++    END IF;
++    IF NOT NEW.harm_correction OR NEW.correction_source_notice_id IS NULL
++       OR NEW.correction_source_approval_id IS NULL OR NEW.correction_source_snapshot_id IS NULL
++       OR NEW.correction_source_audience_idx IS NULL THEN
++        RAISE EXCEPTION 'A correction snapshot requires its complete typed origin'
++            USING ERRCODE='23514', CONSTRAINT='correction_origin_complete';
++    END IF;
++    IF current_setting('transaction_isolation') <> 'read committed' THEN
++        RAISE EXCEPTION 'Correction origin capture requires READ COMMITTED'
++            USING ERRCODE='23514', CONSTRAINT='correction_origin_capture';
++    END IF;
++    -- Same concrete keys/order as approval_lock.lock_lineage. A direct INSERT
++    -- must enter without previously taking incompatible child/parent locks.
++    FOR lineage IN 0..1 LOOP
++        PERFORM pg_advisory_xact_lock(hashtextextended(
++            'approval-lineage:v1:' || NEW.tenant_id::text || ':' || NEW.card_id::text || ':' || lineage::text, 0));
++    END LOOP;
++    SELECT * INTO n FROM spine.notices
++        WHERE tenant_id=NEW.tenant_id AND card_id=NEW.card_id
++          AND notice_id=NEW.correction_source_notice_id FOR UPDATE;
++    IF NOT FOUND THEN
++        RAISE EXCEPTION 'The correction source notice is unavailable on this card'
++            USING ERRCODE='23514', CONSTRAINT='correction_origin_capture';
++    END IF;
++    PERFORM 1 FROM spine.audiences WHERE tenant_id=NEW.tenant_id AND card_id=NEW.card_id
++        AND audience_idx=n.audience_idx FOR UPDATE;
++    IF NOT FOUND THEN
++        RAISE EXCEPTION 'The correction source obligation is unavailable'
++            USING ERRCODE='23514', CONSTRAINT='correction_origin_capture';
++    END IF;
++    PERFORM 1 FROM spine.cards WHERE tenant_id=NEW.tenant_id AND card_id=NEW.card_id FOR NO KEY UPDATE;
++    IF NOT FOUND THEN
++        RAISE EXCEPTION 'The correction card is unavailable'
++            USING ERRCODE='23514', CONSTRAINT='correction_origin_capture';
++    END IF;
++    -- Immutable approvals/snapshots cannot change while waiting. The contested
++    -- source notice and audience are already owned before the parent lock.
++    SELECT * INTO a FROM spine.approvals WHERE tenant_id=NEW.tenant_id
++        AND card_id=NEW.card_id AND approval_id=NEW.correction_source_approval_id;
++    IF NOT FOUND OR n.approval_id IS DISTINCT FROM NEW.correction_source_approval_id
++       OR n.audience_idx IS DISTINCT FROM NEW.correction_source_audience_idx
++       OR jsonb_typeof(a.artifact->'snapshot_id') IS DISTINCT FROM 'string' THEN
++        RAISE EXCEPTION 'The correction source approval and obligation do not match'
++            USING ERRCODE='23514', CONSTRAINT='correction_origin_capture';
++    END IF;
++    source_snapshot_text := a.artifact->>'snapshot_id';
++    IF source_snapshot_text !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
++        RAISE EXCEPTION 'The correction source snapshot is not a canonical UUID'
++            USING ERRCODE='23514', CONSTRAINT='correction_origin_capture';
++    END IF;
++    IF source_snapshot_text::uuid IS DISTINCT FROM NEW.correction_source_snapshot_id THEN
++        RAISE EXCEPTION 'The correction source snapshot identity does not match'
++            USING ERRCODE='23514', CONSTRAINT='correction_origin_capture';
++    END IF;
++    SELECT * INTO s FROM spine.impact_snapshots WHERE tenant_id=NEW.tenant_id
++        AND card_id=NEW.card_id AND snapshot_id=NEW.correction_source_snapshot_id;
++    IF NOT FOUND OR n.harm_correction IS DISTINCT FROM s.harm_correction
++       OR NEW.criteria_version IS DISTINCT FROM s.criteria_version
++       OR NEW.graph_release_ref IS DISTINCT FROM s.graph_release_ref
++       OR NEW.threshold_versions IS DISTINCT FROM s.threshold_versions THEN
++        RAISE EXCEPTION 'The correction source context does not match'
++            USING ERRCODE='23514', CONSTRAINT='correction_origin_capture';
++    END IF;
++    RETURN NEW;
++END
++$$;
++
++CREATE TRIGGER correction_snapshot_origin_capture BEFORE INSERT ON spine.impact_snapshots
++    FOR EACH ROW EXECUTE FUNCTION spine.capture_correction_snapshot_origin();
++ALTER TABLE spine.impact_snapshots ENABLE ALWAYS TRIGGER correction_snapshot_origin_capture;
++
++-- The existing whole-row INSERT-only ALWAYS guard covers these new columns.
++-- 0035/0047 re-establish tenant-table FK ALWAYS status on this DDL; a logical
++-- restore still requires its existing harden_graph_ri step, not new privileges.
++INSERT INTO spine.schema_migrations(version,file_sha256)
++VALUES ('0127','(computed by the apply harness at apply time)');
++COMMIT;
+--- /dev/null
++++ b/packages/spine/correction_origin.py
+@@ -0,0 +1,185 @@
++"""Captured same-card correction origin; no inferred historical or merge mapping."""
++from uuid import UUID
++
++from packages.spine.approval_lock import lock_lineage
++from packages.spine.reasons import has_visible_character
++from packages.spine.terminal_holds import lock_hold_cards
++from packages.spine.tenancy import assert_session_tenant
++
++FORMAT = 'notice-rendering-artifact/correction-origin-v1'
++FIELDS = ('source_notice_id', 'source_approval_id', 'source_snapshot_id', 'source_audience_idx')
++COLUMNS = ','.join('correction_' + name for name in FIELDS)
++
++
++def origin(values):
++    """Canonical typed values, with no boolean/index or JSON string coercion."""
++    if not isinstance(values, dict) or set(values) != set(FIELDS):
++        raise ValueError('A correction requires its complete captured source origin.')
++    result = {}
++    for key in FIELDS[:3]:
++        value = values[key]
++        if not isinstance(value, (str, UUID)):
++            raise ValueError('A correction source identity must be a UUID.')
++        try:
++            result[key] = str(UUID(str(value)))
++        except ValueError:
++            raise ValueError('A correction source identity must be a UUID.') from None
++    index = values[FIELDS[3]]
++    if type(index) is not int or not -(2**31) <= index < 2**31:
++        raise ValueError('A correction source index must be a signed SQL integer.')
++    result[FIELDS[3]] = index
++    return result
++
++
++def lock_lineages(cur, tenant_id, card_id):
++    for corrective in (False, True):
++        lock_lineage(cur, tenant_id=tenant_id, card_id=card_id,
++                     harm_correction=corrective)
++
++
++def locked_source(cur, *, tenant_id, card_id, notice_id):
++    """Supported order: both lineages, source notice, source audience, parent.
++
++    A caller must not enter holding a contested child/parent out of this order.
++    Direct SQL that prelocks those rows in another order can still deadlock.
++    """
++    assert_session_tenant(cur, tenant_id)
++    lock_lineages(cur, tenant_id, card_id)
++    cur.execute('SELECT audience_idx,approval_id,state,harm_correction '
++                'FROM spine.notices WHERE tenant_id=%s AND card_id=%s AND notice_id=%s '
++                'FOR UPDATE', (tenant_id, card_id, notice_id))
++    notice = cur.fetchone()
++    if notice is None:
++        raise ValueError('The correction source notice is unavailable on this card.')
++    cur.execute('SELECT status,discharged_by,discharge_reason FROM spine.audiences '
++                'WHERE tenant_id=%s AND card_id=%s AND audience_idx=%s FOR UPDATE',
++                (tenant_id, card_id, notice[0]))
++    audience = cur.fetchone()
++    if audience is None:
++        raise ValueError('The correction source obligation is unavailable on this card.')
++    try:
++        parent = lock_hold_cards(cur, tenant_id=tenant_id, card_ids=[card_id])[str(UUID(str(card_id)))]
++    except LookupError:
++        raise ValueError('The correction card is unavailable.') from None
++    return notice, audience, parent
++
++
++def source_context(cur, *, tenant_id, card_id, approval_id):
++    cur.execute('SELECT artifact,rendering_hash FROM spine.approvals WHERE tenant_id=%s '
++                'AND card_id=%s AND approval_id=%s', (tenant_id, card_id, approval_id))
++    row = cur.fetchone()
++    if row is None or not isinstance(row[0], dict):
++        raise ValueError('The correction source approval is unavailable.')
++    from packages.spine.notify.compose import artifact_hash
++    try:
++        matches = artifact_hash(row[0]) == bytes(row[1])
++    except (ValueError, TypeError, KeyError, AttributeError):
++        matches = False
++    if not matches:
++        raise ValueError('The correction source artifact does not match its approved hash.')
++    value = row[0].get('snapshot_id')
++    if not isinstance(value, str):
++        raise ValueError('The correction source approval has no typed snapshot identity.')
++    try:
++        snapshot_id = str(UUID(value))
++    except ValueError:
++        raise ValueError('The correction source approval has no typed snapshot identity.') from None
++    cur.execute('SELECT graph_release_ref,criteria_version,threshold_versions,harm_correction '
++                'FROM spine.impact_snapshots WHERE tenant_id=%s AND card_id=%s AND snapshot_id=%s',
++                (tenant_id, card_id, snapshot_id))
++    context = cur.fetchone()
++    if context is None:
++        raise ValueError('The correction source snapshot is unavailable on this card.')
++    return snapshot_id, context
++
++
++def read_captured(cur, *, tenant_id, card_id, snapshot_id):
++    cur.execute(f'SELECT {COLUMNS},graph_release_ref,criteria_version,threshold_versions '
++                'FROM spine.impact_snapshots WHERE tenant_id=%s AND card_id=%s '
++                'AND snapshot_id=%s AND harm_correction', (tenant_id, card_id, snapshot_id))
++    row = cur.fetchone()
++    if row is None or any(value is None for value in row[:4]):
++        raise ValueError('This correction snapshot has no complete captured origin. '
++                         'Create a fresh correction assessment against its exact source notice.')
++    return origin(dict(zip(FIELDS, row[:4]))), row[4:]
++
++
++def _withdrawal_matches(cur, tenant_id, card_id, notice_id, approval_id):
++    # Fold moves the staged event to events in one transaction. Read both in
++    # one snapshot; neither a null pointer nor a matching count is provenance.
++    cur.execute("SELECT payload,actor_type,actor_ref FROM spine.events WHERE tenant_id=%s AND card_id=%s "
++                "AND literal='notice.withdrawn' UNION ALL SELECT payload,payload#>>'{_actor,type}', "
++                "payload#>>'{_actor,ref}' FROM spine.event_staging "
++                "WHERE tenant_id=%s AND card_id=%s AND literal='notice.withdrawn'",
++                (tenant_id, card_id, tenant_id, card_id))
++    candidates = []
++    for payload, actor_type, actor_ref in cur.fetchall():
++        if not isinstance(payload, dict) or payload.get('from_state') != 'approved':
++            continue
++        try:
++            same_notice = UUID(str(payload.get('notice_id'))) == UUID(str(notice_id))
++        except (ValueError, TypeError):
++            continue
++        if not same_notice:
++            continue
++        if (actor_type != 'human' or not isinstance(actor_ref, str)
++                or not has_visible_character(actor_ref) or payload.get('actor_ref') != actor_ref
++                or not isinstance(payload.get('reason'), str)
++                or not has_visible_character(payload['reason'])):
++            return False
++        try:
++            candidates.append(UUID(str(payload.get('superseded_approval_id'))))
++        except (ValueError, TypeError):
++            return False
++    return bool(candidates) and all(value == UUID(str(approval_id)) for value in candidates)
++
++
++def validate_captured(cur, *, tenant_id, card_id, captured, context, notice):
++    if notice[0] != captured['source_audience_idx']:
++        raise ValueError('The correction source obligation mapping changed.')
++    snapshot_id, source = source_context(cur, tenant_id=tenant_id, card_id=card_id,
++                                        approval_id=captured['source_approval_id'])
++    if snapshot_id != captured['source_snapshot_id'] or tuple(context) != source[:3]:
++        raise ValueError('The correction snapshot does not match its captured source context.')
++    if notice[3] != source[3]:
++        raise ValueError('The correction source lineage changed.')
++    if notice[1] is not None:
++        if UUID(str(notice[1])) != UUID(captured['source_approval_id']):
++            raise ValueError('The correction source now carries a different approval.')
++    elif notice[2] != 'withdrawn' or not _withdrawal_matches(cur, tenant_id, card_id,
++            captured['source_notice_id'], captured['source_approval_id']):
++        raise ValueError('The captured source approval has no matching approved-side withdrawal.')
++
++
++def artifact_origin(value):
++    if not isinstance(value, dict) or set(value) != set(FIELDS) | {'anchor_card_id', 'anchor_audience_idx'}:
++        raise ValueError('A correction artifact requires its exact origin and target anchor.')
++    result = origin({key: value[key] for key in FIELDS})
++    anchor = origin({**result, 'source_notice_id': value['anchor_card_id'],
++                     'source_audience_idx': value['anchor_audience_idx']})
++    return {**result, 'anchor_card_id': anchor['source_notice_id'],
++            'anchor_audience_idx': anchor['source_audience_idx']}
++
++
++def validate_event(cur, *, tenant_id, card_id, event_id, captured, snapshot_id, actor, reason):
++    cur.execute('SELECT literal,actor_type,actor_ref,payload FROM spine.events '
++                'WHERE tenant_id=%s AND card_id=%s AND event_id=%s', (tenant_id, card_id, event_id))
++    row = cur.fetchone()
++    if row is None or row[:3] != ('correction.issued', 'human', actor) or not isinstance(row[3], dict):
++        raise ValueError('The confession does not match its sealed correcting human.')
++    payload = row[3]
++    if payload.get('reason') != reason:
++        raise ValueError('The confession reason differs from its sealed correction.')
++    try:
++        matches = UUID(str(payload.get('corrects_notice_id'))) == UUID(captured['source_notice_id'])
++    except (ValueError, TypeError):
++        matches = False
++    harmed = payload.get('harmed_recipients')
++    if not matches or not isinstance(harmed, list) or not harmed or any(not isinstance(p, str) for p in harmed):
++        raise ValueError('The confession does not match its sealed source and harmed set.')
++    from packages.spine.notify.send import _signed_audience
++    cur.execute('SELECT inclusion_traces FROM spine.impact_snapshots '
++                'WHERE tenant_id=%s AND card_id=%s AND snapshot_id=%s', (tenant_id, card_id, snapshot_id))
++    people, _, _ = _signed_audience(cur, tenant_id=tenant_id, traces=cur.fetchone()[0])
++    if set(people) != set(harmed):
++        raise ValueError('The confession snapshot differs from the sealed correction harmed set.')
+--- a/packages/spine/criteria/people.py
++++ b/packages/spine/criteria/people.py
+@@ -950,7 +950,7 @@
+ 
+ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
+                     registry_thresholds: dict,
+-                    harm_correction: bool = False) -> str:
++                    harm_correction: bool = False, correction_origin: dict | None = None) -> str:
+     """§5.5 step 6 — *"Snapshot everything — criteria version, graph
+     release, memberships-as-of — into `impact.assessed`."*
+ 
+@@ -992,6 +992,10 @@
+     One transaction: the snapshot row and its seal land together or
+     neither does (§5.7, the idiom `route/apply.py` established).
+     """
++    from packages.spine.correction_origin import origin, lock_lineages
++    captured = origin(correction_origin) if correction_origin is not None else None
++    if captured is not None and not harm_correction:
++        raise ValueError('An ordinary assessment cannot carry correction origin.')
+     import hashlib
+     import json
+     if audience.people is None:
+@@ -1191,6 +1195,8 @@
+     with conn.transaction():
+         with conn.cursor() as cur:
+             assert_session_tenant(cur, audience.tenant_id)
++            if captured is not None:
++                lock_lineages(cur, audience.tenant_id, audience.card_id)
+             # Approval derives newest while holding this same lineage lock.
+             # Row-locking an existing snapshot cannot exclude a new INSERT.
+             lock_lineage(cur, tenant_id=audience.tenant_id,
+@@ -1220,12 +1226,15 @@
+                 "threshold_versions, recipient_count, inclusion_traces, "
+                 # 0086's LINEAGE marker, sealed with the row because the
+                 # row can never be told anything afterwards.
+-                "harm_correction) "
+-                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
++                "harm_correction,correction_source_notice_id,correction_source_approval_id, "
++                "correction_source_snapshot_id,correction_source_audience_idx) "
++                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
+                 (audience.tenant_id, audience.card_id, criteria_version,
+                  audience.release_id, digest, json.dumps(thresholds),
+                  len(audience.people), json.dumps(traces),
+-                 bool(harm_correction)))
++                 bool(harm_correction),
++                 *(captured[key] if captured is not None else None for key in
++                   ("source_notice_id", "source_approval_id", "source_snapshot_id", "source_audience_idx"))))
+             snapshot_id = str(cur.fetchone()[0])
+             # **EVERY WAY THE ANSWER IS SHORT RIDES IN THE SEAL.** §5.5
+             # makes each of these a VISIBLE narrowing; a seal that
+@@ -1236,6 +1245,8 @@
+                 "literal, payload) VALUES (%s,%s,'impact.assessed',%s)",
+                 (audience.tenant_id, audience.card_id, json.dumps({
+                     "snapshot_id": snapshot_id,
++                    **({"correction_origin": {"format": "correction-source/v1", **captured}}
++                       if captured is not None else {}),
+                     "recipient_count": len(audience.people),
+                     "criteria_version": criteria_version,
+                     "graph_release_ref": audience.release_id,
+--- a/packages/spine/notify/compose.py
++++ b/packages/spine/notify/compose.py
+@@ -73,6 +73,7 @@
+ audience reader or its access-event protocol.
+ """
+ from __future__ import annotations
++from packages.spine.correction_origin import FORMAT as CORRECTION_FORMAT, FIELDS as ORIGIN_FIELDS, COLUMNS as ORIGIN_COLUMNS, origin as typed_origin, artifact_origin
+ 
+ import json
+ import hmac
+@@ -166,13 +167,13 @@
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+         cur.execute(
+-            "SELECT recipient_count, inclusion_traces, criteria_version "
++            f"SELECT recipient_count, inclusion_traces, criteria_version, harm_correction, card_id, {ORIGIN_COLUMNS} "
+             "FROM spine.impact_snapshots WHERE tenant_id = %s AND "
+             "snapshot_id = %s", (tenant_id, snapshot_id))
+         row = cur.fetchone()
+     if row is None:
+         raise ValueError(f"no impact snapshot {snapshot_id!r} in this tenant")
+-    count, traces, criteria_version = row
++    count, traces, criteria_version, correction, snapshot_card, *captured = row
+ 
+     # **THE TRACE IS SHAPES, NOT PEOPLE AND NOT PLACES.** §5.5's sealed
+     # traces already carry references rather than the person↔place pair
+@@ -282,13 +283,22 @@
+     with conn.cursor() as cur:
+         cur.execute(
+             "SELECT template_release, template_id, template_slots, "
+-            "instruction FROM spine.notices "
++            "instruction, card_id, audience_idx, harm_correction FROM spine.notices "
+             "WHERE tenant_id = %s AND notice_id = %s",
+             (tenant_id, notice_id))
+         nrow = cur.fetchone()
+     if nrow is None:
+         raise ValueError(f"no notice {notice_id!r} in this tenant")
+-    template_release, template_id, template_slots, instruction = nrow
++    template_release, template_id, template_slots, instruction, notice_card, anchor_idx, notice_correction = nrow
++    if notice_card != snapshot_card or notice_correction != correction:
++        raise ValueError("The notice and approval snapshot have different card or lineage identities.")
++    extension = {}
++    if correction:
++        if any(value is None for value in captured):
++            raise ValueError("This correction assessment has no captured origin; create a fresh assessment before approval.")
++        source = typed_origin(dict(zip(ORIGIN_FIELDS, captured)))
++        extension = dict(artifact_format=CORRECTION_FORMAT, correction_origin={**source,
++            "anchor_card_id": str(notice_card), "anchor_audience_idx": anchor_idx})
+     rendered = render_body(conn, tenant_id=tenant_id, notice_id=notice_id)
+ 
+     return {
+@@ -300,6 +310,7 @@
+         # assessment under the SAME release, 8 people becoming 4000,
+         # reached the wire with the sealed and live digests disagreeing.
+         # Carried in the artifact means `rendering_hash` binds it too.
++        **extension,
+         "snapshot_id": str(snapshot_id),
+         "recipient_count": count,
+         "criteria_version": criteria_version,
+@@ -319,25 +330,24 @@
+ 
+ 
+ def artifact_hash(artifact: dict) -> bytes:
+-    """`rendering_hash` — the hash of the evidence view AS APPROVED.
+-
+-    Binds *"the refs and structure"* (B-11) so that shredding a person
+-    nulls their referenced content while the commitment still verifies
+-    the artifact's shape. Built on `commit_fields` so the field-boundary
+-    property is the one already witnessed by a golden vector rather than
+-    a second encoding nobody pinned.
+-
+-    **AND, SINCE D-086 CLAUSE (2), THE CONTENT** — selection, typed line,
+-    rendered body, link rule — so *"any change to CONTENT after approval
+-    invalidates it"* is a property of this hash rather than a sentence in
+-    canon. Encodings chosen for round-trip stability, because the SEND
+-    recomputes this over the jsonb-stored artifact: dict-valued fields go
+-    through sorted-key JSON (jsonb does not keep key order), `instruction`
+-    through JSON so NULL and a typed line can never collide with each
+-    other or with the empty string, and the body/rule as raw bytes. A
+-    PRE-piece-2 artifact (no content keys) refuses here with a KeyError by
+-    design — the send refuses it by name before ever hashing it.
+-    """
++    """Preserve the historical 13 fields; explicitly version originated corrections."""
++    if not isinstance(artifact, dict):
++        raise ValueError('An approval artifact must be an object.')
++    version = artifact.get('artifact_format')
++    if 'artifact_format' not in artifact and 'correction_origin' not in artifact:
++        return _legacy_artifact_hash(artifact)
++    if version != CORRECTION_FORMAT or 'correction_origin' not in artifact:
++        raise ValueError('The correction artifact format or origin is unavailable.')
++    source = artifact_origin(artifact['correction_origin'])
++    if source != artifact['correction_origin']:
++        raise ValueError('The correction artifact origin is not in its canonical typed form.')
++    return commit_fields((b'libration/correction-origin-artifact/v1',
++        _legacy_artifact_hash(artifact), json.dumps(source, sort_keys=True,
++        separators=(',', ':'), ensure_ascii=True, allow_nan=False).encode()))
++
++
++def _legacy_artifact_hash(artifact: dict) -> bytes:
++    """Exact predecessor encoding, including its historical null encodings."""
+     return commit_fields((
+         str(artifact["recipient_count"]).encode(),
+         artifact["criteria_version"].encode(),
+--- a/packages/spine/notify/confession.py
++++ b/packages/spine/notify/confession.py
+@@ -1,51 +1,17 @@
+-"""harm_correction PIECE C1a — THE CONFESSION'S AUDIENCE, sealed against the
+-exact guidance that harmed.
+-
+-When our guidance harmed people, `correction.py` (piece B) records the
+-`correction.issued` event that NAMES them (`harmed_recipients`). This piece
+-turns that naming into a sealed audience the re-notify can fly: it mints an
+-`impact_snapshot` of the harmed people — the last and ONLY irreversible step
+-(`spine.impact_snapshots` is INSERT-only under an ENABLE ALWAYS trigger, so a
+-wrong Audience sealed here is PERMANENT).
+-
+-**THE AUDIENCE IS NAMED, NOT COMPUTED, AND THAT IS THE AUTHORITY.** A normal
+-audience is the criteria engine's answer to *"who is affected?"* — a graph
+-walk (§5.5 steps 1-6). A confession's audience is a HUMAN's answer to *"who
+-did we harm?"*, stated in the correction. So this does NOT re-run the graph
+-walk; it builds the Recipients directly from the harmed members' REAL
+-membership rows and lets `seal_assessment` derive the digest and traces from
+-that real evidence. Hand-faking the digest or the traces would seal a lie.
+-
+-**THE CONFESSION IS SEALED AGAINST THE GUIDANCE THAT HARMED — THE COVENANT
+-POINT.** It borrows the corrected notice's OWN approved snapshot: its graph
+-release, its ontology release, its criteria version, and its full
+-Registry-threshold context. The confession is therefore assessed under the
+-identical world the harmful guidance was signed under, not a fresh one that
+-might have drifted. A correction pointed at guidance no human ever signed
+-(no approved snapshot) is REFUSED — you cannot confess against a release
+-that was never chosen.
+-
+-**A HARMED MEMBER WITH NO RESOLVABLE MEMBERSHIP FAILS LOUD.** Not a silent
+-drop, and never a fabricated `reason_ref`: a Recipient with no real
+-membership row is a person the seal cannot honestly say why it reached. That
+-person is C2/D-034's reach-ref territory (the ruled-but-unbuilt retention),
+-and until it exists the honest act is to refuse the whole confession rather
+-than seal a guess into a row that cannot be corrected.
+-
+-**THIS MODULE IS NOW ALL OF C1, AND THE TITLE ABOVE NAMES ONLY ITS FIRST
+-PIECE — appended rather than rewritten (the shape `compose.py` names: a
+-correction appended leaves the stale version where a reader meets it
+-first, so this says plainly what the file holds).**
+-`mint_correction_audience` is **C1a**, the audience, and everything above
+-is about it. `compose_and_approve_confession` is **C1b**, the binding —
+-the only lawful mint. `authorize_confession_send` is **C1c**, the wiring:
+-a sealed `correction.issued` → C1a → C1b → an EXPLICIT expiry → an item
+-on §5.7's outbox rail, with the harmed set and the approver taken out of
+-the event so a confession can only ever name the people a named human
+-named. `confession_reach` is C1c's tally — the read that makes *"we told
+-that person"* checkable per name instead of asserted.
++"""Same-card correction assessment, approval, and existing send authorization.
++
++C1a captures the exact original notice/approval/snapshot/obligation relation
++and a distinct named harmed set. C1b preserves an ended anchor on reopened
++cards and the existing fresh-slot behavior before protect completion. C1c
++retains its sealed correction and session lease across its existing stages.
++No function here reopens, merges, ratifies outsiders, or establishes that a
++message was received. Missing reporter, expansion, and terminal performers
++remain coupled dependencies; schema and artifact extensions are candidates.
+ """
+ from __future__ import annotations
++from uuid import UUID
++from packages.spine.correction_origin import (locked_source, source_context, read_captured, validate_captured, validate_event)
++from packages.spine.notify.freeze import lock_correction_freeze
+ 
+ import json
+ import threading
+@@ -84,14 +50,34 @@
+ #: is where the reading was declared and where a reader of C1b looks first.
+ 
+ 
++def _refuse_unimplemented_g4(parent):
++    # Prior state is known; whether a dispatched audience exists is not proved
++    # here. Keep this branch unavailable until its governed G4 selection exists.
++    if parent[0] == 'reopened_for_correction' and parent[4] == 'closed_not_campus':
++        raise ValueError('Correction sending after a not-campus closure is not available through this path.')
++
++
+ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
++                             corrected_notice_id: str,
++                             harmed_recipients: list[str]) -> str:
++    """Capture one exact source and distinct named harmed set atomically.
++
++    This same-card constructor does not establish outsider-expansion authority,
++    reopen a terminal card, or infer a historical source after withdrawal.
++    """
++    with conn.transaction():
++        return _mint_correction_audience(conn, tenant_id=tenant_id, card_id=card_id,
++            corrected_notice_id=corrected_notice_id, harmed_recipients=harmed_recipients)
++
++
++def _mint_correction_audience(conn, *, tenant_id: str, card_id: str,
+                              corrected_notice_id: str,
+                              harmed_recipients) -> str:
+     """Seal the NAMED harmed people into an `impact_snapshot`, against the
+     corrected notice's own signed release. Returns the snapshot_id.
+ 
+     `harmed_recipients` are the member refs the human named in the correction
+-    — the authority for this audience. They are deduped (one person named
++    — this alone does not ratify outsider expansion. They are deduped (one person named
+     twice is one recipient). Refuses if none are named, if the corrected
+     notice has no approved snapshot, or if any named-harmed member has no
+     resolvable membership.
+@@ -107,47 +93,19 @@
+             "named")
+ 
+     with conn.cursor() as cur:
+-        # ~~"The reads below rely on RLS to scope to this tenant; an unset
+-        # GUC would return ZERO rows and read as 'the notice was never
+-        # signed'."~~ — RETIRED 2026-08-25 (the census arc): this path's
+-        # connection is `_conn()`'s `postgres` — rolsuper/rolbypassrls,
+-        # measured and recorded in ratified retire-form at
+-        # `api/console_api.py:236-238` — so RLS does not bind here and an
+-        # unset GUC zeroes nothing. The reads below carry their own
+-        # `WHERE n.tenant_id = %s`, so the real failure is the OTHER one:
+-        # the read SUCCEEDS against whatever tenant this work was handed,
+-        # full and valid-looking. This guard is the only belt — it proves
+-        # the session may see the tenant BEFORE any row is read. Fail loud
+-        # on the missing context (the `resolve_people` idiom); never sign
+-        # a confession into a campus nobody granted.
+-        assert_session_tenant(cur, tenant_id)
+-
+-        # ① THE CORRECTED NOTICE → ITS APPROVED SNAPSHOT. The join walks
+-        #    notice → approval → the snapshot the human actually signed
+-        #    (`send.py`'s own resolution: `a.artifact->>'snapshot_id'`). A
+-        #    DRAFT notice has a NULL `approval_id` and joins to nothing —
+-        #    which is the refusal, not an error. `n.card_id = %s` keeps the
+-        #    confession and the guidance it corrects on ONE card.
+-        cur.execute(
+-            "SELECT s.graph_release_ref, s.criteria_version, "
+-            "       s.threshold_versions "
+-            "FROM spine.notices n "
+-            "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+-            "  AND a.approval_id = n.approval_id "
+-            "JOIN spine.impact_snapshots s "
+-            "  ON s.tenant_id = n.tenant_id "
+-            "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+-            "WHERE n.tenant_id = %s AND n.notice_id = %s AND n.card_id = %s",
+-            (tenant_id, corrected_notice_id, card_id))
+-        signed = cur.fetchone()
+-        if signed is None:
+-            raise ValueError(
+-                f"corrected notice {corrected_notice_id!r} has no approved "
+-                "impact snapshot on this card: a confession is sealed "
+-                "against the exact graph release whose guidance harmed, and "
+-                "guidance no named human approved was never signed to "
+-                "confess against")
+-        release_id, criteria_version, sealed_thresholds = signed
++        notice, _, parent = locked_source(cur, tenant_id=tenant_id, card_id=card_id,
++                                          notice_id=corrected_notice_id)
++        _refuse_unimplemented_g4(parent)
++        if notice[1] is None:
++            raise ValueError("the corrected notice has no approved impact snapshot on this card")
++        source_snapshot, source = source_context(cur, tenant_id=tenant_id,
++                                                card_id=card_id, approval_id=notice[1])
++        if notice[3] != source[3]:
++            raise ValueError("The correction source notice and snapshot have different lineages.")
++        release_id, criteria_version, sealed_thresholds = source[:3]
++        captured = dict(source_notice_id=str(UUID(str(corrected_notice_id))),
++                        source_approval_id=str(notice[1]), source_snapshot_id=source_snapshot,
++                        source_audience_idx=notice[0])
+ 
+         # ② EACH NAMED-HARMED MEMBER → THEIR REAL MEMBERSHIP ROW(S). Queried
+         #    by member (the human named PEOPLE), not by entity, and limited
+@@ -223,342 +181,72 @@
+     return seal_assessment(conn, audience=audience,
+                            criteria_version=criteria_version,
+                            registry_thresholds=registry_thresholds,
+-                           harm_correction=True)
++                           harm_correction=True, correction_origin=captured)
+ 
+ 
+ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
+                                    confession_snapshot_id: str,
+                                    approver_ref: str, reason: str,
+                                    urgency: str = "urgent",
+-                                   correction_event_id: str | None = None
+-                                   ) -> str:
+-    """PIECE C1b — bind the confession's re-notify to EXACTLY its own sealed
+-    audience. Composes the notice on a FRESH slot and lets the correction's
+-    human approve it; returns the confession notice_id.
+-
+-    **THE APPROVER IS THE CORRECTION'S HUMAN — NOT A SECOND CEREMONY.** A
+-    confession's authority is the person who NAMED the harm in
+-    `correction.issued`. C1's wiring passes that actor here as `approver_ref`,
+-    and it is also the notice's `owner_ref` — the accountable name §5.6's
+-    triad hangs the re-notify on. No fresh sign-off is invented.
+-
+-    **THE URGENCY CLASS HAS A FLOOR, NOT A FIXED VALUE.** Canon
+-    (ARCHITECTURE.md:636-641; 0075) says a harm_correction *"is
+-    urgency-classed at issuance with a safety FLOOR"*. `URGENCY_FLOOR`
+-    above states the reading — `urgent` is the floor, `critical` passes,
+-    `routine`/`elevated`/`None` are refused — and states that it IS a
+-    reading, because canon names a floor and never names the class. The
+-    default stays `urgent`, which is the floor and the overwhelmingly
+-    common case; a confession about something worse can now say so.
+-    The never-held/parallel DELIVERY rides separately on the notice's own
+-    `safety_adjacent` AND `harm_correction` columns through piece A's
+-    `plan_channels`; the class is the notice's RECORDED fact, and it
+-    independently overrides the window.
+-
+-    **UNDER AN ACTIVE SEND-FREEZE THIS REFUSES (ARCHITECTURE.md:695-698).**
+-    Canon: the kill switch blocks new campaigns and *"a correction of an
+-    active notice's content stays available (floor 1) — BUT under an active
+-    send-freeze a correction requires two-person approval (E9.3-class),
+-    because the freeze exists precisely for the compromised-approver /
+-    channel-hijack case the single-approver carve-out would otherwise
+-    re-open."* This function approves on ONE human's authority. The
+-    two-person ceremony is UNBUILT, so under a live freeze the honest act is
+-    to refuse and NAME the missing ceremony — pilot posture: refuse now,
+-    build after. Composing anyway would be the exact carve-out canon says
+-    the freeze exists to close. **The switch is read TWICE — on entry and
+-    again immediately before COMMIT** — because one read at the top is
+-    check-then-act, and a freeze thrown mid-act would otherwise leave the
+-    forbidden artifact committed, waiting for the thaw. The pre-commit
+-    re-check says what that closes and the one window it does not.
+-    **"TWICE" IS NOW THREE TIMES ON THIS PATH, AND THE MIDDLE ONE IS NOT
+-    THIS FUNCTION'S (the cure-3 door's F2).** `record_approval` reads the
+-    switch itself whenever the notice is a harm_correction, because this
+-    function's check guarded a PATH while the forbidden artifact is minted
+-    by the ACT — `compose_notice(harm_correction=True)` + `record_approval`
+-    never came through here at all. On THIS path that middle read lands
+-    between the two below, so it now catches the mid-act throw first; the
+-    pre-commit re-check still owns the window AFTER the approval row lands
+-    and before COMMIT, and carries its own witness rather than borrowing
+-    the mid-act one (a guard that lands earlier silently steals the older
+-    guard's proof).
+-
+-    **THE LOAD-BEARING GUARD — THE REASON THIS FUNCTION EXISTS AT ALL.**
+-    `record_approval` DERIVES the newest `impact_snapshot` OF THIS NOTICE'S
+-    LINEAGE (it deleted its `snapshot_id=` param because a parameter that
+-    can only be used to show an approver one card's evidence and bind
+-    another's audience is not a parameter). Since 0086 an ordinary
+-    reassessment can no longer displace a confession — that whole class is
+-    cured in the schema, not here. What is left is real and smaller: a
+-    SECOND CONFESSION sealing on this card between C1a and this approval is
+-    still newer IN THIS LINEAGE, and binding it would confess to a different
+-    set of harmed people. So after approving we ASSERT the approval bound
+-    exactly `confession_snapshot_id`; if not we REFUSE and the whole act
+-    rolls back — compose + approve are ONE transaction. A confession that
+-    bound the wrong audience is a FALSE confession, worse than none.
+-
+-    **`correction_event_id` IS PROVENANCE, AND ONLY THE WIRING HAS IT
+-    (0087).** When a sealed `correction.issued` drove this act, C1c passes
+-    its event id and this function records it ON ITS OWN DRAFT — the
+-    structural key that makes one correction confessable ONCE (C1c's
+-    double-arm guard) and lets `confession_reach` READ the tie-back
+-    instead of deriving one. It is keyword-only and defaults to `None`, so
+-    every direct caller is unchanged and its confession honestly records
+-    no correction: none drove it.
+-
+-    **WHAT THIS PIECE DOES NOT DO — THE SEAMS IT CARRIES, NAMED SO THEY
+-    ARE OWED RATHER THAN FORGOTTEN:**
+-
+-      * **C1c MUST MINT THROUGH THIS FUNCTION — THE BIND PROOF LIVES
+-        NOWHERE ELSE (door 4's F3: the docket the fence points at, now
+-        actually carried here).** The identity fence proves the bind
+-        only for notices minted here: dispatch cannot tell mints apart,
+-        because the row does not record which act made it. Direct
+-        composition (`compose_notice(harm_correction=True)` +
+-        `record_approval`) carries the floor, the freeze, and the
+-        reassess refusal — but NOT the proof that the approval bound
+-        THIS confession's own snapshot. A C1c that composes directly
+-        builds on an unproven bind.
+-      * **THE FLOOR, THE LINEAGE FLAG AND THE CORRECTION KEY ARE
+-        PYTHON-SIDE LAW ON MUTABLE ROWS.** `notices.urgency` and
+-        `notices.harm_correction` carry no DML guard at rest (unlike
+-        `impact_snapshots.harm_correction`, immutable by trigger): a
+-        raw UPDATE can sink an approved confession below the floor or
+-        strip its lineage, and nothing refuses it. **`notices.
+-        correction_event_id` is now the THIRD column on that list and
+-        the gravest of them** — since 0087 it is what C1c's double-arm
+-        guard READS and what its advisory lease is KEYED on, so a bare
+-        UPDATE clearing it re-opens the double-confession (the harmed
+-        person texted twice past their STOP) and erases the tie-back
+-        `confession_reach` reports, in one statement, with nothing
+-        refusing. Schema teeth are a future migration's to seat; until
+-        then the constructors are the floor's only home, and every
+-        reader of these columns inherits that ceiling.
+-
+-      * **`expiry` IS NULL HERE, AND THE CLAIM THAT USED TO SIT IN THIS
+-        BULLET WAS FALSE.** It said `0006`'s `expiry_in_flight` CHECK
+-        means this notice *"CANNOT reach a live state until something
+-        sets it — the database enforces the gap"*. It does not: the
+-        dispatch move in `send.py` writes
+-        `expiry = COALESCE(expiry, now() + interval '7 days')`, so the
+-        notice reaches `notice_active` carrying a default NOBODY CHOSE,
+-        and the CHECK is satisfied by exactly the value the sentence
+-        promised could not exist. That 7-day seed is already the
+-        founder's to rule — **fork D6, surfaced and PENDING** — so it is
+-        cited here rather than changed here, and `send.py` is left alone.
+-        What is true: owner and approval are seated by this function,
+-        expiry is not; C1c may set an EXPLICIT expiry before flight, and
+-        until it does the confession flies on D6's unratified default
+-        like every other notice.
+-      * **THE TERMINAL-REFUSAL RETRY DOOR, AND IT IS NOW A REAL DOOR.**
+-        Every refusal below rolls the WHOLE act back, notice included, so
+-        there is nothing to retry in place: the path forward is to mint a
+-        fresh audience through C1a and call this again. **That path used
+-        to strand whatever it retried past** — a bare C1a mint became the
+-        newest of the confession lineage and the dispatch fence refused
+-        the ALREADY-APPROVED confession forever (the C1b re-door's P1).
+-        The fence now verifies a confession's signed seal by IDENTITY
+-        rather than recency (`dispatch.py`'s category-error chapter), so
+-        minting again strands nothing: the prescription in this bullet
+-        and the machinery under it finally agree. The C1a snapshot left
+-        behind is an UNAPPROVED assessment in an INSERT-only table — a
+-        sealed record of a computation that happened, not a false record
+-        of a confession that did not. Nothing reads an unapproved
+-        snapshot, and nothing may delete one.
+-      * **A CONFESSION NOTICE MUST NEVER BE FED TO `reassess.py`.** That
+-        path re-runs the §5.5 GRAPH WALK and seals an ORDINARY snapshot,
+-        while a confession's audience is NAMED and never computed — so a
+-        reassessment would diff a graph answer against a human's naming
+-        and, on `retouch`, strip the confession's approval. ~~No caller
+-        does it and no guard stops it; the class-check belongs with C1c's
+-        lifecycle work, and it is named rather than half-built.~~
+-        **STRUCK, AND THE GUARD BUILT (the cure-3 door's F1).** A door
+-        drove this bullet end to end — approved confession → reassess →
+-        machine CAS out of `approved` → re-approval binding a SIBLING's
+-        snapshot — so the record ended up saying a named human confessed
+-        to people they never named. A law written in a docstring and
+-        deferred to a later piece is not a law, and this one was one
+-        function call away from a false confession the whole time.
+-        `reassess_notice` now REFUSES a harm_correction notice by name,
+-        before it computes anything (its own header carries the chapter).
++                                   correction_event_id: str | None = None) -> str:
++    """Approve the requested correction snapshot on its lawful obligation anchor.
++
++    Reopened cards reuse their exact ended source obligation. The existing
++    incomplete-protect path keeps a fresh unserved slot. Neither path reopens,
++    resets protect, ratifies outsiders, or supplies two-person freeze authority.
++    Approval still derives newest lineage and must bind the requested snapshot.
++    Direct C1b retains nullable correction-event provenance (0087).
+     """
+     if urgency not in URGENCY_FLOOR:
+-        # Refused BEFORE the transaction opens, so a below-floor call
+-        # persists nothing at all. `None` lands here too: "unclassified"
+-        # is a claim nobody made about a class we KNOW.
+-        # **THE REASON USED TO NAME A MECHANIC THAT DOES NOT EXIST.** It
+-        # said a below-floor confession *"would be a notice the
+-        # quiet-hours window is allowed to hold"* — false since Q-32 was
+-        # ruled: `cascade.py` seats `elevated` in `OVERRIDES_QUIET`, and
+-        # a confession is never held on ANY class anyway (the row's
+-        # `harm_correction` + `safety_adjacent` carry that into
+-        # `plan_channels`). The refusal is the SAFETY FLOOR itself — a
+-        # reading of ARCHITECTURE.md:636-641 about how a confession is
+-        # CLASSED — not a delivery consequence, and a guard that argues
+-        # from a mechanic it does not have teaches the next reader a law
+-        # the code has not got.
+-        raise ValueError(
+-            f"urgency {urgency!r} is below the harm_correction safety "
+-            f"FLOOR {URGENCY_FLOOR}: canon (ARCHITECTURE.md:636-641) has a "
+-            f"correction of guidance that harmed a person urgency-classed "
+-            f"at issuance WITH A SAFETY FLOOR, and the class is the "
+-            f"notice's own permanent record of how grave this was. "
+-            f"Recording a confession below the safety line would be a "
+-            f"false record of that judgement — the refusal is the floor, "
+-            f"not a claim about when the notice would go out (a "
+-            f"confession is never held, whatever its class)")
++        raise ValueError(f"urgency {urgency!r} is below the harm_correction safety FLOOR {URGENCY_FLOOR}")
+     with conn.transaction():
+         with conn.cursor() as cur:
+-            # ~~"An unset tenant GUC would hide every existing audience
+-            # under RLS and read as 'slot 0 is free'"~~ — RETIRED
+-            # 2026-08-25 (the census arc): RLS does not bind on this
+-            # `postgres` path (`api/console_api.py:236-238`), and the MAX
+-            # read below carries `WHERE tenant_id = %s AND card_id = %s`,
+-            # so the slot arithmetic is right-campus regardless. What this
+-            # guard stops is a session with NO AUTHORITY over the campus
+-            # minting audiences into it — fail loud on the missing context
+-            # (mint_correction_audience's own reasoning); never seat an
+-            # audience nobody granted.
+             assert_session_tenant(cur, tenant_id)
++            captured, context = read_captured(cur, tenant_id=tenant_id, card_id=card_id,
++                                              snapshot_id=confession_snapshot_id)
++            notice, audience, parent = locked_source(cur, tenant_id=tenant_id, card_id=card_id,
++                                                      notice_id=captured['source_notice_id'])
++            _refuse_unimplemented_g4(parent)
++            from packages.spine.criteria.people import assert_active_card
++            assert_active_card(cur, tenant_id, card_id)
++            validate_captured(cur, tenant_id=tenant_id, card_id=card_id,
++                              captured=captured, context=context, notice=notice)
++            lock_correction_freeze(cur, tenant_id)
+             _refuse_under_freeze(cur, tenant_id, composed=False)
+-            # A FRESH slot, never the harming notice's (slot 0). The
+-            # `impact_snapshots` audience is CARD-scoped, so the slot does
+-            # not change what `record_approval` binds — but a confession on
+-            # the harming notice's own audience would read as a second notice
+-            # on that same audience, which it is not. Next idx above every
+-            # audience this card already carries.
+-            cur.execute(
+-                "SELECT COALESCE(MAX(audience_idx), -1) + 1 "
+-                "FROM spine.audiences WHERE tenant_id = %s AND card_id = %s",
+-                (tenant_id, card_id))
+-            audience_idx = cur.fetchone()[0]
+-            # `notices.audience_idx` is an FK into `spine.audiences`; seat the
+-            # slot before composing, the same seat `assess_and_draft` makes
+-            # for slot 0. MAX+1 is fresh by construction, so a plain INSERT.
+-            # ponytail: no ON CONFLICT — a concurrent second confession
+-            # racing the same idx BLOCKS on the first transaction's lock and
+-            # THEN aborts this one if that transaction committed (door P3-3;
+-            # PostgreSQL's unique-index wait, not an immediate error). The
+-            # earlier note said "hits the PK and aborts", which skipped the
+-            # WAIT — a caller reading it would expect a fast refusal and get
+-            # a stall for as long as the other confession takes. Either way
+-            # the outcome is a loud refusal, never a silently reused slot.
+-            cur.execute(
+-                "INSERT INTO spine.audiences (tenant_id, card_id, "
+-                "audience_idx) VALUES (%s, %s, %s)",
+-                (tenant_id, card_id, audience_idx))
+-
+-        notice_id = compose_notice(
+-            conn, tenant_id=tenant_id, card_id=card_id,
+-            audience_idx=audience_idx, owner_ref=approver_ref,
+-            # **NO ENTITY, AND THAT IS A FACT ABOUT A CONFESSION RATHER
+-            # THAN A GAP (D-086 piece 1).** This act mints its audience
+-            # from a HUMAN NAMING THE HARMED — `harmed` above is member
+-            # refs, not places — so there is no resolved entity anywhere
+-            # in this transaction. The correction templates declare
+-            # `{campus}` alone and no `{place}` for exactly that reason:
+-            # a place slot here could only ever be filled by the machine
+-            # inventing one, and `select_and_fill` refuses an empty list
+-            # the moment a template asks for a place. Whether a
+-            # correction SHOULD name the place its original named is the
+-            # founder's, and it is A45's flag F-A45-3 rather than a
+-            # guess —
+-            # the honest source would be the harming notice's own frozen
+-            # `template_slots`, which is a read this act does not make.
+-            entities=[],
+-            urgency=urgency, safety_adjacent=True,
+-            # 0086: the notice DECLARES its lineage. This is what makes
+-            # `record_approval` below bind the confession's audience rather
+-            # than the card's newest anything, and what carries the
+-            # never-held/never-staggered law into `send.py` off the ROW.
+-            harm_correction=True)
+-
++            if correction_event_id is not None:
++                validate_event(cur, tenant_id=tenant_id, card_id=card_id,
++                    event_id=correction_event_id, captured=captured,
++                    snapshot_id=confession_snapshot_id, actor=approver_ref, reason=reason)
++            if parent[0] == 'reopened_for_correction':
++                if audience[0] not in ('served', 'discharged') or notice[2] not in ('notice_resolved', 'expired', 'withdrawn'):
++                    raise ValueError('A reopened correction requires its exact ended source obligation and notice.')
++                audience_idx = captured['source_audience_idx']
++            else:
++                if parent[2] == 'protect_complete':
++                    raise ValueError('A completed protect track cannot acquire a fresh unserved correction obligation.')
++                cur.execute('SELECT COALESCE(MAX(audience_idx)::bigint,-1)+1 FROM spine.audiences '
++                            'WHERE tenant_id=%s AND card_id=%s', (tenant_id, card_id))
++                audience_idx = cur.fetchone()[0]
++                if audience_idx >= 2**31:
++                    raise ValueError('No next signed SQL audience index is available.')
++                cur.execute('INSERT INTO spine.audiences(tenant_id,card_id,audience_idx) '
++                            'VALUES(%s,%s,%s)', (tenant_id, card_id, audience_idx))
++        notice_id = compose_notice(conn, tenant_id=tenant_id, card_id=card_id,
++            audience_idx=audience_idx, owner_ref=approver_ref, entities=[], urgency=urgency,
++            safety_adjacent=True, harm_correction=True)
+         if correction_event_id is not None:
+-            # 0087 — WHICH correction this confession is, recorded on the
+-            # draft it belongs to, inside the same transaction that
+-            # composes and approves it: a confession that flew without its
+-            # key would be exactly the un-keyed row the guard cannot see.
+-            # An UPDATE rather than a `compose_notice` parameter, because
+-            # this is the CONFESSION's provenance and `compose_notice` is
+-            # the constructor every ordinary notice in the system goes
+-            # through.
+             with conn.cursor() as cur:
+-                cur.execute(
+-                    "UPDATE spine.notices SET correction_event_id = %s "
+-                    "WHERE tenant_id = %s AND notice_id = %s",
+-                    (correction_event_id, tenant_id, notice_id))
+-
+-        # The correction's human signs — `record_approval` derives + binds
+-        # the newest snapshot OF THIS NOTICE'S LINEAGE and seals THIS person
+-        # in notice.approved.
++                cur.execute('UPDATE spine.notices SET correction_event_id=%s '
++                            'WHERE tenant_id=%s AND notice_id=%s',
++                            (correction_event_id, tenant_id, notice_id))
+         record_approval(conn, tenant_id=tenant_id, notice_id=notice_id,
+                         approver_ref=approver_ref, reason=reason)
+-
+-        # THE GUARD: read the snapshot the approval ACTUALLY BOUND and demand
+-        # it is the confession's.
+         with conn.cursor() as cur:
+             bound = _bound_snapshot_id(cur, tenant_id, notice_id)
+-        if bound is None:
+-            # **A MISSING ROW IS NOT A MATCH (door P3-4) — AND THIS BRANCH
+-            # IS UNREACHABLE TODAY, measured: a sabotage replacing it with
+-            # `if False:` leaves the suite green.** Said rather than left
+-            # to read as a live guard. The read it replaces was
+-            # `cur.fetchone()[0]`, which raises `TypeError` on no row — an
+-            # untyped crash out of the one guard whose entire job is a
+-            # NAMED refusal, and a caller's `except ValueError` would not
+-            # catch it. Nothing can produce the no-row case from here
+-            # (the approval was recorded in this same transaction three
+-            # lines up), which is precisely why the shape must be a
+-            # refusal rather than an assumption: the helper's `None`
+-            # return IS reachable and IS witnessed
+-            # (`test_the_guard_reads_the_BOUND_snapshot_never_a_RE_DERIVATION`
+-            # asks it for a card with no notice), so the value exists and
+-            # this is where it must not be mistaken for a match.
+-            raise ValueError(
+-                f"the confession's notice {notice_id!r} carries no readable "
+-                "approval immediately after being approved: refusing to "
+-                "confirm a binding that cannot be read")
+-        if bound != str(confession_snapshot_id):
+-            raise ValueError(
+-                f"the confession's approval bound snapshot {bound!r}, not the "
+-                f"confession's own {str(confession_snapshot_id)!r}: a newer "
+-                "snapshot IN THIS LINEAGE — another confession — sealed on "
+-                "this card between the confession's seal (C1a) and this "
+-                "approval, and `record_approval` binds the NEWEST of the "
+-                "lineage, so this approval would confess to a different set "
+-                "of harmed people. Refusing and rolling the whole re-notify "
+-                "back: a confession that bound the wrong audience is a FALSE "
+-                "confession, worse than none")
+-        # ── THE FREEZE, RE-READ IMMEDIATELY BEFORE COMMIT ──
+-        # **THE FIRST READ WAS CHECK-THEN-ACT, WHICH §5.7 ALREADY NAMES:
+-        # *"checks without a fence are a race, not a lock."*** A freeze
+-        # committing between the read at the top of this transaction and
+-        # this COMMIT let a SINGLE-APPROVER confession land — blocked at
+-        # the wire, but the forbidden artifact EXISTS: approved, permanent
+-        # (`approvals` is INSERT-only) and ready to fly the moment the
+-        # freeze lifts, on exactly the one signature the freeze was thrown
+-        # to distrust.
+-        # **`FOR SHARE` ON THE TWO SWITCH ROWS WAS THE FIRST CURE AND IT
+-        # DOES NOT HOLD — MEASURED AGAINST `set_freeze`'S ACTUAL WRITES.**
+-        # The platform leg is an UPDATE of a row that always exists, so a
+-        # share lock would serialize it; the CAMPUS leg is an `INSERT …
+-        # ON CONFLICT`, and `freeze.py` says in words that *"a campus's
+-        # first row lands only on its first throw"* — so on the throw that
+-        # matters most there is no row to lock, and a lock clause taken
+-        # over zero rows is a lock over nothing. (It would also make the
+-        # gravest switch in the system WAIT on a confession, which is the
+-        # wrong way round.) So the honest shape is check-then-act closed
+-        # by RE-CHECK-then-refuse: the same read, at READ COMMITTED, which
+-        # takes a fresh snapshot per statement and therefore SEES the
+-        # freeze that committed since. Everything above rolls back with
+-        # this refusal — the whole act or none of it.
+-        # **THE RESIDUAL, NAMED:** a freeze committing between this
+-        # statement and the COMMIT itself still lands after a lawful
+-        # confession. That window is the transaction's own commit, not a
+-        # composition and an approval; and the wire refuses it anyway
+-        # (`current_epoch` reads the same switches). Closing it needs
+-        # SERIALIZABLE or an advisory lock `set_freeze` also takes —
+-        # neither is this piece's to introduce alone.
+-        with conn.cursor() as cur:
++            if bound is None or UUID(bound) != UUID(str(confession_snapshot_id)):
++                raise ValueError(f"The confession's approval bound {bound!r}, not its own requested snapshot "
++                                 f"{str(confession_snapshot_id)!r}; a newer snapshot in this lineage "
++                                 "requires a fresh correcting act.")
+             _refuse_under_freeze(cur, tenant_id, composed=True)
+         return notice_id
+ 
+@@ -873,6 +561,15 @@
+     carries `AND NOT n.harm_correction`, so this sentence is a fact again
+     and a confession is armed by THIS ACT ALONE.
+     """
++    # UUID equality is database identity. Canonical spellings share the existing
++    # session lease; human actor/reason strings are never normalized here.
++    values = (tenant_id, card_id, correction_event_id)
++    if any(not isinstance(value, (str, UUID)) for value in values):
++        raise ValueError('A confession requires UUID tenant, card and correction identities.')
++    try:
++        tenant_id, card_id, correction_event_id = (str(UUID(str(value))) for value in values)
++    except ValueError:
++        raise ValueError('A confession requires UUID tenant, card and correction identities.') from None
+     # Refused BEFORE any read or write: an expiry that is already past, or
+     # one with no clock at all, is a next-update the notice cannot honestly
+     # carry — and a naive datetime would be silently read in whatever
+@@ -1112,7 +809,7 @@
+             "'correction.issued': a confession is driven by the act that "
+             "NAMED the harm, and no other event carries a harmed set to be "
+             "owed to")
+-    if str(event_card) != str(card_id):
++    if UUID(str(event_card)) != UUID(str(card_id)):
+         # **THIS REFUSAL IS ATTRIBUTION, NOT PROTECTION — AND ITS
+         # MUTATION NOW GOES RED, WHICH IS A CORRECTION TO THE SENTENCE
+         # THAT USED TO SIT HERE.** That sentence said a mutation replacing
+@@ -1230,8 +927,7 @@
+             f"ALREADY been confessed by notice(s) "
+             f"{[f'{n} ({s})' for n, s in confessed]}: one sealed correction "
+             "is confessed ONCE. A second arming would send the people we "
+-            "harmed the same apology twice — past their own STOP, because a "
+-            "confession carries the emergency carve-out — and would leave "
++            "harmed the same apology twice, and would leave "
+             "'did we tell that person?' with two tallies and no record. If "
+             "the harmed set or the words were wrong, that is a NEW "
+             "correction a named human seals, not a second flight of this "
+--- a/packages/spine/notify/send.py
++++ b/packages/spine/notify/send.py
+@@ -106,6 +106,7 @@
+ constraint before the design.
+ """
+ from __future__ import annotations
++from packages.spine.correction_origin import FORMAT as CORRECTION_FORMAT, artifact_origin
+ 
+ import json
+ import os
+@@ -805,7 +806,7 @@
+         cur.execute(
+             "SELECT a.artifact, a.rendering_hash, n.urgency, "
+             "n.safety_adjacent, n.harm_correction, n.template_release, "
+-            "n.template_id, n.template_slots, n.instruction "
++            "n.template_id, n.template_slots, n.instruction, n.card_id, n.audience_idx "
+             "FROM spine.notices n "
+             "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+             "WHERE n.tenant_id = %s AND n.notice_id = %s",
+@@ -818,7 +819,8 @@
+             "named human signed (D-086 (2)), and there is no generic "
+             "line to fall back to")
+     (artifact, rendering_hash, urgency, safety_adjacent, harm_correction,
+-     *own_content) = sealed
++     *own_columns) = sealed
++    own_content, own_card, own_audience = own_columns[:4], own_columns[4], own_columns[5]
+     if signed_words(artifact) is None:
+         raise ValueError(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
+     if artifact_hash(artifact) != bytes(rendering_hash):
+@@ -843,6 +845,11 @@
+             "not match this notice's own frozen columns — a re-pointed "
+             "approval is a forged seal made of two real ones, and "
+             "nothing sends under it")
++    if artifact.get('artifact_format') == CORRECTION_FORMAT:
++        captured = artifact_origin(artifact['correction_origin'])
++        if (not harm_correction or captured['anchor_card_id'] != str(own_card)
++                or captured['anchor_audience_idx'] != own_audience):
++            raise ValueError('The correction notice no longer matches its approved obligation anchor.')
+     rendered = artifact["rendered_body"]
+     with conn.cursor() as cur:
+         # **THE CLOCK IS PART OF "QUEUED", AND THIS LINE IS WHERE QUIET
+--- /dev/null
++++ b/packages/spine/tests/test_c1c_uuid_identity.py
+@@ -0,0 +1,116 @@
++"""Actual inherited C1c UUID refusal and two-process duplicate-arming witnesses."""
++from datetime import datetime,timedelta,timezone
++import json
++from pathlib import Path
++import select
++import subprocess
++import sys
++import time
++import unittest
++# Normal unittest needs only the repository. The bounded exchange runner may
++# provide its explicit finite source bootstrap to the isolated child process.
++if __name__ == '__main__' and len(sys.argv)>2 and sys.argv[1]=='--worker' and sys.argv[2]:
++    import importlib.util
++    bootstrap=Path(sys.argv[2])
++    sys.path.insert(0,str(bootstrap.parent))
++    spec=importlib.util.spec_from_file_location('candidate_overlay',bootstrap)
++    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);module.install()
++else:
++    sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
++from packages.spine.tests import test_confession as fixture
++from packages.spine.notify import confession
++
++T=fixture.T
++HERE=Path(__file__).resolve().parent
++
++
++class C1cUuidIdentity(unittest.TestCase):
++    setUpClass=classmethod(fixture.Confession.setUpClass.__func__)
++    tearDownClass=classmethod(fixture.Confession.tearDownClass.__func__)
++    _n=0
++    _seed_member=fixture.Confession._seed_member
++    _a_signed_notice=fixture.Confession._a_signed_notice
++    _sealed_correction=fixture.Confession._sealed_correction
++
++    def test_equivalent_card_uuid_is_a_lawful_c1c_target(self):
++        card,source,_,person=self._a_signed_notice()
++        self.assertNotEqual(card,card.upper())
++        event=self._sealed_correction(card,source,[person],actor='fictional-operator')
++        notice=confession.authorize_confession_send(self.conn,tenant_id=T,card_id=card.upper(),
++            correction_event_id=event,expiry=datetime.now(timezone.utc)+timedelta(hours=1))
++        self.assertIsInstance(notice,str)
++
++    def test_equivalent_event_spellings_cannot_arm_twice_across_processes(self):
++        card,source,_,person=self._a_signed_notice()
++        event=self._sealed_correction(card,source,[person],actor='fictional-operator')
++        self.assertNotEqual(event,event.upper())
++        children=[]
++        def spawn(value):
++            bootstrap=getattr(sys.modules.get('candidate_overlay'),'__file__','')
++            process=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'--worker',bootstrap,card,value],
++                stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
++            children.append(process)
++            return process,json.loads(process.stdout.readline())['pid']
++        def resume(process):
++            process.stdin.write('continue\n');process.stdin.flush()
++        try:
++            first,_=spawn(event)
++            self.assertEqual(json.loads(first.stdout.readline()),{'past_double_arm_guard':True})
++            second,pid=spawn(event.upper())
++            bypassed=None
++            deadline=time.monotonic()+5
++            while time.monotonic()<deadline:
++                if select.select([second.stdout],[],[],.02)[0]:
++                    self.assertEqual(json.loads(second.stdout.readline()),{'past_double_arm_guard':True})
++                    bypassed=True;break
++                row=self.conn.execute('SELECT wait_event_type FROM pg_stat_activity WHERE pid=%s',(pid,)).fetchone()
++                if row==('Lock',):bypassed=False;break
++            self.assertIsNotNone(bypassed,'Second process neither entered nor waited on its lease.')
++            resume(first)
++            first_result=json.loads(first.stdout.readline());first.wait(10)
++            if bypassed:resume(second)
++            second_result=json.loads(second.stdout.readline());second.wait(10)
++            effects=self.conn.execute("SELECT (SELECT count(*) FROM spine.notices WHERE tenant_id=%s AND card_id=%s AND correction_event_id=%s), "
++                "(SELECT count(*) FROM spine.impact_snapshots WHERE tenant_id=%s AND card_id=%s AND harm_correction), "
++                "(SELECT count(*) FROM spine.outbox o JOIN spine.notices n ON n.tenant_id=o.tenant_id "
++                "AND o.payload_ref->>'notice_id'=n.notice_id::text WHERE n.tenant_id=%s AND n.card_id=%s AND n.correction_event_id=%s) ",
++                (T,card,event,T,card,T,card,event)).fetchone()
++            print('C1C_UUID_WITNESS '+json.dumps({'lease_bypassed':bypassed,'first':first_result,
++                'second':second_result,'notice_snapshot_outbox_counts':effects}),flush=True)
++            self.assertIn('notice_id',first_result)
++            self.assertEqual(effects,(1,1,1),'Equivalent UUID spellings created duplicate irreversible corrections.')
++            self.assertFalse(bypassed)
++            self.assertEqual(second_result.get('error'),'ValueError')
++        finally:
++            for child in children:
++                if child.poll() is None:
++                    try:resume(child)
++                    except (BrokenPipeError,ValueError):pass
++                    try:child.wait(12)
++                    except subprocess.TimeoutExpired:child.terminate();child.wait(3)
++                child.stdin.close();child.stdout.close();child.stderr.close()
++
++
++if __name__ == '__main__' and len(sys.argv)>1 and sys.argv[1]=='--worker':
++    import psycopg
++    from unittest.mock import patch
++    from packages.spine.tests import db_util
++    card,event=sys.argv[3:]
++    with psycopg.connect(db_util.DSN,autocommit=True) as conn:
++        conn.execute("SELECT set_config('app.tenant_id',%s,false)",(db_util.TENANT,))
++        conn.execute("SET statement_timeout='10s'")
++        print(json.dumps({'pid':conn.info.backend_pid}),flush=True)
++        original=confession.mint_correction_audience
++        def paused(*args,**kwargs):
++            print(json.dumps({'past_double_arm_guard':True}),flush=True)
++            if sys.stdin.readline().strip()!='continue':
++                raise RuntimeError('bounded fixture continuation missing')
++            return original(*args,**kwargs)
++        try:
++            with patch.object(confession,'mint_correction_audience',paused):
++                notice=confession.authorize_confession_send(conn,tenant_id=db_util.TENANT,
++                    card_id=card,correction_event_id=event,
++                    expiry=datetime.now(timezone.utc)+timedelta(hours=1))
++            print(json.dumps({'notice_id':notice}),flush=True)
++        except Exception as error:
++            print(json.dumps({'error':type(error).__name__,'message':str(error)}),flush=True)
+--- /dev/null
++++ b/packages/spine/tests/test_correction_origin.py
+@@ -0,0 +1,504 @@
++"""Finite origin/anchor controls; fixture state transitions are not reopen proof."""
++import ast
++from copy import deepcopy
++from datetime import datetime, timedelta, timezone
++import json
++from pathlib import Path
++import threading
++import time
++import unittest
++from unittest.mock import patch
++from uuid import UUID, uuid4
++
++import psycopg
++from packages.spine.tests import test_confession as fixture
++from packages.spine.tests import db_util
++from packages.spine import correction_origin as origins
++from packages.spine.notify import confession
++from packages.spine.notify.compose import artifact_hash, record_approval
++from packages.spine.notify.lifecycle import resolve_notice, withdraw_from_approved_notice
++from packages.spine.notify.token import commit_fields
++from packages.spine.protect import discharge_audience
++from packages.spine.store.fold import fold_staging
++
++T = fixture.T
++ACTOR = 'fictional-operator'
++REASON = 'Correct the named guidance.'
++
++
++class CorrectionOrigin(unittest.TestCase):
++    setUpClass = classmethod(fixture.Confession.setUpClass.__func__)
++    tearDownClass = classmethod(fixture.Confession.tearDownClass.__func__)
++    _n = 0
++    _seed_member = fixture.Confession._seed_member
++    _a_signed_notice = fixture.Confession._a_signed_notice
++    def _mint_counts(self, card):
++        return fixture.Confession._mint_counts(self,card) + fixture.Confession._card_counts(self,card)
++    _sealed_correction = fixture.Confession._sealed_correction
++
++    def source(self, *, index=0):
++        card, notice, old, person = self._a_signed_notice(bystanders=1)
++        if index != 0:
++            self.conn.execute('INSERT INTO spine.audiences(tenant_id,card_id,audience_idx) '
++                              'VALUES(%s,%s,%s)', (T, card, index))
++            self.conn.execute('UPDATE spine.notices SET audience_idx=%s WHERE notice_id=%s', (index, notice))
++            self.conn.execute('DELETE FROM spine.audiences WHERE card_id=%s AND audience_idx=0', (card,))
++        return card, notice, old, person
++
++    def mint(self, card, notice, person, conn=None):
++        return confession.mint_correction_audience(conn or self.conn, tenant_id=T, card_id=card,
++            corrected_notice_id=notice, harmed_recipients=[person])
++
++    def approve(self, card, snapshot, conn=None, event=None, actor=ACTOR, reason=REASON):
++        return confession.compose_and_approve_confession(conn or self.conn, tenant_id=T,
++            card_id=card, confession_snapshot_id=snapshot, approver_ref=actor, reason=reason,
++            correction_event_id=event)
++
++    def artifact(self, notice):
++        return self.conn.execute('SELECT artifact,rendering_hash FROM spine.approvals a '
++            'JOIN spine.notices n ON a.tenant_id=n.tenant_id AND a.approval_id=n.approval_id '
++            'WHERE n.tenant_id=%s AND n.notice_id=%s', (T, notice)).fetchone()
++
++    def end(self, notice):
++        self.conn.execute("UPDATE spine.notices SET state='notice_active',expiry=now()+interval '1 day' "
++                          'WHERE notice_id=%s', (notice,))
++        resolve_notice(self.conn, tenant_id=T, notice_id=notice, actor_ref=ACTOR,
++                       reason='The original notice has ended.')
++
++    def reopen_fixture(self, card, *, terminal='resolved'):
++        self.conn.execute("UPDATE spine.cards SET base=%s,resolve=%s,protect='protect_complete' "
++                          'WHERE card_id=%s', (terminal, 'closed_unverified' if terminal=='closed_unverified' else 'verified_resolved', card))
++        self.conn.execute("UPDATE spine.cards SET base='reopened_for_correction',prior_terminal=%s "
++                          'WHERE card_id=%s', (terminal, card))
++
++    def connection(self):
++        conn = psycopg.connect(db_util.DSN, autocommit=True)
++        conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
++        conn.execute("SET statement_timeout='8s'")
++        self.addCleanup(conn.close)
++        return conn
++
++    def background(self, operation):
++        output = []
++        def run():
++            try: output.append(operation())
++            except BaseException as error: output.append(error)
++        thread = threading.Thread(target=run)
++        thread.start()
++        self.addCleanup(lambda: thread.join(10))
++        return thread, output
++
++    def wait_blocked(self, connection):
++        end = time.monotonic() + 4
++        while time.monotonic() < end:
++            row = self.conn.execute('SELECT wait_event_type FROM pg_stat_activity WHERE pid=%s',
++                                    (connection.info.backend_pid,)).fetchone()
++            if row == ('Lock',): return
++            time.sleep(.01)
++        self.fail('The expected PostgreSQL lock wait did not occur.')
++
++    def clone(self, snapshot, *, changes=None, conn=None):
++        conn = conn or self.conn
++        names = ('tenant_id','card_id','criteria_version','graph_release_ref','memberships_digest',
++            'threshold_versions','recipient_count','inclusion_traces','harm_correction',
++            *('correction_' + key for key in origins.FIELDS))
++        row = conn.execute(f'SELECT {",".join(names)} FROM spine.impact_snapshots '
++                           'WHERE tenant_id=%s AND snapshot_id=%s', (T, snapshot)).fetchone()
++        values = dict(zip(names, row)); values.update(changes or {})
++        params = [json.dumps(values[key]) if key in ('threshold_versions','inclusion_traces')
++                  else values[key] for key in names]
++        return str(conn.execute(f'INSERT INTO spine.impact_snapshots({",".join(names)}) '
++            f'VALUES({",".join(["%s"]*len(names))}) RETURNING snapshot_id', params).fetchone()[0])
++
++    def test_reopened_sparse_anchor_preserves_all_axes_and_distinct_harmed_set(self):
++        card, source, old, person = self.source(index=-2147483648)
++        self.end(source); self.reopen_fixture(card)
++        before = self.conn.execute('SELECT base,resolve,protect,overlay,prior_terminal,stale_pending '
++                                   'FROM spine.cards WHERE card_id=%s', (card,)).fetchone()
++        snapshot = self.mint(card, source, person)
++        notice = self.approve(card, snapshot)
++        after = self.conn.execute('SELECT base,resolve,protect,overlay,prior_terminal,stale_pending '
++                                  'FROM spine.cards WHERE card_id=%s', (card,)).fetchone()
++        self.assertEqual(before, after)
++        self.assertEqual(self.conn.execute('SELECT audience_idx,status FROM spine.audiences '
++                                          'WHERE card_id=%s', (card,)).fetchall(), [(-2147483648,'served')])
++        artifact, digest = self.artifact(notice)
++        self.assertNotEqual(snapshot, old)
++        self.assertEqual(artifact['recipient_count'], 1)
++        self.assertEqual(artifact['snapshot_id'], snapshot)
++        self.assertEqual(artifact['correction_origin']['source_notice_id'], source)
++        self.assertEqual(artifact['correction_origin']['anchor_audience_idx'], -2147483648)
++        self.assertEqual(artifact_hash(artifact), bytes(digest))
++
++    def test_captured_withdrawal_preserves_discharge_history_before_and_after_fold(self):
++        for folded in (False, True):
++            with self.subTest(folded=folded):
++                card, source, _, person = self.source()
++                snapshot = self.mint(card, source, person)
++                withdraw_from_approved_notice(self.conn, tenant_id=T, notice_id=source,
++                    actor_ref=ACTOR, reason='Withdraw this guidance.')
++                discharge_audience(self.conn, tenant_id=T, card_id=card, audience_idx=0,
++                    actor_ref=ACTOR, reason='The original obligation is discharged.')
++                history = self.conn.execute('SELECT status,discharged_by,discharge_reason '
++                    'FROM spine.audiences WHERE card_id=%s', (card,)).fetchall()
++                if folded: fold_staging(self.conn, tenant_id=T)
++                self.reopen_fixture(card, terminal='closed_unverified')
++                self.approve(card, snapshot)
++                self.assertEqual(self.conn.execute('SELECT status,discharged_by,discharge_reason '
++                    'FROM spine.audiences WHERE card_id=%s', (card,)).fetchall(), history)
++
++    def test_replaced_approval_or_unwitnessed_null_refuses_whole(self):
++        for replace in (False, True):
++            with self.subTest(replace=replace):
++                card, source, _, person = self.source()
++                snapshot = self.mint(card, source, person)
++                self.conn.execute("UPDATE spine.notices SET state='pending_approval',approval_id=NULL "
++                                  'WHERE notice_id=%s', (source,))
++                if replace:
++                    record_approval(self.conn, tenant_id=T, notice_id=source,
++                        approver_ref=ACTOR, reason='A replacement approval.')
++                before = self._mint_counts(card)
++                with self.assertRaises(ValueError): self.approve(card, snapshot)
++                self.assertEqual(self._mint_counts(card), before)
++
++    def test_incomplete_protect_retains_distinct_fresh_anchor_and_null_event(self):
++        card, source, _, person = self.source(index=-7)
++        snapshot = self.mint(card, source, person)
++        notice = self.approve(card, snapshot)
++        artifact, _ = self.artifact(notice)
++        self.assertEqual(artifact['correction_origin']['source_audience_idx'], -7)
++        self.assertEqual(artifact['correction_origin']['anchor_audience_idx'], -6)
++        self.assertEqual(self.conn.execute('SELECT correction_event_id FROM spine.notices '
++            'WHERE notice_id=%s', (notice,)).fetchone(), (None,))
++
++    def test_missing_legacy_origin_and_changed_source_mapping_refuse(self):
++        card, source, _, person = self.source()
++        snapshot = self.mint(card, source, person)
++        legacy = self.clone(snapshot, changes={"correction_"+key:None for key in origins.FIELDS})
++        before = self._mint_counts(card)
++        with self.assertRaisesRegex(ValueError, 'no complete captured origin'): self.approve(card, legacy)
++        self.assertEqual(self._mint_counts(card), before)
++        self.conn.execute('INSERT INTO spine.audiences(tenant_id,card_id,audience_idx) VALUES(%s,%s,8)', (T,card))
++        self.conn.execute('UPDATE spine.notices SET audience_idx=8 WHERE notice_id=%s', (source,))
++        before = self._mint_counts(card)
++        with self.assertRaisesRegex(ValueError, 'mapping changed'): self.approve(card, snapshot)
++        self.assertEqual(self._mint_counts(card), before)
++
++    def test_newest_derive_mismatch_rolls_back_every_constructor_row(self):
++        card, source, _, person = self.source()
++        first = self.mint(card, source, person)
++        second = self.mint(card, source, person)
++        before = self._mint_counts(card)
++        with self.assertRaisesRegex(ValueError, second): self.approve(card, first)
++        self.assertEqual(self._mint_counts(card), before)
++
++    def test_actual_origin_is_staged_with_assessment_and_folded_unchanged(self):
++        card, source, _, person = self.source()
++        snapshot = self.mint(card, source, person)
++        before = self.conn.execute("SELECT payload FROM spine.event_staging WHERE tenant_id=%s AND card_id=%s "
++            "AND literal='impact.assessed' AND payload->>'snapshot_id'=%s", (T,card,snapshot)).fetchone()[0]
++        self.assertEqual(before['correction_origin']['source_notice_id'], source)
++        self.assertEqual(before['correction_origin']['format'], 'correction-source/v1')
++        fold_staging(self.conn, tenant_id=T)
++        after = self.conn.execute("SELECT payload FROM spine.events WHERE tenant_id=%s AND card_id=%s "
++            "AND literal='impact.assessed' AND payload->>'snapshot_id'=%s", (T,card,snapshot)).fetchone()[0]
++        self.assertEqual(after['correction_origin'], before['correction_origin'])
++
++    def test_version_mutation_downgrade_and_strict_types_refuse(self):
++        card, source, _, person = self.source()
++        notice = self.approve(card, self.mint(card,source,person))
++        artifact, digest = self.artifact(notice); digest = bytes(digest)
++        for key in origins.FIELDS + ('anchor_card_id','anchor_audience_idx'):
++            modified = deepcopy(artifact)
++            modified['correction_origin'][key] = 11 if key.endswith('_idx') else str(uuid4())
++            self.assertNotEqual(artifact_hash(modified), digest)
++        legacy = {k:v for k,v in artifact.items() if k not in ('artifact_format','correction_origin')}
++        self.assertNotEqual(artifact_hash(legacy), digest)
++        for mutate in (lambda a:a.pop('correction_origin'), lambda a:a.pop('artifact_format'),
++            lambda a:a.update(artifact_format='unknown/v4'),
++            lambda a:a['correction_origin'].update(source_audience_idx=True),
++            lambda a:a['correction_origin'].update(source_audience_idx=1.0),
++            lambda a:a['correction_origin'].update(anchor_card_id=[]),
++            lambda a:a['correction_origin'].update(extra='unbound')):
++            modified = deepcopy(artifact); mutate(modified)
++            with self.assertRaises(ValueError): artifact_hash(modified)
++
++    def test_legacy_hash_is_exact_predecessor_encoding(self):
++        # Executed exact named predecessor function; no copied test oracle.
++        root = Path(db_util.__file__).resolve().parents[3]
++        source = root/'exchange/correction-audience-anchor-2026-09-15/predecessor/packages/spine/notify/compose.py'
++        function = next(n for n in ast.parse(source.read_text()).body if isinstance(n,ast.FunctionDef) and n.name=='artifact_hash')
++        namespace = {'commit_fields':commit_fields,'json':json}
++        exec(compile(ast.Module(body=[function],type_ignores=[]),str(source),'exec'),namespace)
++        _, notice, _, _ = self.source()
++        artifact, digest = self.artifact(notice)
++        self.assertEqual(namespace['artifact_hash'](artifact), bytes(digest))
++        self.assertEqual(artifact_hash(artifact), bytes(digest))
++        self.assertNotIn('artifact_format',artifact)
++
++    def test_direct_app_insert_enforces_relationship_without_new_privileges(self):
++        card, source, _, person = self.source()
++        snapshot = self.mint(card,source,person)
++        other_card, other, _, other_person = self.source()
++        with self.conn.transaction():
++            self.conn.execute('SET LOCAL ROLE spine_app')
++            with self.assertRaises(psycopg.errors.CheckViolation):
++                with self.conn.transaction(): self.clone(snapshot,changes={'correction_source_notice_id':other})
++            direct = self.clone(snapshot)
++            self.assertNotEqual(direct,snapshot)
++            with self.assertRaises(psycopg.errors.RaiseException):
++                with self.conn.transaction():
++                    self.conn.execute('UPDATE spine.impact_snapshots SET correction_source_audience_idx=9 WHERE snapshot_id=%s',(direct,))
++            changed_tenant = str(uuid4())
++            self.conn.execute("SELECT set_config('app.tenant_id',%s,true)",(changed_tenant,))
++            self.assertIsNone(self.conn.execute('SELECT snapshot_id FROM spine.impact_snapshots WHERE snapshot_id=%s',(snapshot,)).fetchone())
++        self.assertEqual(self.conn.execute("SELECT prosecdef FROM pg_proc WHERE oid='spine.capture_correction_snapshot_origin()'::regprocedure").fetchone(),(False,))
++
++    def test_replica_origin_relation_and_immutability_guards_and_fk_catalog(self):
++        card, source, _, person = self.source()
++        snapshot = self.mint(card,source,person)
++        with self.conn.transaction():
++            self.conn.execute("SET LOCAL session_replication_role='replica'")
++            with self.assertRaises(psycopg.errors.CheckViolation):
++                with self.conn.transaction(): self.clone(snapshot,changes={'correction_source_audience_idx':4})
++            with self.assertRaises(psycopg.errors.RaiseException):
++                with self.conn.transaction():
++                    self.conn.execute('UPDATE spine.impact_snapshots SET correction_source_notice_id=NULL WHERE snapshot_id=%s',(snapshot,))
++        rows = self.conn.execute("SELECT c.conname,t.tgenabled FROM pg_constraint c JOIN pg_trigger t ON t.tgconstraint=c.oid "
++            "WHERE c.conrelid='spine.impact_snapshots'::regclass AND c.conname LIKE 'correction_source_%_fk'").fetchall()
++        self.assertEqual({name for name,_ in rows},{'correction_source_notice_fk','correction_source_approval_fk','correction_source_snapshot_fk','correction_source_audience_fk'})
++        self.assertTrue(all(enabled=='A' for _,enabled in rows))
++
++    def test_event_source_actor_reason_and_harmed_set_are_exact(self):
++        card, source, _, person = self.source()
++        event = self._sealed_correction(card,source,[person],actor=ACTOR)
++        reason = self.conn.execute('SELECT payload->>\'reason\' FROM spine.events WHERE event_id=%s',(event,)).fetchone()[0]
++        snapshot = self.mint(card,source,person)
++        for actor,proposed in ((ACTOR,'Another reason.'),('another-operator',reason)):
++            before=self._mint_counts(card)
++            with self.assertRaises(ValueError): self.approve(card,snapshot,event=event,actor=actor,reason=proposed)
++            self.assertEqual(self._mint_counts(card),before)
++        notice=self.approve(card,snapshot,event=event,reason=reason)
++        self.assertEqual(self.conn.execute('SELECT correction_event_id FROM spine.notices WHERE notice_id=%s',(notice,)).fetchone(),(UUID(event),))
++
++    def test_source_first_change_is_seen_after_real_notice_wait(self):
++        card,source,_,person=self.source();snapshot=self.mint(card,source,person)
++        blocker=self.connection();worker=self.connection()
++        self.conn.execute('INSERT INTO spine.audiences(tenant_id,card_id,audience_idx) VALUES(%s,%s,8)',(T,card))
++        with blocker.transaction():
++            blocker.execute('UPDATE spine.notices SET audience_idx=8 WHERE notice_id=%s',(source,))
++            thread,result=self.background(lambda:self.approve(card,snapshot,conn=worker))
++            self.wait_blocked(worker)
++        thread.join(10)
++        self.assertIsInstance(result[0],ValueError)
++        self.assertIn('mapping changed',str(result[0]))
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.notices WHERE card_id=%s',(card,)).fetchone(),(1,))
++
++    def test_constructor_first_ending_waits_and_crosscard_constructor_proceeds(self):
++        card,source,_,person=self.source();snapshot=self.mint(card,source,person)
++        self.conn.execute("UPDATE spine.notices SET state='notice_active',expiry=now()+interval '1 day' WHERE notice_id=%s",(source,))
++        other,other_source,_,other_person=self.source();other_snapshot=self.mint(other,other_source,other_person)
++        constructor=self.connection();ender=self.connection();entered=threading.Event();release=threading.Event()
++        self.addCleanup(release.set)
++        original=confession.compose_notice
++        def paused(conn,**kwargs):
++            if kwargs['card_id']==card:
++                entered.set()
++                if not release.wait(5): raise RuntimeError('bounded test pause expired')
++            return original(conn,**kwargs)
++        with patch.object(confession,'compose_notice',paused):
++            thread,result=self.background(lambda:self.approve(card,snapshot,conn=constructor))
++            self.assertTrue(entered.wait(4))
++            ending,ended=self.background(lambda:resolve_notice(ender,tenant_id=T,notice_id=source,actor_ref=ACTOR,reason='End the source.'))
++            self.wait_blocked(ender)
++            self.assertIsInstance(self.approve(other,other_snapshot),str)
++            release.set();thread.join(10);ending.join(10)
++        self.assertIsInstance(result[0],str);self.assertEqual(ended[0]['state'],'notice_resolved')
++
++    def test_direct_insert_wait_then_withdrawal_refuses_without_snapshot(self):
++        card,source,_,person=self.source();snapshot=self.mint(card,source,person)
++        blocker=self.connection();worker=self.connection()
++        before=self.conn.execute('SELECT count(*) FROM spine.impact_snapshots WHERE card_id=%s',(card,)).fetchone()
++        with blocker.transaction():
++            withdraw_from_approved_notice(blocker,tenant_id=T,notice_id=source,actor_ref=ACTOR,reason='Withdraw before capture.')
++            thread,result=self.background(lambda:self.clone(snapshot,conn=worker))
++            self.wait_blocked(worker)
++        thread.join(10)
++        self.assertIsInstance(result[0],psycopg.errors.CheckViolation)
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.impact_snapshots WHERE card_id=%s',(card,)).fetchone(),before)
++
++    def test_existing_fk_key_share_holders_do_not_deadlock_parent_protocol(self):
++        card,source,_,person=self.source();snapshot=self.mint(card,source,person)
++        first=self.connection();second=self.connection()
++        first.execute('BEGIN');second.execute('BEGIN')
++        first.execute('SELECT card_id FROM spine.cards WHERE card_id=%s FOR KEY SHARE',(card,))
++        second.execute('SELECT card_id FROM spine.cards WHERE card_id=%s FOR KEY SHARE',(card,))
++        def run(conn):
++            try:
++                value=self.approve(card,snapshot,conn=conn);conn.commit();return value
++            except BaseException:
++                conn.rollback();raise
++        one,result_one=self.background(lambda:run(first));two,result_two=self.background(lambda:run(second))
++        one.join(10);two.join(10)
++        self.assertIsInstance(result_one[0],str);self.assertIsInstance(result_two[0],str)
++        self.assertNotEqual(result_one[0],result_two[0])
++
++    def test_nondefault_snapshot_isolation_refuses_before_capture(self):
++        card,source,_,person=self.source()
++        before=self._mint_counts(card)
++        with self.conn.transaction():
++            self.conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
++            with self.assertRaisesRegex(ValueError,'READ COMMITTED'):
++                self.mint(card,source,person)
++        self.assertEqual(self._mint_counts(card),before)
++
++    def test_direct_capture_first_blocks_supported_withdrawal_until_commit(self):
++        card,source,_,person=self.source();snapshot=self.mint(card,source,person)
++        capture=self.connection();ender=self.connection()
++        with capture.transaction():
++            captured=self.clone(snapshot,conn=capture)
++            thread,result=self.background(lambda:withdraw_from_approved_notice(ender,
++                tenant_id=T,notice_id=source,actor_ref=ACTOR,reason='Withdraw after capture.'))
++            self.wait_blocked(ender)
++        thread.join(10)
++        self.assertEqual(result[0]['state'],'withdrawn')
++        self.assertIsNotNone(self.conn.execute('SELECT snapshot_id FROM spine.impact_snapshots '
++            'WHERE snapshot_id=%s',(captured,)).fetchone())
++
++    def test_parent_terminal_change_after_wait_refuses_c1a_without_a_seal(self):
++        card,source,_,person=self.source();self.end(source)
++        blocker=self.connection();worker=self.connection();before=self._mint_counts(card)
++        with blocker.transaction():
++            blocker.execute("UPDATE spine.cards SET base='resolved',resolve='verified_resolved',protect='protect_complete' WHERE card_id=%s",(card,))
++            thread,result=self.background(lambda:self.mint(card,source,person,conn=worker))
++            self.wait_blocked(worker)
++        thread.join(10)
++        self.assertIsInstance(result[0],ValueError);self.assertIn('TERMINAL',str(result[0]))
++        self.assertEqual(self._mint_counts(card),before)
++
++    def test_inner_review_retains_new_origin_privately_without_claiming_it_was_displayed(self):
++        from packages.spine.notify.compose import compose_notice,rendering_artifact
++        from packages.spine.notify.approval_review import read_approval_review,review_for_artifact,safe_view
++        from packages.spine.approval_lock import locked_notice
++        card,source,_,person=self.source();snapshot=self.mint(card,source,person)
++        notice=compose_notice(self.conn,tenant_id=T,card_id=card,audience_idx=0,
++            owner_ref=ACTOR,entities=[],urgency='urgent',harm_correction=True,safety_adjacent=True)
++        key=b'fictional bounded review key'
++        review=read_approval_review(self.conn,tenant_id=T,notice_id=notice,approver_ref=ACTOR,review_key=key)
++        artifact=rendering_artifact(self.conn,tenant_id=T,snapshot_id=snapshot,notice_id=notice)
++        self.assertNotIn('correction_origin',safe_view(artifact));self.assertEqual(len(review['view']),9)
++        with locked_notice(self.conn,tenant_id=T,notice_id=notice) as terms:
++            changed=deepcopy(artifact);changed['correction_origin']['source_notice_id']=str(uuid4())
++            mutated=review_for_artifact(self.conn,terms=terms,approver_ref=ACTOR,artifact=changed,review_key=key)
++            self.assertNotEqual(mutated['commitment'],review['commitment'])
++        record_approval(self.conn,tenant_id=T,notice_id=notice,approver_ref=ACTOR,reason=REASON,
++            review_commitment=review['commitment'],review_key=key)
++        stored,digest=self.artifact(notice)
++        self.assertEqual(stored['correction_origin'],artifact['correction_origin'])
++        self.assertEqual(artifact_hash(stored),bytes(digest))
++
++    def test_send_refuses_an_actual_anchor_change_before_adapter_work(self):
++        from packages.spine.notify.send import _drive_queued
++        from unittest.mock import Mock
++        card,source,_,person=self.source();notice=self.approve(card,self.mint(card,source,person))
++        adapter=Mock()
++        _drive_queued(self.conn,tenant_id=T,card_id=card,notice_id=notice,adapters={'sms':adapter})
++        self.conn.execute('INSERT INTO spine.audiences(tenant_id,card_id,audience_idx) VALUES(%s,%s,42)',(T,card))
++        self.conn.execute('UPDATE spine.notices SET audience_idx=42 WHERE notice_id=%s',(notice,))
++        with self.assertRaisesRegex(ValueError,'approved obligation anchor'):
++            _drive_queued(self.conn,tenant_id=T,card_id=card,notice_id=notice,adapters={'sms':adapter})
++        adapter.assert_not_called();adapter.send.assert_not_called()
++
++    def test_send_refuses_downgraded_or_unknown_version_before_adapter_work(self):
++        from packages.spine.notify.send import _drive_queued
++        from unittest.mock import Mock
++        for unknown in (False,True):
++            with self.subTest(unknown=unknown):
++                card,source,_,person=self.source();notice=self.approve(card,self.mint(card,source,person))
++                artifact,digest=self.artifact(notice)
++                if unknown: artifact['artifact_format']='unknown/v9'
++                else:
++                    del artifact['artifact_format'];del artifact['correction_origin']
++                approval=self.conn.execute('INSERT INTO spine.approvals(tenant_id,card_id,approver_ref,reason,artifact,rendering_hash) '
++                    'VALUES(%s,%s,%s,%s,%s,%s) RETURNING approval_id',(T,card,ACTOR,REASON,json.dumps(artifact),digest)).fetchone()[0]
++                self.conn.execute("UPDATE spine.notices SET state='pending_approval',approval_id=NULL WHERE notice_id=%s",(notice,))
++                self.conn.execute("UPDATE spine.notices SET state='approved',approval_id=%s WHERE notice_id=%s",(approval,notice))
++                adapter=Mock()
++                with self.assertRaises(ValueError):
++                    _drive_queued(self.conn,tenant_id=T,card_id=card,notice_id=notice,adapters={'sms':adapter})
++                adapter.send.assert_not_called()
++
++    def test_event_wrong_source_or_harmed_set_refuses_even_with_same_actor_and_reason(self):
++        card,source,_,person=self.source()
++        wrong_person=f'{person}-b0'
++        event=self._sealed_correction(card,source,[wrong_person],actor=ACTOR,reason=REASON)
++        snapshot=self.mint(card,source,person);before=self._mint_counts(card)
++        with self.assertRaisesRegex(ValueError,'harmed set'):
++            self.approve(card,snapshot,event=event)
++        self.assertEqual(self._mint_counts(card),before)
++
++    def test_cleared_pointer_requires_named_human_withdrawal_evidence(self):
++        for folded,field,value in ((False,'_actor',{'type':'system_job','ref':'fictional-worker'}),
++            (True,'_actor',{'type':'system_job','ref':'fictional-worker'}),
++            (False,'actor_ref','another-operator'),(False,'reason','   ')):
++            with self.subTest(folded=folded,field=field):
++                card,source,_,person=self.source();snapshot=self.mint(card,source,person)
++                withdraw_from_approved_notice(self.conn,tenant_id=T,notice_id=source,
++                    actor_ref=ACTOR,reason='Withdraw the source guidance.')
++                self.conn.execute("UPDATE spine.event_staging SET payload=payload || %s::jsonb "
++                    "WHERE tenant_id=%s AND card_id=%s AND literal='notice.withdrawn'",
++                    (json.dumps({field:value}),T,card))
++                if folded:fold_staging(self.conn,tenant_id=T)
++                before=self._mint_counts(card)
++                with self.assertRaisesRegex(ValueError,'no matching approved-side withdrawal'):
++                    self.approve(card,snapshot)
++                self.assertEqual(self._mint_counts(card),before)
++
++    def test_fresh_anchor_integer_exhaustion_is_a_typed_whole_refusal(self):
++        card,source,_,person=self.source(index=2147483647)
++        snapshot=self.mint(card,source,person);before=self._mint_counts(card)
++        with self.assertRaisesRegex(ValueError,'No next signed SQL audience index'):
++            self.approve(card,snapshot)
++        self.assertEqual(self._mint_counts(card),before)
++
++    def _closed_not_campus_fixture(self, *, discharged):
++        card, source, _, person = self.source()
++        snapshot = self.mint(card, source, person)
++        event = self._sealed_correction(card, source, [person], actor=ACTOR)
++        if discharged:
++            withdraw_from_approved_notice(self.conn, tenant_id=T, notice_id=source,
++                actor_ref=ACTOR, reason='Withdraw this guidance.')
++            discharge_audience(self.conn, tenant_id=T, card_id=card, audience_idx=0,
++                actor_ref=ACTOR, reason='The original obligation is discharged.')
++        else:
++            self.end(source)
++        self.reopen_fixture(card, terminal='closed_not_campus')
++        return card, source, person, snapshot, event
++
++    def test_prior_not_campus_c1a_waits_for_governed_g4_selection(self):
++        for discharged in (False, True):
++            with self.subTest(discharged=discharged):
++                card, source, person, _, _ = self._closed_not_campus_fixture(discharged=discharged)
++                before = self._mint_counts(card)
++                with self.assertRaisesRegex(ValueError, 'not available'):
++                    self.mint(card, source, person)
++                self.assertEqual(self._mint_counts(card), before)
++
++    def test_prior_not_campus_c1b_waits_for_governed_g4_selection(self):
++        for discharged in (False, True):
++            with self.subTest(discharged=discharged):
++                card, _, _, snapshot, _ = self._closed_not_campus_fixture(discharged=discharged)
++                before = self._mint_counts(card)
++                with self.assertRaisesRegex(ValueError, 'not available'):
++                    self.approve(card, snapshot)
++                self.assertEqual(self._mint_counts(card), before)
++
++    def test_prior_not_campus_c1c_refuses_before_any_new_mint(self):
++        for discharged in (False, True):
++            with self.subTest(discharged=discharged):
++                card, _, _, _, event = self._closed_not_campus_fixture(discharged=discharged)
++                before = self._mint_counts(card)
++                with self.assertRaisesRegex(ValueError, 'not available'):
++                    confession.authorize_confession_send(self.conn, tenant_id=T, card_id=card,
++                        correction_event_id=event, expiry=datetime.now(timezone.utc)+timedelta(hours=1))
++                self.assertEqual(self._mint_counts(card), before)

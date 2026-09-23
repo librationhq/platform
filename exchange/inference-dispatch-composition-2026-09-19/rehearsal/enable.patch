@@ -1,0 +1,19 @@
+--- run_db.py
++++ run_db-enabled.py
+@@ -1,4 +1,4 @@
+-"""DISABLED fictional composed dispatch rehearsal; no production authority."""
++"""Enabled fictional composed dispatch rehearsal; no production authority."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '0c49737747200130958f8ef594b008d7eb080e870f1e7c385e3830bf4d699b76'
++SELECTION = HERE / 'SELECTION-enabled.json'
++SELECTION_SHA = '30c5cb8ae4b00288aae32a3b6f736ec34de2fdd9cc081f78422275e9a93fe038'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

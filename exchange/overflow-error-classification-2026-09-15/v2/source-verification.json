@@ -1,0 +1,16 @@
+{
+  "source_manifest_sha256": "f120e061f59df308751fce696b51697b28d7891c142fc43f671c3c919efeacec",
+  "patches": {
+    "candidate.patch": "b9bad042dfe2a7066ab48a4cca2388b21d7ce7fb8b2da7ef6b13a080fcbf228c",
+    "cumulative.patch": "4b0d6b9baa623df462cb4097b7f1571a751bf3a35e850b8d0ffbc6d5d52f9713"
+  },
+  "own_runtime_changed_functions": [
+    "effective_payload"
+  ],
+  "damper_unchanged_from_predecessor": true,
+  "prior_seven_test_methods_and_source_prefix_unchanged": true,
+  "selected": 62,
+  "compiled_python": 59,
+  "own_reconstruction": "exact zero fuzz/offset",
+  "cumulative_reconstruction": "exact zero fuzz/offset"
+}

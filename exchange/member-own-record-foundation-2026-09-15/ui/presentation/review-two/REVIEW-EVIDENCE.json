@@ -1,0 +1,26 @@
+{
+  "subject_body_sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+  "candidate_results_sha256": "71fd7a01fdfde7d0466448cc2016512c26e5dc91225fba52227268aa169feca4",
+  "files": {
+    "REVIEW.md": "ca0f994710ef395a2b5fd46ea573ab117f1d7f8c7bc32fb7d163c7f2ce9310dc",
+    "SUBJECT.json": "ff68cd24376c6ca51d1dc930556b414b8807c88e6fb40931694297207410a55d",
+    "SOURCE-COMPARISON.json": "6d74c8e9e291e0adc1fe775830c76017c6e53eb48ba10108a916490974adb509",
+    "CAPTURED-FIXTURE-CORRECTION.diff": "ce1b0ab99ff6e346e2092371ac5cd11ac54dfce6a328d7dfecb763a7274fa4d1",
+    "PROBE-CORRECTION.diff": "627e4a12b54a3814fd8091b614aa907b96b090744de87bdd4466875bc1e30d3b",
+    "PROBE-CORRECTION.json": "65773668af483d93fb7eea646ce1f394b8d019ee3188e7a55ab1debe97284e13",
+    "run.py": "04da410f1c36f26f4444afba1891d0b0a4a669f0b7867a36fb38f65c5a45e469",
+    "web/src/ReviewerPresentation.test.tsx": "c29fbcd3f7d1bd695a1b4d084c74ee486b33b8a31e2b885744405a4f61bdc221",
+    "web/reviewer.config.mts": "c090eb257c0cd1d05330052179221ced9500a404b89e5d8e2245b04e8640fc5a",
+    "frozen01/results.json": "0ecbe85bdae7d5fd6446667127730568a6cb4852bfc04fa1f903d5b636c8953e",
+    "frozen01/vitest.json": "35c916898aed51eae7385862b06f19935f57c9ede690d18c9802df3c6f202faf",
+    "probes01/results.json": "884ba6c2030e3adf339fd15201a4b559ec2154abb2e7586a09ce314cb76e8237",
+    "probes01/vitest.json": "323839d07a1d0a925e77829640e853d7a90ec098004f4acd8285b61c125b9f6f",
+    "probes01/ReviewerPresentation.test.tsx": "fb5408491e7f03464499daed17d444fa91d382d2629526ad986b47a03e84c1aa",
+    "probes02/results.json": "db8f76207e7e8714f52e2de27e1e08d21cd82a2a478a0a740860b32c60a3ea72",
+    "probes02/vitest.json": "93cb9ef6a88510bca2fdad0c5a21c3fb1f3990a34cf4f4058fa87696a7bf958e"
+  },
+  "verdict": "APPROVED FOR BOUNDED PREPARATION",
+  "open_findings": [],
+  "qualification": "Cached Node/jsdom, fictional responses, explicit non-UTC TZ; no native or multi-engine timestamp parsing qualification",
+  "reviewer_prior_contribution": "Unchanged adapter and prior backend/HTTP preparation; no body/presentation authorship."
+}

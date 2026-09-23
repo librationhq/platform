@@ -1,0 +1,55 @@
+{
+  "scope": "stale ownership contracts against exact combined candidate03; fictional finite qualification only.",
+  "suite": "stale",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/PREPARATION.json",
+    "bytes": 12659,
+    "sha256": "3d6d364d33065982360e9524e35378ebdf7bbe397c74c01b3d2a75bbe45b3743"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "child",
+        "first_line": 132,
+        "last_line": 201,
+        "sha256": "deaadfc54571de0bab570dd28db6aec014a0786520e831894d5197045c91c9d0"
+      },
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "runtime": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "expected_test_count": 6,
+  "review_inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-rehearsals/ROOT-SOURCE-REVIEW.md",
+      "bytes": 2478,
+      "sha256": "b033c11c4874e5b2ed348b55725922932f5cb718b7f79673725cf55812e6f23a"
+    }
+  ],
+  "test_module": "stale_owner_tests",
+  "test_ids": [
+    "stale_owner_tests.StaleOwnershipContracts.test_concurrent_duplicate_openings_wait_on_real_rows_and_create_one_unit",
+    "stale_owner_tests.StaleOwnershipContracts.test_direct_helper_retains_caller_control_and_missing_fence_refuses_before_task",
+    "stale_owner_tests.StaleOwnershipContracts.test_entry_refusals_preserve_caller_and_inherited_writer_context_is_not_readiness",
+    "stale_owner_tests.StaleOwnershipContracts.test_late_and_deferred_refusal_preserve_notice_prefix_and_retry_only_remainder",
+    "stale_owner_tests.StaleOwnershipContracts.test_source_fence_precedes_task_fk_and_terminal_race_keeps_existing_check",
+    "stale_owner_tests.StaleOwnershipContracts.test_three_actual_arms_exact_payloads_one_checkout_distinct_commits_and_idempotence"
+  ],
+  "port": 9854,
+  "app_username": "spine_app",
+  "app_password": "fictional-stale-owner",
+  "expected_sql_count": 137
+}

@@ -1,0 +1,85 @@
+{
+  "scope": "T0/off-cliff independent source and proposed instrument review only; no candidate/test/service execution",
+  "files": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/assessment/REPORT.md",
+      "sha256": "034ce72a64d4eac4df69ed4f6238792dde4b8ad14732a969e37de5ea047711b2"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/candidate01/anchor.py",
+      "sha256": "745873d05844a740dffaf346313e779a22533357a14e2758adcff8ba3eeb59b9"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/candidate01/worker.py",
+      "sha256": "34078f727ba85576603fa089fec4de74905e64b33dcd83ce241e156d4ae932ee"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/candidate01/anchor.patch",
+      "sha256": "b11a67b55027e76a56b9067ff647ea3822f9eceb3af913899e0179bc942c5d6b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/candidate01/worker.patch",
+      "sha256": "0ca79fa724040277753c33921427b98afc94acd0b9888f4bedb52357a60b2b93"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/candidate01/worker_chain.py",
+      "sha256": "e1f4a400777b91f879fc61ab2fb37ea33d367eb2ce68a9fbe642238096187bb7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/candidate01/predecessor_db_contracts.py",
+      "sha256": "7eec97a3601cd7ef40d9e197cee981024ce66dabe67bbc70b81500249f426ea3"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/tests/test_worker_chain_independent.py",
+      "sha256": "1519659ce888db7d5650fc7e7af16df485eaaf4f24624bfa94374a521c04593d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/run_db.py",
+      "sha256": "e86029ff1ad9332427f2285a714f493503ffefbd67694468ee57e697d2d68deb"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/DB-BOUND-FILES.json",
+      "sha256": "2810c1c1c559211abed9f419af4a66695b733dd2d8b247fab8d4e2c9f6c3381a"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/run_db.py",
+      "sha256": "3ebadb8c9d8fb95c5cbc15fe30824b582bfd002365e90ea3f675f2d3a1817906"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/DB-BOUND-FILES.json",
+      "sha256": "831786739a33f5759c260dbd0d965d696392de661fc01b4b4571f93cc1012066"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/worker.py",
+      "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/store/anchor.py",
+      "sha256": "20401f272c60da2814f61370c214f566fc6feda08baa65bff6296852988dff0e"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py",
+      "sha256": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/export.py",
+      "sha256": "5124f02a8a724a099886002e0febbd3dffde3ed76df6bde1600e82123acab31a"
+    }
+  ],
+  "checks": {
+    "all_152_manifest_file_hashes_match": true,
+    "imports_count": 15,
+    "all_import_paths_bound": true,
+    "sql_count": 125,
+    "sql_exact_predecessor": true,
+    "worker_patch_exact": true,
+    "anchor_patch_exact": true,
+    "new_test_methods": 14,
+    "runtime_executed_by_reviewer": false
+  },
+  "disposition": "No blocking source or bounded-instrument objection. Execution evidence remains pending; no landing or production approval."
+}

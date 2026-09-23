@@ -1,0 +1,25 @@
+test_merge_identity_destination_after_actual_key_wait (independent_storage.IndependentStorage.test_merge_identity_destination_after_actual_key_wait) ... {"probe": "merge", "sqlstate": null, "target": {"status": "sealed", "event_id": "49ddb261-6421-4de2-86d2-7c608c0d0859"}, "other": {"status": "unavailable"}, "fold": {"sealed": 1, "quarantined": 0}}
+FAIL
+test_upsert_after_wait_aborts_earlier_completed_sibling_transaction (independent_storage.IndependentStorage.test_upsert_after_wait_aborts_earlier_completed_sibling_transaction) ... {"probe": "upsert", "sqlstate": null, "earlier_staging": 1, "earlier_operation": 1, "target_before": {"status": "pending"}, "fold": {"sealed": 2, "quarantined": 0}, "target_after": {"status": "sealed", "event_id": "d032e029-c5c9-45c4-a123-13f7ca5f03f0"}}
+FAIL
+
+======================================================================
+FAIL: test_merge_identity_destination_after_actual_key_wait (independent_storage.IndependentStorage.test_merge_identity_destination_after_actual_key_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-v2/reviewer-two/probes.py", line 115, in test_merge_identity_destination_after_actual_key_wait
+    self.assertEqual(error, 'P0001')
+AssertionError: None != 'P0001'
+
+======================================================================
+FAIL: test_upsert_after_wait_aborts_earlier_completed_sibling_transaction (independent_storage.IndependentStorage.test_upsert_after_wait_aborts_earlier_completed_sibling_transaction)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-v2/reviewer-two/probes.py", line 84, in test_upsert_after_wait_aborts_earlier_completed_sibling_transaction
+    self.assertEqual(error, 'P0001')
+AssertionError: None != 'P0001'
+
+----------------------------------------------------------------------
+Ran 2 tests in 15.657s
+
+FAILED (failures=2)

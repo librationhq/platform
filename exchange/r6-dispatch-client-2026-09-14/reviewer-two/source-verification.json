@@ -1,0 +1,13 @@
+{
+  "patch_sha256": "d0c281dc9e6f31bba7d692617a55efe60d5610f290e29da09adf3e7bc860b283",
+  "manifest_sha256": "ee02294817764a1213a45f31265c2cb581eca290bc2875c0411944d712e789c2",
+  "hashes": {
+    "web/src/console/Dispatch.tsx": "691ccec85c626a0d6d4395b68161feecae5538c2987d0c1eb4bad73b3bbbd9dd",
+    "web/src/console/Dispatch.test.tsx": "d9203493eb2bad13da493a90146b2b19b1f92c07ef59da8a69278b791300800c",
+    "web/src/console/dispatchReview.ts": "d5e0261dbf4465c30b66443e529aaaf1339fc2c95975195bde9b64ec4c86b9b0",
+    "web/src/console/ReviewConfirm.tsx": "3a7c67590b91255a1af4dd92a622af0475d8c07161b805ee9880224f2dc2d4b4",
+    "web/src/console/console-shell.css": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+    "web/src/console/reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+    "web/src/console/console-tokens.css": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+  }
+}

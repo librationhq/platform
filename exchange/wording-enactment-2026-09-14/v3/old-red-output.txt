@@ -1,0 +1,232 @@
+test_runtime_type_argument_expressions_are_seen_but_types_are_not (__main__.FrozenV2RegressionWitness.test_runtime_type_argument_expressions_are_seen_but_types_are_not) ... 
+  test_runtime_type_argument_expressions_are_seen_but_types_are_not (__main__.FrozenV2RegressionWitness.test_runtime_type_argument_expressions_are_seen_but_types_are_not) (body="class Message extends makeLabel('Unreviewed words.') {}") ... FAIL
+  test_runtime_type_argument_expressions_are_seen_but_types_are_not (__main__.FrozenV2RegressionWitness.test_runtime_type_argument_expressions_are_seen_but_types_are_not) (body="const Message = class extends makeLabel('Unreviewed words.') {}") ... FAIL
+  test_runtime_type_argument_expressions_are_seen_but_types_are_not (__main__.FrozenV2RegressionWitness.test_runtime_type_argument_expressions_are_seen_but_types_are_not) (body="class Message extends (makeLabel('Unreviewed words.') as typeof Component) {}") ... FAIL
+  test_runtime_type_argument_expressions_are_seen_but_types_are_not (__main__.FrozenV2RegressionWitness.test_runtime_type_argument_expressions_are_seen_but_types_are_not) (body="class Message extends makeLabel('Unreviewed words.')<'Invisible type words'> {}") ... FAIL
+  test_runtime_type_argument_expressions_are_seen_but_types_are_not (__main__.FrozenV2RegressionWitness.test_runtime_type_argument_expressions_are_seen_but_types_are_not) (body="const message = makeLabel('Unreviewed words.')<'Invisible type words'>;") ... FAIL
+test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) ... 
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE classification-and-truthfulness\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df WITHDRAW classification-and-truthfulness\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df UNKNOWN classification-and-truthfulness\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE classification-and-truthfulness unexplained\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE unknown-purpose\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE machine-classification-and-source-context\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df WITHDRAW machine-classification-and-source-context\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df UNKNOWN machine-classification-and-source-context\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE machine-classification-and-source-context unexplained\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE\n') ... FAIL
+  test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE unknown-purpose\n') ... FAIL
+
+======================================================================
+FAIL: test_runtime_type_argument_expressions_are_seen_but_types_are_not (__main__.FrozenV2RegressionWitness.test_runtime_type_argument_expressions_are_seen_but_types_are_not) (body="class Message extends makeLabel('Unreviewed words.') {}")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1256, in test_runtime_type_argument_expressions_are_seen_but_types_are_not
+    self.assertEqual(['Unreviewed words.'], human_strings(body))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['Unreviewed words.'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'Unreviewed words.'
+
+- ['Unreviewed words.']
++ []
+
+======================================================================
+FAIL: test_runtime_type_argument_expressions_are_seen_but_types_are_not (__main__.FrozenV2RegressionWitness.test_runtime_type_argument_expressions_are_seen_but_types_are_not) (body="const Message = class extends makeLabel('Unreviewed words.') {}")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1256, in test_runtime_type_argument_expressions_are_seen_but_types_are_not
+    self.assertEqual(['Unreviewed words.'], human_strings(body))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['Unreviewed words.'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'Unreviewed words.'
+
+- ['Unreviewed words.']
++ []
+
+======================================================================
+FAIL: test_runtime_type_argument_expressions_are_seen_but_types_are_not (__main__.FrozenV2RegressionWitness.test_runtime_type_argument_expressions_are_seen_but_types_are_not) (body="class Message extends (makeLabel('Unreviewed words.') as typeof Component) {}")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1256, in test_runtime_type_argument_expressions_are_seen_but_types_are_not
+    self.assertEqual(['Unreviewed words.'], human_strings(body))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['Unreviewed words.'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'Unreviewed words.'
+
+- ['Unreviewed words.']
++ []
+
+======================================================================
+FAIL: test_runtime_type_argument_expressions_are_seen_but_types_are_not (__main__.FrozenV2RegressionWitness.test_runtime_type_argument_expressions_are_seen_but_types_are_not) (body="class Message extends makeLabel('Unreviewed words.')<'Invisible type words'> {}")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1256, in test_runtime_type_argument_expressions_are_seen_but_types_are_not
+    self.assertEqual(['Unreviewed words.'], human_strings(body))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['Unreviewed words.'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'Unreviewed words.'
+
+- ['Unreviewed words.']
++ []
+
+======================================================================
+FAIL: test_runtime_type_argument_expressions_are_seen_but_types_are_not (__main__.FrozenV2RegressionWitness.test_runtime_type_argument_expressions_are_seen_but_types_are_not) (body="const message = makeLabel('Unreviewed words.')<'Invisible type words'>;")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1256, in test_runtime_type_argument_expressions_are_seen_but_types_are_not
+    self.assertEqual(['Unreviewed words.'], human_strings(body))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['Unreviewed words.'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'Unreviewed words.'
+
+- ['Unreviewed words.']
++ []
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE classification-and-truthfulness\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df WITHDRAW classification-and-truthfulness\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df UNKNOWN classification-and-truthfulness\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE classification-and-truthfulness unexplained\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='classification-and-truthfulness', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE classification-and-truthfulness\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE unknown-purpose\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE machine-classification-and-source-context\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df WITHDRAW machine-classification-and-source-context\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df UNKNOWN machine-classification-and-source-context\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE machine-classification-and-source-context unexplained\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df REFUSE\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+======================================================================
+FAIL: test_scoped_dispositions_require_one_unambiguous_approval (__main__.FrozenV2RegressionWitness.test_scoped_dispositions_require_one_unambiguous_approval) (purpose='machine-classification-and-source-context', claims='D10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE machine-classification-and-source-context\nD10-COPY-REVIEW fixture:copy 83743bc087d0a17728bbedfa4e84195c90dd3d2d92cc42e573677cad72bac5df APPROVE unknown-purpose\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v3/test_console_panel_sentences.py", line 1329, in test_scoped_dispositions_require_one_unambiguous_approval
+    with self.assertRaises(AssertionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: AssertionError not raised
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.880s
+
+FAILED (failures=19)

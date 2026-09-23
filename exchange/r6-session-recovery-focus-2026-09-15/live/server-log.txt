@@ -1,0 +1,53 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{"ready": true, "worker": 4293, "backend_patch": "88a5499af1e7a40be362a5c919051c22b7da0f2fe715ebdb2373fa9338a0a6d8", "tenant_id": "00000000-0000-4000-8000-0000000000FA"}
+INFO:     Started server process [23831]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:4181 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54869 - "GET /api/console/session/whoami HTTP/1.1" 500 Internal Server Error
+INFO:     127.0.0.1:54868 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54867 - "GET /api/console/queue HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54874 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54889 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54901 - "GET /fixture/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54887 - "GET /api/console/session/whoami HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:54902 - "POST /fixture/release/identity HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54926 - "GET /fixture/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54917 - "POST /api/console/session/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54927 - "POST /fixture/release/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54932 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54960 - "GET /fixture/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54929 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54961 - "POST /fixture/release/identity HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54969 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54966 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54967 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54968 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54995 - "POST /api/console/session/logout HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55003 - "POST /api/console/send-posture/freeze-review HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:55005 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55015 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55025 - "GET /fixture/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55014 - "GET /api/console/session/whoami HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:55026 - "POST /fixture/release/identity HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55050 - "GET /fixture/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55041 - "POST /api/console/session/login HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:55051 - "POST /fixture/release/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55095 - "GET /fixture/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55085 - "POST /api/console/session/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55096 - "POST /fixture/release/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55101 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55227 - "GET /fixture/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55098 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55228 - "POST /fixture/release/identity HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55236 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55234 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55233 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55235 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55306 - "POST /api/console/session/logout HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [23831]
+Owned fixture database absent after cleanup.

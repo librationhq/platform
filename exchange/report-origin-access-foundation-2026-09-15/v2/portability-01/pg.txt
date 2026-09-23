@@ -1,0 +1,14 @@
+test_complete_migration_as_source_owner (origin_portability_probe.CompleteMigrationOwner.test_complete_migration_as_source_owner) ... FAIL
+
+======================================================================
+FAIL: test_complete_migration_as_source_owner (origin_portability_probe.CompleteMigrationOwner.test_complete_migration_as_source_owner)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/v2/portability_probe.py", line 90, in test_complete_migration_as_source_owner
+    self.assertIsNone(error,'Complete migration was not qualified for this maintenance role')
+AssertionError: {'sqlstate': '42501', 'message': 'must be owner of table tenants', 'context': 'SQL statement "ALTER TABLE spine.tenants ENABLE ALWAYS TRIGGER "RI_ConstraintTrigger_a_18642""\nPL/pgSQL function spine.harden_graph_ri() line 18 at EXECUTE\nSQL statement "SELECT spine.harden_graph_ri()"\nPL/pgSQL function spine.harden_graph_ri_on_ddl() line 3 at PERFORM'} is not None : Complete migration was not qualified for this maintenance role
+
+----------------------------------------------------------------------
+Ran 1 test in 15.237s
+
+FAILED (failures=1)

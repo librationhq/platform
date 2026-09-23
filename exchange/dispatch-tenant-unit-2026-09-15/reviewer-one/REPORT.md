@@ -1,0 +1,41 @@
+# Independent Dispatch transaction-unit review one
+
+**REFUSED — P1 current-response authorization gap in the composed candidate.** The inherited review helper can return target-state/permission details after an actual lock wait without rechecking the now-expired session. The three-target transaction change itself passed my positive owner/rollback controls. This finding is not attributed to a newly introduced regression; the parent API reproduces it. No successor or landing is approved here.
+
+I authored none of the three targets or either reused `DispatchReview` method. The two reused methods are AST-identical to the original frozen Dispatch server packet. No current peer final report was read. Scope is T0/off-cliff, exact incremental Dispatch candidate and its finite dependencies.
+
+## Exact subject and source checks
+
+README `e2ff22f1b3abed33824e9585772a08fd08af5a7326d9453add41e423d5683c66`; selected60 source manifest `6e915a77f357fa886ecf929790d3ead7a4927bc8e570fff93a8ca15f840516d2`; three-target patch `20b6b6b4a5f5b4e75e69f4c18bba2f61967dbc31a083f645368805227df27d3e`; maker evidence manifest `df308ea3c961a9a450e400f6cc282b61a1dbc23ad73b4b005eeea3390dedfd61`. All60 selected files and original/parent bindings were verified; the patch actually reconstructs all three exact targets with zero fuzz/offset. All57 selected Python sources compile. All25 maker evidence bindings match; maker test counts are not my executions.
+
+Only `_dispatch_review_or_act` changes in production. Other module ASTs/statements are unchanged; the existing Dispatcher setup statements following `start_db` are copied exactly into `prepare_dispatch_fixture`, and every old test method is unchanged. Actual ordinary loading of the two changed test modules finds24 unique methods (21+3). The unchanged lifecycle and collection checks pass over precisely those two files. `source-check.json` contains the mappings, AST and collection results. The unchanged imported-TestCase discovery behavior in `test_dispatch_review.py` is not silently qualified by selecting its methods.
+
+## F1: a target refusal bypasses fresh authentication after waiting
+
+The selected `packages/spine/console/dispatch_review.py` is `b8ea6450c588752b3a319fb124d266e6f04fe6d7121b13141607d4b2c872518e`. At97–107, it waits for the page UPDATE lock and raises on an already-acknowledged row. At118–146, it waits for the card lock and can raise the other-assignee permission refusal. Both exits precede the directory/campus locking and `reauthorize()` call at169–179. The new API callback at2441 uses the same owned connection correctly **when reached**; these branches never reach it.
+
+My unchanged `probes.py` (SHA `223911ea5b8cd5d4e18a4e1501d235bf9f20b4d19aa3cda9ede8f506751a2bcb`) establishes:
+
+- An initially valid cookie prepares a page review. A separate owned transaction runs the actual `acknowledge_page` performer and holds its changes uncommitted. The HTTP preparation/final is measured waiting behind that exact PostgreSQL backend. After moving only the token-verification clock past its lifetime and committing the blocker, **both requests return409**, with the supplied page ID and the ambiguous no-UNACKED/already-acknowledged-or-missing explanation. Only the initial token verification ran. This is not a full row, contact or acknowledged-actor disclosure, nor an unambiguous acknowledgment receipt; it is a current target-state refusal instead of the flat401.
+- An initially valid cookie starts self-acknowledgment of a real assignment belonging to another seat. After its actual card-lock wait and the same expiry, the HTTP final returns **403, “this assignment belongs to another seat”**. That reveals the current assignment relationship, but not the other seat's identity. Again, only initial token verification ran.
+- Nonexpired controls retain the correct409/403. The cookie bytes and active directory identity are unchanged; the experiment advances only the verifier's clock after observing the real database wait. It does not claim wall-clock waiting for an entire session lifetime. No later verification occurred on the failing paths.
+
+No failed HTTP request recorded an action. Each page had exactly the one acknowledgment event from the legitimate blocking performer; the rejected HTTP preparation/final added none. The assignment stayed `assigned` and its event count stayed unchanged. There was no outward page/send or provider call.
+
+Candidate execution: **5 methods,3 passing methods,2 failing methods with3 failed subtests,0 errors**, 30.99s. The identical two failing probe methods then ran with only the parent API substituted: **2 methods,3 failed subtests,0 errors**, 15.60s. All six wait/control outcomes match. Parent API SHA `6cca342a713cf81c55b162f3ead897e03229089c1e39bdca217c49160d58cfb2`; candidate `d14d4c8a735b3ec817d271a31bfebff28f50dbef27b8d97b71eab450e0551e86`. `ancestry-check.json` records the exact substitution; it is not a full parent-suite replay.
+
+This falsifies the original Dispatch README's Binding/identity assertion that cookie expiry is enforced again after **all input-lock waits**, and the selected helper's167–168 comment promising flat401 after every possible wait. It materially limits the newly composed surface even though it predates this transaction migration. The maker's disclosed baseline owner-assertion409 is a different, test-instrumented failure and is not cited as this counterexample.
+
+A successor must revalidate the same current session/directory before exposing mapped target refusals after waits, with coherent transaction/rollback boundaries and no simultaneous second pool checkout. Valid-session403/404/409 meanings, full actor matching, no mutation on refusal and unknown-error rollback must remain. This is a repair to existing authorization behavior, not a new human grant or founder policy choice. No particular unimplemented mechanism is approved by this report.
+
+## Positive transaction evidence, copy and limits
+
+My independent post-store marker-corruption probe first performs the real page acknowledgment, then corrupts the owned transaction marker. The outer owner refuses at exit:409, page and event rolled back, empty idle context, then the unchanged reviewed action succeeds once on recovery. The selected maintained five-act round trip passes on one actual app-role backend with ten owner-checked review calls. The exact deferred `fictional_assignment_deferred`23514 remains500, rolls back assignment/event, retains LOCAL tenant at COMMIT, and a later assignment succeeds once. These prove useful behavior without overriding F1.
+
+No new string or action meaning is introduced by the delta. Existing seven helper diagnostics become reachable here; their routine factual D10 classification remains limited to mechanical transaction preconditions. No new operator/tenant privilege, role/zone/officer grant, retry policy or consequential copy enactment is inferred. Existing target details need fresh authorization before display regardless of their prior copy classification.
+
+Both runs used Python3.12.14,127 historical migrations, the existing PG18.6 image `sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a`, loopback worker4317/9818,1GiB/2CPU/256PIDs, `--pull=never`, and label `dispatch-tenant-review-one-20260915-4317`. Three class fixtures total were label-checked and removed with volumes; both terminal records show worker absence and unchanged inputs. Candidate app-role pool checks use SET ROLE spine_app, not deployed app-login custody; parent acting connection retains its legacy factory. No live fixture remains.
+
+Full role/zone/shield authorization, every tenant unit, actual server transaction pooling, current migration/P0 integration, strict wire/event completeness, provider/IdP behavior, later compositions, the full oracle/adversarial pass and landing remain outside qualification. The parent's inherited server-signed URN issue remains separate. Candidate source and historical failures are unchanged; all authored files reside only in this reviewer folder or owned temporary reconstruction storage.
+
+Line-reference precision before final freeze: the new callback is at API2442–2444, with the same-connection guard call at2443;2441 is its preceding key argument.

@@ -1,0 +1,77 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate01/worker.py
++++ exchange/inference-whole-pass-2026-09-23/candidate02/worker.py
+@@ -221,6 +221,7 @@
+ import logging
+ import os
+ import signal
++import sys
+ import time
+ from collections import namedtuple
+ from datetime import datetime, timezone
+@@ -503,12 +504,25 @@
+     to_a_human = 0
+     recovered = 0
+     failures = []
++    if understanding.fictional_runtime is not None:
++        from packages.spine.understand.pipeline import reconcile_fictional_runtime
++        pending=reconcile_fictional_runtime(understanding.fictional_runtime,
++            persistence_dsn=draft_dsn,tenant_id=tenant_id)
++        if pending:
++            return {'understood':0,'recovered':0,'drafted':0,'to_a_human':0,
++                'failures':[],'captured_backpressure':True,'pending_evidence':pending}
+     ordinary=_pending_cards(conn,tenant_id=tenant_id,limit=CARDS_PER_BEAT,capture_inputs=understanding.capture_inputs)
+     known={v[0] for v in ordinary}
+     recoverable=([c for c in _open_retained_cards(conn,tenant_id=tenant_id) if c not in known]
+                  if understanding.fictional_runtime is not None else [])
+     for card_id,input_refs in [(c,[]) for c in recoverable]+ordinary:
+         if understanding.fictional_runtime is not None:
++            from packages.spine.understand.pipeline import fictional_recovery_status
++            pending=fictional_recovery_status(understanding.fictional_runtime)
++            if pending:
++                return {'understood':understood,'recovered':recovered,'drafted':drafted,
++                    'to_a_human':to_a_human,'failures':failures,
++                    'captured_backpressure':True,'pending_evidence':pending}
+             try:
+                 recovery=_recover_durable_head_owned(conn,draft_dsn=draft_dsn,tenant_id=tenant_id,
+                     card_id=card_id,runtime=understanding.fictional_runtime)
+@@ -1733,6 +1747,7 @@
+     the process — a supervisor restarting a dead worker is recoverable.
+     """
+     conn = None
++    out = None
+     try:
+         while True:
+             try:
+@@ -1756,8 +1771,31 @@
+                     raise
+                 time.sleep(BACKOFF_SECONDS)
+     finally:
++        original_control=sys.exc_info()[1]
++        cleanup_control=None
++        understanding=seams.get('understanding')
++        if understanding is not None and understanding.fictional_runtime is not None:
++            from packages.spine.understand.pipeline import (reconcile_fictional_runtime,
++                fictional_recovery_status)
++            runtime=understanding.fictional_runtime
++            try:
++                if fictional_recovery_status(runtime):
++                    reconcile_fictional_runtime(runtime,persistence_dsn=dsn,tenant_id=tenant_id)
++            except BaseException as exc:
++                if (original_control is None or isinstance(original_control,Exception)) and not isinstance(exc,Exception):
++                    cleanup_control=exc
++                log.warning('inference recovery at shutdown: %s',type(exc).__name__)
++            pending=fictional_recovery_status(runtime)
++            if out is not None:out['pending_inference_evidence_at_exit']=pending
++            if pending:
++                log.warning('inference evidence remains unconfirmed at shutdown: %s',json.dumps(pending))
+         if conn is not None:
+-            conn.close()
++            try:conn.close()
++            except BaseException as exc:
++                if cleanup_control is None and (original_control is None or
++                        (isinstance(original_control,Exception) and not isinstance(exc,Exception))):
++                    cleanup_control=exc
++        if cleanup_control is not None:raise cleanup_control
+ 
+ 
+ def _install_signal_handlers() -> None:  # pragma: no cover

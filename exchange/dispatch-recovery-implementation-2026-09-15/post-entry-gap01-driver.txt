@@ -1,0 +1,65 @@
+test_STOP_committed_after_entry_must_refuse_adapter (__main__.PostCommitGap.test_STOP_committed_after_entry_must_refuse_adapter) ... {"kind": "stop", "intervening_invalidation_committed": true, "delivery_was_committed_sending": true, "result": {"accepted": 1, "failed": 0, "ambiguous": 0, "unroutable": 0, "withheld": 0}, "adapter_calls": ["c95a0078-4150-485b-8c30-eef022a634e2"], "post": ["executed", "dispatching", 1, 1]}
+FAIL
+test_supported_freeze_after_entry_must_refuse_adapter (__main__.PostCommitGap.test_supported_freeze_after_entry_must_refuse_adapter) ... {"kind": "freeze", "intervening_invalidation_committed": true, "delivery_was_committed_sending": true, "result": {"accepted": 1, "failed": 0, "ambiguous": 0, "unroutable": 0, "withheld": 0}, "adapter_calls": ["c05060e6-537e-4f47-81e9-7f756f5e9a58"], "post": ["executed", "dispatching", 1, 1]}
+FAIL
+test_token_revocation_after_entry_must_refuse_adapter (__main__.PostCommitGap.test_token_revocation_after_entry_must_refuse_adapter) ... {"kind": "token", "intervening_invalidation_committed": true, "delivery_was_committed_sending": true, "result": {"accepted": 1, "failed": 0, "ambiguous": 0, "unroutable": 0, "withheld": 0}, "adapter_calls": ["1fd7479c-01b7-44eb-a6e6-cc5e813f4a10"], "post": ["executed", "dispatching", 1, 1]}
+FAIL
+
+======================================================================
+FAIL: test_STOP_committed_after_entry_must_refuse_adapter (__main__.PostCommitGap.test_STOP_committed_after_entry_must_refuse_adapter)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py", line 60, in test_STOP_committed_after_entry_must_refuse_adapter
+    def test_STOP_committed_after_entry_must_refuse_adapter(self): self.drive('stop')
+                                                                   ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py", line 59, in drive
+    self.assertEqual(adapter.sent,[], 'Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)')
+AssertionError: Lists differ: ['c95a0078-4150-485b-8c30-eef022a634e2'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'c95a0078-4150-485b-8c30-eef022a634e2'
+
+- ['c95a0078-4150-485b-8c30-eef022a634e2']
++ [] : Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)
+
+======================================================================
+FAIL: test_supported_freeze_after_entry_must_refuse_adapter (__main__.PostCommitGap.test_supported_freeze_after_entry_must_refuse_adapter)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py", line 61, in test_supported_freeze_after_entry_must_refuse_adapter
+    def test_supported_freeze_after_entry_must_refuse_adapter(self): self.drive('freeze')
+                                                                     ^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py", line 59, in drive
+    self.assertEqual(adapter.sent,[], 'Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)')
+AssertionError: Lists differ: ['c05060e6-537e-4f47-81e9-7f756f5e9a58'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'c05060e6-537e-4f47-81e9-7f756f5e9a58'
+
+- ['c05060e6-537e-4f47-81e9-7f756f5e9a58']
++ [] : Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)
+
+======================================================================
+FAIL: test_token_revocation_after_entry_must_refuse_adapter (__main__.PostCommitGap.test_token_revocation_after_entry_must_refuse_adapter)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py", line 62, in test_token_revocation_after_entry_must_refuse_adapter
+    def test_token_revocation_after_entry_must_refuse_adapter(self): self.drive('token')
+                                                                     ^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py", line 59, in drive
+    self.assertEqual(adapter.sent,[], 'Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)')
+AssertionError: Lists differ: ['1fd7479c-01b7-44eb-a6e6-cc5e813f4a10'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'1fd7479c-01b7-44eb-a6e6-cc5e813f4a10'
+
+- ['1fd7479c-01b7-44eb-a6e6-cc5e813f4a10']
++ [] : Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.531s
+
+FAILED (failures=3)

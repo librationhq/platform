@@ -1,0 +1,56 @@
+{
+  "scope": "Finite fictional browser/API/PostgreSQL composition; no full oracle or landing",
+  "client_files_verified": 22,
+  "frozen_originals_verified": 21,
+  "final_requests": [
+    [
+      "5dbd9416-4b91-480c-adb5-f69f42a34306",
+      "approve",
+      "200"
+    ],
+    [
+      "b71a917c-9d7e-4390-b1b1-001d3dba0b63",
+      "reject",
+      "200"
+    ],
+    [
+      "679f02d0-a2ec-4ccd-ae29-128aabb4f49e",
+      "approve",
+      "409"
+    ],
+    [
+      "049c4abc-4324-4b57-b645-f7923f950871",
+      "reject",
+      "401"
+    ]
+  ],
+  "initial_events": 8,
+  "new_events": 2,
+  "approved_notices": 1,
+  "rejected_notices": 1,
+  "unchanged_draft_notices": 2,
+  "composed_client_tests": 432,
+  "typescript_exit_code_observed": 0,
+  "cleanup": {
+    "api_session_exit_code_observed": 0,
+    "vite_session_exit_code_observed": 130,
+    "holder_session_exit_code_observed": 0,
+    "owned_database_absent_in_finalizer": true,
+    "browser_tab_closed_observed": true
+  },
+  "capture_sha256": {
+    "snapshot-v4-manifest.json": "5b373920eccb720b3e594aa9d0d201637ce8144d7083e2f8805b8826a858568b",
+    "server.py": "450ede97e9f786c294a05c3421add423993bdf6fde4a15d959a16d1f655c05aa",
+    "fixture.tsx": "eabb23d2225d2374f3d749f7dba6d79e54a6078f9fcac678fc56b42bc5be4337",
+    "hold-notice.py": "551b275616868c155c1ad399b8d985fccdb4d3e9d10c7a8afdd54653b33b1275",
+    "held-notice-events.json": "3c9a5eba2c39653b3b4d76852687f62e2e1287285ea4d2dfe2ec6691029d07a6",
+    "initial-database.json": "5aa7b8aedbc450a8058ff568c210a97478e39d582fdeb376187d3a09261513e4",
+    "after-preparation-database.json": "3eed093f6b77f1b25f504a6361aa9d33f3e48b3bba8bcf1e3459e2e4f0b0c307",
+    "final-database.json": "8d4ef19675f6175f24a0460cd4a1d8eedbc90da54542821f4dc587476d646f16",
+    "server-output.txt": "0ed02de26fe09cbac61db63ec6d3f02263656a9e93c771e201cdb09f9573dfae",
+    "composed-v4-tests.txt": "2f3feb2f43f42759c33b69b1d3635f236a148576476a698ae04fc78ac8ef6604",
+    "composed-v4-typescript.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "browser-observations.json": "9edf6782cd726a1b8fdc6305f3c8e12a18bb66a390a18efd7043a4254973594a",
+    "verify-capture.py": "3f5cfab49e4b1a3a82290e6470d2db781fa27624394ab9c411d6362155e19991"
+  }
+}

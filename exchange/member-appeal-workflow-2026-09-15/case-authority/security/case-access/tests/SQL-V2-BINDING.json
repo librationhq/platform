@@ -1,0 +1,42 @@
+{
+  "status": "prepared, not executed",
+  "change": "Only CREATE TRIGGER denial expected primary message becomes schema-qualified. SQLSTATE42501 and direct SELECT expectation unchanged. Original contracts preserved.",
+  "statement_accounting": "Eight completed void SELECT results precede CREATE TRIGGER refusal assertion; stdout is eight newline bytes; no PASS marker.",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/sql-contracts.sql",
+      "sha256": "d5c9395c6647ea6c65f2c267fbfcb33103d7b4929ca0eb637dd50495602e1783",
+      "bytes": 19056
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/sql-contracts-v2.sql",
+      "sha256": "3ac52a4c3b92cb413f5bf4fd4dd111c57a99d9b606ead19ca8547dd8afc0fd67",
+      "bytes": 19062
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/sql-contracts-v2.patch",
+      "sha256": "f66a2373d45644880cfaa8cbfa346042c792ca7dd3ef520a6f36274aae09e0ce",
+      "bytes": 486
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/sql-fixture.sql",
+      "sha256": "742de437ab36b3a16937edcf8820100f25e68f30a9fbd0faf7416bc0f9d82ffe",
+      "bytes": 10199
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/sql-rehearsal/sqltest01/tests.stdout.txt",
+      "sha256": "79488488398f5f5aed236dd6e9f914599370d04dfe70fda61b8c83bf739b1088",
+      "bytes": 8
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/sql-rehearsal/sqltest01/tests.stderr.txt",
+      "sha256": "d004cdcf67ae91f405abfa073dd7f18fb7276291a9984122c87f27e7fa367227",
+      "bytes": 263
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/sql-rehearsal/sqltest01/results.json",
+      "sha256": "8430a5f9f78b53c1abfe9454f96b9d9e8fc96b1a29cff5089c0fe7b478c8ca09",
+      "bytes": 18878
+    }
+  ]
+}

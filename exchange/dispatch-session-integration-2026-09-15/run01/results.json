@@ -1,0 +1,363 @@
+{
+  "run": 24,
+  "success": true,
+  "selected": [
+    "probes.DispatchSignedURN.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend",
+    "probes.DispatchSignedURN.test_all_five_reviewed_acts_use_one_owned_backend",
+    "probes.DispatchSignedURN.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+    "probes.DispatchSignedURN.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal",
+    "probes.DispatchSignedURN.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_actual_password_login_mints_canonical_claim_and_public_seat",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_bad_signature_expiry_and_flow_refuse_before_checkout",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_database_login_is_nonowner_and_context_resets_after_each_entry",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_disabled_current_seat_refuses_signed_urn",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_existing_other_campus_operator_never_becomes_this_campus_seat",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_foreign_tenant_and_tenant_spellings_refuse_before_checkout",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_key_rotation_refuses_previously_signed_urn_before_checkout",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_malformed_operator_claims_refuse_before_checkout",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_private_reads_fresh_seat_then_refuses_intervening_disable",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_private_signed_spellings_use_the_held_connection_without_checkout",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_private_urn_does_not_adopt_an_unowned_or_other_tenant_transaction",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_public_signed_spellings_resolve_one_canonical_seat_in_one_checkout",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_unknown_operator_spellings_keep_the_flat_refusal",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_unrelated_actual_database_failure_is_not_an_authentication_refusal",
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback",
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_directory_reads_follow_two_tenants_on_one_physical_backend",
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_key_rotation_during_notice_wait_cannot_sign",
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_private_reauthentication_refuses_unowned_and_wrong_tenant_connections",
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_review_and_confirmation_do_not_need_a_second_checkout"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 50.6974898329936,
+  "input_count": 281,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "observations": {
+    "dispatch_signed_urn": [
+      {
+        "case": "probes.DispatchSignedURN.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_all_five_reviewed_acts_use_one_owned_backend",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits",
+        "operator_claim": "signed UUID URN",
+        "base_login_canonical": true,
+        "cookie_count": 1
+      }
+    ],
+    "dispatch": [
+      {
+        "case": "probes.DispatchSignedURN.test_actual_card_wait_rechecks_expiry_and_live_seat_on_same_backend",
+        "review_calls": 6,
+        "physical_backends": 1,
+        "idle_context_empty": true
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_all_five_reviewed_acts_use_one_owned_backend",
+        "review_calls": 10,
+        "physical_backends": 1,
+        "idle_context_empty": true
+      },
+      {
+        "case": "acked-page",
+        "final": false,
+        "status": 409,
+        "body": {
+          "detail": "no UNACKED page 'ce97bfba-c60e-4e8d-b4a2-eae547eb8570' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+        },
+        "page_ack_events": 1,
+        "actual_wait": true,
+        "verification_calls": [
+          true,
+          true
+        ],
+        "expired_after_wait": false
+      },
+      {
+        "case": "acked-page",
+        "final": false,
+        "status": 401,
+        "body": {
+          "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+        },
+        "page_ack_events": 1,
+        "actual_wait": true,
+        "verification_calls": [
+          true,
+          false
+        ],
+        "expired_after_wait": true
+      },
+      {
+        "case": "acked-page",
+        "final": true,
+        "status": 409,
+        "body": {
+          "detail": "no UNACKED page '77c7e873-fb8d-49f1-b691-e941bf36c2ae' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+        },
+        "page_ack_events": 1,
+        "actual_wait": true,
+        "verification_calls": [
+          true,
+          true
+        ],
+        "expired_after_wait": false
+      },
+      {
+        "case": "acked-page",
+        "final": true,
+        "status": 401,
+        "body": {
+          "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+        },
+        "page_ack_events": 1,
+        "actual_wait": true,
+        "verification_calls": [
+          true,
+          false
+        ],
+        "expired_after_wait": true
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+        "review_calls": 8,
+        "physical_backends": 1,
+        "idle_context_empty": true
+      },
+      {
+        "case": "other-assignee",
+        "status": 403,
+        "body": {
+          "detail": "an acknowledgment is the assignee's own act \u2014 this assignment belongs to another seat"
+        },
+        "unchanged_events": true,
+        "actual_wait": true,
+        "verification_calls": [
+          true,
+          true
+        ],
+        "expired_after_wait": false
+      },
+      {
+        "case": "other-assignee",
+        "status": 401,
+        "body": {
+          "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+        },
+        "unchanged_events": true,
+        "actual_wait": true,
+        "verification_calls": [
+          true,
+          false
+        ],
+        "expired_after_wait": true
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal",
+        "review_calls": 2,
+        "physical_backends": 1,
+        "idle_context_empty": true
+      },
+      {
+        "case": "actual-deferred-assignment",
+        "caught": [
+          [
+            "23514",
+            "fictional_assignment_deferred"
+          ]
+        ],
+        "failure_http": 500,
+        "failure_assignment_events": 0,
+        "recovery_http": 200,
+        "recovery_assignment_events": 1
+      },
+      {
+        "case": "probes.DispatchSignedURN.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits",
+        "review_calls": 3,
+        "physical_backends": 1,
+        "idle_context_empty": true
+      }
+    ],
+    "identity": [
+      {
+        "entry": "private",
+        "form": "canonical",
+        "checkouts": 0
+      },
+      {
+        "entry": "private",
+        "form": "uppercase",
+        "checkouts": 0
+      },
+      {
+        "entry": "private",
+        "form": "braces",
+        "checkouts": 0
+      },
+      {
+        "entry": "private",
+        "form": "urn",
+        "checkouts": 0
+      },
+      {
+        "entry": "private",
+        "form": "compact",
+        "checkouts": 0
+      },
+      {
+        "entry": "public",
+        "form": "canonical",
+        "checkouts": 1
+      },
+      {
+        "entry": "public",
+        "form": "uppercase",
+        "checkouts": 1
+      },
+      {
+        "entry": "public",
+        "form": "braces",
+        "checkouts": 1
+      },
+      {
+        "entry": "public",
+        "form": "urn",
+        "checkouts": 1
+      },
+      {
+        "entry": "public",
+        "form": "compact",
+        "checkouts": 1
+      }
+    ],
+    "notice": [
+      {
+        "case": "actual-deferred-card-hold",
+        "approval_status": 409,
+        "approval_body": "{\"detail\":\"This review cannot be used for this approval. This attempt did not record an approval. Review it again before confirming.\"}",
+        "caught_commit_errors": [
+          {
+            "type": "CheckViolation",
+            "constraint": "card_hold_i5",
+            "sqlstate": "23514"
+          }
+        ],
+        "approval_rows_and_events": 0,
+        "terminal_base_preserved": true,
+        "context_after_rollback": [
+          "",
+          ""
+        ],
+        "rejection_control": 200,
+        "rejection_events": 1
+      },
+      {
+        "directory_tenant_sequence": [
+          "00000000-0000-4000-8000-000000000001",
+          "f54fc666-4350-4f92-bfd0-22cbc1a0fc08",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "physical_backends": 1,
+        "unscoped_rls": true,
+        "three_lookup_paths": [
+          "cookie",
+          "password",
+          "validated_subject"
+        ]
+      },
+      {
+        "act": "approve",
+        "status": 200,
+        "event_count": 1,
+        "max_size": 1,
+        "role": [
+          "spine_app",
+          false,
+          false
+        ],
+        "context_cleared": true
+      },
+      {
+        "act": "reject",
+        "status": 200,
+        "event_count": 1,
+        "max_size": 1,
+        "role": [
+          "spine_app",
+          false,
+          false
+        ],
+        "context_cleared": true
+      }
+    ]
+  },
+  "scope": "24 explicitly selected component methods on historical127; no full oracle or platform acceptance."
+}

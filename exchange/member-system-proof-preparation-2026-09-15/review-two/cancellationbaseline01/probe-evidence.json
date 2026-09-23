@@ -1,0 +1,133 @@
+{
+  "subject": "predecessor",
+  "subject_sha256": "b0af236a9087f52ce8ff7bb93d45ba42dcccf266f5aee7d2c0ba8f59cbc28d8c",
+  "escaped": null,
+  "exit_code": 1,
+  "modeled_operations": {
+    "present": false,
+    "label_checked": true,
+    "group_alive": true,
+    "calls": [
+      [
+        "MODELED_DOCKER",
+        "ps",
+        "-a",
+        "--filter",
+        "name=^/spine-system-proof-pg-4332$",
+        "--format",
+        "{{.Names}}"
+      ],
+      [
+        "MODELED_DOCKER",
+        "image",
+        "inspect",
+        "modeled-image",
+        "--format",
+        "{{.Id}}"
+      ],
+      [
+        "MODELED_DOCKER",
+        "run",
+        "-d",
+        "--pull=never",
+        "--name",
+        "spine-system-proof-pg-4332",
+        "--label",
+        "libration.candidate=system-proof-fictional-label",
+        "--memory=1g",
+        "--cpus=2",
+        "--pids-limit=256",
+        "-e",
+        "POSTGRES_PASSWORD=test",
+        "-p",
+        "127.0.0.1:9833:5432",
+        "modeled-image"
+      ],
+      [
+        "MODELED_DOCKER",
+        "exec",
+        "spine-system-proof-pg-4332",
+        "pg_isready",
+        "-h",
+        "127.0.0.1",
+        "-U",
+        "postgres"
+      ],
+      [
+        "MODELED_DOCKER",
+        "ps",
+        "-a",
+        "--filter",
+        "name=^/spine-system-proof-pg-4332$",
+        "--format",
+        "{{.Names}}"
+      ],
+      [
+        "MODELED_DOCKER",
+        "inspect",
+        "--format",
+        "{{index .Config.Labels \"libration.candidate\"}}",
+        "spine-system-proof-pg-4332"
+      ],
+      [
+        "MODELED_DOCKER",
+        "rm",
+        "-f",
+        "-v",
+        "spine-system-proof-pg-4332"
+      ],
+      [
+        "MODELED_DOCKER",
+        "ps",
+        "-a",
+        "--filter",
+        "name=^/spine-system-proof-pg-4332$",
+        "--format",
+        "{{.Names}}"
+      ]
+    ],
+    "group_signals": [
+      15
+    ],
+    "waits": [
+      120,
+      3
+    ],
+    "scratch_removal_after_group_exit": false
+  },
+  "stdout": "{\"successful\": false, \"seconds\": 121.0, \"run_error\": \"KeyboardInterrupt\", \"input_changes\": [], \"owned_worker_absent\": true, \"child_exit_code\": null}\n",
+  "durable_parent_result": {
+    "worker": 4332,
+    "container": "spine-system-proof-pg-4332",
+    "label": "system-proof-fictional-label",
+    "image": "modeled-image",
+    "successful": false,
+    "runner_sha256": "modeled-bound",
+    "manifest_sha256": "modeled-bound",
+    "database_binding": "127.0.0.1:9833",
+    "schema": "historical0001..0123 plus prospective tenant checkpoint and fictional grants",
+    "public_listener": false,
+    "api_listener": false,
+    "applied_sql": [],
+    "run_error": "KeyboardInterrupt",
+    "input_changes": [],
+    "drift_check_complete": true,
+    "owned_worker_absent": true,
+    "scratch_removed": true,
+    "seconds": 121.0
+  },
+  "real_processes": 0,
+  "real_sockets": 0,
+  "real_containers": 0,
+  "real_signals": 0,
+  "checks": {
+    "did_not_escape": true,
+    "term_then_kill": false,
+    "final_reap": false,
+    "scratch_after_group_exit": false,
+    "labelled_disposal": true,
+    "durable_failure": true,
+    "interruption_preserved": false,
+    "reap_recorded": false
+  }
+}

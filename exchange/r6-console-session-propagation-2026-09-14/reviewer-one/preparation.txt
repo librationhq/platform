@@ -1,0 +1,1 @@
+Verified 83 input hashes; reconstructed all 41 files at zero fuzz/offset.

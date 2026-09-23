@@ -1,0 +1,151 @@
+--- exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/notify/dispatch.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/dispatch.py
+@@ -149,7 +149,8 @@
+ 
+ import psycopg
+ 
+-from packages.spine.tenancy import assert_session_tenant
++from appeal_security_fence import enter_security_admission
++from packages.spine.tenancy import assert_session_tenant, tenant_transaction
+ 
+ #: §5.7's OWN list, quoted rather than summarised: *"approval row +
+ #: version, kill-switch/send-freeze state version, policy-cap version,
+@@ -1091,65 +1092,87 @@
+             (tenant_id, outbox_id, claimant))
+ 
+ 
++def _require_preparation_entry(conn, *, tenant_id: str,
++                               preparation_dsn: str | None) -> str:
++    """Validate the legacy door and explicit same-configured-database seam.
++
++    The supported worker supplies the same configured DSN used for this
++    legacy connection. Direct callers must preserve that contract; tenant
++    equality is not a proof that arbitrary DSNs name the same database.
++    """
++    if not isinstance(preparation_dsn, str) or not preparation_dsn.strip():
++        raise ValueError('Dispatch preparation requires the configured database DSN.')
++    if conn.closed:
++        raise ValueError('Dispatch preparation requires an open legacy connection.')
++    _assert_connection_contract(conn)
++    with conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++    return preparation_dsn
++
++
+ @contextmanager
+ def dispatch_preparation(conn, *, tenant_id: str, outbox_id: str,
+-                         claimant: str):
+-    """Own consumption + recipient work, with no provider work inside.
+-
+-    The old header's inference that preparation must follow the wire is
+-    superseded here: provider acceptance and its result remain separate,
+-    while authorization and durable fan-out commit together. Failure first
+-    rolls the whole preparation back, then releases only this live claim in
+-    an independent transaction. The public connection contract is unchanged.
++                         claimant: str, preparation_dsn: str):
++    """Yield the fresh owned connection for all initial recipient work.
++
++    The legacy connection stays idle for independently durable claim/release
++    and later delivery work. Preparation owns a separate clean connection,
++    with source admission before mutable lookups and downstream locks. All
++    yielded work commits and the connection closes before the caller can
++    proceed to a provider. No owner spans provider work.
+     """
+     from packages.spine.approval_lock import locked_notice
+     from packages.spine.terminal_holds import lock_hold_cards
+     from packages.spine.notify.freeze import lock_correction_freeze
+-    _assert_connection_contract(conn)
+-    with conn.cursor() as cur:
+-        assert_session_tenant(cur, tenant_id)
+-        cur.execute('SELECT payload_ref FROM spine.outbox WHERE tenant_id=%s '
+-                    'AND outbox_id=%s', (tenant_id, outbox_id))
+-        row=cur.fetchone()
+-        if row is None:
+-            raise EpochStale('No dispatch claim is readable in this tenant.')
+-        notice_id=_notice_of(row[0], outbox_id)
++    preparation_dsn = _require_preparation_entry(
++        conn, tenant_id=tenant_id, preparation_dsn=preparation_dsn)
+     try:
+-        with conn.transaction(), locked_notice(conn, tenant_id=tenant_id,
+-                                               notice_id=notice_id) as notice:
+-            with conn.cursor() as cur:
+-                # Existing lineage -> notice ordering, then the claim and
+-                # parent commit gate. Never parent -> child lock upgrading.
+-                cur.execute('SELECT payload_ref, state, claimant FROM spine.outbox '
+-                            'WHERE tenant_id=%s AND outbox_id=%s FOR UPDATE',
+-                            (tenant_id, outbox_id))
+-                current=cur.fetchone()
+-                if (current is None or current[1:] != ('claimed', claimant)
+-                        or _notice_of(current[0], outbox_id) != notice_id):
+-                    raise EpochStale('The dispatch claim changed before preparation.')
+-                lock_hold_cards(cur, tenant_id=tenant_id, card_ids=[notice['card_id']])
+-                lock_correction_freeze(cur, tenant_id)
+-            epoch=_proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+-                                   claimant=claimant, owned=True)
+-            yield notice_id
+-            # Work may have taken time after the first fence. This read uses
+-            # a fresh READ COMMITTED snapshot and database wall clock after
+-            # all preparation waits, including row/trigger locks.
+-            fresh=_current_epoch(conn, tenant_id=tenant_id, notice_id=notice_id,
+-                                 allowed_states=('dispatching',))
+-            if _canonical(fresh) != _canonical(epoch):
+-                raise EpochStale('Dispatch authority changed during preparation.')
+-            with conn.cursor() as cur:
+-                cur.execute('SELECT lease_expires_at > clock_timestamp() FROM spine.outbox '
+-                            "WHERE tenant_id=%s AND outbox_id=%s AND state='executed' "
+-                            'AND claimant=%s', (tenant_id, outbox_id, claimant))
+-                live=cur.fetchone()
+-                if live is None or not live[0]:
+-                    raise EpochStale('The dispatch lease expired during preparation.')
++        with psycopg.connect(preparation_dsn, autocommit=True) as work:
++            with tenant_transaction(work, tenant_id=tenant_id):
++                enter_security_admission(work, tenant_id=tenant_id)
++                with work.cursor() as cur:
++                    assert_session_tenant(cur, tenant_id)
++                    cur.execute('SELECT payload_ref FROM spine.outbox WHERE tenant_id=%s '
++                                'AND outbox_id=%s', (tenant_id, outbox_id))
++                    row=cur.fetchone()
++                    if row is None:
++                        raise EpochStale('No dispatch claim is readable in this tenant.')
++                    notice_id=_notice_of(row[0], outbox_id)
++                with locked_notice(work, tenant_id=tenant_id,
++                                   notice_id=notice_id) as notice:
++                    with work.cursor() as cur:
++                        # Source X precedes the retained lineage -> notice ->
++                        # claim -> parent order, with no lock-mode upgrade.
++                        cur.execute('SELECT payload_ref, state, claimant FROM spine.outbox '
++                                    'WHERE tenant_id=%s AND outbox_id=%s FOR UPDATE',
++                                    (tenant_id, outbox_id))
++                        current=cur.fetchone()
++                        if (current is None or current[1:] != ('claimed', claimant)
++                                or _notice_of(current[0], outbox_id) != notice_id):
++                            raise EpochStale('The dispatch claim changed before preparation.')
++                        lock_hold_cards(cur, tenant_id=tenant_id, card_ids=[notice['card_id']])
++                        lock_correction_freeze(cur, tenant_id)
++                    epoch=_proceed_to_wire(work, tenant_id=tenant_id, outbox_id=outbox_id,
++                                           claimant=claimant, owned=True)
++                    yield work
++                    # Fresh READ COMMITTED epoch and wall-clock lease checks
++                    # follow the yielded work and its row/trigger waits.
++                    fresh=_current_epoch(work, tenant_id=tenant_id, notice_id=notice_id,
++                                         allowed_states=('dispatching',))
++                    if _canonical(fresh) != _canonical(epoch):
++                        raise EpochStale('Dispatch authority changed during preparation.')
++                    with work.cursor() as cur:
++                        cur.execute('SELECT lease_expires_at > clock_timestamp() FROM spine.outbox '
++                                    "WHERE tenant_id=%s AND outbox_id=%s AND state='executed' "
++                                    'AND claimant=%s', (tenant_id, outbox_id, claimant))
++                        live=cur.fetchone()
++                        if live is None or not live[0]:
++                            raise EpochStale('The dispatch lease expired during preparation.')
+     except Exception:
+-        # Only after the owned transaction/savepoint has rolled back. An
+-        # executed row is never reset, and an old claimant cannot free a new
+-        # run_send attempt (each attempt has its own claimant identifier).
++        # Checkout/admission/body/commit failure reaches this independent
++        # release only after the fresh connection's contexts have unwound.
++        # A close error after commit still cannot reset an executed row:
++        # _release only changes this exact attempt while still claimed.
+         _release(conn, tenant_id, outbox_id, claimant)
+         raise
+ 

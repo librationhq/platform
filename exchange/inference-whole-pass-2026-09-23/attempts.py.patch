@@ -1,0 +1,24 @@
+--- exchange/inference-ordered-observer-2026-09-20/candidate01/attempts.py
++++ exchange/inference-whole-pass-2026-09-23/candidate01/attempts.py
+@@ -249,6 +249,9 @@
+     # Discover immutable IDs without row locks, then actual sorted global locks
+     # before card/pass/attempt. Caller must unwind the entire owner on NOWAIT.
+     attempt=_read(conn,tenant_id,attempt_id)
++    conn.execute('SELECT spine.check_fictional_pass_inputs(%s,%s,%s,%s,%s,%s,%s::uuid[],NULL)',
++        (tenant_id,attempt.scope_id,attempt.card_id,attempt.pass_id,attempt.pass_generation,
++         attempt.step,list(attempt.dependency_run_ids)))
+     current,=registry.read_fictional_current_locked(conn,tenant_id=tenant_id,
+                                 scope_id=attempt.scope_id,stages=(attempt.step,))
+     _same_current(attempt,current)
+@@ -273,6 +276,11 @@
+              and tuple(sorted(set(dependency_run_ids),key=str))==dependency_run_ids)
+     _enter(conn,tenant_id);_protocol(conn)
+     conn.execute('SELECT spine.assert_fictional_attempt_scope(%s,%s)',(tenant_id,scope_id))
++    generation=conn.execute('SELECT generation FROM spine.understanding_passes '
++        'WHERE tenant_id=%s AND card_id=%s AND pass_id=%s',(tenant_id,card_id,pass_id)).fetchone()
++    _require(generation is not None)
++    conn.execute('SELECT spine.check_fictional_pass_inputs(%s,%s,%s,%s,%s,%s,%s::uuid[],NULL)',
++        (tenant_id,scope_id,card_id,pass_id,generation[0],step,list(dependency_run_ids)))
+     current,=registry.read_fictional_current_locked(conn,tenant_id=tenant_id,scope_id=scope_id,stages=(step,))
+     _require(values.manifest_commitment(current.manifest)==expected_manifest_commitment)
+     generation=conn.execute('SELECT generation FROM spine.understanding_passes '

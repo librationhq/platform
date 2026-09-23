@@ -1,0 +1,136 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate07/pipeline.py
++++ exchange/inference-attention-2026-09-23/budget-integration-preparation/pipeline.py
+@@ -115,6 +115,7 @@
+     # Boot-once runtime owns these across beats. No protected value is a log or
+     # return field; unresolved evidence is never evicted to admit another pass.
+     receipts: dict = field(default_factory=dict)
++    finalizations: dict = field(default_factory=dict)
+     rounds: dict = field(default_factory=dict)
+     lock: object = field(default_factory=threading.Lock)
+     active: bool = False
+@@ -322,6 +323,9 @@
+             out.append(dict(card_id=str(item.card_id),attempt_id=str(attempt),
+                 observation_id=None if v is None else str(v.observation_id),
+                 status=item.status,error=item.error_kind))
++        from inference_captured_finalization import status as finalization_status
++        for finalization in owner.finalizations.values():
++            out.append(finalization_status(finalization))
+         for round_owner in owner.rounds.values():
+             for slot in round_owner.slots.values():
+                 if not slot.collected:
+@@ -411,6 +415,14 @@
+             except BaseException as exc:
+                 item.error_kind=type(exc).__name__
+                 if not isinstance(exc,Exception) and control is None:control=exc
++        from inference_captured_finalization import reconcile as reconcile_finalization, retire
++        for pass_id,item in tuple(owner.finalizations.items()):
++            if item.handle.tenant_id != UUID(str(tenant_id)):continue
++            try:
++                if reconcile_finalization(item,dsn=persistence_dsn):retire(runtime,item)
++            except BaseException as exc:
++                item.error_kind=type(exc).__name__
++                if not isinstance(exc,Exception) and control is None:control=exc
+     except BaseException as exc:
+         if control is None and not isinstance(exc,Exception):control=exc
+         if control is None:raise
+@@ -432,7 +444,7 @@
+         yield;return
+     owner=runtime._owner
+     with owner.lock:
+-        if owner.active or owner.receipts or owner.rounds or owner.lease_connection is not None:
++        if owner.active or owner.receipts or owner.rounds or owner.finalizations or owner.lease_connection is not None:
+             raise PassReconciliationRequired('Captured work is waiting for its live recovery owner.')
+         owner.active=True
+     try:yield
+@@ -612,16 +624,19 @@
+     leaves=dict(captured.taxonomy_leaves)
+     deadline=state.started_at+BUDGETS['card_landing_seconds']
+     landed=deadline_handled=False
+-    if spend_ceiling_reached(conn,tenant_id=tenant_id):
+-        built=_round_prompts(lambda step,prior:prompts_from_capture(captured,step,prior),
+-            [s for r in ROUNDS for s in r],{})
+-        for step in (s for r in ROUNDS for s in r):
+-            state.run_refs[step],claims[step]=_seal(conn,tenant_id,card_id,step,
+-                Abstained(cause='spend_ceiling'),built,list(captured.source_refs),model_for,None,leaves,
+-                taxonomy_release,provider=provider,persistence_dsn=persistence_dsn,state=state)
+-        _seal_pipeline(conn,tenant_id,card_id,'understand.pipeline_degraded',list(claims),['spend_ceiling'],
+-            gated=False,route='triage_review',persistence_dsn=persistence_dsn,state=state)
+-        return dict(claims=claims,run_refs=state.run_refs,route='triage_review',degraded=list(claims),causes=['spend_ceiling'])
++    from inference_captured_finalization import Request
++    from inference_budget_disposition import PendingBudgetStop
++    budget_owner=_finalize_captured(conn,tenant_id=tenant_id,card_id=card_id,
++        persistence_dsn=persistence_dsn,state=state,request=Request('budget'))
++    if type(budget_owner.budget_result) is PendingBudgetStop:
++        return dict(claims={},run_refs={},route='triage_review',
++            landed=budget_owner.effect_applied,degraded=list(budget_owner.basis.steps_degraded),
++            causes=list(budget_owner.basis.causes),recovery_attempt_ids=())
++    # The no-stop read owner completed and closed. No inference used its reserved
++    # conclusion identity; ordinary finalization receives a fresh one below.
++    state.conclusion_id=uuid4()
++    state.conclusion_intent=None
++    state.finalization=None
+     if time.monotonic()>=deadline:
+         deadline_handled=True
+         landed=_land_the_card(conn,tenant_id,card_id,BUDGETS['card_landing_seconds'],
+@@ -656,6 +671,9 @@
+         build_failed='PassReconciliationRequired' if unresolved else None,
+         clarify_responder_only=_no_question_when_they_may_be_in_danger(claims),
+         persistence_dsn=persistence_dsn,state=state)
++    degraded=list(state.finalization.basis.steps_degraded)
++    causes=list(state.finalization.basis.causes)
++    route=state.finalization.intent[2]
+     return dict(claims=claims,run_refs=state.run_refs,route=route,landed=landed,degraded=degraded,causes=causes,
+         recovery_attempt_ids=tuple(str(v) for v in unresolved))
+ 
+@@ -1712,6 +1730,7 @@
+     conclusion_id: UUID = field(default_factory=uuid4)
+     final: pass_basis.PendingConclusion | None = None
+     conclusion_intent: tuple | None = None
++    finalization: object = None
+     started_at: float = field(default_factory=time.monotonic)
+     runtime: object = None
+     receipts: dict = field(default_factory=dict)
+@@ -1841,8 +1860,8 @@
+     if state is not None:
+         if state.capture_requested and state.handle is None:
+             return  # An uncommitted start cannot authorize a card effect.
+-        if state.conclusion_intent is not None:
+-            return  # A final COMMIT may have succeeded; never repurpose its identity.
++        if state.finalization is not None or state.conclusion_intent is not None:
++            return  # Retained finalization owns this identity/outcome, even before COMMIT.
+     with contextlib.suppress(Exception):
+         _seal_pipeline(conn, tenant_id, card_id, "understand.pipeline_degraded", [], [],
+             gated=False, route="triage_review", build_failed=why,
+@@ -1992,7 +2011,32 @@
+         _start_card(work, tenant_id, card_id)
+ 
+ 
++def _finalize_captured(conn, *, tenant_id, card_id, persistence_dsn, state, request):
++    from inference_captured_finalization import begin, execute, retire
++    _require_persistence_entry(conn,persistence_dsn=persistence_dsn,tenant_id=tenant_id)
++    if state.handle is None or str(state.handle.card_id)!=str(card_id):
++        raise PassBasisUnavailable('Captured finalization requires its original pass.')
++    owner=begin(state.runtime,handle=state.handle,conclusion_id=state.conclusion_id,request=request)
++    state.finalization=owner
++    state.conclusion_intent=('captured_finalization',str(owner.conclusion_id),request.kind)
++    execute(owner,dsn=persistence_dsn)
++    state.conclusion_id=owner.conclusion_id
++    state.final=owner.pending
++    if owner.basis is not None:
++        state.run_refs={step:str(run) for step,run in owner.basis.runs}
++    retire(state.runtime,owner)
++    return owner
++
++
+ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes, gated, route, build_failed: str | None=None, clarify_responder_only: bool=False, served_mismatch: list[str] | None=None, *, persistence_dsn: str, state=None):
++    if state is not None and state.runtime is not None and state.handle is not None:
++        from inference_captured_finalization import Request
++        owner=_finalize_captured(conn,tenant_id=tenant_id,card_id=card_id,
++            persistence_dsn=persistence_dsn,state=state,request=Request('ordinary',
++                route=route,gated=gated,run_refs=tuple(sorted((k,UUID(v)) for k,v in state.run_refs.items())),
++                build_failed=build_failed,clarify_responder_only=clarify_responder_only,
++                served_mismatch=tuple(sorted(set(served_mismatch or ())))))
++        return owner.pending
+     payload = {'steps_degraded': sorted(set(degraded)), 'gated_at_u1': gated, 'needs_operator': route == 'triage_review', '_actor': {'type': 'system_job', 'ref': 'understand.pipeline'}}
+     if causes:
+         payload['cause'] = causes

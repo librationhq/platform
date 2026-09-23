@@ -1,0 +1,36 @@
+{
+  "packet": "R8 served-model qualification enforcement preparation, 2026-09-14",
+  "measured_at_utc": "2026-09-14T04:47:58.052255+00:00",
+  "status": "Accepted as bounded characterization and enforcement preparation. No qualification, implementation or landing approval.",
+  "artifacts": {
+    "README.md": "0805d98cc7ae5350f66e8114c2ef9f07c2bec531d44cd879c955bbbcddff85ed",
+    "characterize.py": "83be092209a28bfdccea073d6d9698e930b0bc321a4a39630854877fe4ab4ca4",
+    "characterization.json": "efdcdd44a86ac07cfef23de12a4cd854ce039f7ac9627c4375b56b053ee05511",
+    "independent-boundary-review.md": "52a1b7cc9649dbecad911b669fbc4d0cdfa29f3a36d97d4970a9b8e92597874c",
+    "independent-evidence-review.md": "399e49fbc8d64a5be3fce51db5b28d68e6c2383db89ad3bc82daa147ba7746c6",
+    "boundary-verification.json": "4759a3af97fea990f78606986a7cdecbce5efb69d9b76673ae9fb6bba8de2d81"
+  },
+  "artifact_count_excluding_this_manifest": 6,
+  "reviewed_packet_hashes_match": true,
+  "characterization": {
+    "fictional_metadata_shapes": 11,
+    "finite_sources": 13,
+    "independently_reproduced": true,
+    "scope": "Actual parser/factory and selected runner/recording seams with fake transport, health and SQL. Not full worker or provider qualification."
+  },
+  "boundary_evidence": {
+    "file": "boundary-verification.json",
+    "measurement_time_utc": "2026-09-14T04:40:10.283606+00:00",
+    "sources_unchanged": 13,
+    "frozen_submission_files_unchanged": 21
+  },
+  "primary_at_manifest_creation": {
+    "branch": "main",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "porcelain": ""
+  },
+  "reserved_work": "Exact qualification disposition, event propagation, health accounting and shared-floor amendment; implementation and runtime/provider qualification remain owed.",
+  "pending_decisions": "Seven previously delivered AskUserTool questions remain pending. Served-model direction is settled. No new question opened.",
+  "stop": "Dependent implementation and reserved acts remain stopped. Only exchange preparation changed. Four campaign packages and doctrine HOLD remain parked; none re-inspected by this packet.",
+  "limits": "No real provider, network, database, corpus, activation, secret or protected-content use. Queue cases and runtime safe degradation are proposed acceptance conditions, not executed evidence."
+}

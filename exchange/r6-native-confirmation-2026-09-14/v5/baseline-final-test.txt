@@ -1,0 +1,433 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-native-confirmation-2026-09-14/overlays/baseline-02/web
+
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > discards a review response when the proposal changed during preparation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > issues only one preparation for simultaneous opener activations
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > synchronously latches final activation and retains a definite refusal until a fresh review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > an exception after submission stays unknown and cannot be retried after cancellation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > can cancel a pending preparation; its late result cannot replace a new review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > never treats becoming ineligible during review as fresh authority
+ ↓ src/console/Escalations.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > flags the high-need row with the amber attention register
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > does NOT flag an ordinary unreached row — loud is EARNED
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NAMES the person — the §11-A26 departure, the machine voice
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NEVER takes the alarm register — a person unreached is not breakage
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > carries the reason in words (DON'T 5) and the notice context
+ ↓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > speaks the THIRD reason in HIS words — the bare token is gone (A35)
+ ↓ src/console/Escalations.test.tsx > §7.1 — no one unreached is the calm best-state > renders a calm sentence, no card, no alarm
+ ↓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits the failure and does NOT show "no one unreached"
+ ↓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank
+ ↓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > R3 — a 401 admits the SEAT is needed, never the calm and never blank
+ ↓ src/console/Escalations.test.tsx > F4 — opened_at renders the ELAPSED AGE, never a wall clock > renders a days-old task as its age ("3d"), not a HH:MM time
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > offers no act without the witnessed seat
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > requires a visible reason and never starts on pointer-down or time passage
+ × src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > opens a distinct server review without closing, focusing its heading not its final button 101ms
+   → Unable to find an accessible element with the role "button" and name "Review contact claim"
+
+Here are the accessible roles:
+
+  main:
+
+  Name "":
+  [36m<main[39m
+    [33mclass[39m=[32m"console"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  region:
+
+  Name "Unreached — the last inch":
+  [36m<section[39m
+    [33maria-label[39m=[32m"Unreached — the last inch"[39m
+    [33mclass[39m=[32m"escalations"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "How you reached them, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Hold to close the last inchclosed by Dean Rivera · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-bbbbbbbb-0000-4000-8000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-bbbbbbbb-0000-4000-8000-000000000001"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Unreached — the last inch"[39m
+        [33mclass[39m=[32m"escalations"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 unreached · a named human is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munreached[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mesc-to-close[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhy"[39m
+            [36m>[39m
+              [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0mnotice owned by [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mops-lead[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0murgent[0m
+              [36m</span>[39m
+              [0m · waiting [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m33d[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<label[39m
+                [33mclass[39m=[32m"reasonlabel"[39m
+                [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [0mHow you reached them, in your words[0m
+              [36m</label>[39m
+              [36m<input[39m
+                [33mclass[39m=[32m"reasonin"[39m
+                [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                [33mvalue[39m=[32m""[39m
+              [36m/>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"actrow"[39m
+              [36m>[39m
+                [36m<button[39m
+                  [33maria-describedby[39m=[32m"weight-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [33mclass[39m=[32m"fill signhold"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mHold to close the last inch[0m
+                  [36m<small>[39m
+                    [0mclosed by [0m
+                    [0mDean Rivera[0m
+                    [0m · reason required · sealed[0m
+                  [36m</small>[39m
+                  [36m<span[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mclass[39m=[32m"holdring"[39m
+                    [33mdata-safety-motion[39m=[32m"true"[39m
+                  [36m/>[39m
+                [36m</button>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                  [33mid[39m=[32m"weight-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0mOne person comes off the last inch.[0m
+                  [36m</b>[39m
+                  [0m [0m
+                  [0mThe hold is the weight.[0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0myour claim to have reached them — never a delivery the wire proved[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > posts the reviewed reason and commitment once, with no caller-chosen resolver
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > Back to edit preserves the reason; Cancel review clears it; neither closes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > does not cancel normal Enter or Space events; key events alone do not invent native clicks in jsdom
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > refuses confirmation after an observed reason change and requires a new review
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor operator_id changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor tenant_id changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor handle changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor display_name changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > invalidates an open review when the observed actor seat changes
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > shows a definite server refusal; another attempt requires another review
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 500 outcome locked, even after dismissing or editing
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 502 outcome locked, even after dismissing or editing
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > keeps an uncertain 503 outcome locked, even after dismissing or editing
+ ↓ src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > rereads only after the accepted act and never removes a row from local memory
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for empty body in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for wrong target in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for different reason in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for different actor in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for invalid commitment in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for missing context in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > never enables confirmation for stale context in the server review
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task task_id changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task member_ref changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_id changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task reason changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task high_need changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task opened_at changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_owner_ref changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_urgency changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_harm_correction changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > invalidates review when observed task notice_state changes, including change-and-restore
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 empty success into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong task into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong notice into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong person into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong opening reason into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong high-need flag into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 wrong actor into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 invalid closure time into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > does not turn a 200 ambiguous closure time into a completed claim or reread
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an empty queue response
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an unreadable queue response
+ ↓ src/console/Escalations.test.tsx > R6 — exact review and truthful outcomes > keeps success focus and attribution after an malformed queue response
+ ↓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a queue row
+ ↓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/Escalations.test.tsx > R6 — review a contact claim, then confirm with native activation > opens a distinct server review without closing, focusing its heading not its final button
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Review contact claim"
+
+Here are the accessible roles:
+
+  main:
+
+  Name "":
+  [36m<main[39m
+    [33mclass[39m=[32m"console"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  region:
+
+  Name "Unreached — the last inch":
+  [36m<section[39m
+    [33maria-label[39m=[32m"Unreached — the last inch"[39m
+    [33mclass[39m=[32m"escalations"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "How you reached them, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Hold to close the last inchclosed by Dean Rivera · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-bbbbbbbb-0000-4000-8000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-bbbbbbbb-0000-4000-8000-000000000001"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Unreached — the last inch"[39m
+        [33mclass[39m=[32m"escalations"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"card esccard"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwhat"[39m
+          [36m>[39m
+            [0m1 unreached · a named human is owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esc"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"esckick"[39m
+            [36m>[39m
+              [0munreached[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwho"[39m
+            [36m>[39m
+              [0mesc-to-close[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escwhy"[39m
+            [36m>[39m
+              [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escmeta"[39m
+            [36m>[39m
+              [0mnotice owned by [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mops-lead[0m
+              [36m</span>[39m
+              [0m [0m
+              [0m·[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0murgent[0m
+              [36m</span>[39m
+              [0m · waiting [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m33d[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"escact"[39m
+            [36m>[39m
+              [36m<label[39m
+                [33mclass[39m=[32m"reasonlabel"[39m
+                [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [0mHow you reached them, in your words[0m
+              [36m</label>[39m
+              [36m<input[39m
+                [33mclass[39m=[32m"reasonin"[39m
+                [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                [33mvalue[39m=[32m""[39m
+              [36m/>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"actrow"[39m
+              [36m>[39m
+                [36m<button[39m
+                  [33maria-describedby[39m=[32m"weight-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                  [33mclass[39m=[32m"fill signhold"[39m
+                  [33mdisabled[39m=[32m""[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mHold to close the last inch[0m
+                  [36m<small>[39m
+                    [0mclosed by [0m
+                    [0mDean Rivera[0m
+                    [0m · reason required · sealed[0m
+                  [36m</small>[39m
+                  [36m<span[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mclass[39m=[32m"holdring"[39m
+                    [33mdata-safety-motion[39m=[32m"true"[39m
+                  [36m/>[39m
+                [36m</button>[39m
+                [36m<p[39m
+                  [33mclass[39m=[32m"wnote"[39m
+                  [33mid[39m=[32m"weight-bbbbbbbb-0000-4000-8000-000000000001"[39m
+                [36m>[39m
+                  [36m<b>[39m
+                    [0mOne person comes off the last inch.[0m
+                  [36m</b>[39m
+                  [0m [0m
+                  [0mThe hold is the weight.[0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"wmeta"[39m
+                  [36m>[39m
+                    [0myour claim to have reached them — never a delivery the wire proved[0m
+                  [36m</span>[39m
+                [36m</p>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/Escalations.test.tsx:333:25
+    331|   it('opens a distinct server review without closing, focusing its hea…
+    332|     const view = await withAct()
+    333|     const opener = view.getByRole('button', { name: 'Review contact cl…
+       |                         ^
+    334|     const final = await open(view)
+    335|     expect(final).not.toBe(opener)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 skipped (2)
+      Tests  1 failed | 65 skipped (66)
+   Start at  18:47:39
+   Duration  965ms (transform 78ms, setup 0ms, import 345ms, tests 102ms, environment 1.11s)
+

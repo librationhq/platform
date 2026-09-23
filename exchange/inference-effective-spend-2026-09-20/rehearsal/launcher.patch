@@ -1,0 +1,67 @@
+--- exchange/inference-terminal-metering-2026-09-20/rehearsal-v2/run_db.py
++++ exchange/inference-effective-spend-2026-09-20/rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED corrected-fixture terminal metering rehearsal; no production authority."""
++"""DISABLED effective spend and legacy upgrade rehearsal; no production authority."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'bbf8aac342664defd72d59c8d3fdfc27d612074182da96683d54b0332fb0c3e1'
++SELECTION_SHA = 'fcee70b8b5649e707558991fb00f6e45fe91b1086d7f59be7e495cdc4f962eff'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -69,18 +69,18 @@
+     base_modules = base['required_selected_modules']
+     base_sql = base['schema_setup']
+     sql_map = prep['schema_setup']
+-    additions = {'inference_terminal_contracts', 'inference_terminal_counts',
+-                 'inference_terminal_metadata', 'inference_terminal_store', 'inference_terminal_values'}
+-    changed = {'packages.spine.understand.contracts', 'packages.spine.understand.runs',
+-               'inference_dispatch_composition', 'dispatch_pg_relay',
+-               'inference_dispatch_composition_contracts', 'inference_stage_completion',
+-               'inference_stage_acceptance', 'inference_stage_acceptance_contracts',
+-               'inference_stage_acceptance_wire'}
+-    if (len(base_modules) != 37 or len(base_sql) != 144
++    additions = {'inference_late_observations', 'inference_effective_spend_contracts',
++                 'inference_effective_spend_wire'}
++    changed = {'packages.spine.understand.spend'}
++    if (len(base_modules) != 42 or len(base_sql) != 146
+             or set(imports) != set(base_modules) | additions
+             or any(prep['required_selected_modules'].get(name) != item
+                    for name, item in base_modules.items() if name not in changed)
+-            or sql_map[:144] != base_sql or len(sql_map) != 146
++            or sql_map[:144] != base_sql[:144] or sql_map[145:147] != base_sql[144:]
++            or len(sql_map) != 149
++            or sql_map[144]['path'] != 'exchange/inference-effective-spend-2026-09-20/tests/legacy-bootstrap-v2.sql'
++            or sql_map[147]['path'] != 'exchange/inference-effective-spend-2026-09-20/schema.sql'
++            or sql_map[148]['path'] != 'exchange/inference-effective-spend-2026-09-20/tests/fixture.sql'
+             or hashlib.sha256(json.dumps(sql_map, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                != prep['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(prep['required_selected_modules'], sort_keys=True,
+@@ -88,16 +88,16 @@
+                != prep['module_inventory_sha256']):
+         raise RuntimeError('Exact reviewed base, SQL recipe or module inventory differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 42 or len(sql) != 146 or prep['module_count'] != 42
+-            or prep['schema_count'] != 146 or len(prep['test_ids']) != prep['method_count']
+-            or prep['method_count'] != 22 or len(set(prep['test_ids'])) != prep['method_count']
++    if (len(imports) != 45 or len(sql) != 149 or prep['module_count'] != 45
++            or prep['schema_count'] != 149 or len(prep['test_ids']) != prep['method_count']
++            or prep['method_count'] != 28 or len(set(prep['test_ids'])) != prep['method_count']
+             or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['test_module'] != 'inference_terminal_contracts'
++            or selection['test_module'] != 'inference_effective_spend_contracts'
+             or selection['port'] != prep['configuration']['port'] or selection['port'] != 9878
+-            or selection['expected_sql_count'] != 146
++            or selection['expected_sql_count'] != 149
+             or selection['http_port'] != 9890 or selection['relay_port'] != 9891
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()

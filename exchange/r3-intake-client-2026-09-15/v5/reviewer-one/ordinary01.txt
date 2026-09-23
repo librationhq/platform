@@ -1,0 +1,37 @@
+COMMAND ["/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node", "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs", "run", "../files/web/src/ReportPage.test.tsx", "--config", "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v5/reviewer-one/vitest.config.mts", "--configLoader", "runner", "--reporter", "verbose"]
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v5/reviewer-one
+
+ ✓ ../files/web/src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 115ms
+ ✓ ../files/web/src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 34ms
+ ✓ ../files/web/src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 33ms
+ ✓ ../files/web/src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 22ms
+ ✓ ../files/web/src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 3ms
+ ✓ ../files/web/src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 12ms
+ ✓ ../files/web/src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 14ms
+ ✓ ../files/web/src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 16ms
+ ✓ ../files/web/src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 21ms
+ ✓ ../files/web/src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 1ms
+ ✓ ../files/web/src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 5ms
+ ✓ ../files/web/src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 6ms
+ ✓ ../files/web/src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 7ms
+ ✓ ../files/web/src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 13ms
+ ✓ ../files/web/src/ReportPage.test.tsx > bounds a missing response without losing the request and ignores a late older attempt 2ms
+ ✓ ../files/web/src/ReportPage.test.tsx > bounds stalled response parsing and clears the timer after successful receipt 2ms
+ ✓ ../files/web/src/ReportPage.test.tsx > represents affirmative whitespace as empty before the first immutable attempt 1ms
+ ✓ ../files/web/src/ReportPage.test.tsx > preserves visible text and reuses the initially prepared affirmative body on retry 0ms
+ ✓ ../files/web/src/ReportPage.test.tsx > accepts the API length limit in Unicode code points without changing the text 24ms
+ ✓ ../files/web/src/ReportPage.test.tsx > explains an overlength draft without truncating it or allocating a request 15ms
+ ✓ ../files/web/src/ReportPage.test.tsx > keeps a validation-rejected draft only after explicit separate-report intent 24ms
+ ✓ ../files/web/src/ReportPage.test.tsx > does not reinterpret a retry validation error as proof that the first attempt was not accepted 6ms
+ ✓ ../files/web/src/ReportPage.test.tsx > retains a known validation problem through a later unknown failure without changing retry identity 5ms
+ ✓ ../files/web/src/ReportPage.test.tsx > starts an empty separate draft after an ordinary unknown failure 0ms
+ ✓ ../files/web/src/ReportPage.test.tsx > does not let an old late validation response alter a newer accepted receipt 1ms
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  17:10:05
+   Duration  1.56s (transform 113ms, setup 0ms, import 283ms, tests 383ms, environment 772ms)
+
+
+EXIT 0

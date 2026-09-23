@@ -1,0 +1,1746 @@
+"""§5.1's execution DAG and its fast-fail breaker.
+
+THE SHAPE (§5.1): "U1 gates everything; U2·U3·U4·U5 run in parallel
+after U1; U6·U7·U8 run after those — three sequential rounds, so the
+§8.1 p95 ≤ 60s budget holds at 10s-p95 steps with headroom."
+
+**THE FIRST VERSION CLAIMED THAT PARALLELISM IN THREE PLACES AND HAD
+NONE.** `_call_with_budgets` blocked on the future before returning, so
+"submit then collect" was submit-and-wait, eight times over: peak
+concurrency 1. A door measured both of §8.1's numbers breaking — 16.06s
+to a raw card against a ≤5s promise, and 85s against a 60s ceiling once
+scaled to §5.1's own 10s-p95 step. The law sizes its budget on THREE
+ROUNDS; eight serial steps is a different machine.
+
+So the ROUND is the unit: every step is SUBMITTED, then the round is
+awaited against ONE SHARED deadline. That also closes an additive worst
+case the door found — per step, `first_progress + hard_timeout` came to
+34s against a law that says the hard timeout IS 30s.
+
+THE FAILURE DISCIPLINE (§5.1, and X-12's finding): "every U-step call
+carries a **first-progress budget (Registry seed: 4s)** — no first
+token/streaming progress within it ⇒ the call aborts, the card lands raw
+in `triage_review` inside the ≤5s promise, and the failure feeds the
+breaker; a provider health state (rolling error + latency window) opens
+the circuit *ahead of* per-step timeouts — breaker open ⇒ U-steps are
+skipped immediately; **the 30s hard timeout is the per-call backstop,
+never the detection mechanism**."
+
+"IMMEDIATELY" IS PER STEP, NOT PER ROUND. The first version tested the
+circuit once at the top of a round, so three more steps were called
+after it had already opened — 12 of those 16 seconds. The check now sits
+at the submit of every step.
+
+THE SEAM: `call(step, prompt, on_progress)` — the client reports FIRST
+PROGRESS through the callback, so the budget is on progress rather than
+completion. A seam that only returned a finished response could not tell
+"the provider is thinking" from "the provider is dead". It also means
+every law here is witnessed today, with no credential, by a fake that
+hangs, stalls, raises or refuses — the only honest way to witness a
+breaker anyway.
+
+NOTHING IS EVER LOST: every step yields a claim or an `Abstained`, every
+one is sealed, and the caller receives everything gathered so far as
+claims. §5.1: "the system degrades to a good inbox, never to silence."
+"""
+from __future__ import annotations
+
+import contextlib
+import copy
+import json
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable
+from uuid import UUID, uuid4
+from packages.spine.understand import pass_basis
+from packages.spine.understand.prompts import (
+    CapturedInputs, PassInputsUnavailable, capture_pass_inputs, prompts_from_capture)
+
+import psycopg
+from psycopg import pq
+
+from appeal_security_fence import enter_source_write, enter_security_admission
+from packages.spine.tenancy import (
+    TenantContextError, assert_session_tenant, tenant_transaction)
+
+from packages.spine.understand.client import (
+    ABORT_CAUSES, ERROR_CODES, CallAborted, CallResult, ProviderStreamError,
+    StreamTruncated, WireObservation)
+from packages.spine.understand.contracts import (
+    Abstained, CLAIM_TYPES, MODEL_DECLINABLE_CAUSES, U2Classification, U3Resolution,
+)
+from packages.spine.pii import addresses_a_person, assert_no_person_data
+from packages.spine.understand.prompts import (
+    campus_list, graph_release_in_force)
+from packages.spine.understand.runs import Prompt, parse_response, record_step
+from packages.spine.understand.spend import spend_ceiling_reached
+from packages.spine.understand.taxonomy import load_release, routes_to_a_team
+
+#: **"NOBODY HANDED ME ONE" IS NOT "THERE ISN'T ONE".** `None` is a real
+#: answer here — an unseeded campus, which `graph_release_in_force` gives
+#: and which U3/U8 must be SHOWN as an empty list — so a `None` default
+#: could not tell a caller who said "no release" from a caller who said
+#: nothing. This sentinel can.
+_READ_THE_GRAPH_RELEASE = object()
+
+#: §5.1: "every threshold is a Registry value proposed at eval-set
+#: birth". **TWO KINDS LIVE HERE AND A DOOR WAS RIGHT THAT CALLING THEM
+#: ALL "Registry seeds" WAS FLATTERY.** `hard_timeout_seconds` is
+#: QUOTED FROM THE LAW — §5.1 names 30s in its own text.
+#: `first_progress_seconds` was law-quoted 4.0 until 2026-08-26, when
+#: the founder RAISED IT TO 6.0 at the D-135 sitting on the measured
+#: DAG-shaped distribution (probe record
+#: `evals/records/dag-probe-2026-08-26-023438.json`: p50 759 ms · p90
+#: 1,640 ms · max 4,371 ms, the max in the parallel round; the three
+#: tranche stops starved at 4.0 at a worse hour) — **the §5.1 sentence
+#: still says 4s and its alignment is OWED BY HIS HAND; this comment is
+#: the disclosed drift window, and the fix_plan D-135 banner carries
+#: it.** Everything marked INVENTED below is a number I
+#: chose to make the code runnable; it is a placeholder wearing a seed's
+#: clothes until the Registry exists, and it is labelled so nobody reads
+#: a ratified threshold where none was ever proposed.
+BUDGETS = {
+    "first_progress_seconds": 6.0,  # FOUNDER-RATIFIED 2026-08-26 (D-135);
+                                    # §5.1 alignment owed by his hand
+    #: DERIVED FROM RATIFIED AC-5 (D-135, the D-082 docket's per-card
+    #: deadline, founder-ruled 2026-08-26): the floor is "raw report
+    #: reaches the operator ≤ 5 s with the model down"; this is that
+    #: floor minus margin for landing overhead and CI jitter (measured
+    #: overhead ~0.06 s locally; shard machines are slower). The CARD's
+    #: budget, not a step's: at its expiry the card LANDS
+    #: `triage_review` (operator-visible, AC-5 kept) and — since D-137
+    #: ruling 1 — the pass RUNS ON to its own budgets; the mind's
+    #: verdict seals on arrival as enrichment on the landed card.
+    "card_landing_seconds": 4.5,
+    #: LAW-QUOTED (§5.1). THE BACKSTOP, and the ROUND's bound — not an
+    #: extra 30s stacked on top of the first-progress wait, which is how
+    #: it reached 34s against a law that says 30.
+    "hard_timeout_seconds": 30.0,
+    #: INVENTED. §5.1's table says "`unknown` or LOW CONFIDENCE →
+    #: triage_review" and names no number. Routing to a person is the
+    #: fail-safe direction, so an over-tight value costs an operator's
+    #: attention rather than a reporter's safety.
+    "min_confidence": 0.4,
+    #: INVENTED. §5.1's U3 gate is "ambiguity above threshold → operator
+    #: disambiguation; **never a guessed entity**" — a function of the
+    #: top-1/top-2 gap, which `contracts.py` says in its own docstring
+    #: "cannot be computed from the claim's single confidence".
+    "min_candidate_gap": 0.15,
+}
+
+#: Four INVENTED, one FOUNDER-RATIFIED — §5.1 mandates a "rolling
+#: error + latency window" and names no numbers for it; the latency
+#: threshold below carries his word since the window-hour sitting.
+BREAKER = {
+    "window": 10,
+    "error_rate_to_open": 0.5,
+    #: A REAL SAMPLE FLOOR. At the old floor of two, one error was
+    #: exactly 50%, so the SECOND call opened the circuit whatever it
+    #: said, and one transient 503 cost a card its work-order packet,
+    #: its clarify draft and its impact hypothesis.
+    "min_samples": 4,
+    "open_seconds": 30.0,
+    #: §5.1's OWN WORDS ARE "a provider health state (rolling error +
+    #: latency window) opens the circuit" — and until Movement 4 the
+    #: latency half was recorded on every outcome and read by NOTHING
+    #: (the reckoning's economist: a provider serving every call
+    #: successfully but glacially never opened the circuit and burned
+    #: 3-4x spend with no operator signal). A call slower than this
+    #: threshold counts toward opening exactly as an error does, over the
+    #: same window, floor and rate. 20s was INVENTED-DISCLOSED at M4 and
+    #: is **FOUNDER-RATIFIED since 2026-08-28** (the window-hour sitting,
+    #: in council: "Ratify 20 s" — the ruling's own words, committed in
+    #: `evals/records/door-wh1-the-window-hour-2026-08-28.md` — between
+    #: the measured healthy and degraded bands). The checkable ground (the M4 door re-cited this;
+    #: the first cut said "D-137 measurements", whose record carries no
+    #: latency figures): `evals/records/the-62-2026-08-25-fire2-airuns.csv`
+    #: measures a healthy completion at 8,845 ms and a degraded one at
+    #: 18,450 ms, and fix_plan's D-137 section records router TTFT swings
+    #: to 21-23 s. The 30s hard cap is the per-call backstop §5.1 says
+    #: must never be the detection mechanism.
+    "latency_to_open_ms": 20000.0,
+    #: THE PROBE LEASE. A half-open probe (`DbProviderHealth.admit`) marks
+    #: `probing=true` before the wire call; only `record`/`release_probe`
+    #: clear it. If the process that took the probe DIES mid-call (deploy,
+    #: OOM, SIGKILL) or throws before it reports, `probing` was stranded
+    #: DURABLY and every later `admit` refused forever — Understand dark
+    #: fleet-wide until a human ran manual SQL (the reckoning's OPERATOR
+    #: HIGH). A probe legitimately holds the token for AT MOST one U-step
+    #: wire call, bounded by the 30s hard budget; a probe older than this
+    #: lease is a dead holder, so `admit` re-takes it and the latch
+    #: self-heals. 120s = 4x the hard cap: no live call runs that long.
+    "probe_lease_seconds": 120.0,
+}
+
+#: §5.1's DAG, as data.
+ROUNDS: tuple[tuple[str, ...], ...] = (
+    ("u1",), ("u2", "u3", "u4", "u5"), ("u6", "u7", "u8"))
+
+#: **THE STEPS THE SYSTEM CANNOT ASK — so it does not pay to ask them.**
+#: Founder ruling C5-5 (`A40-PROMPT-RAT 2026-08-14`), on U5: *"There is no
+#: pgvector search, no episodic store, no rule keys — so the step abstains
+#: structurally with an honest seal ('no candidate list was available') and
+#: costs NOTHING, rather than paying for a model call on a question the
+#: system cannot ask. It turns on when recall lands."*
+#:
+#: MEASURED at this tip, not assumed: §5.1 gives U5 *"pgvector recall over
+#: episodic store + rule keys (asset+type+window)"*, and `db/migrations/`
+#: contains no vector column, no extension, no episodic store and no
+#: rule-key path — nothing anywhere in the repo can hand U5 a candidate to
+#: compare against. The step was still dispatched, and the only lawful
+#: answer it could ever return was an empty list it had not been given the
+#: means to fill.
+#:
+#: **A SET OF STEPS, NOT A BOOLEAN, AND THAT IS THE POINT.** A
+#: `RECALL_EXISTS = False` flag can be flipped by a hand that has not built
+#: anything; membership here is removed only by naming the step, and the
+#: day recall lands the change is deleting `"u5"` — one edit, no half
+#: state. A `recall=` seam on `run_pipeline` was measured and REFUSED: it
+#: has zero producers, its shape would be invented rather than ruled, and
+#: it would put a SECOND source of truth beside the prompt builder, which
+#: is the only thing that can actually paste candidates in front of a
+#: model. **What makes this un-rottable is not the constant but the pin**:
+#: `test_pipeline` scans `db/` for a recall producer and REDS the day one
+#: appears, naming this line. The switch cannot silently stay dark.
+STEPS_WITHOUT_AN_INPUT: frozenset[str] = frozenset({"u5"})
+
+#: The machine token the structural skip seals. **`failure_kind` AND NOT A
+#: NEW `cause` — AND THAT PAIR IS NOW RULED SUFFICIENT, NOT RESIDUE.**
+#:
+#: Founder ruling **P-4**, `A40-PROMPT-RAT 2026-08-15`: the structural-skip
+#: pair (`not_dispatched` + `no_recall_producer`) is RULED SUFFICIENT and is
+#: pinned here as a RULING rather than as an owed word. No tenth `cause` is
+#: minted. The sheet framed both shapes and he took this one, so what stood
+#: here as *"flagged, not invented"* is now settled.
+#:
+#: The reasoning that earned it, kept because it is what the ruling ratified:
+#: none of the ten causes means "we chose not to ask". `not_dispatched` is
+#: the nearest — it says the step never left this process, it never feeds the
+#: breaker, and it is honest that the failure is OURS and not the wire's —
+#: but its own docstring says the only way to reach it is the OS refusing a
+#: thread, so it carries the smell of a failure. `failure_kind` is by
+#: construction "a word this repo chose", a model may never write one
+#: (`parse_response` refuses that), and it SURVIVES the seal — so the
+#: unerasable row is unambiguous today about which of the two
+#: `not_dispatched` means.
+#:
+#: **WHAT THE RULING KEEPS, STATED SO IT IS NOT DISCOVERED LATER:** the
+#: readers carry the discrimination. `_structurally_skipped` is consulted at
+#: three call sites in this file, and `card_triage_signals` matches
+#: `not_dispatched` inside §5.1a(iv)'s outage set — the exclusion the pair
+#: needs. A minted word would have collapsed those into the vocabulary; his
+#: ruling is that the exclusions are the acceptable price of not minting one.
+NO_INPUT_KIND = "no_recall_producer"
+#: His own sentence for the seal, from the ruling.
+NO_INPUT_DETAIL = "no candidate list was available"
+
+#: ONE DAEMON THREAD PER STEP. **NO POOL — and the pool is what two
+#: doors kept finding harm in.**
+#:
+#: It was a shared process-wide executor of 8: rounds of four meant two
+#: concurrent cards saturated it, and four cards against a provider
+#: answering in 50ms got ZERO of eight calls through while the shared
+#: circuit opened against a provider that was fine. Cured to one
+#: executor per card — and a door then measured the cure's own claim
+#: false at the exact numbers the commit cited: `shutdown(wait=False,
+#: cancel_futures=True)` cancels QUEUED futures only, and
+#: `ThreadPoolExecutor`'s workers are non-daemon, so
+#: `threading._register_atexit` joins them at interpreter shutdown. A
+#: card freed in 0.53s still held the PROCESS for 20.27s — a restart
+#: that hangs during exactly the outage the breaker exists to survive.
+#:
+#: A pool was never the right primitive here. Its queue is what
+#: manufactures head-of-line blocking, and its non-daemon threads are
+#: what own the exit. A daemon thread per step has neither: nothing is
+#: ever queued behind anything, and the interpreter never waits. This is
+#: also less code than the pool it replaces.
+#:
+#: WHAT IT COSTS, named rather than hidden: a hung call leaks its thread
+#: for the life of the process. The 30s backstop bounds OUR WAIT, never
+#: the thread — only a socket deadline inside the client can do that,
+#: and that belongs to the client seam. Docketed.
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _Completion:
+    """One owned, transient completion; not a durable attempt receipt.
+
+    JSON bytes prevent a returned dict/list or exception from changing after
+    publication. Wire identities remain untrusted and transient. Current
+    qualification, protected persistence and late-event handling are separate.
+    """
+    done_at: float
+    output_bytes: bytes | None
+    output_kind: str
+    error: str | None
+    abort_cause: str | None
+    error_code: str | None
+    tokens_in: int | None
+    tokens_out: int | None
+    model_served: str | None
+    prompt_chars: int
+    answer_chars: int
+    frame_count: int
+    observation: Any = None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _Settled:
+    completion: _Completion | None
+    cause: str | None
+    latency_ms: int
+    prompt_chars: int
+    dispatched: bool
+
+
+@dataclass(repr=False)
+class _Slot:
+    """Mutable communication state; completed and settled values never mutate."""
+    started: float
+    dispatched: threading.Event = field(default_factory=threading.Event)
+    done: threading.Event = field(default_factory=threading.Event)
+    progress_at: float | None = None
+    last_progress_at: float | None = None
+    prompt_chars: int = 0
+    completion: _Completion | None = None
+    settled: _Settled | None = None
+    lock: Any = field(default_factory=threading.Lock, repr=False)
+
+
+_MAX_OWNED_OUTPUT_BYTES = 8 * 1024 * 1024  # Existing transport's total byte ceiling.
+
+
+def _prompt_char_count(prompt) -> int:
+    if isinstance(prompt, Prompt):
+        return len(prompt.system) + len(prompt.user)
+    return len(prompt) if isinstance(prompt, str) else 0
+
+
+def _own_output(step: str, output) -> tuple[str, bytes | None]:
+    kind = "abstained" if isinstance(output, Abstained) else "json"
+    value = (output.model_dump(mode="json")
+             if kind == "abstained" or type(output) is CLAIM_TYPES.get(step) else output)
+    try:
+        encoded = json.dumps(value, ensure_ascii=True, allow_nan=False,
+                             separators=(",", ":")).encode("ascii")
+    except (ValueError, TypeError, RecursionError, OverflowError):
+        return "invalid", None
+    if len(encoded) > _MAX_OWNED_OUTPUT_BYTES:
+        return "invalid", None
+    return kind, encoded
+
+
+def _observed_tokens(value) -> int | None:
+    return value if type(value) is int and 0 <= value <= 2**63 - 1 else None
+
+
+def _spawn(call, step: str, prompt: str, slot: _Slot) -> None:
+    threading.Thread(target=_run_step, args=(call, step, prompt, slot),
+                     name=f"u-step-{step}", daemon=True).start()
+
+
+def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
+    prompt_chars = _prompt_char_count(prompt)
+    with slot.lock:
+        slot.prompt_chars = prompt_chars
+        slot.dispatched.set()
+
+    def on_progress() -> None:
+        now = time.monotonic()
+        with slot.lock:
+            if slot.progress_at is None:
+                slot.progress_at = now
+            slot.last_progress_at = now
+
+    kind, encoded = "invalid", None
+    error = abort_cause = error_code = None
+    tokens_in = tokens_out = model_served = None
+    observation = None
+    answer_chars = frame_count = 0
+    try:
+        result = call(step, prompt, on_progress)
+        if isinstance(result, CallResult):
+            kind, encoded = _own_output(step, result.output)
+            tokens_in = _observed_tokens(result.tokens_in)
+            tokens_out = _observed_tokens(result.tokens_out)
+            model_served = result.model_served if type(result.model_served) is str else None
+            observation = getattr(result, "observation", None)
+        else:
+            kind, encoded = _own_output(step, result)
+    except BaseException as exc:  # Snapshot facts; retain no exception or traceback.
+        observation = getattr(exc, "observation", None)
+        if isinstance(exc, CallAborted):
+            error = "aborted"
+            abort_cause = exc.cause if type(exc.cause) is str and exc.cause in ABORT_CAUSES else None
+        elif isinstance(exc, ProviderStreamError):
+            error = "provider_error"
+            error_code = exc.kind if type(exc.kind) is str and exc.kind in ERROR_CODES else "other_provider_error"
+        elif isinstance(exc, StreamTruncated):
+            error = "truncated"
+        else:
+            error = "transport_error"
+    finally:
+        # Only the real adapter's immutable type is admitted. A bare legacy
+        # fixture never gets observation authority from an arbitrary attribute.
+        if type(observation) is WireObservation:
+            facts = observation.facts
+            tokens_in, tokens_out = facts.tokens_in, facts.tokens_out
+            answer_chars, frame_count = facts.answer_chars, facts.frame_count
+        else:
+            observation = None
+        completed = _Completion(time.monotonic(), encoded, kind, error,
+            abort_cause, error_code, tokens_in, tokens_out, model_served,
+            prompt_chars, answer_chars, frame_count, observation)
+        with slot.lock:
+            slot.completion = completed
+            slot.done.set()
+
+
+def _settle_slot(slot: _Slot, expired: str | None) -> _Settled:
+    with slot.lock:
+        if slot.settled is not None:
+            raise RuntimeError("This in-memory outcome was already collected.")
+        completed = slot.completion
+        # A completion visible only after timeout selection belongs to a later
+        # observation. It cannot lend usage/identity to that selected outcome.
+        if expired is not None:
+            completed = None
+        ended = time.monotonic() if completed is None else completed.done_at
+        settled = _Settled(completed, expired,
+            max(0, int((ended - slot.started) * 1000)), slot.prompt_chars,
+            slot.dispatched.is_set())
+        slot.settled = settled
+        return settled
+
+
+def _settled_metering(slot: _Slot) -> tuple[str | None, int | None, int | None, bool]:
+    """Legacy row projection from one settled snapshot; no late field rereads.
+
+    Each missing token count is estimated separately. The legacy row has only
+    one aggregate estimated flag; detailed per-field provenance still requires
+    the durable attempt receipt. Wire identity is not qualification evidence.
+    """
+    with slot.lock:
+        settled = slot.settled
+    if settled is None:
+        raise RuntimeError("Metering requires the collected outcome.")
+    completed = settled.completion
+    served = completed.model_served if completed is not None else None
+    tin = completed.tokens_in if completed is not None else None
+    tout = completed.tokens_out if completed is not None else None
+    estimated = False
+    if settled.dispatched:
+        if tin is None:
+            tin, estimated = max(1, settled.prompt_chars // 4), True
+        if tout is None:
+            tout = (completed.answer_chars if completed is not None else 0) // 4
+            estimated = True
+    return served, tin, tout, estimated
+
+
+@dataclass
+class ProviderHealth:
+    """The circuit. Opens AHEAD of per-step timeouts, never because of them.
+
+    **THE WINDOW IS EVALUATED ON EVERY RECORD, WHATEVER THAT RECORD
+    SAYS** — and the previous version of this docstring claimed the
+    opposite in bold ("A SUCCESS MAY NEVER OPEN IT"), which was false.
+    There is no such guard and there should not be: three errors then
+    one success is a window that is 75% bad, and a breaker that stayed
+    shut because the most recent call happened to succeed would be
+    reading noise instead of a rate. A door caught the claim, and it had
+    also reached the commit message. **What actually protects a healthy
+    provider is the SAMPLE FLOOR**, and only that: at the old floor of
+    two, a single error was already 50% and the next call opened the
+    circuit whatever it said.
+
+    **RECOVERY CLOSES IT** — that part was true and is witnessed.
+
+    Two readers, two methods, and the split is the P0 a door found. The
+    first version made `is_open` a MUTATING property that took the
+    half-open probe token, so any caller who read it without recording
+    an outcome latched `probing` True forever — after which every step
+    skipped, so `record` was never called again, so nothing could ever
+    clear it. §5.1a(iv) *names* such a reader: the intake surface that
+    "elevates the 911 line to a prominent interstitial" under an open
+    breaker. That reader would have got the wrong answer AND killed
+    Understand permanently. `is_open` is now a pure read; `admit` is the
+    verb that spends the token.
+
+    Latency is part of the law's window ("rolling error + latency") and
+    is recorded here rather than quoted and dropped.
+    """
+
+    outcomes: list[tuple[bool, int | None]] = field(default_factory=list)
+    opened_at: float | None = None
+    probing: bool = False
+    clock: Callable[[], float] = time.monotonic
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def record(self, ok: bool, latency_ms: int | None = None) -> None:
+        with self._lock:
+            self.outcomes.append((ok, latency_ms))
+            # A floor ABOVE the window can never be reached, because the
+            # trim caps the list at the window — 11 against 10 measured
+            # 500 consecutive failures with the circuit still shut. Both
+            # are ratifiable seeds, so the pair has to be safe for any
+            # values the Registry hands down — INCLUDING zero. `window =
+            # 0` used to skip the trim AND the clamp, so `outcomes` grew
+            # without bound in a long-lived process and the "rolling"
+            # rate quietly became an all-time one, which a provider that
+            # started badly could never recover from. A window of zero
+            # is not a rolling window; it is a missing one, so it reads
+            # as one sample.
+            window = max(1, BREAKER["window"])
+            del self.outcomes[:-window]
+            self.probing = False
+            if len(self.outcomes) < min(BREAKER["min_samples"], window):
+                return
+            # §5.1's OWN WORDS: "rolling error + LATENCY window" — a call
+            # slower than the threshold counts toward opening exactly as
+            # an error does. The latencies were recorded on every outcome
+            # and read by NOTHING until Movement 4 (the reckoning's
+            # economist: a glacial-but-successful provider never opened
+            # the circuit and burned 3-4x spend with no signal).
+            slow_ms = BREAKER["latency_to_open_ms"]
+            rate = (sum(1 for o, lat in self.outcomes
+                        if not o or (lat is not None and lat >= slow_ms))
+                    / len(self.outcomes))
+            if rate >= BREAKER["error_rate_to_open"]:
+                # RE-STAMPED, NOT SET-ONCE. Guarding this with `if
+                # opened_at is None` meant the open window elapsed
+                # exactly once per outage: after that every card paid a
+                # full first-progress budget against a provider already
+                # known dead, and ten probes went through in 10ms.
+                # §5.1's "skipped immediately" died 30s into any outage.
+                self.opened_at = self.clock()
+            else:
+                # RECOVERY CLOSES IT. A circuit only the wall clock can
+                # close is an outage the system inflicts on itself.
+                self.opened_at = None
+
+    @property
+    def is_open(self) -> bool:
+        """PURE. The answer §5.1a(iv)'s intake surface reads."""
+        with self._lock:
+            return self.opened_at is not None
+
+    def admit(self) -> tuple[bool, bool]:
+        """`(may this step go, did it spend the half-open probe)`.
+
+        **MUTATES** — which is why it is a verb, not a property, and why
+        it reports whether it spent the token: only the step that TOOK a
+        probe may give it back. A door showed an unowned
+        `release_probe()` handing a second card's token away, so two
+        probes crossed a circuit that admits exactly one.
+        """
+        with self._lock:
+            if self.opened_at is None:
+                return True, False
+            if self.clock() - self.opened_at < BREAKER["open_seconds"]:
+                return False, False
+            # HALF-OPEN: exactly ONE probe goes through. Letting a whole
+            # round through would stampede a provider that is probably
+            # still dead.
+            if self.probing:
+                return False, False
+            self.probing = True
+            return True, True
+
+    def release_probe(self) -> None:
+        """Give back a token that was never spent ON THE WIRE.
+
+        A `not_dispatched` step must not feed the breaker, so it never
+        calls `record` — and `record` is what clears `probing`. Call it
+        ONLY from the step whose `admit()` reported spending the probe.
+        """
+        with self._lock:
+            self.probing = False
+
+
+def _ms(started: float) -> int:
+    return int((time.monotonic() - started) * 1000)
+
+
+def _wait_alive(slot: _Slot, round_started: float,
+                hard_deadline: float,
+                wait_until: float | None = None) -> str | None:
+    """Wait for one step, RE-ARMING the window each time the provider
+    proves it is still alive. Returns the budget that expired, or None
+    if the call completed.
+
+    **A FIRST-PROGRESS BUDGET CANNOT BOUND A PROVIDER THAT MAKES FIRST
+    PROGRESS.** This tested progress ONCE, against a deadline armed at
+    the round's start; a provider that emitted a single token at 0.3s
+    satisfied it and was then carried to the 30s backstop. An arbiter
+    measured 30.06s end to end with the sealed cause reading
+    `hard_timeout` — §5.1 says that backstop is "the per-call backstop,
+    **never the detection mechanism**", and here it had become the only
+    one, at the layer AC-5 is timed against.
+
+    `client.py`'s `_deadline` already carried the right law — a
+    resetting liveness window, `last_progress + first_progress`, capped
+    by hard — with its own witness. **The hole was in the runner's belt,
+    unreachable through the real streaming client and reachable through
+    every other `call` implementation that exists.** This is that
+    semantic, ported to the layer that was missing it.
+
+    **ANY progress since the last anchor re-arms; the HARD CAP is what
+    bounds total time.** The first version also required the progress to
+    have landed at-or-before the deadline it had armed — which read
+    correctly and RACED: progress posted in the gap between the wait
+    expiring and this line reading the timestamp was judged late, the
+    anchor froze, and a provider that was visibly still alive ended as
+    `first_progress`. A dribbling witness caught it on its first run.
+
+    **The door's property survives the relaxation, which is the only
+    reason it is safe to make.** A first token at 20s against a 4s
+    budget is still late: at the 4s deadline `last_progress_at` is
+    None, so nothing re-arms and the call ends `first_progress`. What
+    the `<= deadline` clause actually policed was not lateness but the
+    scheduler's jitter.
+    """
+    anchor = round_started
+    while True:
+        live = anchor + BUDGETS["first_progress_seconds"]
+        deadline = min(live, hard_deadline)
+        if wait_until is not None:
+            deadline = min(deadline, wait_until)
+        if slot.done.wait(max(0.0, deadline - time.monotonic())):
+            with slot.lock:
+                completed = slot.completion
+            if completed is None:
+                raise RuntimeError("Completion notification has no snapshot.")
+            # A sibling can be collected after another step's wait/health I/O.
+            # Its ready flag cannot retroactively waive the actual hard cap.
+            if completed.done_at > hard_deadline:
+                return "hard_timeout"
+            return None
+        # **THE CARD'S PROMISE OUTRANKS A LIVE PROVIDER** (D-135, the
+        # D-082 per-card deadline). Checked BEFORE the re-arm: a
+        # provider dribbling progress at 4.4s is alive, and AC-5's
+        # operator still must see the card at 5 — the pass abandons the
+        # wait and the row says whose law ended it.
+        if wait_until is not None and time.monotonic() >= wait_until:
+            return "card_deadline"
+        with slot.lock:
+            seen = slot.last_progress_at
+        if seen is not None and seen > anchor:
+            anchor = seen                    # it proved it is alive; re-arm
+            continue
+        # The TOTAL cap always wins; within it, silence is the failure.
+        return "hard_timeout" if live >= hard_deadline else "first_progress"
+
+
+def _await_round(pending: dict, health: ProviderHealth,
+                 round_started: float, leaves: dict[str, bool],
+                 wait_until: float | None = None) -> tuple[dict, dict]:
+    """Await a whole round against ONE shared deadline. Never per-step.
+
+    **THE BUDGET IS JUDGED ON A TIMESTAMP, NOT ON A FLAG.** This asked
+    `progressed.wait(deadline - now)`, and an `Event` already set
+    returns True instantly — so lateness was never measured, only
+    "is it set by the time the collect loop reaches this step". An
+    earlier step holding the loop granted its siblings unlimited slack:
+    a door measured five of eight steps whose first token arrived at 20s
+    against a 4s budget all ACCEPTED, the card taking 75.1s against
+    §8.1's 60s ceiling, and the sealed record showing a clean eight-step
+    completion with no degradation and no cause. §5.1 says the 30s
+    backstop is "never the detection mechanism"; it had become the only
+    one.
+
+    **AND A CALL THAT ANSWERED IS AN ANSWER.** Waiting only on progress
+    sealed `first_progress` with a fabricated ~4000ms latency for a
+    client that raised `ConnectionRefusedError` at 0ms — the exception
+    destroyed unread — and for a non-streaming client that returned a
+    lawful claim in 10ms. Every ordinary provider failure (refused, 401,
+    429, 500, DNS) took that path, so `refusal` was reachable only if
+    the provider emitted a token and THEN failed. Completion inside the
+    budget counts as progress, which is what makes the row true.
+    """
+    hard_deadline = round_started + BUDGETS["hard_timeout_seconds"]
+    out: dict[str, tuple[Any, int | None]] = {}
+    #: Steps still on the wire when the CARD deadline arrived (D-135;
+    #: re-scoped by D-137's two-phase landing): they are NOT abandoned —
+    #: the caller lands the card and RE-AWAITS them under their own
+    #: budgets, so each records to the breaker exactly ONCE, at its own
+    #: resolution. (D-135's sentinel-time silence-record is retired with
+    #: the abandonment: it double-sampled a hung slot — once at the
+    #: sentinel, once at its own expiry — a witness caught the pair. The
+    #: probe-holder latch its door feared cannot form either: the holder
+    #: resolves in the re-await and records normally.)
+    abandoned: dict[str, Any] = {}
+    for step, slot in pending.items():
+        expired = _wait_alive(slot, round_started, hard_deadline,
+                              wait_until=wait_until)
+        if expired == "card_deadline":
+            abandoned[step] = slot
+            continue
+        settled = _settle_slot(slot, expired)
+        completed, latency = settled.completion, settled.latency_ms
+        if settled.cause is not None:
+            parsed = Abstained(cause=settled.cause)
+        elif completed is None:
+            raise RuntimeError("A completed step has no owned snapshot.")
+        elif completed.error == "aborted":
+            parsed = Abstained(cause=completed.abort_cause or "transport_error")
+        elif completed.error == "provider_error":
+            parsed = Abstained(cause="transport_error", failure_kind=completed.error_code)
+        elif completed.error == "truncated":
+            parsed = Abstained(cause="transport_error", failure_kind="truncated",
+                detail=f"truncated after {completed.frame_count} frame(s)")
+        elif completed.error is not None:
+            parsed = Abstained(cause="transport_error")
+        elif (completed.observation is not None
+              and completed.observation.facts.refusal_signals):
+            parsed = Abstained(cause="refusal")
+        elif completed.output_kind == "invalid":
+            parsed = Abstained(cause="invalid_output")
+        else:
+            owned = json.loads(completed.output_bytes)
+            if completed.output_kind == "abstained":
+                owned = Abstained.model_validate(owned)
+            parsed = parse_response(step, owned, leaves)
+        answered = (not isinstance(parsed, Abstained)
+                    or parsed.cause in MODEL_DECLINABLE_CAUSES)
+        health.record(answered, latency)
+        out[step] = (parsed, latency)
+    return out, abandoned
+
+
+def _structurally_skipped(claim) -> bool:
+    """A step that was never asked because the system cannot ask it —
+    told apart from a step that was asked and failed.
+
+    **THE PAIR, NEVER THE CAUSE ALONE.** A real `not_dispatched` (the OS
+    refused the thread) is an outage-class failure: it belongs in
+    `degraded`, in the pipeline's `cause` list, and it must pull a human
+    onto the card. A structural skip is none of those, and reading the
+    cause alone would have swallowed the real one with it.
+    """
+    return (isinstance(claim, Abstained)
+            and claim.cause == "not_dispatched"
+            and claim.failure_kind == NO_INPUT_KIND)
+
+
+def _needs_an_operator(claims: dict, leaves: dict[str, bool]) -> bool:
+    """§5.1's routing rules, beyond abstention.
+
+    The first version routed only on abstention, so a card whose U2 said
+    `unknown`, whose U3 said `no_match`, or whose every step was 1%
+    confident came back `continue` — reaching no operator at all.
+
+    **THEN IT APPLIED A RULE THE LAW DOES NOT HAVE AND SKIPPED THE ONE
+    IT DOES.** §5.1 gives the low-confidence gate to U2 alone; the sweep
+    over every claim meant a hedged U5 duplicate guess or a cautious U8
+    radius hypothesis pulled an operator onto a card nothing was wrong
+    with — and an inbox that cries wolf is how the real card gets
+    missed. Meanwhile §5.1's one NAMED U3 gate — "ambiguity above
+    threshold → operator disambiguation task; **never a guessed
+    entity**" — was not implemented at all: two candidates at 0.51 and
+    0.50 sailed through as `continue`. `contracts.py` says in its own
+    docstring that this gate "cannot be computed from the claim's single
+    confidence", which is exactly what this function was doing.
+    """
+    for c in claims.values():
+        if isinstance(c, Abstained):
+            # **A STEP NOBODY ASKED IS NOT A STEP THAT FAILED** (C5-5).
+            # Without this line U5's structural skip would route EVERY
+            # card in the system to `triage_review` forever — the model
+            # answering perfectly, the queue filling with cards nothing
+            # is wrong with, and the §5.1a floor's inbox crying wolf on
+            # every report. A REAL abstention still returns True on the
+            # very next line; only the never-asked one is passed over.
+            if _structurally_skipped(c):
+                continue
+            return True
+        if isinstance(c, U2Classification):
+            # ASKED OF THE RELEASE, not quoted from it. This read
+            # `c.leaf == "unknown"` — a vocabulary hardcoded one file
+            # after `contracts.py` had explicitly refused to hardcode it,
+            # and deciding whether a card reaches a person. Taxonomy law
+            # 3 says why `routing` is the column to ask: "owner is
+            # downstream — the graph routes the class". A class the
+            # graph cannot route has to reach somebody.
+            if (not routes_to_a_team(leaves, c.leaf)
+                    or c.confidence < BUDGETS["min_confidence"]):
+                return True
+        if isinstance(c, U3Resolution) and _ambiguous(c):
+            return True
+    return False
+
+
+def _ambiguous(u3: U3Resolution) -> bool:
+    """§5.1's U3 gate, computed from the RANKED candidates.
+
+    `no_match` is the honest declination and routes. So does an EMPTY
+    candidate list without `no_match`: a step that resolved nothing and
+    would not say so is the "guessed entity" case read from the other
+    side. Otherwise the gate is the top-1/top-2 gap.
+    """
+    if u3.no_match or not u3.candidates:
+        return True
+    ranked = sorted(u3.candidates, key=lambda c: c.rank)
+    if len(ranked) == 1:
+        return False
+    return (ranked[0].score - ranked[1].score) < BUDGETS["min_candidate_gap"]
+
+
+def _may_be_in_danger(claims: dict) -> bool:
+    """C5-6's *"the person may be in danger"*, resolved from the claims
+    U6's round ACTUALLY has — three ratified contract fields, no fourth
+    predicate invented.
+
+    **WHAT IT DECIDES CHANGED ON 2026-08-20; WHAT IT MEANS DID NOT**
+    (council 6 ruling 1 + `A46-RAT 2026-08-20`). It used to decide
+    whether U6's whole step was refused. It now decides whether the
+    pass seals `clarify_responder_only` — the record's statement that
+    the drafted question is the RESPONDER's and may never go back to the
+    reporter. Every word below about WHERE THE LINE IS still governs,
+    which is why the predicate is untouched: the danger set is the same
+    set, and the argument for its edges is the same argument. Read the
+    paragraphs about "silencing the clarify question" as the history
+    they are — nothing is silenced now.
+
+    U6 runs in round 3, so by the time it answers the card carries U1
+    (round 1, or the pass would have gated) and U2·U3·U4·U5 (round 2).
+    Exactly three of those fields are about danger, and each is quoted
+    from the contract that defines it:
+
+    * **`U1.emergency_like`** — `contracts.U1Relevance`: *"recall-biased
+      toward 911 by §5.1a's floor"*. This IS the "someone is in danger
+      now" determination; nothing else in the DAG is.
+    * **`U4.urgency in {urgent, critical}`** — the ratified enum's top
+      two bands. `critical` is someone in danger or cut off from where
+      they must be, now; `urgent` is someone being harmed today —
+      cannot get in, **cannot get out**. A stairwell is `urgent` before
+      it is anything else.
+
+    `urgency == "elevated"` is deliberately OUT: the enum's own meaning
+    is "degrading someone's day and will get worse if it waits", which
+    is not danger, and taking it would silence the clarify question on
+    the ordinary majority of cards.
+
+    **`U4.safety_adjacent` WAS IN THIS PREDICATE AND THE GOLDEN CASE
+    THREW IT OUT.** It reads *"a person's safety is anywhere NEAR
+    this"*, its own ratified instruction is *"lean toward true … when
+    you cannot tell, mark it true"*, and it exists to answer a
+    DIFFERENT question — Q-38's carve-out, whether a notice may override
+    a member's routine opt-out. Taking it as danger looked defensible
+    on the words ("may" is a doubt word) and was measured false in one
+    run: `golden/aspen_elevator.json` is a stopped lift with a person
+    in a wheelchair waiting, `safety_adjacent: true`, `urgency:
+    elevated` — and it refused *"How long has the elevator been out?"*,
+    which is a kind and useful question to a person who is not in a
+    stairwell at all. The committed case routed `triage_review` against
+    an expected `continue`. A predicate that silences the ratified
+    clarify voice on most of the board is not the ruling; it is the
+    ruling over-read. The line is danger, not proximity to safety.
+
+    **AN ABSTAINED U4 READS AS "NOT DANGER", AND THAT IS A RULING NOW —
+    NOT A RESIDUE.** Founder ruling **P-3**, `A40-PROMPT-RAT 2026-08-15`:
+    the reading stays NARROW. `getattr` yields False for a step that
+    never answered, so a pass whose U4 failed still permits a drafted
+    question, and that is the settled behaviour rather than an unclosed
+    fork.
+
+    **WHY THE WIDE READING WAS REFUSED, in his own terms.** It would
+    silence the clarify question on EVERY degraded pass — a behaviour
+    nobody ruled, costing the reporter a useful question on exactly the
+    cards where the machine is already weakest. The exposure of the
+    narrow reading is bounded and measured: U1 abstaining gates the pass
+    before U6 runs at all, so the only reachable case is U4 abstaining,
+    which already marks the pass degraded and routes the card to a named
+    human who sees the drafted question before it is ever approved.
+
+    **AND THE `person_implicating` PRECEDENT IS NOT THE SAME SHAPE**,
+    which is why it does not govern here. There, `None` decides a SHIELD
+    with no human in the loop, so it must fail safe on its own; here a
+    named human approves every clarify send, and the fail-safe is the
+    person, not the predicate.
+    """
+    u1, u4 = claims.get("u1"), claims.get("u4")
+    return bool(getattr(u1, "emergency_like", False)
+                or getattr(u4, "urgency", None) in ("urgent", "critical"))
+
+
+def _no_question_when_they_may_be_in_danger(claims: dict) -> bool:
+    """**THE SUCCESSION, AND THE OLD RULING IS KEPT WHOLE AS HISTORY.**
+
+    *THE RULING THIS SEAM WAS BUILT FOR (C5-6, `A40-PROMPT-RAT
+    2026-08-14`), verbatim:* **"one question or none; and `null` — ask
+    nothing — when the person may be in danger. A clarifying question is
+    the wrong act for someone in a stairwell."** Under it this function
+    ABSTAINED THE WHOLE U6 STEP — `invalid_output`,
+    `failure_kind="clarify_under_danger"` — whenever a `drafted_question`
+    came back on a card carrying a danger signal.
+
+    **SUPERSEDED by THE SIXTH COUNCIL's ruling 1 + `A46-RAT 2026-08-20`**
+    (vault records `1_Truth/decisions/2026-08-20-council-6-the-stop-
+    resolved.md` and `.../2026-08-20-A46-two-sentences.md`). His ratified
+    sentence, now seated in U6's prompt text: *"Always draft the single
+    most useful clarifying question for the responder's packet — even
+    when danger means it must never be sent to the reporter. The question
+    travels with the card to the human who is coming; it never goes back
+    to the person who may be in danger."*
+
+    **SO THE REFUSAL INVERTS.** A drafted question on a danger-carrying
+    card is now LAWFUL AND REQUIRED: the human walking toward a stairwell
+    should arrive knowing what to ask. Refusing the step would throw away
+    the very thing the ruling exists to produce — and it threw the
+    `missing` list away with it. What danger forbids is one specific act,
+    and it is not this layer's: **the SEND back to the reporter.**
+
+    **WHAT THIS FUNCTION DOES NOW, AND WHY IT IS A FACT AND NOT A
+    REFUSAL.** It answers one question about a finished pass — *does this
+    card carry a question that may never go back to the person who
+    reported it?* — and `_seal_pipeline` writes the answer into the
+    pass's own unerasable event as `clarify_responder_only`. The claim is
+    untouched: the machine never rewrites the mind's answer, which was
+    always this seam's own law (nulling the field would have the operator
+    reading a U6 claim that looks like the model had nothing to ask — a
+    different and false statement).
+
+    **THE NAME IS KEPT ON PURPOSE.** Four corpus cases and the
+    ratification sheet cite this function BY NAME, and under the new law
+    it still reads true — no question goes to them when they may be in
+    danger. Only the layer that enforces it moved.
+
+    **AND THE BOUNDARY IS WITNESSED WHERE IT CAN ACTUALLY BE CROSSED.**
+    No send, notify or compose path consumes `drafted_question` today —
+    measured, not assumed — and
+    `test_pipeline.test_NO_SEND_PATH_MAY_CONSUME_the_drafted_question`
+    holds that true. The day a clarify send is built, that witness reds
+    and its builder meets this law before the wire does.
+    """
+    u6 = claims.get("u6")
+    return bool(getattr(u6, "drafted_question", None)
+                and _may_be_in_danger(claims))
+
+
+def _the_graph_release_must_be_the_one_in_force(step, output, in_force):
+    """F-8's one line at the U3 seam, and it closes an UNVERIFIED ECHO.
+
+    `U3Resolution.graph_release_ref` exists because §5.1 says *"resolution
+    records the graph version used"* — and until now nothing compared it to
+    anything. The committed golden case echoed
+    `synthetic-campus-ontology/v0` (the ONTOLOGY id) while the graph
+    release in force was `meridian-ridge-graph/v0`, and every gate was
+    green: an unerasable row recording which graph a resolution was made
+    against, recording the wrong one.
+
+    **THE REFUSAL SHAPE IS THE NEIGHBOURS', NOT A NEW ONE.**
+    `parse_response` already refuses a U2 leaf outside the ratified release
+    with `invalid_output`, and `_no_question_when_they_may_be_in_danger`
+    refused a U6 answer the same way until council 6 ruling 1 inverted it
+    (`A46-RAT 2026-08-20` — the sibling now records a fact instead). Both
+    were verdicts ON THE ANSWER — not facts about the wire, the runner or
+    the budget — and both are excluded BY NAME from §5.1a(iv)'s outage
+    set, which is right here too: a model naming the wrong release is not
+    a provider outage and must not floor an LEP card.
+
+    **THE ECHOED VALUE IS NOT REPEATED INTO `detail`**, for the reason
+    `parse_response` gives when it refuses an invented leaf: those are
+    model-authored bytes and this module has nowhere shreddable to keep
+    them. The release IN FORCE is ours and is named instead, which is the
+    half an operator actually needs.
+
+    **`in_force is None` SKIPS, and that is not a hole.** An unseeded
+    campus has no graph to verify against; `spend.py`'s law for a missing
+    ceiling row is the same one — *"the absence of a rule is not a rule"*
+    — and the campus list U3 was shown was empty, so the pass reaches an
+    operator through §5.1's ambiguity gate anyway.
+    """
+    if step != "u3" or isinstance(output, Abstained) or in_force is None:
+        return output
+    if output.graph_release_ref == in_force:
+        return output
+    return Abstained(
+        cause="invalid_output", failure_kind="graph_release_mismatch",
+        detail="U3 named a graph release that is not the one in force "
+               f"({in_force!r}); a resolved entity is only meaningful "
+               "against the release it was resolved in")
+
+
+def _an_identifier_must_be_on_the_list(step, output, on_the_list):
+    """F-3's one line at the U8 AND U3 seams — the SECOND unverified echo.
+
+    His ratified U8 text (A40-PROMPT-RAT 2026-08-15) is unambiguous:
+    *"affected_entities — identifiers from the campus list given to you
+    above, copied exactly … **Never an identifier that is not on the
+    list.**"* `U8ImpactHypothesis.affected_entities` is a bare
+    `list[str]`, so until this seam existed the ruling was a WISH: a
+    model could seal `bldg-phantom` into `spine.ai_runs` — a row that
+    forbids repair — with every gate green.
+
+    **U3 CARRIES THE SAME WOUND UNDER WORDS EVEN PLAINER, AND IT IS
+    GRAVER — SO IT IS THE SAME FUNCTION, NOT A SECOND ONE.** His U3 text,
+    ratified in the same sitting: *"'entity_ref' copied CHARACTER FOR
+    CHARACTER from the list … **NEVER INVENT AN IDENTIFIER.** If the
+    report names something that is not on the list … that thing does not
+    exist for you … A wrong identifier here sends real people the wrong
+    instructions about the wrong place."* `EntityCandidate.entity_ref` is
+    a bare `str(min_length=1)`, and F-8 verified U3's RELEASE while
+    leaving U3's ENTITIES unchecked one field over. **THE ASYMMETRY RUNS
+    THE WRONG WAY:** U8's radius is bounded (nothing routes on it), but
+    `walk.py` hands U3's TOP-RANKED `entity_ref` straight to
+    `route_card`, where — `corpus_harness.phantom_entities` measured this
+    and said it in these words — a phantom "matches NO edge, finds NO
+    people … a routing exception or an empty audience". Silence, on the
+    step that decides who is told. One law, one home: the two steps
+    differ only in WHICH FIELD holds the ids, and a second function would
+    be a second place for the law to drift from itself.
+
+    **THE 17 WITNESSES THAT STOOD ON PLACES THAT DO NOT EXIST.** This arm
+    was built, driven and BACKED OUT once under E19.7, because it turns
+    **17 existing tests across `test_pipeline`, `test_taxonomy`,
+    `test_provider` and `test_walk_front`** red: their shared fixtures
+    resolved U3 to ids migration 0032 never seeded —
+    `asset-elev-aspen-2`, `building:aspen-hall`, `building:aspen-annex`,
+    and the bare placeholders `a` and `b` in two rank-ordering witnesses
+    (the seeded pair is `bldg-aspen` / `bldg-cedar`; the seeded lift is
+    `asset-elev-aspen-3`). `test_walk_front`'s own docstring called its
+    fixture *"MATCHED to the seeded campus"*; it was not, and every gate
+    was green over it for weeks. That is the corpus campaign's cured
+    defect — *"the three phantom node ids → 0032's real nodes, and NOT
+    hygiene"* — living on OUTSIDE `corpus/`, which is exactly where its
+    guards could not look. The dedicated pass that followed repaired the
+    fixtures to seeded ids and touched NO assertion: all 17 failures were
+    `route`/`degraded`/`causes` verdicts, and not one assertion had ever
+    pinned a phantom id — so nothing was loosened, deleted or skipped,
+    which is what E19.7 was holding the line for. Two of the repairs were
+    load-bearing in the other direction: `near_tie` and
+    `answers_but_declines` need U3 to ANSWER and decline to resolve, and
+    a phantom pair makes it ABSTAIN instead — green for the wrong reason,
+    witnessing nothing.
+
+    **THE LIST IS THE ONE THE MODEL WAS SHOWN, NOT "THE DATABASE".** The
+    comparison is against `prompts.campus_list` read for the same release
+    `run_pipeline` already holds for F-8, which is the same module and the
+    same reader that pastes those ids into U3's slot and U8's list — so
+    the ids the model is given and the ids the seam demands back can never
+    be two different answers (F-8's own rule, applied one step over). It is
+    also the quarantine-filtered `graph.nodes` VIEW rather than the base
+    table, so a quarantined node the model was never shown cannot be
+    smuggled back in as lawful.
+
+    **U3's RELEASE IS CHECKED FIRST, AND THE ORDER IS LOAD-BEARING.**
+    `_the_graph_release_must_be_the_one_in_force` runs one line above, so
+    a U3 that resolved against the WRONG release abstains under
+    `graph_release_mismatch` and never reaches this test. That is the
+    honest word for it: ids checked against a list built from a release
+    the model was not answering in would be a membership verdict on the
+    wrong campus.
+
+    **AND THERE IS NO `is None` SKIP HERE, WHICH IS THE ONE PLACE THIS
+    PARTS FROM F-8.** F-8 skips an unseeded campus because a missing
+    release gives it *nothing to compare against*. This has something: an
+    EMPTY list is a real answer, the model was shown it, and his text's
+    rule against it is exact — nothing is on an empty list, so the honest
+    reply is `[]`. Skipping would leave the phantom hole wide open on
+    precisely the campus least able to notice.
+
+    **SHAPE DECIDES FIRST; MEMBERSHIP DECIDES THE REST — AND THE ORDER
+    WAS THE OTHER WAY ROUND, WHICH WAS A HOLE** (the re-door's b47667c
+    F1, LIVE on main until 0111). This paragraph used to read *"an
+    address or a telephone number is refused by the membership test alone
+    — neither is on any campus list"*, and that sentence was FALSE.
+    `graph_nodes.node_id`'s only law was `^[!-~]{1,64}$` (0045), so
+    `mallory.witness@example.edu` and `+1-555-0142` were LAWFUL node ids;
+    releases are DOCUMENT-DERIVED (0032's provenance is a facilities-plan
+    PDF), so one arriving in a release is not a fantasy. Seeded in the
+    release in force, such an id renders into the U3/U8 prompts, the
+    model echoes it back as rank 1, **membership PASSES**, and the shape
+    test — running over `unknown` only — never looked at it. The pass
+    sealed `route='continue'` and a way to reach a person reached
+    `route_card` as a claim in a table that forbids repair.
+
+    So the shape is asked FIRST and of EVERY ref the model handed back.
+    **Membership cannot launder a person.** What it costs is a lawful
+    node id that happens to look like an address, and after 0111 the
+    graph refuses to hold one: its CHECK refuses `@`, the phone shape
+    family, `555-01xx` and the dialling schemes (`tel:` `sms:` `mailto:`
+    `callto:`) at the source. The two laws are written to agree, and
+    the agreement is not assumed here: this seam refuses the shape
+    whatever the graph holds, so a release that predates 0111 — or any
+    shape the CHECK's regexes miss that `pii.addresses_a_person` names —
+    is caught at the answer even when it was lawful at the source. The
+    WORD still matters —
+    `unknown_entity` reads as a resolution miss, and a record that files
+    §5.1's *"never a recipient list"* under "typo" is how nobody learns
+    the door is open.
+
+    **THE FICTIONAL EXEMPTION IS DELIBERATELY NOT APPLIED**, and that is
+    why this reads `pii.addresses_a_person` (the shape — `PHONE`, the
+    `tel:`/`sms:` schemes and the register's own seven-digit form) rather
+    than `pii.non_fictional_pii` (the shape MINUS the register).
+    `@example.edu`
+    and `555-01xx` are the only person-shapes this system may hold, so
+    they are the only ones its own corpus and its own model runs can
+    produce; a check that exempted them would be a check that can never
+    fire. `_groups_are_not_people` refuses the fictional register on the
+    sibling field for the same reason — its own witness is
+    `j.okonkwo@example.edu`. `affected_entities` cannot borrow the REST of
+    that validator: its digit-and-hyphen clause exists because a GROUP
+    must never read like an identifier, and here an identifier is the
+    lawful content — `asset-elev-aspen-3` is the answer, not the offence.
+    On U3 the same word carries further: `entity_ref` is one step from
+    `route_card`, so an address there is a way to reach a person sitting
+    in the field that decides who is reached.
+
+    **AND IT CANNOT LIVE IN THE CONTRACT, FOR TWO MEASURED REASONS.**
+    `contracts.py` is db-blind — it never sees a campus list — so the
+    membership half is not expressible there at all (`_no_question_when_
+    they_may_be_in_danger` gives the same reason for the same seam). And
+    `parse_response` collapses EVERY `ValidationError` to
+    `Abstained(cause="invalid_output", detail="N field(s) off contract")`
+    with **`failure_kind=None`** — so a validator raise seals a law-
+    refusal as an anonymous schema failure, which is the exact thing
+    `failure_kind` was minted to prevent ("what keeps the unerasable row
+    from reading like an ordinary schema failure"). One home, two named
+    kinds, both written where a kind can be written at all.
+
+    The refusal shape is the neighbours': `invalid_output` +
+    `failure_kind`, a verdict ON THE ANSWER — excluded BY NAME from
+    §5.1a(iv)'s outage set, which is right here too: a model naming a
+    place that does not exist is not a provider outage and must not floor
+    an LEP card.
+
+    **AND THE CAVEAT ON THAT SENTENCE, STATED RATHER THAN LEFT TO BE
+    DISCOVERED** (the re-door's b47667c F3). `invalid_output` is excluded
+    from the outage set BY CAUSE — `card_triage_signals` (0018) matches
+    causes, and this is not one of them — but the abstention still COUNTS
+    in `steps_degraded`, and that count has its own §5.1a(iv) floor at
+    FOUR. So three transport failures plus one phantom-id refusal do
+    floor an LEP card, on a pass where only three steps met a provider.
+    **The count is left alone deliberately, and the maker names why**:
+    the two directions are not symmetric. Over-counting floors a card —
+    it reaches a NAMED HUMAN sooner, which is the direction §5.1a fails
+    toward on purpose. Under-counting would leave a card whose model
+    answered four steps badly sitting in the automatic lane, and a pass
+    with four refused steps IS a degraded pass whatever refused them. The
+    `steps_degraded` list is also SEALED into the pipeline event, so
+    thinning it would change what an unerasable row says about a pass
+    that really did degrade. The honest cure for a false floor is the
+    floor's own reading, and that is 0018's to make, not this seam's.
+
+    **The offending ids are NOT echoed into `detail`** —
+    model-authored bytes, and this module has nowhere shreddable to keep
+    them (`parse_response`'s rule for an invented leaf). The SIZE of the
+    list we showed is ours and is named instead, which is the half an
+    operator actually needs: `0` says the campus was never seeded, and
+    any other number says the model was shown a list and went outside it.
+    """
+    if step not in ("u3", "u8") or isinstance(output, Abstained):
+        return output
+    refs = ([c.entity_ref for c in output.candidates] if step == "u3"
+            else output.affected_entities)
+    # **THE SHAPE TEST RUNS OVER EVERY REF, NOT OVER THE REFUSED ONES.**
+    # It read `unknown` alone, on the premise one line up that an address
+    # is refused by membership anyway — and that premise was FALSE:
+    # `graph_nodes.node_id`'s only law was `^[!-~]{1,64}$` (0045), so
+    # `mallory.witness@example.edu` was a LAWFUL node id, and a release is
+    # document-derived (0032's provenance is a facilities-plan PDF). Seed
+    # one, have the model echo it back, and membership PASSED — the shape
+    # half never ran, the pass sealed `route='continue'`, and a way to
+    # reach a person rode into `route_card` as a CLAIM. **MEMBERSHIP
+    # CANNOT LAUNDER A PERSON**, so the shape is asked first and of
+    # everything. 0111 refuses these ids at the graph's own source; this
+    # is the same law where the model's answer arrives.
+    person = [e for e in refs if addresses_a_person(e)]
+    if person:
+        return Abstained(
+            cause="invalid_output", failure_kind="entity_addresses_a_person",
+            detail=f"{step.upper()} named {len(set(person))} identifier(s) "
+                   "shaped like a way to REACH A PERSON — an address, a "
+                   "telephone number or a dialling URI. §5.1: a U-step "
+                   "claim is never a recipient list, and `entity_ref` is "
+                   "one step from `route_card`; being ON the campus list "
+                   "does not make one lawful")
+    unknown = [e for e in refs if e not in on_the_list]
+    if not unknown:
+        return output
+    return Abstained(
+        cause="invalid_output",
+        failure_kind="unknown_entity",
+        # `len(set(...))` and not `len(...)`: a model that echoed one
+        # phantom three times put "3 identifiers" into a row that can
+        # never be repaired, and an operator reads that as three places
+        # (f89d4c7 F-3).
+        detail=f"{step.upper()} named {len(set(unknown))} identifier(s) that "
+               f"are not on the campus list it was shown ({len(on_the_list)} "
+               "places and things); an entity this campus does not have "
+               "resolves to no edge and no people")
+
+
+def _gated(claims: dict) -> bool:
+    u1 = claims.get("u1")
+    return not (u1 is not None and not isinstance(u1, Abstained)
+                and u1.campus_relevant)
+
+
+class PassInProgress(ValueError):
+    """Another session owns this card; defer without starting a second pass."""
+
+
+@contextlib.contextmanager
+def _card_lease(conn, tenant_id: str, card_id: str):
+    """§5.3's create LEASE, applied to the understand pass: **one writer
+    per card, ACROSS CONNECTIONS.**
+
+    **THE SCOPE IS SAID EXACTLY, BECAUSE "EVER" WAS TOO STRONG.** A door
+    measured it: `pg_try_advisory_lock` is SESSION-scoped and
+    **re-entrant**, so two threads sharing ONE connection are both
+    granted, and a nested lease's inner release frees nothing. The
+    witness uses two connections, so that shape is unwitnessed here — it
+    is named instead of implied. Two passes on one connection would in
+    any case interleave their statements on a psycopg connection that
+    serialises them, which is a larger problem than this lock: the lease
+    excludes CALLERS, and a caller that hands one connection to two
+    passes has already lost the ordering this exists to protect.
+
+    A door measured what its absence costs: two `run_pipeline` calls on
+    one card, separate connections, both ran to completion — **sixteen
+    provider calls and TWO sealed outcomes for one card**, in a store
+    that forbids repair. The CAS in `enter_understanding` is atomic for
+    the TRANSITION and provides no mutual exclusion; the `FOR UPDATE` it
+    replaced at least serialised a transactional caller, and the cure
+    removed the lock without replacing what it was doing.
+
+    **SESSION-SCOPED, NOT TRANSACTION-SCOPED.** `pg_advisory_xact_lock`
+    would hold a transaction open across all eight model calls — the
+    exact cost a door measured against the old `FOR UPDATE`, and the
+    reason it went. This lock lives on the connection and is released in
+    a `finally`.
+
+    **TRY, NEVER WAIT** — `worker.py`'s rule, and it binds harder here.
+    A pass may legitimately run 30s+ per step, so a waiter has no bound;
+    a client that died mid-pass would freeze every later attempt on that
+    card behind an untimed lock. Refusing loudly is the honest failure.
+
+    **`hashtextextended`, NOT `hashtext`, and the difference matters.**
+    `damper.py` uses `hashtext` (int4) and says collisions are "harmless
+    to correctness" — true THERE, because it WAITS, so a collision costs
+    two unrelated keys a serialisation. Here the semantics are TRY, so a
+    collision would REFUSE a pass on an unrelated card. Sixty-four bits
+    make that vanishing rather than merely unlikely. Copying the
+    neighbouring idiom without its precondition would have imported a
+    spurious-refusal bug on the safety path.
+
+    Sequential re-runs are unaffected: the lease excludes CONCURRENT
+    passes only, so a degraded run followed by a re-run still works.
+    """
+    # **AUTOCOMMIT IS A PRECONDITION, ENFORCED AT THE DOOR.** A door
+    # measured what happens without it, on psycopg3's DEFAULT
+    # (non-autocommit) connection: the acquire opens an implicit
+    # transaction, any SQL error inside the pass poisons it, and the
+    # `finally`'s unlock then raises — the lock LEAKS and **every later
+    # lawful pass on that card from any other connection is refused
+    # forever**, which is the exact freeze TRY-not-WAIT was chosen to
+    # avoid. Only closing the connection recovers; a pooled connection
+    # carries it.
+    #
+    # The obvious cure — roll back before unlocking — DOES NOT WORK, and
+    # I measured that too: psycopg raises `Explicit rollback() forbidden
+    # within a Transaction context` as the exception unwinds through
+    # `_seal_pipeline`'s own `conn.transaction()`, so the unlock still
+    # never runs. Rather than fight that bookkeeping with a raw
+    # `ROLLBACK` — which desynchronises psycopg's own state on a
+    # connection the caller keeps — the precondition is stated and
+    # enforced, the way `read_queue` refuses a non-IDLE connection.
+    #
+    # This costs a caller nothing real: the pass manages its own
+    # transactions explicitly (§5.7's atomic seal is a `conn.
+    # transaction()` block), which is the autocommit pattern, and every
+    # caller in this repo already connects that way.
+    # **BOTH LEGS, AND THE SECOND ONE ALMOST REPLACED THE FIRST.** The
+    # original check tested `conn.autocommit` alone, and a door measured
+    # that this is not the WHOLE hazard: an AUTOCOMMIT connection whose
+    # caller has opened a transaction passes it, poisons on the first
+    # error, leaks the lock (1 held), and then refuses every later lawful
+    # pass on that card from any connection until it is closed — verbatim
+    # the freeze this comment says the precondition prevents. The comment
+    # even named the right model — "the way `read_queue` refuses a
+    # non-IDLE connection" — and `_refuse_a_busy_connection` was factored
+    # out in the SAME COMMIT, one file over. The lease had copied the
+    # intent and not the check.
+    #
+    # **MY FIRST CURE THEN SWAPPED ONE FOR THE OTHER, WHICH IS THE SAME
+    # DEFECT WEARING THE CURE'S CLOTHES.** `transaction_status != IDLE`
+    # alone lets a NON-autocommit connection through while it is still
+    # idle — and the paragraph above records, from measurement, exactly
+    # what that connection then does: the acquire opens the implicit
+    # transaction, the first error poisons it, the `finally`'s unlock
+    # raises, the lock leaks. The existing witness for that caught me;
+    # under v1.20 taking it green by deleting it would have been a
+    # campaign P0. **Neither leg implies the other**, so both are asserted
+    # and each is named in the message it raises.
+    busy = conn.info.transaction_status != pq.TransactionStatus.IDLE
+    if not conn.autocommit or busy:
+        raise ValueError(
+            "the understand pass needs an AUTOCOMMIT, IDLE connection "
+            f"(autocommit={conn.autocommit}, idle={not busy}): it manages "
+            "its own transactions (§5.7), and EITHER an implicit "
+            "transaction opened by a non-autocommit connection OR one the "
+            "caller opened makes the card LEASE unreleasable on error — "
+            "the lock would survive and refuse every later pass on this "
+            "card until the connection is closed")
+    key = f"understand:{tenant_id}:{card_id}"
+    with conn.cursor() as cur:
+        cur.execute("SELECT pg_try_advisory_lock(hashtextextended(%s, 0))",
+                    (key,))
+        if not cur.fetchone()[0]:
+            raise PassInProgress(
+                f"an understand pass is already running on card {card_id!r} "
+                "— §5.3's create LEASE is one writer per card, ever; a "
+                "second concurrent pass would seal a second outcome into a "
+                "store that cannot repair it")
+    try:
+        yield
+    finally:
+        # The connection is autocommit by precondition (checked above),
+        # so this unlock cannot be stranded behind a poisoned
+        # transaction. That precondition is the cure; a rollback here is
+        # not, and the comment above the check records why.
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT pg_advisory_unlock(hashtextextended(%s, 0))", (key,))
+
+
+def _round_prompts(prompts, steps, claims: dict) -> dict[str, str]:
+    """The prompts for ONE round, PII-checked before any of them moves.
+
+    **§5.1'S INPUT COLUMN NAMES THE CARD, NOT THE REPORT.** U6 takes
+    *"Card so far"*, U7 *"Card + graph slice"*, U8 *"Card + dependency
+    edges"* — and the seam could not deliver the first of those. All
+    eight prompts were built before U1 ran (the missing-prompt check and
+    the PII precondition both wanted the whole dict up front), so round
+    3 was STRUCTURALLY BLIND: a model drafting the work-order packet
+    could not see what the classification found, and one asked to
+    hypothesise impact could not see which entity was resolved. No
+    prompt text can cure that; the seam has to carry it.
+
+    So a prompt source may be a CALLABLE `(step, card_so_far) -> str`,
+    asked at the top of each round with every claim the PRIOR ROUNDS
+    committed. **Prior ROUNDS, never siblings** — §5.1's DAG runs
+    U2·U3·U4·U5 in parallel, so no step in a round can see another's
+    answer, and a seam that implied otherwise would be describing a
+    different machine. A plain `{step: prompt}` dict is the older shape
+    and stays lawful: it is read, never asked.
+
+    **THE PII PRECONDITION MOVES WITH THE BUILD AND LOSES NOTHING.**
+    `assert_no_person_data` exists so no prompt reaches `call` carrying
+    real person-data, and a prompt built FROM A PRIOR STEP'S OUTPUT can
+    carry it forward — a model's paraphrase of a report is new bytes
+    (W5-1), and no up-front check could ever have seen them. So the
+    check fires HERE, on every prompt of the round, immediately before
+    that round is submitted. A dict source is checked here too, on top
+    of its own up-front precondition: one line is the wall, rather than
+    two call sites that have to keep agreeing.
+
+    **THE RESIDUE'S HISTORY, TOLD STRAIGHT (the R-1 door's B1).** For a
+    dict source the precondition still raises before
+    `enter_understanding` and the card never leaves `received`
+    (`test_pii`'s load-bearing witness). For a CALLABLE source, a dirty
+    prompt built in round 2 or 3 raises mid-pass — which STRANDED the
+    card when this paragraph was first written (the third door's P2-1),
+    was CURED 2026-08-15 by F-11 (`run_pipeline`'s except-BaseException
+    lands every in-pass raise in `triage_review`, witnessed by
+    test_pii's later-round leg), and a first R-1 cut then re-told the
+    stale version as if this arc had cured it. What R-1 actually covers
+    is the CRASH-strand — process death where no except runs, a failed
+    best-effort landing, the seal/advance gap (recovered narrowly per
+    walk.py's own ruling) — retried or recovered by the beat and timed
+    by the waiting clock. What is NOT traded away is the thing the
+    guard is for — no prompt reaches the model unchecked.
+    """
+    if callable(prompts):
+        built = {}
+        for step in steps:
+            # **A DEEP COPY, NOT `dict(claims)` (the re-door's c9f0232 F6,
+            # 2026-08-21).** `dict()` is a SHALLOW copy: the builder got the
+            # very objects the seal was taken from and the route is computed
+            # from afterwards, so a buggy or hostile builder could make the
+            # ROUTE disagree with the unerasable RECORD — mutate `u1`'s
+            # `campus_relevant` and the card walks to `continue` while the
+            # sealed row says a human was owed it. The models are `frozen`
+            # now, which refuses the rebinding; this refuses the reach
+            # itself, including into a claim's LIST fields (`u3.candidates`,
+            # which `_ambiguous` ranks). A builder may read the round's
+            # claims; it may not hold them.
+            text = prompts(step, copy.deepcopy(claims))
+            if not isinstance(text, (str, Prompt)) or not text:
+                raise ValueError(f"no prompt for step(s) {[step]!r}")
+            built[step] = text
+    else:
+        missing = [s for s in steps if s not in prompts]
+        if missing:
+            raise ValueError(f"no prompt for step(s) {missing!r}")
+        built = {s: prompts[s] for s in steps}
+    assert_no_person_data(_pii_view(built), [])
+    return built
+
+
+def _pii_view(prompts) -> dict[str, str]:
+    """Every STRING a prompt source would put on the wire, labelled.
+
+    **THE SYSTEM TURN IS COVERED TOO, AND THAT IS NOT AUTOMATIC.**
+    `assert_no_person_data` walks a `{label: str}` map; a `Prompt` is a
+    two-string tuple, so the split would have handed it an object with
+    no `.encode` — and the shape that raises loudly at least fails
+    honestly, while a `str()` of it would have "checked" a repr and
+    passed anything. Both halves are checked, under labels that name
+    WHICH half, so the exception still says where without ever echoing
+    the value.
+
+    ONE flattening, read by both checks — `_run_pass`'s up-front
+    precondition on a dict source and this per-round one — rather than
+    two that have to keep agreeing about what a prompt is.
+    """
+    flat: dict[str, str] = {}
+    for step, text in prompts.items():
+        if isinstance(text, Prompt):
+            flat[f"{step}.system"] = text.system
+            flat[f"{step}.user"] = text.user
+        else:
+            flat[step] = text
+    return flat
+
+
+def _require_persistence_entry(conn, *, persistence_dsn: str, tenant_id: str) -> None:
+    if not isinstance(persistence_dsn, str) or not persistence_dsn.strip():
+        raise ValueError("Pipeline persistence requires an explicit database DSN.")
+    if (conn.closed or not conn.autocommit
+            or conn.info.transaction_status != pq.TransactionStatus.IDLE):
+        raise TenantContextError("Pipeline persistence requires an idle autocommit lease connection.")
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+
+
+
+
+@dataclass
+class _PassState:
+    capture_requested: bool
+    handle: pass_basis.PassHandle | None = None
+    captured: CapturedInputs | None = None
+    run_refs: dict[str, str] = field(default_factory=dict)
+    conclusion_id: UUID = field(default_factory=uuid4)
+    final: pass_basis.PendingConclusion | None = None
+    conclusion_intent: tuple | None = None
+
+
+class PassBasisUnavailable(ValueError):
+    """The actual observations remain history but cannot authorize progression."""
+
+
+def _assert_legacy_unclaimed(conn, tenant_id, card_id):
+    # Establish actual admission even for direct internal legacy callers.
+    enter_security_admission(conn, tenant_id=tenant_id)
+    row = conn.execute("SELECT pass_id FROM spine.understanding_pass_heads "
+        "WHERE tenant_id=%s AND card_id=%s", (tenant_id,card_id)).fetchone()
+    if row is not None:
+        raise PassBasisUnavailable("A retained attempt owns this card.")
+
+
+def _effect_is_current(conn, tenant_id, card_id, state):
+    if state is not None and state.handle is not None:
+        return pass_basis.assert_current_effect(conn, pass_handle=state.handle)
+    _assert_legacy_unclaimed(conn, tenant_id, card_id)
+    return True
+
+
+def _start_card(write_conn, tenant_id, card_id, *, allow_review=True):
+    with write_conn.cursor() as cur:
+        cur.execute("UPDATE spine.cards SET base = 'understanding' WHERE tenant_id = %s AND card_id = %s AND base = 'received'", (tenant_id, card_id))
+        if cur.rowcount == 1:
+            return
+        cur.execute('SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s', (tenant_id, card_id))
+        row = cur.fetchone()
+        if row is None:
+            raise ValueError(f'no card {card_id!r} in this tenant')
+        if row[0] not in _MAY_START or (row[0] == "triage_review" and not allow_review):
+            raise ValueError(f'the pipeline will not start on a card in {row[0]!r}: §5.9 runs u_pipeline_start from `received`, and a card further along belongs to whatever moved it')
+
+
+def _start_pass(conn, *, tenant_id, card_id, taxonomy_release, persistence_dsn, state):
+    captured = handle = unavailable = None
+    with _persistence_unit(conn, persistence_dsn=persistence_dsn,
+                           tenant_id=tenant_id, admission=True) as work:
+        if state.capture_requested:
+            try:
+                captured = capture_pass_inputs(work, tenant_id=UUID(tenant_id),
+                    card_id=UUID(card_id), taxonomy_release=taxonomy_release)
+            except PassInputsUnavailable as exc:
+                unavailable = exc
+            handle = pass_basis.begin_pass(work, tenant_id=UUID(tenant_id),
+                card_id=UUID(card_id), captured=captured)
+        else:
+            _assert_legacy_unclaimed(work, tenant_id, card_id)
+        _start_card(work, tenant_id, card_id, allow_review=not state.capture_requested)
+    # A pending handle is not externally usable until the actual owner commits.
+    state.handle, state.captured = handle, captured
+    if unavailable is not None:
+        raise unavailable
+
+
+@contextlib.contextmanager
+def _persistence_unit(conn, *, persistence_dsn: str, tenant_id: str, admission: bool = False):
+    """Own a short transaction; no provider call may run inside this unit."""
+    _require_persistence_entry(conn, persistence_dsn=persistence_dsn, tenant_id=tenant_id)
+    with psycopg.connect(persistence_dsn, autocommit=True) as write_conn:
+        with tenant_transaction(write_conn, tenant_id=tenant_id):
+            if admission:
+                enter_security_admission(write_conn, tenant_id=tenant_id)
+            else:
+                enter_source_write(write_conn, tenant_id=tenant_id)
+            yield write_conn
+
+
+def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
+                 prompts: dict[str, str] | Callable[[str, dict], str], input_refs: list[str],
+                 model_for: Callable[[str], tuple[str, str]], taxonomy_release: str,
+                 persistence_dsn: str, health: ProviderHealth | None = None,
+                 provider: str | None = None, graph_release=_READ_THE_GRAPH_RELEASE,
+                 capture_inputs: bool = False) -> dict:
+    """Run one leased attempt; captured production inputs have a retained head.
+
+    Legacy supplied prompts remain usable only while the card has no retained
+    pass. They never acquire captured provenance by implication.
+    """
+    if type(capture_inputs) is not bool:
+        raise TypeError("capture_inputs must be a boolean.")
+    _require_persistence_entry(conn, persistence_dsn=persistence_dsn, tenant_id=tenant_id)
+    state = _PassState(capture_requested=capture_inputs)
+    with _card_lease(conn, tenant_id, card_id):
+        try:
+            result = _run_pass(conn, tenant_id=tenant_id, card_id=card_id, call=call,
+                prompts=prompts, input_refs=input_refs, model_for=model_for,
+                taxonomy_release=taxonomy_release, health=health, provider=provider,
+                graph_release=graph_release, persistence_dsn=persistence_dsn, state=state)
+            result.update(pass_handle=state.handle,
+                conclusion_id=state.conclusion_id if state.handle is not None else None,
+                current=state.final.current if state.final is not None else True,
+                source_status=state.final.source_status if state.final is not None else None)
+            return result
+        except BaseException as exc:
+            _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__,
+                persistence_dsn=persistence_dsn, state=state)
+            raise
+
+
+def _land_for_a_human(conn, tenant_id, card_id, why: str, *,
+                      persistence_dsn: str, state=None) -> None:
+    """Best-effort current-attempt landing; preserve the original exception."""
+    if state is not None:
+        if state.capture_requested and state.handle is None:
+            return  # An uncommitted start cannot authorize a card effect.
+        if state.conclusion_intent is not None:
+            return  # A final COMMIT may have succeeded; never repurpose its identity.
+    with contextlib.suppress(Exception):
+        _seal_pipeline(conn, tenant_id, card_id, "understand.pipeline_degraded", [], [],
+            gated=False, route="triage_review", build_failed=why,
+            persistence_dsn=persistence_dsn, state=state)
+
+
+def _land_the_card(conn, tenant_id, card_id, deadline_s: float, *, persistence_dsn: str, state=None) -> bool:
+    payload = {'cause': 'card_deadline', 'card_landing_seconds': deadline_s, '_actor': {'type': 'system_job', 'ref': 'understand.pipeline'}}
+    encoded_payload = json.dumps(payload)
+    with _persistence_unit(conn, persistence_dsn=persistence_dsn, tenant_id=tenant_id, admission=True) as write_conn:
+        if not _effect_is_current(write_conn, tenant_id, card_id, state):
+            return False
+        with write_conn.cursor() as cur:
+            cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (tenant_id, card_id, 'understand.card_landed', encoded_payload))
+            cur.execute("UPDATE spine.cards SET base = 'triage_review' WHERE tenant_id = %s AND card_id = %s AND base = 'understanding'", (tenant_id, card_id))
+            if cur.rowcount == 0:
+                cur.execute('SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s', (tenant_id, card_id))
+                now = cur.fetchone()[0]
+                if now != 'triage_review':
+                    raise ValueError(f'the landing found the card in {now!r}, not `understanding` — the deadline promise did NOT reach the operator')
+    return True
+
+
+def _run_pass(conn, *, tenant_id: str, card_id: str, call, prompts: dict[str, str] | Callable[[str, dict], str], input_refs: list[str], model_for: Callable[[str], tuple[str, str]], taxonomy_release: str, persistence_dsn: str, health: ProviderHealth | None=None, provider: str | None=None, graph_release: str | None=_READ_THE_GRAPH_RELEASE, state=None) -> dict:
+    health = health or ProviderHealth()
+    claims: dict[str, Any] = {}
+    run_refs = state.run_refs
+    degraded: list[str] = []
+    served_mismatch: list[str] = []
+    observed_causes: set[str] = set()
+    built: dict[str, str] = {}
+    if not state.capture_requested:
+        if not callable(prompts):
+            missing = [s for r in ROUNDS for s in r if s not in prompts]
+            if missing:
+                raise ValueError(f"no prompt for step(s) {missing!r}")
+        assert_no_person_data({} if callable(prompts) else _pii_view(prompts), input_refs)
+    _start_pass(conn, tenant_id=tenant_id, card_id=card_id, taxonomy_release=taxonomy_release,
+                persistence_dsn=persistence_dsn, state=state)
+    if state.captured is not None:
+        captured = state.captured
+        prompts = lambda step, prior: prompts_from_capture(captured, step, prior)
+        input_refs = list(captured.source_refs)
+        leaves = dict(captured.taxonomy_leaves)
+        graph_release = captured.graph_release
+        on_the_list = {node for node, _ in captured.graph_nodes}
+        assert_no_person_data({}, input_refs)
+    else:
+        leaves = load_release(conn, taxonomy_release)
+        if graph_release is _READ_THE_GRAPH_RELEASE:
+            graph_release = graph_release_in_force(conn)
+        on_the_list = {node for node, _ in campus_list(conn, graph_release)}
+    if spend_ceiling_reached(conn, tenant_id=tenant_id):
+        built = _round_prompts(prompts, [s for r in ROUNDS for s in r], {})
+        for step in (s for r in ROUNDS for s in r):
+            run_refs[step], claims[step] = _seal(conn, tenant_id, card_id, step, Abstained(cause='spend_ceiling'), built, input_refs, model_for, None, leaves, taxonomy_release, provider=provider, persistence_dsn=persistence_dsn, state=state)
+            degraded.append(step)
+        _seal_pipeline(conn, tenant_id, card_id, 'understand.pipeline_degraded', degraded, ['spend_ceiling'], gated=False, route='triage_review', persistence_dsn=persistence_dsn, state=state)
+        return {'claims': claims, 'run_refs': run_refs, 'route': 'triage_review', 'degraded': degraded, 'causes': ['spend_ceiling']}
+    card_deadline_at = time.monotonic() + BUDGETS['card_landing_seconds']
+    landed = False
+    deadline_handled = False
+    for round_ in ROUNDS:
+        built.update(_round_prompts(prompts, round_, claims))
+        round_started = time.monotonic()
+        pending: dict[str, _Slot] = {}
+        skipped: dict[str, Abstained] = {}
+        probe_holder = None
+        for step in round_:
+            if step in STEPS_WITHOUT_AN_INPUT:
+                skipped[step] = Abstained(cause='not_dispatched', failure_kind=NO_INPUT_KIND, detail=NO_INPUT_DETAIL)
+                continue
+            allowed, probe = health.admit()
+            if not allowed:
+                skipped[step] = Abstained(cause='breaker_open')
+                continue
+            if probe:
+                probe_holder = step
+            slot = _Slot(started=time.monotonic())
+            try:
+                _spawn(call, step, built[step], slot)
+            except RuntimeError:
+                if probe_holder == step:
+                    health.release_probe()
+                    probe_holder = None
+                skipped[step] = Abstained(cause='not_dispatched')
+                continue
+            pending[step] = slot
+        results, at_deadline = _await_round(pending, health, round_started, leaves, wait_until=None if deadline_handled else card_deadline_at) if pending else ({}, {})
+        if at_deadline:
+            landed = _land_the_card(conn, tenant_id, card_id, BUDGETS['card_landing_seconds'], persistence_dsn=persistence_dsn, state=state)
+            deadline_handled = True
+            late, none_left = _await_round(at_deadline, health, round_started, leaves)
+            assert not none_left
+            results.update(late)
+        for step in round_:
+            output, latency = results.get(step) or (skipped[step], None)
+            output = _the_graph_release_must_be_the_one_in_force(step, output, graph_release)
+            output = _an_identifier_must_be_on_the_list(step, output, on_the_list)
+            slot = pending.get(step)
+            served, tin, tout, testim = (_settled_metering(slot)
+                if slot is not None else (None, None, None, False))
+            if slot is not None:
+                completed = slot.settled.completion
+                if (completed is not None and completed.observation is not None
+                        and completed.observation.facts.refusal_signals):
+                    observed_causes.add("refusal")
+            run_refs[step], claims[step] = _seal(conn, tenant_id, card_id, step, output, built, input_refs, model_for, latency, leaves, taxonomy_release, tokens_in=tin, tokens_out=tout, tokens_estimated=testim, provider=provider, model_served=served, persistence_dsn=persistence_dsn, state=state)
+            if served is not None and served != model_for(step)[0]:
+                served_mismatch.append(step)
+            if isinstance(claims[step], Abstained) and (not _structurally_skipped(claims[step])):
+                degraded.append(step)
+        if round_ is ROUNDS[0] and _gated(claims):
+            break
+    causes = sorted({c.cause for c in claims.values() if isinstance(c, Abstained) and (not _structurally_skipped(c))} | observed_causes)
+    literal = 'understand.pipeline_degraded' if degraded else 'understand.pipeline_completed'
+    route = 'triage_review' if _needs_an_operator(claims, leaves) or _gated(claims) else 'continue'
+    _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes, gated=_gated(claims), route=route, clarify_responder_only=_no_question_when_they_may_be_in_danger(claims), served_mismatch=served_mismatch, persistence_dsn=persistence_dsn, state=state)
+    return {'claims': claims, 'run_refs': run_refs, 'route': route, 'landed': landed, 'degraded': degraded, 'causes': causes}
+
+
+def _seal(conn, tenant_id, card_id, step, response, built, input_refs, model_for, latency, leaves, taxonomy_release, tokens_in=None, tokens_out=None, tokens_estimated=False, provider=None, model_served=None, *, persistence_dsn: str, state=None):
+    model_id, model_version = model_for(step)
+    step_inputs = input_refs + [f'taxonomy:{taxonomy_release}'] if step == 'u2' else input_refs
+    with _persistence_unit(conn, persistence_dsn=persistence_dsn, tenant_id=tenant_id) as write_conn:
+        run_id, out = record_step(write_conn, tenant_id=tenant_id, card_id=card_id, step=step, model_id=model_id, model_version=model_version, prompt=built[step], input_refs=step_inputs, source_refs=input_refs, response=response, latency_ms=latency, tokens_in=tokens_in, tokens_out=tokens_out, tokens_estimated=tokens_estimated, leaves=leaves, provider=provider, model_served=model_served, pass_handle=state.handle if state is not None else None)
+    return (run_id, out)
+
+
+#: §5.9's `u_pipeline_start` — received → understanding. The model lists
+#: it among the actions that seal NOTHING of their own ("intake already
+#: sealed report.received"), so this move rides no event and needs none.
+#: A re-run finds the card already moved and leaves it; any OTHER state
+#: means something else has taken the card and the pipeline must not
+#: quietly write over it.
+_MAY_START = ("received", "understanding", "triage_review")
+
+
+def enter_understanding(conn, *, tenant_id: str, card_id: str, persistence_dsn: str) -> None:
+    """Legacy entry cannot mutate a card after retained attempts have begun."""
+    with _persistence_unit(conn, persistence_dsn=persistence_dsn,
+                           tenant_id=tenant_id, admission=True) as work:
+        _assert_legacy_unclaimed(work, tenant_id, card_id)
+        _start_card(work, tenant_id, card_id)
+
+
+def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes, gated, route, build_failed: str | None=None, clarify_responder_only: bool=False, served_mismatch: list[str] | None=None, *, persistence_dsn: str, state=None):
+    payload = {'steps_degraded': sorted(set(degraded)), 'gated_at_u1': gated, 'needs_operator': route == 'triage_review', '_actor': {'type': 'system_job', 'ref': 'understand.pipeline'}}
+    if causes:
+        payload['cause'] = causes
+    if clarify_responder_only:
+        payload['clarify_responder_only'] = True
+    if served_mismatch:
+        payload['model_served_mismatch'] = sorted(set(served_mismatch))
+    if build_failed:
+        payload['build_failed'] = build_failed
+    intent = (literal, json.dumps(payload, sort_keys=True, separators=(",", ":")), route,
+              tuple(sorted(state.run_refs.items())) if state is not None else ())
+    if state is not None:
+        if state.conclusion_intent is not None and state.conclusion_intent != intent:
+            raise PassBasisUnavailable("The conclusion intention cannot change.")
+        state.conclusion_intent = intent
+    pending = None
+    # A contended global vocabulary parent requires a wholly fresh owner. No
+    # retry here repeats prompts, model calls or already committed observations.
+    for attempt in range(2):
+        source_stale_before_commit = False
+        try:
+            with _persistence_unit(conn, persistence_dsn=persistence_dsn,
+                                   tenant_id=tenant_id, admission=True) as write_conn:
+                if state is not None and state.handle is not None:
+                    pending = pass_basis.finish_pass(write_conn, pass_handle=state.handle,
+                        run_refs={step: UUID(identity) for step, identity in state.run_refs.items()},
+                        literal=literal, payload=payload, route=route,
+                        conclusion_id=state.conclusion_id)
+                    if pending.current and pending.source_status != "current" and route == "continue":
+                        source_stale_before_commit = True
+                        raise PassBasisUnavailable("Captured input basis is no longer current.")
+                else:
+                    _assert_legacy_unclaimed(write_conn, tenant_id, card_id)
+                    write_conn.execute("INSERT INTO spine.event_staging "
+                        "(tenant_id,card_id,literal,payload) VALUES (%s,%s,%s,%s)",
+                        (tenant_id,card_id,literal,json.dumps(payload)))
+                if _effect_is_current(write_conn, tenant_id, card_id, state):
+                    with write_conn.cursor() as cur:
+                        if route == 'triage_review':
+                            cur.execute("UPDATE spine.cards SET base = 'triage_review' WHERE tenant_id = %s AND card_id = %s AND base = 'understanding'", (tenant_id, card_id))
+                            if cur.rowcount == 0:
+                                cur.execute('SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s', (tenant_id, card_id))
+                                now = cur.fetchone()[0]
+                                if now != 'triage_review':
+                                    raise ValueError(f'the degraded landing found the card in {now!r}, not `understanding` — the card did NOT reach triage_review')
+            if state is not None:
+                state.final = pending
+            return pending
+        except PassBasisUnavailable:
+            # This exact local refusal happened inside the owner. Its normal
+            # exit has rolled back; no final identity was committed here.
+            if source_stale_before_commit and state is not None:
+                state.conclusion_intent = None
+            raise
+        except psycopg.errors.LockNotAvailable:
+            if attempt:
+                if state is not None:
+                    state.conclusion_intent = None
+                raise

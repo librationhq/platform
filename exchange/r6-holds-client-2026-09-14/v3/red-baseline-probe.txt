@@ -1,0 +1,118 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v3/candidate/web
+
+ × src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation 409 cannot disable its newer successfully reviewed proposal 169ms
+   → expected true to be false // Object.is equality
+   → expected <button type="button" …(1)></button> to be null
+   → expected +0 to be 1 // Object.is equality
+stderr | src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation valid200 cannot disable its newer successfully reviewed proposal
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Holds inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ × src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation malformed200 cannot disable its newer successfully reviewed proposal 55ms
+   → expected true to be false // Object.is equality
+   → expected <button type="button" …(1)></button> to be null
+   → expected +0 to be 1 // Object.is equality
+ ✓ src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation valid200 cannot disable its newer successfully reviewed proposal 46ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation 409 cannot disable its newer successfully reviewed proposal
+ FAIL  src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation malformed200 cannot disable its newer successfully reviewed proposal
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/console/CancelledPreparationProbe.test.tsx:28:31
+     26|   await act(async()=>old.resolve(oldReply==='409'?json({detail:'Old pr…
+     27|   expect(final.isConnected).toBe(true)
+     28|   expect.soft(final.disabled).toBe(false)
+       |                               ^
+     29|   expect.soft(screen.queryByRole('button',{name:'Reload holds for a ne…
+     30|   expect(document.body.textContent).toContain(newReason)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation 409 cannot disable its newer successfully reviewed proposal
+ FAIL  src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation malformed200 cannot disable its newer successfully reviewed proposal
+AssertionError: expected <button type="button" …(1)></button> to be null
+
+- Expected:
+null
+
++ Received:
+<button
+  class="ghost"
+  type="button"
+>
+  Reload holds for a new review
+</button>
+
+ ❯ src/console/CancelledPreparationProbe.test.tsx:29:84
+     27|   expect(final.isConnected).toBe(true)
+     28|   expect.soft(final.disabled).toBe(false)
+     29|   expect.soft(screen.queryByRole('button',{name:'Reload holds for a ne…
+       |                                                                                    ^
+     30|   expect(document.body.textContent).toContain(newReason)
+     31|   expect(screen.queryByText('Old preparation state changed')).toBeNull…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation 409 cannot disable its newer successfully reviewed proposal
+ FAIL  src/console/CancelledPreparationProbe.test.tsx > cancelled old preparation malformed200 cannot disable its newer successfully reviewed proposal
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/console/CancelledPreparationProbe.test.tsx:33:23
+     31|   expect(screen.queryByText('Old preparation state changed')).toBeNull…
+     32|   fireEvent.click(final)
+     33|   expect.soft(finals).toBe(1)
+       |                       ^
+     34| })
+     35|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  01:03:36
+   Duration  906ms (transform 95ms, setup 0ms, import 173ms, tests 271ms, environment 364ms)
+

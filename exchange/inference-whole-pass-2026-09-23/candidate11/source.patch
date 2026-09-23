@@ -1,0 +1,38 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate01/attempts.py
++++ exchange/inference-whole-pass-2026-09-23/candidate11/attempts.py
+@@ -14,7 +14,6 @@
+ import qualification_candidates as values
+ import qualification_store as registry
+ from appeal_security_fence import enter_security_admission
+-from packages.spine.tenancy import assert_tenant_transaction
+ from packages.spine.understand.pass_basis import PassHandle, assert_current_effect
+ from inference_attempt_protocol import BREAKER, ROUNDS, STEPS_WITHOUT_AN_INPUT
+ from packages.spine.understand.client import ERROR_CODES, CLEANUP_ERROR_CODES, REFUSAL_SIGNALS
+@@ -70,8 +69,6 @@
+ 
+ def _enter(conn, tenant_id):
+     _uuid(tenant_id)
+-    with conn.cursor() as cur:
+-        assert_tenant_transaction(cur,str(tenant_id))
+     enter_security_admission(conn,tenant_id=tenant_id)
+ 
+ 
+--- exchange/inference-whole-pass-2026-09-23/candidate08/qualification_store.py
++++ exchange/inference-whole-pass-2026-09-23/candidate11/qualification_store.py
+@@ -9,7 +9,6 @@
+ from uuid import UUID
+ 
+ import qualification_candidates as values
+-from packages.spine.tenancy import assert_tenant_transaction
+ from appeal_security_fence import enter_security_admission
+ from packages.spine.understand.router import PROVIDERS, route_in_force, NoRatifiedRoute, UnknownProvider
+ 
+@@ -43,8 +42,6 @@
+ 
+ def _enter(conn, tenant_id, scope_id):
+     _require(type(tenant_id) is UUID and type(scope_id) is UUID)
+-    with conn.cursor() as cur:
+-        assert_tenant_transaction(cur,str(tenant_id))
+     enter_security_admission(conn,tenant_id=tenant_id)
+     row=conn.execute('SELECT s.kind FROM spine.inference_qualification_scopes s '
+         'JOIN spine.tenants t ON t.tenant_id=s.tenant_id '

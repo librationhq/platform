@@ -1,0 +1,24 @@
+{
+  "artifacts": {
+    "candidate.patch": "95d6f2774f30540f588e3da8afc65b43251dc821659e60d46448429567d049bd",
+    "cure-only.patch": "0e0d2c8e420b611e391464e7050559d26ced8451c2a3e3724a8cde5fdd37f08c",
+    "shared-dependency.patch": "4fb2c8153a23a3af779c2edcf1bef94097af264f1a9be6c30e05a7a9f7dae0b8",
+    "source-manifest.json": "3649b400f7322267cf89cb0ab9efd655e73059029eb40a853cd97067db0135ca"
+  },
+  "sources": {
+    "snapshot:web/src/console/Dispatch.tsx": "f2e1b1758aae99691491d8b8dc7f43a59356e87a5bcf556df903457ca7c014e4",
+    "snapshot:web/src/console/Dispatch.test.tsx": "ac0d7cc58e429b26769720f7d14ead4f15570436d983ec332b53feeb5c92a4f6",
+    "snapshot:web/src/console/dispatchReview.ts": "e318eb6f5a24af807b3d387d6900aa445e4d7183e16d257543c42a74d466d49b",
+    "delta-check:web/src/console/Dispatch.tsx": "f2e1b1758aae99691491d8b8dc7f43a59356e87a5bcf556df903457ca7c014e4",
+    "delta-check:web/src/console/Dispatch.test.tsx": "ac0d7cc58e429b26769720f7d14ead4f15570436d983ec332b53feeb5c92a4f6",
+    "delta-check:web/src/console/dispatchReview.ts": "e318eb6f5a24af807b3d387d6900aa445e4d7183e16d257543c42a74d466d49b",
+    "web/src/console/ReviewConfirm.tsx": "d7ebbfc4fbdde88e6caa44e26a225686cff6bf57835517e6330957914017855c",
+    "web/src/console/ReviewConfirm.test.tsx": "a03ae4c0bc8de859d2a560afbf8e8f21372aff8869369f96730209e6481a2a59",
+    "web/src/console/console-shell.css": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+    "web/src/console/reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+    "web/src/console/console-tokens.css": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+  },
+  "v1_probe_sha256": "3bb6852364e4b87305316d8828a7d8c703b459c7cce99f9dd9d0d5f003bb244d",
+  "v2_probe_sha256": "9da856f6ad07f419ec83e86341e09e95ab402c34a7c2f81a7680bc97cd54ebc3",
+  "probe_change": "Only wait for existing generic admission instead of arbitrary signed out response detail; all failure assertions unchanged."
+}

@@ -1,0 +1,12 @@
+{
+  "scope": "T0 static hash/AST only; no imports or execution",
+  "predecessor_references_verified": 172,
+  "selected_product_modules": 76,
+  "changed_definitions": [
+    "reconcile_fictional_runtime"
+  ],
+  "changed_modules": 1,
+  "schema_unchanged": true,
+  "new_imports": false,
+  "runtime_claim": false
+}

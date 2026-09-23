@@ -1,0 +1,91 @@
+--- exchange/inference-effective-spend-2026-09-20/rehearsal-v2/run_db.py
++++ exchange/inference-ordered-observer-2026-09-20/rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED precision-corrected effective spend rehearsal; no production authority."""
++"""DISABLED ordered observer rehearsal; no production authority."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '1e65c90d332b10b1783ce7d8ce6511a5877ce20d8d1764612bffd8a84486bf0e'
++SELECTION_SHA = '28254fae3ab6f410e0ed104747baebf49a06d3c09400d32edb5b32c2019d9a6e'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -65,22 +65,31 @@
+     references(selection)
+     imports = {name: bind(item) for name, item in prep['required_selected_modules'].items()}
+     base_ref = prep['base_preparation']
++    if (base_ref['path'] != 'exchange/inference-effective-spend-2026-09-20/tests/PREPARATION-v3.json'
++            or base_ref['sha256'] != 'bf377c4c10f664768b3e30d2893eaf337261c72a64643c93e2b48ad33917d10e'):
++        raise RuntimeError('The qualified accounting predecessor differs.')
+     base = json.loads(snapshot(ROOT / base_ref['path'], base_ref['sha256']))
+     base_modules = base['required_selected_modules']
+     base_sql = base['schema_setup']
+     sql_map = prep['schema_setup']
+-    additions = {'inference_late_observations', 'inference_effective_spend_contracts',
+-                 'inference_effective_spend_wire'}
+-    changed = {'packages.spine.understand.spend'}
+-    if (len(base_modules) != 42 or len(base_sql) != 146
++    additions = {'inference_attempt_protocol', 'inference_ordered_wire', 'inference_ordered_contracts'}
++    changed = {'packages.spine.understand.client', 'packages.spine.understand.spend',
++        'inference_dispatch_composition', 'inference_stage_completion',
++        'inference_terminal_values', 'inference_terminal_store',
++        'inference_late_observations', 'inference_attempt_store',
++        'dispatch_pg_relay', 'inference_stage_acceptance_wire',
++        'inference_effective_spend_wire', 'inference_effective_spend_contracts'}
++    ordered_prefix = 'exchange/inference-ordered-observer-2026-09-20/'
++    if (len(base_modules) != 45 or len(base_sql) != 149
+             or set(imports) != set(base_modules) | additions
+             or any(prep['required_selected_modules'].get(name) != item
+                    for name, item in base_modules.items() if name not in changed)
+-            or sql_map[:144] != base_sql[:144] or sql_map[145:147] != base_sql[144:]
+-            or len(sql_map) != 149
+-            or sql_map[144]['path'] != 'exchange/inference-effective-spend-2026-09-20/tests/legacy-bootstrap-v2.sql'
+-            or sql_map[147]['path'] != 'exchange/inference-effective-spend-2026-09-20/schema.sql'
+-            or sql_map[148]['path'] != 'exchange/inference-effective-spend-2026-09-20/tests/fixture.sql'
++            or sql_map[:149] != base_sql or len(sql_map) != 152
++            or [item['path'] for item in sql_map[149:]] != [
++                ordered_prefix + 'tests/legacy-bootstrap.sql',
++                ordered_prefix + 'candidate01/schema.sql',
++                ordered_prefix + 'tests/fixture.sql']
++            or not set(base['test_ids']).issubset(prep['test_ids'])
+             or hashlib.sha256(json.dumps(sql_map, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                != prep['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(prep['required_selected_modules'], sort_keys=True,
+@@ -88,21 +97,27 @@
+                != prep['module_inventory_sha256']):
+         raise RuntimeError('Exact reviewed base, SQL recipe or module inventory differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 45 or len(sql) != 149 or prep['module_count'] != 45
+-            or prep['schema_count'] != 149 or len(prep['test_ids']) != prep['method_count']
+-            or prep['method_count'] != 29 or len(set(prep['test_ids'])) != prep['method_count']
++    if (len(imports) != 48 or len(sql) != 152 or prep['module_count'] != 48
++            or prep['schema_count'] != 152 or len(prep['test_ids']) != prep['method_count']
++            or prep['method_count'] != 37 or len(set(prep['test_ids'])) != prep['method_count']
+             or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['test_module'] != 'inference_effective_spend_contracts'
++            or selection['test_module'] != 'inference_ordered_contracts'
+             or selection['port'] != prep['configuration']['port'] or selection['port'] != 9878
+-            or selection['expected_sql_count'] != 149
++            or selection['expected_sql_count'] != 152
+             or selection['http_port'] != 9890 or selection['relay_port'] != 9891
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+                    for item in imports.values()) != 4):
+         raise RuntimeError('Exact module, SQL, initializer, test or configuration inventory differs.')
++    if (prep['configuration']['proposed_child_seconds'] != 300
++            or prep['configuration']['parent_seconds'] != 420
++            or selection['budgets']['child_seconds'] != 300
++            or selection['budgets']['parent_seconds'] != 420
++            or selection['instrument_source']['sha256'] != 'aa5d458e6cdaf4ecc921554b0e32c3f1f75d19972d98dae3c6f13c2c20e548df'):
++        raise RuntimeError('The finite reviewed lifecycle bounds differ.')
+     if selection['app_username'] != 'spine_app' or selection['app_password'] != prep['configuration']['app_password']:
+         raise RuntimeError('The fictional ordinary-role identity changed.')
+     rt = prep['runtime_reference']

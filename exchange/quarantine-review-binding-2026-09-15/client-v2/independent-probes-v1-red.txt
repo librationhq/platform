@@ -1,0 +1,59 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/base/web
+
+stdout | src/console/ReviewerTwo.test.tsx > does not describe retained reviewed lane as current after a changed-lane reread and unknown result
+Retained reviewed fields while actual row shows normal: [{"label":"Report reference","value":"cccccccc-0000-4000-8000-000000000001"},{"label":"Actor","value":"Dean Rivera (dean-rivera) · Example Campus · Dean Rivera"},{"label":"Machine reason","value":"queue row names no usable source_channel"},{"label":"Source","value":"spine.intake_overflow"},{"label":"Claimed channel","value":"member_sms"},{"label":"Claimed tier","value":"unverified"},{"label":"Current lane","value":"tripwire_lexicon"},{"label":"Quarantined at","value":"2026-09-14T12:00:00.123456Z"},{"label":"Your reason","value":"  the recorded reason was false  "},{"label":"Recorded reason","value":"the recorded reason was false"}]
+
+ ❯ src/console/ReviewerTwo.test.tsx (5 tests | 1 failed) 222ms
+   × does not describe retained reviewed lane as current after a changed-lane reread and unknown result 154ms
+stdout | src/console/ReviewerOneQuarantine.test.tsx > sibling completion and settled automatic reread cannot submit the other row old review
+EPOCH_BEFORE_CLICK {"old_connected":true,"old_disabled":false,"read_count":2,"prepare_count":2,"final_count":1}
+EPOCH_AFTER_CLICK {"prepare_count":2,"final_count":2,"final_bodies":[{"url":"/api/console/quarantine/cccccccc-0000-4000-8000-000000000001/readmit","body":{"reason":"  the recorded reason was false  ","review_commitment":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},{"url":"/api/console/quarantine/cccccccc-0000-4000-8000-000000000002/readmit","body":{"reason":"  the recorded reason was false  ","review_commitment":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}
+
+ ❯ src/console/ReviewerOneQuarantine.test.tsx (8 tests | 1 failed) 417ms
+   × sibling completion and settled automatic reread cannot submit the other row old review 73ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ReviewerOneQuarantine.test.tsx > sibling completion and settled automatic reread cannot submit the other row old review
+AssertionError: expected [ { …(2) }, { …(2) } ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ src/console/ReviewerOneQuarantine.test.tsx:47:26
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/ReviewerTwo.test.tsx > does not describe retained reviewed lane as current after a changed-lane reread and unknown result
+AssertionError: expected { label: 'Current lane', …(1) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "label": "Current lane",
+  "value": "tripwire_lexicon",
+}
+
+ ❯ src/console/ReviewerTwo.test.tsx:19:51
+     17|  const fields=[...ui.container.querySelectorAll('dl.contactreview dt')…
+     18|  console.log('Retained reviewed fields while actual row shows normal:'…
+     19|  expect(fields.find(f=>f.label==='Current lane')).toBeUndefined()
+       |                                                   ^
+     20| })
+     21| it('keeps a completed overflow receipt historical and locked after the…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 11 passed (13)
+   Start at  04:39:46
+   Duration  1.31s (transform 191ms, setup 0ms, import 415ms, tests 639ms, environment 1.17s)
+

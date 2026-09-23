@@ -1,0 +1,19 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{
+  "status": "independent discovery-only recheck; no PG or tests executed",
+  "source_sha256": "f47db5ada605716ee67a8c74a26b416e912e2d6079a1abad2c5028cdb5fab880",
+  "changed_targets": [
+    "packages/spine/tests/test_terminal_holds.py"
+  ],
+  "unchanged_targets": 33,
+  "test_bodies": {
+    "same_test_names": 33,
+    "fully_AST_identical": 32,
+    "legacy_only_first_assignment_changes": true,
+    "legacy_rest_including_assertions_AST_identical": true,
+    "exact_0126_selected_sha256": "4c4717fae88d152fac2fafac5c9b09c1f5f9287fa4f17cbe8c85610ec217c044"
+  }
+}
+V1 ordinary count223; V2 named and discovered counts33; exact class counts: {'CorrectionDependency': 1, 'NoticeLocks': 4, 'ReviewLocks': 2, 'Storage': 26}
+No runtime boundary calls; no Docker or PostgreSQL started. Results saved under reviewer-one only.

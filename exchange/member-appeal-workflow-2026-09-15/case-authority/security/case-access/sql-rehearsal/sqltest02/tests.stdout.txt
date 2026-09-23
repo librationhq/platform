@@ -1,0 +1,64 @@
+
+
+
+
+
+
+
+
+
+PASS: case-sql/witness-role-isolation
+
+
+
+
+
+PASS: case-sql/real-nested-receipt-transfer
+
+
+
+
+
+
+PASS: case-sql/published-config-and-backup-integrity
+
+
+
+
+
+
+
+
+PASS: case-sql/assessment-membership-and-release-binding
+
+
+
+
+
+
+
+PASS: case-sql/tombstones-and-aba-retention
+
+
+
+
+PASS: case-sql/synthetic-fixture-boundary
+
+
+
+
+
+
+
+
+
+
+
+
+
+PASS: case-sql/tenant-rls-and-default-denials
+
+
+
+
+PASS: case-sql/source-and-witness-rollback

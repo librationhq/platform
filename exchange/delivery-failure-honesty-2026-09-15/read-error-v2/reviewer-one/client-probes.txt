@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/read-error-v2/reviewer-one/runtime/web
+
+
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+   Start at  03:15:57
+   Duration  1.03s (transform 181ms, setup 0ms, import 406ms, tests 232ms, environment 1.21s)
+

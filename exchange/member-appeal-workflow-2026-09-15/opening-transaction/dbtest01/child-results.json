@@ -1,0 +1,23 @@
+{
+  "tests_run": 16,
+  "failures": 5,
+  "errors": 18,
+  "skipped": 0,
+  "successful": false,
+  "scratch_owned_by_parent": true,
+  "loaded_modules": {
+    "packages": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.api": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.reasons": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages.spine.api.oidc": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de",
+    "packages.spine.tenancy": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+    "packages.spine.api.db": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f",
+    "packages.spine.api.member_session": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850",
+    "appeal_member_targets": "7fd6f275ee844eaeca9e82542f1d11d9eea21ec98f863a7d831e5f7527c2919b",
+    "appeal_responsibility": "8b137ab2dd40ee37f40aa696a022feba2d9eb05cf480d2961f83e2f50b17a2cb",
+    "member_opening_candidate": "8f777e67e129d485ebf84bf795b9219929aae482f390376af919655b32c3ab46",
+    "member_opening_contracts": "642f0f8e6099fbb01b40a035293f10e5822190f82b8a12ef9f1f4fa778bbfef0"
+  },
+  "scope": "actual PostgreSQL private structural member-opening transaction; historical schemas and fictional concern references; no protected-reference validation, public acceptance, burst damper, routing, institutional identity or proof-seal qualification"
+}

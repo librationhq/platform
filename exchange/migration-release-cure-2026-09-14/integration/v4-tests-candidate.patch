@@ -1,0 +1,890 @@
+--- /dev/null
++++ b/infra/migrate.py
+@@ -0,0 +1,276 @@
++#!/usr/bin/env python3
++"""Prepare the gated release's captured SQL; replace this process with psql.
++
++No migration is edited on disk. The historical BEGIN and COMMIT stay in the
++stream; ledger reconciliation is inserted immediately before the final COMMIT.
++This is a deliberately narrow transactional-SQL envelope, not a SQL parser or
++general migration framework. Unsupported envelopes fail before connecting.
++
++The schema owner and reviewed migrations are trusted. Advisory locking
++serializes cooperating release runners, not arbitrary owner/superuser SQL.
++"""
++from __future__ import annotations
++
++from dataclasses import dataclass
++import hashlib
++import os
++from pathlib import Path
++import re
++import sys
++import tempfile
++
++PLACEHOLDER = '(computed by the apply harness at apply time)'
++# Stable, database-local, two-int advisory key; every release uses this key.
++LOCK = '1279873618, 1296648018'
++# Outside reviewed routine bodies, these controls belong to the runner.
++PARSING_CONTROLS = {b'STANDARD_CONFORMING_STRINGS', b'CLIENT_ENCODING',
++                    b'BACKSLASH_QUOTE', b'SET_CONFIG'}
++
++
++@dataclass(frozen=True)
++class Migration:
++    name: str
++    version: str
++    source: bytes
++    sha: str
++    commit_start: int
++
++
++def statements(source: bytes):
++    """Locate top-level semicolons, respecting PostgreSQL lexical quoting.
++
++    Handles nested block comments, line comments, doubled quotes, E-string
++    escapes, quoted identifiers and dollar bodies. Offsets are BYTE offsets.
++    No psql commands, NULs, unterminated tokens or unclosed statements accepted.
++    Unicode-escaped U& tokens are unsupported. Unquoted tokens are ASCII-only.
++    UTF-8 remains supported in comments, strings,
++    dollar bodies and quoted identifiers; use quotes for a Unicode identifier.
++    The accepted dialect keeps standard_conforming_strings on. SQL-standard
++    unquoted BEGIN ATOMIC routine bodies are outside this narrow envelope.
++    """
++    source.decode('utf-8', errors='strict')
++    if b'\x00' in source:
++        raise ValueError('NUL in SQL')
++    i, start, tokens = 0, None, []
++    escape_continuation = False
++    while i < len(source):
++        c = source[i:i+1]
++        if c in b' \t\r\n\f\v':
++            i += 1; continue
++        if source[i:i+2] == b'--':
++            # PostgreSQL ends a line comment at CR as well as LF. Preserve
++            # both bytes; normalizing them would change the hashed source.
++            ends = [source.find(c, i+2) for c in (b'\r', b'\n')]
++            end = min((n for n in ends if n >= 0), default=len(source))
++            i = end+1
++            continue
++        if source[i:i+2] == b'/*':
++            depth = 1; i += 2
++            while i < len(source) and depth:
++                pair = source[i:i+2]
++                if pair == b'/*': depth += 1; i += 2
++                elif pair == b'*/': depth -= 1; i += 2
++                else: i += 1
++            if depth: raise ValueError('unterminated block comment')
++            continue
++        if start is None: start = i
++        if c == b'\\':
++            raise ValueError('psql commands/backslashes outside literals are unsupported')
++        # U& tokens decode identifier/string escapes in PostgreSQL. This lexer
++        # does not decode them, so it cannot check their control names. Direct
++        # UTF-8 quoted identifiers and values remain supported instead.
++        if source[i:i+2].upper() == b'U&' and source[i+2:i+3] in (b"'", b'"'):
++            raise ValueError('Unicode-escaped SQL tokens are unsupported; use UTF-8 quoted text')
++        if c in (b"'", b'"'):
++            if c == b"'" and escape_continuation:
++                raise ValueError('E-string continuation is unsupported; use one E-string')
++            escaped = c == b"'" and i > 0 and source[i-1:i].upper() == b'E' and (
++                i == 1 or not re.match(rb'[A-Za-z0-9_$]', source[i-2:i-1]))
++            j = i+1
++            while j < len(source):
++                if escaped and source[j:j+1] == b'\\': j += 2; continue
++                if source[j:j+1] == c:
++                    if source[j+1:j+2] == c: j += 2; continue
++                    break
++                j += 1
++            if j >= len(source): raise ValueError('unterminated quoted token')
++            token = source[i+1:j].upper()
++            # Both quoted identifiers and set_config strings are covered.
++            if token in PARSING_CONTROLS:
++                raise ValueError('parsing/encoding controls and set_config belong to the runner')
++            tokens.append(b'LITERAL' if c == b"'" else token)
++            # Do not admit E-string continuation: the real psql witness splits
++            # an escaped quote in the continuation differently from this lexer.
++            escape_continuation = escaped
++            i = j+1; continue
++        escape_continuation = False
++        if c == b'$':
++            match = re.match(rb'\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$', source[i:])
++            if not match: raise ValueError('unsupported dollar token')
++            tag = match.group(); j = source.find(tag, i+len(tag))
++            if j < 0: raise ValueError('unterminated dollar body')
++            tokens.append(b'LITERAL'); i = j+len(tag); continue
++        # The E-prefix boundary below is defined over ASCII identifier bytes.
++        # Refuse the entire unsupported unquoted Unicode alphabet rather than
++        # mistaking a UTF-8 continuation byte before E for a token boundary.
++        if source[i] >= 128:
++            raise ValueError('non-ASCII unquoted SQL tokens are unsupported; quote Unicode identifiers')
++        word = re.match(rb'[A-Za-z_][A-Za-z_0-9$]*', source[i:])
++        if word:
++            token = word.group().upper()
++            if token in PARSING_CONTROLS:
++                raise ValueError('parsing/encoding controls and set_config belong to the runner')
++            tokens.append(token); i += len(word.group()); continue
++        if c == b';':
++            if not tokens: raise ValueError('empty SQL statement')
++            yield start, i+1, tokens
++            start, tokens = None, []
++        else:
++            tokens.append(c)
++        i += 1
++    if tokens: raise ValueError('SQL statement missing terminal semicolon')
++
++
++def capture(directory: Path) -> list[Migration]:
++    paths = sorted(directory.glob('*.sql'))
++    if not paths: raise ValueError('no migration files')
++    versions = []
++    for path in paths:
++        if not re.fullmatch(r'[0-9]{4}_[a-z0-9_]+\.sql', path.name):
++            raise ValueError(f'unsupported migration filename: {path.name}')
++        versions.append(path.name[:4])
++    if len(set(versions)) != len(versions): raise ValueError('duplicate migration version')
++    if versions != [f'{i:04d}' for i in range(1,len(paths)+1)]:
++        raise ValueError('migration versions must be contiguous from 0001')
++    result = []
++    for path, version in zip(paths, versions):
++        source = path.read_bytes()  # Exactly one read; execution never reopens it.
++        parts = list(statements(source))
++        if len(parts) < 3 or parts[0][2] != [b'BEGIN'] or parts[-1][2] != [b'COMMIT']:
++            raise ValueError(f'{path.name}: expected one BEGIN; ... COMMIT; envelope')
++        for _, _, tokens in parts[1:-1]:
++            # The complete historical corpus has precisely this top-level SET
++            # form (0001 and 0092). RESET/DISCARD could restore hostile defaults
++            # without spelling any of the parsing controls above.
++            tenant_local = [b'SET', b'LOCAL', b'APP', b'.', b'TENANT_ID', b'=', b'LITERAL']
++            if (tokens[0] in {b'RESET', b'DISCARD'} or
++                (tokens[0] == b'SET' and tokens != tenant_local)):
++                raise ValueError(f'{path.name}: only SET LOCAL app.tenant_id = literal is supported')
++            if tokens[0] in {b'BEGIN',b'START',b'COMMIT',b'END',b'ABORT',b'ROLLBACK',
++                             b'SAVEPOINT',b'RELEASE',b'PREPARE'}:
++                raise ValueError(f'{path.name}: internal transaction control is unsupported')
++            if b'BEGIN' in tokens or b'ATOMIC' in tokens:
++                raise ValueError(f'{path.name}: unquoted routine body is unsupported')
++        result.append(Migration(path.name,version,source,hashlib.sha256(source).hexdigest(),parts[-1][0]))
++    return result
++
++
++def verify_sql(count: str) -> str:
++    # Symmetric EXCEPT plus cardinality protects duplicates and unexpected rows.
++    return f"""
++IF (SELECT count(*) FROM spine.schema_migrations) <> {count}
++OR EXISTS (
++ (SELECT version, file_sha256 FROM spine.schema_migrations
++  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= {count})
++ UNION ALL
++ (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= {count}
++  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)
++) THEN
++ RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';
++END IF;
++"""
++
++
++def script(migrations: list[Migration]) -> bytes:
++    count = len(migrations)
++    rows = ',\n'.join(f"({i},'{m.version}','{m.sha}')" for i,m in enumerate(migrations,1))
++    out = [f"""SET client_encoding = 'UTF8';
++SET standard_conforming_strings = on;
++SET backslash_quote = on;
++SET app.tenant_id = '';
++SET search_path = public;
++DO $release$ BEGIN
++ IF current_setting('server_encoding') <> 'UTF8'
++ OR current_setting('client_encoding') <> 'UTF8'
++ OR current_setting('standard_conforming_strings') <> 'on'
++ OR current_setting('backslash_quote') <> 'on' THEN
++  RAISE EXCEPTION 'migrate: UTF8 client/server and known string parsing are required';
++ END IF;
++ IF NOT pg_try_advisory_lock({LOCK}) THEN
++  RAISE EXCEPTION 'migrate: release lock busy; refused without migration writes; rerun to reread state';
++ END IF;
++END $release$;
++-- RELEASE_LOCKED
++CREATE TEMP TABLE release_manifest (ordinal int PRIMARY KEY, version text UNIQUE NOT NULL, sha text NOT NULL);
++INSERT INTO pg_temp.release_manifest VALUES {rows};
++CREATE TEMP TABLE release_state (applied int NOT NULL);
++DO $release$ DECLARE n int; BEGIN
++ IF to_regclass('spine.schema_migrations') IS NULL THEN
++  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN
++   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';
++  END IF;
++  n := 0;
++ ELSE
++  SELECT count(*) INTO n FROM spine.schema_migrations;
++  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;
++  {verify_sql('n')}
++ END IF;
++ INSERT INTO pg_temp.release_state VALUES (n);
++END $release$;
++SELECT applied AS release_applied FROM pg_temp.release_state \\gset
++""".encode()]
++    for i,m in enumerate(migrations,1):
++        out.append(f"SELECT :release_applied < {i} AS release_pending \\gset\n\\if :release_pending\n".encode())
++        # The only source transformation is an INSERTION; concatenating the
++        # two source slices still reconstructs the exact hashed source bytes.
++        out.append(m.source[:m.commit_start])
++        out.append(f"""
++SET LOCAL app.tenant_id = '';
++DO $release$ DECLARE changed int; BEGIN
++ UPDATE spine.schema_migrations SET file_sha256='{m.sha}'
++  WHERE version='{m.version}' AND file_sha256='{PLACEHOLDER}';
++ GET DIAGNOSTICS changed = ROW_COUNT;
++ IF changed <> 1 THEN RAISE EXCEPTION 'migrate: {m.version} did not self-record exactly once with its placeholder'; END IF;
++ {verify_sql(str(i))}
++END $release$;
++-- RELEASE_BEFORE_COMMIT {m.version}
++""".encode())
++        out.append(m.source[m.commit_start:])
++        out.append(f"\n-- RELEASE_AFTER_COMMIT {m.version}\n\\echo migrate: applied {m.name} sha {m.sha}\n\\endif\n".encode())
++    out.append(f"""-- RELEASE_FINAL_VERIFY
++DO $release$ BEGIN
++ {verify_sql(str(count))}
++END $release$;
++\\echo migrate: verified {count} captured migrations; previously applied :release_applied
++""".encode())
++    # Session lock releases on psql disconnect, after the final check.
++    return b''.join(out)
++
++
++def main() -> int:
++    if os.environ.get('RUN_GATED_MIGRATE') != 'I-AM-THE-GATED-RELEASE-STEP':
++        raise ValueError('explicit gated release word is required')
++    dsn = os.environ.get('SPINE_MIGRATE_DATABASE_URL')
++    if not dsn: raise ValueError('SPINE_MIGRATE_DATABASE_URL is required')
++    migrations = capture(Path(sys.argv[1]))
++    payload = script(migrations)
++    # Also bind psql's startup encoding; the ASCII-only SQL preamble explicitly
++    # seats/checks it even when the connection DSN overrides startup defaults.
++    os.environ['PGCLIENTENCODING'] = 'UTF8'
++    print(f'migrate: captured {len(migrations)} migration files before connecting',flush=True)
++    # No producer subprocess or process-substitution status to lose. exec makes
++    # psql's status/signals the outer command's status. Anonymous temporary file
++    # holds the complete captured script; psql never reopens migration paths.
++    with tempfile.TemporaryFile() as stream:
++        stream.write(payload); stream.seek(0)
++        os.dup2(stream.fileno(),0)
++        os.execvp('psql',['psql',dsn,'-X','-w','-v','ON_ERROR_STOP=1','-qtA','-f','-'])
++    return 1
++
++
++if __name__ == '__main__':
++    try:
++        raise SystemExit(main())
++    except (ValueError, OSError, UnicodeError) as exc:
++        print(f'migrate: REFUSED: {exc}',file=sys.stderr)
++        raise SystemExit(1)
+--- a/infra/migrate.sh
++++ b/infra/migrate.sh
+@@ -54,57 +54,7 @@
+ 
+ command -v psql >/dev/null || { echo "migrate: psql not on PATH" >&2; exit 1; }
+ 
+-# sha256 portably (linux: sha256sum; mac: shasum -a 256)
+-sha256_of() {
+-  if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1
+-  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+-}
+-
+-PSQL=(psql "$SPINE_MIGRATE_DATABASE_URL" -v ON_ERROR_STOP=1 -qtA)
+-
+-# ── the ordered corpus (zero-padded names: lexicographic IS numeric) ────────
+-shopt -s nullglob
+-migrations=("$MIGRATIONS_DIR"/[0-9][0-9][0-9][0-9]_*.sql)
+-shopt -u nullglob
+-count=${#migrations[@]}
+-if (( count == 0 )); then
+-  echo "migrate: REFUSED. No migrations found under $MIGRATIONS_DIR" >&2
+-  exit 1
+-fi
+-echo "migrate: $count migration files (measured from the directory, never a pinned number)"
+-
+-# ── 1 · apply in order + 2 · reconcile shas (the harness's own two moves) ───
+-for m in "${migrations[@]}"; do
+-  name="$(basename "$m")"
+-  version="${name%%_*}"
+-  "${PSQL[@]}" -f "$m"
+-  sha="$(sha256_of "$m")"
+-  # The harness's reconciliation, verbatim in shape (db/apply_harness.py):
+-  # each migration INSERTs its own row with an in-file placeholder sha
+-  # (0001's law); the runner then seats the true file sha.
+-  "${PSQL[@]}" -c "SET app.tenant_id = ''; UPDATE spine.schema_migrations SET file_sha256='${sha}' WHERE version='${version}';"
+-  echo "migrate: applied ${name} · sha reconciled ${sha:0:12}…"
+-done
+-
+-# ── 3 · prove the ledger, don't trust the loop ──────────────────────────────
+-rows=$("${PSQL[@]}" -c "SET app.tenant_id = ''; SELECT count(*) FROM spine.schema_migrations;")
+-if [[ "$rows" != "$count" ]]; then
+-  echo "migrate: ✗ RED — schema_migrations has $rows rows; the directory has $count files." >&2
+-  exit 1
+-fi
+-mismatch=0
+-while IFS='|' read -r version dbsha; do
+-  [[ -z "$version" ]] && continue
+-  file=("$MIGRATIONS_DIR"/"${version}"_*.sql)
+-  localsha="$(sha256_of "${file[0]}")"
+-  if [[ "$dbsha" != "$localsha" ]]; then
+-    echo "migrate: ✗ sha mismatch at version $version (db ${dbsha:0:12}… ≠ file ${localsha:0:12}…)" >&2
+-    mismatch=1
+-  fi
+-done < <("${PSQL[@]}" -c "SET app.tenant_id = ''; SELECT version, file_sha256 FROM spine.schema_migrations ORDER BY version;")
+-if (( mismatch )); then
+-  echo "migrate: ✗ RED — the ledger and the files disagree; an unverified migration set is not green anywhere." >&2
+-  exit 1
+-fi
+-
+-echo "migrate: ✓ $count applied, $rows rows reconciled, every sha matches its file."
++# Capture and validate the corpus before psql connects. The helper uses only
++# Python's standard library; SQL still runs in order through psql.
++command -v python3 >/dev/null || { echo "migrate: python3 not on PATH" >&2; exit 1; }
++exec python3 "$(dirname "$0")/migrate.py" "$MIGRATIONS_DIR"
+--- /dev/null
++++ b/packages/spine/tests/test_migration_release.py
+@@ -0,0 +1,544 @@
++"""Real-PostgreSQL regression coverage for the separate gated release runner.
++
++Uses the ordinary test image, current on-disk migrations and a uniquely owned
++networkless container. The small psql proxy below transports real SQL; its
++explicit fault modes exercise capture, final verification and client death.
++No SQL results are mocked, no release authority is supplied outside fiction,
++and missing Docker/image/runtime dependencies fail rather than skip.
++"""
++from __future__ import annotations
++
++import hashlib
++import json
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++import tempfile
++import time
++import unittest
++import uuid
++
++ROOT = Path(__file__).resolve().parents[3]
++sys.path.insert(0, str(ROOT))
++from packages.spine.tests.db_util import IMAGE  # noqa: E402
++
++PLACEHOLDER = '(computed by the apply harness at apply time)'
++FIXTURE = f"""BEGIN;
++CREATE SCHEMA spine;
++CREATE TABLE spine.schema_migrations (
++ version text PRIMARY KEY, file_sha256 text NOT NULL,
++ applied_at timestamptz NOT NULL DEFAULT now());
++CREATE TABLE spine.release_effects (id int NOT NULL);
++INSERT INTO spine.release_effects VALUES (1);
++INSERT INTO spine.schema_migrations (version,file_sha256)
++ VALUES ('0001','{PLACEHOLDER}');
++COMMIT;
++"""
++
++
++def psql_proxy() -> int:
++    """Transport the actual runner's psql invocation, with named test faults."""
++    args = sys.argv[2:]
++    assert args[-2:] == ['-f', '-'], args
++    payload = sys.stdin.buffer.read()
++    label = os.environ['RELEASE_TEST_LABEL']
++    container = os.environ['RELEASE_TEST_CONTAINER']
++    assert container.startswith('spine-release-test-')
++    assert label.startswith('attempt_') and label[8:].isalnum()
++    Path(os.environ['RELEASE_TEST_TRACE']).write_text('psql dispatched\n')
++    fault = os.environ.get('RELEASE_TEST_FAULT', '')
++    if fault == 'source_edit':
++        source = Path(os.environ['MIGRATIONS_DIR']) / '0001_fixture.sql'
++        old = source.read_bytes()
++        assert old.count(b'VALUES (1)') == 1
++        source.write_bytes(old.replace(b'VALUES (1)', b'VALUES (999)'))
++    elif fault == 'final_failure':
++        marker = b'-- RELEASE_FINAL_VERIFY\n'
++        assert payload.count(marker) == 1
++        payload = payload.replace(marker, b'SELECT missing_release_final_check();\n')
++    elif fault in ('before', 'after', 'locked'):
++        if fault == 'locked':
++            marker = b'-- RELEASE_LOCKED\n'
++        else:
++            version = os.environ['RELEASE_TEST_VERSION']
++            marker = f'-- RELEASE_{fault.upper()}_COMMIT {version}\n'.encode()
++        assert payload.count(marker) == 1
++        # The server is idle while psql waits here, so killing the actual
++        # client tests disconnect recovery rather than cancelling a SQL sleep.
++        checkpoint = f'/tmp/{label}'
++        pause = ("\\! sh -c 'echo $$ > " + checkpoint + ".waiter; touch " +
++                 checkpoint + ".ready; while ! test -f " + checkpoint +
++                 ".resume; do sleep 0.05; done' >/dev/null 2>&1\n").encode()
++        payload = payload.replace(marker, pause)
++    else:
++        assert not fault, fault
++    command = [os.environ['RELEASE_TEST_DOCKER'], 'exec', '-i',
++               '-e', 'PGCLIENTENCODING=' + os.environ.get('PGCLIENTENCODING', ''),
++               container, 'sh', '-c',
++               'echo $$ > "$1"; shift; exec psql "$@"', 'release-psql',
++               f'/tmp/{label}.client', *args]
++    return subprocess.run(command, input=payload).returncode
++
++
++class MigrationReleaseTests(unittest.TestCase):
++    @classmethod
++    def command(cls, *args, input=None, check=True, timeout=60):
++        result = subprocess.run(args, input=input, text=True, capture_output=True,
++                                timeout=timeout)
++        if check and result.returncode:
++            raise AssertionError(f'{args!r}\nexit {result.returncode}\n'
++                                 f'{result.stdout}\n{result.stderr}')
++        return result
++
++    @classmethod
++    def sql(cls, db, source):
++        return cls.command(cls.docker, 'exec', '-i', '-e', 'PGCLIENTENCODING=UTF8',
++                           cls.container, 'psql', '-X', '-w', '-U', 'postgres',
++                           '-d', db, '-v', 'ON_ERROR_STOP=1', '-qtA',
++                           input=source).stdout.strip()
++
++    @classmethod
++    def setUpClass(cls):
++        cls.docker = shutil.which('docker')
++        cls.bash = shutil.which('bash')
++        if not cls.docker or not cls.bash:
++            raise RuntimeError('Docker and Bash are required for release tests')
++        cls.owner = uuid.uuid4().hex
++        cls.container = 'spine-release-test-' + cls.owner
++        names = cls.command(cls.docker, 'ps', '-a', '--format', '{{.Names}}').stdout.splitlines()
++        if cls.container in names:
++            raise RuntimeError('Refusing an occupied test container identity')
++        cls.command(cls.docker, 'image', 'inspect', IMAGE)
++        cls.temp = tempfile.TemporaryDirectory(prefix='spine-release-test-')
++        cls.addClassCleanup(cls.temp.cleanup)
++        cls.scratch = Path(cls.temp.name)
++        cls.bin = cls.scratch / 'bin'
++        cls.bin.mkdir()
++        # The wrapper requires python3. Bind it to the interpreter actually
++        # running this test on macOS and CI, without a machine-specific path.
++        (cls.bin / 'python3').symlink_to(sys.executable)
++        proxy = cls.bin / 'psql'
++        proxy.write_text('#!' + sys.executable + '\nimport runpy, sys\n'
++                         'sys.argv.insert(1, "--psql")\n'
++                         'runpy.run_path(' + repr(str(Path(__file__).resolve())) +
++                         ', run_name="__main__")\n')
++        proxy.chmod(0o755)
++        cls.addClassCleanup(cls.stop_container)
++        cls.command(cls.docker, 'run', '-d', '--pull=never', '--name', cls.container,
++                    '--label', 'libration.release-test-owner=' + cls.owner,
++                    '--network', 'none', '--memory', '1g', '--cpus', '2',
++                    '--pids-limit', '128', '--read-only',
++                    '--tmpfs', '/var/lib/postgresql:rw,nosuid,nodev,size=512m',
++                    '--tmpfs', '/var/run/postgresql:rw,nosuid,nodev',
++                    '--tmpfs', '/tmp:rw,nosuid,nodev',
++                    '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', IMAGE)
++        for _ in range(100):
++            if not cls.command(cls.docker, 'exec', cls.container, 'pg_isready',
++                               '-h', '127.0.0.1', '-U', 'postgres', check=False).returncode:
++                break
++            time.sleep(.1)
++        else:
++            raise RuntimeError('Owned PostgreSQL never became ready')
++        shape = json.loads(cls.command(cls.docker, 'inspect', cls.container).stdout)[0]
++        assert shape['HostConfig']['NetworkMode'] == 'none'
++        assert not shape['HostConfig']['PortBindings']
++        print('migration-release:', cls.container, shape['Image'],
++              cls.sql('postgres', 'SELECT version()'), flush=True)
++
++    @classmethod
++    def stop_container(cls):
++        inspected = cls.command(cls.docker, 'inspect', '--format',
++                                '{{json .Config.Labels}}', cls.container, check=False)
++        if inspected.returncode:
++            names = cls.command(cls.docker, 'ps', '-a', '--format', '{{.Names}}').stdout.splitlines()
++            if cls.container not in names:
++                return  # Startup failed before creating a container.
++            raise RuntimeError('Could not establish test container ownership for cleanup')
++        if json.loads(inspected.stdout).get('libration.release-test-owner') != cls.owner:
++            raise RuntimeError('Refusing cleanup of an unowned container')
++        cls.command(cls.docker, 'rm', '-f', '-v', cls.container)
++        print('migration-release: cleaned', cls.container, flush=True)
++
++    def setUp(self):
++        self.processes = []
++        self.db = 'release_' + uuid.uuid4().hex
++        self.sql('postgres', 'CREATE DATABASE ' + self.db)
++        self.addCleanup(self.sql, 'postgres', 'DROP DATABASE ' + self.db + ' WITH (FORCE)')
++        self.addCleanup(self.stop_processes)
++        self.directory = self.scratch / self.db
++        self.directory.mkdir()
++        self.first = self.directory / '0001_fixture.sql'
++        self.first.write_text(FIXTURE, encoding='utf-8')
++
++    def stop_processes(self):
++        for proc, label in self.processes:
++            if proc.poll() is None:
++                self.kill_client(label)
++                try:
++                    proc.communicate(timeout=10)
++                except subprocess.TimeoutExpired:
++                    proc.kill()
++                    proc.communicate(timeout=10)
++
++    def start(self, fault='', version='0002', *, gate=True, owner_dsn=True, database=None):
++        label = 'attempt_' + uuid.uuid4().hex
++        trace = self.scratch / label
++        env = {k: v for k, v in os.environ.items() if not k.startswith('PG')}
++        env.update(PATH=str(self.bin) + os.pathsep + os.environ.get('PATH', os.defpath),
++                   RUN_GATED_MIGRATE='I-AM-THE-GATED-RELEASE-STEP' if gate else '',
++                   SPINE_MIGRATE_DATABASE_URL=(
++                       f'postgresql://postgres@/{database or self.db}?application_name={label}'
++                       if owner_dsn else ''),
++                   SPINE_DATABASE_URL='postgresql://postgres@/' + self.db,
++                   MIGRATIONS_DIR=str(self.directory),
++                   RELEASE_TEST_LABEL=label, RELEASE_TEST_TRACE=str(trace),
++                   RELEASE_TEST_DOCKER=self.docker, RELEASE_TEST_CONTAINER=self.container,
++                   RELEASE_TEST_FAULT=fault, RELEASE_TEST_VERSION=version,
++                   PGCLIENTENCODING='LATIN1', PYTHONDONTWRITEBYTECODE='1')
++        proc = subprocess.Popen([self.bash, str(ROOT / 'infra/migrate.sh')], env=env,
++                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
++        self.processes.append((proc, label))
++        return proc, label, trace
++
++    def finish(self, running, success=True):
++        proc, label, trace = running
++        out, err = proc.communicate(timeout=90)
++        if success:
++            self.assertEqual(proc.returncode, 0, out + err)
++        else:
++            self.assertNotEqual(proc.returncode, 0, out + err)
++            self.assertNotIn('migrate: verified', out)
++        return out, err, trace.exists()
++
++    def run_release(self, fault='', *, success=True, **kwargs):
++        return self.finish(self.start(fault, **kwargs), success=success)
++
++    def append(self, version, body=''):
++        path = self.directory / f'{version:04d}_fixture.sql'
++        path.write_text('BEGIN;\n' + body +
++                        f"\nINSERT INTO spine.schema_migrations (version,file_sha256) "
++                        f"VALUES ('{version:04d}','{PLACEHOLDER}');\nCOMMIT;\n",
++                        encoding='utf-8')
++        return path
++
++    def ledger(self):
++        return self.sql(self.db, 'SELECT version,file_sha256,applied_at '
++                        'FROM spine.schema_migrations ORDER BY version')
++
++    def effects(self):
++        return self.sql(self.db, 'SELECT id FROM spine.release_effects ORDER BY id')
++
++    def wait_for(self, predicate, description):
++        deadline = time.monotonic() + 15
++        while time.monotonic() < deadline:
++            if predicate():
++                return
++            time.sleep(.05)
++        self.fail('Timed out waiting for ' + description)
++
++    def checkpoint(self, label):
++        self.wait_for(lambda: not self.command(self.docker, 'exec', self.container,
++                      'test', '-f', '/tmp/' + label + '.ready', check=False).returncode,
++                      'psql checkpoint ' + label)
++
++    def resume(self, label):
++        self.command(self.docker, 'exec', self.container,
++                     'touch', '/tmp/' + label + '.resume')
++
++    def kill_client(self, label, required=False):
++        # These are PIDs written by this attempt inside its owned container.
++        for suffix in ('client', 'waiter'):
++            result = self.command(self.docker, 'exec', self.container, 'cat',
++                                  '/tmp/' + label + '.' + suffix, check=False)
++            if required:
++                self.assertEqual(result.returncode, 0, result.stderr)
++            if result.returncode == 0:
++                pid = result.stdout.strip()
++                self.assertRegex(pid, r'^[1-9][0-9]*$')
++                self.command(self.docker, 'exec', self.container, 'sh', '-c',
++                             'kill -KILL "$1"', 'release-test-kill', pid, check=required)
++
++    def test_current_corpus_bootstrap_and_unchanged_repeat(self):
++        self.first.unlink()
++        sources = sorted((ROOT / 'db/migrations').glob('*.sql'))
++        self.assertTrue(sources, 'The release corpus must not be empty')
++        expected = []
++        for source in sources:
++            body = source.read_bytes()
++            (self.directory / source.name).write_bytes(body)
++            expected.append(source.name[:4] + '|' + hashlib.sha256(body).hexdigest())
++        self.run_release()
++        self.assertEqual(self.sql(self.db, 'SELECT version,file_sha256 FROM '
++                                  'spine.schema_migrations ORDER BY version'), '\n'.join(expected))
++        before = self.ledger()
++        self.run_release()
++        self.assertEqual(self.ledger(), before, 'repeat must preserve every timestamp and hash')
++        print('migration-release: current corpus', len(sources), 'hashes and repeat verified', flush=True)
++
++    def test_pending_suffix_runs_once(self):
++        self.run_release()
++        prefix = self.ledger()
++        self.append(2, 'INSERT INTO spine.release_effects VALUES (2);')
++        self.run_release()
++        before = self.ledger()
++        self.run_release()
++        self.assertEqual(self.ledger(), before)
++        self.assertEqual(before.splitlines()[0], prefix)
++        self.assertEqual(self.effects(), '1\n2')
++
++    def test_changed_applied_source_refuses_without_rewriting_history(self):
++        self.run_release()
++        before = self.ledger()
++        self.first.write_bytes(self.first.read_bytes() + b'-- changed historical source\n')
++        self.append(2, 'INSERT INTO spine.release_effects VALUES (2);')
++        self.run_release(success=False)
++        self.assertEqual(self.ledger(), before)
++        self.assertEqual(self.effects(), '1')
++
++    def test_ledger_corruption_refuses_before_pending_effect(self):
++        mutations = (
++            "UPDATE spine.schema_migrations SET file_sha256='changed' WHERE version='0001'",
++            f"UPDATE spine.schema_migrations SET file_sha256='{PLACEHOLDER}' WHERE version='0001'",
++            "DELETE FROM spine.schema_migrations WHERE version='0001'",
++            "INSERT INTO spine.schema_migrations (version,file_sha256) VALUES ('9999','unknown')",
++        )
++        self.append(2)
++        for mutation in mutations:
++            with self.subTest(mutation=mutation):
++                self.sql(self.db, 'DROP SCHEMA IF EXISTS spine CASCADE')
++                pending = self.directory / '0003_fixture.sql'
++                pending.unlink(missing_ok=True)
++                self.run_release()
++                self.sql(self.db, mutation)
++                before = self.ledger()
++                self.append(3, 'INSERT INTO spine.release_effects VALUES (3);')
++                self.run_release(success=False)
++                self.assertEqual(self.ledger(), before)
++                self.assertEqual(self.effects(), '1')
++
++    def test_ambiguous_existing_schema_and_empty_ledger_refuse(self):
++        for with_ledger in (False, True):
++            with self.subTest(with_ledger=with_ledger):
++                self.sql(self.db, 'DROP SCHEMA IF EXISTS spine CASCADE; CREATE SCHEMA spine;')
++                if with_ledger:
++                    self.sql(self.db, 'CREATE TABLE spine.schema_migrations '
++                             '(version text PRIMARY KEY,file_sha256 text NOT NULL)')
++                self.run_release(success=False)
++                self.assertEqual(self.sql(self.db, "SELECT to_regclass('spine.release_effects') IS NULL"), 't')
++
++    def test_failed_pending_transaction_rolls_back_and_retries(self):
++        self.append(2, 'CREATE TABLE spine.pending_effect(id int); SELECT missing_release_function();')
++        self.append(3, 'CREATE TABLE spine.later_effect(id int);')
++        self.run_release(success=False)
++        prefix = self.ledger()
++        self.assertEqual(len(prefix.splitlines()), 1)
++        self.assertEqual(self.sql(self.db, "SELECT to_regclass('spine.pending_effect') IS NULL "
++                                  "AND to_regclass('spine.later_effect') IS NULL"), 't')
++        self.append(2, 'CREATE TABLE spine.pending_effect(id int);')
++        self.run_release()
++        self.assertEqual(len(self.ledger().splitlines()), 3)
++        self.assertEqual(self.ledger().splitlines()[0], prefix)
++
++    def test_wrong_self_record_rolls_back_effect_and_stops_suffix(self):
++        self.append(2, 'CREATE TABLE spine.wrong_effect(id int);').write_text(
++            'BEGIN; CREATE TABLE spine.wrong_effect(id int); '
++            f"INSERT INTO spine.schema_migrations (version,file_sha256) VALUES ('0003','{PLACEHOLDER}'); COMMIT;")
++        self.run_release(success=False)
++        self.assertEqual(len(self.ledger().splitlines()), 1)
++        self.assertEqual(self.sql(self.db, "SELECT to_regclass('spine.wrong_effect') IS NULL"), 't')
++
++    def test_session_lock_excludes_contenders_before_and_between_commits(self):
++        self.append(2, 'INSERT INTO spine.release_effects VALUES (2);')
++        for fault in ('locked', 'after'):
++            with self.subTest(checkpoint=fault):
++                first = self.start(fault, version='0001')
++                self.checkpoint(first[1])
++                if fault == 'locked':
++                    self.assertEqual(self.sql(self.db, "SELECT to_regnamespace('spine') IS NULL"), 't')
++                else:
++                    self.assertEqual(len(self.ledger().splitlines()), 1)
++                _, error, _ = self.run_release(success=False)
++                self.assertIn('release lock busy', error)
++                self.resume(first[1])
++                self.finish(first)
++                self.run_release()
++                self.assertEqual(self.effects(), '1\n2')
++                if fault == 'locked':
++                    self.sql(self.db, 'DROP SCHEMA spine CASCADE')
++
++    def test_client_death_before_and_after_commit_preserves_recoverable_prefix(self):
++        for bootstrap in (True, False):
++            for fault in ('before', 'after'):
++                with self.subTest(bootstrap=bootstrap, checkpoint=fault):
++                    self.sql(self.db, 'DROP SCHEMA IF EXISTS spine CASCADE')
++                    for file in self.directory.glob('000[23]_fixture.sql'):
++                        file.unlink()
++                    prefix = ''
++                    if not bootstrap:
++                        self.run_release()
++                        prefix = self.ledger()
++                        self.append(2, 'INSERT INTO spine.release_effects VALUES (2);')
++                    version = '0001' if bootstrap else '0002'
++                    self.append(2 if bootstrap else 3, 'CREATE TABLE spine.after_interruption(id int);')
++                    first = self.start(fault, version=version)
++                    self.checkpoint(first[1])
++                    self.kill_client(first[1], required=True)
++                    self.finish(first, success=False)
++                    self.wait_for(lambda: self.sql('postgres',
++                        "SELECT count(*) FROM pg_stat_activity WHERE application_name='" + first[1] + "'") == '0',
++                        'client disconnect')
++                    if bootstrap and fault == 'before':
++                        self.assertEqual(self.sql(self.db, "SELECT to_regnamespace('spine') IS NULL"), 't')
++                    else:
++                        expected = (0 if bootstrap else 1) + (fault == 'after')
++                        self.assertEqual(len(self.ledger().splitlines()), expected)
++                        if prefix:
++                            self.assertEqual(self.ledger().splitlines()[0], prefix)
++                        self.assertEqual(self.sql(self.db, "SELECT to_regclass('spine.after_interruption') IS NULL"), 't')
++                    self.run_release()
++                    before = self.ledger()
++                    self.run_release()
++                    self.assertEqual(self.ledger(), before)
++                    self.assertEqual(self.effects(), '1' if bootstrap else '1\n2')
++                    if prefix:
++                        self.assertEqual(before.splitlines()[0], prefix)
++
++    def test_hash_binds_executed_capture_when_source_changes_after_capture(self):
++        digest = hashlib.sha256(self.first.read_bytes()).hexdigest()
++        self.run_release('source_edit')
++        self.assertNotEqual(hashlib.sha256(self.first.read_bytes()).hexdigest(), digest)
++        self.assertEqual(self.sql(self.db, 'SELECT file_sha256 FROM spine.schema_migrations'), digest)
++        self.assertEqual(self.effects(), '1', 'the edited value 999 must not execute')
++        before = self.ledger()
++        self.run_release(success=False)
++        self.assertEqual(self.ledger(), before)
++
++    def test_required_final_query_failure_is_failure_then_honest_repeat(self):
++        _, error, _ = self.run_release('final_failure', success=False)
++        self.assertIn('missing_release_final_check', error)
++        before = self.ledger()
++        self.assertEqual(len(before.splitlines()), 1, 'migration committed before final verification')
++        self.run_release()
++        self.assertEqual(self.ledger(), before)
++        self.assertEqual(self.effects(), '1')
++
++    def test_gate_owner_dsn_and_connection_failure(self):
++        for kwargs in ({'gate': False}, {'owner_dsn': False}):
++            with self.subTest(kwargs=kwargs):
++                _, _, dispatched = self.run_release(success=False, **kwargs)
++                self.assertFalse(dispatched, 'app DSN alone cannot authorize migration')
++        self.run_release(success=False, database='absent_' + self.db)
++        self.assertEqual(self.sql(self.db, "SELECT to_regnamespace('spine') IS NULL"), 't')
++
++    def test_invalid_filenames_and_transaction_envelopes_refuse_before_connection(self):
++        for bad_name in ('0001_duplicate.sql', '0003_gap.sql', '0002_bad-name.sql'):
++            with self.subTest(filename=bad_name):
++                path = self.directory / bad_name
++                path.write_text(FIXTURE)
++                _, _, dispatched = self.run_release(success=False)
++                self.assertFalse(dispatched)
++                path.unlink()
++        for source in (
++            'BEGIN; SELECT 1; COMMIT; SELECT 2; COMMIT;',
++            'BEGIN; SELECT 1; COMMIT AND CHAIN;',
++            'BEGIN; SELECT 1; ROLLBACK;',
++            "BEGIN; PREPARE TRANSACTION 'migration'; COMMIT;",
++            'BEGIN;\n\\quit\nCOMMIT;',
++            'BEGIN; DO $body$ BEGIN; END; COMMIT;',
++            'BEGIN; /* COMMIT;',
++            "BEGIN; SELECT 'COMMIT;",
++            "BEGIN; SELECT E'first part '\n 'continued quote\\\' COMMIT; remains string'; COMMIT;",
++        ):
++            with self.subTest(source=source):
++                self.first.write_text(source)
++                _, _, dispatched = self.run_release(success=False)
++                self.assertFalse(dispatched)
++        self.assertEqual(self.sql(self.db, "SELECT to_regnamespace('spine') IS NULL"), 't')
++
++    def test_cr_reset_and_unicode_escape_boundary_failures_refuse_before_connection(self):
++        self.sql('postgres', 'ALTER DATABASE ' + self.db + ' SET standard_conforming_strings=off')
++        failures = [
++            '-- ordinary comment\rCOMMIT; BEGIN;\nSELECT missing_review_boundary_function();',
++            "RESET ALL;\nSELECT 'first\\' || '; COMMIT; BEGIN; --';\nSELECT missing_review_reset_function();",
++            "CREATE DOMAIN éE AS text;\nSELECT éE'first\\'; COMMIT; --';\nSELECT missing_review_unicode_function();",
++        ]
++        failures += [space + 'COMMIT; SELECT missing_control_whitespace_function();' for space in ('\v', '\f')]
++        failures += [f"CREATE DOMAIN {name} AS text; SELECT {name}'first\\'; COMMIT; --';"
++                     for name in ('aE', '_E', 'a_e', 'a$E', 'field9E', 'fooéE', 'e\u0301E', '漢E', '𐐀E', 'foöe')]
++        for body in failures:
++            with self.subTest(body=body):
++                self.first.write_text(FIXTURE.replace('VALUES (1);', 'VALUES (1);\n' + body), encoding='utf-8')
++                _, error, dispatched = self.run_release(success=False)
++                self.assertIn('REFUSED', error)
++                self.assertFalse(dispatched)
++                self.assertEqual(self.sql(self.db, "SELECT to_regnamespace('spine') IS NULL"), 't')
++
++    def test_parsing_controls_refuse_and_non_utf8_server_is_not_accepted(self):
++        for body in (
++            'RESET client_encoding;', 'DISCARD ALL;', "SET client_encoding='LATIN1';",
++            "SET LOCAL client_encoding='LATIN1';", "SET NAMES 'LATIN1';",
++            'SET standard_conforming_strings=off;', 'SET backslash_quote=off;',
++            "SET SCHEMA 'public';", "SELECT pg_catalog.set_config('client_encoding','LATIN1',false);",
++            "SELECT set_config('app.tenant_id','',true);",
++        ):
++            with self.subTest(body=body):
++                self.first.write_text(FIXTURE.replace('BEGIN;', 'BEGIN;\n' + body, 1))
++                _, _, dispatched = self.run_release(success=False)
++                self.assertFalse(dispatched)
++        self.first.write_text(FIXTURE)
++        ascii_db = 'ascii_' + uuid.uuid4().hex
++        self.sql('postgres', 'CREATE DATABASE ' + ascii_db +
++                 " TEMPLATE template0 ENCODING 'SQL_ASCII' LC_COLLATE 'C' LC_CTYPE 'C'")
++        self.addCleanup(self.sql, 'postgres', 'DROP DATABASE ' + ascii_db + ' WITH (FORCE)')
++        _, error, _ = self.run_release(success=False, database=ascii_db)
++        self.assertIn('UTF8 client/server and known string parsing are required', error)
++        self.assertEqual(self.sql(ascii_db, "SELECT to_regnamespace('spine') IS NULL"), 't')
++
++    def test_encoded_direct_parsing_control_cannot_escape_transaction(self):
++        source = FIXTURE.replace('INSERT INTO spine.release_effects VALUES (1);',
++            r'''INSERT INTO spine.release_effects VALUES (1);
++SELECT U&"set\005fconfig"('standard_' || 'conforming_strings', 'off', false);
++SELECT 'first\' || '; COMMIT; BEGIN; --';
++SELECT missing_encoded_control_function();''')
++        self.first.write_bytes(source.encode('utf-8'))
++        self.run_release(success=False)
++        self.assertEqual(self.sql(self.db, "SELECT to_regnamespace('spine') IS NOT NULL"),
++                         'f', 'encoded direct parsing control must not enable a premature COMMIT')
++
++    def test_parser_defaults_are_bound_with_utf8_and_real_escape_strings(self):
++        for setting in ("client_encoding='LATIN1'", 'standard_conforming_strings=off', 'backslash_quote=off'):
++            self.sql('postgres', 'ALTER DATABASE ' + self.db + ' SET ' + setting)
++        self.append(2, r"""SET LOCAL app.tenant_id = '';
++CREATE TABLE spine.bound_environment (label text, escaped text, ordinary text);
++INSERT INTO spine.bound_environment VALUES ('café', E'quote\'', 'one\' || 'two');""")
++        self.run_release()
++        self.assertEqual(self.sql(self.db, "SET client_encoding='UTF8'; SELECT label,escaped,ordinary FROM spine.bound_environment"),
++                         "café|quote'|one\\two")
++
++    def test_quoted_unicode_comments_crlf_and_escape_strings_preserve_values_and_hash(self):
++        source = FIXTURE.replace('VALUES (1);', r'''VALUES (1);
++-- café éE' COMMIT; 世界 🕊
++/* outer café /* nested 漢E' COMMIT; */ end */
++CREATE DOMAIN "éE" AS text;
++CREATE FUNCTION spine."résumé"() RETURNS text LANGUAGE sql AS $body$
++ SELECT 'café 世界';
++$body$;
++CREATE TABLE spine."café" (txt text, typed text, body text, escaped text);
++INSERT INTO spine."café" VALUES ('café — 世界 🕊', "éE"'first\', spine."résumé"(), E'quote\' COMMIT; remains string');
++CREATE TABLE spine."COMMIT;" ("BEGIN;" int);
++SELECT 'doubled '' COMMIT;';
++''').replace('BEGIN;\n', '-- envelope\rBEGIN;\n', 1).replace('\nCOMMIT;\n', '\n-- terminal\r\nCOMMIT;\n')
++        self.first.write_bytes(source.encode('utf-8'))
++        self.run_release()
++        self.assertEqual(self.sql(self.db, 'SELECT txt,typed,body,escaped FROM spine."café"'),
++                         "café — 世界 🕊|first\\|café 世界|quote' COMMIT; remains string")
++        self.assertEqual(self.sql(self.db, 'SELECT file_sha256 FROM spine.schema_migrations'),
++                         hashlib.sha256(source.encode('utf-8')).hexdigest())
++
++
++if __name__ == '__main__':
++    if sys.argv[1:2] == ['--psql']:
++        raise SystemExit(psql_proxy())
++    unittest.main(verbosity=2)

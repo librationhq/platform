@@ -1,0 +1,702 @@
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ApprovalReview.test.tsx(3,60): error TS2307: Cannot find module '@testing-library/react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ApprovalReview.test.tsx(4,43): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ApprovalReview.test.tsx(11,32): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ApprovalReview.test.tsx(11,32): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ApprovalReview.test.tsx(11,96): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ApprovalReview.test.tsx(42,10): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ApprovalReview.test.tsx(42,74): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(11,33): error TS2307: Cannot find module '@testing-library/react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(12,17): error TS2307: Cannot find module 'axe-core' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(13,53): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(93,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(93,5): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(95,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(108,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(108,59): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(337,67): error TS7006: Parameter 'st' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(337,71): error TS7006: Parameter 'said' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(463,80): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx(464,34): error TS7006: Parameter 'v' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(1,89): error TS2307: Cannot find module 'react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(147,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(147,5): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(149,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(163,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(165,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(165,34): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(167,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(167,47): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(168,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(171,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(173,13): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(173,44): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(177,13): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(177,58): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(178,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(179,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(181,13): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(181,39): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(182,13): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(182,52): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(183,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(184,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(186,13): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(186,41): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(187,13): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(187,69): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(188,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(193,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(195,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(195,42): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(197,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(197,77): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(198,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(200,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(202,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(202,35): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(206,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(208,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(209,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(227,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(241,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(241,47): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(245,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(245,80): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(249,11): error TS2322: Type '{ key: string; variant: "confirmed" | "presumed"; said: string; tier: string; }' is not assignable to type '{ variant: EntryVariant; said: ReactNode; tier: ReactNode; }'.
+  Property 'key' does not exist on type '{ variant: EntryVariant; said: ReactNode; tier: ReactNode; }'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(297,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(303,13): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(303,34): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(306,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(337,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(344,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(346,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(346,42): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(362,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(387,28): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(387,70): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(388,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(388,28): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(388,59): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(388,63): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(391,10): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(391,49): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(394,3): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(394,12): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(394,22): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(395,74): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(400,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(401,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(401,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(401,22): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(401,56): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(402,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(402,15): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(402,20): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(402,52): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(403,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(403,16): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(403,21): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(403,73): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(404,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(404,23): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(404,28): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(404,45): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(405,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(405,18): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(405,23): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(405,57): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(406,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(406,26): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(406,31): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(406,69): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(407,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(407,26): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(407,31): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(407,69): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(408,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(408,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(408,22): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(408,55): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(409,35): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(409,55): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(409,60): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(409,104): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(410,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(410,26): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(410,31): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(410,76): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(411,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(411,15): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(411,20): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(411,38): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(412,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(412,94): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(413,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(413,104): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(414,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(419,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(421,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(421,34): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(422,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(422,103): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(423,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(423,64): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(424,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(425,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(425,28): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(426,95): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(427,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(427,108): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(428,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(431,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(431,98): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(432,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(432,28): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(432,49): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(433,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(433,113): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(434,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(448,37): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(482,10): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(497,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(497,71): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(499,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(499,101): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(500,13): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(500,104): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(501,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(503,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(504,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(505,68): error TS7006: Parameter 'e' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(507,3): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(516,37): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(518,12): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(518,68): error TS7006: Parameter 'node' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(519,40): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(519,79): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(521,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(524,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(524,45): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(524,68): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(526,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(526,102): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(527,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(528,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(528,39): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(528,61): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(529,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(529,98): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(530,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(530,101): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(531,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(563,40): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(569,36): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(575,45): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(580,48): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(583,38): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(587,23): error TS7006: Parameter 'n' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(594,44): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(632,44): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(633,23): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(633,112): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(634,28): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(634,53): error TS7006: Parameter 'n' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(634,123): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(635,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(635,77): error TS7006: Parameter 'node' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(636,31): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(636,66): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(639,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(640,15): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(640,50): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(640,62): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(640,81): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(641,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(642,84): error TS7006: Parameter 'n' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(643,19): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(644,63): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(645,10): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(645,57): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(646,24): error TS7006: Parameter 'n' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(646,29): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(647,23): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(647,33): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(650,9): error TS2322: Type '{ key: string; n: any; cardId: string; seat: Seat | null; statusRef: (token: number, node: HTMLParagraphElement | null) => void; }' is not assignable to type '{ n: CardNotice; cardId: string; seat: Seat | null; statusRef: (token: number, node: HTMLParagraphElement | null) => void; }'.
+  Property 'key' does not exist on type '{ n: CardNotice; cardId: string; seat: Seat | null; statusRef: (token: number, node: HTMLParagraphElement | null) => void; }'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(652,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.tsx(653,3): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(1,66): error TS2307: Cannot find module '@testing-library/react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(2,17): error TS2307: Cannot find module 'axe-core' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(3,53): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(45,66): error TS7006: Parameter 'input' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(45,73): error TS7006: Parameter 'init' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(57,21): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(57,21): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(57,87): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(71,78): error TS7031: Binding element 'url' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(71,83): error TS7031: Binding element 'init' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(106,115): error TS7006: Parameter 'body' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(111,65): error TS7006: Parameter 'status' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(129,118): error TS7006: Parameter 'kind' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(134,74): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Record<Kind, [string, string]>'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(154,43): error TS7031: Binding element 'init' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(156,143): error TS7006: Parameter 'value' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(158,22): error TS2347: Untyped function calls may not accept type arguments.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(163,68): error TS7006: Parameter 'value' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(165,18): error TS2347: Untyped function calls may not accept type arguments.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(169,111): error TS7006: Parameter 'kind' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(171,44): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Record<Kind, [string, string]>'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(174,118): error TS7006: Parameter 'label' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(186,129): error TS7006: Parameter 'field' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(188,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(188,140): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(202,113): error TS7006: Parameter 'state' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(214,108): error TS7006: Parameter 'control' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(226,200): error TS7006: Parameter 'state' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(226,207): error TS7006: Parameter 'row' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(236,55): error TS7006: Parameter 'node' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(252,34): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(252,40): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(252,56): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(252,65): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(252,97): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(269,55): error TS7006: Parameter 'node' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(288,55): error TS7006: Parameter 'node' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(292,42): error TS7031: Binding element 'url' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(294,141): error TS7006: Parameter 'presence' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(302,55): error TS7006: Parameter 'node' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(309,134): error TS7006: Parameter 'outcome' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(314,25): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(331,122): error TS7006: Parameter 'stage' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(342,42): error TS7031: Binding element 'url' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(355,130): error TS7006: Parameter 'stage' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(364,43): error TS7031: Binding element 'init' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(366,96): error TS7006: Parameter 'stage' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(371,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(371,155): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(382,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(382,116): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(384,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(384,67): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(396,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(396,92): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(398,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(398,67): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(405,117): error TS7006: Parameter 'stage' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(429,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(429,74): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(432,157): error TS7006: Parameter 'kind' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(436,51): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Record<Kind, [string, string]>'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(442,45): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Record<Kind, [string, string]>'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(474,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(474,67): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(494,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(494,68): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(499,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(499,67): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(520,91): error TS7006: Parameter 'kind' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(520,97): error TS7006: Parameter 'result' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(525,43): error TS7031: Binding element 'init' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(564,49): error TS7006: Parameter '_label' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(564,57): error TS7006: Parameter 'mutate' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(570,95): error TS7006: Parameter 'field' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(575,183): error TS7006: Parameter 'body' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(578,43): error TS7031: Binding element 'init' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(583,88): error TS7006: Parameter 'status' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(600,161): error TS7006: Parameter 'field' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(605,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(605,90): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(614,115): error TS7006: Parameter 'state' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(625,42): error TS7031: Binding element 'url' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(629,44): error TS7031: Binding element 'url' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(649,134): error TS7006: Parameter 'value' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx(650,196): error TS7006: Parameter 'value' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(1,89): error TS2307: Cannot find module 'react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(2,32): error TS2307: Cannot find module 'react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(49,10): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(49,10): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(49,91): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(52,12): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(52,23): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(52,28): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(52,42): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(57,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(92,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(93,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(93,26): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(93,47): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(93,51): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(93,93): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(93,100): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(114,38): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(158,29): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(158,102): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(158,151): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(158,179): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(159,28): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(159,116): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(159,124): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(159,215): error TS7006: Parameter 'e' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(161,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(161,142): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(162,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(162,150): error TS7006: Parameter 'e' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(163,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(163,99): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(164,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(164,119): error TS7006: Parameter 'e' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(167,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(167,216): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(168,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(168,153): error TS7006: Parameter 'e' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(171,10): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(177,101): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(178,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(178,116): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(179,3): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(184,10): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(185,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(185,99): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(186,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(186,45): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,30): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,67): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,98): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,132): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,146): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,180): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,190): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,228): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,243): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,282): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(187,318): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(189,3): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(192,10): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(193,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(193,55): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(193,61): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(193,96): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(194,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(194,32): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(194,71): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(194,90): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(194,133): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(194,169): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(196,3): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(228,67): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(231,35): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(233,44): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(239,53): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(240,37): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(243,47): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(248,37): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(251,18): error TS7006: Parameter 'n' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(261,47): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(289,29): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(290,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(290,79): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(290,117): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(290,149): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(291,3): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(294,82): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(296,44): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(297,23): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(297,28): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(297,50): error TS7006: Parameter 'node' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(298,34): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(298,48): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(299,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(300,17): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(300,57): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(300,95): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(300,116): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(301,151): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(301,254): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(302,39): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(302,69): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(302,196): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(302,218): error TS7006: Parameter 'p' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(302,232): error TS2322: Type '{ key: any; p: any; seat: Seat | null; }' is not assignable to type '{ p: DispatchPage; seat: Seat | null; }'.
+  Property 'key' does not exist on type '{ p: DispatchPage; seat: Seat | null; }'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(302,270): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(303,45): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(303,75): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(303,165): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(303,193): error TS7006: Parameter 'a' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(303,213): error TS2322: Type '{ key: any; a: any; seat: Seat | null; }' is not assignable to type '{ a: DispatchAssignment; seat: Seat | null; }'.
+  Property 'key' does not exist on type '{ a: DispatchAssignment; seat: Seat | null; }'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(303,257): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(304,14): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(304,44): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(304,82): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(304,172): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.tsx(305,3): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(1,32): error TS2307: Cannot find module 'react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(36,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(36,5): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(37,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(37,36): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(38,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(45,13): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(45,24): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(45,40): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(45,68): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(56,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Entry.tsx(57,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(12,49): error TS2307: Cannot find module '@testing-library/react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(13,17): error TS2307: Cannot find module 'axe-core' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(14,53): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(52,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(52,5): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(54,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(93,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(93,58): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(113,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(113,48): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(327,30): error TS7006: Parameter 'c' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(405,77): error TS7006: Parameter 'field' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(408,21): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(408,89): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Seat'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(408,116): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(431,30): error TS7006: Parameter 'c' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(435,109): error TS7006: Parameter 'status' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(449,50): error TS7006: Parameter 'c' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(465,61): error TS7006: Parameter 'url' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(465,66): error TS7006: Parameter 'init' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(469,25): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(469,118): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(488,94): error TS7006: Parameter 'opened_at' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(497,97): error TS7006: Parameter 'resolved_at' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(503,30): error TS7006: Parameter 'c' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(507,116): error TS7006: Parameter 'opened_at' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(515,84): error TS7006: Parameter 'resolved_at' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(520,50): error TS7006: Parameter 'c' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(532,71): error TS7006: Parameter '_label' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(532,79): error TS7006: Parameter 'reviewBody' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(546,95): error TS7006: Parameter 'key' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(546,100): error TS7006: Parameter 'value' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(549,19): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(549,138): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(551,19): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(551,109): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(566,72): error TS7006: Parameter '_label' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(566,80): error TS7006: Parameter 'body' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(572,30): error TS7006: Parameter 'c' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(580,73): error TS7006: Parameter '_label' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(580,81): error TS7006: Parameter 'body' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(580,87): error TS7006: Parameter 'status' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(580,95): error TS7006: Parameter 'suffix' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(598,35): error TS7006: Parameter 'v' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(613,34): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx(615,35): error TS7006: Parameter 'v' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(1,82): error TS2307: Cannot find module 'react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(237,12): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(237,12): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(239,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(245,12): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(248,6): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(310,10): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(321,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(323,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(324,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(325,22): error TS7006: Parameter 'ev' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(328,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(329,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(329,21): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(329,26): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(329,54): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(330,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(330,27): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(330,32): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(330,74): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(331,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(331,21): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(331,26): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(331,70): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(332,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(332,21): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(332,26): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(332,53): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(333,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(333,37): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(334,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(334,79): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(335,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(335,24): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(335,29): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(335,71): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(336,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(336,27): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(336,32): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(336,85): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(337,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(337,29): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(337,34): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(337,85): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(338,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(338,30): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(338,35): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(339,83): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(340,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(340,27): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(340,32): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(341,89): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(342,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(342,30): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(343,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(343,66): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(344,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(344,19): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(344,24): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(344,47): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(345,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(345,50): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(345,55): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(345,74): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(346,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(349,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(350,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(350,49): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(351,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(353,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(354,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(357,3): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(371,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(377,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(379,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(382,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(382,45): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(397,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(397,75): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(406,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(409,29): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(409,72): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(418,20): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(418,61): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(422,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(422,50): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(423,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(429,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(466,13): error TS7006: Parameter 'previous' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(472,47): error TS7006: Parameter 'review' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(472,55): error TS7006: Parameter 'owner' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(472,62): error TS7006: Parameter 'send' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(481,20): error TS2339: Property 'kind' does not exist on type 'void | { kind: "completed"; message: string; } | { kind: "refused"; message: string; } | { kind: "uncertain"; message: string; }'.
+  Property 'kind' does not exist on type 'void'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(483,31): error TS2339: Property 'kind' does not exist on type 'void | { kind: "completed"; message: string; } | { kind: "refused"; message: string; } | { kind: "uncertain"; message: string; }'.
+  Property 'kind' does not exist on type 'void'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(484,34): error TS2339: Property 'kind' does not exist on type 'void | { kind: "completed"; message: string; } | { kind: "refused"; message: string; } | { kind: "uncertain"; message: string; }'.
+  Property 'kind' does not exist on type 'void'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(486,22): error TS2339: Property 'message' does not exist on type 'void | { kind: "completed"; message: string; } | { kind: "refused"; message: string; } | { kind: "uncertain"; message: string; }'.
+  Property 'message' does not exist on type 'void'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(488,24): error TS7006: Parameter 'n' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(491,51): error TS2322: Type 'Promise<void | { kind: "completed"; message: string; } | { kind: "refused"; message: string; } | { kind: "uncertain"; message: string; }>' is not assignable to type 'Promise<ConfirmationResult>'.
+  Type 'void | { kind: "completed"; message: string; } | { kind: "refused"; message: string; } | { kind: "uncertain"; message: string; }' is not assignable to type 'ConfirmationResult'.
+    Type 'void' is not assignable to type 'ConfirmationResult'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(494,20): error TS7006: Parameter 'n' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(504,32): error TS7006: Parameter 'e' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(519,13): error TS7006: Parameter 'previous' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(535,62): error TS7006: Parameter 'previous' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(594,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(595,22): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(596,49): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(597,40): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(600,15): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(600,70): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(602,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(612,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(613,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(613,60): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(615,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(624,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(627,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(631,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(634,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(636,11): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(637,34): error TS7006: Parameter 'e' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(638,21): error TS2322: Type '{ key: string; e: any; seat: Seat | null; onResolved: any; runAttempt: any; onSessionRefused: any; attempt: any; }' is not assignable to type '{ e: Escalation; seat: Seat | null; onResolved: (actorName: string) => void; attempt?: ContactAttempt | undefined; runAttempt: RunAttempt; onSessionRefused: () => void; }'.
+  Property 'key' does not exist on type '{ e: Escalation; seat: Seat | null; onResolved: (actorName: string) => void; attempt?: ContactAttempt | undefined; runAttempt: RunAttempt; onSessionRefused: () => void; }'.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(643,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.tsx(645,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/EscalationsRetention.test.tsx(1,55): error TS2307: Cannot find module '@testing-library/react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/EscalationsRetention.test.tsx(2,51): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/EscalationsRetention.test.tsx(44,58): error TS7006: Parameter 'input' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/EscalationsRetention.test.tsx(44,64): error TS7006: Parameter 'init' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/EscalationsRetention.test.tsx(65,23): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/EscalationsRetention.test.tsx(87,90): error TS7006: Parameter 'readFails' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/EscalationsRetention.test.tsx(252,111): error TS7006: Parameter 'stage' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(1,65): error TS2307: Cannot find module '@testing-library/react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(2,17): error TS2307: Cannot find module 'axe-core' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(3,53): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(9,60): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(9,60): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(9,126): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(66,120): error TS7006: Parameter 'state' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(72,180): error TS7006: Parameter 'seat' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(100,162): error TS7006: Parameter 'failure' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(187,31): error TS7006: Parameter 'n' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(187,86): error TS7006: Parameter 'n' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(199,121): error TS7006: Parameter 'label' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(249,132): error TS7006: Parameter 'phase' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(293,84): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx(294,32): error TS7006: Parameter 'r' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.fixtures.ts(1,20): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.test.tsx(1,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.test.tsx(22,39): error TS7006: Parameter 'key' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.test.tsx(22,44): error TS7006: Parameter 'value' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.test.tsx(31,54): error TS7006: Parameter 'key' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.test.tsx(31,59): error TS7006: Parameter 'value' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.test.tsx(35,80): error TS7006: Parameter 'key' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.test.tsx(39,120): error TS7006: Parameter 'key' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.test.tsx(43,105): error TS7006: Parameter 'slots' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.test.tsx(54,86): error TS7006: Parameter 'value' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.test.tsx(74,194): error TS7006: Parameter 'value' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/noticeReview.test.tsx(79,159): error TS7006: Parameter 'v' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(1,49): error TS2307: Cannot find module '@testing-library/react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(2,42): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(4,34): error TS2307: Cannot find module 'react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(16,53): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(16,53): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(18,45): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(18,79): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(30,95): error TS7006: Parameter 'control' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(30,104): error TS7006: Parameter 'mode' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(35,70): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(55,18): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(55,101): error TS7006: Parameter 'event' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(71,106): error TS7006: Parameter 'openLabel' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(71,117): error TS7006: Parameter 'confirmLabel' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx(179,135): error TS7006: Parameter 'kind' implicitly has an 'any' type.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(1,69): error TS2307: Cannot find module 'react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(2,43): error TS2307: Cannot find module 'react' or its corresponding type declarations.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(147,48): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(147,48): error TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist, but none could be found. Make sure you have types for the appropriate package installed.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(150,3): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(152,10): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(153,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(153,37): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(158,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(162,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(164,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(166,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(167,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(169,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(171,16): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(173,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(173,69): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(175,19): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(175,72): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(177,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(178,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(180,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(181,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(183,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(184,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(189,30): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(189,89): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(190,9): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(191,7): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(192,5): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.
+exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.tsx(193,3): error TS7026: JSX element implicitly has type 'any' because no interface 'JSX.IntrinsicElements' exists.

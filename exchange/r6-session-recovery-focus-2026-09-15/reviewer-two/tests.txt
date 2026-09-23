@@ -1,0 +1,27 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/reviewer-two
+
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > keeps a focused explicit reload reachable during its read, then focuses sign-in after401 117ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > keeps sign-in ownership through login and identity validation, then focuses the verified identity 37ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > never autofocuses startup or steals an outside control during explicit reload 22ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > explicit reload 200 preserves its pending control and reaches only its current result 25ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > explicit reload 500 preserves its pending control and reaches only its current result 21ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > explicit reload malformed200 preserves its pending control and reaches only its current result 21ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > does not revive a relinquished focus claim when an outside node is removed before the reply 19ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > login's WhoAmI401 never admits an actor and preserves a usable recovery 27ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > login's WhoAmI500 never admits an actor and preserves a usable recovery 22ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > login from button retains focus and blocks duplicate submits through WhoAmI 25ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > login from handle retains focus and blocks duplicate submits through WhoAmI 25ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > login from password retains focus and blocks duplicate submits through WhoAmI 25ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > retired password door's delayed410 moves removed form focus to the existing SSO link 74ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > retired password door's delayed410 preserves outside focus 73ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > a departed login's late 200 cannot alter the replacement Shell 24ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > a departed login's late 401 cannot alter the replacement Shell 23ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > a departed login's late 410-body cannot alter the replacement Shell 76ms
+ ✓ candidate/web/src/console/SessionRecoveryFocus.test.tsx > a departed login's late network-error cannot alter the replacement Shell 24ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  01:53:15
+   Duration  1.62s (transform 189ms, setup 0ms, import 305ms, tests 681ms, environment 529ms)
+

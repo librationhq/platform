@@ -1,0 +1,82 @@
+test_activation_rechecks_sending_after_real_notice_lock_wait (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait) ... ok
+test_regular_continuation_rechecks_sending_after_real_notice_lock_wait (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait) ... ok
+test_legacy_refusal_does_not_block_independent_receipt_and_debt (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt) ... ok
+test_legacy_refusal_keeps_later_queued_neighbor_releasing (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing) ... ok
+test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible) ... ERROR
+test_activation_requires_owned_read_committed_transaction (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_requires_owned_read_committed_transaction) ... ok
+test_activation_keeps_fk_share_compatible_and_active_later_send_meaning (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_keeps_fk_share_compatible_and_active_later_send_meaning) ... ok
+test_completed_dispatch_continues_under_later_freeze_idempotently (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_completed_dispatch_continues_under_later_freeze_idempotently) ... ok
+test_sending_is_not_completed_or_reset_by_continuation (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sending_is_not_completed_or_reset_by_continuation) ... ok
+test_ack_requires_exact_fold_and_late_callback_still_lands (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_ack_requires_exact_fold_and_late_callback_still_lands) ... ok
+test_sealed_queued_sending_and_ambiguous_work_are_not_acknowledged (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sealed_queued_sending_and_ambiguous_work_are_not_acknowledged) ... ok
+test_actual_quarantine_cannot_acknowledge_or_remint (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_actual_quarantine_cannot_acknowledge_or_remint) ... ok
+test_same_context_sibling_event_cannot_acknowledge_this_outbox (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_same_context_sibling_event_cannot_acknowledge_this_outbox) ... ok
+test_legacy_or_malformed_binding_is_not_zero_effect_or_new_authority (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_or_malformed_binding_is_not_zero_effect_or_new_authority) ... ok
+test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line (packages.spine.tests.test_send_worker.SendWorker.test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line)
+A LEGACY seal — sealed before piece 2, artifact without the ... ok
+test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE (packages.spine.tests.test_send_worker.SendWorker.test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE)
+What makes the seal a SEAL at the wire: `_drive_queued` ... ok
+test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link (packages.spine.tests.test_send_worker.SendWorker.test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link)
+The happy path, byte-exact: every SMS body is the artifact's ... ok
+test_a_STOP_recorded_DURING_the_hold_STOPS_the_send_at_RELEASE (packages.spine.tests.test_stop_during_hold.StopDuringHold.test_a_STOP_recorded_DURING_the_hold_STOPS_the_send_at_RELEASE)
+THE RED WITNESS (FAILED on HEAD: the adapter received the ... ok
+test_an_EMERGENCY_still_REACHES_a_STOPped_endpoint_at_the_drive (packages.spine.tests.test_stop_during_hold.StopDuringHold.test_an_EMERGENCY_still_REACHES_a_STOPped_endpoint_at_the_drive)
+THE BOUNDARY — green at birth (HEAD sends everything), proven ... ok
+test_a_HARM_CORRECTION_is_WITHHELD_and_the_LAST_INCH_opens (packages.spine.tests.test_stop_during_hold.StopDuringHold.test_a_HARM_CORRECTION_is_WITHHELD_and_the_LAST_INCH_opens)
+FAILED on HEAD (the confession was sent through the STOP). ... ok
+test_hash_engine_errors_remain_engine_errors (packages.spine.tests.test_dispatch_record_isolation.ArtifactInputs.test_hash_engine_errors_remain_engine_errors) ... ok
+test_historical_null_encoding_stays_exact (packages.spine.tests.test_dispatch_record_isolation.ArtifactInputs.test_historical_null_encoding_stays_exact) ... ok
+test_required_hash_fields_and_text_types_are_explicit (packages.spine.tests.test_dispatch_record_isolation.ArtifactInputs.test_required_hash_fields_and_text_types_are_explicit) ... ok
+test_other_record_shapes_preserve_later_work_and_exact_refusals (packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_other_record_shapes_preserve_later_work_and_exact_refusals) ... FAIL
+test_z_missing_link_rule_is_record_local_not_a_worker_abort (packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_z_missing_link_rule_is_record_local_not_a_worker_abort) ... FAIL
+
+======================================================================
+ERROR: test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/files/packages/spine/tests/test_dispatch_recovery.py", line 522, in test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible
+    self.assertEqual(send.release_deferred(self.conn, tenant_id=T, adapter=adapter)[0]['accepted'], 1)
+                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+KeyError: 'accepted'
+
+======================================================================
+FAIL: test_other_record_shapes_preserve_later_work_and_exact_refusals (packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_other_record_shapes_preserve_later_work_and_exact_refusals)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/tests/test_dispatch_record_isolation.py", line 117, in test_other_record_shapes_preserve_later_work_and_exact_refusals
+    self.assertEqual(errors,[])
+AssertionError: Lists differ: ['InvalidTextRepresentation: invalid input[91 chars].\''] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'InvalidTextRepresentation: invalid input syntax for type uuid: "fictional-not-a-uuid"\nCONTEXT:  unnamed portal parameter $2 = \'...\''
+
++ []
+- ['InvalidTextRepresentation: invalid input syntax for type uuid: '
+-  '"fictional-not-a-uuid"\n'
+-  "CONTEXT:  unnamed portal parameter $2 = '...'"]
+
+======================================================================
+FAIL: test_z_missing_link_rule_is_record_local_not_a_worker_abort (packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_z_missing_link_rule_is_record_local_not_a_worker_abort)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/tests/test_dispatch_record_isolation.py", line 169, in test_z_missing_link_rule_is_record_local_not_a_worker_abort
+    self.assertEqual(errors,[],'A missing stored hash-input field is record-local; preserve refusal and independent recovery')
+AssertionError: Lists differ: [{'type': 'InvalidTextRepresentation', 'de[273 chars]\''}] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+{'type': 'InvalidTextRepresentation', 'detail': 'invalid input syntax for type uuid: "fictional-not-a-uuid"\nCONTEXT:  unnamed portal parameter $2 = \'...\''}
+
++ []
+- [{'detail': 'invalid input syntax for type uuid: "fictional-not-a-uuid"\n'
+-             "CONTEXT:  unnamed portal parameter $2 = '...'",
+-   'type': 'InvalidTextRepresentation'},
+-  {'detail': 'invalid input syntax for type uuid: "fictional-not-a-uuid"\n'
+-             "CONTEXT:  unnamed portal parameter $2 = '...'",
+-   'type': 'InvalidTextRepresentation'}] : A missing stored hash-input field is record-local; preserve refusal and independent recovery
+
+----------------------------------------------------------------------
+Ran 25 tests in 65.001s
+
+FAILED (failures=2, errors=1)

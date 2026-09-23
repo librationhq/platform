@@ -1,0 +1,323 @@
+--- exchange/inference-whole-pass-2026-09-23/tests/preserved-whole-draft-v1/test_whole_pass.py
++++ exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass.py
+@@ -38,11 +38,14 @@
+ LATER = 'Fictional content added after capture.'
+ COMPLETED, DEGRADED = 'understand.pipeline_completed', 'understand.pipeline_degraded'
+ _CONFIG = None
++_INSTRUMENT_PROFILE_GUARD = None
+ METHODS = ()  # Draft methods are not admitted into an executable selection.
+ 
+ 
+-def configure(*, admin_dsn, app_dsn):
+-    global _CONFIG
++def configure(*, admin_dsn, app_dsn, instrument_profile_guard):
++    global _CONFIG, _INSTRUMENT_PROFILE_GUARD
++    if not callable(instrument_profile_guard):
++        raise TypeError('The exact separately reviewed outer profile guard is required.')
+     for dsn, user, password in ((admin_dsn, 'postgres', 'test'),
+             (app_dsn, 'spine_app', 'fictional-pass-capture')):
+         value = urlparse(dsn)
+@@ -52,6 +55,7 @@
+                 or parse_qsl(value.query, keep_blank_values=True) != [('connect_timeout', '3')]):
+             raise ValueError('Exact fictional combined-fixture credentials required.')
+     _CONFIG = admin_dsn, app_dsn
++    _INSTRUMENT_PROFILE_GUARD = instrument_profile_guard
+     # Existing test-fixture seam. Its old configure belongs to its old port and
+     # password; product configuration is not changed through this assignment.
+     human._CONFIG = _CONFIG
+@@ -61,6 +65,9 @@
+     def setUp(self):
+         if _CONFIG is None or human._CONFIG != _CONFIG:
+             raise RuntimeError('Use only a separately reviewed finite launcher.')
++        self.assertIsNotNone(_INSTRUMENT_PROFILE_GUARD)
++        self.assertIs(sys.getprofile(), _INSTRUMENT_PROFILE_GUARD)
++        self.assertIs(threading.getprofile(), _INSTRUMENT_PROFILE_GUARD)
+         super().setUp()
+         self.peers = []
+         self.addCleanup(self.close_peers)
+@@ -275,8 +282,8 @@
+             # separately forbids every work organ. Egress/fold guards stay on.
+             forbidden -= {worker.run_forever.__code__, worker.beat.__code__}
+         old, old_thread = sys.getprofile(), threading.getprofile()
+-        self.assertIsNone(old)
+-        self.assertIsNone(old_thread)
++        self.assertIs(old, _INSTRUMENT_PROFILE_GUARD)
++        self.assertIs(old_thread, _INSTRUMENT_PROFILE_GUARD)
+         old_trace, old_thread_trace = sys.gettrace(), threading.gettrace()
+         self.assertIsNone(old_trace)
+         self.assertIsNone(old_thread_trace)
+@@ -289,6 +296,9 @@
+                 return trace_fault
+             return None
+         def observe(frame, event, value):
++            # The separately reviewed instrument's always-forbidden product
++            # guard remains first on every event, including setup/control cases.
++            _INSTRUMENT_PROFILE_GUARD(frame, event, value)
+             code = frame.f_code
+             if event == 'call' and code in forbidden:
+                 record['forbidden'].append(code.co_name)
+@@ -327,6 +337,8 @@
+             threading.setprofile(old_thread)
+             sys.settrace(old_trace)
+             threading.settrace(old_thread_trace)
++            self.assertIs(sys.getprofile(), _INSTRUMENT_PROFILE_GUARD)
++            self.assertIs(threading.getprofile(), _INSTRUMENT_PROFILE_GUARD)
+             self.assertEqual(record['forbidden'], [])
+ 
+     def assert_map(self, card, result, report):
+@@ -557,6 +569,9 @@
+             with self.subTest(mode=mode):
+                 card, _ = self.new_card()
+                 newer, observed = [], None
++                held, release = threading.Event(), threading.Event()
++                self.addCleanup(release.set)
++                scheduled = []
+                 if mode == 'error':
+                     self.fault(card, 'u2_result')
+                 def after_request(step, request):
+@@ -564,20 +579,30 @@
+                         newer.append(self.successor(card))
+                         self.assertTrue(observed['landing_done'].wait(6))
+                 def supersede(frame, event, value, record):
+-                    if newer:
++                    if newer or scheduled:
+                         return
+-                    if mode == 'final' and event == 'call' and frame.f_code is pipeline._seal_pipeline.__code__:
+-                        newer.append(self.successor(card))
+-                    if (mode == 'error' and event == 'return' and frame.f_code is pipeline._run_captured_round.__code__
+-                            and 'u2' in frame.f_locals['steps']):
+-                        newer.append(self.successor(card))
++                    if ((mode == 'final' and event == 'call' and frame.f_code is pipeline._seal_pipeline.__code__)
++                            or (mode == 'error' and event == 'return'
++                                and frame.f_code is pipeline._run_captured_round.__code__
++                                and 'u2' in frame.f_locals['steps'])):
++                        scheduled.append(mode)
++                        held.set()
++                        scheduled.append(release.wait(10))
+                 peer = self.peer(on_request=after_request)
+                 with self.observed_pass(supersede) as observed:
+-                    if mode == 'final':
+-                        with self.assertRaises(psycopg.Error) as caught:
+-                            self.invoke(card)
+-                        self.assertEqual(caught.exception.sqlstate, 'P0001')
+-                        self.assertIn('Current pass head differs', str(caught.exception))
++                    if mode in ('error', 'final'):
++                        def run(conn, job):
++                            conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
++                            return self.invoke(card, conn=conn)
++                        job = self.start(run, dsn=self.runner_dsn)
++                        try:
++                            self.assertTrue(held.wait(10), 'Actual supersession boundary was not reached.')
++                            newer.append(self.successor(card))
++                        finally:
++                            release.set()
++                        self.finish(job, error=(acceptance.CompletionUnavailable if mode == 'final'
++                                               else pipeline.PassBasisUnavailable))
++                        self.assertEqual(scheduled, [mode, True])
+                     else:
+                         with self.assertRaises(pipeline.PassBasisUnavailable):
+                             self.invoke(card)
+@@ -637,18 +662,32 @@
+             capture_inputs=True), [(card, [])])
+         self.assertEqual(worker._pending_cards(self.runner, tenant_id=self.tenant, limit=10), [(card, [report])])
+         at_tail = []
++        held, release = threading.Event(), threading.Event()
++        self.addCleanup(release.set)
++        scheduled = []
+         def inspect_tail(frame, event, value, observed):
+-            if event != 'return' or frame.f_code is not pipeline.run_pipeline.__code__ or not isinstance(value, dict):
++            if (event != 'return' or frame.f_code is not pipeline.run_pipeline.__code__
++                    or not isinstance(value, dict) or held.is_set()):
+                 return
+-            self.assertEqual(self.snapshot(card)['card'][0], 'understanding')
+-            self.assertEqual(len(self.snapshot(card)['conclusions']), 1)
+-            self.assertGreater(self.observer.execute("SELECT count(*) FROM pg_locks WHERE pid=%s "
+-                "AND locktype='advisory' AND granted", (self.runner.info.backend_pid,)).fetchone()[0], 0)
+-            with self.connect(self.runner_dsn) as other:
+-                other.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
+-                at_tail.append(self.worker_once(conn=other))
++            held.set()
++            scheduled.append(release.wait(10))
++        def run(conn, job):
++            conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
++            return self.worker_once(conn=conn)
+         with self.observed_pass(inspect_tail) as observed:
+-            out = self.worker_once()
++            job = self.start(run, dsn=self.runner_dsn)
++            try:
++                self.assertTrue(held.wait(10), 'Actual completed pipeline did not reach the tail boundary.')
++                self.assertEqual(self.snapshot(card)['card'][0], 'understanding')
++                self.assertEqual(len(self.snapshot(card)['conclusions']), 1)
++                self.assertGreater(self.observer.execute("SELECT count(*) FROM pg_locks WHERE pid=%s "
++                    "AND locktype='advisory' AND granted", (job.pid,)).fetchone()[0], 0)
++                # Ordinary guarded caller, using the same assembled runtime.
++                at_tail.append(self.worker_once())
++            finally:
++                release.set()
++            out = self.finish(job)
++        self.assertEqual(scheduled, [True])
+         self.assertEqual(out, dict(understood=1, recovered=0, drafted=1, to_a_human=0, failures=[]))
+         self.assertEqual(at_tail, [dict(understood=0, recovered=0, drafted=0, to_a_human=0, failures=[])])
+         result = observed['walk'][0]
+@@ -719,10 +758,8 @@
+         with self.observed_pass():
+             recovered = worker._recover_sealed_strand_owned(self.runner, tenant_id=self.tenant,
+                 card_id=card, draft_dsn=self.runner_dsn)
+-            with self.assertRaises(psycopg.Error) as caught:
++            with self.assertRaises(acceptance.CompletionUnavailable):
+                 self.tail(card, old)
+-            self.assertEqual(caught.exception.sqlstate, 'P0001')
+-            self.assertIn('Current pass head differs', str(caught.exception))
+         self.assertFalse(recovered)
+         self.assertEqual(self.snapshot(card), before)
+         self.assertEqual(before['head'], (newer.generation, newer.pass_id))
+@@ -962,28 +999,42 @@
+                     answers['u2'] = dict(abstained=True, cause='low_confidence',
+                                          detail='Fictional taxonomy uncertainty requires a human.')
+                 withdrawn = []
++                held, release = threading.Event(), threading.Event()
++                self.addCleanup(release.set)
++                scheduled = []
+                 def request_hook(step, request):
+                     if mode == 'acceptance' and step == 'u1':
+                         withdrawn.append(self.withdraw('u1'))
+                 def boundary(frame, event, value, observed):
+-                    if withdrawn:
++                    if withdrawn or held.is_set():
+                         return
+                     if (mode in ('between_rounds', 'between_rounds_decline') and event == 'return'
+                             and frame.f_code is pipeline._run_captured_round.__code__
+                             and 'u2' in frame.f_locals['steps']):
+-                        withdrawn.append(self.withdraw('u2' if mode == 'between_rounds_decline' else 'u1'))
++                        held.set()
++                        scheduled.append(release.wait(10))
+                     elif (mode == 'effect' and event == 'return'
+                             and frame.f_code is pipeline.run_pipeline.__code__ and isinstance(value, dict)):
+-                        withdrawn.append(self.withdraw('u1'))
++                        held.set()
++                        scheduled.append(release.wait(10))
+                 peer = self.peer(answers=answers, on_request=request_hook)
+                 with self.observed_pass(boundary) as observed:
+-                    if mode == 'effect':
+-                        with self.assertRaises(psycopg.Error) as caught:
+-                            self.invoke(card)
+-                        self.assertEqual(caught.exception.sqlstate, 'PQL01')
+-                        result = observed['pipeline'][0]
++                    if mode == 'acceptance':
++                        result = self.invoke(card)
+                     else:
+-                        result = self.invoke(card)
++                        def run(conn, job):
++                            conn.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
++                            return self.invoke(card, conn=conn)
++                        job = self.start(run, dsn=self.runner_dsn)
++                        try:
++                            self.assertTrue(held.wait(10), 'Actual withdrawal boundary was not reached.')
++                            withdrawn.append(self.withdraw('u2' if mode == 'between_rounds_decline' else 'u1'))
++                        finally:
++                            release.set()
++                        result = self.finish(job, error=registry.QualificationUnavailable if mode == 'effect' else None)
++                        if mode == 'effect':
++                            result = observed['pipeline'][0]
++                        self.assertEqual(scheduled, [True])
+                 self.assertEqual(len(withdrawn), 1)
+                 state = self.assert_map(card, result, report)
+                 self.assert_no_tail(state)
+@@ -1037,24 +1088,36 @@
+         with self.observed_pass() as observed:
+             result = self.worker_once()
+         state = self.snapshot(card)
+-        # Current source reports the failed degraded-conclusion owner; it does
+-        # not successfully conclude or declare the human-owned card understood.
+-        # This preserves the ownership discriminator without calling that
+-        # remaining lifecycle behavior a completed human-handoff integration.
+-        self.assertEqual(result, dict(understood=0, recovered=0, drafted=0, to_a_human=0,
+-                                      failures=[{'card_id': card, 'error': 'understand: ValueError'}]))
+-        self.assertEqual(observed['walk'], [])
+-        self.assertEqual(observed['pipeline'], [])
++        receipt = observed['receipts'][0]
++        unresolved = (str(receipt.attempt_id),)
++        # These existing worker counters describe the returned walk. They do
++        # not establish a new human handoff or delivery of the late evidence.
++        self.assertEqual(result, dict(understood=1, recovered=0, drafted=0, to_a_human=1,
++            failures=[{'card_id': card, 'error': 'PassReconciliationRequired', 'attempt_ids': unresolved}]))
++        self.assertEqual(len(observed['walk']), 1)
++        self.assertEqual(len(observed['pipeline']), 1)
++        walked = observed['walk'][0]
++        self.assertEqual(walked['route'], 'triage_review')
++        self.assertEqual(walked['recovery_attempt_ids'], unresolved)
++        self.assertEqual(walked['run_refs'], {})
++        self.assertEqual(walked['claims'], {})
++        self.assertEqual((walked['outcome'], walked['draft']), (None, None))
+         self.assertEqual(state['card'], ('triaged', 'none', 'none'))
+         self.assert_no_tail(state)
+         self.assertEqual(state['runs'], [])
+         self.assertEqual([row for row in state['staged'] if row[1] == 'claim.ratified'], [seen['human']])
+-        self.assertEqual(state['conclusions'], [])
++        self.assertEqual(state['conclusions'], [(walked['pass_handle'].pass_id,
++            walked['conclusion_id'], DEGRADED, {}, 'triage_review')])
++        conclusion = next(row for row in state['staged'] if row[0] == walked['conclusion_id'])
++        self.assertEqual(conclusion[1], DEGRADED)
++        self.assertEqual(conclusion[2]['build_failed'], 'PassReconciliationRequired')
+         self.assertEqual(len(state['attempts']), 1)
+         self.assert_requests(peer, observed, expected=('u1',))
+-        receipt = observed['receipts'][0]
+         self.assertEqual(receipt.facts.outcome, 'completed_valid')
+         self.assertEqual(len(self.terminal_rows(card)), 1)
++        self.assertEqual(self.owned(self.store, lambda c: c.execute('SELECT health_sample '
++            'FROM spine.inference_attempt_settlements WHERE tenant_id=%s AND attempt_id=%s',
++            (self.tenant, receipt.attempt_id)).fetchall()), [(True,)])
+         self.assertGreaterEqual(seen['committed_at'], observed['landed'][0][1])
+         self.assertGreaterEqual(observed['receipt_times']['u1'], seen['committed_at'])
+         self.assertEqual(self.owned(self.store, lambda c: c.execute('SELECT count(*) '
+@@ -1066,10 +1129,12 @@
+         self.assertEqual(repeated['pipeline'], [])
+         self.assertEqual(self.snapshot(card), state)
+         self.assertEqual(len(peer.requests), 1)
++        self.assertEqual(pipeline.fictional_recovery_status(self.bundle.fictional_runtime), ())
+         print('WHOLE_JOURNEY ' + json.dumps(dict(case='human_after_early_visibility',
+             review_seen=True, actual_ratification=True, final_card='triaged',
+             late_terminal='completed_valid', late_result_accepted=False, machine_drafts=0,
+-            degraded_conclusion_committed=False, worker_failure='ValueError',
++            degraded_conclusion_committed=True, worker_disposition='PassReconciliationRequired',
++            disposition_attempt_ids=unresolved, current_human_late_evidence_delivery='not_established',
+             review_to_human_commit=seen['committed_at']-observed['landed'][0][1])), flush=True)
+ 
+     def test_qualification_expiry_after_actual_card_lock_wait_prevents_accepted_use(self):
+@@ -1465,11 +1530,11 @@
+                 with self.subTest(negative=name):
+                     with self.assertRaises(psycopg.Error) as caught:
+                         self.owned(self.store, lambda c: guard(c, supplied=supplied))
+-                    self.assertEqual(caught.exception.sqlstate, 'P0001')
++                    self.assertEqual(caught.exception.sqlstate, 'PPI01')
+                     self.assertEqual(caught.exception.diag.message_primary, message)
+             with self.assertRaises(psycopg.Error) as caught:
+                 self.owned(self.store, lambda c: guard(c, conclusion=uuid4()))
+-            self.assertEqual(caught.exception.sqlstate, 'P0001')
++            self.assertEqual(caught.exception.sqlstate, 'PPI01')
+             self.assertEqual(caught.exception.diag.message_primary,
+                              'Exact concluded pass cannot authorize this effect')
+             def missing_structural_event(c):
+@@ -1485,7 +1550,7 @@
+                     with self.assertRaises(psycopg.Error) as refused:
+                         with c.transaction():
+                             guard(c)
+-                    self.assertEqual(refused.exception.sqlstate, 'P0001')
++                    self.assertEqual(refused.exception.sqlstate, 'PPI01')
+                     self.assertEqual(refused.exception.diag.message_primary, 'Structural U5 event unavailable')
+             self.owned(self.store, missing_structural_event)
+             self.owned(self.store, guard)  # restored event, same real positive basis
+@@ -1496,11 +1561,11 @@
+         with self.observed_pass():
+             with self.assertRaises(psycopg.Error) as caught:
+                 self.owned(self.store, lambda c: guard(c, basis=successor, conclusion=None))
+-            self.assertEqual(caught.exception.sqlstate, 'P0001')
++            self.assertEqual(caught.exception.sqlstate, 'PPI01')
+             self.assertEqual(caught.exception.diag.message_primary, 'Prior-round run map differs')
+             with self.assertRaises(psycopg.Error) as caught:
+                 self.owned(self.store, guard)
+-            self.assertEqual(caught.exception.sqlstate, 'P0001')
++            self.assertEqual(caught.exception.sqlstate, 'PPI01')
+             self.assertEqual(caught.exception.diag.message_primary, 'Current pass head differs')
+         after = self.snapshot(card)
+         self.assertEqual(after, {**state, 'head': (successor.generation, successor.pass_id)})

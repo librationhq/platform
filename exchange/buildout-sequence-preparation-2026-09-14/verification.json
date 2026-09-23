@@ -1,0 +1,58 @@
+{
+  "status": "mechanical preparation checks only; full oracle and enactment not run",
+  "patch_application": [
+    {
+      "patch": "02-sequence-and-authority.patch",
+      "check_only": true,
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "error: patch failed: fix_plan.md:22160\nerror: fix_plan.md: patch does not apply\n"
+    },
+    {
+      "patch": "01-record-selections.patch",
+      "check_only": true,
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "patch": "01-record-selections.patch",
+      "check_only": false,
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "patch": "02-sequence-and-authority.patch",
+      "check_only": true,
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "patch": "02-sequence-and-authority.patch",
+      "check_only": false,
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "disposable_stage_bytes_match_generated_bytes": true,
+  "markdown_edits_append_only": true,
+  "checker_ast_identical_except_contract_constant": true,
+  "pin_positive": true,
+  "pin_negative_expected_refusal": true,
+  "pin_output": "• candidate-contract: ✓ intact\n• candidate-contract-negative: ✗ MISMATCH 5b1f4824bd6cf7389483cc02f604bb07b78c506b8ba8ba20aba562c157f39414\n  expected refusal in disposable fixture\n",
+  "actual_source_unchanged": {
+    "fix_plan.md": true,
+    "CAMPAIGN_CONTRACT.md": true,
+    "exchange/STANDING_AUTHORITY.md": true,
+    "evals/check_pins.py": true,
+    "DECISIONS.md": true
+  },
+  "limits": [
+    "Patch-order refusal tests file context, not commit ancestry or authority.",
+    "No full oracle, review approval, founder authorship, landing or session closure established.",
+    "No reads outside the finite source and fragment lists; no model, database, provider or protected-source operation."
+  ]
+}

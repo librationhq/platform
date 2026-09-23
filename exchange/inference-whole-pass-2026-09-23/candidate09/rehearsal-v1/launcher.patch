@@ -1,0 +1,107 @@
+--- exchange/inference-dispatch-source-2026-09-19/rehearsal-v4/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/candidate09/rehearsal-v1/run_db.py
+@@ -15,10 +15,10 @@
+ import uuid
+ 
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parents[2]
++ROOT = HERE.parents[3]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '0615881a5f2597dda971df97cb57f62e879870a20f8e3f382990fe1e810b1b78'
++SELECTION_SHA = 'f614479bcb5a301602c44e0a3cd05424cb5faad9c35bf6b0d91691fa27e05b5d'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -64,7 +64,12 @@
+     references(prep)
+     references(selection)
+     imports = {name: bind(item) for name, item in prep['required_selected_modules'].items()}
+-    base_ref = prep['base_preparation']
++    source_base_ref = prep['base_preparation']
++    source_base = json.loads(snapshot(ROOT / source_base_ref['path'], source_base_ref['sha256']))
++    candidate_ref = prep['predecessor_preparation']
++    candidate = json.loads(snapshot(ROOT / candidate_ref['path'], candidate_ref['sha256']))
++    base_ref = source_base['base_preparation']
++    bind(base_ref)
+     base = json.loads(snapshot(ROOT / base_ref['path'], base_ref['sha256']))
+     basis_ref = base['base_preparation']
+     bind(basis_ref)
+@@ -79,10 +84,10 @@
+     if (recipe['prefix_count'] != 132 or len(prefix) != 135
+             or attempt_sql[:135] != prefix or len(attempt_sql) != 139
+             or sql_map[:139] != attempt_sql or len(sql_map[139:]) != 1
+-            or prep['schema_basis']['prefix_count'] != 139
+-            or prep['schema_basis']['append_count'] != 1
+-            or prep['schema_basis']['base_preparation'] != base_ref
+-            or prep['schema_basis']['prefix_sha256'] != base['schema_materialized_sha256']
++            or source_base['schema_basis']['prefix_count'] != 139
++            or source_base['schema_basis']['append_count'] != 1
++            or source_base['schema_basis']['base_preparation'] != base_ref
++            or source_base['schema_basis']['prefix_sha256'] != base['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(attempt_sql, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                != base['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(prefix, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+@@ -101,10 +106,43 @@
+             or hashlib.sha256(json.dumps(base_modules, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                != base['module_inventory_sha256']):
+         raise RuntimeError('Exact attempt-store base module selection changed.')
++    source_base_modules = source_base['required_selected_modules']
++    selected_modules = prep['required_selected_modules']
++    candidate_modules = candidate['required_selected_modules']
++    replacements = {'inference_dispatch_sources', 'dispatch_source_contracts'}
++    if (len(source_base_modules) != 30 or set(selected_modules) != set(source_base_modules)
++            or {name for name in selected_modules if selected_modules[name] != source_base_modules[name]} != replacements
++            or any(selected_modules[name] != candidate_modules.get(name)
++                   for name in selected_modules if name != 'dispatch_source_contracts')
++            or set(candidate_modules) != set(selected_modules)
++            or selected_modules['dispatch_source_contracts'] == candidate_modules['dispatch_source_contracts']
++            or candidate['base_preparation'] != source_base_ref
++            or candidate_ref != selection['source09_rebind']['candidate_preparation']
++            or source_base_ref != selection['source09_rebind']['component_predecessor']
++            or selection['source09_rebind']['selected_alias_changes'] != sorted(replacements)
++            or source_base['schema_setup'] != sql_map or candidate['schema_setup'] != sql_map
++            or prep['schema_basis'] != candidate['schema_basis']
++            or prep['schema_basis']['base_preparation'] != source_base_ref
++            or prep['schema_basis']['prefix_count'] != 140 or prep['schema_basis']['append'] != []
++            or prep['schema_basis']['sha256'] != source_base['schema_materialized_sha256']
++            or prep['runtime_reference'] != source_base['runtime_reference']
++            or prep['configuration'] != candidate['configuration']
++            or hashlib.sha256(json.dumps(source_base_modules, sort_keys=True,
++                                        separators=(',', ':')).encode()).hexdigest()
++               != source_base['module_inventory_sha256']
++            or hashlib.sha256(json.dumps(candidate_modules, sort_keys=True,
++                                        separators=(',', ':')).encode()).hexdigest()
++               != candidate['module_inventory_sha256']
++            or prep['test_ids'] != candidate['test_ids']
++            or prep['test_ids'] != source_base['test_ids'] + [selection['source09_rebind']['new_method']]
++            or prep['methods'] != candidate['methods'] or prep['method_count'] != 8
++            or prep['suite_alias'] != source_base['suite_alias']
++            or prep['test_class'] != source_base['test_class']):
++        raise RuntimeError('Exact source09 two-alias, unchanged SQL or eight-method rebind differs.')
+     sql = [bind(item) for item in sql_map]
+     if (len(imports) != 30 or len(sql) != 140 or prep['module_count'] != 30
+-            or prep['schema_count'] != 140 or len(prep['test_ids']) != 7
+-            or len(set(prep['test_ids'])) != 7 or selection['test_ids'] != prep['test_ids']
++            or prep['schema_count'] != 140 or len(prep['test_ids']) != 8
++            or len(set(prep['test_ids'])) != 8 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+@@ -264,14 +302,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact seven identities.')
++            raise RuntimeError('Discovered tests differ from the exact eight identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 7 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 8 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}

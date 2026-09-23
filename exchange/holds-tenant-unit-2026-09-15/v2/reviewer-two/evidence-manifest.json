@@ -1,0 +1,21 @@
+{
+  "verdict": "APPROVED",
+  "candidate_source_manifest": "0a9708b80be1fcf9f667dc9e24d3c17dbe4dcb99d9cc2fa3279a56a0e50dc054",
+  "candidate_cumulative_patch": "520c43cbdde1494f6bc9c42b8923fc6d560a387071af1e1bf54ffcce5f071e5c",
+  "files": {
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/REVIEW.md": "bd8bf901e8b30d03dc164008bef9d65f56f9ef88220e3d670fc50f29f6bd5540",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/static_review.py": "ab212351e9b2074a19a6ec415c600e04575e62f8c9d691ceea34d25ce0b3fbc8",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/static-results.json": "e9f371cc35fb37622397356a7edbb20ed11da23bd79fb17b41fc253d7bd2c5c9",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/reconstruction.txt": "4141a003a6896477d6b2f83aac7a3868c2831cfea4ddc945ec2f9de247be0c72",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/integrity.txt": "ed8c41424d379b9c9d91ba736bef3ec868344b42d3db1557abde1b389b683420",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/probes.py": "2812013677ff4abaf9c1156265aafd143612cefda6d1ada454923f83e5b46fb2",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/run_env.py": "0dbf45784da6c6f0ee619b667284b2493d4137264e2ef8f582d471eb97c94ad6",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/run.py": "51d19f4ab9c1d8c5c1ebd467746dba57a9de1c2e778df0cd75d97b16eb02abce",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/run01/inputs.json": "df852877763d419dd3181064c55cb53036d8187015019f5006cdbe00dac4ba51",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/run01/sources.json": "240e4367c7b4711f14b816d38693c39b16de5dbffca9a58cf523057141d6e87e",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/run01/tests.txt": "1e3c28ce371d6041cfe01289de00394a4b4ff5dac057958bfc82da456eb03221",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/run01/results.json": "841f0ba1b8f3b8302e24f61687bb2d8c40d5aafb254730f0e87aba10e4e826f9",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/runtime-transcript.txt": "329eae5fd036d876c771f880c32e499c27483be1257e666055c4d083624e950b",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/final-verification.json": "5b7282cee081910d728294d95f608cff8f048a79b5f9259ab615c248e372d2ce"
+  }
+}

@@ -1,0 +1,24 @@
+--- exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance.py
++++ exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py
+@@ -306,6 +306,21 @@
+                 else:
+                     self.assertEqual(caught.exception.diag.message_primary,'Result member has no reciprocal association')
+                 self.assertEqual(self.counts(case,ids),(0,0,0))
++        for kind,message in (('run','Result run reverse membership differs'),
++                             ('event','Result event reverse membership differs')):
++            with self.subTest(extra_same_birth_member=kind):
++                extra={**ids,('run_id' if kind=='run' else 'staging_id'):uuid4()}
++                with self.assertRaises(psycopg.Error) as caught:
++                    with tenancy.tenant_transaction(self.runner,tenant_id=str(self.tenant)):
++                        self.sql_trio(self.runner,receipt,ids)
++                        self.sql_parts(self.runner,receipt,extra,
++                            insert_run=kind=='run',insert_event=kind=='event')
++                self.assertEqual(caught.exception.diag.message_primary,message)
++                self.assertEqual(self.counts(case,ids),(0,0,0))
++                table,column=('ai_runs','run_id') if kind=='run' else ('event_staging','staging_id')
++                self.assertEqual(self.admin.execute('SELECT count(*) FROM spine.'+table+
++                    ' WHERE tenant_id=%s AND '+column+'=%s',(self.tenant,extra[column])).fetchone(),(0,))
++                self.assertEqual(self.snapshot(),health)
+         with self.assertRaises(acceptance.StageAcceptanceUnavailable):self.record(receipt,ids,conn=self.other)
+         with self.assertRaises(acceptance.StageAcceptanceUnavailable):self.record(receipt,ids,conn=self.app)
+         with self.assertRaises(acceptance.StageAcceptanceUnavailable):

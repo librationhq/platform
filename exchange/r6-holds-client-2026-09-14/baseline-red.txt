@@ -1,0 +1,2172 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/candidate/web
+
+ × src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review obligation discharge control without a timer 133ms
+   → Unable to find an accessible element with the role "button" and name "Review obligation discharge"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "What holds this card open":
+  [36m<section[39m
+    [33maria-label[39m=[32m"What holds this card open"[39m
+    [33mclass[39m=[32m"holds"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Why these people are no longer owed a notice, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why the matter is over, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "What you did about the silence, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Hold to discharge the obligationdischarged by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to resolve the noticeresolved by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to answer the clockanswered by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 audience still owed a notice[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation · a notice is still owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience -1[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mstatus [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m · this campus has not told these people and has not said why not[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+            [36m>[39m
+              [0mWhy these people are no longer owed a notice, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to discharge the obligation[0m
+                [36m<small>[39m
+                  [0mdischarged by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis campus stops owing these people a notice.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour ruling, sealed in your name, with your reason — never a record that anyone was told[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 notice in flight[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [0mthis notice's dispatch is live[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhy the matter is over, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to resolve the notice[0m
+                [36m<small>[39m
+                  [0mresolved by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe notice stops standing, and its audience ends with it.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mheld rows end unsent, with your reason on each — never a recall of anything already delivered[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 escalation unanswered[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · the clock noticed silence[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · open [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m8h[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhat you did about the silence, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to answer the clock[0m
+                [36m<small>[39m
+                  [0manswered by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis escalation stops waiting.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe task keeps your name and your sentence[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review notice ending control without a timer 35ms
+   → Unable to find an accessible element with the role "button" and name "Review notice ending"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "What holds this card open":
+  [36m<section[39m
+    [33maria-label[39m=[32m"What holds this card open"[39m
+    [33mclass[39m=[32m"holds"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Why these people are no longer owed a notice, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why the matter is over, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "What you did about the silence, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Hold to discharge the obligationdischarged by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to resolve the noticeresolved by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to answer the clockanswered by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 audience still owed a notice[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation · a notice is still owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience -1[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mstatus [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m · this campus has not told these people and has not said why not[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+            [36m>[39m
+              [0mWhy these people are no longer owed a notice, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to discharge the obligation[0m
+                [36m<small>[39m
+                  [0mdischarged by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis campus stops owing these people a notice.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour ruling, sealed in your name, with your reason — never a record that anyone was told[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 notice in flight[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [0mthis notice's dispatch is live[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhy the matter is over, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to resolve the notice[0m
+                [36m<small>[39m
+                  [0mresolved by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe notice stops standing, and its audience ends with it.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mheld rows end unsent, with your reason on each — never a recall of anything already delivered[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 escalation unanswered[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · the clock noticed silence[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · open [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m8h[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhat you did about the silence, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to answer the clock[0m
+                [36m<small>[39m
+                  [0manswered by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis escalation stops waiting.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe task keeps your name and your sentence[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review escalation resolution control without a timer 30ms
+   → Unable to find an accessible element with the role "button" and name "Review escalation resolution"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "What holds this card open":
+  [36m<section[39m
+    [33maria-label[39m=[32m"What holds this card open"[39m
+    [33mclass[39m=[32m"holds"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Why these people are no longer owed a notice, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why the matter is over, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "What you did about the silence, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Hold to discharge the obligationdischarged by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to resolve the noticeresolved by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to answer the clockanswered by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 audience still owed a notice[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation · a notice is still owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience -1[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mstatus [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m · this campus has not told these people and has not said why not[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+            [36m>[39m
+              [0mWhy these people are no longer owed a notice, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to discharge the obligation[0m
+                [36m<small>[39m
+                  [0mdischarged by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis campus stops owing these people a notice.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour ruling, sealed in your name, with your reason — never a record that anyone was told[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 notice in flight[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [0mthis notice's dispatch is live[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhy the matter is over, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to resolve the notice[0m
+                [36m<small>[39m
+                  [0mresolved by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe notice stops standing, and its audience ends with it.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mheld rows end unsent, with your reason on each — never a recall of anything already delivered[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 escalation unanswered[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · the clock noticed silence[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · open [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m8h[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhat you did about the silence, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to answer the clock[0m
+                [36m<small>[39m
+                  [0manswered by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis escalation stops waiting.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe task keeps your name and your sentence[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review obligation discharge control without a timer
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Review obligation discharge"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "What holds this card open":
+  [36m<section[39m
+    [33maria-label[39m=[32m"What holds this card open"[39m
+    [33mclass[39m=[32m"holds"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Why these people are no longer owed a notice, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why the matter is over, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "What you did about the silence, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Hold to discharge the obligationdischarged by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to resolve the noticeresolved by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to answer the clockanswered by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 audience still owed a notice[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation · a notice is still owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience -1[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mstatus [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m · this campus has not told these people and has not said why not[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+            [36m>[39m
+              [0mWhy these people are no longer owed a notice, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to discharge the obligation[0m
+                [36m<small>[39m
+                  [0mdischarged by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis campus stops owing these people a notice.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour ruling, sealed in your name, with your reason — never a record that anyone was told[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 notice in flight[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [0mthis notice's dispatch is live[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhy the matter is over, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to resolve the notice[0m
+                [36m<small>[39m
+                  [0mresolved by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe notice stops standing, and its audience ends with it.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mheld rows end unsent, with your reason on each — never a recall of anything already delivered[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 escalation unanswered[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · the clock noticed silence[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · open [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m8h[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhat you did about the silence, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to answer the clock[0m
+                [36m<small>[39m
+                  [0manswered by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis escalation stops waiting.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe task keeps your name and your sentence[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/HoldsReview.test.tsx:18:27
+     16|       render(<Holds cardId={card} seat={seat}/>);
+     17|       await screen.findByText('no_update')
+     18|       const button=screen.getByRole('button',{name:label})
+       |                           ^
+     19|       const input=button.parentElement!.querySelector('input,textarea'…
+     20|       fireEvent.change(input,{target:{value:'Observed reason'}})
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review notice ending control without a timer
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Review notice ending"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "What holds this card open":
+  [36m<section[39m
+    [33maria-label[39m=[32m"What holds this card open"[39m
+    [33mclass[39m=[32m"holds"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Why these people are no longer owed a notice, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why the matter is over, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "What you did about the silence, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Hold to discharge the obligationdischarged by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to resolve the noticeresolved by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to answer the clockanswered by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 audience still owed a notice[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation · a notice is still owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience -1[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mstatus [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m · this campus has not told these people and has not said why not[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+            [36m>[39m
+              [0mWhy these people are no longer owed a notice, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to discharge the obligation[0m
+                [36m<small>[39m
+                  [0mdischarged by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis campus stops owing these people a notice.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour ruling, sealed in your name, with your reason — never a record that anyone was told[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 notice in flight[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [0mthis notice's dispatch is live[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhy the matter is over, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to resolve the notice[0m
+                [36m<small>[39m
+                  [0mresolved by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe notice stops standing, and its audience ends with it.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mheld rows end unsent, with your reason on each — never a recall of anything already delivered[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 escalation unanswered[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · the clock noticed silence[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · open [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m8h[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhat you did about the silence, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to answer the clock[0m
+                [36m<small>[39m
+                  [0manswered by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis escalation stops waiting.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe task keeps your name and your sentence[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/HoldsReview.test.tsx:18:27
+     16|       render(<Holds cardId={card} seat={seat}/>);
+     17|       await screen.findByText('no_update')
+     18|       const button=screen.getByRole('button',{name:label})
+       |                           ^
+     19|       const input=button.parentElement!.querySelector('input,textarea'…
+     20|       fireEvent.change(input,{target:{value:'Observed reason'}})
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review escalation resolution control without a timer
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Review escalation resolution"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "What holds this card open":
+  [36m<section[39m
+    [33maria-label[39m=[32m"What holds this card open"[39m
+    [33mclass[39m=[32m"holds"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Why these people are no longer owed a notice, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why the matter is over, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "What you did about the silence, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Hold to discharge the obligationdischarged by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to resolve the noticeresolved by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to answer the clockanswered by Fictional operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 audience still owed a notice[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation · a notice is still owed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience -1[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mstatus [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m · this campus has not told these people and has not said why not[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+            [36m>[39m
+              [0mWhy these people are no longer owed a notice, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to discharge the obligation[0m
+                [36m<small>[39m
+                  [0mdischarged by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-aud-aaaaaaaa-0000-0000-0000-000000000001--1"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis campus stops owing these people a notice.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour ruling, sealed in your name, with your reason — never a record that anyone was told[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 notice in flight[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [0mthis notice's dispatch is live[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhy the matter is over, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to resolve the notice[0m
+                [36m<small>[39m
+                  [0mresolved by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-notice-bbbbbbbb-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThe notice stops standing, and its audience ends with it.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mheld rows end unsent, with your reason on each — never a recall of anything already delivered[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 escalation unanswered[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · the clock noticed silence[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · open [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m8h[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+            [36m>[39m
+              [0mWhat you did about the silence, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"hold-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to answer the clock[0m
+                [36m<small>[39m
+                  [0manswered by Fictional operator · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-task-cccccccc-0000-0000-0000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mThis escalation stops waiting.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe task keeps your name and your sentence[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/HoldsReview.test.tsx:18:27
+     16|       render(<Holds cardId={card} seat={seat}/>);
+     17|       await screen.findByText('no_update')
+     18|       const button=screen.getByRole('button',{name:label})
+       |                           ^
+     19|       const input=button.parentElement!.querySelector('input,textarea'…
+     20|       fireEvent.change(input,{target:{value:'Observed reason'}})
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  23:55:46
+   Duration  743ms (transform 35ms, setup 0ms, import 97ms, tests 199ms, environment 356ms)
+

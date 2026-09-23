@@ -1,0 +1,35 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; image=sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a; 127 migrations; 6 bounded composition probes + 2 exact fixture-reset characterization methods
+test_admitted_result_is_exact_and_private_receipt_is_not_returned (packages.spine.tests.test_quarantine_review.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned) ... ok
+test_prepare_is_side_effect_free_and_exact_private_binding (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding) ... ERROR
+test_one_changed_actor_invalidates_both_protocols_without_cross_receipt_effect (probes.CombinedProtocols.test_one_changed_actor_invalidates_both_protocols_without_cross_receipt_effect) ... ok
+test_private_quarantine_refusal_does_not_weaken_notice_commitment_domain (probes.CombinedProtocols.test_private_quarantine_refusal_does_not_weaken_notice_commitment_domain) ... ok
+test_quarantine_success_coexists_with_named_terminal_refusal_and_later_notice_refusal (probes.CombinedProtocols.test_quarantine_success_coexists_with_named_terminal_refusal_and_later_notice_refusal) ... ok
+test_legacy_hash_is_exact_predecessor_encoding (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_legacy_hash_is_exact_predecessor_encoding) ... ok
+test_inner_review_retains_new_origin_privately_without_claiming_it_was_displayed (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_inner_review_retains_new_origin_privately_without_claiming_it_was_displayed) ... ok
+test_prior_not_campus_c1b_waits_for_governed_g4_selection (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_prior_not_campus_c1b_waits_for_governed_g4_selection) ... ok
+
+======================================================================
+ERROR: test_prepare_is_side_effect_free_and_exact_private_binding (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_quarantine_review.py", line 50, in setUp
+    self.conn.execute('DELETE FROM ' + table)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.ForeignKeyViolation: Card hold validation requires its readable parent
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 19 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+----------------------------------------------------------------------
+Ran 8 tests in 51.698s
+
+FAILED (errors=1)
+{
+  "tests_run": 8,
+  "all_selected_successful": false,
+  "current_witness_failures": [],
+  "owned_worker_absent": true
+}

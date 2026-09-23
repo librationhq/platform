@@ -1,0 +1,96 @@
+--- a/packages/spine/notify/compose.py
++++ b/packages/spine/notify/compose.py
+@@ -767,9 +767,9 @@
+                                        approver_ref=approver_ref, artifact=artifact,
+                                        review_key=review_key)
+         if not hmac.compare_digest(review_commitment, reviewed["commitment"]):
+-            raise ValueError("The notice or its audience changed after your "
+-                             "review. Nothing was approved. Review it again "
+-                             "before confirming.")
++            raise ValueError("This review cannot be used for this approval. "
++                             "This attempt did not record an approval. "
++                             "Review it again before confirming.")
+     # **MY CONCESSION WAS SMALLER THAN THE TRUTH, AND A DOOR MEASURED
+     # THE DIFFERENCE.** I wrote that the CAS was defensive and its
+     # sabotage survived — naming the WITNESS gap and concealing the
+--- a/packages/spine/tests/test_approval_review.py
++++ b/packages/spine/tests/test_approval_review.py
+@@ -137,6 +137,13 @@
+             json={"reason": "Reviewed these words and this audience.",
+                   "review_commitment": review["commitment"]})
+ 
++    def _assert_unusable_review(self, response):
++        self.assertEqual(response.status_code, 409, response.text)
++        self.assertEqual(response.json()["detail"],
++                         "This review cannot be used for this approval. "
++                         "This attempt did not record an approval. "
++                         "Review it again before confirming.")
++
+     def _assert_unsigned(self, card, notice):
+         with self.conn.cursor() as cur:
+             cur.execute("SELECT state, approval_id FROM spine.notices "
+@@ -220,12 +227,25 @@
+             self.assertEqual(payload["review_commitment"], review["commitment"])
+ 
+     def test_review_from_another_notice_is_not_transferable(self):
+-        _first_card, first = self._drafted()
++        first_card, first = self._drafted()
+         second_card, second = self._drafted()
+         self.assertEqual(self._sign_in().status_code, 200)
+-        refused = self._approve(second, self._review(first))
+-        self.assertEqual(refused.status_code, 409, refused.text)
++        first_review = self._review(first)
++        approved = self._approve(first, first_review)
++        self.assertEqual(approved.status_code, 200, approved.text)
++        retained = self.conn.execute(
++            "SELECT approval_id, artifact FROM spine.approvals "
++            "WHERE tenant_id=%s AND card_id=%s",
++            (fixtures.T1, first_card)).fetchall()
++        self.assertEqual(len(retained), 1)
++        refused = self._approve(second, first_review)
+         self._assert_unsigned(second_card, second)
++        # A successful, unrelated approval survives this refused attempt.
++        self.assertEqual(self.conn.execute(
++            "SELECT approval_id, artifact FROM spine.approvals "
++            "WHERE tenant_id=%s AND card_id=%s",
++            (fixtures.T1, first_card)).fetchall(), retained)
++        self._assert_unusable_review(refused)
+ 
+     def test_hidden_rendering_change_requires_a_new_review(self):
+         card, notice = self._drafted()
+@@ -246,9 +266,12 @@
+         review = self._review(notice)
+         with patch.dict(os.environ, {"SPINE_SESSION_SECRET": "rotated-fictional-key"}):
+             self._sign_in()  # A valid session under the newly seated key.
+-            self.assertEqual(self._approve(notice, review).status_code, 409)
++            refused = self._approve(notice, review)
++            self._assert_unsigned(card, notice)
+             fresh = self._review(notice)
+             self.assertEqual(fresh["view"], review["view"])
++            # Key rotation changed the binding, not the notice or audience.
++            self._assert_unusable_review(refused)
+             self.assertEqual(self._approve(notice, fresh).status_code, 200)
+ 
+     def test_opening_is_private_immutable_and_reconstructs_without_live_key(self):
+@@ -323,8 +346,9 @@
+         review = self._review(notice)
+         self.assertEqual(self._sign_in(handle="ops-lead").status_code, 200)
+         refused = self._approve(notice, review)
+-        self.assertEqual(refused.status_code, 409, refused.text)
+-        self._assert_unsigned(card, notice)
++        self._assert_unsigned(card, notice)
++        self.assertEqual(self._review(notice)["view"], review["view"])
++        self._assert_unusable_review(refused)
+ 
+     def _connection(self):
+         connection = psycopg.connect(db_util.DSN, autocommit=True)
+@@ -365,7 +389,8 @@
+                                      review["view"]["recipient_count"])
+                     signing = pool.submit(self._sign, signer, notice, review)
+                     self._wait_for_blocker(signer, writer)
+-                with self.assertRaisesRegex(ValueError, "Nothing was approved"):
++                with self.assertRaisesRegex(
++                        ValueError, "This attempt did not record an approval"):
+                     signing.result(timeout=5)
+         self._assert_unsigned(card, notice)
+ 

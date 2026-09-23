@@ -1,0 +1,157 @@
+{
+  "scope": "T0/off-cliff prospective source-fence foundation only; no case authorization/production activation/runtime",
+  "outputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/README.md",
+      "sha256": "999c91a359184396d0c4dcdd76e97b66632857d90b1059f4847edc2421d71b95"
+    }
+  ],
+  "captured_adapters": [
+    {
+      "module": "packages.spine.intake.intake",
+      "original": "packages/spine/intake/intake.py",
+      "candidate": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/intake/intake.py",
+      "candidate_sha256": "9bca11e370fd9c2df610b5a739a5b4215be16a557ccfa2974eaa186edfa75e10",
+      "patch": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/packages__spine__intake__intake.py.patch",
+      "patch_sha256": "547c69c446005df16c86709f66cfca19dfc36a8694ae1b1762cb3fc3eca9bf0c"
+    },
+    {
+      "module": "packages.spine.store.envelope",
+      "original": "packages/spine/store/envelope.py",
+      "candidate": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/store/envelope.py",
+      "candidate_sha256": "709d2acc73faa859fbfc19b41e132272ff8ff2ae11cfd2c6df09ac3258693ba9",
+      "patch": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/packages__spine__store__envelope.py.patch",
+      "patch_sha256": "f7a11290d389f98b72a5002d34478bc2467f2d13f3ca1d633dcc8c4bca36d7c6"
+    },
+    {
+      "module": "packages.spine.route.apply",
+      "original": "packages/spine/route/apply.py",
+      "candidate": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/route/apply.py",
+      "candidate_sha256": "4a5ee858a1daaf83679b59131da5c37d6e9a2645981cb8e1ecd1c06bffca061f",
+      "patch": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/packages__spine__route__apply.py.patch",
+      "patch_sha256": "39e6e62de4ce12894ff899a8b4a2d5a9c431c58372db36319d79c3ce995d7563"
+    },
+    {
+      "module": "packages.spine.triage.ratify",
+      "original": "packages/spine/triage/ratify.py",
+      "candidate": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/triage/ratify.py",
+      "candidate_sha256": "638f1ff9e69bd8bdfbec043a5ee528f50fc22b5f00ffc916901b2f139727cecd",
+      "patch": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/packages__spine__triage__ratify.py.patch",
+      "patch_sha256": "53e5a47b5a32572a95269e3db0949fb676fad007821d65b99b8cb7c45535eaa0"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "packages/spine/intake/intake.py",
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+      "read_scope": "canonical source and complete relevant function bodies; exact full bytes copied, only entry import/calls added"
+    },
+    {
+      "path": "packages/spine/store/envelope.py",
+      "sha256": "6278d78cb3a2068cf8e403f3921d9743d60751281571dcb906175759c6d6c09a",
+      "read_scope": "canonical source and complete relevant function bodies; exact full bytes copied, only entry import/calls added"
+    },
+    {
+      "path": "packages/spine/route/apply.py",
+      "sha256": "15f7b40ea925d613d0c101b5bef0f27c20657874c2a9313b1bc038d0bfb37dad",
+      "read_scope": "canonical source and complete relevant function bodies; exact full bytes copied, only entry import/calls added"
+    },
+    {
+      "path": "packages/spine/triage/ratify.py",
+      "sha256": "a68fb599905f7b345a7bf48ef7837e85d50a1032ab4596fcbecdc1e6157cd33b",
+      "read_scope": "canonical source and complete relevant function bodies; exact full bytes copied, only entry import/calls added"
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "read_scope": "previously full read; owner registry/nonce and READ COMMITTED/savepoint requirements"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/sql-selection/ORDERED-SQL.json",
+      "sha256": "5d51438c31ba5e3e5fca0f7b2f11f8f53ef2f164dcbf84e9cabea41e23588255",
+      "read_scope": "exact selected127-schema closure; historical0001\u20130123 plus selected four schemas"
+    },
+    {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5",
+      "read_scope": "previously full selected SQL only; nested receipt/report/card guards, no R3 Python"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "read_scope": "full prior read; ancestry insert/move triggers and retained metadata"
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "read_scope": "previous full read; future table/function defaults explicitly revoked"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/composition-plan/REPORT.md",
+      "sha256": "02beb07b9ab6cabd4489f7ec0add06904ca313d4539574ef307472da44f68e53",
+      "read_scope": "maker-known design; root later selected fence-before-identity ordering and foundation first"
+    }
+  ],
+  "import_selection": {
+    "appeal_security_fence": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+    "packages.spine.tenancy": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+    "captured_aliases": "The four module keys in captured_adapters replace their canonical imports. No full worker/app import.",
+    "additional_named_dependencies_for_root_runtime_binding": [
+      "packages.spine.intake.tripwire",
+      "packages.spine.reasons",
+      "packages.spine.route.resolve",
+      "packages.spine.statespec.model"
+    ],
+    "runtime_limit": "Root must inspect/hash the complete finite transitive modules, package initializers and installed dependencies and refuse unlisted repository imports; this maker binding is not a runnable harness."
+  },
+  "sql_selection": {
+    "base": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/sql-selection/ORDERED-SQL.json",
+    "base_schema_count": 127,
+    "append": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+    "total_schema_count": 128,
+    "fixture": "Independent fictional role/bootstrap fixture follows; not authored/executed here."
+  },
+  "entry_modes": {
+    "intake_report": "write",
+    "ensure_envelope": "write",
+    "shred_envelope": "write",
+    "commit_action": "write",
+    "override": "write",
+    "route_card": "admission",
+    "ratify": "admission",
+    "dispose_not_campus": "admission"
+  },
+  "guarded_relations": [
+    "spine.reports",
+    "spine.intake_receipts",
+    "spine.report_card_ancestry",
+    "spine.cards",
+    "spine.dek_registry",
+    "spine.graph_releases",
+    "spine.graph_nodes",
+    "spine.graph_edges"
+  ],
+  "verification": {
+    "helper_ast_parsed": true,
+    "captured_ast_equal_after_removing_only_added_import_and_entry_calls": true,
+    "target_module_imports": false,
+    "sql_execution": false,
+    "test_execution": false,
+    "services_started": false
+  },
+  "limits": [
+    "No arbitrary trusted-SQL/GUC sandbox, mode marker is not held-lock evidence.",
+    "No proof of outer deadlines, fairness, starvation, throughput or absence of unadapted prelocks.",
+    "Shared writers do not get mutual snapshot coherence.",
+    "No notice/copy/protected-artifact writer closure or case permission implied.",
+    "No canonical changes, policy/storage semantics changes, R3 Python, model/provider work, Git or landing."
+  ]
+}

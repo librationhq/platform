@@ -1,0 +1,7 @@
+test_encoded_direct_parsing_control_cannot_escape_transaction (__main__.EncodedControl.test_encoded_direct_parsing_control_cannot_escape_transaction) ... test_encoded_direct_parsing_control_cannot_escape_transaction normal exit 1
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 1.291s
+
+OK

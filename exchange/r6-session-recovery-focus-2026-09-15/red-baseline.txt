@@ -1,0 +1,899 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/candidate/web
+
+ × src/console/SessionRecoveryFocus.test.tsx > keeps a focused explicit reload reachable during its read, then focuses sign-in after401 126ms
+   → expected false to be true // Object.is equality
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+   → expected <body><div>…(1)</div></body> to be <h3></h3> // Object.is equality
+ × src/console/SessionRecoveryFocus.test.tsx > keeps sign-in ownership through login and identity validation, then focuses the verified identity 41ms
+   → expected false to be true // Object.is equality
+   → expected <body><div>…(1)</div></body> to be <button type="submit" …(2)></button> // Object.is equality
+   → expected <body><div>…(1)</div></body> to be <span class="meta"></span> // Object.is equality
+ ✓ src/console/SessionRecoveryFocus.test.tsx > never autofocuses startup or steals an outside control during explicit reload 21ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/SessionRecoveryFocus.test.tsx > keeps a focused explicit reload reachable during its read, then focuses sign-in after401
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/console/SessionRecoveryFocus.test.tsx:34:35
+     32|   w.who=()=>read.promise;fireEvent.click(reload)
+     33|   await waitFor(()=>expect(w.whoReads).toBe(2))
+     34|   expect.soft(reload.isConnected).toBe(true);expect.soft(document.acti…
+       |                                   ^
+     35|   await act(async()=>read.resolve(response(null,401)))
+     36|   const heading=await screen.findByRole('heading',{name:'Sign in to th…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/console/SessionRecoveryFocus.test.tsx > keeps a focused explicit reload reachable during its read, then focuses sign-in after401
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main
++       class="console"
++     >
++       <div
++         class="sandbox"
++       >
++         <b>
++           SANDBOX
++         </b>
++          — non-production · every person and place is fictional · nothing here can reach a phone
++       </div>
++       <div
++         class="surface"
++       >
++         <header
++           class="mast"
++         >
++           <span
++             class="wordmark"
++           >
++             LIBRATION
++           </span>
++           <span
++             class="meta"
++           />
++         </header>
++         <div
++           class="room"
++         >
++           <section
++             aria-label="Unreached — the last inch"
++             class="escalations"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 the last inch could not be read from this seat
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <section
++             aria-label="Destroyed — what the machine could not process"
++             class="quarantine"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 what the machine destroyed could not be read from this seat
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <section
++             aria-label="The queue — Screen 2, storm"
++             class="storm"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 the queue could not be read
++               </b>
++                — 
++               the read answered with no record
++             </p>
++           </section>
++           <section
++             aria-label="Dispatch — pages and assignments"
++             class="dispatch"
++           >
++             <p
++               class="escrefused"
++               role="status"
++               tabindex="-1"
++             >
++               <b>
++                 the dispatch lane could not be read
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <aside
++             class="rail"
++           >
++             <div
++               class="card railcard campus-sends"
++             >
++               <h4>
++                 This seat
++               </h4>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Sends
++                 </dt>
++                 <dd>
++                   <span
++                     class="seal"
++                   >
++                     open
++                   </span>
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Campus stop
++                 </dt>
++                 <dd>
++                   not stopped
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Platform stop
++                 </dt>
++                 <dd>
++                   not stopped
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Last beat
++                 </dt>
++                 <dd>
++                   no heartbeat recorded
++                 </dd>
++               </dl>
+                <button
+                  class="ghost"
+                  type="button"
+                >
+-   Reload operator session
++                 Reload send posture
+                </button>
++               <p
++                 class="unsigned"
++                 role="status"
++                 tabindex="-1"
++               >
++                 Asking is free; acting signs your name. Sign in to move this switch.
++               </p>
++             </div>
++           </aside>
++         </div>
++       </div>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/console/SessionRecoveryFocus.test.tsx:34:82
+     32|   w.who=()=>read.promise;fireEvent.click(reload)
+     33|   await waitFor(()=>expect(w.whoReads).toBe(2))
+     34|   expect.soft(reload.isConnected).toBe(true);expect.soft(document.acti…
+       |                                                                                  ^
+     35|   await act(async()=>read.resolve(response(null,401)))
+     36|   const heading=await screen.findByRole('heading',{name:'Sign in to th…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/console/SessionRecoveryFocus.test.tsx > keeps a focused explicit reload reachable during its read, then focuses sign-in after401
+AssertionError: expected <body><div>…(1)</div></body> to be <h3></h3> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main
++       class="console"
++     >
++       <div
++         class="sandbox"
++       >
++         <b>
++           SANDBOX
++         </b>
++          — non-production · every person and place is fictional · nothing here can reach a phone
++       </div>
++       <div
++         class="surface"
++       >
++         <header
++           class="mast"
++         >
++           <span
++             class="wordmark"
++           >
++             LIBRATION
++           </span>
++           <span
++             class="meta"
++           >
++             no operator signed in
++           </span>
++         </header>
++         <div
++           class="room"
++         >
++           <section
++             aria-label="Unreached — the last inch"
++             class="escalations"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 the last inch could not be read from this seat
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <section
++             aria-label="Destroyed — what the machine could not process"
++             class="quarantine"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 what the machine destroyed could not be read from this seat
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <section
++             aria-label="The queue — Screen 2, storm"
++             class="storm"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 the queue could not be read
++               </b>
++                — 
++               the read answered with no record
++             </p>
++           </section>
++           <section
++             aria-label="Dispatch — pages and assignments"
++             class="dispatch"
++           >
++             <p
++               class="escrefused"
++               role="status"
++               tabindex="-1"
++             >
++               <b>
++                 the dispatch lane could not be read
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <section
++             aria-label="Operator sign-in"
++             class="card signin"
++           >
+              <h3>
+                Sign in to the console
+              </h3>
++             <form>
++               <label
++                 for="op-handle"
++               >
++                 Operator handle
++               </label>
++               <input
++                 autocomplete="username"
++                 id="op-handle"
++                 value=""
++               />
++               <label
++                 for="op-password"
++               >
++                 Password
++               </label>
++               <input
++                 autocomplete="current-password"
++                 id="op-password"
++                 type="password"
++                 value=""
++               />
++               <button
++                 class="fill"
++                 disabled=""
++                 type="submit"
++               >
++                 Sign in
++               </button>
++             </form>
++           </section>
++           <aside
++             class="rail"
++           >
++             <div
++               class="card railcard campus-sends"
++             >
++               <h4>
++                 This seat
++               </h4>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Sends
++                 </dt>
++                 <dd>
++                   <span
++                     class="seal"
++                   >
++                     open
++                   </span>
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Campus stop
++                 </dt>
++                 <dd>
++                   not stopped
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Platform stop
++                 </dt>
++                 <dd>
++                   not stopped
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Last beat
++                 </dt>
++                 <dd>
++                   no heartbeat recorded
++                 </dd>
++               </dl>
++               <button
++                 class="ghost"
++                 type="button"
++               >
++                 Reload send posture
++               </button>
++               <p
++                 class="unsigned"
++                 role="status"
++                 tabindex="-1"
++               >
++                 Asking is free; acting signs your name. Sign in to move this switch.
++               </p>
++             </div>
++           </aside>
++         </div>
++       </div>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/console/SessionRecoveryFocus.test.tsx:37:34
+     35|   await act(async()=>read.resolve(response(null,401)))
+     36|   const heading=await screen.findByRole('heading',{name:'Sign in to th…
+     37|   expect(document.activeElement).toBe(heading);expect(w.otherPosts).to…
+       |                                  ^
+     38| })
+     39|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  src/console/SessionRecoveryFocus.test.tsx > keeps sign-in ownership through login and identity validation, then focuses the verified identity
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/console/SessionRecoveryFocus.test.tsx:46:35
+     44|   await act(async()=>login.resolve(response({})))
+     45|   await waitFor(()=>expect(w.whoReads).toBe(2))
+     46|   expect.soft(submit.isConnected).toBe(true);expect.soft(document.acti…
+       |                                   ^
+     47|   expect(screen.queryByText(ACTOR.seat)).toBeNull()
+     48|   await act(async()=>identity.resolve(response(ACTOR)))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  src/console/SessionRecoveryFocus.test.tsx > keeps sign-in ownership through login and identity validation, then focuses the verified identity
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="submit" …(2)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main
++       class="console"
++     >
++       <div
++         class="sandbox"
++       >
++         <b>
++           SANDBOX
++         </b>
++          — non-production · every person and place is fictional · nothing here can reach a phone
++       </div>
++       <div
++         class="surface"
++       >
++         <header
++           class="mast"
++         >
++           <span
++             class="wordmark"
++           >
++             LIBRATION
++           </span>
++           <span
++             class="meta"
++           />
++         </header>
++         <div
++           class="room"
++         >
++           <section
++             aria-label="Unreached — the last inch"
++             class="escalations"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 the last inch could not be read from this seat
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <section
++             aria-label="Destroyed — what the machine could not process"
++             class="quarantine"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 what the machine destroyed could not be read from this seat
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <section
++             aria-label="The queue — Screen 2, storm"
++             class="storm"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 the queue could not be read
++               </b>
++                — 
++               the read answered with no record
++             </p>
++           </section>
++           <section
++             aria-label="Dispatch — pages and assignments"
++             class="dispatch"
++           >
++             <p
++               class="escrefused"
++               role="status"
++               tabindex="-1"
++             >
++               <b>
++                 the dispatch lane could not be read
++               </b>
++                — a verified operator identity is required to read this record
++             </p>
++           </section>
++           <aside
++             class="rail"
++           >
++             <div
++               class="card railcard campus-sends"
++             >
++               <h4>
++                 This seat
++               </h4>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Sends
++                 </dt>
++                 <dd>
++                   <span
++                     class="seal"
++                   >
++                     open
++                   </span>
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Campus stop
++                 </dt>
++                 <dd>
++                   not stopped
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Platform stop
++                 </dt>
++                 <dd>
++                   not stopped
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Last beat
++                 </dt>
++                 <dd>
++                   no heartbeat recorded
++                 </dd>
++               </dl>
+                <button
+-   class="fill"
+-   disabled=""
+-   type="submit"
++                 class="ghost"
++                 type="button"
+                >
+-   Signing in…
++                 Reload send posture
+                </button>
++               <p
++                 class="unsigned"
++                 role="status"
++                 tabindex="-1"
++               >
++                 Asking is free; acting signs your name. Sign in to move this switch.
++               </p>
++             </div>
++           </aside>
++         </div>
++       </div>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/console/SessionRecoveryFocus.test.tsx:46:82
+     44|   await act(async()=>login.resolve(response({})))
+     45|   await waitFor(()=>expect(w.whoReads).toBe(2))
+     46|   expect.soft(submit.isConnected).toBe(true);expect.soft(document.acti…
+       |                                                                                  ^
+     47|   expect(screen.queryByText(ACTOR.seat)).toBeNull()
+     48|   await act(async()=>identity.resolve(response(ACTOR)))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  src/console/SessionRecoveryFocus.test.tsx > keeps sign-in ownership through login and identity validation, then focuses the verified identity
+AssertionError: expected <body><div>…(1)</div></body> to be <span class="meta"></span> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main
++       class="console"
++     >
++       <div
++         class="sandbox"
++       >
++         <b>
++           SANDBOX
++         </b>
++          — non-production · every person and place is fictional · nothing here can reach a phone
++       </div>
++       <div
++         class="surface"
++       >
++         <header
++           class="mast"
++         >
++           <span
++             class="wordmark"
++           >
++             LIBRATION
++           </span>
+            <span
+              class="meta"
+            >
+              Example Campus · Fiction Operator
++           </span>
++         </header>
++         <div
++           class="room"
++         >
++           <section
++             aria-label="Unreached — the last inch"
++             class="escalations"
++           >
++             <p
++               class="esccalm"
++             >
++               No one is unreached — every notice’s audience has been reached, or its last inch is already worked.
++             </p>
++           </section>
++           <section
++             aria-label="Destroyed — what the machine could not process"
++             class="quarantine"
++           >
++             <p
++               class="esccalm"
++             >
++               The machine has destroyed nothing that is still unreconciled.
++             </p>
++           </section>
++           <section
++             aria-label="The queue — Screen 2, storm"
++             class="storm"
++           >
++             <p
++               class="escrefused"
++               role="status"
++             >
++               <b>
++                 the queue could not be read
++               </b>
++                — 
++               the read answered with no record
++             </p>
++           </section>
++           <section
++             aria-label="Dispatch — pages and assignments"
++             class="dispatch"
++           >
++             <p
++               class="esccalm"
++             >
++               Nothing waits on this lane — every page answered, every assignment acknowledged.
++             </p>
++             <div
++               class="card esccard"
++             >
++               <div
++                 class="escwhat"
++               >
++                 assign a case
++               </div>
++               <div
++                 class="escact"
++               >
++                 <div
++                   class="reviewconfirm"
++                 >
++                   <div>
++                     <label
++                       class="reasonlabel"
++                       for="assign--card"
++                     >
++                       The card to assign, by its id
++                     </label>
++                     <input
++                       class="reasonin"
++                       id="assign--card"
++                       value=""
++                     />
++                     <label
++                       class="reasonlabel"
++                       for="assign--seat"
++                     >
++                       The seat that takes it
++                     </label>
++                     <input
++                       class="reasonin"
++                       id="assign--seat"
++                       maxlength="64"
++                       value=""
++                     />
++                     <label
++                       class="reasonlabel"
++                       for="assign--minutes"
++                     >
++                       Minutes allowed to acknowledge
++                     </label>
++                     <input
++                       class="reasonin"
++                       id="assign--minutes"
++                       inputmode="numeric"
++                       type="text"
++                       value="30"
++                     />
++                   </div>
++                   <button
++                     class="fill"
++                     disabled=""
++                     type="button"
++                   >
++                     Review assignment
++                   </button>
++                 </div>
++               </div>
++             </div>
++           </section>
++           <aside
++             class="rail"
++           >
++             <div
++               class="card railcard campus-sends"
++             >
++               <h4>
++                 This seat
++               </h4>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Sends
++                 </dt>
++                 <dd>
++                   <span
++                     class="seal"
++                   >
++                     open
+                    </span>
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Campus stop
++                 </dt>
++                 <dd>
++                   not stopped
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Platform stop
++                 </dt>
++                 <dd>
++                   not stopped
++                 </dd>
++               </dl>
++               <dl
++                 class="contactreview"
++               >
++                 <dt>
++                   Last beat
++                 </dt>
++                 <dd>
++                   no heartbeat recorded
++                 </dd>
++               </dl>
++               <button
++                 class="ghost"
++                 type="button"
++               >
++                 Reload send posture
++               </button>
++               <div>
++                 <div
++                   class="freezebox campus-send-stop"
++                 >
++                   <div
++                     class="reviewconfirm"
++                   >
++                     <div>
++                       <p
++                         class="wnote"
++                       >
++                         Stops new sends and release of held sends for this campus. Messages already being sent may still arrive.
++                       </p>
++                       <label
++                         class="reasonlabel"
++                         for="_r_1_"
++                       >
++                         Why this campus stops, in your words
++                       </label>
++                       <input
++                         class="reasonin"
++                         id="_r_1_"
++                         value=""
++                       />
++                     </div>
++                     <button
++                       class="fill"
++                       disabled=""
++                       type="button"
++                     >
++                       Review campus send stop
++                     </button>
++                   </div>
++                 </div>
++               </div>
++             </div>
++           </aside>
++         </div>
++       </div>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/console/SessionRecoveryFocus.test.tsx:50:34
+     48|   await act(async()=>identity.resolve(response(ACTOR)))
+     49|   const label=await screen.findByText(ACTOR.seat)
+     50|   expect(document.activeElement).toBe(label);expect(w.logins).toBe(1);…
+       |                                  ^
+     51| })
+     52|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  01:26:29
+   Duration  1.14s (transform 184ms, setup 0ms, import 302ms, tests 190ms, environment 548ms)
+

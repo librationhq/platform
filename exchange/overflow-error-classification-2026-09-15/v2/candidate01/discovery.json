@@ -1,0 +1,15 @@
+{
+  "unique": 10,
+  "ids": [
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_destination_permission_failure_keeps_input_and_recovers_once",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_sql_faults_after_report_insert_are_not_payload_failures",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_actual_statement_cancellation_keeps_input_and_recovers_once",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_explicit_malformed_input_is_preserved_and_neighbor_progresses",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_known_missing_content_and_valid_legacy_time_and_blank_ref",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_unknown_and_retryable_performer_failures_propagate_unchanged",
+    "packages.spine.tests.test_overflow_error_classification.OverflowErrorClassification.test_worker_retry_boundary_remains_distinct_from_input_classification",
+    "packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_anonymous_blank_and_visible_reporters_keep_existing_normalization",
+    "packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_corrected_private_reporter_recovers_once_with_exact_binding",
+    "packages.spine.tests.test_overflow_error_classification.QuarantineReporterValidation.test_malformed_reporter_is_refused_before_review_without_effect"
+  ]
+}

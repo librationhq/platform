@@ -1,0 +1,25 @@
+{
+  "status": "bounded technical approval of exact v3 composition; not an enactment or full-feature acceptance",
+  "artifacts": {
+    "README.md": "0eb31f28cc3a1411946eac6d5227bce25cc70a4c7211c24af928cdf6b330a819",
+    "source-manifest.json": "9a9ad34935f272c5988f5d2ce41dab6046140bf15490cd62da1be6281757ddae",
+    "api-merge.json": "3937fa9f467e97c544afb43915c495b97a340fa4971b386a621a894c38c6ca9c",
+    "integration-result.json": "d854508ab44cb5ce608325f7ed453abbc8cabc54f434b0d2d1d6024472dee249",
+    "integration-inputs.json": "abd7b3dc9ad19801d9c163ed213b2c075c8991e8537d7d6c465a9d2d56d675f5",
+    "integration-output.txt": "ada4fd40c47d0df47aa79eba72278ffe94b035fa460ea51eb722f9615ee2d2ac",
+    "v2/source-manifest.json": "fb33ec4fef9a1943e1cebf8bcfd64a309982581aab04959e11d2559234dbd15a",
+    "v2/integration-result.json": "e285c3b64edb5bbf8922f00f9daefd274d879a4db691df4aca65b27778e1c839",
+    "v2/integration-output.txt": "d7d70c26985396e247db1ac181fbbae0d49424bc48c0bd4261f6a2768eb6a32c",
+    "v3/source-manifest.json": "de40bef4ba3ff5520ef27b154617ee5acdce98fd48d36dd01508e06b9352a8de",
+    "v3/own-delta.patch": "cd5555a534346a14643b215fbd769d350273549ed5b54f8c874f45d7251fa849",
+    "v3/candidate.patch": "00cbf3e6f248df188ca5d9252186430d6159d25847e40a35902d5749b02703cc",
+    "v3/integration-result.json": "3cb6b658f07c05847396c9bbe3a86f9a4af80496bba80c9a40b0b5f3268b8be6",
+    "v3/integration-inputs.json": "e871dfd9ff0993e4b6d0fea67de77c8b7dd507844ce91b64dbb25ab5c16c880a",
+    "v3/integration-output.txt": "dbfa3729e6ebcd056c0be8714b5e82ac5a9f804deed35d4bfcee0f2863602463",
+    "reviewer-one/v1-review.md": "ed27fd5fb5dd75dd31c395436f7852f67644be0e8324b56dbb11f8fa832c5a5a",
+    "reviewer-one/independent-review.md": "00adbe84b1149264ba54349f3bfd0db74e5d44114236a053e208308201f44d16",
+    "reviewer-two/independent-review.md": "6c6d169111b29abc09ad01fed8030975ca58803d7162f6ba68437e454128d085",
+    "reviewer-two/evidence-manifest.json": "7d60a77284952b05cb75f5d1d6263fb4867385afceec3894f2a6ec237495a35a"
+  },
+  "remaining": "See README; full oracle and actual door/enactment remain separate."
+}

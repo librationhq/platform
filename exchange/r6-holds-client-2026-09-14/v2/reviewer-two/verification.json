@@ -1,0 +1,67 @@
+{
+  "scope": "T0/off-cliff independent exact Holds client v2 technical recheck; no door/enactment/landing or whole-composition qualification",
+  "verdict": "NOT SAFE TO LAND",
+  "controlling_finding": "P2 cancelled old preparation side effect invalidates newer valid review",
+  "temporal_refusal_disposition": "cured in exact v2; historical v1 refusal unchanged",
+  "candidate_patch_sha256": "22ad228d686f28cad13995d7d7470d1c4dbab60ed647d99014d18c0fe8656de8",
+  "holds_only_patch_sha256": "b9c7ce58043d231202c4a3d91bb0b2b1ae419fde597c68aaf85d976c76c164d4",
+  "successor_patch_sha256": "db0a34aea8358056e9ddfafa3933cf6ab2da44237f8979401b63d316fabc4e95",
+  "source_manifest_sha256": "18ed55b7e51b5e134ab29d7998d684f044bcc4a542e5f9ad28b156f8562bc633",
+  "final_Holds_tsx_sha256": "4b8a5139671219801e7891a86e3785cf20e21efe5c3fc95de34b4b6ffa9595d7",
+  "source48_bindings_reverified": true,
+  "prior_refusal_sha256": "07977cd04921bcbca0a318fce47aeb38532aaa54465300c6e4f6d9af0ffcd1eb",
+  "results": {
+    "equivalent_temporal_plus_prior_controls": {
+      "exit": 0,
+      "passed": 9,
+      "skipped": 3
+    },
+    "maintained_selected": {
+      "exit": 0,
+      "passed": 58
+    },
+    "new_own_initial_invalid_fixture": {
+      "exit": 1,
+      "passed": 2,
+      "failed": 2,
+      "disposition": "incorrect non-ASCII fixture projection corrected in successor probe only; prior capture retained"
+    },
+    "new_own_qualified": {
+      "exit": 0,
+      "passed": 4
+    },
+    "cancelled_preparation_copied_with_import_only_adaptation": {
+      "exit": 1,
+      "passed": 1,
+      "failed": 2
+    },
+    "strict_types_after_all_probes": {
+      "exit": 0
+    }
+  },
+  "artifacts": {
+    "independent-review.md": "8891b2ecde92cdb7bf9ee152038572c01d996fc93ca89bbcbe1bece4c3d7e7a4",
+    "preliminary-review-before-cancelled-preparation-notice.md": "d673f657c1532c7e95da42b6d7a19ad7e1bd20e6d28e92e7d5dff8824d23ae90",
+    "prepare.py": "e5bd58a4dfac717e1bc70b9bbf02eda3cc118ecb2fe536dc36306e0fccdc4f46",
+    "vitest.config.mjs": "d9f79567e2e7d83cea0995bcb9f7e2311f0d1c553267351b0079b46a7c586bea",
+    "source-verification.json": "f1e93e4f614d2efff402d9520455144d4f2bbcfc1b277baf6aafa7de1af52120",
+    "post-run-verification.json": "1da0de41e90a4ef5552c20bd289bb08fd2516ed4b0b40f8f457eeb5cdb72c57e",
+    "own-reconstruction.txt": "8f57713d223247cc1ce6f40e277681a2f0a8f4ab473ca4f403517f7336b71565",
+    "successor-reconstruction.txt": "35cda58b9e082bf6b42199ae044a7b80ff90041e62ac76e171e73a67467f9257",
+    "cumulative-reconstruction.txt": "e911d90b262c75f42248c62000cbfe8f6f12f3bbcf3e3ff2bc02b8d8e4bb88a4",
+    "reviewer-temporal-equivalent.test.tsx": "3eb873f8d30e34881910ea45a168f5ff1467cb2c43590c0061ec8832ee3924b9",
+    "reviewer-v1-controls.test.tsx": "e23c7d4cc6301fc3b6d4994ed54d84973d9d9f27cafd2f6a3a83ab94f93f1d2e",
+    "equivalent-and-prior-controls.txt": "e978ece994b9e1693e958024e97652f93103a11559dc928934cc77d5f3c847d7",
+    "selected-maintained.txt": "3967a8d7fac9fab33d5c0a9de3a90563f5d26238d40671f71c8d708e1320571a",
+    "reviewer-new-recovery-before-fixture-correction.tsx": "e590d1a969368f021cb8f2a9a1685bd8213dd64d248db171b9025d0b4dfcc8d1",
+    "reviewer-new-recovery.test.tsx": "71a2f186b61d09c28b41ed37986ea004f1fe19c0199d11e1e203ccf52110b113",
+    "new-recovery-tests.txt": "9f20a4660e7dad3855f34717e8939a6d345e3d46ea26cccfd0954ee98b6a1db3",
+    "new-recovery-tests-qualified.txt": "b7ba8980c8d2043c73c31e3292d66960ec3785978c04537c8421949c447f0f77",
+    "strict-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "strict-types-qualified.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cancelled-preparation-original.test.tsx": "75e76a00518ec67e258e864b0e9e5f05bc854eecd1c9d08d3f3f5d012384e735",
+    "reviewer-cancelled-preparation.test.tsx": "2214df229dfee30ffb8538a3c325f39e740ba741894a0daafc511313210edee6",
+    "cancelled-preparation-tests.txt": "35b8782f5f7769fd91bd41c7823524fe8453488be4ff755951e459d3bda69ee2",
+    "strict-types-after-cancelled-probe.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "scope": "Static stdlib read/hash/AST/compile without execution. No target import, SQL, Docker or network.",
+  "complete_modules": 18,
+  "actual_empty_initializers": 6,
+  "SQL_inputs": 134,
+  "ordered_SQL_sha256": "c17c59e151fdf85471243a720502c4f52615742d8b7c3829fd74dab4f454071c",
+  "methods": 9,
+  "assertion_calls": 79,
+  "reference_occurrences_rehashed": 152,
+  "repository_from_import_names_resolved": 36,
+  "unresolved_selected_symbols": [],
+  "static_checker_correction": "An initial local AST check omitted annotated assignments and reported REFINEMENT missing. Including the actual AnnAssign definition resolves both references; no product or test source was changed for this checker correction.",
+  "candidate": {
+    "path": "exchange/ratification-operation-reconciliation-2026-09-19/reconciliation.py",
+    "bytes": 8344,
+    "sha256": "41f6e4cf36d60f02cd5b11821fd601b4ee627ddc1ca3df37fb6eba932bf3d286"
+  },
+  "test": {
+    "path": "exchange/ratification-operation-reconciliation-2026-09-19/tests/test_reconciliation.py",
+    "bytes": 25563,
+    "sha256": "38984ece3acf8c3f3b139771dc2b1087871f6540ba47b446da29397b89f78b4b"
+  },
+  "fixture": {
+    "path": "exchange/ratification-operation-reconciliation-2026-09-19/tests/fixture.sql",
+    "bytes": 1937,
+    "sha256": "ddc8d569906ac127df2dff6580fa0ca614709a1c39d0d97773de5c2f90b1294a"
+  },
+  "source_bindings": {
+    "path": "exchange/ratification-operation-reconciliation-2026-09-19/SOURCE-BINDINGS.json",
+    "bytes": 5446,
+    "sha256": "a7e74a41fc4897bf6dffb24ecf6f028fcd8dd232419507faefddaba508cdfa0f"
+  },
+  "preparation": {
+    "path": "exchange/ratification-operation-reconciliation-2026-09-19/tests/PREPARATION.json",
+    "bytes": 11143,
+    "sha256": "7bf61234665644dd20857eb6838d146b5d84d1d2db319f3d3de4ed48de0c82df"
+  },
+  "execution_status": "Not run; separate review, qualified binding result and actual owned launcher are required."
+}

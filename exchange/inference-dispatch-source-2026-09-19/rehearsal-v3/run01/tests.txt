@@ -1,0 +1,28 @@
+test_observed_metadata_empty_inventory_hold_and_head_are_not_permission (dispatch_source_contracts.DispatchSourceContracts.test_observed_metadata_empty_inventory_hold_and_head_are_not_permission) ... ok
+test_real_receipt_edit_comparison_and_vocabulary_growth_preserve_distinctions (dispatch_source_contracts.DispatchSourceContracts.test_real_receipt_edit_comparison_and_vocabulary_growth_preserve_distinctions) ... ERROR
+test_actual_report_dek_deletion_and_all_ancestor_shreds_are_unavailable (dispatch_source_contracts.DispatchSourceContracts.test_actual_report_dek_deletion_and_all_ancestor_shreds_are_unavailable) ... ok
+test_exact_capture_and_dependencies_ignore_unrelated_historical_sources (dispatch_source_contracts.DispatchSourceContracts.test_exact_capture_and_dependencies_ignore_unrelated_historical_sources) ... ok
+test_real_moves_missing_intermediate_and_association_guards (dispatch_source_contracts.DispatchSourceContracts.test_real_moves_missing_intermediate_and_association_guards) ... ok
+test_source_reader_and_withdrawal_both_actual_lock_orders (dispatch_source_contracts.DispatchSourceContracts.test_source_reader_and_withdrawal_both_actual_lock_orders) ... ok
+test_ordinary_owner_cross_tenant_and_metadata_transfer_boundary (dispatch_source_contracts.DispatchSourceContracts.test_ordinary_owner_cross_tenant_and_metadata_transfer_boundary) ... ok
+
+======================================================================
+ERROR: test_real_receipt_edit_comparison_and_vocabulary_growth_preserve_distinctions (dispatch_source_contracts.DispatchSourceContracts.test_real_receipt_edit_comparison_and_vocabulary_growth_preserve_distinctions)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-dispatch-source-2026-09-19/tests/test_dispatch_sources_v2.py", line 201, in test_real_receipt_edit_comparison_and_vocabulary_growth_preserve_distinctions
+    self.owned(self.source,add)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-dispatch-source-2026-09-19/tests/test_dispatch_sources_v2.py", line 199, in add
+    c.execute('INSERT INTO spine.taxonomy_leaves(release_id,leaf,family,routing) '
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "taxonomy_leaves" violates check constraint "taxonomy_leaves_family_check"
+DETAIL:  Failing row contains (fictional-capture-taxonomy-68605bac-0894-4f4c-8176-cc22c0e3c4a9, fictional.unrelated, fictional, f).
+
+----------------------------------------------------------------------
+Ran 7 tests in 4.243s
+
+FAILED (errors=1)

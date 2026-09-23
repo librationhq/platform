@@ -1,0 +1,236 @@
+{
+  "tier": "T0/off-cliff fictional exchange-only preparation",
+  "target": "candidate05",
+  "review_manifest_sha256": "700234caff76bce2e3d83bb408099e7e9eb4e302e0f4c4bdabf79be85699bc3d",
+  "implementation_hashes": {
+    "web/src/MemberReport.tsx": "735374deb687b55d03158f7f4d584401b502d276a7c03bc89d43e87be730ab45",
+    "web/src/ReportPage.tsx": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94",
+    "web/src/tokens.css": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
+    "web/src/main.tsx": "0f4897d8b5446bc088d394500736ebc5c381282e8ed1f36ad2932edb07aac3b4"
+  },
+  "source_capture_count": 24,
+  "finite_cached_dependency_witnesses": 9,
+  "original_source_packets_unchanged": true,
+  "shared_controllers_and_safety_components_byte_identical": [
+    "reportSubmission.ts",
+    "reportSession.ts",
+    "memberReporting.ts",
+    "SafetyLine.tsx",
+    "EmergencyHelp.tsx"
+  ],
+  "member_owner_focus_hooks_byte_identical": true,
+  "report_phase_focus_effect_byte_identical": true,
+  "existing_test_assertions_preserved": true,
+  "existing_test_setup_insertions": {
+    "MemberReport.test.tsx": 1,
+    "FocusReviewOne.test.tsx": 1,
+    "ReviewerFailureFocus.test.tsx": 1
+  },
+  "runs": [
+    {
+      "run": "baseline01",
+      "typecheck_exit": 0,
+      "tests": 67,
+      "passed": 61,
+      "failed": 6,
+      "pending": 0,
+      "input_changes": [],
+      "dependency_changes": [],
+      "children": [
+        {
+          "check": "types",
+          "pid": 73590,
+          "reaped": true
+        },
+        {
+          "check": "tests",
+          "pid": 73600,
+          "reaped": true
+        }
+      ],
+      "artifacts": {
+        "results.json": "a90e348af7c5f714e8860550e2331ee6d82fac1a647d7fb68f62632a4dcddf0b",
+        "vitest.json": "1c915850191f7905f63c317e46d1d0a8d5a974ce9d9f919f9bcaa6acaca2655f",
+        "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "152fe4d14d3d6351535702ef845a915ca52b7c5c1b084082dc9c5cd4a49fbaba"
+      }
+    },
+    {
+      "run": "candidate01",
+      "typecheck_exit": 0,
+      "tests": 67,
+      "passed": 66,
+      "failed": 1,
+      "pending": 0,
+      "input_changes": [],
+      "dependency_changes": [],
+      "children": [
+        {
+          "check": "types",
+          "pid": 73863,
+          "reaped": true
+        },
+        {
+          "check": "tests",
+          "pid": 73870,
+          "reaped": true
+        }
+      ],
+      "artifacts": {
+        "results.json": "847baba0ecc81c052c7071abdd917d27fd05a1a32a7c9ec10ce58d3dfb8f275c",
+        "vitest.json": "1f32c163d948c23ff6f27646b40044f8c98e8737a6d420cac302e52b766f5113",
+        "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "99f3856464b835ed49304ef1ae15e9b660640bc852233673f0c35cfd20a27281"
+      }
+    },
+    {
+      "run": "candidate02",
+      "typecheck_exit": 0,
+      "tests": 67,
+      "passed": 67,
+      "failed": 0,
+      "pending": 0,
+      "input_changes": [],
+      "dependency_changes": [],
+      "children": [
+        {
+          "check": "types",
+          "pid": 73933,
+          "reaped": true
+        },
+        {
+          "check": "tests",
+          "pid": 73943,
+          "reaped": true
+        }
+      ],
+      "artifacts": {
+        "results.json": "b72b69f7d06d1e28dd305cd878cebc09a81b2c8c5246e2921c2fec6317fe5989",
+        "vitest.json": "d419ca8731333efecadfe60c947d421ffa3843a1eac882d11a24d32a02de3085",
+        "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "c1d5c9f16f0d4d5d76d4e345f5c499b73c6e195b9f6265414570ce8970fd1c4b"
+      }
+    },
+    {
+      "run": "candidate03",
+      "typecheck_exit": 0,
+      "tests": 67,
+      "passed": 67,
+      "failed": 0,
+      "pending": 0,
+      "input_changes": [],
+      "dependency_changes": [],
+      "children": [
+        {
+          "check": "types",
+          "pid": 74100,
+          "reaped": true
+        },
+        {
+          "check": "tests",
+          "pid": 74113,
+          "reaped": true
+        }
+      ],
+      "artifacts": {
+        "results.json": "c335510ff2387dd036e34cab6e1e8a6a8f31990e63f9d75b09b5fad0a882985e",
+        "vitest.json": "419474260cd8ef5333174fc6bdc438c1b4fc3ebf5e65b610760ddfa4a7438d6e",
+        "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "fe5e89fa386ebfb03c84fd210254f5f99ea91b3ba5f4fd31cbedf4ab01dcc31d"
+      }
+    },
+    {
+      "run": "candidate04",
+      "typecheck_exit": 0,
+      "tests": 67,
+      "passed": 67,
+      "failed": 0,
+      "pending": 0,
+      "input_changes": [],
+      "dependency_changes": [],
+      "children": [
+        {
+          "check": "types",
+          "pid": 74153,
+          "reaped": true
+        },
+        {
+          "check": "tests",
+          "pid": 74160,
+          "reaped": true
+        }
+      ],
+      "artifacts": {
+        "results.json": "2d593a4752709347d4a34ac152f58b138ea14f097c13acc3b5592e3d9c69cfad",
+        "vitest.json": "dfc5d4cd6bfe1f925eed382d7242e7f3c92316732e9366145b7d69ed864c2eef",
+        "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "958062b301c4ec01b3725b3b9d9b44a738fb02e64fa060077d92c244bb5800dd"
+      }
+    },
+    {
+      "run": "baseline02",
+      "typecheck_exit": 0,
+      "tests": 68,
+      "passed": 67,
+      "failed": 1,
+      "pending": 0,
+      "input_changes": [],
+      "dependency_changes": [],
+      "children": [
+        {
+          "check": "types",
+          "pid": 74240,
+          "reaped": true
+        },
+        {
+          "check": "tests",
+          "pid": 74251,
+          "reaped": true
+        }
+      ],
+      "artifacts": {
+        "results.json": "3fd7dc9a9bed331e54a0e25ad94368e52914a19a8c57dc5e5818f21af94ea00c",
+        "vitest.json": "b078db4fa1450937303eca27e234dd369479a81022e7edd1a9d3b2e0d63741b7",
+        "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "af8a0217e9bf8b9f7e462483506c56ea038cadb34797dfe6bf1162e8d4dc144d"
+      }
+    },
+    {
+      "run": "candidate05",
+      "typecheck_exit": 0,
+      "tests": 68,
+      "passed": 68,
+      "failed": 0,
+      "pending": 0,
+      "input_changes": [],
+      "dependency_changes": [],
+      "children": [
+        {
+          "check": "types",
+          "pid": 74322,
+          "reaped": true
+        },
+        {
+          "check": "tests",
+          "pid": 74332,
+          "reaped": true
+        }
+      ],
+      "artifacts": {
+        "results.json": "ff58f90572cfa1c67d694044a9717812548a61e20d08a3d235afe352b3fad205",
+        "vitest.json": "33fce453f537fd04a792b97c38ddc6dbe53e517f7422c92a6e91fedd026cd8bb",
+        "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "3c6f141a4dd36e290d81ca3b75373f2ae7eccd3db989ae4697d933a236c9542b"
+      }
+    }
+  ],
+  "contrast_evidence_sha256": "c8d45ed09c6037f038dda66ac15cfc543608b841ca4c57f9ca63a30f4b337817",
+  "runtime_scope": "Only cached TypeScript/Vitest/jsdom, synthetic fetch; no native browser, API/DB/server/build/install/network/Git/product modifications",
+  "limits": [
+    "No design acceptance or native keyboard/AT/cookie qualification",
+    "Native details tab exclusion is a browser acceptance item; jsdom role queries expose closed descendants",
+    "The quick-close regression uses jsdom native details activation; no real browser claim",
+    "Selected control-edge color pairs only, not comprehensive AA",
+    "Rehearsal entry has no VisibilityWitness; root owns any later derivative"
+  ]
+}

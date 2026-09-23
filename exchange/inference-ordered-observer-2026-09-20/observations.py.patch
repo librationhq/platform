@@ -1,0 +1,116 @@
+--- exchange/inference-effective-spend-2026-09-20/observations.py
++++ exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py
+@@ -6,12 +6,14 @@
+ """
+ from dataclasses import dataclass, fields
+ from datetime import datetime
++from decimal import Decimal
++import json
+ from uuid import UUID
+ 
+ from psycopg.types.json import Jsonb
+ import inference_attempt_store as attempts
+ import qualification_store as registry
+-from packages.spine.understand.client import ObservationFacts, WireObservation
++from packages.spine.understand.client import ObservationFacts, WireObservation, UsageCursor
+ 
+ 
+ class ObservationUnavailable(ValueError):
+@@ -32,6 +34,7 @@
+     observation_id: UUID
+     observed_at_ms: int
+     facts: ObservationFacts
++    cursor: UsageCursor | None = None
+ 
+     def __post_init__(self):
+         _require(all(type(v) is UUID for v in (self.tenant_id, self.attempt_id,
+@@ -39,6 +42,17 @@
+         _require(type(self.observed_at_ms) is int and 0 <= self.observed_at_ms <= (1 << 63) - 1)
+         _require(type(self.facts) is ObservationFacts)
+         self.facts.__post_init__()
++        _require(self.facts.exit_code != 'in_progress')
++        if self.cursor is not None:
++            _require(type(self.cursor) is UsageCursor)
++            self.cursor.__post_init__()
++            _require(self.cursor.frame_count == self.facts.frame_count)
++            _require(all((getattr(self.cursor, name + '_frame') is None) ==
++                         (getattr(self.facts, name) is None) for name in ('tokens_in', 'tokens_out')))
++
++    @property
++    def version(self):
++        return 1 if self.cursor is None else 2
+ 
+     def wire(self):
+         # Existing ObservationFacts is closed, bounded and content-free. No raw
+@@ -56,7 +70,7 @@
+     _require(type(observation) is WireObservation)
+     observation.__post_init__()
+     return LateObservation(tenant_id, attempt_id, settlement_id, run_id,
+-                           observation_id, observed_at_ms, observation.facts)
++                           observation_id, observed_at_ms, observation.facts, observation.cursor)
+ 
+ 
+ @dataclass(frozen=True, slots=True, repr=False)
+@@ -69,17 +83,33 @@
+         _require(type(self.observation) is LateObservation)
+         self.observation.__post_init__()
+         _require(type(self.recorded_at) is datetime and self.recorded_at.utcoffset() is not None)
+-        _require(type(self.observation_version) is int and self.observation_version == 1)
++        _require(type(self.observation_version) is int
++                 and self.observation_version == self.observation.version)
+ 
+ 
+ def _convert(row):
+     if row is None:
+         return None
+-    body = dict(row[6])
++    # Read the historical JSON text before the driver can round an admitted
++    # format1 integral decimal through a binary float. Representation changes
++    # are not new evidence; PostgreSQL exact retry compares numeric values.
++    body = json.loads(row[6], parse_float=Decimal)
++    for name in ('frame_count', 'stream_bytes', 'identity_count', 'empty_identity_count',
++                 'invalid_identity_count', 'answer_chars', 'tokens_in', 'tokens_out', 'http_status'):
++        value = body[name]
++        if type(value) is Decimal:
++            _require(value.is_finite() and value == value.to_integral_value()
++                     and 0 <= value <= (1 << 63) - 1)
++            body[name] = int(value)
+     for name in ('conflicting_identity_kinds', 'refusal_signals',
+                  'invalid_usage_fields', 'overflow_usage_fields'):
+         body[name] = tuple(body[name])
+-    return StoredObservation(LateObservation(*row[:6], ObservationFacts(**body)), row[7], row[8])
++    cursor = None
++    if row[9] is not None:
++        value = dict(row[9])
++        value['request_id'] = UUID(value['request_id'])
++        cursor = UsageCursor(**value)
++    return StoredObservation(LateObservation(*row[:6], ObservationFacts(**body), cursor), row[7], row[8])
+ 
+ 
+ def read_fictional_observation(conn, *, tenant_id, attempt_id, settlement_id, run_id, observation_id):
+@@ -90,7 +120,7 @@
+     _require(all(type(v) is UUID for v in (tenant_id, attempt_id, settlement_id, run_id, observation_id)))
+     attempts._enter(conn, tenant_id)
+     attempts._read(conn, tenant_id, attempt_id)
+-    row = conn.execute('SELECT tenant_id,attempt_id,settlement_id,run_id,observation_id,observed_at_ms,facts,recorded_at,observation_version '
++    row = conn.execute('SELECT tenant_id,attempt_id,settlement_id,run_id,observation_id,observed_at_ms,facts::text,recorded_at,observation_version,observer_cursor '
+         'FROM spine.inference_attempt_observations WHERE tenant_id=%s AND observation_id=%s',
+         (tenant_id, observation_id)).fetchone()
+     value = _convert(row)
+@@ -105,9 +135,13 @@
+     observation.__post_init__()
+     snapshot = observation
+     attempts._enter(conn, snapshot.tenant_id)
+-    conn.execute('SELECT spine.store_fictional_attempt_observation(%s,%s,%s,%s,%s,%s,%s)',
+-        (snapshot.tenant_id, snapshot.attempt_id, snapshot.settlement_id, snapshot.run_id,
+-         snapshot.observation_id, snapshot.observed_at_ms, Jsonb(snapshot.wire())))
++    arguments = (snapshot.tenant_id, snapshot.attempt_id, snapshot.settlement_id, snapshot.run_id,
++                 snapshot.observation_id, snapshot.observed_at_ms, Jsonb(snapshot.wire()))
++    if snapshot.version == 1:
++        conn.execute('SELECT spine.store_fictional_attempt_observation(%s,%s,%s,%s,%s,%s,%s)', arguments)
++    else:
++        conn.execute('SELECT spine.store_fictional_ordered_observation(%s,%s,%s,%s,%s,%s,%s,%s)',
++                     (*arguments, Jsonb(snapshot.cursor.wire())))
+     return read_fictional_observation(conn, tenant_id=snapshot.tenant_id, attempt_id=snapshot.attempt_id,
+         settlement_id=snapshot.settlement_id, run_id=snapshot.run_id, observation_id=snapshot.observation_id)
+ 

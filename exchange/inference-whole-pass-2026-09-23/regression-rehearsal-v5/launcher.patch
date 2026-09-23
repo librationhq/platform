@@ -1,0 +1,45 @@
+--- exchange/inference-whole-pass-2026-09-23/admission-diagnostic/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v5/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED passive admission diagnostic; original product/test failures remain failures."""
++"""DISABLED retained37 SQL-cure regression with passive admission diagnostics."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '37ea95f981b69ac08990b4dff04ad0d33517afdd965505d40b247bb24e1e9f54'
++SELECTION_SHA = '55741784bcb598ae5db4245b941eee428768a7bcfe54b640d4e06ff6285b9363'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -88,7 +88,7 @@
+             or sql_map[:152] != base_sql or len(sql_map) != 154
+             or sql_map[152] != product_basis['schema']
+             or [item['path'] for item in sql_map[152:]] != [
+-                'exchange/inference-whole-pass-2026-09-23/candidate01/schema.sql',
++                'exchange/inference-whole-pass-2026-09-23/candidate05/schema.sql',
+                 'exchange/inference-whole-pass-2026-09-23/tests/regression-grants.sql']
+             or prep['test_ids'] != base['test_ids']
+             or prep['configuration'] != base['configuration']
+@@ -103,8 +103,7 @@
+     if (len(imports) != 48 or len(sql) != 154 or prep['module_count'] != 48
+             or prep['schema_count'] != 154 or len(prep['test_ids']) != prep['method_count']
+             or prep['method_count'] != 37 or len(set(prep['test_ids'])) != prep['method_count']
+-            or selection['test_ids'] != ['inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement']
+-            or selection['test_ids'][0] not in prep['test_ids']
++            or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+@@ -297,7 +296,7 @@
+         record['forbidden_code_identities'] = sorted(forbidden.values())
+         test.configure(admin_dsn=f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+             app_dsn=f"postgresql://{selection['app_username']}:{selection['app_password']}@127.0.0.1:{port}/postgres?connect_timeout=3")
+-        suite = unittest.defaultTestLoader.loadTestsFromName(selection['test_ids'][0])
++        suite = unittest.defaultTestLoader.loadTestsFromModule(test)
+         def ids(value):
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))

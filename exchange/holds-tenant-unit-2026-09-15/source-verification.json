@@ -1,0 +1,16 @@
+{
+  "source_manifest_sha256": "316a16f2e0467ad4c274526a12fa9dff48afde84a77e283c676994f45d31f657",
+  "patch_sha256": "54464acb8b8bc4256c6188f6bd57ceb745c78579066598a96ecd46cd353ac182",
+  "selected": 62,
+  "compiled_python": 59,
+  "exact_patch_targets": [
+    "packages/spine/api/console_api.py",
+    "packages/spine/tests/test_console_holds.py",
+    "packages/spine/tests/test_holds_review.py",
+    "packages/spine/tests/test_holds_transactions.py"
+  ],
+  "changed_production_functions": [
+    "_holds_review_or_act"
+  ],
+  "runtime_signatures_and_literals_unchanged": true
+}

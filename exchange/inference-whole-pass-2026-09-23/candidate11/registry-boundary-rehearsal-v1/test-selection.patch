@@ -1,0 +1,11 @@
+--- exchange/inference-whole-pass-2026-09-23/tests/test_qualification_store_multistage_v2.py
++++ exchange/inference-whole-pass-2026-09-23/candidate11/registry-boundary-rehearsal-v1/test_registry_boundary_v1.py
+@@ -27,7 +27,7 @@
+     'test_real_insert_commit_faults_and_malformed_stored_candidate_refuse',
+ )
+ PROPOSED_METHODS = RETAINED_METHODS + ('test_multistage_unsorted_routes_withdrawal_and_same_candidate_epoch', 'test_multistage_missing_expired_and_not_yet_valid_refuse_whole_result', 'test_multistage_malformed_later_stage_keeps_valid_prefix_private', 'test_multistage_nowait_unwinds_prior_head_locks_and_source_owner')
+-METHODS = PROPOSED_METHODS  # Exact finite selection; runner remains disabled until reviewed.
++METHODS = ('test_real_roles_scope_and_actual_owner_boundary', 'test_nowait_unwinds_complete_owner_and_releases_tenant_fence')  # Exact two-method selection; finite runner remains disabled.
+ _CONFIG = None
+ 
+ 

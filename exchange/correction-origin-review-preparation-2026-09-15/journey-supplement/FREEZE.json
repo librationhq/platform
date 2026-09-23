@@ -1,0 +1,12 @@
+{
+  "files": {
+    "README.md": "21a701a640aead94480e172c2c221619f588df0a7a4c64a0b15700937a7701c9",
+    "SUPPLEMENT.md": "0d0cc35236a6841a649f909b77af0be9cc45ee36d43185666d2c3d51bed39e41",
+    "inspect_sources.py": "03d93d25ed0c35c1952dd74e1bbdcf10c8a83f23e548e44f70e77d804057279d",
+    "inspection-evidence.json": "f5fc54aa0b4839e35be2efdf950d5091d67827eeced5da53a78847323d66604d",
+    "source-bindings.json": "19e0dc40323c397554462d27bb97d4aad439b2d8a4b67dc79afabf7124ebfc1a"
+  },
+  "remaining": "shared R3 foundation frozen API and root implementation assignment",
+  "status": "frozen bounded investigation; no runtime implementation",
+  "tests": "static finite manifest verification and AST/text inventory only"
+}

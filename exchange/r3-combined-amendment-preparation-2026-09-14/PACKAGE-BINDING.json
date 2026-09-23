@@ -1,0 +1,59 @@
+{
+  "status": "Unratified prospective combined R3 preparation; exact attachment identity, not approval or implementation qualification.",
+  "attachments": {
+    "entry": {
+      "path": "exchange/intake-decision-preparation-2026-09-14/ENTRY-CONTRACT-CANDIDATE.md",
+      "sha256": "158df7b12c84d77ead08edc1ee0de2ba830eacd90f014552b8f538cd9911f925",
+      "bytes": 18366
+    },
+    "support": {
+      "path": "exchange/support-obligation-preparation-2026-09-14/SUPPORT-OBLIGATION-CANDIDATE.md",
+      "sha256": "a7f195b6889c6f7474f9ce2eb6fa6108a2bf44132f9fc8982d9c90fdb533767b",
+      "bytes": 23108
+    },
+    "handoff": {
+      "path": "exchange/handoff-event-preparation-2026-09-14/HANDOFF-CONTRACT-CANDIDATE.md",
+      "sha256": "9990b0dae7fb47870c10faa6a7cf528e66f2f87585fdf4734129a64f117311ed",
+      "bytes": 29371
+    },
+    "input": {
+      "path": "exchange/u1-input-generation-preparation-2026-09-14/INPUT-CONTRACT-CANDIDATE.md",
+      "sha256": "ddfa80b83b4f4df68b759106a0361ac3c8961a4d382f245008f18510a669cbd6",
+      "bytes": 23951
+    },
+    "u1_text": {
+      "path": "exchange/intake-decision-preparation-2026-09-14/U1-TURN-CANDIDATE.txt",
+      "sha256": "0fb946ecd7b27536549e2256b1a1631dda38bb7f67ae17a0afb3824a6dc19dae",
+      "bytes": 3823
+    },
+    "u4_text": {
+      "path": "exchange/intake-decision-preparation-2026-09-14/U4-TURN-CANDIDATE.txt",
+      "sha256": "c1036ae27a6e8b8bac2cc9bc281d20eddd36729556ec04888a853bcadab37548",
+      "bytes": 2623
+    },
+    "r4_fragment": {
+      "path": "exchange/source-minimization-preparation-2026-09-14/standing-minimization-candidate.txt",
+      "sha256": "66e8a9745eea9cae7e4f0f88268f9462acd1904815cef927a2eeb9af0ca119d9",
+      "bytes": 1426
+    },
+    "composed_texts": {
+      "path": "exchange/r3-combined-amendment-preparation-2026-09-14/proposed-texts.json",
+      "sha256": "6b44999c85edd9e77f451bda1fef261ba7a9b33290926b810fd71dec2e91160b",
+      "bytes": 49750
+    }
+  },
+  "public_source_basis_sha256": {
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+    "GROUNDWORK.md": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+    "PROMPTS_RATIFICATION.md": "30c8e3b84e168e6d8524afb36372c68395471d2a23682b295b825db04d429c87",
+    "exchange/RULINGS_2026-09-03.md": "d8ea2c8b0d3168abc98a4631916e923257f56d58a472301c1c085f39417efea5",
+    "exchange/RULINGS_2026-09-12.md": "c9da669d366df893f085dd46859236c0cbd853600e8594542ba6fb84a8f01c46",
+    "exchange/AUTONOMY_BY_PRESENCE_2026-09-03.md": "7d598127fd443118ec47e1c41c3c9f43d07ca88c44f5aba2bfdd59b8b9c1f36d"
+  },
+  "conditional_not_adopted": [
+    "Handoff clause 10a and redirect.duty_reclassified remain the unanswered legacy-release choice.",
+    "The composed standing instruction uses the separately pending R4 fragment; composition does not approve it."
+  ],
+  "incorporation_boundary": "The combined candidate identifies operative contract clauses and required acceptance. Historical evidence, alternative recommendations, prior pending-question counts and explicit stops in attachments remain historical preparation context, not new law or an adoption of alternatives.",
+  "actual_enactment": "Not ready or performed. Requires actual founder decision provenance, the resolved migration disposition, exact application and safeguard diff, coupled code/record equality and implementation/qualification evidence at their proper stages."
+}

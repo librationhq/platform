@@ -1,0 +1,10 @@
+{
+  "parent_manifest": "exchange/dispatch-recovery-implementation-2026-09-15/v2/source-manifest.json",
+  "sha256": "e9efa42a5d27b7007850fa4c8a1fde8c0e53c84b7c65f642572c54c6742d1d4e",
+  "own_targets": [
+    "packages/spine/notify/compose.py",
+    "packages/spine/notify/send.py",
+    "packages/spine/tests/test_dispatch_record_isolation.py",
+    "packages/spine/tests/test_dispatch_recovery.py"
+  ]
+}

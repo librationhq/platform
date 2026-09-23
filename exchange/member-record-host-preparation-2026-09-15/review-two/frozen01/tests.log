@@ -1,0 +1,58 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/review-two/web
+
+ ✓ src/MemberRecordBody.test.tsx > announces loading and an empty bounded page without moving initial focus 99ms
+ ✓ src/MemberRecordBody.test.tsx > keeps report dispositions, withheld reasons and live timestamps distinct 17ms
+ ✓ src/MemberRecordBody.test.tsx > labels expired notice words as recorded guidance and renders them as plain text 28ms
+ ✓ src/MemberRecordBody.test.tsx > labels withdrawn notice words as recorded guidance and renders them as plain text 22ms
+ ✓ src/MemberRecordBody.test.tsx > preserves withheld and unavailable notice guidance and delivery uncertainty 15ms
+ ✓ src/MemberRecordBody.test.tsx > shows one page, sends only its next cursor, and refreshes the selected kind to newest 38ms
+ ✓ src/MemberRecordBody.test.tsx > supersedes an ignored notices response when the person returns to Reports 16ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when tenant_id changes 9ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when member_id changes 8ms
+ ✓ src/MemberRecordBody.test.tsx > removes an old page synchronously when session_id changes 8ms
+ ✓ src/MemberRecordBody.test.tsx > disposes an unmounted reader and ignores its late body 2ms
+ ✓ src/MemberRecordBody.test.tsx > remains usable after StrictMode setup and cleanup without reviving the first read 6ms
+ ✓ src/MemberRecordBody.test.tsx > clears records for a sanitized failure and retries without showing server details 16ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 401 recovery without inventing a sign-in or appeal link 6ms
+ ✓ src/MemberRecordBody.test.tsx > shows honest 409 recovery without inventing a sign-in or appeal link 6ms
+ ✓ src/MemberRecordBody.test.tsx > rejects a mismatched response scope without rendering its record 4ms
+ ✓ src/MemberRecordBody.test.tsx > recovers focus from Next page before it disappears and never steals later chosen focus 15ms
+ ✓ src/MemberRecordBody.test.tsx > retains focus on native record-type and refresh controls while announcing results 18ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > requires a route-entry context check even if the shared owner already holds a ready member 51ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > offers the real report route but requests no records for an unverified session 69ms
+ ✓ src/MemberRecord.test.tsx > removes displayed records when an external refresh starts and requires explicit host rechecking afterward 34ms
+ ✓ src/MemberRecord.test.tsx > remounts the reader after a fast same-session check and ignores the previous request that did not honor abort 24ms
+ ✓ src/MemberRecord.test.tsx > clears the old record when verified tenant_id changes 25ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > clears the old record when verified member_id changes 21ms
+ ✓ src/MemberRecord.test.tsx > clears the old record when verified session_id changes 22ms
+ ✓ src/MemberRecord.test.tsx > removes records while hidden and reloads only after a visible return and fresh context 18ms
+ ✓ src/MemberRecord.test.tsx > requires fresh context after a window focus event 16ms
+ ✓ src/MemberRecord.test.tsx > requires fresh context after a window pageshow event 15ms
+ ✓ src/MemberRecord.test.tsx > removes records at logout initiation and leaves honest recovery after an unconfirmed logout 23ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/MemberRecord.test.tsx > pauses the shared owner on route departure and cancels a pending record read 9ms
+ ✓ src/MemberRecord.test.tsx > survives StrictMode without disposed readers or unverified old results 14ms
+ ✓ src/MemberRecord.test.tsx > keeps context failure distinct from an empty record and preserves the shared report draft through read-only navigation 13ms
+
+ Test Files  2 passed (2)
+      Tests  32 passed (32)
+   Start at  20:57:42
+   Duration  1.75s (transform 51ms, setup 0ms, import 212ms, tests 687ms, environment 707ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-host-preparation-2026-09-15/review-two/frozen01/vitest.json

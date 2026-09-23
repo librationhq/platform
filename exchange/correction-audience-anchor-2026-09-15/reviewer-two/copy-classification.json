@@ -1,0 +1,413 @@
+{
+  "status": "independent reviewer TWO classification of exact registered expressions; no enactment or founder attribution",
+  "copy_register_sha256": "7fa1c37c7a3f925191faa1bc2de35a7f5a98f7cd0f9f118c15f8f1768bfa33eb",
+  "registered_expressions": 50,
+  "entries": [
+    {
+      "register_index": 1,
+      "target": "packages/spine/correction_origin.py",
+      "line": 17,
+      "source_expression": "'A correction requires its complete captured source origin.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 2,
+      "target": "packages/spine/correction_origin.py",
+      "line": 29,
+      "source_expression": "'A correction source index must be a signed SQL integer.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 3,
+      "target": "packages/spine/correction_origin.py",
+      "line": 53,
+      "source_expression": "'The correction source notice is unavailable on this card.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 4,
+      "target": "packages/spine/correction_origin.py",
+      "line": 59,
+      "source_expression": "'The correction source obligation is unavailable on this card.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 5,
+      "target": "packages/spine/correction_origin.py",
+      "line": 72,
+      "source_expression": "'The correction source approval is unavailable.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 6,
+      "target": "packages/spine/correction_origin.py",
+      "line": 79,
+      "source_expression": "'The correction source artifact does not match its approved hash.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 7,
+      "target": "packages/spine/correction_origin.py",
+      "line": 82,
+      "source_expression": "'The correction source approval has no typed snapshot identity.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 8,
+      "target": "packages/spine/correction_origin.py",
+      "line": 92,
+      "source_expression": "'The correction source snapshot is unavailable on this card.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 9,
+      "target": "packages/spine/correction_origin.py",
+      "line": 102,
+      "source_expression": "'This correction snapshot has no complete captured origin. '\n                         'Create a fresh correction assessment against its exact source notice.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Missing-origin recovery direction within available exact-source capture; does not establish a workable fresh capture after withdrawal, which remains owed."
+    },
+    {
+      "register_index": 10,
+      "target": "packages/spine/correction_origin.py",
+      "line": 139,
+      "source_expression": "'The correction source obligation mapping changed.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 11,
+      "target": "packages/spine/correction_origin.py",
+      "line": 143,
+      "source_expression": "'The correction snapshot does not match its captured source context.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 12,
+      "target": "packages/spine/correction_origin.py",
+      "line": 145,
+      "source_expression": "'The correction source lineage changed.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 13,
+      "target": "packages/spine/correction_origin.py",
+      "line": 156,
+      "source_expression": "'A correction artifact requires its exact origin and target anchor.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 14,
+      "target": "packages/spine/correction_origin.py",
+      "line": 169,
+      "source_expression": "'The confession does not match its sealed correcting human.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 15,
+      "target": "packages/spine/correction_origin.py",
+      "line": 172,
+      "source_expression": "'The confession reason differs from its sealed correction.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 16,
+      "target": "packages/spine/correction_origin.py",
+      "line": 179,
+      "source_expression": "'The confession does not match its sealed source and harmed set.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 17,
+      "target": "packages/spine/correction_origin.py",
+      "line": 185,
+      "source_expression": "'The confession snapshot differs from the sealed correction harmed set.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 18,
+      "target": "packages/spine/correction_origin.py",
+      "line": 22,
+      "source_expression": "'A correction source identity must be a UUID.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 19,
+      "target": "packages/spine/correction_origin.py",
+      "line": 63,
+      "source_expression": "'The correction card is unavailable.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 20,
+      "target": "packages/spine/correction_origin.py",
+      "line": 86,
+      "source_expression": "'The correction source approval has no typed snapshot identity.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 21,
+      "target": "packages/spine/correction_origin.py",
+      "line": 148,
+      "source_expression": "'The correction source now carries a different approval.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 22,
+      "target": "packages/spine/correction_origin.py",
+      "line": 151,
+      "source_expression": "'The captured source approval has no matching approved-side withdrawal.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 23,
+      "target": "packages/spine/correction_origin.py",
+      "line": 26,
+      "source_expression": "'A correction source identity must be a UUID.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 24,
+      "target": "packages/spine/criteria/people.py",
+      "line": 998,
+      "source_expression": "'An ordinary assessment cannot carry correction origin.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 25,
+      "target": "packages/spine/notify/confession.py",
+      "line": 57,
+      "source_expression": "'Correction sending after a not-campus closure is not available through this path.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Temporary implementation-boundary statement; not a permanent ban or amendment of the missing G4 routes."
+    },
+    {
+      "register_index": 26,
+      "target": "packages/spine/notify/confession.py",
+      "line": 201,
+      "source_expression": "f\"urgency {urgency!r} is below the harm_correction safety FLOOR {URGENCY_FLOOR}\"",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 27,
+      "target": "packages/spine/notify/confession.py",
+      "line": 568,
+      "source_expression": "'A confession requires UUID tenant, card and correction identities.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 28,
+      "target": "packages/spine/notify/confession.py",
+      "line": 924,
+      "source_expression": "f\"correction {correction_event_id!r} \u2014 the naming that says we \"\n            f\"harmed people over notice {str(corrected_notice_id)!r} \u2014 has \"\n            f\"ALREADY been confessed by notice(s) \"\n            f\"{[f'{n} ({s})' for n, s in confessed]}: one sealed correction \"\n            \"is confessed ONCE. A second arming would send the people we \"\n            \"harmed the same apology twice, and would leave \"\n            \"'did we tell that person?' with two tallies and no record. If \"\n            \"the harmed set or the words were wrong, that is a NEW \"\n            \"correction a named human seals, not a second flight of this \"\n            f\"one. EVERY notice on this card carrying this correction: \"\n            f\"{[f'{n} (state={s}, armed={a})' for n, s, a in prior]} \u2014 the \"\n            \"unarmed `approved` ones are stranded attempts that never flew \"\n            \"and are NOT what refuses this act; they are listed because a \"\n            \"refusal that hid them would be a partial account of the one \"\n            \"record that has to be whole\"",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Only removal of the false STOP/emergency carve-out is newly classified; remaining historical duplicate-refusal prose is not newly qualified."
+    },
+    {
+      "register_index": 29,
+      "target": "packages/spine/notify/confession.py",
+      "line": 100,
+      "source_expression": "\"the corrected notice has no approved impact snapshot on this card\"",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 30,
+      "target": "packages/spine/notify/confession.py",
+      "line": 104,
+      "source_expression": "\"The correction source notice and snapshot have different lineages.\"",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 31,
+      "target": "packages/spine/notify/confession.py",
+      "line": 572,
+      "source_expression": "'A confession requires UUID tenant, card and correction identities.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 32,
+      "target": "packages/spine/notify/confession.py",
+      "line": 247,
+      "source_expression": "f\"The confession's approval bound {bound!r}, not its own requested snapshot \"\n                                 f\"{str(confession_snapshot_id)!r}; a newer snapshot in this lineage \"\n                                 \"requires a fresh correcting act.\"",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Constructor postcondition failure; requested and derived snapshot identities differ and the outer transaction rolls back. No successful approval claim."
+    },
+    {
+      "register_index": 33,
+      "target": "packages/spine/notify/confession.py",
+      "line": 222,
+      "source_expression": "'A reopened correction requires its exact ended source obligation and notice.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 34,
+      "target": "packages/spine/notify/confession.py",
+      "line": 226,
+      "source_expression": "'A completed protect track cannot acquire a fresh unserved correction obligation.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 35,
+      "target": "packages/spine/notify/confession.py",
+      "line": 231,
+      "source_expression": "'No next signed SQL audience index is available.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 36,
+      "target": "packages/spine/notify/compose.py",
+      "line": 294,
+      "source_expression": "\"The notice and approval snapshot have different card or lineage identities.\"",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 37,
+      "target": "packages/spine/notify/compose.py",
+      "line": 335,
+      "source_expression": "'An approval artifact must be an object.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 38,
+      "target": "packages/spine/notify/compose.py",
+      "line": 340,
+      "source_expression": "'The correction artifact format or origin is unavailable.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 39,
+      "target": "packages/spine/notify/compose.py",
+      "line": 343,
+      "source_expression": "'The correction artifact origin is not in its canonical typed form.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 40,
+      "target": "packages/spine/notify/compose.py",
+      "line": 298,
+      "source_expression": "\"This correction assessment has no captured origin; create a fresh assessment before approval.\"",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Missing-origin recovery direction within available exact-source capture; does not establish a workable fresh capture after withdrawal, which remains owed."
+    },
+    {
+      "register_index": 41,
+      "target": "packages/spine/notify/send.py",
+      "line": 852,
+      "source_expression": "'The correction notice no longer matches its approved obligation anchor.'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Factual validation/refusal of the exact typed source, version, actor, reason, lineage or obligation relation checked at this branch; no new policy or completed-effect claim."
+    },
+    {
+      "register_index": 42,
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 49,
+      "source_expression": "RAISE EXCEPTION 'A correction snapshot requires its complete typed origin'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Invoker-trigger storage precondition/relationship diagnostic; states the failed capture predicate without new privilege, authority or harm-provenance assertion."
+    },
+    {
+      "register_index": 43,
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 53,
+      "source_expression": "RAISE EXCEPTION 'Correction origin capture requires READ COMMITTED'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Invoker-trigger storage precondition/relationship diagnostic; states the failed capture predicate without new privilege, authority or harm-provenance assertion."
+    },
+    {
+      "register_index": 44,
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 66,
+      "source_expression": "RAISE EXCEPTION 'The correction source notice is unavailable on this card'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Invoker-trigger storage precondition/relationship diagnostic; states the failed capture predicate without new privilege, authority or harm-provenance assertion."
+    },
+    {
+      "register_index": 45,
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 72,
+      "source_expression": "RAISE EXCEPTION 'The correction source obligation is unavailable'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Invoker-trigger storage precondition/relationship diagnostic; states the failed capture predicate without new privilege, authority or harm-provenance assertion."
+    },
+    {
+      "register_index": 46,
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 77,
+      "source_expression": "RAISE EXCEPTION 'The correction card is unavailable'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Invoker-trigger storage precondition/relationship diagnostic; states the failed capture predicate without new privilege, authority or harm-provenance assertion."
+    },
+    {
+      "register_index": 47,
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 87,
+      "source_expression": "RAISE EXCEPTION 'The correction source approval and obligation do not match'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Invoker-trigger storage precondition/relationship diagnostic; states the failed capture predicate without new privilege, authority or harm-provenance assertion."
+    },
+    {
+      "register_index": 48,
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 92,
+      "source_expression": "RAISE EXCEPTION 'The correction source snapshot is not a canonical UUID'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Invoker-trigger storage precondition/relationship diagnostic; states the failed capture predicate without new privilege, authority or harm-provenance assertion."
+    },
+    {
+      "register_index": 49,
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 96,
+      "source_expression": "RAISE EXCEPTION 'The correction source snapshot identity does not match'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Invoker-trigger storage precondition/relationship diagnostic; states the failed capture predicate without new privilege, authority or harm-provenance assertion."
+    },
+    {
+      "register_index": 50,
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 105,
+      "source_expression": "RAISE EXCEPTION 'The correction source context does not match'",
+      "classification": "D10 routine factual diagnostic/correction within stated predicate; reserved enactment remains owed",
+      "rationale": "Invoker-trigger storage precondition/relationship diagnostic; states the failed capture predicate without new privilege, authority or harm-provenance assertion."
+    }
+  ],
+  "stop_clause": {
+    "before": "harmed the same apology twice \u2014 past their own STOP, because a confession carries the emergency carve-out \u2014 and would leave ",
+    "after": "harmed the same apology twice, and would leave ",
+    "basis": "Existing actual STOP compatibility test still refuses transmission; this removal does not change its code or authority.",
+    "scope": "Only the false STOP/emergency assertion is removed from the existing duplicate-arming message; other historical wording is not newly qualified."
+  }
+}

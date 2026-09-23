@@ -1,0 +1,2708 @@
+"""The operator console's OWN read edge.
+
+PILOT ARC A · phase 1.
+
+**WHY A SEPARATE MODULE AND NOT MORE OF `app.py`.** Two pilot arcs are
+building at once and `app.py` is the file they would both edit. Every console
+route from here on lands in this file, so the shared surface is exactly ONE
+line in `app.py` (`app.include_router(console_router)`) instead of one hunk
+per route. The two routes that already exist there (`/api/console/queue`,
+`/api/console/cards/{card_id}/evidence`, `app.py:342` and `:359`) are left
+where they are — moving them would be a large diff in the shared file to buy
+tidiness, which is the trade this boundary exists to refuse.
+
+**AUTH: THE AGGREGATE READS ARE UNAUTHENTICATED BY DECLARED HOUSE POSTURE;
+THE TWO THAT SERVE A PERSON'S REF ARE NOT (R3, ruled 2026-08-12; C2-3,
+ruled 2026-08-13).** The house sentence is `app.py::_witnessed_tier`'s
+(cited by NAME — the line reference that stood here, `app.py:376-378`, had
+already rotted onto an unrelated docstring): §6 puts SSO in Phase 2, so
+there is no session layer to authenticate against and the tier reads
+`unverified` for the same reason. That posture still governs
+`/send-posture`, the card ledger and the card notices — aggregates, chain
+entries and operational facts.
+
+**IT NO LONGER GOVERNS THE EXPORT.** The export was never aggregate-only:
+it serves the sealed chain's payloads verbatim, and payloads there DO
+carry `member_ref` (`send.py::_seal` writes it into every
+`delivery.endpoint_suppressed` payload) and the harmed roster
+(`correction.issued`) — the gravest payload on this router, and it was one
+curl away. Its own route flagged that and QUEUED it; the founder drained
+the queue at THE SECOND COUNCIL (C2-3, 2026-08-13): *"the export is gated
+now — one Depends(require_operator) on the R3 precedent."* One line, the
+same guard, no new refusal invented. **E10.6's affected-person path is a
+FUTURE LAWFUL DOOR and was ruled so in the same breath** — the gate must
+never become the reason a harmed person cannot see their own case; that
+door is a different caller, a different scope and a redaction this route
+does not perform (the route says so at length).
+
+**`/escalations` WAS THE FIRST GATED READ, AND SINCE C2-3 IT IS NOT ALONE.**
+It NAMES the unreached person (`member_ref`) — the only console read whose
+RESPONSE MODEL names a person; the export reaches refs the other way, inside
+verbatim sealed payloads (above), and the two are now behind the same guard
+for the same reason. `/escalations` is the
+§11-A26 departure the founder ruled built during safety fork #2. This module
+previously flagged the unauthenticated-person-data question FOR HIM rather
+than deciding it; he decided it at the FRONTIER COUNCIL: *"gate that one read
+now; the named-person surface stays on this seat"* — behind the seat's own
+auth, `Depends(require_operator)`, the same guard the acting routes carry.
+**A26's PLACEMENT QUESTION IS THEREFORE CLOSED**, in the direction of keeping
+the surface here rather than moving it: the last inch is worked at the
+operator's seat, and the gate is what makes serving a person's ref there
+honest. §6's deferred SSO is still deferred for the aggregates; it was never
+deferrable on this one.
+
+**AND SINCE R4a THAT SURFACE HAS AN ACT ON IT** — `POST
+/api/console/escalations/{task_id}/resolve`, the same council's ruling (a),
+behind the same `require_operator` and fed the same `operator.handle`. So the
+one person-naming read and the one act taken on a person's task sit behind
+one guard, which is the shape R3 was already reaching for: what a witnessed
+seat may SEE about an unreached person and what it may DO about them are the
+same seat's business and nobody else's.
+
+**`/send-posture` STAYS OPEN and is worth naming beside it**, because it does
+carry a wider posture than the queue's: it reports whether the campus's sends
+are frozen and names the human who threw the switch — operational intelligence
+about a campus's safety machinery, but not reporter data and not person-data.
+That is the line R3 draws: a person's ref is behind the seat, a campus's
+posture is not.
+
+**AND SINCE R2 THAT READ HAS THE GRAVEST ACT IN THE PRODUCT UNDER IT** —
+`POST /api/console/send-posture/freeze` and `…/freeze/lift`, behind the same
+`require_operator` and fed the same `operator.handle`. The READ stays open and
+the ACTS are gated, which is the whole shape of this router: seeing a campus's
+posture is not the same permission as stopping every send on it.
+
+**AND SINCE C4-3 THE DEAD-LETTER HAS A READER AND A HAND** — `GET
+/api/console/quarantine` and `POST /api/console/quarantine/{id}/readmit`, the
+fourth council's ruling (2026-08-14). `spine.staging_quarantine` had THREE
+WRITERS AND ZERO READERS while holding reports the machine DESTROYED; 0100
+measured that while curing the P1 that destroyed a member's emergency SMS.
+**Its read is gated for a reason the others are not:** it carries NO
+person-data at all — the ruling gated it, and this router did not then also
+serve the reporter's words and contact just because the gate would have made
+it "honest" (`console/quarantine_read.py` argues that decision at length, and
+flags §11-A42 rather than deciding the founder's half of it).
+
+**AND SINCE C2-1 THE CONFESSION HAS ITS TWO DOORS** — `POST
+/cards/{id}/corrections` (a named human says our guidance harmed these people)
+and `POST /cards/{id}/confessions` (the same institution authorizes the
+apology, with the expiry §5.6 requires and nothing may default). They are the
+one pair of the four routeless organs the founder's ruling named that
+MEASURED as needing a route at all: understand and assess/draft are driven by
+the card's own state from `packages/spine/worker.py`, and dispatch IS that
+worker. **~~SEVEN acting routes now sit behind one guard~~** (withdraw ·
+approve · resolve · freeze · correct · confess · re-admit) — **RETIRED
+2026-08-21 (the re-door's freeze F8 / quarantine F-6): it was EIGHT the day it
+was written.** That list counted the freeze as ONE route when it is TWO —
+`…/send-posture/freeze` and `…/send-posture/freeze/lift`, each its own
+`@router.post` carrying its own guard. And not one of them can be handed a
+name by a caller — the confession least of all, because its approver is read
+back out of the SEALED CHAIN and not even this router's own session may
+supply it.
+
+**AND SINCE D-078 THERE ARE ~~EIGHT~~ ~~NINE~~ ~~TEN~~ ~~ELEVEN~~ ~~TWELVE~~
+~~THIRTEEN~~ ~~FOURTEEN~~ ~~EIGHTEEN~~ TWENTY, BECAUSE THE SEAT HAD ONLY ONE
+EXIT, then no hands on a CARD, then no way to answer a CLOCK, then no way to
+answer a PAGE or hand out the WORK — and then no lawful way to REDIRECT it or
+close an absent colleague's ack.**
+`POST /notices/{id}/reject` was the sixth council's ruling (2026-08-14):
+*"refusal is signing's EQUAL"*. **~~TWENTY, MEASURED 2026-08-29~~
+~~TWENTY-TWO, RE-MEASURED 2026-08-30~~ TWENTY-THREE, RE-MEASURED
+2026-09-02** (by counting `^@router.post(` lines,
+anchored — an unanchored grep also catches this docstring's own prose
+mentions of the decorator and misleads; a number is measured or it is
+remembered) off the
+route table rather than from memory: readmit · withdraw · approve · reject ·
+resolve · freeze · freeze/lift · corrections · confessions · instruction ·
+ratify · not-campus · route · stale-resolve · handoff-confirmed ·
+**page-acknowledge · assign · assignment-acknowledge** (the dispatcher lane,
+the 2026-08-29 "one lane, both organs" ruling — §5.4's dispatcher and the
+page lane's answering hand, each a store that had ZERO production callers
+until this lane) · **reassign · acknowledge-on-behalf** (the 4AM council's
+assign forks, later the same day — the ruled reassignment edge and the
+dispatcher's own on-behalf close) · **notice-resolve · audience-discharge**
+(THE LAST MILE, 2026-08-30, his *"close the loop before deploying it"* —
+the third and second of `terminals_unblocked`'s four holds; `resolve_notice`
+had been written at D6 and called by nothing since, and
+`protect.obligation_discharged` had no performer ANYWHERE) ·
+**attest-verification** (ARC 4a, 2026-09-02 — §5.4's verification
+FLOOR and the loop's first true ending: `resolve_verified` had no caller
+and no `verification.*` word had a producer) — every
+`@router.post` on this router, every one behind
+`Depends(require_operator)`, and nothing else.
+
+**THE COUNT WAS TWO BEHIND WHEN THIS ARC FOUND IT, and that is worth a
+sentence rather than a silent correction:** `instruction` landed and this
+paragraph was not re-measured, so a docstring that says "MEASURED" was
+carrying a remembered number. It is re-measured here. **AND IT WAS ONE
+BEHIND AGAIN when the dispatcher lane re-measured it (2026-08-29):
+`handoff-confirmed` (M5a's ruling-④ act) landed after the FOURTEEN sitting
+and the list above never named it — fifteen stood where FOURTEEN was
+written. Same defect, second instance, corrected the same way: measured,
+listed, dated.**
+
+**THE LAST THREE ARE THE FIRST ACTS ON A CARD, EVER** (THE THIRTEENTH COUNCIL,
+2026-08-27). Every act above them moves a NOTICE, a quarantine row, a
+restore-reach task, or campus posture; not one touched `spine.cards.base`, so
+every card the mind could not finish stopped in `triage_review` forever.
+`ratify` and `not-campus` are §5.9's two triage exits — the surface `walk.py`
+said did not exist — and `route` is §5.2's override, whose function had been
+written, guarded and witnessed with ZERO callers since routing landed. It ships
+WITH them because the triage path's own success can end in `routing_exception`
+(a rota gap has its own reason string in `resolve.py`), and exits that carried
+a card into a state with no door would have rebuilt the dead end one state
+further down.
+
+(The gated READS are ~~six~~ ~~SEVEN~~ EIGHT — `/health`, `/escalations`,
+`/quarantine`, `/cards/{id}/export`, `/cards/{id}/ledger` since the
+reporter-shield ruling of 2026-08-27, `/stale`, born gated with its acting
+sibling, `/dispatch` since 2026-08-29, born gated with its three acts, and
+`/cards/{id}/holds` since 2026-08-30, born gated with its two;
+`console/escalation_read.py` records them beside those that stay open under
+the declared T0 posture. `/holds` carries NO person-data at all — ids, slot
+indices, machine state words and timestamps — so its gate is the
+quarantine's shape (C4-3), not R3's: the list exists for the hand that
+works it.)
+
+`reject_notice` was written at D6 and called by nothing, so
+a named human could sign or stay silent and there was no third thing; the
+console could not record a NO at all. It is the approve route's mirror in every
+respect the covenant cares about — the same guard, the same forbidden-extras
+body, the same required reason, the same flat 404, the same wrong-state 409 —
+and it seals the human, never the machine.
+"""
+from __future__ import annotations
+
+import os
+import re
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from typing import Literal
+
+import psycopg
+from fastapi import APIRouter, Cookie, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from packages.spine.api.db import tenant_connection
+from packages.spine.api.session import (
+    WitnessedOperator, require_operator, _require_operator_in_transaction,
+    _secret as _session_secret, _whoami, SESSION_COOKIE)
+from packages.spine.assign.store import (
+    acknowledge_on_behalf, assign_card, reassign)
+from packages.spine.assign.store import acknowledge as acknowledge_assignment
+from packages.spine.console.dispatch_read import OpenDispatch, open_dispatch
+from packages.spine.console.dispatch_review import (
+    locked_dispatch_review, verify_dispatch_review)
+from packages.spine.console.escalation_read import (
+    OpenEscalations, read_escalations)
+from packages.spine.console.holds import CardHolds, read_holds
+from packages.spine.console.ledger import CardLedger, read_ledger
+from packages.spine.console.notice_read import CardNotices, read_notices
+from packages.spine.console.posture import SendPosture, read_send_posture
+from packages.spine.console.quarantine_read import (
+    OpenQuarantine, read_quarantine)
+from packages.spine.console.quarantine_review import (
+    locked_quarantine_review, verify_review as verify_quarantine_review,
+    verified_result as verified_quarantine_result,
+    authenticate_result as authenticate_quarantine_result)
+from packages.spine.intake.damper import readmit_quarantined
+from packages.spine.notify.compose import record_approval
+from packages.spine.console.freeze_review import (
+    locked_freeze_review, verify_freeze_review, episode_boundary, recorded_episode)
+from packages.spine.console.holds_review import (
+    locked_holds_review, verify_holds_review, verified_holds_result)
+from packages.spine.notify.notice_action_review import (
+    locked_notice_action, verify_notice_action, locked_actor, APPROVAL_REFUSED, REFUSAL_REFUSED)
+from packages.spine.notify.approval_review import read_approval_review
+from packages.spine.approval_lock import NoticeNotFound, locked_notice
+from packages.spine.notify.confession import authorize_confession_send
+from packages.spine.notify.correction import issue_correction
+from packages.spine.notify.freeze import set_freeze
+from packages.spine.notify.lifecycle import (
+    reject_notice, resolve_notice, withdraw_from_approved_notice)
+from packages.spine.notify.restore_reach import resolve_restore_reach_task
+from packages.spine.notify.restore_reach_review import read_restore_reach_review
+from packages.spine.escalation import (
+    read_stale_tasks, resolve_stale_task)
+from packages.spine.paging import acknowledge_page
+from packages.spine.notify.templates import PersonDataInNotice, render_body
+from packages.spine.route.apply import override
+from packages.spine.triage.release import confirm_handoff
+from packages.spine.triage.ratify import (
+    dispose_not_campus, ratify)
+from packages.spine.pii import non_fictional_pii
+from packages.spine.protect import discharge_audience
+from packages.spine.proof.export import export_card
+from packages.spine.reasons import has_visible_character
+from packages.spine.understand.health_store import (
+    HEALTH_PROVIDER, DbProviderHealth, health_provider)
+from packages.spine.understand.router import PROVIDERS
+from packages.spine.understand.spend import (spend_ceiling_reached,
+                                             spend_this_month_usd)
+from packages.spine.verification import attest_verification
+
+router = APIRouter(prefix="/api/console", tags=["console"])
+
+#: **THE FLAT REFUSAL — ONE SENTENCE FOR EVERY CARD-SCOPED MISS.** The ledger
+#: and the notices are unauthenticated (see the module docstring) and the
+#: export is gated since C2-3 — but the flatness is owed on all three, because
+#: a refusal that distinguished "no such card" from "a card in another campus"
+#: from "a card nothing has sealed yet" would let a caller walk the id space
+#: and learn which cards exist. A gate narrows WHO may walk it; it does not
+#: make an enumeration oracle acceptable to whoever gets through.
+#: One string, three causes, and the sentence says so rather
+#: than pretending the card simply is not there — DON'T 6 forbids a silent
+#: anything, and a refusal whose reason is a lie is worse than a bare one.
+_FLAT_MISS = ("no sealed record is readable for that card from this seat — "
+              "it may not exist, may belong to another campus, or may have "
+              "nothing sealed yet. This refusal does not say which, "
+              "deliberately.")
+
+#: The notice read's own flat miss — a card with no notice is not the same
+#: fact as a card with no sealed record, so it says its own true thing; but
+#: it stays FLAT for the same reason (§6's SSO owed): a fabricated id, a
+#: cross-campus id, and a real card that has drafted no notice yet must be
+#: one answer, or the route is an enumeration oracle.
+_FLAT_MISS_NOTICE = ("no notice record is readable for that card from this "
+                     "seat — it may not exist, may belong to another campus, "
+                     "or may carry no notice yet. This refusal does not say "
+                     "which, deliberately.")
+
+#: The last inch's own flat miss (R4a). FLAT for a reason the siblings do not
+#: all share: this route's ids point at a PERSON — a task is one named,
+#: unreached human — so a refusal that distinguished "no such task" from "a
+#: task in another campus" would let a witnessed seat at one campus confirm
+#: that some other campus is failing to reach somebody. **AND IT NAMES
+#: NOBODY:** not the person, not the campus, not the owner. The 409 one route
+#: down is the only refusal that says anything about a real task, and it says
+#: it about the OPERATOR who already walked it, never about the person.
+_FLAT_MISS_TASK = ("no open last-inch task is readable for that id from this "
+                   "seat — it may not exist or may belong to another campus. "
+                   "This refusal does not say which, deliberately.")
+
+#: The dead-letter's own flat miss (C4-3). FLAT for the last-inch task's exact
+#: reason, one table over: a quarantine row IS a person's destroyed report, so
+#: a refusal that distinguished "no such row" from "a row in another campus"
+#: would let a witnessed seat at one campus confirm that some other campus is
+#: destroying member reports — and how many. **AND IT NAMES NOTHING:** not the
+#: reason, not the channel, not the campus, and least of all the payload. The
+#: 409 one route down is the only refusal that says anything about a real row,
+#: and it says it about the OPERATOR who already re-admitted it.
+#:
+#: **IT LISTS TWO CAUSES AND NOT THREE, AND THE MISSING ONE IS DELIBERATE:** a
+#: row this campus HAS already re-admitted answers 409, never this — the CAS
+#: reads it back and names the colleague. A sentence that also offered
+#: "already handled" here would be a cause this refusal cannot have, which is
+#: the flat miss telling its own small lie to sound thorough.
+_FLAT_MISS_QUARANTINE = ("no quarantined row is readable for that id from "
+                         "this seat — it may not exist or may belong to "
+                         "another campus. This refusal does not say which, "
+                         "deliberately.")
+
+#: The dispatcher lane's two flat misses (the 2026-08-29 "one lane, both
+#: organs" ruling). FLAT for the family's standing reason — a refusal that
+#: distinguished "no such row" from "a row in another campus" would let a
+#: witnessed seat at one campus learn that some other campus is being paged,
+#: or how it hands out its work. A page names no member (0120's content-
+#: minimal law) so the stake is lower than the last-inch task's, but the
+#: discipline is one class and it is not re-decided per route. The
+#: already-answered case is NOT among either sentence's causes: it answers
+#: 409 with the store's own words, the route below says so.
+_FLAT_MISS_PAGE = ("no page is readable for that id from this seat — it may "
+                   "not exist or may belong to another campus. This refusal "
+                   "does not say which, deliberately.")
+_FLAT_MISS_ASSIGNMENT = ("no assignment is readable for that id from this "
+                         "seat — it may not exist or may belong to another "
+                         "campus. This refusal does not say which, "
+                         "deliberately.")
+
+
+# ponytail: `app.py` has the identical pair. It is not imported from there
+# because `app.py` imports THIS module, and the cycle is worse than six lines
+# of psycopg boilerplate over the same env var. The day a third module needs
+# it, lift both into `packages/spine/api/db.py` and let all three import it —
+# that edit is cheap; making it today would mean a bigger diff in the one file
+# two arcs share.
+def _dsn() -> str:
+    return os.environ["SPINE_DATABASE_URL"]
+
+
+@contextmanager
+def _conn():
+    conn = psycopg.connect(_dsn(), autocommit=True)
+    try:
+        # THE SESSION TENANT IS SET HERE, ONCE, FOR EVERY CONSOLE READ.
+        # ~~"spine.events and the send tables are FORCE-RLS: with
+        # app.tenant_id unset, RLS returns EMPTY and a reader reports a
+        # card's whole sealed chain as 'nothing sealed'"~~ — RETIRED
+        # 2026-08-21 (the re-door's quarantine F-2, whose class this is):
+        # this connection is `postgres`, rolsuper/rolbypassrls — measured
+        # true on the live database — so RLS does not bind on ANY read this
+        # `_conn` opens. Three sibling reads retired that same sentence in
+        # the same diff; THIS file was edited in that diff and kept the
+        # claim, so the cure that called itself a class stopped short of the
+        # file it was standing in.
+        # WHAT THE GUC IS REALLY FOR: each read's `assert_session_tenant`
+        # proves the SESSION may see the tenant it was handed, and the
+        # explicit `WHERE tenant_id = %s` in every statement is the belt.
+        # Set here, once, so that guard has a tenant to see — the export
+        # route already set it inline; the ledger and posture reads relied
+        # on it never being unset.
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (os.environ["SPINE_TENANT_ID"],))
+        yield conn
+    finally:
+        conn.close()
+
+
+@router.get("/send-posture", response_model=SendPosture)
+def console_send_posture() -> SendPosture:
+    """The rail's `Sends` row — may this campus send right now, and if not,
+    who stopped it and why.
+
+    A READ, and only a read — and **the acts that MOVE the switch are now
+    built, one route down** (`console_throw_freeze` / `console_lift_freeze`,
+    founder ruling R2). This docstring used to name them as phase 3's, behind
+    *"a cover, a 3-second hold, a name and a typed reason (DESIGN.md §5.8)"*;
+    they landed on exactly that shape, and the 3-second hold is §5.8's own
+    drawn `3000ms` press (`--dur-freeze-throw`), not the 900ms sign-hold.
+    THIS endpoint still cannot change the switch: it has no body, no
+    dependency, and no writer.
+
+    **AND IT IS THE ACTS' OWN ANSWER.** Both freeze routes return this exact
+    model from this exact function, so the rail's standing row and the act's
+    report are one read and cannot disagree.
+
+    It reproduces the dispatch fence's predicate exactly, defaults and all,
+    because a rail that says `open` while the fence refuses every send is a
+    worse failure than a rail that says nothing —
+    `test_console_posture.py::test_the_display_AGREES_with_the_fences_own_sql`
+    reads the fence's SQL out of `notify/send.py` and holds the two together.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return read_send_posture(conn, tenant_id=tenant_id)
+
+
+# ── the health seam · the OPERATOR half (DEPLOY_RUNBOOK §III.4) ────────────
+class ConsoleHealth(BaseModel):
+    """The honest picture, for a human who can act on it.
+
+    Every field is a FACT and none is a VERDICT. There is no `healthy`
+    boolean, no threshold, no colour — `posture.py` already refused to grow
+    one on the beat (*"a `worker_healthy: bool` computed here would be this
+    build inventing the number of seconds a campus may go unbeaten"*), and
+    the refusal holds one route up. §8.4 forbids the PRETENDED NOC harder
+    than it forbids the missing one.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: Whether the reads below actually happened.
+    #:
+    #: **THE CEILING ON THIS FIELD, NAMED RATHER THAN HIDDEN:** the operator
+    #: gate above it (`require_operator`) resolves the signed cookie against
+    #: `spine.operators`, which is itself a database round-trip. So a
+    #: DATABASE THAT IS FULLY DOWN never reaches this model at all — the gate
+    #: raises first and this route answers **500**, not `false`. `false` is
+    #: reachable, and only, when the database goes away BETWEEN the gate and
+    #: these reads. That is a narrow window and it is stated plainly so
+    #: nobody reads a green `db_reachable` as "the database was checked from
+    #: cold": it was checked, twice, by a caller who had already succeeded
+    #: once. The blunt operational signal for a dead database is this route
+    #: 500-ing, and the runbook should say so.
+    db_reachable: bool
+
+    #: When this campus's worker last FINISHED a beat, off
+    #: `spine.tenants.last_beat_at` (0098, §11-A38's honest middle) — read
+    #: through `read_send_posture`, the rail's own read, so the seat's two
+    #: readouts of the same column cannot disagree.
+    #:
+    #: **`None` HAS TWO MEANINGS AND `db_reachable` IS WHAT SEPARATES THEM:**
+    #: with `db_reachable=true` it means NO BEAT HAS EVER BEEN RECORDED (the
+    #: ordinary state of a campus whose worker is not deployed — 0098 seeds
+    #: no default, deliberately); with `db_reachable=false` it means NOT
+    #: READ. A reader with only this field cannot tell; a reader of this
+    #: model always has both.
+    last_beat_at: datetime | None = None
+
+    #: The same fact as `last_beat_at`, subtracted against **this server's**
+    #: clock rather than the reader's — an operator reading an age does not
+    #: have to trust their own laptop's time, or work out a timezone, at the
+    #: hour when that arithmetic goes wrong. Derived, never authoritative:
+    #: the stamp above is the record.
+    #:
+    #: **AN AGE IS A FACT; A THRESHOLD WOULD BE A VERDICT.** This build does
+    #: not know how many seconds a campus may go unbeaten, so it reports the
+    #: number and stops. `None` exactly when `last_beat_at` is `None`.
+    last_beat_age_seconds: float | None = None
+
+    #: The DURABLE provider breaker (`spine.provider_health`, founder ruling
+    #: Q-14) — open means the understanding pipeline is degraded, and it is
+    #: also **why every member landing on the intake form is seeing the 911
+    #: line elevated right now** (§5.1a(iii)). That consequence is the reason
+    #: this is the breaker the seat is shown: it is the one whose state has
+    #: already changed what strangers see.
+    #:
+    #: `None` when `db_reachable` is false — not read, never "closed".
+    provider_breaker_open: bool | None = None
+
+    #: **THE $200/mo MODEL-SPEND BREAKER (D5 piece 1).** True means the
+    #: month's priced spend is AT OR ABOVE the ceiling and every
+    #: understanding pass is abstaining in front of a named human — a fact
+    #: the seat must be able to see without reading a worker's logs.
+    #:
+    #: **THE CEILING IS RATIFIED AND THIS FIELD IS THEREFORE REAL.** Measured
+    #: at this tip rather than assumed: 0080 SEEDS the `ai_spend_ceiling` row
+    #: (`usd_month: 200`) and 0082 records the founder's ratification of it
+    #: (*"founder RATIFIED the $200/mo ceiling and the spend_ceiling cause
+    #: word (card 7, 2026-08-08)"*). **`DEPLOY_RUNBOOK.md` §I still describes
+    #: the ceiling as awaiting ratification; the migrations disagree with it
+    #: and they are the record.** Had the row been absent, this field would
+    #: have been left off entirely — `spend_ceiling_reached` answers a bare
+    #: `False` both for "under budget" and for "no budget is set", so on an
+    #: unratified platform it could only ever have said one thing, which is a
+    #: constant wearing a measurement's clothes.
+    #:
+    #: `None` when `db_reachable` is false.
+    spend_ceiling_reached: bool | None = None
+
+    #: The month-to-date figure the boolean above is a threshold ON, in USD —
+    #: `spend.py` makes it public for exactly this (*"Public so the operator
+    #: console can SHOW the figure, not only gate on it"*). A breaker state
+    #: with no number tells an operator nothing about whether they are at $3
+    #: or $199, and the number is a FACT, not the verdict the field above
+    #: already carries.
+    #:
+    #: **IT IS OUR PRICING OF OUR OWN TOKEN COUNTS, NEVER AN INVOICE.** The
+    #: UTC calendar month's `ai_runs` tokens, priced by the per-MTok rates on
+    #: the same policy row — rates 0082 records as *"per-route facts
+    #: maintained from published vendor prices"*, not as a billed amount. A
+    #: surface rendering this as money owed would be overclaiming.
+    spend_this_month_usd: float | None = None
+
+    #: The mind: **`configured` or `unconfigured`, and `unconfigured` is not
+    #: an error.** It is the ordinary, lawful, honest state of this platform
+    #: until the founder's funded key lands in the environment (C3-1a:
+    #: *"unconfigured honesty preserved until his funded key lands"*), and a
+    #: surface that renders it red, or as a failure, is lying about the plan.
+    #:
+    #: **IT READS THIS PROCESS'S ENVIRONMENT, THROUGH THE SAME SYMBOLS
+    #: `worker._ingredients` READS** — since D-094 that is the ROUTED
+    #: provider's key env, `PROVIDERS[health_provider(conn)].key_env`
+    #: (falling back to the documented constant's when the route cannot be
+    #: read — a database outage) — never a string spelled again here: the
+    #: key-drift defect `health_store.HEALTH_PROVIDER` exists to prevent,
+    #: one env var over. A route ratified to fireworks whose funded key IS
+    #: in the environment must read `configured`, not be reported idle
+    #: forever because a legacy constant's key is absent.
+    #: **Only presence is read; the VALUE goes nowhere near this route.**
+    #:
+    #: **AND IT DELIBERATELY DOES NOT CALL `understanding_gaps`.** That
+    #: function answers "which of the mind's ingredients are missing" for the
+    #: WORKER, whose `main` supplies the calendar window; called from the API
+    #: — which supplies none of that — it would dress the API's own
+    #: non-assembly as the worker's state. The founder asked for
+    #: configured-or-idle. This answers exactly that, and no more.
+    mind: Literal["configured", "unconfigured"]
+
+
+@router.get("/health", response_model=ConsoleHealth)
+def console_health(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> ConsoleHealth:
+    """THE HONEST PICTURE, OPERATOR-GATED — the founder's ruling
+    (2026-08-14): *"An OPERATOR-GATED `/api/console/health` carries the
+    honest picture: last beat age, DB reachable, breaker state, mind
+    configured-or-idle. §8.4 satisfied where a human can act on it; nothing
+    leaked where they cannot."*
+
+    The gate is the point and not a formality: every field here is an
+    inference about a campus's real operational state, and the public
+    `/healthz` one module over says none of it, on purpose.
+
+    **THE FAILURE DIRECTION IS OPPOSITE TO `_safety_line_elevated`'s, AND
+    THAT IS DELIBERATE.** The intake posture read fails toward ELEVATE —
+    uncertainty there costs a moment and its absence can cost a life. Here,
+    uncertainty is reported AS uncertainty (`db_reachable: false`, the rest
+    `None`), because the reader is a named operator who is worse served by a
+    confident guess than by "I could not read it". The catch is narrowed to
+    `psycopg.Error` for the same reason: a missing `SPINE_TENANT_ID` is a
+    DEPLOY MISCONFIGURATION, not a database outage, and reporting it as
+    `db_reachable: false` would send a human to the wrong system at 2am. It
+    raises, loudly, as it does on every other route in this file.
+    """
+    # THE MIND'S KEY ENV FOLLOWS THE ROUTED PROVIDER (D-094 — the same
+    # symbol `worker._ingredients` reads), and the route is a DATABASE fact.
+    # So the env read happens in two honest layers: the FALLBACK constant's
+    # key is read BEFORE the try (an environment fact, answerable in an
+    # outage — the same value `health_provider` falls back to when no route
+    # is ratified), and inside the try it is UPGRADED to the routed
+    # provider's key. In an outage the fallback answer stands, which is the
+    # narrow claim still makeable when the route cannot be read. A `KeyError`
+    # from the tenant line below must not be swallowed as a database failure.
+    mind = ("configured"
+            if has_visible_character(
+                os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, ""))
+            else "unconfigured")
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    try:
+        with _conn() as conn:
+            mind = ("configured"
+                    if has_visible_character(os.environ.get(
+                        PROVIDERS[health_provider(conn)].key_env, ""))
+                    else "unconfigured")
+            # `read_send_posture` for the beat, rather than a second
+            # `SELECT last_beat_at` written here: `posture.py` owns that
+            # statement, and two hand-written reads of one column is how the
+            # rail and this page start telling one operator two things. The
+            # fence legs it also computes are discarded — one extra
+            # primary-key-shaped read on an operator-only route, against a
+            # class of disagreement that costs a campus its trust.
+            beat = read_send_posture(conn, tenant_id=tenant_id).last_beat_at
+            # Two reads of `ai_runs` where one scan could serve both, and
+            # deliberately so: `_ceiling` is private to `spend.py`, and
+            # reaching past a module's own seam to save one indexed sum on an
+            # operator-only route would buy microseconds with the boundary
+            # that keeps the ceiling's pricing in one place.
+            over = spend_ceiling_reached(conn, tenant_id=tenant_id)
+            spent = spend_this_month_usd(conn, tenant_id=tenant_id)
+            # The breaker takes a CONNECT FACTORY, not a connection (its ops
+            # each want their own short transaction) —
+            # `app._safety_line_elevated` constructs it the identical way,
+            # under the identical key symbol: `health_provider(conn)`, the
+            # ROUTED provider (D-094).
+            breaker = DbProviderHealth(
+                lambda: psycopg.connect(_dsn(), autocommit=True),
+                provider=health_provider(conn)).is_open
+    except psycopg.Error:
+        return ConsoleHealth(db_reachable=False, mind=mind)
+    age = (None if beat is None
+           else (datetime.now(timezone.utc) - beat).total_seconds())
+    return ConsoleHealth(db_reachable=True, last_beat_at=beat,
+                         last_beat_age_seconds=age,
+                         provider_breaker_open=breaker,
+                         spend_ceiling_reached=over,
+                         spend_this_month_usd=spent, mind=mind)
+
+
+@router.get("/escalations", response_model=OpenEscalations)
+def console_escalations(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> OpenEscalations:
+    """THE LAST INCH — the OPEN restore-reach tasks a named human must work,
+    high-need first (safety fork #2). An unreached high-need recipient's
+    escalation task (ARCHITECTURE.md:803-807) landing LOUDLY on the seat,
+    read from the record the machine already wrote.
+
+    **BEHIND `require_operator` — THE FIRST GATED READ ON THIS ROUTER (R3,
+    ruled 2026-08-12: *"gate that one read now; the named-person surface
+    stays on this seat"*).** It was the only one until C2-3 gated the export
+    (2026-08-13) on this exact precedent; the AGGREGATE siblings — the
+    posture, the ledger, the notices — are unauthenticated by the declared
+    T0 house posture and stay that way. This is the one
+    read whose RESPONSE MODEL carries `member_ref`; the export reaches refs
+    the other way, inside verbatim sealed payloads (the module docstring +
+    its own route say so), which is why it is now beside this one rather
+    than open. It names an unreached
+    person — and §6's deferred SSO was not deferrable on a route that serves
+    a person's ref to anyone who asks. The §11-A26 placement question the
+    module docstring used to flag is CLOSED by the same ruling: the surface
+    stays on the operator seat, behind the seat's own auth.
+
+    **THE GUARD IS THE ACTING PLANE'S, UNCHANGED AND UNREINVENTED.** No
+    session → the guard's one flat 401 (absent / expired / forged are
+    indistinguishable, deliberately), raised before this body runs, so this
+    route's body never touches the database and the refusal never names the
+    person it is refusing to serve. **~~"the refusal never touches the
+    database"~~ — NARROWED 2026-08-21 (the re-door's WAVE-2 F-07):** two of
+    the guard's three refusal legs (no cookie, bad signature) are decided in
+    memory, but the third — a well-signed cookie whose operator is gone,
+    disabled or cross-tenant — reads `spine.operators` through
+    `session.py::_resolve_operator` before it refuses. What is exactly true
+    is what the sentence was written to promise: nothing THIS ROUTE does runs. `operator` is bound for the gate alone: this route
+    takes no acts, and the witnessed handle is not recorded anywhere by a
+    read.
+
+    A READ, and only a read — and NOT a pretended NOC (canon §8.4:
+    *"honest visibility, never a pretended NOC"*). There is no pager behind
+    this; it surfaces the mark `notify/restore_reach.py` set (`high_need`)
+    ~~because no paging channel exists in the repo~~ — the page lane
+    landed 2026-08-28 (`paging.py`, the seam), and the same night his
+    "Both, staged" ruling wired the high-need class to it (arm 3 + 0121:
+    the on-call paged at ANY HOUR (the 4AM lift); the named-human leg staged, ⚑ on
+    sheets/PAGE_LANE.md) — so this read is the DAYLIGHT watcher and the
+    at-any-hour identity surface: a page says someone is unreached; this
+    is where a human sees who.
+
+    Seat-scoped like `/send-posture` — no card in the path, and **no flat
+    404**: an empty queue is §7.1's calm best-state (no one unreached), a
+    truthful answer, not a missing record. The other refusal that CAN fire is
+    `assert_session_tenant`'s, on an unset/mismatched `app.tenant_id` — but
+    `_conn` sets it from `SPINE_TENANT_ID`, so that branch is unreachable
+    here and a witnessed seat gets the list or nothing.
+
+    **THE 'WORK IT' ACT IS BUILT, AND IT IS `console_resolve_escalation`
+    BELOW (R4a, ruled the same council).** This docstring used to name it as
+    the next arc's; it landed on the shape it predicted — a POST behind this
+    same dependency, fed `operator.handle`. THIS read still takes no acts:
+    it carries `task_id` so the surface can name the row the human closes,
+    and nothing more of the person than it ever did.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return read_escalations(conn, tenant_id=tenant_id)
+
+
+# ── THE DEAD-LETTER GETS A READER (C4-3) ────────────────────────────────────
+@router.get("/quarantine", response_model=OpenQuarantine)
+def console_quarantine(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> OpenQuarantine:
+    """**WHAT THE MACHINE DESTROYED** — the OPEN `spine.staging_quarantine`
+    rows for this campus, newest first (founder ruling C4-3, the fourth
+    council 2026-08-14).
+
+    `0100` cured the P1 that dead-lettered a member's emergency SMS and then
+    measured the hole underneath: that table had THREE WRITERS AND ZERO
+    READERS. This is the reader. A dead-letter nothing can open is not a
+    dead-letter.
+
+    **BEHIND `require_operator`, AND THE RULING SAYS SO IN SO MANY WORDS**
+    (*"behind require_operator"*). The gate is NOT bought by the response
+    model here — this read serves no person-data at all (`quarantine_read.py`
+    argues the decision at length: no reporter ref, no content, no per-row
+    open). It is gated because the ruling gates it, and because a list of
+    every safety report a campus destroyed, with its lane and its channel, is
+    operational intelligence about that campus's failures. **The
+    no-person-data posture is a SECOND belt, never a substitute for the
+    first** — and it is why this route's own answer, unlike `/escalations`,
+    would name nobody even if the gate were removed.
+
+    **THE GUARD IS THE ACTING PLANE'S, UNCHANGED AND UNREINVENTED.** No
+    session → the guard's one flat 401 (absent / expired / forged
+    indistinguishable, deliberately), raised before this body runs, so this
+    route's body never runs (the guard itself may read `spine.operators` to
+    resolve the seat — F-07's narrowing, stated in full on
+    `console_escalations` above). `operator` is bound for the gate alone: this
+    route takes no acts.
+
+    Seat-scoped like `/send-posture` and `/escalations` — no id in the path,
+    and **no flat 404**: an empty list is §7.1's calm best-state (the machine
+    has destroyed nothing), a truthful answer and not a missing record.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return read_quarantine(conn, tenant_id=tenant_id)
+
+
+def _a_reason_is_one_plain_line(v: str) -> str:
+    """The freeze edge's control refusal, made the CLASS's (belt-door
+    BLOCKING-1): 0107 — **as replaced by 0109**, which is what this cite
+    said until 2026-08-21 (the cargo-1 door's non-blocking N) and the half
+    that matters, because 0109 is where the BIDI class entered the store's
+    clause (2) — now guards every stated-line column with
+    `spine.is_visible_text`, which refuses control characters the Python
+    guard admits inside longer values — so without this edge a typed
+    reason carrying a stray TAB/newline would die in the database as a
+    500. A stricter edge can only turn a 500 into a 422, never the
+    reverse (the _CONTROL comment's own law). Wired to every reason
+    field whose value lands in a 0107+0109-guarded column; the freeze route
+    keeps its in-handler twin (it predates this and also refuses blanks
+    with its own sentence)."""
+    if _CONTROL.search(v):
+        raise ValueError(
+            "a recorded reason is one line of plain text — the store "
+            "refuses control characters (0107, as replaced by 0109), and "
+            "this edge refuses them first, with words")
+    return v
+
+
+class ReadmitReviewIn(BaseModel):
+    """A raw plain-line reason; the witnessed actor comes only from the cookie."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+class ReadmitIn(ReadmitReviewIn):
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def _quarantine_review_or_act(quarantine_id, body, operator, session_cookie, *, confirm):
+    """One outer commit includes re-entry, drains, receipt checks and last auth.
+
+    Preparation never runs intake. Success verifies this invocation's actual
+    admitted or overflowed destination. Staging is not a folded/sealed receipt;
+    the overflow branch still has no quarantine.readmitted event.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(status_code=422,
+            detail="putting a destroyed report back carries its reason — why "
+                   "the recorded reason was wrong about this payload, or why "
+                   "the defect behind it is cured. A report re-admitted with "
+                   "no account is a machine's judgment overruled on nobody's "
+                   "stated grounds")
+    reauthorize = lambda: (_whoami(require_operator(session_cookie)).model_dump(),
+                           _session_secret())
+    with _conn() as conn:
+        try:
+            with conn.transaction():
+                with locked_quarantine_review(conn, tenant_id=tenant_id,
+                    quarantine_id=str(quarantine_id), actor=_whoami(operator).model_dump(),
+                    reason=body.reason, reauthorize=reauthorize) as (review, hidden, key):
+                    if not confirm:
+                        return review
+                    verify_quarantine_review(review, body.review_commitment)
+                    try:
+                        # Savepoint rollback makes the outer transaction usable
+                        # for fresh auth even after an intake/receipt SQL failure.
+                        with conn.transaction():
+                            produced = readmit_quarantined(conn,
+                                tenant_id=str(uuid.UUID(tenant_id)),
+                                quarantine_id=review["target"]["quarantine_id"],
+                                operator_ref=review["actor"]["handle"],
+                                reason=body.reason, with_record=True)
+                            with conn.cursor() as cur:
+                                result = verified_quarantine_result(cur, tenant_id=tenant_id,
+                                    review=review, hidden=hidden, produced=produced)
+                    except Exception:
+                        authenticate_quarantine_result(review, key, reauthorize)
+                        raise
+                    # No business read, lock, or verification may follow this.
+                    authenticate_quarantine_result(review, key, reauthorize)
+                return result
+        except LookupError:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS_QUARANTINE) from None
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+
+
+@router.post("/quarantine/{quarantine_id}/readmit-review")
+def console_readmit_quarantined_review(
+    quarantine_id: uuid.UUID, body: ReadmitReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _quarantine_review_or_act(quarantine_id, body, operator, session_cookie, confirm=False)
+
+
+@router.post("/quarantine/{quarantine_id}/readmit")
+def console_readmit_quarantined(
+    quarantine_id: uuid.UUID, body: ReadmitIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _quarantine_review_or_act(quarantine_id, body, operator, session_cookie, confirm=True)
+
+
+@router.get("/cards/{card_id}/ledger", response_model=CardLedger)
+def console_card_ledger(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> CardLedger:
+    """One card's sealed entries, and the condition of the chain beneath them
+    (DESIGN.md §5.7 — the ledger's header states entries AND breaks).
+
+    **BEHIND `require_operator` (founder ruling, 2026-08-27, the reckoning's
+    reporter-shield finding).** The entries carry `actor.ref`, and for
+    `report.received` that actor IS THE REPORTER — their own contact. An
+    ungated read handed the accused party a reporter's phone number two hops
+    from the open queue, breaching E5.3 floor 2 (reporter identity is never
+    exposed to accused parties, vendors, or recipients). Extending the C2-3 /
+    R3 gate from the export route to the ledger closes it; an operator is a
+    witnessed seat, not an accused party, so the floor is satisfied. The
+    queue stays open — `console.queue` is the shield's own projection and
+    serves no `actor.ref`.
+
+    A READ. Nothing on this path can write an event; `spine.events` refuses
+    UPDATE/DELETE/TRUNCATE at the trigger anyway (0002, `ENABLE ALWAYS`).
+
+    **THE ROLE THIS RUNS AS IS A MEASUREMENT, AND `console/ledger.py`'s
+    docstring is where it is recorded** — `spine_console_reader` holds SELECT
+    on three `console.` views and no base table, so the chain tables are
+    outside its grants and a `console.ledger` view is a migration this arc
+    may not write. The read carries its tenant predicate explicitly instead,
+    the way `console/posture.py` did at the same wall.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            return read_ledger(conn, tenant_id=tenant_id,
+                               card_id=str(card_id))
+        except LookupError:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+
+
+@router.get("/cards/{card_id}/notices", response_model=CardNotices)
+def console_card_notices(card_id: uuid.UUID) -> CardNotices:
+    """One card's notices — §5.6's case-room read: each notice's triad
+    (owner · the named approver + reason + time · expiry), its per-channel
+    delivery ladder classed presumed-vs-confirmed, and its confession
+    linkage where it corrects a sealed event.
+
+    A READ, and only a read. This endpoint cannot change a notice; the acts
+    are their own routes behind `require_operator` (`…/approve` and
+    `…/withdraw` below). **It carries `recipient_count` for the act that sits
+    on it** — §5.2's consequence-in-people, and the number the approval binds
+    (`compose.NEWEST_SNAPSHOT`, one home). §5.8's freeze switch is BUILT since
+    R2 and lives on the RAIL, not here: a campus-wide stop is seat-scoped and
+    would be a stranger on one card's surface (§11-A7 closed).
+
+    **THE ROLE IS A MEASUREMENT**, recorded in `console/notice_read.py`'s
+    docstring: `spine_console_reader` holds no grant on `spine.notices`,
+    `spine.approvals` or `spine.delivery_projections`, so — like the ledger
+    and posture reads — this carries its tenant predicate explicitly instead
+    of a `console.` DEFINER view this arc may not mint.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            return read_notices(conn, tenant_id=tenant_id,
+                                card_id=str(card_id))
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_NOTICE) from None
+
+
+#: The database refuses some card acts by CHECK constraint rather than by
+#: exception class, and a door proved what that costs: an engaged emergency
+#: overlay made `not-campus` raise `CheckViolation`, which no `except
+#: ValueError` caught, and the ONE refusal that matters most came back as a
+#: 500. A refusal a person cannot read is not a refusal — it is a crash
+#: wearing one. So the integrity errors this edge can provoke are translated
+#: into the sentence they actually mean.
+_OVERLAY_REFUSAL = (
+    # ~~"until that act exists, ratification is an emergency card's only
+    # lawful exit"~~ — RETIRED 2026-08-27 (M5a): the act EXISTS now, one
+    # route below, and the M5a door caught this sentence still denying it
+    # to the exact person who needs it. The refusing overlay can also be
+    # contact_attempted since the same movement.
+    "this card's emergency overlay is still live (engaged or "
+    "contact_attempted), and a live overlay blocks every terminal state "
+    "(the store's own `overlay_blocks_terminals` check). The release is "
+    "§5.8's order: the member surface's confirmed deflection advances it "
+    "to contact_attempted, and a named human's "
+    "POST /cards/{id}/handoff-confirmed — recording who confirmed the "
+    "person reached the emergency channel, and why — releases the hold. "
+    "Only then can the card close.")
+
+
+def _a_refusal(exc: Exception) -> str:
+    """The refusal a person reads, never the driver's sentence."""
+    text = str(exc)
+    if "overlay_blocks_terminals" in text:
+        return _OVERLAY_REFUSAL
+    if "stale_blocks_terminals" in text:
+        return ("this card carries an OPEN escalation — the clock noticed "
+                "silence, and a named human must answer it before the card "
+                "can close (resolve its stale task first). The store's "
+                "`stale_blocks_terminals` check is floor 4's wall: a quiet "
+                "veto cannot be buried by closing the card over it.")
+    if isinstance(exc, ValueError):
+        return text
+    # NAMED, not echoed: a constraint name is a fact about our schema, and a
+    # driver message can carry a row's values with it.
+    return ("the store refused this act — the card is not in a state where "
+            "it is lawful. Nothing was written.")
+
+
+class HandoffIn(BaseModel):
+    """Ruling ④'s human half: the reason is the record — 'how do we know
+    the person was handed off'. Bounded like every sibling act's reason
+    (the M5a door: a bare `str` let a blank reason past the model to
+    come back as a mislabeled 409, and an unbounded one would seal
+    unlimited operator text into the chain)."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+
+
+class RatifyIn(BaseModel):
+    """The three claims §5.1 could not close, plus the one flag only a
+    person can own."""
+    model_config = ConfigDict(extra="forbid")
+    issue_class: str = Field(min_length=1, max_length=200)
+    entity_ref: str = Field(min_length=1, max_length=200)
+    urgency: Literal["routine", "elevated", "urgent", "critical"]
+    #: NOT derivable from urgency, and NOT defaulted. `notices.safety_
+    #: adjacent` is what Q-38's ratified carve-out reads to override a
+    #: member's ROUTINE opt-out, so a machine default would silently
+    #: un-reach the exact person the carve-out exists for. Required, so the
+    #: named human answers it.
+    safety_adjacent: bool
+    reason: str = Field(min_length=1, max_length=512)
+
+
+class ManualRouteIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    owner_ref: str = Field(min_length=1, max_length=200)
+    reason: str = Field(min_length=1, max_length=512)
+
+
+class DispositionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+
+
+@router.post("/cards/{card_id}/handoff-confirmed")
+def console_handoff_confirmed(
+    card_id: uuid.UUID, body: HandoffIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE HOLD RELEASES — ruling ④'s human half (M5a).** No emergency
+    card in this platform's history has ever reached a terminal: the
+    overlay axis had no performer past `engaged`, so 0003's I2 CHECK and
+    the statespec's `OVERLAY_LIVE` gate held every such card open
+    forever. The machine's half (the rendered deflection advancing
+    `engaged → contact_attempted`) lives on the member surface's
+    confirm; THIS door is the named human acknowledging the person
+    reached the emergency channel — `contact_attempted →
+    handoff_confirmed`, sealing `redirect.handoff_confirmed{by}` — after
+    which, and only after which, the card may terminate. Refusals: 401
+    at the guard; 422 for a blank or oversize reason at the model's edge;
+    409 for everything `confirm_handoff` refuses — the CAS's sentence
+    naming the actual overlay state, the visible-character belt beneath
+    the model, and a tenancy-context misconfiguration alike."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            # The performer holds the card gate and freshly refuses R3
+            # receipt subjects before touching the historical scalar overlay.
+            confirm_handoff(conn, tenant_id=tenant_id,
+                            card_id=str(card_id),
+                            actor_ref=operator.handle, reason=body.reason)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+    return {"card_id": str(card_id), "overlay": "handoff_confirmed",
+            "by": operator.handle}
+
+
+@router.post("/cards/{card_id}/ratify")
+def console_ratify_card(
+    card_id: uuid.UUID, body: RatifyIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE FIRST HANDS THIS MACHINE HAS EVER HAD ON A CARD** (founder
+    ruling, THE THIRTEENTH COUNCIL, 2026-08-27).
+
+    Until this route existed, no endpoint anywhere moved a card out of any
+    base state. Every card the mind could not finish — and, under D-137's
+    two-phase landing, very nearly every card at production latency — went
+    to `triage_review` and stopped there forever. `walk.py` named the hole
+    in its own voice: *"a NAMED HUMAN ratifies it (`operator_ratify`) on a
+    triage surface that does not exist yet."* This is that surface's door.
+
+    **THE HUMAN RATIFIES THE CLAIMS; THE MACHINE ROUTES.** ~~This act moves
+    `triage_review → triaged` and stops~~ — CORRECTED 2026-08-29 (his ⌁ on
+    BOOK DELTAS 3 row 5; old words kept): it moves
+    `triage_review | triaged → triaged` and stops, the second base being
+    the unratified limbo his R-1 ruling gave a clock and no lever. It
+    stops there because §5.9 models
+    `triaged → active` as its own transition against the campus calendar
+    (which seat is answering *now*). The worker's `ratified` organ carries
+    it on — route, then draft — so the operator owns the judgment and the
+    deterministic graph owns the owner. E6.1's ladder ends exactly where it
+    says: *"ratified (a named human owned it)."*
+
+    **AND A SECOND RATIFICATION IS LAWFUL, AND SAYS SO** (his supersession
+    ruling 2026-08-29 on the road-walk door's F-T1; 0123). This route
+    returns 200 twice on the same card: the first seals `claim.ratified`,
+    every one after seals `claim.reratified` carrying `supersedes_seq` —
+    the chain position of the ratification it replaces — beside the
+    superseding operator's own name and typed reason. Nothing here decides
+    that; `triage/ratify.py` does, from the chain.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * an unknown field, a blank claim, an urgency outside U4's four
+        bands, or a missing `safety_adjacent` → 422 at the model;
+      * a card this seat cannot see, or one not in a base §5.9 allows this
+        act from → 409
+        carrying the CAS's own sentence. **The compare-and-swap is the
+        authority, not a pre-read**: `commit_action` refuses rather than
+        writing over whatever else moved the card, and a second spelling of
+        that law here is how the two would drift.
+        — NARROWED 2026-08-29 (the road-walk door's F-T6; the sentence
+        above is kept because it is still the law it states). The CAS
+        remains the authority FOR BASE TRANSITIONS, and this route still
+        spells that law nowhere. What the widen added underneath is a
+        pre-read the CAS *cannot* subsume: `TRIAGED → TRIAGED` is a
+        self-loop, where the base before and the base after are the same
+        value, so there is nothing for a compare-and-swap to disagree
+        with. "Has this card been ratified already" is not a fact about
+        the base, and no spelling of a CAS answers it — which is why
+        `ratify()` reads the chain, and why the answer it reaches for is
+        a WORD to seal rather than a refusal to raise.
+        — AND SERIALIZED 2026-08-29 (the arc's own door, F2). That chain
+        read now runs INSIDE the write's own transaction with the card
+        row locked (`SELECT … FOR UPDATE`), because it did not: two
+        operators pressing ratify on one `triaged` card at the same
+        instant both read "not ratified yet" and both sealed
+        `claim.ratified`, with no pointer and no refusal anywhere.
+        Driven, two threads off a barrier:
+        `{'operator-B': 'OK', 'operator-A': 'OK'}`, two `claim.ratified`.
+        **WHAT CHANGES FOR THIS ROUTE'S CALLERS, said rather than
+        discovered:** two simultaneous ratifications of one card now
+        BOTH return 200, and the loser is recorded as the supersession it
+        actually is instead of taking a 409 whose sentence — *"something
+        else has moved it"* — named nobody and threw a named human's
+        verdict away. The 409 for a base §5.9 does not allow is
+        unchanged and is `ratify()`'s own refusal BY NAME. The CAS's own
+        409 is now belt rather than brace for THIS act: nothing can move
+        the card between the locked read and the write, because every
+        other writer's `UPDATE spine.cards` blocks on the same row lock.
+        It stays because it is the engine's law, not this act's.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            ratify(conn, tenant_id=tenant_id, card_id=str(card_id),
+                   issue_class=body.issue_class, entity_ref=body.entity_ref,
+                   urgency=body.urgency,
+                   safety_adjacent=body.safety_adjacent,
+                   actor_ref=operator.handle, reason=body.reason)
+        except (ValueError, psycopg.errors.IntegrityError) as exc:
+            raise HTTPException(status_code=409,
+                                detail=_a_refusal(exc)) from None
+    return {"ratified": True, "card_id": str(card_id)}
+
+
+@router.post("/cards/{card_id}/route")
+def console_route_card_manually(
+    card_id: uuid.UUID, body: ManualRouteIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**§5.2's "a human can always override (override recorded with
+    reason)" — and until now there was nowhere to say it.**
+
+    `route/apply.py::override` has been written, guarded and witnessed
+    since §5.2 landed: it refuses a blank reason, refuses an unnamed
+    actor, and is the ONE place in that module sealing `{"type": "human"}`
+    rather than `system_job`, because there a person decided. It had no
+    caller. This is it.
+
+    **WHY IT LANDS WITH THE TRIAGE EXITS RATHER THAN LATER.** A door put
+    the question exactly right: the ratify arc's own SUCCESS path can end
+    in `routing_exception` — `resolve.py` carries a dedicated reason for
+    it (*"an owning desk was reached and no seat in its chain answers the
+    window — a rota gap, not a missing owner"*), so it is a first-class
+    expected outcome, not an edge. Shipping the exits without this route
+    would have carried a card out of one dead end and into another whose
+    only declared exit was called by nobody — and ~~`ARCHITECTURE.md:1406`~~
+    §5.9's stale-clock row
+    names that sin in its own words: *"the old row named a target state
+    with no exits, a specified dead-end."* (CITE RE-ANCHORED 2026-08-29,
+    old words struck: the line number was already 7 off at HEAD and this
+    arc's §5.7 amendment moved it 14 further. The section and the quoted
+    phrase recover; a bare line number does not — `check_cites.py`'s own
+    finding, applied one layer over.)
+
+    The refusals: no session → 401; unknown field, blank owner or blank
+    reason → 422 at the model; a card not in `routing_exception`, or one
+    the store refuses → 409 carrying the CAS's own sentence.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            override(conn, tenant_id=tenant_id, card_id=str(card_id),
+                     owner_ref=body.owner_ref, actor_ref=operator.handle,
+                     reason=body.reason)
+        except (ValueError, psycopg.errors.IntegrityError) as exc:
+            raise HTTPException(status_code=409,
+                                detail=_a_refusal(exc)) from None
+    return {"routed": "manual", "card_id": str(card_id),
+            "owner_ref": body.owner_ref}
+
+
+@router.post("/cards/{card_id}/not-campus")
+def console_dispose_not_campus(
+    card_id: uuid.UUID, body: DispositionIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE HONEST SECOND EXIT** — "this is not ours", said by a name,
+    with a reason, and recorded.
+
+    Without this door ratification would be the ONLY way out of triage, and
+    a report that is genuinely not the campus's would have to be falsely
+    ratified to leave — a lie entering an append-only store. ARCHITECTURE
+    §5.9 is explicit that this is operator-ratified and that **rejection is
+    a verdict too**.
+
+    **AN ENGAGED EMERGENCY OVERLAY IS REFUSED HERE — BY THE STORE, NOT BY
+    THE STATESPEC, and the first cut of this docstring credited the wrong
+    layer.** `commit_action` evaluates an act's guard against a card state
+    whose non-`base` axes are DEFAULTS, so `early_not_campus`'s
+    `terminals_unblocked` clause is vacuously true and never fires. The
+    real refusal is 0003's `overlay_blocks_terminals` CHECK, at the write —
+    which raised `CheckViolation`, was caught by nothing, and returned 500
+    until a door measured it. It is a 409 now, in the constraint's own
+    meaning. ~~Until the overlay can be advanced (THE THIRTEENTH COUNCIL's
+    ruling ④), ratification is an emergency card's only lawful exit.~~
+    **RETIRED 2026-08-30 (THE LAST MILE · arc 1), old words kept because
+    they were true for two arcs and the correction is the point.** Ruling
+    ④'s act landed at M5a and this sentence was never re-measured, so a
+    docstring went on telling operators an emergency card had one exit
+    after the second one was built. The overlay CAN be advanced — `POST
+    /cards/{id}/handoff-confirmed`, above — and since 2026-08-30 that act
+    has a button (`web/src/console/Holds.tsx`), which is the half that was
+    actually missing: the route had existed for three days with no caller
+    anywhere in `web/src`. This 409 is now the FIRST of four an operator
+    can answer rather than a wall, and `GET /cards/{id}/holds` is the read
+    that says which of the four is speaking.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            dispose_not_campus(conn, tenant_id=tenant_id,
+                               card_id=str(card_id),
+                               actor_ref=operator.handle, reason=body.reason)
+        except (ValueError, psycopg.errors.IntegrityError) as exc:
+            raise HTTPException(status_code=409,
+                                detail=_a_refusal(exc)) from None
+    return {"disposed": "not_campus", "card_id": str(card_id)}
+
+
+
+
+def _holds_review_or_act(target_id, body, operator, session_cookie, act, *,
+                         confirm, audience_idx=None):
+    """Reviewed preconditions and the existing performer share one transaction."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if act != "stale_resolve" and not has_visible_character(body.reason):
+        detail = ("a discharge carries its reason — 'why these people are no "
+                  "longer owed a notice' is the whole of what this seal records"
+                  if act == "audience_discharge" else
+                  "a resolution carries its reason — an ending nobody can "
+                  "explain is an ending nobody can appeal")
+        raise HTTPException(status_code=422, detail=detail)
+    try:
+        with tenant_connection(tenant_id) as conn:
+            try:
+                with locked_holds_review(conn, tenant_id=tenant_id,
+                    target_id=str(target_id), audience_idx=audience_idx, act=act,
+                    reason=body.reason, actor=_whoami(operator).model_dump(),
+                    reauthorize=lambda: (
+                        _whoami(_require_operator_in_transaction(conn, session_cookie)).model_dump(),
+                        _session_secret())) as review:
+                    if not confirm:
+                        return review
+                    verify_holds_review(review, body.review_commitment)
+                    actor = review["actor"]["handle"]
+                    if act == "audience_discharge":
+                        result = discharge_audience(conn, tenant_id=tenant_id,
+                            card_id=str(target_id), audience_idx=audience_idx,
+                            actor_ref=actor, reason=body.reason, with_record=True)
+                    elif act == "notice_resolve":
+                        result = resolve_notice(conn, tenant_id=tenant_id,
+                            notice_id=str(target_id), actor_ref=actor,
+                            reason=body.reason, with_record=True)
+                    else:
+                        result = resolve_stale_task(conn, tenant_id=tenant_id,
+                            task_id=str(target_id), actor_ref=actor,
+                            reason=body.reason, with_record=True)
+                    with conn.cursor() as cur:
+                        return verified_holds_result(cur, tenant_id=tenant_id,
+                                                     review=review, result=result)
+            except (LookupError, PermissionError, ValueError):
+                # Preserve current-session refusal semantics even when a target
+                # check fails after a wait, before the normal actor callback.
+                _require_operator_in_transaction(conn, session_cookie)
+                raise
+    except LookupError:
+        raise HTTPException(status_code=404,
+            detail=_FLAT_MISS_NOTICE if act == "notice_resolve" else _FLAT_MISS) from None
+    except (ValueError, psycopg.errors.IntegrityError) as exc:
+        raise HTTPException(status_code=409, detail=_a_refusal(exc)) from None
+
+
+class StaleResolveReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+
+
+class StaleResolveIn(StaleResolveReviewIn):
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+@router.get("/stale")
+def console_stale_tasks(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE OPEN CLOCKS — floor 4's visible half.** Every escalation the
+    sweep opened and no named human has answered yet, oldest first.
+
+    A SEPARATE read from `/escalations`, deliberately: that surface is
+    the last-inch lane (`spine.restore_reach_tasks` — an unreached
+    high-need person after a channel timeout) and this one is the
+    waiting lane (`spine.escalation_tasks` — a draft or a card nobody is
+    moving). The name collision between those two tables hid floor 4's
+    empty engine for weeks; two surfaces with two names is the cure.
+    Gated like its acting sibling: this list exists only for the seat
+    that can answer it."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return {"tasks": read_stale_tasks(conn, tenant_id=tenant_id)}
+
+
+@router.post("/stale/{task_id}/resolve-review")
+def console_resolve_stale_review(
+    task_id: uuid.UUID, body: StaleResolveReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _holds_review_or_act(task_id, body, operator, session_cookie,
+                                "stale_resolve", confirm=False)
+
+
+@router.post("/stale/{task_id}/resolve")
+def console_resolve_stale(
+    task_id: uuid.UUID, body: StaleResolveIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _holds_review_or_act(task_id, body, operator, session_cookie,
+                                "stale_resolve", confirm=True)
+
+
+# ── THE LAST MILE · arc 1 — WHAT HOLDS A CARD OPEN, AND THE ONE HOLD THAT
+#    HAD NO PERFORMER AT ALL ────────────────────────────────────────────────
+class DischargeReviewIn(BaseModel):
+    """The unchanged reason contract for non-committing review."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+class DischargeIn(DischargeReviewIn):
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+@router.get("/cards/{card_id}/holds", response_model=CardHolds)
+def console_card_holds(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> CardHolds:
+    """**WHY THIS CARD WILL NOT CLOSE** — the four clauses of
+    `terminals_unblocked`, read back as facts a named human can act on.
+
+    THE LAST MILE · arc 1 (his ruling in council, 2026-08-29: *"close the
+    loop before deploying it"*). This router's own docstring has carried the
+    finding for as long as the finding existed — *"No emergency card in this
+    platform's history has ever reached a terminal"* — and the reason was
+    never one missing act: it was FOUR, each with a performer somewhere and
+    a button nowhere. An operator staring at a card that would not close had
+    no surface that could even NAME which clause held it. This is that read.
+
+    **GATED, ON `/stale`'s AND `/dispatch`'s OWN PRECEDENT** — a read born
+    beside its acts answers only to the seat that can answer it. It carries
+    no person-data at all (ids, slot indices, machine state words and
+    timestamps; the people live one table over, in
+    `delivery_projections`, which `console/holds.py` never touches), so the
+    gate is not the R3 person-data ruling arriving again — it is the
+    quarantine's shape (C4-3): the list exists for the hand that works it.
+
+    Refusals: no session → 401; a card this seat cannot see → 404, the FLAT
+    miss (`_FLAT_MISS`) its sibling card reads use.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            return read_holds(conn, tenant_id=tenant_id,
+                              card_id=str(card_id))
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS) from None
+
+
+@router.post("/cards/{card_id}/audiences/{audience_idx}/discharge-review")
+def console_discharge_audience_review(
+    card_id: uuid.UUID, audience_idx: int, body: DischargeReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _holds_review_or_act(card_id, body, operator, session_cookie,
+                                "audience_discharge", confirm=False, audience_idx=audience_idx)
+
+
+@router.post("/cards/{card_id}/audiences/{audience_idx}/discharge")
+def console_discharge_audience(
+    card_id: uuid.UUID, audience_idx: int, body: DischargeIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _holds_review_or_act(card_id, body, operator, session_cookie,
+                                "audience_discharge", confirm=True, audience_idx=audience_idx)
+
+
+@router.get("/cards/{card_id}/export")
+def console_card_export(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """The sealed bundle a skeptic verifies OFFLINE — §5.7's export, exposed.
+
+    `proof/export.py::export_card` already mints it and `proof/verify.py::
+    verify_export` already checks it against a CA the skeptic pins OUT OF
+    BAND; §10 has carried this row as **"owed route (phase 2) — the function
+    exists"** since the map was written. This is the route, and it adds no
+    proof of its own: the bytes it serves are the bytes `write_export` writes.
+
+    **NO `response_model`, DELIBERATELY.** The bundle's shape is the
+    verifier's contract, not this edge's — a pydantic model here would be a
+    second, weaker statement of it, and a field the model dropped would leave
+    a skeptic verifying something the record does not contain.
+
+    **THIS ROUTE'S REACH IS WIDER THAN ANY CONSOLE READ BEFORE IT, AND THAT
+    IS NOW RULED, NOT FLAGGED (C2-3, THE SECOND COUNCIL 2026-08-13:** *"the
+    export is gated now — one Depends(require_operator) on the R3 precedent;
+    the gravest payload on the router stops being one curl away"*). The ⚠ this
+    docstring carried is answered by the line above it. The export carries the
+    tenant's FULL genesis-rooted chain — every card's events and every payload,
+    not this card's — because `proof/verify.py` refuses a window that cannot
+    prove its own prefix, and `export.py`'s own header names that as a residual
+    it inherited. Those payloads carry `member_ref` verbatim (`send.py::_seal`
+    writes one into every `delivery.endpoint_suppressed`) and the harmed roster
+    (`correction.issued`), so one card id served the campus's whole sealed
+    record — with its named people in it — to anyone who asked. The queue read
+    has a column-level shield under it; this has none, because the proof is the
+    whole chain or it is not a proof. The gate is what makes serving it honest.
+
+    **THE GUARD IS `/escalations`' OWN, UNCHANGED (R3's precedent, taken
+    exactly).** No session → the guard's one flat 401, raised before this body
+    runs, so nothing this route does touches the database, and the refusal
+    names nobody — the same one-signal contract (absent / expired / forged
+    indistinguishable). (The guard's own third leg resolves the seat against
+    `spine.operators`; see F-07's narrowing on `console_escalations`.) It is
+    still a READ and takes no act: `operator` is bound for the gate alone and
+    nothing here records it. The bytes served to a witnessed seat are byte-for-
+    byte the bytes `write_export` writes; the gate changed WHO may ask, never
+    WHAT is answered.
+
+    **AND THE GATE MUST NEVER BECOME THE REASON A HARMED PERSON CANNOT SEE
+    THEIR OWN CASE (E10.6, noted with the ruling and NOT built here).** The
+    constitution says a person may obtain the proof-log record of their own
+    case, redacted of others' person-data, honored directly by us if the
+    institution will not. That is a DIFFERENT door — a different caller, a
+    different scope (their case, not the campus chain) and a redaction this
+    route does not perform — and the council recorded it as a FUTURE LAWFUL
+    DOOR, not as an objection to this one. Whoever builds it builds it beside
+    this route; nobody should read this 401 as the answer to E10.6, because it
+    is not being asked here.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            # `export_card` calls `assert_session_tenant` first. ~~"with
+            # the GUC unset RLS empties every read below it and an empty
+            # chain would be minted as a 'proof' of nothing"~~ — RETIRED
+            # 2026-08-21 (the re-door's quarantine F-2): this conn is
+            # `postgres` (rolsuper/rolbypassrls), so RLS does not bind and
+            # an unset GUC empties nothing. The hazard THE SILENT-ZERO LAW
+            # actually stops here is the other direction — a FULL, valid
+            # chain read for a tenant this session was never entitled to,
+            # minted as that card's "proof". Set from the SAME env var the
+            # guard is then asked about, so the mismatch branch is
+            # unreachable here. A MALFORMED `SPINE_TENANT_ID` still raises —
+            # `spine.current_tenant()` casts the GUC to uuid and the cast
+            # fails — so apart from that one, the only ValueError that can
+            # arrive is one of the two refusals below. (This said "the only
+            # ValueError" — quoted verbatim, lowercase as written — and was
+            # overstated by exactly the branch the
+            # session.py twin names; corrected 2026-08-21 on the door's
+            # non-blocking.)
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+        try:
+            return export_card(conn, tenant_id=tenant_id, card_id=str(card_id))
+        except ValueError:
+            # BOTH of `export_card`'s refusals land here as one answer, and
+            # the flattening is the point. It raises "card has no events"
+            # BEFORE it raises "tenant has no checkpoint" — so on a campus
+            # that has never anchored, a real card would answer "no
+            # checkpoint" and a fabricated id would answer "no events". Two
+            # different words for two different card ids is an enumeration
+            # oracle built out of an honest error message.
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+
+
+# ── THE FIRST ACTING ROUTE — withdraw-from-approved (safety fork #1) ─────────
+class WithdrawIn(BaseModel):
+    """The withdraw body — a REASON, and only a reason.
+
+    The withdrawer is NOT here and cannot be: it is the session's witnessed
+    operator (`require_operator`), resolved from the signed cookie, never a
+    string the client supplies. A body that even TRIES to name a withdrawer
+    is REFUSED (`extra="forbid"` → 422), not silently dropped — because on an
+    act whose whole point is WHO did it, quietly discarding the client's
+    stated actor and attributing to a different person is the reinterpretation
+    the covenant distrusts (the withdraw door's parity nit, taken as the
+    honest posture, matching `session.py::LoginIn`). The identity comes from
+    the session or the request is refused; it is never re-decided for the
+    caller.
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+@router.post("/notices/{notice_id}/withdraw")
+def console_withdraw_notice(
+    notice_id: uuid.UUID, body: WithdrawIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """THE FIRST REAL ACT BEHIND THE AUTH GUARD (safety fork #1, founder
+    ruling 2026-08-12): a NAMED HUMAN ends an approved-but-undispatched
+    notice. Until this route, no human act could end 'approved' — a wrong
+    approval flew, unrecallable. Now it is RECALLABLE before it flies.
+
+    **THE WITHDRAWER IS THE SESSION'S, NEVER THE BODY'S.** `operator` comes
+    from `Depends(require_operator)` — the signed cookie resolved against the
+    directory — and the act is fed `operator.handle`. The body carries only
+    the reason; there is no parameter a client could bind a withdrawer to.
+    This is the first witnessed-name → act binding the seam was built for.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * a blank/whitespace reason → 422 (an ending nobody can explain);
+      * a notice not 'approved' → 409 (the CAS — the statespec's own edge);
+      * a notice this seat cannot see (absent / cross-campus) → 404, the
+        FLAT miss the sibling reads use, so the route is not an enumeration
+        oracle for which notice ids exist.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        # `Field(min_length=1)` already refuses "" at the model; this refuses
+        # a whitespace-only reason, which is the same false record one space
+        # over. Refused before the connection opens — nothing is written.
+        raise HTTPException(
+            status_code=422,
+            detail="a withdrawal carries its reason — an ending nobody can "
+                   "explain is an ending nobody can appeal")
+    with _conn() as conn:
+        try:
+            return withdraw_from_approved_notice(
+                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                actor_ref=operator.handle, reason=body.reason)
+        except LookupError:
+            # absent / cross-tenant / RLS-hidden — one flat answer, never
+            # "exists but wrong state" for an id this seat cannot see.
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_NOTICE) from None
+        except ValueError as e:
+            # the CAS refusal: the notice is not 'approved'. A wrong-state
+            # conflict, distinct from the missing-record 404 above; the
+            # message names the state it actually found.
+            raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+class ResolveNoticeReviewIn(BaseModel):
+    """The unchanged reason contract for non-committing review."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+class ResolveNoticeIn(ResolveNoticeReviewIn):
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+@router.post("/notices/{notice_id}/resolve-review")
+def console_resolve_notice_review(
+    notice_id: uuid.UUID, body: ResolveNoticeReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _holds_review_or_act(notice_id, body, operator, session_cookie,
+                                "notice_resolve", confirm=False)
+
+
+@router.post("/notices/{notice_id}/resolve")
+def console_resolve_notice(
+    notice_id: uuid.UUID, body: ResolveNoticeIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _holds_review_or_act(notice_id, body, operator, session_cookie,
+                                "notice_resolve", confirm=True)
+
+
+# ── Notice review and the two distinct human confirmations ────────────────
+@router.get("/notices/{notice_id}/approval-review")
+def console_approval_review(
+    notice_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    """Read the existing artifact; this alone cannot authorize final approval."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with tenant_connection(tenant_id) as conn:
+        try:
+            with locked_notice(conn, tenant_id=tenant_id, notice_id=str(notice_id)):
+                with conn.cursor() as cur:
+                    actor, key = locked_actor(cur, tenant_id=tenant_id,
+                        actor=_whoami(operator).model_dump(), refusal=APPROVAL_REFUSED,
+                        reauthorize=lambda: (
+                            _whoami(_require_operator_in_transaction(conn, session_cookie)).model_dump(),
+                            _session_secret()))
+                return read_approval_review(conn, tenant_id=tenant_id,
+                    notice_id=str(notice_id), approver_ref=actor["handle"], review_key=key)
+        except NoticeNotFound:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS_NOTICE) from None
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+class NoticeActionReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+class ApproveIn(NoticeActionReviewIn):
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+    action_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class RejectIn(NoticeActionReviewIn):
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def _notice_review_or_act(notice_id, body, operator, session_cookie, act, *, confirm):
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        detail = (
+            "§5.6 has the approval carry a RECORDED REASON — an "
+            "approval with no reason is a signature with nothing above it"
+            if act == "approve" else
+            "a refusal carries its reason — the covenant owes the "
+            "drafter the reason their notice was refused, and a "
+            "refusal nobody can explain is one nobody can appeal")
+        raise HTTPException(status_code=422, detail=detail)
+    try:
+        with tenant_connection(tenant_id) as conn:
+            with locked_notice_action(conn, tenant_id=tenant_id,
+                notice_id=str(notice_id), act=act, reason=body.reason,
+                actor=_whoami(operator).model_dump(),
+                reauthorize=lambda: (
+                    _whoami(_require_operator_in_transaction(conn, session_cookie)).model_dump(),
+                    _session_secret())) as (reviewed, key):
+                if not confirm:
+                    return reviewed
+                verify_notice_action(reviewed,
+                    body.action_commitment if act == "approve" else body.review_commitment,
+                    act=act)
+                actor = reviewed["actor"]["handle"]
+                if act == "approve":
+                    approval_id = record_approval(conn, tenant_id=tenant_id,
+                        notice_id=str(notice_id), approver_ref=actor, reason=body.reason,
+                        review_commitment=body.review_commitment, review_key=key)
+                    return {"approval_id": approval_id, "state": "approved",
+                            "approved_by": actor}
+                return {**reject_notice(conn, tenant_id=tenant_id,
+                    notice_id=str(notice_id), actor_ref=actor, reason=body.reason),
+                    "rejected_by": actor}
+    except LookupError:
+        raise HTTPException(status_code=404, detail=_FLAT_MISS_NOTICE) from None
+    except psycopg.errors.CheckViolation as e:
+        if e.diag.constraint_name not in ('card_hold_i1','card_hold_i5','card_hold_i6'):
+            raise
+        raise HTTPException(status_code=409, detail=(
+            APPROVAL_REFUSED if act == 'approve' else REFUSAL_REFUSED)) from None
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+@router.post("/notices/{notice_id}/approval-review")
+def console_prepare_approval(
+    notice_id: uuid.UUID, body: NoticeActionReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _notice_review_or_act(notice_id, body, operator, session_cookie,
+                                "approve", confirm=False)
+
+
+@router.post("/notices/{notice_id}/approve")
+def console_approve_notice(
+    notice_id: uuid.UUID, body: ApproveIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    """Verify the reviewed full actor, reason and v1 artifact before recording."""
+    return _notice_review_or_act(notice_id, body, operator, session_cookie,
+                                "approve", confirm=True)
+
+
+@router.post("/notices/{notice_id}/reject-review")
+def console_prepare_rejection(
+    notice_id: uuid.UUID, body: NoticeActionReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _notice_review_or_act(notice_id, body, operator, session_cookie,
+                                "reject", confirm=False)
+
+
+@router.post("/notices/{notice_id}/reject")
+def console_reject_notice(
+    notice_id: uuid.UUID, body: RejectIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    """The existing D-078/D-081 refusal; no assessment or rendering prerequisite."""
+    return _notice_review_or_act(notice_id, body, operator, session_cookie,
+                                "reject", confirm=True)
+
+
+
+# ── THE ONE SENTENCE IN A NOTICE THAT A HUMAN WROTE (D-086 piece 3) ─────────
+class InstructionIn(BaseModel):
+    """The operator's typed line, and only the line. `null` clears it.
+
+    **THE TYPIST IS NOT HERE AND CANNOT BE** — the eighth time this file
+    states it, and the one where it means the most. Every other act names who
+    DECIDED; this one names who WROTE A SENTENCE A FRIGHTENED PERSON WILL
+    READ. `A45_NOTICE_TEMPLATES_v2.md`'s law 2, QUOTED WHOLE — this docstring
+    first spliced it to its first and last clauses with no ellipsis, and the
+    elided middle is exactly the clause that ORDERS the console field this
+    route still lacks, so the splice made a settled question read open:
+    *"THE TYPIST IS A NAMED HUMAN. The console's draft well gains the
+    field; the operator's seat is the author; the text is shown in the well
+    exactly as it will render; the sign act signs it. The machine never
+    fills it."* So the author is
+    `require_operator`'s witnessed handle, there is no field a client could
+    bind one to, and a body that tries is REFUSED (`extra="forbid"` → 422)
+    rather than silently re-attributed.
+
+    **`null` IS AN ACT, NOT AN OMISSION.** The field is REQUIRED, so clearing
+    the line is `{"line": null}` — typed on purpose — and never a request
+    that forgot to carry it. The ruled fill makes an empty slot render
+    NOTHING (A45 v2, council 5 ruling 4: *"the body reads exactly as ratified
+    in v1"*), so clearing is a real and lawful state, not a hole.
+    """
+    model_config = ConfigDict(extra="forbid")
+    #: 512 is 0106's own `an_instruction_is_a_visible_line` ceiling, restated
+    #: at the edge for the reason every sibling restates its column's: a
+    #: length the store refuses must come back as a 422 that says so, never
+    #: as a CheckViolation nobody caught. `Field(...)` with no default keeps
+    #: the field REQUIRED while the constraint binds only the `str` arm.
+    line: str | None = Field(max_length=512)
+    _plain = field_validator("line")(
+        lambda v: v if v is None else _a_reason_is_one_plain_line(v))
+
+
+@router.post("/notices/{notice_id}/instruction")
+def console_set_notice_instruction(
+    notice_id: uuid.UUID, body: InstructionIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN TYPES THE ONE SENTENCE THE MACHINE MAY NOT WRITE**
+    (founder ruling A45 Q1(a), the sitting of 2026-08-20: *"an OPERATOR-TYPED
+    instruction slot — a NAMED HUMAN types the instruction into a declared
+    slot, shown in the draft well, signed for at approval"*).
+
+    D-086's standing refusal is that the machine never authors member-facing
+    prose: the seven bodies are the founder's, and `notify/templates.py`
+    SELECTS one and FILLS it. `{instruction}` is the one slot in those bodies
+    whose text is not his and not the record's — it is *"what to do"*, which
+    only a person at the campus knows. **0106 built the column, the CHECKs,
+    the seal-after-approval trigger and the artifact binding; nothing has
+    ever written to it.** This is its writer, and it is the only one.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * a body naming a typist → 422 (`extra="forbid"`);
+      * a control character in the line → 422 at the model
+        (`_a_reason_is_one_plain_line`, the class's own edge over 0107/0109);
+      * a blank/whitespace-only line → 422. **`null` clears; a line of
+        spaces is a line that says nothing to a person who is frightened**,
+        and 0107's `spine.is_visible_text` refuses it at the store anyway;
+      * real-looking person-data in the line → 422, in `templates.py`'s own
+        words. **THIS CHECK IS NOT THE RENDER'S AGAIN, and the difference is
+        the whole reason it exists:** the render scan below sees the FINISHED
+        BODY, so it only sees the typed line where the notice's template
+        DECLARES `{instruction}` — a `notice-templates/v1` notice never
+        substitutes it. The line still enters `artifact_hash` at the
+        signature (`compose.rendering_artifact`), so without this check a
+        phone number could be sealed into an append-only artifact having
+        passed no scan at all;
+      * a notice this seat cannot see → 404, the FLAT miss its siblings use;
+      * a notice whose words are already signed → 409, **in 0106's own
+        words.** There is no state list in this route: the store holds
+        *"any change to CONTENT after approval invalidates it"* in an
+        `ENABLE ALWAYS` trigger, and a second spelling of that law here is
+        how the two would drift. The trigger is the one home; this route
+        carries its sentence out;
+      * a line that leaves the notice unwordable → 422 in `render_body`'s own
+        words. **THE WRITE AND THE RENDER ARE ONE TRANSACTION**: the line is
+        written, the notice's words are re-rendered with it in, and if that
+        refuses — a brace the one-pass law will not substitute, person-data
+        in the finished text — the write is ROLLED BACK. An operator can
+        never leave a notice in a state where its own words no longer
+        render. `render_body` is called for its REFUSALS, not its value;
+        the surface re-reads.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    line = body.line
+    if line is not None:
+        if not has_visible_character(line):
+            raise HTTPException(
+                status_code=422,
+                detail="an instruction is a sentence a person acts on — a "
+                       "line with nothing visible in it would be signed for, "
+                       "sealed, and read by nobody. Send null to clear it")
+        # THE VALUE-FREE REFUSAL, in `templates.py`'s own words: it names the
+        # KIND and the WHERE and never the value, because a value echoed back
+        # commits the leak the guard exists to prevent.
+        dirty = non_fictional_pii(line)
+        if dirty:
+            raise HTTPException(
+                status_code=422,
+                detail=str(PersonDataInNotice(
+                    where="the operator's typed line", kinds=dirty)))
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
+                        "AND notice_id = %s", (tenant_id, str(notice_id)))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS_NOTICE)
+        try:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.notices SET instruction = %s WHERE "
+                        "tenant_id = %s AND notice_id = %s",
+                        (line, tenant_id, str(notice_id)))
+                # THE GATE, NOT THE VALUE: the notice's words must still
+                # render with this line in them, or nothing is written.
+                render_body(conn, tenant_id=tenant_id,
+                            notice_id=str(notice_id))
+        except psycopg.errors.RaiseException as e:
+            # 0106's `forbid_notice_content_change_after_approval`, carrying
+            # its own sentence out — `message_primary` and not `str(e)`, so
+            # the operator reads the law and not a PL/pgSQL CONTEXT trace.
+            raise HTTPException(
+                status_code=409,
+                detail=e.diag.message_primary or str(e)) from None
+        except ValueError as e:
+            # `render_body`'s family — NoLawfulTemplate / UnratifiedTemplate /
+            # PersonDataInNotice, each already a sentence that says which row
+            # was written wrong. The transaction is already rolled back.
+            raise HTTPException(status_code=422, detail=str(e)) from None
+    # The witnessed name rides back so the surface can say who typed it
+    # without re-asking — the server's own answer, never the client's claim.
+    return {"notice_id": str(notice_id), "instruction": line,
+            "typed_by": operator.handle}
+
+
+# ── THE LAST INCH IS CLOSED BY A NAME — the resolve act (R4a) ────────────────
+class ResolveReviewIn(BaseModel):
+    """Preparing review records no claim. Resolver identity is session-owned."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+class ResolveIn(ResolveReviewIn):
+    """R6: a reason and its exact reviewed precondition, never a resolver."""
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+@router.post("/escalations/{task_id}/resolve-review")
+def console_review_escalation_resolution(
+    task_id: uuid.UUID, body: ResolveReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    """Return existing task context, actual public seat identity and proposal.
+
+    No task or event is changed. Confirmation still requires its own current
+    session, live input checks and atomic close. No review lifetime is added.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(status_code=422,
+                            detail="Closing the last inch requires a visible reason.")
+    try:
+        with tenant_connection(tenant_id) as conn:
+            try:
+                return read_restore_reach_review(
+                    conn, tenant_id=tenant_id, task_id=str(task_id),
+                    actor=_whoami(operator).model_dump(), reason=body.reason,
+                    review_key=_session_secret(),
+                    reauthorize=lambda: (
+                        _whoami(_require_operator_in_transaction(conn, session_cookie)).model_dump(),
+                        _session_secret()))
+            except (LookupError, PermissionError, ValueError):
+                # A target or directory refusal can precede the helper's
+                # normal callback after a wait. Its savepoint has unwound;
+                # recheck this cookie while the tenant owner is still held.
+                _require_operator_in_transaction(conn, session_cookie)
+                raise
+    except LookupError:
+        raise HTTPException(status_code=404,
+                            detail=_FLAT_MISS_TASK) from None
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+@router.post("/escalations/{task_id}/resolve")
+def console_resolve_escalation(
+    task_id: uuid.UUID, body: ResolveIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    """**A NAMED HUMAN CLOSES THE LAST INCH** (founder ruling R4a, frontier
+    council 2026-08-12: *"the RESOLVE act behind require_operator — named
+    human closes the last inch, reasoned, sealed — the withdraw precedent"*).
+
+    The read above surfaces the people the machine did not reach. This is the
+    other end of that: the operator reached one of them BY HAND — a call, a
+    knock, a coordinator relay — and closes the task with their name and their
+    reason on it. Until this route, `restore_reach_tasks.resolved_at` was a
+    column nothing in `packages/` had ever written: the queue could only fill.
+
+    **WHAT IS RECORDED IS A CLAIM, NOT A RECEIPT.** No wire proves a knock on
+    a door. The sealed word is `restore_reach.resolved` — the TASK is closed —
+    and neither it nor this route says anyone was confirmed reached. That is
+    §5.6a's presumed-vs-confirmed line held on the one act whose only evidence
+    is a human's word, which is exactly why the human's name is on it.
+
+    **THE RESOLVER IS THE SESSION'S, NEVER THE BODY'S** — `operator.handle`
+    from `Depends(require_operator)`, the signed cookie resolved against the
+    directory. There is no parameter a body, query or path could bind a
+    resolver to.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs), and it names
+        nobody — the same flat sentence the read above answers with, so an
+        unwitnessed caller cannot learn that a person is unreached from the
+        shape of the refusal;
+      * a body naming a resolver → 422 (`extra="forbid"`, never a silent
+        re-attribution);
+      * a blank/whitespace reason → 422 (a walk with no account of itself);
+      * a task already closed → 409, carrying WHO closed it and WHEN, so the
+        second operator learns a colleague already walked it instead of
+        recording a walk that did not happen (the re-approval lesson). It
+        names the resolver, never the person;
+      * a task this seat cannot see (absent / cross-campus) → 404, flat.
+
+    **THE ROW AND ITS SEAL LAND TOGETHER OR NOT AT ALL.** The existing
+    tenant owner holds one explicit transaction for this one task. The
+    performer retains its own transaction as a savepoint on the same
+    autocommit connection; its AUTOCOMMIT precondition is unchanged. Success
+    returns only after the outer owner commits, and a late result or commit
+    failure rolls back the task and its staged closing together.
+
+    **THE 404/409 BOUNDARY IS STRUCTURAL, NOT A STRING MATCH** — the act
+    raises `LookupError` for the record this seat cannot see and `ValueError`
+    for the wrong-state conflict, the `lifecycle.py` shape the withdraw route
+    already reads, so neither answer is a property of a sentence somebody
+    might reword (the approve route has to ask the database instead, and says
+    so). **The residual, named:** the act's OTHER `ValueError` arms — a
+    connection that is not autocommit, and a task whose notice this tenant
+    cannot read — would also land as 409 here. Both are unreachable from this
+    route (the tenant owner requires autocommit; 0091's FK makes the orphan
+    unconstructible), both are refusals to write rather than writes, and the
+    sentence each carries says what actually happened, which is what makes a
+    wrong status code survivable.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        # `Field(min_length=1)` refuses "" at the model; this refuses the
+        # whitespace one space over. Refused before the connection opens —
+        # nothing is written, and the act's own guard refuses it again for
+        # any caller that does not come through here.
+        raise HTTPException(
+            status_code=422,
+            detail="closing the last inch carries its reason — how this "
+                   "person was reached, or why the obligation is closed. A "
+                   "task that closes with no account is a person taken off "
+                   "the queue on somebody's word alone")
+    try:
+        with tenant_connection(tenant_id) as conn:
+            try:
+                result = resolve_restore_reach_task(
+                    conn, tenant_id=tenant_id, task_id=str(task_id),
+                    resolver_ref=operator.handle, reason=body.reason,
+                    review_commitment=body.review_commitment,
+                    review_actor=_whoami(operator).model_dump(),
+                    review_key=_session_secret(),
+                    review_reauthorize=lambda: (
+                        _whoami(_require_operator_in_transaction(conn, session_cookie)).model_dump(),
+                        _session_secret()))
+                # Staging the claim can wait after the review callback. Keep
+                # task and claim provisional until this same cookie is checked
+                # again inside their still-open tenant transaction.
+                _require_operator_in_transaction(conn, session_cookie)
+                return result
+            except (LookupError, PermissionError, ValueError):
+                # A target or directory refusal can precede the helper's
+                # normal callback after a wait. Its savepoint has unwound;
+                # recheck this cookie while the tenant owner is still held.
+                _require_operator_in_transaction(conn, session_cookie)
+                raise
+    except LookupError:
+        # absent / cross-tenant / RLS-hidden — one flat answer. The
+        # route is not an enumeration oracle for which people a campus
+        # failed to reach.
+        raise HTTPException(status_code=404,
+                            detail=_FLAT_MISS_TASK) from None
+    except ValueError as e:
+        # the CAS refusal: already closed. A wrong-state conflict,
+        # distinct from the missing-record 404 above, carrying the act's
+        # own sentence — which names the OPERATOR who closed it and the
+        # time, and never the person.
+        raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+# ── THE GRAVEST CONTROL IN THE PRODUCT — the freeze switch (R2 · §5.8) ───────
+#: 0083's CHECK, on BOTH the episode log and the campus row: a reason is
+#: `length BETWEEN 1 AND 512`, non-blank, and carries no control character.
+#: This edge refuses all three BEFORE the connection opens, so a typed reason
+#: never dies in the database as a 500 — `freeze.py:37-40`'s own posture one
+#: layer out ("this check is the earlier, kinder error, never the only one").
+#: The class here is the wall's clause (2) — C0, DEL, C1, and Unicode's LINE
+#: and PARAGRAPH SEPARATOR (U+2028/U+2029), which raw JSON carries legally
+#: and pydantic passes untouched — PLUS THE BIDI CONTROLS. An edge that
+#: matched only `[[:cntrl:]]` was two code points narrower than the store
+#: (belt-door re-door, residual) — and a stricter edge can only turn a 500
+#: into a 422, never the reverse; a NARROWER one lets a typed reason die
+#: wordless in the database. The reasons this refuses are ones no single-line
+#: field types.
+#:
+#: **THE BIDI CLASS — U+202A-U+202E AND U+2066-U+2069 (added 2026-08-21, the
+#: re-door's F4b).** These are not invisible and they are not merely
+#: line-breaking: U+202E RIGHT-TO-LEFT OVERRIDE REVERSES EVERY CHARACTER
+#: AFTER IT, so a reason typed as `stopping sends\u202E<reversed text>`
+#: renders backwards on the standing row beside the name of the human who
+#: threw the switch. Clause (2)'s own stated law is *"carries no character
+#: that would break the line it is read on"*, and a character that reorders
+#: the line breaks it more thoroughly than a tab does. This is NOT the
+#: zero-width reading 0107 PARKED for the founder — that one refuses an
+#: invisible inside an otherwise readable sentence, and the ratified law is
+#: that such a sentence is accepted and sealed byte for byte. A reversed line
+#: is not the same act: nothing about it is stored-as-typed from the reader's
+#: side, because the reader is shown a different sentence than the one typed.
+#: Store half: migration 0109 replaces `spine.is_visible_text`'s clause (2)
+#: with the same class, so the two layers move together — which is the one
+#: thing 0107's own header says they must never fail to do.
+_CONTROL = re.compile(
+    r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+
+
+class FreezeReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+
+
+class FreezeIn(FreezeReviewIn):
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def _already_there(row, frozen: bool) -> str:
+    """The CAS refusal's sentence — the standing state, and who owns it.
+
+    On a double THROW it names the human who already stopped the campus, their
+    reason and their clock: the second operator learns a colleague got there
+    first instead of putting their own name over a stop they did not make
+    (0093 had just cured tied-throw attribution in the READ — a route that
+    re-threw would re-create the same defect in the WRITE).
+
+    On a double LIFT it names NOBODY, and that asymmetry is `posture.py`'s own
+    law: a lifted freeze is history, and the human who lifted it is not the
+    owner of a switch that is now open — printing their name beside "not
+    frozen" reads as a live freeze thrown by them.
+    """
+    if frozen:
+        _, thrown_by, reason, at = row
+        return (f"this campus's sends are ALREADY frozen — {thrown_by!r} "
+                f"stopped them at {at.isoformat()} for the recorded reason "
+                f"{reason!r}. Nothing moved and nothing was recorded: a "
+                "second throw would put your name over theirs on a stop you "
+                "did not make. Lift theirs and throw your own if the reason "
+                "on the record is wrong.")
+    return ("this campus's sends are NOT frozen — there is nothing to lift, "
+            "and nothing was recorded. This refusal names nobody, "
+            "deliberately: a freeze that was lifted is history, and the human "
+            "who lifted it does not own a switch that is now open.")
+
+
+def _move_switch(*, frozen: bool, body: FreezeReviewIn,
+                 operator: WitnessedOperator, session_cookie, confirm: bool) -> dict:
+    """Review and record one campus episode under the same protected inputs."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    reason = body.reason
+    if not has_visible_character(reason):
+        raise HTTPException(status_code=422,
+            detail="the gravest switch is never unexplained — say what is "
+                   "happening on this campus. A freeze with no account of "
+                   "itself is every send stopped on nobody's stated grounds, "
+                   "and a lift with none is a campus un-silenced the same way")
+    if _CONTROL.search(reason):
+        raise HTTPException(status_code=422,
+            detail="the recorded reason is one line of plain text — 0083 "
+                   "refuses control characters at the schema, and this reason "
+                   "is read back on a standing row beside the human who "
+                   "typed it")
+    try:
+        with tenant_connection(tenant_id) as conn:
+            with locked_freeze_review(conn, tenant_id=tenant_id, frozen=frozen,
+                reason=reason, actor=_whoami(operator).model_dump(),
+                already_there=_already_there,
+                reauthorize=lambda: (
+                    _whoami(_require_operator_in_transaction(conn, session_cookie)).model_dump(),
+                    _session_secret())) as (review, before_row):
+                if not confirm:
+                    return review
+                verify_freeze_review(review, body.review_commitment)
+                with conn.cursor() as cur:
+                    before_seq = episode_boundary(cur, tenant_id)
+                    set_freeze(conn, actor_ref=review["actor"]["handle"], reason=reason,
+                               frozen=frozen, tenant_id=tenant_id)
+                    episode = recorded_episode(cur, review=review,
+                        before_seq=before_seq, before_row=before_row)
+                posture = read_send_posture(conn, tenant_id=tenant_id)
+                if (posture.frozen_for_campus != frozen
+                        or posture.frozen_globally != review["current"]["frozen_globally"]
+                        or posture.sends_open != review["proposal"]["sends_open"]):
+                    raise RuntimeError("The campus send result could not be verified.")
+                return {"format": "campus-send-result/v1", "act": review["act"],
+                        "target": review["target"], "episode": episode,
+                        "posture": posture.model_dump(mode="json")}
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except psycopg.errors.RaiseException as exc:
+        raise HTTPException(status_code=409,
+            detail=str(exc).split("\nCONTEXT:")[0].strip()) from None
+
+
+@router.post("/send-posture/freeze-review")
+def console_review_freeze(
+    body: FreezeReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _move_switch(frozen=True, body=body, operator=operator,
+                        session_cookie=session_cookie, confirm=False)
+
+
+@router.post("/send-posture/freeze/lift-review")
+def console_review_lift(
+    body: FreezeReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _move_switch(frozen=False, body=body, operator=operator,
+                        session_cookie=session_cookie, confirm=False)
+
+
+@router.post("/send-posture/freeze")
+def console_throw_freeze(
+    body: FreezeIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _move_switch(frozen=True, body=body, operator=operator,
+                        session_cookie=session_cookie, confirm=True)
+
+
+@router.post("/send-posture/freeze/lift")
+def console_lift_freeze(
+    body: FreezeIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _move_switch(frozen=False, body=body, operator=operator,
+                        session_cookie=session_cookie, confirm=True)
+
+
+# ── THE CONFESSION'S TWO HUMAN ACTS (C2-1's "missing organ routes") ──────────
+#: The last-inch task's flat miss, one class over: these two routes point at a
+#: SEALED EVENT, and a refusal that told a witnessed seat "that event exists
+#: but is not a correction" from "that event is not on this card" would let one
+#: campus's seat walk another campus's chain by id. One sentence, three causes.
+_FLAT_MISS_CORRECTION = (
+    "no sealed correction is readable for that id on that card from this "
+    "seat — it may not exist, may belong to another campus, may not be a "
+    "correction, or may still be staged and unfolded. This refusal does not "
+    "say which, deliberately.")
+
+
+class CorrectionIn(BaseModel):
+    """The correction body — the harm, the reason, and what it corrects.
+
+    **THE HUMAN WHO ANSWERS FOR IT IS NOT HERE AND CANNOT BE** — the fifth
+    time this file states it (`WithdrawIn`, `ApproveIn`, `ResolveIn`,
+    `FreezeIn`) and the time the record depends on it most. `issue_correction`
+    seals `_actor: {"type": "human", "ref": actor_ref}` into the chain, and
+    that sealed name is later READ BACK OUT by `authorize_confession_send` and
+    used as the confession's APPROVER. A caller-supplied string here would
+    therefore not merely mis-attribute a correction; it would let anyone
+    approve a send to named people under a name they chose. The body that even
+    TRIES it is refused (`extra="forbid"` → 422).
+
+    `harmed_recipients` is what makes this a CONFESSION rather than a typo
+    fix, and it is the one field a machine may never compute: §5.6's own words
+    are that the harmed set is *"a HUMAN's answer to 'who did we harm?'"*.
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+    corrects_event_id: uuid.UUID
+    corrects_notice_id: uuid.UUID | None = None
+    harmed_recipients: list[str] = Field(default_factory=list, max_length=500)
+
+
+@router.post("/cards/{card_id}/corrections")
+def console_issue_correction(
+    card_id: uuid.UUID, body: CorrectionIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN SAYS OUR GUIDANCE HARMED THESE PEOPLE.**
+
+    Piece B of §5.6's confession machinery had no door: `issue_correction`
+    has never had a production caller, so the gravest sentence this
+    institution can say about itself could only be said from a python shell.
+    This is that door, and it is behind the same guard as every other act on
+    this router.
+
+    **IT STAGES; IT DOES NOT SEAL.** `issue_correction` writes to
+    `event_staging`, and a staged correction is *"not yet a naming anyone can
+    verify"* (`confession.py`'s own refusal). The heartbeat
+    (`packages/spine/worker.py`) folds it into the hash chain on its next
+    beat, and only then can the confession below be authorized against it.
+    That gap is deliberate and it is the loop working: the human names the
+    harm, the machine seals the naming, the human then chooses how long the
+    apology stands.
+
+    **THE CORRECTION IS APPENDED — THE RECORD IS NEVER REWRITTEN.** The event
+    it corrects is untouched; `corrects_event_id` is how the tie shows.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * a body naming an actor → 422 (`extra="forbid"`);
+      * a blank/whitespace reason → 422 (a correction states why);
+      * harmed refs that are all blank → 422, refused HERE as well as in the
+        act, because a caller who named harmed people and handed empty
+        strings must never silently declass a harm_correction to a routine
+        one;
+      * an event or notice that is not on this card, in this campus → 404,
+        FLAT. **The 404/409 boundary is structural, not a string match:**
+        after the three edge refusals above, the only `ValueError` arms left
+        in `issue_correction` are its two existence checks (read the
+        function — the anonymous-actor arm is unreachable behind
+        `require_operator`, and the blank-reason and empty-harmed arms are
+        refused above). So this route does not have to guess which sentence
+        it caught.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail="a correction states why the record is being corrected — "
+                   "an institution correcting itself with no account of what "
+                   "it got wrong has corrected nothing")
+    named = [h for h in body.harmed_recipients if has_visible_character(h)]
+    if body.harmed_recipients and not named:
+        raise HTTPException(
+            status_code=422,
+            detail="harmed people were named and every ref is blank — a "
+                   "confession must know who it is owed to, and a blank name "
+                   "would quietly turn it into an ordinary correction")
+    with _conn() as conn:
+        try:
+            harm = issue_correction(
+                conn, tenant_id=tenant_id, card_id=str(card_id),
+                corrects_event_id=str(body.corrects_event_id),
+                corrects_notice_id=(str(body.corrects_notice_id)
+                                    if body.corrects_notice_id else None),
+                reason=body.reason, actor_ref=operator.handle,
+                harmed_recipients=named)
+        except ValueError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_CORRECTION) from None
+    # The witnessed name rides back so the surface can say who answered for
+    # this without re-asking — the server's own answer, never the client's
+    # claim. `harm_correction` tells the operator whether what they just
+    # staged obliges a confession.
+    return {"staged": True, "harm_correction": harm,
+            "issued_by": operator.handle}
+
+
+class ConfessIn(BaseModel):
+    """The confession body — the correction it flies for, and its EXPIRY.
+
+    **THERE IS NO REASON FIELD, AND THAT IS THE LAW RATHER THAN AN OMISSION.**
+    C1b records the correction's own sealed `reason` as the approval's reason:
+    the human already said why, in the act that named the harm, and a second
+    free-text box here would let a different sentence ride under that
+    signature.
+
+    **THERE IS NO APPROVER FIELD EITHER, AND FOR A STRONGER REASON THAN ITS
+    SIBLINGS.** On every other acting route the name comes from the session.
+    Here it comes from the SEALED EVENT — `authorize_confession_send` reads
+    the correction's `actor_ref` out of the chain and hands it to C1b, because
+    *"a confession's authority is the person who NAMED the harm"* and *"no
+    fresh sign-off is invented"*. So this route cannot name an approver even
+    from its own session, and it does not try.
+
+    **THE EXPIRY IS REQUIRED AND HAS NO DEFAULT — MEASURED, NOT CHOSEN.**
+    `authorize_confession_send`: canon names no confession window, so the act
+    takes it as a required argument and invents nothing. This edge inherits
+    that exactly, and adds the one refusal an edge owes: an expiry in the past
+    is a notice that is over before it flies.
+    """
+    model_config = ConfigDict(extra="forbid")
+    correction_event_id: uuid.UUID
+    expiry: datetime
+
+
+@router.post("/cards/{card_id}/confessions")
+def console_authorize_confession(
+    card_id: uuid.UUID, body: ConfessIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE APOLOGY IS AUTHORIZED — C1a·C1b·C1c through one door.**
+
+    The rehearsal's organ table has read *"⑥ confession — SEAM, no route
+    exists"* since it was written. This is that route: it seals the harmed
+    people into an audience against the exact guidance that harmed them
+    (C1a), binds the correction's own human as the approver (C1b), seats the
+    §5.6 expiry and arms §5.7's rail (C1c). The heartbeat then drives the
+    wire — through the SAME fence, which is where R1 (frontier council) bites:
+    **a harm_correction never transmits through a live STOP**, and the
+    suppressed person's obligation opens a restore-reach task for a named
+    human to carry by hand.
+
+    **THE HUMAN WHO POSTS THIS IS NOT NECESSARILY THE HUMAN WHO SIGNS IT, AND
+    THE ASYMMETRY IS THE RULED LAW RATHER THAN A HOLE I LEFT.** The approver
+    is the correction's actor, off the chain. This seat chooses the EXPIRY —
+    §5.6's third triad leg — and nothing else. Whether one operator may seat
+    the clock on a colleague's confession is a question canon does not answer
+    and this route does not decide: it is **flagged §11-A39** rather than
+    settled by a rule I invented. What is NOT in doubt is the one that matters: no
+    caller, witnessed or not, can put a name on a confession.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * a body naming an approver or a reason → 422 (`extra="forbid"`);
+      * an expiry that is not in the future → 422 (an apology that is over
+        before it is sent);
+      * a correction id that is not a FOLDED `correction.issued` on this card
+        in this campus → 404, FLAT (`_FLAT_MISS_CORRECTION`), asked of the
+        database HERE for the reason `console_approve_notice` documents: the
+        act raises `ValueError` for every refusal, so a route that inferred
+        the miss from the sentence would make the 404/409 boundary a property
+        of prose somebody might reword;
+      * everything else the act refuses → 409 carrying its own sentence: this
+        correction has ALREADY been confessed (0087's structural key, naming
+        every notice on the card that carries it), a live send-freeze (canon
+        requires a two-person ceremony there and it is unbuilt), an urgency
+        below canon's safety floor, a correction naming nobody harmed or no
+        corrected notice, or a harmed member with no resolvable membership.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if body.expiry <= datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=422,
+            detail="a confession's expiry is when this apology stops being "
+                   "in effect, and it cannot already have passed — §5.6's "
+                   "third triad leg is a promise about the future")
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            # THE MISS IS ASKED, NOT INFERRED — and the predicate is the
+            # act's own three legs (a sealed event, on this card, in this
+            # tenant, that is a `correction.issued`). A staged-but-unfolded
+            # correction is absent from `spine.events` and lands here as the
+            # same flat 404, which is the true answer: it is not yet a naming
+            # anyone can verify.
+            cur.execute(
+                "SELECT 1 FROM spine.events WHERE tenant_id = %s "
+                "AND event_id = %s AND card_id = %s "
+                "AND literal = 'correction.issued'",
+                (tenant_id, str(body.correction_event_id), str(card_id)))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS_CORRECTION)
+        try:
+            notice_id = authorize_confession_send(
+                conn, tenant_id=tenant_id, card_id=str(card_id),
+                correction_event_id=str(body.correction_event_id),
+                expiry=body.expiry)
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+        with conn.cursor() as cur:
+            # WHO IT FLIES UNDER, read from the record rather than assumed.
+            # The seat that posted this must not be able to read its own
+            # handle back and believe it signed the apology.
+            cur.execute(
+                "SELECT a.approver_ref FROM spine.notices n "
+                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+                "  AND a.approval_id = n.approval_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (tenant_id, notice_id))
+            approved_by = cur.fetchone()[0]
+    return {"notice_id": notice_id, "state": "approved",
+            "approved_by": approved_by, "authorized_by": operator.handle}
+
+
+# ── THE DISPATCHER LANE — one lane, both organs (founder, 2026-08-29) ────────
+#
+# **THE RULING, VERBATIM SHAPE:** *"one lane, both organs — open escalations'
+# pages and assignments in the Escalations grammar, the seat's name on every
+# act (acknowledge page · assign · acknowledge assignment); locked in the
+# same breath."* This closes the loudest half-handshake in the record:
+# `paging.acknowledge_page` and `assign/store.py`'s `assign_card`/
+# `acknowledge` had ZERO production callers — the on-call could be paged and
+# had no door to answer through; §5.4's dispatcher could be named by the
+# canon and had no seat to assign from — and the pages ledger rendered
+# nowhere. One gated read and three gated acts, the R4a mold exactly.
+
+
+@router.get("/dispatch", response_model=OpenDispatch)
+def console_dispatch(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> OpenDispatch:
+    """THE DISPATCHER LANE'S READ — the unanswered pages and the
+    unacknowledged assignments, together (`console/dispatch_read.py`).
+
+    **BEHIND `require_operator`, and for a reason ONE STEP from R3's.** This
+    read serves NO member data — a page is content-minimal by 0120's law and
+    every ref on it is STAFF — so the person-naming precedent does not bind
+    it. What binds it is the lane's own shape: its three acts below are gated
+    (every act on this router is), the read exists to put those acts under a
+    hand, and a signed-out browser offered the queue of buttons it cannot
+    press would be a walk nobody could be held to (DON'T 11), one layer up.
+    The seat that answers is the seat that sees: a witnessed seat gets the
+    lists or nothing.
+
+    Seat-scoped like `/escalations` — no id in the path, and **no flat
+    404**: both lists empty is §7.1's calm best-state (every page answered,
+    every assignment acknowledged), a truthful answer, not a missing record.
+    `operator` is bound for the gate alone: a read records nobody.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return open_dispatch(conn, tenant_id=tenant_id)
+
+
+class AckReviewIn(BaseModel):
+    """Acknowledge review carries no reason and accepts no asserted identity."""
+    model_config = ConfigDict(extra="forbid")
+
+
+class AckIn(AckReviewIn):
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class AssignReviewIn(BaseModel):
+    """Existing proposal bounds, with exact integer wire values."""
+    model_config = ConfigDict(extra="forbid")
+    assignee_ref: str = Field(min_length=1, max_length=64)
+    ack_minutes: int = Field(strict=True, gt=0, le=525600)
+
+    @field_validator("assignee_ref")
+    @classmethod
+    def _a_seat_is_a_name(cls, v: str) -> str:
+        if not re.fullmatch(r"[!-~]{1,64}", v):
+            raise ValueError(
+                "an assignee ref is a machine-facing seat name — printable "
+                "ASCII, no spaces, at most 64 characters (0049's own CHECK, "
+                "refused here first, with words)")
+        return v
+
+
+class AssignIn(AssignReviewIn):
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class ReassignReviewIn(AssignReviewIn):
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+class ReassignIn(ReassignReviewIn):
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class OnBehalfReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+class OnBehalfIn(OnBehalfReviewIn):
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def _dispatch_review_or_act(target_id, body, operator, session_cookie, act, *, confirm):
+    """The reviewed snapshot and existing store share one transaction.
+
+    A final HTTP body always requires a commitment. Internal assignment/page
+    callers retain their existing signatures and semantics. Relative minutes
+    begin at the actual assignment instant after input-lock waits.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    proposal = body.model_dump(exclude={"review_commitment"})
+    if act in ("on_behalf", "reassign") and not has_visible_character(proposal["reason"]):
+        detail = (
+            "a reassignment carries its typed reason — the old assignee's closure "
+            "is part of the record, and a closure nobody can explain is one nobody "
+            "can answer for" if act == "reassign" else
+            "closing an ack on a colleague's behalf carries its reason — it ends "
+            "another person's clock, and the absent assignee deserves a record "
+            "of why somebody answered for them")
+        raise HTTPException(status_code=422, detail=detail)
+    try:
+        with tenant_connection(tenant_id) as conn:
+            try:
+                with conn.cursor() as cur:
+                    reviewed = locked_dispatch_review(
+                        cur, tenant_id=tenant_id, target_id=str(target_id), act=act,
+                        actor=_whoami(operator).model_dump(), proposal=proposal,
+                        review_key=_session_secret(),
+                        reauthorize=lambda: (
+                            _whoami(_require_operator_in_transaction(conn, session_cookie)).model_dump(),
+                            _session_secret()))
+                    if not confirm:
+                        return reviewed
+                    verify_dispatch_review(reviewed, body.review_commitment)
+                    actor = reviewed["actor"]["handle"]
+                    if act == "page_ack":
+                        acknowledge_page(conn, tenant_id=tenant_id,
+                                         page_id=str(target_id), actor_ref=actor)
+                        return {"page_id": str(target_id), "acknowledged_by": actor}
+                    card_id = reviewed["target"]["card"]["card_id"]
+                    now = datetime.now(timezone.utc)
+                    if act == "assignment_ack":
+                        acknowledge_assignment(conn, tenant_id=tenant_id,
+                                               card_id=card_id, now=now)
+                        return {"assignment_id": str(target_id),
+                                "state": "assignee_acknowledged", "acknowledged_by": actor}
+                    if act == "on_behalf":
+                        closed_for = acknowledge_on_behalf(conn, tenant_id=tenant_id,
+                            card_id=card_id, by=actor, reason=proposal["reason"], now=now)
+                        return {"assignment_id": str(target_id), "state": "assignee_acknowledged",
+                                "acknowledged_by": actor, "on_behalf_of": closed_for}
+                    deadline = now + timedelta(minutes=proposal["ack_minutes"])
+                    if act == "assign":
+                        assignment = assign_card(conn, tenant_id=tenant_id, card_id=card_id,
+                            assignee_ref=proposal["assignee_ref"], assigned_by=actor,
+                            ack_deadline=deadline, now=now)
+                        return {"assignment_id": assignment, "assigned_by": actor}
+                    assignment = reassign(conn, tenant_id=tenant_id, card_id=card_id,
+                        new_assignee_ref=proposal["assignee_ref"], by=actor,
+                        reason=proposal["reason"], ack_deadline=deadline, now=now)
+                    return {"assignment_id": assignment, "reassigned_by": actor}
+            except (LookupError, PermissionError, ValueError):
+                # Target refusals may follow a lock wait before the normal
+                # callback. Validate the session before returning those details.
+                _require_operator_in_transaction(conn, session_cookie)
+                raise
+    except LookupError as e:
+        detail = {"page": _FLAT_MISS_PAGE, "assignment": _FLAT_MISS_ASSIGNMENT,
+                  "card": _FLAT_MISS}[str(e)]
+        raise HTTPException(status_code=404, detail=detail) from None
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from None
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+@router.post("/pages/{page_id}/acknowledge-review")
+def console_review_acknowledge_page(
+    page_id: uuid.UUID, body: AckReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _dispatch_review_or_act(page_id, body, operator, session_cookie,
+                                   "page_ack", confirm=False)
+
+
+@router.post("/pages/{page_id}/acknowledge")
+def console_acknowledge_page(
+    page_id: uuid.UUID, body: AckIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _dispatch_review_or_act(page_id, body, operator, session_cookie,
+                                   "page_ack", confirm=True)
+
+
+@router.post("/cards/{card_id}/assign-review")
+def console_review_assign_card(
+    card_id: uuid.UUID, body: AssignReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _dispatch_review_or_act(card_id, body, operator, session_cookie,
+                                   "assign", confirm=False)
+
+
+@router.post("/cards/{card_id}/assign")
+def console_assign_card(
+    card_id: uuid.UUID, body: AssignIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _dispatch_review_or_act(card_id, body, operator, session_cookie,
+                                   "assign", confirm=True)
+
+
+@router.post("/assignments/{assignment_id}/acknowledge-review")
+def console_review_acknowledge_assignment(
+    assignment_id: uuid.UUID, body: AckReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
+                                   "assignment_ack", confirm=False)
+
+
+@router.post("/assignments/{assignment_id}/acknowledge")
+def console_acknowledge_assignment(
+    assignment_id: uuid.UUID, body: AckIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
+                                   "assignment_ack", confirm=True)
+
+
+@router.post("/assignments/{assignment_id}/reassign-review")
+def console_review_reassign_assignment(
+    assignment_id: uuid.UUID, body: ReassignReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
+                                   "reassign", confirm=False)
+
+
+@router.post("/assignments/{assignment_id}/reassign")
+def console_reassign_assignment(
+    assignment_id: uuid.UUID, body: ReassignIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
+                                   "reassign", confirm=True)
+
+
+@router.post("/assignments/{assignment_id}/acknowledge-on-behalf-review")
+def console_review_acknowledge_on_behalf(
+    assignment_id: uuid.UUID, body: OnBehalfReviewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
+                                   "on_behalf", confirm=False)
+
+
+@router.post("/assignments/{assignment_id}/acknowledge-on-behalf")
+def console_acknowledge_on_behalf(
+    assignment_id: uuid.UUID, body: OnBehalfIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict:
+    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
+                                   "on_behalf", confirm=True)
+
+
+class AttestIn(BaseModel):
+    """The attestation body — the act's facts and NOTHING else.
+
+    **THE ATTESTOR IS NOT HERE AND CANNOT BE** (`extra="forbid"` → 422, the
+    family's law): the name on the seal is the session's witnessed
+    operator, and a body that could name one would let a cookie-holder
+    vouch for finished work in a colleague's name — the F5 harm, on the
+    one seal that ends a card's work. `reason_code` is one of the six
+    ratified codes the STORE reads from `spine.verification_params` (a
+    code outside them → 409 in the store's sentence, naming the six).
+    `evidence` is the operator's typed line, held to the `ResolveIn`
+    family's plain-line edge and sealed as typed. `override_reason` is
+    REQUIRED by the store when the map verifies the card's leaf by a
+    person-facing class (attesting it is a recorded WEAKENING, D-058) and
+    REFUSED when the map already attests it; this edge only keeps it one
+    plain line.
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason_code: str = Field(min_length=1, max_length=64)
+    evidence: str = Field(min_length=1, max_length=2000)
+    override_reason: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("evidence", "override_reason")
+    @classmethod
+    def _plain(cls, v):
+        return v if v is None else _a_reason_is_one_plain_line(v)
+
+
+@router.post("/cards/{card_id}/attest-verification")
+def console_attest_verification(
+    card_id: uuid.UUID, body: AttestIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED OPERATOR ATTESTS THE WORK, AND THE CARD REACHES
+    `verified_resolved` FOR THE FIRST TIME** (§5.4's verification FLOOR;
+    arc 4a of the back half, 2026-09-02). `packages/spine/verification.py::
+    attest_verification` is the store — the first reader of the founder's
+    ratified verification map (0005, D-058) and the first producer of any
+    `verification.*` word — and this is its door.
+
+    ONE transaction, card lock FOR UPDATE first: the reason code is checked
+    against the six `verification_params` rows (data, never a Python set),
+    the card's ratified leaf is read off its chain and its class off the
+    map, `verification.class_selected` seals `{class, leaf, reason_code,
+    evidence, actor}` — plus `{old, new, actor, reason, evidence}` when the
+    map's class was a person-facing one and this act WEAKENS it to the
+    floor, which the store refuses without the operator's typed
+    `override_reason` — and the statespec's own engine moves
+    `work_done → verified_resolved`, sealing `verification.confirmed`.
+
+    **WHAT THIS DOOR DOES NOT KNOW, said at the store at length:** whether
+    a person COULD have been asked. §5.4's *never the default where a
+    person can be asked* waits on the ride-back and sample sends (arcs
+    4b/4c; F-009 on the founder's desk). The reason code carries the why;
+    the weakening is recorded; nothing here pretends to a reachability
+    fact it cannot read.
+
+    The refusals: no session → 401; a body naming the attestor, missing a
+    fact, or carrying a control character → 422 at the model; an invisible
+    evidence line or override reason → 422 beneath it, with words; a card
+    this seat cannot see → 404 FLAT (`_FLAT_MISS`); everything the store
+    refuses → 409 carrying its own sentence — a card not at
+    `('active', 'work_done')`, a reason code outside the six, `unknown` or
+    an unratified leaf, a weakening with no override reason, an override
+    reason where the map's class is already the floor.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.evidence):
+        raise HTTPException(
+            status_code=422,
+            detail=("an attestation carries its evidence — what was tested, "
+                    "how, and what was observed; a line nobody can see is "
+                    "the paperwork §5.4 says never mints verified_resolved"))
+    if (body.override_reason is not None
+            and not has_visible_character(body.override_reason)):
+        raise HTTPException(
+            status_code=422,
+            detail=("an override reason, when given, is a line a person can "
+                    "read — it is the record of why a person-facing class "
+                    "was weakened to the floor"))
+    with _conn() as conn:
+        try:
+            return attest_verification(
+                conn, tenant_id=tenant_id, card_id=str(card_id),
+                actor_ref=operator.handle, reason_code=body.reason_code,
+                evidence=body.evidence,
+                override_reason=body.override_reason)
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS) from None
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None

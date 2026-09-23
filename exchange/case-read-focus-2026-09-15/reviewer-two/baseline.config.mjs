@@ -1,0 +1,3 @@
+import {defineConfig} from "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/dist/config.js"
+import react from "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/@vitejs/plugin-react/dist/index.js"
+export default defineConfig({root:"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-two/baseline/web",cacheDir:"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-two/baseline-cache",plugins:[react()],test:{environment:"jsdom",globals:true,css:true,include:["src/console/IndependentCaseReadFocus.test.tsx"],reporters:["verbose"]}})

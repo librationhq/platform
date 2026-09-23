@@ -1,0 +1,8 @@
+test_deleted_report_identity_cannot_be_reborn (packages.spine.tests.test_report_origin.ReportOrigin.test_deleted_report_identity_cannot_be_reborn) ... ok
+test_missing_source_reference_cannot_acquire_a_later_report (packages.spine.tests.test_report_origin.ReportOrigin.test_missing_source_reference_cannot_acquire_a_later_report) ... ok
+test_repoint_after_actual_shred_remains_withheld (packages.spine.tests.test_report_origin.ReportOrigin.test_repoint_after_actual_shred_remains_withheld) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.145s
+
+OK

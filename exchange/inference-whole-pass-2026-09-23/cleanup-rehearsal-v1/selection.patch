@@ -1,0 +1,47 @@
+--- exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v4/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/cleanup-rehearsal-v1/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED first28 whole-worker/cleanup qualification with an outer profile guard."""
++"""DISABLED exact14 cleanup qualification with unchanged outer profile guard."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '39d23a1a5ab29f2d532cd1f3307eb809789fbb3c2c647b4f518500cc4f251329'
++SELECTION_SHA = 'e60cc2a17d6067374d659ee0c6de395b612ad3515a358fdaecbe0fcd8e91696d'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -74,7 +74,8 @@
+         '015cb243f027bd177fae532e11388edfc7727be8886228c2e62b819330501efc'))
+     products = product_basis['selected_product_modules']
+     extras = {'ratification_fixture_v3','inference_ordered_wire',
+-        'inference_whole_pass_contracts','inference_whole_pass_wire','inference_whole_cleanup_contracts'}
++        'inference_whole_pass_contracts','inference_whole_pass_wire','inference_whole_cleanup_contracts',
++        'inference_whole_remaining_cleanup_contracts'}
+     sql_map = prep['schema_setup']
+     fixture = next(item for item in sql_map if item['path'] ==
+         'exchange/inference-whole-pass-2026-09-23/tests/fixture.sql')
+@@ -91,15 +92,15 @@
+             or hashlib.sha256(json.dumps(prep['required_selected_modules'],sort_keys=True,separators=(',',':')).encode()).hexdigest() != prep['module_inventory_sha256']):
+         raise RuntimeError('The exact whole-worker sources or SQL composition differ.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 81 or len(sql) != 160 or prep['module_count'] != 81
+-            or prep['schema_count'] != 160 or len(prep['test_ids']) != 28 or prep['method_count'] != 28
+-            or len(set(prep['test_ids'])) != 28
++    if (len(imports) != 82 or len(sql) != 160 or prep['module_count'] != 82
++            or prep['schema_count'] != 160 or len(prep['test_ids']) != 14 or prep['method_count'] != 14
++            or len(set(prep['test_ids'])) != 14
+             or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+             or selection['test_module'] != 'inference_whole_pass_contracts'
+-            or selection['test_modules'] != ['inference_whole_pass_contracts','inference_whole_cleanup_contracts']
++            or selection['test_modules'] != ['inference_whole_cleanup_contracts','inference_whole_remaining_cleanup_contracts']
+             or selection['port'] != prep['configuration']['port'] or selection['port'] != 9878
+             or selection['expected_sql_count'] != 160
+             or selection['http_port'] != 9890 or selection['relay_port'] != 9891

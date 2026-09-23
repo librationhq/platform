@@ -1,0 +1,11 @@
+# Committed-state storage slice
+
+2026-09-15. Delegated report-only T0/off-cliff preparation. Eventual schema and authority-path enactment remains reserved. Exact source base: the reviewed 31-file Holds composition, patch `88a5499af1e7a40be362a5c919051c22b7da0f2fe715ebdb2373fa9338a0a6d8`.
+
+Implement a deferred, invoker-rights, ALWAYS-triggered database validator over current card/audience/notice rows. I1 applies on every base. I5 applies to resolved, closed_unverified, closed_not_campus and merged and uses the existing stale_pending flag. I6 applies only to active. Existing local CHECKs remain. No WHEN eligibility filter may discard an event that becomes relevant later. The parent NO KEY UPDATE lock precedes a separate final-state statement; READ COMMITTED is required. Both old/new identities are checked for relocated children. A supported multicard caller must lock its complete set in UUID order before writes; arbitrary unsorted SQL is not promised deadlock-free.
+
+Acquire the same parent lock and bind its actual scalar state before final authentication in Holds discharge/notice-ending and notice approval/refusal review. Keep the already stronger stale/Dispatch card locks. No public review-wire expansion is intended. Test visibility as postgres and spine_app; reject missing/mismatched parent/context rather than treating hidden sets as empty. Migration preflight excludes concurrent writers and aborts on existing violations without repairing history.
+
+Tests precede runtime implementation. Use only the assigned 4289 owned fixture, loopback port 9790, existing PostgreSQL18 image, no pull, bounded resources, labels checked before cleanup. Retain red and green output. No full oracle or deployment verdict.
+
+Coupled dependencies remain explicit: actual-state axis preservation in route/apply; exact correction source/ended-obligation anchor and harmed snapshot; merged survivor mapping; supported terminal performers; actual task/flag reconciliation; legacy reconciliation. This slice cannot be called a deployable complete terminal workflow while these remain unresolved. In particular, no reopened exemption or fabricated served status will make the current fresh-unserved correction constructor pass I1.

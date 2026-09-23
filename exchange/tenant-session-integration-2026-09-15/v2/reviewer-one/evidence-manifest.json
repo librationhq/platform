@@ -1,0 +1,27 @@
+{
+  "status": "Frozen independent review ONE of exact v2; bounded technical approval, no landing/full-platform claim",
+  "report_sha256": "02b1fadffec723601ec3916c595e1c887cab9accd789137ef54564abfc19b6a5",
+  "files": {
+    "REPORT.md": "02b1fadffec723601ec3916c595e1c887cab9accd789137ef54564abfc19b6a5",
+    "maker-evidence-verification.json": "a589ff6e765c89904760a2b12527844b27ef776e86816e4fb8876273e88e04d0",
+    "method-comparison.json": "3290d036dd9e655be5d933ae746f5ddf929e610923766e252082e5e3782e8f86",
+    "old-discovery.json": "46544341f8fdb82b8e43b21584d7d64bf224ea7c42286c4653f2ead52637e69b",
+    "old-discovery.py": "c112b644dd627ebf140596e76a6c44da0cce07e189abb6d56f34777e329c03e0",
+    "pg01/historical-inputs.json": "5553857506b20e84eab99235bf31d3f9669ff13436b8a0bffa734f75fcaf1601",
+    "pg01/inputs.json": "61a3a4ebac05495ac42194d7f59dd81e44b6d25ba6d169a221d6aee10b3f1aa5",
+    "pg01/results.json": "ccea2efebbca97e4c5c3516d9624ac04c1560b22b15b1220282856467b8aa36e",
+    "pg01/run.py": "e738b107f6c1c621792e46b59eb2e4c1ce1f0b40b2f7be0bf374f2a567d88bd9",
+    "pg01/run_env.py": "a6d7a1f22ee0eaaad7446ed605a9d018084129f95b905ee1527d7f8d571f342c",
+    "pg01/runtime-sources.json": "bd24e23953c45d210492a8e3a85f98dea803403875588b2772897533b6ef0e7c",
+    "pg01/tests.txt": "f8de752163132548552436fcf9d351e2f0a2041a53ca9257724286aea4c61f8f",
+    "run.py": "e738b107f6c1c621792e46b59eb2e4c1ce1f0b40b2f7be0bf374f2a567d88bd9",
+    "run_env.py": "a6d7a1f22ee0eaaad7446ed605a9d018084129f95b905ee1527d7f8d571f342c",
+    "runtime-anchors.json": "fbff8584eb6f09c80a23c58c315228e44018a86ac1038fea4cee74337c0a5883",
+    "source-verification.json": "9265c77eded2c96e8ee01a92b7faceaed0bd72430705829af0059cdcbb3a9789",
+    "structural-final.json": "21c46f77ae9aea0e03685fa4d15f7c3068e12c709df1e99e9916e6a78e2590a6",
+    "structural-final.py": "6fea0c152d262101c9f3dcc0a6b9fd1077fb65a32f70f5792deff1151fd7139a",
+    "structural.json": "01f79ebb4dd16bf84b8c82cce9fb3437e7b8128c33a36a7c8899e2877b40dc63",
+    "structural_probe.py": "05a50ac4dc0eeb073fe3890d5c3c64dcd26525c4c56ff25d09353eabd4fb71e4",
+    "verify.py": "ac3ebd7f24d1b5d3a2f51a8453d7ea1b8abe3e7d6179aeeca94abfa32ba0ad9f"
+  }
+}

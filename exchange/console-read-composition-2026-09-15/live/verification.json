@@ -1,0 +1,45 @@
+{
+  "status": "bounded supported native read/focus composition verified; reserved enactment and broader limitations remain",
+  "client_sources": 61,
+  "server_sources": 31,
+  "runtime_schema_candidate_inputs": 314,
+  "actual_reads": 30,
+  "held_reads": 5,
+  "product_posts": [
+    {
+      "method": "POST",
+      "path": "/api/console/session/login",
+      "status": 200
+    }
+  ],
+  "count_delta": "all eight counts unchanged",
+  "reviews": {
+    "exchange/console-read-failure-2026-09-15/reviewer-one/independent-review.md": "f26b399368418da17d3f3afc3e67c6eba15d63b84719885e3e60d16a276e4f69",
+    "exchange/console-read-failure-2026-09-15/reviewer-two/independent-review.md": "499331e8216baf3a4644bbf059a0358c1fb01c25da295511c656a0d4337b0480",
+    "exchange/case-read-focus-2026-09-15/reviewer-one/independent-review.md": "21005ee79f9223d53fc6842d47b7757d44569f7324635266490d2f19a2666826",
+    "exchange/case-read-focus-2026-09-15/reviewer-two/independent-review.md": "48908cf73bd2b8bf21acb57c5e9f9f61fe12625ec2dbcfa09e5e4237460d1a18"
+  },
+  "api_exit": 0,
+  "vite_exit": 130,
+  "browser_tab_closed": 17,
+  "cleanup": "owned database absent",
+  "evidence": {
+    "README.md": "844556ca087ece1c36718d7d32a54dc49c9fbb795f6aa30cdad6f5456d7179ae",
+    "verify.py": "6800203cea2237eaf21266b145d44879b815aad32c089dde5aac89c3a76da074",
+    "server.py": "03ed34eb3353bb715aa358487d6f1467a821f93d30448b0943ff3eb1553579fc",
+    "control.py": "f43421c1c463b1b6e2bbbb004399e91d030be5451cd4586478400024f9a93db0",
+    "harness-inputs.json": "201627ee9b5b34d802f8a69e6d44db8c6e9eaf55ef3e06308f39d1337229b8f4",
+    "live-main.tsx": "f6a1ea42dced5fea0d47b8dd192784ccece067ff52a29d9e48af8bac446ba05c",
+    "live.html": "6384012343ac187b772ce1d8db458aa4d2abe7612952668dff06a183c256a404",
+    "vite.config.mjs": "4538c1c03270459455edf34a89229ad69676c3316126b6aaa925bd324cd9b175",
+    "server-log.txt": "f311f1832054ceb25853ae3209c88af89c8774aacc1dead465a10a07110b3c61",
+    "vite-log.txt": "5484779b8950133ea8ec4bff6549bb688f53c14034b97aad28195309537d7de8",
+    "seed.json": "1133f3e645d25d762770278cad19bdddf95baef2aa9066c9c6dc43d15b363d9f",
+    "final-database-counts.json": "cbf6803875a166de2acd0f3e27aa7d51f18a088f95ddb9778908cd7bad1bb474",
+    "runtime-bindings.json": "4c56cb203878e20989c39fc8e28a33278895f5d0923582d83f9c049bd2b308a7",
+    "actual-reads.jsonl": "e89ef11dbeb10ade8814cb31d0dea01e0ac1e2bfe1cf743cab206f0d6c960716",
+    "browser-reads.jsonl": "b56c97c693cef4278661eac3d74cc47ead4c6f586c08258957e87d451b79525c",
+    "requests.jsonl": "1e358c94d7598660396836d6078a85ef1c1679c3ee55a638786244f5aedb7e91",
+    "controls.jsonl": "65cec4c73cbf8a5aa6a0bc9bda88dacd4000b769641c531eaba43a02d553126b"
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "scope": "T0 off-cliff static metadata/instrument rebind; disabled; no independent approval",
+  "predecessor": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal/run_db.py",
+    "bytes": 21368,
+    "sha256": "0808b0cd230e3b8a52f8fbb4f2973c9ec05ee2bc94be372e90e82dfb2aebc346"
+  },
+  "predecessor_selection": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal/SELECTION.json",
+    "bytes": 42006,
+    "sha256": "b21c6540e7392ebd918fa99ccec9cfeb9c1e480735d7b81ff2eaab2e3ad5e6ed"
+  },
+  "predecessor_readiness": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal/READINESS.md",
+    "bytes": 9668,
+    "sha256": "ac9f9755dadad6c4e47d00bf8edd3b84b59e1272d7a87741c3bc91300fda1af0"
+  },
+  "preparation": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION-v2.json",
+    "bytes": 58579,
+    "sha256": "ab36a7d385b3a217efdefb8e1099a064b9fa8d6ede5f462aee83e7953aac5912"
+  },
+  "test_bindings": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/BINDINGS-v2.json",
+    "bytes": 3896,
+    "sha256": "2c56332deb6933ee7913809399470645637d31b64b8794230de294a14cb66e28"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal-v2/run_db.py",
+      "bytes": 21368,
+      "sha256": "e5363a811242d649a7d2ec75f963004618ac30c54d6d24fcbd51ab9b256b6ded"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal-v2/SELECTION.json",
+      "bytes": 43502,
+      "sha256": "bf9647696c3c15adb64e1884dbdc38933e61401409b499a0f69e1f709af3302e"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal-v2/rebinding.patch",
+      "bytes": 659,
+      "sha256": "6bba2eada1d51e1f33e7bc12b708b3271ad2458d2a22f347c95353b98b66310a"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal-v2/README.md",
+      "bytes": 3177,
+      "sha256": "1d2fe7cd5664ad997403ee56d50ccaf82b48b61f0e43d7d24197962a0084418a"
+    }
+  ],
+  "static_checks": {
+    "reference_occurrences_rehashed": 395,
+    "unique_paths": 213,
+    "drift": [],
+    "module_ASTs_parsed": 30,
+    "recorded_from_import_symbols_resolved": 106,
+    "changed_selected_module_names": [
+      "attempt_store_contracts"
+    ],
+    "changed_selected_SQL_indices": [
+      137
+    ],
+    "unchanged_dispatch_test_and_fixture": true,
+    "unchanged_all_runner_function_and_class_ASTs": true,
+    "runner_delta": "Only SELECTION_SHA constant",
+    "parent": {
+      "path": "exchange/inference-attempt-store-2026-09-19/rehearsal/parent-240.py",
+      "bytes": 9830,
+      "sha256": "aa84bfe168aba57c19037a4933b8d1517e7d9eead4e3640c8fe448c8755b9e13"
+    },
+    "module_count": 30,
+    "empty_package_count": 4,
+    "SQL_count": 140,
+    "test_count": 7,
+    "port": 9877,
+    "child_seconds": 240,
+    "parent_seconds": 360,
+    "execution_enabled": false,
+    "required_reviews": [],
+    "run01_absent": true,
+    "target_execution": false,
+    "SQL_execution": false
+  },
+  "readiness": "New successor review required; earlier conditional review is not an execution clearance."
+}

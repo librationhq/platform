@@ -1,0 +1,30 @@
+Fictional PG18; 127 migrations; Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]
+[
+  "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_declaration_withdrawal_that_wins_during_wait_is_withheld"
+]
+test_declaration_withdrawal_that_wins_during_wait_is_withheld (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_declaration_withdrawal_that_wins_during_wait_is_withheld) ... {"observed_blocked_backend": 981}
+FAIL
+
+======================================================================
+FAIL: test_declaration_withdrawal_that_wins_during_wait_is_withheld (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_declaration_withdrawal_that_wins_during_wait_is_withheld)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 216, in test_declaration_withdrawal_that_wins_during_wait_is_withheld
+    state,row=self.blocked_drive(item,lambda r:self.conn.execute('UPDATE spine.declared_dependencies SET revoked_at=now() WHERE dep_id=%s',(item[4],)))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py", line 129, in blocked_drive
+    self.assertEqual(state['adapter'].sent,[])
+AssertionError: Lists differ: ['4cc46247-18fe-4031-aebd-4fe1a5c9f078'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'4cc46247-18fe-4031-aebd-4fe1a5c9f078'
+
+- ['4cc46247-18fe-4031-aebd-4fe1a5c9f078']
++ []
+
+----------------------------------------------------------------------
+Ran 1 test in 16.130s
+
+FAILED (failures=1)
+{"run": 1, "success": false, "owned_worker_absent": true}

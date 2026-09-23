@@ -1,0 +1,66 @@
+{
+  "scope": "Maker static preparation; no target import/SQL/runtime",
+  "modules": 85,
+  "empty_packages": 11,
+  "SQL_inputs": 163,
+  "selected_methods": 6,
+  "all_other_test_ASTs_unchanged": true,
+  "only_test_changes": [
+    "METHODS",
+    "load_tests"
+  ],
+  "source08_all76_product_aliases_preserved": true,
+  "changed_aliases_vs_unit": [
+    "inference_attention_evidence"
+  ],
+  "added_aliases_vs_unit": [
+    "inference_observation_recovery",
+    "inference_publication_cleanup_contracts"
+  ],
+  "SQL_recipe_unchanged": true,
+  "internal_from_symbols": 465,
+  "relative_from_symbols": 2,
+  "resolution_basis": {
+    "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-preparation/SOURCE-TEST-REVIEW.md",
+    "bytes": 7469,
+    "sha256": "e373bc02eab9331225d16a8f224525ece89baf403ba3095b4fea218a97d97571"
+  },
+  "unchanged_launcher_functions": [
+    "snapshot",
+    "public_ca_observation",
+    "subject_modules",
+    "main"
+  ],
+  "changed_launcher_functions": [
+    "bindings",
+    "child"
+  ],
+  "parent_lifecycle": {
+    "path": "exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v1/parent-480.py",
+    "bytes": 9830,
+    "sha256": "710499bed126c8185849895ff115ddc99a9814a44b11ba4b5eaa8f65886461dc"
+  },
+  "forbidden_count": 36,
+  "guard_bounds": {
+    "ancestor_frames": 64,
+    "scope_violation_records": 64,
+    "assembly_entries": 6,
+    "cleanup_entries": 15,
+    "test_lifecycle_entries": 12
+  },
+  "cleanup_calls_by_method": {
+    "test_fresh_status_and_exact_type_validation_start_no_work": 3,
+    "test_busy_actual_sweep_keeps_its_connection_until_its_owner_closes": 2,
+    "test_failed_close_retains_exact_connection_then_retry_is_fresh": 2,
+    "test_actual_closed_connection_clears_custody_but_first_result_keeps_error": 2,
+    "test_original_caller_control_survives_secondary_close_control": 2,
+    "test_new_cleanup_control_propagates_exactly_and_mutex_is_released": 4
+  },
+  "network_connect": [
+    9878
+  ],
+  "network_bind": [],
+  "reference_occurrences": 540,
+  "distinct_paths": 285,
+  "execution_enabled": false
+}

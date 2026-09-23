@@ -1,0 +1,32 @@
+{
+  "executed": false,
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate10/tests/PREPARATION-v2.json",
+    "bytes": 49612,
+    "sha256": "cf2d72b46646d0d273f0256379ab4f5442f9ccac8992691d19c1db9d579898c0"
+  },
+  "selection": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate10/rehearsal-v1/SELECTION.json",
+    "bytes": 48313,
+    "sha256": "224e66a06947172b7157f6ba55f06322f325da738b7954e293758aa692c28967"
+  },
+  "runner": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate10/rehearsal-v1/run_db.py",
+    "bytes": 24345,
+    "sha256": "9074b5ef9d96be450f8048434ce44f40240e0dcdad7fec48dfc3d3ae19d34c1d"
+  },
+  "patch": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate10/rehearsal-v1/launcher.patch",
+    "bytes": 3875,
+    "sha256": "cefb7355c59f4eb61cd9c953bd3f9a37c740a3fba6125e2887857647e9764cf1"
+  },
+  "selected_test": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate10/tests/test_dispatch_sources_v1.py",
+    "bytes": 40050,
+    "sha256": "88c8bddeb03d8c5e2f2080612bef1441fddcf796bb50cc3e8157f6ccef435ab2"
+  },
+  "module_count": 30,
+  "sql_count": 140,
+  "test_count": 11,
+  "operational_change": "bindings rebind/count; child success requires11; all other operation ASTs unchanged"
+}

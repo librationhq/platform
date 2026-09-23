@@ -1,0 +1,81 @@
+{
+  "scope": "T0 off-cliff prospective T2 source composition only. Exact two module overrides for unchanged eighteen LivingLoop methods; separate focused four-test packet is not a prerequisite or substitute for those methods.",
+  "base_selection": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/SELECTION-v3.json",
+    "bytes": 10404,
+    "sha256": "0a1f6c6d420ffb7ac11e4f6859450f3228659b8980f882c62b7015e7f7f974a5"
+  },
+  "base_actual_parent": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run02/parent-results.json",
+    "bytes": 137778,
+    "sha256": "dbf38a140e4bf1eefc078a7c885e14383f132b1deccfb55b0ee3b70a6a8e5fe0"
+  },
+  "base_actual_errors": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run02/tests.txt",
+    "bytes": 62666,
+    "sha256": "245ac18a8ee5d89772d6b1773eb55b214d6c106a83fefac90594e54a81324577"
+  },
+  "product_predecessor": {
+    "path": "packages/spine/api/app.py",
+    "bytes": 70445,
+    "sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e"
+  },
+  "own_patch": {
+    "path": "exchange/intake-api-source-owner-2026-09-19/app.patch",
+    "bytes": 1255,
+    "sha256": "e20167ae6a85ba0a47e54b404aa97bf5d820a55e3edcf0d1874826573a320d3b"
+  },
+  "module_overrides": {
+    "packages.spine.api.app": {
+      "path": "exchange/intake-api-source-owner-2026-09-19/app.py",
+      "bytes": 70696,
+      "sha256": "34c86dd6a8f35156974a39b7c59cd10d2e7912553ef89eb4b0267576e8d9ce92"
+    },
+    "packages.spine.intake.intake": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/intake/intake.py",
+      "bytes": 9770,
+      "sha256": "9bca11e370fd9c2df610b5a739a5b4215be16a557ccfa2974eaa186edfa75e10"
+    }
+  },
+  "existing_dependencies": {
+    "packages.spine.api.db": {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "bytes": 532,
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "packages.spine.intake.damper": {
+      "path": "packages/spine/intake/damper.py",
+      "bytes": 77879,
+      "sha256": "f67931f8ea76d139d9ba697cfb8f68f862a1ce807bd308ce4d35421c51d2ec46"
+    }
+  },
+  "admitted_intake_adapter_review": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/review-two/SOURCE-REVIEW.md",
+    "bytes": 3902,
+    "sha256": "0e7766825eca6e09c711bfcbc1c2ec91686d1fe9c7036cf29f16a6f245ce1188"
+  },
+  "unchanged_test": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py",
+    "bytes": 128269,
+    "sha256": "0228767330002daaf8f3fefb513e26b2c2df1272e03551c3cc74649eed17f68c"
+  },
+  "unchanged_schema_count": 137,
+  "behavior": "Own current legacy report admission with actual tenant_connection and shared KEY SHARE source-write entry before channel/domain locks. Reuse captured intake entry for actual ownership validation at the nested public writer. No damper, breaker, request/response shape, tier or tripwire edit. Commit on successful owner exit before response; exceptional rollback; no future R3 receipt acceptance policy change.",
+  "static_checks": {
+    "only_changed_existing_definition": "create_report",
+    "other_function_and_class_definitions_identical": 26,
+    "eighteen_LivingLoop_test_file_unchanged": true
+  },
+  "whole_module_limit": "Full real app source and actual dependencies, without AST extraction or origin spoofing. Its unchanged CONSOLE_DIST resolves off-tree to /Users/deepankerseth/.codex/worktrees/c380/web/dist; no selected API request reads those assets and no UI qualification is claimed.",
+  "next": "Independent source review and root-owned finite source selection, instrument review and execution remain required. Focused new four HTTP/PG methods are separately bound in PREPARATION.json; none executed. No landing, platform or activation approval."
+}

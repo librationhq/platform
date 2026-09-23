@@ -1,0 +1,35 @@
+test_absent_tampered_foreign_unknown_disabled_and_malformed_credentials_share_401 (operator_action_contracts.OperatorActionContract.test_absent_tampered_foreign_unknown_disabled_and_malformed_credentials_share_401) ... ok
+test_actual_router_invalid_cookie_consumers_return_the_same_401 (operator_action_contracts.OperatorActionContract.test_actual_router_invalid_cookie_consumers_return_the_same_401) ... ok
+test_actual_router_login_whoami_logout_clears_cookie_but_copied_token_remains_valid (operator_action_contracts.OperatorActionContract.test_actual_router_login_whoami_logout_clears_cookie_but_copied_token_remains_valid) ... ok
+test_backend_lock_timeout_is_not_flattened_and_fixture_privilege_is_narrow (operator_action_contracts.OperatorActionContract.test_backend_lock_timeout_is_not_flattened_and_fixture_privilege_is_narrow) ... ok
+test_earlier_disable_commit_refuses_waiting_admission (operator_action_contracts.OperatorActionContract.test_earlier_disable_commit_refuses_waiting_admission) ... ok
+test_exact_current_directory_identity_and_uncommitted_caller_work_are_preserved (operator_action_contracts.OperatorActionContract.test_exact_current_directory_identity_and_uncommitted_caller_work_are_preserved) ... ok
+test_flow_parser_uses_actual_signatures_and_keeps_session_and_flow_shapes_distinct (operator_action_contracts.OperatorActionContract.test_flow_parser_uses_actual_signatures_and_keeps_session_and_flow_shapes_distinct) ... ok
+test_later_disable_waits_through_successful_savepoint_release_until_outer_commit (operator_action_contracts.OperatorActionContract.test_later_disable_waits_through_successful_savepoint_release_until_outer_commit) ... ok
+test_other_operator_progresses_and_outer_rollback_releases_only_owned_guard (operator_action_contracts.OperatorActionContract.test_other_operator_progresses_and_outer_rollback_releases_only_owned_guard) ... FAIL
+test_owned_context_rls_and_supported_uuid_spellings (operator_action_contracts.OperatorActionContract.test_owned_context_rls_and_supported_uuid_spellings) ... ok
+test_savepoint_rollback_releases_guard_and_fresh_admission_refuses_disabled_seat (operator_action_contracts.OperatorActionContract.test_savepoint_rollback_releases_guard_and_fresh_admission_refuses_disabled_seat) ... ok
+test_shared_verifier_preserves_real_signatures_ttl_and_refuses_malformed_expiries (operator_action_contracts.OperatorActionContract.test_shared_verifier_preserves_real_signatures_ttl_and_refuses_malformed_expiries) ... ok
+test_token_expiry_observed_while_blocked_refuses_after_operator_lock_release (operator_action_contracts.OperatorActionContract.test_token_expiry_observed_while_blocked_refuses_after_operator_lock_release) ... ok
+
+======================================================================
+FAIL: test_other_operator_progresses_and_outer_rollback_releases_only_owned_guard (operator_action_contracts.OperatorActionContract.test_other_operator_progresses_and_outer_rollback_releases_only_owned_guard)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/operator-action/tests/test_operator_action_independent.py", line 353, in test_other_operator_progresses_and_outer_rollback_releases_only_owned_guard
+    self.assert_identity(self.action(self.app, independent))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/operator-action/tests/test_operator_action_independent.py", line 187, in assert_identity
+    self.assertEqual(value.model_dump(), {"operator_id": identity.operator, "handle": identity.handle,
+AssertionError: {'operator_id': '9aba57fa-7ccc-4183-af5a-22d027a0fa62', 'h[195 chars]ic)'} != {'operator_id': '6b70bfe4-e7f4-4f1f-8ade-a538f6e71451', 'h[195 chars]ic)'}
+  {'campus': 'Meridian Ridge University (synthetic)',
+   'display_name': 'Fictional Action Operator',
+-  'handle': 'fixture-9aba57fa7ccc4183af5a22d027a0fa62',
+-  'operator_id': '9aba57fa-7ccc-4183-af5a-22d027a0fa62',
++  'handle': 'fixture-6b70bfe4e7f44f1f8adea538f6e71451',
++  'operator_id': '6b70bfe4-e7f4-4f1f-8ade-a538f6e71451',
+   'tenant_id': '00000000-0000-4000-8000-000000000001'}
+
+----------------------------------------------------------------------
+Ran 13 tests in 5.319s
+
+FAILED (failures=1)

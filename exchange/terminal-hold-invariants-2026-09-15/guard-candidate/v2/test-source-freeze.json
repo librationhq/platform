@@ -1,0 +1,8 @@
+{
+  "own_targets": 1,
+  "cumulative_targets": 34,
+  "unchanged_targets": 33,
+  "candidate_patch_sha256": "a376e07e8c4c6a19d0fe872e1260b7016f53c8e697f93aeafe61354b1a09c306",
+  "own_delta_patch_sha256": "6e81fd2cf3c3d0922c1b80712a4730f148b266d09aa74f48ed0f981f2d0b682d",
+  "source_manifest_sha256": "d18664ea7d0f388fcf9160d8bf95cb6da8ec2f8e6f4ee95a479fc86e17475c87"
+}

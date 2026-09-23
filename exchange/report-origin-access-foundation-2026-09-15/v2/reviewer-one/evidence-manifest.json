@@ -1,0 +1,23 @@
+{
+  "verdict": "REFUSED",
+  "finding": "P2 ordinary test discovery duplicates22 imported fixture methods",
+  "subject_manifest_sha256": "49fa010fec4dd986d902fece90dc98b458c0325f2f18738da55ff93d48592d58",
+  "files": {
+    "REPORT.md": "74fa631613e4e1b4bc0adf18a0a943d3f0156a6ac83ceaefc38a3b428190327c",
+    "source-verification.json": "b2cc89aff1ef6052f0e5d82ac1472b7cd26795bee4548122c1901b27c4066b70",
+    "probes.py": "4be60b58c5c2503434a89ae5dc6aae4ef64df7b8c5fc1736b5eeaff7c8a1532b",
+    "run_env.py": "ea6ba7d80bd9db49f8d9f147875c0955c138f79d33862dabec6f90e3793c1a76",
+    "FIXTURE-CORRECTION.md": "d121f476e522aadb5b978e6af54d08de274468a086db08b2673038609484d2d3",
+    "pg01/probes.py": "3c246b1ed50b6ba6eec1dff6718155b1d51476f33626c4eb354cafc6533c2cd3",
+    "pg01/run_env.py": "ea6ba7d80bd9db49f8d9f147875c0955c138f79d33862dabec6f90e3793c1a76",
+    "pg01/inputs.json": "ec7deb97a786c359930f0c50d6d98a57d11991dc3020a0637e4862df6d3e686a",
+    "pg01/pg.txt": "9ae72300f8d090c5fefc39e81d89f495b8b97fecda0e9d0d0bbcea7ed1dd6934",
+    "pg01/summary.json": "92a57035e8fe77ecb1a1da8870cb0d6c3bec7c96fbd0f26d9e356519317c8d46",
+    "pg01/runtime-sources.json": "a97e8572f667b8f904405db9f98ba39514f5bfeb7831e1c0954412f40c8bb8e0",
+    "pg02/inputs.json": "6189119d4cdf1b28928d2bfe17b859498de549c8c935649551ca875104cc1167",
+    "pg02/pg.txt": "2922544b758022b1274f06627d3d6aa4915267ff34bd83b70014941159f60c05",
+    "pg02/summary.json": "4ad3ee88429fa473a104c5558f0d2e17feb1cc674ae1f14c9385a04730ff5243",
+    "pg02/runtime-sources.json": "a97e8572f667b8f904405db9f98ba39514f5bfeb7831e1c0954412f40c8bb8e0",
+    "evidence-manifest-before-precision.json": "c2d2d702815f1c80d24b7c55d11f63280089440da7a08801643f8716075b0005"
+  }
+}

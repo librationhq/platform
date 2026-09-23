@@ -1,0 +1,93 @@
+{
+  "own_targets_compile": 4,
+  "unchanged_post_entry_gap_functions": {
+    "run_send": true,
+    "_begin_delivery": true,
+    "_move": true
+  },
+  "changed_maintained_methods": [
+    "DispatchRecovery.test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible"
+  ],
+  "unchanged_other_maintained_methods_helpers": 38,
+  "all_four_runs_exact62_runtime_bindings": true,
+  "all_four_run_inputs_preserved": true,
+  "each_run_input_count": 288,
+  "all_owned_containers_removed": true,
+  "controlling_case": {
+    "case": "urn-snapshot-worker",
+    "artifact": {
+      "sample": [],
+      "link_rule": "{base}/n/{page_token} \u2014 the per-recipient capability link, appended at send time outside the signed body (F-A45-7 fork (a)); this artifact never carries a person's token",
+      "instruction": null,
+      "k_threshold": 5,
+      "snapshot_id": "urn:uuid:4e5b5d01-3e18-4362-a5aa-cbeefdfab77c",
+      "template_id": "ordinary.unclassified",
+      "rendered_body": "Campus notice about Fictional recovery hall. We have not classed how urgent this is, so we are telling you now rather than waiting. Open the link in this message for what is known. If this is an emergency, call 911. \u2014 Meridian Ridge University (synthetic)",
+      "criteria_trace": [
+        {
+          "stale": false,
+          "people": 1,
+          "declared": false,
+          "high_need": false,
+          "edge_types": [],
+          "under_doubt": false
+        }
+      ],
+      "template_slots": {
+        "place": "Fictional recovery hall",
+        "campus": "Meridian Ridge University (synthetic)"
+      },
+      "recipient_count": 1,
+      "criteria_version": "criteria/v1",
+      "template_release": "notice-templates/v2",
+      "sample_suppressed": "below_k"
+    },
+    "rendering_hash": "ec6bd937255b5a8246f7321543ae9fe1df4dca3546da6635903cac6d6d053e06",
+    "python_uuid": "4e5b5d01-3e18-4362-a5aa-cbeefdfab77c",
+    "worker_errors": [
+      {
+        "type": "InvalidTextRepresentation",
+        "sqlstate": "22P02",
+        "detail": "invalid input syntax for type uuid: \"urn:uuid:4e5b5d01-3e18-4362-a5aa-cbeefdfab77c\"\nCONTEXT:  unnamed portal parameter $2 = '...'",
+        "traceback": "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-two/probes02.py\", line 195, in test_zz_urn_snapshot_cannot_abort_independent_worker_recovery\n    try:outcomes.append(_dispatch(self.conn,tenant_id=T,adapter=adapter,claimant='fictional-urn-review'))\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/worker.py\", line 791, in _dispatch\n    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/send.py\", line 1158, in release_deferred\n    counts = _drive_queued(conn, tenant_id=tenant_id,\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/send.py\", line 908, in _drive_queued\n    verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/notify/dispatch.py\", line 472, in verify_hold_epoch\n    return _verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/notify/dispatch.py\", line 627, in _verify_hold_epoch\n    cur.execute(\"SELECT recipient_count FROM spine.impact_snapshots \"\n  File \"/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py\", line 117, in execute\n    raise ex.with_traceback(None)\npsycopg.errors.InvalidTextRepresentation: invalid input syntax for type uuid: \"urn:uuid:4e5b5d01-3e18-4362-a5aa-cbeefdfab77c\"\nCONTEXT:  unnamed portal parameter $2 = '...'\n"
+      },
+      {
+        "type": "InvalidTextRepresentation",
+        "sqlstate": "22P02",
+        "detail": "invalid input syntax for type uuid: \"urn:uuid:4e5b5d01-3e18-4362-a5aa-cbeefdfab77c\"\nCONTEXT:  unnamed portal parameter $2 = '...'",
+        "traceback": "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-two/probes02.py\", line 195, in test_zz_urn_snapshot_cannot_abort_independent_worker_recovery\n    try:outcomes.append(_dispatch(self.conn,tenant_id=T,adapter=adapter,claimant='fictional-urn-review'))\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/worker.py\", line 791, in _dispatch\n    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/send.py\", line 1158, in release_deferred\n    counts = _drive_queued(conn, tenant_id=tenant_id,\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/send.py\", line 908, in _drive_queued\n    verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/notify/dispatch.py\", line 472, in verify_hold_epoch\n    return _verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/notify/dispatch.py\", line 627, in _verify_hold_epoch\n    cur.execute(\"SELECT recipient_count FROM spine.impact_snapshots \"\n  File \"/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py\", line 117, in execute\n    raise ex.with_traceback(None)\npsycopg.errors.InvalidTextRepresentation: invalid input syntax for type uuid: \"urn:uuid:4e5b5d01-3e18-4362-a5aa-cbeefdfab77c\"\nCONTEXT:  unnamed portal parameter $2 = '...'\n"
+      }
+    ],
+    "states": [
+      {
+        "ready": "executed",
+        "healthy_delivery": "queued"
+      },
+      {
+        "ready": "executed",
+        "healthy_delivery": "queued"
+      }
+    ],
+    "debt_calls": 0,
+    "worker_calls": [],
+    "manual_receipt": {
+      "outbox_id": "edb3d2de-48c8-468f-9dae-66af6fd43535",
+      "proof": "sealed",
+      "handoff": "acknowledged"
+    },
+    "manual_send": {
+      "notice_id": "2db9428b-790b-46d0-8c1b-9ef97b93a400",
+      "accepted": 1,
+      "failed": 0,
+      "ambiguous": 0,
+      "unroutable": 0,
+      "withheld": 0
+    },
+    "manual_final_calls": [
+      "57e13ac0-41ea-4242-9d24-59a6d6e5f973"
+    ],
+    "bad_unchanged": true,
+    "bad_stage_delta": 0
+  },
+  "original_v2_refusal_preserved": true
+}

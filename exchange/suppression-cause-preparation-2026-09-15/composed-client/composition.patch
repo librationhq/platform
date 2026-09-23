@@ -1,0 +1,284 @@
+--- a/web/src/console/CaseRoom.tsx
++++ b/web/src/console/CaseRoom.tsx
+@@ -35,9 +35,9 @@
+ //    CHECK guarantees it only on first-party channels); `gateway_accepted` is
+ //    the ceiling and it is NOT a read — it renders as a presumed `Entry` with
+ //    all three signals (§5.6a, DON'T 4).
+-//  - **The fates that did not go** — a suppression the endpoint asked for
+-//    (◦, amber) and a failure (✕, INK, never alarm: a refusal that worked is
+-//    the system behaving, §7.3).
++//  - **Suppression and failure fates** — suppression has several recorded
++//    causes (◦, amber). A failed state (✕, INK) alone proves neither carrier
++//    fault nor non-receipt; its legacy did_not_go grouping remains a debt.
+ //  - **The withheld variant** (§5.6 L164): the operator sees the audience's
+ //    FATES, never its people — `notice_read.py` aggregates so no recipient
+ //    identity rides out (0015's whole reason), and this says so.
+@@ -65,6 +65,9 @@
+   /** True for `confirmed_read` and nothing else — the one claim that may not
+    *  lie, computed and witnessed one layer down. */
+   claims_read: boolean
++  /** Absent/null on older reads; never interpreted as zero suppressed rows.
++   * Future cause codes render as unavailable, never as unreviewed prose. */
++  suppression_causes?: { cause: string; count: number }[] | null
+ }
+ export type Approval = {
+   approver_ref: string
+@@ -218,6 +221,18 @@
+  *  spelled one way in the ladder and another in the fates. */
+ function chan(channel: string): string {
+   return sentence(`channel:${channel}`) ?? channel
++}
++
++/** Known cause sentences speak only for their own recorded counts. Unknown
++ * codes coalesce without exposing their raw values or inventing a cause. */
++function suppressionFates(d: DeliveryRung) {
++  const counts = new Map<string, number>()
++  for (const c of d.suppression_causes ?? [{ cause: 'unavailable', count: d.count }]) {
++    const cause = sentence(`delivery-cause:${c.cause}`) === null ? 'unavailable' : c.cause
++    counts.set(cause, (counts.get(cause) ?? 0) + c.count)
++  }
++  return [...counts].map(([cause, count]) => ({ cause, count,
++    said: sentence(`delivery-cause:${cause}`) ?? d.state }))
+ }
+ 
+ /** The delivery-honesty panel (§5.6 L399-403) — a required fixture of any
+@@ -280,33 +295,25 @@
+             : `the wire proves ${d.state}, no more — never a read`}
+         />
+       ))}
+-      {fates.map((d) => {
++      {fates.flatMap((d) => {
+         const held = d.state === 'endpoint_suppressed'
+-        // HIS SENTENCE FOR THE FATE, VIA THE LEXICON — L355 for the
+-        // suppression he drew, `A35-RAT 2026-08-14` for the failure he
+-        // ratified. Both words `_DID_NOT_GO` admits now speak in his voice.
+-        //
+-        // **THE ORPHAN DIED WITH THAT RATIFICATION.** This line carried a
+-        // build-authored tail — `did not reach the channel` — as the
+-        // fallback: a sentence living OUTSIDE the map, on the surface,
+-        // unmarked, the last one R8's sweep could not reach because a
+-        // fallback is not a map entry. Row 12 gave the slot his words, so the
+-        // tail is gone and the fallback is the raw wire term, which is what
+-        // `null` MEANS everywhere else on this console. Composing prose here
+-        // again would be growing the second home back.
+-        const said = sentence(`delivery:${d.state}`)
+-        return (
++        // State alone establishes neither a texted STOP nor carrier fault /
++        // non-receipt. Keep the raw failed fallback; its legacy did_not_go
++        // category is not redefined or qualified by this wording correction.
++        const rows = held ? suppressionFates(d)
++          : [{ cause: 'state', count: d.count, said: d.state }]
++        return rows.map(({ cause, count, said }) => (
+           <div className={`fate ${held ? 'held' : 'gone'}`}
+-               key={`${d.channel}-${d.state}`}>
++               key={`${d.channel}-${d.state}-${cause}`}>
+             {/* DON'T 5 — never a bare mark: the reason travels with it. The
+                 MARK stays gated on the raw wire word: the register is the
+                 state's, and a sentence must never be able to move it.
+                 A44 delivery:fate · A44-RAT 2026-08-16 */}
+             <b>{held ? '◦' : '✕'}</b>{' '}
+-            {`${d.count} ${chan(d.channel)} · `}
+-            {said ?? d.state}
++            {`${count} ${chan(d.channel)} · `}
++            {said}
+           </div>
+-        )
++        ))
+       })}
+       {/* §5.6's WITHHELD variant, on the audience: the operator sees the
+           fates, never the people.
+@@ -316,9 +323,10 @@
+           column, whose siblings are reports. This entry sits at the foot of
+           the DELIVERY LADDER, whose rungs are `(channel, state) → count`, so
+           what is withheld here is the people the notice was SENT TO. The
+-          build's sentence is provably true of its own read: `_DELIVERIES`
+-          (`console/notice_read.py`) selects no `recipient_ref`, no
+-          `endpoint`, no `page_token`, and GROUP BYs to a count. The drawn
++          build's sentence is supported by the aggregate result: `_DELIVERIES`
++          (`console/notice_read.py`) returns no `recipient_ref`, `endpoint`,
++          or `page_token`. Internal cause matching uses recipient_ref, but
++          only counts and bounded cause codes leave the statement. The drawn
+           sentence would be factually WRONG in this slot — no reporter
+           identity is anywhere near this panel. **What had quietly fallen
+           behind was DESIGN.md §5.6's own component table**, which quoted the
+--- a/web/src/console/noticeReview.ts
++++ b/web/src/console/noticeReview.ts
+@@ -194,10 +194,31 @@
+       || !isId(n.confession.correction_event_id) || !nullable(n.confession.corrected_literal, text)
+       || !nullable(n.confession.corrected_at, recordedTime))) return null
+     for (const d of n.deliveries) {
+-      if (!keys(d, ['channel', 'state', 'count', 'honesty', 'claims_read']) || !text(d.channel)
++      const rungKeys = ['channel', 'state', 'count', 'honesty', 'claims_read']
++      if ((!keys(d, rungKeys) && !keys(d, [...rungKeys, 'suppression_causes'])) || !text(d.channel)
+         || !text(d.state) || !integer(d.count) || !string(d.honesty) || !['confirmed', 'presumed', 'did_not_go'].includes(d.honesty)
+         || typeof d.claims_read !== 'boolean' || d.claims_read !== (d.state === 'confirmed_read')
+         || (d.claims_read && d.honesty !== 'confirmed')) return null
++      // Legacy absence/null leaves cause unavailable, never a zero count.
++      // Future string codes can be displayed generically; their raw text is
++      // never rendered. Present breakdowns must conserve the whole rung.
++      if (d.suppression_causes !== undefined && d.suppression_causes !== null) {
++        if (!Array.isArray(d.suppression_causes)) return null
++        if (d.state !== 'endpoint_suppressed') {
++          if (d.suppression_causes.length !== 0) return null
++        } else {
++          let total = 0
++          const causes = new Set<string>()
++          for (const c of d.suppression_causes) {
++            if (!keys(c, ['cause', 'count']) || !text(c.cause) || causes.has(c.cause)
++              || !integer(c.count) || c.count === 0) return null
++            causes.add(c.cause)
++            total += c.count
++            if (!Number.isSafeInteger(total)) return null
++          }
++          if (total !== d.count) return null
++        }
++      }
+     }
+   }
+   return v as CardNotices
+--- a/web/src/console/CaseRoom.test.tsx
++++ b/web/src/console/CaseRoom.test.tsx
+@@ -217,31 +217,26 @@
+   })
+ })
+ 
+-describe('§7.3 — the fates that did not go carry their reason', () => {
+-  it('shows a suppression (◦, held) and a failure (✕, gone), each with why',
++describe('§7.3 — suppression and failure preserve their evidenced meaning', () => {
++  it('shows bare suppression (◦, held) as unavailable and failure (✕, gone) as raw state',
+      async () => {
+     const { container } = await withNotices(notices([approved()]))
+     await waitFor(() =>
+       expect(container.querySelector('.fate')).toBeTruthy())
+     const held = container.querySelector('.fate.held')!
+     expect(held.textContent).toContain('◦')
+-    // R8 — DON'T 5's reason is now HIS, verbatim off the rail he drew (L355:
+-    // "they texted STOP — honored ahead of the roster"). This line used to
+-    // carry a paraphrase written inline, which is the second home the one
+-    // map exists to close. The CHANNEL is his word too (L300/L393/L467).
++    // This legacy fixture carries no event cause. The preserved original
++    // test applied the STOP sentence from state alone; that is the defect.
+     expect(held.textContent).toContain(
+-      'they texted STOP — honored ahead of the roster')
++      'suppressed: the cause is not available in this view')
+     expect(held.textContent).toContain('SMS')
+     expect(held.textContent).not.toContain('sms')
+     const gone = container.querySelector('.fate.gone')!
+-    // `A35-RAT 2026-08-14` row 12 — the other half of `_DID_NOT_GO` now
+-    // speaks too, and the WHOLE ROW is asserted rather than a substring: this
+-    // is the slot where the console's last build-authored sentence lived (the
+-    // fallback tail `· did not reach the channel`, outside the map, unmarked,
+-    // uncited), and an exact match is what proves the tail is gone rather
+-    // than merely joined by his words.
++    // Failure alone does not establish carrier fault or non-receipt. This
++    // bounded cure uses the existing raw-state fallback without renaming
++    // the broader did_not_go grouping.
+     expect(gone.textContent).toBe(
+-      '✕ 1 email · the carrier failed it — nothing reached them')
++      '✕ 1 email · failed')
+     // ✕ is INK, never alarm — a refusal that worked is the system behaving.
+     expect(container.querySelector('.breakage')).toBeNull()
+   })
+--- a/web/src/console/lexicon.ts
++++ b/web/src/console/lexicon.ts
+@@ -337,6 +337,18 @@
+   'delivery:queued': null,
+   'delivery:sending': null,
+ 
++  // SUPPRESSION CAUSE · bounded aggregate evidence, not a delivery-state
++  // synonym. Candidate factual copy; two independent D10 classifications
++  // and enactment remain owed. The older state-only STOP/carrier entries
++  // above are preserved, but this CaseRoom block no longer applies them.
++  'delivery-cause:no_endpoint': 'withheld: no endpoint was available',
++  'delivery-cause:opted_out': 'withheld under a recorded channel suppression',
++  'delivery-cause:audience_withdrawal': "withheld after withdrawal from this notice’s audience",
++  'delivery-cause:notice_resolved': 'cancelled while queued because this notice was resolved',
++  'delivery-cause:notice_expired': 'cancelled while queued because this notice expired',
++  'delivery-cause:sibling_delivered': 'fallback cancelled while queued after the primary channel reported delivery',
++  'delivery-cause:unavailable': 'suppressed: the cause is not available in this view',
++
+   // ── CHANNEL · `spine.delivery_projections.channel` (0006) → the terms
+   //    row and the fate rows.
+   'channel:email': 'email', // L300, L467
+--- /dev/null
++++ b/web/src/console/SuppressionCauses.test.tsx
+@@ -0,0 +1,79 @@
++import {cleanup, render, waitFor} from '@testing-library/react'
++import {afterEach, describe, expect, it, vi} from 'vitest'
++import {CaseRoom} from './CaseRoom'
++import type {DeliveryRung} from './CaseRoom'
++import {parseNotices} from './noticeReview'
++import {CARD, json, notice, notices} from './noticeReview.fixtures'
++
++afterEach(() => { cleanup(); vi.restoreAllMocks() })
++const labels = {
++  no_endpoint: 'withheld: no endpoint was available',
++  opted_out: 'withheld under a recorded channel suppression',
++  audience_withdrawal: 'withheld after withdrawal from this notice’s audience',
++  notice_resolved: 'cancelled while queued because this notice was resolved',
++  notice_expired: 'cancelled while queued because this notice expired',
++  sibling_delivered: 'fallback cancelled while queued after the primary channel reported delivery',
++  unavailable: 'suppressed: the cause is not available in this view',
++}
++const rung = (over: Partial<DeliveryRung> = {}): DeliveryRung => ({channel:'sms', state:'endpoint_suppressed',
++  count:1, honesty:'did_not_go', claims_read:false, ...over})
++const payload = (d = rung()) => notices([notice({state:'notice_active', deliveries:[d]})])
++async function show(d: DeliveryRung) {
++  vi.spyOn(globalThis,'fetch').mockResolvedValue(json(payload(d)))
++  const result=render(<CaseRoom cardId={CARD}/>)
++  await waitFor(() => expect(result.container.querySelector('.fate')).not.toBeNull())
++  return result
++}
++
++describe('causal suppression counts', () => {
++  it('does not attribute a legacy bare suppression to a texted STOP', async () => {
++    const {container}=await show(rung())
++    expect(container.querySelector('.fate.held')?.textContent).toBe(`◦ 1 SMS · ${labels.unavailable}`)
++    expect(container.textContent).not.toContain('they texted STOP')
++  })
++  it('does not attribute the failed state to carrier fault or non-receipt', async () => {
++    const {container}=await show(rung({state:'failed'}))
++    expect(container.querySelector('.fate.gone')?.textContent).toBe('✕ 1 SMS · failed')
++    expect(container.textContent).not.toContain('nothing reached them')
++  })
++  it.each(Object.entries(labels))('renders only the established %s cause count',async(cause,label)=>{
++    const {container}=await show(rung({count:3,suppression_causes:[{cause,count:3}]}))
++    expect(container.querySelector('.fate.held')?.textContent).toBe(`◦ 3 SMS · ${label}`)
++    expect(container.textContent).not.toContain('they texted STOP')
++  })
++  it('keeps mixed cause counts distinct and coalesces unrecognized codes without exposing them',async()=>{
++    const error=vi.spyOn(console,'error').mockImplementation(()=>{})
++    const {container}=await show(rung({count:10,suppression_causes:[
++      {cause:'notice_resolved',count:2},{cause:'opted_out',count:3},
++      {cause:'FUTURE_PRIVATE_MARKER_A',count:1},{cause:'FUTURE_PRIVATE_MARKER_B',count:4}]}))
++    expect([...container.querySelectorAll('.fate')].map(e=>e.textContent)).toEqual([
++      `◦ 2 SMS · ${labels.notice_resolved}`,`◦ 3 SMS · ${labels.opted_out}`,`◦ 5 SMS · ${labels.unavailable}`])
++    expect(container.textContent).not.toContain('FUTURE_PRIVATE_MARKER')
++    expect(error).not.toHaveBeenCalled()
++  })
++  it('null legacy evidence preserves the complete unavailable count',async()=>{
++    const {container}=await show(rung({count:4,suppression_causes:null}))
++    expect(container.querySelector('.fate')?.textContent).toBe(`◦ 4 SMS · ${labels.unavailable}`)
++  })
++  it.each([
++    [{cause:'opted_out',count:0}], [{cause:'opted_out',count:-1}], [{cause:'opted_out',count:1.5}],
++    [{cause:'opted_out',count:'1'}], [{cause:'opted_out',count:true}], [{cause:['opted_out'],count:1}],
++    [{cause:'',count:1}], [{cause:'opted_out',count:1,recipient_ref:'PRIVATE'}],
++    [{cause:'opted_out',count:1},{cause:'opted_out',count:1}], [],
++    [{cause:'opted_out',count:Number.MAX_SAFE_INTEGER},{cause:'unavailable',count:1}],
++    [{cause:'notice_resolved',count:2}], 'not-an-array', {},
++  ])('refuses malformed or nonconserving breakdown %j',values=>{
++    const body=payload()
++    ;(body.notices[0].deliveries[0] as unknown as Record<string,unknown>).suppression_causes=values
++    expect(parseNotices(body,CARD)).toBeNull()
++  })
++  it('rejects a cause on a nonsuppressed state and extra private rung keys',()=>{
++    expect(parseNotices(payload(rung({state:'failed',suppression_causes:[{cause:'opted_out',count:1}]})),CARD)).toBeNull()
++    const body=payload();Object.assign(body.notices[0].deliveries[0],{detail:'PRIVATE'})
++    expect(parseNotices(body,CARD)).toBeNull()
++  })
++  it('accepts empty nonsuppressed cause lists without changing the read ceiling',()=>{
++    const body=payload(rung({state:'gateway_accepted',honesty:'presumed',suppression_causes:[]}))
++    expect(parseNotices(body,CARD)?.notices[0].deliveries[0].claims_read).toBe(false)
++  })
++})

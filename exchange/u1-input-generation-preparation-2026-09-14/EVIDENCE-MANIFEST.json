@@ -1,0 +1,74 @@
+{
+  "recorded_at_utc": "2026-09-14T07:16:34.335503+00:00",
+  "scope": "T0 off-cliff report-only U1 input/generation preparation. No product, canon, safeguard, session, landing or parked-package changes in this packet.",
+  "artifact_count_excluding_this_manifest": 6,
+  "artifacts_sha256": {
+    "INPUT-CONTRACT-CANDIDATE.md": "ddfa80b83b4f4df68b759106a0361ac3c8961a4d382f245008f18510a669cbd6",
+    "characterization.json": "d91bccfd61945fc2e342b49580aa0842f496f0e5cd3c50fcab11d0b497aa26c3",
+    "characterize_current_inputs.py": "a83ecbb87a540ee394fc4da4585df388acf9a61a7c5fc5dfe88b3ae9594d535b",
+    "independent-contract-review.md": "88c0a9454a2ad20b0f88c83e5c13f0687ed2dc63a1640116fe6a748a63d8a035",
+    "independent-evidence-review.md": "4535b7e254b427fe8bd72769f4b129c63883a877d76ab610876fd93d8edc6fb4",
+    "independent-input-analysis.md": "c74d3e2e1b381d9f465a433f087fc01e547053f71d039493b4a4e0b629cc7bb9"
+  },
+  "probe_source_sha256": {
+    "packages/spine/understand/prompts.py": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+    "packages/spine/understand/contracts.py": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+    "packages/spine/understand/runs.py": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+    "packages/spine/worker.py": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+    "packages/spine/understand/pipeline.py": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4"
+  },
+  "source_hashes_rechecked_unchanged": true,
+  "proposed_static_fragments": {
+    "candidate-report-frame": {
+      "bytes_with_terminal_lf": 27,
+      "sha256": "c6775a914745d9ac4fee11459341df7ee71c78bb4873b3cb9acd6e6a56591c5f"
+    },
+    "candidate-context-header": {
+      "bytes_with_terminal_lf": 858,
+      "sha256": "43e00154e526385310788c77c7981721ab016acebf4983b75b95b9bae9236f8a"
+    }
+  },
+  "whole_combined_generation": "Not finalized, ratified, implemented or qualified; fragment digests are not a qualified generation.",
+  "independent_reviews": {
+    "source": "/root/destination independently inspected the finite named source seams; no execution or candidate authorship.",
+    "evidence": "/root/approval_code_review_two independently reproduced all three scripted schedules, exact capture/stdout bytes and five source hashes; no live pipeline/database/provider.",
+    "contract": "/root/approval_code_review_one accepted final unratified preparation after a P1 dispatch/purpose correction; no implementation or landing acceptance."
+  },
+  "history": {
+    "first_candidate_sha256": "c774cfc6c58d92f59a738dce0de0baf2b73fc7c8d7462df9ba56cf8eff9eddd8",
+    "first_candidate_preserved_as_exact_prefix": true,
+    "appended_correction": "Final dispatch source/purpose/qualification transition must be ordered with invalidators; record reading is not a model-purpose/provider grant."
+  },
+  "verification": {
+    "probe_schedules": 3,
+    "actual_bodies": "AST-selected pending-reader and prompt/report/card renderers; actual imported Prompt/hash/parser/record_step helpers.",
+    "substitutions": "Scripted SQL/session/transaction behavior; direct record_step caller; manual valid U1 claim; metadata edit and added report are synthetic.",
+    "not_established": [
+      "live mutation reachability",
+      "actual full pipeline scheduling",
+      "database ordering/isolation/durability",
+      "source authorization or privacy effects",
+      "provider call or clinical quality",
+      "historical runtime generation resolution",
+      "qualified model/profile",
+      "new serializer or source snapshot implementation"
+    ]
+  },
+  "repository_boundary": {
+    "primary_branch": "main",
+    "primary_head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "primary_dirty_entries": 0,
+    "working_branch": "codex/approval-review-regression",
+    "working_head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+    "frozen_approval_cure_files_checked_this_turn": 21,
+    "frozen_approval_cure_drift": [],
+    "previous_full_oracle": "Known RED; not rerun unchanged. This preparation does not alter its verdict.",
+    "parked_packages": "No inspection or advancement this turn. Existing founder hold preserved."
+  },
+  "pending_decisions": {
+    "existing_ask_user_requests": 10,
+    "new_questions_this_turn": 0,
+    "no_answer_inferred": true
+  },
+  "explicit_stop": "This bounded input preparation is complete. Exact combined R3 reserved enactment, concrete implementation, independent qualification and full-flow acceptance remain owed. The complete-platform goal remains active and incomplete; no landing or implementation starts from this manifest."
+}

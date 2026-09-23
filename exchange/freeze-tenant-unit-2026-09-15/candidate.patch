@@ -1,0 +1,340 @@
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -2023,13 +2023,13 @@
+                    "refuses control characters at the schema, and this reason "
+                    "is read back on a standing row beside the human who "
+                    "typed it")
+-    with _conn() as conn:
+-        try:
++    try:
++        with tenant_connection(tenant_id) as conn:
+             with locked_freeze_review(conn, tenant_id=tenant_id, frozen=frozen,
+                 reason=reason, actor=_whoami(operator).model_dump(),
+                 already_there=_already_there,
+                 reauthorize=lambda: (
+-                    _whoami(require_operator(session_cookie)).model_dump(),
++                    _whoami(_require_operator_in_transaction(conn, session_cookie)).model_dump(),
+                     _session_secret())) as (review, before_row):
+                 if not confirm:
+                     return review
+@@ -2048,11 +2048,11 @@
+                 return {"format": "campus-send-result/v1", "act": review["act"],
+                         "target": review["target"], "episode": episode,
+                         "posture": posture.model_dump(mode="json")}
+-        except ValueError as exc:
+-            raise HTTPException(status_code=409, detail=str(exc)) from None
+-        except psycopg.errors.RaiseException as exc:
+-            raise HTTPException(status_code=409,
+-                detail=str(exc).split("\nCONTEXT:")[0].strip()) from None
++    except ValueError as exc:
++        raise HTTPException(status_code=409, detail=str(exc)) from None
++    except psycopg.errors.RaiseException as exc:
++        raise HTTPException(status_code=409,
++            detail=str(exc).split("\nCONTEXT:")[0].strip()) from None
+ 
+ 
+ @router.post("/send-posture/freeze-review")
+--- a/packages/spine/tests/test_console_freeze.py
++++ b/packages/spine/tests/test_console_freeze.py
+@@ -69,22 +69,26 @@
+ WEB = (pathlib.Path(__file__).resolve().parents[3] / "web" / "src" / "console")
+ 
+ 
++def prepare_freeze_fixture(cls):
++    os.environ["SPINE_DATABASE_URL"] = db_util.DSN
++    os.environ["SPINE_TENANT_ID"] = T1
++    # A FIXED signing secret so sign-in is deterministic (test_session.py's
++    # reason: unset, the module signs with an ephemeral per-run key).
++    os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
++    from fastapi.testclient import TestClient
++
++    from packages.spine.api.app import app
++    cls.client = TestClient(app)
++    cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
++    with cls.conn.cursor() as cur:
++        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++
++
+ class FreezeRoute(unittest.TestCase):
+     @classmethod
+     def setUpClass(cls):
+         db_util.start_db()
+-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+-        os.environ["SPINE_TENANT_ID"] = T1
+-        # A FIXED signing secret so sign-in is deterministic (test_session.py's
+-        # reason: unset, the module signs with an ephemeral per-run key).
+-        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+-        from fastapi.testclient import TestClient
+-
+-        from packages.spine.api.app import app
+-        cls.client = TestClient(app)
+-        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+-        with cls.conn.cursor() as cur:
+-            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++        prepare_freeze_fixture(cls)
+ 
+     @classmethod
+     def tearDownClass(cls):
+--- a/packages/spine/tests/test_freeze_review.py
++++ b/packages/spine/tests/test_freeze_review.py
+@@ -1,15 +1,19 @@
+ """Campus freeze review binding on a real, fictional local PostgreSQL."""
+ import unittest
+-from packages.spine.tests.test_console_freeze import FreezeRoute
++from packages.spine.tests import db_util, test_console_freeze as fixtures
++from packages.spine.tests import test_approval_review as approval
+ 
+ class FreezeReview(unittest.TestCase):
+-    setUpClass=classmethod(FreezeRoute.setUpClass.__func__)
+-    tearDownClass=classmethod(FreezeRoute.tearDownClass.__func__)
+-    setUp=FreezeRoute.setUp
+-    _switch=FreezeRoute._switch
+-    _episodes=FreezeRoute._episodes
+-    _frozen=FreezeRoute._frozen
+-    _sign_in=FreezeRoute._sign_in
++    @classmethod
++    def setUpClass(cls):
++        db_util.start_db()
++        fixtures.prepare_freeze_fixture(cls)
++    tearDownClass=classmethod(fixtures.FreezeRoute.tearDownClass.__func__)
++    setUp=fixtures.FreezeRoute.setUp
++    _switch=fixtures.FreezeRoute._switch
++    _episodes=fixtures.FreezeRoute._episodes
++    _frozen=fixtures.FreezeRoute._frozen
++    _sign_in=fixtures.FreezeRoute._sign_in
+ 
+     def test_reason_only_cannot_stop_campus_without_review(self):
+         self._sign_in();before=self._episodes()
+@@ -57,9 +61,8 @@
+             self.assertFalse(self.conn.execute('SELECT frozen FROM spine.tenant_send_freeze '
+                 'WHERE tenant_id=%s', (tenant,)).fetchone()[0])
+ 
+-    from packages.spine.tests.test_approval_review import ApprovalReview
+-    _connection=ApprovalReview._connection
+-    _wait_for_blocker=ApprovalReview._wait_for_blocker
++    _connection=approval.ApprovalReview._connection
++    _wait_for_blocker=approval.ApprovalReview._wait_for_blocker
+ 
+     def _review(self, act='freeze', reason='  Fictional exact grounds.  '):
+         path='/api/console/send-posture/freeze'+('/lift' if act=='lift' else '')+'-review'
+@@ -179,10 +182,10 @@
+         from packages.spine.api import console_api,session
+         from packages.spine.api.app import app
+         cookie=dict(self.client.cookies);entered=Event();opened=[];clock=[time.time()]
+-        original_conn=console_api._conn;original_verify=session._verify_token
++        original_conn=console_api.tenant_connection;original_verify=session._verify_token
+         @contextmanager
+-        def connection():
+-            with original_conn() as conn:
++        def connection(tenant_id):
++            with original_conn(tenant_id) as conn:
+                 opened.append(conn);entered.set();yield conn
+         def verify(token):
+             with patch.object(session.time,'time',return_value=clock[0]):return original_verify(token)
+@@ -193,7 +196,7 @@
+                 if prepare:path+='-review'
+                 else:body['review_commitment']=review['commitment']
+                 return client.post(path,json=body)
+-        with ThreadPoolExecutor(max_workers=1) as pool,patch.object(console_api,'_conn',connection),patch.object(session,'_verify_token',side_effect=verify):
++        with ThreadPoolExecutor(max_workers=1) as pool,patch.object(console_api,'tenant_connection',connection),patch.object(session,'_verify_token',side_effect=verify):
+             future=pool.submit(send)
+             try:
+                 self.assertTrue(entered.wait(5));self._wait_for_blocker(opened[0],blocker)
+@@ -254,20 +257,36 @@
+     def test_same_transaction_prior_episodes_are_below_exact_receipt_boundary(self):
+         from contextlib import contextmanager
+         from unittest.mock import patch
+-        from packages.spine.api import console_api
++        from uuid import UUID
++        from packages.spine.api import console_api, session
++        from packages.spine.console.freeze_review import locked_freeze_review
+         self._sign_in()
+-        with self._connection() as conn,conn.transaction():
+-            self._set(conn,True,'campus');self._set(conn,False,'campus')
+-            start=conn.execute('SELECT now()').fetchone()[0]
+-            prior=conn.execute('SELECT episode_id FROM spine.send_freeze_episodes').fetchall()
+-            @contextmanager
+-            def connection():yield conn
+-            with patch.object(console_api,'_conn',connection):
+-                review=self._review();response=self._confirm(review)
+-            self.assertEqual(response.status_code,200,response.text)
+-            episode=response.json()['episode'];self.assertNotIn((__import__('uuid').UUID(episode['episode_id']),),prior)
+-            self.assertEqual(episode['at'],start.isoformat());self.assertEqual(episode['reason'],review['proposal']['reason'])
+-            self.assertTrue(conn.execute('SELECT frozen FROM spine.tenant_send_freeze').fetchone()[0])
++        cookie=self.client.cookies.get(session.SESSION_COOKIE)
++        operator=session.require_operator(cookie)
++        body=console_api.FreezeIn(reason='  Fictional exact grounds.  ',review_commitment='0'*64)
++        original=console_api.tenant_connection;observed={}
++        @contextmanager
++        def connection(tenant_id):
++            # Create a real owner first. Earlier episodes and the reviewed
++            # final act share its actual transaction; no ambient unit is adopted.
++            with original(tenant_id) as conn:
++                self._set(conn,True,'campus');self._set(conn,False,'campus')
++                observed['start']=conn.execute('SELECT now()').fetchone()[0]
++                observed['prior']=conn.execute('SELECT episode_id FROM spine.send_freeze_episodes').fetchall()
++                with locked_freeze_review(conn,tenant_id=tenant_id,frozen=True,reason=body.reason,
++                        actor=session._whoami(operator).model_dump(),already_there=console_api._already_there,
++                        reauthorize=lambda:(session._whoami(session._require_operator_in_transaction(conn,cookie)).model_dump(),session._secret())) as (review,_):
++                    observed['review']=review
++                    body.review_commitment=review['commitment']
++                yield conn
++                self.assertTrue(conn.execute('SELECT frozen FROM spine.tenant_send_freeze WHERE tenant_id=%s',(tenant_id,)).fetchone()[0])
++        with patch.object(console_api,'tenant_connection',connection):
++            result=console_api.console_throw_freeze(body=body,operator=operator,session_cookie=cookie)
++        episode=result['episode']
++        self.assertNotIn((UUID(episode['episode_id']),),observed['prior'])
++        self.assertEqual(episode['at'],observed['start'].isoformat())
++        self.assertEqual(episode['reason'],observed['review']['proposal']['reason'])
++        self.assertTrue(self._frozen())
+ 
+     def test_schema_failure_and_receipt_failure_roll_back_switch_and_episode(self):
+         from unittest.mock import patch
+--- /dev/null
++++ b/packages/spine/tests/test_freeze_transactions.py
+@@ -0,0 +1,145 @@
++"""Campus freeze/lift ownership, current authority and commit-time atomicity."""
++from contextlib import contextmanager
++import unittest
++from unittest.mock import patch
++
++import psycopg
++from fastapi.testclient import TestClient
++from psycopg_pool import ConnectionPool
++
++from packages.spine.api import console_api, db
++from packages.spine.api.app import app
++from packages.spine.tenancy import assert_tenant_transaction
++from packages.spine.tests import db_util, test_console_freeze as fixtures
++from packages.spine.tests import test_freeze_review as reviewed
++
++observations = []
++
++
++class FreezeTransactions(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        db_util.start_db()
++        fixtures.prepare_freeze_fixture(cls)
++
++    tearDownClass = classmethod(fixtures.FreezeRoute.tearDownClass.__func__)
++    setUp = fixtures.FreezeRoute.setUp
++    _switch = fixtures.FreezeRoute._switch
++    _episodes = fixtures.FreezeRoute._episodes
++    _frozen = fixtures.FreezeRoute._frozen
++    _sign_in = fixtures.FreezeRoute._sign_in
++    _review = reviewed.FreezeReview._review
++    _confirm = reviewed.FreezeReview._confirm
++    _set = reviewed.FreezeReview._set
++    _connection = reviewed.FreezeReview._connection
++    _wait_for_blocker = reviewed.FreezeReview._wait_for_blocker
++    _http_wait = reviewed.FreezeReview._http_wait
++
++    @contextmanager
++    def _pooled(self):
++        def configure(conn):
++            conn.execute('SET ROLE spine_app')
++
++        original = console_api.locked_freeze_review
++        backends = []
++
++        @contextmanager
++        def checked(conn, **kwargs):
++            with conn.cursor() as cur:
++                assert_tenant_transaction(cur, kwargs['tenant_id'])
++            backends.append(conn.info.backend_pid)
++            with original(conn, **kwargs) as result:
++                yield result
++
++        with ConnectionPool(db_util.DSN, kwargs={'autocommit': True}, min_size=1,
++                            max_size=1, timeout=0.5, configure=configure) as pool:
++            pool.wait(timeout=5)
++            with patch.object(db, '_connection', pool.connection), \
++                    patch.object(console_api, 'locked_freeze_review', checked):
++                yield pool
++            with pool.connection() as conn:
++                self.assertEqual(conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
++                self.assertEqual(conn.execute(
++                    "SELECT coalesce(current_setting('app.tenant_id',true),''), "
++                    "coalesce(current_setting('app.tenant_transaction',true),'')"
++                ).fetchone(), ('', ''))
++                self.assertEqual(conn.execute('SELECT current_user,rolsuper,rolbypassrls '
++                    'FROM pg_roles WHERE rolname=current_user').fetchone(), ('spine_app', False, False))
++                self.assertTrue(backends)
++                self.assertEqual(set(backends), {conn.info.backend_pid})
++            observations.append({'case': self.id(), 'review_calls': len(backends),
++                                 'physical_backends': 1, 'idle_context_empty': True})
++
++    def test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts(self):
++        with self._pooled():
++            reviewed.FreezeReview.test_both_reviews_read_only_and_exact_one_episode_receipt(self)
++
++    def test_current_seat_disable_rename_and_valid_real_wait_control(self):
++        with self._pooled():
++            reviewed.FreezeReview.test_actor_disable_rename_and_valid_wait_control(self)
++
++    def test_actual_deferred_commit_failures_roll_back_and_recover_both_acts(self):
++        with self._pooled():
++            self.assertEqual(self._sign_in().status_code, 200)
++            for act in ('freeze', 'lift'):
++                for sqlstate in ('P0001', '23514'):
++                    with self.subTest(act=act, sqlstate=sqlstate):
++                        desired_before = act == 'lift'
++                        if self._frozen() != desired_before:
++                            self._set(self.conn, desired_before, 'campus')
++                        review = self._review(act, reason='Fictional deferred freeze check.')
++                        before = self._episodes()
++                        row_before = self.conn.execute(
++                            'SELECT frozen,version,current_episode_id,thrown_by,reason,updated_at '
++                            'FROM spine.tenant_send_freeze WHERE tenant_id=%s', (fixtures.T1,)).fetchone()
++                        self.conn.execute(
++                            "CREATE OR REPLACE FUNCTION pg_temp.refuse_freeze_commit() RETURNS trigger "
++                            "LANGUAGE plpgsql AS $$ BEGIN "
++                            "IF current_setting('app.tenant_id',true) IS DISTINCT FROM NEW.tenant_id::text "
++                            "THEN RAISE EXCEPTION 'tenant context missing at commit'; END IF; "
++                            "RAISE EXCEPTION 'Fictional deferred freeze failure.' USING "
++                            f"ERRCODE='{sqlstate}', CONSTRAINT='fictional_freeze_deferred'; END $$")
++                        self.conn.execute(
++                            'CREATE CONSTRAINT TRIGGER freeze_transaction_commit_failure AFTER INSERT '
++                            'ON spine.send_freeze_episodes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW '
++                            'EXECUTE FUNCTION pg_temp.refuse_freeze_commit()')
++                        caught = []; body_completed = []
++                        original = console_api.tenant_connection
++
++                        @contextmanager
++                        def observe_commit(tenant_id):
++                            try:
++                                with original(tenant_id) as conn:
++                                    yield conn
++                                    body_completed.append(True)
++                            except psycopg.Error as exc:
++                                caught.append((exc.sqlstate, exc.diag.constraint_name))
++                                raise
++
++                        try:
++                            with patch.object(console_api, 'tenant_connection', observe_commit), \
++                                    TestClient(app, cookies=dict(self.client.cookies), raise_server_exceptions=False) as client:
++                                path = '/api/console/send-posture/freeze' + ('/lift' if act == 'lift' else '')
++                                response = client.post(path, json={
++                                    'reason': review['proposal']['reason'], 'review_commitment': review['commitment']})
++                            self.assertEqual(body_completed, [True], 'failure must occur after the route body')
++                            self.assertEqual(caught, [(sqlstate, 'fictional_freeze_deferred')])
++                            self.assertEqual(response.status_code, 409 if sqlstate == 'P0001' else 500, response.text)
++                            if sqlstate == 'P0001':
++                                self.assertEqual(response.json(), {'detail': 'Fictional deferred freeze failure.'})
++                            self.assertEqual(self._episodes(), before)
++                            self.assertEqual(self.conn.execute(
++                                'SELECT frozen,version,current_episode_id,thrown_by,reason,updated_at '
++                                'FROM spine.tenant_send_freeze WHERE tenant_id=%s', (fixtures.T1,)).fetchone(), row_before)
++                        finally:
++                            self.conn.execute('DROP TRIGGER freeze_transaction_commit_failure ON spine.send_freeze_episodes')
++                        recovery = self._confirm(review)
++                        self.assertEqual(recovery.status_code, 200, recovery.text)
++                        self.assertEqual(len(self._episodes()), len(before) + 1)
++                        self.assertEqual(self._frozen(), act == 'freeze')
++                        self.assertEqual(recovery.json()['episode']['action'], 'frozen' if act == 'freeze' else 'unfrozen')
++                        observations.append({'case': 'actual-deferred-freeze', 'act': act,
++                            'caught': caught, 'body_completed_before_failure': True,
++                            'failure_http': response.status_code, 'failure_episodes': 0,
++                            'switch_row_unchanged': True, 'recovery_http': recovery.status_code,
++                            'recovery_episodes': 1})

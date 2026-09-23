@@ -1,0 +1,20 @@
+# Exact host-system image treatment — prepared 2026-09-19
+
+T0 off-cliff runtime-instrument preparation. `preflight-v5.py` and `RUNTIME-v2.json` are new; all earlier instruments, manifests and RED records remain unchanged. No new preflight, target import, native enumeration or application execution occurred during this preparation.
+
+Actual diagnostic `run03` refused exactly `/usr/lib/libcrypto.46.dylib` and `/usr/lib/libssl.48.dylib`. Its parent is `6a1dba2cedcf4a1c1cd1bc6d9490349020e7dd6589343a3985f2d165b1f3cb84`; child is `dbff032cd7a9943f3c13e5dafebe911d93090bc5aa52d2116b70e9e7aef5eb40`. The record reached all fifteen HTTP/lifecycle/warning checks before the native refusal. This remains RED, not retroactively successful.
+
+`/usr/bin/sw_vers` reported **macOS 26.6.2, build 25G83**. The readable public `/System/Library/CoreServices/SystemVersion.plist` agrees; its SHA-256 is `6151cb883e5b48d43a33d4d41956405a1cd502e0c8622319388d943e2cb804a1`. The running kernel is Darwin 25.6.0, arm64; its exact version string is recorded without the machine's hostname. `HOST-SYSTEM-IMAGES.json` binds that public source, the observed stdlib `_scproxy` image, and the two actual run03 records.
+
+Read-only path checks found **no standalone file or symlink** for either reported `/usr/lib` image. The named SystemConfiguration and CoreFoundation framework binaries likewise have no readable standalone file. These are dyld-reported host-system identities consistent with macOS shared-cache loading. No image-file SHA, shared-cache extraction, cache UUID, cache signature or code-byte authentication is claimed. The prepared acceptance is explicitly **host OS trust**, separate from the file-hash qualification of bundled and Homebrew libraries.
+
+`otool -L` on the actually observed `_scproxy` extension names SystemConfiguration, CoreFoundation and libSystem. This establishes an entry into the host framework graph; absent framework files prevent this static instrument from tracing the exact transitive edge to the two cryptographic images. `otool -L` on `_ssl` and `_hashlib` still names Homebrew `opt/openssl@3`, whose current symlink resolves to the pinned 3.6.3 keg. Packaged libpq/libssl still use their bound `@loader_path` SSL/crypto dependencies. The name prefixes alone do not identify the system libraries' cryptographic implementation or version.
+
+The proposed v5 changes are finite:
+
+- Require the exact two path names in the new manifest, compare the public OS product/build and running kernel against their bound identity, and refuse if either purported cache-backed image acquires a standalone filesystem origin. Bind and rehash the readable OS version file and `_scproxy`, plus the diagnostic/source-evidence records.
+- Add those two exact names to the native guard's explicit host-trust set. Preserve all bundled/Homebrew file hashes, required libpq/Pydantic/external-OpenSSL identities, and the diagnostic refusal for **every other** unqualified `libssl.*` or `libcrypto.*` path. There is no `/usr/lib` wildcard.
+- Record observed host images separately as dyld path identities with `standalone_sha256: null`; require both after the unchanged fifteen checks. The ordinary `native_images` list continues to mean hash-checked readable files. Host observations are retained even if a later native condition refuses.
+- Use new `run04/` and manifest format `local-http-runtime-v2`. The parent lifecycle, source gate, no-network/process hook, fifteen HTTP checks, both expected warning requirements, thread cleanup, 30-second timeout/reaping, drift/cache checks and signal finalization cutoff remain unchanged.
+
+This resolves a too-broad classification of all crypto-prefixed system images as unbound external OpenSSL without claiming that cached host code has been hashed. Independent source/readiness review and actual root execution remain required. This is neither application acceptance nor whole-host security qualification. The frozen OIDC packet remains unchanged and still has an unmet runtime prerequisite.

@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-two/run.py", line 35, in <module>
+    assert ''.join(whole).encode()==(PACKET/'cumulative-core-v1.patch').read_bytes()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

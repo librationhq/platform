@@ -1,0 +1,1287 @@
+{
+  "scope": "T0 static maker inspection only; no target import/execution/SQL parsing/application",
+  "function_AST_deltas": {
+    "evidence.py": {
+      "unchanged": [
+        "ObservationPublication.__post_init__",
+        "ObservationPublication.fold_binding",
+        "QueueBasis.__post_init__",
+        "RetainedQueueBasis.__post_init__",
+        "_basis",
+        "_pass_arguments",
+        "_require",
+        "_row",
+        "_sorted_tuple",
+        "_uuid",
+        "list_unpublished_fictional_observations",
+        "observation_receipt",
+        "publish_fictional_observation",
+        "publish_observation",
+        "read_fictional_pass_queue_basis",
+        "read_fictional_publication",
+        "read_retained_queue_basis",
+        "retain_fictional_pass_queue_basis",
+        "retain_pass_queue_basis"
+      ],
+      "changed": [],
+      "added": [
+        "ObservationCursor.__post_init__",
+        "page_unpublished_fictional_observations"
+      ],
+      "removed": []
+    },
+    "pipeline.py": {
+      "unchanged": [
+        "FictionalPassRuntime.__post_init__",
+        "ProviderHealth.admit",
+        "ProviderHealth.is_open",
+        "ProviderHealth.record",
+        "ProviderHealth.release_probe",
+        "_DurableRound.cancel",
+        "_ambiguous",
+        "_assert_legacy_unclaimed",
+        "_await_round",
+        "_card_lease",
+        "_claim_fictional_runtime",
+        "_collect_durable_stage",
+        "_effect_is_current",
+        "_finish_durable_thread",
+        "_gated",
+        "_land_for_a_human",
+        "_land_the_card",
+        "_launch_durable_slot",
+        "_may_be_in_danger",
+        "_ms",
+        "_needs_an_operator",
+        "_new_receipt_holder",
+        "_no_question_when_they_may_be_in_danger",
+        "_observed_tokens",
+        "_persistence_unit",
+        "_pii_view",
+        "_prompt_char_count",
+        "_receipt_state",
+        "_reconcile_receipt",
+        "_require_persistence_entry",
+        "_retain_receipt",
+        "_round_prompts",
+        "_run_captured_pass",
+        "_run_captured_round",
+        "_run_durable_stage",
+        "_run_pass",
+        "_run_step",
+        "_seal",
+        "_seal_pipeline",
+        "_settle_slot",
+        "_settled_metering",
+        "_spawn",
+        "_start_card",
+        "_start_pass",
+        "_structurally_skipped",
+        "_wait_alive",
+        "enter_understanding",
+        "fictional_cleanup_diagnostics",
+        "fictional_recovery_status",
+        "reconcile_fictional_runtime",
+        "run_pipeline"
+      ],
+      "changed": [],
+      "added": [],
+      "removed": []
+    },
+    "worker.py": {
+      "unchanged": [
+        "_arm_approved",
+        "_beat_log_projection",
+        "_beat_log_string_keys",
+        "_connect",
+        "_declares_named_human",
+        "_dispatch",
+        "_expire",
+        "_ingredients",
+        "_install_signal_handlers",
+        "_log_beat",
+        "_mark_beat",
+        "_open_retained_cards",
+        "_pending_cards",
+        "_pending_items",
+        "_ratified_claims",
+        "_recover_durable_head_owned",
+        "_recover_sealed_strand",
+        "_recover_sealed_strand_owned",
+        "_require_draft_database",
+        "_route_ratified",
+        "_route_ratified_owned",
+        "_seal",
+        "_stop_requested",
+        "_sweep",
+        "_taxonomy_release_in_force",
+        "_unanchored_cards",
+        "assemble_understanding",
+        "durable_health",
+        "main",
+        "run_forever",
+        "understanding_gaps"
+      ],
+      "changed": [
+        "_understand",
+        "beat"
+      ],
+      "added": [],
+      "removed": []
+    }
+  },
+  "new_eager_cycle_paths": [],
+  "proposed_module_count": 85,
+  "base_SQL_count": 163,
+  "extra_disposable_SQL_count": 1,
+  "proposed_test_methods": [
+    "test_stored_receipt_and_fresh_worker_publish_historical_human_pass",
+    "test_lost_real_commit_ack_is_read_back_with_same_id_without_extra_call",
+    "test_busy_sweep_and_two_separate_publishers_keep_one_association",
+    "test_worker_publishes_before_an_actual_active_recovery_owner_returns_backpressure",
+    "test_close_refusal_keeps_exact_connection_and_next_entry_closes_before_new_work",
+    "test_first_process_control_survives_secondary_close_control_and_retains_own_connection",
+    "test_shared_budget_never_skips_unvisited_page_tail",
+    "test_poison_page_advances_and_wrap_retries_old_debt_without_erasure"
+  ],
+  "test_METHODS_empty": true,
+  "load_tests_refuses": true,
+  "imports": {
+    "exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate01/worker.py": [
+      {
+        "module": "__future__",
+        "name": "annotations",
+        "level": 0,
+        "line": 217
+      },
+      {
+        "module": "argparse",
+        "name": null,
+        "line": 219
+      },
+      {
+        "module": "json",
+        "name": null,
+        "line": 220
+      },
+      {
+        "module": "logging",
+        "name": null,
+        "line": 221
+      },
+      {
+        "module": "os",
+        "name": null,
+        "line": 222
+      },
+      {
+        "module": "signal",
+        "name": null,
+        "line": 223
+      },
+      {
+        "module": "sys",
+        "name": null,
+        "line": 224
+      },
+      {
+        "module": "time",
+        "name": null,
+        "line": 225
+      },
+      {
+        "module": "collections",
+        "name": "namedtuple",
+        "level": 0,
+        "line": 226
+      },
+      {
+        "module": "datetime",
+        "name": "datetime",
+        "level": 0,
+        "line": 227
+      },
+      {
+        "module": "datetime",
+        "name": "timezone",
+        "level": 0,
+        "line": 227
+      },
+      {
+        "module": "functools",
+        "name": "partial",
+        "level": 0,
+        "line": 228
+      },
+      {
+        "module": "psycopg",
+        "name": null,
+        "line": 230
+      },
+      {
+        "module": "uuid",
+        "name": "UUID",
+        "level": 0,
+        "line": 231
+      },
+      {
+        "module": "appeal_security_fence",
+        "name": "enter_security_admission",
+        "level": 0,
+        "line": 233
+      },
+      {
+        "module": "appeal_security_fence",
+        "name": "enter_source_write",
+        "level": 0,
+        "line": 233
+      },
+      {
+        "module": "packages.spine.intake.damper",
+        "name": "WORLD",
+        "level": 0,
+        "line": 235
+      },
+      {
+        "module": "packages.spine.escalation",
+        "name": "sweep_stale",
+        "level": 0,
+        "line": 236
+      },
+      {
+        "module": "packages.spine.paging",
+        "name": "sweep_pages",
+        "level": 0,
+        "line": 237
+      },
+      {
+        "module": "packages.spine.notify.dispatch",
+        "name": "EpochStale",
+        "level": 0,
+        "line": 238
+      },
+      {
+        "module": "packages.spine.notify.draft",
+        "name": "assess_and_draft",
+        "level": 0,
+        "line": 239
+      },
+      {
+        "module": "packages.spine.notify.lifecycle",
+        "name": "due_notice_ids",
+        "level": 0,
+        "line": 240
+      },
+      {
+        "module": "packages.spine.notify.lifecycle",
+        "name": "expire_due_notice",
+        "level": 0,
+        "line": 240
+      },
+      {
+        "module": "packages.spine.notify.restore_reach",
+        "name": "open_restore_reach_tasks",
+        "level": 0,
+        "line": 241
+      },
+      {
+        "module": "packages.spine.notify.send",
+        "name": "release_deferred",
+        "level": 0,
+        "line": 242
+      },
+      {
+        "module": "packages.spine.notify.send",
+        "name": "run_send",
+        "level": 0,
+        "line": 242
+      },
+      {
+        "module": "packages.spine.reasons",
+        "name": "has_visible_character",
+        "level": 0,
+        "line": 243
+      },
+      {
+        "module": "packages.spine.route.apply",
+        "name": "route_card",
+        "level": 0,
+        "line": 244
+      },
+      {
+        "module": "packages.spine.route.resolve",
+        "name": "Assignment",
+        "level": 0,
+        "line": 245
+      },
+      {
+        "module": "packages.spine.store.anchor",
+        "name": "checkpoint_card",
+        "level": 0,
+        "line": 246
+      },
+      {
+        "module": "packages.spine.store.anchor",
+        "name": "checkpoint_tenant",
+        "level": 0,
+        "line": 246
+      },
+      {
+        "module": "packages.spine.store.fold",
+        "name": "fold_staging",
+        "level": 0,
+        "line": 247
+      },
+      {
+        "module": "packages.spine.tenancy",
+        "name": "TenantContextError",
+        "level": 0,
+        "line": 248
+      },
+      {
+        "module": "packages.spine.tenancy",
+        "name": "assert_session_tenant",
+        "level": 0,
+        "line": 248
+      },
+      {
+        "module": "packages.spine.tenancy",
+        "name": "tenant_transaction",
+        "level": 0,
+        "line": 248
+      },
+      {
+        "module": "packages.spine.triage.ratify",
+        "name": "RATIFICATION_LITERALS",
+        "level": 0,
+        "line": 250
+      },
+      {
+        "module": "packages.spine.understand.health_store",
+        "name": "HEALTH_PROVIDER",
+        "level": 0,
+        "line": 251
+      },
+      {
+        "module": "packages.spine.understand.health_store",
+        "name": "DbProviderHealth",
+        "level": 0,
+        "line": 251
+      },
+      {
+        "module": "packages.spine.understand.health_store",
+        "name": "health_provider",
+        "level": 0,
+        "line": 251
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "BUDGETS",
+        "level": 0,
+        "line": 253
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "PassInProgress",
+        "level": 0,
+        "line": 253
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "_card_lease",
+        "level": 0,
+        "line": 253
+      },
+      {
+        "module": "packages.spine.understand",
+        "name": "pass_basis",
+        "level": 0,
+        "line": 254
+      },
+      {
+        "module": "packages.spine.understand.prompts",
+        "name": "graph_release_in_force",
+        "level": 0,
+        "line": 255
+      },
+      {
+        "module": "packages.spine.understand.prompts",
+        "name": "prompts_for",
+        "level": 0,
+        "line": 255
+      },
+      {
+        "module": "packages.spine.understand.router",
+        "name": "NoRatifiedRoute",
+        "level": 0,
+        "line": 257
+      },
+      {
+        "module": "packages.spine.understand.router",
+        "name": "PROVIDERS",
+        "level": 0,
+        "line": 257
+      },
+      {
+        "module": "packages.spine.understand.router",
+        "name": "UnpricedPair",
+        "level": 0,
+        "line": 257
+      },
+      {
+        "module": "packages.spine.understand.router",
+        "name": "build_call",
+        "level": 0,
+        "line": 257
+      },
+      {
+        "module": "packages.spine.understand.router",
+        "name": "price_in_force",
+        "level": 0,
+        "line": 257
+      },
+      {
+        "module": "packages.spine.understand.router",
+        "name": "route_in_force",
+        "level": 0,
+        "line": 257
+      },
+      {
+        "module": "packages.spine.window",
+        "name": "assemble_window",
+        "level": 0,
+        "line": 260
+      },
+      {
+        "module": "packages.spine.walk",
+        "name": "_advance_to_triaged",
+        "level": 0,
+        "line": 261
+      },
+      {
+        "module": "packages.spine.walk",
+        "name": "understand_route_and_draft",
+        "level": 0,
+        "line": 261
+      },
+      {
+        "module": "uuid",
+        "name": "UUID",
+        "level": 0,
+        "line": 411
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "_persistence_unit",
+        "level": 0,
+        "line": 412
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "_PassState",
+        "level": 0,
+        "line": 412
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "_seal_pipeline",
+        "level": 0,
+        "line": 412
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "_land_the_card",
+        "level": 0,
+        "line": 412
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "BUDGETS",
+        "level": 0,
+        "line": 412
+      },
+      {
+        "module": "inference_stage_acceptance",
+        "name": "require_current_fictional_results",
+        "level": 0,
+        "line": 414
+      },
+      {
+        "module": "inference_terminal_store",
+        "name": "project_fictional_nonpositive",
+        "level": 0,
+        "line": 415
+      },
+      {
+        "module": "qualification_store",
+        "name": "QualificationUnavailable",
+        "level": 0,
+        "line": 416
+      },
+      {
+        "module": "packages.spine.notify.dispatch",
+        "name": "recover_expired_claims",
+        "level": 0,
+        "line": 744
+      },
+      {
+        "module": "packages.spine.notify.dispatch",
+        "name": "_require_preparation_entry",
+        "level": 0,
+        "line": 744
+      },
+      {
+        "module": "packages.spine.notify.send",
+        "name": "continue_dispatching",
+        "level": 0,
+        "line": 746
+      },
+      {
+        "module": "packages.spine.notify.send",
+        "name": "reconcile_dispatch_receipts",
+        "level": 0,
+        "line": 746
+      },
+      {
+        "module": "packages.spine.notify.send",
+        "name": "dispatch_recovery_debt",
+        "level": 0,
+        "line": 746
+      },
+      {
+        "module": "inference_observation_recovery",
+        "name": "sweep_fictional_publications",
+        "level": 0,
+        "line": 508
+      },
+      {
+        "module": "uuid",
+        "name": "UUID",
+        "level": 0,
+        "line": 509
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "reconcile_fictional_runtime",
+        "level": 0,
+        "line": 515
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "FictionalPassRuntime",
+        "level": 0,
+        "line": 1541
+      },
+      {
+        "module": "uuid",
+        "name": "UUID",
+        "level": 0,
+        "line": 1542
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "fictional_recovery_status",
+        "level": 0,
+        "line": 527
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "reconcile_fictional_runtime",
+        "level": 0,
+        "line": 1804
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "fictional_recovery_status",
+        "level": 0,
+        "line": 1804
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "fictional_cleanup_diagnostics",
+        "level": 0,
+        "line": 1804
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "fictional_recovery_status",
+        "level": 0,
+        "line": 1860
+      },
+      {
+        "module": "packages.spine.understand.pipeline",
+        "name": "fictional_cleanup_diagnostics",
+        "level": 0,
+        "line": 1860
+      }
+    ],
+    "exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate01/publication_recovery.py": [
+      {
+        "module": "dataclasses",
+        "name": "dataclass",
+        "level": 0,
+        "line": 7
+      },
+      {
+        "module": "dataclasses",
+        "name": "field",
+        "level": 0,
+        "line": 7
+      },
+      {
+        "module": "threading",
+        "name": null,
+        "line": 8
+      },
+      {
+        "module": "time",
+        "name": null,
+        "line": 9
+      },
+      {
+        "module": "uuid",
+        "name": "UUID",
+        "level": 0,
+        "line": 10
+      },
+      {
+        "module": "psycopg",
+        "name": null,
+        "line": 12
+      },
+      {
+        "module": "inference_attention_evidence",
+        "name": null,
+        "line": 13
+      },
+      {
+        "module": "inference_attempt_store",
+        "name": null,
+        "line": 14
+      },
+      {
+        "module": "inference_dispatch_composition",
+        "name": "_DeadlineConnection",
+        "level": 0,
+        "line": 15
+      },
+      {
+        "module": "inference_dispatch_composition",
+        "name": "_remaining",
+        "level": 0,
+        "line": 15
+      },
+      {
+        "module": "packages.spine.tenancy",
+        "name": "tenant_transaction",
+        "level": 0,
+        "line": 16
+      }
+    ],
+    "exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate01/pipeline.py": [
+      {
+        "module": "__future__",
+        "name": "annotations",
+        "level": 0,
+        "line": 52
+      },
+      {
+        "module": "inference_attempt_protocol",
+        "name": "BREAKER",
+        "level": 0,
+        "line": 54
+      },
+      {
+        "module": "inference_attempt_protocol",
+        "name": "ROUNDS",
+        "level": 0,
+        "line": 54
+      },
+      {
+        "module": "inference_attempt_protocol",
+        "name": "STEPS_WITHOUT_AN_INPUT",
+        "level": 0,
+        "line": 54
+      },
+      {
+        "module": "inference_observation_recovery",
+        "name": "PublicationRecovery",
+        "level": 0,
+        "line": 55
+      },
+      {
+        "module": "inference_stage_completion",
+        "name": "_own_output",
+        "level": 0,
+        "line": 56
+      },
+      {
+        "module": "inference_stage_completion",
+        "name": "_MAX_OWNED_OUTPUT_BYTES",
+        "level": 0,
+        "line": 56
+      },
+      {
+        "module": "inference_stage_completion",
+        "name": "parse_captured_response",
+        "level": 0,
+        "line": 56
+      },
+      {
+        "module": "inference_stage_completion",
+        "name": "_the_graph_release_must_be_the_one_in_force",
+        "level": 0,
+        "line": 56
+      },
+      {
+        "module": "inference_stage_completion",
+        "name": "_an_identifier_must_be_on_the_list",
+        "level": 0,
+        "line": 56
+      },
+      {
+        "module": "contextlib",
+        "name": null,
+        "line": 59
+      },
+      {
+        "module": "_thread",
+        "name": null,
+        "line": 60
+      },
+      {
+        "module": "copy",
+        "name": null,
+        "line": 61
+      },
+      {
+        "module": "json",
+        "name": null,
+        "line": 62
+      },
+      {
+        "module": "threading",
+        "name": null,
+        "line": 63
+      },
+      {
+        "module": "time",
+        "name": null,
+        "line": 64
+      },
+      {
+        "module": "dataclasses",
+        "name": "dataclass",
+        "level": 0,
+        "line": 65
+      },
+      {
+        "module": "dataclasses",
+        "name": "field",
+        "level": 0,
+        "line": 65
+      },
+      {
+        "module": "dataclasses",
+        "name": "replace",
+        "level": 0,
+        "line": 65
+      },
+      {
+        "module": "typing",
+        "name": "Any",
+        "level": 0,
+        "line": 66
+      },
+      {
+        "module": "typing",
+        "name": "Callable",
+        "level": 0,
+        "line": 66
+      },
+      {
+        "module": "uuid",
+        "name": "UUID",
+        "level": 0,
+        "line": 67
+      },
+      {
+        "module": "uuid",
+        "name": "uuid4",
+        "level": 0,
+        "line": 67
+      },
+      {
+        "module": "packages.spine.understand",
+        "name": "pass_basis",
+        "level": 0,
+        "line": 68
+      },
+      {
+        "module": "packages.spine.understand.prompts",
+        "name": "CapturedInputs",
+        "level": 0,
+        "line": 69
+      },
+      {
+        "module": "packages.spine.understand.prompts",
+        "name": "PassInputsUnavailable",
+        "level": 0,
+        "line": 69
+      },
+      {
+        "module": "packages.spine.understand.prompts",
+        "name": "capture_pass_inputs",
+        "level": 0,
+        "line": 69
+      },
+      {
+        "module": "packages.spine.understand.prompts",
+        "name": "prompts_from_capture",
+        "level": 0,
+        "line": 69
+      },
+      {
+        "module": "psycopg",
+        "name": null,
+        "line": 72
+      },
+      {
+        "module": "psycopg",
+        "name": "pq",
+        "level": 0,
+        "line": 73
+      },
+      {
+        "module": "appeal_security_fence",
+        "name": "enter_source_write",
+        "level": 0,
+        "line": 75
+      },
+      {
+        "module": "appeal_security_fence",
+        "name": "enter_security_admission",
+        "level": 0,
+        "line": 75
+      },
+      {
+        "module": "packages.spine.tenancy",
+        "name": "TenantContextError",
+        "level": 0,
+        "line": 76
+      },
+      {
+        "module": "packages.spine.tenancy",
+        "name": "assert_session_tenant",
+        "level": 0,
+        "line": 76
+      },
+      {
+        "module": "packages.spine.tenancy",
+        "name": "tenant_transaction",
+        "level": 0,
+        "line": 76
+      },
+      {
+        "module": "packages.spine.understand.client",
+        "name": "ABORT_CAUSES",
+        "level": 0,
+        "line": 79
+      },
+      {
+        "module": "packages.spine.understand.client",
+        "name": "ERROR_CODES",
+        "level": 0,
+        "line": 79
+      },
+      {
+        "module": "packages.spine.understand.client",
+        "name": "CallAborted",
+        "level": 0,
+        "line": 79
+      },
+      {
+        "module": "packages.spine.understand.client",
+        "name": "CallResult",
+        "level": 0,
+        "line": 79
+      },
+      {
+        "module": "packages.spine.understand.client",
+        "name": "ProviderStreamError",
+        "level": 0,
+        "line": 79
+      },
+      {
+        "module": "packages.spine.understand.client",
+        "name": "StreamTruncated",
+        "level": 0,
+        "line": 79
+      },
+      {
+        "module": "packages.spine.understand.client",
+        "name": "WireObservation",
+        "level": 0,
+        "line": 79
+      },
+      {
+        "module": "packages.spine.understand.contracts",
+        "name": "Abstained",
+        "level": 0,
+        "line": 82
+      },
+      {
+        "module": "packages.spine.understand.contracts",
+        "name": "CLAIM_TYPES",
+        "level": 0,
+        "line": 82
+      },
+      {
+        "module": "packages.spine.understand.contracts",
+        "name": "MODEL_DECLINABLE_CAUSES",
+        "level": 0,
+        "line": 82
+      },
+      {
+        "module": "packages.spine.understand.contracts",
+        "name": "U2Classification",
+        "level": 0,
+        "line": 82
+      },
+      {
+        "module": "packages.spine.understand.contracts",
+        "name": "U3Resolution",
+        "level": 0,
+        "line": 82
+      },
+      {
+        "module": "packages.spine.pii",
+        "name": "addresses_a_person",
+        "level": 0,
+        "line": 85
+      },
+      {
+        "module": "packages.spine.pii",
+        "name": "assert_no_person_data",
+        "level": 0,
+        "line": 85
+      },
+      {
+        "module": "packages.spine.understand.prompts",
+        "name": "campus_list",
+        "level": 0,
+        "line": 86
+      },
+      {
+        "module": "packages.spine.understand.prompts",
+        "name": "graph_release_in_force",
+        "level": 0,
+        "line": 86
+      },
+      {
+        "module": "packages.spine.understand.runs",
+        "name": "Prompt",
+        "level": 0,
+        "line": 88
+      },
+      {
+        "module": "packages.spine.understand.runs",
+        "name": "parse_response",
+        "level": 0,
+        "line": 88
+      },
+      {
+        "module": "packages.spine.understand.runs",
+        "name": "record_step",
+        "level": 0,
+        "line": 88
+      },
+      {
+        "module": "packages.spine.understand.spend",
+        "name": "spend_ceiling_reached",
+        "level": 0,
+        "line": 89
+      },
+      {
+        "module": "packages.spine.understand.taxonomy",
+        "name": "load_release",
+        "level": 0,
+        "line": 90
+      },
+      {
+        "module": "packages.spine.understand.taxonomy",
+        "name": "routes_to_a_team",
+        "level": 0,
+        "line": 90
+      },
+      {
+        "module": "inference_dispatch_composition",
+        "name": "DispatchReceiptHolder",
+        "level": 0,
+        "line": 137
+      },
+      {
+        "module": "inference_dispatch_composition",
+        "name": "dispatch_fictional_attempt",
+        "level": 0,
+        "line": 182
+      },
+      {
+        "module": "inference_dispatch_composition",
+        "name": "_DeadlineConnection",
+        "level": 0,
+        "line": 182
+      },
+      {
+        "module": "qualification_store",
+        "name": "read_fictional_current_locked",
+        "level": 0,
+        "line": 183
+      },
+      {
+        "module": "inference_terminal_store",
+        "name": "read_fictional_terminal",
+        "level": 0,
+        "line": 242
+      },
+      {
+        "module": "inference_attempt_store",
+        "name": "read_fictional_attempt",
+        "level": 0,
+        "line": 243
+      },
+      {
+        "module": "inference_late_observations",
+        "name": "read_fictional_observation",
+        "level": 0,
+        "line": 244
+      },
+      {
+        "module": "inference_dispatch_composition",
+        "name": "_DeadlineConnection",
+        "level": 0,
+        "line": 267
+      },
+      {
+        "module": "inference_terminal_store",
+        "name": "settle_fictional_terminal",
+        "level": 0,
+        "line": 268
+      },
+      {
+        "module": "inference_late_observations",
+        "name": "record_fictional_observation",
+        "level": 0,
+        "line": 269
+      },
+      {
+        "module": "inference_terminal_store",
+        "name": "discover_fictional_terminal",
+        "level": 0,
+        "line": 446
+      },
+      {
+        "module": "inference_terminal_store",
+        "name": "project_fictional_nonpositive",
+        "level": 0,
+        "line": 446
+      },
+      {
+        "module": "inference_stage_acceptance",
+        "name": "record_fictional_stage_result",
+        "level": 0,
+        "line": 447
+      },
+      {
+        "module": "qualification_store",
+        "name": "ProductionQualificationUnavailable",
+        "level": 0,
+        "line": 1814
+      },
+      {
+        "module": "inference_stage_acceptance",
+        "name": "read_fictional_stage_result",
+        "level": 0,
+        "line": 472
+      },
+      {
+        "module": "inference_stage_acceptance",
+        "name": "require_current_fictional_results",
+        "level": 0,
+        "line": 2023
+      }
+    ],
+    "exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate01/evidence.py": [
+      {
+        "module": "dataclasses",
+        "name": "dataclass",
+        "level": 0,
+        "line": 7
+      },
+      {
+        "module": "datetime",
+        "name": "datetime",
+        "level": 0,
+        "line": 8
+      },
+      {
+        "module": "uuid",
+        "name": "UUID",
+        "level": 0,
+        "line": 9
+      },
+      {
+        "module": "inference_attempt_store",
+        "name": null,
+        "line": 11
+      },
+      {
+        "module": "qualification_store",
+        "name": null,
+        "line": 12
+      },
+      {
+        "module": "packages.spine.understand.pass_basis",
+        "name": "PassHandle",
+        "level": 0,
+        "line": 13
+      },
+      {
+        "module": "packages.spine.store.fold_receipts",
+        "name": "FoldBinding",
+        "level": 0,
+        "line": 14
+      },
+      {
+        "module": "packages.spine.store.fold_receipts",
+        "name": "resolve_fold_receipt",
+        "level": 0,
+        "line": 14
+      }
+    ],
+    "exchange/inference-attention-2026-09-23/publication-recovery-preparation/tests/test_publication_recovery_draft.py": [
+      {
+        "module": "contextlib",
+        "name": "contextmanager",
+        "level": 0,
+        "line": 14
+      },
+      {
+        "module": "dataclasses",
+        "name": "replace",
+        "level": 0,
+        "line": 15
+      },
+      {
+        "module": "datetime",
+        "name": "datetime",
+        "level": 0,
+        "line": 16
+      },
+      {
+        "module": "datetime",
+        "name": "timezone",
+        "level": 0,
+        "line": 16
+      },
+      {
+        "module": "json",
+        "name": null,
+        "line": 17
+      },
+      {
+        "module": "sys",
+        "name": null,
+        "line": 18
+      },
+      {
+        "module": "threading",
+        "name": null,
+        "line": 19
+      },
+      {
+        "module": "time",
+        "name": null,
+        "line": 20
+      },
+      {
+        "module": "unittest",
+        "name": null,
+        "line": 21
+      },
+      {
+        "module": "uuid",
+        "name": "UUID",
+        "level": 0,
+        "line": 22
+      },
+      {
+        "module": "uuid",
+        "name": "uuid4",
+        "level": 0,
+        "line": 22
+      },
+      {
+        "module": "psycopg",
+        "name": null,
+        "line": 24
+      },
+      {
+        "module": "psycopg.conninfo",
+        "name": "make_conninfo",
+        "level": 0,
+        "line": 25
+      },
+      {
+        "module": "appeal_security_fence",
+        "name": null,
+        "line": 26
+      },
+      {
+        "module": "inference_attention_evidence",
+        "name": null,
+        "line": 27
+      },
+      {
+        "module": "inference_dispatch_composition",
+        "name": null,
+        "line": 28
+      },
+      {
+        "module": "inference_observation_recovery",
+        "name": null,
+        "line": 29
+      },
+      {
+        "module": "inference_attention_contracts",
+        "name": "EvidenceContracts",
+        "level": 0,
+        "line": 30
+      },
+      {
+        "module": "inference_attention_publication_wire",
+        "name": "PublicationRelay",
+        "level": 0,
+        "line": 31
+      },
+      {
+        "module": "packages.spine",
+        "name": "worker",
+        "level": 0,
+        "line": 32
+      },
+      {
+        "module": "packages.spine.understand",
+        "name": "pass_basis",
+        "level": 0,
+        "line": 33
+      },
+      {
+        "module": "packages.spine.understand",
+        "name": "pipeline",
+        "level": 0,
+        "line": 33
+      }
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+--- exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v2.py
++++ exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v3.py
+@@ -229,7 +229,10 @@
+                 self.assertEqual(receipt.late_status, 'committed')
+                 if mode == 'error_refusal':
+                     self.assertEqual(later.facts.refusal_signals, ('anthropic_stop_reason_refusal',))
+-                    self.assertEqual((later.facts.exit_code, later.facts.error_code), ('provider_error', 'api_error'))
++                    # The already selected deadline stops after this progress frame;
++                    # the subsequent provider-error frame is never read.
++                    self.assertEqual(later.cursor.frame_count, 3)
++                    self.assertEqual((later.facts.exit_code, later.facts.error_code), ('first_progress', None))
+                 else:
+                     self.assertEqual(later.facts.tokens_out, 5)
+                     self.assertEqual(later.cursor.tokens_out_frame, 3)
+@@ -749,7 +752,7 @@
+         self.assertNotIn('qualification_unavailable', basis.causes)
+         self.assertEqual(basis.runs, ())
+         # The second same-request prefix/final pair supplies the real later
+-        # refusal/error publication; its original verdict stays first_progress.
++        # refusal publication; its original verdict stays first_progress.
+         _, late_handle, prefix_receipt, observation = snapshots[1]
+         self.assertEqual(prefix_receipt.facts.refusal_signals, ())
+         self.assertEqual(observation.facts.refusal_signals, ('anthropic_stop_reason_refusal',))
+@@ -761,11 +764,11 @@
+         self.assertEqual(body['original_outcome'], 'first_progress')
+         self.assertEqual(publication.observation_id, observation.observation_id)
+         self.assertEqual(set(body['changed_facts']),
+-            {'frame_count', 'stream_bytes', 'exit_code', 'error_code', 'refusal_signals'})
++            {'frame_count', 'stream_bytes', 'refusal_signals'})
+         self.assertEqual(body['changed_facts']['frame_count'], observation.cursor.frame_count)
+         self.assertEqual(body['changed_facts']['stream_bytes'], observation.facts.stream_bytes)
+-        self.assertEqual(body['changed_facts']['exit_code'], 'provider_error')
+-        self.assertEqual(body['changed_facts']['error_code'], 'api_error')
++        self.assertNotIn('exit_code', body['changed_facts'])
++        self.assertNotIn('error_code', body['changed_facts'])
+         self.assertEqual(body['changed_facts']['refusal_signals'], ['anthropic_stop_reason_refusal'])
+         self.assertEqual(body['usage_cursor'], observation.cursor.wire())
+         self.assertEqual(body['observed_at_ms'], observation.observed_at_ms)

@@ -1,0 +1,80 @@
+{
+  "tenant_id": "ABCDEFAB-0000-4000-8000-000000000001",
+  "global_row": [
+    {
+      "frozen": false
+    },
+    3,
+    "2026-09-14 17:59:39.250987+00:00",
+    "75242008-7e47-4f72-9ffb-ba738021a943"
+  ],
+  "campus_row": [
+    "abcdefab-0000-4000-8000-000000000001",
+    false,
+    2,
+    "dean-rivera",
+    "Fictional reviewed resumption.",
+    "2026-09-14 18:01:51.635676+00:00",
+    "f5173c03-6872-4655-8174-cc0b09028059"
+  ],
+  "episodes": [
+    [
+      "45165ee3-1e45-43a4-85df-3e00c2b15665",
+      "global",
+      null,
+      "frozen",
+      "fictional-legacy-keeper",
+      "Fictional stop before the attribution upgrade.",
+      "2026-09-14 17:58:28.977212+00:00",
+      1
+    ],
+    [
+      "75242008-7e47-4f72-9ffb-ba738021a943",
+      "global",
+      null,
+      "unfrozen",
+      "fictional-fixture-keeper",
+      "Fictional global-state integration fixture.",
+      "2026-09-14 17:59:39.250987+00:00",
+      2
+    ],
+    [
+      "e27266a6-6e59-4232-aeb3-c8d865285de5",
+      "tenant",
+      "abcdefab-0000-4000-8000-000000000001",
+      "frozen",
+      "dean-rivera",
+      "  Fictional unfinished explanation survives the failed read.  ",
+      "2026-09-14 18:01:35.817518+00:00",
+      3
+    ],
+    [
+      "f5173c03-6872-4655-8174-cc0b09028059",
+      "tenant",
+      "abcdefab-0000-4000-8000-000000000001",
+      "unfrozen",
+      "dean-rivera",
+      "Fictional reviewed resumption.",
+      "2026-09-14 18:01:51.635676+00:00",
+      4
+    ]
+  ],
+  "quarantined": [
+    [
+      "c8da0bfc-15b5-4bda-be04-2e17cc50eee2",
+      "unfoldable staging row: FictionalBrowserFixture",
+      null
+    ]
+  ],
+  "posture": {
+    "sends_open": true,
+    "frozen_globally": false,
+    "frozen_for_campus": false,
+    "thrown_by": null,
+    "reason": null,
+    "at": null,
+    "scope": null,
+    "last_beat_at": null,
+    "attribution_source": null
+  }
+}

@@ -1,0 +1,18 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/worker.py
+@@ -1266,10 +1266,11 @@
+     # beat's own organs LEFT waiting (a draft the approval organ armed
+     # but nobody signed; a card no organ moved), so it must see the
+     # beat's end-state, not its start.
+-    # No seam: 0115 seeds its two policy rows, and a missing row raises
+-    # LOUDLY into the beat's errors rather than sweeping with a guessed
+-    # number.
+-    organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id, now=now))
++    # No optional organ gate: policy rows still supply the clocks. The
++    # explicit worker DSN supplies owned writes; missing configuration or
++    # policy raises into the organ's errors, never a guessed clock or zero.
++    organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id,
++                                       write_dsn=draft_dsn, now=now))
+     # ── organ 8: the page lane (the "Prep + on-call page" ruling) ──
+     # AFTER the stale organ, deliberately: the breaches it pages are the
+     # tasks that organ just opened, so paging before sweeping would

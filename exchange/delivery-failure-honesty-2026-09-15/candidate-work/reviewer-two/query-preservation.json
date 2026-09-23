@@ -1,0 +1,6 @@
+{
+  "old_reader_sha256": "df59639329b581c9cb673b53cbe444846b7154115d88602cdcacdff684a7666a",
+  "new_reader_sha256": "4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2",
+  "AST_difference": "module documentation plus _DID_NOT_GO removal of failed only; every other runtime AST node unchanged",
+  "limits": "Structural comparison only; no new database, query performance, origin-writer or production-load qualification."
+}

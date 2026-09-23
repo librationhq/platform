@@ -1,0 +1,16 @@
+{
+  "harness_ast": "passed",
+  "fixture_ast": "passed",
+  "harness_executed": false,
+  "api_db_http_executed": false,
+  "assembled_bindings_preserved": true,
+  "assembled_imports_preserved": true,
+  "assembled_sql_order_preserved": true,
+  "input_count": 272,
+  "imports": 104,
+  "sql_inputs": 135,
+  "new_selected_tests": 3,
+  "source_drift": [],
+  "harness_sha256": "085c113f6b0d3b0004990cbcd78e8d01dc2944ede66635f301bdaddf27f947cc",
+  "manifest_sha256": "1e63a9697d134648d8c3e773122271aedb89973835b7e708425d0ca2fa8f0496"
+}

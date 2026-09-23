@@ -1,0 +1,22 @@
+{
+  "verdict": "bounded APPROVE of exact server54 composition v3 and three-test fixture successor; not a door or landing",
+  "subject_manifest": "de40bef4ba3ff5520ef27b154617ee5acdce98fd48d36dd01508e06b9352a8de",
+  "files": {
+    "independent-review.md": "6c6d169111b29abc09ad01fed8030975ca58803d7162f6ba68437e454128d085",
+    "prepare.py": "2a0621f98062dd92ac03c6c763fad5fed058718f8b606d1132ee336336b2ec7e",
+    "source-verification.json": "48fd236bb4d59a442087f8778be42330db766a44d6f48af9072d0abd439a268a",
+    "own-delta-patch.txt": "f927ff46e0acd1390aaa9fd6c1ec9acdf5e09d468ed65e5c4faa6c86ab0e4a3a",
+    "candidate-patch.txt": "9a5b92411c2c497f0955f5689c406b493b3ab0daccc506ad0867f004dc49db77",
+    "probes.py": "3509a0a217265a53ea95efc88b2459b5702f6aa097e68e8a31940cb54db79790",
+    "probes_v2.py": "970406b7b1f22b59c3c5d24235235c5ff6c10ff4729d39734f42130c85ac7998",
+    "run.py": "9ed7aa7939497958af3646ccc860782c0bf10909866fa2b49224b10211b631af",
+    "run_followup.py": "5cc4a0f04d419e46b5840ee4ac4b26501d1da240828266a2c8d483713b1cc1cf",
+    "integration-output.txt": "9a3b12bab0907e3af6d81cabc6a5858269a7a46206a2b11ce4a1d440388b312a",
+    "integration-result.json": "f907a05e65476023251d2570c3347eab0b2800dd8db578bd86468c09e3223c17",
+    "integration-inputs.json": "1998f728e5619be913ea4542c9e1baf3ff68646d4785f6dabf31788aac211542",
+    "followup-output.txt": "99491fbc3ca072f6e37d7ffe1f7dac5ac73d7c818c6eeaa184bc170082a1f321",
+    "followup-result.json": "05558961a2deebc7f97fc863f4a432d0df228cf694761f517ddcff04ed11d056",
+    "followup-inputs.json": "b7f40c00c0063121b37e9271ffacd631f0538832118e3ffe330312d4beb27ac6",
+    "overlap-verification.json": "12ba43bbaffebfcdc32479aeb1ee05022aa4f83b24643d29f42c77dfb8b6cb12"
+  }
+}

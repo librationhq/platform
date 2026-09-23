@@ -1,0 +1,1 @@
+{"version":"4.1.10","results":[[":src/console/ReviewerTwo.test.tsx",{"duration":216.030708,"failed":true}],[":src/console/quarantineReview.test.ts",{"duration":6.98641699999996,"failed":false}],[":src/console/WireAndRowsIndependent.test.ts",{"duration":4.555708999999979,"failed":false}],[":src/console/ConsoleRows.test.ts",{"duration":11.406999999999925,"failed":false}]]}

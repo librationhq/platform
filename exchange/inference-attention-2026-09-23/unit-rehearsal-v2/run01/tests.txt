@@ -1,0 +1,198 @@
+test_absent_u1_stays_unknown_and_cannot_create_a_cause (inference_attention_contracts.EvidenceContracts.test_absent_u1_stays_unknown_and_cannot_create_a_cause) ... ok
+test_new_conclusion_cannot_commit_without_retained_basis (inference_attention_contracts.EvidenceContracts.test_new_conclusion_cannot_commit_without_retained_basis) ... ok
+test_exact_retention_survives_raw_cleanup_without_identity_reuse (inference_attention_contracts.EvidenceContracts.test_exact_retention_survives_raw_cleanup_without_identity_reuse) ... ok
+test_scope_and_ordinary_writer_cannot_manufacture_basis (inference_attention_contracts.EvidenceContracts.test_scope_and_ordinary_writer_cannot_manufacture_basis) ... ok
+test_actual_decline_without_projection_is_known_but_positive_remains_unknown (inference_attention_contracts.EvidenceContracts.test_actual_decline_without_projection_is_known_but_positive_remains_unknown) ... ok
+test_same_pass_unassociated_u1_cannot_supply_gate (inference_attention_contracts.EvidenceContracts.test_same_pass_unassociated_u1_cannot_supply_gate) ... ok
+test_real_result_remains_historical_after_withdrawal_new_head_and_raw_cleanup (inference_attention_contracts.EvidenceContracts.test_real_result_remains_historical_after_withdrawal_new_head_and_raw_cleanup) ... ok
+test_structural_u5_requires_exact_no_usage_shape_and_original_event (inference_attention_contracts.EvidenceContracts.test_structural_u5_requires_exact_no_usage_shape_and_original_event) ... ok
+test_publish_delete_same_owner_rolls_back_and_leaves_original_discoverable (inference_attention_contracts.EvidenceContracts.test_publish_delete_same_owner_rolls_back_and_leaves_original_discoverable) ... ERROR
+test_pending_observation_cannot_claim_folded_or_be_erased_later (inference_attention_contracts.EvidenceContracts.test_pending_observation_cannot_claim_folded_or_be_erased_later) ... ERROR
+test_actual_sealed_receipt_raw_cleanup_retry_and_structural_u5 (inference_attention_contracts.EvidenceContracts.test_actual_sealed_receipt_raw_cleanup_retry_and_structural_u5) ... ERROR
+test_actual_quarantine_receipt_cleanup_and_later_loss_never_resends (inference_attention_contracts.EvidenceContracts.test_actual_quarantine_receipt_cleanup_and_later_loss_never_resends) ... ERROR
+test_publication_fold_and_delete_cannot_commit_without_original_source (inference_attention_contracts.EvidenceContracts.test_publication_fold_and_delete_cannot_commit_without_original_source) ... ERROR
+test_lost_real_publication_commit_ack_reconciles_same_id_and_refuses_conflicts (inference_attention_contracts.EvidenceContracts.test_lost_real_publication_commit_ack_reconciles_same_id_and_refuses_conflicts) ... ERROR
+test_historical_human_owned_and_superseded_pass_keeps_accepted_evidence (inference_attention_contracts.EvidenceContracts.test_historical_human_owned_and_superseded_pass_keeps_accepted_evidence) ... ok
+test_tenant_role_scope_generation_and_typed_shapes_refuse_without_leakage (inference_attention_contracts.EvidenceContracts.test_tenant_role_scope_generation_and_typed_shapes_refuse_without_leakage) ... ERROR
+test_bounded_unpublished_scan_and_actual_transport_refusal_union (inference_attention_contracts.EvidenceContracts.test_bounded_unpublished_scan_and_actual_transport_refusal_union) ... ERROR
+
+======================================================================
+ERROR: test_publish_delete_same_owner_rolls_back_and_leaves_original_discoverable (inference_attention_contracts.EvidenceContracts.test_publish_delete_same_owner_rolls_back_and_leaves_original_discoverable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 291, in test_publish_delete_same_owner_rolls_back_and_leaves_original_discoverable
+    observation = self.observed_wire()
+                  ^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 287, in observed_wire
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py", line 230, in owned
+    with tenancy.tenant_transaction(conn,tenant_id=tenant or self.tenant):return operation(conn)
+                                                                                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 287, in <lambda>
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py", line 143, in record_fictional_observation
+    conn.execute('SELECT spine.store_fictional_ordered_observation(%s,%s,%s,%s,%s,%s,%s,%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Ordered observation is not an additional same-request completion
+CONTEXT:  PL/pgSQL function store_fictional_ordered_observation(uuid,uuid,uuid,uuid,uuid,bigint,jsonb,jsonb) line 27 at RAISE
+
+======================================================================
+ERROR: test_pending_observation_cannot_claim_folded_or_be_erased_later (inference_attention_contracts.EvidenceContracts.test_pending_observation_cannot_claim_folded_or_be_erased_later)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 315, in test_pending_observation_cannot_claim_folded_or_be_erased_later
+    observation = self.observed_wire()
+                  ^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 287, in observed_wire
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py", line 230, in owned
+    with tenancy.tenant_transaction(conn,tenant_id=tenant or self.tenant):return operation(conn)
+                                                                                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 287, in <lambda>
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py", line 143, in record_fictional_observation
+    conn.execute('SELECT spine.store_fictional_ordered_observation(%s,%s,%s,%s,%s,%s,%s,%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Ordered observation is not an additional same-request completion
+CONTEXT:  PL/pgSQL function store_fictional_ordered_observation(uuid,uuid,uuid,uuid,uuid,bigint,jsonb,jsonb) line 27 at RAISE
+
+======================================================================
+ERROR: test_actual_sealed_receipt_raw_cleanup_retry_and_structural_u5 (inference_attention_contracts.EvidenceContracts.test_actual_sealed_receipt_raw_cleanup_retry_and_structural_u5)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 400, in test_actual_sealed_receipt_raw_cleanup_retry_and_structural_u5
+    card, _, _, observation = self.observation_case()
+                              ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in observation_case
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py", line 230, in owned
+    with tenancy.tenant_transaction(conn,tenant_id=tenant or self.tenant):return operation(conn)
+                                                                                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in <lambda>
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py", line 143, in record_fictional_observation
+    conn.execute('SELECT spine.store_fictional_ordered_observation(%s,%s,%s,%s,%s,%s,%s,%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Ordered observation is not an additional same-request completion
+CONTEXT:  PL/pgSQL function store_fictional_ordered_observation(uuid,uuid,uuid,uuid,uuid,bigint,jsonb,jsonb) line 27 at RAISE
+
+======================================================================
+ERROR: test_actual_quarantine_receipt_cleanup_and_later_loss_never_resends (inference_attention_contracts.EvidenceContracts.test_actual_quarantine_receipt_cleanup_and_later_loss_never_resends)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 446, in test_actual_quarantine_receipt_cleanup_and_later_loss_never_resends
+    card, _, _, observation = self.observation_case()
+                              ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in observation_case
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py", line 230, in owned
+    with tenancy.tenant_transaction(conn,tenant_id=tenant or self.tenant):return operation(conn)
+                                                                                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in <lambda>
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py", line 143, in record_fictional_observation
+    conn.execute('SELECT spine.store_fictional_ordered_observation(%s,%s,%s,%s,%s,%s,%s,%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Ordered observation is not an additional same-request completion
+CONTEXT:  PL/pgSQL function store_fictional_ordered_observation(uuid,uuid,uuid,uuid,uuid,bigint,jsonb,jsonb) line 27 at RAISE
+
+======================================================================
+ERROR: test_publication_fold_and_delete_cannot_commit_without_original_source (inference_attention_contracts.EvidenceContracts.test_publication_fold_and_delete_cannot_commit_without_original_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 489, in test_publication_fold_and_delete_cannot_commit_without_original_source
+    _, _, _, observation = self.observation_case()
+                           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in observation_case
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py", line 230, in owned
+    with tenancy.tenant_transaction(conn,tenant_id=tenant or self.tenant):return operation(conn)
+                                                                                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in <lambda>
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py", line 143, in record_fictional_observation
+    conn.execute('SELECT spine.store_fictional_ordered_observation(%s,%s,%s,%s,%s,%s,%s,%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Ordered observation is not an additional same-request completion
+CONTEXT:  PL/pgSQL function store_fictional_ordered_observation(uuid,uuid,uuid,uuid,uuid,bigint,jsonb,jsonb) line 27 at RAISE
+
+======================================================================
+ERROR: test_lost_real_publication_commit_ack_reconciles_same_id_and_refuses_conflicts (inference_attention_contracts.EvidenceContracts.test_lost_real_publication_commit_ack_reconciles_same_id_and_refuses_conflicts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 514, in test_lost_real_publication_commit_ack_reconciles_same_id_and_refuses_conflicts
+    card, _, _, observation = self.observation_case()
+                              ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in observation_case
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py", line 230, in owned
+    with tenancy.tenant_transaction(conn,tenant_id=tenant or self.tenant):return operation(conn)
+                                                                                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in <lambda>
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py", line 143, in record_fictional_observation
+    conn.execute('SELECT spine.store_fictional_ordered_observation(%s,%s,%s,%s,%s,%s,%s,%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Ordered observation is not an additional same-request completion
+CONTEXT:  PL/pgSQL function store_fictional_ordered_observation(uuid,uuid,uuid,uuid,uuid,bigint,jsonb,jsonb) line 27 at RAISE
+
+======================================================================
+ERROR: test_tenant_role_scope_generation_and_typed_shapes_refuse_without_leakage (inference_attention_contracts.EvidenceContracts.test_tenant_role_scope_generation_and_typed_shapes_refuse_without_leakage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 605, in test_tenant_role_scope_generation_and_typed_shapes_refuse_without_leakage
+    card, handle, _, observation = self.observation_case()
+                                   ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in observation_case
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py", line 230, in owned
+    with tenancy.tenant_transaction(conn,tenant_id=tenant or self.tenant):return operation(conn)
+                                                                                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in <lambda>
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py", line 143, in record_fictional_observation
+    conn.execute('SELECT spine.store_fictional_ordered_observation(%s,%s,%s,%s,%s,%s,%s,%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Ordered observation is not an additional same-request completion
+CONTEXT:  PL/pgSQL function store_fictional_ordered_observation(uuid,uuid,uuid,uuid,uuid,bigint,jsonb,jsonb) line 27 at RAISE
+
+======================================================================
+ERROR: test_bounded_unpublished_scan_and_actual_transport_refusal_union (inference_attention_contracts.EvidenceContracts.test_bounded_unpublished_scan_and_actual_transport_refusal_union)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 644, in test_bounded_unpublished_scan_and_actual_transport_refusal_union
+    snapshots = [self.observation_case(), self.observation_case(mode='error_refusal')]
+                 ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in observation_case
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py", line 230, in owned
+    with tenancy.tenant_transaction(conn,tenant_id=tenant or self.tenant):return operation(conn)
+                                                                                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py", line 337, in <lambda>
+    self.owned(self.store, lambda c: late.record_fictional_observation(c, observation=observation))
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py", line 143, in record_fictional_observation
+    conn.execute('SELECT spine.store_fictional_ordered_observation(%s,%s,%s,%s,%s,%s,%s,%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Ordered observation is not an additional same-request completion
+CONTEXT:  PL/pgSQL function store_fictional_ordered_observation(uuid,uuid,uuid,uuid,uuid,bigint,jsonb,jsonb) line 27 at RAISE
+
+----------------------------------------------------------------------
+Ran 17 tests in 102.726s
+
+FAILED (errors=8)

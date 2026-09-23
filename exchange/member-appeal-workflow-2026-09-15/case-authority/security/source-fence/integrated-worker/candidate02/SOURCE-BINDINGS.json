@@ -1,0 +1,87 @@
+{
+  "scope": "Prospective T2 full-worker source composition under exchange; no target import/execution/canonical application.",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/worker.py",
+      "bytes": 105444,
+      "sha256": "add28b920ad9623bdbd39d794a177371a54424cf32bd4d0fedd93b77cf982c65"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate01/worker.py",
+      "bytes": 99828,
+      "sha256": "2ec86f44b786051e591ab21f4e1181d86357d0805eefabfeeef70655554993af"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/SOURCE-BINDINGS.json",
+      "bytes": 7005,
+      "sha256": "be8be442a554dfbf3104a7f120ddc0653921f97b36429040bdb3e27dc8c03631"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate01/SOURCE-BINDINGS.json",
+      "bytes": 2412,
+      "sha256": "c4d55d3c5f8340ae4414dae706c4bf562515edb6b1afe5bed3d036247ddcab40"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate01/SOURCE-REVIEW.md",
+      "bytes": 10565,
+      "sha256": "5b27335dda7ad6bf7395384465945db50f8b04f470abdcd9832794243df012e8"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/worker.py",
+      "bytes": 105034,
+      "sha256": "beda7be141ff45382ef186eded6e167310222f000a0c683604baac1484f7bd88"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/rehearsal/OUTCOME-REVIEW.md",
+      "bytes": 2408,
+      "sha256": "fd5747199ecd03eb1902b1b73f5b7bcd7ccc9f7c91d713995e3d299e258f83e5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/owner-rehearsals/OUTCOME-REVIEW.md",
+      "bytes": 4451,
+      "sha256": "ce9e3c4b68ac62d9e8bb01025916972a794ac2e93b3e33e8aff6eb836ffd7e5d"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/db-rehearsal/OUTCOME-REVIEW.md",
+      "bytes": 3936,
+      "sha256": "4b6a68a23c7cea1b325130d5d5f887525bb1b387f18cbda3181fc69e50c8dded"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate02/worker.py",
+      "bytes": 106490,
+      "sha256": "d52f05d248b04b107b4d611a6916e04828b2168c73ed57823554a17912d79377"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate02/worker.py.patch",
+      "bytes": 10196,
+      "sha256": "f96f8f3ac8254413933e7c66d73a242f087043c0cd423b5d01c8005a5162e23d"
+    }
+  ],
+  "composition": {
+    "base": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/worker.py",
+    "carried_from": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate01/worker.py",
+    "changed_functions": [
+      "_understand",
+      "_ratified_claims",
+      "_route_ratified"
+    ],
+    "added_functions": [
+      "_declares_named_human"
+    ],
+    "unchanged_base_function_spans": 27,
+    "constant_replacement": [
+      "_RATIFICATION_UNPUBLISHED_SQL",
+      "_RATIFICATION_LATEST_SQL"
+    ],
+    "imports_unchanged_from_base": true,
+    "new_behavior_authored": false
+  },
+  "limits": [
+    "New full-module selection and coherent dependencies require independent review.",
+    "Raw returned exception text remains in human/beat paths; existing fixed-field log boundary is composed, not a raw-consumer qualification.",
+    "No provider/fold/send execution or whole-heartbeat success is established.",
+    "No caller adaptation, canonical integration, oracle, landing, policy or activation approval."
+  ]
+}

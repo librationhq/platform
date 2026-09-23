@@ -1,0 +1,19 @@
+test_captured_bytes (__main__.ReleaseTests.test_captured_bytes) ... test_captured_bytes source_edit exit 0
+FAIL
+
+======================================================================
+FAIL: test_captured_bytes (__main__.ReleaseTests.test_captured_bytes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/test_release.py", line 186, in test_captured_bytes
+    self.assertEqual(original,stored,'ledger must hash captured executed source')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'd6a836f2c57eccb381198ee1bc7f356626af7692241eb6b4a5588b6759e703db' != '87ddfe84be10702899514390ce809da638349b353a38e1f890c1fcf0a95930e0'
+- d6a836f2c57eccb381198ee1bc7f356626af7692241eb6b4a5588b6759e703db
++ 87ddfe84be10702899514390ce809da638349b353a38e1f890c1fcf0a95930e0
+ : ledger must hash captured executed source
+
+----------------------------------------------------------------------
+Ran 1 test in 2.346s
+
+FAILED (failures=1)

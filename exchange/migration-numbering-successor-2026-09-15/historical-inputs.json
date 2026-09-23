@@ -1,0 +1,23 @@
+{
+  "status": "Exact pre-rename input snapshots for historical candidate review only; not successor or P0 qualification",
+  "inputs": {
+    "db/migrations/0124_the_review_opening_stays_private.sql": {
+      "path": "exchange/migration-numbering-successor-2026-09-15/historical-inputs/db/migrations/0124_the_review_opening_stays_private.sql",
+      "sha256": "847ac44d65d3bc26ce708330eab58a16a426db3a919c70af741500b212eb0fac",
+      "restored_from": "db/migrations/0125_the_review_opening_stays_private.sql",
+      "change_reversed": {
+        "from": "VALUES ('0125',",
+        "to": "VALUES ('0124',"
+      }
+    },
+    "packages/spine/tests/test_approval_review.py": {
+      "path": "exchange/migration-numbering-successor-2026-09-15/historical-inputs/packages/spine/tests/test_approval_review.py",
+      "sha256": "3f85fef7a19f9416c33393537ea8f252cafafe2145bf6c1f6ff3128e667f938b",
+      "restored_from": "packages/spine/tests/test_approval_review.py",
+      "change_reversed": {
+        "from": "WHERE version='0125'",
+        "to": "WHERE version='0124'"
+      }
+    }
+  }
+}

@@ -1,0 +1,67 @@
+--- exchange/inference-effective-spend-2026-09-20/tests/wire_fixture.py
++++ exchange/inference-ordered-observer-2026-09-20/tests/wire_fixture.py
+@@ -162,7 +162,7 @@
+     startup_gate pauses the next connection after before_connect's real COMMIT;
+     this mode requires a single caller and checks later phase correlation.
+     """
+-    def __init__(self, attempt_id, *, drop_phase=None, pause_phase=None, startup_gate=False, acceptance_ids=None, observation_ids=None):
++    def __init__(self, attempt_id, *, drop_phase=None, pause_phase=None, startup_gate=False, acceptance_ids=None, observation_ids=None, deferred_observation=False):
+         if type(attempt_id) is not UUID:
+             raise ValueError('Exact fixture attempt required.')
+         if drop_phase not in (None, 'prepared', 'before_connect', 'before_request', 'settlement', 'acceptance', 'observation'):
+@@ -179,9 +179,12 @@
+         if observation_ids is not None and (type(observation_ids) is not tuple or len(observation_ids)!=4
+                 or any(type(v) is not UUID for v in observation_ids)):
+             raise ValueError('Exact tenant/settlement/run/observation identities required.')
+-        if ('observation' in (drop_phase,pause_phase)) != (observation_ids is not None):
++        if type(deferred_observation) is not bool or (deferred_observation and observation_ids is not None):
++            raise ValueError('One exact observation binding mode required.')
++        if ('observation' in (drop_phase,pause_phase)) != (observation_ids is not None or deferred_observation):
+             raise ValueError('Observation intervention requires exact identities only.')
+         self.observation_ids = observation_ids
++        self.deferred_observation = deferred_observation
+         self.acceptance_ids = acceptance_ids
+         self.attempt_id = attempt_id
+         self.drop_phase, self.pause_phase, self.startup_gate = drop_phase, pause_phase, startup_gate
+@@ -192,6 +195,15 @@
+         self._pause_startup = False
+         self.startup_resumed = False
+         super().__init__(RELAY_PORT)
++
++    def expect_observation(self, value):
++        # Instrument calls once at the real persist_observation entry, before
++        # any wire SQL. It copies actual fixed IDs, never makes an observation.
++        ids = (value.tenant_id, value.settlement_id, value.run_id, value.observation_id)
++        if (not self.deferred_observation or self.observation_ids is not None
++                or value.attempt_id != self.attempt_id or any(type(x) is not UUID for x in ids)):
++            raise AssertionError('Deferred observation binding repeated or differs.')
++        self.observation_ids = ids
+ 
+     def _wait_gate(self, deadline):
+         self.hit.set()
+@@ -253,8 +265,10 @@
+                                 phase = values[8].decode('ascii')
+                                 if phase not in ('prepared','before_connect','before_request'):
+                                     raise AssertionError('Unexpected dispatch phase.')
+-                            elif b'spine.store_fictional_attempt_observation(' in query:
+-                                if (len(values)!=7 or _uuid_bytes(values[1])!=self.attempt_id
++                            elif (b'spine.store_fictional_attempt_observation(' in query
++                                    or b'spine.store_fictional_ordered_observation(' in query):
++                                expected = 8 if b'ordered_observation(' in query else 7
++                                if (len(values)!=expected or _uuid_bytes(values[1])!=self.attempt_id
+                                         or tuple(_uuid_bytes(values[n]) for n in (0,2,3,4))!=self.observation_ids):
+                                     raise AssertionError('Unexpected linked observation identities.')
+                                 phase='observation'
+@@ -263,8 +277,10 @@
+                                         or tuple(_uuid_bytes(values[n]) for n in (5,6,7))!=self.acceptance_ids):
+                                     raise AssertionError('Unexpected acceptance bind identities.')
+                                 phase = 'acceptance'
+-                            elif b'spine.store_fictional_terminal_meter(' in query:
+-                                if len(values)!=13 or _uuid_bytes(values[1])!=self.attempt_id:
++                            elif (b'spine.store_fictional_terminal_meter(' in query
++                                    or b'spine.store_fictional_ordered_terminal(' in query):
++                                expected = 14 if b'ordered_terminal(' in query else 13
++                                if len(values)!=expected or _uuid_bytes(values[1])!=self.attempt_id:
+                                     raise AssertionError('Unexpected terminal meter bind identity.')
+                                 terminal_ids=tuple(_uuid_bytes(values[n]) for n in (2,3,4,5,6,7))
+                                 phase='settlement'

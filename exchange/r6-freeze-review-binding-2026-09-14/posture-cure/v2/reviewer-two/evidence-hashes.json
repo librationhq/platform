@@ -1,0 +1,19 @@
+{
+  "fence_ast_string_equal": true,
+  "files": {
+    "README.md": "a5df88a291724c295e26865434ee64174d43c67f10a975b0811a73049e1e8182",
+    "PLAN-CONTRACT.md": "18c1ce3e5680e4f90c41e1a832f7ae250d94f7d35055b865e56fca87d540fadd",
+    "source-manifest.json": "d5a1bd3f782ca1111ad7dc038afa6a9e52dd8f906f340d3a8975f0d00339f1ae",
+    "candidate.patch": "55bbf933fcb1e1a5723d82af24060e3f8caabe8684a023e645918b87a59de108",
+    "cumulative-core-v1.patch": "0e62dc43881f0bb53fd0d4968685072bf692a4d5d6b0d6936e6fb6d2f9833ea8",
+    "files/db/migrations/0125_the_switch_names_its_actual_episode.sql": "2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf",
+    "files/packages/spine/console/posture.py": "21b25c83db8dedbf2765505c82c94076507a90e69d90fd517db703c6987ff5a2",
+    "files/packages/spine/tests/test_posture_causality.py": "dd59829be0a38ba7d86ab4068baf837ee94a5d468d04e3e57dcc0df10518bec1",
+    "files/packages/spine/tests/test_freeze.py": "280b2ca7072f5be2fc1642f640a0f2c525e873c9a84f9c80abc95b4f51a5fb6e",
+    "reviewer-two/run.py": "c72366416d44613cf3a6d0c4684c8cba1048f5e68ce492394eaf4577b16720f0",
+    "reviewer-two/probes.py": "f16157d17b0df41c9e05162a38750807bdbbd0042e0407a82711ffc9ff4f571e",
+    "reviewer-two/tests.txt": "6bed386efdac5c5d7fc55462a9567926420761479d0afe244a1186abff8f6e59",
+    "reviewer-two/run-order-assumption.py": "45e0733a0a5b6170206f891a28e5abe76107f70e5ff2814f078030c3074e9c22",
+    "reviewer-two/preflight-order-assumption.txt": "0fa6b64146f2218047c9f575b11444e5657cda28aea058091a6f61268659d166"
+  }
+}

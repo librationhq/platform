@@ -1,0 +1,22 @@
+{
+  "status": "Frozen report-only assessment; existing permission and classification failures unresolved",
+  "new_database_runs_by_this_reviewer": 0,
+  "own_check_command": "/private/tmp/libration-r6-py312-olh27u7l/bin/python exchange/overflow-permission-review-2026-09-15/source_checks.py",
+  "own_check_result": "PASS:25 bindings,4 exact function AST comparisons,6 observed psycopg exception classifications; no database connection",
+  "root_probe_provenance": "Root-authored and executed, reviewed from preserved source/tests/results; not independent PostgreSQL execution by this reviewer",
+  "bindings": {
+    "exchange/overflow-permission-review-2026-09-15/ASSESSMENT.md": "35ea68705422c1f2ec4f185f857037ee174d299ceca096ff8d6315648bae19d6",
+    "exchange/overflow-permission-review-2026-09-15/source_checks.py": "f42a825b71c561feb726e72dd1cbb4a940f37c4cd1388f612e525c8866fe9bee",
+    "exchange/overflow-permission-review-2026-09-15/source-checks.json": "8a8a0d7dba587d629f9c1ff8b1842eb7150cb669c36136aef2fcdcb1a1f7563e",
+    "exchange/overflow-permission-analysis-2026-09-15/probe.py": "60020441e7dfb9b5cf31e8cb8d333ae3d67e40a114dce54fa2a01a5cd907b95a",
+    "exchange/overflow-permission-analysis-2026-09-15/run01/results.json": "40e07d92fee0414e144bfd977daea691aa89bf3cb81e56e5a006182989794119",
+    "exchange/overflow-permission-analysis-2026-09-15/run01/tests.txt": "a23c25770778064156b058b02577e51f5c97a9af579e48b0e7f7168eb54c40b1"
+  },
+  "subject_manifest_sha256": "27262c40eecb90542fd14d60d8f95adbc4a1992a7d0c98f9b0f105db301a593b",
+  "limits": [
+    "No current migration/deployment qualification",
+    "No implementation or privilege approval",
+    "No full oracle or door/landing claim",
+    "No protected or parked sources accessed"
+  ]
+}

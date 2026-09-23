@@ -1,0 +1,19 @@
+--- member-report-binding/app.py
++++ member-own-record/composition/app.py
+@@ -40,7 +40,7 @@
+ from packages.spine.tenancy import assert_session_tenant, tenant_transaction
+ from packages.spine.understand.health_store import (
+     DbProviderHealth, health_provider)
+-from packages.spine.api import member_session
++from packages.spine.api import member_record, member_session
+ 
+ app = FastAPI(title="Libration spine", version="0.1.0")
+ 
+@@ -70,6 +70,7 @@
+ 
+ app.include_router(session_router)
+ app.include_router(member_session.router)
++app.include_router(member_record.router)
+ 
+ # This route IS the member web channel — the channel is the server's own
+ # fact, never the client's claim.

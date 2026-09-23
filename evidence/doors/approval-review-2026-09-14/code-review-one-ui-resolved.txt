@@ -1,0 +1,11 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web
+
+ ✓ ../../../../../Work/libration-campaign/approval-integrity-2026-09-14/code-review-one-ui.test.tsx > operator replacement cancels a pending hold and clears the reason 1048ms
+ ✓ ../../../../../Work/libration-campaign/approval-integrity-2026-09-14/code-review-one-ui.test.tsx > notice replacement cancels a pending hold and clears the reason 1024ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  06:36:29
+   Duration  2.95s (transform 67ms, setup 0ms, import 155ms, tests 2.07s, environment 580ms)
+

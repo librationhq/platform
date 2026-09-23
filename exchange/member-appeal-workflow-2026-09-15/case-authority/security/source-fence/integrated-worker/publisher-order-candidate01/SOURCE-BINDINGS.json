@@ -1,0 +1,43 @@
+{
+  "tier": "Prospective T2 publisher preparation, exchange only; no landing or runtime yet",
+  "base": {
+    "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold.py",
+    "bytes": 32297,
+    "sha256": "5fb4da854c874d358a07299a61e9d512944b1479f625bf430344196b2693f8c7"
+  },
+  "candidate": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/fold.py",
+    "bytes": 32808,
+    "sha256": "21c59e7467230273aaad0cd31fd1c734b3ac0312fa1ea733b622b924a235675e"
+  },
+  "patch": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/fold.patch",
+    "bytes": 1874,
+    "sha256": "97b34b4e4428be0227902c59720f72a990379f52cfb8cb8a59610ee47635c7a2"
+  },
+  "ratifier": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/ratify.py",
+    "bytes": 29783,
+    "sha256": "80d372bd03f02376a95f19d6b8b142bcf97ba9628fb0301464fd02df649ddf9b"
+  },
+  "retention_schema": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/schema.sql",
+    "bytes": 12388,
+    "sha256": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be"
+  },
+  "failed_baseline_parent": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-rehearsal-v2/run01/parent-results.json",
+    "bytes": 130776,
+    "sha256": "f4e1bf9127ff1b8d3c41b277d7071637e6ff29837e00daedb26c3d663942c24c"
+  },
+  "successor_test": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/test_publisher_integration_v3.py",
+    "bytes": 26333,
+    "sha256": "b6d72743b1216d2bde14e0b9ed09a30c1d91cfe674d01a6c6125fc6b895b3d60"
+  },
+  "test_patch": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-tests/publisher-v3.patch",
+    "bytes": 6374,
+    "sha256": "9382e03e2892800c327370a73a596d127462cfc9aef9c9b8010783c77b09eea4"
+  }
+}

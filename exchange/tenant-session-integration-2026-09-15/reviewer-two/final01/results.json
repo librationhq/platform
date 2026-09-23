@@ -1,0 +1,96 @@
+{
+  "run": 4,
+  "success": true,
+  "selected": [
+    "successor_probes.Review.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback",
+    "successor_probes.Review.test_b_owned_rls_unit_survives_domain_rollback_and_pool_tenant_change",
+    "successor_probes.Review.test_c_expiry_and_key_after_directory_wait_use_same_owned_backend",
+    "successor_probes.Review.test_d_committed_session_marker_clears_and_manual_replacement_is_not_ownership"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.016496833995916,
+  "observations": [
+    {
+      "case": "actual-deferred-card-hold",
+      "approval_status": 409,
+      "approval_body": "{\"detail\":\"This review cannot be used for this approval. This attempt did not record an approval. Review it again before confirming.\"}",
+      "caught_commit_errors": [
+        {
+          "type": "CheckViolation",
+          "constraint": "card_hold_i5",
+          "sqlstate": "23514"
+        }
+      ],
+      "approval_rows_and_events": 0,
+      "terminal_base_preserved": true,
+      "context_after_rollback": [
+        "",
+        ""
+      ],
+      "rejection_control": 200,
+      "rejection_events": 1
+    },
+    {
+      "case": "owned-domain-savepoint-pool-reuse",
+      "role": [
+        "spine_app",
+        false,
+        false
+      ],
+      "pid": 980,
+      "same_connection_tenants": [
+        "00000000-0000-4000-8000-000000000001",
+        "17cf0df0-cdbb-4d1d-9f3d-f4381cc165af",
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "saved_card_committed": "f7670a40-9959-4a28-8429-c1368dd12966",
+      "rolled_back_card_absent": "b165cf50-8bf6-4fdc-aee8-05003b0b53bb",
+      "foreign_card_hidden": true,
+      "ambient_marker_not_ownership": true,
+      "next_owned_unit_valid": true
+    },
+    {
+      "case": "directory-wait-reauth",
+      "phase": "get",
+      "act": "approve",
+      "change": "expire",
+      "status": 401,
+      "max_pool_size": 1,
+      "no_recorded_act": true,
+      "post_context_clean": true
+    },
+    {
+      "case": "directory-wait-reauth",
+      "phase": "final",
+      "act": "reject",
+      "change": "rotate-key",
+      "status": 401,
+      "max_pool_size": 1,
+      "no_recorded_act": true,
+      "post_context_clean": true
+    },
+    {
+      "case": "owner-marker-commit-and-replacement",
+      "force_rls_nonowner": [
+        true,
+        true,
+        false
+      ],
+      "session_baselines_clear": true,
+      "replaced_transaction_refused": true,
+      "next_unit_valid": true
+    }
+  ],
+  "input_count": 277,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 fictional component, client pool, no transaction proxy/deployment qualification"
+}

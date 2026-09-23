@@ -1,0 +1,192 @@
+{
+  "methods": 6,
+  "selected": [
+    "original_dispatch_refusal_probes.IndependentDispatch.test_exit_owner_guard_refusal_rolls_back_page_and_event_then_recovers",
+    "original_dispatch_refusal_probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal",
+    "original_dispatch_refusal_probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal",
+    "probes.NeighboringRefusals.test_active_cookie_with_seat_disabled_while_target_waits_receives_401",
+    "probes.NeighboringRefusals.test_deleted_page_wait_rechecks_expiry_before_flat_404",
+    "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits"
+  ],
+  "failures": [],
+  "errors": [],
+  "original_probe_observations": [
+    {
+      "case": "post-store-owner-corruption",
+      "refusal": 409,
+      "body": {
+        "detail": "The active tenant transaction context no longer matches its owner."
+      },
+      "rolled_back_page_and_event": true,
+      "recovery": 200,
+      "recovery_event_count": 1
+    },
+    {
+      "case": "acked-page",
+      "final": false,
+      "status": 409,
+      "body": {
+        "detail": "no UNACKED page '37a133b1-8451-4a28-b6f5-6c07040404c6' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "acked-page",
+      "final": false,
+      "status": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        false
+      ],
+      "expired_after_wait": true
+    },
+    {
+      "case": "acked-page",
+      "final": true,
+      "status": 409,
+      "body": {
+        "detail": "no UNACKED page '378a65a4-48e3-4da4-b1e1-c53a1f3d6702' in this campus \u2014 it may be already acknowledged, or not exist. Nothing was written"
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "acked-page",
+      "final": true,
+      "status": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "page_ack_events": 1,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        false
+      ],
+      "expired_after_wait": true
+    },
+    {
+      "case": "other-assignee",
+      "status": 403,
+      "body": {
+        "detail": "an acknowledgment is the assignee's own act \u2014 this assignment belongs to another seat"
+      },
+      "unchanged_events": true,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "other-assignee",
+      "status": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "unchanged_events": true,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        false
+      ],
+      "expired_after_wait": true
+    }
+  ],
+  "neighboring_observations": [
+    {
+      "case": "disabled-seat",
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        true
+      ],
+      "status": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "only_blocker_event": 1
+    },
+    {
+      "case": "deleted-page",
+      "status": 404,
+      "body": {
+        "detail": "no page is readable for that id from this seat \u2014 it may not exist or may belong to another campus. This refusal does not say which, deliberately."
+      },
+      "events": 0,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        true
+      ],
+      "expired_after_wait": false
+    },
+    {
+      "case": "deleted-page",
+      "status": 401,
+      "body": {
+        "detail": "this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately."
+      },
+      "events": 0,
+      "actual_wait": true,
+      "verification_calls": [
+        true,
+        false
+      ],
+      "expired_after_wait": true
+    }
+  ],
+  "maintained_observations": [
+    {
+      "case": "actual-deferred-assignment",
+      "caught": [
+        [
+          "23514",
+          "fictional_assignment_deferred"
+        ]
+      ],
+      "failure_http": 500,
+      "failure_assignment_events": 0,
+      "recovery_http": 200,
+      "recovery_assignment_events": 1
+    },
+    {
+      "case": "packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits",
+      "review_calls": 3,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    }
+  ],
+  "seconds": 46.510463084094226,
+  "input_changes": [],
+  "worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "label": "dispatch-tenant-v2-review-one-20260915-4317",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Independent runtime/P1 disposition. Reviewer authored adopted tests, so not maker-of-none whole-delta approval."
+}

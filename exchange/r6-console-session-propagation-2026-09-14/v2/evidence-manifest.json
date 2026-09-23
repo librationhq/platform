@@ -1,0 +1,38 @@
+{
+  "files": {
+    "README.md": "5ae4163d9585c7f17229b21077d8ddbabddcd7c526b0df239673e1cd875e8d95",
+    "candidate.patch": "4a6d7e20cc6cab5374abd1db95bfccefee982bbd7822042e203317c97543d836",
+    "public-refusal-only.patch": "b354df3133caa8ccc55f348c04e8a57179b9c7e172d5063ea3c85970f717d96b",
+    "source-manifest.json": "21436bd666f7f410caf6ef9d5abe0d94f6293751311fce54f330b9f0dc44fc6b",
+    "verification.json": "12ef72562683cd806f3e59cf2d1431193bc5886a0825659881d6ed117b299ea2",
+    "predecessor-manifest.json": "44d1e67efdfb2e44d72291cca8baf99e725347d969286c196722ff8c30a5a31e",
+    "freeze-packet.py": "8e65ea3570974614c139d0c005c30ffd0051bdcb109b47ca8f923b3e34533972",
+    "reconstruct.py": "e7f4bcaed38ac28444565b57676e961db2f52dd1a15343586d6e4e996225df5f",
+    "reconstruction.txt": "eb0d528431e0f6edbff3d8646973dd8d647f908d6279dbc74e5f2855d512cc89",
+    "final-tests.txt": "63dde19078a76322960bde287040c4df1e4c790e5b728c19eba699072f5d6940",
+    "final-typescript.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reviewer-probe-dependency-error.txt": "43ebbe14db8a142335915f260efd635847cf8781899f47b1fe7753c858483fbe",
+    "reviewer-probe-red.txt": "df78fe5f9ea61a1d72272a3c087bd627c393c2d9228eae2af7aa2bb74359d645",
+    "reviewer-expanded-red.txt": "7c0dfe3995191f136d7677336aca097603b0ede2d69112502ab1793d280ce067",
+    "public-cure-red.txt": "5403551245a33d985df89ad5cb4e2edb4254f89146486eab35ad90d227b8d3d3",
+    "reviewer-green.txt": "2f92b2bbc6e3c91fc582ca9f701c3c26826568b094d2b96d2604acf2506ea3c1",
+    "maintained-first.txt": "9b499080abf051521159d3b1760d55c352c9804f85b23f4bca37c59fb214b74d",
+    "maintained-green.txt": "2ccb9f20502038fdbe28f740da6e13db81b37eb03b8b03cd5ac1f6fe37b8c6e1",
+    "public-cure-first.txt": "ad750ecae51f17dd200b9c25c162e50beb1e5bf3b3598dc8cf93ebd68718d1ce",
+    "typescript-first.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "vitest-final.config.mjs": "ce37ca3384a5bcb13106a74639c5b3edf4d68f05aadc7d7a3cfb653917683737",
+    "vitest-candidate.config.mjs": "04816b7da627855e7e6fc8468038c374d04d68fa929d7ffb48f8f478c8501f51",
+    "vitest-base.config.mjs": "d81a95d7a12e29127d1ffa1072cfc097672173f656faa2a37fd23d4dea846479",
+    "vitest-base-reviewer.config.mjs": "16ccf129126c177d265e67f5f2d78eed5fa8e686ba02abafbe91943f185380e9",
+    "vitest-candidate-reviewer.config.mjs": "63b7a25619e8123f80d1ed0e989dd180a1f283bd4e204bffb960ef9096a024ff",
+    "candidate/web/tsconfig.json": "ec18dadf9d82db8079a1d12b46f58e3b1a352b0024bcfb466969b1869d5af912",
+    "base/web/tsconfig.json": "4a0f36ddc5f06ab79447ff38e2263bbc903ab45415bcf5a72154eb59a63c5044",
+    "candidate/reviewer-probes/public-refusal.test.tsx": "7aacdd718a4733e8ecba7b094560075171763a43317f2987acdf8f7bc2359480",
+    "candidate/reviewer-probes/public-states.test.tsx": "0a2c0c5cd1ff40ae32fc428575d593137f72f4cc9398ff09b04d6c05e650811a",
+    "reviewer-one-probe-original.tsx": "7aacdd718a4733e8ecba7b094560075171763a43317f2987acdf8f7bc2359480"
+  },
+  "predecessor_report": {
+    "path": "../reviewer-one/independent-review.md",
+    "sha256": "5f9adfbbea6d6f7bcb9765190013e2e4c4f6e19a640163b5f77a2e2810f201ca"
+  }
+}

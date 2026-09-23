@@ -1,0 +1,190 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-live-transport-2026-09-14/snapshot/web
+
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > freezes one complete safe response and preserves the two distinct approval layers 2ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor operator_id mismatch 1ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor handle mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor display_name mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor tenant_id mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects an actor seat mismatch 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval card_id=11111111-2222-4333-8444-555555555556 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval notice_id=aaaaaaaa-0000-4000-8000-000000000002 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval tenant_id=bbbbbbbb-0000-4000-8000-000000000002 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval state=approved 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval audience_idx=-1 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval audience_idx=1.5 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval urgency=unknown 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval expiry=2026-02-30T10:00:00Z 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval safety_adjacent=false 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval harm_correction=0 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval correction_event_id=not-an-id 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects malformed or foreign approval approver_ref=alternate-example 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer reason 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer commitment 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects a mismatched outer format 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition opening 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition suppression_flag 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition dependency_sample 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects private view addition snapshot_digest 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map null 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map undefined 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map {"instruction":["nested"]} 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > rejects invalid slot map {"instruction":123} 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > accepts server-owned recorded reason without a client strip approximation 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason null 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "" 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "​" 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refuses invalid recorded_reason "line\nbreak" 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > refusal requires exclusive words and excludes audience data, even if assessment is absent 0ms
+ ✓ src/console/noticeReview.test.tsx > strict finite notice review contract > success must match the exact narrow receipt and acting handle 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity null 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"handle":"operator-example","display_name":"Example Operator"} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"operator_id":null,"tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver"} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not accept incomplete or enlarged identity {"operator_id":"bbbbbbbb-0000-4000-8000-000000000001","tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver","extraneous":true} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > matches the existing visible one-line reason bounds without trimming 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope null 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":null} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":[null]} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > refuses invalid public envelope {"card_id":"11111111-2222-4333-8444-555555555555","notices":{}} 0ms
+ ✓ src/console/noticeReview.test.tsx > public context and preconditions > does not silently admit foreign IDs, duplicate rows, extra private fields, or ambiguous words 0ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ApprovalReview.test.tsx [ src/console/ApprovalReview.test.tsx ]
+Error: Failed to resolve import "@testing-library/react" from "exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ApprovalReview.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ApprovalReview.test.tsx:3:59
+  1  |  // Q6 successors to the two original authenticated-review witnesses. The
+  2  |  // untouched original tests remain separately measured in baseline/ (2/2).
+  3  |  import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+     |                                                              ^
+  4  |  import { afterEach, expect, it, vi } from "vitest";
+  5  |  import { CaseRoom } from "./CaseRoom";
+ ❯ TransformPluginContext._formatLog ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31011:39
+ ❯ TransformPluginContext.error ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31008:14
+ ❯ normalizeUrl ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27957:18
+ ❯ ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:28025:30
+ ❯ TransformPluginContext.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27993:4
+ ❯ EnvironmentPluginContainer.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:30796:14
+ ❯ loadAndTransform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:20594:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  src/console/CaseRoom.test.tsx [ src/console/CaseRoom.test.tsx ]
+Error: Failed to resolve import "@testing-library/react" from "exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/CaseRoom.test.tsx:11:32
+  9  |  // wears the confirmed style, that the named human is always shown, and that a
+  10 |  // refusal is quiet rather than alarming.
+  11 |  import { render, waitFor } from "@testing-library/react";
+     |                                   ^
+  12 |  import axe from "axe-core";
+  13 |  import { afterEach, describe, expect, it, vi } from "vitest";
+ ❯ TransformPluginContext._formatLog ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31011:39
+ ❯ TransformPluginContext.error ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31008:14
+ ❯ normalizeUrl ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27957:18
+ ❯ ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:28025:30
+ ❯ TransformPluginContext.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27993:4
+ ❯ EnvironmentPluginContainer.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:30796:14
+ ❯ loadAndTransform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:20594:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  src/console/Dispatch.test.tsx [ src/console/Dispatch.test.tsx ]
+Error: Failed to resolve import "@testing-library/react" from "exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Dispatch.test.tsx:1:65
+  1  |  import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+     |                                                                    ^
+  2  |  import axe from "axe-core";
+  3  |  import { afterEach, describe, expect, it, vi } from "vitest";
+ ❯ TransformPluginContext._formatLog ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31011:39
+ ❯ TransformPluginContext.error ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31008:14
+ ❯ normalizeUrl ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27957:18
+ ❯ ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:28025:30
+ ❯ TransformPluginContext.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27993:4
+ ❯ EnvironmentPluginContainer.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:30796:14
+ ❯ loadAndTransform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:20594:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  src/console/Escalations.test.tsx [ src/console/Escalations.test.tsx ]
+Error: Failed to resolve import "@testing-library/react" from "exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/Escalations.test.tsx:12:48
+  10 |  // read is an amber admission (never the calm), and that nothing here ever
+  11 |  // takes the alarm register.
+  12 |  import { act, fireEvent, render, waitFor } from "@testing-library/react";
+     |                                                   ^
+  13 |  import axe from "axe-core";
+  14 |  import { afterEach, describe, expect, it, vi } from "vitest";
+ ❯ TransformPluginContext._formatLog ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31011:39
+ ❯ TransformPluginContext.error ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31008:14
+ ❯ normalizeUrl ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27957:18
+ ❯ ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:28025:30
+ ❯ TransformPluginContext.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27993:4
+ ❯ EnvironmentPluginContainer.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:30796:14
+ ❯ loadAndTransform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:20594:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  src/console/EscalationsRetention.test.tsx [ src/console/EscalationsRetention.test.tsx ]
+Error: Failed to resolve import "@testing-library/react" from "exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/EscalationsRetention.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/EscalationsRetention.test.tsx:1:54
+  1  |  import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
+     |                                                           ^
+  2  |  import { afterEach, describe, expect, it, vi } from "vitest";
+  3  |  import { Escalations } from "./Escalations";
+ ❯ TransformPluginContext._formatLog ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31011:39
+ ❯ TransformPluginContext.error ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31008:14
+ ❯ normalizeUrl ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27957:18
+ ❯ ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:28025:30
+ ❯ TransformPluginContext.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27993:4
+ ❯ EnvironmentPluginContainer.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:30796:14
+ ❯ loadAndTransform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:20594:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  src/console/NoticeActions.test.tsx [ src/console/NoticeActions.test.tsx ]
+Error: Failed to resolve import "@testing-library/react" from "exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/NoticeActions.test.tsx:1:64
+  1  |  import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+     |                                                                   ^
+  2  |  import axe from "axe-core";
+  3  |  import { afterEach, describe, expect, it, vi } from "vitest";
+ ❯ TransformPluginContext._formatLog ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31011:39
+ ❯ TransformPluginContext.error ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31008:14
+ ❯ normalizeUrl ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27957:18
+ ❯ ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:28025:30
+ ❯ TransformPluginContext.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27993:4
+ ❯ EnvironmentPluginContainer.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:30796:14
+ ❯ loadAndTransform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:20594:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  src/console/ReviewConfirm.test.tsx [ src/console/ReviewConfirm.test.tsx ]
+Error: Failed to resolve import "@testing-library/react" from "exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-live-transport-2026-09-14/snapshot/web/src/console/ReviewConfirm.test.tsx:1:48
+  1  |  import { act, fireEvent, render, waitFor } from "@testing-library/react";
+     |                                                   ^
+  2  |  import { describe, expect, it, vi } from "vitest";
+  3  |  import { ReviewConfirm } from "./ReviewConfirm";
+ ❯ TransformPluginContext._formatLog ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31011:39
+ ❯ TransformPluginContext.error ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31008:14
+ ❯ normalizeUrl ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27957:18
+ ❯ ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:28025:30
+ ❯ TransformPluginContext.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27993:4
+ ❯ EnvironmentPluginContainer.transform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:30796:14
+ ❯ loadAndTransform ../../../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:20594:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  7 failed | 1 passed (8)
+      Tests  46 passed (46)
+   Start at  21:13:21
+   Duration  1.43s (transform 77ms, setup 0ms, import 116ms, tests 8ms, environment 8.92s)
+

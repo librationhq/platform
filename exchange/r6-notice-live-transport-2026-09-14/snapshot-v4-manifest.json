@@ -1,0 +1,102 @@
+{
+  "notice_patch": "953533e663481f4ed5dabb1e106c3904f0e404e8971a8f7b604d17136f944253",
+  "response_integrity_patches": {
+    "dispatch-delta.patch": "727ed20b21eb52c33e09ea8a4434b4a0b947dd2e2d0177e07a5f6315e3f8b16f",
+    "dispatch-cumulative.patch": "e7244cc149d7a107514b37373cabcec827d7cc283d9659ed07e4047618744db4",
+    "contact-delta.patch": "567d8c3902b0a350d2919485a6ec334d3f7d024f507f87d02e3bee86fea5b339",
+    "contact-cumulative.patch": "9de1d9c6dfef4e556bd27eafeb99b1cf8144f33e86641923de22ef71aadaa09c",
+    "shared-response.patch": "5a6c869553668d3b5c95a2f51987ee4047b4edce5f11c8704894b0bd301876f5"
+  },
+  "shared_confirmation_patch": "e3a628f4f36ab257a35f02df8744fe3cfc50fec98508181009a8c3d99918bf85",
+  "files": {
+    "web/src/console/CaseRoom.tsx": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/CaseRoom.tsx",
+      "sha256": "c5ad566e2d50122c5d18e53456beb5e09b398c148d2d686f56f4fdd442adf7ec"
+    },
+    "web/src/console/noticeReview.ts": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/noticeReview.ts",
+      "sha256": "c0c6e0b189fdba997d7e5eaa7c657c15f5977478f1803c4cebc3b05f1c954062"
+    },
+    "web/src/console/CaseRoom.test.tsx": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/CaseRoom.test.tsx",
+      "sha256": "9f91235eaf8ae18282596c89699a4c8cc7713255c799ad3efa699551e619cef6"
+    },
+    "web/src/console/ApprovalReview.test.tsx": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/ApprovalReview.test.tsx",
+      "sha256": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc"
+    },
+    "web/src/console/NoticeActions.test.tsx": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/NoticeActions.test.tsx",
+      "sha256": "47a2ceed4fafed49ca2afc27660cf8ae6f177ad8b39713e8c20643b6c6c2ffac"
+    },
+    "web/src/console/noticeReview.test.tsx": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/noticeReview.test.tsx",
+      "sha256": "573998f1c8941ad14217e23fb0fd36bf0a89e52ccb03828bf35598b6a18e4444"
+    },
+    "web/src/console/noticeReview.fixtures.ts": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/noticeReview.fixtures.ts",
+      "sha256": "113de26d421ec5d35a1216f9c89b4eb0e96085b29819191a71fb5d4f96303858"
+    },
+    "web/src/console/ReviewConfirm.tsx": {
+      "source": "exchange/r6-dispatch-client-2026-09-14/v4/shared-candidate/web/src/console/ReviewConfirm.tsx",
+      "sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1"
+    },
+    "web/src/console/ReviewConfirm.test.tsx": {
+      "source": "exchange/r6-dispatch-client-2026-09-14/v4/shared-candidate/web/src/console/ReviewConfirm.test.tsx",
+      "sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421"
+    },
+    "web/src/console/console-shell.css": {
+      "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/console-shell.css",
+      "sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+    },
+    "web/src/console/Dispatch.tsx": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/Dispatch.tsx",
+      "sha256": "26e57206b7020d27954ae476d156875395efbf73937152ac644b39b48b29d77c"
+    },
+    "web/src/console/Dispatch.test.tsx": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/Dispatch.test.tsx",
+      "sha256": "43a488a0f456fd689f543c494ef45ee6b06eb410f854a64dca1a0f1ffedf0398"
+    },
+    "web/src/console/dispatchReview.ts": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/dispatchReview.ts",
+      "sha256": "e8ee7747d3c302cdb9ca8c2148c8434756067acbffb1710b93239a544b435f7e"
+    },
+    "web/src/console/Escalations.tsx": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/Escalations.tsx",
+      "sha256": "5d2658c1a04580aa95a35a233e1e957625afe574720438da4104f931dae9f8d8"
+    },
+    "web/src/console/Escalations.test.tsx": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/Escalations.test.tsx",
+      "sha256": "bfa0cf50225a94f29d1976abf2375fb99cfc9571d44ff545b9a880574726f8d5"
+    },
+    "web/src/console/EscalationsRetention.test.tsx": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/EscalationsRetention.test.tsx",
+      "sha256": "81ce8e93d059c86dcb141f577dfafb869bb44a1bb61ccc1746c2442014f9b210"
+    },
+    "web/src/console/reason.ts": {
+      "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/reason.ts",
+      "sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9"
+    },
+    "web/src/console/lexicon.ts": {
+      "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/lexicon.ts",
+      "sha256": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af"
+    },
+    "web/src/console/console-tokens.css": {
+      "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/console-tokens.css",
+      "sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+    },
+    "web/src/console/Entry.tsx": {
+      "source": "web/src/console/Entry.tsx",
+      "sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9"
+    },
+    "web/src/console/actionResponse.ts": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/actionResponse.ts",
+      "sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d"
+    },
+    "web/src/console/actionResponse.test.tsx": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/actionResponse.test.tsx",
+      "sha256": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a"
+    }
+  },
+  "scope": "Root finite composition. Review status remains separately recorded."
+}

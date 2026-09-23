@@ -1,0 +1,23 @@
+{
+  "selected_targets": 67,
+  "numbering_changed_targets": [
+    "db/migrations/0126_the_switch_names_its_actual_episode.sql",
+    "db/migrations/0127_committed_cards_keep_their_holds.sql",
+    "db/migrations/0128_correction_snapshot_origin.sql",
+    "db/migrations/0129_fold_outcomes_keep_their_actual_source.sql",
+    "db/migrations/0130_correction_operations_keep_their_input.sql",
+    "packages/spine/tests/test_approval_review.py",
+    "packages/spine/tests/test_terminal_holds.py"
+  ],
+  "migrations": [
+    "db/migrations/0125_the_review_opening_stays_private.sql",
+    "db/migrations/0126_the_switch_names_its_actual_episode.sql",
+    "db/migrations/0127_committed_cards_keep_their_holds.sql",
+    "db/migrations/0128_correction_snapshot_origin.sql",
+    "db/migrations/0129_fold_outcomes_keep_their_actual_source.sql",
+    "db/migrations/0130_correction_operations_keep_their_input.sql"
+  ],
+  "input_hashes_preserved": 73,
+  "manifest_sha256": "6725aad0474ae044210ee4ded8d1cd2e2bfc9040ee6323eab11245ece1e7e7ed",
+  "patch_sha256": "848a7eca6ee9751ea2205f3573e54cf105d33d71b8e340799c03107f45d748e6"
+}

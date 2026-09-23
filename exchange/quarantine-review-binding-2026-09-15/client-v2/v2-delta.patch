@@ -1,0 +1,289 @@
+--- a/web/src/console/Quarantine.tsx
++++ b/web/src/console/Quarantine.tsx
+@@ -23,7 +23,7 @@
+ function Fact({label, children}: {label:string; children:ReactNode}) {
+   return <><dt>{label}</dt><dd>{children}</dd></>
+ }
+-function ReviewFacts({review:r}: {review:Review}) {
++function ReviewFacts({review:r,historical=false}: {review:Review;historical?:boolean}) {
+   return <><dl className="contactreview">
+     <Fact label="Report reference">{r.target.quarantine_id}</Fact>
+     <Fact label="Actor">{r.actor.display_name} ({r.actor.handle}) · {r.actor.seat}</Fact>
+@@ -31,21 +31,40 @@
+     <Fact label="Source">{r.target.source}</Fact>
+     <Fact label="Claimed channel">{r.target.claimed_channel ?? 'the payload names no channel'}</Fact>
+     <Fact label="Claimed tier">{r.target.claimed_tier ?? 'None'}</Fact>
+-    <Fact label="Current lane">{r.target.claimed_lane ?? 'None'}</Fact>
++    <Fact label={historical ? "Lane at review" : "Current lane"}>{r.target.claimed_lane ?? 'None'}</Fact>
+     <Fact label="Quarantined at">{r.target.quarantined_at}</Fact>
+     <Fact label="Your reason">{r.proposal.reason}</Fact>
+     {r.proposal.reason!==r.proposal.recorded_reason && <Fact label="Recorded reason">{r.proposal.recorded_reason}</Fact>}
+-  </dl><p className="wnote"><b>It goes back through the real intake door.</b>
++  </dl>{!historical&&<p className="wnote"><b>It goes back through the real intake door.</b>
+     <span className="wmeta">the cap and the lexicon decide again — it does not jump the queue</span>
+-  </p></>
+-}
+-function ReadmitAct({q,seat,reason,setReason,locked,owned,begin,unauthorized}: {
++  </p>}</>
++}
++type PreparedReview={review:Review;generation:number}
++function ReadmitAct({q,seat,reason,setReason,locked,owned,generation,canReview,begin,unauthorized}: {
+   q:Quarantined; seat:Seat; reason:string; setReason:(value:string)=>void;
+-  locked:boolean; owned:boolean; begin:(r:Review)=>void; unauthorized:()=>void
++  locked:boolean; owned:boolean; generation:number;canReview:boolean; begin:(r:PreparedReview)=>void; unauthorized:()=>void
+ }) {
+-  const input=useRef<HTMLInputElement>(null)
+-  const proposal:Proposal={target:copyRow(q),actor:copyActor(seat),reason}
+-  async function prepare(p:Proposal) {
++  const input=useRef<HTMLInputElement>(null),host=useRef<HTMLDivElement>(null)
++  const preparing=useRef(false),preparation=useRef(0),instance=useRef(0),seenGeneration=useRef(generation)
++  const displaced=useRef<Element|null>(null)
++  // Retain an ordinary editor during refresh. An obsolete in-flight read must
++  // lose its shared presentation instance, so a late answer cannot focus it.
++  if(seenGeneration.current!==generation){
++    seenGeneration.current=generation
++    if(preparing.current){
++      const owner=document.activeElement
++      if(owner&&host.current?.contains(owner))displaced.current=owner
++      preparing.current=false;preparation.current+=1;instance.current+=1
++    }
++  }
++  useLayoutEffect(()=>{
++    const owner=displaced.current;displaced.current=null
++    if(owner&&!owner.isConnected&&document.activeElement===document.body)input.current?.focus()
++  },[generation])
++  const proposal:Proposal&{generation:number}={target:copyRow(q),actor:copyActor(seat),reason,generation}
++  async function prepare(p:Proposal&{generation:number}) {
++    const token=++preparation.current;preparing.current=true
++    try{
+     let response:Response
+     try { response=await fetch(`${endpoint(p.target.quarantine_id)}-review`,{
+       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:p.reason})}) }
+@@ -54,26 +73,27 @@
+     const body:unknown=await response.json().catch(()=>null)
+     if(!response.ok) throw new Error(REFUSAL_STATUSES.includes(response.status)
+       && isActionRefusal(response.status,body) && typeof body.detail==='string' ? body.detail : UNAVAILABLE)
+-    return parseReview(body,p)
++    return {review:parseReview(body,p),generation:p.generation}
++    }finally{if(preparation.current===token)preparing.current=false}
+   }
+   if(locked)return owned?null:<p className="unsigned">{PRIOR}</p>
+-  return <div className="escact"><ReviewConfirm proposal={proposal}
+-    revision={JSON.stringify([rowRevision(q),actorKey(seat),reason])} ready={validReason(reason)}
++  return <div className="escact" ref={host}><ReviewConfirm key={instance.current} proposal={proposal}
++    revision={JSON.stringify([rowRevision(q),actorKey(seat),reason,generation])} ready={canReview&&validReason(reason)}
+     openLabel="Review re-admission" confirmLabel="Re-admit this report"
+     editing={<><label className="reasonlabel" htmlFor={`put-${q.quarantine_id}`}>
+       Why this should not have been destroyed, in your words</label>
+       <input ref={input} className="reasonin" id={`put-${q.quarantine_id}`} value={reason} onChange={e=>setReason(e.target.value)}/></>}
+-    editFocusRef={input} prepareReview={prepare} renderReview={r=><ReviewFacts review={r}/>}
+-    confirmDetails={r=><>re-admitted by {r.actor.display_name} ({r.actor.handle}) · reason required</>}
++    editFocusRef={input} prepareReview={prepare} renderReview={r=><ReviewFacts review={r.review}/>}
++    confirmDetails={r=><>Acting as {r.review.actor.display_name} ({r.review.actor.handle}) · reason required</>}
+     onConfirm={async r=>{begin(r);return {kind:'uncertain',message:UNKNOWN}}}
+-    onCancel={()=>setReason('')} changedMessage={CHANGED} uncertainMessage={UNKNOWN}
++    onCancel={()=>{preparing.current=false;preparation.current+=1;setReason('')}} changedMessage={CHANGED} uncertainMessage={UNKNOWN}
+     preparingMessage="Reading the current record for review." pendingMessage={PENDING}/></div>
+ }
+ function QRow(
+-  { q, seat, reason, setReason, locked, owned, begin, unauthorized }:
++  { q, seat, reason, setReason, locked, owned, generation, canReview, begin, unauthorized }:
+   { q: Quarantined; seat: Seat | null
+-    reason: string; setReason: (value: string) => void; locked: boolean; owned: boolean;
+-    begin: (review: Review) => void; unauthorized: () => void },
++    reason: string; setReason: (value: string) => void; locked: boolean; owned: boolean;generation:number;canReview:boolean;
++    begin: (review: PreparedReview) => void; unauthorized: () => void },
+ ) {
+   const loud = q.claimed_lane === 'tripwire_lexicon'
+   return (
+@@ -121,7 +141,7 @@
+           equally a human's problem); what it does not get is a button that
+           would refuse. */}
+       {q.readmittable
+-        ? <ReadmitAct q={q} seat={seat!} reason={reason} setReason={setReason} locked={locked} owned={owned} begin={begin} unauthorized={unauthorized} />
++        ? <ReadmitAct q={q} seat={seat!} reason={reason} setReason={setReason} locked={locked} owned={owned} generation={generation} canReview={canReview} begin={begin} unauthorized={unauthorized} />
+         : (
+           // A43 readmit:noreport · A43-RAT 2026-08-15
+           <p className="unsigned">
+@@ -154,7 +174,6 @@
+   const focus=useRef<{visit:Visit;owner:Element;token?:number;key?:string;admission?:boolean}|null>(null)
+   const materialized=useRef<Visit|null>(null),alive=useRef(true)
+   useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
+-  const observedEpoch=controlEpoch.current
+   const data=seat&&read.visit===visit ? read.data:null
+   const visibleAttempts=seat&&qualified.current===visit ? attempts.filter(a=>a.visit===visit):[]
+   const campusAttempts=seat ? attempts.filter(a=>a.key.startsWith(`${seat.tenant_id.toLowerCase()}:`)):[]
+@@ -174,9 +193,10 @@
+     if(!current())return
+     setDrafts(d=>({visit,values:{...(d.visit===visit?d.values:{}),[key]:value}}))
+   }
+-  async function begin(review:Review){
++  async function begin(prepared:PreparedReview){
++    const {review,generation}=prepared
+     const key=attemptKey(review.actor.tenant_id,review.target.quarantine_id)
+-    if(!current()||!readValid.current||controlEpoch.current!==observedEpoch||qualified.current!==visit||actorKey(seat)!==actorKey(review.actor)
++    if(!current()||!readValid.current||controlEpoch.current!==generation||qualified.current!==visit||actorKey(seat)!==actorKey(review.actor)
+       ||records.current.some(a=>a.key===key&&a.kind!=='refused'))return
+     const token=++next.current,owner=document.activeElement
+     if(owner&&surface.current?.contains(owner))focus.current={visit,owner,token}
+@@ -208,10 +228,15 @@
+       publish(records.current.filter(r=>r.token!==a.token))
+     }else publish(records.current.map(r=>r.token===a.token?{...r,details:false}:r))
+   }
++  function failRead(error:string){
++    const owner=document.activeElement
++    if(owner&&surface.current?.contains(owner))focus.current={visit,owner}
++    setRead({visit,state:'failed',data:null,error})
++  }
+   useEffect(()=>{
+     if(!seat||!current())return
+     const request=++serial.current;let live=true;readValid.current=false
+-    setRead({visit,state:'loading',data:null,error:null})
++    setRead(previous=>({visit,state:'loading',data:previous.visit===visit?previous.data:null,error:null}))
+     fetch('/api/console/quarantine').then(async response=>{
+       if(!live||!current()||serial.current!==request)return
+       if(response.status===401){unauthorized();return}
+@@ -219,12 +244,12 @@
+       if(!live||!current()||serial.current!==request)return
+       if(response.ok){const parsed=parseQuarantine(body)
+         if(parsed){qualified.current=visit;readValid.current=true;setRead({visit,state:'done',data:parsed,error:null})}
+-        else setRead({visit,state:'failed',data:null,error:sentence('read:unverified')!})
++        else failRead(sentence('read:unverified')!)
+       }else{
+         const detail=body&&typeof body==='object'&&!Array.isArray(body)&&'detail'in body&&typeof body.detail==='string'?body.detail:`the read failed (${response.status})`
+-        setRead({visit,state:'failed',data:null,error:detail})
++        failRead(detail)
+       }
+-    }).catch(()=>{if(live&&current()&&serial.current===request)setRead({visit,state:'failed',data:null,error:'the read failed'})})
++    }).catch(()=>{if(live&&current()&&serial.current===request)failRead('the read failed')})
+     return()=>{live=false}
+   },[visit,reload])
+   useLayoutEffect(()=>{
+@@ -251,17 +276,18 @@
+         {a.result?.disposition==='admitted'&&<> — admitted · {a.result.card_id} · {a.result.report_id}</>}
+         {a.result&&<> · {a.result.readmitted_at}</>}
+       </p>
+-      {a.details&&<><ReviewFacts review={a.review}/>{(a.kind==='refused'||a.kind==='uncertain')&&<div className="actrow">
++      {a.details&&<><details><summary>Reviewed details</summary><ReviewFacts review={a.review} historical/></details>{(a.kind==='refused'||a.kind==='uncertain')&&<div className="actrow">
+         <button type="button" className="ghost" onClick={()=>leave(a,false)}>Back to edit</button>
+         <button type="button" className="ghost" onClick={()=>leave(a,true)}>Cancel review</button>
+       </div>}</>}
+     </div>)}
+-    {data&&data.quarantined.length===0&&!campusAttempts.some(a=>a.kind==='pending'||a.kind==='uncertain')&&<p className="esccalm">The machine has destroyed nothing that is still unreconciled.</p>}
++    {currentRead?.state==='loading'&&data&&<p className="unsigned">Refreshing quarantine. These records may have changed.</p>}
++    {currentRead?.state!=='loading'&&data&&data.quarantined.length===0&&!campusAttempts.some(a=>a.kind==='pending'||a.kind==='uncertain')&&<p className="esccalm">The machine has destroyed nothing that is still unreconciled.</p>}
+     {data&&data.quarantined.length>0&&<div className="card esccard"><div className="escwhat">{`${data.quarantined.length} destroyed · never became a report`}</div>
+       {data.quarantined.map(q=>{const key=attemptKey(seat.tenant_id,q.quarantine_id),existing=campusAttempts.find(a=>a.key===key)
+         const blocked=!!existing&&(existing.kind!=='refused'||existing.visit===visit)
+         return <div key={`${visitNumber.current}:${key}`} ref={node=>{if(node)rows.current.set(key,node);else rows.current.delete(key)}}>
+-          <QRow q={q} seat={seat} reason={drafts.visit===visit?drafts.values[key]??'':''} setReason={v=>setReason(key,v)} locked={blocked} owned={!!existing&&existing.visit===visit} begin={begin} unauthorized={unauthorized}/>
++          <QRow q={q} seat={seat} reason={drafts.visit===visit?drafts.values[key]??'':''} setReason={v=>setReason(key,v)} locked={blocked} owned={!!existing&&existing.visit===visit} generation={controlEpoch.current} canReview={readValid.current} begin={begin} unauthorized={unauthorized}/>
+         </div>})}
+     </div>}
+   </section>
+--- /dev/null
++++ b/web/src/console/QuarantineGeneration.test.tsx
+@@ -0,0 +1,103 @@
++import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react'
++import {afterEach,expect,it,vi} from 'vitest'
++import {Quarantine} from './Quarantine'
++import {ACTOR,OTHER,QID,RAW,deferred,qrow,response,result,review} from './quarantineFixtures'
++import type {Quarantined,Seat} from './quarantineReview'
++type Call={url:string;init?:RequestInit}
++const label='Why this should not have been destroyed, in your words'
++function wire(initial=[qrow()]){
++ const calls:Call[]=[],state:{rows:Quarantined[];actor:Seat;read?:()=>Promise<Response>;prepare?:(id:string,reason:string)=>Promise<Response>;final?:(id:string,reason:string)=>Promise<Response>}={rows:initial,actor:ACTOR}
++ vi.spyOn(globalThis,'fetch').mockImplementation((async(input:RequestInfo|URL,init?:RequestInit)=>{
++  const url=String(input);calls.push({url,init})
++  if(url.endsWith('/quarantine'))return state.read?state.read():response({quarantined:state.rows})
++  const id=url.split('/').at(-2)!,reason=JSON.parse(String(init?.body)).reason
++  if(url.endsWith('-review'))return state.prepare?state.prepare(id,reason):response(review(state.rows.find(q=>q.quarantine_id.toLowerCase()===id.toLowerCase())!,reason,state.actor))
++  if(state.final)return state.final(id,reason)
++  const r=review(state.rows.find(q=>q.quarantine_id.toLowerCase()===id.toLowerCase())!,reason,state.actor);state.rows=state.rows.filter(q=>q.quarantine_id!==id);return response(result(r))
++ }) as typeof fetch)
++ return {calls,state}
++}
++const finals=(calls:Call[])=>calls.filter(c=>c.url.endsWith('/readmit'))
++async function open(id=QID){const input=document.getElementById(`put-${id}`)!;fireEvent.change(input,{target:{value:RAW}});const row=input.closest('.esc')!;const button=within(row as HTMLElement).getByRole('button',{name:'Review re-admission'});button.focus();fireEvent.click(button);await within(row as HTMLElement).findByRole('button',{name:'Re-admit this report'});return row as HTMLElement}
++async function confirm(id=QID){const row=await open(id);const button=within(row).getByRole('button',{name:'Re-admit this report'});button.focus();fireEvent.click(button)}
++async function mount(rows=[qrow()],props:Partial<React.ComponentProps<typeof Quarantine>>={}){const w=wire(rows);const view=render(<><input aria-label="Outside draft"/><Quarantine seat={ACTOR} sessionVersion={1} {...props}/></>);await screen.findByRole('button',{name:'Reload quarantine'});return {...w,...view}}
++afterEach(()=>{cleanup();vi.restoreAllMocks()})
++
++it('a sibling read generation disables an accepted review and requires another preparation',async()=>{
++ const w=await mount([qrow(),qrow(OTHER)]),b=await open(OTHER),old=within(b).getByRole('button',{name:'Re-admit this report'}),r=deferred<Response>()
++ w.state.read=()=>r.promise;await confirm();await screen.findByText(/Re-admission recorded/)
++ expect(await screen.findByText('Refreshing quarantine. These records may have changed.')).toBeTruthy()
++ expect((old as HTMLButtonElement).disabled).toBe(true);fireEvent.click(old);expect(finals(w.calls)).toHaveLength(1)
++ await act(async()=>r.resolve(response({quarantined:[qrow(OTHER)]})))
++ expect((old as HTMLButtonElement).disabled).toBe(true);fireEvent.click(old);expect(finals(w.calls)).toHaveLength(1)
++ fireEvent.click(within(b).getByRole('button',{name:'Back to edit'}))
++ expect((document.getElementById(`put-${OTHER}`) as HTMLInputElement).value).toBe(RAW)
++ w.state.read=undefined;await confirm(OTHER);await waitFor(()=>expect(finals(w.calls)).toHaveLength(2))
++ expect(w.calls.filter(c=>c.url.endsWith('-review'))).toHaveLength(3)
++})
++it.each([500,200])('slow sibling reread keeps the actual other input/draft, then invalid %i read removes context with owned recovery',async status=>{
++ const w=await mount([qrow(),qrow(OTHER)]),p=deferred<Response>();w.state.read=()=>p.promise
++ await confirm();await screen.findByText(/Re-admission recorded/)
++ const input=document.getElementById(`put-${OTHER}`) as HTMLInputElement
++ input.focus();fireEvent.change(input,{target:{value:'unfinished exact explanation  '}})
++ expect((within(input.closest('.esc') as HTMLElement).getByRole('button',{name:'Review re-admission'}) as HTMLButtonElement).disabled).toBe(true)
++ expect(document.activeElement).toBe(input)
++ await act(async()=>p.resolve(response(status===200?{quarantined:[{bad:'shape'}]}:{detail:'offline'},status)))
++ expect(input.isConnected).toBe(false);expect(document.activeElement).toBe(screen.getByRole('button',{name:'Reload quarantine'}))
++ w.state.read=async()=>response({quarantined:[qrow(OTHER)]});fireEvent.click(screen.getByRole('button',{name:'Reload quarantine'}))
++ const recovered=await screen.findByLabelText(label) as HTMLInputElement;expect(recovered.value).toBe('unfinished exact explanation  ')
++})
++it('a stale preparation after a newer read neither becomes final nor takes outside focus',async()=>{
++ const w=await mount(),p=deferred<Response>();w.state.prepare=()=>p.promise
++ fireEvent.change(screen.getByLabelText(label),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:'Review re-admission'}))
++ fireEvent.click(screen.getByRole('button',{name:'Reload quarantine'}));await act(async()=>{})
++ const outside=screen.getByLabelText('Outside draft');outside.focus();fireEvent.change(outside,{target:{value:'still writing elsewhere'}})
++ await act(async()=>p.resolve(response(review())))
++ expect(screen.queryByRole('button',{name:'Re-admit this report'})).toBeNull();expect(finals(w.calls)).toHaveLength(0)
++ expect(document.activeElement).toBe(outside);expect((outside as HTMLInputElement).value).toBe('still writing elsewhere')
++})
++it('the prospective final description is neutral with zero submitted actions',async()=>{
++ const w=await mount(),r=await open(),b=within(r).getByRole('button',{name:'Re-admit this report'})
++ expect(document.getElementById(b.getAttribute('aria-describedby')!)?.textContent).toBe(`Acting as ${ACTOR.display_name} (${ACTOR.handle}) · reason required`)
++ expect(finals(w.calls)).toHaveLength(0)
++})
++it.each(['uncertain','completed'])('retained %s facts are historical in an optional native disclosure; outcome remains visible',async kind=>{
++ const w=await mount();w.state.final=async()=>kind==='completed'?response(result()):response({},502)
++ await confirm();await screen.findByText(kind==='completed'?/Re-admission recorded/:/result could not be verified/)
++ const status=screen.getByRole('status');expect(status.textContent).toContain(QID);expect(status.textContent).toContain(ACTOR.display_name)
++ const summary=screen.getByText('Reviewed details'),details=summary.closest('details')!;expect(details.open).toBe(false)
++ expect(within(details).getByText('Lane at review',{selector:'dt'})).toBeTruthy();expect(within(details).queryByText('Current lane')).toBeNull()
++ expect(w.container.textContent).not.toContain('It goes back through the real intake door.')
++ summary.focus();act(()=>summary.click());expect(details.open).toBe(true);expect(document.activeElement).toBe(summary)
++ expect(details.textContent).toContain(RAW.trim());expect(details.textContent).toContain('tripwire_lexicon')
++ act(()=>summary.click());expect(details.open).toBe(false);expect(screen.getByRole('status')).toBe(status)
++ expect(finals(w.calls)).toHaveLength(1)
++})
++it('manual identical reread keeps stale review visibly disabled, preserves the reason and requires fresh preparation',async()=>{
++ const w=await mount(),row=await open(),old=within(row).getByRole('button',{name:'Re-admit this report'})
++ fireEvent.click(screen.getByRole('button',{name:'Reload quarantine'}));await act(async()=>{})
++ expect(old.isConnected).toBe(true);expect((old as HTMLButtonElement).disabled).toBe(true)
++ fireEvent.click(old);expect(finals(w.calls)).toHaveLength(0)
++ fireEvent.click(within(row).getByRole('button',{name:'Back to edit'}));expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe(RAW)
++ await confirm();expect(w.calls.filter(c=>c.url.endsWith('-review'))).toHaveLength(2);expect(finals(w.calls)).toHaveLength(1)
++})
++it('generation-canceled preparation restores only removed owned focus and cannot displace a fresh preparation',async()=>{
++ const w=await mount(),old=deferred<Response>(),fresh=deferred<Response>();let calls=0
++ w.state.prepare=()=>++calls===1?old.promise:fresh.promise
++ fireEvent.change(screen.getByLabelText(label),{target:{value:RAW}});fireEvent.click(screen.getByRole('button',{name:'Review re-admission'}))
++ const firstStatus=await screen.findByRole('status');expect(document.activeElement).toBe(firstStatus)
++ fireEvent.click(screen.getByRole('button',{name:'Reload quarantine'}));await act(async()=>{})
++ const editor=screen.getByLabelText(label);expect(document.activeElement).toBe(editor);expect((editor as HTMLInputElement).value).toBe(RAW)
++ fireEvent.click(screen.getByRole('button',{name:'Review re-admission'}));const secondStatus=await screen.findByRole('status');expect(document.activeElement).toBe(secondStatus)
++ await act(async()=>old.resolve(response(review())));expect(screen.getByRole('status')).toBe(secondStatus);expect(document.activeElement).toBe(secondStatus)
++ await act(async()=>fresh.resolve(response({...review(),commitment:'b'.repeat(64)})))
++ const final=screen.getByRole('button',{name:'Re-admit this report'});fireEvent.click(final)
++ expect(JSON.parse(String(finals(w.calls)[0].init?.body)).review_commitment).toBe('b'.repeat(64));expect(finals(w.calls)).toHaveLength(1)
++})
++it('failed retained reread removes old rows without taking an outside draft focus',async()=>{
++ const w=await mount(),pending=deferred<Response>();w.state.read=()=>pending.promise
++ fireEvent.change(screen.getByLabelText(label),{target:{value:'unfinished reason'}});fireEvent.click(screen.getByRole('button',{name:'Reload quarantine'}))
++ const outside=screen.getByLabelText('Outside draft');outside.focus();fireEvent.change(outside,{target:{value:'outside text'}})
++ await act(async()=>pending.resolve(response(null,503)))
++ expect(screen.queryByLabelText(label)).toBeNull();expect(document.activeElement).toBe(outside);expect((outside as HTMLInputElement).value).toBe('outside text')
++})

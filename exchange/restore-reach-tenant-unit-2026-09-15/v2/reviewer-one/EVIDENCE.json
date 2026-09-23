@@ -1,0 +1,37 @@
+{
+  "verdict": "SAFE TO LAND within the explicitly bounded cumulative four-target review; no door/enactment/landing authority",
+  "files": {
+    "REPORT.md": "704d9c255e48f80a13acc815cdae4c0ccf2a0e43470e5d0caf436665cef7c4f7",
+    "run_env.py": "3b8b9aac4011c2fa7224bfa437c2469ae963079782d10130e98ecf6ca121ba01",
+    "run.py": "f7bc53046ba91e805c621d6d05b3edec5eda99fdb1150344526b5d767921f55c",
+    "probes02.py": "98343d908e442c8548a925e61e7f244a61c15f8259bf55ba0a176933b01f65d4",
+    "cure_probes.py": "4479057358a603e5fe0f8a29bc6fdff07943acd9ece3a0971a0646d5e00870a9",
+    "verify_sources.py": "bb53dcfb34b67b5701533e3870718041233d4f9da2d2835b8930ec1f8314ef6b",
+    "source-checks.json": "70ad0e02809c05335f3397069c0abdb6ac5524c5c8270f3d077193dbaa762d68",
+    "narrow-reconstruction.txt": "d7a137d696c5b3c5cd70fb1c31cd70096a39ce4d41a7b012133fc574763ec3b2",
+    "cumulative-reconstruction.txt": "8b4a4926c5a2993d1128e1832f7d8738def18c47b0684e2de7d34271f2d487b1",
+    "check_structure.py": "6602fc455d2274d78731e3ee295b611727cb34360813dae80482bf4d596d618a",
+    "structure.json": "e7ec4d26d9dc0d105e9d004c7bb2d4f155d9393df8f9d4ba52c780ac6a4d9066",
+    "integrity.txt": "5b84dc8550ed2ac8c1131fd1fda1152b91c63cf4e590bcb4a545876dc43f7282",
+    "metadata-checks.json": "13aa6ddf6538390bd5dd6b633b645d50a44da77ce9b1265094ffb7117e370ea3",
+    "run01/inputs.json": "f0d35968e911f2501c3b5280052042173bb79c4336dd71be225d3b5c93da7c67",
+    "run01/runtime-sources.json": "029177c6ab19bf4ee4505b5361977bf76636ccc74e2de3f9627ae19e294d0537",
+    "run01/tests.txt": "65f985a91f0eb1bf7abbc760011a3211ac8047a3776761244b6086efb08b1ba1",
+    "run01/results.json": "d4d758599bc8e11c48d4b0ad680b0d8cbda4838f456302f61de0bd88fbf26413"
+  },
+  "subject": {
+    "README.md": "af3c0b4adc671d16d2729603c67a6d3dd544ebd28020a3dbf8c8b0c488ce28fb",
+    "candidate.patch": "85920d8c99608a26c9a713eb4e6d0450654e09a275bd6d377dc44cc0f8df8dc9",
+    "cumulative.patch": "4563e118e3632259530de7a93d3da58b07a9c01c8023488eb386b880a15e9710",
+    "source-manifest.json": "dc3d6d47c87d47c8d1cb3ad3b569fdeb29d5b59c9dcce0892ab0e100c6722c28",
+    "source-manifest-corrected.json": "6a52f776bd121a79138b1b70d27000bd05e21a86fab535db7f8807532948aac7",
+    "evidence-manifest.json": "b6b2f1a04fc262b52ed45a9aa7893e068deeec365d0d7a0a605c1cb17a8a512c"
+  },
+  "final_recheck": {
+    "runtime_inputs": 287,
+    "selected_sources": 62,
+    "changes": [],
+    "prior_refusal_preserved": true
+  },
+  "authorship": "Independent of current cumulative four targets; credited diagnosis only, original probe not adopted; prior adopted parent deferred-approval test excluded."
+}

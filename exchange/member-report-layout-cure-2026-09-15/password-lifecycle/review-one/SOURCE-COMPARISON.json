@@ -1,0 +1,28 @@
+{
+  "verified_frozen_manifest_entries": 28,
+  "all_frozen_entries_still_match": true,
+  "changed_carried_layout_files": [
+    "web/src/MemberReport.tsx",
+    "web/vitest.config.mts"
+  ],
+  "baseline_to_candidate_changed_inputs": [
+    "web/src/MemberReport.tsx"
+  ],
+  "prior_reviewer_two_five_tests": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/review-two/ReviewerLayoutFinal.test.tsx",
+    "sha256": "775da46c9274c8e433688a6e482f00bbe7f712439713d582f988eff09e56e9f0",
+    "carried_exact": true
+  },
+  "prior_reviewer_two_css_fixture": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/review-two/final-instrument/web/src/reviewerCapturedCss.ts",
+    "sha256": "b60e147bd1e959b01e6e8b309cf68a70cb2532f9068f04877b358458d521b446",
+    "carried_exact": true
+  },
+  "prior_reviewer_one_four_tests": {
+    "path": "exchange/member-report-layout-cure-2026-09-15/review-one/web/src/ReviewerLayout.test.tsx",
+    "sha256": "2923512f5657e531c5717e633a425251b5abc76a8c39c6393b31f60eb7bb652a",
+    "carried_exact": true
+  },
+  "only_runtime_implementation_change": "Six-line layout effect clearing password on owner/state reference change; removing it reproduces prior MemberReport bytes",
+  "original_refusal_untouched": true
+}

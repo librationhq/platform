@@ -1,0 +1,22 @@
+# Independent saved orchestration outcome
+
+T0/off-cliff audit, no rerun or target import. I authored none of the selected orchestration product, tests or launcher.
+
+**All ten selected methods actually passed**, with zero failures, errors, skips, expected failures or unexpected successes. The complete transcript and sorted child inventory agree with the reviewed ten IDs. Tests took 19.301 seconds; child 20.674 seconds; parent 39.595 seconds, exit 0. The terminal is empty; no separate rich trace is inferred from that absence.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Parent results | `116c2fca6b5fb3e5d80f69074d6aed8ff96beb566fe4be2d9d4b57d66cbb25d9` |
+| Child results | `0f3b0237cfaa872281689180b9560fc62ff40b839c14df71fcdfec2d0b67f3ff` |
+| Tests transcript | `4aafb561436c5ad4efecff28ae95c3c13dba68ae606516c5df45f496b3a76c8f` |
+| Empty child terminal | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+
+The executed `run_db-v3.py` (`71c50b10af599c6c523cc0b1cbfdbbbdf15594f36a4b7164dccf40a37fb46e80`) changes only selection filename/hash from the reviewed disabled successor. Selection `8d46121e698ac597b60dbd3d1289933729337e7977fd0869a7f5707e9868eff2` enables execution, binds both exact reviews plus the actual retained-basis parent/child/audit prerequisite, and clears the unmet list. The source-test-schema composition remains reviewed PREPARATION-v3. Actual applied SQL equals its 139-entry order; all 65 selected module origins match, including the corrected test and orchestration candidate02. I rehashed all 409 observed files without mismatch, checked all three parent output hashes, and matched the 448-origin inventory's selected entries. Fourteen hashed native images before subjects and fifteen after, two separately host-bound SSL observations, and matching public CA observations remain within the qualified runtime limits; no TLS or CA-directory-content qualification is claimed.
+
+The passing assertions establish the finite integration outcomes: capture and head committed before the first scripted model call without holding admission/card locks across that call; exact retained selected maps through early/gated/sticky/spend branches; prompts/parser using their captured inputs despite actual later source mutations; stale input refusing machine tail; real U2 insert rollback preserving the committed U1 error map; superseded deadline/error/final observations retained without affecting the new head; NULL legacy exclusion; an actual deferred final commit refusal leaving an incomplete head without repurposing its conclusion identity; and typed unavailable capture with no calls or invented map.
+
+R1's discriminating lease checks now executed. A second actual worker session invoked at the real pipeline return deferred while the first walk retained its lease; the first tail finished and drafted exactly once. The separate held-lease control refused recovery of a genuinely committed conclusion, then advance-only recovery succeeded after release without provider/pipeline/draft replay. These results concern the reviewed deterministic scheduling seams, not every concurrent schedule. Successful-commit/lost-reply behavior remains unqualified; the tested PX982 case is an actual refused commit.
+
+The thirteen actual forbidden function identities were bound, their call guard remained installed through cleanup, and forbidden calls/audit refusals were empty. Test profiles were restored; no live test threads, cache, input/runtime/startup-module drift or interruption remained. Inspection bound container `0e422b4148f79bdc3015667b5679aa7308ca3ec9a3f0074686cff1a5a76cae6d` to owner `8171c1090b1b4b40a5e6f3ef880f844f`, cached image, 1 GiB/two CPUs/256 PIDs and loopback 9871. Matching-ID removal with volumes returned 0; the final exact-name listing was empty. Parent reports child reaped and owned container absent, consistent with those saved commands. No live cleanup probe was issued by this audit.
+
+This is qualified fictional orchestration using scripted model calls and actual database/parser/ownership/routing/draft components. It does not establish model or person-implication quality, member intake, operator authority, external delivery, heartbeat, fold/checkpoint, HTTP, deployment, production role seating, landing approval or platform completion. Preserved original fixture and schema failures remain distinct from this successful corrected composition.

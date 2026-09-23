@@ -1,0 +1,7 @@
+test_legacy_refusal_does_not_block_independent_receipt_and_debt (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt) ... ok
+test_legacy_refusal_keeps_later_queued_neighbor_releasing (packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 17.387s
+
+OK

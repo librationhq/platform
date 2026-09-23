@@ -1,0 +1,50 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate10/composition.py
++++ exchange/inference-whole-pass-2026-09-23/candidate12/composition.py
+@@ -391,14 +391,44 @@
+         if self.phase != ('prepared' if name == 'before_connect' else 'before_connect'):
+             raise client.DispatchStopped('already_claimed')
+         def unit(conn):
+-            self._current(conn)
+-            actual = attempts.revalidate_fictional_attempt(conn, tenant_id=self.tenant, attempt_id=self.attempt)
++            # One canonical discovery in this actual owner. The public attempt
++            # entry points remain independently self-validating; no permission
++            # value or fence marker is accepted in place of their SQL guards.
++            current = self._current(conn)
++            attempts._uuid(self.tenant, self.attempt)
++            attempts._protocol(conn)
++            actual = attempts._read(conn, self.tenant, self.attempt)
++            # Do not let an unrelated attempt discover additional global heads
++            # after this flight's complete sorted set and card locks are held.
++            if (actual.tenant_id, actual.attempt_id, actual.scope_id, actual.card_id,
++                    actual.pass_id, actual.pass_generation, actual.step, actual.dependency_run_ids) != (
++                    self.tenant, self.attempt, self.scope, self.handle.card_id,
++                    self.handle.pass_id, self.handle.generation, self.manifest.scope.stage,
++                    tuple(sorted(self.run_refs.values(), key=str))):
++                raise client.DispatchStopped('current_binding')
++            # In particular, retain the typed authorization-epoch ABA refusal
++            # before the independent SQL guard can reject that same change.
++            attempts._same_current(actual, current)
+             if actual != self.admission:
+                 raise client.DispatchStopped('current_binding')
++            locked = attempts._admission(conn.execute(
++                'SELECT a.* FROM spine.lock_fictional_attempt(%s,%s,true) a',
++                (self.tenant, self.attempt)).fetchone())
++            attempts._require(locked == actual)
++            attempts._require(conn.execute(
++                'SELECT 1 FROM spine.inference_attempt_settlements WHERE tenant_id=%s AND attempt_id=%s '
++                'UNION ALL SELECT 1 FROM spine.inference_attempt_probe_releases WHERE tenant_id=%s AND attempt_id=%s',
++                (self.tenant, self.attempt, self.tenant, self.attempt)).fetchone() is None)
++            conn.execute('SELECT spine.revalidate_fictional_attempt_health(%s,%s)',
++                (self.tenant, self.attempt))
+             self._capture_matches(conn)
+             self._source(conn)
+             if name == 'before_connect':
+-                health = attempts.admit_fictional_health(conn, tenant_id=self.tenant, attempt_id=self.attempt)
++                # Source permission precedes this effect. The actual definer
++                # rechecks currentness, probe ownership and time after its wait.
++                health = attempts.HealthAdmission(*conn.execute(
++                    'SELECT h.* FROM spine.admit_fictional_attempt_health(%s,%s) h',
++                    (self.tenant, self.attempt)).fetchone())
+                 if health.decision == 'breaker_open':
+                     return False  # preserve the actual denied admission on commit
+             self._record_phase(conn, name)

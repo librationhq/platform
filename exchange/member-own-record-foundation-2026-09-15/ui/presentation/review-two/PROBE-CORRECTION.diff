@@ -1,0 +1,11 @@
+--- probes01/ReviewerPresentation.test.tsx
++++ web/src/ReviewerPresentation.test.tsx
+@@ -26,7 +26,7 @@
+   render(<MemberRecordBody scope={scope} transport={transport} />)
+   const heading = await screen.findByRole('heading', { name: 'Report received ' + date })
+   const entry = heading.closest('li')!
+-  expect(within(entry).getByText(`Received: ${date} at ${clock} UTC.`)).toBeTruthy()
++  expect(heading.nextElementSibling?.textContent).toBe(`Received: ${date} at ${clock} UTC.`)
+   const exact = entry.querySelector('details')!
+   expect(exact.textContent).toContain(value)
+   expect([...entry.querySelectorAll('time')].every(node => node.dateTime === value)).toBe(true)

@@ -1,0 +1,33 @@
+{
+  "status": "frozen test-only exchange candidate; review/enactment separate",
+  "files": {
+    "README.md": "3a356f84f3ef11efc4d04c0b50fe8539ecd5ccc187ca0b7f56fa34d903552f90",
+    "__pycache__/run_env.cpython-312.pyc": "8bee3c512b9be54fa48dddd7cef1155451880beb5d7d7a75ecae74221656d3cd",
+    "adaptation.patch": "c78d62924ae9eddbd798e143b7866f8c7835f2ae386f93989b13aabfb31aebd7",
+    "candidate.patch": "5b2472627ce2a7826a10cee89ab05eecd9f166831065609a9e6db93f183939ad",
+    "candidate01/inputs.json": "060e956bfafa67e661e141949174c9dd7907babd4a23acf114c6c073a47a0423",
+    "candidate01/results.json": "6ced076fa96c3595e1ad91d64a93206cc89c7f04a1e82ac0bd2f47edb5dad738",
+    "candidate01/runtime-sources.json": "3f86669a763c826c3497f82dfa4e590299e74a90e26bbb0847083ad6f4e42c49",
+    "candidate01/tests.txt": "83844886d63f4cfa1d47edcb6e6c0ec866afbdaf3687e25a86a17e5d35017983",
+    "candidate01/used/run.py": "8a4ccab410f26b96d6bdf428b7bc7a72a9dd0fa91564044d5a09dae8d9d25e81",
+    "candidate01/used/run_env.py": "0c706070c83ca924ec26e53f75654d0042ee6ea296a27bef875350fd52605afd",
+    "candidate01/used/tenancy.py": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+    "candidate01/used/test_tenant_transaction.py": "ba944832936e6956b56b6504b1b69d7425e460341c87f0396a3aa238cb9200c6",
+    "dependency-evidence.json": "2b1b8a63c66ee71dfaa183926bcdff0051c09aed68a7323da5feb4abc333e217",
+    "discovery.json": "daeb194b51eebfc2050f60bba769e2b1c6a61705c6d8b30143c5644cc6708502",
+    "discovery.py": "959996f188da618570c0b865702be8359d0be28bd9fba1d4670fc3e5e8b50117",
+    "files/packages/spine/tests/test_tenant_transaction.py": "ba944832936e6956b56b6504b1b69d7425e460341c87f0396a3aa238cb9200c6",
+    "patch-reconstruction/packages/spine/tests/test_tenant_transaction.py": "ba944832936e6956b56b6504b1b69d7425e460341c87f0396a3aa238cb9200c6",
+    "patch-reconstruction.txt": "613b2c1ffd8dd6142554fd75904b1b6e7a273a52a5957378ee770371e7249c05",
+    "run.py": "8a4ccab410f26b96d6bdf428b7bc7a72a9dd0fa91564044d5a09dae8d9d25e81",
+    "run_env.py": "0c706070c83ca924ec26e53f75654d0042ee6ea296a27bef875350fd52605afd",
+    "source-manifest.json": "2b76d4d5d4011e5b0a21928f45009a2b41629d2655e72dab8f9b79ab9ed70c50",
+    "verification.json": "b6654f7176e238c5332e3f97830845972a16508d5d13b6478588946103c17073"
+  },
+  "ordinary_test_target_count": 1,
+  "helper_changed": false,
+  "selected_schema_migrations": 127,
+  "actual_methods_passed": 29,
+  "owned_worker_absent": true,
+  "stop": "No runtime left running; no background work or landing follows from this packet."
+}

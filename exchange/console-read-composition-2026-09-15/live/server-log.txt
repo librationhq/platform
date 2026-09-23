@@ -1,0 +1,87 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{"ready": true, "worker": 4309, "backend_patch": "88a5499af1e7a40be362a5c919051c22b7da0f2fe715ebdb2373fa9338a0a6d8", "reader": "4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2", "card": "dcbb9555-cc67-4fda-bc74-1a1999a2ecba"}
+INFO:     Started server process [53051]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:4181 (Press CTRL+C to quit)
+INFO:     127.0.0.1:63928 - "GET /api/console/session/whoami HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:63927 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63926 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63925 - "GET /api/console/queue HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63932 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63934 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64021 - "POST /api/console/session/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64024 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64029 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64028 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64048 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64038 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64041 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/ledger HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:64037 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64039 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64040 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64056 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64138 - "POST /fixture/arm-case/actual HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64198 - "GET /fixture/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64166 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64234 - "POST /fixture/release-case HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64310 - "POST /fixture/arm-case/actual HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64362 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64401 - "POST /fixture/release-case HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64460 - "POST /fixture/arm-case/invalid HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64471 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64511 - "POST /fixture/release-case HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64556 - "POST /fixture/arm-case/outage HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64580 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:64610 - "POST /fixture/release-case HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64796 - "POST /fixture/arm-case/actual HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64832 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64875 - "POST /fixture/release-case HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64922 - "POST /fixture/aux-mode/malformed HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64954 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64953 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64952 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64951 - "GET /api/console/queue HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64972 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64960 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64962 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64963 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64964 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64971 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/ledger HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:64985 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64981 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64988 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65069 - "POST /fixture/aux-mode/undecodable HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65134 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65135 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65133 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65132 - "GET /api/console/queue HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65140 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65157 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65144 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65154 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/ledger HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:65145 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65146 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65148 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65166 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65168 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65208 - "POST /fixture/aux-mode/actual HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65232 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65233 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65231 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65230 - "GET /api/console/queue HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65238 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65242 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65243 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65255 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65244 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65251 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/ledger HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:65263 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65249 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65266 - "GET /api/console/cards/dcbb9555-cc67-4fda-bc74-1a1999a2ecba/notices HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [53051]
+Owned fixture database absent after cleanup.

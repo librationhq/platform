@@ -1,0 +1,52 @@
+--- exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/run_db.py
++++ exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/run_db-enabled.py
+@@ -1,4 +1,4 @@
+-"""DISABLED fictional stage acceptance rehearsal; no production authority."""
++"""REVIEWED fictional stage acceptance rehearsal; no production authority."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '32ae2574eeea72b03fa16ce62eb7ae6ebe7e38d51dbe4173dadb1b04e9e2f3d9'
++SELECTION = HERE / 'SELECTION-enabled.json'
++SELECTION_SHA = '23c9316caefcbc9090b73e8d08780b50c76c624fc1d8e5ad3ff2d2700237c501'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+--- exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/SELECTION.json
++++ exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/SELECTION-enabled.json
+@@ -37,12 +37,25 @@
+     }
+   ],
+   "public_ca_directory": "/opt/homebrew/etc/openssl@3/certs",
+-  "execution_enabled": false,
+-  "required_reviews": [],
+-  "unmet_prerequisites": [
+-    "Independent exact tests and fixture review",
+-    "Independent exact disabled launcher and enabling delta review"
++  "execution_enabled": true,
++  "required_reviews": [
++    {
++      "path": "exchange/inference-stage-acceptance-2026-09-20/SOURCE-REVIEW-v2.md",
++      "bytes": 3311,
++      "sha256": "f7c8bda359167f7fa6492f86b8bd9064288b9e3b16cb17343f31d68a63113c11"
++    },
++    {
++      "path": "exchange/inference-stage-acceptance-2026-09-20/TEST-REVIEW-v4.md",
++      "bytes": 3923,
++      "sha256": "3c6edffcd338a947998eca2da6ffbfa9c01678cfad026c09b84fe097e0bb2430"
++    },
++    {
++      "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/READINESS.md",
++      "bytes": 4026,
++      "sha256": "d14f9ed72ca09e376eb08c1f5c8c87e7a35369a22d0d0c3f952b2d15b02a9192"
++    }
+   ],
++  "unmet_prerequisites": [],
+   "scope": "Fictional dependency-free U1 usable-result recording with original dispatch regressions: exact owned completion, current qualification/source checks, atomic run/event/association, real rollback and lost-COMMIT acknowledgment, immutable historical reconciliation. No production identity, full pipeline, priced-spend completeness, landing or full-platform qualification.",
+   "preparation": {
+     "path": "exchange/inference-stage-acceptance-2026-09-20/tests/PREPARATION-v4.json",

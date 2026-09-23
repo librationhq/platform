@@ -1,0 +1,44 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/reviewer-one/snapshot/web
+
+ × src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite approve refusal remains visible and named when its row is remounted 143ms
+   → expected [] to have a length of 1 but got +0
+ × src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite reject refusal remains visible and named when its row is remounted 41ms
+   → expected [] to have a length of 1 but got +0
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite approve refusal remains visible and named when its row is absent 37ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite reject refusal remains visible and named when its row is absent 34ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after operator_id changes cannot replace or focus a current sibling draft 32ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after handle changes cannot replace or focus a current sibling draft 32ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after display_name changes cannot replace or focus a current sibling draft 32ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after tenant_id changes cannot replace or focus a current sibling draft 31ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > late completion after seat changes cannot replace or focus a current sibling draft 31ms
+ ✓ src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > refusal first excludes an already prepared approval within the same native event turn 42ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite approve refusal remains visible and named when its row is remounted
+ FAIL  src/console/reviewer-one.test.tsx > independent notice-result ownership and visit witnesses > a late definite reject refusal remains visible and named when its row is remounted
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/console/reviewer-one.test.tsx:50:22
+     48|       expect(state.finals).toHaveLength(1)
+     49|       const result=v.queryAllByRole('status').filter(node=>node.textCo…
+     50|       expect(result).toHaveLength(1)
+       |                      ^
+     51|       expect(result[0].textContent).toContain(N1);expect(result[0].tex…
+     52|       expect(document.activeElement).toBe(result[0])
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 8 passed (10)
+   Start at  21:19:48
+   Duration  1.24s (transform 77ms, setup 0ms, import 168ms, tests 456ms, environment 520ms)
+

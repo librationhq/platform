@@ -1,0 +1,37 @@
+[
+  {
+    "name": "ordinary",
+    "command": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+      "run",
+      "--config",
+      "vitest.config.mts",
+      "--configLoader",
+      "runner",
+      "--reporter",
+      "verbose",
+      "--reporter",
+      "json",
+      "--outputFile.json",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v5/reviewer-two/ordinary-tests.json"
+    ],
+    "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v5/reviewer-two/web",
+    "exit_code": 0,
+    "seconds": 1.3756708330474794,
+    "log_sha256": "8823ccc0599f517711bbac6d12471bd138842d593e4acf804161e984519be5df"
+  },
+  {
+    "name": "types",
+    "command": [
+      "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc",
+      "--project",
+      "tsconfig.json"
+    ],
+    "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v5/reviewer-two/web",
+    "exit_code": 0,
+    "seconds": 0.7826647500041872,
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+]

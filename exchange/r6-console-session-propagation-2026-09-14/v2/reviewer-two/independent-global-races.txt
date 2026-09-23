@@ -1,0 +1,14 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/v2/reviewer-two
+
+ ✓ probes/independent-global-races.test.tsx > a startup public refusal cannot discard a WhoAmI200 whose body is still decoding 84ms
+ ✓ probes/independent-global-races.test.tsx > two current guarded401 responses in the same turn cause one recovery and no automatic admission 163ms
+ ✓ probes/independent-global-races.test.tsx > an older preparation401 cannot defeat explicit same-actor recovery while WhoAmI JSON is pending 181ms
+ ✓ probes/independent-global-races.test.tsx > old successful action JSON after global refusal and same-actor recovery cannot clear its no-repeat latch or steal focus 262ms
+ ✓ probes/independent-global-races.test.tsx > a revoked campus visit permits newest public posture only and ignores a superseded explicit-reread401 22ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  00:42:56
+   Duration  1.76s (transform 203ms, setup 0ms, import 380ms, tests 712ms, environment 562ms)
+

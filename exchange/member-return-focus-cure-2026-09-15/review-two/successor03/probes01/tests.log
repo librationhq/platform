@@ -1,0 +1,17 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/successor03/probe-web
+
+ ✓ src/ReviewerFocus.test.tsx > remembers a different control was chosen even after that control blurs to body 165ms
+ ✓ src/ReviewerFocus.test.tsx > does not carry selection through an unmount and new host even for the same held submission 29ms
+ ✓ src/ReviewerFocus.test.tsx > does not transfer the old editing position when the owner prop changes to an identical identity 29ms
+ ✓ src/ReviewerFocus.test.tsx > keeps the original range across two overlapping return checks and ignores the late stale result 25ms
+ ✓ src/ReviewerFocus.test.tsx > clears captured position when logout begins during a pending context check 27ms
+ ✓ src/ReviewerStrictFailure.test.tsx > StrictMode preserves a restored failure selection while later fresh failure still focuses status 161ms
+ ✓ src/ReviewerStrictFailure.test.tsx > StrictMode does not refocus an old failure after the chosen temporary control disappears 35ms
+
+ Test Files  2 passed (2)
+      Tests  7 passed (7)
+   Start at  19:24:32
+   Duration  2.23s (transform 70ms, setup 0ms, import 262ms, tests 473ms, environment 1.28s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/successor03/probes01/vitest.json

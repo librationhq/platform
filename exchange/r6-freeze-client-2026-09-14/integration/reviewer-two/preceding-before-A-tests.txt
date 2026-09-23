@@ -1,0 +1,143 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/integration/reviewer-two/before-A/web
+
+ × src/console/reviewer-two.test.tsx > A: a delayed malformed body removes a focused final control, restores reload, and preserves raw draft only for a fresh review 123ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ × src/console/reviewer-two.test.tsx > A: draft preservation does not require owning focus, and an act change after a failed read discards it permanently 37ms
+   → expected '' to be '  Keep this fictional check exactly.  ' // Object.is equality
+ ✓ src/console/reviewer-two.test.tsx > A: old failed-body callback cannot erase or focus a new handle visit draft even with unchanged sessionVersion 34ms
+ × src/console/reviewer-two.test.tsx > A: old preparation cannot restore its review or steal reload focus after a failed public read 28ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ ↓ src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and tenant_id visits, including return to same A
+ ↓ src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and display_name visits, including return to same A
+ ↓ src/console/reviewer-two.test.tsx > B: delayed quarantine JSON body is retired across null and operator_id visits, including return to same A
+ ↓ src/console/reviewer-two.test.tsx > B: preparation401 redacts before its body and recovers only exact vanished owner; late body cannot steal focus (outside=false)
+ ↓ src/console/reviewer-two.test.tsx > B: preparation401 redacts before its body and recovers only exact vanished owner; late body cannot steal focus (outside=true)
+ ↓ src/console/reviewer-two.test.tsx > COMPOSE: campus failed-read recovery remains focused when background Dispatch401 arrives
+ ↓ src/console/reviewer-two.test.tsx > COMPOSE: campus preparation401 immediately retires guarded rows before body, and late Dispatch401 preserves admission focus
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > A: a delayed malformed body removes a focused final control, restores reload, and preserves raw draft only for a fresh review
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <aside
++       class="rail"
++     >
++       <div
++         class="card railcard campus-sends"
++       >
++         <h4>
++           This seat
++         </h4>
++         <dl
++           class="contactreview"
++         >
++           <dt>
++             Sends
++           </dt>
++           <dd>
++             <span
++               class="warn"
++             >
++               could not read
++             </span>
++           </dd>
++         </dl>
+          <button
+            class="ghost"
+            type="button"
+          >
+            Reload send posture
+          </button>
++       </div>
++     </aside>
++   </div>
++ </body>
+
+ ❯ src/console/reviewer-two.test.tsx:27:74
+     25|  fireEvent.click(screen.getByRole('button',{name:'Review campus send s…
+     26|  await act(async()=>body.resolve({sends_open:true}));await screen.find…
+     27|  expect(oldFinal.isConnected).toBe(false);expect(document.activeElemen…
+       |                                                                          ^
+     28|  fireEvent.click(reload());await screen.findByRole('textbox',{name:/^W…
+     29|  fireEvent.click(screen.getByRole('button',{name:'Review campus send s…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > A: draft preservation does not require owning focus, and an act change after a failed read discards it permanently
+AssertionError: expected '' to be '  Keep this fictional check exactly.  ' // Object.is equality
+
+- Expected
++ Received
+
+-   Keep this fictional check exactly.  
+
+ ❯ src/console/reviewer-two.test.tsx:37:111
+     35|  fireEvent.click(reload());const outside=screen.getByRole('textbox',{n…
+     36|  await act(async()=>failed.resolve(response(null,500)));await screen.f…
+     37|  fireEvent.click(reload());await screen.findByRole('textbox',{name:/^W…
+       |                                                                                                               ^
+     38|  p=posture(false,true);fireEvent.click(reload());await screen.findByRo…
+     39|  p=posture();fireEvent.click(reload());await screen.findByRole('button…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > A: old preparation cannot restore its review or steal reload focus after a failed public read
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <aside
++       class="rail"
++     >
++       <div
++         class="card railcard campus-sends"
++       >
++         <h4>
++           This seat
++         </h4>
++         <dl
++           class="contactreview"
++         >
++           <dt>
++             Sends
++           </dt>
++           <dd>
++             <span
++               class="warn"
++             >
++               could not read
++             </span>
++           </dd>
++         </dl>
+          <button
+            class="ghost"
+            type="button"
+          >
+            Reload send posture
+          </button>
++       </div>
++     </aside>
++   </div>
++ </body>
+
+ ❯ src/console/reviewer-two.test.tsx:58:188
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed | 7 skipped (11)
+   Start at  23:34:36
+   Duration  975ms (transform 162ms, setup 0ms, import 289ms, tests 223ms, environment 371ms)
+

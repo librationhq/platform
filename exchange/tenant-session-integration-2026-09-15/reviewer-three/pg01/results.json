@@ -1,0 +1,114 @@
+{
+  "methods": 8,
+  "selected": [
+    "probes.IndependentSessions.test_context_loss_rolls_back_and_savepoint_recovery_keeps_owner",
+    "probes.IndependentSessions.test_foreign_and_malformed_claims_refuse_before_checkout",
+    "probes.IndependentSessions.test_operator_wait_expiry_is_rechecked_with_one_pool_slot",
+    "probes.IndependentSessions.test_python_uuid_urn_acceptance_is_an_inherited_database_spelling_gap",
+    "probes.IndependentSessions.test_unknown_deferred_commit_failure_stays_server_failure_and_rolls_back",
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback",
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_directory_reads_follow_two_tenants_on_one_physical_backend",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available"
+  ],
+  "failures": [],
+  "errors": [],
+  "seconds": 48.05155908409506,
+  "independent_observations": [
+    {
+      "case": "context-loss-and-savepoint",
+      "tampered_write_rolled_back": true,
+      "savepoint_failure_recovered": true,
+      "outer_commit_independently_visible": true,
+      "same_backend": true
+    },
+    {
+      "case": "admission-before-checkout",
+      "invalid_forms": 5,
+      "all_http": 401
+    },
+    {
+      "case": "operator-lock-expiry",
+      "acts": [
+        "approve",
+        "reject"
+      ],
+      "expired_http": 401,
+      "later_current_session_http": 200,
+      "one_pool_slot": true
+    },
+    {
+      "case": "inherited-urn-spelling-gap",
+      "old_and_new_sqlstate": [
+        "22P02",
+        "22P02"
+      ],
+      "new_private_lookup_same_gap": true,
+      "ordinary_login_mints_canonical_id": true,
+      "signed_test_token_required": true
+    },
+    {
+      "case": "unknown-deferred-commit",
+      "failed_http": 500,
+      "caught_commit_error": [
+        [
+          "23514",
+          "review_three_unmapped",
+          "Reviewer unknown deferred failure"
+        ]
+      ],
+      "rolled_back_rejection_events": 0,
+      "later_http": 200,
+      "later_events": 1,
+      "same_backend": true
+    }
+  ],
+  "maintained_observations": [
+    {
+      "case": "actual-deferred-card-hold",
+      "approval_status": 409,
+      "approval_body": "{\"detail\":\"This review cannot be used for this approval. This attempt did not record an approval. Review it again before confirming.\"}",
+      "caught_commit_errors": [
+        {
+          "type": "CheckViolation",
+          "constraint": "card_hold_i5",
+          "sqlstate": "23514"
+        }
+      ],
+      "approval_rows_and_events": 0,
+      "terminal_base_preserved": true,
+      "context_after_rollback": [
+        "",
+        ""
+      ],
+      "rejection_control": 200,
+      "rejection_events": 1
+    },
+    {
+      "directory_tenant_sequence": [
+        "00000000-0000-4000-8000-000000000001",
+        "07bb9d7b-54f3-4b34-b9d7-d624659a4107",
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "physical_backends": 1,
+      "unscoped_rls": true,
+      "three_lookup_paths": [
+        "cookie",
+        "password",
+        "validated_subject"
+      ]
+    }
+  ],
+  "input_changes": [],
+  "worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "scope": "Historical127 component, actual client pool, no proxy/deployment/full-oracle qualification."
+}

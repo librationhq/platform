@@ -1,0 +1,341 @@
+test_closed_immutable_relationship_projection_reads_no_raw_text_or_grants (member_target_contracts.MemberTargetContract.test_closed_immutable_relationship_projection_reads_no_raw_text_or_grants) ... ERROR
+test_containing_savepoint_rollback_requires_new_identity_admission (member_target_contracts.MemberTargetContract.test_containing_savepoint_rollback_requires_new_identity_admission) ... ERROR
+test_current_session_revocation_before_identity_wait_refuses (member_target_contracts.MemberTargetContract.test_current_session_revocation_before_identity_wait_refuses) ... ERROR
+test_delivery_wait_keeps_exact_association_when_an_earlier_channel_appears (member_target_contracts.MemberTargetContract.test_delivery_wait_keeps_exact_association_when_an_earlier_channel_appears) ... ERROR
+test_exact_older_disposition_event_survives_newer_event_without_substitution (member_target_contracts.MemberTargetContract.test_exact_older_disposition_event_survives_newer_event_without_substitution) ... ERROR
+test_expiry_during_receipt_wait_is_rechecked_after_all_target_waits (member_target_contracts.MemberTargetContract.test_expiry_during_receipt_wait_is_rechecked_after_all_target_waits) ... ERROR
+test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal) ... ERROR
+test_later_revocation_waits_for_complete_local_target_admission (member_target_contracts.MemberTargetContract.test_later_revocation_waits_for_complete_local_target_admission) ... ERROR
+test_lock_timeout_remains_backend_failure_and_other_member_can_progress (member_target_contracts.MemberTargetContract.test_lock_timeout_remains_backend_failure_and_other_member_can_progress) ... ERROR
+test_logged_out_submitting_session_preserves_ownership_for_current_session (member_target_contracts.MemberTargetContract.test_logged_out_submitting_session_preserves_ownership_for_current_session) ... ERROR
+test_missing_original_card_does_not_destroy_report_or_unanchored_standing (member_target_contracts.MemberTargetContract.test_missing_original_card_does_not_destroy_report_or_unanchored_standing) ... ERROR
+test_notice_becoming_ineligible_during_notice_wait_is_refused (member_target_contracts.MemberTargetContract.test_notice_becoming_ineligible_during_notice_wait_is_refused) ... ERROR
+test_notice_qualification_change_before_wait_refuses_after_tenant_lock (member_target_contracts.MemberTargetContract.test_notice_qualification_change_before_wait_refuses_after_tenant_lock) ... ERROR
+test_notice_visibility_requires_own_association_current_scope_and_eligible_state (member_target_contracts.MemberTargetContract.test_notice_visibility_requires_own_association_current_scope_and_eligible_state) ... ERROR
+test_original_card_is_not_replaced_by_current_merged_membership (member_target_contracts.MemberTargetContract.test_original_card_is_not_replaced_by_current_merged_membership) ... ERROR
+test_owner_required_and_no_implicit_commit_of_callers_transaction (member_target_contracts.MemberTargetContract.test_owner_required_and_no_implicit_commit_of_callers_transaction) ... ERROR
+test_receipt_cleanup_before_wait_is_observed_and_not_accepted_from_old_snapshot (member_target_contracts.MemberTargetContract.test_receipt_cleanup_before_wait_is_observed_and_not_accepted_from_old_snapshot) ... ERROR
+test_receipt_fence_survives_savepoint_release_without_report_lock_inversion (member_target_contracts.MemberTargetContract.test_receipt_fence_survives_savepoint_release_without_report_lock_inversion) ... ERROR
+test_synthetic_own_notice_is_appealable_even_without_guidance_artifact (member_target_contracts.MemberTargetContract.test_synthetic_own_notice_is_appealable_even_without_guidance_artifact) ... ERROR
+test_typed_targets_normalize_uuids_and_do_not_accept_body_actor_fields (member_target_contracts.MemberTargetContract.test_typed_targets_normalize_uuids_and_do_not_accept_body_actor_fields) ... ERROR
+test_unanchored_requires_current_member_but_no_object_or_prior_delivery (member_target_contracts.MemberTargetContract.test_unanchored_requires_current_member_but_no_object_or_prior_delivery) ... ERROR
+
+======================================================================
+ERROR: test_closed_immutable_relationship_projection_reads_no_raw_text_or_grants (member_target_contracts.MemberTargetContract.test_closed_immutable_relationship_projection_reads_no_raw_text_or_grants)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (1c6ba72b-9261-432c-b43a-ccceff369499, 54e09429-a878-4fb5-9992-39c3bbff8484, fee7d803-7cd5-42e7-84db-24f8b4227e5e, member_web, cc2e3c3f-3bb6-4743-b83c-a1c454bbd2d4, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.345444+00, {"time": "2026-09-18T16:50:26.347114+00:00", "chain": "direct", ..., null, fee7d803-7cd5-42e7-84db-24f8b4227e5e, 072ad5b1-6944-4d25-92e3-470ef761e656, 01c3c686-6289-4adc-ae26-9652f685c102, 884).
+
+======================================================================
+ERROR: test_containing_savepoint_rollback_requires_new_identity_admission (member_target_contracts.MemberTargetContract.test_containing_savepoint_rollback_requires_new_identity_admission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (d3a4ad00-82bd-4af4-ae7e-e63a9b1e6726, fbfdac0f-02e6-43f8-81b0-c651f4162e20, 69ac94e2-9dac-4fd3-962e-b09b72d10f90, member_web, 0fd42530-a379-4e96-9397-516538aca09f, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.387361+00, {"time": "2026-09-18T16:50:26.388992+00:00", "chain": "direct", ..., null, 69ac94e2-9dac-4fd3-962e-b09b72d10f90, 8fe18982-25f5-462b-baa8-e82e7a449f9f, 4a326953-4dae-4eec-8478-c4a8e670f3ce, 888).
+
+======================================================================
+ERROR: test_current_session_revocation_before_identity_wait_refuses (member_target_contracts.MemberTargetContract.test_current_session_revocation_before_identity_wait_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (fe922780-d1fa-4e5a-837b-b12c24496f56, b0a32cec-f547-4248-b229-9ce35b5e1a8d, 917f628b-f0f8-4155-bced-2675c8a0e18e, member_web, 088c3879-7ebc-49d1-b984-fd8b94ebf3a8, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.428142+00, {"time": "2026-09-18T16:50:26.429592+00:00", "chain": "direct", ..., null, 917f628b-f0f8-4155-bced-2675c8a0e18e, 4c2eabdb-5401-49c3-b449-4825a542807e, 22d00ad9-ef6d-4a26-88b5-89e086810ee3, 892).
+
+======================================================================
+ERROR: test_delivery_wait_keeps_exact_association_when_an_earlier_channel_appears (member_target_contracts.MemberTargetContract.test_delivery_wait_keeps_exact_association_when_an_earlier_channel_appears)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (aefa2fa7-41f1-4c07-813e-86906372e89b, adf21584-0d71-4763-9a2e-8953bce1ea69, 4e761724-1fe8-4210-a159-3eae38d69507, member_web, 1d71a47c-9a08-486d-b9c1-a95a027735d6, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.473531+00, {"time": "2026-09-18T16:50:26.474941+00:00", "chain": "direct", ..., null, 4e761724-1fe8-4210-a159-3eae38d69507, 427b3917-31b3-48be-abb6-29b3bc6d0f20, 6fa434de-e594-48ae-b6c1-6447dfb0bf6d, 896).
+
+======================================================================
+ERROR: test_exact_older_disposition_event_survives_newer_event_without_substitution (member_target_contracts.MemberTargetContract.test_exact_older_disposition_event_survives_newer_event_without_substitution)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (a48e4e74-8b86-4605-b04e-315de41f1775, 174a9584-15c3-4931-bfa2-23f96a1c6757, 339bffff-1646-4b92-bfd3-c612d86b6e57, member_web, 2de33887-fa40-4f56-8810-e285efc46e3a, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.510061+00, {"time": "2026-09-18T16:50:26.511537+00:00", "chain": "direct", ..., null, 339bffff-1646-4b92-bfd3-c612d86b6e57, 71468a12-a388-4545-932c-52fed9d8aa43, b68fb8b9-569c-4df7-a38b-7b49a0b4a479, 900).
+
+======================================================================
+ERROR: test_expiry_during_receipt_wait_is_rechecked_after_all_target_waits (member_target_contracts.MemberTargetContract.test_expiry_during_receipt_wait_is_rechecked_after_all_target_waits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (941f3778-a588-49de-9ff7-054495480c3f, b08c9885-d9cf-44dc-b563-d38695af3ddc, a3c1f077-5fd1-41ed-8f73-b16496853471, member_web, 95276a4f-6905-43f0-80cc-65f743314cb4, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.546207+00, {"time": "2026-09-18T16:50:26.547691+00:00", "chain": "direct", ..., null, a3c1f077-5fd1-41ed-8f73-b16496853471, d61fe216-ecc0-4af0-87ff-82d7533c2446, b4659baa-6b33-401a-a60e-77a8a8a5d006, 904).
+
+======================================================================
+ERROR: test_foreign_absent_and_unproven_reports_share_one_target_refusal (member_target_contracts.MemberTargetContract.test_foreign_absent_and_unproven_reports_share_one_target_refusal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (306af002-279b-4061-bebc-0d01761b45a7, b8e3ac16-8ce1-43d8-abd3-de383a572ab6, bacac270-6aad-485d-8ccf-19257b384d37, member_web, 556dd1df-c60f-461c-a0c2-e8fef850595c, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.583056+00, {"time": "2026-09-18T16:50:26.584733+00:00", "chain": "direct", ..., null, bacac270-6aad-485d-8ccf-19257b384d37, fee3b78c-5fec-429b-baba-9c832c407b42, 44a5bd81-5b1a-4c1c-b86c-e955b5bfd949, 908).
+
+======================================================================
+ERROR: test_later_revocation_waits_for_complete_local_target_admission (member_target_contracts.MemberTargetContract.test_later_revocation_waits_for_complete_local_target_admission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (d94308c8-c849-47ce-965e-018eb321179f, aed2d5f5-043c-432f-a36e-f234b143dc82, 2025a9aa-781f-4c62-bb06-6c86d2996227, member_web, 283c3fba-7791-4c18-95a7-199a3acf65da, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.619847+00, {"time": "2026-09-18T16:50:26.621660+00:00", "chain": "direct", ..., null, 2025a9aa-781f-4c62-bb06-6c86d2996227, 6d72157b-2193-4f64-98ba-653a9ab75153, 5dc90e0c-c78d-4259-8dae-bee7e8d32a2f, 912).
+
+======================================================================
+ERROR: test_lock_timeout_remains_backend_failure_and_other_member_can_progress (member_target_contracts.MemberTargetContract.test_lock_timeout_remains_backend_failure_and_other_member_can_progress)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (5aebea90-12e3-483a-9b34-79a6094418aa, 4341bd7f-52d0-4b55-afca-f0c5f672cbdf, be215cd9-c9f0-44e7-ae54-59998109a2c5, member_web, 331b548a-ef69-4c01-99a2-059acf8e6cc0, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.661923+00, {"time": "2026-09-18T16:50:26.663403+00:00", "chain": "direct", ..., null, be215cd9-c9f0-44e7-ae54-59998109a2c5, f20a317f-2db4-4008-821c-ca57abbd7cc1, 88c16d08-bf2f-4d6f-b712-de9e1ca95eef, 916).
+
+======================================================================
+ERROR: test_logged_out_submitting_session_preserves_ownership_for_current_session (member_target_contracts.MemberTargetContract.test_logged_out_submitting_session_preserves_ownership_for_current_session)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (b7a97659-7ebf-4e4f-a6de-3d8fdf1272cc, c1cdd215-0a32-4b4f-bc9e-b17116fddcda, 9f927a04-e786-48fa-93a2-027ea897dd4c, member_web, ba0da8fd-aaa5-4955-99cf-021167a4dd9b, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.698204+00, {"time": "2026-09-18T16:50:26.699666+00:00", "chain": "direct", ..., null, 9f927a04-e786-48fa-93a2-027ea897dd4c, 1083466e-4a43-489b-8373-1060766c95f2, afd7543e-dc97-4382-a8de-cdee11014699, 920).
+
+======================================================================
+ERROR: test_missing_original_card_does_not_destroy_report_or_unanchored_standing (member_target_contracts.MemberTargetContract.test_missing_original_card_does_not_destroy_report_or_unanchored_standing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (ba21beb1-5b78-4b89-af39-1f74c31f8be8, 617a5287-e80c-4531-bc8e-dc262335a13b, b05936a1-5aa9-4d1b-bd1a-6f3da5138d80, member_web, 654a04bb-d394-4434-9815-237ce86ac31f, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.734883+00, {"time": "2026-09-18T16:50:26.736273+00:00", "chain": "direct", ..., null, b05936a1-5aa9-4d1b-bd1a-6f3da5138d80, 61f40410-d952-4de0-a7ec-7f2fd59a81ef, 5815b92b-d651-4edb-8cfd-e800149af593, 924).
+
+======================================================================
+ERROR: test_notice_becoming_ineligible_during_notice_wait_is_refused (member_target_contracts.MemberTargetContract.test_notice_becoming_ineligible_during_notice_wait_is_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (0bc1d2a5-9e07-4638-8a52-ba8d2a64b71a, 3ea2193f-8bab-4cb5-a7c5-901599e259d8, 22af268e-5a8d-4f4e-ac71-bd1d6e895cdd, member_web, eb9f748d-13d3-4938-a378-20e299ecfc77, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.772325+00, {"time": "2026-09-18T16:50:26.773863+00:00", "chain": "direct", ..., null, 22af268e-5a8d-4f4e-ac71-bd1d6e895cdd, 7c343abd-2bc7-4714-af4d-bb3bb4d6e1e2, edc644b4-9c61-4753-a675-22d7663bec74, 928).
+
+======================================================================
+ERROR: test_notice_qualification_change_before_wait_refuses_after_tenant_lock (member_target_contracts.MemberTargetContract.test_notice_qualification_change_before_wait_refuses_after_tenant_lock)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (75af6da4-44e4-440c-953f-d3250e186823, ad7267d7-791b-44ce-a882-3426ffd6bfa9, 148153f6-6baf-4ae4-a2e5-3c73d6916d76, member_web, 9b8423b7-fa91-4f8b-b87f-e163fa824538, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.811096+00, {"time": "2026-09-18T16:50:26.812736+00:00", "chain": "direct", ..., null, 148153f6-6baf-4ae4-a2e5-3c73d6916d76, 80658e8c-cddf-4c06-b82b-bbb5350b03a7, e5ece46b-99a7-407b-8b3a-74d394848ef7, 932).
+
+======================================================================
+ERROR: test_notice_visibility_requires_own_association_current_scope_and_eligible_state (member_target_contracts.MemberTargetContract.test_notice_visibility_requires_own_association_current_scope_and_eligible_state)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (a3fb4499-eb9a-4774-8f76-c961892d7fba, 15003530-eea9-419e-9de4-2c41389d2235, ccc854fb-ad10-4978-baef-92f7c3f976a7, member_web, fd530710-87fa-40e9-b14d-b577615355b7, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.850964+00, {"time": "2026-09-18T16:50:26.852899+00:00", "chain": "direct", ..., null, ccc854fb-ad10-4978-baef-92f7c3f976a7, 7d93ecdf-6dbb-488e-a0e0-5dc7a2222245, 0bd8ea88-c845-4c4c-b2d8-fdf6d9fa61cd, 936).
+
+======================================================================
+ERROR: test_original_card_is_not_replaced_by_current_merged_membership (member_target_contracts.MemberTargetContract.test_original_card_is_not_replaced_by_current_merged_membership)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (637597fb-6bac-4da9-84cd-c1c4e3d17fb7, 8a4782fe-ba4a-4175-97cd-b29585161c14, 0af43ebb-11d4-47b8-9050-5ae57f37c2e9, member_web, 51dffcea-235b-47f4-9742-e578f4e566d0, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.889358+00, {"time": "2026-09-18T16:50:26.890766+00:00", "chain": "direct", ..., null, 0af43ebb-11d4-47b8-9050-5ae57f37c2e9, f307672f-2fe7-4296-88e5-fa56eddaa9e5, 1e9c6ffe-c7e2-4ad1-a3a8-6399a2919e42, 940).
+
+======================================================================
+ERROR: test_owner_required_and_no_implicit_commit_of_callers_transaction (member_target_contracts.MemberTargetContract.test_owner_required_and_no_implicit_commit_of_callers_transaction)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (256eb86e-8915-42ee-86b4-9b75e9d30a78, 63caef94-68ea-4b80-b6b1-6457fbedba2c, c2cdd34a-36e6-494b-bac9-5112c9f1873b, member_web, c912634c-3067-4a6c-8534-0f318794ab33, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.924641+00, {"time": "2026-09-18T16:50:26.926059+00:00", "chain": "direct", ..., null, c2cdd34a-36e6-494b-bac9-5112c9f1873b, ab4ee601-ac6c-474e-9769-5daab31c9844, 05a9c3c5-c26e-40a8-a9a5-ac7d9d7477b7, 944).
+
+======================================================================
+ERROR: test_receipt_cleanup_before_wait_is_observed_and_not_accepted_from_old_snapshot (member_target_contracts.MemberTargetContract.test_receipt_cleanup_before_wait_is_observed_and_not_accepted_from_old_snapshot)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (c6c00e89-397d-461a-872f-58667994ee03, ab5884b3-16e7-4a92-b264-3940f5f81594, d6477e08-e783-4c12-9f66-5ada14564343, member_web, c69e1876-2369-411f-8287-baabb99a2029, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.961506+00, {"time": "2026-09-18T16:50:26.962974+00:00", "chain": "direct", ..., null, d6477e08-e783-4c12-9f66-5ada14564343, 08c9416e-eb85-438c-b17e-15c077c474a2, 39c3568c-15fc-483f-9d91-a5a073a362ec, 948).
+
+======================================================================
+ERROR: test_receipt_fence_survives_savepoint_release_without_report_lock_inversion (member_target_contracts.MemberTargetContract.test_receipt_fence_survives_savepoint_release_without_report_lock_inversion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (d92f3c11-a387-4da2-bce9-8c9896aa9c0f, c904775c-6f1d-47e7-86dc-0ac4d744ff47, 28bdc371-7c02-4ee2-8a83-dcd333019ea3, member_web, c31cafb5-1be2-461c-8b85-ec60d1cf935e, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:26.996976+00, {"time": "2026-09-18T16:50:26.998337+00:00", "chain": "direct", ..., null, 28bdc371-7c02-4ee2-8a83-dcd333019ea3, 748bb07f-a990-43a8-a18c-50a02b484909, a32f430c-cac5-4534-8a43-238ddfc74fe2, 952).
+
+======================================================================
+ERROR: test_synthetic_own_notice_is_appealable_even_without_guidance_artifact (member_target_contracts.MemberTargetContract.test_synthetic_own_notice_is_appealable_even_without_guidance_artifact)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (66664cd3-47aa-4e02-99a1-9a44a1b8d381, 782e0f30-3dff-45a3-83d1-156d657a088b, 54ca843a-1623-49a1-bd46-510cbd6aa9cb, member_web, f70df0ca-5218-48ae-882f-e116d4a93b30, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:27.032817+00, {"time": "2026-09-18T16:50:27.034225+00:00", "chain": "direct", ..., null, 54ca843a-1623-49a1-bd46-510cbd6aa9cb, aa849369-a522-4185-be19-898a4fc466e8, ba0c97ac-24a7-4f79-b710-f45a684e0092, 956).
+
+======================================================================
+ERROR: test_typed_targets_normalize_uuids_and_do_not_accept_body_actor_fields (member_target_contracts.MemberTargetContract.test_typed_targets_normalize_uuids_and_do_not_accept_body_actor_fields)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (616580e9-c6eb-4a7c-8dd9-d238094a4c59, b8b8e872-a86a-4120-b0d3-8b5d55c22269, 318f0c0a-f927-4073-a23d-1127993fd21e, member_web, 9cd05f41-1cb5-4eb1-a02d-0ee65644e2f0, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:27.068424+00, {"time": "2026-09-18T16:50:27.069842+00:00", "chain": "direct", ..., null, 318f0c0a-f927-4073-a23d-1127993fd21e, 23d250e8-85d7-472d-86f3-06057d47ab67, 0fa0b920-e5d6-4b2f-894c-826aacf5bc32, 960).
+
+======================================================================
+ERROR: test_unanchored_requires_current_member_but_no_object_or_prior_delivery (member_target_contracts.MemberTargetContract.test_unanchored_requires_current_member_but_no_object_or_prior_delivery)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 121, in setUp
+    self.report = self.new_report()
+                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/tests02/test_member_target_independent.py", line 240, in new_report
+    report = self.admin.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.NotNullViolation: null value in column "intake_priority" of relation "reports" violates not-null constraint
+DETAIL:  Failing row contains (51ea9adc-3495-4231-8fae-275ef8a75a63, 62a1d9d7-16e2-4eec-b250-2b86c70a9b56, 45b37c9f-63d8-4e2b-8c11-9ff2d05b7cfe, member_web, b983908e-93c1-4886-b43c-c1fb9ae1eb09, authenticated_member, default, Fictional fixture narrative must not leave this resolver., null, 2026-09-18 16:50:27.103747+00, {"time": "2026-09-18T16:50:27.105107+00:00", "chain": "direct", ..., null, 45b37c9f-63d8-4e2b-8c11-9ff2d05b7cfe, 9447cfc4-06b4-4a7e-8909-57072f88d753, 9338ccce-7419-4ef9-abc0-e6103293a373, 964).
+
+----------------------------------------------------------------------
+Ran 21 tests in 0.821s
+
+FAILED (errors=21)

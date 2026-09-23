@@ -1,0 +1,207 @@
+{
+  "scope": "Static files/AST only; no target imports, SQL, tests or runtime execution.",
+  "preparation": {
+    "path": "exchange/ratification-operation-identity-2026-09-19/tests/PREPARATION.json",
+    "bytes": 9235,
+    "sha256": "9961f431c67fe19ab1c4a39b51d57075a5d65de00816543d025febc13209fb57"
+  },
+  "source_binding": {
+    "path": "exchange/ratification-operation-identity-2026-09-19/candidate01/SOURCE-BINDINGS.json",
+    "bytes": 3165,
+    "sha256": "3b0bd66634aae0f57fa377ddf66e9f472e574c2caa0bb979e84a744be353e08f"
+  },
+  "all_13_selected_modules_parse": true,
+  "checked_repository_from_import_symbols": [
+    [
+      "appeal_security_fence",
+      14,
+      "packages.spine.tenancy",
+      "assert_tenant_transaction"
+    ],
+    [
+      "packages.spine.route.apply",
+      28,
+      "appeal_security_fence",
+      "enter_security_admission"
+    ],
+    [
+      "packages.spine.route.apply",
+      28,
+      "appeal_security_fence",
+      "enter_source_write"
+    ],
+    [
+      "packages.spine.route.apply",
+      33,
+      "packages.spine.reasons",
+      "has_visible_character"
+    ],
+    [
+      "packages.spine.route.apply",
+      34,
+      "packages.spine.route.resolve",
+      "Assignment"
+    ],
+    [
+      "packages.spine.route.apply",
+      34,
+      "packages.spine.route.resolve",
+      "RoutingException"
+    ],
+    [
+      "packages.spine.route.apply",
+      34,
+      "packages.spine.route.resolve",
+      "resolve"
+    ],
+    [
+      "packages.spine.route.apply",
+      35,
+      "packages.spine.statespec.model",
+      "Base"
+    ],
+    [
+      "packages.spine.route.apply",
+      35,
+      "packages.spine.statespec.model",
+      "CardState"
+    ],
+    [
+      "packages.spine.route.apply",
+      35,
+      "packages.spine.statespec.model",
+      "INTERNAL_ACTIONS"
+    ],
+    [
+      "packages.spine.route.apply",
+      35,
+      "packages.spine.statespec.model",
+      "Protect"
+    ],
+    [
+      "packages.spine.route.apply",
+      35,
+      "packages.spine.statespec.model",
+      "Resolve"
+    ],
+    [
+      "packages.spine.route.apply",
+      35,
+      "packages.spine.statespec.model",
+      "REFINEMENT"
+    ],
+    [
+      "packages.spine.route.apply",
+      35,
+      "packages.spine.statespec.model",
+      "actions"
+    ],
+    [
+      "packages.spine.triage.ratify",
+      48,
+      "appeal_security_fence",
+      "enter_security_admission"
+    ],
+    [
+      "packages.spine.triage.ratify",
+      50,
+      "packages.spine.reasons",
+      "has_visible_character"
+    ],
+    [
+      "packages.spine.triage.ratify",
+      51,
+      "packages.spine.route.apply",
+      "_action"
+    ],
+    [
+      "packages.spine.triage.ratify",
+      51,
+      "packages.spine.route.apply",
+      "commit_action"
+    ],
+    [
+      "packages.spine.triage.ratify",
+      52,
+      "packages.spine.statespec.model",
+      "REFINEMENT"
+    ],
+    [
+      "packages.spine.triage.ratify",
+      52,
+      "packages.spine.statespec.model",
+      "Base"
+    ],
+    [
+      "packages.spine.triage.ratify",
+      52,
+      "packages.spine.statespec.model",
+      "CardState"
+    ],
+    [
+      "operation_identity_contracts",
+      19,
+      "packages.spine",
+      "tenancy"
+    ],
+    [
+      "operation_identity_contracts",
+      20,
+      "packages.spine.route",
+      "apply"
+    ],
+    [
+      "operation_identity_contracts",
+      21,
+      "packages.spine.triage",
+      "ratify"
+    ]
+  ],
+  "unresolved_repository_symbols": [],
+  "imports": [
+    "__future__",
+    "appeal_security_fence",
+    "contextlib",
+    "dataclasses",
+    "datetime",
+    "enum",
+    "hashlib",
+    "json",
+    "packages.spine",
+    "packages.spine.reasons",
+    "packages.spine.route",
+    "packages.spine.route.apply",
+    "packages.spine.route.resolve",
+    "packages.spine.statespec.model",
+    "packages.spine.tenancy",
+    "packages.spine.triage",
+    "psycopg",
+    "psycopg.conninfo",
+    "psycopg.pq",
+    "psycopg.types.json",
+    "threading",
+    "typing",
+    "unittest",
+    "urllib.parse",
+    "uuid",
+    "weakref"
+  ],
+  "reference_occurrences_rehashed": 171,
+  "unique_files_rehashed": 161,
+  "module_count": 13,
+  "empty_initializers": 5,
+  "schema_count": 134,
+  "schema_recipe_exact_digest": "16cbaa0f8bfd2583a5ce39038dca647d51656072b71d68325b4f68dd2c40fb8a",
+  "test_methods": [
+    "test_generated_and_explicit_ids_return_the_actual_verbatim_pending_rows",
+    "test_invalid_identity_and_internal_identity_refuse_before_owner_entry",
+    "test_outer_commit_failure_rolls_back_returned_identity_and_same_id_can_retry",
+    "test_raw_identity_conflict_rolls_back_card_change_without_deduplication",
+    "test_erased_claim_identity_cannot_be_reused_for_another_card_or_literal",
+    "test_sequential_new_operations_preserve_pending_and_published_supersession",
+    "test_generic_cas_and_internal_none_return_preserve_existing_statespec_rules"
+  ],
+  "assertion_calls": 60,
+  "frozen_inputs": "All referenced hashes match. Only commit_action and ratify top-level function ASTs differ from their exact bases; F-010 machine routing functions unchanged.",
+  "limits": "Names/AST/hash agreement is not behavioral qualification. Source/test and launcher independent reviews precede any execution; structural publisher helper is not a chain verifier."
+}

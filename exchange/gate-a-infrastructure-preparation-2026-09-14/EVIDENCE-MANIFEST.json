@@ -1,0 +1,38 @@
+{
+  "status": "Report-only preparation complete; D12 asked through request_user_input_async and accepted=true. Answer pending. No decision, enactment, spend or activation inferred.",
+  "recorded_at_utc": "2026-09-14T08:03:13.277961+00:00",
+  "objective_update_read": "/Users/deepankerseth/.codex/attachments/b54f6eb7-531f-467c-bb7c-d8df709a2f70/goal-objective.md",
+  "progress": "New consequential provider availability evidence; independent scaffold defects; reviewed supported hosting proposal and source-verified cost scenario. Prior turn progressed R3 preparation. Not full platform completion.",
+  "files_excluding_this_manifest": {
+    "INFRASTRUCTURE-DECISION.md": "a64c5181534d1d0707b18fd8305757b8b6a9dd5e35d63affe87ae2fc0adcac86",
+    "COST-FORECAST.md": "65b9e4cda60659587b582b7dc0f65d1cb193ef413209309554c9585fb201911c",
+    "forecast.py": "d6bf0ba62f83dfa2e047a395c5d6af3c7dad9b01a6717b1b675024e839f64e2f",
+    "forecast.json": "40ba85ac208d8e0af31d677480cbaeefe81cef60e9fedc1997df5aca8daf24d5",
+    "official-rates.json": "4c39ab107b3ae5e4eb1fb9b3beeea15b4c5f4937bb24b84e68a48892a52e8b1b",
+    "rate-source-check.json": "a75cfded13888a4d693fe83d43a186a7dace135896e801504a2bd373d152df0c",
+    "source-binding.json": "a0d4fcd74eca2f64e37861a7a1ffbb3eb0fbf222297ee829ae8cc6884bccee54",
+    "independent-scaffold-audit.md": "b8728e981b141ebf4b176f2585dfdc20067d69168852ea8a1398f91eaa76afee",
+    "independent-direction-review.md": "5d1aec72b5110930dfb8829cc5bdac0d50b3056772661d7525f6f45ce713fad7",
+    "decision-request.json": "b6013fd9f3b4e0edf531caceea63dd98e0b9487634700e4e410042ec6967dba9"
+  },
+  "checks": {
+    "source_binding_files_unchanged": 17,
+    "rate_records_checked": 13,
+    "forecast_reproduced": true,
+    "private_core_USD": "120.56",
+    "public_comparator_core_USD": "95.01",
+    "primary_main": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "primary_porcelain_entries": 0,
+    "frozen_approval_cure_files_unchanged": 21
+  },
+  "limitations": [
+    "No cloud account/credential/secret/protected-sheet/vault/parked-package access",
+    "No product, source, gate, canon, session-log, infrastructure or repository-setting edits in this preparation",
+    "No new application test, full oracle, runtime qualification, provider send, actual billing, restore or activation",
+    "Previously captured full approval-cure oracle remains RED; no landing or PR",
+    "USD175 is an unapproved planning allowance, not a cap or complete cost",
+    "Raw price files remain in tmp; selected product/term excerpts are retained in rate-source-check.json",
+    "Earlier pending decisions remain pending; this request does not repeat or answer them"
+  ],
+  "explicit_stop": "Await consequential founder answers. No implementation, landing, activation, automation or next firing armed by this packet."
+}

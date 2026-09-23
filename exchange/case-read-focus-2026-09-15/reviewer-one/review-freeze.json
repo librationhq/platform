@@ -1,0 +1,32 @@
+{
+  "status": "bounded APPROVE of focus delta for supported host; inherited unsupported-host concurrent-visit failures preserved and unresolved",
+  "subject": {
+    "README.md": "c06ac2d99f8f7ef6a3b39efb64af384b7cb731f4e4b0d48564157bd039839faf",
+    "source-manifest.json": "6dfc13885d2c01e6457a41f26afe3b6bbcf74687715214b90e9165d9ed6c7328",
+    "own-delta.patch": "fea9824721f4b593c8c05ef0b7d6eb7a5e7a201b82ebd2bef01c517f3e40b393",
+    "candidate.patch": "23ac1239e7a118e9d0d84a4f7fbe19e855d8a73de9f3796f54f76bc9fb20dae4"
+  },
+  "post_check": "all60 source/runtime and recorded original/predecessor hashes unchanged; same independent concurrent probes used on both generations",
+  "evidence": {
+    "independent-review.md": "21005ee79f9223d53fc6842d47b7757d44569f7324635266490d2f19a2666826",
+    "prepare_review.py": "b999cadfc2c68e401de3f63b53ecfff357b5f00f8c037a16edf43125288dac16",
+    "preparation-results.json": "d2517167be41740639acacf820905755599ac4da284a1a04136b9979ffde79ed",
+    "own-reconstruction.txt": "d3fb0d41da112c240826b5cbfd9af89c5bb878369c46ccb5af9fd62a418308c7",
+    "cumulative-reconstruction.txt": "f14bdd0746ec9b2374c406f7371b1a038144f90db1a09168d54f0dc013f37385",
+    "run_frontend.py": "0eba7fa767655c22c789636c09066f0a96bee9f9bc17b030aed5801461f62a2d",
+    "frontend-results.json": "9d5c55db8bdb88fc31e7d2a0f175299ea4bd584dda45528e64cf912af60ccd5f",
+    "client-probes.txt": "568404edb5fb922e7eaba45c210943d45350dc346c0b38b12b87d516b6baef3b",
+    "strict-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "compare_concurrent.py": "47f617b881ead771ffc1dab91eff43e8ced78cec70e8cb54f82154f55c1de111",
+    "concurrent-comparison.json": "4acf6be937175d06319ce8a63298c1420e0291e975d55ced7fe598fa7df8940f",
+    "candidate-initial-control.txt": "af3706563054dabb07b8a2c08a755039fa375d5b9e60e5ab60140488fe2e6993",
+    "predecessor-concurrent-controls.txt": "b07b64ecd47882b7ebe0f2eb5cf82ae6129c3d4590ae04f54ce0f559027bc2b5",
+    "strict-types-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/web/src/console/CaseReadFocusReviewerOne.test.tsx": "a55ed03ce27191aa8ff81cc49d733048346043edc68f699188d9d057fbe5403a",
+    "runtime/web/src/console/ConcurrentVisitReviewerOne.test.tsx": "2769eb9e69dcbc314ab16e401f202c60d343c27e469598fc31f443d019573ac2",
+    "runtime/web/vitest.reviewer.config.mjs": "f23226fa687f4e6ae9aa39590a218af41b9a40d57f0f10f04f4cc33a02dfc754",
+    "runtime/web/vitest.concurrent.config.mjs": "50e5ac39ab6f007ac05e2cc74d5fce62653bdf18dda5fe2c352e86400a78e209",
+    "runtime/web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "freeze_review.py": "133594f6adac2ae0671caa332738018d154eb535eebad591cbf6c48f866b6470"
+  }
+}

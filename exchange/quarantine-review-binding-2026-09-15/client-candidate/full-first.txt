@@ -1,0 +1,645 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-candidate/candidate/web
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ❯ src/console/QuarantineReview.test.tsx (29 tests | 1 failed) 1649ms
+   × late old success cannot erase a new identity draft or refocus it; A-B-A retains the target lock 73ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ❯ src/console/ConsoleReadFailure.test.tsx (9 tests | 2 failed) 180ms
+   × quarantine rejects malformed evidence without absence or decoder-body claims 12ms
+   × quarantine rejects undecodable evidence without absence or decoder-body claims 8ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ❯ src/console/SessionPropagationMatrix.test.tsx (60 tests | 1 failed) 6358ms
+   × legacy 'quarantine' final401 propagates before body without claiming cancellation 145ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > quarantine rejects malformed evidence without absence or decoder-body claims
+ FAIL  src/console/ConsoleReadFailure.test.tsx > quarantine rejects undecodable evidence without absence or decoder-body claims
+AssertionError: expected [ Array(1) ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:27:43
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+     26|       expect(ui.container.textContent).not.toMatch(/Nothing waits|No o…
+     27|       expect(ui.queryAllByRole('button')).toHaveLength(0)
+       |                                           ^
+     28|       expect(fetch).toHaveBeenCalledTimes(1)
+     29|       expect(fetch.mock.calls[0][1]?.method??'GET').toBe('GET')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/console/QuarantineReview.test.tsx > late old success cannot erase a new identity draft or refocus it; A-B-A retains the target lock
+AssertionError: expected <button type="button" …(2)></button> to be null
+
+- Expected:
+null
+
++ Received:
+<button
+  class="fill"
+  disabled=""
+  type="button"
+>
+  Review re-admission
+</button>
+
+ ❯ src/console/QuarantineReview.test.tsx:44:1181
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/console/SessionPropagationMatrix.test.tsx > legacy 'quarantine' final401 propagates before body without claiming cancellation
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name `/Hold to put it back/`
+
+Here are the accessible roles:
+
+  textbox:
+
+  Name "Outside draft":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Outside draft"[39m
+  [36m/>[39m
+
+  Name "How you reached them, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why this should not have been destroyed, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+    [33mvalue[39m=[32m"A fictional reviewed account."[39m
+  [36m/>[39m
+
+  Name "The card to assign, by its id":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"assign--card"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "The seat that takes it":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"assign--seat"[39m
+    [33mmaxlength[39m=[32m"64"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Minutes allowed to acknowledge":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"assign--minutes"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m"30"[39m
+  [36m/>[39m
+
+  Name "Why this notice, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"approve-aaaaaaaa-0000-4000-8000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why you are refusing, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"reject-aaaaaaaa-0000-4000-8000-000000000001"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "How you know the person was handed off, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"hold-overlay-11111111-2222-4333-8444-555555555555"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why this obligation is being discharged, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"_r_8p_"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why this notice is ending, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"_r_8r_"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Why this escalation task is being resolved, in your words":
+  [36m<textarea[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"_r_8t_"[39m
+  [36m/>[39m
+
+  Name "Why this campus stops, in your words":
+  [36m<input[39m
+    [33mclass[39m=[32m"reasonin"[39m
+    [33mid[39m=[32m"_r_8v_"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  main:
+
+  Name "":
+  [36m<main[39m
+    [33mclass[39m=[32m"console"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  banner:
+
+  Name "":
+  [36m<header[39m
+    [33mclass[39m=[32m"mast"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  region:
+
+  Name "Unreached — the last inch":
+  [36m<section[39m
+    [33maria-label[39m=[32m"Unreached — the last inch"[39m
+    [33mclass[39m=[32m"escalations"[39m
+  [36m/>[39m
+
+  Name "Destroyed — what the machine could not process":
+  [36m<section[39m
+    [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+    [33mclass[39m=[32m"quarantine"[39m
+  [36m/>[39m
+
+  Name "The queue — Screen 2, storm":
+  [36m<section[39m
+    [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+    [33mclass[39m=[32m"storm"[39m
+  [36m/>[39m
+
+  Name "Dispatch — pages and assignments":
+  [36m<section[39m
+    [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+    [33mclass[39m=[32m"dispatch"[39m
+  [36m/>[39m
+
+  Name "What holds this card open":
+  [36m<section[39m
+    [33maria-label[39m=[32m"What holds this card open"[39m
+    [33mclass[39m=[32m"holds"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Review contact claim":
+  [36m<button[39m
+    [33mclass[39m=[32m"fill"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Reload quarantine":
+  [36m<button[39m
+    [33mclass[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Review re-admission":
+  [36m<button[39m
+    [33mclass[39m=[32m"fill"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Review page acknowledgment":
+  [36m<button[39m
+    [33mclass[39m=[32m"fill"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Review assignment":
+  [36m<button[39m
+    [33mclass[39m=[32m"fill"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Reload case":
+  [36m<button[39m
+    [33maria-busy[39m=[32m"false"[39m
+    [33mclass[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Review notice approval":
+  [36m<button[39m
+    [33mclass[39m=[32m"fill"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Review notice refusal":
+  [36m<button[39m
+    [33mclass[39m=[32m"fill"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Reload holds":
+  [36m<button[39m
+    [33mclass[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Hold to confirm the handoffconfirmed by Fiction Operator · reason required · sealed":
+  [36m<button[39m
+    [33maria-describedby[39m=[32m"weight-overlay-11111111-2222-4333-8444-555555555555"[39m
+    [33mclass[39m=[32m"fill signhold"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Review obligation discharge":
+  [36m<button[39m
+    [33mclass[39m=[32m"fill"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Review notice ending":
+  [36m<button[39m
+    [33mclass[39m=[32m"fill"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Review escalation resolution":
+  [36m<button[39m
+    [33mclass[39m=[32m"fill"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Reload send posture":
+  [36m<button[39m
+    [33mclass[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Review campus send stop":
+  [36m<button[39m
+    [33mclass[39m=[32m"fill"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  status:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"escrefused"[39m
+    [33mrole[39m=[32m"status"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  article:
+
+  Name "":
+  [36m<article[39m
+    [33mclass[39m=[32m"card casenote"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<article[39m
+    [33mclass[39m=[32m"lentry"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  heading:
+
+  Name "Notice":
+  [36m<h3 />[39m
+
+  Name "Approve this notice":
+  [36m<h4 />[39m
+
+  Name "Refuse this notice":
+  [36m<h4 />[39m
+
+  Name "The ledger":
+  [36m<h3 />[39m
+
+  Name "report_received":
+  [36m<h4[39m
+    [33mclass[39m=[32m"mono"[39m
+  [36m/>[39m
+
+  Name "This seat":
+  [36m<h4 />[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"nodeliv"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"terms"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"termsmeta"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"terms"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+    [33mid[39m=[32m"weight-overlay-11111111-2222-4333-8444-555555555555"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"escmeta"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"wnote"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  time:
+
+  Name "":
+  [36m<time[39m
+    [33mdatetime[39m=[32m"2026-09-14T12:00:00Z"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  link:
+
+  Name "Export sealed proofa file a skeptic verifies offline — no database, no trust in us":
+  [36m<a[39m
+    [33mclass[39m=[32m"sealbtn"[39m
+    [33mdownload[39m=[32m"libration-proof-11111111-2222-4333-8444-555555555555.json"[39m
+    [33mhref[39m=[32m"/api/console/cards/11111111-2222-4333-8444-555555555555/export"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  complementary:
+
+  Name "":
+  [36m<aside[39m
+    [33mclass[39m=[32m"rail"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  term:
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  --------------------------------------------------
+  definition:
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+            [33mtabindex[39m=[32m"-1"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 unreached · a named human is owed[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0munreached[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-contact-person[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhy"[39m
+                [36m>[39m
+                  [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mnotice owned by [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mowner-example[0m
+                  [36m</span>[39m
+                  [0m [0m
+                  [0m·[0m
+                  [0m [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0murgent[0m
+                  [36m</span>[39m
+                  [0m · waiting [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m10h[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"reviewconfirm"[39m
+                  [36m>[39m
+                    [36m<div>[39m
+                      [36m<label[39m
+                        [33mclass[39m=[32m"reasonlabel"[39m
+                        [33mfor[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                      [36m>[39m
+                        [0mHow you reached them, in your words[0m
+                      [36m</label>[39m
+                      [36m<input[39m
+                        [33mclass[39m=[32m"reasonin"[39m
+                        [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                        [33mvalue[39m=[32m""[39m
+                      [36m/>[39m
+                    [36m</div>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mReview contact claim[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"ghost"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mReload quarantine[0m
+            [36m</button>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esc"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"esckick"[39m
+                  [36m>[39m
+                    [0mdestroyed[0m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"escwho"[39m
+                  [36m>[39m
+                    [0mprivate-quarantine-reason[0m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"escmeta"[39m
+                  [36m>[39m
+                    [0mthe payload names no channel[0m
+                    [0m · destroyed [0m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0m10h[0m
+                    [36m</span>[39m
+                    [0m ago[0m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"escact"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"reviewconfirm"[39m
+                    [36m>[39m
+                      [36m<div>[39m
+                        [36m<label[39m
+                          [33mclass[39m=[32m"reasonlabel"[39m
+                          [33mfor[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                        [36m>[39m
+                          [0mWhy this should not have bee...
+ ❯ Object.getElementError ../../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/SessionPropagationMatrix.test.tsx:91:95
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+
+ Test Files  3 failed | 16 passed (19)
+      Tests  4 failed | 621 passed (625)
+   Start at  04:06:13
+   Duration  8.54s (transform 2.95s, setup 0ms, import 6.75s, tests 25.12s, environment 16.14s)
+

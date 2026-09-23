@@ -1,0 +1,35 @@
+{
+  "source_manifest_sha256": "1875f0231652afd020a6472a1a2f33c0c848cead6181f3fdbba02fef2b1576c2",
+  "own_delta_sha256": "eb82eb3c48820b69233a5b0292b5e320cec994168e0a2aae606163cdce2a0c1a",
+  "own_targets": 3,
+  "all_60_historical_candidate_bindings_verified": true,
+  "zero_fuzz_reconstruction": true,
+  "reconstructed_sources_match": true,
+  "source_sql_sha256": "8130794e112ac5a49b151a9876740fbf8b0b14d5a5ac2266752d0a12ec341f2c",
+  "baseline_03": {
+    "methods": 3,
+    "failures": 3,
+    "errors": 0
+  },
+  "candidate_03": {
+    "methods": 25,
+    "failures": 0,
+    "errors": 0
+  },
+  "candidate_04": {
+    "methods": 2,
+    "failures": 0,
+    "errors": 0
+  },
+  "previous_20_own_methods_ast_unchanged_in_final_source": true,
+  "final_additions": [
+    "test_deleted_uuid_is_not_reusable_in_another_tenant",
+    "test_uncommitted_birth_then_delete_cannot_lose_its_reservation"
+  ],
+  "total_distinct_methods": 27,
+  "split": {
+    "new_identity_ancestry": 22,
+    "maintained_console": 5
+  },
+  "limits": "0131 tested as isolated component after historical128 through approved aliases. Not a gapless migration/P0 or numbered67 composition qualification."
+}

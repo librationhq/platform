@@ -1,0 +1,22 @@
+{
+  "card_id": "a710cc8f-8193-4697-9f99-d41230faff05",
+  "audience_idx": -1,
+  "status": "discharged",
+  "discharged_by": "fictional-independent-operator",
+  "_record": [
+    "9f5ea971-fc54-4c14-9480-0fb3146fe6aa",
+    "00000000-0000-4000-8000-0000000000fa",
+    "a710cc8f-8193-4697-9f99-d41230faff05",
+    "protect.obligation_discharged",
+    {
+      "_actor": {
+        "ref": "fictional-independent-operator",
+        "type": "human"
+      },
+      "reason": "Fictional concurrent discharge for focused-read removal.",
+      "ratified_by": "fictional-independent-operator",
+      "audience_ref": "-1"
+    },
+    "2026-09-14 19:33:25.965959+00:00"
+  ]
+}

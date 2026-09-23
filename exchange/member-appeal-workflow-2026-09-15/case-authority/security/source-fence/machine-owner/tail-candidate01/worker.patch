@@ -1,0 +1,98 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/worker.py
+@@ -19,7 +19,7 @@
+ ## THE BEAT, IN LAWFUL ORDER
+ 
+   1. **UNDERSTANDING** — cards sitting on `received` are walked through the
+-     REAL pipeline (`walk.understand_and_route` → `run_pipeline`), then
++     REAL pipeline (`walk.understand_route_and_draft` → `run_pipeline`), then
+      drafted (`notify.draft.assess_and_draft`). The trigger is the CARD's
+      OWN STATE, which is why neither organ gets an HTTP route: see THE
+      ROUTE QUESTION below.
+@@ -256,7 +256,7 @@
+                                               price_in_force, route_in_force)
+ from packages.spine.window import assemble_window
+ from packages.spine.walk import (_advance_to_triaged,
+-                                understand_and_route)
++                                understand_route_and_draft)
+ 
+ log = logging.getLogger(__name__)
+ 
+@@ -551,32 +551,6 @@
+     return recovered
+ 
+ 
+-def _assess_and_draft_owned(conn, *, draft_dsn: str, tenant_id: str,
+-                            card_id: str, entities, owner_ref: str,
+-                            now: datetime, urgency: str,
+-                            safety_adjacent: bool) -> dict:
+-    """Run only the deterministic draft on a new, clean tenant-owned checkout.
+-
+-    The legacy worker connection must hold no transaction while this checkout
+-    waits. Model/routing work already committed on that connection is not part
+-    of this rollback. The selected factory acquires source X before its reads.
+-    """
+-    draft_dsn = _require_draft_database(draft_dsn)
+-    if (conn.closed or not conn.autocommit
+-            or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE):
+-        raise TenantContextError("Draft entry requires an idle autocommit worker connection.")
+-    with conn.cursor() as cur:
+-        assert_session_tenant(cur, tenant_id)
+-    # Use the explicit service DSN supplied by run_forever, never connection
+-    # introspection, ambient environment discovery, or a reset of legacy GUCs.
+-    with psycopg.connect(draft_dsn, autocommit=True) as draft_conn:
+-        with tenant_transaction(draft_conn, tenant_id=tenant_id):
+-            return assess_and_draft(
+-                draft_conn, tenant_id=tenant_id, card_id=card_id,
+-                entities=entities, owner_ref=owner_ref, now=now,
+-                urgency=urgency, safety_adjacent=safety_adjacent)
+-
+-
+ def _understand(conn, *, tenant_id: str, understanding: Understanding,
+                 now: datetime, draft_dsn: str | None) -> dict:
+     """Walk every pending card through the REAL pipeline, then draft.
+@@ -608,7 +582,7 @@
+             continue
+         graph_release = graph_release_in_force(conn)
+         try:
+-            walked = understand_and_route(
++            walked = understand_route_and_draft(
+                 conn, tenant_id=tenant_id, card_id=card_id,
+                 call=understanding.call, persistence_dsn=draft_dsn,
+                 # **THE SEAM, NAMED — founder ruling P-1** (`A40-PROMPT-RAT
+@@ -638,6 +612,8 @@
+                 calendar_window=understanding.window_at(now), now=now,
+                 health=understanding.health,
+                 provider=understanding.provider)
++            # Completed walk returns, not all durable model completions: a
++            # later tail refusal leaves pipeline evidence but is not counted.
+             understood += 1
+             if walked["route"] != "continue":
+                 # The pipeline parked the card for a named human (§5.9
+@@ -647,10 +623,8 @@
+                 to_a_human += 1
+                 continue
+             if not isinstance(walked["outcome"], Assignment):
+-                # A `RoutingException`: no owner resolved, so there is no
+-                # accountable name to hang §5.6's triad on and NOTHING is
+-                # drafted. The card is already in `routing_exception` with
+-                # its partial path sealed; a person takes it from there.
++                # A sticky human landing or a RoutingException has no
++                # machine assignment/draft; retain its existing human path.
+                 continue
+             # **THE CLASS U4 COMPUTED MUST REACH THE NOTICE, AND THE FIRST
+             # CUT OF THIS CALL DROPPED IT — found by the expiry witness's
+@@ -663,12 +637,7 @@
+             # and Q-38's opt-out carve-out unreachable — the machine
+             # computing a person-facing classification and then throwing
+             # it away one function later.
+-            out = _assess_and_draft_owned(
+-                conn, draft_dsn=draft_dsn, tenant_id=tenant_id, card_id=card_id,
+-                entities=walked["entities"],
+-                owner_ref=walked["outcome"].owner_ref, now=now,
+-                urgency=walked["urgency"],
+-                safety_adjacent=walked["safety_adjacent"])
++            out = walked["draft"]
+             # `notice_id is None` is §5.5's RECORDED no-impact
+             # determination — sealed, and deliberately not a notice to
+             # nobody. It is not a failure and is not counted as a draft.

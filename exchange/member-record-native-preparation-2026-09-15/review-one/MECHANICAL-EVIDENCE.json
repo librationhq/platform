@@ -1,0 +1,20 @@
+{
+  "input_count": 303,
+  "import_count": 105,
+  "ordered_sql_count": 135,
+  "unique_sql_keys": 135,
+  "unique_sql_paths": 135,
+  "selected_web_count": 17,
+  "input_path_containment": true,
+  "web_target_containment": true,
+  "map_keys_bound": true,
+  "web_selections_match_runtime": true,
+  "web_test_or_cookie_adapter_selected": false,
+  "run_diff_exact": true,
+  "all_subjects_match": true,
+  "all_selected_web_hashes_match": true,
+  "three_backend_hashes_match": true,
+  "all_303_inputs_rehashed": false,
+  "http_parent_manifest_compared": false,
+  "runtime_actions_executed": false
+}

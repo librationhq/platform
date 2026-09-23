@@ -1,0 +1,121 @@
+--- exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate01/evidence.py
++++ exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate02/evidence.py
+@@ -233,16 +233,40 @@
+         _require(type(self.recorded_at) is datetime and self.recorded_at.utcoffset() is not None)
+ 
+ 
+-def page_unpublished_fictional_observations(conn, *, tenant_id, scope_id, after=None, limit=32):
++def upper_unpublished_fictional_observation(conn, *, tenant_id, scope_id):
++    """Actual finite-cycle scheduling bound, not proof of enduring zero debt.
++
++    Later commits below this key are picked up by the next finite cycle. New
++    higher keys cannot move this cycle's bound or postpone its wrap forever.
++    """
++    _uuid(tenant_id, scope_id)
++    attempts._enter(conn, tenant_id)
++    conn.execute('SELECT spine.assert_fictional_attempt_scope(%s,%s)', (tenant_id, scope_id))
++    row = conn.execute('SELECT o.recorded_at,o.observation_id FROM spine.inference_attempt_observations o '
++        'JOIN spine.inference_attempts a USING(tenant_id,attempt_id) '
++        'WHERE o.tenant_id=%s AND a.scope_id=%s AND NOT EXISTS('
++        'SELECT 1 FROM spine.inference_observation_publications p '
++        'WHERE p.tenant_id=o.tenant_id AND p.observation_id=o.observation_id) '
++        'ORDER BY o.recorded_at DESC,o.observation_id DESC LIMIT 1', (tenant_id, scope_id)).fetchone()
++    return None if row is None else ObservationCursor(*row)
++
++
++def page_unpublished_fictional_observations(conn, *, tenant_id, scope_id, after=None, upper=None, limit=32):
+     _uuid(tenant_id, scope_id)
+     _require(type(limit) is int and 1 <= limit <= 100)
+     _require(after is None or type(after) is ObservationCursor)
+     if after is not None:
+         after.__post_init__()
++    _require(upper is None or type(upper) is ObservationCursor)
++    if upper is not None:
++        upper.__post_init__()
+     attempts._enter(conn, tenant_id)
+     conn.execute('SELECT spine.assert_fictional_attempt_scope(%s,%s)', (tenant_id, scope_id))
+     condition = '' if after is None else 'AND (o.recorded_at,o.observation_id) > (%s,%s) '
+     values = (tenant_id, scope_id) if after is None else (tenant_id, scope_id, after.recorded_at, after.observation_id)
++    if upper is not None:
++        condition += 'AND (o.recorded_at,o.observation_id) <= (%s,%s) '
++        values += (upper.recorded_at, upper.observation_id)
+     rows = conn.execute('SELECT o.recorded_at,o.observation_id FROM spine.inference_attempt_observations o '
+         'JOIN spine.inference_attempts a USING(tenant_id,attempt_id) '
+         'WHERE o.tenant_id=%s AND a.scope_id=%s AND NOT EXISTS('
+--- exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate01/publication_recovery.py
++++ exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate02/publication_recovery.py
+@@ -24,6 +24,7 @@
+     _lock: object = field(default_factory=threading.Lock, init=False, repr=False)
+     _binding: tuple[UUID, UUID] | None = field(default=None, init=False)
+     _after: evidence.ObservationCursor | None = field(default=None, init=False)
++    _upper: evidence.ObservationCursor | None = field(default=None, init=False)
+     _connection: object = field(default=None, init=False, repr=False)
+     _cleanup_error: str | None = field(default=None, init=False)
+ 
+@@ -147,25 +148,49 @@
+             result.update(status='cleanup_unconfirmed', error_kind=_kind(exc))
+             return result
+ 
++        def upper(conn):
++            return evidence.upper_unpublished_fictional_observation(conn,
++                tenant_id=tenant_id, scope_id=scope_id)
++
+         def page(conn):
+             return evidence.page_unpublished_fictional_observations(conn,
+-                tenant_id=tenant_id, scope_id=scope_id, after=state._after, limit=PAGE_SIZE)
+-
+-        # At most two scans: an empty continuation can wrap once. Only one
+-        # nonempty page is visited, under the same deadline and total row bound.
++                tenant_id=tenant_id, scope_id=scope_id, after=state._after,
++                upper=state._upper, limit=PAGE_SIZE)
++
++        def reset_cycle():
++            state._after = None
++            state._upper = None
++
++        # An interrupted final item may already have advanced to the upper
++        # bound. Retrying its exact cleanup above precedes beginning any cycle.
++        if state._upper is not None and state._after is not None and state._after >= state._upper:
++            reset_cycle()
++            result['wrapped'] = True
++
++        # At most two page scans, one nonempty page and 32 visits. Capture the
++        # actual upper key once per finite cycle, under its own scope owner.
++        # Empty continuation can reset and start one fresh cycle in this same
++        # budget. Higher arrivals never extend the old upper key.
+         for scan in range(2):
+             if time.monotonic() >= deadline:
+                 result['status'] = 'budget_exhausted'
+                 return result
+             try:
++                if state._upper is None:
++                    state._upper = _owned(state, dsn=persistence_dsn, tenant_id=tenant_id,
++                        deadline=deadline, operation=upper)
++                    if state._upper is None:
++                        reset_cycle()
++                        result['status'] = 'empty_at_scan'
++                        return result
+                 keys = _owned(state, dsn=persistence_dsn, tenant_id=tenant_id,
+                     deadline=deadline, operation=page)
+             except Exception as exc:
+                 result.update(status='scan_unavailable', error_kind=_kind(exc))
+                 return result
+-            if keys or state._after is None:
++            if keys:
+                 break
+-            state._after = None
++            reset_cycle()
+             result['wrapped'] = True
+         if not keys:
+             result['status'] = 'empty_at_scan'
+@@ -187,8 +212,8 @@
+             if state._connection is not None:
+                 result['status'] = 'cleanup_unconfirmed'
+                 return result
+-        if len(keys) < PAGE_SIZE:
+-            state._after = None
++        if len(keys) < PAGE_SIZE or state._after >= state._upper:
++            reset_cycle()
+             result['status'] = 'page_end_observed'
+         else:
+             result['status'] = 'page_limit'

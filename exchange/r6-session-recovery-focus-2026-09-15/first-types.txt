@@ -1,0 +1,1 @@
+src/console/CampusSends.test.tsx(3,17): error TS2307: Cannot find module './campus-sends.css?raw' or its corresponding type declarations.

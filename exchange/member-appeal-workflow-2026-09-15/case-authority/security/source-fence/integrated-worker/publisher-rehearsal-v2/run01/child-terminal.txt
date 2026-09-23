@@ -1,0 +1,13 @@
+RATIFICATION_OBSERVATION {"exact_late_preconditions": true, "kind": "publisher_batch_rollback", "mode": "error", "retry_quarantined": 1, "retry_sealed": 2, "rollback_exact": true, "sqlstate": "P0F01"}
+RATIFICATION_OBSERVATION {"exact_late_preconditions": true, "kind": "publisher_batch_rollback", "mode": "cancel", "retry_quarantined": 1, "retry_sealed": 2, "rollback_exact": true, "sqlstate": "P0F01"}
+RATIFICATION_OBSERVATION {"blockers": [1103], "kind": "blocked", "owner_pid": 1103, "schedule": {"commit": true, "first": "producer", "real_publisher": true}, "wait_event": "transactionid", "waiting_pid": 1107}
+RATIFICATION_OBSERVATION {"all_published": true, "commit": true, "first": "producer", "kind": "publisher_share_schedule", "source_count": 2}
+RATIFICATION_OBSERVATION {"blockers": [1103], "kind": "blocked", "owner_pid": 1103, "schedule": {"commit": false, "first": "producer", "real_publisher": true}, "wait_event": "transactionid", "waiting_pid": 1108}
+RATIFICATION_OBSERVATION {"all_published": true, "commit": false, "first": "producer", "kind": "publisher_share_schedule", "source_count": 1}
+RATIFICATION_OBSERVATION {"blockers": [1103], "kind": "blocked", "owner_pid": 1103, "schedule": {"commit": true, "first": "publisher", "real_publisher": true}, "wait_event": "transactionid", "waiting_pid": 1109}
+RATIFICATION_OBSERVATION {"all_published": true, "commit": true, "first": "publisher", "kind": "publisher_share_schedule", "source_count": 2}
+RATIFICATION_OBSERVATION {"blockers": [1103], "kind": "blocked", "owner_pid": 1103, "schedule": {"commit": false, "first": "publisher", "real_publisher": true}, "wait_event": "transactionid", "waiting_pid": 1110}
+RATIFICATION_OBSERVATION {"all_published": true, "commit": false, "first": "publisher", "kind": "publisher_share_schedule", "source_count": 2}
+RATIFICATION_OBSERVATION {"blockers": [1113], "kind": "blocked", "owner_pid": 1113, "schedule": {"phase": "fold_waits_A"}, "wait_event": "transactionid", "waiting_pid": 1117}
+RATIFICATION_OBSERVATION {"blockers": [1117], "kind": "blocked", "permitted_owners": [1113, 1117], "schedule": {"phase": "ratifier_waits_A"}, "wait_event": "tuple", "waiting_pid": 1118}
+RATIFICATION_OBSERVATION {"blockers": [1118], "kind": "blocked", "owner_pid": 1118, "schedule": {"phase": "real_ratifier_holds_B"}, "wait_event": "transactionid", "waiting_pid": 1119}

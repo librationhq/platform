@@ -1,0 +1,6 @@
+{
+  "report_sha256": "670c19459ed3aefd3a86a10e69cbc0cbe42066982d8d4da55b6467a6bd0abeed",
+  "verification_sha256": "a1dc734747041a2df53113bc42aaf3361b1f3d93ee602594f9a6f0af077cdba6",
+  "source_verification_sha256": "ec13272f7563e9cd9a7e5cddf0f241f07a315b8cc89aab8132fedb570354cbe2",
+  "verdict": "REFUSE v2 cancellation/recovery race; previous focus and temporal-label findings cured; report-only stop recorded."
+}

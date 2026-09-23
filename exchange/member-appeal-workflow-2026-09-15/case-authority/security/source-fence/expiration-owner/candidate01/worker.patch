@@ -1,0 +1,70 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/worker.py
+@@ -24,7 +24,7 @@
+      OWN STATE, which is why neither organ gets an HTTP route: see THE
+      ROUTE QUESTION below.
+   2. **THE CLOCK A HUMAN SET** — notices whose own expiry has passed are
+-     ENDED (`lifecycle.expire_due_notices`, Q-35), their held rows
++     ENDED (`lifecycle.expire_due_notice`, Q-35), their held rows
+      withdrawn with that clock as the reason. It runs BEFORE the wire so
+      nothing that is over gets a chance at it.
+   3. **DISPATCH** — approved notices are armed on §5.7's rail, the rail is
+@@ -235,7 +235,7 @@
+ from packages.spine.paging import sweep_pages
+ from packages.spine.notify.dispatch import EpochStale
+ from packages.spine.notify.draft import assess_and_draft
+-from packages.spine.notify.lifecycle import expire_due_notices
++from packages.spine.notify.lifecycle import due_notice_ids, expire_due_notice
+ from packages.spine.notify.restore_reach import open_restore_reach_tasks
+ from packages.spine.notify.send import release_deferred, run_send
+ from packages.spine.reasons import has_visible_character
+@@ -653,7 +653,7 @@
+ 
+ 
+ # ── organ 2: the clock a human set ───────────────────────────────────────
+-def _expire(conn, *, tenant_id: str) -> dict:
++def _expire(conn, *, tenant_id: str, draft_dsn: str | None) -> dict:
+     """End the notices whose OWN expiry has passed (Q-35, ruled
+     2026-08-08: *"a sweeper MAY expire a notice on the clock a human
+     already set"*).
+@@ -677,8 +677,28 @@
+     database's; both are wall clocks, and a skew between them only decides
+     WHICH of the two refuses first — the notice is refused either way.
+     """
+-    ended = expire_due_notices(conn, tenant_id=tenant_id,
+-                               now=datetime.now(timezone.utc))
++    if not isinstance(draft_dsn, str) or not draft_dsn.strip():
++        raise ValueError("Expiration requires its explicitly configured database connection.")
++    if (conn.closed or not conn.autocommit
++            or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE):
++        raise TenantContextError("Expiration entry requires an idle autocommit worker connection.")
++    with conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++    cutoff = datetime.now(timezone.utc)
++    ended = []
++    with psycopg.connect(draft_dsn, autocommit=True) as work:
++        # Enumeration is nonbinding metadata. A clean short owner scopes it;
++        # the per-notice unit below fences and rechecks actual current rows.
++        with tenant_transaction(work, tenant_id=tenant_id):
++            candidates = due_notice_ids(work, tenant_id=tenant_id, now=cutoff)
++        for notice_id in candidates:
++            with tenant_transaction(work, tenant_id=tenant_id):
++                result = expire_due_notice(
++                    work, tenant_id=tenant_id, notice_id=notice_id, now=cutoff)
++            # Only an actually committed ending contributes to the count.
++            if result is not None:
++                ended.append(result)
++    # Connection close must finish too; earlier commits stand on later error.
+     # COUNT ONLY: each entry names a notice and its ending, and the record
+     # already carries every one (`notice.expired`, sealed). γ-D2's
+     # log-shape question is RULED and this is its answer (C3-4).
+@@ -1215,7 +1235,8 @@
+     # BEFORE DISPATCH, deliberately: nothing whose clock has run out gets a
+     # chance at the wire on this beat. The fence would refuse it anyway —
+     # this is the half that ENDS it instead of leaving it refused forever.
+-    organ("lifecycle", lambda: _expire(conn, tenant_id=tenant_id))
++    organ("lifecycle", lambda: _expire(conn, tenant_id=tenant_id,
++                                       draft_dsn=draft_dsn))
+     organ("dispatch",
+           lambda: _dispatch(conn, tenant_id=tenant_id, adapter=adapter,
+                             claimant=claimant),

@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/run_db.py", line 241, in <module>
+    raise SystemExit(child(args[-1]) if is_child else parent(args[-1]))
+                     ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/run_db.py", line 66, in child
+    import appeal_source_fence_contracts
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tests/test_source_fence_independent.py", line 17, in <module>
+    import psycopg
+ModuleNotFoundError: No module named 'psycopg'

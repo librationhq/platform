@@ -1,0 +1,397 @@
+--- exchange/inference-attention-2026-09-23/budget-integration-preparation/captured_finalization.py
++++ exchange/inference-attention-2026-09-23/budget-integration-preparation/candidate02/captured_finalization.py
+@@ -7,6 +7,7 @@
+ from dataclasses import dataclass
+ from datetime import datetime
+ import json
++import math
+ import threading
+ import time
+ from uuid import UUID, uuid4
+@@ -61,6 +62,12 @@
+     scope_id: UUID
+     conclusion_id: UUID
+     request: Request
++    landing_deadline: float
++    landing_seconds: float
++    visibility_connection: object = None
++    visibility_active_thread: int | None = None
++    visibility_status: str = 'not_due'
++    visibility_error: str | None = None
+     connection: object = None
+     writer_birth: tuple | None = None
+     active_thread: int | None = None
+@@ -87,20 +94,39 @@
+     return tuple(row)
+ 
+ 
+-def _close(owner, primary=None):
+-    conn = owner.connection
++def _preferred(primary, secondary):
++    return secondary if primary is None or (isinstance(primary, Exception)
++        and not isinstance(secondary, Exception)) else primary
++
++
++def _close_slot(owner, field, primary=None):
++    conn = getattr(owner, field)
+     if conn is None:
+         return
++    selected = primary
++    error_field = 'visibility_error' if field == 'visibility_connection' else 'error_kind'
+     try:
+         conn.close()
+-        _require(conn.closed)
+     except BaseException as exc:
+-        owner.error_kind = type(exc).__name__
+-        if primary is None or (isinstance(primary, Exception) and not isinstance(exc, Exception)):
+-            raise
+-    finally:
+-        if conn.closed:
+-            owner.connection = None
++        setattr(owner, error_field, type(exc).__name__)
++        selected = _preferred(selected, exc)
++    # Status observation is a separate cleanup boundary. Never let it replace
++    # the first control, and never clear custody from a failed observation.
++    closed = False
++    try:
++        closed = conn.closed
++        _require(closed)
++    except BaseException as exc:
++        setattr(owner, error_field, type(exc).__name__)
++        selected = _preferred(selected, exc)
++    if closed:
++        setattr(owner, field, None)
++    if selected is not None and selected is not primary:
++        raise selected
++
++
++def _close(owner, primary=None):
++    _close_slot(owner, 'connection', primary)
+ 
+ 
+ def _open(owner, dsn, deadline, *, writer=False):
+@@ -151,7 +177,7 @@
+     return True
+ 
+ 
+-def _body(conn, owner):
++def _body(conn, owner, *, recovering=False):
+     h, r = owner.handle, owner.request
+     if r.kind == 'budget':
+         # SQL checks an exact committed record before current policy. No live
+@@ -172,9 +198,19 @@
+         else:
+             owner.budget_result = stopped
+             if type(stopped) is budget.BudgetNotStopped:
+-                return
+-            _require(type(stopped) is budget.PendingBudgetStop)
+-            basis = stopped.basis
++                if not recovering:
++                    return
++                # This fresh owner follows proven prior noncommit (or a known
++                # never-entered first body). No inference is resumed. Abandon
++                # its unused budget ID before the ordinary factual conclusion.
++                owner.previous_conclusion_id = owner.conclusion_id
++                owner.conclusion_id = uuid4()
++                owner.budget_result = None
++                r = owner.request = Request('ordinary', build_failed='PassReconciliationRequired')
++                basis = evidence.read_fictional_pass_queue_basis(conn, pass_handle=h, scope_id=owner.scope_id)
++            else:
++                _require(type(stopped) is budget.PendingBudgetStop)
++                basis = stopped.basis
+     else:
+         # Complete global qualification/routing ownership precedes queue locks.
+         if r.route == 'continue':
+@@ -207,7 +243,7 @@
+     owner.pending = pending
+ 
+ 
+-def _write(owner, *, dsn, deadline):
++def _write(owner, *, dsn, deadline, recovering=False):
+     _require(owner.active_thread is None and not owner.owner_exit_acknowledged)
+     owner.active_thread = threading.get_ident()
+     primary = None
+@@ -215,51 +251,122 @@
+         conn = _open(owner, dsn, deadline, writer=True)
+         owner.phase = 'owner_entering'
+         with tenant_transaction(conn, tenant_id=str(owner.handle.tenant_id)):
+-            enter_security_admission(conn, tenant_id=owner.handle.tenant_id)
+-            owner.phase = 'body_entered'
+-            _body(conn, owner)
+-            owner.phase = 'owner_exit_started'  # not a claim that COMMIT was sent
++            try:
++                enter_security_admission(conn, tenant_id=owner.handle.tenant_id)
++                owner.phase = 'body_entered'
++                _body(conn, owner, recovering=recovering)
++                owner.phase = 'owner_exit_started'  # not a claim that COMMIT was sent
++            except BaseException as exc:
++                primary = _preferred(primary, exc)  # before actual rollback/owner exit
++                raise
+         _acknowledged(conn)
+         owner.owner_exit_acknowledged = True
+         owner.phase = 'owner_exit_acknowledged'
+         owner.status = 'not_stopped' if type(owner.budget_result) is budget.BudgetNotStopped else 'committed'
+     except BaseException as exc:
+-        primary = exc
++        primary = _preferred(primary, exc)
+         owner.error_kind = type(exc).__name__
+-        raise
+     finally:
+         try:
+             _close(owner, primary)
++        except BaseException as exc:
++            primary = _preferred(primary, exc)
+         finally:
+             owner.active_thread = None
+-
+-
+-def begin(runtime, *, handle, conclusion_id, request):
++        if primary is not None:
++            raise primary
++
++
++def begin(runtime, *, handle, conclusion_id, request, landing_deadline, landing_seconds):
+     _require(type(handle) is pass_basis.PassHandle and type(conclusion_id) is UUID
+-        and type(request) is Request)
++        and type(request) is Request and type(landing_deadline) in (int, float)
++        and math.isfinite(landing_deadline) and type(landing_seconds) in (int, float)
++        and math.isfinite(landing_seconds) and landing_seconds > 0)
+     with runtime._owner.lock:
+         _require(runtime._owner.active and handle.pass_id not in runtime._owner.finalizations)
+-        owner = FinalizationOwner(handle, runtime.scope_id, conclusion_id, request)
++        owner = FinalizationOwner(handle, runtime.scope_id, conclusion_id, request,
++            float(landing_deadline), float(landing_seconds))
+         runtime._owner.finalizations[handle.pass_id] = owner
+         return owner
+ 
+ 
++def checkpoint_visibility(owner, *, dsn, deadline):
++    """One separate short owner; never touches the uncertain writer resource."""
++    _require(owner.active_thread is None and owner.visibility_active_thread is None)
++    owner.visibility_active_thread = threading.get_ident()
++    primary = None
++    try:
++        _close_slot(owner, 'visibility_connection')
++        if time.monotonic() < owner.landing_deadline:
++            owner.visibility_status = 'not_due'
++            return False
++        if time.monotonic() >= deadline:
++            if owner.visibility_status not in ('visible', 'excluded'):
++                owner.visibility_status = 'deferred'
++            return owner.visibility_status == 'visible'
++        from packages.spine.understand.pipeline import _land_the_card_owned, _PassState
++        conn = owner.visibility_connection = _DeadlineConnection.open(dsn, deadline)
++        owner.visibility_status = 'unconfirmed'
++        with tenant_transaction(conn, tenant_id=str(owner.handle.tenant_id)):
++            try:
++                enter_security_admission(conn, tenant_id=owner.handle.tenant_id)
++                visible = _land_the_card_owned(conn, str(owner.handle.tenant_id),
++                    str(owner.handle.card_id), owner.landing_seconds,
++                    state=_PassState(capture_requested=True, handle=owner.handle))
++            except BaseException as exc:
++                primary = _preferred(primary, exc)
++                raise
++        _acknowledged(conn)
++        owner.visibility_status = 'visible' if visible else 'excluded'
++        owner.visibility_error = None
++    except BaseException as exc:
++        primary = _preferred(primary, exc)
++        owner.visibility_error = type(exc).__name__
++    finally:
++        try:
++            _close_slot(owner, 'visibility_connection', primary)
++        except BaseException as exc:
++            primary = _preferred(primary, exc)
++        finally:
++            owner.visibility_active_thread = None
++        if primary is not None:
++            raise primary
++    return owner.visibility_status == 'visible'
++
++
++def _retirable(owner):
++    return (owner.active_thread is None and owner.connection is None
++        and owner.visibility_active_thread is None and owner.visibility_connection is None
++        and owner.status in ('committed', 'not_stopped')
++        and (time.monotonic() < owner.landing_deadline
++             or owner.visibility_status in ('visible', 'excluded')))
++
++
+ def execute(owner, *, dsn):
+-    """One new owner only. Caller has registered custody before this entry."""
+-    try:
+-        _write(owner, dsn=dsn, deadline=time.monotonic()+5.0)
+-    except Exception as exc:
+-        if owner.accounting_error is not None:
+-            raise owner.accounting_error from exc
+-        raise
+-    if owner.accounting_error is not None:
+-        raise owner.accounting_error  # original typed observation, after actual atomic error landing
++    """One shared five-second live opportunity, including raw visibility."""
++    deadline = time.monotonic()+5.0
++    primary = None
++    try:
++        # Due visibility gets first opportunity, without borrowing writer custody.
++        checkpoint_visibility(owner, dsn=dsn, deadline=deadline)
++        first = min(deadline, owner.landing_deadline) if time.monotonic() < owner.landing_deadline else deadline
++        _write(owner, dsn=dsn, deadline=first)
++    except BaseException as exc:
++        primary = _preferred(primary, exc)
++    finally:
++        try:
++            checkpoint_visibility(owner, dsn=dsn, deadline=deadline)
++        except BaseException as exc:
++            primary = _preferred(primary, exc)
++    if owner.accounting_error is not None and (primary is None or isinstance(primary, Exception)):
++        primary = owner.accounting_error
++    if primary is not None:
++        raise primary
+     return owner.pending
+ 
+ 
+ def retire(runtime, owner):
+-    _require(owner.active_thread is None and owner.connection is None
+-        and owner.status in ('committed', 'not_stopped'))
++    _require(_retirable(owner))
+     with runtime._owner.lock:
+         _require(runtime._owner.finalizations.get(owner.handle.pass_id) is owner)
+         del runtime._owner.finalizations[owner.handle.pass_id]
+@@ -296,34 +403,21 @@
+     return True
+ 
+ 
+-def reconcile(owner, *, dsn):
+-    """One bounded exact read; a drained absent owner gets at most one fresh write.
+-
+-    No current-policy lookup precedes committed replay. The backend lookup is
+-    outside tenant/fence ownership, so it cannot hold a fresh fence while an old
+-    owner waits for that fence. Missing metadata is never disappearance proof.
+-    """
++def _reconcile_outcome(owner, *, dsn, deadline):
++    """Historical exact read; fresh write only after actual prior-owner proof."""
+     _require(owner.active_thread is None)
+-    if owner.status == 'not_stopped_after_recovery':
+-        return False  # no autonomous inference resumption or recurring repricing
+-    deadline = time.monotonic()+5.0
++    if owner.owner_exit_acknowledged and owner.status == 'committed':
++        _close(owner)
++        return owner.status == 'committed'  # no current repricing of an acknowledged owner
+     if owner.writer_birth is None and owner.phase == 'registered' and owner.intent is None:
+-        # Opening/birth discovery precedes tenant entry and every domain SQL.
+-        # This identity has never reached its writer; no absence inference is
+-        # needed to perform its first body after closing our inactive resource.
+         _close(owner)
+-        _write(owner, dsn=dsn, deadline=deadline)
+-        if owner.status == 'not_stopped':
+-            owner.status = 'not_stopped_after_recovery'
+-            return False
++        _write(owner, dsn=dsn, deadline=deadline, recovering=True)
+         return owner.status == 'committed'
+     primary = None
+     owner.active_thread = threading.get_ident()
+     absent = False
+     try:
+         _close(owner)
+-        # A failed open/birth query preceded all tenant/domain SQL. Without a
+-        # complete birth witness, keep custody unresolved rather than guessing.
+         _require(owner.writer_birth is not None)
+         conn = _open(owner, dsn, deadline)
+         observer = _birth(conn)
+@@ -336,28 +430,34 @@
+             if tuple(row) == old:
+                 owner.status = 'writer_not_drained'
+                 return False
+-            # Exact different birth proves PID reuse; unknown metadata does not.
+             _require(type(row[3]) is datetime and row[3].utcoffset() is not None and row[3] != old[3])
+         with tenant_transaction(conn, tenant_id=str(owner.handle.tenant_id)):
+-            enter_security_admission(conn, tenant_id=owner.handle.tenant_id)
+-            if _read_exact(conn, owner):
+-                owner.status = 'committed'
+-            else:
+-                absent = True
++            try:
++                enter_security_admission(conn, tenant_id=owner.handle.tenant_id)
++                if _read_exact(conn, owner):
++                    owner.status = 'committed'
++                else:
++                    absent = True
++            except BaseException as exc:
++                primary = _preferred(primary, exc)  # preserve exact-read body control before rollback
++                raise
+         _acknowledged(conn)
+     except BaseException as exc:
+-        primary = exc
++        primary = _preferred(primary, exc)
+         owner.error_kind = type(exc).__name__
+-        raise
+     finally:
+         try:
+             _close(owner, primary)
++        except BaseException as exc:
++            primary = _preferred(primary, exc)
+         finally:
+             owner.active_thread = None
++        if primary is not None:
++            raise primary
+     if not absent:
+         return owner.status == 'committed'
+-    # Both actual old-backend disappearance and a fresh locked absent read are
+-    # established. A new UUID means a fresh attempt, never an exact old retry.
++    # Actual old-backend disappearance plus a completed fresh locked absence.
++    # A new identity is a fresh decision, never a replay of the absent payload.
+     owner.previous_conclusion_id = owner.conclusion_id
+     owner.conclusion_id = uuid4()
+     owner.intent = owner.basis = owner.pending = owner.budget_result = None
+@@ -366,16 +466,45 @@
+     owner.effect_applied = False
+     owner.phase = 'registered'
+     owner.status = 'unconfirmed'
+-    _write(owner, dsn=dsn, deadline=deadline)
+-    if owner.status == 'not_stopped':
+-        # No model restart is permitted from recovery. Explicit unresolved
+-        # open-head handling remains owed; do not invent a budget/error cause.
+-        owner.status = 'not_stopped_after_recovery'
+-        return False
++    _write(owner, dsn=dsn, deadline=deadline, recovering=True)
+     return owner.status == 'committed'
++
++
++def reconcile(owner, *, dsn, deadline):
++    """Use the caller's shared finalization/visibility recovery opportunity."""
++    _require(owner.active_thread is None)
++    primary = None
++    try:
++        try:
++            checkpoint_visibility(owner, dsn=dsn, deadline=deadline)
++        except BaseException as exc:
++            primary = _preferred(primary, exc)
++        # Give inactive original custody its cleanup opportunity even if the
++        # visibility wait exhausted this visit. Otherwise its own lock could
++        # suppress visibility forever. Close alone is still no outcome proof.
++        try:
++            _close(owner, primary)
++        except BaseException as exc:
++            primary = _preferred(primary, exc)
++        if primary is None or isinstance(primary, Exception):
++            if time.monotonic() < deadline:
++                try:
++                    _reconcile_outcome(owner, dsn=dsn, deadline=deadline)
++                except BaseException as exc:
++                    primary = _preferred(primary, exc)
++    finally:
++        try:
++            checkpoint_visibility(owner, dsn=dsn, deadline=deadline)
++        except BaseException as exc:
++            primary = _preferred(primary, exc)
++    if primary is not None:
++        raise primary
++    return owner.status == 'committed' and _retirable(owner)
+ 
+ 
+ def status(owner):
+     return dict(card_id=str(owner.handle.card_id), attempt_id=None, observation_id=None,
+         conclusion_id=str(owner.conclusion_id), status='finalization_'+owner.status,
+-        connection_cleanup_pending=owner.connection is not None, error=owner.error_kind)
++        connection_cleanup_pending=owner.connection is not None, error=owner.error_kind,
++        visibility_status=owner.visibility_status, visibility_error=owner.visibility_error,
++        visibility_cleanup_pending=owner.visibility_connection is not None)

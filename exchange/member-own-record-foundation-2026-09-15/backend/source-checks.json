@@ -1,0 +1,39 @@
+{
+  "mode": "source-only: AST parse, hashes and test-name extraction; no candidate module import or API/DB execution",
+  "files": [
+    {
+      "path": "files/packages/spine/api/member_record.py",
+      "sha256": "a84462776d51e10f2235a5c3f2fdc2ec0b79a26a19a9c4a59a29bafb3d862449",
+      "ast_parse": "passed"
+    },
+    {
+      "path": "files/packages/spine/tests/test_member_record.py",
+      "sha256": "f1b3dcdaaef47564b150d47c3c9c0cf93c723fdb3ef855532eea7c561caf0bf1",
+      "ast_parse": "passed"
+    },
+    {
+      "path": "files/packages/spine/tests/test_member_record_correction.py",
+      "sha256": "32d4522cf0010ae307dca69f48ab0ff2126ff65ca1710617e01cbcd6ede25bbf",
+      "ast_parse": "passed"
+    }
+  ],
+  "test_selection": [
+    "packages.spine.tests.test_member_record.MemberRecord.test_empty_view_commits_exact_member_audit",
+    "packages.spine.tests.test_member_record.MemberRecord.test_actual_acceptance_cross_person_and_foreign_tenant",
+    "packages.spine.tests.test_member_record.MemberRecord.test_old_logout_does_not_remove_owned_report",
+    "packages.spine.tests.test_member_record.MemberRecord.test_unverified_uuid_text_and_mutated_source_are_excluded",
+    "packages.spine.tests.test_member_record.MemberRecord.test_merged_origin_does_not_borrow_destination_disposition",
+    "packages.spine.tests.test_member_record.MemberRecord.test_unknown_disposition_is_unavailable_not_invented",
+    "packages.spine.tests.test_member_record.MemberRecord.test_bounded_pages_and_cursor_scope",
+    "packages.spine.tests.test_member_record.MemberRecord.test_missing_invalid_session_and_authority_query_are_refused",
+    "packages.spine.tests.test_member_record.MemberRecord.test_notice_real_source_is_not_claimed_qualified",
+    "packages.spine.tests.test_member_record.MemberRecord.test_own_notice_words_and_delivery_exclude_other_recipients",
+    "packages.spine.tests.test_member_record.MemberRecord.test_corrupt_approval_and_unsigned_recipient_do_not_release_guidance",
+    "packages.spine.tests.test_member_record.MemberRecord.test_audit_write_and_commit_failure_release_no_successful_body",
+    "packages.spine.tests.test_member_record_correction.MemberRecordCorrection.test_versioned_correction_cannot_borrow_another_obligation_anchor"
+  ],
+  "test_count": 13,
+  "sql_execution": false,
+  "runtime_execution": false,
+  "red_first_runtime_or_commits": false
+}

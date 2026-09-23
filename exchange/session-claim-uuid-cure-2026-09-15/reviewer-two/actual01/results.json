@@ -1,0 +1,69 @@
+{
+  "run": 4,
+  "success": true,
+  "selected": [
+    "probes.Review.test_a_additional_python_accepted_forms_preserve_meaning_after_sql_rejection",
+    "probes.Review.test_b_equivalent_uuid_payload_cannot_reuse_signature_or_normalize_tenant",
+    "probes.Review.test_c_replaced_uuid_same_handle_does_not_transfer_old_claim",
+    "probes.Review.test_d_maintained_unrelated_sql_fault_remains_visible_and_cleanup_works"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 15.342169624986127,
+  "observations": [
+    {
+      "case": "additional-signed-spelling",
+      "form": "compound_urn",
+      "raw_sqlstate": "22P02",
+      "public_and_private_exact_actor": true,
+      "signed_payload_unchanged": true,
+      "login_role": [
+        "spine_app",
+        "spine_app",
+        false,
+        false
+      ]
+    },
+    {
+      "case": "additional-signed-spelling",
+      "form": "unicode_digits",
+      "raw_sqlstate": "22P02",
+      "public_and_private_exact_actor": true,
+      "signed_payload_unchanged": true,
+      "login_role": [
+        "spine_app",
+        "spine_app",
+        false,
+        false
+      ]
+    },
+    {
+      "case": "signature-and-exact-tenant",
+      "rewritten_equivalent_operator": 401,
+      "tenant_urn": 401,
+      "refusal_before_checkout": true,
+      "original_signed_token_still_valid": true
+    },
+    {
+      "case": "same-handle-new-uuid",
+      "old_claim_public_private": 401,
+      "new_claim_exact_replacement": true
+    },
+    {
+      "case": "maintained-unrelated-database-fault",
+      "public_private_sqlstate": "42703",
+      "recovery": true
+    }
+  ],
+  "input_count": 281,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 fictional component, client pool, no transaction proxy/deployment qualification"
+}

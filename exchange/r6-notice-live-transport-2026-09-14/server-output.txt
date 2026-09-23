@@ -1,0 +1,41 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{"ready": true, "worker": 4283, "backend_patch": "5275a42863a2b676c16e1c26a9c5126cf2e631067d0bae23f4a095dabbb27827", "subjects": {"approval": {"card_id": "9646513c-b364-4bb4-9298-794fa4eb9c30", "notice_id": "5dbd9416-4b91-480c-adb5-f69f42a34306"}, "unavailable_refusal": {"card_id": "52e7d356-0d7b-4f39-9d0c-032051b5bc4b", "notice_id": "b71a917c-9d7e-4390-b1b1-001d3dba0b63"}, "changed_approval": {"card_id": "9dec5634-b4d4-462b-9e5c-056a160d3298", "notice_id": "679f02d0-a2ec-4ccd-ae29-128aabb4f49e"}, "expired_refusal": {"card_id": "6ff7a40b-9974-42a1-97d1-87053ec15632", "notice_id": "049c4abc-4324-4b57-b645-f7923f950871"}}}
+INFO:     Started server process [85424]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:4181 (Press CTRL+C to quit)
+INFO:     127.0.0.1:51013 - "GET /fixture/subjects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51014 - "GET /api/console/cards/9646513c-b364-4bb4-9298-794fa4eb9c30/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51025 - "POST /api/console/session/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51028 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51031 - "GET /api/console/cards/9646513c-b364-4bb4-9298-794fa4eb9c30/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51048 - "POST /api/console/notices/5dbd9416-4b91-480c-adb5-f69f42a34306/approval-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51420 - "GET /fixture/subjects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51421 - "GET /api/console/cards/9646513c-b364-4bb4-9298-794fa4eb9c30/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51762 - "GET /fixture/subjects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51763 - "GET /api/console/cards/9646513c-b364-4bb4-9298-794fa4eb9c30/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51799 - "POST /api/console/session/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51802 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51806 - "GET /api/console/cards/9646513c-b364-4bb4-9298-794fa4eb9c30/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51945 - "POST /api/console/notices/5dbd9416-4b91-480c-adb5-f69f42a34306/approval-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51974 - "POST /api/console/notices/5dbd9416-4b91-480c-adb5-f69f42a34306/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51980 - "GET /api/console/cards/9646513c-b364-4bb4-9298-794fa4eb9c30/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51989 - "GET /api/console/cards/52e7d356-0d7b-4f39-9d0c-032051b5bc4b/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51999 - "POST /api/console/notices/b71a917c-9d7e-4390-b1b1-001d3dba0b63/reject-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52014 - "POST /api/console/notices/b71a917c-9d7e-4390-b1b1-001d3dba0b63/reject HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52019 - "GET /api/console/cards/52e7d356-0d7b-4f39-9d0c-032051b5bc4b/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52032 - "GET /api/console/cards/9dec5634-b4d4-462b-9e5c-056a160d3298/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52045 - "POST /api/console/notices/679f02d0-a2ec-4ccd-ae29-128aabb4f49e/approval-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52591 - "GET /api/console/cards/9dec5634-b4d4-462b-9e5c-056a160d3298/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52580 - "POST /api/console/notices/679f02d0-a2ec-4ccd-ae29-128aabb4f49e/approve HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:53195 - "GET /api/console/cards/9dec5634-b4d4-462b-9e5c-056a160d3298/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53206 - "GET /api/console/cards/6ff7a40b-9974-42a1-97d1-87053ec15632/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53219 - "POST /api/console/notices/049c4abc-4324-4b57-b645-f7923f950871/reject-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53234 - "POST /api/console/session/logout HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53241 - "POST /api/console/notices/049c4abc-4324-4b57-b645-f7923f950871/reject HTTP/1.1" 401 Unauthorized
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [85424]
+Owned fixture database absent after cleanup.

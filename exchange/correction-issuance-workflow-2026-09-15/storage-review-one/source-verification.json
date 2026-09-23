@@ -1,0 +1,12 @@
+{
+  "subject_source_hashes": "d349014b1c2db4549bf36643dbe70980969781dada8281439e09a5762f7dd406",
+  "subject_readme": "75ef51dd5b080623b6955b39264dd4861bf4a01b0d85dbccd87322280ce12dba",
+  "exact_files": {
+    "files/db/migrations/0129_correction_operations_keep_their_input.sql": "3e5add5976cc82fbac26c092e82aa34125c3b7b5bf3ada67f6c47a503d9e758b",
+    "files/packages/spine/notify/correction_operations.py": "e08691ed98b4748ce5f0e96293362cb72c0ba45f849f8a5cdf1601f2019631bd",
+    "files/packages/spine/tests/test_correction_operations.py": "14afc03e50c4b2e6be6383a1b9940c74f5dce39a2bc87c2f230f71135af0949b",
+    "run.py": "576711631ca5fa54f7b6dda24b5dcec69863713e77120611c8e0be076df81a47"
+  },
+  "python_syntax": "pass",
+  "scope": "three-target storage checkpoint plus exact preserved original runner; historical numbering only"
+}

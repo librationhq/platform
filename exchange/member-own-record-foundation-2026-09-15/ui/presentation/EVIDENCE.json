@@ -1,0 +1,149 @@
+{
+  "status": "Prospective presentation maker candidate; independent approval pending",
+  "candidate_sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+  "original_body_sha256": "fb72a5e21e20a588831703d8343d70c4ba939d5d6ba6d9d12039a08d59f31092",
+  "source_test_count": {
+    "original": 18,
+    "new": 4,
+    "total": 22
+  },
+  "runner_timezone": "America/Los_Angeles",
+  "baseline01_excluded_reason": "Malformed fictional member UUID; instrument error, not presentation evidence",
+  "runs": {
+    "baseline01": {
+      "passed": 18,
+      "failed": 4,
+      "pending": 0,
+      "typecheck_exit": 0,
+      "changes": [],
+      "outcomes": {
+        "types": {
+          "exit": 0,
+          "timed_out": false,
+          "seconds": 0.7409973751055077,
+          "reaped": true
+        },
+        "tests": {
+          "exit": 1,
+          "timed_out": false,
+          "seconds": 5.715400125016458,
+          "reaped": true
+        }
+      },
+      "hashes": {
+        "RESULTS.json": "3a7209bc148a7002c3a2aa139d08a251661d1b6b7eb26e4d997128c4627bea05",
+        "vitest.json": "113df1c13cee26a7b72d283285663ebe19a01384f195fe7230b02167eb20c8cd",
+        "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "3e1384e41c0f45bf4855a51256a37f3619294925e2d01df065d15001c3919b09",
+        "inputs/src/MemberRecordBody.tsx": "fb72a5e21e20a588831703d8343d70c4ba939d5d6ba6d9d12039a08d59f31092",
+        "inputs/src/MemberRecordBody.test.tsx": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc",
+        "inputs/src/Presentation.test.tsx": "24c91330a58da72cf0647fd121432ee53e801deedd810eaed829826d4942ee9a"
+      }
+    },
+    "baseline02": {
+      "passed": 18,
+      "failed": 4,
+      "pending": 0,
+      "typecheck_exit": 0,
+      "changes": [],
+      "outcomes": {
+        "types": {
+          "exit": 0,
+          "timed_out": false,
+          "seconds": 0.6878738750237972,
+          "reaped": true
+        },
+        "tests": {
+          "exit": 1,
+          "timed_out": false,
+          "seconds": 4.73399945802521,
+          "reaped": true
+        }
+      },
+      "hashes": {
+        "RESULTS.json": "22e3a9cb60d84d9a20a01593f37d6d1ab26770cdfd35f1ab8470320fee322268",
+        "vitest.json": "d1622488421ddd44fe4f5263a88f4e96b1d09d9e1e6c829f3926be33a29234c2",
+        "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "b9d70b35deb1186e00a60a523e3ac229d2367258a521fa8bab0aafe7b9958b15",
+        "inputs/src/MemberRecordBody.tsx": "fb72a5e21e20a588831703d8343d70c4ba939d5d6ba6d9d12039a08d59f31092",
+        "inputs/src/MemberRecordBody.test.tsx": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc",
+        "inputs/src/Presentation.test.tsx": "8fa3d2656758a11d702d63aead0556e6afe9f04bdfafc098aef99c8f16ec664b"
+      }
+    },
+    "candidate01": {
+      "passed": 22,
+      "failed": 0,
+      "pending": 0,
+      "typecheck_exit": 0,
+      "changes": [],
+      "outcomes": {
+        "types": {
+          "exit": 0,
+          "timed_out": false,
+          "seconds": 0.7161769159138203,
+          "reaped": true
+        },
+        "tests": {
+          "exit": 0,
+          "timed_out": false,
+          "seconds": 1.8024869170039892,
+          "reaped": true
+        }
+      },
+      "hashes": {
+        "RESULTS.json": "71fd7a01fdfde7d0466448cc2016512c26e5dc91225fba52227268aa169feca4",
+        "vitest.json": "475f2ead42104b828015bb90b6597e86934a3b27f62cddaafae35a5631d84864",
+        "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "22da7a51beaa35d00b3bdc7fb71c466ec6ec4eee93523a9c8b251cfde86552b6",
+        "inputs/src/MemberRecordBody.tsx": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+        "inputs/src/MemberRecordBody.test.tsx": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc",
+        "inputs/src/Presentation.test.tsx": "8fa3d2656758a11d702d63aead0556e6afe9f04bdfafc098aef99c8f16ec664b"
+      }
+    }
+  },
+  "artifacts": {
+    "README.md": "226b2e5ae4f560550c9091871dd15ad0815f71afa672602866d52c43529a54c2",
+    "run.py": "65887b8e164d59620c331f93c354d759956f956aed820747eb529499ed851e27",
+    "Presentation.test.tsx": "8fa3d2656758a11d702d63aead0556e6afe9f04bdfafc098aef99c8f16ec664b",
+    "web/src/MemberRecordBody.tsx": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+    "implementation.diff": "816182f25d940e733a4e1bca12a8538cf57deb1e37d410a75e6dc8a35fdb2496"
+  },
+  "originals_reverified": {
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/src/MemberRecordBody.test.tsx": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc",
+    "exchange/member-own-record-foundation-2026-09-15/ui/web/src/MemberRecordBody.test.tsx": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc",
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/src/MemberRecordBody.tsx": "fb72a5e21e20a588831703d8343d70c4ba939d5d6ba6d9d12039a08d59f31092",
+    "exchange/member-own-record-foundation-2026-09-15/ui/web/src/MemberRecordBody.tsx": "fb72a5e21e20a588831703d8343d70c4ba939d5d6ba6d9d12039a08d59f31092",
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/src/memberRecord.ts": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929",
+    "exchange/member-own-record-foundation-2026-09-15/ui/web/src/memberRecord.ts": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929",
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "exchange/member-own-record-foundation-2026-09-15/ui/web/src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "exchange/member-own-record-foundation-2026-09-15/ui/web/src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "exchange/member-own-record-foundation-2026-09-15/ui/web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/tsconfig.json": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a",
+    "exchange/member-own-record-foundation-2026-09-15/ui/web/tsconfig.json": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a",
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/inputs/vitest.config.mts": "543605aa8bfcb1be2f43a6c9076f1dfa740136a638fd65e8ca9d9cc77aebf340",
+    "exchange/member-own-record-foundation-2026-09-15/ui/web/vitest.config.mts": "543605aa8bfcb1be2f43a6c9076f1dfa740136a638fd65e8ca9d9cc77aebf340",
+    "exchange/member-own-record-foundation-2026-09-15/ui/README.md": "1c553b10a2df026c89d6de44a7854d5e66f931d6592df58383fa46960571b3c7",
+    "exchange/member-own-record-foundation-2026-09-15/ui/sources.json": "2f7b8103cc4983d4681c802a9d04715a80d99b83f92201ddf74eb97d4a6437e4",
+    "exchange/member-own-record-foundation-2026-09-15/ui/implementation.diff": "9265dd10f9bcd8c60977a89a51924765f7b020e3eb11e48b5cc1083a146ef059",
+    "exchange/member-own-record-foundation-2026-09-15/ui/tests-before-implementation.json": "f9ae726f3ce7bfb4855b240c9b6d5dd35217c75254f1900fc9c88663ed967515",
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/results.json": "e474b910059af2beb18178b5e968fbff6434ec8ee9860e2f2405fe0cf8ebc20a",
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/vitest.json": "0fb72d3dc8c0ee0ccd513924520f87526fdbaec369674376708da6952fd384be",
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/tests.log": "a189821ee45fa11324ea63882d73e2c70e5d70489886101ec71f48ccfdf9d86e",
+    "exchange/member-own-record-foundation-2026-09-15/ui/candidate01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "tool_files_reverified": {
+    "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node": "18e387c90ab8a8400183e8bdd396376e1e875b91b4c874b894dcade7b35bf572",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc": "8d5fa5bd883fec0979fc2004f1fe1d99aef40570155d550eadc0b03b55513bf0",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs": "39db22f579acf5639bbb17a261408debbde03f4692c0c439e77e7f13aeba74d6",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/@vitejs/plugin-react/dist/index.js": "cc933d62eb636fe7920b57eded02a38e8400ed64ecbd9a99e005661bf256d892"
+  },
+  "limitations": [
+    "fictional stub fetch/jsdom only",
+    "native, AT, visual, host and complete own-record qualification unestablished",
+    "all new copy prospective; no authority enactment",
+    "previous reviewer approval covers original only"
+  ]
+}

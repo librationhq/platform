@@ -1,0 +1,54 @@
+{
+  "scope": "Independent T0/off-cliff actual-state delta review; not full terminal workflow or landing acceptance",
+  "verdict": "ACCEPT bounded engineering delta",
+  "subject_sha256": {
+    "exchange/terminal-hold-invariants-2026-09-15/state-candidate/README.md": "67fe85fdc8211ae0cf4ca28c00c96c8b1bf75a16632a5022a49b58a084b52a0b",
+    "exchange/terminal-hold-invariants-2026-09-15/state-candidate/own-delta.patch": "8c22fc3be403db07394469a4c5dd85daf6c3d4e7fcf12ddc42b9aa3a80dfba77",
+    "exchange/terminal-hold-invariants-2026-09-15/state-candidate/candidate.patch": "c4462c1c07093cafbb37168a7429b30b2032e0804751b1aa72b5e1c05b609adb",
+    "exchange/terminal-hold-invariants-2026-09-15/state-candidate/source-manifest.json": "c7cfbd5115b9b2b1df9042c5fda0e3bdf32c8698800ce8b8645b243df53a79a8",
+    "exchange/terminal-hold-invariants-2026-09-15/state-candidate/verification.json": "58eb5e624bb884abd33f3fe0f1666e8495c7a8d7edaccecf6dd5d51dc9a7c21d"
+  },
+  "engine_sha256": "e6f1e2d9ad3b8c63d9bf1e5401399b1dfa5283e74cd01e66da8d6b2272d92ac5",
+  "own_evidence_sha256": {
+    "run.py": "7bc5afe6404963a34efc3e9419aa9f6d36e5adda56e1f62d4526feeff9600dc4",
+    "run-first.py": "bf345d4d3a75acd4e0f0b5e2ec12c30f61023876f16fc67c1014a3c10a2a16ea",
+    "probes.py": "14075d02c987c4949950ea122f4b4138ea663cbaa79e34a3465a92a527f3dfb3",
+    "source-checks.json": "d34388b13438749ab7b4c3cb6a1a8b20d3212e7bb742610cc1b08c0e2f7c905c",
+    "pg-results.json": "1d21571942956435863212fccf5eb6b7407b64f748ad80bde26e3b8c5759f72f",
+    "pg-owned.txt": "24c58d3b63d09bcc2f6fc58345bb09c3573f332a643fa4fc8342bcf5b75db0ea",
+    "pg-first-attempt.txt": "9a7ba826fb2ffd5a7476cf76c4653efa8e8fe8bc5a944a9c968cd2d14e9d065c",
+    "pg-sandbox-attempt.txt": "0e1060fc96c6e67b9df7cba8da73611f9b7b2a1c5ecd43f67178c880fe345ddf",
+    "copy-classification.json": "4297b5b7e357d4e4cfbc4fbc1b889718afc90bbaac0baa93e72e49ef2bd6c0f5"
+  },
+  "post_run_source_recheck": {
+    "manifest_sources": 194,
+    "actual_imported_modules": 13,
+    "matched": true
+  },
+  "tests": {
+    "independent_pg_methods": 8,
+    "passed": 8,
+    "reported_unittest_seconds": 0.263,
+    "maker_methods_replayed": 0,
+    "python": "3.12.14"
+  },
+  "fixture": {
+    "name": "spine-intake-test-pg-4303",
+    "port": "127.0.0.1:9804",
+    "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+    "memory": "1GiB",
+    "cpu": 2,
+    "pids": 256,
+    "pull": "never",
+    "events": [
+      "created spine-intake-test-pg-4303",
+      "label-checked removal with volumes"
+    ],
+    "absent_after": true
+  },
+  "initial_attempts": [
+    "First source validation stopped before Docker because my finite prefix check omitted the manifest\u2019s public web/evidence originals; retained run-first.py and pg-first-attempt.txt. Only the harness allowlist was corrected.",
+    "Second attempt verified sources/reconstructions but Docker inventory failed in sandbox before any fixture started; retained pg-sandbox-attempt.txt.",
+    "Authorized bounded run completed all eight probes and removed its only owned container with volumes."
+  ]
+}

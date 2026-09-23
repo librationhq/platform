@@ -1,0 +1,139 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/candidate/web
+
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=false campus=false source=null 1ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=false campus=true source=episode 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=false campus=true source=campus_record 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=true campus=false source=episode 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=true campus=true source=unavailable 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects null 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects array 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects hidden field 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects missing field 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects string false 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects contradictory fence 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects open attribution 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects global precedence 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects global campus record 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects campus unavailable 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects unavailable actor 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects impossible beat 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects impossible record time 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > accepts a long existing record reason without inventing the API proposal limit 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (false,false) 1ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (false,true) 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (true,false) 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (true,true) 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > accepts uppercase target/operator spelling and preserves it 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed operator_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed handle 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed display_name 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed tenant_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed seat 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review target 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review campus name 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review reason trim 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review hidden actor 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review hidden current 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review wrong proposal 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review current contradiction 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review wrong act 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review empty commitment 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review array act 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review unexpected campus record 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > accepts separator-bearing campus and operator names without splitting them 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > keeps current campus row timestamp distinct from actual episode time 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result null 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result bare posture 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result empty envelope 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result episode_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result scope 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result tenant_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result action 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result actor_ref 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result reason 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result at 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result wrong controlling attribution 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result contradictory final fence 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result extra result 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result extra episode 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > accepts an actual campus lift episode while another person controls the global stop 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > does not require timestamps to be newer than previous stops or current time 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-02-30T00:00:00Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2025-02-29T00:00:00Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T24:00:00Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:60Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:00+24:00 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:00 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:00Z
+ 0ms
+ ✓ src/console/freezeReview.test.ts > source values > compares equivalent UTC spellings at microsecond precision 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason () 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (​) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (
+reason) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (reason‮) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > counts Python codepoints, preserving astral and edge spaces 0ms
+ ✓ src/console/freezeReview.test.ts > source values > requires exact complete identity and distinguishes every value 0ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > preserves nonproduction marker, actual seat masthead and rail location 37ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":null}) 63ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":[]}) 16ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":null,"handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}}) 12ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"not-a-uuid","seat":"Example Campus · Fiction Operator"}}) 10ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"​","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}}) 11ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator","extra":"hidden"}}) 11ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":""}}) 9ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a contradictory public posture never offers an act or reports open 9ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > 401 whoami remains distinct from malformed200 and offers the existing sign-in 15ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=false campus=false 140ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=false campus=true 45ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a failed identity read can be explicitly re-read and accepted 24ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current prepare401 clears Shell and sibling actor before the body resolves 34ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current final401 clears Shell and sibling actor before the body resolves 44ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=true campus=false 39ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=true campus=true 40ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > Enter on the reason and pointer press/release alone do not post; native click opens only 23ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > Back to edit returns usable focus without a final request 20ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > StrictMode old whoami cannot re-seat after current action401 36ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > late whoami from an unmounted Shell cannot republish into its replacement 9ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > actual final request has no actor or tenant body authority input 37ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > Cancel review returns usable focus without a final request 22ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > cancels a pending review and ignores its later result 15ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > refuses a replaced reason while its review is being read 16ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > ignores heartbeat-only refresh while invalidating a material stop change 44ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > a double native final event cannot outrun the parent latch 24ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > a successful episode permits a distinct freshly reviewed opposite act and keeps both receipts 55ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > empty200 remains unknown across read failure, refresh and opposite direction 40ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > wrong-target200 remains unknown across read failure, refresh and opposite direction 40ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > bad422 remains unknown across read failure, refresh and opposite direction 40ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > empty422 remains unknown across read failure, refresh and opposite direction 38ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > wrong-status403 remains unknown across read failure, refresh and opposite direction 39ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > bad409 remains unknown across read failure, refresh and opposite direction 37ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > server500 remains unknown across read failure, refresh and opposite direction 39ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > transport loss remains unknown even if a later aggregate exactly resembles the attempted act 32ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > a declared 409 refusal needs a fresh review and remains visible after reload 44ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > a declared 422 refusal needs a fresh review and remains visible after reload 43ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > a late refusal persists when the public read removes the editor 25ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > an older public read cannot replace a newer committed posture 29ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > current prepare 401 redacts before reading its body and ignores older reads 29ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > current final 401 redacts before reading its body and ignores older reads 29ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > current read 401 redacts before reading its body and ignores older reads 15ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after operator_id change retains latch privately without refresh or focus theft 27ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after handle change retains latch privately without refresh or focus theft 26ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after display_name change retains latch privately without refresh or focus theft 25ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after tenant_id change retains latch privately without refresh or focus theft 27ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after seat change retains latch privately without refresh or focus theft 25ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > A-B-A cannot turn an old successful response into the current visit receipt 22ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > an old prepare401 cannot revoke a new visit or steal focus 12ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > a revoked visit focuses admission once, and late settlement never steals recovery focus 22ms
+ ✓ src/console/CampusSends.test.tsx > honest standing evidence > shows legacy global unavailable and keeps reason/actor/time absent 5ms
+ ✓ src/console/CampusSends.test.tsx > honest standing evidence > shows legacy campus current record with its actual timestamp and no episode seal 6ms
+ ✓ src/console/CampusSends.test.tsx > honest standing evidence > public posture without a validated operator never opens an act 3ms
+ ✓ src/console/CampusSends.test.tsx > honest standing evidence > exact raw reason remains visible with the preserved wrapping stylesheet 16ms
+
+ Test Files  3 passed (3)
+      Tests  128 passed (128)
+   Start at  22:42:24
+   Duration  1.95s (transform 207ms, setup 0ms, import 434ms, tests 1.61s, environment 1.40s)
+

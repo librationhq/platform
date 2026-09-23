@@ -1,0 +1,59 @@
+Candidate over exact 38-source base; Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a owned localhost4308/9809
+test_actual_origin_is_staged_with_assessment_and_folded_unchanged (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_actual_origin_is_staged_with_assessment_and_folded_unchanged) ... ok
+test_captured_withdrawal_preserves_discharge_history_before_and_after_fold (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_captured_withdrawal_preserves_discharge_history_before_and_after_fold) ... ok
+test_constructor_first_ending_waits_and_crosscard_constructor_proceeds (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_constructor_first_ending_waits_and_crosscard_constructor_proceeds) ... ok
+test_direct_app_insert_enforces_relationship_without_new_privileges (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_direct_app_insert_enforces_relationship_without_new_privileges) ... ok
+test_direct_capture_first_blocks_supported_withdrawal_until_commit (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_direct_capture_first_blocks_supported_withdrawal_until_commit) ... ok
+test_direct_insert_wait_then_withdrawal_refuses_without_snapshot (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_direct_insert_wait_then_withdrawal_refuses_without_snapshot) ... ok
+test_event_source_actor_reason_and_harmed_set_are_exact (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_event_source_actor_reason_and_harmed_set_are_exact) ... ok
+test_event_wrong_source_or_harmed_set_refuses_even_with_same_actor_and_reason (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_event_wrong_source_or_harmed_set_refuses_even_with_same_actor_and_reason) ... ok
+test_existing_fk_key_share_holders_do_not_deadlock_parent_protocol (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_existing_fk_key_share_holders_do_not_deadlock_parent_protocol) ... ok
+test_incomplete_protect_retains_distinct_fresh_anchor_and_null_event (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_incomplete_protect_retains_distinct_fresh_anchor_and_null_event) ... ok
+test_inner_review_retains_new_origin_privately_without_claiming_it_was_displayed (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_inner_review_retains_new_origin_privately_without_claiming_it_was_displayed) ... ok
+test_legacy_hash_is_exact_predecessor_encoding (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_legacy_hash_is_exact_predecessor_encoding) ... ok
+test_missing_legacy_origin_and_changed_source_mapping_refuse (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_missing_legacy_origin_and_changed_source_mapping_refuse) ... ok
+test_newest_derive_mismatch_rolls_back_every_constructor_row (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_newest_derive_mismatch_rolls_back_every_constructor_row) ... ok
+test_nondefault_snapshot_isolation_refuses_before_capture (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_nondefault_snapshot_isolation_refuses_before_capture) ... ok
+test_parent_terminal_change_after_wait_refuses_c1a_without_a_seal (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_parent_terminal_change_after_wait_refuses_c1a_without_a_seal) ... ok
+test_reopened_sparse_anchor_preserves_all_axes_and_distinct_harmed_set (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_reopened_sparse_anchor_preserves_all_axes_and_distinct_harmed_set) ... ok
+test_replaced_approval_or_unwitnessed_null_refuses_whole (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_replaced_approval_or_unwitnessed_null_refuses_whole) ... ok
+test_replica_origin_relation_and_immutability_guards_and_fk_catalog (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_replica_origin_relation_and_immutability_guards_and_fk_catalog) ... ok
+test_send_refuses_an_actual_anchor_change_before_adapter_work (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_send_refuses_an_actual_anchor_change_before_adapter_work) ... ok
+test_send_refuses_downgraded_or_unknown_version_before_adapter_work (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_send_refuses_downgraded_or_unknown_version_before_adapter_work) ... ok
+test_source_first_change_is_seen_after_real_notice_wait (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_source_first_change_is_seen_after_real_notice_wait) ... ok
+test_version_mutation_downgrade_and_strict_types_refuse (packages.spine.tests.test_correction_origin.CorrectionOrigin.test_version_mutation_downgrade_and_strict_types_refuse) ... ok
+test_the_confession_names_exactly_the_harmed (packages.spine.tests.test_confession.Confession.test_the_confession_names_exactly_the_harmed) ... ok
+test_the_confession_borrows_the_harming_notices_release (packages.spine.tests.test_confession.Confession.test_the_confession_borrows_the_harming_notices_release) ... ok
+test_confessing_against_unsigned_guidance_is_refused (packages.spine.tests.test_confession.Confession.test_confessing_against_unsigned_guidance_is_refused) ... ok
+test_the_confession_approval_binds_EXACTLY_the_confession_snapshot (packages.spine.tests.test_confession.Confession.test_the_confession_approval_binds_EXACTLY_the_confession_snapshot) ... ok
+test_the_approver_and_reason_are_the_correction_humans_sealed (packages.spine.tests.test_confession.Confession.test_the_approver_and_reason_are_the_correction_humans_sealed) ... ok
+test_the_urgency_FLOOR_admits_critical_and_refuses_below_it (packages.spine.tests.test_confession.Confession.test_the_urgency_FLOOR_admits_critical_and_refuses_below_it)
+Canon (ARCHITECTURE.md:636-641) says a harm_correction *"is ... ok
+test_an_ordinary_approval_binds_ITS_OWN_lineage_not_the_confessions (packages.spine.tests.test_confession.Confession.test_an_ordinary_approval_binds_ITS_OWN_lineage_not_the_confessions)
+**THE FALSEHOOD THE SPLIT EXISTS TO STOP.** Draft an ordinary ... ok
+test_two_sibling_confessions_DISPATCH_INDEPENDENTLY (packages.spine.tests.test_confession.Confession.test_two_sibling_confessions_DISPATCH_INDEPENDENTLY)
+Sibling confessions are two human acts, not two epochs of one: ... ok
+test_the_harmed_and_the_human_come_FROM_THE_SEALED_EVENT (packages.spine.tests.test_confession.Confession.test_the_harmed_and_the_human_come_FROM_THE_SEALED_EVENT)
+**THE F1 BOUNDARY, CLOSED BY CONSTRUCTION.** The C1a door asked ... ok
+test_ONE_SEALED_CORRECTION_IS_CONFESSED_ONCE (packages.spine.tests.test_confession.Confession.test_ONE_SEALED_CORRECTION_IS_CONFESSED_ONCE)
+**THE HARMED PERSON WAS TEXTED TWICE, AND D-034'S QUESTION HAD ... ok
+test_the_double_arm_guard_is_SERIALISED_BY_A_SESSION_LEASE (packages.spine.tests.test_confession.Confession.test_the_double_arm_guard_is_SERIALISED_BY_A_SESSION_LEASE)
+**THE GUARD WAS CHECK-THEN-ACT AND A DOOR PROVED IT ON TWO LIVE ... ok
+test_the_confession_flies_on_the_CALLERS_expiry_not_D6s_default (packages.spine.tests.test_confession.Confession.test_the_confession_flies_on_the_CALLERS_expiry_not_D6s_default)
+§5.6's triad is *owner · approval · expiry*, and C1b seats the ... ok
+test_a_HARM_CORRECTION_does_NOT_transmit_through_a_STOP (packages.spine.tests.test_confession.Confession.test_a_HARM_CORRECTION_does_NOT_transmit_through_a_STOP)
+**R1, THE LAW: A HARM_CORRECTION NEVER TRANSMITS THROUGH A STOP — ... ok
+test_the_SUPPRESSED_confession_OPENS_the_restore_reach_task (packages.spine.tests.test_confession.Confession.test_the_SUPPRESSED_confession_OPENS_the_restore_reach_task)
+**R1's SECOND HALF: THE OBLIGATION SURVIVES, AND IT OPENS A TASK A ... ok
+test_the_FREEZE_rides_the_APPROVAL_of_a_DIRECTLY_composed_confession (packages.spine.tests.test_confession.Confession.test_the_FREEZE_rides_the_APPROVAL_of_a_DIRECTLY_composed_confession)
+**THE TWO-PERSON REQUIREMENT WAS A PROPERTY OF ONE FUNCTION, ... ok
+test_a_confession_that_records_NO_correction_reads_NONE_not_a_GUESS (packages.spine.tests.test_confession.Confession.test_a_confession_that_records_NO_correction_reads_NONE_not_a_GUESS)
+The tie-back's `None` branch, and it is not a legacy strand: a ... ok
+test_reassess_REFUSES_a_confession_notice (packages.spine.tests.test_confession.Confession.test_reassess_REFUSES_a_confession_notice)
+**C1b's docstring already stated this law and NOTHING ENFORCED ... ok
+
+----------------------------------------------------------------------
+Ran 40 tests in 38.997s
+
+OK
+Owned worker4308 absent after label-checked container/volume cleanup.

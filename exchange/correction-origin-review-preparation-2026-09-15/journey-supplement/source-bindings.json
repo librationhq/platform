@@ -1,0 +1,225 @@
+{
+  "files": {
+    "ARCHITECTURE.md": {
+      "basis": "named public dependency measured at inspection",
+      "path": "ARCHITECTURE.md",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+    },
+    "db/migrations/0002_sealed_store.sql": {
+      "basis": "named public dependency measured at inspection",
+      "path": "db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    "db/migrations/0015_console_read_path.sql": {
+      "basis": "named public dependency measured at inspection",
+      "path": "db/migrations/0015_console_read_path.sql",
+      "sha256": "2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2"
+    },
+    "db/migrations/0087_one_sealed_correction_is_confessed_once.sql": {
+      "basis": "named public dependency measured at inspection",
+      "path": "db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+      "sha256": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597"
+    },
+    "db/migrations/0127_correction_snapshot_origin.sql": {
+      "basis": "selected server54",
+      "path": "exchange/console-server-composition-2026-09-15/files/db/migrations/0127_correction_snapshot_origin.sql",
+      "sha256": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+    },
+    "exchange/correction-audience-anchor-2026-09-15/CONTRACT-IMPLEMENTATION.md": {
+      "basis": "named public dependency measured at inspection",
+      "path": "exchange/correction-audience-anchor-2026-09-15/CONTRACT-IMPLEMENTATION.md",
+      "sha256": "9889e9ad314c1c60ddff38873e8cd70c9abe24e783604eb7d2dfeee4f6577745"
+    },
+    "exchange/correction-audience-anchor-2026-09-15/README.md": {
+      "basis": "named public dependency measured at inspection",
+      "path": "exchange/correction-audience-anchor-2026-09-15/README.md",
+      "sha256": "9053a67b3ec7dc18b9a0727aa344b0df19a73608cc525200293d7ff530f4c4dd"
+    },
+    "exchange/correction-origin-review-preparation-2026-09-15/FREEZE.json": {
+      "basis": "unchanged original investigation packet",
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/FREEZE.json",
+      "sha256": "c7cf3f58c0b4cd020aa4c9a5f5af29cc5aebbd0bbabf3b7f83a570ad703321ef"
+    },
+    "exchange/correction-origin-review-preparation-2026-09-15/PROTOCOL-PROPOSAL.md": {
+      "basis": "unchanged original investigation packet",
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/PROTOCOL-PROPOSAL.md",
+      "sha256": "97221c6d66016517c92901f2767689ac712a4536d516f8b4d55d60701f8c2183"
+    },
+    "exchange/correction-origin-review-preparation-2026-09-15/README.md": {
+      "basis": "unchanged original investigation packet",
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/README.md",
+      "sha256": "4106d132ed308e51266b79d9aa00e21c9d1dd1bc23604cbc51a3f4ab3543bc84"
+    },
+    "exchange/correction-origin-review-preparation-2026-09-15/inspect_sources.py": {
+      "basis": "unchanged original investigation packet",
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/inspect_sources.py",
+      "sha256": "887196bb630f90ee24ea11e08834ce60dbe6778efa2a6a8990b446ac6cb85500"
+    },
+    "exchange/correction-origin-review-preparation-2026-09-15/inspection-evidence.json": {
+      "basis": "unchanged original investigation packet",
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/inspection-evidence.json",
+      "sha256": "9a369d2a1c6669100a3f7f36d88db7de88805a0a789e08b703a39b0a5f46c8ee"
+    },
+    "exchange/correction-origin-review-preparation-2026-09-15/source-bindings.json": {
+      "basis": "unchanged original investigation packet",
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/source-bindings.json",
+      "sha256": "d2817b17de6c74f618db493cfaa8d32592a0ef7b801746535c0e93f74adbf227"
+    },
+    "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md": {
+      "basis": "named public dependency measured at inspection",
+      "path": "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md",
+      "sha256": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54"
+    },
+    "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md": {
+      "basis": "named public dependency measured at inspection",
+      "path": "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md",
+      "sha256": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58"
+    },
+    "packages/spine/api/app.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/api/app.py",
+      "sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e"
+    },
+    "packages/spine/api/console_api.py": {
+      "basis": "selected server54",
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/api/console_api.py",
+      "sha256": "93039fe44e42055fc7fdfb5f66e12fb1fde1a92f8c43d3b77e5027c6423a98aa"
+    },
+    "packages/spine/approval_lock.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/approval_lock.py",
+      "sha256": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b"
+    },
+    "packages/spine/console/ledger.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/console/ledger.py",
+      "sha256": "475c0488fb6e2ef7835bdde951df614fd389dc1c3168684b0dea6ba67f063594"
+    },
+    "packages/spine/console/notice_read.py": {
+      "basis": "selected server54",
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/console/notice_read.py",
+      "sha256": "4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2"
+    },
+    "packages/spine/correction_origin.py": {
+      "basis": "selected server54",
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/correction_origin.py",
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+    },
+    "packages/spine/criteria/people.py": {
+      "basis": "selected server54",
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/criteria/people.py",
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf"
+    },
+    "packages/spine/notify/approval_review.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/notify/approval_review.py",
+      "sha256": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412"
+    },
+    "packages/spine/notify/compose.py": {
+      "basis": "selected server54",
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/notify/compose.py",
+      "sha256": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1"
+    },
+    "packages/spine/notify/confession.py": {
+      "basis": "selected server54",
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/notify/confession.py",
+      "sha256": "6aed44fbd8a7044846949e55ffca5043485c4ebec11e10f375315613301a4918"
+    },
+    "packages/spine/notify/correction.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/notify/correction.py",
+      "sha256": "3bcd1a08176d8e2940292e649b7145ce9edac952982d4daca2eef963bb307dfb"
+    },
+    "packages/spine/notify/draft.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/notify/draft.py",
+      "sha256": "1fefece0fe16584b9ed61590fda5389e061f5cbe78e8483b4f04610a85d8f49d"
+    },
+    "packages/spine/notify/lifecycle.py": {
+      "basis": "selected server54",
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/notify/lifecycle.py",
+      "sha256": "d40c8676ae042dd3f0e73e0b51c71e4d3dc6dad56c7784ceb80ea01bf2c5d950"
+    },
+    "packages/spine/notify/notice_action_review.py": {
+      "basis": "selected server54",
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/notify/notice_action_review.py",
+      "sha256": "f6c23e6084a1cbd25fe086f4828bdf9e01a1a44ddf79c7011bc5fcebe498f985"
+    },
+    "packages/spine/notify/reassess.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/notify/reassess.py",
+      "sha256": "82e2cfdc28621367efe10464286954335c2272b46b88ecb5133adebb54455cc5"
+    },
+    "packages/spine/notify/send.py": {
+      "basis": "selected server54",
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/notify/send.py",
+      "sha256": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b"
+    },
+    "packages/spine/notify/templates.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/notify/templates.py",
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83"
+    },
+    "packages/spine/notify/token.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/notify/token.py",
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac"
+    },
+    "packages/spine/statespec/model.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/statespec/model.py",
+      "sha256": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742"
+    },
+    "packages/spine/store/fold.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/store/fold.py",
+      "sha256": "3ab6394a391318d3392b8735e57cc48fd692a7f38fd9559a5a284f26497193f6"
+    },
+    "packages/spine/understand/pipeline.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/understand/pipeline.py",
+      "sha256": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4"
+    },
+    "packages/spine/walk.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/walk.py",
+      "sha256": "ecf6b1ba00513ae23872e1643a050d59535a0ec074c8f5d9c39becf28d9aea24"
+    },
+    "packages/spine/worker.py": {
+      "basis": "named public dependency measured at inspection",
+      "path": "packages/spine/worker.py",
+      "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef"
+    },
+    "web/src/console/CaseRoom.tsx": {
+      "basis": "selected client70",
+      "path": "exchange/quarantine-row-composition-v2-2026-09-15/candidate/web/src/console/CaseRoom.tsx",
+      "sha256": "170e7364f5d7deebd36f5247c0c07a2f6c31e44a7049141c2fd0e9a82cd5adf7"
+    },
+    "web/src/console/ConsoleShell.tsx": {
+      "basis": "selected client70",
+      "path": "exchange/quarantine-row-composition-v2-2026-09-15/candidate/web/src/console/ConsoleShell.tsx",
+      "sha256": "1632baaed0d6d45c2a682eeb2233c8c05860cf6fccc5999cf5e267ef15009779"
+    },
+    "web/src/console/Ledger.tsx": {
+      "basis": "selected client70",
+      "path": "exchange/quarantine-row-composition-v2-2026-09-15/candidate/web/src/console/Ledger.tsx",
+      "sha256": "ad873edf3bd61d7a856d67cc8f7f1f88dfb6ff3d9ea16e49655cc5e44701f5a3"
+    },
+    "web/src/console/noticeReview.ts": {
+      "basis": "selected client70",
+      "path": "exchange/quarantine-row-composition-v2-2026-09-15/candidate/web/src/console/noticeReview.ts",
+      "sha256": "84b8f9ae9108fbfa7409ee86d549d5ef030a5d0b6f2cdc60ae22788747959c9f"
+    }
+  },
+  "manifests": {
+    "client70": {
+      "path": "exchange/quarantine-proposed-reason-2026-09-15/source-manifest.json",
+      "sha256": "0eeef8b12599fd8f383dfe048c4afec841079122bffd1126f687809369e40ed6"
+    },
+    "server54": {
+      "path": "exchange/console-server-composition-2026-09-15/source-manifest.json",
+      "sha256": "9a9ad34935f272c5988f5d2ce41dab6046140bf15490cd62da1be6281757ddae"
+    }
+  },
+  "scope": "finite named public inputs only; no copied runtime or broad discovery"
+}

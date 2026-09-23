@@ -1,0 +1,9 @@
+{
+  "stage": "Composed-source compatibility review before correction-anchor fix",
+  "prior_candidate_sha256": "0150392d3f34a80e252063efe797171ae47853afa5d7e6ba925574506ed75088",
+  "test_path": "files/packages/spine/tests/test_member_record_correction.py",
+  "test_sha256": "32d4522cf0010ae307dca69f48ab0ff2126ff65ca1710617e01cbcd6ede25bbf",
+  "finding": "The selected composed send module additionally binds versioned correction artifacts to the notice's harm-correction flag, card and audience index. The initial draft consulted the older canon helper path; the composed dependency review found this additional condition before execution.",
+  "executed": false,
+  "committed_red_first": false
+}

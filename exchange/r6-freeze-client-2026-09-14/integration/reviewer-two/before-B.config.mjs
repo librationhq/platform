@@ -1,0 +1,3 @@
+import {defineConfig} from "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/dist/config.js";
+import react from "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/@vitejs/plugin-react/dist/index.js";
+export default defineConfig({root:"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/integration/reviewer-two/before-B/web",cacheDir:"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/integration/reviewer-two/before-B/cache",plugins:[react()],test:{css:true,environment:"jsdom",globals:true,include:["src/console/reviewer-two.test.tsx"],reporters:["verbose"]}});

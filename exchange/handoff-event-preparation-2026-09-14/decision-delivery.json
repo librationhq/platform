@@ -1,0 +1,12 @@
+{
+  "recorded_at_utc": "2026-09-14T06:35:08.877398+00:00",
+  "tool": "functions.request_user_input_async",
+  "tool_result": {
+    "accepted": true
+  },
+  "prepared_request_sha256": "6704228e9c2ab9a7ffa044afbe025fc3d50de36de089692b15c935ed1f0d477e",
+  "status": "Delivered; no answer received at this recording. The selected default is not approval.",
+  "existing_requests_pending": 9,
+  "new_requests_pending": 1,
+  "authority": "Policy choice only. No R3 enactment, safeguard change, release, send, activation or parked-package advancement."
+}

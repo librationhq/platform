@@ -1,0 +1,31 @@
+test_foreign_session_cannot_read_or_lock_retained_operation (__main__.StorageReview.test_foreign_session_cannot_read_or_lock_retained_operation) ... ok
+test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait (__main__.StorageReview.test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait) ... {"update": {"accepted": true, "outcome": {"status": "pending"}, "current_reason": "A different fictional reason introduced during cleanup.", "retained_original_staging_id": "7f99a671-bcb9-4d0b-b857-4eb206de1b5d"}}
+FAIL
+test_insert_cannot_reuse_deleted_pending_id_after_commit_wait (__main__.StorageReview.test_insert_cannot_reuse_deleted_pending_id_after_commit_wait) ... {"insert": {"accepted": true, "outcome": {"status": "pending"}, "current_reason": "A different fictional reason introduced during cleanup.", "retained_original_staging_id": "e3692df3-9d3b-4884-a414-a32be6af2ef9"}}
+FAIL
+test_operator_deactivation_winning_row_wait_refuses_capture_and_rolls_back (__main__.StorageReview.test_operator_deactivation_winning_row_wait_refuses_capture_and_rolls_back) ... ok
+
+======================================================================
+FAIL: test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait (__main__.StorageReview.test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-review-one/probes.py", line 89, in test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait
+    self.reuse_during_commit('update')
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-review-one/probes.py", line 82, in reuse_during_commit
+    self.assertFalse(result['accepted'],'A write that passed its BEFORE check before commit must not reuse a now-owned deleted source')
+AssertionError: True is not false : A write that passed its BEFORE check before commit must not reuse a now-owned deleted source
+
+======================================================================
+FAIL: test_insert_cannot_reuse_deleted_pending_id_after_commit_wait (__main__.StorageReview.test_insert_cannot_reuse_deleted_pending_id_after_commit_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-review-one/probes.py", line 86, in test_insert_cannot_reuse_deleted_pending_id_after_commit_wait
+    self.reuse_during_commit('insert')
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-review-one/probes.py", line 82, in reuse_during_commit
+    self.assertFalse(result['accepted'],'A write that passed its BEFORE check before commit must not reuse a now-owned deleted source')
+AssertionError: True is not false : A write that passed its BEFORE check before commit must not reuse a now-owned deleted source
+
+----------------------------------------------------------------------
+Ran 4 tests in 16.763s
+
+FAILED (failures=2)

@@ -1,0 +1,13 @@
+{
+  "format": "holds-wire-replay/v1",
+  "candidate_manifest_sha256": "920179e9ac3b3e06a45e015c14c39957cb483668ee90514e689663eb2a6d707c",
+  "files": {
+    "wire.test.ts": "2c36c7d3c0e015f9da3dc84c9ccd6bddb54bddd66d59d04658b6f56c9834ea4f",
+    "vitest.config.mjs": "42be753050bd4eb6878b7a34a5278e99cff94b2714158d1543baeb4ee9a49db4",
+    "source-bindings.json": "360fd5d6842dba9e5c519bd3958c34dcdaa566be15977510e13356122011771b",
+    "run.txt": "3817e8b830a2ed237e73a434d5ee66ed7bb9670491b65c7e28c81c142ce021ba",
+    "README.md": "b4a19c830e6e62f39a6969d83d683fea693148d221f2db1d7d1c53e9fbcf5d73"
+  },
+  "candidate_and_actual_original_bindings_checked": 46,
+  "result": "5/5 passed; actual preparations plus exact discharge receipt"
+}

@@ -1,0 +1,21 @@
+{
+  "exit_code": 0,
+  "seconds": 1.276484000030905,
+  "inputs": {
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/src/MemberRoute.test.tsx": "482e338c930cee2c4de192c56a45d374fa801081a31237f967b4272ddf4db528",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/src/ConsoleStub.tsx": "48cb3c2f61c61aac9394310531f1e16342a21e1ddf8ce4186bea5827fa558455",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/vitest.config.mts": "2396413ebc48d934178ca29719bf148496b3bf8191f9ed6d8a485d799b516330",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/src/MemberReport.tsx": "b24ddd18064b08a0823143a2bc2dc38d5555bfb31fa18e128cd536730c6b65dc",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/src/memberReporting.ts": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/src/ReportPage.tsx": "4fdd82b6e1edfc74c813a17b297e96bcd3336c5143f791afebebed656aae577f",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/src/router.tsx": "4cb466d63bc29bc0156a903982e034eee3dd44fe7ac55fe21edd8c889a875275",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/src/SafetyLine.tsx": "8a8ad2f2b62f504bd3ebe1d570de3d46c6bb4a310d1ea7713281c05543ccfa17",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/src/EmergencyHelp.tsx": "603462b0eaec7488b0b455c66a881ad7806979dfca0e5d3435aa66dd2f033d41",
+    "exchange/member-session-foundation-2026-09-15/route-integration-v7/web/src/tokens.css": "60e02216c74d27316287ad0a7050fdeb68f02c2574222754ef809a8be71ec902"
+  },
+  "changed": [],
+  "scope": "One actual router/member/emergency leaf jsdom test; stubbed HTTP and unrelated console leaf; no TypeScript/native browser/AT claim"
+}

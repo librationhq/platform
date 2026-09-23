@@ -1,0 +1,19 @@
+--- packages/spine/notify/reassess.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/reassess.py
+@@ -63,6 +63,7 @@
+ already written, and this is where it became a guard.
+ """
+ from __future__ import annotations
++from appeal_security_fence import enter_security_admission
+ 
+ import json
+ from datetime import datetime
+@@ -77,6 +78,8 @@
+     """The ruled second assessment. Returns `{classification, snapshot_id,
+     recipient_count, previous_count}` where classification ∈
+     `rides | retouch | invalidated`."""
++    # Prospective owned-transaction entry; precedes this writer's reads/locks.
++    enter_security_admission(conn, tenant_id=tenant_id)
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+         # the notice↔card BINDING is verified, not trusted (door F5: a

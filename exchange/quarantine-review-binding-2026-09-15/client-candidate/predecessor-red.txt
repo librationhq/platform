@@ -1,0 +1,723 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-candidate/base/web
+
+ ❯ src/console/QuarantinePredecessor.test.tsx (4 tests | 4 failed) 5025ms
+   × a malformed conflict response cannot invite a second consequential request 2013ms
+   × a wrong or duplicate row 0 rejects the whole read without an actionable partial list 1003ms
+   × a wrong or duplicate row 1 rejects the whole read without an actionable partial list 1004ms
+   × a wrong or duplicate row 2 rejects the whole read without an actionable partial list 1003ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/QuarantinePredecessor.test.tsx > a malformed conflict response cannot invite a second consequential request
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ src/console/QuarantinePredecessor.test.tsx:24:16
+     22|  const oldRetry=screen.queryByRole('button',{name:/Hold to put it back…
+     23|  if(oldRetry){fireEvent.pointerDown(oldRetry);await act(async()=>{awai…
+     24|  expect(final).toBe(1)
+       |                ^
+     25|  expect(screen.queryByRole('button',{name:'Re-admit this report'})).to…
+     26| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/console/QuarantinePredecessor.test.tsx > a wrong or duplicate row 0 rejects the whole read without an actionable partial list
+ FAIL  src/console/QuarantinePredecessor.test.tsx > a wrong or duplicate row 2 rejects the whole read without an actionable partial list
+TestingLibraryElementError: Unable to find an element with the text: /the response could not be verified/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 destroyed · never became a report[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc high"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0memergency lane · destroyed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mqueue row names no usable source_channel[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mmember_sms[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munverified[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mtripwire_lexicon[0m
+            [36m</span>[39m
+            [0m · destroyed [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m10h[0m
+            [36m</span>[39m
+            [0m ago[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"put-cccccccc-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mWhy this should not have been destroyed, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"put-cccccccc-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-q-cccccccc-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to put it back[0m
+                [36m<small>[39m
+                  [0mre-admitted by [0m
+                  [0mDean Rivera[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-q-cccccccc-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mIt goes back through the real intake door.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m1 destroyed · never became a report[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc high"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0memergency lane · destroyed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mqueue row names no usable source_channel[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mmember_sms[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munverified[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mtripwire_lexicon[0m
+            [36m</span>[39m
+            [0m · destroyed [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m10h[0m
+            [36m</span>[39m
+            [0m ago[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"put-cccccccc-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mWhy this should not have been destroyed, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"put-cccccccc-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-q-cccccccc-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to put it back[0m
+                [36m<small>[39m
+                  [0mre-admitted by [0m
+                  [0mDean Rivera[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-q-cccccccc-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mIt goes back through the real intake door.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/QuarantinePredecessor.test.tsx:28:124
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/console/QuarantinePredecessor.test.tsx > a wrong or duplicate row 1 rejects the whole read without an actionable partial list
+TestingLibraryElementError: Unable to find an element with the text: /the response could not be verified/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m2 destroyed · never became a report[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc high"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0memergency lane · destroyed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mqueue row names no usable source_channel[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mmember_sms[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munverified[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mtripwire_lexicon[0m
+            [36m</span>[39m
+            [0m · destroyed [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m10h[0m
+            [36m</span>[39m
+            [0m ago[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"put-cccccccc-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mWhy this should not have been destroyed, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"put-cccccccc-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-q-cccccccc-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to put it back[0m
+                [36m<small>[39m
+                  [0mre-admitted by [0m
+                  [0mDean Rivera[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-q-cccccccc-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mIt goes back through the real intake door.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc high"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0memergency lane · destroyed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mqueue row names no usable source_channel[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mmember_sms[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munverified[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mtripwire_lexicon[0m
+            [36m</span>[39m
+            [0m · destroyed [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m10h[0m
+            [36m</span>[39m
+            [0m ago[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"put-CCCCCCCC-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mWhy this should not have been destroyed, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"put-CCCCCCCC-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-q-CCCCCCCC-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to put it back[0m
+                [36m<small>[39m
+                  [0mre-admitted by [0m
+                  [0mDean Rivera[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-q-CCCCCCCC-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mIt goes back through the real intake door.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+      [33mclass[39m=[32m"quarantine"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card esccard"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"escwhat"[39m
+        [36m>[39m
+          [0m2 destroyed · never became a report[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc high"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0memergency lane · destroyed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mqueue row names no usable source_channel[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mmember_sms[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munverified[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mtripwire_lexicon[0m
+            [36m</span>[39m
+            [0m · destroyed [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m10h[0m
+            [36m</span>[39m
+            [0m ago[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"put-cccccccc-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mWhy this should not have been destroyed, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"put-cccccccc-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-q-cccccccc-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to put it back[0m
+                [36m<small>[39m
+                  [0mre-admitted by [0m
+                  [0mDean Rivera[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-q-cccccccc-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mIt goes back through the real intake door.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc high"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0memergency lane · destroyed[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mqueue row names no usable source_channel[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mmember_sms[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munverified[0m
+            [36m</span>[39m
+            [0m [0m
+            [0m·[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mtripwire_lexicon[0m
+            [36m</span>[39m
+            [0m · destroyed [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0m10h[0m
+            [36m</span>[39m
+            [0m ago[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escact"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"put-CCCCCCCC-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mWhy this should not have been destroyed, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"put-CCCCCCCC-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-q-CCCCCCCC-0000-4000-8000-000000000001"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to put it back[0m
+                [36m<small>[39m
+                  [0mre-admitted by [0m
+                  [0mDean Rivera[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-q-CCCCCCCC-0000-4000-8000-000000000001"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mIt goes back through the real intake door.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0mthe cap and the lexicon decide again — it does not jump the queue[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/QuarantinePredecessor.test.tsx:28:124
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  04:08:44
+   Duration  5.91s (transform 80ms, setup 0ms, import 183ms, tests 5.03s, environment 595ms)
+

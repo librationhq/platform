@@ -1,0 +1,46 @@
+Exact 38-source base; Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a owned localhost4308/9809
+test_c1c_terminal_refusal_has_no_reopen_performer (baseline_probes.ExistingAnchorContract.test_c1c_terminal_refusal_has_no_reopen_performer) ... ok
+test_direct_incomplete_protect_predecessor_control_is_permitted (baseline_probes.ExistingAnchorContract.test_direct_incomplete_protect_predecessor_control_is_permitted) ... ok
+test_reopened_completed_protect_can_bind_correction_on_ended_original_anchor (baseline_probes.ExistingAnchorContract.test_reopened_completed_protect_can_bind_correction_on_ended_original_anchor)
+Intended compatibility assertion: predecessor errors card_hold_i1. ... ERROR
+
+======================================================================
+ERROR: test_reopened_completed_protect_can_bind_correction_on_ended_original_anchor (baseline_probes.ExistingAnchorContract.test_reopened_completed_protect_can_bind_correction_on_ended_original_anchor)
+Intended compatibility assertion: predecessor errors card_hold_i1.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-audience-anchor-2026-09-15/baseline_probes.py", line 41, in test_reopened_completed_protect_can_bind_correction_on_ended_original_anchor
+    result = compose_and_approve_confession(self.conn, tenant_id=T, card_id=card,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/confession.py", line 409, in compose_and_approve_confession
+    with conn.transaction():
+         ^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/contextlib.py", line 144, in __exit__
+    next(self.gen)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 362, in transaction
+    with tx:
+         ^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/transaction.py", line 271, in __exit__
+    return self._conn.wait(self._exit_gen(exc_type, exc_val, exc_tb))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 484, in wait
+    return waiting.wait(gen, self.pgconn.socket, interval=interval)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "psycopg_binary/_psycopg/waiting.pyx", line 241, in psycopg_binary._psycopg.wait_c
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/transaction.py", line 115, in _exit_gen
+    yield from self._commit_gen()
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/transaction.py", line 140, in _commit_gen
+    yield from self._conn._exec_command(command)
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/_connection_base.py", line 483, in _exec_command
+    raise e.error_from_result(result, encoding=self.pgconn._encoding)
+psycopg.errors.CheckViolation: I1: completed protect has unmet obligations
+DETAIL:  tenant=00000000-0000-4000-8000-000000000001 card=ae6cec05-7668-46b1-9c48-0e07b17bf26f unmet=1
+CONTEXT:  PL/pgSQL function spine.check_card_hold_invariants(uuid,uuid) line 33 at RAISE
+SQL statement "SELECT spine.check_card_hold_invariants(r.tenant_id,r.card_id)"
+PL/pgSQL function spine.check_changed_card_holds() line 10 at PERFORM
+
+----------------------------------------------------------------------
+Ran 3 tests in 15.572s
+
+FAILED (errors=1)
+Owned worker4308 absent after label-checked container/volume cleanup.

@@ -1,0 +1,16 @@
+{
+  "scope": "Independent bounded composition approval, not whole-parent or landing",
+  "files": {
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/REPORT.md": "555772855339af25a0eb0b56fd537e742d887250bead6e107a4bb44b9c178e38",
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/source_check.py": "90fed9b4c48a84a4197d4853fe9755d2bacc40c127df8ddb310f51f027aaf5f5",
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/source-check.json": "7a651cf556808cd95047943b60b18ff25e7200037b381a04fa5ec4011411cbcd",
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/documentation-check.json": "f66e8b7e6657f51873b8d2762a7e0e62bb9b6da31f744b04c1f348568dcdc1d9",
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/reconstruction.txt": "00ce87a589c57ad80e5142305713c404bbaf4e67f0e7907012ddc83ea75ac97a",
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/probes.py": "29c28c0aee545a511978aa902d966efb138b255594722f8649c09c97d98c2e69",
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/run_env.py": "6eff0693b3f13a5055983ea38379bc81e3f880cab5abdf7d45d5cec1735f6117",
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/run.py": "0e6ba668554ca78acdd82e1d6a81edadc6f6a0148b5a68df619fbad24d4fc6a9",
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/pg01/inputs.json": "4491e4adc83332b94a6aeda2aa8c96dca34364490a5fe37b0d895beea2eedd34",
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/pg01/tests.txt": "ae84c994b07585726636d080da67555a12b4dc9c2661b37466a87deb02fa19dd",
+    "exchange/holds-freeze-integration-2026-09-15/reviewer-one/pg01/results.json": "56f0432a9bae3ec44f75549015bdd96c58a0631dffc52efee33da135b2bacd08"
+  }
+}

@@ -1,0 +1,14 @@
+Independent exact finite overlay; existing discovery verified; selected actual test methods.
+['/opt/homebrew/opt/python@3.14/bin/python3.14', '-m', 'unittest', '-v', 'packages.spine.tests.test_migration_release.MigrationReleaseTests.test_encoded_direct_parsing_control_cannot_escape_transaction', 'packages.spine.tests.test_migration_release.MigrationReleaseTests.test_parser_defaults_are_bound_with_utf8_and_real_escape_strings', 'packages.spine.tests.test_migration_release.MigrationReleaseTests.test_quoted_unicode_comments_crlf_and_escape_strings_preserve_values_and_hash', 'packages.spine.tests.test_migration_release.MigrationReleaseTests.test_session_lock_excludes_contenders_before_and_between_commits', 'packages.spine.tests.test_migration_release.MigrationReleaseTests.test_client_death_before_and_after_commit_preserves_recoverable_prefix']
+migration-release: spine-release-test-f188fab7403e49b088489935a8db5ab5 sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+test_encoded_direct_parsing_control_cannot_escape_transaction (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_encoded_direct_parsing_control_cannot_escape_transaction) ... ok
+test_parser_defaults_are_bound_with_utf8_and_real_escape_strings (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_parser_defaults_are_bound_with_utf8_and_real_escape_strings) ... ok
+test_quoted_unicode_comments_crlf_and_escape_strings_preserve_values_and_hash (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_quoted_unicode_comments_crlf_and_escape_strings_preserve_values_and_hash) ... ok
+test_session_lock_excludes_contenders_before_and_between_commits (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_session_lock_excludes_contenders_before_and_between_commits) ... ok
+test_client_death_before_and_after_commit_preserves_recoverable_prefix (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_client_death_before_and_after_commit_preserves_recoverable_prefix) ... ok
+migration-release: cleaned spine-release-test-f188fab7403e49b088489935a8db5ab5
+
+----------------------------------------------------------------------
+Ran 5 tests in 18.365s
+
+OK

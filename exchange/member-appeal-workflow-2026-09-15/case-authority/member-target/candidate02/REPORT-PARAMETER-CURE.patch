@@ -1,0 +1,11 @@
+--- candidate01/member_target.py
++++ candidate02/member_target.py
+@@ -125,7 +125,7 @@
+ JOIN spine.member_sessions s ON s.tenant_id=r.tenant_id AND s.member_id=%(member_id)s::uuid
+   AND r.provenance->>'report_session_scope'=s.tenant_id::text || '/' || s.session_id::text
+ WHERE r.tenant_id=%(tenant_id)s AND r.report_id=%(report_id)s
+-  AND r.reporter_ref=%(member_id)s
++  AND r.reporter_ref=%(member_id)s::text
+   AND i.accepted_at<=clock_timestamp()
+   AND r.source_channel='member_web' AND r.verification_tier='authenticated_member'
+   AND r.provenance->>'source'='member_web' AND r.provenance->>'chain'='direct'

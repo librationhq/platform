@@ -1,0 +1,59 @@
+{
+  "status": "Frozen maker evidence. Independent source reviews and any enactment remain owed.",
+  "parent_manifest_sha256": "b72e9e4e9f1c799b73aeb2c76fd93095fae0c3f7329efb028563895b0207df11",
+  "input_rechecks": {
+    "baseline01": {
+      "captured_inputs": 282,
+      "current_or_preserved_exact_inputs_match": true,
+      "baseline01_test_resolved_to_preserved_copy": true
+    },
+    "baseline02": {
+      "captured_inputs": 282,
+      "current_or_preserved_exact_inputs_match": true,
+      "baseline01_test_resolved_to_preserved_copy": false
+    },
+    "candidate01": {
+      "captured_inputs": 283,
+      "current_or_preserved_exact_inputs_match": true,
+      "baseline01_test_resolved_to_preserved_copy": false
+    },
+    "compat01": {
+      "captured_inputs": 284,
+      "current_or_preserved_exact_inputs_match": true,
+      "baseline01_test_resolved_to_preserved_copy": false
+    }
+  },
+  "bindings": {
+    "exchange/overflow-error-classification-2026-09-15/README.md": "886dc4c6069381869ffbd9cebc034caa5f9fe8b701c1982a1395a1d20600f71f",
+    "exchange/overflow-error-classification-2026-09-15/candidate.patch": "176940266940317b10b97424c21800fbe405071a705afe38024efb5a6d747a3d",
+    "exchange/overflow-error-classification-2026-09-15/source-manifest.json": "e72ed9d49a3f1be1806f9f7df5412f7ec028b76358022cf92595a0b0fcb2562d",
+    "exchange/overflow-error-classification-2026-09-15/source-verification.json": "897bf753fad87e082ccf4608d1a48747b05247846be65bb540fb1c57638bff4c",
+    "exchange/overflow-error-classification-2026-09-15/discovery.json": "8b4a5ae864854ffe5d04fb57bcd93a245b98aa71cfc61d9db68925cdacc2a595",
+    "exchange/overflow-error-classification-2026-09-15/run.py": "770cdd4a492fbed43ac3ae6f988238f6d0c06382301433b71fcda48f8756574a",
+    "exchange/overflow-error-classification-2026-09-15/compat_run.py": "53da538fae492508571e10e987e718f57e5cf405c45be8eba44cae9ac7da475e",
+    "exchange/overflow-error-classification-2026-09-15/run_env.py": "7d6d40bb500c31ee05a2ec799279e85ca64debf377410f330e3d94bb89eff003",
+    "exchange/overflow-error-classification-2026-09-15/files/packages/spine/intake/damper.py": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039",
+    "exchange/overflow-error-classification-2026-09-15/files/packages/spine/tests/test_overflow_error_classification.py": "922f9397e83e0325c55073cddfaa7c2481c5250801634c3183c0af56d73328f7",
+    "exchange/overflow-error-classification-2026-09-15/originals/packages/spine/intake/damper.py": "cf2f76e937548cada9267d86a95efddb243d5f38509105a0c546968c4d712638",
+    "exchange/overflow-error-classification-2026-09-15/baseline01/used-test.py": "91eddb3f705be981410af10937b2dae0a3aaa6dd595d51595e144e6ff65e6ed3",
+    "exchange/overflow-error-classification-2026-09-15/baseline01/PRESERVATION.json": "eda9dd899b17cdab5039290b8d9f2196e86a94a124a1dc9507de30047de9762e",
+    "exchange/overflow-error-classification-2026-09-15/baseline01/inputs.json": "0516975c2cde58d6c31fc14d57ae88ce8c8ec40408c7c934e7b8a8ab7e8fe209",
+    "exchange/overflow-error-classification-2026-09-15/baseline01/results.json": "f8723db818e68dd4ed1e0c5fce11610e2d8543b3e9781e887323aeb91dd1537c",
+    "exchange/overflow-error-classification-2026-09-15/baseline01/tests.txt": "df5eb20ab98baccfe3100d9557b9212b96ac7c276d7b85c91a9926b35fd7556b",
+    "exchange/overflow-error-classification-2026-09-15/baseline01/runtime-sources.json": "b36e4ba26c898541f7b3743609c476855f906a1b714ab0768ebb4187acc3b1b2",
+    "exchange/overflow-error-classification-2026-09-15/baseline02/inputs.json": "af5d6166a2af4483204a3794ccbdb08c6eae6c38124f224ef11a1131b62baea6",
+    "exchange/overflow-error-classification-2026-09-15/baseline02/results.json": "67e84fdd1c2046746359445cf038174107053e997f409cbddfb7548dd8e74001",
+    "exchange/overflow-error-classification-2026-09-15/baseline02/tests.txt": "e55000ad9193ec3c87e8de7fcaceb9c717a4f00fa2c92e7a9dcdf536ddad60d9",
+    "exchange/overflow-error-classification-2026-09-15/baseline02/runtime-sources.json": "6db3976fb9cdf15e4608dc88a1a021fdc05c5b58bdc6d8a53c9d30909f83965f",
+    "exchange/overflow-error-classification-2026-09-15/candidate01/inputs.json": "e739ae4c03ea8a4c5537cabbd086cffee270349b553558e710e54a188b166113",
+    "exchange/overflow-error-classification-2026-09-15/candidate01/results.json": "01cd8179cfa8f47f836da216b85490161ebef350b83e4652ca5c11796cd8daf9",
+    "exchange/overflow-error-classification-2026-09-15/candidate01/tests.txt": "efd544848c24cdfcca91b5648ce160e6b44a59d37c8f85b848dd1feed487e98d",
+    "exchange/overflow-error-classification-2026-09-15/candidate01/runtime-sources.json": "b430a3e8439755d3b5d583e49e6bec0532aecf34043e807e91d6d5ac0ff1f3eb",
+    "exchange/overflow-error-classification-2026-09-15/compat01/inputs.json": "f73f1109f2e842bdafe476c34568c358c3c46aba55d00b622312fb885445b466",
+    "exchange/overflow-error-classification-2026-09-15/compat01/results.json": "ee8331429b8719a56bd1f9f389b073cad6b8bbc1d1994f3e06fa5c6d96b7d0e6",
+    "exchange/overflow-error-classification-2026-09-15/compat01/tests.txt": "6c078c7f9915b0219ad366e9dbad4483c8c08652ab86212e1d40fc8dfe6b70f5"
+  },
+  "source_freeze": "Only packaging files added after candidate01/compat01; tested runtime and test bytes unchanged.",
+  "no_privilege_or_schema_candidate": true,
+  "no_maker_self_approval": true
+}

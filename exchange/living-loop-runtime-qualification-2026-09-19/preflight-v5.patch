@@ -1,0 +1,95 @@
+--- preflight-v4-diagnostic.py
++++ preflight-v5.py
+@@ -13,8 +13,8 @@
+ HERE = Path(__file__).resolve().parent
+ PYTHON = Path('/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python')
+ PYTHON_SHA = '30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e'
+-MANIFEST = HERE / 'RUNTIME.json'
+-OUTPUT = HERE / 'run03'
++MANIFEST = HERE / 'RUNTIME-v2.json'
++OUTPUT = HERE / 'run04'
+ VERSIONS = {'annotated-types': '0.8.0', 'psycopg': '3.3.4', 'psycopg-binary': '3.3.4', 'pydantic': '2.13.5', 'pydantic-core': '2.46.5', 'typing-extensions': '4.16.0', 'typing-inspection': '0.4.4', 'fastapi': '0.141.1', 'starlette': '1.6.0', 'httpx': '0.28.1', 'httpcore': '1.0.9', 'h11': '0.16.0', 'anyio': '4.15.1', 'idna': '3.19', 'annotated-doc': '0.0.5', 'certifi': '2026.7.22'}
+ PLUGIN_ENVIRONMENT = {'PYDANTIC_DISABLE_PLUGINS': '__all__'}
+ 
+@@ -41,7 +41,8 @@
+              {'path': str(MANIFEST), 'sha256': manifest_sha},
+              {'path': str(PYTHON), 'sha256': PYTHON_SHA}]
+     if bound is not None:
+-        items += bound['files'] + bound['wheels'] + bound['installation_evidence']
++        items += (bound['files'] + bound['wheels'] + bound['installation_evidence']
++                  + bound['host_system']['evidence'])
+     return items
+ 
+ 
+@@ -67,8 +68,26 @@
+         raise RuntimeError('Runtime file closure is incomplete or duplicates an origin.')
+     if bound['plugin_environment'] != PLUGIN_ENVIRONMENT:
+         raise RuntimeError('Plugin discovery differs from the reviewed no-plugin scope.')
+-    if bound['modules'] or bound['format'] != 'local-http-runtime-v1':
++    if bound['modules'] or bound['format'] != 'local-http-runtime-v2':
+         raise RuntimeError('Repository modules are outside this dependency preflight.')
++    host = bound['host_system']
++    if host['required_image_paths'] != ['/usr/lib/libcrypto.46.dylib', '/usr/lib/libssl.48.dylib']:
++        raise RuntimeError('Only the two observed macOS system images are in scope.')
++    version_ref = host['version_file']
++    if version_ref['path'] != '/System/Library/CoreServices/SystemVersion.plist' or version_ref['path'] not in paths:
++        raise RuntimeError('The public macOS version source is outside the bound closure.')
++    import plistlib
++    version_bytes = Path(version_ref['path']).read_bytes()
++    if hashlib.sha256(version_bytes).hexdigest() != version_ref['sha256']:
++        raise RuntimeError('The public macOS version source changed.')
++    actual_product = plistlib.loads(version_bytes)
++    if {key: actual_product.get(key) for key in host['product']} != host['product']:
++        raise RuntimeError('The current macOS product/build differs from its bound identity.')
++    uname = os.uname()
++    if {key: getattr(uname, key) for key in host['kernel']} != host['kernel']:
++        raise RuntimeError('The running kernel identity differs from its bound host.')
++    if any(Path(path).exists() for path in host['required_image_paths']):
++        raise RuntimeError('An expected cache-backed host image now has a standalone filesystem origin.')
+     for item in bound['required_external_native']:
+         if str(Path(item['path']).resolve()) not in paths:
+             raise RuntimeError('An external OpenSSL image is outside bound files.')
+@@ -186,7 +205,7 @@
+         raise RuntimeError('This preflight only enumerates already loaded native images.')
+ 
+ 
+-def native_images(bound):
++def native_images(bound, *, host_observations=None):
+     import ctypes
+     process = ctypes.CDLL(None)
+     count = process._dyld_image_count
+@@ -200,7 +219,12 @@
+     expected = {Path(item['path']).resolve(): item['sha256'] for item in bound['files']}
+     external = {Path(item['path']).resolve() for item in bound['required_external_native']}
+     selected = {path for path in images if path.is_relative_to(site) or path in external}
+-    allowed_ssl = external | {path for path in expected if path.is_relative_to(site)}
++    host_images = {Path(path) for path in bound['host_system']['required_image_paths']}
++    if host_observations is not None:
++        host_observations.extend({'path': str(path), 'identity_basis': 'dyld path; bound macOS host trust',
++                                  'standalone_sha256': None}
++                                 for path in sorted(images & host_images))
++    allowed_ssl = external | host_images | {path for path in expected if path.is_relative_to(site)}
+     unexpected_ssl = sorted(str(path) for path in images
+                             if path.name.startswith(('libssl.', 'libcrypto.'))
+                             and path not in allowed_ssl)
+@@ -408,13 +432,19 @@
+         validation = {}
+         evidence['validation'] = validation
+         validate_http(validation)
+-        images = native_images(bound)
++        host_images = []
++        evidence['host_system_images'] = host_images
++        images = native_images(bound, host_observations=host_images)
++        if {item['path'] for item in host_images} != set(bound['host_system']['required_image_paths']):
++            raise RuntimeError('The HTTP path did not load both exact declared host-system images.')
+         if bound['required_pydantic_native'] not in {item['path'] for item in images}:
+             raise RuntimeError('The selected Pydantic-core native image is not loaded.')
+         if not {item['path'] for item in bound['required_external_native']} <= {item['path'] for item in images}:
+             raise RuntimeError('The actual HTTP dependency path did not load both bound external OpenSSL images.')
+         evidence.update(versions=versions, psycopg_implementation=pq.__impl__,
+                         libpq_version=libpq_version, native_images=images,
++                        host_system_images=host_images, host_system_product=bound['host_system']['product'],
++                        host_system_kernel=bound['host_system']['kernel'],
+                         validation=validation, plugin_environment=dict(PLUGIN_ENVIRONMENT))
+         after = module_origins(check)
+         evidence['module_origins'] = after

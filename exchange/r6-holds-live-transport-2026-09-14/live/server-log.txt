@@ -1,0 +1,71 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{"ready": true, "worker": 4283, "backend_patch": "88a5499af1e7a40be362a5c919051c22b7da0f2fe715ebdb2373fa9338a0a6d8", "tenant_id": "00000000-0000-4000-8000-0000000000FA", "card_id": "be3972f8-c479-4db0-81f5-385fa8e4833a", "notice_id": "445095a3-8353-4e4f-9efa-adb8dd082efd", "task_id": "4d0ea638-2543-465f-9235-04825320417a", "other_task_id": "51cfa3df-0c5f-4b8c-8bfc-4f580b739b38"}
+INFO:     Started server process [12395]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:4181 (Press CTRL+C to quit)
+INFO:     127.0.0.1:49919 - "GET /api/console/session/whoami HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:49918 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49917 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49916 - "GET /api/console/queue HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49924 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49926 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49937 - "POST /api/console/session/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49940 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49945 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49944 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49958 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49956 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49955 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49961 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/ledger HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49957 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49973 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49959 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49991 - "POST /fixture/fail-read HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49994 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/holds HTTP/1.1" 500 Internal Server Error
+INFO:     127.0.0.1:50016 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50030 - "POST /fixture/drop-next-result HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50033 - "POST /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/audiences/1/discharge-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50044 - "POST /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/audiences/1/discharge HTTP/1.1" 502 Bad Gateway
+INFO:     127.0.0.1:50072 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50082 - "POST /api/console/notices/445095a3-8353-4e4f-9efa-adb8dd082efd/resolve-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50092 - "POST /fixture/change-queued-membership HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50095 - "POST /api/console/notices/445095a3-8353-4e4f-9efa-adb8dd082efd/resolve HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:50106 - "POST /api/console/notices/445095a3-8353-4e4f-9efa-adb8dd082efd/resolve-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50119 - "POST /api/console/notices/445095a3-8353-4e4f-9efa-adb8dd082efd/resolve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50124 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50148 - "POST /api/console/stale/4d0ea638-2543-465f-9235-04825320417a/resolve-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50158 - "POST /fixture/resolve-other-task HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50161 - "POST /api/console/stale/4d0ea638-2543-465f-9235-04825320417a/resolve HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:50178 - "POST /api/console/stale/4d0ea638-2543-465f-9235-04825320417a/resolve-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50200 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50209 - "POST /api/console/stale/4d0ea638-2543-465f-9235-04825320417a/resolve-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50235 - "POST /api/console/stale/4d0ea638-2543-465f-9235-04825320417a/resolve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50240 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50250 - "POST /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/audiences/-1/discharge-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50269 - "POST /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/audiences/-1/discharge HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50274 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50298 - "POST /api/console/session/logout HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50301 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/holds HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:50305 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50304 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50314 - "GET /api/console/session/whoami HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:50318 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50317 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50330 - "POST /api/console/session/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50333 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50338 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50337 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/notices HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50353 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50346 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50347 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50352 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/ledger HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50349 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50350 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/holds HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50365 - "GET /api/console/cards/be3972f8-c479-4db0-81f5-385fa8e4833a/notices HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [12395]
+Owned fixture database absent after cleanup.

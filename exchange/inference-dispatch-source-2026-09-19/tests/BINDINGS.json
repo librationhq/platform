@@ -1,0 +1,54 @@
+{
+  "scope": "T0 off-cliff preparation of seven prospective T2 actual-source DB tests; unexecuted; never dispatch permission",
+  "preparation": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION.json",
+    "bytes": 56622,
+    "sha256": "b57fa997c80258c1e1223ebfb51760373cfb7318eecbdecbe9fe3963b776d47c"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/test_dispatch_sources.py",
+      "bytes": 24905,
+      "sha256": "cb0666c534d4c984d9b86358fafe85b3102cda5933c681c098a9e6e11ce7329d"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/fixture.sql",
+      "bytes": 530,
+      "sha256": "95e35bc9fec3fc8e8bf6ce565988862ad2adf03cf6bd497ea4280e35f3220c65"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/FEASIBILITY.md",
+      "bytes": 6815,
+      "sha256": "a9f52db32140ed8c2373028a9882f6bed1af6bbbe85c87dc64696ef0cc605768"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/README.md",
+      "bytes": 5328,
+      "sha256": "416f1c03a48189cde42e37bf07cdbca8da968ddf07ea8885ae215ec28ff6dbfb"
+    }
+  ],
+  "subject": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/inspection.py",
+    "bytes": 14606,
+    "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/PREPARATION-v3.json",
+    "bytes": 58367,
+    "sha256": "c818fe16dc1401583358d56226efc9338d2fc2e062ccd0d748ebd55c9a3ec97e"
+  },
+  "selected_module_inventory_sha256": "2b9446f641f376530eba091bcfccfb221c1bd8a27184f73fb88f2d3c3b26d833",
+  "selected_schema_inventory_sha256": "fdca00ae3cc9a71c95e3b6ac47d220e225dd955548320166045cecc13d41fc18",
+  "static_checks": {
+    "module_bindings_rehashed": 30,
+    "SQL_bindings_rehashed": 140,
+    "module_ASTs_parsed": 30,
+    "repository_from_symbols_checked": 106,
+    "unresolved": [],
+    "seven_new_method_ids": true,
+    "assertion_calls": 83,
+    "target_execution": false,
+    "SQL_execution": false,
+    "tests_executed": false
+  }
+}

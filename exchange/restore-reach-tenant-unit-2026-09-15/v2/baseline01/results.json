@@ -1,0 +1,56 @@
+{
+  "run": 1,
+  "success": false,
+  "selected": [
+    "packages.spine.tests.test_restore_reach_transactions.RestoreReachTransactions.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable"
+  ],
+  "failures": [
+    [
+      "packages.spine.tests.test_restore_reach_transactions.RestoreReachTransactions.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable (expires=True)",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/v2/files/packages/spine/tests/test_restore_reach_transactions.py\", line 280, in test_session_expiring_during_claim_insert_keeps_task_open_and_retryable\n    self.assertEqual(response.status_code, 401 if expires else 200, response.text)\nAssertionError: 200 != 401 : {\"task_id\":\"54f51bc9-78e8-4d30-a069-2402b939ba87\",\"notice_id\":\"4fc2036d-fdff-4bac-af26-5fda42195488\",\"member_ref\":\"review-e22b2068fcb04054b1688e8c947c827a\",\"reason\":\"unreached_timeout\",\"high_need\":true,\"resolved_by\":\"dean-rivera\",\"resolved_at\":\"2026-09-15T06:35:30.595126+00:00\"}\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.64566779206507,
+  "observations": [
+    {
+      "case": "packages.spine.tests.test_restore_reach_transactions.RestoreReachTransactions.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable",
+      "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+      "expires_after_wait": false
+    },
+    {
+      "case": "packages.spine.tests.test_restore_reach_transactions.RestoreReachTransactions.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable",
+      "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+      "expires_after_wait": true
+    },
+    {
+      "case": "packages.spine.tests.test_restore_reach_transactions.RestoreReachTransactions.test_session_expiring_during_claim_insert_keeps_task_open_and_retryable",
+      "calls": 4,
+      "backend": 980,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "force_rls_nonowner_tables": [
+        "event_staging",
+        "notices",
+        "operators",
+        "restore_reach_tasks"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    }
+  ],
+  "inputs": 286,
+  "input_changes": [],
+  "unbound_runtime_repo_imports": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "mode": "refused v1 API with new ordinary regression",
+  "scope": "Fictional historical127, client pool, no full oracle/current migration/server-pooler qualification."
+}

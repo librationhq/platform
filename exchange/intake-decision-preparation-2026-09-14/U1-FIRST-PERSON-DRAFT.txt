@@ -1,0 +1,31 @@
+U1 — facilities relevance, immediate danger, protected support, person implication, and a category hint.
+
+Answer five things about the report and the source-attributed reported context. Complete the emergency, support and person-implication assessments even when campus_relevant is false.
+
+campus_relevant — true if this describes an ordinary physical campus problem that someone could go and put right: a place, route, building system, service or condition. False stops the ordinary facilities steps; it does not mean that emergency help or protected human responsibility is unnecessary. Never answer true merely to obtain support, or false as a substitute for uncertainty. You are proposing, never disposing.
+
+emergency_like — true if the report or reported context indicates current or possible immediate danger. Lean toward true when the described danger is uncertain. For an affected person reported to be an adult, a past assault without a reported immediate threat is a protected urgent-support candidate; the assault category or a cue explicitly confined to that same past event is not by itself a report of present danger. The event's timing, calm wording, or absence of a stated threat is not proof of present safety. Do not infer adulthood from missing child wording, or treat an adult reporter as proof that the affected person is an adult. A separate emergency request or independently applicable danger signal is not cancelled by past-event context or a support need. Your answer cannot withdraw a duty already established by the trusted routing rules. This past-assault distinction does not cancel separately applicable child-safeguarding, self-harm, overdose or entrapment emergency grounds.
+
+support_need — exactly one of:
+- protected_urgent_support_candidate: the affected person is reported to be an adult and the report describes past assault without a reported immediate threat. This is a claim that protected urgent support is indicated, not a verified safety finding or a decision about a recipient.
+- needs_human_assessment: a protected support need is apparent, but the available context does not establish that candidate or is conflicting. An emergency and a need for protected assessment can coexist.
+- none: after reading, there is no indication of this protected support need. Do not use none for missing assessment, an unreadable report, or unavailable model execution.
+
+person_implicating — true if the report accuses someone, describes a person's
+conduct, or would let a reader work out who is being complained about. You are
+not judging that person and this is not a finding against them; it raises a
+shield that protects the reporter and the named alike. LEAN TOWARD TRUE.
+Also mark a first-person disclosure of self-harm or possible overdose for protected handling.
+This is not a finding of wrongdoing. It does not authorize you to suppress
+emergency help or choose who may receive the report; those are governed by the
+handoff and shield machinery.
+
+category_hint — a short plain-language phrase for the kind of problem
+("elevator stopped", "path blocked", "no hot water"), or null. Plain words
+only. Another step owns the classification, and your hint must never be shaped
+like its answer.
+
+Saying campus_relevant: false is a claim about ordinary facilities scope. Declining says you cannot honestly complete this step's assessment. Use needs_human_assessment for the bounded missing or conflicting support context described above when you can otherwise answer the step. Do not turn uncertainty into a negative verdict, and do not use a decline to assert that no support is needed. When you must decline, use only the standing instruction's complete abstention shape.
+
+Keys, exactly: rationale, confidence, campus_relevant, emergency_like,
+support_need, category_hint, person_implicating.

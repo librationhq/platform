@@ -1,0 +1,26 @@
+{
+  "tests_run": 24,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "successful": true,
+  "scratch_removed": true,
+  "loaded_modules": {
+    "independent_contract_tests": "2403f0f10b225c6f1edbf04d6b7d2cb39f52362aa88cb2b957e47bea6acf530b",
+    "packages": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.store": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.store.merkle": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7",
+    "packages.spine.tenancy": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+    "packages.spine.store.anchor": "745873d05844a740dffaf346313e779a22533357a14e2758adcff8ba3eeb59b9",
+    "packages.spine.reasons": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages.spine.store.fold": "3ab6394a391318d3392b8735e57cc48fd692a7f38fd9559a5a284f26497193f6",
+    "packages.spine.proof": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages.spine.proof.export": "5124f02a8a724a099886002e0febbd3dffde3ed76df6bde1600e82123acab31a",
+    "packages.spine.proof.verify": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7",
+    "db_producer_contracts": "7eec97a3601cd7ef40d9e197cee981024ce66dabe67bbc70b81500249f426ea3",
+    "worker_chain": "e1f4a400777b91f879fc61ab2fb37ea33d367eb2ce68a9fbe642238096187bb7",
+    "worker_proof_contracts": "1519659ce888db7d5650fc7e7af16df485eaaf4f24624bfa94374a521c04593d"
+  },
+  "scope": "actual PG, exact worker chain/beat AST with inert unrelated organs, fold/producer/export/local TSA; no full worker, CLI assembly, API or external custody"
+}

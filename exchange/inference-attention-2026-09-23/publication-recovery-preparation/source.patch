@@ -1,0 +1,300 @@
+--- exchange/inference-attention-2026-09-23/candidate02/evidence.py
++++ exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate01/evidence.py
+@@ -220,3 +220,33 @@
+ 
+ def retain_pass_queue_basis(*args, **kwargs):
+     raise registry.ProductionQualificationUnavailable('Production attention evidence is not qualified.')
++
++
++@dataclass(frozen=True, slots=True, order=True, repr=False)
++class ObservationCursor:
++    """Scheduling position only; never publication, consumption or delivery."""
++    recorded_at: datetime
++    observation_id: UUID
++
++    def __post_init__(self):
++        _uuid(self.observation_id)
++        _require(type(self.recorded_at) is datetime and self.recorded_at.utcoffset() is not None)
++
++
++def page_unpublished_fictional_observations(conn, *, tenant_id, scope_id, after=None, limit=32):
++    _uuid(tenant_id, scope_id)
++    _require(type(limit) is int and 1 <= limit <= 100)
++    _require(after is None or type(after) is ObservationCursor)
++    if after is not None:
++        after.__post_init__()
++    attempts._enter(conn, tenant_id)
++    conn.execute('SELECT spine.assert_fictional_attempt_scope(%s,%s)', (tenant_id, scope_id))
++    condition = '' if after is None else 'AND (o.recorded_at,o.observation_id) > (%s,%s) '
++    values = (tenant_id, scope_id) if after is None else (tenant_id, scope_id, after.recorded_at, after.observation_id)
++    rows = conn.execute('SELECT o.recorded_at,o.observation_id FROM spine.inference_attempt_observations o '
++        'JOIN spine.inference_attempts a USING(tenant_id,attempt_id) '
++        'WHERE o.tenant_id=%s AND a.scope_id=%s AND NOT EXISTS('
++        'SELECT 1 FROM spine.inference_observation_publications p '
++        'WHERE p.tenant_id=o.tenant_id AND p.observation_id=o.observation_id) '
++        + condition + 'ORDER BY o.recorded_at,o.observation_id LIMIT %s', (*values, limit)).fetchall()
++    return tuple(ObservationCursor(*row) for row in rows)
+--- exchange/inference-whole-pass-2026-09-23/candidate07/pipeline.py
++++ exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate01/pipeline.py
+@@ -52,6 +52,7 @@
+ from __future__ import annotations
+ 
+ from inference_attempt_protocol import BREAKER, ROUNDS, STEPS_WITHOUT_AN_INPUT
++from inference_observation_recovery import PublicationRecovery
+ from inference_stage_completion import (_own_output, _MAX_OWNED_OUTPUT_BYTES, parse_captured_response,
+     _the_graph_release_must_be_the_one_in_force, _an_identifier_must_be_on_the_list)
+ 
+@@ -103,6 +104,7 @@
+     physical_port: int
+     physical_tls: bool = False
+     _owner: object = field(default_factory=lambda: _RecoveryOwner(),init=False,repr=False,compare=False)
++    _publication: object = field(default_factory=PublicationRecovery,init=False,repr=False,compare=False)
+ 
+     def __post_init__(self):
+         if (type(self.scope_id) is not UUID or type(self.physical_port) is not int
+--- exchange/inference-whole-pass-2026-09-23/candidate04/worker.py
++++ exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate01/worker.py
+@@ -498,13 +498,20 @@
+         return recovered
+ 
+ 
+-def _understand(conn, *, tenant_id: str, understanding: Understanding, now: datetime, draft_dsn: str | None) -> dict:
++def _understand(conn, *, tenant_id: str, understanding: Understanding, now: datetime, draft_dsn: str | None, publication_status: dict | None = None) -> dict:
+     draft_dsn = _require_draft_database(draft_dsn)
+     understood = drafted = 0
+     to_a_human = 0
+     recovered = 0
+     failures = []
+     if understanding.fictional_runtime is not None:
++        from inference_observation_recovery import sweep_fictional_publications
++        from uuid import UUID
++        runtime = understanding.fictional_runtime
++        publication = sweep_fictional_publications(runtime._publication,
++            persistence_dsn=draft_dsn, tenant_id=UUID(str(tenant_id)), scope_id=runtime.scope_id)
++        if publication_status is not None:
++            publication_status.update(publication)
+         from packages.spine.understand.pipeline import reconcile_fictional_runtime
+         pending=reconcile_fictional_runtime(understanding.fictional_runtime,
+             persistence_dsn=draft_dsn,tenant_id=tenant_id)
+@@ -1163,12 +1170,15 @@
+         except Exception as exc:  # noqa: BLE001 — one organ, never the beat
+             out["errors"][name] = f"{type(exc).__name__}: {exc}"
+ 
++    publication_status = {}
+     organ("understanding",
+           lambda: _understand(conn, tenant_id=tenant_id,
+                               understanding=understanding, now=now,
+-                              draft_dsn=draft_dsn),
++                              draft_dsn=draft_dsn, publication_status=publication_status),
+           understanding,
+           "understanding (call · prompts · model · release · breaker)")
++    if publication_status:
++        out["inference_publication"] = publication_status
+     # BEFORE DISPATCH, deliberately: nothing whose clock has run out gets a
+     # chance at the wire on this beat. The fence would refuse it anyway —
+     # this is the half that ENDS it instead of leaving it refused forever.
+--- /dev/null
++++ exchange/inference-attention-2026-09-23/publication-recovery-preparation/candidate01/publication_recovery.py
+@@ -0,0 +1,202 @@
++"""Bounded fictional publication, independent of RAM terminal reconciliation.
++
++Durable observation-minus-publication rows remain the only work list. The local
++cursor schedules fair visits; it neither consumes evidence nor authorizes any
++card transition, health sample, wire call, human notification or delivery claim.
++"""
++from dataclasses import dataclass, field
++import threading
++import time
++from uuid import UUID
++
++import psycopg
++import inference_attention_evidence as evidence
++import inference_attempt_store as attempts
++from inference_dispatch_composition import _DeadlineConnection, _remaining
++from packages.spine.tenancy import tenant_transaction
++
++SWEEP_SECONDS = 5.0
++PAGE_SIZE = 32
++
++
++@dataclass(slots=True, repr=False)
++class PublicationRecovery:
++    _lock: object = field(default_factory=threading.Lock, init=False, repr=False)
++    _binding: tuple[UUID, UUID] | None = field(default=None, init=False)
++    _after: evidence.ObservationCursor | None = field(default=None, init=False)
++    _connection: object = field(default=None, init=False, repr=False)
++    _cleanup_error: str | None = field(default=None, init=False)
++
++
++def _kind(exc):
++    value = type(exc).__name__
++    return value if len(value) <= 80 and value.isascii() and value.replace('_', '').isalnum() else 'Exception'
++
++
++def _refused(exc):
++    return (isinstance(exc, (evidence.EvidenceUnavailable, attempts.AttemptUnavailable))
++        or isinstance(exc, psycopg.Error) and exc.sqlstate in ('PIQ01', '42501'))
++
++
++def _close_owned(state, *, primary=None):
++    conn = state._connection
++    if conn is None:
++        return
++    try:
++        conn.close()
++        if not conn.closed:
++            raise RuntimeError('Owned publication connection closure is unconfirmed.')
++    except BaseException as exc:
++        state._cleanup_error = _kind(exc)
++        # Preserve the first actual process-control object through cleanup.
++        if primary is None or isinstance(primary, Exception):
++            raise
++    finally:
++        if conn.closed:
++            state._connection = None
++
++
++def _owned(state, *, dsn, tenant_id, deadline, operation, visiting=None):
++    _remaining(deadline)
++    if state._connection is not None:
++        raise RuntimeError('Owned publication cleanup is unresolved.')
++    primary = None
++    try:
++        state._connection = _DeadlineConnection.open(dsn, deadline)
++        with tenant_transaction(state._connection, tenant_id=str(tenant_id)):
++            result = operation(state._connection)
++        _remaining(deadline)
++        return result
++    except BaseException as exc:
++        primary = exc
++        raise
++    finally:
++        # The first owner attempt began after the deadline check above. Advance
++        # even after a refusal/unknown write; never to an unvisited page tail.
++        if visiting is not None:
++            state._after = visiting
++        _close_owned(state, primary=primary)
++
++
++def _visit(state, key, *, dsn, tenant_id, deadline):
++    def read(conn):
++        return evidence.read_fictional_publication(conn, tenant_id=tenant_id,
++            observation_id=key.observation_id)
++
++    def write(conn):
++        return evidence.publish_fictional_observation(conn, tenant_id=tenant_id,
++            observation_id=key.observation_id)
++
++    def issue(status, phase, exc):
++        return {'observation_id': str(key.observation_id), 'status': status,
++                'phase': phase, 'error_kind': _kind(exc)}
++
++    try:
++        existing = _owned(state, dsn=dsn, tenant_id=tenant_id, deadline=deadline,
++            operation=read, visiting=key)
++    except Exception as exc:
++        return issue('refused' if _refused(exc) else 'unavailable', 'read', exc)
++    if existing is not None:
++        return {'observation_id': str(key.observation_id), 'status': 'already_published'}
++    try:
++        _owned(state, dsn=dsn, tenant_id=tenant_id, deadline=deadline, operation=write)
++        return {'observation_id': str(key.observation_id), 'status': 'published'}
++    except Exception as exc:
++        # Never replace an unknown publication with another identity. A fresh
++        # same-ID read may establish an already committed association.
++        failure = issue('refused' if _refused(exc) else 'publication_unconfirmed', 'write', exc)
++    if state._connection is not None or time.monotonic() >= deadline:
++        return failure
++    try:
++        existing = _owned(state, dsn=dsn, tenant_id=tenant_id, deadline=deadline, operation=read)
++    except Exception as exc:
++        return issue('publication_unconfirmed', 'final_read', exc)
++    if existing is not None:
++        return {'observation_id': str(key.observation_id), 'status': 'confirmed_after_uncertainty'}
++    return failure
++
++
++def sweep_fictional_publications(state, *, persistence_dsn, tenant_id, scope_id):
++    """One finite sweep; each database unit owns only its own connection.
++
++    Snapshot/end statuses describe this bounded scan, never enduring zero debt.
++    There is no injected clock/connection/function seam and no background worker.
++    """
++    started = time.monotonic()
++    deadline = started + SWEEP_SECONDS
++    result = {'status': 'unavailable', 'visited': 0, 'confirmed': 0,
++              'wrapped': False, 'items': [], 'cleanup': 'confirmed'}
++    if type(state) is not PublicationRecovery or type(tenant_id) is not UUID or type(scope_id) is not UUID:
++        result['status'] = 'configuration_refused'
++        return result
++    if not state._lock.acquire(blocking=False):
++        result['status'] = 'busy'
++        result['cleanup'] = 'owned_by_active_sweep'
++        return result
++    try:
++        if state._binding is not None and state._binding != (tenant_id, scope_id):
++            result['status'] = 'configuration_refused'
++            return result
++        state._binding = (tenant_id, scope_id)
++        state._cleanup_error = None
++        # Only this state owns this connection. Retry mandatory local close
++        # before any new database owner; never touch another sweep's connection.
++        try:
++            _close_owned(state)
++        except Exception as exc:
++            result.update(status='cleanup_unconfirmed', error_kind=_kind(exc))
++            return result
++
++        def page(conn):
++            return evidence.page_unpublished_fictional_observations(conn,
++                tenant_id=tenant_id, scope_id=scope_id, after=state._after, limit=PAGE_SIZE)
++
++        # At most two scans: an empty continuation can wrap once. Only one
++        # nonempty page is visited, under the same deadline and total row bound.
++        for scan in range(2):
++            if time.monotonic() >= deadline:
++                result['status'] = 'budget_exhausted'
++                return result
++            try:
++                keys = _owned(state, dsn=persistence_dsn, tenant_id=tenant_id,
++                    deadline=deadline, operation=page)
++            except Exception as exc:
++                result.update(status='scan_unavailable', error_kind=_kind(exc))
++                return result
++            if keys or state._after is None:
++                break
++            state._after = None
++            result['wrapped'] = True
++        if not keys:
++            result['status'] = 'empty_at_scan'
++            return result
++        for key in keys:
++            if time.monotonic() >= deadline:
++                result['status'] = 'budget_exhausted'
++                return result
++            item = _visit(state, key, dsn=persistence_dsn, tenant_id=tenant_id, deadline=deadline)
++            if state._after is not key:
++                # No first owner attempt started: the deadline expired before
++                # its entry, so this key and all later ones remain unvisited.
++                result['status'] = 'budget_exhausted'
++                return result
++            result['items'].append(item)
++            result['visited'] += 1
++            result['confirmed'] += int(item['status'] in
++                ('already_published', 'published', 'confirmed_after_uncertainty'))
++            if state._connection is not None:
++                result['status'] = 'cleanup_unconfirmed'
++                return result
++        if len(keys) < PAGE_SIZE:
++            state._after = None
++            result['status'] = 'page_end_observed'
++        else:
++            result['status'] = 'page_limit'
++        return result
++    finally:
++        # All operation owners attempted their own close before returning or
++        # propagating a control. A retained exact connection remains private.
++        if state._connection is not None or state._cleanup_error is not None:
++            result['cleanup'] = 'unconfirmed'
++        result['elapsed_seconds'] = time.monotonic() - started
++        state._lock.release()

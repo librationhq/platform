@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-staging-receipt-2026-09-15/reviewer-one/run.py", line 25, in <module>
+    assert label_arg and label_arg.replace('-','').isalnum()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

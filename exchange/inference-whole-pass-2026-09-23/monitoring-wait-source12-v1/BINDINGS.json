@@ -1,0 +1,122 @@
+{
+  "scope": "DISABLED source12 lexical phase-composition worker diagnostic; exact source11 one-method wait scope and clocks; component qualification pending",
+  "source_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate12/BINDINGS.json",
+    "bytes": 48466,
+    "sha256": "cd4761052115ff07bf49da28be0ad39f0b8d22dc150daa388f5f7326a7150821"
+  },
+  "source_review": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate12/SOURCE-REVIEW.md",
+    "bytes": 2894,
+    "sha256": "49dbe0fbc6b8dd16b1cba6c85fdc73ed848c97bb31992a180cf0c2500ced067d"
+  },
+  "source_test_review": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/SOURCE-TEST-REVIEW.md",
+    "bytes": 6273,
+    "sha256": "5299ac17f40c924326c6eb5507438d3899dc0e1a091f6d6fa7cee841573d40ed"
+  },
+  "exact_predecessors": {
+    "runner": {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/run_db.py",
+      "bytes": 35593,
+      "sha256": "cdd15f913d242da85bab72d3a9950d00b56f1ddf4121a33de7d4564f56910a2a"
+    },
+    "selection": {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/SELECTION.json",
+      "bytes": 71950,
+      "sha256": "8c21b69aeea0a2967620182d2dc07a70d574c90b16c3833d9d8d213f37124ed4"
+    },
+    "preparation": {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/PREPARATION.json",
+      "bytes": 126576,
+      "sha256": "f200f378e2639f9fb2b84e43dfeb1ca5bee382a81525a42c5ec3a5168b2b7e34"
+    }
+  },
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source12-v1/PREPARATION.json",
+    "bytes": 130359,
+    "sha256": "b5ffdcfcaef4a5789f8fc67553e0a13ea0ea9b11035a4dd0410bb8aa8b0a9dc2"
+  },
+  "selection": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source12-v1/SELECTION.json",
+    "bytes": 75264,
+    "sha256": "d7df3d80b8e8411861a0584d921850f731c63829bb7d2f7b3f308663b97f0b27"
+  },
+  "runner": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source12-v1/run_db.py",
+    "bytes": 35577,
+    "sha256": "cf94dda5758cf6692443cd5fda64357dd0bdf18c57d68747593a6b032a45b984"
+  },
+  "launcher_patch": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source12-v1/launcher.patch",
+    "bytes": 1502,
+    "sha256": "22706b1ecfb01ae5543ecc143dba8ec13fd3bca309a53700403d67aa4ce0728c"
+  },
+  "static": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source12-v1/STATIC.json",
+    "bytes": 1579,
+    "sha256": "50b0d9d69dd7af64c6a3994d774ec57065caa2695a86a0db1b3a6bc963a454a9"
+  },
+  "maker_note": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source12-v1/README.md",
+    "bytes": 1138,
+    "sha256": "6ec63fda93ecfb289f081fa1a42d1151328017a8cbc28615bd3eabe1c8ab8adc"
+  },
+  "preserved_source11_failed_run": {
+    "status": "FAILED predecessor source11 worker; preserved without reinterpretation as a source12 result",
+    "outcome": {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/OUTCOME-run01.md",
+      "bytes": 6500,
+      "sha256": "5dc6d9dd9131dee72f0ee4a0bac46ed09ba496943c636fb640def1f6e606d304"
+    },
+    "outputs": {
+      "parent-results.json": {
+        "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/run01/parent-results.json",
+        "bytes": 162699,
+        "sha256": "0913a5ff250cdc5000dcba1d02845bed836500528de7ad194dcf70521a3ab5a4"
+      },
+      "child-results.json": {
+        "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/run01/child-results.json",
+        "bytes": 1972151,
+        "sha256": "08da1c0ad0653364f9a74aef8744ca1ca2e043f65a61dc16d43fa0e333051bd9"
+      },
+      "tests.txt": {
+        "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/run01/tests.txt",
+        "bytes": 2112,
+        "sha256": "839ed3e3e74b7c3aaf21fa315586d5969dd2660d6d645c97276f7e73508cc8f4"
+      },
+      "child-terminal.txt": {
+        "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/run01/child-terminal.txt",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "component_prerequisite": {
+    "status": "MISSING: current source12 dispatch11 component qualification and independent outcome audit",
+    "source_test_review": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/SOURCE-TEST-REVIEW.md",
+      "bytes": 6273,
+      "sha256": "5299ac17f40c924326c6eb5507438d3899dc0e1a091f6d6fa7cee841573d40ed"
+    },
+    "preparation": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/PREPARATION.json",
+      "bytes": 57570,
+      "sha256": "5f3adf4a0b85d42dedb53709cf2002952f94173b4994e123f9d9c305f0389493"
+    },
+    "methods": 11,
+    "modules": 41,
+    "SQL_inputs": 154,
+    "actual_outcome": null,
+    "current_pass_established": false,
+    "next_step": "Only a separately reviewed successor may bind the actual completed current component result if earned; no historic PASS substitutes."
+  },
+  "independence": "Maker preparation only; root independently reviews this adapter before any enabling.",
+  "execution_enabled": false,
+  "remaining_prerequisites": [
+    "Actual source12 dispatch11 component PASS and independent saved-outcome audit, bound by a separately reviewed successor",
+    "Independent exact source12 worker adapter review",
+    "Separate minimal enabling and enabling-only review",
+    "Root-owned finite worker diagnostic and independent saved-outcome audit"
+  ]
+}

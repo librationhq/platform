@@ -1,0 +1,148 @@
+{
+  "run": 5,
+  "success": false,
+  "selected": [
+    "probes.Review.test_a_actual_entry_commit_is_seen_after_activation_wait",
+    "probes.Review.test_b_unrelated_faults_remain_visible",
+    "probes.Review.test_c_missing_body_worker_progress",
+    "probes.Review.test_d_later_queued_neighbor_progress",
+    "probes.Review.test_z_missing_link_rule_is_record_local_not_a_worker_abort"
+  ],
+  "failures": [
+    [
+      "probes.Review.test_z_missing_link_rule_is_record_local_not_a_worker_abort",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/reviewer-two/probes.py\", line 132, in test_z_missing_link_rule_is_record_local_not_a_worker_abort\n    self.assertEqual(errors,[],'A missing stored hash-input field is record-local; preserve refusal and independent recovery')\nAssertionError: Lists differ: [{'type': 'KeyError', 'detail': \"'link_rul[47 chars]e'\"}] != []\n\nFirst list contains 2 additional elements.\nFirst extra element 0:\n{'type': 'KeyError', 'detail': \"'link_rule'\"}\n\n+ []\n- [{'detail': \"'link_rule'\", 'type': 'KeyError'},\n-  {'detail': \"'link_rule'\", 'type': 'KeyError'}] : A missing stored hash-input field is record-local; preserve refusal and independent recovery\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 18.295274292002432,
+  "observations": [
+    {
+      "case": "actual-entry-wait",
+      "entry_pid": 987,
+      "activation_pid": 988,
+      "entry_result": null,
+      "activated": false,
+      "notice": "dispatching",
+      "delivery": "sending"
+    },
+    {
+      "case": "missing-link-rule",
+      "worker_errors": [
+        {
+          "type": "KeyError",
+          "detail": "'link_rule'"
+        },
+        {
+          "type": "KeyError",
+          "detail": "'link_rule'"
+        }
+      ],
+      "healthy_states": [
+        "executed",
+        "executed"
+      ],
+      "debt_calls": 0,
+      "new_calls": 0,
+      "direct_receipt": {
+        "outbox_id": "ea2a8b3b-4552-45c6-9c50-68e24f3861ee",
+        "proof": "sealed",
+        "handoff": "acknowledged"
+      },
+      "incomplete_record_unchanged": true
+    }
+  ],
+  "maintained_observations": {
+    "legacy_isolation": {
+      "worker_errors": [],
+      "healthy_states": [
+        "acknowledged",
+        "acknowledged"
+      ],
+      "debt_calls": 2,
+      "worker_results": [
+        {
+          "armed": 0,
+          "dispatched": [],
+          "refused": [],
+          "released": [
+            {
+              "notice_id": "5c544817-cc54-4ff4-80e9-e99284b89a06",
+              "record_refused": "notice '5c544817-cc54-4ff4-80e9-e99284b89a06''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line"
+            }
+          ],
+          "reclaimed": 0,
+          "continued": [
+            {
+              "notice_id": "445fd1cd-bc64-49f4-9440-461a0c656ae0",
+              "continued": "notice_active"
+            }
+          ],
+          "receipts": {
+            "scanned": 3,
+            "not_acquired": 0,
+            "pending": 0,
+            "quarantined": 0,
+            "unavailable": 0,
+            "incomplete": 1,
+            "acknowledged": 2,
+            "acknowledged_outbox_ids": [
+              "cba4fa3d-7fe5-45d3-bc0b-0b61f0c5ea48",
+              "a16c328f-ab87-4ca0-ab40-b17e7bfb50c6"
+            ]
+          },
+          "recovery_debt": {
+            "sending": 1,
+            "outcome_ambiguous": 0,
+            "executed_without_preparation_binding": 0,
+            "ambiguity_reconciliation": "unqualified",
+            "poison_retry_and_paging": "unimplemented"
+          }
+        },
+        {
+          "armed": 0,
+          "dispatched": [],
+          "refused": [],
+          "released": [
+            {
+              "notice_id": "5c544817-cc54-4ff4-80e9-e99284b89a06",
+              "record_refused": "notice '5c544817-cc54-4ff4-80e9-e99284b89a06''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line"
+            }
+          ],
+          "reclaimed": 0,
+          "continued": [],
+          "receipts": {
+            "scanned": 1,
+            "not_acquired": 0,
+            "pending": 0,
+            "quarantined": 0,
+            "unavailable": 0,
+            "incomplete": 1,
+            "acknowledged": 0,
+            "acknowledged_outbox_ids": []
+          },
+          "recovery_debt": {
+            "sending": 1,
+            "outcome_ambiguous": 0,
+            "executed_without_preparation_binding": 0,
+            "ambiguity_reconciliation": "unqualified",
+            "poison_retry_and_paging": "unimplemented"
+          }
+        }
+      ],
+      "new_adapter_calls": 0,
+      "direct_result": null
+    }
+  },
+  "input_count": 282,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Fictional historical 128 migration sequence; no successor numbering, provider, full AC2/AC10, or gate qualification"
+}

@@ -1,0 +1,45 @@
+--- exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v4.py
++++ exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py
+@@ -55,8 +55,20 @@
+             "has_table_privilege(current_user,'spine.inference_stage_results','DELETE'),"
+             "has_table_privilege(current_user,'spine.inference_stage_results','TRUNCATE')").fetchone(),(False,)*4)
+ 
++    def dispatch(self,case,**changes):
++        try:
++            receipt=super().dispatch(case,**changes)
++        except composition.DispatchUncertain as exc:
++            self.result_receipt=exc.receipt
++            raise
++        self.result_receipt=receipt
++        return receipt
++
++
+     def ids(self):
+-        return dict(acceptance_id=uuid4(),run_id=uuid4(),staging_id=uuid4())
++        # New protocol positive IDs were reserved by the actual coordinator.
++        # Deliberate wrong/new-ID tests still construct their own uuid4 changes.
++        return dict(zip(('acceptance_id','run_id','staging_id'),self.result_receipt.projection_ids))
+ 
+     def completed(self,*,frames=None,answer=None):
+         case=self.case();peer=self.peer(frames=self.frames(answer=answer) if frames is None else frames)
+@@ -108,14 +120,17 @@
+         version=manifest.requested_model_version if version is None else version
+         refs=list(done.captured.source_refs)
+         if insert_run:
++            logical=c.execute('SELECT logical_run_at FROM spine.inference_terminal_meters '
++                'WHERE tenant_id=%s AND attempt_id=%s',(self.tenant,done.attempt_id)).fetchone()
++            if logical is None:raise AssertionError('This successor fixture requires the actual new-protocol meter.')
+             c.execute('INSERT INTO spine.ai_runs(run_id,tenant_id,card_id,step,model_id,model_version,prompt_hash,'
+                 'input_refs,source_refs,output,confidence,tokens_in,tokens_out,tokens_estimated,latency_ms,'
+-                'provider,model_served,understanding_pass_id,result_acceptance_id,identity_projection_version) '
+-                "VALUES(%s,%s,%s,'u1',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,NULL,%s,%s,1)",
++                'provider,model_served,understanding_pass_id,result_acceptance_id,identity_projection_version,created_at) '
++                "VALUES(%s,%s,%s,'u1',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,NULL,%s,%s,1,%s)",
+                 (ids['run_id'],self.tenant,done.pass_handle.card_id,model,version,runs.prompt_hash(done.prompt),
+                  Jsonb(refs),Jsonb(refs),Jsonb(body),getattr(parsed,'confidence',None),meter['tokens_in'],
+                  meter['tokens_out'],meter['tokens_estimated'],meter['latency_ms'],manifest.requested_provider,
+-                 done.pass_handle.pass_id,ids['acceptance_id']))
++                 done.pass_handle.pass_id,ids['acceptance_id'],logical[0]))
+         payload=dict(step='u1',ai_run_id=str(ids['run_id']),model=dict(id=model,version=version),
+             model_requested=model,model_served=None,_actor=dict(type='ai_run',ref=str(ids['run_id'])),
+             identity_projection_version=1,model_observation=ident,result_acceptance_id=str(ids['acceptance_id']))

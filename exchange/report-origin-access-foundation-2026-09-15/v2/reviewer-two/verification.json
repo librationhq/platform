@@ -1,0 +1,37 @@
+{
+  "subject_manifest_sha256": "49fa010fec4dd986d902fece90dc98b458c0325f2f18738da55ff93d48592d58",
+  "report_sha256": "3c447fa2f8c08d5b61bdfbd9bda478495d6fd2cf4dc016fc782f52935ebe30e4",
+  "files": {
+    "REPORT.md": "3c447fa2f8c08d5b61bdfbd9bda478495d6fd2cf4dc016fc782f52935ebe30e4",
+    "probes.py": "bb20c8ff5b5b5867b9b60d6d4c815b73d6ccc857ba38a18c2a8452555dd59b26",
+    "probes-card-delete-control.py": "ae9ef3a6f1e9c7bccccd3311c6f99bc9c31adf4380b560cd4c310e420a800492",
+    "run.py": "a68929048c8ab9b6d19978f23a16072dccb1e4e74cff8666df8e34d843bfa619",
+    "run-card-delete-control.py": "07b4621f1fdd42390ff87913eab10fc7cdac4781f9ba38f6875b287398806458",
+    "verify.py": "d193d0014a44be8215410d2c8b98a28bca2a24a5d0f49f1e306c148a6499ab3c",
+    "source-verification.json": "a008f69dd7ecbda0f71b4ffc826ba6723aef315ada533bd961d1f02ee95d0118",
+    "own-delta.patch.json": "7a78f67580f96047fa2fcc70f57b4229924b8b198dab291d0198d7bcb4d903ef",
+    "v2-only.patch.json": "bb0ef56e0c4c3b759f9b922289a62bb41c74bfd42b36d0c7e6585af2f000f584",
+    "pg01/pg.txt": "acc668d7738ce1623df8af39060b31fac8b7bc5381b678ef75e0b3f44c79e198",
+    "pg01/summary.json": "dd7838dae48dd406d06a9254c2d304c94213862478016b9af3dba9980268ecfb",
+    "pg01/inputs.json": "a3e49630d8aab46f947b640c18fa5846c8bbd8e8acc9bdbf37619a54e1367ccc",
+    "pg01/runtime-sources.json": "a97e8572f667b8f904405db9f98ba39514f5bfeb7831e1c0954412f40c8bb8e0",
+    "pg02/pg.txt": "6097761d6a78f91e92ca8c51f23f56698736efc1445208a98a50876e30d020ed",
+    "pg02/summary.json": "7d7c91a0bc70ffabf780cd5a7a5780ec7485d80cdece9461d291f392b5f50f9c",
+    "pg02/inputs.json": "56adce7854d51190c6973232c0624aebbd71b16d8e77c459fe833c42f85225ca",
+    "pg02/runtime-sources.json": "a97e8572f667b8f904405db9f98ba39514f5bfeb7831e1c0954412f40c8bb8e0"
+  },
+  "subject_prior_evidence_and_review_unchanged": true,
+  "pg01": {
+    "methods": 5,
+    "passes": 4,
+    "assertion_failures": 0,
+    "reviewer_fixture_errors": 1
+  },
+  "pg02": {
+    "corrected_control_methods": 1,
+    "passes": 1,
+    "failures": 0,
+    "errors": 0
+  },
+  "verdict": "Bounded ancestry cure approved; known narrow-owner installation failure and full authorization/current migration limits retained."
+}

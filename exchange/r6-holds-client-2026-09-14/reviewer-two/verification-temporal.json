@@ -1,0 +1,29 @@
+{
+  "controlling_verdict": "NOT SAFE TO LAND",
+  "finding": "P2 retained review/proposal state has no explicit temporal context",
+  "subject": {
+    "own_patch": "f2d88e169cfafe6ecacbd2e871b32c1181c8ea4ad5bc1aa11f04730c588d5476",
+    "cumulative_patch": "6d01d0cd8d2bba3063bec480e127427d43cd60e332faa98550123eee41e28d47",
+    "manifest": "920179e9ac3b3e06a45e015c14c39957cb483668ee90514e689663eb2a6d707c"
+  },
+  "artifacts": {
+    "independent-review.md": "1d96c3b5630e22a1948078c553fce16f251c2e0447d70e3771b9922769119dac",
+    "verification.json": "53fe49fcd8f290ee25211f4e64c47450a8e95a9c7a32c9c7e7f689ce9a56985d",
+    "independent-review-supplement-temporal.md": "07977cd04921bcbca0a318fce47aeb38532aaa54465300c6e4f6d9af0ffcd1eb",
+    "temporal-copy.test.tsx": "2749ab9a0cd9f0ea6f9e0e8d39c80cd75d531bda7041cbf7f2fc0fcb1c799046",
+    "temporal-copy-tests.txt": "aaf6762cddee7d48612374ac6336799f3ebdcc03f49277944965755c01cae6dc",
+    "temporal-vitest.config.mjs": "cec63bdb84d77b2135ab3ac1d35e4cab1aac690ae2d9f2114c4998cc0a8736fa",
+    "strict-ts-with-temporal-probes.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "post-run-source-verification.json": "ea0b2c2c93bc08d585124a11bbfa5110fb42c676d5a7af14c140f88f94e51a0a"
+  },
+  "temporal_tests": {
+    "exit": 1,
+    "failed": 2,
+    "passed": 0
+  },
+  "strict_typescript": {
+    "exit": 0,
+    "diagnostics": 0
+  },
+  "command": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node web/node_modules/vitest/vitest.mjs run --config exchange/r6-holds-client-2026-09-14/reviewer-two/temporal-vitest.config.mjs --configLoader runner temporal-copy.test.tsx"
+}

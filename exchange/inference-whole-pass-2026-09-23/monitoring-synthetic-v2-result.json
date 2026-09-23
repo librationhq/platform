@@ -1,0 +1,292 @@
+{
+  "adapter_sha256": "911220bcb86ed73b1d5c20dc5da61332a87c6c13da80d290f1ddd76978c9910f",
+  "cases": [
+    {
+      "mode": "nested",
+      "new_thread": false,
+      "bodies": [
+        "synthetic-body-entered"
+      ],
+      "blocked_same_exception": [],
+      "observations": [
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          "synthetic-existing-receipt",
+          "synthetic-existing-receipt"
+        ]
+      ],
+      "failures": [],
+      "monitor": {
+        "errors": [],
+        "events": {
+          "start": 1,
+          "return": 1
+        },
+        "fixture_sessions": 1,
+        "fixture_sessions_closed": 1,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "nested_callback_calls_are_monitored": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-selective"
+        },
+        "cleanup": {
+          "intact_through_cleanup": true,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": true
+    },
+    {
+      "mode": "nested",
+      "new_thread": true,
+      "bodies": [
+        "synthetic-body-entered"
+      ],
+      "blocked_same_exception": [],
+      "observations": [
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          "synthetic-existing-receipt",
+          "synthetic-existing-receipt"
+        ]
+      ],
+      "failures": [],
+      "monitor": {
+        "errors": [],
+        "events": {
+          "start": 1,
+          "return": 1
+        },
+        "fixture_sessions": 1,
+        "fixture_sessions_closed": 1,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "nested_callback_calls_are_monitored": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-selective"
+        },
+        "cleanup": {
+          "intact_through_cleanup": true,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": true
+    },
+    {
+      "mode": "ordinary",
+      "new_thread": false,
+      "bodies": [],
+      "blocked_same_exception": [
+        true,
+        true
+      ],
+      "observations": [],
+      "failures": [],
+      "monitor": {
+        "errors": [
+          "SystemExit",
+          "SystemExit",
+          "RuntimeError"
+        ],
+        "events": {
+          "start": 2
+        },
+        "fixture_sessions": 0,
+        "fixture_sessions_closed": 0,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "nested_callback_calls_are_monitored": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-selective"
+        },
+        "cleanup": {
+          "intact_through_cleanup": false,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": false
+    },
+    {
+      "mode": "ordinary",
+      "new_thread": true,
+      "bodies": [],
+      "blocked_same_exception": [
+        true,
+        true
+      ],
+      "observations": [],
+      "failures": [],
+      "monitor": {
+        "errors": [
+          "SystemExit",
+          "SystemExit",
+          "RuntimeError"
+        ],
+        "events": {
+          "start": 2
+        },
+        "fixture_sessions": 0,
+        "fixture_sessions_closed": 0,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "nested_callback_calls_are_monitored": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-selective"
+        },
+        "cleanup": {
+          "intact_through_cleanup": false,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": false
+    },
+    {
+      "mode": "returns",
+      "new_thread": false,
+      "bodies": [],
+      "blocked_same_exception": [],
+      "observations": [
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          "synthetic-existing-receipt",
+          "synthetic-existing-receipt"
+        ],
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          null,
+          "synthetic-existing-receipt"
+        ]
+      ],
+      "failures": [],
+      "monitor": {
+        "errors": [],
+        "events": {
+          "start": 2,
+          "return": 1,
+          "unwind": 1
+        },
+        "fixture_sessions": 1,
+        "fixture_sessions_closed": 1,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "nested_callback_calls_are_monitored": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-selective"
+        },
+        "cleanup": {
+          "intact_through_cleanup": true,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": true
+    },
+    {
+      "mode": "returns",
+      "new_thread": true,
+      "bodies": [],
+      "blocked_same_exception": [],
+      "observations": [
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          "synthetic-existing-receipt",
+          "synthetic-existing-receipt"
+        ],
+        [
+          "call",
+          null,
+          null
+        ],
+        [
+          "return",
+          null,
+          "synthetic-existing-receipt"
+        ]
+      ],
+      "failures": [],
+      "monitor": {
+        "errors": [],
+        "events": {
+          "start": 2,
+          "return": 1,
+          "unwind": 1
+        },
+        "fixture_sessions": 1,
+        "fixture_sessions_closed": 1,
+        "exception_events_are_global": true,
+        "product_control_equivalence": false,
+        "nested_callback_calls_are_monitored": false,
+        "guard_union_count": 1,
+        "observation_union_count": 1,
+        "tool_names": {
+          "3": "libration-fictional-selective"
+        },
+        "cleanup": {
+          "intact_through_cleanup": true,
+          "owned_tools_free": true,
+          "global_masks_zero": true,
+          "local_masks_zero": true,
+          "fixture_inactive": true
+        }
+      },
+      "close_qualified": true
+    }
+  ],
+  "original_profile_nested": {
+    "bodies": [
+      "synthetic-body-entered"
+    ],
+    "blocked": []
+  },
+  "product_modules_executed": false
+}

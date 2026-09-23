@@ -1,0 +1,32 @@
+{
+  "cumulative": {
+    "path": "candidate.patch",
+    "sha256": "953533e663481f4ed5dabb1e106c3904f0e404e8971a8f7b604d17136f944253",
+    "changed_paths": [
+      "web/src/console/CaseRoom.tsx",
+      "web/src/console/noticeReview.ts",
+      "web/src/console/CaseRoom.test.tsx",
+      "web/src/console/ApprovalReview.test.tsx",
+      "web/src/console/NoticeActions.test.tsx",
+      "web/src/console/noticeReview.test.tsx",
+      "web/src/console/noticeReview.fixtures.ts"
+    ],
+    "reconstructed_equal": true
+  },
+  "narrow": {
+    "path": "notice-v4-only.patch",
+    "sha256": "b0de24db03ccee6002d12141551843691dbedf158dbb9f23e00950460ed72d45",
+    "changed_paths": [
+      "web/src/console/CaseRoom.tsx",
+      "web/src/console/noticeReview.ts",
+      "web/src/console/NoticeActions.test.tsx",
+      "web/src/console/noticeReview.test.tsx",
+      "web/src/console/noticeReview.fixtures.ts"
+    ],
+    "reconstructed_equal": true
+  },
+  "manifest_sha256": "83164a38b121e60ba8abe07aeb60fcaf7ee2c64a172fec168589c3729f6671aa",
+  "tests": 182,
+  "copied_review_probes": 17,
+  "originals_equal": 21
+}

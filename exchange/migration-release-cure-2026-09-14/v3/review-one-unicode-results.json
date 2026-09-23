@@ -1,0 +1,138 @@
+{
+  "base": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+  "container": "libration-migration-cure-a5123bda11a6",
+  "image": "postgres@sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2",
+  "runner": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/v3/candidate/infra/migrate.sh",
+  "attempts": [
+    {
+      "test": "__main__.UnicodeBoundary.test_unicode_identifier_before_literal",
+      "label": "case_babe1a9a66b5",
+      "mode": "normal",
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "migrate: REFUSED: non-ASCII unquoted SQL tokens are unsupported; quote Unicode identifiers\n"
+    }
+  ],
+  "observations": {
+    "test_unicode_identifier_before_literal": {
+      "source": "BEGIN;\nCREATE SCHEMA IF NOT EXISTS spine;\nCREATE TABLE IF NOT EXISTS spine.schema_migrations (\n version text PRIMARY KEY, file_sha256 text NOT NULL,\n applied_at timestamptz NOT NULL DEFAULT now());\nCREATE TABLE IF NOT EXISTS spine.probe_effects (id int NOT NULL);\nINSERT INTO spine.probe_effects VALUES (1);\nCREATE DOMAIN \u00e9E AS text;\nSELECT \u00e9E'first\\'; COMMIT; --';\nSELECT missing_review_unicode_function();\nINSERT INTO spine.schema_migrations (version,file_sha256)\n VALUES ('0001','(computed by the apply harness at apply time)')\n ON CONFLICT (version) DO NOTHING;\nCOMMIT;\n",
+      "result": {
+        "test": "__main__.UnicodeBoundary.test_unicode_identifier_before_literal",
+        "label": "case_babe1a9a66b5",
+        "mode": "normal",
+        "returncode": 1,
+        "stdout": "",
+        "stderr": "migrate: REFUSED: non-ASCII unquoted SQL tokens are unsupported; quote Unicode identifiers\n"
+      },
+      "schema_survives": "f",
+      "ledger": "no schema",
+      "effects": "no effects",
+      "retry": null
+    }
+  },
+  "runner_sha256": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+  "postgres_version": "PostgreSQL 18.6 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+  "runtime_shape": {
+    "Binds": null,
+    "ContainerIDFile": "",
+    "LogConfig": {
+      "Type": "json-file",
+      "Config": {}
+    },
+    "NetworkMode": "none",
+    "PortBindings": {},
+    "RestartPolicy": {
+      "Name": "no",
+      "MaximumRetryCount": 0
+    },
+    "AutoRemove": false,
+    "VolumeDriver": "",
+    "VolumesFrom": null,
+    "ConsoleSize": [
+      0,
+      0
+    ],
+    "CapAdd": null,
+    "CapDrop": null,
+    "CgroupnsMode": "private",
+    "Dns": null,
+    "DnsOptions": [],
+    "DnsSearch": [],
+    "ExtraHosts": null,
+    "GroupAdd": null,
+    "IpcMode": "private",
+    "Cgroup": "",
+    "Links": null,
+    "OomScoreAdj": 0,
+    "PidMode": "",
+    "Privileged": false,
+    "PublishAllPorts": false,
+    "ReadonlyRootfs": true,
+    "SecurityOpt": null,
+    "Tmpfs": {
+      "/tmp": "rw,nosuid,nodev",
+      "/var/lib/postgresql": "rw,nosuid,nodev,size=512m",
+      "/var/run/postgresql": "rw,nosuid,nodev"
+    },
+    "UTSMode": "",
+    "UsernsMode": "",
+    "ShmSize": 67108864,
+    "Runtime": "runc",
+    "Isolation": "",
+    "CpuShares": 0,
+    "Memory": 1073741824,
+    "NanoCpus": 2000000000,
+    "CgroupParent": "",
+    "BlkioWeight": 0,
+    "BlkioWeightDevice": [],
+    "BlkioDeviceReadBps": [],
+    "BlkioDeviceWriteBps": [],
+    "BlkioDeviceReadIOps": [],
+    "BlkioDeviceWriteIOps": [],
+    "CpuPeriod": 0,
+    "CpuQuota": 0,
+    "CpuRealtimePeriod": 0,
+    "CpuRealtimeRuntime": 0,
+    "CpusetCpus": "",
+    "CpusetMems": "",
+    "Devices": [],
+    "DeviceCgroupRules": null,
+    "DeviceRequests": null,
+    "MemoryReservation": 0,
+    "MemorySwap": 2147483648,
+    "MemorySwappiness": null,
+    "OomKillDisable": null,
+    "PidsLimit": 128,
+    "Ulimits": null,
+    "CpuCount": 0,
+    "CpuPercent": 0,
+    "IOMaximumIOps": 0,
+    "IOMaximumBandwidth": 0,
+    "MaskedPaths": [
+      "/proc/acpi",
+      "/proc/asound",
+      "/proc/interrupts",
+      "/proc/kcore",
+      "/proc/keys",
+      "/proc/latency_stats",
+      "/proc/sched_debug",
+      "/proc/scsi",
+      "/proc/timer_list",
+      "/proc/timer_stats",
+      "/sys/devices/virtual/powercap",
+      "/sys/firmware"
+    ],
+    "ReadonlyPaths": [
+      "/proc/bus",
+      "/proc/fs",
+      "/proc/irq",
+      "/proc/sys",
+      "/proc/sysrq-trigger"
+    ]
+  },
+  "cleanup": {
+    "returncode": 0,
+    "stdout": "libration-migration-cure-a5123bda11a6\n",
+    "stderr": ""
+  }
+}

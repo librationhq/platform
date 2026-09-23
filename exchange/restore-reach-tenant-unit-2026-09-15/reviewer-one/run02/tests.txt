@@ -1,0 +1,15 @@
+test_event_literal_fk_wait_requires_current_session (probes02.IndependentRestoreReach.test_event_literal_fk_wait_requires_current_session) ... 
+  test_event_literal_fk_wait_requires_current_session (probes02.IndependentRestoreReach.test_event_literal_fk_wait_requires_current_session) (expire=True) ... FAIL
+
+======================================================================
+FAIL: test_event_literal_fk_wait_requires_current_session (probes02.IndependentRestoreReach.test_event_literal_fk_wait_requires_current_session) (expire=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/reviewer-one/probes02.py", line 97, in test_event_literal_fk_wait_requires_current_session
+    self.assertEqual(response.status_code, 401 if expire else 200, response.text)
+AssertionError: 200 != 401 : {"task_id":"75629177-0d64-4842-9a62-c85ff8056109","notice_id":"96f16341-476e-448e-bde7-32b16bfbe947","member_ref":"review-46ee027456ee490a84b91a76be39645e","reason":"unreached_timeout","high_need":true,"resolved_by":"dean-rivera","resolved_at":"2026-09-15T06:24:50.721888+00:00"}
+
+----------------------------------------------------------------------
+Ran 1 test in 16.507s
+
+FAILED (failures=1)

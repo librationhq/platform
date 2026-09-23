@@ -1,0 +1,14 @@
+{
+  "prepare-review.py": "722c267775d3a55333b836ed546e072846383b6fb438880007824040955362e3",
+  "source-verification.json": "345a73d2730a133665bb3e271bd20fff46f8e32fa2586e3ce153fe8285f9d309",
+  "run.py": "f523745d9fd5c779d42c6679f01e2ccaf2c8adacf0bffebd392b3395374b10da",
+  "probes.py": "b014a44706c574f25d272f5dd2260807fa728281075d2bf8f67655ea0a8f17e6",
+  "probe-results.txt": "6eebaab164d41d4dd89dae38a5af4bbdfd180fcb85f0a408edc0f2d3fb626cac",
+  "observations.json": "036e8ab1b11560c4e9fa2fdcbe7b19d0eded990751c09eb9560766666ee61dff",
+  "run-uppercase.py": "10428cbb40940f1a3d066d36ce32a9d1bb30bddf4bcd019d2976f4fe32e68258",
+  "uppercase-probe.py": "87cf1fc134fad9337b0865709b78d1d8147adbb3790445f7d102286c61f5565b",
+  "uppercase-results.txt": "e1d28cb33f8e99ce0d77bcb91056d85215bd8df25c571f01736584339809c391",
+  "uppercase-observation.json": "1dde46cef930f270e1b480d4af4a10a2f875f423df99464781fa4329ca029ad7",
+  "CONTRACT.md": "b374c5f3ea885c7560a680b9866651ecfb27e644e079f6dd567a6746f1165aab",
+  "POSTURE_FINDING.md": "577e9c3d1e06618bbe236fe19fcfb2731fbe4707bafbcb42b0c931d4e5ac6cb4"
+}

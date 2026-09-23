@@ -1,0 +1,35 @@
+{
+  "baseline": false,
+  "selected": [
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_association_requires_actual_pending_actor_and_tenant",
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_atomic_handoff_seals_actual_original_and_allows_raw_cleanup",
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_deleted_pending_identity_cannot_be_inserted_or_updated_back",
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_metadata_cannot_be_rebound_removed_or_truncated_even_in_replica_mode",
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_old_repeatable_read_cannot_reinsert_deleted_operation_identity",
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_old_repeatable_read_cannot_rewrite_newly_bound_input",
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_operation_and_stage_rollback_together",
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_pending_original_payload_and_subject_cannot_move",
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_quarantine_transfer_remains_exact_then_redaction_is_unavailable",
+    "packages.spine.tests.test_correction_operations.CorrectionOperations.test_supported_handoff_wait_keeps_original_input_until_fold",
+    "packages.spine.tests.test_correction_operations.CorrectionOperationSource.test_actual_current_source_relation_can_be_captured",
+    "packages.spine.tests.test_correction_operations.CorrectionOperationSource.test_source_notice_must_match_actual_staged_reference",
+    "packages.spine.tests.test_correction_operations.CorrectionOperationSource.test_uncaptured_named_source_and_no_harmed_people_remain_recordable"
+  ],
+  "run": 13,
+  "failures": 2,
+  "errors": 1,
+  "seconds": 36.29063487495296,
+  "container": "spine-intake-test-pg-4318",
+  "label": "correction-issuance-workflow-2026-09-15-4318",
+  "events": [
+    "absence, loopback port and immutable local image verified",
+    "created spine-intake-test-pg-4318",
+    "label-checked container and volume removal",
+    "created spine-intake-test-pg-4318",
+    "label-checked container and volume removal"
+  ],
+  "container_absent": true,
+  "all_inputs_unchanged": true,
+  "runtime_python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "limits": "Fictional actual PG; no HTTP/access grant/provider/exported-proof qualification."
+}

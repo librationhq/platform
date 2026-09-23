@@ -1,0 +1,5 @@
+• vision pin: ✓ intact
+• contract pin: ✓ intact
+• floors pin: ✓ intact
+• §22 seal: ✓ intact (5 blocks)
+• canonical set: ✓ all present

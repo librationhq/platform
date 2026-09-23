@@ -1,0 +1,36 @@
+{
+  "subject_manifest_sha256": "1de9a6f99dadc9490f310e51b285aec70b6e4defb4dd7db2ef18edc8f6a8d1e3",
+  "report_sha256": "da0bf3b688dc547eaff5165a5dc917589f30e021a90c4b47fdd2edeba360b77a",
+  "files": {
+    "REPORT.md": "da0bf3b688dc547eaff5165a5dc917589f30e021a90c4b47fdd2edeba360b77a",
+    "verify.py": "ea827ea5c36d1443e3255bc21085cc31f8e0b4b8c83bbc47156b0cdc670d0c7e",
+    "source-check.json": "f4e8f006c96803cc1f3f6ab018cad52a44d28dfa723788ac46fb80f73caf82a0",
+    "probes.py": "08070b9b20bbf70d8f74de7a5dfdc7455ec9d5714102705415c934a72d029e3a",
+    "run.py": "cd21fd87a1ad15ef9cc2c588dc67e0262caa70e0af37708816b869ad63af8417",
+    "pg01/pg.txt": "106a688bba512a4e83b818b57c47d5cd6fe2f2ff0abacfefceba05abc98013ba",
+    "pg01/summary.json": "cd21b2e02292d9cbb7f8f0a387bc58b19914d756277a95f950a546ce0ef25efc",
+    "pg01/inputs.json": "e47e4eabe3ea533658784d517a97533c405c00a38920d3f4b89af023fe7843ce",
+    "pg01/runtime-sources.json": "e23f5ecf71cf1cb531ced21806199134b081f4a7b4d04cc6eae4b643ad04b349",
+    "pg01/historical-aliases.json": "9033810b3f7d2658541adbe5982b56bc20400c23c537d5b5111543fe973ec62e",
+    "baseline01/pg.txt": "09e93baa61babe99beb05cb3012b2ae8fd7d467d859c4f7fd90e06a10d76a07f",
+    "baseline01/summary.json": "6d115fb453d30ed962d83d3e9c631e1685c6a7d9bc72266bbabcb36e4d2f79fb",
+    "baseline01/inputs.json": "f341a24f2c2c836d9737ba7c64de15e21ce585b55dc016b77e214f52f637e4c2",
+    "baseline01/runtime-sources.json": "bc532dc7bcf502b94b56c6bd6bd3523ec727839e30759f531df6de13c4d0f2f1",
+    "baseline01/historical-aliases.json": "9033810b3f7d2658541adbe5982b56bc20400c23c537d5b5111543fe973ec62e",
+    "pg01/0129_correction_operations_keep_their_input.sql": "75db585aefb4b7f272bbb2fa0214d09210c9fd0a5f5ce43510e3e0b7f4c19cbc"
+  },
+  "subject_and_prior_evidence_unchanged": true,
+  "pg_successor": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "inputs": 272
+  },
+  "pg_predecessor": {
+    "run": 2,
+    "expected_failures": 2,
+    "errors": 0,
+    "inputs": 271
+  },
+  "verdict": "Bounded approval of exact storage cure, not full workflow/HTTP/current migration/landing."
+}

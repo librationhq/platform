@@ -1,0 +1,137 @@
+{
+  "tenant_id": "00000000-0000-4000-8000-0000000000FA",
+  "card_id": "a710cc8f-8193-4697-9f99-d41230faff05",
+  "notice_id": "ecf92900-4fea-420d-b73b-113014c7d7fb",
+  "task_id": "00d81e24-78c9-4df7-b51c-b0b2be7c223a",
+  "other_task_id": "0b0a65a8-ae37-4182-8200-f0269f315e9c",
+  "card_state": [
+    "triaged",
+    "none",
+    false
+  ],
+  "audiences": [
+    [
+      -1,
+      "discharged",
+      "fictional-independent-operator",
+      "Fictional concurrent discharge for focused-read removal."
+    ],
+    [
+      0,
+      "served",
+      null,
+      null
+    ],
+    [
+      1,
+      "discharged",
+      "dean-rivera",
+      "Fictional request with an unknown transport outcome."
+    ]
+  ],
+  "notices": [
+    [
+      "ecf92900-4fea-420d-b73b-113014c7d7fb",
+      "notice_resolved"
+    ]
+  ],
+  "deliveries": [
+    [
+      "5171f492-f9a3-47d6-91f2-0568ea60e14b",
+      "endpoint_suppressed",
+      "notice resolved: never sent \u2014 Fictional notice ending after review."
+    ],
+    [
+      "e3c8f4f1-7d48-4859-9afb-72816394c37f",
+      "sending",
+      null
+    ]
+  ],
+  "tasks": [
+    [
+      "00d81e24-78c9-4df7-b51c-b0b2be7c223a",
+      "waiting_card",
+      "dean-rivera",
+      "Fictional retained task reason.\nThe problem remains open.",
+      "2026-09-14 19:34:45.968841+00:00"
+    ],
+    [
+      "0b0a65a8-ae37-4182-8200-f0269f315e9c",
+      "approval_waiting",
+      "dean-rivera",
+      "Fictional separately recorded review of the other clock.",
+      "2026-09-14 19:34:04.070164+00:00"
+    ]
+  ],
+  "stages": [
+    [
+      "9f5ea971-fc54-4c14-9480-0fb3146fe6aa",
+      "protect.obligation_discharged",
+      {
+        "_actor": {
+          "ref": "fictional-independent-operator",
+          "type": "human"
+        },
+        "reason": "Fictional concurrent discharge for focused-read removal.",
+        "ratified_by": "fictional-independent-operator",
+        "audience_ref": "-1"
+      },
+      "2026-09-14 19:33:25.965959+00:00"
+    ],
+    [
+      "c7e8db1a-643e-4add-8b10-2dabdb7d0855",
+      "protect.obligation_discharged",
+      {
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "reason": "Fictional request with an unknown transport outcome.",
+        "ratified_by": "dean-rivera",
+        "audience_ref": "1"
+      },
+      "2026-09-14 19:33:40.308668+00:00"
+    ],
+    [
+      "7383b83f-0edf-401d-b728-80db44943914",
+      "notice.resolved",
+      {
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "reason": "Fictional notice ending after review.",
+        "actor_ref": "dean-rivera",
+        "notice_id": "ecf92900-4fea-420d-b73b-113014c7d7fb",
+        "held_rows_withdrawn": 1
+      },
+      "2026-09-14 19:34:55.727374+00:00"
+    ],
+    [
+      "ed9d8d3b-1c96-4991-86d1-01c307cbeef4",
+      "delivery.endpoint_suppressed",
+      {
+        "why": "notice_resolved",
+        "_actor": {
+          "ref": "dean-rivera",
+          "type": "human"
+        },
+        "channel": "sms",
+        "notice_id": "ecf92900-4fea-420d-b73b-113014c7d7fb",
+        "member_ref": "fictional-queued"
+      },
+      "2026-09-14 19:34:55.727374+00:00"
+    ]
+  ],
+  "holds": {
+    "card_id": "a710cc8f-8193-4697-9f99-d41230faff05",
+    "overlay": "none",
+    "live_overlays": [
+      "contact_attempted",
+      "engaged"
+    ],
+    "unserved": [],
+    "in_flight": [],
+    "open_tasks": []
+  }
+}

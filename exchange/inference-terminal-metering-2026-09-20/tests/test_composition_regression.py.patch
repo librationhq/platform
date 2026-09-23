@@ -1,0 +1,45 @@
+--- exchange/inference-dispatch-composition-2026-09-19/tests/test_composition.py
++++ exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression.py
+@@ -13,6 +13,8 @@
+ import pass_input_contracts as capture_fixture
+ import dispatch_source_contracts as source_fixture
+ import inference_dispatch_composition as composition
++import inference_terminal_store as terminal_store
++import inference_attempt_store as attempts
+ import qualification_store as registry
+ from packages.spine.understand import pass_basis as basis, prompts, client
+ from packages.spine.understand.contracts import U1Relevance
+@@ -57,7 +59,7 @@
+ class CompositionContracts(source_fixture.DispatchSourceContracts):
+     def setUp(self):
+         super().setUp()
+-        self.calls=[];self.peers=[]
++        self.calls=[];self.peers=[];self.terminal_receipts={}
+         self.addCleanup(self.cleanup_calls)
+         for table in ('inference_attempt_dispatches','inference_attempt_dispatch_phases'):
+             self.assertEqual(self.runner.execute('SELECT relrowsecurity,relforcerowsecurity,'
+@@ -110,7 +112,23 @@
+             manifest=self.configs['u1']['manifest'],attempt_id=case['attempt'],
+             physical_port=HTTP_PORTS[0],physical_tls=False,on_progress=lambda:None)
+         kwargs.update(changes)
+-        return composition.dispatch_fictional_attempt(**kwargs)
++        try:
++            receipt=composition.dispatch_fictional_attempt(**kwargs)
++        except composition.DispatchUncertain as exc:
++            self.terminal_receipts[case['attempt']]=exc.receipt
++            raise
++        self.terminal_receipts[case['attempt']]=receipt
++        return receipt
++
++    def settle(self,identity,facts,*,settlement=None,conn=None):
++        # Actual terminal snapshot from this test's real dispatch, no synthetic facts.
++        receipt=self.terminal_receipts[identity]
++        self.assertEqual((receipt.facts,receipt.settlement_id),(facts,settlement))
++        self.assertIsNotNone(receipt.terminal)
++        def work(c):
++            terminal_store.settle_fictional_terminal(c,snapshot=receipt.terminal)
++            return attempts.read_fictional_attempt(c,tenant_id=self.tenant,attempt_id=identity).settlement
++        return self.owned(conn or self.runner,work)
+ 
+     def answer(self):
+         return dict(campus_relevant=True,emergency_like=False,person_implicating=False,

@@ -1,0 +1,14 @@
+{
+  "infra/migrate.py": {
+    "baseline_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "v3_sha256": "daded664f5474edbd285b13c406d642f372768bc06b98e85156fe07fd70ab27c",
+    "candidate_sha256": "c6d60cbd27f1cf0803e63234be7561b003f0279c1453e0520859fe65331946af"
+  },
+  "infra/migrate.sh": {
+    "baseline_sha256": "051164aa1c4c539529c027b8c02de398fe4ebbafda01287cb5091e92664f9730",
+    "v3_sha256": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+    "candidate_sha256": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c"
+  },
+  "candidate.patch": "7debc12a2f8bb19a4ea430fbfc84b4a750ee78b1c66e0b2902986caed4a9ff65",
+  "v3-to-v4.patch": "387a8cfd2c1be8e88203bcb1eef7b943b457f21e260bfe6a07fbbe90ab2407ce"
+}

@@ -1,0 +1,1433 @@
+--- a/packages/spine/notify/dispatch.py
++++ b/packages/spine/notify/dispatch.py
+@@ -129,11 +129,23 @@
+ What IS buildable now is the epoch, because `0002` already carries its
+ state. **Nothing here sends: there is no provider, and `proceed_to_wire`
+ authorizes a call it does not make.**
++
++2026-09-15 exchange candidate correction to the historical account above:
++The claim-to-wire transaction interpretation in the ATOMICITY paragraph is
++not sustained by the measured process-death schedules. This candidate keeps
++the public idle-autocommit READ COMMITTED door, but owns a separate transaction
++that consumes current authorization together with the complete initial
++recipient work, notice transition and exact event-staging identity. Provider
++calls follow that commit. Expired unexecuted claims now have a regular-worker
++reaper; executed work is never reset by it. The post-entry-commit-to-adapter
++race remains unclosed, as do the full policy-floor/provider/ambiguity/poison
++obligations. These are unfinished engineering, not a change to AC2 or AC10.
+ """
+ from __future__ import annotations
+ 
+ import json
+ import uuid
++from contextlib import contextmanager
+ 
+ import psycopg
+ 
+@@ -238,6 +250,13 @@
+ 
+ 
+ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
++    """Public idle-autocommit READ COMMITTED epoch read."""
++    _assert_connection_contract(conn)
++    return _current_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
++
++
++def _current_epoch(conn, *, tenant_id: str, notice_id: str,
++                   allowed_states=("approved",)) -> dict:
+     """What can be observed of §5.7's epoch, right now.
+ 
+     **THE APPROVAL LEG IS THE ROW *AND* ITS LIVE TOKENS**, because
+@@ -245,7 +264,6 @@
+     this repo is `approval_tokens.revoked_at` — the approval row itself
+     is INSERT-only, so the row alone could never move.
+     """
+-    _assert_connection_contract(conn)
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+         cur.execute(
+@@ -255,7 +273,7 @@
+             # keeps in the fence below. A Python-side compare would put a
+             # process clock in charge of whether a person is reached.
+             "SELECT n.state, n.approval_id, s.graph_release_ref, n.expiry, "
+-            "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired "
++            "       (n.expiry IS NOT NULL AND n.expiry <= clock_timestamp()) AS expired "
+             "FROM spine.notices n "
+             "LEFT JOIN spine.approvals a "
+             "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+@@ -346,7 +364,7 @@
+                 "said is over. A passed clock does not re-open — the "
+                 "lawful moves are a human's withdraw (the console act) or "
+                 "a fresh notice with a fresh signature")
+-        if state != "approved" or approval_id is None:
++        if state not in allowed_states or approval_id is None:
+             # The worker RE-READS rather than trusting the claim: lock 3
+             # is an INDEPENDENT re-verification, and a notice withdrawn
+             # after the claim must not reach the wire because the claim
+@@ -449,6 +467,12 @@
+ 
+ 
+ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
++    """Public read: no caller transaction, live READ COMMITTED authority."""
++    _assert_connection_contract(conn)
++    return _verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
++
++
++def _verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
+     """Q-33 — §5.7 ACROSS THE HOLD. Raises `EpochStale` if the
+     authorization that dispatched this notice no longer stands.
+ 
+@@ -514,13 +538,12 @@
+     # `(999,)`, not None. Without the assertion the cap leg does not
+     # skip; it RUNS AGAINST THE WRONG CAMPUS'S COUNT, full and
+     # valid-looking. The assertion is the only belt.
+-    _assert_connection_contract(conn)
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+         cur.execute(
+             "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id', "
+             "       n.expiry, "
+-            "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired "
++            "       (n.expiry IS NOT NULL AND n.expiry <= clock_timestamp()) AS expired "
+             "FROM spine.notices n "
+             "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+             "  AND a.approval_id = n.approval_id "
+@@ -719,7 +742,7 @@
+     with conn.cursor() as cur:
+         cur.execute(
+             "UPDATE spine.outbox SET state = 'claimed', claimant = %s, "
+-            "claimed_at = now(), lease_expires_at = now() + "
++            "claimed_at = clock_timestamp(), lease_expires_at = clock_timestamp() + "
+             "make_interval(secs => %s), claimed_epoch = %s "
+             "WHERE tenant_id = %s AND outbox_id = %s AND state = 'pending'",
+             (claimant, lease_seconds, json.dumps(epoch), tenant_id,
+@@ -733,6 +756,22 @@
+ 
+ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
+                     claimant: str) -> dict:
++    """Public fence: its fail-closed release survives caller error handling.
++
++    This low-level legacy entry does not materialize delivery work. run_send
++    uses dispatch_preparation instead; neither entry makes a provider call.
++    """
++    _assert_connection_contract(conn)
++    try:
++        return _proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
++                                claimant=claimant)
++    except EpochStale:
++        _release(conn, tenant_id, outbox_id, claimant)
++        raise
++
++
++def _proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
++                     claimant: str, owned=False) -> dict:
+     """Authorize the provider call — **compare-and-proceed INSIDE the
+     claim**, which is the whole of FX-4's cure.
+ 
+@@ -746,7 +785,6 @@
+     this repo, which is exactly why "zero provider calls" is trivially
+     true here and must NOT be reported as AC-2's worker-race leg met.
+     """
+-    _assert_connection_contract(conn)
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+         cur.execute("SELECT payload_ref, claimed_epoch, state, claimant "
+@@ -774,13 +812,12 @@
+     # Recompute. `current_epoch` itself refuses a notice that is no
+     # longer approved, which is the independent re-read.
+     try:
+-        now_epoch = current_epoch(conn, tenant_id=tenant_id,
++        reader = _current_epoch if owned else current_epoch
++        now_epoch = reader(conn, tenant_id=tenant_id,
+                                   notice_id=payload["notice_id"])
+     except EpochStale:
+-        _release(conn, tenant_id, outbox_id, claimant)
+         raise
+     if _canonical(now_epoch) != _canonical(pinned):
+-        _release(conn, tenant_id, outbox_id, claimant)
+         raise EpochStale(
+             f"the authorization epoch moved between claim and wire "
+             f"(approval, freeze, cap or release): outbox {outbox_id!r} "
+@@ -1016,11 +1053,10 @@
+             # "single-claimant leases WITH EXPIRY", and nothing read
+             # `lease_expires_at` — a door claimed with a negative lease,
+             # confirmed it had expired, and reached the wire.
+-            "  AND o.lease_expires_at > now()",
++            "  AND o.lease_expires_at > clock_timestamp()",
+             {"t": tenant_id, "o": outbox_id, "c": claimant,
+              "n": payload["notice_id"]})
+         if cur.rowcount != 1:
+-            _release(conn, tenant_id, outbox_id, claimant)
+             raise EpochStale(
+                 f"outbox {outbox_id!r} failed the compare-and-proceed "
+                 f"INSIDE the claim: the authorization moved at some "
+@@ -1053,3 +1089,93 @@
+             "WHERE tenant_id = %s AND outbox_id = %s AND claimant = %s "
+             "AND state = 'claimed'",
+             (tenant_id, outbox_id, claimant))
++
++
++@contextmanager
++def dispatch_preparation(conn, *, tenant_id: str, outbox_id: str,
++                         claimant: str):
++    """Own consumption + recipient work, with no provider work inside.
++
++    The old header's inference that preparation must follow the wire is
++    superseded here: provider acceptance and its result remain separate,
++    while authorization and durable fan-out commit together. Failure first
++    rolls the whole preparation back, then releases only this live claim in
++    an independent transaction. The public connection contract is unchanged.
++    """
++    from packages.spine.approval_lock import locked_notice
++    from packages.spine.terminal_holds import lock_hold_cards
++    from packages.spine.notify.freeze import lock_correction_freeze
++    _assert_connection_contract(conn)
++    with conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++        cur.execute('SELECT payload_ref FROM spine.outbox WHERE tenant_id=%s '
++                    'AND outbox_id=%s', (tenant_id, outbox_id))
++        row=cur.fetchone()
++        if row is None:
++            raise EpochStale('No dispatch claim is readable in this tenant.')
++        notice_id=_notice_of(row[0], outbox_id)
++    try:
++        with conn.transaction(), locked_notice(conn, tenant_id=tenant_id,
++                                               notice_id=notice_id) as notice:
++            with conn.cursor() as cur:
++                # Existing lineage -> notice ordering, then the claim and
++                # parent commit gate. Never parent -> child lock upgrading.
++                cur.execute('SELECT payload_ref, state, claimant FROM spine.outbox '
++                            'WHERE tenant_id=%s AND outbox_id=%s FOR UPDATE',
++                            (tenant_id, outbox_id))
++                current=cur.fetchone()
++                if (current is None or current[1:] != ('claimed', claimant)
++                        or _notice_of(current[0], outbox_id) != notice_id):
++                    raise EpochStale('The dispatch claim changed before preparation.')
++                lock_hold_cards(cur, tenant_id=tenant_id, card_ids=[notice['card_id']])
++                lock_correction_freeze(cur, tenant_id)
++            epoch=_proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
++                                   claimant=claimant, owned=True)
++            yield notice_id
++            # Work may have taken time after the first fence. This read uses
++            # a fresh READ COMMITTED snapshot and database wall clock after
++            # all preparation waits, including row/trigger locks.
++            fresh=_current_epoch(conn, tenant_id=tenant_id, notice_id=notice_id,
++                                 allowed_states=('dispatching',))
++            if _canonical(fresh) != _canonical(epoch):
++                raise EpochStale('Dispatch authority changed during preparation.')
++            with conn.cursor() as cur:
++                cur.execute('SELECT lease_expires_at > clock_timestamp() FROM spine.outbox '
++                            "WHERE tenant_id=%s AND outbox_id=%s AND state='executed' "
++                            'AND claimant=%s', (tenant_id, outbox_id, claimant))
++                live=cur.fetchone()
++                if live is None or not live[0]:
++                    raise EpochStale('The dispatch lease expired during preparation.')
++    except Exception:
++        # Only after the owned transaction/savepoint has rolled back. An
++        # executed row is never reset, and an old claimant cannot free a new
++        # run_send attempt (each attempt has its own claimant identifier).
++        _release(conn, tenant_id, outbox_id, claimant)
++        raise
++
++
++def recover_expired_claims(conn, *, tenant_id: str, limit: int = 100) -> int:
++    """Bounded single-winner recovery of unconsumed notice claims only.
++
++    A live preparation holds the row, so SKIP LOCKED never steals it. An
++    expired dead process leaves a claimed row which returns to ordinary
++    authorization validation. Existing executed history is never rewritten.
++    """
++    _assert_connection_contract(conn)
++    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
++        raise ValueError('Recovery batch size must be a positive integer.')
++    with conn.transaction(), conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++        cur.execute("SELECT outbox_id FROM spine.outbox WHERE tenant_id=%s "
++                    "AND side_effect_type='notice.dispatch' AND state='claimed' "
++                    "AND lease_expires_at <= clock_timestamp() "
++                    "ORDER BY lease_expires_at,outbox_id FOR UPDATE SKIP LOCKED LIMIT %s",
++                    (tenant_id,limit))
++        ids=[r[0] for r in cur.fetchall()]
++        if not ids:
++            return 0
++        cur.execute("UPDATE spine.outbox SET state='pending',claimant=NULL,claimed_at=NULL,"
++                    "lease_expires_at=NULL,claimed_epoch=NULL,attempt_count=attempt_count+1 "
++                    "WHERE tenant_id=%s AND outbox_id=ANY(%s) AND state='claimed' "
++                    "AND lease_expires_at <= clock_timestamp()", (tenant_id,ids))
++        return cur.rowcount
+--- a/packages/spine/notify/send.py
++++ b/packages/spine/notify/send.py
+@@ -104,12 +104,27 @@
+ makes `outcome_ambiguous` TERMINAL — that worker will need its own
+ declared L6 widening, and this sentence exists so the next hand meets the
+ constraint before the design.
++
++2026-09-15 exchange candidate correction to the historical claims above:
++Step 1 is no longer untouched. Initial authorization consumption and all
++recipient work commit together before any provider call; an expired claimed
++attempt may be reclaimed, while executed work continues using its original
++delivery identities. Regular-worker continuation now covers activation after
++completed attempts, and an unresolved sending row keeps dispatching open.
++The shared exact fold receipt can acknowledge the initial handoff only after
++its own notice event is sealed and no queued/sending/ambiguous work remains.
++Acknowledged does not mean reached, read, or protective duty completed; later
++callbacks remain independent. The earlier ALL RECOVERABLE claim is false for
++provider ambiguity and legacy orphaned work. Fresh checks after row waits
++reduce stale entry but DO NOT close the commit-to-adapter revocation race.
++Full AC2/AC10 and the actual provider/retry/operator recovery remain owed.
+ """
+ from __future__ import annotations
+ from packages.spine.correction_origin import FORMAT as CORRECTION_FORMAT, artifact_origin
+ 
+ import json
+ import os
++import uuid
+ from datetime import datetime, timezone
+ 
+ from packages.spine.notify.cascade import plan_channels
+@@ -119,7 +134,8 @@
+ # a second thing that can drift from what the approver actually signed.
+ from packages.spine.notify.compose import artifact_hash
+ from packages.spine.notify.dispatch import (
+-    EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch)
++    EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch,
++    dispatch_preparation, _assert_connection_contract, _verify_hold_epoch)
+ from packages.spine.notify.sms import SendAmbiguous, SendRefused
+ from packages.spine.tenancy import assert_session_tenant
+ 
+@@ -151,9 +167,10 @@
+ def _seal(cur, tenant_id, card_id, literal, payload):
+     cur.execute(
+         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+-        "payload) VALUES (%s,%s,%s,%s)",
++        "payload) VALUES (%s,%s,%s,%s) RETURNING staging_id",
+         (tenant_id, card_id, literal,
+          json.dumps({**payload, "_actor": _ACTOR})))
++    return str(cur.fetchone()[0])
+ 
+ 
+ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
+@@ -198,9 +215,9 @@
+                 "detail = COALESCE(%(detail)s, detail), "
+                 "receipt_ref = COALESCE(%(ref)s, receipt_ref), "
+                 "accepted_at = COALESCE(accepted_at, CASE WHEN "
+-                "%(to)s = ANY(%(accept)s) THEN now() END), "
++                "%(to)s = ANY(%(accept)s) THEN clock_timestamp() END), "
+                 "attempt_count = attempt_count + CASE WHEN "
+-                "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = now() "
++                "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = clock_timestamp() "
+                 "WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
+                 "AND state = %(expect)s" + freeze_legs,
+                 {"to": to, "detail": detail, "ref": provider_ref,
+@@ -486,189 +503,206 @@
+     multiplicity, where the old subtraction went NEGATIVE the moment one
+     person carried two rows; `withdrawn` is the subset withheld by the
+     member's own revocation."""
++    # A reused worker label must not let an expired attempt release or
++    # consume a later attempt that happens to run in the same process.
++    claimant = f"{claimant}/{uuid.uuid4()}"
+     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                    claimant=claimant, lease_seconds=60)
+-    proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+-                    claimant=claimant)
+-
+-    with conn.cursor() as cur:
+-        assert_session_tenant(cur, tenant_id)
+-        cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
+-                    "tenant_id = %s AND outbox_id = %s",
+-                    (tenant_id, outbox_id))
+-        notice_id = cur.fetchone()[0]["notice_id"]
+-        cur.execute(
+-            "SELECT n.card_id, s.inclusion_traces, n.urgency, "
+-            "       n.safety_adjacent, n.harm_correction "
+-            "FROM spine.notices n "
+-            "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+-            "JOIN spine.impact_snapshots s "
+-            # census R4: the approvals join above is held by a composite
+-            # FK (0006); this one was not — the tenant leg is the belt
+-            # that FK would be.
+-            "  ON s.tenant_id = n.tenant_id "
+-            "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+-            "WHERE n.tenant_id = %s AND n.notice_id = %s",
+-            (tenant_id, notice_id))
+-        row = cur.fetchone()
+-        if row is None:
+-            raise ValueError(
+-                f"notice {notice_id!r} has no approved signed snapshot — "
+-                "the fence should have refused this; refusing to send to "
+-                "an audience nobody signed")
+-        card_id, traces, urgency, safety_adjacent, harm_correction = row
+-        card_id = str(card_id)
+-        # THE SIGNED AUDIENCE, through the shield: the two reads and the
+-        # law beside them live in `_signed_audience` now (arc 5b), because
+-        # the drive derives the same withdrawn set from the same sealed
+-        # traces, and one law spelled twice is one edit from drifting.
+-        signed_people, members, withdrawn = _signed_audience(
+-            cur, tenant_id=tenant_id, traces=traces)
+-        # THE COUNT BELT, over the SIGNED set: every person the human
+-        # signed for is accounted for — messaged or recorded-withheld. A
+-        # resolution that names fewer than the snapshot sealed is someone
+-        # being silently dropped, and the send REFUSES.
+-        if len(signed_people) != len(traces):
+-            raise ValueError(
+-                f"the signed snapshot sealed {len(traces)} people and the "
+-                f"shield join resolved {len(signed_people)} — refusing to "
+-                "send an audience that does not match what the approver "
+-                "signed")
+-        # **THE PLAN: policy rows (slates G/H, ratified 2026-08-07) +
+-        # the campus's own clock (Q-31) + the notice's class (0075) →
+-        # when each channel may fire.** Nothing here is defaulted: a
+-        # missing policy row is a broken schema and fails loud on the
+-        # KeyError, never quiet on a fallback number.
+-        channels = ["sms"] + (["email"] if email_adapter is not None
+-                              else [])
+-        cur.execute("SELECT policy_key, value FROM spine.send_policy "
+-                    "WHERE policy_key IN ('fallback_cascade_window',"
+-                    "'quiet_hours')")
+-        policy = dict(cur.fetchall())
+-        cur.execute("SELECT timezone FROM spine.tenants WHERE "
+-                    "tenant_id = %s", (tenant_id,))
+-        tenant_tz = cur.fetchone()[0]
+-        # THE EMERGENCY CARVE-OUT'S BAND (Q-38), R1's VETO on it, and the
+-        # 0086 law that the class comes OFF THE NOTICE ROW all live in
+-        # `_consent_why` now — with the paragraphs that used to stand
+-        # here — because the drive asks the same question again (D-24 /
+-        # F-22) and one law spelled twice is one edit from drifting.
+-        # `plan_channels` reads the same row-classing: `harm_correction`
+-        # is passed so the confession is never held and never staggered.
+-        plan = {pl.channel: pl for pl in plan_channels(
+-            urgency=urgency, safety_adjacent=safety_adjacent,
+-            harm_correction=harm_correction,
+-            channels=channels, tenant_timezone=tenant_tz,
+-            quiet_hours=policy["quiet_hours"],
+-            cascade_window_minutes=int(
+-                policy["fallback_cascade_window"]["minutes"]),
+-            now=datetime.now(timezone.utc))}
+-        if any(pl.refused for pl in plan.values()):
+-            # **Q-31'S RUNTIME BACKSTOP, LOUD ON PURPOSE.** The founder
+-            # ruled the campus clock an ACTIVATION constraint, so a live
+-            # tenant without one is an impossible state — and an
+-            # impossible state gets a refusal that names itself, never a
+-            # guessed clock. Only a notice that WOULD have been held can
+-            # land here (urgent never consults the window), so no
+-            # emergency is ever blocked. Nothing has been minted and the
+-            # notice has not moved: after a human sets the clock,
+-            # re-dispatch goes through the FENCE with a fresh outbox
+-            # item, never around it.
+-            raise ValueError(
+-                "this campus has no configured timezone, so the ratified "
+-                "quiet-hours window cannot be evaluated (Q-31 — the clock "
+-                "is an activation constraint): refusing to send a "
+-                f"holdable notice on a guessed clock. Refused: "
+-                f"{sorted(ch for ch, pl in plan.items() if pl.refused)}")
+-        # THE CONSENT DECISION, per (person, channel), from the live
+-        # contact belief and the live endpoint suppression — the mint's
+-        # reads, spelled in `_consent_why` and nowhere else.
+-        consent = _consent_why(
+-            cur, tenant_id=tenant_id,
+-            legs=[(m, ch, None) for m in members + withdrawn
+-                  for ch in channels],
+-            urgency=urgency, safety_adjacent=safety_adjacent,
+-            harm_correction=harm_correction, withdrawn=set(withdrawn))
+-
+-    # ② the lawful notice move + its seal, one transaction.
+-    with conn.transaction():
++    with dispatch_preparation(conn, tenant_id=tenant_id, outbox_id=outbox_id,
++                              claimant=claimant):
+         with conn.cursor() as cur:
+-            # §5.6's triad: an in-flight notice CARRIES its expiry
+-            # (the schema's expiry_in_flight CHECK). Nothing upstream
+-            # sets one yet, so the dispatch move SUPPLIES IT VISIBLY —
+-            # 7 days, a seed awaiting ratification (the value slate's
+-            # pattern) — while COALESCE respects any policy-set expiry
+-            # composition later provides.
++            assert_session_tenant(cur, tenant_id)
++            cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
++                        "tenant_id = %s AND outbox_id = %s",
++                        (tenant_id, outbox_id))
++            notice_id = cur.fetchone()[0]["notice_id"]
+             cur.execute(
+-                "UPDATE spine.notices SET state = 'dispatching', "
+-                "expiry = COALESCE(expiry, now() + interval '7 days') "
+-                "WHERE tenant_id = %s AND notice_id = %s "
+-                "AND state = 'approved' RETURNING expiry",
++                "SELECT n.card_id, s.inclusion_traces, n.urgency, "
++                "       n.safety_adjacent, n.harm_correction, n.approval_id "
++                "FROM spine.notices n "
++                "JOIN spine.approvals a ON a.approval_id = n.approval_id "
++                "JOIN spine.impact_snapshots s "
++                # census R4: the approvals join above is held by a composite
++                # FK (0006); this one was not — the tenant leg is the belt
++                # that FK would be.
++                "  ON s.tenant_id = n.tenant_id "
++                "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
++                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                 (tenant_id, notice_id))
+-            moved = cur.fetchall()
+-            if len(moved) != 1:
++            row = cur.fetchone()
++            if row is None:
+                 raise ValueError(
+-                    f"notice {notice_id!r} was not 'approved' at dispatch "
+-                    "— the fence authorized a state that then moved")
+-            _seal(cur, tenant_id, card_id, "notice.dispatched",
+-                  {"notice_id": str(notice_id),
+-                   # ONE "channel" key would be false the moment there are
+-                   # two — the seal names every channel and what its clock
+-                   # says, because a held leg is part of what was decided.
+-                   "channels": {
+-                       ch: {"deferred_until": (
+-                                pl.deferred_until.isoformat()
+-                                if pl.deferred_until else None),
+-                            "reason": pl.reason}
+-                       for ch, pl in plan.items()},
+-                   # the SIGNED count and the LIVE count, both stated: a
+-                   # seal that reported only one would hide the other.
+-                   "signed_count": len(signed_people),
+-                   "recipient_count": len(members),
+-                   "withdrawn_count": len(withdrawn),
+-                   "expiry": moved[0][0].isoformat()})
+-            # ④a queued/suppressed rows, in the same transaction as the
+-            # act they belong to.
+-            # ONE ROW PER (PERSON, CHANNEL) — the UNIQUE key's own
+-            # grain (0070). A withdrawal or an opt-out is recorded on
+-            # every channel it withholds, and each queued leg carries the
+-            # PLAN's clock, so a held leg is a fact with a release moment
+-            # and never an unexplained wait.
+-            for m in members + withdrawn:
+-                for ch in channels:
+-                    # the address and the why (or None), decided in
+-                    # `_consent_why` — its branches carry the Q-37 / R1
+-                    # / FCC-ruling comments that used to sit here.
+-                    endpoint, why = consent[(m, ch)]
+-                    if why is not None:
+-                        cur.execute(
+-                            "INSERT INTO spine.delivery_projections "
+-                            "(tenant_id, notice_id, recipient_ref, "
+-                            "channel, endpoint, state, detail) VALUES "
+-                            "(%s,%s,%s,%s,%s,'endpoint_suppressed',%s)",
+-                            (tenant_id, notice_id, m, ch, endpoint, why))
+-                        _seal(cur, tenant_id, card_id,
+-                              "delivery.endpoint_suppressed",
+-                              {"notice_id": str(notice_id),
+-                               "member_ref": m, "channel": ch,
+-                               "why": why})
+-                    else:
+-                        cur.execute(
+-                            "INSERT INTO spine.delivery_projections "
+-                            "(tenant_id, notice_id, recipient_ref, "
+-                            "channel, endpoint, state, deferred_until, "
+-                            "detail) VALUES "
+-                            "(%s,%s,%s,%s,%s,'queued',%s,%s)",
+-                            (tenant_id, notice_id, m, ch, endpoint,
+-                             plan[ch].deferred_until,
+-                             # 0075: "detail says why it WAITS" — so only
+-                             # a row with a clock carries one. The
+-                             # decision-level reason (an exemption, the
+-                             # hold) lives in the notice.dispatched seal's
+-                             # channels dict either way.
+-                             plan[ch].reason
+-                             if plan[ch].deferred_until is not None
+-                             else None))
++                    f"notice {notice_id!r} has no approved signed snapshot — "
++                    "the fence should have refused this; refusing to send to "
++                    "an audience nobody signed")
++            card_id, traces, urgency, safety_adjacent, harm_correction, approval_id = row
++            card_id = str(card_id)
++            # THE SIGNED AUDIENCE, through the shield: the two reads and the
++            # law beside them live in `_signed_audience` now (arc 5b), because
++            # the drive derives the same withdrawn set from the same sealed
++            # traces, and one law spelled twice is one edit from drifting.
++            signed_people, members, withdrawn = _signed_audience(
++                cur, tenant_id=tenant_id, traces=traces)
++            # THE COUNT BELT, over the SIGNED set: every person the human
++            # signed for is accounted for — messaged or recorded-withheld. A
++            # resolution that names fewer than the snapshot sealed is someone
++            # being silently dropped, and the send REFUSES.
++            if len(signed_people) != len(traces):
++                raise ValueError(
++                    f"the signed snapshot sealed {len(traces)} people and the "
++                    f"shield join resolved {len(signed_people)} — refusing to "
++                    "send an audience that does not match what the approver "
++                    "signed")
++            # **THE PLAN: policy rows (slates G/H, ratified 2026-08-07) +
++            # the campus's own clock (Q-31) + the notice's class (0075) →
++            # when each channel may fire.** Nothing here is defaulted: a
++            # missing policy row is a broken schema and fails loud on the
++            # KeyError, never quiet on a fallback number.
++            channels = ["sms"] + (["email"] if email_adapter is not None
++                                  else [])
++            cur.execute("SELECT policy_key, value FROM spine.send_policy "
++                        "WHERE policy_key IN ('fallback_cascade_window',"
++                        "'quiet_hours')")
++            policy = dict(cur.fetchall())
++            cur.execute("SELECT timezone FROM spine.tenants WHERE "
++                        "tenant_id = %s", (tenant_id,))
++            tenant_tz = cur.fetchone()[0]
++            # THE EMERGENCY CARVE-OUT'S BAND (Q-38), R1's VETO on it, and the
++            # 0086 law that the class comes OFF THE NOTICE ROW all live in
++            # `_consent_why` now — with the paragraphs that used to stand
++            # here — because the drive asks the same question again (D-24 /
++            # F-22) and one law spelled twice is one edit from drifting.
++            # `plan_channels` reads the same row-classing: `harm_correction`
++            # is passed so the confession is never held and never staggered.
++            plan = {pl.channel: pl for pl in plan_channels(
++                urgency=urgency, safety_adjacent=safety_adjacent,
++                harm_correction=harm_correction,
++                channels=channels, tenant_timezone=tenant_tz,
++                quiet_hours=policy["quiet_hours"],
++                cascade_window_minutes=int(
++                    policy["fallback_cascade_window"]["minutes"]),
++                now=datetime.now(timezone.utc))}
++            if any(pl.refused for pl in plan.values()):
++                # **Q-31'S RUNTIME BACKSTOP, LOUD ON PURPOSE.** The founder
++                # ruled the campus clock an ACTIVATION constraint, so a live
++                # tenant without one is an impossible state — and an
++                # impossible state gets a refusal that names itself, never a
++                # guessed clock. Only a notice that WOULD have been held can
++                # land here (urgent never consults the window), so no
++                # emergency is ever blocked. Nothing has been minted and the
++                # notice has not moved: after a human sets the clock,
++                # re-dispatch goes through the FENCE with a fresh outbox
++                # item, never around it.
++                raise ValueError(
++                    "this campus has no configured timezone, so the ratified "
++                    "quiet-hours window cannot be evaluated (Q-31 — the clock "
++                    "is an activation constraint): refusing to send a "
++                    f"holdable notice on a guessed clock. Refused: "
++                    f"{sorted(ch for ch, pl in plan.items() if pl.refused)}")
++            # THE CONSENT DECISION, per (person, channel), from the live
++            # contact belief and the live endpoint suppression — the mint's
++            # reads, spelled in `_consent_why` and nowhere else.
++            consent = _consent_why(
++                cur, tenant_id=tenant_id,
++                legs=[(m, ch, None) for m in members + withdrawn
++                      for ch in channels],
++                urgency=urgency, safety_adjacent=safety_adjacent,
++                harm_correction=harm_correction, withdrawn=set(withdrawn))
++
++        # ② the lawful notice move + its seal, one transaction.
++        with conn.transaction():
++            with conn.cursor() as cur:
++                # §5.6's triad: an in-flight notice CARRIES its expiry
++                # (the schema's expiry_in_flight CHECK). Nothing upstream
++                # sets one yet, so the dispatch move SUPPLIES IT VISIBLY —
++                # 7 days, a seed awaiting ratification (the value slate's
++                # pattern) — while COALESCE respects any policy-set expiry
++                # composition later provides.
++                cur.execute(
++                    "UPDATE spine.notices SET state = 'dispatching', "
++                    "expiry = COALESCE(expiry, now() + interval '7 days') "
++                    "WHERE tenant_id = %s AND notice_id = %s "
++                    "AND state = 'approved' RETURNING expiry",
++                    (tenant_id, notice_id))
++                moved = cur.fetchall()
++                if len(moved) != 1:
++                    raise ValueError(
++                        f"notice {notice_id!r} was not 'approved' at dispatch "
++                        "— the fence authorized a state that then moved")
++                staging_id = _seal(cur, tenant_id, card_id, "notice.dispatched",
++                      {"notice_id": str(uuid.UUID(str(notice_id))),
++                       "dispatch_outbox_id": str(uuid.UUID(str(outbox_id))),
++                       "approval_id": str(approval_id),
++                       # ONE "channel" key would be false the moment there are
++                       # two — the seal names every channel and what its clock
++                       # says, because a held leg is part of what was decided.
++                       "channels": {
++                           ch: {"deferred_until": (
++                                    pl.deferred_until.isoformat()
++                                    if pl.deferred_until else None),
++                                "reason": pl.reason}
++                           for ch, pl in plan.items()},
++                       # the SIGNED count and the LIVE count, both stated: a
++                       # seal that reported only one would hide the other.
++                       "signed_count": len(signed_people),
++                       "recipient_count": len(members),
++                       "withdrawn_count": len(withdrawn),
++                       "expiry": moved[0][0].isoformat()})
++                # This association is operational provenance, never an audience
++                # or approval. Its exact staging ID came from THIS INSERT.
++                reference = {"format": "dispatch-preparation/v1",
++                             "staging_id": staging_id, "card_id": card_id,
++                             "notice_id": str(uuid.UUID(str(notice_id))),
++                             "approval_id": str(approval_id)}
++                cur.execute("UPDATE spine.outbox SET payload_ref=jsonb_set(payload_ref,"
++                            "'{dispatch_preparation}',%s::jsonb) WHERE tenant_id=%s "
++                            "AND outbox_id=%s AND state='executed' AND claimant=%s "
++                            "AND NOT payload_ref ? 'dispatch_preparation'",
++                            (json.dumps(reference),tenant_id,outbox_id,claimant))
++                if cur.rowcount != 1:
++                    raise EpochStale('The dispatch preparation reference could not be recorded.')
++                # ④a queued/suppressed rows, in the same transaction as the
++                # act they belong to.
++                # ONE ROW PER (PERSON, CHANNEL) — the UNIQUE key's own
++                # grain (0070). A withdrawal or an opt-out is recorded on
++                # every channel it withholds, and each queued leg carries the
++                # PLAN's clock, so a held leg is a fact with a release moment
++                # and never an unexplained wait.
++                for m in members + withdrawn:
++                    for ch in channels:
++                        # the address and the why (or None), decided in
++                        # `_consent_why` — its branches carry the Q-37 / R1
++                        # / FCC-ruling comments that used to sit here.
++                        endpoint, why = consent[(m, ch)]
++                        if why is not None:
++                            cur.execute(
++                                "INSERT INTO spine.delivery_projections "
++                                "(tenant_id, notice_id, recipient_ref, "
++                                "channel, endpoint, state, detail) VALUES "
++                                "(%s,%s,%s,%s,%s,'endpoint_suppressed',%s)",
++                                (tenant_id, notice_id, m, ch, endpoint, why))
++                            _seal(cur, tenant_id, card_id,
++                                  "delivery.endpoint_suppressed",
++                                  {"notice_id": str(notice_id),
++                                   "member_ref": m, "channel": ch,
++                                   "why": why})
++                        else:
++                            cur.execute(
++                                "INSERT INTO spine.delivery_projections "
++                                "(tenant_id, notice_id, recipient_ref, "
++                                "channel, endpoint, state, deferred_until, "
++                                "detail) VALUES "
++                                "(%s,%s,%s,%s,%s,'queued',%s,%s)",
++                                (tenant_id, notice_id, m, ch, endpoint,
++                                 plan[ch].deferred_until,
++                                 # 0075: "detail says why it WAITS" — so only
++                                 # a row with a clock carries one. The
++                                 # decision-level reason (an exemption, the
++                                 # hold) lives in the notice.dispatched seal's
++                                 # channels dict either way.
++                                 plan[ch].reason
++                                 if plan[ch].deferred_until is not None
++                                 else None))
+ 
+     # ④b the wire — the shared loop `resume_send` re-enters.
+     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=card_id,
+@@ -879,16 +913,7 @@
+             raise ValueError(
+                 f"notice {notice_id!r} has no approved signed snapshot — "
+                 "refusing to drive an audience nobody signed")
+-        _, _, withdrawn = _signed_audience(cur, tenant_id=tenant_id,
+-                                           traces=snap[0])
+-        # D-24 / F-22: the consent read, again, for the rows about to be
+-        # driven — the ROW'S address, the NOTICE ROW'S class, and (arc
+-        # 5b) the member's own withdrawal.
+-        consent = _consent_why(
+-            cur, tenant_id=tenant_id,
+-            legs=[(m, ch, e) for _, m, e, _, ch in queued],
+-            urgency=urgency, safety_adjacent=safety_adjacent,
+-            harm_correction=harm_correction, withdrawn=set(withdrawn))
++        traces = snap[0]
+     counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0,
+               "withheld": 0}
+     # F-A45-7 FORK (a), the ruled composition: the SIGNED body is
+@@ -912,39 +937,14 @@
+         if seam is None:
+             counts["unroutable"] += 1
+             continue
+-        _, why = consent[(recipient_ref, channel)]
++        why = _begin_delivery(conn, tenant_id=tenant_id, card_id=card_id,
++                              notice_id=notice_id, delivery_id=delivery_id,
++                              recipient_ref=recipient_ref, endpoint=endpoint,
++                              channel=channel, traces=traces)
+         if why is not None:
+-            # WITHHELD AT THE DRIVE: `queued → endpoint_suppressed` (the
+-            # edge D6's ending and the sibling cancel already walk;
+-            # 0089's trigger refuses any other), `detail` = EXACTLY the
+-            # why — the word `restore_reach.py::_OBLIGATION_SURVIVES`
+-            # reads — and the ratified seal in the SAME transaction
+-            # (§5.7). The CAS is `state = 'queued'`: a row at the wire is
+-            # never touched, and a row something else moved refuses as
+-            # `_move` does, which `release_deferred` records per notice.
+-            with conn.transaction(), conn.cursor() as cur:
+-                cur.execute(
+-                    "UPDATE spine.delivery_projections SET "
+-                    "state = 'endpoint_suppressed', detail = %s, "
+-                    "updated_at = now() WHERE tenant_id = %s "
+-                    "AND delivery_id = %s AND state = 'queued'",
+-                    (why, tenant_id, delivery_id))
+-                if cur.rowcount != 1:
+-                    raise EpochStale(
+-                        f"delivery {delivery_id!r} was not 'queued' — "
+-                        "something else moved it (a concurrent resumer "
+-                        "or sweeper), and this worker must not write "
+-                        "over whatever that was")
+-                _seal(cur, tenant_id, card_id,
+-                      "delivery.endpoint_suppressed",
+-                      {"notice_id": str(notice_id),
+-                       "member_ref": recipient_ref, "channel": channel,
+-                       "why": why})
+             counts["withheld"] += 1
+             continue
+         body = f"{rendered}\n{base}/n/{page_token}"
+-        _move(conn, tenant_id=tenant_id, card_id=card_id,
+-              delivery_id=delivery_id, expect="queued", to="sending")
+         try:
+             if channel == "email":
+                 ref = seam.send(endpoint=endpoint, subject=subject,
+@@ -974,25 +974,36 @@
+     return counts
+ 
+ 
+-def _activate(conn, *, tenant_id, notice_id) -> None:
+-    """dispatching → notice_active — the computed consequence (the
+-    module docstring's stated choice). Rowcount 0 is lawful ONLY when the
+-    notice is already active; anything else refuses (the door's F6)."""
++def _activate(conn, *, tenant_id, notice_id) -> bool:
++    """Report whether activation is recorded, with no guessed completion.
++
++    The historical computed-consequence interpretation is retained. A
++    dispatching notice blocked by a sending row stays dispatching and returns
++    False; an actual activation or an already-active notice returns True.
++    """
+     with conn.cursor() as cur:
+         cur.execute(
+             "UPDATE spine.notices SET state = 'notice_active' "
+             "WHERE tenant_id = %s AND notice_id = %s "
+-            "AND state = 'dispatching'",
+-            (tenant_id, notice_id))
++            "AND state = 'dispatching' AND NOT EXISTS ("
++            "SELECT 1 FROM spine.delivery_projections d WHERE d.tenant_id=%s "
++            "AND d.notice_id=%s AND d.state='sending')",
++            (tenant_id, notice_id, tenant_id, notice_id))
+         if cur.rowcount != 1:
+             cur.execute("SELECT state FROM spine.notices WHERE "
+                         "tenant_id = %s AND notice_id = %s",
+                         (tenant_id, notice_id))
+             got = cur.fetchone()
++            if got and got[0] == "dispatching":
++                # A live or lost external attempt is not a completed dispatch
++                # act. Keep it discoverable; no automatic resend is inferred.
++                return False
+             if not got or got[0] != "notice_active":
+                 raise ValueError(
+                     "activation expected 'dispatching' and found "
+                     f"{got[0] if got else None!r}")
++
++    return True
+ 
+ 
+ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
+@@ -1561,3 +1572,240 @@
+               to="outcome_ambiguous",
+               detail=f"stuck in sending > {older_than_seconds}s")
+     return len(stuck)
++
++
++def continue_dispatching(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
++    """Finish only activation-ready initial dispatches.
++
++    release_deferred remains the regular worker's one queued-delivery driver.
++    A completed release becomes eligible on the next beat. Sending-only and
++    due-queued notices cannot consume this completion budget or starve a
++    later ready notice. Their rows and responsibility remain unchanged.
++    """
++    _assert_connection_contract(conn)
++    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
++        raise ValueError('Recovery batch size must be a positive integer.')
++    with conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++        cur.execute(
++            "SELECT n.notice_id FROM spine.notices n WHERE n.tenant_id=%s "
++            "AND n.state='dispatching' AND NOT EXISTS ("
++            "SELECT 1 FROM spine.delivery_projections d WHERE d.tenant_id=n.tenant_id "
++            "AND d.notice_id=n.notice_id AND (d.state='sending' OR "
++            "(d.state='queued' AND (d.deferred_until IS NULL OR "
++            "d.deferred_until<=clock_timestamp())))) "
++            "ORDER BY n.created_at,n.notice_id LIMIT %s", (tenant_id, limit))
++        notices=[str(row[0]) for row in cur.fetchall()]
++    results=[]
++    for notice_id in notices:
++        try:
++            activated=_activate(conn, tenant_id=tenant_id, notice_id=notice_id)
++            results.append({'notice_id':notice_id, 'continued':
++                            'notice_active' if activated else 'dispatching'})
++        except (EpochStale, ValueError) as exc:
++            results.append({'notice_id':notice_id, 'refused':str(exc)})
++    return results
++
++
++def _begin_delivery(conn, *, tenant_id, card_id, notice_id, delivery_id,
++                    recipient_ref, endpoint, channel, traces):
++    """One current authorization entry; the external call follows its commit.
++
++    Notice -> delivery order matches notice endings. Supported freeze writers
++    coordinate via their existing shared scope locks. The database transaction
++    cannot make a later external provider call atomic with revocation: the
++    committed entry is only a database preparation fact, not the required
++    full wire fence. The remaining gap is an unfinished AC2/AC10 obligation.
++    """
++    from packages.spine.notify.freeze import lock_correction_freeze
++    _assert_connection_contract(conn)
++    with conn.transaction(), conn.cursor() as cur:
++        assert_session_tenant(cur,tenant_id)
++        cur.execute('SELECT notice_id FROM spine.notices WHERE tenant_id=%s '
++                    'AND notice_id=%s FOR SHARE',(tenant_id,notice_id))
++        if cur.fetchone() is None:
++            raise EpochStale('The notice is unavailable at delivery entry.')
++        cur.execute('SELECT state,notice_id,recipient_ref,channel,endpoint FROM '
++                    'spine.delivery_projections WHERE tenant_id=%s AND delivery_id=%s '
++                    'FOR UPDATE',(tenant_id,delivery_id))
++        row=cur.fetchone()
++        if (row is None or row[0]!='queued' or str(row[1])!=str(notice_id)
++                or row[2:]!=(recipient_ref,channel,endpoint)):
++            raise EpochStale('The delivery changed before this attempt entered.')
++        lock_correction_freeze(cur,tenant_id)
++        # Fresh statements AFTER every blocking lock above. Reuse the live
++        # hold reading rather than invent another token/expiry/cap policy.
++        _verify_hold_epoch(conn,tenant_id=tenant_id,notice_id=notice_id)
++        cur.execute('SELECT urgency,safety_adjacent,harm_correction FROM spine.notices '
++                    'WHERE tenant_id=%s AND notice_id=%s',(tenant_id,notice_id))
++        urgency,safety_adjacent,harm_correction=cur.fetchone()
++        _,_,withdrawn=_signed_audience(cur,tenant_id=tenant_id,traces=traces)
++        consent=_consent_why(cur,tenant_id=tenant_id,
++                            legs=[(recipient_ref,channel,endpoint)],
++                            urgency=urgency,safety_adjacent=safety_adjacent,
++                            harm_correction=harm_correction,withdrawn=set(withdrawn))
++        _,why=consent[(recipient_ref,channel)]
++        if why is not None:
++            cur.execute("UPDATE spine.delivery_projections SET state='endpoint_suppressed',"
++                        "detail=%s,updated_at=clock_timestamp() WHERE tenant_id=%s "
++                        "AND delivery_id=%s AND state='queued'",(why,tenant_id,delivery_id))
++            if cur.rowcount!=1:
++                raise EpochStale('The delivery changed before its withholding was recorded.')
++            _seal(cur,tenant_id,card_id,'delivery.endpoint_suppressed',
++                  {'notice_id':str(notice_id),'member_ref':recipient_ref,
++                   'channel':channel,'why':why})
++            return why
++        _move(conn,tenant_id=tenant_id,card_id=card_id,delivery_id=delivery_id,
++              expect='queued',to='sending')
++        return None
++
++
++def _reconcile_dispatch_receipt(conn, *, tenant_id: str, outbox_id: str):
++    """Consume one exact producer-bound fold outcome; preserve blocked work."""
++    from packages.spine.store.fold_receipts import FoldBinding, resolve_fold_receipt
++    _assert_connection_contract(conn)
++    # No child or parent write lock follows this outbox lock. Reads below
++    # concern immutable proof and the current recorded lifecycle only.
++    with conn.transaction(), conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++        cur.execute(
++            "SELECT payload_ref,claimed_epoch FROM spine.outbox WHERE tenant_id=%s "
++            "AND outbox_id=%s AND state='executed' FOR UPDATE SKIP LOCKED",
++            (tenant_id, outbox_id))
++        row = cur.fetchone()
++        if row is None:
++            return
++        payload, epoch = row
++        reference = payload.get('dispatch_preparation') if isinstance(payload, dict) else None
++        available = isinstance(reference, dict) and set(reference) == {
++            'format', 'staging_id', 'card_id', 'notice_id', 'approval_id'}
++        if available:
++            try:
++                available = (
++                    reference['format'] == 'dispatch-preparation/v1'
++                    and all(isinstance(reference[k], str)
++                            and str(uuid.UUID(reference[k])) == reference[k]
++                            for k in ('staging_id', 'card_id', 'notice_id', 'approval_id'))
++                    and isinstance(payload.get('notice_id'), str)
++                    and str(uuid.UUID(payload['notice_id'])) == reference['notice_id']
++                    and isinstance(epoch, dict)
++                    and isinstance(epoch.get('approval'), dict)
++                    and epoch['approval'].get('approval_id') == reference['approval_id'])
++            except (ValueError, TypeError):
++                available = False
++        if not available:
++            return {'outbox_id': outbox_id, 'proof': 'unavailable'}
++        binding = FoldBinding(reference['staging_id'], reference['card_id'],
++                              'notice.dispatched', dict(_ACTOR))
++        outcome = resolve_fold_receipt(conn, tenant_id=tenant_id, binding=binding)
++        if outcome['status'] != 'sealed':
++            return {'outbox_id': outbox_id, 'proof': outcome['status']}
++        # A sibling notice may share card/actor/literal. It cannot supply
++        # this producer's outbox/notice/approval identity, even after folding.
++        cur.execute(
++            'SELECT e.payload,n.state,n.approval_id,n.card_id FROM spine.events e '
++            'LEFT JOIN spine.notices n ON n.tenant_id=e.tenant_id AND n.notice_id=%s '
++            'WHERE e.tenant_id=%s AND e.event_id=%s',
++            (reference['notice_id'], tenant_id, outcome['event_id']))
++        evidence = cur.fetchone()
++        if (evidence is None or not isinstance(evidence[0], dict)
++                or evidence[0].get('notice_id') != reference['notice_id']
++                or evidence[0].get('dispatch_outbox_id') != outbox_id
++                or evidence[0].get('approval_id') != reference['approval_id']
++                or str(evidence[2]) != reference['approval_id']
++                or str(evidence[3]) != reference['card_id']):
++            return {'outbox_id': outbox_id, 'proof': 'unavailable'}
++        cur.execute(
++            "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections "
++            "WHERE tenant_id=%s AND notice_id=%s AND state IN "
++            "('queued','sending','outcome_ambiguous'))",
++            (tenant_id, reference['notice_id']))
++        unfinished = cur.fetchone()[0]
++        if evidence[1] not in ('notice_active', 'notice_resolved', 'expired') or unfinished:
++            return {'outbox_id': outbox_id, 'proof': 'sealed', 'handoff': 'incomplete'}
++        cur.execute(
++            "UPDATE spine.outbox SET state='acknowledged' WHERE tenant_id=%s "
++            "AND outbox_id=%s AND state='executed'", (tenant_id, outbox_id))
++        return {'outbox_id': outbox_id, 'proof': 'sealed', 'handoff': 'acknowledged'}
++
++
++def reconcile_dispatch_receipts(conn, *, tenant_id: str, limit: int = 100) -> dict:
++    """Progress past blocked history, without calling it acknowledged.
++
++    Keyset pages use an entry ordering watermark. No cursor is persisted and
++    no blocked operation is changed. limit bounds successful acknowledgments,
++    not scanned work or runtime; late concurrent entries can wait for another
++    sweep. Every selected row contributes exactly one observed category.
++    Memory holds at most one 100-row page and limit acknowledged identities.
++    These are initial-work facts, never delivery/read/protective completion.
++    """
++    _assert_connection_contract(conn)
++    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
++        raise ValueError('Recovery batch size must be a positive integer.')
++    result={'scanned':0, 'not_acquired':0, 'pending':0, 'quarantined':0,
++            'unavailable':0, 'incomplete':0, 'acknowledged':0,
++            'acknowledged_outbox_ids':[]}
++    with conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++        cur.execute("SELECT created_at,outbox_id FROM spine.outbox WHERE tenant_id=%s "
++                    "AND side_effect_type='notice.dispatch' AND state='executed' "
++                    "ORDER BY created_at DESC,outbox_id DESC LIMIT 1", (tenant_id,))
++        watermark=cur.fetchone()
++    if watermark is None:
++        return result
++    cursor=None
++    while result['acknowledged'] < limit:
++        query=("SELECT created_at,outbox_id FROM spine.outbox WHERE tenant_id=%s "
++               "AND side_effect_type='notice.dispatch' AND state='executed' "
++               "AND (created_at,outbox_id)<=(%s,%s)")
++        params=[tenant_id,*watermark]
++        if cursor is not None:
++            query += " AND (created_at,outbox_id)>(%s,%s)"
++            params.extend(cursor)
++        query += " ORDER BY created_at,outbox_id LIMIT 100"
++        with conn.cursor() as cur:
++            cur.execute(query,params)
++            page=cur.fetchall()
++        if not page:
++            break
++        for created_at,outbox_id in page:
++            cursor=(created_at,outbox_id)
++            result['scanned'] += 1
++            outcome=_reconcile_dispatch_receipt(conn, tenant_id=tenant_id,
++                                                outbox_id=str(outbox_id))
++            if outcome is None:
++                category='not_acquired'
++            elif outcome['proof']=='sealed':
++                category=('acknowledged' if outcome['handoff']=='acknowledged'
++                          else 'incomplete')
++            else:
++                category=outcome['proof']
++            result[category] += 1
++            if category=='acknowledged':
++                result['acknowledged_outbox_ids'].append(str(outbox_id))
++                if result['acknowledged']==limit:
++                    break
++    return result
++
++
++def dispatch_recovery_debt(conn, *, tenant_id: str) -> dict:
++    """Aggregate unfinished responsibility, not a claim it is recovered.
++
++    No operator task, page, retry threshold, provider lookup, or legacy send
++    evidence is fabricated by this read. A visible count is not that cure.
++    """
++    _assert_connection_contract(conn)
++    with conn.cursor() as cur:
++        assert_session_tenant(cur,tenant_id)
++        cur.execute("SELECT count(*) FILTER (WHERE state='sending'),"
++                    "count(*) FILTER (WHERE state='outcome_ambiguous') "
++                    "FROM spine.delivery_projections WHERE tenant_id=%s",(tenant_id,))
++        sending,ambiguous=cur.fetchone()
++        cur.execute("SELECT count(*) FROM spine.outbox WHERE tenant_id=%s "
++                    "AND side_effect_type='notice.dispatch' AND state='executed' "
++                    "AND NOT payload_ref ? 'dispatch_preparation'",(tenant_id,))
++        unbound=cur.fetchone()[0]
++    return {'sending':sending,'outcome_ambiguous':ambiguous,
++            'executed_without_preparation_binding':unbound,
++            'ambiguity_reconciliation':'unqualified',
++            'poison_retry_and_paging':'unimplemented'}
+--- /dev/null
++++ b/packages/spine/tests/test_dispatch_recovery.py
+@@ -0,0 +1,336 @@
++"""Actual PG witnesses for owned preparation and fresh recovery entry.
++
++Fictional fixtures. No provider call, full AC-10 claim, or hidden corpus.
++"""
++import json
++import threading
++import time
++import unittest
++import uuid
++from concurrent.futures import ThreadPoolExecutor
++from datetime import timedelta
++from unittest.mock import patch
++
++import psycopg
++from packages.spine.notify import dispatch, send
++from packages.spine.notify.compose import record_approval
++from packages.spine.notify.draft import assess_and_draft
++from packages.spine.notify.freeze import set_freeze
++from packages.spine.notify.token import issue_token
++from packages.spine.tests import db_util, test_send_worker as legacy
++from packages.spine.worker import _dispatch
++
++T=legacy.T1
++
++
++class Prepared(Exception):
++    pass
++
++
++class CheckedAdapter:
++    def __init__(self, conn=None):
++        self.conn=conn
++        self.sent=[]
++    def send(self, *, endpoint, body, client_ref, subject=None):
++        if self.conn is not None:
++            assert self.conn.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
++            assert self.conn.autocommit
++            row=self.conn.execute('SELECT state FROM spine.delivery_projections '
++                                  'WHERE tenant_id=%s AND delivery_id=%s',(T,client_ref)).fetchone()
++            assert row==('sending',), row
++        self.sent.append(client_ref)
++        return 'FAKE-'+client_ref
++
++
++class DispatchRecovery(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        legacy.SendWorker.setUpClass()
++        cls.conn=legacy.SendWorker.conn
++        cls.ontology=legacy.SendWorker.ontology
++        cls.counter=0
++    @classmethod
++    def tearDownClass(cls):
++        legacy.SendWorker.tearDownClass()
++        db_util.stop_db()
++    def setUp(self):
++        legacy.SendWorker.setUp(self)
++    def connect(self):
++        c=psycopg.connect(db_util.DSN,autocommit=True)
++        c.execute("SELECT set_config('app.tenant_id',%s,false)",(T,))
++        c.execute("SET statement_timeout='8s'")
++        return c
++    def authorized(self, people=1, declared=False):
++        space='dispatch-recovery-'+uuid.uuid4().hex.translate(str.maketrans('0123456789','ghijklmnop'))
++        c=self.conn
++        c.execute("INSERT INTO spine.graph_nodes (tenant_id,release_id,ontology_release,node_id,node_type,label,epistemic_class,provenance) "
++                  "VALUES (%s,%s,%s,%s,'space','Recovery Hall','asserted_fact','{\"source_document\":\"fictional.pdf\"}')",
++                  (T,legacy.RELEASE,self.ontology,space))
++        card=str(c.execute("INSERT INTO spine.cards (tenant_id,base) VALUES (%s,'triaged') RETURNING card_id",(T,)).fetchone()[0])
++        dep=None;refs=[]
++        for i in range(people):
++            ref='fictional-'+str(uuid.uuid4());refs.append(ref)
++            if declared:
++                dep=c.execute("INSERT INTO spine.declared_dependencies (tenant_id,member_ref,target_ref,target_kind,relation,placed_at) "
++                              "VALUES (%s,%s,%s,'space','depends on it',%s) RETURNING dep_id",(T,ref,space,legacy.NOW-timedelta(days=5))).fetchone()[0]
++            else:
++                c.execute("INSERT INTO spine.memberships (tenant_id,member_ref,entity_ref,relation,valid_from,source,as_of,mirrored_at) "
++                          "VALUES (%s,%s,%s,'residence',%s,'sis.housing',%s,%s)",
++                          (T,ref,space,legacy.NOW-timedelta(days=30),legacy.NOW-timedelta(hours=1),legacy.NOW))
++            type(self).counter+=1
++            endpoint=f'+155501{type(self).counter:02d}'
++            c.execute("INSERT INTO spine.member_contacts (tenant_id,member_ref,channel,endpoint,source,as_of,mirrored_at) "
++                      "VALUES (%s,%s,'sms',%s,'sis.contacts',%s,%s)",(T,ref,endpoint,legacy.NOW,legacy.NOW))
++        drafted=assess_and_draft(c,tenant_id=T,card_id=card,entities=[space],owner_ref='fictional-operator',now=legacy.NOW)
++        notice=drafted['notice_id']
++        approval=record_approval(c,tenant_id=T,notice_id=notice,approver_ref=legacy.APPROVER,reason='Fictional recovery witness')
++        outbox=str(c.execute("INSERT INTO spine.outbox (tenant_id,side_effect_type,payload_ref) VALUES (%s,'notice.dispatch',%s) RETURNING outbox_id",
++                            (T,json.dumps({'notice_id':notice}))).fetchone()[0])
++        return card,notice,outbox,approval,dep
++    def prepare(self, item):
++        with patch.object(send,'_drive_queued',side_effect=Prepared('after durable handoff')):
++            with self.assertRaises(Prepared):
++                send.run_send(self.conn,tenant_id=T,outbox_id=item[2],claimant='fictional-worker',adapter=CheckedAdapter())
++        self.conn.execute("UPDATE spine.delivery_projections SET deferred_until=clock_timestamp()-interval '1 second' "
++                          "WHERE tenant_id=%s AND notice_id=%s AND deferred_until IS NOT NULL",(T,item[1]))
++        return self.conn.execute('SELECT delivery_id,recipient_ref,endpoint,channel FROM spine.delivery_projections '
++                                 'WHERE tenant_id=%s AND notice_id=%s ORDER BY recipient_ref',(T,item[1])).fetchall()
++    def snapshot(self,item):
++        c=self.conn
++        return (c.execute('SELECT state FROM spine.outbox WHERE outbox_id=%s',(item[2],)).fetchone()[0],
++                c.execute('SELECT state FROM spine.notices WHERE notice_id=%s',(item[1],)).fetchone()[0],
++                c.execute('SELECT count(*) FROM spine.delivery_projections WHERE notice_id=%s',(item[1],)).fetchone()[0],
++                c.execute("SELECT count(*) FROM spine.event_staging WHERE card_id=%s AND literal='notice.dispatched'",(item[0],)).fetchone()[0])
++    def wait_blocked(self,pid):
++        end=time.monotonic()+5
++        while time.monotonic()<end:
++            row=self.conn.execute('SELECT wait_event_type FROM pg_stat_activity WHERE pid=%s',(pid,)).fetchone()
++            if row==('Lock',):
++                print(json.dumps({'observed_blocked_backend':pid}),flush=True)
++                return
++            time.sleep(.01)
++        self.fail('The real backend did not reach a lock wait')
++    def blocked_drive(self,item,change):
++        row=self.prepare(item)[0]
++        with self.connect() as blocker, ThreadPoolExecutor(max_workers=1) as pool:
++            with blocker.transaction():
++                blocker.execute('SELECT 1 FROM spine.delivery_projections WHERE delivery_id=%s FOR UPDATE',(row[0],))
++                ready=threading.Event();state={}
++                def work():
++                    with self.connect() as c:
++                        adapter=CheckedAdapter(c);state.update(pid=c.info.backend_pid,adapter=adapter);ready.set()
++                        try:
++                            state['result']=send._drive_queued(c,tenant_id=T,card_id=item[0],notice_id=item[1],adapters={'sms':adapter})
++                        except Exception as exc:
++                            state['exception']=exc
++                future=pool.submit(work);self.assertTrue(ready.wait(3));self.wait_blocked(state['pid'])
++                change(row)
++            future.result(timeout=10)
++        self.assertEqual(state['adapter'].sent,[])
++        return state,row
++    def test_preparation_exception_rolls_back_before_durable_release(self):
++        item=self.authorized(people=2);adapter=CheckedAdapter(self.conn)
++        original=send._seal
++        def broken(cur,t,c,literal,payload):
++            original(cur,t,c,literal,payload)
++            if literal=='notice.dispatched': raise RuntimeError('fictional materialization failure')
++        with patch.object(send,'_seal',side_effect=broken):
++            with self.assertRaisesRegex(RuntimeError,'materialization failure'):
++                send.run_send(self.conn,tenant_id=T,outbox_id=item[2],claimant='same-label',adapter=adapter)
++        self.assertEqual(self.snapshot(item),('pending','approved',0,0))
++        self.assertEqual(adapter.sent,[])
++        self.assertEqual(self.conn.execute('SELECT attempt_count FROM spine.outbox WHERE outbox_id=%s',(item[2],)).fetchone()[0],1)
++        send.run_send(self.conn,tenant_id=T,outbox_id=item[2],claimant='same-label',adapter=adapter)
++        self.assertEqual(len(adapter.sent),2)
++    def test_provider_entry_sees_durable_complete_fanout_and_idle_connection(self):
++        item=self.authorized(people=3);adapter=CheckedAdapter(self.conn)
++        send.run_send(self.conn,tenant_id=T,outbox_id=item[2],claimant='worker',adapter=adapter)
++        self.assertEqual(self.snapshot(item),('executed','notice_active',3,1))
++        self.assertEqual(len(set(adapter.sent)),3)
++    def test_public_connection_contract_refuses_before_claim(self):
++        item=self.authorized()
++        with self.conn.transaction():
++            with self.assertRaisesRegex(ValueError,'transaction open'):
++                send.run_send(self.conn,tenant_id=T,outbox_id=item[2],claimant='worker',adapter=CheckedAdapter())
++        self.assertEqual(self.snapshot(item),('pending','approved',0,0))
++        with self.connect() as c:
++            c.execute("SET default_transaction_isolation='repeatable read'")
++            with self.assertRaisesRegex(ValueError,'READ COMMITTED'):
++                send.run_send(c,tenant_id=T,outbox_id=item[2],claimant='worker',adapter=CheckedAdapter())
++        self.assertEqual(self.snapshot(item),('pending','approved',0,0))
++    def test_real_parent_wait_cannot_extend_one_second_lease(self):
++        item=self.authorized();ready=threading.Event();state={}
++        original=send.claim_for_send
++        def short(conn,**kw):
++            kw['lease_seconds']=1
++            return original(conn,**kw)
++        with self.connect() as blocker, ThreadPoolExecutor(max_workers=1) as pool:
++            with blocker.transaction(),patch.object(send,'claim_for_send',side_effect=short):
++                blocker.execute('SELECT 1 FROM spine.cards WHERE card_id=%s FOR NO KEY UPDATE',(item[0],))
++                def work():
++                    with self.connect() as c:
++                        state['pid']=c.info.backend_pid;ready.set()
++                        try: send.run_send(c,tenant_id=T,outbox_id=item[2],claimant='worker',adapter=CheckedAdapter(c))
++                        except Exception as exc: state['exception']=exc
++                f=pool.submit(work);self.assertTrue(ready.wait(3));self.wait_blocked(state['pid'])
++                time.sleep(1.2)
++            f.result(timeout=10)
++        self.assertIsInstance(state.get('exception'),dispatch.EpochStale)
++        self.assertEqual(self.snapshot(item),('pending','approved',0,0))
++    def test_claim_reaper_excludes_live_locked_and_executed_work(self):
++        items=[self.authorized() for _ in range(5)]
++        for i,item in enumerate(items): dispatch.claim_for_send(self.conn,tenant_id=T,outbox_id=item[2],claimant=str(i),lease_seconds=-1 if i not in (1,4) else 60)
++        dispatch.proceed_to_wire(self.conn,tenant_id=T,outbox_id=items[4][2],claimant='4')
++        with self.connect() as blocker:
++            with blocker.transaction():
++                blocker.execute('SELECT 1 FROM spine.outbox WHERE outbox_id=%s FOR UPDATE',(items[0][2],))
++                self.assertEqual(dispatch.recover_expired_claims(self.conn,tenant_id=T,limit=1),1)
++                self.assertEqual(self.conn.execute('SELECT state FROM spine.outbox WHERE outbox_id=%s',(items[0][2],)).fetchone()[0],'claimed')
++                self.assertEqual(self.conn.execute('SELECT state FROM spine.outbox WHERE outbox_id=%s',(items[1][2],)).fetchone()[0],'claimed')
++                self.assertEqual(self.conn.execute('SELECT state FROM spine.outbox WHERE outbox_id=%s',(items[4][2],)).fetchone()[0],'executed')
++        self.assertEqual(dispatch.recover_expired_claims(self.conn,tenant_id=T),2)
++    def test_two_workers_consume_one_outbox_without_duplicate_recipients(self):
++        item=self.authorized(people=2);barrier=threading.Barrier(2)
++        def work():
++            with self.connect() as c:
++                adapter=CheckedAdapter(c);barrier.wait(timeout=3)
++                try: send.run_send(c,tenant_id=T,outbox_id=item[2],claimant='shared-worker-label',adapter=adapter);out='sent'
++                except dispatch.EpochStale: out='refused'
++                return out,adapter.sent
++        with ThreadPoolExecutor(max_workers=2) as pool:
++            futures=[pool.submit(work) for _ in range(2)];results=[f.result(timeout=10) for f in futures]
++        self.assertEqual(sorted(r[0] for r in results),['refused','sent'])
++        self.assertEqual(sum(len(r[1]) for r in results),2)
++        self.assertEqual(self.snapshot(item),('executed','notice_active',2,1))
++    def test_stop_that_wins_during_row_wait_is_withheld(self):
++        item=self.authorized()
++        def stop(row):
++            with self.conn.transaction(),self.conn.cursor() as cur:
++                send.record_endpoint_suppression(cur,tenant_id=T,channel='sms',endpoint=row[2],suppressed=True,source='fictional-stop')
++        state,row=self.blocked_drive(item,stop)
++        self.assertNotIn('exception',state)
++        self.assertEqual(state['result']['withheld'],1)
++        self.assertEqual(self.conn.execute('SELECT state,detail FROM spine.delivery_projections WHERE delivery_id=%s',(row[0],)).fetchone(),('endpoint_suppressed','opted_out'))
++    def test_declaration_withdrawal_that_wins_during_wait_is_withheld(self):
++        item=self.authorized(declared=True)
++        state,row=self.blocked_drive(item,lambda r:self.conn.execute('UPDATE spine.declared_dependencies SET revoked_at=now() WHERE dep_id=%s',(item[4],)))
++        self.assertNotIn('exception',state)
++        self.assertEqual(state['result']['withheld'],1)
++        self.assertEqual(self.conn.execute('SELECT state,detail FROM spine.delivery_projections WHERE delivery_id=%s',(row[0],)).fetchone(),('endpoint_suppressed','declaration_revoked'))
++    def test_case_token_revocation_during_row_wait_refuses_entry(self):
++        item=self.authorized();token=issue_token(self.conn,tenant_id=T,approval_id=item[3],kind='case')
++        state,row=self.blocked_drive(item,lambda r:self.conn.execute('UPDATE spine.approval_tokens SET revoked_at=clock_timestamp() WHERE token_id=%s',(token,)))
++        self.assertIsInstance(state.get('exception'),dispatch.EpochStale)
++        self.assertEqual(self.conn.execute('SELECT state FROM spine.delivery_projections WHERE delivery_id=%s',(row[0],)).fetchone(),('queued',))
++    def test_expiry_passing_during_row_wait_refuses_entry(self):
++        item=self.authorized()
++        self.conn.execute("UPDATE spine.notices SET expiry=clock_timestamp()+interval '1 second' WHERE notice_id=%s",(item[1],))
++        state,row=self.blocked_drive(item,lambda r:time.sleep(1.2))
++        self.assertIsInstance(state.get('exception'),dispatch.EpochStale)
++        self.assertEqual(self.conn.execute('SELECT state FROM spine.delivery_projections WHERE delivery_id=%s',(row[0],)).fetchone(),('queued',))
++    def test_supported_freeze_that_wins_during_row_wait_refuses_entry(self):
++        item=self.authorized()
++        state,row=self.blocked_drive(item,lambda r:set_freeze(self.conn,actor_ref='fictional-operator',reason='Fictional recovery hold',frozen=True,tenant_id=T))
++        self.assertIsInstance(state.get('exception'),dispatch.EpochStale)
++        self.assertEqual(self.conn.execute('SELECT state FROM spine.delivery_projections WHERE delivery_id=%s',(row[0],)).fetchone(),('queued',))
++    def test_completed_dispatch_continues_under_later_freeze_idempotently(self):
++        item=self.authorized();adapter=CheckedAdapter(self.conn)
++        with patch.object(send,'_activate',side_effect=Prepared('after results')):
++            with self.assertRaises(Prepared):send.run_send(self.conn,tenant_id=T,outbox_id=item[2],claimant='worker',adapter=adapter)
++        before=self.conn.execute('SELECT delivery_id,state,receipt_ref FROM spine.delivery_projections WHERE notice_id=%s',(item[1],)).fetchall()
++        set_freeze(self.conn,actor_ref='fictional-operator',reason='Fictional after-wire hold',frozen=True,tenant_id=T)
++        fresh=CheckedAdapter(self.conn)
++        send.continue_dispatching(self.conn,tenant_id=T)
++        send.continue_dispatching(self.conn,tenant_id=T)
++        self.assertEqual(fresh.sent,[])
++        self.assertEqual(self.snapshot(item),('executed','notice_active',1,1))
++        self.assertEqual(before,self.conn.execute('SELECT delivery_id,state,receipt_ref FROM spine.delivery_projections WHERE notice_id=%s',(item[1],)).fetchall())
++    def test_sending_is_not_completed_or_reset_by_continuation(self):
++        item=self.authorized();rows=self.prepare(item)
++        send._move(self.conn,tenant_id=T,card_id=item[0],delivery_id=rows[0][0],expect='queued',to='sending')
++        adapter=CheckedAdapter(self.conn)
++        outputs=send.continue_dispatching(self.conn,tenant_id=T)
++        self.assertNotIn(item[1],[x['notice_id'] for x in outputs])
++        self.assertGreaterEqual(send.dispatch_recovery_debt(self.conn,tenant_id=T)['sending'],1)
++        self.assertEqual(adapter.sent,[])
++        self.assertEqual(self.snapshot(item),('executed','dispatching',1,1))
++        self.assertEqual(self.conn.execute('SELECT state FROM spine.delivery_projections WHERE delivery_id=%s',(rows[0][0],)).fetchone(),('sending',))
++        self.assertFalse(send._activate(self.conn,tenant_id=T,notice_id=item[1]))
++
++    def receipt(self, item):
++        return send._reconcile_dispatch_receipt(self.conn,tenant_id=T,outbox_id=item[2])
++    def test_ack_requires_exact_fold_and_late_callback_still_lands(self):
++        from packages.spine.store.fold import fold_staging
++        item=self.authorized();adapter=CheckedAdapter(self.conn)
++        send.run_send(self.conn,tenant_id=T,outbox_id=item[2],claimant='worker',adapter=adapter)
++        reference=self.conn.execute("SELECT payload_ref->'dispatch_preparation' FROM spine.outbox WHERE outbox_id=%s",(item[2],)).fetchone()[0]
++        self.assertEqual(reference['notice_id'],item[1])
++        self.assertEqual(reference['approval_id'],str(item[3]))
++        self.assertEqual(self.receipt(item),{'outbox_id':item[2],'proof':'pending'})
++        self.assertEqual(self.snapshot(item)[0],'executed')
++        fold_staging(self.conn,tenant_id=T)
++        self.assertEqual(self.receipt(item),{'outbox_id':item[2],'proof':'sealed','handoff':'acknowledged'})
++        self.assertEqual(self.snapshot(item)[0],'acknowledged')
++        self.assertIsNone(self.receipt(item))
++        send.record_dlr(self.conn,tenant_id=T,provider_ref='FAKE-'+adapter.sent[0],status='delivered')
++        self.assertEqual(self.conn.execute('SELECT state FROM spine.delivery_projections WHERE delivery_id=%s',(adapter.sent[0],)).fetchone(),('carrier_delivered',))
++        self.assertEqual(self.snapshot(item)[0],'acknowledged')
++    def test_sealed_queued_sending_and_ambiguous_work_are_not_acknowledged(self):
++        from packages.spine.store.fold import fold_staging
++        items=[]
++        for state in ('queued','sending','outcome_ambiguous'):
++            item=self.authorized();row=self.prepare(item)[0];items.append(item)
++            if state!='queued':
++                send._move(self.conn,tenant_id=T,card_id=item[0],delivery_id=row[0],expect='queued',to='sending')
++            if state=='outcome_ambiguous':
++                send._move(self.conn,tenant_id=T,card_id=item[0],delivery_id=row[0],expect='sending',to='outcome_ambiguous',detail='Fictional lost provider response')
++            if state!='sending':
++                send._activate(self.conn,tenant_id=T,notice_id=item[1])
++        fold_staging(self.conn,tenant_id=T)
++        for item in items:
++            self.assertEqual(self.receipt(item),{'outbox_id':item[2],'proof':'sealed','handoff':'incomplete'})
++            self.assertEqual(self.snapshot(item)[0],'executed')
++    def test_actual_quarantine_cannot_acknowledge_or_remint(self):
++        from packages.spine.store import fold
++        item=self.authorized();adapter=CheckedAdapter(self.conn)
++        send.run_send(self.conn,tenant_id=T,outbox_id=item[2],claimant='worker',adapter=adapter)
++        original=fold._canonical
++        def poison(envelope):
++            if envelope.get('payload',{}).get('dispatch_outbox_id')==item[2]:
++                raise ValueError('Fictional row-local serialization failure')
++            return original(envelope)
++        # Inject only the row-local serializer failure; the actual fold writes
++        # quarantine and the shared INSERT trigger binds its real identity.
++        with patch.object(fold,'_canonical',side_effect=poison):
++            fold.fold_staging(self.conn,tenant_id=T)
++        self.assertEqual(self.receipt(item),{'outbox_id':item[2],'proof':'quarantined'})
++        before=self.snapshot(item)
++        self.assertEqual(dispatch.recover_expired_claims(self.conn,tenant_id=T),0)
++        self.assertEqual(self.receipt(item),{'outbox_id':item[2],'proof':'quarantined'})
++        self.assertEqual(self.snapshot(item),before)
++        self.assertEqual(len(adapter.sent),1)
++    def test_same_context_sibling_event_cannot_acknowledge_this_outbox(self):
++        from packages.spine.store.fold import fold_staging
++        item=self.authorized();adapter=CheckedAdapter(self.conn)
++        send.run_send(self.conn,tenant_id=T,outbox_id=item[2],claimant='worker',adapter=adapter)
++        # Same tenant/card/literal/actor, but a different actual outbox ID.
++        # Neither a latest-event lookup nor actor/literal alone earns this ack.
++        with self.conn.transaction(),self.conn.cursor() as cur:
++            sibling=send._seal(cur,T,item[0],'notice.dispatched',
++                {'notice_id':item[1],'approval_id':str(item[3]),'dispatch_outbox_id':str(uuid.uuid4())})
++            cur.execute("UPDATE spine.outbox SET payload_ref=jsonb_set(payload_ref,'{dispatch_preparation,staging_id}',to_jsonb(%s::text)) WHERE outbox_id=%s",(sibling,item[2]))
++        fold_staging(self.conn,tenant_id=T)
++        self.assertEqual(self.receipt(item),{'outbox_id':item[2],'proof':'unavailable'})
++        self.assertEqual(self.snapshot(item)[0],'executed')
++    def test_legacy_or_malformed_binding_is_not_zero_effect_or_new_authority(self):
++        item=self.authorized();adapter=CheckedAdapter(self.conn)
++        send.run_send(self.conn,tenant_id=T,outbox_id=item[2],claimant='worker',adapter=adapter)
++        self.conn.execute("UPDATE spine.outbox SET payload_ref=payload_ref-'dispatch_preparation' WHERE outbox_id=%s",(item[2],))
++        self.assertEqual(self.receipt(item),{'outbox_id':item[2],'proof':'unavailable'})
++        self.assertEqual(self.snapshot(item)[0],'executed')
++        self.conn.execute("UPDATE spine.outbox SET payload_ref=jsonb_set(payload_ref,'{dispatch_preparation}','[]'::jsonb) WHERE outbox_id=%s",(item[2],))
++        self.assertEqual(self.receipt(item),{'outbox_id':item[2],'proof':'unavailable'})
++        self.assertEqual(self.snapshot(item)[0],'executed')
++        with self.assertRaises(dispatch.EpochStale):
++            send.run_send(self.conn,tenant_id=T,outbox_id=item[2],claimant='again',adapter=adapter)
++        self.assertEqual(len(adapter.sent),1)
+--- a/packages/spine/worker.py
++++ b/packages/spine/worker.py
+@@ -201,6 +201,14 @@
+ never skips the ones after it: the failure is caught, named by TYPE and
+ sentence in the beat's return, logged, and the loop goes on. A beat that
+ died on its first bad card would stop folding the chain for a campus.
++
++2026-09-15 exchange candidate continuation of the historical beat description:
++Dispatch now reclaims expired unexecuted claims, prepares pending work,
++continues recorded dispatching notices, releases due rows, and consumes exact
++fold outcomes from earlier beats. Fold still runs last. Acknowledgment is a
++bounded initial-work handoff fact, not provider delivery or protective
++completion. Aggregate sending/ambiguous/unbound counts expose unfinished
++engineering; they are not an operator page or a complete recovery mechanism.
+ """
+ from __future__ import annotations
+ 
+@@ -754,6 +762,10 @@
+     gap, which is `dispatch.py`'s and not this worker's to invent a cure
+     for).
+     """
++    from packages.spine.notify.dispatch import recover_expired_claims
++    from packages.spine.notify.send import (continue_dispatching,
++                                            reconcile_dispatch_receipts, dispatch_recovery_debt)
++    reclaimed = recover_expired_claims(conn, tenant_id=tenant_id)
+     armed = _arm_approved(conn, tenant_id=tenant_id)
+     dispatched, refused = [], []
+     for outbox_id in _pending_items(conn, tenant_id=tenant_id):
+@@ -775,9 +787,13 @@
+     # across the hold (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own
+     # per-notice isolation is the one that matters and this call needs no
+     # loop of its own.
++    continued = continue_dispatching(conn, tenant_id=tenant_id)
+     released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter)
++    receipts = reconcile_dispatch_receipts(conn, tenant_id=tenant_id)
++    debt = dispatch_recovery_debt(conn, tenant_id=tenant_id)
+     return {"armed": armed, "dispatched": dispatched, "refused": refused,
+-            "released": released}
++            "released": released, "reclaimed": reclaimed, "continued": continued,
++            "receipts": receipts, "recovery_debt": debt}
+ 
+ 
+ # ── organ 6: the ratified card ───────────────────────────────────────────

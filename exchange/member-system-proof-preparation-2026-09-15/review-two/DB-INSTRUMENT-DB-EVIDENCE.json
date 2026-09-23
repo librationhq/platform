@@ -1,0 +1,24 @@
+{
+  "scope": "Independent evidence/binding follow-up; tests not repeated, no active-worker interaction",
+  "files": {
+    "exchange/member-system-proof-preparation-2026-09-15/dbtest01/results.json": "62bf52c0245af8135218e8ffdc3559cfd73d73915d92b51318e45c960f81e80a",
+    "exchange/member-system-proof-preparation-2026-09-15/dbtest01/child-results.json": "cb2d99d439b53382188fb93b7289091526e171d4d5a7a6e8e3b25931397f1801",
+    "exchange/member-system-proof-preparation-2026-09-15/dbtest01/tests.txt": "729cc7605a6b64cb5c0a84b76f0c14535914b954e5c43adcd4f5b4b98ab21c57",
+    "exchange/member-system-proof-preparation-2026-09-15/run_db.py": "3ebadb8c9d8fb95c5cbc15fe30824b582bfd002365e90ea3f675f2d3a1817906",
+    "exchange/member-system-proof-preparation-2026-09-15/DB-BOUND-FILES.json": "831786739a33f5759c260dbd0d965d696392de661fc01b4b4571f93cc1012066",
+    "exchange/member-system-proof-preparation-2026-09-15/review-two/DB-INSTRUMENT-EVIDENCE-FOLLOWUP.json": "ef3479050e1144bc8959dc39013b9c04191c569a432bbd678497387470337320",
+    "exchange/member-system-proof-preparation-2026-09-15/review-two/DB-INSTRUMENT-FINAL.md": "635ee661bd3ba99df64c4e1cae5103a4782526eb2d51ce57b3d1c37aa4c66931"
+  },
+  "checks": {
+    "recorded_sql_exact_manifest": true,
+    "13_loaded_modules_exact_bound_hashes": true,
+    "ten_passing_method_lines": true,
+    "ten_no_fail_error_skip": true,
+    "recorded_full_cleanup_and_no_drift": true,
+    "recorded_no_interrupt": true
+  },
+  "parent_recorded_seconds": 17.516288624959998,
+  "reviewer_test_executions": 0,
+  "reviewer_database_or_container_operations": 0,
+  "case_aliases_reference_one_run": true
+}

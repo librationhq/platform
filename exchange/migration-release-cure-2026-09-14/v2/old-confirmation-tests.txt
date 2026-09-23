@@ -1,0 +1,46 @@
+test_review_cr_comment_boundary (__main__.ReviewBoundary.test_review_cr_comment_boundary) ... test_review_cr_comment_boundary normal exit 3
+test_review_cr_comment_boundary normal exit 3
+FAIL
+test_review_reset_string_mode (__main__.ReviewBoundary.test_review_reset_string_mode) ... test_review_reset_string_mode normal exit 3
+test_review_reset_string_mode normal exit 3
+FAIL
+test_review_ambient_encoding (__main__.ReviewBoundary.test_review_ambient_encoding) ... test_review_ambient_encoding normal exit 0
+FAIL
+
+======================================================================
+FAIL: test_review_cr_comment_boundary (__main__.ReviewBoundary.test_review_cr_comment_boundary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/review-one-confirmation.py", line 18, in test_review_cr_comment_boundary
+    self.assertEqual(remaining,'f','unsupported transaction boundary must refuse before effects can commit')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 't' != 'f'
+- t
++ f
+ : unsupported transaction boundary must refuse before effects can commit
+
+======================================================================
+FAIL: test_review_reset_string_mode (__main__.ReviewBoundary.test_review_reset_string_mode)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/review-one-confirmation.py", line 51, in test_review_reset_string_mode
+    self.assertEqual(remaining,'f','reset parsing mode must not allow an undetected internal COMMIT')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 't' != 'f'
+- t
++ f
+ : reset parsing mode must not allow an undetected internal COMMIT
+
+======================================================================
+FAIL: test_review_ambient_encoding (__main__.ReviewBoundary.test_review_ambient_encoding)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/migration-release-cure-2026-09-14/review-one-confirmation.py", line 67, in test_review_ambient_encoding
+    self.assertTrue(result['returncode']!=0 or value=='café','ambient client encoding must not silently change UTF-8 migration text')
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ambient client encoding must not silently change UTF-8 migration text
+
+----------------------------------------------------------------------
+Ran 3 tests in 3.229s
+
+FAILED (failures=3)

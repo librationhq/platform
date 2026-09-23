@@ -1,0 +1,7 @@
+test_reviewed_claim_folds_with_exact_human_and_source (probes.SourceComposition.test_reviewed_claim_folds_with_exact_human_and_source) ... ok
+test_actual_report_birth_and_fold_keep_their_distinct_source_identities (probes.SourceComposition.test_actual_report_birth_and_fold_keep_their_distinct_source_identities) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 18.005s
+
+OK

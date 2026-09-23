@@ -1,0 +1,60 @@
+{
+  "status": "Frozen disabled source12 dispatch11 test/relay selection, no runtime qualification",
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/PREPARATION.json",
+    "bytes": 57570,
+    "sha256": "5f3adf4a0b85d42dedb53709cf2002952f94173b4994e123f9d9c305f0389493"
+  },
+  "source_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate12/BINDINGS.json",
+    "bytes": 48466,
+    "sha256": "cd4761052115ff07bf49da28be0ad39f0b8d22dc150daa388f5f7326a7150821"
+  },
+  "source_review": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate12/SOURCE-REVIEW.md",
+    "bytes": 2894,
+    "sha256": "49dbe0fbc6b8dd16b1cba6c85fdc73ed848c97bb31992a180cf0c2500ced067d"
+  },
+  "artifacts": {
+    "test_phase_regression_draft.py": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/test_phase_regression_draft.py",
+      "bytes": 38890,
+      "sha256": "5ff8d0f45eebf8127c43ad6dcadc8af81a788b3b57fe420f80428a8da5641a1d"
+    },
+    "wire_fixture_draft.py": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/wire_fixture_draft.py",
+      "bytes": 24061,
+      "sha256": "4ceb3017acf2664cda10ce978fff9f28607b2adc60d3ff697c0824ac031165f5"
+    },
+    "test.patch": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/test.patch",
+      "bytes": 8789,
+      "sha256": "b896a59b57ad26c30d37e6281d0dbd07e135432190ebd023b3e418ba87a825d7"
+    },
+    "wire.patch": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/wire.patch",
+      "bytes": 5237,
+      "sha256": "0699af372541780a5a7f50eaf66539dc6ef3054c4f15d426dab30190f50c9e47"
+    },
+    "README.md": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/README.md",
+      "bytes": 4330,
+      "sha256": "45499428ab34fd0d40b31e28ae49ba2ea909683ab353b0d8bd2ada1065347b7f"
+    },
+    "STATIC.json": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/STATIC.json",
+      "bytes": 29284,
+      "sha256": "b8b329e479fc841be38e638b8782d0c6a9f6c08bc3d6bf657d48b4f8679697ad"
+    }
+  },
+  "actual_module_count": 41,
+  "actual_empty_package_count": 4,
+  "actual_sql_count": 154,
+  "proposed_method_count": 11,
+  "reference_verification": {
+    "reference_occurrences": 226,
+    "unique_paths": 217
+  },
+  "no_instrument_or_execution": true,
+  "maker": "whole_pass_independent_review; independent approval remains required"
+}

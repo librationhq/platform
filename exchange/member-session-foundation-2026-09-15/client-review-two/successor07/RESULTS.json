@@ -1,0 +1,21 @@
+{
+  "checks": {
+    "carried-types": {
+      "exit_code": 0,
+      "seconds": 1.0701780839590356
+    },
+    "carried-tests": {
+      "exit_code": 0,
+      "seconds": 2.003582749981433
+    },
+    "probe-types": {
+      "exit_code": 0,
+      "seconds": 0.7842560419812799
+    },
+    "probe-tests": {
+      "exit_code": 0,
+      "seconds": 0.9349103750428185
+    }
+  },
+  "scope": "Finite TypeScript and jsdom with stubbed HTTP only; captured runner not executed."
+}

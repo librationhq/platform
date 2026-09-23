@@ -1,0 +1,20 @@
+{
+  "scope": "Frozen root composition and runtime evidence; independent composition check pending; no landing",
+  "files": {
+    "exchange/holds-freeze-integration-2026-09-15/README.md": "425e3c9fe5083f93b03f887a76b64ba1a70e682038101e3b93db767781b4406f",
+    "exchange/holds-freeze-integration-2026-09-15/compose.py": "778e335a3530d954e322dd48616cf9c3d0b38446c1ed6f4cce9518b1c523e90e",
+    "exchange/holds-freeze-integration-2026-09-15/candidate.patch": "b3d88b264522b0c6f679f81767be9c4106723233d977697762678f216139bf9c",
+    "exchange/holds-freeze-integration-2026-09-15/source-manifest.json": "a67da42b052d708127f7b3b6846604b81248b11411f7042677561179e5a17ef8",
+    "exchange/holds-freeze-integration-2026-09-15/files/packages/spine/api/console_api.py": "b733426a9eaea35ed52779df92c6550e50afdb47c110dd32f0782b0a6c74419b",
+    "exchange/holds-freeze-integration-2026-09-15/run.py": "48a9e76dfef06fac9baafe9ae14f6c65ef05897f0d5b986d37f2c7397d92c8f6",
+    "exchange/holds-freeze-integration-2026-09-15/probes.py": "65b30d3c8e0bb8d23de916b75d36903f6c0501f0f73e51d0b950f31369e1a818",
+    "exchange/holds-freeze-integration-2026-09-15/run01/inputs.json": "fa73c981f9a6b3883340b53066f4c97577672221e2d81a2e1e39f38646acd935",
+    "exchange/holds-freeze-integration-2026-09-15/run01/sources.json": "4e4759c6d93678cb560deb2365ca5255a0b5a9e5b1aae7c36a4b3f1b45c00d17",
+    "exchange/holds-freeze-integration-2026-09-15/run01/results.json": "db501ee1f887e61f46c7cae443f14d71696120cfa23eaebc2d12365dba995854",
+    "exchange/holds-freeze-integration-2026-09-15/run01/tests.txt": "c1da69d097e3e62e65a65072526396c17974526e402d6dc6e307b7c62e8e4f9f",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-one/report-manifest.json": "2f956b2289017f0a9ea180848aba3296e88c361ecddb8b279aff7fdfc3c810c6",
+    "exchange/holds-tenant-unit-2026-09-15/v2/reviewer-two/evidence-manifest.json": "05ce2c469da3b5aa5d8f07d517269f20a8612d9aa59fa4ba683b7be3a0f395c2",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/report-manifest.json": "e9b7c9d3f2d913cb3b15a75ce50a31c92161eb85f33c046185e541523e175ae4",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-two/evidence-manifest.json": "39d8c7e5070eea88f4a35c61e431da94a58903a5d43005ee1a9731502287e3eb"
+  }
+}

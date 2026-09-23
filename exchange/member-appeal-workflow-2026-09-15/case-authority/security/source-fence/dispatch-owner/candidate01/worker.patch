@@ -1,0 +1,44 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/worker.py
+@@ -808,7 +808,8 @@
+         return [str(o) for (o,) in cur.fetchall()]
+ 
+ 
+-def _dispatch(conn, *, tenant_id: str, adapter, claimant: str) -> dict:
++def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
++              preparation_dsn: str | None) -> dict:
+     """Arm, drain, release. Every send rides the REAL fence.
+ 
+     The pending set is read ONCE per beat and each item is attempted at
+@@ -817,16 +818,20 @@
+     gap, which is `dispatch.py`'s and not this worker's to invent a cure
+     for).
+     """
+-    from packages.spine.notify.dispatch import recover_expired_claims
++    from packages.spine.notify.dispatch import (
++        recover_expired_claims, _require_preparation_entry)
+     from packages.spine.notify.send import (continue_dispatching,
+                                             reconcile_dispatch_receipts, dispatch_recovery_debt)
++    preparation_dsn = _require_preparation_entry(
++        conn, tenant_id=tenant_id, preparation_dsn=preparation_dsn)
+     reclaimed = recover_expired_claims(conn, tenant_id=tenant_id)
+     armed = _arm_approved(conn, tenant_id=tenant_id)
+     dispatched, refused = [], []
+     for outbox_id in _pending_items(conn, tenant_id=tenant_id):
+         try:
+             out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+-                           claimant=claimant, adapter=adapter)
++                           claimant=claimant, adapter=adapter,
++                           preparation_dsn=preparation_dsn)
+         except EpochStale as exc:
+             # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
+             # lost claim. It is a refusal to send, never an ending: the
+@@ -1239,7 +1244,7 @@
+                                        draft_dsn=draft_dsn))
+     organ("dispatch",
+           lambda: _dispatch(conn, tenant_id=tenant_id, adapter=adapter,
+-                            claimant=claimant),
++                            claimant=claimant, preparation_dsn=draft_dsn),
+           adapter, "adapter (the SMS seam — no provider exists at T0)")
+     organ("last_inch",
+           lambda: _sweep(conn, tenant_id=tenant_id))

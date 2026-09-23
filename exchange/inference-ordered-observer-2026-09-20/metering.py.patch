@@ -1,0 +1,50 @@
+--- exchange/inference-terminal-metering-2026-09-20/candidate01/metering.py
++++ exchange/inference-ordered-observer-2026-09-20/candidate01/metering.py
+@@ -1,5 +1,5 @@
+ """Owned bounded terminal accounting; no price, permission or provider truth grant."""
+-from dataclasses import dataclass
++from dataclasses import dataclass, asdict
+ from uuid import UUID
+ 
+ from inference_terminal_counts import estimate_missing
+@@ -47,6 +47,7 @@
+     requested_echo: str
+     invalid_usage_fields: tuple[str,...] = ()
+     overflow_usage_fields: tuple[str,...] = ()
++    observation: WireObservation | None = None
+ 
+     def __post_init__(self):
+         from inference_stage_completion import IdentityProjection
+@@ -62,6 +63,26 @@
+ 
+         for flags in (self.invalid_usage_fields,self.overflow_usage_fields):
+             require(type(flags) is tuple and flags in ((),('tokens_in',),('tokens_out',),('tokens_in','tokens_out')))
++        if self.observation is not None:
++            require(type(self.observation) is WireObservation)
++            self.observation.__post_init__()
++            require(self.observation.cursor is not None
++                    and self.observation.cursor.request_id == self.request_id
++                    and self.observation.facts.exit_code != 'in_progress')
++            wire = self.observation.facts
++            require((wire.tokens_in, wire.tokens_out, wire.refusal_signals, wire.terminal_seen,
++                     wire.cleanup_error_code) ==
++                    (self.facts.tokens_in, self.facts.tokens_out, self.facts.refusal_signals,
++                     self.facts.terminal_seen, self.facts.cleanup_error_code))
++
++    def observer_wire(self):
++        self.__post_init__()
++        if self.observation is None:
++            return None
++        # Never asdict(WireObservation): its identity strings are protected
++        # transient wire values, not lawful receipt metadata.
++        return {'cursor': self.observation.cursor.wire(),
++                'facts': asdict(self.observation.facts)}
+ 
+     def metering(self):
+         self.__post_init__()
+@@ -117,4 +138,4 @@
+         acceptance_id,run_id,staging_id,facts,None if prompt is None else prompt_hash(prompt),
+         None if prompt is None else len(prompt.system)+len(prompt.user),chars,ident,echo,
+         () if observation is None else observation.facts.invalid_usage_fields,
+-        () if observation is None else observation.facts.overflow_usage_fields)
++        () if observation is None else observation.facts.overflow_usage_fields, observation)

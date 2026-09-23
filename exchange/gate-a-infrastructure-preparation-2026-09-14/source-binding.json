@@ -1,0 +1,26 @@
+{
+  "measured_at_utc": "2026-09-14T07:50:51.833075+00:00",
+  "scope": "Explicit public scaffold/decision source files only; no account or protected source inspection.",
+  "files": {
+    "infra/README.md": "72ae5baf4ddd71b631da0cea10c7ca9ca11e7a84ee762c8ea1aece45a97e6f10",
+    "infra/variables.tf": "c79dd23814cf1f377414183422dc12f79f9be19d1dcd5a639fcf5cf9e8d50b29",
+    "infra/versions.tf": "c05e89e4271b385f5005bdd0b4e9d112ab8b78ec319e5440416b24a41ff47d75",
+    "infra/network.tf": "34efe0add270139b6df02160af32b733b4d82e07db1691065a18ca8637b70ec4",
+    "infra/rds.tf": "83a70ea70714de287a27b49eed2f75b6402b7699463f65ecb529c5fbe130f060",
+    "infra/apprunner.tf": "2dbbe47375590bd7a8f801fa8bb97ede129ca21dbd6800965f887c1ed966a679",
+    "infra/fargate.tf": "95b02e155c03600fc2ec7bd43002505e4347384548c48c91332524fadf0671db",
+    "infra/s3_object_lock.tf": "4374d821862ba9f3387e8568594aea74f881a053044162420eeaaec7527fde22",
+    "infra/cloudwatch.tf": "f9b03bfae2cab0d56290fc5cfcb2593386d1ec4072b06c7b201dad764372ac01",
+    "infra/iam.tf": "064b00ac75cd65e5e64748f597af6aa076de635170e5763fe786ec8993ebd809",
+    "infra/secrets.tf": "6922908c1ec422ba5830aace3452a34d09dda5da99ecc912e57e81908a38fd2a",
+    "infra/ecr.tf": "69f3f3f66b746e5638a100914c555a0ebae4d71a4c71cbffe72f0c5439bcdbe5",
+    "infra/gate.tf": "a94315dd9acd310d5a543bfc9707f42cc221a049dc34a151d1bc8d49de494e0c",
+    "infra/migrate.sh": "051164aa1c4c539529c027b8c02de398fe4ebbafda01287cb5091e92664f9730",
+    "Dockerfile": "80894fef5a33198646d2dce89ffc14cff5013de54ed993437e74461e845b1461",
+    ".github/workflows/deploy-gate-a.yml": "ee6df28758924de7989be46a94cc16a6f50c21327482371bd6978abe181d0420",
+    "DECISIONS.md": "e47d25ddf098df9e5b9736665334274bf7188e59c59f4ba6af91418e56e2449b"
+  },
+  "absent_at_root": [
+    "GATE_A_REVIEW_SHEET.md"
+  ]
+}

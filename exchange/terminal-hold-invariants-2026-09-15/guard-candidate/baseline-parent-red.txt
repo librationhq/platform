@@ -1,0 +1,18 @@
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker=4289; baseline=True
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_changed_parent_axes_invalidate_old_holds_review (packages.spine.tests.test_terminal_holds.ReviewLocks.test_changed_parent_axes_invalidate_old_holds_review) ... FAIL
+
+======================================================================
+FAIL: test_changed_parent_axes_invalidate_old_holds_review (packages.spine.tests.test_terminal_holds.ReviewLocks.test_changed_parent_axes_invalidate_old_holds_review)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/tests/test_terminal_holds.py", line 257, in test_changed_parent_axes_invalidate_old_holds_review
+    self.assertEqual(self._final(path,review).status_code,409)
+AssertionError: 200 != 409
+
+----------------------------------------------------------------------
+Ran 1 test in 15.582s
+
+FAILED (failures=1)
+Owned worker absent after label-checked cleanup.

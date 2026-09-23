@@ -1,0 +1,40 @@
+{
+  "verdict": "NOT SAFE TO LAND \u2014 bounded restore-reach current-authority candidate only",
+  "report_sha256": "f7f3996b68552feb93c028f738d7ca2a17f6e948947a96c8702d9444f5dab42d",
+  "files": {
+    "REPORT.md": "f7f3996b68552feb93c028f738d7ca2a17f6e948947a96c8702d9444f5dab42d",
+    "probes.py": "95d4e70a58044486655b8b4dcb87987007a3f1d4f53bcb87da2db8d135dbde0e",
+    "probes02.py": "98343d908e442c8548a925e61e7f244a61c15f8259bf55ba0a176933b01f65d4",
+    "run.py": "8fd3a9d91f90a4cf17819cb4c19e796f4cb786378e878589d2df688c647350da",
+    "run02.py": "7eaeb8acb85ffe9ac7f16c7012f3f471d793ce532fb73b47e8b81db1a31cf8a3",
+    "run_env.py": "19269a6156b00ca501996916f39c45d22306ffb3a5698d08d34edb109a73493b",
+    "verify_sources.py": "2e8e4d2781dfb65e1b2a87d50a5ce3088c0f2d79801d93809cba4bc9759d97e6",
+    "source-checks.json": "e204f1751d9601f6260c7908d903d37ed8d8b3030f006ac364a965803d239265",
+    "reconstruction.txt": "8b4a4926c5a2993d1128e1832f7d8738def18c47b0684e2de7d34271f2d487b1",
+    "check_structure.py": "2dcb73c721c4b5158238bf148fd88748620b25a35904e97bad182d2c6fb9ef27",
+    "structure.json": "b4defe0b53243a13bd037af0197aa7e4a604bbb72c2625aa839dff19bf8d1a67",
+    "integrity.txt": "4d6fd6bcbf05fe7fda5e5a1025362404404e094bc11f321736597368771241b4",
+    "run01/results.json": "cf8018a56ef2208315e5f029e5a7d416eddc275f17b251bbef924746842bf54c",
+    "run01/tests.txt": "6099d36cf72ed53a2ef1e4d47c8c37b4269cfe7f95600b1b296cce7174c39f6f",
+    "run01/inputs.json": "bfa98f0db3eff3ae3f2c2d387accebaade61242742c5ff80abbf147765a8ac86",
+    "run01/runtime-sources.json": "7f13cc419ea8e6ca7b1c862accc7b048820e8251fa64fbe3f6c27d87f761b84a",
+    "run02/results.json": "53eeb3322e0af0bd39b3bf188fc3c8ba9f3aae7ad1e9b53d0a6fb9a740898c0e",
+    "run02/tests.txt": "7ef0d4b3d9576e9dbcd58eafdb5bae92ee5afa0fadea4313dc61e5b8fc7a3988",
+    "run02/inputs.json": "fe71f6416ac7d76db6eae04985b24bb9e47b8c9992ef9f84b66313d594e318bd",
+    "run02/runtime-sources.json": "7f13cc419ea8e6ca7b1c862accc7b048820e8251fa64fbe3f6c27d87f761b84a"
+  },
+  "frozen_subject": {
+    "README.md": "4282151505d63190b1d95b0964b1f9dc5ba0a599ed0adcb9a1778070b5aa2e4f",
+    "source-manifest.json": "98509bc4e97ada29b56cd703a80827ac278dbf9a77cf929dc391cab4fcdb8a39",
+    "candidate.patch": "b6594822a5dcb9b891b25a25959800196a4235af635513c3425f2b6c1bccc5c4",
+    "evidence-manifest.json": "8dec47cbfab0827d7338675cf77488ad6ebf8c3f54259dad4644e29cf0d84cb0"
+  },
+  "final_input_recheck": {
+    "run01": 286,
+    "run02": 286,
+    "changed": [],
+    "selected_hashes": 62
+  },
+  "authorship": "No authored portion of current four-target delta. Prior adopted deferred-approval parent test excluded. Own probes authored/executed; disclosed maintained commit method and finite instrument replay.",
+  "scope": "Historical127 fictional PostgreSQL only; no full oracle, enactment or landing; all owned fixtures removed per captures."
+}

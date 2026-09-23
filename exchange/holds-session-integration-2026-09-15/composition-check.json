@@ -1,0 +1,15 @@
+{
+  "subject_manifest_sha256": "0a9708b80be1fcf9f667dc9e24d3c17dbe4dcb99d9cc2fa3279a56a0e50dc054",
+  "base_manifest_sha256": "b72e9e4e9f1c799b73aeb2c76fd93095fae0c3f7329efb028563895b0207df11",
+  "delta_targets": [
+    "packages/spine/api/console_api.py",
+    "packages/spine/tests/test_console_holds.py",
+    "packages/spine/tests/test_holds_review.py",
+    "packages/spine/tests/test_holds_transactions.py"
+  ],
+  "runtime_nodes_changed": [
+    "_holds_review_or_act"
+  ],
+  "inherited_entries_equal": 58,
+  "selected_sources": 62
+}

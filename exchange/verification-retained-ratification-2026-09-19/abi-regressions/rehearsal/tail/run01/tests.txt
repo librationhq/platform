@@ -1,0 +1,10 @@
+test_concurrent_tail_waits_source_x_before_advance_and_duplicate_loses_cas (abi_tail_tests.MachineTailContracts.test_concurrent_tail_waits_source_x_before_advance_and_duplicate_loses_cas) ... ok
+test_graph_exception_commits_routing_exception_without_assessment (abi_tail_tests.MachineTailContracts.test_graph_exception_commits_routing_exception_without_assessment) ... ok
+test_late_sql_and_commit_faults_preserve_completion_then_only_recover_to_triaged (abi_tail_tests.MachineTailContracts.test_late_sql_and_commit_faults_preserve_completion_then_only_recover_to_triaged) ... ok
+test_populated_assignment_commits_complete_tail_on_fresh_connection (abi_tail_tests.MachineTailContracts.test_populated_assignment_commits_complete_tail_on_fresh_connection) ... ok
+test_zero_recipients_commits_assessment_without_notice_or_lower_candidate (abi_tail_tests.MachineTailContracts.test_zero_recipients_commits_assessment_without_notice_or_lower_candidate) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.947s
+
+OK

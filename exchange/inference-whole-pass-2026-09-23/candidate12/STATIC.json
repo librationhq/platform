@@ -1,0 +1,53 @@
+{
+  "status": "Preparation-only stdlib AST and byte checks; no target code executed",
+  "predecessor_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v11.json",
+    "bytes": 47663,
+    "sha256": "cd5a28245542b019031b31239a6516a32b151310eef99dafbb4d34fa821058b9"
+  },
+  "predecessor_reference_occurrences_verified": 197,
+  "predecessor_unique_paths_verified": 167,
+  "selected_module_count": 76,
+  "parsed_module_count": 76,
+  "empty_package_aliases": [
+    "packages",
+    "packages.spine",
+    "packages.spine.criteria",
+    "packages.spine.intake",
+    "packages.spine.notify",
+    "packages.spine.route",
+    "packages.spine.statespec",
+    "packages.spine.store",
+    "packages.spine.triage",
+    "packages.spine.understand",
+    "packages.spine.workorder"
+  ],
+  "changed_aliases": [
+    "inference_dispatch_composition"
+  ],
+  "changed_definitions": [
+    "_Flight._phase"
+  ],
+  "all_other_composition_definitions_AST_identical": true,
+  "composition_import_AST_unchanged": true,
+  "exact_unified_patch_reproduced": true,
+  "all_schema_fields_unchanged": true,
+  "private_attempt_helpers_resolve_to_selected_module": [
+    "_admission",
+    "_protocol",
+    "_read",
+    "_require",
+    "_same_current",
+    "_uuid"
+  ],
+  "source": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate12/composition.py",
+    "bytes": 38048,
+    "sha256": "4745a9ecd1bb54504f06c46b785d3c8c22f11fd0578e77e16e6dde089533e3ca"
+  },
+  "patch": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate12/source.patch",
+    "bytes": 3434,
+    "sha256": "02db248bb4a02d08f04358773af742049610423911fedb7946a0195104be9bab"
+  }
+}

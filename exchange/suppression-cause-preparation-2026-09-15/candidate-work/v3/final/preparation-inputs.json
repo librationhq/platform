@@ -1,0 +1,18 @@
+{
+  "status": "T0 off-cliff second v3 formulation; first attempt preserved and rejected for dense nested-loop regression",
+  "reader": "df59639329b581c9cb673b53cbe444846b7154115d88602cdcacdff684a7666a",
+  "candidate_patch": "02f550516a46e9d01b9ce463e3985854c57d9a7d4c841d23b2c1c3b169155682",
+  "needed_grains_delta": "b6728ca00053bdfb9ede7b0149935854689dadfa6e2a5736d5466a3f5be2a734",
+  "v2_manifest": "00e91882db78962e1ad21f17b83dbfd5a58dd2282eeb928e5afba3bdeb03bfcf",
+  "first_attempt": {
+    "files/packages/spine/console/notice_read.py": "20e7b8fcc842fdb23ac2123c773f9de928111b87ca23a6f7fdfb344728dabb03",
+    "candidate.patch": "134fcd5e5d25fab9b1ab52725f112505f9698623a6fb5e01215688687a274d78",
+    "needed-grains-only.patch": "fd22e1c5ecf9a2ba9007524a30f1d32da2e1babfefe47c549c10edf735c68b3c",
+    "preparation-inputs.json": "1522870c24a14acaf6aef07ac79faa86de7bc527ab466fa7f1facf2571b86b8a",
+    "performance_probe.py": "554042391c1239a3b1aa5bb71b9a3b4fe810699db9fe77bbb52dbc69fa7db87d",
+    "performance-results.json": "a8aacc8d60921a277b282ae6069ddceed61c810a043cb055b8ab8a297780ac82",
+    "performance-probe.txt": "82cc795f00567231551bf7bc61a338e0336e70ee7274215cbd187d19e98485f7",
+    "semantic-01.txt": "31d3c5d19c22a6d09271b9b57b792093b2c5a903ad9257daed5dc689358e2fb5",
+    "semantic-01-bindings.json": "9c0ff1bb5c850b7b1e6d174f64095c4f9d50b80c914018c812dfd2df26102d86"
+  }
+}

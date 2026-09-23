@@ -1,0 +1,63 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/reviewer-two/runtime/web
+
+ × src/console/reviewer-two.test.tsx > current read401 preserves removed owner recovery when parent revokes the supplied identity immediately 107ms
+   → expected <body><div>…(1)</div></body> to be <p tabindex="-1" …(2)><b></b></p> // Object.is equality
+ × src/console/reviewer-two.test.tsx > current prepare401 preserves removed owner recovery when parent revokes the supplied identity immediately 24ms
+   → expected <body><div>…(1)</div></body> to be <p tabindex="-1" …(2)><b></b></p> // Object.is equality
+ × src/console/reviewer-two.test.tsx > current final401 preserves removed owner recovery when parent revokes the supplied identity immediately 43ms
+   → expected <body><div>…(1)</div></body> to be <p tabindex="-1" …(2)><b></b></p> // Object.is equality
+ ✓ src/console/reviewer-two.test.tsx > standalone current preparation401 recovers its own removed focus without parent identity replacement 16ms
+ ✓ src/console/reviewer-two.test.tsx > audience_discharge malformed422 remains unknown after a sibling current read and has no second final 48ms
+ ✓ src/console/reviewer-two.test.tsx > notice_resolve malformed422 remains unknown after a sibling current read and has no second final 47ms
+ ✓ src/console/reviewer-two.test.tsx > stale_resolve malformed422 remains unknown after a sibling current read and has no second final 43ms
+ ✓ src/console/reviewer-two.test.tsx > a valid final header with delayed body cannot attribute or focus old actor result after A-B-A 41ms
+ ✓ src/console/reviewer-two.test.tsx > task parser refuses case-insensitive duplicate membership and one-microsecond kind-row substitutions but allows exact offset equivalence 9ms
+ ✓ src/console/reviewer-two.test.tsx > notice unavailable words and discharge raw-vs-recorded mismatch are independent of actor strip validation 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/reviewer-two.test.tsx > current read401 preserves removed owner recovery when parent revokes the supplied identity immediately
+ FAIL  src/console/reviewer-two.test.tsx > current prepare401 preserves removed owner recovery when parent revokes the supplied identity immediately
+ FAIL  src/console/reviewer-two.test.tsx > current final401 preserves removed owner recovery when parent revokes the supplied identity immediately
+AssertionError: expected <body><div>…(1)</div></body> to be <p tabindex="-1" …(2)><b></b></p> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <section
++       aria-label="What holds this card open"
++       class="holds"
++     >
+        <p
+          class="escrefused"
+          role="status"
+          tabindex="-1"
+        >
+          <b>
+            what holds this card open could not be read
+          </b>
+           — a verified operator identity is required to read this record
+        </p>
++     </section>
++   </div>
++ </body>
+
+ ❯ src/console/reviewer-two.test.tsx:33:33
+     31|  const admission=screen.getByText((_c,e)=>e?.tagName==='P'&&e.textCont…
+     32|  expect(old?.isConnected).toBe(false);expect(screen.queryByText('no_up…
+     33|  expect(document.activeElement).toBe(admission)
+       |                                 ^
+     34|  await act(async()=>body.resolve({detail:'Session expired'}));expect(d…
+     35| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 7 passed (10)
+   Start at  00:24:25
+   Duration  994ms (transform 80ms, setup 0ms, import 159ms, tests 379ms, environment 363ms)
+

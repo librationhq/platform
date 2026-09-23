@@ -1,0 +1,83 @@
+{
+  "reviewer": "/root/member_record_client_review_two",
+  "scope": "Independent inherited card-token recovery assessment, T0/off-cliff exchange-only",
+  "instrument": "Finite named source reads and hashes; no runtime or broad content search",
+  "current_bindings": {
+    "packages/spine/store/anchor.py": {
+      "sha256": "f586fd9bd563754f069e1e92116fc74020bc60c24018cc493e0d5ee0544ae419",
+      "read_lines": [
+        [
+          43,
+          59
+        ],
+        [
+          122,
+          171
+        ]
+      ]
+    },
+    "packages/spine/proof/verify.py": {
+      "sha256": "c5da34903da8fae34d3a0b7c22a69fee6a0b3b2f57ec7f679edf2851698a728c",
+      "read_lines": [
+        [
+          143,
+          155
+        ],
+        [
+          201,
+          255
+        ]
+      ]
+    },
+    "packages/spine/proof/export.py": {
+      "sha256": "65ed8f7aec428b239fdd1ff4a653968de332d7535484f437a8cdbee14e46291f",
+      "read_lines": [
+        [
+          59,
+          121
+        ]
+      ]
+    },
+    "packages/spine/worker.py": {
+      "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+      "read_lines": [
+        [
+          952,
+          985
+        ]
+      ]
+    },
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/anchor.patch": {
+      "sha256": "b11a67b55027e76a56b9067ff647ea3822f9eceb3af913899e0179bc942c5d6b",
+      "read_lines": "full"
+    },
+    "exchange/member-system-proof-worker-2026-09-15/candidate01/worker.patch": {
+      "sha256": "0ca79fa724040277753c33921427b98afc94acd0b9888f4bedb52357a60b2b93",
+      "read_lines": "full"
+    }
+  },
+  "reused_prior_frozen_evidence": {
+    "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py": {
+      "sha256": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7",
+      "source": "Previous independent full reader review in member-system-proof-worker assessment/SOURCE-REVIEW-EVIDENCE.json",
+      "relevance": "_tenant_shape210-215 rejects empty/non-string legacy card token before trying valid replacements"
+    },
+    "db/migrations/0002_sealed_store.sql": {
+      "source": "Previous system-proof-assessment full checkpoint-table excerpt216-269",
+      "relevance": "checkpoints tsa1_ref is nullable text; UUID checkpoint identity allows additive same-root records"
+    }
+  },
+  "established_source_mechanisms": [
+    "All leaves present removes card from retry candidates regardless of timestamp validity.",
+    "New card events trigger missing-leaf discovery and a newly recomputed root; old root receipts are not retroactively qualified.",
+    "Public verifier collapses checkpoints by root, overwriting prior same-root entries; exporter has no order guarantee.",
+    "Tenant-format global checkpoint shape validation can poison valid additive repair with malformed old token metadata."
+  ],
+  "recommended_boundary": "Trust-configured current-root recovery plus independent any-valid-exact-root/range receipt verification; preserve immutable evidence, expose legacy/no-CA qualification limit, no new schema/vendor assumed.",
+  "limits": [
+    "No tests, signer calls, OpenSSL verification, database, API, service, browser, Git or provider work.",
+    "No whole-repository schema census or production qualification.",
+    "No implementation and no reopening previous frozen source approval."
+  ],
+  "stop": "Report frozen; no children or services created."
+}

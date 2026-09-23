@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-row-validation-2026-09-15/candidate/web
+
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  04:00:15
+   Duration  1.20s (transform 130ms, setup 0ms, import 255ms, tests 229ms, environment 606ms)
+

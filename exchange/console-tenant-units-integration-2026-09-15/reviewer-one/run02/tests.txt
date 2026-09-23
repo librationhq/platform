@@ -1,0 +1,6 @@
+test_intake_delete_refusals_leave_frozen_restore_unit_usable (probe.FinalComposition.test_intake_delete_refusals_leave_frozen_restore_unit_usable) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 16.405s
+
+OK

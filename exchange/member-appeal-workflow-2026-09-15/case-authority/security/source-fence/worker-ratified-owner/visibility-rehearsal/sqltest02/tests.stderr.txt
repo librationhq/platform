@@ -1,0 +1,2 @@
+ERROR:  new row for relation "staging_quarantine" violates check constraint "staging_quarantine_reconciled_together"
+DETAIL:  Failing row contains (a6104000-0000-4000-8000-000000000301, a6100000-0000-4000-8000-000000000003, {"card_id": "a6101000-0000-4000-8000-000000000301", "literal": "..., fictional structural query quarantine, null, 2026-09-18 21:49:04.100243+00, 2026-09-18 21:49:04.097002+00, null, null, a6103000-0000-4000-8000-000000000301, t, null, null, null).

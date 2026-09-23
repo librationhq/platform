@@ -1,0 +1,106 @@
+--- a/packages/spine/tests/test_console_panel_sentences.py
++++ b/packages/spine/tests/test_console_panel_sentences.py
+@@ -783,8 +783,20 @@
+         lines = body.decode("utf-8").splitlines()
+         headers = [line[len("D10-REVIEWER "):] for line in lines if line.startswith("D10-REVIEWER ")]
+         assert len(headers) == 1 and identity(headers[0]) == who, "review must declare exactly one matching identity"
+-        line = f"D10-COPY-REVIEW {entry['key']} {entry_digest(entry)} APPROVE {purpose}"
+-        assert lines.count(line) == 1, "review does not approve this exact entry and source context"
++        scope = (entry["key"], entry_digest(entry), purpose)
++        applicable = []
++        for line in lines:
++            fields = line.split()
++            if not fields or fields[0] != "D10-COPY-REVIEW":
++                continue # Ordinary prose, including an overall guard refusal, is not a scoped disposition.
++            assert len(fields) == 5, "malformed scoped review disposition"
++            _, key, digest, disposition, reviewed_purpose = fields
++            assert re.fullmatch(r"[a-z][a-z0-9.]*:[a-z0-9.]+", key) and re.fullmatch(r"[0-9a-f]{64}", digest), "malformed scoped review identity"
++            assert reviewed_purpose in {"classification-and-truthfulness", "machine-classification-and-source-context"}, "unknown scoped review purpose"
++            assert disposition in {"APPROVE", "REFUSE"}, "unknown scoped review disposition"
++            if (key, digest, reviewed_purpose) == scope:
++                applicable.append(disposition)
++        assert applicable == ["APPROVE"], "review does not approve this exact entry and source context: one unambiguous scoped APPROVE is required"
+         people.add(who); paths.add(canonical); physical.add(inode)
+     assert len(people) >= 2 and len(paths) >= 2 and len(physical) >= 2, "two distinct reviewer identities and physical records are required"
+ 
+@@ -1231,6 +1243,23 @@
+ 
+ 
+ class TheSyntaxBoundaryIsHeld(unittest.TestCase):
++    def test_runtime_type_argument_expressions_are_seen_but_types_are_not(self):
++        fixtures = [
++            "class Message extends makeLabel('Unreviewed words.') {}",
++            "const Message = class extends makeLabel('Unreviewed words.') {}",
++            "class Message extends (makeLabel('Unreviewed words.') as typeof Component) {}",
++            "class Message extends makeLabel('Unreviewed words.')<'Invisible type words'> {}",
++            "const message = makeLabel('Unreviewed words.')<'Invisible type words'>;",
++        ]
++        for body in fixtures:
++            with self.subTest(body=body):
++                self.assertEqual(['Unreviewed words.'], human_strings(body))
++        types = ("interface Shape<T>{}; interface Named extends Shape<'Invisible interface words'> {}"
++            "class Base<T>{}; class Child extends Base<'Invisible argument words'>"
++            " implements Shape<'Invisible implements words'> {}"
++            "type Value = ReturnType<typeof makeLabel<'Invisible query words'>>;")
++        self.assertEqual([], human_strings(types))
++
+     def test_types_comments_and_projection_do_not_become_prose(self):
+         text = "type State = 'Invisible prose'; // hidden words\n" + (
+             "function View(){if (!seat) return <p/>\n"
+@@ -1267,6 +1296,39 @@
+ 
+ 
+ class TheSourceAndReviewBindingsAreHeld(unittest.TestCase):
++    def test_scoped_dispositions_require_one_unambiguous_approval(self):
++        entry = {'key':'fixture:copy', 'maker':'Fixture Maker', 'source_sha256':'0'*64, 'reviews':[]}
++        purposes = ('classification-and-truthfulness', 'machine-classification-and-source-context')
++        with tempfile.TemporaryDirectory() as tmp:
++            root = pathlib.Path(tmp); folder = root/'evidence'/'doors'; folder.mkdir(parents=True)
++            def record(name, who, claims):
++                data = ('SYNTHETIC ADVERSARIAL FIXTURE; NOT REVIEW AUTHORITY\n'
++                    + f'D10-REVIEWER {who}\n' + claims).encode()
++                (folder/name).write_bytes(data)
++                return {'reviewer':who, 'path':'evidence/doors/'+name, 'sha256':hashlib.sha256(data).hexdigest()}
++            with patch.dict(globals(), {'REPO':root}):
++                for purpose in purposes:
++                    prefix = f"D10-COPY-REVIEW {entry['key']} {entry_digest(entry)}"
++                    approve = f'{prefix} APPROVE {purpose}\n'
++                    refuse = f'{prefix} REFUSE {purpose}\n'
++                    def check(second):
++                        entry['reviews'] = [record('one.md', 'Fixture One', approve), record('two.md', 'Fixture Two', second)]
++                        validate_reviews(entry, purpose)
++                    # Overall guard refusal and other exact scopes cannot withdraw this approval.
++                    check(approve + 'Mechanism REFUSED — NOT SAFE TO LAND. Separate copy approval remains.\n')
++                    check(approve + f'D10-COPY-REVIEW other:copy {entry_digest(entry)} REFUSE {purpose}\n')
++                    check(approve + f"D10-COPY-REVIEW {entry['key']} {'1'*64} REFUSE {purpose}\n")
++                    check(approve + f'{prefix} REFUSE {next(p for p in purposes if p != purpose)}\n')
++                    for claims in (refuse, approve+refuse, refuse+approve, approve+approve,
++                                   approve+f'{prefix} WITHDRAW {purpose}\n',
++                                   approve+f'{prefix} UNKNOWN {purpose}\n',
++                                   approve+f'{prefix} REFUSE {purpose} unexplained\n',
++                                   approve+f'{prefix} REFUSE\n',
++                                   approve+f'{prefix} APPROVE unknown-purpose\n'):
++                        with self.subTest(purpose=purpose, claims=claims):
++                            with self.assertRaises(AssertionError):
++                                check(claims)
++
+     def test_every_reported_local_syntax_attack_is_seen(self):
+         fixtures = [
+             "const words='Unreviewed words.';function V(){return <p>{`${words}`}</p>}",
+--- a/tools/console_strings.cjs
++++ b/tools/console_strings.cjs
+@@ -55,7 +55,13 @@
+     flush()
+   }
+   const visit=n => {
+-    // Types and module specifiers do not emit runtime string values. Local
++    // Interface extends/class implements clauses are type-only. Class
++    // extends evaluates its base; instantiation expressions also evaluate
++    // their expression despite ExpressionWithTypeArguments being a TypeNode.
++    if (ts.isHeritageClause(n) && (n.token!==ts.SyntaxKind.ExtendsKeyword ||
++        !(ts.isClassDeclaration(n.parent)||ts.isClassExpression(n.parent)))) return
++    if (ts.isExpressionWithTypeArguments(n)) { visit(n.expression); return }
++    // Actual type arguments and module specifiers remain excluded. Local
+     // functions named sentence/fetch/useState have no special exemption.
+     if (ts.isTypeNode(n)||ts.isImportDeclaration(n)||ts.isExportDeclaration(n)) return
+     if (ts.isJsxElement(n)||ts.isJsxFragment(n)) children(n)

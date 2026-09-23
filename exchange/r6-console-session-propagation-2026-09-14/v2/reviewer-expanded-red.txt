@@ -1,0 +1,162 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/v2/base/web
+
+stdout | ../reviewer-probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'startup'
+bounded public-state counts {
+  lane: 'notices',
+  stage: 'startup',
+  before: 2,
+  reads: 7,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+stdout | ../reviewer-probes/public-refusal.test.tsx > public notice401 must not re-revoke the already-unseated Shell into an automatic GET loop
+public401 bounded counts { noticeReads: 7, whoReads: 1, posts: 0 }
+
+stdout | ../reviewer-probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'unseated'
+bounded public-state counts {
+  lane: 'notices',
+  stage: 'unseated',
+  before: 2,
+  reads: 7,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+ × ../reviewer-probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'startup' 55ms
+   → expected 7 to be less than or equal to 3
+ × ../reviewer-probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'unseated' 36ms
+   → expected 7 to be less than or equal to 3
+stdout | ../reviewer-probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'signed-in'
+bounded public-state counts {
+  lane: 'notices',
+  stage: 'signed-in',
+  before: 3,
+  reads: 8,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+stdout | ../reviewer-probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'startup'
+bounded public-state counts {
+  lane: 'send-posture',
+  stage: 'startup',
+  before: 2,
+  reads: 7,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+ × ../reviewer-probes/public-refusal.test.tsx > public notice401 must not re-revoke the already-unseated Shell into an automatic GET loop 71ms
+   → expected 7 to be less than or equal to 4
+ ✓ ../reviewer-probes/public-refusal.test.tsx > successful public notice read and deliberate reread do not replace session authority 95ms
+stdout | ../reviewer-probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'unseated'
+bounded public-state counts {
+  lane: 'send-posture',
+  stage: 'unseated',
+  before: 2,
+  reads: 7,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+stdout | ../reviewer-probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'signed-in'
+bounded public-state counts {
+  lane: 'send-posture',
+  stage: 'signed-in',
+  before: 3,
+  reads: 8,
+  whoReads: 1,
+  posts: 0,
+  mast: 'the seat could not be read'
+}
+
+ × ../reviewer-probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'signed-in' 26ms
+   → expected 8 to be less than or equal to 4
+ × ../reviewer-probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'startup' 29ms
+   → expected <p class="unsigned" …(2)></p> to be <input …(1)></input> // Object.is equality
+ × ../reviewer-probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'unseated' 30ms
+   → expected <p class="unsigned" …(2)></p> to be <input …(1)></input> // Object.is equality
+ × ../reviewer-probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'signed-in' 32ms
+   → expected <p class="unsigned" …(2)></p> to be <input …(1)></input> // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  ../reviewer-probes/public-refusal.test.tsx > public notice401 must not re-revoke the already-unseated Shell into an automatic GET loop
+AssertionError: expected 7 to be less than or equal to 4
+ ❯ ../reviewer-probes/public-refusal.test.tsx:36:33
+     34|  for(let i=0;i<8;i++)await act(async()=>{await new Promise(resolve=>se…
+     35|  console.log('public401 bounded counts',w.counts())
+     36|  expect(w.counts().noticeReads).toBeLessThanOrEqual(before+1)
+       |                                 ^
+     37|  expect(w.counts().whoReads).toBe(1);expect(w.counts().posts).toBe(0)
+     38| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  ../reviewer-probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'startup'
+ FAIL  ../reviewer-probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'unseated'
+AssertionError: expected 7 to be less than or equal to 3
+ ❯ ../reviewer-probes/public-states.test.tsx:36:16
+     34|  console.log('bounded public-state counts',{lane,stage,before,reads,wh…
+     35|  expect(document.activeElement).toBe(outside);expect(whoReads).toBe(1)…
+     36|  expect(reads).toBeLessThanOrEqual(before+1)
+       |                ^
+     37| })
+     38|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  ../reviewer-probes/public-states.test.tsx > 'notices' repeated raw HTTP401 converges without a read storm from 'signed-in'
+AssertionError: expected 8 to be less than or equal to 4
+ ❯ ../reviewer-probes/public-states.test.tsx:36:16
+     34|  console.log('bounded public-state counts',{lane,stage,before,reads,wh…
+     35|  expect(document.activeElement).toBe(outside);expect(whoReads).toBe(1)…
+     36|  expect(reads).toBeLessThanOrEqual(before+1)
+       |                ^
+     37| })
+     38|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  ../reviewer-probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'startup'
+ FAIL  ../reviewer-probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'unseated'
+ FAIL  ../reviewer-probes/public-states.test.tsx > 'send-posture' repeated raw HTTP401 converges without a read storm from 'signed-in'
+AssertionError: expected <p class="unsigned" …(2)></p> to be <input …(1)></input> // Object.is equality
+
+- Expected
++ Received
+
+- <input
+-   aria-label="Independent outside draft"
+- />
++ <p
++   class="unsigned"
++   role="status"
++   tabindex="-1"
++ >
++   The operator session could not be verified. Reload the operator session before acting.
++ </p>
+
+ ❯ ../reviewer-probes/public-states.test.tsx:35:33
+     33|  for(let i=0;i<8;i++)await act(async()=>{await new Promise(resolve=>se…
+     34|  console.log('bounded public-state counts',{lane,stage,before,reads,wh…
+     35|  expect(document.activeElement).toBe(outside);expect(whoReads).toBe(1)…
+       |                                 ^
+     36|  expect(reads).toBeLessThanOrEqual(before+1)
+     37| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  7 failed | 1 passed (8)
+   Start at  00:23:53
+   Duration  1.15s (transform 341ms, setup 0ms, import 636ms, tests 377ms, environment 1.06s)
+

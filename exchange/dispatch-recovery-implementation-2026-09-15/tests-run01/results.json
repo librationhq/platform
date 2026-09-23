@@ -1,0 +1,56 @@
+{
+  "run": 24,
+  "success": false,
+  "selected": [
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_case_token_revocation_during_row_wait_refuses_entry",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_claim_reaper_excludes_live_locked_executed_and_foreign_work",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_completed_dispatch_continues_under_later_freeze_idempotently",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_declaration_withdrawal_that_wins_during_wait_is_withheld",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_expiry_passing_during_row_wait_refuses_entry",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_preparation_exception_rolls_back_before_durable_release",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_provider_entry_sees_durable_complete_fanout_and_idle_connection",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_public_connection_contract_refuses_before_claim",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_real_parent_wait_cannot_extend_one_second_lease",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sending_is_not_completed_or_reset_by_continuation",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_stop_that_wins_during_row_wait_is_withheld",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_supported_freeze_that_wins_during_row_wait_refuses_entry",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_two_workers_consume_one_outbox_without_duplicate_recipients",
+    "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_REVOKED_AUTHORIZATION_BETWEEN_CLAIM_AND_WIRE_FAILS_CLOSED",
+    "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_AN_UNCHANGED_EPOCH_PROCEEDS",
+    "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_THE_COMPARE_IS_INSIDE_THE_CLAIM_NOT_BEFORE_IT",
+    "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_NOTICE_WITHDRAWN_AFTER_THE_COMPARISON_NEVER_REACHES_THE_WIRE",
+    "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_NEW_AUDIENCE_UNDER_THE_SAME_RELEASE_NEVER_REACHES_THE_WIRE",
+    "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_AN_EXPIRED_CLAIM_NEVER_REACHES_THE_WIRE",
+    "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_COMMITTED_SEND_IS_NEVER_UN_EXECUTED",
+    "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_THE_CONTRACT_REFUSES_AN_OPEN_TRANSACTION_NOT_JUST_A_MODE",
+    "packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED",
+    "packages.spine.tests.test_send_worker.SendWorker.test_the_HAPPY_path_dispatches_and_DLRs_confirm",
+    "packages.spine.tests.test_send_worker.SendWorker.test_a_TRANSPORT_DEATH_is_outcome_ambiguous"
+  ],
+  "seconds": 54.056914084008895,
+  "failures": [],
+  "errors": [
+    [
+      "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_declaration_withdrawal_that_wins_during_wait_is_withheld",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py\", line 215, in test_declaration_withdrawal_that_wins_during_wait_is_withheld\n    state,row=self.blocked_drive(item,lambda r:self.conn.execute('UPDATE spine.declared_dependencies SET revoked_at=clock_timestamp() WHERE dep_id=%s',(item[4],)))\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py\", line 127, in blocked_drive\n    change(row)\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py\", line 215, in <lambda>\n    state,row=self.blocked_drive(item,lambda r:self.conn.execute('UPDATE spine.declared_dependencies SET revoked_at=clock_timestamp() WHERE dep_id=%s',(item[4],)))\n                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py\", line 300, in execute\n    raise ex.with_traceback(None)\npsycopg.errors.RaiseException: a revocation is an act, not a schedule: a future-dated one (2026-09-15 00:49:24.722738+00) would drop this member from TODAY's audience, which is a narrowing \u00a75.5 forbids in every form\nCONTEXT:  PL/pgSQL function spine.a_declaration_is_the_members_own() line 18 at RAISE\n"
+    ],
+    [
+      "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_real_parent_wait_cannot_extend_one_second_lease",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py\", line 162, in test_real_parent_wait_cannot_extend_one_second_lease\n    item=self.authorized();ready=threading.Event();state={}\n         ^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/tests/test_dispatch_recovery.py\", line 66, in authorized\n    c.execute(\"INSERT INTO spine.graph_nodes (tenant_id,release_id,ontology_release,node_id,node_type,label,epistemic_class,provenance) \"\n  File \"/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py\", line 300, in execute\n    raise ex.with_traceback(None)\npsycopg.errors.CheckViolation: new row for relation \"graph_nodes\" violates check constraint \"graph_nodes_node_id_is_not_a_way_to_reach_a_person\"\nDETAIL:  Failing row contains (00000000-0000-4000-8000-000000000001, send-worker-graph/v1, synthetic-campus-ontology/v0, entity, dispatch-recovery-2aa45e81-2eb8-4fa0-a6b3-6c8996944377, space, Recovery Hall, asserted_fact, {\"source_document\": \"fictional.pdf\"}, {}, null, null, null, null).\n"
+    ]
+  ],
+  "skips": [],
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "owned_worker_absent": true,
+  "input_count": 272,
+  "post_run_inputs_unchanged": true,
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]"
+}

@@ -1,0 +1,87 @@
+{
+  "scope": "Independent T0/off-cliff source-only appeal escalation assessment; writes only this review directory; no implementation/runtime",
+  "files": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/assessment/REPORT.md",
+      "sha256": "47867716c07b3b660cc539629db7bca270a457151445393407bcd33d3ba4fa93"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/ARCHITECTURE.md",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/escalation.py",
+      "sha256": "0295b010df2aaa0a0f213b7f8134822e6447ed10ab15bf45633ee5f3078c3361"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/console/escalation_read.py",
+      "sha256": "a4c478db42eb499eeee4bc3c831189206f8656c2739f0805e8004b81d75861fb"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/paging.py",
+      "sha256": "2d9a62d09f6bd40030e97d0fb4cc2bb9a4e3f5f4acd3793bcbb2ce7e331f32b6"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/notify/correction.py",
+      "sha256": "3bcd1a08176d8e2940292e649b7145ce9edac952982d4daca2eef963bb307dfb"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0003_cards_and_tuple.sql",
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+      "sha256": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+      "sha256": "13ed20ff56a1e44ed4183b9d7ef2446e4d0147eee0ddfde1ab7afb3492b85736"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0115_the_clock_over_waiting.sql",
+      "sha256": "e5503b991bb50c4d968af2b9e1e9ba5e877e91865079dcae3fd7c1274f1de3d6"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0118_the_window_hour.sql",
+      "sha256": "46a58abd846625dcbf716a48edc1c79f4d830aa92b5e73b91afb31c8173b4699"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0120_the_page_lane.sql",
+      "sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639"
+    }
+  ],
+  "partial_reads": {
+    "ARCHITECTURE.md": "named appeal/escalation search and passages690-723,1027-1085,1811-1837; previously read5.7store/restore",
+    "packages/spine/paging.py": "named function/query index and193-292",
+    "packages/spine/notify/correction.py": "1-120; entire123? source ending returned bool observed",
+    "db/migrations/0002_sealed_store.sql": "existing literal entries; previously fully read in proof assessment"
+  },
+  "not_established": [
+    "actual staffed appeal routing",
+    "ratified appeal clocks",
+    "runtime integration",
+    "new literal enactment",
+    "paging authorization",
+    "correction fulfillment",
+    "protected data or authentication qualification"
+  ],
+  "read_boundary_clarification": {
+    "packages/spine/notify/correction.py": "The actual named read was lines1-120, through return bool(harmed). The earlier question-mark wording makes no claim of reading beyond that range."
+  }
+}

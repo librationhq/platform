@@ -1,0 +1,149 @@
+{
+  "status": "Frozen Q5 unit preparation; no finite instrument or runtime enabled",
+  "preparation": {
+    "path": "exchange/inference-attention-2026-09-23/tests/UNIT-PREPARATION-v1.json",
+    "bytes": 131181,
+    "sha256": "b705c35780605371ccea4a28ed29b4bb3789fd061de4eafae68bd43db35e7523"
+  },
+  "source_bindings": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v8.json",
+      "bytes": 43846,
+      "sha256": "5a02886bda33991c280efced855ea8ea93d7e6a0934df3d7644fec76c3746dca"
+    }
+  ],
+  "source_evidence": {
+    "whole_source_review": {
+      "path": "exchange/inference-whole-pass-2026-09-23/SOURCE-REVIEW-v8.md",
+      "bytes": 7838,
+      "sha256": "8e93e908130b7bba2c6bcbb765d43fd7cf7ca087af5f91866f09b68e7885b0f5"
+    },
+    "whole_source_static": {
+      "path": "exchange/inference-whole-pass-2026-09-23/STATIC-v8.json",
+      "bytes": 481,
+      "sha256": "1561f258b5679ee04e6375a31417fdef7956d916b15df7e833c3722c42c42169"
+    },
+    "Q5_source_review": {
+      "path": "exchange/inference-attention-2026-09-23/SOURCE-REVIEW-v2.md",
+      "bytes": 8522,
+      "sha256": "d97cdbef04c40bc772815fbe2fc9cce0f095275de005bb91f62e9913f12813db"
+    },
+    "full_unit_draft_review": {
+      "path": "exchange/inference-attention-2026-09-23/tests/UNIT-DRAFT-REVIEW.md",
+      "bytes": 7912,
+      "sha256": "88919a3ad16769715ca823b5cf572c15aed95ce2c60511e7a99b720fb484fbd2"
+    },
+    "trace_successor_review": {
+      "path": "exchange/inference-attention-2026-09-23/tests/UNIT-DRAFT-REVIEW-v2.md",
+      "bytes": 1476,
+      "sha256": "c169ddcc38dcf79957af73c97919d3904b221ed6db750b818546dfc93c63404a"
+    },
+    "interpretation": "Q5 candidate02 declared source-v6 in its preserved binding/review. This preparation explicitly combines its unchanged helper/schema with source08; the combined unit has no measured outcome. Whole-v3 and its embedded older source/review metadata remain historical recipe provenance, not fresh approval or a pass for this unit."
+  },
+  "base_preparations": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/tests/PREPARATION-WHOLE-v3.json",
+      "bytes": 146075,
+      "sha256": "522ab9652be0b52ea2467b0c3ad8018aca8c2d757ea18ea5e2df7e1d0d9fdfbe"
+    }
+  ],
+  "selected_tests": {
+    "path": "exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v1.py",
+    "bytes": 46751,
+    "sha256": "475ea78d516004f6ced1bc064d6ba5824416fa1442af3818d684d370934e766a"
+  },
+  "selected_publication_relay": {
+    "path": "exchange/inference-attention-2026-09-23/tests/publication_wire_draft.py",
+    "bytes": 7572,
+    "sha256": "668b5a12d94af1a38aa6574fc4e6af9b5c90b2177e9ef1343b0a234a3b8d13d4"
+  },
+  "selected_unit_fixture": {
+    "path": "exchange/inference-attention-2026-09-23/tests/fixture_evidence_unit.sql",
+    "bytes": 1351,
+    "sha256": "305bfe3d830c420df3304d3cef796fe89ba6f98f8ed20c7043e6a8554bc6ace0"
+  },
+  "enabling_patch": {
+    "path": "exchange/inference-attention-2026-09-23/tests/evidence-unit-enabling-v1.patch",
+    "bytes": 2954,
+    "sha256": "e34aca17d21914105cfa440c847c409d6bc6cebe549e710d6631dd3d5727ec1a"
+  },
+  "trace_patch": {
+    "path": "exchange/inference-attention-2026-09-23/tests/evidence-unit-trace-v2.patch",
+    "bytes": 803,
+    "sha256": "b19c7d5015b473a3b5bb4a12384553b4cecc1621f877f134b0481d206d64cbcd"
+  },
+  "disabled_predecessor": {
+    "path": "exchange/inference-attention-2026-09-23/tests/test_evidence_unit_draft_v2.py",
+    "bytes": 45607,
+    "sha256": "77bd4b6fa108780877c674701183d3fc2a68de1df0716ac4c19f69e37983d0a4"
+  },
+  "module_count": 83,
+  "schema_count": 163,
+  "method_count": 17,
+  "artifacts": [
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/test_evidence_unit_draft_v2.py",
+      "bytes": 45607,
+      "sha256": "77bd4b6fa108780877c674701183d3fc2a68de1df0716ac4c19f69e37983d0a4"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/test_evidence_unit_draft.py",
+      "bytes": 45585,
+      "sha256": "fa019b7c4b99e383246d2823f271fb61398eb694102751bcbf3d5ec51a5b52eb"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/evidence-unit-draft.patch",
+      "bytes": 30155,
+      "sha256": "1f105f769730af082167307e7845f34a0b9f9071b5cb05c9e9935d25e89fa311"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/evidence-unit-trace-v2.patch",
+      "bytes": 803,
+      "sha256": "b19c7d5015b473a3b5bb4a12384553b4cecc1621f877f134b0481d206d64cbcd"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/evidence-unit-enabling-v1.patch",
+      "bytes": 2954,
+      "sha256": "e34aca17d21914105cfa440c847c409d6bc6cebe549e710d6631dd3d5727ec1a"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/UNIT-PREPARATION.md",
+      "bytes": 7909,
+      "sha256": "e6e861b7825a455eae5f074fff3ea47deee54edea59967b600f51c0488da7453"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/UNIT-DRAFT-REVIEW.md",
+      "bytes": 7912,
+      "sha256": "88919a3ad16769715ca823b5cf572c15aed95ce2c60511e7a99b720fb484fbd2"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/UNIT-DRAFT-REVIEW-v2.md",
+      "bytes": 1476,
+      "sha256": "c169ddcc38dcf79957af73c97919d3904b221ed6db750b818546dfc93c63404a"
+    }
+  ],
+  "guard_contract": "Exact in preparation; separately authored instrument and review owed",
+  "runtime_executed": false,
+  "q5_source_binding": {
+    "path": "exchange/inference-attention-2026-09-23/BINDINGS-v2.json",
+    "bytes": 3564,
+    "sha256": "4c51d2180e2b75eeae1530bb25f22ea3047d7937cf82ad94c9cf0c3cbe6bb984"
+  },
+  "q5_sql_extension": [
+    {
+      "path": "exchange/inference-attention-2026-09-23/candidate02/schema.sql",
+      "bytes": 32184,
+      "sha256": "7a88799936fec33e1c985af0e23183303bc6110ba5e66bdc5e277c50c613962b"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/fixture.sql",
+      "bytes": 544,
+      "sha256": "dcffe1010d90a1853d04e3d832c98c314debd6b58f690967cce94df32024a239"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/tests/fixture_evidence_unit.sql",
+      "bytes": 1351,
+      "sha256": "305bfe3d830c420df3304d3cef796fe89ba6f98f8ed20c7043e6a8554bc6ace0"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker4300; image=sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a; baseline=False; discovered=20
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_real_assignment_poll_and_verification_keep_nondefault_axes (test_actual_card_state.ActualCallers.test_real_assignment_poll_and_verification_keep_nondefault_axes) ... ok
+test_real_ratification_and_reratification_keep_axes_and_literal_choice (test_actual_card_state.ActualCallers.test_real_ratification_and_reratification_keep_axes_and_literal_choice) ... ok
+test_base_only_actions_preserve_real_resolve_and_protect (test_actual_card_state.ActualCardState.test_base_only_actions_preserve_real_resolve_and_protect) ... ok
+test_complete_projection_uses_dense_signed_sparse_audience_mapping (test_actual_card_state.ActualCardState.test_complete_projection_uses_dense_signed_sparse_audience_mapping) ... ok
+test_event_failure_rolls_back_complete_tuple_and_implicated_scope (test_actual_card_state.ActualCardState.test_event_failure_rolls_back_complete_tuple_and_implicated_scope) ... ok
+test_expected_resolve_is_only_an_assertion_not_an_effect_mode (test_actual_card_state.ActualCardState.test_expected_resolve_is_only_an_assertion_not_an_effect_mode) ... ok
+test_expected_state_assertions_use_postwait_actual_values (test_actual_card_state.ActualCardState.test_expected_state_assertions_use_postwait_actual_values) ... ok
+test_generic_engine_refuses_unsupported_workflows (test_actual_card_state.ActualCardState.test_generic_engine_refuses_unsupported_workflows) ... ok
+test_hidden_notice_anchor_refuses_instead_of_ignoring_the_child (test_actual_card_state.ActualCardState.test_hidden_notice_anchor_refuses_instead_of_ignoring_the_child) ... ok
+test_internal_effect_and_surrounding_event_rollback_together (test_actual_card_state.ActualCardState.test_internal_effect_and_surrounding_event_rollback_together) ... ok
+test_no_expected_resolve_uses_postwait_resolve_for_guard (test_actual_card_state.ActualCardState.test_no_expected_resolve_uses_postwait_resolve_for_guard) ... ok
+test_parent_evaluator_never_waits_on_existing_child_row_lock (test_actual_card_state.ActualCardState.test_parent_evaluator_never_waits_on_existing_child_row_lock) ... ok
+test_parent_wait_reads_new_axes_and_new_hold (test_actual_card_state.ActualCardState.test_parent_wait_reads_new_axes_and_new_hold) ... ok
+test_real_holds_refuse_early_disposition_before_any_state_or_event (test_actual_card_state.ActualCardState.test_real_holds_refuse_early_disposition_before_any_state_or_event) ... ok
+test_refinement_membership_does_not_choose_first_or_reratification (test_actual_card_state.ActualCardState.test_refinement_membership_does_not_choose_first_or_reratification) ... ok
+test_reopened_origin_is_loaded_then_unsupported_action_refuses (test_actual_card_state.ActualCardState.test_reopened_origin_is_loaded_then_unsupported_action_refuses) ... ok
+test_resolve_guard_reads_actual_axis_without_optional_expectation (test_actual_card_state.ActualCardState.test_resolve_guard_reads_actual_axis_without_optional_expectation) ... ok
+test_tenant_missing_visibility_and_non_read_committed_refuse (test_actual_card_state.ActualCardState.test_tenant_missing_visibility_and_non_read_committed_refuse) ... ok
+test_terminal_wins_and_later_child_cannot_commit_incompatible_hold (test_actual_card_state.ActualCardState.test_terminal_wins_and_later_child_cannot_commit_incompatible_hold) ... ok
+test_unimplemented_effect_is_refused_whole_even_for_supported_name (test_actual_card_state.ActualCardState.test_unimplemented_effect_is_refused_whole_even_for_supported_name) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 31.030s
+
+OK
+Owned worker4300 absent after label-checked cleanup.

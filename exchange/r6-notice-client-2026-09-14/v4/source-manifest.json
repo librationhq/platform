@@ -1,0 +1,195 @@
+{
+  "status": "T0/off-cliff maker submission; not independent approval or landing",
+  "cumulative_patch": {
+    "path": "candidate.patch",
+    "sha256": "953533e663481f4ed5dabb1e106c3904f0e404e8971a8f7b604d17136f944253",
+    "changed_paths": [
+      "web/src/console/CaseRoom.tsx",
+      "web/src/console/noticeReview.ts",
+      "web/src/console/CaseRoom.test.tsx",
+      "web/src/console/ApprovalReview.test.tsx",
+      "web/src/console/NoticeActions.test.tsx",
+      "web/src/console/noticeReview.test.tsx",
+      "web/src/console/noticeReview.fixtures.ts"
+    ],
+    "reconstructed_equal": true
+  },
+  "narrow_patch": {
+    "path": "notice-v4-only.patch",
+    "sha256": "b0de24db03ccee6002d12141551843691dbedf158dbb9f23e00950460ed72d45",
+    "changed_paths": [
+      "web/src/console/CaseRoom.tsx",
+      "web/src/console/noticeReview.ts",
+      "web/src/console/NoticeActions.test.tsx",
+      "web/src/console/noticeReview.test.tsx",
+      "web/src/console/noticeReview.fixtures.ts"
+    ],
+    "reconstructed_equal": true
+  },
+  "files": [
+    {
+      "path": "web/src/console/CaseRoom.tsx",
+      "original_sha256": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa",
+      "v3_sha256": "5c159c62dfcea1c4719eb2e746589a121ed9409ab52307b978565e03dfe436fd",
+      "v4_sha256": "c5ad566e2d50122c5d18e53456beb5e09b398c148d2d686f56f4fdd442adf7ec"
+    },
+    {
+      "path": "web/src/console/noticeReview.ts",
+      "original_sha256": null,
+      "v3_sha256": "387f6c628031e70be5a9cf3d7176e115be13294bcc568b2949ea05dd1957b2e3",
+      "v4_sha256": "c0c6e0b189fdba997d7e5eaa7c657c15f5977478f1803c4cebc3b05f1c954062"
+    },
+    {
+      "path": "web/src/console/CaseRoom.test.tsx",
+      "original_sha256": "058e6bffc2e26f76f82641f074fd7ff4ba03935d3cf5cb49ae73c32f45ee9169",
+      "v3_sha256": "9f91235eaf8ae18282596c89699a4c8cc7713255c799ad3efa699551e619cef6",
+      "v4_sha256": "9f91235eaf8ae18282596c89699a4c8cc7713255c799ad3efa699551e619cef6"
+    },
+    {
+      "path": "web/src/console/ApprovalReview.test.tsx",
+      "original_sha256": "cf6d42b4e3bbd56cfd84757e147fa0ae01f9342f72d71cb3a9e37a57d61566a9",
+      "v3_sha256": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc",
+      "v4_sha256": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc"
+    },
+    {
+      "path": "web/src/console/NoticeActions.test.tsx",
+      "original_sha256": null,
+      "v3_sha256": "fc84e7286601b0ca89fc391611cac73c4d8f931a157ed29c4b2f10909d162e31",
+      "v4_sha256": "47a2ceed4fafed49ca2afc27660cf8ae6f177ad8b39713e8c20643b6c6c2ffac"
+    },
+    {
+      "path": "web/src/console/noticeReview.test.tsx",
+      "original_sha256": null,
+      "v3_sha256": "3511d4c502e2cee5927d92fe0f9ae123e9ebfb4c34c99579f0f1984633e80ed8",
+      "v4_sha256": "573998f1c8941ad14217e23fb0fd36bf0a89e52ccb03828bf35598b6a18e4444"
+    },
+    {
+      "path": "web/src/console/noticeReview.fixtures.ts",
+      "original_sha256": null,
+      "v3_sha256": "ac4d72b7a8127008132090626f8a080ebef31fc31dc166420a110fd097ec40c2",
+      "v4_sha256": "113de26d421ec5d35a1216f9c89b4eb0e96085b29819191a71fb5d4f96303858"
+    }
+  ],
+  "dependencies": {
+    "ReviewConfirm.tsx": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v4/shared-candidate/web/src/console/ReviewConfirm.tsx",
+      "sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1"
+    },
+    "ReviewConfirm.test.tsx": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v4/shared-candidate/web/src/console/ReviewConfirm.test.tsx",
+      "sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421"
+    },
+    "console-shell.css": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/console-shell.css",
+      "sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+    },
+    "server-contract": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-review-binding-2026-09-14/CONTRACT.md",
+      "sha256": "5923e76ac86573b0406e129a729d590a5e58f208d00104f1c7532b911878204d"
+    },
+    "D10-patch": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/product-cure.patch",
+      "sha256": "961f10d863a8a30dff329e862f7a5f8d8527a43fb57a766f653e927af9b9da5a"
+    },
+    "actionResponse.ts": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/actionResponse.ts",
+      "sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d"
+    },
+    "actionResponse.test.tsx": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/actionResponse.test.tsx",
+      "sha256": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a"
+    }
+  },
+  "new_shared_review_status_at_freeze": "parent supplied frozen helper; independent reviews pending unless separately recorded later",
+  "node": {
+    "execPath": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+    "version": "v22.23.2"
+  },
+  "test_counts": {
+    "actionResponse.test.tsx": 41,
+    "noticeReview.test.tsx": 55,
+    "CaseRoom.test.tsx": 26,
+    "ReviewConfirm.test.tsx": 18,
+    "ApprovalReview.test.tsx": 2,
+    "NoticeActions.test.tsx": 40
+  },
+  "test_total": 182,
+  "test_capture_sha256": "55c54509bc1f65dc07d1444e392a43fa669f61f959b89223fbad1c79c204423c",
+  "typescript_exit_code_observed": 0,
+  "typescript_capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "copied_reviewer_functional_probes": {
+    "passed": 17,
+    "capture_sha256": "846bddffc8eec6b2dc333d4ba0a6d3c33af3ffa3083f88793c6849612124b08b",
+    "not_independent_reexecution": "executed by this maker from unchanged reviewer sources",
+    "observational_followup_excluded": "original waits for v3 false refusal text; preserved red. Two separate maker successor cases test the actual unknown/one-final boundary."
+  },
+  "python_reason_basis": {
+    "runtime": "/private/tmp/libration-r6-py312-olh27u7l/bin/python",
+    "python_version": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "unicode_version": "15.0.0",
+    "source": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/console_api.py",
+    "source_sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+    "selected_predicate": "_CONTROL + _a_reason_is_one_plain_line; visible criterion measured on constructed reasons",
+    "python_space_codepoints": [
+      "U+0009",
+      "U+000A",
+      "U+000B",
+      "U+000C",
+      "U+000D",
+      "U+001C",
+      "U+001D",
+      "U+001E",
+      "U+001F",
+      "U+0020",
+      "U+0085",
+      "U+00A0",
+      "U+1680",
+      "U+2000",
+      "U+2001",
+      "U+2002",
+      "U+2003",
+      "U+2004",
+      "U+2005",
+      "U+2006",
+      "U+2007",
+      "U+2008",
+      "U+2009",
+      "U+200A",
+      "U+2028",
+      "U+2029",
+      "U+202F",
+      "U+205F",
+      "U+3000"
+    ],
+    "admitted_strip_codepoints": [
+      "U+0020",
+      "U+00A0",
+      "U+1680",
+      "U+2000",
+      "U+2001",
+      "U+2002",
+      "U+2003",
+      "U+2004",
+      "U+2005",
+      "U+2006",
+      "U+2007",
+      "U+2008",
+      "U+2009",
+      "U+200A",
+      "U+202F",
+      "U+205F",
+      "U+3000"
+    ],
+    "forbidden_control_count": 76,
+    "case_count": 115,
+    "admitted_case_count": 39
+  },
+  "python_fixture_capture_sha256": "d65ef316e273387db7f432b30f5588a3cce7a7c789f1a8a8991dc834d41f87fd",
+  "v3_source_and_evidence_preserved": "third-frozen",
+  "frozen_original_count_equal": 21,
+  "reviewer_refusals": {
+    "reviewer-one/independent-review.md": "3b181b7e9e6ddb6ddc5f575adfbc4ec87794031b8ac8aefd13edf1632dcdefe8",
+    "reviewer-two/independent-review-v3.md": "f6567af84d646966185b73198fd0546fad55b838f53f0f7a1e9a510c4f1d314d"
+  },
+  "copy_delta": "No new user-visible sentences; status ownership/validation makes existing attribution, reason and refusal wording conditional on the correct evidence."
+}

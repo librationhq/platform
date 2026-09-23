@@ -1,0 +1,5 @@
+{
+  "files/db/migrations/0129_correction_operations_keep_their_input.sql": "0308069d4e3b0405cd67081683edcd67bae71a0d5fadfca5763fca0d581ee440",
+  "files/packages/spine/tests/test_correction_operations.py": "b85d6c7e3985e8eaf1c612dbee5020328ae93872abdc15b1c41f5b28051c3658",
+  "run.py": "fcc74f6b2ad7987ff8bfd1b178519a50dba73b033ac070d8c729937febb40c47"
+}

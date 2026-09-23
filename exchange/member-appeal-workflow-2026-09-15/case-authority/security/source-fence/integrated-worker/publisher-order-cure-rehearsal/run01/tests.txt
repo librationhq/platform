@@ -1,0 +1,13 @@
+test_actual_producer_seal_chain_and_human_tail_once (publisher_integration_contracts.PublisherIntegrationContracts.test_actual_producer_seal_chain_and_human_tail_once) ... ok
+test_publisher_tenant_and_permission_boundaries_preserve_pending_work (publisher_integration_contracts.PublisherIntegrationContracts.test_publisher_tenant_and_permission_boundaries_preserve_pending_work) ... ok
+test_real_poison_and_explicit_machine_actor_do_not_authorize_old_claims (publisher_integration_contracts.PublisherIntegrationContracts.test_real_poison_and_explicit_machine_actor_do_not_authorize_old_claims) ... ok
+test_late_real_association_error_and_cancellation_roll_back_whole_batch (publisher_integration_contracts.PublisherIntegrationContracts.test_late_real_association_error_and_cancellation_roll_back_whole_batch) ... ok
+test_outer_rollback_and_other_connection_visibility_remain_honest (publisher_integration_contracts.PublisherIntegrationContracts.test_outer_rollback_and_other_connection_visibility_remain_honest) ... ok
+test_actual_pending_share_and_publisher_orders_commit_or_rollback (publisher_integration_contracts.PublisherIntegrationContracts.test_actual_pending_share_and_publisher_orders_commit_or_rollback) ... ok
+test_opposing_two_row_orders_serialize_without_database_deadlock (publisher_integration_contracts.PublisherIntegrationContracts.test_opposing_two_row_orders_serialize_without_database_deadlock) ... ok
+test_waited_source_values_determine_publication_order (publisher_integration_contracts.PublisherIntegrationContracts.test_waited_source_values_determine_publication_order) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.760s
+
+OK

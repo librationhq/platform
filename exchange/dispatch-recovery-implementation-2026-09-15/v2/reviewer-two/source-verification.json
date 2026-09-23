@@ -1,0 +1,36 @@
+{
+  "source_manifest_sha256": "e9efa42a5d27b7007850fa4c8a1fde8c0e53c84b7c65f642572c54c6742d1d4e",
+  "candidates": 61,
+  "unchanged_parent_targets": 59,
+  "compiled_python": 57,
+  "patch_checks": [
+    {
+      "patch": "own-delta.patch",
+      "targets": 2,
+      "exact_reverse_forward": true,
+      "zero_offset_fuzz": true
+    },
+    {
+      "patch": "candidate.patch",
+      "targets": 61,
+      "exact_reverse_forward": true,
+      "zero_offset_fuzz": true
+    }
+  ],
+  "old_class_methods_and_helpers_unchanged": 30,
+  "unchanged_gap_functions": {
+    "run_send": true,
+    "_begin_delivery": true,
+    "_move": true
+  },
+  "drive_changes_only_explicit_exception_subtypes": true,
+  "strict_gap_prior_failures": 3,
+  "strict_gap_prior_errors": 0,
+  "subject_hashes": {
+    "README.md": "53f89d409a748179dd06f97cd3dfca9e363059fad6eb32a85f712d27fac35f00",
+    "source-manifest.json": "e9efa42a5d27b7007850fa4c8a1fde8c0e53c84b7c65f642572c54c6742d1d4e",
+    "own-delta.patch": "7b99b29be59c1b9c948d56959aad043e80e27af8b4f3342663f23b09f7708b78",
+    "candidate.patch": "c9201a3a75941db04cc14cea631eacfdc1064ce7434712bbb12b99354429d8c2"
+  },
+  "old_refusal_report_sha256": "fca7339006ca989a81b34dc651374f149bee508c794a64d7b3789d592955d62d"
+}

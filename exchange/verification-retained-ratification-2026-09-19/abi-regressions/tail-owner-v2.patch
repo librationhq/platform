@@ -1,0 +1,33 @@
+--- exchange/verification-retained-ratification-2026-09-19/abi-regressions/test_machine_tail.py
++++ exchange/verification-retained-ratification-2026-09-19/abi-regressions/test_machine_tail_v2.py
+@@ -194,17 +194,19 @@
+             fence.enter_security_admission(self.admin, tenant_id=self.tenant)
+             self.admin.execute('INSERT INTO spine.cards(tenant_id,card_id,base) '
+                                "VALUES(%s,%s,'understanding')", (self.tenant, card))
+-        # Ordinary typed source ownership and the actual parser/recording path.
+-        # Only the database-generated, committed identity is handed to the tail.
+-        with tenancy.tenant_transaction(self.legacy, tenant_id=self.tenant):
+-            run_id, claim = real_runs.record_step(self.legacy, tenant_id=self.tenant,
+-                card_id=card, step='u2', model_id='fictional-tail-model',
+-                model_version='fixture-v1', prompt='Fictional tail classification.',
+-                input_refs=['card:' + card], source_refs=['card:' + card],
+-                response={'leaf': issue, 'confidence': .99, 'rationale': 'Fictional class.'},
+-                leaves={issue: True})
+-            self.assertIsInstance(claim, real_runs.CLAIM_TYPES['u2'])
+-            self.assertEqual(claim.leaf, issue)
++        # Keep the SESSION-scoped legacy connection untouched. The ordinary
++        # source owner needs a fresh checkout and closes before tail observation.
++        with psycopg.connect(self.app_dsn, autocommit=True) as source_conn:
++            with tenancy.tenant_transaction(source_conn, tenant_id=self.tenant):
++                run_id, claim = real_runs.record_step(source_conn, tenant_id=self.tenant,
++                    card_id=card, step='u2', model_id='fictional-tail-model',
++                    model_version='fixture-v1', prompt='Fictional tail classification.',
++                    input_refs=['card:' + card], source_refs=['card:' + card],
++                    response={'leaf': issue, 'confidence': .99, 'rationale': 'Fictional class.'},
++                    leaves={issue: True})
++                self.assertIsInstance(claim, real_runs.CLAIM_TYPES['u2'])
++                self.assertEqual(claim.leaf, issue)
++        self.assertTrue(source_conn.closed)
+         self.run_refs[card] = run_id
+         with tenancy.tenant_transaction(self.admin, tenant_id=self.tenant):
+             fence.enter_security_admission(self.admin, tenant_id=self.tenant)

@@ -1,0 +1,93 @@
+{
+  "scope": "T0 off-cliff preparation of seven prospective T2 actual-source DB tests; unexecuted; never dispatch permission",
+  "preparation": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION-v2.json",
+    "bytes": 58579,
+    "sha256": "ab36a7d385b3a217efdefb8e1099a064b9fa8d6ede5f462aee83e7953aac5912"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/test_dispatch_sources.py",
+      "bytes": 24905,
+      "sha256": "cb0666c534d4c984d9b86358fafe85b3102cda5933c681c098a9e6e11ce7329d"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/fixture.sql",
+      "bytes": 530,
+      "sha256": "95e35bc9fec3fc8e8bf6ce565988862ad2adf03cf6bd497ea4280e35f3220c65"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/FEASIBILITY.md",
+      "bytes": 6815,
+      "sha256": "a9f52db32140ed8c2373028a9882f6bed1af6bbbe85c87dc64696ef0cc605768"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/README.md",
+      "bytes": 5328,
+      "sha256": "416f1c03a48189cde42e37bf07cdbca8da968ddf07ea8885ae215ec28ff6dbfb"
+    }
+  ],
+  "subject": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/inspection.py",
+    "bytes": 14606,
+    "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/PREPARATION-v4.json",
+    "bytes": 60140,
+    "sha256": "f6e8c6c1b49064b4e64ee106959ea24bfa85626146e2ce25ab51d8bea2331e79"
+  },
+  "selected_module_inventory_sha256": "c49305b27ea929c1561cd9a4a0cc8e3f805d3bc2dfc262df117de6ececbb58f5",
+  "selected_schema_inventory_sha256": "07c88f9fb1c8b082e042c47b81c8c479d780c560df47458f9bce26b5cec665d6",
+  "static_checks": {
+    "module_bindings_rehashed": 30,
+    "SQL_bindings_rehashed": 140,
+    "module_ASTs_parsed": 30,
+    "repository_from_symbols_checked": 106,
+    "unresolved": [],
+    "seven_new_method_ids": true,
+    "assertion_calls": 83,
+    "target_execution": false,
+    "SQL_execution": false,
+    "tests_executed": false
+  },
+  "predecessor": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/BINDINGS.json",
+    "bytes": 2127,
+    "sha256": "7e90827477b96fe03c371708efc932711d59d9147d6799fc71055a8cb5925f84"
+  },
+  "rebind": {
+    "schema": {
+      "path": "exchange/inference-attempt-store-2026-09-19/schema-v5.sql",
+      "bytes": 35555,
+      "sha256": "8319ed8e74565097be4d9afb388b5ce2775dd1be3a9d6640b06e069b269333a4"
+    },
+    "inherited_module": {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v3.py",
+      "bytes": 50278,
+      "sha256": "48d454baf692d946736b7c41e90d5617dcf3e3c32d15b178d3e94d6eeca5dbb6"
+    },
+    "base_bindings": {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/BINDINGS-v4.json",
+      "bytes": 1558,
+      "sha256": "9067f99d741d143b11037fdb352c5245db12937ec357eb6fcc0845be6e222e83"
+    },
+    "failed_predecessor_outcome": {
+      "path": "exchange/inference-attempt-store-2026-09-19/rehearsal-v2/OUTCOME-run01.md",
+      "bytes": 9182,
+      "sha256": "f50905c2f219fb28f888e0764c4f7dcdac7217b530e4c4df0d91373c215dfc0a"
+    },
+    "unchanged_inherited_setup_and_fixture_helpers": true,
+    "unchanged_dispatch_test_bytes": {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/test_dispatch_sources.py",
+      "bytes": 24905,
+      "sha256": "cb0666c534d4c984d9b86358fafe85b3102cda5933c681c098a9e6e11ce7329d"
+    },
+    "unchanged_dispatch_fixture_bytes": {
+      "path": "exchange/inference-dispatch-source-2026-09-19/tests/fixture.sql",
+      "bytes": 530,
+      "sha256": "95e35bc9fec3fc8e8bf6ce565988862ad2adf03cf6bd497ea4280e35f3220c65"
+    },
+    "review_status": "Exact successor source/test and rebind review prerequisites remain; no attempt pass claimed."
+  }
+}

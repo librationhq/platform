@@ -1,0 +1,19 @@
+--- packages/spine/approval_lock.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py
+@@ -5,6 +5,7 @@
+ Take it before notice row locks; do not upgrade a parent card's FK locks.
+ """
+ from contextlib import contextmanager
++from appeal_security_fence import enter_security_admission
+ from uuid import UUID
+ 
+ from packages.spine.tenancy import assert_session_tenant
+@@ -28,6 +29,8 @@
+ changed card/lineage refuses rather than continuing under the wrong key.
+ Missing/cross-tenant notices have the same LookupError.
+ """
++    # Prospective owned-transaction entry; precedes this writer's reads/locks.
++    enter_security_admission(conn, tenant_id=tenant_id)
+     with conn.transaction(), conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+         cur.execute("SELECT card_id, harm_correction FROM spine.notices "

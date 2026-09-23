@@ -1,0 +1,52 @@
+{
+  "run": 2,
+  "failures": [
+    [
+      "probes.Isolation.test_b_bad_due_legacy_record_must_not_hide_unrelated_ready_receipt_and_debt",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/reviewer-two/probes.py\", line 62, in test_b_bad_due_legacy_record_must_not_hide_unrelated_ready_receipt_and_debt\n    self.assertEqual(errors,[], 'One refused due record must not abort unrelated receipt/debt recovery on every beat')\nAssertionError: Lists differ: [\"ValueError: notice '55f55c56-3351-45d4-b[487 chars]ine\"] != []\n\nFirst list contains 2 additional elements.\nFirst extra element 0:\n\"ValueError: notice '55f55c56-3351-45d4-b6c0-c027e2574b03''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line\"\n\n+ []\n- [\"ValueError: notice '55f55c56-3351-45d4-b6c0-c027e2574b03''s approval carries \"\n-  'no signed rendered body (a seal from before D-086 piece 2): its words were '\n-  'never signed, so it does not send \u2014 re-approval through the fresh gate is '\n-  'the lawful path, never a generic line',\n-  \"ValueError: notice '55f55c56-3351-45d4-b6c0-c027e2574b03''s approval carries \"\n-  'no signed rendered body (a seal from before D-086 piece 2): its words were '\n-  'never signed, so it does not send \u2014 re-approval through the fresh gate is '\n-  'the lawful path, never a generic line'] : One refused due record must not abort unrelated receipt/debt recovery on every beat\n"
+    ]
+  ],
+  "errors": [],
+  "seconds": 16.934198625036515,
+  "observations": [
+    {
+      "case": "control",
+      "acknowledged": "df59a74a-47c8-41bb-8026-927cc0690fa5",
+      "new_calls": 0,
+      "debt_returned": true
+    },
+    {
+      "case": "legacy-read-isolation",
+      "worker_errors": [
+        "ValueError: notice '55f55c56-3351-45d4-b6c0-c027e2574b03''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line",
+        "ValueError: notice '55f55c56-3351-45d4-b6c0-c027e2574b03''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line"
+      ],
+      "healthy_outbox_after_each_beat": [
+        "executed",
+        "executed"
+      ],
+      "debt_consumer_calls": 0,
+      "legacy_delivery_states": [
+        [
+          "queued"
+        ]
+      ],
+      "new_adapter_calls": 0,
+      "same_healthy_receipt_direct_result": {
+        "outbox_id": "dc45ca7b-dbd5-4c93-8047-dd751603150f",
+        "proof": "sealed",
+        "handoff": "acknowledged"
+      }
+    }
+  ],
+  "inputs": 278,
+  "inputs_unchanged": true,
+  "container_absent": true,
+  "events": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "historical_aliases": "3d62e914820005156ac4139f4bd39b0e67e31367e2348a8a41e3488c3e2dc72f",
+  "scope": "Exact historical128 sequence only; not successor migration/P0/full AC qualification"
+}

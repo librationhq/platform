@@ -1,0 +1,20 @@
+--- packages/spine/walk.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/walk.py
+@@ -19,7 +19,7 @@
+ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
+                          prompts: dict, input_refs: list, model_for,
+                          taxonomy_release: str, calendar_window: str, now,
+-                         health, provider: str | None = None,
++                         health, persistence_dsn: str, provider: str | None = None,
+                          graph_release=_READ_THE_GRAPH_RELEASE) -> dict:
+     """Understand a `received` card, then route it IF the machine is
+     confident. Returns `{route, ...}`.
+@@ -62,7 +62,7 @@
+         conn, tenant_id=tenant_id, card_id=card_id, call=call,
+         prompts=prompts, input_refs=input_refs, model_for=model_for,
+         taxonomy_release=taxonomy_release, health=health, provider=provider,
+-        graph_release=graph_release)
++        graph_release=graph_release, persistence_dsn=persistence_dsn)
+     claims, route = result["claims"], result["route"]
+     landed = bool(result.get("landed"))
+ 

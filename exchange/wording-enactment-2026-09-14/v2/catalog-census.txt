@@ -1,0 +1,9 @@
+CaseRoom.tsx 183 machine instances 107 distinct 66
+MULTIWORD MACHINE PROPOSALS ["kicker notekick${attn ? ' attn' : ''}", 'v mono', 'v mono', 'v warn', 'v mono', "fate ${held ? 'held' : 'gone'}", 'terms approval-review-status', 'theact approval-review-error', 'kicker notekick attn', 'well draftwell', "fill signhold${holding ? ' holding' : ''}", 'theact refuseact', "fill signhold${holding ? ' holding' : ''}", 'card casenote']
+ConsoleShell.tsx 168 machine instances 115 distinct 66
+MULTIWORD MACHINE PROPOSALS ['card signin', 'ghost freezecover', "fill signhold${throwing ? ' freezethrow' : ''}", "${holding ? ' holding' : ''}", 'holdring freezering', 'card railcard', 'v warn', 'v seal', 'v warn', 'v mono', 'v mono', 'v mono']
+Escalations.tsx 69 machine instances 40 distinct 37
+MULTIWORD MACHINE PROPOSALS ['${Math.floor(hours / 24)}d', "fill signhold${holding ? ' holding' : ''}", "esc${loud ? ' high' : ''}", 'card esccard']
+Quarantine.tsx 78 machine instances 48 distinct 40
+MULTIWORD MACHINE PROPOSALS ['${Math.floor(hours / 24)}d', "fill signhold${holding ? ' holding' : ''}", "esc${loud ? ' high' : ''}", 'escrefused qqueued', 'card esccard']
+LEGACY_SOURCE_UNITS 175 CATALOG 323

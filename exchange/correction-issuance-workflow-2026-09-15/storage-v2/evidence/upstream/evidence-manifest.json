@@ -1,0 +1,20 @@
+{
+  "verdict": "REFUSED",
+  "finding": "P1 concurrent deleted source identity reuse seals substituted input",
+  "subject": "storage-checkpoint-20",
+  "files": {
+    "independent-review.md": "323b0f226626fe337ff80636eeebe19b2ee6cdd35204dc7c18e9341605de7a5b",
+    "source-verification.json": "4223ad9d212c2cdb8538429e5292ddeb7dd89485ffd8cc3f5fb02364747793f8",
+    "run_env.py": "ea93875f4f46a04e01eb45e8dee55313e662b6a7a75cb4aa46cac82a942bad0a",
+    "probes.py": "3d19f16175b464e4f083d4de63ae129150a62d97d756b39d0192f371d8e17750",
+    "fold_followup.py": "de69fbabf4bc6d45dd1dd8379002b6c635b19869d6f8f7b11ac9af3f7ceeabcb",
+    "pg01-driver.txt": "94ad55b22f3ac5b9252ef96d1225333de2a3b22162d2437356db5f7a99b9cd21",
+    "pg01/summary.json": "86661edd9c60a7960503a87fa3cb87df57ecabb265fa414d484681270d80bc7b",
+    "pg01/inputs.json": "b45a4818eac068ae364ec7a8796683a93af1f936337cc05e7202c5ff163958ea",
+    "pg01/historical-aliases.json": "9033810b3f7d2658541adbe5982b56bc20400c23c537d5b5111543fe973ec62e",
+    "fold-followup01-driver.txt": "f0722f01464fac60dec6c666c6f3486d873b357acb2af6306cb751242f972a4c",
+    "fold-followup01/summary.json": "d44398379411a76590f9f0cd1489a19b408b795f81d4041b1d4ea9a5b35e6234",
+    "fold-followup01/inputs.json": "1dc83b95f119710425df5ee216d5b1028583a5e110b198c6db4b0db3f49a17f8",
+    "fold-followup01/historical-aliases.json": "9033810b3f7d2658541adbe5982b56bc20400c23c537d5b5111543fe973ec62e"
+  }
+}

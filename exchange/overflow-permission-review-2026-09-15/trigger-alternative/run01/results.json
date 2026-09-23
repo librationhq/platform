@@ -1,0 +1,78 @@
+{
+  "run": 3,
+  "success": true,
+  "failures": [],
+  "errors": [],
+  "seconds": 16.31173529208172,
+  "observations": [
+    {
+      "case": "immediate-check-then-mutate",
+      "rollback_control": true,
+      "guarded_delete": 1,
+      "source_remaining": 0,
+      "destination_payload": {},
+      "meaning": "Immediate check alone does not protect final or historical destination evidence"
+    },
+    {
+      "case": "hypothetical-cascade",
+      "error": {
+        "sqlstate": "23514",
+        "type": "CheckViolation",
+        "detail": "postgres"
+      },
+      "parent_retained": true,
+      "queue_retained": true
+    },
+    {
+      "case": "nonowner-bypass-attempts",
+      "results": {
+        "unguarded-delete": {
+          "sqlstate": "23514",
+          "type": "CheckViolation",
+          "detail": "spine_app"
+        },
+        "disable-trigger": {
+          "sqlstate": "42501",
+          "type": "InsufficientPrivilege",
+          "detail": null
+        },
+        "drop-trigger": {
+          "sqlstate": "42501",
+          "type": "InsufficientPrivilege",
+          "detail": null
+        },
+        "replace-function": {
+          "sqlstate": "42501",
+          "type": "InsufficientPrivilege",
+          "detail": null
+        },
+        "replica-role": {
+          "sqlstate": "42501",
+          "type": "InsufficientPrivilege",
+          "detail": null
+        },
+        "truncate-cascade": {
+          "sqlstate": "42501",
+          "type": "InsufficientPrivilege",
+          "detail": null
+        },
+        "delete-tenant": {
+          "sqlstate": "42501",
+          "type": "InsufficientPrivilege",
+          "detail": null
+        }
+      },
+      "queue_retained": true
+    }
+  ],
+  "input_count": 281,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 plus hypothetical immediate invoker trigger; no production consume design or privilege qualification"
+}

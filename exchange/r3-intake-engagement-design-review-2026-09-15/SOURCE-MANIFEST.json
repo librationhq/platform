@@ -1,0 +1,166 @@
+{
+  "date": "2026-09-15",
+  "scope": "T0/off-cliff independent read-only design challenge of first R3 receipt-time executable unit. Only this report directory written. No approval of future or unbuilt code.",
+  "source_selection": "Parent-authorized finite named source set; full hashes bind exact inspected source versions, not whole-file semantic review. Prior component review executions excluded.",
+  "inputs": [
+    {
+      "path": "exchange/r3-foundation-fit-2026-09-15/IMPLEMENTATION-BRIEF.md",
+      "sha256": "2b059fba961c2d1573dcc8fd77575f8e65ac5126cc7b0f248742b4daa0ba1d9e",
+      "bytes": 15340,
+      "inspection": "full document",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/r3-foundation-fit-2026-09-15/SOURCE-MANIFEST.json",
+      "sha256": "02d280709fc799e0f50f7ae822ba08caae90138a8cffac5dac249b50bebdf2ca",
+      "bytes": 12651,
+      "inspection": "full metadata document; references are not authority to range beyond assigned sources",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/handoff-build-readiness-2026-09-15/SOURCE-MANIFEST.json",
+      "sha256": "d331b5ff3b269b53cb53b834de2f6d07298dd5581e1e1328ef83dc8b7d964392",
+      "bytes": 9500,
+      "inspection": "full metadata document; only relevant named sources inspected",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/handoff-build-readiness-2026-09-15/READINESS.md",
+      "sha256": "45a53896c4430c73ea58b0bdc1b1d2887854c35bb7391470f8328a7c19ae1c3c",
+      "bytes": 14978,
+      "inspection": "full document",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/handoff-event-preparation-2026-09-14/HANDOFF-CONTRACT-CANDIDATE.md",
+      "sha256": "9990b0dae7fb47870c10faa6a7cf528e66f2f87585fdf4734129a64f117311ed",
+      "bytes": 29371,
+      "inspection": "full document; specific clause ranges revisited",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/intake-decision-preparation-2026-09-14/ENTRY-CONTRACT-CANDIDATE.md",
+      "sha256": "158df7b12c84d77ead08edc1ee0de2ba830eacd90f014552b8f538cd9911f925",
+      "bytes": 18366,
+      "inspection": "full document",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "bytes": 12683,
+      "inspection": "full SQL",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3",
+      "bytes": 4640,
+      "inspection": "full module",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517",
+      "bytes": 10074,
+      "inspection": "lines 190-285; association lifecycle/guard tail only",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/terminal_holds.py",
+      "sha256": "f2f9c8b2afce08f984c1525cf26a880169f85fdbfaa9b0d35f3582601d7945df",
+      "bytes": 1591,
+      "inspection": "full module",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/route/apply.py",
+      "sha256": "e6f1e2d9ad3b8c63d9bf1e5401399b1dfa5283e74cd01e66da8d6b2272d92ac5",
+      "bytes": 16050,
+      "inspection": "lines 1-165; actual state loader/guard/commit path",
+      "expected_hash_match": true
+    },
+    {
+      "path": "packages/spine/intake/intake.py",
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+      "bytes": 9666,
+      "inspection": "lines 65-245; normalization, original clock, actual card/report/staging birth",
+      "expected_hash_match": true
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+      "bytes": 70445,
+      "inspection": "lines 130-230, 280-406, 465-655; input models, response models, legacy render, web and SMS producers",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/console-tenant-units-integration-2026-09-15/files/packages/spine/api/console_api.py",
+      "sha256": "001af6a296ab19021011b083487a1b7211342219814702810e743126f698e830",
+      "bytes": 146689,
+      "inspection": "lines 935-1000; historical handoff confirmation route",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/overflow-error-classification-2026-09-15/files/packages/spine/intake/damper.py",
+      "sha256": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039",
+      "bytes": 79013,
+      "inspection": "lines 474-582, 760-847, 946-1037, 1333-1355; targeted name/SQL searches within this file; no whole-file semantic review",
+      "expected_hash_match": true
+    },
+    {
+      "path": "packages/spine/triage/release.py",
+      "sha256": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5",
+      "bytes": 4402,
+      "inspection": "full module",
+      "expected_hash_match": true
+    },
+    {
+      "path": "packages/spine/statespec/model.py",
+      "sha256": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742",
+      "bytes": 41865,
+      "inspection": "lines 140-176 and targeted overlay/terminal definition search",
+      "expected_hash_match": true
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "bytes": 7770,
+      "inspection": "lines 48-104; actual scalar shape and terminal check",
+      "expected_hash_match": true
+    },
+    {
+      "path": "packages/spine/understand/runs.py",
+      "sha256": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+      "bytes": 23816,
+      "inspection": "lines 355-410; actual run identity seam",
+      "expected_hash_match": true
+    },
+    {
+      "path": "packages/spine/understand/pipeline.py",
+      "sha256": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4",
+      "bytes": 114598,
+      "inspection": "lines 1876-1904; _seal drops actual run identity",
+      "expected_hash_match": true
+    },
+    {
+      "path": "exchange/overflow-permission-review-2026-09-15/GUARDED-DELETE-ALTERNATIVE.md",
+      "sha256": "11567922bd124a199b57876ea456b4ac5b1bf6e093a615562fc66e4313d1295f",
+      "bytes": 8838,
+      "inspection": "full report explicitly supplied by root; reported experiment not rerun and not counted as this review runtime evidence",
+      "expected_hash_match": true
+    }
+  ],
+  "checks": {
+    "inspected_bindings": 21,
+    "hash_mismatches": 0,
+    "runtime_tests": 0,
+    "database_browser_network_git_scanner_oracle": "not used",
+    "authored_runtime_or_schema": "none"
+  },
+  "report": {
+    "path": "exchange/r3-intake-engagement-design-review-2026-09-15/REPORT.md",
+    "sha256": "ab35bfd271838c52e3e2527f3df3925b0d6a82838bd78cb35a9a5dcce2a9eb0d",
+    "bytes": 9465
+  }
+}

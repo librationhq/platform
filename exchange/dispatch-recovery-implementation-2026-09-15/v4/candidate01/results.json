@@ -1,0 +1,200 @@
+{
+  "run": 27,
+  "success": true,
+  "selected": [
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_regular_continuation_rechecks_sending_after_real_notice_lock_wait",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_does_not_block_independent_receipt_and_debt",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_refusal_keeps_later_queued_neighbor_releasing",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_release_keeps_unrelated_valueerror_and_actual_database_fault_visible",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_requires_owned_read_committed_transaction",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_activation_keeps_fk_share_compatible_and_active_later_send_meaning",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_completed_dispatch_continues_under_later_freeze_idempotently",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sending_is_not_completed_or_reset_by_continuation",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_ack_requires_exact_fold_and_late_callback_still_lands",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_sealed_queued_sending_and_ambiguous_work_are_not_acknowledged",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_actual_quarantine_cannot_acknowledge_or_remint",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_same_context_sibling_event_cannot_acknowledge_this_outbox",
+    "packages.spine.tests.test_dispatch_recovery.DispatchRecovery.test_legacy_or_malformed_binding_is_not_zero_effect_or_new_authority",
+    "packages.spine.tests.test_send_worker.SendWorker.test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line",
+    "packages.spine.tests.test_send_worker.SendWorker.test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE",
+    "packages.spine.tests.test_send_worker.SendWorker.test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link",
+    "packages.spine.tests.test_stop_during_hold.StopDuringHold.test_a_STOP_recorded_DURING_the_hold_STOPS_the_send_at_RELEASE",
+    "packages.spine.tests.test_stop_during_hold.StopDuringHold.test_an_EMERGENCY_still_REACHES_a_STOPped_endpoint_at_the_drive",
+    "packages.spine.tests.test_stop_during_hold.StopDuringHold.test_a_HARM_CORRECTION_is_WITHHELD_and_the_LAST_INCH_opens",
+    "packages.spine.tests.test_dispatch_record_isolation.ArtifactInputs.test_hash_engine_errors_remain_engine_errors",
+    "packages.spine.tests.test_dispatch_record_isolation.ArtifactInputs.test_historical_null_encoding_stays_exact",
+    "packages.spine.tests.test_dispatch_record_isolation.ArtifactInputs.test_required_hash_fields_and_text_types_are_explicit",
+    "packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_other_record_shapes_preserve_later_work_and_exact_refusals",
+    "packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery",
+    "packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_z_missing_link_rule_is_record_local_not_a_worker_abort",
+    "packages.spine.tests.test_dispatch_record_isolation.DatabaseUUIDSpelling.test_database_spellings_preserve_hashes_and_restore_idle_after_refusal"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 81.50880604202393,
+  "observations": {
+    "post_wait_activation": {
+      "pid": 991,
+      "continued": [
+        {
+          "notice_id": "ad580b6f-aa8f-4e6d-a7d5-3f8b5c02f203",
+          "continued": "dispatching"
+        }
+      ],
+      "notice_state": "dispatching",
+      "delivery_state": "sending",
+      "receipt": {
+        "outbox_id": "838b83e6-e46e-4a4f-a0fa-c0c0dca90f95",
+        "proof": "sealed",
+        "handoff": "incomplete"
+      }
+    },
+    "legacy_isolation": {
+      "worker_errors": [],
+      "healthy_states": [
+        "acknowledged",
+        "acknowledged"
+      ],
+      "debt_calls": 2,
+      "worker_results": [
+        {
+          "armed": 0,
+          "dispatched": [],
+          "refused": [],
+          "released": [
+            {
+              "notice_id": "3f155df0-4050-4981-bf85-0d6430e7a249",
+              "record_refused": "notice '3f155df0-4050-4981-bf85-0d6430e7a249''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line"
+            }
+          ],
+          "reclaimed": 0,
+          "continued": [],
+          "receipts": {
+            "scanned": 3,
+            "not_acquired": 0,
+            "pending": 0,
+            "quarantined": 0,
+            "unavailable": 0,
+            "incomplete": 2,
+            "acknowledged": 1,
+            "acknowledged_outbox_ids": [
+              "907e1079-cc88-4127-bda1-396d2cfc5754"
+            ]
+          },
+          "recovery_debt": {
+            "sending": 2,
+            "outcome_ambiguous": 0,
+            "executed_without_preparation_binding": 0,
+            "ambiguity_reconciliation": "unqualified",
+            "poison_retry_and_paging": "unimplemented"
+          }
+        },
+        {
+          "armed": 0,
+          "dispatched": [],
+          "refused": [],
+          "released": [
+            {
+              "notice_id": "3f155df0-4050-4981-bf85-0d6430e7a249",
+              "record_refused": "notice '3f155df0-4050-4981-bf85-0d6430e7a249''s approval carries no signed rendered body (a seal from before D-086 piece 2): its words were never signed, so it does not send \u2014 re-approval through the fresh gate is the lawful path, never a generic line"
+            }
+          ],
+          "reclaimed": 0,
+          "continued": [],
+          "receipts": {
+            "scanned": 2,
+            "not_acquired": 0,
+            "pending": 0,
+            "quarantined": 0,
+            "unavailable": 0,
+            "incomplete": 2,
+            "acknowledged": 0,
+            "acknowledged_outbox_ids": []
+          },
+          "recovery_debt": {
+            "sending": 2,
+            "outcome_ambiguous": 0,
+            "executed_without_preparation_binding": 0,
+            "ambiguity_reconciliation": "unqualified",
+            "poison_retry_and_paging": "unimplemented"
+          }
+        }
+      ],
+      "new_adapter_calls": 0,
+      "direct_result": null
+    }
+  },
+  "own_observations": [
+    {
+      "case": "other-record-shapes",
+      "beat": 0,
+      "errors": [],
+      "calls": [
+        "30ee5ae0-233e-4d68-a899-a57eb218f137"
+      ]
+    },
+    {
+      "case": "other-record-shapes",
+      "beat": 1,
+      "errors": [],
+      "calls": [
+        "30ee5ae0-233e-4d68-a899-a57eb218f137"
+      ]
+    },
+    {
+      "python_uuid_accepts": true,
+      "raw": "urn:uuid:7402c1ff-dfef-4125-a2a9-9969d70cd2ce",
+      "canonical": "7402c1ff-dfef-4125-a2a9-9969d70cd2ce",
+      "resume_error": {
+        "type": "ApprovalRecordRefused",
+        "detail": "The approved snapshot identity is not a UUID.",
+        "record_refusal": true
+      },
+      "worker_errors": [],
+      "receipt_states_before_manual": [
+        "acknowledged",
+        "acknowledged"
+      ],
+      "debt_calls": 2,
+      "adapter_calls": [
+        "5b4c3fa7-3732-4251-8740-270f6f01f3a5"
+      ],
+      "good_delivery_state": "gateway_accepted",
+      "bad_record_unchanged": true,
+      "manual_receipt": null,
+      "receipt_state_after_manual": "acknowledged"
+    },
+    {
+      "case": "missing-link-rule",
+      "worker_errors": [],
+      "healthy_states": [
+        "acknowledged",
+        "acknowledged"
+      ],
+      "debt_calls": 2,
+      "new_calls": 0,
+      "direct_receipt": null,
+      "incomplete_record_unchanged": true
+    }
+  ],
+  "input_count": 290,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Fictional historical 128 migration sequence; no successor numbering, provider, full AC2/AC10, or gate qualification"
+}

@@ -1,0 +1,21 @@
+test_always_guards_refuse_orphan_event_and_quarantine_reuse_under_replica_mode (independent_receipt_boundary.ReceiptBoundary.test_always_guards_refuse_orphan_event_and_quarantine_reuse_under_replica_mode) ... ok
+test_copy_and_on_conflict_cannot_reuse_a_completed_source_identity (independent_receipt_boundary.ReceiptBoundary.test_copy_and_on_conflict_cannot_reuse_a_completed_source_identity) ... ok
+test_late_association_failure_rolls_back_prior_seal_and_poison_then_recovers (independent_receipt_boundary.ReceiptBoundary.test_late_association_failure_rolls_back_prior_seal_and_poison_then_recovers) ... ok
+test_one_sql_statement_cannot_create_two_outcomes_for_the_same_pending_source (independent_receipt_boundary.ReceiptBoundary.test_one_sql_statement_cannot_create_two_outcomes_for_the_same_pending_source) ... ok
+test_quarantine_loss_is_monotone_across_same_transaction_restore (independent_receipt_boundary.ReceiptBoundary.test_quarantine_loss_is_monotone_across_same_transaction_restore) ... ERROR
+test_second_reader_never_sees_provisional_outcome_as_committed (independent_receipt_boundary.ReceiptBoundary.test_second_reader_never_sees_provisional_outcome_as_committed) ... ok
+
+======================================================================
+ERROR: test_quarantine_loss_is_monotone_across_same_transaction_restore (independent_receipt_boundary.ReceiptBoundary.test_quarantine_loss_is_monotone_across_same_transaction_restore)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-receipt-engagement-2026-09-15/reviewer-two/probes.py", line 135, in test_quarantine_loss_is_monotone_across_same_transaction_restore
+    self.conn.execute('UPDATE spine.staging_quarantine SET staging_row=%s,reconciled_at=now(),reconciled_reason=%s WHERE quarantine_id=%s',
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: new row for relation "staging_quarantine" violates check constraint "staging_quarantine_reconciled_together"
+
+----------------------------------------------------------------------
+Ran 6 tests in 16.732s
+
+FAILED (errors=1)

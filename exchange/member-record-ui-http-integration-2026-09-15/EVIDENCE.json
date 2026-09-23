@@ -1,0 +1,78 @@
+{
+  "status": "Bounded root UI/HTTP/PG integration passes; separate native sign-in P2 open, no full auth/platform acceptance",
+  "current_sources": {
+    "src/MemberReport.tsx": {
+      "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReport.tsx",
+      "sha256": "536b1a9087adad728b65be6bf56ab8b13af85872bcf443971305f4c4d53da2ef"
+    },
+    "src/MemberRecordRoute.tsx": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordRoute.tsx",
+      "sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401"
+    },
+    "src/MemberRecordBody.tsx": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/MemberRecordBody.tsx",
+      "sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5"
+    },
+    "src/memberRecord.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/memberRecord.ts",
+      "sha256": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929"
+    }
+  },
+  "runs": {
+    "candidate01": "37/38, TS0; test expectation error before DB verification; preserved",
+    "candidate02": "38/38, TS0, zero failed/skipped/errors"
+  },
+  "test_denominator": "36 unchanged frontend regressions plus two actual UI/HTTP journeys, not38 end-to-end cases",
+  "database": {
+    "accepted_report_count": 1,
+    "session_count": 2,
+    "revoked_session_count": 2,
+    "http_request_count": 23,
+    "http_record_successes": 6,
+    "matching_durable_access_rows": 6,
+    "empty_access_rows": 2,
+    "audit_comparison": "Exact actor, scope, kind, ordered references and both time values; staged, not sealed",
+    "notice_producer": "Inherited direct synthetic read fixtures only"
+  },
+  "requests": {
+    "total": 23,
+    "http200": 22,
+    "http401": 1,
+    "401_purpose": "actual revoked-cookie context request"
+  },
+  "bindings_stable": {
+    "repository": 291,
+    "external": 2,
+    "loaded_modules": 88
+  },
+  "cleanup": {
+    "worker": 4329,
+    "absent": true,
+    "child_reaped": true,
+    "http_stopped": true
+  },
+  "artifacts": {
+    "run.py": "e8c40093ac83ba8a246a6cc39d76a9d8ec7ba46aa5105145fbbc0cfdd04ac08c",
+    "runtime-sources.json": "6b0c36e01a7e6146b33dfc78e672eed5e8cc6591361716443b67bc825b28e5ce",
+    "fixture.py": "44423546af0239105037d9acca0436be8be31ccbb6a50613ccaa4701a5da73f8",
+    "web/src/MemberRecordUiHttp.test.tsx": "c8b9cc5d3525fd6b83f731ae694f9aa39dd3247942e6796dc970fc469d24ba45",
+    "harness.diff": "a57ddf91fa6b55a45384fe2bc78f17a0b84e0e4adbf633a1a05b4f51700b6823",
+    "host-check-test-correction.diff": "f567d7897145f195603ec88309f97d83689ed1e8f77ec7b862b201e7d9f92151",
+    "types01/RESULTS.json": "087fcdf4816c9a6274a1095ad8092c00426454d9b09e923670f200cf1882d0d1",
+    "unit01/RESULTS.json": "a8aba16e85ab4f60035c98bff8ddb42fe8112741f7a29a0fc87d3927f44c4c51",
+    "review-one/REVIEW.md": "112822379cd6b20ee7ff56174dbc075d8891e366cbb547832421a857c3c74225",
+    "review-two/REVIEW.md": "20fa834e39ce21e7ce1cb500fde4d98dc111f12ac6f53a0045c69671e3c02cdb",
+    "candidate01/inputs.json": "fd348fdeb63179df4292e4fc9a896fd674e0277d13f2e44731ea9698faae4a31",
+    "candidate01/results.json": "8644738e9d72be432f3e49c469db38f85330019de28a1e7f4468ed7fb7dc8d1d",
+    "candidate01/child-results.json": "3faf3a31825e97f1511935c521fda783f1feee0f5394ee23046cd402dcbf16e0",
+    "candidate01/vitest.json": "a07bce441cc5d08fa9c85db5cdef33301c39fc531af521072edc744dd5f87ed0",
+    "candidate01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate01/tests.log": "72664a880478465b612842f7abd8759a83092aada7b4387add5f179b21cf9f7d",
+    "candidate02/inputs.json": "6b0c36e01a7e6146b33dfc78e672eed5e8cc6591361716443b67bc825b28e5ce",
+    "candidate02/results.json": "8e8a402b4e0dc519f7059c17f0f1a13f25bda8aae3a8ef7ef65641392178eb26",
+    "candidate02/child-results.json": "5d807baf7e8c2b6d3c8e2e3e953ee0e592002df00d89758108ad44385c24b584",
+    "candidate02/vitest.json": "4f26a0df8b859117fe317abe269610412c3f3e90cc49bbeeaf9d957ed22b0332",
+    "candidate02/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate02/tests.log": "fbc1a20dae0fcea24d2c04821f4da6c3b590956e2732624b8ed8f6642d823276"
+  }
+}

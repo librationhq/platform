@@ -1,0 +1,2 @@
+../../probes/cancelled-preparation.test.tsx(16,21): error TS2352: Conversion of type '{ status: number; json: Mock<() => Promise<unknown>>; }' to type 'Response' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '{ status: number; json: Mock<() => Promise<unknown>>; }' is missing the following properties from type 'Response': headers, ok, redirected, statusText, and 10 more.

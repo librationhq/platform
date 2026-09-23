@@ -1,0 +1,13 @@
+# Disabled terminal-metering rehearsal
+
+T0/off-cliff instrument preparation; prospective T2 fictional execution. No target import or execution has occurred.
+
+This successor binds the frozen terminal producer/store/projection and its independently prepared tests. The passed acceptance-v4 base is preserved:37 modules/144 SQL/17 method IDs. The new exact selection has42 whole modules,4 empty initializers,146 ordered SQL inputs and22 method IDs. Five terminal aliases are added; nine explicit product/test/relay aliases change. The first144 SQL files are byte-exact to the passed base; terminal schema and disposable fixture follow. Three fixture compatibility patches preserve all17 prior regression method ASTs while consuming actual reserved IDs, terminal snapshots and original time.
+
+The runner changes only its descriptive docstring, selector hash and binding checks for the declared aliases/counts/SQL prefix/test suite. All five other function/class ASTs remain identical. The same whole240-second child/360-second parent lifecycle, cached PostgreSQL image, selected Python/runtime, fixed loopback ports9878/9890/9891, eleven forbidden-call guards, native/import/host/public-CA observations and owned process/container cleanup remain. No effective-spend or late-observation draft is selected.
+
+The fixture adds scoped SELECT and four exact functions for the existing fictional runner/negative peer, including the invoker qualification helper used by actual attempt insertion. It adds no owner/issuer memberships or ambient table-write privileges. Source review and independent exact test/fixture/relay review remain separate prerequisites; no test is deemed passed from preparation. The selected runtime is already qualified; the terminal changes are not yet executed.
+
+No naturally occurring total observation-loss or elapsed-month simulation is claimed: explicit missing-input cases and actual stored-time comparisons keep their narrower provenance. Historical preinstallation upgrade is untested. Priced spend, ordered late usage, Q5 event/safety/queue consumption, worker recovery, production identity/activation and full-platform acceptance remain outside this finite result.
+
+Preserve these disabled files. Enabling may change only execution_enabled to true, required_reviews to exactly this packet's SOURCE-REVIEW.md, TEST-REVIEW.md and this rehearsal's READINESS.md with final hashes, unmet_prerequisites to [], plus runner descriptive docstring and selector filename/hash. Independently check that finite delta before external-hash invocation. No operational logic, source/test, privilege, endpoint or budget change belongs to enabling.

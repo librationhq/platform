@@ -1,0 +1,306 @@
+{
+  "scope": "T0/off-cliff source-only receipt-test adaptation; prospective T2 publisher and dependencies. No run or landing approval.",
+  "maker": "root; v2 fixture context correction",
+  "original_test": {
+    "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/tests/test_fold_receipts.py",
+    "bytes": 29614,
+    "sha256": "d72d14091fe7699a603261753d5fcd425296c5bfda481d1961eae733897caab0"
+  },
+  "publisher_candidate_bindings": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/SOURCE-BINDINGS.json",
+    "bytes": 2261,
+    "sha256": "d1ad1c2d5caf459f792bf166f31a760277da4450fdee416106135f88cc2a33f8"
+  },
+  "candidate_status": "Prepared order-cure input 21c59e..., unqualified by this packet; no runtime result inferred from other suites.",
+  "required_selected_modules": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.store": {
+      "path": "packages/spine/store/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.reasons": {
+      "path": "packages/spine/reasons.py",
+      "bytes": 5974,
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.store.fold": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/fold.py",
+      "bytes": 32808,
+      "sha256": "21c59e7467230273aaad0cd31fd1c734b3ac0312fa1ea733b622b924a235675e"
+    },
+    "packages.spine.store.fold_receipts": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "bytes": 4640,
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3"
+    }
+  },
+  "module_count": 7,
+  "actual_empty_package_count": 3,
+  "AST_extractions": [],
+  "test_module": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts_v2.py",
+    "bytes": 35781,
+    "sha256": "2627a92dbc054f30ab1e7e6fb3a77d3238eeb14800d7d22dea33243b3c72c84f"
+  },
+  "suite_alias": "fold_receipt_contracts",
+  "test_class": "FoldReceipts",
+  "methods": [
+    "test_exact_success_receipts_for_identical_payloads",
+    "test_missing_wrong_actor_literal_subject_and_legacy_are_unavailable",
+    "test_quarantine_is_exact_and_reconciliation_does_not_change_it",
+    "test_actual_null_card_success_and_quarantine_remain_null",
+    "test_explicit_machine_actor_is_not_promoted_or_newly_refused",
+    "test_current_tenant_guard_and_actual_app_rls",
+    "test_outcome_source_and_quarantine_identity_are_immutable",
+    "test_sealed_receipt_survives_raw_cleanup_and_completed_id_cannot_recur",
+    "test_quarantine_binding_cannot_return_after_redaction_or_deletion",
+    "test_privileged_explicit_tenant_sequencer_contract_is_preserved",
+    "test_old_quarantine_origin_cannot_be_backfilled",
+    "test_equal_unrelated_event_cannot_be_attached_and_receipt_fault_rolls_back",
+    "test_quarantine_receipt_fault_rolls_back_original_source",
+    "test_outer_transaction_rollback_does_not_publish_any_outcome",
+    "test_changed_source_during_lock_wait_is_folded_current_not_captured",
+    "test_deleted_source_during_wait_is_not_sealed",
+    "test_two_actual_app_folders_publish_one_outcome_per_source",
+    "test_fold_first_keeps_observed_actor_when_later_raw_edit_waits",
+    "test_source_changes_before_selection_use_the_current_binding",
+    "test_quarantine_initial_binding_is_derived_not_claimed",
+    "test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source",
+    "test_immediate_constraint_override_fails_atomically_and_default_remains_usable",
+    "test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction",
+    "test_nonnull_event_origin_cannot_precede_source_insertion",
+    "test_origin_insert_associates_immediately_and_cannot_commit_uncompleted_source",
+    "test_quarantine_origin_cannot_commit_uncompleted_source",
+    "test_source_cannot_be_recreated_between_origin_and_transaction_completion",
+    "test_completed_staging_identity_cannot_be_reused_by_update",
+    "test_completed_quarantine_identity_cannot_be_reused_by_update",
+    "test_association_query_cancellation_is_not_misreported_as_poison_source"
+  ],
+  "method_count": 30,
+  "test_ids": [
+    "fold_receipt_contracts.FoldReceipts.test_exact_success_receipts_for_identical_payloads",
+    "fold_receipt_contracts.FoldReceipts.test_missing_wrong_actor_literal_subject_and_legacy_are_unavailable",
+    "fold_receipt_contracts.FoldReceipts.test_quarantine_is_exact_and_reconciliation_does_not_change_it",
+    "fold_receipt_contracts.FoldReceipts.test_actual_null_card_success_and_quarantine_remain_null",
+    "fold_receipt_contracts.FoldReceipts.test_explicit_machine_actor_is_not_promoted_or_newly_refused",
+    "fold_receipt_contracts.FoldReceipts.test_current_tenant_guard_and_actual_app_rls",
+    "fold_receipt_contracts.FoldReceipts.test_outcome_source_and_quarantine_identity_are_immutable",
+    "fold_receipt_contracts.FoldReceipts.test_sealed_receipt_survives_raw_cleanup_and_completed_id_cannot_recur",
+    "fold_receipt_contracts.FoldReceipts.test_quarantine_binding_cannot_return_after_redaction_or_deletion",
+    "fold_receipt_contracts.FoldReceipts.test_privileged_explicit_tenant_sequencer_contract_is_preserved",
+    "fold_receipt_contracts.FoldReceipts.test_old_quarantine_origin_cannot_be_backfilled",
+    "fold_receipt_contracts.FoldReceipts.test_equal_unrelated_event_cannot_be_attached_and_receipt_fault_rolls_back",
+    "fold_receipt_contracts.FoldReceipts.test_quarantine_receipt_fault_rolls_back_original_source",
+    "fold_receipt_contracts.FoldReceipts.test_outer_transaction_rollback_does_not_publish_any_outcome",
+    "fold_receipt_contracts.FoldReceipts.test_changed_source_during_lock_wait_is_folded_current_not_captured",
+    "fold_receipt_contracts.FoldReceipts.test_deleted_source_during_wait_is_not_sealed",
+    "fold_receipt_contracts.FoldReceipts.test_two_actual_app_folders_publish_one_outcome_per_source",
+    "fold_receipt_contracts.FoldReceipts.test_fold_first_keeps_observed_actor_when_later_raw_edit_waits",
+    "fold_receipt_contracts.FoldReceipts.test_source_changes_before_selection_use_the_current_binding",
+    "fold_receipt_contracts.FoldReceipts.test_quarantine_initial_binding_is_derived_not_claimed",
+    "fold_receipt_contracts.FoldReceipts.test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source",
+    "fold_receipt_contracts.FoldReceipts.test_immediate_constraint_override_fails_atomically_and_default_remains_usable",
+    "fold_receipt_contracts.FoldReceipts.test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction",
+    "fold_receipt_contracts.FoldReceipts.test_nonnull_event_origin_cannot_precede_source_insertion",
+    "fold_receipt_contracts.FoldReceipts.test_origin_insert_associates_immediately_and_cannot_commit_uncompleted_source",
+    "fold_receipt_contracts.FoldReceipts.test_quarantine_origin_cannot_commit_uncompleted_source",
+    "fold_receipt_contracts.FoldReceipts.test_source_cannot_be_recreated_between_origin_and_transaction_completion",
+    "fold_receipt_contracts.FoldReceipts.test_completed_staging_identity_cannot_be_reused_by_update",
+    "fold_receipt_contracts.FoldReceipts.test_completed_quarantine_identity_cannot_be_reused_by_update",
+    "fold_receipt_contracts.FoldReceipts.test_association_query_cancellation_is_not_misreported_as_poison_source"
+  ],
+  "schema_recipe": {
+    "base_preparation": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-tests/PREPARATION-v2.json",
+      "bytes": 57975,
+      "sha256": "9f39f4e699ed3e5a5b8950715d1cf49b578f2e0e791197281752b08eedd3a610"
+    },
+    "base_prefix_count": 132,
+    "overlay_preparation": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/PREPARATION.json",
+      "bytes": 10044,
+      "sha256": "5b9a544cb76a2f7600fc1525cd415f4550a9578091f409df77087454982969c1"
+    },
+    "overlay_key": "schema_insert_before_last",
+    "overlay_count": 4,
+    "final_unchanged_fixture": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/fixture_v3.sql",
+      "bytes": 4179,
+      "sha256": "7544fbb5c6874a24bfae53c9f849712e75db09ecb349a9b3843c2985511c60e9"
+    },
+    "ordered_SQL_count": 137,
+    "ordered_SQL_sha256": "f381c3d4a43b839505f213b83986e7a3417c50c1ff8d4ce047d38e9c135e7b71",
+    "no_new_fixture": "No new grants or product schema; omit unrelated publisher-tests/fixture.sql late-fault trigger. Existing test creates/removes its original owner-only outcome_fault triggers."
+  },
+  "runtime_reference": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "configuration": {
+    "port": 9857,
+    "admin_user": "postgres",
+    "admin_password": "test",
+    "app_user": "spine_app",
+    "app_password": "fictional-integrated-ratification",
+    "database": "postgres",
+    "host": "127.0.0.1",
+    "configure_signature": "configure(admin_dsn, app_dsn); exact DSN dictionary only",
+    "connect_timeout_seconds": 3,
+    "statement_timeout_ms": 16000,
+    "lock_timeout_ms": 13000,
+    "idle_in_transaction_timeout_ms": 20000,
+    "per_connection_cancellation_timeout_seconds": 2,
+    "all_threads_join_budget_seconds": 18,
+    "minimum_libpq_for_nonblocking_cancel": 170000,
+    "port_reserved": false
+  },
+  "static_checks": {
+    "all_eight_selected_modules_AST_parsed": true,
+    "all_137_SQL_and_7_product_hashes_match": true,
+    "from_import_symbols": [
+      {
+        "from": "packages.spine.store.fold",
+        "module": "packages.spine.reasons",
+        "symbol": "has_visible_character",
+        "line": 21,
+        "resolved": true
+      },
+      {
+        "from": "packages.spine.store.fold",
+        "module": "packages.spine.store.fold_receipts",
+        "symbol": "FoldOutcomeWriteFailed",
+        "line": 22,
+        "resolved": true
+      },
+      {
+        "from": "packages.spine.store.fold",
+        "module": "packages.spine.store.fold_receipts",
+        "symbol": "FOLD_OUTCOME_SQLSTATE",
+        "line": 22,
+        "resolved": true
+      },
+      {
+        "from": "packages.spine.store.fold_receipts",
+        "module": "packages.spine.tenancy",
+        "symbol": "assert_session_tenant",
+        "line": 11,
+        "resolved": true
+      },
+      {
+        "from": "fold_receipt_contracts",
+        "module": "packages.spine.store",
+        "symbol": "fold",
+        "line": 13,
+        "resolved": true
+      },
+      {
+        "from": "fold_receipt_contracts",
+        "module": "packages.spine.store.fold_receipts",
+        "symbol": "FoldBinding",
+        "line": 14,
+        "resolved": true
+      },
+      {
+        "from": "fold_receipt_contracts",
+        "module": "packages.spine.store.fold_receipts",
+        "symbol": "FoldOutcomeWriteFailed",
+        "line": 14,
+        "resolved": true
+      },
+      {
+        "from": "fold_receipt_contracts",
+        "module": "packages.spine.store.fold_receipts",
+        "symbol": "FOLD_OUTCOME_SQLSTATE",
+        "line": 14,
+        "resolved": true
+      },
+      {
+        "from": "fold_receipt_contracts",
+        "module": "packages.spine.store.fold_receipts",
+        "symbol": "resolve_fold_receipt",
+        "line": 14,
+        "resolved": true
+      }
+    ],
+    "thirty_methods_no_skip": true,
+    "four_methods_only_pool_context_changes": true,
+    "all_original_assertion_calls_exact": true,
+    "unchanged_product_bytes": true,
+    "runtime_executed": false,
+    "29_methods_AST_exact_to_predecessor": true,
+    "extra_card_setup_only_in_remaining_method": true,
+    "tenancy_context_import_resolves": true
+  },
+  "initialization_review": {
+    "package_files": "Three actual empty package initializers, no synthetic packages.",
+    "reasons": "Function definitions only.",
+    "tenancy": "Actual definitions/dataclass plus WeakKeyDictionary and threading.Lock registry; no database action at import.",
+    "fold_receipts": "Actual frozen FoldBinding dataclass, error class, constant and functions; no database action at import.",
+    "fold": "Actual selected function/constant definitions and imports; no database action at import.",
+    "test": "Imports, definitions and exact inventory only; configure performs parsing and stores validated explicit fixture DSNs, not SQL."
+  },
+  "execution_limits": {
+    "requires": "Root complete read, independent readiness, owned disposable database and bounded parent/child lifecycle before execution.",
+    "ordinary_role": "All primary fold/receipt connections directly authenticate as spine_app; original owner-only setup/maintenance/origin-replacement and fault-trigger actions remain explicit.",
+    "preserved_legacy_surface": "Tests deliberately exercise session-scoped tenant GUC and conn.transaction ownership as upstream publisher API expects; no replacement of product tenant guard or broad commits.",
+    "no_extra_runtime_claim": "Receipt-only product closure does not load Pydantic. Do not insert a purposeless Pydantic import or require its core image after receipt subject loading. Record actual packaged/native images.",
+    "no_side_work": "No worker beat, provider, HTTP, API, signing/TSA, old composite modules or recovery/discharge authority.",
+    "remaining": "Runtime assertions, schema compatibility including retained-capture interference, all cleanup observations, other publisher/writer orders, performance and overall platform qualification remain unestablished."
+  },
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/ASSERTION-PRESERVATION.json",
+      "bytes": 13554,
+      "sha256": "8a338b89defb7070e1e060e55cd10ce6bc5c6c6cc9bd34e00acf1edb336d78bb"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/adaptation.patch",
+      "bytes": 10544,
+      "sha256": "f12187c134957e5b20de9eb8567f0fecc20e7056c80fb6153832aa1ddd093e38"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/README.md",
+      "bytes": 6833,
+      "sha256": "1cc3679fdac793175986367446a7be91faa8f2c0d231212f6e4279774d32cd10"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/adaptation-v2.patch",
+      "bytes": 2398,
+      "sha256": "6ae6a42ec2fa26f5aa8db70bff078963ce8491a222379ea7f478840743837a45"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/README-v2.md",
+      "bytes": 1676,
+      "sha256": "6baa194ee158fde481977c1fae719dec8390e55095b62168afbabbf003d40cb5"
+    }
+  ],
+  "predecessor_preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/PREPARATION.json",
+    "bytes": 15528,
+    "sha256": "74100d74409d093eb4242a615af7e4a478ca4736f5aa52a82d07119adcfc308d"
+  },
+  "predecessor_test": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-tests/test_fold_receipts.py",
+    "bytes": 35416,
+    "sha256": "18bc8a382154d4213265f8330d66961e5e2b6b40f72daf03aafe97753ec7d458"
+  },
+  "fixture_correction": "# Receipt fixture context correction\n\nT0/off-cliff preparation by root. The first actual receipt run preserved in publisher-receipt-rehearsal/run01 failed all30 setUp calls before any assertion. Source tracing establishes PFS03: card INSERT had no real tenant transaction owner. After that prerequisite, the new campus also requires its actual case_security_fences row; absence would cause PFS02. The previous source assessment overlooked the card bootstrap. No receipt result is established by that RED run.\n\nThis successor adds the real per-campus fence row using the existing fixture owner, and uses the existing actual typed tenant_transaction on a fresh ordinary app connection to execute the same card INSERT at both setup sites. Fresh connections are necessary because typed ownership refuses inherited session tenant state. The first card and the extra wrong-subject negative fixture card both use this helper. No fabricated owner nonce, trigger bypass, grant, schema or product change is introduced. Source fence mode is enforced by the real statement trigger; no extra security-admission authority is granted.\n\nAll30 identities and116 original assertions remain exact. Twenty-nine complete test methods are unchanged relative to the first adapted version; only the other-card creation expression in the legacy-substitution method changes to this helper. The four previously reviewed bounded executor adaptations remain unchanged. Fold/receipt/maintenance actions retain their original session-scoped contexts and outcomes. This correction affects fixture creation only. New bounded execution and independent review remain owed; preserve the old run and preparation.\n"
+}

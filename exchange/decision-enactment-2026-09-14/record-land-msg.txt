@@ -1,0 +1,30 @@
+record: preserve the selected buildout decisions and their exact text
+
+Record the founder's buildout selections and carry the exact approved fragments
+at portable repository paths. Append the decision record to fix_plan.md and add
+the ceremony banner under its existing Now heading. Preserve Q11/Q12 as
+deliberately deferred, including their actual dependent acceptance obligations.
+
+This T0, off-cliff recording act cites the prior standing authority at eb18e296.
+It neither enacts the scope/authority amendments nor borrows authority from the
+new decisions it records. The later coupled amendment needs this record in its
+actual base or the permitted prior founder-account artifact, genuine founder
+authorship, applicable semantic review, its own oracle and the reserved merge.
+
+The two carried independent reviews accept the original selection-record
+candidate within their stated fidelity scope. Preparation checks on that
+original candidate passed the web suite, production build and full oracle;
+the first oracle attempt's Docker-sandbox failure is retained beside the
+unchanged-candidate retry. These are preparation results, not the landing
+gate or CI result. The carried PREPARATION.md binds their exact inputs and
+describes the filing locations and limits. Ordinary landing checks remain.
+
+Historical investigative references that are not supplied by this record do
+not establish fresh research or qualification results. No parked package,
+doctrine HOLD, product behavior, safeguard, secret, account, setting, purchase
+or activation changes in this recording act. The prior approval-integrity
+cure and the D10 guard candidate remain separate work.
+
+Landing-Basis: standing rules 19, 27, 28 and 36; exchange/STANDING_AUTHORITY.md at eb18e296d91b619dfa7359eb26694c789e6d84c7; recording selected decisions without enacting new authority
+Codex-Session: 01a09ccd-a436-7882-bc8e-b126f3faf16a
+Co-authored-by: Codex <noreply@openai.com>

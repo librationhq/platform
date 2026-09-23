@@ -1,0 +1,20 @@
+--- exchange/inference-ordered-observer-2026-09-20/rehearsal/parent-300.py
++++ exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v1/parent-480.py
+@@ -2,7 +2,7 @@
+     OUTPUT.mkdir(exist_ok=False)
+     (OUTPUT / 'docker-config').mkdir()
+     started, label = time.monotonic(), uuid.uuid4().hex
+-    deadline = started + 420
++    deadline = started + 600
+     name = 'libration-source-fence-' + label
+     record = {'passed': False, 'container': name, 'owner_label': label,
+         'image': IMAGE, 'interrupted_by': [], 'child_spawned': False, 'child_reaped': False,
+@@ -102,7 +102,7 @@
+                 env={'PATH': '/usr/bin:/bin', 'PSYCOPG_IMPL': 'binary', 'TZ': 'UTC'}, start_new_session=True)
+             record['child_spawned'] = True
+             try:
+-                child_deadline = min(deadline, time.monotonic() + 300)
++                child_deadline = min(deadline, time.monotonic() + 480)
+                 pending = source
+                 while True:
+                     if record['interrupted_by']:

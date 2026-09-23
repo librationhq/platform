@@ -1,0 +1,77 @@
+--- exchange/inference-effective-spend-2026-09-20/tests/test_effective_v3.py
++++ exchange/inference-ordered-observer-2026-09-20/tests/test_effective_compat.py
+@@ -80,11 +80,46 @@
+         return self.owned(self.runner,lambda c:spend.accounting_issues(c,tenant_id=tenant,now=now,
+             after=after,limit=limit),tenant=tenant)
+ 
++    def v1_dispatch(self,case,**kwargs):
++        # Compatibility value fixture only: a real attempted dispatch suffers
++        # an explicit terminal INSERT fault. The rolled-back terminal is then
++        # created by the ordinary old SQL entry. No v2 history is rewritten.
++        self.admin.execute('INSERT INTO spine.terminal_fixture_faults VALUES(%s,%s,%s)',
++            (self.tenant,case['attempt'],'insert'))
++        try:
++            with self.assertRaises(composition.DispatchUncertain) as caught:
++                self.dispatch(case,**kwargs)
++            receipt=caught.exception.receipt
++            self.assertIsNone(self.meter_row(case));self.assertIsNone(self.terminal(case))
++        finally:self.clear_fault(case)
++        snapshot=replace(receipt.terminal,observation=None)
++        self.owned(self.runner,lambda c:self.terminal_sql(c,snapshot))
++        found=self.meter(case);self.assertEqual(found.observer_version,1)
++        self.assertIsNone(found.observer())
++        self.owned(self.runner,lambda c:terminal_store.settle_fictional_terminal(c,snapshot=snapshot))
++        print('V1_COMPAT_FIXTURE '+json.dumps(dict(attempt=str(case['attempt']),
++            source='actual old SQL after injected INSERT rollback',producer_lineage=False,
++            preupgrade_history=False)),flush=True)
++        return replace(receipt,terminal=snapshot,settlement_status='committed')
++
++    def completed(self,*,frames=None):
++        if self._testMethodName not in {
++                'test_terminal_projection_union_and_original_utc_month',
++                'test_per_field_supplementation_flags_order_and_no_call',
++                'test_observation_atomicity_concurrency_and_real_commit_ack_loss',
++                'test_ordinary_observation_guards_and_historical_reconciliation',
++                'test_bounded_issue_discovery_and_preterminal_upgrade_history'}:
++            return super().completed(frames=frames)
++        case=self.case();peer=self.peer(frames=self.frames() if frames is None else frames)
++        receipt=self.v1_dispatch(case);peer.close()
++        self.assertIsNotNone(receipt.completion);self.assertEqual(len(peer.requests),1)
++        return case,receipt
++
+     def closed_observation(self,receipt,*,identity=None,seen=None,**changes):
+         original=receipt.observation
+         self.assertIs(type(original),WireObservation)
+         # Explicit value-fixture mutation. It is NOT real late transport lineage.
+-        observation=original if not changes else WireObservation(replace(original.facts,**changes),original.identities)
++        observation=WireObservation(replace(original.facts,**changes),original.identities)
+         return late.capture_late_observation(tenant_id=self.tenant,attempt_id=receipt.attempt_id,
+             settlement_id=receipt.settlement_id,run_id=receipt.projection_ids[1],
+             observation_id=uuid4() if identity is None else identity,
+@@ -255,7 +290,7 @@
+         self.assertEqual(flagged.known_subtotal_usd,Decimal('0.000022'))
+         # Real pre-call boundary, not reported zero: late remote input conflicts.
+         case3=self.case();self.open_fixture('moonshot');peer=self.peer(frames=self.frames());relay=self.relay(case3,drop_phase='before_connect')
+-        receipt3=self.dispatch(case3,relay=relay);relay.close();peer.close()
++        receipt3=self.v1_dispatch(case3,relay=relay);relay.close();peer.close()
+         self.assertFalse(receipt3.facts.transport_started);self.assertEqual(peer.accepts,0)
+         self.assertEqual(self.meter(case3).metering()['status'],'not_called')
+         before=self.evidence()
+@@ -264,7 +299,7 @@
+         # not a claim that the no-call coordinator observed network activity.
+         contradiction=late.capture_late_observation(tenant_id=self.tenant,attempt_id=case3['attempt'],
+             settlement_id=receipt3.settlement_id,run_id=receipt3.projection_ids[1],observation_id=uuid4(),
+-            observed_at_ms=self.now_ms(),observation=receipt2.observation)
++            observed_at_ms=self.now_ms(),observation=WireObservation(receipt2.observation.facts,receipt2.observation.identities))
+         self.append(contradiction)
+         after=self.evidence();self.assertEqual(after.conflicting_terminal_count,before.conflicting_terminal_count+1)
+         statuses={x.attempt_id:dict(x.field_sources) for x in self.issues().issues}
+@@ -280,6 +315,8 @@
+             dispatch_id=old.dispatch_id,request_id=old.request_id,acceptance_id=old.acceptance_id,
+             run_id=old.run_id,staging_id=old.staging_id,facts=receipt4.facts,prompt=receipt4.completion.prompt,
+             observation=None,requested_model_id=model)
++        self.owned(self.runner,lambda c:self.terminal_sql(c,unresolved))
++        self.assertEqual(self.meter(case4).observer_version,1)
+         self.owned(self.runner,lambda c:terminal_store.settle_fictional_terminal(c,snapshot=unresolved))
+         health4=self.snapshot('moonshot');before4=self.evidence();self.assertEqual(before4.unresolved_terminal_count,1)
+         self.append(self.closed_observation(receipt4,tokens_out=0))

@@ -1,0 +1,20 @@
+{
+  "scope": "T0 off-cliff exchange-only v3; v2 P2 refusal and both reviews preserved",
+  "v2_manifest": "00e91882db78962e1ad21f17b83dbfd5a58dd2282eeb928e5afba3bdeb03bfcf",
+  "v2_patch": "8f7bb973e7fcccb8d34ca56c6663819f8efd058fbc434e757662a310bcef497a",
+  "v2_reviews": {
+    "reviewer-one/independent-review.md": "b758a3f5e859aa09ac0e2cce85963719c50d6320290a9a3878027712307871cc",
+    "reviewer-two/independent-review.md": "26eee841ca3559372265f0008a04775af54377580f176b60ebf9e8ad70a5f7d1"
+  },
+  "candidate_patch": "134fcd5e5d25fab9b1ab52725f112505f9698623a6fb5e01215688687a274d78",
+  "needed_grains_delta": "fd22e1c5ecf9a2ba9007524a30f1d32da2e1babfefe47c549c10edf735c68b3c",
+  "reader": "20e7b8fcc842fdb23ac2123c773f9de928111b87ca23a6f7fdfb344728dabb03",
+  "unchanged_six_targets": [
+    "web/src/console/CaseRoom.tsx",
+    "web/src/console/noticeReview.ts",
+    "web/src/console/lexicon.ts",
+    "web/src/console/CaseRoom.test.tsx",
+    "packages/spine/tests/test_suppression_causes.py",
+    "web/src/console/SuppressionCauses.test.tsx"
+  ]
+}

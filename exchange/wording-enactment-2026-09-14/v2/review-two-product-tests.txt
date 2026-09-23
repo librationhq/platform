@@ -1,0 +1,124 @@
+
+ RUN  v4.1.10 /private/tmp/libration-d10-review-two-lw0ttfyu/web
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > renders THE SANDBOX STRIP, which nothing rendered before 31ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > keeps the STANDING SAFETY LINE above the console 40ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > renders the wordmark and the SESSION seat — never a constant 9ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > says NO OPERATOR SIGNED IN and offers sign-in when the session is absent 22ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > shows the RETIRED password door and the crossing that replaced it 50ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > admits it could not read the seat rather than showing a name 12ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > paints the card and materializes NOTHING while the read is in flight 5ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the OPEN state in the seal register 7ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders a FROZEN switch with the named human and the reason 9ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO EPISODE RECORDED rather than naming nobody 6ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read rather than claiming a state 6ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/ConsoleShell.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge
+axe /console: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read when a 200 PARSES TO A FALSY BODY 5ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > REFUSES the four rows that have no read behind them 8ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the LAST BEAT as an elapsed AGE, never a wall clock 7ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO HEARTBEAT RECORDED when there is none — never amber, never blank 7ms
+ ✓ src/console/ConsoleShell.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge 55ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > keeps the ACT BEHIND A COVER — nothing to hold until it is lifted 12ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > states the CONSEQUENCE in his own words, and keeps it on screen 7ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > refuses to arm without a typed reason 7ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > commits NOTHING on an early release 3217ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > a full hold POSTS a reason and NOTHING that names a thrower 3023ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > never throws on Enter — pointer-hold or Space-hold only 3221ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > spends the DRAWN 3000ms and marks itself for reduced motion 13ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > names the human the SERVER will record, on the button itself 7ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > offers NO ACT AT ALL when nobody is at the seat 7ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers only the LIFT on a frozen campus, and NOT in the alarm register 3017ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers the THROW under a PLATFORM freeze this seat does not own 3021ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > wears the ALARM REGISTER on the throw and only there 10ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > flips the STANDING STRIP from the act's own answer 3026ms
+Not implemented: Window's scrollTo() method
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > shows the server's refusal quietly and leaves the switch WHERE IT WAS 3024ms
+ ✓ src/console/ConsoleShell.test.tsx > axe — the freeze switch > finds no violation on the throw face 58ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/null into signed out or authenticated 10ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/empty object into signed out or authenticated 10ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/array into signed out or authenticated 8ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/text into signed out or authenticated 9ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/false into signed out or authenticated 9ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/zero into signed out or authenticated 14ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/missing operator_id into signed out or authenticated 8ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/non-string operator_id into signed out or authenticated 6ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/invisible operator_id into signed out or authenticated 8ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/missing handle into signed out or authenticated 7ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/non-string handle into signed out or authenticated 8ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/invisible handle into signed out or authenticated 6ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/missing display_name into signed out or authenticated 8ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/non-string display_name into signed out or authenticated 6ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/invisible display_name into signed out or authenticated 8ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/missing tenant_id into signed out or authenticated 7ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/non-string tenant_id into signed out or authenticated 10ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/invisible tenant_id into signed out or authenticated 8ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/missing seat into signed out or authenticated 7ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/non-string seat into signed out or authenticated 8ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > does not turn 200/invisible seat into signed out or authenticated 8ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > preserves unavailable on server error 9ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > preserves unavailable on invalid JSON 7ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — malformed seat reads remain unavailable > preserves unavailable on network failure 7ms
+ ✓ src/console/ConsoleShell.test.tsx > D10 — outcome-limited switch error > does not claim refusal from a 503 response without detail 3023ms
+
+ Test Files  1 passed (1)
+      Tests  56 passed (56)
+   Start at  17:02:07
+   Duration  26.15s (transform 155ms, setup 0ms, import 401ms, tests 25.17s, environment 484ms)
+

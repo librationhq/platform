@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "src/MemberRecordUiHttp.test.tsx",
+    "src/MemberRecordRoute.tsx",
+    "src/MemberRecordBody.test.tsx",
+    "src/MemberRecord.test.tsx",
+    "src/MemberRecordBody.tsx",
+    "src/MemberReport.tsx",
+    "src/ReportPage.tsx",
+    "src/Presentation.test.tsx",
+    "src/memberReporting.ts",
+    "src/reportSession.ts",
+    "src/reportSubmission.ts",
+    "src/memberRecord.ts"
+  ]
+}

@@ -1,0 +1,1189 @@
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -184,8 +184,10 @@
+ from fastapi import APIRouter, Cookie, Depends, HTTPException
+ from pydantic import BaseModel, ConfigDict, Field, field_validator
+ 
++from packages.spine.api.db import tenant_connection
+ from packages.spine.api.session import (
+-    WitnessedOperator, require_operator, _secret as _session_secret, _whoami, SESSION_COOKIE)
++    WitnessedOperator, require_operator, _require_operator_in_transaction,
++    _secret as _session_secret, _whoami, SESSION_COOKIE)
+ from packages.spine.assign.store import (
+     acknowledge_on_behalf, assign_card, reassign)
+ from packages.spine.assign.store import acknowledge as acknowledge_assignment
+@@ -1528,14 +1530,14 @@
+ ) -> dict:
+     """Read the existing artifact; this alone cannot authorize final approval."""
+     tenant_id = os.environ["SPINE_TENANT_ID"]
+-    with _conn() as conn:
++    with tenant_connection(tenant_id) as conn:
+         try:
+             with locked_notice(conn, tenant_id=tenant_id, notice_id=str(notice_id)):
+                 with conn.cursor() as cur:
+                     actor, key = locked_actor(cur, tenant_id=tenant_id,
+                         actor=_whoami(operator).model_dump(), refusal=APPROVAL_REFUSED,
+                         reauthorize=lambda: (
+-                            _whoami(require_operator(session_cookie)).model_dump(),
++                            _whoami(_require_operator_in_transaction(conn, session_cookie)).model_dump(),
+                             _session_secret()))
+                 return read_approval_review(conn, tenant_id=tenant_id,
+                     notice_id=str(notice_id), approver_ref=actor["handle"], review_key=key)
+@@ -1571,13 +1573,13 @@
+             "drafter the reason their notice was refused, and a "
+             "refusal nobody can explain is one nobody can appeal")
+         raise HTTPException(status_code=422, detail=detail)
+-    with _conn() as conn:
+-        try:
++    try:
++        with tenant_connection(tenant_id) as conn:
+             with locked_notice_action(conn, tenant_id=tenant_id,
+                 notice_id=str(notice_id), act=act, reason=body.reason,
+                 actor=_whoami(operator).model_dump(),
+                 reauthorize=lambda: (
+-                    _whoami(require_operator(session_cookie)).model_dump(),
++                    _whoami(_require_operator_in_transaction(conn, session_cookie)).model_dump(),
+                     _session_secret())) as (reviewed, key):
+                 if not confirm:
+                     return reviewed
+@@ -1594,15 +1596,15 @@
+                 return {**reject_notice(conn, tenant_id=tenant_id,
+                     notice_id=str(notice_id), actor_ref=actor, reason=body.reason),
+                     "rejected_by": actor}
+-        except LookupError:
+-            raise HTTPException(status_code=404, detail=_FLAT_MISS_NOTICE) from None
+-        except psycopg.errors.CheckViolation as e:
+-            if e.diag.constraint_name not in ('card_hold_i1','card_hold_i5','card_hold_i6'):
+-                raise
+-            raise HTTPException(status_code=409, detail=(
+-                APPROVAL_REFUSED if act == 'approve' else REFUSAL_REFUSED)) from None
+-        except ValueError as e:
+-            raise HTTPException(status_code=409, detail=str(e)) from None
++    except LookupError:
++        raise HTTPException(status_code=404, detail=_FLAT_MISS_NOTICE) from None
++    except psycopg.errors.CheckViolation as e:
++        if e.diag.constraint_name not in ('card_hold_i1','card_hold_i5','card_hold_i6'):
++            raise
++        raise HTTPException(status_code=409, detail=(
++            APPROVAL_REFUSED if act == 'approve' else REFUSAL_REFUSED)) from None
++    except ValueError as e:
++        raise HTTPException(status_code=409, detail=str(e)) from None
+ 
+ 
+ @router.post("/notices/{notice_id}/approval-review")
+--- /dev/null
++++ b/packages/spine/api/db.py
+@@ -0,0 +1,19 @@
++"""Owned tenant transactions for migrated API database units."""
++from contextlib import contextmanager
++import os
++
++import psycopg
++
++from packages.spine.tenancy import tenant_transaction
++
++
++def _connection():
++    return psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True)
++
++
++@contextmanager
++def tenant_connection(tenant_id: str):
++    """Keep LOCAL tenant context and commit/rollback within one checkout."""
++    with _connection() as conn:
++        with tenant_transaction(conn, tenant_id=tenant_id):
++            yield conn
+--- a/packages/spine/api/session.py
++++ b/packages/spine/api/session.py
+@@ -177,15 +177,13 @@
+ import secrets
+ import time
+ import uuid
+-from contextlib import contextmanager
+-
+-import psycopg
+ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+ from fastapi.responses import RedirectResponse
+ from pydantic import BaseModel, ConfigDict, Field
+ 
+ from packages.spine.api import oidc
+-from packages.spine.tenancy import assert_session_tenant
++from packages.spine.api.db import tenant_connection
++from packages.spine.tenancy import assert_tenant_transaction
+ 
+ router = APIRouter(prefix="/api/console", tags=["console-session"])
+ 
+@@ -214,46 +212,10 @@
+ _LOG = logging.getLogger(__name__)
+ 
+ 
+-def _dsn() -> str:
+-    return os.environ["SPINE_DATABASE_URL"]
+-
+-
+-# ponytail: the same `_conn` idiom as `console_api.py` and `app.py`. Not lifted
+-# into a shared `api/db.py` because both of those state, in their own words,
+-# that the cycle-avoidance and the six-line cost make that refactor's day the
+-# day a THIRD module needs it. This is that third module — but lifting it is a
+-# diff in `console_api.py`/`app.py` (files two arcs share) for tidiness this arc
+-# does not need, so the note moves here and the lift stays cheap for whoever
+-# does need it.
+-@contextmanager
+ def _conn():
+-    conn = psycopg.connect(_dsn(), autocommit=True)
+-    try:
+-        # The session tenant, set once for every operator read (the console_api
+-        # precedent). ~~"spine.operators is FORCE-RLS: with app.tenant_id
+-        # unset, RLS returns EMPTY and every lookup below reads 'no such
+-        # operator' — which for the guard fails CLOSED (no session)"~~ —
+-        # RETIRED 2026-08-21 (the re-door's quarantine F-2): this connection
+-        # is `postgres` (rolsuper/rolbypassrls), so RLS does not bind and an
+-        # unset GUC empties nothing. "Fails CLOSED" was the dangerous half —
+-        # it read as a second belt that is not there. The lookup is scoped by
+-        # `WHERE o.tenant_id = %s` (`_SEAT_SELECT`) against SPINE_TENANT_ID —
+-        # THE SAME env var this line sets the GUC from, so, exactly as the
+-        # export route says of its own identical construction, the guard's
+-        # MISMATCH branch is unreachable here. What it still catches is a
+-        # MALFORMED `SPINE_TENANT_ID`: `spine.current_tenant()` casts the GUC
+-        # to uuid, the cast raises, and the refusal NAMES `app.tenant_id`
+-        # instead of arriving as a mystery 401.
+-        # (This comment first cited `_OPERATOR`, a constant that has never
+-        # existed in this file, and claimed a check that cannot fire here —
+-        # a cure re-creating the defect it was curing. Corrected 2026-08-21
+-        # in the open, on the door's limb.)
+-        with conn.cursor() as cur:
+-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+-                        (os.environ["SPINE_TENANT_ID"],))
+-        yield conn
+-    finally:
+-        conn.close()
++    # 2026-09-15 successor: the former connect-time SESSION setting is
++    # replaced by owned LOCAL context for each directory-read unit.
++    return tenant_connection(os.environ["SPINE_TENANT_ID"])
+ 
+ 
+ # ── the signing (stdlib HMAC-SHA256; no dependency) ─────────────────────────
+@@ -485,37 +447,50 @@
+                              campus=row[3])
+ 
+ 
+-def _resolve_operator(operator_id: str, token_tenant: str) -> WitnessedOperator | None:
+-    """The signed operator id → a LIVE directory row, or None. The directory is
+-    the authority: a valid signature over a seat that has been disabled or
+-    removed resolves to None and the guard refuses."""
+-    # A token minted for another campus is not this seat's. The console is
+-    # bound to one tenant (SPINE_TENANT_ID, the T0 house posture); a token whose
+-    # `tid` is not it never reaches the row read. Checked BEFORE the connection
+-    # so a cross-tenant token costs nothing and cannot probe.
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
+-    if token_tenant != tenant_id:
+-        return None
+-    # `op` is a signed claim, but a signed claim is not a well-formed one: an
+-    # `op` that is not a UUID would reach `operator_id`'s uuid column as a raw
+-    # `InvalidTextRepresentation` — a 500 out of the guard whose contract is
+-    # "None is the ONLY failure signal, turned into the one flat 401" (the
+-    # auth door's F1). It fails CLOSED today, but T1 SSO mints the SAME token
+-    # from an IdP subject that is very plausibly not a spine UUID, so it is
+-    # closed here at the seam that cutover lands on: a malformed op is None.
++def _valid_operator_claim(operator_id: str, token_tenant: str) -> bool:
++    # Keep foreign and malformed claims ahead of a database checkout.
++    if token_tenant != os.environ["SPINE_TENANT_ID"]:
++        return False
+     try:
+         uuid.UUID(str(operator_id))
+     except (ValueError, AttributeError, TypeError):
+-        return None
+-    with _conn() as conn, conn.cursor() as cur:
+-        # The tenancy discipline, honored even though this is a point lookup:
+-        # the guard's miss already fails closed, but an unset/mismatched GUC is
+-        # named loudly rather than read as "no such operator".
+-        assert_session_tenant(cur, tenant_id)
+-        cur.execute(_SEAT_SELECT + "o.operator_id = %s",
+-                    (tenant_id, operator_id))
++        return False
++    return True
++
++
++def _read_operator(conn, operator_id: str, tenant_id: str) -> WitnessedOperator | None:
++    with conn.cursor() as cur:
++        assert_tenant_transaction(cur, tenant_id)
++        cur.execute(_SEAT_SELECT + "o.operator_id = %s", (tenant_id, operator_id))
+         row = cur.fetchone()
+     return None if row is None else _witnessed(row, tenant_id)
++
++
++def _resolve_operator(operator_id: str, token_tenant: str) -> WitnessedOperator | None:
++    """Resolve a signed claim against the current campus directory."""
++    if not _valid_operator_claim(operator_id, token_tenant):
++        return None
++    with _conn() as conn:
++        return _read_operator(conn, operator_id, token_tenant)
++
++
++def _require_operator_in_transaction(conn, session: str | None) -> WitnessedOperator:
++    """Reauthenticate after action locks, without another pool checkout.
++
++    This internal helper is not a FastAPI dependency. The action retains its
++    initial cookie-only dependency and compares this fresh seat and key with
++    the actor and artifact under review before recording anything.
++    """
++    payload = _verify_token(session) if session else None
++    if payload is None:
++        raise _UNWITNESSED
++    operator_id, tenant_id = str(payload.get("op", "")), str(payload.get("tid", ""))
++    if not _valid_operator_claim(operator_id, tenant_id):
++        raise _UNWITNESSED
++    operator = _read_operator(conn, operator_id, tenant_id)
++    if operator is None:
++        raise _UNWITNESSED
++    return operator
+ 
+ 
+ def require_operator(
+@@ -646,7 +621,7 @@
+         raise _OIDC_MISCONFIGURED
+     tenant_id = os.environ["SPINE_TENANT_ID"]
+     with _conn() as conn, conn.cursor() as cur:
+-        assert_session_tenant(cur, tenant_id)
++        assert_tenant_transaction(cur, tenant_id)
+         cur.execute(
+             _SEAT_SELECT + "o.handle = %s "
+             "AND o.password_hash = crypt(%s, o.password_hash)",
+@@ -686,7 +661,7 @@
+     """
+     tenant_id = os.environ["SPINE_TENANT_ID"]
+     with _conn() as conn, conn.cursor() as cur:
+-        assert_session_tenant(cur, tenant_id)
++        assert_tenant_transaction(cur, tenant_id)
+         cur.execute(_SEAT_SELECT + "o.oidc_subject = %s", (tenant_id, subject))
+         row = cur.fetchone()
+     return None if row is None else _witnessed(row, tenant_id)
+--- a/packages/spine/tenancy.py
++++ b/packages/spine/tenancy.py
+@@ -147,3 +147,127 @@
+             "unset) — refusing to scope tenant-owned data by a context "
+             "that names no campus")
+     return str(val)
++
++
++# The older guards above remain available to unmigrated callers. The owner
++# below is the explicit transaction boundary for callers migrating to §7.2.
++from contextlib import contextmanager
++from dataclasses import dataclass
++from threading import Lock, get_ident
++from uuid import UUID, uuid4
++from weakref import WeakKeyDictionary
++
++from psycopg.pq import TransactionStatus
++
++
++@dataclass(frozen=True)
++class _TenantOwner:
++    tenant_id: str
++    nonce: str
++    thread_id: int
++
++
++_tenant_owners = WeakKeyDictionary()
++_tenant_owner_lock = Lock()
++
++
++def _tenant_id(value) -> str:
++    if not isinstance(value, (str, UUID)):
++        raise ValueError("Tenant transaction requires a valid tenant UUID.")
++    try:
++        return str(UUID(str(value)))
++    except (ValueError, AttributeError, TypeError) as exc:
++        raise ValueError("Tenant transaction requires a valid tenant UUID.") from exc
++
++
++def assert_tenant_transaction(cur, tenant_id: str) -> None:
++    """Require this thread's active, same-tenant, explicitly owned unit.
++
++    A matching tenant GUC alone is insufficient. The connection registry and
++    the transaction-local nonce must both match: COMMIT/BEGIN loses the LOCAL
++    marker, while another connection or a bare ambient transaction has no
++    registered owner. Ordinary domain savepoints preserve the same ownership.
++    This guards cooperating caller boundaries; arbitrary trusted SQL can still
++    manipulate GUCs and is not sandboxed by this helper.
++    """
++    tenant = _tenant_id(tenant_id)
++    conn = cur.connection
++    with _tenant_owner_lock:
++        owner = _tenant_owners.get(conn)
++    if (owner is None or owner.tenant_id != tenant
++            or owner.thread_id != get_ident() or conn.closed
++            or conn.info.transaction_status != TransactionStatus.INTRANS):
++        raise ValueError("This caller does not own an active transaction for the requested tenant.")
++    cur.execute(
++        "SELECT current_setting('app.tenant_id',true), "
++        "current_setting('app.tenant_transaction',true), "
++        "current_setting('transaction_isolation')"
++    )
++    observed_tenant, nonce, isolation = cur.fetchone()
++    if (observed_tenant != tenant or nonce != owner.nonce
++            or isolation != "read committed"):
++        raise ValueError("The active tenant transaction context no longer matches its owner.")
++
++
++@contextmanager
++def tenant_transaction(conn, *, tenant_id: str):
++    """Own one independently durable READ COMMITTED tenant transaction.
++
++    Entry requires an exclusively used synchronous connection in idle
++    autocommit mode and no inherited tenant/ownership setting. Autocommit is
++    the connection mode, not permission to execute tenant queries outside
++    this explicit transaction. Existing ambient transactions and nested owner
++    calls are refused without rolling back their caller's work; use ordinary
++    conn.transaction() savepoints *inside* this unit for same-tenant work.
++
++    A random LOCAL marker ties the Python owner to the active transaction
++    without allocating a write transaction id for read-only requests. The
++    tenant remains LOCAL through deferred checks at COMMIT. Both GUC baselines
++    are cleared before a successful commit, including a same-value SESSION
++    assignment made inside the unit. Rollback restores the clean entry state.
++    The context manager does not own connection checkout, close, or pool reset.
++    """
++    tenant = _tenant_id(tenant_id)
++    if (conn.closed or not conn.autocommit
++            or conn.info.transaction_status != TransactionStatus.IDLE):
++        raise ValueError("Tenant transaction requires an idle autocommit connection.")
++    owner = _TenantOwner(tenant, str(uuid4()), get_ident())
++    with _tenant_owner_lock:
++        if conn in _tenant_owners:
++            raise ValueError("This connection already has a tenant transaction owner.")
++        _tenant_owners[conn] = owner
++    try:
++        with conn.transaction():
++            with conn.cursor() as cur:
++                cur.execute(
++                    "SELECT current_setting('transaction_isolation'), "
++                    "current_setting('app.tenant_id',true), "
++                    "current_setting('app.tenant_transaction',true)"
++                )
++                isolation, inherited_tenant, inherited_marker = cur.fetchone()
++                if isolation != "read committed":
++                    raise ValueError("Tenant transaction requires READ COMMITTED isolation.")
++                if inherited_tenant not in (None, '') or inherited_marker not in (None, ''):
++                    raise ValueError("Tenant transaction refuses inherited tenant context.")
++                cur.execute(
++                    "SELECT set_config('app.tenant_id',%s,true), "
++                    "set_config('app.tenant_transaction',%s,true)",
++                    (tenant, owner.nonce),
++                )
++            yield conn
++            with conn.cursor() as cur:
++                assert_tenant_transaction(cur, tenant)
++                # RESET clears the underlying SESSION value even if trusted
++                # body code assigned it. Reapply LOCAL before COMMIT so that
++                # deferred RLS/constraint checks still see this same tenant.
++                cur.execute("RESET app.tenant_id")
++                cur.execute("RESET app.tenant_transaction")
++                cur.execute(
++                    "SELECT set_config('app.tenant_id',%s,true), "
++                    "set_config('app.tenant_transaction',%s,true)",
++                    (tenant, owner.nonce),
++                )
++    finally:
++        with _tenant_owner_lock:
++            if _tenant_owners.get(conn) is owner:
++                del _tenant_owners[conn]
+--- a/packages/spine/tests/test_approval_review.py
++++ b/packages/spine/tests/test_approval_review.py
+@@ -29,45 +29,50 @@
+ from packages.spine.notify.draft import assess_and_draft
+ 
+ 
++def prepare_approval_review_fixture(cls):
++    """Seed one already-created fictional database for the review fixtures."""
++    T1, RELEASE = fixtures.T1, fixtures.RELEASE
++    os.environ["SPINE_DATABASE_URL"] = db_util.DSN
++    os.environ["SPINE_TENANT_ID"] = T1
++    # A FIXED signing secret so sign-in is deterministic (the reason
++    # `test_console_approve.py` records: unset, the module signs with an
++    # ephemeral per-run key).
++    os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
++    from fastapi.testclient import TestClient
++
++    from packages.spine.api.app import app
++    cls.client = TestClient(app)
++    cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
++    with cls.conn.cursor() as cur:
++        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++        cur.execute("SELECT release_id FROM spine.ontology_types "
++                    "WHERE kind='edge' LIMIT 1")
++        cls.ontology = cur.fetchone()[0]
++        cur.execute(
++            "INSERT INTO spine.releases (release_id, kind, ratified_by, "
++            "ratified_at, note) VALUES (%s,'graph','founder (D-086 piece "
++            "3)','2026-08-12','the instruction campus') "
++            "ON CONFLICT DO NOTHING", (RELEASE,))
++        cur.execute(
++            "INSERT INTO spine.graph_releases (tenant_id, release_id, "
++            "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
++            "ON CONFLICT DO NOTHING",
++            (T1, RELEASE, cls.ontology,
++             '{"source":"synthetic fixture","ingestion_run":"instr"}'))
++        cur.execute(
++            "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
++            "ontology_release, node_id, node_type, label, "
++            "epistemic_class, provenance) VALUES (%s,%s,%s,"
++            "'space-instr-1','space','Cadwell Commons','asserted_fact',"
++            "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
++            (T1, RELEASE, cls.ontology))
++
++
+ class ApprovalReview(unittest.TestCase):
+     @classmethod
+     def setUpClass(cls):
+         db_util.start_db()
+-        T1, RELEASE = fixtures.T1, fixtures.RELEASE
+-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+-        os.environ["SPINE_TENANT_ID"] = T1
+-        # A FIXED signing secret so sign-in is deterministic (the reason
+-        # `test_console_approve.py` records: unset, the module signs with an
+-        # ephemeral per-run key).
+-        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+-        from fastapi.testclient import TestClient
+-
+-        from packages.spine.api.app import app
+-        cls.client = TestClient(app)
+-        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+-        with cls.conn.cursor() as cur:
+-            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+-            cur.execute("SELECT release_id FROM spine.ontology_types "
+-                        "WHERE kind='edge' LIMIT 1")
+-            cls.ontology = cur.fetchone()[0]
+-            cur.execute(
+-                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+-                "ratified_at, note) VALUES (%s,'graph','founder (D-086 piece "
+-                "3)','2026-08-12','the instruction campus') "
+-                "ON CONFLICT DO NOTHING", (RELEASE,))
+-            cur.execute(
+-                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+-                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
+-                "ON CONFLICT DO NOTHING",
+-                (T1, RELEASE, cls.ontology,
+-                 '{"source":"synthetic fixture","ingestion_run":"instr"}'))
+-            cur.execute(
+-                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+-                "ontology_release, node_id, node_type, label, "
+-                "epistemic_class, provenance) VALUES (%s,%s,%s,"
+-                "'space-instr-1','space','Cadwell Commons','asserted_fact',"
+-                "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
+-                (T1, RELEASE, cls.ontology))
++        prepare_approval_review_fixture(cls)
+ 
+     @classmethod
+     def tearDownClass(cls):
+--- a/packages/spine/tests/test_notice_action_review.py
++++ b/packages/spine/tests/test_notice_action_review.py
+@@ -1,15 +1,29 @@
+ """Bounded R6 notice review preconditions on real fictional PostgreSQL."""
+ import unittest
+-from packages.spine.tests.test_approval_review import ApprovalReview
++from packages.spine.tests import test_approval_review as approval_fixture
+ 
+ class NoticeActionReview(unittest.TestCase):
+-    setUpClass = classmethod(ApprovalReview.setUpClass.__func__)
+-    tearDownClass = classmethod(ApprovalReview.tearDownClass.__func__)
+-    setUp = ApprovalReview.setUp
+-    _drafted = ApprovalReview._drafted
+-    _sign_in = ApprovalReview._sign_in
+-    _type = ApprovalReview._type
+-    _assert_unsigned = ApprovalReview._assert_unsigned
++    setUpClass = classmethod(approval_fixture.ApprovalReview.setUpClass.__func__)
++    tearDownClass = classmethod(approval_fixture.ApprovalReview.tearDownClass.__func__)
++    setUp = approval_fixture.ApprovalReview.setUp
++    _drafted = approval_fixture.ApprovalReview._drafted
++    _sign_in = approval_fixture.ApprovalReview._sign_in
++    _type = approval_fixture.ApprovalReview._type
++    def _assert_unsigned(self, card, notice):
++        source = self.__dict__.get('correction_sources', {}).get(card)
++        if source is None:
++            return approval_fixture.ApprovalReview._assert_unsigned(self, card, notice)
++        self.assertEqual(self.conn.execute(
++            'SELECT state,approval_id FROM spine.notices WHERE notice_id=%s',
++            (notice,)).fetchone(), ('draft', None))
++        # A real correction fixture already has its source approval. No new
++        # approval or staging row may accompany this refused correction.
++        self.assertEqual(self.conn.execute(
++            'SELECT approval_id FROM spine.approvals WHERE card_id=%s',
++            (card,)).fetchall(), [(source[1],)])
++        self.assertEqual(self.conn.execute(
++            "SELECT payload->>'notice_id' FROM spine.event_staging WHERE card_id=%s AND literal='notice.approved'",
++            (card,)).fetchall(), [(source[0],)])
+ 
+     def test_artifact_only_cannot_approve_without_reviewed_reason_and_actor(self):
+         card, notice = self._drafted()
+@@ -22,9 +36,9 @@
+         self.assertEqual(response.status_code, 422, response.text)
+         self._assert_unsigned(card, notice)
+ 
+-    _connection = ApprovalReview._connection
+-    _wait_for_blocker = ApprovalReview._wait_for_blocker
+-    _seal = ApprovalReview._seal
++    _connection = approval_fixture.ApprovalReview._connection
++    _wait_for_blocker = approval_fixture.ApprovalReview._wait_for_blocker
++    _seal = approval_fixture.ApprovalReview._seal
+ 
+     def _review(self, notice, act='approve', reason='  Reviewed the exact proposal.  '):
+         suffix = 'approval-review' if act == 'approve' else 'reject-review'
+@@ -159,10 +173,10 @@
+         from packages.spine.api import console_api,session
+         from packages.spine.api.app import app
+         cookie=dict(self.client.cookies); entered=Event(); opened=[]; clock=[time.time()]
+-        original_conn=console_api._conn;original_verify=session._verify_token
++        original_conn=console_api.tenant_connection;original_verify=session._verify_token
+         @contextmanager
+-        def connection():
+-            with original_conn() as conn:
++        def connection(*args):
++            with original_conn(*args) as conn:
+                 opened.append(conn);entered.set();yield conn
+         def verify(token):
+             with patch.object(session.time,'time',return_value=clock[0]):return original_verify(token)
+@@ -172,7 +186,7 @@
+                 if phase=='get':return client.get(f'/api/console/notices/{notice}/approval-review')
+                 return client.post(f'/api/console/notices/{notice}/{act if phase=="final" else suffix}',
+                     json=self._body(review,act) if phase=='final' else {'reason':review['reason']})
+-        with ThreadPoolExecutor(max_workers=1) as pool, patch.object(console_api,'_conn',connection),patch.object(session,'_verify_token',side_effect=verify):
++        with ThreadPoolExecutor(max_workers=1) as pool, patch.object(console_api,'tenant_connection',connection),patch.object(session,'_verify_token',side_effect=verify):
+             future=pool.submit(send)
+             try:
+                 self.assertTrue(entered.wait(5));self._wait_for_blocker(opened[0],blocker)
+@@ -243,16 +257,24 @@
+             finally:self.conn.execute('DROP TRIGGER notice_action_failure ON spine.event_staging')
+ 
+     def _correction(self):
+-        # This locking fixture labels its synthetic audience explicitly; it
+-        # does not exercise or claim the human harmed-person nomination flow.
+-        from packages.spine.criteria.people import seal_assessment, NO_MAGNITUDE_SEEDS, NO_DOUBT_EXPANSION_CEILING
+-        from packages.spine.tests import test_console_instruction as f
+-        card,notice=self._drafted()
+-        assessed=self._seal(self.conn,card)
+-        seal_assessment(self.conn,audience=assessed['audience'],criteria_version='criteria/v1',registry_thresholds={'magnitude_seeds':NO_MAGNITUDE_SEEDS,'doubt_expansion_ceiling':NO_DOUBT_EXPANSION_CEILING},harm_correction=True)
+-        self.conn.execute("UPDATE spine.notices SET harm_correction=true,urgency='urgent' WHERE notice_id=%s",(notice,))
++        from packages.spine.notify.compose import compose_notice
++        from packages.spine.notify.confession import mint_correction_audience
++        from packages.spine.tests import test_console_instruction as f
++        card, source = self._drafted()
+         self._sign_in()
+-        return card,notice
++        original = self._review(source)
++        result = self._confirm(source, original)
++        self.assertEqual(result.status_code, 200, result.text)
++        approval = self.conn.execute('SELECT approval_id FROM spine.notices WHERE notice_id=%s', (source,)).fetchone()[0]
++        self.__dict__.setdefault('correction_sources', {})[card] = (source, approval)
++        # Explicit fictional nomination through the real source-capture path.
++        # This fixture does not claim the human nomination/reopen journey.
++        mint_correction_audience(self.conn, tenant_id=f.T1, card_id=card,
++            corrected_notice_id=source, harmed_recipients=[f'in-{card[:8]}-0'])
++        notice = compose_notice(self.conn, tenant_id=f.T1, card_id=card,
++            audience_idx=0, owner_ref='ops-lead', entities=['space-instr-1'],
++            urgency='urgent', harm_correction=True, safety_adjacent=True)
++        return card, notice
+ 
+     def _freeze(self, conn, frozen, tenant_id):
+         from packages.spine.notify.freeze import set_freeze
+@@ -325,7 +347,7 @@
+                         independent.result(timeout=3)
+                     finally:signer.commit()
+                     freezing.result(timeout=8)
+-            self.assertEqual(self._count(card,'notice.approved'),1);self._open_switch(scope)
++            self.assertEqual(self._count(card,'notice.approved'),2);self._open_switch(scope)
+ 
+     def test_absent_campus_switch_is_serialized_against_first_freeze_insert(self):
+         import uuid
+--- /dev/null
++++ b/packages/spine/tests/test_session_transactions.py
+@@ -0,0 +1,195 @@
++"""Real database/pool witnesses for session and approval transaction units."""
++from contextlib import contextmanager, ExitStack
++import os
++import json
++import unittest
++import uuid
++from unittest.mock import patch
++
++import psycopg
++from fastapi.testclient import TestClient
++from packages.spine.api.app import app
++from psycopg_pool import ConnectionPool, PoolTimeout
++
++from packages.spine.api import console_api, session
++from packages.spine.tests import db_util, test_notice_action_review as fixtures
++from packages.spine.tests.test_approval_review import prepare_approval_review_fixture
++
++observations = []
++
++
++class SessionTransactions(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        db_util.start_db()
++        prepare_approval_review_fixture(cls)
++    tearDownClass = classmethod(fixtures.NoticeActionReview.tearDownClass.__func__)
++    setUp = fixtures.NoticeActionReview.setUp
++    _drafted = fixtures.NoticeActionReview._drafted
++    _sign_in = fixtures.NoticeActionReview._sign_in
++    _type = fixtures.NoticeActionReview._type
++    _assert_unsigned = fixtures.NoticeActionReview._assert_unsigned
++    _review = fixtures.NoticeActionReview._review
++    _body = fixtures.NoticeActionReview._body
++    _confirm = fixtures.NoticeActionReview._confirm
++    _count = fixtures.NoticeActionReview._count
++    _connection = fixtures.NoticeActionReview._connection
++    _wait_for_blocker = fixtures.NoticeActionReview._wait_for_blocker
++    _http_wait = fixtures.NoticeActionReview._http_wait
++
++    @contextmanager
++    def _pooled(self):
++        def configure(conn):
++            conn.execute('SET ROLE spine_app')
++
++        with ConnectionPool(db_util.DSN, kwargs={'autocommit': True},
++                            min_size=1, max_size=1, timeout=0.5,
++                            configure=configure) as pool, ExitStack() as stack:
++            pool.wait(timeout=5)
++            if hasattr(console_api, 'tenant_connection'):
++                from packages.spine.api import db
++                stack.enter_context(patch.object(db, '_connection', pool.connection))
++            else:
++                # Historical factories already set SESSION context. Only their
++                # physical checkout is replaced for the red-first witness.
++                @contextmanager
++                def legacy():
++                    with pool.connection() as conn:
++                        conn.execute("SELECT set_config('app.tenant_id',%s,false)",
++                                     (os.environ['SPINE_TENANT_ID'],))
++                        try:
++                            yield conn
++                        finally:
++                            conn.execute('RESET app.tenant_id')
++                stack.enter_context(patch.object(session, '_conn', legacy))
++                stack.enter_context(patch.object(console_api, '_conn', legacy))
++            yield pool
++
++    def test_review_and_confirmation_do_not_need_a_second_checkout(self):
++        with self._pooled() as pool:
++            for act in ('approve', 'reject'):
++                card, notice = self._drafted()
++                self.assertEqual(self._sign_in().status_code, 200)
++                try:
++                    review = self._review(notice, act)
++                    result = self._confirm(notice, review, act)
++                except PoolTimeout as exc:
++                    self._assert_unsigned(card, notice)
++                    observations.append({'act': act, 'pool_timeout': str(exc),
++                                         'unsigned': True, 'max_size': 1})
++                    self.fail('Acting transaction needs a second checkout from the exhausted pool')
++                self.assertEqual(result.status_code, 200, result.text)
++                self.assertEqual(self._count(card, 'notice.approved' if act == 'approve'
++                                            else 'notice.rejected'), 1)
++                with pool.connection() as conn:
++                    self.assertEqual(conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
++                    self.assertIn(conn.execute("SELECT current_setting('app.tenant_id',true)").fetchone()[0], ('', None))
++                    role = conn.execute('SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user').fetchone()
++                    self.assertEqual(role, ('spine_app', False, False))
++                observations.append({'act': act, 'status': result.status_code,
++                                     'event_count': 1, 'max_size': 1,
++                                     'role': list(role), 'context_cleared': True})
++
++    def test_directory_reads_follow_two_tenants_on_one_physical_backend(self):
++        from packages.spine.api import db
++        other = str(uuid.uuid4())
++        self.conn.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES(%s,%s,%s,true)',
++                          (other, 'directory-' + other, 'Fictional Other Directory'))
++        other_seat = str(self.conn.execute("INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash,oidc_subject) VALUES(%s,'ops-lead','Other Fictional Seat',crypt('meridian-sandbox',gen_salt('bf')),'fictional-other-subject') RETURNING operator_id", (other,)).fetchone()[0])
++        current = os.environ['SPINE_TENANT_ID']
++        seat = str(self.conn.execute("SELECT operator_id FROM spine.operators WHERE tenant_id=%s AND handle='ops-lead'", (current,)).fetchone()[0])
++        pids = []
++        with self._pooled() as pool:
++            for tenant, operator in ((current, seat), (other, other_seat), (current, seat)):
++                with patch.dict(os.environ, SPINE_TENANT_ID=tenant):
++                    token = session.mint_token(operator, tenant)
++                    self.assertEqual(session.require_operator(token).operator_id, operator)
++                    self.client.cookies.clear()
++                    self.assertEqual(self._sign_in(handle='ops-lead').status_code, 200)
++                    if tenant == other:
++                        self.assertEqual(session._resolve_by_subject('fictional-other-subject').operator_id, other_seat)
++                    else:
++                        self.assertIsNone(session._resolve_by_subject('fictional-other-subject'))
++                    with db.tenant_connection(tenant) as conn:
++                        self.assertEqual(session._require_operator_in_transaction(conn, token).operator_id, operator)
++                        pids.append(conn.info.backend_pid)
++                        rows = conn.execute('SELECT DISTINCT tenant_id FROM spine.operators').fetchall()
++                        self.assertEqual([str(row[0]) for row in rows], [tenant])
++                        self.assertEqual(conn.execute('SHOW transaction_isolation').fetchone()[0], 'read committed')
++                    with pool.connection() as conn:
++                        self.assertIsNone(conn.execute('SELECT spine.current_tenant()').fetchone()[0])
++                        self.assertEqual(conn.execute('SELECT count(*) FROM spine.operators').fetchone()[0], 0)
++        self.assertEqual(len(set(pids)), 1)
++        observations.append({'directory_tenant_sequence': [current, other, current],
++                             'physical_backends': len(set(pids)), 'unscoped_rls': True,
++                             'three_lookup_paths': ['cookie', 'password', 'validated_subject']})
++
++    def test_private_reauthentication_refuses_unowned_and_wrong_tenant_connections(self):
++        from fastapi import HTTPException
++        from packages.spine.tenancy import tenant_transaction
++        identity = self._sign_in().json()
++        token = session.mint_token(identity['operator_id'], identity['tenant_id'])
++        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
++            with self.assertRaises(ValueError):
++                session._require_operator_in_transaction(conn, token)
++            with tenant_transaction(conn, tenant_id=str(uuid.uuid4())):
++                with self.assertRaises(ValueError):
++                    session._require_operator_in_transaction(conn, token)
++            with tenant_transaction(conn, tenant_id=identity['tenant_id']):
++                with self.assertRaises(HTTPException) as refused:
++                    session._require_operator_in_transaction(conn, token + 'tampered')
++                self.assertEqual(refused.exception.status_code, 401)
++                self.assertEqual(session._require_operator_in_transaction(conn, token).operator_id,
++                                 identity['operator_id'])
++
++    def test_key_rotation_during_notice_wait_cannot_sign(self):
++        for act in ('approve', 'reject'):
++            card, notice = self._drafted()
++            self._sign_in()
++            review = self._review(notice, act)
++            with patch.dict(os.environ), self._connection() as blocker:
++                blocker.execute('BEGIN')
++                blocker.execute('SELECT 1 FROM spine.notices WHERE notice_id=%s FOR UPDATE', (notice,))
++                response = self._http_wait(notice, act, review, blocker,
++                    changed=lambda: os.environ.__setitem__('SPINE_SESSION_SECRET', 'fictional-rotated-after-wait'))
++            self.assertEqual(response.status_code, 401, response.text)
++            self._assert_unsigned(card, notice)
++
++    def test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback(self):
++        card,notice_id=self._drafted()
++        # Lawful resting state under the existing guard: terminal, no unmet
++        # audience, and no live notice. This is setup, not a terminal UI claim.
++        with self.conn.transaction():
++            self.conn.execute("UPDATE spine.audiences SET status='discharged',discharged_by='fictional-operator',discharge_reason='Fictional prior obligation ended.' WHERE card_id=%s",(card,))
++            self.conn.execute("UPDATE spine.cards SET base='closed_not_campus',protect='none',resolve='none' WHERE card_id=%s",(card,))
++        captured=[]
++        original=console_api.tenant_connection
++        @contextmanager
++        def watched(tenant):
++            try:
++                with original(tenant) as conn:yield conn
++            except psycopg.errors.CheckViolation as exc:
++                captured.append({'type':type(exc).__name__,'constraint':exc.diag.constraint_name,'sqlstate':exc.sqlstate})
++                raise
++        with self._pooled() as pool,patch.object(console_api,'tenant_connection',watched):
++            self.assertEqual(self._sign_in().status_code,200)
++            review=self._review(notice_id,'approve')
++            with TestClient(app,raise_server_exceptions=False) as client:
++                client.cookies.update(self.client.cookies)
++                response=client.post(f'/api/console/notices/{notice_id}/approve',json=self._body(review,'approve'))
++            self._assert_unsigned(card,notice_id)
++            self.assertEqual(self._count(card,'notice.approved'),0)
++            self.assertEqual(self.conn.execute('SELECT base FROM spine.cards WHERE card_id=%s',(card,)).fetchone(),('closed_not_campus',))
++            with pool.connection() as conn:
++                clean=conn.execute("SELECT current_setting('app.tenant_id',true),current_setting('app.tenant_transaction',true)").fetchone()
++                self.assertTrue(all(v in (None,'') for v in clean))
++                self.assertEqual(conn.info.transaction_status,psycopg.pq.TransactionStatus.IDLE)
++            # Ordinary rejection remains a legal independent action here.
++            rejection=self._review(notice_id,'reject')
++            rejected=self.client.post(f'/api/console/notices/{notice_id}/reject',json=self._body(rejection,'reject'))
++            self.assertEqual(rejected.status_code,200,rejected.text)
++            observations.append({'case':'actual-deferred-card-hold','approval_status':response.status_code,'approval_body':response.text,'caught_commit_errors':captured,'approval_rows_and_events':0,'terminal_base_preserved':True,'context_after_rollback':list(clean),'rejection_control':rejected.status_code,'rejection_events':self._count(card,'notice.rejected')})
++            print(json.dumps(observations[-1]),flush=True)
++            self.assertEqual(captured,[{'type':'CheckViolation','constraint':'card_hold_i5','sqlstate':'23514'}])
++            self.assertEqual(response.status_code,409,'Named terminal hold refusal must retain its existing409 mapping at the actual outer commit')
++
+--- /dev/null
++++ b/packages/spine/tests/test_tenant_transaction.py
+@@ -0,0 +1,391 @@
++"""Ordinary PostgreSQL regressions for the owned tenant-transaction boundary.
++
++Uses the normal db_util lifecycle and the platform migration chain. Importing
++this module does not start a database or require packet-specific environment
++variables. The existing spine_app role receives a fictional login and grants
++only on the test relation, all inside its disposable fixture.
++"""
++import threading
++import unittest
++from uuid import UUID
++
++import psycopg
++from psycopg.conninfo import make_conninfo
++from psycopg_pool import ConnectionPool
++
++from packages.spine import tenancy as subject
++from packages.spine.tests import db_util
++
++T1 = '00000000-0000-4000-8000-0000000000aa'
++T2 = '00000000-0000-4000-8000-0000000000bb'
++OBSERVATIONS = []
++
++_FIXTURE = """
++-- Fictional isolated test data. Only this runner's disposable database.
++INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES
++('00000000-0000-4000-8000-0000000000aa','tenant-unit-a','Fictional campus A',true),
++('00000000-0000-4000-8000-0000000000bb','tenant-unit-b','Fictional campus B',true);
++CREATE SCHEMA tenant_fixture;
++CREATE TABLE tenant_fixture.notes (
++  tenant_id uuid NOT NULL REFERENCES spine.tenants(tenant_id),
++  label text NOT NULL,
++  PRIMARY KEY(tenant_id,label)
++);
++ALTER TABLE tenant_fixture.notes ENABLE ROW LEVEL SECURITY;
++ALTER TABLE tenant_fixture.notes FORCE ROW LEVEL SECURITY;
++CREATE POLICY tenant_isolation ON tenant_fixture.notes
++USING (tenant_id=spine.current_tenant());
++CREATE FUNCTION tenant_fixture.check_tenant_at_commit() RETURNS trigger
++LANGUAGE plpgsql AS $$
++BEGIN
++  IF spine.current_tenant() IS DISTINCT FROM NEW.tenant_id THEN
++    RAISE EXCEPTION 'Fictional deferred constraint lost its tenant context';
++  END IF;
++  IF NEW.label LIKE '%:reject-at-commit' THEN
++    RAISE EXCEPTION 'Fictional deferred constraint rejects this test row'
++      USING ERRCODE = '23514';
++  END IF;
++  RETURN NEW;
++END $$;
++CREATE CONSTRAINT TRIGGER tenant_context_at_commit
++AFTER INSERT ON tenant_fixture.notes DEFERRABLE INITIALLY DEFERRED
++FOR EACH ROW EXECUTE FUNCTION tenant_fixture.check_tenant_at_commit();
++-- Test-only login on the existing app role, inside this disposable database.
++ALTER ROLE spine_app LOGIN PASSWORD 'test';
++GRANT USAGE ON SCHEMA tenant_fixture TO spine_app;
++GRANT SELECT,INSERT ON tenant_fixture.notes TO spine_app;
++"""
++
++
++class TenantTransactionTest(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        # Register cleanup before startup too: a partially applied disposable
++        # fixture must be removed if start_db or fixture creation raises.
++        cls.addClassCleanup(db_util.stop_db)
++        db_util.start_db()
++        with psycopg.connect(db_util.DSN, autocommit=True) as admin:
++            admin.execute(_FIXTURE)
++            OBSERVATIONS.append({
++                'server_version': admin.execute('SHOW server_version').fetchone()[0],
++                'applied_migrations': admin.execute('SELECT count(*) FROM spine.schema_migrations').fetchone()[0],
++                'test_role': 'spine_app',
++                'fixture_only_login_and_test_relation_grants': True,
++            })
++        cls.dsn = make_conninfo(db_util.DSN, user='spine_app', password='test')
++
++    def setUp(self):
++        self.conn = psycopg.connect(self.dsn, autocommit=True)
++        self.addCleanup(self.conn.close)
++
++    def unit(self, tenant=T1, conn=None):
++        self.assertTrue(hasattr(subject, 'tenant_transaction'),
++                        'The tenant-transaction owner does not exist in this source.')
++        return subject.tenant_transaction(conn or self.conn, tenant_id=tenant)
++
++    def guard(self, cur, tenant=T1):
++        self.assertTrue(hasattr(subject, 'assert_tenant_transaction'),
++                        'The caller-owned transaction guard does not exist in this source.')
++        return subject.assert_tenant_transaction(cur, tenant)
++
++    def add(self, cur, label, tenant=T1):
++        cur.execute('INSERT INTO tenant_fixture.notes(tenant_id,label) VALUES (%s,%s)',
++                    (tenant, self.id() + ':' + label))
++
++    def labels(self, tenant=T1, conn=None):
++        with self.unit(tenant, conn) as held, held.cursor() as cur:
++            self.guard(cur, tenant)
++            cur.execute('SELECT label FROM tenant_fixture.notes WHERE label LIKE %s ORDER BY label',
++                        (self.id() + ':%',))
++            return [row[0].split(':')[-1] for row in cur.fetchall()]
++
++    def clean(self, conn=None):
++        conn = conn or self.conn
++        self.assertEqual(conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
++        with conn.cursor() as cur:
++            cur.execute("SELECT current_setting('app.tenant_id',true), "
++                        "current_setting('app.tenant_transaction',true)")
++            self.assertTrue(all(v in (None, '') for v in cur.fetchone()))
++
++    def test_legacy_session_guard_accepts_ambient_context_without_ownership(self):
++        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++        with self.conn.transaction(), self.conn.cursor() as cur:
++            subject.assert_session_tenant(cur, T1)
++            OBSERVATIONS.append({'legacy_guard_accepts_ambient_session_guc': True})
++
++    def test_internal_guard_refuses_bare_ambient_matching_session(self):
++        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++        with self.conn.transaction(), self.conn.cursor() as cur:
++            with self.assertRaises(ValueError):
++                self.guard(cur)
++            subject.assert_session_tenant(cur, T1)
++
++    def test_real_role_is_nonowner_and_rls_is_forced(self):
++        with self.unit() as conn, conn.cursor() as cur:
++            self.guard(cur)
++            cur.execute('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')
++            self.assertEqual(cur.fetchone(), (False, False))
++            self.assertEqual(cur.execute('SELECT current_user,session_user').fetchone(),
++                             ('spine_app', 'spine_app'))
++            cur.execute("SELECT c.relrowsecurity,c.relforcerowsecurity, "
++                        "pg_get_userbyid(c.relowner)=current_user FROM pg_class c "
++                        "WHERE c.oid='tenant_fixture.notes'::regclass")
++            self.assertEqual(cur.fetchone(), (True, True, False))
++            cur.execute('SELECT tenant_id FROM spine.tenants')
++            self.assertEqual(cur.fetchall(), [(UUID(T1),)])
++        self.clean()
++
++    def test_owned_unit_yields_connection_and_canonicalizes_tenant(self):
++        with self.unit(T1.upper()) as conn, conn.cursor() as cur:
++            self.assertIs(conn, self.conn)
++            self.guard(cur, UUID(T1))
++            cur.execute("SELECT spine.current_tenant(),current_setting('transaction_isolation')")
++            self.assertEqual(cur.fetchone(), (UUID(T1), 'read committed'))
++        self.clean()
++
++    def test_same_physical_connection_alternates_two_tenants(self):
++        pids = []
++        for tenant in (T1, T2, T1):
++            with self.unit(tenant) as conn, conn.cursor() as cur:
++                self.guard(cur, tenant)
++                cur.execute('SELECT pg_backend_pid(),tenant_id FROM spine.tenants')
++                row = cur.fetchone()
++                self.assertEqual(row[1], UUID(tenant))
++                self.assertIsNone(cur.fetchone())
++                pids.append(row[0])
++            self.clean()
++        self.assertEqual(len(set(pids)), 1)
++        OBSERVATIONS.append({'direct_reuse_tenants': [T1, T2, T1], 'backend_pids': pids})
++
++    def test_rls_refuses_other_tenants_write(self):
++        with self.assertRaises(psycopg.errors.InsufficientPrivilege):
++            with self.unit() as conn, conn.cursor() as cur:
++                self.add(cur, 'forbidden', T2)
++        self.clean()
++        self.assertEqual(self.labels(T2), [])
++
++    def test_commit_remains_visible_to_another_connection(self):
++        with self.unit() as conn, conn.cursor() as cur:
++            self.add(cur, 'committed')
++        with psycopg.connect(self.dsn, autocommit=True) as other:
++            self.assertEqual(self.labels(conn=other), ['committed'])
++        self.clean()
++
++    def test_body_failure_rolls_back_and_context_is_clean(self):
++        with self.assertRaisesRegex(RuntimeError, 'fictional body failure'):
++            with self.unit() as conn, conn.cursor() as cur:
++                self.add(cur, 'rolled-back')
++                raise RuntimeError('fictional body failure')
++        self.clean()
++        self.assertEqual(self.labels(), [])
++
++    def test_baseexception_also_rolls_back(self):
++        with self.assertRaises(KeyboardInterrupt):
++            with self.unit() as conn, conn.cursor() as cur:
++                self.add(cur, 'interrupted')
++                raise KeyboardInterrupt()
++        self.clean()
++        self.assertEqual(self.labels(), [])
++
++    def test_refused_ambient_owner_does_not_rollback_callers_work(self):
++        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++        with self.conn.transaction(), self.conn.cursor() as cur:
++            self.add(cur, 'ambient-survives')
++            with self.assertRaises(ValueError):
++                with self.unit():
++                    self.fail('ambient transaction was adopted')
++            cur.execute('SELECT count(*) FROM tenant_fixture.notes WHERE label=%s',
++                        (self.id() + ':ambient-survives',))
++            self.assertEqual(cur.fetchone(), (1,))
++        self.conn.execute('RESET app.tenant_id')
++        self.assertEqual(self.labels(), ['ambient-survives'])
++
++    def test_idle_inherited_session_context_refuses_even_when_matching(self):
++        for tenant in (T1, T2):
++            self.conn.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
++            with self.assertRaises(ValueError):
++                with self.unit(T1):
++                    self.fail('session context qualified as local ownership')
++            self.assertEqual(self.conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
++            self.assertEqual(self.conn.execute('SELECT spine.current_tenant()').fetchone(), (UUID(tenant),))
++            self.conn.execute('RESET app.tenant_id')
++        with self.unit() as conn, conn.cursor() as cur:
++            self.guard(cur)
++
++    def test_non_autocommit_mode_refuses_without_starting_transaction(self):
++        self.conn.autocommit = False
++        with self.assertRaises(ValueError):
++            with self.unit():
++                self.fail('incompatible mode was adopted')
++        self.assertEqual(self.conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
++        self.conn.autocommit = True
++
++    def test_snapshot_modes_refuse_without_changing_the_session_default(self):
++        for mode in ('repeatable read', 'serializable'):
++            self.conn.execute('SET default_transaction_isolation TO ' + "'" + mode + "'")
++            with self.assertRaises(ValueError):
++                with self.unit():
++                    self.fail('snapshot mode admitted')
++            self.assertEqual(self.conn.execute('SHOW default_transaction_isolation').fetchone(), (mode,))
++            self.clean()
++        self.conn.execute("SET default_transaction_isolation TO 'read committed'")
++        with self.unit() as conn, conn.cursor() as cur:
++            self.guard(cur)
++
++    def test_malformed_tenants_refuse_before_entering(self):
++        for tenant in (None, True, [], 'not-a-uuid', ''):
++            with self.subTest(tenant=repr(tenant)), self.assertRaises(ValueError):
++                with self.unit(tenant):
++                    self.fail('invalid tenant admitted')
++            self.clean()
++
++    def test_nested_helper_refuses_but_owned_unit_survives(self):
++        with self.unit() as conn, conn.cursor() as cur:
++            for tenant in (T1, T2):
++                with self.assertRaises(ValueError):
++                    with self.unit(tenant):
++                        self.fail('nested owner admitted')
++                self.guard(cur)
++            self.add(cur, 'outer')
++        self.assertEqual(self.labels(), ['outer'])
++
++    def test_same_tenant_domain_savepoint_rollback_remains_usable(self):
++        with self.unit() as conn, conn.cursor() as cur:
++            self.add(cur, 'before')
++            with self.assertRaises(psycopg.errors.DivisionByZero):
++                with conn.transaction():
++                    self.guard(cur)
++                    self.add(cur, 'savepoint-rolled-back')
++                    cur.execute('SELECT 1/0')
++            self.guard(cur)
++            self.add(cur, 'after')
++        self.assertEqual(self.labels(), ['after', 'before'])
++
++    def test_wrong_local_context_refuses_and_exit_rolls_back(self):
++        with self.assertRaises(ValueError):
++            with self.unit() as conn, conn.cursor() as cur:
++                self.add(cur, 'must-rollback')
++                cur.execute("SELECT set_config('app.tenant_id',%s,true)", (T2,))
++        self.clean()
++        self.assertEqual(self.labels(), [])
++
++    def test_guard_refuses_a_different_requested_tenant(self):
++        with self.unit() as conn, conn.cursor() as cur:
++            with self.assertRaises(ValueError):
++                self.guard(cur, T2)
++            self.guard(cur)
++
++    def test_other_connection_cannot_borrow_registered_ownership(self):
++        with psycopg.connect(self.dsn, autocommit=True) as other:
++            with self.unit() as conn, conn.cursor() as cur:
++                with other.transaction(), other.cursor() as foreign:
++                    foreign.execute("SELECT set_config('app.tenant_id',%s,true)", (T1,))
++                    with self.assertRaises(ValueError):
++                        self.guard(foreign)
++                self.guard(cur)
++
++    def test_other_thread_cannot_borrow_registered_ownership(self):
++        results = []
++        with self.unit() as conn, conn.cursor() as cur:
++            def probe():
++                try:
++                    with conn.cursor() as foreign:
++                        self.guard(foreign)
++                except ValueError:
++                    results.append('refused')
++                except BaseException as exc:
++                    results.append(type(exc).__name__)
++            worker = threading.Thread(target=probe)
++            worker.start(); worker.join(3)
++            self.assertFalse(worker.is_alive())
++            self.assertEqual(results, ['refused'])
++            self.guard(cur)
++
++    def test_manual_transaction_replacement_does_not_keep_ownership(self):
++        with self.assertRaises(ValueError):
++            with self.unit() as conn, conn.cursor() as cur:
++                cur.execute('COMMIT')
++                cur.execute('BEGIN')
++                cur.execute("SELECT set_config('app.tenant_id',%s,true)", (T1,))
++                self.guard(cur)
++        self.clean()
++
++    def test_session_assignment_cannot_leak_after_successful_owned_unit(self):
++        with self.unit() as conn, conn.cursor() as cur:
++            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++            self.add(cur, 'committed-with-clean-baseline')
++        self.clean()
++        self.assertEqual(self.labels(), ['committed-with-clean-baseline'])
++
++    def test_deferred_constraint_keeps_tenant_context_through_commit(self):
++        with self.unit() as conn, conn.cursor() as cur:
++            self.add(cur, 'deferred-check')
++        self.clean()
++        self.assertEqual(self.labels(), ['deferred-check'])
++
++    def test_deferred_commit_failure_cleans_ownership_for_next_durable_unit(self):
++        with self.assertRaises(psycopg.errors.CheckViolation):
++            with self.unit() as conn, conn.cursor() as cur:
++                self.add(cur, 'reject-at-commit')
++                # The constraint is deferred; the insert itself succeeded.
++                self.assertEqual(cur.rowcount, 1)
++        self.clean()
++        with self.unit() as conn, conn.cursor() as cur:
++            self.guard(cur)
++            self.add(cur, 'later-durable')
++        self.assertEqual(self.labels(), ['later-durable'])
++
++    def test_after_rollback_independent_durable_unit_still_commits(self):
++        with self.unit() as conn, conn.cursor() as cur:
++            self.add(cur, 'one')
++        with self.assertRaises(RuntimeError):
++            with self.unit() as conn, conn.cursor() as cur:
++                self.add(cur, 'two-rolled-back')
++                raise RuntimeError('fictional late failure')
++        with self.unit() as conn, conn.cursor() as cur:
++            self.add(cur, 'three')
++        with psycopg.connect(self.dsn, autocommit=True) as other:
++            self.assertEqual(self.labels(conn=other), ['one', 'three'])
++
++    def test_database_error_cleans_ownership_before_next_unit(self):
++        with self.assertRaises(psycopg.errors.DivisionByZero):
++            with self.unit() as conn, conn.cursor() as cur:
++                cur.execute('SELECT 1/0')
++        self.clean()
++        with self.conn.transaction(), self.conn.cursor() as cur:
++            cur.execute("SELECT set_config('app.tenant_id',%s,true)", (T1,))
++            with self.assertRaises(ValueError):
++                self.guard(cur)
++        with self.unit() as conn, conn.cursor() as cur:
++            self.guard(cur)
++
++    def test_closed_connection_is_refused(self):
++        self.conn.close()
++        with self.assertRaises(ValueError):
++            with self.unit():
++                self.fail('closed connection admitted')
++
++    def test_read_only_read_committed_unit_works(self):
++        self.conn.execute('SET default_transaction_read_only TO on')
++        with self.unit() as conn, conn.cursor() as cur:
++            self.guard(cur)
++            self.assertEqual(cur.execute('SELECT tenant_id FROM spine.tenants').fetchall(), [(UUID(T1),)])
++        self.clean()
++
++    def test_actual_client_pool_reuses_one_backend_without_tenant_residue(self):
++        pids = []
++        with ConnectionPool(self.dsn, kwargs={'autocommit': True}, min_size=1, max_size=1,
++                            timeout=3) as pool:
++            pool.wait(timeout=3)
++            for tenant in (T1, T2, T1):
++                with pool.connection() as conn:
++                    self.clean(conn)
++                    with self.unit(tenant, conn) as held, held.cursor() as cur:
++                        self.guard(cur, tenant)
++                        rows = cur.execute('SELECT pg_backend_pid(),tenant_id FROM spine.tenants').fetchall()
++                        self.assertEqual([x[1] for x in rows], [UUID(tenant)])
++                        pids.append(rows[0][0])
++                    self.clean(conn)
++        self.assertEqual(len(set(pids)), 1)
++        OBSERVATIONS.append({'client_pool_reuse_tenants': [T1, T2, T1], 'backend_pids': pids,
++                             'not_server_transaction_proxy': True})

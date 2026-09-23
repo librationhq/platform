@@ -1,0 +1,23 @@
+{
+  "input_identities_rechecked": 83,
+  "candidate_files_rechecked": 41,
+  "all_unchanged": true,
+  "guarded_maintained_cases": {
+    "passed": 49,
+    "duration_seconds": 9.87
+  },
+  "independent_isolation": {
+    "controls_passed": 12,
+    "undesired_behavior_diagnostics_confirmed": 2
+  },
+  "qualified_public_pair": {
+    "failed": 1,
+    "control_passed": 1
+  },
+  "public_state_matrix": {
+    "failed": 6,
+    "notes": "All six log repeated GETs; three send-posture cases first fail the outside-focus assertion."
+  },
+  "typescript_final_exit": 0,
+  "initial_fixture_attempt": "1 fail before intended trigger, 1 control pass; preserved and excluded from qualified totals"
+}

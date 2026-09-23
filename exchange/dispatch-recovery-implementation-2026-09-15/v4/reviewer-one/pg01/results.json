@@ -1,0 +1,120 @@
+{
+  "run": 9,
+  "success": true,
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 33.374838583986275,
+  "own_observations": [
+    {
+      "parse_fault": "actual DivisionByZero propagates",
+      "during": [
+        "INTRANS"
+      ],
+      "after": "IDLE"
+    },
+    {
+      "outside_parse_fault": "actual InvalidTextRepresentation propagates",
+      "before_epoch": [
+        "IDLE"
+      ],
+      "after": "IDLE"
+    },
+    {
+      "parse_epoch_order": [
+        [
+          "parse",
+          "INTRANS"
+        ],
+        [
+          "epoch",
+          "IDLE"
+        ]
+      ],
+      "engine_error_identity_preserved": true,
+      "after": "IDLE"
+    },
+    {
+      "discovered_record_tests": [
+        "packages.spine.tests.test_dispatch_record_isolation.ArtifactInputs.test_hash_engine_errors_remain_engine_errors",
+        "packages.spine.tests.test_dispatch_record_isolation.ArtifactInputs.test_historical_null_encoding_stays_exact",
+        "packages.spine.tests.test_dispatch_record_isolation.ArtifactInputs.test_required_hash_fields_and_text_types_are_explicit",
+        "packages.spine.tests.test_dispatch_record_isolation.DatabaseUUIDSpelling.test_database_spellings_preserve_hashes_and_restore_idle_after_refusal",
+        "packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_other_record_shapes_preserve_later_work_and_exact_refusals",
+        "packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery",
+        "packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_z_missing_link_rule_is_record_local_not_a_worker_abort"
+      ]
+    }
+  ],
+  "replayed_urn_observations": [
+    {
+      "python_uuid_accepts": true,
+      "raw": "urn:uuid:065180db-28fd-4ce7-9adf-daf14a0f18e8",
+      "canonical": "065180db-28fd-4ce7-9adf-daf14a0f18e8",
+      "resume_error": {
+        "type": "ApprovalRecordRefused",
+        "detail": "The approved snapshot identity has an unsupported database UUID spelling.",
+        "record_refusal": true
+      },
+      "worker_errors": [],
+      "receipt_states_before_manual": [
+        "acknowledged",
+        "acknowledged"
+      ],
+      "debt_calls": 2,
+      "adapter_calls": [
+        "d3c8de63-2e87-4542-82f2-a7a52efa24a2"
+      ],
+      "good_delivery_state": "gateway_accepted",
+      "bad_record_unchanged": true,
+      "manual_receipt": null,
+      "receipt_state_after_manual": "acknowledged"
+    }
+  ],
+  "replayed_public_observations": [
+    {
+      "initial_drive_order": [
+        "hash",
+        "epoch",
+        "adapter"
+      ],
+      "result": {
+        "notice_id": "71d07aa8-6b55-49e9-aaea-c3a3cd089cc7",
+        "accepted": 1,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0,
+        "suppressed": 0,
+        "deferred": 0,
+        "withdrawn": 0
+      }
+    },
+    {
+      "resume_after_freeze": "real freeze refused; lawful lift allowed one send"
+    }
+  ],
+  "replayed_observations": [],
+  "input_count": 292,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "selected": [
+    "probes.ParserControls.test_initial_drive_checks_artifact_then_current_epoch_before_adapter",
+    "probes.ParserControls.test_public_resume_real_freeze_then_lift_and_engine_error_propagation",
+    "probes.ParserControls.test_public_tenant_and_connection_guards_precede_malformed_refusal",
+    "probes.ParserControls.test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery",
+    "probes.ParserControls.test_parse_transaction_real_database_fault_rolls_back_and_is_not_record_refusal",
+    "probes.ParserControls.test_identical_sqlstate_outside_parse_is_not_swallowed",
+    "probes.ParserControls.test_pure_parser_sql_order_and_engine_error",
+    "probes.Discovery.test_new_test_module_owns_all_seven_cases",
+    "packages.spine.tests.test_dispatch_record_isolation.DatabaseUUIDSpelling.test_database_spellings_preserve_hashes_and_restore_idle_after_refusal"
+  ]
+}

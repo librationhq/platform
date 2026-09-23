@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/reviewer-one/run_independent.py", line 128, in <module>
+    assert names.returncode == 0 and NAME not in names.stdout.decode().splitlines(), 'worker occupied'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: worker occupied

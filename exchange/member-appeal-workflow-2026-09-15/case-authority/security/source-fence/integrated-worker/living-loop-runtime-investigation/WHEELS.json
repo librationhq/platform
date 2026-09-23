@@ -1,0 +1,437 @@
+{
+  "scope": "T0/off-cliff static wheel/source investigation. Candidate selection only, no installation/import/runtime qualification. Prospective dependency qualification is T2.",
+  "canonical_pyproject": {
+    "path": "packages/spine/pyproject.toml",
+    "bytes": 622,
+    "sha256": "54725f913ab12c9a29e0d4f8e5edf517eab737dbd30f641ba4a25c79133620c1"
+  },
+  "pipeline_runtime": {
+    "path": "exchange/pipeline-runtime-qualification-2026-09-19/RUNTIME.json",
+    "bytes": 82187,
+    "sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a"
+  },
+  "pipeline_preflight": {
+    "path": "exchange/pipeline-runtime-qualification-2026-09-19/preflight.py",
+    "bytes": 23406,
+    "sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955"
+  },
+  "python": {
+    "path": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "reused_exact_wheels": [
+    {
+      "path": "/private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/annotated_types-0.8.0-py3-none-any.whl",
+      "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+    },
+    {
+      "path": "/private/tmp/libration-spine-runtime-20260919-l0rn5wk_/wheels/psycopg-3.3.4-py3-none-any.whl",
+      "sha256": "b6bbc25ccf05c8fad3b061d9db2ef0909a555171b84b07f29458a447253d679a"
+    },
+    {
+      "path": "/private/tmp/libration-spine-runtime-20260919-l0rn5wk_/wheels/psycopg_binary-3.3.4-cp312-cp312-macosx_11_0_arm64.whl",
+      "sha256": "6402a9d8146cf4b3974ded3fd28a971e83dc6a0333eb7822524a3aa20b546578"
+    },
+    {
+      "path": "/private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/pydantic-2.13.5-py3-none-any.whl",
+      "sha256": "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73"
+    },
+    {
+      "path": "/private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/pydantic_core-2.46.5-cp312-cp312-macosx_11_0_arm64.whl",
+      "sha256": "a39ac25a9a2fa4072efdb429833c4a4c8009a51ff9eea3eeae131713cd27991e"
+    },
+    {
+      "path": "/private/tmp/libration-spine-runtime-20260919-l0rn5wk_/wheels/typing_extensions-4.16.0-py3-none-any.whl",
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+    },
+    {
+      "path": "/private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/typing_inspection-0.4.4-py3-none-any.whl",
+      "sha256": "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147"
+    }
+  ],
+  "additional_wheels": [
+    {
+      "path": "/Users/deepankerseth/Library/Caches/pip/http-v2/1/f/2/a/f/1f2af80dc47fb4606790dee011cb90d98f4b9fdb43ec6e9f2bfa3084.body",
+      "bytes": 131954,
+      "sha256": "bfb91aa2d334c61cb35ba9a116fc123b3d3df31640b801cf57a7a78ec3f603b3",
+      "name": "fastapi",
+      "version": "0.141.1",
+      "wheel_filename": "fastapi-0.141.1-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "starlette>=0.46.0",
+        "pydantic>=2.9.0",
+        "typing-extensions>=4.8.0",
+        "typing-inspection>=0.4.2",
+        "annotated-doc>=0.0.2",
+        "fastapi-cli[standard]>=0.0.32; extra == \"standard\"",
+        "fastar>=0.9.0; extra == \"standard\"",
+        "httpx<1.0.0,>=0.23.0; extra == \"standard\"",
+        "jinja2>=3.1.5; extra == \"standard\"",
+        "python-multipart>=0.0.18; extra == \"standard\"",
+        "email-validator>=2.0.0; extra == \"standard\"",
+        "uvicorn[standard]>=0.12.0; extra == \"standard\"",
+        "pydantic-settings>=2.0.0; extra == \"standard\"",
+        "pydantic-extra-types>=2.0.0; extra == \"standard\"",
+        "fastapi-cli[standard-no-fastapi-cloud-cli]>=0.0.32; extra == \"standard-no-fastapi-cloud-cli\"",
+        "httpx<1.0.0,>=0.23.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "jinja2>=3.1.5; extra == \"standard-no-fastapi-cloud-cli\"",
+        "python-multipart>=0.0.18; extra == \"standard-no-fastapi-cloud-cli\"",
+        "email-validator>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "uvicorn[standard]>=0.12.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "pydantic-settings>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "pydantic-extra-types>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "fastapi-cli[standard]>=0.0.32; extra == \"all\"",
+        "httpx<1.0.0,>=0.23.0; extra == \"all\"",
+        "jinja2>=3.1.5; extra == \"all\"",
+        "python-multipart>=0.0.18; extra == \"all\"",
+        "itsdangerous>=1.1.0; extra == \"all\"",
+        "pyyaml>=5.3.1; extra == \"all\"",
+        "email-validator>=2.0.0; extra == \"all\"",
+        "uvicorn[standard]>=0.12.0; extra == \"all\"",
+        "pydantic-settings>=2.0.0; extra == \"all\"",
+        "pydantic-extra-types>=2.0.0; extra == \"all\""
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "1010c29547b4026bdb3cd1c406e0570b9d79bb448b5a61fa4d5bb5a5eb0b752c",
+      "archive_files": 61,
+      "record_hashed_files": 60,
+      "record_unhashed": [
+        "fastapi-0.141.1.dist-info/RECORD"
+      ],
+      "native_files": [],
+      "startup_files": [],
+      "entry_points": "[console_scripts]\nfastapi = fastapi.cli:main\n\n[gui_scripts]\n\n"
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Caches/pip/http-v2/2/e/d/8/d/2ed8d49f76596599eb0a971c1ffd07310c76c677d7194a31a272961c.body",
+      "bytes": 75969,
+      "sha256": "a86dd39d14bb45f85a3d18525215a9ef0cfd1f192ac793220e72598c90335f0c",
+      "name": "starlette",
+      "version": "1.6.0",
+      "wheel_filename": "starlette-1.6.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "anyio<5,>=3.6.2",
+        "typing-extensions>=4.10.0; python_version < '3.13'",
+        "httpx2>=2.0.0; extra == 'full'",
+        "httpx<0.29.0,>=0.27.0; extra == 'full'",
+        "itsdangerous; extra == 'full'",
+        "jinja2; extra == 'full'",
+        "python-multipart>=0.0.18; extra == 'full'",
+        "pyyaml; extra == 'full'"
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "43f6240f976044f4cf9a573506d96d895391094717c55682700c931d5cd3c5a2",
+      "archive_files": 40,
+      "record_hashed_files": 39,
+      "record_unhashed": [
+        "starlette-1.6.0.dist-info/RECORD"
+      ],
+      "native_files": [],
+      "startup_files": [],
+      "entry_points": null
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Caches/pip/http-v2/1/4/a/a/f/14aaf7643dce3f389cfaa2f24beba9e2d02071e4624c02c288b2a440.body",
+      "bytes": 73517,
+      "sha256": "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad",
+      "name": "httpx",
+      "version": "0.28.1",
+      "wheel_filename": "httpx-0.28.1-py3-none-any.whl",
+      "requires_python": ">=3.8",
+      "requires_dist": [
+        "anyio",
+        "certifi",
+        "httpcore==1.*",
+        "idna",
+        "brotli; (platform_python_implementation == 'CPython') and extra == 'brotli'",
+        "brotlicffi; (platform_python_implementation != 'CPython') and extra == 'brotli'",
+        "click==8.*; extra == 'cli'",
+        "pygments==2.*; extra == 'cli'",
+        "rich<14,>=10; extra == 'cli'",
+        "h2<5,>=3; extra == 'http2'",
+        "socksio==1.*; extra == 'socks'",
+        "zstandard>=0.18.0; extra == 'zstd'"
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "febb9b0f8f3e80d57c8199c304f35c4336e8581d1d18d7983c92766b82793b25",
+      "archive_files": 29,
+      "record_hashed_files": 28,
+      "record_unhashed": [
+        "httpx-0.28.1.dist-info/RECORD"
+      ],
+      "native_files": [],
+      "startup_files": [],
+      "entry_points": "[console_scripts]\nhttpx = httpx:main\n"
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Caches/pip/http-v2/1/6/0/d/3/160d3e8f69a7eca4743b16bea3eecb80155f94e8435ce6481997004c.body",
+      "bytes": 78784,
+      "sha256": "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55",
+      "name": "httpcore",
+      "version": "1.0.9",
+      "wheel_filename": "httpcore-1.0.9-py3-none-any.whl",
+      "requires_python": ">=3.8",
+      "requires_dist": [
+        "certifi",
+        "h11>=0.16",
+        "anyio<5.0,>=4.0; extra == 'asyncio'",
+        "h2<5,>=3; extra == 'http2'",
+        "socksio==1.*; extra == 'socks'",
+        "trio<1.0,>=0.22.0; extra == 'trio'"
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "fe2d4fda6199128978779e0cf27f3c045c531863fcdd987eacc74f3a18d41c21",
+      "archive_files": 36,
+      "record_hashed_files": 35,
+      "record_unhashed": [
+        "httpcore-1.0.9.dist-info/RECORD"
+      ],
+      "native_files": [],
+      "startup_files": [],
+      "entry_points": null
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Caches/pip/http-v2/3/0/e/f/1/30ef132248ab98ab0a92d2d15ee6957bdad5542ffbb630d3a32f7721.body",
+      "bytes": 37515,
+      "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+      "name": "h11",
+      "version": "0.16.0",
+      "wheel_filename": "h11-0.16.0-py3-none-any.whl",
+      "requires_python": ">=3.8",
+      "requires_dist": [],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "28f326098ac09fcba79b8f180f96087c841fe2456215cb7b872a9c7d5cd19d64",
+      "archive_files": 17,
+      "record_hashed_files": 16,
+      "record_unhashed": [
+        "h11-0.16.0.dist-info/RECORD"
+      ],
+      "native_files": [],
+      "startup_files": [],
+      "entry_points": null
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Caches/pip/http-v2/b/7/d/9/a/b7d9a230086177660ab1ad8f7fa1dc27b263e590ff025ddb48285323.body",
+      "bytes": 132079,
+      "sha256": "6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101",
+      "name": "anyio",
+      "version": "4.15.1",
+      "wheel_filename": "anyio-4.15.1-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "exceptiongroup>=1.0.2; python_version < \"3.11\"",
+        "idna>=2.8",
+        "typing_extensions>=4.16.0; python_version < \"3.15\"",
+        "trio>=0.32.0; extra == \"trio\""
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "043aecb571af7189e8a6c528f5d8e32545f1b2cdfaaf761d51e6d5b67ea3ca81",
+      "archive_files": 53,
+      "record_hashed_files": 52,
+      "record_unhashed": [
+        "anyio-4.15.1.dist-info/RECORD"
+      ],
+      "native_files": [],
+      "startup_files": [],
+      "entry_points": "[pytest11]\nanyio = anyio.pytest_plugin\n"
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Caches/pip/http-v2/f/7/2/2/9/f7229a960ae0f3c85284fc889fb6766d97711617a975a2ece72f9a7d.body",
+      "bytes": 68550,
+      "sha256": "815e7be7a7806d54abb586dc943addc79e8b2ee16915059658cbeff4b1b43bf4",
+      "name": "idna",
+      "version": "3.19",
+      "wheel_filename": "idna-3.19-py3-none-any.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "ruff >= 0.16.0 ; extra == \"all\"",
+        "mypy >= 1.11.2 ; extra == \"all\"",
+        "ty >= 0.0.37 ; extra == \"all\"",
+        "pytest >= 8.3.2 ; extra == \"all\"",
+        "hypothesis >= 6.141.1 ; extra == \"all\"",
+        "coverage >= 7.10.0 ; extra == \"all\""
+      ],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "4d113161aca8582e8d28fddf3ea50f19b607209c2b3e4364379a163454680084",
+      "archive_files": 16,
+      "record_hashed_files": 15,
+      "record_unhashed": [
+        "idna-3.19.dist-info/RECORD"
+      ],
+      "native_files": [],
+      "startup_files": [],
+      "entry_points": "[console_scripts]\nidna=idna.cli:main\n\n"
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Caches/pip/http-v2/5/9/5/3/1/595319f8561b81c05ef5a907d76cc8e99f1a38b2242cfe83146d4d4a.body",
+      "bytes": 5302,
+      "sha256": "117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101",
+      "name": "annotated-doc",
+      "version": "0.0.5",
+      "wheel_filename": "annotated_doc-0.0.5-py3-none-any.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "8c24d70c5d9153d22123353a906042fd7603df2d15c2196290b0f8a962558c46",
+      "archive_files": 8,
+      "record_hashed_files": 7,
+      "record_unhashed": [
+        "annotated_doc-0.0.5.dist-info/RECORD"
+      ],
+      "native_files": [],
+      "startup_files": [],
+      "entry_points": "[console_scripts]\n\n[gui_scripts]\n\n"
+    },
+    {
+      "path": "/Users/deepankerseth/Library/Caches/pip/http-v2/4/1/9/6/f/4196fb32cd5477509fa68e914f1472976a27100798a6d4a646f26472.body",
+      "bytes": 136983,
+      "sha256": "62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775",
+      "name": "certifi",
+      "version": "2026.7.22",
+      "wheel_filename": "certifi-2026.7.22-py3-none-any.whl",
+      "requires_python": ">=3.7",
+      "requires_dist": [],
+      "tags": [
+        "py3-none-any"
+      ],
+      "root_is_purelib": "true",
+      "metadata_sha256": "ef5af1638fbb23676ac3c5777dfcfc2cd9c348fe4172ed5ba3d277655b248090",
+      "archive_files": 12,
+      "record_hashed_files": 11,
+      "record_unhashed": [
+        "certifi-2026.7.22.dist-info/RECORD"
+      ],
+      "native_files": [],
+      "startup_files": [],
+      "entry_points": null
+    }
+  ],
+  "selected_versions": {
+    "fastapi": "0.141.1",
+    "starlette": "1.6.0",
+    "httpx": "0.28.1",
+    "httpcore": "1.0.9",
+    "h11": "0.16.0",
+    "anyio": "4.15.1",
+    "idna": "3.19",
+    "annotated-doc": "0.0.5",
+    "certifi": "2026.7.22"
+  },
+  "backend": "asyncio; no Trio or uvloop",
+  "http_client": "HTTPX 0.28.1 through Starlette TestClient documented-in-source fallback; httpx2 absent; record StarletteDeprecationWarning",
+  "optional_not_selected": [
+    "sniffio",
+    "httpx2",
+    "trio",
+    "uvloop",
+    "exceptiongroup on Python 3.12",
+    "uvicorn",
+    "procrastinate",
+    "python-multipart",
+    "jinja2",
+    "itsdangerous",
+    "orjson",
+    "ujson",
+    "h2",
+    "socksio",
+    "brotli",
+    "zstandard",
+    "FastAPI standard/all extras",
+    "pytest"
+  ],
+  "static_native_candidates": [
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_ssl.cpython-312-darwin.so",
+      "bytes": 202176,
+      "sha256": "ad5d2efff2a165c4ac83cabb0c9272efef88caba468857767a3819f276991cb3"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_hashlib.cpython-312-darwin.so",
+      "bytes": 80640,
+      "sha256": "8605e6b2a60a1d44413bae94d10416f774276d5a61dd95393e746741775168c5"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_socket.cpython-312-darwin.so",
+      "bytes": 114736,
+      "sha256": "a0ae3514edd5b4c8bf7f7f1fb816d82d102789df7fa6b3e3b67d5975a1eabce3"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/select.cpython-312-darwin.so",
+      "bytes": 74960,
+      "sha256": "bb290b8a614fecc770cd3d59fd08e1d4fdaf88f1980cfb3df5a11747b80bfaf0"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload/_asyncio.cpython-312-darwin.so",
+      "bytes": 100304,
+      "sha256": "7e25d8691c8a1d9d440447be3e770cf65fe5a659b5bb711c09f03e72f6f40b4f"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/openssl@3/3.6.3/lib/libssl.3.dylib",
+      "bytes": 872080,
+      "sha256": "26508775e248ae567304c48f13062a3cf7316121b2036b5c058553eb8ce5ab9e",
+      "install_name": "/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/openssl@3/3.6.3/lib/libcrypto.3.dylib",
+      "bytes": 4856256,
+      "sha256": "43d6912451594740da0af43cdb054d5f3ef69b65c235d6b8006bb4ddcc3e33e5",
+      "install_name": "/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib"
+    }
+  ],
+  "integrity_limits": "Archive self-consistency and exact local hashes do not authenticate package publisher or establish runtime behavior. All nine wheel RECORD inventories/hashes/sizes verified; no duplicate/path traversal/symlink/native/startup entries. No HTTP request/cache metadata read.",
+  "not_performed": [
+    "repository imports",
+    "third-party imports",
+    "installation",
+    "network",
+    "SQL",
+    "Docker",
+    "runtime modification"
+  ],
+  "living_loop_dependencies": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/DEPENDENCIES.json",
+    "bytes": 28249,
+    "sha256": "00a6492b3c10c4d7a69afea31b1f73f494f9a16d82960c6bbf279ef7df4ad959"
+  },
+  "living_loop_preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/PREPARATION.json",
+    "bytes": 9798,
+    "sha256": "a87f030848e77415b8f96f69179219c896bd863652bf7b2820297124c6328ecd"
+  },
+  "living_loop_test": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop.py",
+    "bytes": 127122,
+    "sha256": "d7534bd8d5400795ee8514f77ef18c8d4977d351e1600e7e1eaf71bd952e9281"
+  },
+  "test_socket_tripwire": {
+    "path": "packages/spine/tests/__init__.py",
+    "bytes": 3966,
+    "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4"
+  }
+}

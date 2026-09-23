@@ -1,0 +1,51 @@
+{
+  "measured_at_utc": "2026-09-14T04:40:10.283606+00:00",
+  "instrument": "hashlib explicit 13-source list; prior reviewed 21-path allowlist; read-only git",
+  "source_allowlist": "literal in this measurement, checked against characterization.json before reads",
+  "frozen_allowlist_source": "exchange/untimed-confirmation-preparation-2026-09-14/verify_boundary.py:frozen_names assignment only",
+  "sources_unchanged": {
+    "ARCHITECTURE.md": true,
+    "db/migrations/0108_the_seal_carries_the_model_that_answered.sql": true,
+    "packages/__init__.py": true,
+    "packages/spine/__init__.py": true,
+    "packages/spine/tests/test_living_loop.py": true,
+    "packages/spine/understand/__init__.py": true,
+    "packages/spine/understand/client.py": true,
+    "packages/spine/understand/contracts.py": true,
+    "packages/spine/understand/pipeline.py": true,
+    "packages/spine/understand/provider.py": true,
+    "packages/spine/understand/router.py": true,
+    "packages/spine/understand/runs.py": true,
+    "packages/spine/worker.py": true
+  },
+  "frozen_submitted_21_unchanged": {
+    "db/migrations/0124_the_review_opening_stays_private.sql": true,
+    "evidence/briefs/approval-review-2026-09-14.md": true,
+    "evidence/captures/approval-review-privacy-red-2026-09-14.txt": true,
+    "evidence/captures/approval-review-red-2026-09-14.txt": true,
+    "evidence/captures/approval-review-ui-red-2026-09-14.txt": true,
+    "evidence/doors/approval-review-design-2026-09-14.md": true,
+    "packages/spine/api/console_api.py": true,
+    "packages/spine/approval_lock.py": true,
+    "packages/spine/criteria/people.py": true,
+    "packages/spine/notify/approval_review.py": true,
+    "packages/spine/notify/compose.py": true,
+    "packages/spine/tests/test_approval_review.py": true,
+    "packages/spine/tests/test_console_approve.py": true,
+    "packages/spine/tests/test_console_reject.py": true,
+    "packages/spine/tests/test_full_loop_rehearsal.py": true,
+    "packages/spine/tests/test_living_loop.py": true,
+    "packages/spine/tests/test_notify_compose.py": true,
+    "packages/spine/tests/test_reason_visible.py": true,
+    "web/src/console/ApprovalReview.test.tsx": true,
+    "web/src/console/CaseRoom.test.tsx": true,
+    "web/src/console/CaseRoom.tsx": true
+  },
+  "primary": {
+    "branch": "main",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "porcelain": ""
+  },
+  "worktree_head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+  "limits": "No runtime qualification or repository-wide proof. No secret/vault/protected/parked source inspected."
+}

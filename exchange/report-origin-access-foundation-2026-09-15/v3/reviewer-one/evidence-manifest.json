@@ -1,0 +1,10 @@
+{
+  "status": "F1 resolved; bounded test-discovery cure approval only",
+  "files": {
+    "REPORT.md": "e72f4cb158dbfcba679a20313c5f9bc86a3cddd49b1bc5c80cebf1019ca0dfcb",
+    "check.py": "f3be82c200c8909a50758d57f8355f0133b4ce6a066aa7022296832593ba7c89",
+    "predicate-used.py": "ad459b02fdcc4fd74ac8ac3bc0117d1b896b91b664aecd65208dfbac1d0994fd",
+    "test.txt": "9c146c8caaaf3250a8428df7948f33f67a64d1e79c2b3512c0cfb93027cb4ad5",
+    "verification.json": "1e17d7cf05d009cd8ffb6ef2241fcf70aa8eb40a5b34043e33a4faf7056248ce"
+  }
+}

@@ -1,0 +1,7 @@
+test_101_earlier_blocked_items_do_not_starve_later_ready_work (__main__.Starvation.test_101_earlier_blocked_items_do_not_starve_later_ready_work) ... {"earlier_blocked": 101, "activation": [{"notice_id": "6993ae0b-91b4-405c-a89b-68275f82297b", "continued": "notice_active"}], "activation_state": "notice_active", "activation_seconds": 0.003787082969211042, "receipt": {"scanned": 102, "not_acquired": 0, "pending": 0, "quarantined": 0, "unavailable": 0, "incomplete": 101, "acknowledged": 1, "acknowledged_outbox_ids": ["64139c39-5617-4b7f-a9b3-098737c29433"]}, "receipt_seconds": 0.43483641592320055, "ready_outbox_state": "acknowledged", "scanned": 102, "blocked_rows_unchanged": true, "only_ready_fake_call": true}
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 27.382s
+
+OK

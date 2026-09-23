@@ -1,0 +1,13 @@
+{
+  "status": "Unresolved diagnostic failure; hypothetical altered privileges only",
+  "files": {
+    "README.md": "a30d8d2e152852f05ca3c815a01314a16b33dc687b05f0a9903577a63dd87a5b",
+    "probe.py": "60020441e7dfb9b5cf31e8cb8d333ae3d67e40a114dce54fa2a01a5cd907b95a",
+    "run.py": "847f35789de51a730a5aec8ce3db29b3b8d9cbc708a20e5dbdf71518fb55b62b",
+    "run_env.py": "42692fa398ecbc393370af4530aa6f5317d77dfb128234b30f028dd911c6ffaf",
+    "run01/inputs.json": "5db5799970cbfbb84e9c5428272027a7621c3aa40c5d4846393cefafbf61a83c",
+    "run01/runtime-sources.json": "7ef1535a2b2a97e313c30e0cae0166ef3567b6067662d35f5ef6eb3130b82f00",
+    "run01/results.json": "40e07d92fee0414e144bfd977daea691aa89bf3cb81e56e5a006182989794119",
+    "run01/tests.txt": "a23c25770778064156b058b02577e51f5c97a9af579e48b0e7f7168eb54c40b1"
+  }
+}

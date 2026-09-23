@@ -1,0 +1,629 @@
+--- parent/run-focus-v3.py
++++ native/run.py
+@@ -1,8 +1,7 @@
+-"""Root-reviewed-only focus-candidate02/member-binding HTTP witness on fictional data.
+-
+-No helper import, migration discovery, image pull, volume mount or live service.
+-The parent controls PostgreSQL and cleanup; a bounded child imports only named
+-repository modules and runs three actual client/jsdom-to-HTTP regressions.
++"""Unexecuted native-rehearsal preparation; root must review and assign worker.
++
++Owned fictional PostgreSQL/API, cached static build and finite loopback routes.
++No browser driver, cookie bridge, TLS change, install, provider or admin endpoint.
+ """
+ import argparse
+ import hashlib
+@@ -23,7 +22,7 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[1]
+ IMAGE = "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a"
+-MANIFEST = HERE / "focus-v3-runtime-sources.json"
++MANIFEST = HERE / "runtime-sources.json"
+ NODE = Path('/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node')
+ PYTHON = Path('/private/tmp/libration-r6-py312-olh27u7l/bin/python')
+ DEPENDENCIES = ROOT / 'web/node_modules'
+@@ -109,40 +108,78 @@
+         destination.write_bytes((ROOT / manifest["inputs"][key]["path"]).read_bytes())
+     (web / "node_modules").symlink_to(DEPENDENCIES, target_is_directory=True)
+ 
+-    class FixtureBoundary:
+-        """No admin endpoint or other app route is reachable on this listener."""
+-        async def __call__(self, scope, receive, send):
+-            if scope['type'] != 'http':
+-                raise RuntimeError('Only test HTTP is supported')
+-            route = (scope['method'], scope['path'])
+-            marker = route == ('GET', '/__member_http_identity')
+-            allowed = route in {
+-                ('GET', '/api/member/session/context'),
+-                ('POST', '/api/member/session/login'), ('POST', '/api/member/session/logout'),
+-                ('POST', '/api/reports'),
+-            }
+-            if marker or not allowed:
+-                body = json.dumps({'run_id': run_id} if marker else {'detail': 'Fixture route unavailable'}).encode()
+-                await send({'type': 'http.response.start', 'status': 200 if marker else 404,
+-                            'headers': [(b'content-type', b'application/json'), (b'cache-control', b'no-store')]})
+-                await send({'type': 'http.response.body', 'body': body})
+-                return
+-            await api.app(scope, receive, send)
+-
++    # Build before exposing HTTP. The build receives no DSN, bearer or provider
++    # environment and uses only the finite copied entry and cached dependencies.
++    temporary = output / 'tmp'
++    temporary.mkdir()
++    node_env = {'PATH': str(NODE.parent) + os.pathsep + os.environ.get('PATH', ''),
++                'LANG': 'en_US.UTF-8', 'NODE_ENV': 'production', 'NO_COLOR': '1',
++                'TMPDIR': str(temporary), 'NODE_COMPILE_CACHE': str(output / 'node-compile-cache')}
+     server = thread = listener = None
+-    record = {"successful": False, "tests_run": 0, "failures": 0, "errors": 0, "skipped": 0,
+-              "transport": "jsdom UI -> explicit synthetic Node cookie bridge -> actual loopback HTTP -> PostgreSQL",
+-              "native_browser_cookie_enforcement": False, "run_id": run_id, "tenant_id": tenant,
+-              "processes": {}, "python": sys.version}
++    record = {'successful': False, 'qualification_inferred': False, 'run_id': run_id,
++              'transport': 'Unmodified native browser -> owned loopback HTTP -> fictional PostgreSQL',
++              'tenant_id': tenant, 'processes': {}, 'python': sys.version,
++              'native_cookie_qualification': 'Unestablished; no cookie bridge or browser-policy changes',
++              'browser_observations': 'Recorded separately by root; lifecycle success is not test acceptance'}
++    observations = []
++    assets = {}
+     try:
+-        with psycopg.connect(expected_dsns["MEMBER_REPORT_APP_DSN"], autocommit=True) as app_conn:
+-            role = app_conn.execute("SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user").fetchone()
+-            assert role == ('member_report_candidate', False, False), "Application role must not bypass RLS"
+-            record["application_role"] = {"name": role[0], "superuser": role[1], "bypassrls": role[2]}
+-        with psycopg.connect(expected_dsns["MEMBER_REPORT_ADMIN_DSN"], autocommit=True) as admin:
++        commands = (
++            ('types', [str(NODE), str(DEPENDENCIES / 'typescript/bin/tsc'), '--project', str(web / 'tsconfig.json')], 25),
++            ('build', [str(NODE), str(DEPENDENCIES / 'vite/bin/vite.js'), 'build',
++                       '--configLoader', 'runner', '--config', str(web / 'vite.config.mts')], 50),
++        )
++        for name, command, timeout in commands:
++            before = time.monotonic()
++            with (output / (name + '.log')).open('x') as log:
++                process = subprocess.run(command, cwd=web, env=node_env, stdout=log,
++                                         stderr=subprocess.STDOUT, timeout=timeout)
++            record['processes'][name] = {'command': command, 'exit_code': process.returncode,
++                                       'seconds': time.monotonic() - before}
++            assert process.returncode == 0, name + ' failed; inspect preserved log'
++        # Only manifest-enumerated build files are readable over HTTP. Source,
++        # node_modules, manifests, readiness/evidence and directories are not.
++        dist = web / 'dist'
++        built = json.loads((dist / '.vite/manifest.json').read_text())
++        assert isinstance(built, dict) and 0 < len(built) <= 32 and 'index.html' in built
++        names = {'index.html'}
++        for entry in built.values():
++            assert isinstance(entry, dict) and isinstance(entry.get('file'), str)
++            names.add(entry['file'])
++            for key in ('css', 'assets'):
++                values = entry.get(key, [])
++                assert isinstance(values, list) and len(values) <= 32 and all(isinstance(v, str) for v in values)
++                names.update(values)
++            for key in ('imports', 'dynamicImports'):
++                assert all(value in built for value in entry.get(key, []))
++        assert len(names) <= 32
++        media = {'.html': b'text/html; charset=utf-8', '.js': b'text/javascript; charset=utf-8',
++                 '.css': b'text/css; charset=utf-8', '.svg': b'image/svg+xml',
++                 '.png': b'image/png', '.woff2': b'font/woff2'}
++        total = 0
++        for name in sorted(names):
++            relative = Path(name)
++            assert not relative.is_absolute() and '..' not in relative.parts and relative.suffix in media
++            source = dist / relative
++            assert not source.is_symlink() and source.resolve().is_relative_to(dist.resolve())
++            assert source.stat().st_size <= 4 * 1024 * 1024
++            body = source.read_bytes()
++            total += len(body)
++            assert total <= 10 * 1024 * 1024
++            assets['/' + name] = (body, media[relative.suffix])
++        assets['/'] = assets.pop('/index.html')
++        assets['/emergency-help'] = assets['/']
++        record['built_assets'] = {path: {'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
++                                  for path, (body, _) in assets.items()}
++        record['build_manifest_sha256'] = digest(dist / '.vite/manifest.json')
++        with psycopg.connect(expected_dsns['MEMBER_REPORT_APP_DSN'], autocommit=True) as app_conn:
++            role = app_conn.execute('SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user').fetchone()
++            assert role == ('member_report_candidate', False, False)
++            record['application_role'] = {'name': role[0], 'superuser': role[1], 'bypassrls': role[2]}
++        with psycopg.connect(expected_dsns['MEMBER_REPORT_ADMIN_DSN'], autocommit=True) as admin:
+             admin.execute("SET statement_timeout='8s'")
+             admin.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) "
+-                          "VALUES(%s,%s,'Fictional member HTTP campus',true)", (tenant, 'member-http-' + tenant))
++                          "VALUES(%s,%s,'Fictional native rehearsal campus',true)", (tenant, 'member-native-' + tenant))
+             for label, member in fixture['members'].items():
+                 admin.execute("INSERT INTO spine.members(tenant_id,member_id,identity_namespace,subject,handle,"
+                               "display_name,password_hash) VALUES(%s,%s,'synthetic-local',%s,%s,%s,crypt(%s,gen_salt('bf')))",
+@@ -151,6 +188,68 @@
+         listener.bind(('127.0.0.1', 0))
+         listener.listen(16)
+         http_port = listener.getsockname()[1]
++        host = f'127.0.0.1:{http_port}'.encode()
++        security_headers = [(b'cache-control', b'no-store'), (b'x-content-type-options', b'nosniff'),
++                            (b'referrer-policy', b'no-referrer'),
++                            (b'content-security-policy', b"default-src 'none'; script-src 'self'; style-src 'self'; "
++                             b"connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; "
++                             b"form-action 'self'; frame-ancestors 'none'; object-src 'none'")]
++
++        class FixtureBoundary:
++            """Finite built assets and existing API only; no admin/control route."""
++            async def __call__(self, scope, receive, send):
++                if scope['type'] != 'http':
++                    raise RuntimeError('Only rehearsal HTTP is supported')
++                headers = scope.get('headers', [])
++                valid_host = [v for k, v in headers if k.lower() == b'host'] == [host]
++                route = (scope['method'], scope['path'])
++                marker = route == ('GET', '/__member_http_identity')
++                static = assets.get(scope['path']) if scope['method'] in ('GET', 'HEAD') else None
++                allowed = route in {('GET', '/api/member/session/context'),
++                                    ('POST', '/api/member/session/login'), ('POST', '/api/member/session/logout'),
++                                    ('POST', '/api/reports')}
++                if not valid_host or marker or static is not None or not allowed or len(observations) >= 200:
++                    if not valid_host:
++                        status, body, content_type = 421, b'Invalid rehearsal host', b'text/plain'
++                    elif len(observations) >= 200:
++                        status, body, content_type = 429, b'Rehearsal request budget exhausted', b'text/plain'
++                    elif static is not None:
++                        status, (body, content_type) = 200, static
++                    elif marker:
++                        status, body, content_type = 200, json.dumps({'run_id': run_id}).encode(), b'application/json'
++                    else:
++                        status, body, content_type = 404, b'Rehearsal route unavailable', b'text/plain'
++                    await send({'type': 'http.response.start', 'status': status,
++                                'headers': [(b'content-type', content_type), *security_headers]})
++                    await send({'type': 'http.response.body', 'body': b'' if scope['method'] == 'HEAD' else body})
++                    return
++                observation = {'method': route[0], 'path': route[1], 'status': None,
++                               'cookie_present': any(k.lower() == b'cookie' for k, _ in headers)}
++                observations.append(observation)
++                parts = bytearray()
++                async def witnessed_send(message):
++                    if message['type'] == 'http.response.start':
++                        observation['status'] = message['status']
++                    elif message['type'] == 'http.response.body' and route[1] in ('/api/reports', '/api/member/session/context'):
++                        body = message.get('body', b'')
++                        if len(parts) + len(body) <= 65536:
++                            parts.extend(body)
++                        else:
++                            observation['projection_overflow'] = True
++                        if not message.get('more_body', False) and observation['status'] == 200 and not observation.get('projection_overflow'):
++                            try:
++                                payload = json.loads(parts)
++                                if route[1] == '/api/reports':
++                                    observation['receipt_id'] = str(payload['receipt_id'])
++                                else:
++                                    member = payload.get('member')
++                                    observation['context_member'] = None if member is None else {
++                                        key: member.get(key) for key in ('tenant_id', 'member_id', 'session_id')}
++                            except (ValueError, KeyError, TypeError, AttributeError):
++                                observation['projection_unavailable'] = True
++                    await send(message)
++                await api.app(scope, receive, witnessed_send)
++
+         config = uvicorn.Config(FixtureBoundary(), host='127.0.0.1', port=http_port,
+                                 loop='asyncio', http='h11', lifespan='off', access_log=False,
+                                 log_level='warning', limit_concurrency=8, timeout_keep_alive=2,
+@@ -163,80 +262,40 @@
+             assert thread.is_alive() and time.monotonic() < ready_by, 'Owned HTTP listener did not start'
+             time.sleep(.01)
+         record['http_binding'] = f'127.0.0.1:{http_port}'
+-        temporary = output / 'tmp'
+-        temporary.mkdir()
+-        # JS receives only fictional public fixture identities/password and the
+-        # run marker. No DSN, signing secret, provider setting or bearer is exported.
+-        node_env = {'PATH': str(NODE.parent) + os.pathsep + os.environ.get('PATH', ''),
+-                    'LANG': 'en_US.UTF-8', 'NODE_ENV': 'test', 'NO_COLOR': '1',
+-                    'TMPDIR': str(temporary), 'NODE_COMPILE_CACHE': str(output / 'node-compile-cache'),
+-                    'LIBRATION_MEMBER_HTTP_ORIGIN': f'http://127.0.0.1:{http_port}/',
+-                    'LIBRATION_MEMBER_HTTP_RUN_ID': run_id,
+-                    'LIBRATION_MEMBER_HTTP_FIXTURE': json.dumps(fixture)}
+-        commands = (
+-            ('types', [str(NODE), str(DEPENDENCIES / 'typescript/bin/tsc'), '--project', str(web / 'tsconfig.json')]),
+-            ('tests', [str(NODE), str(DEPENDENCIES / 'vitest/vitest.mjs'), 'run', '--configLoader', 'runner',
+-                       '--config', str(web / 'vitest.config.mts'), '--root', str(web),
+-                       '--reporter=verbose', '--reporter=json', '--outputFile=' + str(output / 'vitest.json')]),
+-        )
+-        for name, command in commands:
+-            before = time.monotonic()
+-            with (output / (name + '.log')).open('x') as log:
+-                process = subprocess.run(command, cwd=web, env=node_env, stdout=log,
+-                                         stderr=subprocess.STDOUT, timeout=50 if name == 'tests' else 25)
+-            record['processes'][name] = {'exit_code': process.returncode, 'seconds': time.monotonic() - before}
+-            if name == 'tests' and (output / 'vitest.json').is_file():
+-                vitest = json.loads((output / 'vitest.json').read_text())
+-                record.update(tests_run=vitest['numTotalTests'], failures=vitest['numFailedTests'],
+-                              skipped=vitest['numPendingTests'] + vitest['numTodoTests'])
+-            assert process.returncode == 0, name + ' failed; inspect preserved log'
+-        assert record['tests_run'] == 3 and record['failures'] == record['skipped'] == 0, 'All three scenarios must run'
+-        observations = [json.loads(line.split('MEMBER_HTTP_OBSERVATION ', 1)[1])
+-                        for line in (output / 'tests.log').read_text().splitlines()
+-                        if 'MEMBER_HTTP_OBSERVATION ' in line]
+-        assert all(o['run_id'] == run_id for o in observations)
++        browser_until = time.monotonic() + 480
++        ready = {'run_id': run_id, 'url': f'http://127.0.0.1:{http_port}/',
++                 'window_seconds': 480, 'ready_unix': time.time(),
++                 'stop_file': str(output / 'STOP'), 'fictional_fixture': fixture,
++                 'start': 'Unverified reporting in an isolated native browser context',
++                 'limits': 'No TLS/cookie override, external calls, real data or AT qualification; inspect unchanged native behavior'}
++        (output / 'ready.json').write_text(json.dumps(ready, indent=2) + '\n')
++        print(json.dumps({'ready': True, 'url': ready['url'], 'run_id': run_id}), flush=True)
++        while time.monotonic() < browser_until and not (output / 'STOP').exists():
++            assert thread.is_alive(), 'Owned HTTP listener stopped unexpectedly'
++            time.sleep(.1)
++        record['stop_reason'] = 'root_stop_file' if (output / 'STOP').exists() else 'browser_window_elapsed'
++        server.should_exit = True
++        thread.join(10)
++        assert not thread.is_alive(), 'Owned HTTP listener did not stop'
+         record['observations'] = observations
+-        reports = [o for o in observations if o['kind'] == 'report']
+-        accepted = [o for o in reports if o['status'] == 200]
+-        assert len(reports) == 8 and len(accepted) == 4
+-        assert sorted(o['status'] for o in reports) == [200, 200, 200, 200, 401, 409, 409, 409]
+-        assert all(o['reporter_ref'] is None for o in reports)
+-        logins = [o['identity'] for o in observations if o['kind'] == 'login']
+-        logout = [o for o in observations if o['kind'] == 'logout']
+-        assert len(logins) == 4 and len(logout) == 1
+-        scope_principals = {o['tenant_id'] + '/' + o['session_id']: o['member_id'] for o in logins}
++        # Read only pseudonymous fixture references and the existing receipt
++        # ownership witness after HTTP stops; never narrative, password or token.
+         with psycopg.connect(expected_dsns['MEMBER_REPORT_ADMIN_DSN'], autocommit=True) as admin:
+             admin.execute("SET statement_timeout='8s'")
+             admin.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+-            rows = admin.execute("SELECT r.receipt_id,r.request_id,i.reporter_ref,i.verification_tier,i.provenance "
+-                                 "FROM spine.intake_receipts r JOIN spine.intake_receipt_input i "
+-                                 "ON i.tenant_id=r.tenant_id AND i.receipt_id=r.receipt_id WHERE r.tenant_id=%s", (tenant,)).fetchall()
+-            actual = {str(r[0]): {'request_id': str(r[1]), 'reporter_ref': r[2], 'tier': r[3], 'provenance': r[4]} for r in rows}
+-            count = admin.execute("SELECT count(*) FROM spine.intake_receipts WHERE tenant_id=%s", (tenant,)).fetchone()[0]
+-            assert len(actual) == count == 4, 'Refused attempts must create no extra receipt'
+-            assert set(actual) == {o['receipt_id'] for o in accepted}
+-            for o in accepted:
+-                stored = actual[o['receipt_id']]
+-                expected_member = scope_principals.get(o['scope'])
+-                assert stored['request_id'] == o['request_id']
+-                assert stored['reporter_ref'] == expected_member
+-                assert stored['tier'] == ('authenticated_member' if expected_member else 'unverified')
+-                assert stored['provenance']['report_session_scope'] == o['scope']
+-                assert o['cookie_present'] == (expected_member is not None)
+-                if expected_member is None:
+-                    assert o['scope'] == tenant + '/unverified' and o['label'] == 'unverified'
+-            sessions = admin.execute("SELECT session_id,member_id,revoked_at IS NOT NULL FROM spine.member_sessions "
+-                                     "WHERE tenant_id=%s", (tenant,)).fetchall()
+-            actual_sessions = {str(s[0]): {'member_id': str(s[1]), 'revoked': s[2]} for s in sessions}
+-            assert set(actual_sessions) == {o['session_id'] for o in logins}
+-            for identity in logins:
+-                assert actual_sessions[identity['session_id']]['member_id'] == identity['member_id']
+-            assert actual_sessions[logout[0]['session_id']]['revoked'] is True, 'Logout must commit durable revocation'
+-            assert sum(s['revoked'] for s in actual_sessions.values()) == 1
+-            record['database'] = {'receipts': actual, 'receipt_count': count, 'sessions': actual_sessions}
+-        record['successful'] = True
++            rows = admin.execute("SELECT r.receipt_id,r.request_id,i.reporter_ref,i.verification_tier,"
++                                 "i.provenance->>'report_session_scope' FROM spine.intake_receipts r "
++                                 "JOIN spine.intake_receipt_input i ON i.tenant_id=r.tenant_id AND i.receipt_id=r.receipt_id "
++                                 "WHERE r.tenant_id=%s", (tenant,)).fetchall()
++            actual = {str(r[0]): {'request_id': str(r[1]), 'reporter_ref': r[2], 'tier': r[3], 'scope': r[4]} for r in rows}
++            count = admin.execute('SELECT count(*) FROM spine.intake_receipts WHERE tenant_id=%s', (tenant,)).fetchone()[0]
++            accepted = {o['receipt_id'] for o in observations if o.get('receipt_id') and o['status'] == 200}
++            record['database'] = {'receipts': actual, 'receipt_count': count,
++                                  'returned_receipts_present': accepted.issubset(actual),
++                                  'unobserved_receipts': sorted(set(actual) - accepted)}
++            assert len(actual) == count and accepted.issubset(actual), 'Returned receipts must exist in the owned fixture'
++        record['successful'] = True  # Harness lifecycle only, never browser acceptance.
+     except BaseException:
+-        record['errors'] += 1
+         record['run_error'] = traceback.format_exc()
+     finally:
+         if server is not None:
+@@ -250,20 +309,21 @@
+             listener.close()
+         record['web_copy_changes'] = [name for name, key in manifest['web'].items()
+                                       if not unchanged(web / name, manifest['inputs'][key]['sha256'])]
++        record['observations'] = observations
+         record['successful'] = bool(record['successful'] and record['http_thread_stopped'] and not record['web_copy_changes'])
+     runtime = {}
+     for name, module in tuple(sys.modules.items()):
+-        filename = getattr(module, "__file__", None)
++        filename = getattr(module, '__file__', None)
+         if not filename:
+             continue
+         actual = Path(filename).resolve()
+         if actual.is_relative_to(ROOT) and actual != Path(__file__).resolve():
+             if name not in bindings or actual != bindings[name]:
+-                raise RuntimeError("Unbound loaded repository module: " + name)
+-            runtime[name] = {"path": str(actual.relative_to(ROOT)), "sha256": digest(actual)}
++                raise RuntimeError('Unbound loaded repository module: ' + name)
++            runtime[name] = {'path': str(actual.relative_to(ROOT)), 'sha256': digest(actual)}
+     record['loaded_modules'] = runtime
+-    (output / "child-results.json").write_text(json.dumps(record, indent=2) + "\n")
+-    return 0 if record["successful"] else 1
++    (output / 'child-results.json').write_text(json.dumps(record, indent=2) + '\n')
++    return 0 if record['successful'] else 1
+ 
+ 
+ def parent(args):
+@@ -272,11 +332,11 @@
+     output = HERE / args.run
+     output.mkdir(exist_ok=False)
+     (output / "inputs.json").write_text(json.dumps(manifest, indent=2) + "\n")
+-    name = f"spine-member-http-pg-{args.worker}"
+-    label = "member-http-" + str(uuid4())
++    name = f"spine-member-native-pg-{args.worker}"
++    label = "member-native-" + str(uuid4())
+     port = 5501 + args.worker
+     started = time.monotonic()
+-    deadline = started + 210
++    deadline = started + 660
+     may_own = False
+     record = {"worker": args.worker, "container": name, "label": label, "image": IMAGE,
+               "suite": args.suite, "successful": False,
+@@ -287,7 +347,7 @@
+     def docker(*command, data=None, timeout=30, cleanup=False, check=True):
+         remaining = 30 if cleanup else deadline - time.monotonic()
+         if remaining <= 0:
+-            raise TimeoutError("Fixture exceeded its 210-second wall budget")
++            raise TimeoutError("Fixture exceeded its 660-second main-work budget")
+         return subprocess.run(["docker", *command], input=data, text=True,
+                               capture_output=True, check=check, timeout=min(timeout, remaining))
+ 
+@@ -337,7 +397,7 @@
+             # This exact child's new session owns any Node/Vite grandchildren.
+             # A parent timeout must not strand them after Python is terminated.
+             try:
+-                process.wait(timeout=min(110, max(0.1, deadline - time.monotonic())))
++                process.wait(timeout=min(600, max(0.1, deadline - time.monotonic())))
+             finally:
+                 # Also dispose any helper left behind when a failed Node command
+                 # returns normally. No process listing or foreign group is used.
+@@ -356,8 +416,9 @@
+         record["child_exit_code"] = process.returncode
+         if (output / "child-results.json").is_file():
+             child_record = json.loads((output / "child-results.json").read_text())
+-            record["tests"] = {k: child_record[k] for k in
+-                               ("tests_run", "failures", "errors", "skipped", "successful")}
++            record['native_qualification_inferred'] = False
++            record['rehearsal'] = {key: child_record.get(key) for key in
++                                   ('stop_reason', 'http_thread_stopped', 'successful')}
+             record["successful"] = process.returncode == 0 and child_record["successful"]
+     except BaseException as exc:
+         record["run_error"] = type(exc).__name__
+@@ -368,7 +429,7 @@
+         if not unchanged(Path(__file__), manifest["harness_sha256"]):
+             drift.append("run.py")
+         if not unchanged(MANIFEST, manifest_hash):
+-            drift.append("focus-v3-runtime-sources.json")
++            drift.append("runtime-sources.json")
+         for key, entry in manifest['external_inputs'].items():
+             if not unchanged(Path(entry['path']), entry['sha256']):
+                 drift.append('external:' + key)
+@@ -396,11 +457,17 @@
+     parser = argparse.ArgumentParser()
+     parser.add_argument("--worker", type=int, required=True)
+     parser.add_argument("--run", required=True)
+-    parser.add_argument("--suite", choices=("http",), required=True)
++    parser.add_argument("--suite", choices=("native",), required=True)
+     parser.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
+     args = parser.parse_args()
+     if not 4000 <= args.worker <= 5000 or not args.run.isascii() or not args.run.isalnum():
+         raise SystemExit("A root-assigned worker and simple run name are required")
++    if not args.child:
++        # Make ordinary TERM/INT interruption enter the owned-parent cleanup.
++        def interrupted(signum, frame):
++            raise KeyboardInterrupt('Parent interrupted by signal ' + str(signum))
++        signal.signal(signal.SIGTERM, interrupted)
++        signal.signal(signal.SIGINT, interrupted)
+     return child(args) if args.child else parent(args)
+ 
+ 
+--- parent/focus-v3-runtime-sources.json
++++ native/runtime-sources.json
+@@ -1,7 +1,7 @@
+ {
+-  "status": "Same three HTTP scenarios with focus successor03; independent successor review pending",
++  "status": "Prepared source only; root full-harness review and worker assignment required; nothing executed",
+   "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+-  "harness_sha256": "7a2acd29f0b577b318fec0ae137f8bd9e1076020a5435125a65a4834e5043945",
++  "harness_sha256": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+   "inputs": {
+     "module:packages.spine": {
+       "path": "packages/spine/__init__.py",
+@@ -1459,6 +1459,86 @@
+     "provenance:focus-review-inputs": {
+       "path": "exchange/member-return-focus-cure-2026-09-15/REVIEW-INPUTS-v3.json",
+       "sha256": "a98d5f02981560af3e0ec05d18d7e34a41c3d454ebbb33d9f57c1ec542823bd4"
++    },
++    "native-web:index.html": {
++      "path": "exchange/member-native-rehearsal-2026-09-15/web/index.html",
++      "sha256": "e622f3af39f78475ad1164ed477ab13fc4a50489c4d9e4767207d81bbb476082",
++      "origin": "Unexecuted native rehearsal source"
++    },
++    "native-web:package.json": {
++      "path": "exchange/member-native-rehearsal-2026-09-15/web/package.json",
++      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
++      "origin": "Unexecuted native rehearsal source"
++    },
++    "native-web:src/EmergencyHelp.tsx": {
++      "path": "exchange/member-native-rehearsal-2026-09-15/web/src/EmergencyHelp.tsx",
++      "sha256": "603462b0eaec7488b0b455c66a881ad7806979dfca0e5d3435aa66dd2f033d41",
++      "origin": "Exact public web/src/EmergencyHelp.tsx capture; byte equality checked during preparation"
++    },
++    "native-web:src/SafetyLine.tsx": {
++      "path": "exchange/member-native-rehearsal-2026-09-15/web/src/SafetyLine.tsx",
++      "sha256": "8a8ad2f2b62f504bd3ebe1d570de3d46c6bb4a310d1ea7713281c05543ccfa17",
++      "origin": "Exact public web/src/SafetyLine.tsx capture; byte equality checked during preparation"
++    },
++    "native-web:src/main.tsx": {
++      "path": "exchange/member-native-rehearsal-2026-09-15/web/src/main.tsx",
++      "sha256": "920150214980555b2932327b14d68dd9b39445e8ca62f331d633b9cb31b5dc03",
++      "origin": "Unexecuted native rehearsal source"
++    },
++    "native-web:src/tokens.css": {
++      "path": "exchange/member-native-rehearsal-2026-09-15/web/src/tokens.css",
++      "sha256": "60e02216c74d27316287ad0a7050fdeb68f02c2574222754ef809a8be71ec902",
++      "origin": "Exact public web/src/tokens.css capture; byte equality checked during preparation"
++    },
++    "native-web:tsconfig.json": {
++      "path": "exchange/member-native-rehearsal-2026-09-15/web/tsconfig.json",
++      "sha256": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a",
++      "origin": "Unexecuted native rehearsal source"
++    },
++    "native-web:vite.config.mts": {
++      "path": "exchange/member-native-rehearsal-2026-09-15/web/vite.config.mts",
++      "sha256": "a7d5b0a0a2d0cfdb0fb26c303a2d83286bcd8e69767badbeb659593cbcb62009",
++      "origin": "Unexecuted native rehearsal source"
++    },
++    "native-cache:web/node_modules/@tanstack/react-router/package.json": {
++      "path": "web/node_modules/@tanstack/react-router/package.json",
++      "sha256": "abac3b033f0be5f97fe69662b2f1d720e5d7afbc702b30de39392641ad13c455",
++      "origin": "Finite cached native-build dependency entry/metadata; no full dependency integrity claim"
++    },
++    "native-cache:web/node_modules/@tanstack/react-router/dist/esm/index.js": {
++      "path": "web/node_modules/@tanstack/react-router/dist/esm/index.js",
++      "sha256": "fd60a4f69af52567fb741b454f807237bc383f261b3cfe102416c6244583cf37",
++      "origin": "Finite cached native-build dependency entry/metadata; no full dependency integrity claim"
++    },
++    "native-cache:web/node_modules/@tanstack/react-router/dist/esm/index.d.ts": {
++      "path": "web/node_modules/@tanstack/react-router/dist/esm/index.d.ts",
++      "sha256": "d66b32dfa28ddca9f85f697109b7fd4f47ce8d0cec85b72863e0d529ac5fad63",
++      "origin": "Finite cached native-build dependency entry/metadata; no full dependency integrity claim"
++    },
++    "native-cache:web/node_modules/vite/bin/vite.js": {
++      "path": "web/node_modules/vite/bin/vite.js",
++      "sha256": "fa03478846d229651a3c6aa64833ba2c6cbf580a798b92bd8f47c7480bafb5d8",
++      "origin": "Finite cached native-build dependency entry/metadata; no full dependency integrity claim"
++    },
++    "native-cache:web/node_modules/vite/dist/node/cli.js": {
++      "path": "web/node_modules/vite/dist/node/cli.js",
++      "sha256": "fd745b95a376305469b25f47f5e49a60829a90444d9a466b7fcaf3bca806f4b4",
++      "origin": "Finite cached native-build dependency entry/metadata; no full dependency integrity claim"
++    },
++    "native-cache:web/node_modules/vite/dist/node/index.d.ts": {
++      "path": "web/node_modules/vite/dist/node/index.d.ts",
++      "sha256": "86a3142e917857fc2becdbd156bf64773ad1d76407f913461338b3c586c48a8a",
++      "origin": "Finite cached native-build dependency entry/metadata; no full dependency integrity claim"
++    },
++    "native-parent:exchange/member-http-integration-2026-09-15/run-focus-v3.py": {
++      "path": "exchange/member-http-integration-2026-09-15/run-focus-v3.py",
++      "sha256": "7a2acd29f0b577b318fec0ae137f8bd9e1076020a5435125a65a4834e5043945",
++      "origin": "Unchanged parent composition binding"
++    },
++    "native-parent:exchange/member-http-integration-2026-09-15/focus-v3-runtime-sources.json": {
++      "path": "exchange/member-http-integration-2026-09-15/focus-v3-runtime-sources.json",
++      "sha256": "3ea66a937bac16802bce82b56405b60442d85b86a71291b5ef3aee941acdb849",
++      "origin": "Unchanged parent composition binding"
+     }
+   },
+   "imports": {
+@@ -1696,16 +1776,20 @@
+   "scope": "Historical130 SQL plus member SQL, fixture grants and insert-time test witness; no current-migration qualification",
+   "operator_session_binding": "Preserves prior session-claim-uuid-cure selection; older operator-session entry in member backend test manifest is not overlaid.",
+   "limits": {
+-    "parent_seconds": 210,
+-    "child_seconds": 110,
++    "parent_seconds": 660,
++    "child_seconds": 600,
+     "cleanup_command_seconds": 30,
+     "app_statement_seconds": 8,
+     "app_lock_seconds": 7,
+     "types_seconds": 25,
+-    "vitest_seconds": 50,
+     "http_request_seconds": 8,
+     "child_group_term_seconds": 3,
+-    "child_reap_seconds": 5
++    "child_reap_seconds": 5,
++    "native_browser_seconds": 480,
++    "build_seconds": 50,
++    "max_api_requests": 200,
++    "max_static_files": 32,
++    "max_static_bytes": 10485760
+   },
+   "web": {
+     "src/MemberReport.tsx": "web:src/MemberReport.tsx",
+@@ -1713,10 +1797,14 @@
+     "src/reportSession.ts": "web:src/reportSession.ts",
+     "src/reportSubmission.ts": "web:src/reportSubmission.ts",
+     "src/ReportPage.tsx": "web:src/ReportPage.tsx",
+-    "src/MemberHttp.test.tsx": "web:src/MemberHttp.test.tsx",
+-    "package.json": "web:package.json",
+-    "tsconfig.json": "web:tsconfig.json",
+-    "vitest.config.mts": "web:vitest.config.mts"
++    "index.html": "native-web:index.html",
++    "package.json": "native-web:package.json",
++    "src/EmergencyHelp.tsx": "native-web:src/EmergencyHelp.tsx",
++    "src/SafetyLine.tsx": "native-web:src/SafetyLine.tsx",
++    "src/main.tsx": "native-web:src/main.tsx",
++    "src/tokens.css": "native-web:src/tokens.css",
++    "tsconfig.json": "native-web:tsconfig.json",
++    "vite.config.mts": "native-web:vite.config.mts"
+   },
+   "external_inputs": {
+     "node": {
+@@ -1739,8 +1827,23 @@
+     "@vitejs/plugin-react": "5.2.0",
+     "typescript": "5.9.3",
+     "@types/react": "19.2.18",
+-    "@types/react-dom": "19.2.4"
++    "@types/react-dom": "19.2.4",
++    "@tanstack/react-router": "1.170.18"
+   },
+-  "selection": "Three MemberHttp.test.tsx scenarios only; no backend test discovery or stopped-path regression",
+-  "runtime_qualification": "Actual loopback HTTP and PostgreSQL via synthetic Node cookie bridge; no native browser or hosted HTTPS claim"
++  "selection": "No automated browser/test selection; static build then active 480-second manual native window; separate root observations required",
++  "runtime_qualification": "Unestablished. Starts with unverified reporting; no cookie bridge, TLS trust change, browser-policy bypass, native authentication or AT claim.",
++  "preserved_parent": {
++    "input_count": 273,
++    "imports_identical": true,
++    "sql_order_identical": true,
++    "all_original_input_bindings_identical": true
++  },
++  "prepared_checks": {
++    "python_ast_parse": true,
++    "public_component_copies_equal": true,
++    "runtime_executions": 0,
++    "builds": 0,
++    "services_started": 0,
++    "browser_operations": 0
++  }
+ }
+--- /dev/null
++++ native/web/index.html
+@@ -0,0 +1,13 @@
++<!doctype html>
++<html lang="en">
++  <head>
++    <meta charset="UTF-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
++    <title>Libration — fictional local rehearsal</title>
++  </head>
++  <body>
++    <div role="note">Fictional local rehearsal</div>
++    <div id="root"></div>
++    <script type="module" src="/src/main.tsx"></script>
++  </body>
++</html>
+--- /dev/null
++++ native/web/src/main.tsx
+@@ -0,0 +1,15 @@
++import { StrictMode } from 'react'
++import { createRoot } from 'react-dom/client'
++import { Outlet, RouterProvider, createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
++import { MemberReport } from './MemberReport'
++import { SafetyLine } from './SafetyLine'
++import { EmergencyHelp } from './EmergencyHelp'
++import './tokens.css'
++
++// Rehearsal composition only: actual components, two finite routes. This is
++// not the product router and establishes no console or full-route acceptance.
++const rootRoute = createRootRoute({ component: () => <><header><SafetyLine /></header><Outlet /></> })
++const report = createRoute({ getParentRoute: () => rootRoute, path: '/', component: MemberReport })
++const emergency = createRoute({ getParentRoute: () => rootRoute, path: '/emergency-help', component: EmergencyHelp })
++const router = createRouter({ routeTree: rootRoute.addChildren([report, emergency]) })
++createRoot(document.getElementById('root')!).render(<StrictMode><RouterProvider router={router} /></StrictMode>)
+--- /dev/null
++++ native/web/vite.config.mts
+@@ -0,0 +1,10 @@
++import { defineConfig } from 'vite'
++import react from '@vitejs/plugin-react'
++
++// Build only. No dev server, HMR, proxy, external URL or environment loading.
++export default defineConfig({
++  plugins: [react()],
++  publicDir: false,
++  envDir: false,
++  build: { outDir: 'dist', emptyOutDir: false, sourcemap: false, manifest: true },
++})

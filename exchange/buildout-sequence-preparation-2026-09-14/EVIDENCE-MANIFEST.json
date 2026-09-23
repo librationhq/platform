@@ -1,0 +1,55 @@
+{
+  "status": "prospective preparation, not enacted; question pending at capture",
+  "population_definition": "Exactly the 12 named preparation artifacts below; this manifest excludes itself.",
+  "artifacts": {
+    "README.md": {
+      "sha256": "bffc151b6061f82ddb78ecdd49695e73d3e83dc309003a2d6b3485c56125eb0f",
+      "bytes": 7521
+    },
+    "selections-record.md": {
+      "sha256": "aa6534d4e497f5206447a2bf4e237bd8e686576607e2a361089f71f800d50be9",
+      "bytes": 6065
+    },
+    "contract-addendum.md": {
+      "sha256": "c5de9facf4200cbd8f769e278acae2c41b2be13828f85d0c88394a51db7be395",
+      "bytes": 3955
+    },
+    "standing-addendum.md": {
+      "sha256": "18f25e79ea5bca873570ce0c64b6c268120a70f3b0217356a0ba00e9cc7f8b64",
+      "bytes": 2497
+    },
+    "prepare.py": {
+      "sha256": "bd7a427aa6bc992a4c4558b6b75d00ca4063264aed193339c9ff536fa804f507",
+      "bytes": 11509
+    },
+    "01-record-selections.patch": {
+      "sha256": "025a14211176e606dae0f7e19bd04a9a574480e9394b57f85c7b81ec9d2fb1ee",
+      "bytes": 6338
+    },
+    "02-sequence-and-authority.patch": {
+      "sha256": "f533086fb0fe347b28993bd8b3c8e05fc8e811992ada50bc7fe127a0630a1dc4",
+      "bytes": 12070
+    },
+    "candidate-bytes.json": {
+      "sha256": "e31f38210474ccc20babd406c7d0503d2d1d4425a8bb2691547204c971c5541c",
+      "bytes": 2673
+    },
+    "verification.json": {
+      "sha256": "3d1b49f10e47bf22fa6535b8cd19c15abae53b518447474f91605d12465ab1df",
+      "bytes": 1891
+    },
+    "boundary-verification.json": {
+      "sha256": "32ebf223933fe86fe4327a064e4d265ccde3d7524563dfcf7ac6b9ca36ffd19e",
+      "bytes": 3786
+    },
+    "independent-authority-review.md": {
+      "sha256": "a9b98c42ffaeb7e2eeecd7996ac32bf42d41ca881e21ed6eb77179f13b482b87",
+      "bytes": 19060
+    },
+    "decision-request.json": {
+      "sha256": "e144e0350d4de5e0dedaf7a1e75569ec07c53e96417ba18dbe675ba85f5a47aa",
+      "bytes": 1020
+    }
+  },
+  "limitations": "Independent fidelity review covers the candidates and named evidence in its report; the later boundary and question-state records are maker measurements. No full oracle or landing approval."
+}

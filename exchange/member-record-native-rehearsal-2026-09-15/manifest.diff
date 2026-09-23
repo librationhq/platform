@@ -1,0 +1,71 @@
+--- exchange/member-record-native-preparation-2026-09-15/runtime-sources.json
++++ exchange/member-record-native-rehearsal-2026-09-15/runtime-sources.json
+@@ -8,7 +8,6 @@
+     "app_statement_seconds": 8,
+     "app_lock_seconds": 7,
+     "types_seconds": 25,
+-    "http_request_seconds": 8,
+     "child_group_term_seconds": 3,
+     "child_reap_seconds": 5,
+     "native_browser_seconds": 480,
+@@ -41,8 +40,8 @@
+     "@types/react-dom": "19.2.4",
+     "@tanstack/react-router": "1.170.18"
+   },
+-  "status": "Prepared only; root full read/review and separate finite worker authorization required. No execution by maker.",
+-  "harness_sha256": "0aadbad16e367e54e12a77745473c6a02305419b3a5d571890f6bc627504d091",
++  "status": "Prepared successor only; root must review and execute no-service probes before separate owned runtime. Maker executed no probe, build or service.",
++  "harness_sha256": "7019007d23323154d144962130de8662c280b1faa05efbb0e2e07bc9cbd73217",
+   "scope": "Actual member reporting and own-record native preparation; exact inherited record-enabled backend and 135 historical fixture SQL inputs; no current-schema qualification.",
+   "inputs": {
+     "module:packages.spine": {
+@@ -1624,6 +1623,18 @@
+       "path": "exchange/member-record-ui-http-integration-2026-09-15/runtime-sources.json",
+       "sha256": "6b0c36e01a7e6146b33dfc78e672eed5e8cc6591361716443b67bc825b28e5ce",
+       "origin": "Exact preparation ancestry; not a runtime module"
++    },
++    "signin-focus-web:src/MemberReport.tsx": {
++      "path": "exchange/member-signin-focus-cure-2026-09-15/candidate01/inputs/web/src/MemberReport.tsx",
++      "sha256": "2e3799a8ea3f4ec60a1b86dd4c3b749079fc08bd97ba43179c3d58a35fcb903a"
++    },
++    "record-native-predecessor-manifest": {
++      "path": "exchange/member-record-native-preparation-2026-09-15/runtime-sources.json",
++      "sha256": "0ead829cd10de82c4a1315a1623affa1856508c3c6191ad09c487a10dbc389e3"
++    },
++    "record-native-predecessor-harness": {
++      "path": "exchange/member-record-native-preparation-2026-09-15/run.py",
++      "sha256": "0aadbad16e367e54e12a77745473c6a02305419b3a5d571890f6bc627504d091"
+     }
+   },
+   "imports": {
+@@ -1871,7 +1882,7 @@
+     "own-record-audit-faults"
+   ],
+   "web": {
+-    "src/MemberReport.tsx": "retry-focus-web:src/MemberReport.tsx",
++    "src/MemberReport.tsx": "signin-focus-web:src/MemberReport.tsx",
+     "src/memberReporting.ts": "ui-web:src/memberReporting.ts",
+     "src/reportSession.ts": "ui-web:src/reportSession.ts",
+     "src/reportSubmission.ts": "ui-web:src/reportSubmission.ts",
+@@ -1890,7 +1901,7 @@
+     "src/memberRecord.ts": "ui-web:src/memberRecord.ts"
+   },
+   "selection": "17 exact runtime web files; report /, retained record /record, emergency /emergency-help. GET /api/member/record is the only added API route. No automated UI test/cookie-bridge files selected.",
+-  "runtime_qualification": "Unexecuted here. Source536b has a separately observed successful-sign-in focus P2; native composition is not approval. Record read audit staging is not sealing, producer qualification or user comprehension.",
++  "runtime_qualification": "Unexecuted here. Root reports two independent107/107 approvals for sign-in source2e3799a8; this composition and native sign-in/record journeys remain unqualified.",
+   "ancestry": {
+     "native_manifest_sha256": "6af53aefaae62f2d5857af687aec4a78808d1f3b8e7ec5c52f1952f52fb2024d",
+     "native_harness_sha256": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+@@ -1898,6 +1909,10 @@
+     "all_291_http_input_entries_preserved": true,
+     "imports_identical": true,
+     "sql_order_identical": true,
+-    "historical_sources_copied": false
+-  }
++    "historical_sources_copied": false,
++    "record_native_predecessor_manifest_sha256": "0ead829cd10de82c4a1315a1623affa1856508c3c6191ad09c487a10dbc389e3",
++    "record_native_predecessor_harness_sha256": "0aadbad16e367e54e12a77745473c6a02305419b3a5d571890f6bc627504d091",
++    "all_303_predecessor_input_entries_preserved": true
++  },
++  "request_time_limit": "No per-request HTTP deadline is enforced. Statement/lock limits, keep-alive/graceful-shutdown settings and overall rehearsal budgets are distinct."
+ }

@@ -1,0 +1,32 @@
+--- a/packages/spine/tests/test_report_visits.py
++++ b/packages/spine/tests/test_report_visits.py
+@@ -5,7 +5,7 @@
+ 
+ import psycopg
+ from packages.spine.tests import db_util
+-from packages.spine.tests.test_report_origin import ReportOrigin
++from packages.spine.tests import test_report_origin as origin_fixtures
+ from packages.spine.store.envelope import shred_envelope
+ 
+ 
+@@ -18,13 +18,13 @@
+     def tearDownClass(cls):
+         db_util.stop_db()
+ 
+-    setUp=ReportOrigin.setUp
+-    tearDown=ReportOrigin.tearDown
+-    report=ReportOrigin.report
+-    run_copy=ReportOrigin.run_copy
+-    evidence=ReportOrigin.evidence
+-    app=ReportOrigin.app
+-    wait_locked=ReportOrigin.wait_locked
++    setUp=origin_fixtures.ReportOrigin.setUp
++    tearDown=origin_fixtures.ReportOrigin.tearDown
++    report=origin_fixtures.ReportOrigin.report
++    run_copy=origin_fixtures.ReportOrigin.run_copy
++    evidence=origin_fixtures.ReportOrigin.evidence
++    app=origin_fixtures.ReportOrigin.app
++    wait_locked=origin_fixtures.ReportOrigin.wait_locked
+ 
+     def edges(self, report):
+         return {str(r[0]) for r in self.conn.execute(

@@ -1,0 +1,31 @@
+{
+  "passed": true,
+  "child_spawned": true,
+  "child_reaped": true,
+  "timed_out": false,
+  "returncode": 0,
+  "interrupted_by": [],
+  "runner_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+  "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+  "interpreter_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e",
+  "input_drift": [],
+  "stdout.txt": {
+    "present": true,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "read_error": null
+  },
+  "stderr.txt": {
+    "present": true,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "read_error": null
+  },
+  "child-results.json": {
+    "present": true,
+    "sha256": "7dd8e099f670f333893a9ba516946843cb7b1c700b050ebda680099dcff59ac9",
+    "read_error": null
+  },
+  "child_passed": true,
+  "cache_directory_created": false,
+  "finalization_signal_cutoff": true,
+  "elapsed_seconds": 3.9954288749722764
+}

@@ -1,0 +1,203 @@
+--- member-http-integration/run-focus-v3.py
++++ member-record-http-integration/run.py
+@@ -1,8 +1,9 @@
+-"""Root-reviewed-only focus-candidate02/member-binding HTTP witness on fictional data.
+-
+-No helper import, migration discovery, image pull, volume mount or live service.
++"""Root-review-required own-record adapter/HTTP/PG witness on fictional data.
++
++Finite reviewed fixture import; no migration discovery, image pull, volume mount
++or live service.
+ The parent controls PostgreSQL and cleanup; a bounded child imports only named
+-repository modules and runs three actual client/jsdom-to-HTTP regressions.
++repository modules and runs three actual read-adapter-to-HTTP regressions.
+ """
+ import argparse
+ import hashlib
+@@ -23,7 +24,7 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[1]
+ IMAGE = "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a"
+-MANIFEST = HERE / "focus-v3-runtime-sources.json"
++MANIFEST = HERE / "runtime-sources.json"
+ NODE = Path('/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node')
+ PYTHON = Path('/private/tmp/libration-r6-py312-olh27u7l/bin/python')
+ DEPENDENCIES = ROOT / 'web/node_modules'
+@@ -42,7 +43,7 @@
+ 
+ 
+ def inputs():
+-    if Path(sys.executable).absolute() != PYTHON:
++    if Path(sys.executable).absolute() != PYTHON or sys.version_info[:3] != (3, 12, 14):
+         raise RuntimeError('Use the exact reviewed cached Python environment')
+     manifest = json.loads(MANIFEST.read_text())
+     if digest(Path(__file__)) != manifest["harness_sha256"]:
+@@ -74,7 +75,7 @@
+ 
+     class BoundedImports(importlib.abc.MetaPathFinder):
+         def find_spec(self, fullname, path=None, target=None):
+-            if fullname == "packages" or fullname.startswith("packages."):
++            if fullname in bindings or fullname == "packages" or fullname.startswith("packages."):
+                 if fullname not in bindings:
+                     raise ImportError("Unbound repository import: " + fullname)
+                 source = bindings[fullname]
+@@ -92,11 +93,12 @@
+     import psycopg
+     import uvicorn
+     from packages.spine.api import app as api
++    from member_record_http_fixture import prepare, verify
+ 
+     run_id, tenant = str(uuid4()), str(uuid4())
+     fixture = {"tenant": tenant, "password": "fictional-member-password", "members": {
+-        "alpha": {"handle": "fictional-alpha", "id": str(uuid4())},
+-        "beta": {"handle": "fictional-beta", "id": str(uuid4())},
++        label: {"handle": "fictional-" + label, "id": str(uuid4())}
++        for label in ('alpha', 'beta', 'session', 'notice', 'notice_other')
+     }}
+     os.environ["SPINE_TENANT_ID"] = tenant
+     if os.environ.get("SPINE_DATABASE_URL") != expected_dsns["MEMBER_REPORT_APP_DSN"]:
+@@ -119,7 +121,7 @@
+             allowed = route in {
+                 ('GET', '/api/member/session/context'),
+                 ('POST', '/api/member/session/login'), ('POST', '/api/member/session/logout'),
+-                ('POST', '/api/reports'),
++                ('POST', '/api/reports'), ('GET', '/api/member/record'),
+             }
+             if marker or not allowed:
+                 body = json.dumps({'run_id': run_id} if marker else {'detail': 'Fixture route unavailable'}).encode()
+@@ -131,7 +133,7 @@
+ 
+     server = thread = listener = None
+     record = {"successful": False, "tests_run": 0, "failures": 0, "errors": 0, "skipped": 0,
+-              "transport": "jsdom UI -> explicit synthetic Node cookie bridge -> actual loopback HTTP -> PostgreSQL",
++              "transport": "Exact read adapter -> synthetic Node cookie bridge -> actual audited HTTP -> PostgreSQL",
+               "native_browser_cookie_enforcement": False, "run_id": run_id, "tenant_id": tenant,
+               "processes": {}, "python": sys.version}
+     try:
+@@ -140,13 +142,7 @@
+             assert role == ('member_report_candidate', False, False), "Application role must not bypass RLS"
+             record["application_role"] = {"name": role[0], "superuser": role[1], "bypassrls": role[2]}
+         with psycopg.connect(expected_dsns["MEMBER_REPORT_ADMIN_DSN"], autocommit=True) as admin:
+-            admin.execute("SET statement_timeout='8s'")
+-            admin.execute("INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) "
+-                          "VALUES(%s,%s,'Fictional member HTTP campus',true)", (tenant, 'member-http-' + tenant))
+-            for label, member in fixture['members'].items():
+-                admin.execute("INSERT INTO spine.members(tenant_id,member_id,identity_namespace,subject,handle,"
+-                              "display_name,password_hash) VALUES(%s,%s,'synthetic-local',%s,%s,%s,crypt(%s,gen_salt('bf')))",
+-                              (tenant, member['id'], member['id'], member['handle'], 'Fictional ' + label.title(), fixture['password']))
++            prepare(admin, fixture)
+         listener = socket.socket()
+         listener.bind(('127.0.0.1', 0))
+         listener.listen(16)
+@@ -167,7 +163,7 @@
+         temporary.mkdir()
+         # JS receives only fictional public fixture identities/password and the
+         # run marker. No DSN, signing secret, provider setting or bearer is exported.
+-        node_env = {'PATH': str(NODE.parent) + os.pathsep + os.environ.get('PATH', ''),
++        node_env = {'PATH': str(NODE.parent) + os.pathsep + '/usr/bin:/bin:/usr/sbin:/sbin',
+                     'LANG': 'en_US.UTF-8', 'NODE_ENV': 'test', 'NO_COLOR': '1',
+                     'TMPDIR': str(temporary), 'NODE_COMPILE_CACHE': str(output / 'node-compile-cache'),
+                     'LIBRATION_MEMBER_HTTP_ORIGIN': f'http://127.0.0.1:{http_port}/',
+@@ -191,49 +187,13 @@
+                               skipped=vitest['numPendingTests'] + vitest['numTodoTests'])
+             assert process.returncode == 0, name + ' failed; inspect preserved log'
+         assert record['tests_run'] == 3 and record['failures'] == record['skipped'] == 0, 'All three scenarios must run'
+-        observations = [json.loads(line.split('MEMBER_HTTP_OBSERVATION ', 1)[1])
++        observations = [json.loads(line.split('MEMBER_RECORD_HTTP_OBSERVATION ', 1)[1])
+                         for line in (output / 'tests.log').read_text().splitlines()
+-                        if 'MEMBER_HTTP_OBSERVATION ' in line]
++                        if 'MEMBER_RECORD_HTTP_OBSERVATION ' in line]
+         assert all(o['run_id'] == run_id for o in observations)
+         record['observations'] = observations
+-        reports = [o for o in observations if o['kind'] == 'report']
+-        accepted = [o for o in reports if o['status'] == 200]
+-        assert len(reports) == 8 and len(accepted) == 4
+-        assert sorted(o['status'] for o in reports) == [200, 200, 200, 200, 401, 409, 409, 409]
+-        assert all(o['reporter_ref'] is None for o in reports)
+-        logins = [o['identity'] for o in observations if o['kind'] == 'login']
+-        logout = [o for o in observations if o['kind'] == 'logout']
+-        assert len(logins) == 4 and len(logout) == 1
+-        scope_principals = {o['tenant_id'] + '/' + o['session_id']: o['member_id'] for o in logins}
+         with psycopg.connect(expected_dsns['MEMBER_REPORT_ADMIN_DSN'], autocommit=True) as admin:
+-            admin.execute("SET statement_timeout='8s'")
+-            admin.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+-            rows = admin.execute("SELECT r.receipt_id,r.request_id,i.reporter_ref,i.verification_tier,i.provenance "
+-                                 "FROM spine.intake_receipts r JOIN spine.intake_receipt_input i "
+-                                 "ON i.tenant_id=r.tenant_id AND i.receipt_id=r.receipt_id WHERE r.tenant_id=%s", (tenant,)).fetchall()
+-            actual = {str(r[0]): {'request_id': str(r[1]), 'reporter_ref': r[2], 'tier': r[3], 'provenance': r[4]} for r in rows}
+-            count = admin.execute("SELECT count(*) FROM spine.intake_receipts WHERE tenant_id=%s", (tenant,)).fetchone()[0]
+-            assert len(actual) == count == 4, 'Refused attempts must create no extra receipt'
+-            assert set(actual) == {o['receipt_id'] for o in accepted}
+-            for o in accepted:
+-                stored = actual[o['receipt_id']]
+-                expected_member = scope_principals.get(o['scope'])
+-                assert stored['request_id'] == o['request_id']
+-                assert stored['reporter_ref'] == expected_member
+-                assert stored['tier'] == ('authenticated_member' if expected_member else 'unverified')
+-                assert stored['provenance']['report_session_scope'] == o['scope']
+-                assert o['cookie_present'] == (expected_member is not None)
+-                if expected_member is None:
+-                    assert o['scope'] == tenant + '/unverified' and o['label'] == 'unverified'
+-            sessions = admin.execute("SELECT session_id,member_id,revoked_at IS NOT NULL FROM spine.member_sessions "
+-                                     "WHERE tenant_id=%s", (tenant,)).fetchall()
+-            actual_sessions = {str(s[0]): {'member_id': str(s[1]), 'revoked': s[2]} for s in sessions}
+-            assert set(actual_sessions) == {o['session_id'] for o in logins}
+-            for identity in logins:
+-                assert actual_sessions[identity['session_id']]['member_id'] == identity['member_id']
+-            assert actual_sessions[logout[0]['session_id']]['revoked'] is True, 'Logout must commit durable revocation'
+-            assert sum(s['revoked'] for s in actual_sessions.values()) == 1
+-            record['database'] = {'receipts': actual, 'receipt_count': count, 'sessions': actual_sessions}
++            record['database'] = verify(admin, fixture, observations)
+         record['successful'] = True
+     except BaseException:
+         record['errors'] += 1
+@@ -272,15 +232,15 @@
+     output = HERE / args.run
+     output.mkdir(exist_ok=False)
+     (output / "inputs.json").write_text(json.dumps(manifest, indent=2) + "\n")
+-    name = f"spine-member-http-pg-{args.worker}"
+-    label = "member-http-" + str(uuid4())
++    name = f"spine-member-record-http-pg-{args.worker}"
++    label = "member-record-http-" + str(uuid4())
+     port = 5501 + args.worker
+     started = time.monotonic()
+     deadline = started + 210
+     may_own = False
+     record = {"worker": args.worker, "container": name, "label": label, "image": IMAGE,
+               "suite": args.suite, "successful": False,
+-              "schema": "Historical130 source fixture + member prospective SQL + fixture grants + insert-time test witness; not current migrations",
++              "schema": "Assembled historical130 plus member/role/witness/read-grants/audit-fault fixtures (135 SQL inputs); not current migrations or notice producers",
+               "database_binding": "127.0.0.1:" + str(port), "public_http_listener": False,
+               "loopback_http_listener": True}
+ 
+@@ -325,7 +285,7 @@
+         record["applied_sql"] = applied
+         admin = f"postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3"
+         app = f"postgresql://member_report_candidate:test@127.0.0.1:{port}/postgres?connect_timeout=3"
+-        child_env = {"PATH": os.environ.get("PATH", ""), "LANG": "en_US.UTF-8",
++        child_env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8",
+                      "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "PYTHONUNBUFFERED": "1",
+                      "MEMBER_REPORT_ADMIN_DSN": admin, "MEMBER_REPORT_APP_DSN": app,
+                      "SPINE_DATABASE_URL": app, "SPINE_SESSION_SECRET": "fictional-session-key-only"}
+@@ -368,7 +328,7 @@
+         if not unchanged(Path(__file__), manifest["harness_sha256"]):
+             drift.append("run.py")
+         if not unchanged(MANIFEST, manifest_hash):
+-            drift.append("focus-v3-runtime-sources.json")
++            drift.append("runtime-sources.json")
+         for key, entry in manifest['external_inputs'].items():
+             if not unchanged(Path(entry['path']), entry['sha256']):
+                 drift.append('external:' + key)
+@@ -401,6 +361,12 @@
+     args = parser.parse_args()
+     if not 4000 <= args.worker <= 5000 or not args.run.isascii() or not args.run.isalnum():
+         raise SystemExit("A root-assigned worker and simple run name are required")
++    if not args.child:
++        # Make ordinary TERM/INT interruption enter the owned-parent cleanup.
++        def interrupted(signum, frame):
++            raise KeyboardInterrupt('Parent interrupted by signal ' + str(signum))
++        signal.signal(signal.SIGTERM, interrupted)
++        signal.signal(signal.SIGINT, interrupted)
+     return child(args) if args.child else parent(args)
+ 
+ 

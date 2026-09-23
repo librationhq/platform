@@ -1,0 +1,975 @@
+--- packages/spine/understand/client.py
++++ exchange/inference-transport-observations-2026-09-19/candidate02/client.py
+@@ -80,6 +80,7 @@
+ import http.client
+ import json
+ from collections import namedtuple
++from dataclasses import dataclass, replace
+ import socket
+ import threading
+ import time
+@@ -128,143 +129,487 @@
+ ABORT_CAUSES = frozenset({"first_progress", "hard_timeout", "refusal"})
+ 
+ 
++# These bounds protect the parser; they are not model acceptance criteria.
++MAX_IDENTITY_OBSERVATIONS = 32
++MAX_IDENTITY_BYTES = 256
++MAX_USAGE_TOKENS = (1 << 63) - 1
++ERROR_CODES = frozenset({
++    "api_error", "authentication_error", "billing_error", "invalid_request_error",
++    "not_found_error", "overloaded_error", "permission_error", "rate_limit_error",
++    "request_too_large", "server_error", "other_provider_error",
++    "oversized_frame", "oversized_stream", "identity_limit", "invalid_frame",
++    "connect_timeout", "socket_error", "http_protocol_error", "request_encoding",
++    "callback_error", "assembly_error", "unsupported_fallback", "watchdog_cleanup",
++})
++
++EXIT_CODES = frozenset({"complete", "http_error", "provider_error", "truncated",
++    "first_progress", "hard_timeout", "transport_error", "observation_limit", "invalid_frame"})
++IDENTITY_SOURCES = frozenset({"anthropic_message_start", "anthropic_fallback_from",
++    "anthropic_fallback_to", "anthropic_fallback_iteration", "openai_chunk"})
++REFUSAL_SIGNALS = frozenset({"anthropic_stop_reason_refusal", "openai_content_filter",
++                            "openai_delta_refusal"})
++
++
++def _integer(value, field, *, maximum=MAX_USAGE_TOKENS, minimum=0):
++    if type(value) is not int or not minimum <= value <= maximum:
++        raise ValueError(field + ": invalid integer")
++
++
++def _closed_tuple(value, field, allowed):
++    if type(value) is not tuple or any(type(v) is not str or v not in allowed for v in value) or \
++            tuple(sorted(set(value))) != value:
++        raise ValueError(field + ": invalid tuple")
++
++
++@dataclass(frozen=True, slots=True, repr=False)
++class IdentityObservation:
++    """EPHEMERAL wire values: bounded strings are not privacy-cleared metadata."""
++    kind: str
++    source: str
++    value: str
++    count: int
++    first_frame: int
++    last_frame: int
++
++    def __post_init__(self):
++        if type(self.kind) is not str or self.kind not in {"model", "system_fingerprint"}:
++            raise ValueError("identity.kind: invalid code")
++        if type(self.source) is not str or self.source not in IDENTITY_SOURCES:
++            raise ValueError("identity.source: invalid code")
++        try:
++            valid = type(self.value) is str and 0 < len(self.value.encode("utf-8")) <= MAX_IDENTITY_BYTES
++        except UnicodeError:
++            valid = False
++        if not valid:
++            raise ValueError("identity.value: invalid string")
++        for field in ("count", "first_frame", "last_frame"):
++            _integer(getattr(self, field), "identity." + field, minimum=1)
++        if self.last_frame < self.first_frame:
++            raise ValueError("identity.frames: invalid order")
++
++
++@dataclass(frozen=True, slots=True, repr=False)
++class ObservationFacts:
++    """Closed, content-free facts, not qualification or persistence authority."""
++    protocol: str
++    frame_count: int
++    stream_bytes: int
++    terminal_seen: bool
++    http_status: int | None
++    exit_code: str
++    error_code: str | None
++    identity_count: int
++    empty_identity_count: int
++    invalid_identity_count: int
++    identity_overflow: bool
++    conflicting_identity_kinds: tuple[str, ...]
++    refusal_signals: tuple[str, ...]
++    tokens_in: int | None
++    tokens_out: int | None
++    invalid_usage_fields: tuple[str, ...]
++    overflow_usage_fields: tuple[str, ...]
++    answer_chars: int
++    cleanup_error_code: str | None = None
++
++    def __post_init__(self):
++        if type(self.protocol) is not str or self.protocol not in {"anthropic", "openai_compat", "unknown"}:
++            raise ValueError("facts.protocol: invalid code")
++        if type(self.exit_code) is not str or self.exit_code not in EXIT_CODES:
++            raise ValueError("facts.exit_code: invalid code")
++        if self.error_code is not None and (type(self.error_code) is not str or self.error_code not in ERROR_CODES):
++            raise ValueError("facts.error_code: invalid code")
++        if self.cleanup_error_code is not None and (type(self.cleanup_error_code) is not str or self.cleanup_error_code != "watchdog_cleanup"):
++            raise ValueError("facts.cleanup_error_code: invalid code")
++        for field in ("frame_count", "stream_bytes", "empty_identity_count", "invalid_identity_count", "answer_chars"):
++            _integer(getattr(self, field), "facts." + field)
++        _integer(self.identity_count, "facts.identity_count", maximum=MAX_IDENTITY_OBSERVATIONS)
++        for field in ("tokens_in", "tokens_out"):
++            if getattr(self, field) is not None:
++                _integer(getattr(self, field), "facts." + field)
++        if self.http_status is not None:
++            _integer(self.http_status, "facts.http_status", minimum=100, maximum=999)
++        if type(self.terminal_seen) is not bool or type(self.identity_overflow) is not bool:
++            raise ValueError("facts.flags: invalid boolean")
++        _closed_tuple(self.conflicting_identity_kinds, "facts.conflicts", {"model", "system_fingerprint"})
++        _closed_tuple(self.refusal_signals, "facts.refusals", REFUSAL_SIGNALS)
++        _closed_tuple(self.invalid_usage_fields, "facts.invalid_usage", {"tokens_in", "tokens_out"})
++        _closed_tuple(self.overflow_usage_fields, "facts.overflow_usage", {"tokens_in", "tokens_out"})
++
++
++@dataclass(frozen=True, slots=True, repr=False)
++class WireObservation:
++    facts: ObservationFacts
++    identities: tuple[IdentityObservation, ...]
++
++    def __post_init__(self):
++        if type(self.facts) is not ObservationFacts or type(self.identities) is not tuple or \
++                any(type(v) is not IdentityObservation for v in self.identities):
++            raise ValueError("observation: invalid nested types")
++        if len(self.identities) != self.facts.identity_count or len(self.identities) > MAX_IDENTITY_OBSERVATIONS:
++            raise ValueError("observation.identities: inconsistent count")
++        keys = tuple((v.kind, v.source, v.value) for v in self.identities)
++        if len(set(keys)) != len(keys) or any(v.last_frame > self.facts.frame_count for v in self.identities):
++            raise ValueError("observation.identities: inconsistent frames")
++        conflicts = tuple(kind for kind in ("model", "system_fingerprint")
++                          if len({v.value for v in self.identities if v.kind == kind}) > 1)
++        if conflicts != self.facts.conflicting_identity_kinds:
++            raise ValueError("observation.identities: inconsistent conflicts")
++
++
++def observed_model(observation: WireObservation) -> str | None:
++    """Legacy echo only, never proof of identity, currentness or qualification."""
++    facts = observation.facts
++    if facts.invalid_identity_count or facts.identity_overflow or \
++            "model" in facts.conflicting_identity_kinds:
++        return None
++    values = {item.value for item in observation.identities if item.kind == "model"}
++    return next(iter(values)) if len(values) == 1 else None
++
++
+ class CallAborted(Exception):
+-    """We ended the call. Carries WHICH budget ran out.
+-
+-    A distinct type because the runner must be able to tell "we stopped
+-    it" from "the provider failed" — sealing the wrong one into an
+-    immutable `ai_runs` row is the lie class this slice keeps finding.
++    def __init__(self, cause: str, *, observation: WireObservation | None = None):
++        if cause not in ABORT_CAUSES:
++            raise ValueError("unmodelled abort cause")
++        super().__init__(cause)
++        self.cause = cause
++        self.observation = observation
++
++
++class ProviderHTTPError(RuntimeError):
++    """HTTP failure is distinct from a documented safety refusal."""
++    def __init__(self, status: int, *, observation: WireObservation | None = None):
++        super().__init__("provider_http_error")
++        self.status = status
++        self.observation = observation
++
++
++class ProviderStreamError(RuntimeError):
++    """Fixed code plus frozen facts; no provider prose or raw event payload."""
++    def __init__(self, kind: str, message: str = "", *,
++                 observation: WireObservation | None = None):
++        self.kind = kind if isinstance(kind, str) and kind in ERROR_CODES else "other_provider_error"
++        self.observation = observation
++        super().__init__(self.kind)
++
++
++class StreamTruncated(RuntimeError):
++    def __init__(self, message: str = "", *,
++                 observation: WireObservation | None = None):
++        super().__init__("stream_truncated")
++        self.observation = observation
++
++
++class _WireObject(dict):
++    """Ephemeral parser node retaining duplicate pairs only for safety markers."""
++    def __init__(self, pairs):
++        super().__init__(pairs)
++        self.pairs = tuple(pairs)
++
++
++def _wire_values(obj, key):
++    if isinstance(obj, _WireObject):
++        return tuple(value for name, value in obj.pairs if name == key)
++    return ()
++
++
++def _ambiguous_refusals(obj, protocol):
++    """Presence of a documented marker survives rejection of ambiguous JSON.
++
++    No ambiguous identity, usage or output becomes accepted data. Paths stay
++    protocol-specific; an arbitrary occurrence of a word is never a refusal.
+     """
+-
+-    def __init__(self, cause: str):
+-        super().__init__(cause)
+-        # THE SET LIVES IN ONE PLACE. Three files stated three
+-        # different allowed sets (this comment: 2 · `_ABORT_CAUSES`: 3 ·
+-        # `contracts.Abstained`: 8), and a door measured what the
+-        # runner's clamp then did with the difference: `invalid_output`
+-        # and `low_confidence` — excluded BY NAME from §5.1a(iv)'s
+-        # outage set because "the model answered, just badly" — were
+-        # silently converted to `transport_error` and FLOORED into the
+-        # protected lane.
+-        if cause not in ABORT_CAUSES:
+-            raise ValueError(f"unmodelled abort cause {cause!r}")
+-        self.cause = cause
+-
+-
+-class ProviderHTTPError(RuntimeError):
+-    """The provider answered with a status, and it was a refusal."""
+-
+-
+-class ProviderStreamError(RuntimeError):
+-    """The provider reported a failure IN BAND and kept the socket warm.
+-
+-    A documented mid-stream `error` frame — a 529 `overloaded_error`, an
+-    `api_error` — is the provider saying "this answer is not coming".
+-    Before this it was neither terminal nor progress, so a provider that
+-    did not hang up afterwards rode the full 30s cap and the row said
+-    `hard_timeout` with the payload nowhere: the wrong cause AND the
+-    lost reason, on the one class of failure a retry policy would most
+-    want to read. `kind` carries the vendor's own error type.
++    markers = set()
++    if protocol == "anthropic":
++        for kind in _wire_values(obj, "type"):
++            if kind == "message_delta":
++                for delta in _wire_values(obj, "delta"):
++                    if any(v == "refusal" for v in _wire_values(delta, "stop_reason")):
++                        markers.add("anthropic_stop_reason_refusal")
++            if kind == "message_start":
++                for message in _wire_values(obj, "message"):
++                    if any(v == "refusal" for v in _wire_values(message, "stop_reason")):
++                        markers.add("anthropic_stop_reason_refusal")
++    elif protocol == "openai_compat":
++        for choices in _wire_values(obj, "choices"):
++            if not isinstance(choices, list):
++                continue
++            for choice in choices:
++                if any(v == "content_filter" for v in _wire_values(choice, "finish_reason")):
++                    markers.add("openai_content_filter")
++                for delta in _wire_values(choice, "delta"):
++                    if any(isinstance(v, str) and v for v in _wire_values(delta, "refusal")):
++                        markers.add("openai_delta_refusal")
++    return markers
++
++
++class _Observer:
++    """One call-owned accumulator, frozen once for each actual exit.
++
++    Only protocol-defined locations are read. No answer/refusal/error prose,
++    request IDs or arbitrary vendor type strings enter the facts projection.
++    Usage is cumulative: keep each last valid field independently; malformed
++    later values remain explicit and cannot erase a measured count.
+     """
+-
+-    def __init__(self, kind: str, message: str):
+-        super().__init__(f"{kind}: {message}")
+-        self.kind = kind
+-
+-
+-class StreamTruncated(RuntimeError):
+-    """The stream ended before the provider said it was done.
+-
+-    Carries the frames it did receive: a documented mid-stream `error`
+-    event (`overloaded_error`, a 529) arrives IN BAND and ends the
+-    stream without a terminal frame, and discarding the payload threw
+-    away the one thing that said which failure it was — the exact
+-    flattening `ProviderHTTPError` exists to refuse out of band.
++    def __init__(self, protocol: str):
++        self.protocol = protocol
++        self.frame_count = self.stream_bytes = self.answer_chars = 0
++        self.http_status = None
++        self.terminal_seen = False
++        self.empty = self.invalid = 0
++        self.overflow = False
++        self.identities = {}
++        self.refusals = set()
++        self.tokens_in = self.tokens_out = None
++        self.invalid_usage = set()
++        self.overflow_usage = set()
++        self.unsupported_fallback = False
++
++    def _identity(self, obj, key, kind, source):
++        if key not in obj:
++            return
++        value = obj[key]
++        if value is None or value == "":
++            self.empty += 1
++            return
++        if not isinstance(value, str):
++            self.invalid += 1
++            return
++        try:
++            length = len(value.encode("utf-8"))
++        except UnicodeError:
++            self.invalid += 1
++            return
++        if length > MAX_IDENTITY_BYTES:
++            self.invalid += 1
++            self.overflow = True
++            return
++        key = kind, source, value
++        previous = self.identities.get(key)
++        if previous is not None:
++            count, first, _ = previous
++            self.identities[key] = count + 1, first, self.frame_count
++        elif len(self.identities) < MAX_IDENTITY_OBSERVATIONS:
++            self.identities[key] = 1, self.frame_count, self.frame_count
++        else:
++            self.overflow = True
++
++    def _usage(self, usage, in_key, out_key):
++        if usage is None:
++            return
++        if not isinstance(usage, dict):
++            self.invalid_usage.update(("tokens_in", "tokens_out"))
++            return
++        for key, field in ((in_key, "tokens_in"), (out_key, "tokens_out")):
++            if key not in usage:
++                continue
++            value = usage[key]
++            if type(value) is not int or value < 0:
++                self.invalid_usage.add(field)
++            elif value > MAX_USAGE_TOKENS:
++                self.overflow_usage.add(field)
++            else:
++                setattr(self, field, value)
++
++    def observe(self, raw: str):
++        self.frame_count += 1
++        if self.protocol == "openai_compat" and raw.strip() == "[DONE]":
++            self.terminal_seen = True
++            return
++        duplicate = False
++        def object_pairs(pairs):
++            nonlocal duplicate
++            value = _WireObject(pairs)
++            duplicate |= len(value) != len(pairs)
++            return value
++        try:
++            obj = json.loads(raw, object_pairs_hook=object_pairs)
++        except (ValueError, RecursionError):
++            if self.protocol in {"anthropic", "openai_compat"}:
++                raise ProviderStreamError("invalid_frame", observation=
++                    self.freeze("invalid_frame", "invalid_frame")) from None
++            return
++        if not isinstance(obj, dict):
++            if self.protocol in {"anthropic", "openai_compat"}:
++                raise ProviderStreamError("invalid_frame", observation=
++                    self.freeze("invalid_frame", "invalid_frame"))
++            return
++        if duplicate and self.protocol in {"anthropic", "openai_compat"}:
++            self.refusals.update(_ambiguous_refusals(obj, self.protocol))
++            raise ProviderStreamError("invalid_frame", observation=
++                self.freeze("invalid_frame", "invalid_frame"))
++        if self.protocol == "anthropic":
++            kind = obj.get("type")
++            message = obj.get("message")
++            if kind == "message_start" and isinstance(message, dict):
++                self._identity(message, "model", "model", "anthropic_message_start")
++                self._usage(message.get("usage"), "input_tokens", "output_tokens")
++                if message.get("stop_reason") == "refusal":
++                    self.refusals.add("anthropic_stop_reason_refusal")
++            delta = obj.get("delta")
++            if kind == "message_delta":
++                if isinstance(delta, dict) and delta.get("stop_reason") == "refusal":
++                    self.refusals.add("anthropic_stop_reason_refusal")
++                usage = obj.get("usage")
++                self._usage(usage, "input_tokens", "output_tokens")
++                iterations = usage.get("iterations") if isinstance(usage, dict) else None
++                if isinstance(iterations, list):
++                    for iteration in iterations:
++                        if isinstance(iteration, dict) and iteration.get("type") == "fallback_message":
++                            self.unsupported_fallback = True
++                            self._identity(iteration, "model", "model", "anthropic_fallback_iteration")
++            block = obj.get("content_block")
++            if kind == "content_block_start" and isinstance(block, dict) and block.get("type") == "fallback":
++                self.unsupported_fallback = True
++                for side in ("from", "to"):
++                    part = block.get(side)
++                    if isinstance(part, dict):
++                        self._identity(part, "model", "model", "anthropic_fallback_" + side)
++            if kind == "content_block_delta" and isinstance(delta, dict) and delta.get("type") == "text_delta":
++                piece = delta.get("text")
++                if isinstance(piece, str):
++                    self.answer_chars += len(piece)
++            self.terminal_seen |= kind == "message_stop"
++        elif self.protocol == "openai_compat":
++            self._identity(obj, "model", "model", "openai_chunk")
++            self._identity(obj, "system_fingerprint", "system_fingerprint", "openai_chunk")
++            choices = obj.get("choices")
++            choices = choices if isinstance(choices, list) else []
++            for i, choice in enumerate(choices):
++                if not isinstance(choice, dict):
++                    continue
++                if choice.get("finish_reason") == "content_filter":
++                    self.refusals.add("openai_content_filter")
++                delta = choice.get("delta")
++                if isinstance(delta, dict):
++                    refusal = delta.get("refusal")
++                    if isinstance(refusal, str) and refusal:
++                        self.refusals.add("openai_delta_refusal")
++                    piece = delta.get("content")
++                    if i == 0 and isinstance(piece, str):
++                        self.answer_chars += len(piece)
++                if i == 0:
++                    self._usage(choice.get("usage"), "prompt_tokens", "completion_tokens")
++            self._usage(obj.get("usage"), "prompt_tokens", "completion_tokens")
++
++    def freeze(self, exit_code: str, error_code: str | None = None) -> WireObservation:
++        identities = tuple(IdentityObservation(*key, *counts)
++                           for key, counts in self.identities.items())
++        conflicts = tuple(kind for kind in ("model", "system_fingerprint")
++                          if len({i.value for i in identities if i.kind == kind}) > 1)
++        return WireObservation(ObservationFacts(
++            self.protocol, self.frame_count, self.stream_bytes, self.terminal_seen,
++            self.http_status, exit_code, error_code, len(identities), self.empty,
++            self.invalid, self.overflow, conflicts, tuple(sorted(self.refusals)),
++            self.tokens_in, self.tokens_out, tuple(sorted(self.invalid_usage)),
++            tuple(sorted(self.overflow_usage)), self.answer_chars), identities)
++
++
++def observe_events(events, *, protocol: str) -> WireObservation:
++    """Private-assembler compatibility projection using the same observer.
++
++    This has no request or transport identity and grants no authority. Actual
++    calls use the live transport's frozen observation, not this reconstruction.
+     """
+-
+-    def __init__(self, message: str, events: list[str] | None = None):
+-        super().__init__(message)
+-        self.events = events or []
++    observer = _Observer(protocol)
++    for event in events:
++        observer.observe(event)
++        if observer.overflow:
++            break
++    return observer.freeze("complete")
+ 
+ 
+ class _Watchdog:
+-    """Enforces both deadlines against ELAPSED time, and aborts for real.
+-
+-    Its own object, not an inline timer, because `first_progress` stops
+-    mattering the moment a first token arrives and the deadline it
+-    enforces has to change at that instant — a one-shot timer armed at
+-    call time would either abort a healthy long stream or never fire.
++    """Deadline, progress and terminal ordering share one synchronization lock.
++
++    A late progress frame cannot renew an elapsed window. A terminal selection
++    stops the watchdog before its caller publishes success; the thread is joined
++    with a bounded wait. This orders local observations, not remote execution.
+     """
+-
+     def __init__(self, sock, first_progress: float, hard_timeout: float,
+                  clock=time.monotonic, started: float | None = None):
+         self._sock = sock
+         self._clock = clock
+-        # `started` is passed in so the budget COVERS THE CONNECT. Taking
+-        # it here started the clock after the handshake, which is the
+-        # window a door measured running unguarded.
+         self._started = clock() if started is None else started
+         self._first_progress = first_progress
+         self._hard_timeout = hard_timeout
+-        self._progressed = False
+         self._last_progress = self._started
+         self._lock = threading.Lock()
+         self.cause: str | None = None
+         self._stop = threading.Event()
+         self._thread = threading.Thread(target=self._watch, daemon=True,
+                                         name="u-client-watchdog")
++        self._thread_started = False
+ 
+     def start(self) -> None:
+         self._thread.start()
+-
+-    def progressed(self) -> None:
+-        """Reset the liveness window. NOT a one-shot flag.
+-
+-        A door named the real defect: the budget was doing two jobs. As
+-        a one-shot, the first frame bought the whole hard timeout — so a
+-        provider that said `message_start` and then pinged forever rode
+-        30s. As a RESETTING window it does the job §5.1 actually
+-        describes: the provider must keep streaming something real, and
+-        the hard timeout remains the total cap. Silent or ping-only
+-        still dies at the budget; a legitimately slow answer that keeps
+-        emitting documented frames does not.
+-        """
++        self._thread_started = True
++
++    def _deadline_locked(self):
++        hard = self._started + self._hard_timeout
++        live = self._last_progress + self._first_progress
++        return (live, "first_progress") if live < hard else (hard, "hard_timeout")
++
++    def _expire_locked(self):
++        deadline, cause = self._deadline_locked()
++        if not self._stop.is_set() and self._clock() >= deadline:
++            self.cause = cause
++            self._stop.set()
++        return deadline
++
++    def _shutdown(self):
++        try:
++            self._sock.shutdown(socket.SHUT_RDWR)
++        except OSError:
++            pass
++
++    def check(self):
+         with self._lock:
+-            self._progressed = True
+-            self._last_progress = self._clock()
+-
+-    def _deadline(self) -> tuple[float, str]:
++            self._expire_locked()
++            cause = self.cause
++        if cause is not None:
++            self._shutdown()
++        return cause
++
++    def progressed(self):
+         with self._lock:
+-            hard = self._started + self._hard_timeout
+-            live = self._last_progress + self._first_progress
+-            # The TOTAL cap always wins; within it, the provider must
+-            # keep proving it is alive.
+-            if live < hard:
+-                return live, "first_progress"
+-            return hard, "hard_timeout"
+-
+-    def _watch(self) -> None:
+-        while not self._stop.is_set():
+-            deadline, cause = self._deadline()
+-            remaining = deadline - self._clock()
+-            if remaining <= 0:
+-                self.cause = cause
+-                # SHUTDOWN, not close: this is what makes the blocked
+-                # recv in the calling thread RAISE. Closing alone can
+-                # leave it parked on a file descriptor nobody will
+-                # feed.
+-                try:
+-                    self._sock.shutdown(socket.SHUT_RDWR)
+-                except OSError:
+-                    pass                    # already gone; nothing owed
++            self._expire_locked()
++            if not self._stop.is_set():
++                self._last_progress = self._clock()
++            cause = self.cause
++        if cause is not None:
++            self._shutdown()
++        return cause
++
++    def complete(self):
++        with self._lock:
++            self._expire_locked()
++            self._stop.set()
++            cause = self.cause
++        if cause is not None:
++            self._shutdown()
++        self._thread.join(timeout=0.25)
++        return cause, not self._thread.is_alive()
++
++    def _watch(self):
++        while True:
++            with self._lock:
++                deadline = self._expire_locked()
++                stopped = self._stop.is_set()
++                cause = self.cause
++                remaining = deadline - self._clock()
++            if cause is not None:
++                self._shutdown()
++            if stopped:
+                 return
+-            # Re-check often enough that a first token arriving late in
+-            # the first-progress window still moves the deadline before
+-            # the old one fires.
+-            self._stop.wait(min(remaining, 0.05))
+-
+-    def cancel(self) -> None:
+-        self._stop.set()
++            self._stop.wait(min(max(remaining, 0), 0.05))
++
++    def cancel(self) -> bool:
++        with self._lock:
++            self._stop.set()
++        if self._thread_started:
++            self._thread.join(timeout=0.25)
++            return not self._thread.is_alive()
++        return True
+ 
+ 
+ def anthropic_is_progress(data: str) -> bool:
+@@ -373,7 +718,9 @@
+         # and rode the full cap.
+         err = frame.get("error")
+         err = err if isinstance(err, dict) else {}
+-        return (str(err.get("type", "error")), str(err.get("message", "")))
++        kind = err.get("type")
++        return (kind if isinstance(kind, str) and kind in ERROR_CODES
++                else "other_provider_error", "")
+     except (ValueError, AttributeError):
+         return None
+ 
+@@ -414,7 +761,8 @@
+         return False
+     if isinstance(frame.get("usage"), dict):
+         return True
+-    for choice in frame.get("choices") or []:
++    choices = frame.get("choices")
++    for choice in choices if isinstance(choices, list) else []:
+         if not isinstance(choice, dict):
+             continue
+         if isinstance(choice.get("usage"), dict):
+@@ -427,6 +775,8 @@
+         if isinstance(delta.get("reasoning_content"), str) \
+                 and delta["reasoning_content"]:
+             return True
++        if isinstance(delta.get("refusal"), str) and delta["refusal"]:
++            return True
+         if delta.get("tool_calls"):
+             return True
+     return False
+@@ -445,37 +795,19 @@
+ 
+ 
+ def openai_error_of(data: str):
+-    """`(kind, message)` when the frame IS the provider reporting failure.
+-
+-    Two shapes: a top-level `error` object (the HTTP-error envelope some
+-    OpenAI-compatible hosts also emit mid-stream — under-documented, so
+-    checked on every frame; the cost is one key lookup, the cost of not
+-    checking is a silent truncation), and `finish_reason ==
+-    "content_filter"` — an in-band policy refusal that must never read
+-    as a completion. `finish_reason == "length"` is NOT an error here:
+-    the stream still ends with `[DONE]` and the truncation is the
+-    FACTORY's concern (broken JSON must fail validation there), not the
+-    transport's.
+-    """
++    """A genuine error envelope; safety signals are observed separately."""
+     try:
+         frame = json.loads(data)
+         if not isinstance(frame, dict):
+             return None
+         err = frame.get("error")
+         if err:
+-            # TRUTHY, not key-presence: `"error": null` on a healthy
+-            # chunk must not fabricate a failure, and a REAL error must
+-            # be caught whatever `object` the frame carries — both
+-            # directions door-measured on this build.
+             err = err if isinstance(err, dict) else {}
+-            return (str(err.get("type", "error")), str(err.get("message", "")))
+-        for choice in frame.get("choices") or []:
+-            if isinstance(choice, dict) and \
+-                    choice.get("finish_reason") == "content_filter":
+-                return ("content_filter",
+-                        "the provider filtered the completion")
++            kind = err.get("type")
++            return (kind if isinstance(kind, str) and kind in ERROR_CODES
++                    else "other_provider_error", "")
+         return None
+-    except (ValueError, AttributeError):
++    except (ValueError, RecursionError):
+         return None
+ 
+ 
+@@ -496,8 +828,8 @@
+ #: `tokens_in`/`tokens_out` — left unthreaded, that breaker sums zeros
+ #: forever and a real month never trips it.
+ CallResult = namedtuple("CallResult",
+-                        "output tokens_in tokens_out model_served",
+-                        defaults=(None,))
++                        "output tokens_in tokens_out model_served observation",
++                        defaults=(None, None))
+ #: `model_served` is Q-40's enforcement input (card-6 ruling: a router
+ #: acceptance criterion): the model the PROVIDER says served the call —
+ #: message_start's echo on Anthropic, the per-chunk `model` field on
+@@ -510,169 +842,143 @@
+                 body: dict, on_progress, first_progress_seconds: float,
+                 hard_timeout_seconds: float, adapter: Adapter,
+                 tls: bool = False) -> dict:
+-    """POST a streaming request; return the assembled JSON payload.
+-
+-    `on_progress` is called on EVERY progress-classified event (per-frame
+-    since 2026-08-20 — the first live wire proved the runner's window
+-    re-arms on it; it was once-only before, and the first streamed event is
+-    what makes §5.1's first-progress budget a statement about the
+-    PROVIDER rather than about total latency.
++    """One POST, no implicit reconnect; retain facts on every call exit.
++
++    Successful raw events are ephemeral assembly input. Exceptions carry only
++    frozen observations (wire identities remain ephemeral untrusted values).
++    Refusal markers do not stop final usage from arriving before the terminal.
+     """
+-    cls = http.client.HTTPSConnection if tls else http.client.HTTPConnection
++    protocol = ("anthropic" if adapter is ANTHROPIC else
++                "openai_compat" if adapter is OPENAI_COMPAT else "unknown")
++    observer = _Observer(protocol)
++    conn = dog = None
++    chunks: list[str] = []
++    error_code = "request_encoding"
++    terminal_error = None
+     started = time.monotonic()
+-    conn = cls(host, port,
+-               timeout=_socket_timeout(first_progress_seconds,
+-                                       hard_timeout_seconds))
+-    dog = None
+-    chunks: list[str] = []
+     try:
+-        # The connect is bounded by the SOCKET timeout, which is now at
+-        # most the first-progress budget; everything after it is bounded
+-        # by the watchdog, whose clock started before the connect.
++        # Capture caller-owned mutable request values before connect/any I/O.
++        request_bytes = json.dumps(body).encode("utf-8")
++        request_headers = {**headers, "accept": "text/event-stream"}
++        cls = http.client.HTTPSConnection if tls else http.client.HTTPConnection
++        deadline = started + min(first_progress_seconds, hard_timeout_seconds)
++        remaining = deadline - time.monotonic()
++        if remaining <= 0:
++            cause = "first_progress" if first_progress_seconds < hard_timeout_seconds else "hard_timeout"
++            raise CallAborted(cause, observation=observer.freeze(cause))
++        conn = cls(host, port, timeout=min(remaining, _socket_timeout(
++            first_progress_seconds, hard_timeout_seconds)))
++        error_code = "socket_error"
+         conn.connect()
+-        # THE READ PHASE GETS A GENEROUS SOCKET TIMEOUT, and that is not
+-        # a retreat — it is what makes the watchdog the only deadline.
+-        # A buffered socket reader CANNOT BE RESUMED after a timeout
+-        # ("cannot read from timed out object"), so a socket timeout
+-        # shorter than a legitimate inter-token gap does not poll, it
+-        # DESTROYS the stream. The budget therefore bounds the CONNECT
+-        # (above, where nothing else can) and the watchdog bounds
+-        # everything after it (where it can act on elapsed time whatever
+-        # the stream is dribbling).
+-        # CLAMPED, like its sibling. `hard = -5.0` gave
+-        # `settimeout(0.0)` — a NON-BLOCKING socket, every recv raising
+-        # `BlockingIOError` — and anything lower raised `ValueError`.
++        conn.auto_open = 0  # http.client.send refuses a second implicit connect
+         conn.sock.settimeout(max(0.05, hard_timeout_seconds) + 5.0)
+         dog = _Watchdog(conn.sock, first_progress_seconds,
+                         hard_timeout_seconds, started=started)
+         dog.start()
+-        conn.request("POST", path, body=json.dumps(body),
+-                     headers={**headers, "accept": "text/event-stream"})
++        cause = dog.check()
++        if cause is not None:
++            raise CallAborted(cause, observation=observer.freeze(cause))
++        conn.request("POST", path, body=request_bytes, headers=request_headers)
+         resp = conn.getresponse()
++        observer.http_status = resp.status
+         if resp.status >= 400:
+-            # A refusal the provider MADE, distinct from one we made.
+-            # Its own type so the sealed `detail` says more than
+-            # "RuntimeError" — 429, 401 and 529 want different responses
+-            # and flattening them is docketed.
+-            raise ProviderHTTPError(f"provider returned HTTP {resp.status}")
+-        total = 0
++            raise ProviderHTTPError(resp.status,
++                observation=observer.freeze("http_error"))
+         done = False
+         while True:
+-            # BOUNDED. `http.client` caps HEADER lines at 65 536 and the
+-            # body at none: a door fed one unterminated line and measured
+-            # RSS go from 20.9 MB to 4063.8 MB inside a 4.2s budget. At §5.1's
+-            # 30s backstop that is multi-gigabyte, and an OOM takes every
+-            # concurrent card with it.
+             line = resp.readline(MAX_FRAME_BYTES)
+             if not line:
+                 break
+-            # **THE LIMIT ARGUMENT IS NOT A BOUND, MEASURED.**
+-            # `readline(65536)` on a chunked `HTTPResponse` returned a
+-            # 130 851-byte line — it caps the underlying reads, not the
+-            # line. So the bound is enforced HERE, and an oversized
+-            # frame is a protocol violation rather than something to
+-            # accumulate: one unterminated line took RSS from 20.9 MB to
+-            # 4063.8 MB in 4.2s, and at the 30s cap that is
+-            # multi-gigabyte with every concurrent card going down too.
+-            if len(line) > MAX_FRAME_BYTES:
+-                raise ProviderStreamError(
+-                    "oversized_frame",
+-                    f"{len(line)} bytes in one frame, cap "
+-                    f"{MAX_FRAME_BYTES}")
+-            total += len(line)
+-            if total > MAX_STREAM_BYTES:
+-                raise ProviderStreamError(
+-                    "oversized_stream",
+-                    f"{total} bytes accumulated, cap {MAX_STREAM_BYTES}")
++            observer.stream_bytes += len(line)
++            if len(line) > MAX_FRAME_BYTES or (len(line) == MAX_FRAME_BYTES and not line.endswith(b"\n")):
++                raise ProviderStreamError("oversized_frame", observation=
++                    observer.freeze("observation_limit", "oversized_frame"))
++            if observer.stream_bytes > MAX_STREAM_BYTES:
++                raise ProviderStreamError("oversized_stream", observation=
++                    observer.freeze("observation_limit", "oversized_stream"))
+             line = line.strip()
+             if not line.startswith(b"data:"):
+                 continue
+-            data = line[5:].strip().decode("utf-8", "replace")
++            try:
++                data = line[5:].strip().decode("utf-8")
++            except UnicodeError:
++                raise ProviderStreamError("invalid_frame", observation=
++                    observer.freeze("invalid_frame", "invalid_frame")) from None
++            observer.observe(data)  # BEFORE errors/limits/terminal branching
++            failed = adapter.error_of(data)
++            if failed is not None:
++                kind = failed[0] if failed[0] in ERROR_CODES else "other_provider_error"
++                raise ProviderStreamError(kind, observation=
++                    observer.freeze("provider_error", kind))
++            if observer.overflow:
++                raise ProviderStreamError("identity_limit", observation=
++                    observer.freeze("observation_limit", "identity_limit"))
+             chunks.append(data)
+-            # THE PROVIDER SAYS WHAT COUNTS AS PROGRESS, TOO. This fired
+-            # on the first `data:` line whatever it was — the same guess
+-            # the sentinel was, one field over. `is_terminal` moved to
+-            # the adapter in the commit that found it; `on_progress` did
+-            # not, and a documented keep-alive then bought a stalled
+-            # provider 7.5x §5.1's budget while the row named the wrong
+-            # one.
+-            failure = adapter.error_of(data)
+-            if failure is not None:
+-                raise ProviderStreamError(*failure)
++            error_code = "callback_error"
+             if adapter.is_progress(data):
+-                # EVERY real frame resets the liveness window — AND
+-                # reports to the runner. The previous line here fired the
+-                # runner's callback "only on the FIRST, which is the
+-                # signal it actually wants" — a belief the FIRST LIVE
+-                # WIRE falsified (2026-08-20, the golden elevator on
+-                # kimi-k3-us): the runner's own liveness window
+-                # (`pipeline._wait_alive`, door-driven; its once-then-dies
+-                # witness's own docstring: "a cure that bounds the wait
+-                # without re-arming the window walks through the upper
+-                # bound alone") re-arms on this
+-                # callback, so a once-only callback made every honest
+-                # stream outliving first-progress+budget die as
+-                # `first_progress` one layer up. Loopback fakes finish in
+-                # milliseconds and could never see it. The two windows
+-                # now read the SAME liveness: per documented frame, here
+-                # and there.
+-                dog.progressed()
++                cause = dog.progressed()
++                if cause is not None:
++                    raise CallAborted(cause, observation=observer.freeze(cause))
+                 on_progress()
+-            # THE PROVIDER SAYS WHEN IT IS FINISHED. This module does
+-            # not get to guess, and guessing is exactly what `[DONE]`
+-            # was.
++            error_code = "socket_error"
+             if adapter.is_terminal(data):
++                observer.terminal_seen = True
+                 done = True
+                 break
+-        # DID WE END THIS? `shutdown(SHUT_RDWR)` makes the pending recv
+-        # return EOF — b"" — rather than raise, so the read loop above
+-        # exits NORMALLY on an abort and a truncated stream would be
+-        # returned as a complete answer. Red-first caught it here; in
+-        # production it would have sealed half a model's reply into an
+-        # immutable `ai_runs` row under a `step_completed` literal.
+-        if dog.cause is not None:
+-            raise CallAborted(dog.cause)
+-        # AND A STREAM THE PROVIDER TRUNCATED IS NOT AN ANSWER EITHER.
+-        # Red-first caught this for OUR abort; the provider hanging up
+-        # mid-stream is the commoner case and the identical harm — a
+-        # door sent headers-then-close and got `{'events': []}` with no
+-        # error, and half a stream indistinguishable from a whole one.
+-        # The runner turns this into an abstention, so the card still
+-        # reaches an operator: degraded to a good inbox, never silence.
++        cause, clean = dog.complete()
++        if cause is not None:
++            observation = observer.freeze(cause)
++            if not clean:
++                observation = replace(observation, facts=replace(
++                    observation.facts, cleanup_error_code="watchdog_cleanup"))
++            raise CallAborted(cause, observation=observation)
++        if not clean:
++            observation = observer.freeze("transport_error", "watchdog_cleanup")
++            raise ProviderStreamError("watchdog_cleanup", observation=replace(
++                observation, facts=replace(observation.facts,
++                    cleanup_error_code="watchdog_cleanup")))
+         if not done:
+-            raise StreamTruncated(
+-                f"stream ended after {len(chunks)} event(s) without the "
+-                "provider's terminal frame — a truncated answer is not a "
+-                "short one", events=chunks)
+-        return {"events": chunks}
+-    except (OSError, http.client.HTTPException) as exc:
+-        # The watchdog's shutdown surfaces here. Its cause is OURS and
+-        # must never be reported as the provider failing to answer.
+-        #
+-        # **AND `OSError` ALONE DID NOT CATCH IT.**
+-        # `http.client.IncompleteRead` subclasses `HTTPException`, so
+-        # when the shutdown lands MID-CHUNK — the normal state of a
+-        # continuously streaming provider — the translation never ran:
+-        # `transport_error` / "IncompleteRead" went into an immutable
+-        # row for OUR OWN deadline, floored the card into §5.1a(iv)'s
+-        # protected lane, and opened the breaker against a healthy
+-        # provider. Every abort fixture in the suite stopped at a clean
+-        # chunk boundary, so the one shape a real provider is usually in
+-        # had no witness.
++            raise StreamTruncated(observation=observer.freeze("truncated"))
++        if observer.unsupported_fallback:
++            raise ProviderStreamError("unsupported_fallback", observation=
++                observer.freeze("provider_error", "unsupported_fallback"))
++        return {"events": chunks, "observation": observer.freeze("complete")}
++    except (CallAborted, ProviderHTTPError, ProviderStreamError, StreamTruncated) as exc:
++        chunks.clear()
++        terminal_error = exc
++        if exc.observation is None:  # e.g. an unqualified legacy callback
++            exc.observation = observer.freeze("transport_error", "callback_error")
++        raise
++    except Exception as exc:
++        chunks.clear()
+         if dog is not None and dog.cause is not None:
+-            raise CallAborted(dog.cause) from exc
+-        # THE SECOND FACE OF THE SAME BUG. If the watchdog did NOT fire,
+-        # an incomplete chunked read means the PROVIDER hung up
+-        # mid-chunk — the commoner real hangup — and that is a
+-        # truncation, not a nameless transport error. Curing only the
+-        # our-abort half left this re-raising `IncompleteRead`, so the
+-        # row sealed the very `type(exc).__name__` the cure replaced.
+-        if isinstance(exc, http.client.IncompleteRead):
+-            raise StreamTruncated(
+-                f"stream ended after {len(chunks)} event(s): the provider "
+-                "hung up mid-frame", events=chunks) from exc
+-        raise
++            terminal_error = CallAborted(dog.cause, observation=observer.freeze(dog.cause))
++        elif isinstance(exc, http.client.IncompleteRead):
++            terminal_error = StreamTruncated(observation=observer.freeze("truncated"))
++        else:
++            if isinstance(exc, (TimeoutError, socket.timeout)) and dog is None:
++                error_code = "connect_timeout"
++            elif isinstance(exc, http.client.HTTPException):
++                error_code = "http_protocol_error"
++            terminal_error = ProviderStreamError(error_code, observation=
++                observer.freeze("transport_error", error_code))
++        raise terminal_error from None
+     finally:
+-        if dog is not None:
+-            dog.cancel()
+-        conn.close()
++        clean = True
++        try:
++            if dog is not None:
++                clean = dog.cancel()
++        finally:
++            if conn is not None:
++                conn.close()
++        if not clean:
++            chunks.clear()
++            if terminal_error is not None:
++                observation = terminal_error.observation
++                terminal_error.observation = replace(observation, facts=replace(
++                    observation.facts, cleanup_error_code="watchdog_cleanup"))
++            else:
++                observation = observer.freeze("transport_error", "watchdog_cleanup")
++                raise ProviderStreamError("watchdog_cleanup", observation=replace(
++                    observation, facts=replace(observation.facts,
++                        cleanup_error_code="watchdog_cleanup"))) from None

@@ -1,0 +1,395 @@
+{
+  "measured_at_utc": "2026-09-14T04:36:32.254594+00:00",
+  "population": "Eleven fictional response-metadata shapes through real provider factories with stream_call replaced. Not provider calls or qualification cases.",
+  "sources": {
+    "packages/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/understand/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/spine/understand/contracts.py": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+    "packages/spine/understand/runs.py": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+    "packages/spine/understand/client.py": "7affff7973b5058c1202f24e8faa259eb337a909f02fb91e5cdc823d499286f8",
+    "packages/spine/understand/provider.py": "655afe9a5720d628742cf849a1442ba014640a9b5f01bcbad86555768730b184",
+    "packages/spine/understand/router.py": "b0e3a43471dd4ac88c96effb76632e653620601887a7179755f1e7b82317361b",
+    "packages/spine/understand/pipeline.py": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4",
+    "packages/spine/worker.py": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+    "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+    "db/migrations/0108_the_seal_carries_the_model_that_answered.sql": "7c4fc29384280dcb6dcf25596a1148a9bee50ae690f62d38f1077a965a4f2da1",
+    "packages/spine/tests/test_living_loop.py": "89f0377c2d20bc0bd9ce2cf048998de19f72a3ff7d0101786c72c6619b198873"
+  },
+  "sources_unchanged": true,
+  "rows": [
+    {
+      "name": "matching_release_echo",
+      "protocol": "openai_compat",
+      "identity_fields_in_frames": [
+        "fictional-release-A"
+      ],
+      "model_requested": "fictional-release-A",
+      "model_served": "fictional-release-A",
+      "parsed_type": "U4Urgency",
+      "health_recorded_as_answered": true,
+      "recorded_step_literal_argument": "understand.step_completed",
+      "recorded_served_identity_argument": "fictional-release-A",
+      "recorded_step_event_identity_argument": "fictional-release-A",
+      "recorded_config_version_argument": "fictional-config-version",
+      "request_body_keys": [
+        "max_completion_tokens",
+        "messages",
+        "model",
+        "stream",
+        "stream_options"
+      ],
+      "mismatch_comparison_flag": false,
+      "explicitly_completed_event_payload": {
+        "steps_degraded": [],
+        "gated_at_u1": false,
+        "needs_operator": false,
+        "_actor": {
+          "type": "system_job",
+          "ref": "understand.pipeline"
+        }
+      }
+    },
+    {
+      "name": "different_release_echo",
+      "protocol": "openai_compat",
+      "identity_fields_in_frames": [
+        "fictional-release-B"
+      ],
+      "model_requested": "fictional-release-A",
+      "model_served": "fictional-release-B",
+      "parsed_type": "U4Urgency",
+      "health_recorded_as_answered": true,
+      "recorded_step_literal_argument": "understand.step_completed",
+      "recorded_served_identity_argument": "fictional-release-B",
+      "recorded_step_event_identity_argument": "fictional-release-B",
+      "recorded_config_version_argument": "fictional-config-version",
+      "request_body_keys": [
+        "max_completion_tokens",
+        "messages",
+        "model",
+        "stream",
+        "stream_options"
+      ],
+      "mismatch_comparison_flag": true,
+      "explicitly_completed_event_payload": {
+        "steps_degraded": [],
+        "gated_at_u1": false,
+        "needs_operator": false,
+        "_actor": {
+          "type": "system_job",
+          "ref": "understand.pipeline"
+        },
+        "model_served_mismatch": [
+          "u4"
+        ]
+      }
+    },
+    {
+      "name": "missing_identity",
+      "protocol": "openai_compat",
+      "identity_fields_in_frames": [
+        null
+      ],
+      "model_requested": "fictional-release-A",
+      "model_served": null,
+      "parsed_type": "U4Urgency",
+      "health_recorded_as_answered": true,
+      "recorded_step_literal_argument": "understand.step_completed",
+      "recorded_served_identity_argument": null,
+      "recorded_step_event_identity_argument": null,
+      "recorded_config_version_argument": "fictional-config-version",
+      "request_body_keys": [
+        "max_completion_tokens",
+        "messages",
+        "model",
+        "stream",
+        "stream_options"
+      ],
+      "mismatch_comparison_flag": false,
+      "explicitly_completed_event_payload": {
+        "steps_degraded": [],
+        "gated_at_u1": false,
+        "needs_operator": false,
+        "_actor": {
+          "type": "system_job",
+          "ref": "understand.pipeline"
+        }
+      }
+    },
+    {
+      "name": "empty_identity",
+      "protocol": "openai_compat",
+      "identity_fields_in_frames": [
+        ""
+      ],
+      "model_requested": "fictional-release-A",
+      "model_served": null,
+      "parsed_type": "U4Urgency",
+      "health_recorded_as_answered": true,
+      "recorded_step_literal_argument": "understand.step_completed",
+      "recorded_served_identity_argument": null,
+      "recorded_step_event_identity_argument": null,
+      "recorded_config_version_argument": "fictional-config-version",
+      "request_body_keys": [
+        "max_completion_tokens",
+        "messages",
+        "model",
+        "stream",
+        "stream_options"
+      ],
+      "mismatch_comparison_flag": false,
+      "explicitly_completed_event_payload": {
+        "steps_degraded": [],
+        "gated_at_u1": false,
+        "needs_operator": false,
+        "_actor": {
+          "type": "system_job",
+          "ref": "understand.pipeline"
+        }
+      }
+    },
+    {
+      "name": "whitespace_identity",
+      "protocol": "openai_compat",
+      "identity_fields_in_frames": [
+        "   "
+      ],
+      "model_requested": "fictional-release-A",
+      "model_served": "   ",
+      "parsed_type": "U4Urgency",
+      "health_recorded_as_answered": true,
+      "recorded_step_literal_argument": "understand.step_completed",
+      "recorded_served_identity_argument": "   ",
+      "recorded_step_event_identity_argument": "   ",
+      "recorded_config_version_argument": "fictional-config-version",
+      "request_body_keys": [
+        "max_completion_tokens",
+        "messages",
+        "model",
+        "stream",
+        "stream_options"
+      ],
+      "mismatch_comparison_flag": true,
+      "explicitly_completed_event_payload": {
+        "steps_degraded": [],
+        "gated_at_u1": false,
+        "needs_operator": false,
+        "_actor": {
+          "type": "system_job",
+          "ref": "understand.pipeline"
+        },
+        "model_served_mismatch": [
+          "u4"
+        ]
+      }
+    },
+    {
+      "name": "non_string_identity",
+      "protocol": "openai_compat",
+      "identity_fields_in_frames": [
+        42
+      ],
+      "model_requested": "fictional-release-A",
+      "model_served": null,
+      "parsed_type": "U4Urgency",
+      "health_recorded_as_answered": true,
+      "recorded_step_literal_argument": "understand.step_completed",
+      "recorded_served_identity_argument": null,
+      "recorded_step_event_identity_argument": null,
+      "recorded_config_version_argument": "fictional-config-version",
+      "request_body_keys": [
+        "max_completion_tokens",
+        "messages",
+        "model",
+        "stream",
+        "stream_options"
+      ],
+      "mismatch_comparison_flag": false,
+      "explicitly_completed_event_payload": {
+        "steps_degraded": [],
+        "gated_at_u1": false,
+        "needs_operator": false,
+        "_actor": {
+          "type": "system_job",
+          "ref": "understand.pipeline"
+        }
+      }
+    },
+    {
+      "name": "empty_then_identified",
+      "protocol": "openai_compat",
+      "identity_fields_in_frames": [
+        "",
+        "fictional-release-A"
+      ],
+      "model_requested": "fictional-release-A",
+      "model_served": "fictional-release-A",
+      "parsed_type": "U4Urgency",
+      "health_recorded_as_answered": true,
+      "recorded_step_literal_argument": "understand.step_completed",
+      "recorded_served_identity_argument": "fictional-release-A",
+      "recorded_step_event_identity_argument": "fictional-release-A",
+      "recorded_config_version_argument": "fictional-config-version",
+      "request_body_keys": [
+        "max_completion_tokens",
+        "messages",
+        "model",
+        "stream",
+        "stream_options"
+      ],
+      "mismatch_comparison_flag": false,
+      "explicitly_completed_event_payload": {
+        "steps_degraded": [],
+        "gated_at_u1": false,
+        "needs_operator": false,
+        "_actor": {
+          "type": "system_job",
+          "ref": "understand.pipeline"
+        }
+      }
+    },
+    {
+      "name": "conflicting_identity_then_requested",
+      "protocol": "openai_compat",
+      "identity_fields_in_frames": [
+        "fictional-release-B",
+        "fictional-release-A"
+      ],
+      "model_requested": "fictional-release-A",
+      "model_served": "fictional-release-A",
+      "parsed_type": "U4Urgency",
+      "health_recorded_as_answered": true,
+      "recorded_step_literal_argument": "understand.step_completed",
+      "recorded_served_identity_argument": "fictional-release-A",
+      "recorded_step_event_identity_argument": "fictional-release-A",
+      "recorded_config_version_argument": "fictional-config-version",
+      "request_body_keys": [
+        "max_completion_tokens",
+        "messages",
+        "model",
+        "stream",
+        "stream_options"
+      ],
+      "mismatch_comparison_flag": false,
+      "explicitly_completed_event_payload": {
+        "steps_degraded": [],
+        "gated_at_u1": false,
+        "needs_operator": false,
+        "_actor": {
+          "type": "system_job",
+          "ref": "understand.pipeline"
+        }
+      }
+    },
+    {
+      "name": "anthropic_matching_echo",
+      "protocol": "anthropic",
+      "identity_fields_in_frames": [
+        "fictional-release-A"
+      ],
+      "model_requested": "fictional-release-A",
+      "model_served": "fictional-release-A",
+      "parsed_type": "U4Urgency",
+      "health_recorded_as_answered": true,
+      "recorded_step_literal_argument": "understand.step_completed",
+      "recorded_served_identity_argument": "fictional-release-A",
+      "recorded_step_event_identity_argument": "fictional-release-A",
+      "recorded_config_version_argument": "fictional-config-version",
+      "request_body_keys": [
+        "max_tokens",
+        "messages",
+        "model",
+        "stream",
+        "system"
+      ],
+      "mismatch_comparison_flag": false,
+      "explicitly_completed_event_payload": {
+        "steps_degraded": [],
+        "gated_at_u1": false,
+        "needs_operator": false,
+        "_actor": {
+          "type": "system_job",
+          "ref": "understand.pipeline"
+        }
+      }
+    },
+    {
+      "name": "anthropic_missing_echo",
+      "protocol": "anthropic",
+      "identity_fields_in_frames": [
+        null
+      ],
+      "model_requested": "fictional-release-A",
+      "model_served": null,
+      "parsed_type": "U4Urgency",
+      "health_recorded_as_answered": true,
+      "recorded_step_literal_argument": "understand.step_completed",
+      "recorded_served_identity_argument": null,
+      "recorded_step_event_identity_argument": null,
+      "recorded_config_version_argument": "fictional-config-version",
+      "request_body_keys": [
+        "max_tokens",
+        "messages",
+        "model",
+        "stream",
+        "system"
+      ],
+      "mismatch_comparison_flag": false,
+      "explicitly_completed_event_payload": {
+        "steps_degraded": [],
+        "gated_at_u1": false,
+        "needs_operator": false,
+        "_actor": {
+          "type": "system_job",
+          "ref": "understand.pipeline"
+        }
+      }
+    },
+    {
+      "name": "anthropic_two_start_identities",
+      "protocol": "anthropic",
+      "identity_fields_in_frames": [
+        "fictional-release-B",
+        "fictional-release-A"
+      ],
+      "model_requested": "fictional-release-A",
+      "model_served": "fictional-release-A",
+      "parsed_type": "U4Urgency",
+      "health_recorded_as_answered": true,
+      "recorded_step_literal_argument": "understand.step_completed",
+      "recorded_served_identity_argument": "fictional-release-A",
+      "recorded_step_event_identity_argument": "fictional-release-A",
+      "recorded_config_version_argument": "fictional-config-version",
+      "request_body_keys": [
+        "max_tokens",
+        "messages",
+        "model",
+        "stream",
+        "system"
+      ],
+      "mismatch_comparison_flag": false,
+      "explicitly_completed_event_payload": {
+        "steps_degraded": [],
+        "gated_at_u1": false,
+        "needs_operator": false,
+        "_actor": {
+          "type": "system_job",
+          "ref": "understand.pipeline"
+        }
+      }
+    }
+  ],
+  "instrument_corrections": [
+    "First attempt referenced nonexistent C.U4 in a harness assertion; AttributeError stopped before SQL capture or result-file creation. Corrected to actual C.U4Urgency.",
+    "Second attempt supplied empty input_refs; the existing ancestry guard refused before SQL capture or result-file creation. Added a fictional report source reference. Both were harness errors, not product defects."
+  ],
+  "limits": [
+    "No socket/HTTP, environment/secret, live model, database, corpus or product mutation.",
+    "Actual selected _run_step/_await_round definitions; completed-slot wait and health collector are fakes; no latency/circuit qualification.",
+    "Actual record_step and pipeline event serialization with fake SQL; no persistence, RLS, transactions or worker end-to-end qualification.",
+    "The completed pipeline literal/continue route is supplied explicitly to the event serializer, not derived by running the full pipeline.",
+    "Conflicting metadata frames are parser inputs, not claims that a real provider or transport accepts/emits such streams.",
+    "Matching an echo is not proof of underlying weights/version; no provider guarantee examined or claimed."
+  ]
+}

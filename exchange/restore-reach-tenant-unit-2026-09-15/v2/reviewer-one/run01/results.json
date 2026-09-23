@@ -1,0 +1,202 @@
+{
+  "run": 2,
+  "success": true,
+  "selected": [
+    "cure_probes.IndependentCure.test_event_literal_fk_wait_requires_current_session",
+    "cure_probes.IndependentCure.test_key_rotation_after_claim_insert_wait_rolls_back_and_recovers"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 15.97502400004305,
+  "observations": [
+    {
+      "case": "cure_probes.IndependentCure.test_event_literal_fk_wait_requires_current_session",
+      "prepare": false,
+      "expire": false,
+      "rotate": false,
+      "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+      "verified_before_wait": [
+        {
+          "valid": true,
+          "clock": 1789454305.37905
+        },
+        {
+          "valid": true,
+          "clock": 1789454305.37905
+        }
+      ],
+      "verified_total": [
+        {
+          "valid": true,
+          "clock": 1789454305.37905
+        },
+        {
+          "valid": true,
+          "clock": 1789454305.37905
+        },
+        {
+          "valid": true,
+          "clock": 1789454305.37905
+        }
+      ],
+      "response_status": 200,
+      "response": "{\"task_id\":\"36bd4052-7e26-4b48-b9ce-65f53ed79806\",\"notice_id\":\"de7748d3-0e1a-41cd-ad45-08d255532f66\",\"member_ref\":\"review-6165c93be3a94522a1f31f3694a187b9\",\"reason\":\"unreached_timeout\",\"high_need\":true,\"resolved_by\":\"dean-rivera\",\"resolved_at\":\"2026-09-15T06:38:25.385402+00:00\"}",
+      "task_id": "36bd4052-7e26-4b48-b9ce-65f53ed79806",
+      "task_row": [
+        "2026-09-15 06:38:25.385402+00:00",
+        "dean-rivera",
+        "Reached by the residence desk"
+      ],
+      "staged": [
+        {
+          "_actor": {
+            "ref": "dean-rivera",
+            "type": "human"
+          },
+          "task_id": "36bd4052-7e26-4b48-b9ce-65f53ed79806",
+          "high_need": true,
+          "notice_id": "de7748d3-0e1a-41cd-ad45-08d255532f66",
+          "member_ref": "review-6165c93be3a94522a1f31f3694a187b9",
+          "resolved_by": "dean-rivera",
+          "opened_reason": "unreached_timeout",
+          "resolved_reason": "Reached by the residence desk"
+        }
+      ]
+    },
+    {
+      "case": "cure_probes.IndependentCure.test_event_literal_fk_wait_requires_current_session",
+      "prepare": false,
+      "expire": true,
+      "rotate": false,
+      "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+      "verified_before_wait": [
+        {
+          "valid": true,
+          "clock": 1789454305.4659562
+        },
+        {
+          "valid": true,
+          "clock": 1789454305.4659562
+        }
+      ],
+      "verified_total": [
+        {
+          "valid": true,
+          "clock": 1789454305.4659562
+        },
+        {
+          "valid": true,
+          "clock": 1789454305.4659562
+        },
+        {
+          "valid": false,
+          "clock": 1789497506.4659562
+        }
+      ],
+      "response_status": 401,
+      "response": "{\"detail\":\"this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately.\"}",
+      "task_id": "8c102d8d-ec27-4ecf-959f-ee239ea026b4",
+      "task_row": [
+        null,
+        null,
+        null
+      ],
+      "staged": []
+    },
+    {
+      "case": "cure_probes.IndependentCure.test_key_rotation_after_claim_insert_wait_rolls_back_and_recovers",
+      "prepare": false,
+      "expire": false,
+      "rotate": true,
+      "blocked_query": "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES ($1,$2,'restore_reach.resolved',$3)",
+      "verified_before_wait": [
+        {
+          "valid": true,
+          "clock": 1789454305.573322
+        },
+        {
+          "valid": true,
+          "clock": 1789454305.573322
+        }
+      ],
+      "verified_total": [
+        {
+          "valid": true,
+          "clock": 1789454305.573322
+        },
+        {
+          "valid": true,
+          "clock": 1789454305.573322
+        },
+        {
+          "valid": false,
+          "clock": 1789454305.573322
+        }
+      ],
+      "response_status": 401,
+      "response": "{\"detail\":\"this seat has no witnessed session \u2014 an operator must sign in. This refusal does not say whether a session was absent, expired, or forged, deliberately.\"}",
+      "task_id": "579eb966-22b0-4c46-be52-2e764c009306",
+      "task_row": [
+        null,
+        null,
+        null
+      ],
+      "staged": []
+    },
+    {
+      "case": "cure_probes.IndependentCure.test_key_rotation_after_claim_insert_wait_rolls_back_and_recovers",
+      "old_review_after_new_login": 409,
+      "new_review_recovery": 200,
+      "replay": 409,
+      "claim_count": 1,
+      "exact_actor_task_reason": true
+    }
+  ],
+  "maintained_observations": [
+    {
+      "case": "cure_probes.IndependentCure.test_event_literal_fk_wait_requires_current_session",
+      "calls": 4,
+      "backend": 980,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "force_rls_nonowner_tables": [
+        "event_staging",
+        "notices",
+        "operators",
+        "restore_reach_tasks"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    },
+    {
+      "case": "cure_probes.IndependentCure.test_key_rotation_after_claim_insert_wait_rolls_back_and_recovers",
+      "calls": 6,
+      "backend": 984,
+      "role": "spine_app",
+      "superuser": false,
+      "bypassrls": false,
+      "force_rls_nonowner_tables": [
+        "event_staging",
+        "notices",
+        "operators",
+        "restore_reach_tasks"
+      ],
+      "idle_context_empty": true,
+      "timeout_before_after": "11s"
+    }
+  ],
+  "inputs": 287,
+  "input_changes": [],
+  "unbound_runtime_repo_imports": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "mode": "candidate",
+  "scope": "Fictional historical127, client pool, no full oracle/current migration/server-pooler qualification."
+}

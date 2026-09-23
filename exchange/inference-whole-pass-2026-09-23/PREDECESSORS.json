@@ -1,0 +1,52 @@
+{
+  "composition.py": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/composition.py",
+    "bytes": 31952,
+    "sha256": "943d3f0498a9308895ad9d9a591e03bc3de8a1c808fe1d8f25c01da359a6cc07"
+  },
+  "completion.py": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/completion.py",
+    "bytes": 8259,
+    "sha256": "a00ba8765112bed99a96edc09760838196c7ee418f7f69471f49656ab4ff86ad"
+  },
+  "attempts.py": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/attempts.py",
+    "bytes": 16553,
+    "sha256": "fae6efd857595e767730c50186161da89a005c4605ced8155b4a22614673e0d6"
+  },
+  "acceptance.py": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/acceptance.py",
+    "bytes": 14083,
+    "sha256": "4d66ebace452807964063ce4378546851c41c52e2ed9fe1b05b61af801ceaf2e"
+  },
+  "helper.py": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/candidate02/helper.py",
+    "bytes": 9969,
+    "sha256": "c3313c64fe7c24c497afc88dc7d4486c8248f9cfe7c59f6be77a906cf5fe275f"
+  },
+  "runs.py": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/runs.py",
+    "bytes": 29219,
+    "sha256": "eccf416c5c53c1bd93b8ffc454bb228f6ad14492cbbda5bbe726e7fb3240fe4d"
+  },
+  "pipeline.py": {
+    "path": "exchange/inference-attempt-completion-2026-09-19/candidate01/pipeline.py",
+    "bytes": 95061,
+    "sha256": "ffca55065be38efaa98ea386b7d7606a0695a096037c68398df4420a4a04bbe2"
+  },
+  "worker.py": {
+    "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate02/worker.py",
+    "bytes": 94505,
+    "sha256": "2921bc16927dd5be425d4b9118dcf6d15787d157e6d08cdfc2cd72e59982bba7"
+  },
+  "walk.py": {
+    "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate02/walk.py",
+    "bytes": 10392,
+    "sha256": "800fb6ed708e9c92e8ef010f4d12ce6ab4da5601243ea6aa8d9662182276c0f5"
+  },
+  "metering.py": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/metering.py",
+    "bytes": 7661,
+    "sha256": "ea751decf30530252ae39a090b796cd11a8f6c74f601ab6db304f17219f9f2de"
+  }
+}

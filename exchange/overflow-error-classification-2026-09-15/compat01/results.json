@@ -1,0 +1,32 @@
+{
+  "run": 9,
+  "success": true,
+  "failures": [],
+  "errors": [],
+  "selected": [
+    "packages.spine.tests.test_damper.DamperTest.test_any_undrainable_row_quarantines_door_r3a",
+    "packages.spine.tests.test_intake.IntakeSliceTest.test_report_lands_atomically",
+    "packages.spine.tests.test_intake.IntakeSliceTest.test_intake_is_one_transaction",
+    "packages.spine.tests.test_intake.IntakeSliceTest.test_provenance_seals_with_its_law_shape",
+    "packages.spine.tests.test_intake.IntakeSliceTest.test_unverified_report_still_enters",
+    "packages.spine.tests.test_intake.IntakeSliceTest.test_content_commitment_is_salted_door_f2",
+    "packages.spine.tests.test_intake_interstitial.Interstitial.test_a_closed_breaker_does_NOT_elevate",
+    "packages.spine.tests.test_intake_interstitial.Interstitial.test_an_open_breaker_ELEVATES_the_safety_line",
+    "packages.spine.tests.test_intake_interstitial.Interstitial.test_an_UNREADABLE_breaker_ELEVATES_fail_toward_open"
+  ],
+  "seconds": 47.78414587501902,
+  "input_count": 284,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4319",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Nine unchanged selected behavioral methods on historical127; legacy superuser fixtures, no app-role claim or broad scanner"
+}

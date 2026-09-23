@@ -1,0 +1,114 @@
+--- tests/test_store.py
++++ tests/test_store_v2.py
+@@ -254,8 +254,18 @@
+             self.owned(self.issuer,lambda c:store.activate_fictional_configuration(c,
+                 tenant_id=self.tenant,scope_id=self.scope,stage=self.stage,configuration_id=self.configuration,
+                 qualification_id=self.candidate.qualification_id,expected_epoch=1))
++        # Reach the actual head guard: valid source admission and a shape-valid
++        # empty head ensure neither missing-fence nor CHECK failure can mask it.
++        with self.assertRaises(psycopg.Error) as reset:
++            def reset_head(c):
++                fence.enter_security_admission(c,tenant_id=self.tenant)
++                c.execute('UPDATE spine.inference_configuration_heads SET configuration_epoch=0, '
++                    'configuration_id=NULL,qualification_id=NULL WHERE scope_id=%s AND stage=%s',
++                    (self.scope,self.stage))
++            self.owned(self.issuer,reset_head)
++        self.assertEqual(reset.exception.diag.message_primary,
++                         'Configuration head must advance to its new transition')
+         for sql,args in (
+-            ('UPDATE spine.inference_configuration_heads SET configuration_epoch=0 WHERE scope_id=%s',(self.scope,)),
+             ('DELETE FROM spine.inference_configurations WHERE scope_id=%s',(self.scope,)),
+             ('TRUNCATE spine.inference_qualification_transitions',()),
+             ('UPDATE spine.inference_qualifications SET candidate_generation=8 WHERE scope_id=%s',(self.scope,)),
+@@ -427,6 +437,91 @@
+         after=self.read()[0]
+         self.assertEqual((after.configuration_id,after.configuration_epoch,after.authorization_epoch),
+                          (original.configuration_id,original.configuration_epoch,original.authorization_epoch))
++        # Independent retained bad-byte cases. Each new scope first passes a
++        # real current read. Direct issuer SQL then makes coherent references
++        # current without calling the activation parser under test above.
++        saved=(self.scope,self.configuration,self.manifest,self.candidate)
++        try:
++            for bad_kind in ('manifest','envelope'):
++                with self.subTest(current_read_bytes=bad_kind):
++                    self.scope=uuid4(); self.configuration=uuid4()
++                    self.manifest=replace(saved[2],manifest_id=uuid4())
++                    self.candidate=replace(saved[3],qualification_id=uuid4(),
++                        manifest_commitment=values.manifest_commitment(self.manifest))
++                    self.admin.execute('INSERT INTO spine.inference_qualification_scopes '
++                        '(scope_id,tenant_id,issuer_role) VALUES(%s,%s,%s)',
++                        (self.scope,self.tenant,'qual_fixture_issuer'))
++                    self.publish(); valid=self.read()[0]
++                    self.assertEqual((valid.configuration_id,valid.configuration_epoch,
++                        valid.authorization_epoch,valid.qualification.qualification_id),
++                        (self.configuration,1,1,self.candidate.qualification_id))
++                    prior_configuration=self.admin.execute('SELECT * FROM spine.inference_configurations '
++                        'WHERE scope_id=%s AND configuration_id=%s',(self.scope,self.configuration)).fetchone()
++                    prior_qualification=self.admin.execute('SELECT * FROM spine.inference_qualifications '
++                        'WHERE scope_id=%s AND qualification_id=%s AND candidate_generation=%s',
++                        (self.scope,self.candidate.qualification_id,self.candidate.generation)).fetchone()
++                    prior_transition=self.admin.execute('SELECT * FROM spine.inference_configuration_transitions '
++                        'WHERE scope_id=%s AND stage=%s AND configuration_epoch=1',(self.scope,self.stage)).fetchone()
++                    bad_configuration=uuid4(); bad_manifest=replace(self.manifest,manifest_id=uuid4(),version=4)
++                    bad_qualification=replace(self.candidate,qualification_id=uuid4(),generation=8,
++                        manifest_commitment=values.manifest_commitment(bad_manifest))
++                    manifest_raw=b'{}' if bad_kind=='manifest' else values.manifest_bytes(bad_manifest)
++                    envelope_raw=b'{}' if bad_kind=='envelope' else values.envelope_bytes(bad_qualification,self.signature)
++                    def install_bad_current(c):
++                        fence.enter_security_admission(c,tenant_id=self.tenant)
++                        c.execute('SELECT spine.lock_fictional_inference_routing(%s)',(self.scope,))
++                        self.assertEqual(c.execute('SELECT configuration_epoch FROM spine.inference_configuration_heads '
++                            'WHERE scope_id=%s AND stage=%s FOR UPDATE',
++                            (self.scope,self.stage)).fetchone(),(1,))
++                        c.execute('INSERT INTO spine.inference_configurations '
++                            '(scope_id,configuration_id,stage,routing_id,manifest_bytes) VALUES(%s,%s,%s,%s,%s)',
++                            (self.scope,bad_configuration,self.stage,self.route_id,manifest_raw))
++                        c.execute('INSERT INTO spine.inference_qualification_heads(scope_id,qualification_id) VALUES(%s,%s)',
++                            (self.scope,bad_qualification.qualification_id))
++                        c.execute('INSERT INTO spine.inference_qualifications '
++                            '(scope_id,qualification_id,candidate_generation,configuration_id,envelope_bytes,'
++                            'verifier_name,verifier_version,verifier_sha256) VALUES(%s,%s,%s,%s,%s,%s,%s,%s)',
++                            (self.scope,bad_qualification.qualification_id,bad_qualification.generation,
++                             bad_configuration,envelope_raw,self.verifier.name,self.verifier.version,self.verifier.sha256))
++                        c.execute('INSERT INTO spine.inference_qualification_transitions '
++                            '(scope_id,qualification_id,authorization_epoch,candidate_generation,state,reason_name,reason_version,reason_sha256) '
++                            "VALUES(%s,%s,1,%s,'active',%s,%s,%s)",(self.scope,bad_qualification.qualification_id,
++                             bad_qualification.generation,self.verifier.name,self.verifier.version,self.verifier.sha256))
++                        c.execute("UPDATE spine.inference_qualification_heads SET authorization_epoch=1,candidate_generation=%s,state='active' "
++                            'WHERE scope_id=%s AND qualification_id=%s',
++                            (bad_qualification.generation,self.scope,bad_qualification.qualification_id))
++                        c.execute('INSERT INTO spine.inference_configuration_transitions '
++                            '(scope_id,stage,configuration_epoch,configuration_id,qualification_id) VALUES(%s,%s,2,%s,%s)',
++                            (self.scope,self.stage,bad_configuration,bad_qualification.qualification_id))
++                        c.execute('UPDATE spine.inference_configuration_heads SET configuration_epoch=2,configuration_id=%s,qualification_id=%s '
++                            'WHERE scope_id=%s AND stage=%s',
++                            (bad_configuration,bad_qualification.qualification_id,self.scope,self.stage))
++                    self.owned(self.issuer,install_bad_current)
++                    # Prove that the exact joined rows exist and were made current;
++                    # an absent/incoherent FK cannot satisfy the parser refusal.
++                    observed=self.admin.execute('SELECT c.configuration_id,h.configuration_epoch,q.qualification_id,'
++                        'q.candidate_generation,q.configuration_id FROM spine.inference_configuration_heads h '
++                        'JOIN spine.inference_configurations c ON c.scope_id=h.scope_id AND c.configuration_id=h.configuration_id '
++                        'JOIN spine.inference_qualification_heads qh ON qh.scope_id=h.scope_id AND qh.qualification_id=h.qualification_id '
++                        'JOIN spine.inference_qualifications q ON q.scope_id=qh.scope_id AND q.qualification_id=qh.qualification_id '
++                        'AND q.candidate_generation=qh.candidate_generation '
++                        "WHERE h.scope_id=%s AND h.stage=%s AND qh.state='active'",(self.scope,self.stage)).fetchone()
++                    self.assertEqual(observed,(bad_configuration,2,bad_qualification.qualification_id,8,bad_configuration))
++                    with self.assertRaises(store.QualificationUnavailable) as malformed_current:
++                        self.read()
++                    self.assertEqual(str(malformed_current.exception),
++                        'Fictional configuration bytes are unavailable.' if bad_kind=='manifest'
++                        else 'Fictional qualification bytes are unavailable.')
++                    self.assertEqual(self.admin.execute('SELECT * FROM spine.inference_configurations '
++                        'WHERE scope_id=%s AND configuration_id=%s',(self.scope,self.configuration)).fetchone(),prior_configuration)
++                    self.assertEqual(self.admin.execute('SELECT * FROM spine.inference_qualifications '
++                        'WHERE scope_id=%s AND qualification_id=%s AND candidate_generation=%s',
++                        (self.scope,self.candidate.qualification_id,self.candidate.generation)).fetchone(),prior_qualification)
++                    self.assertEqual(self.admin.execute('SELECT * FROM spine.inference_configuration_transitions '
++                        'WHERE scope_id=%s AND stage=%s AND configuration_epoch=1',(self.scope,self.stage)).fetchone(),prior_transition)
++        finally:
++            self.scope,self.configuration,self.manifest,self.candidate=saved
++        self.assertEqual(self.read()[0].configuration_id,original.configuration_id)
+         # Direct fixture-issuer robustness control: canonical but incoherent
+         # candidate bytes cannot become current merely through SQL references.
+         bad_candidate=replace(self.candidate,generation=8,manifest_commitment='b'*64)

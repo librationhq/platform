@@ -1,0 +1,28 @@
+{
+  "cumulative_patch_sha256": "5275a42863a2b676c16e1c26a9c5126cf2e631067d0bae23f4a095dabbb27827",
+  "notice_only_patch_sha256": "0ac47cbefd0b7b35b44371f78ec35eb64ef040856f77b6c3aaad7b1e1d51d161",
+  "manifest_sha256": "465e0e06b41bf19e9f663952c13b2d0025dd9766285aa56eb561805bcc974350",
+  "python_sources_parsed": 18,
+  "actual_frozen_submission_files_unchanged": 21,
+  "runtime_dependencies_verified": 12,
+  "test_runs": {
+    "old-tests.txt": {
+      "tests": 1,
+      "seconds": 17.493,
+      "result": "expected red",
+      "sha256": "45ff46615d4a2827f39156c1b55e8440e20e29d0ef047d8ebf2840066a7ccc6c"
+    },
+    "candidate-tests-v3.txt": {
+      "tests": 59,
+      "seconds": 74.977,
+      "result": "passed",
+      "sha256": "42f4c64a4c2aaad1978288f9e98f6d68a8643cb974e6ebc91c261018b5783439"
+    },
+    "compatibility-tests.txt": {
+      "tests": 58,
+      "seconds": 95.203,
+      "result": "passed",
+      "sha256": "783d5b9204c8bf513d6dac59679675767d530d7207039651318ffdaad31e01bb"
+    }
+  }
+}

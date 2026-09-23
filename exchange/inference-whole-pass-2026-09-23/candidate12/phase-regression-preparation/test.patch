@@ -1,0 +1,136 @@
+--- exchange/inference-whole-pass-2026-09-23/tests/test_composition_regression_v7.py
++++ exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/test_phase_regression_draft.py
+@@ -16,6 +16,7 @@
+ import inference_terminal_store as terminal_store
+ import inference_attempt_store as attempts
+ import qualification_store as registry
++import qualification_candidates as values
+ from packages.spine.understand import pass_basis as basis, prompts, client
+ from packages.spine.understand.contracts import U1Relevance
+ from dispatch_pg_relay import PGRelay, HTTPPeer, DB_PORT, RELAY_PORT, HTTP_PORTS
+@@ -30,6 +31,8 @@
+  'test_wire_refusal_partial_usage_truncation_and_socket_failure',
+  'test_terminal_fault_rollback_and_exact_historical_reconciliation',
+  'test_process_control_preserves_original_and_cleans_owned_probe',
++ 'test_same_candidate_authorization_epoch_change_refuses_both_live_phases',
++ 'test_provider_health_wait_rechecks_actual_qualification_expiry',
+ )
+ 
+ 
+@@ -493,5 +496,116 @@
+         self.assertEqual(len(peer.requests),1)
+ 
+ 
++    def test_same_candidate_authorization_epoch_change_refuses_both_live_phases(self):
++        for moment in ('prepared', 'connected'):
++            with self.subTest(moment=moment):
++                if moment == 'connected':
++                    self.publish('u1')  # fresh case; original candidate starts at epoch 1
++                config = self.configs['u1']
++                case = self.case(); peer = self.peer(frames=self.frames())
++                relay = self.relay(case, **({'pause_phase':'prepared'} if moment == 'prepared'
++                    else {'startup_gate':True}))
++                try:
++                    job = self.launch(lambda:self.dispatch(case, relay=relay))
++                    self.assertTrue(relay.hit.wait(5))
++                    if moment == 'connected':
++                        self.assertTrue(peer.accepted.wait(2))
++                    else:
++                        self.assertEqual(peer.accepts, 0)
++                    self.no_open_dispatch_owner()
++                    original = self.history('inference_attempts', case['attempt'])[0]
++                    health = self.snapshot()
++                    self.assertEqual(original['authorization_epoch'], 1)
++                    self.withdraw()
++                    epoch = self.owned(self.issuer, lambda c:registry.publish_fictional_qualification(c,
++                        tenant_id=self.tenant, scope_id=self.scope,
++                        configuration_id=config['configuration'], candidate=config['candidate'],
++                        signature=values.UnverifiedSignature('fictional-unverified','fictional-key',b'not-a-signature'),
++                        verifier_evidence=self.artifact('fictional-verifier'), expected_epoch=2))
++                    self.assertEqual(epoch, 3)
++                    current, = self.owned(self.runner, lambda c:registry.read_fictional_current_locked(c,
++                        tenant_id=self.tenant, scope_id=self.scope, stages=('u1',)))
++                    self.assertEqual(current.manifest, config['manifest'])
++                    self.assertEqual(current.qualification, config['candidate'])
++                    self.assertEqual((current.configuration_id, current.configuration_epoch,
++                        current.candidate_generation, current.authorization_epoch),
++                        (config['configuration'], config['epoch'], config['candidate'].generation, 3))
++                    self.assertEqual(self.history('inference_attempts', case['attempt'])[0], original)
++                    relay.release.set(); receipt = self.finished(job)
++                    self.assert_settled(case, receipt, 'local_failure', sample=None)
++                    self.assertEqual(receipt.stop_reason, 'current_binding')
++                    self.assertEqual((receipt.facts.call_started, receipt.facts.transport_started,
++                        receipt.facts.request_write_attempted),
++                        (moment == 'connected', moment == 'connected', False))
++                    self.assertEqual(self.phases(case), ['prepared'] if moment == 'prepared'
++                        else ['prepared','before_connect'])
++                    self.assertEqual(peer.requests, [])
++                    self.assertEqual(peer.accepts, 0 if moment == 'prepared' else 1)
++                    self.assertEqual(self.snapshot(), health)
++                    print('PHASE_AUTHORIZATION_ABA '+json.dumps(dict(moment=moment,
++                        attempt_id=str(case['attempt']), initial_epoch=1, current_epoch=3,
++                        same_candidate=True, same_manifest=True, stop_reason=receipt.stop_reason,
++                        phases=self.phases(case), provider_accepts=peer.accepts, requests=len(peer.requests))),flush=True)
++                finally:
++                    relay.release.set(); relay.close(); peer.close()
++
++    def test_provider_health_wait_rechecks_actual_qualification_expiry(self):
++        self.publish('u1', lifetime_ms=5000)
++        config = self.configs['u1']; expires = config['candidate'].expires_at_ms
++        case = self.case(); peer = self.peer(frames=self.frames())
++        relay = self.relay(case, pause_phase='prepared', health_error_tenant=self.tenant)
++        blocker = self.connect(self.admin_dsn); self.addCleanup(blocker.close)
++        health = self.snapshot(); began = False
++        try:
++            started = time.monotonic()
++            job = self.launch(lambda:self.dispatch(case, relay=relay))
++            self.assertTrue(relay.hit.wait(5))
++            self.no_open_dispatch_owner()
++            self.assertEqual(self.phases(case), ['prepared'])
++            self.assertEqual(peer.accepts, 0)
++            self.assertLess(self.now_ms(), expires)
++            blocker.execute('BEGIN'); began = True
++            row = blocker.execute('SELECT provider FROM spine.provider_health '
++                'WHERE provider=%s FOR UPDATE', (config['provider'],)).fetchone()
++            self.assertEqual(row, (config['provider'],))
++            relay.release.set()
++            waiter, blockers = self.blocked_by(blocker.info.backend_pid)
++            observed = self.admin.execute('SELECT state,wait_event_type,query,'
++                'floor(extract(epoch FROM clock_timestamp())*1000)::bigint '
++                'FROM pg_stat_activity WHERE pid=%s', (waiter,)).fetchone()
++            self.assertEqual(observed[:2], ('active','Lock'))
++            self.assertIn('spine.admit_fictional_attempt_health(', observed[2])
++            self.assertLess(observed[3], expires)
++            self.assertFalse(job.done.is_set())
++            self.assertIsNone(self.history('inference_attempt_health_admissions', case['attempt']))
++            self.assertEqual(peer.accepts, 0)
++            self.wait_until_ms(expires+40)
++            released_at = self.now_ms()
++            blocker.execute('ROLLBACK'); began = False
++            receipt = self.finished(job)
++            self.assert_settled(case, receipt, 'local_failure', sample=None)
++            self.assertEqual(receipt.stop_reason, 'database_uncertain')
++            self.assertEqual((receipt.facts.call_started, receipt.facts.transport_started,
++                receipt.facts.request_write_attempted, receipt.facts.terminal_seen), (False,)*4)
++            self.assertEqual(self.phases(case), ['prepared'])
++            self.assertEqual(peer.accepts, 0); self.assertEqual(peer.requests, [])
++            self.assertIsNone(self.history('inference_attempt_health_admissions', case['attempt']))
++            self.assertIsNone(self.history('inference_attempt_probe_releases', case['attempt']))
++            self.assertEqual(self.snapshot(), health)
++            expected = dict(tenant_id=str(self.tenant), attempt_id=str(case['attempt']),
++                backend_pid=waiter, sqlstate='PQL01')
++            self.assertEqual(relay.health_errors, [expected])
++            self.assertGreaterEqual(released_at, expires)
++            print('PHASE_HEALTH_WAIT_EXPIRY '+json.dumps(dict(attempt_id=str(case['attempt']),
++                blocker=blocker.info.backend_pid, waiter=waiter, blockers=blockers,
++                observed_at_ms=observed[3], expires_at_ms=expires, released_at_ms=released_at,
++                elapsed_seconds=time.monotonic()-started, actual_sqlstate=relay.health_errors[0]['sqlstate'],
++                provider_accepts=peer.accepts, requests=len(peer.requests), phases=self.phases(case))),flush=True)
++        finally:
++            if began:
++                blocker.execute('ROLLBACK')
++            relay.release.set(); relay.close(); peer.close(); blocker.close()
++
++
+ def load_tests(loader,tests,pattern):
+     return unittest.TestSuite(CompositionContracts(name) for name in METHODS)

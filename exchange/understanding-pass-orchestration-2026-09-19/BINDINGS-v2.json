@@ -1,0 +1,61 @@
+{
+  "scope": "Prospective T2 live-worker lease correction; no execution. Read with BINDINGS.json/README.md.",
+  "predecessor": {
+    "path": "exchange/understanding-pass-orchestration-2026-09-19/BINDINGS.json",
+    "bytes": 3367,
+    "sha256": "41041937078cebb0d1bc8da3ba31b971e529b9c1e2c6f1ac802487ac5b6d0225"
+  },
+  "subjects": {
+    "pipeline.py": {
+      "original": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate01/pipeline.py",
+        "bytes": 96045,
+        "sha256": "9f167821aa8eaadaaa297fc55629d493f25c9ae0d0943279d0c6c21bcdfc8678"
+      },
+      "candidate": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate02/pipeline.py",
+        "bytes": 96165,
+        "sha256": "6c80bf368e17197a444962bdd56610b81c498a6519cc1cd661f56df148c2772c"
+      },
+      "patch": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate02/pipeline.py.patch",
+        "bytes": 970,
+        "sha256": "5ed7da5f2ac71d0038be74e1d04908e38dacba0ac8569b0415b5783d3e1cb5c9"
+      }
+    },
+    "walk.py": {
+      "original": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate01/walk.py",
+        "bytes": 10013,
+        "sha256": "67578216f812b877da4d6f1403994f8c23dd5d3748a7022a3a2a2a871f9028ed"
+      },
+      "candidate": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate02/walk.py",
+        "bytes": 10392,
+        "sha256": "800fb6ed708e9c92e8ef010f4d12ce6ab4da5601243ea6aa8d9662182276c0f5"
+      },
+      "patch": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate02/walk.py.patch",
+        "bytes": 4156,
+        "sha256": "a3140f91081816d2ebbf204af6db10e35bc7f58c968c7b65d20d21db8d07c8f0"
+      }
+    },
+    "worker.py": {
+      "original": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate01/worker.py",
+        "bytes": 94304,
+        "sha256": "9652b2a8e35a99e7c770f1f23a4f2ee284241b65c15861ddd43a8659b76b2111"
+      },
+      "candidate": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate02/worker.py",
+        "bytes": 94505,
+        "sha256": "2921bc16927dd5be425d4b9118dcf6d15787d157e6d08cdfc2cd72e59982bba7"
+      },
+      "patch": {
+        "path": "exchange/understanding-pass-orchestration-2026-09-19/candidate02/worker.py.patch",
+        "bytes": 2568,
+        "sha256": "69d1154d8716ebe315642937bcfd6250c400b848261bac1a44815c13deecec62"
+      }
+    }
+  }
+}

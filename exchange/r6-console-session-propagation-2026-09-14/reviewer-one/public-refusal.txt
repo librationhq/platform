@@ -1,0 +1,825 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/reviewer-one/candidate/web
+
+ × ../../probes/public-refusal.test.tsx > public notice401 must not re-revoke the already-unseated Shell into an automatic GET loop 1027ms
+   → Unable to find an element with the text: Example Campus · Fiction Operator. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mthe seat could not be read[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe last inch could not be read from this seat[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mwhat the machine destroyed could not be read from this seat[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+            [33mclass[39m=[32m"storm"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe queue could not be read[0m
+              [36m</b>[39m
+              [0m — [0m
+              [0mthe read answered with no record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+            [33mclass[39m=[32m"dispatch"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe dispatch lane could not be read[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"ghost"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReload operator session[0m
+          [36m</button>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"What holds this card open"[39m
+            [33mclass[39m=[32m"holds"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mwhat holds this card open could not be read[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33mclass[39m=[32m"ledgrid"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0m✕ no ledger[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<aside[39m
+            [33mclass[39m=[32m"rail"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card railcard campus-sends"[39m
+            [36m>[39m
+              [36m<h4>[39m
+                [0mThis seat[0m
+              [36m</h4>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mSends[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"seal"[39m
+                  [36m>[39m
+                    [0mopen[0m
+                  [36m</span>[39m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mCampus stop[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mnot stopped[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mPlatform stop[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mnot stopped[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mLast beat[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mno heartbeat recorded[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReload send posture[0m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"unsigned"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mAsking is free; acting signs your name. Sign in to move this switch.[0m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</aside>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mthe seat could not be read[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe last inch could not be read from this seat[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mwhat the machine destroyed could not be read from this seat[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+            [33mclass[39m=[32m"storm"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe queue could not be read[0m
+              [36m</b>[39m
+              [0m — [0m
+              [0mthe read answered with no record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+            [33mclass[39m=[32m"dispatch"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe dispatch lane could not be read[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"ghost"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReload operator session[0m
+          [36m</button>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"What holds this card open"[39m
+            [33mclass[39m=[32m"holds"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mwhat holds this card open could not be read[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33mclass[39m=[32m"ledgrid"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0m✕ no ledger[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<aside[39m
+            [33mclass[39m=[32m"rail"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card railcard campus-sends"[39m
+            [36m>[39m
+              [36m<h4>[39m
+                [0mThis seat[0m
+              [36m</h4>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mSends[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"seal"[39m
+                  [36m>[39m
+                    [0mopen[0m
+                  [36m</span>[39m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mCampus stop[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mnot stopped[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mPlatform stop[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mnot stopped[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mLast beat[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mno heartbeat recorded[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReload send posture[0m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"unsigned"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mAsking is free; acting signs your name. Sign in to move this switch.[0m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</aside>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ ../../probes/public-refusal.test.tsx > successful public notice read and deliberate reread do not replace session authority 107ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  ../../probes/public-refusal.test.tsx > public notice401 must not re-revoke the already-unseated Shell into an automatic GET loop
+TestingLibraryElementError: Unable to find an element with the text: Example Campus · Fiction Operator. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mthe seat could not be read[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe last inch could not be read from this seat[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mwhat the machine destroyed could not be read from this seat[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+            [33mclass[39m=[32m"storm"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe queue could not be read[0m
+              [36m</b>[39m
+              [0m — [0m
+              [0mthe read answered with no record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+            [33mclass[39m=[32m"dispatch"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe dispatch lane could not be read[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"ghost"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReload operator session[0m
+          [36m</button>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"What holds this card open"[39m
+            [33mclass[39m=[32m"holds"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mwhat holds this card open could not be read[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33mclass[39m=[32m"ledgrid"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0m✕ no ledger[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<aside[39m
+            [33mclass[39m=[32m"rail"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card railcard campus-sends"[39m
+            [36m>[39m
+              [36m<h4>[39m
+                [0mThis seat[0m
+              [36m</h4>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mSends[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"seal"[39m
+                  [36m>[39m
+                    [0mopen[0m
+                  [36m</span>[39m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mCampus stop[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mnot stopped[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mPlatform stop[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mnot stopped[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mLast beat[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mno heartbeat recorded[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReload send posture[0m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"unsigned"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mAsking is free; acting signs your name. Sign in to move this switch.[0m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</aside>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mthe seat could not be read[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe last inch could not be read from this seat[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mwhat the machine destroyed could not be read from this seat[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+            [33mclass[39m=[32m"storm"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe queue could not be read[0m
+              [36m</b>[39m
+              [0m — [0m
+              [0mthe read answered with no record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+            [33mclass[39m=[32m"dispatch"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mthe dispatch lane could not be read[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"ghost"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReload operator session[0m
+          [36m</button>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"What holds this card open"[39m
+            [33mclass[39m=[32m"holds"[39m
+          [36m>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"escrefused"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mwhat holds this card open could not be read[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33mclass[39m=[32m"ledgrid"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+              [33mrole[39m=[32m"status"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0m✕ no ledger[0m
+              [36m</b>[39m
+              [0m — a verified operator identity is required to read this record[0m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<aside[39m
+            [33mclass[39m=[32m"rail"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card railcard campus-sends"[39m
+            [36m>[39m
+              [36m<h4>[39m
+                [0mThis seat[0m
+              [36m</h4>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mSends[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"seal"[39m
+                  [36m>[39m
+                    [0mopen[0m
+                  [36m</span>[39m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mCampus stop[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mnot stopped[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mPlatform stop[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mnot stopped[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"contactreview"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mLast beat[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mno heartbeat recorded[0m
+                [36m</dd>[39m
+              [36m</dl>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReload send posture[0m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"unsigned"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [0mAsking is free; acting signs your name. Sign in to move this switch.[0m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</aside>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ ../../probes/public-refusal.test.tsx:29:15
+     27| it('public notice401 must not re-revoke the already-unseated Shell int…
+     28|  const w=wire('401');window.history.replaceState({},'',`/?card=${CARD}…
+     29|  await screen.findByText(ACTOR.seat);await screen.findByLabelText('Why…
+       |               ^
+     30|  await act(async()=>w.first.resolve(response(null,401)))
+     31|  await screen.findByText('the seat could not be read')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  00:14:40
+   Duration  1.85s (transform 160ms, setup 0ms, import 276ms, tests 1.14s, environment 353ms)
+

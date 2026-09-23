@@ -1,0 +1,21 @@
+{
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "-m",
+    "unittest",
+    "discover",
+    "-v",
+    "-s",
+    "packages/spine/tests",
+    "-p",
+    "test_migration_release.py"
+  ],
+  "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+  "candidate_version": "v3",
+  "patch_sha256": "7c8feb2d2d11e8d37e7001ef80c0a4a4f204025cd6ed5ba5a2147ffa460c7777",
+  "migration_count": 124,
+  "exit_code": 1,
+  "capture": "exchange/migration-release-cure-2026-09-14/integration/v3-regression-tests.txt",
+  "capture_sha256": "3c4942404b34e8b06b69dc48be551cbcddece6683d73b47b5f31e1100a5dad5f",
+  "overlay_removed_on_exit": true
+}

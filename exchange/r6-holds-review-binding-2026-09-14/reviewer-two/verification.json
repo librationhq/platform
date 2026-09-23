@@ -1,0 +1,226 @@
+{
+  "role": "Independent reviewer two; T0 off-cliff report-only",
+  "candidate_manifest": "e13772753b8bdf15d76f1b46e3addb15adbdca1a835a1c4e92c5ca8c726288a2",
+  "candidate_patch": "88a5499af1e7a40be362a5c919051c22b7da0f2fe715ebdb2373fa9338a0a6d8",
+  "own_delta": "0d4ae276d5a99db2518ae1c1c98fcd37940affce29424ef74efde83ebf50f485",
+  "checked_candidate_sources": {
+    "db/migrations/0125_the_switch_names_its_actual_episode.sql": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/db/migrations/0125_the_switch_names_its_actual_episode.sql",
+      "candidate_sha256": "2a033f2e4d0c6ac24a86a3ecc179fcbcbd99215565a111e7879fad6966c40ecf",
+      "source_sha256": null
+    },
+    "packages/spine/api/console_api.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/api/console_api.py",
+      "candidate_sha256": "b223c9c72dbd2529fc1eb24f0f573cf773ebb3eef4016c6b28c05168c5ace09c",
+      "delta_base_sha256": "6b963dfd1e44e6c4a4c00b7d6d9e4d8156802d72184964c86bfbb4ab46a86ddc",
+      "source_sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe"
+    },
+    "packages/spine/console/dispatch_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/console/dispatch_review.py",
+      "candidate_sha256": "b8ea6450c588752b3a319fb124d266e6f04fe6d7121b13141607d4b2c872518e",
+      "source_sha256": null
+    },
+    "packages/spine/console/freeze_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/console/freeze_review.py",
+      "candidate_sha256": "5a78ff5faed0d233c0624a9e46812342e6621c3dea2270d6594518fd054793d8",
+      "source_sha256": null
+    },
+    "packages/spine/console/holds_review.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/console/holds_review.py",
+      "candidate_sha256": "aec8c9d71a0af20454ad4e978e7bdaa0f6731d2bd658c32d0719790e763e3304",
+      "delta_base_sha256": null,
+      "source_sha256": null
+    },
+    "packages/spine/console/posture.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/packages/spine/console/posture.py",
+      "candidate_sha256": "21b25c83db8dedbf2765505c82c94076507a90e69d90fd517db703c6987ff5a2",
+      "source_sha256": "752890f70a61bf36805015a8da9a8fff523910816bcb9ccfe283e16a228a6ca6"
+    },
+    "packages/spine/escalation.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/escalation.py",
+      "candidate_sha256": "079cad9b3e0759412380d03f6e3bf98ba8248135b562c012cab4501123869855",
+      "delta_base_sha256": "0295b010df2aaa0a0f213b7f8134822e6447ed10ab15bf45633ee5f3078c3361",
+      "source_sha256": "0295b010df2aaa0a0f213b7f8134822e6447ed10ab15bf45633ee5f3078c3361"
+    },
+    "packages/spine/notify/compose.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/compose.py",
+      "candidate_sha256": "118c32d475cd20d122084bf3ae19ce268f11fa863216371fa02bc78ced004510",
+      "source_sha256": "b5d937254916a75985ddde1be7a1601ae788d9a9f3276481c5cafb128448bfea"
+    },
+    "packages/spine/notify/freeze.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/freeze.py",
+      "candidate_sha256": "c44ec2e35a16171423d8b9d8ada3ba8a49885027742b4e489663e6e53c987fea",
+      "source_sha256": "68c43de675250e6390a5fa5d60abce167040799456a9efbc214fa7cff6212b75"
+    },
+    "packages/spine/notify/lifecycle.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/notify/lifecycle.py",
+      "candidate_sha256": "d40c8676ae042dd3f0e73e0b51c71e4d3dc6dad56c7784ceb80ea01bf2c5d950",
+      "delta_base_sha256": "b5422c59ddfd0d93c15d912fa6741d7f3f312cf73b4bd435f01fa35ba8285741",
+      "source_sha256": "b5422c59ddfd0d93c15d912fa6741d7f3f312cf73b4bd435f01fa35ba8285741"
+    },
+    "packages/spine/notify/notice_action_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/notice_action_review.py",
+      "candidate_sha256": "67df7a41454ce8abcf6c899bace05361ad8e2fb2640f3540d180b18589238563",
+      "source_sha256": null
+    },
+    "packages/spine/notify/restore_reach.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/restore_reach.py",
+      "candidate_sha256": "ad7fdfdf28a7e31113da7c7afdbf82f2f6394fb0c4fd73b72c20a466c4281229",
+      "source_sha256": "4ef90e03b084ae824f89138e302366d644d5f5f873a93d69498c42f181a50c9a"
+    },
+    "packages/spine/notify/restore_reach_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/notify/restore_reach_review.py",
+      "candidate_sha256": "b4464656ab671710313d5641b9be4b7a71019823e535b387f261b9f52fef4e99",
+      "source_sha256": null
+    },
+    "packages/spine/protect.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/protect.py",
+      "candidate_sha256": "f495ea001f8af60d60c99b70b2e5df6a947b6765100c35065a57cbd623d8deb6",
+      "delta_base_sha256": "7ba457eb5ef818087d41f7bb492da866016ff58b83b3ba6a4cd5f45538ac2cec",
+      "source_sha256": "7ba457eb5ef818087d41f7bb492da866016ff58b83b3ba6a4cd5f45538ac2cec"
+    },
+    "packages/spine/tests/test_approval_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_approval_review.py",
+      "candidate_sha256": "01aacba4799f4b04c85dfcf3830e8724b93fd16d235947d7b2b559ebba3c871d",
+      "source_sha256": "3f85fef7a19f9416c33393537ea8f252cafafe2145bf6c1f6ff3128e667f938b"
+    },
+    "packages/spine/tests/test_console_approve.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_approve.py",
+      "candidate_sha256": "2a407deecea41825ec5f4beaee080d22447fb088888a5a323d19d48264573f83",
+      "source_sha256": "ec2f9ca9e0466ea059f62b5549be909c1b9478ed6e4316bfbc63d0c5fe921b93"
+    },
+    "packages/spine/tests/test_console_dispatch.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_dispatch.py",
+      "candidate_sha256": "ac81ebdd3338ff759d2e9ea3f8fe5dc131754b335a0e49755d544468e2901b0f",
+      "source_sha256": "7e59d8b36bb051275091e4b8cf79901b64327a00f74cd7e658c71b41d857b5ba"
+    },
+    "packages/spine/tests/test_console_escalations.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_escalations.py",
+      "candidate_sha256": "09584ee6767cc363e457dcd3dcc5ad70b8664c768a2c23ef9fac0c3054ff82a9",
+      "source_sha256": "e53364314a67287898efe5f86c31ecd63dde8eb2555fa0e43e8876b9e351d19e"
+    },
+    "packages/spine/tests/test_console_freeze.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_freeze.py",
+      "candidate_sha256": "1d8ee500c9ed45655f820ca5cca71fb302668a96a948fa119488ac928153abf9",
+      "source_sha256": "c91fa803d3bdb1bf98b6f670438ef4d99c4ac2d66c52f1cfb617b281ebbab40c"
+    },
+    "packages/spine/tests/test_console_holds.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_console_holds.py",
+      "candidate_sha256": "6201c5f8409cfe08df88c515b7068f69f03f67785e4200942c0983e9c97bf722",
+      "delta_base_sha256": "1a324caf53d2b3ee7d3c6dc98c24d1c4e60fa05d879cccb0847430f6da8dbc20",
+      "source_sha256": "1a324caf53d2b3ee7d3c6dc98c24d1c4e60fa05d879cccb0847430f6da8dbc20"
+    },
+    "packages/spine/tests/test_console_reject.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_console_reject.py",
+      "candidate_sha256": "d361894f06e7b5c84dcdc577e22256aa770149d209bbe9b9e0d9134a765ed22b",
+      "source_sha256": "994199f7383e073f14015363dfa6eafff4ebfd755a3f5e4e2f07641b53acaed3"
+    },
+    "packages/spine/tests/test_dispatch_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_dispatch_review.py",
+      "candidate_sha256": "e341d052e5b994c138ebbe470a9855673a0dd925dd637ecfe53bcfea5bfe4f46",
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_freeze.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/packages/spine/tests/test_freeze.py",
+      "candidate_sha256": "280b2ca7072f5be2fc1642f640a0f2c525e873c9a84f9c80abc95b4f51a5fb6e",
+      "source_sha256": "1c54532d567d7cba789f0ed8722d62bd5cee09543b4a3c0ed1abb128c0467b2f"
+    },
+    "packages/spine/tests/test_freeze_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_freeze_review.py",
+      "candidate_sha256": "ed7af00b2720790336a3fc0cc020e3903d775a624cbbe07fa9557d4e6d20ee48",
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_full_loop_rehearsal.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_full_loop_rehearsal.py",
+      "candidate_sha256": "b2082f25f2dba6b3e330645f0672622d536e1565ae26e13d2d60d7d1bda76d10",
+      "source_sha256": "8ef54e7fe04525a366a0f6326fb03b62bdc2e9c6cc7a41e0940619a16368e470"
+    },
+    "packages/spine/tests/test_holds_review.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_holds_review.py",
+      "candidate_sha256": "ad63a919c7e98439fc42c285e0640d80e53fad48a00c0257e13761199c998c23",
+      "delta_base_sha256": null,
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_living_loop.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_living_loop.py",
+      "candidate_sha256": "e6a1ec5545843d62de237dd007571de59d979809347ad6658059c3397435e6ba",
+      "source_sha256": "89f0377c2d20bc0bd9ce2cf048998de19f72a3ff7d0101786c72c6619b198873"
+    },
+    "packages/spine/tests/test_notice_action_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_notice_action_review.py",
+      "candidate_sha256": "d3a8ae77e18b1d3c674d9d9f5531032d17cd52c8c5ec12dcd9b3d531293e4fb7",
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_posture_causality.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/files/packages/spine/tests/test_posture_causality.py",
+      "candidate_sha256": "dd59829be0a38ba7d86ab4068baf837ee94a5d468d04e3e57dcc0df10518bec1",
+      "source_sha256": null
+    },
+    "packages/spine/tests/test_reason_visible.py": {
+      "candidate_path": "exchange/r6-holds-review-binding-2026-09-14/files/packages/spine/tests/test_reason_visible.py",
+      "candidate_sha256": "c9a786fef70689679ea6b6716c406984d8a0df69cfeb0e4ab0b0eee8ac520ea7",
+      "delta_base_sha256": "896e4f28b5064c4df3ab6bee2cd2f7ef1d2344b04bb8cf85254a02be66700b11",
+      "source_sha256": "a80b8f0be0ab2c0a494975b5595e847cb809301dbe2dd8d74c48bccb590f9951"
+    },
+    "packages/spine/tests/test_restore_reach_review.py": {
+      "candidate_path": "exchange/r6-freeze-review-binding-2026-09-14/v2/files/packages/spine/tests/test_restore_reach_review.py",
+      "candidate_sha256": "a683fcb673116f1e3d6f403069777d083717e70f707c606fa83e56420b4d045b",
+      "source_sha256": null
+    }
+  },
+  "checked_frozen_originals": {
+    "db/migrations/0124_the_review_opening_stays_private.sql": "847ac44d65d3bc26ce708330eab58a16a426db3a919c70af741500b212eb0fac",
+    "evidence/briefs/approval-review-2026-09-14.md": "8bb8c3f42b1131ff6f413df1077e8da1abbaa1a440e6751546fcadd5bb9830df",
+    "evidence/captures/approval-review-privacy-red-2026-09-14.txt": "b65dcaf48ee4852219a7a2c86a186f20e774680a9a2887e108160ce701302ddf",
+    "evidence/captures/approval-review-red-2026-09-14.txt": "98f621c1f072ab3bcc9ff54e8cceb1ac81ddfe9f2b25d9b729797b7207457db6",
+    "evidence/captures/approval-review-ui-red-2026-09-14.txt": "754ade766533c4effb09883a26b826facc490727c281850d495b62c0829c8ac7",
+    "evidence/doors/approval-review-design-2026-09-14.md": "4f9a31106894ba123eb8817fe6d642de3dc64307be1e908fdad063f7ac8a0fc4",
+    "packages/spine/api/console_api.py": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+    "packages/spine/approval_lock.py": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b",
+    "packages/spine/criteria/people.py": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d",
+    "packages/spine/notify/approval_review.py": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412",
+    "packages/spine/notify/compose.py": "b5d937254916a75985ddde1be7a1601ae788d9a9f3276481c5cafb128448bfea",
+    "packages/spine/tests/test_approval_review.py": "3f85fef7a19f9416c33393537ea8f252cafafe2145bf6c1f6ff3128e667f938b",
+    "packages/spine/tests/test_console_approve.py": "ec2f9ca9e0466ea059f62b5549be909c1b9478ed6e4316bfbc63d0c5fe921b93",
+    "packages/spine/tests/test_console_reject.py": "994199f7383e073f14015363dfa6eafff4ebfd755a3f5e4e2f07641b53acaed3",
+    "packages/spine/tests/test_full_loop_rehearsal.py": "8ef54e7fe04525a366a0f6326fb03b62bdc2e9c6cc7a41e0940619a16368e470",
+    "packages/spine/tests/test_living_loop.py": "89f0377c2d20bc0bd9ce2cf048998de19f72a3ff7d0101786c72c6619b198873",
+    "packages/spine/tests/test_notify_compose.py": "4e22f0c59cb9d72ce1f693eab24458f696cba8318d808c440024fc49fc55604f",
+    "packages/spine/tests/test_reason_visible.py": "a80b8f0be0ab2c0a494975b5595e847cb809301dbe2dd8d74c48bccb590f9951",
+    "web/src/console/ApprovalReview.test.tsx": "cf6d42b4e3bbd56cfd84757e147fa0ae01f9342f72d71cb3a9e37a57d61566a9",
+    "web/src/console/CaseRoom.test.tsx": "058e6bffc2e26f76f82641f074fd7ff4ba03935d3cf5cb49ae73c32f45ee9169",
+    "web/src/console/CaseRoom.tsx": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa"
+  },
+  "open_function_unchanged": "859b8342d74bea1f35c34e282e98b74397f94a45c29a42ea0a6c81c09a8efd0a",
+  "docs": {
+    "README.md": "7adabfe2a79bbeba2644a7aa9d9c7cdd7d8e5f2dc1222ff2f4e5ca34df56f3f1",
+    "CONTRACT.md": "a6b983e83e06c671b36da576963cd66e91528580afafbbe7641ebc71266a4cb1",
+    "CONTRACT-PRECISION.md": "2a2320c46f844aa3190c92ddd25b9c5a00b73632d9ffd991e3954993cb3efb1e",
+    "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58",
+    "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54",
+    "/Users/deepankerseth/Work/libration-campaign/BUILDOUT-WORDING-DECISION-2026-09-14.md": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9"
+  },
+  "evidence": {
+    "prepare.py": "336ab50dd7b51d54599648f8bc0f8bfb4ff35c7fb5cc8bf6580e656e4978f10a",
+    "source-verification.json": "3fb54cc4aa2fc494595e2ca954c727d721ae23038472cd42f9eb8d1f6ea5d226",
+    "delta-patch.txt": "112c1be66e8c3639aa579a301441a2f10f694bce8abff9f30e40d2577178f7bf",
+    "cumulative-patch.txt": "4dadb3e546e16a1fd569a3f977376d67fe5efefc7db67e0c9abfeb3463bd9d57",
+    "run.py": "e6de61f37e9ebc778bd9dc3b23e7bd3bf95c258f7421d26f5c5193fb6d721856",
+    "probes.py": "156344fa9fe87edc87688ff9b4e2df2587d674bf46a52d2b1404e256d020e439",
+    "probe-results.txt": "38ec7b62d90a597e1168a342f8bfa2ed8e3def04f7f011525817f93e72389f67",
+    "observations.json": "b271cf4db991b555c0f950238eabc835627dc7920ff5f1a745c6a7407cbddd94",
+    "startup-sandbox.txt": "76f2962f02ebba80e95aacffa8bd7a8d64714eff060bb07767056b2aba831e33"
+  },
+  "actual_result": {
+    "methods": 5,
+    "scenarios": 8,
+    "seconds": 16.303,
+    "exit_code": 0,
+    "python": "3.12.14",
+    "worker": 4290,
+    "port": 9791,
+    "limits": "1GB / 2CPU / 256PID; --pull=never; loopback only",
+    "label": "r6-holds-reviewer-two-4290",
+    "cleanup": "owned container absent after label-checked removal"
+  }
+}

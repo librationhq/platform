@@ -1,0 +1,16 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/test_case_access_independent.py
++++ exchange/card-context-foundation-2026-09-19/shared/compatibility/test_case_access.py
+@@ -48,11 +48,11 @@
+             (app_dsn, 'case_access_candidate', 'fictional-case-access')):
+         value = urlparse(dsn)
+         if (value.scheme not in {'postgres', 'postgresql'} or value.hostname != '127.0.0.1'
+-                or value.port != 9843 or value.path != '/postgres' or value.username != user
++                or value.port != 9873 or value.path != '/postgres' or value.username != user
+                 or value.password != password or value.fragment
+                 or any(k != 'connect_timeout' or v != '3'
+                     for k, v in parse_qsl(value.query, keep_blank_values=True))):
+-            raise ValueError('Use only the future reviewed worker4342/9843 and explicit fictional roles.')
++            raise ValueError('Use only the separately reviewed loopback9873 and explicit fictional roles.')
+     _CONFIG = admin_dsn, app_dsn
+ 
+ 

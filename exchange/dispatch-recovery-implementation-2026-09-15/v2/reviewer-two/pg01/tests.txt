@@ -1,0 +1,26 @@
+test_a_actual_entry_commit_is_seen_after_activation_wait (probes.Review.test_a_actual_entry_commit_is_seen_after_activation_wait) ... ok
+test_b_unrelated_faults_remain_visible (probes.Review.test_b_unrelated_faults_remain_visible) ... ok
+test_c_missing_body_worker_progress (probes.Review.test_c_missing_body_worker_progress) ... ok
+test_d_later_queued_neighbor_progress (probes.Review.test_d_later_queued_neighbor_progress) ... ok
+test_z_missing_link_rule_is_record_local_not_a_worker_abort (probes.Review.test_z_missing_link_rule_is_record_local_not_a_worker_abort) ... FAIL
+
+======================================================================
+FAIL: test_z_missing_link_rule_is_record_local_not_a_worker_abort (probes.Review.test_z_missing_link_rule_is_record_local_not_a_worker_abort)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v2/reviewer-two/probes.py", line 132, in test_z_missing_link_rule_is_record_local_not_a_worker_abort
+    self.assertEqual(errors,[],'A missing stored hash-input field is record-local; preserve refusal and independent recovery')
+AssertionError: Lists differ: [{'type': 'KeyError', 'detail': "'link_rul[47 chars]e'"}] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+{'type': 'KeyError', 'detail': "'link_rule'"}
+
++ []
+- [{'detail': "'link_rule'", 'type': 'KeyError'},
+-  {'detail': "'link_rule'", 'type': 'KeyError'}] : A missing stored hash-input field is record-local; preserve refusal and independent recovery
+
+----------------------------------------------------------------------
+Ran 5 tests in 18.229s
+
+FAILED (failures=1)

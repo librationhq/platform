@@ -1,0 +1,84 @@
+{
+  "scope": "T0/off-cliff prospective explicit grant evidence component; no execution or acceptance",
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate01/explicit_grants.py",
+      "sha256": "eb058d161142444ee107279d86967b012a2ea453b31958b92657134b89c72051",
+      "bytes": 9409
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.prospective.sql",
+      "sha256": "717843ede77e1277e0ee21994439abd2afde3a314dcfa6235a30a74dff9a985a",
+      "bytes": 6826
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/README.md",
+      "sha256": "57a7d13bf1ea012269205d3e532aa8d006f271a2a9aaee4dbcc3a031b1ae8525",
+      "bytes": 5273
+    }
+  ],
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+      "use": "runtime identity dependency, operator_for_action; finite loader closure not assembled here"
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "use": "runtime owned transaction dependency"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058",
+      "use": "actual composite tenant/operator and tenant/appeal parent keys"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate04/responsibility.py",
+      "sha256": "8b137ab2dd40ee37f40aa696a022feba2d9eb05cf480d2961f83e2f50b17a2cb",
+      "use": "source-only lock/protocol boundary; not imported"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/DB-HISTORICAL-INPUTS.json",
+      "sha256": "c3a60f6300900266ba8c37c77a98373b388d1743abce7b3ac4664a9e5fc31d2b",
+      "use": "previously verified full historical123 basis; not executed/revalidated wholesale here"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/assessment/REPORT.md",
+      "sha256": "aeb634e66b3277a2d6125c834c58e2a4727e09b49aaceebe7d8c06c9eae2d1f9",
+      "use": "source design and appended narrow-interface refinement"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/assessment/SOURCE-BINDINGS.json",
+      "sha256": "341fc5defabc888e9d44f0cca6429e75d081a38f3c0fc8fbf44a0820a52097a0",
+      "use": "finite earlier assessment source scopes"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/assessment/REFINEMENT-BINDING.json",
+      "sha256": "7fba29418fb91de5899c7cbbccf433c144c344f5e22e704cd4f995874d58cd20",
+      "use": "append-only assessment refinement binding"
+    }
+  ],
+  "runtime_imports": [
+    "packages.spine.api.session",
+    "packages.spine.tenancy"
+  ],
+  "static_verification": {
+    "ast_parse": true,
+    "public_functions": [
+      "append_explicit_appeal_grant",
+      "admit_explicit_appeal_grant"
+    ],
+    "imports_executed": false,
+    "tests_executed": false,
+    "sql_executed": false,
+    "services_started": false
+  },
+  "explicit_limits": [
+    "Issuer/basis references are recorded only, not authenticated authority.",
+    "Evidence always leaves security not_evaluated and producer_authorized false.",
+    "No wildcard/zone policy, duty eligibility, protected content, real security resolver or actual producer.",
+    "Finite allow end or explicit None: no invented TTL/renewal rule.",
+    "Review and runtime are outstanding."
+  ]
+}

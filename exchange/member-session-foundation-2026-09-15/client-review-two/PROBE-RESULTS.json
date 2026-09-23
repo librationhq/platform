@@ -1,0 +1,13 @@
+{
+  "checks": {
+    "types": {
+      "exit_code": 0,
+      "seconds": 1.0020554580260068
+    },
+    "tests": {
+      "exit_code": 1,
+      "seconds": 1.4808487909613177
+    }
+  },
+  "expected_failure": "explicit logout unavailable after persistent context401"
+}

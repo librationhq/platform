@@ -1,0 +1,12 @@
+test_actual_commitment_preserves_field_boundaries_and_order (artifact_contract_tests.ArtifactContractTests.test_actual_commitment_preserves_field_boundaries_and_order) ... ok
+test_actual_origin_parser_normalizes_but_signed_form_must_be_canonical (artifact_contract_tests.ArtifactContractTests.test_actual_origin_parser_normalizes_but_signed_form_must_be_canonical) ... ok
+test_correction_version_gating_and_distinct_commitment (artifact_contract_tests.ArtifactContractTests.test_correction_version_gating_and_distinct_commitment) ... ok
+test_every_captured_origin_and_anchor_field_changes_the_hash (artifact_contract_tests.ArtifactContractTests.test_every_captured_origin_and_anchor_field_changes_the_hash) ... ok
+test_explicit_artifact_prerequisites_use_the_actual_typed_refusal (artifact_contract_tests.ArtifactContractTests.test_explicit_artifact_prerequisites_use_the_actual_typed_refusal) ... ok
+test_legacy_hash_parity_nulls_order_extra_fields_and_all_inputs (artifact_contract_tests.ArtifactContractTests.test_legacy_hash_parity_nulls_order_extra_fields_and_all_inputs) ... ok
+test_real_json_errors_outside_the_typed_boundary_are_not_reclassified (artifact_contract_tests.ArtifactContractTests.test_real_json_errors_outside_the_typed_boundary_are_not_reclassified) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.003s
+
+OK

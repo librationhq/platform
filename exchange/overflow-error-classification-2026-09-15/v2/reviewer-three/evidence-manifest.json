@@ -1,0 +1,43 @@
+{
+  "reviewer": "/root/overflow_v2_independent",
+  "status": "PASS within bounded cumulative-three source and historical fixture scope; no landing authorization",
+  "tier": "T0",
+  "cliff": "off-cliff",
+  "candidate": {
+    "source-manifest.json": "f120e061f59df308751fce696b51697b28d7891c142fc43f671c3c919efeacec",
+    "cumulative.patch": "4b0d6b9baa623df462cb4097b7f1571a751bf3a35e850b8d0ffbc6d5d52f9713",
+    "README.md": "bbbc82280b80f1426614f5b1b2f71338e655a4374fbf8a498aa29384b5840de1",
+    "evidence-manifest.json": "6f8d8c2540716256b6622e77223d2b368b7028350e904a279b83dd315b74a4f6"
+  },
+  "files": {
+    "REPORT.md": "6d0fbbf4909dd86d58dda1dc3e3b0006654acdc71afb27ac2f9bebb1322b7944",
+    "review_run.py": "6f844f74533aaa87f705cea86fc893c79189afe4391c550e8ada50056d4dfec9",
+    "run01/preflight-failure.txt": "3b86914fc999cade06f97509835e51c270d26bd8ead329b01d2c3bcf1ba6925b",
+    "run01/reconstructed/packages/spine/console/quarantine_review.py": "09e943ed76908ddd8f88b6948d5315587d7261eadc934f77dffc64e49385e2eb",
+    "run01/reconstructed/packages/spine/intake/damper.py": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039",
+    "run01/reconstructed/packages/spine/tests/test_overflow_error_classification.py": "16bfaccdffc0483a4ecd3999534364f69de3333ec7d38733741f72e6a695eae3",
+    "run01/runner-at-preflight.py": "be63bdde2ab4ced65eefb0ef53d2ba821c7d6b8acfd06f0b66c033d51cb79d6e",
+    "run01/source-verification.json": "2d186a1f22e25b334218e03db7f98de8d2a49952fe9462ef06491a30ccbd95b3",
+    "run02/inputs.json": "cdd4b8f98ad61a06989d0bd269ebf55cb733ccbbdaf7565b1e47597f041b4916",
+    "run02/reconstructed/packages/spine/console/quarantine_review.py": "09e943ed76908ddd8f88b6948d5315587d7261eadc934f77dffc64e49385e2eb",
+    "run02/reconstructed/packages/spine/intake/damper.py": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039",
+    "run02/reconstructed/packages/spine/tests/test_overflow_error_classification.py": "16bfaccdffc0483a4ecd3999534364f69de3333ec7d38733741f72e6a695eae3",
+    "run02/results.json": "84aeafb09b257117a278e4d965780129c0d6b923b5f81671883437a1d7265dbf",
+    "run02/runtime-sources.json": "a5f228c3ddd7e80dc5a9d3a5b543b8e1080441351aacd9096e669f46c7460325",
+    "run02/source-verification.json": "2d186a1f22e25b334218e03db7f98de8d2a49952fe9462ef06491a30ccbd95b3",
+    "run02/tests.txt": "ba5350b94da0fdfd4b50cc380904b4ecd66ca80640fc765d6b73a14f4f9d7973"
+  },
+  "results": {
+    "ordinary_discovery": 10,
+    "ordinary_executed": 10,
+    "independent_executed": 8,
+    "total_passed": 18,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "unchanged_inputs": 290,
+    "unbound_repo_imports": 0,
+    "owned_worker_absent": true
+  },
+  "scope": "62 selected files, 59 Python compiles; cumulative three targets over common61; historical127; counterfactual overflow DELETE fixture grant, legacy HTTP role; no production privilege or owner/RLS qualification."
+}

@@ -1,0 +1,20 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-candidate01/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/worker.py
+@@ -578,7 +578,7 @@
+                 continue
+         except Exception as exc:   # noqa: BLE001 — per-card isolation
+             failures.append({"card_id": card_id,
+-                             "error": f"recover: {type(exc).__name__}: {exc}"})
++                             "error": f"recover: {type(exc).__name__}"})
+             continue
+         graph_release = graph_release_in_force(conn)
+         try:
+@@ -647,7 +647,7 @@
+             # ids and counts in a log, never the people): the id and the
+             # exception type are what a log may carry.
+             failures.append({"card_id": card_id,
+-                             "error": f"{type(exc).__name__}: {exc}"})
++                             "error": f"understand: {type(exc).__name__}"})
+     return {"understood": understood, "recovered": recovered, "drafted": drafted,
+             "to_a_human": to_a_human, "failures": failures}
+ 

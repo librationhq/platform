@@ -1,0 +1,10 @@
+{
+  "recovery-types": {
+    "exit_code": 0,
+    "seconds": 1.059537708060816
+  },
+  "recovery-tests": {
+    "exit_code": 0,
+    "seconds": 1.4138573749223724
+  }
+}

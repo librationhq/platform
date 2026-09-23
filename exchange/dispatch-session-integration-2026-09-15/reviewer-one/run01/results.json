@@ -1,0 +1,204 @@
+{
+  "run": 3,
+  "success": true,
+  "selected": [
+    "probes.ComposedIdentityDispatch.test_signed_operator_spellings_preserve_actor_and_review_commitment",
+    "probes.ComposedIdentityDispatch.test_signed_urn_action_after_card_wait_rechecks_current_session",
+    "probes.ComposedIdentityDispatch.test_signed_urn_page_refusal_after_wait_rechecks_current_session"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.849982040934265,
+  "observations": [
+    {
+      "case": "equivalent-signed-spelling",
+      "form": "urn",
+      "status": 200,
+      "canonical_actor": true,
+      "directory_reads": [
+        {
+          "claim": "urn:uuid:c863403f-5d43-491a-9591-bf7311f52728",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        },
+        {
+          "claim": "urn:uuid:c863403f-5d43-491a-9591-bf7311f52728",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        },
+        {
+          "claim": "c863403f-5d43-491a-9591-bf7311f52728",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        },
+        {
+          "claim": "c863403f-5d43-491a-9591-bf7311f52728",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        }
+      ],
+      "assignment_events": 1,
+      "same_review_accepted": true
+    },
+    {
+      "case": "equivalent-signed-spelling",
+      "form": "braces",
+      "status": 200,
+      "canonical_actor": true,
+      "directory_reads": [
+        {
+          "claim": "{c863403f-5d43-491a-9591-bf7311f52728}",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        },
+        {
+          "claim": "{c863403f-5d43-491a-9591-bf7311f52728}",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        },
+        {
+          "claim": "c863403f-5d43-491a-9591-bf7311f52728",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        },
+        {
+          "claim": "c863403f-5d43-491a-9591-bf7311f52728",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        }
+      ],
+      "assignment_events": 1,
+      "same_review_accepted": true
+    },
+    {
+      "case": "equivalent-signed-spelling",
+      "form": "compact-upper",
+      "status": 200,
+      "canonical_actor": true,
+      "directory_reads": [
+        {
+          "claim": "C863403F5D43491A9591BF7311F52728",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        },
+        {
+          "claim": "C863403F5D43491A9591BF7311F52728",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        },
+        {
+          "claim": "c863403f-5d43-491a-9591-bf7311f52728",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        },
+        {
+          "claim": "c863403f-5d43-491a-9591-bf7311f52728",
+          "canonical": "c863403f-5d43-491a-9591-bf7311f52728",
+          "pid": 980
+        }
+      ],
+      "assignment_events": 1,
+      "same_review_accepted": true
+    },
+    {
+      "case": "urn-card-wait",
+      "status": 200,
+      "assignment_events": 1,
+      "actual_wait": true,
+      "signature_and_expiry_verifications": [
+        true,
+        true
+      ],
+      "change_after_wait": "valid"
+    },
+    {
+      "case": "urn-card-wait",
+      "status": 401,
+      "assignment_events": 0,
+      "actual_wait": true,
+      "signature_and_expiry_verifications": [
+        true,
+        false
+      ],
+      "change_after_wait": "expired"
+    },
+    {
+      "case": "urn-card-wait",
+      "status": 401,
+      "assignment_events": 0,
+      "actual_wait": true,
+      "signature_and_expiry_verifications": [
+        true,
+        true
+      ],
+      "change_after_wait": "disabled"
+    },
+    {
+      "case": "urn-page-refusal-wait",
+      "status": 409,
+      "page_events": 1,
+      "only_blocker_event": true,
+      "actual_wait": true,
+      "signature_and_expiry_verifications": [
+        true,
+        true
+      ],
+      "change_after_wait": "valid"
+    },
+    {
+      "case": "urn-page-refusal-wait",
+      "status": 401,
+      "page_events": 1,
+      "only_blocker_event": true,
+      "actual_wait": true,
+      "signature_and_expiry_verifications": [
+        true,
+        false
+      ],
+      "change_after_wait": "expired"
+    },
+    {
+      "case": "urn-page-refusal-wait",
+      "status": 401,
+      "page_events": 1,
+      "only_blocker_event": true,
+      "actual_wait": true,
+      "signature_and_expiry_verifications": [
+        true,
+        true
+      ],
+      "change_after_wait": "disabled"
+    }
+  ],
+  "pool_observations": [
+    {
+      "case": "probes.ComposedIdentityDispatch.test_signed_operator_spellings_preserve_actor_and_review_commitment",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "probes.ComposedIdentityDispatch.test_signed_urn_action_after_card_wait_rechecks_current_session",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    },
+    {
+      "case": "probes.ComposedIdentityDispatch.test_signed_urn_page_refusal_after_wait_rechecks_current_session",
+      "review_calls": 6,
+      "physical_backends": 1,
+      "idle_context_empty": true
+    }
+  ],
+  "inputs_count": 281,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4321",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Three independent methods on exact selected61 historical127; source composition interactions only."
+}

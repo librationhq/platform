@@ -1,0 +1,7 @@
+# Preserved bootstrap correction
+
+T0/off-cliff instrument preparation; prospective T2 fictional execution. The original ordered rehearsal was never enabled or executed: its added routing fixture repeated the qualified base's unique step/rank/authority/date key. Preserve it. The test successor changes only the added bootstrap's fictional route date, retaining existing history, source, tests and all37 obligations. Root read the correction and exact one-line SQL patch.
+
+This disabled successor binds `tests/PREPARATION-v2.json`;48whole/4empty/152SQL/37IDs remain. Relative to the original ordered runner, only the expected bootstrap filename changes within `bindings()`. All other five functions and the reviewed whole parent remain identical. Instrument child300/parent420 and product6/30 are unchanged; see the original rehearsal README for the bounded-wait justification and unchanged guards/cleanup.
+
+After independent corrected-test and full instrument review, preserve these disabled files. The enabling successor may change only `execution_enabled` to true, `unmet_prerequisites` to empty and `required_reviews` to exactly the source `SOURCE-REVIEW-v2.md`, `tests/TEST-REVIEW-v2.md` and this directory's `READINESS.md`, each with exact hashes. Its runner may change only the docstring and selector filename/hash. Independently review that delta before the external-hash invocation. No target import, SQL, test pass, whole-worker, production, activation or landing claim is made here.

@@ -1,0 +1,32 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/v2/reviewer-one
+
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'startup', with no outside focus claim 83ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'unseated', with no outside focus claim 39ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'error', with no outside focus claim 96ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'signed-in', with no outside focus claim 30ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'startup', with no outside focus claim 29ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'unseated', with no outside focus claim 23ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'error', with no outside focus claim 26ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'signed-in', with no outside focus claim 28ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'startup', with no outside focus claim 27ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'unseated', with no outside focus claim 23ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'error', with no outside focus claim 28ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'signed-in', with no outside focus claim 22ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > notices public retry after unsigned401 performs one read and never admits an actor 37ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > send-posture public retry after unsigned401 performs one read and never admits an actor 35ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > notices current401 allows deliberate operator reload with the same actor 33ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > send-posture current401 allows deliberate operator reload with the same actor 36ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > notices public200 and explicit reread cannot recover a failed whoami 24ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > send-posture public200 and explicit reread cannot recover a failed whoami 26ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > standalone public posture401 respects outside focus and public retry preserves revoked action authority 14ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > standalone public posture401 respects reload focus and public retry preserves revoked action authority 15ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > standalone public posture401 respects removed editor focus and public retry preserves revoked action authority 13ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > public retry cannot reconcile a pending campus attempt or reveal its revoked private review 38ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > public retry cannot reconcile a uncertain campus attempt or reveal its revoked private review 33ms
+
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+   Start at  00:48:07
+   Duration  1.69s (transform 257ms, setup 0ms, import 381ms, tests 759ms, environment 439ms)
+

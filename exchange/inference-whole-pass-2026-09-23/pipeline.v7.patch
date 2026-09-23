@@ -1,0 +1,36 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate04/pipeline.py
++++ exchange/inference-whole-pass-2026-09-23/candidate07/pipeline.py
+@@ -358,8 +358,32 @@
+         cleanup_deadline=time.monotonic()+5.0
+         for key,round_owner in tuple(owner.rounds.items()):
+             if round_owner.tenant_id!=UUID(str(tenant_id)):continue
++            # An outer cleanup failure can transfer a slot before collection.
++            # Cancelled ownership permits opening its existing gate; it never
++            # grants dispatch or turns an ambiguous native start into absence.
++            with round_owner.lock:
++                if not round_owner.cancelled:
++                    raise RuntimeError('Retained round cancellation is unconfirmed.')
++                for slot in round_owner.slots.values():
++                    if slot.collected:continue
++                    if slot.launch_state=='not_invoked':
++                        slot.collected=True  # No native start was invoked; no ready bit is fabricated.
++                        continue
++                    try:
++                        slot.launch_gate.set()
++                    except BaseException as exc:
++                        slot.cleanup_error=type(exc).__name__
++                        if not isinstance(exc,Exception) and control is None:control=exc
+             for slot in round_owner.slots.values():
+-                if slot.collected or not slot.ready.is_set():continue
++                if slot.collected:continue
++                if not slot.ready.is_set():
++                    try:
++                        slot.ready.wait(max(0.0,cleanup_deadline-time.monotonic()))
++                    except BaseException as exc:
++                        slot.cleanup_error=type(exc).__name__
++                        if not isinstance(exc,Exception) and control is None:control=exc
++                        continue
++                    if not slot.ready.is_set():continue
+                 if (not slot.control_observed and slot.error is not None
+                         and not isinstance(slot.error,Exception)):
+                     # A cancelled ambiguous starter may first become ready on

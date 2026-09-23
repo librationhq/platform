@@ -1,0 +1,17 @@
+test_the_confession_approval_binds_EXACTLY_the_confession_snapshot (packages.spine.tests.test_confession.Confession.test_the_confession_approval_binds_EXACTLY_the_confession_snapshot) ... ok
+test_a_newer_snapshot_IN_THE_LINEAGE_makes_the_binding_REFUSE (packages.spine.tests.test_confession.Confession.test_a_newer_snapshot_IN_THE_LINEAGE_makes_the_binding_REFUSE)
+The covenant's whole reason to exist — and 0086 narrows it to ... ok
+test_the_approver_and_reason_are_the_correction_humans_sealed (packages.spine.tests.test_confession.Confession.test_the_approver_and_reason_are_the_correction_humans_sealed) ... ok
+test_a_confession_under_an_ACTIVE_SEND_FREEZE_is_REFUSED (packages.spine.tests.test_confession.Confession.test_a_confession_under_an_ACTIVE_SEND_FREEZE_is_REFUSED)
+Canon (ARCHITECTURE.md:695-698): the kill switch blocks new ... ok
+test_the_urgency_FLOOR_admits_critical_and_refuses_below_it (packages.spine.tests.test_confession.Confession.test_the_urgency_FLOOR_admits_critical_and_refuses_below_it)
+Canon (ARCHITECTURE.md:636-641) says a harm_correction *"is ... ok
+test_the_PRE_COMMIT_re_check_catches_a_freeze_thrown_AFTER_approval (packages.spine.tests.test_confession.Confession.test_the_PRE_COMMIT_re_check_catches_a_freeze_thrown_AFTER_approval)
+**A GUARD THAT LANDS EARLIER STEALS THE OLDER GUARD'S WITNESS, ... ok
+test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE — ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 23.472s
+
+OK

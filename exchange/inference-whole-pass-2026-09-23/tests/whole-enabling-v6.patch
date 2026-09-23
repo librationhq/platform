@@ -1,0 +1,17 @@
+--- exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v5.py
++++ exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v6.py
+@@ -39,7 +39,7 @@
+ COMPLETED, DEGRADED = 'understand.pipeline_completed', 'understand.pipeline_degraded'
+ _CONFIG = None
+ _INSTRUMENT_PROFILE_GUARD = None
+-METHODS = ()  # Disabled successor: independent review and exact selection are still owed.
++METHODS = ('test_early_and_sticky_returns_preserve_the_exact_committed_pass_map', 'test_changed_sources_keep_captured_wire_and_parser_but_forbid_machine_tail', 'test_partial_persistence_error_lands_current_pass_with_only_committed_refs', 'test_superseded_deadline_error_and_final_cannot_change_new_head_card', 'test_worker_commits_capture_before_provider_and_drafts_exactly_once', 'test_current_completed_recovery_is_advance_only_without_provider_or_draft', 'test_new_head_excludes_old_completed_recovery_and_old_tail', 'test_legacy_null_recording_cannot_authorize_effects_after_retained_start', 'test_deferred_final_failure_does_not_repurpose_the_conclusion_identity', 'test_controlled_capture_unavailable_commits_head_and_human_error_without_call', 'test_committed_transport_failure_keeps_refusal_union_and_partial_usage', 'test_every_other_called_stage_keeps_real_failure_as_an_immutable_absence', 'test_completed_positive_refusal_is_gated_and_recorded_as_abstention', 'test_negative_and_mixed_decline_dag_remain_real_qualified_results', 'test_qualification_withdrawal_at_acceptance_round_and_tail_boundaries', 'test_human_ratification_after_early_visibility_is_not_overwritten_by_late_model_work', 'test_qualification_expiry_after_actual_card_lock_wait_prevents_accepted_use', 'test_original_final_observation_survives_conclusion_and_later_worker_reconciliation', 'test_diagnostic_stage_pairs_are_minimized_and_exact_retry_is_immutable', 'test_actual_prior_run_and_structural_event_guards_refuse_exact_negative_inputs', 'test_usable_decimal_history_retries_exactly_without_rewriting_stored_json', 'test_real_breaker_denial_projects_without_a_fifth_post_or_health_sample')
+ 
+ 
+ def configure(*, admin_dsn, app_dsn, instrument_profile_guard):
+@@ -1933,4 +1933,4 @@
+ 
+ 
+ def load_tests(loader, tests, pattern):
+-    raise RuntimeError('Whole-pass v3 fixture successor is disabled pending exact review and selection.')
++    return unittest.TestSuite(WholePassContracts(name) for name in METHODS)

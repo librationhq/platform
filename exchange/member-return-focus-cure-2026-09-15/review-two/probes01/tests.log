@@ -1,0 +1,15 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/probe-web
+
+ ✓ src/ReviewerFocus.test.tsx > remembers a different control was chosen even after that control blurs to body 129ms
+ ✓ src/ReviewerFocus.test.tsx > does not carry selection through an unmount and new host even for the same held submission 29ms
+ ✓ src/ReviewerFocus.test.tsx > does not transfer the old editing position when the owner prop changes to an identical identity 28ms
+ ✓ src/ReviewerFocus.test.tsx > keeps the original range across two overlapping return checks and ignores the late stale result 23ms
+ ✓ src/ReviewerFocus.test.tsx > clears captured position when logout begins during a pending context check 25ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  19:07:32
+   Duration  885ms (transform 43ms, setup 0ms, import 125ms, tests 234ms, environment 439ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-cure-2026-09-15/review-two/probes01/vitest.json

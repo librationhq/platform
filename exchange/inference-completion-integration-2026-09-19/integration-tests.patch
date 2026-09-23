@@ -1,0 +1,166 @@
+--- exchange/understanding-pass-orchestration-2026-09-19/tests/test_pass_orchestration_v2.py
++++ exchange/inference-completion-integration-2026-09-19/test_completion_integration.py
+@@ -1,4 +1,4 @@
+-"""Ten fictional PostgreSQL integration contracts; preparation, not a pass.
++"""Twelve fictional completion/orchestration contracts; preparation, not a pass.
+ 
+ The actual selected worker/walk/pipeline/capture/pass store run whole. Only the
+ explicit model callable is scripted. Inherited suites are not selected.
+@@ -40,6 +40,8 @@
+     'test_legacy_null_recording_cannot_authorize_effects_after_retained_start',
+     'test_deferred_final_failure_does_not_repurpose_the_conclusion_identity',
+     'test_controlled_capture_unavailable_commits_head_and_human_error_without_call',
++    'test_committed_transport_failure_keeps_refusal_union_and_partial_usage',
++    'test_completed_positive_refusal_is_gated_and_recorded_as_abstention',
+ )
+ 
+ 
+@@ -49,10 +51,10 @@
+             (app_dsn, 'spine_app', 'fictional-integrated-ratification')):
+         value = urlparse(dsn)
+         if (value.scheme != 'postgresql' or value.hostname != '127.0.0.1'
+-                or value.port != 9871 or value.path != '/postgres' or value.fragment
++                or value.port != 9875 or value.path != '/postgres' or value.fragment
+                 or value.username != user or value.password != password
+                 or parse_qsl(value.query, keep_blank_values=True) != [('connect_timeout', '3')]):
+-            raise ValueError('Use only exact fictional loopback 9871 credentials.')
++            raise ValueError('Use only exact fictional loopback 9875 credentials.')
+     _CONFIG = admin_dsn, app_dsn
+     human._CONFIG = _CONFIG  # Explicit test-fixture configuration, not a product override.
+ 
+@@ -76,6 +78,39 @@
+         except BaseException as exc:
+             self.errors.append(exc)
+             raise
++
++
++class CompletionCall(FictionalCall):
++    """Intentional outcomes at the explicit fictional call seam, not callbacks.
++
++    The underlying fixture still records calls/threads/prompts and rejects its
++    own callback failures. Expected ProviderStreamError is raised outside that
++    error tracker; parser, completion consumer and storage remain actual code.
++    """
++    def __init__(self, release, *, failing):
++        super().__init__(release)
++        self.failing = failing
++        self.target = 'u4' if failing else 'u1'
++        self.observation = client.WireObservation(client.ObservationFacts(
++            protocol='openai_compat', frame_count=3, stream_bytes=140,
++            terminal_seen=not failing, http_status=200,
++            exit_code='provider_error' if failing else 'complete',
++            error_code='api_error' if failing else None,
++            identity_count=0, empty_identity_count=0, invalid_identity_count=0,
++            identity_overflow=False, conflicting_identity_kinds=(),
++            refusal_signals=('openai_delta_refusal',), tokens_in=17,
++            tokens_out=None if failing else 4, invalid_usage_fields=(),
++            overflow_usage_fields=(), answer_chars=0), ())
++
++    def __call__(self, step, prompt, on_progress):
++        result = super().__call__(step, prompt, on_progress)
++        if step != self.target:
++            return result
++        if self.failing:
++            raise client.ProviderStreamError('api_error', observation=self.observation)
++        # Deliberately positive JSON plus refusal facts. The actual consumer
++        # must refuse this contradiction before it becomes a positive claim.
++        return client.CallResult(result.output, 17, 4, None, self.observation)
+ 
+ 
+ class PassOrchestrationContracts(human.RatificationIntegrationContracts):
+@@ -536,5 +571,95 @@
+         self.assertTrue(any(body.get('build_failed')=='PassInputsUnavailable' for _,_,body in state['staged']))
+ 
+ 
++    def completion_evidence(self, card, result, step):
++        def read(c):
++            conclusions = c.execute('SELECT p.staging_id,p.literal,p.route,p.run_refs,e.payload '
++                'FROM spine.understanding_pass_conclusions p JOIN spine.event_staging e '
++                'ON e.tenant_id=p.tenant_id AND e.staging_id=p.staging_id '
++                'WHERE p.tenant_id=%s AND p.card_id=%s AND p.pass_id=%s',
++                (self.tenant,card,result['pass_handle'].pass_id)).fetchall()
++            rows = c.execute('SELECT run_id,understanding_pass_id,source_refs,output,tokens_in,tokens_out,'
++                'tokens_estimated,provider,model_served FROM spine.ai_runs '
++                'WHERE tenant_id=%s AND card_id=%s AND step=%s AND understanding_pass_id=%s',
++                (self.tenant,card,step,result['pass_handle'].pass_id)).fetchall()
++            events = c.execute('SELECT literal,payload FROM spine.event_staging '
++                "WHERE tenant_id=%s AND card_id=%s AND payload->>'ai_run_id'=%s",
++                (self.tenant,card,result['run_refs'][step])).fetchall()
++            return conclusions,rows,events
++        # Fresh typed owner after the real pipeline returns: these are committed
++        # rows, not in-memory result proxies or uncommitted provider callbacks.
++        conclusions,rows,events = self.owned(self.app,read)
++        self.assertEqual(len(conclusions),1);self.assertEqual(len(rows),1)
++        self.assertEqual(len(events),1)
++        conclusion,row,event = conclusions[0],rows[0],events[0]
++        self.assertEqual(conclusion[:4],(result['conclusion_id'],DEGRADED,'triage_review',result['run_refs']))
++        self.assertEqual((str(row[0]),row[1]),(result['run_refs'][step],result['pass_handle'].pass_id))
++        self.assertEqual(event[0],'understand.abstained')
++        self.assertEqual(event[1]['_actor'],{'type':'ai_run','ref':result['run_refs'][step]})
++        return conclusion[4],row,event[1]
++
++    def test_committed_transport_failure_keeps_refusal_union_and_partial_usage(self):
++        card,report=self.new_card()
++        script=CompletionCall(self.release_id,failing=True);self.scripts.append(script)
++        with self.observed_pass() as observed: result=self.invoke(card,script)
++        self.assertEqual(len(observed['pipeline']),1)
++        completed=observed['pipeline'][0]
++        self.assertEqual(completed['pass_handle'],result['pass_handle'])
++        self.assertEqual(completed['conclusion_id'],result['conclusion_id'])
++        state=self.assert_map(card,result,[report])
++        self.assertCountEqual(script.calls,machine.DISPATCHED)
++        self.assertEqual(len(result['run_refs']),8)
++        self.assertEqual(completed['degraded'],['u4'])
++        self.assertEqual(completed['causes'],['refusal','transport_error'])
++        self.assertIsInstance(result['claims']['u4'],contracts.Abstained)
++        self.assertEqual((result['claims']['u4'].cause,result['claims']['u4'].failure_kind),
++                         ('transport_error','api_error'))
++        self.assertEqual(state['card'],('triage_review','none','none'))
++        self.assertEqual(state['tail_counts'],(0,0,0,0))
++        self.assertIsNone(result['draft']);self.assertIsNone(result['outcome'])
++        payload,row,event=self.completion_evidence(card,result,'u4')
++        self.assertEqual(payload['cause'],['refusal','transport_error'])
++        self.assertEqual(payload['steps_degraded'],['u4'])
++        self.assertEqual((payload['gated_at_u1'],payload['needs_operator']),(False,True))
++        self.assertEqual(row[2],[report])
++        self.assertEqual((row[3]['abstained'],row[3]['cause'],row[3]['failure_kind']),
++                         (True,'transport_error','api_error'))
++        self.assertEqual(row[4:7],(17,0,True))
++        self.assertEqual(row[7:],(None,None))
++        self.assertEqual(event['cause'],'transport_error')
++        self.assertNotIn('urgency',row[3])
++        self.assertFalse(any(literal=='route.resolved' for _,literal,_ in state['staged']))
++
++    def test_completed_positive_refusal_is_gated_and_recorded_as_abstention(self):
++        card,report=self.new_card()
++        script=CompletionCall(self.release_id,failing=False);self.scripts.append(script)
++        with self.observed_pass() as observed: result=self.invoke(card,script)
++        self.assertEqual(len(observed['pipeline']),1)
++        completed=observed['pipeline'][0]
++        self.assertEqual(completed['pass_handle'],result['pass_handle'])
++        self.assertEqual(completed['conclusion_id'],result['conclusion_id'])
++        state=self.assert_map(card,result,[report])
++        self.assertEqual(script.calls,['u1'])
++        self.assertEqual(set(result['run_refs']),{'u1'})
++        self.assertEqual(completed['degraded'],['u1'])
++        self.assertEqual(completed['causes'],['refusal'])
++        self.assertIsInstance(result['claims']['u1'],contracts.Abstained)
++        self.assertEqual(result['claims']['u1'].cause,'refusal')
++        self.assertEqual(state['card'],('triage_review','none','none'))
++        self.assertEqual(state['tail_counts'],(0,0,0,0))
++        self.assertIsNone(result['draft']);self.assertIsNone(result['outcome'])
++        payload,row,event=self.completion_evidence(card,result,'u1')
++        self.assertEqual(payload['cause'],['refusal'])
++        self.assertEqual(payload['steps_degraded'],['u1'])
++        self.assertEqual((payload['gated_at_u1'],payload['needs_operator']),(True,True))
++        self.assertEqual(row[2],[report])
++        self.assertEqual((row[3]['abstained'],row[3]['cause']),(True,'refusal'))
++        self.assertEqual(row[4:7],(17,4,False))
++        self.assertEqual(row[7:],(None,None))
++        self.assertEqual(event['cause'],'refusal')
++        self.assertNotIn('campus_relevant',row[3])
++        self.assertFalse(any(literal=='route.resolved' for _,literal,_ in state['staged']))
++
++
+ def load_tests(loader, tests, pattern):
+     return unittest.TestSuite(PassOrchestrationContracts(name) for name in METHODS)

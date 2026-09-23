@@ -1,0 +1,161 @@
+{
+  "status": "prospective exchange preparation; verified locally; not landed",
+  "tier": "T0/off-cliff",
+  "sources": [
+    {
+      "path": "candidate01/anchor.py",
+      "sha256": "481637092e4cfed7d25403f6c82fd875b86f0ba8856b1cb1f8b1de53f8c45738"
+    },
+    {
+      "path": "candidate01/worker.py",
+      "sha256": "a168a0c3288c51e8cc2f2a8eca84bf8c3d8bfc4d12c1d13cc5dc1b1a5dbdcab6"
+    },
+    {
+      "path": "candidate01/verify.py",
+      "sha256": "8c989e38be373407d01d05860c0beb74109fbe2ee85a584f02f8cd1ae6f86631"
+    },
+    {
+      "path": "candidate01/worker_chain.py",
+      "sha256": "99474d8cf8dcd38ccde14f9a5cb2f34accf5d93926b183f713f363f5f1ea293f"
+    },
+    {
+      "path": "candidate01/anchor.patch",
+      "sha256": "618d3416c70024ea7dff728f363586f2816e5e714f5c97c6c4dd09b311253a06"
+    },
+    {
+      "path": "candidate01/worker.patch",
+      "sha256": "4f8b9fba7956be443a75d703c0b2b33ea332f05c4af3cd8747843f52d7cd5b84"
+    },
+    {
+      "path": "candidate01/verify.patch",
+      "sha256": "7c9ef65596c6c6cf02b69c3292b9999d191923bcaeeef0f43d3d49ca61fbaf91"
+    }
+  ],
+  "verifier": {
+    "baseline": [
+      {
+        "path": "baseline01/RESULTS.json",
+        "sha256": "12027b352a5bae86e8f0831dcd044449d59bf675549e3e14555163e96cc7047f"
+      },
+      {
+        "path": "baseline01/tests.txt",
+        "sha256": "992f24495ed03eb40d5ba5a0fd21d60d4dd0619f012550391e5b69b5b52fd379"
+      }
+    ],
+    "candidate": [
+      {
+        "path": "candidate01-run/RESULTS.json",
+        "sha256": "6a09773e05291e9a2598413c0e6a70f91355dce03070c80d4f5b1dd328c6cb85"
+      },
+      {
+        "path": "candidate01-run/tests.txt",
+        "sha256": "2ba4b254069e271cefa56889cb9e4513549b811d3e1a48e18674de18f6b9672c"
+      }
+    ],
+    "methods": 37,
+    "original_methods": 29,
+    "new_methods": 8,
+    "baseline_failed_observations": 17,
+    "baseline_error_observations": 4,
+    "baseline_affected_new_methods": 7,
+    "candidate_failures": 0,
+    "candidate_errors": 0,
+    "candidate_skips": 0,
+    "candidate_test_seconds": 2.259,
+    "candidate_total_seconds": 2.2795916670002043,
+    "bindings": 7,
+    "scratch_removed": true,
+    "drift": []
+  },
+  "database": {
+    "results": [
+      {
+        "path": "dbtest01/results.json",
+        "sha256": "229397536b5629061f76f5a64bdc15fe688fb96747f602a93598070cd6ea62f5"
+      },
+      {
+        "path": "dbtest01/child-results.json",
+        "sha256": "840401d46583d24ffbb93bf4bcc3bdcecb933e89af92f37cd3979870c72b69e3"
+      },
+      {
+        "path": "dbtest01/tests.txt",
+        "sha256": "befdf716432523cc3eed5272f65b3945740213151b5abe470b77228fd5094a00"
+      }
+    ],
+    "methods": 38,
+    "prior_methods": 24,
+    "new_methods": 14,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "test_seconds": 5.871,
+    "total_seconds": 19.71439333294984,
+    "files": 161,
+    "imports": 16,
+    "sql": 125,
+    "worker": 4334,
+    "port": 9835,
+    "child_exit": 0,
+    "child_reaped": true,
+    "container_absent": true,
+    "scratch_removed": true,
+    "drift": []
+  },
+  "runtimes": [
+    {
+      "path": "run_verify.py",
+      "sha256": "fb39cfa61c6240f398e7c1b2b5df29cca52a57a3c00879ac71a6429bffbca3f7"
+    },
+    {
+      "path": "RUNTIME-SOURCES.json",
+      "sha256": "4c7da7b0478ae49b06ccfd443f906388aef5d2c7c56b0a1e4ab45fad5689bbdd"
+    },
+    {
+      "path": "run_db.py",
+      "sha256": "4911d9d2d3eb8ca4dd0c287e4f94861abc224d55815b2e7cdf29a6041859dd28"
+    },
+    {
+      "path": "DB-BOUND-FILES.json",
+      "sha256": "511c34b0e1a1d7a2e1a5f9725dc703e6a3c84d49a41dc4064b89a1839ab76460"
+    }
+  ],
+  "reviews": [
+    {
+      "path": "review/REPORT.md",
+      "sha256": "d3b91645ccbafab1a15e4b1211f416fe3912b187748b96db80e658b904c06288"
+    },
+    {
+      "path": "review/SOURCE-BINDINGS.json",
+      "sha256": "95e50b58159245484b570ca1da438065dd2da360c44b3a2d3db8453a2516aef6"
+    },
+    {
+      "path": "review/RUNTIME-REVIEW.md",
+      "sha256": "2342d3e241eb88167f7a6e41816d92a244a241620e6e6eafa05a56f95c540a9c"
+    },
+    {
+      "path": "review/RUNTIME-BINDINGS.json",
+      "sha256": "2ca35d413856cf2734175fdcd0ac88d633eced9023b67c83b8c8595034191ff9"
+    },
+    {
+      "path": "verifier-tests/SOURCE-REVIEW.md",
+      "sha256": "5f2009536df6d0237729ab55eddab2a16ce709fee9759afb3a0a7fc6d98d64a5"
+    },
+    {
+      "path": "verifier-tests/RUNTIME-EVIDENCE-REVIEW.md",
+      "sha256": "9d62c3a4d91d15eade674f924633e494329f9b8dfdb57256b5db5e5eb058baf8"
+    }
+  ],
+  "scope": "Actual local RFC3161 verification, PostgreSQL fold/card+tenant producers/export, exact worker chain/beat AST with unrelated beat organs inert. Controlled second-connection conflict and append interleavings.",
+  "limits": [
+    "no whole-worker/CLI or actual member API composition",
+    "no current-migration/full-oracle/landing qualification",
+    "legacy no-CA mode still unverified",
+    "new receipt proves later anchoring, not historical failed issuance",
+    "no simultaneous stress or exactly-once signing guarantee",
+    "no production-scale cadence/throughput qualification",
+    "institutional push/two independent TSAs/LTV/restore-gap obligations unestablished",
+    "whole-tenant exports remain privileged; event-ID metadata is not signed",
+    "production trust validation/custody and activation remain reserved"
+  ],
+  "authority": "No product source, Git/ref/index/remote, parked package, oracle, landing or activation action in this unit. Existing founder reservations and deferred questions remain."
+}

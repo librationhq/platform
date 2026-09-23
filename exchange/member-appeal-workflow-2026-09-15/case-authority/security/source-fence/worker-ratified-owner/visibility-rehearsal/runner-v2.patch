@@ -1,0 +1,29 @@
+--- /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/visibility-rehearsal/run_sql.py
++++ /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/visibility-rehearsal/run_sql02.py
+@@ -15,7 +15,7 @@
+ DOCKER = '/usr/local/bin/docker'
+ IMAGE = 'sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a'
+ WORKER = 4345
+-BOUND_SHA = '21c3c6425316498d225ed5bcb793aeeb3a9b328664d1f79bb4d5bcaf2c43a39f'
++BOUND_SHA = 'a87ca8f1672bcefbf38826d41bdd891b52b1c95ad4dc7a614008603d3d2fc30c'
+ _interrupted = None
+ sys.dont_write_bytecode = True
+ 
+@@ -67,7 +67,7 @@
+                 or not sys.flags.no_site or sys.version_info[:3] != (3, 12, 14)):
+             raise RuntimeError('Use the exact cached Python3.12.14 with -I -S')
+         record['python_version'] = sys.version
+-        manifest_path = BASE / 'SQL-BOUND-FILES.json'
++        manifest_path = BASE / 'SQL-BOUND-FILES-v2.json'
+         if digest(manifest_path) != BOUND_SHA:
+             raise RuntimeError('SQL manifest drift')
+         manifest = json.loads(manifest_path.read_text())
+@@ -126,7 +126,7 @@
+                 for entry in manifest['files']:
+                     if digest(entry['path']) != entry['sha256']:
+                         drift.append(entry['path'])
+-                if digest(BASE / 'SQL-BOUND-FILES.json') != BOUND_SHA:
++                if digest(BASE / 'SQL-BOUND-FILES-v2.json') != BOUND_SHA:
+                     drift.append('manifest')
+             if digest(__file__) != runner_hash:
+                 drift.append('runner')

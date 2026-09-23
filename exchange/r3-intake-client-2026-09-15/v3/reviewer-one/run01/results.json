@@ -1,0 +1,224 @@
+{
+  "scope": "Exact cumulative v3 client: 16 ordinary, 7 unchanged prior independent probes, 4 new timeout controls. Stubbed fetch/jsdom and fake time only.",
+  "node": "v22.23.2",
+  "checks": {
+    "types": {
+      "exit_code": 2,
+      "seconds": 0.8413599579362199
+    },
+    "tests": {
+      "exit_code": 0,
+      "seconds": 3.025410250062123
+    }
+  },
+  "patch_reconstruction": {
+    "candidate.patch": [
+      "web/src/ReportPage.tsx",
+      "web/src/reportSubmission.ts",
+      "web/src/ReportPage.test.tsx"
+    ],
+    "wait-cure.patch": [
+      "web/src/reportSubmission.ts",
+      "web/src/ReportPage.test.tsx"
+    ]
+  },
+  "prior_fourteen_tests_preserved_except_timer_teardown": true,
+  "report_page_unchanged_from_v2": true,
+  "bound_inputs": {
+    "exchange/r3-intake-client-2026-09-15/v3/source-manifest.json": {
+      "sha256": "107d582f54f39ea509be92a6a023b28303fbcf4f66413e6409d9cefd64f7eab6",
+      "bytes": 1871
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/README.md": {
+      "sha256": "4b19d7d24b36ad66598765afd9d6f601e929b48f54758022b2fee90aa4c8665f",
+      "bytes": 3045
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/evidence-manifest.json": {
+      "sha256": "4d12574187b4cdfb696be4b50cdc419a53ab5eb2dc53560a0c49ba741c472992",
+      "bytes": 2623
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/run_checks.py": {
+      "sha256": "be757e8953516e518a4924aba253758740526406ff8a7bc700358c0e6e0bb76e",
+      "bytes": 2832
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/candidate.patch": {
+      "sha256": "cd5e868413c6c6ab50e611d84af0d87eb21adc84f4b74b2711feb13f5c41a891",
+      "bytes": 36008
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/wait-cure.patch": {
+      "sha256": "f62bfc321a363b7ec223fa355ec2f9b5a512ea27195f98516af9f4e1d2307331",
+      "bytes": 4945
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/candidate.patch.reconstruction.log": {
+      "sha256": "0601d1d5710d26b39d68164ab84c2739274479c7ab3b4e1ef3df5da63795d8d2",
+      "bytes": 127
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/wait-cure.patch.reconstruction.log": {
+      "sha256": "35f07f5b418ad19414ada68f4b0c902e8ab4dd5ba48887b51ec27be62dd5a44d",
+      "bytes": 88
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/baseline01/results.json": {
+      "sha256": "a8b27d11428cc0550168faf23906699441cf4248baf7f026f25a5b5212a3df00",
+      "bytes": 920
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/baseline01/types.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/baseline01/tests.log": {
+      "sha256": "3e88c2fb7ed3f0a88d5866dc4dcae94d6b65e371c66bf3e7efa994a0a7e51542",
+      "bytes": 3711
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/baseline01/inputs/src/ReportPage.tsx": {
+      "sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+      "bytes": 5625
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/baseline01/inputs/src/reportSubmission.ts": {
+      "sha256": "5c2b2e8d100f0220f22a61a24c3ac24e3f77815a1286174911c12193b285ea86",
+      "bytes": 4838
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/baseline01/inputs/src/ReportPage.test.tsx": {
+      "sha256": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d",
+      "bytes": 17135
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/baseline01/inputs/vitest.config.mts": {
+      "sha256": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+      "bytes": 247
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/baseline01/inputs/tsconfig.json": {
+      "sha256": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+      "bytes": 440
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/baseline01/inputs/package.json": {
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "bytes": 33
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/candidate01/results.json": {
+      "sha256": "90d4548a0eb6591ec371ac2fa3ae93dcf76cd473d4adcdd9bf18734773243cb9",
+      "bytes": 922
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/candidate01/types.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/candidate01/tests.log": {
+      "sha256": "954b04cc9af638f50d59ad2845582b3fdaa3ad59a9ef65a54c6b6b4a2eb3d3f9",
+      "bytes": 2156
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/candidate01/inputs/src/ReportPage.tsx": {
+      "sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+      "bytes": 5625
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/candidate01/inputs/src/reportSubmission.ts": {
+      "sha256": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a",
+      "bytes": 5347
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/candidate01/inputs/src/ReportPage.test.tsx": {
+      "sha256": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d",
+      "bytes": 17135
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/candidate01/inputs/vitest.config.mts": {
+      "sha256": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+      "bytes": 247
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/candidate01/inputs/tsconfig.json": {
+      "sha256": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+      "bytes": 440
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/candidate01/inputs/package.json": {
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "bytes": 33
+    },
+    "exchange/r3-intake-client-2026-09-15/v2/source-manifest.json": {
+      "sha256": "37b445985dedc484d88f5c219c86330a77cac2285608251fa1069c1ad18ed558",
+      "bytes": 2007
+    },
+    "exchange/r3-intake-client-2026-09-15/DEPENDENCY-BOUNDARY-CORRECTION.md": {
+      "sha256": "a9b94bb0f4631e8eb44c2c1382c2e0caeb202692968bff460c63eaee5b2d7e7b",
+      "bytes": 629
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/files/web/src/ReportPage.tsx": {
+      "sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+      "bytes": 5625
+    },
+    "exchange/r3-intake-client-2026-09-15/v2/files/web/src/ReportPage.tsx": {
+      "sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+      "bytes": 5625
+    },
+    "web/src/ReportPage.tsx": {
+      "sha256": "1b034c29ddb27f943dd05d6d9930df5ea3041f817351dbd881be38964a50c19b",
+      "bytes": 7173
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/files/web/src/reportSubmission.ts": {
+      "sha256": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a",
+      "bytes": 5347
+    },
+    "exchange/r3-intake-client-2026-09-15/v2/files/web/src/reportSubmission.ts": {
+      "sha256": "5c2b2e8d100f0220f22a61a24c3ac24e3f77815a1286174911c12193b285ea86",
+      "bytes": 4838
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/files/web/src/ReportPage.test.tsx": {
+      "sha256": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d",
+      "bytes": 17135
+    },
+    "exchange/r3-intake-client-2026-09-15/v2/files/web/src/ReportPage.test.tsx": {
+      "sha256": "e0f70e88af2ae94ec34f4a2bae1f21ab33aed3fecd9883c2c7ef69a2931d04ca",
+      "bytes": 14461
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/files/web/package.json": {
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "bytes": 33
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/files/web/tsconfig.json": {
+      "sha256": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+      "bytes": 440
+    },
+    "exchange/r3-intake-client-2026-09-15/v3/files/web/vitest.config.mts": {
+      "sha256": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+      "bytes": 247
+    },
+    "exchange/r3-intake-client-2026-09-15/v2/reviewer-one/evidence-manifest.json": {
+      "sha256": "3b151ba3e468c605cf12cbaa1e9cb250790e7f5b3b87acb39042a193023eb653",
+      "bytes": 2492
+    },
+    "exchange/r3-intake-client-2026-09-15/v2/reviewer-one/REPORT.md": {
+      "sha256": "74492a6b83c5215cc456bd56864e09b962dc80d550a526c2ec3b2e9073c534a5",
+      "bytes": 6412
+    },
+    "exchange/r3-intake-client-2026-09-15/v2/reviewer-one/run_review.py": {
+      "sha256": "775094ab92bf2ba16957df787e612d9f7147fae5bedd2d38c86dfdc6b28ee85f",
+      "bytes": 7662
+    },
+    "exchange/r3-intake-client-2026-09-15/v2/reviewer-one/independent.test.tsx": {
+      "sha256": "e9759d1ccdf8c2dae5a0cff9e7c54b33f113d135eab6cc471c23982a440aa3bc",
+      "bytes": 4399
+    },
+    "exchange/r3-intake-client-2026-09-15/v2/reviewer-one/focus-retry.test.tsx": {
+      "sha256": "5f99f373672e0db98832f7b6af73619f2202df7dfd8b46491f78bea78dabe309",
+      "bytes": 5142
+    },
+    "exchange/r3-intake-client-2026-09-15/v2/reviewer-one/run01/results.json": {
+      "sha256": "67cee332fb7153488cd7402345e15f4fcd21b37088dcf13c173f330072989197",
+      "bytes": 10256
+    },
+    "exchange/r3-intake-client-2026-09-15/v2/reviewer-one/run01/tests.log": {
+      "sha256": "d9c566ffcf414ae57e76a6ce98570f5834a1a87ae4bfe0b1d7e6cee1003b9295",
+      "bytes": 2924
+    }
+  },
+  "changed_bound_inputs": [],
+  "reviewer_inputs": {
+    "independent.test.tsx": "e9759d1ccdf8c2dae5a0cff9e7c54b33f113d135eab6cc471c23982a440aa3bc",
+    "focus-retry.test.tsx": "5f99f373672e0db98832f7b6af73619f2202df7dfd8b46491f78bea78dabe309",
+    "timeout.test.tsx": "330b7f4ac5b9cc526ee4198b6cdac0c346ec0c2e5a78ae31ee2242dd1d34cf80",
+    "vitest.config.mts": "7b6e59c74e4fe3d0877cdce5399e787282717b6245148fd3e46309d9e470b8c9",
+    "tsconfig.json": "02d93df51cfe6187df4ffff3fae438db4d8f436a6d241f038c3b8ecee765387d",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "run_review.py": "6efc6ed6fecd74de9d396fab8ffba450048ecacc0996fd62e99eeaf134d41a83",
+    "src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "src/reportSubmission.ts": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a",
+    "src/ReportPage.test.tsx": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d"
+  },
+  "changed_reviewer_inputs": [],
+  "dependency_boundary": "Existing dependencies via symlink, not read-only enforcement. Reviewer-local cache and configLoader=runner. No complete dependency-tree immutability claim."
+}

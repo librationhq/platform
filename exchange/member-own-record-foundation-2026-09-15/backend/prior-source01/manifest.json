@@ -1,0 +1,15 @@
+{
+  "reason": "Preserved before pagination timestamp interface clarification",
+  "files": [
+    {
+      "path": "files/packages/spine/api/member_record.py",
+      "preserved": "prior-source01/member_record.py",
+      "sha256": "a84462776d51e10f2235a5c3f2fdc2ec0b79a26a19a9c4a59a29bafb3d862449"
+    },
+    {
+      "path": "files/packages/spine/tests/test_member_record.py",
+      "preserved": "prior-source01/test_member_record.py",
+      "sha256": "f1b3dcdaaef47564b150d47c3c9c0cf93c723fdb3ef855532eea7c561caf0bf1"
+    }
+  ]
+}

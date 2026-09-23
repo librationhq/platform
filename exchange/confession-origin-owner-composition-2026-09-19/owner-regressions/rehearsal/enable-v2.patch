@@ -1,0 +1,13 @@
+--- run_db.py
++++ run_db-v2.py
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[3]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'da032690e1b2e3fd52bed190710ba185b16386a873f59c7223404d3c4577db59'
++SELECTION = HERE / 'SELECTION-v2.json'
++SELECTION_SHA = '44ad264f7ad70e4ff9d1cfa2c357075fd6ba8e7715cd701b80ab157328a504c9'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

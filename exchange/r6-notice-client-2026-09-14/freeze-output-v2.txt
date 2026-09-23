@@ -1,0 +1,15 @@
+{
+  "patch_sha256": "30e623fedb66504f41f0d040ea053b2a4d71da7410ac5355d1c799acc2ba0903",
+  "file_count": 7,
+  "frozen_originals": 21,
+  "tests": {
+    "noticeReview.test.tsx": 46,
+    "CaseRoom.test.tsx": 26,
+    "ApprovalReview.test.tsx": 2,
+    "ReviewConfirm.test.tsx": 18,
+    "NoticeActions.test.tsx": 33
+  },
+  "total": 125,
+  "patch_reconstructed_equal": true,
+  "server_cumulative_patch_sha256": "5275a42863a2b676c16e1c26a9c5126cf2e631067d0bae23f4a095dabbb27827"
+}

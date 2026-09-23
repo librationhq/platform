@@ -1,0 +1,56 @@
+{
+  "baseline": true,
+  "run": 2,
+  "discovered_methods": [
+    "test_actual_client_pool_reuses_one_backend_without_tenant_residue",
+    "test_after_rollback_independent_durable_unit_still_commits",
+    "test_baseexception_also_rolls_back",
+    "test_body_failure_rolls_back_and_context_is_clean",
+    "test_closed_connection_is_refused",
+    "test_commit_remains_visible_to_another_connection",
+    "test_database_error_cleans_ownership_before_next_unit",
+    "test_deferred_constraint_keeps_tenant_context_through_commit",
+    "test_guard_refuses_a_different_requested_tenant",
+    "test_idle_inherited_session_context_refuses_even_when_matching",
+    "test_internal_guard_refuses_bare_ambient_matching_session",
+    "test_legacy_session_guard_accepts_ambient_context_without_ownership",
+    "test_malformed_tenants_refuse_before_entering",
+    "test_manual_transaction_replacement_does_not_keep_ownership",
+    "test_nested_helper_refuses_but_owned_unit_survives",
+    "test_non_autocommit_mode_refuses_without_starting_transaction",
+    "test_other_connection_cannot_borrow_registered_ownership",
+    "test_other_thread_cannot_borrow_registered_ownership",
+    "test_owned_unit_yields_connection_and_canonicalizes_tenant",
+    "test_read_only_read_committed_unit_works",
+    "test_real_role_is_nonowner_and_rls_is_forced",
+    "test_refused_ambient_owner_does_not_rollback_callers_work",
+    "test_rls_refuses_other_tenants_write",
+    "test_same_physical_connection_alternates_two_tenants",
+    "test_same_tenant_domain_savepoint_rollback_remains_usable",
+    "test_session_assignment_cannot_leak_after_successful_owned_unit",
+    "test_snapshot_modes_refuse_without_changing_the_session_default",
+    "test_wrong_local_context_refuses_and_exit_rolls_back"
+  ],
+  "selected_methods": [
+    "test_legacy_session_guard_accepts_ambient_context_without_ownership",
+    "test_internal_guard_refuses_bare_ambient_matching_session"
+  ],
+  "success": false,
+  "failures": [
+    [
+      "foundation_tests.TenantTransactionTest.test_internal_guard_refuses_bare_ambient_matching_session",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tests/test_tenant_transaction.py\", line 72, in test_internal_guard_refuses_bare_ambient_matching_session\n    self.guard(cur)\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tests/test_tenant_transaction.py\", line 39, in guard\n    self.assertTrue(hasattr(subject, 'assert_tenant_transaction'),\nAssertionError: False is not true : The caller-owned transaction guard does not exist in this source.\n"
+    ]
+  ],
+  "errors": [],
+  "runner_error": null,
+  "seconds": 1.7764380830340087,
+  "inputs_unchanged": true,
+  "worker_absent": true,
+  "history": [
+    "created assigned absent worker with label, loopback, resource caps and no pull",
+    "removed owned label-matching worker and its volumes"
+  ],
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "actual owned PG18 with real restricted role; direct and client-pool only; no server transaction proxy"
+}

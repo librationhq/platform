@@ -1,0 +1,225 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]; worker=4278; candidate=True
+test_absent_campus_switch_is_serialized_against_first_freeze_insert (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_absent_campus_switch_is_serialized_against_first_freeze_insert) ... ok
+test_actor_disabled_or_renamed_while_waiting_and_valid_wait_control (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_actor_disabled_or_renamed_while_waiting_and_valid_wait_control) ... ok
+test_artifact_only_cannot_approve_without_reviewed_reason_and_actor (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_artifact_only_cannot_approve_without_reviewed_reason_and_actor) ... ok
+test_both_preparations_are_read_only_and_final_attribution_is_exact (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_both_preparations_are_read_only_and_final_attribution_is_exact) ... ok
+test_concurrent_duplicate_final_records_one_act_only (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_concurrent_duplicate_final_records_one_act_only) ... ok
+test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available) ... ok
+test_direct_correction_signature_waits_for_same_campus_and_global_freeze_winner (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_direct_correction_signature_waits_for_same_campus_and_global_freeze_winner) ... ok
+test_direct_correction_winner_blocks_own_and_global_freeze_but_not_other_campus (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_direct_correction_winner_blocks_own_and_global_freeze_but_not_other_campus) ... ok
+test_event_failure_rolls_back_both_http_business_acts (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_event_failure_rolls_back_both_http_business_acts) ... ok
+test_full_actor_changes_and_rotation_refuse_old_reviews (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_full_actor_changes_and_rotation_refuse_old_reviews) ... ok
+test_missing_and_tampered_reason_or_token_cannot_record_either_act (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_missing_and_tampered_reason_or_token_cannot_record_either_act) ... ok
+test_new_same_count_assessment_refuses_outer_review (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_new_same_count_assessment_refuses_outer_review) ... ok
+test_public_notice_state_and_instruction_changes_require_new_review (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_public_notice_state_and_instruction_changes_require_new_review) ... ok
+test_refusal_available_without_assessment_or_rendering_and_binds_hidden_selection (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_refusal_available_without_assessment_or_rendering_and_binds_hidden_selection) ... ok
+test_refusal_uses_existing_missing_selection_representation (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_refusal_uses_existing_missing_selection_representation) ... ok
+test_session_expiry_after_approval_parent_fk_lock (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_approval_parent_fk_lock) ... ok
+test_session_expiry_after_correction_freeze_coordination_wait (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_correction_freeze_coordination_wait) ... ok
+test_session_expiry_after_notice_lock_in_get_prepare_and_final (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_notice_lock_in_get_prepare_and_final) ... ok
+test_ONE_INCIDENT_WALKS_EVERY_ORGAN_AND_ENDS_PROVABLE (packages.spine.tests.test_full_loop_rehearsal.FullLoopRehearsal.test_ONE_INCIDENT_WALKS_EVERY_ORGAN_AND_ENDS_PROVABLE) ... ok
+test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER (packages.spine.tests.test_living_loop.LivingLoop.test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER)
+**THE PRECONDITION ARC-ζ LEFT STANDING, CLOSED.** Omit ... ok
+test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS (packages.spine.tests.test_living_loop.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS) ... ok
+test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker (packages.spine.tests.test_living_loop.LivingLoop.test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker)
+**P5 DISCHARGED, AND THIS IS THE READ THAT PROVES IT.** ... ok
+test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked (packages.spine.tests.test_living_loop.LivingLoop.test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked)
+`_seal` does `model_id, model_version = model_for(step)`, so a bare ... ok
+test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM)
+**Q-40's SERVED-MODEL SEAL — the founder's D-094 order that the ... ok
+test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING)
+The other half, and the one a copied request would pass: a wire ... ok
+test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle (packages.spine.tests.test_living_loop.LivingLoop.test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle)
+D-094 (migration 0105): `ai_runs.provider` is the allowlist name ... ok
+test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it (packages.spine.tests.test_living_loop.LivingLoop.test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it)
+**THE ARC-δ DOOR'S P1, REPRODUCED — a defect the heartbeat made ... ok
+test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE (packages.spine.tests.test_living_loop.LivingLoop.test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE)
+**THE ARC ITSELF: the worker's understanding seam, wired to the ... ok
+test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT (packages.spine.tests.test_living_loop.LivingLoop.test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT)
+**§11-A38's honest middle, ruled C3-4 (THE THIRD COUNCIL ... ok
+test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet (packages.spine.tests.test_living_loop.LivingLoop.test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet)
+The measured truth this arc found, KEPT CURRENT as the rows ... ok
+test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key (packages.spine.tests.test_living_loop.LivingLoop.test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key)
+**UNCONFIGURED HONESTY, PRESERVED — the founder's own condition ... ok
+test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED (packages.spine.tests.test_living_loop.LivingLoop.test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED)
+`python3 -m packages.spine.worker --once` — the real entry point, ... understanding: unconfigured — missing FIREWORKS_API_KEY
+beat: {"lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 6, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "ratified": {"routed": 0, "drafted": 0, "unclaimed": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0}, "page": {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0, "high_need_pages": 0, "unconfigured": "oncall_contact"}}
+beat: {"lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 6, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0}}
+ok
+test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA (packages.spine.tests.test_living_loop.LivingLoop.test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA)
+**§11-A37's second half, ruled C3-2 (THE THIRD COUNCIL ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/5f730b21-47ef-41aa-ae87-e838ff58714e/approval-review "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/5f730b21-47ef-41aa-ae87-e838ff58714e/approve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/900db49a-cbd1-441a-88db-89fc33c90297/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/900db49a-cbd1-441a-88db-89fc33c90297/corrections "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/900db49a-cbd1-441a-88db-89fc33c90297/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/900db49a-cbd1-441a-88db-89fc33c90297/confessions "HTTP/1.1 200 OK"
+ok
+test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER (packages.spine.tests.test_living_loop.LivingLoop.test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER)
+**THE RE-DOOR'S c9f0232 F5 — the branch that asks the builder for ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+ok
+test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire (packages.spine.tests.test_living_loop.LivingLoop.test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire)
+**D5 piece 1, consulted by the assembled mind** — the $200/mo ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+ok
+test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking (packages.spine.tests.test_living_loop.LivingLoop.test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking)
+**THE CROWN. Both halves, and neither is worth anything alone.** ... HTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+understanding: unconfigured — missing ANTHROPIC_API_KEY
+ok
+test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback (packages.spine.tests.test_living_loop.LivingLoop.test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback)
+The obligation `test_pipeline.py::walk_known` puts on every ... ok
+test_a_correction_refuses_an_all_INVISIBLE_harmed_name (packages.spine.tests.test_reason_visible.Routes.test_a_correction_refuses_an_all_INVISIBLE_harmed_name)
+The collection leg. `harmed_recipients` decides whether an act is ... HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/3999bf39-6c40-4aed-a4b6-ff9fb3e6b731/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/3999bf39-6c40-4aed-a4b6-ff9fb3e6b731/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/3999bf39-6c40-4aed-a4b6-ff9fb3e6b731/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/3999bf39-6c40-4aed-a4b6-ff9fb3e6b731/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/3999bf39-6c40-4aed-a4b6-ff9fb3e6b731/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/3999bf39-6c40-4aed-a4b6-ff9fb3e6b731/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/3999bf39-6c40-4aed-a4b6-ff9fb3e6b731/corrections "HTTP/1.1 422 Unprocessable Entity"
+ok
+test_a_real_reason_still_reaches_past_the_guard (packages.spine.tests.test_reason_visible.Routes.test_a_real_reason_still_reaches_past_the_guard)
+The cure must not have shut a lawful door. A real reason gets ... HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/quarantine/80add393-3080-483c-a014-d83d18d049bf/readmit "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/notices/80add393-3080-483c-a014-d83d18d049bf/withdraw "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/notices/80add393-3080-483c-a014-d83d18d049bf/approve "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/notices/80add393-3080-483c-a014-d83d18d049bf/reject "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/escalations/80add393-3080-483c-a014-d83d18d049bf/resolve "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/escalations/80add393-3080-483c-a014-d83d18d049bf/resolve-review "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/80add393-3080-483c-a014-d83d18d049bf/corrections "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/notices/80add393-3080-483c-a014-d83d18d049bf/resolve "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/cards/80add393-3080-483c-a014-d83d18d049bf/audiences/0/discharge "HTTP/1.1 404 Not Found"
+ok
+test_every_route_refuses_every_invisible_reason (packages.spine.tests.test_reason_visible.Routes.test_every_route_refuses_every_invisible_reason) ... HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/quarantine/123430fd-6153-40c1-8219-e67bbd1c3495/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/123430fd-6153-40c1-8219-e67bbd1c3495/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/123430fd-6153-40c1-8219-e67bbd1c3495/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/123430fd-6153-40c1-8219-e67bbd1c3495/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/123430fd-6153-40c1-8219-e67bbd1c3495/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/123430fd-6153-40c1-8219-e67bbd1c3495/resolve-review "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/123430fd-6153-40c1-8219-e67bbd1c3495/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/123430fd-6153-40c1-8219-e67bbd1c3495/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/123430fd-6153-40c1-8219-e67bbd1c3495/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/0b0c0c7b-9675-4035-8588-35f92647234b/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/0b0c0c7b-9675-4035-8588-35f92647234b/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/0b0c0c7b-9675-4035-8588-35f92647234b/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/0b0c0c7b-9675-4035-8588-35f92647234b/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/0b0c0c7b-9675-4035-8588-35f92647234b/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/0b0c0c7b-9675-4035-8588-35f92647234b/resolve-review "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/0b0c0c7b-9675-4035-8588-35f92647234b/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/0b0c0c7b-9675-4035-8588-35f92647234b/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/0b0c0c7b-9675-4035-8588-35f92647234b/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/4a303f23-5953-4811-adb5-a18a3d17cfc1/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/4a303f23-5953-4811-adb5-a18a3d17cfc1/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/4a303f23-5953-4811-adb5-a18a3d17cfc1/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/4a303f23-5953-4811-adb5-a18a3d17cfc1/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/4a303f23-5953-4811-adb5-a18a3d17cfc1/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/4a303f23-5953-4811-adb5-a18a3d17cfc1/resolve-review "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/4a303f23-5953-4811-adb5-a18a3d17cfc1/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/4a303f23-5953-4811-adb5-a18a3d17cfc1/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/4a303f23-5953-4811-adb5-a18a3d17cfc1/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/aa79428c-e216-4d35-b977-973aa2544c23/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/aa79428c-e216-4d35-b977-973aa2544c23/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/aa79428c-e216-4d35-b977-973aa2544c23/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/aa79428c-e216-4d35-b977-973aa2544c23/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/aa79428c-e216-4d35-b977-973aa2544c23/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/aa79428c-e216-4d35-b977-973aa2544c23/resolve-review "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/aa79428c-e216-4d35-b977-973aa2544c23/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/aa79428c-e216-4d35-b977-973aa2544c23/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/aa79428c-e216-4d35-b977-973aa2544c23/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/53b61251-75e9-49b0-ae82-25e014b5e23c/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/53b61251-75e9-49b0-ae82-25e014b5e23c/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/53b61251-75e9-49b0-ae82-25e014b5e23c/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/53b61251-75e9-49b0-ae82-25e014b5e23c/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/53b61251-75e9-49b0-ae82-25e014b5e23c/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/53b61251-75e9-49b0-ae82-25e014b5e23c/resolve-review "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/53b61251-75e9-49b0-ae82-25e014b5e23c/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/53b61251-75e9-49b0-ae82-25e014b5e23c/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/53b61251-75e9-49b0-ae82-25e014b5e23c/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/6935ba7f-9955-4ba5-a1c8-3b88cd74ff8b/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/6935ba7f-9955-4ba5-a1c8-3b88cd74ff8b/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/6935ba7f-9955-4ba5-a1c8-3b88cd74ff8b/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/6935ba7f-9955-4ba5-a1c8-3b88cd74ff8b/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/6935ba7f-9955-4ba5-a1c8-3b88cd74ff8b/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/6935ba7f-9955-4ba5-a1c8-3b88cd74ff8b/resolve-review "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/6935ba7f-9955-4ba5-a1c8-3b88cd74ff8b/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/6935ba7f-9955-4ba5-a1c8-3b88cd74ff8b/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/6935ba7f-9955-4ba5-a1c8-3b88cd74ff8b/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/e5f2f0aa-4b4e-4181-acba-6553620d86aa/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/e5f2f0aa-4b4e-4181-acba-6553620d86aa/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/e5f2f0aa-4b4e-4181-acba-6553620d86aa/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/e5f2f0aa-4b4e-4181-acba-6553620d86aa/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/e5f2f0aa-4b4e-4181-acba-6553620d86aa/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/e5f2f0aa-4b4e-4181-acba-6553620d86aa/resolve-review "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/e5f2f0aa-4b4e-4181-acba-6553620d86aa/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/e5f2f0aa-4b4e-4181-acba-6553620d86aa/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/e5f2f0aa-4b4e-4181-acba-6553620d86aa/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+ok
+test_the_health_page_calls_an_INVISIBLE_key_unconfigured (packages.spine.tests.test_reason_visible.Routes.test_the_health_page_calls_an_INVISIBLE_key_unconfigured)
+`GET /health` answers `mind: configured|unconfigured` off the same ... HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+ok
+test_the_operators_words_are_sealed_exactly_as_typed (packages.spine.tests.test_reason_visible.Routes.test_the_operators_words_are_sealed_exactly_as_typed)
+NEVER SILENTLY MUTATE — the whole end-to-end, on the gravest ... HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 409 Conflict"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 200 OK"
+ok
+test_a_control_or_separator_INSIDE_a_visible_reason_is_refused_with_the_guards_sentence (packages.spine.tests.test_reason_visible.TheEdgeRefusesControlCharactersWithWords.test_a_control_or_separator_INSIDE_a_visible_reason_is_refused_with_the_guards_sentence) ... ok
+test_a_plain_visible_reason_still_passes_every_edge (packages.spine.tests.test_reason_visible.TheEdgeRefusesControlCharactersWithWords.test_a_plain_visible_reason_still_passes_every_edge) ... ok
+test_a_NON_FLIP_re_statement_is_REFUSED_and_the_THROWER_stands (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_NON_FLIP_re_statement_is_REFUSED_and_the_THROWER_stands)
+The row's `thrown_by` is the name of an ACT, so only an act may ... ok
+test_a_bare_sql_flip_without_a_named_human_is_REFUSED (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_bare_sql_flip_without_a_named_human_is_REFUSED)
+THE DOOR'S FINDING, as a witness. Both stores, because the ... ok
+test_a_named_bare_sql_flip_WRITES_THE_EPISODE_ITSELF (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_named_bare_sql_flip_WRITES_THE_EPISODE_ITSELF)
+The bind, proven the only way it can be: no `set_freeze` in ... ok
+test_a_throw_is_attributable_and_lift_is_history_not_erasure (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_throw_is_attributable_and_lift_is_history_not_erasure) ... ok
+test_a_whitespace_actor_is_refused_by_the_schema (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_whitespace_actor_is_refused_by_the_schema)
+`length(actor_ref) > 0` admitted a single space, and a space ... ok
+test_a_write_that_does_not_FLIP_the_switch_is_REFUSED_BY_NAME (packages.spine.tests.test_freeze.FreezeEpisodes.test_a_write_that_does_not_FLIP_the_switch_is_REFUSED_BY_NAME)
+The re-door's other half, and then the FOURTH door's ruling on ... ok
+test_an_ARRIVING_row_is_read_the_way_the_FENCE_reads_it (packages.spine.tests.test_freeze.FreezeEpisodes.test_an_ARRIVING_row_is_read_the_way_the_FENCE_reads_it)
+THE FOURTH DOOR'S FINDING. The cure before this one called an ... ok
+test_an_ON_CONFLICT_DO_NOTHING_records_NOTHING (packages.spine.tests.test_freeze.FreezeEpisodes.test_an_ON_CONFLICT_DO_NOTHING_records_NOTHING)
+The same finding's worse half: a BEFORE INSERT seat fires for a ... ok
+test_an_unnamed_throw_is_refused (packages.spine.tests.test_freeze.FreezeEpisodes.test_an_unnamed_throw_is_refused) ... ok
+test_one_GLOBAL_upsert_is_EXACTLY_one_episode (packages.spine.tests.test_freeze.FreezeEpisodes.test_one_GLOBAL_upsert_is_EXACTLY_one_episode)
+The re-door's campus finding, one table over and unfixed: the ... ok
+test_the_PLATFORM_SWITCH_is_LIFTED_not_DELETED (packages.spine.tests.test_freeze.FreezeEpisodes.test_the_PLATFORM_SWITCH_is_LIFTED_not_DELETED)
+THE FIFTH DOOR'S FINDING, and the root the four before it kept ... ok
+test_the_campus_SWITCH_is_LIFTED_not_DELETED (packages.spine.tests.test_freeze.FreezeEpisodes.test_the_campus_SWITCH_is_LIFTED_not_DELETED)
+Q-25's ruling says the history is never DELETEd, and that was ... ok
+test_the_episode_log_is_history (packages.spine.tests.test_freeze.FreezeEpisodes.test_the_episode_log_is_history) ... ok
+test_three_tenant_acts_are_EXACTLY_three_episodes (packages.spine.tests.test_freeze.FreezeEpisodes.test_three_tenant_acts_are_EXACTLY_three_episodes)
+THE RE-DOOR'S FINDING, as a witness: one campus throw wrote ... ok
+
+----------------------------------------------------------------------
+Ran 58 tests in 95.203s
+
+OK
+Owned PostgreSQL container absent after label-checked cleanup.

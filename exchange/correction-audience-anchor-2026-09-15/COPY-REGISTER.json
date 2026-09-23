@@ -1,0 +1,370 @@
+{
+  "format": "correction-anchor-copy-candidate/v1",
+  "status": "Candidate only. No founder attribution or blanket D10 approval; two independent classifications owed.",
+  "exact_source_hashes": {
+    "packages/spine/notify/confession.py": "6aed44fbd8a7044846949e55ffca5043485c4ebec11e10f375315613301a4918",
+    "packages/spine/notify/compose.py": "3b7ca5fd6021f0184ef714ebd74e097ce2cb71835d8e50d54bd9e730bddb43f1",
+    "packages/spine/notify/send.py": "2fe169ca98f0f6fe58c6d4aec2649c8f0627d29ce293e3784baa74584176a02b",
+    "packages/spine/correction_origin.py": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec",
+    "packages/spine/criteria/people.py": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf",
+    "db/migrations/0127_correction_snapshot_origin.sql": "5f7dabc2f9939f5833ded581cd37ddbd420f70c5ff820dd697c21c95af3b1a88"
+  },
+  "stop_clause": {
+    "before": "harmed the same apology twice — past their own STOP, because a confession carries the emergency carve-out — and would leave ",
+    "after": "harmed the same apology twice, and would leave ",
+    "basis": "Existing actual STOP compatibility test still refuses transmission; this removal does not change its code or authority.",
+    "scope": "Only the false STOP/emergency assertion is removed from the existing duplicate-arming message; other historical wording is not newly qualified."
+  },
+  "messages": [
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 17,
+      "source_expression": "'A correction requires its complete captured source origin.'",
+      "expression_sha256": "970c4969c465d0a02c98d3e20148c1b553219f75e67d00167c0715d5d67d4826",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 29,
+      "source_expression": "'A correction source index must be a signed SQL integer.'",
+      "expression_sha256": "60a53ce1ca02e79110e266eac25fd187e10d82fee585bbb0009863a0e3380cda",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 53,
+      "source_expression": "'The correction source notice is unavailable on this card.'",
+      "expression_sha256": "dd506574c29846f6869a1cd7f51561a24c91287c59fa2c008356ee13e0294cd7",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 59,
+      "source_expression": "'The correction source obligation is unavailable on this card.'",
+      "expression_sha256": "91d03863f744d2ac7cabda1fe0b91393be03400885ac6af518d463ba23c2bff6",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 72,
+      "source_expression": "'The correction source approval is unavailable.'",
+      "expression_sha256": "cb298447948d698078974e3a503c51c9cbc7e4c0753e56bff8f670bdf4a2334b",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 79,
+      "source_expression": "'The correction source artifact does not match its approved hash.'",
+      "expression_sha256": "3a8b3b93038f578174136c903a371b1f923ac57aed147f6eadcdbc4175480fed",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 82,
+      "source_expression": "'The correction source approval has no typed snapshot identity.'",
+      "expression_sha256": "3ad3dc7a1e77a5709e5de7d399f90240181aa72c755bf12960822603ffab7fa5",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 92,
+      "source_expression": "'The correction source snapshot is unavailable on this card.'",
+      "expression_sha256": "5a6b7758ed53f003199a87fab46d62892594acad2821b9bd8e30c9f360ea57a2",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 102,
+      "source_expression": "'This correction snapshot has no complete captured origin. '\n                         'Create a fresh correction assessment against its exact source notice.'",
+      "expression_sha256": "c9aef372b78c7c35dcb81eb2c79d0f6fb67af429280b12b6e124bf1658c1a831",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 139,
+      "source_expression": "'The correction source obligation mapping changed.'",
+      "expression_sha256": "ad288d64f7f6b20fed0335a18aab924c730dc8f98d3d6f17235d73851684137b",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 143,
+      "source_expression": "'The correction snapshot does not match its captured source context.'",
+      "expression_sha256": "488c0a0c7a62808dfdf77a3a0a3b183d4605bce0eeefa7228c29a8ef3d32f3ed",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 145,
+      "source_expression": "'The correction source lineage changed.'",
+      "expression_sha256": "5ae15e2a66c599116e1dc64c65508c6072a5d8f18d9004a8ba150f027e25b1af",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 156,
+      "source_expression": "'A correction artifact requires its exact origin and target anchor.'",
+      "expression_sha256": "ae0eaf3707528601c1e36f547ce4ac1871050cbaf5c4397f89a2c7354675c41e",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 169,
+      "source_expression": "'The confession does not match its sealed correcting human.'",
+      "expression_sha256": "5cc75401071210a5281feeb5a8cd538cab6d805b083317f35523f25ff5ccd324",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 172,
+      "source_expression": "'The confession reason differs from its sealed correction.'",
+      "expression_sha256": "25b1c38c4a19b9d034c26440d9cb11d53e8fd26070f79b9e9dd3e56ad7b426bf",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 179,
+      "source_expression": "'The confession does not match its sealed source and harmed set.'",
+      "expression_sha256": "1869094db0f72dc1cead5fbf2e74ca14814910932333d496b75bd189b831c02a",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 185,
+      "source_expression": "'The confession snapshot differs from the sealed correction harmed set.'",
+      "expression_sha256": "afe37f415eba507a67ef45ee9cea458d261207629f529aeecf766401e4e21fec",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 22,
+      "source_expression": "'A correction source identity must be a UUID.'",
+      "expression_sha256": "d5c99f87442c38727d614b75555cc641801c602ede7d46af312f9e00bbaae53a",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 63,
+      "source_expression": "'The correction card is unavailable.'",
+      "expression_sha256": "e5193177d95c069d4b2913a3f9f7f027329ad7323fda94b530e85e7868f7c0c8",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 86,
+      "source_expression": "'The correction source approval has no typed snapshot identity.'",
+      "expression_sha256": "3ad3dc7a1e77a5709e5de7d399f90240181aa72c755bf12960822603ffab7fa5",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 148,
+      "source_expression": "'The correction source now carries a different approval.'",
+      "expression_sha256": "3262631792e1189c6ae430af1357b5c891d6c2f09eace2d62c19dd6fee89fc59",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 151,
+      "source_expression": "'The captured source approval has no matching approved-side withdrawal.'",
+      "expression_sha256": "229d5a6f1b7c23be27c12c76cb8b3493e6946ecc15b2d66d95c0dfe31f7e685a",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/correction_origin.py",
+      "line": 26,
+      "source_expression": "'A correction source identity must be a UUID.'",
+      "expression_sha256": "d5c99f87442c38727d614b75555cc641801c602ede7d46af312f9e00bbaae53a",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/criteria/people.py",
+      "line": 998,
+      "source_expression": "'An ordinary assessment cannot carry correction origin.'",
+      "expression_sha256": "5d9f7510cf2798afd7b468393e46f206f80e7b5878dae69adf80edb6327e88fd",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/confession.py",
+      "line": 57,
+      "source_expression": "'Correction sending after a not-campus closure is not available through this path.'",
+      "expression_sha256": "e5f6017e941a670aa4e20452fb288b08fcd428fb5adafc0b7c7125dd27a51ee3",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/confession.py",
+      "line": 201,
+      "source_expression": "f\"urgency {urgency!r} is below the harm_correction safety FLOOR {URGENCY_FLOOR}\"",
+      "expression_sha256": "f7d017383407f344ce614c2081d0ee3d6b40cf06ed2e4d109b8de45fa7ef014d",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/confession.py",
+      "line": 568,
+      "source_expression": "'A confession requires UUID tenant, card and correction identities.'",
+      "expression_sha256": "4ab2459323c972690ac42f170675a3fb11fd4806d4eef94b3755dbabb5a769ce",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/confession.py",
+      "line": 924,
+      "source_expression": "f\"correction {correction_event_id!r} — the naming that says we \"\n            f\"harmed people over notice {str(corrected_notice_id)!r} — has \"\n            f\"ALREADY been confessed by notice(s) \"\n            f\"{[f'{n} ({s})' for n, s in confessed]}: one sealed correction \"\n            \"is confessed ONCE. A second arming would send the people we \"\n            \"harmed the same apology twice, and would leave \"\n            \"'did we tell that person?' with two tallies and no record. If \"\n            \"the harmed set or the words were wrong, that is a NEW \"\n            \"correction a named human seals, not a second flight of this \"\n            f\"one. EVERY notice on this card carrying this correction: \"\n            f\"{[f'{n} (state={s}, armed={a})' for n, s, a in prior]} — the \"\n            \"unarmed `approved` ones are stranded attempts that never flew \"\n            \"and are NOT what refuses this act; they are listed because a \"\n            \"refusal that hid them would be a partial account of the one \"\n            \"record that has to be whole\"",
+      "expression_sha256": "e598841f8ee93689c8ee7df153f1e4f23f01735b3891580b4253c690ffd4a00c",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/confession.py",
+      "line": 100,
+      "source_expression": "\"the corrected notice has no approved impact snapshot on this card\"",
+      "expression_sha256": "cc42b805b0c7fca6326461726216ec535cc5061c055f8420f9a2dbefd99d1752",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/confession.py",
+      "line": 104,
+      "source_expression": "\"The correction source notice and snapshot have different lineages.\"",
+      "expression_sha256": "d4f250ff883b6517a2f7d111802bf3ac91ccedd424562f36d25eaf601620e68c",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/confession.py",
+      "line": 572,
+      "source_expression": "'A confession requires UUID tenant, card and correction identities.'",
+      "expression_sha256": "4ab2459323c972690ac42f170675a3fb11fd4806d4eef94b3755dbabb5a769ce",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/confession.py",
+      "line": 247,
+      "source_expression": "f\"The confession's approval bound {bound!r}, not its own requested snapshot \"\n                                 f\"{str(confession_snapshot_id)!r}; a newer snapshot in this lineage \"\n                                 \"requires a fresh correcting act.\"",
+      "expression_sha256": "5b9afcd3f5873922ab509c48d6ee426ee90fe230dbd553b576e3d73681a1d352",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/confession.py",
+      "line": 222,
+      "source_expression": "'A reopened correction requires its exact ended source obligation and notice.'",
+      "expression_sha256": "7cf3fdf68f87d30930bbe9f0f8d94e4c414a2c0877559364ea9df1fd325d0748",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/confession.py",
+      "line": 226,
+      "source_expression": "'A completed protect track cannot acquire a fresh unserved correction obligation.'",
+      "expression_sha256": "734b5c36b1ca3064c02580ee799c5759279f5c5c0448bba1454e3a5e87dbdd1e",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/confession.py",
+      "line": 231,
+      "source_expression": "'No next signed SQL audience index is available.'",
+      "expression_sha256": "59bf126c67e835169ba87a7155ed28d46672aafc4fccb6ae7a23b58f6c080a62",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/compose.py",
+      "line": 294,
+      "source_expression": "\"The notice and approval snapshot have different card or lineage identities.\"",
+      "expression_sha256": "81d5cd3712db78321f02daa7d76660754702a5305b2fe1c46296a3d4a1a94240",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/compose.py",
+      "line": 335,
+      "source_expression": "'An approval artifact must be an object.'",
+      "expression_sha256": "3c9811667591e0c907665281870cf6fab2798ba094c7f9be52205e11ba357b72",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/compose.py",
+      "line": 340,
+      "source_expression": "'The correction artifact format or origin is unavailable.'",
+      "expression_sha256": "323c4794d39c03abef5253624cbe780bd17889d30be30d5ba340d8e5f1797714",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/compose.py",
+      "line": 343,
+      "source_expression": "'The correction artifact origin is not in its canonical typed form.'",
+      "expression_sha256": "86bb7d41999a35fc5ab748ffc55749aca3184bf818f066c84ea6f7a0e66d83ba",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/compose.py",
+      "line": 298,
+      "source_expression": "\"This correction assessment has no captured origin; create a fresh assessment before approval.\"",
+      "expression_sha256": "32c9ec39caee611c9c4e545bc9a577dced04083716e7261b1d670f7a857fabd7",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "packages/spine/notify/send.py",
+      "line": 852,
+      "source_expression": "'The correction notice no longer matches its approved obligation anchor.'",
+      "expression_sha256": "b50d47169b24286d1d2e552daa7656c9970f0c58f64abdf0d3d2860d05d24262",
+      "classification": "proposed factual refusal; independent classification owed"
+    },
+    {
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 49,
+      "source_expression": "RAISE EXCEPTION 'A correction snapshot requires its complete typed origin'",
+      "literal": "A correction snapshot requires its complete typed origin",
+      "classification": "proposed storage diagnostic; independent classification owed"
+    },
+    {
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 53,
+      "source_expression": "RAISE EXCEPTION 'Correction origin capture requires READ COMMITTED'",
+      "literal": "Correction origin capture requires READ COMMITTED",
+      "classification": "proposed storage diagnostic; independent classification owed"
+    },
+    {
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 66,
+      "source_expression": "RAISE EXCEPTION 'The correction source notice is unavailable on this card'",
+      "literal": "The correction source notice is unavailable on this card",
+      "classification": "proposed storage diagnostic; independent classification owed"
+    },
+    {
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 72,
+      "source_expression": "RAISE EXCEPTION 'The correction source obligation is unavailable'",
+      "literal": "The correction source obligation is unavailable",
+      "classification": "proposed storage diagnostic; independent classification owed"
+    },
+    {
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 77,
+      "source_expression": "RAISE EXCEPTION 'The correction card is unavailable'",
+      "literal": "The correction card is unavailable",
+      "classification": "proposed storage diagnostic; independent classification owed"
+    },
+    {
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 87,
+      "source_expression": "RAISE EXCEPTION 'The correction source approval and obligation do not match'",
+      "literal": "The correction source approval and obligation do not match",
+      "classification": "proposed storage diagnostic; independent classification owed"
+    },
+    {
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 92,
+      "source_expression": "RAISE EXCEPTION 'The correction source snapshot is not a canonical UUID'",
+      "literal": "The correction source snapshot is not a canonical UUID",
+      "classification": "proposed storage diagnostic; independent classification owed"
+    },
+    {
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 96,
+      "source_expression": "RAISE EXCEPTION 'The correction source snapshot identity does not match'",
+      "literal": "The correction source snapshot identity does not match",
+      "classification": "proposed storage diagnostic; independent classification owed"
+    },
+    {
+      "target": "db/migrations/0127_correction_snapshot_origin.sql",
+      "line": 105,
+      "source_expression": "RAISE EXCEPTION 'The correction source context does not match'",
+      "literal": "The correction source context does not match",
+      "classification": "proposed storage diagnostic; independent classification owed"
+    }
+  ]
+}

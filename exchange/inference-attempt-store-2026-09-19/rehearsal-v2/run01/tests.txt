@@ -1,0 +1,283 @@
+test_actual_current_admission_identity_dependencies_and_absence (attempt_store_contracts.AttemptStoreContracts.test_actual_current_admission_identity_dependencies_and_absence) ... ok
+test_both_withdrawal_orders_and_global_nowait_owner_unwind (attempt_store_contracts.AttemptStoreContracts.test_both_withdrawal_orders_and_global_nowait_owner_unwind) ... ok
+test_half_open_has_exactly_one_owned_probe_and_retry_clock (attempt_store_contracts.AttemptStoreContracts.test_half_open_has_exactly_one_owned_probe_and_retry_clock) ... FAIL
+test_real_expiry_replacement_and_delayed_outcomes_preserve_new_owner (attempt_store_contracts.AttemptStoreContracts.test_real_expiry_replacement_and_delayed_outcomes_preserve_new_owner) ... ERROR
+test_historical_cleanup_after_withdrawal_expiry_and_supersession (attempt_store_contracts.AttemptStoreContracts.test_historical_cleanup_after_withdrawal_expiry_and_supersession) ... 
+  test_historical_cleanup_after_withdrawal_expiry_and_supersession (attempt_store_contracts.AttemptStoreContracts.test_historical_cleanup_after_withdrawal_expiry_and_supersession) (cause='withdrawn') ... ERROR
+  test_historical_cleanup_after_withdrawal_expiry_and_supersession (attempt_store_contracts.AttemptStoreContracts.test_historical_cleanup_after_withdrawal_expiry_and_supersession) (cause='expired') ... FAIL
+  test_historical_cleanup_after_withdrawal_expiry_and_supersession (attempt_store_contracts.AttemptStoreContracts.test_historical_cleanup_after_withdrawal_expiry_and_supersession) (cause='superseded_pass') ... FAIL
+test_closed_facts_samples_and_exact_terminal_reconciliation (attempt_store_contracts.AttemptStoreContracts.test_closed_facts_samples_and_exact_terminal_reconciliation) ... 
+  test_closed_facts_samples_and_exact_terminal_reconciliation (attempt_store_contracts.AttemptStoreContracts.test_closed_facts_samples_and_exact_terminal_reconciliation) (outcome='completed_valid', error=None) ... ERROR
+  test_closed_facts_samples_and_exact_terminal_reconciliation (attempt_store_contracts.AttemptStoreContracts.test_closed_facts_samples_and_exact_terminal_reconciliation) (outcome='model_declined_valid', error=None) ... ERROR
+  test_closed_facts_samples_and_exact_terminal_reconciliation (attempt_store_contracts.AttemptStoreContracts.test_closed_facts_samples_and_exact_terminal_reconciliation) (outcome='transport_error', error='api_error') ... ERROR
+test_closed_facts_samples_and_exact_terminal_reconciliation (attempt_store_contracts.AttemptStoreContracts.test_closed_facts_samples_and_exact_terminal_reconciliation) ... ERROR
+test_real_terminal_insert_and_commit_faults_are_atomic (attempt_store_contracts.AttemptStoreContracts.test_real_terminal_insert_and_commit_faults_are_atomic) ... 
+  test_real_terminal_insert_and_commit_faults_are_atomic (attempt_store_contracts.AttemptStoreContracts.test_real_terminal_insert_and_commit_faults_are_atomic) (mode='insert') ... ERROR
+  test_real_terminal_insert_and_commit_faults_are_atomic (attempt_store_contracts.AttemptStoreContracts.test_real_terminal_insert_and_commit_faults_are_atomic) (mode='commit') ... FAIL
+test_ordinary_roles_foreign_references_and_production_refuse (attempt_store_contracts.AttemptStoreContracts.test_ordinary_roles_foreign_references_and_production_refuse) ... ok
+
+======================================================================
+ERROR: test_real_expiry_replacement_and_delayed_outcomes_preserve_new_owner (attempt_store_contracts.AttemptStoreContracts.test_real_expiry_replacement_and_delayed_outcomes_preserve_new_owner)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 484, in test_real_expiry_replacement_and_delayed_outcomes_preserve_new_owner
+    old_receipt=self.settle(old_b['attempt_id'],genuine)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in settle
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in <lambda>
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/helper-v2.py", line 342, in settle_fictional_attempt
+    row=conn.execute('SELECT s.* FROM spine.settle_fictional_inference_attempt(%s,%s,%s,%s) s',
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: missing FROM-clause entry for table "settle_fictional_inference_attempt"
+LINE 1: UPDATE spine.provider_health SET outcomes=settle_fictional_i...
+                                                  ^
+QUERY:  UPDATE spine.provider_health SET outcomes=settle_fictional_inference_attempt.outcomes,
+            opened_at=CASE WHEN count_samples<4 THEN opened_at
+                           WHEN bad::numeric/count_samples>=0.5 THEN stamp ELSE NULL END,
+            updated_at=stamp WHERE provider=a.provider
+CONTEXT:  PL/pgSQL function settle_fictional_inference_attempt(uuid,uuid,uuid,jsonb) line 55 at SQL statement
+
+======================================================================
+ERROR: test_historical_cleanup_after_withdrawal_expiry_and_supersession (attempt_store_contracts.AttemptStoreContracts.test_historical_cleanup_after_withdrawal_expiry_and_supersession) (cause='withdrawn')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 557, in test_historical_cleanup_after_withdrawal_expiry_and_supersession
+    result=self.settle(b['attempt_id'],observed)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in settle
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in <lambda>
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/helper-v2.py", line 342, in settle_fictional_attempt
+    row=conn.execute('SELECT s.* FROM spine.settle_fictional_inference_attempt(%s,%s,%s,%s) s',
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: missing FROM-clause entry for table "settle_fictional_inference_attempt"
+LINE 1: UPDATE spine.provider_health SET outcomes=settle_fictional_i...
+                                                  ^
+QUERY:  UPDATE spine.provider_health SET outcomes=settle_fictional_inference_attempt.outcomes,
+            opened_at=CASE WHEN count_samples<4 THEN opened_at
+                           WHEN bad::numeric/count_samples>=0.5 THEN stamp ELSE NULL END,
+            updated_at=stamp WHERE provider=a.provider
+CONTEXT:  PL/pgSQL function settle_fictional_inference_attempt(uuid,uuid,uuid,jsonb) line 55 at SQL statement
+
+======================================================================
+ERROR: test_closed_facts_samples_and_exact_terminal_reconciliation (attempt_store_contracts.AttemptStoreContracts.test_closed_facts_samples_and_exact_terminal_reconciliation) (outcome='completed_valid', error=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 583, in test_closed_facts_samples_and_exact_terminal_reconciliation
+    result=self.settle(args['attempt_id'],facts,settlement=terminal)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in settle
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in <lambda>
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/helper-v2.py", line 342, in settle_fictional_attempt
+    row=conn.execute('SELECT s.* FROM spine.settle_fictional_inference_attempt(%s,%s,%s,%s) s',
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: missing FROM-clause entry for table "settle_fictional_inference_attempt"
+LINE 1: UPDATE spine.provider_health SET outcomes=settle_fictional_i...
+                                                  ^
+QUERY:  UPDATE spine.provider_health SET outcomes=settle_fictional_inference_attempt.outcomes,
+            opened_at=CASE WHEN count_samples<4 THEN opened_at
+                           WHEN bad::numeric/count_samples>=0.5 THEN stamp ELSE NULL END,
+            updated_at=stamp WHERE provider=a.provider
+CONTEXT:  PL/pgSQL function settle_fictional_inference_attempt(uuid,uuid,uuid,jsonb) line 55 at SQL statement
+
+======================================================================
+ERROR: test_closed_facts_samples_and_exact_terminal_reconciliation (attempt_store_contracts.AttemptStoreContracts.test_closed_facts_samples_and_exact_terminal_reconciliation) (outcome='model_declined_valid', error=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 583, in test_closed_facts_samples_and_exact_terminal_reconciliation
+    result=self.settle(args['attempt_id'],facts,settlement=terminal)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in settle
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in <lambda>
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/helper-v2.py", line 342, in settle_fictional_attempt
+    row=conn.execute('SELECT s.* FROM spine.settle_fictional_inference_attempt(%s,%s,%s,%s) s',
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: missing FROM-clause entry for table "settle_fictional_inference_attempt"
+LINE 1: UPDATE spine.provider_health SET outcomes=settle_fictional_i...
+                                                  ^
+QUERY:  UPDATE spine.provider_health SET outcomes=settle_fictional_inference_attempt.outcomes,
+            opened_at=CASE WHEN count_samples<4 THEN opened_at
+                           WHEN bad::numeric/count_samples>=0.5 THEN stamp ELSE NULL END,
+            updated_at=stamp WHERE provider=a.provider
+CONTEXT:  PL/pgSQL function settle_fictional_inference_attempt(uuid,uuid,uuid,jsonb) line 55 at SQL statement
+
+======================================================================
+ERROR: test_closed_facts_samples_and_exact_terminal_reconciliation (attempt_store_contracts.AttemptStoreContracts.test_closed_facts_samples_and_exact_terminal_reconciliation) (outcome='transport_error', error='api_error')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 583, in test_closed_facts_samples_and_exact_terminal_reconciliation
+    result=self.settle(args['attempt_id'],facts,settlement=terminal)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in settle
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in <lambda>
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/helper-v2.py", line 342, in settle_fictional_attempt
+    row=conn.execute('SELECT s.* FROM spine.settle_fictional_inference_attempt(%s,%s,%s,%s) s',
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: missing FROM-clause entry for table "settle_fictional_inference_attempt"
+LINE 1: UPDATE spine.provider_health SET outcomes=settle_fictional_i...
+                                                  ^
+QUERY:  UPDATE spine.provider_health SET outcomes=settle_fictional_inference_attempt.outcomes,
+            opened_at=CASE WHEN count_samples<4 THEN opened_at
+                           WHEN bad::numeric/count_samples>=0.5 THEN stamp ELSE NULL END,
+            updated_at=stamp WHERE provider=a.provider
+CONTEXT:  PL/pgSQL function settle_fictional_inference_attempt(uuid,uuid,uuid,jsonb) line 55 at SQL statement
+
+======================================================================
+ERROR: test_closed_facts_samples_and_exact_terminal_reconciliation (attempt_store_contracts.AttemptStoreContracts.test_closed_facts_samples_and_exact_terminal_reconciliation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 607, in test_closed_facts_samples_and_exact_terminal_reconciliation
+    self.settle(args['attempt_id'],self.facts('transport_error',error_code='socket_error',terminal_seen=False))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in settle
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in <lambda>
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/helper-v2.py", line 342, in settle_fictional_attempt
+    row=conn.execute('SELECT s.* FROM spine.settle_fictional_inference_attempt(%s,%s,%s,%s) s',
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: missing FROM-clause entry for table "settle_fictional_inference_attempt"
+LINE 1: UPDATE spine.provider_health SET outcomes=settle_fictional_i...
+                                                  ^
+QUERY:  UPDATE spine.provider_health SET outcomes=settle_fictional_inference_attempt.outcomes,
+            opened_at=CASE WHEN count_samples<4 THEN opened_at
+                           WHEN bad::numeric/count_samples>=0.5 THEN stamp ELSE NULL END,
+            updated_at=stamp WHERE provider=a.provider
+CONTEXT:  PL/pgSQL function settle_fictional_inference_attempt(uuid,uuid,uuid,jsonb) line 55 at SQL statement
+
+======================================================================
+ERROR: test_real_terminal_insert_and_commit_faults_are_atomic (attempt_store_contracts.AttemptStoreContracts.test_real_terminal_insert_and_commit_faults_are_atomic) (mode='insert')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 715, in test_real_terminal_insert_and_commit_faults_are_atomic
+    result=self.settle(args['attempt_id'],facts,settlement=terminal)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in settle
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 213, in <lambda>
+    return self.owned(conn or self.runner,lambda c:attempts.settle_fictional_attempt(c,
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/helper-v2.py", line 342, in settle_fictional_attempt
+    row=conn.execute('SELECT s.* FROM spine.settle_fictional_inference_attempt(%s,%s,%s,%s) s',
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedTable: missing FROM-clause entry for table "settle_fictional_inference_attempt"
+LINE 1: UPDATE spine.provider_health SET outcomes=settle_fictional_i...
+                                                  ^
+QUERY:  UPDATE spine.provider_health SET outcomes=settle_fictional_inference_attempt.outcomes,
+            opened_at=CASE WHEN count_samples<4 THEN opened_at
+                           WHEN bad::numeric/count_samples>=0.5 THEN stamp ELSE NULL END,
+            updated_at=stamp WHERE provider=a.provider
+CONTEXT:  PL/pgSQL function settle_fictional_inference_attempt(uuid,uuid,uuid,jsonb) line 55 at SQL statement
+
+======================================================================
+FAIL: test_half_open_has_exactly_one_owned_probe_and_retry_clock (attempt_store_contracts.AttemptStoreContracts.test_half_open_has_exactly_one_owned_probe_and_retry_clock)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 436, in test_half_open_has_exactly_one_owned_probe_and_retry_clock
+    self.blocked(a,self.admin); self.blocked(b,self.admin)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-basis-2026-09-19/tests/test_pass_basis.py", line 135, in blocked
+    self.fail('Actual PostgreSQL blocker was not observed.')
+AssertionError: Actual PostgreSQL blocker was not observed.
+
+======================================================================
+FAIL: test_historical_cleanup_after_withdrawal_expiry_and_supersession (attempt_store_contracts.AttemptStoreContracts.test_historical_cleanup_after_withdrawal_expiry_and_supersession) (cause='expired')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 536, in test_historical_cleanup_after_withdrawal_expiry_and_supersession
+    self.assertEqual((pa.decision,pb.decision),('probe','probe'))
+AssertionError: Tuples differ: ('probe', 'breaker_open') != ('probe', 'probe')
+
+First differing element 1:
+'breaker_open'
+'probe'
+
+- ('probe', 'breaker_open')
++ ('probe', 'probe')
+
+======================================================================
+FAIL: test_historical_cleanup_after_withdrawal_expiry_and_supersession (attempt_store_contracts.AttemptStoreContracts.test_historical_cleanup_after_withdrawal_expiry_and_supersession) (cause='superseded_pass')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 536, in test_historical_cleanup_after_withdrawal_expiry_and_supersession
+    self.assertEqual((pa.decision,pb.decision),('probe','probe'))
+AssertionError: Tuples differ: ('breaker_open', 'breaker_open') != ('probe', 'probe')
+
+First differing element 0:
+'breaker_open'
+'probe'
+
+- ('breaker_open', 'breaker_open')
++ ('probe', 'probe')
+
+======================================================================
+FAIL: test_real_terminal_insert_and_commit_faults_are_atomic (attempt_store_contracts.AttemptStoreContracts.test_real_terminal_insert_and_commit_faults_are_atomic) (mode='commit')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v2.py", line 701, in test_real_terminal_insert_and_commit_faults_are_atomic
+    self.assertEqual(probe.decision,'probe')
+AssertionError: 'breaker_open' != 'probe'
+- breaker_open
++ probe
+
+
+----------------------------------------------------------------------
+Ran 8 tests in 133.078s
+
+FAILED (failures=4, errors=7)

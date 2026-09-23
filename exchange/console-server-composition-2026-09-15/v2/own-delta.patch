@@ -1,0 +1,61 @@
+--- a/packages/spine/tests/test_terminal_holds.py
++++ b/packages/spine/tests/test_terminal_holds.py
+@@ -397,7 +397,7 @@
+     _confession_snapshot=correction_fixture.Confession._confession_snapshot
+     _card_counts=correction_fixture.Confession._card_counts
+ 
+-    def test_current_direct_correction_constructor_conflicts_with_reopened_i1(self):
++    def test_direct_correction_preserves_current_and_unimplemented_g4_boundaries(self):
+         from packages.spine.tests.test_confession import T
+         from packages.spine.notify.confession import compose_and_approve_confession
+         from packages.spine.notify.lifecycle import withdraw_from_approved_notice
+@@ -418,8 +418,10 @@
+                     card_id=card,confession_snapshot_id=snapshot,approver_ref='dean-rivera',
+                     reason='Correct the guidance for the named harmed person.')
+                 if completed:
+-                    with self.assertRaises(psycopg.errors.CheckViolation) as raised:correction()
+-                    self.assertEqual(raised.exception.diag.constraint_name,'card_hold_i1')
++                    # The reviewed origin successor refuses the still-unimplemented G4
++                    # path before minting, rather than reaching a false I1 conflict.
++                    with self.assertRaisesRegex(ValueError,'Correction sending after a not-campus closure is not available through this path'):
++                        correction()
+                     self.assertEqual(self._card_counts(card),before)
+                     self.assertEqual(self.conn.execute('SELECT status FROM spine.audiences WHERE card_id=%s',(card,)).fetchall(),[('discharged',)])
+                 else:self.assertIsInstance(correction(),str)
+--- a/packages/spine/tests/test_console_quarantine.py
++++ b/packages/spine/tests/test_console_quarantine.py
+@@ -155,7 +155,8 @@
+             cur.execute("DELETE FROM spine.event_staging")
+             cur.execute("DELETE FROM spine.reports")
+             cur.execute("DELETE FROM spine.dek_registry")
+-            cur.execute("DELETE FROM spine.cards")
++            # Reset only this disposable fixture; keep product hold guards intact.
++            cur.execute("TRUNCATE spine.cards CASCADE")
+ 
+     # ── fixtures ─────────────────────────────────────────────────────────
+     def _q(self, sql, *params):
+@@ -180,7 +181,8 @@
+             cur.execute("DELETE FROM spine.event_staging")
+             cur.execute("DELETE FROM spine.reports")
+             cur.execute("DELETE FROM spine.dek_registry")
+-            cur.execute("DELETE FROM spine.cards")
++            # Reset only this disposable fixture; keep product hold guards intact.
++            cur.execute("TRUNCATE spine.cards CASCADE")
+ 
+     def _fill_the_window(self, channel="member_web"):
+         """Take the channel to its cap, so the next arrival OVERFLOWS."""
+--- a/packages/spine/tests/test_quarantine_review.py
++++ b/packages/spine/tests/test_quarantine_review.py
+@@ -46,8 +46,11 @@
+     def setUp(self):
+         self.client.cookies.clear()
+         for table in ('intake_meta.content_keys','spine.intake_overflow','spine.staging_quarantine',
+-                      'spine.event_staging','spine.reports','spine.dek_registry','spine.cards'):
++                      'spine.event_staging','spine.reports','spine.dek_registry'):
+             self.conn.execute('DELETE FROM ' + table)
++        # Administrative reset of this disposable test database. A product
++        # card deletion is not a supported hold-guard operation.
++        self.conn.execute('TRUNCATE spine.cards CASCADE')
+         self.signin()
+ 
+     def signin(self, handle='dean-rivera'):

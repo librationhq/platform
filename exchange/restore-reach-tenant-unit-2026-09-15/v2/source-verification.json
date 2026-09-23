@@ -1,0 +1,10 @@
+{
+  "selected_files": 62,
+  "python_compiled": 59,
+  "own_runtime_functions_changed": [
+    "console_resolve_escalation"
+  ],
+  "cumulative_targets_reconstructed": 4,
+  "patch_fuzz": 0,
+  "patch_offsets": 0
+}

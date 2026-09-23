@@ -1,0 +1,34 @@
+{
+  "run": 1,
+  "success": false,
+  "selected": [
+    "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_preparation_and_verified_admission_use_one_owned_backend"
+  ],
+  "failures": [
+    [
+      "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_preparation_and_verified_admission_use_one_owned_backend",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-tenant-unit-2026-09-15/files/packages/spine/tests/test_quarantine_transactions.py\", line 85, in test_preparation_and_verified_admission_use_one_owned_backend\n    self.assertEqual(out.status_code, 200, out.text)\nAssertionError: 500 != 200 : Internal Server Error\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 16.173572542029433,
+  "observations": [
+    {
+      "case": "actual-readmit-error",
+      "error_type": "InsufficientPrivilege",
+      "sqlstate": "42501",
+      "traceback": "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/intake/damper.py\", line 976, in _drain_locked\n    cur.execute(  # census W1\n  File \"/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py\", line 117, in execute\n    raise ex.with_traceback(None)\npsycopg.errors.InsufficientPrivilege: permission denied for table intake_overflow\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-tenant-unit-2026-09-15/diagnostic_run.py\", line 12, in diagnostic\n    try: return original(*args,**kwargs)\n                ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/intake/damper.py\", line 1328, in readmit_quarantined\n    out = submit_report(\n          ^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/intake/damper.py\", line 802, in submit_report\n    _drain_locked(conn, tenant_id=tenant_id,\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/intake/damper.py\", line 1011, in _drain_locked\n    cur.execute(  # census W2\n  File \"/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py\", line 117, in execute\n    raise ex.with_traceback(None)\npsycopg.errors.InsufficientPrivilege: permission denied for table intake_overflow\n"
+    }
+  ],
+  "input_count": 282,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 fictional component, client pool, no transaction proxy/deployment qualification"
+}

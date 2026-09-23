@@ -1,0 +1,132 @@
+{
+  "format": "oidc-expiry-rehearsal-selection-v2",
+  "variant": "candidate01",
+  "status": "T0 off-cliff successor instrument preparation. Exact HTTP v5 run04 parent and child both passed. No OIDC launch or OIDC test result is claimed; root execution requires independent readiness of this successor.",
+  "core": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/run.py",
+    "bytes": 18722,
+    "sha256": "ff8df6eb381e69325b66a97ff777139d251a167ebc56fb968179119980d8d138"
+  },
+  "preparation": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/PREPARATION.json",
+    "bytes": 10076,
+    "sha256": "3dcbb9d049aa448da249c3be89793164a6ef48dbd4d11464afd723a01ea3f42c"
+  },
+  "helper": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/preflight-v5.py",
+    "bytes": 32728,
+    "sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec"
+  },
+  "runtime": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME-v2.json",
+    "bytes": 156198,
+    "sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946"
+  },
+  "python": {
+    "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+    "bytes": 34640,
+    "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "prerequisites": [
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/parent-results.json",
+      "bytes": 1018,
+      "sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132",
+      "requires_passed": true
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/child-results.json",
+      "bytes": 290894,
+      "sha256": "a4e84f3b1131586deff872caea32e96f5911fdd4f7a260bba78e9da15977bcd7",
+      "requires_passed": true
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/OUTCOME-run04.md",
+      "bytes": 5349,
+      "sha256": "41dcf61cd903697a3985979de53f4e72d55f2110bbdcb5a7ca20df428f90799d"
+    }
+  ],
+  "public_ca_files": [
+    {
+      "path": "/opt/homebrew/etc/ca-certificates/cert.pem",
+      "bytes": 289562,
+      "sha256": "2907fa07d144ade2c5afb3abaad65610ff9e88e31bb576bcb0b09ebff3b8295a"
+    }
+  ],
+  "public_ca_directory": "/opt/homebrew/etc/openssl@3/certs",
+  "helper_functions": {
+    "digest": {
+      "first_line": 22,
+      "last_line": 23,
+      "sha256": "54a64936a4cb8b99d56a6f2639b6092899c54b5133f80e087d530988d91602aa",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "drift": {
+      "first_line": 26,
+      "last_line": 36,
+      "sha256": "75d601a515a3286f4d7070d6e34e2426714d681f96ccb3dbef6353dcd6947ffd",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "pinned_items": {
+      "first_line": 39,
+      "last_line": 46,
+      "sha256": "2d15e7a013f2cda77bcd93f80d07e350ea0d41da93f594ac3a8b8579bf7037ba",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "load_manifest": {
+      "first_line": 49,
+      "last_line": 100,
+      "sha256": "69388d05dc3fc63da632750514fb555076fabb955b41e4554ea9708b55afd769",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "require_flags": {
+      "first_line": 103,
+      "last_line": 107,
+      "sha256": "19f316551889df3a7d8965c37c80f343a5fec59f910308e5a0e78a2bf0586db9",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "install_import_gate": {
+      "first_line": 110,
+      "last_line": 179,
+      "sha256": "348ff75e6f304fb06f0da48d98c3aa473309a90ac7a210a19a18658d07c4d969",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "module_origins": {
+      "first_line": 182,
+      "last_line": 191,
+      "sha256": "5a439c1a66440f688ff8961c3785fe973d02f26cb46baae46f55642e264ae904",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "forbid_external_actions": {
+      "first_line": 194,
+      "last_line": 205,
+      "sha256": "1f8ccd840394e13d453bd80d46fc09241b0b02c71c38a0bc669598fdf75e7d62",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    },
+    "native_images": {
+      "first_line": 208,
+      "last_line": 240,
+      "sha256": "40f11ee04868834d15481ccfc7e8b6ccbde1069a6ee398ec2e82e7a794a71cd1",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    }
+  },
+  "helper_adaptations": [
+    "Nine exact named helper functions are extracted from the full-file-pinned v5 source. load_manifest runs unchanged in parent and child, checking live macOS product/kernel and absence of standalone origins for the exact two host images. All host evidence bindings participate in final drift.",
+    "native_images removes the requirement that libpq be loaded and instead rejects every site-package image or any libpq image. Hash-qualified external OpenSSL images and exact build-bound host-system image handling remain. Both external images and both host paths must be observed after full OIDC import. Host path evidence is separate from file hashes.",
+    "install_import_gate function body remains exact. Only after exact manifest validation, PLUGIN_ENVIRONMENT becomes the empty mapping and site-packages is removed from sys.path immediately after gate installation. No site-package origin is accepted as test coverage.",
+    "forbid_external_actions remains exact and is additionally wrapped to reject all socket creation; no asyncio socketpair is needed."
+  ],
+  "lifecycle": "Fresh variant-owned run01 directory; same core source supplied via stdin and externally hash-checked before child compilation; -I -S -B and absent cache prefixes; PATH-only child environment; subprocess.run timeout30 kills/reaps; saved outputs, exact eleven method identities, actual failures/skips, input/runtime/CA drift and final signal cutoff. No DB/listener/provider/process action in child.",
+  "limitations": [
+    "The actual HTTP dependency pass is only a runtime prerequisite. No OIDC execution, paired readiness approval, test pass, product landing, IdP interoperability or whole-platform acceptance is asserted.",
+    "The two absent standalone macOS SSL/crypto paths are observed dyld identities under bound host product/kernel trust, not file-hash, shared-cache-signature or code-byte qualification. Unknown SSL/crypto paths still refuse.",
+    "Public CA file bytes and directory identity are bound; directory contents, native TLS verification, system proxy configuration and whole-host trust are not qualified. No proxy or credential value is collected or emitted.",
+    "The baseline is expected to return failure because actual strict assertions fail; it is never converted to a passing or expected-failure result.",
+    "Parent/child lifecycle is a readable adaptation of HTTP preflight, not an assertion of AST identity. Runtime/helper/source origin checks do not create a hermetic OS sandbox."
+  ],
+  "entry": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/cure-rehearsal-v2/run.py",
+    "bytes": 1028,
+    "sha256": "d4734d466bff3f8443414e8453ff43694630fc106635a81ab0dd12f84946c2d9"
+  }
+}

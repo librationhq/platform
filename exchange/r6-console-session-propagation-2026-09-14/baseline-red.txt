@@ -1,0 +1,488 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/base/web
+
+ × src/console/SessionPropagation.test.tsx > current Dispatch review401 revokes Shell and guarded siblings before its body parses 1131ms
+   → expected <span class="meta"></span> to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"sandbox"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mSANDBOX[0m
+          [36m</b>[39m
+          [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"surface"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"mast"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"wordmark"[39m
+            [36m>[39m
+              [0mLIBRATION[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"meta"[39m
+            [36m>[39m
+              [0mExample Campus · Fiction Operator[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"room"[39m
+          [36m>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Unreached — the last inch"[39m
+              [33mclass[39m=[32m"escalations"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"esccalm"[39m
+              [36m>[39m
+                [0mNo one is unreached — every notice’s audience has been reached, or its last inch is already worked.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+              [33mclass[39m=[32m"quarantine"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"card esccard"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhat"[39m
+                [36m>[39m
+                  [0m1 destroyed · never became a report[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esc"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"esckick"[39m
+                  [36m>[39m
+                    [0mdestroyed[0m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"escwho"[39m
+                  [36m>[39m
+                    [0mprivate quarantine marker[0m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"escmeta"[39m
+                  [36m>[39m
+                    [0mthe payload names no channel[0m
+                    [0m · destroyed [0m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0m6h[0m
+                    [36m</span>[39m
+                    [0m ago[0m
+                  [36m</div>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"unsigned"[39m
+                  [36m>[39m
+                    [0mNot a queued report — this is a staged event the record could not fold, so there is nothing here to put back through intake.[0m
+                  [36m</p>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+              [33mclass[39m=[32m"storm"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe queue could not be read[0m
+                [36m</b>[39m
+                [0m — [0m
+                [0mthe read answered with no record[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+              [33mclass[39m=[32m"dispatch"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe dispatch lane could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — pages and assignments answer only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<aside[39m
+              [33mclass[39m=[32m"rail"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"card railcard campus-sends"[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mThis seat[0m
+                [36m</h4>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mSends[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"seal"[39m
+                    [36m>[39m
+                      [0mopen[0m
+                    [36m</span>[39m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mCampus stop[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mnot stopped[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mPlatform stop[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mnot stopped[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mLast beat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mno heartbeat recorded[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"ghost"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReload send posture[0m
+                [36m</button>[39m
+                [36m<div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"freezebox campus-send-stop"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"reviewconfirm"[39m
+                    [36m>[39m
+                      [36m<div>[39m
+                        [36m<p[39m
+                          [33mclass[39m=[32m"wnote"[39m
+                        [36m>[39m
+                          [0mStops new sends and release of held sends for this campus. Messages already being sent may still arrive.[0m
+                        [36m</p>[39m
+                        [36m<label[39m
+                          [33mclass[39m=[32m"reasonlabel"[39m
+                          [33mfor[39m=[32m"_r_1_"[39m
+                        [36m>[39m
+                          [0mWhy this campus stops, in your words[0m
+                        [36m</label>[39m
+                        [36m<input[39m
+                          [33mclass[39m=[32m"reasonin"[39m
+                          [33mid[39m=[32m"_r_1_"[39m
+                          [33mvalue[39m=[32m""[39m
+                        [36m/>[39m
+                      [36m</div>[39m
+                      [36m<button[39m
+                        [33mclass[39m=[32m"fill"[39m
+                        [33mdisabled[39m=[32m""[39m
+                        [33mtype[39m=[32m"button"[39m
+                      [36m>[39m
+                        [0mReview campus send stop[0m
+                      [36m</button>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</aside>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/SessionPropagation.test.tsx > current Dispatch review401 revokes Shell and guarded siblings before its body parses
+AssertionError: expected <span class="meta"></span> to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"sandbox"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mSANDBOX[0m
+          [36m</b>[39m
+          [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"surface"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"mast"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"wordmark"[39m
+            [36m>[39m
+              [0mLIBRATION[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"meta"[39m
+            [36m>[39m
+              [0mExample Campus · Fiction Operator[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"room"[39m
+          [36m>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Unreached — the last inch"[39m
+              [33mclass[39m=[32m"escalations"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"esccalm"[39m
+              [36m>[39m
+                [0mNo one is unreached — every notice’s audience has been reached, or its last inch is already worked.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+              [33mclass[39m=[32m"quarantine"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"card esccard"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhat"[39m
+                [36m>[39m
+                  [0m1 destroyed · never became a report[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esc"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"esckick"[39m
+                  [36m>[39m
+                    [0mdestroyed[0m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"escwho"[39m
+                  [36m>[39m
+                    [0mprivate quarantine marker[0m
+                  [36m</div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"escmeta"[39m
+                  [36m>[39m
+                    [0mthe payload names no channel[0m
+                    [0m · destroyed [0m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"mono"[39m
+                    [36m>[39m
+                      [0m6h[0m
+                    [36m</span>[39m
+                    [0m ago[0m
+                  [36m</div>[39m
+                  [36m<p[39m
+                    [33mclass[39m=[32m"unsigned"[39m
+                  [36m>[39m
+                    [0mNot a queued report — this is a staged event the record could not fold, so there is nothing here to put back through intake.[0m
+                  [36m</p>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+              [33mclass[39m=[32m"storm"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe queue could not be read[0m
+                [36m</b>[39m
+                [0m — [0m
+                [0mthe read answered with no record[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+              [33mclass[39m=[32m"dispatch"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe dispatch lane could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — pages and assignments answer only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<aside[39m
+              [33mclass[39m=[32m"rail"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"card railcard campus-sends"[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mThis seat[0m
+                [36m</h4>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mSends[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"seal"[39m
+                    [36m>[39m
+                      [0mopen[0m
+                    [36m</span>[39m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mCampus stop[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mnot stopped[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mPlatform stop[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mnot stopped[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<dl[39m
+                  [33mclass[39m=[32m"contactreview"[39m
+                [36m>[39m
+                  [36m<dt>[39m
+                    [0mLast beat[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mno heartbeat recorded[0m
+                  [36m</dd>[39m
+                [36m</dl>[39m
+                [36m<button[39m
+                  [33mclass[39m=[32m"ghost"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mReload send posture[0m
+                [36m</button>[39m
+                [36m<div>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"freezebox campus-send-stop"[39m
+                  [36m>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"reviewconfirm"[39m
+                    [36m>[39m
+                      [36m<div>[39m
+                        [36m<p[39m
+                          [33mclass[39m=[32m"wnote"[39m
+                        [36m>[39m
+                          [0mStops new sends and release of held sends for this campus. Messages already being sent may still arrive.[0m
+                        [36m</p>[39m
+                        [36m<label[39m
+                          [33mclass[39m=[32m"reasonlabel"[39m
+                          [33mfor[39m=[32m"_r_1_"[39m
+                        [36m>[39m
+                          [0mWhy this campus stops, in your words[0m
+                        [36m</label>[39m
+                        [36m<input[39m
+                          [33mclass[39m=[32m"reasonin"[39m
+                          [33mid[39m=[32m"_r_1_"[39m
+                          [33mvalue[39m=[32m""[39m
+                        [36m/>[39m
+                      [36m</div>[39m
+                      [36m<button[39m
+                        [33mclass[39m=[32m"fill"[39m
+                        [33mdisabled[39m=[32m""[39m
+                        [33mtype[39m=[32m"button"[39m
+                      [36m>[39m
+                        [0mReview campus send stop[0m
+                      [36m</button>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</aside>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+- Expected:
+null
+
++ Received:
+<span
+  class="meta"
+>
+  Example Campus · Fiction Operator
+</span>
+
+ ❯ src/console/SessionPropagation.test.tsx:24:59
+     22|  fireEvent.change(screen.getByLabelText('The seat that takes it'),{tar…
+     23|  fireEvent.click(screen.getByRole('button',{name:'Review assignment'}))
+     24|  await waitFor(()=>expect(screen.queryByText(ACTOR.seat)).toBeNull())
+       |                                                           ^
+     25|  expect(screen.queryByText('private quarantine marker')).toBeNull()
+     26|  expect(screen.queryByRole('button',{name:'Review campus send stop'}))…
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  23:49:44
+   Duration  2.04s (transform 168ms, setup 0ms, import 278ms, tests 1.13s, environment 525ms)
+

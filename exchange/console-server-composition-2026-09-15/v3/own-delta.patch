@@ -1,0 +1,66 @@
+--- a/packages/spine/tests/test_terminal_holds.py
++++ b/packages/spine/tests/test_terminal_holds.py
+@@ -419,7 +419,7 @@
+                     reason='Correct the guidance for the named harmed person.')
+                 if completed:
+                     # The reviewed origin successor refuses the still-unimplemented G4
+-                    # path before minting, rather than reaching a false I1 conflict.
++                    # path before minting. The old I1 expectation is historical.
+                     with self.assertRaisesRegex(ValueError,'Correction sending after a not-campus closure is not available through this path'):
+                         correction()
+                     self.assertEqual(self._card_counts(card),before)
+--- a/packages/spine/tests/test_console_quarantine.py
++++ b/packages/spine/tests/test_console_quarantine.py
+@@ -155,8 +155,8 @@
+             cur.execute("DELETE FROM spine.event_staging")
+             cur.execute("DELETE FROM spine.reports")
+             cur.execute("DELETE FROM spine.dek_registry")
+-            # Reset only this disposable fixture; keep product hold guards intact.
+-            cur.execute("TRUNCATE spine.cards CASCADE")
++            # Prior cards and immutable evidence remain; this resets only
++            # the mutable intake/window fixture above.
+ 
+     # ── fixtures ─────────────────────────────────────────────────────────
+     def _q(self, sql, *params):
+@@ -181,8 +181,8 @@
+             cur.execute("DELETE FROM spine.event_staging")
+             cur.execute("DELETE FROM spine.reports")
+             cur.execute("DELETE FROM spine.dek_registry")
+-            # Reset only this disposable fixture; keep product hold guards intact.
+-            cur.execute("TRUNCATE spine.cards CASCADE")
++            # Prior cards and immutable evidence remain; this resets only
++            # the mutable intake/window fixture above.
+ 
+     def _fill_the_window(self, channel="member_web"):
+         """Take the channel to its cap, so the next arrival OVERFLOWS."""
+@@ -1178,6 +1178,7 @@
+         `AssertionError: … != None : the CAS COMMITTED without its seal`.
+         """
+         qid, _ = self._destroyed_lawful_report()
++        cards_before = {row[0] for row in self._q("SELECT card_id FROM spine.cards")}
+         real_dumps = damper.json.dumps
+ 
+         def refuse_the_seal(obj, *a, **k):
+@@ -1208,7 +1209,7 @@
+             "there — the reversal is torn in the direction that cannot be "
+             "undone")
+         self.assertEqual(
+-            self._q("SELECT count(*) FROM spine.cards")[0][0], 0,
++            {row[0] for row in self._q("SELECT card_id FROM spine.cards")}, cards_before,
+             "a card was minted and kept by a re-admission that failed — the "
+             "re-entry did not roll back with the seal")
+         self.assertEqual(self._staged_readmit(qid), [])
+--- a/packages/spine/tests/test_quarantine_review.py
++++ b/packages/spine/tests/test_quarantine_review.py
+@@ -48,9 +48,8 @@
+         for table in ('intake_meta.content_keys','spine.intake_overflow','spine.staging_quarantine',
+                       'spine.event_staging','spine.reports','spine.dek_registry'):
+             self.conn.execute('DELETE FROM ' + table)
+-        # Administrative reset of this disposable test database. A product
+-        # card deletion is not a supported hold-guard operation.
+-        self.conn.execute('TRUNCATE spine.cards CASCADE')
++        # Retain prior cards and immutable evidence. Window/queue fixtures
++        # above are reset; each assertion compares its actual before/after.
+         self.signin()
+ 
+     def signin(self, handle='dean-rivera'):

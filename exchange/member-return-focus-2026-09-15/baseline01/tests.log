@@ -1,0 +1,66 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.10 [39m[90m/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-return-focus-2026-09-15/web[39m
+
+[90mstdout[2m | src/MemberReturnFocus.test.tsx[2m > [22m[2mrestores the editing position after window return confirms the same scope
+[22m[39mFOCUS_OBSERVATION same-scope {"activeTag":"BODY","activeId":"","activeIsReturnedTextarea":false,"activeIsOldTextarea":false,"reusedTextarea":false,"oldTextareaConnected":false,"text":"The fictional north ramp has a broken rail.","selection":[0,0,"none"]}
+
+[90mstdout[2m | src/MemberReturnFocus.test.tsx[2m > [22m[2mdoes not restore a previous scope draft or focus reference after a visibility return changes scope
+[22m[39mFOCUS_OBSERVATION changed-scope {"activeTag":"BODY","activeId":"","activeIsReturnedTextarea":false,"activeIsOldTextarea":false,"reusedTextarea":false,"oldTextareaConnected":false,"text":"","selection":[0,0,"none"]}
+
+ [31m×[39m src/MemberReturnFocus.test.tsx[2m > [22mrestores the editing position after window return confirms the same scope[32m 118[2mms[22m[39m
+[31m   → Editing focus should return to the confirmed-scope textarea: expected false to be true // Object.is equality[39m
+[31m   → The selected editing range and direction should survive same-scope revalidation: expected [ +0, +0, 'none' ] to deeply equal [ 15, 25, 'backward' ][39m
+ [32m✓[39m src/MemberReturnFocus.test.tsx[2m > [22mdoes not restore a previous scope draft or focus reference after a visibility return changes scope[32m 28[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/MemberReturnFocus.test.tsx[2m > [22mrestores the editing position after window return confirms the same scope
+[31m[1mAssertionError[22m: Editing focus should return to the confirmed-scope textarea: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m src/MemberReturnFocus.test.tsx:[2m64:115[22m[39m
+    [90m 62|[39m   [34mexpect[39m(f[33m.[39mowner[33m.[39m[34mgetSnapshot[39m()[33m.[39msubmission)[33m.[39m[34mtoBe[39m(submission)
+    [90m 63|[39m   [34mexpect[39m(returned[33m.[39mvalue)[33m.[39m[34mtoBe[39m(draft)
+    [90m 64|[39m   expect.soft(document.activeElement === returned, 'Editing focus shou…
+    [90m   |[39m                                                                                                                   [31m^[39m
+    [90m 65|[39m   expect.soft([returned.selectionStart, returned.selectionEnd, returne…
+    [90m 66|[39m     'The selected editing range and direction should survive same-scop…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/MemberReturnFocus.test.tsx[2m > [22mrestores the editing position after window return confirms the same scope
+[31m[1mAssertionError[22m: The selected editing range and direction should survive same-scope revalidation: expected [ +0, +0, 'none' ] to deeply equal [ 15, 25, 'backward' ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  [[22m
+[32m-   15,[39m
+[32m-   25,[39m
+[32m-   "backward",[39m
+[31m+   0,[39m
+[31m+   0,[39m
+[31m+   "none",[39m
+[2m  ][22m
+
+[36m [2m❯[22m src/MemberReturnFocus.test.tsx:[2m67:6[22m[39m
+    [90m 65|[39m   expect.soft([returned.selectionStart, returned.selectionEnd, returne…
+    [90m 66|[39m     'The selected editing range and direction should survive same-scop…
+    [90m 67|[39m     [33m.[39m[34mtoEqual[39m([range[33m.[39mstart[33m,[39m range[33m.[39mend[33m,[39m range[33m.[39mdirection])
+    [90m   |[39m      [31m^[39m
+    [90m 68|[39m })
+    [90m 69|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m   Start at [22m 18:52:44
+[2m   Duration [22m 867ms[2m (transform 42ms, setup 0ms, import 132ms, tests 146ms, environment 496ms)[22m
+

@@ -1,0 +1,63 @@
+{
+  "scope": "T0/off-cliff preserved responsibility05 route-only metadata projection; source preparation only",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate04/responsibility.py",
+      "sha256": "8b137ab2dd40ee37f40aa696a022feba2d9eb05cf480d2961f83e2f50b17a2cb"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058"
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate05/responsibility.py",
+      "sha256": "d7eac57d6247366aadf864abc903a56736d84bc54b199a10a3653f4ed88f8d07"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate05/responsibility.patch",
+      "sha256": "4dbbd76b4bc34ebe63b32e0160210ed64a5a871be0432c04ef9334de498fb8f0"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_route_source.prospective.sql",
+      "sha256": "051bf6608bf9691122aaa381d7a9372a8752d3387bb2478656d9d5ec748b2b8f"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate05/CORRECTION.md",
+      "sha256": "c3f0cafec3ad971a748d706297d3eca9e6cd60d25918e203a37920180962b67a"
+    }
+  ],
+  "sql_signature": "spine.appeal_route_source(uuid,uuid,uuid,jsonb)",
+  "sql_owner": "appeal_route_source_reader",
+  "caller_projection_privilege": "EXECUTE only; no source payload/appeal concern/opener SELECT grant",
+  "sql_setup": "Existing event_staging/current_tenant/FORCE RLS and spine_app must exist; apply this unnumbered add-on with candidate05 and retained responsibility.v4. No migration numbering or activation.",
+  "static_checks": {
+    "ast_parsed": true,
+    "opened_answered_source_prefix_ast_identical": true,
+    "common_source_digest_duty_suffix_bytes_identical": true,
+    "post_source_append_and_read_suffix_bytes_identical": true,
+    "other_top_level_definitions_ast_identical": true
+  },
+  "qualification": {
+    "target_imports_executed": false,
+    "sql_executed": false,
+    "tests_executed": false,
+    "runtime_qualified": false,
+    "real_actor_or_case_authority_conferred": false,
+    "protected_storage_qualified": false,
+    "landing_approval": false
+  }
+}

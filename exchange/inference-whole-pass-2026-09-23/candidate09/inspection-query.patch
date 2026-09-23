@@ -1,0 +1,25 @@
+--- exchange/inference-dispatch-source-2026-09-19/inspection.py
++++ exchange/inference-whole-pass-2026-09-23/candidate09/inspection.py
+@@ -251,14 +251,17 @@
+         dek_facts.append(DEKObservation(identity,owner,shredded,held,key_present))
+     inventory={'report':report_ids,'receipt':receipt_ids,'card':cards,'dek':set(by_dek)|set(captured_deks),'ai_run':set(deps)}
+     _require(sum(map(len,inventory.values()))<=MAX_SOURCES)
++    source_keys=[(kind,identity) for kind,identities in inventory.items()
++                 for identity in sorted(identities,key=str)]
++    rows=_rows(conn,'SELECT source_kind,source_id,revision,live FROM spine.case_security_source_versions '
++        'WHERE tenant_id=%s AND (source_kind,source_id) IN '
++        '(SELECT * FROM unnest(%s::text[],%s::uuid[])) ORDER BY source_kind,source_id',
++        (tenant_id,[kind for kind,_ in source_keys],[identity for _,identity in source_keys]))
++    found={(r[0],r[1]):r[2:] for r in rows}
+     versions=[]
+     for kind,identities in inventory.items():
+-        rows=_rows(conn,'SELECT source_id,revision,live FROM spine.case_security_source_versions '
+-            'WHERE tenant_id=%s AND source_kind=%s AND source_id=ANY(%s::uuid[]) ORDER BY source_id',
+-            (tenant_id,kind,sorted(identities,key=str)))
+-        found={r[0]:r[1:] for r in rows}
+         for identity in sorted(identities,key=str):
+-            captured=captured_versions.get((kind,identity)); observed=found.get(identity)
++            captured=captured_versions.get((kind,identity)); observed=found.get((kind,identity))
+             if observed is None:
+                 issue('unknown','source_witness_missing',kind,identity)
+                 versions.append(SourceVersionObservation(kind,identity,captured,None,None));continue

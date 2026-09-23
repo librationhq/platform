@@ -1,0 +1,41 @@
+test_deleted_report_identity_cannot_be_reborn (packages.spine.tests.test_report_origin.ReportOrigin.test_deleted_report_identity_cannot_be_reborn) ... FAIL
+test_missing_source_reference_cannot_acquire_a_later_report (packages.spine.tests.test_report_origin.ReportOrigin.test_missing_source_reference_cannot_acquire_a_later_report) ... FAIL
+test_repoint_after_actual_shred_remains_withheld (packages.spine.tests.test_report_origin.ReportOrigin.test_repoint_after_actual_shred_remains_withheld) ... FAIL
+
+======================================================================
+FAIL: test_deleted_report_identity_cannot_be_reborn (packages.spine.tests.test_report_origin.ReportOrigin.test_deleted_report_identity_cannot_be_reborn)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 87, in test_deleted_report_identity_cannot_be_reborn
+    with self.assertRaises(psycopg.Error):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+======================================================================
+FAIL: test_missing_source_reference_cannot_acquire_a_later_report (packages.spine.tests.test_report_origin.ReportOrigin.test_missing_source_reference_cannot_acquire_a_later_report)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 96, in test_missing_source_reference_cannot_acquire_a_later_report
+    with self.assertRaises(psycopg.Error):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+======================================================================
+FAIL: test_repoint_after_actual_shred_remains_withheld (packages.spine.tests.test_report_origin.ReportOrigin.test_repoint_after_actual_shred_remains_withheld)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/files/packages/spine/tests/test_report_origin.py", line 80, in test_repoint_after_actual_shred_remains_withheld
+    self.assertEqual(self.evidence(current), [(True, None, None)])
+AssertionError: Lists differ: [(False, {'paraphrase': 'fictional derived text'}, b'\x01')] != [(True, None, None)]
+
+First differing element 0:
+(False, {'paraphrase': 'fictional derived text'}, b'\x01')
+(True, None, None)
+
+- [(False, {'paraphrase': 'fictional derived text'}, b'\x01')]
++ [(True, None, None)]
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.423s
+
+FAILED (failures=3)

@@ -1,0 +1,51 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/reviewer-one/runtime/web
+
+ ↓ src/console/CaseReadFocusReviewerOne.test.tsx > a same-value actor object and unrelated parent commit do not replace the pending reload owner
+ ↓ src/console/CaseReadFocusReviewerOne.test.tsx > an explicit public reread after local401 retains focus without restoring acting authority
+ ↓ src/console/CaseReadFocusReviewerOne.test.tsx > StrictMode cleanup ignores an abandoned first-effect401 while the focused later reread waits
+ ↓ src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: same committed visit
+ ↓ src/console/CaseReadFocusReviewerOne.test.tsx > abandoning a suspended parent transition preserves focus: uncommitted different card
+ ✓ src/console/ConcurrentVisitReviewerOne.test.tsx > initial response remains current after abandoned parent transition: same committed visit 35ms
+ × src/console/ConcurrentVisitReviewerOne.test.tsx > initial response remains current after abandoned parent transition: uncommitted different card 161ms
+   → expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div />[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+ Test Files  1 failed | 1 skipped (2)
+      Tests  1 failed | 1 passed | 5 skipped (7)
+   Start at  03:32:28
+   Duration  1.05s (transform 200ms, setup 0ms, import 410ms, tests 197ms, environment 1.09s)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ConcurrentVisitReviewerOne.test.tsx > initial response remains current after abandoned parent transition: uncommitted different card
+AssertionError: expected null not to be null
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div />[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ timeout src/console/ConcurrentVisitReviewerOne.test.tsx:34:75
+     32|     expect(fetch).toHaveBeenCalledTimes(1)
+     33|     expect(String(fetch.mock.calls[0][0])).toBe(`/api/console/cards/${…
+     34|     await waitFor(()=>expect(ui.container.querySelector('.caseroom')).…
+       |                                                                           ^
+     35|   })
+     36|
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

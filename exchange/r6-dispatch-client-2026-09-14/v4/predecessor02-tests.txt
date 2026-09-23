@@ -1,0 +1,246 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v4/overlays/predecessor02/web
+
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel restores the edit field after a required reason is cleared and the opener becomes disabled
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review page acknowledgment preparation restores the enabled native opener when no edit field exists
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review assignment acknowledgment preparation restores the enabled native opener when no edit field exists
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > discards a review response when the proposal changed during preparation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > issues only one preparation for simultaneous opener activations
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > synchronously latches final activation and retains a definite refusal until a fresh review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > an exception after submission stays unknown and cannot be retried after cancellation
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > can cancel a pending preparation; its late result cannot replace a new review
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > keeps focus on pending review status with cancellation next in reading order
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the refused result before recovery controls without authorizing another try
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the uncertain result before recovery controls without authorizing another try
+ ↓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > never treats becoming ineligible during review as fresh authority
+ ↓ src/console/Dispatch.test.tsx > baseline behavioral regressions > hides a cached campus lane immediately on logout
+ ↓ src/console/Dispatch.test.tsx > baseline behavioral regressions > rejects fractional minutes before any review or act
+ ↓ src/console/Dispatch.test.tsx > baseline behavioral regressions > pointer down without release never performs a final act
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > paints no loading fiction
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: null
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"pages":[]}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"assignments":[]}
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: false
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 401 out of calm
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 503 out of calm
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > shows calm only for both empty arrays and no unknown act
+ ↓ src/console/Dispatch.test.tsx > Dispatch read truths retained > renders complete rows, stale only from the server mark, and no acting controls without a seat
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > page_ack opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > assignment_ack opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > assign opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign opens a distinct review, then sends its exact reviewed body once
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > pointer down, waiting, and Enter in an input cannot commit
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "0"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "-1"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1.9"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "30tail"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1e3"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "525601"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "9007199254740993"
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes ""
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes " 30 "
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 1
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 525600
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf requires visible reason while other acts have none
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign requires visible reason while other acts have none
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > Back to edit sends no final act; back preserves and cancel clears reason
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > Cancel review sends no final act; back preserves and cancel clears reason
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates a reviewed proposal even when text changes back
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity operator_id changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity handle changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity display_name changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity tenant_id changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity seat changes
+ ↓ src/console/Dispatch.test.tsx > five native untimed adapters > focuses preparation status with Cancel next and ignores its late response after cancellation
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one named pending result in the original reviewed row 139ms
+   → expected [ …(2) ] to have a length of 1 but got 2
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one named uncertain result in the original reviewed row 44ms
+   → expected [ …(2) ] to have a length of 1 but got 2
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps its one named unknown result and lock after Back to edit 45ms
+   → expected [ …(2) ] to have a length of 1 but got 2
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps its one named unknown result and lock after Cancel review 44ms
+   → expected [ …(2) ] to have a length of 1 but got 2
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named pending result with its row absent after sibling success 82ms
+   → expected 'Waiting for the result of acknowledge…' to contain 'cccccccc-0000-4000-8000-000000000001'
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named pending result with its row remounted after sibling success 77ms
+   → expected 'Waiting for the result of acknowledge…' to contain 'cccccccc-0000-4000-8000-000000000001'
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named uncertain result with its row absent after sibling success 76ms
+   → expected 'The action result could not be verifi…' to contain 'cccccccc-0000-4000-8000-000000000001'
+ × src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named uncertain result with its row remounted after sibling success 77ms
+   → expected 'The action result could not be verifi…' to contain 'cccccccc-0000-4000-8000-000000000001'
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > releasing an old identity refusal preserves focus and text in an independent new draft
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one visible accessible refusal in the remaining reviewed row, with focus and reviewed context
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a refusal arriving after row disappearance has one focused retained status with reviewed target and actor
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a retained refusal survives a sibling reread with its row absent without duplication or focus theft
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a retained refusal survives a sibling reread with its row remounted without duplication or focus theft
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late completed record after revocation cannot steal focus from session recovery
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late refused record after revocation cannot steal focus from session recovery
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late uncertain record after revocation cannot steal focus from session recovery
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 removes an already-open sibling final and prevents its request
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 removes an already-open sibling final and prevents its request
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a current 401 also invalidates an in-flight sibling preparation response
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 revokes every cached/review control and focuses the existing admission
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 revokes every cached/review control and focuses the existing admission
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > an old-visit prepare 401 cannot revoke the current visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > an old-visit confirm 401 cannot revoke the current visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > A to B to A is a fresh visit that an older successful callback cannot refresh or focus
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > A to B to A does not let the first A visit revoke the later A visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 prevents an older pending GET from restoring private data
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 prevents an older pending GET from restoring private data
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a successful late sibling after a current 401 cannot refetch or clear revocation
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending page_ack review returns focus to its enabled native opener without a final POST
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending assignment_ack review returns focus to its enabled native opener without a final POST
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > preserves the application refusal explanation without displaying parser internals
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps unknown status and its no-retry latch through a sibling reread failure
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refetches a prior 401 when the signed-in seat arrives
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > logout immediately hides cached rows and a late successful act under the old seat
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > ignores an old-campus read that answers after a new-campus read
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains the same-campus unknown lock for another operator while redacting the original actor
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > redacts retained statuses when the current lane read actually returns 401
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > assignment_ack refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > on_behalf refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > assign refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reassign refuses to infer completion from a mismatched receipt
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reviews an existing unassigned placeholder and requires its exact resulting assignment id
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a changed relative-minute proposal before final confirmation
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > accepts equivalent UTC spellings without discarding microseconds
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a one-microsecond change that Date parsing would collapse
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: actor
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: target
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: reason
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible sent date
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible deadline
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible stale mark
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: commitment
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment assigned_at
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment ack_deadline
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: null
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"cccccccc-0000-4000-8000-000000000001","acknowledged_by":"someone-else"}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"dddddddd-0000-4000-8000-000000000002","acknowledged_by":"dean-rivera"}
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 403 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 404 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 409 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 422 without replay
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > focuses persistent exact completion even when reread fails
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after operator_id changes cannot disturb or disclose into the new visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after handle changes cannot disturb or disclose into the new visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after display_name changes cannot disturb or disclose into the new visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after tenant_id changes cannot disturb or disclose into the new visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after seat changes cannot disturb or disclose into the new visit
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a pending page attempt or allow retry
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a uncertain page attempt or allow retry
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains a late unknown result after a sibling removes its row, without calling disappearance success
+ ↓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps the normal review free from automatic accessibility violations
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2024-02-29T23:59:59.123456+05:30
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2000-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2026-09-14T00:00:00-23:59
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2024-02-30T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 1900-02-29T00:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T24:00:00Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:60Z
+ ↓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:00+24:00
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one named pending result in the original reviewed row
+AssertionError: expected [ …(2) ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ src/console/Dispatch.test.tsx:208:22
+    206|     if (state === 'uncertain') await waitFor(() => expect(ui.container…
+    207|     const statuses = ui.getAllByRole('status')
+    208|     expect(statuses).toHaveLength(1); expect(document.activeElement).t…
+       |                      ^
+    209|     expect(statuses[0].textContent).toContain(PAGE); expect(statuses[0…
+    210|     expect(final.closest('section')!.contains(statuses[0])).toBe(true)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one named uncertain result in the original reviewed row
+AssertionError: expected [ …(2) ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ src/console/Dispatch.test.tsx:208:22
+    206|     if (state === 'uncertain') await waitFor(() => expect(ui.container…
+    207|     const statuses = ui.getAllByRole('status')
+    208|     expect(statuses).toHaveLength(1); expect(document.activeElement).t…
+       |                      ^
+    209|     expect(statuses[0].textContent).toContain(PAGE); expect(statuses[0…
+    210|     expect(final.closest('section')!.contains(statuses[0])).toBe(true)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps its one named unknown result and lock after Back to edit
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps its one named unknown result and lock after Cancel review
+AssertionError: expected [ …(2) ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ src/console/Dispatch.test.tsx:219:22
+    217|     fireEvent.click(ui.getByRole('button', { name: control }))
+    218|     const statuses = ui.getAllByRole('status')
+    219|     expect(statuses).toHaveLength(1); expect(statuses[0].textContent).…
+       |                      ^
+    220|     expect(statuses[0].textContent).toContain(`${SEAT.display_name} ($…
+    221|     expect(ui.getAllByText(/could not be verified/)).toHaveLength(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named pending result with its row absent after sibling success
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named pending result with its row remounted after sibling success
+AssertionError: expected 'Waiting for the result of acknowledge…' to contain 'cccccccc-0000-4000-8000-000000000001'
+
+Expected: "cccccccc-0000-4000-8000-000000000001"
+Received: "Waiting for the result of acknowledge this page by Dean Rivera (dean-rivera)."
+
+ ❯ src/console/Dispatch.test.tsx:236:71
+    234|     const matcher = state === 'pending' ? /Waiting for / : /could not …
+    235|     const statuses = ui.getAllByRole('status').filter(node => matcher.…
+    236|     expect(statuses).toHaveLength(1); expect(statuses[0].textContent).…
+       |                                                                       ^
+    237|     expect(statuses[0].textContent).toContain(`${SEAT.display_name} ($…
+    238|     expect(ui.getAllByText(matcher)).toHaveLength(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named uncertain result with its row absent after sibling success
+ FAIL  src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named uncertain result with its row remounted after sibling success
+AssertionError: expected 'The action result could not be verifi…' to contain 'cccccccc-0000-4000-8000-000000000001'
+
+Expected: "cccccccc-0000-4000-8000-000000000001"
+Received: "The action result could not be verified. This attempt will not be repeated here."
+
+ ❯ src/console/Dispatch.test.tsx:236:71
+    234|     const matcher = state === 'pending' ? /Waiting for / : /could not …
+    235|     const statuses = ui.getAllByRole('status').filter(node => matcher.…
+    236|     expect(statuses).toHaveLength(1); expect(statuses[0].textContent).…
+       |                                                                       ^
+    237|     expect(statuses[0].textContent).toContain(`${SEAT.display_name} ($…
+    238|     expect(ui.getAllByText(matcher)).toHaveLength(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+
+ Test Files  1 failed | 1 skipped (2)
+      Tests  8 failed | 126 skipped (134)
+   Start at  20:40:57
+   Duration  1.52s (transform 180ms, setup 0ms, import 450ms, tests 587ms, environment 1.12s)
+

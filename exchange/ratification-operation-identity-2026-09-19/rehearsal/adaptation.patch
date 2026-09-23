@@ -1,0 +1,112 @@
+--- exchange/verification-retained-ratification-2026-09-19/rehearsal/run_db-v3.py
++++ exchange/ratification-operation-identity-2026-09-19/rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""Reviewed F-010 rehearsal; whole subjects, exact owned DB."""
++"""Prospective operation-identity rehearsal; whole subjects, exact owned DB."""
+ import ast
+ import hashlib
+ import importlib
+@@ -16,9 +16,9 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+-OUTPUT = HERE / 'run02'
+-SELECTION = HERE / 'SELECTION-v3.json'
+-SELECTION_SHA = 'd854c902b0b5c6154dc4dcac31100b56362d71f87d7240bdbd1bb560e1e87698'
++OUTPUT = HERE / 'run01'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = '942f5f21fdf1bd72e41aaf9b3d9a4b11d44a8ab90d45c4e8d3b588c4393e3fcc'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -64,18 +64,26 @@
+     references(prep)
+     references(selection)
+     imports = {name: bind(item) for name, item in prep['required_selected_modules'].items()}
+-    sql = [bind(item) for item in prep['schema_setup']]
+-    if (len(imports) != 65 or len(sql) != 138 or prep['module_count'] != 65
+-            or prep['schema_count'] != 138 or len(prep['test_ids']) != 14
+-            or len(set(prep['test_ids'])) != 14 or selection['test_ids'] != prep['test_ids']
++    recipe = prep['schema_recipe']
++    base = json.loads(snapshot(ROOT / recipe['base_preparation']['path'], recipe['base_preparation']['sha256']))
++    sql_map = base['schema_setup'][:132] + recipe['append']
++    if (recipe['field'] != 'schema_setup' or recipe['prefix_count'] != 132
++            or len(recipe['append']) != 2
++            or hashlib.sha256(json.dumps(sql_map, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
++               != prep['schema_materialized_sha256']):
++        raise RuntimeError('Exact reviewed schema recipe differs.')
++    sql = [bind(item) for item in sql_map]
++    if (len(imports) != 13 or len(sql) != 134 or prep['module_count'] != 13
++            or prep['schema_count'] != 134 or len(prep['test_ids']) != 7
++            or len(set(prep['test_ids'])) != 7 or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+-            or selection['sql_inventory'] != prep['schema_setup']
++            or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9860
+-            or selection['expected_sql_count'] != 138
++            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9861
++            or selection['expected_sql_count'] != 134
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+-                   for item in imports.values()) != 11):
++                   for item in imports.values()) != 5):
+         raise RuntimeError('Exact module, SQL, initializer, test or configuration inventory differs.')
+     if selection['app_username'] != 'spine_app' or selection['app_password'] != prep['configuration']['app_password']:
+         raise RuntimeError('The fictional ordinary-role identity changed.')
+@@ -149,7 +157,7 @@
+                 return importlib.util.spec_from_loader(fullname, Loader(), origin=path,
+                     is_package=Path(path).name == '__init__.py')
+             if fullname == 'packages' or fullname.startswith(('packages.', 'appeal_', 'worker_',
+-                    'machine_', 'ratification_', 'publisher_', 'verification_')):
++                    'machine_', 'ratification_', 'publisher_', 'verification_', 'operation_')):
+                 raise ImportError('Unselected repository import: ' + fullname)
+             return None
+     sys.meta_path.insert(0, Subjects)
+@@ -197,16 +205,19 @@
+         record['public_default_ca_before_subject'] = public_ca_observation(selection)
+         test = subject_modules(selection, check)
+         record['public_default_ca_after_subject'] = public_ca_observation(selection)
+-        native_after_subject = helper.native_images(runtime)
+-        if runtime['required_pydantic_native'] not in {item['path'] for item in native_after_subject}:
+-            raise RuntimeError('The real selected pipeline validation did not load Pydantic-core.')
+-        worker, anchor = sys.modules['packages.spine.worker'], sys.modules['packages.spine.store.anchor']
+-        router, provider = sys.modules['packages.spine.understand.router'], sys.modules['packages.spine.understand.provider']
+-        client = sys.modules['packages.spine.understand.client']
+-        forbidden = {fn.__code__: fn.__module__ + '.' + fn.__qualname__ for fn in
+-            (worker.beat, worker.main, worker.run_forever, worker._dispatch, worker._seal,
+-             worker.assemble_understanding, anchor.checkpoint_card, anchor.checkpoint_tenant,
+-             router.build_call, provider.make_anthropic_call, provider.make_openai_compat_call, client.stream_call)}
++        # No pipeline/provider/worker/anchor module belongs to this thirteen-module
++        # closure. Refuse the generic engine's routing entries; ratify and
++        # commit_action remain the real selected producer functions.
++        apply_module = sys.modules['packages.spine.route.apply']
++        functions = [getattr(apply_module, name) for name in ('route_card', 'override')]
++        for function in functions:
++            if (not isinstance(function, types.FunctionType) or hasattr(function, '__wrapped__')
++                    or Path(function.__code__.co_filename).resolve()
++                       != Path(selection['imports']['packages.spine.route.apply']['path'])):
++                raise RuntimeError('Forbidden entry is not its selected source function.')
++        forbidden = {fn.__code__: fn.__module__ + '.' + fn.__qualname__ for fn in functions}
++        if len(forbidden) != 2:
++            raise RuntimeError('Finite forbidden entries are not distinct.')
+         if sys.gettrace() is not None or threading.gettrace() is not None:
+             raise RuntimeError('An ambient trace would obscure the finite call guard.')
+         def call_guard(frame, event, arg):
+@@ -224,14 +235,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact fourteen identities.')
++            raise RuntimeError('Discovered tests differ from the exact seven identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 14 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 7 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}

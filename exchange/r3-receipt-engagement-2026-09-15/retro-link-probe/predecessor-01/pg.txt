@@ -1,0 +1,15 @@
+test_event_origin_must_exist_at_event_insertion_not_be_retrofitted (retro_link_probe.RetroLink.test_event_origin_must_exist_at_event_insertion_not_be_retrofitted) ... FAIL
+
+======================================================================
+FAIL: test_event_origin_must_exist_at_event_insertion_not_be_retrofitted (retro_link_probe.RetroLink.test_event_origin_must_exist_at_event_insertion_not_be_retrofitted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-receipt-engagement-2026-09-15/retro-link-probe/probe.py", line 19, in test_event_origin_must_exist_at_event_insertion_not_be_retrofitted
+    with self.assertRaises(psycopg.Error):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Error not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 16.940s
+
+FAILED (failures=1)

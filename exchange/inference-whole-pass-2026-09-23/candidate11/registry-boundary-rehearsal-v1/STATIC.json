@@ -1,0 +1,41 @@
+{
+  "status": "Maker static proof only; no imports or execution of selected modules, tests or instrument",
+  "selected_module_count": 13,
+  "empty_package_count": 3,
+  "ordered_SQL_count": 134,
+  "selected_methods": [
+    "test_real_roles_scope_and_actual_owner_boundary",
+    "test_nowait_unwinds_complete_owner_and_releases_tenant_fence"
+  ],
+  "selected_method_count": 2,
+  "existing_test_all_function_and_class_ASTs_unchanged": true,
+  "test_only_METHODS_assignment_changed": true,
+  "runner_changed_functions": [
+    "bindings",
+    "child"
+  ],
+  "runner_unchanged_functions": [
+    "snapshot",
+    "public_ca_observation",
+    "subject_modules",
+    "forbidden_locations",
+    "main"
+  ],
+  "actual_parent_span_sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872",
+  "child_seconds": 150,
+  "parent_main_work_seconds": 360,
+  "individually_bounded_parent_cleanup_unchanged": true,
+  "forbidden_calls": [
+    "packages.spine.understand.router.build_call",
+    "packages.spine.understand.provider.make_anthropic_call",
+    "packages.spine.understand.provider.make_openai_compat_call",
+    "packages.spine.understand.client.stream_call",
+    "packages.spine.understand.runs.record_step"
+  ],
+  "reference_occurrences_verified": 326,
+  "unique_reference_paths_verified": 169,
+  "input_hash_errors": [],
+  "test_imports": false,
+  "target_execution": false,
+  "execution_enabled": false
+}

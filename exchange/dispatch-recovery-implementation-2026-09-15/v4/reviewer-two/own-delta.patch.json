@@ -1,0 +1,14 @@
+[
+  {
+    "reverse": true,
+    "exit": 0,
+    "stdout": "patching file 'packages/spine/notify/send.py'\npatching file 'packages/spine/tests/test_dispatch_record_isolation.py'\n",
+    "stderr": ""
+  },
+  {
+    "reverse": false,
+    "exit": 0,
+    "stdout": "patching file 'packages/spine/notify/send.py'\npatching file 'packages/spine/tests/test_dispatch_record_isolation.py'\n",
+    "stderr": ""
+  }
+]

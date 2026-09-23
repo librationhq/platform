@@ -1,0 +1,12 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate02/explicit_grants.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate03/explicit_grants.py
+@@ -185,6 +185,9 @@
+                     "WHERE tenant_id=%s FOR SHARE", (tenant_id,))
+         row = cur.fetchone()
+         if row is None:
++            # Even an absent-head lookup can wait on a relation lock.
++            # Preserve credential-error precedence after that wait.
++            operator_for_action(conn, tenant_id=tenant_id, session=session)
+             raise GrantUnavailable()
+         head = row[0]
+     with conn.cursor() as cur:

@@ -1,0 +1,15 @@
+{
+  "prepare-review.py": "a9d7496d2f3b4f52abbadf885c0d6809a5776b1a35c83f93794bde674efda357",
+  "source-verification.json": "cc4eef2786c87f4fc997f8fe2248ce523501b0e742df2f5bd701d73faf277a41",
+  "dependency-source-checks.json": "3ea4babb7a50d667155f9a0327fae65dea9a0414ce2fb3b88c8b59a619658838",
+  "derive-time-cases.py": "34a9e095b36ea419bac053978824f5a8c69e5b39432fb61e5da6d83cf1184e6f",
+  "python-time-derivation.txt": "f5443e8445f5c3a2b604624c2ce02345534a3dac26ff12286812b2eb9d7d08a7",
+  "runtime/web/src/console/python-times.json": "794fe27569cc4a013d657546683d444971342ed8572ba2f1491ff9186bbe1a72",
+  "runtime/web/src/console/reviewer-two.test.tsx": "5b6e3fcac16eac5b6206488d8f8aff279a4c14cf3102066a5a80c3487827e899",
+  "probe-results.txt": "482031ef9efc85c14eb6538496660d1f61ac96587a2870f61b7e3d182168f55a",
+  "vitest.config.mjs": "f510548d5c2abe59024ab2b8e33bae0467f251ef1b93b1b0062d5fd1f73e75e7",
+  "packet/README.md": "40704a508c2b6a671ab39e7d18316d03ca01ae7234f06c2e85580988daa92dde",
+  "packet/CONTRACT.md": "d31c5e306ae8df3a1a272a8797d209ab52e5a30ec8d0615909e61bd6733e00bc",
+  "packet/COPY-AND-COVERAGE.md": "63f57e213c92be484e9de57767630f3374a84faa75e79f14166b7d8e456470a6",
+  "packet/source-manifest.json": "8845c9413c4fa3c744bc628099710c95638c06bd8d2c3c13a6dd4b6f86faa5a4"
+}

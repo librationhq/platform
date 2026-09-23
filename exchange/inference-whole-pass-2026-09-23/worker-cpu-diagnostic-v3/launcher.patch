@@ -1,0 +1,22 @@
+--- exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic-v2/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic-v3/run_db.py
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'ba37ae5c51899b6ae4067e8c9f6524ecfd926f3cbe50591505fd6c876f6eb210'
++SELECTION_SHA = '3461d27e1605b2d3dcb329b356ad5efcb12656b31210fa9bab28fb5c3b6a7ca6'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -416,7 +416,9 @@
+         record['input_drift'] = helper.drift(items) if helper is not None else ['Bindings incomplete.']
+         record['cache_created'] = (OUTPUT / 'child-pycache-absent').exists()
+         record['passed'] = bool(record['passed'] and not record['runtime_drift'] and not record['input_drift']
+-            and not record['cache_created'] and not record['forbidden_calls'] and not record['audit_refusals'])
++            and not record['cache_created'] and not record['forbidden_calls'] and not record['audit_refusals']
++            and not record.get('diagnostic_errors', ['observer unavailable'])
++            and not record.get('diagnostic_overflow', True))
+         record['elapsed_seconds'] = time.monotonic() - started
+         (OUTPUT / 'child-results.json').write_text(json.dumps(record, indent=2) + '\n')
+     return 0 if record['passed'] else 1

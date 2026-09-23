@@ -1,0 +1,55 @@
+{
+  "status": "Maker18 pass; first independent reviewer21 pass; second client review pending",
+  "files": {
+    "source-manifest.json": "094ac728a162c1b9a3250914a2cdc75bc7855fd187d93d1da860876313821d05",
+    "whitespace-cure.patch": "7fcebf550f7fe752e7e751c1c55b0b6a9a72bbd36513eb25a10eecb8b57aa5dc",
+    "run_checks.py": "4dc7d5efb86365934738448e4ab6b9555e570cf07a4e480b49d5581c8b5c0b5a",
+    "files/web/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "files/web/src/reportSubmission.ts": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+    "files/web/src/ReportPage.test.tsx": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+    "baseline01/results.json": "a7b742c04a6f81cbd209b29d742ee7d8789ebb367ddb5df8d96b46b141c8c132",
+    "baseline01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "baseline01/tests.log": "3ad4da7395dc682d4c143e3584c1a384c0edd59b756dc083a4df283228dcd2a3",
+    "candidate01/results.json": "8c12716552b3f8fe00c40a63db3ed2b0a663938d78e6b296219c42b3065baf1a",
+    "candidate01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate01/tests.log": "a6845838318d4ec4415bbe0dea2aa5ea4c52b2913a33ee4f4aca4e1fd8cb1370",
+    "reviewer-one/REPORT.md": "7104c0b4fb812d46aa8500999e6296e2c6c11ef83463cfccb2acb70aba2ffd93",
+    "reviewer-one/evidence-manifest.json": "077868e1870f46eadb72fb0eb41bde99c0cada7fad30e91b0997eb79cd33d021",
+    "baseline01/inputs/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "baseline01/inputs/src/reportSubmission.ts": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a",
+    "baseline01/inputs/src/ReportPage.test.tsx": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+    "baseline01/inputs/vitest.config.mts": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+    "baseline01/inputs/tsconfig.json": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+    "baseline01/inputs/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "candidate01/inputs/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "candidate01/inputs/src/reportSubmission.ts": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+    "candidate01/inputs/src/ReportPage.test.tsx": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+    "candidate01/inputs/vitest.config.mts": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+    "candidate01/inputs/tsconfig.json": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+    "candidate01/inputs/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+  },
+  "maker_runs": {
+    "baseline01": {
+      "passed": 16,
+      "failed": 2,
+      "types_exit": 0
+    },
+    "candidate01": {
+      "passed": 18,
+      "failed": 0,
+      "types_exit": 0
+    }
+  },
+  "reviewer_one": {
+    "passed": 21,
+    "ordinary": 18,
+    "independent": 3,
+    "types_exit": 0,
+    "verified_bound_artifacts": 37
+  },
+  "actual_http_evidence": {
+    "path": "exchange/r3-intake-http-integration-2026-09-15/EVIDENCE-v3.json",
+    "sha256": "753c816be27fc4b3fd3dd5737f4565250201a116e55bc2b532f82ac4f581ef80"
+  },
+  "open": "Broader invisible-only Unicode compatibility, reserved wording enactment, native/browser/AT and full-platform qualification"
+}

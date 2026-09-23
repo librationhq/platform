@@ -1,0 +1,53 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.10 [39m[90m/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/review-two/predecessor/web[39m
+
+ [31m×[39m src/ReviewerLayout.test.tsx[2m > [22mdoes not restore a password after context recognition removes and later recreates the disclosure[32m 122[2mms[22m[39m
+[31m   → expected 'fictional-private-password' to be '' // Object.is equality[39m
+ [31m×[39m src/ReviewerLayout.test.tsx[2m > [22mclears an entered password immediately when the person chooses sign-out recovery[32m 30[2mms[22m[39m
+[31m   → expected 'fictional-private-password' to be '' // Object.is equality[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/ReviewerLayout.test.tsx[2m > [22mdoes not restore a password after context recognition removes and later recreates the disclosure
+[31m[1mAssertionError[22m: expected 'fictional-private-password' to be '' // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[31m+ fictional-private-password[39m
+
+[36m [2m❯[22m src/ReviewerLayout.test.tsx:[2m34:73[22m[39m
+    [90m 32|[39m   [35mawait[39m [34mact[39m([35masync[39m () [33m=>[39m { [35mawait[39m owner[33m.[39m[34mrefresh[39m() })
+    [90m 33|[39m   [35mawait[39m screen[33m.[39m[34mfindByRole[39m([32m'textbox'[39m[33m,[39m { name[33m:[39m label })[33m;[39m [35mawait[39m [34mopen[39m()
+    [90m 34|[39m   expect((screen.getByLabelText('Password') as HTMLInputElement).value…
+    [90m   |[39m                                                                         [31m^[39m
+    [90m 35|[39m   expect(transport.mock.calls.map(([url]) => url)).toEqual(Array(3).fi…
+    [90m 36|[39m })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/ReviewerLayout.test.tsx[2m > [22mclears an entered password immediately when the person chooses sign-out recovery
+[31m[1mAssertionError[22m: expected 'fictional-private-password' to be '' // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[31m+ fictional-private-password[39m
+
+[36m [2m❯[22m src/ReviewerLayout.test.tsx:[2m48:21[22m[39m
+    [90m 46|[39m   [35mawait[39m [34mact[39m([35masync[39m () [33m=>[39m { [34mfinish[39m([34manswer[39m({ logged_out[33m:[39m [35mtrue[39m })) })
+    [90m 47|[39m   [35mawait[39m screen[33m.[39m[34mfindByRole[39m([32m'textbox'[39m[33m,[39m { name[33m:[39m label })
+    [90m 48|[39m   [34mexpect[39m(immediate)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m   |[39m                     [31m^[39m
+    [90m 49|[39m   expect((screen.getByLabelText('Password') as HTMLInputElement).value…
+    [90m 50|[39m })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m   Start at [22m 20:22:25
+[2m   Duration [22m 778ms[2m (transform 35ms, setup 0ms, import 113ms, tests 152ms, environment 441ms)[22m
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/review-two/predecessor/vitest.json

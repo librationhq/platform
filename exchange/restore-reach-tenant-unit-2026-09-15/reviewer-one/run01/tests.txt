@@ -1,0 +1,32 @@
+test_event_card_fk_wait_requires_current_session (probes.IndependentRestoreReach.test_event_card_fk_wait_requires_current_session) ... 
+  test_event_card_fk_wait_requires_current_session (probes.IndependentRestoreReach.test_event_card_fk_wait_requires_current_session) (expire=False) ... FAIL
+  test_event_card_fk_wait_requires_current_session (probes.IndependentRestoreReach.test_event_card_fk_wait_requires_current_session) (expire=True) ... FAIL
+test_key_rotation_hides_closed_target_after_real_wait_and_recovers (probes.IndependentRestoreReach.test_key_rotation_hides_closed_target_after_real_wait_and_recovers) ... ok
+test_actual_deferred_commit_errors_keep_status_and_recover_once (probes.IndependentRestoreReach.test_actual_deferred_commit_errors_keep_status_and_recover_once) ... ok
+
+======================================================================
+FAIL: test_event_card_fk_wait_requires_current_session (probes.IndependentRestoreReach.test_event_card_fk_wait_requires_current_session) (expire=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/reviewer-one/probes.py", line 94, in test_event_card_fk_wait_requires_current_session
+    response, record = self._observe_wait(task, review, blocker, expire=expire)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/reviewer-one/probes.py", line 64, in _observe_wait
+    self.fail('No actual PostgreSQL blocking relationship observed')
+AssertionError: No actual PostgreSQL blocking relationship observed
+
+======================================================================
+FAIL: test_event_card_fk_wait_requires_current_session (probes.IndependentRestoreReach.test_event_card_fk_wait_requires_current_session) (expire=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/reviewer-one/probes.py", line 94, in test_event_card_fk_wait_requires_current_session
+    response, record = self._observe_wait(task, review, blocker, expire=expire)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/restore-reach-tenant-unit-2026-09-15/reviewer-one/probes.py", line 64, in _observe_wait
+    self.fail('No actual PostgreSQL blocking relationship observed')
+AssertionError: No actual PostgreSQL blocking relationship observed
+
+----------------------------------------------------------------------
+Ran 3 tests in 25.914s
+
+FAILED (failures=2)

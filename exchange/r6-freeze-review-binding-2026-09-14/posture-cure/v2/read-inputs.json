@@ -1,0 +1,15 @@
+{
+  "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3",
+  "db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql": "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142",
+  "db/migrations/0083_the_gravest_switch_learns_who_and_why.sql": "bde8473d5fa44509eb6374ada59fe50738d9fcb2b77e6444d9fd343034f435b8",
+  "db/migrations/0093_the_tied_throws_learn_their_order.sql": "1a04fd5a3adebb817dba93fe3da5853c83f65e1fd4c802a6fdcd4da8ee214937",
+  "db/migrations/0116_the_role_that_rls_binds.sql": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+  "db/apply_harness.py": "5cc3c1a8914f5c05769ef768fc47ef28816fb2ab7a731e89c28d95f37552baba",
+  "packages/spine/console/posture.py": "752890f70a61bf36805015a8da9a8fff523910816bcb9ccfe283e16a228a6ca6",
+  "packages/spine/tests/test_console_posture.py": "d7e9ddde203493ac90ea1637d05589c17b671b2c985554dc073a57ab42539dce",
+  "packages/spine/tests/test_freeze.py": "1c54532d567d7cba789f0ed8722d62bd5cee09543b4a3c0ed1abb128c0467b2f",
+  "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+  "packages/spine/tenancy.py": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+  "exchange/r6-python312-verification-2026-09-14/environment.json": "a9c68305dd1989ecbf654a150853b28a32d22b41647209514d7fb972e7f9361b",
+  "exchange/r6-python312-verification-2026-09-14/packages.json": "7ed7673703b63d4c86783ae4265a46e1e382b2e745831d2d56bec807a34ae421"
+}

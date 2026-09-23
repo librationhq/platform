@@ -1,0 +1,220 @@
+[
+  {
+    "name": "empty",
+    "parts": []
+  },
+  {
+    "name": "space",
+    "parts": [
+      {
+        "cp": 32
+      }
+    ]
+  },
+  {
+    "name": "tab_newline",
+    "parts": [
+      {
+        "cp": 9
+      },
+      {
+        "cp": 10
+      }
+    ]
+  },
+  {
+    "name": "nbsp",
+    "parts": [
+      {
+        "cp": 160
+      }
+    ]
+  },
+  {
+    "name": "bom",
+    "parts": [
+      {
+        "cp": 65279
+      }
+    ]
+  },
+  {
+    "name": "zero_width_space",
+    "parts": [
+      {
+        "cp": 8203
+      }
+    ]
+  },
+  {
+    "name": "zero_width_joiner",
+    "parts": [
+      {
+        "cp": 8205
+      }
+    ]
+  },
+  {
+    "name": "private_use_e000",
+    "parts": [
+      {
+        "cp": 57344
+      }
+    ]
+  },
+  {
+    "name": "combining_acute",
+    "parts": [
+      {
+        "cp": 769
+      }
+    ]
+  },
+  {
+    "name": "variation_selector",
+    "parts": [
+      {
+        "cp": 65039
+      }
+    ]
+  },
+  {
+    "name": "unassigned_0378",
+    "parts": [
+      {
+        "cp": 888
+      }
+    ]
+  },
+  {
+    "name": "codepoint_105c0",
+    "parts": [
+      {
+        "cp": 67008
+      }
+    ]
+  },
+  {
+    "name": "codepoint_1cc00",
+    "parts": [
+      {
+        "cp": 117760
+      }
+    ]
+  },
+  {
+    "name": "astral_smile",
+    "parts": [
+      {
+        "cp": 128578
+      }
+    ]
+  },
+  {
+    "name": "visible_plus_zwsp",
+    "parts": [
+      {
+        "cp": 65
+      },
+      {
+        "cp": 8203
+      }
+    ]
+  },
+  {
+    "name": "visible_plus_nul",
+    "parts": [
+      {
+        "cp": 65
+      },
+      {
+        "cp": 0
+      }
+    ]
+  },
+  {
+    "name": "lone_high_surrogate",
+    "parts": [
+      {
+        "cp": 55296
+      }
+    ]
+  },
+  {
+    "name": "visible_plus_high_surrogate",
+    "parts": [
+      {
+        "cp": 65
+      },
+      {
+        "cp": 55296
+      }
+    ]
+  },
+  {
+    "name": "ascii_20000",
+    "parts": [
+      {
+        "cp": 65,
+        "count": 20000
+      }
+    ]
+  },
+  {
+    "name": "ascii_20001",
+    "parts": [
+      {
+        "cp": 65,
+        "count": 20001
+      }
+    ]
+  },
+  {
+    "name": "astral_10000",
+    "parts": [
+      {
+        "cp": 128578,
+        "count": 10000
+      }
+    ]
+  },
+  {
+    "name": "astral_10001",
+    "parts": [
+      {
+        "cp": 128578,
+        "count": 10001
+      }
+    ]
+  },
+  {
+    "name": "astral_20000",
+    "parts": [
+      {
+        "cp": 128578,
+        "count": 20000
+      }
+    ]
+  },
+  {
+    "name": "astral_20001",
+    "parts": [
+      {
+        "cp": 128578,
+        "count": 20001
+      }
+    ]
+  },
+  {
+    "name": "mixed_19999_ascii_plus_astral",
+    "parts": [
+      {
+        "cp": 65,
+        "count": 19999
+      },
+      {
+        "cp": 128578
+      }
+    ]
+  }
+]

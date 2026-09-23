@@ -1,0 +1,16 @@
+test_existing_sixty_second_skew_is_preserved (oidc_expiry_contracts.ExpiryValidation.test_existing_sixty_second_skew_is_preserved) ... ok
+test_finite_expired_values_are_refused (oidc_expiry_contracts.ExpiryValidation.test_finite_expired_values_are_refused) ... ok
+test_finite_future_expiry_is_accepted (oidc_expiry_contracts.ExpiryValidation.test_finite_future_expiry_is_accepted) ... ok
+test_rs256_algorithm_pin_is_preserved (oidc_expiry_contracts.ExpiryValidation.test_rs256_algorithm_pin_is_preserved) ... ok
+test_signed_exponent_overflow_is_refused (oidc_expiry_contracts.ExpiryValidation.test_signed_exponent_overflow_is_refused) ... ok
+test_signed_missing_or_non_numeric_expiry_is_refused (oidc_expiry_contracts.ExpiryValidation.test_signed_missing_or_non_numeric_expiry_is_refused) ... ok
+test_signed_nonfinite_literals_are_refused (oidc_expiry_contracts.ExpiryValidation.test_signed_nonfinite_literals_are_refused) ... ok
+test_signed_wrong_audience_is_refused (oidc_expiry_contracts.ExpiryValidation.test_signed_wrong_audience_is_refused) ... ok
+test_signed_wrong_issuer_is_refused (oidc_expiry_contracts.ExpiryValidation.test_signed_wrong_issuer_is_refused) ... ok
+test_signed_wrong_nonce_is_refused (oidc_expiry_contracts.ExpiryValidation.test_signed_wrong_nonce_is_refused) ... ok
+test_wrong_signature_is_refused (oidc_expiry_contracts.ExpiryValidation.test_wrong_signature_is_refused) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 1.098s
+
+OK

@@ -1,0 +1,73 @@
+--- exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py
++++ exchange/inference-terminal-metering-2026-09-20/candidate01/acceptance.py
+@@ -15,14 +15,14 @@
+     identity_projection, metering_projection)
+ from inference_dispatch_composition import require_fictional_source_observation
+ from packages.spine.understand.pass_basis import PassHandle, _metadata
+-from packages.spine.understand.runs import (record_step, parse_response, prompt_hash,
++from packages.spine.understand.runs import (record_step, record_owned_step, parse_response, prompt_hash,
+     _withhold_prose, LITERALS)
+ from packages.spine.understand.contracts import Abstained
+ 
+ _COLUMNS = ('tenant_id','attempt_id','acceptance_id','run_id','staging_id','settlement_id',
+     'dispatch_id','request_id','scope_id','card_id','pass_id','step','configuration_epoch',
+     'authorization_epoch','candidate_generation','routing_revision','literal',
+-    'qualification_status','evidence_kind','recorded_at')
++    'qualification_status','evidence_kind','recorded_at','result_kind')
+ 
+ 
+ @dataclass(frozen=True, slots=True, repr=False)
+@@ -48,6 +48,7 @@
+     qualification_status: str
+     evidence_kind: str
+     recorded_at: datetime
++    result_kind: str
+ 
+ 
+ class StageAcceptanceUnavailable(ValueError):
+@@ -113,6 +114,7 @@
+ 
+ 
+ def _same_history(conn, completion, result, projection, meter, body, literal):
++    _require(result.result_kind=='usable')
+     _require((result.settlement_id,result.dispatch_id,result.request_id,result.scope_id,result.card_id,
+         result.pass_id,result.step,result.literal,result.qualification_status,result.evidence_kind)==
+         (completion.settlement_id,completion.dispatch_id,completion.request_id,completion.scope_id,
+@@ -176,14 +178,25 @@
+             _require((prior.acceptance_id,prior.run_id,prior.staging_id)==(acceptance_id,run_id,staging_id))
+             _same_history(conn,completion,prior,projection,meter,body,literal)
+             return prior
++        from inference_terminal_store import read_fictional_terminal
++        reserved=read_fictional_terminal(conn,tenant_id=tenant,attempt_id=attempt_id,
++            settlement_id=completion.settlement_id,acceptance_id=acceptance_id,run_id=run_id,staging_id=staging_id)
++        if reserved is not None:
++            _require(reserved.prompt_digest==prompt_hash(completion.prompt)
++                     and reserved.source_refs==completion.captured.source_refs)
+         refs = list(completion.captured.source_refs)
+-        actual_run,_ = record_step(conn,tenant_id=str(tenant),card_id=str(handle.card_id),step='u1',
++        args=dict(tenant_id=str(tenant),card_id=str(handle.card_id),step='u1',
+             model_id=completion.manifest.requested_model_id,model_version=completion.manifest.requested_model_version,
+-            prompt=completion.prompt,input_refs=refs,source_refs=refs,response=completion.decode(),
++            response=completion.decode(),
+             tokens_in=meter['tokens_in'],tokens_out=meter['tokens_out'],tokens_estimated=meter['tokens_estimated'],
+-            latency_ms=meter['latency_ms'],provider=completion.manifest.requested_provider,model_served=None,
++            latency_ms=meter['latency_ms'],provider=completion.manifest.requested_provider,
+             pass_handle=handle,run_id=run_id,staging_id=staging_id,result_acceptance_id=acceptance_id,
+             identity_observation=projection)
++        if reserved is None:
++            actual_run,_=record_step(conn,prompt=completion.prompt,input_refs=refs,source_refs=refs,
++                                    model_served=None,**args)
++        else:
++            actual_run,_=record_owned_step(conn,metadata=reserved.metadata(),**args)
+         _require(actual_run==str(run_id))
+         conn.execute('SELECT spine.store_fictional_stage_result(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+             (tenant,attempt_id,completion.settlement_id,completion.dispatch_id,completion.request_id,
+@@ -210,7 +223,7 @@
+     tenant, card = pass_handle.tenant_id,pass_handle.card_id
+     attempts._enter(conn,tenant)
+     row = conn.execute('SELECT attempt_id FROM spine.inference_stage_results WHERE tenant_id=%s '
+-        'AND card_id=%s AND pass_id=%s AND step=%s AND run_id=%s',
++        "AND card_id=%s AND pass_id=%s AND step=%s AND run_id=%s AND result_kind='usable'",
+         (tenant,card,pass_handle.pass_id,'u1',run_refs['u1'])).fetchone()
+     _require(row is not None)
+     attempt = attempts._read(conn,tenant,row[0])

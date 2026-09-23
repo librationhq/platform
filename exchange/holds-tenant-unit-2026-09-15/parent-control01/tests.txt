@@ -1,0 +1,16 @@
+test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED (packages.spine.tests.test_console_holds.Holds.test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED)
+The negative control, without which leg 8 proves only that the ... FAIL
+
+======================================================================
+FAIL: test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED (packages.spine.tests.test_console_holds.Holds.test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED)
+The negative control, without which leg 8 proves only that the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_console_holds.py", line 790, in test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED
+    self.assertIn("escalation", r.json()["detail"])
+AssertionError: 'escalation' not found in "the statespec forbids 'early_not_campus' from 'triage_review' (resolve 'none', protect 'none', overlay 'none', obligations_met=True, live_notice=False, stale_pending=True)"
+
+----------------------------------------------------------------------
+Ran 1 test in 15.317s
+
+FAILED (failures=1)

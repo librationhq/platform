@@ -1,0 +1,21 @@
+{
+  "mode": "candidate",
+  "originals": {
+    "web/src/console/Dispatch.tsx": "b1ce08935323fba30531d44ac945ef6930554f726788da007401d8b95bfafcb4",
+    "web/src/console/Dispatch.test.tsx": "21561c9c8fa7078a60aaff6875caeff4c18f97cef7ea7cd71df72921b46560f0",
+    "web/src/console/dispatchReview.ts": null
+  },
+  "candidate": {
+    "web/src/console/Dispatch.tsx": "2bbeec160233ecbcd253f2fd87cc48a01fac6ad3d2976ce1cb3811d5d7ce96eb",
+    "web/src/console/Dispatch.test.tsx": "74c96a9e90e30b31ded353db3744e74ee8590223f248bbd469e1846870b54102",
+    "web/src/console/dispatchReview.ts": "d413a55a96c52e7d6713d54638cf25845ec949abd78372a3828a3ecd05533f45"
+  },
+  "frozen_dependencies": {
+    "web/src/console/ReviewConfirm.tsx": "3a7c67590b91255a1af4dd92a622af0475d8c07161b805ee9880224f2dc2d4b4",
+    "web/src/console/console-shell.css": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+  },
+  "support": {
+    "web/src/console/reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+    "web/src/console/console-tokens.css": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+  }
+}

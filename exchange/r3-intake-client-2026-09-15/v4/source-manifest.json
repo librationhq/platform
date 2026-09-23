@@ -1,0 +1,55 @@
+{
+  "status": "Frozen whitespace correction; independent review and real API recheck pending",
+  "tier": "T0",
+  "cliff": "off-cliff",
+  "parent_manifest_sha256": "107d582f54f39ea509be92a6a023b28303fbcf4f66413e6409d9cefd64f7eab6",
+  "files": {
+    "web/src/ReportPage.tsx": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v4/files/web/src/ReportPage.tsx",
+      "candidate_sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+      "parent_path": "exchange/r3-intake-client-2026-09-15/v3/files/web/src/ReportPage.tsx",
+      "parent_sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585"
+    },
+    "web/src/reportSubmission.ts": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v4/files/web/src/reportSubmission.ts",
+      "candidate_sha256": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+      "parent_path": "exchange/r3-intake-client-2026-09-15/v3/files/web/src/reportSubmission.ts",
+      "parent_sha256": "ef4db843a0a08379d1c3b07a18bb073a8edb9a6d2fd865c7ea8808c7661af32a"
+    },
+    "web/src/ReportPage.test.tsx": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v4/files/web/src/ReportPage.test.tsx",
+      "candidate_sha256": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+      "parent_path": "exchange/r3-intake-client-2026-09-15/v3/files/web/src/ReportPage.test.tsx",
+      "parent_sha256": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d"
+    }
+  },
+  "tests": {
+    "baseline01": {
+      "checks": {
+        "types": {
+          "exit_code": 0,
+          "seconds": 0.879699332988821
+        },
+        "tests": {
+          "exit_code": 1,
+          "seconds": 1.3583335840376094
+        }
+      },
+      "changed_inputs": []
+    },
+    "candidate01": {
+      "checks": {
+        "types": {
+          "exit_code": 0,
+          "seconds": 0.8877321659820154
+        },
+        "tests": {
+          "exit_code": 0,
+          "seconds": 1.368324042065069
+        }
+      },
+      "changed_inputs": []
+    }
+  },
+  "patch_sha256": "7fcebf550f7fe752e7e751c1c55b0b6a9a72bbd36513eb25a10eecb8b57aa5dc"
+}

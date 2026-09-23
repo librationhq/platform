@@ -1,0 +1,17 @@
+COMMAND: python3 exchange/decision-enactment-2026-09-14/publication_window-v2.py
+PREFLIGHT ONLY: exact source and overlay apply-check pass; no checkout/index/ref edit.
+publication patch sha256 06dff002c682c648737f56b00fcc873f378b354823f1a8cea7ff41877ef5beaf
+/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch:1281: trailing whitespace.
+        
+/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch:1282: trailing whitespace.
+        
+/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch:1285: trailing whitespace.
+        
+/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch:1306: trailing whitespace.
+    
+/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch:1307: trailing whitespace.
+    
+warning: squelched 10 whitespace errors
+warning: 15 lines add whitespace errors.
+
+EXIT: 0

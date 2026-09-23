@@ -1,0 +1,9 @@
+test_a_maintained_five_act_control (probes.Review.test_a_maintained_five_act_control) ... ok
+test_b_deferred_reassignment_failure_rolls_back_both_rows_and_events (probes.Review.test_b_deferred_reassignment_failure_rolls_back_both_rows_and_events) ... ok
+test_c_page_campus_wait_expires_before_ack_and_same_intent_recovers (probes.Review.test_c_page_campus_wait_expires_before_ack_and_same_intent_recovers) ... ok
+test_d_foreign_target_and_wrong_assignee_do_not_poison_owned_unit (probes.Review.test_d_foreign_target_and_wrong_assignee_do_not_poison_owned_unit) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 17.129s
+
+OK

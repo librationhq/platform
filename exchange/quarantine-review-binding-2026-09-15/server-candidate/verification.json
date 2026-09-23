@@ -1,0 +1,151 @@
+{
+  "baseline_launch_failure": {
+    "meaning": "Docker inventory failed under sandbox before any fixture creation; not a test or candidate failure.",
+    "path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/baseline-sandbox.txt",
+    "sha256": "8769e63ada1cdbbe78cd8426f2e98983df627b7516479165a3b67386553755cb"
+  },
+  "candidate_patch_sha256": "fa55a7606ae27fbd0d703cbab4f864a61c5fe8b1dfe3ae61a50fa4b449f94c01",
+  "distinct_qualified_methods": {
+    "existing": 25,
+    "note": "Across three successful runs on unchanged runtime; not one 48-test invocation.",
+    "own": 23,
+    "total": 48
+  },
+  "final_own_method_coverage": {
+    "test_a_rolled_back_winner_allows_a_separately_current_attempt": "final-own",
+    "test_actual_cookie_expiry_after_each_wait_rolls_back_all_work": "final-own",
+    "test_admitted_result_is_exact_and_private_receipt_is_not_returned": "final-own",
+    "test_commitment_cannot_move_between_quarantine_targets": "final-targeted",
+    "test_current_operator_handle_constraint_excludes_python_strip_characters": "final-targeted",
+    "test_direct_default_result_and_non_autocommit_contract_survive": "final-own",
+    "test_failed_receipt_verification_rolls_back_a_measured_drain": "final-own",
+    "test_full_actor_name_handle_campus_and_other_signer_bind": "final-own",
+    "test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes": "final-own",
+    "test_key_rotation_after_channel_wait_rolls_back": "final-own",
+    "test_malformed_producer_and_receipt_outputs_roll_back": "final-own",
+    "test_overflow_is_verified_without_inventing_reversal_event": "final-own",
+    "test_paged_and_unrelated_row_changes_do_not_invalidate": "final-own",
+    "test_post_channel_expiry_restores_opportunistically_drained_queue": "final-own",
+    "test_postwait_private_conflict_and_disable_are_authenticated_first": "final-own",
+    "test_prepare_is_side_effect_free_and_exact_private_binding": "final-own",
+    "test_prepare_never_drains_a_real_backlog": "final-own",
+    "test_reason_only_final_has_no_http_bypass": "final-own",
+    "test_reason_validation_and_no_session_preparation_do_not_mutate": "final-own",
+    "test_remaining_public_fields_and_tripwire_policy_invalidate": "final-own",
+    "test_two_finals_for_one_row_have_one_result_and_one_refusal": "final-own",
+    "test_two_quarantines_share_channel_without_a_lock_cycle": "final-targeted",
+    "test_uppercase_path_and_configured_tenant_preserve_actual_identity": "final-own"
+  },
+  "limits": [
+    "No full oracle, protected scanner, browser, provider or deployment.",
+    "No claim all 31 inherited server targets were requalified by this finite Quarantine selection.",
+    "No durable operation lookup; lost HTTP outcomes remain unresolved.",
+    "Admitted reversal is staged, not proven folded/sealed; overflow has no reversal event.",
+    "No new HTTP guard enactment or D10 wording authority enactment."
+  ],
+  "own_delta_sha256": "c29eee3cf2d3937785ae6d4bb44ccf6caec66281481b60a7373b72a5ad1b42ba",
+  "postgres": {
+    "all_created_containers_removed_with_volumes": true,
+    "container": "spine-intake-test-pg-4310",
+    "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+    "label": "libration.candidate=quarantine-review-server-2026-09-15-4310",
+    "limits": "1 GiB, 2 CPUs, 256 PIDs, --pull=never",
+    "port": "127.0.0.1:9811:5432",
+    "worker": 4310
+  },
+  "python": "/private/tmp/libration-r6-py312-olh27u7l/bin/python \u2014 3.12.14, existing direct-pin environment",
+  "reconstruction_sha256": "f7ea3fb8135a43f3def0ae9aca2649aab5699491b1c6f02aad2bcde70500c78e",
+  "runs": {
+    "baseline": {
+      "absent_after": true,
+      "errors": 0,
+      "failures": 2,
+      "inputs_sha256": "cfd93c3a12109e3ff557641352e4ffb18a5d28c77af664d4eadb22483efd52be",
+      "lifecycle_events": [
+        "created spine-intake-test-pg-4310",
+        "label-checked removal with volumes"
+      ],
+      "log_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/baseline-owned.txt",
+      "log_sha256": "f546b149f1cbfe9409540e7d39f322c6585ea0b790aee18c2ac22f8890fb79a8",
+      "migration_count": 125,
+      "ok": false,
+      "result_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/baseline-result.json",
+      "result_sha256": "4b72853d184c2d8b58affe4337ed07238c9fad09e38894d585c559391a9b51e1",
+      "runtime_mode": "unchanged 31-source predecessor",
+      "test_source_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/history/first-candidate/packages/spine/tests/test_quarantine_review.py",
+      "test_source_sha256": "2ca0a8385a4ba71484c95306a30f04113155b100ca302e18756015c70adb4073",
+      "tests": 2
+    },
+    "final-own": {
+      "absent_after": true,
+      "errors": 0,
+      "failures": 0,
+      "inputs_sha256": "045ee6641ae6c3a5a36f8874acac68c634683da92bccdcbba33dd8d9e4dff60e",
+      "lifecycle_events": [
+        "created spine-intake-test-pg-4310",
+        "label-checked removal with volumes"
+      ],
+      "log_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/final-own.txt",
+      "log_sha256": "307f3b2bba222415b9c888d49498e7f02a0ad10fe8ead87a31fe40c0453dfab4",
+      "migration_count": 125,
+      "ok": true,
+      "result_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/final-own-result.json",
+      "result_sha256": "845f40d087a600c2b647e95a97cd4ba6d5b4c62ab80b771e9237924cd1964e36",
+      "runtime_mode": "35-source candidate",
+      "test_source_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/history/expanded-candidate/packages/spine/tests/test_quarantine_review.py",
+      "test_source_sha256": "4d36823ff58d2276219c50283fa862a3034575427c2a9a98c40715a33f8ebf9f",
+      "tests": 21
+    },
+    "final-targeted": {
+      "absent_after": true,
+      "errors": 0,
+      "failures": 0,
+      "inputs_sha256": "d8f8595255c64f474f6a33b53479c75d343db39cdfa1f77bb5a852e038a387ad",
+      "lifecycle_events": [
+        "created spine-intake-test-pg-4310",
+        "label-checked removal with volumes"
+      ],
+      "log_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/final-targeted.txt",
+      "log_sha256": "d0a5042cdc4e08dece994192af213e3c1abc464e387cc4386373206f066c00a6",
+      "migration_count": 125,
+      "ok": true,
+      "result_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/final-targeted-result.json",
+      "result_sha256": "ddac3d6036aafb22a64ebfd2735143aee1eb117845e1dd687770df6da02c5b3d",
+      "runtime_mode": "35-source candidate",
+      "test_source_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/files/packages/spine/tests/test_quarantine_review.py",
+      "test_source_sha256": "4443153a48b3f6253e35b5d614e952cd801c41a34d2e3150d25590ad26a09551",
+      "tests": 3
+    },
+    "first": {
+      "absent_after": true,
+      "errors": 0,
+      "failures": 0,
+      "inputs_sha256": "cfd93c3a12109e3ff557641352e4ffb18a5d28c77af664d4eadb22483efd52be",
+      "lifecycle_events": [
+        "created spine-intake-test-pg-4310",
+        "label-checked removal with volumes",
+        "created spine-intake-test-pg-4310",
+        "label-checked removal with volumes"
+      ],
+      "log_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/first-owned.txt",
+      "log_sha256": "1963a0fa06022cdaaa18bf03598d3dfe01d77ea3d1965e696aff31afad591165",
+      "migration_count": 125,
+      "ok": true,
+      "result_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/first-result.json",
+      "result_sha256": "4346254fd9d2604cf06b8f2742151c336f059af71914f3ef1eb91bd2e4874e1b",
+      "runtime_mode": "35-source candidate",
+      "test_source_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/history/first-candidate/packages/spine/tests/test_quarantine_review.py",
+      "test_source_sha256": "2ca0a8385a4ba71484c95306a30f04113155b100ca302e18756015c70adb4073",
+      "tests": 37
+    }
+  },
+  "scope": "five own targets over exact 31-source dependency; 35 composed targets",
+  "source_manifest_sha256": "b9f91e501fe8857ebaff52de5eaf50f85c402805181e6b28edfbb6e349f39dfd",
+  "tools": {
+    "freeze.py": "257fbe6a1dc94526161e6b8245d6a5ef0d0e7d7bc4f9d1a0e7b0bfa23f98034b",
+    "history/run-before-final-selection.py": "717ab0a782b712b06c85a0ff6b5df10524636fe8ddbe22f9457ed9a17f70f268",
+    "run.py": "4cadd40c0f181dc6608b36d2210c36e81fe848fa930329ce96193ee8dbb91f3a",
+    "verify_evidence.py": "7d64239a6a3a11635c52a4bf46987a9e9dc70d2c3109d7eb9b4d814eff7f9833"
+  },
+  "verdict": "MAKER EVIDENCE ONLY \u2014 awaiting two independent reviews; not enactment or landing"
+}

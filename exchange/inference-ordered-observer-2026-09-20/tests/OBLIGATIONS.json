@@ -1,0 +1,247 @@
+{
+  "base": {
+    "path": "exchange/inference-effective-spend-2026-09-20/tests/PREPARATION-v3.json",
+    "bytes": 92825,
+    "sha256": "bf377c4c10f664768b3e30d2893eaf337261c72a64643c93e2b48ad33917d10e"
+  },
+  "measured_outcome": {
+    "path": "exchange/inference-effective-spend-2026-09-20/rehearsal-v2/OUTCOME-run01.md",
+    "bytes": 11605,
+    "sha256": "c85702aeef49ea07602077c29715d30d344e4f85f99935b6cf370fc6216c490e"
+  },
+  "original_count": 29,
+  "retained_count": 29,
+  "removed": [],
+  "mapping": [
+    {
+      "original_id": "inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement",
+      "selected_id": "inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals",
+      "selected_id": "inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write",
+      "selected_id": "inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes",
+      "selected_id": "inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_dispatch_composition_contracts.CompositionContracts.test_original_deadline_includes_committed_database_wait",
+      "selected_id": "inference_dispatch_composition_contracts.CompositionContracts.test_original_deadline_includes_committed_database_wait",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_dispatch_composition_contracts.CompositionContracts.test_same_attempt_concurrency_and_true_commit_ack_loss",
+      "selected_id": "inference_dispatch_composition_contracts.CompositionContracts.test_same_attempt_concurrency_and_true_commit_ack_loss",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure",
+      "selected_id": "inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation",
+      "selected_id": "inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_dispatch_composition_contracts.CompositionContracts.test_process_control_preserves_original_and_cleans_owned_probe",
+      "selected_id": "inference_dispatch_composition_contracts.CompositionContracts.test_process_control_preserves_original_and_cleans_owned_probe",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_owned_completion_precedes_settlement_and_late_recording",
+      "selected_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_owned_completion_precedes_settlement_and_late_recording",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids",
+      "selected_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_withdrawal_both_orders_expiry_wait_and_source_loss",
+      "selected_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_withdrawal_both_orders_expiry_wait_and_source_loss",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack",
+      "selected_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives",
+      "selected_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity",
+      "selected_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_historical_identity_is_not_current_use_or_new_completion",
+      "selected_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_historical_identity_is_not_current_use_or_new_completion",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage",
+      "selected_id": "inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack",
+      "selected_id": "inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history",
+      "selected_id": "inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_terminal_contracts.TerminalContracts.test_per_field_observation_missing_basis_and_no_transport",
+      "selected_id": "inference_terminal_contracts.TerminalContracts.test_per_field_observation_missing_basis_and_no_transport",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_terminal_contracts.TerminalContracts.test_qualification_disposition_never_invents_local_or_source_causes",
+      "selected_id": "inference_terminal_contracts.TerminalContracts.test_qualification_disposition_never_invents_local_or_source_causes",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_terminal_contracts.TerminalContracts.test_ordinary_terminal_guards_and_reserved_positive_consumption",
+      "selected_id": "inference_terminal_contracts.TerminalContracts.test_ordinary_terminal_guards_and_reserved_positive_consumption",
+      "method_ast_unchanged": true,
+      "module_bytes_unchanged": true,
+      "basis": "same exact whole test module; ordered source selection and whole relay successor only"
+    },
+    {
+      "original_id": "inference_effective_spend_contracts.EffectiveContracts.test_terminal_projection_union_and_original_utc_month",
+      "selected_id": "inference_effective_spend_contracts.EffectiveContracts.test_terminal_projection_union_and_original_utc_month",
+      "method_ast_unchanged": true,
+      "basis": "explicit old-SQL v1 value fixture after actual dispatch INSERT rollback; original accounting/guard assertions retained",
+      "helper_adaptations": [
+        "completed/v1_dispatch create declared format1 fixture with actual old SQL",
+        "closed_observation strips cursor deliberately, facts retained",
+        "relay supports same old7 and new8 exact-bound COMMIT acknowledgment paths"
+      ]
+    },
+    {
+      "original_id": "inference_effective_spend_contracts.EffectiveContracts.test_exact_numeric_cap_latest_prices_and_no_ceiling",
+      "selected_id": "inference_effective_spend_contracts.EffectiveContracts.test_exact_numeric_cap_latest_prices_and_no_ceiling",
+      "method_ast_unchanged": true,
+      "basis": "ordinary real v2 dispatch; exact numeric/price/cap/projection assertions unchanged"
+    },
+    {
+      "original_id": "inference_effective_spend_contracts.EffectiveContracts.test_per_field_supplementation_flags_order_and_no_call",
+      "selected_id": "inference_effective_spend_contracts.EffectiveContracts.test_per_field_supplementation_flags_order_and_no_call",
+      "method_ast_unchanged": false,
+      "basis": "explicit old-SQL v1 value fixture after actual dispatch INSERT rollback; original accounting/guard assertions retained",
+      "helper_adaptations": [
+        "completed/v1_dispatch create declared format1 fixture with actual old SQL",
+        "closed_observation strips cursor deliberately, facts retained",
+        "relay supports same old7 and new8 exact-bound COMMIT acknowledgment paths"
+      ],
+      "method_changes": [
+        "actual no-call v1_dispatch after injected terminal rollback instead of new v2 terminal",
+        "explicit contradictory v1 observation strips cursor",
+        "missing-observation v1 SQL creation precedes exact helper retry"
+      ]
+    },
+    {
+      "original_id": "inference_effective_spend_contracts.EffectiveContracts.test_observation_atomicity_concurrency_and_real_commit_ack_loss",
+      "selected_id": "inference_effective_spend_contracts.EffectiveContracts.test_observation_atomicity_concurrency_and_real_commit_ack_loss",
+      "method_ast_unchanged": true,
+      "basis": "explicit old-SQL v1 value fixture after actual dispatch INSERT rollback; original accounting/guard assertions retained",
+      "helper_adaptations": [
+        "completed/v1_dispatch create declared format1 fixture with actual old SQL",
+        "closed_observation strips cursor deliberately, facts retained",
+        "relay supports same old7 and new8 exact-bound COMMIT acknowledgment paths"
+      ]
+    },
+    {
+      "original_id": "inference_effective_spend_contracts.EffectiveContracts.test_ordinary_observation_guards_and_historical_reconciliation",
+      "selected_id": "inference_effective_spend_contracts.EffectiveContracts.test_ordinary_observation_guards_and_historical_reconciliation",
+      "method_ast_unchanged": true,
+      "basis": "explicit old-SQL v1 value fixture after actual dispatch INSERT rollback; original accounting/guard assertions retained",
+      "helper_adaptations": [
+        "completed/v1_dispatch create declared format1 fixture with actual old SQL",
+        "closed_observation strips cursor deliberately, facts retained",
+        "relay supports same old7 and new8 exact-bound COMMIT acknowledgment paths"
+      ]
+    },
+    {
+      "original_id": "inference_effective_spend_contracts.EffectiveContracts.test_bounded_issue_discovery_and_preterminal_upgrade_history",
+      "selected_id": "inference_effective_spend_contracts.EffectiveContracts.test_bounded_issue_discovery_and_preterminal_upgrade_history",
+      "method_ast_unchanged": true,
+      "basis": "explicit old-SQL v1 value fixture after actual dispatch INSERT rollback; original accounting/guard assertions retained",
+      "helper_adaptations": [
+        "completed/v1_dispatch create declared format1 fixture with actual old SQL",
+        "closed_observation strips cursor deliberately, facts retained",
+        "relay supports same old7 and new8 exact-bound COMMIT acknowledgment paths"
+      ]
+    },
+    {
+      "original_id": "inference_effective_spend_contracts.EffectiveContracts.test_terminal_numeric_price_precision",
+      "selected_id": "inference_effective_spend_contracts.EffectiveContracts.test_terminal_numeric_price_precision",
+      "method_ast_unchanged": true,
+      "basis": "ordinary real v2 dispatch; exact numeric/price/cap/projection assertions unchanged"
+    }
+  ],
+  "optional_null_coverage": [
+    "inference_terminal_contracts.TerminalContracts.test_per_field_observation_missing_basis_and_no_transport",
+    "inference_effective_spend_contracts.EffectiveContracts.test_per_field_supplementation_flags_order_and_no_call"
+  ]
+}

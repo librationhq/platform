@@ -1,0 +1,19 @@
+test_all_five_reviewed_acts_use_one_owned_backend (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_all_five_reviewed_acts_use_one_owned_backend) ... FAIL
+
+======================================================================
+FAIL: test_all_five_reviewed_acts_use_one_owned_backend (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_all_five_reviewed_acts_use_one_owned_backend)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-tenant-unit-2026-09-15/files/packages/spine/tests/test_dispatch_transactions.py", line 71, in test_all_five_reviewed_acts_use_one_owned_backend
+    fixtures.DispatchReview.test_roundtrip_five_acts_and_exact_actor_attribution(self)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_dispatch_review.py", line 90, in test_roundtrip_five_acts_and_exact_actor_attribution
+    response = self._confirm(url, self._review(url))
+                                  ^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_dispatch_review.py", line 41, in _review
+    self.assertEqual(response.status_code, 200, response.text)
+AssertionError: 409 != 200 : {"detail":"This caller does not own an active transaction for the requested tenant."}
+
+----------------------------------------------------------------------
+Ran 1 test in 15.322s
+
+FAILED (failures=1)

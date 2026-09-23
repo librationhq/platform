@@ -1,0 +1,489 @@
+"""§5.6 lock 1 of 3 — the TYPE lock, and an honest account of it.
+
+*"`dispatch()` accepts only an `ApprovalToken` constructible solely from
+a persisted approval row — unreachable states over discipline."*
+
+**WHAT THIS ACTUALLY ACHIEVES, SAID PLAINLY, because the repo's own
+convention is to state what a guard does rather than let a claim read as
+more than it is** (`understand/pipeline.py`: *"said plainly rather than
+left to read as a live guard"*):
+
+Python cannot make a state unreachable. `object.__new__(ApprovalToken)`
+skips `__init__` entirely, and anything willing to name a module-private
+can forge one. **So the honest claim is narrower than the law's phrasing
+and this module makes it instead:** every ORDINARY way to produce a
+token fails — from request data, from a dict, as a test shortcut, or by
+a refactor that constructs one inline — so **holding a token means a row
+was read**, and a forgery has to be a DELIBERATE BYPASS.
+
+**THE BYPASSES ARE MORE NUMEROUS THAN THE TWO NAMED ABOVE, and this
+list is not exhaustive either.** A door found: a subclass overriding
+`__post_init__`; a `pickle` round-trip plus `object.__setattr__`;
+re-invoking `__init__` on an existing token, which writes every field
+BEFORE the refusal raises, so a swallowed `ValueError` leaves a re-keyed
+"frozen" token; and `replace(tok, _issued=_ISSUED, ...)` — which the
+interpreter's own message ("InitVar '_issued' must be specified with
+replace()") tells a developer how to write. All are loud in review, so
+the claim above survives them; **saying "two escapes" would let this
+read as a closed set, and it is not one.**
+
+**That is enough because the type lock was never the whole defence.**
+§5.6 specifies THREE locks, and a forged token is useless against the
+other two: the schema lock (`notices.approval_id` + `0004`'s
+`approval_before_flight` CHECK) refuses an in-flight notice with no real
+approval row, and the action-plane lock re-verifies against the database
+before any provider call. Claiming this one is "unforgeable" would be
+exactly the kind of careful-sounding falsehood that cost the criteria
+slice five review rounds.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Mapping
+from dataclasses import InitVar, dataclass, field
+from types import MappingProxyType
+
+from packages.spine.tenancy import assert_session_tenant
+
+#: The capability `ApprovalToken.__init__` demands. Module-private, held
+#: only by `load_token`. Its identity is the whole mechanism.
+_ISSUED = object()
+
+#: `0006`: `kind IN ('case','addition_policy')` — the tagged union
+#: curing X-3, read from the ratified CHECK rather than restated as a
+#: preference. `policy_shape` there says policy is present exactly when
+#: `kind='addition_policy'`; *"the case token carries none — its digest
+#: IS the frozen set."*
+KINDS = ("case", "addition_policy")
+
+
+@dataclass(frozen=True)
+class ApprovalToken:
+    """A capability that exists only because a persisted row was read.
+
+    `_issued` is first and has no default, so every construction that
+    does not name it raises `TypeError` before any field is even
+    considered — which is what makes the ordinary paths fail rather
+    than merely validate.
+    """
+    #: **AN `InitVar`, NOT A FIELD — and a door proved why.** Stored as
+    #: a field, the module-private capability became a PUBLIC ATTRIBUTE
+    #: of every token this module hands out, and `dataclasses.replace`
+    #: — stdlib, idiomatic, and indistinguishable from maintenance in a
+    #: diff — re-keyed a real token to any digest, tenant or approval:
+    #:
+    #:     replace(tok, digest=b"\xff"*32)   → a VALID token, measured
+    #:     ApprovalToken(**vars(tok) | {...}) → a VALID token, measured
+    #:
+    #: That falsified this module's own headline sentence ("a forgery
+    #: has to be deliberate and visible in a diff") in the way that
+    #: mattered: the easiest forgery was ONE STDLIB CALL and needed no
+    #: module-private at all. **A NARROWER CLAIM THAT IS STILL WIDER
+    #: THAN THE CODE IS THE FAILURE MODE THIS MODULE SAID IT WAS
+    #: AVOIDING, ONE RUNG DOWN.**
+    #:
+    #: As an `InitVar` the capability is passed to `__post_init__` and
+    #: never stored: `vars(token)` does not contain it, and
+    #: `dataclasses.replace` REFUSES ("InitVar '_issued' must be
+    #: specified with replace()") — both measured.
+    _issued: InitVar[object]
+    tenant_id: str
+    approval_id: str
+    token_id: str
+    kind: str
+    digest: bytes
+    #: **`frozen=True` DID NOT FREEZE THIS, and a door rewrote a named
+    #: human's signed terms with plain item assignment** — no
+    #: module-private, no `object.__setattr__`, no `dataclasses` call:
+    #:
+    #:     tok.policy["tolerance_bands"] = {"members": 100000}
+    #:     tok.policy["expiry"] = "2099-01-01"
+    #:
+    #: `_assert_union` never runs again and the digest never covered it.
+    #: **That is F1's scenario one field over, on the field carrying the
+    #: authorization's LIMITS, and easier than the `replace()` route F1
+    #: was cured for.** Frozen dataclasses freeze BINDINGS, not the
+    #: objects bound — and `frozen=True` beside a confident docstring is
+    #: exactly what makes a reviewer wave it through.
+    #:
+    #: `repr=False` because a traceback in a send worker would otherwise
+    #: print an authorization's contents.
+    policy: Mapping | None = field(default=None, repr=False)
+
+    def __post_init__(self, _issued):
+        if _issued is not _ISSUED:
+            raise ValueError(
+                "an ApprovalToken is issued by `load_token`, from a "
+                "persisted approval row — §5.6's first lock")
+        _assert_digest(self.digest)
+        _assert_union(self.kind, self.policy)
+        if self.policy is not None:
+            # Deep-frozen at construction: nested mappings too, since a
+            # door reached the LIMITS through `policy["tolerance_bands"]`
+            # and not through `policy` itself.
+            object.__setattr__(self, "policy", _deep_freeze(self.policy))
+
+
+def _deep_freeze(value):
+    """Make a signed policy unwritable, at every depth.
+
+    A shallow `MappingProxyType` would still expose a mutable
+    `tolerance_bands` — which is the exact level a door reached."""
+    if isinstance(value, Mapping):
+        return MappingProxyType(
+            {k: _deep_freeze(v) for k, v in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_deep_freeze(v) for v in value)
+    return value
+
+
+def _assert_digest(digest) -> None:
+    """**NOT `is None` — the exact class this repo already corrected.**
+    `criteria/people.py` carries the ruling: a referee testing `is None`
+    accepted an EMPTY value that says nothing about itself. Here
+    `digest=b""` sailed past a guard whose own sentence was *"a token
+    over nothing binds nothing"* — measured by a door, and the same
+    defect one module over.
+    """
+    if not isinstance(digest, (bytes, bytearray)) or not digest:
+        raise ValueError(
+            "a token's digest is the recipient SET it attests; an empty "
+            "or non-binary digest binds nothing, and §5.6 makes this "
+            "commitment the crown jewel's proof property")
+
+
+#: §5.6, VERBATIM, on what the named human signs when they sign an
+#: addition policy: *"an explicit **AdditionPolicyToken** — criteria
+#: version + tolerance bands + template + expiry + revocation + the
+#: approver's identity"*. **A literal list is lawful here because it is
+#: a QUOTATION of the law**, not a hand-made roster.
+ADDITION_POLICY_FIELDS = ("criteria_version", "tolerance_bands",
+                          "template", "expiry", "revocation",
+                          "approver_ref")
+
+
+def _assert_union(kind: str, policy) -> None:
+    """`0006`'s `policy_shape`, enforced where the value is BUILT.
+
+    **A TYPE'S CLAIM MUST BE ENFORCED AT CONSTRUCTION.** The CHECK
+    constraint alone would let a caller hold the impossible combination
+    in memory and learn only at the INSERT — and an addition token
+    without its bands is an authorization whose limits nobody wrote
+    down, which is worse than a refusal.
+    """
+    if kind not in KINDS:
+        raise ValueError(f"{kind!r} is not one of {KINDS} (0006's CHECK)")
+    if (kind == "addition_policy") != (policy is not None):
+        raise ValueError(
+            f"kind={kind!r} with policy={'a policy' if policy else 'none'}: "
+            f"0006's policy_shape CHECK says a policy is present exactly "
+            f"when kind='addition_policy' — the case token's digest IS "
+            f"the frozen set and carries none")
+    if kind != "addition_policy":
+        return
+    # **THE COMMENT ABOVE SPECIFIED A GUARD THE CODE DID NOT IMPLEMENT.**
+    # It said an addition token without its bands is *"an authorization
+    # whose limits nobody wrote down, which is worse than a refusal"* —
+    # and then checked only `policy is not None`, so a door issued
+    # `policy={}` and loaded it as a live capability, and issued one
+    # whose expiry was already past. **In this repo a comment is a
+    # specification.** §5.6 names what the human signs; every one of
+    # those is required, because this is the object *"every
+    # living-audience ADDITION validates against"* and an empty policy
+    # is unbounded addition authority.
+    if not isinstance(policy, dict):
+        raise ValueError(
+            f"an addition policy is a mapping of the terms §5.6 says the "
+            f"named human signs, not a {type(policy).__name__}")
+    # **THE FIRST CURE FOR THIS RE-CREATED THE DEFECT ONE RUNG DOWN,
+    # TWELVE LINES BELOW A COMMENT SAYING NOT TO.** `_assert_digest`
+    # says "NOT `is None` — the exact class this repo already
+    # corrected", and that ruling in `criteria/people.py` is about `{}`
+    # SPECIFICALLY. This referee then tested `is None or == ""` and a
+    # door issued a live addition policy with `tolerance_bands={}` —
+    # verbatim the sentence this module failed to implement the first
+    # time: *"an authorization whose limits nobody wrote down, which is
+    # worse than a refusal."* The scenario is not hostile: a console
+    # serializing an untouched bands widget sends `{}`.
+    #
+    # Scalar `0`/`False` stay lawful — a zero tolerance band is a
+    # meaningful bound, and refusing it would be the other error.
+    missing = [f for f in ADDITION_POLICY_FIELDS
+               if policy.get(f) in (None, "", (), [], {})]
+    if missing:
+        raise ValueError(
+            f"this addition policy omits {missing}; §5.6 says the named "
+            f"human signs criteria version + tolerance bands + template "
+            f"+ expiry + revocation + the approver's identity, and a "
+            f"policy missing any of them is an authorization whose "
+            f"limits nobody wrote down")
+
+
+def commit_policy(policy: Mapping) -> bytes:
+    """A commitment to the terms the named human signed.
+
+    §5.6 makes the AdditionPolicyToken's HASH the thing every
+    living-audience addition validates against — *"never the case
+    token's frozen digest"*. So it needs a hash OF ITS OWN TERMS, and
+    the first version had none: it reused the approval's frozen-set
+    digest for both kinds, which is the one value the law names as
+    forbidden here.
+
+    Committed over §5.6's OWN six terms in the law's order, each
+    length-prefixed by `commit_fields`, so a retuned band or a moved
+    expiry breaks the hash exactly as a retuned threshold breaks the
+    snapshot's.
+    """
+    return commit_fields(tuple(
+        json.dumps(policy[f], sort_keys=True, separators=(",", ":")).encode()
+        for f in ADDITION_POLICY_FIELDS))
+
+
+def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
+                policy: dict | None = None) -> str:
+    """Persist a token against an existing approval; return its id.
+
+    The union is checked HERE, before the INSERT, so the caller gets the
+    law's sentence rather than a constraint-violation traceback.
+    """
+    _assert_union(kind, policy)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT snapshot_digest, approver_ref FROM spine.approvals "
+            "WHERE tenant_id = %s AND approval_id = %s",
+            (tenant_id, approval_id))
+        row = cur.fetchone()
+        if row is None:
+            raise ValueError(
+                f"no approval {approval_id!r} in this tenant: a token is "
+                f"issued FROM a persisted approval row, never beside one")
+        # **THE DIGEST COMES FROM THE APPROVAL ROW. FULL STOP.** The
+        # first version took a `digest=` override that its own docstring
+        # never mentioned, and a door persisted a token whose digest was
+        # not the one the human sealed — which defeats §5.6's negative
+        # AC by construction: *"a one-identity swap under constant count
+        # and sample must fail approval verification"* cannot hold if
+        # the token attests whatever the caller computed. A parameter
+        # that can only be used to break the proof is not a parameter.
+        approver = row[1]
+        if kind == "addition_policy":
+            # **§5.6, VERBATIM: "every living-audience ADDITION validates
+            # against the POLICY token's hash (NEVER the case token's
+            # frozen digest)."** The first version gave BOTH kinds the
+            # approval's `snapshot_digest`, so a door measured them
+            # byte-identical — the addition token carried a commitment
+            # to the exact thing the law forbids it to validate against,
+            # and NOTHING committed to the terms the human actually
+            # signed. X-3's P0 was cured in shape (two rows, a `kind`
+            # CHECK) and re-created in substance.
+            #
+            # The policy token's digest is a commitment to the POLICY.
+            digest = commit_policy(policy)
+        else:
+            digest = row[0]
+        if digest is None:
+            raise ValueError(
+                f"approval {approval_id!r} carries no snapshot digest; "
+                f"§5.6 binds the approval to the recipient SET, and a "
+                f"token over nothing binds nothing")
+        _assert_digest(bytes(digest))
+        if kind == "addition_policy" and policy["approver_ref"] != approver:
+            # **§5.6 says the policy carries "the approver's identity" —
+            # meaning the named human who signed THIS approval.** The
+            # first version checked only that the field was non-empty,
+            # and the module's own fixture proved the gap: it built
+            # `{f: "x"}` and issued it against `dean-rivera`'s approval.
+            # **A live authorization attributing itself to the wrong
+            # human is a false record of who was in the loop** — the
+            # named-human-in-the-loop principle is one of the five.
+            raise ValueError(
+                f"this addition policy names approver "
+                f"{policy['approver_ref']!r}, but approval "
+                f"{approval_id!r} was signed by {approver!r}; §5.6 has "
+                f"the policy carry the identity of the human who signed "
+                f"IT, and the row is the record of who was in the loop")
+        cur.execute(
+            "SELECT token_id FROM spine.approval_tokens WHERE "
+            "tenant_id = %s AND approval_id = %s AND kind = %s AND "
+            "revoked_at IS NULL", (tenant_id, approval_id, kind))
+        live = cur.fetchone()
+        if live is not None:
+            # **THE DOCSTRING PROMISED THE LAW'S SENTENCE; `0064`
+            # DELIVERED A RAW `UniqueViolation`.** The constraint stays
+            # — it holds against races this read cannot — but a caller
+            # met a constraint name where the convention above promised
+            # a reason. Both now.
+            raise ValueError(
+                f"approval {approval_id!r} already has a live {kind!r} "
+                f"token ({live[0]}): revoking the token an operator can "
+                f"see must revoke the authorization, so one live token "
+                f"per kind is the rule (0064). Revoke it to issue a "
+                f"replacement.")
+        cur.execute(
+            "INSERT INTO spine.approval_tokens (tenant_id, approval_id, "
+            "kind, digest, policy) VALUES (%s,%s,%s,%s,%s) "
+            "RETURNING token_id",
+            (tenant_id, approval_id, kind, bytes(digest),
+             json.dumps(policy) if policy is not None else None))
+        return str(cur.fetchone()[0])
+
+
+def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
+    """**THE ONLY LAWFUL PRODUCER OF AN `ApprovalToken`.**"""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            # **THE JOIN IS THE POINT — a door re-keyed a token with one
+            # UPDATE.** `spine.approvals` is INSERT-only under an
+            # `ENABLE ALWAYS` trigger; `spine.approval_tokens` is in
+            # NEITHER `0006`'s immutable class nor its
+            # "decided-mutable, columns named" class, and `0064` did not
+            # add it. So `approval_tokens.digest` is a DENORMALIZED COPY
+            # of an immutable value, and updating the copy re-keyed
+            # every future load while the sealed original sat unread.
+            # **"THE DIGEST COMES FROM THE APPROVAL ROW. FULL STOP." was
+            # true at issue time and false at load time** — F2's defect
+            # closed on the Python path and left open on the storage
+            # path. The case token's digest is now read from the
+            # IMMUTABLE row, and the copy is checked against it.
+            "SELECT t.approval_id, t.kind, t.digest, t.policy, "
+            "t.revoked_at, a.snapshot_digest FROM spine.approval_tokens t "
+            "JOIN spine.approvals a ON a.tenant_id = t.tenant_id AND "
+            "a.approval_id = t.approval_id "
+            "WHERE t.tenant_id = %s AND t.token_id = %s",
+            (tenant_id, token_id))
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError(f"no approval token {token_id!r} in this tenant")
+    approval_id, kind, digest, policy, revoked_at, sealed = row
+    if kind == "case" and bytes(digest) != bytes(sealed or b""):
+        raise ValueError(
+            f"approval token {token_id!r} carries a digest that is not "
+            f"the one approval {approval_id} sealed: the token table is "
+            f"a mutable copy of an immutable value, and this token no "
+            f"longer attests the set the named human approved")
+    if revoked_at is not None:
+        # **THIS IS A CHECK, NOT A FENCE, AND THE LAW IT INVOKES IS
+        # §5.7 — a door corrected both.** The sentence "checks without a
+        # fence are a race, not a lock" belongs to §5.7's AUTHORIZATION
+        # EPOCH (FX-4), not §5.6, and it condemns exactly this shape: a
+        # token loaded BEFORE revocation is entirely unaffected by it.
+        # Calling this "the first fence" claimed more than the code
+        # does, in the module whose thesis is not doing that. **The
+        # fence is the epoch, it lives in lock 3, and it is unbuilt.**
+        # This refusal only stops a revoked token from becoming a
+        # capability in the first place.
+        raise ValueError(
+            f"approval token {token_id!r} was revoked at {revoked_at}")
+    return ApprovalToken(
+        _ISSUED, tenant_id=tenant_id, approval_id=str(approval_id),
+        token_id=str(token_id), kind=kind, digest=bytes(digest),
+        policy=policy)
+
+
+def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
+    """The composite §5.6 calls *"the impact.assessed snapshot digest"*.
+
+    **THE DEBT G-19's FIFTH DOOR PARKED HERE BY NAME.** §5.6 defines it
+    as *"criteria version + graph release + a memberships-as-of digest,
+    AND the full Registry-threshold version set the computation
+    consumed"* — so `memberships_digest` is a COMPONENT and the
+    composite is THESE FOUR COLUMNS — not "the whole row", which is
+    what this sentence said until a door measured it, and which the
+    paragraph below then contradicted twenty lines later. **Correcting a
+    claim by APPENDING a correction leaves the false version where a
+    reader meets it first.** A verifier comparing only the column
+    NAMED `..._digest` would match a snapshot whose thresholds had been
+    retuned between approval and replay, which §5.6 calls the fiction
+    that makes byte-reproducibility meaningless.
+
+    **CANONICALIZATION IS INHERITED FROM POSTGRES, DELIBERATELY — and
+    this paragraph asserted the OPPOSITE until a door caught it.** The
+    earlier version defined its own form by re-encoding the PARSED
+    value, and that re-encoding WAS the collision: psycopg loads `jsonb`
+    numerics through `json.loads` into float64, so two values Postgres
+    calls unequal collapsed into one. Asking for `::text` keeps the
+    canonical form Postgres already computed. **The cure inverted the
+    mechanism and left this sentence asserting the old one**, so a
+    specification contradicted the comment ten lines below it.
+
+    **FOUR COLUMNS, NOT THE WHOLE ROW — and the earlier wording said
+    otherwise.** §5.6's enumeration of the snapshot digest names exactly
+    these four, so committing to them is right; but `recipient_count`
+    and `inclusion_traces` are NOT bound, and a door measured two
+    snapshots differing only in a count of 5 versus 5000 committing
+    identically. **That matters because the count is what the operator
+    is shown and what the blast-radius band is measured against**
+    (§5.6: the worker checks cumulative audience "against the approved
+    count + a tolerance band"). The count is bound by the APPROVAL's own
+    artifact, not by this commitment, and lock 3 is where that check
+    belongs — named here where its reader will be rather than left to
+    read as coverage.
+
+    **AND EVERY FIELD IS LENGTH-PREFIXED**, because concatenation alone
+    lets two different rows produce identical bytes: `("ab","c")` and
+    `("a","bc")` collide, and a commitment that can collide is not one.
+    """
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            # **`::text`, NOT THE PARSED VALUE — a door demonstrated a
+            # COLLISION.** psycopg loads `jsonb` numerics through
+            # `json.loads` into float64, so `{"magnitude_seed": 0.05}`
+            # and `{"magnitude_seed": 0.05000000000000000001}` — which
+            # Postgres itself calls UNEQUAL — collapsed to the same
+            # Python value and committed identically, measured. §5.6
+            # says a retuned threshold "must break the digest, or
+            # byte-reproducibility is a fiction". Postgres has already
+            # canonicalized this column; re-encoding a lossy parse of it
+            # threw that away. Asking for the text keeps the
+            # canonicalization that exists — and deletes the `sort_keys`
+            # question entirely, along with the sabotage that survived it.
+            "SELECT criteria_version, graph_release_ref, memberships_digest, "
+            "threshold_versions::text FROM spine.impact_snapshots WHERE "
+            "tenant_id = %s AND snapshot_id = %s", (tenant_id, snapshot_id))
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError(f"no impact snapshot {snapshot_id!r} in this tenant")
+    version, release, memberships, thresholds = row
+    return commit_fields((
+        version.encode(),
+        release.encode(),
+        bytes(memberships),
+        thresholds.encode(),
+    ))
+
+
+def commit_fields(parts: tuple[bytes, ...]) -> bytes:
+    """Commit to an ORDERED TUPLE of fields, not to their concatenation.
+
+    **A COMMITMENT THAT CAN COLLIDE IS NOT A COMMITMENT.** Concatenating
+    without delimiters makes `("ab","c")` and `("a","bc")` produce
+    identical bytes, so two different snapshots would verify against one
+    approval. Each field is length-prefixed, which is what does that
+    work; the FIELD COUNT rides too as belt and braces — **and the note
+    at its `update` below says so, because a door found this docstring
+    crediting the count for a property the prefixes provide.** A
+    specification and its comment must not contradict each other.
+
+    Extracted from `snapshot_commitment` because the property is about
+    the ENCODING and the database cannot express it: only one graph
+    release is seeded and the other adjacent field is a fixed-width
+    digest, so no pair of real rows can be made to collide. A sabotage
+    of the length prefixes survived a witness that went through the
+    database — evidence about the witness, not about the code.
+    """
+    h = hashlib.blake2b(digest_size=32)
+    # **THE FIELD COUNT IS BELT AND BRACES, and a sabotage removing it
+    # SURVIVES — measured, and said rather than left to read as a live
+    # guard.** Length-prefixing alone already separates every pair this
+    # module can produce. The count earns its place only if a caller
+    # passes parts that are themselves commitments, where the prefixes
+    # would coincide; no such caller exists, so nothing witnesses it.
+    h.update(len(parts).to_bytes(2, "big"))
+    for part in parts:
+        h.update(len(part).to_bytes(8, "big"))
+        h.update(part)
+    return h.digest()

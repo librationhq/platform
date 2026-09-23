@@ -1,0 +1,150 @@
+--- exchange/inference-ordered-observer-2026-09-20/tests/test_ordered.py
++++ exchange/inference-ordered-observer-2026-09-20/tests/test_ordered_v2.py
+@@ -14,6 +14,7 @@
+ from uuid import UUID,uuid4
+ 
+ import psycopg
++from psycopg.conninfo import make_conninfo
+ from psycopg.types.json import Jsonb
+ import inference_effective_spend_contracts as prior
+ import inference_dispatch_composition as composition
+@@ -23,7 +24,7 @@
+ import appeal_security_fence as fence
+ from inference_terminal_values import TerminalSnapshot
+ from packages.spine.understand import client
+-from inference_ordered_wire import PGRelay
++from inference_ordered_wire import PGRelay,RELAY_PORT
+ 
+ METHODS=(
+  'test_actual_whole_frame_prefix_and_independent_partial_replacement',
+@@ -52,12 +53,20 @@
+         try:yield
+         finally:sys.setprofile(original)
+ 
+-    def assert_once(self,case,peer,before,provider='anthropic'):
++    def assert_once(self,case,peer,before,provider='anthropic',sample=False):
+         self.assertEqual(len(peer.requests),1)
+         for table in ('inference_attempt_settlements','inference_terminal_meters'):
+             self.assertEqual(self.admin.execute('SELECT count(*) FROM spine.'+table+
+                 ' WHERE tenant_id=%s AND attempt_id=%s',(self.tenant,case['attempt'])).fetchone(),(1,))
+-        self.assertEqual(len(self.snapshot(provider)[0]),len(before[0])+1)
++        self.assertIs(self.terminal(case)[0]['health_sample'],sample)
++        after=self.snapshot(provider)
++        if sample is None:
++            # Existing policy: solely local failure is not provider evidence.
++            # These controls hold no probe, so even updated_at must stay put.
++            self.assertEqual(after,before)
++        else:
++            self.assertEqual(len(after[0]),len(before[0])+1)
++            self.assertIs(after[0][-1][0],sample)
+ 
+     def no_progress_frames(self):
+         frames=self.frames();frames[1]={'type':'ping'}
+@@ -109,6 +118,14 @@
+                 if late_fault or relay:
+                     with self.assertRaises(composition.DispatchUncertain) as caught:self.dispatch(case,relay=relay)
+                     receipt=caught.exception.receipt
++                    if late_fault:
++                        # The coordinator wraps SQL failures. Establish that
++                        # this actual fixed final reaches the intended INSERT
++                        # trigger, not a prior shape/operator failure.
++                        with self.assertRaises(psycopg.Error) as fault:
++                            self.append(receipt.late_observation)
++                        self.assertEqual(fault.exception.sqlstate,'PX951')
++                        self.assertEqual(fault.exception.diag.message_primary,'Fictional observation insert fault')
+                 else:receipt=self.dispatch(case)
+         finally:
+             if late_fault:self.admin.execute('DELETE FROM spine.effective_observation_fixture_faults '
+@@ -244,7 +261,7 @@
+         self.assertEqual(r.facts.latency_ms,int((r.completion.done_at-r.completion.started_at)*1000))
+         self.assertEqual(self.terminal(case)[0]['facts'],r.facts.wire())
+         self.assertEqual(r.settlement_status,'committed');self.assertIsNone(r.late_observation)
+-        self.assert_once(case,peer,before);health=self.snapshot();self.record(r,self.ids())
++        self.assert_once(case,peer,before,sample=True);health=self.snapshot();self.record(r,self.ids())
+         run,event,association=self.stored(case,self.ids())
+         self.assertEqual(association['result_kind'],'usable')
+         self.assertEqual(run['latency_ms'],r.facts.latency_ms)
+@@ -278,7 +295,8 @@
+                 self.assertEqual((f['tokens_in'],f['tokens_out']),(17,5))
+                 self.assertEqual(m.observer()['facts'],json.loads(json.dumps(asdict(final.facts))))
+                 self.assertEqual(f['refusal_signals'],list(final.facts.refusal_signals))
+-                self.assertEqual(self.observation_rows(case),[]);self.assert_once(case,peer,before)
++                self.assertEqual(self.observation_rows(case),[]);self.assert_once(case,peer,before,
++                    sample=False if refusal else None)
+                 print('ORDERED_POSTWIRE_CONTROL '+json.dumps(dict(location=location,refusal=refusal,
+                     outcome=f['outcome'],exact_control_rethrown=True,original_final_retained=True)),flush=True)
+ 
+@@ -312,19 +330,32 @@
+             ('protocol mismatch',dict(protocol='openai_compat'),{})]
+         for label,fd,cd in controls:
+             with self.subTest(label=label):
+-                with self.assertRaises(psycopg.Error):self.owned(self.runner,lambda c:
++                with self.assertRaises(psycopg.Error) as refused:self.owned(self.runner,lambda c:
+                     self.ordered_sql(c,v,facts={**f,**fd},cursor={**cur,**cd}))
++                expected=('Linked observation protocol differs' if label=='protocol mismatch' else
++                    'Linked observation shape unavailable' if label in ('decimal facts','fractional facts','refusal shape') else
++                    'Ordered observation is not an additional same-request completion')
++                self.assertEqual((refused.exception.sqlstate,refused.exception.diag.message_primary),('P0001',expected))
+                 self.assertEqual(self.observation_rows(case),[])
+         for field in ('settlement_id','run_id'):
+-            with self.assertRaises(psycopg.Error):self.owned(self.runner,lambda c:
++            with self.assertRaises(psycopg.Error) as refused:self.owned(self.runner,lambda c:
+                 self.ordered_sql(c,v,**{field:uuid4()}))
+-        with self.assertRaises(psycopg.Error):self.owned(self.runner,lambda c:self.raw_observation(c,v))
++            self.assertEqual((refused.exception.sqlstate,refused.exception.diag.message_primary),
++                ('P0001','Linked observation terminal identity differs'))
++        with self.assertRaises(psycopg.Error) as unsequenced:self.owned(self.runner,lambda c:self.raw_observation(c,v))
++        self.assertEqual((unsequenced.exception.sqlstate,unsequenced.exception.diag.message_primary),
++            ('P0001','Unsequenced observation cannot attach to ordered terminal'))
+         with self.assertRaises(psycopg.errors.InsufficientPrivilege):self.append(v,conn=self.other)
+         stored=self.append(v);self.assertEqual(stored.observation_version,2)
+         self.assertEqual(self.append(v),stored);self.assertEqual(len(self.observation_rows(case)),1)
+-        for changed in (replace(v,observation_id=uuid4()),replace(v,observed_at_ms=v.observed_at_ms+1),
+-                        replace(v,cursor=replace(v.cursor,tokens_out_frame=2))):
+-            with self.assertRaises(psycopg.Error):self.append(changed)
++        with self.assertRaises(psycopg.Error) as second:self.append(replace(v,observation_id=uuid4()))
++        self.assertEqual((second.exception.sqlstate,second.exception.diag.constraint_name),
++            ('23505','inference_one_ordered_final_observation'))
++        for changed,message in ((replace(v,observed_at_ms=v.observed_at_ms+1),'Linked observation retry differs'),
++                (replace(v,cursor=replace(v.cursor,tokens_out_frame=2)),
++                 'Ordered observation is not an additional same-request completion')):
++            with self.assertRaises(psycopg.Error) as refused:self.append(changed)
++            self.assertEqual((refused.exception.sqlstate,refused.exception.diag.message_primary),('P0001',message))
+         self.assertEqual(self.meter_row(case),original);self.assertEqual(self.snapshot(),health)
+         self.assertEqual(len(peer.requests),1)
+         print('ORDERED_CURSOR_NEGATIVES '+json.dumps(dict(controls=[x[0] for x in controls],
+@@ -344,6 +375,34 @@
+         self.assertEqual(self.observation_rows(case),original);self.assertEqual(self.meter_row(case),meter)
+         self.assertEqual(self.snapshot(),health);self.assertEqual(len(peer.requests),1)
+         print('ORDERED_ACTUAL_ACK_LOSS '+json.dumps(relay.selected),flush=True);relay.close()
++        # The unrelated startup/dispatch relay must also carry an automatic
++        # final. Retain exact terminal IDs across separate real SQL owners.
++        # This exact-history retry control adds no send or invented observation.
++        transparent=PGRelay(case['attempt']);self.peers.append(transparent)
++        terminal_conn=self.connect(make_conninfo(self.runner_dsn,port=RELAY_PORT,sslmode='disable',gssencmode='disable'))
++        self.addCleanup(terminal_conn.close)
++        self.owned(terminal_conn,lambda c:terminal_store.settle_fictional_terminal(c,snapshot=r.terminal))
++        terminal_pid=next(x['backend_pid'] for x in transparent.commits if x['phase']=='settlement')
++        conn=self.connect(make_conninfo(self.runner_dsn,port=RELAY_PORT,sslmode='disable',gssencmode='disable'))
++        self.addCleanup(conn.close)
++        expected_terminal=tuple(getattr(r.terminal,k) for k in ('tenant_id','attempt_id','settlement_id',
++            'dispatch_id','request_id','acceptance_id','run_id','staging_id'))
++        self.assertEqual(transparent.terminal_binding,expected_terminal)
++        for _ in range(2):self.assertEqual(self.append(v,conn=conn),stored)
++        automatic=[x for x in transparent.commits if x['phase']=='observation']
++        self.assertEqual(len(automatic),2);self.assertFalse(transparent.hit.is_set())
++        for commit in automatic:
++            self.assertNotEqual(commit['backend_pid'],terminal_pid)
++            self.assertEqual((commit['tag'],commit['ready'],commit['dropped'],commit['automatic_pass_through']),
++                ('COMMIT','I',False,True))
++            self.assertEqual(tuple(commit[k] for k in ('attempt_id','tenant_id','settlement_id','run_id','observation_id','request_id')),
++                tuple(str(x) for x in (case['attempt'],self.tenant,v.settlement_id,v.run_id,v.observation_id,r.request_id)))
++        self.assertEqual(transparent.automatic_observation_ids,(self.tenant,v.settlement_id,v.run_id,v.observation_id))
++        self.assertEqual(self.observation_rows(case),original);self.assertEqual(self.meter_row(case),meter)
++        self.assertEqual(self.snapshot(),health);self.assertEqual(len(peer.requests),1)
++        print('ORDERED_AUTOMATIC_PASS_THROUGH '+json.dumps(dict(terminal_ids=list(map(str,expected_terminal)),
++            commits=automatic,extra_post=False,extra_health=False)),flush=True)
++        transparent.close()
+ 
+     def numeric_terminal_sql(self,c,s,*,ident=None,meter=None,observer=...,facts=None):
+         fence.enter_security_admission(c,tenant_id=s.tenant_id)

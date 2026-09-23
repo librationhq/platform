@@ -1,0 +1,13 @@
+test_context_loss_rolls_back_and_savepoint_recovery_keeps_owner (probes.IndependentSessions.test_context_loss_rolls_back_and_savepoint_recovery_keeps_owner) ... ok
+test_foreign_and_malformed_claims_refuse_before_checkout (probes.IndependentSessions.test_foreign_and_malformed_claims_refuse_before_checkout) ... ok
+test_operator_wait_expiry_is_rechecked_with_one_pool_slot (probes.IndependentSessions.test_operator_wait_expiry_is_rechecked_with_one_pool_slot) ... ok
+test_python_uuid_urn_acceptance_is_an_inherited_database_spelling_gap (probes.IndependentSessions.test_python_uuid_urn_acceptance_is_an_inherited_database_spelling_gap) ... ok
+test_unknown_deferred_commit_failure_stays_server_failure_and_rolls_back (probes.IndependentSessions.test_unknown_deferred_commit_failure_stays_server_failure_and_rolls_back) ... ok
+test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback (packages.spine.tests.test_session_transactions.SessionTransactions.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback) ... ok
+test_directory_reads_follow_two_tenants_on_one_physical_backend (packages.spine.tests.test_session_transactions.SessionTransactions.test_directory_reads_follow_two_tenants_on_one_physical_backend) ... ok
+test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available (packages.spine.tests.test_notice_action_review.NoticeActionReview.test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 47.978s
+
+OK

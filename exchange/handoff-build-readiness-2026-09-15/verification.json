@@ -1,0 +1,78 @@
+{
+  "scope": "Read-only source/hash/AST investigation, no runtime testing or composition.",
+  "manifest_sha256": "d331b5ff3b269b53cb53b834de2f6d07298dd5581e1e1328ef83dc8b7d964392",
+  "report_sha256": "45a53896c4430c73ea58b0bdc1b1d2887854c35bb7391470f8328a7c19ae1c3c",
+  "parent_manifest_matches": {
+    "exchange/correction-audience-anchor-2026-09-15/source-manifest.json": true,
+    "exchange/quarantine-review-binding-2026-09-15/server-v2/source-manifest.json": true,
+    "exchange/quarantine-proposed-reason-2026-09-15/source-manifest.json": true
+  },
+  "candidate_leaf_bindings": {
+    "exchange/correction-audience-anchor-2026-09-15/source-manifest.json::packages/spine/api/console_api.py": {
+      "source_path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/api/console_api.py",
+      "sha256": "ea6774b9e5cff26582be5b6c093a4a77de1ebec25c566187bf54fb30eacf0601",
+      "matches": true
+    },
+    "exchange/correction-audience-anchor-2026-09-15/source-manifest.json::packages/spine/criteria/people.py": {
+      "source_path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/criteria/people.py",
+      "sha256": "cbd2633cf954318c76c67c538bb66ef6c6748d96ab37d518e1650f268123d3bf",
+      "matches": true
+    },
+    "exchange/correction-audience-anchor-2026-09-15/source-manifest.json::packages/spine/route/apply.py": {
+      "source_path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/route/apply.py",
+      "sha256": "e6f1e2d9ad3b8c63d9bf1e5401399b1dfa5283e74cd01e66da8d6b2272d92ac5",
+      "matches": true
+    },
+    "exchange/correction-audience-anchor-2026-09-15/source-manifest.json::packages/spine/terminal_holds.py": {
+      "source_path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/files/packages/spine/terminal_holds.py",
+      "sha256": "f2f9c8b2afce08f984c1525cf26a880169f85fdbfaa9b0d35f3582601d7945df",
+      "matches": true
+    },
+    "exchange/quarantine-review-binding-2026-09-15/server-v2/source-manifest.json::packages/spine/api/console_api.py": {
+      "source_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/files/packages/spine/api/console_api.py",
+      "sha256": "72b43ed46bdebdef676c8a03b0dade97fae05896b63a863d3a38c1f57ab15301",
+      "matches": true
+    },
+    "exchange/quarantine-review-binding-2026-09-15/server-v2/source-manifest.json::packages/spine/intake/damper.py": {
+      "source_path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/files/packages/spine/intake/damper.py",
+      "sha256": "cf2f76e937548cada9267d86a95efddb243d5f38509105a0c546968c4d712638",
+      "matches": true
+    },
+    "exchange/quarantine-proposed-reason-2026-09-15/source-manifest.json::packages/spine/console/notice_read.py": {
+      "source_path": "exchange/quarantine-row-composition-v2-2026-09-15/candidate/packages/spine/console/notice_read.py",
+      "sha256": "4251644fa8bb41a496373c90638e6ed145db4ee6d0f102959912f9ad26850cf2",
+      "matches": true
+    }
+  },
+  "historical_characterization_scenarios": 9,
+  "historical_characterization_source_hashes_match_current": {
+    "packages/spine/api/app.py": true,
+    "packages/spine/triage/release.py": true,
+    "packages/spine/reasons.py": true,
+    "packages/spine/api/console_api.py": true,
+    "packages/spine/statespec/model.py": true,
+    "ARCHITECTURE.md": true
+  },
+  "historical_characterization_rerun": false,
+  "console_handoff_confirmed_ast_equal_in_actual_and_both_api_candidates": true,
+  "quarantine_damper_ast_equal": {
+    "submit_report": true,
+    "priority_of": true,
+    "drain_overflow": true,
+    "_drain_locked": true
+  },
+  "runtime_tests_run": 0,
+  "services_started": 0,
+  "compositions_created": 0,
+  "diagnostics_preserved": [
+    "An initial guessed server-v2/files API path did not exist; the exact server-v2 manifest correctly points to server-candidate/files.",
+    "Targeted lookups for triage/merge.py and criteria/engine.py did not exist and were not used as proof of feature absence.",
+    "An initial AST comparison guessed drain; StopIteration stopped that read-only check. The actual names drain_overflow and _drain_locked were then inspected and compared successfully."
+  ],
+  "limits": [
+    "No authenticated HTTP, PG transaction, event fold, provider, model, native UI or full oracle was exercised.",
+    "Current linked candidates were inspected as finite source dependencies, not landed code or separately approved here.",
+    "No repository-wide runtime absence or protected storage qualification is claimed."
+  ],
+  "stop": "Readiness investigation complete; no runtime work armed by this report."
+}

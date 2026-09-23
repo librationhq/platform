@@ -1,0 +1,9 @@
+test_changed_switch_wait_refuses_expired_or_disabled_before_details (probes.IndependentFreeze.test_changed_switch_wait_refuses_expired_or_disabled_before_details) ... ok
+test_error_after_actual_switch_write_keeps_mapping_and_rolls_back (probes.IndependentFreeze.test_error_after_actual_switch_write_keeps_mapping_and_rolls_back) ... ok
+test_ordinary_prior_episode_method_passes_and_detects_replayed_receipt (probes.IndependentFreeze.test_ordinary_prior_episode_method_passes_and_detects_replayed_receipt) ... ok
+test_unknown_integrity_at_commit_remains_error_and_recovers (probes.IndependentFreeze.test_unknown_integrity_at_commit_remains_error_and_recovers) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 16.810s
+
+OK

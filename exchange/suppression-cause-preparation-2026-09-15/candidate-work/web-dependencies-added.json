@@ -1,0 +1,7 @@
+{
+  "freezeReview.ts": {
+    "source": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-live-transport-2026-09-14/live/snapshot/web/src/console/freezeReview.ts",
+    "sha256": "4181cc7610a39aa292fa7694471a66c53dc5722ca553db59fda6eed839b15e84",
+    "reason": "Direct unchanged import required by the copied consoleSession.ts during strict TypeScript checking."
+  }
+}

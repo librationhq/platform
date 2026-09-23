@@ -1,0 +1,251 @@
+{
+  "status": "frozen source preparation only; independent review and actual SQL/runtime qualification required",
+  "scope": "prospective T2 effective spend and fictional linked late-observation version1; no provider/production/late-safety acceptance",
+  "sources": {
+    "packages.spine.understand.spend": {
+      "path": "exchange/inference-effective-spend-2026-09-20/spend.py",
+      "bytes": 21360,
+      "sha256": "4a4d6c966c837d47430aed65322d8211bc8331d07a5dca7d6fae65c655282f4b"
+    },
+    "inference_late_observations": {
+      "path": "exchange/inference-effective-spend-2026-09-20/observations.py",
+      "bytes": 6108,
+      "sha256": "be10cf682aea431313e62fb9edc0e092ad887424b0cbbb77d4f4afd57a5086dd"
+    }
+  },
+  "schema": {
+    "path": "exchange/inference-effective-spend-2026-09-20/schema.sql",
+    "bytes": 9135,
+    "sha256": "6fd82c5361e2def47086b77b1b3e98271ecc9531a916b8898e7c10f992b49ed8"
+  },
+  "schema_applies_after": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/schema.sql",
+    "bytes": 40109,
+    "sha256": "c0aa768d99901e0a5dbaea40c32cb33e57251077b276329dcdb3c6f4c1f44d84"
+  },
+  "predecessor": {
+    "path": "packages/spine/understand/spend.py",
+    "bytes": 11039,
+    "sha256": "7344284c6b50cd1592668539f156f2004c778a0a4b18af9ee820762b17a641d0"
+  },
+  "dependency_basis": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/BINDINGS.json",
+    "bytes": 24121,
+    "sha256": "214b207a46c8d45dfd884df8b3e584061e38d2b94d6009118a317aa091bc1939"
+  },
+  "unchanged_direct_dependencies": {
+    "inference_attempt_store": {
+      "path": "exchange/inference-attempt-store-2026-09-19/helper-v2.py",
+      "bytes": 16561,
+      "sha256": "d15602b3d3c18e2777549055fd9451858db8598d051ef0df3a87d1eceead07c3"
+    },
+    "qualification_store": {
+      "path": "exchange/inference-qualification-store-2026-09-19/helper.py",
+      "bytes": 15610,
+      "sha256": "2895b70b7e2f780917d3f2fe066252e54e5578af79e215aeaf3871e575f81703"
+    },
+    "packages.spine.understand.client": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/client.py",
+      "bytes": 50113,
+      "sha256": "42fdd9ad48017823e4b1cf9ef6949d4778f9c8ec0afcbe5bde30c4408e62ce86"
+    }
+  },
+  "references": [
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/INTERFACE.md",
+      "bytes": 6209,
+      "sha256": "318bf24911f34701d90d332e1a55a4200eeecd33a8f0f6cd15a3e34a42d76b37"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/SOURCE-REVIEW.md",
+      "bytes": 14898,
+      "sha256": "51a7a6dbbab8b5213191d978b5ce90c581c185a9510742cdee5bd9db7599abba"
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/schema.sql",
+      "bytes": 40109,
+      "sha256": "c0aa768d99901e0a5dbaea40c32cb33e57251077b276329dcdb3c6f4c1f44d84"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/BINDINGS-v2.json",
+      "bytes": 18249,
+      "sha256": "b64b08dd397f006e62020850d2a931395314fdf4e167b7035f5caf793e87ee4b"
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate02/schema.sql",
+      "bytes": 28791,
+      "sha256": "2e79ea40d8c10c0e9e7693323a576c7d743b9d92330c57fc5d6fb752674b41bc"
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/schema-v5.sql",
+      "bytes": 35555,
+      "sha256": "8319ed8e74565097be4d9afb388b5ce2775dd1be3a9d6640b06e069b269333a4"
+    },
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/schema.sql",
+      "bytes": 18907,
+      "sha256": "8a388cfeadb4a55e740c659b465fc42ca652ec5c9bb7f035af77d1a8e5217630"
+    },
+    {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/qualification_candidates.py",
+      "bytes": 14343,
+      "sha256": "a47c9b7230453ae4d38adff4f6633870c761e068170057e3a5cf782d9ee39430"
+    },
+    {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/ORDERING-PROPOSAL.md",
+      "bytes": 17852,
+      "sha256": "28c4cd784510cac6049b5d59175e5eb21ec25fa6a917eec423db67aa0bdb8cd8"
+    },
+    {
+      "path": "exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md",
+      "bytes": 13402,
+      "sha256": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "bytes": 11447,
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04"
+    },
+    {
+      "path": "db/migrations/0080_the_model_spend_has_a_ceiling.sql",
+      "bytes": 5213,
+      "sha256": "fc6710fc7599f14e6e665da36870a73ca4dd0744d46ea7933892ee88f1f8a072"
+    },
+    {
+      "path": "db/migrations/0105_the_mind_is_routed_by_ratified_rows.sql",
+      "bytes": 11004,
+      "sha256": "420bed163c6123a26e63ea5872f777584cf45c2beba5b6271cfeb5326c965e98"
+    },
+    {
+      "path": "db/migrations/0117_the_meter_tells_the_truth.sql",
+      "bytes": 3672,
+      "sha256": "707b90d0cdffd4da3cc7a3b2a355f34ad254d517d5733b9f1e0dc90812490790"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/console_api.py",
+      "bytes": 146231,
+      "sha256": "a024a5d10326c0f5215a9f944847bdf593eff441dde4a900e49e330aaf9916fc"
+    },
+    {
+      "path": "exchange/inference-attempt-completion-2026-09-19/candidate01/pipeline.py",
+      "bytes": 95061,
+      "sha256": "ffca55065be38efaa98ea386b7d7606a0695a096037c68398df4420a4a04bbe2"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/INTERFACE.md",
+      "bytes": 7085,
+      "sha256": "2e4c0e98c0e94f47cea3d26eb2c7f3c0f96929e54709aa30143e5e767e1312a8"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/README.md",
+      "bytes": 5278,
+      "sha256": "65a2210740a3f30f8cc82933cb5ef234637012f9520c6550e59131fe5a21d1d7"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/spend.py.patch",
+      "bytes": 23102,
+      "sha256": "750168aed78961875009c0685c4b107ed8b0036b58c912e6735e0e00e38a4a6d"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/STATIC-VALIDATION.json",
+      "bytes": 1701,
+      "sha256": "ed9a50f1d8bd075416ffa36d61bbf972051424cc4d5bf36ad5494b0244019e5e"
+    }
+  ],
+  "interface_limits": {
+    "whole_new_modules": 2,
+    "observation_facts_bytes": 4096,
+    "observation_version": 1,
+    "page_rows": [
+      1,
+      100
+    ],
+    "numeric_observed_range": [
+      0,
+      9223372036854775807
+    ],
+    "no_raw_identity_or_prose": true
+  },
+  "static_validation": {
+    "status": "static source inspection only; no target import or SQL/test execution",
+    "python_modules_parsed": [
+      "spend.py",
+      "observations.py"
+    ],
+    "whole_observation_fact_fields": [
+      "protocol",
+      "frame_count",
+      "stream_bytes",
+      "terminal_seen",
+      "http_status",
+      "exit_code",
+      "error_code",
+      "identity_count",
+      "empty_identity_count",
+      "invalid_identity_count",
+      "identity_overflow",
+      "conflicting_identity_kinds",
+      "refusal_signals",
+      "tokens_in",
+      "tokens_out",
+      "invalid_usage_fields",
+      "overflow_usage_fields",
+      "answer_chars",
+      "cleanup_error_code"
+    ],
+    "sql_exact_fact_keys_match": true,
+    "client_closed_vocabularies_present": [
+      "ERROR_CODES",
+      "CLEANUP_ERROR_CODES",
+      "REFUSAL_SIGNALS",
+      "EXIT_CODES"
+    ],
+    "spend_query_placeholders": 3,
+    "issue_query_placeholders": 6,
+    "fixed_observation_queries": [
+      {
+        "line": 106,
+        "placeholders": 7
+      },
+      {
+        "line": 91,
+        "placeholders": 2
+      },
+      {
+        "line": 125,
+        "placeholders": 5
+      }
+    ],
+    "sql_validation_limit": "No PostgreSQL parser, trigger, privilege, transaction or query-plan result is claimed.",
+    "direct_repository_symbols": {
+      "inference_attempt_store": [
+        "_enter",
+        "_read"
+      ],
+      "qualification_store": [
+        "ProductionQualificationUnavailable"
+      ],
+      "packages.spine.understand.client": [
+        "ObservationFacts",
+        "WireObservation"
+      ]
+    },
+    "source_field_changes_after_first_draft": "same-format last-valid counts preserved despite flags; protocol match derived from immutable configuration; no-ceiling evidence counts remain actual; one fixed observation_version=1"
+  },
+  "not_executed": [
+    "target imports",
+    "SQL",
+    "tests",
+    "provider",
+    "Docker",
+    "runtime setup"
+  ],
+  "remaining": [
+    "actual ordinary-role fixtures/source tests and instrument review",
+    "trusted ordered late producer and event/safety consumer",
+    "console/worker accounting-unknown recovery",
+    "production verifier/activation and reserved amendment enactment"
+  ]
+}

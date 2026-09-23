@@ -1,0 +1,100 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14
+
+ × integration/ShellBoundaries.test.tsx > a sibling background401 cannot steal the campus session-recovery focus 168ms
+   → expected <p class="escrefused" …(2)>…(1)</p> to be <p class="unsigned" …(2)></p> // Object.is equality
+ × integration/ShellBoundaries.test.tsx > a guarded quarantine row disappears when the parent revokes the acting identity 61ms
+   → expected <div class="escwho"></div> to be null
+ × integration/ShellBoundaries.test.tsx > a signed-out background dispatch read leaves another draft focused 7ms
+   → expected <p class="escrefused" …(2)>…(1)</p> to be <input …(1)></input> // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  integration/ShellBoundaries.test.tsx > a sibling background401 cannot steal the campus session-recovery focus
+AssertionError: expected <p class="escrefused" …(2)>…(1)</p> to be <p class="unsigned" …(2)></p> // Object.is equality
+
+- Expected
++ Received
+
+  <p
+-   class="unsigned"
++   class="escrefused"
+    role="status"
+    tabindex="-1"
+  >
+-   The operator session could not be verified. Reload the operator session before acting.
++   <b>
++     the dispatch lane could not be read
++   </b>
++    — no operator is signed in — pages and assignments answer only to a witnessed seat
+  </p>
+
+ ❯ integration/ShellBoundaries.test.tsx:46:34
+     44|   expect(document.activeElement).toBe(admission)
+     45|   await act(async () => late.resolve(response({detail:'session expired…
+     46|   expect(document.activeElement).toBe(admission)
+       |                                  ^
+     47| })
+     48| it('a guarded quarantine row disappears when the parent revokes the ac…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  integration/ShellBoundaries.test.tsx > a guarded quarantine row disappears when the parent revokes the acting identity
+AssertionError: expected <div class="escwho"></div> to be null
+
+- Expected:
+null
+
++ Received:
+<div
+  class="escwho"
+>
+  fictional-guarded-quarantine-marker
+</div>
+
+ ❯ integration/ShellBoundaries.test.tsx:52:50
+     50|   await screen.findByText(quarantined.reason)
+     51|   await expireFromCampusAct()
+     52|   expect(screen.queryByText(quarantined.reason)).toBeNull()
+       |                                                  ^
+     53| })
+     54| it('a signed-out background dispatch read leaves another draft focused…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  integration/ShellBoundaries.test.tsx > a signed-out background dispatch read leaves another draft focused
+AssertionError: expected <p class="escrefused" …(2)>…(1)</p> to be <input …(1)></input> // Object.is equality
+
+- Expected
++ Received
+
+- <input
+-   aria-label="Another draft"
+- />
++ <p
++   class="escrefused"
++   role="status"
++   tabindex="-1"
++ >
++   <b>
++     the dispatch lane could not be read
++   </b>
++    — no operator is signed in — pages and assignments answer only to a witnessed seat
++ </p>
+
+ ❯ integration/ShellBoundaries.test.tsx:62:34
+     60|   await act(async () => late.resolve(response({detail:'session expired…
+     61|   await waitFor(() => expect(screen.getByRole('status')).toBeTruthy())
+     62|   expect(document.activeElement).toBe(field)
+       |                                  ^
+     63| })
+     64|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  23:15:00
+   Duration  1.22s (transform 180ms, setup 0ms, import 335ms, tests 238ms, environment 538ms)
+

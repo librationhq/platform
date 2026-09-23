@@ -1,0 +1,183 @@
+test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) ... 
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='seat:out') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='seat:unavailable') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:minutes') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:hours') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:days') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:error') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='signin:retired') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:caseroom') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:consoleshell') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:escalations') ... FAIL
+  test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:quarantine') ... FAIL
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='seat:out')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 834, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 822, in validate_entry
+    validate_reviews(entry, "classification-and-truthfulness")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 774, in validate_reviews
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine/machine classification requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='seat:unavailable')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 834, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 822, in validate_entry
+    validate_reviews(entry, "classification-and-truthfulness")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 774, in validate_reviews
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine/machine classification requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:minutes')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 834, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 822, in validate_entry
+    validate_reviews(entry, "classification-and-truthfulness")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 774, in validate_reviews
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine/machine classification requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:hours')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 834, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 822, in validate_entry
+    validate_reviews(entry, "classification-and-truthfulness")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 774, in validate_reviews
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine/machine classification requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:days')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 834, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 822, in validate_entry
+    validate_reviews(entry, "classification-and-truthfulness")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 774, in validate_reviews
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine/machine classification requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='posture:error')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 834, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 822, in validate_entry
+    validate_reviews(entry, "classification-and-truthfulness")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 774, in validate_reviews
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine/machine classification requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='signin:retired')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 834, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 822, in validate_entry
+    validate_reviews(entry, "classification-and-truthfulness")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 774, in validate_reviews
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine/machine classification requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:caseroom')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 834, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 808, in validate_entry
+    validate_reviews(entry, "machine-classification-and-source-context")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 774, in validate_reviews
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine/machine classification requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:consoleshell')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 834, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 808, in validate_entry
+    validate_reviews(entry, "machine-classification-and-source-context")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 774, in validate_reviews
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine/machine classification requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:escalations')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 834, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 808, in validate_entry
+    validate_reviews(entry, "machine-classification-and-source-context")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 774, in validate_reviews
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine/machine classification requires two independent semantic approvals
+
+======================================================================
+FAIL: test_every_catalog_entry_has_a_real_authority_and_local_marker (v2_guard.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) (key='machine:quarantine')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 834, in test_every_catalog_entry_has_a_real_authority_and_local_marker
+    validate_entry(entry)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 808, in validate_entry
+    validate_reviews(entry, "machine-classification-and-source-context")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/v2/test_console_panel_sentences.py", line 774, in validate_reviews
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: routine/machine classification requires two independent semantic approvals
+
+----------------------------------------------------------------------
+Ran 1 test in 22.572s
+
+FAILED (failures=11)
+EXPECTED_PENDING_REVIEW_REFUSALS_ONLY True

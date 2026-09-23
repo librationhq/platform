@@ -1,0 +1,1750 @@
+diff --git a/packages/spine/api/console_api.py b/packages/spine/api/console_api.py
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -190,6 +190,8 @@
+     acknowledge_on_behalf, assign_card, reassign)
+ from packages.spine.assign.store import acknowledge as acknowledge_assignment
+ from packages.spine.console.dispatch_read import OpenDispatch, open_dispatch
++from packages.spine.console.dispatch_review import (
++    locked_dispatch_review, verify_dispatch_review)
+ from packages.spine.console.escalation_read import (
+     OpenEscalations, read_escalations)
+ from packages.spine.console.holds import CardHolds, read_holds
+@@ -2702,93 +2704,20 @@
+         return open_dispatch(conn, tenant_id=tenant_id)
+ 
+ 
+-class AckIn(BaseModel):
+-    """The acknowledge body — NOTHING, and forbidden to be more.
+-
+-    Both acknowledge acts (a page's, an assignment's) take no fields at all:
+-    the page's actor is the SESSION's witnessed operator and the
+-    assignment's statement-maker is the assignee already on the row —
+-    whose closure 0122 now RECORDS in `acknowledged_by` (the store's old
+-    "no `acknowledged_by`" sentence stands struck in its own docstring;
+-    quoted here as history, not law). A body that tries to smuggle either name — or anything
+-    else — is REFUSED (`extra="forbid"` → 422) rather than silently
+-    dropped, the `ResolveIn` family's standing law, fifth instance.
+-    """
++class AckReviewIn(BaseModel):
++    """Acknowledge review carries no reason and accepts no asserted identity."""
+     model_config = ConfigDict(extra="forbid")
+ 
+ 
+-@router.post("/pages/{page_id}/acknowledge")
+-def console_acknowledge_page(
+-    page_id: uuid.UUID, body: AckIn,
+-    operator: WitnessedOperator = Depends(require_operator),
+-) -> dict:
+-    """**THE ON-CALL ANSWERS THE PAGE, BY NAME** (the lane ruling's first
+-    act). `paging.acknowledge_page` sets `acked_at`/`acked_by` together
+-    (0120's both-or-neither CHECK) and stages `page.acknowledged` as a
+-    HUMAN act in the same transaction — the seam the page lane shipped with
+-    zero production callers, called at last.
+-
+-    **WHAT AN ACK CLAIMS, EXACTLY:** the page stops waiting — a named human
+-    saw it. It says NOTHING about the breach the page is about: the
+-    escalation task, quarantine row or unreached person underneath keeps
+-    its own open row and its own act, on its own surface. The surface's
+-    weight-note says so rather than letting an answered page read as a
+-    resolved breach (§5.6a's presumed-vs-confirmed line, staff edition).
+-
+-    **NO REASON, BY THE STORE'S OWN LAW** — `acknowledge_page` takes none
+-    (an ack is an answer, not an account), so this route carries the empty
+-    forbidden-extras body rather than inventing a field the record cannot
+-    keep.
+-
+-    The refusals: no session → the guard's flat 401; a body carrying
+-    anything → 422; a page this seat cannot see → 404 FLAT
+-    (`_FLAT_MISS_PAGE`, asked of the database here because the store raises
+-    one `ValueError` for absent-and-answered both — the approve route's
+-    measured reason: string-matching would make the 404/409 boundary a
+-    property of prose); a page already answered → 409 carrying the store's
+-    own sentence, which names nobody. **The residual, named:** a page
+-    answered between the ask and the act lands as that same 409 — honest,
+-    since the sentence says what actually happened; nothing deletes a page
+-    row, so the reverse race cannot fire.
+-    """
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
+-    with _conn() as conn:
+-        with conn.cursor() as cur:
+-            cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
+-                        "AND page_id = %s", (tenant_id, str(page_id)))
+-            if cur.fetchone() is None:
+-                raise HTTPException(status_code=404,
+-                                    detail=_FLAT_MISS_PAGE) from None
+-        try:
+-            acknowledge_page(conn, tenant_id=tenant_id,
+-                             page_id=str(page_id),
+-                             actor_ref=operator.handle)
+-        except ValueError as e:
+-            raise HTTPException(status_code=409, detail=str(e)) from None
+-    # The witnessed name rides back so the surface can say who answered
+-    # without re-asking — the server's own answer, never the client's claim.
+-    return {"page_id": str(page_id), "acknowledged_by": operator.handle}
+-
+-
+-class AssignIn(BaseModel):
+-    """The assign body — the act's two facts and NOTHING else.
+-
+-    **THE DISPATCHER IS NOT HERE AND CANNOT BE** (`extra="forbid"` → 422,
+-    the family's law): `assigned_by` is the session's witnessed operator.
+-    §5.4: *"dispatcher assigns in v1"* — no ranking, no recommendation, no
+-    default, so both fields are required and used.
+-
+-    `assignee_ref` is held to 0049's own CHECK
+-    (`assignment_states_assignee_ref_is_a_name`, `^[!-~]{1,64}$`) at the
+-    edge — the earlier, kinder refusal; a ref the store must refuse should
+-    not die in the database as a 500. `ack_minutes` is bounded above at a
+-    year: the schema bounds the deadline to a real-world clock
+-    (`…_ack_deadline_is_a_real_world_clock`, < 2100), and this cap is that
+-    refusal arriving with words rather than a policy this edge invents.
+-    """
++class AckIn(AckReviewIn):
++    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
++
++
++class AssignReviewIn(BaseModel):
++    """Existing proposal bounds, with exact integer wire values."""
+     model_config = ConfigDict(extra="forbid")
+     assignee_ref: str = Field(min_length=1, max_length=64)
+-    ack_minutes: int = Field(gt=0, le=525600)
++    ack_minutes: int = Field(strict=True, gt=0, le=525600)
+ 
+     @field_validator("assignee_ref")
+     @classmethod
+@@ -2801,348 +2730,195 @@
+         return v
+ 
+ 
++class AssignIn(AssignReviewIn):
++    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
++
++
++class ReassignReviewIn(AssignReviewIn):
++    reason: str = Field(min_length=1, max_length=2000)
++    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
++
++
++class ReassignIn(ReassignReviewIn):
++    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
++
++
++class OnBehalfReviewIn(BaseModel):
++    model_config = ConfigDict(extra="forbid")
++    reason: str = Field(min_length=1, max_length=2000)
++    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
++
++
++class OnBehalfIn(OnBehalfReviewIn):
++    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
++
++
++def _dispatch_review_or_act(target_id, body, operator, session_cookie, act, *, confirm):
++    """The reviewed snapshot and existing store share one transaction.
++
++    A final HTTP body always requires a commitment. Internal assignment/page
++    callers retain their existing signatures and semantics. Relative minutes
++    begin at the actual assignment instant after input-lock waits.
++    """
++    tenant_id = os.environ["SPINE_TENANT_ID"]
++    proposal = body.model_dump(exclude={"review_commitment"})
++    if act in ("on_behalf", "reassign") and not has_visible_character(proposal["reason"]):
++        detail = (
++            "a reassignment carries its typed reason — the old assignee's closure "
++            "is part of the record, and a closure nobody can explain is one nobody "
++            "can answer for" if act == "reassign" else
++            "closing an ack on a colleague's behalf carries its reason — it ends "
++            "another person's clock, and the absent assignee deserves a record "
++            "of why somebody answered for them")
++        raise HTTPException(status_code=422, detail=detail)
++    with _conn() as conn:
++        try:
++            with conn.transaction(), conn.cursor() as cur:
++                reviewed = locked_dispatch_review(
++                    cur, tenant_id=tenant_id, target_id=str(target_id), act=act,
++                    actor=_whoami(operator).model_dump(), proposal=proposal,
++                    review_key=_session_secret(),
++                    reauthorize=lambda: (
++                        _whoami(require_operator(session_cookie)).model_dump(),
++                        _session_secret()))
++                if not confirm:
++                    return reviewed
++                verify_dispatch_review(reviewed, body.review_commitment)
++                actor = reviewed["actor"]["handle"]
++                if act == "page_ack":
++                    acknowledge_page(conn, tenant_id=tenant_id,
++                                     page_id=str(target_id), actor_ref=actor)
++                    return {"page_id": str(target_id), "acknowledged_by": actor}
++                card_id = reviewed["target"]["card"]["card_id"]
++                now = datetime.now(timezone.utc)
++                if act == "assignment_ack":
++                    acknowledge_assignment(conn, tenant_id=tenant_id,
++                                           card_id=card_id, now=now)
++                    return {"assignment_id": str(target_id),
++                            "state": "assignee_acknowledged", "acknowledged_by": actor}
++                if act == "on_behalf":
++                    closed_for = acknowledge_on_behalf(conn, tenant_id=tenant_id,
++                        card_id=card_id, by=actor, reason=proposal["reason"], now=now)
++                    return {"assignment_id": str(target_id), "state": "assignee_acknowledged",
++                            "acknowledged_by": actor, "on_behalf_of": closed_for}
++                deadline = now + timedelta(minutes=proposal["ack_minutes"])
++                if act == "assign":
++                    assignment = assign_card(conn, tenant_id=tenant_id, card_id=card_id,
++                        assignee_ref=proposal["assignee_ref"], assigned_by=actor,
++                        ack_deadline=deadline, now=now)
++                    return {"assignment_id": assignment, "assigned_by": actor}
++                assignment = reassign(conn, tenant_id=tenant_id, card_id=card_id,
++                    new_assignee_ref=proposal["assignee_ref"], by=actor,
++                    reason=proposal["reason"], ack_deadline=deadline, now=now)
++                return {"assignment_id": assignment, "reassigned_by": actor}
++        except LookupError as e:
++            detail = {"page": _FLAT_MISS_PAGE, "assignment": _FLAT_MISS_ASSIGNMENT,
++                      "card": _FLAT_MISS}[str(e)]
++            raise HTTPException(status_code=404, detail=detail) from None
++        except PermissionError as e:
++            raise HTTPException(status_code=403, detail=str(e)) from None
++        except ValueError as e:
++            raise HTTPException(status_code=409, detail=str(e)) from None
++
++
++@router.post("/pages/{page_id}/acknowledge-review")
++def console_review_acknowledge_page(
++    page_id: uuid.UUID, body: AckReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _dispatch_review_or_act(page_id, body, operator, session_cookie,
++                                   "page_ack", confirm=False)
++
++
++@router.post("/pages/{page_id}/acknowledge")
++def console_acknowledge_page(
++    page_id: uuid.UUID, body: AckIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _dispatch_review_or_act(page_id, body, operator, session_cookie,
++                                   "page_ack", confirm=True)
++
++
++@router.post("/cards/{card_id}/assign-review")
++def console_review_assign_card(
++    card_id: uuid.UUID, body: AssignReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _dispatch_review_or_act(card_id, body, operator, session_cookie,
++                                   "assign", confirm=False)
++
++
+ @router.post("/cards/{card_id}/assign")
+ def console_assign_card(
+     card_id: uuid.UUID, body: AssignIn,
+     operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+ ) -> dict:
+-    """**A NAMED HUMAN ASSIGNS A CARD'S WORK TO A DUTY SEAT** (§5.4, the
+-    lane ruling's second act). `assign_card`'s CAS makes two dispatchers
+-    racing one card produce one assignment and one refusal, and its seal
+-    (`assign.assigned`, actor = the human) lands in the same transaction as
+-    the state — the R-2 write-path, called from production at last.
+-
+-    The deadline is COMPUTED HERE — the store takes the instant, not the
+-    minutes: `now + ack_minutes` on the route's own clock, and the store's
+-    `_require_an_instant` refuses anything less than a timezone-aware
+-    datetime, so the verdict cannot drift with a session timezone.
+-    **SAID WHOLE (door 1's finding 2): this DEPARTS from the store's
+-    standing sentence** that `ack_deadline` is "the value `route.resolved`
+-    SEALED" — the dispatcher types a campus-SLA clock at the edge instead
+-    of carrying the routed seal forward, so for this caller the sealed
+-    value and the assignment's deadline are two numbers. The store's own
+-    docstring now names both callers; the form's DEFAULT is the founder's
+-    ratified seed #12 (30 min urgent, D-048 2026-07-28), and the
+-    sealed-vs-typed fork is ⚑ on sheets/DISPATCH_LANE.md for his sweep.
+-
+-    The refusals: no session → 401; a body naming a dispatcher, or
+-    anything beyond the two facts → 422; a malformed assignee ref → 422
+-    with words (the edge above); a card this seat cannot see → 404 FLAT
+-    (`_FLAT_MISS`, the card-scoped family's one sentence, asked of the
+-    database because the store speaks only `ValueError`); everything else
+-    the store refuses → 409 carrying its own sentence — a seat the
+-    operators directory has never witnessed, or one that has left
+-    (VALIDATE-AT-ASSIGN, the 4AM council 2026-08-29: the locked-room
+-    cure, enforced in the store so every caller meets it — a
+-    shape-lawful ghost ref is a CONFLICT with the directory, not a
+-    malformed body, so it rides the 409 mold with the store's sentence
+-    surfaced whole), a card already carrying an assignment (re-assigning
+-    is `reassign`'s own ruled act since the same council — a named
+-    human, a typed reason — not a write that quietly wins), or a §5.9
+-    TERMINAL card, to which live work cannot be handed.
+-    """
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
+-    now = datetime.now(timezone.utc)
+-    with _conn() as conn:
+-        with conn.cursor() as cur:
+-            cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+-                        "AND card_id = %s", (tenant_id, str(card_id)))
+-            if cur.fetchone() is None:
+-                raise HTTPException(status_code=404,
+-                                    detail=_FLAT_MISS) from None
+-        try:
+-            assignment_id = assign_card(
+-                conn, tenant_id=tenant_id, card_id=str(card_id),
+-                assignee_ref=body.assignee_ref,
+-                assigned_by=operator.handle,
+-                ack_deadline=now + timedelta(minutes=body.ack_minutes),
+-                now=now)
+-        except ValueError as e:
+-            raise HTTPException(status_code=409, detail=str(e)) from None
+-    return {"assignment_id": assignment_id,
+-            "assigned_by": operator.handle}
++    return _dispatch_review_or_act(card_id, body, operator, session_cookie,
++                                   "assign", confirm=True)
++
++
++@router.post("/assignments/{assignment_id}/acknowledge-review")
++def console_review_acknowledge_assignment(
++    assignment_id: uuid.UUID, body: AckReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
++                                   "assignment_ack", confirm=False)
+ 
+ 
+ @router.post("/assignments/{assignment_id}/acknowledge")
+ def console_acknowledge_assignment(
+     assignment_id: uuid.UUID, body: AckIn,
+     operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+ ) -> dict:
+-    """**THE ASSIGNMENT IS ACKNOWLEDGED AND THE WORK CLOCK STARTS** (§5.4,
+-    the lane ruling's third act).
+-
+-    **THE ACK IS THE ASSIGNEE'S OWN ACT, AND THE GUARD MAKES THAT TRUE**
+-    (door 1's finding 3, cured 2026-08-29). `assign/store.py::acknowledge`
+-    takes no `by`: the seal's statement-maker is the ASSIGNEE already on
+-    the row (*"a second person-column would have to enter the restraint's
+-    set"*). A route that let ANY witnessed seat drive it would mint a
+-    human's own statement from someone else's cookie — a fabricated actor
+-    in the sealed chain, the F5 harm from production. So this route
+-    REFUSES unless the witnessed seat IS the row's assignee: the session
+-    handle must equal `assignee_ref`, and then — and only then — the
+-    seal's name, the surface's accountability line, and the lock's "the
+-    seat's name on every act" are all the same true name. ~~The
+-    0084-ratified no-`by` store law meeting the REC-1 lock is a recorded
+-    fork on the lane's sheet (on-behalf acknowledgment would need his
+-    word and a schema act, not a route's improvisation)~~ — HIS WORD
+-    CAME (the 4AM council, 2026-08-29) AND THE SCHEMA ACT IS 0122: the
+-    on-behalf close exists as its OWN route below
+-    (`…/acknowledge-on-behalf`, the dispatcher's own sealed act, never
+-    the assignee's statement), so this guard STAYS — the plain ack
+-    remains the assignee's alone, and the other seat now has a lawful
+-    door instead of a 403 with no exit.
+-
+-    **THE PATH NAMES THE ROW, THE STORE KEYS ON THE CARD** — the surface
+-    acts on the `assignment_id` the read handed it, and this route
+-    re-derives the card in the same tenant scope, because the store's
+-    identity is (tenant, card). ~~The two cannot disagree: one row
+-    carries both ids (`assignment_states_one_per_card`)~~ — since 0122
+-    dropped that constraint for one-OPEN-per-card, a card carries
+-    history rows beside its live one, and the two CAN disagree: the
+-    live-row guard above is what closes that split (door 1's driven
+-    finding), so past it, named == live again.
+-
+-    The refusals: no session → 401; a body carrying anything → 422; an
+-    assignment this seat cannot see → 404 FLAT (`_FLAT_MISS_ASSIGNMENT`);
+-    a seat that is not the assignee → 403 naming the law, never the calm;
+-    already acknowledged, or a row in a state no ack may move → 409
+-    carrying the store's own sentence.
+-    """
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
+-    with _conn() as conn:
+-        with conn.cursor() as cur:
+-            cur.execute(
+-                "SELECT card_id, assignee_ref, state "
+-                "FROM spine.assignment_states "
+-                "WHERE tenant_id = %s AND assignment_id = %s",
+-                (tenant_id, str(assignment_id)))
+-            row = cur.fetchone()
+-            if row is None:
+-                raise HTTPException(status_code=404,
+-                                    detail=_FLAT_MISS_ASSIGNMENT) from None
+-            # THE LIVE-ROW GUARD (door 1's driven finding 1): since 0122
+-            # a card can carry HISTORY rows ('reassigned', acked) beside
+-            # its one open one, and the store keys on the CARD — so a
+-            # route that guards the NAMED row but acts on the LIVE one
+-            # would let a reassigned-away seat mint the new assignee's
+-            # statement. The named row must BE the live row: only
+-            # a 'reassigned' HISTORY row refuses here; an acked row
+-            # falls through to the store, whose card-keyed sentence is
+-            # exact ("already acknowledged") — and the leg-2 gate means
+-            # an acked row is never beside a live one, so named==live
+-            # still holds wherever the store acts.
+-            if row[2] == "reassigned":
+-                raise HTTPException(
+-                    status_code=409,
+-                    detail=("this assignment is not the card's live one — it was reassigned or already closed; act on the row the lane shows"),
+-                ) from None
+-            if row[1] != operator.handle:
+-                raise HTTPException(
+-                    status_code=403,
+-                    detail=("an acknowledgment is the assignee's own act — "
+-                            "this assignment belongs to another seat"),
+-                ) from None
+-        try:
+-            acknowledge_assignment(conn, tenant_id=tenant_id,
+-                                   card_id=str(row[0]),
+-                                   now=datetime.now(timezone.utc))
+-        except ValueError as e:
+-            raise HTTPException(status_code=409, detail=str(e)) from None
+-    return {"assignment_id": str(assignment_id),
+-            "state": "assignee_acknowledged"}
+-
+-
+-class ReassignIn(BaseModel):
+-    """The reassign body — the redirect's three facts and NOTHING else.
+-
+-    **THE HUMAN WHO REDIRECTS IS NOT HERE AND CANNOT BE** (`extra=
+-    "forbid"` → 422, the family's law): `by` is the session's witnessed
+-    operator — the old assignment closes in THAT name, and a body that
+-    tried to supply one would be re-attributing a closure to whoever
+-    holds the cookie. `assignee_ref` and `ack_minutes` are `AssignIn`'s
+-    own facts under its own bounds (the new seat's clock is a new
+-    assignment); `reason` is the typed reason his ratification demands
+-    ("by whom, to whom it passes, a typed reason"), held to the
+-    `ResolveIn` family's plain-line edge.
+-    """
+-    model_config = ConfigDict(extra="forbid")
+-    assignee_ref: str = Field(min_length=1, max_length=64)
+-    ack_minutes: int = Field(gt=0, le=525600)
+-    reason: str = Field(min_length=1, max_length=2000)
+-    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+-
+-    @field_validator("assignee_ref")
+-    @classmethod
+-    def _a_seat_is_a_name(cls, v: str) -> str:
+-        if not re.fullmatch(r"[!-~]{1,64}", v):
+-            raise ValueError(
+-                "an assignee ref is a machine-facing seat name — printable "
+-                "ASCII, no spaces, at most 64 characters (0049's own CHECK, "
+-                "refused here first, with words)")
+-        return v
++    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
++                                   "assignment_ack", confirm=True)
++
++
++@router.post("/assignments/{assignment_id}/reassign-review")
++def console_review_reassign_assignment(
++    assignment_id: uuid.UUID, body: ReassignReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
++                                   "reassign", confirm=False)
+ 
+ 
+ @router.post("/assignments/{assignment_id}/reassign")
+ def console_reassign_assignment(
+     assignment_id: uuid.UUID, body: ReassignIn,
+     operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+ ) -> dict:
+-    """**A NAMED HUMAN REDIRECTS AN UNANSWERED HAND-OFF** (the 4AM
+-    council's ruled reassignment edge, 2026-08-29). `assign/store.py::
+-    reassign` closes the old row (`'reassigned'`, 0122's terminal) and
+-    mints the new assignment in ONE transaction, sealing
+-    `assign.reassigned` {from, to, by, reason} and the new row's own
+-    `assign.assigned` — both in the session operator's name.
+-
+-    **A DISPATCHER'S ACT, ANY WITNESSED SEAT** — deliberately NOT the
+-    plain ack's session==assignee 403: an acknowledgment is the
+-    assignee's own statement and only theirs, while redirecting work is
+-    the dispatching hand's decision (§5.4: "dispatcher assigns in v1"),
+-    made in the dispatcher's OWN name with a typed reason. The store
+-    refuses an ACKNOWLEDGED assignment with its own sentence (someone is
+-    working; taking work off them is a different decision) — surfaced
+-    whole as 409.
+-
+-    The path names the ROW, the store keys on the CARD — and since 0122
+-    the named row CAN differ from the card's live one (history rows
+-    exist); the live-row guard below closes that split (the acknowledge
+-    route's own corrected note), so past it, named == live. The deadline is computed here from typed minutes, exactly
+-    as the assign route computes it — the same sealed-vs-typed fork,
+-    still ⚑ on the lane's sheet, unruled.
+-
+-    The refusals: no session → 401; a body naming the human, or missing
+-    a fact → 422; an invisible reason → 422 with words; an assignment
+-    this seat cannot see → 404 FLAT (`_FLAT_MISS_ASSIGNMENT`); the
+-    store's refusals → 409 carrying its own sentence — an acknowledged
+-    assignment, a ghost or departed new seat (VALIDATE-AT-ASSIGN binds
+-    the reassign target too), a terminal card; a HISTORY row named in
+-    the path → 409 from the live-row guard, before the store is asked.
+-    """
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
+-    if not has_visible_character(body.reason):
+-        raise HTTPException(
+-            status_code=422,
+-            detail=("a reassignment carries its typed reason — the old "
+-                    "assignee's closure is part of the record, and a "
+-                    "closure nobody can explain is one nobody can answer "
+-                    "for"))
+-    now = datetime.now(timezone.utc)
+-    with _conn() as conn:
+-        with conn.cursor() as cur:
+-            cur.execute(
+-                "SELECT card_id, state FROM spine.assignment_states "
+-                "WHERE tenant_id = %s AND assignment_id = %s",
+-                (tenant_id, str(assignment_id)))
+-            row = cur.fetchone()
+-            if row is None:
+-                raise HTTPException(status_code=404,
+-                                    detail=_FLAT_MISS_ASSIGNMENT) from None
+-            # The live-row guard (door 1's finding 1) — a 'reassigned'
+-            # HISTORY row refuses; other states fall through to the
+-            # store's own exact sentences.
+-            if row[1] == "reassigned":
+-                raise HTTPException(
+-                    status_code=409,
+-                    detail=("this assignment is not the card's live one — it was reassigned or already closed; act on the row the lane shows"),
+-                ) from None
+-        try:
+-            new_assignment_id = reassign(
+-                conn, tenant_id=tenant_id, card_id=str(row[0]),
+-                new_assignee_ref=body.assignee_ref,
+-                by=operator.handle, reason=body.reason,
+-                ack_deadline=now + timedelta(minutes=body.ack_minutes),
+-                now=now)
+-        except ValueError as e:
+-            raise HTTPException(status_code=409, detail=str(e)) from None
+-    return {"assignment_id": new_assignment_id,
+-            "reassigned_by": operator.handle}
+-
+-
+-class OnBehalfIn(BaseModel):
+-    """The on-behalf close body — a REASON, and only a reason.
+-
+-    **BOTH NAMES COME FROM THE RECORD, NEVER FROM THIS BODY** (`extra=
+-    "forbid"` → 422): `by` is the session's witnessed operator — the act
+-    is THEIRS — and `for` is the assignee already on the row. A body
+-    that could name either would let a cookie-holder dress an act in a
+-    colleague's name, which is the exact harm the on-behalf word exists
+-    to make unnecessary. The reason is the ruling's own required fact:
+-    the absent assignee deserves a record of why somebody answered for
+-    them.
+-    """
+-    model_config = ConfigDict(extra="forbid")
+-    reason: str = Field(min_length=1, max_length=2000)
+-    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
++    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
++                                   "reassign", confirm=True)
++
++
++@router.post("/assignments/{assignment_id}/acknowledge-on-behalf-review")
++def console_review_acknowledge_on_behalf(
++    assignment_id: uuid.UUID, body: OnBehalfReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
++                                   "on_behalf", confirm=False)
+ 
+ 
+ @router.post("/assignments/{assignment_id}/acknowledge-on-behalf")
+ def console_acknowledge_on_behalf(
+     assignment_id: uuid.UUID, body: OnBehalfIn,
+     operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+ ) -> dict:
+-    """**THE DISPATCHER CLOSES AN ABSENT ASSIGNEE'S ACK AS THEIR OWN
+-    ACT** (the 4AM council's third fork, 2026-08-29; 0122's by-column).
+-
+-    `assign/store.py::acknowledge_on_behalf` moves the row exactly as
+-    the plain ack does, records the SESSION operator in
+-    `acknowledged_by` (the restraint's newest member), and seals
+-    `assign.acknowledged_on_behalf` {for, by, reason} with the
+-    DISPATCHER as its human actor — the sheet's law: "the dispatcher's
+-    own act, naming themselves AND the absent assignee — never dressed
+-    as the assignee's statement."
+-
+-    **THE PLAIN-ACK 403 GUARD STAYS, AND THIS ROUTE IS WHY IT CAN:**
+-    `…/acknowledge` still refuses every seat but the assignee's own
+-    (a person's statement is minted by nobody else), and THIS is now
+-    the lawful other-seat path — a different word, a typed reason, the
+-    closer's own name on the row and the seal. Any witnessed seat may
+-    drive it, the assignee's own included (a dispatcher is not made to
+-    lie about absence the schema cannot verify).
+-
+-    The refusals: no session → 401; a body carrying anything beyond the
+-    reason → 422; an invisible reason → 422 with words; an assignment
+-    this seat cannot see → 404 FLAT (`_FLAT_MISS_ASSIGNMENT`); already
+-    acknowledged, nothing assigned, a HISTORY row named in the path
+-    (the live-row guard), or a terminal card → 409 carrying
+-    the store's own sentence.
+-    """
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
+-    if not has_visible_character(body.reason):
+-        raise HTTPException(
+-            status_code=422,
+-            detail=("closing an ack on a colleague's behalf carries its "
+-                    "reason — it ends another person's clock, and the "
+-                    "absent assignee deserves a record of why somebody "
+-                    "answered for them"))
+-    with _conn() as conn:
+-        with conn.cursor() as cur:
+-            cur.execute(
+-                "SELECT card_id, assignee_ref, state "
+-                "FROM spine.assignment_states "
+-                "WHERE tenant_id = %s AND assignment_id = %s",
+-                (tenant_id, str(assignment_id)))
+-            row = cur.fetchone()
+-            if row is None:
+-                raise HTTPException(status_code=404,
+-                                    detail=_FLAT_MISS_ASSIGNMENT) from None
+-            # The live-row guard (door 1's finding 1) — history rows
+-            # refuse; the store's sentences cover the rest.
+-            if row[2] == "reassigned":
+-                raise HTTPException(
+-                    status_code=409,
+-                    detail=("this assignment is not the card's live one — it was reassigned or already closed; act on the row the lane shows"),
+-                ) from None
+-        try:
+-            closed_for = acknowledge_on_behalf(
+-                conn, tenant_id=tenant_id, card_id=str(row[0]),
+-                by=operator.handle, reason=body.reason,
+-                now=datetime.now(timezone.utc))
+-        except ValueError as e:
+-            raise HTTPException(status_code=409, detail=str(e)) from None
+-    return {"assignment_id": str(assignment_id),
+-            "state": "assignee_acknowledged",
+-            "acknowledged_by": operator.handle,
+-            "on_behalf_of": closed_for}
++    return _dispatch_review_or_act(assignment_id, body, operator, session_cookie,
++                                   "on_behalf", confirm=True)
+ 
+ 
+ class AttestIn(BaseModel):
+diff --git a/packages/spine/console/dispatch_review.py b/packages/spine/console/dispatch_review.py
+new file mode 100644
+--- /dev/null
++++ b/packages/spine/console/dispatch_review.py
+@@ -0,0 +1,208 @@
++"""Exact dispatch review preconditions; the existing stores still own every act.
++
++The caller owns the transaction through verification and the business write.
++No review lifetime, new authority, durable receipt or event literal is minted.
++"""
++import hashlib
++import hmac
++import json
++
++from packages.spine.assign.store import (
++    _refuse_a_terminal_card, _require_operator_exists, _refuse_the_missing_ack)
++from packages.spine.tenancy import assert_session_tenant
++
++_DOMAIN = b'libration/dispatch-review/v1\0'
++REVIEW_REFUSED = (
++    'This dispatch review cannot be used for this action. '
++    'This attempt did not record the action. Review it again before confirming.')
++HISTORY_REFUSED = (
++    "this assignment is not the card's live one — it was reassigned or already "
++    'closed; act on the row the lane shows')
++OWN_ACK_REFUSED = (
++    "an acknowledgment is the assignee's own act — "
++    'this assignment belongs to another seat')
++_ALREADY_ASSIGNED = (
++    "this card already carries an assignment: §5.4's sub-machine "
++    "hands each card's work to one seat at a time, so re-assigning "
++    "is `reassign`'s own ruled act — a named human with a typed "
++    'reason (the 4AM council, 2026-08-29) — not a write that quietly wins')
++_ASSIGNMENT_FIELDS = (
++    'assignment_id', 'card_id', 'state', 'assignee_ref', 'assigned_by',
++    'assigned_at', 'ack_deadline', 'acknowledged_at', 'acknowledged_by',
++    'escalated_at', 'updated_at')
++_CARD_FIELDS = ('card_id', 'base', 'resolve', 'protect', 'overlay',
++                'prior_terminal', 'stale_pending')
++_PAGE_FIELDS = ('page_id', 'subject_kind', 'subject_id', 'card_id',
++                'contact_ref', 'channel', 'sent_at', 'ack_deadline',
++                'stale_sealed_at', 'acked_at', 'acked_by')
++
++
++def _record(fields, row):
++    return {name: value.isoformat() if hasattr(value, 'isoformat')
++            else str(value) if name.endswith('_id') and value is not None
++            else value for name, value in zip(fields, row)}
++
++
++def _resolve_after(cur, tenant_id, card):
++    """The existing acknowledge() catch-up, including its source distinction.
++
++    The card's UPDATE lock blocks new work orders through their FK. Existing
++    work-order transitions either lock the card first (record_poll) or finish
++    without a card lock; sharing these rows therefore introduces no upgrade.
++    Closure staging has no card FK and is atomic with its work-order move.
++    """
++    if card['base'] != 'active' or card['resolve'] != 'owner_assigned':
++        return card['resolve'], None
++    cur.execute('SELECT wo_id, state, created_at FROM spine.work_orders '
++                'WHERE tenant_id = %s AND card_id = %s '
++                'ORDER BY created_at DESC, wo_id FOR SHARE',
++                (tenant_id, card['card_id']))
++    rows = cur.fetchall()
++    # The store orders by created_at only. An ambiguous latest row cannot
++    # honestly promise one specific resulting state in the review.
++    if len(rows) > 1 and rows[0][2] == rows[1][2]:
++        raise ValueError(REVIEW_REFUSED)
++    if not rows:
++        return 'acknowledged', None
++    wo_id, state, created_at = rows[0]
++    closed_by = None
++    if state == 'closed':
++        cur.execute("SELECT payload->'_actor'->>'ref' "
++                    'FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s '
++                    "AND literal = 'workorder.closed' "
++                    "AND (payload->>'wo_id')::uuid = %s "
++                    'ORDER BY created_at DESC, staging_seq DESC LIMIT 1 FOR SHARE',
++                    (tenant_id, card['card_id'], wo_id))
++        sealed = cur.fetchone()
++        closed_by = sealed[0] if sealed else None
++    result = ('work_done' if closed_by == 'workorder.record_poll' else
++              'in_progress' if state == 'status_synced' else 'acknowledged')
++    return result, {'wo_id': str(wo_id), 'state': state,
++                    'created_at': created_at.isoformat(), 'closed_by': closed_by}
++
++
++def locked_dispatch_review(cur, *, tenant_id, target_id, act, actor,
++                           proposal, review_key, reauthorize):
++    """Lock target first, then directory rows in UUID order, then campus.
++
++    Assignment operations take the card's strongest lock first, before the
++    exact named and current assignment rows. All existing assignment stores
++    acquire the card first; internal APIs and their CAS remain unchanged.
++    """
++    assert_session_tenant(cur, tenant_id)
++    target = dict(page=None, card=None, assignment=None, assignee=None,
++                  resolve_after=None)
++    hidden = {}
++    if act == 'page_ack':
++        cur.execute(f"SELECT {', '.join(_PAGE_FIELDS)} FROM spine.pages "
++                    'WHERE tenant_id = %s AND page_id = %s FOR UPDATE',
++                    (tenant_id, target_id))
++        row = cur.fetchone()
++        if row is None:
++            raise LookupError('page')
++        target['page'] = _record(_PAGE_FIELDS, row)
++        if target['page']['acked_at'] is not None:
++            raise ValueError(
++                f'no UNACKED page {target_id!r} in this campus — it may '
++                'be already acknowledged, or not exist. Nothing was written')
++    else:
++        card_id = target_id
++        if act != 'assign':
++            cur.execute('SELECT card_id FROM spine.assignment_states '
++                        'WHERE tenant_id = %s AND assignment_id = %s',
++                        (tenant_id, target_id))
++            initial = cur.fetchone()
++            if initial is None:
++                raise LookupError('assignment')
++            card_id = str(initial[0])
++        cur.execute(f"SELECT {', '.join(_CARD_FIELDS)} FROM spine.cards "
++                    'WHERE tenant_id = %s AND card_id = %s FOR UPDATE',
++                    (tenant_id, card_id))
++        card = cur.fetchone()
++        if card is None:
++            raise LookupError('card' if act == 'assign' else 'assignment')
++        target['card'] = _record(_CARD_FIELDS, card)
++        _refuse_a_terminal_card(cur, tenant_id, card_id, act, lock='FOR UPDATE')
++        cur.execute(f"SELECT {', '.join(_ASSIGNMENT_FIELDS)} "
++                    'FROM spine.assignment_states WHERE tenant_id = %s AND card_id = %s '
++                    'ORDER BY assignment_id FOR UPDATE', (tenant_id, card_id))
++        rows = [_record(_ASSIGNMENT_FIELDS, row) for row in cur.fetchall()]
++        active = [row for row in rows if row['state'] != 'reassigned']
++        hidden['active_assignments'] = active
++        if act == 'assign':
++            if any(row['state'] in ('assigned', 'assignee_acknowledged') for row in active):
++                raise ValueError(_ALREADY_ASSIGNED)
++            if len(active) > 1:
++                raise ValueError(REVIEW_REFUSED)
++            target['assignment'] = active[0] if active else None
++        else:
++            named = next((row for row in rows if row['assignment_id'] == target_id), None)
++            if named is None:
++                raise ValueError(REVIEW_REFUSED)
++            target['assignment'] = named
++            if named['state'] == 'reassigned':
++                raise ValueError(HISTORY_REFUSED)
++            if act == 'assignment_ack' and named['assignee_ref'] != actor['handle']:
++                raise PermissionError(OWN_ACK_REFUSED)
++            if named['state'] != 'assigned':
++                if act == 'reassign' and named['state'] == 'assignee_acknowledged':
++                    raise ValueError(
++                        "this assignment was ACKNOWLEDGED — the assignee said 'I have it' "
++                        'and the work clock is running. Taking work off a person who is '
++                        'working it is a different decision than redirecting an unanswered '
++                        'hand-off, and this edge does not make it')
++                _refuse_the_missing_ack(cur, tenant_id, card_id, act)
++            if len(active) != 1 or active[0]['assignment_id'] != target_id:
++                raise ValueError(REVIEW_REFUSED)
++        if target['assignment'] is not None:
++            target['assignment'] = {
++                key: target['assignment'][key] for key in
++                ('assignment_id', 'card_id', 'assignee_ref', 'assigned_at', 'ack_deadline', 'state')}
++        if act == 'assignment_ack':
++            target['resolve_after'], hidden['work_order'] = _resolve_after(
++                cur, tenant_id, target['card'])
++        else:
++            target['resolve_after'] = target['card']['resolve']
++
++    # Lock even a disabled actor row before the callback: reauthentication
++    # then gives the session guard's flat 401 after every possible wait.
++    proposed_ref = proposal.get('assignee_ref')
++    cur.execute('SELECT operator_id, handle, display_name, active '
++                'FROM spine.operators WHERE tenant_id = %s '
++                'AND (operator_id = %s OR handle = %s) '
++                'ORDER BY operator_id FOR SHARE',
++                (tenant_id, actor['operator_id'], proposed_ref))
++    seats = cur.fetchall()
++    cur.execute('SELECT display_name FROM spine.tenants WHERE tenant_id = %s FOR SHARE',
++                (tenant_id,))
++    campus = cur.fetchone()
++    fresh_actor, review_key = reauthorize()
++    current = next((row for row in seats if str(row[0]) == actor['operator_id']), None)
++    if current is None or campus is None or not current[3]:
++        raise ValueError(REVIEW_REFUSED)
++    locked_actor = dict(operator_id=str(current[0]), handle=current[1],
++        display_name=current[2], tenant_id=tenant_id,
++        seat=f'{campus[0]} · {current[2]}')
++    if actor != locked_actor or fresh_actor != locked_actor:
++        raise ValueError(REVIEW_REFUSED)
++    if proposed_ref is not None:
++        _require_operator_exists(cur, tenant_id, proposed_ref)
++        proposed = next((row for row in seats if row[1] == proposed_ref), None)
++        if proposed is None or not proposed[3]:
++            raise ValueError(REVIEW_REFUSED)
++        target['assignee'] = dict(handle=proposed[1], active=proposed[3])
++        hidden['assignee_operator_id'] = str(proposed[0])
++    if not isinstance(review_key, bytes) or not review_key:
++        raise ValueError('A dispatch review requires its server binding key.')
++    review = dict(act=act, target=target, actor=locked_actor, proposal=proposal)
++    canonical = json.dumps(dict(review=review, hidden=hidden), sort_keys=True,
++        separators=(',', ':'), ensure_ascii=True, allow_nan=False).encode()
++    return dict(review, commitment=hmac.new(review_key, _DOMAIN + canonical,
++                                            hashlib.sha256).hexdigest())
++
++
++def verify_dispatch_review(current, commitment):
++    if (not isinstance(commitment, str) or len(commitment) != 64
++            or any(c not in '0123456789abcdef' for c in commitment)
++            or not hmac.compare_digest(current['commitment'], commitment)):
++        raise ValueError(REVIEW_REFUSED)
+diff --git a/packages/spine/tests/test_console_dispatch.py b/packages/spine/tests/test_console_dispatch.py
+--- a/packages/spine/tests/test_console_dispatch.py
++++ b/packages/spine/tests/test_console_dispatch.py
+@@ -136,6 +136,20 @@
+         cls.conn.close()
+         cls.rival.close()
+ 
++    def _reviewed_post(self, url, *, json):
++        """Adapt existing assertions to the required HTTP review precondition.
++
++        When preparation refuses, still exercise the final route with a
++        well-shaped dummy commitment; do not replace the old final assertions
++        with assertions against the preparation route.
++        """
++        if '/api/console/session/' in url:
++            return self.client.post(url, json=json)
++        prepared = self.client.post(url + '-review', json=json)
++        commitment = (prepared.json()['commitment'] if prepared.status_code == 200
++                      else '0' * 64)
++        return self.client.post(url, json={**json, 'review_commitment': commitment})
++
+     # ── fixtures ─────────────────────────────────────────────────────────
+     def _card(self, *, conn=None, tenant=TENANT):
+         with (conn or self.conn).cursor() as cur:
+@@ -166,7 +180,7 @@
+ 
+     def _sign_in(self):
+         self.client.cookies.clear()
+-        r = self.client.post("/api/console/session/login",
++        r = self._reviewed_post("/api/console/session/login",
+                              json={"handle": HANDLE, "password": PW})
+         self.assertEqual(r.status_code, 200, r.text)
+ 
+@@ -285,7 +299,7 @@
+         `scope` and fold through 0120's enumerated card-free arm."""
+         page_id = self._page(card_id=self._card())
+         self._sign_in()
+-        r = self.client.post(f"/api/console/pages/{page_id}/acknowledge",
++        r = self._reviewed_post(f"/api/console/pages/{page_id}/acknowledge",
+                              json={})
+         self.assertEqual(r.status_code, 200, r.text)
+         self.assertEqual(r.json()["acknowledged_by"], HANDLE,
+@@ -316,7 +330,7 @@
+         # the card-free leg: a fold-quarantine page, acked, folds through
+         # the card-scope law's enumerated card-free arm.
+         free = self._page(card_id=None)
+-        r = self.client.post(f"/api/console/pages/{free}/acknowledge",
++        r = self._reviewed_post(f"/api/console/pages/{free}/acknowledge",
+                              json={})
+         self.assertEqual(r.status_code, 200, r.text)
+         self._fold_clean()
+@@ -335,10 +349,10 @@
+         surfaced whole, never narrowed — and nothing is double-sealed."""
+         page_id = self._page(card_id=self._card())
+         self._sign_in()
+-        first = self.client.post(
++        first = self._reviewed_post(
+             f"/api/console/pages/{page_id}/acknowledge", json={})
+         self.assertEqual(first.status_code, 200, first.text)
+-        again = self.client.post(
++        again = self._reviewed_post(
+             f"/api/console/pages/{page_id}/acknowledge", json={})
+         self.assertEqual(again.status_code, 409, again.text)
+         self.assertIn("already acknowledged", again.json()["detail"],
+@@ -357,7 +371,7 @@
+         the read then carries the assignment for the lane to render."""
+         card = self._card()
+         self._sign_in()
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 45})
+         self.assertEqual(r.status_code, 200, r.text)
+@@ -396,11 +410,11 @@
+         store's CAS refuses; the route surfaces its sentence as 409."""
+         card = self._card()
+         self._sign_in()
+-        first = self.client.post(f"/api/console/cards/{card}/assign",
++        first = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                                  json={"assignee_ref": "facilities-day",
+                                        "ack_minutes": 30})
+         self.assertEqual(first.status_code, 200, first.text)
+-        again = self.client.post(f"/api/console/cards/{card}/assign",
++        again = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                                  json={"assignee_ref": "grounds-night",
+                                        "ack_minutes": 30})
+         self.assertEqual(again.status_code, 409, again.text)
+@@ -422,11 +436,11 @@
+         path. A second ack refuses 409 with the store's own sentence."""
+         card = self._card()
+         self._sign_in()
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": HANDLE,
+                                    "ack_minutes": 30})
+         assignment_id = r.json()["assignment_id"]
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{assignment_id}/acknowledge",
+             json={})
+         self.assertEqual(r.status_code, 200, r.text)
+@@ -457,7 +471,7 @@
+             assignment_id,
+             [a["assignment_id"] for a in self._read()["assignments"]],
+             "an acknowledged assignment is still on the lane")
+-        again = self.client.post(
++        again = self._reviewed_post(
+             f"/api/console/assignments/{assignment_id}/acknowledge",
+             json={})
+         self.assertEqual(again.status_code, 409, again.text)
+@@ -476,33 +490,33 @@
+         row unmoved, nothing staged."""
+         card = self._card()
+         self._sign_in()
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 30})
+         old_id = r.json()["assignment_id"]
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{old_id}/reassign",
+             json={"assignee_ref": "switchboard-night", "ack_minutes": 30,
+                   "reason": "the day seat is off shift"})
+         self.assertEqual(r.status_code, 200, r.text)
+         # the reassigned-away seat, at their own witnessed session
+         self.client.cookies.clear()
+-        r = self.client.post("/api/console/session/login",
++        r = self._reviewed_post("/api/console/session/login",
+                              json={"handle": "facilities-day",
+                                    "password": PW})
+         self.assertEqual(r.status_code, 200, r.text)
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{old_id}/acknowledge", json={})
+         self.assertEqual(r.status_code, 409, r.text)
+         self.assertIn("not the card's live one", r.json()["detail"])
+         # the other two routes refuse the stale row by the same guard
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{old_id}/reassign",
+             json={"assignee_ref": "facilities-day", "ack_minutes": 30,
+                   "reason": "trying to take it back through history"})
+         self.assertEqual(r.status_code, 409, r.text)
+         self.assertIn("not the card's live one", r.json()["detail"])
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{old_id}/acknowledge-on-behalf",
+             json={"reason": "closing through the dead row"})
+         self.assertEqual(r.status_code, 409, r.text)
+@@ -534,11 +548,11 @@
+         the row does not move, and nothing stages."""
+         card = self._card()
+         self._sign_in()
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 30})
+         assignment_id = r.json()["assignment_id"]
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{assignment_id}/acknowledge",
+             json={})
+         self.assertEqual(r.status_code, 403, r.text)
+@@ -561,25 +575,25 @@
+         card = self._card()
+         page_id = self._page(card_id=card)
+         self._sign_in()
+-        r = self.client.post(f"/api/console/pages/{page_id}/acknowledge",
++        r = self._reviewed_post(f"/api/console/pages/{page_id}/acknowledge",
+                              json={"actor_ref": "somebody-else"})
+         self.assertEqual(r.status_code, 422, r.text)
+         self.assertIsNone(self._page_row(page_id)[0],
+                           "a refused ack WROTE — the page closed under a "
+                           "422")
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 30,
+                                    "assigned_by": "somebody-else"})
+         self.assertEqual(r.status_code, 422, r.text)
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "not a seat name",
+                                    "ack_minutes": 30})
+         self.assertEqual(r.status_code, 422, r.text)
+         self.assertIn("printable ASCII", r.text,
+                       "the malformed-ref refusal lost its words — it would "
+                       "die in the database as a 500 instead")
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 0})
+         self.assertEqual(r.status_code, 422, r.text)
+@@ -611,16 +625,16 @@
+                  f"/api/console/assignments/{rival_assignment}"
+                  "/acknowledge"),
+         ):
+-            a = self.client.post(missing, json={})
+-            b = self.client.post(crossing, json={})
++            a = self._reviewed_post(missing, json={})
++            b = self._reviewed_post(crossing, json={})
+             self.assertEqual((a.status_code, b.status_code), (404, 404),
+                              f"{organ}: the miss is not flat")
+             self.assertEqual(a.json()["detail"], b.json()["detail"],
+                              f"{organ}: absent and cross-campus answer "
+                              "DIFFERENTLY — an enumeration oracle")
+-        a = self.client.post(f"/api/console/cards/{uuid.uuid4()}/assign",
++        a = self._reviewed_post(f"/api/console/cards/{uuid.uuid4()}/assign",
+                              json={"assignee_ref": "x", "ack_minutes": 5})
+-        b = self.client.post(f"/api/console/cards/{rival_card}/assign",
++        b = self._reviewed_post(f"/api/console/cards/{rival_card}/assign",
+                              json={"assignee_ref": "x", "ack_minutes": 5})
+         self.assertEqual((a.status_code, b.status_code), (404, 404))
+         self.assertEqual(a.json()["detail"], b.json()["detail"])
+@@ -680,7 +694,7 @@
+                 (f"/api/console/assignments/{uuid.uuid4()}/acknowledge",
+                  {}),
+         ):
+-            r = self.client.post(url, json=body)
++            r = self._reviewed_post(url, json=body)
+             self.assertEqual(r.status_code, 401, f"{url}: {r.text}")
+             self.assertIn("no witnessed session", r.json()["detail"])
+         self.assertIsNone(self._page_row(page_id)[0],
+@@ -707,7 +721,7 @@
+         rides the 409 mold, not the malformed-body 422."""
+         card = self._card()
+         self._sign_in()
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "gh0st-seat",
+                                    "ack_minutes": 30})
+         self.assertEqual(r.status_code, 409, r.text)
+@@ -719,11 +733,11 @@
+         # …and the validator binds the REASSIGN target too (the same
+         # room with a second door): a real assignment cannot be
+         # redirected to a ghost, and the open row stands unmoved.
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 30})
+         assignment_id = r.json()["assignment_id"]
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{assignment_id}/reassign",
+             json={"assignee_ref": "gh0st-seat", "ack_minutes": 30,
+                   "reason": "sending it to the night seat"})
+@@ -740,11 +754,11 @@
+         folding clean; the lane then carries the NEW assignment only."""
+         card = self._card()
+         self._sign_in()
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 45})
+         old_id = r.json()["assignment_id"]
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{old_id}/reassign",
+             json={"assignee_ref": "grounds-night", "ack_minutes": 30,
+                   "reason": "facilities-day is off shift until Monday"})
+@@ -792,14 +806,14 @@
+         this edge refuses it with its own sentence, writing nothing."""
+         card = self._card()
+         self._sign_in()
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": HANDLE,
+                                    "ack_minutes": 30})
+         assignment_id = r.json()["assignment_id"]
+-        self.client.post(
++        self._reviewed_post(
+             f"/api/console/assignments/{assignment_id}/acknowledge",
+             json={})
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{assignment_id}/reassign",
+             json={"assignee_ref": "grounds-night", "ack_minutes": 30,
+                   "reason": "trying to take acknowledged work"})
+@@ -824,7 +838,7 @@
+         self._sign_in()
+         # the reassigned card: overdue, then redirected with fresh clock.
+         card = self._card()
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 30})
+         old_id = r.json()["assignment_id"]
+@@ -833,14 +847,14 @@
+                         "assigned_at = now() - interval '2 hours', "
+                         "ack_deadline = now() - interval '90 minutes' "
+                         "WHERE assignment_id = %s", (old_id,))
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{old_id}/reassign",
+             json={"assignee_ref": "grounds-night", "ack_minutes": 240,
+                   "reason": "redirected before the sweep"})
+         self.assertEqual(r.status_code, 200, r.text)
+         # the anchor: a second card's assignment, overdue and left open.
+         anchor = self._card()
+-        r = self.client.post(f"/api/console/cards/{anchor}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{anchor}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 30})
+         with self.conn.cursor() as cur:
+@@ -876,11 +890,11 @@
+         that wall."""
+         card = self._card()
+         self._sign_in()
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 30})
+         assignment_id = r.json()["assignment_id"]
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{assignment_id}"
+             "/acknowledge-on-behalf",
+             json={"reason": "facilities-day radioed in from the roof"})
+@@ -912,7 +926,7 @@
+         self.assertEqual(len(sealed), 1)
+         self.assertEqual((sealed[0][0], sealed[0][1]), ("human", HANDLE))
+         # a second close (either flavor) refuses on the store's sentence.
+-        again = self.client.post(
++        again = self._reviewed_post(
+             f"/api/console/assignments/{assignment_id}"
+             "/acknowledge-on-behalf",
+             json={"reason": "second close"})
+@@ -925,7 +939,7 @@
+         zero-width reason on each → 422, nothing written."""
+         card = self._card()
+         self._sign_in()
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 30})
+         assignment_id = r.json()["assignment_id"]
+@@ -943,7 +957,7 @@
+                  "/acknowledge-on-behalf",
+                  {"reason": "​"}),
+         ):
+-            r = self.client.post(url, json=body)
++            r = self._reviewed_post(url, json=body)
+             self.assertEqual(r.status_code, 422, f"{url}: {r.text}")
+         state, assignee, _, acked_at, acked_by = self._row_by_id(
+             assignment_id)
+@@ -960,7 +974,7 @@
+         refuse it at the store's terminal guard."""
+         card = self._card()
+         self._sign_in()
+-        r = self.client.post(f"/api/console/cards/{card}/assign",
++        r = self._reviewed_post(f"/api/console/cards/{card}/assign",
+                              json={"assignee_ref": "facilities-day",
+                                    "ack_minutes": 30})
+         assignment_id = r.json()["assignment_id"]
+@@ -983,7 +997,7 @@
+                          "the cure MOVED the row — vanishing from the "
+                          "read is triage; the table keeps the orphan "
+                          "honestly until the void edge")
+-        r = self.client.post(
++        r = self._reviewed_post(
+             f"/api/console/assignments/{assignment_id}/reassign",
+             json={"assignee_ref": "grounds-night", "ack_minutes": 30,
+                   "reason": "trying to move a closed card's work"})
+diff --git a/packages/spine/tests/test_dispatch_review.py b/packages/spine/tests/test_dispatch_review.py
+new file mode 100644
+--- /dev/null
++++ b/packages/spine/tests/test_dispatch_review.py
+@@ -0,0 +1,541 @@
++"""R6 dispatch review: real HTTP, real local PostgreSQL, fictional campus."""
++import unittest
++from datetime import datetime, timedelta, timezone
++
++from packages.spine.assign.store import assign_card
++from packages.spine.tests.test_console_dispatch import Dispatch, TENANT, HANDLE
++
++
++class DispatchReview(unittest.TestCase):
++    setUpClass = classmethod(Dispatch.setUpClass.__func__)
++    tearDownClass = classmethod(Dispatch.tearDownClass.__func__)
++    _card = Dispatch._card
++    _page = Dispatch._page
++    def _sign_in(self):
++        from packages.spine.tests.test_console_dispatch import PW
++        self.client.cookies.clear()
++        response = self.client.post('/api/console/session/login',
++            json={'handle':HANDLE,'password':PW})
++        self.assertEqual(response.status_code,200,response.text)
++    _page_row = Dispatch._page_row
++    _assignment_row = Dispatch._assignment_row
++    _staged = Dispatch._staged
++
++    def _assignment(self, assignee=HANDLE):
++        card = self._card()
++        now = datetime.now(timezone.utc)
++        assignment = assign_card(self.conn, tenant_id=TENANT, card_id=card,
++            assignee_ref=assignee, assigned_by=HANDLE, now=now,
++            ack_deadline=now + timedelta(minutes=30))
++        return card, assignment
++
++    def test_missing_review_cannot_acknowledge_page(self):
++        page = self._page()
++        self._sign_in()
++        response = self.client.post(f"/api/console/pages/{page}/acknowledge", json={})
++        self.assertEqual(response.status_code, 422, response.text)
++        self.assertEqual(self._page_row(page), (None, None))
++
++    def _review(self, url, proposal=None):
++        response = self.client.post(url + '-review', json=proposal or {})
++        self.assertEqual(response.status_code, 200, response.text)
++        return response.json()
++
++    def _confirm(self, url, reviewed, **changes):
++        return self.client.post(url, json={**reviewed['proposal'],
++            'review_commitment': reviewed['commitment'], **changes})
++
++    def _count(self, card):
++        with self.conn.cursor() as cur:
++            cur.execute('SELECT count(*) FROM spine.event_staging WHERE tenant_id=%s AND card_id=%s',
++                        (TENANT, card))
++            return cur.fetchone()[0]
++
++    def test_all_five_acts_require_review_and_preparation_is_read_only(self):
++        self._sign_in()
++        card, assignment = self._assignment()
++        page = self._page()
++        fresh = self._card()
++        cases = [
++            (f'/api/console/pages/{page}/acknowledge', {}, 'page_ack'),
++            (f'/api/console/assignments/{assignment}/acknowledge', {}, 'assignment_ack'),
++            (f'/api/console/assignments/{assignment}/acknowledge-on-behalf', {'reason':'  Desk confirmed  '}, 'on_behalf'),
++            (f'/api/console/assignments/{assignment}/reassign', {'reason':'Desk change','assignee_ref':'grounds-night','ack_minutes':45}, 'reassign'),
++            (f'/api/console/cards/{fresh}/assign', {'assignee_ref':'grounds-night','ack_minutes':30}, 'assign'),
++        ]
++        before = self._count(card)
++        for url, proposal, act in cases:
++            with self.subTest(act=act):
++                refused = self.client.post(url, json=proposal)
++                self.assertEqual(refused.status_code, 422, refused.text)
++                reviewed = self._review(url, proposal)
++                self.assertEqual(reviewed['proposal'], proposal)
++                self.assertEqual(reviewed['act'], act)
++                self.assertEqual(set(reviewed['actor']),
++                    {'operator_id','handle','display_name','tenant_id','seat'})
++                self.assertEqual(reviewed['actor']['handle'], HANDLE)
++                self.assertEqual(len(reviewed['commitment']), 64)
++                if reviewed['target']['assignment'] is not None:
++                    self.assertEqual(set(reviewed['target']['assignment']),
++                        {'assignment_id','card_id','assignee_ref','assigned_at','ack_deadline','state'})
++        self.assertEqual(self._count(card), before)
++        self.assertIsNone(self._assignment_row(fresh))
++        self.assertEqual(self._page_row(page), (None,None))
++        self.assertEqual(self._assignment_row(card)[1], 'assigned')
++
++    def test_roundtrip_five_acts_and_exact_actor_attribution(self):
++        self._sign_in()
++        page = self._page()
++        url = f'/api/console/pages/{page}/acknowledge'
++        response = self._confirm(url, self._review(url))
++        self.assertEqual(response.json(), {'page_id':page,'acknowledged_by':HANDLE})
++        card, assignment = self._assignment()
++        url = f'/api/console/assignments/{assignment}/acknowledge'
++        response = self._confirm(url, self._review(url))
++        self.assertEqual(response.json()['acknowledged_by'], HANDLE)
++        self.assertEqual(self._assignment_row(card)[1], 'assignee_acknowledged')
++        card, assignment = self._assignment('facilities-day')
++        url = f'/api/console/assignments/{assignment}/acknowledge-on-behalf'
++        reason = '  Desk reached the assignee  '
++        response = self._confirm(url, self._review(url, {'reason':reason}))
++        self.assertEqual(response.json()['on_behalf_of'], 'facilities-day')
++        self.assertEqual(response.json()['acknowledged_by'], HANDLE)
++        events = self._staged('assign.acknowledged_on_behalf','reason',reason)
++        self.assertEqual(len(events),1)
++        self.assertEqual(events[0]['_actor'],{'type':'human','ref':HANDLE})
++        self.assertEqual(events[0]['for'],'facilities-day')
++        card = self._card()
++        proposal = {'assignee_ref':HANDLE,'ack_minutes':45}
++        url = f'/api/console/cards/{card}/assign'
++        response = self._confirm(url, self._review(url,proposal))
++        self.assertEqual(response.status_code,200,response.text)
++        assigned = response.json()['assignment_id']
++        row = self._assignment_row(card)
++        self.assertEqual((row[5]-row[4]).total_seconds(),45*60)
++        url = f'/api/console/assignments/{assigned}/reassign'
++        response = self._confirm(url,self._review(url,{
++            'assignee_ref':'grounds-night','ack_minutes':15,'reason':'Shift changed'}))
++        self.assertEqual(response.status_code,200,response.text)
++        self.assertNotEqual(response.json()['assignment_id'],assigned)
++        self.assertEqual(response.json()['reassigned_by'],HANDLE)
++        self.assertEqual(self._count(card),3)
++
++    def test_strict_minutes_reason_and_identity_edges(self):
++        self._sign_in()
++        card = self._card()
++        url = f'/api/console/cards/{card}/assign'
++        for value in (True,False,'30',30.0,1.5,0,-1,525601):
++            for suffix in ('','-review'):
++                body = dict(assignee_ref=HANDLE,ack_minutes=value)
++                if not suffix:
++                    body['review_commitment']='0'*64
++                response=self.client.post(url+suffix,json=body)
++                self.assertEqual(response.status_code,422,(value,response.text))
++        for minutes in (1,525600):
++            self._review(url,dict(assignee_ref=HANDLE,ack_minutes=minutes))
++        _, assignment = self._assignment()
++        for act in ('reassign','acknowledge-on-behalf'):
++            url=f'/api/console/assignments/{assignment}/{act}'
++            base={'assignee_ref':HANDLE,'ack_minutes':30} if act=='reassign' else {}
++            for reason in ('','\u200b','\n', 'x\ny'):
++                response=self.client.post(url+'-review',json={**base,'reason':reason})
++                self.assertEqual(response.status_code,422,response.text)
++        page=self._page()
++        for suffix in ('','-review'):
++            response=self.client.post(f'/api/console/pages/{page}/acknowledge'+suffix,
++                json={'actor':HANDLE,'review_commitment':'0'*64} if not suffix else {'actor':HANDLE})
++            self.assertEqual(response.status_code,422,response.text)
++
++    def test_exact_page_target_and_all_returned_context_changes_refuse(self):
++        self._sign_in()
++        page=self._page()
++        url=f'/api/console/pages/{page}/acknowledge'
++        reviewed=self._review(url)
++        other=self._page()
++        self.assertEqual(self._confirm(f'/api/console/pages/{other}/acknowledge',reviewed).status_code,409)
++        for column, expression in [('contact_ref',"'oncall-day'"),
++                ('stale_sealed_at','now()'),('subject_id','gen_random_uuid()'),
++                ('ack_deadline',"ack_deadline + interval '1 minute'")]:
++            reviewed=self._review(url)
++            with self.conn.cursor() as cur:
++                cur.execute(f'UPDATE spine.pages SET {column}={expression} WHERE page_id=%s',(page,))
++            refused=self._confirm(url,reviewed)
++            self.assertEqual(refused.status_code,409,refused.text)
++            self.assertEqual(self._page_row(page),(None,None))
++
++    def test_proposal_changes_and_live_assignment_fields_refuse(self):
++        self._sign_in()
++        card, assignment=self._assignment()
++        url=f'/api/console/assignments/{assignment}/reassign'
++        proposal=dict(assignee_ref='grounds-night',ack_minutes=30,reason='Shift changed')
++        reviewed=self._review(url,proposal)
++        for change in ({'reason':'Shift changed '},{'ack_minutes':31},{'assignee_ref':HANDLE},
++                       {'review_commitment':'0'*64}):
++            response=self._confirm(url,reviewed,**change)
++            self.assertEqual(response.status_code,409,response.text)
++        for column, expression in [('assigned_by',"'facilities-day'"),
++                                  ('ack_deadline',"ack_deadline + interval '1 minute'")]:
++            reviewed=self._review(url,proposal)
++            with self.conn.cursor() as cur:
++                cur.execute(f'UPDATE spine.assignment_states SET {column}={expression} '
++                            'WHERE assignment_id=%s',(assignment,))
++            self.assertEqual(self._confirm(url,reviewed).status_code,409)
++        self.assertEqual(self._count(card),1)
++
++    def test_card_state_and_active_assignment_replacement_refuse_old_review(self):
++        from packages.spine.assign.store import reassign
++        self._sign_in()
++        card, assignment=self._assignment()
++        url=f'/api/console/assignments/{assignment}/acknowledge'
++        reviewed=self._review(url)
++        with self.conn.cursor() as cur:
++            cur.execute("UPDATE spine.cards SET protect='impact_assessing' WHERE card_id=%s",(card,))
++        self.assertEqual(self._confirm(url,reviewed).status_code,409)
++        reviewed=self._review(url)
++        now=datetime.now(timezone.utc)
++        replacement=reassign(self.conn,tenant_id=TENANT,card_id=card,
++            new_assignee_ref='grounds-night',by=HANDLE,reason='Shift change',
++            now=now,ack_deadline=now+timedelta(minutes=30))
++        refused=self._confirm(url,reviewed)
++        self.assertEqual(refused.status_code,409,refused.text)
++        with self.conn.cursor() as cur:
++            cur.execute('SELECT state,acknowledged_at FROM spine.assignment_states '
++                        'WHERE assignment_id=%s',(replacement,))
++            self.assertEqual(cur.fetchone(),('assigned',None))
++
++    def test_changed_cookie_actor_directory_and_key_are_not_rebound(self):
++        import os
++        from unittest.mock import patch
++        from packages.spine.api import session
++        self._sign_in()
++        page=self._page()
++        url=f'/api/console/pages/{page}/acknowledge'
++        reviewed=self._review(url)
++        with self.conn.cursor() as cur:
++            cur.execute('SELECT operator_id FROM spine.operators WHERE tenant_id=%s AND handle=%s',
++                        (TENANT,'grounds-night'))
++            other=str(cur.fetchone()[0])
++        self.client.cookies.clear()
++        self.client.cookies.set(session.SESSION_COOKIE,session.mint_token(other,TENANT))
++        self.assertEqual(self._confirm(url,reviewed).status_code,409)
++        self._sign_in()
++        with self.conn.cursor() as cur:
++            cur.execute("UPDATE spine.operators SET display_name='Renamed Seat' "
++                        'WHERE tenant_id=%s AND handle=%s',(TENANT,HANDLE))
++        try:
++            self.assertEqual(self._confirm(url,reviewed).status_code,409)
++        finally:
++            with self.conn.cursor() as cur:
++                cur.execute("UPDATE spine.operators SET display_name='Dean Rivera' "
++                            'WHERE tenant_id=%s AND handle=%s',(TENANT,HANDLE))
++        with patch.dict(os.environ,SPINE_SESSION_SECRET='rotated-fictional-test-key'):
++            self.client.cookies.clear()
++            self.client.cookies.set(session.SESSION_COOKIE,
++                session.mint_token(reviewed['actor']['operator_id'],TENANT))
++            self.assertEqual(self._confirm(url,reviewed).status_code,409)
++        self.assertEqual(self._page_row(page),(None,None))
++
++    def test_proposed_seat_disabled_or_replaced_refuses_assignment(self):
++        self._sign_in()
++        card=self._card()
++        url=f'/api/console/cards/{card}/assign'
++        proposal=dict(assignee_ref='grounds-night',ack_minutes=30)
++        reviewed=self._review(url,proposal)
++        with self.conn.cursor() as cur:
++            cur.execute('UPDATE spine.operators SET active=false WHERE tenant_id=%s AND handle=%s',
++                        (TENANT,'grounds-night'))
++        try:
++            response=self._confirm(url,reviewed)
++            self.assertEqual(response.status_code,409,response.text)
++        finally:
++            with self.conn.cursor() as cur:
++                cur.execute('UPDATE spine.operators SET active=true WHERE tenant_id=%s AND handle=%s',
++                            (TENANT,'grounds-night'))
++        with self.conn.cursor() as cur:
++            cur.execute('UPDATE spine.operators SET operator_id=gen_random_uuid() '
++                        'WHERE tenant_id=%s AND handle=%s',(TENANT,'grounds-night'))
++        self.assertEqual(self._confirm(url,reviewed).status_code,409)
++        self.assertIsNone(self._assignment_row(card))
++
++    def test_staging_failure_rolls_back_the_existing_business_act(self):
++        import psycopg
++        self._sign_in()
++        card=self._card()
++        url=f'/api/console/cards/{card}/assign'
++        reviewed=self._review(url,dict(assignee_ref=HANDLE,ack_minutes=30))
++        with self.conn.cursor() as cur:
++            cur.execute("CREATE FUNCTION pg_temp.refuse_dispatch_event() RETURNS trigger "
++                        "LANGUAGE plpgsql AS $$ BEGIN IF NEW.literal = 'assign.assigned' "
++                        "THEN RAISE EXCEPTION 'fictional dispatch staging failure'; END IF; "
++                        "RETURN NEW; END $$")
++            cur.execute("CREATE TRIGGER dispatch_event_failure BEFORE INSERT ON "
++                        "spine.event_staging FOR EACH ROW EXECUTE FUNCTION "
++                        "pg_temp.refuse_dispatch_event()")
++        try:
++            with self.assertRaises(psycopg.errors.RaiseException):
++                self._confirm(url,reviewed)
++            self.assertIsNone(self._assignment_row(card))
++            self.assertEqual(self._count(card),0)
++        finally:
++            with self.conn.cursor() as cur:
++                cur.execute('DROP TRIGGER dispatch_event_failure ON spine.event_staging')
++        self.assertEqual(self._confirm(url,reviewed).status_code,200)
++
++    def test_two_concurrent_reassignments_one_review_record_one_intended_act(self):
++        from concurrent.futures import ThreadPoolExecutor
++        from fastapi.testclient import TestClient
++        from packages.spine.api.app import app
++        self._sign_in()
++        card, assignment=self._assignment()
++        url=f'/api/console/assignments/{assignment}/reassign'
++        reviewed=self._review(url,dict(assignee_ref='grounds-night',ack_minutes=30,reason='Shift change'))
++        cookie=dict(self.client.cookies)
++        def send():
++            with TestClient(app,cookies=cookie) as client:
++                return client.post(url,json={**reviewed['proposal'],'review_commitment':reviewed['commitment']})
++        with ThreadPoolExecutor(max_workers=2) as pool:
++            results=list(pool.map(lambda _:send(),range(2)))
++        self.assertEqual(sorted(r.status_code for r in results),[200,409],[r.text for r in results])
++        self.assertEqual(self._count(card),3)
++        with self.conn.cursor() as cur:
++            cur.execute('SELECT state,count(*) FROM spine.assignment_states WHERE card_id=%s GROUP BY state',(card,))
++            self.assertEqual(dict(cur.fetchall()),{'assigned':1,'reassigned':1})
++
++    def test_real_card_lock_wait_expiry_refuses_and_valid_control_succeeds(self):
++        import threading
++        import time
++        import psycopg
++        from unittest.mock import patch
++        from packages.spine.api import session
++        from packages.spine.tests import db_util
++        from fastapi.testclient import TestClient
++        from packages.spine.api.app import app
++        for expires,disabled in ((True,False),(False,False),(False,True)):
++            with self.subTest(expires=expires,disabled=disabled):
++                self._sign_in()
++                card=self._card()
++                url=f'/api/console/cards/{card}/assign'
++                reviewed=self._review(url,dict(assignee_ref=HANDLE,ack_minutes=30))
++                cookie=dict(self.client.cookies)
++                blocker=psycopg.connect(db_util.DSN)
++                blocker.execute('SELECT card_id FROM spine.cards WHERE card_id=%s FOR UPDATE',(card,))
++                outcome=[]
++                clock=[time.time()]
++                original=session._verify_token
++                calls=[]
++                def verify(token):
++                    with patch.object(session.time,'time',return_value=clock[0]):
++                        result=original(token)
++                    calls.append(result)
++                    return result
++                def send():
++                    try:
++                        with TestClient(app,cookies=cookie) as client:
++                            outcome.append(client.post(url,json={**reviewed['proposal'],'review_commitment':reviewed['commitment']}))
++                    except BaseException as error:
++                        outcome.append(error)
++                thread=threading.Thread(target=send)
++                try:
++                    with patch.object(session,'_verify_token',side_effect=verify):
++                        thread.start()
++                        blocked=False
++                        for _ in range(100):
++                            with self.conn.cursor() as cur:
++                                cur.execute("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE "
++                                            "wait_event_type='Lock' AND query LIKE 'SELECT card_id, base,%')")
++                                blocked=cur.fetchone()[0]
++                            if blocked:
++                                break
++                            time.sleep(.02)
++                        self.assertTrue(blocked,'request never waited on actual card lock')
++                        if expires:
++                            clock[0]+=session.SESSION_TTL_SECONDS+1
++                        if disabled:
++                            with self.conn.cursor() as cur:
++                                cur.execute('UPDATE spine.operators SET active=false WHERE operator_id=%s',
++                                            (reviewed['actor']['operator_id'],))
++                        blocker.rollback()
++                        thread.join(10)
++                    self.assertFalse(thread.is_alive())
++                    self.assertEqual(len(outcome),1)
++                    if isinstance(outcome[0],BaseException):
++                        raise outcome[0]
++                    self.assertIsNotNone(calls[0])
++                    self.assertGreaterEqual(len(calls),2)
++                    self.assertEqual(outcome[0].status_code,401 if expires or disabled else 200,outcome[0].text)
++                    self.assertEqual(self._count(card),0 if expires or disabled else 1)
++                finally:
++                    blocker.rollback()
++                    blocker.close()
++                    thread.join(10)
++                    if disabled:
++                        with self.conn.cursor() as cur:
++                            cur.execute('UPDATE spine.operators SET active=true WHERE operator_id=%s',
++                                        (reviewed['actor']['operator_id'],))
++
++    def _workorder(self,card,state='status_synced',closed_by=None):
++        import uuid
++        import json
++        with self.conn.cursor() as cur:
++            cur.execute('INSERT INTO spine.work_orders (tenant_id,card_id,state,their_ref,'
++                        'idempotency_key,packet_sha256) VALUES (%s,%s,%s,%s,%s,%s) RETURNING wo_id',
++                        (TENANT,card,state,'fictional-work-order',str(uuid.uuid4()),'f'*64))
++            wo=str(cur.fetchone()[0])
++            if closed_by:
++                cur.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) "
++                            "VALUES (%s,%s,'workorder.closed',%s)",
++                            (TENANT,card,json.dumps({'wo_id':wo,'_actor':{'type':'system_job','ref':closed_by}})))
++            return wo
++
++    def test_ack_review_exactly_states_existing_workorder_catchup_result(self):
++        self._sign_in()
++        for state,closer,result in [(None,None,'acknowledged'),
++                ('linked',None,'acknowledged'),('status_synced',None,'in_progress'),
++                ('closed','workorder.close','acknowledged'),
++                ('closed','workorder.record_poll','work_done')]:
++            with self.subTest(state=state,closer=closer):
++                card,assignment=self._assignment()
++                with self.conn.cursor() as cur:
++                    cur.execute("UPDATE spine.cards SET base='active',resolve='owner_assigned' "
++                                'WHERE card_id=%s',(card,))
++                if state:
++                    self._workorder(card,state,closer)
++                url=f'/api/console/assignments/{assignment}/acknowledge'
++                reviewed=self._review(url)
++                self.assertEqual(reviewed['target']['resolve_after'],result)
++                response=self._confirm(url,reviewed)
++                self.assertEqual(response.status_code,200,response.text)
++                with self.conn.cursor() as cur:
++                    cur.execute('SELECT resolve FROM spine.cards WHERE card_id=%s',(card,))
++                    self.assertEqual(cur.fetchone()[0],result)
++
++    def test_ack_catchup_inputs_changed_after_review_refuse(self):
++        self._sign_in()
++        card,assignment=self._assignment()
++        with self.conn.cursor() as cur:
++            cur.execute("UPDATE spine.cards SET base='active',resolve='owner_assigned' WHERE card_id=%s",(card,))
++        url=f'/api/console/assignments/{assignment}/acknowledge'
++        reviewed=self._review(url)
++        wo=self._workorder(card,'status_synced')
++        self.assertEqual(self._confirm(url,reviewed).status_code,409)
++        reviewed=self._review(url)
++        with self.conn.cursor() as cur:
++            cur.execute("UPDATE spine.work_orders SET state='closed' WHERE wo_id=%s",(wo,))
++        self.assertEqual(self._confirm(url,reviewed).status_code,409)
++        reviewed=self._review(url)
++        with self.conn.cursor() as cur:
++            cur.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) "
++                        "VALUES (%s,%s,'workorder.closed',jsonb_build_object('wo_id',%s::text," 
++                        "'_actor',jsonb_build_object('type','system_job','ref','workorder.record_poll')))",
++                        (TENANT,card,wo))
++        self.assertEqual(self._confirm(url,reviewed).status_code,409)
++        self.assertEqual(self._assignment_row(card)[1],'assigned')
++
++    def test_locks_hold_reviewed_inputs_through_final_store_write(self):
++        import threading
++        import psycopg
++        from unittest.mock import patch
++        from fastapi.testclient import TestClient
++        from packages.spine.api import console_api
++        from packages.spine.api.app import app
++        from packages.spine.tests import db_util
++        self._sign_in()
++        card,assignment=self._assignment()
++        with self.conn.cursor() as cur:
++            cur.execute("UPDATE spine.cards SET base='active',resolve='owner_assigned' WHERE card_id=%s",(card,))
++        wo=self._workorder(card,'closed','workorder.record_poll')
++        url=f'/api/console/assignments/{assignment}/acknowledge'
++        reviewed=self._review(url)
++        cookie=dict(self.client.cookies)
++        held,release=threading.Event(),threading.Event()
++        original=console_api.verify_dispatch_review
++        def verified(*args,**kwargs):
++            original(*args,**kwargs)
++            held.set()
++            self.assertTrue(release.wait(10))
++        outcomes=[]
++        def send():
++            try:
++                with TestClient(app,cookies=cookie) as client:
++                    outcomes.append(client.post(url,json={'review_commitment':reviewed['commitment']}))
++            except BaseException as error:
++                outcomes.append(error)
++        thread=threading.Thread(target=send)
++        rival=psycopg.connect(db_util.DSN,autocommit=True)
++        rival.execute("SET lock_timeout='100ms'")
++        try:
++            with patch.object(console_api,'verify_dispatch_review',side_effect=verified):
++                thread.start()
++                self.assertTrue(held.wait(10))
++                for query,params in [
++                    ("UPDATE spine.cards SET protect='impact_assessing' WHERE card_id=%s",(card,)),
++                    ("UPDATE spine.assignment_states SET assigned_by='grounds-night' WHERE assignment_id=%s",(assignment,)),
++                    ("UPDATE spine.operators SET active=false WHERE operator_id=%s",(reviewed['actor']['operator_id'],)),
++                    ("UPDATE spine.tenants SET display_name='Changed Campus' WHERE tenant_id=%s",(TENANT,)),
++                    ("UPDATE spine.work_orders SET state='closed' WHERE wo_id=%s",(wo,)),
++                    ("UPDATE spine.event_staging SET payload=jsonb_set(payload,'{_actor,ref}',"
++                     "'\"workorder.close\"') WHERE tenant_id=%s AND card_id=%s "
++                     "AND literal='workorder.closed'",(TENANT,card)),
++                ]:
++                    with self.assertRaises(psycopg.errors.LockNotAvailable):
++                        rival.execute(query,params)
++                # A newer work-order row is a membership change, not merely a
++                # changed count; its card FK must wait behind the held card.
++                with self.assertRaises(psycopg.errors.LockNotAvailable):
++                    rival.execute("INSERT INTO spine.work_orders (tenant_id,card_id,state,their_ref,"
++                        "idempotency_key,packet_sha256) VALUES (%s,%s,'closed','fictional-new',"
++                        "gen_random_uuid()::text,%s)",(TENANT,card,'e'*64))
++                release.set()
++                thread.join(10)
++            self.assertFalse(thread.is_alive())
++            self.assertEqual(len(outcomes),1)
++            if isinstance(outcomes[0],BaseException):
++                raise outcomes[0]
++            self.assertEqual(outcomes[0].status_code,200,outcomes[0].text)
++        finally:
++            release.set()
++            thread.join(10)
++            rival.close()
++
++    def test_proposed_seat_lock_survives_until_assignment_write(self):
++        import threading
++        import psycopg
++        from unittest.mock import patch
++        from packages.spine.api import console_api
++        from packages.spine.tests import db_util
++        self._sign_in()
++        card=self._card()
++        url=f'/api/console/cards/{card}/assign'
++        reviewed=self._review(url,dict(assignee_ref='grounds-night',ack_minutes=30))
++        held,release=threading.Event(),threading.Event()
++        original=console_api.verify_dispatch_review
++        def verified(*args,**kwargs):
++            original(*args,**kwargs)
++            held.set()
++            self.assertTrue(release.wait(10))
++        outcomes=[]
++        def send():
++            try:
++                outcomes.append(self._confirm(url,reviewed))
++            except BaseException as error:
++                outcomes.append(error)
++        thread=threading.Thread(target=send)
++        rival=psycopg.connect(db_util.DSN,autocommit=True)
++        rival.execute("SET lock_timeout='100ms'")
++        try:
++            with patch.object(console_api,'verify_dispatch_review',side_effect=verified):
++                thread.start()
++                self.assertTrue(held.wait(10))
++                with self.assertRaises(psycopg.errors.LockNotAvailable):
++                    rival.execute('UPDATE spine.operators SET active=false WHERE tenant_id=%s AND handle=%s',
++                                  (TENANT,'grounds-night'))
++                release.set()
++                thread.join(10)
++            self.assertFalse(thread.is_alive())
++            if isinstance(outcomes[0],BaseException):
++                raise outcomes[0]
++            self.assertEqual(outcomes[0].status_code,200,outcomes[0].text)
++        finally:
++            release.set()
++            thread.join(10)
++            rival.close()

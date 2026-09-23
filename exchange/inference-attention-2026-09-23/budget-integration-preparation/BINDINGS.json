@@ -1,0 +1,537 @@
+{
+  "scope": "Disabled captured budget/shared finalization candidate; independent source review and real runtime evidence required",
+  "execution_enabled": false,
+  "source11_basis": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v11.json",
+    "bytes": 47663,
+    "sha256": "cd5a28245542b019031b31239a6516a32b151310eef99dafbb4d34fa821058b9"
+  },
+  "source11_review": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/SOURCE-REVIEW.md",
+    "bytes": 4533,
+    "sha256": "301cf29462c2e6502d30dce01211fc7e17f0e2191dc6b4a2955744d364867ab1"
+  },
+  "qualified_budget_helper": {
+    "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/budget.py",
+    "bytes": 7878,
+    "sha256": "46e5bc23982c39ddda0995a9c5130c2877ff2786c66c44d01bebcda710aea547"
+  },
+  "qualified_budget_schema": {
+    "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/candidate02/schema.sql",
+    "bytes": 34857,
+    "sha256": "b9a4a5cd78c7cec32c3f20aee1ba5b042fe0b85e75f37d4b2f9948d345997a62"
+  },
+  "qualified_budget_outcome": {
+    "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v2/OUTCOME-run01.md",
+    "bytes": 6635,
+    "sha256": "d62edb349b418aefde83ef5942787c043147e0587ad07acee4d1e067ebad8394"
+  },
+  "Q5_schema": {
+    "path": "exchange/inference-attention-2026-09-23/candidate03/schema.sql",
+    "bytes": 32186,
+    "sha256": "3eb1960f95d52cab61a437f985667e7533baf537ec5acde76057478420fdad80"
+  },
+  "schema_recipe_reference": {
+    "historical_only": true,
+    "note": "Ordered SQL requirements only; this old source08 test selection does not select or qualify the new candidate. No new schema/guard/grant is introduced.",
+    "preparation": {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v2/PREPARATION.json",
+      "bytes": 139237,
+      "sha256": "f91b583c8a0a024c78e3f2255b87c7d86e6f1bcdce7d05938778e82becf0b9cf"
+    }
+  },
+  "proposed_product_modules": {
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "inference_attempt_protocol": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/protocol.py",
+      "bytes": 3012,
+      "sha256": "57bb74d7028d15a0db53ac1a7e8addfdda50cb73408c74678c807734060a8281"
+    },
+    "inference_attempt_store": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempts.py",
+      "bytes": 17056,
+      "sha256": "f179965e203798e198f30680fe9ea6791f3cf21931fac653d7fff16876acbd5f"
+    },
+    "inference_dispatch_composition": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate10/composition.py",
+      "bytes": 35909,
+      "sha256": "360d0d2dcfc97d862f361c51dcf8b9dd33f59e661bfd5f3b726733c85ee7198c"
+    },
+    "inference_dispatch_sources": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate10/inspection.py",
+      "bytes": 16436,
+      "sha256": "b4162230d62c03faf04c0dd2940a57b5f6e112155e01e31d9a52e4e785f78a69"
+    },
+    "inference_late_observations": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py",
+      "bytes": 7893,
+      "sha256": "588d849bc9fdd0fdecb08b1ee67c2777c3337d041ebabc33f3426f1c40a34028"
+    },
+    "inference_stage_acceptance": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate10/acceptance.py",
+      "bytes": 20983,
+      "sha256": "17d5f17a4d87fc0cc656adb8c942ab369e571bc61cc683426de218d01c047688"
+    },
+    "inference_stage_completion": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate01/completion.py",
+      "bytes": 24333,
+      "sha256": "b85e2116ee1b4eff82fd246c485c8e1d3c7a29b1fd698efd9d5bf3679ff0613b"
+    },
+    "inference_terminal_counts": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/counts.py",
+      "bytes": 924,
+      "sha256": "edc8c3249ae1c7835cc3712fb14ed7a7d7b4aa5e38ef13edbe1ac127b3f85fb6"
+    },
+    "inference_terminal_metadata": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/metadata.py",
+      "bytes": 1278,
+      "sha256": "b30d47f596995b3e4d256bb5aea5640d64e225250950c8ad87a52b4458712ea3"
+    },
+    "inference_terminal_store": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate01/helper.py",
+      "bytes": 10331,
+      "sha256": "c78054c13e4bd2bd6c0990c6e5143ecc8ecdf1981960ba001c09ad2f42a60d46"
+    },
+    "inference_terminal_values": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate01/metering.py",
+      "bytes": 8020,
+      "sha256": "13c9b0a1b2c3fe46e8d6d9b1762df1b621c432171e72277352e3d6f124b5e285"
+    },
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.approval_lock": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+      "bytes": 2884,
+      "sha256": "569ecba0f04fa5327f4c507187d0571a98a37742be21a6e3cc9aca88f885f781"
+    },
+    "packages.spine.context_sources": {
+      "path": "exchange/card-context-foundation-2026-09-19/shared/context_sources.py",
+      "bytes": 10629,
+      "sha256": "b7e784fe033a576187f40a20a3ebc4c7f97e6e501b6c0f1f796c65c865953f1f"
+    },
+    "packages.spine.correction_origin": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/correction_origin.py",
+      "bytes": 9913,
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+    },
+    "packages.spine.criteria": {
+      "path": "packages/spine/criteria/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.criteria.expand": {
+      "path": "packages/spine/criteria/expand.py",
+      "bytes": 27315,
+      "sha256": "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b"
+    },
+    "packages.spine.criteria.people": {
+      "path": "packages/spine/criteria/people.py",
+      "bytes": 68456,
+      "sha256": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d"
+    },
+    "packages.spine.escalation": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/escalation.py",
+      "bytes": 22628,
+      "sha256": "04f0096949ea10488fd3c6a75ae8002d87aaa90687a3fe35a8389e35df1cc2ba"
+    },
+    "packages.spine.intake": {
+      "path": "packages/spine/intake/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.intake.damper": {
+      "path": "packages/spine/intake/damper.py",
+      "bytes": 77879,
+      "sha256": "f67931f8ea76d139d9ba697cfb8f68f862a1ce807bd308ce4d35421c51d2ec46"
+    },
+    "packages.spine.intake.intake": {
+      "path": "packages/spine/intake/intake.py",
+      "bytes": 9666,
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844"
+    },
+    "packages.spine.intake.tripwire": {
+      "path": "packages/spine/intake/tripwire.py",
+      "bytes": 16878,
+      "sha256": "fc680aedcb127350538fd7c789821c663144680c3e75b88f48d2f06ca460de02"
+    },
+    "packages.spine.notify": {
+      "path": "packages/spine/notify/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.notify.approval_review": {
+      "path": "packages/spine/notify/approval_review.py",
+      "bytes": 4357,
+      "sha256": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412"
+    },
+    "packages.spine.notify.cascade": {
+      "path": "packages/spine/notify/cascade.py",
+      "bytes": 10932,
+      "sha256": "67d2ee066a6818b1097509c287367c4150d4269a355bef5569a95306fdfab962"
+    },
+    "packages.spine.notify.compose": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/compose.py",
+      "bytes": 51826,
+      "sha256": "3d2203a750fd4ec1957ab805797d3a7490a9e0467c2567b5ff96485c0a29de44"
+    },
+    "packages.spine.notify.dispatch": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/dispatch.py",
+      "bytes": 71077,
+      "sha256": "1c4f4d2031d2aa96b697ba338353be24493013053c47699d7ea2ebc2c8b24d5b"
+    },
+    "packages.spine.notify.draft": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+      "bytes": 12881,
+      "sha256": "365f5aa96f7c7d57f222882651a32571dcad0f55428a1c6b344650180f769c69"
+    },
+    "packages.spine.notify.freeze": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/freeze.py",
+      "bytes": 10338,
+      "sha256": "c44ec2e35a16171423d8b9d8ada3ba8a49885027742b4e489663e6e53c987fea"
+    },
+    "packages.spine.notify.lifecycle": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/lifecycle.py",
+      "bytes": 27084,
+      "sha256": "6d809ff7ae55704abdd3246155a247839b51e54780b02137e60b9ddcb7aa4326"
+    },
+    "packages.spine.notify.provider": {
+      "path": "packages/spine/notify/provider.py",
+      "bytes": 1411,
+      "sha256": "0aaeadccf933ae794e6c60abb362d40ca602f18da0356982d9458ec92a56f67e"
+    },
+    "packages.spine.notify.restore_reach": {
+      "path": "packages/spine/notify/restore_reach.py",
+      "bytes": 53040,
+      "sha256": "4ef90e03b084ae824f89138e302366d644d5f5f873a93d69498c42f181a50c9a"
+    },
+    "packages.spine.notify.send": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/candidate01/send.py",
+      "bytes": 106985,
+      "sha256": "b57a70f6372d69bec63c0bc1ce753cf084ed553494cfdfad488e8057f05c190e"
+    },
+    "packages.spine.notify.sms": {
+      "path": "packages/spine/notify/sms.py",
+      "bytes": 2014,
+      "sha256": "c1fa55b6b29da3ea49c1d78a903ead6c892d23b5e641036a8b3926ed91801431"
+    },
+    "packages.spine.notify.templates": {
+      "path": "packages/spine/notify/templates.py",
+      "bytes": 30563,
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83"
+    },
+    "packages.spine.notify.token": {
+      "path": "packages/spine/notify/token.py",
+      "bytes": 25480,
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac"
+    },
+    "packages.spine.paging": {
+      "path": "packages/spine/paging.py",
+      "bytes": 16517,
+      "sha256": "2d9a62d09f6bd40030e97d0fb4cc2bb9a4e3f5f4acd3793bcbb2ce7e331f32b6"
+    },
+    "packages.spine.pii": {
+      "path": "packages/spine/pii.py",
+      "bytes": 9131,
+      "sha256": "368cae733a0827f2664c2d3c2a1a6646fee00d2ceea5a721b4005d3e85dfb6a7"
+    },
+    "packages.spine.reasons": {
+      "path": "packages/spine/reasons.py",
+      "bytes": 5974,
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "packages.spine.route": {
+      "path": "packages/spine/route/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.route.apply": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/candidate01/apply.py",
+      "bytes": 24869,
+      "sha256": "aac332f054e30661466530b535ea6c3c3f3dcbeb3b4aba254a8333fd0aa64ee4"
+    },
+    "packages.spine.route.resolve": {
+      "path": "packages/spine/route/resolve.py",
+      "bytes": 19659,
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d"
+    },
+    "packages.spine.statespec": {
+      "path": "packages/spine/statespec/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.statespec.model": {
+      "path": "packages/spine/statespec/model.py",
+      "bytes": 41865,
+      "sha256": "73ac43e65480e19d0a848cf74c8483bc8e898ef5aa2248a8a0592e4f17108742"
+    },
+    "packages.spine.store": {
+      "path": "packages/spine/store/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.store.anchor": {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/candidate01/anchor.py",
+      "bytes": 15558,
+      "sha256": "481637092e4cfed7d25403f6c82fd875b86f0ba8856b1cb1f8b1de53f8c45738"
+    },
+    "packages.spine.store.envelope": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/store/envelope.py",
+      "bytes": 5369,
+      "sha256": "709d2acc73faa859fbfc19b41e132272ff8ff2ae11cfd2c6df09ac3258693ba9"
+    },
+    "packages.spine.store.fold": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/fold.py",
+      "bytes": 32808,
+      "sha256": "21c59e7467230273aaad0cd31fd1c734b3ac0312fa1ea733b622b924a235675e"
+    },
+    "packages.spine.store.fold_receipts": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "bytes": 4640,
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3"
+    },
+    "packages.spine.store.merkle": {
+      "path": "packages/spine/store/merkle.py",
+      "bytes": 1725,
+      "sha256": "23d7b7a6004f3ed874174076790f1d2699ae965acbb509199f2ecf5d34fe7ef7"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.terminal_holds": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/terminal_holds.py",
+      "bytes": 1591,
+      "sha256": "f2f9c8b2afce08f984c1525cf26a880169f85fdbfaa9b0d35f3582601d7945df"
+    },
+    "packages.spine.triage": {
+      "path": "packages/spine/triage/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.triage.ratify": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/ratify.py",
+      "bytes": 29783,
+      "sha256": "80d372bd03f02376a95f19d6b8b142bcf97ba9628fb0301464fd02df649ddf9b"
+    },
+    "packages.spine.understand": {
+      "path": "packages/spine/understand/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand.client": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/client.py",
+      "bytes": 53774,
+      "sha256": "877631f03078adc6003b0558ef19737519ca56da76a8eaac23067a6fb3eb5897"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/contracts.py",
+      "bytes": 21954,
+      "sha256": "713eeb9398a0d49fd45a19ab37a9786367dc9fcc5a731a18a22e3d3fe3bde456"
+    },
+    "packages.spine.understand.health_store": {
+      "path": "packages/spine/understand/health_store.py",
+      "bytes": 11096,
+      "sha256": "ff91022806b64c0ffa2cc3246d58e6af3a6da8ce9b273adea243b71eb2a4c860"
+    },
+    "packages.spine.understand.pass_basis": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/pass_basis.py",
+      "bytes": 16933,
+      "sha256": "7a4bd305e5a0be5505a9b7cd5f8da24b7eb03e9dba0ac0c077e0d9d554148914"
+    },
+    "packages.spine.understand.pipeline": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/pipeline.py",
+      "bytes": 113886,
+      "sha256": "4ceb234f9a3a022ca9c979ca8dac7f73fc6827ab233d5b7825787fc8e7ac6cd0"
+    },
+    "packages.spine.understand.prompts": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py",
+      "bytes": 55251,
+      "sha256": "3c8968ea135b9be349e831131a18af7048ce01ae1f20236f933347abd67f771a"
+    },
+    "packages.spine.understand.provider": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/provider.py",
+      "bytes": 15805,
+      "sha256": "cc579dd78f295581ea9f312cdb2702a7ab36fd9e13c4ca00a13ce894ac5edd3e"
+    },
+    "packages.spine.understand.router": {
+      "path": "packages/spine/understand/router.py",
+      "bytes": 10394,
+      "sha256": "b0e3a43471dd4ac88c96effb76632e653620601887a7179755f1e7b82317361b"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate01/runs.py",
+      "bytes": 29645,
+      "sha256": "fafb27f6c890d5484b0994cc72b1e025c4b9e7879c620b3256f7de633b8de299"
+    },
+    "packages.spine.understand.spend": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/spend.py",
+      "bytes": 22314,
+      "sha256": "69db2309cc23f4795a7cb616f527083dfe97393a4ebd9dbab522b77b4fc10889"
+    },
+    "packages.spine.understand.taxonomy": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate01/taxonomy.py",
+      "bytes": 6025,
+      "sha256": "51f671e87dab13c2aa76560e7027c5409aeb8845721a8d6cd136a7b053dd8859"
+    },
+    "packages.spine.walk": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate01/walk.py",
+      "bytes": 11014,
+      "sha256": "4758bc8b551234386a5186aeadfa159862ba3a203be2b5b00d40971fa869a012"
+    },
+    "packages.spine.window": {
+      "path": "packages/spine/window.py",
+      "bytes": 4829,
+      "sha256": "9196d626e9eb813ba1b20b28db6f6dc8b17dbf46a60046bae69c372e30b76c32"
+    },
+    "packages.spine.worker": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/worker.py",
+      "bytes": 110978,
+      "sha256": "5ea625bb9d54bba0a7c1a1f2ae6044ba39b51d882089d6b64697af1f7a8ebf26"
+    },
+    "packages.spine.workorder": {
+      "path": "packages/spine/workorder/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.workorder.contract": {
+      "path": "packages/spine/workorder/contract.py",
+      "bytes": 17950,
+      "sha256": "a28dcb03ccc14a2fccca2f6000d1bea34af3ee08b9286dea59f3acaa5fb42a41"
+    },
+    "qualification_candidates": {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/qualification_candidates.py",
+      "bytes": 14343,
+      "sha256": "a47c9b7230453ae4d38adff4f6633870c761e068170057e3a5cf782d9ee39430"
+    },
+    "qualification_store": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/qualification_store.py",
+      "bytes": 16818,
+      "sha256": "509bfa73f4c0571ce1a615ec3c54d23ee3f24fa8c5519b993b76abf33cc20313"
+    },
+    "inference_attention_evidence": {
+      "path": "exchange/inference-attention-2026-09-23/candidate02/evidence.py",
+      "bytes": 10226,
+      "sha256": "e764c13fb42fa2108ac9ea78c927cab343760c4d1e50df90cb0d472fa8aaff70"
+    },
+    "inference_budget_disposition": {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/budget.py",
+      "bytes": 7878,
+      "sha256": "46e5bc23982c39ddda0995a9c5130c2877ff2786c66c44d01bebcda710aea547"
+    },
+    "inference_captured_finalization": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/captured_finalization.py",
+      "bytes": 17311,
+      "sha256": "406aa7e5f5d607dd1c666e6a2a8f0eac2c6b05f5d5419af70adf19c92ce295d8"
+    }
+  },
+  "changed_existing_aliases": [
+    "packages.spine.understand.pipeline",
+    "packages.spine.worker"
+  ],
+  "new_aliases": [
+    "inference_attention_evidence",
+    "inference_budget_disposition",
+    "inference_captured_finalization"
+  ],
+  "artifacts": {
+    "captured_finalization.py": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/captured_finalization.py",
+      "bytes": 17311,
+      "sha256": "406aa7e5f5d607dd1c666e6a2a8f0eac2c6b05f5d5419af70adf19c92ce295d8"
+    },
+    "pipeline.py": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/pipeline.py",
+      "bytes": 113886,
+      "sha256": "4ceb234f9a3a022ca9c979ca8dac7f73fc6827ab233d5b7825787fc8e7ac6cd0"
+    },
+    "worker.py": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/worker.py",
+      "bytes": 110978,
+      "sha256": "5ea625bb9d54bba0a7c1a1f2ae6044ba39b51d882089d6b64697af1f7a8ebf26"
+    },
+    "captured_finalization.py.patch": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/captured_finalization.py.patch",
+      "bytes": 17824,
+      "sha256": "2d17a5922e87ade07b7edd4f177d563837a6c54adb25623c50b9f6a733ca8f19"
+    },
+    "pipeline.py.patch": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/pipeline.py.patch",
+      "bytes": 8177,
+      "sha256": "4596c0f1f57549f95d140c1772874b6b3a37a2d29e413ff43f34f40ff973d233"
+    },
+    "worker.py.patch": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/worker.py.patch",
+      "bytes": 5204,
+      "sha256": "3064026f79aa8148ff4bad219e50ad780af319e44e669faf3cdd94044eb943b1"
+    },
+    "STATIC.json": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/STATIC.json",
+      "bytes": 835,
+      "sha256": "fc9446f1e81e4003b1fa18a46587a3b9f68718ef1c3c251dd365827d906d4d37"
+    },
+    "DESIGN.md": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/DESIGN.md",
+      "bytes": 8572,
+      "sha256": "427ea0771fcfb9763d6ddb3e588ba7881141a710fa5e9f10c409b9e9a774b7b7"
+    },
+    "INTEGRATION-SEAMS.md": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/INTEGRATION-SEAMS.md",
+      "bytes": 5672,
+      "sha256": "3f5257975830d5c9c656572023cf258795e30a693fa09753b85142976031eaa3"
+    },
+    "TEST-DRAFT-PLAN.md": {
+      "path": "exchange/inference-attention-2026-09-23/budget-integration-preparation/TEST-DRAFT-PLAN.md",
+      "bytes": 5090,
+      "sha256": "303c60dc50808ac4225a89231ed99b2a1faa8dc69187307687d3bfa525344620"
+    }
+  },
+  "driver_sources_read": [
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/transaction.py",
+      "bytes": 10060,
+      "sha256": "f89cce45506110593f930bc6d5111bced43b122b70266b6b4eb279bba014c8b4"
+    },
+    {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py",
+      "bytes": 19666,
+      "sha256": "5dfacd2ef35f748c5a60c07c8bf5d6e6a2fa25438ee1794591b4a4e4e70afd7e"
+    }
+  ],
+  "design_predecessors": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/Q5-FINALIZATION-RECOVERY-NOTE.md",
+      "bytes": 11960,
+      "sha256": "6ca6a2dd9d94e6f13d454a4bf3a3b0473b3f55ffb183eeb5dd275a21b67ae3fd"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/QUEUE-LOCK-ANALYSIS.md",
+      "bytes": 8453,
+      "sha256": "ca8c8e6c812a1068bb6f77dcdc1513ac9ee68faf7d07dc410add1102225d6ac3"
+    }
+  ],
+  "unqualified": [
+    "All integrated runtime behavior",
+    "Restart without durable ownership evidence",
+    "Budget-not-stopped after interrupted owner recovery",
+    "Acceptance-use refusal producer and full Q5 human follow-through",
+    "Performance and full worker regression"
+  ],
+  "direct_reference_check": {
+    "occurrences": 100,
+    "paths": 96,
+    "mismatches": []
+  }
+}

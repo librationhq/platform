@@ -1,0 +1,5 @@
+test: expose restricted audience flags in approval preview
+
+Landing-Basis: ruling 19 · exchange/STANDING_AUTHORITY.md at eb18e296d91b619dfa7359eb26694c789e6d84c7 · E3.5 local red-first evidence: evidence/captures/approval-review-privacy-red-2026-09-14.txt; not a green landing
+Co-Authored-By: Codex <noreply@openai.com>
+Codex-Session: codex://threads/01a09ccd-a436-7882-bc8e-b126f3faf16a

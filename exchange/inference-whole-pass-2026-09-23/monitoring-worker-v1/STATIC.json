@@ -1,0 +1,30 @@
+{
+  "status": "Disabled static preparation only; maker evidence, not review or runtime",
+  "reference_occurrences": 538,
+  "unique_reference_paths": 286,
+  "module_count": 81,
+  "empty_package_count": 11,
+  "SQL_count": 160,
+  "all_76_source08_aliases_unchanged": true,
+  "SQL_order_and_bytes_unchanged": true,
+  "runtime_reference_unchanged": true,
+  "original_test_method_ASTs_unchanged": 22,
+  "explicit_selected_methods": 1,
+  "runner_unchanged_functions": [
+    "snapshot",
+    "public_ca_observation",
+    "subject_modules",
+    "main"
+  ],
+  "runner_changed_functions": [
+    "bindings",
+    "child"
+  ],
+  "owned_parent_unchanged": true,
+  "internal_absolute_from_symbols": 440,
+  "internal_relative_from_symbols": 2,
+  "target_imports": false,
+  "target_or_instrument_execution": false,
+  "product_edits": false,
+  "enabling": false
+}

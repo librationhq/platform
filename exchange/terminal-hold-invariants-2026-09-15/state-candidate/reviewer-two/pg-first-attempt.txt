@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/state-candidate/reviewer-two/run.py", line 100, in <module>
+    m, sources = source_checks()
+                 ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/state-candidate/reviewer-two/run.py", line 50, in source_checks
+    assert p.parts[0] in ('packages', 'db')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

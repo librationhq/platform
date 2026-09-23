@@ -1,0 +1,301 @@
+--- exchange/inference-attention-2026-09-23/publication-recovery-preparation/fairness-rehearsal-v1/run_db.py
++++ exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED standalone publication fairness; no fold or whole-worker execution."""
++"""DISABLED cleanup-only qualification; no provider, fold or whole-worker execution."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[3]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'f58b1c41a03b8ecee17dd8b747cbc663c24eea1440b6a7c9964bfffa0a245570'
++SELECTION_SHA = 'ea5094472d670a56611dd26939d72a3d8ccfa39d16056fb7f9faafbbadcc3d18'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -73,52 +73,49 @@
+     product_basis = json.loads(snapshot(ROOT / source_refs[0]['path'], source_refs[0]['sha256']))
+     q5 = json.loads(snapshot(ROOT / prep['q5_source_binding']['path'], prep['q5_source_binding']['sha256']))
+     unit_ref, = prep['base_preparations']
++    cleanup_ref = prep['cleanup_source_binding']
+     if (unit_ref['sha256'] != 'c257754f4dbee293610d7e323a64f658b56b76feb93ba2cf5395dfc1a1d366eb'
+-            or prep['fairness_source_binding']['sha256'] != 'abee893e405d306ab808f1b16825b0b48e1c0f4ca732dae67a70ab5023987aa1'):
+-        raise RuntimeError('The exact qualified unit and reviewed fairness bases are required.')
++            or cleanup_ref['sha256'] != 'ee6011e37193b01c9d73d932ae9e66677b5b3fd4c4c82502cfffbf0e83ba267d'):
++        raise RuntimeError('The exact qualified unit and reviewed cleanup bases are required.')
+     unit = json.loads(snapshot(ROOT / unit_ref['path'], unit_ref['sha256']))
+-    fair_ref = prep['fairness_source_binding']
+-    fair = json.loads(snapshot(ROOT / fair_ref['path'], fair_ref['sha256']))
++    cleanup = json.loads(snapshot(ROOT / cleanup_ref['path'], cleanup_ref['sha256']))
++    proposed = dict(cleanup['proposed_selected_modules'])
++    proposed['inference_publication_cleanup_contracts'] = prep['selected_test']
+     expected_modules = dict(unit['required_selected_modules'])
+-    expected_modules['inference_attention_evidence'] = fair['source_successors']['evidence.py']
+-    expected_modules['inference_observation_recovery'] = fair['source_successors']['publication_recovery.py']
+-    expected_modules['inference_publication_recovery_contracts'] = prep['selected_test']
+-    proposed = dict(fair['proposed_modules'])
+-    proposed['inference_publication_recovery_contracts'] = prep['selected_test']
++    expected_modules['inference_attention_evidence'] = proposed['inference_attention_evidence']
++    expected_modules['inference_observation_recovery'] = cleanup['source']['inference_observation_recovery']
++    expected_modules['inference_publication_cleanup_contracts'] = prep['selected_test']
+     sql_map = prep['schema_setup']
+-    expected_sql = unit['schema_setup'] + prep['schema_extension']
+     if (len(unit['required_selected_modules']) != 83 or len(unit['schema_setup']) != 163
+-            or len(prep['schema_extension']) != 1
+-            or expected_sql != fair['proposed_schema_setup']
+-            or expected_modules != proposed
++            or prep['schema_extension'] != [] or sql_map != unit['schema_setup']
++            or cleanup['schema_recipe']['base_preparation'] != unit_ref
++            or cleanup['schema_recipe']['count'] != 163 or cleanup['schema_recipe']['unchanged'] is not True
++            or expected_modules != proposed or prep['required_selected_modules'] != expected_modules
+             or any(expected_modules[name] != value for name,value in product_basis['selected_product_modules'].items())
+-            or prep['required_selected_modules'] != expected_modules or sql_map != expected_sql
+-            or prep['test_ids'] != fair['proposed_test_ids'] or prep['methods'] != fair['proposed_methods']
++            or prep['test_ids'] != cleanup['proposed_test_ids']
++            or prep['methods'] != [value.rsplit('.',1)[1] for value in cleanup['proposed_test_ids']]
+             or hashlib.sha256(json.dumps(sql_map,sort_keys=True,separators=(',',':')).encode()).hexdigest() != prep['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(expected_modules,sort_keys=True,separators=(',',':')).encode()).hexdigest() != prep['module_inventory_sha256']):
+-        raise RuntimeError('The exact standalone source/support/SQL composition differs.')
++        raise RuntimeError('The exact cleanup source/support/SQL composition differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 85 or len(sql) != 164 or prep['module_count'] != 85
+-            or prep['schema_count'] != 164 or len(prep['test_ids']) != 2 or prep['method_count'] != 2
+-            or len(set(prep['test_ids'])) != 2
+-            or selection['test_ids'] != prep['test_ids']
+-            or selection['module_inventory'] != prep['required_selected_modules']
+-            or selection['sql_inventory'] != sql_map
++    if (len(imports) != 85 or len(sql) != 163 or prep['module_count'] != 85
++            or prep['schema_count'] != 163 or len(prep['test_ids']) != 6 or prep['method_count'] != 6
++            or len(set(prep['test_ids'])) != 6 or selection['test_ids'] != prep['test_ids']
++            or selection['module_inventory'] != prep['required_selected_modules'] or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['test_module'] != 'inference_publication_recovery_contracts'
+-            or selection['test_modules'] != ['inference_publication_recovery_contracts']
++            or selection['test_module'] != 'inference_publication_cleanup_contracts'
++            or selection['test_modules'] != ['inference_publication_cleanup_contracts']
+             or selection['configure_module'] != prep['configure_alias']
+             or selection['configure_module'] != 'inference_whole_pass_contracts'
+             or selection['unit_guard_contract'] != prep['instrument_contract']
+             or selection['unit_guard_bounds'] != {'ancestor_frames':64,'scope_violation_records':64,
+-                'assembly_entries':2,'direct_dispatch_entries':5,'test_lifecycle_entries':4}
++                'assembly_entries':6,'cleanup_entries':15,'test_lifecycle_entries':12}
+             or selection['port'] != prep['configuration']['port'] or selection['port'] != 9878
+-            or selection['expected_sql_count'] != 164 or selection['http_port'] != 9890
+-            or 'relay_port' in selection
++            or selection['expected_sql_count'] != 163 or 'http_port' in selection or 'relay_port' in selection
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(),*sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+                    for item in imports.values()) != 11):
+-        raise RuntimeError('Standalone inventory, guard or endpoint scope differs.')
++        raise RuntimeError('Cleanup inventory, guard or endpoint scope differs.')
+     if (prep['configuration']['proposed_child_seconds'] != 480
+             or prep['configuration']['parent_seconds'] != 600
+             or selection['budgets']['child_seconds'] != 480
+@@ -209,7 +206,7 @@
+ def child(runner_sha, prerequisite_sha, port):
+     record = {'passed': False, 'forbidden_calls': [], 'audit_refusals': [],
+         'unit_scope_violations': [], 'unit_scope_overflow': False,
+-        'direct_dispatch_entries': [], 'assembly_entries': [], 'test_lifecycle': []}
++        'cleanup_entries': [], 'assembly_entries': [], 'test_lifecycle': []}
+     helper = check = guard = None
+     items, threads_before = [], None
+     started = time.monotonic()
+@@ -234,19 +231,19 @@
+             if event == 'socket.__new__':
+                 refused |= args[1] != socket.AF_INET or args[2] & 15 != socket.SOCK_STREAM
+             elif event == 'socket.connect':
+-                refused |= not endpoint(args[1], {9878, 9890})
++                refused |= not endpoint(args[1], {9878})
+             elif event == 'socket.bind':
+-                refused |= not endpoint(args[1], {9890})
++                refused = True
+             elif event == 'socket.getaddrinfo':
+-                refused |= not (args[0] == '127.0.0.1' and type(args[1]) is int and args[1] in {9878, 9890}
++                refused |= not (args[0] == '127.0.0.1' and type(args[1]) is int and args[1] in {9878}
+                     and args[2] in (0, socket.AF_INET) and args[3] in (0, socket.SOCK_STREAM)
+                     and args[4] in (0, socket.IPPROTO_TCP))
+             refused |= event == 'ctypes.dlopen' and args[0] is not None
+             if refused:
+                 record['audit_refusals'].append(event)
+                 raise RuntimeError('Outside finite child process/network scope: ' + event)
+-        record['network_scope'] = {'numeric_host': '127.0.0.1', 'connect_ports': [9878,9890],
+-            'bind_ports': [9890], 'native_libpq_boundary': 'selected explicit fictional DSNs, not Python socket audit'}
++        record['network_scope'] = {'numeric_host': '127.0.0.1', 'connect_ports': [9878],
++            'bind_ports': [], 'native_libpq_boundary': 'selected explicit fictional DSNs, not Python socket audit'}
+         sys.addaudithook(audit)
+         startup = helper.module_origins(check)
+         import psycopg
+@@ -272,6 +269,9 @@
+         send, dispatch = sys.modules['packages.spine.notify.send'], sys.modules['packages.spine.notify.dispatch']
+         walk = sys.modules['packages.spine.walk']
+         fixture = sys.modules[selection['configure_module']]
++        composition = sys.modules['inference_dispatch_composition']
++        client = sys.modules['packages.spine.understand.client']
++        recovery = sys.modules['inference_observation_recovery']
+         forbidden_functions = (worker.main, worker._expire, worker._dispatch,
+             worker._sweep, worker._seal, worker._route_ratified,
+             escalation.sweep_stale, paging.sweep_pages,
+@@ -282,38 +282,34 @@
+             pipeline.ProviderHealth.record, pipeline.ProviderHealth.release_probe,
+             router.build_call, provider.make_anthropic_call, provider.make_openai_compat_call,
+             worker.beat, worker.run_forever, worker._understand, walk.understand_route_and_draft,
+-            pipeline.run_pipeline, pipeline._run_pass, pipeline._run_captured_pass, fold.fold_staging)
++            pipeline.run_pipeline, pipeline._run_pass, pipeline._run_captured_pass, fold.fold_staging,
++            composition.dispatch_attempt, composition.dispatch_fictional_attempt,
++            provider.prepare_fictional_request, provider.call_prepared_fictional, client.stream_call)
+         # Retain the objects and compare identity. Do not recursively hash a
+         # Python code object's constant graph for every profiled event.
+         forbidden_ids = {id(fn.__code__):(fn.__code__,fn.__module__+'.'+fn.__qualname__)
+                          for fn in forbidden_functions}
+         contract = selection['unit_guard_contract']
+-        if (len(forbidden_ids) != 31 or len(forbidden_ids) != contract['forbidden_count']
++        if (len(forbidden_ids) != 36 or len(forbidden_ids) != contract['forbidden_count']
+                 or sorted(item[1] for item in forbidden_ids.values()) !=
+                     sorted(contract['always_forbidden_code_identities'])):
+             raise RuntimeError('The exact unit forbidden code inventory differs.')
+         if any(v is not None for v in (sys.getprofile(),threading.getprofile(),sys.gettrace(),threading.gettrace())):
+             raise RuntimeError('An ambient observer would obscure the unit guard.')
+         original_thread = threading.get_ident()
+-        active = {'case':None,'id':None,'method_code':None,'assembly_seen':False,'dispatch_count':0}
++        active = {'case':None,'id':None,'method_code':None,'assembly_seen':False,'cleanup_count':0}
+         assembly_code = worker.assemble_understanding.__code__
+         setup_code = fixture.WholePassContracts.setUp.__code__
+-        direct_case_code = test.EvidenceContracts.direct_case.__code__
+-        direct_callers = [value for value in direct_case_code.co_consts
+-            if isinstance(value,types.CodeType) and value.co_name == 'dispatch']
+-        if len(direct_callers) != 1:
+-            raise RuntimeError('The exact inherited direct-dispatch caller is ambiguous.')
+-        direct_caller_code, = direct_callers
+-        dispatch_code = sys.modules['inference_dispatch_composition'].dispatch_fictional_attempt.__code__
+-        method_codes = {name:getattr(test.PublicationFairnessContracts,name).__code__ for name in test.METHODS}
+-        dispatch_counts = {selection['test_ids'][0]:4,selection['test_ids'][1]:1}
+-        scope_codes = {id(assembly_code):(assembly_code,'assembly'),id(dispatch_code):(dispatch_code,'dispatch')}
++        cleanup_code = recovery.cleanup_fictional_publications.__code__
++        method_codes = {name:getattr(test.PublicationCleanupContracts,name).__code__ for name in test.METHODS}
++        cleanup_counts = dict(zip(selection['test_ids'],(3,2,2,2,2,4),strict=True))
++        scope_codes = {id(assembly_code):(assembly_code,'assembly'),id(cleanup_code):(cleanup_code,'cleanup')}
+         def scope_violation(reason):
+             if len(record['unit_scope_violations']) < 64:
+                 record['unit_scope_violations'].append(reason)
+             else:
+                 record['unit_scope_overflow'] = True
+-            raise RuntimeError('Outside selected publication fairness scope: '+reason)
++            raise RuntimeError('Outside selected publication cleanup scope: '+reason)
+         def append_scope(key, value, maximum):
+             if len(record[key]) >= maximum:
+                 record['unit_scope_overflow'] = True
+@@ -334,7 +330,7 @@
+             if subject is None or subject[0] is not code:
+                 return
+             case = active['case']
+-            if (threading.get_ident() != original_thread or type(case) is not test.PublicationFairnessContracts
++            if (threading.get_ident() != original_thread or type(case) is not test.PublicationCleanupContracts
+                     or active['id'] not in selection['test_ids']):
+                 scope_violation(subject[1]+'_case_or_thread')
+             values = case.__dict__
+@@ -344,15 +340,13 @@
+             # Bounded frame inspection only; never invoke product functions,
+             # execute SQL, wait, or replace any return value from a callback.
+             ancestor = frame.f_back
+-            setup_frame = direct_frame = method_frame = None
++            setup_frame = method_frame = None
+             for _ in range(64):
+                 if ancestor is None:
+                     break
+                 acode = ancestor.f_code
+                 if acode is setup_code and ancestor.f_locals.get('self') is case:
+                     setup_frame = ancestor
+-                if acode is direct_case_code and ancestor.f_locals.get('self') is case:
+-                    direct_frame = ancestor
+                 if acode is active['method_code'] and ancestor.f_locals.get('self') is case:
+                     method_frame = ancestor
+                 ancestor = ancestor.f_back
+@@ -367,24 +361,25 @@
+                 append_scope('assembly_entries',{'test_id':active['id'],'thread':original_thread,
+                     'tenant_id':tenant,'connection_identity':id(store),
+                     'function_file':code.co_filename,'function_line':code.co_firstlineno,
+-                    'setup_file':setup_code.co_filename,'setup_line':setup_code.co_firstlineno},2)
++                    'setup_file':setup_code.co_filename,'setup_line':setup_code.co_firstlineno},6)
+                 return
+             caller = frame.f_back
+-            if (caller is None or caller.f_code is not direct_caller_code or direct_frame is None
+-                    or method_frame is None or active['dispatch_count'] >= dispatch_counts[active['id']]
+-                    or direct_frame.f_locals.get('observation_race') is not True
+-                    or current.get('db_dsn') != values.get('runner_dsn')
+-                    or str(current.get('tenant_id')) != tenant or current.get('scope_id') != values.get('scope')
+-                    or current.get('pass_handle') is not direct_frame.f_locals.get('handle')
+-                    or current.get('captured') is not direct_frame.f_locals.get('captured')
+-                    or current.get('manifest') is not values['configs']['u1']['manifest']
+-                    or current.get('physical_port') != 9890 or current.get('physical_tls') is not False):
+-                scope_violation('dispatch_not_exact_original_fixture')
+-            active['dispatch_count'] += 1
+-            append_scope('direct_dispatch_entries',{'test_id':active['id'],'thread':original_thread,
+-                'tenant_id':tenant,'attempt_id':str(current.get('attempt_id')),
++            invalid_type_case = (active['id'] == selection['test_ids'][0]
++                                 and active['cleanup_count'] == 1)
++            if (caller is not method_frame or method_frame is None
++                    or active['cleanup_count'] >= cleanup_counts[active['id']]
++                    or (type(current.get('state')) is not object if invalid_type_case else
++                        current.get('state') is not method_frame.f_locals.get('state'))):
++                scope_violation('cleanup_not_exact_original_test')
++            primary = current.get('primary')
++            if type(primary) not in (type(None),str,RuntimeError,KeyboardInterrupt):
++                scope_violation('cleanup_primary_kind')
++            active['cleanup_count'] += 1
++            append_scope('cleanup_entries',{'test_id':active['id'],'thread':original_thread,
++                'call_index':active['cleanup_count'],'state_identity':id(current.get('state')),
++                'state_kind':type(current.get('state')).__name__,'primary_kind':type(primary).__name__,
+                 'function_file':code.co_filename,'function_line':code.co_firstlineno,
+-                'caller_file':direct_caller_code.co_filename,'caller_line':direct_caller_code.co_firstlineno},5)
++                'caller_file':method_frame.f_code.co_filename,'caller_line':method_frame.f_code.co_firstlineno},15)
+         guard = call_guard
+         guard_code = guard.__code__
+         record['call_guard_origin'] = {'filename': guard_code.co_filename,
+@@ -407,34 +402,33 @@
+         class UnitResult(unittest.TextTestResult):
+             def startTest(self, case):
+                 name = case.__dict__.get('_testMethodName')
+-                identity = 'inference_publication_recovery_contracts.PublicationFairnessContracts.'+str(name)
++                identity = 'inference_publication_cleanup_contracts.PublicationCleanupContracts.'+str(name)
+                 if (threading.get_ident() != original_thread or active['case'] is not None
+-                        or type(case) is not test.PublicationFairnessContracts or identity not in selection['test_ids']
++                        or type(case) is not test.PublicationCleanupContracts or identity not in selection['test_ids']
+                         or name not in method_codes):
+                     scope_violation('test_start_identity')
+                 active.update(case=case,id=identity,method_code=method_codes[name],
+-                              assembly_seen=False,dispatch_count=0)
+-                append_scope('test_lifecycle',{'test_id':identity,'event':'start','thread':original_thread},4)
++                              assembly_seen=False,cleanup_count=0)
++                append_scope('test_lifecycle',{'test_id':identity,'event':'start','thread':original_thread},12)
+                 super().startTest(case)
+             def stopTest(self, case):
+                 try:
+                     if threading.get_ident() != original_thread or active['case'] is not case:
+                         scope_violation('test_stop_identity')
+                     append_scope('test_lifecycle',{'test_id':active['id'],'event':'stop',
+-                        'thread':original_thread},4)
++                        'thread':original_thread},12)
+                     super().stopTest(case)
+                 finally:
+-                    active.update(case=None,id=None,method_code=None,assembly_seen=False,dispatch_count=0)
++                    active.update(case=None,id=None,method_code=None,assembly_seen=False,cleanup_count=0)
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2, resultclass=UnitResult).run(suite)
+         record['unit_entries_complete'] = (
+-            len(record['direct_dispatch_entries']) == 5
+-            and all(sum(row['test_id'] == key for row in record['direct_dispatch_entries']) == count
+-                    for key,count in dispatch_counts.items())
+-            and len({row['attempt_id'] for row in record['direct_dispatch_entries']}) == 5
+-            and len(record['assembly_entries']) == 2
++            len(record['cleanup_entries']) == 15
++            and all(sum(row['test_id'] == key for row in record['cleanup_entries']) == count
++                    for key,count in cleanup_counts.items())
++            and len(record['assembly_entries']) == 6
+             and sorted(row['test_id'] for row in record['assembly_entries']) == expected
+-            and len(record['test_lifecycle']) == 4 and active['case'] is None
++            and len(record['test_lifecycle']) == 12 and active['case'] is None
+             and sorted(row['test_id'] for row in record['test_lifecycle'] if row['event']=='start') == expected
+             and sorted(row['test_id'] for row in record['test_lifecycle'] if row['event']=='stop') == expected)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),

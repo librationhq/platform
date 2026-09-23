@@ -1,0 +1,998 @@
+{
+  "status": "source-only AST/hash validation; no target imports, SQL, tests, transport or runtime execution",
+  "source_modules": 9,
+  "nonempty_repository_import_closure": 25,
+  "empty_package_initializers": 4,
+  "resolved_repository_import_edges": 117,
+  "repository_import_edges": [
+    [
+      "inference_attempt_store",
+      14,
+      "qualification_candidates",
+      null
+    ],
+    [
+      "inference_attempt_store",
+      15,
+      "qualification_store",
+      null
+    ],
+    [
+      "inference_attempt_store",
+      16,
+      "appeal_security_fence",
+      "enter_security_admission"
+    ],
+    [
+      "inference_attempt_store",
+      17,
+      "packages.spine.tenancy",
+      "assert_tenant_transaction"
+    ],
+    [
+      "inference_attempt_store",
+      18,
+      "packages.spine.understand.pass_basis",
+      "PassHandle"
+    ],
+    [
+      "inference_attempt_store",
+      18,
+      "packages.spine.understand.pass_basis",
+      "assert_current_effect"
+    ],
+    [
+      "inference_attempt_store",
+      19,
+      "inference_attempt_protocol",
+      "BREAKER"
+    ],
+    [
+      "inference_attempt_store",
+      19,
+      "inference_attempt_protocol",
+      "ROUNDS"
+    ],
+    [
+      "inference_attempt_store",
+      19,
+      "inference_attempt_protocol",
+      "STEPS_WITHOUT_AN_INPUT"
+    ],
+    [
+      "inference_attempt_store",
+      20,
+      "packages.spine.understand.client",
+      "ERROR_CODES"
+    ],
+    [
+      "inference_attempt_store",
+      20,
+      "packages.spine.understand.client",
+      "CLEANUP_ERROR_CODES"
+    ],
+    [
+      "inference_attempt_store",
+      20,
+      "packages.spine.understand.client",
+      "REFUSAL_SIGNALS"
+    ],
+    [
+      "packages.spine.understand.client",
+      921,
+      "inference_dispatch_composition",
+      "_Flight"
+    ],
+    [
+      "packages.spine.understand.client",
+      572,
+      "inference_dispatch_composition",
+      "_Flight"
+    ],
+    [
+      "inference_dispatch_composition",
+      16,
+      "qualification_candidates",
+      null
+    ],
+    [
+      "inference_dispatch_composition",
+      17,
+      "qualification_store",
+      null
+    ],
+    [
+      "inference_dispatch_composition",
+      18,
+      "inference_attempt_store",
+      null
+    ],
+    [
+      "inference_dispatch_composition",
+      19,
+      "inference_dispatch_sources",
+      "inspect_dispatch_sources"
+    ],
+    [
+      "inference_dispatch_composition",
+      20,
+      "appeal_security_fence",
+      "enter_security_admission"
+    ],
+    [
+      "inference_dispatch_composition",
+      21,
+      "packages.spine.tenancy",
+      "tenant_transaction"
+    ],
+    [
+      "inference_dispatch_composition",
+      22,
+      "packages.spine.understand.pass_basis",
+      "PassHandle"
+    ],
+    [
+      "inference_dispatch_composition",
+      22,
+      "packages.spine.understand.pass_basis",
+      "_metadata"
+    ],
+    [
+      "inference_dispatch_composition",
+      23,
+      "packages.spine.understand.prompts",
+      "CapturedInputs"
+    ],
+    [
+      "inference_dispatch_composition",
+      23,
+      "packages.spine.understand.prompts",
+      "prompts_from_capture"
+    ],
+    [
+      "inference_dispatch_composition",
+      24,
+      "packages.spine.understand.runs",
+      "parse_response"
+    ],
+    [
+      "inference_dispatch_composition",
+      25,
+      "packages.spine.understand.contracts",
+      "Abstained"
+    ],
+    [
+      "inference_dispatch_composition",
+      25,
+      "packages.spine.understand.contracts",
+      "MODEL_DECLINABLE_CAUSES"
+    ],
+    [
+      "inference_dispatch_composition",
+      26,
+      "packages.spine.understand.client",
+      null
+    ],
+    [
+      "inference_dispatch_composition",
+      26,
+      "packages.spine.understand.provider",
+      null
+    ],
+    [
+      "inference_dispatch_composition",
+      27,
+      "inference_stage_completion",
+      "OwnedStageCompletion"
+    ],
+    [
+      "inference_dispatch_composition",
+      27,
+      "inference_stage_completion",
+      "own_stage_completion"
+    ],
+    [
+      "inference_dispatch_composition",
+      27,
+      "inference_stage_completion",
+      "_own_output"
+    ],
+    [
+      "inference_dispatch_composition",
+      28,
+      "inference_terminal_values",
+      "TerminalSnapshot"
+    ],
+    [
+      "inference_dispatch_composition",
+      28,
+      "inference_terminal_values",
+      "capture_terminal"
+    ],
+    [
+      "inference_dispatch_composition",
+      29,
+      "inference_terminal_store",
+      "settle_fictional_terminal"
+    ],
+    [
+      "inference_dispatch_composition",
+      30,
+      "inference_late_observations",
+      "LateObservation"
+    ],
+    [
+      "inference_dispatch_composition",
+      30,
+      "inference_late_observations",
+      "capture_late_observation"
+    ],
+    [
+      "inference_dispatch_composition",
+      30,
+      "inference_late_observations",
+      "record_fictional_observation"
+    ],
+    [
+      "inference_late_observations",
+      14,
+      "inference_attempt_store",
+      null
+    ],
+    [
+      "inference_late_observations",
+      15,
+      "qualification_store",
+      null
+    ],
+    [
+      "inference_late_observations",
+      16,
+      "packages.spine.understand.client",
+      "ObservationFacts"
+    ],
+    [
+      "inference_late_observations",
+      16,
+      "packages.spine.understand.client",
+      "WireObservation"
+    ],
+    [
+      "inference_late_observations",
+      16,
+      "packages.spine.understand.client",
+      "UsageCursor"
+    ],
+    [
+      "qualification_store",
+      11,
+      "qualification_candidates",
+      null
+    ],
+    [
+      "qualification_store",
+      12,
+      "packages.spine.tenancy",
+      "assert_tenant_transaction"
+    ],
+    [
+      "qualification_store",
+      13,
+      "appeal_security_fence",
+      "enter_security_admission"
+    ],
+    [
+      "qualification_store",
+      14,
+      "packages.spine.understand.router",
+      "PROVIDERS"
+    ],
+    [
+      "qualification_store",
+      14,
+      "packages.spine.understand.router",
+      "route_in_force"
+    ],
+    [
+      "qualification_store",
+      14,
+      "packages.spine.understand.router",
+      "NoRatifiedRoute"
+    ],
+    [
+      "qualification_store",
+      14,
+      "packages.spine.understand.router",
+      "UnknownProvider"
+    ],
+    [
+      "packages.spine.understand.router",
+      42,
+      "packages.spine.understand.provider",
+      "make_anthropic_call"
+    ],
+    [
+      "packages.spine.understand.router",
+      42,
+      "packages.spine.understand.provider",
+      "make_openai_compat_call"
+    ],
+    [
+      "packages.spine.understand.provider",
+      30,
+      "qualification_candidates",
+      null
+    ],
+    [
+      "packages.spine.understand.provider",
+      32,
+      "packages.spine.understand.client",
+      "ANTHROPIC"
+    ],
+    [
+      "packages.spine.understand.provider",
+      32,
+      "packages.spine.understand.client",
+      "OPENAI_COMPAT"
+    ],
+    [
+      "packages.spine.understand.provider",
+      32,
+      "packages.spine.understand.client",
+      "CallResult"
+    ],
+    [
+      "packages.spine.understand.provider",
+      32,
+      "packages.spine.understand.client",
+      "CallAborted"
+    ],
+    [
+      "packages.spine.understand.provider",
+      32,
+      "packages.spine.understand.client",
+      "ProviderStreamError"
+    ],
+    [
+      "packages.spine.understand.provider",
+      32,
+      "packages.spine.understand.client",
+      "observe_events"
+    ],
+    [
+      "packages.spine.understand.provider",
+      32,
+      "packages.spine.understand.client",
+      "observed_model"
+    ],
+    [
+      "packages.spine.understand.provider",
+      32,
+      "packages.spine.understand.client",
+      "stream_call"
+    ],
+    [
+      "packages.spine.understand.provider",
+      35,
+      "packages.spine.understand.runs",
+      "Prompt"
+    ],
+    [
+      "packages.spine.understand.runs",
+      41,
+      "appeal_security_fence",
+      "enter_source_write"
+    ],
+    [
+      "packages.spine.understand.runs",
+      49,
+      "packages.spine.understand.contracts",
+      "Abstained"
+    ],
+    [
+      "packages.spine.understand.runs",
+      49,
+      "packages.spine.understand.contracts",
+      "CLAIM_TYPES"
+    ],
+    [
+      "packages.spine.understand.runs",
+      49,
+      "packages.spine.understand.contracts",
+      "MODEL_DECLINABLE_CAUSES"
+    ],
+    [
+      "packages.spine.understand.runs",
+      49,
+      "packages.spine.understand.contracts",
+      "STEPS"
+    ],
+    [
+      "packages.spine.understand.runs",
+      423,
+      "inference_terminal_metadata",
+      "RecordedRunMetadata"
+    ],
+    [
+      "packages.spine.understand.runs",
+      455,
+      "inference_stage_completion",
+      "IdentityProjection"
+    ],
+    [
+      "packages.spine.understand.runs",
+      468,
+      "packages.spine.understand.pass_basis",
+      "PassHandle"
+    ],
+    [
+      "packages.spine.understand.runs",
+      468,
+      "packages.spine.understand.pass_basis",
+      "PassBasisUnavailable"
+    ],
+    [
+      "packages.spine.understand.pass_basis",
+      10,
+      "appeal_security_fence",
+      "enter_security_admission"
+    ],
+    [
+      "packages.spine.understand.pass_basis",
+      11,
+      "packages.spine.tenancy",
+      "assert_tenant_transaction"
+    ],
+    [
+      "packages.spine.understand.pass_basis",
+      12,
+      "packages.spine.store.fold_receipts",
+      "FoldBinding"
+    ],
+    [
+      "packages.spine.understand.pass_basis",
+      12,
+      "packages.spine.store.fold_receipts",
+      "resolve_fold_receipt"
+    ],
+    [
+      "packages.spine.understand.pass_basis",
+      13,
+      "packages.spine.understand.prompts",
+      "CapturedInputs"
+    ],
+    [
+      "packages.spine.understand.pass_basis",
+      13,
+      "packages.spine.understand.prompts",
+      "NAMEABLE"
+    ],
+    [
+      "packages.spine.understand.prompts",
+      66,
+      "appeal_security_fence",
+      "enter_security_admission"
+    ],
+    [
+      "packages.spine.understand.prompts",
+      67,
+      "packages.spine.tenancy",
+      "assert_tenant_transaction"
+    ],
+    [
+      "packages.spine.understand.prompts",
+      67,
+      "packages.spine.tenancy",
+      "session_tenant"
+    ],
+    [
+      "packages.spine.understand.prompts",
+      68,
+      "packages.spine.understand.runs",
+      "Prompt"
+    ],
+    [
+      "packages.spine.understand.prompts",
+      68,
+      "packages.spine.understand.runs",
+      "_withhold_prose"
+    ],
+    [
+      "packages.spine.understand.prompts",
+      68,
+      "packages.spine.understand.runs",
+      "report_ref"
+    ],
+    [
+      "packages.spine.understand.prompts",
+      69,
+      "packages.spine.understand.taxonomy",
+      "load_release"
+    ],
+    [
+      "appeal_security_fence",
+      14,
+      "packages.spine.tenancy",
+      "assert_tenant_transaction"
+    ],
+    [
+      "packages.spine.store.fold_receipts",
+      11,
+      "packages.spine.tenancy",
+      "assert_session_tenant"
+    ],
+    [
+      "inference_stage_completion",
+      6,
+      "inference_terminal_counts",
+      "estimate_missing"
+    ],
+    [
+      "inference_stage_completion",
+      8,
+      "qualification_candidates",
+      null
+    ],
+    [
+      "inference_stage_completion",
+      9,
+      "inference_attempt_store",
+      "SettlementFacts"
+    ],
+    [
+      "inference_stage_completion",
+      10,
+      "packages.spine.understand.client",
+      "WireObservation"
+    ],
+    [
+      "inference_stage_completion",
+      11,
+      "packages.spine.understand.pass_basis",
+      "PassHandle"
+    ],
+    [
+      "inference_stage_completion",
+      12,
+      "packages.spine.understand.prompts",
+      "CapturedInputs"
+    ],
+    [
+      "inference_stage_completion",
+      13,
+      "packages.spine.understand.runs",
+      "Prompt"
+    ],
+    [
+      "inference_stage_completion",
+      14,
+      "packages.spine.understand.contracts",
+      "Abstained"
+    ],
+    [
+      "inference_stage_completion",
+      14,
+      "packages.spine.understand.contracts",
+      "CLAIM_TYPES"
+    ],
+    [
+      "inference_terminal_store",
+      7,
+      "inference_attempt_store",
+      null
+    ],
+    [
+      "inference_terminal_store",
+      8,
+      "qualification_store",
+      null
+    ],
+    [
+      "inference_terminal_store",
+      9,
+      "inference_terminal_values",
+      "TerminalSnapshot"
+    ],
+    [
+      "inference_terminal_store",
+      9,
+      "inference_terminal_values",
+      "TerminalMeterUnavailable"
+    ],
+    [
+      "inference_terminal_store",
+      9,
+      "inference_terminal_values",
+      "require"
+    ],
+    [
+      "inference_terminal_store",
+      10,
+      "inference_terminal_metadata",
+      "RecordedRunMetadata"
+    ],
+    [
+      "inference_terminal_store",
+      11,
+      "inference_stage_completion",
+      "IdentityProjection"
+    ],
+    [
+      "inference_terminal_store",
+      12,
+      "packages.spine.understand.pass_basis",
+      "PassHandle"
+    ],
+    [
+      "inference_terminal_store",
+      13,
+      "packages.spine.understand.contracts",
+      "Abstained"
+    ],
+    [
+      "inference_terminal_store",
+      14,
+      "packages.spine.understand.runs",
+      "record_owned_step"
+    ],
+    [
+      "inference_terminal_values",
+      5,
+      "inference_terminal_counts",
+      "estimate_missing"
+    ],
+    [
+      "inference_terminal_values",
+      6,
+      "inference_attempt_store",
+      "SettlementFacts"
+    ],
+    [
+      "inference_terminal_values",
+      7,
+      "packages.spine.understand.client",
+      "WireObservation"
+    ],
+    [
+      "inference_terminal_values",
+      8,
+      "packages.spine.understand.runs",
+      "Prompt"
+    ],
+    [
+      "inference_terminal_values",
+      8,
+      "packages.spine.understand.runs",
+      "prompt_hash"
+    ],
+    [
+      "inference_terminal_values",
+      112,
+      "inference_stage_completion",
+      "IdentityProjection"
+    ],
+    [
+      "inference_terminal_values",
+      53,
+      "inference_stage_completion",
+      "IdentityProjection"
+    ],
+    [
+      "inference_dispatch_sources",
+      10,
+      "appeal_security_fence",
+      "enter_security_admission"
+    ],
+    [
+      "inference_dispatch_sources",
+      11,
+      "packages.spine.tenancy",
+      "assert_tenant_transaction"
+    ],
+    [
+      "inference_dispatch_sources",
+      12,
+      "packages.spine.context_sources",
+      "MAX_SOURCES"
+    ],
+    [
+      "inference_dispatch_sources",
+      13,
+      "packages.spine.understand.pass_basis",
+      "PassHandle"
+    ],
+    [
+      "inference_dispatch_sources",
+      14,
+      "packages.spine.understand.prompts",
+      "MAX_CAPTURE_RELATIONSHIPS"
+    ]
+  ],
+  "external_import_names": [
+    "__future__",
+    "base64",
+    "binascii",
+    "collections",
+    "contextlib",
+    "dataclasses",
+    "datetime",
+    "decimal",
+    "hashlib",
+    "http.client",
+    "json",
+    "math",
+    "os",
+    "psycopg",
+    "psycopg.conninfo",
+    "psycopg.pq",
+    "psycopg.types.json",
+    "pydantic",
+    "re",
+    "select",
+    "socket",
+    "threading",
+    "time",
+    "typing",
+    "uuid",
+    "weakref"
+  ],
+  "whole_selected_closure": {
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "inference_attempt_protocol": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/protocol.py",
+      "bytes": 3012,
+      "sha256": "57bb74d7028d15a0db53ac1a7e8addfdda50cb73408c74678c807734060a8281"
+    },
+    "inference_attempt_store": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/attempts.py",
+      "bytes": 16553,
+      "sha256": "fae6efd857595e767730c50186161da89a005c4605ced8155b4a22614673e0d6"
+    },
+    "inference_dispatch_composition": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/composition.py",
+      "bytes": 31952,
+      "sha256": "943d3f0498a9308895ad9d9a591e03bc3de8a1c808fe1d8f25c01da359a6cc07"
+    },
+    "inference_dispatch_sources": {
+      "path": "exchange/inference-dispatch-source-2026-09-19/inspection.py",
+      "bytes": 14606,
+      "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+    },
+    "inference_late_observations": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/observations.py",
+      "bytes": 7893,
+      "sha256": "588d849bc9fdd0fdecb08b1ee67c2777c3337d041ebabc33f3426f1c40a34028"
+    },
+    "inference_stage_completion": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/completion.py",
+      "bytes": 8259,
+      "sha256": "a00ba8765112bed99a96edc09760838196c7ee418f7f69471f49656ab4ff86ad"
+    },
+    "inference_terminal_counts": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/counts.py",
+      "bytes": 924,
+      "sha256": "edc8c3249ae1c7835cc3712fb14ed7a7d7b4aa5e38ef13edbe1ac127b3f85fb6"
+    },
+    "inference_terminal_metadata": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/metadata.py",
+      "bytes": 1278,
+      "sha256": "b30d47f596995b3e4d256bb5aea5640d64e225250950c8ad87a52b4458712ea3"
+    },
+    "inference_terminal_store": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/helper.py",
+      "bytes": 8884,
+      "sha256": "fe833b2d6a49c991573937596838d2fcf03c4c4f206b0c158e675a88aea8da11"
+    },
+    "inference_terminal_values": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/metering.py",
+      "bytes": 7661,
+      "sha256": "ea751decf30530252ae39a090b796cd11a8f6c74f601ab6db304f17219f9f2de"
+    },
+    "packages.spine.context_sources": {
+      "path": "exchange/card-context-foundation-2026-09-19/shared/context_sources.py",
+      "bytes": 10629,
+      "sha256": "b7e784fe033a576187f40a20a3ebc4c7f97e6e501b6c0f1f796c65c865953f1f"
+    },
+    "packages.spine.store.fold_receipts": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "bytes": 4640,
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.understand.client": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/client.py",
+      "bytes": 53774,
+      "sha256": "877631f03078adc6003b0558ef19737519ca56da76a8eaac23067a6fb3eb5897"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/contracts.py",
+      "bytes": 21954,
+      "sha256": "713eeb9398a0d49fd45a19ab37a9786367dc9fcc5a731a18a22e3d3fe3bde456"
+    },
+    "packages.spine.understand.pass_basis": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/pass_basis.py",
+      "bytes": 16933,
+      "sha256": "7a4bd305e5a0be5505a9b7cd5f8da24b7eb03e9dba0ac0c077e0d9d554148914"
+    },
+    "packages.spine.understand.prompts": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py",
+      "bytes": 55251,
+      "sha256": "3c8968ea135b9be349e831131a18af7048ce01ae1f20236f933347abd67f771a"
+    },
+    "packages.spine.understand.provider": {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/provider.py",
+      "bytes": 15805,
+      "sha256": "cc579dd78f295581ea9f312cdb2702a7ab36fd9e13c4ca00a13ce894ac5edd3e"
+    },
+    "packages.spine.understand.router": {
+      "path": "packages/spine/understand/router.py",
+      "bytes": 10394,
+      "sha256": "b0e3a43471dd4ac88c96effb76632e653620601887a7179755f1e7b82317361b"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/runs.py",
+      "bytes": 29219,
+      "sha256": "eccf416c5c53c1bd93b8ffc454bb228f6ad14492cbbda5bbe726e7fb3240fe4d"
+    },
+    "packages.spine.understand.spend": {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/spend.py",
+      "bytes": 22314,
+      "sha256": "69db2309cc23f4795a7cb616f527083dfe97393a4ebd9dbab522b77b4fc10889"
+    },
+    "packages.spine.understand.taxonomy": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate01/taxonomy.py",
+      "bytes": 6025,
+      "sha256": "51f671e87dab13c2aa76560e7027c5409aeb8845721a8d6cd136a7b053dd8859"
+    },
+    "qualification_candidates": {
+      "path": "exchange/inference-qualification-foundation-2026-09-19/qualification_candidates.py",
+      "bytes": 14343,
+      "sha256": "a47c9b7230453ae4d38adff4f6633870c761e068170057e3a5cf782d9ee39430"
+    },
+    "qualification_store": {
+      "path": "exchange/inference-qualification-store-2026-09-19/helper.py",
+      "bytes": 15610,
+      "sha256": "2895b70b7e2f780917d3f2fe066252e54e5578af79e215aeaf3871e575f81703"
+    }
+  },
+  "empty_initializers": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand": {
+      "path": "packages/spine/understand/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.store": {
+      "path": "packages/spine/store/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "no_legacy_pipeline_in_product_closure": true,
+  "attempt_helper_only_import_changed": true,
+  "source_relocations": [
+    {
+      "name": "_MAX_OWNED_OUTPUT_BYTES",
+      "source": {
+        "path": "exchange/inference-attempt-completion-2026-09-19/candidate01/pipeline.py",
+        "bytes": 95061,
+        "sha256": "ffca55065be38efaa98ea386b7d7606a0695a096037c68398df4420a4a04bbe2"
+      },
+      "source_lines": [
+        311,
+        311
+      ],
+      "source_span_sha256": "816e3270cc919ada6e0184f9ec3a94f49baaf5eed2e91601c0185f02b52a899f",
+      "destination": {
+        "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/completion.py",
+        "bytes": 8259,
+        "sha256": "a00ba8765112bed99a96edc09760838196c7ee418f7f69471f49656ab4ff86ad"
+      },
+      "AST_sha256": "0091747b257dd85c8c17bf2a1f8d71c1e1956391d5558c15b7092c04a9a39fa0",
+      "exact_AST_identity": true
+    },
+    {
+      "name": "_own_output",
+      "source": {
+        "path": "exchange/inference-attempt-completion-2026-09-19/candidate01/pipeline.py",
+        "bytes": 95061,
+        "sha256": "ffca55065be38efaa98ea386b7d7606a0695a096037c68398df4420a4a04bbe2"
+      },
+      "source_lines": [
+        320,
+        331
+      ],
+      "source_span_sha256": "a2717ba2e647233247600f36278060309cd7c8bf8ba8821aaa2d8b80729ad6ee",
+      "destination": {
+        "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/completion.py",
+        "bytes": 8259,
+        "sha256": "a00ba8765112bed99a96edc09760838196c7ee418f7f69471f49656ab4ff86ad"
+      },
+      "AST_sha256": "9549aba5cc175c76f66c23d8c7d07a9caf79e3ae80847f919a474dcc26e3058d",
+      "exact_AST_identity": true
+    },
+    {
+      "name": "BREAKER",
+      "source": {
+        "path": "exchange/inference-attempt-completion-2026-09-19/candidate01/pipeline.py",
+        "bytes": 95061,
+        "sha256": "ffca55065be38efaa98ea386b7d7606a0695a096037c68398df4420a4a04bbe2"
+      },
+      "source_lines": [
+        135,
+        174
+      ],
+      "source_span_sha256": "e6dafd8a0de33562ba35e90593ea9be146cdfd2669d0a6b60cb54543d4dabf85",
+      "destination": {
+        "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/protocol.py",
+        "bytes": 3012,
+        "sha256": "57bb74d7028d15a0db53ac1a7e8addfdda50cb73408c74678c807734060a8281"
+      },
+      "AST_sha256": "1449a9660da70e6ef45a4157e84868b62d67e7771e8d3a8122fae02081c86e2b",
+      "exact_AST_identity": true
+    },
+    {
+      "name": "ROUNDS",
+      "source": {
+        "path": "exchange/inference-attempt-completion-2026-09-19/candidate01/pipeline.py",
+        "bytes": 95061,
+        "sha256": "ffca55065be38efaa98ea386b7d7606a0695a096037c68398df4420a4a04bbe2"
+      },
+      "source_lines": [
+        177,
+        178
+      ],
+      "source_span_sha256": "f4a30e866e98d266b8217429153c3d2786ca0754e46b9c3bdd8fe6c7530436c5",
+      "destination": {
+        "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/protocol.py",
+        "bytes": 3012,
+        "sha256": "57bb74d7028d15a0db53ac1a7e8addfdda50cb73408c74678c807734060a8281"
+      },
+      "AST_sha256": "a6cfdcf37278c53f3d11d1c5b6e599335f2cb8b1f9439f31ce2b3772bffbabb5",
+      "exact_AST_identity": true
+    },
+    {
+      "name": "STEPS_WITHOUT_AN_INPUT",
+      "source": {
+        "path": "exchange/inference-attempt-completion-2026-09-19/candidate01/pipeline.py",
+        "bytes": 95061,
+        "sha256": "ffca55065be38efaa98ea386b7d7606a0695a096037c68398df4420a4a04bbe2"
+      },
+      "source_lines": [
+        206,
+        206
+      ],
+      "source_span_sha256": "d143a39c9c45d31a9d2fa8b001586215e026782e351cb681121508c6bb37cac5",
+      "destination": {
+        "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/protocol.py",
+        "bytes": 3012,
+        "sha256": "57bb74d7028d15a0db53ac1a7e8addfdda50cb73408c74678c807734060a8281"
+      },
+      "AST_sha256": "a3404b36a30871a3c71ea60077f2cb7f42b6cec9ca0116b0630c861b76865a2c",
+      "exact_AST_identity": true
+    }
+  ],
+  "unverified": [
+    "PostgreSQL syntax/constraints/privileges and actual driver conversion",
+    "synchronous watcher/publication races and control cleanup",
+    "actual loopback/DB compatibility suite",
+    "Q5 event/safety consumer and complete worker integration"
+  ]
+}

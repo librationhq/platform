@@ -1,0 +1,1 @@
+src/MemberRecordRoute.tsx(27,44): error TS2367: This comparison appears to be unintentional because the types '"visible"' and '"hidden"' have no overlap.

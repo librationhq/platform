@@ -1,0 +1,86 @@
+{
+  "head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+  "main": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+  "actual_runner_sha256": "051164aa1c4c539529c027b8c02de398fe4ebbafda01287cb5091e92664f9730",
+  "prior_manifest_files_unchanged": {
+    "exchange/migration-release-cure-2026-09-14": {
+      "candidate/infra/migrate.sh": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+      "candidate/infra/migrate.py": "415befacb62eca7da1c6dd4e2502338c3a56b4fda794847c48052497d3e03ac2",
+      "test_release.py": "a0e9ef1f8af67d3911740b0e18b439d3e047805e6114c50f931f127ee6187ba4",
+      "candidate.patch": "b4ffa151458236aa3db78e221ba4b854b4a8c8fefdaeeb92f78ed39b9af80a0d"
+    },
+    "exchange/migration-release-cure-2026-09-14/v2": {
+      "candidate/infra/migrate.sh": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+      "candidate/infra/migrate.py": "3a9ff6b9afddd612cdad3cdfb9f963e96a0f126fd8bf647d60a2349be40ed749",
+      "candidate.patch": "6cec01b7d898e65e86729f01425345c32545717bdc9d69e2c0ba42d9b05c2b4f",
+      "test_settings_contract.py": "18424990d773d097ab269a6899cff0abe4b23d094e79ce3706fe16de5cd04cf6",
+      "corpus-contract.json": "7ade783fd18ae94647df980d61a62b1388e7449781f4663f62c265ee80909f8f"
+    }
+  },
+  "bound_v3": {
+    "candidate/infra/migrate.sh": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+    "candidate/infra/migrate.py": "daded664f5474edbd285b13c406d642f372768bc06b98e85156fe07fd70ab27c",
+    "candidate.patch": "37bb165b68e0f2e7bdaee1208932b2872b585e875243cdd44fa255c23755fb75",
+    "v2-to-v3.patch": "e56c322417f776496439e52bb34c27e5ed6c32a4200a5df7da18908685905fb9",
+    "test_identifier_contract.py": "513d97874c1108638a9ff88f95d2e00374f82737ace2ae06b5eebc83990a72d7",
+    "corpus-contract.json": "25fca87d6f7aaf646115e96fa5f314d6bf63e8de49bc43358ff56ea9bd3507d6"
+  },
+  "bound_review_inputs": {
+    "v2/independent-review-two.md": "078b62fb531b4f8c9690cc829f756663097f5ea8b318a26280971af55e99db09",
+    "v2/review-two-unicode-boundary.py": "1447bd4c42a2dfeade952b1674b61a0a56eaa9e7bccc5f83f86e3fd573c26311",
+    "review-one-confirmation.py": "4b1470cc9e3bdc923dafa08bfcc006592bfb43a2bfcdaf18290223ec4c036df1",
+    "review-one-probes.py": "77ed278aa6c059e946fd6f791bc609de0d0de3e883f8f28c1951db6d8e088e57",
+    "test_release.py": "a0e9ef1f8af67d3911740b0e18b439d3e047805e6114c50f931f127ee6187ba4",
+    "v2/test_settings_contract.py": "18424990d773d097ab269a6899cff0abe4b23d094e79ce3706fe16de5cd04cf6"
+  },
+  "all_123_actual_source_files_unchanged": true,
+  "actual_123_ledger_matches_source_and_repeat_timestamps": true,
+  "exact_unicode_fixture_bytes_same_old_and_new": true,
+  "candidate_apply_check": 0,
+  "evidence_sha256": {
+    "boundary-final-results.json": "0e7360d1bee6dcbb00f8944b8740e864fb69f2f882685744f0058622ec45741a",
+    "confirmation-final-results.json": "7bc70eceb3d9122bdea794c172d65060ebb7ce9134ac629b64805ab29de242c7",
+    "identifier-results.json": "dbe762c3552e98045c6b6a11a1ee8f55c82e117cb5994d0f4b93003ef07cddbd",
+    "matrix-final-results.json": "1e6054fdf13411f5c69cef70f4906816cb2b5f7b80b040dcf6d512df32721d2e",
+    "old-unicode-results.json": "a729debdf90918cf07e3129fac57b951ffcd7e1159fb4e8ea34b6a2d3c9ae0d3",
+    "settings-final-results.json": "36bafb4a4357f50817d82fc417e74b16fe7ee45295a40d3870581da5cad1e106",
+    "unicode-final-results.json": "6d897168afe1678d96c5903ebe3353d205c9a6af2299db1f37f639dfc37fc5ad"
+  },
+  "cleanup": {
+    "boundary-final-results.json": {
+      "returncode": 0,
+      "stdout": "libration-migration-cure-56d6387a5beb\n",
+      "stderr": ""
+    },
+    "confirmation-final-results.json": {
+      "returncode": 0,
+      "stdout": "libration-migration-cure-acbeeb53f392\n",
+      "stderr": ""
+    },
+    "identifier-results.json": {
+      "returncode": 0,
+      "stdout": "libration-migration-cure-d7d93de9e252\n",
+      "stderr": ""
+    },
+    "matrix-final-results.json": {
+      "returncode": 0,
+      "stdout": "libration-migration-cure-ab9976c3e132\n",
+      "stderr": ""
+    },
+    "old-unicode-results.json": {
+      "returncode": 0,
+      "stdout": "libration-migration-cure-27651aea639b\n",
+      "stderr": ""
+    },
+    "settings-final-results.json": {
+      "returncode": 0,
+      "stdout": "libration-migration-cure-3dce7d47c1d7\n",
+      "stderr": ""
+    },
+    "unicode-final-results.json": {
+      "returncode": 0,
+      "stdout": "libration-migration-cure-d69a0e28f393\n",
+      "stderr": ""
+    }
+  }
+}

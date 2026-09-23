@@ -1,0 +1,71 @@
+{
+  "verdict": "REFUSE submitted v2 for inherited P2 Recorded reason predicate; generation/focus cure bounded satisfactory",
+  "node": {
+    "path": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+    "version": "v22.23.2"
+  },
+  "bound_sources": {
+    "exchange/quarantine-review-binding-2026-09-15/client-v2/source-manifest.json": "ce1732a6f8002d351c5474e98ab3a69b2b52a7bd6128826735ed7ef3a94a7ac1",
+    "exchange/quarantine-review-binding-2026-09-15/client-v2/v2-delta.patch": "79c43555fceb1738e084c23fe2714ce635495b4771cc0c6732ec09ccf4ba0430",
+    "exchange/quarantine-review-binding-2026-09-15/client-v2/own-delta.patch": "1872e6c1b3e84923920e257c0d697ddf98dbbafda7e4131b53e6a35ca978bdc9",
+    "exchange/quarantine-review-binding-2026-09-15/client-v2/candidate.patch": "9a1266504594e02434b47e7c6921a21f2e058d0787d2a36d50fbf36f4b5fb2ae",
+    "exchange/quarantine-row-composition-v2-2026-09-15/source-manifest.json": "1542910b541fc1d799b60017733365ea2488fffcde8bf1a6d9fbb3ef18e0f176",
+    "exchange/quarantine-row-composition-v2-2026-09-15/own-delta.patch": "8d11437804c0e2e8c744cb9096246aaf1ada3e2c442f768440e44e7ee891b6ed",
+    "exchange/quarantine-row-composition-v2-2026-09-15/candidate.patch": "3b59357974570f5d312754d723998467fdc94a0869150c9298a9ef39c62ae040",
+    "exchange/quarantine-review-binding-2026-09-15/PROTOCOL-PROPOSAL.md": "c5381b256158fe0b3913611e2201084700341293c9f665ec3defddecccde7539",
+    "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54",
+    "exchange/console-row-validation-2026-09-15/source-manifest.json": "a28e6559b2592fc0897d4c6db79668a8aca0518c1f62cafade00b83e9fc9f882",
+    "exchange/quarantine-row-composition-2026-09-15/source-manifest.json": "8c9503f4ad8c7fcc50fa57091b530d3e18ad3403159c2a1682323c83a4da1f02",
+    "exchange/quarantine-review-binding-2026-09-15/client-candidate/source-manifest.json": "434ff1e1b94033450bb2d2bff30d3acb86f4f99ec67fda901bdefe9e40a3ae46"
+  },
+  "additional_read_sources": {
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/README.md": "aece05e9347e1d0ea4c392612deaddf0d9ba9276754f424026a4f9582ccb5e15",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-row-composition-v2-2026-09-15/README.md": "537ce90ab5204a5b00a3069952f58959a9afc164246a306a9e2296bbaa26e029",
+    "/Users/deepankerseth/Work/libration-campaign/BUILDOUT-WORDING-DECISION-2026-09-14.md": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9"
+  },
+  "post_test_recheck": {
+    "maker_sources": 67,
+    "composition_sources": 70,
+    "runtime_client_sources_unchanged": 66
+  },
+  "test_evidence": {
+    "new_v2_first": {
+      "pass": 12,
+      "fail": 1
+    },
+    "final": {
+      "pass": 18,
+      "fail": 1,
+      "selected": 19,
+      "skipped_legacy_observations": 2,
+      "suites": 2,
+      "duration_seconds": 2.04
+    },
+    "predecessor": {
+      "selected": 5,
+      "fail": 5,
+      "skipped": 16,
+      "limitations": "three absent-warning/retention feature expectations; one sibling request defect and one actor-predicate defect"
+    },
+    "strict_types_exit": 0
+  },
+  "review_files": {
+    "independent-review.md": "824b588c115f6aae608e506007290521aea8a10c08e424063b89770db2566382",
+    "prepare_review.py": "acc18014662b6504f93a37e0720c5049bbe429db9824979039461ae4edd1b8bd",
+    "freeze_review.py": "4514e266ab05fe996870acb5017fd6bce7bd5c68fcc7b10928b458a756984512",
+    "source-verification.json": "d8395fc0056e5b1f737195ed5d366186f4f862f375c5e468608c018f55a7f1f6",
+    "v2-first.txt": "06d8df8027fdcf50a73c73c1fe6edf14c3c474647d2e1a361e8eb85f92bac229",
+    "focused-final.txt": "70ee5d4d72d3638c18e8b551aa4626cd4deea36a9c4b21a04520d538f6b35670",
+    "predecessor-cure-controls.txt": "ec05650cd73b198f23e86627aaebc475e11cf5a1638d2b982c2195f3229023e8",
+    "types-review.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reconstruct-v2.txt": "6db923555c4fba2c9f915fe554fcce25a407108466526e1c369fb115b284e05d",
+    "reconstruct-composition-cumulative.txt": "0b38f65df5c62f9756bc2bdffaa31af019017ab7ee6b2da1cb62602eddaf44b6",
+    "runtime/web/src/console/ReviewerOneV2.test.tsx": "54046e6abdc9cb55c3fc641544e07fca44197fb6964834cbff2712ece5cb0c17",
+    "runtime/web/src/console/ReviewerOneQuarantine.test.tsx": "3a99d9f01e941e0e6c555dd3723f6c23b253fd13197a56423b427f74ac63164c",
+    "runtime/web/vitest.config.mjs": "22efe81bf1ebcf0e25627f71bc3569f890609540a3bf11786833165a5d497e4d",
+    "runtime/web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "predecessor-runtime/web/src/console/ReviewerOneV2.test.tsx": "54046e6abdc9cb55c3fc641544e07fca44197fb6964834cbff2712ece5cb0c17",
+    "predecessor-runtime/web/src/console/ReviewerOneQuarantine.test.tsx": "3a99d9f01e941e0e6c555dd3723f6c23b253fd13197a56423b427f74ac63164c",
+    "predecessor-runtime/web/src/console/Quarantine.tsx": "5886a39c659657f1a9e5d98211de1da7fb5f4e876f8f1782953d339c45fd9844"
+  }
+}

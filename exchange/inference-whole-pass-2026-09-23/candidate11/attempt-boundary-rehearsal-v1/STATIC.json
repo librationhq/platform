@@ -1,0 +1,58 @@
+{
+  "scope": "T0 AST/hash/JSON only",
+  "target_imports": false,
+  "module_count": 35,
+  "empty_count": 4,
+  "source11_product_aliases": 32,
+  "fixture_aliases": [
+    "attempt_store_contracts",
+    "pass_basis_contracts",
+    "pass_input_contracts"
+  ],
+  "all_methods_helpers_AST_preserved": true,
+  "only_test_changes": [
+    "METHODS=()",
+    "refusing load_tests"
+  ],
+  "selected_ids": [
+    "attempt_store_contracts.AttemptStoreContracts.test_both_withdrawal_orders_and_global_nowait_owner_unwind",
+    "attempt_store_contracts.AttemptStoreContracts.test_ordinary_roles_foreign_references_and_production_refuse"
+  ],
+  "internal_from_count": 143,
+  "internal_import_edges": 159,
+  "unresolved_symbols": [],
+  "SQL_count": 146,
+  "prefix139_exact": true,
+  "six_product_extensions_exact_and_ordered": true,
+  "pipeline_and_spend_not_selected": true,
+  "changed_aliases": [
+    "attempt_store_contracts",
+    "inference_attempt_store",
+    "packages.spine.understand.client",
+    "packages.spine.understand.contracts",
+    "packages.spine.understand.provider",
+    "packages.spine.understand.runs",
+    "qualification_store"
+  ],
+  "added_aliases": [
+    "inference_attempt_protocol",
+    "inference_dispatch_composition",
+    "inference_dispatch_sources",
+    "inference_late_observations",
+    "inference_stage_acceptance",
+    "inference_stage_completion",
+    "inference_terminal_counts",
+    "inference_terminal_metadata",
+    "inference_terminal_store",
+    "inference_terminal_values",
+    "packages.spine.context_sources"
+  ],
+  "removed_aliases": [
+    "packages.spine.understand.pipeline",
+    "packages.spine.understand.spend"
+  ],
+  "no_runtime": true,
+  "bound_reference_count": 202,
+  "bound_distinct_paths": 194,
+  "all_bound_refs_verified": true
+}

@@ -1,0 +1,110 @@
+--- a/web/src/reportSubmission.ts
++++ b/web/src/reportSubmission.ts
+@@ -100,17 +100,31 @@
+         }
+       }
+       publish({ ...state, phase: 'sending', request })
++      let timer: ReturnType<typeof setTimeout> | undefined
+       try {
+-        const response = await transport('/api/reports', {
+-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+-          body: JSON.stringify(request),
+-        })
+-        if (!response.ok) throw new Error('No acceptance confirmation')
+-        const receipt = readReceipt(await response.json(), request.request_id)
++        const controller = new AbortController()
++        const receipt = await Promise.race([
++          (async () => {
++            const response = await transport('/api/reports', {
++              method: 'POST', headers: { 'Content-Type': 'application/json' },
++              body: JSON.stringify(request), signal: controller.signal,
++            })
++            if (!response.ok) throw new Error('No acceptance confirmation')
++            return readReceipt(await response.json(), request.request_id)
++          })(),
++          new Promise<never>((_, reject) => {
++            timer = setTimeout(() => {
++              reject(new Error('No acceptance confirmation'))
++              controller.abort()
++            }, 30000)
++          }),
++        ])
+         if (state.request === request) publish({ ...state, phase: 'received', receipt,
+           text: '', request: null })
+       } catch {
+         if (state.request === request) publish({ ...state, phase: 'uncertain' })
++      } finally {
++        clearTimeout(timer)
+       }
+     },
+   }
+--- a/web/src/ReportPage.test.tsx
++++ b/web/src/ReportPage.test.tsx
+@@ -3,7 +3,7 @@
+ import { ReportPage } from './ReportPage'
+ import { createReportSubmission } from './reportSubmission'
+ 
+-afterEach(() => { cleanup(); vi.restoreAllMocks() })
++afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers() })
+ const firstId = '00000000-0000-4000-8000-000000000101'
+ const nextId = '00000000-0000-4000-8000-000000000102'
+ const receiptId = '00000000-0000-4000-8000-000000000201'
+@@ -259,3 +259,58 @@
+   await screen.findByText(receiptId)
+   expect(document.activeElement).toBe(navigation)
+ })
++
++it('bounds a missing response without losing the request and ignores a late older attempt', async () => {
++  vi.useFakeTimers()
++  const finishes: ((response: Response) => void)[] = []
++  const transport = vi.fn<typeof fetch>().mockImplementation(() => new Promise((resolve) => { finishes.push(resolve) }))
++  const ids = vi.fn(() => firstId)
++  const submission = createReportSubmission(transport, ids)
++  submission.edit('Fictional stalled response.', false)
++  const first = submission.send()
++  expect(submission.getSnapshot().phase).toBe('sending')
++  await vi.advanceTimersByTimeAsync(30000)
++  expect(submission.getSnapshot().phase).toBe('uncertain')
++  await first
++  expect(submission.getSnapshot().request?.request_id).toBe(firstId)
++  expect(submission.getSnapshot().text).toBe('Fictional stalled response.')
++  expect(transport.mock.calls[0][1]?.signal?.aborted).toBe(true)
++  const retry = submission.send()
++  expect(transport.mock.calls[1][1]?.body).toBe(transport.mock.calls[0][1]?.body)
++  expect(transport.mock.calls[1][1]?.signal?.aborted).toBe(false)
++  finishes[0](json(receipt('admitted')))
++  await Promise.resolve()
++  await Promise.resolve()
++  expect(submission.getSnapshot().phase).toBe('sending')
++  expect(submission.getSnapshot().receipt).toBeNull()
++  finishes[1](json(receipt('pending')))
++  await retry
++  expect(submission.getSnapshot().receipt?.admission_state).toBe('pending')
++  expect(ids).toHaveBeenCalledTimes(1)
++  expect(vi.getTimerCount()).toBe(0)
++})
++
++it('bounds stalled response parsing and clears the timer after successful receipt', async () => {
++  vi.useFakeTimers()
++  let finishBody!: (value: unknown) => void
++  const stalled = { ok: true, json: () => new Promise((resolve) => { finishBody = resolve }) } as Response
++  const transport = vi.fn<typeof fetch>().mockResolvedValueOnce(stalled)
++    .mockResolvedValueOnce(json(receipt('overflowed')))
++  const submission = createReportSubmission(transport, () => firstId)
++  submission.edit('Fictional stalled receipt body.', false)
++  const first = submission.send()
++  await Promise.resolve()
++  await vi.advanceTimersByTimeAsync(30000)
++  expect(submission.getSnapshot().phase).toBe('uncertain')
++  await first
++  expect(submission.getSnapshot().request?.request_id).toBe(firstId)
++  await submission.send()
++  expect(submission.getSnapshot().receipt?.admission_state).toBe('overflowed')
++  expect(vi.getTimerCount()).toBe(0)
++  finishBody(receipt('admitted'))
++  await Promise.resolve()
++  await Promise.resolve()
++  expect(submission.getSnapshot().receipt?.admission_state).toBe('overflowed')
++  await vi.advanceTimersByTimeAsync(60000)
++  expect(submission.getSnapshot().phase).toBe('received')
++})

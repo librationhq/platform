@@ -1,0 +1,89 @@
+--- exchange/inference-transport-observations-2026-09-19/candidate03/client.py
++++ exchange/inference-transport-observations-2026-09-19/candidate04/client.py
+@@ -133,14 +133,16 @@
+ MAX_IDENTITY_OBSERVATIONS = 32
+ MAX_IDENTITY_BYTES = 256
+ MAX_USAGE_TOKENS = (1 << 63) - 1
++CLEANUP_ERROR_CODES = frozenset({"watchdog_cleanup", "response_cleanup",
++    "connection_cleanup", "multiple_cleanup_failures"})
+ ERROR_CODES = frozenset({
+     "api_error", "authentication_error", "billing_error", "invalid_request_error",
+     "not_found_error", "overloaded_error", "permission_error", "rate_limit_error",
+     "request_too_large", "server_error", "other_provider_error",
+     "oversized_frame", "oversized_stream", "identity_limit", "invalid_frame",
+     "connect_timeout", "socket_error", "http_protocol_error", "request_encoding",
+-    "callback_error", "assembly_error", "unsupported_fallback", "watchdog_cleanup",
+-})
++    "callback_error", "assembly_error", "unsupported_fallback",
++}) | CLEANUP_ERROR_CODES
+ 
+ EXIT_CODES = frozenset({"complete", "http_error", "provider_error", "truncated",
+     "first_progress", "hard_timeout", "transport_error", "observation_limit", "invalid_frame"})
+@@ -218,7 +220,7 @@
+             raise ValueError("facts.exit_code: invalid code")
+         if self.error_code is not None and (type(self.error_code) is not str or self.error_code not in ERROR_CODES):
+             raise ValueError("facts.error_code: invalid code")
+-        if self.cleanup_error_code is not None and (type(self.cleanup_error_code) is not str or self.cleanup_error_code != "watchdog_cleanup"):
++        if self.cleanup_error_code is not None and (type(self.cleanup_error_code) is not str or self.cleanup_error_code not in CLEANUP_ERROR_CODES):
+             raise ValueError("facts.cleanup_error_code: invalid code")
+         for field in ("frame_count", "stream_bytes", "empty_identity_count", "invalid_identity_count", "answer_chars"):
+             _integer(getattr(self, field), "facts." + field)
+@@ -853,7 +855,7 @@
+     protocol = ("anthropic" if adapter is ANTHROPIC else
+                 "openai_compat" if adapter is OPENAI_COMPAT else "unknown")
+     observer = _Observer(protocol)
+-    conn = dog = None
++    conn = dog = resp = None
+     chunks: list[str] = []
+     error_code = "request_encoding"
+     terminal_error = None
+@@ -966,21 +968,39 @@
+                 observer.freeze("transport_error", error_code))
+         raise terminal_error from None
+     finally:
+-        clean = True
++        cleanup_errors = set()
++        if terminal_error is not None and terminal_error.observation.facts.cleanup_error_code:
++            cleanup_errors.add(terminal_error.observation.facts.cleanup_error_code)
+         try:
+-            if dog is not None:
+-                clean = dog.cancel()
++            try:
++                if dog is not None and not dog.cancel():
++                    cleanup_errors.add("watchdog_cleanup")
++            except Exception:
++                cleanup_errors.add("watchdog_cleanup")
+         finally:
+-            if conn is not None:
+-                conn.close()
+-        if not clean:
++            try:
++                # A will-close response owns its file after getresponse detaches
++                # it from the connection. Close it even while a traceback lives.
++                if resp is not None:
++                    resp.close()
++            except Exception:
++                cleanup_errors.add("response_cleanup")
++            finally:
++                try:
++                    if conn is not None:
++                        conn.close()
++                except Exception:
++                    cleanup_errors.add("connection_cleanup")
++        if cleanup_errors:
++            cleanup_code = (next(iter(cleanup_errors)) if len(cleanup_errors) == 1
++                            else "multiple_cleanup_failures")
+             chunks.clear()
+             if terminal_error is not None:
+                 observation = terminal_error.observation
+                 terminal_error.observation = replace(observation, facts=replace(
+-                    observation.facts, cleanup_error_code="watchdog_cleanup"))
++                    observation.facts, cleanup_error_code=cleanup_code))
+             else:
+-                observation = observer.freeze("transport_error", "watchdog_cleanup")
+-                raise ProviderStreamError("watchdog_cleanup", observation=replace(
++                observation = observer.freeze("transport_error", cleanup_code)
++                raise ProviderStreamError(cleanup_code, observation=replace(
+                     observation, facts=replace(observation.facts,
+-                        cleanup_error_code="watchdog_cleanup"))) from None
++                        cleanup_error_code=cleanup_code))) from None

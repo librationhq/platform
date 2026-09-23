@@ -1,0 +1,97 @@
+{
+  "instrument": "stdlib ast static parse; no import or execution",
+  "normalization": "Remove newly supplied worker.beat draft_dsn; unwrap the added real HTTP request-body helper to its original body; map TEST_DSN to original db_util.DSN; remove only thrown.json()[posture] nesting before comparison. Existing assertion calls and messages must otherwise match original AST.",
+  "method_count": 18,
+  "methods": {
+    "test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS": {
+      "original_assertion_count": 70,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 1
+    },
+    "test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it": {
+      "original_assertion_count": 19,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA": {
+      "original_assertion_count": 18,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT": {
+      "original_assertion_count": 8,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED": {
+      "original_assertion_count": 6,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback": {
+      "original_assertion_count": 5,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle": {
+      "original_assertion_count": 6,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM": {
+      "original_assertion_count": 10,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING": {
+      "original_assertion_count": 6,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key": {
+      "original_assertion_count": 4,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet": {
+      "original_assertion_count": 4,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER": {
+      "original_assertion_count": 5,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked": {
+      "original_assertion_count": 2,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE": {
+      "original_assertion_count": 14,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker": {
+      "original_assertion_count": 4,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire": {
+      "original_assertion_count": 6,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER": {
+      "original_assertion_count": 9,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    },
+    "test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking": {
+      "original_assertion_count": 9,
+      "all_original_assertions_preserved_after_declared_call_and_response_adaptation": true,
+      "additional_assertion_count": 0
+    }
+  }
+}

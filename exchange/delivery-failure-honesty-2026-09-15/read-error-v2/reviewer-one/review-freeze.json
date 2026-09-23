@@ -1,0 +1,26 @@
+{
+  "status": "bounded APPROVE; original P2 resolved; both exact factual copy classifications ACCEPT; no enactment authority",
+  "subject": {
+    "README.md": "34e60a1a2cf8ab249c2514a9d5e28362fcd6eceaa4aeee561863961bbe0c8111",
+    "source-manifest.json": "feead8950e182df806b5e02f94f6f006dc73545dc8c54fcdf43335c452c4f52d",
+    "own-delta.patch": "742e1a8011ada738990725e564d0c9a7ecde6fa90e4ad5fd2a250fc2786d8aee",
+    "candidate.patch": "30c98f6dd64ddb2bcc9a371213ba0878e998f4089fa80f3f22099ffd276c1db3"
+  },
+  "post_check": "all59 candidate/original/predecessor/runtime source hashes still match; prior refusal and freeze preserved",
+  "evidence": {
+    "independent-recheck.md": "a8c356f221d252f0435d04d26ccf4bdfd3c9c50a3e257c558a14892d813ca16c",
+    "prepare_recheck.py": "9f9776e3f5804a943a9fa433a29f5ee65b2b37bdc371845c266610ccffcd3dc1",
+    "preparation-results.json": "457730a576070f572587bebc3bb2da91e5cb8c5e0bc352160fb13e25537f5257",
+    "own-reconstruction.txt": "0df5503f06300787a0cf99542c586cec751335334af02f0f65f348d47a72c399",
+    "cumulative-reconstruction.txt": "75209820445d846e9fef9bf389c80e8f630dc8a575422c29a32faec198e52555",
+    "run_frontend.py": "0516bb4ee947d257dc9d05baaf17f33a58a081cda8a7552ccf5fc25d4c72266b",
+    "frontend-results.json": "d7a96fa529f4c80d5e24ec9b24b60f77ca9d69ba9192a9de482144abcfca3f96",
+    "client-probes.txt": "335e741facc0ad7c1d460f692f0105cf33c32c09a2f46aa16ff086b6c26a0dd5",
+    "strict-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/web/src/console/FailureReviewerOne.test.tsx": "8a007d15a418b4b6efb9bc2562443c027690e03ea318d75319370228b1150206",
+    "runtime/web/src/console/ReadErrorReviewerOne.test.tsx": "f9aadeaf38cc8e5a075b2b49706416cca4c8294f5bcbed9c47b2aeaa971764d7",
+    "runtime/web/vitest.reviewer.config.mjs": "0ed273af209d7dc24dbe4eb510e941304c8097be342e36ac084dd2abc29499b6",
+    "runtime/web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "freeze_recheck.py": "08283f0aa70ae32aa3f8f7e38e8c28155ebd4eb4f67c7b7d2552d5deb7045dd9"
+  }
+}

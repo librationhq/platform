@@ -1,0 +1,17 @@
+{
+  "status": "maker single-label validation; two independent exact rechecks owed",
+  "source_manifest_sha256": "0eeef8b12599fd8f383dfe048c4afec841079122bffd1126f687809369e40ed6",
+  "selected_tests_passed": 11,
+  "selected_suites": 2,
+  "strict_typescript_exit": 0,
+  "evidence": {
+    "README.md": "5c8c7a5bc04242bd94a83d2c6566019ee3572864142d99d8284926b43221c9c9",
+    "prepare.py": "9c57088efcbe63d4086dc451918d5f253f9446467657ec2090dd1be4990a0cdb",
+    "verify.py": "fa9b023978cb9ec1d0461a533d4e26a616b99bac7e364a061580ae68e8833594",
+    "selected.txt": "dd021a6f4c8038f133b0b029e0ac6608377551873b90f20f427d9469c0ad27ec",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/web/vitest.config.mjs": "72d078bf193305ccce8879a30b2410c433d8834223f313714a66c51dc4da07ff",
+    "runtime/web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04",
+    "runtime/web/src/console/RecordedReasonTruth.test.tsx": "2187bba95e0a3a9349c26844180924667bc94c7e456e103770b99bf2ca3ed2c8"
+  }
+}

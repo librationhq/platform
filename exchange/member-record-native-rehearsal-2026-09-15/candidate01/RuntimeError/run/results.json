@@ -1,0 +1,28 @@
+{
+  "worker": 4330,
+  "container": "spine-member-native-pg-4330",
+  "label": "member-native-fictional-fixed-label",
+  "image": "fake-image",
+  "suite": "native",
+  "successful": false,
+  "schema": "135 exact inherited SQL inputs: historical130 + member SQL + fixture grants + insert-time witness + record read grants + audit fault fixture; not current migrations",
+  "database_binding": "127.0.0.1:9831",
+  "public_http_listener": false,
+  "loopback_http_listener": true,
+  "applied_sql": [],
+  "child_reaped": true,
+  "child_exit_code": 0,
+  "native_qualification_inferred": false,
+  "rehearsal": {
+    "stop_reason": "fictional_no_service_child",
+    "http_thread_stopped": true,
+    "successful": true
+  },
+  "input_changes": [
+    "probe:first"
+  ],
+  "drift_check_complete": false,
+  "drift_error": "RuntimeError: Injected during final drift collection",
+  "owned_worker_absent": true,
+  "seconds": 0.0
+}

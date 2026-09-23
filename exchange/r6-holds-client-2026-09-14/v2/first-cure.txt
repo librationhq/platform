@@ -1,0 +1,2114 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v2/candidate/web
+
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge accepts its exact review and own operation receipt 3ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor operator_id 1ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor tenant_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor handle 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor display_name 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses changed exact actor seat 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses format mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses act mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses commitment mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses proposal.reason mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge refuses extra mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt format as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt act as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt reason as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt record.kind as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > audience_discharge treats unmatched receipt extra as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve accepts its exact review and own operation receipt 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor operator_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor tenant_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor handle 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor display_name 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses changed exact actor seat 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses format mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses act mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses commitment mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses proposal.reason mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve refuses extra mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt format as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt act as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt reason as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt record.kind as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > notice_resolve treats unmatched receipt extra as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve accepts its exact review and own operation receipt 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor operator_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor tenant_id 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor handle 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor display_name 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses changed exact actor seat 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses format mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses act mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses commitment mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses proposal.reason mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve refuses extra mismatch 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt format as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt act as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt reason as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt record.kind as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > stale_resolve treats unmatched receipt extra as unknown 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > admits signed negative audience indexes and semantic UUID casing without altering configured actor 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects fractional, unsafe, wrong or in-flight audience discharge targets 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > preserves raw reasons, validates only the finite Python recorded representation 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+9 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+a 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+b 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+c 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+d 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1c 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1d 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1e 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1f 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+20 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+85 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+a0 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+1680 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2000 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2001 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2002 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2003 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2004 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2005 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2006 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2007 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2008 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2009 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200a 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2028 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2029 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+202f 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+205f 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+3000 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+feff 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200b 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+180e 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+2060 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > Python3.12 handle projection U+200e 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > verifies the normalized stored handle only for the two stripping performers 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > allows unavailable notice words and each lawful resulting audience status 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects notice queue, status, identity and returned withdrawal mismatches 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > binds exact stale membership, named kind/time and derived remaining hold 15ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > compares equivalent timestamp offsets at microsecond precision 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > supports the cardless stale protocol without inventing a campus UI read 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > retains stale multiline/control allowance and codepoint limits without adding it to other acts 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > rejects malformed public read members and duplicate UUIDs before rendering 0ms
+ ✓ src/console/holdsReview.test.ts > exact finite Holds review and receipt wire > the receipt parser does not claim independently authenticated historical review proof 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects audience status JSON ["unserved"] 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects audience status JSON 0 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects audience status JSON {"value":"unserved"} 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects public notice state JSON ["notice_active"] 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects public notice state JSON 0 0ms
+ ✓ src/console/holdsReview.test.ts > untrusted wire enum values are never coerced > rejects public notice state JSON {"value":"notice_active"} 0ms
+ ✓ src/console/holdsReview.test.ts > does not invent a repair for a false historical card hold with multiple open tasks 0ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review obligation discharge control without a timer 106ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review notice ending control without a timer 29ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review escalation resolution control without a timer 18ms
+ ✓ src/console/HoldsRemovalProbe.test.tsx > successful target removal restores focus after removing the owned review 178ms
+ ✓ src/console/HoldsRemovalProbe.test.tsx > successful target removal preserves an outside draft 52ms
+ ✓ src/console/SessionPropagation.test.tsx > current Dispatch review401 revokes Shell and guarded siblings before its body parses 164ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge pending separates retained review facts from returned records 161ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge unknown separates retained review facts from returned records 57ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > audience_discharge sends raw review then separate exact final once and displays actual receipt 60ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > notice_resolve sends raw review then separate exact final once and displays actual receipt 52ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > stale_resolve sends raw review then separate exact final once and displays actual receipt 46ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge refused separates retained review facts from returned records 47ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge completed separates retained review facts from returned records 44ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve pending separates retained review facts from returned records 38ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current dispatch GET401 revokes Shell before JSON and recovers only removed sibling focus 158ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current escalations GET401 revokes Shell before JSON and recovers only removed sibling focus 48ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current quarantine GET401 revokes Shell before JSON and recovers only removed sibling focus 41ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > Back to edit and Cancel review preserve the raw draft and move no final request 50ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > cancels a pending review without accepting its late snapshot or stealing fresh focus 21ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve unknown separates retained review facts from returned records 41ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve refused separates retained review facts from returned records 40ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve completed separates retained review facts from returned records 42ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current holds GET401 revokes Shell before JSON and recovers only removed sibling focus 32ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current ledger GET401 revokes Shell before JSON and recovers only removed sibling focus 41ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > invalidates a reviewed target on a successful read that removes it 47ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps pending then unknown after a sibling succeeds and rereads away the first target 72ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve pending separates retained review facts from returned records 36ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve unknown separates retained review facts from returned records 37ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve refused separates retained review facts from returned records 35ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'page' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 74ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > unknown survives failed reads and empty reads without interpreting removal as success 50ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps malformed200 unknown and locked 40ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps wrong200 unknown and locked 40ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve completed separates retained review facts from returned records 40ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'page' / 'final' response 401 globally redacts before body and preserves unrelated focus 118ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 70ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps html409 unknown and locked 38ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps empty422 unknown and locked 39ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps unlisted403 unknown and locked 38ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a witnessed refusal permits only a newly prepared review and keeps the unfinished reason 59ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing operator_id clears cached context and ignores the old preparation 18ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing tenant_id clears cached context and ignores the old preparation 16ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing handle clears cached context and ignores the old preparation 19ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing display_name clears cached context and ignores the old preparation 17ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'final' response 401 globally redacts before body and preserves unrelated focus 170ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 70ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing seat clears cached context and ignores the old preparation 20ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old completed cannot revoke current identity, overwrite a draft or steal focus 31ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old refused cannot revoke current identity, overwrite a draft or steal focus 30ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old unauthorized cannot revoke current identity, overwrite a draft or steal focus 31ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > A→B→A retains a same-campus unknown target latch and redacts the old review 34ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a generation change with the same actor ignores the old read and requires a fresh empty draft 5ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a stale card A callback cannot overwrite card B or its focus 5ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current read 401 revokes before decoding its delayed body 4ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current review 401 revokes before decoding its delayed body 12ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current final 401 revokes before decoding its delayed body 26ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > null or partial identities start no guarded read and expose no rows 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'final' response 401 globally redacts before body and preserves unrelated focus 112ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > failed sibling reread preserves another unfinished reason and recovers only its removed focus 36ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a late success updates its own retained status without stealing an unrelated field focus 29ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > unavailable notice content remains reviewable and shows the queued and in-progress limits 26ms
+ ✓ src/console/HoldsReview.test.tsx > renders the actual current and resulting stored card hold alongside the named task 24ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 65ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'final' response 401 globally redacts before body and preserves unrelated focus 106ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'discharge' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 62ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'discharge' / 'final' response 401 globally redacts before body and preserves unrelated focus 104ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'ending' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 63ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'ending' / 'final' response 401 globally redacts before body and preserves unrelated focus 105ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'stale' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 63ms
+ × src/console/HoldsRecovery.test.tsx > stale final409 requires explicit reread, preserves raw draft and never automatically submits 1008ms
+   → Found multiple elements with the text of: Why this escalation task is being resolved, in your words
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<textarea[39m
+  [33mclass[39m=[32m"reasonin"[39m
+  [33mid[39m=[32m"_r_2i_"[39m
+[36m/>[39m
+
+Ignored nodes: comments, script, style
+[36m<textarea[39m
+  [33mclass[39m=[32m"reasonin"[39m
+  [33mid[39m=[32m"_r_2k_"[39m
+[36m/>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2e_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2e_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2g_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2g_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2i_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2i_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mother overdue task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000002[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2k_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2k_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2e_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2e_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2g_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2g_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2i_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2i_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mother overdue task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000002[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2k_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2k_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'stale' / 'final' response 401 globally redacts before body and preserves unrelated focus 103ms
+ × src/console/HoldsRecovery.test.tsx > changed prepared task membership gives a usable reload path instead of repeating a stale proposal 1007ms
+   → Found multiple elements with the text of: Why this escalation task is being resolved, in your words
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<textarea[39m
+  [33mclass[39m=[32m"reasonin"[39m
+  [33mid[39m=[32m"_r_2q_"[39m
+[36m/>[39m
+
+Ignored nodes: comments, script, style
+[36m<textarea[39m
+  [33mclass[39m=[32m"reasonin"[39m
+  [33mid[39m=[32m"_r_2s_"[39m
+[36m/>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2m_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2m_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2o_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2o_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2q_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2q_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mother overdue task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000002[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2s_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2s_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2m_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2m_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2o_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2o_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2q_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2q_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mother overdue task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000002[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2s_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2s_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ src/console/HoldsRecovery.test.tsx > failed explicit recovery retains another unknown latch and the unfinished raw draft 101ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'quarantine' final401 propagates before body without claiming cancellation 980ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'handoff' final401 propagates before body without claiming cancellation 985ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds never fetches guarded data with null/incomplete identity 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > the public notice read after global revocation cannot restore any action authority 76ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 153ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 204ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 142ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 142ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 146ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 148ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 148ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds card visit hides prior data before a new read and ignores old401 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger card visit hides prior data before a new read and ignores old401 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page old preparation401 cannot revoke or disturb the same actor after session recovery 107ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact old preparation401 cannot revoke or disturb the same actor after session recovery 106ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve old preparation401 cannot revoke or disturb the same actor after session recovery 103ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject old preparation401 cannot revoke or disturb the same actor after session recovery 102ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge old preparation401 cannot revoke or disturb the same actor after session recovery 102ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending old preparation401 cannot revoke or disturb the same actor after session recovery 104ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale old preparation401 cannot revoke or disturb the same actor after session recovery 104ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch A→B→A rejects first-visit401 while retaining the current read and outside focus 5ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations A→B→A rejects first-visit401 while retaining the current read and outside focus 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine A→B→A rejects first-visit401 while retaining the current read and outside focus 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds A→B→A rejects first-visit401 while retaining the current read and outside focus 5ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger A→B→A rejects first-visit401 while retaining the current read and outside focus 5ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page current preparation401 recovers lost focus without subsequent public reads stealing it 55ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact current preparation401 recovers lost focus without subsequent public reads stealing it 60ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve current preparation401 recovers lost focus without subsequent public reads stealing it 67ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > reject current preparation401 recovers lost focus without subsequent public reads stealing it 64ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > discharge current preparation401 recovers lost focus without subsequent public reads stealing it 61ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > ending current preparation401 recovers lost focus without subsequent public reads stealing it 62ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > stale current preparation401 recovers lost focus without subsequent public reads stealing it 64ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/HoldsRecovery.test.tsx > stale final409 requires explicit reread, preserves raw draft and never automatically submits
+TestingLibraryElementError: Found multiple elements with the text of: Why this escalation task is being resolved, in your words
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<textarea[39m
+  [33mclass[39m=[32m"reasonin"[39m
+  [33mid[39m=[32m"_r_2i_"[39m
+[36m/>[39m
+
+Ignored nodes: comments, script, style
+[36m<textarea[39m
+  [33mclass[39m=[32m"reasonin"[39m
+  [33mid[39m=[32m"_r_2k_"[39m
+[36m/>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2e_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2e_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2g_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2g_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2i_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2i_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mother overdue task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000002[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2k_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2k_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2e_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2e_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2g_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2g_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2i_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2i_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mother overdue task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000002[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2k_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2k_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ open src/console/HoldsRecovery.test.tsx:23:27
+     21| }
+     22| async function open(operation:Act,reason='Raw fictional reason'){
+     23|  const field=await screen.findByLabelText(labels[operation][2]);fireEv…
+       |                           ^
+     24|  fireEvent.click(screen.getByRole('button',{name:labels[operation][0]}…
+     25| }
+ ❯ src/console/HoldsRecovery.test.tsx:43:63
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/HoldsRecovery.test.tsx > changed prepared task membership gives a usable reload path instead of repeating a stale proposal
+TestingLibraryElementError: Found multiple elements with the text of: Why this escalation task is being resolved, in your words
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<textarea[39m
+  [33mclass[39m=[32m"reasonin"[39m
+  [33mid[39m=[32m"_r_2q_"[39m
+[36m/>[39m
+
+Ignored nodes: comments, script, style
+[36m<textarea[39m
+  [33mclass[39m=[32m"reasonin"[39m
+  [33mid[39m=[32m"_r_2s_"[39m
+[36m/>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2m_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2m_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2o_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2o_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2q_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2q_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mother overdue task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000002[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2s_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2s_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"What holds this card open"[39m
+      [33mclass[39m=[32m"holds"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"ghost"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mReload holds[0m
+      [36m</button>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mobligation[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0maudience [0m
+            [0m-1[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [0mCurrent obligation status: [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0munserved[0m
+            [36m</span>[39m
+            [0m. This status does not establish whether anyone was told.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2m_"[39m
+                [36m>[39m
+                  [0mWhy this obligation is being discharged, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2m_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview obligation discharge[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mnotice · still in flight[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mnotice_active[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta mono"[39m
+          [36m>[39m
+            [0mbbbbbbbb-0000-0000-0000-000000000001[0m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2o_"[39m
+                [36m>[39m
+                  [0mWhy this notice is ending, in your words[0m
+                [36m</label>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2o_"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview notice ending[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mno_update[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000001[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2q_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2q_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"esc"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"esckick"[39m
+          [36m>[39m
+            [0mescalation · open task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escwho"[39m
+          [36m>[39m
+            [0mother overdue task[0m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"escmeta"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"mono"[39m
+            [36m>[39m
+              [0mcccccccc-0000-0000-0000-000000000002[0m
+            [36m</span>[39m
+            [0m · [0m
+            [36m<time[39m
+              [33mdatetime[39m=[32m"2026-09-14T10:00:00.123456Z"[39m
+            [36m>[39m
+              [0m2026-09-14T10:00:00.123456Z[0m
+            [36m</time>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"reviewconfirm"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"reasonlabel"[39m
+                  [33mfor[39m=[32m"_r_2s_"[39m
+                [36m>[39m
+                  [0mWhy this escalation task is being resolved, in your words[0m
+                [36m</label>[39m
+                [36m<textarea[39m
+                  [33mclass[39m=[32m"reasonin"[39m
+                  [33mid[39m=[32m"_r_2s_"[39m
+                [36m/>[39m
+              [36m</div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mReview escalation resolution[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/console/HoldsRecovery.test.tsx:53:70
+     51| it('changed prepared task membership gives a usable reload path instea…
+     52|  const w=wire();w.state.data.open_tasks.push({task_id:otherTask,kind:'…
+     53|  render(<Holds cardId={card} seat={seat}/>);const field=await screen.f…
+       |                                                                      ^
+     54|  w.state.data={...holds};fireEvent.click(screen.getByRole('button',{na…
+     55|  expect(screen.queryByRole('button',{name:labels.stale_resolve[1]})).t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 5 passed (6)
+      Tests  2 failed | 213 passed (215)
+   Start at  00:44:43
+   Duration  7.16s (transform 845ms, setup 0ms, import 1.62s, tests 10.29s, environment 4.36s)
+

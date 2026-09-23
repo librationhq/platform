@@ -1,0 +1,190 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-candidate01/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate01/worker.py
+@@ -839,23 +839,19 @@
+ 
+ # Trusted SQL fragment shared by queue eligibility and the owned input read.
+ # The outer subject is c. No staging payload or quarantine content is read.
+-_RATIFICATION_UNPUBLISHED_SQL = """
+-EXISTS (
+-    SELECT 1 FROM spine.event_staging s
+-    WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id
+-      AND s.literal = ANY(%(ratification_literals)s)
+-      AND (NOT s.folded OR NOT EXISTS (
+-          SELECT 1 FROM spine.event_staging_outcomes o
+-          JOIN spine.events published
+-            ON published.tenant_id = o.tenant_id
+-           AND published.event_id = o.event_id
+-           AND published.fold_staging_id = o.staging_id
+-          WHERE o.tenant_id = s.tenant_id AND o.staging_id = s.staging_id
+-            AND published.card_id = s.card_id
+-            AND published.literal = s.literal
+-      ))
+-)
++_RATIFICATION_LATEST_SQL = """
++SELECT event_id, seq, literal, actor_type, actor_ref
++FROM spine.events
++WHERE tenant_id = c.tenant_id AND card_id = c.card_id
++  AND literal = ANY(%(ratification_literals)s)
++ORDER BY seq DESC LIMIT 1
+ """
++
++
++def _declares_named_human(actor_type, actor_ref) -> bool:
++    """Existing declaration/visibility contract, not authenticated authority."""
++    return (actor_type == "human" and isinstance(actor_ref, str)
++            and has_visible_character(actor_ref))
+ 
+ 
+ def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:
+@@ -892,40 +888,55 @@
+     hand routing a claim a human has since disowned. It has no performer
+     today; the day one is wired, that act owes a fresh ratification.
+     """
+-    # One statement observes both publication uncertainty and the newest
+-    # folded claim. Permitted deletion of raw staging remains a completeness
+-    # limit; no absence here is a claim about lost historical intent.
++    # Under the caller's source X, classify the actual latest metadata
++    # before requesting protected claims. Exact events/outcomes are immutable;
++    # covered/unresolved state and the current card cannot be overtaken by
++    # supported source writers while this owner retains X.
+     with conn.cursor() as cur:
+         cur.execute(
+             f"""
+-            WITH subject AS (
+-                SELECT %(tenant_id)s::uuid AS tenant_id,
+-                       %(card_id)s::uuid AS card_id
+-            ), visibility AS (
+-                SELECT c.*, {_RATIFICATION_UNPUBLISHED_SQL} AS deferred
+-                FROM subject c
+-            )
+-            SELECT v.deferred, e.event_id, e.seq, e.literal, e.payload
+-            FROM visibility v
+-            LEFT JOIN LATERAL (
+-                SELECT event_id, seq, literal, payload FROM spine.events
+-                WHERE tenant_id = v.tenant_id AND card_id = v.card_id
+-                  AND literal = ANY(%(ratification_literals)s)
+-                  AND NOT v.deferred
+-                ORDER BY seq DESC LIMIT 1
+-            ) e ON true
++            SELECT r.covered, r.unresolved, e.event_id, e.seq, e.literal,
++                   e.actor_type, e.actor_ref
++            FROM spine.cards c
++            CROSS JOIN LATERAL spine.ratification_source_state(c.tenant_id, c.card_id) r
++            LEFT JOIN LATERAL ({_RATIFICATION_LATEST_SQL}) e ON true
++            WHERE c.tenant_id = %(tenant_id)s AND c.card_id = %(card_id)s
++              AND c.base = 'triaged'
+             """,
+             {"tenant_id": tenant_id, "card_id": card_id,
+              "ratification_literals": list(RATIFICATION_LITERALS)})
+         row = cur.fetchone()
+-    if row[0]:
+-        return {"deferred": True, "ratification": None, "claims": None}
+-    if row[1] is None:
+-        return None
++        if row is None:
++            return None
++        if not row[0]:
++            defer_reason = "capture_unqualified"
++        elif row[1]:
++            defer_reason = "unpublished_ratification"
++        elif row[2] is None:
++            return None
++        elif not _declares_named_human(row[5], row[6]):
++            defer_reason = "ratification_actor_unestablished"
++        else:
++            defer_reason = None
++        if defer_reason is not None:
++            return {"deferred": True, "defer_reason": defer_reason,
++                    "ratification": None, "claims": None}
++        # This second statement fetches only the exact accepted immutable
++        # event. No deferred branch projects payload, and no older event can
++        # substitute for an invalid newest declaration.
++        cur.execute(
++            "SELECT payload FROM spine.events "
++            "WHERE tenant_id = %s AND card_id = %s AND event_id = %s "
++            "AND seq = %s AND literal = %s",
++            (tenant_id, card_id, row[2], row[3], row[4]))
++        payload_row = cur.fetchone()
++        if payload_row is None:
++            return {"deferred": True, "defer_reason": "ratification_unavailable",
++                    "ratification": None, "claims": None}
+     return {"deferred": False,
+-            "ratification": {"event_id": str(row[1]), "seq": int(row[2]),
+-                             "literal": row[3]},
+-            "claims": row[4]}
++            "ratification": {"event_id": str(row[2]), "seq": int(row[3]),
++                             "literal": row[4]},
++            "claims": payload_row[0]}
+ 
+ 
+ def _route_ratified_owned(conn, *, draft_dsn: str, tenant_id: str,
+@@ -1025,37 +1036,42 @@
+     forbids.
+     """
+     draft_dsn = _require_draft_database(draft_dsn)
++    cards: list[str] = []
++    unclaimed = deferred_at_queue = 0
+     with conn.cursor() as cur:
+-        cur.execute(
++        # One ordered metadata snapshot supplies both eligibility and totals.
++        # Stream all rows: stopping after ten ready cards would hide backlog.
++        # Only eligible IDs are capped. One metadata row is transferred per
++        # candidate; correlated history lookup and server sort cost need measurement.
++        rows = cur.stream(
+             f"""
+-            WITH candidates AS MATERIALIZED (
+-                SELECT c.card_id, c.created_at,
+-                    EXISTS (
+-                        SELECT 1 FROM spine.events e
+-                        WHERE e.tenant_id = c.tenant_id
+-                          AND e.card_id = c.card_id
+-                          AND e.literal = ANY(%(ratification_literals)s)
+-                    ) AS has_claim,
+-                    {_RATIFICATION_UNPUBLISHED_SQL} AS deferred
+-                FROM spine.cards c
+-                WHERE c.tenant_id = %(tenant_id)s AND c.base = 'triaged'
+-            ), ready AS (
+-                SELECT card_id, created_at FROM candidates
+-                WHERE has_claim AND NOT deferred
+-                ORDER BY created_at, card_id LIMIT %(limit)s
+-            )
+-            SELECT ARRAY(SELECT card_id FROM ready ORDER BY created_at, card_id),
+-                (SELECT count(*) FROM candidates WHERE NOT has_claim),
+-                (SELECT count(*) FROM candidates WHERE has_claim AND deferred)
++            SELECT c.card_id, r.covered, r.unresolved, e.event_id,
++                   e.actor_type, e.actor_ref
++            FROM spine.cards c
++            CROSS JOIN LATERAL spine.ratification_source_state(c.tenant_id, c.card_id) r
++            LEFT JOIN LATERAL ({_RATIFICATION_LATEST_SQL}) e ON true
++            WHERE c.tenant_id = %(tenant_id)s AND c.base = 'triaged'
++            ORDER BY c.created_at, c.card_id
+             """,
+             {"tenant_id": tenant_id,
+-             "ratification_literals": list(RATIFICATION_LITERALS),
+-             "limit": RATIFIED_PER_BEAT})
+-        rows, unclaimed, deferred_at_queue = cur.fetchone()
+-        cards = [str(card_id) for card_id in rows]
+-    # Pending/uncertain cards cannot consume the ready window. First-only
+-    # pending cards remain unclaimed, as before. A later source change can
+-    # still defer a selected card; that observation is a separate count.
++             "ratification_literals": list(RATIFICATION_LITERALS)})
++        try:
++            for card_id, covered, unresolved, event_id, actor_type, actor_ref in rows:
++                if event_id is None:
++                    unclaimed += 1
++                elif (not covered or unresolved
++                      or not _declares_named_human(actor_type, actor_ref)):
++                    deferred_at_queue += 1
++                elif len(cards) < RATIFIED_PER_BEAT:
++                    cards.append(str(card_id))
++        finally:
++            # The selected psycopg generator cancels/drains an unfinished
++            # result when closed. Any metadata failure propagates before the
++            # first routing owner is opened; no partial queue is acted on.
++            rows.close()
++    # Invalid newest declarations never consume the ten ready slots. First-
++    # only pending cards remain unclaimed. Owned deferrals remain a separate
++    # observation and are not added to this snapshot's distinct-card count.
+     routed = drafted = deferred_during_route = 0
+     ratifications: list[dict] = []
+     failures: list[dict] = []

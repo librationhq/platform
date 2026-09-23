@@ -1,0 +1,63 @@
+{
+  "verdict": "APPROVED FOR BOUNDED PREPARATION",
+  "manifest_sha256": "5e7782bbf9ee5908dfc0aa3d4fe88e8b323136c5830438a1a1166904333351d4",
+  "source_count": 16,
+  "source_changes": [],
+  "fixture_changes": [],
+  "probe_implementation_changes": [],
+  "implementation_delta_against_client07": [
+    "MemberReport.tsx"
+  ],
+  "reviewed_implementation_sha256": "4940767bd96a5d0d74d52ce7c023c014709c0e735bf5bd91606c6f7d60b4a87d",
+  "root_record_counts": {
+    "baseline01": {
+      "sha256": "1d343cb7039563723728cd1a8c78a7dbb7a0ab28e548b1a2857b8dc8f0fded2b",
+      "tests": {
+        "numTotalTests": 55,
+        "numPassedTests": 53,
+        "numFailedTests": 2,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      }
+    },
+    "candidate01": {
+      "sha256": "c8ffed54dede18e2d7c730d6393e0be32c784bbd368dafbc33ee3bd23f1bc027",
+      "tests": {
+        "numTotalTests": 55,
+        "numPassedTests": 55,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      }
+    }
+  },
+  "reviewer_runs": {
+    "rerun01": {
+      "numTotalTests": 55,
+      "numPassedTests": 55,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    },
+    "probes01": {
+      "numTotalTests": 5,
+      "numPassedTests": 5,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    }
+  },
+  "artifacts": {
+    "SOURCE-BINDINGS.json": "07737e978e5a6573873b279eba7fea377f0b2596964323e9d9f6722e82a7b24d",
+    "rerun01/results.json": "aebe95d024be42b4d0c507b55241c1e750bd0a615558f105f5dbdb191091d244",
+    "rerun01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rerun01/tests.log": "4956dd3063fc90777e753e25a0f78cbf8fa56c3e2b4ee4b28d9b5a9f5e076cd6",
+    "rerun01/vitest.json": "32b83b960452e544ae0d724ef53e0453282f42113864ee824a217d8aff54b88d",
+    "probes01/results.json": "eea567032d507f476fac29d0ba9a4fbe80fd6ed928556eded79a24e4caf93d7e",
+    "probes01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "probes01/tests.log": "dd42a2ca6d84a64831047af06d98a95f5fc894edc6b5b18ce272882b6655cdaa",
+    "probes01/vitest.json": "2d52e721ab722be825eb6c49a099c459b000658b426aa7ef05e0de92545df527",
+    "probe-web/src/ReviewerFocus.test.tsx": "cb455c0671736c86e00eaf1847777be620d8a53c2bf4ca786c089c6d4a08bf1d"
+  },
+  "limits": "Finite cached TypeScript/jsdom; context transport stubs; no independent HTTP/native/AT execution; root HTTP successor supplied separately."
+}

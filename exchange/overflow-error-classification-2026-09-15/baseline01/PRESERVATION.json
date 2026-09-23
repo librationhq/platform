@@ -1,0 +1,5 @@
+{
+  "original_test_sha256": "91eddb3f705be981410af10937b2dae0a3aaa6dd595d51595e144e6ff65e6ed3",
+  "preserved_path": "baseline01/used-test.py",
+  "correction": "Initial fixture deleted parent cards required by inherited hold guards. Retain cards in successor fixture; no assertion about classification is removed. Six actual absence-of-raised-error failures remain genuine; four later setup errors are fixture errors."
+}

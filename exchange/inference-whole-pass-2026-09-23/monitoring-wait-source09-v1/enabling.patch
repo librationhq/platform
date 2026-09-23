@@ -1,0 +1,19 @@
+--- exchange/inference-whole-pass-2026-09-23/monitoring-wait-source09-v1/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/monitoring-wait-source09-v1/run_db-enabled.py
+@@ -1,4 +1,4 @@
+-"""DISABLED source09 paired-query worker qualification; original test/clocks and wait observer unchanged."""
++"""ENABLED source09 paired-query worker qualification; original test/clocks and wait observer unchanged."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '521ad4c018974d066f0b80c87a88c7ccb05ac3bdf8002392658f08be4c019741'
++SELECTION = HERE / 'SELECTION-enabled.json'
++SELECTION_SHA = 'f5c4abed1058f34eb1748b5457221aa23cbd1fa2c9730fc8cbe9aed4497d2ee9'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

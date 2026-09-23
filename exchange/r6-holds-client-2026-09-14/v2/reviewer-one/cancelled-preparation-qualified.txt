@@ -1,0 +1,86 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v2/reviewer-one
+
+ × probes/cancelled-preparation.test.tsx > cancelled old preparation 409 cannot disable its newer successfully reviewed proposal 246ms
+   → expected true to be false // Object.is equality
+   → expected <button type="button" …(1)></button> to be null
+   → expected +0 to be 1 // Object.is equality
+ × probes/cancelled-preparation.test.tsx > cancelled old preparation malformed200 cannot disable its newer successfully reviewed proposal 117ms
+   → expected true to be false // Object.is equality
+   → expected <button type="button" …(1)></button> to be null
+   → expected +0 to be 1 // Object.is equality
+ ✓ probes/cancelled-preparation.test.tsx > cancelled old preparation valid200 cannot disable its newer successfully reviewed proposal 189ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  probes/cancelled-preparation.test.tsx > cancelled old preparation 409 cannot disable its newer successfully reviewed proposal
+ FAIL  probes/cancelled-preparation.test.tsx > cancelled old preparation malformed200 cannot disable its newer successfully reviewed proposal
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ probes/cancelled-preparation.test.tsx:33:31
+     31|   await act(async()=>oldBody.resolve(oldReply==='409'?{detail:'Old pre…
+     32|   expect(final.isConnected).toBe(true)
+     33|   expect.soft(final.disabled).toBe(false)
+       |                               ^
+     34|   expect.soft(screen.queryByRole('button',{name:'Reload holds for a ne…
+     35|   expect(document.body.textContent).toContain(newReason)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  probes/cancelled-preparation.test.tsx > cancelled old preparation 409 cannot disable its newer successfully reviewed proposal
+ FAIL  probes/cancelled-preparation.test.tsx > cancelled old preparation malformed200 cannot disable its newer successfully reviewed proposal
+AssertionError: expected <button type="button" …(1)></button> to be null
+
+- Expected:
+null
+
++ Received:
+<button
+  class="ghost"
+  type="button"
+>
+  Reload holds for a new review
+</button>
+
+ ❯ probes/cancelled-preparation.test.tsx:34:84
+     32|   expect(final.isConnected).toBe(true)
+     33|   expect.soft(final.disabled).toBe(false)
+     34|   expect.soft(screen.queryByRole('button',{name:'Reload holds for a ne…
+       |                                                                                    ^
+     35|   expect(document.body.textContent).toContain(newReason)
+     36|   expect(screen.queryByText('Old preparation state changed')).toBeNull…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  probes/cancelled-preparation.test.tsx > cancelled old preparation 409 cannot disable its newer successfully reviewed proposal
+ FAIL  probes/cancelled-preparation.test.tsx > cancelled old preparation malformed200 cannot disable its newer successfully reviewed proposal
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ probes/cancelled-preparation.test.tsx:38:23
+     36|   expect(screen.queryByText('Old preparation state changed')).toBeNull…
+     37|   fireEvent.click(final)
+     38|   expect.soft(finals).toBe(1)
+       |                       ^
+     39| })
+     40|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  01:07:07
+   Duration  1.88s (transform 110ms, setup 0ms, import 229ms, tests 552ms, environment 992ms)
+

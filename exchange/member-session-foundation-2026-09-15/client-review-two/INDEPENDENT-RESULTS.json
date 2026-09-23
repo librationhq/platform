@@ -1,0 +1,13 @@
+{
+  "checks": {
+    "types": {
+      "exit_code": 0,
+      "seconds": 1.1990070421015844
+    },
+    "tests": {
+      "exit_code": 0,
+      "seconds": 2.0650248340098187
+    }
+  },
+  "scope": "Independent execution of exact candidate06 finite input list; stubbed HTTP/jsdom. No router/native-browser/API qualification."
+}

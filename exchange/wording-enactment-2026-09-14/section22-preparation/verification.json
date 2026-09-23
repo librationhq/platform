@@ -1,0 +1,51 @@
+{
+  "status": "MECHANICAL TEST EVIDENCE ONLY; not founder reseal or formal review",
+  "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+  "input_hashes": {
+    ".gitignore": "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac",
+    "1_Vision.md": "19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0",
+    "CAMPAIGN_CONTRACT.md": "da40bbda9a43cdafac4cb6e9d34cf81df8fd77bcf2a83a45d1a1c3dacee08bf9",
+    "evals/run_evals.py": "adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69",
+    "evals/statespec_shards.py": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89",
+    "exchange/MERGED_FLOORS_PROPOSAL.md": "7b3892ba160d2e33f5ebed7e05d8e1997b4c594f5b4ba8c45a518cfa64403532",
+    "loop.sh": "b80673ab1211c49c8b40583b134cecc18afc91f36d64655454880721b93a2fb8",
+    "packages/spine/tests/test_console_notices.py": "0d267f56503d3e741eab80b3195edc5093094e0ab2dcdc454841c88d1893ebd0",
+    "packages/spine/tests/test_fictional_register.py": "dd38d05b3086f68bd67208d72dbe38392577d532e1b6614230cefb33a8189af8",
+    "packages/spine/tests/test_pii.py": "7af2b7946557027b6d5a1f9c89257b4cd392ed6fc229c9c9eb918fdfdc95874a",
+    "packages/spine/tests/test_policy_floors.py": "43455af142e691a867c33dc3c1a071ca12534665282485eb07e6dbfd35e52059",
+    "packages/spine/tests/test_section22_seal.py": "90ea085c719af19427f6a921362d5610a775219871e854b808345e8e44d64af0",
+    "packages/spine/tests/test_understand.py": "dca2cd99f7d31fd7a51fc31f0817c646b551693f3cf125b1647f431cb7baf60c"
+  },
+  "candidate_patch_sha256": "379bd191e24fa2860589dc614ff1720afcdcaace9f0f9bf450967a3628ea588a",
+  "new_blocks_old_seal": {
+    "exit_code": 1,
+    "capture": "new-blocks-old-seal.txt",
+    "capture_sha256": "6734f54669790c477eca0992ea674ea5218b2bcfb6cfda8a3a812baa4fc976b4"
+  },
+  "new_seal_old_blocks": {
+    "exit_code": 1,
+    "capture": "new-seal-old-blocks.txt",
+    "capture_sha256": "ccc8999664c167e00143b71d52ade9acaa77ca84b3fee6da4bac2a911d3a57e8"
+  },
+  "coupled_blocks_seal_stale_registry": {
+    "exit_code": 1,
+    "capture": "stale-registry.txt",
+    "capture_sha256": "78b9a88eeae70f5c450634db80ba7867afe7f54e7e27c20e41b835a5d7c7ec52"
+  },
+  "candidate_pins": {
+    "exit_code": 0,
+    "capture": "candidate-pins.txt",
+    "capture_sha256": "77d165b01d0675d06065b1c22df79a9349f9141589eb8f66a21191e05a62192c"
+  },
+  "existing_section22_tests": {
+    "exit_code": 0,
+    "capture": "section22-tests.txt",
+    "capture_sha256": "e9336337f0fe3d59156752f17713cd988b230b91916cdb83163a03bf11f501e5"
+  },
+  "candidate_materialized_drift_and_card": {
+    "exit_code": 0,
+    "capture": "drift-card.txt",
+    "capture_sha256": "51201af7473fe3de81f5f1b6c836426fdfe8a06a1e34d8ee78e5b227b7579394"
+  },
+  "actual_canon_and_checker_inputs_unchanged": true
+}

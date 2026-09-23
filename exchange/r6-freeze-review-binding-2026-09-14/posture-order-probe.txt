@@ -1,0 +1,60 @@
+Python 3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]; worker=4284; candidate=False
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_older_transaction_last_freeze_is_misattributed (posture_order_probe.PostureOrder.test_older_transaction_last_freeze_is_misattributed) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 15.526s
+
+OK
+[
+  {
+    "scope": "tenant",
+    "actual_last_episode": {
+      "id": "ad17a68a-acbf-4092-8cfb-107988d5a87b",
+      "seq": 3,
+      "actor": "final-flip",
+      "at": "2026-09-14T15:56:50.053174+00:00"
+    },
+    "displayed_posture": {
+      "sends_open": false,
+      "frozen_globally": false,
+      "frozen_for_campus": true,
+      "thrown_by": "earlier-flip",
+      "reason": "Fictional earlier stop in the newer transaction.",
+      "at": "2026-09-14T15:56:50.054837Z",
+      "scope": "tenant",
+      "last_beat_at": null
+    },
+    "episode_actors_by_descending_insert_order": [
+      "final-flip",
+      "earlier-lift",
+      "earlier-flip"
+    ]
+  },
+  {
+    "scope": "global",
+    "actual_last_episode": {
+      "id": "98f4d56d-5e7f-4d2f-ab20-6c9a0256a858",
+      "seq": 7,
+      "actor": "final-flip",
+      "at": "2026-09-14T15:56:50.079223+00:00"
+    },
+    "displayed_posture": {
+      "sends_open": false,
+      "frozen_globally": true,
+      "frozen_for_campus": false,
+      "thrown_by": "earlier-flip",
+      "reason": "Fictional earlier stop in the newer transaction.",
+      "at": "2026-09-14T15:56:50.079790Z",
+      "scope": "global",
+      "last_beat_at": null
+    },
+    "episode_actors_by_descending_insert_order": [
+      "final-flip",
+      "earlier-lift",
+      "earlier-flip"
+    ]
+  }
+]
+Owned PostgreSQL container absent after label-checked cleanup.

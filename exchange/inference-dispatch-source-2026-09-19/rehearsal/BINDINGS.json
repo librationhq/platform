@@ -1,0 +1,65 @@
+{
+  "scope": "T0 off-cliff disabled launcher preparation; not independent review or runtime qualification",
+  "predecessor": {
+    "path": "exchange/inference-attempt-store-2026-09-19/rehearsal-v2/run_db.py",
+    "bytes": 19987,
+    "sha256": "086256f7961fc5c9cef1a15f20f05eac71b74f847e570604d00346fa37bbfb29"
+  },
+  "predecessor_readiness": {
+    "path": "exchange/inference-attempt-store-2026-09-19/rehearsal-v2/READINESS.md",
+    "bytes": 6400,
+    "sha256": "43cec650c61c483f17b0aea162cef03e82fb1edc6aa8d2afd03ff6d44ebaecc4"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal/run_db.py",
+      "bytes": 21368,
+      "sha256": "0808b0cd230e3b8a52f8fbb4f2973c9ec05ee2bc94be372e90e82dfb2aebc346"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal/SELECTION.json",
+      "bytes": 42006,
+      "sha256": "b21c6540e7392ebd918fa99ccec9cfeb9c1e480735d7b81ff2eaab2e3ad5e6ed"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal/adaptation.patch",
+      "bytes": 7887,
+      "sha256": "b79eb9b2f97eed78878d06e5c0e697a135082175e58b0eb2e4abb2bf8db5f396"
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal/README.md",
+      "bytes": 4213,
+      "sha256": "743a2a5e06d24a30a3cc88f8904514c0e12882ac11a455189108840293c22e65"
+    }
+  ],
+  "static_checks": {
+    "reference_occurrences_rehashed": 382,
+    "unique_paths": 202,
+    "drift": [],
+    "exact_parent_sha256": "aa84bfe168aba57c19037a4933b8d1517e7d9eead4e3640c8fe448c8755b9e13",
+    "unchanged_function_ASTs": [
+      "snapshot",
+      "public_ca_observation",
+      "main"
+    ],
+    "changed_function_ASTs": [
+      "bindings",
+      "subject_modules",
+      "child"
+    ],
+    "AST_comparison_scope": "Both sources parsed by the same authoring interpreter; no target execution or cross-version AST hash assumption",
+    "module_count": 30,
+    "empty_packages": 4,
+    "SQL_count": 140,
+    "test_count": 7,
+    "forbidden_driver_code_identities": 12,
+    "port": 9877,
+    "child_seconds": 240,
+    "parent_seconds": 360,
+    "execution_enabled": false,
+    "required_reviews": [],
+    "run01_absent": true,
+    "target_execution": false,
+    "SQL_execution": false
+  }
+}

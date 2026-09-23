@@ -1,0 +1,53 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/candidate/web
+
+stdout | src/console/ReviewerOneQuarantine.test.tsx > records the exact prospective final accessible description before any final request
+COPY_OBSERVATION {"label":"Re-admit this report","description":"Acting as Dean Rivera (dean-rivera) · reason required","final_requests":0}
+
+ ❯ src/console/ReviewerOneQuarantine.test.tsx (8 tests | 2 failed) 391ms
+   × a fully settled immediate identical reread cannot preserve an old final or its review 137ms
+   × records the exact prospective final accessible description before any final request 17ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ReviewerOneQuarantine.test.tsx > a fully settled immediate identical reread cannot preserve an old final or its review
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/console/ReviewerOneQuarantine.test.tsx:31:31
+     29|  const w=await mount(),oldFinal=await open()
+     30|  await reloadSettled()
+     31|  expect(oldFinal.isConnected).toBe(false)
+       |                               ^
+     32|  expect(screen.queryByRole('button',{name:'Re-admit this report'})).to…
+     33|  fireEvent.click(oldFinal);expect(finals(w.calls)).toHaveLength(0)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/ReviewerOneQuarantine.test.tsx > records the exact prospective final accessible description before any final request
+AssertionError: expected 'Acting as Dean Rivera (dean-rivera) ·…' to be 're-admitted by Dean Rivera (dean-rive…' // Object.is equality
+
+Expected: "re-admitted by Dean Rivera (dean-rivera) · reason required"
+Received: "Acting as Dean Rivera (dean-rivera) · reason required"
+
+ ❯ src/console/ReviewerOneQuarantine.test.tsx:107:35
+    105|  const w=await mount(),final=await open(),description=document.getElem…
+    106|  console.log('COPY_OBSERVATION',JSON.stringify({label:final.getAttribu…
+    107|  expect(description?.textContent).toBe(`re-admitted by ${ACTOR.display…
+       |                                   ^
+    108|  expect(finals(w.calls)).toHaveLength(0)
+    109| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  2 failed | 11 passed (13)
+   Start at  04:41:09
+   Duration  1.26s (transform 199ms, setup 0ms, import 417ms, tests 602ms, environment 1.12s)
+

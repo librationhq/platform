@@ -1,0 +1,94 @@
+--- exchange/inference-ordered-observer-2026-09-20/rehearsal-v3/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/regression-rehearsal/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED corrected-SQL and relay ordered observer rehearsal; no production authority."""
++"""DISABLED retained37 regression under whole-pass component successors."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '6b36366e84e404fe3708f72e7cbbb8edfc794f5378ff35d5dea7773c69b66731'
++SELECTION_SHA = '7345941dfb20fbd7e8befb8c868a5ee1281c6b24cb3875c5ab6b51b235c8e7c9'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -65,40 +65,43 @@
+     references(selection)
+     imports = {name: bind(item) for name, item in prep['required_selected_modules'].items()}
+     base_ref = prep['base_preparation']
+-    if (base_ref['path'] != 'exchange/inference-effective-spend-2026-09-20/tests/PREPARATION-v3.json'
+-            or base_ref['sha256'] != 'bf377c4c10f664768b3e30d2893eaf337261c72a64643c93e2b48ad33917d10e'):
+-        raise RuntimeError('The qualified accounting predecessor differs.')
++    if (base_ref['path'] != 'exchange/inference-ordered-observer-2026-09-20/tests/PREPARATION-v3.json'
++            or base_ref['sha256'] != '6caa21d449d8314bb5685d96251737a67de52dd2f9d12bb0c25e0d894b4ff11e'):
++        raise RuntimeError('The qualified ordered predecessor differs.')
+     base = json.loads(snapshot(ROOT / base_ref['path'], base_ref['sha256']))
+     base_modules = base['required_selected_modules']
+     base_sql = base['schema_setup']
+     sql_map = prep['schema_setup']
+-    additions = {'inference_attempt_protocol', 'inference_ordered_wire', 'inference_ordered_contracts'}
+-    changed = {'packages.spine.understand.client', 'packages.spine.understand.spend',
+-        'inference_dispatch_composition', 'inference_stage_completion',
+-        'inference_terminal_values', 'inference_terminal_store',
+-        'inference_late_observations', 'inference_attempt_store',
+-        'dispatch_pg_relay', 'inference_stage_acceptance_wire',
+-        'inference_effective_spend_wire', 'inference_effective_spend_contracts'}
+-    ordered_prefix = 'exchange/inference-ordered-observer-2026-09-20/'
+-    if (len(base_modules) != 45 or len(base_sql) != 149
+-            or set(imports) != set(base_modules) | additions
+-            or any(prep['required_selected_modules'].get(name) != item
+-                   for name, item in base_modules.items() if name not in changed)
+-            or sql_map[:149] != base_sql or len(sql_map) != 152
+-            or [item['path'] for item in sql_map[149:]] != [
+-                ordered_prefix + 'tests/legacy-bootstrap-v2.sql',
+-                ordered_prefix + 'candidate03/schema.sql',
+-                ordered_prefix + 'tests/fixture.sql']
+-            or not set(base['test_ids']).issubset(prep['test_ids'])
++    products = {'packages.spine.understand.pipeline', 'packages.spine.understand.runs',
++        'inference_attempt_store', 'inference_dispatch_composition', 'inference_stage_completion',
++        'inference_stage_acceptance', 'inference_terminal_values', 'inference_terminal_store'}
++    changed = products | {'inference_ordered_contracts'}
++    source_refs = prep['source_bindings']
++    if len(source_refs) != 1:
++        raise RuntimeError('One exact whole-pass source binding is required.')
++    product_basis = json.loads(snapshot(ROOT / source_refs[0]['path'], source_refs[0]['sha256']))
++    if (len(base_modules) != 48 or len(base_sql) != 152 or set(imports) != set(base_modules)
++            or {name for name, item in prep['required_selected_modules'].items()
++                if item != base_modules[name]} != changed
++            or any(prep['required_selected_modules'][name] != product_basis['selected_product_modules'][name]
++                   for name in products)
++            or sql_map[:152] != base_sql or len(sql_map) != 154
++            or sql_map[152] != product_basis['schema']
++            or [item['path'] for item in sql_map[152:]] != [
++                'exchange/inference-whole-pass-2026-09-23/candidate01/schema.sql',
++                'exchange/inference-whole-pass-2026-09-23/tests/regression-grants.sql']
++            or prep['test_ids'] != base['test_ids']
++            or prep['configuration'] != base['configuration']
++            or prep['runtime_reference'] != base['runtime_reference']
+             or hashlib.sha256(json.dumps(sql_map, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                != prep['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(prep['required_selected_modules'], sort_keys=True,
+                                         separators=(',', ':')).encode()).hexdigest()
+                != prep['module_inventory_sha256']):
+-        raise RuntimeError('Exact reviewed base, SQL recipe or module inventory differs.')
++        raise RuntimeError('Exact reviewed base, successors, SQL recipe or module inventory differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 48 or len(sql) != 152 or prep['module_count'] != 48
+-            or prep['schema_count'] != 152 or len(prep['test_ids']) != prep['method_count']
++    if (len(imports) != 48 or len(sql) != 154 or prep['module_count'] != 48
++            or prep['schema_count'] != 154 or len(prep['test_ids']) != prep['method_count']
+             or prep['method_count'] != 37 or len(set(prep['test_ids'])) != prep['method_count']
+             or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+@@ -106,7 +109,7 @@
+             or selection['test_module'] != prep['suite_alias']
+             or selection['test_module'] != 'inference_ordered_contracts'
+             or selection['port'] != prep['configuration']['port'] or selection['port'] != 9878
+-            or selection['expected_sql_count'] != 152
++            or selection['expected_sql_count'] != 154
+             or selection['http_port'] != 9890 or selection['relay_port'] != 9891
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()

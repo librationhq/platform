@@ -1,0 +1,175 @@
+/** Server-issued review for this one act. The HMAC stays opaque to the UI;
+ * server verification supplies the exact task/context/reason/actor binding. */
+type ContactReview = Readonly<{
+  task: Readonly<Escalation>
+  actor: Readonly<Seat>
+  reason: string
+  commitment: string
+}>
+type ContactProposal = Readonly<{
+  task: Readonly<Escalation>
+  actor: Readonly<Seat>
+  reason: string
+}>
+
+const REVIEW_UNAVAILABLE = 'The review is unavailable.' // Q2 W6
+// New consequential outcome wording: candidate, not an A43/A44 ratification.
+const CLOSE_UNKNOWN = 'The close request’s outcome is unknown. Check the task’s recorded outcome before taking another action.'
+// Routine change/status wording candidate; review its classification with R6.
+const REVIEW_CHANGED = 'The proposal changed. Return to editing and review it again.'
+
+function copyTask(e: Escalation): Readonly<Escalation> {
+  return Object.freeze({ task_id: e.task_id, member_ref: e.member_ref,
+    notice_id: e.notice_id, reason: e.reason, high_need: e.high_need,
+    opened_at: e.opened_at, notice_owner_ref: e.notice_owner_ref,
+    notice_urgency: e.notice_urgency,
+    notice_harm_correction: e.notice_harm_correction, notice_state: e.notice_state })
+}
+function copyActor(s: Seat): Readonly<Seat> {
+  return Object.freeze({ operator_id: s.operator_id, handle: s.handle,
+    display_name: s.display_name, tenant_id: s.tenant_id, seat: s.seat })
+}
+function actorValues(s: Seat) {
+  return [s.operator_id, s.handle, s.display_name, s.tenant_id, s.seat]
+}
+function taskValues(e: Escalation) {
+  return [e.task_id, e.member_ref, e.notice_id, e.reason, e.high_need,
+    e.opened_at, e.notice_owner_ref, e.notice_urgency,
+    e.notice_harm_correction, e.notice_state]
+}
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+function exactKeys(value: Record<string, unknown>, keys: readonly string[]) {
+  return Object.keys(value).length === keys.length
+    && keys.every((key) => Object.hasOwn(value, key))
+}
+function readContactReview(body: unknown, proposal: ContactProposal): ContactReview {
+  if (!isRecord(body) || !exactKeys(body, ['task', 'actor', 'reason', 'commitment'])
+    || !isRecord(body.task) || !isRecord(body.actor)) throw new Error(REVIEW_UNAVAILABLE)
+  const t = body.task, a = body.actor
+  const strings = ['task_id', 'member_ref', 'notice_id', 'reason', 'opened_at']
+  const nullableStrings = ['notice_owner_ref', 'notice_urgency', 'notice_state']
+  if (!exactKeys(t, [...strings, ...nullableStrings, 'high_need', 'notice_harm_correction'])
+    || !strings.every((k) => typeof t[k] === 'string' && t[k] !== '')
+    || !nullableStrings.every((k) => t[k] === null || typeof t[k] === 'string')
+    || typeof t.high_need !== 'boolean'
+    || !(t.notice_harm_correction === null || typeof t.notice_harm_correction === 'boolean')
+    || !Number.isFinite(Date.parse(t.opened_at as string))
+    || t.task_id !== proposal.task.task_id
+    || !exactKeys(a, ['operator_id', 'handle', 'display_name', 'tenant_id', 'seat'])
+    || !Object.values(a).every((v) => typeof v === 'string' && v !== '')
+    || actorValues(a as Seat).some((v, i) => v !== actorValues(proposal.actor)[i])
+    || body.reason !== proposal.reason || !hasVisibleCharacter(body.reason as string)
+    || typeof body.commitment !== 'string' || !/^[0-9a-f]{64}$/.test(body.commitment)) {
+    throw new Error(REVIEW_UNAVAILABLE)
+  }
+  return Object.freeze({ task: copyTask(t as Escalation), actor: copyActor(a as Seat),
+    reason: body.reason as string, commitment: body.commitment })
+}
+
+/** This first R6 adapter prepares a server review, then uses a native final
+ * button. It records a person's contact claim; it cannot prove contact. */
+export function ResolveAct(
+  { e, seat, onResolved }:
+  { e: Escalation; seat: Seat | null; onResolved: () => void },
+) {
+  const [reason, setReason] = useState('')
+  if (!seat) {
+    return <p className="unsigned">
+      Asking is free; acting signs your name. Sign in to close this last inch.
+    </p>
+  }
+  const proposal: ContactProposal = Object.freeze({
+    task: copyTask(e), actor: copyActor(seat), reason: reason.trim(),
+  })
+  // Explicit action-specific scalars only. This detects observed UI changes;
+  // it is neither an authorization token nor the server commitment.
+  const revision = JSON.stringify([taskValues(e), actorValues(seat), reason])
+
+  async function prepareReview(p: ContactProposal): Promise<ContactReview> {
+    const response = await fetch(`/api/console/escalations/${p.task.task_id}/resolve-review`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: p.reason }),
+    })
+    const body: unknown = await response.json().catch(() => null)
+    if (!response.ok) throw new Error(isRecord(body) && typeof body.detail === 'string'
+      ? body.detail : REVIEW_UNAVAILABLE)
+    return readContactReview(body, p)
+  }
+
+  async function commit(review: ContactReview): Promise<ConfirmationResult> {
+    // If transport, a malformed result, or a server fault leaves the outcome
+    // unknown, do not retry. An absent row in the open queue would not prove
+    // this operator's request succeeded either.
+    let response: Response
+    try {
+      response = await fetch(`/api/console/escalations/${review.task.task_id}/resolve`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: review.reason, review_commitment: review.commitment }),
+      })
+    } catch {
+      return { kind: 'uncertain', message: CLOSE_UNKNOWN }
+    }
+    if (!response.ok) {
+      if (![400, 401, 403, 404, 409, 422].includes(response.status)) {
+        return { kind: 'uncertain', message: CLOSE_UNKNOWN }
+      }
+      const body: unknown = await response.json().catch(() => null)
+      // Existing A44 fallback, now restricted to definite refusal statuses.
+      return { kind: 'refused', message: isRecord(body) && typeof body.detail === 'string'
+        ? body.detail : `the close was refused (${response.status})` }
+    }
+    onResolved()
+    // The parent rereads actual records; no local row removal or delivery seal.
+    return { kind: 'completed', message: 'The record is being reloaded.' }
+  }
+
+  return <div className="escact">
+    <ReviewConfirm proposal={proposal} revision={revision}
+      ready={hasVisibleCharacter(reason)} openLabel="Review contact claim"
+      confirmLabel="Close this contact task" prepareReview={prepareReview}
+      onConfirm={commit} onCancel={() => setReason('')}
+      changedMessage={REVIEW_CHANGED} uncertainMessage={CLOSE_UNKNOWN}
+      editing={<>
+        {/* A43 ask:close · A43-RAT 2026-08-15 */}
+        <label className="reasonlabel" htmlFor={`walk-${e.task_id}`}>
+          How you reached them, in your words
+        </label>
+        <input id={`walk-${e.task_id}`} className="reasonin" value={reason}
+          onChange={(ev) => setReason(ev.target.value)} />
+      </>}
+      renderReview={(review) => <>
+        <dl className="contactreview">
+          <dt>Person</dt><dd>{review.task.member_ref}</dd>
+          <dt>Contact task</dt><dd className="mono">{review.task.task_id}</dd>
+          <dt>Notice</dt><dd className="mono">{review.task.notice_id}</dd>
+          <dt>Opened</dt><dd>{review.task.opened_at}</dd>
+          <dt>Why they are unreached</dt>
+          <dd>{sentence(`reason:${review.task.reason}`) ?? review.task.reason}</dd>
+          <dt>High need</dt><dd>{String(review.task.high_need)}</dd>
+          <dt>Notice owner</dt><dd>{review.task.notice_owner_ref ?? 'Not available'}</dd>
+          <dt>Notice urgency</dt><dd>{review.task.notice_urgency ?? 'Not available'}</dd>
+          <dt>Harm correction</dt><dd>{review.task.notice_harm_correction === null
+            ? 'Not available' : String(review.task.notice_harm_correction)}</dd>
+          <dt>Notice state</dt><dd>{review.task.notice_state ?? 'Not available'}</dd>
+          <dt>Acting operator</dt>
+          <dd>{review.actor.display_name} · {review.actor.handle}</dd>
+          <dt>Operator reference</dt><dd className="mono">{review.actor.operator_id}</dd>
+          <dt>Tenant</dt><dd className="mono">{review.actor.tenant_id}</dd>
+          <dt>Seat</dt><dd>{review.actor.seat}</dd>
+          <dt>How you reached them, in your words</dt><dd>{review.reason}</dd>
+        </dl>
+        {/* Existing A44 consequence and evidence limit. Q6 explicitly removes
+            “The hold is the weight.” No preemptive sealed-success label. */}
+        <p className="wnote">
+          <b>One person comes off the last inch.</b>
+          <span className="wmeta">
+            your claim to have reached them — never a delivery the wire proved
+          </span>
+        </p>
+      </>}
+    />
+  </div>
+}
+

@@ -1,0 +1,26 @@
+{
+  "status": "Bounded preparation: 14 root-executed ASGI/PostgreSQL methods pass, two nonauthor source/evidence approvals; no reviewer runtime",
+  "files": {
+    "run.py": "bc4865ad7341dfed2b4781e11d53e6f74b7dde8b35863a75beaedee503d9612b",
+    "runtime-sources.json": "d6a300840f315f5c1dde514b84f94518c226f6f41738c633b0fac664b5dc5f44",
+    "candidate01/results.json": "a10886e73cac5a18783a3feb3d937b3c35a4ab632894dc1b4e9ab5da79bf3ad4",
+    "candidate01/child-results.json": "0ac615f92444870dcfb8f5c1d057326c32d13d77921950e719b063b67832fe69",
+    "candidate01/tests.txt": "7ff8e7d926c855e2cf5fe0df062b35739f46906c09250cb157eb9d9cf83a670b",
+    "baseline01/results.json": "79a7c0c55fed8bad41a84daff3127983881e4d8f9c12118a23dbcc1892ce66f9",
+    "review-one/REVIEW.md": "fb61cb2d97d7133e007bcbb74cd694ac81b74bfc7687372f5e82a3fda269c6b0",
+    "review-one/review-evidence.json": "11efd99040ed81466b16a9baa065caab094e081baa729add873584ffd50f2b26",
+    "review-two/REVIEW.md": "87339b2ef56b880286958075f1b5eb9fe98deaa47552a842657abe3bb80c7879",
+    "review-two/EVIDENCE-CHECK.json": "fccd0dfbd02c6f54b9166eddd71dd08b1621154022ca65a31df776d16d8655e7"
+  },
+  "source_inputs_reverified": 237,
+  "root_methods": 14,
+  "independent_reviewers": 2,
+  "reviewer_runtime_methods": 0,
+  "limits": [
+    "Historical SQL fixture, not current migrations/full oracle",
+    "Statement-snapshot authentication after request lock, not revocation serialized through commit",
+    "Session scope can become durable correlation metadata; retention qualification remains",
+    "Member contact resolution, own-record/inbox/appeal and actual client HTTP/native browser remain unfinished",
+    "Separate ground/quarantine refusals unchanged"
+  ]
+}

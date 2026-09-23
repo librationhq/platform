@@ -1,0 +1,17 @@
+{
+  "command": "/private/tmp/libration-r6-py312-olh27u7l/bin/python -B exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/run-extra.py",
+  "subject_sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "method_count": 1,
+  "subcases": [
+    "report",
+    "quarantine"
+  ],
+  "original_methods_executed": 0,
+  "sources": {
+    "exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/run-extra.py": "a712ae0d85077bf8e89f591589f8203616d4eb568d92c177b49ab6429ce3117b",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/test_transaction_identity.py": "6db391aa8f99338ea5a118cdab192accae76c042bdf3422c806aa96a9bd11906",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/run_env.py": "25158c54d09a4e9b32764a99818f22b942b73f3cb39208209bf7f096e10428d7",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py": "224026c5ea410ba9bafcdda9c90e49d4c47e8ff2810bfce981bda27fd30a3c9e"
+  },
+  "scope": "same frozen source06 and finite130-SQL fixture; same owned4318/9819/caps/label/cache/preflight/cleanup; explicit root confirmation required before execution"
+}

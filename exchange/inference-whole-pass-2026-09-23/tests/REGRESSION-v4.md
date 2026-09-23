@@ -1,0 +1,9 @@
+# Retained component regression: child-control source rebinding
+
+2026-09-23. T0/off-cliff preparation only. All three earlier regression preparations and bindings remain preserved and held. This successor selects candidate04 under whole-pass `BINDINGS-v4.json`, SHA-256 `a96933fa732ed3164abcfa2ef92b6ca7a4573959c58bada949aa82676a25ce89`. Source review is pending, not presumed approving.
+
+The only selected executable change from regression-v3 is `packages.spine.understand.pipeline`: candidate04/pipeline.py, SHA-256 `27285a2096caf14f97ca4ee4a2778bc0a1d89ed8fed6603efc97db8a2f52c22c`. The source maker also changed worker.py, but worker is outside this 48-module component selection. All test and fixture bytes, four empty modules, 154 ordered SQL inputs, 37 test IDs, configuration, runtime and instrument contract remain exact. The original ordered selection still differs in the same eight product aliases and one explicitly disclosed test-compatibility alias. No new tests are silently introduced and no old obligations are removed.
+
+Isolated AST inspection resolves 238 absolute selected from-symbols and two relative selected from-symbols. Product clocks remain 6/30 seconds and finite instrument limits remain 300/420 seconds. This regression exercises the durable components under the new import selection, not the new whole-pass child-control/cleanup/worker lifecycle. Real whole-pass journeys remain separately owed, as do all broader platform and activation gates.
+
+Independent exact source review, regression test-selection review, finite instrument review and root enabling authorization are execution prerequisites. Later review evidence may supplement this frozen preparation without rewriting it. No target import, SQL, test, Docker, Git, canon, production, provider or parked-package action was performed.

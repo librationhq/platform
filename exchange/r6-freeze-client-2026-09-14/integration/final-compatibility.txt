@@ -1,0 +1,236 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14
+
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 18ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > THE MACHINE-COMPOSED REASON stays in the MACHINE VOICE (§3.1) > renders the reason VERBATIM in the mono slot — never re-worded 15ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > THE MACHINE-COMPOSED REASON stays in the MACHINE VOICE (§3.1) > renders an UNKNOWN reason exactly as well — the domain is unbounded 7ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > flags the tripwire-lane row with the amber classification 7ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > does NOT flag an ordinary destroyed row — loud is EARNED 8ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > NEVER takes the alarm register — §2.3 reserves it for breakage 6ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > shows the payload's CLAIMS as claims, and SAYS a missing one 6ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > renders the destruction as an ELAPSED AGE, never a wall clock 7ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.1 — an empty dead-letter is the calm best-state > renders a calm sentence, no card, no alarm 5ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits the failure and does NOT say the machine destroyed nothing 5ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 4ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > a 401 admits the SEAT is needed, never the calm and never blank 2ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will be recorded, on the button itself 6ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat 3ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > baseline behavioral regressions > hides a cached campus lane immediately on logout 42ms
+ ✓ integration/OwnershipControls.test.tsx > a current dispatch401 recovers only its own removed focus (outside=false) 143ms
+ ✓ integration/OwnershipControls.test.tsx > a current dispatch401 recovers only its own removed focus (outside=true) 30ms
+ ✓ integration/OwnershipControls.test.tsx > quarantine ignores an old A response after same-handle tenant B and fresh A visits 9ms
+ ✓ integration/OwnershipControls.test.tsx > an unseated quarantine view neither reads nor displays a guarded row 3ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > shows a row the act REFUSES, and offers no button on it 3ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > refuses to arm without a typed reason 8ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > baseline behavioral regressions > rejects fractional minutes before any review or act 94ms
+ ✓ integration/CuredBoundaries.test.tsx > a sibling background401 cannot steal the campus session-recovery focus 177ms
+ ✓ integration/CuredBoundaries.test.tsx > a guarded quarantine row disappears when the parent revokes the acting identity 64ms
+ ✓ integration/CuredBoundaries.test.tsx > a signed-out background dispatch read leaves another draft focused 8ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > baseline behavioral regressions > pointer down without release never performs a final act 972ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Dispatch read truths retained > paints no loading fiction 1ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: null 6ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {} 5ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"pages":[]} 6ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"assignments":[]} 4ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: false 6ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 401 out of calm 3ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 503 out of calm 4ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Dispatch read truths retained > shows calm only for both empty arrays and no unknown act 3ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Dispatch read truths retained > renders complete rows, stale only from the server mark, and no acting controls without a seat 6ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > page_ack opens a distinct review, then sends its exact reviewed body once 53ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > commits NOTHING on an early release 1030ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > assignment_ack opens a distinct review, then sends its exact reviewed body once 42ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf opens a distinct review, then sends its exact reviewed body once 50ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > assign opens a distinct review, then sends its exact reviewed body once 47ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > reassign opens a distinct review, then sends its exact reviewed body once 45ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > a full hold POSTS a reason and NOTHING that names an operator 911ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > pointer down, waiting, and Enter in an input cannot commit 978ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "0" 31ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "-1" 22ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1.9" 20ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "30tail" 19ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1e3" 17ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "525601" 18ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "9007199254740993" 15ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "" 17ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes " 30 " 18ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 1 35ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 525600 35ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf requires visible reason while other acts have none 15ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > reassign requires visible reason while other acts have none 16ms
+stderr | integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity operator_id changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > Back to edit sends no final act; back preserves and cancel clears reason 32ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > Cancel review sends no final act; back preserves and cancel clears reason 34ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > invalidates a reviewed proposal even when text changes back 35ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity operator_id changes 26ms
+stderr | integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity handle changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity display_name changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity tenant_id changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity seat changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity handle changes 24ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity display_name changes 23ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity tenant_id changes 24ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity seat changes 24ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > five native untimed adapters > focuses preparation status with Cancel next and ignores its late response after cancellation 24ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one named pending result in the original reviewed row 30ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one named uncertain result in the original reviewed row 34ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps its one named unknown result and lock after Back to edit 40ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps its one named unknown result and lock after Cancel review 39ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > never commits on Enter — pointer-hold or Space-hold only 1026ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > keeps its SAFETY DURATION and marks itself for reduced motion 5ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named pending result with its row absent after sibling success 71ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named pending result with its row remounted after sibling success 72ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named uncertain result with its row absent after sibling success 70ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named uncertain result with its row remounted after sibling success 73ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > releasing an old identity refusal preserves focus and text in an independent new draft 36ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one visible accessible refusal in the remaining reviewed row, with focus and reviewed context 56ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a refusal arriving after row disappearance has one focused retained status with reviewed target and actor 66ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a retained refusal survives a sibling reread with its row absent without duplication or focus theft 68ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a retained refusal survives a sibling reread with its row remounted without duplication or focus theft 71ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late completed record after revocation cannot steal focus from session recovery 41ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late refused record after revocation cannot steal focus from session recovery 39ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late uncertain record after revocation cannot steal focus from session recovery 41ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 removes an already-open sibling final and prevents its request 30ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 removes an already-open sibling final and prevents its request 49ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a current 401 also invalidates an in-flight sibling preparation response 18ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 revokes every cached/review control and focuses the existing admission 12ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 revokes every cached/review control and focuses the existing admission 25ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > an old-visit prepare 401 cannot revoke the current visit 16ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > an old-visit confirm 401 cannot revoke the current visit 32ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > A to B to A is a fresh visit that an older successful callback cannot refresh or focus 38ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > A to B to A does not let the first A visit revoke the later A visit 21ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > re-READS after the act — the list is the record's answer 911ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 prevents an older pending GET from restoring private data 90ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 prevents an older pending GET from restoring private data 64ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a successful late sibling after a current 401 cannot refetch or clear revocation 59ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending page_ack review returns focus to its enabled native opener without a final POST 20ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending assignment_ack review returns focus to its enabled native opener without a final POST 19ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > preserves the application refusal explanation without displaying parser internals 20ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps unknown status and its no-retry latch through a sibling reread failure 61ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refetches a prior 401 when the signed-in seat arrives 11ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > logout immediately hides cached rows and a late successful act under the old seat 28ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > ignores an old-campus read that answers after a new-campus read 5ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains the same-campus unknown lock for another operator while redacting the original actor 46ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > redacts retained statuses when the current lane read actually returns 401 64ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > assignment_ack refuses to infer completion from a mismatched receipt 26ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > on_behalf refuses to infer completion from a mismatched receipt 34ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > assign refuses to infer completion from a mismatched receipt 34ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reassign refuses to infer completion from a mismatched receipt 34ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reviews an existing unassigned placeholder and requires its exact resulting assignment id 33ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a changed relative-minute proposal before final confirmation 20ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > accepts equivalent UTC spellings without discarding microseconds 23ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a one-microsecond change that Date parsing would collapse 19ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: actor 16ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: target 18ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: reason 19ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible sent date 19ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible deadline 18ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible stale mark 19ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: commitment 18ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment assigned_at 20ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment ack_deadline 19ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: null 39ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {} 37ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > shows the server's refusal quietly and leaves the row STANDING 910ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"cccccccc-0000-4000-8000-000000000001","acknowledged_by":"someone-else"} 39ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"dddddddd-0000-4000-8000-000000000002","acknowledged_by":"dean-rivera"} 37ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 403 without replay 37ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 404 without replay 35ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 409 without replay 32ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 422 without replay 35ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > focuses persistent exact completion even when reread fails 28ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after operator_id changes cannot disturb or disclose into the new visit 33ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after handle changes cannot disturb or disclose into the new visit 31ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after display_name changes cannot disturb or disclose into the new visit 32ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after tenant_id changes cannot disturb or disclose into the new visit 31ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after seat changes cannot disturb or disclose into the new visit 28ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a pending page attempt or allow retry 62ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a uncertain page attempt or allow retry 68ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains a late unknown result after a sibling removes its row, without calling disappearance success 60ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps the normal review free from automatic accessibility violations 92ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2024-02-29T23:59:59.123456+05:30 0ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2000-02-29T00:00:00Z 0ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2026-09-14T00:00:00-23:59 0ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-02-29T00:00:00Z 0ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2024-02-30T00:00:00Z 0ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 1900-02-29T00:00:00Z 0ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T24:00:00Z 0ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:60Z 0ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:00+24:00 0ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > malformed error body never permits a second page_ack Dispatch final 44ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > malformed error body never permits a second assignment_ack Dispatch final 38ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > malformed error body never permits a second on_behalf Dispatch final 44ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > malformed error body never permits a second assign Dispatch final 44ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > OVERFLOWED is not smoothed into success (§5.6a, one law over) > says the report went back into the QUEUE, not onto the desk 908ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > malformed error body never permits a second reassign Dispatch final 43ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > a structurally valid 422 permits a fresh Dispatch review but never shows raw validation inputs 53ms
+ ✓ integration/cure/web/src/console/Dispatch.test.tsx > a malformed Dispatch 401 revokes before the unreadable body can settle 32ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > OVERFLOWED is not smoothed into success (§5.6a, one law over) > says NOTHING of the kind when the report ADMITTED 915ms
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a destroyed row 99ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | integration/cure/web/src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the dead-letter surface
+axe quarantine: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+ ✓ integration/cure/web/src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the dead-letter surface 24ms
+
+ Test Files  4 passed (4)
+      Tests  162 passed (162)
+   Start at  23:21:16
+   Duration  7.89s (transform 535ms, setup 0ms, import 1.29s, tests 13.20s, environment 2.51s)
+

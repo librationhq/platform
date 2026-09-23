@@ -1,0 +1,19 @@
+--- run_db.py
++++ run_db-v2.py
+@@ -1,4 +1,4 @@
+-"""Prepared, execution-disabled F-010 rehearsal; whole subjects, exact owned DB."""
++"""Reviewed F-010 rehearsal; whole subjects, exact owned DB."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'e0558d3cae66e7b86f56c12b56cd0a639a00e94d3791b5002992f8860a3f454e'
++SELECTION = HERE / 'SELECTION-v2.json'
++SELECTION_SHA = '78113563cd45f61259f203aeebdfa78d14f2be8b50b8ca434d6ef382aca07fbe'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

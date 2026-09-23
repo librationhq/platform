@@ -1,0 +1,78 @@
+{
+  "format": "owner-rehearsals-v1",
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "child",
+        "first_line": 132,
+        "last_line": 201,
+        "sha256": "deaadfc54571de0bab570dd28db6aec014a0786520e831894d5197045c91c9d0"
+      },
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "suites": {
+    "expiration": {
+      "preparation": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/tests/PREPARATION.json",
+        "sha256": "1d0f8a6e3df61773bb1d692f3a26e6de45756125af684467f4147e4564ee4bf9"
+      },
+      "test_module": "expiration_owner_tests",
+      "test_path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/tests/test_expiration_owner.py",
+      "test_ids": [
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_actual_ending_suppresses_queued_preserves_sending_and_discharge",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_configuration_legacy_refusals_and_empty_checkout_close",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_deferred_failure_keeps_prior_commit_rolls_back_second_and_retries_remainder",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_direct_batch_is_caller_atomic_on_outer_rollback",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_duplicate_concurrent_candidates_create_one_ending",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_exact_cutoff_exclusions_and_real_null_schema_floor",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_real_row_wait_uses_changed_current_expiry_or_state",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_source_exclusion_precedes_notice_lock_and_stale_recheck"
+      ],
+      "port": 9843,
+      "app_username": "spine_app",
+      "app_password": "fictional-expiration-owner",
+      "output": "expiration-run01",
+      "expected_sql_count": 133,
+      "scope": "expiration ownership only: actual selected functions and real PostgreSQL; no full worker/provider, proof seal, protected-storage, migration-slot or landing qualification.",
+      "extraction": {
+        "module": "expiration_worker",
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/candidate01/worker.py",
+        "sha256": "72ef5060afe3b9e369b179813cd2e5c05df42307102f0c89ae856348b3f8d96d",
+        "name": "_expire",
+        "first_line": 656,
+        "last_line": 705,
+        "span_sha256": "4d4750044afd24c514a389ab2dc829040d3f93095b8b2c07e49accbe5d7a3e29"
+      }
+    },
+    "stale": {
+      "preparation": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/tests/PREPARATION.json",
+        "sha256": "3d6b2d133903d0fe178c5261409df7c402064f4ac09f64003c42cb245b04689f"
+      },
+      "test_module": "stale_owner_tests",
+      "test_path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/tests/test_stale_owner.py",
+      "test_ids": [
+        "stale_owner_tests.StaleOwnershipContracts.test_concurrent_duplicate_openings_wait_on_real_rows_and_create_one_unit",
+        "stale_owner_tests.StaleOwnershipContracts.test_direct_helper_retains_caller_control_and_missing_fence_refuses_before_task",
+        "stale_owner_tests.StaleOwnershipContracts.test_entry_refusals_preserve_caller_and_inherited_writer_context_is_not_readiness",
+        "stale_owner_tests.StaleOwnershipContracts.test_late_and_deferred_refusal_preserve_notice_prefix_and_retry_only_remainder",
+        "stale_owner_tests.StaleOwnershipContracts.test_source_fence_precedes_task_fk_and_terminal_race_keeps_existing_check",
+        "stale_owner_tests.StaleOwnershipContracts.test_three_actual_arms_exact_payloads_one_checkout_distinct_commits_and_idempotence"
+      ],
+      "port": 9844,
+      "app_username": "spine_app",
+      "app_password": "fictional-stale-owner",
+      "output": "stale-run01",
+      "expected_sql_count": 133,
+      "scope": "stale ownership only: actual selected functions and real PostgreSQL; no full worker/provider, proof seal, protected-storage, migration-slot or landing qualification."
+    }
+  }
+}

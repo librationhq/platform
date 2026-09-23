@@ -1,0 +1,66 @@
+test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER (living_loop_contracts.LivingLoop.test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER)
+**THE PRECONDITION ARC-ζ LEFT STANDING, CLOSED.** Omit ... ok
+test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS (living_loop_contracts.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS) ... FAIL
+test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker (living_loop_contracts.LivingLoop.test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker)
+**P5 DISCHARGED, AND THIS IS THE READ THAT PROVES IT.** ... ok
+test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked (living_loop_contracts.LivingLoop.test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked)
+`_seal` does `model_id, model_version = model_for(step)`, so a bare ... ok
+test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM (living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM)
+**Q-40's SERVED-MODEL SEAL — the founder's D-094 order that the ... ok
+test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING (living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING)
+The other half, and the one a copied request would pass: a wire ... ok
+test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle (living_loop_contracts.LivingLoop.test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle)
+D-094 (migration 0105): `ai_runs.provider` is the allowlist name ... ok
+test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it (living_loop_contracts.LivingLoop.test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it)
+**THE ARC-δ DOOR'S P1, REPRODUCED — a defect the heartbeat made ... FAIL
+test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE (living_loop_contracts.LivingLoop.test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE)
+**THE ARC ITSELF: the worker's understanding seam, wired to the ... ok
+test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT (living_loop_contracts.LivingLoop.test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT)
+**§11-A38's honest middle, ruled C3-4 (THE THIRD COUNCIL ... ok
+test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet (living_loop_contracts.LivingLoop.test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet)
+The measured truth this arc found, KEPT CURRENT as the rows ... ok
+test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key (living_loop_contracts.LivingLoop.test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key)
+**UNCONFIGURED HONESTY, PRESERVED — the founder's own condition ... ok
+test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED (living_loop_contracts.LivingLoop.test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED)
+`python3 -m packages.spine.worker --once` — the real entry point, ... ok
+test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA (living_loop_contracts.LivingLoop.test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA)
+**§11-A37's second half, ruled C3-2 (THE THIRD COUNCIL ... FAIL
+test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER (living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER)
+**THE RE-DOOR'S c9f0232 F5 — the branch that asks the builder for ... ok
+test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire (living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire)
+**D5 piece 1, consulted by the assembled mind** — the $200/mo ... ok
+test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking (living_loop_contracts.LivingLoop.test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking)
+**THE CROWN. Both halves, and neither is worth anything alone.** ... ok
+test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback (living_loop_contracts.LivingLoop.test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback)
+The obligation `test_pipeline.py::walk_known` puts on every ... ok
+
+======================================================================
+FAIL: test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS (living_loop_contracts.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 1077, in test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS
+    self.assertEqual(confessed.status_code, 200, confessed.text)
+AssertionError: 409 != 200 : {"detail":"This correction assessment has no captured origin; create a fresh assessment before approval."}
+
+======================================================================
+FAIL: test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it (living_loop_contracts.LivingLoop.test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it)
+**THE ARC-δ DOOR'S P1, REPRODUCED — a defect the heartbeat made
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 1257, in test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it
+    self.assertEqual(confessed.status_code, 200, confessed.text)
+AssertionError: 409 != 200 : {"detail":"This correction assessment has no captured origin; create a fresh assessment before approval."}
+
+======================================================================
+FAIL: test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA (living_loop_contracts.LivingLoop.test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA)
+**§11-A37's second half, ruled C3-2 (THE THIRD COUNCIL
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v3.py", line 1529, in test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA
+    self.assertEqual(r.status_code, 200, r.text)
+AssertionError: 409 != 200 : {"detail":"This correction assessment has no captured origin; create a fresh assessment before approval."}
+
+----------------------------------------------------------------------
+Ran 18 tests in 10.936s
+
+FAILED (failures=3)

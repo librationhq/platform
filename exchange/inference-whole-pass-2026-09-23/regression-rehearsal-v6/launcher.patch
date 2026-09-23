@@ -1,0 +1,35 @@
+--- exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v5/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v6/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED retained37 SQL-cure regression with passive admission diagnostics."""
++"""DISABLED retained37 typed-domain regression with passive admission diagnostics."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '55741784bcb598ae5db4245b941eee428768a7bcfe54b640d4e06ff6285b9363'
++SELECTION_SHA = '4fe75055f6d55681908b55b4aa5306e3e116767fbde9580cda49043348fbfa7c'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -75,7 +75,7 @@
+     products = {'packages.spine.understand.pipeline', 'packages.spine.understand.runs',
+         'inference_attempt_store', 'inference_dispatch_composition', 'inference_stage_completion',
+         'inference_stage_acceptance', 'inference_terminal_values', 'inference_terminal_store'}
+-    changed = products | {'inference_ordered_contracts'}
++    changed = products | {'inference_ordered_contracts', 'inference_dispatch_composition_contracts'}
+     source_refs = prep['source_bindings']
+     if len(source_refs) != 1:
+         raise RuntimeError('One exact whole-pass source binding is required.')
+@@ -88,7 +88,7 @@
+             or sql_map[:152] != base_sql or len(sql_map) != 154
+             or sql_map[152] != product_basis['schema']
+             or [item['path'] for item in sql_map[152:]] != [
+-                'exchange/inference-whole-pass-2026-09-23/candidate05/schema.sql',
++                'exchange/inference-whole-pass-2026-09-23/candidate06/schema.sql',
+                 'exchange/inference-whole-pass-2026-09-23/tests/regression-grants.sql']
+             or prep['test_ids'] != base['test_ids']
+             or prep['configuration'] != base['configuration']

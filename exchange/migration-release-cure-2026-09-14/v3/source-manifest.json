@@ -1,0 +1,8 @@
+{
+  "candidate/infra/migrate.sh": "01d00029c2839aeb7c1e87181fec0895511e0026730ff3a54b75f33f70e18f9c",
+  "candidate/infra/migrate.py": "daded664f5474edbd285b13c406d642f372768bc06b98e85156fe07fd70ab27c",
+  "candidate.patch": "37bb165b68e0f2e7bdaee1208932b2872b585e875243cdd44fa255c23755fb75",
+  "v2-to-v3.patch": "e56c322417f776496439e52bb34c27e5ed6c32a4200a5df7da18908685905fb9",
+  "test_identifier_contract.py": "513d97874c1108638a9ff88f95d2e00374f82737ace2ae06b5eebc83990a72d7",
+  "corpus-contract.json": "25fca87d6f7aaf646115e96fa5f314d6bf63e8de49bc43358ff56ea9bd3507d6"
+}

@@ -1,0 +1,5 @@
+{
+  "reason": "Reviewer-only TypeScript instrument error: ByRoleOptions has no exact property. Literal name already matches exactly. Removed the unsupported redundant option; no candidate source or runtime assertion meaning changed.",
+  "before_sha256": "763cb619b730154b6edd9277c072917263740a8cb2b3ff6562040d2816b6ec94",
+  "after_sha256": "58376d31354ca38e06459770afb93d57fffb271d16e4b1ec4e5f6935b38ff1be"
+}

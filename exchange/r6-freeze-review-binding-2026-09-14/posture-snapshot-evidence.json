@@ -1,0 +1,33 @@
+{
+  "initial": {
+    "sends_open": false,
+    "frozen_globally": false,
+    "frozen_for_campus": true,
+    "thrown_by": "initial-campus",
+    "reason": "Fictional initial campus stop.",
+    "at": "2026-09-14T16:16:12.649634Z",
+    "scope": "tenant",
+    "last_beat_at": null
+  },
+  "mixed_reader_result": {
+    "sends_open": false,
+    "frozen_globally": false,
+    "frozen_for_campus": true,
+    "thrown_by": "new-campus",
+    "reason": "Fictional new campus stop only under the global stop.",
+    "at": "2026-09-14T16:16:12.659211Z",
+    "scope": "tenant",
+    "last_beat_at": null
+  },
+  "after": {
+    "sends_open": false,
+    "frozen_globally": true,
+    "frozen_for_campus": true,
+    "thrown_by": "new-global",
+    "reason": "Fictional platform stop before the new campus stop.",
+    "at": "2026-09-14T16:16:12.659211Z",
+    "scope": "global",
+    "last_beat_at": null
+  },
+  "boundary": "After fence SELECT, before heartbeat SELECT; actual supported writer transaction committed all three flips."
+}

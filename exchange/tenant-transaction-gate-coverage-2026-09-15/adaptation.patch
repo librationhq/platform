@@ -1,0 +1,144 @@
+--- a/packet-only-test_tenant_transaction.py
++++ b/packages/spine/tests/test_tenant_transaction.py
+@@ -1,33 +1,81 @@
+-"""Fictional PostgreSQL witnesses for the independently owned tenant unit.
+-
+-The packet runner supplies SUBJECT_PATH and TEST_DSN. No database is started
+-on import and no inherited fixture TestCase enters ordinary discovery.
++"""Ordinary PostgreSQL regressions for the owned tenant-transaction boundary.
++
++Uses the normal db_util lifecycle and the platform migration chain. Importing
++this module does not start a database or require packet-specific environment
++variables. The existing spine_app role receives a fictional login and grants
++only on the test relation, all inside its disposable fixture.
+ """
+-import importlib.util
+-import os
+-from pathlib import Path
+-import sys
+ import threading
+ import unittest
+ from uuid import UUID
+ 
+ import psycopg
++from psycopg.conninfo import make_conninfo
+ from psycopg_pool import ConnectionPool
+ 
+-SOURCE = Path(os.environ['SUBJECT_PATH'])
+-spec = importlib.util.spec_from_file_location('tenant_transaction_subject', SOURCE)
+-subject = importlib.util.module_from_spec(spec)
+-sys.modules[spec.name] = subject
+-spec.loader.exec_module(subject)
++from packages.spine import tenancy as subject
++from packages.spine.tests import db_util
++
+ T1 = '00000000-0000-4000-8000-0000000000aa'
+ T2 = '00000000-0000-4000-8000-0000000000bb'
+-DSN = os.environ['TEST_DSN']
+ OBSERVATIONS = []
+ 
++_FIXTURE = """
++-- Fictional isolated test data. Only this runner's disposable database.
++INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES
++('00000000-0000-4000-8000-0000000000aa','tenant-unit-a','Fictional campus A',true),
++('00000000-0000-4000-8000-0000000000bb','tenant-unit-b','Fictional campus B',true);
++CREATE SCHEMA tenant_fixture;
++CREATE TABLE tenant_fixture.notes (
++  tenant_id uuid NOT NULL REFERENCES spine.tenants(tenant_id),
++  label text NOT NULL,
++  PRIMARY KEY(tenant_id,label)
++);
++ALTER TABLE tenant_fixture.notes ENABLE ROW LEVEL SECURITY;
++ALTER TABLE tenant_fixture.notes FORCE ROW LEVEL SECURITY;
++CREATE POLICY tenant_isolation ON tenant_fixture.notes
++USING (tenant_id=spine.current_tenant());
++CREATE FUNCTION tenant_fixture.check_tenant_at_commit() RETURNS trigger
++LANGUAGE plpgsql AS $$
++BEGIN
++  IF spine.current_tenant() IS DISTINCT FROM NEW.tenant_id THEN
++    RAISE EXCEPTION 'Fictional deferred constraint lost its tenant context';
++  END IF;
++  IF NEW.label LIKE '%:reject-at-commit' THEN
++    RAISE EXCEPTION 'Fictional deferred constraint rejects this test row'
++      USING ERRCODE = '23514';
++  END IF;
++  RETURN NEW;
++END $$;
++CREATE CONSTRAINT TRIGGER tenant_context_at_commit
++AFTER INSERT ON tenant_fixture.notes DEFERRABLE INITIALLY DEFERRED
++FOR EACH ROW EXECUTE FUNCTION tenant_fixture.check_tenant_at_commit();
++-- Test-only login on the existing app role, inside this disposable database.
++ALTER ROLE spine_app LOGIN PASSWORD 'test';
++GRANT USAGE ON SCHEMA tenant_fixture TO spine_app;
++GRANT SELECT,INSERT ON tenant_fixture.notes TO spine_app;
++"""
++
+ 
+ class TenantTransactionTest(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        # Register cleanup before startup too: a partially applied disposable
++        # fixture must be removed if start_db or fixture creation raises.
++        cls.addClassCleanup(db_util.stop_db)
++        db_util.start_db()
++        with psycopg.connect(db_util.DSN, autocommit=True) as admin:
++            admin.execute(_FIXTURE)
++            OBSERVATIONS.append({
++                'server_version': admin.execute('SHOW server_version').fetchone()[0],
++                'applied_migrations': admin.execute('SELECT count(*) FROM spine.schema_migrations').fetchone()[0],
++                'test_role': 'spine_app',
++                'fixture_only_login_and_test_relation_grants': True,
++            })
++        cls.dsn = make_conninfo(db_util.DSN, user='spine_app', password='test')
++
+     def setUp(self):
+-        self.conn = psycopg.connect(DSN, autocommit=True)
++        self.conn = psycopg.connect(self.dsn, autocommit=True)
+         self.addCleanup(self.conn.close)
+ 
+     def unit(self, tenant=T1, conn=None):
+@@ -77,6 +125,8 @@
+             self.guard(cur)
+             cur.execute('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')
+             self.assertEqual(cur.fetchone(), (False, False))
++            self.assertEqual(cur.execute('SELECT current_user,session_user').fetchone(),
++                             ('spine_app', 'spine_app'))
+             cur.execute("SELECT c.relrowsecurity,c.relforcerowsecurity, "
+                         "pg_get_userbyid(c.relowner)=current_user FROM pg_class c "
+                         "WHERE c.oid='tenant_fixture.notes'::regclass")
+@@ -117,7 +167,7 @@
+     def test_commit_remains_visible_to_another_connection(self):
+         with self.unit() as conn, conn.cursor() as cur:
+             self.add(cur, 'committed')
+-        with psycopg.connect(DSN, autocommit=True) as other:
++        with psycopg.connect(self.dsn, autocommit=True) as other:
+             self.assertEqual(self.labels(conn=other), ['committed'])
+         self.clean()
+ 
+@@ -226,7 +276,7 @@
+             self.guard(cur)
+ 
+     def test_other_connection_cannot_borrow_registered_ownership(self):
+-        with psycopg.connect(DSN, autocommit=True) as other:
++        with psycopg.connect(self.dsn, autocommit=True) as other:
+             with self.unit() as conn, conn.cursor() as cur:
+                 with other.transaction(), other.cursor() as foreign:
+                     foreign.execute("SELECT set_config('app.tenant_id',%s,true)", (T1,))
+@@ -294,7 +344,7 @@
+                 raise RuntimeError('fictional late failure')
+         with self.unit() as conn, conn.cursor() as cur:
+             self.add(cur, 'three')
+-        with psycopg.connect(DSN, autocommit=True) as other:
++        with psycopg.connect(self.dsn, autocommit=True) as other:
+             self.assertEqual(self.labels(conn=other), ['one', 'three'])
+ 
+     def test_database_error_cleans_ownership_before_next_unit(self):
+@@ -324,7 +374,7 @@
+ 
+     def test_actual_client_pool_reuses_one_backend_without_tenant_residue(self):
+         pids = []
+-        with ConnectionPool(DSN, kwargs={'autocommit': True}, min_size=1, max_size=1,
++        with ConnectionPool(self.dsn, kwargs={'autocommit': True}, min_size=1, max_size=1,
+                             timeout=3) as pool:
+             pool.wait(timeout=3)
+             for tenant in (T1, T2, T1):

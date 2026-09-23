@@ -1,0 +1,26 @@
+--- exchange/inference-ordered-observer-2026-09-20/rehearsal/run_db.py
++++ exchange/inference-ordered-observer-2026-09-20/rehearsal-v2/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED ordered observer rehearsal; no production authority."""
++"""DISABLED corrected-bootstrap ordered observer rehearsal; no production authority."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '28254fae3ab6f410e0ed104747baebf49a06d3c09400d32edb5b32c2019d9a6e'
++SELECTION_SHA = '74410351fc749be9aac344ab39938c756324417cef2329486b9659202afb65ea'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -86,7 +86,7 @@
+                    for name, item in base_modules.items() if name not in changed)
+             or sql_map[:149] != base_sql or len(sql_map) != 152
+             or [item['path'] for item in sql_map[149:]] != [
+-                ordered_prefix + 'tests/legacy-bootstrap.sql',
++                ordered_prefix + 'tests/legacy-bootstrap-v2.sql',
+                 ordered_prefix + 'candidate01/schema.sql',
+                 ordered_prefix + 'tests/fixture.sql']
+             or not set(base['test_ids']).issubset(prep['test_ids'])

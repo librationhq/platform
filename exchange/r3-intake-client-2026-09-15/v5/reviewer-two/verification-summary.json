@@ -1,0 +1,38 @@
+{
+  "verdict": "SAFE: bounded prospective client source only",
+  "tier": "T0",
+  "cliff": "off-cliff",
+  "counts": {
+    "ordinary": {
+      "numTotalTests": 25,
+      "numPassedTests": 25,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "success": true
+    },
+    "independent": {
+      "numTotalTests": 8,
+      "numPassedTests": 8,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "success": true
+    }
+  },
+  "typescript_exit": 0,
+  "changed_frozen_review_inputs": [],
+  "selected_sources_and_parent_still_match": true,
+  "process_census": "Unavailable: ps denied by sandbox; not retried",
+  "runtime": "No product server, browser, database or provider started. Three finite local check subprocesses returned exit 0; no background runtime intentionally left. Cannot independently assert a systemwide process census.",
+  "evidence": {
+    "binding.json": "4cfe011d667f9ecbdf407dd9a1e9b0466048bb7c65812ed7ffa22e08cef4b0b4",
+    "input-freeze.json": "a4086960b78ee62ee348b9d2b7b1bc0030d5505acca2086c3f00ed2539b0a691",
+    "ordinary-results.json": "0a6e217dc84d73bf560b4f39177c1df9f0a1daa0d8a4c01ed888d94e1486bcd8",
+    "ordinary-tests.json": "c21c43a15dff69c8ae62ed40734f528ca1421303de3a41d4b3b997d6cea3865f",
+    "ordinary.log": "8823ccc0599f517711bbac6d12471bd138842d593e4acf804161e984519be5df",
+    "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent-results.json": "868fbd0365473e5b270fce779d4993d60ef14667e6bedf2d0b5f17ca4efed0f6",
+    "independent-tests.json": "eff74851066de518cd4a0f7d5dcfa273581d8a4300f8eb4e9a8b7437ba1e8b7a",
+    "independent.log": "82c4fbf2c57e20cf7b10474d53ddea50c4cd1258e43583e732e71352f6f31ec4",
+    "operational-disclosures.json": "5e9cf237d56a9ed3abe0fceac4e02d92386bdc0e3eaed4ae05db4dbab599f663"
+  }
+}

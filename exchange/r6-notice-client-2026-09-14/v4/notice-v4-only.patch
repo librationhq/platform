@@ -1,0 +1,964 @@
+--- a/web/src/console/CaseRoom.tsx
++++ b/web/src/console/CaseRoom.tsx
+@@ -3,6 +3,7 @@
+ import { Entry } from './Entry'
+ import { sentence } from './lexicon'
+ import { ReviewConfirm } from './ReviewConfirm'
++import { isActionRefusal } from './actionResponse'
+ import type { ConfirmationResult } from './ReviewConfirm'
+ import { actorValues, copyActor, validSeat, validReason, noticeRevision, noticeTerms,
+   prepare, finalBody, completion, parseNotices, refusalBody, REFUSAL_STATUSES,
+@@ -370,7 +371,7 @@
+ const REFUSABLE = APPROVABLE
+ type Visit = { identity: string; cardId: string; revoked: boolean }
+ type Attempt = { token: number; noticeId: string; tenantId: string; cardId: string;
+-  visit: Visit; act: NoticeAct; context: string; kind: 'pending' | ConfirmationResult['kind']; message: string }
++  visit: Visit; act: NoticeAct; context: string; rowGeneration: number; kind: 'pending' | ConfirmationResult['kind']; message: string }
+ type Ledger = {
+   visit: Visit; records: Attempt[]; revoke: (visit: Visit) => void;
+   begin: (review: NoticeReview, act: NoticeAct) => number | null;
+@@ -464,7 +465,7 @@
+     if (response.status === 401) ledger.revoke(ledger.visit)
+     const body: unknown = await response.json().catch(() => null)
+     if (!response.ok) {
+-      if (!REFUSAL_STATUSES.includes(response.status) || !refusalBody(body)) return { kind: 'uncertain', message: UNKNOWN }
++      if (!REFUSAL_STATUSES.includes(response.status) || !isActionRefusal(response.status, body)) return { kind: 'uncertain', message: UNKNOWN }
+       return { kind: 'refused', message: typeof body.detail === 'string' ? body.detail
+         : approving ? `the approval was refused (${response.status})` : `the refusal was refused (${response.status})` }
+     }
+@@ -573,7 +574,7 @@
+       const context = reviewContext(review)
+       const message = act === 'approve' ? 'The notice approval request is in progress.' : 'The notice refusal request is in progress.'
+       publish([...recordsRef.current.filter(r => !(r.tenantId === n.tenant_id && r.noticeId === n.notice_id)),
+-        { token, noticeId: n.notice_id, tenantId: n.tenant_id, cardId, visit, act, context, kind: 'pending', message }])
++        { token, noticeId: n.notice_id, tenantId: n.tenant_id, cardId, visit, act, context, rowGeneration: generation, kind: 'pending', message }])
+       return token
+     },
+     finish(token, outcome, detached) {
+@@ -593,8 +594,10 @@
+     if (visit.revoked || focusToken.current === null) return
+     const record = recordsRef.current.find(r => r.token === focusToken.current)
+     if (!record || record.visit !== visit) { focusToken.current = null; return }
+-    const node = statusRefs.current.get(record.token)
+-    if (node) { node.focus(); focusToken.current = null }
++    // One committed result gets one focus request. A missing target must
++    // never leave a request armed for an unrelated later read.
++    focusToken.current = null
++    statusRefs.current.get(record.token)?.focus()
+   }, [visit, records, read])
+   useEffect(() => {
+     if (visit.revoked && generation === 0) return
+@@ -631,7 +634,11 @@
+   if (!data && !error && !visit.revoked && visibleRecords.length === 0) return null
+   return <Attempts.Provider value={ledger}><section className="caseroom">
+     {visit.revoked && <p className="refused" role="status" tabIndex={-1} ref={sessionStatus}>{SESSION_REQUIRED}</p>}
+-    {visibleRecords.filter(r => !data?.notices.some(n => n.notice_id === r.noticeId && APPROVABLE.includes(n.state))).map(r =>
++    {/* A still-mounted action owns its local refusal. After a row remount,
++        the parent owns that result while the row offers a fresh review.
++        Pending/unknown/completed rows already own their retained status. */}
++    {visibleRecords.filter(r => !data?.notices.some(n => n.notice_id === r.noticeId && APPROVABLE.includes(n.state))
++      || r.kind === 'refused' && (r.visit !== visit || r.rowGeneration !== generation)).map(r =>
+       <p key={r.token} className="refused" role="status" tabIndex={-1} ref={node => statusRef(r.token, node)}>
+         {r.visit === visit && <span className="wmeta">{r.context}</span>}
+         {r.visit === visit ? r.message : PRIOR_ATTEMPT}{r.visit === visit && r.kind === 'completed' ? read.state === 'loading' ? ' The case read is being refreshed.'
+--- a/web/src/console/noticeReview.ts
++++ b/web/src/console/noticeReview.ts
+@@ -74,6 +74,14 @@
+   return Array.from(v).length <= 2000 && hasVisibleCharacter(v)
+     && !/[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(v)
+ }
++// Exact Python3.12 str.strip edge set within the existing plain-line
++// reason alphabet. Derived using Unicode15.0.0 and the public server
++// _CONTROL predicate; all 17 admitted spaces and forbidden boundaries are
++// witnessed by the Python-generated fixtures. BOM is intentionally retained.
++const STRIP_EDGES = /^[\u0020\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\u0020\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$/g
++export function recordedReasonMatches(raw: string, recorded: string): boolean {
++  return validReason(raw) && validReason(recorded) && raw.replace(STRIP_EDGES, '') === recorded
++}
+ const termKeys = ['tenant_id', 'notice_id', 'card_id', 'harm_correction', 'audience_idx',
+   'state', 'owner_ref', 'urgency', 'expiry', 'correction_event_id', 'safety_adjacent']
+ function terms(v: Obj) {
+@@ -116,7 +124,7 @@
+       || v.approval.approver_ref !== p.actor.handle) return fail()
+   } else if (v.format !== 'notice-refusal-review/v1' || !keys(v.notice, termKeys)
+     || !terms(v.notice) || !words(v.words) || v.words.source !== 'notice_columns'
+-    || !string(v.recorded_reason) || !validReason(v.recorded_reason)) return fail()
++    || !string(v.recorded_reason) || !recordedReasonMatches(p.reason, v.recorded_reason)) return fail()
+   const t = p.act === 'approve' ? v.approval as ApprovalReview : v.notice as NoticeTerms
+   if (t.notice_id !== p.noticeId || t.card_id !== p.cardId || t.tenant_id !== p.actor.tenant_id) return fail()
+   // All returned keys were admitted above. JSON data is copied before use;
+@@ -128,8 +136,10 @@
+   freeze(copied)
+   return copied
+ }
+-export function refusalBody(v: unknown): v is { detail: string | unknown[] } {
+-  return object(v) && (text(v.detail) || Array.isArray(v.detail))
++// Explanation only for public-read/preparation failures. Final outcomes use
++// the shared status-aware actionResponse predicate, never this read helper.
++export function refusalBody(v: unknown): v is { detail: string } {
++  return object(v) && text(v.detail)
+ }
+ export async function prepare(p: Proposal, unauthorized: () => void): Promise<NoticeReview> {
+   const endpoint = p.act === 'approve' ? 'approval-review' : 'reject-review'
+--- a/web/src/console/NoticeActions.test.tsx
++++ b/web/src/console/NoticeActions.test.tsx
+@@ -211,6 +211,61 @@
+     expect(w.finals()).toHaveLength(1)
+   })
+ })
++describe('v4 refusal ownership and action-error boundaries', () => {
++  it.each(['Back to edit', 'Cancel review'])('the malformed-409 retry successor keeps one final after %s and rereading', async dismiss => {
++    const w = wire(); w.control.hook = url => url.endsWith('/approve') ? json({ detail: [] }, 409) : undefined
++    render(shell()); await reason('Fictional repeat-boundary probe.'); fireEvent.click(await open())
++    await screen.findByText(UNKNOWN, { exact: false })
++    fireEvent.click(screen.getByRole('button', { name: dismiss }))
++    const approve = screen.getByRole('button', { name: 'Review notice approval' }) as HTMLButtonElement
++    const reject = screen.getByRole('button', { name: 'Review notice refusal' }) as HTMLButtonElement
++    expect(approve.disabled).toBe(true); expect(reject.disabled).toBe(true)
++    fireEvent.click(approve); fireEvent.click(reject)
++    expect(w.preparations()).toHaveLength(1); expect(w.finals()).toHaveLength(1)
++    fireEvent.click(screen.getByRole('button', { name: 'Reload case' }))
++    await screen.findByText(UNKNOWN, { exact: false })
++    expect(screen.queryByRole('button', { name: /Review notice/ })).toBeNull()
++    expect(w.finals()).toHaveLength(1)
++  })
++
++  it('does not leave a detached refusal focus request armed for a later unrelated read', async () => {
++    const w = wire(), pending = deferred<Response>()
++    w.control.hook = url => url.endsWith('/approve') ? pending.promise : undefined
++    render(<><input aria-label="Independent focus destination" />{shell()}</>)
++    await reason(); fireEvent.click(await open())
++    fireEvent.click(screen.getByRole('button', { name: 'Reload case' }))
++    await waitFor(() => expect(w.calls.filter(c => !c.init?.method)).toHaveLength(2))
++    pending.resolve(json({ detail: 'The detached attempt recorded no approval.' }, 409)); await flush()
++    const outside = screen.getByLabelText('Independent focus destination'); outside.focus()
++    w.state.read = notices([]); fireEvent.click(screen.getByRole('button', { name: 'Reload case' }))
++    await waitFor(() => expect(w.calls.filter(c => !c.init?.method)).toHaveLength(3))
++    await flush()
++    expect(document.activeElement).toBe(outside)
++    expect(w.finals()).toHaveLength(1)
++  })
++  it.each(['approve', 'reject'] as const)('malformed %s validation body stays unknown through dismissal and reread', async choice => {
++    const w = wire(); w.control.hook = url => url.endsWith(`/${choice}`) ? json({ detail: [null, 'not an issue'] }, 422) : undefined
++    render(shell()); await reason('Reviewed raw reason.', choice === 'approve' ? approveReason : rejectReason)
++    fireEvent.click(await open(choice)); await screen.findByText(UNKNOWN, { exact: false })
++    fireEvent.click(screen.getByRole('button', { name: 'Back to edit' }))
++    expect((screen.getByRole('button', { name: 'Review notice approval' }) as HTMLButtonElement).disabled).toBe(true)
++    expect((screen.getByRole('button', { name: 'Review notice refusal' }) as HTMLButtonElement).disabled).toBe(true)
++    fireEvent.click(screen.getByRole('button', { name: 'Reload case' }))
++    await screen.findByText(UNKNOWN, { exact: false })
++    expect(screen.queryByRole('button', { name: /Review notice/ })).toBeNull()
++    expect(w.finals()).toHaveLength(1)
++  })
++  it.each(['approve', 'reject'] as const)('proper 422 issues refuse %s and permit only a fresh review', async choice => {
++    const w = wire(); w.control.hook = url => url.endsWith(`/${choice}`) ? json({ detail: [{ type: 'string_too_long', loc: ['body', 'reason'], msg: 'String should have at most 2000 characters', input: 'fictional', ctx: { max_length: 2000 } }] }, 422) : undefined
++    render(shell()); await reason('Reviewed raw reason.', choice === 'approve' ? approveReason : rejectReason)
++    fireEvent.click(await open(choice)); await screen.findByText(`the ${choice === 'approve' ? 'approval' : 'refusal'} was refused (422)`, { exact: false })
++    fireEvent.click(screen.getByRole('button', { name: 'Back to edit' }))
++    const opener = screen.getByRole('button', { name: choice === 'approve' ? 'Review notice approval' : 'Review notice refusal' }) as HTMLButtonElement
++    expect(opener.disabled).toBe(false)
++    fireEvent.click(opener); await screen.findByRole('button', { name: choice === 'approve' ? 'Approve this notice' : 'Refuse this notice' })
++    expect(w.preparations()).toHaveLength(2); expect(w.finals()).toHaveLength(1)
++  })
++})
+ describe('identity, card visits and 401 revocation', () => {
+   it('discards stale GET A→B→A, including a body that resolves after headers', async () => {
+     const w = wire(), late = deferred<unknown>(); let reads = 0
+--- a/web/src/console/noticeReview.test.tsx
++++ b/web/src/console/noticeReview.test.tsx
+@@ -1,10 +1,33 @@
+ import { describe, expect, it } from 'vitest'
+ import { parseReview, parseNotices, validSeat, validReason, completion, finalBody } from './noticeReview'
+ import type { Proposal } from './noticeReview'
+-import { CARD, CARD2, N1, N2, SEAT, OTHER, approval, refusal, notices } from './noticeReview.fixtures'
++import { CARD, CARD2, N1, N2, SEAT, OTHER, approval, refusal, notices, PYTHON_REASON_CASES, PYTHON_REASON_BASIS } from './noticeReview.fixtures'
+ const p: Proposal = { act: 'approve', cardId: CARD, noticeId: N1, actor: SEAT, reason: 'An approval reason.' }
+ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
+ 
++describe('Python3.12 recorded reason relation', () => {
++  it('agrees with all 115 Python-derived edge/internal/control/BOM fixture outcomes without rewriting raw submission', () => {
++    expect(PYTHON_REASON_BASIS.unicode_version).toBe('15.0.0')
++    expect(PYTHON_REASON_BASIS.admitted_strip_codepoints).toHaveLength(17)
++    expect(PYTHON_REASON_CASES).toHaveLength(115)
++    for (const c of PYTHON_REASON_CASES) {
++      const review = { ...refusal(c.raw), recorded_reason: c.recorded }
++      const proposal: Proposal = { ...p, act: 'reject', reason: c.raw }
++      if (!c.admitted) expect(() => parseReview(review, proposal), c.name).toThrow()
++      else expect(finalBody(parseReview(review, proposal)), c.name).toEqual({ reason: c.raw, review_commitment: 'c'.repeat(64) })
++    }
++  })
++  it.each([
++    ['unrelated', '  Keep this original reason.  ', 'An unrelated reason.'],
++    ['subsequence', '  Keep this original reason.  ', 'this original'],
++    ['truncated', '  Keep this original reason.  ', 'Keep this original reason'],
++    ['collapsed internal space', '  Keep  this original reason.  ', 'Keep this original reason.'],
++    ['BOM stripped', '\ufeffKeep this reason.\ufeff', 'Keep this reason.'],
++    ['internal NBSP changed', '  Keep\u00a0this reason.  ', 'Keep this reason.'],
++  ])('rejects %s recorded words contrary to the raw reason', (_name, raw, recorded_reason) => {
++    expect(() => parseReview({ ...refusal(raw), recorded_reason }, { ...p, act: 'reject', reason: raw })).toThrow()
++  })
++})
+ describe('strict finite notice review contract', () => {
+   it('rejects array-shaped urgency instead of coercing it into an enum string', () => {
+     const b = approval()
+--- a/web/src/console/noticeReview.fixtures.ts
++++ b/web/src/console/noticeReview.fixtures.ts
+@@ -71,3 +71,758 @@
+   return { state, calls, control, finals: () => calls.filter(c => /\/(approve|reject)$/.test(c.url)),
+     preparations: () => calls.filter(c => /\/(approval-review|reject-review)$/.test(c.url)) }
+ }
++
++// Generated once by v4/derive-reason-contract.py using the exact recorded Python3.12 runtime.
++export const PYTHON_REASON_BASIS = {
++  "runtime": "/private/tmp/libration-r6-py312-olh27u7l/bin/python",
++  "python_version": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
++  "unicode_version": "15.0.0",
++  "source": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/api/console_api.py",
++  "source_sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
++  "selected_predicate": "_CONTROL + _a_reason_is_one_plain_line; visible criterion measured on constructed reasons",
++  "python_space_codepoints": [
++    "U+0009",
++    "U+000A",
++    "U+000B",
++    "U+000C",
++    "U+000D",
++    "U+001C",
++    "U+001D",
++    "U+001E",
++    "U+001F",
++    "U+0020",
++    "U+0085",
++    "U+00A0",
++    "U+1680",
++    "U+2000",
++    "U+2001",
++    "U+2002",
++    "U+2003",
++    "U+2004",
++    "U+2005",
++    "U+2006",
++    "U+2007",
++    "U+2008",
++    "U+2009",
++    "U+200A",
++    "U+2028",
++    "U+2029",
++    "U+202F",
++    "U+205F",
++    "U+3000"
++  ],
++  "admitted_strip_codepoints": [
++    "U+0020",
++    "U+00A0",
++    "U+1680",
++    "U+2000",
++    "U+2001",
++    "U+2002",
++    "U+2003",
++    "U+2004",
++    "U+2005",
++    "U+2006",
++    "U+2007",
++    "U+2008",
++    "U+2009",
++    "U+200A",
++    "U+202F",
++    "U+205F",
++    "U+3000"
++  ],
++  "forbidden_control_count": 76,
++  "case_count": 115,
++  "admitted_case_count": 39
++} as const
++export const PYTHON_REASON_CASES = [
++  {
++    "name": "edge-U+0020",
++    "raw": " A visible reason. ",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+0020",
++    "raw": "A visible reason.",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+00A0",
++    "raw": "\u00a0A visible reason.\u00a0",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+00A0",
++    "raw": "A\u00a0visible reason.",
++    "recorded": "A\u00a0visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+1680",
++    "raw": "\u1680A visible reason.\u1680",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+1680",
++    "raw": "A\u1680visible reason.",
++    "recorded": "A\u1680visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+2000",
++    "raw": "\u2000A visible reason.\u2000",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+2000",
++    "raw": "A\u2000visible reason.",
++    "recorded": "A\u2000visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+2001",
++    "raw": "\u2001A visible reason.\u2001",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+2001",
++    "raw": "A\u2001visible reason.",
++    "recorded": "A\u2001visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+2002",
++    "raw": "\u2002A visible reason.\u2002",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+2002",
++    "raw": "A\u2002visible reason.",
++    "recorded": "A\u2002visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+2003",
++    "raw": "\u2003A visible reason.\u2003",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+2003",
++    "raw": "A\u2003visible reason.",
++    "recorded": "A\u2003visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+2004",
++    "raw": "\u2004A visible reason.\u2004",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+2004",
++    "raw": "A\u2004visible reason.",
++    "recorded": "A\u2004visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+2005",
++    "raw": "\u2005A visible reason.\u2005",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+2005",
++    "raw": "A\u2005visible reason.",
++    "recorded": "A\u2005visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+2006",
++    "raw": "\u2006A visible reason.\u2006",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+2006",
++    "raw": "A\u2006visible reason.",
++    "recorded": "A\u2006visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+2007",
++    "raw": "\u2007A visible reason.\u2007",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+2007",
++    "raw": "A\u2007visible reason.",
++    "recorded": "A\u2007visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+2008",
++    "raw": "\u2008A visible reason.\u2008",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+2008",
++    "raw": "A\u2008visible reason.",
++    "recorded": "A\u2008visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+2009",
++    "raw": "\u2009A visible reason.\u2009",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+2009",
++    "raw": "A\u2009visible reason.",
++    "recorded": "A\u2009visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+200A",
++    "raw": "\u200aA visible reason.\u200a",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+200A",
++    "raw": "A\u200avisible reason.",
++    "recorded": "A\u200avisible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+202F",
++    "raw": "\u202fA visible reason.\u202f",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+202F",
++    "raw": "A\u202fvisible reason.",
++    "recorded": "A\u202fvisible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+205F",
++    "raw": "\u205fA visible reason.\u205f",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+205F",
++    "raw": "A\u205fvisible reason.",
++    "recorded": "A\u205fvisible reason.",
++    "admitted": true
++  },
++  {
++    "name": "edge-U+3000",
++    "raw": "\u3000A visible reason.\u3000",
++    "recorded": "A visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "internal-U+3000",
++    "raw": "A\u3000visible reason.",
++    "recorded": "A\u3000visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "forbidden-U+0000",
++    "raw": "\u0000A visible reason.\u0000",
++    "recorded": "\u0000A visible reason.\u0000",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0001",
++    "raw": "\u0001A visible reason.\u0001",
++    "recorded": "\u0001A visible reason.\u0001",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0002",
++    "raw": "\u0002A visible reason.\u0002",
++    "recorded": "\u0002A visible reason.\u0002",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0003",
++    "raw": "\u0003A visible reason.\u0003",
++    "recorded": "\u0003A visible reason.\u0003",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0004",
++    "raw": "\u0004A visible reason.\u0004",
++    "recorded": "\u0004A visible reason.\u0004",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0005",
++    "raw": "\u0005A visible reason.\u0005",
++    "recorded": "\u0005A visible reason.\u0005",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0006",
++    "raw": "\u0006A visible reason.\u0006",
++    "recorded": "\u0006A visible reason.\u0006",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0007",
++    "raw": "\u0007A visible reason.\u0007",
++    "recorded": "\u0007A visible reason.\u0007",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0008",
++    "raw": "\bA visible reason.\b",
++    "recorded": "\bA visible reason.\b",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0009",
++    "raw": "\tA visible reason.\t",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+000A",
++    "raw": "\nA visible reason.\n",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+000B",
++    "raw": "\u000bA visible reason.\u000b",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+000C",
++    "raw": "\fA visible reason.\f",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+000D",
++    "raw": "\rA visible reason.\r",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+000E",
++    "raw": "\u000eA visible reason.\u000e",
++    "recorded": "\u000eA visible reason.\u000e",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+000F",
++    "raw": "\u000fA visible reason.\u000f",
++    "recorded": "\u000fA visible reason.\u000f",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0010",
++    "raw": "\u0010A visible reason.\u0010",
++    "recorded": "\u0010A visible reason.\u0010",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0011",
++    "raw": "\u0011A visible reason.\u0011",
++    "recorded": "\u0011A visible reason.\u0011",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0012",
++    "raw": "\u0012A visible reason.\u0012",
++    "recorded": "\u0012A visible reason.\u0012",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0013",
++    "raw": "\u0013A visible reason.\u0013",
++    "recorded": "\u0013A visible reason.\u0013",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0014",
++    "raw": "\u0014A visible reason.\u0014",
++    "recorded": "\u0014A visible reason.\u0014",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0015",
++    "raw": "\u0015A visible reason.\u0015",
++    "recorded": "\u0015A visible reason.\u0015",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0016",
++    "raw": "\u0016A visible reason.\u0016",
++    "recorded": "\u0016A visible reason.\u0016",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0017",
++    "raw": "\u0017A visible reason.\u0017",
++    "recorded": "\u0017A visible reason.\u0017",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0018",
++    "raw": "\u0018A visible reason.\u0018",
++    "recorded": "\u0018A visible reason.\u0018",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0019",
++    "raw": "\u0019A visible reason.\u0019",
++    "recorded": "\u0019A visible reason.\u0019",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+001A",
++    "raw": "\u001aA visible reason.\u001a",
++    "recorded": "\u001aA visible reason.\u001a",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+001B",
++    "raw": "\u001bA visible reason.\u001b",
++    "recorded": "\u001bA visible reason.\u001b",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+001C",
++    "raw": "\u001cA visible reason.\u001c",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+001D",
++    "raw": "\u001dA visible reason.\u001d",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+001E",
++    "raw": "\u001eA visible reason.\u001e",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+001F",
++    "raw": "\u001fA visible reason.\u001f",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+007F",
++    "raw": "\u007fA visible reason.\u007f",
++    "recorded": "\u007fA visible reason.\u007f",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0080",
++    "raw": "\u0080A visible reason.\u0080",
++    "recorded": "\u0080A visible reason.\u0080",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0081",
++    "raw": "\u0081A visible reason.\u0081",
++    "recorded": "\u0081A visible reason.\u0081",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0082",
++    "raw": "\u0082A visible reason.\u0082",
++    "recorded": "\u0082A visible reason.\u0082",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0083",
++    "raw": "\u0083A visible reason.\u0083",
++    "recorded": "\u0083A visible reason.\u0083",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0084",
++    "raw": "\u0084A visible reason.\u0084",
++    "recorded": "\u0084A visible reason.\u0084",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0085",
++    "raw": "\u0085A visible reason.\u0085",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0086",
++    "raw": "\u0086A visible reason.\u0086",
++    "recorded": "\u0086A visible reason.\u0086",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0087",
++    "raw": "\u0087A visible reason.\u0087",
++    "recorded": "\u0087A visible reason.\u0087",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0088",
++    "raw": "\u0088A visible reason.\u0088",
++    "recorded": "\u0088A visible reason.\u0088",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0089",
++    "raw": "\u0089A visible reason.\u0089",
++    "recorded": "\u0089A visible reason.\u0089",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+008A",
++    "raw": "\u008aA visible reason.\u008a",
++    "recorded": "\u008aA visible reason.\u008a",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+008B",
++    "raw": "\u008bA visible reason.\u008b",
++    "recorded": "\u008bA visible reason.\u008b",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+008C",
++    "raw": "\u008cA visible reason.\u008c",
++    "recorded": "\u008cA visible reason.\u008c",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+008D",
++    "raw": "\u008dA visible reason.\u008d",
++    "recorded": "\u008dA visible reason.\u008d",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+008E",
++    "raw": "\u008eA visible reason.\u008e",
++    "recorded": "\u008eA visible reason.\u008e",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+008F",
++    "raw": "\u008fA visible reason.\u008f",
++    "recorded": "\u008fA visible reason.\u008f",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0090",
++    "raw": "\u0090A visible reason.\u0090",
++    "recorded": "\u0090A visible reason.\u0090",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0091",
++    "raw": "\u0091A visible reason.\u0091",
++    "recorded": "\u0091A visible reason.\u0091",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0092",
++    "raw": "\u0092A visible reason.\u0092",
++    "recorded": "\u0092A visible reason.\u0092",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0093",
++    "raw": "\u0093A visible reason.\u0093",
++    "recorded": "\u0093A visible reason.\u0093",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0094",
++    "raw": "\u0094A visible reason.\u0094",
++    "recorded": "\u0094A visible reason.\u0094",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0095",
++    "raw": "\u0095A visible reason.\u0095",
++    "recorded": "\u0095A visible reason.\u0095",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0096",
++    "raw": "\u0096A visible reason.\u0096",
++    "recorded": "\u0096A visible reason.\u0096",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0097",
++    "raw": "\u0097A visible reason.\u0097",
++    "recorded": "\u0097A visible reason.\u0097",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0098",
++    "raw": "\u0098A visible reason.\u0098",
++    "recorded": "\u0098A visible reason.\u0098",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+0099",
++    "raw": "\u0099A visible reason.\u0099",
++    "recorded": "\u0099A visible reason.\u0099",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+009A",
++    "raw": "\u009aA visible reason.\u009a",
++    "recorded": "\u009aA visible reason.\u009a",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+009B",
++    "raw": "\u009bA visible reason.\u009b",
++    "recorded": "\u009bA visible reason.\u009b",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+009C",
++    "raw": "\u009cA visible reason.\u009c",
++    "recorded": "\u009cA visible reason.\u009c",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+009D",
++    "raw": "\u009dA visible reason.\u009d",
++    "recorded": "\u009dA visible reason.\u009d",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+009E",
++    "raw": "\u009eA visible reason.\u009e",
++    "recorded": "\u009eA visible reason.\u009e",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+009F",
++    "raw": "\u009fA visible reason.\u009f",
++    "recorded": "\u009fA visible reason.\u009f",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+2028",
++    "raw": "\u2028A visible reason.\u2028",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+2029",
++    "raw": "\u2029A visible reason.\u2029",
++    "recorded": "A visible reason.",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+202A",
++    "raw": "\u202aA visible reason.\u202a",
++    "recorded": "\u202aA visible reason.\u202a",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+202B",
++    "raw": "\u202bA visible reason.\u202b",
++    "recorded": "\u202bA visible reason.\u202b",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+202C",
++    "raw": "\u202cA visible reason.\u202c",
++    "recorded": "\u202cA visible reason.\u202c",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+202D",
++    "raw": "\u202dA visible reason.\u202d",
++    "recorded": "\u202dA visible reason.\u202d",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+202E",
++    "raw": "\u202eA visible reason.\u202e",
++    "recorded": "\u202eA visible reason.\u202e",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+2066",
++    "raw": "\u2066A visible reason.\u2066",
++    "recorded": "\u2066A visible reason.\u2066",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+2067",
++    "raw": "\u2067A visible reason.\u2067",
++    "recorded": "\u2067A visible reason.\u2067",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+2068",
++    "raw": "\u2068A visible reason.\u2068",
++    "recorded": "\u2068A visible reason.\u2068",
++    "admitted": false
++  },
++  {
++    "name": "forbidden-U+2069",
++    "raw": "\u2069A visible reason.\u2069",
++    "recorded": "\u2069A visible reason.\u2069",
++    "admitted": false
++  },
++  {
++    "name": "BOM-retained",
++    "raw": "\ufeffA visible reason.\ufeff",
++    "recorded": "\ufeffA visible reason.\ufeff",
++    "admitted": true
++  },
++  {
++    "name": "spaces-around-BOM-retained",
++    "raw": " \ufeffA visible reason.\u00a0 ",
++    "recorded": "\ufeffA visible reason.",
++    "admitted": true
++  },
++  {
++    "name": "BOM-stops-edge-stripping",
++    "raw": "\ufeff  A visible reason.  \ufeff",
++    "recorded": "\ufeff  A visible reason.  \ufeff",
++    "admitted": true
++  },
++  {
++    "name": "zero-width-space-retained",
++    "raw": "\u200bA visible reason.\u200b",
++    "recorded": "\u200bA visible reason.\u200b",
++    "admitted": true
++  },
++  {
++    "name": "all-admitted-edge-spaces",
++    "raw": " \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000A visible reason.\u3000\u205f\u202f\u200a\u2009\u2008\u2007\u2006\u2005\u2004\u2003\u2002\u2001\u2000\u1680\u00a0 ",
++    "recorded": "A visible reason.",
++    "admitted": true
++  }
++] as const

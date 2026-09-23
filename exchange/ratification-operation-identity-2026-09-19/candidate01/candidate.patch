@@ -1,0 +1,108 @@
+--- exchange/verification-retained-ratification-2026-09-19/candidate01/apply.py
++++ exchange/ratification-operation-identity-2026-09-19/candidate01/apply.py
+@@ -81,9 +81,17 @@
+ 
+ 
+ def commit_action(conn, tenant_id, card_id, action_name, payload, expect_base,
+-                  implicated_refs=None, literal=None, expect_resolve=None):
++                  implicated_refs=None, literal=None, expect_resolve=None, *,
++                  staging_id: UUID | None = None) -> UUID | None:
+     """One transaction, §5.7: the card moves and its proof event stages
+     together, or neither happens.
++
++    Returns the UUID returned by the actual staging INSERT, or None for an
++    INTERNAL action. Omission keeps the database's staging-ID default; an
++    explicit UUID never requests upsert, reconciliation or silent deduplication.
++    A successful return identifies the pending row in this transaction. The
++    enclosing typed tenant owner may still roll back: callers expose a result
++    only after that owner exits successfully. This is not publication proof.
+ 
+     **PUBLIC because it is the statespec's engine, not routing's private
+     helper** (renamed from `_commit`, 2026-08-27). It computes the state
+@@ -193,6 +201,13 @@
+     the same hole. `triage/ratify.py` is that writer today, and it is
+     the only one.
+     """
++    # A supplied identity is an internal typed association, never permission.
++    # Validate before acquiring a fence or changing the card. INTERNAL actions
++    # have no staging row to identify; they retain their None return.
++    if staging_id is not None and not isinstance(staging_id, UUID):
++        raise TypeError("staging_id must be a UUID or None.")
++    if staging_id is not None and action_name in INTERNAL_ACTIONS:
++        raise ValueError("An INTERNAL action has no staging identity.")
+     enter_source_write(conn, tenant_id=tenant_id)
+     after = _guard_and_effect(action_name, expect_base, expect_resolve)
+     if action_name in INTERNAL_ACTIONS:
+@@ -264,10 +279,19 @@
+                     f"and found {found!r}: something else has moved it, and "
+                     "routing must not write over whatever that was")
+             if literal is not None:
+-                cur.execute(
+-                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+-                    "literal, payload) VALUES (%s, %s, %s, %s)",
+-                    (tenant_id, card_id, literal, json.dumps(payload)))
++                if staging_id is None:
++                    cur.execute(
++                        "INSERT INTO spine.event_staging (tenant_id, card_id, "
++                        "literal, payload) VALUES (%s, %s, %s, %s) "
++                        "RETURNING staging_id",
++                        (tenant_id, card_id, literal, json.dumps(payload)))
++                else:
++                    cur.execute(
++                        "INSERT INTO spine.event_staging (staging_id, tenant_id, "
++                        "card_id, literal, payload) VALUES (%s, %s, %s, %s, %s) "
++                        "RETURNING staging_id",
++                        (staging_id, tenant_id, card_id, literal, json.dumps(payload)))
++                return cur.fetchone()[0]
+ 
+ 
+ def _actor(ref: str) -> dict:
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/ratify.py
++++ exchange/ratification-operation-identity-2026-09-19/candidate01/ratify.py
+@@ -43,6 +43,8 @@
+ """
+ from __future__ import annotations
+ 
++from uuid import UUID
++
+ from appeal_security_fence import enter_security_admission
+ 
+ from packages.spine.reasons import has_visible_character
+@@ -73,9 +75,16 @@
+ 
+ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
+            entity_ref: str, urgency: str, safety_adjacent: bool,
+-           actor_ref: str, reason: str) -> None:
++           actor_ref: str, reason: str, staging_id: UUID | None = None) -> UUID:
+     """`operator_ratify` — a named human completes the claims the mind
+     could not, and the card leaves triage.
++
++    Returns this call's actual pending staging UUID. An explicit UUID is a
++    server-side operation association only; it supplies no actor/card authority
++    and never makes an existing operation a new act or a successful retry.
++    Existing identity conflicts remain refusals. Reconciliation belongs to the
++    authenticated caller, and no result is exposed until the outer typed tenant
++    owner commits. Omission preserves ordinary intentional new-act semantics.
+ 
+     The three ratified claims are exactly §5.1's three the pipeline could
+     not close: U2's issue class, U3's ONE resolved entity, U4's urgency.
+@@ -168,6 +177,8 @@
+     guarantee under concurrency; EXPORT_FORMAT.md says exactly that to the
+     reader who has to apply it.
+     """
++    if staging_id is not None and not isinstance(staging_id, UUID):
++        raise TypeError("staging_id must be a UUID or None.")
+     enter_security_admission(conn, tenant_id=tenant_id)
+     _named(actor_ref, "a ratification")
+     _reasoned(reason, "a ratification")
+@@ -416,8 +427,8 @@
+             # Null only for the retained, named-human, outcome-free pending
+             # sources classified above; quarantine/erasure did not qualify.
+             payload["supersedes_seq"] = None if has_pending else sealed_seq
+-        commit_action(conn, tenant_id, card_id, "operator_ratify", payload,
+-                      expect_base=base, literal=literal)
++        return commit_action(conn, tenant_id, card_id, "operator_ratify", payload,
++                             expect_base=base, literal=literal, staging_id=staging_id)
+ 
+ 
+ def _lawful_bases(action_name: str) -> tuple[str, ...]:

@@ -1,0 +1,38 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v4/reviewer-two/candidate
+
+ ✓ src/Whitespace.independent.test.tsx > freezes exact empty narrative for each trim character and retains the same retry object and body 7ms
+ ✓ src/Whitespace.independent.test.tsx > rejects ordinary empty and trim-only input without allocating an identity or calling transport 2ms
+ ✓ src/Whitespace.independent.test.tsx > applies the original length bound before whitespace normalization 2ms
+ ✓ src/Whitespace.independent.test.tsx > preserves visible narratives exactly for both request flags, including the upper bound 1ms
+ ✓ src/Whitespace.independent.test.tsx > does not freeze or transmit before successful identity preparation 0ms
+ × src/Whitespace.independent.test.tsx > carries normalized affirmative input through the real page, timeout, remount and retry 122ms
+   → expected 1 to be +0 // Object.is equality
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  16:48:21
+   Duration  739ms (transform 32ms, setup 0ms, import 101ms, tests 135ms, environment 407ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/Whitespace.independent.test.tsx > carries normalized affirmative input through the real page, timeout, remount and retry
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ src/Whitespace.independent.test.tsx:145:30
+    143|   expect(ids).toHaveBeenCalledTimes(1)
+    144|   expect(submission.getSnapshot().request).toBeNull()
+    145|   expect(vi.getTimerCount()).toBe(0)
+       |                              ^
+    146| })
+    147|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

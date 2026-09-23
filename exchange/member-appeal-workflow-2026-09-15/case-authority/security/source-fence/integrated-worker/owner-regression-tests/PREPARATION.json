@@ -1,0 +1,198 @@
+{
+  "format": "integrated-owner-regression-overlay-v1",
+  "scope": "T0/off-cliff maker preparation for two separate fictional expiry8/stale6 PostgreSQL runs; prospective T2 combined subjects. Not executed or independently accepted.",
+  "module_selection": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/PREPARATION.json",
+    "bytes": 10044,
+    "sha256": "5b9a544cb76a2f7600fc1525cd415f4550a9578091f409df77087454982969c1"
+  },
+  "base_preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-tests/PREPARATION-v2.json",
+    "bytes": 57975,
+    "sha256": "9f39f4e699ed3e5a5b8950715d1cf49b578f2e0e791197281752b08eedd3a610"
+  },
+  "source_cure": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/SOURCE-BINDINGS.json",
+    "bytes": 2736,
+    "sha256": "6eded0770bbf1e6c145d3532ea5a2812994c12b9fdc48004299a8cf740f31039"
+  },
+  "candidate_worker": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/worker.py",
+    "bytes": 106510,
+    "sha256": "29c203d863fc3cc28551e314350aaf10c4e741549d6ffa5d52fad46f63cd668d"
+  },
+  "reference_selection": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-cure-rehearsal/SELECTION.json",
+    "bytes": 5535,
+    "sha256": "874b987e14add5e2b2bf956c444df8382fc4f2b87c9727546d2cba9dc3ad22b8"
+  },
+  "module_recipe": "Verify all bound manifests and files. Copy base required_selected_modules; apply shared module_selection.module_overrides then additional_modules; replace packages.spine.worker with candidate_worker. Require expected_module_map_sha256. Add boundary_module and exactly one suite test_file under test_module. Real full modules only. Do not inherit base or reference test/fixture selections or their execution scope.",
+  "expected_module_count": 61,
+  "expected_actual_empty_packages": 11,
+  "expected_module_map_sha256": "93856e291659e831acdcec44c506422fca098a2db7a1e1361bb3aa5ea3bb6857",
+  "boundary_module": {
+    "alias": "owner_regression_boundary",
+    "binding": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/owner_regression_boundary.py",
+      "bytes": 3097,
+      "sha256": "c5fa956a8bcd09cb279d0c3b7fec17b3773fbefaf9335362ea59f4fae40a2160"
+    }
+  },
+  "schema_recipe": "For each independent database: base_preparation.schema_setup[:132] + module_selection.schema_insert_before_last + suites[chosen].fixture. Exactly 137 SQL. Normalize paths to absolute resolved spelling plus SHA before ordered digest; JSON sort_keys=True,separators=(comma,colon), UTF-8. Retain all product guards and unchanged original fixture.",
+  "runtime_reference": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "prerequisite_parent_sha256": "4f8eaad8cbb1900bf520e3d08cb64a3729a86ed8e8f297c3995196464605040e",
+  "native_input_bindings": [
+    {
+      "path": "/opt/homebrew/Cellar/openssl@3/3.6.3/lib/libssl.3.dylib",
+      "bytes": 872080,
+      "sha256": "26508775e248ae567304c48f13062a3cf7316121b2036b5c058553eb8ce5ab9e"
+    },
+    {
+      "path": "/opt/homebrew/Cellar/openssl@3/3.6.3/lib/libcrypto.3.dylib",
+      "bytes": 4856256,
+      "sha256": "43d6912451594740da0af43cdb054d5f3ef69b65c235d6b8006bb4ddcc3e33e5"
+    }
+  ],
+  "native_input_requirement": "Check these exact resolved Homebrew dylib hashes before/after the bounded run. Static linkage and hashes do not claim loaded-image or TLS qualification; retain normal actual stdlib origin observations and packaged native gate.",
+  "suites": {
+    "expiration": {
+      "original_preparation": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/tests/PREPARATION.json",
+        "bytes": 29036,
+        "sha256": "1d0f8a6e3df61773bb1d692f3a26e6de45756125af684467f4147e4564ee4bf9"
+      },
+      "test_module": "expiration_owner_tests",
+      "test_class": "ExpirationOwnershipContracts",
+      "test_file": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/test_expiration_owner.py",
+        "bytes": 22527,
+        "sha256": "35ea19c536c0e50f13bc6833a5e3887edfba71dce4f2d3c7c6c6d3a861448b50"
+      },
+      "fixture": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/expiration-owner/tests/fixture.sql",
+        "bytes": 3066,
+        "sha256": "a6d3f805feaaf553e400e40a504ef0286188086cd23c9f261f43be9f45ec74f1"
+      },
+      "test_ids": [
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_actual_ending_suppresses_queued_preserves_sending_and_discharge",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_configuration_legacy_refusals_and_empty_checkout_close",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_deferred_failure_keeps_prior_commit_rolls_back_second_and_retries_remainder",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_direct_batch_is_caller_atomic_on_outer_rollback",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_duplicate_concurrent_candidates_create_one_ending",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_exact_cutoff_exclusions_and_real_null_schema_floor",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_real_row_wait_uses_changed_current_expiry_or_state",
+        "expiration_owner_tests.ExpirationOwnershipContracts.test_source_exclusion_precedes_notice_lock_and_stale_recheck"
+      ],
+      "port": 9853,
+      "app_username": "spine_app",
+      "app_password": "fictional-expiration-owner",
+      "admin_username": "postgres",
+      "admin_password": "test",
+      "host": "127.0.0.1",
+      "database": "postgres",
+      "DSN_query": "connect_timeout=3",
+      "expected_sql_count": 137,
+      "normalized_ordered_SQL_sha256": "9f4e9159ef802d60acb31acb2d6bc6c27e3171b382b1221b7193f98655c6ffd0",
+      "expected_selected_module_count_with_test_and_boundary": 63
+    },
+    "stale": {
+      "original_preparation": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/tests/PREPARATION.json",
+        "bytes": 41104,
+        "sha256": "3d6b2d133903d0fe178c5261409df7c402064f4ac09f64003c42cb245b04689f"
+      },
+      "test_module": "stale_owner_tests",
+      "test_class": "StaleOwnershipContracts",
+      "test_file": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/test_stale_owner.py",
+        "bytes": 25217,
+        "sha256": "0d126858477a7b0feb053de231deed95d04f3f41a5836939209909f7f91b5ba8"
+      },
+      "fixture": {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/tests/fixture.sql",
+        "bytes": 3027,
+        "sha256": "20319b902e6ae97629411efbfe30d775805b9d3915b972cee58a1d6b27ab3f35"
+      },
+      "test_ids": [
+        "stale_owner_tests.StaleOwnershipContracts.test_concurrent_duplicate_openings_wait_on_real_rows_and_create_one_unit",
+        "stale_owner_tests.StaleOwnershipContracts.test_direct_helper_retains_caller_control_and_missing_fence_refuses_before_task",
+        "stale_owner_tests.StaleOwnershipContracts.test_entry_refusals_preserve_caller_and_inherited_writer_context_is_not_readiness",
+        "stale_owner_tests.StaleOwnershipContracts.test_late_and_deferred_refusal_preserve_notice_prefix_and_retry_only_remainder",
+        "stale_owner_tests.StaleOwnershipContracts.test_source_fence_precedes_task_fk_and_terminal_race_keeps_existing_check",
+        "stale_owner_tests.StaleOwnershipContracts.test_three_actual_arms_exact_payloads_one_checkout_distinct_commits_and_idempotence"
+      ],
+      "port": 9854,
+      "app_username": "spine_app",
+      "app_password": "fictional-stale-owner",
+      "admin_username": "postgres",
+      "admin_password": "test",
+      "host": "127.0.0.1",
+      "database": "postgres",
+      "DSN_query": "connect_timeout=3",
+      "expected_sql_count": 137,
+      "normalized_ordered_SQL_sha256": "d44dcb830a776c246cb4facf6f307c72f351af63292579cce9d7d514437f693a",
+      "expected_selected_module_count_with_test_and_boundary": 63
+    }
+  },
+  "execution_boundaries": [
+    "Run suites separately with fresh databases, unique owned container IDs/labels, separate outputs and atomic loopback binds; proposed ports are not preallocated.",
+    "Import actual selected full modules and reviewed initializers; no synthetic packages, source extraction aliases or dependency stubs.",
+    "During test setup/methods/cleanup admit only exact expiry or stale owner code plus actual tenant/fence/reason helpers; profile guard applies to main and future owned job threads.",
+    "No beat/main, fold, send/dispatch, provider, HTTP, checkpoint/seal or recovery invocation; actual imported definitions are not an execution claim.",
+    "Existing connect observers wrap a dependency name while returning its genuine connection; no mocked SQL/organ return.",
+    "Original assertions, exact real-SQL failures, current PostgreSQL role/guards and test-method identities remain binding; no expected failures/skips count as passing.",
+    "Use existing qualified isolated source import/runtime gate and bounded owned parent/child lifecycle after independent readiness review; no actual run occurred during preparation."
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/test_expiration_owner.py",
+      "bytes": 22527,
+      "sha256": "35ea19c536c0e50f13bc6833a5e3887edfba71dce4f2d3c7c6c6d3a861448b50"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/test_stale_owner.py",
+      "bytes": 25217,
+      "sha256": "0d126858477a7b0feb053de231deed95d04f3f41a5836939209909f7f91b5ba8"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/owner_regression_boundary.py",
+      "bytes": 3097,
+      "sha256": "c5fa956a8bcd09cb279d0c3b7fec17b3773fbefaf9335362ea59f4fae40a2160"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/expiration-full-module.patch",
+      "bytes": 2613,
+      "sha256": "fcf221ccba4ea10e3344c779707097c40731dce3c759d15cfe3be18b4fb1d397"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/stale-full-module.patch",
+      "bytes": 3013,
+      "sha256": "a7a7c1bc20f7f11da84772cb147edd3caf6e729f3ab53ab542715c00ff7aa808"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/README.md",
+      "bytes": 6449,
+      "sha256": "3c9783dfe906d34e54572f650d54710da7afff262fe08bf066106f7c9e93257b"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/STATIC-EVIDENCE.json",
+      "bytes": 12210,
+      "sha256": "c83fee7b435767b7d8d7340f890946636c45de12b12631238013e1a037f0fd16"
+    }
+  ],
+  "prior_outcome_review": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/owner-rehearsals/OUTCOME-REVIEW.md",
+    "bytes": 4451,
+    "sha256": "ce9e3c4b68ac62d9e8bb01025916972a794ac2e93b3e33e8aff6eb836ffd7e5d"
+  },
+  "limits": [
+    "Existing 8/6 passes are historical narrower runs; these 14 full-composition methods are not yet passing evidence.",
+    "No stale freshness/human resolution, authentic approval/assignment, full heartbeat/all-writer, provider/wire, protected retention, seal/proof, migration/landing or platform acceptance."
+  ]
+}

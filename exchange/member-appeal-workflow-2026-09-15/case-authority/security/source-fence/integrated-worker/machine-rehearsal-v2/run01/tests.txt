@@ -1,0 +1,11 @@
+test_confident_journey_preserves_claims_drafts_once_and_counts_after_commit (machine_journey_contracts.MachineJourneyContracts.test_confident_journey_preserves_claims_drafts_once_and_counts_after_commit) ... ok
+test_not_campus_journey_keeps_the_card_for_a_human (machine_journey_contracts.MachineJourneyContracts.test_not_campus_journey_keeps_the_card_for_a_human) ... ok
+test_prompt_failure_diagnostics_omit_content_and_next_card_still_completes (machine_journey_contracts.MachineJourneyContracts.test_prompt_failure_diagnostics_omit_content_and_next_card_still_completes) ... ok
+test_recovery_commit_refusal_omits_content_without_claiming_recovery (machine_journey_contracts.MachineJourneyContracts.test_recovery_commit_refusal_omits_content_without_claiming_recovery) ... ok
+test_slow_confident_journey_keeps_the_actual_sticky_human_landing (machine_journey_contracts.MachineJourneyContracts.test_slow_confident_journey_keeps_the_actual_sticky_human_landing) ... ok
+test_tail_faults_keep_real_completion_and_recovery_never_replays_or_drafts (machine_journey_contracts.MachineJourneyContracts.test_tail_faults_keep_real_completion_and_recovery_never_replays_or_drafts) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 9.055s
+
+OK

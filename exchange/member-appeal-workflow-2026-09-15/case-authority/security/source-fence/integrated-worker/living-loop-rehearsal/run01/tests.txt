@@ -1,0 +1,20 @@
+setUpClass (living_loop_contracts.LivingLoop) ... ERROR
+
+======================================================================
+ERROR: setUpClass (living_loop_contracts.LivingLoop)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v2.py", line 476, in setUpClass
+    cur.execute(
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Source fence context is unavailable
+CONTEXT:  PL/pgSQL function case_source_fence_mode(uuid) line 10 at RAISE
+PL/pgSQL function enter_case_source_write(uuid) line 4 at assignment
+SQL statement "SELECT spine.enter_case_source_write(spine.current_tenant())"
+PL/pgSQL function source_write_statement_fence() line 3 at PERFORM
+
+----------------------------------------------------------------------
+Ran 0 tests in 0.076s
+
+FAILED (errors=1)

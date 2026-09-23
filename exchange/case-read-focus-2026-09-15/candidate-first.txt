@@ -1,0 +1,48 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/case-read-focus-2026-09-15/candidate/web
+
+ ✓ src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'success' 110ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'server error' 27ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'malformed' 19ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'unauthorized' 84ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'data' reload retains the same focused control through delayed 'network error' 37ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'success' 27ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'server error' 14ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'malformed' 11ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'unauthorized' 13ms
+ ✓ src/console/CaseReadFocus.test.tsx > 'error' reload retains the same focused control through delayed 'network error' 11ms
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed success never reclaims focus after the person moves outside 13ms
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed server error never reclaims focus after the person moves outside 12ms
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed malformed never reclaims focus after the person moves outside 10ms
+ ✓ src/console/CaseReadFocus.test.tsx > a delayed unauthorized never reclaims focus after the person moves outside 10ms
+ ✓ src/console/CaseReadFocus.test.tsx > two deliberate rereads keep one control and ignore an older401 after the second read starts 22ms
+ ✓ src/console/CaseReadFocus.test.tsx > the first load still materializes only after its response, without taking focus 10ms
+ ✓ src/console/CaseReadFocus.test.tsx > a new card visit cannot reuse the prior surface or a late read during A-B-A navigation 21ms
+ ✓ src/console/CaseReadFocus.test.tsx > a new actor visit cannot reuse the prior surface or a late read during A-B-A navigation 20ms
+ ✓ src/console/CaseReadFocus.test.tsx > a new session generation visit cannot reuse the prior surface or a late read during A-B-A navigation 20ms
+ ✓ src/console/CaseReadFocus.test.tsx > a reload invalidates a prepared action and its detached final control cannot post 33ms
+ ✓ src/console/CaseReadFocus.test.tsx > the pending attempt survives delayed error and successful rereads with no new final 37ms
+ ✓ src/console/CaseReadFocus.test.tsx > the unknown attempt survives delayed error and successful rereads with no new final 41ms
+ × src/console/CaseReadFocus.test.tsx > a composed current401 clears global authority and keeps an honest Shell recovery focus 65ms
+   → expected 5 to be less than or equal to 4
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/CaseReadFocus.test.tsx > a composed current401 clears global authority and keeps an honest Shell recovery focus
+AssertionError: expected 5 to be less than or equal to 4
+ ❯ src/console/CaseReadFocus.test.tsx:167:21
+    165|   expect(screen.queryByRole('button',{name:'Review notice approval'}))…
+    166|   expect(screen.queryByRole('button',{name:'Review campus send stop'})…
+    167|   expect(caseReads).toBeLessThanOrEqual(4); expect(posts).toBe(0)
+       |                     ^
+    168| })
+    169|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 22 passed (23)
+   Start at  03:20:53
+   Duration  1.99s (transform 306ms, setup 0ms, import 488ms, tests 667ms, environment 718ms)
+

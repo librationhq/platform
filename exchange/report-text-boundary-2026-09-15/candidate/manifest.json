@@ -1,0 +1,7 @@
+{
+  "parent_manifest": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json",
+  "parent_sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "source": "exchange/report-text-boundary-2026-09-15/candidate/files/packages/spine/api/app.py",
+  "source_sha256": "9f57029a040cdbacdac150387879c8d57b713e9d9e6e08dcd80a97bc3428764d",
+  "original_source_sha256": "3a548195bfcb493574083a2f8dc9c7e4d0e9245f4005d5567723a22f3e86493d"
+}

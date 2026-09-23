@@ -1,0 +1,59 @@
+--- exchange/inference-whole-pass-2026-09-23/worker-path-diagnostic-v2/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/worker-cost-diagnostic/run_db.py
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '83625374d08a14f4d5e487ac029232e5d452071ed59cf327033a342fadda8fc0'
++SELECTION_SHA = 'a02360c6483b87255752606fd18b40f8ff413e78b3c47830a008e3a4bdd0f76c'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -280,12 +280,17 @@
+                 record['forbidden_calls'].append(forbidden[frame.f_code])
+                 raise RuntimeError('Outside selected whole-worker scope: ' + forbidden[frame.f_code])
+         composition = sys.modules['inference_dispatch_composition']
+-        diagnostic_codes = {fn.__code__: fn.__qualname__ for fn in
++        acceptance = sys.modules['inference_stage_acceptance']
++        attempts = sys.modules['inference_attempt_store']
++        registry = sys.modules['qualification_store']
++        diagnostic_codes = {fn.__code__: fn.__module__ + '.' + fn.__qualname__ for fn in
+             (pipeline.run_pipeline, pipeline._start_pass, pipeline._run_captured_pass,
+              pipeline._run_captured_round, pipeline._collect_durable_stage,
+              pipeline._land_the_card, pipeline._seal_pipeline,
+              composition.dispatch_fictional_attempt, composition._Flight._owned,
+-             composition._DeadlineConnection.open)}
++             composition._DeadlineConnection.open, composition._Flight._current,
++             composition._Flight._source, acceptance.require_current_fictional_results,
++             registry.read_fictional_current_locked, attempts._current)}
+         record['worker_path_diagnostic'] = []
+         record['diagnostic_overflow'] = False
+         diagnostic_lock = threading.Lock()
+@@ -298,11 +303,15 @@
+             if name is None or event not in ('call', 'return'):
+                 return
+             local = frame.f_locals
+-            row = {'function': name, 'event': event, 'at': time.monotonic()}
++            row = {'function': name, 'event': event, 'at': time.monotonic(),
++                   'thread': threading.get_ident()}
+             if type(local.get('step')) is str:
+                 row['step'] = local['step']
+-            if type(local.get('steps')) in (list,tuple):
+-                row['steps'] = local['steps'][:8]
++            for key in ('steps','stages'):
++                if type(local.get(key)) in (list,tuple):
++                    row[key] = local[key][:8]
++            if type(local.get('next_step')) is str:
++                row['next_step'] = local['next_step']
+             state = local.get('state')
+             if state is not None:
+                 row['pass_started_at'] = state.started_at
+@@ -325,7 +334,7 @@
+                         if type(v) in (list,tuple) and all(type(s) is str for s in v):
+                             row[key] = list(v[:8])
+             with diagnostic_lock:
+-                if len(record['worker_path_diagnostic']) < 512:
++                if len(record['worker_path_diagnostic']) < 1024:
+                     record['worker_path_diagnostic'].append(row)
+                 else:
+                     record['diagnostic_overflow'] = True

@@ -1,0 +1,35 @@
+{
+  "scope": "Fictional exchange credential-lifetime successor; not native or landing qualification",
+  "root_read": "Full implementation, eight new cases, exact reviewer probes/diffs, runner/configs, captures and both successor reports",
+  "input_count": 28,
+  "input_changes": [],
+  "maker": {
+    "baseline": {
+      "passed": 72,
+      "total": 81
+    },
+    "candidate": {
+      "passed": 81,
+      "total": 81
+    },
+    "types": 0
+  },
+  "independent_reviews": {
+    "one": "81 frozen +6 supplementary pass, TS0; prior complete logout failure passes unchanged",
+    "two": "85 including81 frozen pass, TS0; both prior probes pass unchanged"
+  },
+  "refusal_disposition": "Prior candidate05 refusals preserved; both reviewers approve this exact successor only",
+  "artifacts": {
+    "REVIEW-INPUTS.json": "e6431d529482e6668d96c0e1e29b823f0408fdb9deded935288aec46043eda64",
+    "candidate01/results.json": "1c92f83e1b99cb579d5a794bae3522ec77fa1e76b783656ea12cabf72a2e04c8",
+    "candidate01/vitest.json": "a227f2345cfb91ae1a0c42cbe9b675d8857b93fab1e17d9339a7738fb797e58d",
+    "baseline01/results.json": "c3b17a1e13b619fccfdc4e3d2acde847da4f1732412a2193b37970c79a8285cc",
+    "baseline01/vitest.json": "34d0e82429ba6555294d5e6ba523b51bc23b4deb5d7559bdf3154ef58a6d1697",
+    "review-one/REVIEW.md": "6895642ac67ff1c8efc0e0a9294c432106c6eda9a048c00cfc7ecb1da7a9d34b",
+    "review-one/EVIDENCE.json": "f85ae0e1e6e524eb997945bf5ad12475636ca5890130d621e1d4c7a6d6afba5b",
+    "review-two/REVIEW.md": "808f7e1714da635526afa670fba03730f2b431f894bf4bcf8054892fc5d480f7",
+    "review-two/RESULTS.json": "ca4eadd18f6429239109d5e5981e70f0dc6e8716ea4f2ca7ded1d4e737b721fa",
+    "README.md": "0abbfc2371f8fc729c50268f2b2f3f4a3f75ce23def4855679c990008b15a295"
+  },
+  "native_verification": "Next separately bounded composition; not yet observed"
+}

@@ -1,0 +1,33 @@
+--- exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v4.py
++++ exchange/inference-whole-pass-2026-09-23/tests/test_whole_pass_v5.py
+@@ -1359,7 +1359,7 @@
+                 card, report = self.new_card()
+                 relay = WholePassRelay(drop_observation_ack=mode == 'lost_ack')
+                 self.peers.append(relay)
+-                relay_dsn = make_conninfo(self.runner_dsn, port=9891, sslmode='disable', gssencmode='disable')
++                relay_dsn = make_conninfo(self.runner_dsn, port=9891)
+                 peer = self.peer()
+                 seen = {'reads': [], 'writes': [], 'cycles': [], 'opens': []}
+                 health_before = self.admin.execute('SELECT outcomes FROM spine.provider_health '
+@@ -1539,6 +1539,21 @@
+                 self.assertEqual(effective.unresolved_terminal_count, 0)
+                 self.assertEqual(effective.known_subtotal_usd, Decimal(22 * ordinal) * Decimal('0.000001'))
+                 self.assertLessEqual(relay.accepts, 256)
++                with relay.lock:
++                    startup_facts = json.loads(json.dumps(relay.startups))
++                self.assertGreater(len(startup_facts), 0)
++                self.assertLessEqual(len(startup_facts), relay.accepts)
++                self.assertTrue(all(row['pg3'] for row in startup_facts))
++                for row in startup_facts:
++                    probes = row['negotiations']
++                    self.assertLessEqual(len(probes), 2)
++                    self.assertEqual(len({v['request_code'] for v in probes}), len(probes))
++                    self.assertTrue(all(v['request_code'] in (80877103, 80877104)
++                                        and v['server_response_hex'] == '4e' for v in probes))
++                print('WHOLE_RELAY_STARTUP ' + json.dumps(dict(mode=mode,
++                    accepted_connections=relay.accepts, startup_connections=len(startup_facts),
++                    actual_negotiations=[v for row in startup_facts for v in row['negotiations']],
++                    plaintext_pg3=sum(row['pg3'] for row in startup_facts))), flush=True)
+                 print('WHOLE_JOURNEY ' + json.dumps(dict(case='original_final_reconciliation', mode=mode,
+                     attempt_id=str(seen['attempt']), observation_id=str(original.observation_id),
+                     real_reads=len(seen['reads']), real_writes=len(seen['writes']),

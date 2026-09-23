@@ -1,0 +1,43 @@
+{
+  "root": "/private/tmp/libration-d10-v3-review-two-lzv0xroe",
+  "copied_public_paths": [
+    ".github/workflows/ai-code-gates.yml",
+    "A43_PANEL_SENTENCES.md",
+    "A44_PANEL_SENTENCES_2.md",
+    "design/console/COPY_CATALOG.json",
+    "design/console/DESIGN.md",
+    "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
+    "evidence/doors/d10-source-review-one-2026-09-14.md",
+    "evidence/doors/d10-source-review-two-2026-09-14.md",
+    "packages/spine/tests/test_console_panel_sentences.py",
+    "tools/console_strings.cjs",
+    "web/src/console/CaseRoom.tsx",
+    "web/src/console/ConsoleShell.test.tsx",
+    "web/src/console/ConsoleShell.tsx",
+    "web/src/console/Dispatch.tsx",
+    "web/src/console/Entry.tsx",
+    "web/src/console/Escalations.tsx",
+    "web/src/console/Holds.tsx",
+    "web/src/console/Ledger.tsx",
+    "web/src/console/Quarantine.tsx",
+    "web/src/console/Storm.tsx"
+  ],
+  "combined_patch_sha256": "3aa43154130e874fc1f0d066bd09f09fe79dc847337c0974de593d19bd4de8cb",
+  "cure_sha256": "b1e035e1937a2ec48bba5e0276bf9200023c343cc7090b68c2b2ceae30495c83",
+  "all_eight_target_hashes_reconstructed": true,
+  "all_seventeen_entry_digests_and_nonreview_fields_unchanged": true,
+  "actual_v2_reports_copied_verbatim": true,
+  "references": [
+    {
+      "reviewer": "codex-d10-v2-review-one",
+      "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
+      "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
+    },
+    {
+      "reviewer": "codex-d10-v2-review-two",
+      "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
+      "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
+    }
+  ],
+  "scope": "Read-only reconstruction, no protected files or credential copies; no actual catalog or reference mutation."
+}

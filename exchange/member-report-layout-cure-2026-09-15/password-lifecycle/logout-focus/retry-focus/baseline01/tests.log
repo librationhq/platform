@@ -1,0 +1,330 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/baseline01/inputs/web
+
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 103ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 30ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 27ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 19ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 2ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 12ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 12ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 14ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 16ms
+ ✓ src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 1ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 4ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 4ms
+ ✓ src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 6ms
+ ✓ src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 10ms
+ ✓ src/ReportPage.test.tsx > bounds a missing response without losing the request and ignores a late older attempt 2ms
+ ✓ src/ReportPage.test.tsx > bounds stalled response parsing and clears the timer after successful receipt 1ms
+ ✓ src/ReportPage.test.tsx > represents affirmative whitespace as empty before the first immutable attempt 1ms
+ ✓ src/ReportPage.test.tsx > preserves visible text and reuses the initially prepared affirmative body on retry 0ms
+ ✓ src/ReportPage.test.tsx > accepts the API length limit in Unicode code points without changing the text 25ms
+ ✓ src/ReportPage.test.tsx > explains an overlength draft without truncating it or allocating a request 13ms
+ ✓ src/ReportPage.test.tsx > keeps a validation-rejected draft only after explicit separate-report intent 21ms
+ ✓ src/ReportPage.test.tsx > does not reinterpret a retry validation error as proof that the first attempt was not accepted 5ms
+ ✓ src/ReportPage.test.tsx > retains a known validation problem through a later unknown failure without changing retry identity 5ms
+ ✓ src/ReportPage.test.tsx > starts an empty separate draft after an ordinary unknown failure 0ms
+ ✓ src/ReportPage.test.tsx > does not let an old late validation response alter a newer accepted receipt 1ms
+ ✓ src/MemberReportLayout.test.tsx > keeps one report landmark and heading through checking, with a native closed optional sign-in 114ms
+ ✓ src/MemberReportLayout.test.tsx > opening and closing sign-in preserves the exact draft owner and unverified submission scope 43ms
+ ✓ src/MemberReportLayout.test.tsx > closing the native disclosure clears its password without signing in or discarding the draft 30ms
+ ✓ src/MemberReportLayout.test.tsx > a chosen disclosure cancels saved editing focus even when same-scope return removes it 21ms
+ ✓ src/MemberReportLayout.test.tsx > clears a password on close even when native toggle notifications coalesce with a quick reopen 21ms
+ ✓ src/MemberReportLayout.test.tsx > keeps sign-in errors, recovery and clearing warning outside a collapsed credential panel 37ms
+ ✓ src/MemberReportLayout.test.tsx > keeps the native checkbox and its unchanged clickable label in the separate report form 27ms
+ ✓ src/CredentialLifetime.test.tsx > keeps ordinary credential typing while the same opened form and owner snapshot remain usable 120ms
+ ✓ src/CredentialLifetime.test.tsx > clears on direct refresh before its context response while preserving the held report owner 37ms
+ ✓ src/CredentialLifetime.test.tsx > clears on direct pause and on later verification, including text entered during a usable pending form 25ms
+ ✓ src/CredentialLifetime.test.tsx > clears on external logout immediately and retains no password after a failed auth response 22ms
+ ✓ src/CredentialLifetime.test.tsx > leaves no password after a direct logout completes and confirms unverified context 21ms
+ ✓ src/CredentialLifetime.test.tsx > clears at unavailable-state entry and recovery while allowing fresh stable failure-state typing 26ms
+ ✓ src/CredentialLifetime.test.tsx > does not revive credentials after closed-owner removal and replacement by another usable owner 30ms
+ ✓ src/CredentialLifetime.test.tsx > clears through batched recognized-member and unverified transitions even if intermediate UI never commits 22ms
+stdout | src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to unverified
+REVIEW_TWO_CHECK_SESSION_FOCUS {"kind":"unverified","activeTag":"BODY","activeId":"","activeIsBody":true,"status":"Reporting without a verified member session."}
+
+stdout | src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to member
+REVIEW_TWO_CHECK_SESSION_FOCUS {"kind":"member","activeTag":"BODY","activeId":"","activeIsBody":true,"status":"Signed in as Fictional review member.Reporting with your member session."}
+
+ ✓ src/LogoutFocusReviewTwo.test.tsx > recovers a deliberate retry of unconfirmed sign-out and does not restore the discarded report 136ms
+ × src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to unverified 31ms
+   → expected <body><div>…(2)</div></body> not to be <body><div>…(2)</div></body> // Object.is equality
+ × src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to member 25ms
+   → expected <body><div>…(2)</div></body> not to be <body><div>…(2)</div></body> // Object.is equality
+ ✓ src/LogoutFocusReviewTwo.test.tsx > preserves a later focus choice while Check session resolves an unconfirmed sign-out 26ms
+ ✓ src/LogoutFocusReviewTwo.test.tsx > ignores superseded post-logout context and preserves later chosen focus 19ms
+ ✓ src/LogoutFocusReviewTwo.test.tsx > does not focus for an external logout publication 12ms
+ ✓ src/LogoutFocusReviewTwo.test.tsx > does not focus a detached status or start a context read when logout completes after departure 12ms
+ ✓ src/MemberReporting.test.ts > loads real context endpoint with no caching and sends the fixed member scope without a claimed contact 4ms
+ ✓ src/MemberReporting.test.ts > keeps unverified reporting explicit and refuses HTTP failures as anonymous context 1ms
+ ✓ src/MemberReporting.test.ts > hides and clears an old report before sign-in, then verifies the returned cookie context 1ms
+ ✓ src/MemberReporting.test.ts > does not claim logout or restore the previous draft when durable logout is unavailable 1ms
+ ✓ src/MemberReporting.test.ts > bounds action response parsing and prevents a late action from publishing after disposal 2ms
+ ✓ src/MemberReporting.test.ts > verifies context when a route returns while sign-in is still pending 1ms
+ ✓ src/MemberReporting.test.ts > rechecks after return interrupts the context request that follows a successful sign-in 52ms
+ ✓ src/LogoutFocus.test.tsx > moves a focused sign-out control to the persistent pending session status before it disappears 102ms
+ ✓ src/LogoutFocus.test.tsx > keeps focus and the final verified unverified-reporting description in that same status after logout 34ms
+ ✓ src/LogoutFocus.test.tsx > keeps focus on an honest failure when logout was not confirmed 24ms
+ ✓ src/LogoutFocus.test.tsx > reports the observed member context after logout instead of inferring an unverified session 17ms
+ ✓ src/LogoutFocus.test.tsx > does not substitute unverified reporting when the post-logout context read fails 21ms
+ ✓ src/LogoutFocus.test.tsx > does not take a later focus choice when logout ends in success 19ms
+ ✓ src/LogoutFocus.test.tsx > does not take a later focus choice when logout ends in failure 16ms
+ ✓ src/LogoutFocus.test.tsx > recovers deliberate sign-out activation when clicking has not assigned focus to the button 10ms
+ ✓ src/ReviewerLayoutFinal.test.tsx > does not restore a password after context recognition removes and later recreates the disclosure 137ms
+ ✓ src/ReviewerLayoutFinal.test.tsx > clears an entered password immediately when the person chooses sign-out recovery 38ms
+ ✓ src/ReviewerLayoutFinal.test.tsx > keeps a deliberately focused summary through same-scope verification of an existing preparation failure 26ms
+ ✓ src/ReviewerLayoutFinal.test.tsx > applies separate checkbox geometry and the grouped-label minimum height in jsdom computed styles 37ms
+ ✓ src/ReviewerLayoutFinal.test.tsx > preserves the report owner through strict-mode disclosure close and reopen without any auth request 23ms
+ ✓ src/MemberReport.test.tsx > mounts a verified member report and retains its draft across route remount with fresh verification 55ms
+ ✓ src/MemberReport.test.tsx > offers unverified reporting without sign-in and clears password input immediately on submission 91ms
+ ✓ src/MemberReport.test.tsx > keeps failure recovery accessible and never treats a failed context as an unverified report 19ms
+ ✓ src/MemberReport.test.tsx > hides a background draft and rechecks before making it available when the tab returns 16ms
+ ✓ src/MemberReport.test.tsx > lets a person clear an invalid session and return to verified unverified-reporting mode without signing in 22ms
+ ✓ src/ReportSession.test.ts > keeps one report across revalidation and display rename within the same scope 2ms
+ ✓ src/ReportSession.test.ts > disposes an old draft when confirmed session changes 1ms
+ ✓ src/ReportSession.test.ts > disposes an old draft when confirmed member changes 1ms
+ ✓ src/ReportSession.test.ts > disposes an old draft when confirmed tenant changes 0ms
+ ✓ src/ReportSession.test.ts > hides and suspends during uncertainty, then resumes only the same confirmed scope 0ms
+ ✓ src/ReportSession.test.ts > requires explicit null member context and rejects cross-tenant or malformed claims 0ms
+ ✓ src/ReportSession.test.ts > does not publish stale context after clear or a newer successful check 0ms
+ ✓ src/ReportSession.test.ts > bounds an unanswered context check and settles disposal even if the loader ignores abort 2ms
+ ✓ src/ReportSession.test.ts > accepts a display name at the database code-point limit, including astral characters 0ms
+ × src/SessionRetryFocus.test.tsx > recovers an initial context failure into member reporting without losing deliberate retry focus 107ms
+   → expected <button type="button"></button> to be <div …(6)><p></p></div> // Object.is equality
+ × src/SessionRetryFocus.test.tsx > recovers an initial context failure into unverified reporting without losing deliberate retry focus 21ms
+   → expected <button type="button"></button> to be <div …(6)><p></p></div> // Object.is equality
+ × src/SessionRetryFocus.test.tsx > recovers a deliberate Check session during the first pending read and ignores its later stale response 13ms
+   → expected <body><div>…(2)</div></body> to be <div …(6)><p></p></div> // Object.is equality
+ × src/SessionRetryFocus.test.tsx > keeps a repeated failed context retry truthful and respects a later focus choice 14ms
+   → expected <button type="button"></button> to be <div …(6)><p></p></div> // Object.is equality
+ ✓ src/SessionRetryFocus.test.tsx > does not focus on passive pause or an external context refresh after initial failure 17ms
+stdout | src/FocusReviewOne.test.tsx > preserves a selected edit after preparation failure when the same session returns
+REVIEW_FOCUS preparation-failed {"activeTag":"TEXTAREA","activeId":"content","activeIsTextarea":true,"readOnly":false,"phase":"preparation_failed","selection":[4,17,"backward"],"text":"A fictional campus ramp needs repair."}
+
+ ✓ src/FocusReviewOne.test.tsx > preserves a selected edit after preparation failure when the same session returns 130ms
+ ✓ src/FocusReviewOne.test.tsx > does not restore editing focus after a chosen temporary session control disappears 26ms
+ ✓ src/FocusReviewOne.test.tsx > returns to the received status rather than restoring a textarea after an in-flight receipt arrives 28ms
+stdout | src/MemberReturnFocus.test.tsx > restores the editing position after window return confirms the same scope
+FOCUS_OBSERVATION same-scope {"activeTag":"TEXTAREA","activeId":"content","activeIsReturnedTextarea":true,"activeIsOldTextarea":false,"reusedTextarea":false,"oldTextareaConnected":false,"text":"The fictional north ramp has a broken rail.","selection":[15,25,"backward"]}
+
+stdout | src/MemberReturnFocus.test.tsx > does not restore a previous scope draft or focus reference after a visibility return changes scope
+FOCUS_OBSERVATION changed-scope {"activeTag":"BODY","activeId":"","activeIsReturnedTextarea":false,"activeIsOldTextarea":false,"reusedTextarea":false,"oldTextareaConnected":false,"text":"","selection":[0,0,"none"]}
+
+ ✓ src/MemberReturnFocus.test.tsx > restores the editing position after window return confirms the same scope 126ms
+ ✓ src/MemberReturnFocus.test.tsx > does not restore a previous scope draft or focus reference after a visibility return changes scope 29ms
+stdout | src/ReviewerFailureFocus.test.tsx > does not take focus for an old failure after a chosen session control disappears during return
+REVIEWER_FAILURE_FOCUS {"activeId":"","activeTag":"BODY","activeIsBody":true}
+
+ ✓ src/ReviewerFailureFocus.test.tsx > focuses a newly occurring failure status, preserves restored editing, and focuses a later fresh failure 127ms
+ ✓ src/ReviewerFailureFocus.test.tsx > does not take focus for an old failure after a chosen session control disappears during return 33ms
+ ✓ src/ReviewerFailureFocus.test.tsx > does not restore the prior failure or selected range into a new session 26ms
+ ✓ src/ReportLifecycle.test.ts > suspends edit and send until the same scope is allowed to resume 3ms
+ ✓ src/ReportLifecycle.test.ts > disposes a waiting report promptly even when transport ignores abort 2ms
+ ✓ src/ReportLifecycle.test.ts > disposes a received receipt and detaches subscribers without reviving it 1ms
+ ✓ src/ReportLifecycle.test.ts > retains exact retry input through suspension and a late uncertain result 0ms
+ ✓ src/MemberEditingPosition.test.tsx > restores the same editing range after a hidden tab returns and verifies its scope 127ms
+ ✓ src/MemberEditingPosition.test.tsx > does not take focus from a control chosen while session verification is pending 30ms
+ ✓ src/MemberEditingPosition.test.tsx > does not restore an old editing position into a new session of the same member 23ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to unverified
+ FAIL  src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to member
+AssertionError: expected <body><div>…(2)</div></body> not to be <body><div>…(2)</div></body> // Object.is equality
+ ❯ src/LogoutFocusReviewTwo.test.tsx:70:38
+     68|   // A particular replacement control is not prescribed. BODY is the n…
+     69|   // removal fallback, not meaningful recovery of the deliberately cho…
+     70|   expect(document.activeElement).not.toBe(document.body)
+       |                                      ^
+     71|   expect(document.activeElement?.isConnected).toBe(true)
+     72| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/SessionRetryFocus.test.tsx > recovers an initial context failure into member reporting without losing deliberate retry focus
+ FAIL  src/SessionRetryFocus.test.tsx > recovers an initial context failure into unverified reporting without losing deliberate retry focus
+AssertionError: expected <button type="button"></button> to be <div …(6)><p></p></div> // Object.is equality
+
+- Expected
++ Received
+
+- <div
+-   aria-atomic="true"
+-   aria-labelledby="member-session-heading"
+-   aria-live="polite"
+-   id="member-session-status"
+-   role="status"
+-   tabindex="-1"
++ <button
++   type="button"
+  >
+-   <p>
+-     Checking your session…
+-   </p>
+- </div>
++   Check session
++ </button>
+
+ ❯ src/SessionRetryFocus.test.tsx:34:34
+     32|   retry.focus(); fireEvent.click(retry)
+     33|   expect(f.status.textContent).toBe('Checking your session…')
+     34|   expect(document.activeElement).toBe(f.status)
+       |                                  ^
+     35|   await act(async () => { pending.resolve(context(kind === 'member' ? …
+     36|   expect(f.owner.getSnapshot().status).toBe('ready')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/SessionRetryFocus.test.tsx > recovers a deliberate Check session during the first pending read and ignores its later stale response
+AssertionError: expected <body><div>…(2)</div></body> to be <div …(6)><p></p></div> // Object.is equality
+
+- Expected
++ Received
+
+@@ -1,5 +1,23 @@
++ <body>
++   <div>
++     <main
++       class="member-report"
++     >
++       <h1>
++         Report a campus issue
++       </h1>
++       <section
++         aria-labelledby="member-session-heading"
++         class="member-session"
++       >
++         <h2
++           class="visually-hidden"
++           id="member-session-heading"
++         >
++           Member session
++         </h2>
+          <div
+            aria-atomic="true"
+            aria-labelledby="member-session-heading"
+            aria-live="polite"
+            id="member-session-status"
+@@ -8,5 +26,70 @@
+          >
+            <p>
+              Checking your session…
+            </p>
+          </div>
++         <button
++           type="button"
++         >
++           Check session
++         </button>
++         <p
++           class="dim"
++         >
++           Sign-in is optional for reporting.
++         </p>
++         <details
++           class="member-sign-in"
++         >
++           <summary>
++             Sign in
++           </summary>
++           <form
++             aria-label="Member sign-in"
++           >
++             <p
++               class="dim"
++             >
++               Signing in or out clears this tab’s current report. A submitted report may already have been received.
++             </p>
++             <label
++               for="member-handle"
++             >
++               Member handle
++             </label>
++             <input
++               autocomplete="username"
++               id="member-handle"
++               required=""
++               value=""
++             />
++             <label
++               for="member-password"
++             >
++               Password
++             </label>
++             <input
++               autocomplete="current-password"
++               id="member-password"
++               required=""
++               type="password"
++               value=""
++             />
++             <button
++               class="secondary"
++               type="submit"
++             >
++               Sign in
++             </button>
++           </form>
++         </details>
++       </section>
++       <div />
++     </main>
++     <button
++       type="button"
++     >
++       Other action
++     </button>
++   </div>
++ </body>
+
+ ❯ src/SessionRetryFocus.test.tsx:54:34
+     52|   expect(document.activeElement).toBe(document.body)
+     53|   fireEvent.click(retry)
+     54|   expect(document.activeElement).toBe(f.status)
+       |                                  ^
+     55|   await act(async () => { latest.resolve(context(member)) })
+     56|   expect(retry.isConnected).toBe(false)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  src/SessionRetryFocus.test.tsx > keeps a repeated failed context retry truthful and respects a later focus choice
+AssertionError: expected <button type="button"></button> to be <div …(6)><p></p></div> // Object.is equality
+
+- Expected
++ Received
+
+- <div
+-   aria-atomic="true"
+-   aria-labelledby="member-session-heading"
+-   aria-live="polite"
+-   id="member-session-status"
+-   role="status"
+-   tabindex="-1"
++ <button
++   type="button"
+  >
+-   <p>
+-     Checking your session…
+-   </p>
+- </div>
++   Check session
++ </button>
+
+ ❯ src/SessionRetryFocus.test.tsx:72:34
+     70|   const retry = screen.getByRole('button', { name: 'Check session' })
+     71|   retry.focus(); fireEvent.click(retry)
+     72|   expect(document.activeElement).toBe(f.status)
+       |                                  ^
+     73|   const other = screen.getByRole('button', { name: 'Other action' }); …
+     74|   await act(async () => { pending.resolve(answer({ detail: 'Fictional …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+
+ Test Files  2 failed | 13 passed (15)
+      Tests  6 failed | 95 passed (101)
+   Start at  21:21:16
+   Duration  10.10s (transform 118ms, setup 0ms, import 879ms, tests 2.86s, environment 5.29s)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/baseline01/vitest.json

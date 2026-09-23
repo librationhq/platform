@@ -1,0 +1,12 @@
+{
+  "scope": "Source/AST/declared-hash checks only; no target import or execution.",
+  "reference_occurrences": 23,
+  "whole_modules": 2,
+  "method_count": 13,
+  "reused_instrument_functions": 2,
+  "bound_runtime_helper_functions": 9,
+  "parent_change": "Only directory expression -> HERE",
+  "output_absent": true,
+  "execution_enabled": false,
+  "required_reviews": 0
+}

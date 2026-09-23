@@ -1,0 +1,26 @@
+--- exchange/inference-effective-spend-2026-09-20/rehearsal/run_db.py
++++ exchange/inference-effective-spend-2026-09-20/rehearsal-v2/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED effective spend and legacy upgrade rehearsal; no production authority."""
++"""DISABLED precision-corrected effective spend rehearsal; no production authority."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'fcee70b8b5649e707558991fb00f6e45fe91b1086d7f59be7e495cdc4f962eff'
++SELECTION_SHA = '1e65c90d332b10b1783ce7d8ce6511a5877ce20d8d1764612bffd8a84486bf0e'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -90,7 +90,7 @@
+     sql = [bind(item) for item in sql_map]
+     if (len(imports) != 45 or len(sql) != 149 or prep['module_count'] != 45
+             or prep['schema_count'] != 149 or len(prep['test_ids']) != prep['method_count']
+-            or prep['method_count'] != 28 or len(set(prep['test_ids'])) != prep['method_count']
++            or prep['method_count'] != 29 or len(set(prep['test_ids'])) != prep['method_count']
+             or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map

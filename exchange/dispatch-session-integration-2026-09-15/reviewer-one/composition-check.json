@@ -1,0 +1,54 @@
+{
+  "manifest_sha256": "b72e9e4e9f1c799b73aeb2c76fd93095fae0c3f7329efb028563895b0207df11",
+  "compose_source_sha256": "a0736306c4a27202ef4aeaba6a5d642ef3a8d4f317deeb1cc0ab471164d4fa15",
+  "patch_sha256": "6593f422113080780545c2d62e0f3fef3fba1dee47af8585e8a5062c98c5a113",
+  "parents": {
+    "exchange/tenant-session-integration-2026-09-15/v2/source-manifest.json": "e0889aae147e2b16f4d4974a10c5d6649a2dae3e015bb40b8ffef256a8e68e06",
+    "exchange/dispatch-tenant-unit-2026-09-15/v2/source-manifest.json": "351f462cc96b4f2ad8d3a42a9cbc40fa52999717b52c4a464967216d47c62112",
+    "exchange/session-claim-uuid-cure-2026-09-15/source-manifest.json": "3d892b17e7840cd252c744a29bfb51bf85dfb848a88d06c527da18415a3e1e7a"
+  },
+  "base_sources": 59,
+  "selected_sources": 61,
+  "python_compiled": 58,
+  "delta_targets": {
+    "packages/spine/api/console_api.py": {
+      "candidate_path": "exchange/dispatch-tenant-unit-2026-09-15/v2/files/packages/spine/api/console_api.py",
+      "candidate_sha256": "0dda96a912782e267fd7c38abddd01693c4153fcf83f21a0a2934fd4904399e1",
+      "original_path": "exchange/dispatch-tenant-unit-2026-09-15/originals/packages/spine/api/console_api.py",
+      "original_sha256": "6cca342a713cf81c55b162f3ead897e03229089c1e39bdca217c49160d58cfb2"
+    },
+    "packages/spine/tests/test_console_dispatch.py": {
+      "candidate_path": "exchange/dispatch-tenant-unit-2026-09-15/files/packages/spine/tests/test_console_dispatch.py",
+      "candidate_sha256": "7593774833249574d3ced1a4e189200563b6545fdb69c44da78b846a428a7ef9",
+      "original_path": "exchange/dispatch-tenant-unit-2026-09-15/originals/packages/spine/tests/test_console_dispatch.py",
+      "original_sha256": "ac81ebdd3338ff759d2e9ea3f8fe5dc131754b335a0e49755d544468e2901b0f"
+    },
+    "packages/spine/tests/test_dispatch_transactions.py": {
+      "candidate_path": "exchange/dispatch-tenant-unit-2026-09-15/v2/files/packages/spine/tests/test_dispatch_transactions.py",
+      "candidate_sha256": "6562169e3bc6228f7085e1fe1f92a1d66d2fd332cf2d3e62b46540cf0aeac078",
+      "original_path": null,
+      "original_sha256": null
+    },
+    "packages/spine/api/session.py": {
+      "candidate_path": "exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/api/session.py",
+      "candidate_sha256": "a86afabb8fbb746cfa6b8df2012096364afdbf1c25b8948ae03ab61c027c7cff",
+      "original_path": "exchange/session-claim-uuid-cure-2026-09-15/originals/packages/spine/api/session.py",
+      "original_sha256": "afbc7c54e9d229352571674b3eaa201240bc24972a76f3efe485553068d60c56"
+    },
+    "packages/spine/tests/test_session_claim_uuid.py": {
+      "candidate_path": "exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py",
+      "candidate_sha256": "c6f5fa0a53a67dc0390b9ebc2d147418b5671a63dddb8d7d32534014461c558f",
+      "original_path": null,
+      "original_sha256": null
+    }
+  },
+  "new_paths": [
+    "packages/spine/tests/test_dispatch_transactions.py",
+    "packages/spine/tests/test_session_claim_uuid.py"
+  ],
+  "inherited_entries_equal_base": true,
+  "peer_delta_entries_exact": true,
+  "independent_patch_bytes_exact": true,
+  "patch_reconstruction_output": "patching file 'packages/spine/api/console_api.py'\npatching file 'packages/spine/tests/test_console_dispatch.py'\npatching file 'packages/spine/tests/test_dispatch_transactions.py'\npatching file 'packages/spine/api/session.py'\npatching file 'packages/spine/tests/test_session_claim_uuid.py'\n",
+  "only_uuid_runtime_function_changed": "_read_operator"
+}

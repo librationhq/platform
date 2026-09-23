@@ -1,0 +1,17 @@
+--- exchange/inference-attention-2026-09-23/publication-recovery-preparation/tests-v2/test_fairness_draft_v2.py
++++ exchange/inference-attention-2026-09-23/publication-recovery-preparation/fairness-rehearsal-v1/test_fairness_v1.py
+@@ -18,7 +18,7 @@
+ import inference_observation_recovery as recovery
+ from inference_attention_contracts import EvidenceContracts
+ 
+-METHODS = ()
++METHODS = ('test_continuous_tail_cannot_extend_cycle_or_starve_old_refusal', 'test_cycle_capture_waits_for_genuine_uncommitted_original_owner')
+ PROPOSED_METHODS = (
+     'test_continuous_tail_cannot_extend_cycle_or_starve_old_refusal',
+     'test_cycle_capture_waits_for_genuine_uncommitted_original_owner',
+@@ -295,4 +295,4 @@
+ 
+ 
+ def load_tests(loader,tests,pattern):
+-    raise RuntimeError('Disabled standalone fairness witnesses; independent source/test/instrument selection remains required.')
++    return loader.suiteClass(PublicationFairnessContracts(name) for name in METHODS)

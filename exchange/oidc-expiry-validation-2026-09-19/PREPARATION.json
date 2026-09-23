@@ -1,0 +1,226 @@
+{
+  "format": "oidc-expiry-validation-preparation-v1",
+  "status": "T0 off-cliff source/test preparation only. No target execution. Prospective ordinary integrity/security cure T2; no canonical edits or landing approval.",
+  "finding": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/API-BOUNDARY-REVIEW.md",
+    "bytes": 14852,
+    "sha256": "98404132bdb28c267aea22f538b20b4c99067f974092f97f135bfe2a4e2ac20e"
+  },
+  "baseline_subject": {
+    "path": "packages/spine/api/oidc.py",
+    "bytes": 21546,
+    "sha256": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de"
+  },
+  "candidate_subject": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/candidate01/oidc.py",
+    "bytes": 21633,
+    "sha256": "2da5c13290a320587d0cc5972a6666d954282942981fe8334b8b22896c7e8134"
+  },
+  "variants": {
+    "baseline": {
+      "packages.spine.api.oidc": {
+        "path": "packages/spine/api/oidc.py",
+        "bytes": 21546,
+        "sha256": "2f404deacd34e3d141babb48606fe882d1b426396bbff22bcd0216de6dcc30de"
+      }
+    },
+    "candidate01": {
+      "packages.spine.api.oidc": {
+        "path": "exchange/oidc-expiry-validation-2026-09-19/candidate01/oidc.py",
+        "bytes": 21633,
+        "sha256": "2da5c13290a320587d0cc5972a6666d954282942981fe8334b8b22896c7e8134"
+      }
+    }
+  },
+  "common_modules": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.api": {
+      "path": "packages/spine/api/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.reasons": {
+      "path": "packages/spine/reasons.py",
+      "bytes": 5974,
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    "oidc_expiry_rsa": {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/tests/fictional_rsa.py",
+      "bytes": 1781,
+      "sha256": "1071a5a186e77bbdf794149867bcbc9519890a63c8116e245e74f73e8d732323"
+    },
+    "oidc_expiry_contracts": {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/tests/test_expiry.py",
+      "bytes": 5593,
+      "sha256": "300cc1d1b45ae027c219102ae114492247700d604c1718aed6976e60ef92d403"
+    }
+  },
+  "selection_rule": "In a fresh process for each variant, load these actual empty package initializers and full modules under the exact keys. Add exactly one variants subject binding. Run the identical eleven test IDs. Do not import baseline and candidate under one shared module cache, the upstream HTTP/DB test module, session.py, app.py, or an extracted verifier. No target substitutions.",
+  "expected_total_modules_per_variant": 7,
+  "test_ids": [
+    "oidc_expiry_contracts.ExpiryValidation.test_existing_sixty_second_skew_is_preserved",
+    "oidc_expiry_contracts.ExpiryValidation.test_finite_expired_values_are_refused",
+    "oidc_expiry_contracts.ExpiryValidation.test_finite_future_expiry_is_accepted",
+    "oidc_expiry_contracts.ExpiryValidation.test_rs256_algorithm_pin_is_preserved",
+    "oidc_expiry_contracts.ExpiryValidation.test_signed_exponent_overflow_is_refused",
+    "oidc_expiry_contracts.ExpiryValidation.test_signed_missing_or_non_numeric_expiry_is_refused",
+    "oidc_expiry_contracts.ExpiryValidation.test_signed_nonfinite_literals_are_refused",
+    "oidc_expiry_contracts.ExpiryValidation.test_signed_wrong_audience_is_refused",
+    "oidc_expiry_contracts.ExpiryValidation.test_signed_wrong_issuer_is_refused",
+    "oidc_expiry_contracts.ExpiryValidation.test_signed_wrong_nonce_is_refused",
+    "oidc_expiry_contracts.ExpiryValidation.test_wrong_signature_is_refused"
+  ],
+  "test_count": 11,
+  "fictional_key_provenance": {
+    "upstream": {
+      "path": "packages/spine/tests/test_session_oidc.py",
+      "bytes": 58228,
+      "sha256": "a96aab48b1c19ab30d5d3cc930078172adc1c198a89ec3c2455c3aebca966388"
+    },
+    "copied_span": {
+      "path": "packages/spine/tests/test_session_oidc.py",
+      "first_line": 63,
+      "last_line": 92,
+      "convention": "whole lines including trailing newline",
+      "bytes": 1477,
+      "sha256": "c9eb3d6a3eb14d7249adf54b0972c20f16588b9b4bfab8a7af8ba7e5c8633dc3"
+    },
+    "destination": {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/tests/fictional_rsa.py",
+      "bytes": 1781,
+      "sha256": "1071a5a186e77bbdf794149867bcbc9519890a63c8116e245e74f73e8d732323"
+    },
+    "verified": "Destination ends with the exact source span, byte for byte. Only explanatory docstring and base64/hashlib imports precede it. Public deterministic throwaway RSA factors/signing helpers; no provider credentials or new key generation."
+  },
+  "existing_numeric_defense_reference_only": {
+    "source": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "bytes": 44148,
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3"
+    },
+    "span": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "first_line": 276,
+      "last_line": 305,
+      "convention": "whole lines including trailing newline",
+      "bytes": 1297,
+      "sha256": "885b6fc59aeaee6411693e7ffd15eb8fb4b6f53c0598d4dfdab99f64f20860ca"
+    },
+    "execution": "Not selected or imported."
+  },
+  "source_change": {
+    "patch": {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/candidate.patch",
+      "bytes": 651,
+      "sha256": "ad6dc178891f543670aed8958b2fd07740aeb4e9b55ad8d12f75ea780caebd1d"
+    },
+    "exact_reversal_restores_baseline_bytes": true,
+    "changes": [
+      "Add stdlib math import.",
+      "Reject non-finite float exp after the existing numeric/bool tests."
+    ],
+    "preserved": [
+      "Integer handling, including arbitrarily large JSON integers within the existing decoder limit.",
+      "Existing 60-second skew and comparison boundary.",
+      "RS256, RSA size/signature logic, issuer/audience/nonce/subject rules.",
+      "Provider/discovery/transport/session policy and dependencies."
+    ]
+  },
+  "direct_source_imports": {
+    "packages/spine/api/oidc.py": [
+      "from __future__ import annotations",
+      "import base64",
+      "import hashlib",
+      "import hmac",
+      "import json",
+      "import os",
+      "import time",
+      "import urllib.parse",
+      "import urllib.request",
+      "from dataclasses import dataclass",
+      "from packages.spine.reasons import has_visible_character"
+    ],
+    "exchange/oidc-expiry-validation-2026-09-19/candidate01/oidc.py": [
+      "from __future__ import annotations",
+      "import base64",
+      "import hashlib",
+      "import hmac",
+      "import json",
+      "import math",
+      "import os",
+      "import time",
+      "import urllib.parse",
+      "import urllib.request",
+      "from dataclasses import dataclass",
+      "from packages.spine.reasons import has_visible_character"
+    ],
+    "packages/spine/reasons.py": [
+      "from __future__ import annotations"
+    ],
+    "exchange/oidc-expiry-validation-2026-09-19/tests/test_expiry.py": [
+      "import base64",
+      "import json",
+      "import unittest",
+      "from packages.spine.api import oidc",
+      "from oidc_expiry_rsa import _N, _E, _b64u, _int_b64u, _rs256_sign"
+    ],
+    "exchange/oidc-expiry-validation-2026-09-19/tests/fictional_rsa.py": [
+      "import base64",
+      "import hashlib"
+    ]
+  },
+  "external_runtime_dependencies": [],
+  "stdlib_direct_roots": [
+    "__future__",
+    "base64",
+    "dataclasses",
+    "hashlib",
+    "hmac",
+    "json",
+    "math",
+    "os",
+    "time",
+    "unittest",
+    "urllib.parse",
+    "urllib.request"
+  ],
+  "runtime_status": "Root must bind the actual interpreter, stdlib/native closure and reviewed no-network instrument before execution. No FastAPI, Pydantic, psycopg, DB, HTTP test server or subprocess is needed. Full oidc import constructs urllib opener, whose proxy/HTTPS/CA/native initialization must be honestly observed; it does not justify network access.",
+  "prediction_not_result": {
+    "baseline_expected_failing_methods": [
+      "test_signed_nonfinite_literals_are_refused",
+      "test_signed_exponent_overflow_is_refused"
+    ],
+    "baseline_expected_admitted_invalid_literals": [
+      "NaN",
+      "Infinity",
+      "1e309",
+      "1e10000"
+    ],
+    "candidate_expected": "All eleven methods pass; no skip/xfail. Negative infinity/negative overflow are required refusal controls and already compare as expired in the baseline. Preserve actual differences and failures."
+  },
+  "execution_boundaries": [
+    "No DB, DNS, connect, HTTP, provider, browser or subprocess call is required by the test bodies.",
+    "Use explicit fictional provider object; no environment-derived IdP registration.",
+    "No _rs256_ok replacement, signature mock, alternative token verifier, test-specific product branch, policy amendment or real-data activation.",
+    "No execution claimed for either variant. Independent source/instrument review and bounded process cleanup precede a run."
+  ],
+  "limitations": [
+    "This guard enforces finite expiry, not a global strict-JSON parser. Other claim values and optional supplied now are outside this change.",
+    "The optional now argument remains a trusted clock seam; its validity is not established by accepting an untrusted token.",
+    "No maximum token lifetime, new expiry policy, JOSE dependency, PKCE or other founder-reserved choice is introduced.",
+    "Numeric tests use genuine signatures and explicit same-key identity claims; they do not qualify the full OIDC HTTP/callback/session flow."
+  ],
+  "primary_rationale": [
+    "https://www.rfc-editor.org/rfc/rfc8259#section-6",
+    "https://www.rfc-editor.org/rfc/rfc7519#section-4.1.4"
+  ]
+}

@@ -1,0 +1,11 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/client-review-one/candidate07/web
+
+ ✓ src/SuccessorRace.test.ts > a newer auth action remains owned while an older login context check is canceled 4ms
+ ✓ src/SuccessorRace.test.ts > a newer auth action remains owned while an older logout context check is canceled 1ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  18:24:55
+   Duration  518ms (transform 27ms, setup 0ms, import 37ms, tests 6ms, environment 385ms)
+

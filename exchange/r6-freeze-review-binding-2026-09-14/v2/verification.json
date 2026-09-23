@@ -1,0 +1,23 @@
+{
+  "scope": "Root maker verification of finite exchange candidate; no independent approval or full oracle",
+  "candidate_count": 21,
+  "original_frozen_count": 21,
+  "both_reconstructions_match": true,
+  "first_refusals_preserved": {
+    "reviewer-one/independent-review.md": "518655972d53745ef17366f8eaa8cac6bdf8117f4e0aed5ecb8f7d2fe29212b3",
+    "reviewer-two/independent-review.md": "dca81308d45e167a96f6f596bd0dbdb93e2caae6c07dd951cb4f8609f68367c7"
+  },
+  "files": {
+    "README.md": "220d91fd28b9773e33efe6fb063a90977ee8358f49d320724ddd289c1578f952",
+    "source-manifest.json": "f6bee08db51647e8c7009f497fb77af9ed4f1f29a9b5dee4d756184a190216e4",
+    "candidate.patch": "2da52926728fad3a1dcb3a4af71406d1c1cf77728c19a242ee2a84881ae7480e",
+    "freeze-only.patch": "19d1e375e0f4206c29441ea2580c385c19f661d53987e038c75295237674bc27",
+    "core-v2-only.patch": "f2cd4137fdb06a77c2f5fb06ef266c04ebde72b74720ebafa202c7c4a9f2fc05",
+    "run.py": "f853b9dd420fd1c26aa081103a0c7067bf5eca7fc7009b7ac677489d36c6911c",
+    "baseline-test.txt": "58f77622d0acbcf443aaba3318f175783fbed978f674bc180658169142e340ce",
+    "baseline-core-test.txt": "6f4f1947919dc250a54e02e302b89e2af20fbbb00e12fe5d9fbd94128981d26e",
+    "candidate-tests.txt": "4b4138f2498cd72e335abecd7ebf557fcab4d373185ffe969facda1a971cba3d",
+    "reconstruction-cumulative.txt": "2567926659f5e3f5c2eddd156d7b914cefd65cd7ff2a66f94cc3f455085a71e9",
+    "reconstruction-delta.txt": "bc758dfb850b7a2fe7c167940047f3df55bfe8c49f220469ca089027727439b8"
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "run": 4,
+  "success": true,
+  "selected": [
+    "probes.FreezeSignedURN.test_actual_deferred_commit_failures_roll_back_and_recover_both_acts",
+    "probes.FreezeSignedURN.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts",
+    "probes.FreezeSignedURN.test_current_seat_disable_rename_and_valid_real_wait_control",
+    "probes.HoldsFreezeInteraction.test_freeze_holds_and_lift_share_one_clean_backend"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 32.25057549995836,
+  "input_count": 289,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4320",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "observations": {
+    "interaction": [
+      {
+        "case": "probes.HoldsFreezeInteraction.test_freeze_holds_and_lift_share_one_clean_backend",
+        "signed_operator_claim": "UUID URN",
+        "holds_acts_while_frozen": [
+          "audience_discharge",
+          "notice_resolve",
+          "stale_resolve"
+        ],
+        "duplicate_finals_http": 409,
+        "freeze_calls": 4,
+        "freeze_episodes_added": 2,
+        "shared_physical_backends": 1,
+        "freeze_context_empty": true,
+        "advisory_locks_after_actions": 0
+      }
+    ],
+    "holds": [
+      {
+        "case": "probes.HoldsFreezeInteraction.test_freeze_holds_and_lift_share_one_clean_backend",
+        "review_calls": 9,
+        "physical_backends": 1,
+        "idle_context_empty": true,
+        "statement_timeout_before_and_after": "0"
+      }
+    ],
+    "freeze": [
+      {
+        "case": "actual-deferred-freeze",
+        "act": "freeze",
+        "caught": [
+          [
+            "P0001",
+            "fictional_freeze_deferred"
+          ]
+        ],
+        "body_completed_before_failure": true,
+        "failure_http": 409,
+        "failure_episodes": 0,
+        "switch_row_unchanged": true,
+        "recovery_http": 200,
+        "recovery_episodes": 1
+      },
+      {
+        "case": "actual-deferred-freeze",
+        "act": "freeze",
+        "caught": [
+          [
+            "23514",
+            "fictional_freeze_deferred"
+          ]
+        ],
+        "body_completed_before_failure": true,
+        "failure_http": 500,
+        "failure_episodes": 0,
+        "switch_row_unchanged": true,
+        "recovery_http": 200,
+        "recovery_episodes": 1
+      },
+      {
+        "case": "actual-deferred-freeze",
+        "act": "lift",
+        "caught": [
+          [
+            "P0001",
+            "fictional_freeze_deferred"
+          ]
+        ],
+        "body_completed_before_failure": true,
+        "failure_http": 409,
+        "failure_episodes": 0,
+        "switch_row_unchanged": true,
+        "recovery_http": 200,
+        "recovery_episodes": 1
+      },
+      {
+        "case": "actual-deferred-freeze",
+        "act": "lift",
+        "caught": [
+          [
+            "23514",
+            "fictional_freeze_deferred"
+          ]
+        ],
+        "body_completed_before_failure": true,
+        "failure_http": 500,
+        "failure_episodes": 0,
+        "switch_row_unchanged": true,
+        "recovery_http": 200,
+        "recovery_episodes": 1
+      },
+      {
+        "case": "probes.FreezeSignedURN.test_actual_deferred_commit_failures_roll_back_and_recover_both_acts",
+        "review_calls": 12,
+        "physical_backends": 1,
+        "idle_context_empty": true
+      },
+      {
+        "case": "probes.FreezeSignedURN.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts",
+        "review_calls": 6,
+        "physical_backends": 1,
+        "idle_context_empty": true
+      },
+      {
+        "case": "probes.FreezeSignedURN.test_current_seat_disable_rename_and_valid_real_wait_control",
+        "review_calls": 6,
+        "physical_backends": 1,
+        "idle_context_empty": true
+      }
+    ]
+  },
+  "scope": "Three existing Freeze methods with real signed URN cookies and one cross-unit shared-pool method; historical127 and client pooling only."
+}

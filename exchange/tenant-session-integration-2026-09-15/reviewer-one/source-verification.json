@@ -1,0 +1,178 @@
+{
+  "frozen_inputs": {
+    "source-manifest.json": "ae37792828ab28aa42b54a495dce8296140bf4fdc74ad945341ac74eddda833d",
+    "README.md": "aaa1e1907f256e710aa64e9eb23417d2f2ac6344ad0831625ec5f36ccfa698b6",
+    "evidence.json": "c615f03576a16d313159b50886bc0f0f8ef7192bf09b4197fcb64df9b3e66a90",
+    "own-delta.patch": "7a91df034e57ac0d4706c3d249ec880439d83d060876b06378189b79a6ef3d13",
+    "candidate.patch": "0aba628ae5becf02b2c7c37918eda66a7ad5cf8a84177427718a5e12123eaccc"
+  },
+  "selected_sources_verified": 58,
+  "compiled_python_sources": 55,
+  "unchanged_parent_targets": [
+    "db/migrations/0125_the_switch_names_its_actual_episode.sql",
+    "db/migrations/0126_committed_cards_keep_their_holds.sql",
+    "db/migrations/0127_correction_snapshot_origin.sql",
+    "packages/spine/console/dispatch_review.py",
+    "packages/spine/console/freeze_review.py",
+    "packages/spine/console/holds_review.py",
+    "packages/spine/console/posture.py",
+    "packages/spine/correction_origin.py",
+    "packages/spine/criteria/people.py",
+    "packages/spine/escalation.py",
+    "packages/spine/notify/compose.py",
+    "packages/spine/notify/confession.py",
+    "packages/spine/notify/freeze.py",
+    "packages/spine/notify/lifecycle.py",
+    "packages/spine/notify/notice_action_review.py",
+    "packages/spine/notify/restore_reach.py",
+    "packages/spine/notify/restore_reach_review.py",
+    "packages/spine/notify/send.py",
+    "packages/spine/protect.py",
+    "packages/spine/route/apply.py",
+    "packages/spine/terminal_holds.py",
+    "packages/spine/tests/test_actual_card_state.py",
+    "packages/spine/tests/test_approval_review.py",
+    "packages/spine/tests/test_c1c_uuid_identity.py",
+    "packages/spine/tests/test_console_approve.py",
+    "packages/spine/tests/test_console_dispatch.py",
+    "packages/spine/tests/test_console_escalations.py",
+    "packages/spine/tests/test_console_freeze.py",
+    "packages/spine/tests/test_console_holds.py",
+    "packages/spine/tests/test_console_reject.py",
+    "packages/spine/tests/test_correction_origin.py",
+    "packages/spine/tests/test_dispatch_review.py",
+    "packages/spine/tests/test_freeze.py",
+    "packages/spine/tests/test_freeze_review.py",
+    "packages/spine/tests/test_full_loop_rehearsal.py",
+    "packages/spine/tests/test_holds_review.py",
+    "packages/spine/tests/test_living_loop.py",
+    "packages/spine/tests/test_posture_causality.py",
+    "packages/spine/tests/test_reason_visible.py",
+    "packages/spine/tests/test_restore_reach_review.py",
+    "packages/spine/tests/test_route.py",
+    "packages/spine/tests/test_terminal_holds.py",
+    "packages/spine/triage/ratify.py",
+    "packages/spine/console/quarantine_review.py",
+    "packages/spine/intake/damper.py",
+    "packages/spine/tests/test_console_quarantine.py",
+    "packages/spine/tests/test_quarantine_review.py",
+    "packages/spine/tests/test_quarantine_review_privacy.py",
+    "packages/spine/console/notice_read.py",
+    "packages/spine/tests/test_suppression_causes.py",
+    "packages/spine/tests/test_console_notices.py",
+    "packages/spine/tests/test_delivery_failure_honesty.py"
+  ],
+  "exact_reconstructions": {
+    "own-delta.patch": {
+      "targets": [
+        "packages/spine/api/console_api.py",
+        "packages/spine/api/db.py",
+        "packages/spine/api/session.py",
+        "packages/spine/tests/test_notice_action_review.py",
+        "packages/spine/tests/test_session_transactions.py"
+      ],
+      "stdout": "patching file 'packages/spine/api/console_api.py'\npatching file 'packages/spine/api/db.py'\npatching file 'packages/spine/api/session.py'\npatching file 'packages/spine/tests/test_notice_action_review.py'\npatching file 'packages/spine/tests/test_session_transactions.py'\n",
+      "stderr": "",
+      "exact": true
+    },
+    "candidate.patch": {
+      "targets": [
+        "packages/spine/api/console_api.py",
+        "packages/spine/api/db.py",
+        "packages/spine/api/session.py",
+        "packages/spine/tests/test_notice_action_review.py",
+        "packages/spine/tests/test_session_transactions.py",
+        "packages/spine/tenancy.py"
+      ],
+      "stdout": "patching file 'packages/spine/api/console_api.py'\npatching file 'packages/spine/api/db.py'\npatching file 'packages/spine/api/session.py'\npatching file 'packages/spine/tests/test_notice_action_review.py'\npatching file 'packages/spine/tests/test_session_transactions.py'\npatching file 'packages/spine/tenancy.py'\n",
+      "stderr": "",
+      "exact": true
+    }
+  },
+  "runtime_ast_comparison": {
+    "packages/spine/api/session.py": {
+      "changed_or_added_functions": [
+        "_conn",
+        "_read_operator",
+        "_require_operator_in_transaction",
+        "_resolve_by_subject",
+        "_resolve_operator",
+        "_valid_operator_claim",
+        "login"
+      ],
+      "removed_functions": [
+        "_dsn"
+      ],
+      "all_top_level_classes_unchanged": true
+    },
+    "packages/spine/api/console_api.py": {
+      "changed_or_added_functions": [
+        "_notice_review_or_act",
+        "console_approval_review"
+      ],
+      "removed_functions": [],
+      "all_top_level_classes_unchanged": true
+    }
+  },
+  "foundation_original_prefix_and_functions_unchanged": true,
+  "seven_diagnostics": [
+    "Tenant transaction requires a valid tenant UUID.",
+    "This caller does not own an active transaction for the requested tenant.",
+    "The active tenant transaction context no longer matches its owner.",
+    "Tenant transaction requires an idle autocommit connection.",
+    "This connection already has a tenant transaction owner.",
+    "Tenant transaction requires READ COMMITTED isolation.",
+    "Tenant transaction refuses inherited tenant context."
+  ],
+  "root_evidence_verified": [
+    "README.md",
+    "preparation-notes.md",
+    "source-manifest.json",
+    "own-delta.patch",
+    "candidate.patch",
+    "own-delta.patch.verification.json",
+    "candidate.patch.verification.json",
+    "run.py",
+    "run_env.py",
+    "baseline01/results.json",
+    "baseline01/tests.txt",
+    "baseline01/inputs.json",
+    "baseline01/runtime-sources.json",
+    "baseline01/used/run.py",
+    "baseline01/used/run_env.py",
+    "baseline01/used/files/packages/spine/tests/test_session_transactions.py",
+    "candidate01/results.json",
+    "candidate01/tests.txt",
+    "candidate01/inputs.json",
+    "candidate01/runtime-sources.json",
+    "candidate01/used/run.py",
+    "candidate01/used/run_env.py",
+    "candidate01/used/foundation/tenancy.py",
+    "candidate01/used/files/packages/spine/tests/test_notice_action_review.py",
+    "candidate01/used/files/packages/spine/tests/test_session_transactions.py",
+    "candidate01/used/files/packages/spine/api/db.py",
+    "candidate01/used/files/packages/spine/api/session.py",
+    "candidate01/used/files/packages/spine/api/console_api.py",
+    "candidate02/results.json",
+    "candidate02/tests.txt",
+    "candidate02/inputs.json",
+    "candidate02/runtime-sources.json",
+    "candidate02/used/run.py",
+    "candidate02/used/run_env.py",
+    "candidate02/used/foundation/tenancy.py",
+    "candidate02/used/files/packages/spine/tests/test_notice_action_review.py",
+    "candidate02/used/files/packages/spine/tests/test_session_transactions.py",
+    "candidate02/used/files/packages/spine/api/db.py",
+    "candidate02/used/files/packages/spine/api/session.py",
+    "candidate02/used/files/packages/spine/api/console_api.py",
+    "candidate03/results.json",
+    "candidate03/tests.txt",
+    "candidate03/inputs.json",
+    "candidate03/runtime-sources.json"
+  ],
+  "peer_current_evidence_not_read": [
+    "reviewer-two/BASELINE-REFUSAL.md",
+    "reviewer-two/baseline01/results.json",
+    "reviewer-two/probes.py"
+  ]
+}

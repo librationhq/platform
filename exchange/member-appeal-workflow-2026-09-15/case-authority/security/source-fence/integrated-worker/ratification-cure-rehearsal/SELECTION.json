@@ -1,0 +1,90 @@
+{
+  "scope": "Nine v3 human-ratification methods against reviewed candidate03 diagnostic cure; separate ordinary eraser fixture; strict assertions and failure preservation, no whole-heartbeat/landing claim.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/PREPARATION-v3.json",
+    "bytes": 48458,
+    "sha256": "2c449e7b5929efd66ead9f2c520b9215c1bcb4d786ff16d6f02ca1c0336f6792"
+  },
+  "module_selection": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/PREPARATION.json",
+    "bytes": 10044,
+    "sha256": "5b9a544cb76a2f7600fc1525cd415f4550a9578091f409df77087454982969c1"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "child",
+        "first_line": 132,
+        "last_line": 201,
+        "sha256": "deaadfc54571de0bab570dd28db6aec014a0786520e831894d5197045c91c9d0"
+      },
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "runtime": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "test_path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-tests/test_ratification_integration_v3.py",
+  "test_module": "ratification_integration_contracts",
+  "test_ids": [
+    "ratification_integration_contracts.RatificationIntegrationContracts.test_actual_producer_first_pending_repeat_and_exact_published_pointer",
+    "ratification_integration_contracts.RatificationIntegrationContracts.test_producer_refuses_unclassifiable_or_uncovered_history_without_new_act",
+    "ratification_integration_contracts.RatificationIntegrationContracts.test_newest_invalid_never_falls_back_or_reads_payload_before_admission",
+    "ratification_integration_contracts.RatificationIntegrationContracts.test_queue_skips_early_invalid_rows_counts_all_and_commits_first_ten_once",
+    "ratification_integration_contracts.RatificationIntegrationContracts.test_partial_stream_closes_on_observer_injected_real_sql_error_before_any_route",
+    "ratification_integration_contracts.RatificationIntegrationContracts.test_owned_recheck_defers_new_invalid_publication_after_queue_selection",
+    "ratification_integration_contracts.RatificationIntegrationContracts.test_pending_share_and_raw_mutation_reverse_orders_recheck_current_evidence",
+    "ratification_integration_contracts.RatificationIntegrationContracts.test_producer_and_route_actual_x_orders_commit_and_rollback",
+    "ratification_integration_contracts.RatificationIntegrationContracts.test_commit_failure_keeps_truthful_counts_and_private_diagnostics_then_retries_once"
+  ],
+  "port": 9851,
+  "app_username": "spine_app",
+  "app_password": "fictional-integrated-ratification",
+  "expected_sql_count": 137,
+  "expected_module_count": 61,
+  "composition_inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/STATIC-EVIDENCE.json",
+      "bytes": 17988,
+      "sha256": "1fbbacbb345faf3ebd0ab396e9cda5cf7440e5d0d6d08fad44d0b6b4027b1066"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/module-selection/README.md",
+      "bytes": 5958,
+      "sha256": "a536ad84856b0011973622e30a6a94ba7d24c2fc7d00ee4b4dd5ea4e9863479c"
+    }
+  ],
+  "unchanged_human_function_spans": {
+    "source_convention": "ast.get_source_segment without appended newline; byte identity between test-selected candidate01 and selected candidate02",
+    "sha256": {
+      "_require_draft_database": "236d54d9410db4a68d6e2916671186424ffc2b56c941938ce6109c8d1cb7c9bb",
+      "_ratified_claims": "152bfa76db51ad22dc8d45c1e5f4f75e500b5576fe323ca7966eb6712650da6e",
+      "_route_ratified": "f2228d833401517e375691865b88c57caa4a86ab49ff85a9c938d362fc447ec9",
+      "_route_ratified_owned": "c17fcb98c331d56d05243eac45fbf7908ab9e19a6f8cea7d78ca03105e23c1d9",
+      "_declares_named_human": "58e5e3ebcd5242e1cc2573132ad09d8140e5b95d6770d86406d8323d28f69a28"
+    }
+  },
+  "source_cure": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/candidate03/SOURCE-BINDINGS.json",
+    "bytes": 2736,
+    "sha256": "6eded0770bbf1e6c145d3532ea5a2812994c12b9fdc48004299a8cf740f31039"
+  },
+  "baseline_diagnostic_assertion": {
+    "method": "test_commit_failure_keeps_truthful_counts_and_private_diagnostics_then_retries_once",
+    "basis": "candidate01 _route_ratified returns str(exc), including fictional sensitive SQL DETAIL",
+    "required_error": "route: RaiseException",
+    "expected_failures_are_not_accepted": true
+  },
+  "cured_module_map_sha256": "93856e291659e831acdcec44c506422fca098a2db7a1e1361bb3aa5ea3bb6857"
+}

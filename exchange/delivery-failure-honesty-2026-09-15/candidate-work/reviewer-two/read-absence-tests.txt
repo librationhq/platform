@@ -1,0 +1,36 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/reviewer-two/web
+
+stdout | src/console/FailureReadAbsenceIndependent.test.tsx > does not call a populated but unverifiable notice response an absent case or record
+Observed populated-response rejection: ✕ no case — the read answered with no record
+
+ ❯ src/console/FailureReadAbsenceIndependent.test.tsx (1 test | 1 failed) 85ms
+   × does not call a populated but unverifiable notice response an absent case or record 84ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/FailureReadAbsenceIndependent.test.tsx > does not call a populated but unverifiable notice response an absent case or record
+AssertionError: expected '✕ no case — the read answered with no…' not to match /no case|no record/
+
+- Expected:
+/no case|no record/
+
++ Received:
+"✕ no case — the read answered with no record"
+
+ ❯ src/console/FailureReadAbsenceIndependent.test.tsx:14:23
+     12|  console.log('Observed populated-response rejection:',observed)
+     13|  expect(calls.mock.calls.length).toBe(1)
+     14|  expect(observed).not.toMatch(/no case|no record/)
+       |                       ^
+     15| })
+     16|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  03:08:26
+   Duration  1.10s (transform 94ms, setup 0ms, import 215ms, tests 85ms, environment 686ms)
+

@@ -1,0 +1,7 @@
+{
+  "exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_transactions.py": {
+    "preserved_path": "exchange/holds-tenant-unit-2026-09-15/candidate01/test_holds_transactions.py",
+    "sha256": "a842e3a0369e251e4db0487c9c48afcab3e07862a47665b3f38784c7b3388860",
+    "reason": "Bind recovery assertion to intended audience_idx=0; the extra audience makes the borrowed card-only _state query ambiguous."
+  }
+}

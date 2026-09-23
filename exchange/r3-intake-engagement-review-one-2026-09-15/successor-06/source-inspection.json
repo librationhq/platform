@@ -1,0 +1,25 @@
+{
+  "subject": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json",
+  "sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "verified_selected_sources": 80,
+  "changed_from_03": [
+    "packages/spine/intake/damper.py",
+    "packages/spine/api/app.py",
+    "packages/spine/tests/test_receipt_intake.py",
+    "packages/spine/triage/release.py",
+    "prospective/receipt_engagement.sql"
+  ],
+  "own_targets": [
+    "packages/spine/api/app.py",
+    "packages/spine/api/console_api.py",
+    "packages/spine/console/quarantine_review.py",
+    "packages/spine/intake/damper.py",
+    "packages/spine/intake/intake.py",
+    "packages/spine/intake/receipt_intake.py",
+    "packages/spine/intake/worker.py",
+    "packages/spine/route/apply.py",
+    "packages/spine/tests/test_receipt_intake.py",
+    "packages/spine/triage/release.py",
+    "prospective/receipt_engagement.sql"
+  ]
+}

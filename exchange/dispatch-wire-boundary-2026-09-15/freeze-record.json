@@ -1,0 +1,9 @@
+{
+  "status": "T0/off-cliff design only; strict wire/event P0 remains unqualified",
+  "files": {
+    "README.md": "94342414fe8536fe7bf5ac13832025df7d06cb76cc88429185cc33b86f231db4",
+    "source-bindings.json": "a58162a0b74848db6f5e7c5d7583485339f8cdcb4bc7a9d77f89f4063e897ef8"
+  },
+  "finite_source_bindings_unchanged_at_write": true,
+  "no_runtime_or_implementation": true
+}

@@ -1,0 +1,17 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v4
+
+stdout | probes/dismissal-focus.test.tsx > no-field unknown dismissal focus observation > records focus after Back to edit
+{"control":"Back to edit","focusedTag":"BODY","focusedRole":null,"statuses":["Review page acknowledgment · cccccccc-0000-4000-8000-000000000001 · Dean Rivera (dean-rivera) · Example Campus · Dean Rivera — The action result could not be verified. This attempt will not be repeated here."]}
+
+stdout | probes/dismissal-focus.test.tsx > no-field unknown dismissal focus observation > records focus after Cancel review
+{"control":"Cancel review","focusedTag":"BODY","focusedRole":null,"statuses":["Review page acknowledgment · cccccccc-0000-4000-8000-000000000001 · Dean Rivera (dean-rivera) · Example Campus · Dean Rivera — The action result could not be verified. This attempt will not be repeated here."]}
+
+ ✓ probes/dismissal-focus.test.tsx > no-field unknown dismissal focus observation > records focus after Back to edit 158ms
+ ✓ probes/dismissal-focus.test.tsx > no-field unknown dismissal focus observation > records focus after Cancel review 50ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  20:42:01
+   Duration  956ms (transform 71ms, setup 0ms, import 157ms, tests 210ms, environment 491ms)
+

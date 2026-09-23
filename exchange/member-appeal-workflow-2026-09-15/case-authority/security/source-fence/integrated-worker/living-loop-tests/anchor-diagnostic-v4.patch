@@ -1,0 +1,10 @@
+--- test_living_loop_v3.py
++++ test_living_loop_v4.py
+@@ -1132,6 +1132,7 @@
+         signed_cards = []
+         b8 = self._beat(wire=FakeWire(),
+                         sign=lambda q: signed_cards.append(q) or b"fake-token")
++        self.assertEqual(b8["errors"], {}, f"anchoring beat reported errors: {b8['errors']}")
+         self.assertEqual(b8["chain"]["anchoring"], "on")
+         self.assertEqual(b8["chain"]["anchored"], 2,
+                          "the beat did not anchor exactly the two cards "

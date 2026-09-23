@@ -1,0 +1,105 @@
+{
+  "disposition": "APPROVED FOR BOUNDED PREPARATION",
+  "scope": "Independent source and fictional cached TS/jsdom review only",
+  "source_sha256": "2e3799a8ea3f4ec60a1b86dd4c3b749079fc08bd97ba43179c3d58a35fcb903a",
+  "manifest_sha256": "6fd18c9c5013e2143aa90baff4bce0cc7899f49f645d39eecd74ee1c00ee0d02",
+  "maker_evidence_sha256": "f48169954e7988eac82840352dc6b57bb491b5e64c0cf6a4262120876c21b056",
+  "bindings_reverified": 30,
+  "prior101_and_independent6_exact": true,
+  "exact_one_line_source_delta": true,
+  "native_observation_reference": {
+    "path": "exchange/member-logout-native-rehearsal-2026-09-15/NATIVE-OBSERVATIONS.md",
+    "sha256": "758455ae6856126db796fbcb4cb7624e175eff5a5bffda07059a206b8bf9abfe",
+    "status": "Prior root observation, not re-executed or closed by this review"
+  },
+  "prior_probe_report": {
+    "path": "exchange/member-signin-focus-review-2026-09-15/REPORT.md",
+    "sha256": "9d529afbb1adda89967496ab6b3b2f92f3f368d8891d2e5cadeb1f0600ea289a"
+  },
+  "preserved_maker_baseline": {
+    "total": 107,
+    "passed": 105,
+    "failed": 2,
+    "pending": 0,
+    "exit_codes": {
+      "types": 0,
+      "tests": 1
+    },
+    "reaped": true
+  },
+  "independent_run": {
+    "total": 107,
+    "passed": 107,
+    "failed": 0,
+    "pending": 0,
+    "exit_codes": {
+      "types": 0,
+      "tests": 0
+    },
+    "observations": [
+      {
+        "mode": "button",
+        "activeTag": "DIV",
+        "activeId": "member-session-status",
+        "activeIsBody": false,
+        "statusConnected": true,
+        "formConnected": false,
+        "status": "Signed in as Fictional sign-in reviewer.Reporting with your member session.",
+        "requests": 3
+      },
+      {
+        "mode": "form-from-password",
+        "activeTag": "DIV",
+        "activeId": "member-session-status",
+        "activeIsBody": false,
+        "statusConnected": true,
+        "formConnected": false,
+        "status": "Signed in as Fictional sign-in reviewer.Reporting with your member session.",
+        "requests": 3
+      }
+    ],
+    "children": [
+      {
+        "check": "types",
+        "pid": 81792,
+        "reaped": true
+      },
+      {
+        "check": "tests",
+        "pid": 81801,
+        "reaped": true
+      }
+    ],
+    "input_changes": [],
+    "dependency_changes": [],
+    "run_error": null,
+    "hashes": {
+      "results.json": "98a34bb9dc6eb81a2fd260bc0c06ea22f87e8d6b41bc2e232ba29ca8be636eaa",
+      "vitest.json": "99b0e8c3f7e9f7db316f662d9db6224096be08bd4ef4454e470604915774cf4e",
+      "tests.log": "55e7b7d532b2c9c5b646299cbd3eb931c534f8ac2a8a0a5ce9f69d7bf6fc39ad",
+      "types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "review_artifacts": {
+    "SUBJECT.json": "700c7456addde5182b6fc1f7375d4170886132a5819c2c51aca94b1c692f4583",
+    "SOURCE-CHECKS.json": "cc541d9bed78c877dfe0ca318d0bc4f2357d1a69d9c9ebd3faf5ce77ab8aa258",
+    "run.py": "bebe472095b7d5be9bde8998d2bda65efe18f62bfae9438dc8eca1a73ff7e394"
+  },
+  "dependency_hashes": {
+    "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node": "18e387c90ab8a8400183e8bdd396376e1e875b91b4c874b894dcade7b35bf572",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/typescript/bin/tsc": "8d5fa5bd883fec0979fc2004f1fe1d99aef40570155d550eadc0b03b55513bf0",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs": "39db22f579acf5639bbb17a261408debbde03f4692c0c439e77e7f13aeba74d6",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vite/package.json": "cc205a705dc4cb59ffeb0a16509437b05b31498773a1244747ce786c91f47e8b",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/@vitejs/plugin-react/package.json": "162dae2eb246170739d7899d2ce1715a3e17f775fcd75a674da6be6f681225d6",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react/package.json": "e40c3ed9b633c9ecf188e09a4be309780a1ea0a9c068278a30ff6a27e7b2dbb6",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/react-dom/package.json": "7c82f0967114d4b5d38b1f07e543af87c9919e8d3243f9604004819319cb2200",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/jsdom/package.json": "e87940b12f720a5b735a5df82108b634a238b8c6ebced71050a346a1675575b9",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/@tanstack/react-router/package.json": "abac3b033f0be5f97fe69662b2f1d720e5d7afbc702b30de39392641ad13c455"
+  },
+  "extra_test_execution": null,
+  "limits": [
+    "No additional probes manufactured; unchanged six exercise the material new paths",
+    "No source/test changes or reviewer failed attempts",
+    "No native keyboard, focus visibility, AT, API/auth qualification or landing approval"
+  ]
+}

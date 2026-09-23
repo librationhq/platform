@@ -1,0 +1,20 @@
+test_default_module_discovery_does_not_duplicate_imported_fixture_cases (__main__.IndependentAncestry.test_default_module_discovery_does_not_duplicate_imported_fixture_cases) ... FAIL
+test_failed_savepoint_leaves_current_report_and_ancestry_insert_only (__main__.IndependentAncestry.test_failed_savepoint_leaves_current_report_and_ancestry_insert_only) ... ok
+test_legacy_moves_and_direct_observation_never_supply_unknown_origin (__main__.IndependentAncestry.test_legacy_moves_and_direct_observation_never_supply_unknown_origin) ... ok
+test_missing_intermediate_card_withholds_before_refused_commit_then_rollback_restores (__main__.IndependentAncestry.test_missing_intermediate_card_withholds_before_refused_commit_then_rollback_restores) ... ok
+test_outer_rollback_removes_copy_and_every_transient_move (__main__.IndependentAncestry.test_outer_rollback_removes_copy_and_every_transient_move) ... ok
+test_repeatable_read_move_wait_refuses_newer_row_and_records_no_phantom_visit (__main__.IndependentAncestry.test_repeatable_read_move_wait_refuses_newer_row_and_records_no_phantom_visit) ... ok
+test_two_report_swap_retains_both_histories_and_withholds_mixed_copy (__main__.IndependentAncestry.test_two_report_swap_retains_both_histories_and_withholds_mixed_copy) ... ok
+
+======================================================================
+FAIL: test_default_module_discovery_does_not_duplicate_imported_fixture_cases (__main__.IndependentAncestry.test_default_module_discovery_does_not_duplicate_imported_fixture_cases)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/report-origin-access-foundation-2026-09-15/v2/reviewer-one/probes.py", line 61, in test_default_module_discovery_does_not_duplicate_imported_fixture_cases
+    self.assertEqual(loaded.countTestCases(),own.countTestCases(),
+AssertionError: 32 != 10 : Import the fixture module, not its TestCase class into the discoverable module
+
+----------------------------------------------------------------------
+Ran 7 tests in 15.672s
+
+FAILED (failures=1)

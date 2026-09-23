@@ -1,0 +1,260 @@
+{
+  "scope": "T0/off-cliff private synthetic case-access source preparation; not an execution manifest",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+      "read_scope": "actual operator cookie/action admission; full selected source"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate03/explicit_grants.py",
+      "sha256": "552eec249d2567fa9905f26907a0a19b004ed476524270a72d32fb3ea691a99e",
+      "read_scope": "actual actor grant admission; full source; destination query preserves latest-key semantics"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.prospective.sql",
+      "sha256": "c36f111c8d9deda3834abdf519ec4b2be5dab136ac4e6620795e0b88a63ee776",
+      "read_scope": "full exact permission schema"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate04/responsibility.py",
+      "sha256": "8b137ab2dd40ee37f40aa696a022feba2d9eb05cf480d2961f83e2f50b17a2cb",
+      "read_scope": "full actual responsibility transition/read dependency"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058",
+      "read_scope": "full actual duty schema"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py",
+      "sha256": "8f777e67e129d485ebf84bf795b9219929aae482f390376af919655b32c3ab46",
+      "read_scope": "maker-known full selected opening predecessor; unchanged"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/opening-transaction/schema/opening_metadata.prospective.sql",
+      "sha256": "ac1cf5cfbb63ef7b14f2b7de41476298c385c6b8d23fb0b725e429b803ca650e",
+      "read_scope": "full immutable opening schema"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate02/member_target.py",
+      "sha256": "7fd6f275ee844eaeca9e82542f1d11d9eea21ec98f863a7d831e5f7527c2919b",
+      "read_scope": "full retained target provenance prerequisite; unchanged"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/sql-selection/ORDERED-SQL.json",
+      "sha256": "5d51438c31ba5e3e5fca0f7b2f11f8f53ef2f164dcbf84e9cabea41e23588255",
+      "read_scope": "exact 127-file historical/member-target SQL setup identity; not a new runtime manifest"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9",
+      "read_scope": "full actual source-fence helper; not runtime-qualified"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5",
+      "read_scope": "full source-fence schema; not runtime-qualified"
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "read_scope": "full actual owner registry/READ COMMITTED dependency"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "read_scope": "full retained report origin/ancestry schema"
+    },
+    {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5",
+      "read_scope": "selected SQL only; nested actual receipt source/parent guards; no R3 Python"
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "read_scope": "full relevant cards/notices keys and cardless event scope"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "read_scope": "named report/AI run/appeal schemas and tenant-composite keys"
+    },
+    {
+      "path": "db/migrations/0005_releases.sql",
+      "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80",
+      "read_scope": "125-180 ratified entity/edge vocabulary; existing registry immutability basis"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+      "read_scope": "named immutable AI and DEK schema151-175; no new retention claim"
+    },
+    {
+      "path": "db/migrations/0028_the_evidence_and_its_read_time_shield.sql",
+      "sha256": "df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb",
+      "read_scope": "45-112 parser contract/implementation; typed parse-or-NULL dependency"
+    },
+    {
+      "path": "db/migrations/0031_the_graph_release.sql",
+      "sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732",
+      "read_scope": "full graph tables/class-filtering views and INSERT immutability limit"
+    },
+    {
+      "path": "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql",
+      "sha256": "3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8",
+      "read_scope": "1-120 presumed chain column/NULL semantics; not reused as permission"
+    },
+    {
+      "path": "db/migrations/0039_in_force_means_most_recently_ratified.sql",
+      "sha256": "fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840",
+      "read_scope": "full current-release ordering/view"
+    },
+    {
+      "path": "db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+      "sha256": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597",
+      "read_scope": "full exact notice correction linkage schema and limits"
+    },
+    {
+      "path": "packages/spine/notify/correction.py",
+      "sha256": "3bcd1a08176d8e2940292e649b7145ce9edac952982d4daca2eef963bb307dfb",
+      "read_scope": "full exact correction event producer; typed link semantics only"
+    },
+    {
+      "path": "packages/spine/route/resolve.py",
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d",
+      "read_scope": "named routing release/backup chain functions; no legacy route correctness claim"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe",
+      "read_scope": "named console_set_notice_instruction1895-2012; legacy owner incompatibility, not captured/imported"
+    },
+    {
+      "path": "packages/spine/notify/confession.py",
+      "sha256": "221af1ef6b5bfe96dae1c57e091011e6d7b57e27702a9ed28706f9d74ad99359",
+      "read_scope": "prior finite named lease/lineage/correction passages; no full orchestration qualification"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+      "read_scope": "previous finite public shield/appeal clauses; 100-160 current source shielding reread"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-completeness/REPORT.md",
+      "sha256": "aea488f0b69d62cb4202a3931b777864492376d88f56c8ebf0f0ec39cf915ac7",
+      "read_scope": "prior maker assessment plus append-only0089 correction"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-completeness/CORRECTION-BINDING.json",
+      "sha256": "38f7b3a1c04825cc6ddd921da273f604d45e064dd21310fd338d196b2a050aaf",
+      "read_scope": "0089 exact immutable delivery correction binding"
+    },
+    {
+      "path": "packages/spine/understand/runs.py",
+      "sha256": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+      "read_scope": "full copied predecessor read; only named entry/import changes"
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "sha256": "b5d937254916a75985ddde1be7a1601ae788d9a9f3276481c5cafb128448bfea",
+      "read_scope": "full copied predecessor read; only named entry/import changes"
+    },
+    {
+      "path": "packages/spine/approval_lock.py",
+      "sha256": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b",
+      "read_scope": "full copied predecessor read; only named entry/import changes"
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "sha256": "82e2cfdc28621367efe10464286954335c2272b46b88ecb5133adebb54455cc5",
+      "read_scope": "full copied predecessor read; only named entry/import changes"
+    },
+    {
+      "path": "packages/spine/notify/lifecycle.py",
+      "sha256": "b5422c59ddfd0d93c15d912fa6741d7f3f312cf73b4bd435f01fa35ba8285741",
+      "read_scope": "full copied predecessor read; only named entry/import changes"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/case_access.py",
+      "sha256": "c5ba023adf41336b4e97f5c561d74cacd4131dc52e63acee1b6d94386a1384a0"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+      "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/README.md",
+      "sha256": "b4f2a49f826c219297f12ddf4f4a58aefef9efa129d6d733728738dabbaa5f95"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/understand/runs.py",
+      "sha256": "0832f30970b3b63b835f75863cbdaddc4e3e2b4e65452674a4bc986ad9c3c40a"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/patches/packages__spine__understand__runs.py.patch",
+      "sha256": "f8f97666bdb030c6b518687f36033bc2d2310108704d10c87d038e1c917f27c0"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+      "sha256": "d04e4b0d17c20ebdb2db4bf19b9d0274ba2c39fe5615183711d322dc75cf4fc6"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/patches/packages__spine__notify__compose.py.patch",
+      "sha256": "d280c421f4112ca27e0bb7751ff5f313560281dc8bbbd78bcb04a5b7386a66db"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+      "sha256": "569ecba0f04fa5327f4c507187d0571a98a37742be21a6e3cc9aca88f885f781"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/patches/packages__spine__approval_lock.py.patch",
+      "sha256": "a4d7b44e15f35d295cb8e75832ca5b50aa0d416c3f4da35a750162d5c08c2e02"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/reassess.py",
+      "sha256": "8800a82ac67efdf48f39a811cb074023aa0b8e312d570186638e2121dd422df3"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/patches/packages__spine__notify__reassess.py.patch",
+      "sha256": "2da366b2fb18fdf102f6d3836b71f8c995df94bc92c33ab5d236d59c3ca0dde7"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/lifecycle.py",
+      "sha256": "971f5c44bb682308bc7b4c962f679305cf139aa74db0f723f4ed907947e6c413"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/patches/packages__spine__notify__lifecycle.py.patch",
+      "sha256": "6ba8384fe508b26097be9e6bc8195449008f0305e02b8928ea27b4bfad8f4ba0"
+    }
+  ],
+  "static_checks": {
+    "case_module_ast_parsed": true,
+    "five_adapters_ast_equal_after_removing_only_declared_import_and_entry_hooks": true
+  },
+  "qualification": {
+    "target_imports_executed": false,
+    "sql_executed_by_maker": false,
+    "tests_executed_by_maker": false,
+    "runtime_transitive_import_closure_qualified": false,
+    "source_fence_runtime_qualified": false,
+    "real_concern_or_notice_context_producer": false,
+    "public_acceptance": false,
+    "landing_approval": false
+  },
+  "required_aliases": {
+    "appeal_case_access": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/case_access.py",
+    "appeal_explicit_grants": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate03/explicit_grants.py",
+    "appeal_responsibility": "exchange/member-appeal-workflow-2026-09-15/responsibility/candidate04/responsibility.py",
+    "appeal_security_fence": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py"
+  },
+  "preserved_limits": [
+    "Caller whole-transaction deadline and availability/fairness are not established.",
+    "Legacy instruction HTTP, confession orchestration and callers with earlier locks remain unqualified before activation.",
+    "Positive assessment fixtures require actual synthetic tenant; no real issuer/content authority manufactured.",
+    "R1/R2/D10 pending; Q11/Q12 deferred; Q13 unanswered."
+  ]
+}

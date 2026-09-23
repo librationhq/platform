@@ -1,0 +1,17 @@
+{
+  "base": "client/candidate07 captured inputs",
+  "base_files": {
+    "ReportPage.tsx": "4fdd82b6e1edfc74c813a17b297e96bcd3336c5143f791afebebed656aae577f",
+    "reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "ReportPage.test.tsx": "ca952415a5ff2e93ef4a53d6e979d5273a1559690199571905e1c4f68a8e5d52",
+    "ReportLifecycle.test.ts": "d476c7c9e8ef3c22194ef473a6a67382274506dcafe007211bdaa6d582608743",
+    "ReportSession.test.ts": "d3c5aeaebc33fdbb8db074800f377a02547aa6c8a014ae45b3982c54967a313d",
+    "reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "memberReporting.ts": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+    "MemberReporting.test.ts": "3a6ffeca9842cdd2011896fc4caded54292e62c2058592304414dc05473d7f9c",
+    "MemberReport.tsx": "b24ddd18064b08a0823143a2bc2dc38d5555bfb31fa18e128cd536730c6b65dc",
+    "MemberReport.test.tsx": "4eeca9be8d701b5d872e0bb5847a7c6aabfddbdc70c99372e391783cc2b792fa"
+  },
+  "unchanged_independent_probe": "a7473743b598e0fa0702536598f541660f043b00eaeb14fb184589b124970b27",
+  "implementation_changed": false
+}

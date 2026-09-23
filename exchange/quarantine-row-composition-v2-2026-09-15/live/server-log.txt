@@ -1,0 +1,44 @@
+{"ready": true, "worker": 4309, "targets": {"admitted": "8813298c-1913-47f5-bf4f-dbf03d8b4b0e", "unknown": "41c0d61d-82de-451b-8b3c-6b5beef53999", "stale": "8fc9da10-9421-46be-a19a-1a2098a08eaf", "queued": "8f55e584-be71-42ea-92fb-77c68b88b345", "hidden": "635fa1f1-ac39-45d5-a2b2-f40e573f7ed2"}}
+INFO:     Started server process [78670]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:4181 (Press CTRL+C to quit)
+INFO:     127.0.0.1:49618 - "GET /api/console/session/whoami HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:49617 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49616 - "GET /api/console/queue HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49623 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49689 - "POST /api/console/session/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49693 - "GET /api/console/session/whoami HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49696 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49705 - "GET /api/console/send-posture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49703 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49702 - "GET /api/console/escalations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49704 - "GET /api/console/dispatch HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49811 - "POST /api/console/quarantine/41c0d61d-82de-451b-8b3c-6b5beef53999/readmit-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49845 - "POST /api/console/quarantine/8813298c-1913-47f5-bf4f-dbf03d8b4b0e/readmit-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49922 - "POST /fixture/arm/admitted/actual HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49928 - "POST /fixture/arm-read HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50001 - "GET /fixture/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49939 - "POST /api/console/quarantine/8813298c-1913-47f5-bf4f-dbf03d8b4b0e/readmit HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50003 - "POST /fixture/release HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50005 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50100 - "POST /fixture/release-read HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50135 - "POST /api/console/quarantine/41c0d61d-82de-451b-8b3c-6b5beef53999/readmit-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50207 - "POST /fixture/arm/unknown/malformed HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50370 - "GET /fixture/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50249 - "POST /api/console/quarantine/41c0d61d-82de-451b-8b3c-6b5beef53999/readmit HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50372 - "POST /fixture/release HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50491 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50495 - "POST /api/console/quarantine/8fc9da10-9421-46be-a19a-1a2098a08eaf/readmit-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50547 - "POST /fixture/change-private/stale HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50553 - "POST /api/console/quarantine/8fc9da10-9421-46be-a19a-1a2098a08eaf/readmit HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:50635 - "POST /api/console/quarantine/635fa1f1-ac39-45d5-a2b2-f40e573f7ed2/readmit-review HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:50670 - "POST /fixture/capacity HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50695 - "POST /api/console/quarantine/8f55e584-be71-42ea-92fb-77c68b88b345/readmit-review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50710 - "POST /api/console/quarantine/8f55e584-be71-42ea-92fb-77c68b88b345/readmit HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50716 - "GET /api/console/quarantine HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [78670]
+Owned fixture database absent after cleanup.

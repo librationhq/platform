@@ -1,0 +1,23 @@
+{
+  "backup_ref": "refs/codex/backups/approval-review-regression-pre-trailers-20260915",
+  "commits": [
+    {
+      "old": "fb89a80f618befdc7589ac3b96b7b7b25a513595",
+      "new": "48b3956fae84e7c89f5afac22817042895790402",
+      "tree": "75cb958d01628f1a680184231ec84f23d4af174c",
+      "trailers": "Landing-Basis: ruling 19 \u00b7 exchange/STANDING_AUTHORITY.md at eb18e296d91b619dfa7359eb26694c789e6d84c7 \u00b7 E3.5 local red-first evidence: evidence/captures/approval-review-red-2026-09-14.txt; not a green landing\nCo-Authored-By: Codex <noreply@openai.com>\nCodex-Session: codex://threads/01a09ccd-a436-7882-bc8e-b126f3faf16a\n"
+    },
+    {
+      "old": "33c8c225c982054a55cc72dbd7b52fdd0af746ae",
+      "new": "1d99dc4a50eca461079f31da2d79ea96437dd55c",
+      "tree": "67e0e1d8dcf4971a7143933cc4d2d2d6aaffb232",
+      "trailers": "Landing-Basis: ruling 19 \u00b7 exchange/STANDING_AUTHORITY.md at eb18e296d91b619dfa7359eb26694c789e6d84c7 \u00b7 E3.5 local red-first evidence: evidence/captures/approval-review-ui-red-2026-09-14.txt; not a green landing\nCo-Authored-By: Codex <noreply@openai.com>\nCodex-Session: codex://threads/01a09ccd-a436-7882-bc8e-b126f3faf16a\n"
+    },
+    {
+      "old": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+      "new": "7b2f5f7a5f1c230373f133936f296d798b8226d1",
+      "tree": "c3ee7073841b8c6fce3163f700c805ddb31aaeef",
+      "trailers": "Landing-Basis: ruling 19 \u00b7 exchange/STANDING_AUTHORITY.md at eb18e296d91b619dfa7359eb26694c789e6d84c7 \u00b7 E3.5 local red-first evidence: evidence/captures/approval-review-privacy-red-2026-09-14.txt; not a green landing\nCo-Authored-By: Codex <noreply@openai.com>\nCodex-Session: codex://threads/01a09ccd-a436-7882-bc8e-b126f3faf16a\n"
+    }
+  ]
+}

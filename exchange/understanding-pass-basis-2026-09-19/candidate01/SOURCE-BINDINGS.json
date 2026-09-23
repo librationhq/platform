@@ -1,0 +1,92 @@
+{
+  "scope": "T0 off-cliff prospective T2 retained-pass source and nine database tests; not executed",
+  "accepted_proposal": {
+    "path": "exchange/understanding-pass-basis-2026-09-19/PROPOSAL-v2.md",
+    "bytes": 3921,
+    "sha256": "b568dd5ecd4bcbcfe494451d207175d459dbd0027ae16aac794826a5239f8762"
+  },
+  "authority_plan": {
+    "path": "exchange/ratification-card-authority-2026-09-19/ADMISSION-PRODUCER-PLAN.md",
+    "bytes": 14465,
+    "sha256": "9bbecb2d1b3c8409caa85e880acb562bf36cabc4870ef44a1b5e22c3ef7d868e"
+  },
+  "original_runs": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/understand/runs.py",
+    "bytes": 23998,
+    "sha256": "0832f30970b3b63b835f75863cbdaddc4e3e2b4e65452674a4bc986ad9c3c40a"
+  },
+  "candidate_sources": {
+    "schema.sql": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/schema.sql",
+      "bytes": 16961,
+      "sha256": "d59686e8e52c94cc22dc122b62c0226fdaa06d931113c1494143a364b8c0ac83"
+    },
+    "pass_basis.py": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/pass_basis.py",
+      "bytes": 16933,
+      "sha256": "7a4bd305e5a0be5505a9b7cd5f8da24b7eb03e9dba0ac0c077e0d9d554148914"
+    },
+    "runs.py": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/runs.py",
+      "bytes": 24669,
+      "sha256": "8e0e08068a5ee5e4cf585b22014b64ad742bea5fe5cfe0a8c501fd285a6b80b4"
+    },
+    "runs.py.patch": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/runs.py.patch",
+      "bytes": 2741,
+      "sha256": "cfeda1694a83c4295f69aaae55d5beb04a6dcd32d534d7fb62282ebdd53d06c6"
+    }
+  },
+  "inputs": {
+    "capture_preparation": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/tests/PREPARATION-v4.json",
+      "bytes": 19266,
+      "sha256": "eed71de781c241b0573c5006f87794d764e29a828d4d2482a4075a1a0cd0ab20"
+    },
+    "capture": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py",
+      "bytes": 55251,
+      "sha256": "3c8968ea135b9be349e831131a18af7048ce01ae1f20236f933347abd67f771a"
+    },
+    "taxonomy": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate01/taxonomy.py",
+      "bytes": 6025,
+      "sha256": "51f671e87dab13c2aa76560e7027c5409aeb8845721a8d6cd136a7b053dd8859"
+    },
+    "owner": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "publisher": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/fold.py",
+      "bytes": 32808,
+      "sha256": "21c59e7467230273aaad0cd31fd1c734b3ac0312fa1ea733b622b924a235675e"
+    },
+    "receipts": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "bytes": 4640,
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3"
+    }
+  },
+  "tests_preparation": {
+    "path": "exchange/understanding-pass-basis-2026-09-19/tests/PREPARATION.json",
+    "bytes": 10072,
+    "sha256": "254f8ee89d1469579c8c71a2bcc255dc6e26eaadb8791431ffc5c53e2816b66b"
+  },
+  "readme": {
+    "path": "exchange/understanding-pass-basis-2026-09-19/README.md",
+    "bytes": 7508,
+    "sha256": "e1b78497c12d810c7783c857aeba03e1ae6ff8c541e32808e582be99104b81eb"
+  },
+  "existing_runs_definitions_changed": [
+    "record_step"
+  ],
+  "target_execution": false,
+  "sql_execution": false
+}

@@ -1,0 +1,29 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]; worker=4275; candidate=True
+test_ambiguous_latest_workorder_refuses_without_act_and_unique_latest_can_be_reviewed (reviewer_two_dispatch_probe.ReviewerTwo.test_ambiguous_latest_workorder_refuses_without_act_and_unique_latest_can_be_reviewed) ... AMBIGUITY: competing latest closures refuse without a write; unique own-close latest stays acknowledged.
+ok
+test_minutes_start_after_the_actual_card_lock_wait (reviewer_two_dispatch_probe.ReviewerTwo.test_minutes_start_after_the_actual_card_lock_wait) ... ERROR
+test_own_workorder_close_finishes_while_review_holds_card_and_old_ack_refuses (reviewer_two_dispatch_probe.ReviewerTwo.test_own_workorder_close_finishes_while_review_holds_card_and_old_ack_refuses) ... ERROR
+
+======================================================================
+ERROR: test_minutes_start_after_the_actual_card_lock_wait (reviewer_two_dispatch_probe.ReviewerTwo.test_minutes_start_after_the_actual_card_lock_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-server-2026-09-14/reviewer-two/probe.py", line 75, in test_minutes_start_after_the_actual_card_lock_wait
+    response = self._outcome(thread, outputs)
+TypeError: '_Outcome' object is not callable
+
+======================================================================
+ERROR: test_own_workorder_close_finishes_while_review_holds_card_and_old_ack_refuses (reviewer_two_dispatch_probe.ReviewerTwo.test_own_workorder_close_finishes_while_review_holds_card_and_old_ack_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-server-2026-09-14/reviewer-two/probe.py", line 112, in test_own_workorder_close_finishes_while_review_holds_card_and_old_ack_refuses
+    response = self._outcome(thread, outputs)
+TypeError: '_Outcome' object is not callable
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.916s
+
+FAILED (errors=2)
+Owned PostgreSQL container absent after label-checked cleanup.

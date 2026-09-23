@@ -1,0 +1,807 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-native-confirmation-2026-09-14/reviewer-two-probe
+
+ × reviewer-two.test.tsx > does not call an impossible calendar timestamp an established closure: 2026-02-30T00:00:00Z 1111ms
+   → expected 'The record is being reloaded.' to contain 'outcome is unknown'
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"escact"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"reviewconfirm"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mhidden[39m=[32m""[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mHow you reached them, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m"Fictional reviewer contact claim."[39m
+            [36m/>[39m
+          [36m</div>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"fill"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mhidden[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReview contact claim[0m
+          [36m</button>[39m
+          [36m<section[39m
+            [33maria-labelledby[39m=[32m"_r_0_-title"[39m
+          [36m>[39m
+            [36m<h3[39m
+              [33mid[39m=[32m"_r_0_-title"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [0mReview contact claim[0m
+            [36m</h3>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"contactreview"[39m
+            [36m>[39m
+              [36m<dt>[39m
+                [0mPerson[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mfictional-person[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mContact task[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0maaaaaaaa-0000-4000-8000-000000000001[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mOpened[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m2026-09-14T00:00:00Z[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mWhy they are unreached[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHigh need[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mNo[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice owner[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mfictional-owner[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice urgency[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0murgent[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHarm correction[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mNo[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice state[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mnotice_active[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mActing operator[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional Operator[0m
+                [0m · [0m
+                [0mfictional-operator[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mSeat[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional campus · Fictional Operator[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHow you reached them, in your words[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional reviewer contact claim.[0m
+              [36m</dd>[39m
+            [36m</dl>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"wnote"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mOne person comes off the last inch.[0m
+              [36m</b>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"wmeta"[39m
+              [36m>[39m
+                [0myour claim to have reached them — never a delivery the wire proved[0m
+              [36m</span>[39m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mBack to edit[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mCancel review[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"_r_0_-actor"[39m
+                [33maria-label[39m=[32m"Close this contact task"[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mClose this contact task[0m
+                [36m<small[39m
+                  [33mid[39m=[32m"_r_0_-actor"[39m
+                [36m>[39m
+                  [0mclosed by [0m
+                  [0mFictional Operator[0m
+                  [0m · reason required[0m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"refused"[39m
+            [33mrole[39m=[32m"status"[39m
+          [36m>[39m
+            [0mThe record is being reloaded.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × reviewer-two.test.tsx > does not call an impossible calendar timestamp an established closure: 2026-02-29T00:00:00Z 1022ms
+   → expected 'The record is being reloaded.' to contain 'outcome is unknown'
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"escact"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"reviewconfirm"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mhidden[39m=[32m""[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mHow you reached them, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m"Fictional reviewer contact claim."[39m
+            [36m/>[39m
+          [36m</div>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"fill"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mhidden[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReview contact claim[0m
+          [36m</button>[39m
+          [36m<section[39m
+            [33maria-labelledby[39m=[32m"_r_1_-title"[39m
+          [36m>[39m
+            [36m<h3[39m
+              [33mid[39m=[32m"_r_1_-title"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [0mReview contact claim[0m
+            [36m</h3>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"contactreview"[39m
+            [36m>[39m
+              [36m<dt>[39m
+                [0mPerson[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mfictional-person[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mContact task[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0maaaaaaaa-0000-4000-8000-000000000001[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mOpened[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m2026-09-14T00:00:00Z[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mWhy they are unreached[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHigh need[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mNo[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice owner[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mfictional-owner[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice urgency[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0murgent[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHarm correction[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mNo[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice state[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mnotice_active[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mActing operator[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional Operator[0m
+                [0m · [0m
+                [0mfictional-operator[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mSeat[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional campus · Fictional Operator[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHow you reached them, in your words[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional reviewer contact claim.[0m
+              [36m</dd>[39m
+            [36m</dl>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"wnote"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mOne person comes off the last inch.[0m
+              [36m</b>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"wmeta"[39m
+              [36m>[39m
+                [0myour claim to have reached them — never a delivery the wire proved[0m
+              [36m</span>[39m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mBack to edit[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mCancel review[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"_r_1_-actor"[39m
+                [33maria-label[39m=[32m"Close this contact task"[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mClose this contact task[0m
+                [36m<small[39m
+                  [33mid[39m=[32m"_r_1_-actor"[39m
+                [36m>[39m
+                  [0mclosed by [0m
+                  [0mFictional Operator[0m
+                  [0m · reason required[0m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"refused"[39m
+            [33mrole[39m=[32m"status"[39m
+          [36m>[39m
+            [0mThe record is being reloaded.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ✓ reviewer-two.test.tsx > a rejected cancelled preparation cannot clear the current preparation latch or provide a final button 16ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  reviewer-two.test.tsx > does not call an impossible calendar timestamp an established closure: 2026-02-30T00:00:00Z
+AssertionError: expected 'The record is being reloaded.' to contain 'outcome is unknown'
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"escact"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"reviewconfirm"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mhidden[39m=[32m""[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mHow you reached them, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m"Fictional reviewer contact claim."[39m
+            [36m/>[39m
+          [36m</div>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"fill"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mhidden[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReview contact claim[0m
+          [36m</button>[39m
+          [36m<section[39m
+            [33maria-labelledby[39m=[32m"_r_0_-title"[39m
+          [36m>[39m
+            [36m<h3[39m
+              [33mid[39m=[32m"_r_0_-title"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [0mReview contact claim[0m
+            [36m</h3>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"contactreview"[39m
+            [36m>[39m
+              [36m<dt>[39m
+                [0mPerson[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mfictional-person[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mContact task[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0maaaaaaaa-0000-4000-8000-000000000001[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mOpened[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m2026-09-14T00:00:00Z[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mWhy they are unreached[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHigh need[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mNo[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice owner[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mfictional-owner[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice urgency[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0murgent[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHarm correction[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mNo[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice state[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mnotice_active[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mActing operator[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional Operator[0m
+                [0m · [0m
+                [0mfictional-operator[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mSeat[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional campus · Fictional Operator[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHow you reached them, in your words[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional reviewer contact claim.[0m
+              [36m</dd>[39m
+            [36m</dl>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"wnote"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mOne person comes off the last inch.[0m
+              [36m</b>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"wmeta"[39m
+              [36m>[39m
+                [0myour claim to have reached them — never a delivery the wire proved[0m
+              [36m</span>[39m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mBack to edit[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mCancel review[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"_r_0_-actor"[39m
+                [33maria-label[39m=[32m"Close this contact task"[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mClose this contact task[0m
+                [36m<small[39m
+                  [33mid[39m=[32m"_r_0_-actor"[39m
+                [36m>[39m
+                  [0mclosed by [0m
+                  [0mFictional Operator[0m
+                  [0m · reason required[0m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"refused"[39m
+            [33mrole[39m=[32m"status"[39m
+          [36m>[39m
+            [0mThe record is being reloaded.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+Expected: "outcome is unknown"
+Received: "The record is being reloaded."
+
+ ❯ reviewer-two.test.tsx:28:68
+     26|   fireEvent.click(view.getByRole('button', { name: 'Review contact cla…
+     27|   fireEvent.click(await view.findByRole('button', { name: 'Close this …
+     28|   await waitFor(() => expect(view.getByRole('status').textContent).toC…
+       |                                                                    ^
+     29|   expect(completed).not.toHaveBeenCalled()
+     30| })
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  reviewer-two.test.tsx > does not call an impossible calendar timestamp an established closure: 2026-02-29T00:00:00Z
+AssertionError: expected 'The record is being reloaded.' to contain 'outcome is unknown'
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"escact"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"reviewconfirm"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mhidden[39m=[32m""[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+            [36m>[39m
+              [0mHow you reached them, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"walk-bbbbbbbb-0000-4000-8000-000000000001"[39m
+              [33mvalue[39m=[32m"Fictional reviewer contact claim."[39m
+            [36m/>[39m
+          [36m</div>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"fill"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mhidden[39m=[32m""[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mReview contact claim[0m
+          [36m</button>[39m
+          [36m<section[39m
+            [33maria-labelledby[39m=[32m"_r_1_-title"[39m
+          [36m>[39m
+            [36m<h3[39m
+              [33mid[39m=[32m"_r_1_-title"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [0mReview contact claim[0m
+            [36m</h3>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"contactreview"[39m
+            [36m>[39m
+              [36m<dt>[39m
+                [0mPerson[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mfictional-person[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mContact task[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mbbbbbbbb-0000-4000-8000-000000000001[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0maaaaaaaa-0000-4000-8000-000000000001[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mOpened[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m2026-09-14T00:00:00Z[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mWhy they are unreached[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHigh need[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mNo[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice owner[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mfictional-owner[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice urgency[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0murgent[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHarm correction[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mNo[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNotice state[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mnotice_active[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mActing operator[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional Operator[0m
+                [0m · [0m
+                [0mfictional-operator[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mSeat[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional campus · Fictional Operator[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHow you reached them, in your words[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mFictional reviewer contact claim.[0m
+              [36m</dd>[39m
+            [36m</dl>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"wnote"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0mOne person comes off the last inch.[0m
+              [36m</b>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"wmeta"[39m
+              [36m>[39m
+                [0myour claim to have reached them — never a delivery the wire proved[0m
+              [36m</span>[39m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mBack to edit[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ghost"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mCancel review[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"_r_1_-actor"[39m
+                [33maria-label[39m=[32m"Close this contact task"[39m
+                [33mclass[39m=[32m"fill"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mClose this contact task[0m
+                [36m<small[39m
+                  [33mid[39m=[32m"_r_1_-actor"[39m
+                [36m>[39m
+                  [0mclosed by [0m
+                  [0mFictional Operator[0m
+                  [0m · reason required[0m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"refused"[39m
+            [33mrole[39m=[32m"status"[39m
+          [36m>[39m
+            [0mThe record is being reloaded.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+Expected: "outcome is unknown"
+Received: "The record is being reloaded."
+
+ ❯ reviewer-two.test.tsx:28:68
+     26|   fireEvent.click(view.getByRole('button', { name: 'Review contact cla…
+     27|   fireEvent.click(await view.findByRole('button', { name: 'Close this …
+     28|   await waitFor(() => expect(view.getByRole('status').textContent).toC…
+       |                                                                    ^
+     29|   expect(completed).not.toHaveBeenCalled()
+     30| })
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  18:49:48
+   Duration  2.95s (transform 60ms, setup 0ms, import 152ms, tests 2.15s, environment 540ms)
+

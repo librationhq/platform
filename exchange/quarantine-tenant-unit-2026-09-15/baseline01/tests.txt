@@ -1,0 +1,20 @@
+test_preparation_and_verified_admission_use_one_owned_backend (packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_preparation_and_verified_admission_use_one_owned_backend) ... FAIL
+
+======================================================================
+FAIL: test_preparation_and_verified_admission_use_one_owned_backend (packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_preparation_and_verified_admission_use_one_owned_backend)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-tenant-unit-2026-09-15/files/packages/spine/tests/test_quarantine_transactions.py", line 78, in test_preparation_and_verified_admission_use_one_owned_backend
+    fixture.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned(self)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_quarantine_review.py", line 110, in test_admitted_result_is_exact_and_private_receipt_is_not_returned
+    review=self.prepared(qid);r=self.final(qid,review);self.assertEqual(r.status_code,200,r.text)
+           ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_quarantine_review.py", line 77, in prepared
+    r=self.prepare(qid,reason);self.assertEqual(r.status_code,200,r.text);return r.json()
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 409 != 200 : {"detail":"This caller does not own an active transaction for the requested tenant."}
+
+----------------------------------------------------------------------
+Ran 1 test in 15.588s
+
+FAILED (failures=1)

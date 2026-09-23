@@ -1,0 +1,40 @@
+{
+  "scope": "Preserved candidate02 per-card relationship correction; source-only, not runtime manifest",
+  "predecessor_manifest": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/SOURCE-BINDINGS.json",
+    "sha256": "f0445358da1826c1cd005bf0f466318b6410fdd4c1b407274b332c8ba0ee2912"
+  },
+  "preserved_predecessor_bindings_verified": {
+    "inputs": 35,
+    "artifacts": 13,
+    "all_hashes_equal": true
+  },
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate02/case_access.py",
+      "sha256": "4060b92c01a78908dab8fde137e55ddb76f13e934d35572c17c83d516122983a"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate02/case_access.patch",
+      "sha256": "55298f3a07c91894bef58cdeed5ce30323fb60bedad8ceca3afe7183b9b43064"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate02/CORRECTION.md",
+      "sha256": "6fb92e955842a7792d8be0827299cdb9362fe0d2903bfac6c1b6685227559fb0"
+    }
+  ],
+  "selection_override": {
+    "appeal_case_access": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate02/case_access.py"
+  },
+  "unchanged_selection": "All other aliases, schema and five captured adapters remain exactly as bound by the predecessor manifest.",
+  "static_checks": {
+    "ast_parsed": true,
+    "all_module_code_outside_source_set_ast_equal": true
+  },
+  "verification_limits": {
+    "target_imports_executed": false,
+    "sql_executed_by_maker": false,
+    "tests_executed_by_maker": false,
+    "runtime_qualification": false
+  }
+}

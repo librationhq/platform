@@ -1,0 +1,1427 @@
+# §5.0 step (4) — the flood damper. The step the slice-close adversarial
+# pass found ABSENT from the code and from every docket, whose named
+# consequence is SEC-5: unbounded `unverified` intake × per-tripwire
+# handoff-with-human-confirmation is a **denial-of-service on the campus
+# safety desk**.
+#
+# THREE LAWS SHAPE THIS DESIGN, and each one forecloses an easier option:
+#
+# 1. "no person-attached limit exists in v1 by structure, because any
+#    such limit is a judgment and its machinery is not yet built" (§5.0,
+#    §18's examples table). So the limiter keys on
+#    **tenant × channel × tier × window** and NEVER on identity, IP, or
+#    any per-person counter. The obvious rate-limiter — per-sender — is
+#    the one the law forbids.
+#
+# 2. "overflow visibly queued and never dropped" + "no report is ever
+#    silently lost — a dropped intake is a P1 incident by definition."
+#    So the limiter is **admission control INTO the queue, never a
+#    rejection**. Nothing here refuses, and nothing here raises on
+#    volume. The fast path is protected; the report still lands.
+#
+# 3. "the overflow queue orders tripwire-lexicon and LEP/low-confidence-
+#    language candidates first" (W5-P2) — because §5.1's LEP triage
+#    floor is POST-intake, so without this an unverified LEP report
+#    starves at the intake layer beneath the very floor built for it.
+#
+# NO NEW STATE: the window count is DERIVED from the store's own recent
+# history (reports + still-queued overflow). A counter table would be a
+# second source of truth that could disagree with the record.
+#
+# SCOPE, DECLARED HONESTLY — the law has FIVE legs, and one of them is
+# NOT closed here:
+#
+#   **SEC-5 REMAINS OPEN.** The law's rate-limit clause names two
+#   targets: `unverified` intake AND **safety-desk handoff issuance**.
+#   Only the first is damped here. The §5.8 handoff is unbuilt, so it
+#   cannot be limited yet — but SEC-5's actual mechanism is
+#   *per-tripwire handoff-with-human-confirmation*, and leg 5's priority
+#   ordering CONCENTRATES that attack: a flood seeded with emergency
+#   words drains first and becomes handoffs first. So this commit damps
+#   the volume and re-points the residue; it does not close SEC-5.
+#   Closing it is the §5.8 slice's obligation, recorded in the ledger.
+#
+# THE GROWTH CONDITION, NAMED (door R3): the backlog clears only while
+# arrivals stay UNDER the cap. Above it the queue grows without bound
+# and the surface's "it will be picked up" stops being true — that
+# threshold is precisely what leg 4's Registry-seeded alarm exists to
+# catch, and `overflow_age_seconds` is the reading it will use. Until
+# the founder ratifies the number, the age is observable and the
+# condition is written down; it is not pretended away.
+#
+# ponytail: `drain_overflow(limit=N)` is uncapped by the window on
+# purpose — a future STANDING worker must impose its own rate, or it
+# re-opens the desk-side flood this cap exists to damp. Docketed with
+# the worker.
+#
+# The remaining out-of-scope legs (this lands legs 2a, 3 and 5):
+# the content-keyed near-duplicate throttle (leg 1) needs a short-clock
+# key store keyed BEFORE a report exists — `intake_meta.report_meta` is
+# keyed by report_id and cannot serve it — so it needs **migration
+# 0009** (0008 is the read-path indexes) and lands as its own
+# door-sized commit inside G-13. The queue-age ALARM (leg 4) needs a
+# founder-ratified Registry seed and a pager wire; the wire exists
+# since 2026-08-28 (the page lane, `paging.py`) but this alarm is not
+# among its ruled triggers, and the SEED is still his — parked as Q-6
+# with ranked recommendations, and `overflow_age_seconds` here makes
+# the age observable, which is the half that can be honest without his
+# number. Both are recorded in the ledger, not silently deferred.
+import hashlib
+import json
+import re
+import unicodedata
+from datetime import datetime
+
+import psycopg
+
+from packages.spine.intake.intake import PRIORITY_ORDER, intake_report
+from packages.spine.intake.tripwire import tripwire_hit
+from packages.spine.reasons import has_visible_character
+from packages.spine.tenancy import assert_session_tenant
+
+# Registry seeds — founder-ratifiable values, named here so his number
+# replaces a constant rather than a design.
+ADMISSION = {
+    "unverified_per_window": 20,
+    "window_seconds": 60,
+}
+
+# The law's claim order (W5-P2), DECLARED — never passed as a query
+# parameter again. It appears in three places that must agree: here,
+# inline in `_CLAIM_SQL` below, and in 0008's index expression. All
+# three are pinned together by `test_claim_order_matches_the_law`,
+# because the repo already learned this lesson one migration over —
+# 0003's CHECK lists are pinned to the statespec enums with the comment
+# "hand-verified once is free to drift silently; this is not."
+
+# Registry seeds for the CONTENT-KEYED throttle (§5.0 step 4's first
+# clause) — founder-ratifiable, named so his number replaces a constant
+# rather than a design, exactly as ADMISSION is.
+BURST = {
+    # The 1st report IS the report; the 2nd is CORROBORATION; the 3rd
+    # and beyond are a burst. Deliberately generous at the low end:
+    # collapsing a second independent witness is the expensive mistake,
+    # and queueing is cheap.
+    "identical_tolerance": 2,
+    # "expires with the burst" (§18) — every hit pushes this out, so the
+    # key lives exactly as long as the burst continues and no longer.
+    "window_seconds": 60,
+}
+
+_PUNCT_EDGE = re.compile(r"^\W+|\W+$", re.UNICODE)
+_SPACE = re.compile(r"\s+")
+
+
+def _ignorable(c: str) -> bool:
+    """Carries no meaning a reader could see: format chars and the
+    variation selectors. NEVER a nonspacing mark — in Thai, Devanagari,
+    Hebrew and Arabic those ARE the word."""
+    o = ord(c)
+    return (unicodedata.category(c) == "Cf"
+            or 0xFE00 <= o <= 0xFE0F or 0xE0100 <= o <= 0xE01EF)
+
+# How many queued submissions a single arrival may carry forward.
+_DRAIN_BATCH = 3
+
+# Retry/backoff classes for the standing worker. This is NOT a poison
+# classifier: SQL permissions, schema/programming faults and unknown errors
+# can also say nothing about the input. The drain quarantines only an explicit
+# InvalidIntakePayload raised by its input validator; all other failures escape
+# the transaction with the queued source intact. The worker still retries these
+# known world failures and lets other faults remain loud to its supervisor.
+WORLD = (psycopg.OperationalError, psycopg.InternalError,
+          psycopg.InterfaceError, OSError, MemoryError)
+
+# A model-free floor heuristic — NOT language identification. §5.1's LEP
+# handling is post-intake and model-fed; this only decides QUEUE ORDER.
+# BOTH its error directions are named honestly, because the earlier
+# comment claimed only one (door F7):
+#   · terse English ("Broken window third floor east wing") trips the
+#     ratio and is drained EARLY — harmless to that reporter, but it
+#     dilutes the lane, so the ratio stays deliberately low;
+#   · a SHORT unaccented non-English report ("La puerta no cierra")
+#     falls under the word floor and is drained as `normal` — a real
+#     miss, in the starvation class this leg exists to prevent. The
+#     floor is 6 words because below that a stopword ratio is noise,
+#     not signal. Closing that gap needs the content-key store (leg 1)
+#     or the model (§5.1), and it is docketed, not pretended away.
+_COMMON_EN = {
+    "the", "a", "an", "is", "in", "on", "and", "to", "of", "it",
+    "there", "not", "at", "my", "we", "for", "with", "this", "that",
+    "has", "was", "are", "be", "from", "by", "about", "out", "up",
+    "if", "can", "will", "please", "help", "i", "he", "she", "they",
+    "you", "were", "been", "near", "under", "over", "into",
+}
+
+
+# Door F7: an iOS smart apostrophe, an em dash or an emoji is NOT
+# language evidence, and flooding the LEP lane with ordinary
+# mobile-typed English dilutes the very floor W5-P2 built. Normalise
+# those away first — but NEVER fold accents (tripwire._fold does, which
+# is why it cannot be reused here): the accent IS the signal.
+_TYPOGRAPHIC = str.maketrans({
+    "\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"',
+    "\u2014": "-", "\u2013": "-", "\u2026": "...",
+})
+
+
+# **THIS FUNCTION'S ANSWER DEPENDS ON WHICH UNICODE TABLE THE
+# INTERPRETER SHIPS, AND THE TREE RUNS TWO OF THEM** (⟢ 2026-08-30, the
+# unicode-pin door's closing finding — an OPEN hole, disclosed here
+# rather than in a report, and NOT cured; see the ruling at the end).
+#
+# `unicodedata.category` is the Unicode Consortium's table, shipped with
+# CPython. `ai-code-gates.yml` pins python-version 3.12, which ships
+# **unidata 15.0.0**; the local gate runs 3.14, which ships **16.0.0**.
+#
+# **THIS IS NOT A PRODUCTION INCIDENT FOR THIS FUNCTION, AND SAYING SO
+# ACCURATELY MATTERS MORE THAN MAKING IT SOUND URGENT.** `Dockerfile`'s
+# runtime stage — the last `FROM`, the one carrying the `uvicorn` CMD —
+# is `FROM python:3.14-slim`, so on THIS leg the SHIPPING interpreter
+# is on 16.0.0 and already has the behaviour door F7 intended. CI is
+# the only environment on 15.0.0.
+#
+# **THAT SENTENCE IS TRUE OF `_script_evidence` AND WAS ONCE READ AS A
+# REASSURANCE ABOUT THE WHOLE INTAKE PATH** (⟢ same night, the
+# unicode-table door's B1). It is not one. `tripwire._PATTERN`'s `\b`
+# leg — the first branch of `priority_of` below, and the emergency
+# lane — runs the OTHER WAY: there PRODUCTION is the interpreter that
+# misses, for 5,026 code points, and CI cannot see it. Read the sweep
+# lower in this block before taking any sentence here as a statement
+# about the lane rather than about this function.
+#
+# **What the divergence below convicts is the
+# DECLARED SUPPORT FLOOR**: `packages/spine/pyproject.toml` promises
+# `requires-python = ">=3.12"`, and this function does not keep that
+# promise. Whether CI and the floor rise to 3.14 or the code must
+# genuinely support 3.12 is a FORK for the founder; `ai-code-gates.yml`
+# is sealed and `requires-python` is a published promise, so neither is
+# edited from here.
+#
+# Driven on both, over all 1,114,112 code points, through this function:
+#
+#     _script_evidence(c) is TRUE for  1,106,017 code points at 15.0.0
+#                                      1,105,273 code points at 16.0.0
+#     difference: 744, ALL in one direction (TRUE at 15.0.0, FALSE at
+#     16.0.0). Their category at 16.0.0: So 742 · Sm 2. Their category
+#     at 15.0.0: Cn 744 — every one UNASSIGNED. First few: U+2427-2429
+#     (SYMBOL FOR DELETE …), U+2FFC-2FFE (IDEOGRAPHIC DESCRIPTION …).
+#
+# An unassigned code point cannot be recognised as a symbol, so it is
+# not stripped, so `ord(c) > 0x24F` reads it as script evidence. That
+# runs through `_looks_lep_or_low_confidence` into `priority_of`:
+# **`priority_of("… " + c)` returns `normal` on 16.0.0 and
+# `lep_low_confidence` on 15.0.0 for all 744 of them.** A member's
+# report lands in a different lane depending on which Python ran the
+# intake, and nothing in this tree reds. `test_damper`'s
+# `test_the_LANE_A_REPORT_LANDS_IN_MOVES_WITH_THE_UNICODE_TABLE` is the
+# witness; it derives the comparison from `unicodedata.ucd_3_2_0`, the
+# frozen second table every CPython carries, so it runs identically on
+# both interpreters instead of being green on one and unrun on the other.
+#
+# **THE DIRECTION CONVICTS IT AGAINST DOOR F7's OWN INTENT** stated
+# above: an emoji "is NOT language evidence, and flooding the LEP lane
+# with ordinary mobile-typed English dilutes the very floor W5-P2
+# built." On CI's older table those 744 symbols do exactly that
+# dilution. **16.0.0's behaviour is the intended one; CI runs the other.**
+#
+# **THE RULING, AND WHY NOTHING WAS CHANGED HERE.** The obvious cure —
+# strip `Cn` alongside `S`, on the ground that an unassigned code point
+# is not language evidence either — was driven on both tables and it is
+# REFUSED, on two counts:
+#
+#   1. It moves **819,533** verdicts on 16.0.0, the blessed table. That
+#      is a policy change about what an unassigned code point MEANS to
+#      the LEP floor, and that ruling is the founder's.
+#   2. **It makes the defect worse at the very thing it targets.**
+#      Cross-table divergence, measured bare-character over the whole
+#      plane: current `strip S` **744** · `strip S + Cn` **5,068** ·
+#      `strip nothing` **0** (but that moves 8,487 verdicts on 16.0.0
+#      and undoes door F7 outright) · `allowlist letters+marks` **4,936**
+#      — where "letters+marks" is stated exactly, because it was once
+#      only a label: KEEP `c` iff `c.isalpha() or combining(c)`, drop
+#      everything else, then the same `combining or ord > 0x24F` test.
+#      That definition gives TRUE for 141,760 at 16.0.0 and 136,824 at
+#      15.0.0; **141,760 − 136,824 = 4,936.**
+#      The reason is that 4,924 code points became LETTERS across the
+#      same bump and were `Cn` on the older table too; stripping `Cn`
+#      silences those as well, and there are 6.6x more of them.
+#
+# **AND NO MEMORYLESS CURE WAS FOUND THAT CONVERGES THE OLDER TABLE
+# ONTO THE NEWER ONE — which is a smaller claim than "none exists", and
+# the smaller one is the one that was driven.** At 15.0.0 the 744 are
+# property-indistinguishable from the overwhelming majority of
+# unassigned code points, so any rule that catches them catches all
+# `Cn`; only a hardcoded list of 744 could do
+# better, and that is memory whose staleness is silent — the exact
+# species struck out of `corpus_harness.py` the same night. The class is
+# closed by ONE table running everywhere, not by a predicate here.
+#
+# **THIS PARAGRAPH ONCE SAID "DRIVEN, NOT ARGUED" AND THE ENUMERATION
+# IT DESCRIBED HAD NOT BEEN RUN** (⟢ same night, the unicode-table
+# door's M1). It claimed the 744 *"collapse into exactly ONE
+# property-class … shared with the other 824,601 unassigned code
+# points."* Run — a 42-slot vector over all 825,345 `Cn` at 15.0.0:
+# category, combining, bidirectional, east_asian_width, mirrored,
+# decomposition, name-exists, numeric/digit/decimal, the nine
+# `str.is*`, `isidentifier`, `isascii`, `swapcase`, whether each of
+# lower/upper/casefold/NFC/NFD/NFKC/NFKD is identity, the four
+# `is_normalized` forms, and the nine `ucd_3_2_0` predicates:
+#
+#     distinct property-classes among ALL 825,345 `Cn`: **TWO**
+#        764,241  first U+0378   |   61,104  first U+FA6E
+#     what separates them: **east_asian_width** ('N' vs 'W') — and its
+#        `ucd_3_2_0` twin. A predicate THIS FILE'S OWN LIST NAMES.
+#     the 744: all 744 in the U+0378 class, 0 in the other.
+#     **THE CLASS MINUS THE 744 = 763,497**, not 824,601. That figure
+#        was `825,345 − 744`, i.e. ALL other `Cn` — which is not the
+#        same thing as THE CLASS.
+#
+# **THE CONCLUSION SURVIVES AND THE SENTENCE DID NOT.** `east_asian_width`
+# isolates nothing here — it splits `Cn` into two blocks, and the 744
+# sit inside the larger one with 763,497 companions — so no memoryless
+# rule separates them and the refusal above is untouched. But an
+# enumeration is only a proof once it is run, and this one was written
+# as though it had been. It is an exhaustive negative, printed unhedged,
+# in the paragraph carrying this file's central refusal, and offered as
+# the part a reader would not re-derive. The round that wrote it had
+# retracted one exhaustive negative in another file the same night.
+#
+# **AND RUNNING IT COST A SECOND SENTENCE, IN A THIRD FILE.**
+# `test_damper`'s witness said the 4,924 newly-lettered code points
+# "are indistinguishable from the 744 there by any property
+# `unicodedata` or `str` exposes." At 15.0.0 the 744 are `eaw 'N'`
+# 744 / `'W'` 0, and the 4,924 are `'N'` 4,302 / **`'W'` 622** — so the
+# same predicate separates 622 of them. **The cost argument survives on
+# the 4,302 that it does not separate**, still 5.8x the 744 and still
+# silenced by any `Cn` strip. Corrected in that file, with the drive.
+#
+# **THE REST OF THE INTAKE PATH — AND THE FIRST SWEEP THAT PRODUCED
+# THIS LIST WAS THE WRONG SHAPE** (⟢ same night, the unicode-table
+# door's B1). It read *"SWEPT RATHER THAN ASSUMED — TWO CLEAN, TWO
+# NOT"*, over a list of five. **It asked which FUNCTIONS call
+# `unicodedata`. The question it needed was which EXPRESSIONS read the
+# table** — and `\b` is not a `unicodedata` call, so no sweep shaped
+# like a grep for the module's name could reach it. It missed a leg in
+# the emergency lane, in a file it had open in the same minute, whose
+# divergence is the very number it printed two functions below.
+#
+# **RE-SWEPT BY PREDICATE.** AST walk over every `str`/`bytes` literal
+# under `packages/spine/` outside `tests/`, matching the regex classes
+# that read this table (`\b \B \w \W \s \S \d \D`) — **10 literals in 4
+# files**. In a `bytes` pattern each is ASCII-only and table-independent;
+# in a `str` pattern each is not:
+#
+#     pii.py x4 (`rb"…"`)                    bytes  — table-INDEPENDENT
+#     proof/tsa.py `r"\s*[0-9a-fA-F]{4} - "`  str   — MEASURED, clean
+#     damper.py `_SPACE = r"\s+"`             str   — MEASURED, clean
+#     damper.py `_PUNCT_EDGE = r"^\W+|\W+$"`  str   — DIVERGES, 5,004
+#     tripwire.py `_PATTERN`'s `\b` x3        str   — DIVERGES, 5,026
+#
+#   `\s` is **29 code points on BOTH tables, sha-identical over the
+#   sorted set** — so the two `\s` legs are clean by measurement, not by
+#   assumption. `\w` is 142,940 at 16.0.0 against 137,936 at 15.0.0:
+#   **the 5,004.** `\d` is 760 against 680: the 80 newly-`Nd` inside it.
+#
+# **THE LIST, CORRECTED — EIGHT LEGS: THREE CLEAN, FOUR NOT, ONE
+# CONTINGENT.** The old header said *"TWO CLEAN, TWO NOT"* over a list
+# of five and the arithmetic never closed. Six bullets follow and two of
+# them carry two legs each; every leg is counted into exactly one of the
+# three words, so 3 + 4 + 1 = 8 and this header closes.
+#
+#   · `_ignorable` is table-INVARIANT across these two: **426** code
+#     points on both. Clean. (The 426 is the WHOLE function, not the
+#     `category(c) == "Cf"` leg the old parenthetical named — `Cf` is
+#     170 on both tables, and the other 256 are the variation selectors
+#     at U+FE00-FE0F and U+E0100-E01EF. One third of a definition was
+#     standing in for all of it.)
+#   · `_SPACE` and `proof/tsa.py`'s hexdump matcher read `\s`.
+#     **Clean, measured: 29 on both.**
+#   · **`tripwire_hit` HAS IT TWICE, AND ITS STAKES ARE THE HIGHEST HERE
+#     — it is the FIRST branch of `priority_of` below.**
+#     (a) `tripwire._fold` diverges for 95 code points; decorating a
+#     keyword from the INSIDE, **372 of 384 (term, mark) pairs evade at
+#     15.0.0 and 0 of 384 at 16.0.0** — and that 372 is a FLOOR of the
+#     probe sentence, 378 under another carrier.
+#     (b) **`_PATTERN`'s `\b`, WHICH THIS LIST ONCE MISSED, AND WHICH
+#     RUNS THE OTHER WAY: 330 of 384 evade at 16.0.0 — the interpreter
+#     that SHIPS — and 0 of 384 at 15.0.0**, all 330 landing in
+#     `lep_low_confidence`. Whole plane, 5,026. Both disclosed at
+#     `tripwire.py`, above `_fold` and above `_PATTERN` respectively.
+#   · `combining()` itself moved for 12 code points, all at U+0897 or
+#     above, every one masked by the `ord(c) > 0x24F` test beside it —
+#     so that masking is contingent, not structural.
+#   · **`content_key` BELOW HAS THE SAME DEFECT AND ITS OUTPUT IS
+#     PERSISTED.** See the note on that function: **5,030** code points
+#     produce a different digest on the two tables — of which 5,004 are
+#     that same `\w` class, the identical set, reached through `\W`.
+#   · **`reasons.has_visible_character` has it too, with the widest
+#     blast radius here**: it reads `str.isprintable()`, False for
+#     unassigned and True for an assigned symbol — TRUE for 154,809
+#     code points at 16.0.0 against 148,997 at 15.0.0, a **5,812**-code-
+#     point divergence, all in one direction. It gates `_validate` here
+#     and the rest of the tree: `has_visible_character(` appears **63**
+#     times outside its own `def`, **58** of them outside `tests/`,
+#     including `api/oidc`'s subject check
+#     (`if not isinstance(subject, str) or not has_visible_character(subject)`).
+#     The earlier note said *"~60 call sites"*, which was a true
+#     approximation of a countable thing. Named, measured, NOT cured
+#     here: different file, separable ruling.
+#
+# **WHAT THIS SWEEP STILL DOES NOT COVER**, said rather than implied:
+# it is a sweep of REGEX word classes. `locale`, `str.format`,
+# `encode('idna')`, collation and every other library that reads the
+# same table without naming it are outside it. The predicate list is
+# the right shape; this instance of it is not yet exhaustive.
+def _script_evidence(text: str) -> bool:
+    t = text.translate(_TYPOGRAPHIC)
+    t = "".join(c for c in t
+                if not unicodedata.category(c).startswith("S"))
+    return any(unicodedata.combining(c) or ord(c) > 0x24F
+               for c in unicodedata.normalize("NFD", t))
+
+
+def _looks_lep_or_low_confidence(text: str) -> bool:
+    if _script_evidence(text):
+        return True  # non-Latin-1 script or genuinely accented text
+    words = [w.strip(".,;:!?¿¡\"'").lower() for w in text.split()]
+    if not words:
+        return True
+    # A short sentence carries too few function words to judge: "An
+    # ordinary report about a door" is plain English with one hit. Below
+    # the floor, only script evidence decides — guessing from ratio here
+    # would mis-order the queue on sentence length, which is not a
+    # language signal at all.
+    if len(words) < 6:
+        return False
+    hits = sum(1 for w in words if w in _COMMON_EN)
+    return (hits / len(words)) < 0.15
+
+
+def priority_of(content_text: str) -> str:
+    """The lane a body belongs in, under TODAY's lexicon.
+
+    PUBLIC since C4-3, and for `headroom`'s own reason: the quarantine
+    read (`console/quarantine_read.py`) must show an operator which lane a
+    DESTROYED report was in, and a second copy of this rule on the console
+    would be a second answer to "is this an emergency" — the one question
+    on that surface that decides whether a human acts.
+    """
+    if tripwire_hit(content_text):
+        return "tripwire_lexicon"
+    if _looks_lep_or_low_confidence(content_text):
+        return "lep_low_confidence"
+    return "normal"
+
+
+ALLOWED_CHANNELS = {
+    "member_web", "operator_console", "coordinator_relay", "campus_email",
+    "outage_page", "perception_self_report",
+    # Card 2 (the founder's channel pivot, 2026-08-05): SMS is a
+    # REPORTING channel by his ruling — 0078 widened the schema CHECK by
+    # exactly this word.
+    "member_sms",
+}
+_ALLOWED_TIERS = {
+    "authenticated_member", "operator", "coordinator_relay",
+    "email_domain_verified", "unverified",
+}
+
+
+class InvalidIntakePayload(ValueError):
+    """An explicit intake input-contract failure, never an engine error."""
+
+
+def _validate(*, source_channel: str, verification_tier: str,
+              content_text, provenance, occurred_at=None, reporter_ref=None) -> None:
+    if not isinstance(source_channel, str) or source_channel not in ALLOWED_CHANNELS:
+        raise InvalidIntakePayload(f"unknown source_channel {source_channel!r}")
+    if not isinstance(verification_tier, str) or verification_tier not in _ALLOWED_TIERS:
+        raise InvalidIntakePayload(f"unknown verification_tier {verification_tier!r}")
+    if reporter_ref is not None and not isinstance(reporter_ref, str):
+        raise InvalidIntakePayload("reporter_ref must be a string or None")
+    # Refused BY DESIGN rather than by accident: without this, a null
+    # body reached an AttributeError deep inside the priority
+    # computation, after the lock and after the drain.
+    if not isinstance(content_text, str) \
+            or not has_visible_character(content_text):
+        raise InvalidIntakePayload("content_text must be a non-empty string")
+    # Door R4-B: entry validated 3 of the 5 fields it persists, so a bad
+    # provenance was accepted and the reporter was told "queued — it
+    # will be picked up" when it silently never would be. Refuse it
+    # while the reporter is still there to be told.
+    if not isinstance(provenance, dict):
+        raise InvalidIntakePayload("provenance must be an object (§5.0)")
+    for leg in ("source", "chain"):
+        if leg not in provenance:
+            raise InvalidIntakePayload(
+                f"provenance must carry {{source, chain, time}} — "
+                f"missing {leg!r} (§5.0)")
+    # Door R5-B: R4-B named provenance AND occurred_at; I moved only
+    # one, so a bad timestamp still enqueued and the reporter was told
+    # "queued" for something that would only ever dead-letter.
+    if occurred_at is not None:
+        if isinstance(occurred_at, str):
+            try:
+                datetime.fromisoformat(occurred_at)
+            except ValueError:
+                raise InvalidIntakePayload(
+                    "occurred_at must be an ISO-8601 timestamp") from None
+        elif not isinstance(occurred_at, datetime):
+            raise InvalidIntakePayload("occurred_at must be a timestamp or None")
+
+
+def _queued_report_fields(payload) -> dict:
+    """Validate stored input with the same rules as a new submission.
+
+    Keep the original JSON untouched for a truthful quarantine record. Only
+    the arguments sent to the existing performer normalize the timestamp.
+    """
+    if not isinstance(payload, dict):
+        raise InvalidIntakePayload("queued payload must be an object")
+    required = ("source_channel", "verification_tier", "content_text", "provenance")
+    for field in required:
+        if field not in payload:
+            raise InvalidIntakePayload(f"queued payload is missing {field!r}")
+    fields = {field: payload[field] for field in required}
+    fields["reporter_ref"] = payload.get("reporter_ref")
+    fields["occurred_at"] = payload.get("occurred_at")
+    _validate(**fields)
+    # Entry already makes Python's accepted ISO dialect a datetime before SQL.
+    # Apply that same normalization to legacy queued strings, without altering
+    # their preserved source payload or admitting a second timestamp dialect.
+    if isinstance(fields["occurred_at"], str):
+        fields["occurred_at"] = datetime.fromisoformat(fields["occurred_at"])
+    return fields
+
+
+# THE TWO HOT STATEMENTS, as constants — because a plan test that
+# explains a COPY of the query proves nothing about the query. These are
+# the statements the damper issues on the arrival path, and
+# `test_admission_count_is_indexed_at_flood_scale` /
+# `test_drain_claim_is_indexed_at_flood_scale` EXPLAIN these exact
+# strings. Change one and the plan test moves with it by construction.
+_ADMISSION_COUNT_SQL = (
+    "SELECT count(*) FROM spine.reports "
+    "WHERE tenant_id = %s AND source_channel = %s "
+    "AND verification_tier = 'unverified' "
+    "AND received_at > now() - make_interval(secs => %s)")
+
+# The claim reads the queue in the LAW's order — tripwire-lexicon, then
+# LEP/low-confidence, then normal (W5-P2). That order is not the text
+# collation's, so it is carried by `array_position`.
+#
+# THE LIST IS WRITTEN HERE, INLINE, AND NOT BOUND AS A PARAMETER — and
+# that is the whole design, not a formatting choice. It is a constant of
+# the LAW, never caller input, so nothing is gained by binding it and
+# one large thing is lost: no index can serve an ORDER BY on a function
+# of a bound parameter, and the plan stayed a full scan plus a sort of
+# the tenant's entire queue, per row claimed, on the arrival path. Bound
+# it and 0010's `intake_overflow_claim_by_channel` silently stops
+# being used.
+#
+# The alternative — moving the order into an ENUM so the ORDER BY could
+# be two plain columns — was written and REFUSED at the door, on the
+# ground that matters more than the plan: with the order in the TYPE, an
+# old schema under new code sorts alphabetically, which puts the
+# EMERGENCY LAST, silently, while every call returns success. With the
+# order in the STATEMENT, a schema skew can only make this claim SLOW.
+# Never trade a loud failure for a quiet one to buy a prettier query.
+#
+# AND IT IS SCOPED TO ONE CHANNEL (0010). The cap is
+# `tenant × channel × tier × window`; a claim scoped only to `tenant`
+# forced every caller to decide a PER-CHANNEL budget for rows it could
+# not aim, which admits exactly two moves and both are defects — guess
+# high and the cap multiplies, guess low and a channel at its cap
+# freezes every other channel's queue. Nine cures oscillated between
+# those horns before the axis was fixed here instead.
+_CLAIM_SQL = (
+    "SELECT overflow_id, payload, priority, enqueued_at "
+    "FROM spine.intake_overflow "
+    "WHERE tenant_id = %s AND source_channel = %s "
+    "AND (not_before IS NULL OR not_before <= now()) "
+    "ORDER BY array_position("
+    "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
+    "priority), enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED")
+
+
+# The backlog read, BOUNDED (door P2-1). The first version of this
+# counted the tenant's whole queue and the migration excused it as an
+# unfixable O(queue) ceiling — "a counter table would be a second source
+# of truth". That was a false dichotomy: the damper never needs the
+# COUNT, only the predicate `landed + queued >= cap`, so counting past
+# `cap` buys nothing. Capping the count at `cap` is DECISION-IDENTICAL,
+# provably: if queued >= cap then landed + cap >= cap holds for every
+# landed >= 0, exactly as landed + queued >= cap does; and if
+# queued < cap the two are the same number. `queued` is used in that
+# comparison and nowhere else — `headroom` reads only `landed`.
+#
+# It mattered because `window_counts` runs TWICE per submission, so
+# unbounded it made the defence's own work Θ(arrivals × queue) — growing
+# quadratically in the flood, which is the disqualifying property this
+# whole slice exists to remove.
+_BACKLOG_COUNT_SQL = (
+    "SELECT count(*) FROM ("
+    "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s LIMIT %s) q")
+
+
+def window_counts(conn, *, tenant_id: str,
+                   source_channel: str) -> tuple[int, int]:
+    """(landed_in_window, queued_backlog_bounded_at_cap).
+
+    Returned SEPARATELY, and that separation is load-bearing (door
+    R2-1): the backlog is pressure for the ADMISSION decision, but it
+    must never gate the DRAIN, or a queue at or past the cap can never
+    empty and one flood bricks member intake forever.
+
+    The backlog reading SATURATES at `cap` — see `_BACKLOG_COUNT_SQL`.
+    It is a pressure signal, not a census. Said exactly (door F5): after
+    the saturation NOTHING here reads the queue's true SIZE, and
+    `overflow_age_seconds` does not either — it reads the queue's AGE,
+    which is the quantity leg 4's alarm watches. That is defensible
+    (every row is visibly in the table; nothing is lost) but it is not
+    the same quantity, and the two must not be spoken of as one.
+    """
+    secs = ADMISSION["window_seconds"]
+    cap = ADMISSION["unverified_per_window"]
+    with conn.cursor() as cur:
+        cur.execute(_ADMISSION_COUNT_SQL, (tenant_id, source_channel, secs))
+        landed = cur.fetchone()[0]
+        # NO age filter (door F1): an old backlog is still load. With
+        # a window filter here, an unbounded queue stopped registering
+        # after 60s and the door reopened at full rate while the queue
+        # grew forever.
+        cur.execute(_BACKLOG_COUNT_SQL, (tenant_id, cap))
+        queued = cur.fetchone()[0]
+    return landed, queued
+
+
+def content_key(text: str) -> bytes:
+    """A stable digest of the NORMALISED report body.
+
+    Not a person-key and not a re-identifier: derived from the words
+    alone, living behind the sequestration wall on a short clock. See
+    0011's header for why it carries no salt.
+
+    HOW NEAR IS "NEAR": not very, and the law knows it. This collapses
+    THE SAME REPORT arriving repeatedly — not two people describing one
+    event in their own words. That is not a gap being smuggled past;
+    §5.0 step 4 names the evasion and its answer in one breath —
+    "varied-content reports evade the content-keyed throttle" — which is
+    precisely why the structural rate limit exists alongside it. This
+    clause is the cheap first line; the cap is the backstop.
+    """
+    # **THIS DIGEST MOVES WITH THE UNICODE TABLE, AND UNLIKE THE LANE
+    # ABOVE IT IS WRITTEN TO THE DATABASE** (⟢ 2026-08-30, the
+    # unicode-pin door's closing finding, swept here; OPEN, not cured —
+    # the ruling is in the block above `_script_evidence`). Driven on
+    # both tables this repo runs, appending each of the 1,114,112 code
+    # points to one body: **5,030 produce a different key at 15.0.0
+    # (CI's pinned 3.12) than at 16.0.0 (the local gate's 3.14)**, and
+    # the divergence runs through TWO channels, not one:
+    #   · `_PUNCT_EDGE`'s `\W` class, which is `str`'s word-character
+    #     table: **5,004** code points change class between the two. An
+    #     unassigned trailing code point is stripped as punctuation;
+    #     the same code point, once assigned, is kept. The 5,004 are
+    #     **4,924 that became LETTERS plus 80 that became DIGITS
+    #     (`Nd`)** — `\w` is alphanumerics, so both halves move it.
+    #   · **NFKC alone, for 26 code points — NOT "casefold, for 26
+    #     newly-CASED letters"** (⟢ same night, the unicode-table door's
+    #     m1: the count was right, the noun was wrong, in a round about
+    #     letterhood). They are U+1CCD6-U+1CCEF, OUTLINED LATIN CAPITAL
+    #     LETTER A..Z, **category `So` at 16.0.0 — symbols, not letters
+    #     — and `Cn` at 15.0.0. NONE of them is cased on either table**
+    #     (`casefold(c) != c` holds for 0 of 26 at both). The channel is
+    #     NFKC on its own: `NFKC(U+1CCD6)` is `'A'` at 16.0.0 and the
+    #     unchanged code point at 15.0.0, so `.casefold()` downstream
+    #     meets an ASCII capital on one table and a symbol on the other.
+    #
+    # **THAT 5,004 IS THE SAME SET `tripwire._PATTERN`'s `\b` READS, AND
+    # THIS NOTE HELD IT FIRST** (⟢ the same door's B1). `\b` is the edge
+    # of `\w`; `\W` is its complement; one class, one flip set. Driven
+    # both ways, the sorted flip sets are byte-identical — sha256
+    # `3f940e4e…` for the `\w` class and for `\bgas\b` alike, and that
+    # 5,004 is a strict subset of this function's 5,030, the remainder
+    # being exactly the 26 above. **The measurement that convicted the
+    # emergency lane was printed here, against this function, and not
+    # carried one file over.** It is carried now, in both directions.
+    #
+    # **The consequence is not a wrong answer, it is a MISSED MATCH that
+    # persists**: a key written by one interpreter and looked up by
+    # another never collides, so the burst throttle silently stops
+    # counting a repeat across a Python upgrade. Nothing reds on it.
+    # **THE EXPOSURE IS OBSERVED, NOT REASONED, AND IT IS BOUNDED BY A
+    # CLOCK.** The digest is the primary key the burst count collides
+    # on: `0011_content_keys.sql` declares
+    # `PRIMARY KEY (tenant_id, source_channel, content_key)` and
+    # `record_content_key` below counts through `ON CONFLICT` on exactly
+    # that key. **The one bound this note used to leave unstated is the
+    # CLOCK**: `record_content_key` writes
+    # `expires_at = now() + make_interval(secs => BURST["window_seconds"])`
+    # and `window_seconds` is **60**, pushed out again on every hit. So a
+    # mixed-interpreter deployment loses burst collapse only for as long
+    # as the burst itself lives — at most 60 seconds of silence per key,
+    # not indefinitely. That narrows the blast radius without touching
+    # the mechanism, and it is a bound the earlier note reasoned toward
+    # and never stated.
+    #
+    # CASEFOLD FIRST. `"İ".casefold()` is `i` + U+0307, a COMBINING
+    # mark — so a strip that ran before casefold left casefold's own
+    # output untouched and `İstanbul` never matched `istanbul`.
+    t = unicodedata.normalize("NFKC", text).casefold()
+    # DROP ONLY WHAT CARRIES NO MEANING. The first version dropped every
+    # `Mn` (nonspacing mark), and a door showed what that costs: NFKC
+    # composes Latin accents, so English and Spanish were unharmed and
+    # the damage fell ENTIRELY on scripts where marks are LEXICAL.
+    # Thai มีเสือในอาคาร ("there is a TIGER in the building") and
+    # มีเสื้อในอาคาร ("there is a SHIRT in the building") collapsed to one
+    # key. So did ประตูไม่ล็อค and ประตูไมล็อค — the NEGATION. So did
+    # Devanagari कर्म/करम, Hebrew niqqud and Arabic harakat.
+    #
+    # Three mechanisms aimed at one population at once: the tripwire
+    # lexicon is EN+ES only, so a non-English emergency is not carved
+    # out of the throttle; the mark-strip made false collapse likely for
+    # exactly those bodies; and a collapsed row is `lep_low_confidence`,
+    # the lane W5-P2 built so that "an unverified LEP report could
+    # starve at the intake layer" would not happen. Format characters
+    # and variation selectors carry no meaning; marks do.
+    t = "".join(c for c in t if not _ignorable(c))
+    # Whitespace REMOVED, not collapsed: a zero-width space between
+    # words leaves no space at all once dropped, so `the<ZWSP>gate` must
+    # normalise the same as `the gate`.
+    t = "".join(t.split())
+    stripped = _PUNCT_EDGE.sub("", t)
+    # …and when normalising leaves NOTHING, the body is its own key: an
+    # all-symbol body (`!!!`, `🔥🔥🔥`) or an all-invisible one otherwise
+    # hashed the empty string and every such report shared one key.
+    return hashlib.sha256((stripped or t or text).encode("utf-8")).digest()
+
+
+def record_content_key(conn, *, tenant_id: str, source_channel: str,
+                       key: bytes) -> int:
+    """Count this content within its burst; return how many times seen.
+
+    **THE CALLER MUST HOLD the arrival path's advisory lock for this
+    tenant × channel.** Not a style note: a door built the schedule that
+    proves it. Without the lock, transaction B's expiry DELETE cannot
+    see transaction A's uncommitted row, so B's `ON CONFLICT` lands on a
+    row already expired at B's `now()` and returns 2 where 1 is correct
+    — an expired burst still counting. This function is public and
+    `worker.py` is the obvious next caller, so the requirement is stated
+    here rather than left in the caller's shape.
+
+    The CASE restores that safety belt. I deleted it once, having
+    reasoned that the DELETE above removes every expired row so the
+    conflict can only hit a live one. That reasoning was right about the
+    LOCKED path and wrong in general — a DELETE only removes what its
+    own snapshot can see. Recording the correction rather than the
+    conclusion: the branch is reachable, and "I sabotaged it and nothing
+    failed" proved only that the suite runs serially.
+
+    THE EXPIRY DELETE IS SCOPED TO THIS ROW, and that is a retreat made
+    on purpose. Tenant-wide it took row locks across EVERY channel and
+    held them for the rest of `submit_report`'s transaction — measured
+    blocking an `outage_page` arrival 1.71s behind a `member_web` one —
+    which is the exact cross-channel coupling 0010 and the worker exist
+    to abolish. A PK seek cannot do that. What the retreat costs is
+    honest and named in `sweep_expired_keys`: the write path can only
+    ever enforce the clock for the key it touches.
+    """
+    secs = BURST["window_seconds"]
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO intake_meta.content_keys "
+            "(tenant_id, source_channel, content_key, expires_at) "
+            "VALUES (%s, %s, %s, now() + make_interval(secs => %s)) "
+            "ON CONFLICT (tenant_id, source_channel, content_key) "
+            "DO UPDATE SET seen_count = CASE "
+            "  WHEN content_keys.expires_at < now() THEN 1 "
+            "  ELSE content_keys.seen_count + 1 END, "
+            "expires_at = now() + make_interval(secs => %s) "
+            "RETURNING seen_count",
+            (tenant_id, source_channel, key, secs, secs))
+        return cur.fetchone()[0]
+
+
+def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
+    """How many more `unverified` reports this window admits.
+
+    ONE definition, because there were briefly two: the standing worker
+    recomputed `cap - landed` for itself, so a change to the admission
+    rule would have moved the arrival path and left the worker damping
+    to the old law. The law's arithmetic lives here and both callers ask.
+    """
+    landed, _queued = window_counts(conn, tenant_id=tenant_id,
+                                    source_channel=source_channel)
+    return ADMISSION["unverified_per_window"] - landed
+
+
+def submit_report(conn, *, tenant_id: str, source_channel: str,
+                  reporter_ref, verification_tier: str,
+                  content_text: str, provenance: dict,
+                  occurred_at=None) -> dict:
+    """The damped intake door. Returns a disposition — NEVER a refusal.
+
+    `admitted`  → the report landed on the sealed path immediately.
+    `overflowed`→ the report is VISIBLY QUEUED with its priority and
+                  will land when drained. It is not lost, and the
+                  reporter is owed an honest "received, not yet
+                  processed" — which the surface must say.
+    """
+    # Validate BEFORE anything is enqueued (door R2-2's root cause): the
+    # overflow path used to accept unvalidated input, so the queue could
+    # hold a row the drain would choke on forever — and that choke landed
+    # on whichever member happened to arrive next.
+    _validate(source_channel=source_channel,
+              verification_tier=verification_tier,
+              content_text=content_text, provenance=provenance,
+              occurred_at=occurred_at, reporter_ref=reporter_ref)
+    # Parse ONCE (door R6): `fromisoformat` accepts shapes `timestamptz`
+    # does not (ISO week dates), so validating the string and then
+    # persisting the same string let entry and storage disagree — the
+    # reporter was told "queued" for something that could only
+    # dead-letter. Normalising here makes the two speak one dialect by
+    # construction, which shuts the class rather than the instance.
+    if isinstance(occurred_at, str):
+        occurred_at = datetime.fromisoformat(occurred_at)
+
+    # ponytail: the advisory lock serialises admission per
+    # tenant × channel — measured ~7ms per queued submission, so ~7s at
+    # 1000-way concurrency, and `hashtext` is int4 so two keys can
+    # collide and serialise against each other (harmless to
+    # correctness). Known ceiling, named rather than discovered later;
+    # the upgrade path is a partitioned counter if a tenant ever
+    # approaches it.
+    # ONE DECISION, ONE LOCK (door F6): the read-then-write was a
+    # check-then-act race — 40 simultaneous submissions each read a load
+    # below the cap and all admitted, so the real cap was cap + workers.
+    # A transaction-scoped advisory lock keyed on the SAME structural
+    # axis as the limiter itself (tenant × channel — never a person)
+    # makes the decision serial without a lock table.
+    cap = ADMISSION["unverified_per_window"]
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                        (f"{tenant_id}:{source_channel}",))
+
+        # OPPORTUNISTIC DRAIN (door F1): the surface promises a queued
+        # report "will be picked up", and until this, nothing picked it
+        # up — a queue with no drainer is a dropped intake wearing a
+        # receipt. There is no standing worker yet (the procrastinate
+        # runner is a declared dependency, not a running process —
+        # docketed), so the door carries a little of the queue forward
+        # whenever the flood leaves headroom. The queue therefore flows
+        # as soon as the surge eases, and the backlog itself keeps the
+        # door damped until it does.
+        landed, _queued = window_counts(conn, tenant_id=tenant_id,
+                                         source_channel=source_channel)
+        # Gated on LANDED only (door R2-1) — the backlog must not block
+        # the drain that empties it.
+        headroom = cap - landed
+        if headroom > 0:
+            # A poisoned queue row must never take down the ARRIVING
+            # member's report (door R2-2): fold.py quarantines poison and
+            # keeps going; so does this.
+            _drain_locked(conn, tenant_id=tenant_id,
+                          source_channel=source_channel,
+                          limit=min(_DRAIN_BATCH, headroom))
+
+        landed, queued = window_counts(conn, tenant_id=tenant_id,
+                                        source_channel=source_channel)
+
+        # §5.0 step 4's FIRST clause: a burst of near-duplicates is
+        # COLLAPSED. It cannot mean DISCARDED — the same step says
+        # "overflow visibly queued and never dropped… no report is ever
+        # silently lost; a dropped intake is a P1 incident by
+        # definition" — so a near-duplicate past the tolerance is moved
+        # OFF THE FAST PATH AND INTO THE QUEUE: visibly queued, drained
+        # in the law's order, never lost. That protects the fast path,
+        # and therefore the safety desk, from a same-content burst.
+        #
+        # The OTHER half of "collapsed" — many reports becoming ONE desk
+        # item carrying a corroboration count — needs §5.2's card merge,
+        # which is unbuilt. This lands the admission half and says so.
+        #
+        # **THE SAFETY CARVE-OUT, and the most important line in this
+        # leg: a tripwire-lexicon hit is NEVER content-throttled.** Two
+        # people reporting "there is a fire in the west stairwell"
+        # inside one minute is CORROBORATION OF AN EMERGENCY, and
+        # queueing the second because it resembles the first would be
+        # exactly backwards on the gravest path this system has.
+        #
+        # That carve-out is safe, and here is WHY rather than an
+        # assurance that it is: the structural cap still binds every one
+        # of those reports. The carve-out removes only the `burst` term
+        # below — `landed + queued >= cap` is untouched — so a flood of
+        # identical emergency-worded junk still lands at most `cap` per
+        # window and the desk's load is unchanged. What it buys is that
+        # the SECOND genuine witness to a fire is not treated as noise.
+        # What it costs is nothing the cap was not already paying for.
+        # …and NOT once the cap has already decided (door P3-10): under
+        # the varied-content flood the law says evades this throttle,
+        # the only measurable output was hundreds of digests of members'
+        # words written into the sequestered store for content that will
+        # never repeat. Write nothing the decision cannot use.
+        burst = 0
+        if (verification_tier == "unverified" and landed + queued < cap
+                and not tripwire_hit(content_text)):
+            burst = record_content_key(
+                conn, tenant_id=tenant_id, source_channel=source_channel,
+                key=content_key(content_text))
+        # ONCE. `priority_of` was evaluated only on the overflow
+        # branch (and twice on it), so a report ADMITTED on the fast
+        # path — the common case, and every case when there is no flood
+        # — carried no tier at all and §5.1a(iv)'s floor had nothing to
+        # sort by. Two call sites on two branches can also disagree.
+        priority = priority_of(content_text)
+        damped = (verification_tier == "unverified"
+                  and (landed + queued >= cap
+                       or burst > BURST["identical_tolerance"]))
+        if not damped:
+            out = intake_report(
+                conn, tenant_id=tenant_id, source_channel=source_channel,
+                reporter_ref=reporter_ref,
+                verification_tier=verification_tier,
+                content_text=content_text, provenance=provenance,
+                occurred_at=occurred_at, intake_priority=priority)
+            return {"disposition": "admitted", **out}
+
+        payload = {
+            "source_channel": source_channel, "reporter_ref": reporter_ref,
+            "verification_tier": verification_tier,
+            "content_text": content_text, "provenance": provenance,
+            "occurred_at": occurred_at.isoformat() if hasattr(
+                occurred_at, "isoformat") else occurred_at,
+        }
+        # A row the BURST collapsed is not claimable until that burst
+        # expires (0012); a row the CAP queued is claimable at once.
+        # Without this the throttle shed exactly one report ever,
+        # because the next arrival's opportunistic drain re-landed it.
+        # …and NEVER for a lane the law protects. Deferral pushes a row
+        # behind every claimable one, so deferring an
+        # `lep_low_confidence` row reinstates exactly the starvation
+        # W5-P2 exists to prevent — measured: an LEP row queued FIRST
+        # lost to five later `normal` rows. A tripwire row is already
+        # carved out of the burst count entirely; this carves out the
+        # other protected lane from the DEFERRAL.
+        deferred = (burst > BURST["identical_tolerance"]
+                    and priority == "normal")
+        with conn.cursor() as cur:
+            cur.execute(
+                # `source_channel` is GENERATED from the payload (0010)
+                # and must NOT be written here: ONE source of truth, so
+                # the sweep and the drain can never disagree about what
+                # channel a row belongs to.
+                "INSERT INTO spine.intake_overflow "
+                "(tenant_id, payload, priority, not_before) "
+                "VALUES (%s, %s, %s, CASE WHEN %s THEN "
+                "now() + make_interval(secs => %s) END) "
+                "RETURNING overflow_id",
+                (tenant_id, json.dumps(payload), priority, deferred,
+                 BURST["window_seconds"]))
+            overflow_id = cur.fetchone()[0]
+    return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
+
+
+def drain_overflow(conn, *, tenant_id: str, source_channel: str,
+                   limit: int = 20) -> list[dict]:
+    """Drain ONE CHANNEL in the law's own order — atomically, row by row.
+
+    `source_channel` is REQUIRED (0010): the cap is per channel, so a
+    claim that could not be aimed at one forced every caller to guess a
+    budget, and both possible guesses were defects.
+
+    EACH row is CLAIMED and LANDED and REMOVED inside ONE transaction
+    (door F3): `FOR UPDATE SKIP LOCKED` so two drainers can never take
+    the same row, and the landing + the removal commit together so no
+    crash schedule can land a report twice. A duplicate in the
+    INSERT-only chain can never be removed, so it must never be written.
+
+    The row is DELETED rather than stamped (door F4): once the typed
+    Report and its sealed event exist, THEY are the record — leaving the
+    payload behind would keep the reporter's words and contact in a
+    table no crypto-shred touches.
+    """
+    return _drain_locked(conn, tenant_id=tenant_id,
+                         source_channel=source_channel, limit=limit)
+
+
+def _drain_locked(conn, *, tenant_id: str, source_channel: str,
+                  limit: int) -> list[dict]:
+    drained = []
+    for _ in range(limit):
+        claimed: dict = {}
+        try:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(_CLAIM_SQL,
+                                (tenant_id, source_channel))
+                    row = cur.fetchone()
+                if row is None:
+                    claimed["empty"] = True
+                else:
+                    overflow_id, payload, priority, queued_at = row
+                    claimed["id"] = overflow_id
+                    claimed["payload"] = payload
+                    fields = _queued_report_fields(payload)
+                    out = intake_report(
+                        conn, tenant_id=tenant_id,
+                        source_channel=fields["source_channel"],
+                        reporter_ref=fields["reporter_ref"],
+                        verification_tier=fields["verification_tier"],
+                        content_text=fields["content_text"],
+                        provenance=fields["provenance"],
+                        # door F5: the reporter's own "when" survives.
+                        occurred_at=fields["occurred_at"],
+                        # …and so does the moment WE first received it:
+                        # the queue row's own enqueued_at, sealed into
+                        # provenance.time. The row is deleted moments
+                        # later (door F4), so this is the last chance to
+                        # keep it anywhere at all.
+                        arrived_at=queued_at,
+                        # The row's own tier — but NOT for the reason
+                        # this comment first gave. It said "after a
+                        # shred it would judge empty text", and at the
+                        # DRAIN that is false: there is no card and no
+                        # envelope yet, so no shred can have happened,
+                        # and the member's words are right here in
+                        # `payload["content_text"]`. A rule that is
+                        # right for a READ was imported into a WRITE
+                        # whose input is present.
+                        #
+                        # It stays because the queue's own judgment is
+                        # what the law's claim order already used, and
+                        # `intake_report` now FLOORS it upward against a
+                        # fresh tripwire check — which is what actually
+                        # protects a report the lexicon learned about
+                        # while it sat in the queue.
+                        intake_priority=priority)
+                    with conn.cursor() as cur:
+                        cur.execute(  # census W1
+                            "DELETE FROM spine.intake_overflow WHERE "
+                            "tenant_id = %s AND overflow_id = %s",
+                            (tenant_id, overflow_id))
+                    drained.append({"priority": priority,
+                                    "overflow_id": str(overflow_id),
+                                    **out})
+        except InvalidIntakePayload as exc:
+            # Only the explicit input validator establishes poison. Failures of
+            # the performer, permissions, schema or transaction propagate after
+            # rollback; they must never relabel a valid report as undrainable.
+            if "id" not in claimed:
+                raise
+            # FRESH transaction: the row's own has already rolled back,
+            # so the dead-letter write cannot ride it.
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.staging_quarantine "
+                        "(tenant_id, staging_row, reason) "
+                        "VALUES (%s, %s, %s)",
+                        (tenant_id, json.dumps(
+                            {"source": INTAKE_SOURCE,
+                             "overflow_id": str(claimed["id"]),
+                             "payload": claimed["payload"]}),
+                         f"undrainable intake_overflow row: "
+                         f"{type(exc).__name__}"))
+                    cur.execute(  # census W2
+                        "DELETE FROM spine.intake_overflow WHERE "
+                        "tenant_id = %s AND overflow_id = %s",
+                        (tenant_id, claimed["id"]))
+            continue
+        if claimed.get("empty"):
+            break
+    return drained
+
+
+def sweep_expired_keys(conn, *, tenant_id: str) -> int:
+    """Delete every expired content key for this tenant. Returns count.
+
+    THE CLOCK IS ONLY AS REAL AS WHATEVER CALLS THIS. 0011 claimed the
+    short clock was "a REAL DELETION and not a column nobody enforces",
+    and a door measured that claim false: the only DELETE lived inside
+    `record_content_key`, which is called only for `unverified`
+    non-tripwire arrivals. So the sweep stopped for a tenant that went
+    quiet, a tenant whose traffic was verified-tier, and — worst — a
+    tenant whose traffic was all emergency-worded, which is a campus IN
+    AN EMERGENCY, when digests matter most. 300 expired digests of
+    members' words, still stored. The carve-out had silently disabled
+    the clock, and nobody had named the coupling.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM intake_meta.content_keys "
+            "WHERE tenant_id = %s AND expires_at < now()", (tenant_id,))
+        return cur.rowcount
+
+
+def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
+    """Dead-letter queue rows that name no usable channel. Returns count.
+
+    Such a row can never land — `intake_report` refuses an unknown
+    channel — so it consumes no desk capacity and must never be charged
+    against any channel's headroom.
+
+    **THAT PREMISE USED TO SAY "TRUE BY CONSTRUCTION" AND IT WAS FALSE
+    FOR TWO MIGRATIONS.** It read: *"true by construction only because
+    the column is GENERATED from the payload (0010)"* — and being
+    GENERATED only guarantees the column cannot disagree with the
+    payload about a channel the EXPRESSION KNOWS. `0078` ratified
+    `member_sms` on `spine.reports` and left 0010's `CASE` at its
+    original six words, so a lawful `member_sms` submission past the cap
+    was queued with a NULL column and destroyed by THIS function on the
+    next tick — the identical harm the paragraph below memorialises,
+    reopened on the founder's own SMS pivot and measured at tip on
+    2026-08-14. `0100` widens the expression; `test_damper`'s totality
+    witness referees all four homes of that vocabulary so the third
+    recurrence fails a test instead of a person. The honest premise is
+    therefore: this predicate is safe only while every ratified channel
+    is in the expression, and something now checks that.
+
+    When the column was merely COPIED, a lawful `member_web` payload
+    with a NULL column reached this function and was deleted as poison,
+    under a recorded reason that was a lie about it — ten real member
+    reports, measured, in the ordinary deploy window. Never let this
+    predicate read a column some other writer is responsible for
+    filling. Before this it was invisible to a
+    channel-scoped claim and sat forever with its age climbing; the
+    first attempt at a cure instead widened the worker's lock and
+    headroom set to ALL SIX channels for one such row, which let a
+    single full channel freeze the whole tenant's queue. A row that
+    cannot land does not belong in the rate path at all — it belongs in
+    the dead-letter, which is where this puts it.
+    """
+    swept = 0
+    for _ in range(limit):
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT overflow_id, payload FROM spine.intake_overflow "
+                    "WHERE tenant_id = %s AND source_channel IS NULL "
+                    "ORDER BY enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED",
+                    (tenant_id,))
+                row = cur.fetchone()
+                if row is None:
+                    return swept
+                overflow_id, payload = row
+                cur.execute(
+                    "INSERT INTO spine.staging_quarantine "
+                    "(tenant_id, staging_row, reason) VALUES (%s, %s, %s)",
+                    (tenant_id, json.dumps(
+                        {"source": INTAKE_SOURCE,
+                         "overflow_id": str(overflow_id),
+                         "payload": payload}),
+                     "queue row names no usable source_channel"))
+                cur.execute(  # census W3
+                    "DELETE FROM spine.intake_overflow WHERE "
+                    "tenant_id = %s AND overflow_id = %s",
+                    (tenant_id, overflow_id))
+        swept += 1
+    return swept
+
+
+#: The marker the two writers above put on a REPORT-shaped quarantine row.
+#: `store/fold.py`'s rows carry no `source` key: they are an unfoldable
+#: STAGED EVENT, not a report, and nothing may push one through intake.
+#:
+#: **PUBLIC, AND THE TWO WRITERS NOW SPELL IT RATHER THAN RETYPING IT (the
+#: re-door's quarantine F-7, 2026-08-21).** The literal stood in FOUR places —
+#: both writers, this constant, and a second constant over in
+#: `console/quarantine_read.py` — with nothing holding them equal, on the one
+#: string that decides whether a destroyed report can be put back. One home;
+#: the reader imports it, on `priority_of`'s own precedent.
+INTAKE_SOURCE = "spine.intake_overflow"
+
+
+def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
+                        operator_ref: str, reason: str, with_record: bool = False) -> dict | tuple:
+    """**A NAMED HUMAN PUTS A DESTROYED REPORT BACK** (founder ruling C4-3,
+    the fourth council 2026-08-14: *"the quarantine gets a read surface +
+    human re-admit — behind require_operator; re-entry respects the cap +
+    the received_at law; the person UNTOUCHED"*).
+
+    Everything above this line is the machine destroying things it could not
+    process, which is the right behaviour and stays. This is the only act in
+    this module a HUMAN performs, and it exists because `0100` measured what
+    that behaviour costs when the machine is WRONG: a member's emergency SMS
+    was dead-lettered under *"queue row names no usable source_channel"*, a
+    reason false about it, and nothing in the repo could see it happen.
+
+    **IT RE-ENTERS THROUGH THE REAL DOOR, AND THAT IS THE WHOLE DESIGN.**
+    The payload goes back through `submit_report` — not `intake_report`, not
+    a direct INSERT — so every law the arrival path enforces decides again,
+    with nothing bypassed and nothing special-cased:
+
+      * **THE CAP DECIDES AGAIN.** A re-admitted report is `admitted` only if
+        the window has room; otherwise it comes back `overflowed` and waits
+        its turn in the law's own order. It does not jump the queue and it
+        does not get a private lane. The caller is told WHICH, because "put
+        back in the queue" and "landed on the desk" are two different facts
+        and a surface that conflated them would be the presumed-vs-confirmed
+        falsehood wearing a recovery.
+      * **`received_at` IS NOT BACKDATED, and it is not backdated by DOING
+        NOTHING — which is the only way this law can be kept.** The column is
+        `NOT NULL DEFAULT now()` (0004:79) and `intake_report` deliberately
+        never writes it: *"that column is what §5.0 step 4's rate limiter
+        counts to measure DESK LOAD. Backdating it removed drained reports
+        from the window, which reopened the door at full rate."* So a
+        re-admitted report's `received_at` means exactly what it means for
+        every other report — **the moment work reached the desk** — and this
+        act has no parameter that could say otherwise.
+      * **THE LEXICON DECIDES AGAIN.** `submit_report` recomputes the lane
+        with `priority_of` and `intake_report` then FLOORS IT UPWARD against
+        a fresh tripwire check. A report the lexicon did not understand when
+        it was queued comes back in the emergency lane if it understands it
+        now — which is the direction that matters, since the lexicon only
+        grows.
+      * **AND THE VALIDATION DECIDES AGAIN**, which is why a payload that
+        cannot land NEVER gets marked reconciled: `_validate` raises, the
+        whole transaction rolls back, and the row stays open and visible.
+        The one thing worse than a destroyed report is a destroyed report
+        marked handled.
+
+    **WHEN THE PERSON REPORTED IS NOT IN THE RECORD, AND THIS DOES NOT
+    INVENT IT.** Both writers copy the overflow row's `payload` and drop its
+    `enqueued_at`; the payload never carried one. §5.0's rule is *"`time` is
+    the channel's own timing where it has one; when the channel gives none,
+    the received moment IS the time"* — so where the reporter's channel
+    supplied a `provenance.time` it survives UNTOUCHED, and where it did not
+    this fills the quarantine row's own `created_at`: the earliest moment
+    about this payload the record can prove. That is an UPPER bound on when
+    the person actually reported (later than the truth, never earlier) and it
+    is strictly better than the alternative of letting `intake_report`
+    default it to `now()`, which would erase the whole dwell. Named as a
+    bound rather than presented as the reporter's moment.
+
+    **AND SINCE C5-7 THE REVERSAL IS IN THE SEALED CHAIN, NOT ONLY ON THE
+    ROW** (the fifth council, 2026-08-14: *"a named human's reversal of the
+    machine's destruction belongs in the sealed chain, not only on the
+    row"*). Until this ruling the chain showed exactly one event for a
+    re-admission — `report.received`, whose actor is the REPORTER — so a
+    record the machine had destroyed and a human had overruled was
+    indistinguishable from an ordinary arrival, and the operator's judgment
+    lived only on `reconciled_by`, a column on a mutable table that no
+    verifier reads. 0102 mints `quarantine.readmitted` and this act stages
+    it in the SAME transaction as the CAS and the re-entry, card-scoped
+    against the card the re-entry mints, actor = the witnessed human.
+
+    **IT SEALS WHEN THE RE-ENTRY LANDS, AND THE LIMIT IS DECLARED RATHER
+    THAN HIDDEN.** An `overflowed` re-entry mints no card, `quarantine` is
+    not one of 0002's four card-free namespaces, and a card-free seal would
+    be refused at the fold and quarantined — the re-admission's own record
+    destroyed by the machinery it records. That branch keeps the row's
+    account (0101) and nothing more; 0102's header carries the two rulings
+    that could close it, neither of which this act invents.
+
+    **THE PERSON IS UNTOUCHED.** Nothing here writes to them, tells them, or
+    reads them for any purpose but the lane. What a person is told about a
+    report that was destroyed and then restored — after the surface already
+    told them it was received — is the T1 question the founder reserved, and
+    this act does not answer it in either direction. **The seal is held to
+    the same line:** it carries the operator's handle, their reason, the
+    machine's reason and the ids — never the reporter's contact and never
+    their words (§5.7's envelope law: person-data by ref only).
+
+    **THE CAS IS `reconciled_at IS NULL`** — 0002's own column, unwritten by
+    anything until this act, and the same predicate `console/
+    quarantine_read.py`'s `_OPEN` stands on. A second re-admission therefore
+    moves NOTHING and lands NOTHING: `ValueError` naming who reopened it and
+    when, so the second operator learns a colleague already did it instead of
+    minting a DUPLICATE report from one person's one report (the
+    `record_approval` re-sign lesson, with a person's words at stake). A row
+    this tenant cannot see — absent, cross-campus, RLS-hidden — is
+    `LookupError`, a DIFFERENT fact, so the acting route can answer its flat
+    404 and never leak "exists but already handled" for an id this seat has
+    no business knowing about.
+
+    **ONLY REPORT-SHAPED ROWS.** `store/fold.py` quarantines an UNFOLDABLE
+    STAGED EVENT — `{staging_id, card_id, literal, payload}`, no `source`
+    key — which is not a report and never was. Pushing one through intake
+    would FABRICATE a report out of an event, so it is refused with a
+    `ValueError` that says which shape it found. Those rows are still on the
+    read (they are equally invisible today and equally a human's problem);
+    re-staging one is a different act nobody has ruled.
+
+    **AUTOCOMMIT IS REQUIRED, AND IT IS REFUSED RATHER THAN ASSUMED**
+    (`resolve_restore_reach_task`'s own posture, ARC-β door P2-1). On an
+    autocommit connection with no enclosing transaction, this function owns
+    commit. Inside the reviewed route's explicit outer transaction, its nested
+    transaction is a savepoint: row, intake, opportunistic drain and staging
+    remain subject to the route's final verification/authentication and commit.
+    A caller-owned non-autocommit connection remains unsupported and refuses.
+    `with_record=True` additionally returns the private exact INSERT RETURNING
+    receipt (or None for overflow); the default direct-caller dict is unchanged.
+
+    Returns: `quarantine_id`, `disposition` (`admitted` or `overflowed` —
+    `submit_report`'s own word, never smoothed), `readmitted_by`,
+    `readmitted_at`, plus whichever of `card_id`/`report_id`/`overflow_id`
+    the disposition earned.
+    """
+    if not conn.autocommit:
+        raise ValueError(
+            "readmit_quarantined requires an AUTOCOMMIT connection; "
+            "caller-owned non-autocommit connections are not supported")
+    if not has_visible_character(operator_ref):
+        raise ValueError(
+            "a destroyed report is put back by a NAMED human — a payload that "
+            "re-enters intake on nobody's authority is the machine quietly "
+            "undoing its own destruction with no one accountable for the "
+            "judgment")
+    if not has_visible_character(reason):
+        raise ValueError(
+            "re-admitting carries its reason: why the recorded reason was "
+            "wrong about this payload, or why the defect behind it is cured. "
+            "A report put back with no account is a judgment nobody can "
+            "review")
+    record = None
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            # THE CAS. The three columns move TOGETHER — 0101's
+            # `staging_quarantine_reconciled_together` refuses any other
+            # shape, so this statement is the only spelling the schema
+            # admits.
+            cur.execute(
+                "UPDATE spine.staging_quarantine SET reconciled_at = now(), "
+                "reconciled_by = %s, reconciled_reason = %s "
+                "WHERE tenant_id = %s AND quarantine_id = %s "
+                "  AND reconciled_at IS NULL "
+                # `reason` rides the SAME RETURNING as the CAS (C5-7): the
+                # machine's own recorded sentence goes into the seal, and
+                # reading it in a second statement would let the row it
+                # describes and the row the seal quotes drift apart.
+                "RETURNING staging_row, created_at, reconciled_at, reason",
+                (operator_ref.strip(), reason.strip(), tenant_id,
+                 quarantine_id))
+            row = cur.fetchone()
+            if row is None:
+                cur.execute(
+                    "SELECT reconciled_at, reconciled_by FROM "
+                    "spine.staging_quarantine "
+                    "WHERE tenant_id = %s AND quarantine_id = %s",
+                    (tenant_id, quarantine_id))
+                got = cur.fetchone()
+                if got is None:
+                    raise LookupError(
+                        f"no quarantined row {quarantine_id!r} is readable in "
+                        "this tenant")
+                raise ValueError(
+                    f"quarantined row {quarantine_id!r} was already "
+                    f"re-admitted at {got[0].isoformat()} by {got[1]!r} — a "
+                    "second re-admission would mint a DUPLICATE report from "
+                    "one person's one report, which is the harm this queue "
+                    "exists to end, doubled")
+            (staging_row, quarantined_at, reconciled_at,
+             destroyed_reason) = row
+        row_ = staging_row if isinstance(staging_row, dict) else {}
+        if row_.get("source") != INTAKE_SOURCE:
+            # Refused INSIDE the transaction, so the CAS above rolls back and
+            # the row stays open. A fold-shaped row is not a report; naming
+            # the shape is what stops the next reader believing this act
+            # could handle one.
+            raise ValueError(
+                f"quarantined row {quarantine_id!r} is not a queued report "
+                f"(its staging_row names source {row_.get('source')!r}, not "
+                f"{INTAKE_SOURCE!r}) — it is an unfoldable staged EVENT, and "
+                "pushing it through intake would fabricate a report out of "
+                "something that never was one")
+        payload = row_.get("payload")
+        if not isinstance(payload, dict):
+            raise ValueError(
+                f"quarantined row {quarantine_id!r} carries no payload object "
+                "to re-admit — the envelope is a shape this repo did not "
+                "write, and guessing a report out of it is exactly the "
+                "invention this act refuses")
+        # §5.0's own fill, done with the truest moment the record holds. The
+        # reporter's channel time survives untouched where it exists; where
+        # it does not, the quarantine's own clock is an upper bound on when
+        # we received it — see the docstring. Copied, never mutated in place:
+        # a rollback rolls back the DATABASE, not this dict (fold.py's F4).
+        provenance = payload.get("provenance")
+        if isinstance(provenance, dict):
+            provenance = dict(provenance)
+            provenance.setdefault("time", quarantined_at.isoformat())
+        out = submit_report(
+            conn, tenant_id=tenant_id,
+            source_channel=payload.get("source_channel"),
+            reporter_ref=payload.get("reporter_ref"),
+            verification_tier=payload.get("verification_tier"),
+            content_text=payload.get("content_text"),
+            provenance=provenance,
+            occurred_at=payload.get("occurred_at"))
+        # ── C5-7 · THE REVERSAL ENTERS THE CHAIN ─────────────────────────
+        # Staged INSIDE the same transaction as the CAS and the re-entry, so
+        # the row's reconciliation, the report's arrival and the record of
+        # WHO overruled the machine land together or not at all (§5.7's
+        # atomicity law; `resolve_restore_reach_task`'s own shape).
+        #
+        # THE CARD IS THE ONE THE RE-ENTRY MINTED, read from the act's own
+        # answer rather than looked up: `quarantine` is not one of 0002's
+        # four system-scoped namespaces, so `card_scope` requires a card,
+        # and this is the same card `report.received` sealed against one
+        # frame ago. The reversal and the arrival stand on one chain.
+        #
+        # **AND IT SEALS ONLY WHEN THE RE-ENTRY LANDED — declared, not
+        # discovered.** `submit_report` answers `overflowed` when the cap has
+        # no room (C4-3's law: a re-admitted report does not jump the queue),
+        # and that branch mints NO CARD — the card is born later, in whichever
+        # drain lands the row. Sealing card-free would be refused by
+        # `card_scope` at the fold and QUARANTINED: a dead-letter row about a
+        # dead-letter row, the re-admission's own record destroyed by the
+        # machinery it was recording. So that branch stays on the row (0101)
+        # exactly as before, and 0102's header flags the two rulings that
+        # could close it. Nothing here invents either.
+        card_id = out.get("card_id")
+        if card_id:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) "
+                    "VALUES (%s,%s,'quarantine.readmitted',%s)" +
+                    (' RETURNING staging_id,tenant_id,card_id,literal,payload'
+                     if with_record else ''),
+                    (tenant_id, card_id, json.dumps({
+                        "quarantine_id": str(quarantine_id),
+                        "quarantined_at": quarantined_at.isoformat(),
+                        # THE MACHINE'S OWN RECORDED SENTENCE, carried
+                        # through unchanged (0095's move): the chain holds
+                        # what the machine CLAIMED beside the human's
+                        # overruling of it, and the P1's whole shape was a
+                        # reason FALSE about the payload it filed.
+                        "reason": destroyed_reason,
+                        "readmitted_by": operator_ref.strip(),
+                        "readmitted_reason": reason.strip(),
+                        "report_id": out.get("report_id"),
+                        # A HUMAN, and the handle the session witnessed —
+                        # never `system_job`, and never the REPORTER, who is
+                        # `report.received`'s actor one row over. That
+                        # difference is the whole point of the word.
+                        "_actor": {"type": "human",
+                                   "ref": operator_ref.strip()},
+                    })))
+                if with_record:
+                    record = cur.fetchone()
+    result = {"quarantine_id": str(quarantine_id),
+              "readmitted_by": operator_ref.strip(),
+              "readmitted_at": reconciled_at.isoformat(), **out}
+    return (result, record) if with_record else result
+
+
+def overflow_age_seconds(conn, *, tenant_id: str):
+    """Age of the OLDEST still-queued submission, or None if empty.
+
+    W14-2: the quiet-veto clock regime starts at card birth, so the
+    pre-card queue needs its own age floor. The ALARM threshold is a
+    founder-ratified Registry value and the page would ride the pager
+    wire that exists since 2026-08-28 (the page lane — whose quarantine
+    arm reads spine.staging_quarantine directly; this alarm is not among
+    its ruled triggers); making the age observable is the half that can
+    be honest without his number.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
+            "FROM spine.intake_overflow "
+            "WHERE tenant_id = %s", (tenant_id,))
+        val = cur.fetchone()[0]
+    return float(val) if val is not None else None

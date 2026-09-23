@@ -1,0 +1,16 @@
+{
+  "default_discovered": 19,
+  "executed": 3,
+  "ids": [
+    "packages.spine.tests.test_actual_card_state.ActualCardState.test_base_only_actions_preserve_real_resolve_and_protect",
+    "packages.spine.tests.test_actual_card_state.ActualCardState.test_expected_resolve_is_only_an_assertion_not_an_effect_mode",
+    "packages.spine.tests.test_actual_card_state.ActualCardState.test_resolve_guard_reads_actual_axis_without_optional_expectation"
+  ],
+  "unique": 3,
+  "fixture_events": [
+    "start",
+    "stop"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "ok": false
+}

@@ -1,0 +1,62 @@
+--- run_db.py
++++ run_db-v2.py
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[6]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '39f8fa0aac70c31b8d7e8a29226ecbdac835c98ab2024abedfc5b639f14048e2'
++SELECTION = HERE / 'SELECTION-v2.json'
++SELECTION_SHA = 'a646a77549d7dfa57ecd203901444a98b10e384e9540d77cf95616e6eb3ac4ba'
+ DOCKER = '/usr/local/bin/docker'
+ DOCKER_SHA = 'e3d9f77f123981d274c1d8d37376ac857b84997a77d40d7d2ec25d99df8b5743'
+ DOCKER_HOST = 'unix:///Users/deepankerseth/.docker/run/docker.sock'
+@@ -150,10 +150,26 @@
+         {'path': DOCKER, 'sha256': DOCKER_SHA},
+         *runtime['files'], *runtime['wheels'], *runtime['installation_evidence'],
+         *runtime['host_system']['evidence'],
++        *selection['public_ca_files'],
+         *({'path': path, 'sha256': sha} for path, sha in known.items())]
+     if helper.drift(items):
+         raise RuntimeError('A selected input changed.')
+     return helper, runtime, selection, items
++
++
++def public_ca_observation(selection):
++    """Carry the already-qualified opener inputs; no TLS or directory-content claim."""
++    import ssl
++    defaults = ssl.get_default_verify_paths()
++    files = [{'path': str(Path(defaults.cafile).resolve()),
++              'sha256': hashlib.sha256(Path(defaults.cafile).read_bytes()).hexdigest()}] if defaults.cafile else []
++    expected = [{'path': str(Path(item['path']).resolve()), 'sha256': item['sha256']}
++                for item in selection['public_ca_files']]
++    directory = str(Path(defaults.capath).resolve()) if defaults.capath else None
++    if files != expected or directory != selection['public_ca_directory']:
++        raise RuntimeError('The public default CA inputs differ from the reviewed selection.')
++    return {'files': files, 'directory': directory,
++            'scope': 'Default public file hash and directory identity only; no TLS or directory-content qualification.'}
+ 
+ 
+ def subject_modules(selection, check):
+@@ -255,7 +271,9 @@
+         record['host_system_images_before'] = []
+         record['native_images_before'] = helper.native_images(
+             runtime, host_observations=record['host_system_images_before'])
++        record['public_default_ca_before_subject'] = public_ca_observation(selection)
+         test = subject_modules(selection, check)
++        record['public_default_ca_after_subject'] = public_ca_observation(selection)
+         test.configure(f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+                        register_provider=register_provider)
+         suite = unittest.defaultTestLoader.loadTestsFromModule(test)
+@@ -303,6 +321,11 @@
+             record['passed'] = bool(record['passed'] and not record['unexpected_live_threads']
+                                     and not record['unclosed_provider_listeners'])
+         if check is not None:
++            try:
++                record['public_default_ca_final'] = public_ca_observation(selection)
++            except Exception as exc:
++                record['public_ca_error'] = {'type': type(exc).__name__, 'message': str(exc)}
++                record['passed'] = False
+             if 'module_origins' not in record:
+                 try:
+                     record['module_origins'] = helper.module_origins(check)

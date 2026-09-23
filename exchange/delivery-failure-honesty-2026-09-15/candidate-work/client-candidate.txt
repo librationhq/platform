@@ -1,0 +1,21 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/candidate/web
+
+ ✓ src/console/DeliveryFailure.test.tsx > renders one neutral failed row for did_not_go, causes undefined 38ms
+ ✓ src/console/DeliveryFailure.test.tsx > renders one neutral failed row for did_not_go, causes null 7ms
+ ✓ src/console/DeliveryFailure.test.tsx > renders one neutral failed row for did_not_go, causes [] 7ms
+ ✓ src/console/DeliveryFailure.test.tsx > renders one neutral failed row for presumed, causes undefined 5ms
+ ✓ src/console/DeliveryFailure.test.tsx > renders one neutral failed row for presumed, causes null 6ms
+ ✓ src/console/DeliveryFailure.test.tsx > renders one neutral failed row for presumed, causes [] 5ms
+ ✓ src/console/DeliveryFailure.test.tsx > rejects a failed row that invents read or suppression evidence {"honesty":"confirmed","claims_read":false} 0ms
+ ✓ src/console/DeliveryFailure.test.tsx > rejects a failed row that invents read or suppression evidence {"honesty":"confirmed","claims_read":true} 0ms
+ ✓ src/console/DeliveryFailure.test.tsx > rejects a failed row that invents read or suppression evidence {"honesty":"presumed","claims_read":true} 0ms
+ ✓ src/console/DeliveryFailure.test.tsx > rejects a failed row that invents read or suppression evidence {"suppression_causes":[{"cause":"opted_out","count":2}]} 0ms
+ ✓ src/console/DeliveryFailure.test.tsx > keeps failure, suppression, acceptance and a supported read distinct 5ms
+ ✓ src/console/DeliveryFailure.test.tsx > does not rewrite the unknown-fate fallback while handling known failure 4ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  02:42:50
+   Duration  919ms (transform 99ms, setup 0ms, import 207ms, tests 79ms, environment 523ms)
+

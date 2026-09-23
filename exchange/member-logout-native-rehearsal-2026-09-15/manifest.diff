@@ -1,0 +1,48 @@
+--- layout-native/runtime-sources.json
++++ logout-native/runtime-sources.json
+@@ -1564,6 +1564,16 @@
+       "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/VisibilityWitness.tsx",
+       "sha256": "da64ccf8e1e979e5a8aa2efc5f5104925e45277c722b04d18620bc89b7b6bbde",
+       "origin": "Exact rehearsal-only trusted-visibility witness; no product code, authority, storage or network"
++    },
++    "logout-focus-web:src/MemberReport.tsx": {
++      "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/candidate01/inputs/web/src/MemberReport.tsx",
++      "sha256": "bf12fc0c92e81de9349d5d87c99d3ecdb735359d4039382917c963d1bcc7eea7",
++      "origin": "Exact frozen logout-focus candidate01; independent source review is separate and is not implied by this preparation."
++    },
++    "predecessor-layout-native-manifest": {
++      "path": "exchange/member-layout-native-rehearsal-2026-09-15/runtime-sources.json",
++      "sha256": "6af53aefaae62f2d5857af687aec4a78808d1f3b8e7ec5c52f1952f52fb2024d",
++      "origin": "Preserved predecessor layout native manifest; 294 carried input bindings remain identical metadata."
+     }
+   },
+   "imports": {
+@@ -1817,7 +1827,7 @@
+     "max_static_bytes": 10485760
+   },
+   "web": {
+-    "src/MemberReport.tsx": "layout-web:src/MemberReport.tsx",
++    "src/MemberReport.tsx": "logout-focus-web:src/MemberReport.tsx",
+     "src/memberReporting.ts": "web:src/memberReporting.ts",
+     "src/reportSession.ts": "web:src/reportSession.ts",
+     "src/reportSubmission.ts": "web:src/reportSubmission.ts",
+@@ -1886,5 +1896,19 @@
+     "external_inputs_identical": true,
+     "harness_bytes_identical": true,
+     "note": "Old web entries remain bound as ancestry; only the web selection points to the four successor files and added witness. All carried 273 HTTP parent entries therefore remain intact."
++  },
++  "preserved_layout_rehearsal": {
++    "manifest_path": "exchange/member-layout-native-rehearsal-2026-09-15/runtime-sources.json",
++    "manifest_sha256": "6af53aefaae62f2d5857af687aec4a78808d1f3b8e7ec5c52f1952f52fb2024d",
++    "all_prior_input_entries_identical": true,
++    "prior_input_count": 294,
++    "imports_identical": true,
++    "sql_order_identical": true,
++    "external_inputs_identical": true,
++    "harness_bytes_identical": true,
++    "changed_web_selections": [
++      "src/MemberReport.tsx"
++    ],
++    "purpose": "Prepare only the native sign-in -> deliberate sign-out focus/status recheck. No source approval or execution is inferred."
+   }
+ }

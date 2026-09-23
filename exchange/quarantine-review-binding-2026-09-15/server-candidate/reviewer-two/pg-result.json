@@ -1,0 +1,22 @@
+{
+  "methods": 6,
+  "ok": false,
+  "events": [
+    "created spine-intake-test-pg-4313",
+    "label-checked removal with volumes"
+  ],
+  "absent_after": true,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "errors": [],
+  "failures": [
+    [
+      "test_non_string_private_claims_do_not_escape_validation_details (probes.IndependentQuarantine.test_non_string_private_claims_do_not_escape_validation_details) (key='source_channel')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/server-candidate/reviewer-two/probes.py\", line 35, in test_non_string_private_claims_do_not_escape_validation_details\n    self.assertNotIn(str(value),out.text,'Private non-string claim bypassed the existing redacted projection.')\nAssertionError: '5550101' unexpectedly found in '{\"detail\":\"unknown source_channel 5550101\"}' : Private non-string claim bypassed the existing redacted projection.\n"
+    ],
+    [
+      "test_non_string_private_claims_do_not_escape_validation_details (probes.IndependentQuarantine.test_non_string_private_claims_do_not_escape_validation_details) (key='verification_tier')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/server-candidate/reviewer-two/probes.py\", line 35, in test_non_string_private_claims_do_not_escape_validation_details\n    self.assertNotIn(str(value),out.text,'Private non-string claim bypassed the existing redacted projection.')\nAssertionError: '5550199' unexpectedly found in '{\"detail\":\"unknown verification_tier 5550199\"}' : Private non-string claim bypassed the existing redacted projection.\n"
+    ]
+  ]
+}

@@ -1,0 +1,586 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/v2/baseline/candidate/web
+
+ × ../../reviewer-one/read-recovery.test.tsx > server500 read failure recovers own focus and exact unfinished reason after a valid same-act read 111ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ × ../../reviewer-one/read-recovery.test.tsx > null200 read failure recovers own focus and exact unfinished reason after a valid same-act read 25ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ × ../../reviewer-one/read-recovery.test.tsx > incoherent200 read failure recovers own focus and exact unfinished reason after a valid same-act read 21ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ × ../../reviewer-one/read-recovery.test.tsx > invalidJSON200 read failure recovers own focus and exact unfinished reason after a valid same-act read 20ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ × ../../reviewer-one/read-recovery.test.tsx > unfinished raw reason survives failure even when another draft owns focus 27ms
+   → expected '' to be '  Prepare another routing check. ' // Object.is equality
+ × ../../reviewer-one/read-recovery.test.tsx > failed read recovers a removed heading review focus without submitting or retaining the old review 30ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ × ../../reviewer-one/read-recovery.test.tsx > failed read recovers a removed final review focus without submitting or retaining the old review 30ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ × ../../reviewer-one/read-recovery.test.tsx > failed read recovers a removed back review focus without submitting or retaining the old review 27ms
+   → expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ ✓ ../../reviewer-one/read-recovery.test.tsx > a failed read does not take focus from a retained completed receipt 37ms
+ ✓ ../../reviewer-one/read-recovery.test.tsx > a newer valid read prevents old failure recovery from stealing current draft focus 17ms
+ × ../../reviewer-one/read-recovery.test.tsx > operator_id identity/visit change clears the unfinished raw reason rather than exposing it on return 1012ms
+   → Unable to find role="textbox" and name `/^Why/`
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × ../../reviewer-one/read-recovery.test.tsx > tenant_id identity/visit change clears the unfinished raw reason rather than exposing it on return 1021ms
+   → Unable to find role="textbox" and name `/^Why/`
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × ../../reviewer-one/read-recovery.test.tsx > handle identity/visit change clears the unfinished raw reason rather than exposing it on return 1014ms
+   → Unable to find role="textbox" and name `/^Why/`
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × ../../reviewer-one/read-recovery.test.tsx > display_name identity/visit change clears the unfinished raw reason rather than exposing it on return 1012ms
+   → Unable to find role="textbox" and name `/^Why/`
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × ../../reviewer-one/read-recovery.test.tsx > seat identity/visit change clears the unfinished raw reason rather than exposing it on return 1016ms
+   → Unable to find role="textbox" and name `/^Why/`
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × ../../reviewer-one/read-recovery.test.tsx > session identity/visit change clears the unfinished raw reason rather than exposing it on return 1012ms
+   → Unable to find role="textbox" and name `/^Why/`
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ ../../reviewer-one/read-recovery.test.tsx > read401 clears unfinished reason and keeps session focus instead of read recovery 23ms
+ × ../../reviewer-one/read-recovery.test.tsx > a stop draft is never reused for resumption or resurrected when posture returns to stop 16ms
+   → expected '  Prepare another routing check. ' to be '' // Object.is equality
+ ✓ ../../reviewer-one/read-recovery.test.tsx > a verified successful act clears the draft for the next deliberate act 33ms
+ ✓ ../../reviewer-one/independent.test.tsx > old-campus completed settlement cannot replace the current reviewed act, draft or focus 171ms
+ ✓ ../../reviewer-one/independent.test.tsx > old-campus refused settlement cannot replace the current reviewed act, draft or focus 66ms
+ ✓ ../../reviewer-one/independent.test.tsx > old-campus uncertain settlement cannot replace the current reviewed act, draft or focus 60ms
+ ✓ ../../reviewer-one/independent.test.tsx > old-campus stale401 settlement cannot replace the current reviewed act, draft or focus 57ms
+ ✓ ../../reviewer-one/independent.test.tsx > a parsed review snapshots exact visible data against later response-object mutation 27ms
+ ✓ ../../reviewer-one/independent.test.tsx > unknown outcome survives same-campus actor sign-out/re-entry and opposite public posture without exposing old context 31ms
+ × ../../reviewer-one/independent.test.tsx > failed public reload preserves usable removed-editor focus 21ms
+   → expected <body><div>…(2)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+ ✓ ../../reviewer-one/independent.test.tsx > failed public reload preserves usable external-draft focus 14ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 16 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  ../../reviewer-one/independent.test.tsx > failed public reload preserves usable removed-editor focus
+AssertionError: expected <body><div>…(2)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <input
++       aria-label="Independent draft"
++     />
++     <aside
++       class="rail"
++     >
++       <div
++         class="card railcard campus-sends"
++       >
++         <h4>
++           This seat
++         </h4>
++         <dl
++           class="contactreview"
++         >
++           <dt>
++             Sends
++           </dt>
++           <dd>
++             <span
++               class="warn"
++             >
++               could not read
++             </span>
++           </dd>
++         </dl>
+          <button
+            class="ghost"
+            type="button"
+          >
+            Reload send posture
+          </button>
++       </div>
++     </aside>
++   </div>
++ </body>
+
+ ❯ ../../reviewer-one/independent.test.tsx:101:34
+     99|   await screen.findByText('could not read')
+    100|   expect(screen.queryByRole('textbox',{name:'Why this campus stops, in…
+    101|   expect(document.activeElement).toBe(owner==='removed-editor'?reload:…
+       |                                  ^
+    102| })
+    103|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/16]⎯
+
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > server500 read failure recovers own focus and exact unfinished reason after a valid same-act read
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > null200 read failure recovers own focus and exact unfinished reason after a valid same-act read
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > incoherent200 read failure recovers own focus and exact unfinished reason after a valid same-act read
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > invalidJSON200 read failure recovers own focus and exact unfinished reason after a valid same-act read
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <aside
++       class="rail"
++     >
++       <div
++         class="card railcard campus-sends"
++       >
++         <h4>
++           This seat
++         </h4>
++         <dl
++           class="contactreview"
++         >
++           <dt>
++             Sends
++           </dt>
++           <dd>
++             <span
++               class="warn"
++             >
++               could not read
++             </span>
++           </dd>
++         </dl>
+          <button
+            class="ghost"
+            type="button"
+          >
+            Reload send posture
+          </button>
++       </div>
++     </aside>
++   </div>
++ </body>
+
+ ❯ ../../reviewer-one/read-recovery.test.tsx:27:75
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/16]⎯
+
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > unfinished raw reason survives failure even when another draft owns focus
+AssertionError: expected '' to be '  Prepare another routing check. ' // Object.is equality
+
+- Expected
++ Received
+
+-   Prepare another routing check. 
+
+ ❯ ../../reviewer-one/read-recovery.test.tsx:34:99
+     32|  fireEvent.click(reload());const other=screen.getByRole('textbox',{nam…
+     33|  await act(async()=>wire.pending.resolve(response(null,500)));await sc…
+     34|  fireEvent.click(reload());await screen.findByRole('textbox',{name:/^W…
+       |                                                                                                   ^
+     35| })
+     36| it.each(['heading','final','back'] as const)('failed read recovers a r…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/16]⎯
+
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > failed read recovers a removed heading review focus without submitting or retaining the old review
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > failed read recovers a removed final review focus without submitting or retaining the old review
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > failed read recovers a removed back review focus without submitting or retaining the old review
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)></button> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <aside
++       class="rail"
++     >
++       <div
++         class="card railcard campus-sends"
++       >
++         <h4>
++           This seat
++         </h4>
++         <dl
++           class="contactreview"
++         >
++           <dt>
++             Sends
++           </dt>
++           <dd>
++             <span
++               class="warn"
++             >
++               could not read
++             </span>
++           </dd>
++         </dl>
+          <button
+            class="ghost"
+            type="button"
+          >
+            Reload send posture
+          </button>
++       </div>
++     </aside>
++   </div>
++ </body>
+
+ ❯ ../../reviewer-one/read-recovery.test.tsx:39:136
+     37|  const wire=transport();await mount();await edit();await open();fireEv…
+     38|  const owned=owner==='heading'?screen.getByRole('heading',{name:'Revie…
+     39|  await act(async()=>wire.pending.resolve(response(null,500)));await sc…
+       |                                                                                                                                        ^
+     40|  fireEvent.click(reload());await screen.findByRole('textbox',{name:/^W…
+     41| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/16]⎯
+
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > operator_id identity/visit change clears the unfinished raw reason rather than exposing it on return
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > tenant_id identity/visit change clears the unfinished raw reason rather than exposing it on return
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > handle identity/visit change clears the unfinished raw reason rather than exposing it on return
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > display_name identity/visit change clears the unfinished raw reason rather than exposing it on return
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > seat identity/visit change clears the unfinished raw reason rather than exposing it on return
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > session identity/visit change clears the unfinished raw reason rather than exposing it on return
+TestingLibraryElementError: Unable to find role="textbox" and name `/^Why/`
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<aside[39m
+      [33mclass[39m=[32m"rail"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"card railcard campus-sends"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mThis seat[0m
+        [36m</h4>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"ghost"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mReload send posture[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</aside>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ ../../reviewer-one/read-recovery.test.tsx:52:77
+     50| it.each(['operator_id','tenant_id','handle','display_name','seat','ses…
+     51|  transport();const view=await mount();await edit();const other=part===…
+     52|  view.rerender(<CampusSends seat={other} sessionVersion={2}/>);await s…
+       |                                                                             ^
+     53|  view.rerender(<CampusSends seat={ACTOR} sessionVersion={3}/>);await s…
+     54| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/16]⎯
+
+ FAIL  ../../reviewer-one/read-recovery.test.tsx > a stop draft is never reused for resumption or resurrected when posture returns to stop
+AssertionError: expected '  Prepare another routing check. ' to be '' // Object.is equality
+
+- Expected
++ Received
+
++   Prepare another routing check. 
+
+ ❯ ../../reviewer-one/read-recovery.test.tsx:61:313
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/16]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  16 failed | 11 passed (27)
+   Start at  23:16:46
+   Duration  8.44s (transform 90ms, setup 0ms, import 295ms, tests 6.95s, environment 997ms)
+

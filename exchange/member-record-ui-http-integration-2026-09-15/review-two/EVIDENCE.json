@@ -1,0 +1,102 @@
+{
+  "disposition": "APPROVED FOR BOUNDED PREPARATION",
+  "scope": "Source-only adjudication of test expectation correction; no runtime executed by this reviewer",
+  "inputs": {
+    "host": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordRoute.tsx",
+      "sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401"
+    },
+    "host_tests": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecord.test.tsx",
+      "sha256": "788e0e5efe6bfd586714748acf7dc6357e9713a4af3c35673f32e55aa5dd0790"
+    },
+    "host_readme": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/README.md",
+      "sha256": "8edfaa0323a99532ee29840cf272428c6c9f9269cce5cd4fd22543566839c7f0"
+    },
+    "integration_readme": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/README.md",
+      "sha256": "b8dfce61f271683c66265903dcfd30731ea03881aeeea6e9e86a5b757e4ff62f"
+    },
+    "old_test": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/candidate01/web/src/MemberRecordUiHttp.test.tsx",
+      "sha256": "e6f05771a15dcfb61eca008fe47ca9e9c49831e25c304b78603bcbcb7351ee2a"
+    },
+    "corrected_test": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/web/src/MemberRecordUiHttp.test.tsx",
+      "sha256": "c8b9cc5d3525fd6b83f731ae694f9aa39dd3247942e6796dc970fc469d24ba45"
+    },
+    "correction_diff": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/host-check-test-correction.diff",
+      "sha256": "f567d7897145f195603ec88309f97d83689ed1e8f77ec7b862b201e7d9f92151"
+    },
+    "candidate_results": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/candidate01/results.json",
+      "sha256": "8644738e9d72be432f3e49c469db38f85330019de28a1e7f4468ed7fb7dc8d1d"
+    },
+    "candidate_child_results": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/candidate01/child-results.json",
+      "sha256": "3faf3a31825e97f1511935c521fda783f1feee0f5394ee23046cd402dcbf16e0"
+    },
+    "candidate_vitest": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/candidate01/vitest.json",
+      "sha256": "a07bce441cc5d08fa9c85db5cdef33301c39fc531af521072edc744dd5f87ed0"
+    },
+    "candidate_log": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/candidate01/tests.log",
+      "sha256": "72664a880478465b612842f7abd8759a83092aada7b4387add5f179b21cf9f7d"
+    },
+    "candidate_types": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/candidate01/types.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "candidate_inputs": {
+      "path": "exchange/member-record-ui-http-integration-2026-09-15/candidate01/inputs.json",
+      "sha256": "fd348fdeb63179df4292e4fc9a896fd674e0277d13f2e44731ea9698faae4a31"
+    }
+  },
+  "unchanged_named_dependencies": {
+    "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordRoute.tsx": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401",
+    "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecord.test.tsx": "788e0e5efe6bfd586714748acf7dc6357e9713a4af3c35673f32e55aa5dd0790",
+    "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordBody.test.tsx": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc",
+    "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/MemberRecordBody.tsx": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+    "exchange/member-own-record-foundation-2026-09-15/ui/presentation/Presentation.test.tsx": "8fa3d2656758a11d702d63aead0556e6afe9f04bdfafc098aef99c8f16ec664b",
+    "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReport.tsx": "536b1a9087adad728b65be6bf56ab8b13af85872bcf443971305f4c4d53da2ef",
+    "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/candidate01/inputs/web/src/ReportPage.tsx": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94",
+    "exchange/member-record-http-integration-2026-09-15/web/src/memberRecord.ts": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929",
+    "exchange/member-record-http-integration-2026-09-15/web/src/memberReporting.ts": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+    "exchange/member-record-http-integration-2026-09-15/web/src/reportSession.ts": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+    "exchange/member-record-http-integration-2026-09-15/web/src/reportSubmission.ts": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+    "exchange/member-record-http-integration-2026-09-15/web/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "exchange/member-record-ui-http-integration-2026-09-15/web/tsconfig.json": "08f7a26d7c03ea6ddb0324f8e417331aa5904fb784141da2c4811b6c171c7ec5",
+    "exchange/member-record-ui-http-integration-2026-09-15/web/vitest.config.mts": "5ca02fb7d2eb93d1a3f580829aeba3d87c5ac6129402bca136b490c2a2dcca93",
+    "exchange/member-record-ui-http-integration-2026-09-15/run.py": "e8c40093ac83ba8a246a6cc39d76a9d8ec7ba46aa5105145fbbc0cfdd04ac08c",
+    "exchange/member-record-ui-http-integration-2026-09-15/fixture.py": "44423546af0239105037d9acca0436be8be31ccbb6a50613ccaa4701a5da73f8",
+    "exchange/member-own-record-foundation-2026-09-15/backend/composition/app.py": "619dfc007bb6b1739434bf4c7ba84f3070d8c756cc3dd5bf745cdec5a92747eb",
+    "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/member_record.py": "0deb56f9185dea033b9324b4c55176e2e94346b6fa6688b630fe94fa39db8535"
+  },
+  "exact_diff_reproduced": true,
+  "all_original_lines_and_assertions_retained": true,
+  "added_line_count": 6,
+  "captured_runtime": {
+    "passed": 37,
+    "failed": 1,
+    "total": 38,
+    "typecheck_exit": 0,
+    "alpha_requests": 13,
+    "alpha_statuses": [
+      200
+    ],
+    "record_response_count": 6,
+    "database_verification_recorded": false,
+    "http_thread_stopped": true,
+    "child_reaped": true,
+    "owned_worker_absent": true
+  },
+  "limits": [
+    "Corrected38 not executed in this review",
+    "Six exact staged access rows still require successful runtime verification",
+    "No native keyboard/focus or cookie-policy qualification",
+    "Source unchanged; no product defect cured or broader acceptance inferred"
+  ]
+}

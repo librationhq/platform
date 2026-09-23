@@ -1,0 +1,27 @@
+{
+  "run": 1,
+  "success": false,
+  "selected": [
+    "packages.spine.tests.test_console_holds.Holds.test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED"
+  ],
+  "failures": [
+    [
+      "packages.spine.tests.test_console_holds.Holds.test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_console_holds.py\", line 790, in test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED\n    self.assertIn(\"escalation\", r.json()[\"detail\"])\nAssertionError: 'escalation' not found in \"the statespec forbids 'early_not_campus' from 'triage_review' (resolve 'none', protect 'none', overlay 'none', obligations_met=True, live_notice=False, stale_pending=True)\"\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 15.60155554197263,
+  "observations": [],
+  "input_count": 283,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 fictional component, client pool, no transaction proxy/deployment qualification"
+}

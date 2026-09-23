@@ -1,0 +1,18 @@
+Independent sequential invocation 1; prechecked worker 4167 unused.
+migration-release: spine-intake-test-pg-4167 sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+test_encoded_direct_parsing_control_cannot_escape_transaction (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_encoded_direct_parsing_control_cannot_escape_transaction) ... ok
+migration-release: cleaned spine-intake-test-pg-4167
+
+----------------------------------------------------------------------
+Ran 1 test in 1.412s
+
+OK
+Independent sequential invocation 2; prechecked worker 4167 unused.
+migration-release: spine-intake-test-pg-4167 sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+test_encoded_direct_parsing_control_cannot_escape_transaction (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_encoded_direct_parsing_control_cannot_escape_transaction) ... ok
+migration-release: cleaned spine-intake-test-pg-4167
+
+----------------------------------------------------------------------
+Ran 1 test in 1.382s
+
+OK

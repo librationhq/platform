@@ -1,0 +1,106 @@
+{
+  "status": "prospective exchange preparation; exercised locally, not landed",
+  "tier": "T0, off-cliff",
+  "sources": [
+    {
+      "path": "candidate01/anchor.py",
+      "sha256": "745873d05844a740dffaf346313e779a22533357a14e2758adcff8ba3eeb59b9"
+    },
+    {
+      "path": "candidate01/worker.py",
+      "sha256": "34078f727ba85576603fa089fec4de74905e64b33dcd83ce241e156d4ae932ee"
+    },
+    {
+      "path": "candidate01/worker_chain.py",
+      "sha256": "e1f4a400777b91f879fc61ab2fb37ea33d367eb2ce68a9fbe642238096187bb7"
+    },
+    {
+      "path": "candidate01/worker.patch",
+      "sha256": "0ca79fa724040277753c33921427b98afc94acd0b9888f4bedb52357a60b2b93"
+    },
+    {
+      "path": "candidate01/anchor.patch",
+      "sha256": "b11a67b55027e76a56b9067ff647ea3822f9eceb3af913899e0179bc942c5d6b"
+    },
+    {
+      "path": "tests/test_worker_chain_independent.py",
+      "sha256": "1519659ce888db7d5650fc7e7af16df485eaaf4f24624bfa94374a521c04593d"
+    },
+    {
+      "path": "candidate01/predecessor_db_contracts.py",
+      "sha256": "7eec97a3601cd7ef40d9e197cee981024ce66dabe67bbc70b81500249f426ea3"
+    },
+    {
+      "path": "DB-BOUND-FILES.json",
+      "sha256": "2810c1c1c559211abed9f419af4a66695b733dd2d8b247fab8d4e2c9f6c3381a"
+    },
+    {
+      "path": "run_db.py",
+      "sha256": "e86029ff1ad9332427f2285a714f493503ffefbd67694468ee57e697d2d68deb"
+    }
+  ],
+  "results": [
+    {
+      "path": "workertest01/results.json",
+      "sha256": "9ff48e6e378ce2ad3e89119b07a8bf9f1b8f866b90adbc2e8df06c342188a316"
+    },
+    {
+      "path": "workertest01/child-results.json",
+      "sha256": "7ab11652cbe138ed22b85993d912da78322df1cc8dd391b724ba721c3f1865aa"
+    },
+    {
+      "path": "workertest01/tests.txt",
+      "sha256": "b1e369b48ad8de0cc933d00e8dd1678fdb7095f39b2cf7f75072fa6a2f958ed5"
+    }
+  ],
+  "source_reviews": [
+    {
+      "path": "assessment/SOURCE-REVIEW.md",
+      "sha256": "00aaa583b58ed3f4478b17e48f927de8be19aee08eaf3fb24e4c97bad4d4c5ee"
+    },
+    {
+      "path": "assessment/SOURCE-REVIEW-EVIDENCE.json",
+      "sha256": "50f824fd54aa556ee098ff6e78cc2ee00ca7d4aaee334458219cc09bca629df7"
+    },
+    {
+      "path": "review/REPORT.md",
+      "sha256": "8332f6601e93e4d0493776808e690b6101faa262537ca4c4e145c3193334f46f"
+    },
+    {
+      "path": "review/BINDINGS.json",
+      "sha256": "7905d1e78a9848b4d3512e9bdb9c92946a6fe2a350a41f47457f8df8a6a4dc7a"
+    }
+  ],
+  "observed": {
+    "methods": 24,
+    "new_worker_methods": 14,
+    "adapted_predecessor_methods": 10,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "test_seconds": 2.97,
+    "total_seconds": 16.896588125033304,
+    "bound_files": 152,
+    "loaded_modules": 15,
+    "sql_inputs": 125,
+    "input_changes": [],
+    "child_exit": 0,
+    "child_reaped": true,
+    "owned_container_absent": true,
+    "scratch_removed": true,
+    "worker": 4333,
+    "port": 9834
+  },
+  "qualification_scope": "Actual PostgreSQL staging/public fold, exact candidate chain and beat AST, real local RFC3161 tokens, privileged file export/read and independent pinned verification. Unrelated beat organs explicitly inert.",
+  "not_established": [
+    "whole-worker or CLI production TSA assembly",
+    "actual member API producer in this test",
+    "production provider/trust/custody qualification",
+    "current migrations or full oracle",
+    "concurrent or crash-safe exactly-once TSA egress",
+    "legacy per-card invalid-token recovery",
+    "general validation of malformed nonempty caller CA before a signing attempt",
+    "full platform or real-use acceptance"
+  ],
+  "boundaries": "No product source, Git/ref/index/remote, parked package, oracle, landing or activation action in this unit; founder reservations unchanged."
+}

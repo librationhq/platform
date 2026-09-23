@@ -1,0 +1,160 @@
+{
+  "scope": "T0/off-cliff independent PostgreSQL contract preparation; no execution",
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/tests/test_explicit_grants_independent.py",
+      "sha256": "5722d579380a51a9aa46005ef53e2805805601773ee8577b65f2bb2f33dc72b1",
+      "bytes": 30960
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/tests/fixture.sql",
+      "sha256": "19a98e30abc1e450974023f8d201862d85917d3c3bab1c0604e0401a12d9a312",
+      "bytes": 1600
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/tests/README.md",
+      "sha256": "452a2ec307b7689a0fb662c711a83610db975b06972414f9f110dda0821e39cf",
+      "bytes": 3599
+    }
+  ],
+  "subjects_and_inputs": [
+    {
+      "role": "candidate",
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate03/explicit_grants.py",
+      "sha256": "552eec249d2567fa9905f26907a0a19b004ed476524270a72d32fb3ea691a99e",
+      "bytes": 9699
+    },
+    {
+      "role": "grant_schema",
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/schema/appeal_grants.v2.prospective.sql",
+      "sha256": "c36f111c8d9deda3834abdf519ec4b2be5dab136ac4e6620795e0b88a63ee776",
+      "bytes": 6899
+    },
+    {
+      "role": "identity",
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+      "bytes": 44148
+    },
+    {
+      "role": "transaction",
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "bytes": 13890
+    },
+    {
+      "role": "responsibility_schema",
+      "path": "exchange/member-appeal-workflow-2026-09-15/responsibility/schema/appeal_responsibility.v4.prospective.sql",
+      "sha256": "27b39b8490a808a6b526b999aea827cea563aa76f88d50aa5d851d32f6dca058",
+      "bytes": 5270
+    },
+    {
+      "role": "historical_schema_manifest",
+      "path": "exchange/member-system-proof-preparation-2026-09-15/DB-HISTORICAL-INPUTS.json",
+      "sha256": "c3a60f6300900266ba8c37c77a98373b388d1743abce7b3ac4664a9e5fc31d2b",
+      "bytes": 37937
+    },
+    {
+      "role": "assessment",
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/assessment/REPORT.md",
+      "sha256": "aeb634e66b3277a2d6125c834c58e2a4727e09b49aaceebe7d8c06c9eae2d1f9",
+      "bytes": 10213
+    },
+    {
+      "role": "base_appeal_schema",
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "bytes": 11447
+    },
+    {
+      "role": "operator_schema",
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "bytes": 5632
+    },
+    {
+      "role": "appeal_immutability",
+      "path": "db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a",
+      "bytes": 5089
+    },
+    {
+      "role": "historical_default_grants",
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "bytes": 4177
+    }
+  ],
+  "runtime_contract": {
+    "candidate_alias": "explicit_appeal_grants",
+    "suite_alias": "appeal_grant_contracts",
+    "configure_keywords": [
+      "admin_dsn",
+      "app_dsn",
+      "writer_dsn"
+    ],
+    "worker": 4339,
+    "hosts": [
+      "127.0.0.1",
+      "localhost"
+    ],
+    "port": 9840,
+    "database": "postgres",
+    "roles": [
+      "postgres",
+      "appeal_grant_reader",
+      "appeal_grant_writer"
+    ],
+    "fictional_passwords": [
+      "test",
+      "fictional-grant-reader",
+      "fictional-grant-writer"
+    ],
+    "signing_key": "supplied explicitly by root child environment; not read/replaced/displayed by preparation",
+    "schema_order": [
+      "historical0001-0123",
+      "responsibility v4",
+      "grant SQL v2",
+      "tests/fixture.sql"
+    ],
+    "child_seconds": 120,
+    "statement_timeout_seconds": 16,
+    "lock_timeout_seconds": 13,
+    "expiry_windows": "three approximately five-second windows; actual cryptographic/database clocks, no time mocks"
+  },
+  "static_verification": {
+    "instrument": "Python ast.parse + finite SHA256",
+    "python": "/private/tmp/libration-r6-py312-olh27u7l/bin/python -B",
+    "method_count": 17,
+    "methods": [
+      "test_linked_and_unanchored_exact_action_scope_no_card_or_subject_wildcard",
+      "test_assignment_and_active_identity_are_not_grants_and_evidence_is_partial",
+      "test_latest_deny_future_and_expired_replacements_never_revive_old_allow",
+      "test_history_and_head_cannot_mutate_jump_rewind_or_disappear",
+      "test_spine_app_has_no_inherited_grant_table_head_or_view_rights",
+      "test_reader_cannot_self_grant_or_advance_head",
+      "test_writer_cas_conflict_rolls_back_new_head_and_cross_tenant_edges",
+      "test_competing_writers_same_expected_revision_publish_only_one",
+      "test_revocation_before_admission_wins_after_observed_wait",
+      "test_admission_savepoint_release_keeps_fence_until_later_revocation",
+      "test_cookie_expiry_after_missing_head_and_history_relation_waits_is_401",
+      "test_grant_expiry_across_permission_wait_uses_current_database_clock",
+      "test_containing_savepoint_rollback_discards_admission_fence",
+      "test_writer_and_reader_never_commit_callers_transaction_or_advance_on_read",
+      "test_stale_revision_only_disclosed_after_current_grant_and_identity",
+      "test_owned_transaction_and_backend_failure_are_not_permission_refusals",
+      "test_explicit_validity_and_structural_inputs_are_not_silently_defaulted"
+    ],
+    "imports_executed": false,
+    "tests_executed": false,
+    "sql_executed": false,
+    "services_started": false
+  },
+  "limitations": [
+    "No actual outcomes established.",
+    "Trusted writer records provenance but no issuer authority is authenticated.",
+    "Direct fictional appeal/responsibility metadata is not protected storage or a qualified producer.",
+    "Explicit grant evidence leaves security not_evaluated and producer_authorized false.",
+    "No whole-platform, full-migration, institutional, protected-content or landing acceptance."
+  ]
+}

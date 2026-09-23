@@ -1,0 +1,125 @@
+{
+  "run": 41,
+  "success": true,
+  "selected": [
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback",
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_directory_reads_follow_two_tenants_on_one_physical_backend",
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_key_rotation_during_notice_wait_cannot_sign",
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_private_reauthentication_refuses_unowned_and_wrong_tenant_connections",
+    "packages.spine.tests.test_session_transactions.SessionTransactions.test_review_and_confirmation_do_not_need_a_second_checkout",
+    "packages.spine.tests.test_session.SessionSeamTest.test_a_NON_ASCII_signature_refuses_and_does_NOT_raise",
+    "packages.spine.tests.test_session.SessionSeamTest.test_a_cross_tenant_token_NEVER_REACHES_THE_DATABASE",
+    "packages.spine.tests.test_session.SessionSeamTest.test_a_cross_tenant_token_is_refused",
+    "packages.spine.tests.test_session.SessionSeamTest.test_a_signed_token_for_an_unknown_operator_is_refused",
+    "packages.spine.tests.test_session.SessionSeamTest.test_a_tampered_token_is_refused",
+    "packages.spine.tests.test_session.SessionSeamTest.test_a_validly_signed_token_with_a_NON_UUID_op_refuses_FLAT_not_500",
+    "packages.spine.tests.test_session.SessionSeamTest.test_an_EXPIRED_session_token_is_refused",
+    "packages.spine.tests.test_session.SessionSeamTest.test_login_body_cannot_smuggle_an_identity",
+    "packages.spine.tests.test_session.SessionSeamTest.test_login_is_an_anti_oracle",
+    "packages.spine.tests.test_session.SessionSeamTest.test_login_then_whoami_carries_the_operator",
+    "packages.spine.tests.test_session.SessionSeamTest.test_logout_clears_the_cookie",
+    "packages.spine.tests.test_session.SessionSeamTest.test_reads_stay_open_no_session_required",
+    "packages.spine.tests.test_session.SessionSeamTest.test_the_constant_time_compare_is_TOTAL_over_every_str",
+    "packages.spine.tests.test_session.SessionSeamTest.test_the_operator_is_the_directory_name_not_a_body_string",
+    "packages.spine.tests.test_session.SessionSeamTest.test_the_password_is_actually_verified",
+    "packages.spine.tests.test_session.SessionSeamTest.test_the_session_cookie_is_HTTPONLY_and_SAMESITE_STRICT",
+    "packages.spine.tests.test_session.SessionSeamTest.test_the_signing_bites_when_the_SECRET_is_sabotaged",
+    "packages.spine.tests.test_session.SessionSeamTest.test_whoami_REFUSES_without_a_session",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_absent_campus_switch_is_serialized_against_first_freeze_insert",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_actor_disabled_or_renamed_while_waiting_and_valid_wait_control",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_artifact_only_cannot_approve_without_reviewed_reason_and_actor",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_both_preparations_are_read_only_and_final_attribution_is_exact",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_concurrent_duplicate_final_records_one_act_only",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_correction_freeze_versions_and_absence_are_bound_but_ordinary_refusal_stay_available",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_direct_correction_signature_waits_for_same_campus_and_global_freeze_winner",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_direct_correction_winner_blocks_own_and_global_freeze_but_not_other_campus",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_event_failure_rolls_back_both_http_business_acts",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_full_actor_changes_and_rotation_refuse_old_reviews",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_missing_and_tampered_reason_or_token_cannot_record_either_act",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_new_same_count_assessment_refuses_outer_review",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_public_notice_state_and_instruction_changes_require_new_review",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_refusal_available_without_assessment_or_rendering_and_binds_hidden_selection",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_refusal_uses_existing_missing_selection_representation",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_approval_parent_fk_lock",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_correction_freeze_coordination_wait",
+    "packages.spine.tests.test_notice_action_review.NoticeActionReview.test_session_expiry_after_notice_lock_in_get_prepare_and_final"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 54.800214209011756,
+  "observations": [
+    {
+      "case": "actual-deferred-card-hold",
+      "approval_status": 409,
+      "approval_body": "{\"detail\":\"This review cannot be used for this approval. This attempt did not record an approval. Review it again before confirming.\"}",
+      "caught_commit_errors": [
+        {
+          "type": "CheckViolation",
+          "constraint": "card_hold_i5",
+          "sqlstate": "23514"
+        }
+      ],
+      "approval_rows_and_events": 0,
+      "terminal_base_preserved": true,
+      "context_after_rollback": [
+        "",
+        ""
+      ],
+      "rejection_control": 200,
+      "rejection_events": 1
+    },
+    {
+      "directory_tenant_sequence": [
+        "00000000-0000-4000-8000-000000000001",
+        "df609086-cb5d-48b1-afff-f39ae6be0cc8",
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "physical_backends": 1,
+      "unscoped_rls": true,
+      "three_lookup_paths": [
+        "cookie",
+        "password",
+        "validated_subject"
+      ]
+    },
+    {
+      "act": "approve",
+      "status": 200,
+      "event_count": 1,
+      "max_size": 1,
+      "role": [
+        "spine_app",
+        false,
+        false
+      ],
+      "context_cleared": true
+    },
+    {
+      "act": "reject",
+      "status": 200,
+      "event_count": 1,
+      "max_size": 1,
+      "role": [
+        "spine_app",
+        false,
+        false
+      ],
+      "context_cleared": true
+    }
+  ],
+  "input_count": 276,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 fictional component, client pool, no transaction proxy/deployment qualification"
+}

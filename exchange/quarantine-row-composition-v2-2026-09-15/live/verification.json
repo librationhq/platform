@@ -1,0 +1,36 @@
+{
+  "status": "verified native v2 baseline; recorded-reason wording remains refused",
+  "runtime_inputs": 302,
+  "actual_responses": 16,
+  "delivered_responses": 16,
+  "actual_final_requests": 4,
+  "actual_final_statuses": [
+    200,
+    200,
+    409,
+    200
+  ],
+  "client_manifest": "1542910b541fc1d799b60017733365ea2488fffcde8bf1a6d9fbb3ef18e0f176",
+  "server_manifest": "8323a84b0a47c4fde47ffaa6052e601105b2b6570e2da8bbb3f1fe7634b01e7c",
+  "evidence": {
+    "README.md": "9c25e4128fd4bbc0e23c9a3b81d5df19d32c86c23cf8c91c6be6e27fa773ec1a",
+    "verify.py": "c421f5bedcced23db396b24c85928e824129a537c5606c423ac14b218bfebdcf",
+    "server.py": "a5cfea67528744d931296db84039fb4a4554dd3d69683e85c01d544906d5deb8",
+    "control.py": "6f4d26e8264e0ea129ea0f7d2c7a2893aa836a0c2b1cebff1f3e6b6e9c879b29",
+    "live-main.tsx": "f6a1ea42dced5fea0d47b8dd192784ccece067ff52a29d9e48af8bac446ba05c",
+    "live.html": "29d0043886841603e54d0f020e2d4edd8c4e1b7750ba40403dbaaf2b1b33a6b3",
+    "vite.config.mjs": "4538c1c03270459455edf34a89229ad69676c3316126b6aaa925bd324cd9b175",
+    "server-log.txt": "577ade511008fd41cc15916d04ecfb0cd08834412824e4b7be303a70d4d52831",
+    "vite-log.txt": "0d5b5e0913cace65b13907e3999b7514d5dfeb45abfad073865ea93715db9264",
+    "runtime-bindings.json": "ceaadf52491c9db2b446f2d5b9a58406df517f76d2529a61a79f64481b25f1e7",
+    "initial-state.json": "c897792882dcdf08ab7a8a601a8c9c3cb6b33e8fb8cf4ce0294482d620f1deeb",
+    "final-state.json": "60a702aa5f9a62631cf91f1af436bc0c2445f6c88a6229b6e17f873f5e4e7e31",
+    "requests.jsonl": "47c62ce374bc3b27815813915e87868af84d017436d2d2c3925f35eb25cb32bd",
+    "actual-responses.jsonl": "7ede80b94a7edc076b114038feb8ccc27e7703ae8be188305c77d05691748d0a",
+    "delivered-responses.jsonl": "3a6fef1fd15a1b467069b1f32c507c5748a9cc8068a41bbebfc56f56e53cae55",
+    "database-after-final.jsonl": "4b2bc6555baadffc465b316caf5ddaac9ec94c31d2eef54d8e7742b08ee7edce",
+    "controls.jsonl": "d05ece6ebcf3cec4ef497eeeb9c88b5ec0ed7fd6a037a5edddd84ae197297f06",
+    "control-observations.jsonl": "9c905e245f90349f18768508b1adeb950f3bb0f4ebc1a9e4e06c153a404174fa",
+    "stopped-processes.json": "f0813cf8af2721e79d7dd995a8259cec50c5a95beb2c5d0e5e5203ef62aa4f6f"
+  }
+}

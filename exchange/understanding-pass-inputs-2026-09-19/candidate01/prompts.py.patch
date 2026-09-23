@@ -1,0 +1,287 @@
+--- packages/spine/understand/prompts.py
++++ exchange/understanding-pass-inputs-2026-09-19/candidate01/prompts.py
+@@ -59,9 +59,13 @@
+ from __future__ import annotations
+ 
+ import json
+-
+-from packages.spine.tenancy import session_tenant
+-from packages.spine.understand.runs import Prompt, _withhold_prose
++from dataclasses import dataclass
++from datetime import datetime
++from uuid import UUID, uuid4
++
++from appeal_security_fence import enter_security_admission
++from packages.spine.tenancy import assert_tenant_transaction, session_tenant
++from packages.spine.understand.runs import Prompt, _withhold_prose, report_ref
+ from packages.spine.understand.taxonomy import load_release
+ 
+ #: His cite. Seated beside every text below, and beside every ruling this
+@@ -689,11 +693,16 @@
+         # wondering whether a u1 prompt is release-scoped.
+         graph_release = None
+ 
++    leaves = load_release(conn, taxonomy_release) if step == "u2" else None
++    return _render_prompt(step, card_so_far, reports=reports, nodes=nodes,
++                          leaves=leaves, graph_release=graph_release)
++
++
++def _render_prompt(step, card_so_far, *, reports, nodes, leaves, graph_release):
++    """One unchanged assembly for the legacy reader and the captured-input path."""
+     turn = STEP_TURNS[step]
+     if step == "u2":
+-        turn = turn.replace(
+-            TAXONOMY_SLOT,
+-            render_taxonomy(load_release(conn, taxonomy_release)))
++        turn = turn.replace(TAXONOMY_SLOT, render_taxonomy(leaves))
+     elif step == "u3":
+         turn = turn.replace(GRAPH_SLOT,
+                             render_campus_list(graph_release, nodes))
+@@ -758,3 +767,247 @@
+         rows = cur.fetchall()
+     return [render_report(received=r, channel=ch, verification=v, words=w)
+             for r, ch, v, w in rows]
++
++
++# Resource bounds refuse incomplete capture; they never truncate a prompt or
++# establish a qualified security determination. No protected digest is retained.
++MAX_CAPTURE_SOURCES = 512
++MAX_CAPTURE_RELATIONSHIPS = 4096
++MAX_CAPTURE_GRAPH_NODES = 4096
++MAX_CAPTURE_TAXONOMY_LEAVES = 4096
++
++
++class PassInputsUnavailable(ValueError):
++    """Input provenance is incomplete; not a claim about safety or authority."""
++
++
++def _capture_require(condition):
++    if not condition:
++        raise PassInputsUnavailable('Understanding pass inputs are unavailable.')
++
++
++@dataclass(frozen=True, slots=True, repr=False)
++class CapturedReport:
++    report_id: UUID
++    received_at: datetime
++    source_channel: str
++    verification_tier: str
++    content_text: str
++    origin_card_id: UUID
++    intake_receipt_id: UUID | None
++    shield_level: str
++
++    def __post_init__(self):
++        _capture_require(type(self.report_id) is UUID and type(self.origin_card_id) is UUID)
++        _capture_require(self.intake_receipt_id is None or type(self.intake_receipt_id) is UUID)
++        _capture_require(type(self.received_at) is datetime and self.received_at.tzinfo is not None
++                         and self.received_at.utcoffset() is not None)
++        _capture_require(all(type(v) is str for v in
++            (self.source_channel, self.verification_tier, self.content_text, self.shield_level)))
++        _capture_require(self.shield_level in ('default', 'elevated'))
++
++
++@dataclass(frozen=True, slots=True, repr=False)
++class CapturedReceipt:
++    receipt_id: UUID
++    report_id: UUID
++    original_card_id: UUID
++    comparison_available: bool
++
++    def __post_init__(self):
++        _capture_require(all(type(v) is UUID for v in
++            (self.receipt_id, self.report_id, self.original_card_id)))
++        _capture_require(self.comparison_available is True)
++
++
++@dataclass(frozen=True, slots=True, repr=False)
++class CapturedDEK:
++    dek_id: UUID
++    card_id: UUID
++    shredded_at: datetime | None
++
++    def __post_init__(self):
++        _capture_require(type(self.dek_id) is UUID and type(self.card_id) is UUID)
++        _capture_require(self.shredded_at is None)
++
++
++@dataclass(frozen=True, slots=True, repr=False)
++class CapturedSourceVersion:
++    source_kind: str
++    source_id: UUID
++    revision: int
++    live: bool
++
++    def __post_init__(self):
++        _capture_require(type(self.source_kind) is str and self.source_kind in ('report', 'receipt', 'dek'))
++        _capture_require(type(self.source_id) is UUID and type(self.revision) is int and self.revision > 0)
++        _capture_require(self.live is True)
++
++
++@dataclass(frozen=True, slots=True, repr=False)
++class CapturedInputs:
++    """Protected in-memory input bytes and exact metadata; never clearance.
++
++    Construction, possession and capture_id grant no authority. The caller must
++    end the actual capture owner before invoking a provider. Retained pass
++    publication/current admission and real-data authorization remain separate.
++    """
++    tenant_id: UUID
++    card_id: UUID
++    capture_id: UUID
++    reports: tuple[CapturedReport, ...]
++    source_versions: tuple[CapturedSourceVersion, ...]
++    report_ancestry: tuple[tuple[UUID, UUID], ...]
++    receipt_links: tuple[CapturedReceipt, ...]
++    ancestor_cards: tuple[UUID, ...]
++    ancestor_deks: tuple[CapturedDEK, ...]
++    graph_release: str | None
++    graph_nodes: tuple[tuple[str, str], ...]
++    taxonomy_release: str
++    taxonomy_leaves: tuple[tuple[str, bool], ...]
++
++    def __post_init__(self):
++        _capture_require(all(type(v) is UUID for v in (self.tenant_id, self.card_id, self.capture_id)))
++        for values, item_type in ((self.reports, CapturedReport),
++                (self.source_versions, CapturedSourceVersion), (self.receipt_links, CapturedReceipt),
++                (self.ancestor_deks, CapturedDEK), (self.ancestor_cards, UUID)):
++            _capture_require(type(values) is tuple and len(values) <= MAX_CAPTURE_SOURCES
++                             and all(type(v) is item_type for v in values))
++        _capture_require(bool(self.reports) and bool(self.ancestor_cards))
++        _capture_require(type(self.report_ancestry) is tuple
++                         and len(self.report_ancestry) <= MAX_CAPTURE_RELATIONSHIPS)
++        _capture_require(all(type(pair) is tuple and len(pair) == 2
++            and all(type(v) is UUID for v in pair) for pair in self.report_ancestry))
++        _capture_require(self.graph_release is None or
++                         (type(self.graph_release) is str and bool(self.graph_release)))
++        _capture_require(type(self.graph_nodes) is tuple and len(self.graph_nodes) <= MAX_CAPTURE_GRAPH_NODES
++            and all(type(pair) is tuple and len(pair) == 2 and all(type(v) is str for v in pair)
++                    for pair in self.graph_nodes))
++        _capture_require(self.graph_release is not None or not self.graph_nodes)
++        _capture_require(type(self.taxonomy_release) is str and bool(self.taxonomy_release))
++        _capture_require(type(self.taxonomy_leaves) is tuple
++            and 0 < len(self.taxonomy_leaves) <= MAX_CAPTURE_TAXONOMY_LEAVES
++            and all(type(pair) is tuple and len(pair) == 2 and type(pair[0]) is str
++                    and type(pair[1]) is bool for pair in self.taxonomy_leaves))
++        report_ids = {r.report_id for r in self.reports}
++        receipt_ids = {r.intake_receipt_id for r in self.reports if r.intake_receipt_id is not None}
++        dek_ids = {d.dek_id for d in self.ancestor_deks}
++        _capture_require(len(report_ids) == len(self.reports)
++                         and len(dek_ids) == len(self.ancestor_deks))
++        _capture_require({r.receipt_id for r in self.receipt_links} == receipt_ids
++                         and len(receipt_ids) == len(self.receipt_links))
++        _capture_require(set(self.ancestor_cards) == {self.card_id}
++            | {r.origin_card_id for r in self.reports} | {c for _, c in self.report_ancestry})
++        _capture_require(len(set(self.ancestor_cards)) == len(self.ancestor_cards)
++                         and len(set(self.report_ancestry)) == len(self.report_ancestry))
++        observed = set(self.report_ancestry)
++        _capture_require(all(r in report_ids for r, _ in observed))
++        _capture_require(all((r.report_id, self.card_id) in observed
++            and (r.report_id, r.origin_card_id) in observed for r in self.reports))
++        receipts = {r.receipt_id: r for r in self.receipt_links}
++        for report in self.reports:
++            if report.intake_receipt_id is not None:
++                receipt = receipts[report.intake_receipt_id]
++                _capture_require(receipt.report_id == report.report_id
++                                 and receipt.original_card_id == report.origin_card_id)
++        _capture_require(all(d.card_id in set(self.ancestor_cards) for d in self.ancestor_deks))
++        expected = ({('report', v) for v in report_ids} | {('receipt', v) for v in receipt_ids}
++                    | {('dek', v) for v in dek_ids})
++        actual = {(v.source_kind, v.source_id) for v in self.source_versions}
++        _capture_require(expected == actual and len(actual) == len(self.source_versions))
++        _capture_require(len({n for n, _ in self.graph_nodes}) == len(self.graph_nodes)
++                         and len({leaf for leaf, _ in self.taxonomy_leaves}) == len(self.taxonomy_leaves))
++
++    @property
++    def source_refs(self) -> tuple[str, ...]:
++        """Only the actual rendered reports, in their captured rendering order."""
++        return tuple(report_ref(report.report_id) for report in self.reports)
++
++
++def _capture_rows(cur, statement, params, *, maximum=MAX_CAPTURE_SOURCES):
++    cur.execute(statement + ' LIMIT %s', (*params, maximum + 1))
++    rows = cur.fetchall()
++    _capture_require(len(rows) <= maximum)
++    return rows
++
++
++def capture_pass_inputs(conn, *, tenant_id: UUID, card_id: UUID,
++                        taxonomy_release: str) -> CapturedInputs:
++    """Capture exact in-memory inputs inside the caller's short typed owner.
++
++    Admission/UPDATE precedes the target card lock and all source reads. The
++    source fence stabilizes report/receipt/DEK and graph writers. It does NOT
++    cover global taxonomy: the bounded leaf query captures its actual slice;
++    publication must separately compare it under an appropriate release-parent
++    lock protocol. No whole-card or ai_run revision is treated as an input,
++    because ordinary pass progress itself changes those rows.
++
++    This is the rendered-report ancestry, not the complete copied-source
++    security context. Missing origin/version/dead source refuses; default shield
++    and an empty DEK inventory are observations, never qualified clearance.
++    There is no recursive graph/source traversal here and no persistent copy.
++    """
++    _capture_require(type(tenant_id) is UUID and type(card_id) is UUID)
++    _capture_require(type(taxonomy_release) is str and bool(taxonomy_release))
++    tenant = str(tenant_id)
++    with conn.cursor() as cur:
++        assert_tenant_transaction(cur, tenant)
++    with conn.transaction():
++        enter_security_admission(conn, tenant_id=tenant)
++        with conn.cursor() as cur:
++            cur.execute('SELECT card_id FROM spine.cards WHERE tenant_id=%s AND card_id=%s FOR SHARE',
++                        (tenant_id, card_id))
++            _capture_require(cur.fetchone() == (card_id,))
++            rows = _capture_rows(cur, 'SELECT report_id,received_at,source_channel,verification_tier,'
++                'content_text,origin_card_id,intake_receipt_id,shield_level FROM spine.reports '
++                'WHERE tenant_id=%s AND card_id=%s ORDER BY received_at,report_id', (tenant_id, card_id))
++            reports = tuple(CapturedReport(*row) for row in rows)
++            _capture_require(bool(reports))
++            report_ids = sorted((r.report_id for r in reports), key=str)
++            ancestry = tuple(_capture_rows(cur, 'SELECT report_id,card_id FROM spine.report_card_ancestry '
++                'WHERE tenant_id=%s AND report_id=ANY(%s::uuid[]) ORDER BY report_id,card_id',
++                (tenant_id, report_ids), maximum=MAX_CAPTURE_RELATIONSHIPS))
++            ancestor_ids = sorted({card_id} | {r.origin_card_id for r in reports}
++                                  | {c for _, c in ancestry}, key=str)
++            _capture_require(len(ancestor_ids) <= MAX_CAPTURE_SOURCES)
++            existing = _capture_rows(cur, 'SELECT card_id FROM spine.cards WHERE tenant_id=%s '
++                'AND card_id=ANY(%s::uuid[]) ORDER BY card_id', (tenant_id, ancestor_ids))
++            _capture_require({r[0] for r in existing} == set(ancestor_ids))
++            deks = tuple(CapturedDEK(*r) for r in _capture_rows(cur,
++                'SELECT dek_id,card_id,shredded_at FROM spine.dek_registry WHERE tenant_id=%s '
++                'AND card_id=ANY(%s::uuid[]) ORDER BY dek_id', (tenant_id, ancestor_ids)))
++            receipt_ids = sorted({r.intake_receipt_id for r in reports
++                                  if r.intake_receipt_id is not None}, key=str)
++            receipts = tuple(CapturedReceipt(*r) for r in _capture_rows(cur,
++                'SELECT receipt_id,report_id,original_card_id,comparison_available FROM spine.intake_receipts '
++                'WHERE tenant_id=%s AND receipt_id=ANY(%s::uuid[]) ORDER BY receipt_id',
++                (tenant_id, receipt_ids)))
++            versions = []
++            for kind, identities in (('report', report_ids), ('receipt', receipt_ids),
++                                     ('dek', sorted((d.dek_id for d in deks), key=str))):
++                rows = _capture_rows(cur, 'SELECT source_id,revision,live '
++                    'FROM spine.case_security_source_versions WHERE tenant_id=%s AND source_kind=%s '
++                    'AND source_id=ANY(%s::uuid[]) ORDER BY source_id', (tenant_id, kind, identities))
++                _capture_require({row[0] for row in rows} == set(identities))
++                versions.extend(CapturedSourceVersion(kind, *row) for row in rows)
++            _capture_require(len(versions) <= MAX_CAPTURE_SOURCES)
++            graph_release = graph_release_in_force(conn)
++            nodes = () if graph_release is None else tuple(_capture_rows(cur,
++                'SELECT node_id,label FROM graph.nodes WHERE tenant_id=%s AND release_id=%s '
++                'AND node_type=ANY(%s) ORDER BY node_id',
++                (tenant_id, graph_release, sorted(NAMEABLE)), maximum=MAX_CAPTURE_GRAPH_NODES))
++        leaves = load_release(conn, taxonomy_release, max_leaves=MAX_CAPTURE_TAXONOMY_LEAVES)
++        return CapturedInputs(tenant_id, card_id, uuid4(), reports, tuple(versions), ancestry,
++            receipts, tuple(ancestor_ids), deks, graph_release, nodes, taxonomy_release,
++            tuple(sorted(leaves.items())))
++
++
++def prompts_from_capture(captured: CapturedInputs, step: str, card_so_far: dict) -> Prompt:
++    """Render each round from one captured tuple; no connection or live reread."""
++    _capture_require(type(captured) is CapturedInputs)
++    reports = [render_report(received=r.received_at, channel=r.source_channel,
++        verification=r.verification_tier, words=r.content_text) for r in captured.reports]
++    return _render_prompt(step, card_so_far, reports=reports,
++        nodes=captured.graph_nodes if step in ('u3', 'u8') else (),
++        leaves=dict(captured.taxonomy_leaves) if step == 'u2' else None,
++        graph_release=captured.graph_release if step in ('u3', 'u8') else None)

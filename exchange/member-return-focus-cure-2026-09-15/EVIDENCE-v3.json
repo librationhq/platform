@@ -1,0 +1,51 @@
+{
+  "candidate": "focus successor03",
+  "root_baseline": {
+    "passed": 60,
+    "failed": 1,
+    "total": 61,
+    "types": 0
+  },
+  "root_candidate": {
+    "passed": 61,
+    "failed": 0,
+    "total": 61,
+    "types": 0
+  },
+  "independent_review_one": {
+    "passed": 63,
+    "failed": 0,
+    "types": 0,
+    "status": "APPROVED FOR BOUNDED PREPARATION"
+  },
+  "independent_review_two": {
+    "frozen_passed": 61,
+    "additional_probe_passed": 7,
+    "failed": 0,
+    "types": 0,
+    "status": "APPROVED FOR BOUNDED PREPARATION"
+  },
+  "http": {
+    "actual_api_postgresql_scenarios_passed": 3,
+    "synthetic_cookie_bridge": true,
+    "native_cookie_enforcement_qualified": false
+  },
+  "hashes": {
+    "exchange/member-return-focus-cure-2026-09-15/REVIEW-INPUTS-v3.json": "a98d5f02981560af3e0ec05d18d7e34a41c3d454ebbb33d9f57c1ec542823bd4",
+    "exchange/member-return-focus-cure-2026-09-15/baseline03/results.json": "4cd22b829b11db2045cd0d6b50464086422d57aeb47c2e438d6fa88879ea1b40",
+    "exchange/member-return-focus-cure-2026-09-15/baseline03/vitest.json": "f528cf90d563b72dc611d853278ab3e48442f2ed7ae0cd85570028b301ecb412",
+    "exchange/member-return-focus-cure-2026-09-15/candidate03/results.json": "d6eb13676a3adfffd95414a833279618e1ff88a9c05a92449202c7d9f252bdce",
+    "exchange/member-return-focus-cure-2026-09-15/candidate03/vitest.json": "0d9dec16f5642e420120b5b275ffc20b0844721b087b86b4e636fa4f027d5bc9",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/successor03/REVIEW.md": "a5e7d9977a501bfdf79ce51ca623ce147808e1f6b309441489921f79760f2236",
+    "exchange/member-return-focus-cure-2026-09-15/review-two/successor03/REVIEW.md": "5e86c3d7932151e8a3a1afd1ca1756ba6d571607ad8463b0badb215665f7ccf3",
+    "exchange/member-return-focus-cure-2026-09-15/review-one/successor03/EVIDENCE.json": "9eeadae0e3e9af57332a8027ecdc0540040e53f7e05fab124b2df7a41a765bcf",
+    "exchange/member-return-focus-cure-2026-09-15/review-two/successor03/EVIDENCE-CHECK.json": "2b99e1a320e210ea9d229abbc45437dba470a016578a6c1244da04aa697df825",
+    "exchange/member-http-integration-2026-09-15/FOCUS-v3-EVIDENCE.json": "a5a8f12284d829bfb012e0b5e79d518293ce9e6c2cc42c5a4b37f8a4ca2fc3da"
+  },
+  "limits": [
+    "Fictional exchange preparation only; no product or landing change",
+    "Prior failed captures and refusals preserved; broad backend refusals unaffected",
+    "Native browser, visual quality and assistive technology remain unqualified",
+    "No full oracle, current migration, real-campus or activation qualification"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "scope": "stdlib file/JSON/hash/AST only, not target import or execution",
+  "reference_occurrences": 555,
+  "unique_paths": 295,
+  "all_references_match": true,
+  "module_count": 82,
+  "empty_package_count": 11,
+  "schema_count": 160,
+  "method_count": 1,
+  "added_aliases": [
+    "inference_pg_wait_sampler"
+  ],
+  "changed_predecessor_aliases": [],
+  "unchanged_functions": [
+    "snapshot",
+    "public_ca_observation",
+    "subject_modules",
+    "main"
+  ],
+  "changed_functions": [
+    "bindings",
+    "child"
+  ],
+  "selected_test": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/test_worker.py",
+    "bytes": 116589,
+    "sha256": "477b9c1fb5dd7ac404f91d1420adcc3727d8ff76c7d1520244905c65e0b97a88"
+  },
+  "no_run_directory": true,
+  "execution_enabled": false,
+  "independent_review_pending": true
+}

@@ -1,0 +1,8 @@
+test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source (packages.spine.tests.test_fold_receipts.FoldReceipts.test_legacy_origin_and_wrong_subject_actor_cannot_claim_a_pending_source) ... ok
+test_immediate_constraint_override_fails_atomically_and_default_remains_usable (packages.spine.tests.test_fold_receipts.FoldReceipts.test_immediate_constraint_override_fails_atomically_and_default_remains_usable) ... ok
+test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction (packages.spine.tests.test_fold_receipts.FoldReceipts.test_deleting_source_before_fold_commit_refuses_and_rolls_back_whole_transaction) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 17.541s
+
+OK

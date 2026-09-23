@@ -1,0 +1,1 @@
+{"version":"4.1.10","results":[[":src/console/SessionRecoveryFocus.test.tsx",{"duration":873.998208,"failed":false}],[":src/console/ConsoleShell.test.tsx",{"duration":573.132541,"failed":false}],[":src/console/SessionPropagation.test.tsx",{"duration":154.12041599999998,"failed":false}],[":src/console/reviewer-session-boundaries.test.tsx",{"duration":537.159959,"failed":false}]]}

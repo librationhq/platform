@@ -1,0 +1,9 @@
+QUALIFICATION_BLOCKED {"waiter": 1071, "blocker": 1067, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+QUALIFICATION_BLOCKED {"waiter": 1072, "blocker": 1068, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+QUALIFICATION_BLOCKED {"waiter": 1078, "blocker": 1074, "query": "INSERT INTO spine.ai_model_routing (step,rank,provider,model_id,model_version,authority,cite,ratified_at) VALUES($1,$2,'"}
+QUALIFICATION_BLOCKED {"waiter": 1089, "blocker": 1086, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+QUALIFICATION_MULTISTAGE routes_exact_and_wildcard unsorted_to_sorted authorization_1_2_3
+QUALIFICATION_MULTISTAGE absent expired_by_actual_db_clock future_interval whole_result_refused
+QUALIFICATION_MULTISTAGE malformed_later_manifest coherent_current_row no_prefix_return
+QUALIFICATION_MULTISTAGE malformed_later_envelope coherent_current_row no_prefix_return
+QUALIFICATION_MULTISTAGE later_head_nowait whole_owner_unwound independent_fence_and_heads

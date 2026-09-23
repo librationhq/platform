@@ -1,0 +1,71 @@
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker4300; image=sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a; baseline=False; discovered=19
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_real_assignment_poll_and_verification_keep_nondefault_axes (test_actual_card_state.ActualCallers.test_real_assignment_poll_and_verification_keep_nondefault_axes) ... ok
+test_real_ratification_and_reratification_keep_axes_and_literal_choice (test_actual_card_state.ActualCallers.test_real_ratification_and_reratification_keep_axes_and_literal_choice) ... ok
+test_base_only_actions_preserve_real_resolve_and_protect (test_actual_card_state.ActualCardState.test_base_only_actions_preserve_real_resolve_and_protect) ... ok
+test_complete_projection_uses_dense_signed_sparse_audience_mapping (test_actual_card_state.ActualCardState.test_complete_projection_uses_dense_signed_sparse_audience_mapping) ... ok
+test_event_failure_rolls_back_complete_tuple_and_implicated_scope (test_actual_card_state.ActualCardState.test_event_failure_rolls_back_complete_tuple_and_implicated_scope) ... FAIL
+test_expected_resolve_is_only_an_assertion_not_an_effect_mode (test_actual_card_state.ActualCardState.test_expected_resolve_is_only_an_assertion_not_an_effect_mode) ... ok
+test_expected_state_assertions_use_postwait_actual_values (test_actual_card_state.ActualCardState.test_expected_state_assertions_use_postwait_actual_values) ... ok
+test_generic_engine_refuses_unsupported_workflows (test_actual_card_state.ActualCardState.test_generic_engine_refuses_unsupported_workflows) ... ok
+test_internal_effect_and_surrounding_event_rollback_together (test_actual_card_state.ActualCardState.test_internal_effect_and_surrounding_event_rollback_together) ... ok
+test_no_expected_resolve_uses_postwait_resolve_for_guard (test_actual_card_state.ActualCardState.test_no_expected_resolve_uses_postwait_resolve_for_guard) ... ok
+test_parent_evaluator_never_waits_on_existing_child_row_lock (test_actual_card_state.ActualCardState.test_parent_evaluator_never_waits_on_existing_child_row_lock) ... ok
+test_parent_wait_reads_new_axes_and_new_hold (test_actual_card_state.ActualCardState.test_parent_wait_reads_new_axes_and_new_hold) ... ok
+test_real_holds_refuse_early_disposition_before_any_state_or_event (test_actual_card_state.ActualCardState.test_real_holds_refuse_early_disposition_before_any_state_or_event) ... ok
+test_refinement_membership_does_not_choose_first_or_reratification (test_actual_card_state.ActualCardState.test_refinement_membership_does_not_choose_first_or_reratification) ... ok
+test_reopened_origin_is_loaded_then_unsupported_action_refuses (test_actual_card_state.ActualCardState.test_reopened_origin_is_loaded_then_unsupported_action_refuses) ... ok
+test_resolve_guard_reads_actual_axis_without_optional_expectation (test_actual_card_state.ActualCardState.test_resolve_guard_reads_actual_axis_without_optional_expectation) ... ok
+test_tenant_missing_visibility_and_non_read_committed_refuse (test_actual_card_state.ActualCardState.test_tenant_missing_visibility_and_non_read_committed_refuse) ... ok
+test_terminal_wins_and_later_child_cannot_commit_incompatible_hold (test_actual_card_state.ActualCardState.test_terminal_wins_and_later_child_cannot_commit_incompatible_hold) ... ok
+test_unimplemented_effect_is_refused_whole_even_for_supported_name (test_actual_card_state.ActualCardState.test_unimplemented_effect_is_refused_whole_even_for_supported_name) ... ok
+test_a_DEFAULT_card_on_the_same_graph_still_ROUTES_with_no_scope (packages.spine.tests.test_route.RouteSealAndStateTest.test_a_DEFAULT_card_on_the_same_graph_still_ROUTES_with_no_scope)
+The two-sided half: elevation is the discriminator, and a ... ok
+test_a_SUCCESSFUL_route_seals_the_entity_it_COULD_NOT_SEE (packages.spine.tests.test_route.RouteSealAndStateTest.test_a_SUCCESSFUL_route_seals_the_entity_it_COULD_NOT_SEE)
+**THE SEALED SUCCESS RECORD CLAIMED A COMPLETENESS IT DID NOT ... ok
+test_a_human_OVERRIDE_records_its_reason_and_a_named_actor (packages.spine.tests.test_route.RouteSealAndStateTest.test_a_human_OVERRIDE_records_its_reason_and_a_named_actor) ... ok
+test_a_resolved_route_moves_the_card_AND_seals_its_reason (packages.spine.tests.test_route.RouteSealAndStateTest.test_a_resolved_route_moves_the_card_AND_seals_its_reason) ... ok
+test_an_ELEVATED_card_is_never_HANDED_to_its_resolved_chain (packages.spine.tests.test_route.RouteSealAndStateTest.test_an_ELEVATED_card_is_never_HANDED_to_its_resolved_chain)
+**W6-3's existence-scoping, the routing half (0038).** ... ok
+test_an_ELEVATED_card_with_NO_owner_is_a_PLAIN_exception (packages.spine.tests.test_route.RouteSealAndStateTest.test_an_ELEVATED_card_with_NO_owner_is_a_PLAIN_exception)
+The derivation rule's boundary: only seats that would have ... ok
+test_an_override_with_NO_reason_is_REFUSED (packages.spine.tests.test_route.RouteSealAndStateTest.test_an_override_with_NO_reason_is_REFUSED)
+"Override recorded with reason" is not "a reason may be ... ok
+test_an_unresolvable_route_seals_route_exception_with_its_path (packages.spine.tests.test_route.RouteSealAndStateTest.test_an_unresolvable_route_seals_route_exception_with_its_path) ... ok
+test_atomicity_holds_in_the_OTHER_statement_order_too (packages.spine.tests.test_route.RouteSealAndStateTest.test_atomicity_holds_in_the_OTHER_statement_order_too)
+**THE SECOND LEG, and the test above is blind without it.** ... ok
+test_the_card_MOVE_and_its_EVENT_are_atomic (packages.spine.tests.test_route.RouteSealAndStateTest.test_the_card_MOVE_and_its_EVENT_are_atomic)
+§5.7: a card that moved with no event is an unexplained state ... ok
+test_the_literal_is_READ_from_the_statespec_not_chosen_here (packages.spine.tests.test_route.RouteSealAndStateTest.test_the_literal_is_READ_from_the_statespec_not_chosen_here)
+`manual_route` seals `route.resolved` — not a `route.overridden` ... ok
+test_the_statespec_REFUSES_routing_from_a_state_it_does_not_rule (packages.spine.tests.test_route.RouteSealAndStateTest.test_the_statespec_REFUSES_routing_from_a_state_it_does_not_rule) ... ok
+test_the_target_state_comes_FROM_the_statespec_not_from_this_code (packages.spine.tests.test_route.RouteSealAndStateTest.test_the_target_state_comes_FROM_the_statespec_not_from_this_code)
+The state machine is law and already explorer-proven. If the ... ok
+test_an_ENGAGED_OVERLAY_refuses_not_campus_as_a_409_NOT_a_crash (packages.spine.tests.test_triage_exits.TriageExits.test_an_ENGAGED_OVERLAY_refuses_not_campus_as_a_409_NOT_a_crash)
+**A DOOR FOUND THIS AS AN HTTP 500.** `early_not_campus`'s ... ok
+test_a_wrong_state_ratify_is_a_409_not_a_500 (packages.spine.tests.test_triage_exits.TriageExits.test_a_wrong_state_ratify_is_a_409_not_a_500) ... ok
+test_the_ACK_ADVANCES_THE_CARDS_RESOLVE_AXIS_clocked_and_sealed (packages.spine.tests.test_assignment.AssignmentSchema.test_the_ACK_ADVANCES_THE_CARDS_RESOLVE_AXIS_clocked_and_sealed)
+§5.9's FIRST resolve transition, driven end to end at last ... ok
+test_a_FOREIGN_in_progress_STARTS_the_resolve_track_in_EITHER_ORDER (packages.spine.tests.test_workorder.WorkOrderTest.test_a_FOREIGN_in_progress_STARTS_the_resolve_track_in_EITHER_ORDER)
+§5.9's SECOND resolve transition, `resolve_start` ... ok
+test_a_FOREIGN_closed_at_acknowledged_WALKS_THROUGH_in_progress (packages.spine.tests.test_workorder.WorkOrderTest.test_a_FOREIGN_closed_at_acknowledged_WALKS_THROUGH_in_progress)
+A fast job: the owner acknowledged, the work order closed ... ok
+test_THEIR_close_BEFORE_the_ack_is_WALKED_by_the_ack (packages.spine.tests.test_workorder.WorkOrderTest.test_THEIR_close_BEFORE_the_ack_is_WALKED_by_the_ack)
+Arc 3's residue (its door, 2026-09-02), cured — arc 3b. Their ... ok
+test_a_card_at_WORK_DONE_reaches_VERIFIED_RESOLVED_by_attestation (packages.spine.tests.test_verification.Attestation.test_a_card_at_WORK_DONE_reaches_VERIFIED_RESOLVED_by_attestation)
+The first card in this tree to reach `verified_resolved`. On a ... ok
+
+======================================================================
+FAIL: test_event_failure_rolls_back_complete_tuple_and_implicated_scope (test_actual_card_state.ActualCardState.test_event_failure_rolls_back_complete_tuple_and_implicated_scope)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/tests/test_actual_card_state.py", line 132, in test_event_failure_rolls_back_complete_tuple_and_implicated_scope
+    self.assertEqual(self.conn.execute('SELECT implicated_refs FROM spine.cards WHERE card_id=%s',(card,)).fetchone()[0],[])
+AssertionError: None != []
+
+----------------------------------------------------------------------
+Ran 39 tests in 108.615s
+
+FAILED (failures=1)
+Owned worker4300 absent after label-checked cleanup.

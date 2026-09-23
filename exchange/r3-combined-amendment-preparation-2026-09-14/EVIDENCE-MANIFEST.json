@@ -1,0 +1,115 @@
+{
+  "recorded_at_utc": "2026-09-14T07:38:05.249549+00:00",
+  "status": "T0 off-cliff report-only combined R3 preparation. Not ratified, enacted, implementation-qualified or enactment-ready.",
+  "previous_goal_turn": "Progress: completed independently reviewed input contract and reproduced evidence; final dispatch/purpose ordering changed the next design action.",
+  "this_turn_progress": [
+    "Composed exact prospective R3/R4 static texts and an additive U1 schema description from current sources.",
+    "Recovered the directly incorporated presence memo, establishing the closure wall and exact 10/15 rehearsal meanings.",
+    "Prepared one combined contract with R0-conforming matrix bounds, retrospective review/closure, exact attachment identity and unresolved legacy exclusion.",
+    "Independent source, composition and combined-contract reviews completed; retry/material-outcome and merge-transfer ambiguity clarified."
+  ],
+  "artifact_count_excluding_this_manifest": 7,
+  "artifacts_sha256": {
+    "PACKAGE-BINDING.json": "af5a2df9d7ff8170ec7a109aabd862519ca444c11c93d41cc820aae8068b7d58",
+    "R3-COMBINED-AMENDMENT-CANDIDATE.md": "f56efc765ce1cd0054454855f20bfa6ce743fd370b2d280691b92ac71badfd61",
+    "compose_proposed_texts.py": "23988868821f02cbd43a0da1d52d4e05b4d07205656648b8b9b9f8c5dd87d62c",
+    "independent-combined-review.md": "e1fe71cd5aec1c3a242be87d43f9c44b6d136befc1a97db7fb6b82b50d6ee43c",
+    "independent-composition-review.md": "fcc37a8de84ae02ff0c57784043f9eaad9b2823c361e147e6e9ee5d413633148",
+    "independent-presence-analysis.md": "ce793984ba28cd287ba33a01fe68c1b67c60b25d95af29bd4c9b4dc9c4228abb",
+    "proposed-texts.json": "6b44999c85edd9e77f451bda1fef261ba7a9b33290926b810fd71dec2e91160b"
+  },
+  "composition": {
+    "previous_static_components": 10,
+    "proposed_static_components": 12,
+    "changed_existing": [
+      "standing_instruction",
+      "u1",
+      "u4"
+    ],
+    "new": [
+      "report_source_frame",
+      "u1_context_header"
+    ],
+    "unchanged_text": [
+      "report_block_example",
+      "u2",
+      "u3",
+      "u5",
+      "u6",
+      "u7",
+      "u8"
+    ],
+    "generated_bytes": 49750,
+    "independent_reproduction": "Exact whole JSON and bytes; single artifact write/read intercepted in memory; current U1 model_json_schema executed, proposed parser did not."
+  },
+  "source_boundaries": {
+    "composition_source_files": 7,
+    "composition_sources_sha256": {
+      "PROMPTS_RATIFICATION.md": "30c8e3b84e168e6d8524afb36372c68395471d2a23682b295b825db04d429c87",
+      "packages/spine/understand/prompts.py": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+      "packages/spine/understand/contracts.py": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+      "exchange/intake-decision-preparation-2026-09-14/U1-TURN-CANDIDATE.txt": "0fb946ecd7b27536549e2256b1a1631dda38bb7f67ae17a0afb3824a6dc19dae",
+      "exchange/intake-decision-preparation-2026-09-14/U4-TURN-CANDIDATE.txt": "c1036ae27a6e8b8bac2cc9bc281d20eddd36729556ec04888a853bcadab37548",
+      "exchange/source-minimization-preparation-2026-09-14/standing-minimization-candidate.txt": "66e8a9745eea9cae7e4f0f88268f9462acd1904815cef927a2eeb9af0ca119d9",
+      "exchange/u1-input-generation-preparation-2026-09-14/INPUT-CONTRACT-CANDIDATE.md": "ddfa80b83b4f4df68b759106a0361ac3c8961a4d382f245008f18510a669cbd6"
+    },
+    "public_basis_files": 6,
+    "public_basis_sha256": {
+      "ARCHITECTURE.md": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f",
+      "GROUNDWORK.md": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+      "PROMPTS_RATIFICATION.md": "30c8e3b84e168e6d8524afb36372c68395471d2a23682b295b825db04d429c87",
+      "exchange/RULINGS_2026-09-03.md": "d8ea2c8b0d3168abc98a4631916e923257f56d58a472301c1c085f39417efea5",
+      "exchange/RULINGS_2026-09-12.md": "c9da669d366df893f085dd46859236c0cbd853600e8594542ba6fb84a8f01c46",
+      "exchange/AUTONOMY_BY_PRESENCE_2026-09-03.md": "7d598127fd443118ec47e1c41c3c9f43d07ca88c44f5aba2bfdd59b8b9c1f36d"
+    },
+    "all_rechecked_unchanged": true
+  },
+  "history": {
+    "first_combined_candidate_sha256": "88cbaff0883839e78d30377e66da36dc2f08eb29c011bdd7c150d4ab5fd2090e",
+    "first_candidate_preserved_as_prefix": true,
+    "initial_presence_report_sha256": "2773e23ba80dc14ae7e8be8f0cc188c000171cfdc70aa29773cbbf8604f3dcc7",
+    "initial_presence_report_bytes_preserved": 16611,
+    "corrections": [
+      "Presence report appended incorporated-memo findings; original report remains intact.",
+      "Combined candidate appended actual-retry/material-fact and merge-transfer precision; original remains intact.",
+      "One transcription typo in the newly appended merge paragraph corrected before final review."
+    ],
+    "read_error": "One attempted read used SUPPORT-CONTRACT-CANDIDATE.md, which does not exist; no file content was returned. Filename inventory located SUPPORT-OBLIGATION-CANDIDATE.md and the actual artifact was read."
+  },
+  "independent_work": {
+    "source": "/root/destination; finite public authority analysis, no policy authorship or execution.",
+    "composition": "/root/approval_code_review_two; independent exact reproduction and stated schema/static ceilings.",
+    "combined": "/root/approval_code_review_one; accepts final candidate/binding for unratified preparation only; no remaining material preparation flaw."
+  },
+  "not_established": [
+    "concrete final executable act roster",
+    "actual application/safeguard diff",
+    "runtime source snapshots and historical schema selection",
+    "watch/page/review implementation",
+    "dispatch/terminal/merge/review concurrency",
+    "protected-reader or provider access sufficiency",
+    "clinical/model/provider qualification",
+    "staffed operational acceptance",
+    "complete platform"
+  ],
+  "repository_boundary": {
+    "primary_branch": "main",
+    "primary_head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "primary_dirty_entries": 0,
+    "working_branch": "codex/approval-review-regression",
+    "working_head": "8cdf05de0c1f59aa5f3cbb9bbba02f378873e233",
+    "frozen_cure_files_checked": 21,
+    "frozen_cure_drift": [],
+    "status_delta": "Only the new exchange/r3-combined-amendment-preparation-2026-09-14/ entry was added; no previous status entry removed.",
+    "full_oracle": "Previously RED; not rerun unchanged; no gate verdict changed.",
+    "parked_packages": "Not accessed or advanced this turn; all existing founder boundaries remain."
+  },
+  "decisions": {
+    "existing_requests_pending": 10,
+    "new_requests_this_turn": 0,
+    "unanswered_legacy_release": "Still excluded from operative proposed permission.",
+    "r4_exact_source": "Still separately pending despite prospective composition.",
+    "silence_is_approval": false
+  },
+  "explicit_stop": "Bounded preparation completed. Exact enactment/application and integrated qualification remain unfinished; no implementation, landing, activation, amendment or parked-package advancement starts from this packet. Full platform goal remains active and incomplete."
+}

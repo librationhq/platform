@@ -1,0 +1,10 @@
+--- retry-focus/MemberReport.tsx
++++ signin-focus/MemberReport.tsx
+@@ -125,6 +125,7 @@
+               event.preventDefault()
+               const enteredPassword = password
+               setPassword('')
++              sessionStatus.current?.focus({ preventScroll: true })
+               void owner.login(handle, enteredPassword)
+             }}>
+               {clearingWarning}

@@ -1,0 +1,107 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/tests/test_confession_owner_independent.py
++++ exchange/confession-origin-owner-composition-2026-09-19/owner-regressions/test_confession_owner.py
+@@ -26,7 +26,7 @@
+ from packages.spine.api import session
+ from packages.spine.criteria.people import assert_active_card
+ from packages.spine.notify import confession
+-from packages.spine.notify.compose import record_approval
++from packages.spine.notify.compose import artifact_hash, record_approval
+ from packages.spine.notify.draft import assess_and_draft
+ from packages.spine.notify.freeze import set_freeze
+ from packages.spine.tenancy import (
+@@ -283,8 +283,65 @@
+         if expiry is not None:
+             self.assertEqual(row[1], expiry)
+ 
++    def _source_origin(self, case):
++        # Capture expected source identity BEFORE the producer runs. This is
++        # the real original approval, not a value derived from the new artifact.
++        with tenant_transaction(self.observer, tenant_id=TENANT):
++            row = self.observer.execute(
++                "SELECT n.notice_id::text,n.approval_id::text,"
++                "a.artifact->>'snapshot_id',n.audience_idx FROM spine.notices n "
++                "JOIN spine.approvals a ON a.tenant_id=n.tenant_id AND a.approval_id=n.approval_id "
++                "WHERE n.tenant_id=%s AND n.card_id=%s AND n.notice_id=%s",
++                (TENANT, case["card"], case["notice"])).fetchone()
++        self.assertIsNotNone(row)
++        return dict(zip(("source_notice_id", "source_approval_id", "source_snapshot_id",
++                         "source_audience_idx"), row))
++
++    def _assert_origins(self, case, expected, *, snapshots, approvals):
++        # Read committed effects separately; no subject function is substituted.
++        with tenant_transaction(self.observer, tenant_id=TENANT):
++            rows = self.observer.execute(
++                "SELECT snapshot_id::text,correction_source_notice_id::text,"
++                "correction_source_approval_id::text,correction_source_snapshot_id::text,"
++                "correction_source_audience_idx FROM spine.impact_snapshots "
++                "WHERE tenant_id=%s AND card_id=%s AND harm_correction ORDER BY snapshot_id",
++                (TENANT, case["card"])).fetchall()
++            seals = self.observer.execute(
++                "SELECT payload FROM spine.event_staging WHERE tenant_id=%s AND card_id=%s "
++                "AND literal='impact.assessed' ORDER BY staging_seq",
++                (TENANT, case["card"])).fetchall()
++            signed = self.observer.execute(
++                "SELECT n.notice_id::text,n.audience_idx,a.artifact,a.rendering_hash "
++                "FROM spine.notices n JOIN spine.approvals a "
++                "ON a.tenant_id=n.tenant_id AND a.approval_id=n.approval_id "
++                "WHERE n.tenant_id=%s AND n.card_id=%s AND n.harm_correction "
++                "ORDER BY n.notice_id", (TENANT, case["card"])).fetchall()
++        self.assertEqual(len(rows), snapshots)
++        ids = {row[0] for row in rows}
++        self.assertEqual(len(ids), snapshots)
++        for row in rows:
++            self.assertEqual(dict(zip(expected, row[1:])), expected)
++        matching = [payload for (payload,) in seals if payload.get("snapshot_id") in ids]
++        self.assertEqual(len(matching), snapshots)
++        self.assertEqual({payload["snapshot_id"] for payload in matching}, ids)
++        for payload in matching:
++            self.assertEqual(payload["correction_origin"],
++                             {"format": "correction-source/v1", **expected})
++            self.assertEqual(payload["_actor"], {"type": "system_job", "ref": "criteria.assess"})
++        self.assertEqual(len(signed), approvals)
++        for notice, anchor, artifact, rendering_hash in signed:
++            self.assertIn(artifact["snapshot_id"], ids)
++            self.assertEqual(artifact["artifact_format"], "notice-rendering-artifact/correction-origin-v1")
++            self.assertEqual(artifact["correction_origin"],
++                {**expected, "anchor_card_id": case["card"], "anchor_audience_idx": anchor})
++            self.assertNotEqual(anchor, expected["source_audience_idx"])
++            self.assertEqual(bytes(rendering_hash), artifact_hash(artifact))
++        self.assertEqual(len({row[2]["snapshot_id"] for row in signed}), approvals)
++        return ids
++
+     def test_actual_four_phase_commits_and_recorded_signer(self):
+         case = self._case()
++        expected_origin = self._source_origin(case)
+         before, trace = self._counts(case), []
+         expiry = datetime.now(timezone.utc)+timedelta(hours=2, seconds=17)
+         result = self._direct(case, trace=trace, expiry=expiry)
+@@ -299,16 +356,20 @@
+         self.assertEqual(result.approved_by, CORRECTOR)
+         self.assertNotEqual(result.approved_by, SEAT)
+         self._assert_arm(case, result.notice_id, expiry)
++        self._assert_origins(case, expected_origin, snapshots=1, approvals=1)
+ 
+     def test_actual_phase_faults_preserve_only_completed_predecessors(self):
+         for fault, expected in (("seal",(0,0,0,0)), ("compose",(1,0,0,0)), ("arm",(1,1,1,0))):
+             with self.subTest(fault=fault):
+                 case = self._case()
++                expected_origin = self._source_origin(case)
+                 before = self._counts(case)
+                 with self.assertRaises(psycopg.errors.RaiseException) as caught:
+                     self._direct(case, fault=fault)
+                 self.assertEqual(caught.exception.diag.message_primary, f"Fictional confession {fault} fault")
+                 self.assertEqual(self._delta(case, before), expected)
++                retained_ids = self._assert_origins(case, expected_origin,
++                    snapshots=expected[0], approvals=expected[2])
+                 if fault=="arm":
+                     with tenant_transaction(self.observer, tenant_id=TENANT):
+                         orphan = self.observer.execute("SELECT notice_id,state,expiry FROM spine.notices "
+@@ -318,6 +379,8 @@
+                     self.assertNotEqual(result.notice_id, str(orphan[0]))
+                     self.assertEqual(self._delta(case,before), (2,2,2,1))
+                     self._assert_arm(case,result.notice_id)
++                    retry_ids = self._assert_origins(case, expected_origin, snapshots=2, approvals=2)
++                    self.assertTrue(retained_ids < retry_ids)
+ 
+     def test_canonical_lease_blocks_before_source_and_outlives_all_phases(self):
+         case = self._case()

@@ -1,0 +1,125 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/candidate/web
+
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > requires visible one-line reasons; pointer down or keydown alone never prepares or commits
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > keeps approval and refusal reasons independent and permits both reviews without either final
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > refusal works without assessment or rendered words, displays server stored reason, and submits raw bytes
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for notice_active
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for approved
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for dispatched
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for rejected
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > offers neither action for superseded
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity null
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity {"handle":"operator-example","display_name":"Example Operator"}
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > allows ordinary unsigned reading but no action with identity {"operator_id":"","tenant_id":"cccccccc-0000-4000-8000-000000000001","handle":"operator-example","display_name":"Example Operator","seat":"approver"}
+ ↓ src/console/NoticeActions.test.tsx > two untimed notice acts > does not turn changed reason back to identical bytes into reuse of an older prepared review
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > blocks the other prepared action synchronously while the first final is pending
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown transport across Back, public reload, and a row returning
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown malformed200 across Back, public reload, and a row returning
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown server500 across Back, public reload, and a row returning
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown unknownstatus across Back, public reload, and a row returning
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > retains unknown wrongactor across Back, public reload, and a row returning
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > keeps pending through a failed sibling reread and handles a late result after row unmount
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > a different notice completing cannot clear the first notice pending boundary during its sibling reload
+ ↓ src/console/NoticeActions.test.tsx > one retained competing-intent boundary per notice > does not optimistically publish approval as delivery or as the public stored notice state
+ × src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > names both immutable notice/act/actor subjects after two unknown outcomes and vanished rows 147ms
+   → expected undefined to be truthy
+ × src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > unknown Back to edit focuses its retained status and keeps both acts locked 42ms
+   → expected <input …(3)></input> to be <p class="refused" …(2)></p> // Object.is equality
+ × src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > unknown Cancel review focuses its retained status and keeps both acts locked 35ms
+   → expected <input …(3)></input> to be <p class="refused" …(2)></p> // Object.is equality
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > discards stale GET A→B→A, including a body that resolves after headers
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > a stale preparation and its 401 cannot open or revoke a later identical actor visit
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > card A→B→A loses the old review even with the same actor and matching card again
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current get 401 clears acting context; explicit public reread never reauthenticates
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current prepare 401 clears acting context; explicit public reread never reauthenticates
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > current final 401 clears acting context; explicit public reread never reauthenticates
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > keeps a late old final separate from a current visit and retains a generic no-retry boundary
+ ↓ src/console/NoticeActions.test.tsx > identity, card visits and 401 revocation > retains an unknown old visit after returning, without old actor/reason display or a false empty state
+ ↓ src/console/NoticeActions.test.tsx > reports axe DOM violations and incomplete checks for both exact review surfaces
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > names both immutable notice/act/actor subjects after two unknown outcomes and vanished rows
+AssertionError: expected undefined to be truthy
+
+- Expected:
+true
+
++ Received:
+undefined
+
+ ❯ src/console/NoticeActions.test.tsx:188:17
+    186|     const statuses = screen.getAllByRole('status')
+    187|     const one = statuses.find(n => n.textContent?.includes(N1)), two =…
+    188|     expect(one).toBeTruthy(); expect(two).toBeTruthy()
+       |                 ^
+    189|     expect(one?.textContent).toContain('Notice approval')
+    190|     expect(two?.textContent).toContain('Notice refusal')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > unknown Back to edit focuses its retained status and keeps both acts locked
+AssertionError: expected <input …(3)></input> to be <p class="refused" …(2)></p> // Object.is equality
+
+- Expected
++ Received
+
+- <p
+-   class="refused"
+-   role="status"
+-   tabindex="-1"
+- >
+-   The notice action result could not be verified. This attempt will not be repeated here.
+- </p>
++ <input
++   class="reasonin"
++   id="approve-aaaaaaaa-0000-4000-8000-000000000001"
++   value="A visible reason."
++ />
+
+ ❯ src/console/NoticeActions.test.tsx:205:36
+    203|     fireEvent.click(screen.getByRole('button', { name: label }))
+    204|     const status = screen.getByText(UNKNOWN)
+    205|     expect(document.activeElement).toBe(status)
+       |                                    ^
+    206|     expect((screen.getByLabelText(approveReason) as HTMLInputElement).…
+    207|     expect((screen.getByRole('button', { name: 'Review notice approval…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/console/NoticeActions.test.tsx > retained outcome attribution and explicit unknown dismissal > unknown Cancel review focuses its retained status and keeps both acts locked
+AssertionError: expected <input …(3)></input> to be <p class="refused" …(2)></p> // Object.is equality
+
+- Expected
++ Received
+
+- <p
+-   class="refused"
+-   role="status"
+-   tabindex="-1"
+- >
+-   The notice action result could not be verified. This attempt will not be repeated here.
+- </p>
++ <input
++   class="reasonin"
++   id="approve-aaaaaaaa-0000-4000-8000-000000000001"
++   value=""
++ />
+
+ ❯ src/console/NoticeActions.test.tsx:205:36
+    203|     fireEvent.click(screen.getByRole('button', { name: label }))
+    204|     const status = screen.getByText(UNKNOWN)
+    205|     expect(document.activeElement).toBe(status)
+       |                                    ^
+    206|     expect((screen.getByLabelText(approveReason) as HTMLInputElement).…
+    207|     expect((screen.getByRole('button', { name: 'Review notice approval…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 30 skipped (33)
+   Start at  21:08:22
+   Duration  1.13s (transform 90ms, setup 0ms, import 223ms, tests 226ms, environment 533ms)
+

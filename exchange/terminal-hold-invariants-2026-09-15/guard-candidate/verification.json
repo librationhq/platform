@@ -1,0 +1,42 @@
+{
+  "artifacts": {
+    "PLAN.md": "45f51bfcdc7f2490fd0b5b2893818f0873a769a46af60da6e82cf0e27283171f",
+    "README.md": "42b18dadb5e24c674d6110f914e16242df9e4faa206a590b5da3339f5fb5d56b",
+    "baseline-parent-red.txt": "f040a4ef6afa7a9f4317c164aa31116be5841ef5d047acf75cc62ca59e06f349",
+    "baseline-red.txt": "809cd91bd0f070b062c20c7a7ac402613373c5f562f7512caeb9768a23d5c3cb",
+    "executed-final-runner.py": "efa801e57f0183d7ab14bc8288e2bdaf3af9c1a16df8ad5ca0999d3af8497058",
+    "expanded-candidate.txt": "802fb108fd611c01e24398a1d5a8ce5a44a772c6218cdeab5a4427ca5b917011",
+    "final-tests.txt": "98e186e20ab33502f5ad38341212da40cbc73e484560f73b5d6bfb10e51a73e3",
+    "first-candidate.txt": "fa47f22ce868d1091782ef4871a720435f1c1a39efc2b1df5f926841548a7728",
+    "freeze.py": "cecbbdc8fd11816ccc41f45f056ef8e44cbd6d1bd88714f425f6b5ee290c6705",
+    "prepare.py": "58b2a78982a09e8f0a8d383b6fa29b1ec78b7c53405105c51107b496aaefe81f",
+    "qualified-candidate.txt": "54666e009cabc100bf8850b7c956d8f1d8bbf6e3771d7981c0e85f4933eef3c3",
+    "reconstruction.json": "122ed5c8400fc5af03d7f98a556d6b904648667f45ea3868f22662bbf535612c",
+    "run.py": "829d7affd2539d5c4f4ddb2b4113c54e0b1f86c0d2f00098fe613737c90237fd",
+    "runtime-freeze.json": "0dcefed1c6b93c5aa6d95eae3bee89207b1dac876fe95d711bbc8e44a388c9c0",
+    "verify.py": "253d4ae80975fbb5a1245c9dd31c4d09f3370b4434d4105272d5949a13e6edae"
+  },
+  "executed_runner_note": "executed-final-runner.py reconstructs the exact executed runner by removing only the subsequently added frozen-manifest verification block; that later block was not credited as executed in the final run.",
+  "final_candidate_patch_sha256": "bf2fa3282a336882b40a664efea1bf119469b266c4e146e369b4a0d9d51cca6a",
+  "final_result": {
+    "counts_by_class": {
+      "CorrectionDependency": 1,
+      "HoldsReview": 29,
+      "NoticeActionReview": 18,
+      "NoticeLocks": 4,
+      "ReviewLocks": 2,
+      "Storage": 26
+    },
+    "methods": 80,
+    "result": "OK",
+    "seconds": 109.986
+  },
+  "own_delta_patch_sha256": "01494ab5ed534477af55acf35e4082c9155469488d69e5daac4ddd92c3e8169c",
+  "port": 9790,
+  "postgres_image_id": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14",
+  "runtime_unchanged_after_final_run": true,
+  "scope": "Bounded maker evidence only; no oracle, deployment or independent verdict",
+  "source_manifest_sha256": "0bde1dc90ca5f579d484fbbb3bd7baf27c4b7d6f3153a8590b1622f88fa0fe5d",
+  "worker": 4289
+}

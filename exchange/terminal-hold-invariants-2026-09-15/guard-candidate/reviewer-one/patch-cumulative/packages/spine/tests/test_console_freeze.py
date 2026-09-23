@@ -1,0 +1,531 @@
+"""R2 · THE FREEZE SWITCH — the gravest control gets its named human.
+
+**WHAT THIS ARC IS.** Founder ruling R2 (frontier council 2026-08-12):
+*"A7 BLESSED — §5.8's READING IS THE DRAWING. I build the freeze switch from
+the locked candidate's own motion: hold-to-throw … + typed reason → sealed
+send_freeze_episodes row → the standing strip flips FROZEN with
+owner/reason/time; unfreeze is the same ceremony reversed; both sealed."*
+
+**WHY THE WITNESS BELOW THAT DRIVES A SEND IS THE ONE TO PROTECT.** Every
+other test here can pass against a route that writes a beautiful, named,
+reasoned, sealed episode over a switch THE DISPATCH FENCE DOES NOT READ — a
+console that reports a campus stopped while every byte still moves, which is
+the worst failure this product can have. `test_the_FENCE_REFUSES_A_SEND_
+under_a_route_thrown_freeze` closes that: it throws through the ROUTE and then
+drives `notify/send.py::_move`'s `queued → sending` transition, which is the
+fence itself (the freeze legs ride that UPDATE — `send.py:171-181`, the D1
+door's F2: *"the kill switch fences AUTHORIZATION at the outbox — but the
+worker writes to the DB between every two wire calls, and that is exactly
+where an emergency stop must bite"*). The private `_move` is imported
+deliberately rather than reconstructing an outbox+approval+snapshot graph
+around `run_send`: the fence is what is under test, and the shortest path to
+the real fence is the honest one. `test_console_posture.py` guards the OTHER
+half of the same seam — that the DISPLAY reproduces the fence's predicate —
+by reading `send.py`'s SQL out of its source.
+
+**THE ATTRIBUTION WITNESS IS THE 0093 LESSON, ONE LAYER UP.** 0093 had just
+cured tied-throw attribution in the READ; a route that answered a second throw
+by quietly re-writing `thrown_by` would re-create the same defect in the
+WRITE. `test_a_DOUBLE_THROW_is_409_naming_the_STANDING_owner` holds it: the
+first thrower's name and reason survive a second operator's throw, and the
+second operator is TOLD who already stopped the campus.
+
+**MODULE-LEVEL NOTE — RUN THIS FILE DIRECTLY.** Built and exercised with
+`SPINE_TEST_WORKER=401 python3 -m unittest packages.spine.tests.
+test_console_freeze -v`. It is auto-discovered by `evals/statespec_shards.py`
+(`GLOB = "test*.py"`) and rides the sharded gate with zero edits to `evals/`.
+"""
+import inspect
+import os
+import pathlib
+import re
+import sys
+import unittest
+import uuid
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.api.console_api import (  # noqa: E402
+    FreezeIn, console_lift_freeze, console_throw_freeze)
+from packages.spine.api.session import require_operator  # noqa: E402
+from packages.spine.console.posture import read_send_posture  # noqa: E402
+from packages.spine.notify.dispatch import EpochStale  # noqa: E402
+from packages.spine.notify.freeze import set_freeze  # noqa: E402
+from packages.spine.notify.send import _move  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+
+T1 = db_util.TENANT
+#: The seeded sandbox password (migration 0092, documented there in the open).
+PW = "meridian-sandbox"
+#: The two seeded seats this file signs in as — both FICTIONAL (0092).
+SEAT = "dean-rivera"
+OTHER_SEAT = "ops-lead"
+#: The console component's own clock, read out of the TSX. §5.8's drawn throw
+#: is a 3000ms press, and `test_console_design.py` holds the constant to the
+#: `--dur-freeze-throw` token; this file holds the SURFACE to the constant.
+WEB = (pathlib.Path(__file__).resolve().parents[3] / "web" / "src" / "console")
+
+
+class FreezeRoute(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        # A FIXED signing secret so sign-in is deterministic (test_session.py's
+        # reason: unset, the module signs with an ephemeral per-run key).
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        self.client.cookies.clear()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+        # SEAT THE WORLD OPEN, THE LAWFUL WAY. The episode log is INSERT-only
+        # (0083) and there is no way to clear it — nor should there be — so
+        # each test normalizes the SWITCH and reads the log by DELTA below.
+        # `freeze.py:41-50` prescribes exactly this protocol for a fixture:
+        # read the state first, call only on a real move.
+        if self._switch() and self._switch()[0]:
+            set_freeze(self.conn, actor_ref="fixture",
+                       reason="seating the world open for a test",
+                       frozen=False, tenant_id=T1)
+
+    # ── fixtures + readers ──────────────────────────────────────────────────
+    def _sign_in(self, handle=SEAT, password=PW):
+        self.client.cookies.clear()
+        return self.client.post("/api/console/session/login",
+                                json={"handle": handle, "password": password})
+
+    def _throw(self, **body):
+        review=self.client.post("/api/console/send-posture/freeze-review",json={"reason":body.get("reason","")})
+        body.setdefault("review_commitment",review.json().get("commitment","0"*64))
+        return self.client.post("/api/console/send-posture/freeze", json=body)
+
+    def _lift(self, **body):
+        review=self.client.post("/api/console/send-posture/freeze/lift-review",json={"reason":body.get("reason","")})
+        body.setdefault("review_commitment",review.json().get("commitment","0"*64))
+        return self.client.post("/api/console/send-posture/freeze/lift", json=body)
+
+    def _switch(self):
+        """The campus switch's OWN row — the standing state and the human it
+        names. `None` when this campus has never thrown it."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT frozen, thrown_by, reason FROM "
+                        "spine.tenant_send_freeze WHERE tenant_id = %s", (T1,))
+            return cur.fetchone()
+
+    def _frozen(self) -> bool:
+        """**THE STANDING STATE, READ THE WAY THE FENCE READS IT** — a campus
+        with no row is NOT FROZEN (`send.py`'s COALESCE). The invariant these
+        tests hold is the STATE, never the row's existence: `setUp` lifts a
+        freeze the lawful way, which leaves an unfrozen row behind, and 0083
+        forbids deleting it. A test that asserted "no row" would pass first in
+        the class and fail second for a reason that is not about the act."""
+        row = self._switch()
+        return bool(row[0]) if row else False
+
+    def _episodes(self):
+        """This campus's episode log, oldest first — 0093's monotonic key is
+        what makes 'oldest first' a fact rather than a coin toss."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT action, actor_ref, reason FROM "
+                        "spine.send_freeze_episodes WHERE scope = 'tenant' "
+                        "AND tenant_id = %s ORDER BY at, episode_seq", (T1,))
+            return cur.fetchall()
+
+    def _queued_delivery(self):
+        """One card, one notice, one QUEUED delivery row — the least fixture
+        the fence can be driven against. Endpoint is the fictional register's
+        own 555-01xx (`test_fictional_register.py`)."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s,%s,0)", (T1, card))
+            cur.execute("INSERT INTO spine.notices (tenant_id, card_id, "
+                        "audience_idx, owner_ref) VALUES (%s,%s,0,'ops-lead') "
+                        "RETURNING notice_id", (T1, card))
+            notice = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, "
+                "notice_id, recipient_ref, channel, state, endpoint) VALUES "
+                "(%s,%s,'freeze-witness-1','sms','queued','212-555-0143') "
+                "RETURNING delivery_id", (T1, notice))
+            return card, str(cur.fetchone()[0])
+
+    def _drive_one_send(self, card, delivery):
+        """THE FENCE ITSELF — `queued → sending`, the move the freeze legs
+        ride. Raises `EpochStale` under a live freeze; moves the row
+        otherwise."""
+        _move(self.conn, tenant_id=T1, card_id=card, delivery_id=delivery,
+              expect="queued", to="sending")
+
+    def _state_of(self, delivery):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND delivery_id = %s",
+                        (T1, delivery))
+            return cur.fetchone()[0]
+
+    # ── 1 · the act this arc exists for ─────────────────────────────────────
+    def test_the_route_THROWS_and_the_EPISODE_NAMES_THE_SESSION_OPERATOR(self):
+        """**A NAMED HUMAN STOPS EVERY SEND ON THIS CAMPUS WITH THEIR OWN
+        HAND** — and the permanent record names the human the SYSTEM
+        witnessed, never a string a caller supplied. RED before the route
+        existed (404, no such path)."""
+        before = len(self._episodes())
+        self.assertEqual(self._sign_in().status_code, 200)
+        r = self._throw(reason="a burst main in Cadwell Commons")
+        self.assertEqual(r.status_code, 200, r.text)
+
+        frozen, thrown_by, reason = self._switch()
+        self.assertTrue(frozen, "the campus switch did not move")
+        self.assertEqual(thrown_by, SEAT,
+                         "the switch names a caller's string, not the "
+                         "SESSION operator — the gravest control is signed "
+                         "by whoever the system witnessed or by nobody")
+        self.assertIn("Cadwell Commons", reason)
+
+        episodes = self._episodes()
+        self.assertEqual(len(episodes) - before, 1,
+                         "one act is one episode (0083)")
+        self.assertEqual(episodes[-1][0], "frozen")
+        self.assertEqual(episodes[-1][1], SEAT)
+        self.assertIn("Cadwell Commons", episodes[-1][2])
+
+    def test_the_ANSWER_IS_THE_POSTURE_READ_the_strip_already_makes(self):
+        """**THE THROW LANDS VISIBLE IN THE SAME READ THE RAIL ASKS.** The
+        route's answer is not a second statement of the truth — it IS
+        `read_send_posture`, so there is no place for the act's report and the
+        strip's row to disagree. R2's blessed sentence, held field by field:
+        *"the standing strip flips FROZEN with owner/reason/time."*"""
+        self.assertEqual(self._sign_in().status_code, 200)
+        r = self._throw(reason="the fire panel is in alarm")
+        self.assertEqual(r.status_code, 200, r.text)
+        body = r.json()["posture"]
+
+        self.assertFalse(body["sends_open"])
+        self.assertTrue(body["frozen_for_campus"],
+                        "the strip cannot tell which switch to offer without "
+                        "this field")
+        self.assertEqual(body["thrown_by"], SEAT)          # owner
+        self.assertEqual(body["reason"], "the fire panel is in alarm")
+        self.assertIsNotNone(body["at"], "the strip has no time to show")
+        self.assertEqual(body["scope"], "tenant")
+
+        # the SAME read, asked independently — byte for byte.
+        posture = read_send_posture(self.conn, tenant_id=T1)
+        self.assertEqual(body, posture.model_dump(mode="json"),
+                         "the act's answer and the rail's read disagree")
+
+    def test_the_thrower_is_the_SESSION_seat_not_the_first_seat(self):
+        """A DIFFERENT seat throws and the episode follows the session — proof
+        the name tracks the cookie rather than a constant that happens to
+        match. A stuck-`dean-rivera` route passes the test above and fails
+        this one."""
+        self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
+        self.assertEqual(self._throw(reason="second seat").status_code, 200)
+        self.assertEqual(self._switch()[1], OTHER_SEAT)
+        self.assertEqual(self._episodes()[-1][1], OTHER_SEAT)
+
+    def test_the_LIFT_is_a_NEW_EPISODE_never_an_erasure(self):
+        """§5.8: *"Lifting a freeze is the same ceremony as throwing one — it
+        is a new episode, never an erasure"* (`freeze.py:26-27`). Both stand
+        in the log afterwards, in order, each with its own human and reason."""
+        before = len(self._episodes())
+        self.assertEqual(self._sign_in().status_code, 200)
+        self.assertEqual(self._throw(reason="water main, west quad")
+                         .status_code, 200)
+        r = self._lift(reason="the main is capped and the crews are clear")
+        self.assertEqual(r.status_code, 200, r.text)
+
+        self.assertFalse(self._switch()[0], "the switch did not lift")
+        episodes = self._episodes()[before:]
+        self.assertEqual([e[0] for e in episodes], ["frozen", "unfrozen"],
+                         "the lift erased the throw instead of following it")
+        self.assertEqual([e[1] for e in episodes], [SEAT, SEAT])
+        self.assertIn("capped", episodes[1][2])
+        # AND THE OPEN SWITCH SHOWS NO NAME (posture.py's own law): a lifted
+        # freeze is history, and showing its name beside an open switch reads
+        # as a live one.
+        self.assertTrue(r.json()["posture"]["sends_open"])
+        self.assertIsNone(r.json()["posture"]["thrown_by"])
+
+    # ── 2 · THE POINT OF THE SWITCH — the fence actually refuses ────────────
+    def test_the_FENCE_REFUSES_A_SEND_under_a_route_thrown_freeze(self):
+        """**THE WITNESS THIS WHOLE ARC IS FOR.** A freeze thrown through the
+        ROUTE stops a real send at the real fence, and a lift through the
+        ROUTE lets the same row proceed. Without this, every other green test
+        here is a report about a switch nothing reads."""
+        card, delivery = self._queued_delivery()
+        self.assertEqual(self._sign_in().status_code, 200)
+        self.assertEqual(self._throw(reason="stop everything now")
+                         .status_code, 200)
+
+        with self.assertRaises(EpochStale) as caught:
+            self._drive_one_send(card, delivery)
+        self.assertIn("FREEZE", str(caught.exception))
+        self.assertEqual(self._state_of(delivery), "queued",
+                         "the fence let the row move under a live freeze")
+
+        self.assertEqual(self._lift(reason="the hazard is cleared")
+                         .status_code, 200)
+        self._drive_one_send(card, delivery)
+        self.assertEqual(self._state_of(delivery), "sending",
+                         "the lift did not re-open the fence — the switch "
+                         "the console throws is not the one that governs "
+                         "sends")
+
+    # ── 3 · the refusals, each its own honest answer ────────────────────────
+    def test_NO_SESSION_refuses_401_and_NAMES_NOBODY(self):
+        """No cookie → the acting-plane guard's flat 401, before the switch is
+        touched, and the sentence names no operator handle: an unwitnessed
+        caller may not learn who sits at this campus's seat. **There is no
+        machine path to a freeze** — asserted STRUCTURALLY on BOTH routes,
+        because a route that merely happens to 401 today could be un-guarded
+        by an edit no behavioural test would catch."""
+        before = len(self._episodes())
+        for post in (self._throw, self._lift):
+            r = post(reason="no session")
+            self.assertEqual(r.status_code, 401, r.text)
+            self.assertNotIn(SEAT, r.text)
+            self.assertNotIn(OTHER_SEAT, r.text)
+        self.assertFalse(self._frozen(),
+                         "an unwitnessed caller moved the gravest switch")
+        self.assertEqual(len(self._episodes()), before,
+                         "a refused, unwitnessed throw wrote an episode")
+
+        for handler in (console_throw_freeze, console_lift_freeze):
+            sig = inspect.signature(handler)
+            self.assertIs(sig.parameters["operator"].default.dependency,
+                          require_operator,
+                          f"{handler.__name__} is not behind the acting-plane "
+                          f"guard — ONLY a named human throws this switch")
+            self.assertEqual(
+                [p for p in sig.parameters if "actor" in p or "thrower" in p],
+                [], "the handler has a parameter a caller could bind an "
+                    "actor to")
+        self.assertEqual(FreezeIn.model_config.get("extra"), "forbid",
+                         "the freeze body does not FORBID extras — a smuggled "
+                         "actor would be silently dropped")
+
+    def test_a_body_that_NAMES_A_THROWER_is_REFUSED_not_reinterpreted(self):
+        """The house posture on every act whose whole point is WHO did it
+        (`WithdrawIn`, `ApproveIn`, `ResolveIn`, `session.py::LoginIn`): a
+        body smuggling an actor is REFUSED (extra=forbid → 422), never
+        silently dropped and re-attributed to the session operator."""
+        self.assertEqual(self._sign_in().status_code, 200)
+        before = len(self._episodes())
+        r = self._throw(reason="stop", actor_ref="ghost-in-the-body")
+        self.assertEqual(r.status_code, 422, r.text)
+        self.assertFalse(self._frozen(), "a refused throw moved the switch")
+        self.assertEqual(len(self._episodes()), before,
+                         "a refused throw wrote an episode")
+
+    def test_a_BLANK_reason_refuses_422_in_BOTH_directions(self):
+        """0083 refuses an empty reason AT THE SCHEMA; `Field(min_length=1)`
+        refuses `""` at the model; this refuses the whitespace-only reason,
+        which is the same false record one space over. Both directions,
+        because a lift nobody can explain un-silences a campus on no account
+        at all."""
+        self.assertEqual(self._sign_in().status_code, 200)
+        before = len(self._episodes())
+        for reason in ("", "   ", "\t\n "):
+            self.assertEqual(self._throw(reason=reason).status_code, 422)
+        self.assertFalse(self._frozen())
+        self.assertEqual(len(self._episodes()), before,
+                         "a refused throw wrote an episode")
+
+        self.assertEqual(self._throw(reason="a real reason").status_code, 200)
+        for reason in ("", "   "):
+            self.assertEqual(self._lift(reason=reason).status_code, 422)
+        self.assertTrue(self._switch()[0], "a refused lift moved the switch")
+
+    def test_a_reason_the_SCHEMA_would_refuse_is_refused_AT_THE_EDGE(self):
+        """0083's CHECK caps the reason at 512 and forbids control characters.
+        Reaching the database with either would be a 500 out of an acting
+        route — the schema's refusal is right and it is the WRONG place for a
+        typed reason to die. The edge refuses first, kindly, and writes
+        nothing (`freeze.py:37-40`'s own posture: *"this check is the
+        earlier, kinder error, never the only one"*)."""
+        self.assertEqual(self._sign_in().status_code, 200)
+        before = len(self._episodes())
+        self.assertEqual(self._throw(reason="x" * 513).status_code, 422)
+        self.assertEqual(self._throw(reason="two\nlines").status_code, 422)
+        self.assertFalse(self._frozen())
+        self.assertEqual(len(self._episodes()), before,
+                         "a reason the schema would refuse reached the "
+                         "database and wrote an episode")
+        # and the boundary itself is admitted, so the cap is a cap and not an
+        # off-by-one refusal of a lawful reason.
+        self.assertEqual(self._throw(reason="x" * 512).status_code, 200)
+
+    # ── 4 · the CAS — 0093's attribution lesson, one layer up ───────────────
+    def test_a_DOUBLE_THROW_is_409_naming_the_STANDING_owner(self):
+        """**A SECOND THROW NEVER RE-WRITES THE FIRST THROWER'S NAME.** The
+        campus is already stopped; the second operator learns WHO stopped it,
+        WHY, and WHEN, instead of silently taking credit for a state they did
+        not create. 0093 had just cured tied-throw attribution in the READ —
+        a route that re-threw would re-create it in the WRITE."""
+        self.assertEqual(self._sign_in().status_code, 200)
+        self.assertEqual(self._throw(reason="the west quad is flooding")
+                         .status_code, 200)
+        before = len(self._episodes())
+
+        self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
+        r = self._throw(reason="I also think we should stop")
+        self.assertEqual(r.status_code, 409, r.text)
+        detail = r.json()["detail"]
+        self.assertIn(SEAT, detail, "the 409 does not name the human who "
+                                    "already stopped this campus")
+        self.assertIn("flooding", detail, "the 409 does not carry the "
+                                          "standing reason")
+
+        frozen, thrown_by, reason = self._switch()
+        self.assertTrue(frozen)
+        self.assertEqual(thrown_by, SEAT, "a second throw RE-ATTRIBUTED the "
+                                          "standing freeze")
+        self.assertIn("flooding", reason)
+        self.assertEqual(len(self._episodes()), before,
+                         "a refused re-throw wrote an episode")
+
+    def test_the_RACE_arm_names_the_class_POSTGRES_ACTUALLY_RAISES(self):
+        """**THE `except` CLAUSE IS PINNED TO A REAL EXCEPTION.** The route's
+        CAS reads the switch first, so between that read and the write a
+        second operator can move it — and 0083 is the layer that cannot be
+        raced. The route turns that refusal into the same 409, but only if it
+        names the class postgres actually raises: an `except` on the wrong
+        class is dead code that turns a race into a 500 on the gravest control
+        in the product.
+
+        Driven DIRECTLY, because a route cannot interleave with itself. If
+        0083's refusal ever changes its SQLSTATE, this goes RED here rather
+        than in production."""
+        self.assertEqual(self._sign_in().status_code, 200)
+        self.assertEqual(self._throw(reason="a real stop").status_code, 200)
+        with self.assertRaises(psycopg.errors.RaiseException) as caught:
+            set_freeze(self.conn, actor_ref=SEAT, reason="the racing throw",
+                       frozen=True, tenant_id=T1)
+        self.assertIn("already where you are putting it",
+                      str(caught.exception))
+        # and the first thrower's attribution survived the race, which is the
+        # property the whole layer exists for.
+        self.assertEqual(self._switch()[1], SEAT)
+        self.assertIn("a real stop", self._switch()[2])
+
+    def test_the_RACE_ARM_IS_REACHED_THROUGH_THE_ROUTE_and_answers_409(self):
+        """A real schema conflict stays 409 and rolls back the entire request.
+
+        Supported callers now serialize before the review check. Inject a
+        second actual write inside the same final transaction to reach the
+        store's real non-flip exception, preserving this HTTP error witness.
+        """
+        from unittest.mock import patch
+        from packages.spine.api import console_api
+        self._sign_in()
+        before=self._episodes()
+        review=self.client.post("/api/console/send-posture/freeze-review",json={"reason":"Fictional schema conflict."}).json()
+        original=console_api.set_freeze
+        def twice(conn,**kwargs):
+            original(conn,**kwargs)
+            original(conn,**kwargs)
+        with patch.object(console_api,"set_freeze",twice):
+            result=self.client.post("/api/console/send-posture/freeze",json={"reason":review["proposal"]["reason"],"review_commitment":review["commitment"]})
+        self.assertEqual(result.status_code,409,result.text)
+        self.assertIn("already where you are putting it",result.json()["detail"])
+        self.assertFalse(self._frozen());self.assertEqual(self._episodes(),before)
+
+    def test_LIFTING_an_unfrozen_campus_is_409_and_NAMES_NOBODY(self):
+        """The other half of the CAS. There is no standing freeze, so there is
+        no owner to name — and naming the last human to LIFT one would read as
+        a live freeze thrown by them (`posture.py`'s own law). It says the
+        true thing and stops."""
+        before = len(self._episodes())
+        self.assertEqual(self._sign_in().status_code, 200)
+        r = self._lift(reason="lifting a switch nobody threw")
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertNotIn(SEAT, r.json()["detail"])
+        self.assertFalse(self._frozen())
+        self.assertEqual(len(self._episodes()), before,
+                         "a refused lift wrote an episode")
+
+        # and after a real throw+lift the SECOND lift is refused the same way,
+        # naming nobody — the lifted freeze is history.
+        self.assertEqual(self._throw(reason="a real stop").status_code, 200)
+        self.assertEqual(self._lift(reason="a real thaw").status_code, 200)
+        again = self._lift(reason="thawing what is already thawed")
+        self.assertEqual(again.status_code, 409, again.text)
+        self.assertNotIn(SEAT, again.json()["detail"])
+
+    def test_a_CAMPUS_LIFT_never_claims_OPEN_while_the_PLATFORM_stands(self):
+        """The campus switch is this seat's; the platform switch is not. A
+        campus lift under a live GLOBAL freeze succeeds on its own switch and
+        the answer STILL reads frozen — because the fence still refuses, and
+        the route's answer is the fence's own reading, not a report about the
+        one row it touched."""
+        self.assertEqual(self._sign_in().status_code, 200)
+        self.assertEqual(self._throw(reason="campus stop").status_code, 200)
+        set_freeze(self.conn, actor_ref="platform-ops",
+                   reason="a platform-wide incident", frozen=True,
+                   tenant_id=None)
+        try:
+            r = self._lift(reason="our own hazard is cleared")
+            self.assertEqual(r.status_code, 200, r.text)
+            body = r.json()["posture"]
+            self.assertFalse(body["frozen_for_campus"],
+                             "the campus switch did not lift")
+            self.assertFalse(body["sends_open"],
+                             "the console claimed sends were open while the "
+                             "PLATFORM freeze still stops every byte")
+            self.assertEqual(body["scope"], "global")
+            self.assertEqual(body["thrown_by"], "platform-ops")
+        finally:
+            set_freeze(self.conn, actor_ref="fixture",
+                       reason="seating the platform open for a test",
+                       frozen=False, tenant_id=None)
+
+    # ── 5 · the surface's clock is §5.8's drawn clock ───────────────────────
+    def test_the_FREEZE_HOLD_the_surface_spends_is_the_DRAWN_3000ms(self):
+        """§5.8's motion (L504-507) draws a **3000ms** press for THIS act —
+        not the 900ms sign-hold, which is a different act's ceremony. The
+        token is pinned by `test_console_design.py` (`--dur-freeze-throw`);
+        this holds the COMPONENT that must not be gated outside the python
+        gate — `web/` has no gate of its own, so a hold cut to 1ms in the TSX
+        would ship a switch with no deliberation at all.
+
+        `test_console_design.py::test_the_CLOCK_THAT_COMMITS_matches_the_ring_
+        it_draws` binds this constant to the token; this asserts it EXISTS,
+        because a guard that finds nothing to check passes exactly like one
+        that checked."""
+        declared = {}
+        for path in sorted(WEB.rglob("*.tsx")):
+            for value in re.findall(r"\bconst\s+FREEZE_HOLD_MS\s*=\s*(\d+)\b",
+                                    path.read_text(encoding="utf-8")):
+                declared[path.name] = int(value)
+        self.assertTrue(declared,
+                        "no FREEZE_HOLD_MS in any console component — the "
+                        "freeze face declares the clock that throws it")
+        for where, value in declared.items():
+            self.assertEqual(value, 3000,
+                             f"{where} throws after {value}ms; §5.8 draws a "
+                             f"3000ms press for the gravest control")
+
+
+if __name__ == "__main__":
+    unittest.main()

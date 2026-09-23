@@ -1,0 +1,42 @@
+# Independent source review — Q5 evidence candidate02
+
+2026-09-23 · `/root/whole_pass_independent_review` · T0/off-cliff report-only inspection. I authored none of the candidate, interface, tests or instrument. No target import, SQL/server execution, test, provider, Docker, Git, canon or parked-package action.
+
+**Source-level approval for separately prepared fictional qualification of this evidence unit.** The three candidate01 P1 findings are addressed in the preserved successor. No additional concrete source defect found. This does not establish integrated Q5 acceptance, actual fold/delivery behavior, production authority or any successful runtime witness. Candidate01 and its refusal remain unchanged.
+
+## Exact basis
+
+- `BINDINGS-v2.json`, 3564 bytes: `4c51d2180e2b75eeae1530bb25f22ea3047d7937cf82ad94c9cf0c3cbe6bb984`.
+- `candidate02/schema.sql`, 32184 bytes: `7a88799936fec33e1c985af0e23183303bc6110ba5e66bdc5e277c50c613962b`.
+- `candidate02/evidence.py`, 10226 bytes: `e764c13fb42fa2108ac9ea78c927cab343760c4d1e50df90cb0d472fa8aaff70`, byte-identical to candidate01.
+- Schema-only `candidate02/source.patch`, 15912 bytes: `45f7189b349bd8f574539bc04363a8fb0a1b7d757d75137d760bfea31e6f249a`.
+- Preserved prior refusal: `5aea97be3c09914a403c54d4c35fc9a563067dc28e91706ea76c14f58dcee8aa`.
+- Declared source basis remains whole-pass-v6 `89adc943c52af140583eb5720050e2b3cfb3eb8242aa8a828393068d5880fd5d`; this is not an implicit selection of the separately reviewed source08.
+
+All 12 direct structured references match hashes and byte lengths. I reproduced the exact schema patch, parsed the helper and disabled draft tests without importing them, and read the complete successor/helper, prior refusal, interfaces/status/plan, all ten draft methods, ratified twelve-clause amendment and relevant selected attempt/result/pass/fold guards. In particular, I inspected actual `lock_fictional_attempt(...,false)`, source-v6 binding/result rules, the selected fold's event/quarantine-before-folded ordering, the exact receipt SQL and deferred raw-source completion.
+
+## Closure of the three findings
+
+**F1, known decline without projection:** `read_fictional_pass_queue_basis` now maps the actual immutable `model_declined_valid` terminal to `low_confidence`, adds the logical degraded step, and supplies an evidenced U1 gate if no accepted U1 already supplied one. It still marks absent projection unresolved and retains exact attempt/settlement identity. The known model-declinable vocabulary remains low confidence. Completed-positive without projection remains unknown and does not acquire invented qualification loss. A later refused use still needs the separately owned immutable producer; this candidate does not infer it from missing projection.
+
+**F2, publication without surviving source:** the new reciprocal deferred constraint requires the exact source row at publication birth, with card/sequence/literal/actor and either a pending no-outcome state or its exact receipt-backed folded state. DELETE now requires an actual source-bound sealed/quarantined receipt; unsupported `folded=true` refuses. Publish then delete without fold fails immediately. Publish/fold/delete in the same transaction cannot evade the birth condition or the existing fold-outcome deferred requirement that its completed raw row survive COMMIT. Legitimate later cleanup can use the existing exact receipt, without another UUID or receipt registry.
+
+The receipt predicate matches selected fold behavior: sealed event has the original staging ID, card, literal, stripped actor payload and exact actor; quarantine has the exact source object and available binding. Actual event/quarantine insertion creates its receipt before the fold sets `folded=true`. These guards add no card/pass/attempt lock beneath publisher/raw locks. Retry reads the original publication association instead of recreating erased raw source. A receipt that later becomes unavailable still means unavailable, not proof of no publication or permission to resend. Runtime trigger ordering and concurrent cleanup remain to be demonstrated.
+
+**F3, same-pass membership mistaken for provenance:** the run loop now invokes revoked internal `check_historical_queue_run` before using output as cause/gate evidence. Called stages require the reciprocal accepted association, exact attempt, terminal meter, settlement and reserved run identities; captured pass/generation, source ancestry, original epochs, prompt/logical time and dependency IDs are checked. Positive/decline/nonpositive disposition must agree with immutable evidence. The existing birth guards remain responsible for their original model/meter/event invariants. A legacy same-pass row with no association now refuses the basis rather than manufacturing a gate.
+
+Structural U5 requires its full existing no-usage/no-attempt/exact-output contract and actual pending or sealed event witness; malformed, usage-bearing or eventless U5 cannot claim the exclusion. The helper deliberately uses historical false-current attempt locking. It neither acquires current qualification locks nor requires the old pass to remain head, the card to remain machine-owned, or a prior source/qualification to remain live. Thus withdrawal, supersession and human takeover do not rewrite historical evidence. Called-stage raw cleanup relies on the retained validated association; structural U5 retains the existing pending-or-sealed witness requirement. An unavailable/poison basis must be surfaced by the later consumer, not silently converted to empty healthy evidence.
+
+## Connected boundary and remaining work
+
+Tenant admission, actual ordinary session role, synthetic scope and read-committed requirements remain. Queue reads use historical card/pass/attempt locks in their existing order; repeated attempt locks on one card do not introduce a new global qualification inversion. Scope mismatch and ambiguous repeated stages refuse. Cause/degraded-step sets remain deduplicated; known original U1 truth is not overwritten by a later terminal fact. The retained basis preserves its original recorded boolean separately from the derived tri-state and refuses a known disagreement. Retry returns the immutable original snapshot rather than recomputing history.
+
+Publication derives its bounded versioned content from an existing validated observation and original attempt/terminal, with fixed actor/literal and the observation UUID as staging UUID. It does not equate this with the sealed event UUID, reconstruct raw model output, alter health, accept a late positive claim, or move a human-owned card. RLS/immutability and explicit production refusals remain. The bounded anti-join avoids a permanent UUID watermark but still requires fair scheduling and visible poison-row failure in the eventual worker.
+
+The schema's deferred basis requirement applies to every newly inserted conclusion. It cannot be added to the unmodified whole-worker recipe and called compatible: root's same-transaction conclusion integration is explicitly missing. Also missing are the actual attempted-use refusal producer, shared queue consumption, observation publication/recovery integration and protected current-human responsibility/delivery/acknowledgment/escalation. These are necessary Q5 acceptance work under clauses 7–8 and 12; the source approval does not close them or grant reserved schema/literal enactment.
+
+The four retained and six added methods are disabled drafts with no selected methods or executed evidence. Their real one-stage cases are a useful preparation for decline/projection distinction, legacy/U5 provenance, historical cleanup and pending publication loss. Qualification still needs actual sealed and quarantined folds, later cleanup and exact retry, unknown COMMIT, same-ID conflict, concurrent publication/cleanup, tenant/scope/role negatives, real refusal/transport union, human-owned historical access, validated later refusal with unchanged usage, and the real worker/queue/responsibility paths. A dedicated reviewed instrument must admit the actual fold path; this approval does not weaken the earlier whole-pass instrument's fold ban.
+
+The historical validator and reciprocal birth guard are justified by the demonstrated failures; using the current-use guard or a duplicate receipt table would be a worse fit. No runtime SQL syntax, query performance, complete Q5 consumer, full platform or adversarial-pass readiness claim is made.
+
+SOURCE APPROVED FOR SEPARATELY PREPARED FICTIONAL QUALIFICATION

@@ -1,0 +1,14 @@
+{"method": "GET", "path": "/api/console/session/whoami", "status": 401}
+{"method": "GET", "path": "/api/console/send-posture", "status": 200}
+{"method": "GET", "path": "/api/console/queue", "status": 200}
+{"method": "GET", "path": "/api/console/send-posture", "status": 200}
+{"method": "POST", "path": "/api/console/session/login", "status": 200}
+{"method": "GET", "path": "/api/console/session/whoami", "status": 200}
+{"method": "GET", "path": "/api/console/send-posture", "status": 200}
+{"method": "GET", "path": "/api/console/send-posture", "status": 200}
+{"method": "GET", "path": "/api/console/quarantine", "status": 200}
+{"method": "GET", "path": "/api/console/escalations", "status": 200}
+{"method": "GET", "path": "/api/console/dispatch", "status": 200}
+{"method": "POST", "path": "/api/console/quarantine/7b8a7c24-77df-46c1-bec0-24a2bffdd655/readmit-review", "status": 200}
+{"method": "POST", "path": "/fixture/change-private/stale", "status": 200}
+{"method": "POST", "path": "/api/console/quarantine/7b8a7c24-77df-46c1-bec0-24a2bffdd655/readmit", "status": 409}

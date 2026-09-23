@@ -1,0 +1,16 @@
+test_observed_metadata_empty_inventory_hold_and_head_are_not_permission (dispatch_source_contracts.DispatchSourceContracts.test_observed_metadata_empty_inventory_hold_and_head_are_not_permission) ... ok
+test_real_receipt_edit_comparison_and_vocabulary_growth_preserve_distinctions (dispatch_source_contracts.DispatchSourceContracts.test_real_receipt_edit_comparison_and_vocabulary_growth_preserve_distinctions) ... ok
+test_actual_report_dek_deletion_and_all_ancestor_shreds_are_unavailable (dispatch_source_contracts.DispatchSourceContracts.test_actual_report_dek_deletion_and_all_ancestor_shreds_are_unavailable) ... ok
+test_exact_capture_and_dependencies_ignore_unrelated_historical_sources (dispatch_source_contracts.DispatchSourceContracts.test_exact_capture_and_dependencies_ignore_unrelated_historical_sources) ... ok
+test_real_moves_missing_intermediate_and_association_guards (dispatch_source_contracts.DispatchSourceContracts.test_real_moves_missing_intermediate_and_association_guards) ... ok
+test_source_reader_and_withdrawal_both_actual_lock_orders (dispatch_source_contracts.DispatchSourceContracts.test_source_reader_and_withdrawal_both_actual_lock_orders) ... ok
+test_ordinary_owner_cross_tenant_and_metadata_transfer_boundary (dispatch_source_contracts.DispatchSourceContracts.test_ordinary_owner_cross_tenant_and_metadata_transfer_boundary) ... ok
+test_batched_versions_preserve_pairs_transfer_and_original_order (dispatch_source_contracts.DispatchSourceContracts.test_batched_versions_preserve_pairs_transfer_and_original_order) ... ok
+test_multi_attempt_inventory_is_shared_but_dependencies_stay_exact (dispatch_source_contracts.DispatchSourceContracts.test_multi_attempt_inventory_is_shared_but_dependencies_stay_exact) ... ok
+test_multi_attempt_identity_bounds_and_pass_scope_refuse (dispatch_source_contracts.DispatchSourceContracts.test_multi_attempt_identity_bounds_and_pass_scope_refuse) ... ok
+test_multi_attempt_both_lock_orders_and_savepoint_freshness (dispatch_source_contracts.DispatchSourceContracts.test_multi_attempt_both_lock_orders_and_savepoint_freshness) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 52.017s
+
+OK

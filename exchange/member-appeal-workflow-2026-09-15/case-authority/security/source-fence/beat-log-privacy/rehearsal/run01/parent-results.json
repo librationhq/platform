@@ -1,0 +1,15 @@
+{
+  "returncode": 0,
+  "timed_out": false,
+  "child_spawned": true,
+  "child_reaped": true,
+  "spawn_error": null,
+  "elapsed_seconds": 0.2757712500169873,
+  "input_drift": [],
+  "manifest_sha256": "d2a4823b9c6fec50d1600e24ff13d1e3564fdcf61d43f81b103fe04ab6d73c45",
+  "runner_sha256": "6c8aa80c7d1f6fb6bff9bde115b55cb5eb54e8ff5a3eaa434b0a86bb193017c3",
+  "interpreter_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "e9e12cfafbfb3375fffbbb1dfaee336ba61fc8207e3f946a047cc2df20b8bf0f",
+  "child_result_present": true
+}

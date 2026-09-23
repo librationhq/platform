@@ -1,0 +1,93 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate01/composition.py
++++ exchange/inference-whole-pass-2026-09-23/candidate02/composition.py
+@@ -3,7 +3,7 @@
+ One request, actual short owners, same retained attempt and health settlement.
+ No accepted-use association, provider identity attestation or late safety claim.
+ """
+-from dataclasses import dataclass, replace
++from dataclasses import dataclass, field, replace
+ import copy
+ import math
+ import select
+@@ -52,6 +52,18 @@
+     final_observed_at: float | None = None
+     late_observation: LateObservation | None = None
+     late_status: str = 'not_needed'
++
++
++@dataclass(slots=True, repr=False)
++class DispatchReceiptHolder:
++    """Protected handoff of actual coordinator receipts, never dispatch authority."""
++    receipt: DispatchReceipt | None = field(default=None, init=False)
++
++
++def _remember_receipt(holder, receipt):
++    if holder is not None:
++        holder.receipt=receipt
++    return receipt
+ 
+ 
+ @dataclass(frozen=True, slots=True, repr=False)
+@@ -432,8 +444,11 @@
+ 
+ 
+ def dispatch_fictional_attempt(*, db_dsn, tenant_id, scope_id, pass_handle, captured, manifest,
+-        attempt_id, physical_port, physical_tls=False, on_progress, cleanup_timeout_seconds=5.0, dependency_run_refs=None, dependency_claims=None):
++        attempt_id, physical_port, physical_tls=False, on_progress, cleanup_timeout_seconds=5.0, dependency_run_refs=None, dependency_claims=None, receipt_holder=None):
+     started = time.monotonic()  # includes admission, rendering and JSON encoding
++    if receipt_holder is not None and (type(receipt_holder) is not DispatchReceiptHolder
++                                      or receipt_holder.receipt is not None):
++        raise ValueError('An empty typed receipt holder is required.')
+     if (not all(type(v) is UUID for v in (tenant_id, scope_id, attempt_id))
+             or type(pass_handle) is not PassHandle or type(captured) is not CapturedInputs
+             or type(manifest) is not values.BackendManifestCandidate
+@@ -461,9 +476,9 @@
+         flight.admit()
+     except client.DispatchStopped as exc:
+         if exc.reason in ('database_uncertain', 'database_deadline'):
+-            raise DispatchUncertain(DispatchReceipt(attempt_id, flight.dispatch_id,
++            raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+                 flight.request_id, flight.settlement_id, 'claim_unconfirmed', None,
+-                flight.phase, exc.reason,projection_ids=(flight.acceptance_id,flight.run_id,flight.staging_id))) from None
++                flight.phase, exc.reason,projection_ids=(flight.acceptance_id,flight.run_id,flight.staging_id)))) from None
+         raise
+     output = observation = stop = prompt = None
+     outcome, error = 'local_failure', None
+@@ -585,23 +600,23 @@
+     except Exception:
+         if control is not None:
+             raise control
+-        raise DispatchUncertain(DispatchReceipt(attempt_id, flight.dispatch_id,
++        raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+             flight.request_id, flight.settlement_id, 'facts_unavailable', None,
+             flight.phase, 'current_binding', None, observation,
+-            projection_ids=(flight.acceptance_id, flight.run_id, flight.staging_id))) from None
+-    receipt = DispatchReceipt(attempt_id, flight.dispatch_id, flight.request_id,
++            projection_ids=(flight.acceptance_id, flight.run_id, flight.staging_id)))) from None
++    receipt = _remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id, flight.request_id,
+         flight.settlement_id, 'unconfirmed', facts, flight.phase, stop, output,
+         selected_observation, completion=owned, terminal=terminal,
+         projection_ids=(flight.acceptance_id, flight.run_id, flight.staging_id),
+         terminal_selected_at=selected_at, final_observed_at=flight._final_observed_at,
+-        late_observation=late, late_status='not_needed' if late is None else 'unconfirmed')
++        late_observation=late, late_status='not_needed' if late is None else 'unconfirmed'))
+     try:
+         flight.settle(terminal)
+     except Exception:
+         if control is not None:
+             raise control
+         raise DispatchUncertain(receipt) from None
+-    receipt = replace(receipt, settlement_status='committed')
++    receipt = _remember_receipt(receipt_holder,replace(receipt, settlement_status='committed'))
+     if late is not None:
+         try:
+             flight.persist_observation(late)
+@@ -611,7 +626,7 @@
+             # Original terminal is confirmed; only this SAME observation ID is
+             # uncertain. No retry, fresh UUID, POST or health operation occurs.
+             raise DispatchUncertain(receipt) from None
+-        receipt = replace(receipt, late_status='committed')
++        receipt = _remember_receipt(receipt_holder,replace(receipt, late_status='committed'))
+     if control is not None:
+         raise control
+     return receipt

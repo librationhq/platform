@@ -1,0 +1,180 @@
+{
+  "scope": "Forecast only; not a bill, performance qualification, spending authority or full platform operating cost.",
+  "currency": "USD",
+  "region": "us-east-2",
+  "comparison_hours": 730,
+  "private_gate_a": {
+    "rows": [
+      {
+        "name": "API ARM CPU: one 0.5 vCPU task",
+        "quantity": "365.0",
+        "unit": "vCPU-hour",
+        "usd_per_unit": "0.03238",
+        "usd": "11.818700"
+      },
+      {
+        "name": "API ARM memory: one 1 GiB task",
+        "quantity": "730",
+        "unit": "GB-hour",
+        "usd_per_unit": "0.00356",
+        "usd": "2.59880"
+      },
+      {
+        "name": "Two workers ARM CPU: each 0.25 vCPU",
+        "quantity": "365.00",
+        "unit": "vCPU-hour",
+        "usd_per_unit": "0.03238",
+        "usd": "11.8187000"
+      },
+      {
+        "name": "Two workers ARM memory: each 0.5 GiB",
+        "quantity": "730.0",
+        "unit": "GB-hour",
+        "usd_per_unit": "0.00356",
+        "usd": "2.598800"
+      },
+      {
+        "name": "RDS PostgreSQL db.t4g.small Single-AZ",
+        "quantity": "730",
+        "unit": "instance-hour",
+        "usd_per_unit": "0.032",
+        "usd": "23.360"
+      },
+      {
+        "name": "RDS gp3 Single-AZ",
+        "quantity": "20",
+        "unit": "GB-month",
+        "usd_per_unit": "0.115",
+        "usd": "2.300"
+      },
+      {
+        "name": "Application Load Balancer",
+        "quantity": "730",
+        "unit": "ALB-hour",
+        "usd_per_unit": "0.0225",
+        "usd": "16.4250"
+      },
+      {
+        "name": "ALB traffic: assumed average one LCU",
+        "quantity": "730",
+        "unit": "LCU-hour",
+        "usd_per_unit": "0.008",
+        "usd": "5.840"
+      },
+      {
+        "name": "Public IPv4: ALB two plus NAT one",
+        "quantity": "2190",
+        "unit": "address-hour",
+        "usd_per_unit": "0.005",
+        "usd": "10.950"
+      },
+      {
+        "name": "One NAT gateway",
+        "quantity": "730",
+        "unit": "gateway-hour",
+        "usd_per_unit": "0.045",
+        "usd": "32.850"
+      }
+    ],
+    "core_usd": "120.5600000",
+    "rounded_core_usd": "120.56"
+  },
+  "public_task_comparator": {
+    "rows": [
+      {
+        "name": "API ARM CPU: one 0.5 vCPU task",
+        "quantity": "365.0",
+        "unit": "vCPU-hour",
+        "usd_per_unit": "0.03238",
+        "usd": "11.818700"
+      },
+      {
+        "name": "API ARM memory: one 1 GiB task",
+        "quantity": "730",
+        "unit": "GB-hour",
+        "usd_per_unit": "0.00356",
+        "usd": "2.59880"
+      },
+      {
+        "name": "Two workers ARM CPU: each 0.25 vCPU",
+        "quantity": "365.00",
+        "unit": "vCPU-hour",
+        "usd_per_unit": "0.03238",
+        "usd": "11.8187000"
+      },
+      {
+        "name": "Two workers ARM memory: each 0.5 GiB",
+        "quantity": "730.0",
+        "unit": "GB-hour",
+        "usd_per_unit": "0.00356",
+        "usd": "2.598800"
+      },
+      {
+        "name": "RDS PostgreSQL db.t4g.small Single-AZ",
+        "quantity": "730",
+        "unit": "instance-hour",
+        "usd_per_unit": "0.032",
+        "usd": "23.360"
+      },
+      {
+        "name": "RDS gp3 Single-AZ",
+        "quantity": "20",
+        "unit": "GB-month",
+        "usd_per_unit": "0.115",
+        "usd": "2.300"
+      },
+      {
+        "name": "Application Load Balancer",
+        "quantity": "730",
+        "unit": "ALB-hour",
+        "usd_per_unit": "0.0225",
+        "usd": "16.4250"
+      },
+      {
+        "name": "ALB traffic: assumed average one LCU",
+        "quantity": "730",
+        "unit": "LCU-hour",
+        "usd_per_unit": "0.008",
+        "usd": "5.840"
+      },
+      {
+        "name": "Public IPv4: ALB two plus three tasks",
+        "quantity": "3650",
+        "unit": "address-hour",
+        "usd_per_unit": "0.005",
+        "usd": "18.250"
+      }
+    ],
+    "core_usd": "95.0100000",
+    "rounded_core_usd": "95.01"
+  },
+  "sensitivities": {
+    "one_extra_api_task_730h_compute_usd": "14.417500",
+    "extra_nat_730h_including_one_ipv4_usd": "36.500",
+    "nat_processing_usd_per_GB": ".045",
+    "extra_average_LCU_730h_usd": "5.840",
+    "RDS_medium_MultiAZ_730h_plus_20GB_usd": "98.770"
+  },
+  "excluded_not_zero": [
+    "CloudWatch logs/metrics/alarms",
+    "S3/state/ECR storage and requests",
+    "Secrets Manager and KMS",
+    "NAT bytes",
+    "cross-AZ and internet transfer",
+    "extra/DR backup storage and transfer",
+    "restore/drill and rolling-deploy overlap",
+    "RDS surplus CPU credits",
+    "DNS/domain charges",
+    "AWS support plans",
+    "TSA/model/CMMS/email/SMS/push/monitoring vendor charges",
+    "human review and operations",
+    "taxes and currency conversion"
+  ],
+  "no_discounts_assumed": [
+    "free tier",
+    "credits",
+    "Savings Plans",
+    "reserved instances",
+    "Spot"
+  ]
+}

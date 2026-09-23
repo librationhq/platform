@@ -1,0 +1,51 @@
+--- a/web/src/console/ReviewConfirm.tsx
++++ b/web/src/console/ReviewConfirm.tsx
+@@ -58,8 +58,14 @@
+   useEffect(() => {
+     if (review) heading.current?.focus()
+     else if (restoreFocus.current && !opening) {
+-      if (opener.current?.disabled) editFocusRef?.current?.focus()
+-      else opener.current?.focus()
++      if (opener.current?.disabled) {
++        const edit = editFocusRef?.current
++        if (edit?.isConnected && !edit.matches(':disabled, [aria-disabled="true"]')
++          && !edit.closest('[hidden], [inert]')) edit.focus()
++        // An unknown result can keep an action with no edit field locked.
++        // Only this explicit leave restores focus; late results do not set it.
++        if (!edit || document.activeElement !== edit) statusNode.current?.focus()
++      } else opener.current?.focus()
+       restoreFocus.current = false
+     }
+   }, [review, opening, editFocusRef])
+--- a/web/src/console/ReviewConfirm.test.tsx
++++ b/web/src/console/ReviewConfirm.test.tsx
+@@ -23,6 +23,29 @@
+ }
+ 
+ describe('ReviewConfirm native state boundaries', () => {
++  it.each([
++    ['Back to edit', 'absent'], ['Cancel review', 'absent'],
++    ['Back to edit', 'disabled'], ['Cancel review', 'disabled'],
++    ['Back to edit', 'disconnected'], ['Cancel review', 'disconnected'],
++  ])('%s after an unknown result focuses its retained status when the edit ref is %s', async (control, mode) => {
++    const disconnected = document.createElement('input')
++    const onConfirm = vi.fn(async (): Promise<ConfirmationResult> => ({ kind: 'uncertain', message: 'Outcome unknown.' }))
++    function Example() {
++      const input = useRef<HTMLInputElement | null>(mode === 'disconnected' ? disconnected : null)
++      return <ReviewConfirm {...base} editing={mode === 'disabled' ? <input ref={input} disabled aria-label="Unavailable edit" /> : null}
++        editFocusRef={mode === 'absent' ? undefined : input} onConfirm={onConfirm} />
++    }
++    const view = render(<Example />)
++    fireEvent.click(view.getByRole('button', { name: base.openLabel }))
++    fireEvent.click(await view.findByRole('button', { name: base.confirmLabel }))
++    await view.findByText('Outcome unknown.')
++    const leave = view.getByRole('button', { name: control }); leave.focus(); fireEvent.click(leave)
++    const status = view.getByRole('status')
++    expect(document.activeElement).toBe(status); expect(status.textContent).toBe('Outcome unknown.')
++    expect(status.tabIndex).toBe(-1); expect(status.isConnected).toBe(true)
++    const opener = view.getByRole('button', { name: base.openLabel }) as HTMLButtonElement
++    expect(opener.disabled).toBe(true); fireEvent.click(opener); expect(onConfirm).toHaveBeenCalledTimes(1)
++  })
+   it('cancel restores the edit field after a required reason is cleared and the opener becomes disabled', async () => {
+     const pending = deferred<typeof proposal>()
+     function RequiredReason() {

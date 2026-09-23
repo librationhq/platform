@@ -1,0 +1,33 @@
+{
+  "scope": "Prospective client07; stubbed HTTP/jsdom; separate root route test with console leaf stubbed; no actual browser/AT/API integration claim",
+  "root_client_cases": 50,
+  "root_route_cases": 1,
+  "reviewer_one": {
+    "carried": 50,
+    "unchanged_probes": 9,
+    "new_race_cases": 2
+  },
+  "reviewer_two": {
+    "carried": 50,
+    "unchanged_probes": 6,
+    "new_recovery_cases": 1
+  },
+  "artifacts": {
+    "client/REVIEW-INPUTS-v7.json": "8bf18e8d1ad92762004ec163004fdb8feb1762c90ad305f55fc9eb7033b18c11",
+    "client/candidate07/results.json": "76d483fc45279a7051c1fd926e850039df6c0bb04f2b13e04b5283d5bb139882",
+    "client/recovery-baseline02/results.json": "7b9643c2b4b27bba04d13a99356da6b5eeccd68b1fdffa92d5b4049f6d4f98fc",
+    "client-review-one/REVIEW-candidate06.md": "61bf96d2380e72b4b8ec48f354f2512a570e1b4f8ee8c90f5f34e798bfdd2dd6",
+    "client-review-one/REVIEW-candidate07.md": "e1919dc182368cccae8aabb6e720267fd392af1f97dfc831de1bb56fce786744",
+    "client-review-one/candidate07/results.json": "bfb01394a6e1fe56c45e8f60bfe5bcf3e8994615786970e294a03a0c70cd6070",
+    "client-review-one/candidate07/web/src/IndependentReview.test.tsx": "672075f6362cc0bffdab4ed9a2a82240500ce2d503e3983a8434a5dd51d81776",
+    "client-review-one/candidate07/web/src/SuccessorRace.test.ts": "dc746148f7869652fcf4c7fcc784f7c82b26f4e4ec6106b26602aa3a6e6a3813",
+    "client-review-two/REVIEW.md": "0f95fe9a47f509f0047bf049c4311528cae882eeea96ebbe653a785cb5965051",
+    "client-review-two/successor07/REVIEW.md": "06565e96750440521f5b81b165595142960ed2313ec0d5138e129917856688e3",
+    "client-review-two/successor07/RESULTS.json": "8bf71c6187a213c25499e22d108b8803672b1083975dd27f3b2c9561ce0db21f",
+    "client-review-two/successor07/RECOVERY-RESULTS.json": "5717ea24958187865cd66ebbbe08337f8aad57dddd9f40153dec218083898914",
+    "client-review-two/successor07/frozen-web/src/ReviewerTwo.test.tsx": "90585922847a35ec694718cd28a0d6018ff882232fe575c693d759d9e3ad3c69",
+    "client-review-two/successor07/frozen-web/src/RecoveryFailure.test.tsx": "ccd6b253805f0a0ee44e3d50ba1b29762705feb102399d54d853316c1836ae9c",
+    "route-integration-v7/RESULTS.json": "aabe65f814beceeb976955cb58f08a35a23429f10975d1b0d6c257f8f1366fc4",
+    "route-integration-v7/run01.log": "77390ebb699d2382c0f232e602cb62ed3a1b5bd9e55dcf6b1fd88c267fe2270e"
+  }
+}

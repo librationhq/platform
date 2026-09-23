@@ -1,0 +1,11 @@
+{
+  "browser_bindings": 50,
+  "backend_bindings": 31,
+  "frozen_actual_originals": 21,
+  "actual_preparations": 4,
+  "controlled_cancelled_replies": 2,
+  "actual_finals": 2,
+  "stages": 2,
+  "lost_final_submissions": 1,
+  "owned_database_cleanup": "passed"
+}

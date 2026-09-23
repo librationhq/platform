@@ -1,0 +1,57 @@
+{
+  "scope": "expiration ownership contracts against exact combined candidate03; fictional finite qualification only.",
+  "suite": "expiration",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-tests/PREPARATION.json",
+    "bytes": 12659,
+    "sha256": "3d6d364d33065982360e9524e35378ebdf7bbe397c74c01b3d2a75bbe45b3743"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "child",
+        "first_line": 132,
+        "last_line": 201,
+        "sha256": "deaadfc54571de0bab570dd28db6aec014a0786520e831894d5197045c91c9d0"
+      },
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "runtime": {
+    "packet": "exchange/pipeline-runtime-qualification-2026-09-19",
+    "preflight_sha256": "4b7d6fafca559e64853066911f1dff4267b03678c73f659aa99658eae3395955",
+    "manifest_sha256": "8160b38841ae8d1a591502d952d1e320e721cb686d1be9bd44473cc2bb10ac4a",
+    "python": "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "expected_test_count": 8,
+  "review_inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-rehearsals/ROOT-SOURCE-REVIEW.md",
+      "bytes": 2478,
+      "sha256": "b033c11c4874e5b2ed348b55725922932f5cb718b7f79673725cf55812e6f23a"
+    }
+  ],
+  "test_module": "expiration_owner_tests",
+  "test_ids": [
+    "expiration_owner_tests.ExpirationOwnershipContracts.test_actual_ending_suppresses_queued_preserves_sending_and_discharge",
+    "expiration_owner_tests.ExpirationOwnershipContracts.test_configuration_legacy_refusals_and_empty_checkout_close",
+    "expiration_owner_tests.ExpirationOwnershipContracts.test_deferred_failure_keeps_prior_commit_rolls_back_second_and_retries_remainder",
+    "expiration_owner_tests.ExpirationOwnershipContracts.test_direct_batch_is_caller_atomic_on_outer_rollback",
+    "expiration_owner_tests.ExpirationOwnershipContracts.test_duplicate_concurrent_candidates_create_one_ending",
+    "expiration_owner_tests.ExpirationOwnershipContracts.test_exact_cutoff_exclusions_and_real_null_schema_floor",
+    "expiration_owner_tests.ExpirationOwnershipContracts.test_real_row_wait_uses_changed_current_expiry_or_state",
+    "expiration_owner_tests.ExpirationOwnershipContracts.test_source_exclusion_precedes_notice_lock_and_stale_recheck"
+  ],
+  "port": 9853,
+  "app_username": "spine_app",
+  "app_password": "fictional-expiration-owner",
+  "expected_sql_count": 137
+}

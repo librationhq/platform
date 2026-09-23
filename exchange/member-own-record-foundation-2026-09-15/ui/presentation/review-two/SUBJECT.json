@@ -1,0 +1,65 @@
+{
+  "review_manifest_sha256": "4e91836157d691f3387abba1fd5d013efd4e51c45382821e3b687321ae569914",
+  "anchor_note": "Maker EVIDENCE plus exact candidate01 RESULTS input map; no standalone REVIEW-INPUTS exists in this packet.",
+  "inputs": {
+    "web/src/MemberRecordBody.test.tsx": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/MemberRecordBody.test.tsx",
+      "sha256": "edc1bf2337689ce6e9c66ac5f85f5213205d6e51cf59b75212375c260981a9fc"
+    },
+    "web/src/MemberRecordBody.tsx": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/MemberRecordBody.tsx",
+      "sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5"
+    },
+    "web/src/memberRecord.ts": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/memberRecord.ts",
+      "sha256": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929"
+    },
+    "web/src/reportSession.ts": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/reportSession.ts",
+      "sha256": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc"
+    },
+    "web/src/reportSubmission.ts": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/reportSubmission.ts",
+      "sha256": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45"
+    },
+    "web/package.json": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/package.json",
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+    },
+    "web/tsconfig.json": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/tsconfig.json",
+      "sha256": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a"
+    },
+    "web/vitest.config.mts": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/vitest.config.mts",
+      "sha256": "ac6abdb9db23002ae374ac02061147b2aa6a7d09b400cd842c9c98762ca2969e"
+    },
+    "web/src/Presentation.test.tsx": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/Presentation.test.tsx",
+      "sha256": "8fa3d2656758a11d702d63aead0556e6afe9f04bdfafc098aef99c8f16ec664b"
+    },
+    "README.md": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/README.md",
+      "sha256": "226b2e5ae4f560550c9091871dd15ad0815f71afa672602866d52c43529a54c2"
+    },
+    "EVIDENCE.json": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/EVIDENCE.json",
+      "sha256": "4e91836157d691f3387abba1fd5d013efd4e51c45382821e3b687321ae569914"
+    },
+    "run.py": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/run.py",
+      "sha256": "65887b8e164d59620c331f93c354d759956f956aed820747eb529499ed851e27"
+    },
+    "implementation.diff": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/implementation.diff",
+      "sha256": "816182f25d940e733a4e1bca12a8538cf57deb1e37d410a75e6dc8a35fdb2496"
+    },
+    "candidate01/RESULTS.json": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/RESULTS.json",
+      "sha256": "71fd7a01fdfde7d0466448cc2016512c26e5dc91225fba52227268aa169feca4"
+    }
+  },
+  "verified_entries": 14,
+  "reviewer_authored_candidate": false,
+  "reviewer_authored_unchanged_adapter": true
+}

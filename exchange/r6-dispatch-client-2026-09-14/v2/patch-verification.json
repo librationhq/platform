@@ -1,0 +1,72 @@
+{
+  "from-originals": {
+    "captures": [
+      {
+        "patch": "candidate.patch",
+        "check_only": true,
+        "exit_code": 0,
+        "output": ""
+      },
+      {
+        "patch": "candidate.patch",
+        "check_only": false,
+        "exit_code": 0,
+        "output": ""
+      },
+      {
+        "patch": "shared-dependency.patch",
+        "check_only": true,
+        "exit_code": 0,
+        "output": ""
+      },
+      {
+        "patch": "shared-dependency.patch",
+        "check_only": false,
+        "exit_code": 0,
+        "output": ""
+      }
+    ],
+    "exact_reconstructed_hashes": {
+      "web/src/console/Dispatch.tsx": "f2e1b1758aae99691491d8b8dc7f43a59356e87a5bcf556df903457ca7c014e4",
+      "web/src/console/Dispatch.test.tsx": "ac0d7cc58e429b26769720f7d14ead4f15570436d983ec332b53feeb5c92a4f6",
+      "web/src/console/dispatchReview.ts": "e318eb6f5a24af807b3d387d6900aa445e4d7183e16d257543c42a74d466d49b",
+      "web/src/console/ReviewConfirm.tsx": "d7ebbfc4fbdde88e6caa44e26a225686cff6bf57835517e6330957914017855c",
+      "web/src/console/ReviewConfirm.test.tsx": "a03ae4c0bc8de859d2a560afbf8e8f21372aff8869369f96730209e6481a2a59"
+    }
+  },
+  "from-predecessor": {
+    "captures": [
+      {
+        "patch": "cure-only.patch",
+        "check_only": true,
+        "exit_code": 0,
+        "output": ""
+      },
+      {
+        "patch": "cure-only.patch",
+        "check_only": false,
+        "exit_code": 0,
+        "output": ""
+      },
+      {
+        "patch": "shared-dependency.patch",
+        "check_only": true,
+        "exit_code": 0,
+        "output": ""
+      },
+      {
+        "patch": "shared-dependency.patch",
+        "check_only": false,
+        "exit_code": 0,
+        "output": ""
+      }
+    ],
+    "exact_reconstructed_hashes": {
+      "web/src/console/Dispatch.tsx": "f2e1b1758aae99691491d8b8dc7f43a59356e87a5bcf556df903457ca7c014e4",
+      "web/src/console/Dispatch.test.tsx": "ac0d7cc58e429b26769720f7d14ead4f15570436d983ec332b53feeb5c92a4f6",
+      "web/src/console/dispatchReview.ts": "e318eb6f5a24af807b3d387d6900aa445e4d7183e16d257543c42a74d466d49b",
+      "web/src/console/ReviewConfirm.tsx": "d7ebbfc4fbdde88e6caa44e26a225686cff6bf57835517e6330957914017855c",
+      "web/src/console/ReviewConfirm.test.tsx": "a03ae4c0bc8de859d2a560afbf8e8f21372aff8869369f96730209e6481a2a59"
+    }
+  }
+}

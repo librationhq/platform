@@ -1,0 +1,33 @@
+{
+  "status": "T0/off-cliff fictional CSS-only preparation; no test, browser, service, container or API execution",
+  "inputs": {
+    "original_tokens": {
+      "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/tokens.css",
+      "sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52"
+    },
+    "selected_body": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/MemberRecordBody.tsx",
+      "sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5"
+    },
+    "selected_host": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordRoute.tsx",
+      "sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401"
+    }
+  },
+  "outputs": {
+    "tokens.css": {
+      "path": "exchange/member-record-selection-style-2026-09-15/tokens.css",
+      "sha256": "fbc373833ffc1b7400173af3cd82cd9ba6b7bf2ddded01248bf2c961bcd4ce1e"
+    },
+    "tokens.diff": {
+      "path": "exchange/member-record-selection-style-2026-09-15/tokens.diff",
+      "sha256": "1b51de95e8fca8aae7caaa2a90af356f053247fc0af70370fe09c849902f9109"
+    }
+  },
+  "checks": {
+    "original_source_hash_unchanged": true,
+    "successor_prefix_is_exact_original": true,
+    "copy_state_semantics_backend_changed": false
+  },
+  "native_verification": "Pending root measurement; no contrast, forced-colors or assistive-technology qualification claimed"
+}

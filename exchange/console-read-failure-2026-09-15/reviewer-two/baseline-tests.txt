@@ -1,0 +1,64 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-read-failure-2026-09-15/reviewer-two/baseline-web
+
+ ❯ src/console/ConsoleReadIndependent.test.tsx (15 tests | 3 failed | 12 skipped) 277ms
+   × dispatch: deferred decoder error is neutral and preserves deliberately outside focus 141ms
+   × escalations: deferred decoder error is neutral and preserves deliberately outside focus 68ms
+   × quarantine: deferred decoder error is neutral and preserves deliberately outside focus 66ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ConsoleReadIndependent.test.tsx > dispatch: deferred decoder error is neutral and preserves deliberately outside focus
+AssertionError: expected 'the dispatch lane could not be read —…' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "the dispatch lane could not be read — DECODER-FICTIONAL-PRIVATE-BODY"
+
+ ❯ src/console/ConsoleReadIndependent.test.tsx:18:55
+     16|   await waitFor(()=>expect(d.decode).toHaveBeenCalledTimes(1));const o…
+     17|   await act(async()=>d.gate.reject(new SyntaxError('DECODER-FICTIONAL-…
+     18|   expect((await ui.findByRole('status')).textContent).toContain('the r…
+       |                                                       ^
+     19|   expect(ui.container.textContent).not.toMatch(/DECODER-FICTIONAL|no r…
+     20|   expect(ui.queryAllByRole('button')).toEqual([outside]);expect(docume…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/console/ConsoleReadIndependent.test.tsx > escalations: deferred decoder error is neutral and preserves deliberately outside focus
+AssertionError: expected 'the last inch could not be read from …' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "the last inch could not be read from this seat — DECODER-FICTIONAL-PRIVATE-BODY"
+
+ ❯ src/console/ConsoleReadIndependent.test.tsx:18:55
+     16|   await waitFor(()=>expect(d.decode).toHaveBeenCalledTimes(1));const o…
+     17|   await act(async()=>d.gate.reject(new SyntaxError('DECODER-FICTIONAL-…
+     18|   expect((await ui.findByRole('status')).textContent).toContain('the r…
+       |                                                       ^
+     19|   expect(ui.container.textContent).not.toMatch(/DECODER-FICTIONAL|no r…
+     20|   expect(ui.queryAllByRole('button')).toEqual([outside]);expect(docume…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/console/ConsoleReadIndependent.test.tsx > quarantine: deferred decoder error is neutral and preserves deliberately outside focus
+AssertionError: expected 'what the machine destroyed could not …' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "what the machine destroyed could not be read from this seat — DECODER-FICTIONAL-PRIVATE-BODY"
+
+ ❯ src/console/ConsoleReadIndependent.test.tsx:18:55
+     16|   await waitFor(()=>expect(d.decode).toHaveBeenCalledTimes(1));const o…
+     17|   await act(async()=>d.gate.reject(new SyntaxError('DECODER-FICTIONAL-…
+     18|   expect((await ui.findByRole('status')).textContent).toContain('the r…
+       |                                                       ^
+     19|   expect(ui.container.textContent).not.toMatch(/DECODER-FICTIONAL|no r…
+     20|   expect(ui.queryAllByRole('button')).toEqual([outside]);expect(docume…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 12 skipped (15)
+   Start at  03:28:42
+   Duration  1.06s (transform 100ms, setup 0ms, import 192ms, tests 277ms, environment 496ms)
+

@@ -1,0 +1,34 @@
+{
+  "status": "verified bounded native baseline; candidate remains refused",
+  "runtime_inputs": 300,
+  "actual_responses": 10,
+  "delivered_responses": 10,
+  "actual_final_requests": 2,
+  "held_serials_released": [
+    1,
+    2
+  ],
+  "client_manifest": "8c9503f4ad8c7fcc50fa57091b530d3e18ad3403159c2a1682323c83a4da1f02",
+  "server_manifest": "b9f91e501fe8857ebaff52de5eaf50f85c402805181e6b28edfbb6e349f39dfd",
+  "evidence": {
+    "README.md": "3fcd2d4d4d59b17f7834958710323b1dd084750da6af13a3fa20f6269b73d81f",
+    "verify.py": "c57dd01c02fba4b632300f899d012ed49aa7486601d4b479a106c547178be23c",
+    "server.py": "bdcc7c6e941e0a5df0477503b6e3bb92f90aaad674e9a4f21d854c99a76ea4d2",
+    "control.py": "6f4d26e8264e0ea129ea0f7d2c7a2893aa836a0c2b1cebff1f3e6b6e9c879b29",
+    "live-main.tsx": "f6a1ea42dced5fea0d47b8dd192784ccece067ff52a29d9e48af8bac446ba05c",
+    "live.html": "29d0043886841603e54d0f020e2d4edd8c4e1b7750ba40403dbaaf2b1b33a6b3",
+    "vite.config.mjs": "4538c1c03270459455edf34a89229ad69676c3316126b6aaa925bd324cd9b175",
+    "harness-inputs.json": "bf38e94b27b86bbd2880913cbd24d13ee5c00c60352e3387f68af52c851049c2",
+    "server-log.txt": "1cefc84a1c4b685504314b03c564ed11f7a1ce345c08bd42b61b1cdd8c90d4af",
+    "vite-log.txt": "e3de048e4f6285518ed35849bdd9c7de9fd076ff968819fdb589aeb7610a7e5e",
+    "runtime-bindings.json": "9bf1b5583e6430387597f2763dcacdad2ea5d4aa2976349e02ed0a64ad6189ff",
+    "initial-state.json": "1a1814bdd2a064f8baf24572d4a885d1a2a5972a0e0867cf975bfa0068fec3ec",
+    "final-state.json": "8780d7888c0d0aa7160e78e3fb51a557f8277e484c989ebf0b5e7d60b14f6b5d",
+    "requests.jsonl": "211253d2866dbe042193b075643c3e92b92c5af8d7b74d3e928f1773b15e04e8",
+    "actual-responses.jsonl": "8b48480453b1049e2e65c18eeb23fc5a2ea54a19292195144acf19da851b7e8b",
+    "delivered-responses.jsonl": "73cd7c992fab7b01b72d73bacd1c3984a50351c7d8be873cd0034d97ecd3dc55",
+    "database-after-final.jsonl": "5578390d80376e3fbf87daad6858345441b4b5e23619adea401d63a191a09814",
+    "controls.jsonl": "c5871901b7e7ac15ef508aea743ceffa31c92d134032c04ca2908ad523d628f8",
+    "control-observations.jsonl": "26459e801c932349b204e3941bd38b232934854f15f2e588fbc8838ffd59ebf0"
+  }
+}

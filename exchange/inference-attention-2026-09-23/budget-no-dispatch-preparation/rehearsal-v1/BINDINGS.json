@@ -1,0 +1,60 @@
+{
+  "status": "DISABLED maker freeze; no execution or self-approval",
+  "artifacts": [
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/run_db.py",
+      "bytes": 33941,
+      "sha256": "7028deb54323f1809e429c9b0be0280173979fc9f1f9c4cb2b043d193b2e55f8"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/SELECTION.json",
+      "bytes": 67542,
+      "sha256": "a73dd3939899f9b20462a33a59eb0757434bf0b4c774542def92a11da7605bad"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/PREPARATION.json",
+      "bytes": 137664,
+      "sha256": "460c1fc35d203f2803284e979636d8d5375142c341baf837b159f676619a8319"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/launcher.patch",
+      "bytes": 18171,
+      "sha256": "5bb13aeb16a56e08728cad112f2c1a53dda11dd115759df6b9a9b0fadf2dc3a8"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/test_budget_v1.py",
+      "bytes": 30631,
+      "sha256": "16ec6c038fd454c8796e0a4d48121a175ba5edda7eccd6fe04c976114db09b08"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/test-selection.patch",
+      "bytes": 2216,
+      "sha256": "aa8afa26e0c6e6328c6af91455ed26868d720828abf9fdf08cf68f2ee0a8a580"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/STATIC.json",
+      "bytes": 734,
+      "sha256": "cfa9bb2745bb7373880ef1b52939ecc0d6bb9a98de7cec2952dc06351018f825"
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/MAKER-NOTE.md",
+      "bytes": 3884,
+      "sha256": "2ceb1fadd8d30861067815c3e727b198fa7e61a3f139464d21a5b139957b41ae"
+    }
+  ],
+  "source_review": {
+    "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/SOURCE-REVIEW.md",
+    "bytes": 6615,
+    "sha256": "ec7b853c0935d01cf7086a3911ee3c0a7259337671898c30af43ebedc5403ae0"
+  },
+  "test_review": {
+    "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/tests/TEST-REVIEW.md",
+    "bytes": 4522,
+    "sha256": "e01e094cbbdf1f1bf50ba45914d885faa22de9da53f40ed7ac2161d2d3f3636d"
+  },
+  "passed_predecessor": {
+    "path": "exchange/inference-attention-2026-09-23/unit-rehearsal-v4/OUTCOME-run01.md",
+    "bytes": 5908,
+    "sha256": "39d19a8091e3bdd7eb93d38834eeb86fba1890cc00697f2e6bea520cfc44ac3b"
+  }
+}

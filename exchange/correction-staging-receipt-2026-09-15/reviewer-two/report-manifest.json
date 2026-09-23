@@ -1,0 +1,9 @@
+{
+  "report": "e3bbdb9dd54fd2ea39850004ed86adf48cab29a5d99af033e02b4a9bfcda43d1",
+  "verification": "8a1afa4b513175821661907b8b6c824cadfd34c0ee64fea32c2549c8b759a606",
+  "subject_manifest": "6c1522ef744daf1cb8b224074c6ada1438beec60353c8d24315455fdf7a233dd",
+  "verdict": "APPROVED for exact two-target producer change only",
+  "independent_tests": 3,
+  "failures": 0,
+  "errors": 0
+}

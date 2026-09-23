@@ -1,0 +1,86 @@
+{
+  "status": "exchange-only candidate; not independent approval, enactment or landing",
+  "patch_sha256": "aba6d17bd52d14a7dd7aa83ff41271dc97e61b468335f5b3897405158d709daf",
+  "files": [
+    {
+      "path": "web/src/console/CaseRoom.tsx",
+      "original_sha256": "a0b5db147025318468220d43443022657d99df06bd02b0a42d30d2570a955eaa",
+      "candidate_sha256": "a4a26dd2bf2b375cf821d44c59b8da0a29fb3396f0f5eaedaa00fe7338fa3175",
+      "lines": 643
+    },
+    {
+      "path": "web/src/console/noticeReview.ts",
+      "original_sha256": null,
+      "candidate_sha256": "b197bfa0cd75e397649ac2deb21a5da4453ca1ce47317d678a40b54e9ab8bada",
+      "lines": 200
+    },
+    {
+      "path": "web/src/console/CaseRoom.test.tsx",
+      "original_sha256": "058e6bffc2e26f76f82641f074fd7ff4ba03935d3cf5cb49ae73c32f45ee9169",
+      "candidate_sha256": "9f91235eaf8ae18282596c89699a4c8cc7713255c799ad3efa699551e619cef6",
+      "lines": 466
+    },
+    {
+      "path": "web/src/console/ApprovalReview.test.tsx",
+      "original_sha256": "cf6d42b4e3bbd56cfd84757e147fa0ae01f9342f72d71cb3a9e37a57d61566a9",
+      "candidate_sha256": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc",
+      "lines": 53
+    },
+    {
+      "path": "web/src/console/NoticeActions.test.tsx",
+      "original_sha256": null,
+      "candidate_sha256": "1899374629f7c4fa0252624e3737f434302d6a828ae4a5b0d360264e1a9cbafb",
+      "lines": 250
+    },
+    {
+      "path": "web/src/console/noticeReview.test.tsx",
+      "original_sha256": null,
+      "candidate_sha256": "223ce67d8c9d95b8743b9ad5ef186b2ef0adf91520a34c905276b086030063fa",
+      "lines": 90
+    },
+    {
+      "path": "web/src/console/noticeReview.fixtures.ts",
+      "original_sha256": null,
+      "candidate_sha256": "ac4d72b7a8127008132090626f8a080ebef31fc31dc166420a110fd097ec40c2",
+      "lines": 73
+    }
+  ],
+  "shared_and_contract_dependencies": {
+    "ReviewConfirm.tsx": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v4/shared-candidate/web/src/console/ReviewConfirm.tsx",
+      "sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1"
+    },
+    "ReviewConfirm.test.tsx": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v4/shared-candidate/web/src/console/ReviewConfirm.test.tsx",
+      "sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421"
+    },
+    "console-shell.css": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/console-shell.css",
+      "sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+    },
+    "server-contract": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-review-binding-2026-09-14/CONTRACT.md",
+      "sha256": "5923e76ac86573b0406e129a729d590a5e58f208d00104f1c7532b911878204d"
+    },
+    "D10-patch": {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/product-cure.patch",
+      "sha256": "961f10d863a8a30dff329e862f7a5f8d8527a43fb57a766f653e927af9b9da5a"
+    }
+  },
+  "server_cumulative_patch_observed_sha256": "5275a42863a2b676c16e1c26a9c5126cf2e631067d0bae23f4a095dabbb27827",
+  "D10_overlap": "CaseRoom hunks only; W1\u2013W3/W5/W6 retained. Q6 explicit POST opener replaces W4 automatic GET recovery. Other D10 files not adopted.",
+  "frozen_originals_verified_equal": 21,
+  "patch_reconstructed_equal": true,
+  "test_counts": {
+    "noticeReview.test.tsx": 46,
+    "CaseRoom.test.tsx": 26,
+    "ApprovalReview.test.tsx": 2,
+    "ReviewConfirm.test.tsx": 18,
+    "NoticeActions.test.tsx": 30
+  },
+  "test_total": 122,
+  "test_capture_sha256": "fbdee1987091fbd13b7a7871c6cf543a951436d52e17d129acde5515a16c3b52",
+  "strict_typescript_capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "node": "v26.0.0",
+  "test_scope": "finite jsdom fake-fetch calls; no real server/DB/provider, browser/AT, full oracle or durable reconciliation"
+}

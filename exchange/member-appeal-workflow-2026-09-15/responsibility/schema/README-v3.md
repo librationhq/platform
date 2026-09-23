@@ -1,0 +1,1 @@
+Unnumbered T0 preparation; unexecuted. Service digests normalized structural metadata, never raw concerns/reasons; SQL checks length only. References grant no permission, ratified clock or proof. Service validates correlation/atomicity. Both phases retain proof debt. Independent review required.

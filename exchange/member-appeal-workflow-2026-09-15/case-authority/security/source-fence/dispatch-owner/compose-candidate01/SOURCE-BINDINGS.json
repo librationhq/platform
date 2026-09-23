@@ -1,0 +1,98 @@
+{
+  "scope": "T0/off-cliff prospective source union; not a runtime import allowlist",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+      "bytes": 49887,
+      "sha256": "d04e4b0d17c20ebdb2db4bf19b9d0274ba2c39fe5615183711d322dc75cf4fc6"
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/compose.py",
+      "bytes": 51632,
+      "sha256": "37fe1af3c688b50fcd453bbc11f27af8855da561653739cbcb622a086c454f32"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+      "bytes": 2884,
+      "sha256": "569ecba0f04fa5327f4c507187d0571a98a37742be21a6e3cc9aca88f885f781"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/correction_origin.py",
+      "bytes": 9913,
+      "sha256": "a8f88ca920091c46ed621f035753d15e1ca0e6a7ed182cbbcc4b491fa370efec"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/notify/freeze.py",
+      "bytes": 10338,
+      "sha256": "c44ec2e35a16171423d8b9d8ada3ba8a49885027742b4e489663e6e53c987fea"
+    },
+    {
+      "path": "packages/spine/notify/token.py",
+      "bytes": 25480,
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac"
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v4/files/packages/spine/notify/send.py",
+      "bytes": 106564,
+      "sha256": "2260bb08875daa8e54531d55a812f5ff1e34f3260894677e94ee0b1cc21cc69d"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/PARENT-SELECTION.md",
+      "bytes": 7799,
+      "sha256": "82561e45a22a45648118c47b4f41df73e26adbf12649f21e0237e67fdf4e8b6c"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/compose.py",
+      "bytes": 51826,
+      "sha256": "3d2203a750fd4ec1957ab805797d3a7490a9e0467c2567b5ff96485c0a29de44"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/selected-parent.patch",
+      "bytes": 8407,
+      "sha256": "097bdb10c18b9baa5504e94aae89353473109f6644b808e526c54a4be59810bd"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/retained-v3.patch",
+      "bytes": 1049,
+      "sha256": "e38fae13e0ae8686c4d151e126e63b446a9943a35b17cf0778ecba015b1aa977"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/compose-candidate01/README.md",
+      "bytes": 2853,
+      "sha256": "7b3330858019fdf6962482b53eaebaac3fe07720eec25f33fb55e1fef9add2b6"
+    }
+  ],
+  "declared_delta_from_selected": [
+    "Retain existing correction origin producer and source/anchor identity checks",
+    "Retain existing typed and versioned artifact hash contract with exact legacy encoding",
+    "Retain existing correction-freeze lock and review-mismatch wording",
+    "Preserve selected source admission import and compose_notice entry byte-for-byte"
+  ],
+  "static_checks": {
+    "parsed_without_import": true,
+    "removing_exact_source_import_and_entry_restores_v3_bytes": true,
+    "legacy_return_bytes_identical": true
+  },
+  "qualification": {
+    "target_imports": false,
+    "tests_run": false,
+    "database_run": false,
+    "full_runtime_closure": false,
+    "independent_review": "pending",
+    "landing": false
+  },
+  "remaining": [
+    "Independent source review",
+    "Actual bounded hash/origin tests",
+    "Exact correction schema/grants and producer qualification",
+    "Dispatch ownership successor preserving v4 fixes",
+    "Existing strict wire/event refusal and complete runtime integration"
+  ]
+}

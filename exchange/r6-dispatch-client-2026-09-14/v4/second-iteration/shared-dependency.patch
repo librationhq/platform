@@ -1,0 +1,81 @@
+--- a/web/src/console/ReviewConfirm.tsx
++++ b/web/src/console/ReviewConfirm.tsx
+@@ -57,12 +57,12 @@
+ 
+   useEffect(() => {
+     if (review) heading.current?.focus()
+-    else if (restoreFocus.current) {
++    else if (restoreFocus.current && !opening) {
+       if (opener.current?.disabled) editFocusRef?.current?.focus()
+       else opener.current?.focus()
+       restoreFocus.current = false
+     }
+-  }, [review, editFocusRef])
++  }, [review, opening, editFocusRef])
+ 
+   // Native disabling can drop focus from the control that was activated.
+   // Establish its truthful status as the next focus target before paint;
+@@ -104,9 +104,9 @@
+   function cancelOpening() {
+     openingAttempt.current += 1
+     preparing.current = false
++    restoreFocus.current = true
+     setOpening(false)
+     onCancel()
+-    editFocusRef?.current?.focus()
+   }
+ 
+   function leave(cancel: boolean) {
+--- a/web/src/console/ReviewConfirm.test.tsx
++++ b/web/src/console/ReviewConfirm.test.tsx
+@@ -1,6 +1,7 @@
+ import { act, fireEvent, render, waitFor } from '@testing-library/react'
+ import { describe, expect, it, vi } from 'vitest'
+ import { ReviewConfirm } from './ReviewConfirm'
++import { useRef, useState } from 'react'
+ import type { ConfirmationResult } from './ReviewConfirm'
+ 
+ function deferred<T>() {
+@@ -22,6 +23,42 @@
+ }
+ 
+ describe('ReviewConfirm native state boundaries', () => {
++  it('cancel restores the edit field after a required reason is cleared and the opener becomes disabled', async () => {
++    const pending = deferred<typeof proposal>()
++    function RequiredReason() {
++      const [reason, setReason] = useState('Fictional reason')
++      const input = useRef<HTMLInputElement>(null)
++      return <ReviewConfirm {...base} ready={reason.length > 0} revision={reason}
++        editing={<input ref={input} aria-label="Required fictional reason" value={reason} onChange={event => setReason(event.target.value)} />}
++        editFocusRef={input} onCancel={() => setReason('')} prepareReview={() => pending.promise}
++        onConfirm={async () => ({ kind: 'refused', message: 'Not submitted.' })} />
++    }
++    const view = render(<RequiredReason />)
++    fireEvent.click(view.getByRole('button', { name: base.openLabel }))
++    const cancel = view.getByRole('button', { name: 'Cancel review' }); cancel.focus(); fireEvent.click(cancel)
++    const input = view.getByLabelText('Required fictional reason') as HTMLInputElement
++    await waitFor(() => expect(document.activeElement).toBe(input))
++    expect(input.value).toBe('')
++    expect((view.getByRole('button', { name: base.openLabel }) as HTMLButtonElement).disabled).toBe(true)
++    await act(async () => pending.resolve(proposal))
++  })
++  it.each([
++    ['Review page acknowledgment', 'Acknowledge this page'],
++    ['Review assignment acknowledgment', 'Acknowledge this assignment'],
++  ])('cancel during %s preparation restores the enabled native opener when no edit field exists', async (openLabel, confirmLabel) => {
++    const pending = deferred<typeof proposal>()
++    const onConfirm = vi.fn(async (): Promise<ConfirmationResult> => ({ kind: 'completed', message: 'Fictional result.' }))
++    const view = render(<ReviewConfirm {...base} openLabel={openLabel} confirmLabel={confirmLabel}
++      editing={null} prepareReview={() => pending.promise} onConfirm={onConfirm} />)
++    const opener = view.getByRole('button', { name: openLabel }) as HTMLButtonElement
++    opener.focus(); fireEvent.click(opener)
++    const cancel = view.getByRole('button', { name: 'Cancel review' }); cancel.focus(); fireEvent.click(cancel)
++    await waitFor(() => expect(document.activeElement).toBe(opener))
++    expect(opener.disabled).toBe(false); expect(opener.tabIndex).toBe(0)
++    await act(async () => pending.resolve(proposal))
++    expect(view.queryByRole('button', { name: confirmLabel })).toBeNull()
++    expect(onConfirm).not.toHaveBeenCalled()
++  })
+   it('discards a review response when the proposal changed during preparation', async () => {
+     const pending = deferred<typeof proposal>()
+     const onConfirm = vi.fn(async (): Promise<ConfirmationResult> => ({ kind: 'completed', message: 'Read pending.' }))

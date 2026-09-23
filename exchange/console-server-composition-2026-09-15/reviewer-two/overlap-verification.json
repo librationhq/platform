@@ -1,0 +1,22 @@
+{
+  "packages/spine/console/holds_review.py": {
+    "quarantine_equals_ancestor": true,
+    "composed_equals_correction": true
+  },
+  "packages/spine/notify/compose.py": {
+    "quarantine_equals_ancestor": true,
+    "composed_equals_correction": true
+  },
+  "packages/spine/notify/notice_action_review.py": {
+    "quarantine_equals_ancestor": true,
+    "composed_equals_correction": true
+  },
+  "packages/spine/tests/test_console_holds.py": {
+    "quarantine_equals_ancestor": true,
+    "composed_equals_correction": true
+  },
+  "packages/spine/tests/test_holds_review.py": {
+    "quarantine_equals_ancestor": true,
+    "composed_equals_correction": true
+  }
+}

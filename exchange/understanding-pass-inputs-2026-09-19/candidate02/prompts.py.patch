@@ -1,0 +1,16 @@
+--- exchange/understanding-pass-inputs-2026-09-19/candidate01/prompts.py
++++ exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py
+@@ -996,7 +996,12 @@
+                 'SELECT node_id,label FROM graph.nodes WHERE tenant_id=%s AND release_id=%s '
+                 'AND node_type=ANY(%s) ORDER BY node_id',
+                 (tenant_id, graph_release, sorted(NAMEABLE)), maximum=MAX_CAPTURE_GRAPH_NODES))
+-        leaves = load_release(conn, taxonomy_release, max_leaves=MAX_CAPTURE_TAXONOMY_LEAVES)
++        try:
++            leaves = load_release(conn, taxonomy_release, max_leaves=MAX_CAPTURE_TAXONOMY_LEAVES)
++        except ValueError:
++            # Unknown/wrong-kind/empty/over-bound vocabulary is controlled
++            # capture unavailability. Database failures are not translated.
++            raise PassInputsUnavailable('Understanding pass inputs are unavailable.') from None
+         return CapturedInputs(tenant_id, card_id, uuid4(), reports, tuple(versions), ancestry,
+             receipts, tuple(ancestor_ids), deks, graph_release, nodes, taxonomy_release,
+             tuple(sorted(leaves.items())))

@@ -1,0 +1,9 @@
+# Independent narrow source review
+
+2026-09-23 · `/root/whole_pass_independent_review` · T0/off-cliff, report-only. **Approved as a source candidate for separate binding and qualification; unselected and unexecuted.** No blocking source defect found in this delta.
+
+Independently rehashed predecessor `inspection.py` (`327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c`, 14,606 bytes), candidate (`e2f07ea503313eb11e418945e28c5aa9a64635605ffd84b5d965ac311c2f7021`, 14,844), and exact patch (`35bb6a9f197d6baa27be805fad93a11f30fe90bb8abccff34293e58f36972ee1`, 1,785). Reconstructed unified patch matches; only `inspect_dispatch_sources` changes. Prefix through the aggregate inventory bound and suffix from the missing-witness branch are unchanged.
+
+The two arrays derive from the same bounded pair list, so membership remains exact `(kind, UUID)` membership. The tenant predicate and table primary key `(tenant_id, source_kind, source_id)` prevent unrelated tenants and duplicate rows from satisfying it. `_rows` retains its maximum-plus-one check. Pair-keyed lookup preserves distinct kinds sharing a UUID; original inventory/per-kind sorting controls output order independently of query order. Missing/dead/regressed witnesses, type/range checks, source admission, ownership and SQL-error propagation remain intact. Five statement snapshots become one; this adds no lasting permission or stronger authority claim.
+
+Actual SQL/driver qualification remains owed: same UUID across kinds, excluded crossed pairs and other tenants, missing/dead/regressed witnesses, exact ordering and aggregate bounds. The static reduction is five source-version commands to one per completed inspection; no elapsed-time, query-plan or runtime-correctness claim follows from this review. The low-impact observer discriminator should retain source08 as planned.

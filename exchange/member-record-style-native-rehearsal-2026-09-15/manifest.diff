@@ -1,0 +1,59 @@
+--- exchange/member-record-native-rehearsal-2026-09-15/runtime-sources.json
++++ exchange/member-record-style-native-rehearsal-2026-09-15/runtime-sources.json
+@@ -40,7 +40,7 @@
+     "@types/react-dom": "19.2.4",
+     "@tanstack/react-router": "1.170.18"
+   },
+-  "status": "Prepared successor only; root must review and execute no-service probes before separate owned runtime. Maker executed no probe, build or service.",
++  "status": "Root-prepared visual successor; immutable predecessor rehearsal retained. No runtime executed in this packet yet.",
+   "harness_sha256": "7019007d23323154d144962130de8662c280b1faa05efbb0e2e07bc9cbd73217",
+   "scope": "Actual member reporting and own-record native preparation; exact inherited record-enabled backend and 135 historical fixture SQL inputs; no current-schema qualification.",
+   "inputs": {
+@@ -1635,6 +1635,18 @@
+     "record-native-predecessor-harness": {
+       "path": "exchange/member-record-native-preparation-2026-09-15/run.py",
+       "sha256": "0aadbad16e367e54e12a77745473c6a02305419b3a5d571890f6bc627504d091"
++    },
++    "record-selection-styles": {
++      "path": "exchange/member-record-selection-style-2026-09-15/tokens.css",
++      "sha256": "fbc373833ffc1b7400173af3cd82cd9ba6b7bf2ddded01248bf2c961bcd4ce1e"
++    },
++    "record-native-approved-manifest": {
++      "path": "exchange/member-record-native-rehearsal-2026-09-15/runtime-sources.json",
++      "sha256": "199da30310dfa70ff506f58582ad3c0a4121e20110341687f956b2e7b3d236b9"
++    },
++    "record-native-approved-harness": {
++      "path": "exchange/member-record-native-rehearsal-2026-09-15/run.py",
++      "sha256": "7019007d23323154d144962130de8662c280b1faa05efbb0e2e07bc9cbd73217"
+     }
+   },
+   "imports": {
+@@ -1892,7 +1904,7 @@
+     "src/EmergencyHelp.tsx": "native-web:src/EmergencyHelp.tsx",
+     "src/SafetyLine.tsx": "native-web:src/SafetyLine.tsx",
+     "src/main.tsx": "record-native-web:src/main.tsx",
+-    "src/tokens.css": "layout-web:src/tokens.css",
++    "src/tokens.css": "record-selection-styles",
+     "tsconfig.json": "native-web:tsconfig.json",
+     "vite.config.mts": "native-web:vite.config.mts",
+     "src/VisibilityWitness.tsx": "layout-web:src/VisibilityWitness.tsx",
+@@ -1901,7 +1913,7 @@
+     "src/memberRecord.ts": "ui-web:src/memberRecord.ts"
+   },
+   "selection": "17 exact runtime web files; report /, retained record /record, emergency /emergency-help. GET /api/member/record is the only added API route. No automated UI test/cookie-bridge files selected.",
+-  "runtime_qualification": "Unexecuted here. Root reports two independent107/107 approvals for sign-in source2e3799a8; this composition and native sign-in/record journeys remain unqualified.",
++  "runtime_qualification": "Prior native member journey is separately evidenced. This selects only the proposed record control CSS; visual acceptance pending.",
+   "ancestry": {
+     "native_manifest_sha256": "6af53aefaae62f2d5857af687aec4a78808d1f3b8e7ec5c52f1952f52fb2024d",
+     "native_harness_sha256": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+@@ -1912,7 +1924,9 @@
+     "historical_sources_copied": false,
+     "record_native_predecessor_manifest_sha256": "0ead829cd10de82c4a1315a1623affa1856508c3c6191ad09c487a10dbc389e3",
+     "record_native_predecessor_harness_sha256": "0aadbad16e367e54e12a77745473c6a02305419b3a5d571890f6bc627504d091",
+-    "all_303_predecessor_input_entries_preserved": true
++    "all_303_predecessor_input_entries_preserved": true,
++    "record_native_approved_manifest_sha256": "199da30310dfa70ff506f58582ad3c0a4121e20110341687f956b2e7b3d236b9",
++    "all_306_approved_native_input_entries_preserved": true
+   },
+   "request_time_limit": "No per-request HTTP deadline is enforced. Statement/lock limits, keep-alive/graceful-shutdown settings and overall rehearsal budgets are distinct."
+ }

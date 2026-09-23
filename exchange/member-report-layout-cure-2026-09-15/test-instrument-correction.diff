@@ -1,0 +1,16 @@
+--- original/web/src/MemberReportLayout.test.tsx
++++ layout-cure/web/src/MemberReportLayout.test.tsx
+@@ -47,7 +47,12 @@
+   expect(screen.getAllByRole('heading', { level: 1 })).toEqual([heading])
+   expect(disclosure().summary.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+   expect(document.activeElement).toBe(document.body)
+-  expect(screen.queryByRole('textbox', { name: 'Member handle' })).toBeNull()
++  // jsdom's role query exposes descendants of closed native details. Check the
++  // actual disclosure structure; native tab/AT exclusion needs browser review.
++  const handle = screen.getByLabelText('Member handle')
++  expect(handle.closest('details')).toBe(disclosure().details)
++  expect(disclosure().details.open).toBe(false)
++  expect(handle.hasAttribute('tabindex')).toBe(false)
+ })
+ 
+ it('opening and closing sign-in preserves the exact draft owner and unverified submission scope', async () => {

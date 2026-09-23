@@ -1,0 +1,8 @@
+{
+  "test_path": "files/packages/spine/tests/test_member_report_binding.py",
+  "test_sha256": "9fe38d13fd8378ee2f2ede15039966869bf8d5cdc941778e000c9fd4bde3dfc2",
+  "witness_path": "runtime-insert-witness.sql",
+  "witness_sha256": "1ffb84f14667f67214b7b743a934c406afc06e07bb7f6e94b87b6a14d2afa9e0",
+  "receipt_still_baseline_sha256": "c858725ae3fd14f7d0f99cc5d2ce8e01200bd1f21e300a933bbaabddb79e1dfd",
+  "note": "Insert-time witness correction prepared before moving the production callback; no runtime executed."
+}

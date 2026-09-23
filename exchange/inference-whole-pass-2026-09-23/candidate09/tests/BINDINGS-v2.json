@@ -1,0 +1,40 @@
+{
+  "scope": "Source09 eight-method enabling-only test copy; finite execution remains disabled; static maker evidence",
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate09/tests/PREPARATION-v2.json",
+    "bytes": 62065,
+    "sha256": "7f955d8f4fd3dca9b72a5cd11464819f14d300f117be9abd9983bd3291d31bd2"
+  },
+  "predecessor": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate09/tests/PREPARATION-v1.json",
+    "bytes": 60250,
+    "sha256": "65719e9621ca18df4e94a6c06483ca6539c722c44084c4710e34aad1e568f0c3"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate09/tests/test_dispatch_sources_v1.py",
+      "bytes": 32333,
+      "sha256": "6987aa025b2bbf7a6a461e2467689ac0f71e51c138852c6c572fb47f4f1bffc9"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate09/tests/test-enabling-v1.patch",
+      "bytes": 814,
+      "sha256": "bfae5a96154164b9816bdcfe44084f9a2d8aadc773cf298a348d88708a746425"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate09/tests/TEST-REVIEW.md",
+      "bytes": 2545,
+      "sha256": "f1d3ebaba889e3677451bf105525f2205a24f619447eb5b6a3d8c63b6b050aea"
+    }
+  ],
+  "static_verified": {
+    "all_class_AST_unchanged": true,
+    "selected_methods": 8,
+    "module_count": 30,
+    "SQL_count": 140,
+    "empty_packages": 4,
+    "only_alias_change_from_candidate": "dispatch_source_contracts"
+  },
+  "execution_enabled": false,
+  "executed_targets": false
+}

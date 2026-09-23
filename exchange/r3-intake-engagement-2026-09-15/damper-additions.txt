@@ -1,0 +1,167 @@
+def _canonical_queue_source(cur, *, tenant_id, overflow_id, payload, queued_at,
+                            intake_receipt_id):
+    """Actual locked source, normalized to the existing admission representation.
+
+    Invalid input is untouched. This transformation and its destination INSERT
+    share a savepoint; a failed transfer restores the previous raw source.
+    """
+    affirmative = False
+    if intake_receipt_id is not None:
+        cur.execute('SELECT affirmative_request FROM spine.intake_receipts '
+                    'WHERE tenant_id=%s AND receipt_id=%s', (tenant_id,intake_receipt_id))
+        receipt = cur.fetchone()
+        if receipt is None:
+            raise ValueError('Receipt source is unavailable.')
+        affirmative = receipt[0]
+    fields = _queued_report_fields(payload, _allow_empty=affirmative)
+    ref = (fields['reporter_ref'] or '').strip()
+    fields['reporter_ref'] = ref if has_visible_character(ref) else None
+    fields['provenance'] = dict(fields['provenance'])
+    fields['provenance'].setdefault('time',queued_at.isoformat())
+    canonical = {**fields,'occurred_at':fields['occurred_at'].isoformat()
+                 if fields['occurred_at'] else None}
+    if canonical != payload:
+        cur.execute('UPDATE spine.intake_overflow SET payload=%s WHERE tenant_id=%s AND overflow_id=%s',
+                    (json.dumps(canonical),tenant_id,overflow_id))
+    return fields
+
+
+def _quarantine_queue_source(cur, *, tenant_id, overflow_id, payload, intake_receipt_id):
+    # Caller still owns the actual claimed source row. No saved earlier claim
+    # may be substituted after releasing/reacquiring that lock.
+    cur.execute('INSERT INTO spine.staging_quarantine '
+                '(tenant_id,staging_row,reason,intake_receipt_id,intake_overflow_origin) '
+                'VALUES(%s,%s,%s,%s,%s)',
+                (tenant_id,json.dumps({'source':INTAKE_SOURCE,'overflow_id':str(overflow_id),
+                                       'payload':payload}),
+                 'undrainable intake_overflow row: InvalidIntakePayload',
+                 intake_receipt_id,overflow_id))
+    cur.execute('DELETE FROM spine.intake_overflow WHERE tenant_id=%s AND overflow_id=%s',
+                (tenant_id,overflow_id))
+
+
+def _land_queue_source(conn, *, tenant_id, row):
+    overflow_id,payload,priority,queued_at,receipt_id = row
+    with conn.cursor() as cur:
+        fields = _canonical_queue_source(cur,tenant_id=tenant_id,overflow_id=overflow_id,
+                                        payload=payload,queued_at=queued_at,
+                                        intake_receipt_id=receipt_id)
+    out = intake_report(conn,tenant_id=tenant_id,**fields,arrived_at=queued_at,
+                        intake_priority=priority,_source_overflow_id=overflow_id,
+                        _receipt_id=receipt_id)
+    with conn.cursor() as cur:
+        cur.execute('DELETE FROM spine.intake_overflow WHERE tenant_id=%s AND overflow_id=%s',
+                    (tenant_id,overflow_id))
+    return {'priority':priority,'overflow_id':str(overflow_id),**out}
+
+
+def _admit_receipt_in_unit(conn, *, tenant_id, receipt_id):
+    """Existing scoped transaction; admission under the actual channel lock."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur,tenant_id)
+        cur.execute('SELECT source_channel FROM spine.intake_receipts WHERE tenant_id=%s AND receipt_id=%s',
+                    (tenant_id,receipt_id))
+        got = cur.fetchone()
+        if got is None:
+            raise LookupError('Receipt is unavailable.')
+        channel = got[0]
+        cur.execute('SELECT pg_advisory_xact_lock(hashtext(%s))',(f'{tenant_id}:{channel}',))
+        cur.execute('SELECT overflow_id,payload,priority,enqueued_at,intake_receipt_id,admission_pending '
+                    'FROM spine.intake_overflow WHERE tenant_id=%s AND intake_receipt_id=%s FOR UPDATE',
+                    (tenant_id,receipt_id))
+        source = cur.fetchone()
+        if source is None:
+            cur.execute('SELECT report_id,original_card_id FROM spine.intake_receipts '
+                        'WHERE tenant_id=%s AND receipt_id=%s', (tenant_id,receipt_id))
+            report,card = cur.fetchone()
+            return ({'disposition':'admitted','report_id':str(report),'card_id':str(card)}
+                    if report else {'disposition':'overflowed'})
+        if not source[5]:
+            return {'disposition':'overflowed','overflow_id':str(source[0])}
+    # Acceptance was committed before this operation. Opportunistic work cannot
+    # undo it; an unknown engine failure aborts this entire admission unit.
+    cap = ADMISSION['unverified_per_window']
+    landed,_ = window_counts(conn,tenant_id=tenant_id,source_channel=channel)
+    if landed < cap:
+        _drain_locked(conn,tenant_id=tenant_id,source_channel=channel,
+                      limit=min(_DRAIN_BATCH,cap-landed))
+    with conn.transaction():
+        try:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    fields = _canonical_queue_source(cur,tenant_id=tenant_id,overflow_id=source[0],
+                                                     payload=source[1],queued_at=source[3],
+                                                     intake_receipt_id=receipt_id)
+                    cur.execute('SELECT affirmative_request,lexical_hit FROM spine.intake_receipts '
+                                'WHERE tenant_id=%s AND receipt_id=%s', (tenant_id,receipt_id))
+                    affirmative,lexical = cur.fetchone()
+                landed,queued = window_counts(conn,tenant_id=tenant_id,source_channel=channel)
+                burst = 0
+                if fields['verification_tier']=='unverified' and landed+queued<cap and not (affirmative or lexical):
+                    burst = record_content_key(conn,tenant_id=tenant_id,source_channel=channel,
+                                               key=content_key(fields['content_text']))
+                damped = fields['verification_tier']=='unverified' and (
+                    landed+queued>=cap or burst>BURST['identical_tolerance'])
+                if damped:
+                    with conn.cursor() as cur:
+                        cur.execute('UPDATE spine.intake_overflow SET admission_pending=false,'
+                                    'not_before=CASE WHEN %s THEN now()+make_interval(secs=>%s) END '
+                                    'WHERE tenant_id=%s AND overflow_id=%s',
+                                    (burst>BURST['identical_tolerance'] and source[2]=='normal',
+                                     BURST['window_seconds'],tenant_id,source[0]))
+                    return {'disposition':'overflowed','overflow_id':str(source[0])}
+                out = _land_queue_source(conn,tenant_id=tenant_id,row=source[:5])
+                return {'disposition':'admitted',**out}
+        except InvalidIntakePayload:
+            # The outer queue row lock is retained across this savepoint.
+            with conn.cursor() as cur:
+                _quarantine_queue_source(cur,tenant_id=tenant_id,overflow_id=source[0],
+                                         payload=source[1],intake_receipt_id=receipt_id)
+            return {'disposition':'overflowed'}
+
+
+def admit_receipt(conn, *, tenant_id, receipt_id):
+    from packages.spine.tenancy import tenant_transaction
+    with tenant_transaction(conn,tenant_id=tenant_id):
+        return _admit_receipt_in_unit(conn,tenant_id=tenant_id,receipt_id=receipt_id)
+
+
+def recover_pending_receipts(conn, *, tenant_id, limit=20):
+    """Restart recovery over committed acceptance, never repeat acceptance."""
+    # The standing worker's existing scoped transaction convention is retained.
+    # It is not relabelled as tenant_transaction context-registry ownership.
+    with conn.cursor() as cur:
+        assert_session_tenant(cur,tenant_id)
+        cur.execute('SELECT intake_receipt_id,source_channel FROM spine.intake_overflow '
+                    'WHERE tenant_id=%s AND admission_pending ORDER BY enqueued_at,overflow_id LIMIT %s',
+                    (tenant_id,limit))
+        pending = cur.fetchall()
+    handled = 0
+    for receipt,channel in pending:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute('SELECT pg_try_advisory_xact_lock(hashtext(%s))',(f'{tenant_id}:{channel}',))
+                if not cur.fetchone()[0]:
+                    continue
+            _admit_receipt_in_unit(conn,tenant_id=tenant_id,receipt_id=receipt)
+        handled += 1
+    return handled
+
+
+def _requeue_receipt(conn, *, tenant_id, quarantine_id, receipt_id, payload):
+    # Same existing reviewed transaction/actual human reconciliation. The INSERT
+    # guard requires this exact current Q payload and receipt, then moves only
+    # the raw-source pointer. No new receipt or emergency-clock reset.
+    with conn.cursor() as cur:
+        cur.execute('SELECT attention_priority FROM spine.intake_receipts WHERE tenant_id=%s AND receipt_id=%s',
+                    (tenant_id,receipt_id))
+        row = cur.fetchone()
+        if row is None:
+            raise ValueError('Receipt source is unavailable.')
+        cur.execute('INSERT INTO spine.intake_overflow '
+                    '(tenant_id,payload,priority,intake_receipt_id,source_quarantine_id,admission_pending) '
+                    'VALUES(%s,%s,%s,%s,%s,true)',
+                    (tenant_id,json.dumps(payload),row[0],receipt_id,quarantine_id))
+    return _admit_receipt_in_unit(conn,tenant_id=tenant_id,receipt_id=receipt_id)
+
+

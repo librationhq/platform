@@ -1,0 +1,22 @@
+{
+  "scope": "Static AST and declared-file hash validation only; no target import, SQL, test or runtime execution.",
+  "direct_reference_occurrences": 255,
+  "selected_whole_modules": 94,
+  "actual_empty_initializers": 15,
+  "ordered_SQL_inputs": 138,
+  "preserved_method_identities": 12,
+  "unchanged_original_method_ASTs": 10,
+  "changed_methods": [
+    "test_actual_four_phase_commits_and_recorded_signer",
+    "test_actual_phase_faults_preserve_only_completed_predecessors"
+  ],
+  "new_helpers": [
+    "_source_origin",
+    "_assert_origins"
+  ],
+  "repository_from_symbols_checked": 436,
+  "unresolved_repository_from_symbols": [],
+  "fixture_unchanged": true,
+  "product_modules_equal_LL_v6": true,
+  "original_nonfixture_SQL_order_preserved": true
+}

@@ -1,0 +1,92 @@
+{
+  "scope": "Independent source review of card receipt recovery; T0/off-cliff exchange preparation only",
+  "reviewer": "/root/member_record_client_review_two",
+  "subject_implementation_authored_by_reviewer": false,
+  "independent_test_authorship_disclosed": true,
+  "disposition": "APPROVED for bounded source change and subsequent qualification; no landing or runtime approval",
+  "instruments": [
+    {
+      "instrument": "Full source and patch read",
+      "paths": [
+        "exchange/member-card-proof-recovery-2026-09-15/candidate01/verify.py",
+        "exchange/member-card-proof-recovery-2026-09-15/candidate01/verify.patch"
+      ]
+    },
+    {
+      "instrument": "Python standard-library difflib.unified_diff exact byte comparison",
+      "fromfile": "predecessor/verify.py",
+      "tofile": "card-recovery/verify.py",
+      "result": "exact match"
+    },
+    {
+      "instrument": "Python standard-library ast.parse only",
+      "paths": [
+        "exchange/member-card-proof-recovery-2026-09-15/candidate01/verify.py",
+        "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py",
+        "exchange/member-card-proof-recovery-2026-09-15/verifier-tests/card_verifier_contracts.py",
+        "exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py"
+      ],
+      "result": "syntax accepted; no imports or tests"
+    },
+    {
+      "instrument": "Python standard-library hashlib.sha256",
+      "result": "bindings below"
+    }
+  ],
+  "runtime": {
+    "executed": false,
+    "tests": null,
+    "openssl": false,
+    "database": false,
+    "worker": false,
+    "service": false
+  },
+  "material_findings": [],
+  "limits": [
+    "Legacy event/leaf envelope validation not expanded",
+    "Valid replacement does not authenticate invalid historical receipts",
+    "Source disposition does not establish database recovery, worker scheduling or production timestamp authority"
+  ],
+  "files": [
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/candidate01/verify.py",
+      "bytes": 19087,
+      "sha256": "8c989e38be373407d01d05860c0beb74109fbe2ee85a584f02f8cd1ae6f86631"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/candidate01/verify.patch",
+      "bytes": 5010,
+      "sha256": "7c9ef65596c6c6cf02b69c3292b9999d191923bcaeeef0f43d3d49ca61fbaf91"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py",
+      "bytes": 18594,
+      "sha256": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/verifier-tests/card_verifier_contracts.py",
+      "bytes": 10386,
+      "sha256": "43de4ce0b237815ceb0033f1d08f23b2b95d7cb8721672a7c19858550a9d509e"
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/review-one/test_tenant_head_independent.py",
+      "bytes": 18232,
+      "sha256": "2403f0f10b225c6f1edbf04d6b7d2cb39f52362aa88cb2b957e47bea6acf530b"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/verifier-tests/PREPARATION.json",
+      "bytes": 2747,
+      "sha256": "267e2c13ef1db45b64e6bc8749e5b4b83feaf5c48711cdcee3cf17ebbec5dbcf"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/verifier-tests/README.md",
+      "bytes": 2180,
+      "sha256": "7f6fcb889e9c546ccee9fdf5a0c48eb22b4060a0246daf7848b4b7dc61b0b2c4"
+    },
+    {
+      "path": "exchange/member-card-proof-recovery-2026-09-15/verifier-tests/SOURCE-REVIEW.md",
+      "bytes": 2839,
+      "sha256": "5f2009536df6d0237729ab55eddab2a16ce709fee9759afb3a0a7fc6d98d64a5"
+    }
+  ]
+}

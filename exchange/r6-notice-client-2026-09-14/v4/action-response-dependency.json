@@ -1,0 +1,12 @@
+{
+  "actionResponse.ts": {
+    "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/actionResponse.ts",
+    "sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+    "review_status_at_composition": "frozen; independent reviews pending"
+  },
+  "actionResponse.test.tsx": {
+    "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/actionResponse.test.tsx",
+    "sha256": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a",
+    "review_status_at_composition": "frozen; independent reviews pending"
+  }
+}

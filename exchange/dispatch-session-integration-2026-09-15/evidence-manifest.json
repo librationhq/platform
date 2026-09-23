@@ -1,0 +1,17 @@
+{
+  "files": {
+    "compose.py": "a0736306c4a27202ef4aeaba6a5d642ef3a8d4f317deeb1cc0ab471164d4fa15",
+    "source-manifest.json": "b72e9e4e9f1c799b73aeb2c76fd93095fae0c3f7329efb028563895b0207df11",
+    "candidate.patch": "6593f422113080780545c2d62e0f3fef3fba1dee47af8585e8a5062c98c5a113",
+    "patch-reconstruction.txt": "438d8cc099a69f69c577beaef6b3d1d72d57ac4b3f6d699ae3e8651f489e8e3f",
+    "run_env.py": "d2c0d93a248fd9f56a06f858b2ad5615dd763c232bf1f3e6f8a6572cb6a3b933",
+    "run.py": "dea292bb062a355edc8a0735da93f714fbe8f4e3ad2f1db1565669dae2ef1051",
+    "probes.py": "94cd10e1e98b7a6b519953f9cd95eb719b6a7a623e85a43d1b2382736ec82edc",
+    "README.md": "adb8036f2ac796b77db471724b1b67a774fee878114c53b902e020c5644353a5",
+    "run01/inputs.json": "111a882f2dc5cb3eb64979f91bc4b53c001ff687c099b5b64cdbb52e3bb78802",
+    "run01/runtime-sources.json": "7ef1535a2b2a97e313c30e0cae0166ef3567b6067662d35f5ef6eb3130b82f00",
+    "run01/results.json": "847cfa01012b297843cca9ed83f332d98ac202ac0a26ea72af41ba8e96809581",
+    "run01/tests.txt": "41f7971a500bb1e4c6efe848235a7cff30db68fca4f058b806b6c4352e6a2374"
+  },
+  "scope": "Root composition evidence; no landing approval"
+}

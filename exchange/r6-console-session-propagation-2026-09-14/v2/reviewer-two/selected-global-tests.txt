@@ -1,0 +1,81 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/v2/reviewer-two
+
+ ✓ candidate/web/src/console/SessionPropagation.test.tsx > current Dispatch review401 revokes Shell and guarded siblings before its body parses 148ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'startup', with no outside focus claim 65ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'unseated', with no outside focus claim 33ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'error', with no outside focus claim 93ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'signed-in', with no outside focus claim 26ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'startup', with no outside focus claim 29ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > current dispatch GET401 revokes Shell before JSON and recovers only removed sibling focus 164ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > current escalations GET401 revokes Shell before JSON and recovers only removed sibling focus 60ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'unseated', with no outside focus claim 20ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'error', with no outside focus claim 34ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'signed-in', with no outside focus claim 25ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'startup', with no outside focus claim 28ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > current quarantine GET401 revokes Shell before JSON and recovers only removed sibling focus 47ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > current holds GET401 revokes Shell before JSON and recovers only removed sibling focus 40ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > current ledger GET401 revokes Shell before JSON and recovers only removed sibling focus 42ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'unseated', with no outside focus claim 22ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'error', with no outside focus claim 32ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > undefined has one stable result from 'signed-in', with no outside focus claim 21ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'page' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 92ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > notices public retry after unsigned401 performs one read and never admits an actor 49ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > send-posture public retry after unsigned401 performs one read and never admits an actor 44ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > notices current401 allows deliberate operator reload with the same actor 37ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > send-posture current401 allows deliberate operator reload with the same actor 37ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > notices public200 and explicit reread cannot recover a failed whoami 32ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > send-posture public200 and explicit reread cannot recover a failed whoami 33ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > standalone public posture401 respects outside focus and public retry preserves revoked action authority 17ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'page' / 'final' response 401 globally redacts before body and preserves unrelated focus 160ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > standalone public posture401 respects reload focus and public retry preserves revoked action authority 14ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > standalone public posture401 respects removed editor focus and public retry preserves revoked action authority 15ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > public retry cannot reconcile a pending campus attempt or reveal its revoked private review 40ms
+ ✓ candidate/web/src/console/PublicSessionRevocation.test.tsx > public retry cannot reconcile a uncertain campus attempt or reveal its revoked private review 38ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 87ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'contact' / 'final' response 401 globally redacts before body and preserves unrelated focus 209ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 81ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'approve' / 'final' response 401 globally redacts before body and preserves unrelated focus 148ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'prepare' response 401 globally redacts before body and preserves unrelated focus 79ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > 'reject' / 'final' response 401 globally redacts before body and preserves unrelated focus 142ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > legacy 'quarantine' final401 propagates before body without claiming cancellation 1011ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > legacy 'handoff' final401 propagates before body without claiming cancellation 1016ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > legacy 'discharge' final401 propagates before body without claiming cancellation 1013ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > legacy 'notice resolve' final401 propagates before body without claiming cancellation 1013ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > legacy 'clock' final401 propagates before body without claiming cancellation 1018ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Dispatch never fetches guarded data with null/incomplete identity 2ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Escalations never fetches guarded data with null/incomplete identity 1ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Quarantine never fetches guarded data with null/incomplete identity 1ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Holds never fetches guarded data with null/incomplete identity 1ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Ledger never fetches guarded data with null/incomplete identity 1ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Dispatch old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Escalations old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Quarantine old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Holds old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Ledger old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > the public notice read after global revocation cannot restore any action authority 95ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > page late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 217ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > contact late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 260ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > approve late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 203ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > reject late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 206ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Holds card visit hides prior data before a new read and ignores old401 3ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Ledger card visit hides prior data before a new read and ignores old401 3ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > page old preparation401 cannot revoke or disturb the same actor after session recovery 144ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > contact old preparation401 cannot revoke or disturb the same actor after session recovery 142ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > approve old preparation401 cannot revoke or disturb the same actor after session recovery 144ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > reject old preparation401 cannot revoke or disturb the same actor after session recovery 142ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Dispatch A→B→A rejects first-visit401 while retaining the current read and outside focus 4ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Escalations A→B→A rejects first-visit401 while retaining the current read and outside focus 4ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Quarantine A→B→A rejects first-visit401 while retaining the current read and outside focus 4ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Holds A→B→A rejects first-visit401 while retaining the current read and outside focus 3ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > Ledger A→B→A rejects first-visit401 while retaining the current read and outside focus 4ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > page current preparation401 recovers lost focus without subsequent public reads stealing it 77ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > contact current preparation401 recovers lost focus without subsequent public reads stealing it 81ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > approve current preparation401 recovers lost focus without subsequent public reads stealing it 81ms
+ ✓ candidate/web/src/console/SessionPropagationMatrix.test.tsx > reject current preparation401 recovers lost focus without subsequent public reads stealing it 77ms
+
+ Test Files  3 passed (3)
+      Tests  72 passed (72)
+   Start at  00:40:57
+   Duration  9.39s (transform 619ms, setup 0ms, import 1.15s, tests 9.27s, environment 1.64s)
+

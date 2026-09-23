@@ -1,0 +1,11 @@
+--- exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v3.py
++++ exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py
+@@ -423,7 +423,7 @@
+             c.execute('INSERT INTO spine.dek_registry(tenant_id,card_id,person_ref,data_class,'
+                 'wrapped_dek,salt_commitment) '
+                 "SELECT %s,%s,'fictional-budget-ref-'||i::text,'fictional-capture',%s,%s "
+-                'FROM generate_series(%s,%s) AS g(i)',
++                'FROM generate_series(%s::integer,%s::integer) AS g(i)',
+                 (self.tenant, self.card, b'fictional-wrapped-key', b'fictional-salt', first, last))
+         self.owned(self.app, lambda c: deks(c, 1, prompts.MAX_CAPTURE_SOURCES-1))
+         boundary = self.capture()

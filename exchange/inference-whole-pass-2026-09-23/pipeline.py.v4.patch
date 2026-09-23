@@ -1,0 +1,91 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate03/pipeline.py
++++ exchange/inference-whole-pass-2026-09-23/candidate04/pipeline.py
+@@ -150,6 +150,7 @@
+     authorized: bool = False
+     collected: bool = False
+     cleanup_attempted: bool = False
++    control_observed: bool = False
+     error: BaseException | None = None
+ 
+ 
+@@ -344,6 +345,8 @@
+             return (dict(card_id=None,attempt_id=None,observation_id=None,
+                 status='runtime_busy',error=None),)
+         owner.active=True
++    control=None
++    observed_controls=[]
+     try:
+         # The lease's caller owns its connection. Observe a confirmed close;
+         # never close someone else's connection merely to clear this status.
+@@ -357,23 +360,45 @@
+             if round_owner.tenant_id!=UUID(str(tenant_id)):continue
+             for slot in round_owner.slots.values():
+                 if slot.collected or not slot.ready.is_set():continue
+-                # A completed target has no transport remaining. A failure in
+-                # join/transfer is retained for a future bounded cycle.
++                if (not slot.control_observed and slot.error is not None
++                        and not isinstance(slot.error,Exception)):
++                    # A cancelled ambiguous starter may first become ready on
++                    # this beat. Select its actual control once, independently
++                    # of any round control already delivered to an earlier caller.
++                    observed_controls.append(slot)
++                    if control is None:control=slot.error
++                # A completed target has no transport remaining. Failures keep
++                # its evidence/cleanup owned while other slots get their turn.
+                 try:
+                     _retain_receipt(runtime,slot,round_owner.card_id)
+                     if not _finish_durable_thread(slot,deadline=cleanup_deadline):continue
+-                except Exception as exc:
++                except BaseException as exc:
+                     slot.cleanup_error=type(exc).__name__
++                    if not isinstance(exc,Exception) and control is None:control=exc
+                     continue
+                 slot.collected=True
+             if all(s.collected for s in round_owner.slots.values()):
+                 del owner.rounds[key]
+         for attempt,item in tuple(owner.receipts.items()):
+             if item.holder.receipt.terminal.tenant_id!=UUID(str(tenant_id)):continue
+-            if _reconcile_receipt(item,persistence_dsn=persistence_dsn):
+-                del owner.receipts[attempt]
++            try:
++                if _reconcile_receipt(item,persistence_dsn=persistence_dsn):
++                    del owner.receipts[attempt]
++            except BaseException as exc:
++                item.error_kind=type(exc).__name__
++                if not isinstance(exc,Exception) and control is None:control=exc
++    except BaseException as exc:
++        if control is None and not isinstance(exc,Exception):control=exc
++        if control is None:raise
+     finally:
+-        with owner.lock:owner.active=False
++        try:
++            with owner.lock:owner.active=False
++        finally:
++            if control is not None:
++                # First selected control propagates only after the bounded
++                # cleanup opportunity. Retained slots cannot replay it next beat.
++                for slot in observed_controls:slot.control_observed=True
++                raise control
+     return fictional_recovery_status(runtime)
+ 
+ 
+@@ -502,6 +527,10 @@
+                         slot.collected=True;unresolved.append(slot.attempt_id);continue
+                     if not slot.ready.is_set():
+                         unresolved.append(slot.attempt_id);continue
++                    if (not slot.control_observed and slot.error is not None
++                            and not isinstance(slot.error,Exception)):
++                        owner.cancel(slot.error)
++                        slot.control_observed=True
+                     if slot.cleanup_attempted:continue
+                     slot.cleanup_attempted=True
+                     try:
+@@ -513,8 +542,6 @@
+                         # Retain this exact completed slot for the next bounded cycle;
+                         # never retry ordinary join/transfer failures in a tight loop.
+                         unresolved.append(slot.attempt_id);owner.cancel(exc);continue
+-                    if slot.error is not None and not isinstance(slot.error,Exception):
+-                        owner.cancel(slot.error)
+                     if not slot.authorized:
+                         slot.collected=True;continue
+                     try:

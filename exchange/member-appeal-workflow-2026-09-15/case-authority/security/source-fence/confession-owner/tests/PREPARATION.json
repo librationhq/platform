@@ -1,0 +1,289 @@
+{
+  "format": "confession-owner-independent-test-preparation-v1",
+  "status": "source_only_prepared_unexecuted",
+  "tier": "T0/off-cliff exchange-only fictional preparation",
+  "module_selections": {
+    "packages.spine.notify.confession": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/confession.py",
+    "packages.spine.api.console_api": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/console_api.py",
+    "packages.spine.tenancy": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+    "packages.spine.api.db": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+    "packages.spine.api.session": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+    "appeal_security_fence": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+    "packages.spine.notify.compose": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+    "packages.spine.approval_lock": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+    "packages.spine.notify.draft": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+    "packages.spine.api.app": "packages/spine/api/app.py",
+    "packages.spine.criteria.people": "packages/spine/criteria/people.py",
+    "packages.spine.criteria.expand": "packages/spine/criteria/expand.py",
+    "packages.spine.route.resolve": "packages/spine/route/resolve.py",
+    "packages.spine.notify.freeze": "packages/spine/notify/freeze.py",
+    "packages.spine.notify.templates": "packages/spine/notify/templates.py",
+    "packages.spine.notify.approval_review": "packages/spine/notify/approval_review.py",
+    "packages.spine.notify.token": "packages/spine/notify/token.py"
+  },
+  "not_a_complete_runtime_import_allowlist": true,
+  "sql_basis": {
+    "manifest": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/sql-rehearsal/SQL-BOUND-FILES-v2.json",
+    "sha256": "5c8d53f0d30a1fb187f1a764a0ba583a3dcbea0a3a834e401ee727944f21111a",
+    "retain_first_ordered_sql_entries": 132,
+    "omit_last_previous_fixture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/sql-fixture.sql",
+    "append_fixture": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/tests/fixture.sql",
+    "intended_total": 133
+  },
+  "configuration": {
+    "signature": "configure(admin_dsn, app_dsn)",
+    "database": "postgres",
+    "host": "127.0.0.1",
+    "same_explicit_port": true,
+    "admin_role": "postgres",
+    "ordinary_role": "spine_app",
+    "serial_exclusive_database_required": true,
+    "parent_deadline_and_disposal_required": true
+  },
+  "source_bindings": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/confession.py",
+      "sha256": "5dad93d71ac9f8ad0d201338c385511c29f2bba10717a9dd8fbeee83b70b9982",
+      "bytes": 98417,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/console_api.py",
+      "sha256": "a024a5d10326c0f5215a9f944847bdf593eff441dde4a900e49e330aaf9916fc",
+      "bytes": 146231,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc",
+      "bytes": 14107,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/db.py",
+      "sha256": "1ee11469bce223a5a4a710ed7ff6b87567674f0011c1ecc8ae2f36f40b67f63f",
+      "bytes": 532,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/operator-action/candidate02/session.py",
+      "sha256": "c28cf87748ad0b3a33791a39c46d4b9fa3dfc430d1260d668990f3c6d995c0e3",
+      "bytes": 44148,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9",
+      "bytes": 3194,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py",
+      "sha256": "d04e4b0d17c20ebdb2db4bf19b9d0274ba2c39fe5615183711d322dc75cf4fc6",
+      "bytes": 49887,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/approval_lock.py",
+      "sha256": "569ecba0f04fa5327f4c507187d0571a98a37742be21a6e3cc9aca88f885f781",
+      "bytes": 2884,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/draft.py",
+      "sha256": "365f5aa96f7c7d57f222882651a32571dcad0f55428a1c6b344650180f769c69",
+      "bytes": 12881,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+      "bytes": 70445,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "packages/spine/criteria/people.py",
+      "sha256": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d",
+      "bytes": 68456,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "packages/spine/criteria/expand.py",
+      "sha256": "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b",
+      "bytes": 27315,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "packages/spine/route/resolve.py",
+      "sha256": "789fad9032ebefacbe5d041b309d9da4a3248ba09529af4d2ea8fa25da629f2d",
+      "bytes": 19659,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "packages/spine/notify/freeze.py",
+      "sha256": "68c43de675250e6390a5fa5d60abce167040799456a9efbc214fa7cff6212b75",
+      "bytes": 9486,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "packages/spine/notify/templates.py",
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83",
+      "bytes": 30563,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "packages/spine/notify/approval_review.py",
+      "sha256": "7b025c2be983e16d3e7f78fa7c726086ae6e05942074c121c6b7541209a25412",
+      "bytes": 4357,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "packages/spine/notify/token.py",
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac",
+      "bytes": 25480,
+      "scope": "Selected runtime source; selection is not transitive import qualification."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/SOURCE-BINDINGS.json",
+      "sha256": "0ae543367efa2f3954c7769e05402bd2373df8289e30ff49c4f5f15bae5f0d59",
+      "bytes": 9361,
+      "scope": "Frozen maker source selection; inventory-only fold Python is not read or selected by this test preparation."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/draft-entry/candidate01/SOURCE-BINDINGS.json",
+      "sha256": "50d6955ccbfbb0d6ca97246cc1336447361fb8bdbfd58285974bf68933f9a9b1",
+      "bytes": 1763,
+      "scope": "Frozen draft-entry selection."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5",
+      "bytes": 7056,
+      "scope": "Actual source fence schema."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+      "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de",
+      "bytes": 22411,
+      "scope": "Actual notice/source witness guards."
+    },
+    {
+      "path": "packages/spine/tests/test_confession.py",
+      "sha256": "19d15c263539f2025ef36aecfc1c808482f0ca35fe3d14a7d57aa446898376eb",
+      "bytes": 189531,
+      "scope": "Canonical test reference: named fixture/helper and orchestration sections only; not imported, not whole-suite review."
+    },
+    {
+      "path": "packages/spine/notify/correction.py",
+      "sha256": "3bcd1a08176d8e2940292e649b7145ce9edac952982d4daca2eef963bb307dfb",
+      "bytes": 4986,
+      "scope": "Actual source payload/reference shape; not selected for execution."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/tests/test_instruction_owner_independent.py",
+      "sha256": "e0c50333ae89e87edd8625f687e6e0942d598e148758cb94f23ad690027f68c4",
+      "bytes": 21340,
+      "scope": "Named graph/drafting/HTTP/thread helper reference; not imported."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/tests/fixture.sql",
+      "sha256": "d94ee18a46f5bd132ac31d322d5ee7d39ed49fb33ec9f32e22a99316697a797d",
+      "bytes": 1437,
+      "scope": "Prior fictional ordinary-role fixture reference; not applied by this suite."
+    },
+    {
+      "path": "exchange/member-system-proof-preparation-2026-09-15/DB-HISTORICAL-INPUTS.json",
+      "sha256": "c3a60f6300900266ba8c37c77a98373b388d1743abce7b3ac4664a9e5fc31d2b",
+      "bytes": 37937,
+      "scope": "Named historical SQL inventory; no repeated full-schema read claim."
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/sql-rehearsal/SQL-BOUND-FILES-v2.json",
+      "sha256": "5c8d53f0d30a1fb187f1a764a0ba583a3dcbea0a3a834e401ee727944f21111a",
+      "bytes": 53650,
+      "scope": "Exact ordered schema basis: first132 SQL entries, omit old fixture."
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "bytes": 12625,
+      "scope": "Actual immutable event structural constraints."
+    },
+    {
+      "path": "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql",
+      "sha256": "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020",
+      "bytes": 4954,
+      "scope": "Named real schema dependency, retained unchanged in the bound basis."
+    },
+    {
+      "path": "db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+      "sha256": "2b0ed902621af79af01b49fe5f8145706414ef844c4ac721bd039d6d6ae1e597",
+      "bytes": 6120,
+      "scope": "Named real schema dependency, retained unchanged in the bound basis."
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "bytes": 5632,
+      "scope": "Named real schema dependency, retained unchanged in the bound basis."
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "bytes": 4177,
+      "scope": "Named real schema dependency, retained unchanged in the bound basis."
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517",
+      "bytes": 10074,
+      "scope": "Named real schema dependency, retained unchanged in the bound basis."
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/tests/test_confession_owner_independent.py",
+      "sha256": "cdadcfcca607af46c38d856ddb70d6047c62da8509e5d88c1f69d49092411908",
+      "bytes": 30416
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/tests/fixture.sql",
+      "sha256": "abfbc7abe020b1fcaca68320a45d04bedb2ee25192df70141d4c180a589f1d41",
+      "bytes": 3394
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/tests/README.md",
+      "sha256": "c40561406e208c56cf05e7f220ab5b71f8d63c12d8cbe7f91600e967a5fb9a53",
+      "bytes": 5588
+    }
+  ],
+  "static_validation": {
+    "ast_parse": true,
+    "test_method_count": 12,
+    "test_methods": [
+      "test_actual_four_phase_commits_and_recorded_signer",
+      "test_actual_phase_faults_preserve_only_completed_predecessors",
+      "test_canonical_lease_blocks_before_source_and_outlives_all_phases",
+      "test_source_wait_precedes_actor_fence_and_rechecks_disablement",
+      "test_lineage_wait_retains_source_and_actor_but_not_expired_admission",
+      "test_c1c_post_update_wait_expiry_rolls_back_arm_not_prior_phases",
+      "test_later_freeze_refusal_describes_surviving_committed_phases",
+      "test_typed_context_failures_bypass_domain_translation",
+      "test_actual_card_query_wrapper_is_not_an_absent_card_domain_refusal",
+      "test_actual_http_flat_misses_naive_expiry_and_domain_refusal",
+      "test_missing_correction_after_real_lookup_wait_prefers_current_cookie",
+      "test_actual_http_uses_captured_result_without_post_arm_approval_read"
+    ],
+    "target_imports_executed": false,
+    "tests_executed": false,
+    "sql_executed": false
+  },
+  "limitations": [
+    "No runtime, result, HTTP or database qualification.",
+    "Full real app/router imports and intact third-party dependencies remain unavailable/unqualified; no replacements supplied.",
+    "Synthetic administrative event markers are not folded or proof-qualified.",
+    "Existing broad0116 application profile, not metadata-only or production least privilege.",
+    "Deferred privilege probe requires serial execution and finally-restored grant.",
+    "Real approval-seat/case permission, protected-content validation, delivery, complete writer closure and commit-time validity remain outside this packet."
+  ]
+}

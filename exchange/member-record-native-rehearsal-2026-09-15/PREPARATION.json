@@ -1,0 +1,86 @@
+{
+  "status": "Frozen preparation only; no service or probe executed by maker",
+  "tier": "T0/off-cliff exchange-only fictional preparation",
+  "files": {
+    "README.md": {
+      "path": "exchange/member-record-native-rehearsal-2026-09-15/README.md",
+      "sha256": "edaa9b7e3f55795df4a8c6d26a4bc6004dc9be8bb6c7d6e300680e7033ad4d57"
+    },
+    "run.py": {
+      "path": "exchange/member-record-native-rehearsal-2026-09-15/run.py",
+      "sha256": "7019007d23323154d144962130de8662c280b1faa05efbb0e2e07bc9cbd73217"
+    },
+    "run.diff": {
+      "path": "exchange/member-record-native-rehearsal-2026-09-15/run.diff",
+      "sha256": "f280c6808f528bb2f768e4a187136b089fd73bf897891936bbdff755026e6de2"
+    },
+    "runtime-sources.json": {
+      "path": "exchange/member-record-native-rehearsal-2026-09-15/runtime-sources.json",
+      "sha256": "199da30310dfa70ff506f58582ad3c0a4121e20110341687f956b2e7b3d236b9"
+    },
+    "manifest.diff": {
+      "path": "exchange/member-record-native-rehearsal-2026-09-15/manifest.diff",
+      "sha256": "c4d59934bcf895ec49d661a8da326cd1adc2fe584e0f60af0fe439323e0f2a5f"
+    },
+    "WEB-SELECTIONS.json": {
+      "path": "exchange/member-record-native-rehearsal-2026-09-15/WEB-SELECTIONS.json",
+      "sha256": "608463ad171c5319d7a138cb19cb58580fc3757f587ca3521f1ab48b98f67645"
+    },
+    "test_cleanup.py": {
+      "path": "exchange/member-record-native-rehearsal-2026-09-15/test_cleanup.py",
+      "sha256": "6bf1c2cb83e9e69b028e88c5a22783ef52ff4963349e89e722aaf4913e234c65"
+    }
+  },
+  "predecessor": {
+    "manifest_sha256": "0ead829cd10de82c4a1315a1623affa1856508c3c6191ad09c487a10dbc389e3",
+    "harness_sha256": "0aadbad16e367e54e12a77745473c6a02305419b3a5d571890f6bc627504d091",
+    "review_path": "exchange/member-record-native-preparation-2026-09-15/review-one/REPORT.md",
+    "review_sha256": "6c8ceb91f13700fa9f8d37e4421e1500a319ee46583a3f9cf0b7d56d70fcc837",
+    "all303_input_entries_preserved": true
+  },
+  "added_inputs": {
+    "signin-focus-web:src/MemberReport.tsx": {
+      "path": "exchange/member-signin-focus-cure-2026-09-15/candidate01/inputs/web/src/MemberReport.tsx",
+      "sha256": "2e3799a8ea3f4ec60a1b86dd4c3b749079fc08bd97ba43179c3d58a35fcb903a"
+    },
+    "record-native-predecessor-manifest": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/runtime-sources.json",
+      "sha256": "0ead829cd10de82c4a1315a1623affa1856508c3c6191ad09c487a10dbc389e3"
+    },
+    "record-native-predecessor-harness": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/run.py",
+      "sha256": "0aadbad16e367e54e12a77745473c6a02305419b3a5d571890f6bc627504d091"
+    }
+  },
+  "counts": {
+    "inputs": 306,
+    "imports": 105,
+    "sql": 135,
+    "web": 17
+  },
+  "checks": {
+    "harness_and_probe_ast_syntax_only": true,
+    "import_map_identical": true,
+    "sql_order_identical": true,
+    "web_selection_changes": [
+      "src/MemberReport.tsx"
+    ],
+    "old_timeout_metadata_removed": true,
+    "new_source_exact_hash_verified": true,
+    "all_carried_sources_rehashed": false
+  },
+  "not_executed": {
+    "probes": 0,
+    "tests": 0,
+    "builds": 0,
+    "typechecks": 0,
+    "subprocess_tests": 0,
+    "containers": 0,
+    "api": 0,
+    "database": 0,
+    "listener": 0,
+    "browser": 0
+  },
+  "source_approval": "Root reports two independent107/107 approvals for2e3799a8; this maker did not independently review it",
+  "remaining": "Root no-service baseline/candidate probe execution, independent successor harness review and separate owned runtime authorization; worker4330 remains root-owned."
+}

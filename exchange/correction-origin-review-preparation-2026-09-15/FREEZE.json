@@ -1,0 +1,10 @@
+{
+  "files": {
+    "PROTOCOL-PROPOSAL.md": "97221c6d66016517c92901f2767689ac712a4536d516f8b4d55d60701f8c2183",
+    "README.md": "4106d132ed308e51266b79d9aa00e21c9d1dd1bc23604cbc51a3f4ab3543bc84",
+    "inspect_sources.py": "887196bb630f90ee24ea11e08834ce60dbe6778efa2a6a8990b446ac6cb85500",
+    "inspection-evidence.json": "9a369d2a1c6669100a3f7f36d88db7de88805a0a789e08b703a39b0a5f46c8ee",
+    "source-bindings.json": "d2817b17de6c74f618db493cfaa8d32592a0ef7b801746535c0e93f74adbf227"
+  },
+  "status": "protocol investigation frozen; no runtime candidate"
+}

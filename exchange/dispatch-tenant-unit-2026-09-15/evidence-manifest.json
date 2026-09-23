@@ -1,0 +1,30 @@
+{
+  "files": {
+    "README.md": "e2ff22f1b3abed33824e9585772a08fd08af5a7326d9453add41e423d5683c66",
+    "source-manifest.json": "6e915a77f357fa886ecf929790d3ead7a4927bc8e570fff93a8ca15f840516d2",
+    "candidate.patch": "20b6b6b4a5f5b4e75e69f4c18bba2f61967dbc31a083f645368805227df27d3e",
+    "reconstruction.txt": "869811019ab5a925b3ff93ec9741c8ae64851b06adbc23e8fdabfbbd90c15b8e",
+    "run.py": "a39294664c7e70e9038ca8eb3b8e08871c5d287f9625f864fa3c2827973c1610",
+    "run_env.py": "a09e908d68204dafbce517fa72b858a46245e281d5296a5c92a17529cb6f8372",
+    "discovery_probe.py": "18235d6174795afbad55041a6b7e62ddbdee97a5222c7346d8f682bcbfc59954",
+    "discovery.json": "1fcaa662fbe443915b94e1985b222a0e65529d9c023d6737fca2734ea1969f1a",
+    "discovery.txt": "5f571e8bf31d7922c6c9e969e7628f65d3f34cea5522db18fc64baab565e34f4",
+    "structural_probe.py": "bf15c4e3e9faa08fdfea5a40191d966470149fecb60da551e64509fc301e87eb",
+    "structural.json": "eeaab4e376811d7b613621f67d95cdbbd91f944d1f60ea64f1903e7414a4e860",
+    "structural.txt": "ca2336f9e7785e928be542b79a4fca845c790f1d6ebc37369bf3de2c15db176b",
+    "baseline01/INPUT-PRECISION.md": "c0c3f2fecb5fbe928cdfcc16880e07d6d7be875cb9c255a3b46cfd29c9a93e92",
+    "baseline01/inputs.json": "f2d9a30276e98f6799e8d1f50e1e1e941aa07f8ef4fb8108e5700da5984e3b39",
+    "baseline01/runtime-sources.json": "d7973ef94d3162bbb7ec02af687af0507a5494458142b2d0d079642397f46fae",
+    "baseline01/results.json": "dc614f2219e66a7c9deb2ebec0fdb219792a5919dcbe17e0ea13f7ad8eb92f22",
+    "baseline01/tests.txt": "55403644906fe63cc56777404df46ec934184ca500b9037ece1a60fc1c4eb497",
+    "candidate01/inputs.json": "d8d275ee31eb1210ca028b807328f6a1c85c4894597d1ff43dcf0cd09cabf739",
+    "candidate01/runtime-sources.json": "e9a0434b58124be97df98cd18b04dc9c9af441217300f4df3b7f8f789c75db32",
+    "candidate01/results.json": "570bb8f795b1add55b59268c1135b009a3be7b7868807edf207e974efe4fd32b",
+    "candidate01/tests.txt": "0f2bc40fb6ed27d1e285dd402c3a4b5f4bdc7b5d745dfb125659583f40d73966",
+    "candidate02/inputs.json": "cc0f27f9c7b2dc58e8ad649c42f3fbf89633f027a7e0cad9ddea57b266f90056",
+    "candidate02/runtime-sources.json": "33342a27c7dab2cd2a091f4c177a1c48dda0b652cebc143880b8b9c6b2bb3066",
+    "candidate02/results.json": "791f45f19002b4fe196a7e8309d52c7ee5320ac5c89ce6d730dba1ac408a8f3c",
+    "candidate02/tests.txt": "a28ffaf2ed1eade74fbbbf6c9334559f7df4c63d96e6992fb2d55910d2b0f7cc"
+  },
+  "scope": "Frozen maker evidence; independent review pending; no landing"
+}

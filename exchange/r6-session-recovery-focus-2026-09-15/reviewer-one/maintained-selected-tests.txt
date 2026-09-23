@@ -1,0 +1,44 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-session-recovery-focus-2026-09-15/reviewer-one/candidate/web
+
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > preserves nonproduction marker, actual seat masthead and rail location 30ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":null}) 61ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":[]}) 17ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":null,"handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}}) 17ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"not-a-uuid","seat":"Example Campus · Fiction Operator"}}) 15ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"​","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}}) 14ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator","extra":"hidden"}}) 14ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":""}}) 12ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a contradictory public posture never offers an act or reports open 9ms
+ ✓ src/console/SessionPropagation.test.tsx > current Dispatch review401 revokes Shell and guarded siblings before its body parses 152ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > keeps a focused explicit reload reachable during its read, then focuses sign-in after401 123ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > keeps sign-in ownership through login and identity validation, then focuses the verified identity 47ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > never autofocuses startup or steals an outside control during explicit reload 28ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > 401 whoami remains distinct from malformed200 and offers the existing sign-in 19ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a failed identity read can be explicitly re-read and accepted 43ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current prepare401 clears Shell and sibling actor before the body resolves 50ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > explicit reload 200 preserves its pending control and reaches only its current result 34ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > explicit reload 500 preserves its pending control and reaches only its current result 89ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > explicit reload malformed200 preserves its pending control and reaches only its current result 58ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > does not revive a relinquished focus claim when an outside node is removed before the reply 40ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > login's WhoAmI401 never admits an actor and preserves a usable recovery 31ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current final401 clears Shell and sibling actor before the body resolves 147ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > StrictMode old whoami cannot re-seat after current action401 67ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > late whoami from an unmounted Shell cannot republish into its replacement 8ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > actual final request has no actor or tenant body authority input 48ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > login's WhoAmI500 never admits an actor and preserves a usable recovery 27ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > login from button retains focus and blocks duplicate submits through WhoAmI 28ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > login from handle retains focus and blocks duplicate submits through WhoAmI 28ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > login from password retains focus and blocks duplicate submits through WhoAmI 25ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > retired password door's delayed410 moves removed form focus to the existing SSO link 81ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > retired password door's delayed410 preserves outside focus 81ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > a departed login's late 200 cannot alter the replacement Shell 27ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > a departed login's late 401 cannot alter the replacement Shell 24ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > a departed login's late 410-body cannot alter the replacement Shell 77ms
+ ✓ src/console/SessionRecoveryFocus.test.tsx > a departed login's late network-error cannot alter the replacement Shell 24ms
+
+ Test Files  3 passed (3)
+      Tests  35 passed (35)
+   Start at  01:46:14
+   Duration  1.93s (transform 515ms, setup 0ms, import 979ms, tests 1.60s, environment 1.76s)
+

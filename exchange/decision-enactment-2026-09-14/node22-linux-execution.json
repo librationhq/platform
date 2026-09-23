@@ -1,0 +1,17 @@
+{
+  "command": [
+    "docker",
+    "run",
+    "--rm",
+    "--network",
+    "none",
+    "--mount",
+    "type=bind,src=/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-linux-arm64,dst=/opt/node,readonly",
+    "python:3.12-slim",
+    "/opt/node/bin/node",
+    "--version"
+  ],
+  "exit": 0,
+  "stdout": "v22.23.2\n",
+  "limits": "Runtime availability only; no candidate test, full oracle, GitHub CI, system install or purchase."
+}

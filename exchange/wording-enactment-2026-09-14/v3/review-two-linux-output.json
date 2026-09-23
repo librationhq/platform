@@ -1,0 +1,71 @@
+{
+  "node": "v22.23.2",
+  "python": "Python 3.12.14",
+  "methods": 27,
+  "failures": 0,
+  "errors": 0,
+  "guard_transcript": "test_every_L_cite_is_REALLY_ON_that_line_of_the_drawing (d10_current_review_two.TheAuthoritiesAreREAD.test_every_L_cite_is_REALLY_ON_that_line_of_the_drawing) ... ok\ntest_every_RATIFIED_cite_is_RECORDED_IN_HIS_REGISTER (d10_current_review_two.TheAuthoritiesAreREAD.test_every_RATIFIED_cite_is_RECORDED_IN_HIS_REGISTER)\n**WHAT MAKES THE RATIFICATION CITE CHECKABLE.** ... ok\ntest_every_marker_carries_a_cite_of_ONE_OF_TWO_SHAPES (d10_current_review_two.TheCitesHaveAShapeAndNothingElse.test_every_marker_carries_a_cite_of_ONE_OF_TWO_SHAPES) ... ok\ntest_every_catalog_entry_has_a_real_authority_and_local_marker (d10_current_review_two.TheD10CatalogHasAuthority.test_every_catalog_entry_has_a_real_authority_and_local_marker) ... ok\ntest_every_marker_SITS_AT_the_sentence_it_cites (d10_current_review_two.TheRatifiedSentencesAreReallyThere.test_every_marker_SITS_AT_the_sentence_it_cites)\n**\"AT THE SENTENCE\" WAS A DOCSTRING CLAIM AND NOTHING MORE** ... ok\ntest_every_ratified_sentence_carries_ITS_MARKER_in_that_file (d10_current_review_two.TheRatifiedSentencesAreReallyThere.test_every_ratified_sentence_carries_ITS_MARKER_in_that_file)\nThe cite lives where the sentence lives, never only in a table ... ok\ntest_every_ratified_sentence_is_IN_ITS_FILE (d10_current_review_two.TheRatifiedSentencesAreReallyThere.test_every_ratified_sentence_is_IN_ITS_FILE) ... ok\ntest_no_marker_names_a_sentence_THIS_TABLE_NEVER_HEARD_OF (d10_current_review_two.TheRatifiedSentencesAreReallyThere.test_no_marker_names_a_sentence_THIS_TABLE_NEVER_HEARD_OF)\nThe other direction, and it is the one that catches a forged ... ok\ntest_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW (d10_current_review_two.TheRuledSurfacesHaveNoOTHERSentences.test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW)\n**THE CENSUS TOOTH — what the four-constant tuple could not be.** ... ok\ntest_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE (d10_current_review_two.TheRuledSurfacesHaveNoOTHERSentences.test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE)\n**PER SURFACE, AND WHOLE-STRING** (bc8f690's P2-1). ... ok\ntest_a_FORGED_CITE_on_a_DUPLICATED_KEY_is_READ (d10_current_review_two.TheRuledSurfacesHaveNoOTHERSentences.test_a_FORGED_CITE_on_a_DUPLICATED_KEY_is_READ)\n**THE FIFTH SABOTAGE — WAVE-4's F-3 / bc8f690's P2-2.** The ... ok\ntest_a_RATIFIED_sentence_PLANTED_ON_ANOTHER_SURFACE_is_REFUSED (d10_current_review_two.TheRuledSurfacesHaveNoOTHERSentences.test_a_RATIFIED_sentence_PLANTED_ON_ANOTHER_SURFACE_is_REFUSED)\n**THE FOURTH SABOTAGE — bc8f690's P2-1, driven on main.** The ... ok\ntest_a_THIRD_AUTHORITY_HIDING_BEHIND_A_STAR_is_READ (d10_current_review_two.TheRuledSurfacesHaveNoOTHERSentences.test_a_THIRD_AUTHORITY_HIDING_BEHIND_A_STAR_is_READ)\n**THE SIXTH SABOTAGE — WAVE-4's F-6.** The cites group stopped ... ok\ntest_every_UNRULED_SURFACE_carries_its_REASON (d10_current_review_two.TheRuledSurfacesHaveNoOTHERSentences.test_every_UNRULED_SURFACE_carries_its_REASON)\nAn exemption list without reasons is the declared census again, ... ok\ntest_the_SCAN_would_SEE_a_sentence_in_an_ARROW_COMPONENT (d10_current_review_two.TheRuledSurfacesHaveNoOTHERSentences.test_the_SCAN_would_SEE_a_sentence_in_an_ARROW_COMPONENT)\n**THE THIRD SABOTAGE — WAVE-4's F-4.** `rendered()` found ... ok\ntest_the_SCAN_would_SEE_a_sentence_nobody_ratified (d10_current_review_two.TheRuledSurfacesHaveNoOTHERSentences.test_the_SCAN_would_SEE_a_sentence_nobody_ratified)\n**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong ... ok\ntest_the_SCAN_would_SEE_a_sentence_planted_in_a_JSX_ATTRIBUTE (d10_current_review_two.TheRuledSurfacesHaveNoOTHERSentences.test_the_SCAN_would_SEE_a_sentence_planted_in_a_JSX_ATTRIBUTE)\n**THE SECOND SABOTAGE, AND IT IS A44's OWN.** The whole reason ... ok\ntest_every_reported_local_syntax_attack_is_seen (d10_current_review_two.TheSourceAndReviewBindingsAreHeld.test_every_reported_local_syntax_attack_is_seen) ... ok\ntest_global_census_cannot_borrow_an_unrelated_entry (d10_current_review_two.TheSourceAndReviewBindingsAreHeld.test_global_census_cannot_borrow_an_unrelated_entry) ... ok\ntest_physical_review_identity_and_source_binding (d10_current_review_two.TheSourceAndReviewBindingsAreHeld.test_physical_review_identity_and_source_binding) ... ok\ntest_reusing_a_machine_value_requires_new_source_context_review (d10_current_review_two.TheSourceAndReviewBindingsAreHeld.test_reusing_a_machine_value_requires_new_source_context_review) ... ok\ntest_scoped_dispositions_require_one_unambiguous_approval (d10_current_review_two.TheSourceAndReviewBindingsAreHeld.test_scoped_dispositions_require_one_unambiguous_approval) ... ok\ntest_fallback_local_helper_state_and_assignment_are_seen (d10_current_review_two.TheSyntaxBoundaryIsHeld.test_fallback_local_helper_state_and_assignment_are_seen) ... ok\ntest_invalid_production_tsx_refuses (d10_current_review_two.TheSyntaxBoundaryIsHeld.test_invalid_production_tsx_refuses) ... ok\ntest_prose_attributes_and_both_branches_are_seen (d10_current_review_two.TheSyntaxBoundaryIsHeld.test_prose_attributes_and_both_branches_are_seen) ... ok\ntest_runtime_type_argument_expressions_are_seen_but_types_are_not (d10_current_review_two.TheSyntaxBoundaryIsHeld.test_runtime_type_argument_expressions_are_seen_but_types_are_not) ... ok\ntest_types_comments_and_projection_do_not_become_prose (d10_current_review_two.TheSyntaxBoundaryIsHeld.test_types_comments_and_projection_do_not_become_prose) ... ok\n\n----------------------------------------------------------------------\nRan 27 tests in 14.433s\n\nOK\n",
+  "runtime_heritage": {
+    "typescript": "5.9.3",
+    "observed": "Unreviewed words.",
+    "old": [],
+    "current": [
+      "Unreviewed words."
+    ]
+  },
+  "additional_runtime_forms": {
+    "nested_conditional_base": [
+      "New words."
+    ],
+    "decorated_generic_base": [
+      "Decorator words.",
+      "Base words."
+    ],
+    "type_only_heritage": []
+  },
+  "scoped_disposition_probes": {
+    "clean": {
+      "accepted": true
+    },
+    "prior_approval_then_refusal": {
+      "accepted": false,
+      "type": "AssertionError",
+      "reason": "review does not approve this exact entry and source context: one unambiguous scoped APPROVE is required"
+    },
+    "prior_refusal_then_approval": {
+      "accepted": false,
+      "type": "AssertionError",
+      "reason": "review does not approve this exact entry and source context: one unambiguous scoped APPROVE is required"
+    },
+    "tab_indented_refusal": {
+      "accepted": false,
+      "type": "AssertionError",
+      "reason": "review does not approve this exact entry and source context: one unambiguous scoped APPROVE is required"
+    },
+    "duplicate_approval": {
+      "accepted": false,
+      "type": "AssertionError",
+      "reason": "review does not approve this exact entry and source context: one unambiguous scoped APPROVE is required"
+    },
+    "explicit_unknown_withdrawal": {
+      "accepted": false,
+      "type": "AssertionError",
+      "reason": "unknown scoped review disposition"
+    },
+    "separate_mechanism_refusal": {
+      "accepted": true
+    },
+    "other_entry_refusal": {
+      "accepted": true
+    },
+    "prose_withdrawal_remains_human_obligation": {
+      "accepted": true
+    }
+  },
+  "census": {
+    "CaseRoom.tsx": 183,
+    "ConsoleShell.tsx": 168,
+    "Escalations.tsx": 69,
+    "Quarantine.tsx": 78
+  }
+}

@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/candidate/web
+
+
+ Test Files  2 passed (2)
+      Tests  11 passed | 2 skipped (13)
+   Start at  04:44:03
+   Duration  1.22s (transform 191ms, setup 0ms, import 413ms, tests 575ms, environment 1.12s)
+

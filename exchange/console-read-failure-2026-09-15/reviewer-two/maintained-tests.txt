@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-read-failure-2026-09-15/reviewer-two/web
+
+
+ Test Files  3 passed (3)
+      Tests  7 passed | 252 skipped (259)
+   Start at  03:28:03
+   Duration  977ms (transform 409ms, setup 0ms, import 929ms, tests 147ms, environment 1.38s)
+

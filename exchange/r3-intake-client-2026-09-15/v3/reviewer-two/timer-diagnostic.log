@@ -1,0 +1,24 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v3/reviewer-two/web
+
+stdout | src/TimerDiagnostic.test.tsx > timeout-induced abort rejection leaves affirmative-only input retryable with status focus and no automatic call
+TIMER_DIAGNOSTIC {"count":1,"timers":[{"delay":0,"handle":{"refed":true}},{"delay":30000,"handle":{"refed":true}},{"delay":0,"handle":{"refed":true}},{"delay":0,"handle":{"refed":true}},{"delay":30000,"handle":{"refed":true}}],"clears":[[{"refed":true}],[{"refed":true}]]}
+
+stdout | src/TimerDiagnostic.test.tsx > timeout-induced abort rejection leaves affirmative-only input retryable with status focus and no automatic call
+AFTER_ZERO {"count":0,"timers":[{"delay":0,"handle":{"refed":true}},{"delay":30000,"handle":{"refed":true}},{"delay":0,"handle":{"refed":true}},{"delay":0,"handle":{"refed":true}},{"delay":30000,"handle":{"refed":true}}],"clears":[[{"refed":true}],[{"refed":true}]]}
+
+ ✓ src/TimerDiagnostic.test.tsx > timeout-induced abort rejection leaves affirmative-only input retryable with status focus and no automatic call 109ms
+ ↓ src/TimerDiagnostic.test.tsx > a timeout does not move focus from navigation and still exposes an explicit usable retry
+ ↓ src/TimerDiagnostic.test.tsx > two timed-out attempts cannot overwrite an explicit later report through an old body or rejected transport
+ ↓ src/TimerDiagnostic.test.tsx > a completely validated receipt before expiry clears the timer and never aborts later
+ ↓ src/TimerDiagnostic.test.tsx > timeout wins when a valid response is scheduled behind it at the same fake-clock instant
+ ↓ src/TimerDiagnostic.test.tsx > early http-failure clears its timer without a false saved claim or later automatic retry
+ ↓ src/TimerDiagnostic.test.tsx > early invalid-receipt clears its timer without a false saved claim or later automatic retry
+ ↓ src/TimerDiagnostic.test.tsx > early body-rejection clears its timer without a false saved claim or later automatic retry
+ ↓ src/TimerDiagnostic.test.tsx > unmounted expiry retains uncertainty for remount without stealing focused navigation
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
+   Start at  14:29:12
+   Duration  819ms (transform 32ms, setup 0ms, import 111ms, tests 110ms, environment 509ms)
+

@@ -1,0 +1,7 @@
+test_real_roles_scope_and_actual_owner_boundary (qualification_store_contracts.QualificationStoreContracts.test_real_roles_scope_and_actual_owner_boundary) ... ok
+test_nowait_unwinds_complete_owner_and_releases_tenant_fence (qualification_store_contracts.QualificationStoreContracts.test_nowait_unwinds_complete_owner_and_releases_tenant_fence) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.249s
+
+OK

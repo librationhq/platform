@@ -1,0 +1,23 @@
+--- a/infra/migrate.py
++++ b/infra/migrate.py
+@@ -42,6 +42,8 @@
+     Handles nested block comments, line comments, doubled quotes, E-string
+     escapes, quoted identifiers and dollar bodies. Offsets are BYTE offsets.
+     No psql commands, NULs, unterminated tokens or unclosed statements accepted.
++    Unquoted tokens are ASCII-only. UTF-8 remains supported in comments, strings,
++    dollar bodies and quoted identifiers; use quotes for a Unicode identifier.
+     The accepted dialect keeps standard_conforming_strings on. SQL-standard
+     unquoted BEGIN ATOMIC routine bodies are outside this narrow envelope.
+     """
+@@ -102,6 +104,11 @@
+             tag = match.group(); j = source.find(tag, i+len(tag))
+             if j < 0: raise ValueError('unterminated dollar body')
+             tokens.append(b'LITERAL'); i = j+len(tag); continue
++        # The E-prefix boundary below is defined over ASCII identifier bytes.
++        # Refuse the entire unsupported unquoted Unicode alphabet rather than
++        # mistaking a UTF-8 continuation byte before E for a token boundary.
++        if source[i] >= 128:
++            raise ValueError('non-ASCII unquoted SQL tokens are unsupported; quote Unicode identifiers')
+         word = re.match(rb'[A-Za-z_][A-Za-z_0-9$]*', source[i:])
+         if word:
+             token = word.group().upper()

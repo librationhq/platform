@@ -1,0 +1,31 @@
+{
+  "status": "Frozen additive design assessment; no production privilege or consume design approval",
+  "original_report_preserved": true,
+  "original_evidence_preserved": true,
+  "bindings": {
+    "exchange/overflow-permission-review-2026-09-15/GUARDED-DELETE-ALTERNATIVE.md": "11567922bd124a199b57876ea456b4ac5b1bf6e093a615562fc66e4313d1295f",
+    "exchange/overflow-permission-review-2026-09-15/trigger-alternative/probe.py": "17de19297b57090f4ee65aaab0035ba18ee3afdbf990c3245ce3b08418a77ef5",
+    "exchange/overflow-permission-review-2026-09-15/trigger-alternative/run.py": "374f1409cd67cd3cf4df723f73f281f2f6b8c10a979b2eae1815ce22967fa146",
+    "exchange/overflow-permission-review-2026-09-15/trigger-alternative/trigger_env.py": "2572f5ca2040b403759ac9fe0f1187290b9c431c600453efcde55dcf04736d9c",
+    "exchange/overflow-permission-review-2026-09-15/trigger-alternative/run01/results.json": "386492a2aace16e9de96be4ac494358987b6f7ece18e9015143a1d868343f086",
+    "exchange/overflow-permission-review-2026-09-15/trigger-alternative/run01/tests.txt": "8f8c66c25ec90dbd3f8f15b19544b271368bd2a1fe44cb02517b3ebd3322c0a2",
+    "exchange/overflow-permission-review-2026-09-15/trigger-alternative/run01/inputs.json": "8d248bd87f9f5b76165a976a6798cd2ffe76bbf5e0e74f19f62bf8b5e9cc955a",
+    "db/migrations/0110_one_dead_letter_per_destroyed_report.sql": "74a5c599931fd9c0526759e337134b589e265a8977b4808c3dc3c7b5da9c6728"
+  },
+  "execution": {
+    "run": 3,
+    "success": true,
+    "seconds": 16.31173529208172,
+    "input_count": 281,
+    "input_changes": [],
+    "owned_worker_absent": true,
+    "cleanup": [
+      "created spine-intake-test-pg-4319",
+      "label-checked removal with volumes"
+    ],
+    "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+    "scope": "Historical127 plus hypothetical immediate invoker trigger; no production consume design or privilege qualification"
+  },
+  "initial_preflight": "Unprivileged Docker inventory denied before database creation; authorized bounded retry succeeded",
+  "limits": "Hypothetical trigger, exact matching quarantine fixture only; full association, retained evidence, classifier, migration and deployment qualification remain owed"
+}

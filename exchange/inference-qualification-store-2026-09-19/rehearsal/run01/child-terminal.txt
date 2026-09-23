@@ -1,0 +1,4 @@
+QUALIFICATION_BLOCKED {"waiter": 1071, "blocker": 1067, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+QUALIFICATION_BLOCKED {"waiter": 1072, "blocker": 1068, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+QUALIFICATION_BLOCKED {"waiter": 1078, "blocker": 1074, "query": "INSERT INTO spine.ai_model_routing (step,rank,provider,model_id,model_version,authority,cite,ratified_at) VALUES($1,$2,'"}
+QUALIFICATION_BLOCKED {"waiter": 1089, "blocker": 1086, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}

@@ -1,0 +1,72 @@
+{
+  "source": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/route/apply.py",
+  "source_sha256": "e6f1e2d9ad3b8c63d9bf1e5401399b1dfa5283e74cd01e66da8d6b2272d92ac5",
+  "basis": "exchange/wording-enactment-2026-09-14/evidence-candidate/files/A43_PANEL_SENTENCES.md:598-638",
+  "basis_sha256": "967dcde79ea274c7eca472f5ff2a526e4820c5e7b8b5687768d951abd4227d9b",
+  "entries": [
+    {
+      "line": 47,
+      "exact_expression": "f'{action_name!r} refines to {lits!r}; this path seals exactly one literal and will not choose for you'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    },
+    {
+      "line": 56,
+      "exact_expression": "f'{action_name!r} has no implemented performer in this engine'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    },
+    {
+      "line": 59,
+      "exact_expression": "f'the statespec forbids {action_name!r} from {before.base.value!r} (resolve {before.resolve.value!r}, protect {before.protect.value!r}, overlay {before.overlay.value!r}, obligations_met={obligations_met(before)}, live_notice={live_notice(before)}, stale_pending={before.stale_pending})'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    },
+    {
+      "line": 66,
+      "exact_expression": "'The model effect did not produce a CardState'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    },
+    {
+      "line": 71,
+      "exact_expression": "f'{action_name!r} changes unimplemented axes {unsupported!r}; the effect must be applied whole by its performer'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    },
+    {
+      "line": 83,
+      "exact_expression": "'No card is readable in this campus for this action'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    },
+    {
+      "line": 95,
+      "exact_expression": "'A notice audience is not readable on this card; the complete state cannot be evaluated'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    },
+    {
+      "line": 123,
+      "exact_expression": "f'{action_name!r} has no implemented performer in this engine'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    },
+    {
+      "line": 126,
+      "exact_expression": "f'{action_name!r} is INTERNAL and stages no literal'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    },
+    {
+      "line": 130,
+      "exact_expression": "f'{literal!r} is not in REFINEMENT[{action_name!r}]'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    },
+    {
+      "line": 138,
+      "exact_expression": "f'{action_name!r} expected the card in {expected!r} and found {found!r}: something else has moved it'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    },
+    {
+      "line": 149,
+      "exact_expression": "'The actual card state changed before its effect was applied'",
+      "classification": "routine implementation/refusal diagnostic; D10 initial enactment remains reserved"
+    }
+  ],
+  "limitations": [
+    "Dynamic scalar values describe the loaded tenant/card and fixed model predicates, not proof finalization, successful disposition, permission to act or a privacy guarantee.",
+    "The unchanged historical phrase something else has moved it remains a conventional expected-state mismatch diagnostic, not evidence reconstructing a prior transition. The engine does not prove the caller expectation ever held."
+  ]
+}

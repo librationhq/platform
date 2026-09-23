@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/reviewer-two/web
+
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  03:08:06
+   Duration  1.02s (transform 92ms, setup 0ms, import 209ms, tests 141ms, environment 568ms)
+

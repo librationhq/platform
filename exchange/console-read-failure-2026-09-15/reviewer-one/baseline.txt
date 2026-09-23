@@ -1,0 +1,135 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/console-read-failure-2026-09-15/reviewer-one/baseline/web
+
+ × src/console/ConsoleReadFailure.test.tsx > dispatch rejects malformed evidence without absence or decoder-body claims 78ms
+   → expected 'the dispatch lane could not be read —…' to contain 'the response could not be verified'
+ × src/console/ConsoleReadFailure.test.tsx > dispatch rejects undecodable evidence without absence or decoder-body claims 10ms
+   → expected 'the dispatch lane could not be read —…' to contain 'the response could not be verified'
+ ✓ src/console/ConsoleReadFailure.test.tsx > dispatch keeps a valid empty list distinct from failed validation 10ms
+ × src/console/ConsoleReadFailure.test.tsx > escalations rejects malformed evidence without absence or decoder-body claims 6ms
+   → expected 'the last inch could not be read from …' to contain 'the response could not be verified'
+ × src/console/ConsoleReadFailure.test.tsx > escalations rejects undecodable evidence without absence or decoder-body claims 7ms
+   → expected 'the last inch could not be read from …' to contain 'the response could not be verified'
+ ✓ src/console/ConsoleReadFailure.test.tsx > escalations keeps a valid empty list distinct from failed validation 5ms
+ × src/console/ConsoleReadFailure.test.tsx > quarantine rejects malformed evidence without absence or decoder-body claims 6ms
+   → expected 'what the machine destroyed could not …' to contain 'the response could not be verified'
+ × src/console/ConsoleReadFailure.test.tsx > quarantine rejects undecodable evidence without absence or decoder-body claims 5ms
+   → expected 'what the machine destroyed could not …' to contain 'the response could not be verified'
+ ✓ src/console/ConsoleReadFailure.test.tsx > quarantine keeps a valid empty list distinct from failed validation 4ms
+ ✓ src/console/IndependentReadErrors.test.tsx > dispatch current401 revokes before an unread body without borrowing the new parser error 30ms
+ ✓ src/console/IndependentReadErrors.test.tsx > dispatch late decode rejection cannot overwrite a replacement session's valid empty read 67ms
+ ✓ src/console/IndependentReadErrors.test.tsx > dispatch still presents a declared non-success server reason as a server reason 51ms
+ ✓ src/console/IndependentReadErrors.test.tsx > dispatch keeps its previous outer-container acceptance with unrelated surplus data 6ms
+ ✓ src/console/IndependentReadErrors.test.tsx > contact current401 revokes before an unread body without borrowing the new parser error 4ms
+ ✓ src/console/IndependentReadErrors.test.tsx > contact late decode rejection cannot overwrite a replacement session's valid empty read 58ms
+ ✓ src/console/IndependentReadErrors.test.tsx > contact still presents a declared non-success server reason as a server reason 8ms
+ ✓ src/console/IndependentReadErrors.test.tsx > contact keeps its previous outer-container acceptance with unrelated surplus data 3ms
+ ✓ src/console/IndependentReadErrors.test.tsx > quarantine current401 revokes before an unread body without borrowing the new parser error 6ms
+ ✓ src/console/IndependentReadErrors.test.tsx > quarantine late decode rejection cannot overwrite a replacement session's valid empty read 58ms
+ ✓ src/console/IndependentReadErrors.test.tsx > quarantine still presents a declared non-success server reason as a server reason 6ms
+ ✓ src/console/IndependentReadErrors.test.tsx > quarantine keeps its previous outer-container acceptance with unrelated surplus data 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > dispatch rejects malformed evidence without absence or decoder-body claims
+AssertionError: expected 'the dispatch lane could not be read —…' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "the dispatch lane could not be read — the read answered with no record"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > dispatch rejects undecodable evidence without absence or decoder-body claims
+AssertionError: expected 'the dispatch lane could not be read —…' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "the dispatch lane could not be read — Unexpected token 'P', "PRIVATE-RE"... is not valid JSON"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > escalations rejects malformed evidence without absence or decoder-body claims
+AssertionError: expected 'the last inch could not be read from …' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "the last inch could not be read from this seat — the read answered with no record"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > escalations rejects undecodable evidence without absence or decoder-body claims
+AssertionError: expected 'the last inch could not be read from …' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "the last inch could not be read from this seat — Unexpected token 'P', "PRIVATE-RE"... is not valid JSON"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > quarantine rejects malformed evidence without absence or decoder-body claims
+AssertionError: expected 'what the machine destroyed could not …' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "what the machine destroyed could not be read from this seat — the read answered with no record"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > quarantine rejects undecodable evidence without absence or decoder-body claims
+AssertionError: expected 'what the machine destroyed could not …' to contain 'the response could not be verified'
+
+Expected: "the response could not be verified"
+Received: "what the machine destroyed could not be read from this seat — Unexpected token 'P', "PRIVATE-RE"... is not valid JSON"
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:23:59
+     21|       ))
+     22|       const ui=render(<View seat={SEAT}/>)
+     23|       expect((await ui.findByRole('status')).textContent).toContain('t…
+       |                                                           ^
+     24|       expect(ui.container.textContent).not.toContain('no record')
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  6 failed | 15 passed (21)
+   Start at  03:38:49
+   Duration  1.23s (transform 245ms, setup 0ms, import 460ms, tests 434ms, environment 1.18s)
+

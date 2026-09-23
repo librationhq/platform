@@ -1,0 +1,43 @@
+{
+  "provenance": "Root's manual transcription of actual cua_repl AX and read-only DOM observations in this task. This file is not an automatically exported browser trace or screenshot.",
+  "browser": "Codex in-app browser 2, temporary tab 6, loopback 127.0.0.1:4178",
+  "client_manifest": "5b373920eccb720b3e594aa9d0d201637ce8144d7083e2f8805b8826a858568b",
+  "observations": [
+    {
+      "scenario": "approval",
+      "input_reason": "  Reviewed the entrance guidance and its named audience.  ",
+      "behavior": "Native Tab/Return opened review, focused its heading, expanded Audience summary, reached final confirmation and submitted without a hold timer. The review showed the actual notice, card, Dean Rivera, seat, raw reason, three-person audience and no-delivery distinction.",
+      "result": "Notice approval recorded by Dean Rivera (dean-rivera). Approval does not establish delivery.",
+      "status_count": 1,
+      "focused_element": "P with role=status containing exact reviewed notice/card/actor context and the result; refreshed read showed SIGNED, NOT YET SENT."
+    },
+    {
+      "scenario": "unavailable_refusal",
+      "input_reason": "\u00a0  The guidance cannot be verified; end this fictional notice.  \u2007",
+      "reviewed_recorded_reason": "The guidance cannot be verified; end this fictional notice.",
+      "behavior": "Approval remained unavailable for the unrenderable correction notice without its applicable assessment. Refusal review succeeded independently. Native Tab/Return reached and submitted final refusal.",
+      "result": "Notice refusal recorded by Dean Rivera (dean-rivera).",
+      "status_count": 1,
+      "focused_element": "P with role=status containing the exact reviewed context and result; refreshed state REFUSED SIGNATURE."
+    },
+    {
+      "scenario": "changed_approval",
+      "behavior": "Prepared review while owner was ops-lead. The label-checked fixture held this draft row. Final approval remained pending; Reload case returned the still-draft row and remounted it. Releasing the fixture changed owner to grounds-night. The actual final returned409.",
+      "result": "This review cannot be used for this approval. This attempt did not record an approval. Review it again before confirming.",
+      "status_count": 1,
+      "focused_element": "P with role=status containing the exact notice/card/reviewed actor and refusal after remount.",
+      "subsequent_read": "Reload case showed grounds-night, retained exactly one refusal status, and left focus on the Reload case button."
+    },
+    {
+      "scenario": "expired_refusal",
+      "behavior": "Prepared refusal with the real sandbox cookie, then used the fixture's actual logout while deliberately retaining stale UI identity. Final refusal returned401.",
+      "result": "The operator session could not be verified. Sign in again before acting.",
+      "status_count": 1,
+      "focused_element": "P with role=status and session-required sentence.",
+      "remaining_case_buttons": ["Reload case"],
+      "redaction": "Notice, actor, reason and final action controls were absent from CaseRoom."
+    }
+  ],
+  "browser_warning_error_log_entries": [],
+  "limits": "No whole ConsoleShell, screen-reader speech, visual polish, viewport/zoom, delivery, event folding, durable reconciliation or production qualification. Previous v3 browser preparation made no final act."
+}

@@ -1,0 +1,59 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/v2/reviewer-one
+
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=false campus=false
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=false campus=true
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=true campus=false
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=true campus=true
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > Enter on the reason and pointer press/release alone do not post; native click opens only
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > Back to edit returns usable focus without a final request
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > Cancel review returns usable focus without a final request
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > cancels a pending review and ignores its later result
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > refuses a replaced reason while its review is being read
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > ignores heartbeat-only refresh while invalidating a material stop change
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > a double native final event cannot outrun the parent latch
+ ↓ candidate/web/src/console/CampusSends.test.tsx > native review and exact final > a successful episode permits a distinct freshly reviewed opposite act and keeps both receipts
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > empty200 remains unknown across read failure, refresh and opposite direction
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > unexpected201 remains unknown across read failure, refresh and opposite direction
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > wrong-target200 remains unknown across read failure, refresh and opposite direction
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > bad422 remains unknown across read failure, refresh and opposite direction
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > empty422 remains unknown across read failure, refresh and opposite direction
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > wrong-status403 remains unknown across read failure, refresh and opposite direction
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > bad409 remains unknown across read failure, refresh and opposite direction
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > server500 remains unknown across read failure, refresh and opposite direction
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > transport loss remains unknown even if a later aggregate exactly resembles the attempted act
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > a declared 409 refusal needs a fresh review and remains visible after reload
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > a declared 422 refusal needs a fresh review and remains visible after reload
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > a late refusal persists when the public read removes the editor
+ ↓ candidate/web/src/console/CampusSends.test.tsx > outcome integrity and retention > an older public read cannot replace a newer committed posture
+ ✓ candidate/web/src/console/CampusSends.test.tsx > identity visits and 401 barriers > current prepare 401 redacts before reading its body and ignores older reads 143ms
+ ✓ candidate/web/src/console/CampusSends.test.tsx > identity visits and 401 barriers > current final 401 redacts before reading its body and ignores older reads 41ms
+ ✓ candidate/web/src/console/CampusSends.test.tsx > identity visits and 401 barriers > current read 401 redacts before reading its body and ignores older reads 22ms
+ ↓ candidate/web/src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after operator_id change retains latch privately without refresh or focus theft
+ ↓ candidate/web/src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after handle change retains latch privately without refresh or focus theft
+ ↓ candidate/web/src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after display_name change retains latch privately without refresh or focus theft
+ ↓ candidate/web/src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after tenant_id change retains latch privately without refresh or focus theft
+ ↓ candidate/web/src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after seat change retains latch privately without refresh or focus theft
+ ↓ candidate/web/src/console/CampusSends.test.tsx > identity visits and 401 barriers > A-B-A cannot turn an old successful response into the current visit receipt
+ ↓ candidate/web/src/console/CampusSends.test.tsx > identity visits and 401 barriers > an old prepare401 cannot revoke a new visit or steal focus
+ ↓ candidate/web/src/console/CampusSends.test.tsx > identity visits and 401 barriers > a revoked visit focuses admission once, and late settlement never steals recovery focus
+ ↓ candidate/web/src/console/CampusSends.test.tsx > additional required read/review boundaries > a pending attempt still locks the same campus after only UUID letter-case re-entry
+ ↓ candidate/web/src/console/CampusSends.test.tsx > additional required read/review boundaries > a uncertain attempt still locks the same campus after only UUID letter-case re-entry
+ ↓ candidate/web/src/console/CampusSends.test.tsx > additional required read/review boundaries > a extra review field preparation offers no final action
+ ↓ candidate/web/src/console/CampusSends.test.tsx > additional required read/review boundaries > a wrong actor preparation offers no final action
+ ↓ candidate/web/src/console/CampusSends.test.tsx > additional required read/review boundaries > a unexpected201 preparation offers no final action
+ ↓ candidate/web/src/console/CampusSends.test.tsx > additional required read/review boundaries > a malformed409 preparation offers no final action
+ ↓ candidate/web/src/console/CampusSends.test.tsx > additional required read/review boundaries > same-state ABA refusal cannot reuse the old final and requires a new commitment
+ ↓ candidate/web/src/console/CampusSends.test.tsx > additional required read/review boundaries > the former campus public read cannot overwrite a new campus visit
+ ↓ candidate/web/src/console/CampusSends.test.tsx > honest standing evidence > shows legacy global unavailable and keeps reason/actor/time absent
+ ↓ candidate/web/src/console/CampusSends.test.tsx > honest standing evidence > shows legacy campus current record with its actual timestamp and no episode seal
+ ↓ candidate/web/src/console/CampusSends.test.tsx > honest standing evidence > public posture without a validated operator never opens an act
+ ↓ candidate/web/src/console/CampusSends.test.tsx > honest standing evidence > exact raw reason remains visible with the preserved wrapping stylesheet
+ ↓ candidate/web/src/console/CampusSends.test.tsx > the stop final keeps its existing visual distinction > campus frozen=false: local alarm selectors match final=true only
+ ↓ candidate/web/src/console/CampusSends.test.tsx > the stop final keeps its existing visual distinction > campus frozen=true: local alarm selectors match final=false only
+
+ Test Files  1 passed (1)
+      Tests  3 passed | 47 skipped (50)
+   Start at  00:48:47
+   Duration  792ms (transform 75ms, setup 0ms, import 143ms, tests 207ms, environment 356ms)
+

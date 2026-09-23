@@ -1,0 +1,73 @@
+{
+  "scope": "T0/off-cliff independent exact seven-file suppression candidate review; no enactment/landing or whole-platform qualification",
+  "verdict": "NOT SAFE TO LAND",
+  "finding": "P2 per-delivery materialized-record scan grows quadratically",
+  "manifest_sha256": "bf48a0c324f941c625232e9f951e20b1d6e56d77d6e103e31cfc3cee59f8871a",
+  "patch_sha256": "51e51368f8f1fe7b2d3be78e4aba0d8ce5e41f8dec745be949580bb46a18c768",
+  "results": {
+    "node": {
+      "exit": 0,
+      "passed": 60,
+      "own_new": 7,
+      "maker_causal": 27,
+      "maintained_caseroom": 26
+    },
+    "typescript": {
+      "exit": 0
+    },
+    "pg_functional": {
+      "passed": 3,
+      "fixture": "actual maintained schema, explicitly bare fictional malformed/legacy records"
+    },
+    "pg_scaling": {
+      "sizes": [
+        250,
+        500,
+        1000,
+        2000,
+        4000
+      ],
+      "candidate_ms": [
+        8.775,
+        30.836,
+        120.594,
+        505.422,
+        2222.683
+      ],
+      "baseline_ms": [
+        0.106,
+        0.232,
+        0.521,
+        0.838,
+        2.205
+      ],
+      "interpretation": "single-run measured quadratic plan, not production SLO qualification"
+    },
+    "owned_pg_cleanup": "worker4295 absent after label-checked removal"
+  },
+  "artifacts": {
+    "independent-review.md": "7d17cbbc287110b9875f4ccde587bc5688171616de46382c6b1535465ef545e5",
+    "probe_pg.py": "cd30908bf98952fd006c16d4c11713a934a29aef58d919d0c208650ef6d1768c",
+    "pg-probes.txt": "3a5c4a053c5d72e09bfd0b31390cd6f82fd406fbafa422c3da772d7745a477c7",
+    "pg-probes-qualified.txt": "9148ec1f5382840cecc38c1832a2218e17167498fc16c89e2715f6ae3c11fcc4",
+    "pg-results.json": "38c3c1713f624db8b351c2cb23c574b9301cf155d3d8c80759d176ef440077b0",
+    "prepare_web.py": "228d24d3a7dabc9beaa8176d7b69c9d08ce4b2ae4925f8b60d395d06631bac5f",
+    "source-verification.json": "f9d6afa38d64e1457f0a160e6b62e5c6f725df21dd7406f321990ebb30b88763",
+    "post-run-verification.json": "687251fc15455d55be1b658cef73fe6ecad8f2b1e41585c7f6400bf636f5b9d9",
+    "patch-reconstruction.txt": "6717dd0e7514e7707a7e7b395425a82639332bff1a7a19fb647103cfb317f9ba",
+    "vitest.config.mjs": "817ec1bbe8acca3bb7591d55a63ad042f85611d5c66095ba8cf32fe44ae2576a",
+    "reviewer-cause-boundaries.test.tsx": "9798eef95ed21c4368311c876cd8fb6f6443f203877bd395518215a5f93e932d",
+    "web-tests.txt": "de7efd3a7e43175a0c904dfc439a9731ee1a7c4b6c62d8d8f3631fcc69e72812",
+    "strict-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "plan-baseline-250.json": "ef410057f07caccce370072aa2015fd1e419867c55e16cfbf3ab92eab01cb2d7",
+    "plan-candidate-250.json": "f2493a774e7ece2a1008e337a2c46289b36fce590015a6bbe4d2076e4d72174d",
+    "plan-baseline-500.json": "febd0cfac1adde4c4d3cc53c497e09ff82fb5063e10d3c6c5f412b55e366d400",
+    "plan-candidate-500.json": "fc86e8f12be459f54e3805858887020f7b82afc2bc4106519a5e9f6e17515a5a",
+    "plan-baseline-1000.json": "5838cf5d5d67165ae829321c4ce4b7588abee58700c9ea77712be0b23cb71a06",
+    "plan-candidate-1000.json": "765ba427007b6bd9a80175a4c06fbca9a83dda8cbd554b876bce4d2cf797c595",
+    "plan-baseline-2000.json": "401331aa74dcd5fd97a24a332952ea28d764e98be231d60e1baff12e5dbc94c4",
+    "plan-candidate-2000.json": "cd8fa99e1f2c517c826e52c688e46ef9579be7f7e4ddb597080855982301acf3",
+    "plan-baseline-4000.json": "d857c11489d1760179a9fff884cee47740b92437629a54ea6a5855103e5194b9",
+    "plan-candidate-4000.json": "70797071c3a6b4e3276e40252fc5b2656dfac6f8e7cbd14751f047e2b520970b"
+  }
+}

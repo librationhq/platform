@@ -1,0 +1,38 @@
+{
+  "run": 6,
+  "success": true,
+  "failures": [],
+  "errors": [],
+  "observations": {
+    "update": {
+      "accepted": false,
+      "sqlstate": "P0001",
+      "message": "A correction staging identity cannot be reused\nCONTEXT:  PL/pgSQL function spine.keep_correction_operation_input() line 15 at RAISE",
+      "outcome": {
+        "status": "unavailable"
+      },
+      "current_reason": null,
+      "retained_original_staging_id": "863c8ce7-61aa-43fa-88e6-517081f85bfa"
+    },
+    "insert": {
+      "accepted": false,
+      "sqlstate": "P0001",
+      "message": "A correction staging identity cannot be reused\nCONTEXT:  PL/pgSQL function spine.keep_correction_operation_input() line 15 at RAISE",
+      "outcome": {
+        "status": "unavailable"
+      },
+      "current_reason": null,
+      "retained_original_staging_id": "57b7ce7b-e18d-4c40-a7d4-2bfce8b2fb45"
+    }
+  },
+  "seconds": 16.58126541704405,
+  "input_count": 273,
+  "all_inputs_unchanged": true,
+  "owned_worker_absent": true,
+  "cleanup": [
+    "absence, loopback port and immutable local image verified",
+    "created spine-intake-test-pg-4319",
+    "label-checked container and volume removal"
+  ],
+  "migration_count": 129
+}

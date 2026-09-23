@@ -1,0 +1,24 @@
+{
+  "subject_manifest": "6c1522ef744daf1cb8b224074c6ada1438beec60353c8d24315455fdf7a233dd",
+  "source_targets": 60,
+  "all58_parent_sources_exact": true,
+  "maker261_inputs_verified": 261,
+  "patches": {
+    "own-delta": {
+      "targets": 2,
+      "sha256": "05ce267bc3102fb267c8f9ca66254535c69cc9f671ad8c2b387f3116c9c02b58",
+      "all_hashes_match": true,
+      "offset": 0,
+      "fuzz": 0
+    },
+    "candidate": {
+      "targets": 60,
+      "sha256": "75204c7439b5e0e5d071b5cb4217d04c991c268633011c44056e0787c1a5ada7",
+      "all_hashes_match": true,
+      "offset": 0,
+      "fuzz": 0
+    }
+  },
+  "arguments_validation_payload_before_insert_AST_unchanged": true,
+  "python_compile": "pass"
+}

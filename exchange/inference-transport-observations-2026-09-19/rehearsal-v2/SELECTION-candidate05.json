@@ -1,0 +1,192 @@
+{
+  "instrument_source": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/run.py",
+    "bytes": 18722,
+    "sha256": "ff8df6eb381e69325b66a97ff777139d251a167ebc56fb968179119980d8d138"
+  },
+  "parent_directory_before": "PACKET / ('baseline-rehearsal-v2' if variant == 'baseline' else 'cure-rehearsal-v2')",
+  "adapted_parent_ast_sha256": "8477975205111e476a9963443e0c42a463c5fa49c90668ede62e0357de1af50a",
+  "parent_adaptation": {
+    "path": "exchange/ratification-review-binding-2026-09-19/rehearsal/parent-adaptation.patch",
+    "bytes": 554,
+    "sha256": "12736cdc94f26029e87cadedc9badf5b20817a224218778c475e1919c34b5dbe"
+  },
+  "helper": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/preflight-v5.py",
+    "bytes": 32728,
+    "sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec"
+  },
+  "runtime": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME-v2.json",
+    "bytes": 156198,
+    "sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946"
+  },
+  "python": {
+    "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+    "bytes": 34640,
+    "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "prerequisites": [
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/parent-results.json",
+      "bytes": 1018,
+      "sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132",
+      "requires_passed": true
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/child-results.json",
+      "bytes": 290894,
+      "sha256": "a4e84f3b1131586deff872caea32e96f5911fdd4f7a260bba78e9da15977bcd7",
+      "requires_passed": true
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/OUTCOME-run04.md",
+      "bytes": 5349,
+      "sha256": "41dcf61cd903697a3985979de53f4e72d55f2110bbdcb5a7ca20df428f90799d"
+    }
+  ],
+  "reuse_evidence": [
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/READINESS.md",
+      "bytes": 4876,
+      "sha256": "79ac6aa1127d9a9d94a1bdcd131b76812c6f61779bcf29d605ef39fe5fa4e2b8"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/cure-rehearsal-v2/run01/parent-results.json",
+      "bytes": 1404,
+      "sha256": "11106c767a78d36bb04bf697840392e4c58e00075e3e923d78a61a010e5d6386"
+    },
+    {
+      "path": "exchange/ratification-review-binding-2026-09-19/rehearsal/OUTCOME-run01.md",
+      "bytes": 3099,
+      "sha256": "aab987c1c9a2e9f0311197c829b228971147dacb18b96867401440411670f076"
+    },
+    {
+      "path": "exchange/ratification-review-binding-2026-09-19/rehearsal/run01/parent-results.json",
+      "bytes": 1400,
+      "sha256": "4b2007dc01f07c3dc76078a717965de406369feba5a3202c2a652405502caf90"
+    },
+    {
+      "path": "exchange/inference-transport-observations-2026-09-19/rehearsal/run-enabled.py",
+      "bytes": 16423,
+      "sha256": "8969808b42f3105d2da4579370eb4357be07e497c8b8b480385537ffa9e196a4"
+    },
+    {
+      "path": "exchange/inference-transport-observations-2026-09-19/rehearsal/OUTCOME-run01.md",
+      "bytes": 5384,
+      "sha256": "6ad47f1444bb124c80477ce87494f8c9fe361ac186d88ff99746bf1968d32441"
+    }
+  ],
+  "adapted_parent_ast_interpreter": "Qualified selected Python 3.12.14; ast.dump(include_attributes=False) retains empty optional fields.",
+  "adaptation_reference": {
+    "path": "exchange/ratification-review-binding-2026-09-19/rehearsal/run-enabled-v2.py",
+    "bytes": 12354,
+    "sha256": "9f59242c20889bc530ad2225e0c16a615f51eeb127a310dcfede9dcb93a74501"
+  },
+  "format": "transport-loopback-rehearsal-v1",
+  "execution_enabled": false,
+  "required_reviews": [],
+  "core": {
+    "path": "exchange/inference-transport-observations-2026-09-19/rehearsal-v2/run-candidate05.py",
+    "bytes": 16427,
+    "sha256": "98c495df340cabf7cb1a1e59c2f765e97a8f93d389248cff9a275c0ba9171293"
+  },
+  "preparation": {
+    "path": "exchange/inference-transport-observations-2026-09-19/PREPARATION-v5.json",
+    "bytes": 14185,
+    "sha256": "568b705294003d94af2ce5db35bf2cb0a751cd3ca5d488818b369feed182af3c"
+  },
+  "reused_functions": {
+    "parent": {
+      "first_line": 231,
+      "last_line": 306,
+      "sha256": "bd0b9a1d3ee78a759d8005b244d7232d632ea66e13042c412672cf4796af5fd6",
+      "convention": "ast.get_source_segment UTF-8, no appended newline"
+    }
+  },
+  "module_inventory": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand": {
+      "path": "packages/spine/understand/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/runs.py",
+      "bytes": 24669,
+      "sha256": "8e0e08068a5ee5e4cf585b22014b64ad742bea5fe5cfe0a8c501fd285a6b80b4"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "packages/spine/understand/contracts.py",
+      "bytes": 21827,
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
+    },
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.understand.client": {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate05/client.py",
+      "bytes": 47664,
+      "sha256": "55395d75933eeb8dc652cbf3ba501b942b6a973fbf1926b08c59d5b40d125803"
+    },
+    "packages.spine.understand.provider": {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate02/provider.py",
+      "bytes": 13383,
+      "sha256": "9eaba0c1b49948fd057eacef49c51a72b48d0348f2706d4e3b8586de4e21e108"
+    },
+    "transport_observation_contracts": {
+      "path": "exchange/inference-transport-observations-2026-09-19/tests/test_transport_observations_v3.py",
+      "bytes": 33603,
+      "sha256": "0e4460f53054cf1e84ed1158dd445ca609160f8a1372d02753f4f6975f069361"
+    }
+  },
+  "test_ids": [
+    "transport_observation_contracts.TransportObservationTests.test_actual_request_encoding_time_is_inside_original_deadline",
+    "transport_observation_contracts.TransportObservationTests.test_actual_watchdog_orders_expired_progress_and_terminal_stop",
+    "transport_observation_contracts.TransportObservationTests.test_both_protocols_flag_malformed_and_overflow_usage_without_erasing_counts",
+    "transport_observation_contracts.TransportObservationTests.test_complete_protocols_preserve_usage_prompt_boundary_and_compatibility",
+    "transport_observation_contracts.TransportObservationTests.test_documented_refusal_deltas_are_progress_but_do_not_extend_hard_cap",
+    "transport_observation_contracts.TransportObservationTests.test_empty_repeated_conflicting_and_invalid_identities_never_last_win",
+    "transport_observation_contracts.TransportObservationTests.test_existing_wire_caps_are_enforced_without_target_replacement",
+    "transport_observation_contracts.TransportObservationTests.test_hard_budget_is_not_rearmed_by_continuous_progress",
+    "transport_observation_contracts.TransportObservationTests.test_http_failure_is_numeric_and_not_safety_refusal",
+    "transport_observation_contracts.TransportObservationTests.test_identity_count_and_byte_overflow_keep_refusal_in_same_frame",
+    "transport_observation_contracts.TransportObservationTests.test_malformed_known_protocol_frames_cannot_hide_after_valid_identity",
+    "transport_observation_contracts.TransportObservationTests.test_observation_values_are_frozen_slotted_and_exactly_typed",
+    "transport_observation_contracts.TransportObservationTests.test_private_assembler_projection_uses_consistency_and_usage_rules",
+    "transport_observation_contracts.TransportObservationTests.test_real_assembly_failure_keeps_completed_wire_observation",
+    "transport_observation_contracts.TransportObservationTests.test_refusal_and_provider_error_coexist_without_error_prose",
+    "transport_observation_contracts.TransportObservationTests.test_refusal_markers_continue_to_terminal_and_actual_final_usage",
+    "transport_observation_contracts.TransportObservationTests.test_refusal_truncation_and_real_partial_chunk_failure_preserve_facts",
+    "transport_observation_contracts.TransportObservationTests.test_refusal_watchdog_exit_keeps_facts_and_reaps_actual_watchdog",
+    "transport_observation_contracts.TransportObservationTests.test_request_bytes_are_frozen_before_progress_callback_and_no_reconnect",
+    "transport_observation_contracts.TransportObservationTests.test_unrequested_fallback_keeps_model_boundary_and_refuses_unsupported_mode"
+  ],
+  "limits": [
+    "Twenty exact real-loopback methods; no DB, external network/DNS, TLS, live provider or target process.",
+    "Only current owned ephemeral AF_INET listeners and AF_UNIX stream socketpairs; all observed sockets must close.",
+    "Trusted selected source with audit/profile defense in depth, not hostile native-code isolation.",
+    "No production qualification, pipeline persistence or late safety consumer established."
+  ],
+  "unmet_prerequisites": [
+    "Independent exact candidate05 source review",
+    "Independent unchanged finite instrument review",
+    "Enabled successor with two bound reviews"
+  ]
+}

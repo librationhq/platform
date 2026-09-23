@@ -1,0 +1,23 @@
+--- run_db-v6.py
++++ run_db-v7.py
+@@ -16,9 +16,9 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[6]
+-OUTPUT = HERE / 'run05'
+-SELECTION = HERE / 'SELECTION-v6.json'
+-SELECTION_SHA = '08433d4190129783579abe190030fa61f15e0d033c8ccd60bd30adc0fdc1044c'
++OUTPUT = HERE / 'run06'
++SELECTION = HERE / 'SELECTION-v7.json'
++SELECTION_SHA = 'e4833aa18d87667e289d7a5ee02da1a5b8078b50a6dd1594bbbf680b3abcd76a'
+ DOCKER = '/usr/local/bin/docker'
+ DOCKER_SHA = 'e3d9f77f123981d274c1d8d37376ac857b84997a77d40d7d2ec25d99df8b5743'
+ DOCKER_HOST = 'unix:///Users/deepankerseth/.docker/run/docker.sock'
+@@ -95,6 +95,7 @@
+     if set(selection['integration_overrides']) != expected_overrides:
+         raise RuntimeError('The reviewed six-module integration scope differs.')
+     modules.update(selection['integration_overrides'])
++    modules[prep['test_alias']] = selection['diagnostic_test_override']
+     if len(modules) != 94 or digest(modules) != selection['module_map_sha256']:
+         raise RuntimeError('LivingLoop module scope changed.')
+     imports = {name: bind(entry) for name, entry in modules.items()}

@@ -1,0 +1,17 @@
+{
+  "scope": "Root actual three-preparation fixture preflight only; controls/browser/final acts not exercised",
+  "files": {
+    "server.py": "adbeb2c0eecc657f6ea76dc2cf47952f2119ebab22dcf52e413336aa4aead593",
+    "preflight.txt": "9d8bd9f0115a73580bb11c3aa09580e1b7cf470ecdee25822c05f3f32e38448e",
+    "preflight-authorized.txt": "652dace0fd17b3782d4e5d471ccf1dbb5a56e012a54e09323a7adba04504483f",
+    "preflight-preparations.json": "03381c805ee593659c898159ef2b695641874810c12a24fb24cdd51446ab35db",
+    "initial-database.json": "e1bdce91d6d34e0f2ac3d149a099d582c23071e00c1aa0e2726ede59437c2e30",
+    "final-database.json": "e1bdce91d6d34e0f2ac3d149a099d582c23071e00c1aa0e2726ede59437c2e30"
+  },
+  "backend_patch": "88a5499af1e7a40be362a5c919051c22b7da0f2fe715ebdb2373fa9338a0a6d8",
+  "backend_manifest": "e13772753b8bdf15d76f1b46e3addb15adbdca1a835a1c4e92c5ca8c726288a2",
+  "worker": 4283,
+  "process_exit": 0,
+  "cleanup": "Owned database absence in captured output; no API/Vite/browser started.",
+  "unchanged_initial_final_database": true
+}

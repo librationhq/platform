@@ -1,0 +1,12 @@
+--- tests/test_member_action_independent.py
++++ tests/candidate02/test_member_action_independent.py
+@@ -275,7 +275,8 @@
+ 
+     def test_later_revocation_waits_for_guarded_transaction_commit(self):
+         with tenant_transaction(self.app, tenant_id=self.tenant):
+-            self.assert_identity(self.action(self.app))
++            with self.app.transaction():
++                self.assert_identity(self.action(self.app))
+             job = self.start(self.revoke)
+             self.wait_blocked(job, self.app)
+             self.assertIsNone(self.read_session(self.identity))

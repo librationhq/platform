@@ -1,0 +1,99 @@
+--- candidate05/schema.sql
++++ candidate06/schema.sql
+@@ -20,13 +20,13 @@
+     IF wanted IS NULL OR ids IS NULL OR array_position(ids,NULL) IS NOT NULL
+        OR cardinality(ids)<>(SELECT count(DISTINCT v) FROM unnest(ids) v)
+        OR (cardinality(ids)>0 AND (array_ndims(ids)<>1 OR array_lower(ids,1)<>1)) THEN
+-        RAISE EXCEPTION 'Exact prior-round run identities required'; END IF;
++        RAISE EXCEPTION 'Exact prior-round run identities required' USING ERRCODE='PPI01'; END IF;
+     SELECT coalesce(array_agg(step ORDER BY step),'{}'::text[]),
+            coalesce(jsonb_object_agg(step,run_id::text),'{}'::jsonb)
+       INTO stages,input_map FROM spine.ai_runs WHERE tenant_id=t AND card_id=c
+        AND understanding_pass_id=p AND run_id=ANY(ids);
+     IF stages IS DISTINCT FROM wanted OR cardinality(ids)<>cardinality(wanted) THEN
+-        RAISE EXCEPTION 'Prior-round run map differs'; END IF;
++        RAISE EXCEPTION 'Prior-round run map differs' USING ERRCODE='PPI01'; END IF;
+ 
+     -- Immutable discovery determines the COMPLETE global lock set before any
+     -- card/pass/attempt lock. Repeated checks only reacquire these owned locks.
+@@ -38,23 +38,23 @@
+             AND r.run_id=ANY(ids) AND accepted_result.result_kind='usable') needed;
+     IF cardinality(locks)>0 THEN PERFORM spine.lock_fictional_inference_current(s,locks); END IF;
+     PERFORM card_id FROM spine.cards WHERE tenant_id=t AND card_id=c FOR UPDATE;
+-    IF NOT FOUND THEN RAISE EXCEPTION 'Current pass card absent'; END IF;
++    IF NOT FOUND THEN RAISE EXCEPTION 'Current pass card absent' USING ERRCODE='PPI01'; END IF;
+     PERFORM pass_id FROM spine.understanding_pass_heads WHERE tenant_id=t AND card_id=c
+         AND pass_id=p AND generation=g FOR UPDATE;
+-    IF NOT FOUND THEN RAISE EXCEPTION 'Current pass head differs'; END IF;
++    IF NOT FOUND THEN RAISE EXCEPTION 'Current pass head differs' USING ERRCODE='PPI01'; END IF;
+     SELECT basis INTO b FROM spine.understanding_passes WHERE tenant_id=t AND card_id=c
+         AND pass_id=p AND generation=g FOR SHARE;
+-    IF b IS NULL THEN RAISE EXCEPTION 'Captured pass absent'; END IF;
++    IF b IS NULL THEN RAISE EXCEPTION 'Captured pass absent' USING ERRCODE='PPI01'; END IF;
+     IF conclusion IS NULL THEN
+         IF EXISTS(SELECT 1 FROM spine.understanding_pass_conclusions WHERE tenant_id=t AND card_id=c AND pass_id=p)
+            OR NOT EXISTS(SELECT 1 FROM spine.cards WHERE tenant_id=t AND card_id=c
+                          AND base IN ('understanding','triage_review')) THEN
+-            RAISE EXCEPTION 'Open pass no longer available'; END IF;
++            RAISE EXCEPTION 'Open pass no longer available' USING ERRCODE='PPI01'; END IF;
+     ELSIF next_step<>'effect' OR NOT EXISTS(SELECT 1 FROM spine.understanding_pass_conclusions
+           WHERE tenant_id=t AND card_id=c AND pass_id=p AND staging_id=conclusion
+             AND route='continue' AND run_refs=input_map)
+           OR NOT EXISTS(SELECT 1 FROM spine.cards WHERE tenant_id=t AND card_id=c AND base='understanding') THEN
+-        RAISE EXCEPTION 'Exact concluded pass cannot authorize this effect';
++        RAISE EXCEPTION 'Exact concluded pass cannot authorize this effect' USING ERRCODE='PPI01';
+     END IF;
+     SELECT jsonb_agg('report:'||(item->>0) ORDER BY ord) INTO refs
+       FROM jsonb_array_elements(b->'reports') WITH ORDINALITY q(item,ord);
+@@ -62,7 +62,7 @@
+         AND r.understanding_pass_id=p AND r.run_id=ANY(ids) ORDER BY r.step LOOP
+         IF x.source_refs IS DISTINCT FROM refs OR x.input_refs IS DISTINCT FROM
+            (CASE WHEN x.step='u2' THEN refs||jsonb_build_array('taxonomy:'||(b->>'taxonomy_release')) ELSE refs END) THEN
+-            RAISE EXCEPTION 'Dependency ancestry differs'; END IF;
++            RAISE EXCEPTION 'Dependency ancestry differs' USING ERRCODE='PPI01'; END IF;
+         IF x.step='u5' THEN
+             IF x.result_acceptance_id IS NOT NULL OR x.identity_projection_version<>0
+                OR x.output->>'abstained' IS DISTINCT FROM 'true'
+@@ -76,7 +76,7 @@
+                OR (SELECT count(*) FROM spine.ai_runs WHERE tenant_id=t AND card_id=c
+                    AND understanding_pass_id=p AND step='u5')<>1
+                OR EXISTS(SELECT 1 FROM spine.inference_attempts WHERE tenant_id=t AND card_id=c AND pass_id=p AND step='u5') THEN
+-                RAISE EXCEPTION 'Structural U5 identity differs'; END IF;
++                RAISE EXCEPTION 'Structural U5 identity differs' USING ERRCODE='PPI01'; END IF;
+             IF NOT EXISTS(SELECT 1 FROM spine.event_staging e WHERE e.tenant_id=t AND e.card_id=c
+                 AND e.literal='understand.abstained' AND e.payload->>'ai_run_id'=x.run_id::text
+                 AND e.payload->>'step'='u5' AND e.payload->>'cause'='not_dispatched' AND NOT e.folded
+@@ -87,7 +87,7 @@
+                 AND e.literal='understand.abstained' AND e.payload->>'ai_run_id'=x.run_id::text
+                 AND e.payload->>'step'='u5' AND e.payload->>'cause'='not_dispatched'
+                 AND e.actor_type='ai_run' AND e.actor_ref=x.run_id::text) THEN
+-                RAISE EXCEPTION 'Structural U5 event unavailable'; END IF;
++                RAISE EXCEPTION 'Structural U5 event unavailable' USING ERRCODE='PPI01'; END IF;
+             CONTINUE;
+         END IF;
+         SELECT a0.* INTO a FROM spine.inference_attempts a0 JOIN spine.inference_stage_results r0
+@@ -95,13 +95,13 @@
+           WHERE r0.tenant_id=t AND r0.card_id=c AND r0.pass_id=p AND r0.step=x.step
+             AND r0.run_id=x.run_id AND r0.acceptance_id=x.result_acceptance_id;
+         IF NOT FOUND OR a.scope_id<>s OR a.pass_generation<>g THEN
+-            RAISE EXCEPTION 'Dependency accepted association absent'; END IF;
++            RAISE EXCEPTION 'Dependency accepted association absent' USING ERRCODE='PPI01'; END IF;
+         SELECT coalesce(array_agg(run_id ORDER BY run_id),'{}'::uuid[]) INTO expected_ids
+           FROM spine.ai_runs WHERE tenant_id=t AND card_id=c AND understanding_pass_id=p AND run_id=ANY(ids)
+             AND step=ANY(CASE WHEN a.step='u1' THEN '{}'::text[] WHEN a.step IN ('u2','u3','u4')
+               THEN ARRAY['u1'] ELSE ARRAY['u1','u2','u3','u4','u5'] END);
+         IF (SELECT coalesce(array_agg(v ORDER BY v),'{}'::uuid[]) FROM unnest(a.dependency_run_ids) v)
+-            IS DISTINCT FROM expected_ids THEN RAISE EXCEPTION 'Dependency DAG differs'; END IF;
++            IS DISTINCT FROM expected_ids THEN RAISE EXCEPTION 'Dependency DAG differs' USING ERRCODE='PPI01'; END IF;
+         IF EXISTS(SELECT 1 FROM spine.inference_stage_results WHERE tenant_id=t AND attempt_id=a.attempt_id
+                   AND result_kind='usable') THEN
+             PERFORM spine.check_fictional_attempt_qualification(a);
+@@ -114,7 +114,7 @@
+                 AND r0.acceptance_id=m.acceptance_id AND r0.run_id=m.run_id AND r0.staging_id=m.staging_id
+                 AND r0.settlement_id=m.settlement_id AND f.settlement_id=m.settlement_id
+                 AND x.output->>'abstained'='true' AND x.output->>'cause'=r0.nonpositive_cause) THEN
+-            RAISE EXCEPTION 'Dependency absence lacks its immutable terminal projection';
++            RAISE EXCEPTION 'Dependency absence lacks its immutable terminal projection' USING ERRCODE='PPI01';
+         END IF;
+     END LOOP;
+ END $$;

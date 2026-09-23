@@ -1,0 +1,10 @@
+{
+  "scope": "Static AST, inventory and declared-file hash checks only; no target imports or test execution.",
+  "reference_occurrences": 9,
+  "whole_modules": 2,
+  "test_methods": 13,
+  "schema_inputs": 0,
+  "declared_runtime_dependencies": "stdlib only; runtime qualification is pending",
+  "wire_limit_chars": 4096,
+  "unchanged_existing_sources": true
+}

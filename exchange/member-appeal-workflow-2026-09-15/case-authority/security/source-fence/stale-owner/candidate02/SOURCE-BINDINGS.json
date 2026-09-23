@@ -1,0 +1,193 @@
+{
+  "scope": "T0/off-cliff source-only stale opening owner candidate; no target import/runtime",
+  "selected_candidate": "candidate02",
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/beat-log-privacy/candidate01/worker.py",
+      "bytes": 105034,
+      "sha256": "beda7be141ff45382ef186eded6e167310222f000a0c683604baac1484f7bd88"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/escalation.py",
+      "bytes": 21085,
+      "sha256": "079cad9b3e0759412380d03f6e3bf98ba8248135b562c012cab4501123869855"
+    },
+    {
+      "path": "packages/spine/escalation.py",
+      "bytes": 18368,
+      "sha256": "0295b010df2aaa0a0f213b7f8134822e6447ed10ab15bf45633ee5f3078c3361"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/schema/source_fence.prospective.sql",
+      "bytes": 7056,
+      "sha256": "8b565bed2207f95f6d17b6e2c9e2e141a367eccbbf6d40a30d623dfe323835e5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+      "bytes": 22411,
+      "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/ENTRY-FINDING.md",
+      "bytes": 6197,
+      "sha256": "7125da2d25091b1a4089fd6f4214afd85e9babd003a76534d63e614039e498af"
+    },
+    {
+      "path": "packages/spine/reasons.py",
+      "bytes": 5974,
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+    },
+    {
+      "path": "packages/spine/paging.py",
+      "bytes": 16517,
+      "sha256": "2d9a62d09f6bd40030e97d0fb4cc2bb9a4e3f5f4acd3793bcbb2ce7e331f32b6"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "bytes": 177967,
+      "sha256": "bf25e61fff33a614443d194f0e06a13506a3f69133b2df0de255e21e0b2183fe"
+    },
+    {
+      "path": "packages/spine/tests/test_paging.py",
+      "bytes": 18185,
+      "sha256": "07085866fe04e40cf3cbbe8dfdabde4597d1d053cdb2a94f8860af33037c8693"
+    },
+    {
+      "path": "packages/spine/tests/test_console_dispatch.py",
+      "bytes": 54631,
+      "sha256": "7e59d8b36bb051275091e4b8cf79901b64327a00f74cd7e658c71b41d857b5ba"
+    },
+    {
+      "path": "packages/spine/tests/test_stale_clock.py",
+      "bytes": 25513,
+      "sha256": "fc55af72169ffcfec231d5e7585561bc9bca7fb5dbf3226352bbe6410ec53778"
+    },
+    {
+      "path": "packages/spine/worker.py",
+      "bytes": 90435,
+      "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate01/escalation.py",
+      "bytes": 19911,
+      "sha256": "0e28bbd9d69ec0113cf4dd7fc9500f308f0f2820f17965624773dc72a5b29c07"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate01/worker.py",
+      "bytes": 105094,
+      "sha256": "4bb9ba838d92970b3f99d71257243ce2d6612ca8aec2e7717f1816dcab3da0b9"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate01/escalation.py.patch",
+      "bytes": 13581,
+      "sha256": "23970870a42d8d417f0313e5a2691555283823d4cf902a9f1983e79629bea8f0"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate01/worker.py.patch",
+      "bytes": 861,
+      "sha256": "9d3884490670f68a00685e7d46ab027b03bf9c2bdfb4ef5d2a44e6d8844822da"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/escalation.py",
+      "bytes": 22628,
+      "sha256": "04f0096949ea10488fd3c6a75ae8002d87aaa90687a3fe35a8389e35df1cc2ba"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/worker.py",
+      "bytes": 105157,
+      "sha256": "be9185efa46eae732504c0d22e6b8023e1a39d1a4cd1de05bcb072b570d686c0"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/escalation.py.patch",
+      "bytes": 13637,
+      "sha256": "b7ee283e20c517370deaad1dc8501d5cc7caa37f1845e9119bac73d8bb6edc9d"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/worker.py.patch",
+      "bytes": 1268,
+      "sha256": "9e8e26b1a8acbec1753714653eda5e41bbdba3290483c43262adefed3280a621"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/README.md",
+      "bytes": 5199,
+      "sha256": "d267a2e96901de13b78c72fa16b91f18fcdbab33f905af1c6fd4c77e7646e84b"
+    }
+  ],
+  "selected_modules": {
+    "packages.spine.escalation": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/escalation.py",
+    "packages.spine.worker": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/stale-owner/candidate02/worker.py",
+    "packages.spine.tenancy": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+    "appeal_security_fence": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+    "packages.spine.reasons": "packages/spine/reasons.py"
+  },
+  "static_checks": {
+    "AST_parse_only": true,
+    "exact_patches": true,
+    "execute_call_ASTs_unchanged": true,
+    "sweep_and_open_normalized_AST_unchanged": true,
+    "worker_beat_normalized_AST_unchanged": true,
+    "canonical_and_v3_opening_functions_byte_identical": [
+      "_clock_minutes",
+      "sweep_stale",
+      "_open"
+    ],
+    "byte_identical_escalation_functions": [
+      "_clock_minutes",
+      "lock_stale_resolution",
+      "resolve_stale_task",
+      "read_stale_tasks"
+    ],
+    "byte_identical_worker_functions": [
+      "_stop_requested",
+      "_connect",
+      "_pending_cards",
+      "_recover_sealed_strand",
+      "_require_draft_database",
+      "_recover_sealed_strand_owned",
+      "_understand",
+      "_expire",
+      "_arm_approved",
+      "_pending_items",
+      "_dispatch",
+      "_ratified_claims",
+      "_route_ratified_owned",
+      "_route_ratified",
+      "_unanchored_cards",
+      "_seal",
+      "_mark_beat",
+      "_sweep",
+      "durable_health",
+      "_taxonomy_release_in_force",
+      "understanding_gaps",
+      "_ingredients",
+      "assemble_understanding",
+      "_beat_log_string_keys",
+      "_beat_log_projection",
+      "_log_beat",
+      "run_forever",
+      "_install_signal_handlers",
+      "main"
+    ]
+  },
+  "qualification": {
+    "target_imports": false,
+    "tests_executed": false,
+    "SQL_executed": false,
+    "independent_review": false,
+    "whole_worker_import_closure": false,
+    "production_or_landing": false
+  },
+  "preservation": "candidate01 unfrozen canonical-parent draft retained; candidate02 retains exact v3 human resolution functions; ENTRY-FINDING unchanged"
+}

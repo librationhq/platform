@@ -1,0 +1,28 @@
+--- packages/spine/api/app.py
++++ exchange/intake-api-source-owner-2026-09-19/app.py
+@@ -27,6 +27,9 @@
+ from fastapi.responses import FileResponse, HTMLResponse
+ from fastapi.staticfiles import StaticFiles
+ from pydantic import BaseModel, ConfigDict, Field
++
++from appeal_security_fence import enter_source_write
++from packages.spine.api.db import tenant_connection
+ 
+ from packages.spine.console.queue import (
+     EvidenceRow, QueuePage, read_evidence, read_queue)
+@@ -463,10 +466,11 @@
+ @app.post("/api/reports", response_model=ReportOut)
+ def create_report(body: ReportIn) -> ReportOut:
+     tenant_id = os.environ["SPINE_TENANT_ID"]
+-    with _conn() as conn:
+-        with conn.cursor() as cur:
+-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+-                        (tenant_id,))
++    with tenant_connection(tenant_id) as conn:
++        # Own and fence this legacy admission unit before the damper's
++        # channel lock, drain, content-key or source work. The existing
++        # source-write mode is shared KEY SHARE, not security admission.
++        enter_source_write(conn, tenant_id=tenant_id)
+         out = submit_report(
+             conn, tenant_id=tenant_id,
+             source_channel=MEMBER_WEB_CHANNEL,

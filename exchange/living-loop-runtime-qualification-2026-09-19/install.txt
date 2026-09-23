@@ -1,0 +1,20 @@
+Looking in links: /private/tmp/libration-living-loop-runtime-a616srbn/wheels
+Processing ./wheels/annotated_doc-0.0.5-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 1))
+Processing ./wheels/annotated_types-0.8.0-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 2))
+Processing ./wheels/anyio-4.15.1-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 3))
+Processing ./wheels/certifi-2026.7.22-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 4))
+Processing ./wheels/fastapi-0.141.1-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 5))
+Processing ./wheels/h11-0.16.0-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 6))
+Processing ./wheels/httpcore-1.0.9-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 7))
+Processing ./wheels/httpx-0.28.1-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 8))
+Processing ./wheels/idna-3.19-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 9))
+Processing ./wheels/psycopg-3.3.4-py3-none-any.whl (from psycopg[binary]==3.3.4->-r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 10))
+Processing ./wheels/psycopg_binary-3.3.4-cp312-cp312-macosx_11_0_arm64.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 11))
+Processing ./wheels/pydantic-2.13.5-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 12))
+Processing ./wheels/pydantic_core-2.46.5-cp312-cp312-macosx_11_0_arm64.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 13))
+Processing ./wheels/starlette-1.6.0-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 14))
+Processing ./wheels/typing_extensions-4.16.0-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 15))
+Processing ./wheels/typing_inspection-0.4.4-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt (line 16))
+Installing collected packages: typing-inspection, typing-extensions, starlette, pydantic-core, pydantic, psycopg-binary, psycopg, idna, httpx, httpcore, h11, fastapi, certifi, anyio, annotated-types, annotated-doc
+
+Successfully installed annotated-doc-0.0.5 annotated-types-0.8.0 anyio-4.15.1 certifi-2026.7.22 fastapi-0.141.1 h11-0.16.0 httpcore-1.0.9 httpx-0.28.1 idna-3.19 psycopg-3.3.4 psycopg-binary-3.3.4 pydantic-2.13.5 pydantic-core-2.46.5 starlette-1.6.0 typing-extensions-4.16.0 typing-inspection-0.4.4

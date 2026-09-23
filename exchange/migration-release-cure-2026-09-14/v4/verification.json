@@ -1,0 +1,19 @@
+{
+  "fixture_identical": true,
+  "old_schema_survives": true,
+  "new_schema_survives": false,
+  "cleanup_exit_codes": [
+    0,
+    0
+  ],
+  "files": {
+    "../v3/root-review-unicode-control.py": "0a96e1da2c5072b25735b232d680cfca8f68b815b68b3fd86e8166f9da02b64a",
+    "../v3/root-review-unicode-control-tests.txt": "fa6662e7c202dd655883425347a91bc2283c811a94b51382212420b2a5adc564",
+    "../v3/root-review-unicode-control-results.json": "a8919477955fecb3d7181615c060cc555cf8bf5f1e2cb0a3e5b5b2e3e94f6dc8",
+    "encoded-control-tests.txt": "a994c698546676b3b408c8f3a8e69e67e338e7a6328553ca50ca19c179e83bb7",
+    "encoded-control-results.json": "24d2b0a178a85d3aab1f7b9be06cd188066d03c43cf2ab79f491dfb1fd35d713",
+    "lexical-verification.json": "040c857a0df61bff7375e5cdd7cbb8d5a5f3bcacdfbc4b1211de814262a78f11",
+    "candidate.patch": "7debc12a2f8bb19a4ea430fbfc84b4a750ee78b1c66e0b2902986caed4a9ff65",
+    "v3-to-v4.patch": "387a8cfd2c1be8e88203bcb1eef7b943b457f21e260bfe6a07fbbe90ab2407ce"
+  }
+}

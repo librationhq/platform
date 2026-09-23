@@ -1,0 +1,11 @@
+test_exit_owner_guard_refusal_rolls_back_page_and_event_then_recovers (original_dispatch_refusal_probes.IndependentDispatch.test_exit_owner_guard_refusal_rolls_back_page_and_event_then_recovers) ... ok
+test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal (original_dispatch_refusal_probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_already_acked_page_refusal) ... ok
+test_expired_waiter_is_reauthenticated_before_other_assignee_refusal (original_dispatch_refusal_probes.IndependentDispatch.test_expired_waiter_is_reauthenticated_before_other_assignee_refusal) ... ok
+test_active_cookie_with_seat_disabled_while_target_waits_receives_401 (probes.NeighboringRefusals.test_active_cookie_with_seat_disabled_while_target_waits_receives_401) ... ok
+test_deleted_page_wait_rechecks_expiry_before_flat_404 (probes.NeighboringRefusals.test_deleted_page_wait_rechecks_expiry_before_flat_404) ... ok
+test_unknown_deferred_failure_rolls_back_and_next_assignment_commits (packages.spine.tests.test_dispatch_transactions.DispatchTransactions.test_unknown_deferred_failure_rolls_back_and_next_assignment_commits) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 46.200s
+
+OK

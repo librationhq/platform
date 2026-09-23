@@ -1,0 +1,18 @@
+{
+  "executed": 7,
+  "unique_ids": 7,
+  "counts_by_class": {
+    "CorrectionDependency": 1,
+    "NoticeLocks": 4,
+    "ReviewLocks": 2
+  },
+  "fixture_events": [
+    "start",
+    "stop",
+    "start",
+    "stop",
+    "start"
+  ],
+  "fixture_left_active": true,
+  "result": "FAILED"
+}

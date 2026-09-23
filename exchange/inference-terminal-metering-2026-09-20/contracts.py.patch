@@ -1,0 +1,13 @@
+--- packages/spine/understand/contracts.py
++++ exchange/inference-terminal-metering-2026-09-20/candidate01/contracts.py
+@@ -131,7 +131,9 @@
+                    # abandoned the wait. Not the wire's failure and not
+                    # a step budget — the card's own law. Never feeds
+                    # the breaker.
+-                   "card_deadline"]
++                   "card_deadline",
++                   # Q5: runner-only, independently unavailable qualification.
++                   "qualification_unavailable"]
+     detail: str | None = None
+     #: **A MACHINE TOKEN THAT REACHES THE ROW.** `detail` is in
+     #: `runs._PROSE_FIELDS` and is WITHHELD before the INSERT — rightly,

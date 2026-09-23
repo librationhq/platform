@@ -1,0 +1,71 @@
+{
+  "return_code": null,
+  "escaped_exception": "RuntimeError: Injected during final drift collection",
+  "record": null,
+  "subject": "predecessor",
+  "injected": "RuntimeError",
+  "fake_operations": {
+    "present": true,
+    "inspected": false,
+    "removed": false,
+    "calls": [
+      [
+        "docker",
+        "ps",
+        "-a",
+        "--format",
+        "{{.Names}}"
+      ],
+      [
+        "docker",
+        "image",
+        "inspect",
+        "fake-image",
+        "--format",
+        "{{.Id}}"
+      ],
+      [
+        "docker",
+        "run",
+        "-d",
+        "--pull=never",
+        "--name",
+        "spine-member-native-pg-4330",
+        "--label",
+        "libration.candidate=member-native-fictional-fixed-label",
+        "--memory=1g",
+        "--cpus=2",
+        "--pids-limit=256",
+        "-e",
+        "POSTGRES_PASSWORD=test",
+        "-p",
+        "127.0.0.1:9831:5432",
+        "fake-image"
+      ],
+      [
+        "docker",
+        "exec",
+        "spine-member-native-pg-4330",
+        "pg_isready",
+        "-h",
+        "127.0.0.1",
+        "-U",
+        "postgres"
+      ]
+    ],
+    "hash_calls": [
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-native-rehearsal-2026-09-15/baseline01/RuntimeError/first",
+      "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-record-native-rehearsal-2026-09-15/baseline01/RuntimeError/second"
+    ],
+    "process_group_calls": [
+      [
+        424242,
+        15
+      ]
+    ]
+  },
+  "captured_stdout": "",
+  "actual_subprocesses": 0,
+  "actual_sockets": 0,
+  "actual_containers": 0
+}

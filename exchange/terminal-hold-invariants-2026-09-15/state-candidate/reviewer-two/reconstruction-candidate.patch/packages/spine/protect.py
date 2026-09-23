@@ -1,0 +1,240 @@
+"""THE DISCHARGE LAW'S ONE ACT — a named human rules that a notification
+is no longer owed (D-059; ARCHITECTURE §5.9's
+`protect.obligation_discharged{audience_ref, reason, ratified_by}`).
+
+**WHAT THIS ENDS, MEASURED BEFORE IT WAS CURED.** `spine.audiences` has
+carried `status` / `discharge_reason` / `discharged_by` and the
+`discharge_is_sealed` CHECK since 0003, and `protect.obligation_discharged`
+has sat in 0002's closed table just as long. NOTHING EVER WROTE EITHER —
+`notify/draft.py` and `notify/confession.py` INSERT the audience row at its
+`unserved` default and ~~no writer in this platform's history has moved that
+column since~~ **no SUCCESSFUL writer in this platform's history has moved
+that column since (narrowed 2026-08-30 on the door's F12; old words kept
+because the difference is the whole discipline).** There IS one writer and
+it is a NEGATIVE witness: `db/apply_harness.py` INSERTs an audience row at
+`status='discharged'` with `expect_fail=True, named="discharge_is_sealed"`,
+proving the CHECK refuses a seal with no reason and no name. It never
+succeeds, which is the point of it. So `obligations_met`, one of the four
+clauses of `terminals_unblocked`, was FALSE forever for every card that ever
+drafted a notice, and `store/fold.py` said so in its own words: the literal
+*"has NO PRODUCER anywhere — seating it here would assert law over a payload
+shape nobody has specified. The pin's second tooth catches its writer the
+day one is wired."* This is that writer, and the shape is not invented here:
+ARCHITECTURE §5.9 states it, twice, field for field.
+
+**THE TWO WAYS AN OBLIGATION ENDS ARE NOT THE SAME FACT.** `Aud.SERVED` is a
+notice that REACHED the audience and ran to its honest lifecycle end —
+`notify/lifecycle.py` performs that half now, on the machine's side of the
+ledger. `Aud.DISCHARGED` is THIS act: a named human ruling the notification
+no longer owed AT ALL, with the reason on the row and their name beside it.
+A served audience must never be re-spelled as a discharged one, and this act
+cannot: the CAS moves only from `unserved`. The reverse matters more —
+without the SERVED half, an operator whose notice genuinely reached people
+would have had to seal a DISCHARGE over it, which is a false record wearing
+a lawful word.
+
+**AND `unserved` ALONE WAS NOT ENOUGH TO KNOW THAT** (added 2026-08-30, the
+door's F1, driven before this predicate existed: `DISCHARGE over a LIVE,
+DISPATCHED notice -> 200`, row sealed `('discharged','we never told
+them',…)` while its notice still stood at `notice_active`). The SERVED half
+above fires only on `_SERVES = {notice_resolved, expired}`, so for the WHOLE
+live window — approved, dispatching, `notice_active`, the wire carrying it,
+people receiving it — the row is still `'unserved'` and a CAS anchored on
+that word alone admits the seal. `status='unserved'` conflates *"nobody was
+ever told"* with *"a notice is standing to them right now"*, and
+ARCHITECTURE §5.9's G-1 draws exactly the line the column does not: *"a
+DISPATCHED audience receives a `corrected` final update telling recipients
+where the matter went; an UN-SERVED audience is discharged only by the
+ratifying human's per-audience seal."* The seal this module writes is
+PERMANENT and IMMUTABLE, so the wrong one cannot be taken back. The CAS
+therefore carries a second predicate — no notice on this slot in
+`NOTICE_IN_FLIGHT` — and the refusal names the honest act instead: RESOLVE
+the notice, whose ending serves this audience through `notify/lifecycle.py`'s
+`_serve` write and clears clause 2 and clause 3 in one act.
+
+**WHY ITS OWN MODULE AND NOT `notify/lifecycle.py`** — a witness, not taste.
+That module's human-act literals are DERIVED from its `_ACTS` table
+(`test_human_act_actor.py::_LIFECYCLE_LITERALS`) precisely so a new human act
+there cannot hide from the census; a door drove that. A discharge is not a
+notice ending and has no `_ACTS` row, so seating it there would mean
+hand-listing beside a derived tuple — re-opening the exact hole that door
+closed. One organ, one act, one classified site, on `escalation.py`'s and
+`paging.py`'s own top-level-module precedent.
+
+**⚑ `audience_ref` CARRIES THE SLOT INDEX, AND THAT IS A DISCLOSED READING,
+NOT A DECISION THIS MODULE GETS TO MAKE.** `spine.audiences`'s whole identity
+is `(tenant_id, card_id, audience_idx)`; the first two are already in the
+event's own envelope columns, so the only thing left for the canon field to
+carry is the slot. It is sealed as a STRING because every other `_ref` in
+this vocabulary is one (`member_ref`, `owner_ref`, `entity_ref`,
+`actor_ref`), so a reader that treats refs uniformly is not surprised by this
+one. **THE DAY AN AUDIENCE GAINS A NAME, THIS FIELD CARRIES IT** and no
+reader needs a new key. Whether that is what the founder meant by
+`audience_ref` is HIS question and it is on the sheet, not settled here.
+"""
+from __future__ import annotations
+
+import json
+
+from packages.spine.reasons import has_visible_character
+from packages.spine.statespec.model import NOTICE_IN_FLIGHT
+from packages.spine.tenancy import assert_session_tenant
+
+#: **DERIVED FROM THE STATESPEC, NEVER RESTATED** — `console/holds.py`'s own
+#: rule, applied at the store: `terminals_unblocked` asks
+#: `n.state in NOTICE_IN_FLIGHT`, and this refusal has to mean exactly what
+#: that clause means or the screen and the store disagree about the same
+#: card. A hand-copied list of states is how a widened axis quietly stops
+#: refusing.
+_IN_FLIGHT = sorted(n.value for n in NOTICE_IN_FLIGHT)
+
+
+def discharge_audience(conn, *, tenant_id: str, card_id: str,
+                       audience_idx: int, actor_ref: str,
+                       reason: str, with_record: bool = False) -> dict:
+    """`protect.obligation_discharged` — the per-audience seal. Moves ONE
+    audience `unserved → discharged` and stages the literal in the SAME
+    transaction, `triage/release.py`'s shape exactly: the CAS is the
+    authority, and a rowcount of 0 re-reads the row to say WHICH wrong
+    state rather than guessing.
+
+    Raises `LookupError` when no such audience row is readable in this
+    tenant — a distinct fact from a wrong-state refusal, so an acting route
+    can answer the flat 404 the sibling reads use and never leak
+    "exists but wrong state" for an id the seat cannot see. `ValueError`
+    for a blank name, a blank reason, and the CAS's own refusal.
+    """
+    if not has_visible_character(actor_ref):
+        raise ValueError(
+            "a discharge is a HUMAN act and carries the human's name — an "
+            "obligation ended by nobody is the anonymous gravity this "
+            "console refuses")
+    if not has_visible_character(reason):
+        raise ValueError(
+            "a discharge carries its reason — 'why these people are no "
+            "longer owed a notice' is the whole of what this seal records")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            # 0003's `discharge_is_sealed` CHECK demands the reason and the
+            # name land WITH the status; all three move in one statement so
+            # the constraint can never be the thing that discovers a
+            # half-written discharge.
+            #
+            # THE SECOND PREDICATE IS THE LIVE WINDOW (the door's F1). It
+            # rides IN THE CAS rather than in a SELECT above it for the
+            # reason every mover in this package already knows: on an
+            # autocommit connection a check-then-write releases between the
+            # two statements, and here the thing that would slip in is a
+            # notice going live between the look and the seal.
+            cur.execute(
+                "UPDATE spine.audiences AS a SET status = 'discharged', "
+                "discharge_reason = %s, discharged_by = %s "
+                "WHERE a.tenant_id = %s AND a.card_id = %s "
+                "AND a.audience_idx = %s AND a.status = 'unserved' "
+                "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
+                "                WHERE n.tenant_id = a.tenant_id "
+                "                  AND n.card_id = a.card_id "
+                "                  AND n.audience_idx = a.audience_idx "
+                "                  AND n.state = ANY(%s))",
+                (reason.strip(), actor_ref.strip(), tenant_id, card_id,
+                 audience_idx, _IN_FLIGHT))
+            if cur.rowcount != 1:
+                # WHICH of the two predicates refused, asked rather than
+                # guessed — a rowcount of 0 says nothing about why, and an
+                # operator told the wrong reason reaches for the wrong act.
+                cur.execute(
+                    "SELECT a.status, (SELECT array_agg(n.state ORDER BY "
+                    "  n.state) FROM spine.notices n "
+                    "  WHERE n.tenant_id = a.tenant_id "
+                    "    AND n.card_id = a.card_id "
+                    "    AND n.audience_idx = a.audience_idx "
+                    "    AND n.state = ANY(%s)) "
+                    "FROM spine.audiences a WHERE a.tenant_id = %s "
+                    "AND a.card_id = %s AND a.audience_idx = %s",
+                    (_IN_FLIGHT, tenant_id, card_id, audience_idx))
+                row = cur.fetchone()
+                if row is None:
+                    raise LookupError(
+                        f"no audience {audience_idx} is readable for card "
+                        f"{card_id!r} in this campus")
+                status, live = row
+                if live:
+                    raise ValueError(
+                        f"audience {audience_idx} has a notice in flight "
+                        f"({', '.join(live)}) — a discharge is the record "
+                        "that this campus never told these people and never "
+                        "will, and a notice is standing to them right now. "
+                        "RESOLVE THE NOTICE instead: its honest ending "
+                        "serves this audience and clears both holds in one "
+                        "act (§5.9's G-1 — a DISPATCHED audience receives a "
+                        "corrected final update; only an UN-SERVED one is "
+                        "discharged)")
+                if status != "unserved":
+                    raise ValueError(
+                        f"audience {audience_idx} is already {status!r} — a "
+                        "discharge ends an obligation that is still OWED, "
+                        "and an audience a notice already served is not "
+                        "re-spelled as one a human excused (§5.9's two "
+                        "endings are two different facts)")
+                # NEITHER PREDICATE HOLDS NOW, WHICH MEANS THE CARD MOVED
+                # UNDER THIS ACT: the only way here is a notice leaving
+                # flight between the write and this re-read WITHOUT serving
+                # its audience — `withdraw_from_approved_notice`'s
+                # approved → withdrawn edge, ~~the one in-flight exit that
+                # is not one of `_SERVES`~~ **ONE OF TWO SUCH EXITS
+                # (corrected 2026-08-30, the micro-door's N1; the old words
+                # stay struck because an inventory that missed a second
+                # site is the very defect the round containing it had just
+                # cured elsewhere).**
+                #
+                # **THE EDGE SET, MEASURED** — every production writer of
+                # `spine.notices.state` is `compose.py` (→ approved),
+                # `send.py` (→ dispatching, → notice_active),
+                # `lifecycle.py`'s five `_ACTS` and
+                # `notify/reassess.py`'s CAS. The first two only ENTER
+                # flight or move within it; `withdraw` and `reject` leave
+                # draft/pending_approval, which is never in it. **FOUR
+                # edges leave `NOTICE_IN_FLIGHT`, and TWO of them serve:**
+                # `resolve` → notice_resolved and `expire` → expired, both
+                # from `notice_active`, both in `_SERVES`. The two that do
+                # not are this one and
+                # `notify/reassess.py::reassess_notice`'s
+                # approved → pending_approval — `approved` is in
+                # `NOTICE_IN_FLIGHT`, `pending_approval` is in neither it
+                # nor `_SERVES`. **That second edge has NO PRODUCTION
+                # CALLER today** — `lifecycle.py`'s `_ACTS` says the same
+                # of it in its own words, and every non-test reference in
+                # this tree is prose — so no route reaches it; it is live
+                # code all the same, and the day one is wired it arrives
+                # HERE with no new line needed. The refusal below is TRUE
+                # of both: it names a notice leaving flight, not a
+                # particular way of leaving. Say that rather than invent a
+                # state.
+                raise ValueError(
+                    f"audience {audience_idx} moved while this discharge "
+                    "was being written — its notice left flight in the same "
+                    "moment. Read what still holds this card open and act "
+                    "on what it says now")
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES "
+                "(%s, %s, 'protect.obligation_discharged', %s) "
+                "RETURNING staging_id,tenant_id,card_id,literal,payload,created_at",
+                (tenant_id, card_id, json.dumps({
+                    # ARCHITECTURE §5.9's three fields, spelled as it
+                    # spells them. `_actor` is 0002's ratified vocabulary
+                    # ('human' | 'ai_run' | 'system_job') and is the fifth
+                    # word `triage/release.py` learned the hard way — the
+                    # fold quarantines anything else, silently, forever.
+                    "audience_ref": str(audience_idx),
+                    "reason": reason.strip(),
+                    "ratified_by": actor_ref.strip(),
+                    "_actor": {"type": "human", "ref": actor_ref.strip()}})))
+            record = cur.fetchone()
+    out = {"card_id": str(card_id), "audience_idx": audience_idx,
+            "status": "discharged", "discharged_by": actor_ref.strip()}
+
+    if with_record:
+        out["_record"] = record
+    return out

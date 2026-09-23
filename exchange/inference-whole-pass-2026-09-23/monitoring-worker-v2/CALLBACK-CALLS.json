@@ -1,0 +1,174 @@
+{
+  "scope": "Static direct AST call inventory; indirect parameters resolved in CALLBACK-GRAPH.md; no execution",
+  "functions": [
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/selective_monitor.py",
+      "function": "_match",
+      "function_AST_sha256": "178a8d04edd03dd12e64518bb3adf9e8554fef7de629dc0b76179b0f7e0cc27b",
+      "calls": [
+        "id",
+        "index.get"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/selective_monitor.py",
+      "function": "_error",
+      "function_AST_sha256": "dafde1da075b86cd3ff93336d0919b52c557982bba5d529c2bba4b4bf67b69c2",
+      "calls": [
+        "errors.append",
+        "len",
+        "type"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/selective_monitor.py",
+      "function": "_frame",
+      "function_AST_sha256": "8c5ecf7ffdcfc917c3aa408c2d3e27138189dbf9c1df79a28c3189aa2b4291d9",
+      "calls": [
+        "RuntimeError"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/selective_monitor.py",
+      "function": "_count",
+      "function_AST_sha256": "71eacc2d013ce6d4d530b455b608b401f9f79f2be01b6afd25f58b8b4155a82d",
+      "calls": [
+        "counts.get"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/selective_monitor.py",
+      "function": "_emit",
+      "function_AST_sha256": "37ae1fa99211bc910b5e8fdfa771c1185bb26c2879cb5e522f3b6440f9599f90",
+      "calls": [
+        "fixture",
+        "self._count",
+        "self._frame",
+        "self._match",
+        "self.diagnostic",
+        "self.outer_guard"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/selective_monitor.py",
+      "function": "_start",
+      "function_AST_sha256": "4cfb8c30aa8a50db4861ebe6ce55c871b4b615167e41bf77da630a954150b92f",
+      "calls": [
+        "self._emit",
+        "self._error",
+        "sys._getframe"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/selective_monitor.py",
+      "function": "_return",
+      "function_AST_sha256": "6f78e61c0b760155862add5b90cfcd4d2d647382af6796bd74c23ca652743ef8",
+      "calls": [
+        "self._emit",
+        "self._error",
+        "sys._getframe"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/selective_monitor.py",
+      "function": "_unwind",
+      "function_AST_sha256": "8a8a28a420a4881ae5f0cd9b1982a18eedf50ae0c811143f182a91e480748066",
+      "calls": [
+        "self._emit",
+        "self._error",
+        "self._match",
+        "sys._getframe"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/selective_monitor.py",
+      "function": "_raise",
+      "function_AST_sha256": "5245f713135f630f9ee0c4bbebe44493eb9377c1c67401d6b9a1cd481956cdea",
+      "calls": [
+        "self._count",
+        "self._error",
+        "self._frame",
+        "self.fault_observer",
+        "sys._getframe",
+        "type"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/test_worker.py",
+      "function": "trace_fault",
+      "function_AST_sha256": "185ccefb11a92b9585135af746d6ec6c0b838f67e34707b23d19bc3405d29e0c",
+      "calls": [
+        "getattr",
+        "record['sql_faults'].append",
+        "str"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/test_worker.py",
+      "function": "observe",
+      "function_AST_sha256": "de4f5728bec9fad4ecc68fd40f94237defe92dbd725248ffda8734a44c55cd77",
+      "calls": [
+        "AssertionError",
+        "dict",
+        "forbidden_ids.get",
+        "frame.f_locals.get",
+        "hook",
+        "id",
+        "isinstance",
+        "record['final'].append",
+        "record['forbidden'].append",
+        "record['landed'].append",
+        "record['landing_done'].set",
+        "record['pipeline'].append",
+        "record['receipts'].append",
+        "record['start'].append",
+        "record['walk'].append",
+        "time.monotonic"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/test_worker.py",
+      "function": "inspect_tail",
+      "function_AST_sha256": "f9af110114241e483b2429bd9048c39bcaf14e0bffbcfc33c909f7825e6d69f3",
+      "calls": [
+        "held.is_set",
+        "held.set",
+        "isinstance",
+        "release.wait",
+        "scheduled.append"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/run_db.py",
+      "function": "call_guard",
+      "function_AST_sha256": "20c9e9241159c26a49aa4ed812b57b99583cbb2902917e60f50c1c03ae07caeb",
+      "calls": [
+        "RuntimeError",
+        "forbidden_ids.get",
+        "id",
+        "record['forbidden_calls'].append"
+      ]
+    },
+    {
+      "module_path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/run_db.py",
+      "function": "diagnostic_guard",
+      "function_AST_sha256": "76b3f6501bd47451042d8631d71d0a9b558edd5a2e55786b13f76397bd8bb0bf",
+      "calls": [
+        "all",
+        "diagnostic_ids.get",
+        "forbidden_guard",
+        "id",
+        "len",
+        "list",
+        "local.get",
+        "record['diagnostic_errors'].append",
+        "record['worker_path_diagnostic'].append",
+        "threading.get_ident",
+        "time.monotonic",
+        "time.thread_time",
+        "type",
+        "value.get"
+      ]
+    }
+  ]
+}

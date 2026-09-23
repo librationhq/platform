@@ -1,0 +1,39 @@
+{
+  "run": 1,
+  "success": false,
+  "selected": [
+    "packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend"
+  ],
+  "failures": [
+    [
+      "packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend (act='audience_discharge')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py\", line 72, in test_prepare_is_read_only_and_final_records_exact_result\n    review=self._review(path)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py\", line 36, in _review\n    self.assertEqual(response.status_code,200,response.text)\nAssertionError: 409 != 200 : {\"detail\":\"This caller does not own an active transaction for the requested tenant.\"}\n"
+    ],
+    [
+      "packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend (act='notice_resolve')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py\", line 72, in test_prepare_is_read_only_and_final_records_exact_result\n    review=self._review(path)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py\", line 36, in _review\n    self.assertEqual(response.status_code,200,response.text)\nAssertionError: 409 != 200 : {\"detail\":\"This caller does not own an active transaction for the requested tenant.\"}\n"
+    ],
+    [
+      "packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend (act='stale_resolve')",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py\", line 72, in test_prepare_is_read_only_and_final_records_exact_result\n    review=self._review(path)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_review.py\", line 36, in _review\n    self.assertEqual(response.status_code,200,response.text)\nAssertionError: 409 != 200 : {\"detail\":\"This caller does not own an active transaction for the requested tenant.\"}\n"
+    ],
+    [
+      "packages.spine.tests.test_holds_transactions.HoldsTransactions.test_all_three_acts_use_one_owned_backend",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_transactions.py\", line 80, in test_all_three_acts_use_one_owned_backend\n    with self._pooled():\n         ^^^^^^^^^^^^^^\n  File \"/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/contextlib.py\", line 144, in __exit__\n    next(self.gen)\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/holds-tenant-unit-2026-09-15/files/packages/spine/tests/test_holds_transactions.py\", line 75, in _pooled\n    self.assertEqual(set(backends), {conn.info.backend_pid})\nAssertionError: Items in the first set but not the second:\n984\n985\n986\nItems in the second set but not the first:\n983\n"
+    ]
+  ],
+  "errors": [],
+  "skips": [],
+  "seconds": 15.645988667034544,
+  "observations": [],
+  "input_count": 283,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4318",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Historical127 fictional component, client pool, no transaction proxy/deployment qualification"
+}

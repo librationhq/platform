@@ -1,0 +1,7 @@
+{"before": {"serials": {"identity": 2, "login": 0}, "pending": {"identity": 2}}, "release": {"released": "identity", "number": 2}}
+{"before": {"serials": {"identity": 2, "login": 1}, "pending": {"login": 1}}, "release": {"released": "login", "number": 1}}
+{"before": {"serials": {"identity": 3, "login": 1}, "pending": {"identity": 3}}, "release": {"released": "identity", "number": 3}}
+{"before": {"serials": {"identity": 4, "login": 1}, "pending": {"identity": 4}}, "release": {"released": "identity", "number": 4}}
+{"before": {"serials": {"identity": 4, "login": 2}, "pending": {"login": 2}}, "release": {"released": "login", "number": 2}}
+{"before": {"serials": {"identity": 4, "login": 3}, "pending": {"login": 3}}, "release": {"released": "login", "number": 3}}
+{"before": {"serials": {"identity": 5, "login": 3}, "pending": {"identity": 5}}, "release": {"released": "identity", "number": 5}}

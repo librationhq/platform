@@ -1,0 +1,52 @@
+{
+  "scope": "Independent whole global-session delta and v2 cure; report-only T0/off-cliff; no full composition qualification",
+  "artifacts": {
+    "prepare.py": "1062c8258145cc32e289db65ad078b1d236dfbfc0c51ceed62e258692a5af1be",
+    "source-verification.json": "46579dc219ed5d9a974808aba24a8d6d90b76cc74c53276939b1523342e14dba",
+    "post-run-verification.json": "ca62f964da6da77ac05147a9d93dcd32f76ce651c3562c60e6c0c5119f10694d",
+    "cumulative-reconstruction.txt": "92563dbcad1a6c6b9e6a7823646f739b1b04de0497ff6991f8e2ff70a47846f0",
+    "narrow-reconstruction.txt": "549f7f0f24e49c7d69834f1da83f971e33395a515e66f7fe4d2a2280dce9d347",
+    "probes/public-refusal.test.tsx": "7aacdd718a4733e8ecba7b094560075171763a43317f2987acdf8f7bc2359480",
+    "probes/public-states.test.tsx": "0a2c0c5cd1ff40ae32fc428575d593137f72f4cc9398ff09b04d6c05e650811a",
+    "probes/independent-global-races.test.tsx": "2afcca2499d0c399cde491957bd8737b5e689edc2e02decec9d2a94f988eb295",
+    "exact-prior-probes.txt": "67a7dc1143cb2c01c558c38e65c6bb07c4a61dd0484d0e8b8b291ea349e1e4d4",
+    "exact-prior-probes-on-v1.txt": "4e2263459f1589ce6ba85183a58645addc667f9b3b1570ea74a78c067fe255dc",
+    "selected-global-tests.txt": "cac5aa82c43d93afddb941d425cfc224a62db68cc71d94f6ac2a652e2c15b6e1",
+    "independent-global-races.txt": "12165c5a31d3c5556c4a3dc6d1aff16df9182e34869c376d92dc708363f2ba1d",
+    "strict-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "route-signatures.json": "e2005f7cf91e265c65f34a4f32d30e10915e5c2ff026fd50a9f86facb1ebfc6c",
+    "vitest.config.mjs": "24dfa37e0201d0dc5b57bbe60d9c0d03cfc06785e72a58203d1c758fa7c6306b",
+    "negative-vitest.config.mjs": "c42f6708bb3af698f385298677239bf4142f418a97b3072680fc9d374c1ab512",
+    "candidate/web/tsconfig.json": "10870a5ca48ed4e0ab220005b13c8e2488a42019da47abcd3a368a149aa65768",
+    "candidate/web/src/reviewer-two-assets.d.ts": "32766b3c4a5e69e074940d11d5c49a25c4b23062170fd95ee1b99f74cb86e6f6",
+    "independent-review.md": "56044a807acbea6d78dcfa6daab88aba95b7be816c4093ff51c89d4e751ac38c"
+  },
+  "results": {
+    "exact_prior_on_v2": {
+      "passed": 8,
+      "failed": 0,
+      "exit": 0
+    },
+    "exact_prior_on_v1": {
+      "passed": 1,
+      "failed": 7,
+      "exit": 1
+    },
+    "selected_maintained": {
+      "passed": 72,
+      "exit": 0
+    },
+    "new_independent": {
+      "passed": 5,
+      "exit": 0
+    },
+    "strict_typescript": {
+      "exit": 0,
+      "diagnostics": 0
+    }
+  },
+  "runtime": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+  "test_command_prefix": "node web/node_modules/vitest/vitest.mjs run --config exchange/r6-console-session-propagation-2026-09-14/v2/reviewer-two/vitest.config.mjs --configLoader runner",
+  "negative_config": "exchange/r6-console-session-propagation-2026-09-14/v2/reviewer-two/negative-vitest.config.mjs",
+  "typescript_command": "node web/node_modules/typescript/bin/tsc -p exchange/r6-console-session-propagation-2026-09-14/v2/reviewer-two/candidate/web/tsconfig.json"
+}

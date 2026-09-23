@@ -1,0 +1,26 @@
+{
+  "subject_manifest_sha256": "0b17c0aa653e831075d33b2b474c9622e7d5134b335077300850a05e4a6cb5e2",
+  "subject_host_sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401",
+  "files": {
+    "REVIEW.md": "a56df56a59fb8b2645a76008d0f60da0b570658fe6974aca62c23e494988e6d6",
+    "SUBJECT.json": "826c408fdf4c179fbee1fc7b48f54018c76cbbd5046bb591f284a2f6adc72e6b",
+    "SOURCE-COMPARISON.json": "189aa3fb9a0054b3e63f506c5facea9ba8690e035584a438e8df5beb6ba1b77b",
+    "CAPTURED-CURE.diff": "ccdb83e46f2d3ea2ac048681ead6e71a5c2ef97364609b772b1485bf0e4d1ef6",
+    "PROBE-CORRECTION.diff": "0a48f73efcfb417159d5f845eed13c39a6651e6be8011ca2ea91ef579a008065",
+    "PROBE-CORRECTION.json": "ac2e29f47d8fe418fce94bf8aef0cacb4feec1c22f8678624d03e6cc1d43f080",
+    "run.py": "07174dfbd51b4005ee84f440ceb1d58e48df7e1ada352406b217102883f62b04",
+    "web/src/ReviewerRecordHost.test.tsx": "58376d31354ca38e06459770afb93d57fffb271d16e4b1ec4e5f6935b38ff1be",
+    "web/reviewer.config.mts": "a9409810246b0f170b6db8f97d7659cf39c4c98990de59624e6f00bd2c62d65f",
+    "frozen01/results.json": "9c30c726cb81c5fe9f2361ed43b744f8780a2305fc0d6217c660063230b68d52",
+    "frozen01/vitest.json": "3852d17d33c64e69e54f602f538e25660b5cf3ae89e38ad13bf97d14d41484b8",
+    "probes01/results.json": "2e4e6f05c0d8e53b4afbaae01550233875d00e1640a4486d16053fca8bfc60b9",
+    "probes01/vitest.json": "4d4a49f045dd83325cf98f54bc79778b7f6435cf5f3e0703a64bb432f0e56603",
+    "probes01/ReviewerRecordHost.test.tsx": "763cb619b730154b6edd9277c072917263740a8cb2b3ff6562040d2816b6ec94",
+    "probes02/results.json": "e88a6dfff53b3c78f67e5e3709ecd2e53b219e09fd92f3c64f63701467713ade",
+    "probes02/vitest.json": "4b492459d36f69291fcef03a789f3d91af5006b1c4d92a9c51d9c075a941c2e2"
+  },
+  "verdict": "APPROVED FOR BOUNDED PREPARATION",
+  "open_host_findings": [],
+  "prior_contribution": "Authored unchanged read adapter and earlier backend/HTTP preparation, not this host or body.",
+  "scope": "Finite source and TypeScript/jsdom with fictional fetch; no API/native/full platform or landing qualification."
+}

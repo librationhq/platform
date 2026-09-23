@@ -1,0 +1,47 @@
+{
+  "format": "living-loop-owned-listener-preparation-v2",
+  "status": "T0 off-cliff preparation; not executed.",
+  "predecessor_preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/PREPARATION.json",
+    "bytes": 9798,
+    "sha256": "a87f030848e77415b8f96f69179219c896bd863652bf7b2820297124c6328ecd"
+  },
+  "predecessor_test": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop.py",
+    "bytes": 127122,
+    "sha256": "d7534bd8d5400795ee8514f77ef18c8d4977d351e1600e7e1eaf71bd952e9281"
+  },
+  "test_module": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop_v2.py",
+    "bytes": 127561,
+    "sha256": "8a6ebbfc64db6b8373e0ce752db1bad923a3e29a5d91e79924cea8196085f687"
+  },
+  "publisher_override": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/fold.py",
+    "bytes": 32808,
+    "sha256": "21c59e7467230273aaad0cd31fd1c734b3ac0312fa1ea733b622b924a235675e"
+  },
+  "publisher_outcome_review": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-candidate01/OUTCOME-REVIEW.md",
+    "bytes": 6361,
+    "sha256": "5a5c016c0d604a3ce8efc373cfc08e6c66c5f9646f71080fcd2c7d7286c7dedd"
+  },
+  "receipt_outcome_review": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-rehearsal-v2/OUTCOME-REVIEW.md",
+    "bytes": 3783,
+    "sha256": "3a4d0971c650e315bfd5254254c2282dee3772cac99a020db6a20b3bbbd5a532"
+  },
+  "delta": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/listener-observation-v2.patch",
+    "bytes": 1703,
+    "sha256": "5b4b34e0d0830823d6451b9c11a13d4b2c6c6e461befc5c7dac62b9c5049de87"
+  },
+  "preservation": {
+    "exact_complete_test_method_ASTs": 18,
+    "all_predecessor_test_methods_identical": true
+  },
+  "configuration_delta": "configure(database_dsn, register_provider=callable) is required. The fake provider passes its actual bound/listening socket to this observer before starting its accept thread. No target callable, transport or assertion is replaced.",
+  "launcher_obligation": "Verify each actual listener is AF_INET/SOCK_STREAM and bound/listening at 127.0.0.1 on a positive ephemeral port distinct from DB9856. Track these exact endpoints, including after intentional close, for the finite child lifetime. Deny unregistered connects, external DNS, subprocess, non-loopback bind and UDP. No broad loopback permission.",
+  "module_delta": "Use predecessor module assembly, replace only packages.spine.store.fold with publisher_override and living_loop_contracts with this test_module. OIDC stays predecessor pending separate paired qualification. Final manifest must bind the actual resolved map and runtime.",
+  "limits": "Predecessor fiction/admin-role/isolated failure seams and all other limits remain. Source review, runtime qualification, launcher readiness and actual execution are still required."
+}

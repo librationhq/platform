@@ -1,0 +1,41 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-v2/candidate/web
+
+ ❯ src/console/QuarantineGeneration.test.tsx (7 tests | 1 failed) 413ms
+   × a stale preparation after a newer read neither becomes final nor takes outside focus 25ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/QuarantineGeneration.test.tsx > a stale preparation after a newer read neither becomes final nor takes outside focus
+AssertionError: expected <p class="refused" …(2)></p> to be <input …(1)></input> // Object.is equality
+
+- Expected
++ Received
+
+- <input
+-   aria-label="Outside draft"
+- />
++ <p
++   class="refused"
++   role="status"
++   tabindex="-1"
++ >
++   The proposal changed. Return to editing and review it again.
++ </p>
+
+ ❯ src/console/QuarantineGeneration.test.tsx:57:33
+     55|  await act(async()=>p.resolve(response(review())))
+     56|  expect(screen.queryByRole('button',{name:'Re-admit this report'})).to…
+     57|  expect(document.activeElement).toBe(outside);expect((outside as HTMLI…
+       |                                 ^
+     58| })
+     59| it('the prospective final description is neutral with zero submitted a…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  04:42:19
+   Duration  1.08s (transform 105ms, setup 0ms, import 181ms, tests 413ms, environment 392ms)
+

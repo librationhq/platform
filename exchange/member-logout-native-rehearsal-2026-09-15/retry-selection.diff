@@ -1,0 +1,30 @@
+--- before-retry/runtime-sources.json
++++ runtime-sources.json
+@@ -1574,6 +1574,10 @@
+       "path": "exchange/member-layout-native-rehearsal-2026-09-15/runtime-sources.json",
+       "sha256": "6af53aefaae62f2d5857af687aec4a78808d1f3b8e7ec5c52f1952f52fb2024d",
+       "origin": "Preserved predecessor layout native manifest; 294 carried input bindings remain identical metadata."
++    },
++    "retry-focus-web:src/MemberReport.tsx": {
++      "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReport.tsx",
++      "sha256": "536b1a9087adad728b65be6bf56ab8b13af85872bcf443971305f4c4d53da2ef"
+     }
+   },
+   "imports": {
+@@ -1827,7 +1831,7 @@
+     "max_static_bytes": 10485760
+   },
+   "web": {
+-    "src/MemberReport.tsx": "logout-focus-web:src/MemberReport.tsx",
++    "src/MemberReport.tsx": "retry-focus-web:src/MemberReport.tsx",
+     "src/memberReporting.ts": "web:src/memberReporting.ts",
+     "src/reportSession.ts": "web:src/reportSession.ts",
+     "src/reportSubmission.ts": "web:src/reportSubmission.ts",
+@@ -1910,5 +1914,6 @@
+       "src/MemberReport.tsx"
+     ],
+     "purpose": "Prepare only the native sign-in -> deliberate sign-out focus/status recheck. No source approval or execution is inferred."
+-  }
++  },
++  "retry_successor": "Only report-screen selection changes to the exact retry-focus successor; two independent source reviews pending, no runtime authorization inferred."
+ }

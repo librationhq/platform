@@ -1,0 +1,37 @@
+{
+  "prepared_at": "2026-09-15T12:58:06.359127+00:00",
+  "runtime_executed_by_this_task": false,
+  "baseline_capture": "baseline01/",
+  "baseline_snapshot": "baseline-source01/source-map.json",
+  "baseline_captures_unchanged": true,
+  "baseline_snapshot_hashes_verified": true,
+  "current_input_entries": 237,
+  "sql_inputs": 133,
+  "changed_files": {
+    "files/packages/spine/intake/receipt_intake.py": "1d9f1c04adabfcc54d98b33a3a1713fcd0decbd8f9f5b84306c2d6415cc8bae6",
+    "files/packages/spine/tests/test_member_report_binding.py": "9fe38d13fd8378ee2f2ede15039966869bf8d5cdc941778e000c9fd4bde3dfc2",
+    "runtime-insert-witness.sql": "1ffb84f14667f67214b7b743a934c406afc06e07bb7f6e94b87b6a14d2afa9e0",
+    "run.py": "bc4865ad7341dfed2b4781e11d53e6f74b7dde8b35863a75beaedee503d9612b",
+    "runtime-sources.json": "d6a300840f315f5c1dde514b84f94518c226f6f41738c633b0fac664b5dc5f44",
+    "cure.diff": "6bc3216951cf1ab26028b01e4217bd9d11ac64fb58e7c48760a5d276383b11e1"
+  },
+  "unchanged_app_sha256": "e1537d40f6e9ce3c529eb2d6a36987379125b4e344f73f4d9bbbefccfc3fedb4",
+  "unchanged_lock_wait_test_sha256": "cfbb0d4034d790aa3f2387b7d84a77d4a5a60a7f7402d2aaa6bf2aed206fec92",
+  "source_only_ast_passed": true,
+  "selected_tests_unchanged": [
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_another_member_cannot_replay_or_discover_prior_receipt",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_body_cannot_supply_tier_member_scope_or_provenance",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_cookie_changed_after_context_cannot_relabel_earlier_intent",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_cookie_resolution_is_inside_acceptance_transaction",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_expired_session_is_refused_at_report_acceptance",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_member_identity_is_server_witnessed_and_same_session_retries",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_member_scope_precondition_refuses_missing_stale_and_foreign",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_missing_cookie_remains_unverified_with_legacy_or_explicit_scope",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_old_intent_cannot_cross_anonymous_member_or_new_session_scope",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_public_scope_is_no_credential_and_invalid_cookie_never_downgrades",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_rename_keeps_durable_report_identity",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_revocation_and_inactive_members_refuse_before_any_receipt",
+    "packages.spine.tests.test_member_report_binding.MemberReportBinding.test_session_lookup_outage_is_503_without_receipt_or_identity_echo",
+    "packages.spine.tests.test_member_report_lock_wait.MemberReportLockWait.test_revoked_session_cannot_accept_after_request_lock_wait"
+  ]
+}

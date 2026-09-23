@@ -1,0 +1,37 @@
+{
+  "command": [
+    "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+    "run",
+    "--config",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v3/reviewer-two/baseline02/web/vitest.config.mts",
+    "--configLoader",
+    "runner",
+    "--root",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v3/reviewer-two/baseline02/web",
+    "--reporter=verbose",
+    "-t",
+    "timeout-induced abort rejection"
+  ],
+  "exit_code": 1,
+  "seconds": 1.5238965000025928,
+  "before": {
+    "src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "src/reportSubmission.ts": "5c2b2e8d100f0220f22a61a24c3ac24e3f77815a1286174911c12193b285ea86",
+    "src/ReportPage.test.tsx": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d",
+    "src/TimeoutRaces.test.tsx": "5beb8ea4a652510c0d91ac0723b01c0b8d12289778398d71f8b374f052fe495f",
+    "vitest.config.mts": "1dfdfe89a8ac8c347511ccde48e313f20a0b4bfc4ee3baefabfd18da020140ee",
+    "tsconfig.json": "6d70f72c550e897103a74d6c781e9b0feb8874bb02cc443b18ebf7a62167e768",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+  },
+  "after": {
+    "src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "src/reportSubmission.ts": "5c2b2e8d100f0220f22a61a24c3ac24e3f77815a1286174911c12193b285ea86",
+    "src/ReportPage.test.tsx": "40051b277d6a5ab69f021f8512a337255c49787fdd99fbcadc290ca59337c60d",
+    "src/TimeoutRaces.test.tsx": "5beb8ea4a652510c0d91ac0723b01c0b8d12289778398d71f8b374f052fe495f",
+    "vitest.config.mts": "1dfdfe89a8ac8c347511ccde48e313f20a0b4bfc4ee3baefabfd18da020140ee",
+    "tsconfig.json": "6d70f72c550e897103a74d6c781e9b0feb8874bb02cc443b18ebf7a62167e768",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+  },
+  "scope": "Exact corrected independent timeout/UI method against v2 owner; all other selected methods skipped."
+}

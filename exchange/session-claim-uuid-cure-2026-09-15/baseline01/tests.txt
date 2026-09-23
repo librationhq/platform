@@ -1,0 +1,238 @@
+test_actual_password_login_mints_canonical_claim_and_public_seat (test_session_claim_uuid.SessionClaimUUID.test_actual_password_login_mints_canonical_claim_and_public_seat) ... ok
+test_bad_signature_expiry_and_flow_refuse_before_checkout (test_session_claim_uuid.SessionClaimUUID.test_bad_signature_expiry_and_flow_refuse_before_checkout) ... ok
+test_database_login_is_nonowner_and_context_resets_after_each_entry (test_session_claim_uuid.SessionClaimUUID.test_database_login_is_nonowner_and_context_resets_after_each_entry) ... ok
+test_disabled_current_seat_refuses_signed_urn (test_session_claim_uuid.SessionClaimUUID.test_disabled_current_seat_refuses_signed_urn) ... FAIL
+test_existing_other_campus_operator_never_becomes_this_campus_seat (test_session_claim_uuid.SessionClaimUUID.test_existing_other_campus_operator_never_becomes_this_campus_seat) ... 
+  test_existing_other_campus_operator_never_becomes_this_campus_seat (test_session_claim_uuid.SessionClaimUUID.test_existing_other_campus_operator_never_becomes_this_campus_seat) (form='urn') ... FAIL
+test_foreign_tenant_and_tenant_spellings_refuse_before_checkout (test_session_claim_uuid.SessionClaimUUID.test_foreign_tenant_and_tenant_spellings_refuse_before_checkout) ... ok
+test_key_rotation_refuses_previously_signed_urn_before_checkout (test_session_claim_uuid.SessionClaimUUID.test_key_rotation_refuses_previously_signed_urn_before_checkout) ... ok
+test_malformed_operator_claims_refuse_before_checkout (test_session_claim_uuid.SessionClaimUUID.test_malformed_operator_claims_refuse_before_checkout) ... ok
+test_private_reads_fresh_seat_then_refuses_intervening_disable (test_session_claim_uuid.SessionClaimUUID.test_private_reads_fresh_seat_then_refuses_intervening_disable) ... FAIL
+test_private_signed_spellings_use_the_held_connection_without_checkout (test_session_claim_uuid.SessionClaimUUID.test_private_signed_spellings_use_the_held_connection_without_checkout) ... 
+  test_private_signed_spellings_use_the_held_connection_without_checkout (test_session_claim_uuid.SessionClaimUUID.test_private_signed_spellings_use_the_held_connection_without_checkout) (form='urn') ... FAIL
+test_private_urn_does_not_adopt_an_unowned_or_other_tenant_transaction (test_session_claim_uuid.SessionClaimUUID.test_private_urn_does_not_adopt_an_unowned_or_other_tenant_transaction) ... ok
+test_public_signed_spellings_resolve_one_canonical_seat_in_one_checkout (test_session_claim_uuid.SessionClaimUUID.test_public_signed_spellings_resolve_one_canonical_seat_in_one_checkout) ... 
+  test_public_signed_spellings_resolve_one_canonical_seat_in_one_checkout (test_session_claim_uuid.SessionClaimUUID.test_public_signed_spellings_resolve_one_canonical_seat_in_one_checkout) (form='urn') ... FAIL
+test_unknown_operator_spellings_keep_the_flat_refusal (test_session_claim_uuid.SessionClaimUUID.test_unknown_operator_spellings_keep_the_flat_refusal) ... 
+  test_unknown_operator_spellings_keep_the_flat_refusal (test_session_claim_uuid.SessionClaimUUID.test_unknown_operator_spellings_keep_the_flat_refusal) (entry='public', form='urn') ... FAIL
+  test_unknown_operator_spellings_keep_the_flat_refusal (test_session_claim_uuid.SessionClaimUUID.test_unknown_operator_spellings_keep_the_flat_refusal) (entry='private', form='urn') ... FAIL
+test_unrelated_actual_database_failure_is_not_an_authentication_refusal (test_session_claim_uuid.SessionClaimUUID.test_unrelated_actual_database_failure_is_not_an_authentication_refusal) ... ok
+
+======================================================================
+FAIL: test_disabled_current_seat_refuses_signed_urn (test_session_claim_uuid.SessionClaimUUID.test_disabled_current_seat_refuses_signed_urn)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 76, in _flat
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 175, in <lambda>
+    self._flat(lambda: session.require_operator(token))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 515, in require_operator
+    operator = _resolve_operator(str(payload.get("op", "")),
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 474, in _resolve_operator
+    return _read_operator(conn, operator_id, token_tenant)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 464, in _read_operator
+    cur.execute(_SEAT_SELECT + "o.operator_id = %s", (tenant_id, operator_id))
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InvalidTextRepresentation: invalid input syntax for type uuid: "urn:uuid:1234abcd-5678-4abc-8def-123456789abc"
+CONTEXT:  unnamed portal parameter $2 = '...'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 175, in test_disabled_current_seat_refuses_signed_urn
+    self._flat(lambda: session.require_operator(token))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 79, in _flat
+    self.fail('A signed-claim refusal escaped as PostgreSQL ' + str(exc.sqlstate))
+AssertionError: A signed-claim refusal escaped as PostgreSQL 22P02
+
+======================================================================
+FAIL: test_existing_other_campus_operator_never_becomes_this_campus_seat (test_session_claim_uuid.SessionClaimUUID.test_existing_other_campus_operator_never_becomes_this_campus_seat) (form='urn')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 76, in _flat
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 168, in <lambda>
+    self._flat(lambda: session.require_operator(token))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 515, in require_operator
+    operator = _resolve_operator(str(payload.get("op", "")),
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 474, in _resolve_operator
+    return _read_operator(conn, operator_id, token_tenant)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 464, in _read_operator
+    cur.execute(_SEAT_SELECT + "o.operator_id = %s", (tenant_id, operator_id))
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InvalidTextRepresentation: invalid input syntax for type uuid: "urn:uuid:1234abcd-5678-4abc-8def-123456789abd"
+CONTEXT:  unnamed portal parameter $2 = '...'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 168, in test_existing_other_campus_operator_never_becomes_this_campus_seat
+    self._flat(lambda: session.require_operator(token))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 79, in _flat
+    self.fail('A signed-claim refusal escaped as PostgreSQL ' + str(exc.sqlstate))
+AssertionError: A signed-claim refusal escaped as PostgreSQL 22P02
+
+======================================================================
+FAIL: test_private_reads_fresh_seat_then_refuses_intervening_disable (test_session_claim_uuid.SessionClaimUUID.test_private_reads_fresh_seat_then_refuses_intervening_disable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 85, in _seat
+    operator = call()
+               ^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 181, in <lambda>
+    self._seat(lambda: session._require_operator_in_transaction(self.conn, token))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 490, in _require_operator_in_transaction
+    operator = _read_operator(conn, operator_id, tenant_id)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 464, in _read_operator
+    cur.execute(_SEAT_SELECT + "o.operator_id = %s", (tenant_id, operator_id))
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InvalidTextRepresentation: invalid input syntax for type uuid: "urn:uuid:1234abcd-5678-4abc-8def-123456789abc"
+CONTEXT:  unnamed portal parameter $2 = '...'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 181, in test_private_reads_fresh_seat_then_refuses_intervening_disable
+    self._seat(lambda: session._require_operator_in_transaction(self.conn, token))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 88, in _seat
+    self.fail('A Python-accepted signed UUID escaped as PostgreSQL ' + str(exc.sqlstate))
+AssertionError: A Python-accepted signed UUID escaped as PostgreSQL 22P02
+
+======================================================================
+FAIL: test_private_signed_spellings_use_the_held_connection_without_checkout (test_session_claim_uuid.SessionClaimUUID.test_private_signed_spellings_use_the_held_connection_without_checkout) (form='urn')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 85, in _seat
+    operator = call()
+               ^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 114, in <lambda>
+    self._seat(lambda: session._require_operator_in_transaction(
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 490, in _require_operator_in_transaction
+    operator = _read_operator(conn, operator_id, tenant_id)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 464, in _read_operator
+    cur.execute(_SEAT_SELECT + "o.operator_id = %s", (tenant_id, operator_id))
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InvalidTextRepresentation: invalid input syntax for type uuid: "urn:uuid:1234abcd-5678-4abc-8def-123456789abc"
+CONTEXT:  unnamed portal parameter $2 = '...'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 114, in test_private_signed_spellings_use_the_held_connection_without_checkout
+    self._seat(lambda: session._require_operator_in_transaction(
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 88, in _seat
+    self.fail('A Python-accepted signed UUID escaped as PostgreSQL ' + str(exc.sqlstate))
+AssertionError: A Python-accepted signed UUID escaped as PostgreSQL 22P02
+
+======================================================================
+FAIL: test_public_signed_spellings_resolve_one_canonical_seat_in_one_checkout (test_session_claim_uuid.SessionClaimUUID.test_public_signed_spellings_resolve_one_canonical_seat_in_one_checkout) (form='urn')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 85, in _seat
+    operator = call()
+               ^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 102, in <lambda>
+    self._seat(lambda: session.require_operator(session.mint_token(value, TENANT)))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 515, in require_operator
+    operator = _resolve_operator(str(payload.get("op", "")),
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 474, in _resolve_operator
+    return _read_operator(conn, operator_id, token_tenant)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 464, in _read_operator
+    cur.execute(_SEAT_SELECT + "o.operator_id = %s", (tenant_id, operator_id))
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InvalidTextRepresentation: invalid input syntax for type uuid: "urn:uuid:1234abcd-5678-4abc-8def-123456789abc"
+CONTEXT:  unnamed portal parameter $2 = '...'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 102, in test_public_signed_spellings_resolve_one_canonical_seat_in_one_checkout
+    self._seat(lambda: session.require_operator(session.mint_token(value, TENANT)))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 88, in _seat
+    self.fail('A Python-accepted signed UUID escaped as PostgreSQL ' + str(exc.sqlstate))
+AssertionError: A Python-accepted signed UUID escaped as PostgreSQL 22P02
+
+======================================================================
+FAIL: test_unknown_operator_spellings_keep_the_flat_refusal (test_session_claim_uuid.SessionClaimUUID.test_unknown_operator_spellings_keep_the_flat_refusal) (entry='public', form='urn')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 76, in _flat
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 122, in <lambda>
+    for entry, call in (('public', lambda: session.require_operator(token)),
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 515, in require_operator
+    operator = _resolve_operator(str(payload.get("op", "")),
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 474, in _resolve_operator
+    return _read_operator(conn, operator_id, token_tenant)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 464, in _read_operator
+    cur.execute(_SEAT_SELECT + "o.operator_id = %s", (tenant_id, operator_id))
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InvalidTextRepresentation: invalid input syntax for type uuid: "urn:uuid:1234abcd-5678-4abc-8def-123456789abe"
+CONTEXT:  unnamed portal parameter $2 = '...'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 125, in test_unknown_operator_spellings_keep_the_flat_refusal
+    self._flat(call)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 79, in _flat
+    self.fail('A signed-claim refusal escaped as PostgreSQL ' + str(exc.sqlstate))
+AssertionError: A signed-claim refusal escaped as PostgreSQL 22P02
+
+======================================================================
+FAIL: test_unknown_operator_spellings_keep_the_flat_refusal (test_session_claim_uuid.SessionClaimUUID.test_unknown_operator_spellings_keep_the_flat_refusal) (entry='private', form='urn')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 76, in _flat
+    call()
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 123, in <lambda>
+    ('private', lambda: self._private(token))):
+                        ^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 71, in _private
+    return session._require_operator_in_transaction(self.conn, token)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 490, in _require_operator_in_transaction
+    operator = _read_operator(conn, operator_id, tenant_id)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py", line 464, in _read_operator
+    cur.execute(_SEAT_SELECT + "o.operator_id = %s", (tenant_id, operator_id))
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InvalidTextRepresentation: invalid input syntax for type uuid: "urn:uuid:1234abcd-5678-4abc-8def-123456789abe"
+CONTEXT:  unnamed portal parameter $2 = '...'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 125, in test_unknown_operator_spellings_keep_the_flat_refusal
+    self._flat(call)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/session-claim-uuid-cure-2026-09-15/files/packages/spine/tests/test_session_claim_uuid.py", line 79, in _flat
+    self.fail('A signed-claim refusal escaped as PostgreSQL ' + str(exc.sqlstate))
+AssertionError: A signed-claim refusal escaped as PostgreSQL 22P02
+
+----------------------------------------------------------------------
+Ran 14 tests in 15.577s
+
+FAILED (failures=7)

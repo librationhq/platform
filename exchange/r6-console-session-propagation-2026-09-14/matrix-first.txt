@@ -1,0 +1,1869 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/candidate/web
+
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current dispatch GET401 revokes Shell before JSON and recovers only removed sibling focus 143ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current escalations GET401 revokes Shell before JSON and recovers only removed sibling focus 55ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current quarantine GET401 revokes Shell before JSON and recovers only removed sibling focus 44ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current holds GET401 revokes Shell before JSON and recovers only removed sibling focus 44ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > current ledger GET401 revokes Shell before JSON and recovers only removed sibling focus 43ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'page' undefined globally redacts before body and preserves unrelated focus 88ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'page' undefined globally redacts before body and preserves unrelated focus 156ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'contact' undefined globally redacts before body and preserves unrelated focus 84ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'contact' undefined globally redacts before body and preserves unrelated focus 206ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'approve' undefined globally redacts before body and preserves unrelated focus 81ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'approve' undefined globally redacts before body and preserves unrelated focus 149ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > 'reject' undefined globally redacts before body and preserves unrelated focus 75ms
+ × src/console/SessionPropagationMatrix.test.tsx > 'reject' undefined globally redacts before body and preserves unrelated focus 1063ms
+   → Unable to find role="button" and name "Refuse this notice"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 unreached · a named human is owed[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0munreached[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-contact-person[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhy"[39m
+                [36m>[39m
+                  [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mnotice owned by [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mowner-example[0m
+                  [36m</span>[39m
+                  [0m [0m
+                  [0m·[0m
+                  [0m [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0murgent[0m
+                  [36m</span>[39m
+                  [0m · waiting [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"reviewconfirm"[39m
+                  [36m>[39m
+                    [36m<div>[39m
+                      [36m<label[39m
+                        [33mclass[39m=[32m"reasonlabel"[39m
+                        [33mfor[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                      [36m>[39m
+                        [0mHow you reached them, in your words[0m
+                      [36m</label>[39m
+                      [36m<input[39m
+                        [33mclass[39m=[32m"reasonin"[39m
+                        [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                        [33mvalue[39m=[32m""[39m
+                      [36m/>[39m
+                    [36m</div>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mReview contact claim[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-quarantine-reason[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                  [36m>[39m
+                    [0mWhy this should not have been destroyed, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"weight-q-00000000-...
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 unreached · a named human is owed[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0munreached[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-contact-person[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhy"[39m
+                [36m>[39m
+                  [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mnotice owned by [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mowner-example[0m
+                  [36m</span>[39m
+                  [0m [0m
+                  [0m·[0m
+                  [0m [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0murgent[0m
+                  [36m</span>[39m
+                  [0m · waiting [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"reviewconfirm"[39m
+                  [36m>[39m
+                    [36m<div>[39m
+                      [36m<label[39m
+                        [33mclass[39m=[32m"reasonlabel"[39m
+                        [33mfor[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                      [36m>[39m
+                        [0mHow you reached them, in your words[0m
+                      [36m</label>[39m
+                      [36m<input[39m
+                        [33mclass[39m=[32m"reasonin"[39m
+                        [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                        [33mvalue[39m=[32m""[39m
+                      [36m/>[39m
+                    [36m</div>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mReview contact claim[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-quarantine-reason[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                  [36m>[39m
+                    [0mWhy this should not have been destroyed, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"weight-q-00000000-...
+ × src/console/SessionPropagationMatrix.test.tsx > legacy 'quarantine' final401 propagates before body without claiming cancellation 34ms
+   → Unable to find a label with the text of: Why this is a report the machine may process, in your words
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 unreached · a named human is owed[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0munreached[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-contact-person[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhy"[39m
+                [36m>[39m
+                  [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mnotice owned by [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mowner-example[0m
+                  [36m</span>[39m
+                  [0m [0m
+                  [0m·[0m
+                  [0m [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0murgent[0m
+                  [36m</span>[39m
+                  [0m · waiting [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"reviewconfirm"[39m
+                  [36m>[39m
+                    [36m<div>[39m
+                      [36m<label[39m
+                        [33mclass[39m=[32m"reasonlabel"[39m
+                        [33mfor[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                      [36m>[39m
+                        [0mHow you reached them, in your words[0m
+                      [36m</label>[39m
+                      [36m<input[39m
+                        [33mclass[39m=[32m"reasonin"[39m
+                        [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                        [33mvalue[39m=[32m""[39m
+                      [36m/>[39m
+                    [36m</div>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mReview contact claim[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-quarantine-reason[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                  [36m>[39m
+                    [0mWhy this should not have been destroyed, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"weight-q-00000000-...
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'handoff' final401 propagates before body without claiming cancellation 1002ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'discharge' final401 propagates before body without claiming cancellation 1008ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'notice resolve' final401 propagates before body without claiming cancellation 1012ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > legacy 'clock' final401 propagates before body without claiming cancellation 1011ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch never fetches guarded data with null/incomplete identity 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger never fetches guarded data with null/incomplete identity 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Dispatch old GET401 cannot revoke same full actor in a fresh session generation 3ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Escalations old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Quarantine old GET401 cannot revoke same full actor in a fresh session generation 1ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Holds old GET401 cannot revoke same full actor in a fresh session generation 4ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > Ledger old GET401 cannot revoke same full actor in a fresh session generation 2ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > the public notice read after global revocation cannot restore any action authority 89ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > page late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 215ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > contact late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 257ms
+ ✓ src/console/SessionPropagationMatrix.test.tsx > approve late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 197ms
+ × src/console/SessionPropagationMatrix.test.tsx > reject late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit 1060ms
+   → Unable to find role="button" and name "Refuse this notice"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 unreached · a named human is owed[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0munreached[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-contact-person[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhy"[39m
+                [36m>[39m
+                  [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mnotice owned by [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mowner-example[0m
+                  [36m</span>[39m
+                  [0m [0m
+                  [0m·[0m
+                  [0m [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0murgent[0m
+                  [36m</span>[39m
+                  [0m · waiting [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"reviewconfirm"[39m
+                  [36m>[39m
+                    [36m<div>[39m
+                      [36m<label[39m
+                        [33mclass[39m=[32m"reasonlabel"[39m
+                        [33mfor[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                      [36m>[39m
+                        [0mHow you reached them, in your words[0m
+                      [36m</label>[39m
+                      [36m<input[39m
+                        [33mclass[39m=[32m"reasonin"[39m
+                        [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                        [33mvalue[39m=[32m""[39m
+                      [36m/>[39m
+                    [36m</div>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mReview contact claim[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-quarantine-reason[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                  [36m>[39m
+                    [0mWhy this should not have been destroyed, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"weight-q-00000000-...
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 unreached · a named human is owed[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0munreached[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-contact-person[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhy"[39m
+                [36m>[39m
+                  [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mnotice owned by [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mowner-example[0m
+                  [36m</span>[39m
+                  [0m [0m
+                  [0m·[0m
+                  [0m [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0murgent[0m
+                  [36m</span>[39m
+                  [0m · waiting [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"reviewconfirm"[39m
+                  [36m>[39m
+                    [36m<div>[39m
+                      [36m<label[39m
+                        [33mclass[39m=[32m"reasonlabel"[39m
+                        [33mfor[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                      [36m>[39m
+                        [0mHow you reached them, in your words[0m
+                      [36m</label>[39m
+                      [36m<input[39m
+                        [33mclass[39m=[32m"reasonin"[39m
+                        [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                        [33mvalue[39m=[32m""[39m
+                      [36m/>[39m
+                    [36m</div>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mReview contact claim[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-quarantine-reason[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                  [36m>[39m
+                    [0mWhy this should not have been destroyed, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"weight-q-00000000-...
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/SessionPropagationMatrix.test.tsx > 'reject' undefined globally redacts before body and preserves unrelated focus
+TestingLibraryElementError: Unable to find role="button" and name "Refuse this notice"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 unreached · a named human is owed[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0munreached[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-contact-person[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhy"[39m
+                [36m>[39m
+                  [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mnotice owned by [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mowner-example[0m
+                  [36m</span>[39m
+                  [0m [0m
+                  [0m·[0m
+                  [0m [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0murgent[0m
+                  [36m</span>[39m
+                  [0m · waiting [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"reviewconfirm"[39m
+                  [36m>[39m
+                    [36m<div>[39m
+                      [36m<label[39m
+                        [33mclass[39m=[32m"reasonlabel"[39m
+                        [33mfor[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                      [36m>[39m
+                        [0mHow you reached them, in your words[0m
+                      [36m</label>[39m
+                      [36m<input[39m
+                        [33mclass[39m=[32m"reasonin"[39m
+                        [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                        [33mvalue[39m=[32m""[39m
+                      [36m/>[39m
+                    [36m</div>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mReview contact claim[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-quarantine-reason[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                  [36m>[39m
+                    [0mWhy this should not have been destroyed, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"weight-q-00000000-...
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 unreached · a named human is owed[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0munreached[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-contact-person[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhy"[39m
+                [36m>[39m
+                  [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mnotice owned by [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mowner-example[0m
+                  [36m</span>[39m
+                  [0m [0m
+                  [0m·[0m
+                  [0m [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0murgent[0m
+                  [36m</span>[39m
+                  [0m · waiting [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"reviewconfirm"[39m
+                  [36m>[39m
+                    [36m<div>[39m
+                      [36m<label[39m
+                        [33mclass[39m=[32m"reasonlabel"[39m
+                        [33mfor[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                      [36m>[39m
+                        [0mHow you reached them, in your words[0m
+                      [36m</label>[39m
+                      [36m<input[39m
+                        [33mclass[39m=[32m"reasonin"[39m
+                        [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                        [33mvalue[39m=[32m""[39m
+                      [36m/>[39m
+                    [36m</div>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mReview contact claim[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-quarantine-reason[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                  [36m>[39m
+                    [0mWhy this should not have been destroyed, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"weight-q-00000000-...
+ ❯ waitForWrapper ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ open src/console/SessionPropagationMatrix.test.tsx:53:233
+
+ ❯ src/console/SessionPropagationMatrix.test.tsx:68:37
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/console/SessionPropagationMatrix.test.tsx > legacy 'quarantine' final401 propagates before body without claiming cancellation
+TestingLibraryElementError: Unable to find a label with the text of: Why this is a report the machine may process, in your words
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 unreached · a named human is owed[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0munreached[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-contact-person[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhy"[39m
+                [36m>[39m
+                  [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mnotice owned by [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mowner-example[0m
+                  [36m</span>[39m
+                  [0m [0m
+                  [0m·[0m
+                  [0m [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0murgent[0m
+                  [36m</span>[39m
+                  [0m · waiting [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"reviewconfirm"[39m
+                  [36m>[39m
+                    [36m<div>[39m
+                      [36m<label[39m
+                        [33mclass[39m=[32m"reasonlabel"[39m
+                        [33mfor[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                      [36m>[39m
+                        [0mHow you reached them, in your words[0m
+                      [36m</label>[39m
+                      [36m<input[39m
+                        [33mclass[39m=[32m"reasonin"[39m
+                        [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                        [33mvalue[39m=[32m""[39m
+                      [36m/>[39m
+                    [36m</div>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mReview contact claim[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-quarantine-reason[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                  [36m>[39m
+                    [0mWhy this should not have been destroyed, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"weight-q-00000000-...
+ ❯ Object.getElementError ../../../../web/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ getAllByLabelText ../../../../web/node_modules/@testing-library/dom/dist/queries/label-text.js:111:38
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/console/SessionPropagationMatrix.test.tsx:82:26
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/console/SessionPropagationMatrix.test.tsx > reject late final401 after same-actor fresh session cannot revoke, refresh, or focus that visit
+TestingLibraryElementError: Unable to find role="button" and name "Refuse this notice"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 unreached · a named human is owed[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0munreached[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-contact-person[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhy"[39m
+                [36m>[39m
+                  [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mnotice owned by [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mowner-example[0m
+                  [36m</span>[39m
+                  [0m [0m
+                  [0m·[0m
+                  [0m [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0murgent[0m
+                  [36m</span>[39m
+                  [0m · waiting [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"reviewconfirm"[39m
+                  [36m>[39m
+                    [36m<div>[39m
+                      [36m<label[39m
+                        [33mclass[39m=[32m"reasonlabel"[39m
+                        [33mfor[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                      [36m>[39m
+                        [0mHow you reached them, in your words[0m
+                      [36m</label>[39m
+                      [36m<input[39m
+                        [33mclass[39m=[32m"reasonin"[39m
+                        [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                        [33mvalue[39m=[32m""[39m
+                      [36m/>[39m
+                    [36m</div>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mReview contact claim[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-quarantine-reason[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                  [36m>[39m
+                    [0mWhy this should not have been destroyed, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"weight-q-00000000-...
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<input[39m
+      [33maria-label[39m=[32m"Outside draft"[39m
+    [36m/>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"sandbox"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mSANDBOX[0m
+        [36m</b>[39m
+        [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"surface"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"mast"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wordmark"[39m
+          [36m>[39m
+            [0mLIBRATION[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"meta"[39m
+          [36m>[39m
+            [0mExample Campus · Fiction Operator[0m
+          [36m</span>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"room"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Unreached — the last inch"[39m
+            [33mclass[39m=[32m"escalations"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 unreached · a named human is owed[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0munreached[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-contact-person[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwhy"[39m
+                [36m>[39m
+                  [0mthe channel window ran out and the machine could not confirm reaching them — the last inch is a human’s to walk.[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mnotice owned by [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0mowner-example[0m
+                  [36m</span>[39m
+                  [0m [0m
+                  [0m·[0m
+                  [0m [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0murgent[0m
+                  [36m</span>[39m
+                  [0m · waiting [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"reviewconfirm"[39m
+                  [36m>[39m
+                    [36m<div>[39m
+                      [36m<label[39m
+                        [33mclass[39m=[32m"reasonlabel"[39m
+                        [33mfor[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                      [36m>[39m
+                        [0mHow you reached them, in your words[0m
+                      [36m</label>[39m
+                      [36m<input[39m
+                        [33mclass[39m=[32m"reasonin"[39m
+                        [33mid[39m=[32m"walk-00000000-0000-4000-8000-000000000022"[39m
+                        [33mvalue[39m=[32m""[39m
+                      [36m/>[39m
+                    [36m</div>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"fill"[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mtype[39m=[32m"button"[39m
+                    [36m>[39m
+                      [0mReview contact claim[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+            [33mclass[39m=[32m"quarantine"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"card esccard"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"escwhat"[39m
+              [36m>[39m
+                [0m1 destroyed · never became a report[0m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"esc"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"esckick"[39m
+                [36m>[39m
+                  [0mdestroyed[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escwho"[39m
+                [36m>[39m
+                  [0mprivate-quarantine-reason[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escmeta"[39m
+                [36m>[39m
+                  [0mthe payload names no channel[0m
+                  [0m · destroyed [0m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"mono"[39m
+                  [36m>[39m
+                    [0m6h[0m
+                  [36m</span>[39m
+                  [0m ago[0m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"escact"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"reasonlabel"[39m
+                    [33mfor[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                  [36m>[39m
+                    [0mWhy this should not have been destroyed, in your words[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33mclass[39m=[32m"reasonin"[39m
+                    [33mid[39m=[32m"put-00000000-0000-4000-8000-000000000023"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"actrow"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33maria-describedby[39m=[32m"weight-q-00000000-...
+ ❯ waitForWrapper ../../../../web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ open src/console/SessionPropagationMatrix.test.tsx:53:233
+
+ ❯ src/console/SessionPropagationMatrix.test.tsx:105:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 30 passed (33)
+   Start at  23:58:59
+   Duration  9.14s (transform 210ms, setup 0ms, import 362ms, tests 8.14s, environment 532ms)
+

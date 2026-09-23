@@ -1,0 +1,509 @@
+--- packages/spine/tests/test_living_loop.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/test_living_loop.py
+@@ -74,15 +74,15 @@
+ import unittest
+ from unittest import mock
+ from datetime import datetime, timedelta, timezone
+-
+-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
++from urllib.parse import parse_qs, urlsplit
++
+ 
+ import psycopg  # noqa: E402
+ 
+ from packages.spine import worker  # noqa: E402
+ from packages.spine.console.posture import read_send_posture  # noqa: E402
+ from packages.spine.notify.sms import SendRefused  # noqa: E402
+-from packages.spine.tests import db_util  # noqa: E402
++import packages.spine.tests  # noqa: E402 — actual original socket tripwire
+ from packages.spine.understand.contracts import STEPS  # noqa: E402
+ from packages.spine.understand.prompts import (  # noqa: E402
+     prompts_for as ratified_prompts)
+@@ -90,7 +90,23 @@
+     HEALTH_PROVIDER, DbProviderHealth, health_provider)
+ from packages.spine.understand.router import PROVIDERS  # noqa: E402
+ 
+-T1 = db_util.TENANT
++# Separate reviewed launcher owns creation, schema application and removal.
++# This file neither starts canonical db_util's Docker nor selects ambient DSNs.
++TEST_DSN = None
++T1 = "00000000-0000-4000-8000-000000000001"
++
++
++def configure(database_dsn):
++    global TEST_DSN
++    value = urlsplit(database_dsn)
++    if (value.scheme != 'postgresql' or value.hostname != '127.0.0.1'
++            or value.port != 9856 or value.username != 'postgres'
++            or value.password != 'test' or value.path != '/postgres'
++            or value.fragment
++            or parse_qs(value.query, keep_blank_values=True) != {'connect_timeout': ['3']}):
++        raise ValueError('Explicit isolated fictional LivingLoop administrator DSN required.')
++    TEST_DSN = database_dsn
++
+ RELEASE = "living-loop/v1"
+ #: In the real past — `spine.memberships`' freshness trigger (0051) refuses
+ #: an `as_of` later than the database's own wall clock, and it refuses it
+@@ -261,32 +277,80 @@
+         #: nothing and must seal NULL rather than a copied request.
+         self._served = served_model
+         self.connections = 0
++        self._stop = threading.Event()
++        self._lock = threading.Lock()
++        self._close_lock = threading.Lock()
++        self._handlers = []
++        self._sockets = set()
+         self.sock = socket.socket()
+-        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+-        self.sock.bind(("127.0.0.1", 0))
+-        self.sock.listen(8)
+-        self.port = self.sock.getsockname()[1]
+-        self._stop = False
+-        threading.Thread(target=self._accept, daemon=True).start()
++        try:
++            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
++            self.sock.bind(("127.0.0.1", 0))
++            self.sock.listen(8)
++            self.sock.settimeout(0.2)
++            self.port = self.sock.getsockname()[1]
++            self._accept_thread = threading.Thread(
++                target=self._accept, name=f"living-loop-accept-{self.port}",
++                daemon=False)
++            self._accept_thread.start()
++        except BaseException:
++            self.sock.close()
++            raise
+ 
+     def close(self):
+         """Kill the wire. A later connect is REFUSED, which is what makes the
+         breaker leg a real transport failure rather than a stubbed one."""
+-        self._stop = True
+-        try:
+-            self.sock.close()
+-        except OSError:
+-            pass
++        # Stop registration under the same lock that starts each handler.
++        # No handler can appear after the snapshot used for bounded joins.
++        with self._close_lock:
++            with self._lock:
++                self._stop.set()
++                self.sock.close()
++                sockets = list(self._sockets)
++                handlers = list(self._handlers)
++            for conn in sockets:
++                try:
++                    conn.shutdown(socket.SHUT_RDWR)
++                except OSError:
++                    pass
++                conn.close()
++            deadline = time.monotonic() + 5.0
++            threads = [self._accept_thread, *handlers]
++            for thread in threads:
++                thread.join(max(0.0, deadline - time.monotonic()))
++            survivors = [thread.name for thread in threads if thread.is_alive()]
++            if survivors:
++                raise AssertionError(f"Fictional provider threads survived close: {survivors}")
++            with self._lock:
++                if self._sockets or self.sock.fileno() != -1:
++                    raise AssertionError("Fictional provider sockets survived close.")
+ 
+     def _accept(self):
+-        while not self._stop:
++        while not self._stop.is_set():
+             try:
+                 conn, _ = self.sock.accept()
++            except socket.timeout:
++                continue
+             except OSError:
+                 return
+-            self.connections += 1
+-            threading.Thread(target=self._answer, args=(conn,),
+-                             daemon=True).start()
++            with self._lock:
++                if self._stop.is_set():
++                    conn.close()
++                    return
++                conn.settimeout(3.0)
++                self.connections += 1
++                handler = threading.Thread(
++                    target=self._answer, args=(conn,),
++                    name=f"living-loop-answer-{self.port}-{self.connections}",
++                    daemon=False)
++                self._sockets.add(conn)
++                try:
++                    handler.start()
++                except BaseException:
++                    self._sockets.remove(conn)
++                    conn.close()
++                    raise
++                self._handlers.append(handler)
+ 
+     @staticmethod
+     def _request(c) -> dict:
+@@ -299,9 +363,16 @@
+         client honestly reported a truncated stream. A fake that is flaky is
+         a witness that lies in both directions.
+         """
++        deadline = time.monotonic() + 5.0
++        def receive():
++            remaining = deadline - time.monotonic()
++            if remaining <= 0:
++                raise TimeoutError("Fictional provider request budget exhausted.")
++            c.settimeout(min(3.0, remaining))
++            return c.recv(65536)
+         raw = b""
+         while b"\r\n\r\n" not in raw:
+-            chunk = c.recv(65536)
++            chunk = receive()
+             if not chunk:
+                 raise ConnectionError("no request")
+             raw += chunk
+@@ -311,10 +382,11 @@
+         length = int(headers.get(b"Content-Length",
+                                  headers.get(b"content-length", b"0")))
+         while len(body) < length:
+-            chunk = c.recv(65536)
++            chunk = receive()
+             if not chunk:
+                 break
+             body += chunk
++        c.settimeout(3.0)
+         return json.loads(body)
+ 
+     def _answer(self, c):
+@@ -354,23 +426,37 @@
+                 c.close()
+             except OSError:
+                 pass
++            with self._lock:
++                self._sockets.discard(c)
+ 
+ 
+ class LivingLoop(unittest.TestCase):
+     @classmethod
+     def setUpClass(cls):
+-        db_util.start_db()
++        if TEST_DSN is None:
++            raise RuntimeError('configure(database_dsn) and external schema setup are required.')
++        old_env = {key: os.environ.get(key) for key in (
++            'SPINE_DATABASE_URL', 'SPINE_TENANT_ID', 'SPINE_SESSION_SECRET')}
++        def restore_environment():
++            for key, value in old_env.items():
++                if value is None:
++                    os.environ.pop(key, None)
++                else:
++                    os.environ[key] = value
++        cls.addClassCleanup(restore_environment)
+         # The TestClient's process IS this process, so the routes read the
+         # same database the worker beats against. A FIXED signing secret
+         # makes sign-in deterministic (`test_console_approve.py`'s protocol).
+-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
++        os.environ["SPINE_DATABASE_URL"] = TEST_DSN
+         os.environ["SPINE_TENANT_ID"] = T1
+         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+         from fastapi.testclient import TestClient
+ 
+         from packages.spine.api.app import app
+         cls.client = TestClient(app)
+-        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
++        cls.addClassCleanup(cls.client.close)
++        cls.conn = psycopg.connect(TEST_DSN, autocommit=True)
++        cls.addClassCleanup(cls.conn.close)
+         with cls.conn.cursor() as cur:
+             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+             cur.execute("SELECT release_id FROM spine.ontology_types "
+@@ -446,7 +532,7 @@
+     @classmethod
+     def tearDownClass(cls):
+         cls.conn.close()
+-        db_util.stop_db()
++        # Database/process/container teardown belongs to the reviewed launcher.
+ 
+     # ── the seams the worker takes, and NOTHING else ────────────────────
+     def _understanding(self, urgency="elevated"):
+@@ -492,7 +578,7 @@
+             taxonomy_release="issue-taxonomy/v0",
+             window_at=lambda now: "business_hours",
+             health=DbProviderHealth(
+-                lambda: psycopg.connect(db_util.DSN, autocommit=True)))
++                lambda: psycopg.connect(TEST_DSN, autocommit=True)))
+ 
+     def _beat(self, *, wire=None, understanding=True, sign=None,
+               urgency="elevated"):
+@@ -502,7 +588,69 @@
+             self.conn, tenant_id=T1, adapter=wire,
+             understanding=(self._understanding(urgency) if understanding
+                            else None),
+-            sign=sign, now=NOW)
++            sign=sign, now=NOW, draft_dsn=TEST_DSN)
++
++    def _approval_body(self, notice_id, body):
++        """Use the real reason/actor review; retain the original v1 artifact."""
++        review = self.client.post(
++            f"/api/console/notices/{notice_id}/approval-review",
++            json={"reason": body["reason"]})
++        self.assertEqual(review.status_code, 200, review.text)
++        self.assertEqual(review.json()["format"], "notice-approval-action-review/v1")
++        return {**body, "action_commitment": review.json()["commitment"]}
++
++    def _freeze_body(self, target, body):
++        """The actual campus switch review precedes the unchanged human act."""
++        review = self.client.post(target + "-review", json=body)
++        self.assertEqual(review.status_code, 200, review.text)
++        self.assertEqual(review.json()["format"], "campus-send-review/v1")
++        return {**body, "review_commitment": review.json()["commitment"]}
++
++    @contextlib.contextmanager
++    def _expiry_commit_refusal(self, notice_id):
++        """Observe the real PostgreSQL exception; replace no product callable."""
++        seen = []
++        old_trace = sys.gettrace()
++        self.assertIsNone(old_trace, "The expiry observer requires an unused trace hook.")
++        with self.conn.cursor() as cur:
++            cur.execute("SELECT state, expiry<now(), card_id FROM spine.notices "
++                        "WHERE tenant_id=%s AND notice_id=%s", (T1, notice_id))
++            before = cur.fetchone()
++            self.assertEqual(before[:2], ('notice_active', True))
++            cur.execute("SELECT delivery_id FROM spine.delivery_projections "
++                        "WHERE tenant_id=%s AND notice_id=%s AND state='queued' "
++                        "ORDER BY delivery_id", (T1, notice_id))
++            expected = [row[0] for row in cur.fetchall()]
++            self.assertTrue(expected, "The expiry fault requires actual queued deliveries.")
++            cur.execute("INSERT INTO spine.living_loop_expiry_fault "
++                        "(tenant_id,notice_id,expected_delivery_ids) VALUES(%s,%s,%s)",
++                        (T1, notice_id, expected))
++        def observe(frame, event, arg):
++            if event == 'exception' and frame.f_code is worker._expire.__code__:
++                exc = arg[1]
++                if isinstance(exc, psycopg.Error):
++                    seen.append((exc.sqlstate, exc.diag.message_primary))
++            return observe
++        try:
++            sys.settrace(observe)
++            yield
++        finally:
++            installed = sys.gettrace()
++            sys.settrace(old_trace)
++            with self.conn.cursor() as cur:
++                cur.execute("DELETE FROM spine.living_loop_expiry_fault "
++                            "WHERE tenant_id=%s AND notice_id=%s", (T1, notice_id))
++            self.assertIs(installed, observe, "Expiry observer was replaced or removed.")
++        self.assertEqual(seen, [('PX942', 'Fictional LivingLoop expiry commit refusal')])
++        with self.conn.cursor() as cur:
++            cur.execute("SELECT state FROM spine.notices WHERE tenant_id=%s AND notice_id=%s",
++                        (T1, notice_id))
++            self.assertEqual(cur.fetchone()[0], 'notice_active')
++            cur.execute("SELECT delivery_id FROM spine.delivery_projections "
++                        "WHERE tenant_id=%s AND notice_id=%s AND state='queued' "
++                        "ORDER BY delivery_id", (T1, notice_id))
++            self.assertEqual([row[0] for row in cur.fetchall()], expected)
++        self.assertNotIn('notice.expired', self._chain(str(before[2])))
+ 
+     # ── reads a witness is allowed (no organ is driven by any of these) ──
+     def _card_state(self, card_id):
+@@ -667,9 +815,9 @@
+         self._sign_in()
+         signed = self.client.post(
+             f"/api/console/notices/{notice}/approve",
+-            json={"review_commitment": self.client.get(
++            json=self._approval_body(notice, {"review_commitment": self.client.get(
+                 f"/api/console/notices/{notice}/approval-review"
+-            ).json()["commitment"], "reason": "the outage affects every Loop Hall resident"})
++            ).json()["commitment"], "reason": "the outage affects every Loop Hall resident"}))
+         self.assertEqual(signed.status_code, 200, signed.text)
+         self.assertEqual(signed.json()["approved_by"], SEAT)
+ 
+@@ -739,17 +887,18 @@
+         self._sign_in()
+         self.assertEqual(
+             self.client.post(f"/api/console/notices/{followup}/approve",
+-                             json={"review_commitment": self.client.get(
++                             json=self._approval_body(followup, {"review_commitment": self.client.get(
+                 f"/api/console/notices/{followup}/approval-review"
+             ).json()["commitment"], "reason": "the repair window is set and "
+-                                             "the hall must be told"}
++                                             "the hall must be told"})
+                              ).status_code, 200)
+         thrown = self.client.post(
+             "/api/console/send-posture/freeze",
+-            json={"reason": "a burst main in the west quad — stop every "
+-                            "send until the crews report"})
++            json=self._freeze_body('/api/console/send-posture/freeze', {"reason": "a burst main in the west quad — stop every "
++                            "send until the crews report"}))
+         self.assertEqual(thrown.status_code, 200, thrown.text)
+-        self.assertFalse(thrown.json()["sends_open"])
++        self.assertEqual(thrown.json()["format"], "campus-send-result/v1")
++        self.assertFalse(thrown.json()["posture"]["sends_open"])
+         frozen_wire = FakeWire()
+         b4 = self._beat(wire=frozen_wire)
+         self.assertEqual(b4["errors"], {},
+@@ -772,7 +921,7 @@
+         # ── ⑦ THE LIFT, and the very next beat carries what the freeze held.
+         lifted = self.client.post(
+             "/api/console/send-posture/freeze/lift",
+-            json={"reason": "the main is capped and the crews are clear"})
++            json=self._freeze_body('/api/console/send-posture/freeze/lift', {"reason": "the main is capped and the crews are clear"}))
+         self.assertEqual(lifted.status_code, 200, lifted.text)
+         thawed = FakeWire()
+         b5 = self._beat(wire=thawed)
+@@ -1060,9 +1209,9 @@
+         self._sign_in()
+         self.assertEqual(
+             self.client.post(f"/api/console/notices/{notice}/approve",
+-                             json={"review_commitment": self.client.get(
++                             json=self._approval_body(notice, {"review_commitment": self.client.get(
+                 f"/api/console/notices/{notice}/approval-review"
+-            ).json()["commitment"], "reason": "the annex must be told"}
++            ).json()["commitment"], "reason": "the annex must be told"})
+                              ).status_code, 200)
+         # A beat to ARM · DISPATCH · FOLD: the correction below can only
+         # point at a SEALED event, and the sweeper's half needs this notice
+@@ -1165,9 +1314,9 @@
+         self._sign_in()
+         self.assertEqual(
+             self.client.post(f"/api/console/notices/{held_notice}/approve",
+-                             json={"review_commitment": self.client.get(
++                             json=self._approval_body(held_notice, {"review_commitment": self.client.get(
+                 f"/api/console/notices/{held_notice}/approval-review"
+-            ).json()["commitment"], "reason": "the path is dark tonight"}
++            ).json()["commitment"], "reason": "the path is dark tonight"})
+                              ).status_code, 200)
+         with self.conn.cursor() as cur:
+             # The ratified quiet-hours window, moved to cover the present
+@@ -1193,13 +1342,11 @@
+             cur.execute(
+                 "UPDATE spine.notices SET expiry = now() - interval '1 hour' "
+                 "WHERE tenant_id=%s AND notice_id=%s", (T1, held_notice))
+-        real_sweeper = worker.expire_due_notices
+-        try:
+-            worker.expire_due_notices = _boom          # the sweeper is DOWN
++        # Fail the actual owned expiry commit after its real writes. The
++        # dispatch and no-send assertions below are unchanged.
++        with self._expiry_commit_refusal(held_notice):
+             morning = FakeWire()
+             out = self._beat(wire=morning)
+-        finally:
+-            worker.expire_due_notices = real_sweeper
+         self.assertIn("lifecycle", out["errors"])
+         self.assertEqual(
+             morning.sent, [],
+@@ -1242,9 +1389,9 @@
+         self._sign_in()
+         self.assertEqual(
+             self.client.post(f"/api/console/notices/{notice}/approve",
+-                             json={"review_commitment": self.client.get(
++                             json=self._approval_body(notice, {"review_commitment": self.client.get(
+                 f"/api/console/notices/{notice}/approval-review"
+-            ).json()["commitment"], "reason": "the annex must be told"}
++            ).json()["commitment"], "reason": "the annex must be told"})
+                              ).status_code, 200)
+ 
+         # ① THE WORKER'S OWN ARM STILL WORKS — the fence must not have made
+@@ -1278,7 +1425,7 @@
+         # measure a unique constraint would put a fixture between the
+         # witness and the thing it witnesses.
+         racing = "00000000-0000-4000-8000-0000000009e7"
+-        other = psycopg.connect(db_util.DSN)
++        other = psycopg.connect(TEST_DSN)
+         self.addCleanup(other.close)
+         with other.cursor() as cur:
+             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+@@ -1488,7 +1635,7 @@
+         self.addCleanup(lambda: [_signal.signal(s, h)
+                                  for s, h in old.items()])
+         self.assertEqual(worker.main(["--once"]), 0)
+-        out = worker.run_forever(db_util.DSN, tenant_id=T1, once=True)
++        out = worker.run_forever(TEST_DSN, tenant_id=T1, once=True)
+         self.assertIn("unconfigured", out["understanding"])
+         self.assertIn("unconfigured", out["dispatch"])
+         self.assertEqual(out["errors"], {})
+@@ -1513,7 +1660,7 @@
+         hole the interstitial-debt tripwire existed to catch.
+         """
+         import inspect
+-        health = worker.durable_health(db_util.DSN, self.conn)
++        health = worker.durable_health(TEST_DSN, self.conn)
+         self.assertIsInstance(health, DbProviderHealth)
+         self.assertEqual(health.provider, health_provider(self.conn))
+         self.assertEqual(health.provider, "fireworks",
+@@ -1613,7 +1760,7 @@
+         routed = self._report("The hallway lights in Loop Hall are out.")
+         mind = self._assemble(fake)
+         self.assertEqual(mind.provider, "anthropic")
+-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
++        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+         self.assertEqual(out["errors"], {})
+         providers = self._run_providers(routed)
+         self.assertEqual(len(providers), len(STEPS))
+@@ -1671,7 +1818,7 @@
+         card = self._report("The Loop Annex stairwell light is flickering "
+                             "and the handrail is loose.")
+         mind = self._assemble(fake)
+-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
++        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+         self.assertEqual(out["errors"], {})
+ 
+         rows = self._run_served(card)
+@@ -1730,7 +1877,7 @@
+         self.addCleanup(fake.close)
+         card = self._report("The annex bike room door is propped open again.")
+         mind = self._assemble(fake)
+-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
++        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+         self.assertEqual(out["errors"], {})
+ 
+         rows = self._run_served(card)
+@@ -1792,7 +1939,7 @@
+         # AND THE BEAT IS EXACTLY THE SHAPE IT IS TODAY: the organ says
+         # `unconfigured` and drives nothing — never a zero that reads like a
+         # quiet campus.
+-        out = worker.beat(self.conn, tenant_id=T1, understanding=None, now=NOW)
++        out = worker.beat(self.conn, tenant_id=T1, understanding=None, now=NOW, draft_dsn=TEST_DSN)
+         self.assertIn("unconfigured", out["understanding"])
+         self.assertEqual(out["errors"], {})
+ 
+@@ -1908,7 +2055,7 @@
+         mind = self._assemble(fake)
+         self.assertIsNotNone(mind, "the assembler refused a complete bundle")
+ 
+-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
++        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+         self.assertEqual(out["errors"], {})
+         self.assertEqual(out["understanding"]["failures"], [])
+         self.assertGreaterEqual(out["understanding"]["understood"], 1)
+@@ -1964,7 +2111,7 @@
+         self.assertIsNotNone(mind)
+         self._report("The annex lights are out and the door will not open.")
+ 
+-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
++        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+         self.assertEqual(out["errors"], {})
+         outcomes = self._health_outcomes()
+         self.assertTrue(
+@@ -2008,7 +2155,7 @@
+         self.addCleanup(fake.close)
+         card = self._report("The east stair light is flickering badly.")
+         mind = self._assemble(fake)
+-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
++        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW, draft_dsn=TEST_DSN)
+ 
+         self.assertEqual(out["errors"], {})
+         self.assertGreaterEqual(out["understanding"]["to_a_human"], 1)
+@@ -2085,7 +2232,7 @@
+             "a stub's tolerance of an empty card and not the product's")
+ 
+         out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
+-                          now=NOW)
++                          now=NOW, draft_dsn=TEST_DSN)
+         self.assertEqual(out["errors"], {})
+         self.assertEqual(
+             fake.connections, 0,
+@@ -2168,7 +2315,7 @@
+                                               window_at=window),
+                 "the assembler built a mind with no funded key")
+             out = worker.beat(self.conn, tenant_id=T1, understanding=None,
+-                              now=NOW)
++                              now=NOW, draft_dsn=TEST_DSN)
+ 
+         self.assertEqual(out["understanding"], {"unconfigured": (
+             "understanding (call · prompts · model · release · breaker)")})

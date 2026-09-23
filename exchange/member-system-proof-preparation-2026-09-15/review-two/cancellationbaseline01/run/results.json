@@ -1,0 +1,20 @@
+{
+  "worker": 4332,
+  "container": "spine-system-proof-pg-4332",
+  "label": "system-proof-fictional-label",
+  "image": "modeled-image",
+  "successful": false,
+  "runner_sha256": "modeled-bound",
+  "manifest_sha256": "modeled-bound",
+  "database_binding": "127.0.0.1:9833",
+  "schema": "historical0001..0123 plus prospective tenant checkpoint and fictional grants",
+  "public_listener": false,
+  "api_listener": false,
+  "applied_sql": [],
+  "run_error": "KeyboardInterrupt",
+  "input_changes": [],
+  "drift_check_complete": true,
+  "owned_worker_absent": true,
+  "scratch_removed": true,
+  "seconds": 121.0
+}

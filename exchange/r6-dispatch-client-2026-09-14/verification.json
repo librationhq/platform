@@ -1,0 +1,59 @@
+{
+  "status": "maker verification only; independent reviews, integrated browser/API proof and reserved enactment remain",
+  "scope": "T0 off-cliff exchange-only preparation; five Dispatch adapters",
+  "candidate_patch_sha256": "d0c281dc9e6f31bba7d692617a55efe60d5610f290e29da09adf3e7bc860b283",
+  "source_manifest_sha256": "ee02294817764a1213a45f31265c2cb581eca290bc2875c0411944d712e789c2",
+  "tests": {
+    "runner": "Vitest 4.1.10 / jsdom",
+    "count": 89,
+    "passed": 89,
+    "failed": 0,
+    "duration_seconds": 4.97,
+    "capture": "final01-tests.txt",
+    "overlay": "overlays/final01",
+    "node": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node"
+  },
+  "baseline": {
+    "original": "actual web/src/console/Dispatch.tsx at hashes in source-manifest",
+    "selected_group": "baseline behavioral regressions",
+    "failed": 3,
+    "skipped": 86,
+    "capture": "baseline04-tests.txt",
+    "failures": [
+      "logout retains old cached contact",
+      "fractional 1.9 minutes leaves act enabled",
+      "pointer down without release performs one final POST"
+    ]
+  },
+  "typescript": {
+    "strict": true,
+    "exit_code": 0,
+    "capture": "final01-types.txt"
+  },
+  "patch_check": {
+    "command": "git apply --check --whitespace=error exchange/r6-dispatch-client-2026-09-14/candidate.patch",
+    "exit_code": 0
+  },
+  "original_target_status": {
+    "command": "git status --short -- web/src/console/Dispatch.tsx web/src/console/Dispatch.test.tsx web/src/console/ReviewConfirm.tsx web/src/console/console-shell.css",
+    "output": ""
+  },
+  "captures_sha256": {
+    "candidate.patch": "d0c281dc9e6f31bba7d692617a55efe60d5610f290e29da09adf3e7bc860b283",
+    "source-manifest.json": "ee02294817764a1213a45f31265c2cb581eca290bc2875c0411944d712e789c2",
+    "prepare.py": "04aadaa4d38c2c06f7dca54591bd870cd910f02d9e1eb50e3b35f1817c19bfc7",
+    "final01-tests.txt": "884cbc62ecb9bfa09cf5c44b19ebc53e7684da5ed41d93ab72563941d07ea93e",
+    "final01-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "baseline04-tests.txt": "80a88cafc1df1c0fb8ab773f9c331a171c51138e8899dc7627e295b81809187d"
+  },
+  "omitted": [
+    "full oracle",
+    "protected scanner",
+    "actual platform edits",
+    "reserved enactment",
+    "independent review approval",
+    "real browser and assistive technology",
+    "durable reconciliation across page reload/navigation",
+    "server integration in this maker run"
+  ]
+}

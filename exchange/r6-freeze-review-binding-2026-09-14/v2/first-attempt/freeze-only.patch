@@ -1,0 +1,941 @@
+diff --git a/packages/spine/api/console_api.py b/packages/spine/api/console_api.py
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -202,6 +202,8 @@
+     OpenQuarantine, read_quarantine)
+ from packages.spine.intake.damper import readmit_quarantined
+ from packages.spine.notify.compose import record_approval
++from packages.spine.console.freeze_review import (
++    locked_freeze_review, verify_freeze_review, episode_boundary, recorded_episode)
+ from packages.spine.notify.notice_action_review import (
+     locked_notice_action, verify_notice_action, locked_actor, APPROVAL_REFUSED)
+ from packages.spine.notify.approval_review import read_approval_review
+@@ -2085,46 +2087,13 @@
+     r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+ 
+ 
+-class FreezeIn(BaseModel):
+-    """The throw/lift body — a REASON, and only a reason.
+-
+-    **THE HUMAN WHO MOVES IT IS NOT HERE AND CANNOT BE** — the fourth time
+-    this file states it (`WithdrawIn`, `ApproveIn`, `ResolveIn`,
+-    `session.py::LoginIn`) and the time it matters most. This is the gravest
+-    control in the product (`CONSOLE_VISION.md` L74-84): a false throw
+-    silences a campus and a false lift un-silences one, and both are acts a
+-    named human owns. A body that even TRIES to name an actor is REFUSED
+-    (`extra="forbid"` → 422) rather than silently dropped and re-attributed to
+-    whoever happens to hold the cookie.
+-
+-    **`max_length` IS 512, NOT THE SIBLINGS' 2000**, and the number is not a
+-    taste: 0083 caps `send_freeze_episodes.reason` and
+-    `tenant_send_freeze.reason` at 512. An edge that admitted 2000 would hand
+-    the database a reason it must refuse, and a reason a human typed under
+-    pressure is not a thing to lose to a 500.
+-    """
++class FreezeReviewIn(BaseModel):
+     model_config = ConfigDict(extra="forbid")
+     reason: str = Field(min_length=1, max_length=512)
+ 
+ 
+-def _campus_switch(cur, tenant_id: str):
+-    """The campus switch's OWN row — the standing state, and the human and
+-    reason the ROW itself carries. `None` when this campus has never thrown
+-    it, which the fence reads as NOT FROZEN (`send.py`'s COALESCE, and
+-    `posture.py` reproduces it).
+-
+-    **THE ROW IS ASKED FOR THE ATTRIBUTION, NOT THE EPISODE LOG, AND THAT IS A
+-    MEASUREMENT.** `read_send_posture` ranks EPISODES and reports the WIDER
+-    truth when both switches are thrown — so under a simultaneous PLATFORM
+-    freeze it names the platform's human, which is right for the rail and
+-    WRONG for a refusal about the campus switch. The row cannot make that
+-    mistake: 0083's BEFORE seat assigns `thrown_by`/`reason` from the GUCs and
+-    the AFTER seat mints the episode FROM the row, so "the row and its episode
+-    cannot name two different humans for one throw".
+-    """
+-    cur.execute("SELECT frozen, thrown_by, reason, updated_at FROM "
+-                "spine.tenant_send_freeze WHERE tenant_id = %s", (tenant_id,))
+-    return cur.fetchone()
++class FreezeIn(FreezeReviewIn):
++    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+ 
+ 
+ def _already_there(row, frozen: bool) -> str:
+@@ -2155,176 +2124,94 @@
+             "who lifted it does not own a switch that is now open.")
+ 
+ 
+-def _move_switch(*, frozen: bool, reason: str,
+-                 operator: WitnessedOperator) -> SendPosture:
+-    """**ONE BODY, TWO DOORS** — §5.8's law that *"lifting a freeze is the
+-    same ceremony as throwing one — it is a new episode, never an erasure"*
+-    (`freeze.py:26-27`), kept in code rather than in a comment. Two routes, so
+-    each declares its own `require_operator` and answers its own honest
+-    refusal; ONE implementation, so the throw and the lift cannot drift into
+-    two dialects of one act under pressure.
+-
+-    **THE SCOPE IS THE CAMPUS, AND THE PLATFORM SWITCH IS NOT OFFERED HERE.**
+-    `set_freeze` takes `tenant_id=None` for the platform-wide switch, which
+-    stops EVERY campus's sends. This seat is bound to ONE campus
+-    (`SPINE_TENANT_ID`, the T0 house posture) and one campus's operator does
+-    not get to stop every other campus from their rail. No route exposes the
+-    platform switch; it stays `notify/freeze.py`'s, thrown by a hand that has
+-    the whole platform in view. **Flagged §11-A32** — §5.8 does not say which
+-    switch its face throws, and this is the reading, not his ruling.
+-
+-    **THE ANSWER IS THE RAIL'S OWN READ.** It returns `read_send_posture`, so
+-    the act's report and the standing row are one read. That is also why a
+-    campus lift under a live PLATFORM freeze answers `sends_open: false` — the
+-    campus switch really did move, and the fence really does still refuse, and
+-    the honest answer is the fence's reading rather than a report about the
+-    one row this call touched.
+-    """
+-    tenant_id = os.environ["SPINE_TENANT_ID"]
++def _move_switch(*, frozen: bool, body: FreezeReviewIn,
++                 operator: WitnessedOperator, session_cookie, confirm: bool) -> dict:
++    """Review and record one campus episode under the same protected inputs."""
++    # Review, witnessed identity and PostgreSQL receipt name the same UUID.
++    tenant_id = str(uuid.UUID(os.environ["SPINE_TENANT_ID"]))
++    reason = body.reason
+     if not has_visible_character(reason):
+-        # `Field(min_length=1)` refuses "" at the model; this refuses the
+-        # whitespace-only reason, which is the same false record one space
+-        # over. Refused before the connection opens — nothing is written, and
+-        # 0083 refuses it again for any caller that does not come through
+-        # here.
+-        raise HTTPException(
+-            status_code=422,
++        raise HTTPException(status_code=422,
+             detail="the gravest switch is never unexplained — say what is "
+                    "happening on this campus. A freeze with no account of "
+                    "itself is every send stopped on nobody's stated grounds, "
+                    "and a lift with none is a campus un-silenced the same way")
+     if _CONTROL.search(reason):
+-        raise HTTPException(
+-            status_code=422,
++        raise HTTPException(status_code=422,
+             detail="the recorded reason is one line of plain text — 0083 "
+                    "refuses control characters at the schema, and this reason "
+                    "is read back on a standing row beside the human who "
+                    "typed it")
+     with _conn() as conn:
+-        with conn.cursor() as cur:
+-            row = _campus_switch(cur, tenant_id)
+-        standing = bool(row[0]) if row else False
+-        if standing == frozen:
+-            # THE CAS, READ-FIRST — the protocol `freeze.py:41-50` prescribes
+-            # for "a console offering a toggle". It exists on top of the
+-            # schema's own refusal (below) so the sentence can name the
+-            # STANDING OWNER, which 0083's refusal does not.
++        try:
++            with locked_freeze_review(conn, tenant_id=tenant_id, frozen=frozen,
++                reason=reason, actor=_whoami(operator).model_dump(),
++                already_there=_already_there,
++                reauthorize=lambda: (
++                    _whoami(require_operator(session_cookie)).model_dump(),
++                    _session_secret())) as (review, before_row):
++                if not confirm:
++                    return review
++                verify_freeze_review(review, body.review_commitment)
++                with conn.cursor() as cur:
++                    before_seq = episode_boundary(cur, tenant_id)
++                    set_freeze(conn, actor_ref=review["actor"]["handle"], reason=reason,
++                               frozen=frozen, tenant_id=tenant_id)
++                    episode = recorded_episode(cur, review=review,
++                        before_seq=before_seq, before_row=before_row)
++                posture = read_send_posture(conn, tenant_id=tenant_id)
++                if (posture.frozen_for_campus != frozen
++                        or posture.frozen_globally != review["current"]["frozen_globally"]
++                        or posture.sends_open != review["proposal"]["sends_open"]):
++                    raise RuntimeError("The campus send result could not be verified.")
++                return {"format": "campus-send-result/v1", "act": review["act"],
++                        "target": review["target"], "episode": episode,
++                        "posture": posture.model_dump(mode="json")}
++        except ValueError as exc:
++            raise HTTPException(status_code=409, detail=str(exc)) from None
++        except psycopg.errors.RaiseException as exc:
+             raise HTTPException(status_code=409,
+-                                detail=_already_there(row, frozen))
+-        try:
+-            # THE HANDLE NEEDS NO EDGE GUARD OF ITS OWN, AND THAT IS MEASURED
+-            # RATHER THAN ASSUMED: 0092's `operators_handle_is_a_name` is
+-            # `CHECK (handle ~ '^[!-~]{1,64}$')` and 0083's `actor_ref` CHECK
+-            # is the SAME PATTERN, byte for byte. Every handle the directory
+-            # admits is an actor_ref the episode log admits, so the reason is
+-            # the only field that needed refusing above. (Said here so the
+-            # next reader does not add a redundant guard — or, worse, assume
+-            # one is missing and add a wrong one.)
+-            set_freeze(conn, actor_ref=operator.handle, reason=reason,
+-                       frozen=frozen, tenant_id=tenant_id)
+-        except psycopg.errors.RaiseException as exc:
+-            # THE RACE, AND IT IS THE SCHEMA'S REFUSAL HEARD RATHER THAN
+-            # HIDDEN. Between the read above and this write another operator
+-            # can move the switch; 0083 then refuses BY NAME ("this switch is
+-            # already where you are putting it"). Same conflict, one layer
+-            # down, and the layer that cannot be raced. The attribution the
+-            # first thrower earned is untouched — the refused write never
+-            # landed, so nothing re-wrote `thrown_by` and no episode was
+-            # minted.
+-            raise HTTPException(status_code=409,
+-                                detail=str(exc).split("\nCONTEXT:")[0].strip()) from None
+-        return read_send_posture(conn, tenant_id=tenant_id)
+-
+-
+-@router.post("/send-posture/freeze", response_model=SendPosture)
++                detail=str(exc).split("\nCONTEXT:")[0].strip()) from None
++
++
++@router.post("/send-posture/freeze-review")
++def console_review_freeze(
++    body: FreezeReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _move_switch(frozen=True, body=body, operator=operator,
++                        session_cookie=session_cookie, confirm=False)
++
++
++@router.post("/send-posture/freeze/lift-review")
++def console_review_lift(
++    body: FreezeReviewIn,
++    operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _move_switch(frozen=False, body=body, operator=operator,
++                        session_cookie=session_cookie, confirm=False)
++
++
++@router.post("/send-posture/freeze")
+ def console_throw_freeze(
+     body: FreezeIn,
+     operator: WitnessedOperator = Depends(require_operator),
+-) -> SendPosture:
+-    """**A NAMED HUMAN STOPS EVERY SEND ON THIS CAMPUS** (founder ruling R2,
+-    frontier council 2026-08-12: *"A7 BLESSED — §5.8's READING IS THE
+-    DRAWING"*).
+-
+-    This is the gravest control in the product. Until this route the switch
+-    the dispatch fence reads could be moved only by `notify/freeze.py` from a
+-    python shell — the console could see a freeze and never throw one.
+-
+-    **THE PATH IS THE ONE `session.py` PREDICTED** (`session.py:92-94`, the
+-    second sketch in its "HOW THE NEXT ARCS PLUG IN" block, which wrote
+-    `@router.post("/send-posture/freeze")` as the shape the seam was laid
+-    for — this cite read `session.py:44-46` until 2026-08-21, when the
+-    re-door's freeze F5 measured it onto a different paragraph) and it sits
+-    under the readout it governs: §5.8 puts the switch
+-    *"on its own surface reachable from the rail's `Sends` row"*, and that row
+-    IS `GET /send-posture`.
+-
+-    **THE THROWER IS THE SESSION'S, NEVER THE BODY'S** — `operator.handle`
+-    from `Depends(require_operator)`, the signed cookie resolved against the
+-    directory. `set_freeze` has always taken `actor_ref` as an argument a
+-    caller supplied (`session.py:15-16` names it as one of the three
+-    trust-the-arg boundaries the seam exists to close); here it is a name the
+-    system witnessed, and 0083's trigger then binds that name to the episode
+-    so the row and its record cannot disagree.
+-
+-    **NOTHING IS SEALED INTO `spine.events`, AND THAT IS MEASURED, NOT
+-    FORGOTTEN.** The record of a freeze is its `send_freeze_episodes` row —
+-    INSERT-only, ENABLE ALWAYS-guarded, already carrying actor · reason · at ·
+-    a monotonic order (0083 + 0093). §5.8 says *"recorded as an episode"* and
+-    names no event word; no `freeze.*` literal exists in any of the three
+-    homes a literal must live in (`spine.event_literals`,
+-    `statespec/model.py::CLOSED_LITERALS`, ARCHITECTURE §5.7's authoritative
+-    table), and minting one is a versioned schema act — plus a global freeze
+-    has no card, so `freeze.*` would force `0002`'s `card_scope` CHECK to
+-    widen to a fifth system-scoped namespace. That is his to rule, not mine to
+-    invent. **Flagged §11-A34.**
+-
+-    The refusals, each its own honest answer:
+-      * no session → 401 (the guard, before this body runs), naming no
+-        operator handle — an unwitnessed caller may not learn who sits here;
+-      * a body naming an actor → 422 (`extra="forbid"`, never a silent
+-        re-attribution);
+-      * a blank/whitespace reason, one over 512, or one carrying control
+-        characters → 422, refused at the edge so the schema's own refusal is
+-        never the thing a typed reason dies on;
+-      * a campus already frozen → 409 naming the human who stopped it, their
+-        reason and their clock — never a silent re-throw that puts a second
+-        name over the first (0093's lesson, one layer up).
+-    """
+-    return _move_switch(frozen=True, reason=body.reason, operator=operator)
+-
+-
+-@router.post("/send-posture/freeze/lift", response_model=SendPosture)
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _move_switch(frozen=True, body=body, operator=operator,
++                        session_cookie=session_cookie, confirm=True)
++
++
++@router.post("/send-posture/freeze/lift")
+ def console_lift_freeze(
+     body: FreezeIn,
+     operator: WitnessedOperator = Depends(require_operator),
+-) -> SendPosture:
+-    """**THE SAME CEREMONY, REVERSED** — a named human lets this campus send
+-    again (R2: *"unfreeze is the same ceremony reversed; both sealed"*).
+-
+-    **A POST TO `…/lift`, NEVER A `DELETE`.** §5.8: *"Lifting a freeze is the
+-    same ceremony as throwing one — it is a new episode, never an erasure"*,
+-    and `freeze.py`'s own header says the log is INSERT-only precisely because
+-    "unfreezing is a new episode, never an erasure". A `DELETE` verb over an
+-    append-only record would be the wrong word for the act in the one place
+-    the word matters.
+-
+-    It carries the same REQUIRED typed reason as the throw, and the symmetry
+-    is deliberate: un-silencing a campus is exactly as much a named human's
+-    act as silencing one, and the record of why the hazard is over is the
+-    record a later reader needs most.
+-
+-    Its refusals are the throw's, with one asymmetry that is `posture.py`'s
+-    law rather than an oversight: **a lift on a campus that is not frozen
+-    answers 409 and names NOBODY.** There is no standing freeze to have an
+-    owner, and printing the last human to lift one beside "not frozen" reads
+-    as a live freeze thrown by them.
+-
+-    **AND IT NEVER OVER-CLAIMS.** If the PLATFORM switch is also thrown, this
+-    lift moves the campus row and the answer still reads `sends_open: false`,
+-    naming the platform's freeze — because the route answers with the fence's
+-    own reading and not with a report about the row it touched.
+-    """
+-    return _move_switch(frozen=False, reason=body.reason, operator=operator)
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
++) -> dict:
++    return _move_switch(frozen=False, body=body, operator=operator,
++                        session_cookie=session_cookie, confirm=True)
+ 
+ 
+ # ── THE CONFESSION'S TWO HUMAN ACTS (C2-1's "missing organ routes") ──────────
+diff --git a/packages/spine/console/freeze_review.py b/packages/spine/console/freeze_review.py
+new file mode 100644
+--- /dev/null
++++ b/packages/spine/console/freeze_review.py
+@@ -0,0 +1,114 @@
++"""Exact review of the two campus switch acts; no platform-wide authority."""
++from contextlib import contextmanager
++import hashlib
++import hmac
++import json
++
++from packages.spine.notify.freeze import lock_freeze_scope
++from packages.spine.notify.notice_action_review import locked_actor
++from packages.spine.tenancy import assert_session_tenant
++
++_DOMAIN = b'libration/campus-send-review/v1\0'
++REVIEW_REFUSED = (
++    'This review cannot be used for this campus send change. This attempt did '
++    'not record a campus send change. Review it again before confirming.')
++_CAMPUS = ('frozen', 'version', 'thrown_by', 'reason', 'updated_at')
++
++
++def _campus_row(cur, tenant_id):
++    cur.execute('SELECT frozen, version, thrown_by, reason, updated_at '
++                'FROM spine.tenant_send_freeze WHERE tenant_id=%s FOR UPDATE',
++                (tenant_id,))
++    return cur.fetchone()
++
++
++def _record(fields, row):
++    return None if row is None else {
++        key: value.isoformat() if hasattr(value, 'isoformat') else value
++        for key, value in zip(fields, row)}
++
++
++@contextmanager
++def locked_freeze_review(conn, *, tenant_id, frozen, reason, actor,
++                         reauthorize, already_there):
++    """All supported writer/input waits precede same-cookie reauthentication.
++
++    The shared global then exclusive campus scope matches correction readers'
++    global-before-campus order. Existing row locks also protect those rows;
++    the campus scope handles the first INSERT when its row does not yet exist.
++    Operator/tenant SHARE locks protect identity and the eventual tenant FK.
++    Heartbeat is unrelated to this act and is not a review precondition.
++    """
++    with conn.transaction(), conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++        lock_freeze_scope(cur, None, shared=True)
++        lock_freeze_scope(cur, tenant_id)
++        cur.execute("SELECT value, version, updated_at FROM spine.send_policy "
++                    "WHERE policy_key='global_send_freeze' FOR SHARE")
++        global_row = cur.fetchone()
++        campus_row = _campus_row(cur, tenant_id)
++        current_actor, key = locked_actor(cur, tenant_id=tenant_id, actor=actor,
++            reauthorize=reauthorize, refusal=REVIEW_REFUSED)
++        cur.execute('SELECT display_name FROM spine.tenants WHERE tenant_id=%s',(tenant_id,))
++        campus_name = cur.fetchone()[0]
++        current_campus = bool(campus_row[0]) if campus_row else False
++        if current_campus == frozen:
++            standing = None if campus_row is None else (
++                campus_row[0], campus_row[2], campus_row[3], campus_row[4])
++            raise ValueError(already_there(standing, frozen))
++        global_frozen = bool(global_row[0]['frozen']) if global_row else True
++        campus_stop = None if not current_campus else dict(
++            actor_ref=campus_row[2], reason=campus_row[3], at=campus_row[4].isoformat())
++        review = dict(format='campus-send-review/v1', act='freeze' if frozen else 'lift',
++            target=dict(tenant_id=tenant_id, campus_name=campus_name),
++            current=dict(frozen_globally=global_frozen, frozen_for_campus=current_campus,
++                         sends_open=not global_frozen and not current_campus,
++                         campus_stop=campus_stop),
++            proposal=dict(reason=reason, frozen_for_campus=frozen,
++                          sends_open=not global_frozen and not frozen),
++            actor=current_actor)
++        hidden = dict(global_row=_record(('value','version','updated_at'),global_row),
++                      campus_row=_record(_CAMPUS,campus_row))
++        canonical = json.dumps(dict(review=review,hidden=hidden),sort_keys=True,
++            separators=(',',':'),ensure_ascii=True,allow_nan=False).encode()
++        review['commitment'] = hmac.new(key,_DOMAIN+canonical,hashlib.sha256).hexdigest()
++        yield review, campus_row
++
++
++def verify_freeze_review(review, commitment):
++    if not hmac.compare_digest(review['commitment'],commitment):
++        raise ValueError(REVIEW_REFUSED)
++
++
++def episode_boundary(cur, tenant_id):
++    """An order boundary, never an episode count; caller owns exclusive scope."""
++    cur.execute("SELECT COALESCE(max(episode_seq),0) FROM spine.send_freeze_episodes "
++                "WHERE scope='tenant' AND tenant_id=%s",(tenant_id,))
++    return cur.fetchone()[0]
++
++
++def recorded_episode(cur, *, review, before_seq, before_row):
++    """Require the exact single new target episode, including prior-TX episodes.
++
++    Supported writers cannot enter the target scope until this transaction
++    ends. Earlier episodes, even in this transaction with the same timestamp,
++    fall below the captured boundary. No newest-row heuristic or xmin is used.
++    """
++    tenant_id=review['target']['tenant_id']
++    cur.execute('SELECT episode_id, scope, tenant_id, action, actor_ref, reason, at '
++                'FROM spine.send_freeze_episodes WHERE scope=\'tenant\' '
++                'AND tenant_id=%s AND episode_seq>%s',(tenant_id,before_seq))
++    rows=cur.fetchall()
++    row=_campus_row(cur,tenant_id)
++    expected_version=before_row[1]+1 if before_row else 1
++    proposal=review['proposal']; actor=review['actor']['handle']
++    action='frozen' if proposal['frozen_for_campus'] else 'unfrozen'
++    if (len(rows)!=1 or row is None or row[0]!=proposal['frozen_for_campus']
++            or row[1]!=expected_version or row[2]!=actor or row[3]!=proposal['reason']):
++        raise RuntimeError('The campus send result could not be verified.')
++    episode=rows[0]
++    if (episode[1]!='tenant' or str(episode[2])!=tenant_id or episode[3]!=action
++            or episode[4]!=actor or episode[5]!=proposal['reason'] or episode[6]!=row[4]):
++        raise RuntimeError('The campus send result could not be verified.')
++    return dict(episode_id=str(episode[0]),scope=episode[1],tenant_id=str(episode[2]),
++                action=episode[3],actor_ref=episode[4],reason=episode[5],at=episode[6].isoformat())
+diff --git a/packages/spine/tests/test_console_freeze.py b/packages/spine/tests/test_console_freeze.py
+--- a/packages/spine/tests/test_console_freeze.py
++++ b/packages/spine/tests/test_console_freeze.py
+@@ -112,11 +112,14 @@
+                                 json={"handle": handle, "password": password})
+ 
+     def _throw(self, **body):
++        review=self.client.post("/api/console/send-posture/freeze-review",json={"reason":body.get("reason","")})
++        body.setdefault("review_commitment",review.json().get("commitment","0"*64))
+         return self.client.post("/api/console/send-posture/freeze", json=body)
+ 
+     def _lift(self, **body):
+-        return self.client.post("/api/console/send-posture/freeze/lift",
+-                                json=body)
++        review=self.client.post("/api/console/send-posture/freeze/lift-review",json={"reason":body.get("reason","")})
++        body.setdefault("review_commitment",review.json().get("commitment","0"*64))
++        return self.client.post("/api/console/send-posture/freeze/lift", json=body)
+ 
+     def _switch(self):
+         """The campus switch's OWN row — the standing state and the human it
+@@ -215,7 +218,7 @@
+         self.assertEqual(self._sign_in().status_code, 200)
+         r = self._throw(reason="the fire panel is in alarm")
+         self.assertEqual(r.status_code, 200, r.text)
+-        body = r.json()
++        body = r.json()["posture"]
+ 
+         self.assertFalse(body["sends_open"])
+         self.assertTrue(body["frozen_for_campus"],
+@@ -261,8 +264,8 @@
+         # AND THE OPEN SWITCH SHOWS NO NAME (posture.py's own law): a lifted
+         # freeze is history, and showing its name beside an open switch reads
+         # as a live one.
+-        self.assertTrue(r.json()["sends_open"])
+-        self.assertIsNone(r.json()["thrown_by"])
++        self.assertTrue(r.json()["posture"]["sends_open"])
++        self.assertIsNone(r.json()["posture"]["thrown_by"])
+ 
+     # ── 2 · THE POINT OF THE SWITCH — the fence actually refuses ────────────
+     def test_the_FENCE_REFUSES_A_SEND_under_a_route_thrown_freeze(self):
+@@ -427,54 +430,26 @@
+         self.assertIn("a real stop", self._switch()[2])
+ 
+     def test_the_RACE_ARM_IS_REACHED_THROUGH_THE_ROUTE_and_answers_409(self):
+-        """**THE SIX-LINE MOCK TEST THE R2 DOOR OWED** (the 2026-08-21
+-        re-door's F3).
+-
+-        The witness above drives `set_freeze` DIRECTLY, so it proves what
+-        postgres raises and NOTHING about the route that must catch it:
+-        re-pointing `_move_switch`'s `except psycopg.errors.RaiseException` to
+-        `CheckViolation` left that test fully GREEN while the real race turned
+-        the gravest control in the product into a 500 — a wordless server
+-        error on the act that stops every send on a campus.
+-
+-        A route cannot interleave with itself, so the race is REPRODUCED at
+-        its own seam: `_campus_switch` is the read the CAS decides on, and a
+-        patched one that answers "not frozen" for a campus that IS frozen is
+-        exactly the state the route lands in when a colleague moves the switch
+-        between its read and its write. The CAS then passes, `set_freeze`
+-        meets 0083, and this asserts what the OPERATOR gets — 409, in the
+-        schema's own words, not a 500.
+-
+-        **AND THE STANDING OWNER SURVIVES IT**, which is the property the
+-        whole layer exists for: the refused write never landed, so `thrown_by`
+-        and the reason still name the human who really stopped this campus.
+-        (The raced 409 carries 0083's sentence, which names no human — only
+-        the CAS refusal one layer up can, and
+-        `test_a_DOUBLE_THROW_is_409_naming_the_STANDING_owner` holds that.)"""
+-        self.assertEqual(self._sign_in().status_code, 200)
+-        self.assertEqual(self._throw(reason="a real stop").status_code, 200)
+-        before = len(self._episodes())
+-
+-        self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
+-        with mock.patch("packages.spine.api.console_api._campus_switch",
+-                        return_value=(False, None, None, None)):
+-            r = self._throw(reason="the racing throw")
+-        self.assertEqual(r.status_code, 409, r.text)
+-        self.assertIn("already where you are putting it", r.json()["detail"],
+-                      "the raced write did not come back as the SCHEMA's own "
+-                      "refusal — an `except` on the wrong class turns this "
+-                      "into a 500 on the gravest control in the product")
+-        self.assertNotIn("CONTEXT:", r.json()["detail"],
+-                         "the 409 leaks postgres's CONTEXT block at the "
+-                         "operator")
+-
+-        frozen, thrown_by, reason = self._switch()
+-        self.assertTrue(frozen)
+-        self.assertEqual(thrown_by, SEAT, "the raced throw RE-ATTRIBUTED the "
+-                                          "standing freeze")
+-        self.assertIn("a real stop", reason)
+-        self.assertEqual(len(self._episodes()), before,
+-                         "a refused raced throw wrote an episode")
++        """A real schema conflict stays 409 and rolls back the entire request.
++
++        Supported callers now serialize before the review check. Inject a
++        second actual write inside the same final transaction to reach the
++        store's real non-flip exception, preserving this HTTP error witness.
++        """
++        from unittest.mock import patch
++        from packages.spine.api import console_api
++        self._sign_in()
++        before=self._episodes()
++        review=self.client.post("/api/console/send-posture/freeze-review",json={"reason":"Fictional schema conflict."}).json()
++        original=console_api.set_freeze
++        def twice(conn,**kwargs):
++            original(conn,**kwargs)
++            original(conn,**kwargs)
++        with patch.object(console_api,"set_freeze",twice):
++            result=self.client.post("/api/console/send-posture/freeze",json={"reason":review["proposal"]["reason"],"review_commitment":review["commitment"]})
++        self.assertEqual(result.status_code,409,result.text)
++        self.assertIn("already where you are putting it",result.json()["detail"])
++        self.assertFalse(self._frozen());self.assertEqual(self._episodes(),before)
+ 
+     def test_LIFTING_an_unfrozen_campus_is_409_and_NAMES_NOBODY(self):
+         """The other half of the CAS. There is no standing freeze, so there is
+@@ -512,7 +487,7 @@
+         try:
+             r = self._lift(reason="our own hazard is cleared")
+             self.assertEqual(r.status_code, 200, r.text)
+-            body = r.json()
++            body = r.json()["posture"]
+             self.assertFalse(body["frozen_for_campus"],
+                              "the campus switch did not lift")
+             self.assertFalse(body["sends_open"],
+diff --git a/packages/spine/tests/test_freeze_review.py b/packages/spine/tests/test_freeze_review.py
+new file mode 100644
+--- /dev/null
++++ b/packages/spine/tests/test_freeze_review.py
+@@ -0,0 +1,338 @@
++"""Campus freeze review binding on a real, fictional local PostgreSQL."""
++import unittest
++from packages.spine.tests.test_console_freeze import FreezeRoute
++
++class FreezeReview(unittest.TestCase):
++    setUpClass=classmethod(FreezeRoute.setUpClass.__func__)
++    tearDownClass=classmethod(FreezeRoute.tearDownClass.__func__)
++    setUp=FreezeRoute.setUp
++    _switch=FreezeRoute._switch
++    _episodes=FreezeRoute._episodes
++    _frozen=FreezeRoute._frozen
++    _sign_in=FreezeRoute._sign_in
++
++    def test_reason_only_cannot_stop_campus_without_review(self):
++        self._sign_in();before=self._episodes()
++        response=self.client.post('/api/console/send-posture/freeze',json={'reason':'The proposal was never reviewed.'})
++        self.assertEqual(response.status_code,422,response.text)
++        self.assertFalse(self._frozen());self.assertEqual(self._episodes(),before)
++
++    def test_equivalent_uuid_configuration_preserves_review_and_both_actual_acts(self):
++        import os
++        from unittest.mock import patch
++        from packages.spine.tests.test_console_freeze import T1
++        tenant = 'abcdefab-0000-4000-8000-000000000001'
++        self.conn.execute('INSERT INTO spine.tenants '
++            '(tenant_id,slug,display_name,synthetic) VALUES(%s,%s,%s,true)',
++            (tenant,'fictional-canonical-campus','Fictional Canonical Campus'))
++        self.conn.execute('INSERT INTO spine.operators '
++            '(tenant_id,handle,display_name,password_hash) '
++            'SELECT %s,handle,display_name,password_hash FROM spine.operators '
++            "WHERE tenant_id=%s AND handle='dean-rivera'", (tenant,T1))
++        with patch.dict(os.environ, SPINE_TENANT_ID=tenant.upper()):
++            identity = self._sign_in().json()
++            self.assertEqual(identity['tenant_id'], tenant)
++            for act in ('freeze','lift'):
++                review = self._review(act)
++                self.assertEqual(review['target']['tenant_id'], tenant)
++                self.assertEqual(review['actor'], identity)
++                with patch.dict(os.environ, SPINE_TENANT_ID=tenant):
++                    self.assertEqual(self._review(act), review)
++                # A different UUID is still a different authority scope.
++                with patch.dict(os.environ, SPINE_TENANT_ID=T1):
++                    self.assertEqual(self._confirm(review).status_code, 401)
++                response = self._confirm(review)
++                self.assertEqual(response.status_code, 200, response.text)
++                result = response.json()
++                self.assertEqual(result['target'], review['target'])
++                self.assertEqual(result['episode']['tenant_id'], tenant)
++                self.assertEqual(result['episode']['actor_ref'], identity['handle'])
++                self.assertEqual(result['episode']['reason'], review['proposal']['reason'])
++                self.assertEqual(result['episode']['action'], 'frozen' if act=='freeze' else 'unfrozen')
++            rows = self.conn.execute('SELECT action,actor_ref,reason FROM '
++                'spine.send_freeze_episodes WHERE tenant_id=%s ORDER BY episode_seq',
++                (tenant,)).fetchall()
++            self.assertEqual(rows, [('frozen',identity['handle'],'  Fictional exact grounds.  '),
++                                   ('unfrozen',identity['handle'],'  Fictional exact grounds.  ')])
++            self.assertFalse(self.conn.execute('SELECT frozen FROM spine.tenant_send_freeze '
++                'WHERE tenant_id=%s', (tenant,)).fetchone()[0])
++
++    from packages.spine.tests.test_approval_review import ApprovalReview
++    _connection=ApprovalReview._connection
++    _wait_for_blocker=ApprovalReview._wait_for_blocker
++
++    def _review(self, act='freeze', reason='  Fictional exact grounds.  '):
++        path='/api/console/send-posture/freeze'+('/lift' if act=='lift' else '')+'-review'
++        response=self.client.post(path,json={'reason':reason})
++        self.assertEqual(response.status_code,200,response.text)
++        return response.json()
++
++    def _confirm(self, review, **changes):
++        path='/api/console/send-posture/freeze'+('/lift' if review['act']=='lift' else '')
++        return self.client.post(path,json=dict(reason=review['proposal']['reason'],
++            review_commitment=review['commitment'],**changes))
++
++    def _set(self, conn, frozen, tenant=None):
++        from packages.spine.notify.freeze import set_freeze
++        from packages.spine.tests.test_console_freeze import T1
++        set_freeze(conn,tenant_id=T1 if tenant=='campus' else tenant,frozen=frozen,
++                   actor_ref='fictional-fixture',reason='Fictional concurrency exercise.')
++
++    def test_both_reviews_read_only_and_exact_one_episode_receipt(self):
++        from packages.spine.tests.test_console_freeze import T1
++        from uuid import UUID
++        identity=self._sign_in().json()
++        for act in ('freeze','lift'):
++            before=self._episodes();review=self._review(act)
++            self.assertEqual(self._episodes(),before)
++            self.assertEqual(review['actor'],identity)
++            self.assertEqual(set(review),{'format','act','target','current','proposal','actor','commitment'})
++            self.assertEqual(review['format'],'campus-send-review/v1')
++            self.assertEqual(review['target']['tenant_id'],T1)
++            self.assertEqual(review['proposal']['reason'],'  Fictional exact grounds.  ')
++            self.assertEqual(review['current']['frozen_for_campus'],act=='lift')
++            self.assertEqual(review['proposal']['frozen_for_campus'],act=='freeze')
++            if act=='lift':
++                self.assertEqual(review['current']['campus_stop']['actor_ref'],identity['handle'])
++                self.assertEqual(review['current']['campus_stop']['reason'],'  Fictional exact grounds.  ')
++            else:self.assertIsNone(review['current']['campus_stop'])
++            response=self._confirm(review);self.assertEqual(response.status_code,200,response.text)
++            result=response.json();episode=result['episode'];UUID(episode['episode_id'])
++            self.assertEqual(result['format'],'campus-send-result/v1');self.assertEqual(result['act'],act)
++            self.assertEqual(result['target'],review['target'])
++            self.assertEqual(episode['action'],'frozen' if act=='freeze' else 'unfrozen')
++            self.assertEqual(episode['actor_ref'],identity['handle']);self.assertEqual(episode['reason'],review['proposal']['reason'])
++            self.assertEqual(episode['tenant_id'],T1);self.assertEqual(episode['scope'],'tenant')
++            persisted=self.conn.execute('SELECT actor_ref,reason,at FROM spine.send_freeze_episodes WHERE episode_id=%s',(episode['episode_id'],)).fetchone()
++            self.assertEqual(persisted[:2],(identity['handle'],review['proposal']['reason']))
++            self.assertEqual(persisted[2].isoformat(),episode['at'])
++            self.assertEqual(len(self._episodes()),len(before)+1)
++            self.assertEqual(self._confirm(review).status_code,409)
++            self.assertEqual(len(self._episodes()),len(before)+1)
++
++    def test_campus_lift_under_global_freeze_remains_eligible_and_honest(self):
++        self._sign_in();self._set(self.conn,True,'campus');self._set(self.conn,True)
++        try:
++            review=self._review('lift')
++            self.assertTrue(review['current']['frozen_globally']);self.assertFalse(review['proposal']['sends_open'])
++            response=self._confirm(review);self.assertEqual(response.status_code,200,response.text)
++            self.assertFalse(response.json()['posture']['sends_open'])
++            self.assertFalse(response.json()['posture']['frozen_for_campus'])
++            self.assertEqual(response.json()['episode']['action'],'unfrozen')
++            self.assertNotEqual(response.json()['episode']['actor_ref'],response.json()['posture']['thrown_by'])
++        finally:self._set(self.conn,False)
++
++    def test_raw_reason_and_commitment_tampering_do_not_record(self):
++        self._sign_in();review=self._review();before=self._episodes()
++        for body in ({'reason':review['proposal']['reason'].strip(),'review_commitment':review['commitment']},
++                     {'reason':review['proposal']['reason'],'review_commitment':'0'*64}):
++            response=self.client.post('/api/console/send-posture/freeze',json=body)
++            self.assertEqual(response.status_code,409,response.text)
++        self.assertEqual(self._episodes(),before);self.assertFalse(self._frozen())
++        for extra in ({'actor_ref':'forged'},{'tenant_id':'00000000-0000-0000-0000-000000000001'}):
++            response=self.client.post('/api/console/send-posture/freeze-review',json=dict(reason='Fictional grounds.',**extra))
++            self.assertEqual(response.status_code,422,response.text)
++        long=self._review(reason='x'*512)
++        self.assertEqual(self._confirm(long).status_code,200)
++        self.assertEqual(self.client.post('/api/console/send-posture/freeze/lift-review',json={'reason':'x'*513}).status_code,422)
++
++    def test_campus_and_global_ABA_versions_invalidate_equal_public_review(self):
++        self._sign_in()
++        for scope in ('campus',None):
++            review=self._review()
++            self._set(self.conn,True,scope);self._set(self.conn,False,scope)
++            fresh=self._review(reason=review['proposal']['reason'])
++            self.assertEqual({k:v for k,v in review.items() if k!='commitment'},
++                             {k:v for k,v in fresh.items() if k!='commitment'})
++            self.assertNotEqual(review['commitment'],fresh['commitment'])
++            before=self._episodes();self.assertEqual(self._confirm(review).status_code,409)
++            self.assertEqual(self._episodes(),before)
++        self.assertEqual(self._confirm(fresh).status_code,200)
++
++    def test_full_identity_and_binding_key_changes_refuse_old_review(self):
++        import os
++        from unittest.mock import patch
++        from packages.spine.api import session
++        from packages.spine.tests.test_console_freeze import T1
++        self._sign_in();review=self._review();actor=review['actor']
++        self._sign_in(handle='ops-lead');self.assertEqual(self._confirm(review).status_code,409);self._sign_in()
++        for table,key,column,value in (('operators','operator_id','display_name','Fictional Renamed Seat'),
++                ('operators','operator_id','handle','fictional-renamed-handle'),
++                ('tenants','tenant_id','display_name','Fictional Renamed Campus')):
++            rowid=actor['operator_id'] if table=='operators' else T1
++            before=self.conn.execute(f'SELECT {column} FROM spine.{table} WHERE {key}=%s',(rowid,)).fetchone()[0]
++            self.conn.execute(f'UPDATE spine.{table} SET {column}=%s WHERE {key}=%s',(value,rowid))
++            try:self.assertEqual(self._confirm(review).status_code,409)
++            finally:self.conn.execute(f'UPDATE spine.{table} SET {column}=%s WHERE {key}=%s',(before,rowid))
++        with patch.dict(os.environ,SPINE_SESSION_SECRET='rotated-fictional-session-key'):
++            self.client.cookies.clear();self.client.cookies.set(session.SESSION_COOKIE,session.mint_token(actor['operator_id'],T1))
++            self.assertEqual(self._confirm(review).status_code,409)
++        self.assertFalse(self._frozen())
++
++    def _http_wait(self, review, blocker, *, expires=False, prepare=False):
++        from concurrent.futures import ThreadPoolExecutor
++        from contextlib import contextmanager
++        from threading import Event
++        from unittest.mock import patch
++        import time
++        from fastapi.testclient import TestClient
++        from packages.spine.api import console_api,session
++        from packages.spine.api.app import app
++        cookie=dict(self.client.cookies);entered=Event();opened=[];clock=[time.time()]
++        original_conn=console_api._conn;original_verify=session._verify_token
++        @contextmanager
++        def connection():
++            with original_conn() as conn:
++                opened.append(conn);entered.set();yield conn
++        def verify(token):
++            with patch.object(session.time,'time',return_value=clock[0]):return original_verify(token)
++        def send():
++            with TestClient(app,cookies=cookie) as client:
++                path='/api/console/send-posture/freeze'+('/lift' if review['act']=='lift' else '')
++                body={'reason':review['proposal']['reason']}
++                if prepare:path+='-review'
++                else:body['review_commitment']=review['commitment']
++                return client.post(path,json=body)
++        with ThreadPoolExecutor(max_workers=1) as pool,patch.object(console_api,'_conn',connection),patch.object(session,'_verify_token',side_effect=verify):
++            future=pool.submit(send)
++            try:
++                self.assertTrue(entered.wait(5));self._wait_for_blocker(opened[0],blocker)
++                if expires:clock[0]+=session.SESSION_TTL_SECONDS+1
++            finally:blocker.commit()
++            return future.result(timeout=8)
++
++    def test_session_expires_after_each_real_dependency_lock_in_both_phases(self):
++        from packages.spine.notify.freeze import lock_freeze_scope
++        from packages.spine.tests.test_console_freeze import T1
++        # Ensure the campus row exists without retaining a stop.
++        if self._switch() is None:self._set(self.conn,True,'campus');self._set(self.conn,False,'campus')
++        for act in ('freeze','lift'):
++            if act=='lift':self._set(self.conn,True,'campus')
++            for prepare in (True,False):
++                for kind in ('global_scope','campus_scope','global_row','campus_row','operator','tenant'):
++                    with self.subTest(act=act,prepare=prepare,lock=kind):
++                        self._sign_in();review=self._review(act);before=self._episodes()
++                        with self._connection() as blocker:
++                            blocker.execute('BEGIN')
++                            if kind.endswith('_scope'):
++                                with blocker.cursor() as cur:lock_freeze_scope(cur,None if kind=='global_scope' else T1)
++                            elif kind=='global_row':blocker.execute("SELECT 1 FROM spine.send_policy WHERE policy_key='global_send_freeze' FOR UPDATE")
++                            elif kind=='campus_row':blocker.execute('SELECT 1 FROM spine.tenant_send_freeze WHERE tenant_id=%s FOR UPDATE',(T1,))
++                            elif kind=='operator':blocker.execute('SELECT 1 FROM spine.operators WHERE operator_id=%s FOR UPDATE',(review['actor']['operator_id'],))
++                            else:blocker.execute('SELECT 1 FROM spine.tenants WHERE tenant_id=%s FOR UPDATE',(T1,))
++                            response=self._http_wait(review,blocker,expires=True,prepare=prepare)
++                        self.assertEqual(response.status_code,401,response.text);self.assertEqual(self._episodes(),before)
++
++    def test_actor_disable_rename_and_valid_wait_control(self):
++        for change in ('disabled','renamed','none'):
++            self._sign_in();review=self._review();actor=review['actor'];before=self._episodes()
++            with self._connection() as blocker:
++                blocker.execute('BEGIN')
++                clause='active=false' if change=='disabled' else "display_name='Fictional Changed Seat'" if change=='renamed' else 'active=active'
++                blocker.execute(f'UPDATE spine.operators SET {clause} WHERE operator_id=%s',(actor['operator_id'],))
++                response=self._http_wait(review,blocker)
++            try:
++                self.assertEqual(response.status_code,401 if change=='disabled' else 409 if change=='renamed' else 200,response.text)
++                if change!='none':self.assertEqual(self._episodes(),before)
++            finally:self.conn.execute('UPDATE spine.operators SET active=true,display_name=%s WHERE operator_id=%s',(actor['display_name'],actor['operator_id']))
++
++    def test_duplicate_concurrent_final_has_one_actual_episode(self):
++        from concurrent.futures import ThreadPoolExecutor
++        from fastapi.testclient import TestClient
++        from packages.spine.api.app import app
++        for act in ('freeze','lift'):
++            self._sign_in();review=self._review(act);before=self._episodes();cookie=dict(self.client.cookies)
++            def send(_):
++                with TestClient(app,cookies=cookie) as client:
++                    return client.post('/api/console/send-posture/freeze'+('/lift' if act=='lift' else ''),json={'reason':review['proposal']['reason'],'review_commitment':review['commitment']})
++            with ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(send,range(2)))
++            self.assertEqual(sorted(r.status_code for r in results),[200,409],[r.text for r in results])
++            self.assertEqual(len(self._episodes()),len(before)+1)
++            success=next(r.json() for r in results if r.status_code==200)
++            self.assertIsNotNone(self.conn.execute('SELECT 1 FROM spine.send_freeze_episodes WHERE episode_id=%s',(success['episode']['episode_id'],)).fetchone())
++
++    def test_same_transaction_prior_episodes_are_below_exact_receipt_boundary(self):
++        from contextlib import contextmanager
++        from unittest.mock import patch
++        from packages.spine.api import console_api
++        self._sign_in()
++        with self._connection() as conn,conn.transaction():
++            self._set(conn,True,'campus');self._set(conn,False,'campus')
++            start=conn.execute('SELECT now()').fetchone()[0]
++            prior=conn.execute('SELECT episode_id FROM spine.send_freeze_episodes').fetchall()
++            @contextmanager
++            def connection():yield conn
++            with patch.object(console_api,'_conn',connection):
++                review=self._review();response=self._confirm(review)
++            self.assertEqual(response.status_code,200,response.text)
++            episode=response.json()['episode'];self.assertNotIn((__import__('uuid').UUID(episode['episode_id']),),prior)
++            self.assertEqual(episode['at'],start.isoformat());self.assertEqual(episode['reason'],review['proposal']['reason'])
++            self.assertTrue(conn.execute('SELECT frozen FROM spine.tenant_send_freeze').fetchone()[0])
++
++    def test_schema_failure_and_receipt_failure_roll_back_switch_and_episode(self):
++        from unittest.mock import patch
++        from packages.spine.api import console_api
++        self._sign_in();review=self._review();before=self._episodes()
++        self.conn.execute("CREATE OR REPLACE FUNCTION pg_temp.fail_freeze_episode() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Fictional episode failure'; END $$")
++        self.conn.execute('CREATE TRIGGER freeze_review_failure BEFORE INSERT ON spine.send_freeze_episodes FOR EACH ROW EXECUTE FUNCTION pg_temp.fail_freeze_episode()')
++        try:
++            response=self._confirm(review);self.assertEqual(response.status_code,409,response.text)
++            self.assertNotIn('CONTEXT',response.text);self.assertFalse(self._frozen());self.assertEqual(self._episodes(),before)
++        finally:self.conn.execute('DROP TRIGGER freeze_review_failure ON spine.send_freeze_episodes')
++        with patch.object(console_api,'recorded_episode',side_effect=RuntimeError('Fictional result verification failure')):
++            with self.assertRaises(RuntimeError):self._confirm(review)
++        self.assertFalse(self._frozen());self.assertEqual(self._episodes(),before)
++
++    def _new_campus(self):
++        from uuid import uuid4
++        from packages.spine.tests.test_console_freeze import T1
++        tenant=str(uuid4())
++        self.conn.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES (%s,%s,%s,true)',
++                          (tenant,'fictional-'+tenant,'Fictional Fresh Campus'))
++        self.conn.execute("INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash) SELECT %s,handle,display_name,password_hash FROM spine.operators WHERE tenant_id=%s AND handle='dean-rivera'",(tenant,T1))
++        return tenant
++
++    def test_absent_campus_review_and_first_insert_bind_version_and_identity(self):
++        import os
++        from unittest.mock import patch
++        tenant=self._new_campus()
++        with patch.dict(os.environ,SPINE_TENANT_ID=tenant):
++            self._sign_in();review=self._review()
++            self.assertEqual(review['target'],{'tenant_id':tenant,'campus_name':'Fictional Fresh Campus'})
++            self.assertEqual(review['actor']['tenant_id'],tenant)
++            self.assertIsNone(self.conn.execute('SELECT frozen FROM spine.tenant_send_freeze WHERE tenant_id=%s',(tenant,)).fetchone())
++            response=self._confirm(review);self.assertEqual(response.status_code,200,response.text)
++            self.assertEqual(response.json()['episode']['tenant_id'],tenant)
++            self.assertEqual(self.conn.execute('SELECT frozen,version FROM spine.tenant_send_freeze WHERE tenant_id=%s',(tenant,)).fetchone(),(True,1))
++            self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.send_freeze_episodes WHERE tenant_id=%s',(tenant,)).fetchone()[0],1)
++
++    def test_writer_commit_while_final_waits_refuses_changed_campus_or_global(self):
++        for scope in ('campus',None):
++            self._sign_in();review=self._review()
++            with self._connection() as blocker:
++                blocker.execute('BEGIN');self._set(blocker,True,scope)
++                response=self._http_wait(review,blocker)
++            try:
++                self.assertEqual(response.status_code,409,response.text)
++                self.assertNotEqual(self._switch()[1] if self._switch() else None,review['actor']['handle'])
++            finally:self._set(self.conn,False,scope)
++
++    def test_target_and_global_writers_wait_but_other_campus_proceeds(self):
++        from concurrent.futures import ThreadPoolExecutor
++        from packages.spine.console.freeze_review import locked_freeze_review
++        from packages.spine.api.console_api import _already_there
++        from packages.spine.tests.test_console_freeze import T1
++        other=self._new_campus();actor=self._sign_in().json()
++        with self._connection() as reader,self._connection() as campus,self._connection() as global_writer,self._connection() as cross:
++            cross.execute("SELECT set_config('app.tenant_id',%s,false)",(other,))
++            with ThreadPoolExecutor(max_workers=3) as pool:
++                with locked_freeze_review(reader,tenant_id=T1,frozen=True,reason='Fictional locked proposal.',
++                        actor=actor,reauthorize=lambda:(actor,b'fictional-binding-key'),already_there=_already_there):
++                    campus_future=pool.submit(self._set,campus,True,'campus')
++                    global_future=pool.submit(self._set,global_writer,True)
++                    cross_future=pool.submit(self._set,cross,True,other)
++                    self._wait_for_blocker(campus,reader);self._wait_for_blocker(global_writer,reader)
++                    cross_future.result(timeout=5)
++                    self.assertFalse(campus_future.done());self.assertFalse(global_future.done())
++                campus_future.result(timeout=8);global_future.result(timeout=8)
++        self._set(self.conn,False,'campus');self._set(self.conn,False)
+diff --git a/packages/spine/tests/test_reason_visible.py b/packages/spine/tests/test_reason_visible.py
+--- a/packages/spine/tests/test_reason_visible.py
++++ b/packages/spine/tests/test_reason_visible.py
+@@ -1308,10 +1308,12 @@
+                         {"reason": reason, "review_commitment": "0" * 64}),
+             "resolve_review": (f"/api/console/escalations/{u}/resolve-review",
+                                {"reason": reason}),
++            "freeze_review": ("/api/console/send-posture/freeze-review", {"reason":reason}),
++            "lift_review": ("/api/console/send-posture/freeze/lift-review", {"reason":reason}),
+             "freeze": ("/api/console/send-posture/freeze",
+-                       {"reason": reason}),
++                       {"reason": reason,"review_commitment":"0"*64}),
+             "freeze_lift": ("/api/console/send-posture/freeze/lift",
+-                            {"reason": reason}),
++                            {"reason": reason,"review_commitment":"0"*64}),
+             "correction": (f"/api/console/cards/{u}/corrections",
+                            {"reason": reason,
+                             "corrects_event_id": str(uuid.uuid4())}),
+@@ -1412,10 +1414,13 @@
+         deleted, or truncated"* — so this leaves the campus open and then
+         matches on the reason rather than on position.
+         """
+-        self.client.post("/api/console/send-posture/freeze/lift",
+-                         json={"reason": "reopening for the witness"})
+-        r = self.client.post("/api/console/send-posture/freeze",
+-                             json={"reason": VISIBLE_PLUS_INVISIBLE})
++        def act(path, reason):
++            review_path=path+'-review'
++            review=self.client.post(review_path,json={"reason":reason})
++            if review.status_code!=200:return review
++            return self.client.post(path,json={"reason":reason,"review_commitment":review.json()["commitment"]})
++        act("/api/console/send-posture/freeze/lift", "reopening for the witness")
++        r = act("/api/console/send-posture/freeze", VISIBLE_PLUS_INVISIBLE)
+         self.assertEqual(r.status_code, 200, r.text)
+         with self.conn.cursor() as cur:
+             cur.execute("SELECT reason FROM spine.send_freeze_episodes "
+@@ -1426,8 +1431,7 @@
+         # carried is still in the sealed record, unedited.
+         self.assertIn("​", [s for s in sealed
+                                  if s == VISIBLE_PLUS_INVISIBLE][0])
+-        self.client.post("/api/console/send-posture/freeze/lift",
+-                         json={"reason": "the witness is done"})
++        self.assertEqual(act("/api/console/send-posture/freeze/lift", "the witness is done").status_code,200)
+ 
+ 
+ class TheConfessionsAudienceDropsInvisibleNames(unittest.TestCase):

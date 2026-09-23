@@ -1,0 +1,26 @@
+{
+  "baseline01": {
+    "runner-used.py": true,
+    "subject-used.py": true,
+    "tests-used.py": true,
+    "fixture-used.sql": true
+  },
+  "baseline02": {
+    "runner-used.py": true,
+    "subject-used.py": true,
+    "tests-used.py": true,
+    "fixture-used.sql": true
+  },
+  "candidate01": {
+    "runner-used.py": true,
+    "subject-used.py": true,
+    "tests-used.py": true,
+    "fixture-used.sql": true
+  },
+  "candidate02": {
+    "runner-used.py": true,
+    "subject-used.py": true,
+    "tests-used.py": true,
+    "fixture-used.sql": true
+  }
+}

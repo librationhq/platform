@@ -1,0 +1,6 @@
+test_real_locks_expiry_disabled_and_valid_controls (packages.spine.tests.test_holds_transactions.HoldsTransactions.test_real_locks_expiry_disabled_and_valid_controls) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 18.437s
+
+OK

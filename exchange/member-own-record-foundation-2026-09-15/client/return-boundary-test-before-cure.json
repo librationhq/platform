@@ -1,0 +1,7 @@
+{
+  "status": "Additional discriminating cancellation test before any candidate cure; original tests preserved in candidate01.",
+  "candidate_sha256": "e6cf2035a533343f3c75ee5e9bfa8322897303d5c938d13569a2209368badfd0",
+  "test_sha256": "1d03f1826f4eadb86f49ed8d2b0497355ee681596545c1e3bcb4ec2335319d01",
+  "tests": 21,
+  "claim": "Source timing hypothesis only; regression not yet executed."
+}

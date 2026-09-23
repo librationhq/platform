@@ -1,0 +1,31 @@
+--- a/acceptance.py
++++ b/acceptance.py
+@@ -14,7 +14,7 @@
+ import inference_attempt_store as attempts
+ from inference_stage_completion import (OwnedStageCompletion, CompletionUnavailable,
+     identity_projection, metering_projection, parse_captured_response)
+-from inference_dispatch_composition import require_fictional_source_observation
++from inference_dispatch_composition import require_fictional_source_observation, require_fictional_source_observations
+ from packages.spine.understand.pass_basis import PassHandle, _metadata
+ from packages.spine.understand.runs import (record_step, record_owned_step, parse_response, prompt_hash,
+     _withhold_prose, LITERALS)
+@@ -296,13 +296,13 @@
+     capture=conn.execute('SELECT capture_id FROM spine.understanding_passes WHERE tenant_id=%s '
+         'AND card_id=%s AND pass_id=%s',(tenant,card,pass_handle.pass_id)).fetchone()
+     _require(capture is not None)
+-    for step,run,accept,attempt_id,kind,stored_scope in rows:
+-        if step=='u5':
+-            continue  # exact structural fields were checked by the SQL boundary
+-        a=admissions[attempt_id]
++    usable_dependencies={attempt_id:admissions[attempt_id].dependency_run_ids
++        for step,run,accept,attempt_id,kind,stored_scope in called if kind=='usable'}
++    if usable_dependencies:
++        require_fictional_source_observations(conn,tenant_id=tenant,pass_handle=pass_handle,
++            capture_id=capture[0],dependencies=usable_dependencies)
++    for step,run,accept,attempt_id,kind,stored_scope in called:
+         if kind=='usable':
+-            require_fictional_source_observation(conn,tenant_id=tenant,attempt_id=attempt_id,
+-                pass_handle=pass_handle,capture_id=capture[0],dependency_run_ids=a.dependency_run_ids)
+             try:
+                 conn.execute('SELECT spine.assert_fictional_attempt_time(a) FROM spine.inference_attempts a '
+                     'WHERE tenant_id=%s AND attempt_id=%s',(tenant,attempt_id))

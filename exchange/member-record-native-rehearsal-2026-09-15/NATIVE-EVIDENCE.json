@@ -1,0 +1,79 @@
+{
+  "scope": "Root native report/record observations and actual loopback API/PG lifecycle; not full platform acceptance",
+  "run_id": "250776b4-9dba-4732-a9ea-6f9cf780154f",
+  "native_browser_tab": "26 (closed)",
+  "viewport_override_reset": true,
+  "source_selection": "MemberReport2e3799a8; record body9e4e3b0a; hostd8b1614a; CSSef1be068 unchanged",
+  "source_inputs": 306,
+  "external_inputs": 2,
+  "declared_imports": 105,
+  "loaded_modules": 87,
+  "historical_sql_inputs": 135,
+  "api_requests": 29,
+  "status_counts": {
+    "200": 29
+  },
+  "route_counts": {
+    "GET /api/member/session/context": 17,
+    "POST /api/member/session/login": 3,
+    "POST /api/reports": 1,
+    "GET /api/member/record": 5,
+    "POST /api/member/session/logout": 3
+  },
+  "database": {
+    "receipts": {
+      "9bbce1ae-bc7d-4902-9880-899d35f5c68d": {
+        "request_id": "dcd9b440-ac75-4ee1-92b0-265f25bb4e9f",
+        "reporter_ref": "34ae7ed3-e008-4b6d-923b-a9dc3d9e4891",
+        "tier": "authenticated_member",
+        "scope": "cc5f06ea-15f9-4295-9f74-46264f214681/12c55c80-8699-49ed-95d7-bd10cef56a06"
+      }
+    },
+    "receipt_count": 1,
+    "returned_receipts_present": true,
+    "unobserved_receipts": [],
+    "record_access": {
+      "http_successes": 5,
+      "metadata_observed": 5,
+      "metadata_unavailable": 0,
+      "staged_rows": 5,
+      "unobserved_staged_rows": 0,
+      "observed_metadata_staged": true,
+      "comparison": "Exact actor, member scope, view kind, ordered object references and timestamps; staged, not sealed",
+      "limit": "Server-observed metadata is not browser receipt, rendering or comprehension; zero reads establish no journey",
+      "notice_producer": "Direct synthetic read fixtures only"
+    }
+  },
+  "runtime": {
+    "successful": true,
+    "seconds": 259.23883325001225,
+    "child_reaped": true,
+    "child_exit_code": 0,
+    "drift_check_complete": true,
+    "input_changes": [],
+    "owned_worker_absent": true
+  },
+  "http_stopped": true,
+  "build_and_types": {
+    "types": 0,
+    "build": 0
+  },
+  "open_finding": "P2 visual record type selection indistinguishable; separate CSS successor pending",
+  "bindings": {
+    "run.py": "7019007d23323154d144962130de8662c280b1faa05efbb0e2e07bc9cbd73217",
+    "runtime-sources.json": "199da30310dfa70ff506f58582ad3c0a4121e20110341687f956b2e7b3d236b9",
+    "ROOT-PREFLIGHT.json": "c37bf27d302f6d6b2797465735adb8e8f8bea58c7ba9745e0318dc5889322581",
+    "rehearsal01/inputs.json": "199da30310dfa70ff506f58582ad3c0a4121e20110341687f956b2e7b3d236b9",
+    "rehearsal01/results.json": "1ff53f7a5e9d33de05502399f5ca5f4c5ef706f0542af1bc8378e63f488d485e",
+    "rehearsal01/child-results.json": "c2017aaee45c04db7b2a59e04b5fd6869fcf1851c9520ea81aa5771473c2c644",
+    "NATIVE-OBSERVATIONS.md": "d1d81c883e39cab87e08bac05f87adf49339431963b2775f0f845a640e36320d",
+    "review-one/REPORT.md": "3ccc7a502f6a6b3ea41df3b5e1d840e812a570bcde1f1b04d7af873b97d857c1",
+    "review-two/REPORT.md": "32687a637379bfeeccd95ef83677cdc776a5d213bea53fe2cfcd1f52821d1b6a"
+  },
+  "limits": [
+    "No real data, SSO, external service, notice producer or send",
+    "Audit staging is not sealed proof",
+    "No native hidden-return, screen-reader or cross-engine acceptance",
+    "No current schema/full-oracle/landing/platform-completion claim"
+  ]
+}

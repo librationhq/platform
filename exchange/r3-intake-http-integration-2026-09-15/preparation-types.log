@@ -1,0 +1,2 @@
+src/ReportHttp.test.tsx(13,22): error TS2580: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node`.
+src/ReportHttp.test.tsx(14,18): error TS2580: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node`.

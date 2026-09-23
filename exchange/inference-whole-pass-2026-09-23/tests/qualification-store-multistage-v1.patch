@@ -1,0 +1,242 @@
+--- exchange/inference-qualification-store-2026-09-19/tests/test_store_v2.py
++++ exchange/inference-whole-pass-2026-09-23/tests/test_qualification_store_multistage_v1.py
+@@ -14,7 +14,7 @@
+ from packages.spine import tenancy
+ import appeal_security_fence as fence
+ 
+-METHODS = (
++RETAINED_METHODS = (
+     'test_absent_and_production_refuse_exact_fictional_roundtrip',
+     'test_withdraw_republish_keeps_signed_generation_and_monotone_authorization',
+     'test_configuration_replacement_history_reset_and_orphan_refuse',
+@@ -26,6 +26,8 @@
+     'test_expiry_after_real_source_wait_and_not_before',
+     'test_real_insert_commit_faults_and_malformed_stored_candidate_refuse',
+ )
++PROPOSED_METHODS = RETAINED_METHODS + ('test_multistage_unsorted_routes_withdrawal_and_same_candidate_epoch', 'test_multistage_missing_expired_and_not_yet_valid_refuse_whole_result', 'test_multistage_malformed_later_stage_keeps_valid_prefix_private', 'test_multistage_nowait_unwinds_prior_head_locks_and_source_owner')
++METHODS = ()  # Disabled: exact source, test and finite instrument review remain owed.
+ _CONFIG = None
+ 
+ 
+@@ -546,6 +548,220 @@
+             (self.scope,self.candidate.qualification_id)).fetchone()[0]),
+             values.envelope_bytes(self.candidate,self.signature))
+ 
++    def multistage_fixture(self, *, published=('u1', 'u3', 'u8')):
++        scope = uuid4()
++        self.admin.execute('INSERT INTO spine.inference_qualification_scopes '
++            '(scope_id,tenant_id,issuer_role) VALUES(%s,%s,%s)',
++            (scope,self.tenant,'qual_fixture_issuer'))
++        # Both exact rows precede the newer wildcard: precedence must win over
++        # its later ratification date. No exact U8 is manufactured or deleted.
++        routes = {'u1': self.route_id, 'u3': self.new_route(step='u3'), 'u8': self.new_route(step=None)}
++        now = self.now_ms()
++        subjects = {}
++        for step in ('u1', 'u3', 'u8'):
++            manifest = self.make_manifest(route_id=routes[step], stage=step)
++            candidate = replace(self.candidate, qualification_id=uuid4(),
++                manifest_commitment=values.manifest_commitment(manifest),
++                issued_at_ms=now, not_before_ms=now-1000, expires_at_ms=now+60000)
++            subjects[step] = dict(configuration=uuid4(), route=routes[step],
++                                  manifest=manifest, candidate=candidate)
++        for step in published:
++            self.assertEqual(self.publish_multistage_subject(scope,step,subjects[step]),1)
++        return scope,subjects
++
++    def publish_multistage_subject(self, scope, step, subject):
++        def write(c):
++            store.store_fictional_configuration(c,tenant_id=self.tenant,scope_id=scope,
++                configuration_id=subject['configuration'],manifest=subject['manifest'],routing_id=subject['route'])
++            store.publish_fictional_qualification(c,tenant_id=self.tenant,scope_id=scope,
++                configuration_id=subject['configuration'],candidate=subject['candidate'],
++                signature=self.signature,verifier_evidence=self.verifier,expected_epoch=0)
++            return store.activate_fictional_configuration(c,tenant_id=self.tenant,scope_id=scope,
++                stage=step,configuration_id=subject['configuration'],
++                qualification_id=subject['candidate'].qualification_id,expected_epoch=0)
++        return self.owned(self.issuer,write)
++
++    def read_multistage(self, scope, stages=('u8', 'u1', 'u3')):
++        return self.owned(self.reader,lambda c:store.read_fictional_current_locked(c,
++            tenant_id=self.tenant,scope_id=scope,stages=stages))
++
++    def assert_multistage(self, scope, subjects, result, *, stages=('u1', 'u3', 'u8'), authorization=None):
++        authorization = authorization or {}
++        self.assertEqual(tuple(v.stage for v in result),stages)
++        self.assertEqual(len({v.checked_at_ms for v in result}),1)
++        revision = self.admin.execute('SELECT revision FROM spine.inference_routing_revision').fetchone()[0]
++        for value in result:
++            expected = subjects[value.stage]
++            self.assertEqual((value.scope_id,value.configuration_id,value.configuration_epoch,
++                value.authorization_epoch,value.candidate_generation,value.routing_id,value.routing_revision),
++                (scope,expected['configuration'],1,authorization.get(value.stage,1),
++                 expected['candidate'].generation,expected['route'],revision))
++            self.assertEqual(values.manifest_bytes(value.manifest),values.manifest_bytes(expected['manifest']))
++            self.assertEqual(values.envelope_bytes(value.qualification,value.signature),
++                             values.envelope_bytes(expected['candidate'],self.signature))
++            self.assertEqual(value.verifier_evidence,self.verifier)
++            self.assertEqual(value.evidence_kind,'fictional-unverified')
++
++    def assert_multistage_refused(self, scope, message=None):
++        returned = []
++        with self.assertRaises(store.QualificationUnavailable) as caught:
++            returned.append(self.read_multistage(scope))
++        self.assertEqual(returned,[])  # No valid prefix escapes a later-stage failure.
++        self.assertEqual(self.reader.info.transaction_status,psycopg.pq.TransactionStatus.IDLE)
++        if message is not None:
++            self.assertEqual(str(caught.exception),message)
++
++    def test_multistage_unsorted_routes_withdrawal_and_same_candidate_epoch(self):
++        scope,subjects = self.multistage_fixture()
++        before = self.read_multistage(scope)
++        self.assert_multistage(scope,subjects,before)
++        self.assertEqual([self.admin.execute('SELECT step FROM spine.ai_model_routing WHERE routing_id=%s',
++            (subjects[s]['route'],)).fetchone()[0] for s in ('u1','u3','u8')],['u1','u3',None])
++        # Still newer irrelevant rows must not displace exact rank-zero ratification.
++        self.new_route(step='u3',rank=1)
++        self.new_route(step='u1',authority='SEED')
++        self.assert_multistage(scope,subjects,self.read_multistage(scope))
++        subject = subjects['u3']
++        retained = values.envelope_bytes(subject['candidate'],self.signature)
++        self.assertEqual(self.owned(self.issuer,lambda c:store.withdraw_fictional_qualification(c,
++            tenant_id=self.tenant,scope_id=scope,qualification_id=subject['candidate'].qualification_id,
++            expected_epoch=1,reason_evidence=self.artifact('fixture-multistage-withdrawal'))),2)
++        self.assert_multistage_refused(scope)
++        self.assert_multistage(scope,subjects,self.read_multistage(scope,('u8','u1')),stages=('u1','u8'))
++        self.assertEqual(self.owned(self.issuer,lambda c:store.publish_fictional_qualification(c,
++            tenant_id=self.tenant,scope_id=scope,configuration_id=subject['configuration'],
++            candidate=subject['candidate'],signature=self.signature,verifier_evidence=self.verifier,
++            expected_epoch=2)),3)
++        after = self.read_multistage(scope)
++        self.assert_multistage(scope,subjects,after,authorization={'u3':3})
++        self.assertEqual(before[1].authorization_epoch,1)
++        self.assertEqual(after[1].candidate_generation,before[1].candidate_generation)
++        self.assertEqual(bytes(self.admin.execute('SELECT envelope_bytes FROM spine.inference_qualifications '
++            'WHERE scope_id=%s AND qualification_id=%s AND candidate_generation=%s',
++            (scope,subject['candidate'].qualification_id,subject['candidate'].generation)).fetchone()[0]),retained)
++        self.assertEqual(self.admin.execute('SELECT authorization_epoch,state,candidate_generation FROM '
++            'spine.inference_qualification_transitions WHERE scope_id=%s AND qualification_id=%s '
++            'ORDER BY authorization_epoch',(scope,subject['candidate'].qualification_id)).fetchall(),
++            [(1,'active',7),(2,'withdrawn',7),(3,'active',7)])
++        print('QUALIFICATION_MULTISTAGE routes_exact_and_wildcard unsorted_to_sorted authorization_1_2_3',flush=True)
++
++    def test_multistage_missing_expired_and_not_yet_valid_refuse_whole_result(self):
++        scope,subjects = self.multistage_fixture(published=('u1','u3'))
++        self.assertEqual(self.admin.execute('SELECT count(*) FROM spine.inference_configuration_heads '
++            "WHERE scope_id=%s AND stage='u8'",(scope,)).fetchone()[0],0)
++        self.assert_multistage_refused(scope)
++        self.assert_multistage(scope,subjects,self.read_multistage(scope,('u3','u1')),stages=('u1','u3'))
++        subject = subjects['u8']
++        now = self.now_ms()
++        subject['candidate'] = replace(subject['candidate'],issued_at_ms=now,
++            not_before_ms=now-1000,expires_at_ms=now+1800)
++        self.assertEqual(self.publish_multistage_subject(scope,'u8',subject),1)
++        self.assert_multistage(scope,subjects,self.read_multistage(scope))
++        self.assertLess(self.now_ms(),subject['candidate'].expires_at_ms)
++        self.admin.execute('SELECT pg_sleep(%s)',
++            (max(0,(subject['candidate'].expires_at_ms-self.now_ms())/1000)+.1,))
++        self.assertGreaterEqual(self.now_ms(),subject['candidate'].expires_at_ms)
++        self.assert_multistage_refused(scope)
++        self.assert_multistage(scope,subjects,self.read_multistage(scope,('u3','u1')),stages=('u1','u3'))
++        prior = values.envelope_bytes(subject['candidate'],self.signature)
++        now = self.now_ms()
++        upcoming = replace(subject['candidate'],generation=8,issued_at_ms=now,
++                           not_before_ms=now+30000,expires_at_ms=now+60000)
++        self.assertEqual(self.owned(self.issuer,lambda c:store.publish_fictional_qualification(c,
++            tenant_id=self.tenant,scope_id=scope,configuration_id=subject['configuration'],
++            candidate=upcoming,signature=self.signature,verifier_evidence=self.verifier,expected_epoch=1)),2)
++        self.assertLess(self.now_ms(),upcoming.not_before_ms)
++        self.assert_multistage_refused(scope)
++        self.assert_multistage(scope,subjects,self.read_multistage(scope,('u3','u1')),stages=('u1','u3'))
++        self.assertEqual(bytes(self.admin.execute('SELECT envelope_bytes FROM spine.inference_qualifications '
++            'WHERE scope_id=%s AND qualification_id=%s AND candidate_generation=7',
++            (scope,subject['candidate'].qualification_id)).fetchone()[0]),prior)
++        print('QUALIFICATION_MULTISTAGE absent expired_by_actual_db_clock future_interval whole_result_refused',flush=True)
++
++    def test_multistage_malformed_later_stage_keeps_valid_prefix_private(self):
++        for bad_kind in ('manifest','envelope'):
++            with self.subTest(bad_kind=bad_kind):
++                scope,subjects = self.multistage_fixture()
++                self.assert_multistage(scope,subjects,self.read_multistage(scope))
++                subject = subjects['u8']
++                original = self.admin.execute('SELECT manifest_bytes FROM spine.inference_configurations '
++                    'WHERE scope_id=%s AND configuration_id=%s',(scope,subject['configuration'])).fetchone()[0]
++                bad_configuration = uuid4()
++                bad_manifest = replace(subject['manifest'],manifest_id=uuid4(),version=4)
++                bad_candidate = replace(subject['candidate'],qualification_id=uuid4(),generation=8,
++                    manifest_commitment=values.manifest_commitment(bad_manifest))
++                manifest_raw = b'{}' if bad_kind=='manifest' else values.manifest_bytes(bad_manifest)
++                envelope_raw = b'{}' if bad_kind=='envelope' else values.envelope_bytes(bad_candidate,self.signature)
++                def install(c):
++                    # Same ordinary issuer fixture mechanism as retained test10:
++                    # new immutable malformed bytes, coherent live references,
++                    # actual head transitions; no guard is disabled or bypassed.
++                    fence.enter_security_admission(c,tenant_id=self.tenant)
++                    c.execute('SELECT spine.lock_fictional_inference_routing(%s)',(scope,))
++                    self.assertEqual(c.execute('SELECT configuration_epoch FROM spine.inference_configuration_heads '
++                        "WHERE scope_id=%s AND stage='u8' FOR UPDATE",(scope,)).fetchone(),(1,))
++                    c.execute('INSERT INTO spine.inference_configurations '
++                        '(scope_id,configuration_id,stage,routing_id,manifest_bytes) VALUES(%s,%s,%s,%s,%s)',
++                        (scope,bad_configuration,'u8',subject['route'],manifest_raw))
++                    c.execute('INSERT INTO spine.inference_qualification_heads(scope_id,qualification_id) VALUES(%s,%s)',
++                        (scope,bad_candidate.qualification_id))
++                    c.execute('INSERT INTO spine.inference_qualifications '
++                        '(scope_id,qualification_id,candidate_generation,configuration_id,envelope_bytes,'
++                        'verifier_name,verifier_version,verifier_sha256) VALUES(%s,%s,%s,%s,%s,%s,%s,%s)',
++                        (scope,bad_candidate.qualification_id,8,bad_configuration,envelope_raw,
++                         self.verifier.name,self.verifier.version,self.verifier.sha256))
++                    c.execute('INSERT INTO spine.inference_qualification_transitions '
++                        '(scope_id,qualification_id,authorization_epoch,candidate_generation,state,reason_name,reason_version,reason_sha256) '
++                        "VALUES(%s,%s,1,8,'active',%s,%s,%s)",(scope,bad_candidate.qualification_id,
++                         self.verifier.name,self.verifier.version,self.verifier.sha256))
++                    c.execute("UPDATE spine.inference_qualification_heads SET authorization_epoch=1,candidate_generation=8,state='active' "
++                        'WHERE scope_id=%s AND qualification_id=%s',(scope,bad_candidate.qualification_id))
++                    c.execute('INSERT INTO spine.inference_configuration_transitions '
++                        '(scope_id,stage,configuration_epoch,configuration_id,qualification_id) VALUES(%s,%s,2,%s,%s)',
++                        (scope,'u8',bad_configuration,bad_candidate.qualification_id))
++                    c.execute('UPDATE spine.inference_configuration_heads SET configuration_epoch=2,configuration_id=%s,qualification_id=%s '
++                        "WHERE scope_id=%s AND stage='u8'",(bad_configuration,bad_candidate.qualification_id,scope))
++                self.owned(self.issuer,install)
++                joined = self.admin.execute('SELECT c.configuration_id,h.configuration_epoch,q.qualification_id,'
++                    'q.candidate_generation,q.configuration_id,c.manifest_bytes,q.envelope_bytes '
++                    'FROM spine.inference_configuration_heads h JOIN spine.inference_configurations c '
++                    'ON c.scope_id=h.scope_id AND c.configuration_id=h.configuration_id '
++                    'JOIN spine.inference_qualification_heads qh ON qh.scope_id=h.scope_id AND qh.qualification_id=h.qualification_id '
++                    'JOIN spine.inference_qualifications q ON q.scope_id=qh.scope_id AND q.qualification_id=qh.qualification_id '
++                    "AND q.candidate_generation=qh.candidate_generation WHERE h.scope_id=%s AND h.stage='u8' AND qh.state='active'",
++                    (scope,)).fetchone()
++                self.assertEqual(joined[:5],(bad_configuration,2,bad_candidate.qualification_id,8,bad_configuration))
++                self.assertEqual(tuple(bytes(v) for v in joined[5:]),(manifest_raw,envelope_raw))
++                self.assert_multistage_refused(scope,'Fictional configuration bytes are unavailable.'
++                    if bad_kind=='manifest' else 'Fictional qualification bytes are unavailable.')
++                self.assert_multistage(scope,subjects,self.read_multistage(scope,('u3','u1')),stages=('u1','u3'))
++                self.assertEqual(self.admin.execute('SELECT manifest_bytes FROM spine.inference_configurations '
++                    'WHERE scope_id=%s AND configuration_id=%s',(scope,subject['configuration'])).fetchone()[0],original)
++                print('QUALIFICATION_MULTISTAGE malformed_later_'+bad_kind+' coherent_current_row no_prefix_return',flush=True)
++
++    def test_multistage_nowait_unwinds_prior_head_locks_and_source_owner(self):
++        scope,subjects = self.multistage_fixture()
++        self.assert_multistage(scope,subjects,self.read_multistage(scope))
++        with self.issuer.transaction():
++            # Fixture-only holder of the later sorted configuration head. It
++            # owns no tenant fence, so the actual reader reaches the NOWAIT loop.
++            self.issuer.execute("SELECT set_config('app.tenant_id',%s,true)",(str(self.tenant),))
++            self.assertEqual(self.issuer.execute('SELECT configuration_epoch FROM spine.inference_configuration_heads '
++                "WHERE scope_id=%s AND stage='u8' FOR UPDATE",(scope,)).fetchone(),(1,))
++            self.assert_multistage(scope,subjects,self.read_multistage(scope,('u3','u1')),stages=('u1','u3'))
++            with self.assertRaises(psycopg.errors.LockNotAvailable) as caught:
++                self.read_multistage(scope)
++            self.assertEqual(caught.exception.sqlstate,'55P03')
++            self.assertEqual(self.reader.info.transaction_status,psycopg.pq.TransactionStatus.IDLE)
++            def independently_reacquire(c):
++                fence.enter_security_admission(c,tenant_id=self.tenant)
++                return c.execute('SELECT stage,configuration_epoch FROM spine.inference_configuration_heads '
++                    "WHERE scope_id=%s AND stage IN ('u1','u3') ORDER BY stage FOR UPDATE NOWAIT",
++                    (scope,)).fetchall()
++            self.assertEqual(self.owned(self.other,independently_reacquire),[('u1',1),('u3',1)])
++        self.assert_multistage(scope,subjects,self.read_multistage(scope))
++        print('QUALIFICATION_MULTISTAGE later_head_nowait whole_owner_unwound independent_fence_and_heads',flush=True)
++
+ 
+ def load_tests(loader, tests, pattern):
+-    return unittest.TestSuite(QualificationStoreContracts(name) for name in METHODS)
++    raise RuntimeError("Disabled multistage preparation; no execution selection is authorized.")

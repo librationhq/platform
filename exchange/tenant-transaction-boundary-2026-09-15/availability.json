@@ -1,0 +1,16 @@
+{
+  "python": "/private/tmp/libration-r6-py312-olh27u7l/bin/python",
+  "psycopg": "3.3.4",
+  "psycopg-pool": "3.3.1",
+  "client_pool_importable": true,
+  "server_pooler_commands_found": [],
+  "docker_cli": "/usr/local/bin/docker",
+  "filtered_image_inventory": {
+    "pgbouncer": "permission denied at Docker socket",
+    "pgcat": "permission denied at Docker socket",
+    "pgpool": "permission denied at Docker socket"
+  },
+  "server_pooler_availability": "unverified",
+  "no_pool_or_service_started": true,
+  "no_install_or_escalation": true
+}

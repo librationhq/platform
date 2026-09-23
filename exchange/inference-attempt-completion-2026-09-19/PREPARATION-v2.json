@@ -1,0 +1,138 @@
+{
+  "format": "inference-owned-completion-preparation/v1",
+  "status": "source_only_unexecuted",
+  "cliff": "T0 finite fictional rehearsal of prospective T2 source; no activation or landing",
+  "base_preparation": {
+    "path": "exchange/understanding-pass-orchestration-2026-09-19/tests/PREPARATION-v3.json",
+    "bytes": 62983,
+    "sha256": "587681295cc096c028c72fa96b56bddb8981a4bc7488e3a1b71cf0282375585c"
+  },
+  "required_selected_modules": {
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "completion_contracts": {
+      "path": "exchange/inference-attempt-completion-2026-09-19/test_completion.py",
+      "bytes": 10751,
+      "sha256": "b3981178dceb39a063ecf5590fc4da632cc1215b90aaba041a90e32f7815b83c"
+    },
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.pii": {
+      "path": "packages/spine/pii.py",
+      "bytes": 9131,
+      "sha256": "368cae733a0827f2664c2d3c2a1a6646fee00d2ceea5a721b4005d3e85dfb6a7"
+    },
+    "packages.spine.store": {
+      "path": "packages/spine/store/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.store.fold_receipts": {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "bytes": 4640,
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "packages.spine.understand": {
+      "path": "packages/spine/understand/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand.client": {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate03/client.py",
+      "bytes": 46290,
+      "sha256": "6463f266dc39d550b5fbd4357166220298ee7219b2dcf0f85e827e08293ca657"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "packages/spine/understand/contracts.py",
+      "bytes": 21827,
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
+    },
+    "packages.spine.understand.pass_basis": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/pass_basis.py",
+      "bytes": 16933,
+      "sha256": "7a4bd305e5a0be5505a9b7cd5f8da24b7eb03e9dba0ac0c077e0d9d554148914"
+    },
+    "packages.spine.understand.pipeline": {
+      "path": "exchange/inference-attempt-completion-2026-09-19/candidate01/pipeline.py",
+      "bytes": 95061,
+      "sha256": "ffca55065be38efaa98ea386b7d7606a0695a096037c68398df4420a4a04bbe2"
+    },
+    "packages.spine.understand.prompts": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate02/prompts.py",
+      "bytes": 55251,
+      "sha256": "3c8968ea135b9be349e831131a18af7048ce01ae1f20236f933347abd67f771a"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/understanding-pass-basis-2026-09-19/candidate01/runs.py",
+      "bytes": 24669,
+      "sha256": "8e0e08068a5ee5e4cf585b22014b64ad742bea5fe5cfe0a8c501fd285a6b80b4"
+    },
+    "packages.spine.understand.spend": {
+      "path": "packages/spine/understand/spend.py",
+      "bytes": 11039,
+      "sha256": "7344284c6b50cd1592668539f156f2004c778a0a4b18af9ee820762b17a641d0"
+    },
+    "packages.spine.understand.taxonomy": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate01/taxonomy.py",
+      "bytes": 6025,
+      "sha256": "51f671e87dab13c2aa76560e7027c5409aeb8845721a8d6cd136a7b053dd8859"
+    }
+  },
+  "module_count": 17,
+  "empty_package_count": 4,
+  "test_ids": [
+    "completion_contracts.CompletionContracts.test_actual_input_usage_survives_missing_output_usage",
+    "completion_contracts.CompletionContracts.test_actual_output_usage_survives_missing_input_usage",
+    "completion_contracts.CompletionContracts.test_already_completed_sibling_after_hard_deadline_is_not_accepted",
+    "completion_contracts.CompletionContracts.test_card_visibility_deadline_does_not_settle_the_call",
+    "completion_contracts.CompletionContracts.test_exception_mutation_after_return_cannot_change_settled_cause",
+    "completion_contracts.CompletionContracts.test_nested_return_is_owned_before_other_code_can_change_it",
+    "completion_contracts.CompletionContracts.test_non_json_output_fails_as_output_without_retaining_its_object",
+    "completion_contracts.CompletionContracts.test_prevalidated_positive_contract_remains_compatible",
+    "completion_contracts.CompletionContracts.test_provider_error_prose_is_not_copied_into_failure_kind",
+    "completion_contracts.CompletionContracts.test_refusal_facts_prevent_a_completed_positive_claim",
+    "completion_contracts.CompletionContracts.test_split_prompt_estimate_counts_both_turns_not_tuple_length",
+    "completion_contracts.CompletionContracts.test_timeout_snapshot_cannot_acquire_late_identity_or_usage",
+    "completion_contracts.CompletionContracts.test_transport_failure_preserves_coexisting_refusal_and_usage"
+  ],
+  "test_count": 13,
+  "schema_setup": [],
+  "source_references": {
+    "completion_review": {
+      "path": "exchange/inference-attempt-completion-2026-09-19/SOURCE-REVIEW.md",
+      "bytes": 14292,
+      "sha256": "8a319bd0d632cbfe99174cdc15c65e7b1b0d6c8e9d141832aed10ce96dabdb1f"
+    },
+    "transport_preparation": {
+      "path": "exchange/inference-transport-observations-2026-09-19/PREPARATION-v3.json",
+      "bytes": 9942,
+      "sha256": "d00cff3ece4ba2dbe7881f4e7c7f13b2cf4516443188096bc67bb2538b376d42"
+    },
+    "q5": {
+      "path": "exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md",
+      "bytes": 13402,
+      "sha256": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676"
+    }
+  },
+  "limits": [
+    "No database, network, live provider, process launch or target replacement. Actual selected Python/Pydantic/Psycopg imports remain.",
+    "Thirteen completion methods; no whole _run_pass/persistence/queue/lateconsumer qualification.",
+    "Companion source review must rebind candidate02 observation ABI. No production qualification or durable attempt claim."
+  ]
+}

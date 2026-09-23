@@ -1,0 +1,192 @@
+{
+  "scope": "Current input-reference/render/record seams with scripted SQL.\n\nActual AST-selected _pending_cards, prompts_for, _reports and render functions;\nactual Prompt/hash, claim parsing and record_step. Database/session/transaction\nbehavior is scripted. No pipeline, provider, live mutation or authorization is\nexecuted. The two-report interleave is synthetic: the current pending-reader\ncomment says no current live writer produces a multi-report card. This probes\nthe contract needed for the committed future multi-report/input-context work,\nnot a claim that this schedule is reachable in production today.\n",
+  "cases": [
+    {
+      "scenario": "stable",
+      "pending_input_refs": [
+        "report:00000000-0000-4000-8000-0000000000e6"
+      ],
+      "initial_report_ids": [
+        "00000000-0000-4000-8000-0000000000e6"
+      ],
+      "scripted_current_report_ids": [
+        "00000000-0000-4000-8000-0000000000e6"
+      ],
+      "initial_u1_hash": "6dfeb5505ac7a03348dd88200a531b8c13de99fc64e8aacf63cfb4d87cea1bba",
+      "repeated_u1_hash": "6dfeb5505ac7a03348dd88200a531b8c13de99fc64e8aacf63cfb4d87cea1bba",
+      "same_u1_bytes": true,
+      "later_u4_hash": "13ff215b42dc56f63607dec3f4cdbf4a6a3c40a2f886f2f20c9f5f7f10b6f52d",
+      "later_has_added_report_words": false,
+      "later_has_current_verification": false,
+      "later_prior_u1_claim_still_present": true,
+      "initial_u1_has_reported_context_header": false,
+      "later_report_block_count": 1,
+      "staged_run": {
+        "step": "u4",
+        "prompt_hash": "13ff215b42dc56f63607dec3f4cdbf4a6a3c40a2f886f2f20c9f5f7f10b6f52d",
+        "input_refs": [
+          "report:00000000-0000-4000-8000-0000000000e6"
+        ],
+        "source_refs": [
+          "report:00000000-0000-4000-8000-0000000000e6"
+        ],
+        "output": {
+          "confidence": 0.75,
+          "urgency": "routine",
+          "safety_adjacent": false,
+          "person_implicating": false,
+          "_prose_withheld": [
+            "rationale"
+          ]
+        }
+      },
+      "staged_events": [
+        {
+          "literal": "understand.step_completed",
+          "payload": {
+            "step": "u4",
+            "ai_run_id": "00000000-0000-4000-8000-0000000000e4",
+            "model": {
+              "id": "fictional-requested-model",
+              "version": "fixture"
+            },
+            "model_requested": "fictional-requested-model",
+            "model_served": null,
+            "_actor": {
+              "type": "ai_run",
+              "ref": "00000000-0000-4000-8000-0000000000e4"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "changed_report_metadata",
+      "pending_input_refs": [
+        "report:00000000-0000-4000-8000-0000000000e6"
+      ],
+      "initial_report_ids": [
+        "00000000-0000-4000-8000-0000000000e6"
+      ],
+      "scripted_current_report_ids": [
+        "00000000-0000-4000-8000-0000000000e6"
+      ],
+      "initial_u1_hash": "6dfeb5505ac7a03348dd88200a531b8c13de99fc64e8aacf63cfb4d87cea1bba",
+      "repeated_u1_hash": "c22b4a848b50161204ea7d75f6e9abaaf0efa5e7282330bc3f9299c0d1787d34",
+      "same_u1_bytes": false,
+      "later_u4_hash": "c30c34a393938b3243d48ba9a28543562f68d396a132382638e4929d5e78ab97",
+      "later_has_added_report_words": false,
+      "later_has_current_verification": true,
+      "later_prior_u1_claim_still_present": true,
+      "initial_u1_has_reported_context_header": false,
+      "later_report_block_count": 1,
+      "staged_run": {
+        "step": "u4",
+        "prompt_hash": "c30c34a393938b3243d48ba9a28543562f68d396a132382638e4929d5e78ab97",
+        "input_refs": [
+          "report:00000000-0000-4000-8000-0000000000e6"
+        ],
+        "source_refs": [
+          "report:00000000-0000-4000-8000-0000000000e6"
+        ],
+        "output": {
+          "confidence": 0.75,
+          "urgency": "routine",
+          "safety_adjacent": false,
+          "person_implicating": false,
+          "_prose_withheld": [
+            "rationale"
+          ]
+        }
+      },
+      "staged_events": [
+        {
+          "literal": "understand.step_completed",
+          "payload": {
+            "step": "u4",
+            "ai_run_id": "00000000-0000-4000-8000-0000000000e4",
+            "model": {
+              "id": "fictional-requested-model",
+              "version": "fixture"
+            },
+            "model_requested": "fictional-requested-model",
+            "model_served": null,
+            "_actor": {
+              "type": "ai_run",
+              "ref": "00000000-0000-4000-8000-0000000000e4"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "synthetic_added_report",
+      "pending_input_refs": [
+        "report:00000000-0000-4000-8000-0000000000e6"
+      ],
+      "initial_report_ids": [
+        "00000000-0000-4000-8000-0000000000e6"
+      ],
+      "scripted_current_report_ids": [
+        "00000000-0000-4000-8000-0000000000e6",
+        "00000000-0000-4000-8000-0000000000e5"
+      ],
+      "initial_u1_hash": "6dfeb5505ac7a03348dd88200a531b8c13de99fc64e8aacf63cfb4d87cea1bba",
+      "repeated_u1_hash": "0db078cd2f580a13d7260ace3f90005240a14167f095fa35509b687637f20b64",
+      "same_u1_bytes": false,
+      "later_u4_hash": "0f049be28e778cedf1ef8b1b2a2c8a160382e0cb36619f42d61b51c26d7f436c",
+      "later_has_added_report_words": true,
+      "later_has_current_verification": false,
+      "later_prior_u1_claim_still_present": true,
+      "initial_u1_has_reported_context_header": false,
+      "later_report_block_count": 2,
+      "staged_run": {
+        "step": "u4",
+        "prompt_hash": "0f049be28e778cedf1ef8b1b2a2c8a160382e0cb36619f42d61b51c26d7f436c",
+        "input_refs": [
+          "report:00000000-0000-4000-8000-0000000000e6"
+        ],
+        "source_refs": [
+          "report:00000000-0000-4000-8000-0000000000e6"
+        ],
+        "output": {
+          "confidence": 0.75,
+          "urgency": "routine",
+          "safety_adjacent": false,
+          "person_implicating": false,
+          "_prose_withheld": [
+            "rationale"
+          ]
+        }
+      },
+      "staged_events": [
+        {
+          "literal": "understand.step_completed",
+          "payload": {
+            "step": "u4",
+            "ai_run_id": "00000000-0000-4000-8000-0000000000e4",
+            "model": {
+              "id": "fictional-requested-model",
+              "version": "fixture"
+            },
+            "model_requested": "fictional-requested-model",
+            "model_served": null,
+            "_actor": {
+              "type": "ai_run",
+              "ref": "00000000-0000-4000-8000-0000000000e4"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "source_sha256": {
+    "packages/spine/understand/prompts.py": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+    "packages/spine/understand/contracts.py": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+    "packages/spine/understand/runs.py": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+    "packages/spine/worker.py": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+    "packages/spine/understand/pipeline.py": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4"
+  },
+  "sources_unchanged": true,
+  "limits": "Three scripted schedules. SQL/order/session/transactions are substituted. No actual writer creates the changed metadata or added-report schedule here; production reachability is not established. No full pipeline, actual model call, authorization, privacy effect, database commit or proof fold is exercised. The source hash covers current inputs, not a qualified generation."
+}

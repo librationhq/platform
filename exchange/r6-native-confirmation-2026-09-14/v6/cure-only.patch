@@ -1,0 +1,261 @@
+--- a/web/src/console/ReviewConfirm.tsx
++++ b/web/src/console/ReviewConfirm.tsx
+@@ -1,4 +1,4 @@
+-import { useEffect, useId, useRef, useState } from 'react'
++import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+ import type { ReactNode, RefObject } from 'react'
+ 
+ export type ConfirmationResult =
+@@ -23,6 +23,8 @@
+   onCancel: () => void
+   changedMessage: string
+   uncertainMessage: string
++  preparingMessage: string
++  pendingMessage: string
+ }
+ 
+ /** Native, untimed review before a distinct explicit act. Adapters own wire
+@@ -31,7 +33,7 @@
+  * review does not clear it. A new prop value does not authorize another try. */
+ export function ReviewConfirm<T, R>({ proposal, revision, ready, openLabel,
+   confirmLabel, editing, editFocusRef, prepareReview, renderReview, confirmDetails, onConfirm, onCancel,
+-  changedMessage, uncertainMessage }: Props<T, R>) {
++  changedMessage, uncertainMessage, preparingMessage, pendingMessage }: Props<T, R>) {
+   const [review, setReview] = useState<{ snapshot: R; revision: string; epoch: number } | null>(null)
+   const [opening, setOpening] = useState(false)
+   const preparing = useRef(false)
+@@ -46,6 +48,7 @@
+   }
+   const opener = useRef<HTMLButtonElement>(null)
+   const heading = useRef<HTMLHeadingElement>(null)
++  const statusNode = useRef<HTMLParagraphElement>(null)
+   const restoreFocus = useRef(false)
+   const id = useId()
+   const changed = !!review && (review.epoch !== current.current.epoch || !ready)
+@@ -60,6 +63,13 @@
+       restoreFocus.current = false
+     }
+   }, [review, editFocusRef])
++
++  // Native disabling can drop focus from the control that was activated.
++  // Establish its truthful status as the next focus target before paint;
++  // recovery controls follow that status in document order.
++  useLayoutEffect(() => {
++    if (opening || sending || result) statusNode.current?.focus()
++  }, [opening, sending, result])
+ 
+   async function open() {
+     if (review || locked || started.current || preparing.current || !ready
+@@ -128,8 +138,14 @@
+     started.current = false
+   }
+ 
++  const attemptStatus = (sending || result) && <p className="refused"
++    ref={statusNode} role="status" tabIndex={-1}>
++    {sending ? pendingMessage : result?.message}
++  </p>
++
+   return <div className="reviewconfirm">
+     <div hidden={!!review}>{editing}</div>
++    {!review && !opening && attemptStatus}
+     {/* Keep the opener's actual DOM node distinct from the final button.
+         Its click can only open; the newly rendered final control receives
+         neither that event nor automatic focus. */}
+@@ -138,14 +154,20 @@
+       aria-busy={opening || undefined} onClick={open}>
+       {openLabel}
+     </button>
+-    {opening && <button type="button" className="ghost" onClick={cancelOpening}>
+-      Cancel review
+-    </button>}
++    {opening && <>
++      <p className="refused" ref={statusNode} role="status" tabIndex={-1}>
++        {preparingMessage}
++      </p>
++      <button type="button" className="ghost" onClick={cancelOpening}>
++        Cancel review
++      </button>
++    </>}
+     {review && <section aria-labelledby={`${id}-title`}
+       aria-busy={sending || undefined}>
+       <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>{openLabel}</h3>
+       {renderReview(review.snapshot)}
+       {changed && <p className="refused" role="status">{changedMessage}</p>}
++      {attemptStatus}
+       <div className="actrow">
+         <button type="button" className="ghost" onClick={() => leave(false)} disabled={sending}>
+           Back to edit
+@@ -162,6 +184,5 @@
+         </button>
+       </div>
+     </section>}
+-    {result && <p className="refused" role="status">{result.message}</p>}
+   </div>
+ }
+--- a/web/src/console/ReviewConfirm.test.tsx
++++ b/web/src/console/ReviewConfirm.test.tsx
+@@ -17,6 +17,8 @@
+   renderReview: (value: typeof proposal) => <p>{value.target} · {value.reason}</p>,
+   onCancel: () => {}, changedMessage: 'The proposal changed.',
+   uncertainMessage: 'Outcome unknown.',
++  pendingMessage: 'Fictional request in progress.',
++  preparingMessage: 'Fictional review in progress.',
+ }
+ 
+ describe('ReviewConfirm native state boundaries', () => {
+@@ -97,6 +99,47 @@
+     expect(onConfirm.mock.calls[0][0].target).toBe('fictional-new-review')
+   })
+ 
++  it('keeps focus on pending review status with cancellation next in reading order', async () => {
++    const pending = deferred<typeof proposal>()
++    const view = render(<ReviewConfirm {...base} prepareReview={() => pending.promise}
++      onConfirm={async () => ({ kind: 'refused', message: 'Fictional refusal.' })} />)
++    const opener = view.getByRole('button', { name: base.openLabel })
++    opener.focus()
++    fireEvent.click(opener)
++    const status = await view.findByRole('status')
++    expect(status.textContent).toBe(base.preparingMessage)
++    expect(document.activeElement).toBe(status)
++    const cancel = view.getByRole('button', { name: 'Cancel review' })
++    expect(status.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
++    fireEvent.click(cancel)
++    await act(async () => { pending.resolve(proposal) })
++    expect(view.queryByRole('button', { name: base.confirmLabel })).toBeNull()
++  })
++
++  it.each(['refused', 'uncertain'] as const)('focuses the %s result before recovery controls without authorizing another try', async (kind) => {
++    const pending = deferred<ConfirmationResult>()
++    const onConfirm = vi.fn((_snapshot: typeof proposal) => pending.promise)
++    const view = render(<ReviewConfirm {...base} onConfirm={onConfirm} />)
++    fireEvent.click(view.getByRole('button', { name: base.openLabel }))
++    const final = await view.findByRole('button', { name: base.confirmLabel })
++    final.focus()
++    fireEvent.click(final)
++    const status = await view.findByRole('status')
++    expect(status.textContent).toBe(base.pendingMessage)
++    expect(document.activeElement).toBe(status)
++    await act(async () => { pending.resolve({ kind, message: `Fictional ${kind} result.` }) })
++    expect(document.activeElement).toBe(status)
++    expect(status.textContent).toBe(`Fictional ${kind} result.`)
++    const back = view.getByRole('button', { name: 'Back to edit' })
++    const cancel = view.getByRole('button', { name: 'Cancel review' })
++    expect(status.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
++    expect(back.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
++    expect((back as HTMLButtonElement).disabled).toBe(false)
++    expect((cancel as HTMLButtonElement).disabled).toBe(false)
++    fireEvent.click(final)
++    expect(onConfirm).toHaveBeenCalledTimes(1)
++  })
++
+   it('never treats becoming ineligible during review as fresh authority', async () => {
+     const onConfirm = vi.fn(async (): Promise<ConfirmationResult> => ({ kind: 'completed', message: 'Read pending.' }))
+     const view = render(<ReviewConfirm {...base} onConfirm={onConfirm} />)
+--- a/web/src/console/Escalations.tsx
++++ b/web/src/console/Escalations.tsx
+@@ -165,9 +165,21 @@
+     && keys.every((key) => Object.hasOwn(value, key))
+ }
+ function isRecordedTime(value: unknown): value is string {
+-  return typeof value === 'string'
+-    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+-    && Number.isFinite(Date.parse(value))
++  if (typeof value !== 'string') return false
++  // Python datetime's aware ISO wire: Gregorian year 1–9999, ordinary
++  // seconds (no leap-second or 24:00 normalization), at most six fractional
++  // digits, and a numeric offset strictly below 24 hours; Z is also accepted.
++  // Date.parse silently carries Feb 30 into March, so it cannot validate this.
++  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-](\d{2}):(\d{2}))$/.exec(value)
++  if (!parts || parts[0].length !== value.length) return false
++  const [year, month, day, hour, minute, second] = [1, 2, 3, 4, 5, 6]
++    .map((index) => Number(parts[index]))
++  if (year < 1 || month < 1 || month > 12 || day < 1
++    || hour > 23 || minute > 59 || second > 59) return false
++  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
++  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
++  if (day > days[month - 1]) return false
++  return parts[8] === 'Z' || (Number(parts[9]) < 24 && Number(parts[10]) < 60)
+ }
+ function readContactReview(body: unknown, proposal: ContactProposal): ContactReview {
+   if (!isRecord(body) || !exactKeys(body, ['task', 'actor', 'reason', 'commitment'])
+@@ -269,6 +281,8 @@
+       confirmLabel="Close this contact task" prepareReview={prepareReview}
+       editFocusRef={reasonInput} onConfirm={commit} onCancel={() => setReason('')}
+       changedMessage={REVIEW_CHANGED} uncertainMessage={CLOSE_UNKNOWN}
++      preparingMessage="The contact-task review is being prepared."
++      pendingMessage="The close request is in progress."
+       confirmDetails={(review) => <>closed by {review.actor.display_name} · reason required</>}
+       editing={<>
+         {/* A43 ask:close · A43-RAT 2026-08-15 */}
+--- a/web/src/console/Escalations.test.tsx
++++ b/web/src/console/Escalations.test.tsx
+@@ -452,18 +452,67 @@
+   const snapshot = () => ({ task, actor: SEAT, reason, commitment: COMMITMENT })
+   const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status,
+     headers: { 'Content-Type': 'application/json' } })
+-  async function direct(reviewBody: unknown = snapshot()) {
++  async function direct(reviewBody: unknown = snapshot(), proposedTask: Escalation = task) {
+     const onResolved = vi.fn()
+     const calls: Array<{ url: string; init?: RequestInit }> = []
+     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+       calls.push({ url: String(url), init })
+       return String(url).endsWith('/resolve-review') ? response(reviewBody) : response(resolved())
+     })
+-    const view = render(<main className="console"><ResolveAct e={task} seat={SEAT} onResolved={onResolved} /></main>)
++    const view = render(<main className="console"><ResolveAct e={proposedTask} seat={SEAT} onResolved={onResolved} /></main>)
+     fireEvent.change(view.getByLabelText('How you reached them, in your words'), { target: { value: reason } })
+     fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
+     return { ...view, onResolved, calls }
+   }
++
++  const invalidRecordedTimes = [
++    '2026-02-30T00:00:00Z', '2026-02-29T00:00:00Z', '1900-02-29T00:00:00Z',
++    '2024-04-31T00:00:00Z', '2026-00-14T00:00:00Z', '2026-13-14T00:00:00Z',
++    '2026-09-00T00:00:00Z', '0000-09-14T00:00:00Z', '2026-09-14T24:00:00Z',
++    '2026-09-14T00:60:00Z', '2026-09-14T00:00:60Z', '2026-09-14T00:00:00+24:00',
++    '2026-09-14T00:00:00+00:60', '2026-09-14T00:00:00.1234567Z',
++    '2026-09-14T00:00:00', '2026-09-14T00:00:00Z\n',
++  ]
++  const validRecordedTimes = [
++    '2024-02-29T23:59:59.123456+05:30', '2000-02-29T01:02:03.000001-04:45',
++    '2026-09-14T00:00:00Z', '2026-09-14T01:02:03.1+00:00',
++  ]
++
++  it.each(invalidRecordedTimes)('refuses impossible or non-wire review opened_at %s', async (opened_at) => {
++    const changed = { ...task, opened_at }
++    const view = await direct({ ...snapshot(), task: changed }, changed)
++    await view.findByText('The review is unavailable.')
++    expect(view.queryByRole('button', { name: 'Close this contact task' })).toBeNull()
++    expect(posts(view.calls)).toHaveLength(0)
++    expect(view.onResolved).not.toHaveBeenCalled()
++  })
++
++  it.each(invalidRecordedTimes)('keeps impossible or non-wire resolved_at %s uncertain', async (resolved_at) => {
++    const view = await withAct(SEAT, [resolved({ resolved_at }), 200])
++    fireEvent.change(view.getByLabelText('How you reached them, in your words'), { target: { value: reason } })
++    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
++    fireEvent.click(await view.findByRole('button', { name: 'Close this contact task' }))
++    await view.findByText(/The close request’s outcome is unknown/)
++    expect(view.calls.filter(c => !c.init?.method)).toHaveLength(1)
++    expect(posts(view.calls)).toHaveLength(1)
++  })
++
++  it.each(validRecordedTimes)('accepts valid Python-shaped review opened_at %s without date normalization', async (opened_at) => {
++    const changed = { ...task, opened_at }
++    const view = await direct({ ...snapshot(), task: changed }, changed)
++    await view.findByRole('button', { name: 'Close this contact task' })
++    expect(view.container.querySelector('.contactreview')?.textContent).toContain(opened_at)
++    expect(posts(view.calls)).toHaveLength(0)
++  })
++
++  it.each(validRecordedTimes)('accepts valid Python-shaped resolved_at %s', async (resolved_at) => {
++    const view = await withAct(SEAT, [resolved({ resolved_at }), 200])
++    fireEvent.change(view.getByLabelText('How you reached them, in your words'), { target: { value: reason } })
++    fireEvent.click(view.getByRole('button', { name: 'Review contact claim' }))
++    fireEvent.click(await view.findByRole('button', { name: 'Close this contact task' }))
++    await waitFor(() => expect(view.calls.filter(c => !c.init?.method)).toHaveLength(2))
++    expect(view.container.querySelector('.escactstatus')?.textContent).toContain('was closed by')
++  })
+ 
+   it.each([
+     ['empty body', null],

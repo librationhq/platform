@@ -1,0 +1,819 @@
+/* ============================================================================
+   THE CONSOLE SHELL — §6's SPINE, (phase 2) THE LEDGER SCREEN (DESIGN.md
+   §5.7), AND (phase 2b) THE CASE-ROOM'S READ HALF (DESIGN.md §5.6).
+
+   **THE HEADING ABOVE SAID "THE SPINE ONLY" AND PHASE 2 MADE THAT FALSE, so
+   it was widened rather than left standing** — and phase 2b widened it again
+   for the same reason. A stylesheet whose own comment describes a smaller
+   file than it is, is the same defect as a test whose name describes a
+   smaller property than it holds. The screens' rules are in THIS file rather
+   than a sheet each because the design guard reads the whole directory either
+   way, and one sheet per screen is a file per screen.
+
+   PILOT ARC A · phase 1B. Everything here is layout, transcribed from the
+   founder's locked candidate
+   (`design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html`); every
+   `L<n>` cites it.
+
+   **NO COLOUR LIVES HERE.** The palette has exactly one home
+   (DESIGN.md §2.0 / §12) and this file may only reach it through a
+   `--token`. `packages/spine/tests/test_console_design.py` now scans this
+   file — before phase 1B it scanned zero.
+
+   **AND NO FONT SIZE THAT IS NOT A RUNG.** The ladder is a closed set
+   (§3.2): a builder uses a rung, never a new value. The candidate's raw
+   px values below are named by their rung in the comment. That sentence
+   was an assertion until the ladder and voices witnesses were pointed at
+   this file too — they read the token sheet alone, which is the one place
+   a builder never writes, so a `21.3px` here passed the design gate. They
+   read it now.
+   ========================================================================= */
+
+/* The member surface's `web/src/tokens.css` styles the bare `main` element
+   at `max-width:40rem` for the reporter's reading column — it is imported by
+   `router.tsx` for the whole app, so it reaches this page too. The console's
+   page is 1040px (§6) and its strips are full-bleed; it must not inherit a
+   member rule it never asked for. Scoped override, not an edit to a sheet
+   this phase does not own. */
+main.console {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  /* the field is the resting state of everything (L1) — it is the page,
+     not a box on one. */
+  min-height: 100vh;
+}
+
+/* THE APP FRAME · L64–65 + §6's page rule.
+   §7.6 keeps `.surface` ("the page container, and it DOES carry into the
+   product as the app frame") and discards `.frame` (L63) as artifact
+   scaffolding — so the page rule §6 states (max-width 1040px) lands here,
+   on the one container that survives.
+
+   NOT TRANSCRIBED: `.frame`'s `padding:0 24px` gutter. It is a property of
+   the discarded class, and the surface's own 32px inner padding is wider
+   than it — no content ever reaches the edge. Below 1040px the field simply
+   stops being visible beside the frame. Recorded, not decided — §11-A18. */
+.console .surface {
+  max-width: 1040px;
+  margin: 0 auto;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  box-shadow: var(--sh2);
+  /* §6: storm / case-room / ledger padding (L115). The shell carries the
+     rail, which is a storm fixture (§5.5), so it takes the storm rung. The
+     screen classes `.calm` (L83) and `.storm` (L115) arrive with the
+     screens themselves — this phase builds neither. */
+  padding: 36px 32px 48px;
+}
+
+/* THE MASTHEAD · L84–87. "The operator's name is on screen at all times"
+   (§6) — which is why it belongs to the shell and not to a screen.
+
+   AS-DRAWN, AND THE READING IS FLAGGED: the candidate draws `.mast` only on
+   the calm screen (L282) and caps it at 640px — the calm reading column's
+   width. On a shell that also carries the rail, a 640px masthead sits
+   centred above a 1040px room. The other reading is that the cap belongs to
+   the calm SCREEN and the masthead spans the frame. That is a judgment on
+   his drawing, so it is recorded here as-drawn and raised for his ruling as
+   §11-A15. */
+.console .mast {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 auto 44px;
+  max-width: 640px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* L86 — 15px is `--fs-entry`; `.34em` is the wordmark's own tracking and is
+   reserved to it alone (§3.2). */
+.console .wordmark {
+  font: 600 var(--fs-entry) / 1 var(--ui);
+  letter-spacing: .34em;
+}
+/* L87 — 11.5px is `--fs-mast`. The mono meta voice carries campus · time ·
+   the named seat. */
+.console .mast .meta {
+  color: var(--ink-muted);
+  font-size: var(--fs-mast);
+}
+
+/* THE ROOM · L119–120 — content | rail, collapsing at 920px.
+   The rail is pinned to the second column rather than given an empty
+   sibling to sit beside: this phase has no content column, and a phantom
+   `<div>` that exists only to push a grid cell is scaffolding (§7.6's
+   whole point). §7.1: nothing to do is nothing rendered — never filler. */
+.console .room {
+  display: grid;
+  grid-template-columns: 1fr 288px;
+  gap: 16px;
+}
+.console .rail {
+  grid-column: 2;
+}
+@media (max-width: 920px) {
+  .console .room {
+    grid-template-columns: 1fr;
+  }
+  .console .rail {
+    grid-column: auto;
+  }
+}
+
+/* ============================================================================
+   THE LEDGER · SCREEN 4 (DESIGN.md §5.7) — the sealed-record read surface.
+   Transcribed from L183–L209 and L144–L146; every colour a token, every size
+   a rung, per §2.0 and §3.2.
+   ========================================================================= */
+
+/* L184 — a single column, and TIME IS THE SPINE. */
+.console .ledgrid {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* L185–189. The header states the chain's condition, and §5.7 makes both
+   numbers law: "entry count and break count are BOTH shown; 'verified'
+   without '0 breaks' is a soft claim." */
+.console .lhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+/* 21px is `--fs-brief` */
+.console .lhead h3 {
+  font: 600 var(--fs-brief) / 1.3 var(--ui);
+}
+.console .lhead .verify {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+}
+.console .lhead .verify .sealchip {
+  font-size: var(--fs-chip);
+}
+
+/* L190–195 — `74px | 1fr`, the timestamp right-aligned and mono because the
+   machine minted it (§3.1). */
+.console .lentry {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .lentry .when {
+  text-align: right;
+  font: 500 var(--fs-kicker) / 1.7 var(--mono);
+  color: var(--ink-muted);
+}
+/* L193's rule, on `h4` rather than his `h5` — the level moved so the outline
+   has no hole once §7.6's `.screenhead h2` is (correctly) not built; the font
+   is his, unchanged. `Ledger.tsx` carries the full note and the axe finding
+   that forced it. */
+.console .lentry h4 {
+  font: 600 var(--fs-entry-l) / 1.4 var(--ui);
+}
+/* **§5.7'S LAW ABOUT THE FACE, MADE TRUE** — *"a mapped headline is Switzer
+   …, an unmapped one keeps `.mono`, because a machine term set in the human
+   face reads as something a person wrote."* It was INERT: `Ledger.tsx` put
+   `.mono` on faithfully and `.console .mono` (0,2,0) lost the cascade to the
+   rule above (0,2,1), so `notice.dispatched` rendered in Switzer in a real
+   browser while three witnesses read the className and passed. Only the
+   FAMILY moves — the weight, the rung and the leading are the headline's
+   either way; a mono headline is his machine's word in his machine's face,
+   not a smaller heading. `Ledger.test.tsx` computes the winning rule off
+   these sheets so inert specificity cannot come back quietly. */
+.console .lentry h4.mono {
+  font-family: var(--mono);
+}
+.console .lentry .who {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin: 1px 0 3px;
+}
+.console .lentry .who b {
+  color: var(--ink-soft);
+}
+
+/* THE BREAKAGE PANEL · L144–146 — the alarm register's one home.
+   §2.3: "truth-of-breakage ONLY"; §7.3: a refusal is NOT breakage and takes
+   ink, never alarm. The candidate ships this panel on the storm rail with
+   nothing to say; here it has something to say only when the walk found a
+   break, and `Ledger.tsx` is what refuses to render it otherwise. */
+.console .breakage {
+  background: var(--alarm-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .breakage b {
+  color: var(--alarm-text);
+}
+
+/* THE EXPORT · L205–209 — "the ONLY `.fill` in the system that is not ink"
+   (§5.7), because the act is the record proving itself.
+
+   THE GRADIENT IS THE SHEET'S TWO-TOKEN MODEL, NOT THE CANDIDATE'S FOUR
+   LITERALS: `--seal → --seal-deep` is exact in light and collapses the dark
+   gradient to one colour. That is §11-A12, recorded and unruled — naming
+   `--seal-text` as the dark top stop would fix it in one line and would be a
+   change to his drawing. */
+.console .exportrow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.console .sealbtn {
+  background: linear-gradient(var(--seal), var(--seal-deep));
+  color: var(--on-seal);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-link) / 1.2 var(--ui);
+  padding: 12px 18px;
+}
+/* L208 — the caption §11-A9 minted `--on-seal-soft` for, because no token
+   could say it and a builder had to hardcode the literal §12 then rejects. */
+.console .sealbtn small {
+  display: block;
+  font: 500 var(--fs-seal) / 1.4 var(--ui);
+  color: var(--on-seal-soft);
+  margin-top: 3px;
+}
+.console .exportnote {
+  font-size: var(--fs-fine);
+  color: var(--ink-muted);
+  max-width: 320px;
+}
+
+/* ============================================================================
+   THE CASE-ROOM · SCREEN 3 (DESIGN.md §5.6) — the notice/case READ half.
+   The grave acts are still owed; the freeze switch (§5.8) is BUILT since R2
+   and lives on the RAIL, a campus-wide act on a seat-scoped surface rather
+   than a card's. So this is still the EVIDENCE column's grammar, not the
+   `1.5fr 1fr` grid (L154-155), which lands with its act half. Every colour a
+   token, every size a rung.
+   ========================================================================= */
+
+/* the read column — the evidence side (L154); it reads at the ledger
+   column's width until its act half arrives to make the room a grid. */
+.console .caseroom { max-width: 760px; }
+
+/* a notice — a raised thing (L76-77) at the act rung's body padding (L94). */
+.console .casenote { padding: 20px 22px; margin-bottom: 16px; }
+/* a case title · L126 — 17px is `--fs-case`. */
+.console .casenote h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 4px 0 12px;
+}
+
+/* the notice's kicker · L295/L339 — the machine STATE (struct-text) by
+   default, amber only when the state earns attention (§5.4). */
+.console .notekick { color: var(--struct-text); margin-bottom: 2px; }
+.console .notekick.attn { color: var(--warn-text); }
+
+/* §5.6's EVIDENCE ENTRY · L157-164 — `.said` (15px = `--fs-entry`) over
+   `.prov` (10px mono = `--fs-seal`, uppercase, struct-text). */
+.console .entry { padding: 9px 0; border-bottom: 1px solid var(--hair2); }
+.console .entry:last-child { border-bottom: none; }
+.console .entry .said {
+  display: block;
+  font: var(--fs-entry) / 1.4 var(--ui);
+  color: var(--ink);
+}
+.console .entry .prov {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+/* .presumed — SIGNAL ONE and SIGNAL TWO (L161-163): the claim LEANS (italic)
+   on an UNFINISHED line (dotted). Signal three — `presumed` + `no human has
+   confirmed it` in amber (`.prov b`) — is minted by `Entry.tsx` on every
+   presumed entry, so no caller can drop it. */
+.console .entry.presumed .said {
+  font-style: italic;
+  color: var(--ink-soft);
+  border-bottom: 1px dotted var(--hair-strong);
+  padding-bottom: 4px;
+}
+.console .entry.presumed .prov b { color: var(--warn-text); font-weight: 600; }
+/* .withheld · L164 — ink-soft, and it says it is withheld and why. */
+.console .entry.withheld .said { color: var(--ink-soft); }
+
+/* the delivery-honesty panel · L399-403 — a required fixture of a surface
+   that sends. */
+.console .deliverypanel { margin-top: 14px; }
+.console .nodeliv { font-size: var(--fs-caption); color: var(--ink-muted); }
+
+/* the fates that did not go · §5.7 L432-435 — a mark + a count + a reason.
+   The marks are the only 700 weight in the type system (§3.2). `◦` is amber
+   (a suppression honored); `✕` is INK, never alarm — a refusal that worked
+   is the system behaving (§7.3, L204). */
+.console .fate {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  padding: 4px 0;
+}
+.console .fate b { font-weight: 700; }
+.console .fate.held b { color: var(--warn-text); }
+.console .fate.gone b { color: var(--ink-soft); }
+
+/* the confession linkage · §5.6/§5.7 L437-443 — on a structural band, the
+   `corrects …` label in amber (the founder's own correction pairing). */
+.console .confession {
+  margin-top: 10px;
+  background: var(--struct-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .confession b { color: var(--warn-text); }
+
+/* ============================================================================
+   THE ACT PANEL · §5.6 L389-397 + §5.2's ACTION ROW (L100, L306) — the
+   hold-to-sign. THIS IS DRAWN, where the freeze switch was only SPECIFIED
+   (§11-A7, blessed at R2 and built at the foot of this sheet from what §5.8
+   does specify): the candidate gives the act card's order (kicker → title →
+   terms →
+   action row), the `.fill` + its `small`, the weight-note carrying the
+   consequence IN PEOPLE, and the 900ms ink ring (§7.5 L500-503). Nothing here
+   invents a face; the `.capbar` (audience-against-cap) is NOT built because no
+   cap read exists — a proportion drawn from a cap nobody served would be the
+   invention this house refuses. Every colour a token, every size a rung.
+   ========================================================================= */
+.console .theact { margin-top: 16px; }
+/* the act title · L96 — 18px is `--fs-act`. */
+.console .theact h4 {
+  font: 600 var(--fs-act) / 1.3 var(--ui);
+  margin: 2px 0 10px;
+}
+
+/* §5.3's DRAFT WELL (`.well.draftwell`, L297-299) — THE WORDS THIS NOTICE
+   WILL SEND, in the fixed order the section names: kicker → title → DRAFT
+   WELL → terms → action row.
+
+   **PORTED FROM THE LOCKED CANDIDATE, NOT DESIGNED HERE** — L97 is
+   `padding:13px 15px; font-size:15px; line-height:1.55; color:var(--ink-soft);
+   margin:10px 0 12px`, and every one of those five carries across. The single
+   change is that `15px` is spelled as its rung: `--fs-entry` IS 15px and the
+   token sheet's own comment for it already reads "wells" (§3.2's ladder is a
+   closed set, and a raw px in a component sheet is what makes it stop being
+   one). `.well`'s sunk ground and radius are already in the token sheet, so
+   this rule adds only what `.draftwell` adds.
+
+   **THE SOFT INK AND THE TYPOGRAPHIC QUOTES ARE THE MEANING, NOT THE STYLE**
+   (DESIGN.md §5.3): they say the words are *"the machine's proposed words,
+   visibly not yet the operator's"*. That is drawn for the PRE-SIGNATURE
+   state, which is the state this well renders in — an approvable notice has
+   no approval (`record_approval` writes the pointer as it leaves those two
+   states, and `reassess` clears it on the way back), so nothing signed is
+   ever dressed in the type that means "not yours yet". **What treatment
+   signed words take is NOT drawn and is NOT decided here** — the read
+   carries them (`console/notice_read.py`, source `signed_artifact`) and this
+   sheet gives them no slot until he rules one. */
+.console .draftwell {
+  padding: 13px 15px;
+  font-size: var(--fs-entry);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 10px 0 12px;
+}
+
+/* §5.3's TERMS — the send's truth before the button; the count is BOLD INK
+   (L98-99), because the operator signs a specific set of people. */
+.console .terms {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+}
+.console .terms b { color: var(--ink); font-weight: 600; }
+.console .terms b.warn { color: var(--warn-text); }
+/* the machine's own tail (§5.3) — Voice 3, naming what this seat cannot
+   state rather than abbreviating the row silently (§5.6's withheld law). */
+.console .termsmeta {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin: 0 0 12px;
+}
+
+/* the typed reason — a sunk well, the ask-well's proven `--ink on --sunk`. */
+.console .reasonlabel {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+.console .reasonin {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+/* THE ACTION ROW · L100 — the act, and beside it the consequence in people. */
+.console .actrow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.console .signhold { position: relative; }
+.console .signhold:disabled { opacity: .55; }
+/* **THE WEIGHT-NOTE** · L101, L306 — 12.5px `--ink-muted`, max 240px, the
+   consequence in BOLD INK. §5.2: "not a count in a table — a sentence about
+   phones ringing", and it is not optional. */
+.console .wnote {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  max-width: 240px;
+  margin: 0;
+}
+.console .wnote b { color: var(--ink); font-weight: 600; }
+/* Voice 3 under it: what the number IS. Never a delivery claim (DON'T 4). */
+.console .wnote .wmeta {
+  display: block;
+  font: 500 var(--fs-seal) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-top: 4px;
+}
+
+/* THE INK RING · §7.5 L500-503 — 2px, filling over `--dur-hold-sign`, on the
+   fill face (so the ink here is `--on-acc`, the proven ink ON the accent).
+   It fills left-to-right by revealing the ring; early release simply removes
+   the class and the ring is gone — the drain is the same 2x-faster nothing.
+   **`data-safety-motion` (§11-A10) is on the element in the TSX**, so the
+   reduced-motion block in `console-tokens.css` does not reach this duration:
+   the hold is deliberation, not decoration, and the operator whose vestibular
+   disorder set the preference is exactly the one who must not lose it. */
+.console .holdring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--on-acc);
+  border-radius: var(--r-md);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.console .signhold.holding .holdring {
+  animation: holdfill var(--dur-hold-sign) var(--ease) forwards;
+}
+@keyframes holdfill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* a refused signature earns amber ATTENTION (§4 Voice 2 / §7.3), never alarm,
+   and it carries the server's own sentence. `--warn-text` on `--raised`.
+   `.escact` and `.freezebox` share the rule rather than restating it: the
+   resolve act (R4a) is the SAME ceremony on a queue row and the freeze switch
+   (R2) is the same ceremony on the rail, and a refusal that looked different
+   in any of the three would be a second contract to keep in sync. */
+.console .theact .refused,
+.console .escact .refused,
+.console .freezebox .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 12px 0 0;
+}
+/* no session, no act (DON'T 11 / §5.9's "asking is free; acting signs your
+   name") — a calm sentence, not a disabled button teasing an act. */
+.console .unsigned {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+/* ============================================================================
+   THE OPERATOR SIGN-IN · THE HUMAN'S SEAT (the auth/session foundation).
+   The login seam — rendered only when whoami answers 401 (no session), the
+   room's one offer when no one is at the seat. Every colour a token, every
+   size a rung (§2.0/§3.2; the design guard reads this file). An input is a
+   SUNK WELL (§5.1's `.well` idiom) — `--ink on --sunk` is a proven pair in the
+   contrast ledger ("the ask-well input text").
+   ========================================================================= */
+.console .signin {
+  max-width: 380px;
+  padding: 22px 24px;
+  margin: 0 auto 16px;
+}
+/* a case title's rung · --fs-case */
+.console .signin h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 0 0 14px;
+}
+.console .signin label {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+/* `inherit` pulls the console's --ui voice — a bare <input> otherwise resets
+   to the platform face, and the voice guard allows `inherit` for exactly this.
+   --ink on --sunk is the proven ask-well pair. */
+.console .signin input {
+  display: block;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.console .signin .fill { width: 100%; }
+/* THE T1 CROSSING's link, when the password door has retired (§11-A41). No
+   new visual language: the drawn `.fill` slab, laid out as an anchor — three
+   layout properties, no colour and no type of its own. */
+.console .signin a.fill {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+/* a refused sign-in earns amber ATTENTION (§4, voice 2) — never alarm; a
+   refusal that worked is the system behaving (§7.3, DON'T 2). --warn-text on
+   --raised (the card face) is a proven pair. */
+.console .signin .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 0 0 14px;
+}
+
+/* ============================================================================
+   THE LAST INCH · the unreached-person-as-task surface (safety fork #2).
+   §7.3's law — "an unreached person is a task for a named human, never a
+   dashboard number nobody works" — and CONSOLE_VISION.md job 6. NOT a drawn
+   SCREEN in the candidate: DESIGN.md §11-A26 flags this follow-up-list as
+   "real and unbuilt", so it is built in the DRAWN grammar and invents no new
+   visual language — §5.4's critical register (attention earned by state, no
+   size, no red) is the loudness a high-need unreached person earns, and
+   §7.1's calm sentence is the empty state. Every colour a token, every size
+   a rung; the design guard reads this file. Escalations.tsx carries the full
+   note; §11-A26 the flag.
+   ========================================================================= */
+/* THE QUARANTINE CARD SHARES THIS SECTION RULE AND EVERY RULE BELOW IT, and
+   that sharing is the whole of founder ruling C5-8 (the fifth council,
+   2026-08-14): *"§11-A42: the quarantine gets A CARD IN THE ESCALATIONS
+   GRAMMAR"* — reusing the last-inch surface's exact shape, inventing no
+   visual language he did not draw. `Quarantine.tsx` therefore declares no
+   STYLED class of its own — it adds exactly one class, `.qqueued`, which has
+   no rule anywhere in this sheet and exists only so its witness can tell the
+   `overflowed` note from a failed read in the DOM; a class with no rule
+   cannot fork the grammar. Its rows are `.esc` / `.esc.high`, its kicker
+   `.esckick`,
+   its MONO headline `.escwho` (which carries the machine's own composed
+   reason there — §3.1's machine voice, the same slot and the same law as the
+   last inch's member ref), its meta `.escmeta`, its act `.escact`. One rule
+   per atom, and a second dialect of §7.5's ceremony is impossible by
+   construction rather than by review. The two things this buys beyond
+   tidiness: the amber-never-alarm guard reads every `.esc*` selector in this
+   sheet, so the new surface inherits it, and a change to the ceremony can
+   never move on one of the two surfaces only. */
+.console .escalations,
+.console .quarantine,
+.console .storm,
+.console .dispatch,
+.console .holds { max-width: 760px; margin-bottom: 16px; }
+
+/* §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
+   never a zero-state card. --ink-soft on --field is a proven pair. */
+.console .esccalm { color: var(--ink-soft); font-size: var(--fs-body); }
+
+/* §7.3 / DON'T 2 — a read that FAILED is an amber ADMISSION (Voice 3, a limit
+   named), never the calm sentence and NEVER alarm: showing "no one unreached"
+   because the read failed is the false-calm posture.py refuses. --warn-text
+   on --field is proven. */
+.console .escrefused { color: var(--warn-text); font-size: var(--fs-caption); }
+/* THE STORM BRIEF — not invention but the drawing itself given its rule
+   (DESIGN.md L116 / §2.4: `--fs-act`, max 720px; the storm's one summary
+   sentence). Added R-4 with the screen the drawing reserved it for; every
+   other atom Storm uses is the shared ceremony above (C5-8's law — a
+   second dialect impossible by construction). */
+.console .stormbrief {
+  /* Voice 1: the brief narrates at 400; the needs clause alone takes
+     the 600 weight + the warn underline — L117's own drawing, added
+     with the first brief ever built (the R-4 re-door's B2). */
+  font: 400 var(--fs-act) / 1.4 var(--ui);
+  max-width: 720px;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.console .stormbrief .needs {
+  /* weight + warn-line color are L117's drawn numbers; the 2px
+     thickness and 4px offset are build-chosen, echoing the sheet's own
+     idioms (.ghost's 4px offset; the 2px warn-line rule) — said so
+     rather than claimed drawn. */
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--warn-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+/* per-case cards stack (§5.4's form) — the one-card siblings never
+   needed a gap; N shadowed cards at zero gap render fused corners. The
+   dispatcher lane stacks its three group cards for the same reason (the
+   2026-08-29 "one lane, both organs" ruling: pages · assignments · the
+   assign form, each its own standing card in this same grammar). */
+.console .storm .esccard { margin-bottom: 10px; }
+.console .dispatch .esccard { margin-bottom: 10px; }
+/* THE HOLDS lane stacks up to four group cards for the same reason (THE
+   LAST MILE, 2026-08-30: the four clauses of `terminals_unblocked`, each
+   its own standing card in this same grammar). Like the quarantine before
+   it, this lane declares no STYLED class of its own — these two lines are
+   the whole of its CSS, and every atom it renders is the shared ceremony
+   above, so a second dialect of the hold is impossible by construction. */
+.console .holds .esccard { margin-bottom: 10px; }
+.console .escrefused b { font-weight: 600; }
+
+/* the standing card + its machine-voice heading (§5.5 rail-card idiom). */
+.console .esccard { padding: 16px 18px; }
+.console .esccard .escwhat {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 10px;
+}
+
+/* one task — a person a named human is owed. Ordinary is quiet. */
+.console .esc { padding: 10px 0; border-bottom: 1px solid var(--hair2); }
+.console .esc:last-child { border-bottom: none; }
+
+/* HIGH-NEED lands LOUDLY — the AMBER attention register on the PROVEN
+   --raised ground: an amber classification + an amber left-rule, sorted
+   first by the read. No size jump, no icon, NO red (DON'T 7; §2.3 alarm is
+   truth-of-breakage ONLY — nothing broke, a person was not reached). §5.4
+   draws the critical band as a WASH + a hairline, but a per-task row carries
+   mixed voices (a mono ref, a Switzer why) and the contrast ledger proves
+   ONLY --warn-text on --warn-wash — so the loudness is amber text + the amber
+   rule on --raised, where every text pair is proven, not a wash only amber
+   ink may sit on. */
+.console .esc.high {
+  border-left: 2px solid var(--warn-line);
+  border-bottom: none;
+  padding: 12px 0 12px 12px;
+  margin-bottom: 8px;
+}
+
+/* the machine's classification · §3.1 mono, uppercase — amber when high-need
+   earns it (§5.4: attention is earned by state), struct when ordinary. Both
+   --warn-text and --struct-text on --raised are proven. */
+.console .esckick {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+.console .esc.high .esckick { color: var(--warn-text); font-weight: 600; }
+
+/* the WHO — the member ref, machine identity (mono), the row's headline. */
+.console .escwho {
+  font: 600 var(--fs-entry) / 1.4 var(--mono);
+  color: var(--ink);
+}
+
+/* the WHY — the human voice (Switzer, inherited). --ink-soft on --raised is
+   proven. */
+.console .escwhy {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+/* the notice context + age — muted; the mono refs inline via .mono.
+   --ink-muted on --raised is proven. */
+.console .escmeta {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+/* THE RESOLVE ACT · R4a — a named human closes the last inch, on the row.
+   It INVENTS NO FACE: the reason well (`.reasonlabel`/`.reasonin`), the
+   action row, the `.fill` + its `small`, the 900ms ink ring and the
+   weight-note are the act panel's drawn components, reused byte for byte,
+   because §7.5's ceremony is one ceremony and a second dialect of it would
+   be a second thing for an operator to learn under pressure. All this rule
+   does is give the act room under the row it belongs to.
+   NO --alarm- token, here or anywhere under `.esc` (§2.3: alarm is
+   truth-of-breakage only — the design guard reads this file for exactly
+   that). */
+.console .escact { margin-top: 10px; }
+/* narrower than the act card's 420px well: this sits inside a queue row, and
+   a full-width input would read as the card's field rather than the row's. */
+.console .escact .reasonin { max-width: 340px; margin-bottom: 10px; }
+
+/* ============================================================================
+   THE FREEZE SWITCH · §5.8 + §7.5's Freeze row (L504-507) — THE GRAVEST
+   CONTROL IN THE PRODUCT, and the first rule in this sheet written for a face
+   the candidate never drew. Founder ruling R2 (2026-08-12) blessed §5.8's
+   reading as the drawing, so what IS specified is built exactly: a COVER, a
+   throw face that is the one `.fill` in the alarm register, a required reason
+   above it, and the ring that is the only animated alarm in the system.
+
+   IT INVENTS NO ATOMS. The reason well (`.reasonlabel`/`.reasonin`), the
+   action row, the `.fill` + its `small`, the weight-note, the ink ring and the
+   refusal line are the act panel's own components, reused the way `.escact`
+   reuses them — §7.5's ceremony is ONE ceremony, and a second dialect of it is
+   one more thing for an operator to learn while a campus is flooding.
+
+   WHAT IS UNRULED IS FLAGGED, NOT SMUGGLED (§11-A32): the cover's affordance
+   wording, both button labels, and the LIFT's whole face. The lift stays in
+   ORDINARY ink — §2.3 lets a register speak only when its state is true, and
+   lifting a freeze is a return to normal, not a breakage.
+   ========================================================================= */
+.console .freezebox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+/* the consequence sits above a narrow rail card, not beside a wide act card,
+   so it takes the column rather than the weight-note's 240px measure. */
+.console .freezebox .wnote { max-width: none; margin: 0 0 10px; }
+/* the reason well fills the rail's column — a 420px well would overflow it. */
+.console .freezebox .reasonin { max-width: 100%; margin-bottom: 10px; }
+/* THE COVER — the deliberate second step before the act is even reachable.
+   `.ghost` (L72-73) is the gentle alternative and it is exactly right here:
+   the calm thing on this card must never look like the grave thing. */
+.console .freezecover { padding: 0; }
+
+/* THE COVER LIFTS · 180ms (L507). It is NOT marked `data-safety-motion`,
+   deliberately: §7.5 names TWO safety durations — the 900ms sign-hold and the
+   3000ms freeze throw — and this is not one of them. Reduced motion cuts this
+   reveal to a cut, which is what §7.5 asks for ("crossfades become cuts"),
+   while the deliberation time below survives intact. */
+.console .freezeface {
+  animation: freezeuncover var(--dur-freeze-cover) var(--ease) both;
+}
+@keyframes freezeuncover {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* THE THROW FACE — "the one `.fill` rendered in the alarm register" (§5.8).
+   `--alarm-text on --alarm-wash` is a PROVEN pair in the §2.5 ledger (>= 4.5
+   in both themes), so the gravest button in the product borrows no contrast
+   it has not earned. The `.fill`'s inset highlight is dropped with its
+   gradient: a raised accent bevel over a flat alarm wash reads as a different
+   material. */
+.console .freezethrow {
+  background: var(--alarm-wash);
+  color: var(--alarm-text);
+  border: 1px solid var(--alarm-text);
+  box-shadow: none;
+}
+/* the accountability line stays on the SAME proven pair rather than reaching
+   for an `--alarm-soft` that does not exist and would owe the ledger a row. */
+.console .freezethrow small { color: var(--alarm-text); }
+/* THE ONLY ANIMATED ALARM IN THE SYSTEM (§5.8, §7.5). The colour is the
+   FACE's, so the lift's identical ring stays ink. */
+.console .freezethrow .holdring { border-color: var(--alarm-text); }
+
+/* AND THE RING FILLS OVER THE DRAWN 3000ms, BOTH DIRECTIONS. `.holdring`'s
+   base rule spends `--dur-hold-sign` because it was written for the 900ms
+   signature; this is a different act with its own drawn deliberation time
+   (§7.5's Freeze row), and the ring must fill over exactly as long as the
+   timer that commits — `FREEZE_HOLD_MS` in `ConsoleShell.tsx`, held to this
+   same token by `test_console_design.py`. A ring that finished early would
+   make the ceremony theatre over an act that had not happened yet. */
+.console .signhold.holding .holdring.freezering {
+  animation-duration: var(--dur-freeze-throw);
+}
+
+/* R6: the contact review stays in document order, with wrapping references
+   and native controls. No timing or motion supplies authorization. */
+.console .reviewconfirm { min-width: 0; }
+.console .reviewconfirm h3 {
+  font-size: var(--fs-act);
+  margin: 14px 0;
+}
+.console .reviewconfirm section { min-width: 0; }
+.console .reviewconfirm .actrow { margin-top: 14px; }
+.console .reviewconfirm button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.console .reviewconfirm button:disabled { opacity: .55; }
+.console .contactreview { margin: 0 0 14px; overflow-wrap: anywhere; }
+.console .contactreview dt { color: var(--ink-muted); font-size: var(--fs-caption); }
+.console .contactreview dd { margin: 0 0 10px; font-size: var(--fs-note); white-space: pre-wrap; }

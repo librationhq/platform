@@ -1,0 +1,43 @@
+--- exchange/inference-ordered-observer-2026-09-20/tests/test_ordered_v2.py
++++ exchange/inference-whole-pass-2026-09-23/tests/test_ordered_regression.py
+@@ -457,16 +457,21 @@
+             "FROM spine.ordered_legacy_fixture WHERE kind='decimal_v1'").fetchone(),tenant=OLD_TENANT)
+         self.assertIsNotNone(old)
+         def preimages():
++            # Added nullable column is absent from the genuine old preimage.
++            # Exclude only that field and establish its honest NULL value.
++            self.assertEqual(self.admin.execute(
++                'SELECT runner_diagnostic FROM spine.inference_terminal_meters '
++                'WHERE tenant_id=%s AND attempt_id=%s', (OLD_TENANT,OLD_ATTEMPT)).fetchone(), (None,))
+             return tuple(self.admin.execute('SELECT '+expr+' FROM spine.'+table+' x WHERE tenant_id=%s AND attempt_id=%s',
+                 (OLD_TENANT,OLD_ATTEMPT)).fetchone()[0] for table,expr in (
+                 ('inference_attempt_settlements','to_jsonb(x)'),
+-                ('inference_terminal_meters',"to_jsonb(x)-'observer_version'-'observer_snapshot'"),
++                ('inference_terminal_meters',"to_jsonb(x)-'observer_version'-'observer_snapshot'-'runner_diagnostic'"),
+                 ('inference_attempt_observations',"to_jsonb(x)-'observer_cursor'")))
+         self.assertEqual(preimages(),old[:3])
+         current_text=tuple(self.admin.execute('SELECT ('+expr+')::text FROM spine.'+table+' x WHERE tenant_id=%s AND attempt_id=%s',
+             (OLD_TENANT,OLD_ATTEMPT)).fetchone()[0] for table,expr in (
+             ('inference_attempt_settlements','to_jsonb(x)'),
+-            ('inference_terminal_meters',"to_jsonb(x)-'observer_version'-'observer_snapshot'"),
++            ('inference_terminal_meters',"to_jsonb(x)-'observer_version'-'observer_snapshot'-'runner_diagnostic'"),
+             ('inference_attempt_observations',"to_jsonb(x)-'observer_cursor'")))
+         self.assertEqual(current_text,old[3:])
+         self.owned(self.issuer,lambda c:prior.registry.withdraw_fictional_qualification(c,tenant_id=OLD_TENANT,
+@@ -474,6 +479,7 @@
+             qualification_id=UUID('ef000000-0000-4000-8000-000000000004'),expected_epoch=1,
+             reason_evidence=self.artifact('fictional-ordered-history-withdrawal')),tenant=OLD_TENANT)
+         found=self.numeric_roundtrip(OLD_TENANT,OLD_ATTEMPT,expected_version=1)
++        self.assertIsNone(found.runner_diagnostic)
+         oid=UUID('ef000000-0000-4000-8000-000000001301')
+         value=self.owned(self.runner,lambda c:late.read_fictional_observation(c,tenant_id=OLD_TENANT,
+             attempt_id=OLD_ATTEMPT,settlement_id=found.settlement_id,run_id=found.run_id,observation_id=oid),tenant=OLD_TENANT)
+@@ -488,7 +494,7 @@
+         current_text=tuple(self.admin.execute('SELECT ('+expr+')::text FROM spine.'+table+' x WHERE tenant_id=%s AND attempt_id=%s',
+             (OLD_TENANT,OLD_ATTEMPT)).fetchone()[0] for table,expr in (
+             ('inference_attempt_settlements','to_jsonb(x)'),
+-            ('inference_terminal_meters',"to_jsonb(x)-'observer_version'-'observer_snapshot'"),
++            ('inference_terminal_meters',"to_jsonb(x)-'observer_version'-'observer_snapshot'-'runner_diagnostic'"),
+             ('inference_attempt_observations',"to_jsonb(x)-'observer_cursor'")))
+         self.assertEqual(current_text,old[3:])
+         # V2 same decimal metadata, but real wire/strict observer facts. Inject

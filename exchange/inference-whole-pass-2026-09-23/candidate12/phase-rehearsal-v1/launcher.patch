@@ -1,0 +1,157 @@
+--- exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v8/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/candidate12/phase-rehearsal-v1/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED retained37 source-v8 regression with unchanged passive admission diagnostics."""
++"""DISABLED source12 dispatch11 with original finite lifecycle and explicit pipeline call refusal."""
+ import ast
+ import hashlib
+ import importlib
+@@ -15,10 +15,10 @@
+ import uuid
+ 
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parents[2]
++ROOT = HERE.parents[3]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '2de8d9fac55105fed2d71834bc7c8ce5cabba11a13216142af956b319eca40df'
++SELECTION_SHA = '6dce2dbd5507696fc7abfff1e888a50fd730efca07f6e321a5ed30969ac8493d'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -65,50 +65,63 @@
+     references(selection)
+     imports = {name: bind(item) for name, item in prep['required_selected_modules'].items()}
+     base_ref = prep['base_preparation']
+-    if (base_ref['path'] != 'exchange/inference-ordered-observer-2026-09-20/tests/PREPARATION-v3.json'
+-            or base_ref['sha256'] != '6caa21d449d8314bb5685d96251737a67de52dd2f9d12bb0c25e0d894b4ff11e'):
+-        raise RuntimeError('The qualified ordered predecessor differs.')
++    if (base_ref['path'] != 'exchange/inference-whole-pass-2026-09-23/tests/PREPARATION-REGRESSION-v8.json'
++            or base_ref['sha256'] != '6211782ed7273bd80b555d4f454b45df0a15bc7782834d33d0ea98b518ea396d'):
++        raise RuntimeError('The qualified retained37 predecessor differs.')
+     base = json.loads(snapshot(ROOT / base_ref['path'], base_ref['sha256']))
++    product_ref = prep['source_bindings']
++    if len(product_ref) != 1 or product_ref[0] != selection['source12_binding']:
++        raise RuntimeError('One exact source12 binding is required.')
++    product_basis = json.loads(snapshot(ROOT / product_ref[0]['path'], product_ref[0]['sha256']))
++    references(product_basis)
+     base_modules = base['required_selected_modules']
+-    base_sql = base['schema_setup']
++    selected = prep['required_selected_modules']
++    dropped = {'inference_stage_acceptance_contracts','inference_stage_acceptance_wire',
++        'inference_terminal_contracts','inference_effective_spend_contracts',
++        'inference_effective_spend_wire','inference_ordered_contracts','inference_ordered_wire'}
++    expected = {name:item for name,item in base_modules.items() if name not in dropped}
++    for name in expected:
++        if name in product_basis['selected_product_modules']:
++            expected[name] = product_basis['selected_product_modules'][name]
++    expected['inference_dispatch_composition_contracts'] = prep['artifacts']['test_phase_regression_draft.py']
++    expected['dispatch_pg_relay'] = prep['artifacts']['wire_fixture_draft.py']
+     sql_map = prep['schema_setup']
+-    products = {'packages.spine.understand.pipeline', 'packages.spine.understand.runs',
+-        'inference_attempt_store', 'inference_dispatch_composition', 'inference_stage_completion',
+-        'inference_stage_acceptance', 'inference_terminal_values', 'inference_terminal_store',
+-        'qualification_store'}
+-    changed = products | {'inference_ordered_contracts', 'inference_dispatch_composition_contracts'}
+-    source_refs = prep['source_bindings']
+-    if len(source_refs) != 1:
+-        raise RuntimeError('One exact whole-pass source binding is required.')
+-    product_basis = json.loads(snapshot(ROOT / source_refs[0]['path'], source_refs[0]['sha256']))
+-    if (len(base_modules) != 48 or len(base_sql) != 152 or set(imports) != set(base_modules)
+-            or {name for name, item in prep['required_selected_modules'].items()
+-                if item != base_modules[name]} != changed
+-            or any(prep['required_selected_modules'][name] != product_basis['selected_product_modules'][name]
+-                   for name in products)
+-            or sql_map[:152] != base_sql or len(sql_map) != 154
++    base_config, config = dict(base['configuration']), dict(prep['configuration'])
++    for value in (base_config, config):
++        value.pop('timing_scope', None); value.pop('planning_seconds', None)
++    base_contract, contract = dict(base['instrument_contract']), dict(prep['instrument_contract'])
++    for value in (base_contract, contract):
++        value.pop('profile_note', None)
++    original_ids = [name for name in base['test_ids']
++        if name.startswith('inference_dispatch_composition_contracts.CompositionContracts.')]
++    additions = ['test_same_candidate_authorization_epoch_change_refuses_both_live_phases',
++                 'test_provider_health_wait_rechecks_actual_qualification_expiry']
++    expected_ids = original_ids + ['inference_dispatch_composition_contracts.CompositionContracts.'+name
++        for name in additions]
++    if (len(base_modules) != 48 or len(original_ids) != 9 or selected != expected
++            or set(prep['dropped_unselected_aliases']) != dropped
++            or sql_map != base['schema_setup'] or len(sql_map) != 154
+             or sql_map[152] != product_basis['schema']
+-            or [item['path'] for item in sql_map[152:]] != [
+-                'exchange/inference-whole-pass-2026-09-23/candidate06/schema.sql',
+-                'exchange/inference-whole-pass-2026-09-23/tests/regression-grants.sql']
+-            or prep['test_ids'] != base['test_ids']
+-            or prep['configuration'] != base['configuration']
++            or prep['test_ids'] != expected_ids
++            or base_config != config or base_contract != contract
+             or prep['runtime_reference'] != base['runtime_reference']
+-            or hashlib.sha256(json.dumps(sql_map, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+-               != prep['schema_materialized_sha256']
+-            or hashlib.sha256(json.dumps(prep['required_selected_modules'], sort_keys=True,
+-                                        separators=(',', ':')).encode()).hexdigest()
+-               != prep['module_inventory_sha256']):
+-        raise RuntimeError('Exact reviewed base, successors, SQL recipe or module inventory differs.')
++            or prep['source_review'] != selection['source12_review']
++            or selection['forbidden_call_module'] != 'packages.spine.understand.pipeline'
++            or 'packages.spine.worker' in selected
++            or hashlib.sha256(json.dumps(sql_map,sort_keys=True,separators=(',',':')).encode()).hexdigest()
++                != prep['schema_materialized_sha256']
++            or hashlib.sha256(json.dumps(selected,sort_keys=True,separators=(',',':')).encode()).hexdigest()
++                != prep['module_inventory_sha256']):
++        raise RuntimeError('Exact source12, dispatch11, SQL, guard or runtime preparation differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 48 or len(sql) != 154 or prep['module_count'] != 48
++    if (len(imports) != 41 or len(sql) != 154 or prep['module_count'] != 41
+             or prep['schema_count'] != 154 or len(prep['test_ids']) != prep['method_count']
+-            or prep['method_count'] != 37 or len(set(prep['test_ids'])) != prep['method_count']
++            or prep['method_count'] != 11 or len(set(prep['test_ids'])) != prep['method_count']
+             or selection['test_ids'] != prep['test_ids']
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['test_module'] != 'inference_ordered_contracts'
++            or selection['test_module'] != 'inference_dispatch_composition_contracts'
+             or selection['port'] != prep['configuration']['port'] or selection['port'] != 9878
+             or selection['expected_sql_count'] != 154
+             or selection['http_port'] != 9890 or selection['relay_port'] != 9891
+@@ -227,7 +240,7 @@
+                 'os.forkpty', 'os.exec', 'pty.spawn', 'socket.gethostbyname', 'socket.gethostbyaddr',
+                 'socket.getnameinfo', 'socket.sendto', 'socket.sendmsg'}
+             if event == 'socket.__new__':
+-                refused |= args[1] not in (socket.AF_UNIX, socket.AF_INET) or args[2] & 15 != socket.SOCK_STREAM
++                refused |= args[1] != socket.AF_INET or args[2] & 15 != socket.SOCK_STREAM
+             elif event == 'socket.connect':
+                 refused |= not endpoint(args[1], {9878, 9890, 9891})
+             elif event == 'socket.bind':
+@@ -260,6 +273,7 @@
+             raise RuntimeError('The real selected pipeline validation did not load Pydantic-core.')
+         fold = sys.modules['packages.spine.store.fold']
+         pipeline = sys.modules['packages.spine.understand.pipeline']
++        forbidden_pipeline_globals = pipeline.__dict__
+         router, provider = sys.modules['packages.spine.understand.router'], sys.modules['packages.spine.understand.provider']
+         client = sys.modules['packages.spine.understand.client']
+         forbidden = {fn.__code__: fn.__module__ + '.' + fn.__qualname__ for fn in
+@@ -288,6 +302,10 @@
+                     record['admission_diagnostic'].append(entry)
+             return observe_admission
+         def call_guard(frame, event, arg):
++            if event == 'call' and frame.f_globals is forbidden_pipeline_globals:
++                identity = pipeline.__name__ + '.' + frame.f_code.co_qualname
++                record['forbidden_calls'].append(identity)
++                raise RuntimeError('Outside selected dispatch calls: ' + identity)
+             if event == 'call' and frame.f_code in forbidden:
+                 record['forbidden_calls'].append(forbidden[frame.f_code])
+                 raise RuntimeError('Outside selected stage acceptance calls: ' + forbidden[frame.f_code])
+@@ -295,6 +313,10 @@
+         guard = call_guard
+         sys.settrace(guard); threading.settrace(guard)
+         record['forbidden_code_identities'] = sorted(forbidden.values())
++        if record['forbidden_code_identities'] != sorted(selection['preparation_forbidden_code_identities']):
++            raise RuntimeError('Selected forbidden code identities differ from preparation.')
++        record['forbidden_call_module'] = pipeline.__name__
++        record['forbidden_call_module_globals_retained'] = forbidden_pipeline_globals is pipeline.__dict__
+         test.configure(admin_dsn=f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+             app_dsn=f"postgresql://{selection['app_username']}:{selection['app_password']}@127.0.0.1:{port}/postgres?connect_timeout=3")
+         suite = unittest.defaultTestLoader.loadTestsFromModule(test)

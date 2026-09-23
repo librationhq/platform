@@ -1,0 +1,65 @@
+{
+  "scope": "T0/off-cliff independent implementation review; exact session focus technical candidate only; no enactment/landing or whole-platform authority",
+  "verdict": "SAFE TO LAND within bounded technical scope",
+  "source_manifest_sha256": "81d7c107a105f198b10e215a21bf38542770ad1a6de5d74e3da940e3d8225c12",
+  "runtime_sha256": "8641e844e6a3b54d45958012e87b00d3727c484b78bfd03aefaf012f9a658e10",
+  "patches": {
+    "focus-only.patch": {
+      "sha256": "5a54855b4ff5eb87b5423214c40d876138cabac4db31086c613cd1fba55ee907",
+      "changed_targets": 2
+    },
+    "candidate.patch": {
+      "sha256": "cb1ed20c96caad80053d3dc07bb6be6ff320bc6413ed7484a9e63863d3abdd6b",
+      "changed_targets": 46
+    }
+  },
+  "result": {
+    "maintained_selected": {
+      "exit": 0,
+      "passed": 35,
+      "breakdown": {
+        "maker_focus": 18,
+        "maintained_shell_partial_child_mocks": 16,
+        "real_component_session_propagation": 1
+      }
+    },
+    "own_initial_observation_order_error": {
+      "exit": 1,
+      "passed": 10,
+      "failed": 1
+    },
+    "own_qualified": {
+      "exit": 0,
+      "passed": 11
+    },
+    "deliberately_removed_synchronous_guards": {
+      "exit": 1,
+      "failed": 2,
+      "skipped": 9,
+      "disposition": "Expected negative controls; not candidate failures"
+    },
+    "strict_types_qualified": {
+      "exit": 0
+    }
+  },
+  "artifacts": {
+    "independent-review.md": "9b22d200d168a5d32708296db374c92ac9f1253b62bc3ab636551d1eb9a3fa73",
+    "prepare.py": "3fcd530dcc2e2cab0b20d84a7702ea834f9754eb5633b244a57ccf18b8f5aa66",
+    "vitest.config.mjs": "18d842df755cc0cb0189dc05f5457296735c26165302d5ccb21ec525502cc20a",
+    "source-verification.json": "c99be667a3866f0b1f8852ba7d454a489f4ca47e9339ebc55d261338e3e772bb",
+    "post-run-verification.json": "6cbf066949936ae4bb4639ca81b37394d64e76d1682ee098e5be6f8b87968b08",
+    "focus-reconstruction.txt": "a2406ad32e78278c93f9662a82a076e09186f48b43741b5d625f3d0a6ddaeb8f",
+    "cumulative-reconstruction.txt": "67d237892686d4acc7569cbeede249279a736744a81832124341b66e8ad6566d",
+    "maintained-selected-tests.txt": "d96c461bd227d76a70b31f7d1e0f25e2a2ba0611bc84f673323a6e68cdfc7827",
+    "reviewer-session-boundaries-before-await-fix.tsx": "8ba8bbb449671d4a82d1ee49ebed7d8557bdd6920ad8778946d8cbc17b00dd2d",
+    "reviewer-session-boundaries.test.tsx": "109a51f5cf77f347a7a093a20633121e30018af5a42fe7c601def21d8f509cdd",
+    "own-boundaries-tests.txt": "4ba5eb1091010c4a0b6ad8599bb8ecb09101e8743120cf869784ef2f54092a4b",
+    "own-boundaries-tests-qualified.txt": "8dc0a26af8b1453bca597927e67a8c573c34d9caa57d57077d25605e11f01c82",
+    "strict-types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "strict-types-qualified.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prepare-negative-control.py": "e4e23d03b0f44f7ae232fd0a7c2dd358a3bccd48853194944613474b370d1e6c",
+    "negative-control/manifest.json": "7576cd54ce3f7467a0d825b95565e42bc573776702c4630a843c453ad8051df2",
+    "negative-control/vitest.config.mjs": "5e58640eb7e798c0a4b82c65f5ff4abb90cd431a8bb0b1957b3917b9a434932d",
+    "negative-control/tests.txt": "c008ae95e3c1a0d9edc191c678785442ae63dd40f2ed3526d118748da54424df"
+  }
+}

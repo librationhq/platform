@@ -1,0 +1,10 @@
+{
+  "original_urn_probe_sha256": "40e8e5291ff3b07f3eafad2ecc60ed24b4e9cd42029551f3b61d595d316202df",
+  "copied_urn_probe_sha256": "40e8e5291ff3b07f3eafad2ecc60ed24b4e9cd42029551f3b61d595d316202df",
+  "original_public_probe_sha256": "8525071f375bd6a86bd022542bd4450d692753b0a560afa5cdf6db34c36ea35e",
+  "copied_public_probe_sha256": "8525071f375bd6a86bd022542bd4450d692753b0a560afa5cdf6db34c36ea35e",
+  "changed_send_functions": [
+    "_drive_queued"
+  ],
+  "metadata_description_correction_keeps_sources_patches_parents": true
+}

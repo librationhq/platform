@@ -1,0 +1,433 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/integration/reviewer-one/candidate/web
+
+ ✓ src/console/Dispatch.test.tsx > baseline behavioral regressions > hides a cached campus lane immediately on logout 39ms
+ ✓ src/console/Dispatch.test.tsx > baseline behavioral regressions > rejects fractional minutes before any review or act 76ms
+ ✓ src/console/Dispatch.test.tsx > baseline behavioral regressions > pointer down without release never performs a final act 976ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > paints no loading fiction 2ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: null 7ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {} 5ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"pages":[]} 4ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: {"assignments":[]} 6ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > refuses incomplete successful reads: false 6ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 401 out of calm 4ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > keeps failed read 503 out of calm 4ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > shows calm only for both empty arrays and no unknown act 4ms
+ ✓ src/console/Dispatch.test.tsx > Dispatch read truths retained > renders complete rows, stale only from the server mark, and no acting controls without a seat 7ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > page_ack opens a distinct review, then sends its exact reviewed body once 51ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > assignment_ack opens a distinct review, then sends its exact reviewed body once 40ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf opens a distinct review, then sends its exact reviewed body once 46ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > assign opens a distinct review, then sends its exact reviewed body once 45ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign opens a distinct review, then sends its exact reviewed body once 43ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > pointer down, waiting, and Enter in an input cannot commit 972ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "0" 32ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "-1" 23ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1.9" 20ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "30tail" 18ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "1e3" 18ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "525601" 18ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "9007199254740993" 17ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes "" 18ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > does not truncate or reinterpret minutes " 30 " 18ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 1 33ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > reviews exact valid minutes 525600 33ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > on_behalf requires visible reason while other acts have none 15ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > reassign requires visible reason while other acts have none 17ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > Back to edit sends no final act; back preserves and cancel clears reason 32ms
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity operator_id changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity handle changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > Cancel review sends no final act; back preserves and cancel clears reason 34ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates a reviewed proposal even when text changes back 35ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity operator_id changes 26ms
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity display_name changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity tenant_id changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity seat changes
+An update to Dispatch inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity handle changes 24ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity display_name changes 25ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity tenant_id changes 24ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > invalidates after acting identity seat changes 24ms
+ ✓ src/console/Dispatch.test.tsx > five native untimed adapters > focuses preparation status with Cancel next and ignores its late response after cancellation 24ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one named pending result in the original reviewed row 29ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one named uncertain result in the original reviewed row 33ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps its one named unknown result and lock after Back to edit 40ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps its one named unknown result and lock after Cancel review 41ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named pending result with its row absent after sibling success 71ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named pending result with its row remounted after sibling success 71ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named uncertain result with its row absent after sibling success 71ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains one named uncertain result with its row remounted after sibling success 74ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > releasing an old identity refusal preserves focus and text in an independent new draft 35ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > presents one visible accessible refusal in the remaining reviewed row, with focus and reviewed context 54ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a refusal arriving after row disappearance has one focused retained status with reviewed target and actor 65ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a retained refusal survives a sibling reread with its row absent without duplication or focus theft 66ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a retained refusal survives a sibling reread with its row remounted without duplication or focus theft 71ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late completed record after revocation cannot steal focus from session recovery 39ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late refused record after revocation cannot steal focus from session recovery 40ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late uncertain record after revocation cannot steal focus from session recovery 38ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 removes an already-open sibling final and prevents its request 31ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 removes an already-open sibling final and prevents its request 48ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a current 401 also invalidates an in-flight sibling preparation response 18ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 revokes every cached/review control and focuses the existing admission 12ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 revokes every cached/review control and focuses the existing admission 25ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > an old-visit prepare 401 cannot revoke the current visit 17ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > an old-visit confirm 401 cannot revoke the current visit 31ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > A to B to A is a fresh visit that an older successful callback cannot refresh or focus 40ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > A to B to A does not let the first A visit revoke the later A visit 20ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current prepare 401 prevents an older pending GET from restoring private data 88ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > current confirm 401 prevents an older pending GET from restoring private data 62ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a successful late sibling after a current 401 cannot refetch or clear revocation 55ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending page_ack review returns focus to its enabled native opener without a final POST 22ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > cancelling a pending assignment_ack review returns focus to its enabled native opener without a final POST 18ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > preserves the application refusal explanation without displaying parser internals 20ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps unknown status and its no-retry latch through a sibling reread failure 65ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refetches a prior 401 when the signed-in seat arrives 9ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > logout immediately hides cached rows and a late successful act under the old seat 28ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > ignores an old-campus read that answers after a new-campus read 6ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains the same-campus unknown lock for another operator while redacting the original actor 45ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > redacts retained statuses when the current lane read actually returns 401 61ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > assignment_ack refuses to infer completion from a mismatched receipt 28ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > on_behalf refuses to infer completion from a mismatched receipt 31ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > assign refuses to infer completion from a mismatched receipt 34ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reassign refuses to infer completion from a mismatched receipt 33ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reviews an existing unassigned placeholder and requires its exact resulting assignment id 33ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a changed relative-minute proposal before final confirmation 20ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > accepts equivalent UTC spellings without discarding microseconds 24ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects a one-microsecond change that Date parsing would collapse 18ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: actor 17ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: target 16ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: reason 18ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible sent date 17ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible deadline 17ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: impossible stale mark 19ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > refuses an unverified review: commitment 18ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment assigned_at 20ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > rejects impossible reviewed assignment ack_deadline 18ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: null 38ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {} 36ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"cccccccc-0000-4000-8000-000000000001","acknowledged_by":"someone-else"} 38ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > does not call malformed 200 success: {"page_id":"dddddddd-0000-4000-8000-000000000002","acknowledged_by":"dean-rivera"} 38ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 403 without replay 33ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 404 without replay 33ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 409 without replay 32ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > reports application refusal 422 without replay 35ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > focuses persistent exact completion even when reread fails 27ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after operator_id changes cannot disturb or disclose into the new visit 32ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after handle changes cannot disturb or disclose into the new visit 30ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after display_name changes cannot disturb or disclose into the new visit 30ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after tenant_id changes cannot disturb or disclose into the new visit 31ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > a late result after seat changes cannot disturb or disclose into the new visit 29ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a pending page attempt or allow retry 59ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > sibling success/reread cannot erase a uncertain page attempt or allow retry 66ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > retains a late unknown result after a sibling removes its row, without calling disappearance success 60ms
+ ✓ src/console/Dispatch.test.tsx > wire truth and preserved outcomes > keeps the normal review free from automatic accessibility violations 91ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2024-02-29T23:59:59.123456+05:30 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2000-02-29T00:00:00Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > accepts valid Python wire 2026-09-14T00:00:00-23:59 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-02-29T00:00:00Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2024-02-30T00:00:00Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 1900-02-29T00:00:00Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T24:00:00Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:60Z 0ms
+ ✓ src/console/Dispatch.test.tsx > Gregorian timestamp boundary retained from the frozen shared dependency > refuses normalized impostor 2026-01-01T00:00:00+24:00 0ms
+ ✓ src/console/Dispatch.test.tsx > malformed error body never permits a second page_ack Dispatch final 43ms
+ ✓ src/console/Dispatch.test.tsx > malformed error body never permits a second assignment_ack Dispatch final 41ms
+ ✓ src/console/Dispatch.test.tsx > malformed error body never permits a second on_behalf Dispatch final 43ms
+ ✓ src/console/Dispatch.test.tsx > malformed error body never permits a second assign Dispatch final 43ms
+ ✓ src/console/Dispatch.test.tsx > malformed error body never permits a second reassign Dispatch final 45ms
+ ✓ src/console/Dispatch.test.tsx > a structurally valid 422 permits a fresh Dispatch review but never shows raw validation inputs 56ms
+ ✓ src/console/Dispatch.test.tsx > a malformed Dispatch 401 revokes before the unreadable body can settle 32ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=false campus=false 132ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=false campus=true 44ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=true campus=false 41ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > records reviewed campus act with global=true campus=true 41ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > Enter on the reason and pointer press/release alone do not post; native click opens only 22ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > Back to edit returns usable focus without a final request 24ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > Cancel review returns usable focus without a final request 22ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > cancels a pending review and ignores its later result 17ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > refuses a replaced reason while its review is being read 18ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > ignores heartbeat-only refresh while invalidating a material stop change 45ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > a double native final event cannot outrun the parent latch 25ms
+ ✓ src/console/CampusSends.test.tsx > native review and exact final > a successful episode permits a distinct freshly reviewed opposite act and keeps both receipts 60ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > empty200 remains unknown across read failure, refresh and opposite direction 41ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > unexpected201 remains unknown across read failure, refresh and opposite direction 38ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > wrong-target200 remains unknown across read failure, refresh and opposite direction 36ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > bad422 remains unknown across read failure, refresh and opposite direction 40ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > empty422 remains unknown across read failure, refresh and opposite direction 38ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > wrong-status403 remains unknown across read failure, refresh and opposite direction 38ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > bad409 remains unknown across read failure, refresh and opposite direction 38ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > server500 remains unknown across read failure, refresh and opposite direction 36ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > transport loss remains unknown even if a later aggregate exactly resembles the attempted act 30ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > a declared 409 refusal needs a fresh review and remains visible after reload 45ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > a declared 422 refusal needs a fresh review and remains visible after reload 44ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > a late refusal persists when the public read removes the editor 27ms
+ ✓ src/console/CampusSends.test.tsx > outcome integrity and retention > an older public read cannot replace a newer committed posture 30ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > current prepare 401 redacts before reading its body and ignores older reads 30ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > current final 401 redacts before reading its body and ignores older reads 27ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > current read 401 redacts before reading its body and ignores older reads 13ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after operator_id change retains latch privately without refresh or focus theft 25ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after handle change retains latch privately without refresh or focus theft 24ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after display_name change retains latch privately without refresh or focus theft 26ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after tenant_id change retains latch privately without refresh or focus theft 26ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > late action after seat change retains latch privately without refresh or focus theft 24ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > A-B-A cannot turn an old successful response into the current visit receipt 20ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > an old prepare401 cannot revoke a new visit or steal focus 13ms
+ ✓ src/console/CampusSends.test.tsx > identity visits and 401 barriers > a revoked visit focuses admission once, and late settlement never steals recovery focus 25ms
+ ✓ src/console/CampusSends.test.tsx > additional required read/review boundaries > a pending attempt still locks the same campus after only UUID letter-case re-entry 23ms
+ ✓ src/console/CampusSends.test.tsx > additional required read/review boundaries > a uncertain attempt still locks the same campus after only UUID letter-case re-entry 24ms
+ ✓ src/console/CampusSends.test.tsx > additional required read/review boundaries > a extra review field preparation offers no final action 14ms
+ ✓ src/console/CampusSends.test.tsx > additional required read/review boundaries > a wrong actor preparation offers no final action 14ms
+ ✓ src/console/CampusSends.test.tsx > additional required read/review boundaries > a unexpected201 preparation offers no final action 10ms
+ ✓ src/console/CampusSends.test.tsx > additional required read/review boundaries > a malformed409 preparation offers no final action 12ms
+ ✓ src/console/CampusSends.test.tsx > additional required read/review boundaries > same-state ABA refusal cannot reuse the old final and requires a new commitment 45ms
+ ✓ src/console/CampusSends.test.tsx > additional required read/review boundaries > the former campus public read cannot overwrite a new campus visit 5ms
+ ✓ src/console/CampusSends.test.tsx > honest standing evidence > shows legacy global unavailable and keeps reason/actor/time absent 6ms
+ ✓ src/console/CampusSends.test.tsx > honest standing evidence > shows legacy campus current record with its actual timestamp and no episode seal 7ms
+ ✓ src/console/CampusSends.test.tsx > honest standing evidence > public posture without a validated operator never opens an act 4ms
+ ✓ src/console/CampusSends.test.tsx > honest standing evidence > exact raw reason remains visible with the preserved wrapping stylesheet 17ms
+ ✓ src/console/CampusSends.test.tsx > the stop final keeps its existing visual distinction > campus frozen=false: local alarm selectors match final=true only 24ms
+ ✓ src/console/CampusSends.test.tsx > the stop final keeps its existing visual distinction > campus frozen=true: local alarm selectors match final=false only 19ms
+ ✓ src/console/Quarantine.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 15ms
+ ✓ src/console/Quarantine.test.tsx > THE MACHINE-COMPOSED REASON stays in the MACHINE VOICE (§3.1) > renders the reason VERBATIM in the mono slot — never re-worded 14ms
+ ✓ src/console/Quarantine.test.tsx > THE MACHINE-COMPOSED REASON stays in the MACHINE VOICE (§3.1) > renders an UNKNOWN reason exactly as well — the domain is unbounded 6ms
+ ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > flags the tripwire-lane row with the amber classification 7ms
+ ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > does NOT flag an ordinary destroyed row — loud is EARNED 6ms
+ ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > NEVER takes the alarm register — §2.3 reserves it for breakage 5ms
+ ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > shows the payload's CLAIMS as claims, and SAYS a missing one 5ms
+ ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > renders the destruction as an ELAPSED AGE, never a wall clock 3ms
+ ✓ src/console/Quarantine.test.tsx > §7.1 — an empty dead-letter is the calm best-state > renders a calm sentence, no card, no alarm 4ms
+ ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits the failure and does NOT say the machine destroyed nothing 4ms
+ ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 3ms
+ ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > a 401 admits the SEAT is needed, never the calm and never blank 3ms
+ ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will be recorded, on the button itself 4ms
+ ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat 3ms
+ ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > shows a row the act REFUSES, and offers no button on it 3ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > refuses to arm without a typed reason 7ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > commits NOTHING on an early release 1026ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > a full hold POSTS a reason and NOTHING that names an operator 911ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > never commits on Enter — pointer-hold or Space-hold only 1032ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > keeps its SAFETY DURATION and marks itself for reduced motion 8ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > re-READS after the act — the list is the record's answer 913ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > shows the server's refusal quietly and leaves the row STANDING 916ms
+ ✓ src/console/Quarantine.test.tsx > OVERFLOWED is not smoothed into success (§5.6a, one law over) > says the report went back into the QUEUE, not onto the desk 911ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/Quarantine.test.tsx > OVERFLOWED is not smoothed into success (§5.6a, one law over) > says NOTHING of the kind when the report ADMITTED 912ms
+ ✓ src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a destroyed row 100ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the dead-letter surface
+axe quarantine: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+ ✓ src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the dead-letter surface 25ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is absent 109ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is absent 24ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is disabled 18ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is disabled 17ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Back to edit after an unknown result focuses its retained status when the edit ref is disconnected 17ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > Cancel review after an unknown result focuses its retained status when the edit ref is disconnected 15ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel restores the edit field after a required reason is cleared and the opener becomes disabled 8ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review page acknowledgment preparation restores the enabled native opener when no edit field exists 8ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > cancel during Review assignment acknowledgment preparation restores the enabled native opener when no edit field exists 7ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > discards a review response when the proposal changed during preparation 5ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > issues only one preparation for simultaneous opener activations 4ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > synchronously latches final activation and retains a definite refusal until a fresh review 18ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > an exception after submission stays unknown and cannot be retried after cancellation 14ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > can cancel a pending preparation; its late result cannot replace a new review 10ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > keeps focus on pending review status with cancellation next in reading order 8ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the refused result before recovery controls without authorizing another try 14ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > focuses the uncertain result before recovery controls without authorizing another try 14ms
+ ✓ src/console/ReviewConfirm.test.tsx > ReviewConfirm native state boundaries > never treats becoming ineligible during review as fresh authority 11ms
+ ✓ ../../probes/cure-isolation.test.tsx > A-B-A with unchanged sessionVersion rejects an old failed read without clearing the new A draft 124ms
+ ✓ ../../probes/cure-isolation.test.tsx > late preparation cannot resurrect an unmounted review over the recovered current draft 40ms
+ ✓ ../../probes/cure-isolation.test.tsx > Dispatch final401 redacts before body parsing and recovers only its own removed focus, outside=false 41ms
+ ✓ ../../probes/cure-isolation.test.tsx > Dispatch final401 redacts before body parsing and recovers only its own removed focus, outside=true 34ms
+ ✓ ../../probes/cure-isolation.test.tsx > an old Dispatch A read401 cannot revoke or refocus the fresh A visit after B 14ms
+ ✓ ../../probes/cure-isolation.test.tsx > Quarantine clears an old held timer before a null/return transition, without sending 18ms
+ ✓ ../../probes/cure-isolation.test.tsx > old Quarantine overflowed settlement cannot paint, reread or refocus the fresh A view after B 19ms
+ ✓ ../../probes/cure-isolation.test.tsx > old Quarantine 401 settlement cannot paint, reread or refocus the fresh A view after B 21ms
+ ✓ ../../probes/cure-isolation.test.tsx > old Quarantine transport-loss settlement cannot paint, reread or refocus the fresh A view after B 20ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > server500 read failure recovers own focus and exact unfinished reason after a valid same-act read 120ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > null200 read failure recovers own focus and exact unfinished reason after a valid same-act read 32ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > incoherent200 read failure recovers own focus and exact unfinished reason after a valid same-act read 30ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > invalidJSON200 read failure recovers own focus and exact unfinished reason after a valid same-act read 26ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > unfinished raw reason survives failure even when another draft owns focus 25ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > failed read recovers a removed heading review focus without submitting or retaining the old review 40ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > failed read recovers a removed final review focus without submitting or retaining the old review 36ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > failed read recovers a removed back review focus without submitting or retaining the old review 36ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > a failed read does not take focus from a retained completed receipt 36ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > a newer valid read prevents old failure recovery from stealing current draft focus 16ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > operator_id identity/visit change clears the unfinished raw reason rather than exposing it on return 18ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > tenant_id identity/visit change clears the unfinished raw reason rather than exposing it on return 18ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > handle identity/visit change clears the unfinished raw reason rather than exposing it on return 17ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > display_name identity/visit change clears the unfinished raw reason rather than exposing it on return 16ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > seat identity/visit change clears the unfinished raw reason rather than exposing it on return 14ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > session identity/visit change clears the unfinished raw reason rather than exposing it on return 18ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > read401 clears unfinished reason and keeps session focus instead of read recovery 18ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > a stop draft is never reused for resumption or resurrected when posture returns to stop 24ms
+ ✓ src/console/CampusSendsReadRecovery.test.tsx > a verified successful act clears the draft for the next deliberate act 33ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > preserves nonproduction marker, actual seat masthead and rail location 28ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":null}) 58ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":[]}) 16ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":null,"handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}}) 15ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"not-a-uuid","seat":"Example Campus · Fiction Operator"}}) 13ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"​","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator"}}) 13ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":"Example Campus · Fiction Operator","extra":"hidden"}}) 11ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > malformed successful whoami never seats an actor ({"body":{"operator_id":"00000000-0000-4000-8000-0000000000AA","handle":"ops-fiction","display_name":"Fiction Operator","tenant_id":"00000000-0000-4000-8000-0000000000BB","seat":""}}) 10ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a contradictory public posture never offers an act or reports open 8ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > 401 whoami remains distinct from malformed200 and offers the existing sign-in 17ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > a failed identity read can be explicitly re-read and accepted 33ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current prepare401 clears Shell and sibling actor before the body resolves 47ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > current final401 clears Shell and sibling actor before the body resolves 61ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > StrictMode old whoami cannot re-seat after current action401 46ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > late whoami from an unmounted Shell cannot republish into its replacement 7ms
+ ✓ src/console/ConsoleShell.test.tsx > Shell identity and send consumer integration > actual final request has no actor or tenant body authority input 48ms
+ ✓ ../../probes/independent.test.tsx > old-campus completed settlement cannot replace the current reviewed act, draft or focus 170ms
+ ✓ ../../probes/independent.test.tsx > old-campus refused settlement cannot replace the current reviewed act, draft or focus 68ms
+ ✓ ../../probes/independent.test.tsx > old-campus uncertain settlement cannot replace the current reviewed act, draft or focus 61ms
+ ✓ ../../probes/independent.test.tsx > old-campus stale401 settlement cannot replace the current reviewed act, draft or focus 60ms
+ ✓ ../../probes/independent.test.tsx > a parsed review snapshots exact visible data against later response-object mutation 30ms
+ ✓ ../../probes/independent.test.tsx > unknown outcome survives same-campus actor sign-out/re-entry and opposite public posture without exposing old context 32ms
+ ✓ ../../probes/independent.test.tsx > failed public reload preserves usable removed-editor focus 17ms
+ ✓ ../../probes/independent.test.tsx > failed public reload preserves usable external-draft focus 16ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=false campus=false source=null 1ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=false campus=true source=episode 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=false campus=true source=campus_record 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=true campus=false source=episode 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > admits coherent global=true campus=true source=unavailable 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects null 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects array 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects hidden field 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects missing field 1ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects string false 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects contradictory fence 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects open attribution 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects global precedence 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects global campus record 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects campus unavailable 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects unavailable actor 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects impossible beat 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > rejects impossible record time 0ms
+ ✓ src/console/freezeReview.test.ts > strict current send posture > accepts a long existing record reason without inventing the API proposal limit 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (false,false) 1ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (false,true) 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (true,false) 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > validates both acts and controlling scopes (true,true) 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > accepts uppercase target/operator spelling and preserves it 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed operator_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed handle 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed display_name 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed tenant_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects a changed seat 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review target 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review campus name 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review reason trim 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review hidden actor 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review hidden current 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review wrong proposal 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review current contradiction 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review wrong act 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review empty commitment 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review trailing commitment newline 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review array act 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects review unexpected campus record 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > accepts separator-bearing campus and operator names without splitting them 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > keeps current campus row timestamp distinct from actual episode time 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result null 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result bare posture 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result empty envelope 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result episode_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result scope 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result tenant_id 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result action 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result actor_ref 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result reason 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result at 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result wrong controlling attribution 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result contradictory final fence 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result extra result 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > rejects result extra episode 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > accepts an actual campus lift episode while another person controls the global stop 0ms
+ ✓ src/console/freezeReview.test.ts > exact untimed proposal and result > does not require timestamps to be newer than previous stops or current time 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-02-30T00:00:00Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2025-02-29T00:00:00Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T24:00:00Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:60Z 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:00+24:00 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:00 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects impossible timestamp 2026-01-01T00:00:00Z
+ 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects a trailing-newline UUID despite the regex end-anchor convention 0ms
+ ✓ src/console/freezeReview.test.ts > source values > compares equivalent UTC spellings at microsecond precision 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason () 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (​) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (
+reason) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (reason‮) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > rejects an invalid raw reason (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) 0ms
+ ✓ src/console/freezeReview.test.ts > source values > counts Python codepoints, preserving astral and edge spaces 0ms
+ ✓ src/console/freezeReview.test.ts > source values > requires exact complete identity and distinguishes every value 0ms
+ ✓ src/console/ShellSessionBoundaries.test.tsx > a sibling background401 cannot steal the campus session-recovery focus 186ms
+ ✓ src/console/ShellSessionBoundaries.test.tsx > a guarded quarantine row disappears when the parent revokes the acting identity 360ms
+ ✓ src/console/ShellSessionBoundaries.test.tsx > a signed-out background dispatch read leaves another draft focused 12ms
+ ✓ src/console/ConsoleSessionOwnership.test.tsx > a current dispatch401 recovers only its own removed focus (outside=false) 360ms
+ ✓ src/console/ConsoleSessionOwnership.test.tsx > a current dispatch401 recovers only its own removed focus (outside=true) 69ms
+ ✓ src/console/ConsoleSessionOwnership.test.tsx > quarantine ignores an old A response after same-handle tenant B and fresh A visits 18ms
+ ✓ src/console/ConsoleSessionOwnership.test.tsx > an unseated quarantine view neither reads nor displays a guarded row 11ms
+
+ Test Files  11 passed (11)
+      Tests  357 passed (357)
+   Start at  23:33:25
+   Duration  24.59s (transform 354ms, setup 0ms, import 1.39s, tests 17.30s, environment 4.86s)
+

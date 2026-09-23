@@ -1,0 +1,36 @@
+test_all_eight_renderings_equal_legacy_and_exact_report_refs (pass_input_contracts.PassInputContracts.test_all_eight_renderings_equal_legacy_and_exact_report_refs) ... ok
+test_report_edits_additions_and_moves_do_not_change_frozen_rounds (pass_input_contracts.PassInputContracts.test_report_edits_additions_and_moves_do_not_change_frozen_rounds) ... ok
+test_graph_and_taxonomy_additions_do_not_change_frozen_rounds (pass_input_contracts.PassInputContracts.test_graph_and_taxonomy_additions_do_not_change_frozen_rounds) ... ok
+test_actual_step_and_card_progress_do_not_invalidate_input_versions (pass_input_contracts.PassInputContracts.test_actual_step_and_card_progress_do_not_invalidate_input_versions) ... ok
+test_immutable_typed_capture_requires_real_owner_and_complete_sources (pass_input_contracts.PassInputContracts.test_immutable_typed_capture_requires_real_owner_and_complete_sources) ... ok
+test_missing_legacy_witness_and_shredded_ancestor_refuse (pass_input_contracts.PassInputContracts.test_missing_legacy_witness_and_shredded_ancestor_refuse) ... ok
+test_finite_inventory_and_taxonomy_bounds_refuse_without_truncation (pass_input_contracts.PassInputContracts.test_finite_inventory_and_taxonomy_bounds_refuse_without_truncation) ... ok
+test_capture_waits_for_actual_source_writer_then_reads_committed_input (pass_input_contracts.PassInputContracts.test_capture_waits_for_actual_source_writer_then_reads_committed_input) ... ok
+test_taxonomy_unavailability_is_typed_for_actual_capture (pass_input_contracts.PassInputContracts.test_taxonomy_unavailability_is_typed_for_actual_capture) ... ok
+test_total_source_budget_counts_report_and_dek_witnesses_together (pass_input_contracts.PassInputContracts.test_total_source_budget_counts_report_and_dek_witnesses_together) ... ERROR
+
+======================================================================
+ERROR: test_total_source_budget_counts_report_and_dek_witnesses_together (pass_input_contracts.PassInputContracts.test_total_source_budget_counts_report_and_dek_witnesses_together)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v3.py", line 428, in test_total_source_budget_counts_report_and_dek_witnesses_together
+    self.owned(self.app, lambda c: deks(c, 1, prompts.MAX_CAPTURE_SOURCES-1))
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v3.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v3.py", line 428, in <lambda>
+    self.owned(self.app, lambda c: deks(c, 1, prompts.MAX_CAPTURE_SOURCES-1))
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v3.py", line 423, in deks
+    c.execute('INSERT INTO spine.dek_registry(tenant_id,card_id,person_ref,data_class,'
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousFunction: function generate_series(smallint, smallint) is not unique
+LINE 1: ...get-ref-'||i::text,'fictional-capture',$3,$4 FROM generate_s...
+                                                             ^
+HINT:  Could not choose a best candidate function. You might need to add explicit type casts.
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.058s
+
+FAILED (errors=1)

@@ -1,0 +1,20 @@
+test_zz_urn_snapshot_cannot_abort_independent_worker_recovery (probes02.Review.test_zz_urn_snapshot_cannot_abort_independent_worker_recovery) ... FAIL
+
+======================================================================
+FAIL: test_zz_urn_snapshot_cannot_abort_independent_worker_recovery (probes02.Review.test_zz_urn_snapshot_cannot_abort_independent_worker_recovery)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-two/probes02.py", line 217, in test_zz_urn_snapshot_cannot_abort_independent_worker_recovery
+    self.assertEqual(errors,[],'Stored snapshot spelling must be data-local, not abort independent recovery')
+AssertionError: Lists differ: [{'type': 'InvalidTextRepresentation', 'sq[5111 chars]\n'}] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+{'type': 'InvalidTextRepresentation', 'sqlstate': '22P02', 'detail': 'invalid input syntax for type uuid: "urn:uuid:4e5b5d01-3e18-4362-a5aa-cbeefdfab77c"\nCONTEXT:  unnamed portal parameter $2 = \'...\'', 'traceback': 'Traceback (most recent call last):\n  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-two/probes02.py", line 195, in test_zz_urn_snapshot_cannot_abort_independent_worker_recovery\n    try:outcomes.append(_dispatch(self.conn,tenant_id=T,adapter=adapter,claimant=\'fictional-urn-review\'))\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/worker.py", line 791, in _dispatch\n    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/send.py", line 1158, in release_deferred\n    counts = _drive_queued(conn, tenant_id=tenant_id,\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/notify/send.py", line 908, in _drive_queued\n    verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)\n  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/notify/dispatch.py", line 472, in verify_hold_epoch\n    return _verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/files/packages/spine/notify/dispatch.py", line 627, in _verify_hold_epoch\n    cur.execute("SELECT recipient_count FROM spine.impact_snapshots "\n  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute\n    raise ex.with_traceback(None)\npsycopg.errors.InvalidTextRepresentation: invalid input syntax for type uuid: "urn:uuid:4e5b5d01-3e18-4362-a5aa-cbeefdfab77c"\nCONTEXT:  unnamed portal parameter $2 = \'...\'\n'}
+
+Diff is 7289 characters long. Set self.maxDiff to None to see it. : Stored snapshot spelling must be data-local, not abort independent recovery
+
+----------------------------------------------------------------------
+Ran 1 test in 15.628s
+
+FAILED (failures=1)

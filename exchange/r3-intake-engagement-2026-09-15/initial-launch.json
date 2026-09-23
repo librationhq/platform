@@ -1,0 +1,9 @@
+{
+  "source_manifest_sha256": "84264000f8bedeccbcedc9e2833b773d3136740288a593d4845737c3fb6520d2",
+  "run_py_sha256": "e944532e5ba0a5be08882f8f52b482b9b242636e1fe1df189d2a7cbd4d262d55",
+  "run_env_sha256": "4b2eb6c255a310ee26252d40ac7698d689171fc88d1215d67c6f1003588f705d",
+  "exit_code": 1,
+  "failure": "Docker read-only preflight docker ps -a --format {{.Names}} returned exit 1 inside sandbox. No container creation attempted; no tests executed. Tool chunk 04b7a7 preserves traceback.",
+  "container_created": false,
+  "test_output_directory_created": false
+}

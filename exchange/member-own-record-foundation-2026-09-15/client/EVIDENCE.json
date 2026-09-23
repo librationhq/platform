@@ -1,0 +1,47 @@
+{
+  "status": "Exact adapter has two independent bounded approvals; actual HTTP and caller/UI integration still unestablished.",
+  "files": {
+    "web/src/memberRecord.ts": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929",
+    "web/src/memberRecord.test.ts": "153dbc295fdb77db7f9e65e9aebeed40503880e78a59ab52c485ac2698a8958e",
+    "implementation.diff": "5d6880cdaea61ea7a0ccc4c7c7f698bef756d09c8dd700a05fc25f9c18820c10",
+    "candidate03/results.json": "6ef3caa2e88bf58e33dcb2738a1b79be061cf635d35f754ecfa14c07f8872b39",
+    "sources.json": "1ee4697c069e029be23cc0b8baa3d1a26ea158446f305a4bb31940e15f216cf2",
+    "REFERENCE-SUCCESSOR.json": "efb8fd57596bf2fa618156d78acde7c1ecf090cb483d10c7b631bfc4ab887a83",
+    "review-one/REVIEW.md": "8a0c0744cad46b82392c05e30375fb40a1e058eafec0c38d972ea9ee96d4ce11",
+    "review-one/EVIDENCE.json": "3be33e0bf4691a93ddc8c524c05edf06ead7085685ce200b8410f3ab00f5a9a6",
+    "review-two/REVIEW.md": "065e0cdfd718713edad41c7de2c518c2d04449543401cb008e655c1f6c8bb0fd",
+    "review-two/RESULTS.json": "a7b02a8eeafd7f80916fcc609fc140583bcce444988c157daa92cb4ed2fcb8e1"
+  },
+  "root_reverification": {
+    "maker_source_count": 7,
+    "changes": []
+  },
+  "verification": {
+    "maker": {
+      "passed": 22,
+      "failed": 0,
+      "typecheck_exit": 0
+    },
+    "review_one": {
+      "passed": 25,
+      "failed": 0,
+      "typecheck_exit": 0,
+      "new_probes": 3
+    },
+    "review_two": {
+      "passed": 30,
+      "failed": 0,
+      "typecheck_exit": 0,
+      "new_probes": 8
+    }
+  },
+  "limits": [
+    "counts are separate overlapping suites, not77unique tests",
+    "fictional stub-fetch tests only; no HTTP/API/DB/browser execution in these client suites",
+    "response size covers tested server-style encoding, not every equivalent JSON representation or streaming memory",
+    "already returned data must be discarded by caller when session pauses/changes",
+    "current backend README reference separately corrected; original manifest preserved",
+    "inherited backend redaction/retention/audit-sealing/producer/appeal/departed-member gaps remain",
+    "no landing/full oracle/current migration/real-use qualification"
+  ]
+}

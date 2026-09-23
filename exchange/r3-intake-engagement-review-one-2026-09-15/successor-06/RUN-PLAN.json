@@ -1,0 +1,14 @@
+{
+  "command": "/private/tmp/libration-r6-py312-olh27u7l/bin/python -B exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/run.py",
+  "subject_sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "sources": {
+    "exchange/r3-intake-engagement-review-one-2026-09-15/successor-06/run.py": "b4692b93e6d02b874c634c95a3bb1ebf10817fd3f605f121227cc68add22b065",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/run_env.py": "25158c54d09a4e9b32764a99818f22b942b73f3cb39208209bf7f096e10428d7",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py": "224026c5ea410ba9bafcdda9c90e49d4c47e8ff2810bfce981bda27fd30a3c9e"
+  },
+  "methods": 9,
+  "changes_from_original_runner": "only HERE depth, selected manifest, expected SHA and output path",
+  "worker": 4318,
+  "port": 9819,
+  "extra_probes": 0
+}

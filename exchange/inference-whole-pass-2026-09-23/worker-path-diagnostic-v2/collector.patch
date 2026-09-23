@@ -1,0 +1,48 @@
+--- exchange/inference-whole-pass-2026-09-23/worker-path-diagnostic/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/worker-path-diagnostic-v2/run_db.py
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'f1bd6f0dac429ba71969f703bfabea8eefb61194349fe507e3ed3ad27ff17dc8'
++SELECTION_SHA = '83625374d08a14f4d5e487ac029232e5d452071ed59cf327033a342fadda8fc0'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -288,6 +288,7 @@
+              composition._DeadlineConnection.open)}
+         record['worker_path_diagnostic'] = []
+         record['diagnostic_overflow'] = False
++        diagnostic_lock = threading.Lock()
+         # Passive bounded primitive observations. No product calls, replacement,
+         # state mutation, waits, exception injection or raw prompt/output capture.
+         forbidden_guard = call_guard
+@@ -296,14 +297,11 @@
+             name = diagnostic_codes.get(frame.f_code)
+             if name is None or event not in ('call', 'return'):
+                 return
+-            if len(record['worker_path_diagnostic']) >= 512:
+-                record['diagnostic_overflow'] = True
+-                return
+             local = frame.f_locals
+             row = {'function': name, 'event': event, 'at': time.monotonic()}
+             if type(local.get('step')) is str:
+                 row['step'] = local['step']
+-            if type(local.get('steps')) is list:
++            if type(local.get('steps')) in (list,tuple):
+                 row['steps'] = local['steps'][:8]
+             state = local.get('state')
+             if state is not None:
+@@ -326,7 +324,11 @@
+                         v = value.get(key)
+                         if type(v) in (list,tuple) and all(type(s) is str for s in v):
+                             row[key] = list(v[:8])
+-            record['worker_path_diagnostic'].append(row)
++            with diagnostic_lock:
++                if len(record['worker_path_diagnostic']) < 512:
++                    record['worker_path_diagnostic'].append(row)
++                else:
++                    record['diagnostic_overflow'] = True
+         guard = diagnostic_guard
+         guard_code = guard.__code__
+         record['call_guard_origin'] = {'filename': guard_code.co_filename,

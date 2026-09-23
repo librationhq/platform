@@ -1,0 +1,182 @@
+--- exchange/inference-ordered-observer-2026-09-20/candidate01/composition.py
++++ exchange/inference-whole-pass-2026-09-23/candidate01/composition.py
+@@ -1,9 +1,10 @@
+-"""Actual synthetic-loopback U1 dispatch, never a production authority producer.
++"""Actual synthetic-loopback captured-stage dispatch, never production authority.
+ 
+ One request, actual short owners, same retained attempt and health settlement.
+ No accepted-use association, provider identity attestation or late safety claim.
+ """
+ from dataclasses import dataclass, replace
++import copy
+ import math
+ import select
+ import time
+@@ -24,7 +25,8 @@
+ from packages.spine.understand.runs import parse_response
+ from packages.spine.understand.contracts import Abstained, MODEL_DECLINABLE_CAUSES
+ from packages.spine.understand import client, provider
+-from inference_stage_completion import OwnedStageCompletion, own_stage_completion, _own_output
++from inference_stage_completion import OwnedStageCompletion, own_stage_completion, _own_output, parse_captured_response
++from packages.spine.pii import assert_no_person_data
+ from inference_terminal_values import TerminalSnapshot, capture_terminal
+ from inference_terminal_store import settle_fictional_terminal
+ from inference_late_observations import LateObservation, capture_late_observation, record_fictional_observation
+@@ -145,15 +147,15 @@
+             gen.close()
+ 
+ 
+-def require_fictional_source_observation(conn, *, tenant_id, attempt_id, pass_handle, capture_id):
+-    """Fresh same-owner U1 protection check, not a provider-purpose grant.
++def require_fictional_source_observation(conn, *, tenant_id, attempt_id, pass_handle, capture_id, dependency_run_ids=()):
++    """Fresh same-owner captured-source check, not a provider-purpose grant.
+ 
+     Factored from the exact dispatch guard for acceptance reuse. The existing
+     inspector enters actual source admission and checks the retained attempt.
+     """
+     observed = inspect_dispatch_sources(conn, tenant_id=tenant_id, attempt_id=attempt_id)
+     if (observed.pass_handle != pass_handle or observed.capture_id != capture_id
+-            or observed.dependency_run_ids or observed.pass_head_status != 'current'):
++            or observed.dependency_run_ids != dependency_run_ids or observed.pass_head_status != 'current'):
+         raise client.DispatchStopped('current_binding')
+     if observed.source_status == 'unavailable':
+         raise client.DispatchStopped('source_unavailable')
+@@ -176,10 +178,12 @@
+         'settlement_id', 'acceptance_id', 'run_id', 'staging_id', 'request', 'phase', 'admission', 'control_observation',
+         'call_started', 'transport_started', 'request_write_attempted',
+         '_terminal_lock', '_prefix', '_decision', '_completion_selected',
+-        '_final_observation', '_final_observed_at', '_final_observed_at_ms')
++        '_final_observation', '_final_observed_at', '_final_observed_at_ms', 'run_refs', 'claims', 'prompt')
+ 
+     def __init__(self, *, dsn, tenant, scope, handle, captured, manifest, attempt,
+-                 port, tls, started, cleanup_seconds):
++                 port, tls, started, cleanup_seconds, run_refs, claims):
++        self.run_refs, self.claims = dict(run_refs), copy.deepcopy(claims)
++        self.prompt = None
+         self.dsn, self.tenant, self.scope = dsn, tenant, scope
+         self.handle, self.captured, self.manifest = handle, captured, manifest
+         self.attempt, self.port, self.tls = attempt, port, tls
+@@ -297,12 +301,16 @@
+ 
+     def _source(self, conn):
+         return require_fictional_source_observation(conn, tenant_id=self.tenant,
+-            attempt_id=self.attempt, pass_handle=self.handle, capture_id=self.captured.capture_id)
++            attempt_id=self.attempt, pass_handle=self.handle, capture_id=self.captured.capture_id,
++            dependency_run_ids=tuple(sorted(self.run_refs.values(),key=str)))
+ 
+     def _current(self, conn):
+         enter_security_admission(conn, tenant_id=self.tenant)
++        from inference_stage_acceptance import require_current_fictional_results
++        require_current_fictional_results(conn,pass_handle=self.handle,run_refs=self.run_refs,
++            scope_id=self.scope,next_step=self.manifest.scope.stage,claims=self.claims)
+         current, = registry.read_fictional_current_locked(conn, tenant_id=self.tenant,
+-                            scope_id=self.scope, stages=('u1',))
++                            scope_id=self.scope, stages=(self.manifest.scope.stage,))
+         if current.manifest != self.manifest:
+             raise client.DispatchStopped('current_binding')
+         return current
+@@ -313,12 +321,15 @@
+             self._capture_matches(conn)
+             admission = attempts.admit_fictional_attempt(conn, tenant_id=self.tenant,
+                 scope_id=self.scope, card_id=self.handle.card_id, pass_id=self.handle.pass_id,
+-                step='u1', attempt_id=self.attempt,
+-                expected_manifest_commitment=values.manifest_commitment(self.manifest), dependency_run_ids=())
++                step=self.manifest.scope.stage, attempt_id=self.attempt,
++                expected_manifest_commitment=values.manifest_commitment(self.manifest),
++                dependency_run_ids=tuple(sorted(self.run_refs.values(),key=str)))
+             if conn.execute('SELECT 1 FROM spine.inference_attempt_dispatches WHERE tenant_id=%s AND attempt_id=%s',
+                             (self.tenant, self.attempt)).fetchone() is not None:
+                 raise client.DispatchStopped('already_claimed')
+             self._source(conn)
++            self.prompt=prompts_from_capture(self.captured,self.manifest.scope.stage,copy.deepcopy(self.claims))
++            assert_no_person_data({self.manifest.scope.stage:self.prompt.system+'\n'+self.prompt.user},[])
+             self._record_phase(conn, 'prepared')
+             return admission
+         self.admission = self._owned(unit)
+@@ -421,7 +432,7 @@
+ 
+ 
+ def dispatch_fictional_attempt(*, db_dsn, tenant_id, scope_id, pass_handle, captured, manifest,
+-        attempt_id, physical_port, physical_tls=False, on_progress, cleanup_timeout_seconds=5.0):
++        attempt_id, physical_port, physical_tls=False, on_progress, cleanup_timeout_seconds=5.0, dependency_run_refs=None, dependency_claims=None):
+     started = time.monotonic()  # includes admission, rendering and JSON encoding
+     if (not all(type(v) is UUID for v in (tenant_id, scope_id, attempt_id))
+             or type(pass_handle) is not PassHandle or type(captured) is not CapturedInputs
+@@ -434,11 +445,16 @@
+     captured.__post_init__(); pass_handle.__post_init__(); manifest.__post_init__()
+     if (captured.tenant_id, captured.card_id) != (tenant_id, pass_handle.card_id) or pass_handle.tenant_id != tenant_id:
+         raise client.DispatchStopped('capture_mismatch')
+-    if manifest.scope.stage != 'u1':
++    if manifest.scope.stage not in ('u1','u2','u3','u4','u6','u7','u8'):
++        raise client.DispatchStopped('dependency_unavailable')
++    run_refs={} if dependency_run_refs is None else dependency_run_refs
++    claims={} if dependency_claims is None else dependency_claims
++    if (type(run_refs) is not dict or type(claims) is not dict or set(run_refs)!=set(claims)
++            or not all(type(k) is str and type(v) is UUID for k,v in run_refs.items())):
+         raise client.DispatchStopped('dependency_unavailable')
+     flight = _Flight(dsn=db_dsn, tenant=tenant_id, scope=scope_id, handle=pass_handle,
+         captured=captured, manifest=manifest, attempt=attempt_id, port=physical_port, tls=physical_tls,
+-        started=started, cleanup_seconds=cleanup_timeout_seconds)
++        started=started, cleanup_seconds=cleanup_timeout_seconds, run_refs=run_refs, claims=claims)
+     # A lost claim COMMIT acknowledgement may leave the immutable claim stored.
+     # Preserve all generated IDs, make no call, and never retry the claim/send.
+     try:
+@@ -453,7 +469,7 @@
+     outcome, error = 'local_failure', None
+     control = None
+     try:
+-        prompt = prompts_from_capture(captured, 'u1', {})
++        prompt = flight.prompt
+         flight.request = provider.prepare_fictional_request(request_id=flight.request_id, attempt_id=attempt_id,
+             capture_id=captured.capture_id, manifest=manifest, prompt=prompt,
+             physical_port=physical_port, physical_tls=physical_tls)
+@@ -463,7 +479,7 @@
+             # Valid-looking JSON cannot cancel an actual provider refusal.
+             outcome = 'refusal'
+         else:
+-            output = parse_response('u1', result.output)
++            output = parse_captured_response(manifest.scope.stage, result.output, captured)
+             if type(output) is Abstained:
+                 outcome = 'model_declined_valid' if output.cause in MODEL_DECLINABLE_CAUSES else 'invalid_output'
+             else:
+@@ -472,7 +488,9 @@
+             output, outcome = None, 'hard_timeout'
+     except client.DispatchStopped as exc:
+         observation, stop = exc.observation, exc.reason
+-        if flight.call_started and exc.reason == 'database_deadline':
++        if exc.reason=='breaker_open' and not flight.call_started:
++            outcome='not_dispatched'
++        elif flight.call_started and exc.reason == 'database_deadline':
+             settings = manifest.scope.settings
+             outcome = 'first_progress' if settings.first_progress_seconds < settings.hard_timeout_seconds else 'hard_timeout'
+         else:
+@@ -507,7 +525,7 @@
+         # Preserve the exact existing output ownership before completion time.
+         # No settlement or DB acknowledgment can move this measured instant.
+         try:
+-            kind, encoded = _own_output('u1', output)
++            kind, encoded = _own_output(manifest.scope.stage, output)
+         except BaseException as exc:
+             if isinstance(exc, Exception):
+                 raise
+@@ -538,7 +556,8 @@
+                         request_id=flight.request_id, settlement_id=flight.settlement_id,
+                         pass_handle=pass_handle, captured=captured, manifest=manifest, prompt=prompt,
+                         started_at=started, done_at=done_at, output_kind=kind, output_bytes=encoded,
+-                        facts=facts, observation=observation)
++                        facts=facts, observation=observation,
++                        dependency_run_ids=tuple(sorted(run_refs.values(),key=str)))
+             else:
+                 # A genuine earlier expiry is never repurposed into a success.
+                 # Final wire/parse publication and terminal selection are distinct.
+@@ -552,7 +571,9 @@
+                 settlement_id=flight.settlement_id, dispatch_id=flight.dispatch_id,
+                 request_id=flight.request_id, acceptance_id=flight.acceptance_id,
+                 run_id=flight.run_id, staging_id=flight.staging_id, facts=facts, prompt=prompt,
+-                observation=selected_observation, requested_model_id=manifest.requested_model_id)
++                observation=selected_observation, requested_model_id=manifest.requested_model_id,
++                runner_diagnostic=(output.failure_kind if facts.outcome=='invalid_output'
++                    and type(output) is Abstained else None))
+             if (decision is not None and observation is not None and
+                     (selected_observation is None or observation.facts != selected_observation.facts)):
+                 # The same actual observer's final snapshot, not a second read.

@@ -1,0 +1,14 @@
+test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) ... ok
+test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) ... ok
+test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) ... ok
+test_ordinary_receipt_edits_and_growth_keep_captured_bytes (inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes) ... ok
+test_original_deadline_includes_committed_database_wait (inference_dispatch_composition_contracts.CompositionContracts.test_original_deadline_includes_committed_database_wait) ... ok
+test_same_attempt_concurrency_and_true_commit_ack_loss (inference_dispatch_composition_contracts.CompositionContracts.test_same_attempt_concurrency_and_true_commit_ack_loss) ... ok
+test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) ... ok
+test_terminal_fault_rollback_and_exact_historical_reconciliation (inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation) ... ok
+test_process_control_preserves_original_and_cleans_owned_probe (inference_dispatch_composition_contracts.CompositionContracts.test_process_control_preserves_original_and_cleans_owned_probe) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 27.642s
+
+OK

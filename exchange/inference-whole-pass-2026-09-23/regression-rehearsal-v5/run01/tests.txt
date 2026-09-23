@@ -1,0 +1,216 @@
+test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) ... ok
+test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) ... 
+  test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='stage') ... ERROR
+test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) ... ok
+test_ordinary_receipt_edits_and_growth_keep_captured_bytes (inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes) ... ok
+test_original_deadline_includes_committed_database_wait (inference_dispatch_composition_contracts.CompositionContracts.test_original_deadline_includes_committed_database_wait) ... ok
+test_same_attempt_concurrency_and_true_commit_ack_loss (inference_dispatch_composition_contracts.CompositionContracts.test_same_attempt_concurrency_and_true_commit_ack_loss) ... FAIL
+test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) ... ok
+test_terminal_fault_rollback_and_exact_historical_reconciliation (inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation) ... ok
+test_process_control_preserves_original_and_cleans_owned_probe (inference_dispatch_composition_contracts.CompositionContracts.test_process_control_preserves_original_and_cleans_owned_probe) ... ok
+test_owned_completion_precedes_settlement_and_late_recording (inference_stage_acceptance_contracts.AcceptanceContracts.test_owned_completion_precedes_settlement_and_late_recording) ... ok
+test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) ... ok
+test_withdrawal_both_orders_expiry_wait_and_source_loss (inference_stage_acceptance_contracts.AcceptanceContracts.test_withdrawal_both_orders_expiry_wait_and_source_loss) ... ERROR
+test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) ... ok
+test_ordinary_sql_structural_guards_and_null_negatives (inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives) ... ok
+test_tagged_event_birth_mutation_cleanup_and_retained_identity (inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity) ... ok
+test_historical_identity_is_not_current_use_or_new_completion (inference_stage_acceptance_contracts.AcceptanceContracts.test_historical_identity_is_not_current_use_or_new_completion) ... ERROR
+test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) ... ok
+test_terminal_pair_faults_concurrency_and_real_lost_ack (inference_terminal_contracts.TerminalContracts.test_terminal_pair_faults_concurrency_and_real_lost_ack) ... ok
+test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) ... 
+  test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='refusal') ... ERROR
+  test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='truncated') ... ERROR
+  test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='socket') ... ERROR
+  test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='identity') ... ERROR
+test_per_field_observation_missing_basis_and_no_transport (inference_terminal_contracts.TerminalContracts.test_per_field_observation_missing_basis_and_no_transport) ... ok
+test_qualification_disposition_never_invents_local_or_source_causes (inference_terminal_contracts.TerminalContracts.test_qualification_disposition_never_invents_local_or_source_causes) ... ok
+test_ordinary_terminal_guards_and_reserved_positive_consumption (inference_terminal_contracts.TerminalContracts.test_ordinary_terminal_guards_and_reserved_positive_consumption) ... ok
+test_terminal_projection_union_and_original_utc_month (inference_effective_spend_contracts.EffectiveContracts.test_terminal_projection_union_and_original_utc_month) ... ok
+test_exact_numeric_cap_latest_prices_and_no_ceiling (inference_effective_spend_contracts.EffectiveContracts.test_exact_numeric_cap_latest_prices_and_no_ceiling) ... ok
+test_per_field_supplementation_flags_order_and_no_call (inference_effective_spend_contracts.EffectiveContracts.test_per_field_supplementation_flags_order_and_no_call) ... ok
+test_observation_atomicity_concurrency_and_real_commit_ack_loss (inference_effective_spend_contracts.EffectiveContracts.test_observation_atomicity_concurrency_and_real_commit_ack_loss) ... ok
+test_ordinary_observation_guards_and_historical_reconciliation (inference_effective_spend_contracts.EffectiveContracts.test_ordinary_observation_guards_and_historical_reconciliation) ... ok
+test_bounded_issue_discovery_and_preterminal_upgrade_history (inference_effective_spend_contracts.EffectiveContracts.test_bounded_issue_discovery_and_preterminal_upgrade_history) ... ok
+test_terminal_numeric_price_precision (inference_effective_spend_contracts.EffectiveContracts.test_terminal_numeric_price_precision) ... ok
+test_actual_whole_frame_prefix_and_independent_partial_replacement (inference_ordered_contracts.OrderedContracts.test_actual_whole_frame_prefix_and_independent_partial_replacement) ... ok
+test_identical_final_suppressed_and_additional_refusal_retained (inference_ordered_contracts.OrderedContracts.test_identical_final_suppressed_and_additional_refusal_retained) ... ok
+test_final_publication_precedes_actual_parse_deadline_and_database (inference_ordered_contracts.OrderedContracts.test_final_publication_precedes_actual_parse_deadline_and_database) ... ok
+test_timely_owned_completion_survives_delayed_settlement (inference_ordered_contracts.OrderedContracts.test_timely_owned_completion_survives_delayed_settlement) ... ok
+test_process_control_after_final_publication_preserves_original (inference_ordered_contracts.OrderedContracts.test_process_control_after_final_publication_preserves_original) ... ok
+test_ordered_cursor_guards_and_exact_retry_without_second_health (inference_ordered_contracts.OrderedContracts.test_ordered_cursor_guards_and_exact_retry_without_second_health) ... ok
+test_actual_ordered_commit_ack_loss_reconciles_original_uuid (inference_ordered_contracts.OrderedContracts.test_actual_ordered_commit_ack_loss_reconciles_original_uuid) ... ok
+test_genuine_preupgrade_decimal_history_and_v2_decimal_controls (inference_ordered_contracts.OrderedContracts.test_genuine_preupgrade_decimal_history_and_v2_decimal_controls) ... ok
+
+======================================================================
+ERROR: test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) (mode='stage')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 240, in test_local_binding_protection_stage_and_production_refusals
+    with self.assertRaises(client.DispatchStopped) as caught:self.dispatch(case,**changes)
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 116, in dispatch
+    receipt=composition.dispatch_fictional_attempt(**kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate02/composition.py", line 479, in dispatch_fictional_attempt
+    raise DispatchUncertain(_remember_receipt(receipt_holder,DispatchReceipt(attempt_id, flight.dispatch_id,
+inference_dispatch_composition.DispatchUncertain: Fictional dispatch state is unconfirmed; reconcile the exact identities.
+
+======================================================================
+ERROR: test_withdrawal_both_orders_expiry_wait_and_source_loss (inference_stage_acceptance_contracts.AcceptanceContracts.test_withdrawal_both_orders_expiry_wait_and_source_loss)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 232, in test_withdrawal_both_orders_expiry_wait_and_source_loss
+    with self.assertRaises(registry.QualificationUnavailable):self.current(case,ids)
+                                                              ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in current
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in <lambda>
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/acceptance.py", line 252, in require_current_fictional_results
+    conn.execute('SELECT spine.check_fictional_pass_inputs(%s,%s,%s,%s,%s,%s,%s::uuid[],%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Fictional attempt current binding unavailable
+CONTEXT:  PL/pgSQL function check_fictional_attempt_qualification(inference_attempts) line 24 at RAISE
+SQL statement "SELECT spine.check_fictional_attempt_qualification(a)"
+PL/pgSQL function check_fictional_pass_inputs(uuid,uuid,uuid,uuid,bigint,text,uuid[],uuid) line 97 at PERFORM
+
+======================================================================
+ERROR: test_historical_identity_is_not_current_use_or_new_completion (inference_stage_acceptance_contracts.AcceptanceContracts.test_historical_identity_is_not_current_use_or_new_completion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 444, in test_historical_identity_is_not_current_use_or_new_completion
+    with self.assertRaises(registry.QualificationUnavailable):self.current(case,ids)
+                                                              ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in current
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in <lambda>
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/acceptance.py", line 252, in require_current_fictional_results
+    conn.execute('SELECT spine.check_fictional_pass_inputs(%s,%s,%s,%s,%s,%s,%s::uuid[],%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.ProgrammingError: Fictional attempt current binding unavailable
+CONTEXT:  PL/pgSQL function check_fictional_attempt_qualification(inference_attempts) line 24 at RAISE
+SQL statement "SELECT spine.check_fictional_attempt_qualification(a)"
+PL/pgSQL function check_fictional_pass_inputs(uuid,uuid,uuid,uuid,bigint,text,uuid[],uuid) line 97 at PERFORM
+
+======================================================================
+ERROR: test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='refusal')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 178, in test_restart_nonpositive_projection_retains_time_identity_and_history
+    with self.assertRaises(regression.CompletionUnavailable):self.current(case,ids)
+                                                             ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in current
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in <lambda>
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/acceptance.py", line 252, in require_current_fictional_results
+    conn.execute('SELECT spine.check_fictional_pass_inputs(%s,%s,%s,%s,%s,%s,%s::uuid[],%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Current pass head differs
+CONTEXT:  PL/pgSQL function check_fictional_pass_inputs(uuid,uuid,uuid,uuid,bigint,text,uuid[],uuid) line 34 at RAISE
+
+======================================================================
+ERROR: test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='truncated')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 178, in test_restart_nonpositive_projection_retains_time_identity_and_history
+    with self.assertRaises(regression.CompletionUnavailable):self.current(case,ids)
+                                                             ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in current
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in <lambda>
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/acceptance.py", line 252, in require_current_fictional_results
+    conn.execute('SELECT spine.check_fictional_pass_inputs(%s,%s,%s,%s,%s,%s,%s::uuid[],%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Current pass head differs
+CONTEXT:  PL/pgSQL function check_fictional_pass_inputs(uuid,uuid,uuid,uuid,bigint,text,uuid[],uuid) line 34 at RAISE
+
+======================================================================
+ERROR: test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='socket')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 178, in test_restart_nonpositive_projection_retains_time_identity_and_history
+    with self.assertRaises(regression.CompletionUnavailable):self.current(case,ids)
+                                                             ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in current
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in <lambda>
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/acceptance.py", line 252, in require_current_fictional_results
+    conn.execute('SELECT spine.check_fictional_pass_inputs(%s,%s,%s,%s,%s,%s,%s::uuid[],%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Current pass head differs
+CONTEXT:  PL/pgSQL function check_fictional_pass_inputs(uuid,uuid,uuid,uuid,bigint,text,uuid[],uuid) line 34 at RAISE
+
+======================================================================
+ERROR: test_restart_nonpositive_projection_retains_time_identity_and_history (inference_terminal_contracts.TerminalContracts.test_restart_nonpositive_projection_retains_time_identity_and_history) (mode='identity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_terminal.py", line 178, in test_restart_nonpositive_projection_retains_time_identity_and_history
+    with self.assertRaises(regression.CompletionUnavailable):self.current(case,ids)
+                                                             ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in current
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_acceptance_regression.py", line 91, in <lambda>
+    return self.owned(self.runner,lambda c:acceptance.require_current_fictional_results(c,
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-whole-pass-2026-09-23/candidate01/acceptance.py", line 252, in require_current_fictional_results
+    conn.execute('SELECT spine.check_fictional_pass_inputs(%s,%s,%s,%s,%s,%s,%s::uuid[],%s)',
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: Current pass head differs
+CONTEXT:  PL/pgSQL function check_fictional_pass_inputs(uuid,uuid,uuid,uuid,bigint,text,uuid[],uuid) line 34 at RAISE
+
+======================================================================
+FAIL: test_same_attempt_concurrency_and_true_commit_ack_loss (inference_dispatch_composition_contracts.CompositionContracts.test_same_attempt_concurrency_and_true_commit_ack_loss)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 377, in test_same_attempt_concurrency_and_true_commit_ack_loss
+    self.assert_settled(other,denied,'local_failure',sample=None)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-terminal-metering-2026-09-20/tests/test_composition_regression_v2.py", line 201, in assert_settled
+    self.assertEqual(receipt.facts.outcome,outcome)
+AssertionError: 'not_dispatched' != 'local_failure'
+- not_dispatched
++ local_failure
+
+
+----------------------------------------------------------------------
+Ran 37 tests in 241.086s
+
+FAILED (failures=1, errors=7)

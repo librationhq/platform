@@ -1,0 +1,8 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration%20AI%20Platform/exchange/r6-freeze-client-2026-09-14/baseline/web
+
+No test files found, exiting with code 1
+
+include: src/console/carried-defects.test.tsx
+exclude:  **/node_modules/**, **/.git/**
+

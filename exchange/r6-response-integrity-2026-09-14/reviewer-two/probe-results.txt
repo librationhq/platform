@@ -1,0 +1,32 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-response-integrity-2026-09-14/reviewer-two/runtime/web
+
+stdout | src/console/reviewer-two.test.tsx > Dispatch preserves unknown status=409 with deceptive array
+Reviewer Dispatch unknown retained: 409 1
+
+stdout | src/console/reviewer-two.test.tsx > Dispatch preserves unknown status=422 with deceptive array
+Reviewer Dispatch unknown retained: 422 1
+
+stdout | src/console/reviewer-two.test.tsx > Contact keeps its narrower boundary at status=403
+Reviewer Contact unknown retained: 403 1
+
+ ✓ src/console/reviewer-two.test.tsx > Dispatch preserves unknown status=409 with deceptive array 164ms
+ ✓ src/console/reviewer-two.test.tsx > Dispatch preserves unknown status=422 with deceptive array 51ms
+stdout | src/console/reviewer-two.test.tsx > Contact keeps its narrower boundary at status=409
+Reviewer Contact unknown retained: 409 1
+
+stdout | src/console/reviewer-two.test.tsx > Contact keeps its narrower boundary at status=422
+Reviewer Contact unknown retained: 422 1
+
+ ✓ src/console/reviewer-two.test.tsx > Contact keeps its narrower boundary at status=403 39ms
+ ✓ src/console/reviewer-two.test.tsx > Contact keeps its narrower boundary at status=409 35ms
+ ✓ src/console/reviewer-two.test.tsx > Contact keeps its narrower boundary at status=422 34ms
+ ✓ src/console/reviewer-two.test.tsx > proper nested validation metadata stays private while both adapters preserve fresh-review recovery 109ms
+ ✓ src/console/reviewer-two.test.tsx > Contact current401 redacts before delayed valid-shaped body and never refocuses after recovery begins 31ms
+ ✓ src/console/reviewer-two.test.tsx > same structural 403 is admitted by Dispatch but not Contact 50ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  21:42:43
+   Duration  1.46s (transform 109ms, setup 0ms, import 221ms, tests 515ms, environment 605ms)
+

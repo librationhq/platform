@@ -1,0 +1,131 @@
+{
+  "status": "prepared; no checkout/index/ref edit, gate, CI, door approval or landing",
+  "base": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+  "source_patch_sha256": "1b7ca7046fb0b77cba718774563e804fb348e7a2c5097207afe70a58bc1ae4dc",
+  "publication_patch_sha256": "06dff002c682c648737f56b00fcc873f378b354823f1a8cea7ff41877ef5beaf",
+  "banner_sha256": "a83c6e7b5c82bbb36daf13c88907c654f6e4057df35b608bb954988fecfc68ce",
+  "landing_message_sha256": "8041a94aa10b698b5b0a8bbcf46a708d439195d0c7301cf414f8c2a2f55c08d9",
+  "files": {
+    "evidence/briefs/buildout-decisions-2026-09-14/01-public-selections.patch": {
+      "bytes": 96147,
+      "sha256": "1b7ca7046fb0b77cba718774563e804fb348e7a2c5097207afe70a58bc1ae4dc"
+    },
+    "evidence/briefs/buildout-decisions-2026-09-14/PREPARATION.md": {
+      "bytes": 3978,
+      "sha256": "fc09e5add357f23ad3c0d5ef441471dce1be147928c3f68fea23a33676f26e17"
+    },
+    "evidence/briefs/buildout-decisions-2026-09-14/record-verification.json": {
+      "bytes": 3017,
+      "sha256": "8428284ccda32c2ddbc94e748f6dc3346d394f6f28d9faf64bab104938d821a7"
+    },
+    "evidence/captures/buildout-decisions-2026-09-14/record-command-results.json": {
+      "bytes": 1157,
+      "sha256": "a07c1961993e3f36429c48f2bf6e2bc73d9c4bcdc2ef02f33ceefee7e5b87354"
+    },
+    "evidence/captures/buildout-decisions-2026-09-14/record-full-oracle-docker.txt": {
+      "bytes": 2356,
+      "sha256": "8b421c118c7915d7e62e1bef6a29512df45c010a4b6a84571276d63d4deca492"
+    },
+    "evidence/captures/buildout-decisions-2026-09-14/record-full-oracle.txt": {
+      "bytes": 7276,
+      "sha256": "5cf81ab0c5c9cc43166491f21d2febbd496ad1d4e54ff99289609f640d030fb6"
+    },
+    "evidence/captures/buildout-decisions-2026-09-14/record-oracle-docker-result.json": {
+      "bytes": 496,
+      "sha256": "d3673e5620605ba1d94c3e81070b056d524729da8d854e2a1912a2b4aa06043a"
+    },
+    "evidence/captures/buildout-decisions-2026-09-14/record-web-build.txt": {
+      "bytes": 598,
+      "sha256": "21c6e1becf46629202232029b5f78cb62f5a90a22c6baa8de9e34b397bffcf66"
+    },
+    "evidence/captures/buildout-decisions-2026-09-14/record-web-tests.txt": {
+      "bytes": 47709,
+      "sha256": "f941ea6b50296ff11a3a78f29c80ddf4dc5546c40e887ab712488643ca1b0be4"
+    },
+    "evidence/doors/buildout-decisions-record-one-2026-09-14.md": {
+      "bytes": 10279,
+      "sha256": "f40bcce88b314ee48099bf0c165833fe8136ed44bd5f3ebe120ffc3a2a286f5c"
+    },
+    "evidence/doors/buildout-decisions-record-two-2026-09-14.md": {
+      "bytes": 9078,
+      "sha256": "67f55be4682da0f8bbc350c619f947aeb922bf2b03e2dae4021a6c123f3f70e1"
+    },
+    "exchange/buildout-decisions-2026-09-14/SELECTIONS.md": {
+      "bytes": 27740,
+      "sha256": "231679451a77e1b3d68fe06e41e053edc4e1a2b1326fae569aff992efb18cfb1"
+    },
+    "exchange/buildout-decisions-2026-09-14/clause-10a-candidate.md": {
+      "bytes": 3905,
+      "sha256": "2ac365bcfa9dc3e0a40ffef71faae50e41232c4d7faaf898c9228097a13d6c52"
+    },
+    "exchange/buildout-decisions-2026-09-14/wording-candidate.md": {
+      "bytes": 12334,
+      "sha256": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9"
+    },
+    "exchange/buildout-sequence-preparation-2026-09-14/contract-addendum.md": {
+      "bytes": 3955,
+      "sha256": "c5de9facf4200cbd8f769e278acae2c41b2be13828f85d0c88394a51db7be395"
+    },
+    "exchange/buildout-sequence-preparation-2026-09-14/standing-addendum.md": {
+      "bytes": 2497,
+      "sha256": "18f25e79ea5bca873570ce0c64b6c268120a70f3b0217356a0ba00e9cc7f8b64"
+    },
+    "exchange/grading-accounting-2026-09-14/D11-DECISION.md": {
+      "bytes": 17183,
+      "sha256": "840421c81bee3f6a56650c6be95a0f807ee916e7e06d32641f04f8f779f2ab50"
+    },
+    "exchange/qualification-outcome-amendment-2026-09-14/AMENDMENT-CANDIDATE.md": {
+      "bytes": 13402,
+      "sha256": "9968ea755940f834fcc76e04eadcb82899f4bd7e19a4931ccf01e6bc5f873676"
+    },
+    "exchange/source-minimization-preparation-2026-09-14/standing-minimization-candidate.txt": {
+      "bytes": 1426,
+      "sha256": "66e8a9745eea9cae7e4f0f88268f9462acd1904815cef927a2eeb9af0ca119d9"
+    },
+    "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md": {
+      "bytes": 3113,
+      "sha256": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54"
+    },
+    "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md": {
+      "bytes": 5524,
+      "sha256": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58"
+    },
+    "fix_plan.md": {
+      "bytes": 1506191,
+      "sha256": "31908ee0ddef2e79c541f55427672f00352379deef8147b89528e02ec13fa628"
+    }
+  },
+  "checks": [
+    {
+      "command": [
+        "git",
+        "apply",
+        "--check",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "apply",
+        "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch"
+      ],
+      "exit": 0,
+      "stderr": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch:1281: trailing whitespace.\n        \n/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch:1282: trailing whitespace.\n        \n/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch:1285: trailing whitespace.\n        \n/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch:1306: trailing whitespace.\n    \n/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/decision-enactment-2026-09-14/01-publication-candidate.patch:1307: trailing whitespace.\n    \nwarning: squelched 10 whitespace errors\nwarning: 15 lines add whitespace errors.\n"
+    }
+  ],
+  "parsed_trailers": [
+    "Landing-Basis: standing rules 19, 27, 28 and 36; exchange/STANDING_AUTHORITY.md at eb18e296d91b619dfa7359eb26694c789e6d84c7; recording selected decisions without enacting new authority",
+    "Codex-Session: 01a09ccd-a436-7882-bc8e-b126f3faf16a",
+    "Co-authored-by: Codex <noreply@openai.com>"
+  ],
+  "base_lines_preserved_in_order": true,
+  "selection_files_unchanged": true,
+  "limits": [
+    "Fidelity reviews and preparation runs bind the original candidate, not this final publication.",
+    "Banner/records review, real landing gate and CI remain pending.",
+    "No protected source, vault, parked package or credential was opened."
+  ]
+}

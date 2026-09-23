@@ -1,0 +1,25 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate01/explicit_grants.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/operator-grant/candidate02/explicit_grants.py
+@@ -187,10 +187,6 @@
+         if row is None:
+             raise GrantUnavailable()
+         head = row[0]
+-    # The head wait may have consumed the cookie's remaining lifetime.
+-    current = operator_for_action(conn, tenant_id=tenant_id, session=session)
+-    if _uuid(current.operator_id) != operator_id:
+-        raise GrantUnavailable()
+     with conn.cursor() as cur:
+         cur.execute("SELECT revision,decision,valid_from,valid_until,issuer_ref,basis_ref,recorded_at, "
+                     "(valid_from<=clock_timestamp() AND "
+@@ -199,6 +195,11 @@
+                     "WHERE tenant_id=%s AND operator_id=%s AND appeal_id=%s AND action=%s "
+                     "ORDER BY revision DESC LIMIT 1", (tenant_id, operator_id, appeal_id, action))
+         grant = cur.fetchone()
++    # The history read can also wait (for example, on a relation lock).
++    # Check the actual credential after it, even when no grant will admit.
++    current = operator_for_action(conn, tenant_id=tenant_id, session=session)
++    if _uuid(current.operator_id) != operator_id:
++        raise GrantUnavailable()
+     if grant is None or grant[1] != "allow" or grant[7] is not True:
+         raise GrantUnavailable()
+     # A stale configuration detail is disclosed only after current explicit

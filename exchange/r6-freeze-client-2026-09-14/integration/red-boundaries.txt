@@ -1,0 +1,30 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14
+
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  integration/ShellBoundaries.test.tsx [ integration/ShellBoundaries.test.tsx ]
+Error: Failed to resolve import "@testing-library/react" from "exchange/r6-freeze-client-2026-09-14/integration/ShellBoundaries.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-client-2026-09-14/integration/ShellBoundaries.test.tsx:1:63
+  1  |  import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+     |                                                                    ^
+  2  |  import { afterEach, expect, it, vi } from "vitest";
+  3  |  import { ConsoleShell } from "../live-snapshot/web/src/console/ConsoleShell";
+ ❯ TransformPluginContext._formatLog ../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31011:39
+ ❯ TransformPluginContext.error ../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:31008:14
+ ❯ normalizeUrl ../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27957:18
+ ❯ ../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:28025:30
+ ❯ TransformPluginContext.transform ../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:27993:4
+ ❯ EnvironmentPluginContainer.transform ../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:30796:14
+ ❯ loadAndTransform ../../../Libration%20AI%20Platform/web/node_modules/vite/dist/node/chunks/node.js:20594:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  23:13:49
+   Duration  665ms (transform 0ms, setup 0ms, import 0ms, tests 0ms, environment 534ms)
+

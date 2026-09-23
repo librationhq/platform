@@ -1,0 +1,22 @@
+test_z_missing_link_rule_is_record_local_not_a_worker_abort (packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_z_missing_link_rule_is_record_local_not_a_worker_abort) ... FAIL
+
+======================================================================
+FAIL: test_z_missing_link_rule_is_record_local_not_a_worker_abort (packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_z_missing_link_rule_is_record_local_not_a_worker_abort)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/v3/files/packages/spine/tests/test_dispatch_record_isolation.py", line 169, in test_z_missing_link_rule_is_record_local_not_a_worker_abort
+    self.assertEqual(errors,[],'A missing stored hash-input field is record-local; preserve refusal and independent recovery')
+AssertionError: Lists differ: [{'type': 'KeyError', 'detail': "'link_rul[47 chars]e'"}] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+{'type': 'KeyError', 'detail': "'link_rule'"}
+
++ []
+- [{'detail': "'link_rule'", 'type': 'KeyError'},
+-  {'detail': "'link_rule'", 'type': 'KeyError'}] : A missing stored hash-input field is record-local; preserve refusal and independent recovery
+
+----------------------------------------------------------------------
+Ran 1 test in 15.394s
+
+FAILED (failures=1)

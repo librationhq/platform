@@ -1,0 +1,66 @@
+{
+  "status": "Frozen disabled source12 dispatch11 instrument; maker-only, independent review required",
+  "artifacts": {
+    "run_db.py": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-rehearsal-v1/run_db.py",
+      "bytes": 25855,
+      "sha256": "7d4818a1bc6c9a6b9dac56cbd54e5e6dd2f4d40b51fb96dcb33b4e0f8d439de1"
+    },
+    "SELECTION.json": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-rehearsal-v1/SELECTION.json",
+      "bytes": 54833,
+      "sha256": "6dce2dbd5507696fc7abfff1e888a50fd730efca07f6e321a5ed30969ac8493d"
+    },
+    "launcher.patch": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-rehearsal-v1/launcher.patch",
+      "bytes": 10929,
+      "sha256": "194ba8b6a3c52ea35d47d5391fa365cbab8203b21953ffc93bde15ea0a78c064"
+    },
+    "README.md": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-rehearsal-v1/README.md",
+      "bytes": 3660,
+      "sha256": "61c5a0255932bbe6f6cc20f651220066fe1d59b3add1a1bd21986319578ef391"
+    },
+    "STATIC.json": {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-rehearsal-v1/STATIC.json",
+      "bytes": 1097,
+      "sha256": "ac9353c1138bbe864e4fe768642bc1cf7bef23bb1341db316accc0dfb3de6f57"
+    }
+  },
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/PREPARATION.json",
+    "bytes": 57570,
+    "sha256": "5f3adf4a0b85d42dedb53709cf2002952f94173b4994e123f9d9c305f0389493"
+  },
+  "test_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate12/phase-regression-preparation/BINDINGS.json",
+    "bytes": 2629,
+    "sha256": "95de1e9532446578448d0477659dbe32008005e5b4b346d145de9b6edc7f78d9"
+  },
+  "source_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate12/BINDINGS.json",
+    "bytes": 48466,
+    "sha256": "cd4761052115ff07bf49da28be0ad39f0b8d22dc150daa388f5f7326a7150821"
+  },
+  "predecessor_launcher": {
+    "path": "exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v8/run_db.py",
+    "bytes": 24221,
+    "sha256": "3150c6513051dd9c322c8870c6affba0786966ffc1b9fe7ea842cb26229d7fab"
+  },
+  "predecessor_selection": {
+    "path": "exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v8/SELECTION.json",
+    "bytes": 57006,
+    "sha256": "2de8d9fac55105fed2d71834bc7c8ce5cabba11a13216142af956b319eca40df"
+  },
+  "predecessor_outcome": {
+    "path": "exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v8/OUTCOME-run01.md",
+    "bytes": 11968,
+    "sha256": "0e310312adf6e8663b99808a2fa92f7d261cab0bb04c108f158b0d09440908ea"
+  },
+  "parent": {
+    "path": "exchange/inference-ordered-observer-2026-09-20/rehearsal/parent-300.py",
+    "bytes": 9830,
+    "sha256": "aa5d458e6cdaf4ecc921554b0e32c3f1f75d19972d98dae3c6f13c2c20e548df"
+  },
+  "no_runtime": true
+}

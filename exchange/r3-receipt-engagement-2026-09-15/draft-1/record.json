@@ -1,0 +1,10 @@
+{
+  "status": "Untested first draft, replaced before any PG run: permanent raw-source FKs/guards would impose new retention.",
+  "files": {
+    "files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql": "847d36d3b49b675d3f0be1d6c56e5a1aa214dbfc360db188f85a973968f31306",
+    "files/packages/spine/store/fold.py": "035cf5e9979fa3557e48da4672ec90e04684b4350b8abc22affeba8d07d2efc8",
+    "files/packages/spine/store/fold_receipts.py": "8dbc20c759804b06acb20452e419c3f54a60d628cb5e4114f966702a43262271",
+    "files/packages/spine/tests/test_fold_receipts.py": "9a829fd940743d3e9442f4146dc671e565479c350158c9e8ba6e7a61ab5ed5d9",
+    "run.py": "f8383f9a202c67afd3d6196afbede3463bbe478a35bf1a8ecaebebba9aa7e034"
+  }
+}

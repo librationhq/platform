@@ -1,0 +1,39 @@
+{
+  "status": "reserved amendment candidate; not enacted or full-oracle tested",
+  "prepared_against": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+  "prior_record_patch_sha256": "1b7ca7046fb0b77cba718774563e804fb348e7a2c5097207afe70a58bc1ae4dc",
+  "patch_sha256": "40742bac63221ec6691c1c89bed4ab54587b03b287fafb723e77077723df879a",
+  "files": {
+    "fix_plan.md": "daa643ad17d11d37bff428bca0445be29662fa857858e96257155dcb538df333",
+    "CAMPAIGN_CONTRACT.md": "b0b4d5df36df9ef44511615c3ab826d25038f509f0b038e69098fe1185625d97",
+    "exchange/STANDING_AUTHORITY.md": "24434674dfe730fe6602db97f92f4bb0dfd20292f354c3cd0c8a3d9e457ff362",
+    "evals/check_pins.py": "3c9ec1152cbc84c2e7d1c2b8664d83ed891410d06bc4db3fec6ff30782dcd104",
+    "DECISIONS.md": "5d2fc653b863cfa79ae47c7f7369a43d4ed593ff8426f12af387af125413c07e"
+  },
+  "checks": [
+    {
+      "args": [
+        "--check"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "args": [],
+      "exit": 0,
+      "stderr": ""
+    }
+  ],
+  "approved_fragments_unchanged": true,
+  "markdown_append_only": true,
+  "checker_ast_identical_except_contract_constant": true,
+  "pin_accepts_candidate": true,
+  "pin_rejects_changed_contract": true,
+  "ledger_hunk_refuses_without_first_record": true,
+  "pin_output": "\u2022 candidate-contract: \u2713 intact\n\u2022 changed-contract: \u2717 MISMATCH 1ce46e35634e0fe99592bf190ebe3c51710e908b4c63603c76c069800239982b\n  expected negative witness\n",
+  "actual_five_sources_unchanged": true,
+  "limits": [
+    "No full oracle, CI, actual prior ancestry, founder authorship or merge established.",
+    "No provider, vault, protected source, parked package or credential operation."
+  ]
+}

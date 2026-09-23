@@ -1,0 +1,81 @@
+{
+  "scope": "T0 off-cliff preparation of prospective T2 completion integration; no target execution.",
+  "base_preparation": {
+    "path": "exchange/understanding-pass-orchestration-2026-09-19/tests/PREPARATION-v3.json",
+    "bytes": 62983,
+    "sha256": "587681295cc096c028c72fa96b56bddb8981a4bc7488e3a1b71cf0282375585c"
+  },
+  "base_test": {
+    "path": "exchange/understanding-pass-orchestration-2026-09-19/tests/test_pass_orchestration_v2.py",
+    "bytes": 35187,
+    "sha256": "cfbc3153fbcdad46ac0d97ce41fb38be98001e791ec24c9f5ba93f7585b4fb6a"
+  },
+  "subjects": [
+    {
+      "path": "exchange/inference-attempt-completion-2026-09-19/candidate01/pipeline.py",
+      "bytes": 95061,
+      "sha256": "ffca55065be38efaa98ea386b7d7606a0695a096037c68398df4420a4a04bbe2"
+    },
+    {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate05/client.py",
+      "bytes": 47664,
+      "sha256": "55395d75933eeb8dc652cbf3ba501b942b6a973fbf1926b08c59d5b40d125803"
+    },
+    {
+      "path": "exchange/inference-transport-observations-2026-09-19/candidate02/provider.py",
+      "bytes": 13383,
+      "sha256": "9eaba0c1b49948fd057eacef49c51a72b48d0348f2706d4e3b8586de4e21e108"
+    }
+  ],
+  "test": {
+    "path": "exchange/inference-completion-integration-2026-09-19/test_completion_integration.py",
+    "bytes": 42872,
+    "sha256": "938ad602c8047ae25b34616468759a623deb583c9f542809292ff816b6d8fd83"
+  },
+  "test_patch": {
+    "path": "exchange/inference-completion-integration-2026-09-19/integration-tests.patch",
+    "bytes": 9888,
+    "sha256": "f5dcc4d0523d3c70585271481d7f97072a733bef3b4df2ad99fc384619f1e6ac"
+  },
+  "readme": {
+    "path": "exchange/inference-completion-integration-2026-09-19/README.md",
+    "bytes": 4405,
+    "sha256": "2ba1abb27fa762730ae073142e736910bb8afebfe4601cf5a7d2a6eb1b3613f1"
+  },
+  "transport_preparation": {
+    "path": "exchange/inference-transport-observations-2026-09-19/PREPARATION-v5.json",
+    "bytes": 14185,
+    "sha256": "568b705294003d94af2ce5db35bf2cb0a751cd3ca5d488818b369feed182af3c"
+  },
+  "prior_qualification": [
+    {
+      "path": "exchange/understanding-pass-orchestration-2026-09-19/rehearsal/OUTCOME-run01.md",
+      "bytes": 4410,
+      "sha256": "64ff860e04c8840c12e889f904a1cd6665d466f3c894ac4ccc84a6c39bb48c67"
+    },
+    {
+      "path": "exchange/inference-attempt-completion-2026-09-19/rehearsal-v2/OUTCOME-run01.md",
+      "bytes": 4677,
+      "sha256": "c8cd98e192854e4e5064bfbdee29c4b6f3e83918fc9e8200d6da43db4c171a95"
+    }
+  ],
+  "source_reviews": [
+    {
+      "path": "exchange/inference-attempt-completion-2026-09-19/SOURCE-REVIEW.md",
+      "bytes": 14292,
+      "sha256": "8a319bd0d632cbfe99174cdc15c65e7b1b0d6c8e9d141832aed10ce96dabdb1f"
+    },
+    {
+      "path": "exchange/inference-transport-observations-2026-09-19/SOURCE-REVIEW-v5.md",
+      "bytes": 3668,
+      "sha256": "a1586e6c63333d350504d8583f5cbfcf588cd4d57b559581495d6ac04535fe2c"
+    }
+  ],
+  "schema_changes": [],
+  "executed": false,
+  "remaining_execution_prerequisites": [
+    "Clean actual candidate05 transport successor run",
+    "Independent integration test/composition review",
+    "Independently reviewed finite database launcher"
+  ]
+}

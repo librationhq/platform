@@ -1,0 +1,26 @@
+--- run.py
++++ run-focus.py
+@@ -1,4 +1,4 @@
+-"""Root-reviewed-only client07/member-binding HTTP witness on fictional data.
++"""Root-reviewed-only focus-candidate01/member-binding HTTP witness on fictional data.
+ 
+ No helper import, migration discovery, image pull, volume mount or live service.
+ The parent controls PostgreSQL and cleanup; a bounded child imports only named
+@@ -23,7 +23,7 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[1]
+ IMAGE = "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a"
+-MANIFEST = HERE / "runtime-sources.json"
++MANIFEST = HERE / "focus-runtime-sources.json"
+ NODE = Path('/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node')
+ PYTHON = Path('/private/tmp/libration-r6-py312-olh27u7l/bin/python')
+ DEPENDENCIES = ROOT / 'web/node_modules'
+@@ -368,7 +368,7 @@
+         if not unchanged(Path(__file__), manifest["harness_sha256"]):
+             drift.append("run.py")
+         if not unchanged(MANIFEST, manifest_hash):
+-            drift.append("runtime-sources.json")
++            drift.append("focus-runtime-sources.json")
+         for key, entry in manifest['external_inputs'].items():
+             if not unchanged(Path(entry['path']), entry['sha256']):
+                 drift.append('external:' + key)

@@ -1,0 +1,13 @@
+{
+  "input_count": 309,
+  "external_count": 2,
+  "changes": [],
+  "harness_identical": true,
+  "only_web_selection_change": "src/tokens.css",
+  "manifest_sha256": "fbd952ef7ca4be042706236f76ab5a9dae05f28bdbdf5b8677ff0c7fd6d2a2fd",
+  "worker": 4331,
+  "css_review_hashes": {
+    "review-one": "da88777c19bcc347c8a3d7e2541403f92bf927d5b6af07b84351ad5c90314ee6",
+    "review-two": "2db60b5d68b7612f4d5aceaa6263cd92ce0f356f00fd46fb578c412c5f62ad24"
+  }
+}

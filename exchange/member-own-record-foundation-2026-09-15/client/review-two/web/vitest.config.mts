@@ -1,0 +1,1 @@
+export default { cacheDir: './.vite-review-two', test: { environment: 'node', include: ['src/memberRecord.test.ts', 'src/probes.test.ts'], pool: 'threads', maxWorkers: 1, fileParallelism: false, testTimeout: 5000 } }

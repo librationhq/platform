@@ -1,0 +1,1 @@
+export default { cacheDir: './.vite-member-record-review', test: { environment: 'node', include: ['src/memberRecord.test.ts', 'src/memberRecord.review.test.ts'], pool: 'threads', maxWorkers: 1, fileParallelism: false, testTimeout: 5000 } }

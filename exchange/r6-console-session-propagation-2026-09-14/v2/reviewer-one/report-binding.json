@@ -1,0 +1,6 @@
+{
+  "report_sha256": "c3f7e3618605e5a61037bb33798d5b77a506976dd1efcb5d55dd8dc14a8e7a77",
+  "verification_sha256": "72991432f8a3bcc807a9dd61cfbf51f1576d4b767ec0b771ca95fecffe1edd2d",
+  "source_verification_sha256": "18d363082ec5349fc3515d675cc601232b905323f097ecf54313f820f0d0183a",
+  "verdict": "ACCEPT bounded two-source public401 convergence and owned revocation-focus cure; separate recovery and consumer limitations remain; stop recorded."
+}

@@ -1,0 +1,21 @@
+{
+  "status": "frozen fixture-only compatibility proposal, not executed",
+  "original_source": "packages/spine/tests/test_damper.py",
+  "original_sha256": "f39a5afb2ea389f56216b728cc8e2a2b8b2f98792eec3896cafa17561c9459ca",
+  "selected_methods": {
+    "test_under_the_limit_admits_straight_through": "a5929c05cd0b8bf3cc12fbbe8329aa1303dd39d64cc28f6bf329de39f3f81b04",
+    "test_drained_overflow_becomes_a_real_report": "e0143b1787c5166b507b32fd0d7eb23996bcdb39c110afc26b9f39a7cde88b68",
+    "test_drain_preserves_occurred_at_door_f5": "e8644dc843ee7222697b1f8086f871b4c374f47121a09fc091ee1e107644bebc",
+    "test_drained_row_leaves_no_plaintext_behind_door_f4": "51954384a744c990514ed140a6cf917b979e9631efbf14e55a6d5e7f0de3864b",
+    "test_a_FAILURE_BEFORE_THE_CLAIM_re_raises_ITSELF": "7d760017410ed21e3bcc280617209b6ae05a9950b25a868638e1466dcf8fb4bb",
+    "test_the_MOMENT_WE_RECEIVED_IT_survives_the_drain": "5db6026c6e6e4770e517ea28943d3062c32754ac7211c61852b2ad60907f4189",
+    "test_two_drainers_never_double_land_door_f3": "a04af77f07fad4dfa59c57d6b8c424d5157cfea6d40d28777e9d2d000069e1cf"
+  },
+  "wrapper_sha256": "e507b929f7b024d3d1f09b56b372344b911aac93b78f7d42f01f48dff6dfd59a",
+  "runner_sha256": "8af991c5f2254c5cfefef15dcb058d973631a41ac74f4abf15cbe70e7ee0c36d",
+  "method_bodies": "inherited unchanged; not copied or rewritten",
+  "fixture": "new synthetic tenant per case; class connection SET ROLE spine_app for RLS; old two-drainer helper uses fixture-owner connections",
+  "source_manifest": "iterations/iteration-06/source-manifest.json",
+  "source_manifest_sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+  "scope": "No gate/full suite/ordinary module discovery claim"
+}

@@ -1,0 +1,18 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; worker=4287; candidate=True
+test_valid_uppercase_tenant_final_must_record_after_successful_review (reviewer_two_uppercase.UppercaseTenant.test_valid_uppercase_tenant_final_must_record_after_successful_review) ... FAIL
+
+======================================================================
+FAIL: test_valid_uppercase_tenant_final_must_record_after_successful_review (reviewer_two_uppercase.UppercaseTenant.test_valid_uppercase_tenant_final_must_record_after_successful_review)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-freeze-review-binding-2026-09-14/reviewer-two/uppercase-probe.py", line 28, in test_valid_uppercase_tenant_final_must_record_after_successful_review
+    self.assertEqual(response.status_code,200,response.text)
+AssertionError: 500 != 200 : Internal Server Error
+
+----------------------------------------------------------------------
+Ran 1 test in 15.350s
+
+FAILED (failures=1)
+Owned PostgreSQL container absent after label-checked cleanup.

@@ -1,0 +1,72 @@
+--- exchange/member-report-binding-2026-09-15/baseline-source01/repo/exchange/member-report-binding-2026-09-15/files/packages/spine/intake/receipt_intake.py
++++ exchange/member-report-binding-2026-09-15/files/packages/spine/intake/receipt_intake.py
+@@ -155,6 +155,11 @@
+     with tenant_transaction(conn,tenant_id=tenant_id):
+         with conn.cursor() as cur:
+             _owned(cur, tenant_id)
++            if key is not None:
++                cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',
++                            (f'r3-intake:{UUID(str(tenant_id))}:{fields["source_channel"]}:{key}',))
++            # READ COMMITTED must witness the session after any request-key wait;
++            # a revocation committed during that wait cannot authorize acceptance.
+             if bind_in_transaction is not None:
+                 fields = normalized_fields(**bind_in_transaction(conn, fields),
+                                            affirmative=affirmative_emergency_request)
+@@ -162,8 +167,6 @@
+             principal = (fields['verification_tier'],
+                          fields['provenance'].get('report_session_scope'))
+             if key is not None:
+-                cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',
+-                            (f'r3-intake:{UUID(str(tenant_id))}:{fields["source_channel"]}:{key}',))
+                 cur.execute('SELECT receipt_id FROM spine.intake_receipts '
+                             'WHERE tenant_id=%s AND source_channel=%s AND request_id=%s',
+                             (tenant_id, fields['source_channel'], key))
+--- exchange/member-report-binding-2026-09-15/baseline-source01/repo/exchange/member-report-binding-2026-09-15/files/packages/spine/tests/test_member_report_binding.py
++++ exchange/member-report-binding-2026-09-15/files/packages/spine/tests/test_member_report_binding.py
+@@ -236,10 +236,13 @@
+         self.assertEqual(response.status_code, 200, response.text)
+         self.assertEqual(len(seen), 1)
+         with self.admin() as conn:
+-            creation = conn.execute("SELECT xmin::text FROM spine.intake_receipts WHERE tenant_id=%s AND receipt_id=%s",
+-                                    (self.tenant, response.json()["receipt_id"])).fetchone()[0]
+-        # Fresh disposable fixtures cannot have crossed the 32-bit XID wrap.
+-        self.assertEqual(int(creation), int(seen[0]) % (2 ** 32))
++            inserted = conn.execute("SELECT acceptance_xid::text FROM member_report_test.receipt_insert_witness "
++                                    "WHERE tenant_id=%s AND receipt_id=%s",
++                                    (self.tenant, response.json()["receipt_id"])).fetchall()
++        # A fixture trigger records the real INSERT's full transaction ID.
++        # Later admission updates the receipt row, so its current xmin is not
++        # evidence of the original INSERT. Neither transaction is mocked.
++        self.assertEqual(inserted, [(seen[0],)])
+ 
+     def test_session_lookup_outage_is_503_without_receipt_or_identity_echo(self):
+         identity = self.login()
+--- /dev/null
++++ exchange/member-report-binding-2026-09-15/runtime-insert-witness.sql
+@@ -0,0 +1,26 @@
++-- Disposable test instrument, not a platform schema migration.
++-- Captures only the actual receipt INSERT transaction; later updates cannot
++-- replace it. The application cannot directly write the witness table.
++BEGIN;
++CREATE SCHEMA member_report_test;
++REVOKE ALL ON SCHEMA member_report_test FROM PUBLIC;
++CREATE TABLE member_report_test.receipt_insert_witness (
++    tenant_id uuid NOT NULL,
++    receipt_id uuid NOT NULL,
++    acceptance_xid xid8 NOT NULL,
++    PRIMARY KEY (tenant_id, receipt_id)
++);
++CREATE FUNCTION member_report_test.witness_receipt_insert() RETURNS trigger
++LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
++BEGIN
++    INSERT INTO member_report_test.receipt_insert_witness
++        (tenant_id, receipt_id, acceptance_xid)
++    VALUES (NEW.tenant_id, NEW.receipt_id, pg_current_xact_id());
++    RETURN NULL;
++END
++$$;
++REVOKE ALL ON FUNCTION member_report_test.witness_receipt_insert() FROM PUBLIC;
++CREATE TRIGGER member_report_test_receipt_insert
++AFTER INSERT ON spine.intake_receipts
++FOR EACH ROW EXECUTE FUNCTION member_report_test.witness_receipt_insert();
++COMMIT;

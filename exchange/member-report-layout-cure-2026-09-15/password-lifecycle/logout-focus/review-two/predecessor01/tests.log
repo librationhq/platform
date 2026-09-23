@@ -1,0 +1,41 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/review-two/predecessor01/inputs/web
+
+ ↓ src/LogoutFocusReviewTwo.test.tsx > recovers a deliberate retry of unconfirmed sign-out and does not restore the discarded report
+stdout | src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to unverified
+REVIEW_TWO_CHECK_SESSION_FOCUS {"kind":"unverified","activeTag":"BODY","activeId":"","activeIsBody":true,"status":""}
+
+stdout | src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to member
+REVIEW_TWO_CHECK_SESSION_FOCUS {"kind":"member","activeTag":"BODY","activeId":"","activeIsBody":true,"status":"Signed in as Fictional review member."}
+
+ × src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to unverified 124ms
+   → expected <body><div>…(2)</div></body> not to be <body><div>…(2)</div></body> // Object.is equality
+ × src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to member 28ms
+   → expected <body><div>…(2)</div></body> not to be <body><div>…(2)</div></body> // Object.is equality
+ ↓ src/LogoutFocusReviewTwo.test.tsx > preserves a later focus choice while Check session resolves an unconfirmed sign-out
+ ↓ src/LogoutFocusReviewTwo.test.tsx > ignores superseded post-logout context and preserves later chosen focus
+ ↓ src/LogoutFocusReviewTwo.test.tsx > does not focus for an external logout publication
+ ↓ src/LogoutFocusReviewTwo.test.tsx > does not focus a detached status or start a context read when logout completes after departure
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to unverified
+ FAIL  src/LogoutFocusReviewTwo.test.tsx > keeps a meaningful focus target after Check session recovers failed sign-out to member
+AssertionError: expected <body><div>…(2)</div></body> not to be <body><div>…(2)</div></body> // Object.is equality
+ ❯ src/LogoutFocusReviewTwo.test.tsx:70:38
+     68|   // A particular replacement control is not prescribed. BODY is the n…
+     69|   // removal fallback, not meaningful recovery of the deliberately cho…
+     70|   expect(document.activeElement).not.toBe(document.body)
+       |                                      ^
+     71|   expect(document.activeElement?.isConnected).toBe(true)
+     72| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 skipped (7)
+   Start at  21:16:35
+   Duration  688ms (transform 39ms, setup 0ms, import 106ms, tests 153ms, environment 355ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/review-two/predecessor01/vitest.json

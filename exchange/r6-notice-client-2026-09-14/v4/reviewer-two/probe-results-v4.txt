@@ -1,0 +1,49 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-client-2026-09-14/v4/reviewer-two/runtime/web
+
+stdout | src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 409 detail []
+Reviewer malformed refusal actual statuses: {"status":409,"detail":[],"before":["Notice approval · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). The notice action result could not be verified. This attempt will not be repeated here."]}
+
+stdout | src/console/reviewer-two-successor.test.tsx > successor malformed409 preserves one final after Back to edit and absent/returned rereads
+Reviewer v4 successor locked after dismissal/absence/return: Back to edit 1
+
+stdout | src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 422 detail [null,"not a validation issue"]
+Reviewer malformed refusal actual statuses: {"status":422,"detail":[null,"not a validation issue"],"before":["Notice approval · notice aaaaaaaa-0000-4000-8000-000000000001 · card 11111111-2222-4333-8444-555555555555 · reviewed actor Example Operator (operator-example). The notice action result could not be verified. This attempt will not be repeated here."]}
+
+stdout | src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > refuses a contradictory recorded reason instead of offering confirmation for words the server cannot record from this raw input
+Reviewer contradictory recorded reason rendered: Reload casedrafted, unsigned · urgentNoticeOwnerfacilities-exampleApproved bynot yet — no human has signed this noticeExpiry15:30Delivery honestyNothing has been dispatched for this notice yet.Recipient identities are withheld from this seatwithheld · you act on the audience, not the persondrafted, unsigned · urgentApprove this notice“Public draft words.”3 people in the bound audience · valid until 15:30cap · channel order withheld from this read — not yet on the wireWhy this notice, in your wordsReview notice approvalRefuse this noticeA refusal ends this notice. It can never be signed or sent afterwards.Why you are refusing, in your wordsThe refusal review could not be verified. Review it again before confirming.Review notice refusal
+
+stdout | src/console/reviewer-two-successor.test.tsx > successor malformed409 preserves one final after Cancel review and absent/returned rereads
+Reviewer v4 successor locked after dismissal/absence/return: Cancel review 1
+
+ ✓ src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 409 detail [] 155ms
+ ✓ src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > retains ambiguity for malformed HTTP 422 detail [null,"not a validation issue"] 49ms
+ ✓ src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > refuses a contradictory recorded reason instead of offering confirmation for words the server cannot record from this raw input 17ms
+ ✓ src/console/reviewer-two-successor.test.tsx > successor malformed409 preserves one final after Back to edit and absent/returned rereads 164ms
+ ✓ src/console/reviewer-two-successor.test.tsx > successor malformed409 preserves one final after Cancel review and absent/returned rereads 57ms
+stdout | src/console/reviewer-two-successor.test.tsx > independent Python3.12 paired-space/BOM/control cases preserve exact relation and raw submission
+Independent Python3.12 cases checked: 387 exact admitted spaces: [
+  'U+0020', 'U+00A0',
+  'U+1680', 'U+2000',
+  'U+2001', 'U+2002',
+  'U+2003', 'U+2004',
+  'U+2005', 'U+2006',
+  'U+2007', 'U+2008',
+  'U+2009', 'U+200A',
+  'U+202F', 'U+205F',
+  'U+3000'
+]
+
+ ✓ src/console/reviewer-two-successor.test.tsx > late approve409 after row remount keeps exactly one named status, focuses it once, and offers fresh review 47ms
+ ✓ src/console/reviewer-two-successor.test.tsx > late reject409 after row remount keeps exactly one named status, focuses it once, and offers fresh review 43ms
+ ✓ src/console/reviewer-two-successor.test.tsx > independent Python3.12 paired-space/BOM/control cases preserve exact relation and raw submission 15ms
+ ✓ src/console/reviewer-two.test.tsx > independent actual-contract refusal validation > still allows editing and fresh review after a proper definite 409 51ms
+ ✓ src/console/reviewer-two.test.tsx > independent visit/body race controls > late old completed cannot change a same-UUID renamed actor draft, reread or focus 38ms
+ ✓ src/console/reviewer-two.test.tsx > independent visit/body race controls > late old 401 cannot change a same-UUID renamed actor draft, reread or focus 36ms
+ ✓ src/console/reviewer-two.test.tsx > independent visit/body race controls > current final 401 redacts before a delayed body and its late body cannot retake recovery focus 28ms
+
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+   Start at  21:48:36
+   Duration  1.23s (transform 180ms, setup 0ms, import 397ms, tests 704ms, environment 1.11s)
+

@@ -1,0 +1,75 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v4/files/web
+
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 103ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 30ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 27ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 19ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 2ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 11ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 11ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 15ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 16ms
+ ✓ src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 1ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 4ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 4ms
+ ✓ src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 6ms
+ ✓ src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 10ms
+ ✓ src/ReportPage.test.tsx > bounds a missing response without losing the request and ignores a late older attempt 2ms
+ ✓ src/ReportPage.test.tsx > bounds stalled response parsing and clears the timer after successful receipt 1ms
+ × src/ReportPage.test.tsx > represents affirmative whitespace as empty before the first immutable attempt 5ms
+   → expected { …(4) } to deeply equal { …(4) }
+ × src/ReportPage.test.tsx > preserves visible text and reuses the initially prepared affirmative body on retry 1ms
+   → expected ' \n' to be '' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/ReportPage.test.tsx > represents affirmative whitespace as empty before the first immutable attempt
+AssertionError: expected { …(4) } to deeply equal { …(4) }
+
+- Expected
++ Received
+
+  {
+    "affirmative_emergency_request": true,
+-   "content_text": "",
++   "content_text": " ",
+    "reporter_ref": "member-demo@example.edu",
+    "request_id": "00000000-0000-4000-8000-000000000101",
+  }
+
+ ❯ src/ReportPage.test.tsx:326:66
+    324|     await submission.send()
+    325|     expect(transport).toHaveBeenCalledTimes(1)
+    326|     expect(JSON.parse(String(transport.mock.calls[0][1]?.body))).toEqu…
+       |                                                                  ^
+    327|       request_id: firstId, reporter_ref: 'member-demo@example.edu',
+    328|       content_text: '', affirmative_emergency_request: true,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/ReportPage.test.tsx > preserves visible text and reuses the initially prepared affirmative body on retry
+AssertionError: expected ' \n' to be '' // Object.is equality
+
+- Expected
++ Received
+
++  
++
+
+ ❯ src/ReportPage.test.tsx:343:35
+    341|     await submission.send()
+    342|     const request = submission.getSnapshot().request
+    343|     expect(request?.content_text).toBe(text.trim() ? text : '')
+       |                                   ^
+    344|     expect(submission.getSnapshot().text).toBe(text)
+    345|     submission.edit('Replacement must not enter the same intent.', fal…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 16 passed (18)
+   Start at  16:09:17
+   Duration  1.03s (transform 46ms, setup 0ms, import 132ms, tests 267ms, environment 533ms)
+

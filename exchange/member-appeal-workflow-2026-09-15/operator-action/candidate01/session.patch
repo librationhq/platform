@@ -1,0 +1,78 @@
+--- exchange/tenant-session-integration-2026-09-15/files/packages/spine/api/session.py
++++ exchange/member-appeal-workflow-2026-09-15/operator-action/candidate01/session.py
+@@ -173,6 +173,7 @@
+ import hmac
+ import json
+ import logging
++import math
+ import os
+ import secrets
+ import time
+@@ -277,6 +278,8 @@
+     signature, a tampered payload, a malformed token, or an expired one. None
+     is the ONLY failure signal: the caller turns every None into the one flat
+     401, so no distinction leaks to a client."""
++    if not isinstance(token, str) or not token.isascii():
++        return None
+     parts = token.split(".")
+     if len(parts) != 2:
+         return None
+@@ -295,7 +298,9 @@
+     if not isinstance(payload, dict):
+         return None
+     exp = payload.get("exp")
+-    if not isinstance(exp, (int, float)) or exp < time.time():
++    if (type(exp) not in (int, float)
++            or (type(exp) is float and not math.isfinite(exp))
++            or exp < time.time()):
+         return None
+     return payload
+ 
+@@ -489,6 +494,47 @@
+         raise _UNWITNESSED
+     operator = _read_operator(conn, operator_id, tenant_id)
+     if operator is None:
++        raise _UNWITNESSED
++    return operator
++
++
++
++def operator_for_action(conn, *, tenant_id: str, session: str | None) -> WitnessedOperator:
++    """Admit current identity immediately before short, local action work.
++
++    Caller owns the READ COMMITTED tenant transaction. The exact operator row
++    is SHARE-locked, then its active seat and unchanged cookie are checked
++    again after waits. This grants no case/role/shield permission and commits
++    nothing. Acquire this identity fence before downstream action locks;
++    composing multiple seats still requires a common stable lock order.
++
++    Successful inner-savepoint release preserves the fence; rollback of a
++    containing savepoint releases it and invalidates admission. Reacquire after
++    rollback or substantial later waits/work: expiry remains admission-time,
++    not a clock lock. Logout still clears only the browser's cookie copy.
++    """
++    with conn.cursor() as cur:
++        assert_tenant_transaction(cur, tenant_id)
++    expected_tenant = str(uuid.UUID(str(tenant_id)))
++    payload = _verify_token(session)
++    if payload is None:
++        raise _UNWITNESSED
++    operator_id, token_tenant = str(payload.get("op", "")), str(payload.get("tid", ""))
++    if token_tenant != expected_tenant or not _valid_operator_claim(operator_id, token_tenant):
++        raise _UNWITNESSED
++    with conn.cursor() as cur:
++        cur.execute("SELECT operator_id FROM spine.operators "
++                    "WHERE tenant_id=%s AND operator_id=%s FOR SHARE", (token_tenant, operator_id))
++        row = cur.fetchone()
++    if row is None:
++        raise _UNWITNESSED
++    operator = _read_operator(conn, str(row[0]), token_tenant)
++    current = _verify_token(session)
++    if (operator is None or current is None
++            or str(current.get("op", "")) != operator_id
++            or str(current.get("tid", "")) != expected_tenant
++            or not _valid_operator_claim(operator_id, token_tenant)
++            or operator.operator_id != str(row[0]) or operator.tenant_id != expected_tenant):
+         raise _UNWITNESSED
+     return operator
+ 

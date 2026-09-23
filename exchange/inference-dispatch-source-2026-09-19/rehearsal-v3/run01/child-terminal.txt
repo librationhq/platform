@@ -1,0 +1,3 @@
+PASS_BLOCKED {"waiter": 1146, "owner": 1137, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1147, "owner": 1141, "query": "SELECT spine.enter_case_source_write($1::uuid)"}
+DISPATCH_METADATA_PROJECTION {"positive_controls": 4, "observed_query_rows": 25, "attempt": "1013b606-f1ca-4846-ac49-60e3137673c5"}

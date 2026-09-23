@@ -1,0 +1,54 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/reviewer-two/runtime/web
+
+ × src/console/temporal-copy.test.tsx > unknown retained result distinguishes earlier reviewed state and proposed effect from current state 155ms
+   → expected 'Card reference Audience slot Current …' to match /reviewed|review snapshot|at review|p…/i
+ × src/console/temporal-copy.test.tsx > completed retained result distinguishes earlier reviewed state and proposed effect from current state 45ms
+   → expected 'Card reference Audience slot Current …' to match /reviewed|review snapshot|at review|p…/i
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/temporal-copy.test.tsx > unknown retained result distinguishes earlier reviewed state and proposed effect from current state
+AssertionError: expected 'Card reference Audience slot Current …' to match /reviewed|review snapshot|at review|p…/i
+
+- Expected:
+/reviewed|review snapshot|at review|proposed/i
+
++ Received:
+"Card reference Audience slot Current obligation status Resulting obligation status In-flight notices on this slot Acting operator Operator reference Campus reference Your reason Reason as recorded"
+
+ ❯ src/console/temporal-copy.test.tsx:25:18
+     23|  // labels can establish that these are reviewed/proposed, not current…
+     24|  const context=Array.from(record.querySelectorAll('h1,h2,h3,h4,h5,h6,d…
+     25|  expect(context).toMatch(/reviewed|review snapshot|at review|proposed/…
+       |                  ^
+     26| })
+     27|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/temporal-copy.test.tsx > completed retained result distinguishes earlier reviewed state and proposed effect from current state
+AssertionError: expected 'Card reference Audience slot Current …' to match /reviewed|review snapshot|at review|p…/i
+
+- Expected:
+/reviewed|review snapshot|at review|proposed/i
+
++ Received:
+"Card reference Audience slot Current obligation status Resulting obligation status In-flight notices on this slot Acting operator Operator reference Campus reference Your reason Reason as recorded Recorded by Staging record reference Record timestamp"
+
+ ❯ src/console/temporal-copy.test.tsx:25:18
+     23|  // labels can establish that these are reviewed/proposed, not current…
+     24|  const context=Array.from(record.querySelectorAll('h1,h2,h3,h4,h5,h6,d…
+     25|  expect(context).toMatch(/reviewed|review snapshot|at review|proposed/…
+       |                  ^
+     26| })
+     27|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  00:35:52
+   Duration  1.05s (transform 80ms, setup 0ms, import 189ms, tests 202ms, environment 553ms)
+

@@ -1,0 +1,18 @@
+{
+  "instrument_sha256": "655a25c4eaec53a6e8507a56cc1a794925fa5155a69414bec995a12c9c85252e",
+  "python": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+  "execution": "env -i PATH=/usr/bin:/bin; Python -I -S -B; ten-second alarm",
+  "sandbox_attempt": "bind refused with PermissionError errno 1; no diagnostic completion claimed",
+  "authorized_host_attempt": {
+    "exit_code": 0,
+    "platform": "darwin",
+    "constants": {"SOL_SOCKET": 65535, "SO_ACCEPTCONN": 2, "SO_TYPE": 4104, "SOCK_STREAM": 1},
+    "stages": [
+      {"stage": "new", "address": ["0.0.0.0", 0], "type": 1, "acceptconn_error": {"errno": 42, "code": "ENOPROTOOPT"}},
+      {"stage": "bound", "address": ["127.0.0.1", 59725], "type": 1, "acceptconn_error": {"errno": 42, "code": "ENOPROTOOPT"}},
+      {"stage": "listening", "address": ["127.0.0.1", 59725], "type": 1, "acceptconn_error": {"errno": 42, "code": "ENOPROTOOPT"}}
+    ],
+    "socket_closed": true
+  },
+  "scope": "Root transcription of returned tool output, not independently captured stdout. One owned loopback socket; no connect, accept, provider, target import or thread. Establishes this host/runtime option failure; no universal macOS claim."
+}

@@ -1,0 +1,72 @@
+{
+  "modules": {
+    "test_quarantine_review": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_quarantine_review.py",
+      "sha256": "29e011abce1df48342957794fcbd5606affed72f782ab90548ecd62be3acb62e",
+      "defined": 23,
+      "discovered": 23,
+      "ids": [
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_a_rolled_back_winner_allows_a_separately_current_attempt",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_actual_cookie_expiry_after_each_wait_rolls_back_all_work",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_commitment_cannot_move_between_quarantine_targets",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_current_operator_handle_constraint_excludes_python_strip_characters",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_direct_default_result_and_non_autocommit_contract_survive",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_failed_receipt_verification_rolls_back_a_measured_drain",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_full_actor_name_handle_campus_and_other_signer_bind",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_key_rotation_after_channel_wait_rolls_back",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_malformed_producer_and_receipt_outputs_roll_back",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_overflow_is_verified_without_inventing_reversal_event",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_paged_and_unrelated_row_changes_do_not_invalidate",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_post_channel_expiry_restores_opportunistically_drained_queue",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_postwait_private_conflict_and_disable_are_authenticated_first",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_never_drains_a_real_backlog",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_only_final_has_no_http_bypass",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_validation_and_no_session_preparation_do_not_mutate",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_remaining_public_fields_and_tripwire_policy_invalidate",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_finals_for_one_row_have_one_result_and_one_refusal",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_quarantines_share_channel_without_a_lock_cycle",
+        "packages.spine.tests.test_quarantine_review.QuarantineReview.test_uppercase_path_and_configured_tenant_preserve_actual_identity"
+      ]
+    },
+    "test_quarantine_transactions": {
+      "path": "exchange/quarantine-tenant-unit-2026-09-15/files/packages/spine/tests/test_quarantine_transactions.py",
+      "sha256": "065ad690dd0e6e99b20506ace51c9174beca4106d1099f2a55274f251a236474",
+      "defined": 6,
+      "discovered": 6,
+      "ids": [
+        "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_actual_waits_refuse_expired_disabled_and_allow_current_sessions",
+        "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_failed_receipt_sql_rolls_back_before_same_connection_authentication",
+        "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_overflow_receipt_and_failed_drain_rollback_preserve_existing_contracts",
+        "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_owner_exit_refusal_rolls_back_and_preserves_existing_409_mapping",
+        "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_preparation_and_verified_admission_use_one_owned_backend",
+        "packages.spine.tests.test_quarantine_transactions.QuarantineTransactions.test_unknown_deferred_commit_failure_keeps_reentry_retryable"
+      ]
+    },
+    "test_quarantine_review_privacy": {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_quarantine_review_privacy.py",
+      "sha256": "7eae77a8adbf8e7eeaddf32ccedfae9e5635ffa1c79c79e950fa1a18a5d3bc48",
+      "defined": 5,
+      "discovered": 5,
+      "ids": [
+        "packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_expired_row_wait_still_precedes_private_type_refusal",
+        "packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_hidden_type_change_between_review_and_final_stays_private",
+        "packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_non_string_claims_have_uniform_safe_refusal_and_no_effect",
+        "packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_other_private_validation_values_are_not_reflected",
+        "packages.spine.tests.test_quarantine_review_privacy.QuarantineReviewPrivacy.test_visible_string_diagnostics_and_valid_input_remain_unchanged"
+      ]
+    }
+  },
+  "unique_total": 34,
+  "checker": {
+    "method": "test_every_DEFINED_test_is_actually_COLLECTED",
+    "path": "packages/spine/tests/test_suite_integrity.py",
+    "sha256": "126a6ebe5058226ef95ee0b5a549413cb42b38438d8e48a82a860c8e00bcbc01",
+    "run": 1,
+    "failures": 0,
+    "errors": 0
+  },
+  "scope": "Two explicit modules only; no test fixtures, DB, repository scan or oracle."
+}

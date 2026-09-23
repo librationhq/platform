@@ -1,0 +1,11 @@
+Looking in links: /private/tmp/libration-pipeline-runtime-wvhm0djd/wheels, /private/tmp/libration-spine-runtime-20260919-l0rn5wk_/wheels
+Processing /private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/annotated_types-0.8.0-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/pipeline-runtime-qualification-2026-09-19/requirements.proposed.txt (line 1))
+Processing /private/tmp/libration-spine-runtime-20260919-l0rn5wk_/wheels/psycopg-3.3.4-py3-none-any.whl (from psycopg[binary]==3.3.4->-r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/pipeline-runtime-qualification-2026-09-19/requirements.proposed.txt (line 2))
+Processing /private/tmp/libration-spine-runtime-20260919-l0rn5wk_/wheels/psycopg_binary-3.3.4-cp312-cp312-macosx_11_0_arm64.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/pipeline-runtime-qualification-2026-09-19/requirements.proposed.txt (line 3))
+Processing /private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/pydantic-2.13.5-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/pipeline-runtime-qualification-2026-09-19/requirements.proposed.txt (line 4))
+Processing /private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/pydantic_core-2.46.5-cp312-cp312-macosx_11_0_arm64.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/pipeline-runtime-qualification-2026-09-19/requirements.proposed.txt (line 5))
+Processing /private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/typing_extensions-4.16.0-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/pipeline-runtime-qualification-2026-09-19/requirements.proposed.txt (line 6))
+Processing /private/tmp/libration-pipeline-runtime-wvhm0djd/wheels/typing_inspection-0.4.4-py3-none-any.whl (from -r /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/pipeline-runtime-qualification-2026-09-19/requirements.proposed.txt (line 7))
+Installing collected packages: typing-inspection, typing_extensions, pydantic_core, pydantic, psycopg-binary, psycopg, annotated-types
+
+Successfully installed annotated-types-0.8.0 psycopg-3.3.4 psycopg-binary-3.3.4 pydantic-2.13.5 pydantic_core-2.46.5 typing-inspection-0.4.4 typing_extensions-4.16.0

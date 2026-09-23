@@ -1,0 +1,27 @@
+{
+  "verdict": "Bounded approval of test-integration cure; v1 P2 resolved. No independent PG run or broader approval.",
+  "subject": {
+    "README.md": "306629e7d713d99496aa25fd2132abc8b922234e42c63d1c4219ab268d61148e",
+    "candidate.patch": "a376e07e8c4c6a19d0fe872e1260b7016f53c8e697f93aeafe61354b1a09c306",
+    "own-delta.patch": "6e81fd2cf3c3d0922c1b80712a4730f148b266d09aa74f48ed0f981f2d0b682d",
+    "source-manifest.json": "d18664ea7d0f388fcf9160d8bf95cb6da8ec2f8e6f4ee95a479fc86e17475c87"
+  },
+  "test_source": "f47db5ada605716ee67a8c74a26b416e912e2d6079a1abad2c5028cdb5fab880",
+  "proof": {
+    "independent-review.md": "7b9fe536444f15cc795b0473d2437344c0813e804bcad4d3f4e46ecf8972b820",
+    "check_discovery.py": "8a51f1c6b9241d1f8076bc1460ea16588771efa2aa541f7c40ac707eb16705d2",
+    "check-output.txt": "55db0cb9dd4dc320419e28b416193fd3f2cb0b3447a96aeccd136d2b0935acac",
+    "results.json": "95f3c561c0a3de58e25bdeb73ad315fd1aea4341fa62051d8788ad4be61d78d4",
+    "patch-cumulative.txt": "98383e5fefc0a388ae201b0ddfbe2d4847c06bfe0918a4884aee2c1e7d37348f",
+    "patch-narrow.txt": "0c803f5c4fbc070f83f50adca64507a40fda72c4fd6eff64f25924b05eb70ab7"
+  },
+  "maker_evidence_read": {
+    "default-discovery-pg.txt": "9671a90f91870a41eaf6915c079f3aad4e9583f2490b41176f800fd59338e931",
+    "default-discovery-pg-final.txt": "340378d279f90d8b84c4124a0b482e792d477b88b898ebd247aa6624cc5f568e",
+    "fixture-lifetimes-first.json": "3aa6b1b86528de70da05ccd9d8a925f463cdb20405ba09a14cea8868b37e9876",
+    "fixture-lifetimes.json": "66d5c690ab61eae71933b1ba8c4009be03cc37467615b526f3925ab8b6702d34",
+    "run.py": "585808adcc76d62039ab65fe28d9b8a82a6889ab2d07d6b5da5eba2332719afe"
+  },
+  "prior_review_unchanged": "4948ad49d1c5c8718bcc4c2fc4dd9a61952c6fd5908e640df736b4e4e8d23076",
+  "runtime_boundary_calls": 0
+}

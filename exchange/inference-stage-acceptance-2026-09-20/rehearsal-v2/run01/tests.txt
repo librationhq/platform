@@ -1,0 +1,435 @@
+test_exact_capture_request_both_protocols_and_single_settlement (inference_dispatch_composition_contracts.CompositionContracts.test_exact_capture_request_both_protocols_and_single_settlement) ... ok
+test_local_binding_protection_stage_and_production_refusals (inference_dispatch_composition_contracts.CompositionContracts.test_local_binding_protection_stage_and_production_refusals) ... ok
+test_withdrawal_after_prepared_and_after_connect_prevents_write (inference_dispatch_composition_contracts.CompositionContracts.test_withdrawal_after_prepared_and_after_connect_prevents_write) ... ok
+test_ordinary_receipt_edits_and_growth_keep_captured_bytes (inference_dispatch_composition_contracts.CompositionContracts.test_ordinary_receipt_edits_and_growth_keep_captured_bytes) ... ok
+test_original_deadline_includes_committed_database_wait (inference_dispatch_composition_contracts.CompositionContracts.test_original_deadline_includes_committed_database_wait) ... ok
+test_same_attempt_concurrency_and_true_commit_ack_loss (inference_dispatch_composition_contracts.CompositionContracts.test_same_attempt_concurrency_and_true_commit_ack_loss) ... ok
+test_wire_refusal_partial_usage_truncation_and_socket_failure (inference_dispatch_composition_contracts.CompositionContracts.test_wire_refusal_partial_usage_truncation_and_socket_failure) ... ok
+test_terminal_fault_rollback_and_exact_historical_reconciliation (inference_dispatch_composition_contracts.CompositionContracts.test_terminal_fault_rollback_and_exact_historical_reconciliation) ... ok
+test_process_control_preserves_original_and_cleans_owned_probe (inference_dispatch_composition_contracts.CompositionContracts.test_process_control_preserves_original_and_cleans_owned_probe) ... ok
+test_owned_completion_precedes_settlement_and_late_recording (inference_stage_acceptance_contracts.AcceptanceContracts.test_owned_completion_precedes_settlement_and_late_recording) ... ERROR
+test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) ... 
+  test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) (decline=False) ... ERROR
+  test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) (decline=True) ... ERROR
+test_withdrawal_both_orders_expiry_wait_and_source_loss (inference_stage_acceptance_contracts.AcceptanceContracts.test_withdrawal_both_orders_expiry_wait_and_source_loss) ... ERROR
+test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) ... 
+  test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='run') ... ERROR
+  test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='event') ... ERROR
+  test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='association') ... FAIL
+  test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='commit') ... FAIL
+test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) ... ERROR
+test_ordinary_sql_structural_guards_and_null_negatives (inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives) ... 
+  test_ordinary_sql_structural_guards_and_null_negatives (inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives) (extra_same_birth_member='run') ... FAIL
+  test_ordinary_sql_structural_guards_and_null_negatives (inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives) (extra_same_birth_member='event') ... FAIL
+test_ordinary_sql_structural_guards_and_null_negatives (inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives) ... ERROR
+test_tagged_event_birth_mutation_cleanup_and_retained_identity (inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity) ... 
+  test_tagged_event_birth_mutation_cleanup_and_retained_identity (inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity) (savepoint=False) ... ERROR
+  test_tagged_event_birth_mutation_cleanup_and_retained_identity (inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity) (savepoint=True) ... ERROR
+test_tagged_event_birth_mutation_cleanup_and_retained_identity (inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity) ... ERROR
+test_historical_identity_is_not_current_use_or_new_completion (inference_stage_acceptance_contracts.AcceptanceContracts.test_historical_identity_is_not_current_use_or_new_completion) ... ERROR
+test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) ... 
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=2147483647, outgoing=2147483648) ... ERROR
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=9223372036854775807, outgoing=0) ... ERROR
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=0, outgoing=9223372036854775807) ... ERROR
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=None, outgoing=0) ... ERROR
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=0, outgoing=None) ... ERROR
+  test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=None, outgoing=None) ... ERROR
+test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) ... ERROR
+
+======================================================================
+ERROR: test_owned_completion_precedes_settlement_and_late_recording (inference_stage_acceptance_contracts.AcceptanceContracts.test_owned_completion_precedes_settlement_and_late_recording)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 152, in test_owned_completion_precedes_settlement_and_late_recording
+    original=done.output_bytes;receipt.output.rationale='Fictional mutable receipt replacement.'
+                               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/pydantic/main.py", line 1048, in __setattr__
+    elif (setattr_handler := self._setattr_handler(name, value)) is not None:
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/pydantic/main.py", line 1084, in _setattr_handler
+    _check_frozen(cls, name, value)
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/pydantic/main.py", line 90, in _check_frozen
+    raise ValidationError.from_exception_data(
+pydantic_core._pydantic_core.ValidationError: 1 validation error for U1Relevance
+rationale
+  Instance is frozen [type=frozen_instance, input_value='Fictional mutable receipt replacement.', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.13/v/frozen_instance
+
+======================================================================
+ERROR: test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) (decline=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 171, in test_atomic_actual_positive_and_decline_with_fixed_ids
+    result=acceptance.record_fictional_stage_result(self.runner,completion=receipt.completion,**ids)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_atomic_actual_positive_and_decline_with_fixed_ids (inference_stage_acceptance_contracts.AcceptanceContracts.test_atomic_actual_positive_and_decline_with_fixed_ids) (decline=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 171, in test_atomic_actual_positive_and_decline_with_fixed_ids
+    result=acceptance.record_fictional_stage_result(self.runner,completion=receipt.completion,**ids)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_withdrawal_both_orders_expiry_wait_and_source_loss (inference_stage_acceptance_contracts.AcceptanceContracts.test_withdrawal_both_orders_expiry_wait_and_source_loss)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 195, in test_withdrawal_both_orders_expiry_wait_and_source_loss
+    result=acceptance.record_fictional_stage_result(self.runner,completion=receipt.completion,**ids)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='run')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 254, in test_real_sql_faults_and_exact_lost_acceptance_commit_ack
+    self.record(receipt,ids);self.assertEqual(self.counts(case,ids),(1,1,1))
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='event')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 254, in test_real_sql_faults_and_exact_lost_acceptance_commit_ack
+    self.record(receipt,ids);self.assertEqual(self.counts(case,ids),(1,1,1))
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 259, in test_real_sql_faults_and_exact_lost_acceptance_commit_ack
+    with self.assertRaises(psycopg.OperationalError):self.record(receipt,ids,conn=conn)
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_ordinary_sql_structural_guards_and_null_negatives (inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 332, in test_ordinary_sql_structural_guards_and_null_negatives
+    self.owned(self.runner,lambda c:self.sql_trio(c,receipt,ids))  # structurally coherent ordinary SQL control
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 332, in <lambda>
+    self.owned(self.runner,lambda c:self.sql_trio(c,receipt,ids))  # structurally coherent ordinary SQL control
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 137, in sql_trio
+    return self.sql_associate(c,receipt,ids,self.sql_parts(c,receipt,ids,**changes))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 131, in sql_associate
+    return c.execute('SELECT spine.store_fictional_stage_result(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousColumn: column reference "reports" is ambiguous
+LINE 4: ...ports WHERE tenant_id=a.tenant_id AND report_id=ANY(reports)
+                                                               ^
+DETAIL:  It could refer to either a PL/pgSQL variable or a table column.
+QUERY:  SELECT array_agg(DISTINCT card)            FROM (
+      SELECT (value#>>'{}')::uuid AS card FROM jsonb_array_elements(b->'cards')
+      UNION SELECT card_id FROM spine.report_card_ancestry WHERE tenant_id=a.tenant_id AND report_id=ANY(reports)
+      UNION SELECT card_id FROM spine.reports WHERE tenant_id=a.tenant_id AND report_id=ANY(reports)
+    ) all_cards
+CONTEXT:  PL/pgSQL function check_fictional_result_sources(inference_attempts) line 17 at SQL statement
+SQL statement "SELECT spine.check_fictional_result_sources(a)"
+PL/pgSQL function check_inference_result_members(inference_stage_results) line 96 at PERFORM
+SQL statement "SELECT spine.check_inference_result_members(x)"
+PL/pgSQL function store_fictional_stage_result(uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,text,jsonb,jsonb) line 11 at PERFORM
+
+======================================================================
+ERROR: test_tagged_event_birth_mutation_cleanup_and_retained_identity (inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity) (savepoint=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 360, in test_tagged_event_birth_mutation_cleanup_and_retained_identity
+    else:acceptance.record_fictional_stage_result(self.runner,completion=receipt.completion,**ids)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_tagged_event_birth_mutation_cleanup_and_retained_identity (inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity) (savepoint=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 359, in test_tagged_event_birth_mutation_cleanup_and_retained_identity
+    acceptance.record_fictional_stage_result(self.runner,completion=receipt.completion,**ids)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_tagged_event_birth_mutation_cleanup_and_retained_identity (inference_stage_acceptance_contracts.AcceptanceContracts.test_tagged_event_birth_mutation_cleanup_and_retained_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 366, in test_tagged_event_birth_mutation_cleanup_and_retained_identity
+    result=self.record(receipt,ids);original=self.stored(case,ids)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_historical_identity_is_not_current_use_or_new_completion (inference_stage_acceptance_contracts.AcceptanceContracts.test_historical_identity_is_not_current_use_or_new_completion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 403, in test_historical_identity_is_not_current_use_or_new_completion
+    case,receipt=self.completed();ids=self.ids();result=self.record(receipt,ids);original=self.stored(case,ids)
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=2147483647, outgoing=2147483648)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 441, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=9223372036854775807, outgoing=0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 441, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=0, outgoing=9223372036854775807)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 441, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=None, outgoing=0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 441, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=0, outgoing=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 441, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage) (incoming=None, outgoing=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 441, in test_wire_identity_minimization_and_int64_per_field_usage
+    case,receipt=self.completed(frames=frames);ids=self.ids();self.record(receipt,ids)
+                                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+ERROR: test_wire_identity_minimization_and_int64_per_field_usage (inference_stage_acceptance_contracts.AcceptanceContracts.test_wire_identity_minimization_and_int64_per_field_usage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 462, in test_wire_identity_minimization_and_int64_per_field_usage
+    self.record(receipt,ids);run,event,row=self.stored(case,ids)
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in record
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs_v4.py", line 101, in owned
+    return operation(conn)
+           ^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 70, in <lambda>
+    return self.owned(conn or self.runner,lambda c:acceptance.record_fictional_stage_result(
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/candidate01/helper.py", line 199, in record_fictional_stage_result
+    raise StageAcceptanceUnavailable('recording_unconfirmed',**ids) from None
+inference_stage_acceptance.StageAcceptanceUnavailable: Fictional stage result is unavailable; reconcile exact identities.
+
+======================================================================
+FAIL: test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='association')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 245, in test_real_sql_faults_and_exact_lost_acceptance_commit_ack
+    self.assertEqual(caught.exception.sqlstate,code)
+AssertionError: '42702' != 'PX973'
+- 42702
++ PX973
+
+
+======================================================================
+FAIL: test_real_sql_faults_and_exact_lost_acceptance_commit_ack (inference_stage_acceptance_contracts.AcceptanceContracts.test_real_sql_faults_and_exact_lost_acceptance_commit_ack) (mode='commit')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 245, in test_real_sql_faults_and_exact_lost_acceptance_commit_ack
+    self.assertEqual(caught.exception.sqlstate,code)
+AssertionError: '42702' != 'PX974'
+- 42702
++ PX974
+
+
+======================================================================
+FAIL: test_ordinary_sql_structural_guards_and_null_negatives (inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives) (extra_same_birth_member='run')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 318, in test_ordinary_sql_structural_guards_and_null_negatives
+    self.assertEqual(caught.exception.diag.message_primary,message)
+AssertionError: 'column reference "reports" is ambiguous' != 'Result run reverse membership differs'
+- column reference "reports" is ambiguous
++ Result run reverse membership differs
+
+
+======================================================================
+FAIL: test_ordinary_sql_structural_guards_and_null_negatives (inference_stage_acceptance_contracts.AcceptanceContracts.test_ordinary_sql_structural_guards_and_null_negatives) (extra_same_birth_member='event')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-stage-acceptance-2026-09-20/tests/test_acceptance_v2.py", line 318, in test_ordinary_sql_structural_guards_and_null_negatives
+    self.assertEqual(caught.exception.diag.message_primary,message)
+AssertionError: 'column reference "reports" is ambiguous' != 'Result event reverse membership differs'
+- column reference "reports" is ambiguous
++ Result event reverse membership differs
+
+
+----------------------------------------------------------------------
+Ran 17 tests in 68.910s
+
+FAILED (failures=4, errors=19)

@@ -1,0 +1,208 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate01/worker.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/candidate02/worker.py
+@@ -843,6 +843,27 @@
+ RATIFIED_PER_BEAT = 10
+ 
+ 
++# Trusted SQL fragment shared by queue eligibility and the owned input read.
++# The outer subject is c. No staging payload or quarantine content is read.
++_RATIFICATION_UNPUBLISHED_SQL = """
++EXISTS (
++    SELECT 1 FROM spine.event_staging s
++    WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id
++      AND s.literal = ANY(%(ratification_literals)s)
++      AND (NOT s.folded OR NOT EXISTS (
++          SELECT 1 FROM spine.event_staging_outcomes o
++          JOIN spine.events published
++            ON published.tenant_id = o.tenant_id
++           AND published.event_id = o.event_id
++           AND published.fold_staging_id = o.staging_id
++          WHERE o.tenant_id = s.tenant_id AND o.staging_id = s.staging_id
++            AND published.card_id = s.card_id
++            AND published.literal = s.literal
++      ))
++)
++"""
++
++
+ def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:
+     """The claims a named human ratified, read back OFF THE CHAIN.
+ 
+@@ -877,14 +898,40 @@
+     hand routing a claim a human has since disowned. It has no performer
+     today; the day one is wired, that act owes a fresh ratification.
+     """
++    # One statement observes both publication uncertainty and the newest
++    # folded claim. Permitted deletion of raw staging remains a completeness
++    # limit; no absence here is a claim about lost historical intent.
+     with conn.cursor() as cur:
+         cur.execute(
+-            "SELECT payload FROM spine.events WHERE tenant_id = %s "
+-            "AND card_id = %s AND literal = ANY(%s) "
+-            "ORDER BY seq DESC LIMIT 1",
+-            (tenant_id, card_id, list(RATIFICATION_LITERALS)))
++            f"""
++            WITH subject AS (
++                SELECT %(tenant_id)s::uuid AS tenant_id,
++                       %(card_id)s::uuid AS card_id
++            ), visibility AS (
++                SELECT c.*, {_RATIFICATION_UNPUBLISHED_SQL} AS deferred
++                FROM subject c
++            )
++            SELECT v.deferred, e.event_id, e.seq, e.literal, e.payload
++            FROM visibility v
++            LEFT JOIN LATERAL (
++                SELECT event_id, seq, literal, payload FROM spine.events
++                WHERE tenant_id = v.tenant_id AND card_id = v.card_id
++                  AND literal = ANY(%(ratification_literals)s)
++                  AND NOT v.deferred
++                ORDER BY seq DESC LIMIT 1
++            ) e ON true
++            """,
++            {"tenant_id": tenant_id, "card_id": card_id,
++             "ratification_literals": list(RATIFICATION_LITERALS)})
+         row = cur.fetchone()
+-    return row[0] if row else None
++    if row[0]:
++        return {"deferred": True, "ratification": None, "claims": None}
++    if row[1] is None:
++        return None
++    return {"deferred": False,
++            "ratification": {"event_id": str(row[1]), "seq": int(row[2]),
++                             "literal": row[3]},
++            "claims": row[4]}
+ 
+ 
+ def _route_ratified_owned(conn, *, draft_dsn: str, tenant_id: str,
+@@ -906,10 +953,13 @@
+         with tenant_transaction(work, tenant_id=tenant_id):
+             # Acquire before reading claims or any graph/card/parent lock.
+             enter_security_admission(work, tenant_id=tenant_id)
+-            claims = _ratified_claims(work, tenant_id=tenant_id,
+-                                      card_id=card_id)
+-            if claims is None:  # no folded ratification at this owned read
+-                return {"routed": 0, "drafted": 0}
++            selected = _ratified_claims(work, tenant_id=tenant_id,
++                                        card_id=card_id)
++            if selected is None:  # no folded ratification at this owned read
++                return {"routed": 0, "drafted": 0, "deferred": 0}
++            if selected["deferred"]:
++                return {"routed": 0, "drafted": 0, "deferred": 1}
++            claims = selected["claims"]
+             outcome = route_card(
+                 work, tenant_id=tenant_id, card_id=card_id,
+                 issue_class=claims["issue_class"],
+@@ -935,7 +985,8 @@
+                 # phrase — `crucible/check_cites.py`'s own lesson, "a
+                 # bare line number carries nothing to recover from",
+                 # applied to a source-side cite nothing gates.
+-                return {"routed": 1, "drafted": 0}
++                return {"routed": 1, "drafted": 0, "deferred": 0,
++                        "ratification": selected["ratification"]}
+             # The class the human ratified must reach the notice — the same
+             # seam `_understand` drops a card's work on if it forgets it
+             # (`safety_adjacent` is what overrides a ROUTINE opt-out to
+@@ -947,7 +998,8 @@
+                 owner_ref=outcome.owner_ref, now=now,
+                 urgency=claims["urgency"],
+                 safety_adjacent=bool(claims.get("safety_adjacent")))
+-            return {"routed": 1, "drafted": int(out["notice_id"] is not None)}
++            return {"routed": 1, "drafted": int(out["notice_id"] is not None),
++                    "deferred": 0, "ratification": selected["ratification"]}
+ 
+ 
+ def _route_ratified(conn, *, tenant_id: str, window_at, now,
+@@ -981,41 +1033,37 @@
+     draft_dsn = _require_draft_database(draft_dsn)
+     with conn.cursor() as cur:
+         cur.execute(
+-            # **ONLY CARDS THAT CARRY A RATIFICATION ENTER THE WINDOW.**
+-            # The first cut selected every `triaged` card and counted the
+-            # rest `unclaimed` — leaving them to occupy the ten slots
+-            # FOREVER, because nothing in this organ moves them: ten
+-            # unratified cards and no ratified card is ever routed again.
+-            # Organ 1 has no such shape (`_understand` always moves a card
+-            # off `received`), and a door caught the difference. The
+-            # EXISTS is what makes this window self-clearing.
+-            # BOTH ratification words, from the one asked constant the
+-            # writer seals with (`triage/ratify.py`): "does this card
+-            # carry a ratification" must mean the same thing in all three
+-            # places that ask it, or a supersession would answer one and
+-            # not the next.
+-            "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id = %s "
+-            "AND c.base = 'triaged' AND EXISTS (SELECT 1 FROM spine.events e "
+-            "WHERE e.tenant_id = c.tenant_id AND e.card_id = c.card_id "
+-            "AND e.literal = ANY(%s)) "
+-            # OLDEST FIRST, by the card's own clock. `card_id` is a random
+-            # uuid, so ordering by it is arbitrary rather than fair —
+-            # and fairness here is a person waiting longest.
+-            "ORDER BY c.created_at LIMIT %s",
+-            (tenant_id, list(RATIFICATION_LITERALS), RATIFIED_PER_BEAT))
+-        cards = [str(r[0]) for r in cur.fetchall()]
+-        # COUNTED, NEVER WORKED: a `triaged` card with no ratification is
+-        # the machine path's own momentary state, or one whose routing
+-        # raised. Reported so a standing backlog is visible in the beat log
+-        # instead of silent — and never guessed at.
+-        cur.execute(
+-            "SELECT count(*) FROM spine.cards c WHERE c.tenant_id = %s "
+-            "AND c.base = 'triaged' AND NOT EXISTS (SELECT 1 FROM "
+-            "spine.events e WHERE e.tenant_id = c.tenant_id "
+-            "AND e.card_id = c.card_id AND e.literal = ANY(%s))",
+-            (tenant_id, list(RATIFICATION_LITERALS)))
+-        unclaimed = int(cur.fetchone()[0])
+-    routed = drafted = 0
++            f"""
++            WITH candidates AS MATERIALIZED (
++                SELECT c.card_id, c.created_at,
++                    EXISTS (
++                        SELECT 1 FROM spine.events e
++                        WHERE e.tenant_id = c.tenant_id
++                          AND e.card_id = c.card_id
++                          AND e.literal = ANY(%(ratification_literals)s)
++                    ) AS has_claim,
++                    {_RATIFICATION_UNPUBLISHED_SQL} AS deferred
++                FROM spine.cards c
++                WHERE c.tenant_id = %(tenant_id)s AND c.base = 'triaged'
++            ), ready AS (
++                SELECT card_id, created_at FROM candidates
++                WHERE has_claim AND NOT deferred
++                ORDER BY created_at, card_id LIMIT %(limit)s
++            )
++            SELECT ARRAY(SELECT card_id FROM ready ORDER BY created_at, card_id),
++                (SELECT count(*) FROM candidates WHERE NOT has_claim),
++                (SELECT count(*) FROM candidates WHERE has_claim AND deferred)
++            """,
++            {"tenant_id": tenant_id,
++             "ratification_literals": list(RATIFICATION_LITERALS),
++             "limit": RATIFIED_PER_BEAT})
++        rows, unclaimed, deferred_at_queue = cur.fetchone()
++        cards = [str(card_id) for card_id in rows]
++    # Pending/uncertain cards cannot consume the ready window. First-only
++    # pending cards remain unclaimed, as before. A later source change can
++    # still defer a selected card; that observation is a separate count.
++    routed = drafted = deferred_during_route = 0
++    ratifications: list[dict] = []
+     failures: list[dict] = []
+     for card_id in cards:
+         try:
+@@ -1025,12 +1073,18 @@
+             # These counts follow the owner commit and connection cleanup.
+             routed += result["routed"]
+             drafted += result["drafted"]
++            deferred_during_route += result["deferred"]
++            if result["routed"]:
++                ratifications.append({"card_id": card_id,
++                                      **result["ratification"]})
+         except Exception as exc:  # noqa: BLE001 — one card, never the campus
+             # IDS AND COUNTS IN A LOG, NEVER THE PEOPLE (C3-4).
+             failures.append({"card_id": card_id,
+                              "error": f"{type(exc).__name__}: {exc}"})
+-    return {"routed": routed, "drafted": drafted, "unclaimed": unclaimed,
+-            "failures": failures}
++    return {"routed": routed, "drafted": drafted, "unclaimed": int(unclaimed),
++            "deferred_at_queue": int(deferred_at_queue),
++            "deferred_during_route": deferred_during_route,
++            "ratifications": ratifications, "failures": failures}
+ 
+ 
+ # ── organ 5: the chain ───────────────────────────────────────────────────

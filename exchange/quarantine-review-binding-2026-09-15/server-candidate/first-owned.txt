@@ -1,0 +1,71 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; image=sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a; worker4310; baseline=False; selected=37
+test_actual_cookie_expiry_after_each_wait_rolls_back_all_work (packages.spine.tests.test_quarantine_review.QuarantineReview.test_actual_cookie_expiry_after_each_wait_rolls_back_all_work) ... ok
+test_admitted_result_is_exact_and_private_receipt_is_not_returned (packages.spine.tests.test_quarantine_review.QuarantineReview.test_admitted_result_is_exact_and_private_receipt_is_not_returned) ... ok
+test_direct_default_result_and_non_autocommit_contract_survive (packages.spine.tests.test_quarantine_review.QuarantineReview.test_direct_default_result_and_non_autocommit_contract_survive) ... ok
+test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes (packages.spine.tests.test_quarantine_review.QuarantineReview.test_hidden_public_policy_and_raw_reason_changes_refuse_without_writes) ... ok
+test_malformed_producer_and_receipt_outputs_roll_back (packages.spine.tests.test_quarantine_review.QuarantineReview.test_malformed_producer_and_receipt_outputs_roll_back) ... ok
+test_overflow_is_verified_without_inventing_reversal_event (packages.spine.tests.test_quarantine_review.QuarantineReview.test_overflow_is_verified_without_inventing_reversal_event) ... ok
+test_paged_and_unrelated_row_changes_do_not_invalidate (packages.spine.tests.test_quarantine_review.QuarantineReview.test_paged_and_unrelated_row_changes_do_not_invalidate) ... ok
+test_post_channel_expiry_restores_opportunistically_drained_queue (packages.spine.tests.test_quarantine_review.QuarantineReview.test_post_channel_expiry_restores_opportunistically_drained_queue) ... ok
+test_prepare_is_side_effect_free_and_exact_private_binding (packages.spine.tests.test_quarantine_review.QuarantineReview.test_prepare_is_side_effect_free_and_exact_private_binding) ... ok
+test_reason_only_final_has_no_http_bypass (packages.spine.tests.test_quarantine_review.QuarantineReview.test_reason_only_final_has_no_http_bypass) ... ok
+test_two_finals_for_one_row_have_one_result_and_one_refusal (packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_finals_for_one_row_have_one_result_and_one_refusal) ... ok
+test_two_quarantines_share_channel_without_a_lock_cycle (packages.spine.tests.test_quarantine_review.QuarantineReview.test_two_quarantines_share_channel_without_a_lock_cycle) ... ok
+test_a_BLANK_reason_refuses_422_and_the_row_STAYS_ON_THE_SURFACE (packages.spine.tests.test_console_quarantine.Quarantine.test_a_BLANK_reason_refuses_422_and_the_row_STAYS_ON_THE_SURFACE)
+A whitespace-only reason is the same false record one space over ... ok
+test_a_CROSS_TENANT_row_is_the_FLAT_404_and_the_RIVAL_row_STANDS (packages.spine.tests.test_console_quarantine.Quarantine.test_a_CROSS_TENANT_row_is_the_FLAT_404_and_the_RIVAL_row_STANDS)
+A witnessed seat at one campus must not learn that another campus ... ok
+test_a_DESTROYED_report_is_SEEN_and_a_NAMED_HUMAN_LANDS_it (packages.spine.tests.test_console_quarantine.Quarantine.test_a_DESTROYED_report_is_SEEN_and_a_NAMED_HUMAN_LANDS_it)
+**THE WHOLE ARC, END TO END.** A member's emergency report is ... ok
+test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK (packages.spine.tests.test_console_quarantine.Quarantine.test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK)
+**THE TRANSACTION BOUNDARY, WITNESSED WHERE IT CAN ACTUALLY BE ... ok
+test_a_FOLD_shaped_row_is_VISIBLE_and_REFUSES_re_admission (packages.spine.tests.test_console_quarantine.Quarantine.test_a_FOLD_shaped_row_is_VISIBLE_and_REFUSES_re_admission)
+`store/fold.py` quarantines an UNFOLDABLE STAGED EVENT — a ... ok
+test_a_REFUSED_re_entry_leaves_NO_SEAL_IN_THE_CHAIN (packages.spine.tests.test_console_quarantine.Quarantine.test_a_REFUSED_re_entry_leaves_NO_SEAL_IN_THE_CHAIN)
+A payload the arrival path refuses reaches no seal at all: the ... ok
+test_a_SECOND_readmit_REFUSES_409_and_NAMES_THE_FIRST_HUMAN (packages.spine.tests.test_console_quarantine.Quarantine.test_a_SECOND_readmit_REFUSES_409_and_NAMES_THE_FIRST_HUMAN)
+**ONE ROW, ONE RE-ADMISSION.** A second attempt would mint a ... ok
+test_a_SECOND_readmit_SEALS_NOTHING (packages.spine.tests.test_console_quarantine.Quarantine.test_a_SECOND_readmit_SEALS_NOTHING)
+The CAS refuses the second attempt, so the seal is written ONCE — ... ok
+test_a_SIGNED_IN_seat_SEES_the_dead_letter (packages.spine.tests.test_console_quarantine.Quarantine.test_a_SIGNED_IN_seat_SEES_the_dead_letter)
+THE POSITIVE CONTROL, and it is load-bearing: a route that refused ... ok
+test_a_body_that_NAMES_AN_OPERATOR_is_REFUSED_not_reinterpreted (packages.spine.tests.test_console_quarantine.Quarantine.test_a_body_that_NAMES_AN_OPERATOR_is_REFUSED_not_reinterpreted)
+`extra="forbid"` → 422, never a silent re-attribution: on the act ... ok
+test_a_payload_the_ARRIVAL_PATH_REFUSES_LEAVES_THE_ROW_OPEN (packages.spine.tests.test_console_quarantine.Quarantine.test_a_payload_the_ARRIVAL_PATH_REFUSES_LEAVES_THE_ROW_OPEN)
+**THE ONE THING WORSE THAN A DESTROYED REPORT IS A DESTROYED ... ok
+test_an_OVERFLOWED_re_entry_SEALS_NOTHING_and_the_LIMIT_IS_DECLARED (packages.spine.tests.test_console_quarantine.Quarantine.test_an_OVERFLOWED_re_entry_SEALS_NOTHING_and_the_LIMIT_IS_DECLARED)
+**THE ONE BRANCH C5-7 DOES NOT REACH, PINNED AS A LIMIT RATHER ... ok
+test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY (packages.spine.tests.test_console_quarantine.Quarantine.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY)
+The table is FORCE-RLS. With `app.tenant_id` unset, a role that ... ok
+test_received_at_is_NOT_BACKDATED_and_the_REPORTERS_time_survives (packages.spine.tests.test_console_quarantine.Quarantine.test_received_at_is_NOT_BACKDATED_and_the_REPORTERS_time_survives)
+**0010's OWN LAW, DRIVEN THROUGH THE RE-ENTRY.** `intake.py`: ... ok
+test_spine_console_reader_is_DENIED_on_the_quarantine_table (packages.spine.tests.test_console_quarantine.Quarantine.test_spine_console_reader_is_DENIED_on_the_quarantine_table)
+WHY this read runs as the connected role with its tenant predicate ... ok
+test_the_CAP_still_BINDS_on_re_entry_and_the_word_is_OVERFLOWED (packages.spine.tests.test_console_quarantine.Quarantine.test_the_CAP_still_BINDS_on_re_entry_and_the_word_is_OVERFLOWED)
+**A RE-ADMITTED REPORT DOES NOT JUMP THE QUEUE** (C4-3: *"re-entry ... ok
+test_the_LEXICON_decides_AGAIN_and_FLOORS_the_lane_UPWARD (packages.spine.tests.test_console_quarantine.Quarantine.test_the_LEXICON_decides_AGAIN_and_FLOORS_the_lane_UPWARD)
+A row queued under an older lexicon carries an older lane. On ... ok
+test_the_MINTED_WORD_exists_and_carries_HIS_RULING (packages.spine.tests.test_console_quarantine.Quarantine.test_the_MINTED_WORD_exists_and_carries_HIS_RULING)
+The word is in the closed vocabulary, in its own namespace, and ... ok
+test_the_READ_serves_NO_person_data_though_the_PAYLOAD_holds_it (packages.spine.tests.test_console_quarantine.Quarantine.test_the_READ_serves_NO_person_data_though_the_PAYLOAD_holds_it)
+**THE DECLARED DECISION, HELD BY A TEST.** The quarantine payload ... ok
+test_the_REPORTERS_OWN_provenance_time_is_NEVER_OVERWRITTEN (packages.spine.tests.test_console_quarantine.Quarantine.test_the_REPORTERS_OWN_provenance_time_is_NEVER_OVERWRITTEN)
+Where the channel gave a `time` of its own, §5.0 says it IS the ... ok
+test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER (packages.spine.tests.test_console_quarantine.Quarantine.test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER)
+**THE WITNESS C5-7 EXISTS FOR.** A named human puts a destroyed ... ok
+test_the_ROUTES_REFUSE_without_a_session_and_NAME_NOTHING (packages.spine.tests.test_console_quarantine.Quarantine.test_the_ROUTES_REFUSE_without_a_session_and_NAME_NOTHING)
+**C4-3: *"behind require_operator"*.** Both the read and the act. ... ok
+test_the_SCHEMA_refuses_a_RECONCILE_with_NO_HUMAN_behind_it (packages.spine.tests.test_console_quarantine.Quarantine.test_the_SCHEMA_refuses_a_RECONCILE_with_NO_HUMAN_behind_it)
+0101's `staging_quarantine_reconciled_together`. The Python ... ok
+test_the_act_REFUSES_a_CALLER_OWNED_TRANSACTION (packages.spine.tests.test_console_quarantine.Quarantine.test_the_act_REFUSES_a_CALLER_OWNED_TRANSACTION)
+ARC-β door P2-1's law, taken from `resolve_restore_reach_task`: ... ok
+test_the_read_is_NEWEST_FIRST_and_an_EMPTY_read_is_NOT_a_miss (packages.spine.tests.test_console_quarantine.Quarantine.test_the_read_is_NEWEST_FIRST_and_an_EMPTY_read_is_NOT_a_miss)
+Newest first (the founder's own word), because this queue's ... ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 39.132s
+
+OK
+Owned worker4310 absent after label-checked cleanup with volumes.

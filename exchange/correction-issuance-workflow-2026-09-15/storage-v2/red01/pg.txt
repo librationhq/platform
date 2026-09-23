@@ -1,0 +1,41 @@
+test_bulk_insert_rolls_back_earlier_unowned_row_after_ownership_wait (packages.spine.tests.test_correction_operations.CorrectionOperations.test_bulk_insert_rolls_back_earlier_unowned_row_after_ownership_wait) ... {"mode": "bulk", "owner_rollback": false, "accepted": true, "outcome_before_fold": {"status": "pending"}, "fold": {"sealed": 2, "quarantined": 0}, "outcome": {"status": "sealed", "event_id": "ec2ac744-99eb-4e1a-85b0-03b1e10374df"}, "sealed_reason": "A different fictional reason introduced during cleanup.", "retained_staging_id": "9675852e-6968-462c-be78-06f1637f4676"}
+FAIL
+test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait (packages.spine.tests.test_correction_operations.CorrectionOperations.test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait) ... {"mode": "update", "owner_rollback": false, "accepted": true, "outcome_before_fold": {"status": "pending"}, "fold": {"sealed": 1, "quarantined": 0}, "outcome": {"status": "sealed", "event_id": "0df632e7-0a19-400a-b5d5-d0253ac09f7f"}, "sealed_reason": "A different fictional reason introduced during cleanup.", "retained_staging_id": "928f0031-a6a1-4b50-8d66-d7bdf0314f83"}
+FAIL
+test_insert_cannot_reuse_deleted_pending_id_after_commit_wait (packages.spine.tests.test_correction_operations.CorrectionOperations.test_insert_cannot_reuse_deleted_pending_id_after_commit_wait) ... {"mode": "insert", "owner_rollback": false, "accepted": true, "outcome_before_fold": {"status": "pending"}, "fold": {"sealed": 1, "quarantined": 0}, "outcome": {"status": "sealed", "event_id": "c6749cba-e652-42f0-812d-fa8e4c1477f7"}, "sealed_reason": "A different fictional reason introduced during cleanup.", "retained_staging_id": "d9e1fb35-10ef-4c06-a231-52f551ac724f"}
+FAIL
+
+======================================================================
+FAIL: test_bulk_insert_rolls_back_earlier_unowned_row_after_ownership_wait (packages.spine.tests.test_correction_operations.CorrectionOperations.test_bulk_insert_rolls_back_earlier_unowned_row_after_ownership_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-v2/files/packages/spine/tests/test_correction_operations.py", line 350, in test_bulk_insert_rolls_back_earlier_unowned_row_after_ownership_wait
+    self.ownership_commit_race('bulk')
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-v2/files/packages/spine/tests/test_correction_operations.py", line 325, in ownership_commit_race
+    self.assertFalse(result['accepted'],'The identity must not be reusable after a real ownership/key wait')
+AssertionError: True is not false : The identity must not be reusable after a real ownership/key wait
+
+======================================================================
+FAIL: test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait (packages.spine.tests.test_correction_operations.CorrectionOperations.test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-v2/files/packages/spine/tests/test_correction_operations.py", line 347, in test_identity_update_cannot_reuse_deleted_pending_id_after_commit_wait
+    self.ownership_commit_race('update')
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-v2/files/packages/spine/tests/test_correction_operations.py", line 325, in ownership_commit_race
+    self.assertFalse(result['accepted'],'The identity must not be reusable after a real ownership/key wait')
+AssertionError: True is not false : The identity must not be reusable after a real ownership/key wait
+
+======================================================================
+FAIL: test_insert_cannot_reuse_deleted_pending_id_after_commit_wait (packages.spine.tests.test_correction_operations.CorrectionOperations.test_insert_cannot_reuse_deleted_pending_id_after_commit_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-v2/files/packages/spine/tests/test_correction_operations.py", line 344, in test_insert_cannot_reuse_deleted_pending_id_after_commit_wait
+    self.ownership_commit_race('insert')
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/correction-issuance-workflow-2026-09-15/storage-v2/files/packages/spine/tests/test_correction_operations.py", line 325, in ownership_commit_race
+    self.assertFalse(result['accepted'],'The identity must not be reusable after a real ownership/key wait')
+AssertionError: True is not false : The identity must not be reusable after a real ownership/key wait
+
+----------------------------------------------------------------------
+Ran 3 tests in 15.977s
+
+FAILED (failures=3)

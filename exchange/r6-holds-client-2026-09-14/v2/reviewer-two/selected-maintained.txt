@@ -1,0 +1,67 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-holds-client-2026-09-14/v2/reviewer-two/candidate/web
+
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review obligation discharge control without a timer 123ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review notice ending control without a timer 41ms
+ ✓ src/console/HoldsReview.test.tsx > three Holds untimed consumers > offers a separate native Review escalation resolution control without a timer 22ms
+ ✓ src/console/HoldsRemovalProbe.test.tsx > successful target removal restores focus after removing the owned review 191ms
+ ✓ src/console/HoldsRemovalProbe.test.tsx > successful target removal preserves an outside draft 60ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge pending separates retained review facts from returned records 198ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge unknown separates retained review facts from returned records 61ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > audience_discharge sends raw review then separate exact final once and displays actual receipt 72ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > notice_resolve sends raw review then separate exact final once and displays actual receipt 47ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge refused separates retained review facts from returned records 45ms
+ ✓ src/console/HoldsRecovery.test.tsx > audience_discharge completed separates retained review facts from returned records 47ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve pending separates retained review facts from returned records 41ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > stale_resolve sends raw review then separate exact final once and displays actual receipt 44ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > Back to edit and Cancel review preserve the raw draft and move no final request 52ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > cancels a pending review without accepting its late snapshot or stealing fresh focus 23ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve unknown separates retained review facts from returned records 41ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve refused separates retained review facts from returned records 40ms
+ ✓ src/console/HoldsRecovery.test.tsx > notice_resolve completed separates retained review facts from returned records 42ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > invalidates a reviewed target on a successful read that removes it 46ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps pending then unknown after a sibling succeeds and rereads away the first target 73ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve pending separates retained review facts from returned records 36ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve unknown separates retained review facts from returned records 37ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve refused separates retained review facts from returned records 35ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > unknown survives failed reads and empty reads without interpreting removal as success 48ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps malformed200 unknown and locked 39ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps wrong200 unknown and locked 39ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale_resolve completed separates retained review facts from returned records 38ms
+ ✓ src/console/HoldsRecovery.test.tsx > stale final409 requires explicit reread, preserves raw draft and never automatically submits 83ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps html409 unknown and locked 39ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps empty422 unknown and locked 38ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > keeps unlisted403 unknown and locked 38ms
+ ✓ src/console/HoldsRecovery.test.tsx > changed prepared task membership gives a usable reload path instead of repeating a stale proposal 51ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a witnessed refusal permits only a newly prepared review and keeps the unfinished reason 61ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing operator_id clears cached context and ignores the old preparation 19ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing tenant_id clears cached context and ignores the old preparation 19ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing handle clears cached context and ignores the old preparation 18ms
+ ✓ src/console/HoldsRecovery.test.tsx > failed explicit recovery retains another unknown latch and the unfinished raw draft 86ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized prepare404 offers an explicit reload without automatically repeating the action 22ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized final404 offers an explicit reload without automatically repeating the action 36ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized prepare409 offers an explicit reload without automatically repeating the action 21ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing display_name clears cached context and ignores the old preparation 18ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > changing seat clears cached context and ignores the old preparation 18ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old completed cannot revoke current identity, overwrite a draft or steal focus 31ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old refused cannot revoke current identity, overwrite a draft or steal focus 32ms
+ ✓ src/console/HoldsRecovery.test.tsx > recognized final409 offers an explicit reload without automatically repeating the action 38ms
+ ✓ src/console/HoldsRecovery.test.tsx > reason and stripped actor projections are labelled proposed before recording and after an unknown result 34ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > late old unauthorized cannot revoke current identity, overwrite a draft or steal focus 29ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > A→B→A retains a same-campus unknown target latch and redacts the old review 37ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a generation change with the same actor ignores the old read and requires a fresh empty draft 6ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a stale card A callback cannot overwrite card B or its focus 5ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current read 401 revokes before decoding its delayed body 3ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current review 401 revokes before decoding its delayed body 10ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > current final 401 revokes before decoding its delayed body 21ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > null or partial identities start no guarded read and expose no rows 1ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > failed sibling reread preserves another unfinished reason and recovers only its removed focus 29ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > a late success updates its own retained status without stealing an unrelated field focus 26ms
+ ✓ src/console/HoldsReview.test.tsx > Holds retained attempts and origin ownership > unavailable notice content remains reviewable and shows the queued and in-progress limits 25ms
+ ✓ src/console/HoldsReview.test.tsx > renders the actual current and resulting stored card hold alongside the named task 25ms
+
+ Test Files  3 passed (3)
+      Tests  58 passed (58)
+   Start at  00:59:45
+   Duration  2.10s (transform 310ms, setup 0ms, import 638ms, tests 2.51s, environment 1.66s)
+

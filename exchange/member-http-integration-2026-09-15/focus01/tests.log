@@ -1,0 +1,52 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-http-integration-2026-09-15/focus01/web
+
+stdout | src/MemberHttp.test.tsx > confirmed unverified context reaches a real receipt with no contact principal
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"report","label":"unverified","request_id":"c65d7199-a5ba-47a5-aaf7-66e1958e177d","scope":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda/unverified","cookie_present":false,"reporter_ref":null,"status":200,"receipt_id":"501a8c36-4db7-4e18-b45c-9b3d3cb59dec"}
+
+stdout | src/MemberHttp.test.tsx > member receipt uses the cookie; UI logout clears text and durably revokes the copied bearer
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"login","label":"member-logout","identity":{"tenant_id":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda","member_id":"e6303e8e-0985-4c41-9adf-44d2c2eecea9","session_id":"1da1b357-b232-474a-9298-330111682dfc","display_name":"Fictional Alpha"}}
+
+stdout | src/MemberHttp.test.tsx > member receipt uses the cookie; UI logout clears text and durably revokes the copied bearer
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"report","label":"member-logout","request_id":"68f682fa-cb00-4ac0-82f6-81388ebb4cac","scope":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda/1da1b357-b232-474a-9298-330111682dfc","cookie_present":true,"reporter_ref":null,"status":200,"receipt_id":"ad221a9a-9f8d-4803-a9ec-933bbbc9611b"}
+
+stdout | src/MemberHttp.test.tsx > member receipt uses the cookie; UI logout clears text and durably revokes the copied bearer
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"logout","label":"member-logout","session_id":"1da1b357-b232-474a-9298-330111682dfc"}
+
+stdout | src/MemberHttp.test.tsx > member receipt uses the cookie; UI logout clears text and durably revokes the copied bearer
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"report","label":"member-logout","request_id":"68f682fa-cb00-4ac0-82f6-81388ebb4cac","scope":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda/1da1b357-b232-474a-9298-330111682dfc","cookie_present":true,"reporter_ref":null,"status":401,"receipt_id":null}
+
+ ✓ src/MemberHttp.test.tsx > confirmed unverified context reaches a real receipt with no contact principal 271ms
+ ✓ src/MemberHttp.test.tsx > member receipt uses the cookie; UI logout clears text and durably revokes the copied bearer 753ms
+stdout | src/MemberHttp.test.tsx > a switched member and a new session cannot expose old state or reuse earlier intent
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"login","label":"session-switch","identity":{"tenant_id":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda","member_id":"e6303e8e-0985-4c41-9adf-44d2c2eecea9","session_id":"822c76bd-88a0-4b2d-b81a-7995a43a1c3e","display_name":"Fictional Alpha"}}
+
+stdout | src/MemberHttp.test.tsx > a switched member and a new session cannot expose old state or reuse earlier intent
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"report","label":"session-switch","request_id":"87edbc54-6f2d-4bee-a7af-b626619dcefe","scope":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda/822c76bd-88a0-4b2d-b81a-7995a43a1c3e","cookie_present":true,"reporter_ref":null,"status":200,"receipt_id":"4628cba4-460a-486d-a0fb-98dcc44415d9"}
+
+stdout | src/MemberHttp.test.tsx > a switched member and a new session cannot expose old state or reuse earlier intent
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"login","label":"session-switch","identity":{"tenant_id":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda","member_id":"84f4c635-3d04-4827-8cc0-5700e5535202","session_id":"6e74b75a-48e2-4df1-a468-d478071a1b81","display_name":"Fictional Beta"}}
+
+stdout | src/MemberHttp.test.tsx > a switched member and a new session cannot expose old state or reuse earlier intent
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"report","label":"session-switch","request_id":"87edbc54-6f2d-4bee-a7af-b626619dcefe","scope":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda/6e74b75a-48e2-4df1-a468-d478071a1b81","cookie_present":true,"reporter_ref":null,"status":409,"receipt_id":null}
+
+stdout | src/MemberHttp.test.tsx > a switched member and a new session cannot expose old state or reuse earlier intent
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"report","label":"session-switch","request_id":"5f551de2-17f9-450c-9b05-1033a4a11da7","scope":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda/6e74b75a-48e2-4df1-a468-d478071a1b81","cookie_present":true,"reporter_ref":null,"status":200,"receipt_id":"9ce20e3f-7bfb-4492-8785-33ec4d43077e"}
+
+stdout | src/MemberHttp.test.tsx > a switched member and a new session cannot expose old state or reuse earlier intent
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"login","label":"session-switch","identity":{"tenant_id":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda","member_id":"84f4c635-3d04-4827-8cc0-5700e5535202","session_id":"b0983fc6-6980-4e07-a034-70f06210b6a5","display_name":"Fictional Beta"}}
+
+stdout | src/MemberHttp.test.tsx > a switched member and a new session cannot expose old state or reuse earlier intent
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"report","label":"session-switch","request_id":"a1cd58e1-fbd5-4dce-af80-6c10b17292ee","scope":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda/6e74b75a-48e2-4df1-a468-d478071a1b81","cookie_present":true,"reporter_ref":null,"status":409,"receipt_id":null}
+
+stdout | src/MemberHttp.test.tsx > a switched member and a new session cannot expose old state or reuse earlier intent
+MEMBER_HTTP_OBSERVATION {"run_id":"4eccc2ae-a29e-42ba-86e1-2d6d14b839f8","kind":"report","label":"session-switch","request_id":"5f551de2-17f9-450c-9b05-1033a4a11da7","scope":"63af3f37-e7a0-498d-ba8d-f6b2dde23dda/b0983fc6-6980-4e07-a034-70f06210b6a5","cookie_present":true,"reporter_ref":null,"status":409,"receipt_id":null}
+
+ ✓ src/MemberHttp.test.tsx > a switched member and a new session cannot expose old state or reuse earlier intent 1554ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  19:04:53
+   Duration  3.52s (transform 50ms, setup 0ms, import 167ms, tests 2.59s, environment 666ms)
+
+JSON report written to /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-http-integration-2026-09-15/focus01/vitest.json

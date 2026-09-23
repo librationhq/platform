@@ -1,0 +1,16 @@
+{
+  "scope": "Independent nonauthor approval of bounded four-target Freeze tenant-unit delta, no whole-parent/enactment/landing",
+  "files": {
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/REPORT.md": "6574652f96348227b30527a011b7ee757ff75120dc1564b554a2cb1744232cee",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/source_check.py": "3d2facff5d9e27275527a5b37c21a4fe5540ecc2292a5c9e9a3659719f91872f",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/source-check.json": "c677232ab4deca59c4fb05c42065f6d2b83a1864ae509119a10a2f3cc1b6138d",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/reconstruction.txt": "50771f731620c5c8d7f94dfe8f9668cbb0114b383846f5b206171923240d1281",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/integrity.txt": "7e89dbbe6112173c4628524d2b4711dac0efda8f82e8b7046ee732fbad2fabf5",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/probes.py": "d51679c97aabddf89c7d458cfba3394c4daf477bdf8f204acd28cbef14abb86f",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/run_env.py": "2821d1e34d060ff1839ebc30495b1d0303a2ad25fe8559ae2767d5fee9e66d09",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/run.py": "fbcc57f10be8ea4373c601ebe190c90ca84874e68fe94573b06a86f17b135298",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/pg01/inputs.json": "82eb960c3a62c5b06c6402190c8ebb4846d2f48b365b6e759a190c9707e8ffe9",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/pg01/tests.txt": "aa6b0887e806ca0f4470b461d347c881094081f36b58b541537bb03276e9d9ff",
+    "exchange/freeze-tenant-unit-2026-09-15/reviewer-one/pg01/results.json": "68cf98f7e27a4e4599edb08ac3d148e98b3350f4fd4573171775d9ffee821a11"
+  }
+}

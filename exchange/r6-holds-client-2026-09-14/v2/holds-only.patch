@@ -1,0 +1,332 @@
+--- a/web/src/console/Holds.tsx
++++ b/web/src/console/Holds.tsx
+@@ -230,18 +230,18 @@
+     {card!==null && <Field label="Card reference"><span className="mono">{card}</span></Field>}
+     {r.act==='audience_discharge' && <>
+       <Field label="Audience slot">{r.target.audience.audience_idx}</Field>
+-      <Field label="Current obligation status">{r.target.audience.status}</Field>
+-      <Field label="Resulting obligation status">{r.proposal.audience_status}</Field>
++      <Field label="Reviewed obligation status">{r.target.audience.status}</Field>
++      <Field label="Proposed obligation status">{r.proposal.audience_status}</Field>
+       <Field label="In-flight notices on this slot">{r.target.in_flight.length}</Field>
+     </>}
+     {r.act==='notice_resolve' && <>
+       <Field label="Notice reference"><span className="mono">{r.target.notice.notice_id}</span></Field>
+       <Field label="Audience slot">{r.target.notice.audience_idx}</Field>
+-      <Field label="Current notice state">{r.target.notice.state}</Field>
+-      <Field label="Resulting notice state">{r.proposal.notice_state}</Field>
+-      <Field label="Current audience status">{r.target.audience.status}</Field>
+-      <Field label="Resulting audience status">{r.proposal.audience_status}</Field>
+-      <Field label="Queued deliveries to withdraw">{r.target.queued_rows_to_withdraw}</Field>
++      <Field label="Reviewed notice state">{r.target.notice.state}</Field>
++      <Field label="Proposed notice state">{r.proposal.notice_state}</Field>
++      <Field label="Reviewed audience status">{r.target.audience.status}</Field>
++      <Field label="Proposed audience status">{r.proposal.audience_status}</Field>
++      <Field label="Proposed queued deliveries to withdraw">{r.target.queued_rows_to_withdraw}</Field>
+       <Field label="Notice content source">{r.target.words.source}</Field>
+       {r.target.words.body!==null ? <Field label="Notice content"><span className="review-reason">{r.target.words.body}</span></Field>
+         : <Field label="Notice content unavailable">{r.target.words.refusal}</Field>}
+@@ -251,12 +251,12 @@
+       <Field label="Task reference"><span className="mono">{r.target.task.task_id}</span></Field>
+       <Field label="Task kind">{r.target.task.kind}</Field>
+       <Field label="Opened at"><time dateTime={r.target.task.opened_at}>{r.target.task.opened_at}</time></Field>
+-      <Field label="Resulting task state">resolved</Field>
++      <Field label="Proposed task state">resolved</Field>
+       {r.target.task.card_id!==null && <>
+-        <Field label="Recorded card escalation hold">{r.target.stale_pending?'present':'not present'}</Field>
+-        <Field label="Recorded hold after this action">{r.proposal.stale_pending?'present':'not present'}</Field>
++        <Field label="Reviewed card escalation hold">{r.target.stale_pending?'present':'not present'}</Field>
++        <Field label="Proposed card escalation hold">{r.proposal.stale_pending?'present':'not present'}</Field>
+       </>}
+-      <Field label="Current open tasks">{r.target.open_tasks.map(t=><div key={t.task_id}>
++      <Field label="Open tasks in this review">{r.target.open_tasks.map(t=><div key={t.task_id}>
+         <span className="mono">{t.task_id}</span>{' · '}{t.kind}{' · '}<time dateTime={t.opened_at}>{t.opened_at}</time>
+       </div>)}</Field>
+     </>}
+@@ -265,13 +265,13 @@
+     <Field label="Campus reference"><span className="mono">{r.actor.tenant_id}</span></Field>
+     <Field label="Your reason"><span className="review-reason">{r.proposal.reason}</span></Field>
+     {r.act!=='stale_resolve' && <>
+-      <Field label="Reason as recorded"><span className="review-reason">{r.proposal.recorded_reason}</span></Field>
+-      {recordedActor(r.actor.handle)!==r.actor.handle && <Field label="Operator handle as recorded"><span className="review-reason">{recordedActor(r.actor.handle)}</span></Field>}
++      <Field label="Proposed recorded reason"><span className="review-reason">{r.proposal.recorded_reason}</span></Field>
++      {recordedActor(r.actor.handle)!==r.actor.handle && <Field label="Proposed recorded operator handle"><span className="review-reason">{recordedActor(r.actor.handle)}</span></Field>}
+     </>}
+-    <p className="wnote">{consequence(r)}</p>
++    <Field label="Proposed effect"><p className="wnote">{consequence(r)}</p></Field>
+   </div>
+ }
+-function HoldEditor({proposal:p,reason,onReason,prepare,confirm}:{proposal:Proposal;reason:string;onReason:(v:string)=>void;
++function HoldEditor({proposal:p,reason,onReason,prepare,confirm,needsReload,onReload}:{proposal:Proposal;reason:string;onReason:(v:string)=>void;needsReload:boolean;onReload:()=>void;
+   prepare:(p:Proposal)=>Promise<HoldsReview>;confirm:(r:HoldsReview,p:Proposal)=>Promise<ConfirmationResult>}) {
+   const input=useRef<HTMLInputElement & HTMLTextAreaElement>(null),id=useId()
+   const caption=labels[p.act]
+@@ -281,15 +281,20 @@
+     {reason&&!validReason(p.act,reason)&&<p className="refused">{p.act==='stale_resolve'
+       ?'Use a visible reason, up to 512 characters.':'Use one visible line of plain text, up to 2000 characters.'}</p>}
+   </>
+-  return <ReviewConfirm proposal={p} revision={JSON.stringify([actorKey(p.actor),p.act,p.targetId,p.audienceIdx,reason,p.current])}
+-    ready={validReason(p.act,reason)} openLabel={caption[0]} confirmLabel={caption[1]}
++  return <div><ReviewConfirm proposal={p} revision={JSON.stringify([actorKey(p.actor),p.act,p.targetId,p.audienceIdx,reason,p.current])}
++    ready={validReason(p.act,reason)&&!needsReload} openLabel={caption[0]} confirmLabel={caption[1]}
+     editing={editing} editFocusRef={input} prepareReview={prepare} renderReview={r=><ReviewFacts review={r}/>}
+     confirmDetails={r=><>signs {r.actor.display_name} ({r.actor.handle}) · reason required</>}
+     onConfirm={r=>confirm(r,p)} onCancel={()=>{}} changedMessage={CHANGED} uncertainMessage={UNKNOWN}
+     preparingMessage="The action review is being read." pendingMessage={PENDING}/>
++    {needsReload&&<><p className="refused">{RELOAD_REQUIRED}</p><button type="button" className="ghost" onClick={onReload}>Reload holds for a new review</button></>}
++  </div>
+ }
+ type Visit=ReturnType<typeof useGuardedSession>['visit']
+ type Origin={visit:Visit;card:string;sequence:number}
++type ReadState={origin:Origin;data:CardHolds|null;failed:boolean}
++type ReviewRecovery={origin:Origin;key:string;read:ReadState}
++const RELOAD_REQUIRED='Reload holds before preparing this action again.'
+ type Attempt={id:number;origin:Origin;review:HoldsReview;kind:'pending'|ConfirmationResult['kind'];message:string;result:Result|null}
+ type Draft={origin:Origin;key:string;reason:string}
+ /** Stable parent ownership is deliberate: a read is never a receipt, and an
+@@ -304,14 +309,15 @@
+   const origin=originRef.current
+   const current=()=>session.current()&&originRef.current===origin
+   const revoke=()=>{if(current()) {const owner=document.activeElement;if(owner&&surface.current?.contains(owner))focusRequest.current={origin,owner,denied:true};session.revoke()}}
+-  const [read,setRead]=useState<{origin:Origin;data:CardHolds|null;failed:boolean}>({origin,data:null,failed:false})
++  const [read,setRead]=useState<ReadState>({origin,data:null,failed:false})
+   const [tick,setTick]=useState(0),[drafts,setDrafts]=useState<Draft[]>([]),[records,setRecords]=useState<Attempt[]>([])
++  const [recoveries,setRecoveries]=useState<ReviewRecovery[]>([])
+   const attempts=useRef<Attempt[]>([]),serial=useRef(0),readSerial=useRef(0),mounted=useRef(true)
+   const surface=useRef<HTMLElement>(null),admission=useRef<HTMLParagraphElement>(null)
+   const nodes=useRef(new Map<number,HTMLDivElement>()),editorBoundary=useRef<HTMLDivElement>(null),reload=useRef<HTMLButtonElement>(null)
+   const focusRequest=useRef<{origin:Origin;owner:Element;attempt?:number;denied?:boolean}|null>(null)
+   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;readSerial.current++}},[])
+-  useEffect(()=>{setDrafts(previous=>previous.filter(d=>d.origin===origin))},[origin])
++  useEffect(()=>{setDrafts(previous=>previous.filter(d=>d.origin===origin));setRecoveries(previous=>previous.filter(r=>r.origin===origin))},[origin])
+   const publish=()=>{if(mounted.current)setRecords([...attempts.current])}
+   const onActed=()=>{if(current())setTick(n=>n+1)}
+   useEffect(()=>{
+@@ -327,7 +333,7 @@
+       } catch { /* Failed reads cannot reconcile a consequential attempt. */ }
+       if(!current()||id!==readSerial.current)return
+       const owner=document.activeElement
+-      if(!data&&owner&&editorBoundary.current?.contains(owner))focusRequest.current={origin,owner}
++      if(owner&&editorBoundary.current?.contains(owner)&&focusRequest.current===null)focusRequest.current={origin,owner}
+       if(data)setDrafts(previous=>previous.filter(d=>d.origin!==origin||available(d.key,data)))
+       setRead({origin,data,failed:data===null})
+     })()
+@@ -350,20 +356,30 @@
+   const visible=seat?records.filter(a=>a.origin.visit===visit&&sameId(reviewCard(a.review),cardId)):[]
+   const hidden=seat&&records.some(a=>sameId(a.review.actor.tenant_id,tenant)&&sameId(reviewCard(a.review),cardId)
+     &&a.origin.visit!==visit&&a.kind!=='refused')
++  const needsRead=(key:string)=>recoveries.some(r=>r.origin===origin&&r.key===key&&r.read===read)
++  function requireRead(p:Proposal) {
++    if(!current())return
++    const key=targetKey(p)
++    setRecoveries(previous=>[...previous.filter(r=>r.origin!==origin||r.key!==key),{origin,key,read}])
++  }
+   async function prepare(p:Proposal) {
+-    if(!current()||!seat||actorKey(p.actor)!==actorKey(seat)||locked(targetKey(p)))throw new Error(CHANGED)
++    if(!current()||!seat||actorKey(p.actor)!==actorKey(seat)||locked(targetKey(p))||needsRead(targetKey(p)))throw new Error(CHANGED)
+     let response:Response
+     try {response=await fetch(reviewUrl(p),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:p.reason})})}
+     catch {throw new Error(UNAVAILABLE)}
+     if(response.status===401)revoke()
+     const body:unknown=await response.json().catch(()=>null)
+     if(!current())throw new Error(CHANGED)
+-    if(response.status!==200)throw new Error(REFUSAL_STATUSES.includes(response.status)&&isActionRefusal(response.status,body)&&typeof body.detail==='string'?body.detail:UNAVAILABLE)
+-    return parseReview(body,p)
++    if(response.status!==200) {
++      const refused=REFUSAL_STATUSES.includes(response.status)&&isActionRefusal(response.status,body)
++      if(refused&&[404,409].includes(response.status))requireRead(p)
++      throw new Error(refused&&typeof body.detail==='string'?body.detail:UNAVAILABLE)
++    }
++    try {return parseReview(body,p)}catch {requireRead(p);throw new Error(INVALID)}
+   }
+   async function confirm(r:HoldsReview,p:Proposal):Promise<ConfirmationResult> {
+-    if(!current()||!seat||actorKey(r.actor)!==actorKey(seat)||locked(targetKey(p)))return {kind:'refused',message:PRIOR}
+-    try {parseReview(r,p)}catch{return {kind:'refused',message:INVALID}}
++    if(!current()||!seat||actorKey(r.actor)!==actorKey(seat)||locked(targetKey(p))||needsRead(targetKey(p)))return {kind:'refused',message:PRIOR}
++    try {parseReview(r,p)}catch{requireRead(p);return {kind:'refused',message:INVALID}}
+     const a:Attempt={id:++serial.current,origin,review:r,kind:'pending',message:PENDING,result:null}
+     attempts.current.push(a)
+     const owner=document.activeElement
+@@ -375,7 +391,10 @@
+       if(response.status===401)revoke()
+       const body:unknown=await response.json().catch(()=>null)
+       if(response.status===200) {result=parseResult(body,r);if(result)outcome={kind:'completed',message:result.message}}
+-      else if(REFUSAL_STATUSES.includes(response.status)&&isActionRefusal(response.status,body))outcome={kind:'refused',message:typeof body.detail==='string'?body.detail:'This request was refused. Check the reason and review it again.'}
++      else if(REFUSAL_STATUSES.includes(response.status)&&isActionRefusal(response.status,body)) {
++        if([404,409].includes(response.status))requireRead(p)
++        outcome={kind:'refused',message:typeof body.detail==='string'?body.detail:'This request was refused. Check the reason and review it again.'}
++      }
+     }catch { /* A request may have committed; never offer a blind retry. */ }
+     a.kind=outcome.kind;a.message=outcome.message;a.result=result
+     publish()
+@@ -389,7 +408,7 @@
+     const reason=drafts.find(d=>d.origin===origin&&d.key===key)?.reason??''
+     const p:Proposal={act,targetId,audienceIdx,cardId,actor:copyActor(seat),reason,current:data}
+     return <HoldEditor key={`${origin.sequence}:${key}:${records.filter(a=>a.origin===origin&&targetKey(reviewTarget(a.review))===key).length}`}
+-      proposal={p} reason={reason} prepare={prepare} confirm={confirm}
++      proposal={p} reason={reason} prepare={prepare} confirm={confirm} needsReload={needsRead(key)} onReload={onActed}
+       onReason={value=>setDrafts(previous=>[...previous.filter(d=>d.origin!==origin||d.key!==key),{origin,key,reason:value}])}/>
+   }
+   const overlayHolds=!!data&&data.live_overlays.includes(data.overlay)
+@@ -399,8 +418,9 @@
+       <button ref={reload} type="button" className="ghost" onClick={onActed}>Reload holds</button>
+       {read.origin===origin&&read.failed&&<p className="escrefused" role="status"><b>what holds this card open could not be read</b>{' — reload the current record before reviewing an action'}</p>}
+       {visible.map(a=><div key={a.id} className="esc" role="status" tabIndex={-1} ref={node=>{if(node)nodes.current.set(a.id,node);else nodes.current.delete(a.id)}}>
+-        <p className="refused">{a.message}</p><ReviewFacts review={a.review}/>
++        <p className="refused">{a.message}</p><h4>Facts and proposal reviewed before this request</h4><ReviewFacts review={a.review}/>
+         {a.result&&<>
++          <h4>Record returned for this request</h4>
+           <Field label="Recorded by"><span className="review-reason">{a.result.actor}</span></Field>
+           <Field label={a.result.record.kind==='event_staging'?'Staging record reference':'Task record reference'}><span className="mono">{a.result.record.kind==='event_staging'?a.result.record.staging_id:a.result.record.task_id}</span></Field>
+           <Field label="Record timestamp"><time dateTime={a.result.at}>{a.result.at}</time></Field>
+--- a/web/src/console/HoldsReview.test.tsx
++++ b/web/src/console/HoldsReview.test.tsx
+@@ -121,6 +121,7 @@
+     const {button}=await openReview('audience_discharge','Retained refusal draft');sign(button);await screen.findByText('The reviewed state changed.')
+     expect((screen.getByLabelText(labels.audience_discharge[2]) as HTMLInputElement).value).toBe('Retained refusal draft')
+     fireEvent.click(button);expect(f.finalCalls()).toHaveLength(1)
++    fireEvent.click(screen.getByRole('button',{name:'Reload holds for a new review'}));await waitFor(()=>expect((screen.getByRole('button',{name:labels.audience_discharge[0]}) as HTMLButtonElement).disabled).toBe(false))
+     fireEvent.click(screen.getByRole('button',{name:labels.audience_discharge[0]}));await screen.findByRole('button',{name:labels.audience_discharge[1]})
+     expect(f.fetcher.mock.calls.filter(([url])=>url.endsWith('discharge-review'))).toHaveLength(2)
+   })
+@@ -205,8 +206,8 @@
+ })
+ it('renders the actual current and resulting stored card hold alongside the named task',async()=>{
+   fixture();render(<Holds cardId={card} seat={seat}/>);await openReview('stale_resolve')
+-  const before=screen.getByText('Recorded card escalation hold').parentElement!
+-  const after=screen.getByText('Recorded hold after this action').parentElement!
++  const before=screen.getByText('Reviewed card escalation hold').parentElement!
++  const after=screen.getByText('Proposed card escalation hold').parentElement!
+   expect(within(before).getByText('present')).toBeTruthy();expect(within(after).getByText('not present')).toBeTruthy()
+   expect(screen.getByText(/does not establish that the problem is fixed or that the card can close/)).toBeTruthy()
+ })
+--- /dev/null
++++ b/web/src/console/HoldsRecovery.test.tsx
+@@ -0,0 +1,92 @@
++import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react'
++import {afterEach,expect,it,vi} from 'vitest'
++import {Holds} from './Holds'
++import {card,seat,holds,proposal,review,receipt,otherTask,at} from './holdsReview.fixtures'
++import {labels,UNKNOWN,PENDING} from './holdsReview'
++import type {Act,CardHolds,HoldsReview} from './holdsReview'
++const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}})
++function deferred<T>(){let resolve!:(v:T)=>void;const promise=new Promise<T>(r=>{resolve=r});return {promise,resolve}}
++afterEach(()=>{cleanup();vi.unstubAllGlobals()})
++function wire(actor=seat){
++ const state={data:structuredClone(holds) as CardHolds,readStatus:200,final:null as ((r:HoldsReview)=>Response|Promise<Response>)|null}
++ const reviews=new Map<string,HoldsReview>()
++ const fetcher=vi.fn((url:string,init?:RequestInit)=>{
++  if(!init?.method)return Promise.resolve(json(state.data,state.readStatus))
++  const operation:Act=url.includes('/audiences/')?'audience_discharge':url.includes('/notices/')?'notice_resolve':'stale_resolve'
++  const p=proposal(operation,JSON.parse(String(init.body)).reason,actor,state.data)
++  if(url.endsWith('-review')){const r=review(p);reviews.set(url.slice(0,-7),r);return Promise.resolve(json(r))}
++  const r=reviews.get(url)!;return state.final?state.final(r):Promise.resolve(json(receipt(r)))
++ });vi.stubGlobal('fetch',fetcher)
++ return {state,fetcher,reviews,finals:()=>fetcher.mock.calls.filter(([url,init])=>init?.method==='POST'&&!url.endsWith('-review'))}
++}
++async function open(operation:Act,reason='Raw fictional reason'){
++ const field=(await screen.findAllByLabelText(labels[operation][2]))[0];fireEvent.change(field,{target:{value:reason}})
++ fireEvent.click(screen.getAllByRole('button',{name:labels[operation][0]})[0]);return await screen.findByRole('button',{name:labels[operation][1]})
++}
++for(const operation of ['audience_discharge','notice_resolve','stale_resolve'] as Act[]){
++ for(const result of ['pending','unknown','refused','completed'] as const)it(`${operation} ${result} separates retained review facts from returned records`,async()=>{
++  const w=wire(),pending=deferred<Response>();w.state.final=()=>pending.promise
++  render(<Holds cardId={card} seat={seat}/>);const final=await open(operation);final.focus();fireEvent.click(final);await screen.findByText(PENDING)
++  if(result!=='pending')await act(async()=>pending.resolve(result==='unknown'?json({},502):result==='refused'?json({detail:'The reviewed state changed.'},409):json(receipt(w.reviews.values().next().value!))))
++  const message=result==='pending'?PENDING:result==='unknown'?UNKNOWN:result==='refused'?'The reviewed state changed.':operation==='audience_discharge'?'The obligation discharge was recorded.':operation==='notice_resolve'?'The notice ending was recorded.':'The escalation task was recorded as resolved.'
++  const status=screen.getByText(message).closest('[role="status"]') as HTMLElement
++  expect(within(status).getByRole('heading',{name:'Facts and proposal reviewed before this request'})).toBeTruthy()
++  expect(within(status).getByText('Proposed effect')).toBeTruthy()
++  if(operation!=='stale_resolve'){expect(within(status).getByText('Proposed recorded reason')).toBeTruthy();expect(within(status).queryByText('Reason as recorded')).toBeNull()}
++  expect(within(status).queryByText(/^Current (notice state|obligation status|audience status|open tasks)$/)).toBeNull()
++  expect(within(status).queryByText(/^Resulting /)).toBeNull()
++  expect(within(status).getByText(operation==='audience_discharge'?'Proposed obligation status':operation==='notice_resolve'?'Proposed notice state':'Proposed task state')).toBeTruthy()
++  expect(within(status).queryByRole('heading',{name:'Record returned for this request'})!==null).toBe(result==='completed');expect(w.finals()).toHaveLength(1)
++ })
++}
++it('stale final409 requires explicit reread, preserves raw draft and never automatically submits',async()=>{
++ const w=wire();w.state.data.open_tasks.push({task_id:otherTask,kind:'other overdue task',opened_at:at});w.state.final=()=>json({detail:'This review cannot be used for this action.'},409)
++ render(<Holds cardId={card} seat={seat}/>);const final=await open('stale_resolve','  Keep this exact stale reason  ');w.state.data={...holds};fireEvent.click(final)
++ const recovery=await screen.findByRole('button',{name:'Reload holds for a new review'})
++ expect((screen.getAllByRole('button',{name:labels.stale_resolve[0]})[0] as HTMLButtonElement).disabled).toBe(true)
++ expect(screen.getByText('Reload holds before preparing this action again.')).toBeTruthy();expect(w.finals()).toHaveLength(1)
++ fireEvent.click(recovery);await waitFor(()=>expect((screen.getAllByRole('button',{name:labels.stale_resolve[0]})[0] as HTMLButtonElement).disabled).toBe(false))
++ expect((screen.getByLabelText(labels.stale_resolve[2]) as HTMLTextAreaElement).value).toBe('  Keep this exact stale reason  ')
++ fireEvent.click(screen.getAllByRole('button',{name:labels.stale_resolve[0]})[0]);await screen.findByRole('button',{name:labels.stale_resolve[1]});expect(w.finals()).toHaveLength(1)
++})
++it('changed prepared task membership gives a usable reload path instead of repeating a stale proposal',async()=>{
++ const w=wire();w.state.data.open_tasks.push({task_id:otherTask,kind:'other overdue task',opened_at:at})
++ render(<Holds cardId={card} seat={seat}/>);const field=(await screen.findAllByLabelText(labels.stale_resolve[2]))[0];fireEvent.change(field,{target:{value:'Preserved draft'}})
++ w.state.data={...holds};fireEvent.click(screen.getAllByRole('button',{name:labels.stale_resolve[0]})[0]);const recovery=await screen.findByRole('button',{name:'Reload holds for a new review'})
++ expect(screen.queryByRole('button',{name:labels.stale_resolve[1]})).toBeNull();expect(w.finals()).toHaveLength(0)
++ fireEvent.click(recovery);await waitFor(()=>expect((screen.getAllByRole('button',{name:labels.stale_resolve[0]})[0] as HTMLButtonElement).disabled).toBe(false))
++ expect((screen.getByLabelText(labels.stale_resolve[2]) as HTMLTextAreaElement).value).toBe('Preserved draft')
++ fireEvent.click(screen.getAllByRole('button',{name:labels.stale_resolve[0]})[0]);await screen.findByRole('button',{name:labels.stale_resolve[1]});expect(w.finals()).toHaveLength(0)
++})
++it('failed explicit recovery retains another unknown latch and the unfinished raw draft',async()=>{
++ const w=wire();w.state.final=r=>r.act==='audience_discharge'?json({},502):json({detail:'The task set changed.'},409)
++ render(<Holds cardId={card} seat={seat}/>);fireEvent.click(await open('audience_discharge'));await screen.findByText(UNKNOWN)
++ fireEvent.click(await open('stale_resolve','Unfinished recovery draft'));const recovery=await screen.findByRole('button',{name:'Reload holds for a new review'})
++ w.state.readStatus=503;recovery.focus();fireEvent.click(recovery);await screen.findByText('what holds this card open could not be read')
++ expect(screen.getByText(UNKNOWN)).toBeTruthy();expect(document.activeElement).toBe(screen.getByRole('button',{name:'Reload holds'}))
++ w.state.readStatus=200;fireEvent.click(screen.getByRole('button',{name:'Reload holds'}));const draft=await screen.findByLabelText(labels.stale_resolve[2])
++ expect((draft as HTMLTextAreaElement).value).toBe('Unfinished recovery draft');expect(screen.queryByRole('button',{name:labels.audience_discharge[0]})).toBeNull();expect(w.finals()).toHaveLength(2)
++})
++for(const status of [404,409])for(const phase of ['prepare','final'] as const)it(`recognized ${phase}${status} offers an explicit reload without automatically repeating the action`,async()=>{
++ const w=wire()
++ if(phase==='final')w.state.final=()=>json({detail:'The target is not available for this reviewed action.'},status)
++ else {
++  const original=w.fetcher.getMockImplementation()!
++  w.fetcher.mockImplementation((url,init)=>url.endsWith('discharge-review')?Promise.resolve(json({detail:'The target is not available for this reviewed action.'},status)):original(url,init))
++ }
++ render(<Holds cardId={card} seat={seat}/>);
++ if(phase==='final')fireEvent.click(await open('audience_discharge','Keep the raw draft'))
++ else {const input=await screen.findByLabelText(labels.audience_discharge[2]);fireEvent.change(input,{target:{value:'Keep the raw draft'}});fireEvent.click(screen.getByRole('button',{name:labels.audience_discharge[0]}))}
++ await screen.findByRole('button',{name:'Reload holds for a new review'})
++ expect((screen.getByRole('button',{name:labels.audience_discharge[0]}) as HTMLButtonElement).disabled).toBe(true)
++ expect(w.finals()).toHaveLength(phase==='final'?1:0)
++})
++it('reason and stripped actor projections are labelled proposed before recording and after an unknown result',async()=>{
++ const actor={...seat,handle:'\u0085operator@example.edu\u0085'},w=wire(actor),pending=deferred<Response>();w.state.final=()=>pending.promise
++ render(<Holds cardId={card} seat={actor}/>);const final=await open('audience_discharge','  Exact raw reason  ')
++ expect(screen.getByText('Proposed recorded reason')).toBeTruthy();expect(screen.getByText('Proposed recorded operator handle')).toBeTruthy()
++ expect(screen.queryByText('Operator handle as recorded')).toBeNull();fireEvent.click(final)
++ await act(async()=>pending.resolve(json({},502)));await screen.findByText(UNKNOWN)
++ expect(screen.getByText('Proposed recorded reason')).toBeTruthy();expect(screen.getByText('Proposed recorded operator handle')).toBeTruthy()
++ expect(screen.queryByRole('heading',{name:'Record returned for this request'})).toBeNull()
++})
+--- /dev/null
++++ b/web/src/console/HoldsRemovalProbe.test.tsx
+@@ -0,0 +1,32 @@
++import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react'
++import {afterEach,expect,it,vi} from 'vitest'
++import {Holds} from './Holds'
++import {card,seat,holds,proposal,review} from './holdsReview.fixtures'
++afterEach(()=>{cleanup();vi.unstubAllGlobals()})
++const json=(v:unknown)=>new Response(JSON.stringify(v),{status:200})
++function deferred<T>(){let resolve!:(v:T)=>void;const promise=new Promise<T>(r=>{resolve=r});return {resolve,promise}}
++for(const outside of [false,true])it(`successful target removal ${outside?'preserves an outside draft':'restores focus after removing the owned review'}`,async()=>{
++  const next=deferred<Response>();let gets=0
++  const fetcher=vi.fn((url:string,init?:RequestInit)=>{
++    if(!init?.method)return ++gets===1?Promise.resolve(json(holds)):next.promise
++    if(url.endsWith('/discharge-review'))return Promise.resolve(json(review(proposal('audience_discharge',JSON.parse(String(init.body)).reason))))
++    throw Error('Unexpected final request')
++  });vi.stubGlobal('fetch',fetcher)
++  render(<><Holds cardId={card} seat={seat}/><input aria-label="Outside draft" defaultValue="Keep this draft"/></>)
++  const input=await screen.findByLabelText('Why this obligation is being discharged, in your words')
++  fireEvent.change(input,{target:{value:'Fictional discharge account'}})
++  fireEvent.click(screen.getByRole('button',{name:'Review obligation discharge'}))
++  const final=await screen.findByRole('button',{name:'Discharge this obligation'})
++  const reload=screen.getByRole('button',{name:'Reload holds'})
++  fireEvent.click(reload)
++  await waitFor(()=>expect(gets).toBe(2))
++  const owned=outside?screen.getByLabelText('Outside draft'):final
++  owned.focus();expect(document.activeElement).toBe(owned)
++  await act(async()=>next.resolve(json({...holds,unserved:[]})))
++  expect(final.isConnected).toBe(false)
++  expect(screen.queryByRole('button',{name:'Discharge this obligation'})).toBeNull()
++  fireEvent.click(final)
++  expect(fetcher.mock.calls.filter(([,init])=>init?.method==='POST')).toHaveLength(1)
++  expect((screen.getByLabelText('Outside draft') as HTMLInputElement).value).toBe('Keep this draft')
++  expect(document.activeElement).toBe(outside?owned:reload)
++})

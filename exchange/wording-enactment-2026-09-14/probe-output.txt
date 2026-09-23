@@ -1,0 +1,23 @@
+test_actual_projection_is_code_not_prose (__main__.ParserWitnesses.test_actual_projection_is_code_not_prose) ... ok
+test_attributes_branches_and_literals_after_concatenation (__main__.ParserWitnesses.test_attributes_branches_and_literals_after_concatenation) ... ok
+test_error_fallback_was_missed_and_is_now_seen (__main__.ParserWitnesses.test_error_fallback_was_missed_and_is_now_seen) ... ok
+test_local_constant_helper_and_state_cannot_hide_new_copy (__main__.ParserWitnesses.test_local_constant_helper_and_state_cannot_hide_new_copy) ... ok
+test_per_surface_whole_piece_and_count_control (__main__.ParserWitnesses.test_per_surface_whole_piece_and_count_control) ... ok
+test_production_parse_failure_refuses (__main__.ParserWitnesses.test_production_parse_failure_refuses) ... ok
+test_routine_entries_without_real_independent_reviews_refuse (__main__.ParserWitnesses.test_routine_entries_without_real_independent_reviews_refuse) ... ok
+test_types_and_comments_cannot_supply_copy (__main__.ParserWitnesses.test_types_and_comments_cannot_supply_copy) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 6.719s
+
+OK
+{
+  "candidate_counts": {
+    "CaseRoom.tsx": 64,
+    "ConsoleShell.tsx": 48,
+    "Escalations.tsx": 26,
+    "Quarantine.tsx": 30
+  },
+  "candidate_total": 168,
+  "routine_reviews": "pending; refusal required"
+}

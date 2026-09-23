@@ -1,0 +1,59 @@
+{
+  "added_functions": [
+    "_declares_named_human"
+  ],
+  "changed_existing_functions": [
+    "_ratified_claims",
+    "_route_ratified"
+  ],
+  "constant_delta": "_RATIFICATION_DEFERRED_SQL replaced by _RATIFICATION_LATEST_SQL",
+  "finite_source_reads": {
+    "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/_cursor_base.py": [
+      "318-394"
+    ],
+    "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/cursor.py": [
+      "125-223"
+    ],
+    "db/migrations/0107_a_stated_line_must_be_visible.sql": [
+      "36-88",
+      "147-174"
+    ],
+    "db/migrations/0109_a_stated_line_may_not_reverse_itself.sql": [
+      "1-118"
+    ],
+    "packages/spine/reasons.py": [
+      "full file"
+    ],
+    "packages/spine/store/fold.py": [
+      "18-66",
+      "170-218",
+      "377-432",
+      "430-490"
+    ]
+  },
+  "imports_unchanged": true,
+  "inputs": {
+    "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/_cursor_base.py": "6aa7e17b57fe37f343809ead45ebba3764666afebfee1517fe930a9ea74186e7",
+    "/private/tmp/libration-pipeline-runtime-wvhm0djd/venv/lib/python3.12/site-packages/psycopg/cursor.py": "9fedba5e8322628df838d749a7f48a7b9082601ab3b4d552ce594c5487f13e0f",
+    "db/migrations/0107_a_stated_line_must_be_visible.sql": "069ade751b0d016662decb5239cff286ba9e5b147edd734b9415c69a089d9af2",
+    "db/migrations/0109_a_stated_line_may_not_reverse_itself.sql": "844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25",
+    "db/migrations/0123_the_second_ratification_names_the_first.sql": "77784553047889640c76c321754432958084be886f53de81dc4241c418958160",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/README.md": "be83fb7e2d10d58d65ae1d80d0b5ac5e480968342be79678c2a2d55560a22e5d",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/SOURCE-BINDINGS.json": "0362a6cdfadd16b2ec677187ec11eea58209925ec129d95a506753abebb94536",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/ratify.py": "80d372bd03f02376a95f19d6b8b142bcf97ba9628fb0301464fd02df649ddf9b",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/schema.sql": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be",
+    "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-candidate02/worker.py": "f5a85230c595521376429b9f0fd7160ebb1fadc31c518cef5a559d99bc49641a",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+    "packages/spine/store/fold.py": "3ab6394a391318d3392b8735e57cc48fd692a7f38fd9559a5a284f26497193f6"
+  },
+  "instrument": "Python stdlib AST, exact unified-diff comparison and SHA-256 only; no target imports, tests or execution",
+  "outputs": {
+    "README.md": "731b12a88f3ed0f95f5b042d2b5f21af828f7ef3f706b84d3f4fa036a859de71",
+    "ratify.py": "80d372bd03f02376a95f19d6b8b142bcf97ba9628fb0301464fd02df649ddf9b",
+    "schema.sql": "339a1c5985bf22a1f912cf3bec048a74da76945b82df6e9eff3709139983d8be",
+    "worker.py": "c0941fd7aec81fb741b64389eb386755214d247ec6fefcc9bbafd8c32127f219",
+    "worker.py.patch": "cf920b1d65529fbe179c2e350c3de9946afcfbc9a3ce8fe6915581d292d4324f"
+  },
+  "removed_functions": [],
+  "scope": "candidate03 worker-only consumer declaration cure; schema and producer byte-identical to frozen candidate02; no runtime qualification"
+}

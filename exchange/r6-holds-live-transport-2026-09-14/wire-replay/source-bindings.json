@@ -1,0 +1,7 @@
+{
+  "exchange/r6-holds-client-2026-09-14/source-manifest.json": "920179e9ac3b3e06a45e015c14c39957cb483668ee90514e689663eb2a6d707c",
+  "exchange/r6-holds-live-transport-2026-09-14/controls/preflight-preparations.json": "f0d44e9083a834bda84ef60b57a2aa34434a0aabd0416cc167ec4f1abf690ab5",
+  "exchange/r6-holds-live-transport-2026-09-14/controls/initial-database.json": "46f8742fc950da333e06ce4f6f55d64580e20df42b2e2dce4d65866ccc51e992",
+  "exchange/r6-holds-live-transport-2026-09-14/controls/control-observations.json": "9b49a6bd0afbd1258472fa6bc298e41119431ab1c0d2e3fad84ec3f1b117d0da",
+  "exchange/r6-holds-live-transport-2026-09-14/controls/verification.json": "837f56d0ff900141b89abd9f816cdb967ef186cf5a68eb0adc3c7fbd5ba1e088"
+}

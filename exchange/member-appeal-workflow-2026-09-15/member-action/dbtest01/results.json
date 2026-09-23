@@ -1,0 +1,28 @@
+{
+  "worker": 4335,
+  "container": "spine-member-action-pg-4335",
+  "label": "member-action-78dbe753-5fc2-4389-8c44-4d17f45af1d0",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "successful": true,
+  "runner_sha256": "04d4a53b88e6ec2fdf0ebb66f27b049633410726b7d555311a5eeebacc320c58",
+  "manifest_sha256": "bb4cac0e48381e0aa2928678b6d59fde7672b22835f5228ce3e15535016dd275",
+  "database_binding": "127.0.0.1:9836",
+  "schema": "0001 + 0092 + prospective member schema and fictional grants; not current full migrations",
+  "public_listener": false,
+  "api_listener": false,
+  "applied_sql": [
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0001_tenants_and_rls.sql",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/backend/fixture.sql",
+    "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/member-action/fixture-lock-grant.sql"
+  ],
+  "child_reaped": true,
+  "child_exit_code": 0,
+  "input_changes": [],
+  "drift_check_complete": true,
+  "owned_worker_absent": true,
+  "scratch_removed": true,
+  "seconds": 11.255408124998212,
+  "interrupted_by": null
+}

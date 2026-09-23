@@ -1,0 +1,19 @@
+--- packages/spine/notify/compose.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/notify/compose.py
+@@ -73,6 +73,7 @@
+ audience reader or its access-event protocol.
+ """
+ from __future__ import annotations
++from appeal_security_fence import enter_security_admission
+ 
+ import json
+ import hmac
+@@ -444,6 +445,8 @@
+     to the possibility that this was urgent. That is a real default, not a
+     silent one.
+     """
++    # Prospective owned-transaction entry; precedes this writer's reads/locks.
++    enter_security_admission(conn, tenant_id=tenant_id)
+     if urgency is not None and urgency not in URGENCY_CLASSES:
+         # Refuse HERE rather than let 0075's CHECK refuse at the INSERT: a
+         # caller passing 'high' or 'p1' deserves the enum in the error,

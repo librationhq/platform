@@ -1,0 +1,19 @@
+test_activation_rechecks_sending_after_real_notice_lock_wait (__main__.IndependentRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait) ... {"observed_blocked_backend": 983}
+{"pid": 983, "activated": true, "notice_state": "notice_active", "delivery_state": "sending", "receipt": {"outbox_id": "afd2b9b5-add7-4c5a-8ccb-2d57bd2d926b", "proof": "sealed", "handoff": "incomplete"}}
+FAIL
+test_concurrent_receipt_consumers_ack_exact_work_once (__main__.IndependentRecovery.test_concurrent_receipt_consumers_ack_exact_work_once) ... ok
+test_expired_old_attempt_cannot_release_new_same_worker_claim (__main__.IndependentRecovery.test_expired_old_attempt_cannot_release_new_same_worker_claim) ... ok
+test_failed_materialization_preserves_receipt_and_all_fanout_rollback (__main__.IndependentRecovery.test_failed_materialization_preserves_receipt_and_all_fanout_rollback) ... ok
+
+======================================================================
+FAIL: test_activation_rechecks_sending_after_real_notice_lock_wait (__main__.IndependentRecovery.test_activation_rechecks_sending_after_real_notice_lock_wait)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/reviewer-one/probes.py", line 69, in test_activation_rechecks_sending_after_real_notice_lock_wait
+    self.assertFalse(state['activated'],'Unknown sending must not become a recorded activation after the lock wait')
+AssertionError: True is not false : Unknown sending must not become a recorded activation after the lock wait
+
+----------------------------------------------------------------------
+Ran 4 tests in 17.376s
+
+FAILED (failures=1)

@@ -1,0 +1,139 @@
+--- a/packages/spine/console/quarantine_review.py
++++ b/packages/spine/console/quarantine_review.py
+@@ -56,7 +56,7 @@
+     if any(not isinstance(payload[name], str)
+            for name in ('source_channel', 'verification_tier')):
+         raise ValueError(REVIEW_REFUSED)
+-    damper._validate(**{k: v for k, v in payload.items() if k != 'reporter_ref'})
++    damper._validate(**payload)
+     occurred = payload['occurred_at']
+     if isinstance(occurred, str):
+         payload['occurred_at'] = datetime.fromisoformat(occurred)
+--- a/packages/spine/tests/test_overflow_error_classification.py
++++ b/packages/spine/tests/test_overflow_error_classification.py
+@@ -167,3 +167,125 @@
+                 worker.run_forever('fictional-unused-dsn',tenant_id=T)
+             self.assertIs(caught.exception,fault)
+             sleep.assert_not_called()
++
++
++# Maker-authored caller regression. Reuse the existing public fixture helpers;
++# keep its TestCase module-qualified so ordinary discovery does not duplicate it.
++import os
++from fastapi.testclient import TestClient
++from packages.spine.tests import test_quarantine_review as quarantine_fixture
++
++
++class QuarantineReporterValidation(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        db_util.start_db()
++        os.environ['SPINE_DATABASE_URL'] = db_util.DSN
++        os.environ['SPINE_TENANT_ID'] = T
++        os.environ['SPINE_SESSION_SECRET'] = 'fictional-reporter-validation-secret'
++        from packages.spine.api.app import app
++        cls.client = TestClient(app, raise_server_exceptions=False)
++        cls.conn = cls.connection()
++
++    connection = classmethod(quarantine_fixture.QuarantineReview.connection.__func__)
++    tearDownClass = classmethod(quarantine_fixture.QuarantineReview.tearDownClass.__func__)
++    setUp = quarantine_fixture.QuarantineReview.setUp
++    signin = quarantine_fixture.QuarantineReview.signin
++    quarantine = quarantine_fixture.QuarantineReview.quarantine
++    prepare = quarantine_fixture.QuarantineReview.prepare
++    prepared = quarantine_fixture.QuarantineReview.prepared
++    final = quarantine_fixture.QuarantineReview.final
++    snapshot = quarantine_fixture.QuarantineReview.snapshot
++    backlog = quarantine_fixture.QuarantineReview.backlog
++
++    def _private_fields_absent(self, response, marker):
++        self.assertNotIn(marker, response.text)
++        def check(value):
++            if isinstance(value, dict):
++                self.assertFalse(set(value) & {'reporter_ref', 'content_text', 'payload',
++                                              'staging_row', 'provenance', 'staging_id'})
++                for child in value.values(): check(child)
++            elif isinstance(value, list):
++                for child in value: check(child)
++        check(response.json())
++
++    def test_malformed_reporter_is_refused_before_review_without_effect(self):
++        marker = 'private-reporter-cure@example.edu'
++        self.backlog()
++        malformed = (False, 0, [], {}, True, 555.018,
++                     [marker], {'private_marker': marker})
++        for value in malformed:
++            with self.subTest(value_type=type(value).__name__, falsey=not value):
++                qid = self.quarantine(payload={'reporter_ref': value})
++                before = self.snapshot()
++                listed = self.client.get('/api/console/quarantine')
++                self.assertEqual(listed.status_code, 200, listed.text)
++                self._private_fields_absent(listed, marker)
++                with mock.patch.object(damper, 'submit_report',
++                        side_effect=AssertionError('Preparation attempted admission')):
++                    response = self.prepare(qid)
++                # Preserve the existing generic validator wording. No source
++                # field/value is added to either public JSON projection.
++                self.assertEqual(response.status_code, 409, response.text)
++                self.assertEqual(response.json(), {'detail': 'reporter_ref must be a string or None'})
++                self._private_fields_absent(response, marker)
++                self.assertEqual(self.snapshot(), before)
++
++    def test_anonymous_blank_and_visible_reporters_keep_existing_normalization(self):
++        marker = 'lawful-reporter-cure@example.edu'
++        for value in (None, '', ' \t\u00a0 ', '\u200b', '  ' + marker + '  '):
++            with self.subTest(value=value):
++                self.setUp()
++                qid = self.quarantine(payload={'reporter_ref': value})
++                original = self.conn.execute('SELECT staging_row FROM spine.staging_quarantine '
++                    'WHERE quarantine_id=%s', (qid,)).fetchone()[0]
++                before = self.snapshot()
++                preparation = self.prepare(qid)
++                self.assertEqual(preparation.status_code, 200, preparation.text)
++                self._private_fields_absent(preparation, marker)
++                self.assertEqual(self.snapshot(), before)
++                response = self.final(qid, preparation.json())
++                self.assertEqual(response.status_code, 200, response.text)
++                self.assertEqual(response.json()['disposition'], 'admitted')
++                self._private_fields_absent(response, marker)
++                landed = self.conn.execute('SELECT reporter_ref FROM spine.reports WHERE report_id=%s',
++                    (response.json()['report_id'],)).fetchone()[0]
++                self.assertEqual(landed, marker if value == '  ' + marker + '  ' else None)
++                self.assertEqual(self.conn.execute('SELECT staging_row FROM spine.staging_quarantine '
++                    'WHERE quarantine_id=%s', (qid,)).fetchone()[0], original)
++
++    def test_corrected_private_reporter_recovers_once_with_exact_binding(self):
++        marker = 'repaired-reporter-cure@example.edu'
++        qid = self.quarantine(payload={'reporter_ref': {'private_marker': marker}})
++        before = self.snapshot()
++        refused = self.prepare(qid)
++        self.assertEqual(refused.status_code, 409, refused.text)
++        self.assertEqual(refused.json(), {'detail': 'reporter_ref must be a string or None'})
++        self._private_fields_absent(refused, marker)
++        self.assertEqual(self.snapshot(), before)
++        self.conn.execute('UPDATE spine.staging_quarantine SET staging_row='
++            'jsonb_set(staging_row,%s,%s::jsonb) WHERE quarantine_id=%s',
++            ('{payload,reporter_ref}', json.dumps(marker), qid))
++        review = self.prepared(qid)
++        # An unseen lawful reporter change must still invalidate that artifact.
++        self.conn.execute('UPDATE spine.staging_quarantine SET staging_row='
++            'jsonb_set(staging_row,%s,%s::jsonb) WHERE quarantine_id=%s',
++            ('{payload,reporter_ref}', json.dumps(None), qid))
++        before = self.snapshot()
++        changed = self.final(qid, review)
++        self.assertEqual(changed.status_code, 409, changed.text)
++        self._private_fields_absent(changed, marker)
++        self.assertEqual(self.snapshot(), before)
++        current = self.prepared(qid)
++        self.assertEqual(current['target'], review['target'])
++        self.assertNotEqual(current['commitment'], review['commitment'])
++        result = self.final(qid, current)
++        self.assertEqual(result.status_code, 200, result.text)
++        self.assertEqual(result.json()['disposition'], 'admitted')
++        self._private_fields_absent(result, marker)
++        self.assertEqual(self.conn.execute('SELECT reporter_ref FROM spine.reports WHERE report_id=%s',
++            (result.json()['report_id'],)).fetchone(), (None,))
++        self.assertEqual(self.final(qid, current).status_code, 409)
++        self.assertEqual(self.conn.execute('SELECT count(*) FROM spine.reports').fetchone(), (1,))
++        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.event_staging "
++            "WHERE literal='quarantine.readmitted'").fetchone(), (1,))

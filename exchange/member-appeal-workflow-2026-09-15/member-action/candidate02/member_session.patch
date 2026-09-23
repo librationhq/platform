@@ -1,0 +1,61 @@
+--- exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/api/member_session.py
++++ packages/spine/api/member_session.py
+@@ -126,6 +126,58 @@
+     if row is None:
+         raise HTTPException(401, _UNVERIFIED)
+     return _scope(row, tenant_id)
++
++
++def member_for_action(conn, *, tenant_id: str, token: str | None) -> WhoAmI:
++    """Authenticate and fence one short mutation in the caller's transaction.
++
++Lock the member before the session. Both SHARE locks last until transaction end
++or rollback of a containing savepoint; discard this admission after rollback.
++Revocation and directory changes either precede admission and are observed, or
++wait for the locks to release. Check expiry after all lock waits; wall-clock
++expiry itself cannot be locked. Call immediately before local writes, with no
++intervening external work, and again after rollback or substantial intervening
++work. This grants identity only, never object or operator authority.
++No transaction, commit, cookie change or HTTP response is owned by this helper.
++"""
++    with conn.cursor() as cur:
++        assert_tenant_transaction(cur, tenant_id)
++        digest = _digest(token)
++        if digest is None:
++            raise HTTPException(401, _UNVERIFIED)
++        # The first read locates the immutable identity; it grants no authority.
++        cur.execute(
++            "SELECT member_id,session_id FROM spine.member_sessions "
++            "WHERE tenant_id=%s AND token_digest=%s",
++            (tenant_id, digest))
++        located = cur.fetchone()
++        if located is None:
++            raise HTTPException(401, _UNVERIFIED)
++        member_id, session_id = located
++        cur.execute(
++            "SELECT active,display_name FROM spine.members "
++            "WHERE tenant_id=%s AND member_id=%s FOR SHARE",
++            (tenant_id, member_id))
++        member = cur.fetchone()
++        if member is None or not member[0]:
++            raise HTTPException(401, _UNVERIFIED)
++        cur.execute(
++            "SELECT session_id FROM spine.member_sessions "
++            "WHERE tenant_id=%s AND member_id=%s AND session_id=%s "
++            "AND token_digest=%s FOR SHARE",
++            (tenant_id, member_id, session_id, digest))
++        if cur.fetchone() is None:
++            raise HTTPException(401, _UNVERIFIED)
++        # This statement starts after the locks were acquired, including waits.
++        cur.execute(
++            "SELECT revoked_at IS NULL AND expires_at>clock_timestamp() "
++            "FROM spine.member_sessions WHERE tenant_id=%s AND session_id=%s "
++            "AND member_id=%s AND token_digest=%s",
++            (tenant_id, session_id, member_id, digest))
++        current = cur.fetchone()
++        if current is None or not current[0]:
++            raise HTTPException(401, _UNVERIFIED)
++        return _scope((member_id, session_id, member[1]), tenant_id)
+ 
+ 
+ def optional_member(

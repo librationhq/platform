@@ -1,0 +1,11 @@
+Exact 38-source base; Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] image sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a owned localhost4308/9809
+test_added_artifact_origin_is_not_bound_by_predecessor_hash (source_probes.OriginRepresentation.test_added_artifact_origin_is_not_bound_by_predecessor_hash) ... ok
+test_c1a_after_withdrawal_refuses_without_guessing_historical_approval (source_probes.OriginRepresentation.test_c1a_after_withdrawal_refuses_without_guessing_historical_approval) ... ok
+test_two_distinct_source_anchors_leave_equal_originless_snapshot_evidence (source_probes.OriginRepresentation.test_two_distinct_source_anchors_leave_equal_originless_snapshot_evidence) ... ok
+test_withdrawal_keeps_exact_approval_history_but_clears_current_pointer (source_probes.OriginRepresentation.test_withdrawal_keeps_exact_approval_history_but_clears_current_pointer) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 16.010s
+
+OK
+Owned worker4308 absent after label-checked container/volume cleanup.

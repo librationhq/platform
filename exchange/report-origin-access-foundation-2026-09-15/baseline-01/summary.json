@@ -1,0 +1,20 @@
+{
+  "baseline": true,
+  "selected": [
+    "packages.spine.tests.test_report_origin.ReportOrigin.test_deleted_report_identity_cannot_be_reborn",
+    "packages.spine.tests.test_report_origin.ReportOrigin.test_missing_source_reference_cannot_acquire_a_later_report",
+    "packages.spine.tests.test_report_origin.ReportOrigin.test_repoint_after_actual_shred_remains_withheld"
+  ],
+  "run": null,
+  "failures": null,
+  "errors": null,
+  "seconds": 0.1322771250270307,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "container": "spine-intake-test-pg-4318",
+  "label": "report-origin-access-foundation-2026-09-15-4318",
+  "preflight": false,
+  "events": [],
+  "container_absent": null,
+  "all_inputs_unchanged": true,
+  "scope": "Historical128 plus isolated0131 component behavior only. Not gapless installation, P0 integration, HTTP authority or writer-currentness qualification."
+}

@@ -1,0 +1,33 @@
+{
+  "baseline": false,
+  "portability": false,
+  "selected": [
+    "independent_ancestry.AncestryReview.test_existing_card_delete_guard_rolls_back_without_losing_ancestry"
+  ],
+  "run": 1,
+  "failures": 0,
+  "errors": 0,
+  "seconds": 15.883357583079487,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "container": "spine-intake-test-pg-4317",
+  "label": "origin-ancestry-review-two-20260915-4317",
+  "preflight": true,
+  "events": [
+    "Absence, loopback port and immutable local image verified",
+    "Created spine-intake-test-pg-4317",
+    "Label-checked removal of owned container and volumes"
+  ],
+  "container_absent": true,
+  "all_inputs_unchanged": true,
+  "observations": [
+    {
+      "case": "card-delete-rejected",
+      "existing_guard_sqlstate": "23503",
+      "card_and_edges_retained": true,
+      "claim_and_hash_unchanged": true,
+      "missing_visited_card_branch_exercised": false
+    }
+  ],
+  "original_observations": [],
+  "scope": "Historical128 plus isolated0131 v1/v2 component behavior only. No gapless install, P0, RDS, HTTP authority or writer-currentness qualification."
+}

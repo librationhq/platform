@@ -1,0 +1,22 @@
+{
+  "exchange/r6-response-integrity-2026-09-14/README.md": "cb9b4c2d8d9c95d690e1b03c74ffd2fe5bac8e1c05b42bbad429dbb1c595ecb1",
+  "exchange/r6-response-integrity-2026-09-14/source-manifest.json": "d5c2abd4bac7dcc924e252cea5d7a6615f957679dd15007d793f42bb8070afd7",
+  "exchange/r6-response-integrity-2026-09-14/dispatch-delta.patch": "727ed20b21eb52c33e09ea8a4434b4a0b947dd2e2d0177e07a5f6315e3f8b16f",
+  "exchange/r6-response-integrity-2026-09-14/dispatch-cumulative.patch": "e7244cc149d7a107514b37373cabcec827d7cc283d9659ed07e4047618744db4",
+  "exchange/r6-response-integrity-2026-09-14/contact-delta.patch": "567d8c3902b0a350d2919485a6ec334d3f7d024f507f87d02e3bee86fea5b339",
+  "exchange/r6-response-integrity-2026-09-14/contact-cumulative.patch": "9de1d9c6dfef4e556bd27eafeb99b1cf8144f33e86641923de22ef71aadaa09c",
+  "exchange/r6-response-integrity-2026-09-14/shared-response.patch": "5a6c869553668d3b5c95a2f51987ee4047b4edce5f11c8704894b0bd301876f5",
+  "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/Dispatch.tsx": "26e57206b7020d27954ae476d156875395efbf73937152ac644b39b48b29d77c",
+  "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/Dispatch.test.tsx": "43a488a0f456fd689f543c494ef45ee6b06eb410f854a64dca1a0f1ffedf0398",
+  "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/dispatchReview.ts": "e8ee7747d3c302cdb9ca8c2148c8434756067acbffb1710b93239a544b435f7e",
+  "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/Escalations.tsx": "5d2658c1a04580aa95a35a233e1e957625afe574720438da4104f931dae9f8d8",
+  "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/Escalations.test.tsx": "bfa0cf50225a94f29d1976abf2375fb99cfc9571d44ff545b9a880574726f8d5",
+  "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/EscalationsRetention.test.tsx": "81ce8e93d059c86dcb141f577dfafb869bb44a1bb61ccc1746c2442014f9b210",
+  "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/actionResponse.ts": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d",
+  "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/actionResponse.test.tsx": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a",
+  "exchange/r6-response-integrity-2026-09-14/reviewer-one/probes.test.tsx": "37f07a4b5d5860547931c55198a23cecaf6e6847eb905fed6526f03b22b7873c",
+  "exchange/r6-response-integrity-2026-09-14/reviewer-one/prepare.py": "fb23c0d221e2a6ee7c28229e48518bc16ab59011165eaa2a1e69ba5efa12c597",
+  "exchange/r6-response-integrity-2026-09-14/reviewer-one/reconstruction.txt": "222472137fa3dee9b1001abb729156f89e986fcfcca41135959d82096ae6f5e1",
+  "exchange/r6-response-integrity-2026-09-14/reviewer-one/tests-1.txt": "b7ac249931f67ba3b0e1c3e8fbcb90064c358159f06fe26d31637744b60b0359",
+  "exchange/r6-response-integrity-2026-09-14/reviewer-one/types-1.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

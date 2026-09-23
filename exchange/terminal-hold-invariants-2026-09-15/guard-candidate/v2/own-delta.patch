@@ -1,0 +1,105 @@
+--- a/packages/spine/tests/test_terminal_holds.py
++++ b/packages/spine/tests/test_terminal_holds.py
+@@ -1,22 +1,22 @@
+ """Committed-state predicates and actual lock waits; fictional PostgreSQL only."""
+ from concurrent.futures import ThreadPoolExecutor
+-from pathlib import Path
+ import time, unittest, uuid
+ import psycopg
+ from packages.spine.tests import db_util
+-from packages.spine.tests.test_console_holds import Holds, TENANT
+-from packages.spine.tests.test_holds_review import HoldsReview
+-from packages.spine.tests.test_notice_action_review import NoticeActionReview
+-from packages.spine.tests.test_confession import Confession
++from packages.spine.tests import test_console_holds as holds_fixture
++from packages.spine.tests.test_console_holds import TENANT
++from packages.spine.tests import test_holds_review as holds_review_fixture
++from packages.spine.tests import test_notice_action_review as notice_fixture
++from packages.spine.tests import test_confession as correction_fixture
+ 
+ TERMINALS=('resolved','closed_unverified','closed_not_campus','merged')
+ LIVE=('approved','dispatching','notice_active')
+ 
+ class Storage(unittest.TestCase):
+-    setUpClass=classmethod(Holds.setUpClass.__func__)
+-    tearDownClass=classmethod(Holds.tearDownClass.__func__)
+-    _card=Holds._card;_audience=Holds._audience;_live_notice=Holds._live_notice
+-    _connection=HoldsReview._connection;_wait_for_blocker=HoldsReview._wait_for_blocker
++    setUpClass=classmethod(holds_fixture.Holds.setUpClass.__func__)
++    tearDownClass=classmethod(holds_fixture.Holds.tearDownClass.__func__)
++    _card=holds_fixture.Holds._card;_audience=holds_fixture.Holds._audience;_live_notice=holds_fixture.Holds._live_notice
++    _connection=holds_review_fixture.HoldsReview._connection;_wait_for_blocker=holds_review_fixture.HoldsReview._wait_for_blocker
+ 
+     def move(self,c,card,base='closed_not_campus',protect=None):
+         resolve='verified_resolved' if base=='resolved' else 'closed_unverified' if base=='closed_unverified' else 'none'
+@@ -299,7 +299,8 @@
+                 c.execute("INSERT INTO spine.audiences(tenant_id,card_id,audience_idx) VALUES('00000000-0000-4000-8000-000000000001',%s,99)",(card,))
+ 
+     def test_legacy_preflight_refuses_without_rewriting_then_clean_install(self):
+-        migration=Path(__file__).parents[3]/'db/migrations/0126_committed_cards_keep_their_holds.sql'
++        migration=next(path for path in db_util.MIGRATIONS
++                       if path.name=='0126_committed_cards_keep_their_holds.sql')
+         card=self._card();self._audience(card)
+         # A rollback-only simulation of the pre-install database, never deployed history.
+         with self.assertRaises(psycopg.errors.CheckViolation):
+@@ -313,13 +314,13 @@
+         with self.conn.transaction():self.conn.execute(preflight)
+ 
+ class ReviewLocks(unittest.TestCase):
+-    setUpClass=classmethod(Holds.setUpClass.__func__)
+-    tearDownClass=classmethod(Holds.tearDownClass.__func__)
+-    setUp=HoldsReview.setUp;_sign_in=Holds._sign_in;_post=Holds._post
+-    _card=Holds._card;_audience=Holds._audience;_live_notice=Holds._live_notice;_task=Holds._task
+-    _fixture=HoldsReview._fixture;_review=HoldsReview._review;_final=HoldsReview._final
+-    _state=HoldsReview._state;_http_wait=HoldsReview._http_wait
+-    _connection=HoldsReview._connection;_wait_for_blocker=HoldsReview._wait_for_blocker
++    setUpClass=classmethod(holds_fixture.Holds.setUpClass.__func__)
++    tearDownClass=classmethod(holds_fixture.Holds.tearDownClass.__func__)
++    setUp=holds_review_fixture.HoldsReview.setUp;_sign_in=holds_fixture.Holds._sign_in;_post=holds_fixture.Holds._post
++    _card=holds_fixture.Holds._card;_audience=holds_fixture.Holds._audience;_live_notice=holds_fixture.Holds._live_notice;_task=holds_fixture.Holds._task
++    _fixture=holds_review_fixture.HoldsReview._fixture;_review=holds_review_fixture.HoldsReview._review;_final=holds_review_fixture.HoldsReview._final
++    _state=holds_review_fixture.HoldsReview._state;_http_wait=holds_review_fixture.HoldsReview._http_wait
++    _connection=holds_review_fixture.HoldsReview._connection;_wait_for_blocker=holds_review_fixture.HoldsReview._wait_for_blocker
+     def test_new_parent_wait_precedes_holds_session_check(self):
+         for act in ('audience_discharge','notice_resolve'):
+             for prepare in (False,True):
+@@ -337,7 +338,21 @@
+             self.conn.execute("UPDATE spine.cards SET overlay='engaged' WHERE card_id=%s",(card,))
+             self.assertEqual(self._final(path,review).status_code,409)
+ 
+-class NoticeLocks(NoticeActionReview):
++class NoticeLocks(unittest.TestCase):
++    setUpClass=classmethod(notice_fixture.NoticeActionReview.setUpClass.__func__)
++    tearDownClass=classmethod(notice_fixture.NoticeActionReview.tearDownClass.__func__)
++    setUp=notice_fixture.NoticeActionReview.setUp
++    _drafted=notice_fixture.NoticeActionReview._drafted
++    _sign_in=notice_fixture.NoticeActionReview._sign_in
++    _assert_unsigned=notice_fixture.NoticeActionReview._assert_unsigned
++    _connection=notice_fixture.NoticeActionReview._connection
++    _wait_for_blocker=notice_fixture.NoticeActionReview._wait_for_blocker
++    _review=notice_fixture.NoticeActionReview._review
++    _body=notice_fixture.NoticeActionReview._body
++    _confirm=notice_fixture.NoticeActionReview._confirm
++    _count=notice_fixture.NoticeActionReview._count
++    _http_wait=notice_fixture.NoticeActionReview._http_wait
++
+     def test_new_parent_gate_precedes_approval_and_refusal_cookie_check(self):
+         for act in ('approve','reject'):
+             for phase in ('prepare','final'):
+@@ -373,7 +388,15 @@
+         review=self._review(notice,'reject');result=self._confirm(notice,review,'reject')
+         self.assertEqual(result.status_code,200,result.text)
+ 
+-class CorrectionDependency(Confession):
++class CorrectionDependency(unittest.TestCase):
++    setUpClass=classmethod(correction_fixture.Confession.setUpClass.__func__)
++    tearDownClass=classmethod(correction_fixture.Confession.tearDownClass.__func__)
++    _n=0
++    _seed_member=correction_fixture.Confession._seed_member
++    _a_signed_notice=correction_fixture.Confession._a_signed_notice
++    _confession_snapshot=correction_fixture.Confession._confession_snapshot
++    _card_counts=correction_fixture.Confession._card_counts
++
+     def test_current_direct_correction_constructor_conflicts_with_reopened_i1(self):
+         from packages.spine.tests.test_confession import T
+         from packages.spine.notify.confession import compose_and_approve_confession

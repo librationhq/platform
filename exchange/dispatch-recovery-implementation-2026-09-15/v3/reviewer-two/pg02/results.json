@@ -1,0 +1,36 @@
+{
+  "run": 1,
+  "success": true,
+  "selected": [
+    "probes.Review.test_z_missing_link_rule_is_record_local_not_a_worker_abort"
+  ],
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 15.605034000007436,
+  "observations": [
+    {
+      "case": "missing-link-rule",
+      "worker_errors": [],
+      "healthy_states": [
+        "acknowledged",
+        "acknowledged"
+      ],
+      "debt_calls": 2,
+      "new_calls": 0,
+      "direct_receipt": null,
+      "incomplete_record_unchanged": true
+    }
+  ],
+  "maintained_observations": {},
+  "input_count": 288,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4317",
+    "label-checked removal with volumes"
+  ],
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "scope": "Fictional historical 128 migration sequence; no successor numbering, provider, full AC2/AC10, or gate qualification"
+}

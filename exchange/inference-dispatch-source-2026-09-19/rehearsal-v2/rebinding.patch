@@ -1,0 +1,11 @@
+--- exchange/inference-dispatch-source-2026-09-19/rehearsal/run_db.py
++++ exchange/inference-dispatch-source-2026-09-19/rehearsal-v2/run_db.py
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'b21c6540e7392ebd918fa99ccec9cfeb9c1e480735d7b81ff2eaab2e3ad5e6ed'
++SELECTION_SHA = 'bf9647696c3c15adb64e1884dbdc38933e61401409b499a0f69e1f709af3302e'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

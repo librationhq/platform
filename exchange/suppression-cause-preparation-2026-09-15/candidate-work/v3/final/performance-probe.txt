@@ -1,0 +1,13 @@
+Isolated rotated suppression v3 profile run; worker4296 existing capped PG18.
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{"name": "dense1024", "deliveries": 1024, "suppressed": 1024, "history_records": 1024, "medians": {"baseline": 0.302, "v1": 122.788, "v2": 5.865, "v3": 4.672}, "v1_v2_v3_equal_baseline_counts_conserved": true}
+{"name": "dense4096", "deliveries": 4096, "suppressed": 4096, "history_records": 4096, "medians": {"baseline": 1.0835, "v1": 1882.9255, "v2": 26.119, "v3": 18.893500000000003}, "v1_v2_v3_equal_baseline_counts_conserved": true}
+{"name": "queued0", "deliveries": 2048, "suppressed": 0, "history_records": 0, "medians": {"baseline": 0.57, "v1": 1.561, "v2": 1.3295, "v3": 1.3555}, "v1_v2_v3_equal_baseline_counts_conserved": true}
+{"name": "queued8192", "deliveries": 2048, "suppressed": 0, "history_records": 8192, "medians": {"baseline": 0.648, "v1": 1.7415, "v2": 49.348, "v3": 1.519}, "v1_v2_v3_equal_baseline_counts_conserved": true}
+{"name": "queued32768", "deliveries": 2048, "suppressed": 0, "history_records": 32768, "medians": {"baseline": 0.692, "v1": 1.694, "v2": 155.341, "v3": 1.5505}, "v1_v2_v3_equal_baseline_counts_conserved": true}
+{"name": "sparse32768", "deliveries": 64, "suppressed": 1, "history_records": 32768, "medians": {"baseline": 0.3665, "v1": 18.067999999999998, "v2": 155.13049999999998, "v3": 33.39149999999999}, "v1_v2_v3_equal_baseline_counts_conserved": true}
+{"name": "unrelated2304", "deliveries": 384, "suppressed": 384, "history_records": 2304, "medians": {"baseline": 0.34550000000000003, "v1": 99.7105, "v2": 12.982, "v3": 6.236000000000001}, "v1_v2_v3_equal_baseline_counts_conserved": true}
+{"name": "empty32768", "deliveries": 0, "suppressed": 0, "history_records": 32768, "medians": {"baseline": 0.09, "v1": 0.096, "v2": 0.0955, "v3": 0.134}, "v1_v2_v3_equal_baseline_counts_conserved": true}
+All isolated profiles and five three-version semantic controls passed.
+assigned worker absent after label-checked container/volume cleanup

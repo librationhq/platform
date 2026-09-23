@@ -1,0 +1,20 @@
+# Session recovery: focus departure survives the commit gap
+
+15 September 2026. T0/off-cliff exchange-only successor. The previous candidate's first review and normal native browser journey passed; its second independent review **refused** a response-sampling-to-React-commit focus race. Those bytes, reports and evidence remain unchanged. This successor is frozen for two independent rechecks, not enacted or landed.
+
+The old Shell remembered the focused control just before queuing its terminal state. If the operator then focused an outside control and that control disappeared in the upcoming render, layout saw BODY and reclaimed focus using the stale remembered owner. The same gap affected password retirement410. The controlling reviewer probe uses normal React-owned removal of the outside control; no caller, authentication, or action-latch bypass is needed.
+
+The successor adds scope-local blur capture to the existing Shell and SignIn section. An actual departure cancels the remembered claim; movement within the originating scope updates its owner. Existing layout recovery still requires a current generation, a removed owned node and otherwise-lost focus. There is no document listener, global focus framework, authority change, child remount, credential storage, new copy or draft/latch change. Only ConsoleShell runtime changes over the predecessor; one nine-case regression file is added. The 52-source composition includes all51 predecessor sources, unchanged apart from that Shell.
+
+Actual root verification:
+
+- Nine new root cases on exact predecessor runtime: **three failed, six passed** (`commit-gap-baseline.txt`). All three paths—reload, sign-in identity completion and retirement410—reclaimed relinquished focus. Surviving-outside and in-scope controls passed.
+- Exact same nine tests on successor: **nine passed** (`commit-gap-candidate.txt`).
+- Frozen final independent refusal probe `307ef433…d5dc6`, copied verbatim with unchanged imports/assertions: **11 passed** (`refusal-replay-qualified.txt`). Its two React-owned commit-gap failures are now passing; this root replay does not substitute for the reviewer's independent verdict.
+- Selected regression: **103 passed** across the new9, earlier18, unchanged Shell16 and unchanged session-propagation matrix60 (`regression-tests.txt`). Strict TypeScript passed for the52-source composition and separately for that composition plus the exact external11-probe (`type-check.txt`, `all-source-types-qualified.txt`).
+
+Harness failures are retained. Initial setup stopped when an announced reviewer-probe hash changed during that review's final refinement; a dependent startup then lacked its config (`commit-gap-red.txt`), before tests. The first external-probe run could not resolve installed React from its new location, and its root TypeScript config could not resolve vite/client. A local symlink to the same existing node_modules resolved both without changing source, tests or check strength. `harness-notes.txt` records each. Only the qualified captures count as executed passing checks.
+
+`focus-departure.patch` is the two-target delta from the exact predecessor. `candidate.patch` is the cumulative finite proposal against measured actual originals. `freeze.py` verifies52 source bindings, unchanged predecessor/original bytes, and both zero-fuzz/no-offset patch reconstructions; `source-manifest.json` binds the complete subject and evidence. No current product/canon/Git state is changed.
+
+The earlier native browser/API witness at `../live/` used predecessor runtime8641e844 and is **not** attributed to this successor. A bounded successor native witness remains ahead, as do two independent rechecks. Native assistive-technology, complete visual/accessibility acceptance, SSO/provider qualification, durable operation reconciliation, full oracle, D10's reserved initial mechanism/enactment, all other reserved acts and the complete platform remain separate. Q11/Q12 remain deferred. Parked campaign packages and protected sources remain untouched. Root continues the rechecks and owned local qualification.

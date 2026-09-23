@@ -1,0 +1,23 @@
+{
+  "manifest": "de40bef4ba3ff5520ef27b154617ee5acdce98fd48d36dd01508e06b9352a8de",
+  "only_changed_from_v1": [
+    "packages/spine/tests/test_terminal_holds.py",
+    "packages/spine/tests/test_console_quarantine.py",
+    "packages/spine/tests/test_quarantine_review.py"
+  ],
+  "other_targets_unchanged": 51,
+  "all_runtime_schema_unchanged": true,
+  "compile_python_count": 51,
+  "reconstruction": {
+    "own-delta.patch": {
+      "sha256": "cd5555a534346a14643b215fbd769d350273549ed5b54f8c874f45d7251fa849",
+      "exact_outputs": 54,
+      "capture_sha256": "f927ff46e0acd1390aaa9fd6c1ec9acdf5e09d468ed65e5c4faa6c86ab0e4a3a"
+    },
+    "candidate.patch": {
+      "sha256": "00cbf3e6f248df188ca5d9252186430d6159d25847e40a35902d5749b02703cc",
+      "exact_outputs": 54,
+      "capture_sha256": "9a5b92411c2c497f0955f5689c406b493b3ab0daccc506ad0867f004dc49db77"
+    }
+  }
+}

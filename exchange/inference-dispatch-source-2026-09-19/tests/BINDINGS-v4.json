@@ -1,0 +1,40 @@
+{
+  "preparation": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION-v4.json",
+    "bytes": 59032,
+    "sha256": "2d5b35769101ff8a3981346c32b5b723d6c2632be946e6e18f252d7449ba3f21"
+  },
+  "previous": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION-v3.json",
+    "bytes": 58600,
+    "sha256": "7a759d92a9a987581e6166714cefab9a388e08092fb911052d8ea7d44af6cb5c"
+  },
+  "test": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/test_dispatch_sources_v3.py",
+    "bytes": 24875,
+    "sha256": "a885eeeaded991b65ed277f257ef027bdbdde59278da46785a7e98a93ef640ff"
+  },
+  "patch": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/taxonomy-family-v3.patch",
+    "bytes": 757,
+    "sha256": "2120f9117589ac8f8739e1fe3f93d2a91851feb1987d491e0181eb3263e82fca"
+  },
+  "family_constraint": {
+    "path": "db/migrations/0005_releases.sql",
+    "bytes": 18024,
+    "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80"
+  },
+  "changed_literal": {
+    "from": "fictional",
+    "to": "service",
+    "leaf": "fictional.unrelated",
+    "routing": false
+  },
+  "assertions_unchanged": true,
+  "SQL_inventory_unchanged": true,
+  "subject_unchanged": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/inspection.py",
+    "bytes": 14606,
+    "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+  }
+}

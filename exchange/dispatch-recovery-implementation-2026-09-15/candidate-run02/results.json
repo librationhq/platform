@@ -1,0 +1,1071 @@
+{
+  "completed_at": "2026-09-15T01:14:37.587004+00:00",
+  "cases": [
+    {
+      "scenario": "control",
+      "card": "f772f761-51a0-4fe9-a31a-f214ef81baf7",
+      "notice": "4f7f2922-8f6f-44dd-91bd-a430bd4fcb9a",
+      "outbox": "f3990cd0-93d8-4305-8651-4136f71dab22",
+      "before": {
+        "outbox_state": "pending",
+        "lease_expires_at": null,
+        "notice_state": "approved",
+        "approval_id": "145a0132-2fa7-4e9f-a646-87a9250787b7",
+        "artifact_hash": "ee3138196af6e2a80abac8b3c92f7faa9b32cffb9f48c2c763c6912a61470286",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "process": {
+        "pid": 2712,
+        "returncode": 0,
+        "milestone": null
+      },
+      "after_process": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:35.717151+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "145a0132-2fa7-4e9f-a646-87a9250787b7",
+        "artifact_hash": "ee3138196af6e2a80abac8b3c92f7faa9b32cffb9f48c2c763c6912a61470286",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "8537c527-5593-4085-9afe-9ec446dd1cf3",
+          "b91ebe60-f43d-4e4f-9eba-43e6f91db463",
+          "d63ae937-7f4a-4de0-9769-fd002c55412f"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "f772f761-51a0-4fe9-a31a-f214ef81baf7",
+          "notice_id": "4f7f2922-8f6f-44dd-91bd-a430bd4fcb9a",
+          "staging_id": "482405e5-987c-4430-880a-219aca205510",
+          "approval_id": "145a0132-2fa7-4e9f-a646-87a9250787b7"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "worker_dispatch_result": {
+        "armed": 0,
+        "dispatched": [],
+        "refused": [],
+        "released": [],
+        "reclaimed": 0,
+        "continued": [],
+        "receipts": [
+          {
+            "outbox_id": "f3990cd0-93d8-4305-8651-4136f71dab22",
+            "proof": "pending"
+          }
+        ],
+        "recovery_debt": {
+          "sending": 0,
+          "outcome_ambiguous": 0,
+          "executed_without_preparation_binding": 0,
+          "ambiguity_reconciliation": "unqualified",
+          "poison_retry_and_paging": "unimplemented"
+        }
+      },
+      "after_worker_dispatch": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:35.717151+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "145a0132-2fa7-4e9f-a646-87a9250787b7",
+        "artifact_hash": "ee3138196af6e2a80abac8b3c92f7faa9b32cffb9f48c2c763c6912a61470286",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "8537c527-5593-4085-9afe-9ec446dd1cf3",
+          "b91ebe60-f43d-4e4f-9eba-43e6f91db463",
+          "d63ae937-7f4a-4de0-9769-fd002c55412f"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "f772f761-51a0-4fe9-a31a-f214ef81baf7",
+          "notice_id": "4f7f2922-8f6f-44dd-91bd-a430bd4fcb9a",
+          "staging_id": "482405e5-987c-4430-880a-219aca205510",
+          "approval_id": "145a0132-2fa7-4e9f-a646-87a9250787b7"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "after_expired_recovery_pass": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:35.717151+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "145a0132-2fa7-4e9f-a646-87a9250787b7",
+        "artifact_hash": "ee3138196af6e2a80abac8b3c92f7faa9b32cffb9f48c2c763c6912a61470286",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "8537c527-5593-4085-9afe-9ec446dd1cf3",
+          "b91ebe60-f43d-4e4f-9eba-43e6f91db463",
+          "d63ae937-7f4a-4de0-9769-fd002c55412f"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "f772f761-51a0-4fe9-a31a-f214ef81baf7",
+          "notice_id": "4f7f2922-8f6f-44dd-91bd-a430bd4fcb9a",
+          "staging_id": "482405e5-987c-4430-880a-219aca205510",
+          "approval_id": "145a0132-2fa7-4e9f-a646-87a9250787b7"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "after_fold_and_worker": {
+        "outbox_state": "acknowledged",
+        "lease_expires_at": "2026-09-15 01:14:35.717151+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "145a0132-2fa7-4e9f-a646-87a9250787b7",
+        "artifact_hash": "ee3138196af6e2a80abac8b3c92f7faa9b32cffb9f48c2c763c6912a61470286",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "8537c527-5593-4085-9afe-9ec446dd1cf3",
+          "b91ebe60-f43d-4e4f-9eba-43e6f91db463",
+          "d63ae937-7f4a-4de0-9769-fd002c55412f"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "f772f761-51a0-4fe9-a31a-f214ef81baf7",
+          "notice_id": "4f7f2922-8f6f-44dd-91bd-a430bd4fcb9a",
+          "staging_id": "482405e5-987c-4430-880a-219aca205510",
+          "approval_id": "145a0132-2fa7-4e9f-a646-87a9250787b7"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      }
+    },
+    {
+      "scenario": "after_claim",
+      "card": "da1f41d1-8404-444b-af83-0fc6fc178276",
+      "notice": "ce23e769-64dd-4a74-9a11-0c6a55bc3f94",
+      "outbox": "7262b5e8-d3c8-42d2-900b-322297371395",
+      "before": {
+        "outbox_state": "pending",
+        "lease_expires_at": null,
+        "notice_state": "approved",
+        "approval_id": "52f004f7-e2b2-4f48-bc81-164ae4fd1f5b",
+        "artifact_hash": "e2be475c1dd8941d895c227ed43d486b014bd4707f831143f328f6b2aa3245ef",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "process": {
+        "pid": 2720,
+        "returncode": -9,
+        "milestone": {
+          "name": "after_claim",
+          "pid": 2720
+        }
+      },
+      "after_process": {
+        "outbox_state": "claimed",
+        "lease_expires_at": "2026-09-15 01:14:36.156715+00:00",
+        "notice_state": "approved",
+        "approval_id": "52f004f7-e2b2-4f48-bc81-164ae4fd1f5b",
+        "artifact_hash": "e2be475c1dd8941d895c227ed43d486b014bd4707f831143f328f6b2aa3245ef",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "worker_dispatch_result": {
+        "armed": 0,
+        "dispatched": [],
+        "refused": [],
+        "released": [],
+        "reclaimed": 0,
+        "continued": [],
+        "receipts": [
+          {
+            "outbox_id": "f3990cd0-93d8-4305-8651-4136f71dab22",
+            "proof": "pending"
+          }
+        ],
+        "recovery_debt": {
+          "sending": 0,
+          "outcome_ambiguous": 0,
+          "executed_without_preparation_binding": 0,
+          "ambiguity_reconciliation": "unqualified",
+          "poison_retry_and_paging": "unimplemented"
+        }
+      },
+      "after_worker_dispatch": {
+        "outbox_state": "claimed",
+        "lease_expires_at": "2026-09-15 01:14:36.156715+00:00",
+        "notice_state": "approved",
+        "approval_id": "52f004f7-e2b2-4f48-bc81-164ae4fd1f5b",
+        "artifact_hash": "e2be475c1dd8941d895c227ed43d486b014bd4707f831143f328f6b2aa3245ef",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "after_expired_recovery_pass": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:15:37.110806+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "52f004f7-e2b2-4f48-bc81-164ae4fd1f5b",
+        "artifact_hash": "e2be475c1dd8941d895c227ed43d486b014bd4707f831143f328f6b2aa3245ef",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "a549b061-ff48-491d-a190-79153f3e488c",
+          "bb981cf2-ea43-43b5-bf3b-e6e06474615a",
+          "ff740f1e-8a96-4ae5-9087-79be8317b155"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "da1f41d1-8404-444b-af83-0fc6fc178276",
+          "notice_id": "ce23e769-64dd-4a74-9a11-0c6a55bc3f94",
+          "staging_id": "fd510809-67f4-4df5-aba8-6d348c4ee593",
+          "approval_id": "52f004f7-e2b2-4f48-bc81-164ae4fd1f5b"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "after_fold_and_worker": {
+        "outbox_state": "acknowledged",
+        "lease_expires_at": "2026-09-15 01:15:37.110806+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "52f004f7-e2b2-4f48-bc81-164ae4fd1f5b",
+        "artifact_hash": "e2be475c1dd8941d895c227ed43d486b014bd4707f831143f328f6b2aa3245ef",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "a549b061-ff48-491d-a190-79153f3e488c",
+          "bb981cf2-ea43-43b5-bf3b-e6e06474615a",
+          "ff740f1e-8a96-4ae5-9087-79be8317b155"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "da1f41d1-8404-444b-af83-0fc6fc178276",
+          "notice_id": "ce23e769-64dd-4a74-9a11-0c6a55bc3f94",
+          "staging_id": "fd510809-67f4-4df5-aba8-6d348c4ee593",
+          "approval_id": "52f004f7-e2b2-4f48-bc81-164ae4fd1f5b"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      }
+    },
+    {
+      "scenario": "after_fence",
+      "card": "6c27b09f-92a2-4840-8ef2-1fb7f42e63d2",
+      "notice": "4b140c0b-8ee7-425a-ba47-bb54c1bdcdb5",
+      "outbox": "9c8df4af-4ecf-4bc0-a3d2-5eaea5717488",
+      "before": {
+        "outbox_state": "pending",
+        "lease_expires_at": null,
+        "notice_state": "approved",
+        "approval_id": "1c6c74f3-d134-41c6-a95a-8886be617b00",
+        "artifact_hash": "a4cd95265f6d9e368e170b597cea15a6af07de342140f6c98a9d96e9d08a6c50",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "process": {
+        "pid": 2721,
+        "returncode": -9,
+        "milestone": {
+          "name": "after_fence",
+          "pid": 2721
+        }
+      },
+      "after_process": {
+        "outbox_state": "claimed",
+        "lease_expires_at": "2026-09-15 01:14:36.510840+00:00",
+        "notice_state": "approved",
+        "approval_id": "1c6c74f3-d134-41c6-a95a-8886be617b00",
+        "artifact_hash": "a4cd95265f6d9e368e170b597cea15a6af07de342140f6c98a9d96e9d08a6c50",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "worker_dispatch_result": {
+        "armed": 0,
+        "dispatched": [],
+        "refused": [],
+        "released": [],
+        "reclaimed": 0,
+        "continued": [],
+        "receipts": [
+          {
+            "outbox_id": "f3990cd0-93d8-4305-8651-4136f71dab22",
+            "proof": "pending"
+          }
+        ],
+        "recovery_debt": {
+          "sending": 0,
+          "outcome_ambiguous": 0,
+          "executed_without_preparation_binding": 0,
+          "ambiguity_reconciliation": "unqualified",
+          "poison_retry_and_paging": "unimplemented"
+        }
+      },
+      "after_worker_dispatch": {
+        "outbox_state": "claimed",
+        "lease_expires_at": "2026-09-15 01:14:36.510840+00:00",
+        "notice_state": "approved",
+        "approval_id": "1c6c74f3-d134-41c6-a95a-8886be617b00",
+        "artifact_hash": "a4cd95265f6d9e368e170b597cea15a6af07de342140f6c98a9d96e9d08a6c50",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "after_expired_recovery_pass": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:15:37.219061+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "1c6c74f3-d134-41c6-a95a-8886be617b00",
+        "artifact_hash": "a4cd95265f6d9e368e170b597cea15a6af07de342140f6c98a9d96e9d08a6c50",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "1b426c22-4304-4163-a1b3-8d7288a37397",
+          "2ad080fa-d923-4da1-a0c1-dc6ed3857880",
+          "ec94ecd3-ba41-4d26-a5f4-6e1187bd0855"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "6c27b09f-92a2-4840-8ef2-1fb7f42e63d2",
+          "notice_id": "4b140c0b-8ee7-425a-ba47-bb54c1bdcdb5",
+          "staging_id": "38e589c8-9bc4-41c6-a5c8-72fd3e217c23",
+          "approval_id": "1c6c74f3-d134-41c6-a95a-8886be617b00"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "after_fold_and_worker": {
+        "outbox_state": "acknowledged",
+        "lease_expires_at": "2026-09-15 01:15:37.219061+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "1c6c74f3-d134-41c6-a95a-8886be617b00",
+        "artifact_hash": "a4cd95265f6d9e368e170b597cea15a6af07de342140f6c98a9d96e9d08a6c50",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "1b426c22-4304-4163-a1b3-8d7288a37397",
+          "2ad080fa-d923-4da1-a0c1-dc6ed3857880",
+          "ec94ecd3-ba41-4d26-a5f4-6e1187bd0855"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "6c27b09f-92a2-4840-8ef2-1fb7f42e63d2",
+          "notice_id": "4b140c0b-8ee7-425a-ba47-bb54c1bdcdb5",
+          "staging_id": "38e589c8-9bc4-41c6-a5c8-72fd3e217c23",
+          "approval_id": "1c6c74f3-d134-41c6-a95a-8886be617b00"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      }
+    },
+    {
+      "scenario": "inside_materialization",
+      "card": "77689b8e-d15b-48c5-8ec5-bfdafcf0deeb",
+      "notice": "a7425acd-78f7-4518-9995-2932173960a6",
+      "outbox": "da9bd8f1-59ce-4392-97db-4b5784d4e97f",
+      "before": {
+        "outbox_state": "pending",
+        "lease_expires_at": null,
+        "notice_state": "approved",
+        "approval_id": "eb693659-51f4-4641-8414-5b73879a4222",
+        "artifact_hash": "dd34f3cb42d739f2c67cd22e3ee842be28b3dd0123fd0e289d1813f5ce295dd9",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "process": {
+        "pid": 2728,
+        "returncode": -9,
+        "milestone": {
+          "name": "inside_materialization",
+          "pid": 2728
+        }
+      },
+      "after_process": {
+        "outbox_state": "claimed",
+        "lease_expires_at": "2026-09-15 01:14:36.865747+00:00",
+        "notice_state": "approved",
+        "approval_id": "eb693659-51f4-4641-8414-5b73879a4222",
+        "artifact_hash": "dd34f3cb42d739f2c67cd22e3ee842be28b3dd0123fd0e289d1813f5ce295dd9",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "worker_dispatch_result": {
+        "armed": 0,
+        "dispatched": [],
+        "refused": [],
+        "released": [],
+        "reclaimed": 0,
+        "continued": [],
+        "receipts": [
+          {
+            "outbox_id": "f3990cd0-93d8-4305-8651-4136f71dab22",
+            "proof": "pending"
+          }
+        ],
+        "recovery_debt": {
+          "sending": 0,
+          "outcome_ambiguous": 0,
+          "executed_without_preparation_binding": 0,
+          "ambiguity_reconciliation": "unqualified",
+          "poison_retry_and_paging": "unimplemented"
+        }
+      },
+      "after_worker_dispatch": {
+        "outbox_state": "claimed",
+        "lease_expires_at": "2026-09-15 01:14:36.865747+00:00",
+        "notice_state": "approved",
+        "approval_id": "eb693659-51f4-4641-8414-5b73879a4222",
+        "artifact_hash": "dd34f3cb42d739f2c67cd22e3ee842be28b3dd0123fd0e289d1813f5ce295dd9",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "after_expired_recovery_pass": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:15:37.289186+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "eb693659-51f4-4641-8414-5b73879a4222",
+        "artifact_hash": "dd34f3cb42d739f2c67cd22e3ee842be28b3dd0123fd0e289d1813f5ce295dd9",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "0f6d07e9-8a5d-4aa4-9529-abfcca6776fa",
+          "df0e3c40-02eb-4323-9067-804ebc463f6e",
+          "e7a2b351-5179-4c7b-a507-ba5b9f460854"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "77689b8e-d15b-48c5-8ec5-bfdafcf0deeb",
+          "notice_id": "a7425acd-78f7-4518-9995-2932173960a6",
+          "staging_id": "52df303e-ad22-49f4-afb0-3f9807b24d08",
+          "approval_id": "eb693659-51f4-4641-8414-5b73879a4222"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "after_fold_and_worker": {
+        "outbox_state": "acknowledged",
+        "lease_expires_at": "2026-09-15 01:15:37.289186+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "eb693659-51f4-4641-8414-5b73879a4222",
+        "artifact_hash": "dd34f3cb42d739f2c67cd22e3ee842be28b3dd0123fd0e289d1813f5ce295dd9",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "0f6d07e9-8a5d-4aa4-9529-abfcca6776fa",
+          "df0e3c40-02eb-4323-9067-804ebc463f6e",
+          "e7a2b351-5179-4c7b-a507-ba5b9f460854"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "77689b8e-d15b-48c5-8ec5-bfdafcf0deeb",
+          "notice_id": "a7425acd-78f7-4518-9995-2932173960a6",
+          "staging_id": "52df303e-ad22-49f4-afb0-3f9807b24d08",
+          "approval_id": "eb693659-51f4-4641-8414-5b73879a4222"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      }
+    },
+    {
+      "scenario": "before_wire",
+      "card": "50eb4dad-51ee-4348-a722-c19fc72b3472",
+      "notice": "dcb1ea7b-490e-48bc-99e5-05658a4c8c21",
+      "outbox": "cbf0ab23-0c54-411c-8805-bb231d80eae4",
+      "before": {
+        "outbox_state": "pending",
+        "lease_expires_at": null,
+        "notice_state": "approved",
+        "approval_id": "0b63bac5-9d89-45a7-b34e-22ac4a673eba",
+        "artifact_hash": "75ed7f08de75f3ea6c592fa6fdf71e9471404d28e7cd0fc5dbbf9515a730f386",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "process": {
+        "pid": 2729,
+        "returncode": -9,
+        "milestone": {
+          "name": "before_wire",
+          "pid": 2729
+        }
+      },
+      "after_process": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:37.376891+00:00",
+        "notice_state": "dispatching",
+        "approval_id": "0b63bac5-9d89-45a7-b34e-22ac4a673eba",
+        "artifact_hash": "75ed7f08de75f3ea6c592fa6fdf71e9471404d28e7cd0fc5dbbf9515a730f386",
+        "delivery_states": {
+          "queued": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "42ec4596-cc0b-49aa-9e3c-b3d5caeea25c",
+          "90386f52-7130-4278-a686-e8a3ff51d62e",
+          "d3c4a873-6658-4143-9387-251303f5ab17"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "50eb4dad-51ee-4348-a722-c19fc72b3472",
+          "notice_id": "dcb1ea7b-490e-48bc-99e5-05658a4c8c21",
+          "staging_id": "b14141a3-9ab8-4d06-90a1-b29627bcfb22",
+          "approval_id": "0b63bac5-9d89-45a7-b34e-22ac4a673eba"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "worker_dispatch_result": {
+        "armed": 0,
+        "dispatched": [],
+        "refused": [],
+        "released": [],
+        "reclaimed": 0,
+        "continued": [
+          {
+            "notice_id": "dcb1ea7b-490e-48bc-99e5-05658a4c8c21",
+            "accepted": 3,
+            "failed": 0,
+            "ambiguous": 0,
+            "unroutable": 0,
+            "withheld": 0
+          }
+        ],
+        "receipts": [
+          {
+            "outbox_id": "f3990cd0-93d8-4305-8651-4136f71dab22",
+            "proof": "pending"
+          },
+          {
+            "outbox_id": "cbf0ab23-0c54-411c-8805-bb231d80eae4",
+            "proof": "pending"
+          }
+        ],
+        "recovery_debt": {
+          "sending": 0,
+          "outcome_ambiguous": 0,
+          "executed_without_preparation_binding": 0,
+          "ambiguity_reconciliation": "unqualified",
+          "poison_retry_and_paging": "unimplemented"
+        }
+      },
+      "after_worker_dispatch": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:37.376891+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "0b63bac5-9d89-45a7-b34e-22ac4a673eba",
+        "artifact_hash": "75ed7f08de75f3ea6c592fa6fdf71e9471404d28e7cd0fc5dbbf9515a730f386",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "42ec4596-cc0b-49aa-9e3c-b3d5caeea25c",
+          "90386f52-7130-4278-a686-e8a3ff51d62e",
+          "d3c4a873-6658-4143-9387-251303f5ab17"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "50eb4dad-51ee-4348-a722-c19fc72b3472",
+          "notice_id": "dcb1ea7b-490e-48bc-99e5-05658a4c8c21",
+          "staging_id": "b14141a3-9ab8-4d06-90a1-b29627bcfb22",
+          "approval_id": "0b63bac5-9d89-45a7-b34e-22ac4a673eba"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "after_expired_recovery_pass": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:37.376891+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "0b63bac5-9d89-45a7-b34e-22ac4a673eba",
+        "artifact_hash": "75ed7f08de75f3ea6c592fa6fdf71e9471404d28e7cd0fc5dbbf9515a730f386",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "42ec4596-cc0b-49aa-9e3c-b3d5caeea25c",
+          "90386f52-7130-4278-a686-e8a3ff51d62e",
+          "d3c4a873-6658-4143-9387-251303f5ab17"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "50eb4dad-51ee-4348-a722-c19fc72b3472",
+          "notice_id": "dcb1ea7b-490e-48bc-99e5-05658a4c8c21",
+          "staging_id": "b14141a3-9ab8-4d06-90a1-b29627bcfb22",
+          "approval_id": "0b63bac5-9d89-45a7-b34e-22ac4a673eba"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "after_fold_and_worker": {
+        "outbox_state": "acknowledged",
+        "lease_expires_at": "2026-09-15 01:14:37.376891+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "0b63bac5-9d89-45a7-b34e-22ac4a673eba",
+        "artifact_hash": "75ed7f08de75f3ea6c592fa6fdf71e9471404d28e7cd0fc5dbbf9515a730f386",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "42ec4596-cc0b-49aa-9e3c-b3d5caeea25c",
+          "90386f52-7130-4278-a686-e8a3ff51d62e",
+          "d3c4a873-6658-4143-9387-251303f5ab17"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "50eb4dad-51ee-4348-a722-c19fc72b3472",
+          "notice_id": "dcb1ea7b-490e-48bc-99e5-05658a4c8c21",
+          "staging_id": "b14141a3-9ab8-4d06-90a1-b29627bcfb22",
+          "approval_id": "0b63bac5-9d89-45a7-b34e-22ac4a673eba"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      }
+    },
+    {
+      "scenario": "after_provider_before_record",
+      "card": "1c745a9e-eb1f-45d6-86ae-56421a357d28",
+      "notice": "ea022766-92b8-4eb4-b903-c845d25dacae",
+      "outbox": "10e010aa-ee8b-4983-a60a-fb308e9da4a3",
+      "before": {
+        "outbox_state": "pending",
+        "lease_expires_at": null,
+        "notice_state": "approved",
+        "approval_id": "348247f3-f406-4014-bbc9-23784e70c633",
+        "artifact_hash": "0445ee13b7cfad817d47b4211d8871aadf47658a2e57cde3fbd2118d6cec8874",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "process": {
+        "pid": 2730,
+        "returncode": -9,
+        "milestone": {
+          "name": "after_provider_before_record",
+          "pid": 2730
+        }
+      },
+      "after_process": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:37.817170+00:00",
+        "notice_state": "dispatching",
+        "approval_id": "348247f3-f406-4014-bbc9-23784e70c633",
+        "artifact_hash": "0445ee13b7cfad817d47b4211d8871aadf47658a2e57cde3fbd2118d6cec8874",
+        "delivery_states": {
+          "queued": 2,
+          "sending": 1
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "1e351e86-9a4a-42bc-81cc-2cb56e9353af",
+          "6f7f46f3-f291-4736-bf2f-e2d118b77f71",
+          "bb79e309-905c-4bd8-9fd0-51ddebf416e8"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "1c745a9e-eb1f-45d6-86ae-56421a357d28",
+          "notice_id": "ea022766-92b8-4eb4-b903-c845d25dacae",
+          "staging_id": "960aa49c-5db1-483d-8367-33d94d1a47d3",
+          "approval_id": "348247f3-f406-4014-bbc9-23784e70c633"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 1,
+        "provider_distinct_deliveries": 1
+      },
+      "worker_dispatch_result": {
+        "armed": 0,
+        "dispatched": [],
+        "refused": [],
+        "released": [],
+        "reclaimed": 0,
+        "continued": [
+          {
+            "notice_id": "ea022766-92b8-4eb4-b903-c845d25dacae",
+            "accepted": 2,
+            "failed": 0,
+            "ambiguous": 0,
+            "unroutable": 0,
+            "withheld": 0,
+            "unresolved_sending": 1
+          }
+        ],
+        "receipts": [
+          {
+            "outbox_id": "f3990cd0-93d8-4305-8651-4136f71dab22",
+            "proof": "pending"
+          },
+          {
+            "outbox_id": "cbf0ab23-0c54-411c-8805-bb231d80eae4",
+            "proof": "pending"
+          },
+          {
+            "outbox_id": "10e010aa-ee8b-4983-a60a-fb308e9da4a3",
+            "proof": "pending"
+          }
+        ],
+        "recovery_debt": {
+          "sending": 1,
+          "outcome_ambiguous": 0,
+          "executed_without_preparation_binding": 0,
+          "ambiguity_reconciliation": "unqualified",
+          "poison_retry_and_paging": "unimplemented"
+        }
+      },
+      "after_worker_dispatch": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:37.817170+00:00",
+        "notice_state": "dispatching",
+        "approval_id": "348247f3-f406-4014-bbc9-23784e70c633",
+        "artifact_hash": "0445ee13b7cfad817d47b4211d8871aadf47658a2e57cde3fbd2118d6cec8874",
+        "delivery_states": {
+          "gateway_accepted": 2,
+          "sending": 1
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "1e351e86-9a4a-42bc-81cc-2cb56e9353af",
+          "6f7f46f3-f291-4736-bf2f-e2d118b77f71",
+          "bb79e309-905c-4bd8-9fd0-51ddebf416e8"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "1c745a9e-eb1f-45d6-86ae-56421a357d28",
+          "notice_id": "ea022766-92b8-4eb4-b903-c845d25dacae",
+          "staging_id": "960aa49c-5db1-483d-8367-33d94d1a47d3",
+          "approval_id": "348247f3-f406-4014-bbc9-23784e70c633"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "after_expired_recovery_pass": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:37.817170+00:00",
+        "notice_state": "dispatching",
+        "approval_id": "348247f3-f406-4014-bbc9-23784e70c633",
+        "artifact_hash": "0445ee13b7cfad817d47b4211d8871aadf47658a2e57cde3fbd2118d6cec8874",
+        "delivery_states": {
+          "gateway_accepted": 2,
+          "sending": 1
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "1e351e86-9a4a-42bc-81cc-2cb56e9353af",
+          "6f7f46f3-f291-4736-bf2f-e2d118b77f71",
+          "bb79e309-905c-4bd8-9fd0-51ddebf416e8"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "1c745a9e-eb1f-45d6-86ae-56421a357d28",
+          "notice_id": "ea022766-92b8-4eb4-b903-c845d25dacae",
+          "staging_id": "960aa49c-5db1-483d-8367-33d94d1a47d3",
+          "approval_id": "348247f3-f406-4014-bbc9-23784e70c633"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "after_fold_and_worker": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:37.817170+00:00",
+        "notice_state": "dispatching",
+        "approval_id": "348247f3-f406-4014-bbc9-23784e70c633",
+        "artifact_hash": "0445ee13b7cfad817d47b4211d8871aadf47658a2e57cde3fbd2118d6cec8874",
+        "delivery_states": {
+          "gateway_accepted": 2,
+          "sending": 1
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "1e351e86-9a4a-42bc-81cc-2cb56e9353af",
+          "6f7f46f3-f291-4736-bf2f-e2d118b77f71",
+          "bb79e309-905c-4bd8-9fd0-51ddebf416e8"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "1c745a9e-eb1f-45d6-86ae-56421a357d28",
+          "notice_id": "ea022766-92b8-4eb4-b903-c845d25dacae",
+          "staging_id": "960aa49c-5db1-483d-8367-33d94d1a47d3",
+          "approval_id": "348247f3-f406-4014-bbc9-23784e70c633"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      }
+    },
+    {
+      "scenario": "before_activate",
+      "card": "e7645c30-bea5-4b23-95fc-6601c9578b9e",
+      "notice": "f5d292b1-8141-4f8e-9048-badb0888aa2b",
+      "outbox": "e1dda24e-de8d-4cbb-8264-d2c1144489e2",
+      "before": {
+        "outbox_state": "pending",
+        "lease_expires_at": null,
+        "notice_state": "approved",
+        "approval_id": "ff6c6dbc-90f4-4906-8fe0-09e83817bba0",
+        "artifact_hash": "dd07205683cb9b34ddc4d8741490c2028588afb464423824d5039603b7eaff8c",
+        "delivery_states": {},
+        "deliveries": 0,
+        "delivery_ids": [],
+        "preparation": null,
+        "dispatch_events_staged": 0,
+        "provider_calls": 0,
+        "provider_distinct_deliveries": 0
+      },
+      "process": {
+        "pid": 2737,
+        "returncode": -9,
+        "milestone": {
+          "name": "before_activate",
+          "pid": 2737
+        }
+      },
+      "after_process": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:38.248153+00:00",
+        "notice_state": "dispatching",
+        "approval_id": "ff6c6dbc-90f4-4906-8fe0-09e83817bba0",
+        "artifact_hash": "dd07205683cb9b34ddc4d8741490c2028588afb464423824d5039603b7eaff8c",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "46ea4e3d-2bb4-4776-8b85-ef8983e2ff33",
+          "8714e953-70cc-4950-a639-2b9c6e39aeef",
+          "fedaa798-e380-4822-bb44-85aff270091b"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "e7645c30-bea5-4b23-95fc-6601c9578b9e",
+          "notice_id": "f5d292b1-8141-4f8e-9048-badb0888aa2b",
+          "staging_id": "d68f2eaa-7ac5-4d37-89cd-82f1acb75fb2",
+          "approval_id": "ff6c6dbc-90f4-4906-8fe0-09e83817bba0"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "worker_dispatch_result": {
+        "armed": 0,
+        "dispatched": [],
+        "refused": [],
+        "released": [],
+        "reclaimed": 0,
+        "continued": [
+          {
+            "notice_id": "ea022766-92b8-4eb4-b903-c845d25dacae",
+            "accepted": 0,
+            "failed": 0,
+            "ambiguous": 0,
+            "unroutable": 0,
+            "withheld": 0,
+            "unresolved_sending": 1
+          },
+          {
+            "notice_id": "f5d292b1-8141-4f8e-9048-badb0888aa2b",
+            "continued": "notice_active"
+          }
+        ],
+        "receipts": [
+          {
+            "outbox_id": "f3990cd0-93d8-4305-8651-4136f71dab22",
+            "proof": "pending"
+          },
+          {
+            "outbox_id": "cbf0ab23-0c54-411c-8805-bb231d80eae4",
+            "proof": "pending"
+          },
+          {
+            "outbox_id": "10e010aa-ee8b-4983-a60a-fb308e9da4a3",
+            "proof": "pending"
+          },
+          {
+            "outbox_id": "e1dda24e-de8d-4cbb-8264-d2c1144489e2",
+            "proof": "pending"
+          }
+        ],
+        "recovery_debt": {
+          "sending": 1,
+          "outcome_ambiguous": 0,
+          "executed_without_preparation_binding": 0,
+          "ambiguity_reconciliation": "unqualified",
+          "poison_retry_and_paging": "unimplemented"
+        }
+      },
+      "after_worker_dispatch": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:38.248153+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "ff6c6dbc-90f4-4906-8fe0-09e83817bba0",
+        "artifact_hash": "dd07205683cb9b34ddc4d8741490c2028588afb464423824d5039603b7eaff8c",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "46ea4e3d-2bb4-4776-8b85-ef8983e2ff33",
+          "8714e953-70cc-4950-a639-2b9c6e39aeef",
+          "fedaa798-e380-4822-bb44-85aff270091b"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "e7645c30-bea5-4b23-95fc-6601c9578b9e",
+          "notice_id": "f5d292b1-8141-4f8e-9048-badb0888aa2b",
+          "staging_id": "d68f2eaa-7ac5-4d37-89cd-82f1acb75fb2",
+          "approval_id": "ff6c6dbc-90f4-4906-8fe0-09e83817bba0"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "after_expired_recovery_pass": {
+        "outbox_state": "executed",
+        "lease_expires_at": "2026-09-15 01:14:38.248153+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "ff6c6dbc-90f4-4906-8fe0-09e83817bba0",
+        "artifact_hash": "dd07205683cb9b34ddc4d8741490c2028588afb464423824d5039603b7eaff8c",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "46ea4e3d-2bb4-4776-8b85-ef8983e2ff33",
+          "8714e953-70cc-4950-a639-2b9c6e39aeef",
+          "fedaa798-e380-4822-bb44-85aff270091b"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "e7645c30-bea5-4b23-95fc-6601c9578b9e",
+          "notice_id": "f5d292b1-8141-4f8e-9048-badb0888aa2b",
+          "staging_id": "d68f2eaa-7ac5-4d37-89cd-82f1acb75fb2",
+          "approval_id": "ff6c6dbc-90f4-4906-8fe0-09e83817bba0"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      },
+      "after_fold_and_worker": {
+        "outbox_state": "acknowledged",
+        "lease_expires_at": "2026-09-15 01:14:38.248153+00:00",
+        "notice_state": "notice_active",
+        "approval_id": "ff6c6dbc-90f4-4906-8fe0-09e83817bba0",
+        "artifact_hash": "dd07205683cb9b34ddc4d8741490c2028588afb464423824d5039603b7eaff8c",
+        "delivery_states": {
+          "gateway_accepted": 3
+        },
+        "deliveries": 3,
+        "delivery_ids": [
+          "46ea4e3d-2bb4-4776-8b85-ef8983e2ff33",
+          "8714e953-70cc-4950-a639-2b9c6e39aeef",
+          "fedaa798-e380-4822-bb44-85aff270091b"
+        ],
+        "preparation": {
+          "format": "dispatch-preparation/v1",
+          "card_id": "e7645c30-bea5-4b23-95fc-6601c9578b9e",
+          "notice_id": "f5d292b1-8141-4f8e-9048-badb0888aa2b",
+          "staging_id": "d68f2eaa-7ac5-4d37-89cd-82f1acb75fb2",
+          "approval_id": "ff6c6dbc-90f4-4906-8fe0-09e83817bba0"
+        },
+        "dispatch_events_staged": 1,
+        "provider_calls": 3,
+        "provider_distinct_deliveries": 3
+      }
+    }
+  ],
+  "expiry_witness": {
+    "remaining_claims": 3,
+    "all_expired": true
+  },
+  "fold_result": {
+    "sealed": 69,
+    "quarantined": 0
+  },
+  "scope": "one control and six targeted worker-process kills; SMS fake only; real PostgreSQL, privileged fixture; worker dispatch organ only; not AC-10"
+}

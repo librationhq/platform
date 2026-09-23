@@ -1,0 +1,34 @@
+--- baseline04/MemberRecordRoute.tsx
++++ candidate05/MemberRecordRoute.tsx
+@@ -16,6 +16,7 @@
+   const [checked, setChecked] = useState<CheckedView | null>(null)
+   const refresh = useRef<() => void>(() => {})
+   const visits = useRef(0)
++  const status = useRef<HTMLDivElement>(null)
+   useEffect(() => {
+     let active = true
+     let generation = 0
+@@ -56,17 +57,20 @@
+       : state.error ? state.error
+         : state.status === 'closed' ? 'This record view is closed.'
+           : state.status === 'unavailable' ? 'Your session could not be checked. Check it again before continuing.'
+-            : !ready ? 'Checking your session…'
++            : !ready ? state.status === 'checking' ? 'Checking your session…' : 'Check your session before continuing.'
+               : !member ? 'Records require a current member session.' : ''
+   return <main className="member-record">
+     <nav aria-label="Member pages"><Link to="/">Go to the report form</Link></nav>
+     {!member && <h1>Your retained record</h1>}
+-    <div role="status" aria-live="polite">{message}</div>
++    <div ref={status} tabIndex={-1} role="status" aria-live="polite">{message}</div>
+     {state.status !== 'closed' && <div className="member-session">
+       <button type="button" disabled={!!state.action} onClick={() => refresh.current()}>Check session</button>
+       {(state.context?.member || state.error || state.status === 'unavailable') && <>
+         <p className="dim">Signing in or out clears this tab’s current report. A submitted report may already have been received.</p>
+-        <button className="secondary" type="button" disabled={!!state.action} onClick={() => { void owner.logout() }}>Sign out</button>
++        <button className="secondary" type="button" disabled={!!state.action} onClick={event => {
++          if (document.activeElement === event.currentTarget) status.current?.focus({ preventScroll: true })
++          void owner.logout()
++        }}>Sign out</button>
+       </>}
+     </div>}
+     {member && checked && <MemberRecordBody key={checked.visit} scope={member} transport={transport} />}

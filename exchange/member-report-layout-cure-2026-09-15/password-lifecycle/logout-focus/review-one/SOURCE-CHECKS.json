@@ -1,0 +1,67 @@
+{
+  "manifest_sha256": "5b18259b36ebcddf19afe5f74165e1d8250494f77d1018cdf7ebe8476fa4ba06",
+  "verified_entries": 30,
+  "unchanged_inherited_test_files": [
+    "web/src/ReportPage.test.tsx",
+    "web/src/ReportLifecycle.test.ts",
+    "web/src/ReportSession.test.ts",
+    "web/src/MemberReporting.test.ts",
+    "web/src/MemberReport.test.tsx",
+    "web/src/MemberReturnFocus.test.tsx",
+    "web/src/MemberEditingPosition.test.tsx",
+    "web/src/FocusReviewOne.test.tsx",
+    "web/src/ReviewerFailureFocus.test.tsx",
+    "web/src/MemberReportLayout.test.tsx",
+    "web/src/ReviewerLayoutFinal.test.tsx",
+    "web/src/CredentialLifetime.test.tsx"
+  ],
+  "maker_results": {
+    "baseline01": {
+      "passed": 82,
+      "failed": 7,
+      "total": 89,
+      "exit_codes": {
+        "types": 0,
+        "tests": 1
+      },
+      "changes": [],
+      "dependency_changes": [],
+      "children": [
+        {
+          "check": "types",
+          "reaped": true
+        },
+        {
+          "check": "tests",
+          "reaped": true
+        }
+      ],
+      "results_sha256": "543306e1cffe7e7efc948c54b40695ab09e8ece6a296244b8ece59d2a9244267",
+      "vitest_sha256": "b07d60dacf34fb65303dd0708d3f205e392285b994b284cfe1b84fdf185a5936"
+    },
+    "candidate01": {
+      "passed": 89,
+      "failed": 0,
+      "total": 89,
+      "exit_codes": {
+        "types": 0,
+        "tests": 0
+      },
+      "changes": [],
+      "dependency_changes": [],
+      "children": [
+        {
+          "check": "types",
+          "reaped": true
+        },
+        {
+          "check": "tests",
+          "reaped": true
+        }
+      ],
+      "results_sha256": "878e20797be19afe114ac546e92d4731bf4512a2ed5612b2c68ec7c3b2208350",
+      "vitest_sha256": "c9d9e0a8433010c8a224b42a46d2c21c6ab64025a753baadbb4e835dee7f00cd"
+    }
+  },
+  "reviewer_runner_sha256": "f02e6fa931f1e6e9f96b9bc1424fb5644603cd1b5cfe2bd3ce8d36f4b79e5828"
+}

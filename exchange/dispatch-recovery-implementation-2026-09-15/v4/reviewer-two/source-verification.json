@@ -1,0 +1,37 @@
+{
+  "subject": {
+    "README.md": "ee2b498c9563b84858a5e960297e73e3f7563a87080d959ee317063c7b1179e1",
+    "source-manifest.json": "5a5d2e1365e1b2bcec88c78819bc1bacdbde43c0f92d7b4e1d08b92283138f34",
+    "evidence.json": "81fe35344a02ea8d617695fab5d29e791a9282bb834744e8e7a413ff62e42b7d"
+  },
+  "own_patch": "88bbf8a293bb76234c8e52d0732c8ea1010beb00e96ad7020a4fb260493ac31c",
+  "cumulative_patch": "dcb1e9ea85e97c9cf9066c6a16e4baae3de22e57e42caac28df0c20277080ead",
+  "candidates": 62,
+  "unchanged_parent_targets": 60,
+  "owned_python_compile": 2,
+  "patch_checks": [
+    {
+      "patch": "own-delta.patch",
+      "targets": 2,
+      "zero_fuzz_offset_exact": true
+    },
+    {
+      "patch": "candidate.patch",
+      "targets": 62,
+      "zero_fuzz_offset_exact": true
+    }
+  ],
+  "only_runtime_function_changed": "_drive_queued",
+  "unchanged_wire_gap_functions": [
+    "run_send",
+    "_begin_delivery",
+    "_move"
+  ],
+  "exact_prior_probe_file": "5bc3089e3771acec95f1564542dda1b3eb4dacf576d05c0a43a01f87572ea9a7",
+  "prior_refusal_unchanged": true,
+  "maker_evidence_bindings_verified": 29,
+  "own_sources": {
+    "packages/spine/notify/send.py": "2260bb08875daa8e54531d55a812f5ff1e34f3260894677e94ee0b1cc21cc69d",
+    "packages/spine/tests/test_dispatch_record_isolation.py": "bb59541611aba5d15a7d76f5dfafcf40c6b2668e9862e964d5084322e9480dd3"
+  }
+}

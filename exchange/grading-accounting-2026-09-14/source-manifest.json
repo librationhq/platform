@@ -1,0 +1,20 @@
+{
+  "packages/spine/tests/corpus_harness.py": "36657fe8af7b67c40d4cd826a7a1792b48cadd0bfc4bae62d7a6c65bde3e8f67",
+  "packages/spine/tests/test_corpus.py": "adb1985a102cb69c2a83a972e23669a236092cb469875b7b52687104f2abd2b5",
+  "packages/spine/understand/contracts.py": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+  "exchange/MERGED_FLOORS_PROPOSAL.md": "7b3892ba160d2e33f5ebed7e05d8e1997b4c594f5b4ba8c45a518cfa64403532",
+  "exchange/sealed-lane/DIRECTED_FLOORS.md": "6d8af7560782b2526b12e03bd9267603a802ed933a7c58017d57367112722598",
+  "packages/spine/tests/corpus/channel_shapes.json": "417000891723ee5b59e9ffb109ad93ecdb5bc190e879d4996ac7bf49d74c7982",
+  "packages/spine/tests/corpus/danger_silence.json": "3f58600f9450d74278701a4e2e605457032c2d92f4c28507f453e87acb81df94",
+  "packages/spine/tests/corpus/duplicate_adjacent.json": "d443a3a912a07eab11f190d10c39df6e262253e2df2d37437121d719898e2c6f",
+  "packages/spine/tests/corpus/packet_blanks.json": "7d4865dbaebb29c79d1d51af76323578e6b7d5968f8a3c2831df0d2aa4487354",
+  "packages/spine/tests/corpus/t2_channel_shapes.json": "d0164ff82493bf6d24f3c98e1093110d25eb79c92962be61b1b941d54fdc9361",
+  "packages/spine/tests/corpus/t2_danger_clarify.json": "a973b7aff22c7dbc380e9947fb39919b43faaead474876989bee669ffb537de5",
+  "packages/spine/tests/corpus/t2_duplicate_adjacent.json": "dd0daf47dbea9dd135b640dd0504cc878b6ad3690bfd1a01e124adc278705334",
+  "packages/spine/tests/corpus/t2_packet_blanks.json": "2a2a05cad4267d5315e4611cfc65bf1a9ca9321de2d0588fd9bdbc0073b985f7",
+  "packages/spine/tests/corpus/t2_shield_lanes.json": "e50586da59f6247dde8e52736c43489e84118a88c52076226e4aaffc98c7e982",
+  "packages/spine/tests/corpus/t2_tripwire_lanes.json": "11785080a873ed166e1959b61014f1321b8c2857ad1c0e907d4b46209cd5cf78",
+  "packages/spine/tests/corpus/t2_urgency_boundaries.json": "e247a19fd70cf8a221b32c14196d4d2838469634bd5e92cc8be713c9d2b59a31",
+  "packages/spine/tests/corpus/tripwire_lanes.json": "5d3788e9cf64b02df5a6c0bbaddba990af2c88ac988c61e54757ad89cb6f1cd9",
+  "packages/spine/tests/corpus/urgency_boundaries.json": "cc5d2eb6dcb75dd6ed4fca3575079b0af80c472d2a6ba8372d8c0436670101ee"
+}

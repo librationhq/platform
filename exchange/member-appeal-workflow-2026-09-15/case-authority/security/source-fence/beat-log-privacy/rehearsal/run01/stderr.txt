@@ -1,0 +1,13 @@
+test_bad_counter_types_missing_values_and_lists_are_not_silently_zeroed (beat_log_contracts.BeatLogPrivacyContracts.test_bad_counter_types_missing_values_and_lists_are_not_silently_zeroed) ... ok
+test_exact_allowlisted_counters_use_return_semantics_and_signed64_bounds (beat_log_contracts.BeatLogPrivacyContracts.test_exact_allowlisted_counters_use_return_semantics_and_signed64_bounds) ... ok
+test_hostile_opaque_values_and_list_elements_are_not_touched (beat_log_contracts.BeatLogPrivacyContracts.test_hostile_opaque_values_and_list_elements_are_not_touched) ... ok
+test_known_refusal_shapes_and_nested_private_values_never_enter_logs (beat_log_contracts.BeatLogPrivacyContracts.test_known_refusal_shapes_and_nested_private_values_never_enter_logs) ... ok
+test_malformed_envelopes_and_hostile_mapping_keys_refuse_without_coercion (beat_log_contracts.BeatLogPrivacyContracts.test_malformed_envelopes_and_hostile_mapping_keys_refuse_without_coercion) ... ok
+test_raw_return_objects_and_private_details_are_not_mutated (beat_log_contracts.BeatLogPrivacyContracts.test_raw_return_objects_and_private_details_are_not_mutated) ... ok
+test_stopped_lists_and_wrappers_reject_hostile_values_without_echo (beat_log_contracts.BeatLogPrivacyContracts.test_stopped_lists_and_wrappers_reject_hostile_values_without_echo) ... ok
+test_unconfigured_quiet_stop_and_error_conflicts_have_fixed_statuses (beat_log_contracts.BeatLogPrivacyContracts.test_unconfigured_quiet_stop_and_error_conflicts_have_fixed_statuses) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.001s
+
+OK

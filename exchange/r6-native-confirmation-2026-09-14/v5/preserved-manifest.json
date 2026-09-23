@@ -1,0 +1,16 @@
+{
+  "candidate.patch": "c0f6905e16132bdce2b673ed1a613cb291e2944469b8fc8bab30bf35a10df907",
+  "source-manifest.json": "305cc8023078af920c2d5b0170fa2ad54c90a79c1c6dd858f1f194ebe59aef75",
+  "README.md": "facf7adafd9f663f5c020d545bc2616b5b7c6222bcd5eee4de29f3a649bd23ca",
+  "verification.json": "7ad85e5fdaaa11c2403998dff340f670aab218b9a7e8388ad43f2089683de6b3",
+  "prepare.py": "b3a73c338840bfad3854649ba4b6797bed57d97152f8de780c5bcc1596321098",
+  "tests-05.txt": "e55ed5df6ba7ada4bb23f37caa44b4bfc7434bdc60e2d1d9655a3a22157ced2f",
+  "types-05.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "baseline-final-test.txt": "29d65b0b62ded28dcad02e86789df62bb951cebe8f006e5800a855d546d81349",
+  "latch-negative.txt": "7dff9a071fb8f159d3a0363cea526bf91ff6b10a6dd1e397465a0323283b9607",
+  "candidate/web/src/console/ReviewConfirm.tsx": "2327606cffce35328aa091365981bce5eeaa59f00d493c4004a284fac8d7ccf9",
+  "candidate/web/src/console/ReviewConfirm.test.tsx": "c139c43dbb3572ee0ec3e8431486a8ec0e680486193ad9e2f7130fd2fa55be07",
+  "candidate/web/src/console/Escalations.tsx": "81e277385714f7aa31d0e9be5360a78c1a38da155e7ef6011bf1aba9ffdc97ca",
+  "candidate/web/src/console/Escalations.test.tsx": "a6dcb90af24720c6c3e50f8bfa18fd9732ba20b687c0b2e6df2e5ff0d649ebdb",
+  "candidate/web/src/console/console-shell.css": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+}

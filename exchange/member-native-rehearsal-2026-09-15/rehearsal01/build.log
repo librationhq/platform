@@ -1,0 +1,10 @@
+vite v8.2.0 building client environment for production...
+[2Ktransforming...✓ 106 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/.vite/manifest.json          0.18 kB │ gzip:  0.14 kB
+dist/index.html                   0.47 kB │ gzip:  0.30 kB
+dist/assets/index-WWQdSgm8.css    1.49 kB │ gzip:  0.59 kB
+dist/assets/index-DgOVqkRA.js   288.87 kB │ gzip: 90.99 kB
+
+✓ built in 129ms

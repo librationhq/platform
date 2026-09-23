@@ -1,0 +1,69 @@
+--- exchange/inference-effective-spend-2026-09-20/spend-v2.py
++++ exchange/inference-ordered-observer-2026-09-20/candidate01/spend.py
+@@ -83,7 +83,10 @@
+ only to unassociated legacy runs. New terminal meters are the primary charge
+ basis, priced once before or after their reserved ai_run is projected. A linked
+ late snapshot supplements an estimate per field; conflicting actual counts
+-remain unavailable, never latest-wins. The single query below reads the policy,
++remain unavailable, never arrival-time wins. Format2 has one actually ordered
++same-observer completion: its later accepted field cursor replaces the original
++partial count, while equal/missing fields preserve that counterpart. Format1 is
++unchanged and does not acquire cursor provenance retroactively. The query reads the policy,
+ current prices and all evidence in one statement snapshot. It is not a budget
+ reservation or dispatch permission.
+ """
+@@ -151,8 +154,6 @@
+     return start, nxt
+ 
+ 
+-# Multiply by the exact per-token decimal: numeric division can round a large
+-# quotient before a rate is applied. No intermediate division or float.
+ # One statement snapshot, numeric token arithmetic, no copied prompt/output or
+ # model-echo strings. MIN below is used ONLY with COUNT(DISTINCT)=1; it is not a
+ # max/latest authority rule. Unknown fields contribute no amount to the explicit
+@@ -167,7 +168,8 @@
+   LEFT JOIN spine.send_policy ON policy_key='ai_spend_ceiling'
+ ),
+ meters AS MATERIALIZED (
+-  SELECT m.tenant_id,m.attempt_id,m.settlement_id,m.run_id,m.logical_run_at,m.metering,a.provider,
++  SELECT m.tenant_id,m.attempt_id,m.settlement_id,m.run_id,m.logical_run_at,m.metering,
++         m.observer_version,m.observer_snapshot,a.provider,
+          convert_from(c.manifest_bytes,'UTF8')::jsonb->'body'->>'requested_model_id' AS model_id,
+          (a.attempt_id IS NULL OR c.configuration_id IS NULL) AS binding_missing
+   FROM scope q JOIN spine.inference_terminal_meters m ON m.tenant_id=q.tenant_id
+@@ -185,7 +187,14 @@
+            coalesce(sum(sample.flagged),0) AS flagged,coalesce(bool_or(sample.remote_evidence),false) AS remote_evidence
+     FROM (
+       SELECT CASE WHEN m.metering->>(k.field_name||'_source')='reported'
+-                  THEN (m.metering->>k.field_name)::numeric END AS tokens,
++                  AND NOT EXISTS (
++                    SELECT 1 FROM spine.inference_attempt_observations ordered_observation
++                    WHERE ordered_observation.tenant_id=m.tenant_id AND ordered_observation.attempt_id=m.attempt_id
++                      AND ordered_observation.observation_version=2 AND m.observer_version=2
++                      AND ordered_observation.facts->k.field_name<>'null'::jsonb
++                      AND (ordered_observation.observer_cursor->>(k.field_name||'_frame'))::numeric
++                          >(m.observer_snapshot->'cursor'->>(k.field_name||'_frame'))::numeric
++                  ) THEN (m.metering->>k.field_name)::numeric END AS tokens,
+              0 AS flagged,false AS remote_evidence
+       UNION ALL
+       SELECT (o.facts->>k.field_name)::numeric,
+@@ -228,7 +237,7 @@
+     coalesce(sum(CASE WHEN e.effective_source='not_called' OR e.effective_count=0 THEN 0::numeric
+                      WHEN (CASE WHEN e.field_name='tokens_in' THEN coalesce(price.usd_per_mtok_in,policy.rate_in)
+                        ELSE coalesce(price.usd_per_mtok_out,policy.rate_out) END)::text IN ('NaN','Infinity','-Infinity') THEN NULL
+-                     ELSE e.effective_count * 0.000001::numeric * CASE WHEN e.field_name='tokens_in'
++                     ELSE e.effective_count*0.000001::numeric * CASE WHEN e.field_name='tokens_in'
+                        THEN coalesce(price.usd_per_mtok_in,policy.rate_in)
+                        ELSE coalesce(price.usd_per_mtok_out,policy.rate_out) END END),0) AS known_usd
+   FROM effective e CROSS JOIN policy
+@@ -247,8 +256,8 @@
+       AS pricing_unavailable,
+     CASE WHEN (coalesce(a.tokens_in,0)<>0 AND coalesce(price.usd_per_mtok_in,policy.rate_in)::text IN ('NaN','Infinity','-Infinity'))
+            OR (coalesce(a.tokens_out,0)<>0 AND coalesce(price.usd_per_mtok_out,policy.rate_out)::text IN ('NaN','Infinity','-Infinity')) THEN NULL
+-      ELSE (CASE WHEN coalesce(a.tokens_in,0)=0 THEN 0::numeric ELSE a.tokens_in * 0.000001::numeric*coalesce(price.usd_per_mtok_in,policy.rate_in) END)
+-         +(CASE WHEN coalesce(a.tokens_out,0)=0 THEN 0::numeric ELSE a.tokens_out * 0.000001::numeric*coalesce(price.usd_per_mtok_out,policy.rate_out) END)
++      ELSE (CASE WHEN coalesce(a.tokens_in,0)=0 THEN 0::numeric ELSE a.tokens_in*0.000001::numeric*coalesce(price.usd_per_mtok_in,policy.rate_in) END)
++         +(CASE WHEN coalesce(a.tokens_out,0)=0 THEN 0::numeric ELSE a.tokens_out*0.000001::numeric*coalesce(price.usd_per_mtok_out,policy.rate_out) END)
+       END AS usd
+   FROM scope q JOIN spine.ai_runs a ON a.tenant_id=q.tenant_id CROSS JOIN policy
+   LEFT JOIN LATERAL (

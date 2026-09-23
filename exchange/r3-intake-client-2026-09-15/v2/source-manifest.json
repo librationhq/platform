@@ -1,0 +1,50 @@
+{
+  "status": "Frozen v2 exchange-only client cure; independent rechecks and real HTTP integration owed",
+  "tier": "T0",
+  "cliff": "off-cliff",
+  "files": {
+    "web/src/ReportPage.tsx": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v2/files/web/src/ReportPage.tsx",
+      "candidate_sha256": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+      "source_sha256": "1b034c29ddb27f943dd05d6d9930df5ea3041f817351dbd881be38964a50c19b",
+      "v1_sha256": "1495c685b42e237ab05219a407a33e6ddd9029007b9e5555b23448c5df1feb77"
+    },
+    "web/src/reportSubmission.ts": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v2/files/web/src/reportSubmission.ts",
+      "candidate_sha256": "5c2b2e8d100f0220f22a61a24c3ac24e3f77815a1286174911c12193b285ea86",
+      "source_sha256": null,
+      "v1_sha256": "0f0757b2df6cbeeec586d7680a81c4de3ab3c415fef25f9934adc3c8cd8eb20b"
+    },
+    "web/src/ReportPage.test.tsx": {
+      "candidate_path": "exchange/r3-intake-client-2026-09-15/v2/files/web/src/ReportPage.test.tsx",
+      "candidate_sha256": "e0f70e88af2ae94ec34f4a2bae1f21ab33aed3fecd9883c2c7ef69a2931d04ca",
+      "source_sha256": null,
+      "v1_sha256": "930d2fa1b2a0186953705d6b9a8c5e3a8b62946125b84324d23a7432ad327721"
+    }
+  },
+  "parent_manifest_sha256": "dc565b971ca33b8c3fd4efe87c1369ab86283fc70258c8e00367c4ec5e71afe4",
+  "patches": {
+    "candidate.patch": "637b6a419382e9501ebcf33df2b34c08aa75af00b767ca5659caeb44d1b23c59",
+    "cure.patch": "b0f9a18402f2f698ca2dadbda83ad569cc05a736b637af6a3b5c8f877075a97a"
+  },
+  "tests": {
+    "baseline01": {
+      "methods": 13,
+      "passed": 9,
+      "failed": 4
+    },
+    "baseline02": {
+      "methods": 14,
+      "passed": 9,
+      "failed": 5
+    },
+    "candidate01": {
+      "methods": 14,
+      "passed": 14,
+      "failed": 0,
+      "types_exit": 0,
+      "vitest_exit": 0
+    }
+  },
+  "limits": "Stubbed fetch/jsdom; no native browser/AT/backend/provider/current migrations/full oracle/enactment."
+}

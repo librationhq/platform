@@ -1,0 +1,44 @@
+{
+  "counts": {
+    "cards": 0,
+    "reports": 0,
+    "staging_quarantine": 5,
+    "intake_overflow": 0,
+    "event_staging": 0,
+    "events": 0,
+    "outbox": 0
+  },
+  "quarantines": [
+    [
+      "7b8a7c24-77df-46c1-bec0-24a2bffdd655",
+      null,
+      null,
+      null
+    ],
+    [
+      "7e993ae4-3cc9-44e1-ab41-e27e388217ee",
+      null,
+      null,
+      null
+    ],
+    [
+      "cafc918a-a495-4e61-8ff1-dceba2a4f547",
+      null,
+      null,
+      null
+    ],
+    [
+      "ef7bbfca-555a-4c56-99e0-6d05d9fc8d35",
+      null,
+      null,
+      null
+    ],
+    [
+      "f522a680-a51a-4274-b35b-c3be7c3b05e8",
+      null,
+      null,
+      null
+    ]
+  ],
+  "readmission_staging": []
+}

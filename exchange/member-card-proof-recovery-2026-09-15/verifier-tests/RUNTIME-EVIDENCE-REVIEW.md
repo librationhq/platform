@@ -1,0 +1,13 @@
+# Independent evidence follow-up — 2026-09-15
+
+**Disposition: APPROVED for the bounded verifier recovery demonstrated here.** This supplements the frozen `SOURCE-REVIEW.md`; it does not replace that report or authorize a landing. I authored the independent probes, not candidate implementation. Root executed both runs; I inspected their records and runner without rerunning them.
+
+The subject remains `candidate01/verify.py`, SHA-256 `8c989e38be373407d01d05860c0beb74109fbe2ee85a584f02f8cd1ae6f86631`. `run_verify.py` loads that exact implementation or the frozen predecessor, then the unchanged original 29-method suite and eight new methods. The fixtures construct their own chains, trees, digests and fictional local timestamp authorities. Verification invokes actual OpenSSL; no database, service or production TSA is involved.
+
+`baseline01` ran **37 methods**, with **17 assertion-failure observations and four error observations across seven new methods**. These are unittest method/subtest observations, not 21 separately failed methods. All original 29 methods passed. The four tracebacks originate in predecessor token decoding or checkpoint indexing: two null-token `TypeError`s, a missing-token `KeyError`, and a non-object `TypeError`. They are reproduced reader failures, not fixture/import failures. The other findings include order-dependent replacement rejection, global rejection of historical null/empty tokens, and legacy acceptance of a valid signature over the wrong actual range.
+
+`candidate01-run` ran **37/37 methods successfully, with zero failures, errors or skips**. It demonstrates recovery beside null, empty, invalid-base64, non-DER and wrong-authority receipts in both orders, while refusing invalid-only receipts and wrong ranges. The completed guard probes preserve canonical, chain, leaf, external head/CA and tenant-coverage refusals. The original suite remains unchanged; this is a finite set of discriminating cases, not exhaustive proof.
+
+Both result records identify the same runner and seven input bindings, complete final hashing, no input drift, and removed owned scratch. I independently rehashed those seven current inputs and the runner; they match the frozen records. Exact file bindings, counts and provenance are in `RUNTIME-EVIDENCE-REVIEW.json`.
+
+No source defect or fixture defect remains supported by this evidence. Database persistence/retry, actual worker scheduling, deployed timestamp authority, immutable custody, full platform acceptance and reserved enactment are outside this verdict. No new execution occurred during this review. Stopped after the follow-up.

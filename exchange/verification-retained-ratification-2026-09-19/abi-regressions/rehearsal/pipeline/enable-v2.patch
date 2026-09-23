@@ -1,0 +1,19 @@
+--- run_db.py
++++ run_db-v2.py
+@@ -1,4 +1,4 @@
+-"""Pinned ABI pipeline entrypoint; disabled until separately reviewed."""
++"""Pinned ABI pipeline entrypoint; enabled after independent source and instrument review."""
+ import hashlib
+ from pathlib import Path
+ 
+@@ -6,8 +6,8 @@
+ ROOT = HERE.parents[4]
+ SUITE = 'pipeline'
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '41527422fae6620ec9223c5f35581b6fd98dc36675f6a3002a3ce94470f094fd'
++SELECTION = HERE / 'SELECTION-v2.json'
++SELECTION_SHA = '8602f632564a42b9efbc5c7d504ecef7dace318c508d897386c77ca6f14c2d42'
+ COMMON = HERE.parent / 'common.py'
+ COMMON_SHA = 'a25d4c54e421db1f803d654b815c577dcc737b9528cad28f68dfea7c1b069aa5'
+ _source = COMMON.read_bytes()

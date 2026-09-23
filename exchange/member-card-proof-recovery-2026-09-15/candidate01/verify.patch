@@ -1,0 +1,96 @@
+--- predecessor/verify.py
++++ card-recovery/verify.py
+@@ -155,6 +155,15 @@
+     return isinstance(value, bytes) and len(value) == 32
+ 
+ 
++def _card_checkpoint_shape(cp, event_count):
++    # Null, empty or malformed historical token values are rejected per receipt;
++    # they must not veto a valid replacement. Structural metadata stays strict.
++    return (isinstance(cp, dict) and _hash(cp.get("root_hash"))
++            and type(cp.get("seq_from")) is int and type(cp.get("seq_to")) is int
++            and 1 <= cp["seq_from"] <= cp["seq_to"] <= event_count
++            and "tsa1_ref" in cp)
++
++
+ def _tenant_shape(export, expected_head):
+     """Validate the additive format before sorting, hashing or invoking OpenSSL."""
+     try:
+@@ -208,10 +217,7 @@
+                 return False
+             actual_leaves.add(key)
+         for cp in export["checkpoints"]:
+-            if (not _hash(cp["root_hash"]) or type(cp["seq_from"]) is not int
+-                    or type(cp["seq_to"]) is not int
+-                    or not 1 <= cp["seq_from"] <= cp["seq_to"] <= len(rows)
+-                    or not isinstance(cp["tsa1_ref"], str) or not cp["tsa1_ref"]):
++            if not _card_checkpoint_shape(cp, len(rows)):
+                 return False
+         return True
+     except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+@@ -302,10 +308,14 @@
+                          f"not the pinned head seq {expected_head['seq']} — a "
+                          "trailing card may have been deleted after export")
+ 
+-    # (c) MERKLE + (d) TIMESTAMP — per card; a card is VERIFIED only when
+-    #     its recomputed root matches a checkpoint whose token verifies
+-    #     against the PINNED CA.
+-    by_root = {c["root_hash"]: c for c in export["checkpoints"]}
++    # Card receipts are additive. A malformed structure refuses, while an
++    # invalid token is considered beside any valid exact-root/range replacement.
++    if (not isinstance(export.get("checkpoints"), list)
++            or any(not _card_checkpoint_shape(cp, len(events)) for cp in export["checkpoints"])):
++        return _fail("format", "invalid card checkpoint structure")
++    by_root = {}
++    for cp in export["checkpoints"]:
++        by_root.setdefault(cp["root_hash"], []).append(cp)
+     leaves_by_card = {}
+     for m in export["card_merkle"]:
+         leaves_by_card.setdefault(m["card_id"], {})[m["event_id"]] = \
+@@ -325,26 +335,30 @@
+                 return _fail("merkle", f"card {card_id}: a card_merkle leaf "
+                              "does not match sha256(0x00 ‖ row_hash)")
+         root = _merkle_root(recomputed)
+-        cp = by_root.get(root)
+-        if cp is None:
++        candidates = by_root.get(root, [])
++        if not candidates:
+             return _fail("merkle", f"card {card_id}: no checkpoint whose "
+                          "root_hash is this card's Merkle root")
+-        if cp.get("seq_from") is None or cp.get("seq_to") is None:
+-            return _fail("merkle", f"card {card_id}: the checkpoint carries "
+-                         "no signed seq range (D-141) — its head is unbound")
+-        if tenant_format and (cp["seq_from"] != card_events[0]["seq"]
+-                              or cp["seq_to"] != card_events[-1]["seq"]):
++        seq_from, seq_to = card_events[0]["seq"], card_events[-1]["seq"]
++        matching = [cp for cp in candidates
++                    if cp["seq_from"] == seq_from and cp["seq_to"] == seq_to]
++        if not matching:
+             return _fail("merkle", f"card {card_id}: checkpoint range differs from its events")
+-        digest = _checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
+-        try:
+-            token_ok = _verify_rfc3161(base64.b64decode(cp["tsa1_ref"], validate=True), digest,
+-                                       trusted_ca_pem)
+-        except (ValueError, binascii.Error, OSError, subprocess.SubprocessError):
+-            token_ok = False
++        digest = _checkpoint_digest(root, seq_from, seq_to)
++        token_ok = False
++        for cp in matching:
++            if not isinstance(cp["tsa1_ref"], str) or not cp["tsa1_ref"]:
++                continue
++            try:
++                token = base64.b64decode(cp["tsa1_ref"], validate=True)
++                token_ok = _verify_rfc3161(token, digest, trusted_ca_pem)
++            except (ValueError, binascii.Error, OSError, subprocess.SubprocessError):
++                token_ok = False
++            if token_ok:
++                break
+         if not token_ok:
+-            return _fail("timestamp", f"card {card_id}: the RFC-3161 token "
+-                         "does not verify over the root+range digest against "
+-                         "the pinned CA")
++            return _fail("timestamp", f"card {card_id}: no RFC-3161 receipt verifies "
++                         "over the exact root+range against the pinned CA")
+         verified_cards.add(card_id)
+ 
+     # Tenant coverage supplements every card check above; it waives none.

@@ -1,0 +1,353 @@
+{
+  "scope": "T0 off-cliff source/test preparation for prospective T2 immutable input capture; no execution",
+  "required_selected_modules": {
+    "packages": {
+      "path": "packages/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine": {
+      "path": "packages/spine/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.understand": {
+      "path": "packages/spine/understand/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages.spine.tenancy": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/tenant-context-errors/candidate01/tenancy.py",
+      "bytes": 14107,
+      "sha256": "bbd3d8f5368626b7d20ee5de02abc9ff69fb04a671029183a6fe6183e251a6cc"
+    },
+    "appeal_security_fence": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/security_fence.py",
+      "bytes": 3194,
+      "sha256": "b5da4162d3b919b36179aa8c47f6d72a5fba875977faaf79425e6b14f62a96a9"
+    },
+    "packages.spine.understand.contracts": {
+      "path": "packages/spine/understand/contracts.py",
+      "bytes": 21827,
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839"
+    },
+    "packages.spine.understand.runs": {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate01/files/packages/spine/understand/runs.py",
+      "bytes": 23998,
+      "sha256": "0832f30970b3b63b835f75863cbdaddc4e3e2b4e65452674a4bc986ad9c3c40a"
+    },
+    "packages.spine.understand.prompts": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate01/prompts.py",
+      "bytes": 54960,
+      "sha256": "db96aa06944b1a3ec19d7688f47fe428d2503a7d0d0eef8717ee8429c9ed5822"
+    },
+    "packages.spine.understand.taxonomy": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate01/taxonomy.py",
+      "bytes": 6025,
+      "sha256": "51f671e87dab13c2aa76560e7027c5409aeb8845721a8d6cd136a7b053dd8859"
+    },
+    "pass_input_contracts": {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/tests/test_pass_inputs.py",
+      "bytes": 23657,
+      "sha256": "3d1caf9566366b9f86612158978059a4bcfbe9a1084f90408da2fa2e9993ab56"
+    }
+  },
+  "module_count": 10,
+  "actual_empty_package_count": 3,
+  "full_module_imports": true,
+  "AST_extractions": [],
+  "suite_alias": "pass_input_contracts",
+  "test_class": "PassInputContracts",
+  "methods": [
+    "test_all_eight_renderings_equal_legacy_and_exact_report_refs",
+    "test_report_edits_additions_and_moves_do_not_change_frozen_rounds",
+    "test_graph_and_taxonomy_additions_do_not_change_frozen_rounds",
+    "test_actual_step_and_card_progress_do_not_invalidate_input_versions",
+    "test_immutable_typed_capture_requires_real_owner_and_complete_sources",
+    "test_missing_legacy_witness_and_shredded_ancestor_refuse",
+    "test_finite_inventory_and_taxonomy_bounds_refuse_without_truncation",
+    "test_capture_waits_for_actual_source_writer_then_reads_committed_input"
+  ],
+  "test_ids": [
+    "pass_input_contracts.PassInputContracts.test_all_eight_renderings_equal_legacy_and_exact_report_refs",
+    "pass_input_contracts.PassInputContracts.test_report_edits_additions_and_moves_do_not_change_frozen_rounds",
+    "pass_input_contracts.PassInputContracts.test_graph_and_taxonomy_additions_do_not_change_frozen_rounds",
+    "pass_input_contracts.PassInputContracts.test_actual_step_and_card_progress_do_not_invalidate_input_versions",
+    "pass_input_contracts.PassInputContracts.test_immutable_typed_capture_requires_real_owner_and_complete_sources",
+    "pass_input_contracts.PassInputContracts.test_missing_legacy_witness_and_shredded_ancestor_refuse",
+    "pass_input_contracts.PassInputContracts.test_finite_inventory_and_taxonomy_bounds_refuse_without_truncation",
+    "pass_input_contracts.PassInputContracts.test_capture_waits_for_actual_source_writer_then_reads_committed_input"
+  ],
+  "method_count": 8,
+  "schema_recipe": {
+    "base_preparation": {
+      "path": "exchange/verification-retained-ratification-2026-09-19/tests/PREPARATION-v2.json",
+      "bytes": 52949,
+      "sha256": "d7e2c3760850c7a4e8c609413a139670bd3504a3165d1eb4291476e89833408b"
+    },
+    "field": "schema_setup",
+    "prefix_count": 131,
+    "append": [
+      {
+        "path": "exchange/understanding-pass-inputs-2026-09-19/tests/pre-version-fixture.sql",
+        "bytes": 1184,
+        "sha256": "02da8bc439545d6462de9a11f9a8059c3128de0b8b0db5ffb3b90ff53120a80b"
+      },
+      {
+        "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/schema/case_access.prospective.sql",
+        "bytes": 22411,
+        "sha256": "743cf5acadb72ec47eb96933bd4ac4c267adf5b8d757bfc247bdeccb72ecd3de"
+      },
+      {
+        "path": "exchange/understanding-pass-inputs-2026-09-19/tests/fixture.sql",
+        "bytes": 1289,
+        "sha256": "d82dbd8afbf9a37840a08d3869414e9d153f11e228d2e76e10258f507106f1e7"
+      }
+    ]
+  },
+  "schema_count": 134,
+  "schema_materialized_sha256": "3b3f8fcb149227e8924259044b45d60c7e1597e5976de4ff0566c04ddeb15ca9",
+  "runtime_reference": {
+    "packet": "exchange/living-loop-runtime-qualification-2026-09-19",
+    "helper": {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/preflight-v5.py",
+      "bytes": 32728,
+      "sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec"
+    },
+    "manifest": {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME-v2.json",
+      "bytes": 156198,
+      "sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946"
+    },
+    "python": {
+      "path": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+      "bytes": 34640,
+      "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+    },
+    "prerequisites": [
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/parent-results.json",
+        "bytes": 1018,
+        "sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132"
+      },
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/child-results.json",
+        "bytes": 290894,
+        "sha256": "a4e84f3b1131586deff872caea32e96f5911fdd4f7a260bba78e9da15977bcd7"
+      },
+      {
+        "path": "exchange/living-loop-runtime-qualification-2026-09-19/OUTCOME-run04.md",
+        "bytes": 5349,
+        "sha256": "41dcf61cd903697a3985979de53f4e72d55f2110bbdcb5a7ca20df428f90799d"
+      }
+    ]
+  },
+  "configuration": {
+    "port": 9868,
+    "host": "127.0.0.1",
+    "admin_user": "postgres",
+    "admin_password": "test",
+    "app_user": "spine_app",
+    "app_password": "fictional-pass-capture",
+    "database": "postgres",
+    "connect_timeout": 3,
+    "entry": "configure(admin_dsn=..., app_dsn=...)",
+    "additional_fixture_roles": {
+      "capture_fixture_source": "fictional-capture-source"
+    }
+  },
+  "original_source_comparison": {
+    "prompts": {
+      "original": {
+        "path": "packages/spine/understand/prompts.py",
+        "bytes": 41007,
+        "sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e"
+      },
+      "candidate": {
+        "path": "exchange/understanding-pass-inputs-2026-09-19/candidate01/prompts.py",
+        "bytes": 54960,
+        "sha256": "db96aa06944b1a3ec19d7688f47fe428d2503a7d0d0eef8717ee8429c9ed5822"
+      },
+      "changed_existing_functions": [
+        "prompts_for"
+      ],
+      "unchanged_existing_functions": [
+        "graph_release_in_force",
+        "campus_list",
+        "render_campus_list",
+        "render_taxonomy",
+        "render_report",
+        "render_card_so_far",
+        "_reports"
+      ],
+      "original_constant_expression_bytes_sha256": {
+        "CITE": "7e7d4131684223bf5f80610184788924c2445952ffba8cfe55f8a14e4294e214",
+        "AMENDMENT_CITE": "c24fb05b80cd3febfbfe1c31365c6a6ab32cdeb73bd34dab748edefe377f0a2d",
+        "STANDING_INSTRUCTION": "4dd2db3f0d909a7311eb9ac6f021b0183b78da9974202f3425a920d1bec33dff",
+        "REPORT_BLOCK_EXAMPLE": "0165711ca1d9848d3ebef4a0e430b06e046c9c548beb975f11bb13a4df89a36b",
+        "STEP_TURNS": "868ca7e469b32f57e0ae48966a2dc93c216c559f9ce7e6d19fa09530415ff957",
+        "RATIFIED_TEXTS": "a6c39233d4b31068e5f1d64bad00340376a0a062e8580d06104b80d9abc726de",
+        "TAXONOMY_SLOT": "b3d0d5fd76dd07bac4196b8898ce57590e55560eefb15e04fb68c0d21c0081e1",
+        "GRAPH_SLOT": "19247e19e5a56e9915cbfb612fc8c04a5d2e8054875a243c33d1116d9d33c43a",
+        "NAMEABLE": "435cf74cf28bf2a71c256768fe0be8970be2f525891684fb21fdc1a40e50ed3d",
+        "FURNITURE": "f980be22f2d5a9ff3c05c8fce6182ccc96860e149b368f5d5633c53ce8894466"
+      }
+    },
+    "taxonomy": {
+      "original": {
+        "path": "packages/spine/understand/taxonomy.py",
+        "bytes": 5412,
+        "sha256": "6e64844f65938607dd337430912f534e6f5eb882325f865472848044d08228d2"
+      },
+      "candidate": {
+        "path": "exchange/understanding-pass-inputs-2026-09-19/candidate01/taxonomy.py",
+        "bytes": 6025,
+        "sha256": "51f671e87dab13c2aa76560e7027c5409aeb8845721a8d6cd136a7b053dd8859"
+      },
+      "changed_existing_functions": [
+        "load_release"
+      ],
+      "unchanged_existing_functions": [
+        "routes_to_a_team"
+      ],
+      "original_constant_expression_bytes_sha256": {}
+    }
+  },
+  "artifacts": [
+    {
+      "path": "exchange/ratification-card-authority-2026-09-19/ADMISSION-PRODUCER-PLAN.md",
+      "bytes": 14465,
+      "sha256": "9bbecb2d1b3c8409caa85e880acb562bf36cabc4870ef44a1b5e22c3ef7d868e"
+    },
+    {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/README.md",
+      "bytes": 5790,
+      "sha256": "15c20d447ad9dea9185635c499c2662c442ddc34e20b52fc099763cfbef206c2"
+    },
+    {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate01/prompts.py.patch",
+      "bytes": 15490,
+      "sha256": "922fda2bb9c4a0a0a1606511f80ee922678941e13cccb35750aa86badd901171"
+    },
+    {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/candidate01/taxonomy.py.patch",
+      "bytes": 2148,
+      "sha256": "b3294a5a5252a33a66d376e2b03493c1f41e2a97678144e493c00b55d15cc772"
+    },
+    {
+      "path": "packages/spine/understand/prompts.py",
+      "bytes": 41007,
+      "sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e"
+    },
+    {
+      "path": "packages/spine/understand/taxonomy.py",
+      "bytes": 5412,
+      "sha256": "6e64844f65938607dd337430912f534e6f5eb882325f865472848044d08228d2"
+    }
+  ],
+  "boundaries": {
+    "third_party": "Actual psycopg and Pydantic validation plus their qualified dependencies; no HTTP imports",
+    "targets": "Actual capture, unchanged shared renderer, taxonomy reader, source-fenced record_step, typed owners/fence and fictional SQL only",
+    "excluded": "No worker, pipeline orchestration, provider, HTTP, fold, checkpoint, retained-pass publication, current action authorization or real-data activation",
+    "fixtures": "Direct reports use null receipt IDs. Missing witness is seeded after origin/fence but before unchanged witness schema. No fabricated negative assessment or receipt transfer.",
+    "concurrency": "One ordinary-role capture thread; live PostgreSQL wait/query observations. Finite connect/statement/lock waits, cancellation and joins.",
+    "profile": "One test-only call observer composes/restores prior profile and refuses actual psycopg/read-helper calls while pure rendering. No target replacement.",
+    "taxonomy": "Actual one-query coherent historical leaf slice; tenant fence does not serialize global additions; later finalization protocol is separate."
+  },
+  "static_validation": {
+    "instrument": "Qualified Python 3.12.14 -I -S -B, ast.parse/source reads/hashes only",
+    "ten_modules_parse": true,
+    "repository_from_import_symbols": [
+      [
+        "appeal_security_fence",
+        "packages.spine.tenancy",
+        "assert_tenant_transaction"
+      ],
+      [
+        "packages.spine.understand.runs",
+        "appeal_security_fence",
+        "enter_source_write"
+      ],
+      [
+        "packages.spine.understand.runs",
+        "packages.spine.understand.contracts",
+        "Abstained"
+      ],
+      [
+        "packages.spine.understand.runs",
+        "packages.spine.understand.contracts",
+        "CLAIM_TYPES"
+      ],
+      [
+        "packages.spine.understand.runs",
+        "packages.spine.understand.contracts",
+        "MODEL_DECLINABLE_CAUSES"
+      ],
+      [
+        "packages.spine.understand.runs",
+        "packages.spine.understand.contracts",
+        "STEPS"
+      ],
+      [
+        "packages.spine.understand.prompts",
+        "appeal_security_fence",
+        "enter_security_admission"
+      ],
+      [
+        "packages.spine.understand.prompts",
+        "packages.spine.tenancy",
+        "assert_tenant_transaction"
+      ],
+      [
+        "packages.spine.understand.prompts",
+        "packages.spine.tenancy",
+        "session_tenant"
+      ],
+      [
+        "packages.spine.understand.prompts",
+        "packages.spine.understand.runs",
+        "Prompt"
+      ],
+      [
+        "packages.spine.understand.prompts",
+        "packages.spine.understand.runs",
+        "_withhold_prose"
+      ],
+      [
+        "packages.spine.understand.prompts",
+        "packages.spine.understand.runs",
+        "report_ref"
+      ],
+      [
+        "packages.spine.understand.prompts",
+        "packages.spine.understand.taxonomy",
+        "load_release"
+      ],
+      [
+        "pass_input_contracts",
+        "packages.spine",
+        "tenancy"
+      ],
+      [
+        "pass_input_contracts",
+        "packages.spine.understand",
+        "prompts"
+      ],
+      [
+        "pass_input_contracts",
+        "packages.spine.understand",
+        "runs"
+      ],
+      [
+        "pass_input_contracts",
+        "packages.spine.understand",
+        "taxonomy"
+      ]
+    ],
+    "exact_method_count": 8,
+    "original_prompt_constant_expression_bytes_unchanged": true,
+    "source_or_sql_executed": false,
+    "product_replacements": 0,
+    "results": "Not executed; no pass claimed"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "status": "maker verification, not independent approval",
+  "verified_targets": 67,
+  "changed_in_v2": 2,
+  "selected_tests_passed": 647,
+  "selected_tests_failed": 0,
+  "suites": 21,
+  "seconds": 8.43,
+  "strict_typescript_exit": 0,
+  "unchanged_independent_probes_passed": 11,
+  "unchanged_independent_observation_controls_intentionally_excluded": 2,
+  "independent_command_from_candidate_web": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node node_modules/vitest/vitest.mjs run --configLoader native --config probe.config.mjs -t 'sibling completion|detached definite|canceled first|operator-id-only|old-visit definite|unresolved result|does not describe|keeps a completed|rejects an otherwise|keeps microseconds|current preparation401'",
+  "source_manifest_sha256": "ce1732a6f8002d351c5474e98ab3a69b2b52a7bd6128826735ed7ef3a94a7ac1"
+}

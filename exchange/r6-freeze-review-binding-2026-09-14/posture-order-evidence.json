@@ -1,0 +1,50 @@
+[
+  {
+    "scope": "tenant",
+    "actual_last_episode": {
+      "id": "a9952b2e-7a07-4679-b968-8b772dbe3a8f",
+      "seq": 3,
+      "actor": "final-flip",
+      "at": "2026-09-14T16:16:12.604972+00:00"
+    },
+    "displayed_posture": {
+      "sends_open": false,
+      "frozen_globally": false,
+      "frozen_for_campus": true,
+      "thrown_by": "earlier-flip",
+      "reason": "Fictional earlier stop in the newer transaction.",
+      "at": "2026-09-14T16:16:12.608064Z",
+      "scope": "tenant",
+      "last_beat_at": null
+    },
+    "episode_actors_by_descending_insert_order": [
+      "final-flip",
+      "earlier-lift",
+      "earlier-flip"
+    ]
+  },
+  {
+    "scope": "global",
+    "actual_last_episode": {
+      "id": "6582ae9a-efcc-4027-8c49-2c54f0cee660",
+      "seq": 7,
+      "actor": "final-flip",
+      "at": "2026-09-14T16:16:12.632372+00:00"
+    },
+    "displayed_posture": {
+      "sends_open": false,
+      "frozen_globally": true,
+      "frozen_for_campus": false,
+      "thrown_by": "earlier-flip",
+      "reason": "Fictional earlier stop in the newer transaction.",
+      "at": "2026-09-14T16:16:12.632941Z",
+      "scope": "global",
+      "last_beat_at": null
+    },
+    "episode_actors_by_descending_insert_order": [
+      "final-flip",
+      "earlier-lift",
+      "earlier-flip"
+    ]
+  }
+]

@@ -1,0 +1,40 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-review-binding-2026-09-15/client-candidate/candidate/web
+
+ ❯ src/console/ConsoleReadFailure.test.tsx (9 tests | 2 failed) 277ms
+   × quarantine rejects malformed evidence without absence or decoder-body claims 33ms
+   × quarantine rejects undecodable evidence without absence or decoder-body claims 32ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ConsoleReadFailure.test.tsx > quarantine rejects malformed evidence without absence or decoder-body claims
+ FAIL  src/console/ConsoleReadFailure.test.tsx > quarantine rejects undecodable evidence without absence or decoder-body claims
+AssertionError: expected [ Array(1) ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ src/console/ConsoleReadFailure.test.tsx:27:43
+     25|       expect(ui.container.textContent).not.toContain('PRIVATE-')
+     26|       expect(ui.container.textContent).not.toMatch(/Nothing waits|No o…
+     27|       expect(ui.queryAllByRole('button')).toHaveLength(0)
+       |                                           ^
+     28|       expect(fetch).toHaveBeenCalledTimes(1)
+     29|       expect(fetch.mock.calls[0][1]?.method??'GET').toBe('GET')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed | 18 passed (19)
+      Tests  2 failed | 623 passed (625)
+   Start at  04:06:48
+   Duration  9.02s (transform 2.71s, setup 0ms, import 6.42s, tests 29.48s, environment 17.26s)
+

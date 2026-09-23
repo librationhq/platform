@@ -1,0 +1,41 @@
+{
+  "verdict": "APPROVED",
+  "scope": "Exact cumulative v2 prospective three-target client technical review only. No API/native/AT/wording/enactment qualification.",
+  "subject_manifest_sha256": "37b445985dedc484d88f5c219c86330a77cac2285608251fa1069c1ad18ed558",
+  "files": {
+    "REPORT.md": "74492a6b83c5215cc456bd56864e09b962dc80d550a526c2ec3b2e9073c534a5",
+    "run_review.py": "775094ab92bf2ba16957df787e612d9f7147fae5bedd2d38c86dfdc6b28ee85f",
+    "independent.test.tsx": "e9759d1ccdf8c2dae5a0cff9e7c54b33f113d135eab6cc471c23982a440aa3bc",
+    "focus-retry.test.tsx": "5f99f373672e0db98832f7b6af73619f2202df7dfd8b46491f78bea78dabe309",
+    "vitest.config.mts": "2f2497cab5390041e74429c9845d398fc577840f5e24f4843331da8f90556d7f",
+    "tsconfig.json": "6522262a79d1f506be62fde210be99e8bbbaaad9a75e27a0b6ae2da0fc46572f",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "src/reportSubmission.ts": "5c2b2e8d100f0220f22a61a24c3ac24e3f77815a1286174911c12193b285ea86",
+    "src/ReportPage.test.tsx": "e0f70e88af2ae94ec34f4a2bae1f21ab33aed3fecd9883c2c7ef69a2931d04ca",
+    "run01/results.json": "67cee332fb7153488cd7402345e15f4fcd21b37088dcf13c173f330072989197",
+    "run01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run01/tests.log": "d9c566ffcf414ae57e76a6ce98570f5834a1a87ae4bfe0b1d7e6cee1003b9295",
+    "run01/tests.json": "2387716f9920a1da714f0eee9ccf3880f2c5409e5e0bd1a84ceff0d4739bf989"
+  },
+  "checks": {
+    "typescript_exit": 0,
+    "ordinary_maker_methods_passed": 14,
+    "unchanged_prior_independent_methods_passed": 4,
+    "new_independent_methods_passed": 3,
+    "total_passed": 21,
+    "failed": 0,
+    "external_bound_inputs_unchanged": 45,
+    "reviewer_inputs_unchanged": 9,
+    "cumulative_patch_exact_targets": 3,
+    "cure_patch_exact_targets": 3
+  },
+  "prior_refusal": {
+    "report_sha256": "9c2feb659345ecac08d3040110300af7ca4ef73a6afc4443b284cdf13ad5ce19",
+    "review_binding_sha256": "d4dc8c2a889decf42da525827b66f10bad69fc1a2d3d8265b792b66fa1b9438b",
+    "preserved": true,
+    "finding": "P2 coercible non-string admission_state",
+    "closure": "Same unchanged independent JSON-array probe passes against exact v2 runtime."
+  },
+  "dependency_boundary": "Existing symlink dependency reuse; reviewer-local cache/configLoader runner; no complete dependency-tree immutability claim."
+}

@@ -1,0 +1,182 @@
+--- exchange/inference-attempt-store-2026-09-19/rehearsal-v3/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/run_db.py
+@@ -1,4 +1,4 @@
+-"""Prospective attempt-store rehearsal; exact owned DB, no provider calls."""
++"""DISABLED source11 attempt-boundary rehearsal; exact owned DB, no provider calls."""
+ import ast
+ import hashlib
+ import importlib
+@@ -15,10 +15,10 @@
+ import uuid
+ 
+ HERE = Path(__file__).resolve().parent
+-ROOT = HERE.parents[2]
++ROOT = HERE.parents[3]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'selection.json'
+-SELECTION_SHA = 'ab89169e890c87bc0a07a6cbba02f292fe5738950f6a22f78e603126173aa8f5'
++SELECTION = HERE / 'SELECTION.json'
++SELECTION_SHA = 'c8f82c2d9f7ae450741f46287ad439a4bf803ffaf8c25589b803a4719b77a2b6'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
+@@ -64,39 +64,64 @@
+     references(prep)
+     references(selection)
+     imports = {name: bind(item) for name, item in prep['required_selected_modules'].items()}
++    fixture_ref = prep['fixture_preparation']
++    fixture = json.loads(snapshot(ROOT / fixture_ref['path'], fixture_ref['sha256']))
+     base_ref = prep['base_preparation']
+     base = json.loads(snapshot(ROOT / base_ref['path'], base_ref['sha256']))
+-    recipe = base['schema_recipe']
+-    reference = recipe['base_preparation']
+-    bind(reference)
+-    ancestor = json.loads(snapshot(ROOT / reference['path'], reference['sha256']))
+-    prefix = ancestor[recipe['field']][:recipe['prefix_count']] + recipe['append']
++    whole_ref = prep['whole_source_preparation']
++    whole = json.loads(snapshot(ROOT / whole_ref['path'], whole_ref['sha256']))
++    references(fixture)
+     sql_map = prep['schema_setup']
+-    if (recipe['prefix_count'] != 132 or len(prefix) != 135
+-            or sql_map[:135] != prefix or len(sql_map[135:]) != 4
+-            or hashlib.sha256(json.dumps(prefix, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+-               != base['schema_materialized_sha256']
++    recipe = prep['schema_recipe']
++    fixtures = {'attempt_store_contracts', 'pass_basis_contracts', 'pass_input_contracts'}
++    products = {name: item for name, item in prep['required_selected_modules'].items()
++                if name not in fixtures}
++    expected_modules = {**fixture['required_selected_modules'],
++                        'attempt_store_contracts': prep['selected_test']}
++    positions = [whole['schema_setup'].index(item) for item in sql_map[:-1]]
++    if (fixture_ref['sha256'] != '6f15c7cbdc882f586fdee80b40fe1de34e0aa11235dfa8b44a2a7a76909cb05f'
++            or prep['source_bindings'][0]['sha256'] != 'cd5a28245542b019031b31239a6516a32b151310eef99dafbb4d34fa821058b9'
++            or prep['required_selected_modules'] != expected_modules
++            or len(products) != 32
++            or any(item != whole['required_selected_modules'][name] for name, item in products.items())
++            or recipe['exact_historical_prefix'] != 139 or len(base['schema_setup']) != 139
++            or sql_map != fixture['schema_setup'] or sql_map[:139] != base['schema_setup']
++            or sql_map[139:145] != recipe['ordered_existing_product_extensions']
++            or sql_map[145:] != [recipe['final_existing_grants_only']]
++            or positions != sorted(positions)
+             or hashlib.sha256(json.dumps(sql_map, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+                != prep['schema_materialized_sha256']
+             or hashlib.sha256(json.dumps(prep['required_selected_modules'], sort_keys=True,
+                                         separators=(',', ':')).encode()).hexdigest()
+                != prep['module_inventory_sha256']):
+-        raise RuntimeError('Exact reviewed schema recipe or module inventory differs.')
++        raise RuntimeError('Exact source11 product, fixture, schema recipe or module inventory differs.')
+     sql = [bind(item) for item in sql_map]
+-    if (len(imports) != 26 or len(sql) != 139 or prep['module_count'] != 26
+-            or prep['schema_count'] != 139 or len(prep['test_ids']) != 8
+-            or len(set(prep['test_ids'])) != 8 or selection['test_ids'] != prep['test_ids']
++    expected_ids = ['attempt_store_contracts.AttemptStoreContracts.' + method for method in (
++        'test_both_withdrawal_orders_and_global_nowait_owner_unwind',
++        'test_ordinary_roles_foreign_references_and_production_refuse')]
++    config = prep['configuration']
++    if (len(imports) != 35 or len(sql) != 146 or prep['module_count'] != 35
++            or prep['schema_count'] != 146 or prep['test_ids'] != expected_ids
++            or fixture['test_ids'] != expected_ids or selection['test_ids'] != expected_ids
+             or selection['module_inventory'] != prep['required_selected_modules']
+             or selection['sql_inventory'] != sql_map
+             or selection['test_module'] != prep['suite_alias']
+-            or selection['port'] != prep['configuration']['port'] or selection['port'] != 9876
+-            or selection['expected_sql_count'] != 139
++            or selection['port'] != config['port'] or selection['port'] != 9876
++            or selection['expected_sql_count'] != 146 or selection['expected_module_count'] != 35
++            or selection['expected_empty_count'] != 4 or selection['expected_test_count'] != 2
+             or not all(Path(item['path']).is_relative_to(ROOT) for item in [*imports.values(), *sql])
+             or sum(Path(item['path']).name == '__init__.py' and not Path(item['path']).read_bytes()
+                    for item in imports.values()) != 4):
+         raise RuntimeError('Exact module, SQL, initializer, test or configuration inventory differs.')
+-    if selection['app_username'] != 'spine_app' or selection['app_password'] != prep['configuration']['app_password']:
+-        raise RuntimeError('The fictional ordinary-role identity changed.')
++    if (config != fixture['configuration'] or config['host'] != '127.0.0.1'
++            or config['connect_timeout'] != 3 or config['statement_timeout_ms'] != 14000
++            or config['lock_timeout_ms'] != 11000 or config['proposed_child_seconds'] != 240
++            or config['parent_seconds'] != 360
++            or selection['budgets'] != {'child_seconds': 240, 'parent_seconds': 360,
++                                       'policy_probe_lease_seconds': 120}
++            or selection['app_username'] != 'spine_app'
++            or selection['app_password'] != config['app_password']):
++        raise RuntimeError('The fictional identity or original finite clock contract changed.')
+     rt = prep['runtime_reference']
+     if (rt['helper']['sha256'] != PREFLIGHT_SHA or rt['manifest']['sha256'] != RUNTIME_SHA
+             or rt['python']['path'] != str(PYTHON) or rt['python']['sha256'] != PYTHON_SHA
+@@ -217,27 +242,35 @@
+         record['public_default_ca_after_subject'] = public_ca_observation(selection)
+         native_after_subject = helper.native_images(runtime)
+         if runtime['required_pydantic_native'] not in {item['path'] for item in native_after_subject}:
+-            raise RuntimeError('The real selected pipeline validation did not load Pydantic-core.')
++            raise RuntimeError('The real selected contract validation did not load Pydantic-core.')
+         fold = sys.modules['packages.spine.store.fold']
+-        pipeline = sys.modules['packages.spine.understand.pipeline']
+         router, provider = sys.modules['packages.spine.understand.router'], sys.modules['packages.spine.understand.provider']
+         client = sys.modules['packages.spine.understand.client']
+-        forbidden = {fn.__code__: fn.__module__ + '.' + fn.__qualname__ for fn in
+-            (fold.fold_staging, pipeline.run_pipeline, pipeline._run_pass,
+-             pipeline._spawn, pipeline._run_step, pipeline.ProviderHealth.admit,
+-             pipeline.ProviderHealth.record, pipeline.ProviderHealth.release_probe,
+-             router.build_call, provider.make_anthropic_call,
+-             provider.make_openai_compat_call, client.stream_call)}
+-        if sys.gettrace() is not None or threading.gettrace() is not None:
+-            raise RuntimeError('An ambient trace would obscure the finite call guard.')
++        composition = sys.modules['inference_dispatch_composition']
++        forbidden_functions = (fold.fold_staging, router.build_call,
++            provider.make_anthropic_call, provider.make_openai_compat_call,
++            provider.call_prepared_fictional, client.stream_call,
++            composition.dispatch_attempt, composition.dispatch_fictional_attempt,
++            composition._Flight.__init__)
++        # Strong code references prevent id reuse; identity, not code equality, matches.
++        forbidden = {id(fn.__code__): (fn.__code__, fn.__module__ + '.' + fn.__qualname__)
++                     for fn in forbidden_functions}
++        if (len(forbidden) != 9 or sorted(name for code, name in forbidden.values())
++                != selection['forbidden_code_identities']):
++            raise RuntimeError('Actual selected forbidden entry identities differ.')
++        if (sys.gettrace() is not None or threading.gettrace() is not None
++                or sys.getprofile() is not None or threading.getprofile() is not None):
++            raise RuntimeError('An ambient trace/profile would obscure the finite call guard.')
+         def call_guard(frame, event, arg):
+-            if event == 'call' and frame.f_code in forbidden:
+-                record['forbidden_calls'].append(forbidden[frame.f_code])
+-                raise RuntimeError('Outside selected attempt-store calls: ' + forbidden[frame.f_code])
++            if event == 'call':
++                hit = forbidden.get(id(frame.f_code))
++                if hit is not None and frame.f_code is hit[0]:
++                    record['forbidden_calls'].append(hit[1])
++                    raise RuntimeError('Outside selected attempt-boundary calls: ' + hit[1])
+             return None  # No line/return tracing or changes to the tests' own profiles.
+         guard = call_guard
+         sys.settrace(guard); threading.settrace(guard)
+-        record['forbidden_code_identities'] = sorted(forbidden.values())
++        record['forbidden_code_identities'] = sorted(name for code, name in forbidden.values())
+         test.configure(admin_dsn=f'postgresql://postgres:test@127.0.0.1:{port}/postgres?connect_timeout=3',
+             app_dsn=f"postgresql://{selection['app_username']}:{selection['app_password']}@127.0.0.1:{port}/postgres?connect_timeout=3")
+         suite = unittest.defaultTestLoader.loadTestsFromModule(test)
+@@ -245,14 +278,14 @@
+             return [i for sub in value for i in ids(sub)] if isinstance(value, unittest.TestSuite) else [value.id()]
+         expected, actual = sorted(selection['test_ids']), sorted(ids(suite))
+         if actual != expected:
+-            raise RuntimeError('Discovered tests differ from the exact eight identities.')
++            raise RuntimeError('Discovered tests differ from the exact two identities.')
+         record['test_ids'] = actual
+         with (OUTPUT / 'tests.txt').open('x') as stream:
+             result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+         record.update(tests_run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+             skips=len(result.skipped), expected_failures=len(result.expectedFailures),
+             unexpected_successes=len(result.unexpectedSuccesses))
+-        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 8 and not result.skipped
++        record['passed'] = bool(result.wasSuccessful() and result.testsRun == 2 and not result.skipped
+             and not result.expectedFailures and not result.unexpectedSuccesses)
+     except BaseException as exc:
+         record['error'] = {'type': type(exc).__name__, 'message': str(exc)}
+@@ -312,8 +345,8 @@
+         raise SystemExit('External runner and passed-preflight-result SHA256 pins are required.')
+     snapshot(__file__, args[1])
+     selection = json.loads(snapshot(SELECTION, SELECTION_SHA))
+-    if selection['execution_enabled'] is not True or len(selection['required_reviews']) != 2:
+-        raise SystemExit('UNEXECUTABLE PREPARATION: bind independent source and launcher reviews in a reviewed successor.')
++    if selection['execution_enabled'] is not True or len(selection['required_reviews']) != 3:
++        raise SystemExit('UNEXECUTABLE PREPARATION: bind source11, fixture/recipe and independent instrument reviews in a reviewed successor.')
+     for item in selection['required_reviews']:
+         snapshot(ROOT / item['path'], item['sha256'])
+     origin = selection['instrument_source']

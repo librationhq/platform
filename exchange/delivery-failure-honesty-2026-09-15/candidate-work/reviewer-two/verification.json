@@ -1,0 +1,61 @@
+{
+  "subject": {
+    "README.md": "23bbfc7ceb910a1158a73f4940e9ec1b36406944be8d4516307de4d0519b0561",
+    "source-manifest.json": "6e0fd6df0c60e27c4ef85924f763e0adac647de2462724bc82c4372bec120569",
+    "own-delta.patch": "4a5b29576b8dda8ef2d3fcde963243f79efb731568d64c49b300e1f2dbc63ee2",
+    "candidate.patch": "b810bce609cbe957ca774bff945123ed67579ae2f80ba20605f282e88452b70c"
+  },
+  "all58_sources_reverified": true,
+  "evidence": {
+    "prepare.py": "2b9e5a5ee247e829462d1df2bcda74ac3b7850b0bc56e80ae8ba4a4fa9043e81",
+    "source-bindings.json": "cd5f8fccc823f7fb7b022ea5f50245ff8e36c2f00045b39c4674a5a474147c27",
+    "own-reconstruction.txt": "32f82c8054d8fa4889958b6e0ce3908b00ec361f8f65b8fc6d74b023d90a4bfe",
+    "cumulative-reconstruction.txt": "40ed555505ceb744911e4ce1440934d3b938ac47143db4bbf8f5588a7825ae88",
+    "verify-query-preservation.py": "1772524bfdf0ec71a60eb0d2de6692c3b31fe10ae4c145c8d1592a8c9734ad49",
+    "query-preservation.json": "e8f2c5dee607a2af56f7f9b1f7886b48a775efb156b1ea0081bfcc3b86b9546b",
+    "tests.txt": "e05bf0751da60f52ed014043f4f6ecb5e2d63863a6eb27a011c41ed160e4f3eb",
+    "independent-tests.txt": "b31786ea787806260d60dd41eff6f18c5cfe766c31ceb8dd00ac489ae048113b",
+    "read-absence-tests.txt": "943bb9bed78f33338d893452cf130686db0b8bf8a72217d6f7a7880db7090778",
+    "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "web/src/console/FailureHonestyIndependent.test.tsx": "4a2540d60aa3685797659217e55caf1a1ed27a802726133f3de23414bbb8876a",
+    "web/src/console/FailureReadAbsenceIndependent.test.tsx": "72e0fa05be0edd0ac6510c8ec34d9d09f591cc0b7dd08ff93a1a2fddbbaff386",
+    "web/vitest.config.mjs": "5ccf6cba97a9452b781c08586bc6deacd4318e2f4b81a12e5f030302af0ea7de",
+    "web/vitest.absence.config.mjs": "ee9c08e369259f7d924121155f9da204197416be1efe8442671833f3530aed45",
+    "web/tsconfig.json": "4a64cc2bce323f7ab13dde742a73c570154b5bd84de58d6d93152b859c5b6d04"
+  },
+  "runtime": {
+    "node": "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+    "vitest": "4.1.10",
+    "dependencies": "existing workspace web/node_modules, symlinked; no installation"
+  },
+  "runs": {
+    "selected_existing": {
+      "files": 3,
+      "passed": 65,
+      "failed": 0,
+      "exit": 0,
+      "log": "tests.txt"
+    },
+    "independent_functional": {
+      "methods": 8,
+      "passed": 8,
+      "failed": 0,
+      "exit": 0,
+      "log": "independent-tests.txt"
+    },
+    "independent_absence_counterexample": {
+      "methods": 1,
+      "passed": 0,
+      "failed": 1,
+      "exit": 1,
+      "log": "read-absence-tests.txt"
+    },
+    "strict_types": {
+      "sources": 56,
+      "exit": 0,
+      "log": "types.txt"
+    }
+  },
+  "disclosure": "The first shell probe heredoc used an incorrect cwd-relative destination and created no probe. The adjacent selected 65-test run completed and is preserved in tests.txt. Corrected probe creation occurred only under reviewer-two/web; independent runs have separate captures. Selected existing run emitted the existing jsdom canvas-not-implemented warning; no test failed from it.",
+  "verdict": "NOT SAFE TO LAND within this bounded client review: inherited false-absence copy F1 remains."
+}

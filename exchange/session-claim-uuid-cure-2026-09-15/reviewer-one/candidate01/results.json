@@ -1,0 +1,78 @@
+{
+  "run": 9,
+  "success": true,
+  "failures": [],
+  "errors": [],
+  "skips": [],
+  "seconds": 45.856440000003204,
+  "own_observations": [
+    {
+      "configured_tenant": "AAAA0000-0000-4000-8000-00000000000A",
+      "public_tenant": "AAAA0000-0000-4000-8000-00000000000A",
+      "lowercase_claim": 401
+    },
+    {
+      "canonical_SQL_parameters": [
+        [
+          "00000000-0000-4000-8000-000000000001",
+          "1234abcd-5678-4abc-8def-123456789abc"
+        ],
+        [
+          "00000000-0000-4000-8000-000000000001",
+          "1234abcd-5678-4abc-8def-123456789abc"
+        ]
+      ],
+      "signed_operator_spelling_retained": "urn:uuid:1234ABCD-5678-4ABC-8DEF-123456789ABC"
+    },
+    {
+      "normalization_after_ownership_and_tenant_checks": true
+    },
+    {
+      "public_notice_act": "approve",
+      "status": 200,
+      "one_slot_pool": true,
+      "event_staging_rows": 1
+    },
+    {
+      "public_notice_act": "reject",
+      "status": 200,
+      "one_slot_pool": true,
+      "event_staging_rows": 1
+    },
+    {
+      "public_notice_act": "approve",
+      "post_lock_expiry": 401,
+      "no_action_recorded": true
+    },
+    {
+      "public_notice_act": "reject",
+      "post_lock_expiry": 401,
+      "no_action_recorded": true
+    }
+  ],
+  "maintained_observations": [],
+  "input_count": 281,
+  "input_changes": [],
+  "owned_worker_absent": true,
+  "cleanup": [
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes",
+    "created spine-intake-test-pg-4316",
+    "label-checked removal with volumes"
+  ],
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "selected": [
+    "probes.SQLBoundary.test_configured_tenant_case_remains_exact_while_operator_urn_resolves",
+    "probes.SQLBoundary.test_only_operator_sql_parameter_is_canonical_and_cookie_is_unchanged",
+    "probes.SQLBoundary.test_ownership_and_tenant_refusal_precede_uuid_normalization",
+    "probes.NoticeBoundary.test_real_notice_confirmation_accepts_urn_in_initial_and_locked_auth",
+    "probes.NoticeBoundary.test_urn_cookie_still_expires_after_actual_notice_lock_wait",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_malformed_operator_claims_refuse_before_checkout",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_bad_signature_expiry_and_flow_refuse_before_checkout",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_unrelated_actual_database_failure_is_not_an_authentication_refusal",
+    "packages.spine.tests.test_session_claim_uuid.SessionClaimUUID.test_existing_other_campus_operator_never_becomes_this_campus_seat"
+  ]
+}

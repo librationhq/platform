@@ -1,0 +1,17 @@
+{
+  "command": "/private/tmp/libration-r6-py312-olh27u7l/bin/python -B exchange/r3-intake-engagement-review-one-2026-09-15/run.py",
+  "subject": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-03/source-manifest.json",
+  "subject_sha256": "a2b9429ba3a370cccc5e9457af503c8eca8b46a3891b3e5b1bd77724b9c32981",
+  "inputs": {
+    "exchange/r3-intake-engagement-review-one-2026-09-15/run_env.py": "25158c54d09a4e9b32764a99818f22b942b73f3cb39208209bf7f096e10428d7",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/run.py": "676eb05260ad766839408ea0c42ec47858e047eb101772e330195481ced8b26b",
+    "exchange/r3-intake-engagement-review-one-2026-09-15/test_independent.py": "224026c5ea410ba9bafcdda9c90e49d4c47e8ff2810bfce981bda27fd30a3c9e"
+  },
+  "worker": 4318,
+  "port": 9819,
+  "label": "r3-intake-review-one-20260915-4318",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "methods": 9,
+  "finite_basis": "80 selected subject sources + named parent/dependency/alias maps in exact adapted helper; 130 explicitly composed historical fixture SQL files, no oracle/current-gapless/P0 qualification",
+  "preflight_and_cleanup": "Name absent and loopback port free; exact image cache; --pull=never --memory=1g --cpus=2 --pids-limit=256; own-label verified removal with volumes; before/after exact input hashes; no maker test execution"
+}

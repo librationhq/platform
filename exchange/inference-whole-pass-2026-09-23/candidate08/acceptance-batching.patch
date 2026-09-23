@@ -1,0 +1,89 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate06/acceptance.py
++++ exchange/inference-whole-pass-2026-09-23/candidate08/acceptance.py
+@@ -259,15 +259,30 @@
+             (scope_id,lock_stages))
+     current=({v.stage:v for v in registry.read_fictional_current_locked(conn,
+         tenant_id=tenant,scope_id=scope_id,stages=qualified)} if qualified else {})
++    called=[row for row in rows if row[0]!='u5']
++    attempt_ids=[row[3] for row in called]
++    _require(all(kind in ('usable','nonpositive') and stored_scope==scope_id
++                 and type(attempt_id) is UUID for _,_,_,attempt_id,kind,stored_scope in called)
++             and len(set(attempt_ids))==len(attempt_ids))
+     admissions={}
+-    for step,run,accept,attempt_id,kind,stored_scope in rows:
+-        if step=='u5':
+-            continue
+-        _require(kind in ('usable','nonpositive') and stored_scope==scope_id)
+-        a=attempts._read(conn,tenant,attempt_id)
+-        if kind=='usable':
+-            attempts._same_current(a,current[step])
+-        admissions[attempt_id]=a
++    if attempt_ids:
++        # One same-owner bounded metadata read. No current authority is cached;
++        # the canonical registry, SQL guard and live source checks still run.
++        admission_rows=conn.execute('SELECT '+','.join(attempts._COLUMNS)+
++            ' FROM spine.inference_attempts WHERE tenant_id=%s AND attempt_id=ANY(%s::uuid[])',
++            (tenant,attempt_ids)).fetchall()
++        admissions={a.attempt_id:a for a in map(attempts._admission,admission_rows)}
++        _require(len(admission_rows)==len(attempt_ids) and set(admissions)==set(attempt_ids))
++        for step,run,accept,attempt_id,kind,stored_scope in called:
++            a=admissions[attempt_id]
++            _require((a.tenant_id,a.scope_id,a.card_id,a.pass_id,a.pass_generation,a.step)==
++                (tenant,scope_id,card,pass_handle.pass_id,pass_handle.generation,step))
++        # All admissions now have this exact scope; preserve its ordinary-role
++        # predicate once rather than reissuing the same assertion for every row.
++        conn.execute('SELECT spine.assert_fictional_attempt_scope(%s,%s)',(tenant,scope_id))
++        for step,run,accept,attempt_id,kind,stored_scope in called:
++            if kind=='usable':
++                attempts._same_current(admissions[attempt_id],current[step])
+     try:
+         conn.execute('SELECT spine.check_fictional_pass_inputs(%s,%s,%s,%s,%s,%s,%s::uuid[],%s)',
+             (tenant,scope_id,card,pass_handle.pass_id,pass_handle.generation,next_step,
+@@ -281,7 +296,6 @@
+     capture=conn.execute('SELECT capture_id FROM spine.understanding_passes WHERE tenant_id=%s '
+         'AND card_id=%s AND pass_id=%s',(tenant,card,pass_handle.pass_id)).fetchone()
+     _require(capture is not None)
+-    results=[]
+     for step,run,accept,attempt_id,kind,stored_scope in rows:
+         if step=='u5':
+             continue  # exact structural fields were checked by the SQL boundary
+@@ -296,15 +310,35 @@
+                 if exc.sqlstate=='PQL01':
+                     raise registry.QualificationUnavailable('Fictional qualification is unavailable.') from None
+                 raise
+-        results.append(_read(conn,tenant,attempt_id))
++    results=[]
++    if attempt_ids:
++        result_rows=conn.execute('SELECT '+','.join(_COLUMNS)+
++            ' FROM spine.inference_stage_results WHERE tenant_id=%s AND attempt_id=ANY(%s::uuid[])',
++            (tenant,attempt_ids)).fetchall()
++        by_attempt={r.attempt_id:r for r in map(lambda row:FictionalStageResult(*row),result_rows)}
++        _require(len(result_rows)==len(attempt_ids) and set(by_attempt)==set(attempt_ids))
++        for step,run,accept,attempt_id,kind,stored_scope in called:
++            result=by_attempt[attempt_id]
++            _require((result.tenant_id,result.attempt_id,result.acceptance_id,result.run_id,
++                result.scope_id,result.card_id,result.pass_id,result.step,result.result_kind)==
++                (tenant,attempt_id,accept,run,scope_id,card,pass_handle.pass_id,step,kind))
++            results.append(result)  # Retain the original discovery's stage order.
+     if claims is not None:
+         _require(type(claims) is dict and set(claims)==set(run_refs))
++        expected={}
+         for step,run in run_refs.items():
+             value=claims[step]
+             _require(type(value) is Abstained or type(value) is CLAIM_TYPES.get(step))
+             body,withheld=_withhold_prose(value.model_dump(mode='json'))
+             if withheld:body['_prose_withheld']=withheld
+-            row=conn.execute('SELECT output=%s::jsonb FROM spine.ai_runs WHERE tenant_id=%s AND run_id=%s',
+-                (Jsonb(body),tenant,run)).fetchone()
+-            _require(row==(True,))
++            expected[str(run)]=body
++        if expected:
++            # PostgreSQL JSONB equality preserves the existing comparison,
++            # including numeric semantics; Python never compares decoded JSON.
++            matches=conn.execute('SELECT r.run_id,r.output=e.value FROM '
++                'jsonb_each(%s::jsonb) e JOIN spine.ai_runs r ON r.run_id=e.key::uuid '
++                'WHERE r.tenant_id=%s AND r.card_id=%s AND r.understanding_pass_id=%s',
++                (Jsonb(expected),tenant,card,pass_handle.pass_id)).fetchall()
++            _require(len(matches)==len(expected) and {str(run) for run,_ in matches}==set(expected)
++                     and all(equal is True for _,equal in matches))
+     return tuple(results)

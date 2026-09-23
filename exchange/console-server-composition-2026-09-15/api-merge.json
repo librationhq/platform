@@ -1,0 +1,17 @@
+{
+  "instrument": "exact parsed function/import substitution with bidirectional byte checks",
+  "prior_diff3_failure": "history/diff3-first/merged-api.txt",
+  "basis": {
+    "base": "b223c9c72dbd2529fc1eb24f0f573cf773ebb3eef4016c6b28c05168c5ace09c",
+    "left": "ea6774b9e5cff26582be5b6c093a4a77de1ebec25c566187bf54fb30eacf0601",
+    "right": "72b43ed46bdebdef676c8a03b0dade97fae05896b63a863d3a38c1f57ab15301"
+  },
+  "merged_sha256": "93039fe44e42055fc7fdfb5f66e12fb1fde1a92f8c43d3b77e5027c6423a98aa",
+  "superseded_unchanged_ancestor_sources": [
+    "packages/spine/console/holds_review.py",
+    "packages/spine/notify/compose.py",
+    "packages/spine/notify/notice_action_review.py",
+    "packages/spine/tests/test_console_holds.py",
+    "packages/spine/tests/test_holds_review.py"
+  ]
+}

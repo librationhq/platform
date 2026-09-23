@@ -1,0 +1,92 @@
+{
+  "status": "T0/off-cliff report-only fictional preparation; no runtime authority or qualification inferred",
+  "files": {
+    "run.py": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/run.py",
+      "sha256": "0aadbad16e367e54e12a77745473c6a02305419b3a5d571890f6bc627504d091"
+    },
+    "runtime-sources.json": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/runtime-sources.json",
+      "sha256": "0ead829cd10de82c4a1315a1623affa1856508c3c6191ad09c487a10dbc389e3"
+    },
+    "WEB-SELECTIONS.json": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/WEB-SELECTIONS.json",
+      "sha256": "0ea8f638d911845cc7bd3ec0495659f5cfe2348df08af220e9ef36599f0eaf8b"
+    },
+    "web/src/main.tsx": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/web/src/main.tsx",
+      "sha256": "63dd2934137e180b6e685560e1c0d70288c5c55890d8f75048725ceaa568726c"
+    },
+    "run.diff": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/run.diff",
+      "sha256": "20136d9a6870ed05c1a900b6ff4c8e8b30ffd72da11ee1791cd9f3b175d9be72"
+    },
+    "main.diff": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/main.diff",
+      "sha256": "4373c147f5a4613e1b875ce92eaac749394a7f3f778b8b1a4500d895bddbab13"
+    },
+    "README.md": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/README.md",
+      "sha256": "2fe93e1c973e847422f001dac66cbc25a1a3bdb98e79bf13559d2b165933e490"
+    }
+  },
+  "backend_selections": {
+    "packages.spine.api.app": {
+      "input_key": "module:packages.spine.api.app",
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/composition/app.py",
+      "sha256": "619dfc007bb6b1739434bf4c7ba84f3070d8c756cc3dd5bf745cdec5a92747eb",
+      "logical_path": "packages/spine/api/app.py",
+      "origin": "Root includes retained-record router in actual candidate app after observed404 baseline"
+    },
+    "packages.spine.api.member_record": {
+      "input_key": "module:packages.spine.api.member_record",
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/member_record.py",
+      "sha256": "0deb56f9185dea033b9324b4c55176e2e94346b6fa6688b630fe94fa39db8535",
+      "origin": "Root bounded cursor cure after observed baseline errors; predecessor API bytes preserved",
+      "logical_path": "packages/spine/api/member_record.py"
+    },
+    "member_record_http_fixture": {
+      "input_key": "module:member_record_http_fixture",
+      "path": "exchange/member-record-http-integration-2026-09-15/fixture.py",
+      "sha256": "5d64c1ebef6d3655f5a94b21b0c59a335d7fd7b0a5064b0576269cdf9b01143b"
+    }
+  },
+  "counts": {
+    "inputs": 303,
+    "imports": 105,
+    "ordered_sql_inputs": 135,
+    "selected_web_files": 17
+  },
+  "metadata_checks": {
+    "python_ast_parse_only": true,
+    "all_http_parent_input_entries_equal": true,
+    "import_map_equal": true,
+    "sql_order_equal": true,
+    "external_binding_metadata_equal": true,
+    "all_17_selected_web_files_hash_checked": true,
+    "three_named_backend_and_fixture_files_hash_checked": true,
+    "all_other_carried_source_files_rehashed": false
+  },
+  "runtime_actions": {
+    "typechecks": 0,
+    "tests": 0,
+    "builds": 0,
+    "containers": 0,
+    "listeners": 0,
+    "browser_operations": 0,
+    "worker_allocated": false
+  },
+  "read_time_update": {
+    "initial_http_manifest_sha256": "fd348fdeb63179df4292e4fc9a896fd674e0277d13f2e44731ea9698faae4a31",
+    "bound_http_manifest_sha256": "6b0c36e01a7e6146b33dfc78e672eed5e8cc6591361716443b67bc825b28e5ce",
+    "first_generation": "Stopped at predecessor hash assertion before directory creation or any file write",
+    "parent_explanation": "Only two-journey test followed reviewed host postlogout Check session; no runtime component, fixture or harness change"
+  },
+  "known_signin_focus_defect": {
+    "source_path": "exchange/member-logout-native-rehearsal-2026-09-15/NATIVE-OBSERVATIONS.md",
+    "source_sha256": "758455ae6856126db796fbcb4cb7624e175eff5a5bffda07059a206b8bf9abfe",
+    "parent_reported_evidence_sha256": "03a469a65607054253e92c443add51a2f1d34f2392d55d9e11cfefac891bae23",
+    "disposition": "Unresolved P2; selected MemberReport remains536b. Root observed successful native sign-in remove the form and leave BODY focused. No cure or independent native recheck performed here."
+  },
+  "required_next": "Root complete preparation read and independent review; resolve or explicitly preserve selected-source P2 before separate worker assignment. No maker self-approval."
+}

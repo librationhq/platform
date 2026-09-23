@@ -1,0 +1,22 @@
+{
+  "ReviewConfirm.tsx": {
+    "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v3/shared-candidate/web/src/console/ReviewConfirm.tsx",
+    "sha256": "d7ebbfc4fbdde88e6caa44e26a225686cff6bf57835517e6330957914017855c"
+  },
+  "ReviewConfirm.test.tsx": {
+    "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-dispatch-client-2026-09-14/v3/shared-candidate/web/src/console/ReviewConfirm.test.tsx",
+    "sha256": "a03ae4c0bc8de859d2a560afbf8e8f21372aff8869369f96730209e6481a2a59"
+  },
+  "console-shell.css": {
+    "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/console-shell.css",
+    "sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+  },
+  "server-contract": {
+    "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-notice-review-binding-2026-09-14/CONTRACT.md",
+    "sha256": "5923e76ac86573b0406e129a729d590a5e58f208d00104f1c7532b911878204d"
+  },
+  "D10-patch": {
+    "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/wording-enactment-2026-09-14/product-cure.patch",
+    "sha256": "961f10d863a8a30dff329e862f7a5f8d8527a43fb57a766f653e927af9b9da5a"
+  }
+}

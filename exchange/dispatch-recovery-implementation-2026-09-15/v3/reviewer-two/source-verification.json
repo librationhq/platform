@@ -1,0 +1,40 @@
+{
+  "subject": {
+    "README.md": "8da2c561cdd43b64836d91441cbd8b27d2ec80b405f9300a78467c5f3cd34ffd",
+    "source-manifest.json": "1ac241aeb7e1f1386e4e3918cb5fbb77a1f53e25e12660288ab3dd93e17c91a8",
+    "evidence.json": "bf0bd02c93c635b4755b8af510c13e49797a18c6091b2b5ddc3cbb7c075856e5"
+  },
+  "own_patch": "cd091aa18bdee87a138bc333849cbe90db92d96726f2c2351008684c15f817fb",
+  "cumulative_patch": "deb62ecf6e2296fe10d3a97f68b1eb4a6c9202429605ddc24603330f2a3eb71c",
+  "candidates": 62,
+  "unchanged_parent_targets": 58,
+  "patch_checks": [
+    {
+      "patch": "own-delta.patch",
+      "targets": 4,
+      "zero_fuzz_offset_exact": true
+    },
+    {
+      "patch": "candidate.patch",
+      "targets": 62,
+      "zero_fuzz_offset_exact": true
+    }
+  ],
+  "changed_send_functions": [
+    "_drive_queued",
+    "resume_send",
+    "release_deferred"
+  ],
+  "unchanged_legacy_hash": true,
+  "exact_original_missing_link_probe": true,
+  "previous_refusal_sha256": "99585f9d0a65d3ca068ada378254c77f43f2f8d5a11e5550064b93487aa20a02",
+  "strict_gap_capture": "exchange/dispatch-recovery-implementation-2026-09-15/post-entry-gap01/results.json",
+  "strict_gap_sha256": "92a754e5eb4fcd1b22ab8248b61f3cd98525fd0cd0282aee55b7cd823ee79e72",
+  "strict_gap_failures": 3,
+  "own_sources": {
+    "packages/spine/notify/compose.py": "37fe1af3c688b50fcd453bbc11f27af8855da561653739cbcb622a086c454f32",
+    "packages/spine/notify/send.py": "67c9bb05f1752bf7b838da0dc38020afc846ff5bc0d37be3705a26fb3bda6f8a",
+    "packages/spine/tests/test_dispatch_record_isolation.py": "25647b59398783000a4dc7aa9ce5292f8a2e3d4ed6e5b9f6ad0a9290bbda3b06",
+    "packages/spine/tests/test_dispatch_recovery.py": "252fad65964b40a947b8e8cac68bac3ce192fbc0c63d6a7d663e99f70a84ac41"
+  }
+}

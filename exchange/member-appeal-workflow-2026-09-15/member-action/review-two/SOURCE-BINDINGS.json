@@ -1,0 +1,60 @@
+{
+  "scope": "Independent source/draft-instrument review only; no candidate or runtime execution; final test/manifest bindings pending",
+  "files": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/member-action/candidate01/member_session.py",
+      "sha256": "92880a8542d8c2beb4bbe7b3e02a3bebe200764bb8dc94b78f6827870d2723ed"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/member-action/candidate01/member_session.patch",
+      "sha256": "0a62b6c7b38434da8fd4d54df44d24660f102535fadffb968261dcb8c6b64294"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/member-action/candidate02/member_session.py",
+      "sha256": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/member-action/run_db.py",
+      "sha256": "b341d43adff0295ca713422292fd4074f69650a496743782163f845c055cec85"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/member-action/fixture-lock-grant.sql",
+      "sha256": "3afbb0dbffd97b8d31bfa30578a36f0839a6800fa6d8d96ac9aed2b98e0efd2b"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/api/member_session.py",
+      "sha256": "68d7870e24998c0cdddec75f0ebb2224811e19dcac6dbede8420e116a0761b46"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "sha256": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-session-foundation-2026-09-15/backend/fixture.sql",
+      "sha256": "461899fa68fad1c53d953592eaa7925c0af783961a40d3046ffc8057da7d8929"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0001_tenants_and_rls.sql",
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/run_db.py",
+      "sha256": "4911d9d2d3eb8ca4dd0c287e4f94861abc224d55815b2e7cdf29a6041859dd28"
+    }
+  ],
+  "comparisons": {
+    "candidate01_patch_exact_predecessor": true,
+    "candidate02_changes_only_admission_docstring": true,
+    "candidate02_helper_executable_ast_unchanged": true
+  },
+  "retained_finding": "candidate01 overclaims lock lifetime across a containing-savepoint rollback; candidate02 corrects the caller contract without changing code",
+  "source_disposition": "No remaining source blocker under documented admission boundary; prospective callers and runtime need separate qualification."
+}

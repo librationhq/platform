@@ -1,0 +1,133 @@
+{
+  "scope": "T0 off-cliff source extraction for prospective T2; not executed or independently approved",
+  "authority_plan": {
+    "path": "exchange/ratification-card-authority-2026-09-19/ADMISSION-PRODUCER-PLAN.md",
+    "bytes": 14465,
+    "sha256": "9bbecb2d1b3c8409caa85e880acb562bf36cabc4870ef44a1b5e22c3ef7d868e"
+  },
+  "original_case_access": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate02/case_access.py",
+    "bytes": 29909,
+    "sha256": "4060b92c01a78908dab8fde137e55ddb76f13e934d35572c17c83d516122983a"
+  },
+  "original_bindings": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/candidate02/SOURCE-BINDINGS.json",
+    "bytes": 1721,
+    "sha256": "c2728636c1938ee1bda426e01473e4d16f23442596f2e9bcda5c67cb8b2c01d4"
+  },
+  "source_span_convention": "Complete original source lines through end_lineno, trailing newline included",
+  "extracted_spans": {
+    "_uuid": {
+      "first_line": 69,
+      "last_line": 72,
+      "sha256": "37e0d9105b04a6d14b16e16fcf3623b5849aeeb940698a908ea7104e4168e4fc"
+    },
+    "_source_uuid": {
+      "first_line": 75,
+      "last_line": 79,
+      "sha256": "d4ce6dec6d0eba032d9bffa18bdcf8153d69e83f510b22a4c9bbecfbd49b4be1"
+    },
+    "_require": {
+      "first_line": 88,
+      "last_line": 90,
+      "sha256": "57455b81d123610dd9670523314d74b9a2b306f62aceed657ed39df19b8b9630"
+    },
+    "_one": {
+      "first_line": 93,
+      "last_line": 95,
+      "sha256": "f1cb45639c7f7160b22d60a7a604fb702902da0533d9351e637cdf8134e89fa7"
+    },
+    "_many": {
+      "first_line": 98,
+      "last_line": 102,
+      "sha256": "77e2fd52077f623629b5ba3e22c53cfdbb3d406888b01cf81233dd0810c90019"
+    },
+    "_graph": {
+      "first_line": 150,
+      "last_line": 176,
+      "sha256": "8e0ddc9acedf29e620e82d2b2e3d20df9715b0f63e33bea9ca9e34a83a742c7e"
+    },
+    "_walk": {
+      "first_line": 179,
+      "last_line": 198,
+      "sha256": "19402f4567d75f345a36ce1f78d83d2d59ebe1efa5ff1856e261b4c1082afa36"
+    },
+    "_source_set_post_seed_tail": {
+      "first_line": 278,
+      "last_line": 368,
+      "sha256": "f17ab11b50128f145c54e2124fa9ecb6a5d9839dbfb95680b2579a3a89071523"
+    }
+  },
+  "selected_source_modules": {
+    "packages.spine.context_sources": {
+      "path": "exchange/card-context-foundation-2026-09-19/shared/context_sources.py",
+      "bytes": 10629,
+      "sha256": "b7e784fe033a576187f40a20a3ebc4c7f97e6e501b6c0f1f796c65c865953f1f"
+    },
+    "appeal_case_access": {
+      "path": "exchange/card-context-foundation-2026-09-19/shared/case_access.py",
+      "bytes": 22293,
+      "sha256": "3e07b88aee0e769eb2504be66c748b72931734451491d02c663637bfc1fb479b"
+    }
+  },
+  "adaptation_patch": {
+    "path": "exchange/card-context-foundation-2026-09-19/shared/case_access.patch",
+    "bytes": 10202,
+    "sha256": "4e5ef2f1a598ee178726b92b9d9be605bd311f4e568be95f0ef362a542520106"
+  },
+  "readme": {
+    "path": "exchange/card-context-foundation-2026-09-19/shared/README.md",
+    "bytes": 4469,
+    "sha256": "baeb37e26e2a4789e33747c02010888b62ae3cb695da0244841aeeda49d5668b"
+  },
+  "test_proposal": {
+    "path": "exchange/card-context-foundation-2026-09-19/shared/TEST-PROPOSAL.md",
+    "bytes": 3547,
+    "sha256": "ce74b9cf36afbedfaf2ea80a5377707d5af75d51622d8a0c462a0c3e855d828d"
+  },
+  "existing_regression_preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/PREPARATION.json",
+    "bytes": 9524,
+    "sha256": "cd4fbf63275bc53f0b13b01dbd7423e2a97998ae5ceefdc40af6e15553751a74"
+  },
+  "existing_regression_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/case-access/tests/test_case_access_independent.py",
+    "bytes": 62364,
+    "sha256": "a34b6aca0b9abd05ee3cde36a2b226e0c108c00d5a6adb8095cd65ef392031cc"
+  },
+  "interface": {
+    "graph": "graph(cur, tenant, configured_release) -> nodes, parents, chains, backup_edges",
+    "walk": "walk(roots, adjacency, known) -> reachable_set",
+    "source_closure": "source_closure(cur, tenant, fresh_six_kind_string_sets) -> current_versions, elevated, implicated",
+    "caller_precondition": "Actual clean typed owner and source admission acquired before domain reads/locks; no authority or owner is created here",
+    "error": "ContextUnavailable; appeal wrappers translate from None to existing CaseUnavailable only"
+  },
+  "changes": {
+    "existing_definitions_changed": [
+      "_graph",
+      "_walk",
+      "_source_set"
+    ],
+    "new_import": "from packages.spine import context_sources",
+    "constant_aliases": {
+      "MAX_SOURCES": 512,
+      "MAX_GRAPH_NODES": 4096,
+      "MAX_GRAPH_EDGES": 8192
+    },
+    "new_shared_entry_validation": "Exact six fresh sets, canonical UUID strings, bounded and nonempty card/report seed",
+    "synthetic_context_reused": false,
+    "authorization_or_sql_changes": false
+  },
+  "static_checks": {
+    "instrument": "Python3.12.14 -I -S -B stdlib-only ast/compile-without-exec and byte/hash comparison",
+    "graph_and_walk_AST_exact_modulo_name": true,
+    "source_closure_tail_AST_exact": true,
+    "target_specific_seed_AST_exact": true,
+    "remaining_case_module_AST_exact_after_declared_import_and_aliases": true,
+    "whole_patch_exact": true,
+    "target_imports_or_execution": false,
+    "sql_execution": false,
+    "tests_executed": false,
+    "runtime_selection_complete": false
+  }
+}

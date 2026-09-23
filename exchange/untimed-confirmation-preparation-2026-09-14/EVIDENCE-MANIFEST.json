@@ -1,0 +1,24 @@
+{
+  "packet": "R6 untimed confirmation preparation, 2026-09-14",
+  "status": "Preparation only; accepted for reserved-wording review, not enacted or approved for landing.",
+  "artifacts": {
+    "README.md": "bc43da979242dddab32cef82cbe16295842d908fb77d2abdf62cc5e2a7e19563",
+    "design-addendum-candidate.md": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58",
+    "control-copy-candidate.md": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54",
+    "inventory.mjs": "c906ff4c206ff41490f1fffaed3facf79e2499a0a72b2e197cef9faad0ed1486",
+    "inventory.json": "2575a33134854babb88e49854f4f2cb8de845afed542040ab51d08e54f7f0040",
+    "probe.config.mjs": "fabae79fa58beb8f9f19f1a800ddc081cc913349b6edc563737f474ab9eaa2d8",
+    "probe.test.tsx": "d9df230aa4ee27ca4f53a05ab7a9c77b93cd2184b3c5688b44a912ac6da4e9f6",
+    "probe-result.md": "78016f2f4cc76c89583af80336641a56d11eb25d98325ee001eb31c08b76ff2e",
+    "independent-authority-review.md": "33e6187abd6c73a5b734c176f422a8072ecfcb780df14628dbce404406db635e",
+    "independent-evidence-review.md": "629a428ba544c0c18b3ff2e5023249803e7e7c8a7109b003054c13a515d83c33",
+    "verify_boundary.py": "63534d5a94233722838d65b97e6ff158559b91bea7d7f302ec81907d378ba7fd",
+    "boundary-verification.json": "01a4bf3ce2c439c9bbcf116280b44b60c1674c34666b0f3f951335d89a953818"
+  },
+  "artifact_count_excluding_this_manifest": 12,
+  "reviewed_packet_hashes_match": true,
+  "unchanged_source_and_frozen_submission_evidence": "boundary-verification.json",
+  "pending_decisions": "Seven prior AskUserTool questions remain pending. Answer 23 is settled; no new policy question opened by this packet.",
+  "instrument_note": "Initial review-table extraction also matched the ARCHITECTURE.md source row and failed the expected-key assertion before writing this manifest. Corrected by limiting extraction to the packet-hash table; all nine expected packet hashes then matched. No product mutation or evidence claim resulted from the failed attempt.",
+  "limits": "One old-control component characterized under jsdom and fake HTTP. No new interaction, browser/AT, server or full-oracle qualification. Four campaign packages remain parked."
+}

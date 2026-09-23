@@ -1,0 +1,24 @@
+{
+  "final": {
+    "patch": "candidate.patch",
+    "patch_sha256": "44e1ff411f19ed5cbed33d8a5a4d09e75b6ffb02c164df6d9677a14641e87de1",
+    "returncode": 0,
+    "output": "patching file 'db/migrations/0130_correction_operations_keep_their_input.sql'\npatching file 'packages/spine/notify/correction_operations.py'\npatching file 'packages/spine/tests/test_correction_operations.py'\n",
+    "exact_files": {
+      "db/migrations/0130_correction_operations_keep_their_input.sql": "3ebee6dbf8ef0b689c8e0ab87e2428b5babc2bd106c40830bd08167499f299a9",
+      "packages/spine/notify/correction_operations.py": "e08691ed98b4748ce5f0e96293362cb72c0ba45f849f8a5cdf1601f2019631bd",
+      "packages/spine/tests/test_correction_operations.py": "d55e77e99c1e78f3f35dbcd1cbb02cf3afcfe42277d89b4f7621c3e06d9315d8"
+    }
+  },
+  "historical": {
+    "patch": "guard-only.patch",
+    "patch_sha256": "771f0374b7b85105b1ba794b60264acce8bb5d61bb1a69bba013735048c8791c",
+    "returncode": 0,
+    "output": "patching file 'db/migrations/0129_correction_operations_keep_their_input.sql'\npatching file 'packages/spine/tests/test_correction_operations.py'\n",
+    "exact_files": {
+      "db/migrations/0129_correction_operations_keep_their_input.sql": "75db585aefb4b7f272bbb2fa0214d09210c9fd0a5f5ce43510e3e0b7f4c19cbc",
+      "packages/spine/notify/correction_operations.py": "e08691ed98b4748ce5f0e96293362cb72c0ba45f849f8a5cdf1601f2019631bd",
+      "packages/spine/tests/test_correction_operations.py": "d55e77e99c1e78f3f35dbcd1cbb02cf3afcfe42277d89b4f7621c3e06d9315d8"
+    }
+  }
+}

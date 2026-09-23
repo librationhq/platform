@@ -1,0 +1,62 @@
+{
+  "verdict": "APPROVED within exact v4 whitespace/cumulative technical scope",
+  "subject_manifest_sha256": "094ac728a162c1b9a3250914a2cdc75bc7855fd187d93d1da860876313821d05",
+  "files": {
+    "REPORT.md": "7104c0b4fb812d46aa8500999e6296e2c6c11ef83463cfccb2acb70aba2ffd93",
+    "run_review.py": "dd3797079e9d20c2a30fdc4113509b3014e047584a14a4665bab3c21391b511b",
+    "rerun_review.py": "69ec0e60cad27eb84ba6aead07395ad68aa7f992faa60a44d7eeaf31c6f8110d",
+    "whitespace.test.tsx": "f3061946884f024302bdaecc016bcd61ebdc1ff1c96d251d604ddcdc8c4d4bc2",
+    "whitespace-v2.test.tsx": "500e1352933b4b56f0ea72b17aa2ac74a98dd261d88ef671aa24f64a4a380218",
+    "vitest.config.mts": "8bb4de089d5321138a2c6a2669dd21cc2d8c5bf0794c86ebe07af17a09522b53",
+    "vitest.v2.config.mts": "c9bcdaefcafa97e539295579e3befa4cec16722ceef1ff05d097a0129f04c96e",
+    "tsconfig.json": "77826990537d70c246ce3665d556ae1f008bc817a722a2a91f7aac1560c2d67b",
+    "tsconfig.v2.json": "c3ed7f981f68747928b9da071c2446d3e744b6e696e4769e3e417d159dfbf4b7",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "src/reportSubmission.ts": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+    "src/ReportPage.test.tsx": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+    "run01/results.json": "f1269b0fc587d5f9efe7703efce6502b4508a7edb5976f57ae86079b16ab8772",
+    "run01/tests.json": "964b26101fa3adde6c85ecfa878ef442b9174de87c352d0ef0ac3dc628ac980c",
+    "run01/tests.log": "3ca114fcf36c81de5ed64696f63a07cfb0415971cb0d7653bcb9666d2a56d1d3",
+    "run01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run01/inputs/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "run01/inputs/src/reportSubmission.ts": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+    "run01/inputs/src/ReportPage.test.tsx": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+    "run01/inputs/whitespace.test.tsx": "f3061946884f024302bdaecc016bcd61ebdc1ff1c96d251d604ddcdc8c4d4bc2",
+    "run01/inputs/vitest.config.mts": "8bb4de089d5321138a2c6a2669dd21cc2d8c5bf0794c86ebe07af17a09522b53",
+    "run01/inputs/tsconfig.json": "77826990537d70c246ce3665d556ae1f008bc817a722a2a91f7aac1560c2d67b",
+    "run01/inputs/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "run01/inputs/run_review.py": "dd3797079e9d20c2a30fdc4113509b3014e047584a14a4665bab3c21391b511b",
+    "run02/results.json": "aff795fb167e95109d9f66b1658027499f175bf2bc5dcfc69393ca2d181c7528",
+    "run02/tests.json": "aa66130eb01dc280826d9a910eea7411b47387e3f646f883d6773aea1e94aca7",
+    "run02/tests.log": "1f4e7d14164ae010cd0b13defa862f33d6bbd1bec23719f4fa1357e81f97da4f",
+    "run02/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run02/inputs/src/ReportPage.tsx": "a5063a45eadb49107079d9e17117f83038a178089b48824ce9d440bec94ee585",
+    "run02/inputs/src/reportSubmission.ts": "4ce3bae29a97273319b9a95783af33ba5659007da43022b07c60546d51e07767",
+    "run02/inputs/src/ReportPage.test.tsx": "164c305e19795887a54be10e9536aaaf8ec494b9eee123865a80fa2f675a95be",
+    "run02/inputs/whitespace-v2.test.tsx": "500e1352933b4b56f0ea72b17aa2ac74a98dd261d88ef671aa24f64a4a380218",
+    "run02/inputs/vitest.v2.config.mts": "c9bcdaefcafa97e539295579e3befa4cec16722ceef1ff05d097a0129f04c96e",
+    "run02/inputs/tsconfig.v2.json": "c3ed7f981f68747928b9da071c2446d3e744b6e696e4769e3e417d159dfbf4b7",
+    "run02/inputs/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "run02/inputs/rerun_review.py": "69ec0e60cad27eb84ba6aead07395ad68aa7f992faa60a44d7eeaf31c6f8110d"
+  },
+  "actual_runs": {
+    "run01": {
+      "ordinary_passed": 18,
+      "independent_passed": 2,
+      "independent_failed": 1,
+      "types_exit": 0
+    },
+    "run02": {
+      "ordinary_passed": 18,
+      "independent_passed": 3,
+      "failed": 0,
+      "types_exit": 0
+    }
+  },
+  "external_bound_inputs": 14,
+  "reviewer_inputs_per_run": 8,
+  "all_selected_inputs_unchanged": true,
+  "full_unicode_compatibility": "open, not approved",
+  "dependencies": "symlink, not read-only or full-tree immutability"
+}

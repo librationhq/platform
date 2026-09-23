@@ -1,0 +1,9 @@
+DISPATCH_ORIGINAL_CLOCK {"elapsed_seconds": 6.008681291947141, "phase": "prepared", "claim_committed": true, "acknowledged": false, "provider_accepts": 0}
+DISPATCH_ORIGINAL_CLOCK {"elapsed_seconds": 6.081435667001642, "phase": "before_request_startup", "transport_started": true, "request_write_attempted": false, "outcome": "first_progress", "health_sample": false}
+DISPATCH_CLAIM_RACE {"holder": 1214, "winner": [1225, [1214]], "loser": [1226, [1225]], "requests": 1}
+DISPATCH_ACK_LOSS {"phase": "prepared", "attempt_id": "c48cb200-6ecc-4c68-b37c-89713bfb227f", "backend_pid": 1239, "tag": "COMMIT", "ready": "I", "dropped": true}
+DISPATCH_ACK_LOSS {"phase": "before_connect", "attempt_id": "42a91864-3f69-446c-b531-2ce356704493", "backend_pid": 1242, "tag": "COMMIT", "ready": "I", "dropped": true}
+DISPATCH_ACK_LOSS {"phase": "before_request", "attempt_id": "1f40b5c8-0134-4a47-a175-46866af3a6b5", "backend_pid": 1247, "tag": "COMMIT", "ready": "I", "dropped": true}
+DISPATCH_ACK_LOSS {"phase": "settlement", "attempt_id": "0eaa849c-1f20-46b2-a49d-87f7b6859d36", "backend_pid": 1253, "tag": "COMMIT", "ready": "I", "dropped": true}
+DISPATCH_TERMINAL_FAULT {"mode": "insert", "sqlstate": "PX981", "settlement_id": "f9729f3d-b214-4302-b67c-b44318b79d25", "requests": 1, "reconciled_after_withdrawal": true}
+DISPATCH_TERMINAL_FAULT {"mode": "commit", "sqlstate": "PX982", "settlement_id": "5fde7670-182d-4e8a-8fa5-ab0ca96b0bd4", "requests": 1, "reconciled_after_withdrawal": true}

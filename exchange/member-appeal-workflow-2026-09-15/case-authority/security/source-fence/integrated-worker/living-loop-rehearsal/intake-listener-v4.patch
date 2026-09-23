@@ -1,0 +1,40 @@
+--- run_db-v3.py
++++ run_db-v4.py
+@@ -16,9 +16,9 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[6]
+-OUTPUT = HERE / 'run02'
+-SELECTION = HERE / 'SELECTION-v3.json'
+-SELECTION_SHA = '0a1f6c6d420ffb7ac11e4f6859450f3228659b8980f882c62b7015e7f7f974a5'
++OUTPUT = HERE / 'run03'
++SELECTION = HERE / 'SELECTION-v4.json'
++SELECTION_SHA = '5bbcb49935b8e6121322e8fe3c46b68a17dd420d7206966febc823ffbb41d143'
+ DOCKER = '/usr/local/bin/docker'
+ DOCKER_SHA = 'e3d9f77f123981d274c1d8d37376ac857b84997a77d40d7d2ec25d99df8b5743'
+ DOCKER_HOST = 'unix:///Users/deepankerseth/.docker/run/docker.sock'
+@@ -85,6 +85,8 @@
+     modules['packages.spine.worker'] = prep['worker_override']
+     modules['packages.spine.store.fold'] = successor['publisher_override']
+     modules['packages.spine.api.oidc'] = selection['oidc_override']
++    modules['packages.spine.api.app'] = selection['intake_app_override']
++    modules['packages.spine.intake.intake'] = selection['intake_override']
+     modules[prep['test_alias']] = successor['test_module']
+     if len(modules) != 94 or digest(modules) != selection['module_map_sha256']:
+         raise RuntimeError('LivingLoop module scope changed.')
+@@ -230,11 +232,14 @@
+             endpoint = listener.getsockname()
+             if (listener not in listeners or listener.family != socket.AF_INET
+                     or listener.type & 15 != socket.SOCK_STREAM
+-                    or listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1
++                    or listener.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) != socket.SOCK_STREAM
+                     or len(endpoint) != 2 or endpoint[0] != '127.0.0.1'
+                     or not 0 < endpoint[1] <= 65535 or endpoint[1] == port
+                     or len(provider_endpoints) >= 64):
+                 raise RuntimeError('The provider endpoint is not an observed owned local listener.')
++            # Repeat the fixture's successful kernel listen operation before admission.
++            # SO_ACCEPTCONN inspection is unsupported on the qualified host/runtime.
++            listener.listen(8)
+             provider_endpoints.add(endpoint)
+ 
+         def audit(event, args):

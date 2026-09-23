@@ -1,0 +1,15 @@
+--- candidate05/web/src/MemberReport.tsx
++++ password-lifecycle/web/src/MemberReport.tsx
+@@ -10,6 +10,12 @@
+   const state = useSyncExternalStore(owner.subscribe, owner.getSnapshot)
+   const [handle, setHandle] = useState('')
+   const [password, setPassword] = useState('')
++  useLayoutEffect(() => {
++    // Credentials last only within one published owner view. Refresh, pause,
++    // auth and closure publish new snapshots, including batched transitions.
++    // Clear before paint; ordinary local typing does not change this snapshot.
++    setPassword('')
++  }, [owner, state])
+   const reportRegion = useRef<HTMLDivElement>(null)
+   const editingPosition = useRef<{ submission: ReportSubmission; start: number; end: number;
+     phase: 'editing' | 'preparation_failed'; direction: 'forward' | 'backward' | 'none' } | null>(null)

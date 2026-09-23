@@ -1,0 +1,13 @@
+--- exchange/inference-attention-2026-09-23/candidate02/schema.sql
++++ exchange/inference-attention-2026-09-23/candidate03/schema.sql
+@@ -109,8 +109,8 @@
+     -- after lawful cleanup. Check the disposition consumed here explicitly.
+     IF x.result_kind='usable' THEN
+         IF f.facts->>'outcome' NOT IN ('completed_valid','model_declined_valid')
+-           OR x.literal IS DISTINCT FROM CASE WHEN f.facts->>'outcome'='model_declined_valid'
+-                THEN 'understand.abstained' ELSE 'understand.step_completed' END
++           OR x.literal IS DISTINCT FROM (CASE WHEN f.facts->>'outcome'='model_declined_valid'
++                THEN 'understand.abstained' ELSE 'understand.step_completed' END)
+            OR (f.facts->>'outcome'='model_declined_valid' AND
+                (r.output->'abstained' IS DISTINCT FROM 'true'::jsonb OR r.output->>'cause' IS DISTINCT FROM 'low_confidence'))
+            OR (f.facts->>'outcome'='completed_valid' AND r.output->'abstained'='true'::jsonb) THEN

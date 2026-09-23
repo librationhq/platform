@@ -1,0 +1,19 @@
+{
+  "harness_ast_parse": "passed",
+  "harness_executed": false,
+  "api_db_executed": false,
+  "base_inputs_byte_identical": true,
+  "all_original_bindings_preserved": true,
+  "original_input_count": 237,
+  "input_count": 245,
+  "sql_count": 135,
+  "import_bindings": 102,
+  "suite_counts": {
+    "ordinary": 14,
+    "cursor-boundaries": 2,
+    "all": 16
+  },
+  "harness_sha256": "1ab5d05904a75f17bd3f0260215bb209289fd569fbc58ab58bf67041039e2362",
+  "runtime_manifest_sha256": "5d0e92872c739ffefed87882f7e1767a707d442be6625c6091f37c5ab6302e3e",
+  "implementation_sha256": "e928442a710225abe67b9c2d7b319c2cd3de2f3526874bf50cbfd723dcf31ba5"
+}

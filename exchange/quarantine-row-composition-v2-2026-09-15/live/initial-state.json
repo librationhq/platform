@@ -1,0 +1,51 @@
+{
+  "targets": {
+    "admitted": "8813298c-1913-47f5-bf4f-dbf03d8b4b0e",
+    "unknown": "41c0d61d-82de-451b-8b3c-6b5beef53999",
+    "stale": "8fc9da10-9421-46be-a19a-1a2098a08eaf",
+    "queued": "8f55e584-be71-42ea-92fb-77c68b88b345",
+    "hidden": "635fa1f1-ac39-45d5-a2b2-f40e573f7ed2"
+  },
+  "counts": {
+    "cards": 0,
+    "reports": 0,
+    "staging_quarantine": 5,
+    "intake_overflow": 0,
+    "event_staging": 0,
+    "events": 0,
+    "outbox": 0
+  },
+  "quarantines": [
+    [
+      "41c0d61d-82de-451b-8b3c-6b5beef53999",
+      null,
+      null,
+      null
+    ],
+    [
+      "635fa1f1-ac39-45d5-a2b2-f40e573f7ed2",
+      null,
+      null,
+      null
+    ],
+    [
+      "8813298c-1913-47f5-bf4f-dbf03d8b4b0e",
+      null,
+      null,
+      null
+    ],
+    [
+      "8f55e584-be71-42ea-92fb-77c68b88b345",
+      null,
+      null,
+      null
+    ],
+    [
+      "8fc9da10-9421-46be-a19a-1a2098a08eaf",
+      null,
+      null,
+      null
+    ]
+  ],
+  "readmission_staging": []
+}

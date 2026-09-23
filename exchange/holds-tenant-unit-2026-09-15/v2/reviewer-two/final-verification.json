@@ -1,0 +1,11 @@
+{
+  "runtime_top_level_ast_changes": [
+    "_holds_review_or_act"
+  ],
+  "final_bindings": {
+    "exchange/holds-tenant-unit-2026-09-15/v2/source-manifest.json": "0a9708b80be1fcf9f667dc9e24d3c17dbe4dcb99d9cc2fa3279a56a0e50dc054",
+    "exchange/holds-tenant-unit-2026-09-15/v2/cumulative.patch": "520c43cbdde1494f6bc9c42b8923fc6d560a387071af1e1bf54ffcce5f071e5c"
+  },
+  "selected_files_rechecked": 62,
+  "run01_success": true
+}

@@ -1,0 +1,414 @@
+test_all_linked_kinds_preserve_original_facts_without_card_substitution (member_opening_contracts.MemberOpeningContract.test_all_linked_kinds_preserve_original_facts_without_card_substitution) ... 
+  test_all_linked_kinds_preserve_original_facts_without_card_substitution (member_opening_contracts.MemberOpeningContract.test_all_linked_kinds_preserve_original_facts_without_card_substitution) (kind='report') ... ERROR
+  test_all_linked_kinds_preserve_original_facts_without_card_substitution (member_opening_contracts.MemberOpeningContract.test_all_linked_kinds_preserve_original_facts_without_card_substitution) (kind='origin_card') ... ERROR
+  test_all_linked_kinds_preserve_original_facts_without_card_substitution (member_opening_contracts.MemberOpeningContract.test_all_linked_kinds_preserve_original_facts_without_card_substitution) (kind='disposition') ... ERROR
+  test_all_linked_kinds_preserve_original_facts_without_card_substitution (member_opening_contracts.MemberOpeningContract.test_all_linked_kinds_preserve_original_facts_without_card_substitution) (kind='notice') ... ERROR
+test_all_linked_kinds_preserve_original_facts_without_card_substitution (member_opening_contracts.MemberOpeningContract.test_all_linked_kinds_preserve_original_facts_without_card_substitution) ... FAIL
+test_concurrent_same_and_changed_commands_serialize_without_duplicate_history (member_opening_contracts.MemberOpeningContract.test_concurrent_same_and_changed_commands_serialize_without_duplicate_history) ... 
+  test_concurrent_same_and_changed_commands_serialize_without_duplicate_history (member_opening_contracts.MemberOpeningContract.test_concurrent_same_and_changed_commands_serialize_without_duplicate_history) (changed=None) ... ERROR
+  test_concurrent_same_and_changed_commands_serialize_without_duplicate_history (member_opening_contracts.MemberOpeningContract.test_concurrent_same_and_changed_commands_serialize_without_duplicate_history) (changed='target') ... ERROR
+  test_concurrent_same_and_changed_commands_serialize_without_duplicate_history (member_opening_contracts.MemberOpeningContract.test_concurrent_same_and_changed_commands_serialize_without_duplicate_history) (changed='concern_ref') ... ERROR
+test_cookie_expiry_after_downstream_staging_wait_rolls_back_whole_unit (member_opening_contracts.MemberOpeningContract.test_cookie_expiry_after_downstream_staging_wait_rolls_back_whole_unit) ... FAIL
+test_cookie_expiry_at_request_fence_precedes_exact_replay_and_conflict (member_opening_contracts.MemberOpeningContract.test_cookie_expiry_at_request_fence_precedes_exact_replay_and_conflict) ... ERROR
+test_current_identity_and_target_refusals_leave_no_partial_opening (member_opening_contracts.MemberOpeningContract.test_current_identity_and_target_refusals_leave_no_partial_opening) ... ok
+test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught (member_opening_contracts.MemberOpeningContract.test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught) ... 
+  test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught (member_opening_contracts.MemberOpeningContract.test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught) (failing_table='event_staging') ... FAIL
+  test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught (member_opening_contracts.MemberOpeningContract.test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught) (failing_table='appeal_responsibility_revisions') ... FAIL
+  test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught (member_opening_contracts.MemberOpeningContract.test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught) (failing_table='member_appeal_openings') ... FAIL
+test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught (member_opening_contracts.MemberOpeningContract.test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught) ... ERROR
+test_immutable_association_guards_and_rls_are_actual_database_boundaries (member_opening_contracts.MemberOpeningContract.test_immutable_association_guards_and_rls_are_actual_database_boundaries) ... ERROR
+test_inherited_spine_app_has_no_opening_store_rights_and_fixture_has_no_mutation_grant (member_opening_contracts.MemberOpeningContract.test_inherited_spine_app_has_no_opening_store_rights_and_fixture_has_no_mutation_grant) ... ERROR
+test_new_session_ownership_survives_old_submit_logout_and_key_is_member_scoped (member_opening_contracts.MemberOpeningContract.test_new_session_ownership_survives_old_submit_logout_and_key_is_member_scoped) ... ERROR
+test_outer_rollback_never_commits_and_containing_rollback_requires_readmission (member_opening_contracts.MemberOpeningContract.test_outer_rollback_never_commits_and_containing_rollback_requires_readmission) ... ERROR
+test_owned_transaction_requirement_is_real_and_does_not_adopt_caller_state (member_opening_contracts.MemberOpeningContract.test_owned_transaction_requirement_is_real_and_does_not_adopt_caller_state) ... ok
+test_replay_returns_initial_duty_even_after_real_responsibility_route (member_opening_contracts.MemberOpeningContract.test_replay_returns_initial_duty_even_after_real_responsibility_route) ... ERROR
+test_replay_uses_durable_member_and_original_association_after_source_cleanup (member_opening_contracts.MemberOpeningContract.test_replay_uses_durable_member_and_original_association_after_source_cleanup) ... ERROR
+test_report_standing_survives_missing_origin_without_fabricating_anchor (member_opening_contracts.MemberOpeningContract.test_report_standing_survives_missing_origin_without_fabricating_anchor) ... ERROR
+test_revocation_first_refuses_and_opening_first_holds_admission_until_commit (member_opening_contracts.MemberOpeningContract.test_revocation_first_refuses_and_opening_first_holds_admission_until_commit) ... ERROR
+test_unanchored_atomic_unit_is_unassigned_and_honest (member_opening_contracts.MemberOpeningContract.test_unanchored_atomic_unit_is_unassigned_and_honest) ... ERROR
+
+======================================================================
+ERROR: test_all_linked_kinds_preserve_original_facts_without_card_substitution (member_opening_contracts.MemberOpeningContract.test_all_linked_kinds_preserve_original_facts_without_card_substitution) (kind='report')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 423, in test_all_linked_kinds_preserve_original_facts_without_card_substitution
+    result = self.owned(target=target)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_all_linked_kinds_preserve_original_facts_without_card_substitution (member_opening_contracts.MemberOpeningContract.test_all_linked_kinds_preserve_original_facts_without_card_substitution) (kind='origin_card')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 423, in test_all_linked_kinds_preserve_original_facts_without_card_substitution
+    result = self.owned(target=target)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_all_linked_kinds_preserve_original_facts_without_card_substitution (member_opening_contracts.MemberOpeningContract.test_all_linked_kinds_preserve_original_facts_without_card_substitution) (kind='disposition')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 423, in test_all_linked_kinds_preserve_original_facts_without_card_substitution
+    result = self.owned(target=target)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_all_linked_kinds_preserve_original_facts_without_card_substitution (member_opening_contracts.MemberOpeningContract.test_all_linked_kinds_preserve_original_facts_without_card_substitution) (kind='notice')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 423, in test_all_linked_kinds_preserve_original_facts_without_card_substitution
+    result = self.owned(target=target)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_concurrent_same_and_changed_commands_serialize_without_duplicate_history (member_opening_contracts.MemberOpeningContract.test_concurrent_same_and_changed_commands_serialize_without_duplicate_history) (changed=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 576, in test_concurrent_same_and_changed_commands_serialize_without_duplicate_history
+    original = self.append(self.app, request=request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_concurrent_same_and_changed_commands_serialize_without_duplicate_history (member_opening_contracts.MemberOpeningContract.test_concurrent_same_and_changed_commands_serialize_without_duplicate_history) (changed='target')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 576, in test_concurrent_same_and_changed_commands_serialize_without_duplicate_history
+    original = self.append(self.app, request=request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_concurrent_same_and_changed_commands_serialize_without_duplicate_history (member_opening_contracts.MemberOpeningContract.test_concurrent_same_and_changed_commands_serialize_without_duplicate_history) (changed='concern_ref')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 576, in test_concurrent_same_and_changed_commands_serialize_without_duplicate_history
+    original = self.append(self.app, request=request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_cookie_expiry_at_request_fence_precedes_exact_replay_and_conflict (member_opening_contracts.MemberOpeningContract.test_cookie_expiry_at_request_fence_precedes_exact_replay_and_conflict)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 592, in test_cookie_expiry_at_request_fence_precedes_exact_replay_and_conflict
+    original = self.append(self.app, request=request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught (member_opening_contracts.MemberOpeningContract.test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 685, in test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught
+    self.assert_unit(self.owned())
+                     ^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_immutable_association_guards_and_rls_are_actual_database_boundaries (member_opening_contracts.MemberOpeningContract.test_immutable_association_guards_and_rls_are_actual_database_boundaries)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 688, in test_immutable_association_guards_and_rls_are_actual_database_boundaries
+    result = self.owned()
+             ^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_inherited_spine_app_has_no_opening_store_rights_and_fixture_has_no_mutation_grant (member_opening_contracts.MemberOpeningContract.test_inherited_spine_app_has_no_opening_store_rights_and_fixture_has_no_mutation_grant)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 712, in test_inherited_spine_app_has_no_opening_store_rights_and_fixture_has_no_mutation_grant
+    self.assert_unit(self.owned())
+                     ^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_new_session_ownership_survives_old_submit_logout_and_key_is_member_scoped (member_opening_contracts.MemberOpeningContract.test_new_session_ownership_survives_old_submit_logout_and_key_is_member_scoped)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 525, in test_new_session_ownership_survives_old_submit_logout_and_key_is_member_scoped
+    result = self.owned(identity=current, request=request, target=targets.ReportTarget(report.report))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_outer_rollback_never_commits_and_containing_rollback_requires_readmission (member_opening_contracts.MemberOpeningContract.test_outer_rollback_never_commits_and_containing_rollback_requires_readmission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 640, in test_outer_rollback_never_commits_and_containing_rollback_requires_readmission
+    self.append(self.app)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_replay_returns_initial_duty_even_after_real_responsibility_route (member_opening_contracts.MemberOpeningContract.test_replay_returns_initial_duty_even_after_real_responsibility_route)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 538, in test_replay_returns_initial_duty_even_after_real_responsibility_route
+    original = self.owned(request=request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_replay_uses_durable_member_and_original_association_after_source_cleanup (member_opening_contracts.MemberOpeningContract.test_replay_uses_durable_member_and_original_association_after_source_cleanup)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 494, in test_replay_uses_durable_member_and_original_association_after_source_cleanup
+    original = self.owned(request=request, target=target)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_report_standing_survives_missing_origin_without_fabricating_anchor (member_opening_contracts.MemberOpeningContract.test_report_standing_survives_missing_origin_without_fabricating_anchor)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 459, in test_report_standing_survives_missing_origin_without_fabricating_anchor
+    result = self.owned(target=targets.ReportTarget(report.report))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_revocation_first_refuses_and_opening_first_holds_admission_until_commit (member_opening_contracts.MemberOpeningContract.test_revocation_first_refuses_and_opening_first_holds_admission_until_commit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 627, in test_revocation_first_refuses_and_opening_first_holds_admission_until_commit
+    admitted = self.append(self.app, identity=current, request=request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+ERROR: test_unanchored_atomic_unit_is_unassigned_and_honest (member_opening_contracts.MemberOpeningContract.test_unanchored_atomic_unit_is_unassigned_and_honest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 392, in test_unanchored_atomic_unit_is_unassigned_and_honest
+    result = self.owned(request=request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 308, in owned
+    return self.append(conn, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 298, in append
+    return opening.append_member_opening(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/candidate01/member_opening.py", line 240, in append_member_opening
+    cur.execute("INSERT INTO spine.event_staging "
+  File "/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.InsufficientPrivilege: permission denied for sequence event_staging_staging_seq_seq
+
+======================================================================
+FAIL: test_all_linked_kinds_preserve_original_facts_without_card_substitution (member_opening_contracts.MemberOpeningContract.test_all_linked_kinds_preserve_original_facts_without_card_substitution)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 442, in test_all_linked_kinds_preserve_original_facts_without_card_substitution
+    self.assertEqual(self.counts(), (4, 4, 4, 4))
+AssertionError: Tuples differ: (0, 0, 0, 0) != (4, 4, 4, 4)
+
+First differing element 0:
+0
+4
+
+- (0, 0, 0, 0)
++ (4, 4, 4, 4)
+
+======================================================================
+FAIL: test_cookie_expiry_after_downstream_staging_wait_rolls_back_whole_unit (member_opening_contracts.MemberOpeningContract.test_cookie_expiry_after_downstream_staging_wait_rolls_back_whole_unit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 612, in test_cookie_expiry_after_downstream_staging_wait_rolls_back_whole_unit
+    self.finish(job, exception=HTTPException)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 162, in finish
+    self.assertIsInstance(job.error, exception)
+AssertionError: InsufficientPrivilege('permission denied for sequence event_staging_staging_seq_seq') is not an instance of <class 'fastapi.exceptions.HTTPException'>
+
+======================================================================
+FAIL: test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught (member_opening_contracts.MemberOpeningContract.test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught) (failing_table='event_staging')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 674, in test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught
+    self.assertEqual(caught.exception.sqlstate, "23514")
+AssertionError: '42501' != '23514'
+- 42501
++ 23514
+
+
+======================================================================
+FAIL: test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught (member_opening_contracts.MemberOpeningContract.test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught) (failing_table='appeal_responsibility_revisions')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 674, in test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught
+    self.assertEqual(caught.exception.sqlstate, "23514")
+AssertionError: '42501' != '23514'
+- 42501
++ 23514
+
+
+======================================================================
+FAIL: test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught (member_opening_contracts.MemberOpeningContract.test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught) (failing_table='member_appeal_openings')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/opening-transaction/tests/test_member_opening_independent.py", line 674, in test_each_actual_write_boundary_failure_leaves_no_partial_unit_when_caught
+    self.assertEqual(caught.exception.sqlstate, "23514")
+AssertionError: '42501' != '23514'
+- 42501
++ 23514
+
+
+----------------------------------------------------------------------
+Ran 16 tests in 6.480s
+
+FAILED (failures=5, errors=18)

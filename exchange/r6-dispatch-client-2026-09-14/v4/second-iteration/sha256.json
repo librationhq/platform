@@ -1,0 +1,16 @@
+{
+  "candidate/web/src/console/Dispatch.tsx": "0eeb39a048c42d6a112f70514a1b21aad2947cadb67f9049134edd8eb99d0849",
+  "candidate/web/src/console/Dispatch.test.tsx": "ea4f273ecf060ab0714370b948364f0a59d6f9d030c8184d90d315954eea9df8",
+  "candidate/web/src/console/dispatchReview.ts": "e318eb6f5a24af807b3d387d6900aa445e4d7183e16d257543c42a74d466d49b",
+  "shared-candidate/web/src/console/ReviewConfirm.tsx": "d7ebbfc4fbdde88e6caa44e26a225686cff6bf57835517e6330957914017855c",
+  "shared-candidate/web/src/console/ReviewConfirm.test.tsx": "a03ae4c0bc8de859d2a560afbf8e8f21372aff8869369f96730209e6481a2a59",
+  "candidate.patch": "9ce7395f2f15529ac4df24f3272929963e371934c987664bc22a79c62e1c0eb8",
+  "cure-only.patch": "a9d2c96dc2519dc300c331d5063c91c4f6e7b3bcdf9beba9410b888d213f1c05",
+  "shared-dependency.patch": "4fb2c8153a23a3af779c2edcf1bef94097af264f1a9be6c30e05a7a9f7dae0b8",
+  "source-manifest.json": "684c3abda30eddff5a392c0ab489a7db63413b8482dbbebde0ced6f33112250b",
+  "PLAN.md": "940e54ce4547abf64581d6d044ac7c0d478b8bcf3ad9e45d9ba93dc39965fe43",
+  "candidate03-tests.txt": "721a5e56662c30fa003ae7d684f53d8892b57b3e808885daea1d95bf70a20440",
+  "candidate03-tsc.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "probes/dismissal-focus.txt": "ea0c7346ba99bde3e6dd62711cf548a7ed4dadb87fb05be9649c2435b96d0780",
+  "probes/dismissal-focus.test.tsx": "755be8103009899c5413d65f4a0684786fe8fa20b7a4144a6302b058c942b3a9"
+}

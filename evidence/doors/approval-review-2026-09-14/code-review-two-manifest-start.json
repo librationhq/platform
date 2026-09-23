@@ -1,0 +1,21 @@
+{
+  "evidence/briefs/approval-review-2026-09-14.md": "9eca7e43d6be2f35df589b0e100f1fd4b061b6e312cdea5fec55371e1727019e",
+  "evidence/captures/approval-review-red-2026-09-14.txt": "98f621c1f072ab3bcc9ff54e8cceb1ac81ddfe9f2b25d9b729797b7207457db6",
+  "evidence/captures/approval-review-ui-red-2026-09-14.txt": "754ade766533c4effb09883a26b826facc490727c281850d495b62c0829c8ac7",
+  "evidence/doors/approval-review-design-2026-09-14.md": "4f9a31106894ba123eb8817fe6d642de3dc64307be1e908fdad063f7ac8a0fc4",
+  "packages/spine/api/console_api.py": "745781e632aa0f3f9b7b427c9d16aef9e9d7361c6187fdc7d3539b938efc3227",
+  "packages/spine/approval_lock.py": "ad4b2ba1e1a3e92ca78d4e3f1683f4c3600e5c80d923df4e71db9e83acad5a8b",
+  "packages/spine/criteria/people.py": "ce674b7796495387a4756db34e34d337680cd8b171673966f5076879a4f4a74d",
+  "packages/spine/notify/approval_review.py": "8c57e76840e95034683058b8b5614e276436147f05b33b616cf26a530c2ce1fb",
+  "packages/spine/notify/compose.py": "717702264b7a7d920840b8e121330a1c3fc087e8d47dd40fa08e4db69e032100",
+  "packages/spine/tests/test_approval_review.py": "71596732c0e9449fc08218a7068e32690f36917346290422f9cf337e6e230e8c",
+  "packages/spine/tests/test_console_approve.py": "ec2f9ca9e0466ea059f62b5549be909c1b9478ed6e4316bfbc63d0c5fe921b93",
+  "packages/spine/tests/test_console_reject.py": "994199f7383e073f14015363dfa6eafff4ebfd755a3f5e4e2f07641b53acaed3",
+  "packages/spine/tests/test_full_loop_rehearsal.py": "8ef54e7fe04525a366a0f6326fb03b62bdc2e9c6cc7a41e0940619a16368e470",
+  "packages/spine/tests/test_living_loop.py": "89f0377c2d20bc0bd9ce2cf048998de19f72a3ff7d0101786c72c6619b198873",
+  "packages/spine/tests/test_notify_compose.py": "4e22f0c59cb9d72ce1f693eab24458f696cba8318d808c440024fc49fc55604f",
+  "packages/spine/tests/test_reason_visible.py": "a80b8f0be0ab2c0a494975b5595e847cb809301dbe2dd8d74c48bccb590f9951",
+  "web/src/console/ApprovalReview.test.tsx": "d27edd27da1795197dc77c3e27cebac7a09785edc548067a4ed577d43aed1c6f",
+  "web/src/console/CaseRoom.test.tsx": "a4d1491b2179db8354f8b6069b09a5a53baf3de78b642e712f8bb2350dbe621e",
+  "web/src/console/CaseRoom.tsx": "1037032408101a617141b885885c06b14e6be2aff3ad68ca540138ab49a38201"
+}

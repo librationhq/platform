@@ -1,0 +1,4 @@
+PASS_BLOCKED {"waiter": 1097, "owner": 1093, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1098, "owner": 1095, "query": "SELECT spine.enter_case_security_admission($1::uuid)"}
+PASS_BLOCKED {"waiter": 1100, "owner": 1087, "query": "SELECT h.* FROM spine.admit_fictional_attempt_health($1,$2) h"}
+PASS_BLOCKED {"waiter": 1111, "owner": 1101, "query": "SELECT h.* FROM spine.admit_fictional_attempt_health($1,$2) h"}

@@ -1,0 +1,43 @@
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Python 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]; image=sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a; worker4312; baseline=False; selected=6
+test_actual_prepared_and_recorded_result_export (reviewer_two_probe.IndependentQuarantine.test_actual_prepared_and_recorded_result_export) ... ok
+test_expiry_after_successful_result_verification_restores_measured_drain (reviewer_two_probe.IndependentQuarantine.test_expiry_after_successful_result_verification_restores_measured_drain) ... Independent post-verification expiry observed: [('admitted', 2, 0, 'quarantine.readmitted')] HTTP 401
+ok
+test_actual_insert_receipt_payload_tamper_refuses_and_restores_drain (reviewer_two_probe.IndependentQuarantine.test_actual_insert_receipt_payload_tamper_refuses_and_restores_drain) ... ok
+test_failure_after_verified_overflow_has_no_false_reversal_or_partial_queue (reviewer_two_probe.IndependentQuarantine.test_failure_after_verified_overflow_has_no_false_reversal_or_partial_queue) ... FAIL
+test_two_finals_for_one_row_have_one_result_and_one_refusal (reviewer_two_probe.IndependentQuarantine.test_two_finals_for_one_row_have_one_result_and_one_refusal) ... ok
+test_actual_cookie_expiry_after_each_wait_rolls_back_all_work (reviewer_two_probe.IndependentQuarantine.test_actual_cookie_expiry_after_each_wait_rolls_back_all_work) ... ok
+
+======================================================================
+FAIL: test_failure_after_verified_overflow_has_no_false_reversal_or_partial_queue (reviewer_two_probe.IndependentQuarantine.test_failure_after_verified_overflow_has_no_false_reversal_or_partial_queue)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/quarantine-row-composition-2026-09-15/reviewer-two/pg_probe.py", line 60, in test_failure_after_verified_overflow_has_no_false_reversal_or_partial_queue
+    self.assertEqual(seen,[('overflowed',None)]);self.assertEqual(result.status_code,500,result.text);self.assertEqual(self.snapshot(),before)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [('admitted', (UUID('b80b7492-189f-4c84-84d2[485 chars]'}))] != [('overflowed', None)]
+
+First differing element 0:
+('admitted', (UUID('b80b7492-189f-4c84-84d2[484 chars].'}))
+('overflowed', None)
+
++ [('overflowed', None)]
+- [('admitted',
+-   (UUID('b80b7492-189f-4c84-84d2-1d5f8e72c76a'),
+-    UUID('00000000-0000-4000-8000-000000000001'),
+-    UUID('4ae4890c-6a6b-4b98-8b4f-6471f69df241'),
+-    'quarantine.readmitted',
+-    {'_actor': {'ref': 'dean-rivera', 'type': 'human'},
+-     'quarantine_id': '8bdd84ee-a2ef-4b25-922f-ad5aead19bb1',
+-     'quarantined_at': '2026-09-14T23:00:20.867832+00:00',
+-     'readmitted_by': 'dean-rivera',
+-     'readmitted_reason': 'The fictional intake defect was corrected.',
+-     'reason': 'Fictional machine reason.',
+-     'report_id': 'af6d1bd0-8d8b-47ea-aa66-50b0f59f1186'}))]
+
+----------------------------------------------------------------------
+Ran 6 tests in 18.631s
+
+FAILED (failures=1)
+Owned worker4312 absent after label-checked cleanup with volumes.

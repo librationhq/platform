@@ -1,0 +1,70 @@
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { Dispatch } from './Dispatch'
+import { completion, parseReview } from './dispatchReview'
+import type { Intent, Review, Seat } from './dispatchReview'
+
+const actor: Seat = { operator_id: '11111111-1111-4111-8111-111111111111', tenant_id: '22222222-2222-4222-8222-222222222222', handle: 'fictional-operator', display_name: 'Fictional Operator', seat: 'Example Campus · Fictional Operator' }
+const time = '2026-09-14T12:00:00.123456Z'
+const page = { page_id: '33333333-3333-4333-8333-333333333333', subject_kind: 'escalation_task', subject_id: '44444444-4444-4444-8444-444444444444', card_id: null, contact_ref: 'fictional-oncall', channel: 'seam', sent_at: time, ack_deadline: time, stale_sealed_at: null }
+const assignment = { assignment_id: '55555555-5555-4555-8555-555555555555', card_id: '66666666-6666-4666-8666-666666666666', assignee_ref: actor.handle, assigned_at: time, ack_deadline: time }
+const intent: Intent = { act: 'page_ack', id: page.page_id, actor, page, assignment: null, proposal: {} }
+const reviewed: Review = { act: 'page_ack', actor, proposal: {}, commitment: 'a'.repeat(64), target: { page: { ...page, acked_at: null, acked_by: null }, card: null, assignment: null, assignee: null, resolve_after: null } }
+const assignmentReview = { act: 'assignment_ack', actor, proposal: {}, commitment: 'b'.repeat(64), target: { page: null, assignment: { ...assignment, state: 'assigned' }, card: { card_id: assignment.card_id, base: 'active', resolve: 'owner_assigned', protect: 'none', overlay: 'none', prior_terminal: null, stale_pending: false }, assignee: null, resolve_after: 'acknowledged' } }
+const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+it.each(['prepare', 'final'])('redacts cached rows and cancels sibling review after a %s 401', async phase => {
+  const calls: string[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const path = String(input); calls.push(path)
+    if (!init?.method) return response({ pages: [page], assignments: [assignment] })
+    if (path.includes('/assignments/')) return response(assignmentReview)
+    if (path.endsWith('-review') && phase === 'final') return response(reviewed)
+    return response({ detail: 'Session has expired.' }, 401)
+  })
+  const ui = render(<Dispatch seat={actor} />)
+  fireEvent.click(await ui.findByRole('button', { name: 'Review assignment acknowledgment' }))
+  const sibling = await ui.findByRole('button', { name: 'Acknowledge this assignment' })
+  fireEvent.click(ui.getByRole('button', { name: 'Review page acknowledgment' }))
+  if (phase === 'final') fireEvent.click(await ui.findByRole('button', { name: 'Acknowledge this page' }))
+  await waitFor(() => expect(ui.container.textContent).toContain('Session has expired.'))
+  // No auth props change is required: the actual observed 401 is the invalidator.
+  expect.soft(ui.container.textContent).not.toContain('fictional-oncall')
+  expect.soft(ui.queryByRole('button', { name: 'Acknowledge this assignment' })).toBeNull()
+  expect.soft((sibling as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(sibling)
+  expect(calls.filter(path => path === `/api/console/assignments/${assignment.assignment_id}/acknowledge`)).toHaveLength(0)
+})
+
+it('restores page-opener focus after cancelling pending preparation', async () => {
+  let resolve!: (r: Response) => void
+  const pending = new Promise<Response>(yes => { resolve = yes })
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => init?.method ? pending : response({ pages: [page], assignments: [] }))
+  const ui = render(<Dispatch seat={actor} />)
+  const opener = await ui.findByRole('button', { name: 'Review page acknowledgment' })
+  fireEvent.click(opener)
+  const cancel = ui.getByRole('button', { name: 'Cancel review' })
+  cancel.focus(); fireEvent.click(cancel)
+  const afterCancellation = document.activeElement
+  await act(async () => resolve(response(reviewed)))
+  expect(ui.queryByRole('button', { name: 'Acknowledge this page' })).toBeNull()
+  expect(afterCancellation).toBe(opener)
+})
+
+it('retains exact microsecond identity across nonzero UTC offsets and rejects one-microsecond drift', () => {
+  const r = structuredClone(reviewed)
+  r.target.page!.sent_at = '2026-09-14T17:30:00.123456+05:30'
+  expect(parseReview(r, intent)).toEqual(r)
+  r.target.page!.sent_at = '2026-09-14T17:30:00.123457+05:30'
+  expect(() => parseReview(r, intent)).toThrow()
+})
+
+it('requires a reviewed placeholder identity and rejects reuse of the old reassignment identity', () => {
+  const r = structuredClone(assignmentReview) as Review
+  r.act = 'assign'; r.target.assignment = { ...assignment, state: 'unassigned', assignee_ref: null, assigned_at: null, ack_deadline: null }
+  expect(completion({ assignment_id: page.page_id, assigned_by: actor.handle }, r)).toBeNull()
+  expect(completion({ assignment_id: assignment.assignment_id, assigned_by: actor.handle }, r)).toContain('recorded')
+  r.act = 'reassign'
+  expect(completion({ assignment_id: assignment.assignment_id, reassigned_by: actor.handle }, r)).toBeNull()
+})

@@ -1,0 +1,14 @@
+test_bare_matching_local_context_cannot_read_authenticated_seat (probes.IndependentIntegration.test_bare_matching_local_context_cannot_read_authenticated_seat) ... ok
+test_commit_failure_rolls_back_actual_approval_and_reuses_clean_pool (probes.IndependentIntegration.test_commit_failure_rolls_back_actual_approval_and_reuses_clean_pool) ... ok
+test_directory_reads_follow_two_tenants_on_one_physical_backend (probes.IndependentIntegration.test_directory_reads_follow_two_tenants_on_one_physical_backend) ... ok
+test_guard_exit_detects_false_owner_after_rollback_and_begin (probes.IndependentIntegration.test_guard_exit_detects_false_owner_after_rollback_and_begin) ... ok
+test_lost_local_marker_rolls_back_and_same_backend_remains_usable (probes.IndependentIntegration.test_lost_local_marker_rolls_back_and_same_backend_remains_usable) ... ok
+test_mapped_deferred_hold_failure_keeps_existing_409_contract (probes.IndependentIntegration.test_mapped_deferred_hold_failure_keeps_existing_409_contract) ... ok
+test_post_actor_lock_reauthentication_uses_one_pool_and_refuses_disabled_seat (probes.IndependentIntegration.test_post_actor_lock_reauthentication_uses_one_pool_and_refuses_disabled_seat) ... ok
+test_review_and_confirmation_do_not_need_a_second_checkout (probes.IndependentIntegration.test_review_and_confirmation_do_not_need_a_second_checkout) ... ok
+test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback (packages.spine.tests.test_session_transactions.SessionTransactions.test_a_real_deferred_hold_refusal_keeps_http_mapping_and_rollback) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 32.145s
+
+OK

@@ -1,0 +1,85 @@
+{
+  "instrument": "git plumbing/status; Python final-nonempty-line classifier strips * and _ and excludes NOT SAFE TO LAND; hashlib.sha256",
+  "primary": {
+    "branch": "main",
+    "head": "eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "porcelain_entries": []
+  },
+  "parked_doors": [
+    {
+      "package": "p0",
+      "file": "BANNER-DOOR.md",
+      "last_normalized_line": "BANNER DOOR: SAFE TO LAND",
+      "classification": "SAFE",
+      "sha256": "68a93e3c313641f14dbb87b7dd7cfe16f37f5fd7fceaabe170481d9fc7e8b46e"
+    },
+    {
+      "package": "p0",
+      "file": "CODE-DOOR.md",
+      "last_normalized_line": "CODE DOOR: SAFE TO LAND",
+      "classification": "SAFE",
+      "sha256": "d73fe2991a7ef21470e81627faecd9cfa11560863aee815435345f264f5ffe78"
+    },
+    {
+      "package": "item1",
+      "file": "BANNER-DOOR.md",
+      "last_normalized_line": "BANNER DOOR: SAFE TO LAND",
+      "classification": "SAFE",
+      "sha256": "239d00aca86bd371fbe91994809a7b05a89e6565c54c7e476be9d0c1cb70daee"
+    },
+    {
+      "package": "item1",
+      "file": "CODE-DOOR.md",
+      "last_normalized_line": "CODE DOOR: SAFE TO LAND",
+      "classification": "SAFE",
+      "sha256": "dd38bc2eb8035d06ae279a25d74b8cdf9bb4609085efa221fe09e5a03769eb18"
+    },
+    {
+      "package": "restraint",
+      "file": "BANNER-DOOR.md",
+      "last_normalized_line": "BANNER DOOR: SAFE TO LAND",
+      "classification": "SAFE",
+      "sha256": "8955c1792d540e30433f577b59dfb5f3aec6ed5dbb032b61114701fc7e5de520"
+    },
+    {
+      "package": "restraint",
+      "file": "CODE-DOOR.md",
+      "last_normalized_line": "CODE DOOR: SAFE TO LAND",
+      "classification": "SAFE",
+      "sha256": "3f2467632ea9f881a6f9acd09de6bf9ae9382d8583eb39f4d2ca57487f7f1595"
+    },
+    {
+      "package": "restraint",
+      "file": "RECORDS-DOOR.md",
+      "last_normalized_line": "RECORDS DOOR: REFUSED",
+      "classification": "REFUSED",
+      "sha256": "41ff5c7109466bd70907c445ed1c67e40fc673bc8e41d56fb81e8c6d82e5c2fc"
+    },
+    {
+      "package": "restraint",
+      "file": "THIRD-DOOR.md",
+      "last_normalized_line": "THIRD DOOR: SAFE TO LAND",
+      "classification": "SAFE",
+      "sha256": "0ce4777197113ece6978b1a3683376bd10aecac4e8ad2dde8a46733cff319538"
+    },
+    {
+      "package": "doctrine",
+      "file": "BANNER-DOOR.md",
+      "last_normalized_line": "BANNER DOOR: REFUSED",
+      "classification": "REFUSED",
+      "sha256": "30c82a017818e8f54298382bda5080d66718a0bde01a481877d3a13f1069a142"
+    },
+    {
+      "package": "doctrine",
+      "file": "CODE-DOOR.md",
+      "last_normalized_line": "CODE DOOR: REFUSED",
+      "classification": "REFUSED",
+      "sha256": "b070442db4537b8e1f675be33dd9d58568ba7f3a7d47e6566e79bfff2f1f8eba"
+    }
+  ],
+  "restraint_cure_sha256": "fb5cbc12d49b13e250105dc263e5c088dc1583578198f6d6e092a211c9eb2a0c",
+  "reviewed_submission_manifest": {
+    "file_count": 21,
+    "changed": []
+  }
+}

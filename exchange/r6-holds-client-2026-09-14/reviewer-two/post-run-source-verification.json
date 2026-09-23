@@ -1,0 +1,24 @@
+{
+  "candidate_files_unchanged": 46,
+  "runtime_candidate_files_exact": 46,
+  "actual_original_bindings_unchanged": 46,
+  "artifacts_unchanged": {
+    "README.md": "aeb06738fca59ace9ee26e417f510cbcf39b9a5532d92ba8a786c3251b91447f",
+    "COPY.md": "b19043836aee621093abb2dd5013c7b4c366caa99a3859c1c47529914ac1fb5d",
+    "source-manifest.json": "920179e9ac3b3e06a45e015c14c39957cb483668ee90514e689663eb2a6d707c",
+    "own-delta.patch": "f2d88e169cfafe6ecacbd2e871b32c1181c8ea4ad5bc1aa11f04730c588d5476",
+    "candidate.patch": "6d01d0cd8d2bba3063bec480e127427d43cd60e332faa98550123eee41e28d47"
+  },
+  "source_basis_unchanged": {
+    "exchange/r6-holds-review-binding-2026-09-14/CONTRACT.md": "a6b983e83e06c671b36da576963cd66e91528580afafbbe7641ebc71266a4cb1",
+    "exchange/r6-holds-review-binding-2026-09-14/CONTRACT-PRECISION.md": "2a2320c46f844aa3190c92ddd25b9c5a00b73632d9ffd991e3954993cb3efb1e",
+    "exchange/r6-holds-review-binding-2026-09-14/README.md": "7adabfe2a79bbeba2644a7aa9d9c7cdd7d8e5f2dc1222ff2f4e5ca34df56f3f1",
+    "exchange/r6-holds-review-binding-2026-09-14/candidate.patch": "88a5499af1e7a40be362a5c919051c22b7da0f2fe715ebdb2373fa9338a0a6d8",
+    "exchange/r6-holds-review-binding-2026-09-14/source-manifest.json": "e13772753b8bdf15d76f1b46e3addb15adbdca1a835a1c4e92c5ca8c726288a2",
+    "exchange/untimed-confirmation-preparation-2026-09-14/design-addendum-candidate.md": "1b6823a48bf159ce35ac6f0955bcd5383ae711fe2cb8abca025f5e1ef6a0be58",
+    "exchange/untimed-confirmation-preparation-2026-09-14/control-copy-candidate.md": "be3b45296e778e5b0f603959070d2a5883e8f9c61e32bede90ecb594a54b6d54",
+    "packages/spine/console/holds.py": "07a3c6f1f1afc9246e76f983f58cf8bf7467cd30dfaa35801f635bbfcb1cd5b1",
+    "packages/spine/reasons.py": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f"
+  },
+  "D10_sha256": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9"
+}

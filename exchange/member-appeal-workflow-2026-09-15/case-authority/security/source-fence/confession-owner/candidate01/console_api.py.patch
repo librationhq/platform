@@ -1,0 +1,139 @@
+--- exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/instruction-owner/candidate01/console_api.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/confession-owner/candidate01/console_api.py
+@@ -186,7 +186,8 @@
+ 
+ from appeal_security_fence import enter_security_admission
+ 
+-from packages.spine.api.db import tenant_connection
++from packages.spine.api.db import _connection, tenant_connection
++from packages.spine.tenancy import TenantContextError
+ from packages.spine.api.session import (
+     WitnessedOperator, require_operator, operator_for_action, _require_operator_in_transaction,
+     _secret as _session_secret, _whoami, SESSION_COOKIE)
+@@ -218,7 +219,8 @@
+     locked_notice_action, verify_notice_action, locked_actor, APPROVAL_REFUSED, REFUSAL_REFUSED)
+ from packages.spine.notify.approval_review import read_approval_review
+ from packages.spine.approval_lock import NoticeNotFound, locked_notice
+-from packages.spine.notify.confession import authorize_confession_send
++from packages.spine.notify.confession import (
++    ConfessionRefusal, CorrectionNotFound, authorize_confession_send)
+ from packages.spine.notify.correction import issue_correction
+ from packages.spine.notify.freeze import set_freeze
+ from packages.spine.notify.lifecycle import (
+@@ -1790,7 +1792,14 @@
+                 operator_for_action(conn, tenant_id=tenant_id, session=session_cookie)
+                 translate_store_refusal = True
+                 raise
++            except TenantContextError:
++                # A renderer dependency lost tenant/owner context; this is not
++                # an instruction-content refusal, even after savepoint rollback.
++                raise
+             except ValueError as e:
++                if isinstance(e.__cause__, psycopg.Error):
++                    # Preserve the existing wrapper/cause for a failed query.
++                    raise
+                 # Keep renderer failures as 422 only while the real cookie is
+                 # current. Auth/owner/fence errors are outside this handler.
+                 operator_for_action(conn, tenant_id=tenant_id, session=session_cookie)
+@@ -2262,6 +2271,7 @@
+ def console_authorize_confession(
+     card_id: uuid.UUID, body: ConfessIn,
+     operator: WitnessedOperator = Depends(require_operator),
++    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+ ) -> dict:
+     """**THE APOLOGY IS AUTHORIZED — C1a·C1b·C1c through one door.**
+ 
+@@ -2291,11 +2301,13 @@
+         before it is sent);
+       * a correction id that is not a FOLDED `correction.issued` on this card
+         in this campus → 404, FLAT (`_FLAT_MISS_CORRECTION`), asked of the
+-        database HERE for the reason `console_approve_notice` documents: the
+-        act raises `ValueError` for every refusal, so a route that inferred
+-        the miss from the sentence would make the 404/409 boundary a property
+-        of prose somebody might reword;
+-      * everything else the act refuses → 409 carrying its own sentence: this
++        database by the owned producer. Its typed `CorrectionNotFound`
++        carries the exact source miss, without guessing from exception prose;
++        the current cookie is rechecked after the lookup wait before this
++        detail can leave the phase;
++      * other producer-domain refusals → 409 carrying their own sentence;
++        owner, source-fence, caller and backend failures are not domain 409s.
++        Existing domain examples include: this
+         correction has ALREADY been confessed (0087's structural key, naming
+         every notice on the card that carries it), a live send-freeze (canon
+         requires a two-person ceremony there and it is unbuilt), an urgency
+@@ -2303,48 +2315,41 @@
+         corrected notice, or a harmed member with no resolvable membership.
+     """
+     tenant_id = os.environ["SPINE_TENANT_ID"]
+-    if body.expiry <= datetime.now(timezone.utc):
++    if body.expiry.tzinfo is None or body.expiry <= datetime.now(timezone.utc):
+         raise HTTPException(
+             status_code=422,
+             detail="a confession's expiry is when this apology stops being "
+                    "in effect, and it cannot already have passed — §5.6's "
+                    "third triad leg is a promise about the future")
+-    with _conn() as conn:
+-        with conn.cursor() as cur:
+-            # THE MISS IS ASKED, NOT INFERRED — and the predicate is the
+-            # act's own three legs (a sealed event, on this card, in this
+-            # tenant, that is a `correction.issued`). A staged-but-unfolded
+-            # correction is absent from `spine.events` and lands here as the
+-            # same flat 404, which is the true answer: it is not yet a naming
+-            # anyone can verify.
+-            cur.execute(
+-                "SELECT 1 FROM spine.events WHERE tenant_id = %s "
+-                "AND event_id = %s AND card_id = %s "
+-                "AND literal = 'correction.issued'",
+-                (tenant_id, str(body.correction_event_id), str(card_id)))
+-            if cur.fetchone() is None:
+-                raise HTTPException(status_code=404,
+-                                    detail=_FLAT_MISS_CORRECTION)
++    # A dedicated clean checkout, not _conn's inherited session tenant and
++    # not one owner around the multi-commit correction-lease orchestrator.
++    current_operator = None
++
++    def recheck_caller(conn):
++        nonlocal current_operator
++        current_operator = operator_for_action(
++            conn, tenant_id=tenant_id, session=session_cookie)
++
++    with _connection() as conn:
+         try:
+-            notice_id = authorize_confession_send(
++            authorization = authorize_confession_send(
+                 conn, tenant_id=tenant_id, card_id=str(card_id),
+                 correction_event_id=str(body.correction_event_id),
+-                expiry=body.expiry)
+-        except ValueError as e:
++                expiry=body.expiry, recheck_caller=recheck_caller)
++        except CorrectionNotFound:
++            raise HTTPException(status_code=404,
++                                detail=_FLAT_MISS_CORRECTION) from None
++        except ConfessionRefusal as e:
++            # Only producer-domain refusals carry the old 409 mapping.
++            # Actual cookie, owner, fence and backend failures propagate.
+             raise HTTPException(status_code=409, detail=str(e)) from None
+-        with conn.cursor() as cur:
+-            # WHO IT FLIES UNDER, read from the record rather than assumed.
+-            # The seat that posted this must not be able to read its own
+-            # handle back and believe it signed the apology.
+-            cur.execute(
+-                "SELECT a.approver_ref FROM spine.notices n "
+-                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+-                "  AND a.approval_id = n.approval_id "
+-                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+-                (tenant_id, notice_id))
+-            approved_by = cur.fetchone()[0]
+-    return {"notice_id": notice_id, "state": "approved",
+-            "approved_by": approved_by, "authorized_by": operator.handle}
++    # These fields were captured before the arming phase committed. No fresh
++    # lookup or authentication after arming falsely implies it can roll back.
++    if current_operator is None:
++        raise RuntimeError("The confession completed without its required caller witness.")
++    return {"notice_id": authorization.notice_id, "state": "approved",
++            "approved_by": authorization.approved_by,
++            "authorized_by": current_operator.handle}
+ 
+ 
+ # ── THE DISPATCHER LANE — one lane, both organs (founder, 2026-08-29) ────────

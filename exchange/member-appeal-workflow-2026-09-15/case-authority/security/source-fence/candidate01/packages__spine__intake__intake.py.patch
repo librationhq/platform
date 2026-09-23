@@ -1,0 +1,19 @@
+--- packages/spine/intake/intake.py
++++ exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/candidate01/files/packages/spine/intake/intake.py
+@@ -4,6 +4,8 @@
+ # Only content HASHES enter the proof payload (§5.0 step 2's law); the
+ # content itself lives in the domain row (per-column person-content
+ # handling hardens at its own slices).
++from appeal_security_fence import enter_source_write
++
+ from datetime import datetime, timezone
+ from typing import Any
+ 
+@@ -46,6 +48,7 @@
+     # (which needs it before deciding to overflow, for the tripwire/LEP
+     # carve-outs) and never recomputed here: two call sites can disagree,
+     # and after a shred the text this is derived from is gone.
++    enter_source_write(conn, tenant_id=tenant_id)
+     if intake_priority not in PRIORITY_ORDER:
+         raise ValueError(f"unknown intake_priority {intake_priority!r}")
+     if source_channel not in _ALLOWED_CHANNELS:

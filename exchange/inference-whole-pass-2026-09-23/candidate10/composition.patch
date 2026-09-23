@@ -1,0 +1,37 @@
+--- a/composition.py
++++ b/composition.py
+@@ -17,7 +17,7 @@
+ import qualification_candidates as values
+ import qualification_store as registry
+ import inference_attempt_store as attempts
+-from inference_dispatch_sources import inspect_dispatch_sources
++from inference_dispatch_sources import inspect_dispatch_sources, inspect_dispatch_sources_batch
+ from appeal_security_fence import enter_security_admission
+ from packages.spine.tenancy import tenant_transaction
+ from packages.spine.understand.pass_basis import PassHandle, _metadata
+@@ -167,6 +167,25 @@
+     inspector enters actual source admission and checks the retained attempt.
+     """
+     observed = inspect_dispatch_sources(conn, tenant_id=tenant_id, attempt_id=attempt_id)
++    return _require_source_observation(observed, pass_handle=pass_handle,
++        capture_id=capture_id, dependency_run_ids=dependency_run_ids)
++
++
++def require_fictional_source_observations(conn, *, tenant_id, pass_handle, capture_id, dependencies):
++    """Fresh same-owner batch with exact dependencies for each actual attempt."""
++    if (type(dependencies) is not dict or not dependencies or len(dependencies)>8
++            or not all(type(k) is UUID and type(v) is tuple
++                       and all(type(item) is UUID for item in v)
++                       for k,v in dependencies.items())):
++        raise client.DispatchStopped('current_binding')
++    observed=inspect_dispatch_sources_batch(conn,tenant_id=tenant_id,
++        attempt_ids=tuple(dependencies))
++    return tuple(_require_source_observation(item,pass_handle=pass_handle,
++        capture_id=capture_id,dependency_run_ids=dependencies[item.attempt_id])
++        for item in observed)
++
++
++def _require_source_observation(observed, *, pass_handle, capture_id, dependency_run_ids):
+     if (observed.pass_handle != pass_handle or observed.capture_id != capture_id
+             or observed.dependency_run_ids != dependency_run_ids or observed.pass_head_status != 'current'):
+         raise client.DispatchStopped('current_binding')

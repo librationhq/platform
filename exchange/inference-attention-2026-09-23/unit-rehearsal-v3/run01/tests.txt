@@ -1,0 +1,43 @@
+test_absent_u1_stays_unknown_and_cannot_create_a_cause (inference_attention_contracts.EvidenceContracts.test_absent_u1_stays_unknown_and_cannot_create_a_cause) ... ok
+test_new_conclusion_cannot_commit_without_retained_basis (inference_attention_contracts.EvidenceContracts.test_new_conclusion_cannot_commit_without_retained_basis) ... ok
+test_exact_retention_survives_raw_cleanup_without_identity_reuse (inference_attention_contracts.EvidenceContracts.test_exact_retention_survives_raw_cleanup_without_identity_reuse) ... ok
+test_scope_and_ordinary_writer_cannot_manufacture_basis (inference_attention_contracts.EvidenceContracts.test_scope_and_ordinary_writer_cannot_manufacture_basis) ... ok
+test_actual_decline_without_projection_is_known_but_positive_remains_unknown (inference_attention_contracts.EvidenceContracts.test_actual_decline_without_projection_is_known_but_positive_remains_unknown) ... ok
+test_same_pass_unassociated_u1_cannot_supply_gate (inference_attention_contracts.EvidenceContracts.test_same_pass_unassociated_u1_cannot_supply_gate) ... ok
+test_real_result_remains_historical_after_withdrawal_new_head_and_raw_cleanup (inference_attention_contracts.EvidenceContracts.test_real_result_remains_historical_after_withdrawal_new_head_and_raw_cleanup) ... ok
+test_structural_u5_requires_exact_no_usage_shape_and_original_event (inference_attention_contracts.EvidenceContracts.test_structural_u5_requires_exact_no_usage_shape_and_original_event) ... ok
+test_publish_delete_same_owner_rolls_back_and_leaves_original_discoverable (inference_attention_contracts.EvidenceContracts.test_publish_delete_same_owner_rolls_back_and_leaves_original_discoverable) ... ok
+test_pending_observation_cannot_claim_folded_or_be_erased_later (inference_attention_contracts.EvidenceContracts.test_pending_observation_cannot_claim_folded_or_be_erased_later) ... ok
+test_actual_sealed_receipt_raw_cleanup_retry_and_structural_u5 (inference_attention_contracts.EvidenceContracts.test_actual_sealed_receipt_raw_cleanup_retry_and_structural_u5) ... ok
+test_actual_quarantine_receipt_cleanup_and_later_loss_never_resends (inference_attention_contracts.EvidenceContracts.test_actual_quarantine_receipt_cleanup_and_later_loss_never_resends) ... ok
+test_publication_fold_and_delete_cannot_commit_without_original_source (inference_attention_contracts.EvidenceContracts.test_publication_fold_and_delete_cannot_commit_without_original_source) ... ok
+test_lost_real_publication_commit_ack_reconciles_same_id_and_refuses_conflicts (inference_attention_contracts.EvidenceContracts.test_lost_real_publication_commit_ack_reconciles_same_id_and_refuses_conflicts) ... ok
+test_historical_human_owned_and_superseded_pass_keeps_accepted_evidence (inference_attention_contracts.EvidenceContracts.test_historical_human_owned_and_superseded_pass_keeps_accepted_evidence) ... ok
+test_tenant_role_scope_generation_and_typed_shapes_refuse_without_leakage (inference_attention_contracts.EvidenceContracts.test_tenant_role_scope_generation_and_typed_shapes_refuse_without_leakage) ... ok
+test_bounded_unpublished_scan_and_actual_transport_refusal_union (inference_attention_contracts.EvidenceContracts.test_bounded_unpublished_scan_and_actual_transport_refusal_union) ... FAIL
+
+======================================================================
+FAIL: test_bounded_unpublished_scan_and_actual_transport_refusal_union (inference_attention_contracts.EvidenceContracts.test_bounded_unpublished_scan_and_actual_transport_refusal_union)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v2.py", line 723, in test_bounded_unpublished_scan_and_actual_transport_refusal_union
+    snapshots = [self.observation_case(), self.observation_case(mode='error_refusal')]
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v2.py", line 409, in observation_case
+    card, report, handle, receipt = self.direct_case(mode=mode, observation_race=True)
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/inference-attention-2026-09-23/tests/test_evidence_unit_v2.py", line 232, in direct_case
+    self.assertEqual((later.facts.exit_code, later.facts.error_code), ('provider_error', 'api_error'))
+AssertionError: Tuples differ: ('first_progress', None) != ('provider_error', 'api_error')
+
+First differing element 0:
+'first_progress'
+'provider_error'
+
+- ('first_progress', None)
++ ('provider_error', 'api_error')
+
+----------------------------------------------------------------------
+Ran 17 tests in 150.273s
+
+FAILED (failures=1)

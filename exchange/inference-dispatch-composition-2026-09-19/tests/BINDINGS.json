@@ -1,0 +1,49 @@
+{
+  "status": "Unexecuted T0 test preparation; independent review required",
+  "preparation": {
+    "path": "exchange/inference-dispatch-composition-2026-09-19/tests/PREPARATION.json",
+    "bytes": 63030,
+    "sha256": "9848bf955c9a91c7a1c8639b69c376aa5955d2358d79763ea617b84bea753c4f"
+  },
+  "tests": {
+    "path": "exchange/inference-dispatch-composition-2026-09-19/tests/test_composition.py",
+    "bytes": 28686,
+    "sha256": "0343c2fb8d4b15e2537a430335a0c221587657d4f80baef2a608528a208793d3"
+  },
+  "wire_fixture": {
+    "path": "exchange/inference-dispatch-composition-2026-09-19/tests/wire_fixture.py",
+    "bytes": 13703,
+    "sha256": "3b33eb5e979f80a5f955aa0cd22265a616094ec9ea2205abb6fcd031189000db"
+  },
+  "fixture": {
+    "path": "exchange/inference-dispatch-composition-2026-09-19/tests/fixture.sql",
+    "bytes": 3137,
+    "sha256": "5e39e53dbe12e9b6ea35694f1c9206b2e62963102cb4e05a744c6dd2ac908005"
+  },
+  "readme": {
+    "path": "exchange/inference-dispatch-composition-2026-09-19/tests/README.md",
+    "bytes": 7746,
+    "sha256": "46c6ccbce564df5668e45b355b8781216ba049f585a27a528c21ee75f7e84ccf"
+  },
+  "source_bindings": {
+    "path": "exchange/inference-dispatch-composition-2026-09-19/BINDINGS.json",
+    "bytes": 12317,
+    "sha256": "fa27e089a3663a92adf3a5d6ca3bd4cefda654434f5c030973ba7132d7618b12"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION-v4.json",
+    "bytes": 59032,
+    "sha256": "2d5b35769101ff8a3981346c32b5b723d6c2632be946e6e18f252d7449ba3f21"
+  },
+  "module_count": 33,
+  "empty_packages": 4,
+  "schema_count": 142,
+  "method_count": 9,
+  "ports": [
+    9878,
+    9890,
+    9891
+  ],
+  "module_inventory_sha256": "f80a938432b07679b261fa68b9d81421939c9915d368f0acb705f5277e83410c",
+  "schema_materialized_sha256": "c3855c2a8406a92b5a5d6e3c1fa78064f355f789c69e7e2d0b948d07dc22ee97"
+}

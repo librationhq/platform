@@ -1,0 +1,62 @@
+{
+  "status": "DISABLED T0 maker preparation; no target execution or independent review",
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/PREPARATION.json",
+    "bytes": 46237,
+    "sha256": "6f15c7cbdc882f586fdee80b40fe1de34e0aa11235dfa8b44a2a7a76909cb05f"
+  },
+  "test": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/test_attempt_boundary_disabled.py",
+    "bytes": 49764,
+    "sha256": "35d7055b0caea66136e6df2fe4c8eac0b0727b0a227a1bbd80980e2e621452c6"
+  },
+  "selection_patch": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/test-selection.patch",
+    "bytes": 1211,
+    "sha256": "fbee36c85328205ab2a3adc0efad492222f5dfd1b561064b8babd69163761a10"
+  },
+  "fixture": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/fixture.sql",
+    "bytes": 478,
+    "sha256": "9752dd125cbdba8bdd0846e4029e449fd38be8556fa81dea81ff869ee56f12c4"
+  },
+  "compatibility": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/DEPENDENCY-COMPATIBILITY.md",
+    "bytes": 8704,
+    "sha256": "27fa1565896373d1c2c205c63fc58084f2b38a25a82a190d6d7776d15d4f8f07"
+  },
+  "static": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/STATIC.json",
+    "bytes": 1769,
+    "sha256": "545caaddc40b359244dd38cd646afc415418cb694067bb0e21deb2f5f4bfc5d4"
+  },
+  "source_bindings": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v11.json",
+      "bytes": 47663,
+      "sha256": "cd5a28245542b019031b31239a6516a32b151310eef99dafbb4d34fa821058b9"
+    }
+  ],
+  "source_review": {
+    "path": "exchange/inference-whole-pass-2026-09-23/candidate11/SOURCE-REVIEW.md",
+    "bytes": 4533,
+    "sha256": "301cf29462c2e6502d30dce01211fc7e17f0e2191dc6b4a2955744d364867ab1"
+  },
+  "historical_preparation": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/PREPARATION-v4.json",
+    "bytes": 60140,
+    "sha256": "f6e8c6c1b49064b4e64ee106959ea24bfa85626146e2ce25ab51d8bea2331e79"
+  },
+  "historical_outcome": {
+    "path": "exchange/inference-attempt-store-2026-09-19/rehearsal-v3/OUTCOME-run01.md",
+    "bytes": 10389,
+    "sha256": "6fea1b2669d665fba3d05272c11fef8ee9b671731194c06c80a3c1887ec6000d"
+  },
+  "execution_enabled": false,
+  "unmet": [
+    "Independent fixture/dependency review",
+    "Exact finite current-code guard instrument",
+    "Independent instrument/enabling review",
+    "Actual execution and independently audited outcome"
+  ]
+}

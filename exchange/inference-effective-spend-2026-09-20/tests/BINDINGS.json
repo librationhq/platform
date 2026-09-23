@@ -1,0 +1,76 @@
+{
+  "status": "T0 frozen finite test preparation; target/SQL/runtime unexecuted; independent review/instrument/outcome required",
+  "preparation": {
+    "path": "exchange/inference-effective-spend-2026-09-20/tests/PREPARATION.json",
+    "bytes": 90139,
+    "sha256": "7d3037abd0dae1100cf66ed93b7e6f7f096dd0414e97eb5eeb1841b17e70421a"
+  },
+  "source_binding": {
+    "path": "exchange/inference-effective-spend-2026-09-20/BINDINGS.json",
+    "bytes": 8838,
+    "sha256": "b22a440668ffcbced71dfc9ca2dc9b186089e2a24ae23a718dfb4d014e53eb0c"
+  },
+  "source_review": {
+    "path": "exchange/inference-effective-spend-2026-09-20/SOURCE-REVIEW.md",
+    "bytes": 13761,
+    "sha256": "ee7cd528e71f2f8d6de207919a9ac5a58dfac8a3921a24f6198bfdc34d59a6fc"
+  },
+  "base_preparation": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/tests/PREPARATION-v2.json",
+    "bytes": 86800,
+    "sha256": "f81c907201efd9b72b1a3c66ab98b0546c5ae00f8bc20f31ac45160f16f3c18f"
+  },
+  "base_binding": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/tests/BINDINGS-v2.json",
+    "bytes": 1819,
+    "sha256": "03556252f948e0e727d00950db975b67169c3d6c3f511edba4128d0cdbfcfdfa"
+  },
+  "passed_base_outcome": {
+    "path": "exchange/inference-terminal-metering-2026-09-20/rehearsal-v2/OUTCOME-run01.md",
+    "bytes": 9967,
+    "sha256": "65740a4a30510a6117147fdda3bae2e5627690e1fb3a3e89d11cc0a20c7b3b4e"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/test_effective.py",
+      "bytes": 28202,
+      "sha256": "0da3707568b35faf75f1790ec77f6f3af359d53cefb2b83c18c6af7b84d4bbc1"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/legacy-bootstrap.sql",
+      "bytes": 17282,
+      "sha256": "d3508bfdfc09f2e572c5273b400918bd2d4f98f91366f2739de8a657a40947b3"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/fixture.sql",
+      "bytes": 1961,
+      "sha256": "0cc21e0670862ac89c7eeb40bdd0b5045126b78fa351bcdaaa59e29d90798ce4"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/wire_fixture.py",
+      "bytes": 18044,
+      "sha256": "0d2d25e993ff0ae9fc5bbe34ccb4a45f363c782b13e891bd7ee6bc2d3941b56f"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/wire_fixture.py.patch",
+      "bytes": 4192,
+      "sha256": "33bd241033b4e90c1bdaa131b66315f4406e170efdfd727cf1ce4f0c568bffdb"
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/tests/README.md",
+      "bytes": 9761,
+      "sha256": "968aa1508f92efc30554140f23551c911ce53414ae763854daab6207d0f09cb1"
+    }
+  ],
+  "module_count": 45,
+  "empty_package_count": 4,
+  "schema_count": 149,
+  "test_count": 28,
+  "original22_module_bytes_and_method_ASTs_exact": true,
+  "disclosed_base_changes": [
+    "one existing spend module replaced",
+    "legacy-bootstrap SQL inserted after actual acceptance144 before terminal schema",
+    "three whole module aliases and two tail SQL inputs added"
+  ],
+  "target_imports_or_execution": false
+}

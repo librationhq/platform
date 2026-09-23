@@ -1,0 +1,8 @@
+test_signed_operator_spellings_preserve_actor_and_review_commitment (probes.ComposedIdentityDispatch.test_signed_operator_spellings_preserve_actor_and_review_commitment) ... ok
+test_signed_urn_action_after_card_wait_rechecks_current_session (probes.ComposedIdentityDispatch.test_signed_urn_action_after_card_wait_rechecks_current_session) ... ok
+test_signed_urn_page_refusal_after_wait_rechecks_current_session (probes.ComposedIdentityDispatch.test_signed_urn_page_refusal_after_wait_rechecks_current_session) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 16.586s
+
+OK

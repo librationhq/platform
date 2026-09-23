@@ -1,0 +1,23 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r6-console-session-propagation-2026-09-14/reviewer-one/candidate/web
+
+ ✓ ../../probes/session-isolation.test.tsx > Dispatch ignores an old HTTP200 body that finishes after same-actor session replacement 44ms
+ ✓ ../../probes/session-isolation.test.tsx > Escalations ignores an old HTTP200 body that finishes after same-actor session replacement 9ms
+ ✓ ../../probes/session-isolation.test.tsx > Quarantine ignores an old HTTP200 body that finishes after same-actor session replacement 8ms
+ ✓ ../../probes/session-isolation.test.tsx > Holds ignores an old HTTP200 body that finishes after same-actor session replacement 7ms
+ ✓ ../../probes/session-isolation.test.tsx > Ledger ignores an old HTTP200 body that finishes after same-actor session replacement 9ms
+ ✓ ../../probes/session-isolation.test.tsx > Dispatch treats an HTTP403 raw refusal as a read failure, not fresh global401 evidence 3ms
+ ✓ ../../probes/session-isolation.test.tsx > Escalations treats an HTTP403 raw refusal as a read failure, not fresh global401 evidence 3ms
+ ✓ ../../probes/session-isolation.test.tsx > Quarantine treats an HTTP403 raw refusal as a read failure, not fresh global401 evidence 3ms
+ ✓ ../../probes/session-isolation.test.tsx > Holds treats an HTTP403 raw refusal as a read failure, not fresh global401 evidence 6ms
+ ✓ ../../probes/session-isolation.test.tsx > Ledger treats an HTTP403 raw refusal as a read failure, not fresh global401 evidence 3ms
+ ✓ ../../probes/session-isolation.test.tsx > Holds hides former card rows and rejects a late old-card JSON body 5ms
+ ✓ ../../probes/session-isolation.test.tsx > Ledger hides former card rows and rejects a late old-card JSON body 5ms
+ ✓ ../../probes/session-isolation.test.tsx > diagnostic: Holds still displays a structurally valid wrong-card current HTTP200 response 4ms
+ ✓ ../../probes/session-isolation.test.tsx > diagnostic: Ledger still displays a structurally valid wrong-card current HTTP200 response 4ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  00:18:08
+   Duration  756ms (transform 119ms, setup 0ms, import 196ms, tests 113ms, environment 357ms)
+

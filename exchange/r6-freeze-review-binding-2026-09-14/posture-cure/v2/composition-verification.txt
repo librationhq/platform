@@ -1,0 +1,3 @@
+posture patch exactly reproduces 4 targets; temporary copy removed
+cumulative patch exactly reproduces 25 targets; temporary copy removed
+Finite Python sources compile. SQL executed in the owned real-PG tests.

@@ -1,0 +1,13 @@
+test_actual_ending_suppresses_queued_preserves_sending_and_discharge (expiration_owner_tests.ExpirationOwnershipContracts.test_actual_ending_suppresses_queued_preserves_sending_and_discharge) ... ok
+test_configuration_legacy_refusals_and_empty_checkout_close (expiration_owner_tests.ExpirationOwnershipContracts.test_configuration_legacy_refusals_and_empty_checkout_close) ... ok
+test_deferred_failure_keeps_prior_commit_rolls_back_second_and_retries_remainder (expiration_owner_tests.ExpirationOwnershipContracts.test_deferred_failure_keeps_prior_commit_rolls_back_second_and_retries_remainder) ... ok
+test_direct_batch_is_caller_atomic_on_outer_rollback (expiration_owner_tests.ExpirationOwnershipContracts.test_direct_batch_is_caller_atomic_on_outer_rollback) ... ok
+test_duplicate_concurrent_candidates_create_one_ending (expiration_owner_tests.ExpirationOwnershipContracts.test_duplicate_concurrent_candidates_create_one_ending) ... ok
+test_exact_cutoff_exclusions_and_real_null_schema_floor (expiration_owner_tests.ExpirationOwnershipContracts.test_exact_cutoff_exclusions_and_real_null_schema_floor) ... ok
+test_real_row_wait_uses_changed_current_expiry_or_state (expiration_owner_tests.ExpirationOwnershipContracts.test_real_row_wait_uses_changed_current_expiry_or_state) ... ok
+test_source_exclusion_precedes_notice_lock_and_stale_recheck (expiration_owner_tests.ExpirationOwnershipContracts.test_source_exclusion_precedes_notice_lock_and_stale_recheck) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.089s
+
+OK

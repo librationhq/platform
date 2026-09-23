@@ -1,0 +1,2 @@
+src/console/CampusSends.test.tsx(3,17): error TS2307: Cannot find module './campus-sends.css?raw' or its corresponding type declarations.
+../../probes/binding-and-ownership.test.tsx(1,45): error TS6133: 'waitFor' is declared but its value is never read.

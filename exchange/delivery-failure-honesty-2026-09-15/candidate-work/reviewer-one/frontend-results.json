@@ -1,0 +1,30 @@
+{
+  "node": "v22.23.2",
+  "commands": [
+    {
+      "name": "client-probes",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--config",
+        "vitest.reviewer.config.mjs"
+      ],
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/reviewer-one/runtime/web",
+      "returncode": 1,
+      "capture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/reviewer-one/client-probes.txt"
+    },
+    {
+      "name": "strict-types",
+      "argv": [
+        "/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin/node",
+        "node_modules/typescript/bin/tsc",
+        "--project",
+        "tsconfig.json"
+      ],
+      "cwd": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/reviewer-one/runtime/web",
+      "returncode": 0,
+      "capture": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/delivery-failure-honesty-2026-09-15/candidate-work/reviewer-one/strict-types.txt"
+    }
+  ]
+}

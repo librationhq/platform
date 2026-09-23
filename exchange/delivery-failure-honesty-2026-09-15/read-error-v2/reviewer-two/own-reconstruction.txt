@@ -1,0 +1,4 @@
+patching file 'web/src/console/CaseRoom.tsx'
+patching file 'web/src/console/lexicon.ts'
+patching file 'web/src/console/CaseRoom.test.tsx'
+patching file 'web/src/console/CaseReadFailure.test.tsx'

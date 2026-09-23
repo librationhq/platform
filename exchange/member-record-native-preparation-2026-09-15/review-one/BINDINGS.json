@@ -1,0 +1,189 @@
+{
+  "review": "Independent instrument source review only; T0/off-cliff report-only",
+  "subjects": {
+    "run.py": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/run.py",
+      "sha256": "0aadbad16e367e54e12a77745473c6a02305419b3a5d571890f6bc627504d091",
+      "expected_sha256": "0aadbad16e367e54e12a77745473c6a02305419b3a5d571890f6bc627504d091",
+      "matches": true
+    },
+    "runtime-sources.json": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/runtime-sources.json",
+      "sha256": "0ead829cd10de82c4a1315a1623affa1856508c3c6191ad09c487a10dbc389e3",
+      "expected_sha256": "0ead829cd10de82c4a1315a1623affa1856508c3c6191ad09c487a10dbc389e3",
+      "matches": true
+    },
+    "WEB-SELECTIONS.json": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/WEB-SELECTIONS.json",
+      "sha256": "0ea8f638d911845cc7bd3ec0495659f5cfe2348df08af220e9ef36599f0eaf8b",
+      "expected_sha256": "0ea8f638d911845cc7bd3ec0495659f5cfe2348df08af220e9ef36599f0eaf8b",
+      "matches": true
+    },
+    "web/src/main.tsx": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/web/src/main.tsx",
+      "sha256": "63dd2934137e180b6e685560e1c0d70288c5c55890d8f75048725ceaa568726c",
+      "expected_sha256": "63dd2934137e180b6e685560e1c0d70288c5c55890d8f75048725ceaa568726c",
+      "matches": true
+    },
+    "run.diff": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/run.diff",
+      "sha256": "20136d9a6870ed05c1a900b6ff4c8e8b30ffd72da11ee1791cd9f3b175d9be72",
+      "expected_sha256": "20136d9a6870ed05c1a900b6ff4c8e8b30ffd72da11ee1791cd9f3b175d9be72",
+      "matches": true
+    },
+    "main.diff": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/main.diff",
+      "sha256": "4373c147f5a4613e1b875ce92eaac749394a7f3f778b8b1a4500d895bddbab13",
+      "expected_sha256": "4373c147f5a4613e1b875ce92eaac749394a7f3f778b8b1a4500d895bddbab13",
+      "matches": true
+    },
+    "README.md": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/README.md",
+      "sha256": "2fe93e1c973e847422f001dac66cbc25a1a3bdb98e79bf13559d2b165933e490",
+      "expected_sha256": "2fe93e1c973e847422f001dac66cbc25a1a3bdb98e79bf13559d2b165933e490",
+      "matches": true
+    },
+    "PREPARATION.json": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/PREPARATION.json",
+      "sha256": "3ab92678200d1f90866dd15707842e788f11ae2975b55a23f5a68cf4564962a6"
+    }
+  },
+  "selected_web_hash_only": {
+    "src/MemberReport.tsx": {
+      "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/logout-focus/retry-focus/candidate01/inputs/web/src/MemberReport.tsx",
+      "sha256": "536b1a9087adad728b65be6bf56ab8b13af85872bcf443971305f4c4d53da2ef",
+      "expected_sha256": "536b1a9087adad728b65be6bf56ab8b13af85872bcf443971305f4c4d53da2ef",
+      "matches": true
+    },
+    "src/memberReporting.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/memberReporting.ts",
+      "sha256": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+      "expected_sha256": "0bf0b02540a63b574302b02fc13ada71f40090ed4865c227414aa567c8a71dae",
+      "matches": true
+    },
+    "src/reportSession.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/reportSession.ts",
+      "sha256": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+      "expected_sha256": "132c7a8e51a6c28093876e78acf6ec7ad656ba48d825a6e9491e778951066dcc",
+      "matches": true
+    },
+    "src/reportSubmission.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/reportSubmission.ts",
+      "sha256": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+      "expected_sha256": "099f640d356fa081395b77533a0d31d89d48ac93b9fd39fe08e13ad0647e3b45",
+      "matches": true
+    },
+    "src/ReportPage.tsx": {
+      "path": "exchange/member-report-layout-cure-2026-09-15/password-lifecycle/candidate01/inputs/web/src/ReportPage.tsx",
+      "sha256": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94",
+      "expected_sha256": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94",
+      "matches": true
+    },
+    "index.html": {
+      "path": "exchange/member-native-rehearsal-2026-09-15/web/index.html",
+      "sha256": "e622f3af39f78475ad1164ed477ab13fc4a50489c4d9e4767207d81bbb476082",
+      "expected_sha256": "e622f3af39f78475ad1164ed477ab13fc4a50489c4d9e4767207d81bbb476082",
+      "matches": true
+    },
+    "package.json": {
+      "path": "exchange/member-native-rehearsal-2026-09-15/web/package.json",
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "expected_sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "matches": true
+    },
+    "src/EmergencyHelp.tsx": {
+      "path": "exchange/member-native-rehearsal-2026-09-15/web/src/EmergencyHelp.tsx",
+      "sha256": "603462b0eaec7488b0b455c66a881ad7806979dfca0e5d3435aa66dd2f033d41",
+      "expected_sha256": "603462b0eaec7488b0b455c66a881ad7806979dfca0e5d3435aa66dd2f033d41",
+      "matches": true
+    },
+    "src/SafetyLine.tsx": {
+      "path": "exchange/member-native-rehearsal-2026-09-15/web/src/SafetyLine.tsx",
+      "sha256": "8a8ad2f2b62f504bd3ebe1d570de3d46c6bb4a310d1ea7713281c05543ccfa17",
+      "expected_sha256": "8a8ad2f2b62f504bd3ebe1d570de3d46c6bb4a310d1ea7713281c05543ccfa17",
+      "matches": true
+    },
+    "src/main.tsx": {
+      "path": "exchange/member-record-native-preparation-2026-09-15/web/src/main.tsx",
+      "sha256": "63dd2934137e180b6e685560e1c0d70288c5c55890d8f75048725ceaa568726c",
+      "expected_sha256": "63dd2934137e180b6e685560e1c0d70288c5c55890d8f75048725ceaa568726c",
+      "matches": true
+    },
+    "src/tokens.css": {
+      "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/tokens.css",
+      "sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
+      "expected_sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
+      "matches": true
+    },
+    "tsconfig.json": {
+      "path": "exchange/member-native-rehearsal-2026-09-15/web/tsconfig.json",
+      "sha256": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a",
+      "expected_sha256": "668c0bd1eff3d90fe19b41cac041ceba839fff8e75c860480c43aeb1e704355a",
+      "matches": true
+    },
+    "vite.config.mts": {
+      "path": "exchange/member-native-rehearsal-2026-09-15/web/vite.config.mts",
+      "sha256": "a7d5b0a0a2d0cfdb0fb26c303a2d83286bcd8e69767badbeb659593cbcb62009",
+      "expected_sha256": "a7d5b0a0a2d0cfdb0fb26c303a2d83286bcd8e69767badbeb659593cbcb62009",
+      "matches": true
+    },
+    "src/VisibilityWitness.tsx": {
+      "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/VisibilityWitness.tsx",
+      "sha256": "da64ccf8e1e979e5a8aa2efc5f5104925e45277c722b04d18620bc89b7b6bbde",
+      "expected_sha256": "da64ccf8e1e979e5a8aa2efc5f5104925e45277c722b04d18620bc89b7b6bbde",
+      "matches": true
+    },
+    "src/MemberRecordRoute.tsx": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordRoute.tsx",
+      "sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401",
+      "expected_sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401",
+      "matches": true
+    },
+    "src/MemberRecordBody.tsx": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/MemberRecordBody.tsx",
+      "sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+      "expected_sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+      "matches": true
+    },
+    "src/memberRecord.ts": {
+      "path": "exchange/member-record-http-integration-2026-09-15/web/src/memberRecord.ts",
+      "sha256": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929",
+      "expected_sha256": "99d2e5a344278740797142f398fb0793a54e8addf79e0065bab15ff2bf868929",
+      "matches": true
+    }
+  },
+  "backend_hash_only": {
+    "packages.spine.api.app": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/composition/app.py",
+      "sha256": "619dfc007bb6b1739434bf4c7ba84f3070d8c756cc3dd5bf745cdec5a92747eb",
+      "expected_sha256": "619dfc007bb6b1739434bf4c7ba84f3070d8c756cc3dd5bf745cdec5a92747eb",
+      "matches": true
+    },
+    "packages.spine.api.member_record": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/member_record.py",
+      "sha256": "0deb56f9185dea033b9324b4c55176e2e94346b6fa6688b630fe94fa39db8535",
+      "expected_sha256": "0deb56f9185dea033b9324b4c55176e2e94346b6fa6688b630fe94fa39db8535",
+      "matches": true
+    },
+    "member_record_http_fixture": {
+      "path": "exchange/member-record-http-integration-2026-09-15/fixture.py",
+      "sha256": "5d64c1ebef6d3655f5a94b21b0c59a335d7fd7b0a5064b0576269cdf9b01143b",
+      "expected_sha256": "5d64c1ebef6d3655f5a94b21b0c59a335d7fd7b0a5064b0576269cdf9b01143b",
+      "matches": true
+    }
+  },
+  "predecessor_harness": {
+    "path": "exchange/member-layout-native-rehearsal-2026-09-15/run.py",
+    "sha256": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49"
+  },
+  "orientation_reads": [
+    "START_HERE.md",
+    "3_Engineering.md sections 0 and 2 plus initial text; CARD_SHA256 line",
+    "1_Vision.md hash only"
+  ],
+  "pins": {
+    "CARD_SHA256": "e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a",
+    "vision_sha256": "19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0"
+  },
+  "limits": "Component/backend source acceptance, SQL/current-schema qualification, native execution, production, right-completion and landing excluded."
+}

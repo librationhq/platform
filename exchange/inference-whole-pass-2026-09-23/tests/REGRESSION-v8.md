@@ -1,0 +1,11 @@
+# Retained37 source-v8 component regression preparation
+
+2026-09-23. Report-only T0/off-cliff preparation. No target import, test, SQL, service, Git, provider or parked action. All predecessors and the actual accepted v7 outcome are preserved.
+
+This selection retains the exact v7 37 methods, IDs and all test/support bytes; 48 aliases, four empty packages and the same 154 SQL inputs in the same order. Only three product aliases change: packages.spine.understand.pipeline selects candidate07/pipeline.py; qualification_store selects candidate08/qualification_store.py; inference_stage_acceptance selects candidate08/acceptance.py. Each comes directly from BINDINGS-v8.json. There is no worker module, whole journey fixture, multistage store test or Q5 addition in this cohort. Pipeline execution remains forbidden by the unchanged component guard.
+
+The source-v8 independent review covers the two-function same-owner batching change and selects the already reviewed source-v7 cancelled-slot recovery. The previous component pass establishes its exact predecessor only. This new selection must execute before any component regression pass can be claimed; it cannot establish whole-worker recovery, multistage-store coverage, an uninstrumented latency, the 4.5-second machine path, production qualification or full platform acceptance.
+
+The selected modules' import ASTs are unchanged from v7, so the existing 239 absolute and two relative from-symbol dependencies retain their same module/symbol closure. Standard-library parsing and exact file hashing are preparation checks only. Configuration, actual 6/30 product clocks, 300-second child and 420-second parent limits, network/process/native guards, diagnostic collector, thread cleanup, container lifecycle and parent source are unchanged.
+
+The disabled launcher is an exact v7 successor with only selection binding and the added qualification_store product-alias check in bindings(). Its selection has execution_enabled=false and no required_reviews; main refuses execution. Root and an independent reviewer must inspect this preparation and launcher before a separate enabling-only successor. No prior approval or outcome is reused as approval of this new selection.

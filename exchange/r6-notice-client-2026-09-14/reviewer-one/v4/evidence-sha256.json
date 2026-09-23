@@ -1,0 +1,14 @@
+{
+  "independent-review.md": "f18e8f54a227dae2e5fc6167f1ad77cb13920cf585f2b7b6d41ec770d28cd90e",
+  "snapshot-manifest.json": "9574ec9156f2b353c4c8048c6df98d2cb473ea42eb749b1b5dc4f6b7a885bce8",
+  "snapshot/web/src/console/reviewer-one.test.tsx": "89d8238d323fb18c12870a24f06fdd3ece48edb46376d5a3becf07c55a8f15e8",
+  "snapshot/web/src/console/reviewer-one-cure.test.tsx": "c0354862065b66b90bcb3ffc11c44411d466da6a8112683db7cfcd911875096a",
+  "snapshot/web/src/console/independent-reason-cases.ts": "6ecd2b5ae2a353e6f50f7b049db8614da93b5debb672c742402bdc53b3253946",
+  "unchanged-probes.txt": "b43f463211fae4f121ff7b1d82676c3009b2c242ad075c6c2ba2f3b8345936d1",
+  "cure-probes.txt": "a2a0d0ecdb9d8ffd5422d472e672a2555cc6eff227bb28f73d34f7a0749c2627",
+  "types.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "independent-python-basis.json": "3e879730aa75e295bc759c9dde7af8f5f21035155467bf1912c4a729c2188c47",
+  "derive-independent-reasons.py": "5dbff30457475b4b00b000fb97dd4d57f61f9f7464b4fcc99633284afa25c3df",
+  "vitest.config.mjs": "7a278cba0f9298071749f87f60e4a3526894a0402ac915903b12085938331a53",
+  "cure.config.mjs": "599afcdb0cf19888c027e10fb1a88c68220b1b308d2f931477e129f7ad08f582"
+}

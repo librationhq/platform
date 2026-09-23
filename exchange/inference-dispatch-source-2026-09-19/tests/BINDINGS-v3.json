@@ -1,0 +1,35 @@
+{
+  "preparation": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION-v3.json",
+    "bytes": 58600,
+    "sha256": "7a759d92a9a987581e6166714cefab9a388e08092fb911052d8ea7d44af6cb5c"
+  },
+  "previous": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/PREPARATION-v2.json",
+    "bytes": 58579,
+    "sha256": "ab36a7d385b3a217efdefb8e1099a064b9fa8d6ede5f462aee83e7953aac5912"
+  },
+  "test": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/test_dispatch_sources_v2.py",
+    "bytes": 24877,
+    "sha256": "0ae3ea507416b8c9c9bcbbd17ac42db306d672ce6d1cff89c4ddb0194e76dbb4"
+  },
+  "patch": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/tests/generated-channel-v2.patch",
+    "bytes": 1155,
+    "sha256": "9ee4d948e0025dfe781efa67d0f04a34b23aad1c1c8accf745fcde1b09432f5a"
+  },
+  "generated_column": {
+    "path": "db/migrations/0010_overflow_channel.sql",
+    "bytes": 5382,
+    "sha256": "782076fd640ddfa1bcc3df2b619a83983ef495364a6849681b703f6b7494593b"
+  },
+  "changed_helper": "receipt_report",
+  "test_methods_unchanged": true,
+  "SQL_inventory_unchanged": true,
+  "subject_unchanged": {
+    "path": "exchange/inference-dispatch-source-2026-09-19/inspection.py",
+    "bytes": 14606,
+    "sha256": "327f95337c280c05eb0fc1eadf8243ce16d4fdc0e2657cb5303f375aa9733b1c"
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "scope": "Eighteen fictional composed LivingLoop HTTP/worker methods, real local PostgreSQL and owned scripted provider sockets; not complete platform acceptance.",
+  "preparation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/PREPARATION-v2.json",
+    "bytes": 3348,
+    "sha256": "82ded6c0bd39272902be0139279551f42f09b61490fb48d5956771e1d8445d8f"
+  },
+  "runtime": {
+    "packet": "exchange/living-loop-runtime-qualification-2026-09-19",
+    "preflight_file": "preflight-v5.py",
+    "preflight_sha256": "82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec",
+    "manifest_file": "RUNTIME-v2.json",
+    "manifest_sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946",
+    "run": "run04",
+    "result_sha256": "e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132",
+    "python": "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+    "python_sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "instrument_source": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run_db.py",
+    "sha256": "3a47a6359a49d423d4161c0605310dc4912bfc8b21416a10d1bc63e8adbb88ef",
+    "functions": [
+      {
+        "name": "parent",
+        "first_line": 204,
+        "last_line": 370,
+        "sha256": "80df4f4b0211cf2a1fbf6316c852f58bbdce03c8f6ea133ad3438edf761b7872"
+      }
+    ]
+  },
+  "module_map_sha256": "a3054c10ecf59a578cfdc3cb8a022fb80f61230839289d36ed2679a11fbd5ee6",
+  "oidc_override": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/candidate01/oidc.py",
+    "bytes": 21633,
+    "sha256": "2da5c13290a320587d0cc5972a6666d954282942981fe8334b8b22896c7e8134"
+  },
+  "oidc_cure_result": {
+    "path": "exchange/oidc-expiry-validation-2026-09-19/cure-rehearsal-v2/run01/child-results.json",
+    "bytes": 90066,
+    "sha256": "a505d406bbab77a397a50029af006b8cdfcb6b1419f9a7eb3a640fae6421e116"
+  },
+  "test_module": "living_loop_contracts",
+  "test_ids": [
+    "living_loop_contracts.LivingLoop.test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER",
+    "living_loop_contracts.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS",
+    "living_loop_contracts.LivingLoop.test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker",
+    "living_loop_contracts.LivingLoop.test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked",
+    "living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM",
+    "living_loop_contracts.LivingLoop.test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING",
+    "living_loop_contracts.LivingLoop.test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle",
+    "living_loop_contracts.LivingLoop.test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it",
+    "living_loop_contracts.LivingLoop.test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE",
+    "living_loop_contracts.LivingLoop.test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT",
+    "living_loop_contracts.LivingLoop.test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet",
+    "living_loop_contracts.LivingLoop.test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key",
+    "living_loop_contracts.LivingLoop.test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED",
+    "living_loop_contracts.LivingLoop.test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA",
+    "living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER",
+    "living_loop_contracts.LivingLoop.test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire",
+    "living_loop_contracts.LivingLoop.test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking",
+    "living_loop_contracts.LivingLoop.test_the_workers_BREAKER_is_the_DURABLE_one_and_has_no_fallback"
+  ],
+  "port": 9856,
+  "expected_sql_count": 137,
+  "review_inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/SOURCE-REVIEW.md",
+      "bytes": 8582,
+      "sha256": "e1104113530fd250f2d1738131298f4a9945888b18ef458ba85da8a8a9cb63d5"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/API-BOUNDARY-REVIEW.md",
+      "bytes": 14852,
+      "sha256": "98404132bdb28c267aea22f538b20b4c99067f974092f97f135bfe2a4e2ac20e"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-tests/HELPER-BOUNDARY-REVIEW.md",
+      "bytes": 6746,
+      "sha256": "9486e257ff8c6d3489d8d4d372ac15fc4a5bd60aade56e97f1c9e452351adf20"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/STATIC-REVIEW.md",
+      "bytes": 6003,
+      "sha256": "5fa4d47d5b33d8f2b655235ef79a9e503a46629dc04131e2a2db545814bf572e"
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/READINESS-v5.md",
+      "bytes": 4518,
+      "sha256": "822417709965e1fa8076284f209ca9a1c3f9108c202b28cc7e8ec9f0f251b138"
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/OUTCOME-run04.md",
+      "bytes": 5349,
+      "sha256": "41dcf61cd903697a3985979de53f4e72d55f2110bbdcb5a7ca20df428f90799d"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/SOURCE-REVIEW.md",
+      "bytes": 5376,
+      "sha256": "3e9c32e6230ec4bb56c8069c235becdc6b02e702e91fc0216a7d8f672962518f"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/READINESS.md",
+      "bytes": 4876,
+      "sha256": "79ac6aa1127d9a9d94a1bdcd131b76812c6f61779bcf29d605ef39fe5fa4e2b8"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/SELECTION.json",
+      "bytes": 6978,
+      "sha256": "14a29e3049dfc17a9c62d04b04933dff11ae273da0225af6fd691e3e6d573305"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/run01/parent-results.json",
+      "bytes": 1402,
+      "sha256": "60e51a48b0455b252ad9b7826b1033b6907095a80eb96460f5359f722ba30271"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/baseline-rehearsal-v2/run01/child-results.json",
+      "bytes": 92012,
+      "sha256": "301119b5f799015c245a8f19e0588bd65e5905aa71e16350c7d8c2b4ccd101d2"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/cure-rehearsal-v2/SELECTION.json",
+      "bytes": 7182,
+      "sha256": "7d10339bf82c366a78422e95b7cb0b203286bee43eb677c7029949eb9855e7bb"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/cure-rehearsal-v2/run01/parent-results.json",
+      "bytes": 1404,
+      "sha256": "11106c767a78d36bb04bf697840392e4c58e00075e3e923d78a61a010e5d6386"
+    },
+    {
+      "path": "exchange/oidc-expiry-validation-2026-09-19/OUTCOME-v2.md",
+      "bytes": 4781,
+      "sha256": "7fa40fd6c89d1f6883f71c2c7337c1253419ae0acadbfd920fa9e3f31707a4a0"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/SELECTION.json",
+      "bytes": 7496,
+      "sha256": "39f8fa0aac70c31b8d7e8a29226ecbdac835c98ab2024abedfc5b639f14048e2"
+    }
+  ],
+  "execution_limits": {
+    "parent_seconds": 360,
+    "child_seconds": 150,
+    "command_seconds": 30,
+    "cleanup_command_seconds": 20,
+    "final_thread_join_seconds": 10,
+    "maximum_observed_provider_endpoints": 64,
+    "database": "fresh owned cached ARM PostgreSQL; 1 GiB / 2 CPUs / 256 PIDs; exact loopback binding; no image pull or host mount",
+    "network": "Python endpoints: registered actual local provider listeners and owned DB; external DNS refused before resolution; no universal native sandbox claim"
+  },
+  "public_ca_files": [
+    {
+      "path": "/opt/homebrew/etc/ca-certificates/cert.pem",
+      "bytes": 289562,
+      "sha256": "2907fa07d144ade2c5afb3abaad65610ff9e88e31bb576bcb0b09ebff3b8295a"
+    }
+  ],
+  "public_ca_directory": "/opt/homebrew/etc/openssl@3/certs"
+}

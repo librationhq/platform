@@ -1,0 +1,157 @@
+{
+  "scope": "root composition of native v2 and independent root sibling cure, pending reviews",
+  "files": {
+    "web/src/console/CaseRoom.tsx": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/CaseRoom.tsx",
+      "sha256": "c5ad566e2d50122c5d18e53456beb5e09b398c148d2d686f56f4fdd442adf7ec"
+    },
+    "web/src/console/noticeReview.ts": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/noticeReview.ts",
+      "sha256": "c0c6e0b189fdba997d7e5eaa7c657c15f5977478f1803c4cebc3b05f1c954062"
+    },
+    "web/src/console/CaseRoom.test.tsx": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/CaseRoom.test.tsx",
+      "sha256": "9f91235eaf8ae18282596c89699a4c8cc7713255c799ad3efa699551e619cef6"
+    },
+    "web/src/console/ApprovalReview.test.tsx": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/ApprovalReview.test.tsx",
+      "sha256": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc"
+    },
+    "web/src/console/NoticeActions.test.tsx": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/NoticeActions.test.tsx",
+      "sha256": "47a2ceed4fafed49ca2afc27660cf8ae6f177ad8b39713e8c20643b6c6c2ffac"
+    },
+    "web/src/console/noticeReview.test.tsx": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/noticeReview.test.tsx",
+      "sha256": "573998f1c8941ad14217e23fb0fd36bf0a89e52ccb03828bf35598b6a18e4444"
+    },
+    "web/src/console/noticeReview.fixtures.ts": {
+      "source": "exchange/r6-notice-client-2026-09-14/v4/candidate/web/src/console/noticeReview.fixtures.ts",
+      "sha256": "113de26d421ec5d35a1216f9c89b4eb0e96085b29819191a71fb5d4f96303858"
+    },
+    "web/src/console/ReviewConfirm.tsx": {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/ReviewConfirm.tsx",
+      "sha256": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1"
+    },
+    "web/src/console/ReviewConfirm.test.tsx": {
+      "source": "exchange/r6-dispatch-client-2026-09-14/v4/shared-candidate/web/src/console/ReviewConfirm.test.tsx",
+      "sha256": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421"
+    },
+    "web/src/console/console-shell.css": {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/console-shell.css",
+      "sha256": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0"
+    },
+    "web/src/console/Dispatch.tsx": {
+      "source": "exchange/r6-freeze-client-2026-09-14/integration/cure/web/src/console/Dispatch.tsx",
+      "sha256": "fe013416c8c4ce088ba5420169317e78cb49685ceb638d5ff9fd43bb5279dcf4"
+    },
+    "web/src/console/Dispatch.test.tsx": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/Dispatch.test.tsx",
+      "sha256": "43a488a0f456fd689f543c494ef45ee6b06eb410f854a64dca1a0f1ffedf0398"
+    },
+    "web/src/console/dispatchReview.ts": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/dispatchReview.ts",
+      "sha256": "e8ee7747d3c302cdb9ca8c2148c8434756067acbffb1710b93239a544b435f7e"
+    },
+    "web/src/console/Escalations.tsx": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/Escalations.tsx",
+      "sha256": "5d2658c1a04580aa95a35a233e1e957625afe574720438da4104f931dae9f8d8"
+    },
+    "web/src/console/Escalations.test.tsx": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/Escalations.test.tsx",
+      "sha256": "bfa0cf50225a94f29d1976abf2375fb99cfc9571d44ff545b9a880574726f8d5"
+    },
+    "web/src/console/EscalationsRetention.test.tsx": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/EscalationsRetention.test.tsx",
+      "sha256": "81ce8e93d059c86dcb141f577dfafb869bb44a1bb61ccc1746c2442014f9b210"
+    },
+    "web/src/console/reason.ts": {
+      "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/reason.ts",
+      "sha256": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9"
+    },
+    "web/src/console/lexicon.ts": {
+      "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/lexicon.ts",
+      "sha256": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af"
+    },
+    "web/src/console/console-tokens.css": {
+      "source": "exchange/r6-contact-attempt-retention-2026-09-14/candidate/web/src/console/console-tokens.css",
+      "sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+    },
+    "web/src/console/Entry.tsx": {
+      "source": "web/src/console/Entry.tsx",
+      "sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9"
+    },
+    "web/src/console/actionResponse.ts": {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/actionResponse.ts",
+      "sha256": "f248f5ded7020663985728f51b8c0beda14b54635df64c200a9049f9a0a5653d"
+    },
+    "web/src/console/actionResponse.test.tsx": {
+      "source": "exchange/r6-response-integrity-2026-09-14/candidate/web/src/console/actionResponse.test.tsx",
+      "sha256": "8744c29f3dd4d462b9373f4cb60b975d9ed1cc3b6e9573e7bb67b0aa73f4c28a"
+    },
+    "web/src/console/ConsoleShell.tsx": {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/ConsoleShell.tsx",
+      "sha256": "c5f57548f16f6158fef708effd8a646ac12c2ccbcc292ddc584bf1e5c0a833a8"
+    },
+    "web/src/console/Holds.tsx": {
+      "source": "web/src/console/Holds.tsx",
+      "sha256": "6ac35ae3ed222c923b717ce82621718f9f42b0b32813d267b294f81f6cd2b627"
+    },
+    "web/src/console/Ledger.tsx": {
+      "source": "web/src/console/Ledger.tsx",
+      "sha256": "53456495792ead8e64fe378f135c5d10703fc145f4f2c83200dd77a5196a97a0"
+    },
+    "web/src/console/Quarantine.tsx": {
+      "source": "exchange/r6-freeze-client-2026-09-14/integration/cure/web/src/console/Quarantine.tsx",
+      "sha256": "9cf3d2c808cb1ff002b64ba5ac92117949759085a860431e23e63292fba6ca90"
+    },
+    "web/src/console/Storm.tsx": {
+      "source": "web/src/console/Storm.tsx",
+      "sha256": "471dc6b713433d48a56356213d3d5e2a6a38271b434159afb0ce627f6053859d"
+    },
+    "web/src/console/ConsoleShell.test.tsx": {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/ConsoleShell.test.tsx",
+      "sha256": "c5adcd889134f210c5823923f39138696cb4be2157c06ec096d7d31e12755503"
+    },
+    "web/src/console/CampusSends.tsx": {
+      "source": "exchange/r6-freeze-client-2026-09-14/v2/candidate/web/src/console/CampusSends.tsx",
+      "sha256": "6a6fd1dacfd85e77d01c15366b3fc87e6d662bde9674b6dd2f13a374267bd2e1"
+    },
+    "web/src/console/freezeReview.ts": {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/freezeReview.ts",
+      "sha256": "4181cc7610a39aa292fa7694471a66c53dc5722ca553db59fda6eed839b15e84"
+    },
+    "web/src/console/campus-sends.css": {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/campus-sends.css",
+      "sha256": "f43ad87b05f1cfe9d32149875611617d003e342014ff5e58c0369f469002d4bb"
+    },
+    "web/src/console/CampusSends.test.tsx": {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/CampusSends.test.tsx",
+      "sha256": "48bd77e5decf46f5b963067a61a6f6a8e1989ba70d885666ba6a48360c891d7e"
+    },
+    "web/src/console/freezeReview.test.ts": {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/freezeReview.test.ts",
+      "sha256": "08ea581ae5e5b1fd2481514751f64a8dea80c8e99529cf94da8534ee9abcc15c"
+    },
+    "web/src/console/freezeFixtures.ts": {
+      "source": "exchange/r6-freeze-client-2026-09-14/candidate/web/src/console/freezeFixtures.ts",
+      "sha256": "0786d5a6f336ff20abf2248b57d58897d7d52d8edd98ba07eab578257871f2f5"
+    },
+    "web/src/console/CampusSendsReadRecovery.test.tsx": {
+      "source": "exchange/r6-freeze-client-2026-09-14/v2/candidate/web/src/console/CampusSendsReadRecovery.test.tsx",
+      "sha256": "2f4864b803cf6e539e3cbf4df8f0d9991291839af566707ff734a23708dc95fa"
+    },
+    "web/src/console/Quarantine.test.tsx": {
+      "source": "exchange/r6-freeze-client-2026-09-14/integration/cure/web/src/console/Quarantine.test.tsx",
+      "sha256": "8ae0ed8495c110f64a50d770ae8f6ab53314cf03da7b9f2f90cdacfe04108381"
+    },
+    "web/src/console/ShellSessionBoundaries.test.tsx": {
+      "source": "exchange/r6-freeze-client-2026-09-14/integration/cure/web/src/console/ShellSessionBoundaries.test.tsx",
+      "sha256": "11f03743d89290e26fc41cf94a428041e3030ba9e630da1a9e5dac1e9846b69a"
+    },
+    "web/src/console/ConsoleSessionOwnership.test.tsx": {
+      "source": "exchange/r6-freeze-client-2026-09-14/integration/cure/web/src/console/ConsoleSessionOwnership.test.tsx",
+      "sha256": "9622e3c66912e4fff9570e0619175735466a56a452356ae3aab1f37549c445f5"
+    }
+  }
+}

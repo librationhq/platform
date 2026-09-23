@@ -1,0 +1,41 @@
+{
+  "execution": false,
+  "alias_delta": "inference_dispatch_sources",
+  "source_binding": {
+    "path": "exchange/inference-whole-pass-2026-09-23/BINDINGS-v9.json",
+    "bytes": 44545,
+    "sha256": "321359c3a7990561e6f0f8212d9874a7734671ff33c949ef85c262a23a5294b5"
+  },
+  "preparation": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source09-v1/PREPARATION.json",
+    "bytes": 121481,
+    "sha256": "254b0dde63f8e1f07478acd351c70429fee2e878f015d52abf82dd3759922244"
+  },
+  "selection": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source09-v1/SELECTION.json",
+    "bytes": 66366,
+    "sha256": "521ad4c018974d066f0b80c87a88c7ccb05ac3bdf8002392658f08be4c019741"
+  },
+  "runner": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source09-v1/run_db.py",
+    "bytes": 35596,
+    "sha256": "97c8f4c9bf1c135236cd2c3a2139d6ee068af5bb9349d13cdf67e34668134f34"
+  },
+  "patch": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source09-v1/launcher.patch",
+    "bytes": 2454,
+    "sha256": "c4a786011110581ffea83269f20396ae0b96292bdeb9ab6d35c56163a52e25f0"
+  },
+  "unchanged_operational_ASTs": [
+    "snapshot",
+    "public_ca_observation",
+    "subject_modules",
+    "child",
+    "main"
+  ],
+  "module_count": 82,
+  "schema_count": 160,
+  "test_ids": [
+    "inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once"
+  ]
+}

@@ -1,0 +1,41 @@
+--- packages/spine/understand/taxonomy.py
++++ exchange/understanding-pass-inputs-2026-09-19/candidate01/taxonomy.py
+@@ -53,7 +53,7 @@
+ from __future__ import annotations
+ 
+ 
+-def load_release(conn, release_id: str) -> dict[str, bool]:
++def load_release(conn, release_id: str, *, max_leaves: int | None = None) -> dict[str, bool]:
+     """leaf → does-it-route, for ONE ratified release. Raises if unknown.
+ 
+     Returns the whole release rather than answering one leaf at a time:
+@@ -61,6 +61,8 @@
+     route), and a per-question round trip would put the taxonomy on the
+     hot path of every step.
+     """
++    if max_leaves is not None and (type(max_leaves) is not int or max_leaves <= 0):
++        raise ValueError('max_leaves must be a positive integer or None')
+     with conn.cursor() as cur:
+         # THE RELEASE ROW, not merely "some rows carry this string". The
+         # first version raised "no RATIFIED taxonomy release" while
+@@ -78,9 +80,17 @@
+                 f"no taxonomy release {release_id!r} in spine.releases — "
+                 "releases are seeded by migration and ratified by the "
+                 "founder (D-058)")
+-        cur.execute("SELECT leaf, routing FROM spine.taxonomy_leaves "
+-                    "WHERE release_id = %s", (release_id,))
+-        leaves = {leaf: routes for leaf, routes in cur.fetchall()}
++        if max_leaves is None:
++            cur.execute("SELECT leaf, routing FROM spine.taxonomy_leaves "
++                        "WHERE release_id = %s", (release_id,))
++        else:
++            cur.execute("SELECT leaf, routing FROM spine.taxonomy_leaves "
++                        "WHERE release_id = %s ORDER BY leaf LIMIT %s",
++                        (release_id, max_leaves + 1))
++        rows = cur.fetchall()
++        if max_leaves is not None and len(rows) > max_leaves:
++            raise ValueError('taxonomy release exceeds the requested capture bound')
++        leaves = {leaf: routes for leaf, routes in rows}
+     if not leaves:
+         # NOT an empty dict. A release with no leaves must not read as
+         # "no leaf is valid" — that abstains every card in the system

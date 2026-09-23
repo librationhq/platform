@@ -1,0 +1,49 @@
+{
+  "preparation": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/PREPARATION-v4.json",
+    "bytes": 60140,
+    "sha256": "f6e8c6c1b49064b4e64ee106959ea24bfa85626146e2ce25ab51d8bea2331e79"
+  },
+  "previous": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/PREPARATION-v3.json",
+    "bytes": 58367,
+    "sha256": "c818fe16dc1401583358d56226efc9338d2fc2e062ccd0d748ebd55c9a3ec97e"
+  },
+  "schema": {
+    "path": "exchange/inference-attempt-store-2026-09-19/schema-v5.sql",
+    "bytes": 35555,
+    "sha256": "8319ed8e74565097be4d9afb388b5ce2775dd1be3a9d6640b06e069b269333a4"
+  },
+  "test": {
+    "path": "exchange/inference-attempt-store-2026-09-19/tests/test_attempt_store_v3.py",
+    "bytes": 50278,
+    "sha256": "48d454baf692d946736b7c41e90d5617dcf3e3c32d15b178d3e94d6eeca5dbb6"
+  },
+  "changes": {
+    "schema_indices": [
+      137
+    ],
+    "module_names": [
+      "attempt_store_contracts"
+    ],
+    "test_methods": [
+      "test_half_open_has_exactly_one_owned_probe_and_retry_clock"
+    ]
+  },
+  "unchanged": {
+    "helper": {
+      "path": "exchange/inference-attempt-store-2026-09-19/helper-v2.py",
+      "bytes": 16561,
+      "sha256": "d15602b3d3c18e2777549055fd9451858db8598d051ef0df3a87d1eceead07c3"
+    },
+    "fixture": {
+      "path": "exchange/inference-attempt-store-2026-09-19/tests/fixture.sql",
+      "bytes": 2854,
+      "sha256": "e66da03c7c92cce2046d036732038653708a5f7dbb5420b5516e01c78e895ed8"
+    },
+    "method_count": 8,
+    "module_count": 26,
+    "schema_count": 139,
+    "port": 9876
+  }
+}

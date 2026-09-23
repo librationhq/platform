@@ -1,0 +1,9 @@
+test_actual_deferred_commit_failures_roll_back_and_recover_both_acts (probes.FreezeSignedURN.test_actual_deferred_commit_failures_roll_back_and_recover_both_acts) ... ok
+test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts (probes.FreezeSignedURN.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts) ... ok
+test_current_seat_disable_rename_and_valid_real_wait_control (probes.FreezeSignedURN.test_current_seat_disable_rename_and_valid_real_wait_control) ... ok
+test_freeze_holds_and_lift_share_one_clean_backend (probes.HoldsFreezeInteraction.test_freeze_holds_and_lift_share_one_clean_backend) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 31.959s
+
+OK

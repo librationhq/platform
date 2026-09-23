@@ -1,0 +1,18 @@
+{
+  "web/src/console/CaseRoom.tsx": "5c159c62dfcea1c4719eb2e746589a121ed9409ab52307b978565e03dfe436fd",
+  "web/src/console/noticeReview.ts": "387f6c628031e70be5a9cf3d7176e115be13294bcc568b2949ea05dd1957b2e3",
+  "web/src/console/CaseRoom.test.tsx": "9f91235eaf8ae18282596c89699a4c8cc7713255c799ad3efa699551e619cef6",
+  "web/src/console/ApprovalReview.test.tsx": "5a2baaf11adc958a2583ab6169be613ac4cbdbc64dd7e82d0e498426393ff5fc",
+  "web/src/console/NoticeActions.test.tsx": "fc84e7286601b0ca89fc391611cac73c4d8f931a157ed29c4b2f10909d162e31",
+  "web/src/console/noticeReview.test.tsx": "3511d4c502e2cee5927d92fe0f9ae123e9ebfb4c34c99579f0f1984633e80ed8",
+  "web/src/console/noticeReview.fixtures.ts": "ac4d72b7a8127008132090626f8a080ebef31fc31dc166420a110fd097ec40c2",
+  "ReviewConfirm.tsx": "ea36ea82e30dc681d9ece82eee894f2640a28f2b00cdce1d7a0ee96ed5e272e1",
+  "ReviewConfirm.test.tsx": "aa954bab043c1a85fe67cc4e441b2906209033a2c1b0de05be4235815c1e6421",
+  "console-shell.css": "f04a743e14ab2163ba16b7ee4e34e73fafbb64295b789cd11908c0b08f6dffe0",
+  "server-contract": "5923e76ac86573b0406e129a729d590a5e58f208d00104f1c7532b911878204d",
+  "D10-patch": "961f10d863a8a30dff329e862f7a5f8d8527a43fb57a766f653e927af9b9da5a",
+  "Entry.tsx": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9",
+  "reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9",
+  "lexicon.ts": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+  "console-tokens.css": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+}

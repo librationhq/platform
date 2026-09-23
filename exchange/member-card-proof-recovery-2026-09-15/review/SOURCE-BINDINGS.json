@@ -1,0 +1,77 @@
+{
+  "scope": "T0/off-cliff independent source review; no implementation contribution or candidate/runtime execution",
+  "files": [
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/assessment/REPORT.md",
+      "sha256": "39ada17824f96daeaff2e27addc2afcd4e59878002994229dae281076f0f1655"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/ARCHITECTURE.md",
+      "sha256": "8131b94d38f838b19c30531cc3f1caf72107cad33f5b13b4201af6c97984215f"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/anchor.py",
+      "sha256": "481637092e4cfed7d25403f6c82fd875b86f0ba8856b1cb1f8b1de53f8c45738"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/worker.py",
+      "sha256": "a168a0c3288c51e8cc2f2a8eca84bf8c3d8bfc4d12c1d13cc5dc1b1a5dbdcab6"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/verify.py",
+      "sha256": "8c989e38be373407d01d05860c0beb74109fbe2ee85a584f02f8cd1ae6f86631"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/worker_chain.py",
+      "sha256": "99474d8cf8dcd38ccde14f9a5cb2f34accf5d93926b183f713f363f5f1ea293f"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/anchor.patch",
+      "sha256": "618d3416c70024ea7dff728f363586f2816e5e714f5c97c6c4dd09b311253a06"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/worker.patch",
+      "sha256": "4f8b9fba7956be443a75d703c0b2b33ea332f05c4af3cd8747843f52d7cd5b84"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/verify.patch",
+      "sha256": "7c9ef65596c6c6cf02b69c3292b9999d191923bcaeeef0f43d3d49ca61fbaf91"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/candidate01/anchor.py",
+      "sha256": "745873d05844a740dffaf346313e779a22533357a14e2758adcff8ba3eeb59b9"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/candidate01/worker.py",
+      "sha256": "34078f727ba85576603fa089fec4de74905e64b33dcd83ce241e156d4ae932ee"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-worker-2026-09-15/candidate01/worker_chain.py",
+      "sha256": "e1f4a400777b91f879fc61ab2fb37ea33d367eb2ce68a9fbe642238096187bb7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/verify.py",
+      "sha256": "71e965fc211e5d5f9ccaa5ad5275a73518681bcb51797a1def9a56851c0e01f7"
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-system-proof-preparation-2026-09-15/candidate01/inputs/packages/spine/proof/export.py",
+      "sha256": "5124f02a8a724a099886002e0febbd3dffde3ed76df6bde1600e82123acab31a"
+    }
+  ],
+  "architecture_passages_read": [
+    "871-932",
+    "1215-1269",
+    "1570-1605"
+  ],
+  "source_checks": {
+    "anchor_patch_exact_predecessor": true,
+    "worker_patch_exact_predecessor": true,
+    "verify_patch_exact_predecessor": true,
+    "announced_anchor_worker_verify_hashes_match": true
+  },
+  "disposition": "No blocking source finding; runtime/instrument review and execution evidence pending."
+}

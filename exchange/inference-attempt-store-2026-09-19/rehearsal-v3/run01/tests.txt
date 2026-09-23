@@ -1,0 +1,13 @@
+test_actual_current_admission_identity_dependencies_and_absence (attempt_store_contracts.AttemptStoreContracts.test_actual_current_admission_identity_dependencies_and_absence) ... ok
+test_both_withdrawal_orders_and_global_nowait_owner_unwind (attempt_store_contracts.AttemptStoreContracts.test_both_withdrawal_orders_and_global_nowait_owner_unwind) ... ok
+test_half_open_has_exactly_one_owned_probe_and_retry_clock (attempt_store_contracts.AttemptStoreContracts.test_half_open_has_exactly_one_owned_probe_and_retry_clock) ... ok
+test_real_expiry_replacement_and_delayed_outcomes_preserve_new_owner (attempt_store_contracts.AttemptStoreContracts.test_real_expiry_replacement_and_delayed_outcomes_preserve_new_owner) ... ok
+test_historical_cleanup_after_withdrawal_expiry_and_supersession (attempt_store_contracts.AttemptStoreContracts.test_historical_cleanup_after_withdrawal_expiry_and_supersession) ... ok
+test_closed_facts_samples_and_exact_terminal_reconciliation (attempt_store_contracts.AttemptStoreContracts.test_closed_facts_samples_and_exact_terminal_reconciliation) ... ok
+test_real_terminal_insert_and_commit_faults_are_atomic (attempt_store_contracts.AttemptStoreContracts.test_real_terminal_insert_and_commit_faults_are_atomic) ... ok
+test_ordinary_roles_foreign_references_and_production_refuse (attempt_store_contracts.AttemptStoreContracts.test_ordinary_roles_foreign_references_and_production_refuse) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 132.631s
+
+OK

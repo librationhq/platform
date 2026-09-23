@@ -1,0 +1,11 @@
+{
+  "frozen_inputs_rechecked": 59,
+  "composed_files_rechecked": 38,
+  "all_unchanged": true,
+  "tests_exit": 0,
+  "tests_passed": 357,
+  "test_files": 11,
+  "duration_seconds": 24.59,
+  "strict_typescript_exit": 0,
+  "real_services": false
+}

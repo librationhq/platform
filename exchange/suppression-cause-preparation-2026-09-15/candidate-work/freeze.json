@@ -1,0 +1,40 @@
+{
+  "status": "Frozen candidate and maker evidence only; no enactment or independent approval. Explicit local stop.",
+  "files": {
+    "README.md": "21c82fe325a3bbb1596a299f1f052899d9a8a1e928f9759d85694154e062aab7",
+    "COPY-CLASSIFICATION.md": "d14695c6818170a70bc698f68b786d26eebae3e765837cc3521c2720891f3d03",
+    "candidate.patch": "51e51368f8f1fe7b2d3be78e4aba0d8ce5e41f8dec745be949580bb46a18c768",
+    "source-manifest.json": "bf48a0c324f941c625232e9f951e20b1d6e56d77d6e103e31cfc3cee59f8871a",
+    "base-manifest.json": "d793621336260d56988d36d5d4de75f9dd74f525855fb45f68fdf7f37bb12439",
+    "web-dependencies.json": "45c3018a8cfb3c4a5751916e7eac42bf0790380ab23778612bb9b2e748c63679",
+    "web-dependencies-added.json": "5d5800f87d2d7de4cc56fe909b7ac973345b8cee3d738e8437d4698701f1762e",
+    "run_pg.py": "1a1f20fdcf8a806c7d0f4617cb9990ae690e0cfc7fd101266d91555caac81c71",
+    "run_web.py": "b9eefcdc9553eb9478318a93d14c70480d4eec9e4184334900460fb687f5f543",
+    "web-runtime/package.json": "a90fc33418afa2b9cbf4768524b021135b965ecdf993457505bfae3ac44a8428",
+    "web-runtime/vitest.config.mjs": "09d254f0645838b4b846d5db2d744d1b0b941b79bff498e553b7c478711281b9",
+    "web-runtime/tsconfig.json": "750a34c40e7e1fed26040a5d065fa840c17f73598c7de8eb394d48ad72014caf"
+  },
+  "proof": {
+    "pg-red.txt": "ddf809956b27d32d0457dfea8c81393039f51371d3d1122123e4fe77be2f2bca",
+    "pg-red-02.txt": "b9510571471966e3e66057f12727fbffbcea78fc3917c55ad10bff8acb2a1ce1",
+    "pg-red-02-bindings.json": "1775d4e13a37cf9da47973a6bf1cfd03ff48aaa94177c7bbc61f9f1c86dded6f",
+    "pg-candidate-01.txt": "c64c54770ff4de0dbda2cc165fbca7d9efeb6490575efd1619345c90af9f52b0",
+    "pg-candidate-01-bindings.json": "be4f62aa813ed442509064b4187b2b3bffbbfd8064bc3d73acd6560ab84dda38",
+    "web-red.txt": "5462fa4deec18eb9088fe484935e87a23518e1ca32218d58e4c044e6304703ce",
+    "web-candidate-01.txt": "9e4daaf33afc54f591279d820e1c411b76a75a33545dc95ddde2e60fab0a301d",
+    "web-candidate-02.txt": "4db1bcde33b47c631a6dc274ce0159b8e43fef26023e41d5b34edaeaded00d77",
+    "typescript-final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "web-final.txt": "fbcdf1603a82a41c1d80682b54d879c68968aafdcf167b29480b8d5b07cd7ad6",
+    "patch-validation.txt": "6717dd0e7514e7707a7e7b395425a82639332bff1a7a19fb647103cfb317f9ba"
+  },
+  "sources": {
+    "packages/spine/console/notice_read.py": "b06a4fdd9542db3dca1ddf16383b596c4746d0a93f100e6ab1d3bc8d03dbb6ed",
+    "web/src/console/CaseRoom.tsx": "35a9f654f84ecfabd5ecd8204af95110373fe2c205a2605e4b1f795b15fe800d",
+    "web/src/console/noticeReview.ts": "c4bb93be0196888545d8e0a69b8fd748a6e2bbc6329ae77729d446af671bb593",
+    "web/src/console/lexicon.ts": "9fc1078b37150253fe1dae6dbb66a400ce97d5e3d107c1fbef38cfc5d647e7a3",
+    "web/src/console/CaseRoom.test.tsx": "0383f1445ed39a99c3d6cb71b0691ba30c4e43ee1e55e31b7c0793e2d72e80df",
+    "packages/spine/tests/test_suppression_causes.py": "b44861da7f7c71177c845437b0cd58b2587e77c03dcc89ed3f2720034ee1095a",
+    "web/src/console/SuppressionCauses.test.tsx": "84b92437b2a007f94a81825e5da1b9216cd620cea75f0266aefca1476ab84c72"
+  },
+  "runtime": "Assigned worker4291 absent after label-checked removal in pg-candidate-01.txt; no other runtime started; final Node run exited0."
+}

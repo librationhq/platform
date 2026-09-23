@@ -1,0 +1,736 @@
+--- a/web/src/ReportPage.tsx
++++ b/web/src/ReportPage.tsx
+@@ -1,193 +1,103 @@
+-import { useEffect, useRef, useState } from 'react'
++import { useEffect, useRef, useSyncExternalStore } from 'react'
++import { reportSubmission } from './reportSubmission'
++import type { ReportSubmission } from './reportSubmission'
+ 
+-// The member report surface — §6 step 1's daylight half. Laws carried
+-// here: the standing safety line above everything (SafetyLine) · the
+-// queued-banner mortality honesty (W2-A1: a browser tab is not durable
+-// storage and pretending otherwise is a silent-loss path) · on
+-// emergency_redirect the §5.8 deflection renders and the seal stages AT
+-// that render (Deflection's effect) · fictional registers only (the dev
+-// session member is @example.edu).
+-
+-// Phase-1: no session layer exists yet, so this is a SELF-ASSERTED
+-// contact, not an authenticated identity — the server records the
+-// report at the `unverified` tier and says so. The local-auth session
+-// layer replaces this constant and raises the tier honestly.
+-const DEV_MEMBER = 'member-demo@example.edu'
+-
+-type Result = {
+-  disposition: 'admitted' | 'queued'
+-  card_id: string | null
+-  report_id: string | null
+-  emergency_redirect: boolean
+-}
+-
+-export function ReportPage() {
+-  const [text, setText] = useState('')
+-  const [state, setState] = useState<'idle' | 'sending' | 'done' | 'failed'>(
+-    'idle',
+-  )
+-  const [result, setResult] = useState<Result | null>(null)
++// Prospective R3 surface. New affirmative/help wording requires its reserved
++// enactment; this candidate is not authority to send or a claim of staffing.
++export function ReportPage({ submission = reportSubmission }: { submission?: ReportSubmission }) {
++  const state = useSyncExternalStore(submission.subscribe, submission.getSnapshot)
+   const statusRef = useRef<HTMLDivElement>(null)
+-
+-  async function submit(e: React.FormEvent) {
+-    e.preventDefault()
+-    setState('sending')
+-    try {
+-      const r = await fetch('/api/reports', {
+-        method: 'POST',
+-        headers: { 'Content-Type': 'application/json' },
+-        // The channel, the tier, AND the provenance are the SERVER's
+-        // facts — the edge refuses a body that claims any of them.
+-        body: JSON.stringify({
+-          reporter_ref: DEV_MEMBER,
+-          content_text: text,
+-        }),
+-      })
+-      if (!r.ok) throw new Error(await r.text())
+-      setResult(await r.json())
+-      setState('done')
+-    } catch {
+-      setState('failed')
++  const formRef = useRef<HTMLFormElement>(null)
++  const contentRef = useRef<HTMLTextAreaElement>(null)
++  const previousPhase = useRef(state.phase)
++  const canEdit = state.phase === 'editing' || state.phase === 'preparation_failed'
++  const receipt = state.receipt
++  useEffect(() => {
++    const previous = previousPhase.current
++    previousPhase.current = state.phase
++    const active = document.activeElement
++    const ownsFocus = active === document.body
++      || statusRef.current?.contains(active) || formRef.current?.contains(active)
++    if (!ownsFocus) return
++    if (state.phase === 'editing' && (previous === 'received' || previous === 'uncertain')) {
++      contentRef.current?.focus()
++    } else if (['sending', 'received', 'uncertain', 'preparation_failed'].includes(state.phase)) {
++      statusRef.current?.focus()
+     }
+-  }
+-
+-  useEffect(() => {
+-    if (state === 'done' || state === 'failed') statusRef.current?.focus()
+-  }, [state])
+-
+-  if (state === 'done' && result?.emergency_redirect) {
+-    // A queued submission has no report_id yet — the deflection still
+-    // renders (guidance to a person never waits on a queue), but its
+-    // seal needs a report to attach to, so it seals only when there is
+-    // one. Claiming a seal for a record that does not exist would be
+-    // the false event the whole seal-at-render rule exists to prevent.
+-    return (
+-      <Deflection
+-        reportId={result.report_id}
+-        queued={result.disposition === 'queued'}
+-      />
+-    )
+-  }
++  }, [state.phase])
+ 
+   return (
+     <main>
+       <h1>Report a campus issue</h1>
+-      <p className="dim">
+-        Reporting as {DEV_MEMBER} (local dev session — fictional).
+-      </p>
+-      <form onSubmit={submit} aria-describedby="report-status">
+-        <label htmlFor="content">What is happening, and where?</label>
+-        <textarea
+-          id="content"
+-          required
+-          rows={5}
+-          maxLength={20000}
+-          value={text}
+-          onChange={(e) => setText(e.target.value)}
+-          disabled={state === 'sending'}
+-        />
+-        <button type="submit" disabled={state === 'sending' || !text.trim()}>
+-          {state === 'sending' ? 'Sending…' : 'Send report'}
+-        </button>
+-      </form>
+-      <div
+-        id="report-status"
+-        ref={statusRef}
+-        tabIndex={-1}
+-        role="status"
+-        aria-live="polite"
+-      >
+-        {state === 'sending' && (
+-          <div className="banner banner--pending">
+-            <strong>Not yet received.</strong> If this page closes before
+-            confirmation, your report is NOT saved. Call Campus Facilities{' '}
+-            <strong>555-0100 (demo)</strong>, or use the manual path.
+-          </div>
++      <p className="dim">Reporting as member-demo@example.edu (local dev session — fictional).</p>
++      {state.earlierUnconfirmed && (
++        <p className="banner">An earlier submission remains unconfirmed. It may already have been received.</p>
++      )}
++      {state.phase !== 'received' && (
++        <form ref={formRef} onSubmit={(event) => { event.preventDefault(); void submission.send() }}
++          aria-describedby="report-status">
++          <label htmlFor="content">What is happening, and where?</label>
++          <textarea id="content" ref={contentRef} rows={5} maxLength={20000}
++            required={!state.affirmative} value={state.text} readOnly={!canEdit}
++            onChange={(event) => submission.edit(event.target.value, state.affirmative)} />
++          <label>
++            <input type="checkbox" checked={state.affirmative} disabled={!canEdit}
++              onChange={(event) => submission.edit(state.text, event.target.checked)} />
++            I am asking for emergency help with this report.
++          </label>
++          <p className="dim">AI helps organize reports. People remain responsible for decisions.</p>
++          {canEdit && (
++            <button type="submit" disabled={!state.text.trim() && !state.affirmative}>Send report</button>
++          )}
++          {state.phase === 'sending' && <button type="submit" disabled>Sending…</button>}
++        </form>
++      )}
++      <div id="report-status" ref={statusRef} tabIndex={-1} role="status" aria-live="polite">
++        {state.phase === 'preparation_failed' && (
++          <p className="banner banner--pending">The report could not be prepared. No request was sent. Try again.</p>
+         )}
+-        {state === 'failed' && (
+-          <div className="banner banner--pending">
+-            <strong>Not received.</strong> The send failed and this page
+-            cannot retry for you durably. Please try again, or call Campus
+-            Facilities <strong>555-0100 (demo)</strong>.
+-          </div>
++        {state.phase === 'sending' && (
++          <p className="banner banner--pending">Waiting for confirmation. Receipt has not been confirmed on this page.</p>
+         )}
+-        {state === 'done' && result && !result.emergency_redirect &&
+-          result.disposition === 'admitted' && result.card_id && (
+-          <div className="banner banner--ok">
+-            <strong>Received.</strong> Your report is on the record —
+-            reference <code>{result.card_id.slice(0, 8)}</code>. A named
+-            person owns what happens next; you can ask about this report
+-            with that reference.
+-          </div>
++        {state.phase === 'uncertain' && (
++          <>
++            <p className="banner banner--pending">
++              Receipt is unconfirmed. Your report may already have been received.
++              Try again to check the same submission.
++            </p>
++            <button type="button" onClick={() => { void submission.send() }}>Try again</button>
++            <p>Starting a separate report leaves this submission unconfirmed and may create another report.</p>
++            <button type="button" onClick={submission.startAnother}>Start a separate report</button>
++          </>
+         )}
+-        {state === 'done' && result && !result.emergency_redirect &&
+-          result.disposition === 'queued' && (
+-          <div className="banner">
+-            <strong>Received, and waiting in line.</strong> Campus is
+-            getting an unusual number of reports right now, so yours is
+-            queued rather than opened yet — it is saved, it is not lost,
+-            and it will be picked up. It does not have a reference
+-            number until then.{' '}
+-            <strong>If this is urgent, do not wait for us.</strong> Call
+-            Campus Facilities <strong>555-0100 (demo)</strong>, or 911 if
+-            anyone is in danger.
+-          </div>
++        {state.phase === 'received' && receipt && (
++          <>
++            <p className="banner banner--ok"><strong>Received.</strong> Reference <code>{receipt.receipt_id}</code>.</p>
++            {receipt.admission_state === 'admitted' && <p>The report has been admitted for processing.</p>}
++            {receipt.admission_state === 'overflowed' && <p>The report is saved and waiting for admission.</p>}
++            {receipt.admission_state === 'pending' && <p>The report is saved. Admission is pending.</p>}
++            {receipt.admission_state === 'unavailable' && <p>The report is saved. Its admission status is unavailable.</p>}
++            <p>This receipt does not confirm that a person has read the report or accepted responsibility.</p>
++            <button type="button" onClick={submission.startAnother}>Start another report</button>
++          </>
+         )}
+       </div>
++      {state.phase !== 'received' && (
++        <p className="dim">This page keeps the current submission only while this tab remains open.
++          Reloading or closing it loses this page’s retry information.</p>
++      )}
++      {(state.affirmative || receipt?.emergency_redirect) && <EmergencyGuidance />}
+     </main>
+   )
+ }
+ 
+-function Deflection({
+-  reportId,
+-  queued,
+-}: {
+-  reportId: string | null
+-  queued: boolean
+-}) {
+-  // §5.8: the deflection RENDERED — seal it now, exactly once. The seal
+-  // fires from the render effect, never from the submit path: a seal for
+-  // an unshown surface would be a false event.
+-  const sealed = useRef(false)
+-  useEffect(() => {
+-    // No reportId means the submission is QUEUED: the guidance below is
+-    // shown regardless (it is for the person, not the record), but there
+-    // is no report to seal against yet. Sealing anyway would attest a
+-    // deflection on a record that does not exist.
+-    if (reportId === null || sealed.current) return
+-    sealed.current = true
+-    void fetch(`/api/reports/${reportId}/deflection-rendered`, {
+-      method: 'POST',
+-    })
+-  }, [reportId])
+-
++function EmergencyGuidance() {
++  // Guidance performs no contact, dispatch or render-attestation request.
+   return (
+-    <main className="deflection">
+-      <h1>If someone may be in danger, call 911 now</h1>
+-      <p>
+-        Your words suggest this could be an emergency. <strong>Call 911</strong>,
+-        or Campus Safety at <strong>555-0199 (demo)</strong> — a person
+-        answers, immediately.
+-      </p>
+-      {queued ? (
+-        <p>
+-          Your report is <strong>saved but still waiting in line</strong> —
+-          campus is receiving an unusual number of reports right now, so
+-          it has not been opened yet and has no reference number.{' '}
+-          <strong>Do not wait for it.</strong> Call the numbers above.
+-        </p>
+-      ) : (
+-        <p>
+-          Your report was <strong>not discarded</strong> — it continues on
+-          the normal path too, and the campus team will see it.
+-          Redirecting you to people is a step we record, not an exit.
+-        </p>
+-      )}
+-      <p className="dim">
+-        This screen is shown by a fixed rule, before any AI reads your
+-        report. It errs toward showing you this — a false alarm here is
+-        cheap; a missed emergency is not.
+-      </p>
+-    </main>
++    <section className="deflection" aria-labelledby="emergency-guidance">
++      <h2 id="emergency-guidance">If someone may be in danger, call 911 now</h2>
++      <p>Call 911, or Campus Safety at <strong>555-0199 (demo)</strong>.</p>
++      <p>Submitting this report does not confirm that someone has responded. Do not wait for a receipt to seek emergency help.</p>
++    </section>
+   )
+ }
+--- /dev/null
++++ b/web/src/reportSubmission.ts
+@@ -0,0 +1,134 @@
++export type ReportRequest = Readonly<{
++  request_id: string
++  reporter_ref: string
++  content_text: string
++  affirmative_emergency_request: boolean
++}>
++
++export type ReportReceipt = {
++  receipt_id: string
++  receipt_generation: 'r3-intake-receipt/v1'
++  disposition: 'admitted' | 'queued'
++  admission_state: 'admitted' | 'overflowed' | 'pending' | 'unavailable'
++  card_id: string | null
++  report_id: string | null
++  emergency_redirect: boolean
++}
++
++type Snapshot = {
++  phase: 'editing' | 'preparation_failed' | 'sending' | 'uncertain' | 'received'
++  text: string
++  affirmative: boolean
++  request: ReportRequest | null
++  receipt: ReportReceipt | null
++  earlierUnconfirmed: boolean
++}
++
++const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
++
++function readReceipt(value: unknown, requestId: string): ReportReceipt {
++  if (!value || typeof value !== 'object') throw new Error('Invalid receipt')
++  const v = value as Record<string, unknown>
++  const admitted = v.admission_state === 'admitted'
++  if (v.receipt_generation !== 'r3-intake-receipt/v1'
++      || typeof v.receipt_id !== 'string' || !uuid.test(v.receipt_id)
++      || typeof v.emergency_redirect !== 'boolean'
++      || typeof v.admission_state !== 'string'
++      || !['admitted', 'overflowed', 'pending', 'unavailable'].includes(v.admission_state)
++      || v.disposition !== (admitted ? 'admitted' : 'queued')
++      || (v.request_id !== undefined && v.request_id !== requestId)
++      || (admitted
++        ? typeof v.card_id !== 'string' || !uuid.test(v.card_id)
++          || typeof v.report_id !== 'string' || !uuid.test(v.report_id)
++        : v.card_id !== null || v.report_id !== null)) throw new Error('Invalid receipt')
++  return {
++    receipt_id: v.receipt_id,
++    receipt_generation: 'r3-intake-receipt/v1',
++    disposition: admitted ? 'admitted' : 'queued',
++    admission_state: v.admission_state as ReportReceipt['admission_state'],
++    card_id: v.card_id as string | null,
++    report_id: v.report_id as string | null,
++    emergency_redirect: v.emergency_redirect,
++  }
++}
++
++/** One in-memory submission survives route remounts, not a reload or tab close.
++ * No narrative, contact, request digest or receipt is written to browser storage.
++ * Its frozen external input survives an uncertain response without re-enrichment.
++ */
++export function createReportSubmission(
++  transport: typeof fetch = (...args) => fetch(...args),
++  newId: () => string = () => crypto.randomUUID(),
++) {
++  let state: Snapshot = {
++    phase: 'editing', text: '', affirmative: false, request: null,
++    receipt: null, earlierUnconfirmed: false,
++  }
++  const listeners = new Set<() => void>()
++  function publish(next: Snapshot) {
++    state = next
++    listeners.forEach((listener) => listener())
++  }
++  return {
++    getSnapshot: () => state,
++    subscribe(listener: () => void) {
++      listeners.add(listener)
++      return () => { listeners.delete(listener) }
++    },
++    edit(text: string, affirmative: boolean) {
++      if (state.phase !== 'editing' && state.phase !== 'preparation_failed') return
++      publish({ ...state, phase: 'editing', text, affirmative })
++    },
++    startAnother() {
++      if (state.phase !== 'received' && state.phase !== 'uncertain') return
++      publish({ phase: 'editing', text: '', affirmative: false, request: null,
++        receipt: null, earlierUnconfirmed: state.earlierUnconfirmed || state.phase === 'uncertain' })
++    },
++    async send() {
++      if (state.phase === 'sending' || state.phase === 'received') return
++      if (state.text.length > 20000 || (!state.text.trim() && !state.affirmative)) return
++      let request = state.request
++      if (!request) {
++        try {
++          const request_id = newId()
++          if (!uuid.test(request_id)) throw new Error('Invalid request identity')
++          request = Object.freeze({ request_id, reporter_ref: 'member-demo@example.edu',
++            content_text: state.text, affirmative_emergency_request: state.affirmative })
++        } catch {
++          publish({ ...state, phase: 'preparation_failed' })
++          return
++        }
++      }
++      publish({ ...state, phase: 'sending', request })
++      let timer: ReturnType<typeof setTimeout> | undefined
++      try {
++        const controller = new AbortController()
++        const receipt = await Promise.race([
++          (async () => {
++            const response = await transport('/api/reports', {
++              method: 'POST', headers: { 'Content-Type': 'application/json' },
++              body: JSON.stringify(request), signal: controller.signal,
++            })
++            if (!response.ok) throw new Error('No acceptance confirmation')
++            return readReceipt(await response.json(), request.request_id)
++          })(),
++          new Promise<never>((_, reject) => {
++            timer = setTimeout(() => {
++              reject(new Error('No acceptance confirmation'))
++              controller.abort()
++            }, 30000)
++          }),
++        ])
++        if (state.request === request) publish({ ...state, phase: 'received', receipt,
++          text: '', request: null })
++      } catch {
++        if (state.request === request) publish({ ...state, phase: 'uncertain' })
++      } finally {
++        clearTimeout(timer)
++      }
++    },
++  }
++}
++
++export type ReportSubmission = ReturnType<typeof createReportSubmission>
++export const reportSubmission = createReportSubmission()
+--- /dev/null
++++ b/web/src/ReportPage.test.tsx
+@@ -0,0 +1,316 @@
++import { afterEach, expect, it, vi } from 'vitest'
++import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
++import { ReportPage } from './ReportPage'
++import { createReportSubmission } from './reportSubmission'
++
++afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers() })
++const firstId = '00000000-0000-4000-8000-000000000101'
++const nextId = '00000000-0000-4000-8000-000000000102'
++const receiptId = '00000000-0000-4000-8000-000000000201'
++const cardId = '00000000-0000-4000-8000-000000000301'
++const reportId = '00000000-0000-4000-8000-000000000401'
++const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
++  status, headers: { 'Content-Type': 'application/json' },
++})
++function receipt(state = 'pending', changes: Record<string, unknown> = {}) {
++  return { receipt_id: receiptId, receipt_generation: 'r3-intake-receipt/v1',
++    admission_state: state, disposition: state === 'admitted' ? 'admitted' : 'queued',
++    card_id: state === 'admitted' ? cardId : null,
++    report_id: state === 'admitted' ? reportId : null,
++    emergency_redirect: false, ...changes }
++}
++function enter(text = 'Fictional accessible entrance report.') {
++  fireEvent.change(screen.getByLabelText('What is happening, and where?'), { target: { value: text } })
++}
++
++it('retains one in-flight request through remount and prevents double submission', async () => {
++  let finish!: (response: Response) => void
++  const transport = vi.fn<typeof fetch>().mockImplementation(() => new Promise((resolve) => { finish = resolve }))
++  const ids = vi.fn(() => firstId)
++  const submission = createReportSubmission(transport, ids)
++  const initial = render(<ReportPage submission={submission} />)
++  enter()
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  void submission.send()
++  expect(transport).toHaveBeenCalledTimes(1)
++  initial.unmount()
++  render(<ReportPage submission={submission} />)
++  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sending…' }).disabled).toBe(true)
++  expect(screen.getByLabelText<HTMLTextAreaElement>('What is happening, and where?').value)
++    .toBe('Fictional accessible entrance report.')
++  await act(async () => { finish(json(receipt('pending'))); await Promise.resolve() })
++  await screen.findByText(receiptId)
++  expect(document.activeElement).toBe(screen.getByRole('status'))
++  expect(transport).toHaveBeenCalledTimes(1)
++  expect(ids).toHaveBeenCalledTimes(1)
++  expect(submission.getSnapshot().request).toBeNull()
++  expect(submission.getSnapshot().text).toBe('')
++})
++
++it('retries the exact immutable body after uncertainty and displays durable acceptance separately', async () => {
++  const transport = vi.fn<typeof fetch>()
++    .mockRejectedValueOnce(new TypeError('Fictional lost response'))
++    .mockResolvedValueOnce(json(receipt('unavailable', { request_id: firstId })))
++  const submission = createReportSubmission(transport, () => firstId)
++  render(<ReportPage submission={submission} />)
++  enter()
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  await screen.findByRole('button', { name: 'Try again' })
++  expect(screen.getByRole('status').textContent).toContain('may already have been received')
++  expect(screen.getByRole('status').textContent).not.toContain('Not received')
++  fireEvent.change(screen.getByLabelText('What is happening, and where?'), { target: { value: 'Different report.' } })
++  expect(submission.getSnapshot().text).toBe('Fictional accessible entrance report.')
++  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
++  await screen.findByText(receiptId)
++  expect(transport.mock.calls[0][1]?.body).toBe(transport.mock.calls[1][1]?.body)
++  expect(screen.getByRole('status').textContent).toContain('admission status is unavailable')
++  expect(screen.getByRole('status').textContent).toContain('does not confirm that a person has read')
++  expect(transport.mock.calls.every(([url]) => url === '/api/reports')).toBe(true)
++})
++
++it('requires explicit separate-report intent before issuing another identity after uncertainty', async () => {
++  const ids = vi.fn().mockReturnValueOnce(firstId).mockReturnValueOnce(nextId)
++  const transport = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Fictional network failure'))
++  const submission = createReportSubmission(transport, ids)
++  render(<ReportPage submission={submission} />)
++  enter()
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  await screen.findByRole('button', { name: 'Try again' })
++  expect(ids).toHaveBeenCalledTimes(1)
++  fireEvent.click(screen.getByRole('button', { name: 'Start a separate report' }))
++  expect(screen.getByText(/An earlier submission remains unconfirmed/)).toBeTruthy()
++  expect(ids).toHaveBeenCalledTimes(1)
++  enter('A separate fictional report.')
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  await screen.findByRole('button', { name: 'Try again' })
++  expect(transport).toHaveBeenCalledTimes(2)
++  expect(JSON.parse(String(transport.mock.calls[0][1]?.body)).request_id).toBe(firstId)
++  expect(JSON.parse(String(transport.mock.calls[1][1]?.body)).request_id).toBe(nextId)
++})
++
++it('accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt', async () => {
++  let finish!: (response: Response) => void
++  const transport = vi.fn<typeof fetch>().mockImplementation(() => new Promise((resolve) => { finish = resolve }))
++  const submission = createReportSubmission(transport, () => firstId)
++  render(<ReportPage submission={submission} />)
++  fireEvent.click(screen.getByRole('checkbox'))
++  expect(screen.getByRole('heading', { name: 'If someone may be in danger, call 911 now' })).toBeTruthy()
++  expect(transport).not.toHaveBeenCalled()
++  expect(screen.getByLabelText<HTMLTextAreaElement>('What is happening, and where?').required).toBe(false)
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  expect(JSON.parse(String(transport.mock.calls[0][1]?.body))).toEqual({
++    request_id: firstId, reporter_ref: 'member-demo@example.edu', content_text: '',
++    affirmative_emergency_request: true,
++  })
++  expect(screen.getByRole('heading', { name: 'If someone may be in danger, call 911 now' })).toBeTruthy()
++  await act(async () => { finish(json(receipt('overflowed', { emergency_redirect: true }))); await Promise.resolve() })
++  await screen.findByText(receiptId)
++  expect(screen.getByRole('status').textContent).toContain('saved and waiting for admission')
++  expect(transport).toHaveBeenCalledTimes(1) // No legacy render/contact callback.
++})
++
++it('does not infer acceptance from malformed, mismatched or legacy success responses', async () => {
++  const bad = [
++    {}, receipt('pending', { receipt_id: 'not-an-id' }),
++    receipt('pending', { request_id: nextId }),
++    receipt('pending', { receipt_generation: 'legacy' }),
++    receipt('admitted', { card_id: null }),
++    receipt('pending', { card_id: cardId }),
++    receipt('pending', { emergency_redirect: 'true' }),
++  ]
++  for (const response of bad) {
++    const transport = vi.fn<typeof fetch>().mockResolvedValue(json(response))
++    const submission = createReportSubmission(transport, () => firstId)
++    submission.edit('Fictional receipt validation report.', false)
++    await submission.send()
++    expect(submission.getSnapshot().phase).toBe('uncertain')
++    expect(submission.getSnapshot().receipt).toBeNull()
++    expect(submission.getSnapshot().request?.request_id).toBe(firstId)
++  }
++})
++
++it('keeps server failure details out of the reporter surface and retains retry identity', async () => {
++  const transport = vi.fn<typeof fetch>().mockResolvedValue(json({ detail: 'FICTIONAL_INTERNAL_ERROR' }, 500))
++  const submission = createReportSubmission(transport, () => firstId)
++  render(<ReportPage submission={submission} />)
++  enter()
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  await screen.findByRole('button', { name: 'Try again' })
++  expect(document.body.textContent).not.toContain('FICTIONAL_INTERNAL_ERROR')
++  expect(submission.getSnapshot().request?.request_id).toBe(firstId)
++})
++
++it('has no browser persistence and makes the reload limit explicit', async () => {
++  const local = vi.spyOn(Storage.prototype, 'setItem')
++  const transport = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Fictional lost response'))
++  const submission = createReportSubmission(transport, () => firstId)
++  render(<ReportPage submission={submission} />)
++  enter()
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  await screen.findByRole('button', { name: 'Try again' })
++  expect(screen.getByText(/Reloading or closing it loses/)).toBeTruthy()
++  expect(local).not.toHaveBeenCalled()
++  const cold = createReportSubmission(transport, () => nextId)
++  expect(cold.getSnapshot().text).toBe('')
++  expect(cold.getSnapshot().request).toBeNull()
++})
++
++it('separates a local preparation failure from an attempted submission', async () => {
++  const transport = vi.fn<typeof fetch>()
++  const ids = vi.fn().mockImplementationOnce(() => { throw new Error('Fictional unavailable crypto') })
++    .mockReturnValueOnce(firstId)
++  transport.mockResolvedValue(json(receipt('admitted')))
++  const submission = createReportSubmission(transport, ids)
++  render(<ReportPage submission={submission} />)
++  enter()
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  await screen.findByText(/No request was sent/)
++  expect(transport).not.toHaveBeenCalled()
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  await screen.findByText(receiptId)
++  expect(screen.getByRole('status').textContent).toContain('admitted for processing')
++  expect(screen.getByRole('status').textContent).not.toContain('named person owns')
++})
++
++it('refuses an empty ordinary submission and allows a distinct new report after a receipt', async () => {
++  const transport = vi.fn<typeof fetch>().mockResolvedValue(json(receipt()))
++  const ids = vi.fn().mockReturnValueOnce(firstId).mockReturnValueOnce(nextId)
++  const submission = createReportSubmission(transport, ids)
++  render(<ReportPage submission={submission} />)
++  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send report' }).disabled).toBe(true)
++  await submission.send()
++  expect(transport).not.toHaveBeenCalled()
++  enter()
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  await screen.findByText(receiptId)
++  fireEvent.click(screen.getByRole('button', { name: 'Start another report' }))
++  enter('The next fictional report.')
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  await waitFor(() => expect(transport).toHaveBeenCalledTimes(2))
++  expect(JSON.parse(String(transport.mock.calls[1][1]?.body)).request_id).toBe(nextId)
++  expect(screen.queryByText(/earlier submission remains unconfirmed/)).toBeNull()
++})
++
++it('requires a primitive admission-state string before releasing retry information', async () => {
++  for (const value of [['pending'], ['admitted'], [['unavailable']]]) {
++    const transport = vi.fn<typeof fetch>().mockResolvedValue(json(receipt('pending', { admission_state: value })))
++    const submission = createReportSubmission(transport, () => firstId)
++    submission.edit('Fictional malformed-state receipt.', false)
++    await submission.send()
++    expect(submission.getSnapshot().phase).toBe('uncertain')
++    expect(submission.getSnapshot().request?.request_id).toBe(firstId)
++    expect(submission.getSnapshot().text).toBe('Fictional malformed-state receipt.')
++    expect(submission.getSnapshot().receipt).toBeNull()
++  }
++})
++
++it('moves focus to the new report field after a received report is left deliberately', async () => {
++  const submission = createReportSubmission(vi.fn<typeof fetch>().mockResolvedValue(json(receipt())), () => firstId)
++  submission.edit('Fictional completed receipt.', false)
++  await submission.send()
++  render(<ReportPage submission={submission} />)
++  const button = screen.getByRole('button', { name: 'Start another report' })
++  button.focus()
++  fireEvent.click(button)
++  expect(document.activeElement).toBe(screen.getByLabelText('What is happening, and where?'))
++})
++
++it('moves focus to the new report field after uncertainty is explicitly left behind', async () => {
++  const submission = createReportSubmission(vi.fn<typeof fetch>().mockRejectedValue(new Error('Fictional lost response')), () => firstId)
++  submission.edit('Fictional uncertain receipt.', false)
++  await submission.send()
++  render(<ReportPage submission={submission} />)
++  const button = screen.getByRole('button', { name: 'Start a separate report' })
++  button.focus()
++  fireEvent.click(button)
++  expect(document.activeElement).toBe(screen.getByLabelText('What is happening, and where?'))
++  expect(screen.getByText(/An earlier submission remains unconfirmed/)).toBeTruthy()
++})
++
++it('keeps focus on the status while a focused retry is pending', async () => {
++  let finish!: (response: Response) => void
++  const transport = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error('Fictional lost response'))
++    .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
++  const submission = createReportSubmission(transport, () => firstId)
++  submission.edit('Fictional retry focus.', false)
++  await submission.send()
++  render(<ReportPage submission={submission} />)
++  const button = screen.getByRole('button', { name: 'Try again' })
++  button.focus()
++  fireEvent.click(button)
++  try {
++    expect(document.activeElement).toBe(screen.getByRole('status'))
++    expect(screen.getByRole('status').textContent).toContain('Waiting for confirmation')
++  } finally {
++    await act(async () => { finish(json(receipt())); await Promise.resolve() })
++  }
++})
++
++it('does not steal focus from another control when a pending receipt completes', async () => {
++  let finish!: (response: Response) => void
++  const transport = vi.fn<typeof fetch>().mockImplementation(() => new Promise((resolve) => { finish = resolve }))
++  const submission = createReportSubmission(transport, () => firstId)
++  render(<><button>Unrelated navigation</button><ReportPage submission={submission} /></>)
++  enter()
++  fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
++  const navigation = screen.getByRole('button', { name: 'Unrelated navigation' })
++  navigation.focus()
++  await act(async () => { finish(json(receipt())); await Promise.resolve() })
++  await screen.findByText(receiptId)
++  expect(document.activeElement).toBe(navigation)
++})
++
++it('bounds a missing response without losing the request and ignores a late older attempt', async () => {
++  vi.useFakeTimers()
++  const finishes: ((response: Response) => void)[] = []
++  const transport = vi.fn<typeof fetch>().mockImplementation(() => new Promise((resolve) => { finishes.push(resolve) }))
++  const ids = vi.fn(() => firstId)
++  const submission = createReportSubmission(transport, ids)
++  submission.edit('Fictional stalled response.', false)
++  const first = submission.send()
++  expect(submission.getSnapshot().phase).toBe('sending')
++  await vi.advanceTimersByTimeAsync(30000)
++  expect(submission.getSnapshot().phase).toBe('uncertain')
++  await first
++  expect(submission.getSnapshot().request?.request_id).toBe(firstId)
++  expect(submission.getSnapshot().text).toBe('Fictional stalled response.')
++  expect(transport.mock.calls[0][1]?.signal?.aborted).toBe(true)
++  const retry = submission.send()
++  expect(transport.mock.calls[1][1]?.body).toBe(transport.mock.calls[0][1]?.body)
++  expect(transport.mock.calls[1][1]?.signal?.aborted).toBe(false)
++  finishes[0](json(receipt('admitted')))
++  await Promise.resolve()
++  await Promise.resolve()
++  expect(submission.getSnapshot().phase).toBe('sending')
++  expect(submission.getSnapshot().receipt).toBeNull()
++  finishes[1](json(receipt('pending')))
++  await retry
++  expect(submission.getSnapshot().receipt?.admission_state).toBe('pending')
++  expect(ids).toHaveBeenCalledTimes(1)
++  expect(vi.getTimerCount()).toBe(0)
++})
++
++it('bounds stalled response parsing and clears the timer after successful receipt', async () => {
++  vi.useFakeTimers()
++  let finishBody!: (value: unknown) => void
++  const stalled = { ok: true, json: () => new Promise((resolve) => { finishBody = resolve }) } as Response
++  const transport = vi.fn<typeof fetch>().mockResolvedValueOnce(stalled)
++    .mockResolvedValueOnce(json(receipt('overflowed')))
++  const submission = createReportSubmission(transport, () => firstId)
++  submission.edit('Fictional stalled receipt body.', false)
++  const first = submission.send()
++  await Promise.resolve()
++  await vi.advanceTimersByTimeAsync(30000)
++  expect(submission.getSnapshot().phase).toBe('uncertain')
++  await first
++  expect(submission.getSnapshot().request?.request_id).toBe(firstId)
++  await submission.send()
++  expect(submission.getSnapshot().receipt?.admission_state).toBe('overflowed')
++  expect(vi.getTimerCount()).toBe(0)
++  finishBody(receipt('admitted'))
++  await Promise.resolve()
++  await Promise.resolve()
++  expect(submission.getSnapshot().receipt?.admission_state).toBe('overflowed')
++  await vi.advanceTimersByTimeAsync(60000)
++  expect(submission.getSnapshot().phase).toBe('received')
++})

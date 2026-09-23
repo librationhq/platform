@@ -1,0 +1,53 @@
+{
+  "reviewer": "/root/member_record_client_review_two",
+  "verdict": "APPROVED for bounded CSS source suitability; native qualification pending",
+  "instrument": "Read full CSS, README, diff and STYLE-INPUTS; Python pathlib/hashlib/json/difflib static comparison; no runtime/test execution",
+  "files": {
+    "exchange/member-record-selection-style-2026-09-15/README.md": "c7552273bfbe5f69d9c4ebc4b6bb77b980c5d9f07966b626561161e190a856d0",
+    "exchange/member-record-selection-style-2026-09-15/STYLE-INPUTS.json": "87ee50dfb23e9d1112f3bdebe8b6fe4221bf414f7791ca86f887349316f0e171",
+    "exchange/member-record-selection-style-2026-09-15/tokens.diff": "1b51de95e8fca8aae7caaa2a90af356f053247fc0af70370fe09c849902f9109",
+    "exchange/member-record-selection-style-2026-09-15/tokens.css": "fbc373833ffc1b7400173af3cd82cd9ba6b7bf2ddded01248bf2c961bcd4ce1e"
+  },
+  "referenced_inputs": {
+    "original_tokens": {
+      "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/tokens.css",
+      "sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
+      "actual_sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
+      "matches": true
+    },
+    "selected_body": {
+      "path": "exchange/member-own-record-foundation-2026-09-15/ui/presentation/candidate01/inputs/src/MemberRecordBody.tsx",
+      "sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+      "actual_sha256": "9e4e3b0af7f80ad58e8af28575935771a7702e52794d3ed910c8c6dc76d05ad5",
+      "matches": true
+    },
+    "selected_host": {
+      "path": "exchange/member-record-host-preparation-2026-09-15/candidate05/inputs/web/src/MemberRecordRoute.tsx",
+      "sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401",
+      "actual_sha256": "d8b1614a49c9e7baedcaa28264c91e4d8539dd73a112927914d7e4aa3007d401",
+      "matches": true
+    }
+  },
+  "checks": {
+    "exact_original_prefix": true,
+    "diff_exact": true,
+    "selectors_match": "MemberRecordRoute line62 main.member-record surrounds MemberRecordBody; body lines72-74 group and direct aria-pressed buttons match appended selectors.",
+    "focus": "Original button:focus-visible outline remains 2px solid accent with 2px offset; new declarations do not set outline/order/display on the buttons.",
+    "non_color_selection": "Selected button adds underline, thickness0.15em, offset0.25em; color is not the only authored cue.",
+    "layout": "Group flex wrap and0.5rem gap; both button states keep same1px border width."
+  },
+  "limits": [
+    "No native/computed-style/contrast/forced-colors/assistive-technology qualification.",
+    "English accessible-name selector coupling is documented; coordinated rename required.",
+    "No state/copy/backend review reopened; no peer review read."
+  ],
+  "executions": {
+    "tests": 0,
+    "runtime": 0,
+    "browser": 0,
+    "api": 0,
+    "database": 0,
+    "containers": 0
+  },
+  "stop": "Frozen report; no child or service created."
+}

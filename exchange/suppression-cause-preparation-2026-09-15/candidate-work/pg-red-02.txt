@@ -1,0 +1,42 @@
+Image already local: sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
+Python: 3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)] worker4291 localhost9792; 1GiB,2CPU,256pids; no pull
+Reader: /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/baseline/packages/spine/console/notice_read.py sha256 59284c802db19957308a3c55dcd318fbb5605a23b3b2614b7ce46324f7b01825
+Selected methods: 2 baseline: True compatibility: False
+/private/tmp/libration-r6-py312-olh27u7l/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_legacy_detail_and_preference_do_not_invent_a_cause (packages.spine.tests.test_suppression_causes.CauseProjection.test_legacy_detail_and_preference_do_not_invent_a_cause) ... FAIL
+test_real_resolve_expire_and_sibling_cancel_are_not_stop (packages.spine.tests.test_suppression_causes.CauseProjection.test_real_resolve_expire_and_sibling_cancel_are_not_stop) ... FAIL
+
+======================================================================
+FAIL: test_legacy_detail_and_preference_do_not_invent_a_cause (packages.spine.tests.test_suppression_causes.CauseProjection.test_legacy_detail_and_preference_do_not_invent_a_cause)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/files/packages/spine/tests/test_suppression_causes.py", line 75, in test_legacy_detail_and_preference_do_not_invent_a_cause
+    self.assertEqual(self._causes(card),{'unavailable':1})
+                     ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/files/packages/spine/tests/test_suppression_causes.py", line 67, in _causes
+    return {c.cause:c.count for n in self._read(card).notices for d in n.deliveries
+                                     ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/files/packages/spine/tests/test_suppression_causes.py", line 61, in _read
+    self.assertIn('suppression_causes',data,'No causal projection was returned')
+AssertionError: 'suppression_causes' not found in {'channel': 'sms', 'state': 'endpoint_suppressed', 'count': 1, 'honesty': 'did_not_go', 'claims_read': False} : No causal projection was returned
+
+======================================================================
+FAIL: test_real_resolve_expire_and_sibling_cancel_are_not_stop (packages.spine.tests.test_suppression_causes.CauseProjection.test_real_resolve_expire_and_sibling_cancel_are_not_stop)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/files/packages/spine/tests/test_suppression_causes.py", line 175, in test_real_resolve_expire_and_sibling_cancel_are_not_stop
+    self.assertEqual(self._causes(card),{cause:1})
+                     ^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/files/packages/spine/tests/test_suppression_causes.py", line 67, in _causes
+    return {c.cause:c.count for n in self._read(card).notices for d in n.deliveries
+                                     ^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/suppression-cause-preparation-2026-09-15/candidate-work/files/packages/spine/tests/test_suppression_causes.py", line 61, in _read
+    self.assertIn('suppression_causes',data,'No causal projection was returned')
+AssertionError: 'suppression_causes' not found in {'channel': 'sms', 'state': 'endpoint_suppressed', 'count': 1, 'honesty': 'did_not_go', 'claims_read': False} : No causal projection was returned
+
+----------------------------------------------------------------------
+Ran 2 tests in 16.316s
+
+FAILED (failures=2)
+Assigned worker absent after label-checked container+volume cleanup.

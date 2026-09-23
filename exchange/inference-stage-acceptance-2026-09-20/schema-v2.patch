@@ -1,0 +1,74 @@
+--- exchange/inference-stage-acceptance-2026-09-20/candidate01/schema.sql
++++ exchange/inference-stage-acceptance-2026-09-20/candidate02/schema.sql
+@@ -162,7 +162,7 @@
+ 
+ CREATE FUNCTION spine.check_fictional_result_sources(a spine.inference_attempts) RETURNS void
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,spine AS $$
+-DECLARE b jsonb; reports uuid[]; cards uuid[]; receipts uuid[]; deks uuid[]; item jsonb;
++DECLARE b jsonb; source_report_ids uuid[]; source_card_ids uuid[]; source_receipt_ids uuid[]; source_dek_ids uuid[]; item jsonb;
+         r record; v spine.case_security_source_versions;
+         source_kind_name text; source_identity uuid; old_revision bigint;
+ BEGIN
+@@ -170,19 +170,19 @@
+     -- bytes are returned; report edits and comparison availability are not bans.
+     SELECT basis INTO b FROM spine.understanding_passes
+       WHERE tenant_id=a.tenant_id AND card_id=a.card_id AND pass_id=a.pass_id;
+-    SELECT array_agg((value->>0)::uuid) INTO reports FROM jsonb_array_elements(b->'reports');
+-    SELECT array_agg((value->>0)::uuid) INTO receipts FROM jsonb_array_elements(b->'receipts');
+-    IF coalesce(cardinality(reports),0) NOT BETWEEN 1 AND 512 THEN
++    SELECT array_agg((value->>0)::uuid) INTO source_report_ids FROM jsonb_array_elements(b->'reports');
++    SELECT array_agg((value->>0)::uuid) INTO source_receipt_ids FROM jsonb_array_elements(b->'receipts');
++    IF coalesce(cardinality(source_report_ids),0) NOT BETWEEN 1 AND 512 THEN
+         RAISE EXCEPTION 'Result source inventory unavailable'; END IF;
+     IF (SELECT count(*) FROM spine.report_card_ancestry
+-        WHERE tenant_id=a.tenant_id AND report_id=ANY(reports))>4096 THEN
++        WHERE tenant_id=a.tenant_id AND report_id=ANY(source_report_ids))>4096 THEN
+         RAISE EXCEPTION 'Result ancestry inventory unavailable'; END IF;
+-    SELECT array_agg(DISTINCT card) INTO cards FROM (
++    SELECT array_agg(DISTINCT card) INTO source_card_ids FROM (
+       SELECT (value#>>'{}')::uuid AS card FROM jsonb_array_elements(b->'cards')
+-      UNION SELECT card_id FROM spine.report_card_ancestry WHERE tenant_id=a.tenant_id AND report_id=ANY(reports)
+-      UNION SELECT card_id FROM spine.reports WHERE tenant_id=a.tenant_id AND report_id=ANY(reports)
++      UNION SELECT card_id FROM spine.report_card_ancestry WHERE tenant_id=a.tenant_id AND report_id=ANY(source_report_ids)
++      UNION SELECT card_id FROM spine.reports WHERE tenant_id=a.tenant_id AND report_id=ANY(source_report_ids)
+     ) all_cards;
+-    IF cardinality(cards)>512 OR EXISTS(SELECT 1 FROM unnest(cards) c
++    IF cardinality(source_card_ids)>512 OR EXISTS(SELECT 1 FROM unnest(source_card_ids) c
+       WHERE NOT EXISTS(SELECT 1 FROM spine.cards WHERE tenant_id=a.tenant_id AND card_id=c)) THEN
+         RAISE EXCEPTION 'Result ancestor inventory unavailable'; END IF;
+     FOR item IN SELECT value FROM jsonb_array_elements(b->'reports') LOOP
+@@ -201,11 +201,11 @@
+        WHERE NOT EXISTS(SELECT 1 FROM spine.intake_receipts WHERE tenant_id=a.tenant_id
+            AND receipt_id=(entry->>0)::uuid AND report_id=(entry->>1)::uuid AND original_card_id=(entry->>2)::uuid)) THEN
+         RAISE EXCEPTION 'Result source relationship unavailable'; END IF;
+-    SELECT array_agg(dek_id) INTO deks FROM spine.dek_registry WHERE tenant_id=a.tenant_id
+-        AND (card_id=ANY(cards) OR dek_id IN (SELECT (value->>0)::uuid FROM jsonb_array_elements(b->'deks')));
+-    IF coalesce(cardinality(deks),0)=0 OR cardinality(reports)+cardinality(cards)
+-         +coalesce(cardinality(receipts),0)+cardinality(deks)>512
+-       OR EXISTS(SELECT 1 FROM unnest(cards) c WHERE NOT EXISTS(SELECT 1 FROM spine.dek_registry
++    SELECT array_agg(dek_id) INTO source_dek_ids FROM spine.dek_registry WHERE tenant_id=a.tenant_id
++        AND (card_id=ANY(source_card_ids) OR dek_id IN (SELECT (value->>0)::uuid FROM jsonb_array_elements(b->'deks')));
++    IF coalesce(cardinality(source_dek_ids),0)=0 OR cardinality(source_report_ids)+cardinality(source_card_ids)
++         +coalesce(cardinality(source_receipt_ids),0)+cardinality(source_dek_ids)>512
++       OR EXISTS(SELECT 1 FROM unnest(source_card_ids) c WHERE NOT EXISTS(SELECT 1 FROM spine.dek_registry
+                   WHERE tenant_id=a.tenant_id AND card_id=c)) THEN
+         RAISE EXCEPTION 'Result protection inventory unavailable'; END IF;
+     FOR item IN SELECT value FROM jsonb_array_elements(b->'deks') LOOP
+@@ -214,13 +214,13 @@
+             RAISE EXCEPTION 'Result captured protection unavailable'; END IF;
+     END LOOP;
+     -- Projection, not SELECT *: wrapped key material never enters this function.
+-    IF EXISTS(SELECT 1 FROM spine.dek_registry WHERE tenant_id=a.tenant_id AND dek_id=ANY(deks)
+-              AND (card_id IS NULL OR NOT(card_id=ANY(cards)) OR shredded_at IS NOT NULL
++    IF EXISTS(SELECT 1 FROM spine.dek_registry WHERE tenant_id=a.tenant_id AND dek_id=ANY(source_dek_ids)
++              AND (card_id IS NULL OR NOT(card_id=ANY(source_card_ids)) OR shredded_at IS NOT NULL
+                    OR hold_scoped_rewrap IS DISTINCT FROM false OR (octet_length(wrapped_dek)>0) IS NOT TRUE)) THEN
+         RAISE EXCEPTION 'Result protection unavailable'; END IF;
+     FOR source_kind_name,source_identity IN
+-        SELECT 'report',unnest(reports) UNION ALL SELECT 'receipt',unnest(receipts)
+-        UNION ALL SELECT 'card',unnest(cards) UNION ALL SELECT 'dek',unnest(deks)
++        SELECT 'report',unnest(source_report_ids) UNION ALL SELECT 'receipt',unnest(source_receipt_ids)
++        UNION ALL SELECT 'card',unnest(source_card_ids) UNION ALL SELECT 'dek',unnest(source_dek_ids)
+     LOOP
+         SELECT * INTO v FROM spine.case_security_source_versions WHERE tenant_id=a.tenant_id
+             AND source_kind=source_kind_name AND source_id=source_identity;

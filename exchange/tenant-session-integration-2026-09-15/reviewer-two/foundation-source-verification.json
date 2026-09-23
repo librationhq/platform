@@ -1,0 +1,20 @@
+{
+  "manifest_sha256": "d919d80eac08d8a3be8fb983b180b18cd35abac4079f9a1ffb4675b67976a2ec",
+  "helper_sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+  "patch_sha256": "0e2af7fd482e815cb194f2c84dc727ddc4010030fc4753e90e63750c9c5de790",
+  "complete_original_prefix_preserved": true,
+  "original_functions_unchanged": [
+    "_canonical",
+    "assert_session_tenant",
+    "session_tenant"
+  ],
+  "compiles": true,
+  "reconstruction": {
+    "exit": 0,
+    "stdout": "patching file 'packages/spine/tenancy.py'\n",
+    "stderr": "",
+    "zero_fuzz_offset": true
+  },
+  "finite_evidence_bindings": 11,
+  "scope": "Single helper only; source and custody verification, not maker29method execution or ordinary gate integration"
+}

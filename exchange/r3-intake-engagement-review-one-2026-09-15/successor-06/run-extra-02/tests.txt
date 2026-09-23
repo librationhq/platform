@@ -1,0 +1,6 @@
+test_savepoint_identity_fence_and_later_cleanup (independent_probe.TransferTransaction.test_savepoint_identity_fence_and_later_cleanup) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 16.169s
+
+OK

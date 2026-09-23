@@ -1,0 +1,5 @@
+2026-09-15 initial storage launch, before any fixture was created.
+Command: /private/tmp/libration-r6-py312-olh27u7l/bin/python exchange/correction-issuance-workflow-2026-09-15/run.py --record=storage-01
+Exit 1 at run.py:77, assert not present().
+subprocess.CalledProcessError: Command ['docker', 'ps', '-a', '--format', '{{.Names}}'] returned non-zero exit status 1.
+The failed launch record directory storage-01/ is preserved. No database tests ran in this attempt.

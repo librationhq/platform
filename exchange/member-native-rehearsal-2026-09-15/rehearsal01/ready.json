@@ -1,0 +1,23 @@
+{
+  "run_id": "682cf5b0-3767-4299-9c25-599ea9eb1597",
+  "url": "http://127.0.0.1:50903/",
+  "window_seconds": 480,
+  "ready_unix": 1789481653.1920881,
+  "stop_file": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-native-rehearsal-2026-09-15/rehearsal01/STOP",
+  "fictional_fixture": {
+    "tenant": "4d98bc40-11a1-4027-8159-675e2eb5fcfc",
+    "password": "fictional-member-password",
+    "members": {
+      "alpha": {
+        "handle": "fictional-alpha",
+        "id": "8fa39c89-9554-419c-a9ac-ca8ce5642e50"
+      },
+      "beta": {
+        "handle": "fictional-beta",
+        "id": "9e67fe71-d559-4029-a770-6afc93964e55"
+      }
+    }
+  },
+  "start": "Unverified reporting in an isolated native browser context",
+  "limits": "No TLS/cookie override, external calls, real data or AT qualification; inspect unchanged native behavior"
+}

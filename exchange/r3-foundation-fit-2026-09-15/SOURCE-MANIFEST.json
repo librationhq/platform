@@ -1,0 +1,284 @@
+{
+  "date": "2026-09-15",
+  "scope": "T0 off-cliff read-only engineering preparation. Not independent approval of earlier maker work. No execution, service, Git, scanner, oracle, protected or parked input. Only this output directory written.",
+  "source_selection": "Relevant exact entries only; no claim to re-review or qualify complete parent compositions. Historical migration names remain historical.",
+  "inputs": [
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v3/source-manifest.json",
+      "sha256": "4c62b0fac6e27eee12d45df001ebad252f1747e2f317035e57323908583ef678",
+      "bytes": 44277,
+      "basis": "finite parent-authorized source map",
+      "inspection": "metadata and relevant entries"
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/source-manifest.json",
+      "sha256": "8e6f7e69a91a5be3f720592b45b4979b5af743831a69e01ad69a53419f909b57",
+      "bytes": 42590,
+      "basis": "finite parent-authorized source map",
+      "inspection": "metadata and relevant entries"
+    },
+    {
+      "path": "exchange/console-tenant-units-integration-2026-09-15/source-manifest-with-intake.json",
+      "sha256": "ca21085de354d154725cf163a1d5ee686186cb477e07b406578fc26cf838a028",
+      "bytes": 24072,
+      "basis": "finite parent-authorized source map",
+      "inspection": "metadata and relevant entries"
+    },
+    {
+      "path": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/source-manifest.json",
+      "sha256": "1de9a6f99dadc9490f310e51b285aec70b6e4defb4dd7db2ef18edc8f6a8d1e3",
+      "bytes": 7290,
+      "basis": "finite parent-authorized source map",
+      "inspection": "metadata and relevant entries"
+    },
+    {
+      "path": "exchange/handoff-build-readiness-2026-09-15/SOURCE-MANIFEST.json",
+      "sha256": "d331b5ff3b269b53cb53b834de2f6d07298dd5581e1e1328ef83dc8b7d964392",
+      "bytes": 9500,
+      "basis": "finite parent-authorized source map",
+      "inspection": "metadata and relevant entries"
+    },
+    {
+      "path": "exchange/handoff-build-readiness-2026-09-15/READINESS.md",
+      "sha256": "45a53896c4430c73ea58b0bdc1b1d2887854c35bb7391470f8328a7c19ae1c3c",
+      "bytes": 14978,
+      "basis": null,
+      "inspection": "full document"
+    },
+    {
+      "path": "exchange/handoff-event-preparation-2026-09-14/HANDOFF-CONTRACT-CANDIDATE.md",
+      "sha256": "9990b0dae7fb47870c10faa6a7cf528e66f2f87585fdf4734129a64f117311ed",
+      "bytes": 29371,
+      "basis": null,
+      "inspection": "full document"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "bytes": 12683,
+      "basis": {
+        "manifest": "exchange/report-origin-access-foundation-2026-09-15/v3/source-manifest.json",
+        "target": "db/migrations/0131_report_origins_do_not_move.sql"
+      },
+      "inspection": "full SQL"
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/db/migrations/0128_fold_outcomes_keep_their_actual_source.sql",
+      "sha256": "87f6fbd6dd29d14d6669a1462428f657d09cc8f549d4e27385ec4c517fe8c517",
+      "bytes": 10074,
+      "basis": {
+        "manifest": "exchange/r3-receipt-engagement-2026-09-15/v2/source-manifest.json",
+        "target": "db/migrations/0128_fold_outcomes_keep_their_actual_source.sql"
+      },
+      "inspection": "source identity, association, lifecycle and guards"
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold.py",
+      "sha256": "5fb4da854c874d358a07299a61e9d512944b1479f625bf430344196b2693f8c7",
+      "bytes": 32297,
+      "basis": {
+        "manifest": "exchange/r3-receipt-engagement-2026-09-15/v2/source-manifest.json",
+        "target": "packages/spine/store/fold.py"
+      },
+      "inspection": "source selection, successful fold and quarantine paths"
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/files/packages/spine/store/fold_receipts.py",
+      "sha256": "a8306f89d67871def406672b6fb70018a2ddfdb8f988c4e5eeb17d7e676093a3",
+      "bytes": 4640,
+      "basis": {
+        "manifest": "exchange/r3-receipt-engagement-2026-09-15/v2/source-manifest.json",
+        "target": "packages/spine/store/fold_receipts.py"
+      },
+      "inspection": "full module"
+    },
+    {
+      "path": "exchange/console-tenant-units-integration-2026-09-15/files/packages/spine/api/console_api.py",
+      "sha256": "001af6a296ab19021011b083487a1b7211342219814702810e743126f698e830",
+      "bytes": 146689,
+      "basis": {
+        "manifest": "exchange/console-tenant-units-integration-2026-09-15/source-manifest-with-intake.json",
+        "target": "packages/spine/api/console_api.py"
+      },
+      "inspection": "tenant-unit action routes and unchanged handoff route"
+    },
+    {
+      "path": "exchange/overflow-error-classification-2026-09-15/files/packages/spine/intake/damper.py",
+      "sha256": "f33ae4339dd5a960e47981c1a0344b21350aa4515025c42828e71ed3827ac039",
+      "bytes": 79013,
+      "basis": {
+        "manifest": "exchange/console-tenant-units-integration-2026-09-15/source-manifest-with-intake.json",
+        "target": "packages/spine/intake/damper.py"
+      },
+      "inspection": "validation, submit, drain, quarantine/re-admission seams"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/terminal_holds.py",
+      "sha256": "f2f9c8b2afce08f984c1525cf26a880169f85fdbfaa9b0d35f3582601d7945df",
+      "bytes": 1591,
+      "basis": {
+        "manifest": "exchange/console-tenant-units-integration-2026-09-15/source-manifest-with-intake.json",
+        "target": "packages/spine/terminal_holds.py"
+      },
+      "inspection": "full module"
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/route/apply.py",
+      "sha256": "e6f1e2d9ad3b8c63d9bf1e5401399b1dfa5283e74cd01e66da8d6b2272d92ac5",
+      "bytes": 16050,
+      "basis": {
+        "manifest": "exchange/console-tenant-units-integration-2026-09-15/source-manifest-with-intake.json",
+        "target": "packages/spine/route/apply.py"
+      },
+      "inspection": "actual-state loader, supported effects and transaction gate"
+    },
+    {
+      "path": "packages/spine/intake/intake.py",
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+      "bytes": 9666,
+      "basis": {
+        "manifest": "exchange/handoff-build-readiness-2026-09-15/SOURCE-MANIFEST.json",
+        "target": "packages/spine/intake/intake.py"
+      },
+      "inspection": "targeted source ranges; whole-file hash"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "sha256": "4a2b33e6776983313b2d40f22249a434fd1833192ede4e3ff99fb6f1023c4e5e",
+      "bytes": 70445,
+      "basis": {
+        "manifest": "exchange/handoff-build-readiness-2026-09-15/SOURCE-MANIFEST.json",
+        "target": "packages/spine/api/app.py"
+      },
+      "inspection": "targeted source ranges; whole-file hash"
+    },
+    {
+      "path": "packages/spine/understand/runs.py",
+      "sha256": "db6ee5b2522cb9da7f0a6859192837b70a67a7be0f6320faed100fbc1d22db0d",
+      "bytes": 23816,
+      "basis": {
+        "manifest": "exchange/handoff-build-readiness-2026-09-15/SOURCE-MANIFEST.json",
+        "target": "packages/spine/understand/runs.py"
+      },
+      "inspection": "targeted source ranges; whole-file hash"
+    },
+    {
+      "path": "packages/spine/understand/pipeline.py",
+      "sha256": "5737d224f79f50f9bf5ddafca119b462bef1f2b4d83d0616b4607ab21e3533e4",
+      "bytes": 114598,
+      "basis": {
+        "manifest": "exchange/handoff-build-readiness-2026-09-15/SOURCE-MANIFEST.json",
+        "target": "packages/spine/understand/pipeline.py"
+      },
+      "inspection": "targeted source ranges; whole-file hash"
+    },
+    {
+      "path": "packages/spine/understand/contracts.py",
+      "sha256": "679463cae233fafe3013a8b66f7c5dfb33b545f61d67289d49e3011f8d175839",
+      "bytes": 21827,
+      "basis": {
+        "manifest": "exchange/handoff-build-readiness-2026-09-15/SOURCE-MANIFEST.json",
+        "target": "packages/spine/understand/contracts.py"
+      },
+      "inspection": "targeted source ranges; whole-file hash"
+    },
+    {
+      "path": "packages/spine/understand/prompts.py",
+      "sha256": "de38ef49874c030eaa9e2b06afea13a3e9e30d39bba72d82a106d26f922a2a4e",
+      "bytes": 41007,
+      "basis": {
+        "manifest": "exchange/handoff-build-readiness-2026-09-15/SOURCE-MANIFEST.json",
+        "target": "packages/spine/understand/prompts.py"
+      },
+      "inspection": "targeted source ranges; whole-file hash"
+    },
+    {
+      "path": "packages/spine/worker.py",
+      "sha256": "77f2e680c44b70d0f89690954b5a7640f301292770f84a9d824a1f6518880aef",
+      "bytes": 90435,
+      "basis": {
+        "manifest": "exchange/handoff-build-readiness-2026-09-15/SOURCE-MANIFEST.json",
+        "target": "packages/spine/worker.py"
+      },
+      "inspection": "targeted source ranges; whole-file hash"
+    },
+    {
+      "path": "packages/spine/triage/release.py",
+      "sha256": "aea85327a35d79118207b0bcd373d4ec31936876f48a47e5164668daeeecb7f5",
+      "bytes": 4402,
+      "basis": {
+        "manifest": "exchange/handoff-build-readiness-2026-09-15/SOURCE-MANIFEST.json",
+        "target": "packages/spine/triage/release.py"
+      },
+      "inspection": "targeted source ranges; whole-file hash"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "bytes": 12625,
+      "basis": {
+        "manifest": "exchange/handoff-build-readiness-2026-09-15/SOURCE-MANIFEST.json",
+        "target": "db/migrations/0002_sealed_store.sql"
+      },
+      "inspection": "targeted source ranges; whole-file hash"
+    },
+    {
+      "path": "exchange/correction-staging-receipt-2026-09-15/files/packages/spine/notify/correction.py",
+      "sha256": "af9fbd18203d35927d0fe85e877ac72f6e0211a0b1fc14a4a9f82ef4fdbcd54d",
+      "bytes": 6439,
+      "basis": {
+        "manifest": "exchange/report-origin-access-foundation-2026-09-15/v3/source-manifest.json",
+        "section": "historical_base_files"
+      },
+      "inspection": "StagedCorrection, stage_correction and legacy wrapper"
+    },
+    {
+      "path": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/files/db/migrations/0130_correction_operations_keep_their_input.sql",
+      "sha256": "3ebee6dbf8ef0b689c8e0ab87e2428b5babc2bd106c40830bd08167499f299a9",
+      "bytes": 8498,
+      "basis": {
+        "manifest": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/source-manifest.json",
+        "target": "db/migrations/0130_correction_operations_keep_their_input.sql"
+      },
+      "inspection": "full source"
+    },
+    {
+      "path": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/files/packages/spine/notify/correction_operations.py",
+      "sha256": "e08691ed98b4748ce5f0e96293362cb72c0ba45f849f8a5cdf1601f2019631bd",
+      "bytes": 5172,
+      "basis": {
+        "manifest": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/source-manifest.json",
+        "target": "packages/spine/notify/correction_operations.py"
+      },
+      "inspection": "full source"
+    },
+    {
+      "path": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/README.md",
+      "sha256": "61872c9440df84b2bc362927b2520c2b031aae3cdd7b8e52a28a92d0dae59cd5",
+      "bytes": 7421,
+      "basis": null,
+      "inspection": "full document; evidence/limitations, not a new review"
+    },
+    {
+      "path": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/reviewer-one/independent-review.md",
+      "sha256": "482101b93ecc86dab0a20cc9917e9f6f5fc037812fd182dd5daa79261f771ed2",
+      "bytes": 8647,
+      "basis": null,
+      "inspection": "full document; evidence/limitations, not a new review"
+    },
+    {
+      "path": "exchange/correction-issuance-workflow-2026-09-15/storage-v2/reviewer-two/REPORT.md",
+      "sha256": "da0bf3b688dc547eaff5165a5dc917589f30e021a90c4b47fdd2edeba360b77a",
+      "bytes": 7680,
+      "basis": null,
+      "inspection": "full document; evidence/limitations, not a new review"
+    }
+  ],
+  "checks": {
+    "named_four_map_hashes": "match parent-supplied hashes",
+    "relevant_bound_source_hashes": "all match their named source entries",
+    "source_content": "read-only inspection; range inspection distinguished from full reads",
+    "runtime_tests": "not run",
+    "database_provider_browser_git_oracle": "not used"
+  }
+}

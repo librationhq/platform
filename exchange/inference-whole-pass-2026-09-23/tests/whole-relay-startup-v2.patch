@@ -1,0 +1,62 @@
+--- exchange/inference-whole-pass-2026-09-23/tests/wire_fixture.py
++++ exchange/inference-whole-pass-2026-09-23/tests/wire_fixture_v2.py
+@@ -36,6 +36,7 @@
+         self.terminal_binding = None
+         self.terminal_committed = False
+         self.commits = []
++        self.startups = []  # At most 256 connections, each with at most two negotiation facts.
+         self.selected = None
+         self.hit = threading.Event()
+         self._intervened = False
+@@ -94,12 +95,45 @@
+         statements, total, observed_ids = {}, 0, None
+         try:
+             upstream.connect(('127.0.0.1', DB_PORT))
+-            head = _exact(peer, 4, deadline)
+-            length = struct.unpack('!I', head)[0]
+-            startup = _exact(peer, length - 4, deadline)
+-            if startup[:4] != struct.pack('!I', 196608):
+-                raise ValueError('Only explicit plaintext PG3 startup is admitted.')
+-            upstream.sendall(head + startup)
++            startup_record = {'negotiations': [], 'pg3': False}
++            with self.lock:
++                if len(self.startups) >= 256:
++                    raise ValueError('Whole-pass startup record bound exceeded.')
++                self.startups.append(startup_record)
++            negotiated = set()
++            # The ordinary pipeline connection may ask for SSL/GSS before PG3;
++            # the strict attempt opener already disables both. Forward each real
++            # request and only the real owned server's N response. This relay
++            # neither invents a refusal nor terminates encrypted transport.
++            for _ in range(3):
++                head = _exact(peer, 4, deadline)
++                length = struct.unpack('!I', head)[0]
++                if not 8 <= length <= MAX_FRAME:
++                    raise ValueError('Whole-pass startup frame bound exceeded.')
++                startup = _exact(peer, length - 4, deadline)
++                code = struct.unpack('!I', startup[:4])[0]
++                total += length
++                if total > MAX_BYTES:
++                    raise ValueError('Whole-pass relay byte bound exceeded.')
++                if code == 196608:
++                    upstream.sendall(head + startup)
++                    with self.lock:
++                        startup_record['pg3'] = True
++                    break
++                if length != 8 or code not in (80877103, 80877104) or code in negotiated:
++                    raise ValueError('Only distinct SSL/GSS requests before plaintext PG3 are admitted.')
++                negotiated.add(code)
++                upstream.sendall(head + startup)
++                response = _exact(upstream, 1, deadline)
++                total += 1
++                with self.lock:
++                    startup_record['negotiations'].append({'request_code': code,
++                                                          'server_response_hex': response.hex()})
++                if response != b'N':
++                    raise ValueError('Owned server did not refuse the actual encryption negotiation.')
++                peer.sendall(response)
++            else:
++                raise ValueError('Whole-pass startup negotiation bound exceeded.')
+             while not self.stop.is_set():
+                 if time.monotonic() >= deadline:
+                     raise TimeoutError('Whole-pass relay lifetime expired.')

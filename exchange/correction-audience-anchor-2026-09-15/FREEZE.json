@@ -1,0 +1,21 @@
+{
+  "date": "2026-09-15",
+  "exact_hashes": {
+    "CONTRACT-IMPLEMENTATION.md": "9889e9ad314c1c60ddff38873e8cd70c9abe24e783604eb7d2dfeee4f6577745",
+    "CONTRACT-PROPOSAL.md": "11b924ffa79cd59e85a9fad6f2ceeac39669ac336797d8c94118bca09a583c43",
+    "COPY-REGISTER.json": "7fa1c37c7a3f925191faa1bc2de35a7f5a98f7cd0f9f118c15f8f1768bfa33eb",
+    "README.md": "9053a67b3ec7dc18b9a0727aa344b0df19a73608cc525200293d7ff530f4c4dd",
+    "candidate.patch": "989d86d4013f4dbf30c5d757be43ed2cc818b76ccf4261d6c62dc32f9f660b79",
+    "discovery.json": "28fab801bc5c0681b69b40dc4680014d453cef209f4a96df93727ea8a28c850b",
+    "evidence-manifest.json": "011ce3249f2f98f42ac4fe60fc46d7c448066d646b9b1c2802cc7cb9ab1c0f90",
+    "origin-only.patch": "1dbbd69940b075639c50ad28d84fc32e38197764703ea3e14d8cfbef7aba650e",
+    "qualified-pg-result.json": "5f97802c3ecacc89f91bcd3bae7a165b87be67ac41155bca13394512dbf0c60f",
+    "qualified-pg.txt": "81a8d520ac565a09de57afaa49be95317eef13b802652641e5e3303902fa618f",
+    "reconstruction.json": "37769e87bb5c55a68c19640be80408f611032bb24b36ea4590036b6f423da865",
+    "source-manifest.json": "e34dae782e1b070b3b4c80ed0dab7b03f9a9c2c7c2584725f8c041651c4b41d1"
+  },
+  "format": "correction-anchor-freeze/v1",
+  "own_targets": 8,
+  "runtime_targets": 45,
+  "status": "Stopped at bounded maker freeze for root-owned independent review; no complete-platform, full-oracle, door or enactment claim."
+}

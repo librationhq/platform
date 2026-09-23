@@ -1,0 +1,12 @@
+{
+  "kind": "fictional browser fixture, no backend qualification",
+  "maker_patch_sha256": "034479ed34b7ddebdcc9f6ecd05c2723d860dcc912897ebb1a26c4fbd1b389e4",
+  "inputs": {
+    "web/src/console/Escalations.tsx": "74f49bb2ae0bedb16587ce8ad4f766dd882cb7e87b95a994382e4a3ffa0e4c8c",
+    "web/src/console/ReviewConfirm.tsx": "696a2ffdb9bcc6a2d455138e9a8b8587ba6bd8b94e2367323b615bbd85e00dfc",
+    "web/src/console/console-shell.css": "ac6711d9a2621a5f4799770e8e6836779dd60c97ed64895d306ab44f730e204e",
+    "web/src/console/console-tokens.css": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+    "web/src/console/lexicon.ts": "03f52bfa233677b07ebe72dc1fd8f6f19909c7ccf117c144c459be1cc58a19af",
+    "web/src/console/reason.ts": "80ecdabe6461e70fceef5e512f6f96db783285ca43cfa896545dbea83a3b76b9"
+  }
+}

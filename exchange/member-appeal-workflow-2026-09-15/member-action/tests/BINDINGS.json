@@ -1,0 +1,33 @@
+{
+  "scope": "Independent prospective preparation only; no service or test execution",
+  "tier": "T0/off-cliff/exchange-only",
+  "files_sha256": {
+    "exchange/member-appeal-workflow-2026-09-15/member-action/tests/test_member_action_independent.py": "1a4f70470ad380162b21bea4453bd601d7cd58f8b43c4f460dfdfc726376b691",
+    "exchange/member-appeal-workflow-2026-09-15/member-action/tests/PREPARATION.md": "0b1347cc699b4b017f056612da761f88a8de36749975ad2d341b6b1308aaf955",
+    "exchange/member-session-foundation-2026-09-15/backend/files/packages/spine/api/member_session.py": "68d7870e24998c0cdddec75f0ebb2224811e19dcac6dbede8420e116a0761b46",
+    "exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6",
+    "exchange/member-session-foundation-2026-09-15/backend/fixture.sql": "461899fa68fad1c53d953592eaa7925c0af783961a40d3046ffc8057da7d8929",
+    "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784"
+  },
+  "methods": [
+    "test_identity_has_no_extra_authority_and_guard_does_not_commit_caller_work",
+    "test_absent_invalid_revoked_expired_inactive_and_foreign_bearers_share_401",
+    "test_missing_or_mismatched_owner_refuses_even_with_matching_ambient_guc",
+    "test_later_revocation_waits_for_guarded_transaction_commit",
+    "test_later_disable_waits_and_outer_rollback_releases_guard_locks",
+    "test_earlier_revocation_commit_refuses_the_waiting_action",
+    "test_earlier_disable_commit_refuses_the_waiting_action",
+    "test_expiry_observed_during_member_lock_wait_refuses_after_release",
+    "test_independent_member_and_other_session_progress_while_guard_is_held",
+    "test_member_lock_precedes_session_lock_in_waiting_action",
+    "test_narrow_lock_privilege_does_not_allow_identity_or_directory_mutation",
+    "test_snapshot_reader_remains_nonlocking_and_anonymous_case_unchanged",
+    "test_savepoint_rollback_releases_admission_locks_and_fresh_guard_refuses"
+  ],
+  "method_count": 13,
+  "validation": "AST parsing only",
+  "candidate_implementation_read_during_preparation": false,
+  "runtime_fixture_expected": "Root-owned worker 4335 / 127.0.0.1:9836, member_candidate plus narrow UPDATE(member_id) fictional grant",
+  "synchronization": "Known backend pg_blocking_pids observations and PostgreSQL clock_timestamp; Event waits only throttle/reap",
+  "root_runtime_review_and_execution": "Not established by this preparation"
+}

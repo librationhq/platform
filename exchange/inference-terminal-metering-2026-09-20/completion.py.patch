@@ -1,0 +1,25 @@
+--- exchange/inference-stage-acceptance-2026-09-20/candidate01/completion.py
++++ exchange/inference-terminal-metering-2026-09-20/candidate01/completion.py
+@@ -3,6 +3,7 @@
+ import json
+ import math
+ from uuid import UUID
++from inference_terminal_counts import estimate_missing
+ 
+ import qualification_candidates as values
+ from inference_attempt_store import SettlementFacts
+@@ -135,10 +136,10 @@
+     incoming,outgoing=facts.tokens_in,facts.tokens_out
+     si,so=facts.tokens_in_source,facts.tokens_out_source
+     if facts.call_started:
+-        if incoming is None:
+-            incoming=max(1,(len(completion.prompt.system)+len(completion.prompt.user))//4);si='estimated'
+-        if outgoing is None:
+-            outgoing=(0 if wire is None else wire.answer_chars)//4;so='estimated'
++        incoming,si=estimate_missing(reported=incoming,source=si,
++            characters=len(completion.prompt.system)+len(completion.prompt.user),input_side=True)
++        outgoing,so=estimate_missing(reported=outgoing,source=so,
++            characters=0 if wire is None else wire.answer_chars,input_side=False)
+     _require(all(v is None or (type(v) is int and 0<=v<2**63) for v in (incoming,outgoing)))
+     return {'tokens_in':incoming,'tokens_out':outgoing,'tokens_in_source':si,'tokens_out_source':so,
+             'latency_ms':facts.latency_ms,'tokens_estimated':si=='estimated' or so=='estimated'}

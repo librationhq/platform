@@ -1,0 +1,19 @@
+{
+  "exchange/r6-freeze-review-binding-2026-09-14/README.md": "74ddc97e8ab9ea9d74d1a34bce2de986ae86def2c72bc8b7545824da8cd7acae",
+  "exchange/r6-freeze-review-binding-2026-09-14/CONTRACT.md": "b374c5f3ea885c7560a680b9866651ecfb27e644e079f6dd567a6746f1165aab",
+  "exchange/r6-freeze-review-binding-2026-09-14/candidate.patch": "0752a314671243cf0aa620ca05d2398266efa79a24340a527b2dc97333e93ed1",
+  "exchange/r6-freeze-review-binding-2026-09-14/freeze-only.patch": "d57cd92d3b1aa60ba715f3f50b3c7eb2184f309afdce51dc4b3b99e0790602f5",
+  "exchange/r6-freeze-review-binding-2026-09-14/source-manifest.json": "44db8c73aba9b10ec071d116ce11479cbf16be0b3d4c9a3438be791a9d392649",
+  "exchange/r6-freeze-review-binding-2026-09-14/POSTURE_FINDING.md": "577e9c3d1e06618bbe236fe19fcfb2731fbe4707bafbcb42b0c931d4e5ac6cb4",
+  "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/PROPOSAL.md": "c1e80cee4f150959232956de2051fe16e7751c9fa76dcb13f991a793f3e704cc",
+  "exchange/r6-freeze-review-binding-2026-09-14/files/packages/spine/console/freeze_review.py": "3e7cf4b1cd6f948c25854da5e7d5b0695e7ed1a50740b340c3235daf17f9811a",
+  "exchange/r6-freeze-review-binding-2026-09-14/files/packages/spine/api/console_api.py": "6b963dfd1e44e6c4a4c00b7d6d9e4d8156802d72184964c86bfbb4ab46a86ddc",
+  "exchange/r6-freeze-review-binding-2026-09-14/reviewer-one/run.py": "59932c20b5f5c3c45d4d8814205921958c402bfe75910e139d2b5bbc95de4503",
+  "exchange/r6-freeze-review-binding-2026-09-14/reviewer-one/run-83.py": "d2fbc68afba1fcea7dbed16bc175b293304268e25bc7b9ecdd194640fa82d8b5",
+  "exchange/r6-freeze-review-binding-2026-09-14/reviewer-one/run-uuid-red.py": "59932c20b5f5c3c45d4d8814205921958c402bfe75910e139d2b5bbc95de4503",
+  "exchange/r6-freeze-review-binding-2026-09-14/reviewer-one/probes.py": "a43416a26986eb2e8d462e3c01fdf7cf8539da362679c871f994adeececf16f8",
+  "exchange/r6-freeze-review-binding-2026-09-14/reviewer-one/probes-83.py": "76a83a8675bf331f20ad220c8c728d79e609d5263df5d28080614d6c91d2180d",
+  "exchange/r6-freeze-review-binding-2026-09-14/reviewer-one/probes-uuid-red.py": "df2568f226b8e5caa7400cc53a6452a32fbedf2c7a6be90a401ca99e575074cd",
+  "exchange/r6-freeze-review-binding-2026-09-14/reviewer-one/tests-1.txt": "415b18279886932ace65f12c3e04c32e648acef7b027bd8f36a2fe6b7e5ee70d",
+  "exchange/r6-freeze-review-binding-2026-09-14/reviewer-one/uuid-case-test.txt": "00288a5e784e87ebd5f941e8ca358ba9428032332cbf76848db926a219967f7b"
+}

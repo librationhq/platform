@@ -1,0 +1,106 @@
+--- prior-native/runtime-sources.json
++++ layout-native/runtime-sources.json
+@@ -1,5 +1,5 @@
+ {
+-  "status": "Prepared source only; root full-harness review and worker assignment required; nothing executed",
++  "status": "Prepared only; root must read complete harness, assign worker and authorize its separate finite execution. No runtime/build/browser action taken.",
+   "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+   "harness_sha256": "89b2c2afd3510f52d945c5d8c73cfc8b6d9519d5a5a358d8348c87461fbbab49",
+   "inputs": {
+@@ -1539,6 +1539,31 @@
+       "path": "exchange/member-http-integration-2026-09-15/focus-v3-runtime-sources.json",
+       "sha256": "3ea66a937bac16802bce82b56405b60442d85b86a71291b5ef3aee941acdb849",
+       "origin": "Unchanged parent composition binding"
++    },
++    "layout-web:src/MemberReport.tsx": {
++      "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/MemberReport.tsx",
++      "sha256": "1e8c2c5906cd9405faa350bf526d65cd1c86a06e8b0252a377238fa04e90c3ef",
++      "origin": "Exact credential-lifecycle candidate01 capture"
++    },
++    "layout-web:src/ReportPage.tsx": {
++      "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/ReportPage.tsx",
++      "sha256": "901cb8770fd26217f00f9674e77f8a8949e0f468282ecdb64d3d36ab12b43e94",
++      "origin": "Exact credential-lifecycle candidate01 capture"
++    },
++    "layout-web:src/tokens.css": {
++      "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/tokens.css",
++      "sha256": "ef1be068b640c29e8d7cb037ea744ba35ee47cebc4ccbe7ff628da2e7177fc52",
++      "origin": "Exact credential-lifecycle candidate01 capture"
++    },
++    "layout-web:src/main.tsx": {
++      "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/main.tsx",
++      "sha256": "3c44e35dcc71529c0dbbf277288555d1df4a26340810ebda43a92ba87bea1dd3",
++      "origin": "Credential-lifecycle candidate01 finite two-route entry with rehearsal-only visibility sibling"
++    },
++    "layout-web:src/VisibilityWitness.tsx": {
++      "path": "exchange/member-layout-native-rehearsal-2026-09-15/web/src/VisibilityWitness.tsx",
++      "sha256": "da64ccf8e1e979e5a8aa2efc5f5104925e45277c722b04d18620bc89b7b6bbde",
++      "origin": "Exact rehearsal-only trusted-visibility witness; no product code, authority, storage or network"
+     }
+   },
+   "imports": {
+@@ -1792,19 +1817,20 @@
+     "max_static_bytes": 10485760
+   },
+   "web": {
+-    "src/MemberReport.tsx": "web:src/MemberReport.tsx",
++    "src/MemberReport.tsx": "layout-web:src/MemberReport.tsx",
+     "src/memberReporting.ts": "web:src/memberReporting.ts",
+     "src/reportSession.ts": "web:src/reportSession.ts",
+     "src/reportSubmission.ts": "web:src/reportSubmission.ts",
+-    "src/ReportPage.tsx": "web:src/ReportPage.tsx",
++    "src/ReportPage.tsx": "layout-web:src/ReportPage.tsx",
+     "index.html": "native-web:index.html",
+     "package.json": "native-web:package.json",
+     "src/EmergencyHelp.tsx": "native-web:src/EmergencyHelp.tsx",
+     "src/SafetyLine.tsx": "native-web:src/SafetyLine.tsx",
+-    "src/main.tsx": "native-web:src/main.tsx",
+-    "src/tokens.css": "native-web:src/tokens.css",
++    "src/main.tsx": "layout-web:src/main.tsx",
++    "src/tokens.css": "layout-web:src/tokens.css",
+     "tsconfig.json": "native-web:tsconfig.json",
+-    "vite.config.mts": "native-web:vite.config.mts"
++    "vite.config.mts": "native-web:vite.config.mts",
++    "src/VisibilityWitness.tsx": "layout-web:src/VisibilityWitness.tsx"
+   },
+   "external_inputs": {
+     "node": {
+@@ -1830,8 +1856,8 @@
+     "@types/react-dom": "19.2.4",
+     "@tanstack/react-router": "1.170.18"
+   },
+-  "selection": "No automated browser/test selection; static build then active 480-second manual native window; separate root observations required",
+-  "runtime_qualification": "Unestablished. Starts with unverified reporting; no cookie bridge, TLS trust change, browser-policy bypass, native authentication or AT claim.",
++  "selection": "No automated browser test selection. Existing static build and 480-second root-observed native window; trust-count witness is rehearsal-only and requires actual native hidden/visible events.",
++  "runtime_qualification": "Unestablished in this packet. No worker allocated, build, type check, service, browser, cookie policy or native-focus evidence produced by preparation.",
+   "preserved_parent": {
+     "input_count": 273,
+     "imports_identical": true,
+@@ -1840,10 +1866,25 @@
+   },
+   "prepared_checks": {
+     "python_ast_parse": true,
+-    "public_component_copies_equal": true,
++    "exact_three_candidate_component_style_copies": true,
++    "candidate_entry_diff_only_witness_import_and_mount": true,
++    "witness_exact_copy": true,
+     "runtime_executions": 0,
+     "builds": 0,
++    "type_checks": 0,
+     "services_started": 0,
+-    "browser_operations": 0
++    "browser_operations": 0,
++    "worker_allocated": false
++  },
++  "preserved_native_rehearsal": {
++    "manifest_path": "exchange/member-native-rehearsal-2026-09-15/runtime-sources.json",
++    "manifest_sha256": "e01b27c82ae95439c5609ff53ce3d584119c6596e25d43f78e4479a409f9b52e",
++    "input_count": 289,
++    "all_original_input_entries_identical": true,
++    "imports_identical": true,
++    "sql_order_identical": true,
++    "external_inputs_identical": true,
++    "harness_bytes_identical": true,
++    "note": "Old web entries remain bound as ancestry; only the web selection points to the four successor files and added witness. All carried 273 HTTP parent entries therefore remain intact."
+   }
+ }

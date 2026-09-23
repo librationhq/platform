@@ -1,0 +1,196 @@
+{
+  "external_bound_inputs": [
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/source-manifest.json",
+      "sha256": "dc565b971ca33b8c3fd4efe87c1369ab86283fc70258c8e00367c4ec5e71afe4",
+      "expected_sha256": "dc565b971ca33b8c3fd4efe87c1369ab86283fc70258c8e00367c4ec5e71afe4",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/candidate.patch",
+      "sha256": "5665461b964b835e5ccb7a8655ecacdefde0ed052f3898bb08d314e7af57e69e",
+      "expected_sha256": "5665461b964b835e5ccb7a8655ecacdefde0ed052f3898bb08d314e7af57e69e",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/README.md",
+      "sha256": "03301fb3662b5322cf111b9d526ada497cfe97f5b4d9eacc26f6528de9b1fea5",
+      "expected_sha256": "03301fb3662b5322cf111b9d526ada497cfe97f5b4d9eacc26f6528de9b1fea5",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/evidence-manifest.json",
+      "sha256": "bd344b0cd790f59462d2fda08052deccf0886e3732b05566208a353b2962d851",
+      "expected_sha256": "bd344b0cd790f59462d2fda08052deccf0886e3732b05566208a353b2962d851",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/DEPENDENCY-BOUNDARY-CORRECTION.md",
+      "sha256": "a9b94bb0f4631e8eb44c2c1382c2e0caeb202692968bff460c63eaee5b2d7e7b",
+      "expected_sha256": "a9b94bb0f4631e8eb44c2c1382c2e0caeb202692968bff460c63eaee5b2d7e7b",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/run_checks.py",
+      "sha256": "7566eda57607d1e19f9deea0f22af4a726b57fc2cbb7b22da279d862f9c7ba9e",
+      "expected_sha256": "7566eda57607d1e19f9deea0f22af4a726b57fc2cbb7b22da279d862f9c7ba9e",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/run01/results.json",
+      "sha256": "cca9e1616558bf2f045e08dae39a6a3b3abb2ac038616f2ed34efcaabc3e80df",
+      "expected_sha256": "cca9e1616558bf2f045e08dae39a6a3b3abb2ac038616f2ed34efcaabc3e80df",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/run01/types.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/run01/tests.log",
+      "sha256": "a6ceca70eee8c13a0f95b13c9cebc8bb0a5b4c926b2907dcbabd254a8a753ef0",
+      "expected_sha256": "a6ceca70eee8c13a0f95b13c9cebc8bb0a5b4c926b2907dcbabd254a8a753ef0",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/run01/inputs/src/ReportPage.tsx",
+      "sha256": "1495c685b42e237ab05219a407a33e6ddd9029007b9e5555b23448c5df1feb77",
+      "expected_sha256": "1495c685b42e237ab05219a407a33e6ddd9029007b9e5555b23448c5df1feb77",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/run01/inputs/src/reportSubmission.ts",
+      "sha256": "0f0757b2df6cbeeec586d7680a81c4de3ab3c415fef25f9934adc3c8cd8eb20b",
+      "expected_sha256": "0f0757b2df6cbeeec586d7680a81c4de3ab3c415fef25f9934adc3c8cd8eb20b",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/run01/inputs/src/ReportPage.test.tsx",
+      "sha256": "930d2fa1b2a0186953705d6b9a8c5e3a8b62946125b84324d23a7432ad327721",
+      "expected_sha256": "930d2fa1b2a0186953705d6b9a8c5e3a8b62946125b84324d23a7432ad327721",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/run01/inputs/vitest.config.mts",
+      "sha256": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+      "expected_sha256": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/run01/inputs/tsconfig.json",
+      "sha256": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+      "expected_sha256": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/run01/inputs/package.json",
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "expected_sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/files/web/src/ReportPage.tsx",
+      "sha256": "1495c685b42e237ab05219a407a33e6ddd9029007b9e5555b23448c5df1feb77",
+      "expected_sha256": "1495c685b42e237ab05219a407a33e6ddd9029007b9e5555b23448c5df1feb77",
+      "unchanged": true
+    },
+    {
+      "path": "web/src/ReportPage.tsx",
+      "sha256": "1b034c29ddb27f943dd05d6d9930df5ea3041f817351dbd881be38964a50c19b",
+      "expected_sha256": "1b034c29ddb27f943dd05d6d9930df5ea3041f817351dbd881be38964a50c19b",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/files/web/src/reportSubmission.ts",
+      "sha256": "0f0757b2df6cbeeec586d7680a81c4de3ab3c415fef25f9934adc3c8cd8eb20b",
+      "expected_sha256": "0f0757b2df6cbeeec586d7680a81c4de3ab3c415fef25f9934adc3c8cd8eb20b",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/files/web/src/ReportPage.test.tsx",
+      "sha256": "930d2fa1b2a0186953705d6b9a8c5e3a8b62946125b84324d23a7432ad327721",
+      "expected_sha256": "930d2fa1b2a0186953705d6b9a8c5e3a8b62946125b84324d23a7432ad327721",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/files/web/package.json",
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "expected_sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/files/web/tsconfig.json",
+      "sha256": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+      "expected_sha256": "15d7465358829486a079c79c38c936045c83d69c9ce208e912eac3ecf8fb4ded",
+      "unchanged": true
+    },
+    {
+      "path": "exchange/r3-intake-client-2026-09-15/files/web/vitest.config.mts",
+      "sha256": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+      "expected_sha256": "e2fbefc7c24b9871859d5bba5b5be76c5a5907ebfc0ccb38afcdd42d50ecc68a",
+      "unchanged": true
+    },
+    {
+      "path": "web/package.json",
+      "sha256": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca",
+      "expected_sha256": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca",
+      "unchanged": true
+    }
+  ],
+  "reviewer_inputs": [
+    {
+      "path": "independent.test.tsx",
+      "sha256": "e9759d1ccdf8c2dae5a0cff9e7c54b33f113d135eab6cc471c23982a440aa3bc",
+      "expected_sha256": "e9759d1ccdf8c2dae5a0cff9e7c54b33f113d135eab6cc471c23982a440aa3bc",
+      "unchanged": true
+    },
+    {
+      "path": "vitest.config.mts",
+      "sha256": "52d9288d30b1b2f581c307bd3ac74c622d21f884d3960c0cfd4bcfaca7f3daa9",
+      "expected_sha256": "52d9288d30b1b2f581c307bd3ac74c622d21f884d3960c0cfd4bcfaca7f3daa9",
+      "unchanged": true
+    },
+    {
+      "path": "tsconfig.json",
+      "sha256": "59771d4f87abd19bdda2b19c177cbe2d2d409bb86359694e4e9f0fd89d5a4a02",
+      "expected_sha256": "59771d4f87abd19bdda2b19c177cbe2d2d409bb86359694e4e9f0fd89d5a4a02",
+      "unchanged": true
+    },
+    {
+      "path": "package.json",
+      "sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "expected_sha256": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+      "unchanged": true
+    },
+    {
+      "path": "run_review.py",
+      "sha256": "c08343a799002fb41e1712fca641f5d4ae378a476582a2f8b1a95f540cdc7aad",
+      "expected_sha256": "c08343a799002fb41e1712fca641f5d4ae378a476582a2f8b1a95f540cdc7aad",
+      "unchanged": true
+    }
+  ],
+  "copied_targets": [
+    {
+      "path": "src/ReportPage.tsx",
+      "sha256": "1495c685b42e237ab05219a407a33e6ddd9029007b9e5555b23448c5df1feb77",
+      "expected_sha256": "1495c685b42e237ab05219a407a33e6ddd9029007b9e5555b23448c5df1feb77",
+      "unchanged": true
+    },
+    {
+      "path": "src/reportSubmission.ts",
+      "sha256": "0f0757b2df6cbeeec586d7680a81c4de3ab3c415fef25f9934adc3c8cd8eb20b",
+      "expected_sha256": "0f0757b2df6cbeeec586d7680a81c4de3ab3c415fef25f9934adc3c8cd8eb20b",
+      "unchanged": true
+    },
+    {
+      "path": "src/ReportPage.test.tsx",
+      "sha256": "930d2fa1b2a0186953705d6b9a8c5e3a8b62946125b84324d23a7432ad327721",
+      "expected_sha256": "930d2fa1b2a0186953705d6b9a8c5e3a8b62946125b84324d23a7432ad327721",
+      "unchanged": true
+    }
+  ],
+  "all_unchanged": true,
+  "scope": "Finite inputs only; no complete dependency-tree or filesystem status claim."
+}

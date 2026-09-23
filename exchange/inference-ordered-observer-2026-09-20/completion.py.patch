@@ -1,0 +1,28 @@
+--- exchange/inference-terminal-metering-2026-09-20/candidate01/completion.py
++++ exchange/inference-ordered-observer-2026-09-20/candidate01/completion.py
+@@ -11,7 +11,24 @@
+ from packages.spine.understand.pass_basis import PassHandle
+ from packages.spine.understand.prompts import CapturedInputs
+ from packages.spine.understand.runs import Prompt
+-from packages.spine.understand.pipeline import _own_output, _MAX_OWNED_OUTPUT_BYTES
++from packages.spine.understand.contracts import Abstained, CLAIM_TYPES
++
++# Exact predecessor ownership function and bound; no whole pipeline import.
++_MAX_OWNED_OUTPUT_BYTES = 8 * 1024 * 1024
++
++
++def _own_output(step: str, output) -> tuple[str, bytes | None]:
++    kind = "abstained" if isinstance(output, Abstained) else "json"
++    value = (output.model_dump(mode="json")
++             if kind == "abstained" or type(output) is CLAIM_TYPES.get(step) else output)
++    try:
++        encoded = json.dumps(value, ensure_ascii=True, allow_nan=False,
++                             separators=(",", ":")).encode("ascii")
++    except (ValueError, TypeError, RecursionError, OverflowError):
++        return "invalid", None
++    if len(encoded) > _MAX_OWNED_OUTPUT_BYTES:
++        return "invalid", None
++    return kind, encoded
+ 
+ 
+ class CompletionUnavailable(ValueError):

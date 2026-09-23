@@ -1,0 +1,81 @@
+{
+  "status": "FROZEN DISABLED one-tool successor; independent review and separate enabling required",
+  "maker": "/root/whole_pass_independent_review",
+  "predecessor": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v1/BINDINGS.json",
+    "bytes": 2276,
+    "sha256": "d7fc756f42478ffbafbee9a841402592b39f3c7b96af9b90bf46b33901396624"
+  },
+  "predecessor_refusal": {
+    "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v1/INSTRUMENT-REVIEW.md",
+    "bytes": 7270,
+    "sha256": "f1d2948b6b384eed909f69bb420579f13a311cfed2c835d852c44aad0cb42304"
+  },
+  "artifacts": [
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/PREPARATION.json",
+      "bytes": 116806,
+      "sha256": "f7f2f1dfb087c235283c20b3b5e9cdc3ad2276c0ea570d7c86266639d5b149a2"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/SELECTION.json",
+      "bytes": 61706,
+      "sha256": "2fa9eabe18185b68977600196579fb8becbbce0e0ebf592752ebcc0b8596cdf7"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/run_db.py",
+      "bytes": 31787,
+      "sha256": "f6e90045532e11060e4c83898be8a7606fe02ed986264c50497f8ea07bb92671"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/selective_monitor.py",
+      "bytes": 12256,
+      "sha256": "911220bcb86ed73b1d5c20dc5da61332a87c6c13da80d290f1ddd76978c9910f"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/test_worker.py",
+      "bytes": 116589,
+      "sha256": "477b9c1fb5dd7ac404f91d1420adcc3727d8ff76c7d1520244905c65e0b97a88"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/adapter.patch",
+      "bytes": 5146,
+      "sha256": "1f7bc3cf3376a4464cb19aec4615e92004cdaa66f53b022921e2decfa024cb9b"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/fixture.patch",
+      "bytes": 680,
+      "sha256": "75035ad0fa65042b9c53031c9d91cdaa0b1b4645591f7b83345fcf13b0e28519"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/launcher.patch",
+      "bytes": 910,
+      "sha256": "b000841f75c3e47196fc473aaff7e7702d4d384157de10fa405342c0d5b9d5df"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/STATIC.json",
+      "bytes": 1065,
+      "sha256": "81f2e01218480b684cc7e6b933a46e4eae072aaf72c6a6a1809bc349f216329e"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/README.md",
+      "bytes": 5024,
+      "sha256": "6efb63e626a04713f747519df094140c7a7492de401777b4788c2f6c20876f0b"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/CALLBACK-GRAPH.md",
+      "bytes": 3483,
+      "sha256": "46f640dcd54815fb9d30fb6a3aafa716f5342e9e57d805d77d09ec0f5069a6db"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/CALLBACK-CALLS.json",
+      "bytes": 5666,
+      "sha256": "30bbd2a47bdf02396cf23e85e93c9596bc52d9fe2d04dd04ece053c88dc3ecf2"
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/MAKER-READINESS.md",
+      "bytes": 776,
+      "sha256": "252ef567eab1370759215dbb66b6176c63f3d2636834bc36c18455bac44049af"
+    }
+  ]
+}

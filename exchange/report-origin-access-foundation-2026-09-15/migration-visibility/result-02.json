@@ -1,0 +1,48 @@
+{
+  "owner_flags": [
+    false,
+    false
+  ],
+  "row_security_off": "42501",
+  "commit": {
+    "seeded": [
+      11,
+      22
+    ],
+    "actual_waiters": 2,
+    "after_wait": [
+      [
+        11
+      ],
+      [
+        11
+      ]
+    ],
+    "force_preserved": true,
+    "temporary_policy_absent": true
+  },
+  "rollback": {
+    "seeded": [
+      11,
+      22
+    ],
+    "actual_waiters": 2,
+    "after_wait": [
+      [
+        11
+      ],
+      [
+        11
+      ]
+    ],
+    "force_preserved": true,
+    "temporary_policy_absent": true
+  },
+  "restrictive_policy": "refused before seed",
+  "nonowner": "42501",
+  "success": true,
+  "owned_fixture_absent": true,
+  "probe_sha256": "6cc8220570b3a5f42b8f5590cdc9cfeff48d25bc6b9aa44febb597e5d62c5c57",
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "scope": "Fictional mechanism only: no actual Libration migration, hosted RDS, role provisioning or full deployment qualification"
+}

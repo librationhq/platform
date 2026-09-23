@@ -1,0 +1,11 @@
+{
+  "candidate_predecessor_original_bindings_reverified": 51,
+  "qualified_runtime_sha256": "8641e844e6a3b54d45958012e87b00d3727c484b78bfd03aefaf012f9a658e10",
+  "originals_unchanged": true,
+  "predecessor_review_unchanged": true,
+  "D10_sha256": "2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9",
+  "manifest_sha256": "81d7c107a105f198b10e215a21bf38542770ad1a6de5d74e3da940e3d8225c12",
+  "readme_sha256": "d8542edcdf78d813348d287c2d651fb0553186485f5dcceb6b466f06e95bd0fb",
+  "design_review_sha256": "c19593d8b020317adcf6e86a46a88665398159ed7f57540ae5348c08e9399641",
+  "own_qualified_probe_sha256": "109a51f5cf77f347a7a093a20633121e30018af5a42fe7c601def21d8f509cdd"
+}

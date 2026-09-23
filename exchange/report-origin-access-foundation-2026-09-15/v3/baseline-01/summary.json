@@ -1,0 +1,17 @@
+{
+  "baseline": true,
+  "discovery_only": true,
+  "discovery_ok": false,
+  "run": 0,
+  "failures": 0,
+  "errors": 0,
+  "seconds": 0.008500708034262061,
+  "python": "3.12.14 (main, Aug 12 2026, 13:57:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "container": "spine-intake-test-pg-4318",
+  "label": "report-origin-v3-discovery-cure-2026-09-15-4318",
+  "preflight": false,
+  "events": [],
+  "container_absent": null,
+  "all_inputs_unchanged": true,
+  "scope": "Test-discovery/import cure and10 visit methods only; exact v2 SQL. No migration/authority/numbering/P0 qualification."
+}

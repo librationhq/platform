@@ -1,0 +1,32 @@
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/r3-intake-client-2026-09-15/v2/reviewer-two/web
+
+ ✓ src/Independent.test.tsx > refuses a JSON array in admission_state rather than publishing a saved receipt 98ms
+ ✓ src/FocusSchedules.test.tsx > preserves unrelated focus while the already-arrived response body is decoded: accepted 108ms
+ ✓ src/FocusSchedules.test.tsx > preserves unrelated focus while the already-arrived response body is decoded: malformed 20ms
+ ✓ src/FocusSchedules.test.tsx > does not focus an old report when it completes after unmount or when its receipt remounts beside focused navigation 18ms
+ ✓ src/FocusSchedules.test.tsx > does not autofocus the initial draft or move focus when ordinary text changes 3ms
+ ✓ src/Independent.test.tsx > moves focus to the new report input when the received-result button disappears 31ms
+ ✓ src/Independent.test.tsx > moves focus to the new input after explicit separate-report intent under uncertainty 21ms
+ ✓ src/Independent.test.tsx > retains usable status focus while a retry is pending instead of dropping its removed control to BODY 19ms
+ ✓ src/Independent.test.tsx > suppresses same-tick retries and keeps emergency guidance without inventing contact calls 25ms
+ ✓ src/ReportPage.test.tsx > retains one in-flight request through remount and prevents double submission 121ms
+ ✓ src/ReportPage.test.tsx > retries the exact immutable body after uncertainty and displays durable acceptance separately 40ms
+ ✓ src/ReportPage.test.tsx > requires explicit separate-report intent before issuing another identity after uncertainty 27ms
+ ✓ src/ReportPage.test.tsx > accepts an affirmative-only request without fabricated narrative and keeps help independent of receipt 20ms
+ ✓ src/ReportPage.test.tsx > does not infer acceptance from malformed, mismatched or legacy success responses 2ms
+ ✓ src/ReportPage.test.tsx > keeps server failure details out of the reporter surface and retains retry identity 11ms
+ ✓ src/ReportPage.test.tsx > has no browser persistence and makes the reload limit explicit 12ms
+ ✓ src/ReportPage.test.tsx > separates a local preparation failure from an attempted submission 15ms
+ ✓ src/ReportPage.test.tsx > refuses an empty ordinary submission and allows a distinct new report after a receipt 19ms
+ ✓ src/ReportPage.test.tsx > requires a primitive admission-state string before releasing retry information 1ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after a received report is left deliberately 4ms
+ ✓ src/ReportPage.test.tsx > moves focus to the new report field after uncertainty is explicitly left behind 5ms
+ ✓ src/ReportPage.test.tsx > keeps focus on the status while a focused retry is pending 7ms
+ ✓ src/ReportPage.test.tsx > does not steal focus from another control when a pending receipt completes 10ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  13:32:52
+   Duration  1.18s (transform 171ms, setup 0ms, import 512ms, tests 639ms, environment 1.82s)
+

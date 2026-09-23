@@ -1,0 +1,15 @@
+test_admin_replica_mode_still_cannot_mutate_checkpoint_table (db_producer_contracts.PostgreSQLProofContract.test_admin_replica_mode_still_cannot_mutate_checkpoint_table) ... ok
+test_application_mutation_privileges_do_not_bypass_insert_only_trigger (db_producer_contracts.PostgreSQLProofContract.test_application_mutation_privileges_do_not_bypass_insert_only_trigger) ... ok
+test_card_only_legacy_and_explicit_tenant_exports_remain_distinct (db_producer_contracts.PostgreSQLProofContract.test_card_only_legacy_and_explicit_tenant_exports_remain_distinct) ... ok
+test_export_keeps_captured_prefix_when_second_connections_append_and_anchor (db_producer_contracts.PostgreSQLProofContract.test_export_keeps_captured_prefix_when_second_connections_append_and_anchor) ... ok
+test_missing_or_wrong_context_refuses_even_for_admin (db_producer_contracts.PostgreSQLProofContract.test_missing_or_wrong_context_refuses_even_for_admin) ... ok
+test_mixed_chain_needs_card_anchor_as_well_as_tenant_anchor (db_producer_contracts.PostgreSQLProofContract.test_mixed_chain_needs_card_anchor_as_well_as_tenant_anchor) ... ok
+test_new_append_refuses_export_until_its_exact_head_is_checkpointed (db_producer_contracts.PostgreSQLProofContract.test_new_append_refuses_export_until_its_exact_head_is_checkpointed) ... ok
+test_nonsuperuser_rls_hides_other_tenant_and_refuses_cross_tenant_insert (db_producer_contracts.PostgreSQLProofContract.test_nonsuperuser_rls_hides_other_tenant_and_refuses_cross_tenant_insert) ... ok
+test_schema_rejects_nulls_invalid_shape_and_foreign_tenant_sequence (db_producer_contracts.PostgreSQLProofContract.test_schema_rejects_nulls_invalid_shape_and_foreign_tenant_sequence) ... ok
+test_system_only_fold_checkpoint_export_roundtrip_verifies (db_producer_contracts.PostgreSQLProofContract.test_system_only_fold_checkpoint_export_roundtrip_verifies) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.448s
+
+OK

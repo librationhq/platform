@@ -1,0 +1,34 @@
+{
+  "status": "Root executed three actual client/HTTP/PostgreSQL scenarios; all pass. Maker ran no runtime; root independently reviewed harness before execution.",
+  "artifacts": {
+    "exchange/member-http-integration-2026-09-15/run.py": "a59a5e6027fee68fc4b5b8c334484b9abd390acb7b78831c52730aaeced51d1a",
+    "exchange/member-http-integration-2026-09-15/runtime-sources.json": "9ea9ca7090fb67cddf397ce9a4a0a6fb41ede8e3bbc02f16e31d5f88bb564fcd",
+    "exchange/member-http-integration-2026-09-15/web/src/MemberHttp.test.tsx": "94d594f5c31a3cac258e0f774209fd14ed0925bd29b98f0d7880ebfa38d32aad",
+    "exchange/member-http-integration-2026-09-15/candidate01/inputs.json": "9ea9ca7090fb67cddf397ce9a4a0a6fb41ede8e3bbc02f16e31d5f88bb564fcd",
+    "exchange/member-http-integration-2026-09-15/candidate01/results.json": "c14c9083dfe47de915fee9bff6d48b9d3db1fa3810dd2075a4f2d5ecc137fd8c",
+    "exchange/member-http-integration-2026-09-15/candidate01/child-results.json": "6fcc7f8131be193cc2411031d320f1c381f903bdd485fc185c691669e9eabe75",
+    "exchange/member-http-integration-2026-09-15/candidate01/tests.log": "3fa8546c1dfc98d0adfa5fcb46b50dcf68f018486a9353b8839adcfe240168bc",
+    "exchange/member-http-integration-2026-09-15/candidate01/types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exchange/member-http-integration-2026-09-15/candidate01/vitest.json": "95e18a59b75bd26adafe4023cc7df8e04a43946730aac4978db0fc838a38326e"
+  },
+  "scenarios": 3,
+  "requests": {
+    "reports": 8,
+    "accepted": 4,
+    "auth_refused": 1,
+    "scope_or_replay_refused": 3
+  },
+  "database": {
+    "receipts": 4,
+    "sessions": 4,
+    "sessions_revoked_by_logout": 1
+  },
+  "reverified_inputs": 272,
+  "reverified_executables": 2,
+  "limits": [
+    "Synthetic Node cookie bridge; no native Secure/HttpOnly/SameSite enforcement claim",
+    "Historical SQL fixture, not current migrations or full oracle",
+    "Separate ground/quarantine refusals unchanged",
+    "Client07 still has separately demonstrated return-focus defect"
+  ]
+}

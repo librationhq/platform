@@ -1,0 +1,49 @@
+{
+  "format": "living-loop-anchor-query-v1",
+  "executable": "/opt/homebrew/Cellar/openssl@3/3.6.3/bin/openssl",
+  "configuration": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/anchor-query/openssl.cnf",
+  "anchor_source": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/anchor.py",
+  "expected_query_count": 2,
+  "files": [
+    {
+      "path": "/opt/homebrew/Cellar/openssl@3/3.6.3/bin/openssl",
+      "sha256": "25f77fa08a8eeae132018418cde8b2a36f87dccf2e196a91fb235d51503a65e3",
+      "bytes": 880512
+    },
+    {
+      "path": "/opt/homebrew/Cellar/openssl@3/3.6.3/lib/libssl.3.dylib",
+      "sha256": "26508775e248ae567304c48f13062a3cf7316121b2036b5c058553eb8ce5ab9e",
+      "bytes": 872080
+    },
+    {
+      "path": "/opt/homebrew/Cellar/openssl@3/3.6.3/lib/libcrypto.3.dylib",
+      "sha256": "43d6912451594740da0af43cdb054d5f3ef69b65c235d6b8006bb4ddcc3e33e5",
+      "bytes": 4856256
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/anchor-query/openssl.cnf",
+      "sha256": "53861dc06251600109b997e8e5d83d77fb95851b062536cf66faba40f481a4a8",
+      "bytes": 180
+    },
+    {
+      "path": "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/member-card-proof-recovery-2026-09-15/candidate01/anchor.py",
+      "sha256": "481637092e4cfed7d25403f6c82fd875b86f0ba8856b1cb1f8b1de53f8c45738",
+      "bytes": 15558
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py",
+      "sha256": "85d29b2bf0249f5436838298c9a60ee93508b1102e9ac43b001f8a7e7ae8f375",
+      "bytes": 88747
+    },
+    {
+      "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/tempfile.py",
+      "sha256": "2eea4401f4f29d0d3647ed6fc8bcf6aa1daf879c8aa407a8ea310edac9dfc317",
+      "bytes": 32386
+    }
+  ],
+  "system_link_dependency": {
+    "install_name": "/usr/lib/libSystem.B.dylib",
+    "basis": "Already qualified macOS product/kernel identity; shared-cache host trust, not standalone file hash or subprocess image measurement."
+  },
+  "scope": "Exactly the two existing cadence-test make_query operations; no sign/reply/verify command."
+}

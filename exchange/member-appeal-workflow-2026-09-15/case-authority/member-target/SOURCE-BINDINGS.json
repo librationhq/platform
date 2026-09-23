@@ -1,0 +1,99 @@
+{
+  "scope": "T0/off-cliff prospective exchange-only source preparation; no execution or approval",
+  "subject": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/candidate01/member_target.py",
+    "sha256": "9a1128295874cd98a76499ba3d75849b349d5cb32bfc08062fa4241417010070"
+  },
+  "documentation": {
+    "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/member-target/README.md",
+    "sha256": "d1920b170549ef2cf30c6dc0f129e95daa32bbfc4e2017dca3d14ce4a08a39a6"
+  },
+  "inputs": [
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/assessment/REPORT.md",
+      "sha256": "1a200def65093674999de0fa6ea14629ef6f8cdb045791ca668051b963aa2e79",
+      "use": "bounded assignment/design basis; full document"
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/member-action/candidate02/member_session.py",
+      "sha256": "ece07409c151c2d9d20947f2682872469455f5e6fd03cc675ab5da6c818a0850",
+      "use": "runtime identity dependency; full module read"
+    },
+    {
+      "path": "exchange/tenant-transaction-foundation-2026-09-15/files/packages/spine/tenancy.py",
+      "sha256": "bca1aee2214b29b47b7657806dee6b43cf78b9e8e0a93732885fab32642dd784",
+      "use": "runtime ownership dependency; previously fully read"
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/cursor-cure/member_record.py",
+      "sha256": "0deb56f9185dea033b9324b4c55176e2e94346b6fa6688b630fe94fa39db8535",
+      "use": "full source read; report/notice predicate basis, not imported"
+    },
+    {
+      "path": "exchange/member-session-foundation-2026-09-15/backend/member_sessions.prospective.sql",
+      "sha256": "5394e65ca4bc685d4afb9649d9d09217cf9abe8a95c3b35607d4b07d1188f7d6",
+      "use": "full source read; historical session identity and current admission schema"
+    },
+    {
+      "path": "exchange/report-origin-access-foundation-2026-09-15/v2/files/db/migrations/0131_report_origins_do_not_move.sql",
+      "sha256": "20406a23b240de40b1fddc7cc6738f7405e62391ce2c666b0ed4cd8970f14b5e",
+      "use": "full source read; immutable original card and non-reusable report identity"
+    },
+    {
+      "path": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/prospective/receipt_engagement.sql",
+      "sha256": "c2b8132682295ac51b8d355ca000c52ac55035b4f2795da2d77944bb7508c7d5",
+      "use": "schema/provenance only; selected table, identity, writer-fence and source-trigger sections read; not executed/imported"
+    },
+    {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/intake/receipt_intake.py",
+      "sha256": "1d9f1c04adabfcc54d98b33a3a1713fcd0decbd8f9f5b84306c2d6415cc8bae6",
+      "use": "selected acceptance and replay provenance source read; not imported/executed"
+    },
+    {
+      "path": "exchange/member-report-binding-2026-09-15/files/packages/spine/api/app.py",
+      "sha256": "e1537d40f6e9ce3c529eb2d6a36987379125b4e344f73f4d9bbbefccfc3fedb4",
+      "use": "server provenance and actual member-report producer sections read; not imported"
+    },
+    {
+      "path": "packages/spine/triage/ratify.py",
+      "sha256": "a68fb599905f7b345a7bf48ef7837e85d50a1032ab4596fcbecdc1e6157cd33b",
+      "use": "dispose_not_campus source and card-lock discussion read; not imported"
+    },
+    {
+      "path": "packages/spine/store/fold.py",
+      "sha256": "3ab6394a391318d3392b8735e57cc48fd692a7f38fd9559a5a284f26497193f6",
+      "use": "canonical public event fold semantics; previously fully read; not imported/executed here"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "use": "event shape and ENABLE ALWAYS immutability guard sections read"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "use": "full source previously read; report/card and appeal base schemas"
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "use": "full source read; notice/delivery and immutable artifact schemas"
+    },
+    {
+      "path": "db/migrations/0070_one_delivery_truth_with_its_guards.sql",
+      "sha256": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace",
+      "use": "full source read; delivery association/state guards"
+    }
+  ],
+  "verification": {
+    "ast_parsed": true,
+    "imports_executed": false,
+    "runtime_executed": false,
+    "tests_executed": false
+  },
+  "runtime_imports": [
+    "packages.spine.api.member_session",
+    "packages.spine.tenancy"
+  ],
+  "disclosure": "Research included notify audience/content helpers to distinguish guidance from association; resolver does not import or rely on them. Canonical implementation and frozen operator tests unchanged."
+}

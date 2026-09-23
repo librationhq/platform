@@ -1,0 +1,89 @@
+{
+  "run": 3,
+  "success": false,
+  "failures": [
+    [
+      "__main__.PostCommitGap.test_STOP_committed_after_entry_must_refuse_adapter",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py\", line 60, in test_STOP_committed_after_entry_must_refuse_adapter\n    def test_STOP_committed_after_entry_must_refuse_adapter(self): self.drive('stop')\n                                                                   ^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py\", line 59, in drive\n    self.assertEqual(adapter.sent,[], 'Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)')\nAssertionError: Lists differ: ['c95a0078-4150-485b-8c30-eef022a634e2'] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n'c95a0078-4150-485b-8c30-eef022a634e2'\n\n- ['c95a0078-4150-485b-8c30-eef022a634e2']\n+ [] : Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)\n"
+    ],
+    [
+      "__main__.PostCommitGap.test_supported_freeze_after_entry_must_refuse_adapter",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py\", line 61, in test_supported_freeze_after_entry_must_refuse_adapter\n    def test_supported_freeze_after_entry_must_refuse_adapter(self): self.drive('freeze')\n                                                                     ^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py\", line 59, in drive\n    self.assertEqual(adapter.sent,[], 'Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)')\nAssertionError: Lists differ: ['c05060e6-537e-4f47-81e9-7f756f5e9a58'] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n'c05060e6-537e-4f47-81e9-7f756f5e9a58'\n\n- ['c05060e6-537e-4f47-81e9-7f756f5e9a58']\n+ [] : Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)\n"
+    ],
+    [
+      "__main__.PostCommitGap.test_token_revocation_after_entry_must_refuse_adapter",
+      "Traceback (most recent call last):\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py\", line 62, in test_token_revocation_after_entry_must_refuse_adapter\n    def test_token_revocation_after_entry_must_refuse_adapter(self): self.drive('token')\n                                                                     ^^^^^^^^^^^^^^^^^^^\n  File \"/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/dispatch-recovery-implementation-2026-09-15/post_entry_gap_probe.py\", line 59, in drive\n    self.assertEqual(adapter.sent,[], 'Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)')\nAssertionError: Lists differ: ['1fd7479c-01b7-44eb-a6e6-cc5e813f4a10'] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n'1fd7479c-01b7-44eb-a6e6-cc5e813f4a10'\n\n- ['1fd7479c-01b7-44eb-a6e6-cc5e813f4a10']\n+ [] : Authorization invalidated before adapter invocation must produce zero calls (unclosed wire fence)\n"
+    ]
+  ],
+  "errors": [],
+  "observations": [
+    {
+      "kind": "stop",
+      "intervening_invalidation_committed": true,
+      "delivery_was_committed_sending": true,
+      "result": {
+        "accepted": 1,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0
+      },
+      "adapter_calls": [
+        "c95a0078-4150-485b-8c30-eef022a634e2"
+      ],
+      "post": [
+        "executed",
+        "dispatching",
+        1,
+        1
+      ]
+    },
+    {
+      "kind": "freeze",
+      "intervening_invalidation_committed": true,
+      "delivery_was_committed_sending": true,
+      "result": {
+        "accepted": 1,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0
+      },
+      "adapter_calls": [
+        "c05060e6-537e-4f47-81e9-7f756f5e9a58"
+      ],
+      "post": [
+        "executed",
+        "dispatching",
+        1,
+        1
+      ]
+    },
+    {
+      "kind": "token",
+      "intervening_invalidation_committed": true,
+      "delivery_was_committed_sending": true,
+      "result": {
+        "accepted": 1,
+        "failed": 0,
+        "ambiguous": 0,
+        "unroutable": 0,
+        "withheld": 0
+      },
+      "adapter_calls": [
+        "1fd7479c-01b7-44eb-a6e6-cc5e813f4a10"
+      ],
+      "post": [
+        "executed",
+        "dispatching",
+        1,
+        1
+      ]
+    }
+  ],
+  "seconds": 16.60331200005021,
+  "owned_worker_absent": true,
+  "input_count": 276,
+  "post_run_inputs_unchanged": true,
+  "scope": "strict normative remaining fence obligation; real PG and fake adapter only"
+}

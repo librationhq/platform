@@ -1,0 +1,53 @@
+test_LIFTING_an_unfrozen_campus_is_409_and_NAMES_NOBODY (packages.spine.tests.test_console_freeze.FreezeRoute.test_LIFTING_an_unfrozen_campus_is_409_and_NAMES_NOBODY)
+The other half of the CAS. There is no standing freeze, so there is ... ok
+test_NO_SESSION_refuses_401_and_NAMES_NOBODY (packages.spine.tests.test_console_freeze.FreezeRoute.test_NO_SESSION_refuses_401_and_NAMES_NOBODY)
+No cookie → the acting-plane guard's flat 401, before the switch is ... ok
+test_a_BLANK_reason_refuses_422_in_BOTH_directions (packages.spine.tests.test_console_freeze.FreezeRoute.test_a_BLANK_reason_refuses_422_in_BOTH_directions)
+0083 refuses an empty reason AT THE SCHEMA; `Field(min_length=1)` ... ok
+test_a_CAMPUS_LIFT_never_claims_OPEN_while_the_PLATFORM_stands (packages.spine.tests.test_console_freeze.FreezeRoute.test_a_CAMPUS_LIFT_never_claims_OPEN_while_the_PLATFORM_stands)
+The campus switch is this seat's; the platform switch is not. A ... ok
+test_a_DOUBLE_THROW_is_409_naming_the_STANDING_owner (packages.spine.tests.test_console_freeze.FreezeRoute.test_a_DOUBLE_THROW_is_409_naming_the_STANDING_owner)
+**A SECOND THROW NEVER RE-WRITES THE FIRST THROWER'S NAME.** The ... ok
+test_a_body_that_NAMES_A_THROWER_is_REFUSED_not_reinterpreted (packages.spine.tests.test_console_freeze.FreezeRoute.test_a_body_that_NAMES_A_THROWER_is_REFUSED_not_reinterpreted)
+The house posture on every act whose whole point is WHO did it ... ok
+test_a_reason_the_SCHEMA_would_refuse_is_refused_AT_THE_EDGE (packages.spine.tests.test_console_freeze.FreezeRoute.test_a_reason_the_SCHEMA_would_refuse_is_refused_AT_THE_EDGE)
+0083's CHECK caps the reason at 512 and forbids control characters. ... ok
+test_the_ANSWER_IS_THE_POSTURE_READ_the_strip_already_makes (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_ANSWER_IS_THE_POSTURE_READ_the_strip_already_makes)
+**THE THROW LANDS VISIBLE IN THE SAME READ THE RAIL ASKS.** The ... ok
+test_the_FENCE_REFUSES_A_SEND_under_a_route_thrown_freeze (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_FENCE_REFUSES_A_SEND_under_a_route_thrown_freeze)
+**THE WITNESS THIS WHOLE ARC IS FOR.** A freeze thrown through the ... ok
+test_the_FREEZE_HOLD_the_surface_spends_is_the_DRAWN_3000ms (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_FREEZE_HOLD_the_surface_spends_is_the_DRAWN_3000ms)
+§5.8's motion (L504-507) draws a **3000ms** press for THIS act — ... ok
+test_the_LIFT_is_a_NEW_EPISODE_never_an_erasure (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_LIFT_is_a_NEW_EPISODE_never_an_erasure)
+§5.8: *"Lifting a freeze is the same ceremony as throwing one — it ... ok
+test_the_RACE_ARM_IS_REACHED_THROUGH_THE_ROUTE_and_answers_409 (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_RACE_ARM_IS_REACHED_THROUGH_THE_ROUTE_and_answers_409)
+A real schema conflict stays 409 and rolls back the entire request. ... ok
+test_the_RACE_arm_names_the_class_POSTGRES_ACTUALLY_RAISES (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_RACE_arm_names_the_class_POSTGRES_ACTUALLY_RAISES)
+**THE `except` CLAUSE IS PINNED TO A REAL EXCEPTION.** The route's ... ok
+test_the_route_THROWS_and_the_EPISODE_NAMES_THE_SESSION_OPERATOR (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_route_THROWS_and_the_EPISODE_NAMES_THE_SESSION_OPERATOR)
+**A NAMED HUMAN STOPS EVERY SEND ON THIS CAMPUS WITH THEIR OWN ... ok
+test_the_thrower_is_the_SESSION_seat_not_the_first_seat (packages.spine.tests.test_console_freeze.FreezeRoute.test_the_thrower_is_the_SESSION_seat_not_the_first_seat)
+A DIFFERENT seat throws and the episode follows the session — proof ... ok
+test_absent_campus_review_and_first_insert_bind_version_and_identity (packages.spine.tests.test_freeze_review.FreezeReview.test_absent_campus_review_and_first_insert_bind_version_and_identity) ... ok
+test_actor_disable_rename_and_valid_wait_control (packages.spine.tests.test_freeze_review.FreezeReview.test_actor_disable_rename_and_valid_wait_control) ... ok
+test_both_reviews_read_only_and_exact_one_episode_receipt (packages.spine.tests.test_freeze_review.FreezeReview.test_both_reviews_read_only_and_exact_one_episode_receipt) ... ok
+test_campus_and_global_ABA_versions_invalidate_equal_public_review (packages.spine.tests.test_freeze_review.FreezeReview.test_campus_and_global_ABA_versions_invalidate_equal_public_review) ... ok
+test_campus_lift_under_global_freeze_remains_eligible_and_honest (packages.spine.tests.test_freeze_review.FreezeReview.test_campus_lift_under_global_freeze_remains_eligible_and_honest) ... ok
+test_duplicate_concurrent_final_has_one_actual_episode (packages.spine.tests.test_freeze_review.FreezeReview.test_duplicate_concurrent_final_has_one_actual_episode) ... ok
+test_equivalent_uuid_configuration_preserves_review_and_both_actual_acts (packages.spine.tests.test_freeze_review.FreezeReview.test_equivalent_uuid_configuration_preserves_review_and_both_actual_acts) ... ok
+test_full_identity_and_binding_key_changes_refuse_old_review (packages.spine.tests.test_freeze_review.FreezeReview.test_full_identity_and_binding_key_changes_refuse_old_review) ... ok
+test_raw_reason_and_commitment_tampering_do_not_record (packages.spine.tests.test_freeze_review.FreezeReview.test_raw_reason_and_commitment_tampering_do_not_record) ... ok
+test_reason_only_cannot_stop_campus_without_review (packages.spine.tests.test_freeze_review.FreezeReview.test_reason_only_cannot_stop_campus_without_review) ... ok
+test_same_transaction_prior_episodes_are_below_exact_receipt_boundary (packages.spine.tests.test_freeze_review.FreezeReview.test_same_transaction_prior_episodes_are_below_exact_receipt_boundary) ... ok
+test_schema_failure_and_receipt_failure_roll_back_switch_and_episode (packages.spine.tests.test_freeze_review.FreezeReview.test_schema_failure_and_receipt_failure_roll_back_switch_and_episode) ... ok
+test_session_expires_after_each_real_dependency_lock_in_both_phases (packages.spine.tests.test_freeze_review.FreezeReview.test_session_expires_after_each_real_dependency_lock_in_both_phases) ... ok
+test_target_and_global_writers_wait_but_other_campus_proceeds (packages.spine.tests.test_freeze_review.FreezeReview.test_target_and_global_writers_wait_but_other_campus_proceeds) ... ok
+test_writer_commit_while_final_waits_refuses_changed_campus_or_global (packages.spine.tests.test_freeze_review.FreezeReview.test_writer_commit_while_final_waits_refuses_changed_campus_or_global) ... ok
+test_actual_deferred_commit_failures_roll_back_and_recover_both_acts (packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_actual_deferred_commit_failures_roll_back_and_recover_both_acts) ... ok
+test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts (packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_both_reviewed_acts_use_one_owned_backend_and_exact_receipts) ... ok
+test_current_seat_disable_rename_and_valid_real_wait_control (packages.spine.tests.test_freeze_transactions.FreezeTransactions.test_current_seat_disable_rename_and_valid_real_wait_control) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 75.282s
+
+OK

@@ -1,0 +1,1 @@
+Exact own8/cumulative11 patch reconstruction, all declared finite source/candidate/basis hashes verified. Shared dependency bytes unchanged.

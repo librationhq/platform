@@ -1,0 +1,112 @@
+--- exchange/inference-transport-observations-2026-09-19/candidate05/client.py
++++ exchange/inference-dispatch-composition-2026-09-19/candidate01/client.py
+@@ -842,16 +842,38 @@
+ #: "provider did not say", never as agreement.
+ 
+ 
++class DispatchStopped(RuntimeError):
++    """Fixed local admission failure, never an inferred provider refusal."""
++    def __init__(self, reason, *, observation=None):
++        if reason not in {"current_binding", "source_unavailable", "protection_unknown",
++                "capture_mismatch", "dependency_unavailable", "already_claimed",
++                "database_deadline", "database_uncertain", "request_mismatch",
++                "breaker_open", "production_unavailable"}:
++            raise ValueError("Unknown dispatch stop code.")
++        self.reason = reason
++        self.observation = observation
++        super().__init__("Composed dispatch stopped: " + reason)
++
++
+ def stream_call(*, host: str, port: int, path: str, headers: dict,
+                 body: dict, on_progress, first_progress_seconds: float,
+                 hard_timeout_seconds: float, adapter: Adapter,
+-                tls: bool = False) -> dict:
++                tls: bool = False, dispatch_flight=None, prepared_request=None) -> dict:
+     """One POST, no implicit reconnect; retain facts on every call exit.
+ 
+     Successful raw events are ephemeral assembly input. Exceptions carry only
+     frozen observations (wire identities remain ephemeral untrusted values).
+     Refusal markers do not stop final usage from arriving before the terminal.
+     """
++    if dispatch_flight is not None:
++        # Concrete connected owner only. It has no user-supplied allow callback.
++        from inference_dispatch_composition import _Flight
++        if type(dispatch_flight) is not _Flight:
++            raise DispatchStopped("request_mismatch")
++        dispatch_flight.match_request(prepared_request, host, port, path, headers,
++                                      body, first_progress_seconds, hard_timeout_seconds, adapter, tls)
++    elif prepared_request is not None:
++        raise DispatchStopped("request_mismatch")
+     protocol = ("anthropic" if adapter is ANTHROPIC else
+                 "openai_compat" if adapter is OPENAI_COMPAT else "unknown")
+     observer = _Observer(protocol)
+@@ -860,11 +882,14 @@
+     error_code = "request_encoding"
+     terminal_error = None
+     control_unwind = False
+-    started = time.monotonic()
++    started = time.monotonic() if dispatch_flight is None else dispatch_flight.started
+     try:
+         # Capture caller-owned mutable request values before connect/any I/O.
+-        request_bytes = json.dumps(body).encode("utf-8")
++        request_bytes = (json.dumps(body).encode("utf-8") if dispatch_flight is None
++                         else prepared_request.body)
+         request_headers = {**headers, "accept": "text/event-stream"}
++        if dispatch_flight is not None:
++            dispatch_flight.before_connect(prepared_request)
+         cls = http.client.HTTPSConnection if tls else http.client.HTTPConnection
+         deadline = started + min(first_progress_seconds, hard_timeout_seconds)
+         remaining = deadline - time.monotonic()
+@@ -874,6 +899,8 @@
+         conn = cls(host, port, timeout=min(remaining, _socket_timeout(
+             first_progress_seconds, hard_timeout_seconds)))
+         error_code = "socket_error"
++        if dispatch_flight is not None:
++            dispatch_flight.transport_entry()
+         conn.connect()
+         conn.auto_open = 0  # http.client.send refuses a second implicit connect
+         conn.sock.settimeout(max(0.05, hard_timeout_seconds) + 5.0)
+@@ -883,6 +910,12 @@
+         cause = dog.check()
+         if cause is not None:
+             raise CallAborted(cause, observation=observer.freeze(cause))
++        if dispatch_flight is not None:
++            dispatch_flight.before_request(prepared_request)
++            cause = dog.check()
++            if cause is not None:
++                raise CallAborted(cause, observation=observer.freeze(cause))
++            dispatch_flight.request_entry()
+         conn.request("POST", path, body=request_bytes, headers=request_headers)
+         resp = conn.getresponse()
+         observer.http_status = resp.status
+@@ -948,7 +981,7 @@
+             raise ProviderStreamError("unsupported_fallback", observation=
+                 observer.freeze("provider_error", "unsupported_fallback"))
+         return {"events": chunks, "observation": observer.freeze("complete")}
+-    except (CallAborted, ProviderHTTPError, ProviderStreamError, StreamTruncated) as exc:
++    except (DispatchStopped, CallAborted, ProviderHTTPError, ProviderStreamError, StreamTruncated) as exc:
+         chunks.clear()
+         terminal_error = exc
+         if exc.observation is None:  # e.g. an unqualified legacy callback
+@@ -971,6 +1004,10 @@
+     except BaseException:
+         # Mark an actual body unwind, not a caller's handled exception context.
+         control_unwind = True
++        if dispatch_flight is not None:
++            cause = None if dog is None else dog.cause
++            dispatch_flight.control_observation = (observer.freeze(cause) if cause is not None
++                else observer.freeze("transport_error", "callback_error"))
+         raise
+     finally:
+         cleanup_errors = set()
+@@ -1004,6 +1041,10 @@
+                 observation = terminal_error.observation
+                 terminal_error.observation = replace(observation, facts=replace(
+                     observation.facts, cleanup_error_code=cleanup_code))
++            elif control_unwind and dispatch_flight is not None:
++                observed = dispatch_flight.control_observation
++                dispatch_flight.control_observation = replace(observed, facts=replace(
++                    observed.facts, cleanup_error_code=cleanup_code))
+             elif not control_unwind:
+                 # Ordinary cleanup failure must not replace process-control unwind.
+                 observation = observer.freeze("transport_error", cleanup_code)

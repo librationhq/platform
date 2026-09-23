@@ -1,0 +1,30 @@
+{
+  "checks": {
+    "types": {
+      "exit_code": 0,
+      "seconds": 1.2588852919870988
+    },
+    "tests": {
+      "exit_code": 0,
+      "seconds": 1.7980177080025896
+    }
+  },
+  "input_hashes": {
+    "src/ReportPage.tsx": "c625c12e9248c761966c24258486c53f307a921f7df185e333d12756d635a102",
+    "src/reportSubmission.ts": "2dadccebe26e5f068c547c412a0caec390d312bbc54dcbb581f74f7d33c27555",
+    "src/ReportPage.test.tsx": "f79d5a0e1b36e2d2281e2334159a000dbac1ec43cd7f119a003407b79888a371",
+    "src/ReportLifecycle.test.ts": "d476c7c9e8ef3c22194ef473a6a67382274506dcafe007211bdaa6d582608743",
+    "src/ReportSession.test.ts": "ff13c2d0148cf64acbf75fcaa84d3913b1540420ac97da3c98e14d24451bb018",
+    "src/reportSession.ts": "28e0f9f0447b5c066f77140f23395dbe9da654a0b3c28ec610af763bd0c452d5",
+    "src/memberReporting.ts": "ab28a4b5fe299e1009ca4eefa6a2bf6c29a62645658bc01c1ac44a58a3d0d278",
+    "src/MemberReporting.test.ts": "84bcbbeb96af765859f1049234b75afd6c37b722ee3b267295701e9bd47ed923",
+    "src/MemberReport.tsx": "8bfd58cfedb3b1c01d2e98d578bc548a8c45ce5e74e9140442472d7efbca9b98",
+    "src/MemberReport.test.tsx": "6914c24d62d8bd878240314bde7a54cbe4fa4284eee235f0e309faec208027fb",
+    "vitest.config.mts": "f373101ccfb3fb17936e7b16c894cd2e0e62a9a59755c88a49e40b7b96af8a61",
+    "tsconfig.json": "27164f3e2428ea71cd98568a583e8b3c16fae0025cc0539359870d6cb5f5fd25",
+    "package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035"
+  },
+  "changed_inputs": [],
+  "node": "v22.23.2",
+  "scope": "Finite TypeScript and jsdom tests; stubbed fetch, no real API/browser/layout/AT qualification."
+}

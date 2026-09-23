@@ -1,0 +1,17 @@
+{
+  "tenant": "00000000-0000-4000-8000-0000000000e2",
+  "card": "88b577eb-4a18-48a5-b244-350934a6e243",
+  "notice": "f8ade639-5110-4134-b8d9-91f5684d865b",
+  "counts": {
+    "cards": 1,
+    "audiences": 1,
+    "notices": 1,
+    "delivery_projections": 13,
+    "event_staging": 12,
+    "events": 0,
+    "outbox": 0,
+    "escalation_tasks": 0
+  },
+  "delivery_rows": 13,
+  "cause_rows": 9
+}

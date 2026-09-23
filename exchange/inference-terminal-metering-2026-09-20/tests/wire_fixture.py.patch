@@ -1,0 +1,45 @@
+--- exchange/inference-stage-acceptance-2026-09-20/tests/acceptance_wire_fixture.py
++++ exchange/inference-terminal-metering-2026-09-20/tests/wire_fixture.py
+@@ -213,6 +213,7 @@
+                 _close(upstream); return
+             self.sockets.add(upstream)
+         phase = None; backend_pid = None; statements = {}; total = 0; pending = b''
++        terminal_ids = observed_run = observed_event = None
+         try:
+             upstream.connect(('127.0.0.1', DB_PORT))
+             head = _exact(peer, 4, deadline)
+@@ -251,6 +252,24 @@
+                                         or tuple(_uuid_bytes(values[n]) for n in (5,6,7))!=self.acceptance_ids):
+                                     raise AssertionError('Unexpected acceptance bind identities.')
+                                 phase = 'acceptance'
++                            elif b'spine.store_fictional_terminal_meter(' in query:
++                                if len(values)!=13 or _uuid_bytes(values[1])!=self.attempt_id:
++                                    raise AssertionError('Unexpected terminal meter bind identity.')
++                                terminal_ids=tuple(_uuid_bytes(values[n]) for n in (2,3,4,5,6,7))
++                                phase='settlement'
++                            elif b'INSERT INTO spine.ai_runs' in query:
++                                if len(values)!=21:raise AssertionError('Unexpected owned run parameter shape.')
++                                observed_run=(_uuid_bytes(values[0]),_uuid_bytes(values[18]))
++                            elif b'INSERT INTO spine.event_staging' in query:
++                                if len(values)!=6:raise AssertionError('Unexpected owned event parameter shape.')
++                                observed_event=(_uuid_bytes(values[0]),_uuid_bytes(values[5]))
++                            elif b'spine.store_fictional_nonpositive_result(' in query:
++                                if (len(values)!=2 or _uuid_bytes(values[1])!=self.attempt_id
++                                        or self.acceptance_ids is None
++                                        or observed_run!=(self.acceptance_ids[1],self.acceptance_ids[0])
++                                        or observed_event!=(self.acceptance_ids[2],self.acceptance_ids[0])):
++                                    raise AssertionError('Unexpected nonpositive member identities.')
++                                phase='acceptance'
+                             elif b'spine.settle_fictional_inference_attempt(' in query:
+                                 if len(values) != 4 or _uuid_bytes(values[1]) != self.attempt_id:
+                                     raise AssertionError('Unexpected settlement bind identity.')
+@@ -268,6 +287,9 @@
+                             raise AssertionError('Selected COMMIT lacks idle ReadyForQuery.')
+                         record = dict(phase=phase, attempt_id=str(self.attempt_id),
+                                       backend_pid=backend_pid, tag='COMMIT', ready='I', dropped=False)
++                        if phase=='settlement' and terminal_ids is not None:
++                            for key,value in zip(('settlement_id','dispatch_id','request_id','acceptance_id','run_id','staging_id'),terminal_ids):
++                                record[key]=str(value)
+                         if phase=='acceptance':
+                             record['acceptance_id'],record['run_id'],record['staging_id']=map(str,self.acceptance_ids)
+                         with self.lock:

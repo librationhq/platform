@@ -1,0 +1,8 @@
+test_other_record_shapes_preserve_later_work_and_exact_refusals (packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_other_record_shapes_preserve_later_work_and_exact_refusals) ... ok
+test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery (packages.spine.tests.test_dispatch_record_isolation.StoredApprovalRecovery.test_urn_snapshot_does_not_abort_unrelated_queued_and_receipt_recovery) ... ok
+test_database_spellings_preserve_hashes_and_restore_idle_after_refusal (packages.spine.tests.test_dispatch_record_isolation.DatabaseUUIDSpelling.test_database_spellings_preserve_hashes_and_restore_idle_after_refusal) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 31.574s
+
+OK

@@ -1,0 +1,25 @@
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/runtime-role-parity-2026-09-14/runtime_probe.py", line 205, in <module>
+    run_leg("restricted_shipped_grants", app_dsn, "byt", admin, foreign, shielded)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/runtime-role-parity-2026-09-14/runtime_probe.py", line 96, in run_leg
+    card, notice = seed_draft(admin, sfx)
+                   ~~~~~~~~~~^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/runtime-role-parity-2026-09-14/runtime_probe.py", line 67, in seed_draft
+    sql(admin, "INSERT INTO spine.memberships (tenant_id,member_ref,entity_ref,"
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "relation,valid_from,source,as_of,mirrored_at) VALUES "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "(%s,%s,%s,'residence',%s,'sis.housing',%s,%s)",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        (T1, ref, space, now-timedelta(days=1), now, now))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/exchange/runtime-role-parity-2026-09-14/runtime_probe.py", line 49, in sql
+    cur.execute(query, args)
+    ~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: a source cannot claim freshness from the future: as_of 2026-09-14 02:19:18.346453+00 is later than now(). Freshness is `now - as_of`, so this would make stale data look infinitely fresh and switch §5.5's doubt-expansion OFF — the one direction that narrows an audience with nobody deciding to
+CONTEXT:  PL/pgSQL function spine.a_mirrored_belief_is_not_rewritten() line 11 at RAISE

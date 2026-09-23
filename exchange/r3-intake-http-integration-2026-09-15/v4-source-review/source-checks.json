@@ -1,0 +1,39 @@
+{
+  "scope": "source-only; no imported harness/API or execution",
+  "files": {
+    "exchange/r3-intake-http-integration-2026-09-15/run-v4.py": "22253d15086d715523cae2909eb92c9ec1fa8a741be05863f25e9912b3a5d72a",
+    "exchange/r3-intake-http-integration-2026-09-15/ReportHttp-v4.test.tsx": "8c8489a0ed9f67bd7849d5195f5d60ca5d325dbec983e7f6df659c2b6bae9fb5",
+    "exchange/dispatch-session-integration-2026-09-15/run_env.py": "d2c0d93a248fd9f56a06f858b2ad5615dd763c232bf1f3e6f8a6572cb6a3b933",
+    "exchange/r3-intake-client-2026-09-15/v5/source-manifest.json": "46eddc7d2c7c895c32369ee8c9f3803d85911180e7a21feeb36791adb28f6f54",
+    "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec",
+    "exchange/r3-intake-http-integration-2026-09-15/run-v3.py": "a4581985e89537b7b90b3fe4556d62eaa18480a0bf78e9e5a6f598208893e8ea",
+    "exchange/r3-intake-http-integration-2026-09-15/ReportHttp-v3.test.tsx": "82ea588cb906b596bc4f154218e55abeb2681778981bfc5e7ea5dcf4a50c7f9b",
+    "exchange/r3-intake-http-integration-2026-09-15/web-v4/src/ReportHttp.test.tsx": "8c8489a0ed9f67bd7849d5195f5d60ca5d325dbec983e7f6df659c2b6bae9fb5",
+    "exchange/r3-intake-http-integration-2026-09-15/web-v4/src/ReportPage.tsx": "c29c0c18ebcf5d5ac4b75b0c9e379d897328615e4b77f56cbe4f5a9cc6368e16",
+    "exchange/r3-intake-http-integration-2026-09-15/web-v4/src/reportSubmission.ts": "bf208f1540623e951ae0a5bbfe039da7b6ce640ec596be42e5bd5a3140e948d0",
+    "exchange/r3-intake-http-integration-2026-09-15/web-v4/vitest.config.mts": "9a9c059ab371aa5d5b09fdf0a0a84b072ea9056456ecb33690665d0c3d115963",
+    "exchange/r3-intake-http-integration-2026-09-15/web-v4/package.json": "89c47db7851f89caec72da4f215ebc21cf1e294aeef3b45d2583562d846ab035",
+    "exchange/r3-intake-http-integration-2026-09-15/web-v4/tsconfig.json": "3f5f85198f75a2e073b4e14e6803813570bfb9a2a508e1e1b96248f3990fcc2a",
+    "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/files/packages/spine/api/app.py": "3a548195bfcb493574083a2f8dc9c7e4d0e9245f4005d5567723a22f3e86493d"
+  },
+  "original_tests_exact_prefix": true,
+  "old_test_count": 4,
+  "selected_test_count": 6,
+  "expected_http_success_observations": 8,
+  "expected_validation_rejections": 1,
+  "expected_distinct_receipts": 7,
+  "expected_reports": 7,
+  "expected_engagements": 5,
+  "expected_ground_kinds": {
+    "affirmative_request": 2,
+    "unresolved_lexical_cues": 3
+  },
+  "backend_invocation_requirement": {
+    "inputs": "exchange/r3-intake-engagement-2026-09-15/iterations/iteration-06/source-manifest.json",
+    "sha256": "f0ea3464fa33b7935ab899a033a393de94ecb9de34f4d1e2931f05da493b3eec"
+  },
+  "worker": 4320,
+  "postgres_port": 9821,
+  "http_port": "fresh bound ephemeral loopback socket",
+  "api_source_inspection": "AST-extracted _conn, _dsn, _witnessed_tier, _server_provenance, create_report, _safety_line_elevated only; no import"
+}
